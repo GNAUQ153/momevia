@@ -72,7 +72,7 @@ Trong **Thêm → Nhóm khối → Vườn trà Garden Tea** có 13 khối: càn
 
 Trang giới thiệu ưu tiên tiêu đề và lời mời. Ảnh tùy chọn dùng **Khi chưa có ảnh → Ẩn và thu gọn cả khối ảnh**: bản xem ẩn ảnh cùng các lớp chung nhóm và thu khoảng trống trong nội dung; khung thiệp và hàng điều hướng giữ nguyên kích thước. Thêm ảnh khôi phục vị trí gốc. Trình chỉnh sửa vẫn hiện ô ảnh để chọn và thay ảnh. Bạn có thể chọn **Kiểu nút → Nút chữ nhẹ** cho hành động phụ. Hoa lá ở các trang đọc chuyển động một lượt rồi dừng; nút mở cửa và tương tác vẫn có hiệu ứng khi chạm.
 
-Tám trang nội dung dùng chung hàng nút quay lại/đọc tiếp. **Vị trí nút → Cố định cuối thiệp** giữ nút ở cùng vị trí, cỡ chữ và kích thước khi chuyển cảnh. Phần nội dung dài và RSVP cuộn bên trong, không kéo dài khung hoặc đẩy hàng nút ra khỏi khung thiệp. Chọn **Trong nội dung** nếu cần đặt một nút tự do trên Canvas.
+Tám trang nội dung dùng chung hàng nút quay lại/đọc tiếp. **Vị trí nút → Cố định cuối thiệp** giữ nút ở cùng vị trí, cỡ chữ và kích thước khi chuyển cảnh. Bản xem trước và thiệp gửi tự vừa phần màn hình còn lại sau các điều khiển; nội dung và RSVP không tạo thanh cuộn trong thiệp hoặc đẩy hàng nút ra ngoài. Lời chúc dài có nút đọc từng phần, giữ đủ nội dung và phần đang đọc khi đổi ngôn ngữ. Chọn **Trong nội dung** nếu cần đặt một nút tự do trên Canvas.
 
 **Bo góc** của nút có thể chỉnh trong bảng thuộc tính; mặc định điều khiển dùng 12 px và các khối nội dung dùng 20 px. Cỡ chữ bạn nhập là cỡ thiết kế gốc; xem trước và link gửi đi dùng cùng cách co giãn theo khung thực tế. Các lưới và RSVP tự đổi bố cục theo không gian hiện có.
 

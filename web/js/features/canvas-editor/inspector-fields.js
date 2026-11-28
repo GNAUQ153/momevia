@@ -26,6 +26,10 @@ export function buildInspectorPropertyFields(element) {
     if(key==='cornerRadius'&&element.type==='reply'&&!['paper-soft-v2','garden-soft-v2'].includes(props.appearance))continue;
     if(element.assembly && key!=='color')continue;
     if(key==='cardText'){if(NATURAL_OPENINGS.includes(props.preset))fields.push(input(message('natural.cardTextLabel'),'props.cardText',props.cardText||'',{maxlength:120}));continue;}
+    // Vector Signature đã lưu đường nét riêng; không đổi sang hình Classic hoặc trường không có tác dụng.
+    if (element.type === 'shape' && element.artwork && props.kind?.startsWith('signature-')) {
+      if (key !== 'color' || !element.artwork.paths.some(path => path.fill === 'color' || path.stroke === 'color')) continue;
+    }
     if (dedicatedInspectorProperties.includes(key)) continue;
     if(key==='cornerRadius'){fields.push(input(message('soft.radius'),'props.cornerRadius',props.cornerRadius??24,{type:'number',min:0,max:48}));continue;}
     if(key==='motionSpeed'){fields.push(select(message('soft.speed'),'props.motionSpeed',props.motionSpeed||'normal',[['fast',message('soft.fast')],['normal',message('soft.normal')],['slow',message('soft.slow')]]));continue;}

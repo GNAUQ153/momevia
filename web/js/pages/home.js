@@ -5,15 +5,16 @@ import { heroImages, heroSelectors } from '../features/marketing/hero-templates.
 import { canonicalText } from "../shared/locale.js";
 import { icon } from "../ui/icons.js";
 import { occasionExploreUrl, occasionShortcuts } from '../features/marketing/occasion-shortcuts.js';
+import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
 import { templateCardType } from '../shared/card-type.js';
 
 // The covers and player use the same public, built-in templates.
 export const homeDemo = {
-  id: "loi-moi-ben-hien",
+  id: "snowglobe-countdown",
   creator: "Momevia Originals",
-  title: canonicalText("templates.loi-moi-ben-hien.title"),
+  title: canonicalText("templates.snowglobe-countdown.title"),
 };
-export const homeDemos = [homeDemo, ...['birthday-radiance','hai-phong-bi','proud-of-you','mot-ky-niem'].map(id => ({
+export const homeDemos = [homeDemo, ...['candle-wish-box','tassel-lift','coffee-catchup','sealed-garden'].map(id => ({
   id, creator: 'Momevia Originals', systemOwned:true, title: canonicalText(`templates.${id}.title`),
 }))];
 
@@ -23,8 +24,8 @@ export function selectHomeDemos(templates = []) {
   if (!templates.length) return homeDemos;
   const chosen=[];
   const add=template=>{if(template&&!chosen.some(t=>t.id===template.id)&&chosen.length<5)chosen.push(template);};
-  add(templates.find(t=>templateCardType(t)==='invitation'));
-  for(const id of ['birthday-radiance','hai-phong-bi','proud-of-you','mot-ky-niem'])add(templates.find(t=>t.id===id));
+  add(templates.find(t=>t.id==='snowglobe-countdown') || templates.find(t=>templateCardType(t)==='invitation'));
+  for(const id of ['candle-wish-box','tassel-lift','coffee-catchup','sealed-garden'])add(templates.find(t=>t.id===id));
   templates.forEach(add);
   return chosen;
 }
@@ -32,14 +33,16 @@ export function selectHomeDemos(templates = []) {
 export function createHomeViews({ state, buttonLink, templateCard }) {
   function hero() {
     const demos = selectHomeDemos(state.templates);
-    return `<section class="hero hero--split mkt-hero open-me-hero" data-enter><div class="container wrap"><div class="hero-text mkt-hero__layout">
+    return `<section class="hero hero--split mkt-hero open-me-hero moments-hero" data-enter><div class="container wrap">
+      ${renderSeasonBanner()}
+      <div class="hero-text mkt-hero__layout">
       <div class="mkt-hero__intro">
         <span class="open-me-intro-sheen" aria-hidden="true"></span>
         <span class="mkt-hero__eyebrow">${icon("sparkles", 17)} ${text("home.openMe.eyebrow")}</span>
         <h1>${text("home.openMe.title")}<br><em>${text("home.openMe.emphasis")}</em></h1>
         <p class="hero__lead">${text("home.openMe.description")}</p>
         <div class="mkt-actions">
-          <button type="button" class="btn mkt-primary" data-home-create aria-haspopup="dialog">${text("home.openMe.create")} ${icon("arrow-up-right", 18)}</button>
+          <button type="button" class="btn mkt-primary" data-home-create aria-haspopup="dialog">${text("home.openMe.create")}</button>
           ${buttonLink("/explore", text("home.openMe.browse"), "mkt-secondary")}
         </div>
         <ul class="mkt-hero__benefits">
@@ -53,10 +56,16 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
         <div class="mkt-stage__atmosphere" aria-hidden="true"><span class="mkt-stage__orb mkt-stage__orb--first"></span><span class="mkt-stage__orb mkt-stage__orb--second"></span><span class="mkt-stage__ring"></span><span class="mkt-stage__envelope"></span></div>
         <span class="open-me-posters__stamp" aria-hidden="true">${text('home.openMe.stamp')}</span>
         <div class="mkt-stage__note" aria-hidden="true"><span>${text('home.hero.note.caption')}</span><strong>${text('home.hero.note.title')}</strong></div>
+        ${renderChristmasTree()}
         <div class="mkt-stage__cards"><button type="button" class="mkt-hero__cover" data-template-preview aria-haspopup="dialog" ${attr('aria-label','home.hero.preview')}>${heroImages(demos)}</button></div>
         <div class="mkt-stage__reply" aria-hidden="true"><span>${text('home.hero.reply.caption')}</span><strong>${icon('heart',15)} ${text('home.hero.reply.title')}</strong></div>
       </div>
       <div class="mkt-hero__rotation open-me-hero__controls" role="group" ${attr('aria-label','home.hero.slides')}>
+        <button type="button"
+          class="mkt-hero__playback"
+          data-hero-playback
+          hidden
+        >${text('home.hero.pauseSlides')}</button>
         ${heroSelectors(demos)}
       </div>
       </div>
@@ -112,6 +121,7 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
           </div>
         </div>
       </div>
+      ${renderAdvent()}
     </div></section>`;
   }
 

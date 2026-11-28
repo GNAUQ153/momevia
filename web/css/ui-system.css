@@ -1,4 +1,9 @@
 /* Shared application controls, cards and grids. Artwork keeps its authored geometry. */
+@media (min-width: 391px) and (max-width: 700px) {
+  .studio-space__hero-actions .btn {
+    flex-basis: max-content;
+  }
+}
 body :is(.btn, .auth-submit, .auth-support, .auth-social, .editor-primary, .editor-secondary,
   .studio-space__filters button, .studio-space__jump a, .catalog-reset,
   .role-workspace button, .library-admin__header button, .legal-sidebar a,

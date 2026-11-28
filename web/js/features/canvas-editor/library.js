@@ -1,5 +1,6 @@
 import {localVideoModels,setLocalVideoAvailable} from '../../shared/canvas/local-video.js';
 import { driveElementCards } from '../../shared/canvas/drive-elements.js';
+import { signatureLibraryCards } from '../../shared/canvas/signature/registry.js';
 import { gardenElementCards } from '../../shared/canvas/garden-elements.js';
 import {ANIMATED_GROUPS,animatedElementCards} from '../../shared/canvas/animated-elements.js';
 import { EVENT_CLUSTER_IDS, eventCluster } from '../../shared/canvas/event-clusters.js';
@@ -136,6 +137,9 @@ const naturalStories=naturalCompositionCards(canonicalText);
 if(naturalStories.length)catalog.push({label:'Cụm thiệp tự nhiên',items:naturalStories.map(card=>({...card,group:'Cụm thiệp tự nhiên'}))});
 
 for(const [group,titles]of ANIMATED_GROUPS.entries())catalog.push({label:titles[0],titleTexts:{vi:titles[0],en:titles[1]},items:animatedElementCards(group).map(card=>({...card,group:titles[0]}))});
+// Giữ thứ tự các nhóm Classic để không đổi các khóa dịch và dữ liệu cũ.
+const signatureGroup = canonicalText('editor.library.group.27');
+catalog.push({ label: signatureGroup, items: signatureLibraryCards(signatureGroup) });
 catalog.push({ label: 'Vườn trà Garden Tea', titleTexts: { vi: 'Vườn trà Garden Tea', en: 'Garden Tea collection' }, items: gardenElementCards(canonicalText).map(card => ({...card, group: 'Vườn trà Garden Tea'})) });
 catalog.push({label:'Thiệp Drive',titleTexts:{vi:'Thiệp Drive',en:'Drive cards'},items:driveElementCards(canonicalText).map(card=>({...card,group:'Thiệp Drive'}))});
 const normalized = value => value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replaceAll("đ", "d");

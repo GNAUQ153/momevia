@@ -1,3 +1,9 @@
+## Unreleased — Giải conflict PR #34 (2026-11-29)
+
+- Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.
+- Giữ auth/consent, hiệu ứng Signature/Christmas, fit một trang, thư viện và hồi quy từ main; bảo toàn giá, source, quyền và snapshot. Video/dữ liệu QA vẫn local.
+- Giải conflict bằng merge main vào nhánh PR, không merge PR vào main hoặc deploy.
+
 ## Unreleased — Giấy gấp, Polaroid, vé cào và vé xé (2026-11-28)
 
 - Thêm kiểu Canvas tactile-v2 có độ sâu 0–16: thư có nếp mở, Polaroid xếp lớp/đổi thẻ, foil cào và cuống vé lật/xé. Chữ/ảnh/màu vẫn chỉnh được; chữ dài đọc đủ, chú thích album có dialog riêng, vé SVG không cắt mất trường dài.
@@ -65,6 +71,309 @@
 - RSVP có kiểu giấy tùy chọn; lời hồi đáp có kiểu gấp sau khi máy chủ xác nhận. Preview mô phỏng, gửi lỗi giữ chữ; các biểu mẫu Canvas chủ động thay thế biểu mẫu ngoài để tránh trùng. Kiểu cũ vẫn là mặc định.
 - Nhạc chỉ phát sau thao tác, đĩa (kể cả khi chèn độc lập) chỉ quay lúc thực phát, dừng âm thanh khi rời cảnh của các mẫu thuộc phạm vi; tôn trọng tắt/giảm chuyển động, có đường chạm và bàn phím thay cử chỉ.
 - Có gói thư viện theo ID/fingerprint/revision, retry và rollback; kiểm JSON và MySQL QA cô lập, giữ Admin edits, nháp và snapshot. Giá 0 của năm ID mới chỉ là fixture local; chưa push, merge, deploy hoặc ghi DB phục vụ. Video tùy chọn còn thiếu hợp đồng asset/quyền và chưa hoàn thành.
+## Unreleased — PR #33 browser CI compatibility (2026-11-28)
+
+- Align the Auth browser regression with the shared 12px control radius while retaining responsive layout, validation, consent and OAuth checks.
+- Run card viewport regressions with Playwright Chromium by default, honoring BROWSER_CHANNEL when explicitly selected.
+
+## Unreleased — PR #33 merge compatibility (2026-11-28)
+
+- Preserve Garden Tea and responsive Canvas playback alongside the current Auth, festival UI and 16 Originals.
+- Regenerate localized covers from the merged documents and fit the new layered Originals to Catalog and seasonal cover viewports.
+- Keep the 16-item public library while verifying all 45 templates through direct links.
+
+## Unreleased — Auth V5.2B Acceptance & Schema Verification (2026-11-28)
+
+- Bổ sung audit metadata chỉ đọc cho migration 020; pin checksum migration và chặn nghiệm thu nếu cấu trúc session không khớp.
+- Mở rộng MySQL QA hiện có để kiểm tra phiên legacy, thu hồi từng phiên và đổi mật khẩu cạnh tranh qua hai kết nối; ghi rõ điều kiện nghiệm thu Auth.
+
+## Unreleased — Auth V5.2A Production Preflight (2026-11-28)
+
+- Kiểm tra cặp credential OAuth/email relay và callback cùng public origin; thêm chế độ nghiệm thu đầy đủ --auth-ready, không in secret.
+- Giữ cookie Secure với HTTPS không phân biệt hoa/thường; chuyển tiếp Sec-Fetch-Site qua Hostinger PHP relay.
+- Bổ sung kiểm thử và runbook triển khai; không đổi database, không tự bật strict hoặc gọi provider.
+
+## Unreleased — Auth V5.1B.2 Technical Audit Fix (2026-11-28)
+
+- Đăng ký chính xác cạnh import JSON bản lưu chính sách 2026-11-28.1 trong Technical Audit; giữ kiểm tra tồn tại và từ chối cạnh chưa rà soát.
+- Thêm kiểm thử hồi quy, không đổi snapshot, digest, runtime hoặc migration.
+
+## Unreleased — Auth V5.1B.1 Browser Regression Fix (2026-11-28)
+
+- Đồng bộ kiểm thử trình duyệt với bán kính input 13px, validation theo từng trường và nút đăng ký chỉ khóa trong lúc gửi.
+- Kiểm tra consent theo phiên bản khi đăng ký email/OAuth, từ chối redirect ngoài provider và thử lại; không thay đổi giao diện hoặc runtime.
+
+## Unreleased — Auth V5.1B (2026-11-28)
+
+- Tách factory Gateway để kiểm thử HTTP trên cổng loopback; giữ nguyên tuyến production/legacy và cấu hình khởi động.
+- Nghiệm thu Origin, cookie, cache và các thao tác ghi Auth qua Gateway; dùng chung kịch bản với kiểm thử hai topology hiện có.
+- Thêm lệnh test:auth; lỗi upstream 502 không được cache. Không thêm dependency hoặc migration.
+
+## Unreleased — Auth V5.1A Integration & Security (2026-11-28)
+
+- Kiểm tra session trong cùng thao tác ghi credential; khóa user và session theo thứ tự chung với thu hồi phiên.
+- Thêm nghiệm thu HTTP Identity bằng JSON cô lập, kiểm thử transaction MySQL mô phỏng; form đổi mật khẩu không fallback sang GET.
+- Không thêm migration, dependency hoặc thay đổi nghiệp vụ consent.
+
+## Unreleased — Auth V4D.3B (2026-11-28)
+
+- Thu hồi riêng từng phiên đã xác minh từ danh sách tài khoản, có xác nhận và làm mới dữ liệu.
+- Tham chiếu HMAC ràng buộc với phiên yêu cầu, không trả JWT/JTI; kiểm tra chủ sở hữu, credential version và khóa MySQL.
+- Giữ phiên hiện tại, chức năng thu hồi mọi phiên khác và migration 020; không thêm schema hoặc dependency.
+
+## Unreleased — Auth V4D.3A (2026-11-28)
+
+- Thêm danh sách phiên đăng nhập đã xác minh theo credential version; phiên cũ chưa có metadata không được suy đoán.
+- Thêm migration 020, API chỉ đọc, trang tài khoản VI/EN; không trả JWT/JTI, IP hoặc thiết bị.
+
+## Unreleased — Auth V4D.2B (2026-11-28)
+
+- Đổi mật khẩu local từ Privacy Center, kiểm tra mật khẩu hiện tại và xác nhận đăng xuất mọi phiên.
+- Kiểm tra lại phiên, hash và credential version trước khi cập nhật; xóa challenge cũ và không cấp JWT mới.
+- Bổ sung kiểm thử hồi quy và nội dung VI/EN.
+
+## Unreleased — Auth V4D.2A (2026-11-28)
+
+- Xác thực OTP trước khi chạy scrypt; kiểm tra lại challenge, thời hạn và phiên bản credential trong mutate trước khi ghi mật khẩu.
+- Từ chối challenge hoặc password hash sai cấu trúc, giữ giới hạn lượt thử và luồng xác minh email.
+- Bổ sung kiểm thử hồi quy đồng thời, mã hết hạn và lỗi băm mật khẩu.
+
+## Unreleased — Auth V4D.1 (2026-11-28)
+
+- Thêm thao tác đăng xuất các phiên khác từ Privacy Center, xác nhận rõ ràng, giữ phiên hiện tại.
+- Kiểm tra session phía server, giới hạn tần suất và khóa hàng MySQL; không trả token hoặc định danh phiên về client.
+
+## Unreleased — Auth V4C.3B (2026-11-28)
+
+- Bổ sung lịch sử xác nhận chính sách và xác nhận tự nguyện theo phiên bản, ngôn ngữ và digest; giữ nguyên bằng chứng đăng ký.
+- Dùng thao tác mutate có transaction trên MySQL để chống ghi trùng; không tự thực thi thu hồi hoặc bắt buộc xác nhận lại để đăng nhập.
+- Hiển thị cảnh báo dự thảo, lịch sử cá nhân và trạng thái phiên bản trong Privacy Center, hỗ trợ VI/EN.
+
+## Unreleased — Auth V4C.3A (2026-11-28)
+
+- Tiếp nhận yêu cầu thu hồi qua Support Ticket gắn với session; hiển thị lịch sử và tiến độ xử lý riêng của tài khoản.
+- Không tự thu hồi consent, xóa tài khoản hoặc thiệp; giữ nguyên bằng chứng đăng ký.
+
+## Unreleased — Auth V4C.2 (2026-11-28)
+
+- Thêm trang quyền riêng tư trong menu tài khoản, đọc bằng chứng consent của session hiện tại và bản lưu chính sách đúng ngôn ngữ.
+- Phân biệt lỗi tải, thiếu bằng chứng và trạng thái đối chiếu digest; không tự xác nhận hoặc thu hồi consent.
+- Hỗ trợ VI/EN, responsive và hủy request khi rời trang.
+
+## Unreleased — Auth V4C.1 (2026-11-28)
+
+- Lưu bản chụp chính sách đăng ký VI/EN theo phiên bản và SHA-256 cùng bằng chứng đồng ý mới.
+- Bổ sung API đọc bằng chứng của chính tài khoản và đọc nội dung chính sách theo phiên bản; không tự gán consent cũ.
+- Hiển thị phiên bản trên trang chính sách, giữ cảnh báo dự thảo; bổ sung kiểm thử hồi quy.
+
+## Unreleased — Auth V4B (2026-11-28)
+
+- Xác thực consent phía server trước khi bắt đầu OAuth đăng ký Google/Zalo; lưu bằng chứng cùng tài khoản mới.
+- Cookie state/PKCE có chữ ký, thời hạn server và ràng buộc provider; Google bổ sung PKCE S256.
+- Giữ đăng nhập và khôi phục tài khoản đã liên kết; chuyển người dùng OAuth mới đến đăng ký nếu chưa đồng ý.
+- Giữ nhãn provider ngắn và giao diện VI/EN; không thêm migration hoặc dependency.
+
+## Unreleased — Auth Provider Labels (2026-11-28)
+
+- Rút gọn nhãn nút OAuth thành Google và Zalo trên cả Login/Register; giữ nguyên nhãn trợ năng, trạng thái và luồng xác thực.
+
+## Unreleased — Auth Password UX (2026-11-28)
+
+- Rút gọn checklist mật khẩu: tối thiểu 8 ký tự, ít nhất một chữ hoa A–Z và một chữ số; giữ giới hạn kỹ thuật 128 ký tự.
+- Đồng bộ kiểm tra mật khẩu mới ở client/server và đặt lại mật khẩu; không áp quy tắc mới cho đăng nhập tài khoản cũ.
+- Bỏ thông báo tổng quát khi form đăng ký có lỗi tại từng trường; giữ thông báo lỗi API và cơ chế khóa gửi lặp.
+
+## Unreleased — Auth Experience V3 (2026-11-28)
+
+- Aside đăng nhập và đăng ký dùng artwork vector và nội dung VI/EN riêng.
+- Form đăng ký luôn cho phép nhấn gửi khi chưa xử lý API; kiểm tra từng trường, hai checkbox và khóa gửi lặp trong thời gian chờ.
+- Giữ nguyên API và luồng đăng nhập; chưa thay đổi lưu bằng chứng consent phía server.
+
+## Unreleased — Auth V4A (2026-11-28)
+
+- Kiểm tra consent và phiên bản chính sách tại API đăng ký email; lưu bằng chứng cùng bản ghi tài khoản, không trả qua API công khai.
+- Cập nhật client và fixture kiểm thử; giữ nguyên đăng nhập và OAuth hiện tại. Không tự ghi nhận đồng ý cho tài khoản cũ.
+- Cần triển khai frontend/backend đồng bộ; OAuth consent xử lý trong giai đoạn riêng.
+
+## Unreleased - Đồng bộ Auth UI trên source hiện tại (2026-11-28)
+
+- Thống nhất bố cục, typography, input, icon, OAuth và khối chuyển trang Login/Register; giữ màu theo mùa và artwork hiện tại.
+- Giữ nguyên hai checkbox đồng ý, trạng thái provider và nghiệp vụ xác thực; phân biệt nút chưa đủ điều kiện và đang gửi yêu cầu.
+- Bổ sung kiểm thử hồi quy giao diện và cache version mới.
+
+## Unreleased - Giao diện xác thực (2026-11-28)
+
+- Làm lại bố cục đăng nhập và đăng ký với form sáng, vùng bấm dễ thao tác và bảng màu Giáng sinh theo lịch chung.
+- Hiển thị yêu cầu mật khẩu khi nhập, đưa focus về ô xác nhận khi không khớp và phản hồi trạng thái gửi form bằng VI/EN.
+- Dùng chung bố cục hai cột trên desktop cho đăng nhập và đăng ký. Giữ form đăng ký một cột, ô nhập bo tròn, hai ô xác nhận điều khoản và quyền riêng tư, cùng Google/Zalo theo cấu hình xác thực. Cập nhật gợi ý email và mật khẩu ở cả hai ngôn ngữ.
+
+## Unreleased - Giao diện mùa lễ (2026-11-28)
+
+- Thêm theme theo lịch, tuyết nhiều lớp, đèn header, đếm ngược và lối vào kho thiệp Giáng sinh.
+- Thêm cây thông tương tác, lịch Advent 24 ô và xe trượt tuyết trên desktop.
+- Mở hộp 3D và nhạc bật theo yêu cầu trên thiệp Giáng sinh. Giữ quyền truy cập, dữ liệu thiệp và bản nháp.
+- Tải hiệu ứng khi cần, giảm mật độ trên điện thoại, lưu lựa chọn tắt hiệu ứng và hỗ trợ reduced motion.
+
+## Unreleased - Fabric Studio trên Hostinger và số cảnh Catalog (2026-11-28)
+
+- Hostinger trả .mjs là text/plain; kèm nosniff, trình duyệt chặn Fabric Studio và bộ đọc Excel danh sách người nhận. Thêm AddType text/javascript .mjs vào .htaccess.
+- Catalog tính số cảnh và hiệu ứng của 16 Originals theo thiết kế hiện tại, không dùng giá trị cũ còn lưu trong MySQL (mẫu có nhánh hiển thị 6 cảnh).
+- Sửa lỗi kiểm tra mã (no-undef) trong scripts/build/originals-console.mjs làm CI của hai commit trước thất bại.
+- Thêm test cho kiểu MIME .mjs trên Hostinger và số cảnh Catalog.
+- Đưa railpack.json vào gói phát hành để test trong bản đóng gói tìm thấy cấu hình font.
+
+## Unreleased - Sửa font ảnh bìa trên Railway (2026-11-28)
+
+- Thêm railpack.json cài fontconfig và fonts-dejavu-core khi deploy: ảnh bìa Catalog do server vẽ bằng sharp không còn hiện chữ thành ô vuông.
+- Giữ các gói hệ thống mặc định của Railpack bằng mục "..." trong deploy.aptPackages, chỉ thêm hai gói font.
+- Thêm test giữ cấu hình font; đã tái hiện lỗi và xác nhận cách sửa trong container node:24-bookworm-slim.
+
+## Unreleased - 16 thiệp kể chuyện theo góc nhìn người nhận (2026-11-28)
+
+- Dựng lại 16 Originals: mỗi mẫu có bìa tối với một trong sáu cơ chế mở 3D (hộp quà, dấu sáp, cửa đôi, máy ảnh in ảnh, bóc lịch, ống kính), tương tác riêng và lời kết gắn với câu chuyện.
+- Ba mẫu có hai nhánh do người nhận chọn; thiệp mời có vé sự kiện và đồng hồ đếm ngược tự lấy ngày giờ của thiệp mời.
+- Thư viện và trang chủ chỉ liệt kê 16 Originals và mẫu Creator; mẫu hệ thống cũ vẫn mở, tạo và xuất bản được qua link trực tiếp.
+- Nút trong thiệp tự chọn màu chữ đọc được theo nền; bỏ chữ "(minh họa)" trên bản xem thử; ẩn chữ alt khi ảnh bìa đang tải.
+- Nội dung VI/EN cùng khóa, cùng bố cục (scripts/build/originals-copy.mjs); cập nhật báo cáo docs/danh-gia-ma-nguon.md.
+- Dữ liệu demo lấy mẫu trả phí qua link trực tiếp khi Thư viện không còn mẫu trả phí (sửa CI demo:web --prepare).
+- Lưu ý: cả 16 mẫu hiện miễn phí; cần quyết định mẫu Premium. Thư viện MySQL production cần áp dụng đề xuất originals-update để thấy thiết kế mới.
+
+## Unreleased — Rà thư viện và chốt WIP (2026-11-28)
+
+- Đồng bộ token/UI và xử lý nhãn nút Studio EN ở 391–700 px theo kích thước nội dung; giữ bố cục cột trên màn hình nhỏ.
+- Đưa fit một trang và đọc lời nhắn dài theo phần vào viewer dùng chung của 45 mẫu; giữ source/ID/dữ liệu và 16 mẫu mới từ main.
+- Rà 45 mẫu, 1.393 unit tests, Canvas browser, UI regression và Garden Tea MySQL QA cô lập; sửa fixture thư viện còn thiếu Garden Tea.
+- Sinh lại bìa VI/EN từ tài liệu hiện hành; video, dữ liệu và bằng chứng QA chỉ giữ local.
+
+## Unreleased - Khắc phục browser CI (2026-11-28)
+
+- Thu gọn khoảng cách giữa bộ mẫu và phần hành trình trên desktop, giữ kiểm tra giới hạn khoảng trắng hiện có.
+- Đồng bộ kỳ vọng Catalog/MySQL với bộ 16 Originals và kiểm tra carousel quay vòng đủ 16 mẫu.
+
+## Unreleased - UI theo mùa và bộ 16 thiệp (2026-11-27)
+
+- Làm lại hero, chữ, màu và chuyển động CSS 3D; dùng cùng bố cục VI/EN.
+- Thêm chiến dịch Giáng sinh, năm mới, đoàn viên, có tắt hiệu ứng và hỗ trợ giảm chuyển động/tiết kiệm dữ liệu.
+- Thiết kế lại 16 Originals với lời dẫn riêng, 4 cảnh nối tiếp, đường bỏ qua hiệu ứng và ảnh cover phù hợp Catalog.
+- Ưu tiên 16 mẫu hệ thống, giữ nguyên giá, quyền, nháp và quà đã phát hành.
+- Bổ sung nguồn cấu hình và build Hostinger, đề xuất cập nhật thư viện có revision, cùng báo cáo kỹ thuật/nghiệp vụ.
+- Chưa triển khai lên Hostinger/Railway hoặc áp dụng cập nhật MySQL.
+
+## Unreleased — Signature S5B (2026-11-27)
+
+- Thêm sáu hiệu ứng mở thiệp riêng trên layer Signature, sử dụng nút chạm/bàn phím và lifecycle motion hiện có.
+- Giữ rotation, opacity và artwork của Sender; nhận diện qua kind để hoạt động khi nhân bản.
+- Bổ sung nhãn VI/EN, giảm chuyển động và hủy animation khi rời cảnh; tiếp tục giữ Catalog QA riêng.
+
+## Unreleased — Signature S5A Local Review (2026-11-27)
+
+- Cho phép xem và tạo nháp sáu mẫu Signature trong Catalog profile demo JSON riêng qua `--signature`; giữ production mặc định tắt.
+- Nạp ảnh cover từ Canvas renderer theo quyền đọc Catalog, bổ sung metadata VI/EN và slot sự kiện cho Sender.
+- Không chèn mẫu vào seed thương mại hoặc MySQL; chưa khôi phục animation đặc trưng.
+
+## Unreleased — Signature S4 (2026-11-27)
+
+- Tạo sáu Canvas template nghiệm thu nội bộ VI/EN với artwork Signature riêng, bốn cảnh và slot sự kiện, ảnh tùy chọn.
+- Bổ sung factory và công cụ xuất JSON/SVG local; chưa kích hoạt Catalog hoặc MySQL seed, chưa triển khai opening riêng.
+- Không thêm dependency, migration hoặc ảnh cá nhân.
+
+## Unreleased — Signature S3 (2026-11-27)
+
+- Cho phép đổi màu vector Signature chỉ có nét viền, giữ màu cố định và đường nét khi áp dụng Fabric.
+- Giới hạn Inspector của vector Signature ở các thuộc tính có tác dụng; giữ điều khiển hình học và ảnh hiện tại.
+- Cho phép sắp xếp ô ảnh tùy chọn chưa tải ảnh trong Fabric Studio, không thay đổi quyền Creator hoặc cho phép xuất ảnh placeholder.
+- Bổ sung kiểm thử hồi quy theo 6 concept; không thêm dependency hoặc migration.
+
+## Unreleased — Signature S2 (2026-11-27)
+
+- Đăng ký sáu cụm artwork Signature vào thư viện Elements, hỗ trợ chèn 34 layer độc lập và tìm kiếm VI/EN.
+- Bổ sung các mục thiếu trong MySQL theo giao dịch, giữ nguyên chỉnh sửa và trạng thái Admin; không tạo template công khai hoặc migration mới.
+- Cập nhật kiểm thử số lượng Elements, giữ nguyên 293 mục cũ.
+
+## Unreleased — Momevia Originals 16 (2026-11-27)
+
+- Thêm 16 mẫu Canvas gốc VI/EN, 4 scene tương tác, artwork SVG và khung ảnh cá nhân hóa; giữ nguyên 28 mẫu cũ.
+- Thêm dữ liệu thư viện thiếu theo giao dịch, không ghi đè bản sửa Admin; giá mẫu mới mặc định 0 VND để nghiệm thu.
+- Bổ sung đếm ngược, bản đồ và lịch sự kiện theo thông tin công khai đã xác thực; tạm dừng nhạc khi phát bản ghi cá nhân.
+- Không thêm dependency hoặc migration.
+
+## Unreleased — Phase 4.6A Auth Aurora (2026-11-27)
+
+- Làm mới bố cục Login/Register tối với artwork 3D tách khỏi nội dung, nút dùng gradient thương hiệu và typography tự xuống dòng.
+- Giới hạn animation giới thiệu một lần trên desktop, giữ vùng bấm ổn định, focus rõ ràng và hỗ trợ reduced motion.
+- Giữ nguyên OAuth, biểu mẫu, bản dịch VI/EN, tài khoản, phân quyền và dữ liệu; không thêm dependency.
+
+## Unreleased — Phase 4.5H Catalog Acceptance (2026-11-27)
+
+- Bổ sung kiểm thử liên kết renderer, giá mẫu, phân trang, quyền yêu thích Guest/Customer và phiên bản Creator bằng fixture.
+- Nghiệm thu Catalog trên sáu cấu hình VI/EN bằng Browser E2E, đối chiếu giá API, bộ lọc, Preview, focus và điều hướng Back; lưu ảnh khi có thư mục artifact.
+- Không thay đổi runtime, dữ liệu, dependency hoặc migration.
+
+## Unreleased — Phase 4.5G Catalog Cover Loading (2026-11-27)
+
+- Trì hoãn ảnh bộ sưu tập theo mùa và ảnh Creator trong lưới danh mục/yêu thích bằng bộ tải ảnh theo viewport hiện có.
+- Giữ nguyên URL, kích thước ảnh, giá, bản dịch, ảnh Hero và ảnh trang chi tiết; không thêm cache dữ liệu người dùng hoặc dependency.
+- Bổ sung kiểm thử markup, chuyển trạng thái tải ảnh và tái sử dụng ảnh khi lọc.
+
+## Unreleased — Phase 4.5F.1 Preview Price Marker (2026-11-27)
+
+- Đổi marker giá Preview để tránh trùng tiền tố với nút mở Preview; giữ nguyên giá và luồng tạo thiệp.
+- Bổ sung kiểm thử hồi quy marker, không nới lỏng các kiểm thử Hero hiện có.
+
+## Unreleased — Phase 4.5F Catalog Price Discovery (2026-11-27)
+
+- Phân loại giá mẫu theo số nguyên VND hợp lệ; không coi giá thiếu, rỗng hoặc sai kiểu là miễn phí.
+- Hiển thị giá và nhãn trả phí rõ ràng; đồng bộ giá trong Preview khi Hero đổi mẫu, giải thích phạm vi giá và quyền xuất bản bằng VI/EN.
+- Giữ tuyến tạo thiệp, quyền sử dụng, thanh toán, dữ liệu và phân trang; không thêm dependency hoặc migration.
+
+## Unreleased — Phase 4.5E Seasonal Collections (2026-11-27)
+
+- Ưu tiên chiến dịch đang diễn ra, mùa sắp tới, sau đó các mùa đã qua; dữ liệu lịch thiếu không làm lỗi danh mục.
+- Hiển thị nhãn theo mùa, tên dịp, giá thật và số mẫu; đồng bộ VI/EN, token, responsive, focus và reduced motion.
+- Giữ danh sách chính, bộ lọc, quyền sử dụng mẫu và dữ liệu seed; không thêm dependency hoặc migration.
+
+## Unreleased — Phase 4.5D Template Preview Experience (2026-11-27)
+
+- Chuẩn hóa giao diện xem thử theo token, ưu tiên CTA dùng mẫu, trạng thái tải/lỗi rõ ràng và bố cục responsive.
+- Giữ ghi chú mô phỏng trong suốt phiên xem; đặt lại trạng thái tải và vị trí cuộn khi mở lại, giữ cơ chế hủy request và dispose player.
+- Giữ URL tạo thiệp, phiên bản mẫu, quyền truy cập và runtime hiện có; không thêm dependency hoặc migration.
+
+## Unreleased — Phase 4.5C Catalog Card Motion (2026-11-27)
+
+- Hiệu ứng nghiêng CSS 3D chỉ trên artwork khi dùng chuột, giữ nguyên vị trí nút yêu thích, vùng xem mẫu và metadata.
+- Nhãn xem mẫu luôn hiện; tăng vùng chạm yêu thích, giữ focus và tắt chuyển động trên thiết bị cảm ứng hoặc khi giảm chuyển động.
+- Đăng ký CSS trong cả gói đầy đủ và gói Catalog; bổ sung kiểm thử hợp đồng và hồi quy trình duyệt. Không thêm dependency hoặc migration.
+
+## Unreleased — Phase 4.5B Catalog Active Filters (2026-11-27)
+
+- Hiển thị điều kiện đang áp dụng, xóa từng chip và giữ các điều kiện còn lại; đồng bộ control, URL, focus và phân trang.
+- Dùng nhãn VI/EN và token giao diện hiện có, escape dữ liệu; giữ API, giá, quyền và thuật toán lọc.
+- Bổ sung sáu kiểm thử hồi quy, không thêm dependency hoặc migration.
+
+## Unreleased — Phase 4.5A Catalog Layout (2026-11-27)
+
+- Làm mới bố cục Catalog bằng token màu, spacing, radius và elevation hiện có.
+- Chuẩn hóa lưới ba, hai và một cột; giữ focus, reduced motion và giao diện VI/EN.
+- Giữ renderer, bộ lọc, phân trang, artwork, giá và quyền sử dụng mẫu. Không thêm dependency hoặc migration.
+- Bổ sung năm kiểm thử hợp đồng CSS và cập nhật phiên bản stylesheet.
+
+## Unreleased — Phase 4.4H.2 Marketing Performance Gate (2026-11-27)
+
+- Bổ sung nghiệm thu báo cáo local-lab v2 theo ngân sách p75, kiểm tra đủ dữ liệu VI/EN và viewport.
+- Phát hiện lỗi JavaScript, tràn ngang và cảnh báo suy giảm so với baseline; không thay đổi runtime hoặc database.
+- Bổ sung 13 Unit Test; chưa đo INP và không suy diễn kết quả production từ lab.
+
+## Unreleased — Phase 4.4H.1 Landing Performance (2026-11-27)
+
+- Tạm ẩn Floating CTA khi nhập liệu trên thiết bị cảm ứng.
+- Hạn chế đo DOM khi không cần kiểm tra va chạm.
+- Bảo toàn Home Construction, Hero Carousel và reduced motion.
+
+## Unreleased — Phase 4.4G.2 Carousel Accessibility (2026-11-27)
+
+- Thêm điều khiển tạm dừng và tiếp tục Hero Carousel trên desktop; giữ chọn mẫu thủ công trên mobile và hỗ trợ bàn phím, VI/EN, reduced motion.
+- CTA nổi nhường chỗ cho CTA sau khi mở quà và trong hiệu ứng dựng trang chủ. Giữ cơ chế animation, phân quyền và nghiệp vụ hiện có.
+- Cập nhật kiểm thử Hero Carousel và CTA; không thêm dependency hoặc migration.
 
 ## Unreleased — Đồng bộ UI và responsive Momevia (2026-11-27)
 
@@ -88,6 +397,7 @@
 - Đồng bộ khung Garden Tea và hàng điều hướng trên tất cả trang nội dung. Nút đọc tiếp/quay lại dùng cùng cỡ chữ, kích thước, màu và khoảng cách; nội dung dài, ảnh tùy chọn và RSVP không làm đổi chiều cao khung. Canvas hỗ trợ nút cố định cuối thiệp, còn nội dung dài cuộn riêng ở phía trên.
 - Có bản dựng và vùng dữ liệu kiểm thử local riêng; chưa triển khai lên môi trường vận hành.
 
+
 ## Unreleased — Kiểm định thiết kế Canvas và thư viện thiệp (2026-11-27)
 
 - Sửa bản xuất PNG trong Fabric Studio để giữ chú thích, mặt nạ ảnh, chữ cái mở đoạn và thứ tự các lớp hình. Hoàn tác, làm lại và nhân bản giữ đúng nội dung và kiểu dáng đã chỉnh.
@@ -97,6 +407,7 @@
 ## Unreleased — Nhóm khối trên canvas (2026-11-27)
 
 - Khi thêm một khối nhiều lớp từ thư viện, người gửi có thể di chuyển, xoay, đổi kích thước hoặc nhân bản cả khối và vẫn chỉnh được từng ảnh, đoạn chữ. Các lớp rời trong nháp cũ có thể nhóm lại bằng thao tác chọn nhiều lớp.
+
 
 ## Unreleased — Phase 4.4F CTA Conversion (2026-11-27)
 

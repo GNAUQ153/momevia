@@ -121,7 +121,7 @@ try{
   assert.equal(await verify.evaluate(n=>globalThis.getComputedStyle(n).outlineStyle),'solid');
  }
  for(const r of results){
-  if(r.item==='A1/A3'){assert(contrast(r.color,r.background)>=4.5,JSON.stringify(r));assert(r.buttons.every(b=>b.height>=44&&b.height<=52));}
+  if(r.item==='A1/A3'){assert(contrast(r.color,r.background)>=4.5,JSON.stringify(r));assert(r.buttons.every(b=>b.height>=44&&b.height<=52),JSON.stringify(r));}
   if(r.item==='A2'){assert(contrast(r.color,'rgb(255,255,255)')>=4.5,JSON.stringify(r));assert.equal(r.font,'14px');}
   if(r.item==='A4')assert(r.text.every(t=>t.includes('₫')&&!/Free|Miễn phí/.test(t)));
   if(r.client)assert(r.scroll<=r.client+1,JSON.stringify(r));

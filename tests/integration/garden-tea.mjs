@@ -5,9 +5,10 @@ import { startSfxFixture } from './sfx-fixture.mjs';
 import { loadEnvironment } from '../../src/shared/config.mjs';
 import { editInvitation } from '../../web/js/shared/canvas/invitation.js';
 
-const sql = process.argv.includes('--mysql-local');
-if (sql) loadEnvironment();
-const fixture = await startSfxFixture({ label: 'garden-tea', sql, externalSql: sql });
+const externalSql = process.argv.includes('--mysql-local');
+const sql = externalSql || process.argv.includes('--mysql');
+if (externalSql) loadEnvironment();
+const fixture = await startSfxFixture({ label: 'garden-tea', sql, externalSql });
 const { request, register } = fixture;
 const owner = await register('Garden Tea sender');
 const completed = [];

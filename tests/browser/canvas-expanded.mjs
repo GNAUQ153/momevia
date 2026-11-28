@@ -158,15 +158,15 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     await addTab.click();
     // Không giảm bộ cũ: 100 khối gốc + 24 họa tiết Phase 5.4 + 48 vector Phase 5.5.
     const catalogIds = catalog.flatMap(group => group.items.map(item => item.id));
-    assert.equal(catalogIds.filter(id => !/^m5[45]-/.test(id) && !id.startsWith('object-') && !id.startsWith('natural-') && !id.startsWith('motion-') && !id.startsWith('garden-') && !id.startsWith('drive-') && !EVENT_CLUSTER_IDS.includes(id) && id!=='sound-button').length, 100, 'Không được thiếu 100 elements gốc');
+    assert.equal(catalogIds.filter(id => !/^m5[45]-/.test(id) && !id.startsWith('object-') && !id.startsWith('natural-') && !id.startsWith('motion-') && !id.startsWith('garden-') && !id.startsWith('drive-') && !id.startsWith('signature-') && !EVENT_CLUSTER_IDS.includes(id) && id!=='sound-button').length, 100, 'Không được thiếu 100 elements gốc');
     assert.equal(catalogIds.filter(id=>id.startsWith('object-')).length,21,'All 21 refreshed objects are reusable insertions');
     assert.equal(catalogIds.filter(id => id.startsWith('m54-')).length, 24, 'Không được mất sticker Phase 5.4');
     assert.equal(catalogIds.filter(id => id.startsWith('m55-')).length, 48, 'Phải có đủ 48 hình trang trí mới');
-    assert.equal(new Set(catalogIds).size, 319, 'Không được trùng ID element');
+    assert.equal(new Set(catalogIds).size, 325, 'Không được trùng ID element');
     const visibleIds = await page.locator('[data-block]:visible').evaluateAll(nodes => nodes.map(node => node.dataset.block));
     assert.deepEqual(visibleIds.slice().sort(), catalogIds.slice().sort(),
-      'Thư viện phải hiển thị đủ 319 elements, không thiếu hoặc trùng mục');
-    assert.match(await page.locator('#editor-block-count').innerText(), /319/);
+      'Thư viện phải hiển thị đủ 325 elements, không thiếu hoặc trùng mục');
+    assert.match(await page.locator('#editor-block-count').innerText(), /325/);
     await shot(page,'library-1440.png');
     const search = page.locator('[data-block-search]');
     await search.fill('con dau');
@@ -196,6 +196,26 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
         const card = page.locator(`[data-block="${item.id}"]`);
         await card.scrollIntoViewIfNeeded();
         await card.locator('.editor-thumbnail-surface > *').first().waitFor();
+        if (item.id === 'garden-attendance') {
+          await card.click();
+          await page.getByRole('alert').filter({ hasText: 'Hãy chèn khối này vào mẫu thiệp mời có thông tin sự kiện.' }).waitFor();
+          assert.equal(await active().count(), 0, 'RSVP requires invitation metadata');
+          const invitation = await desktop.newPage();
+          try {
+            await invitation.goto(`${base}/create/garden-tea?mode=layout`);
+            const board = invitation.locator('.editor-artboard .editor-stage-element');
+            await board.first().waitFor();
+            const before = await board.count();
+            await invitation.locator('[data-editor-action="library-tab"][data-tab="add"]').click();
+            await invitation.locator('[data-block-group-select]').selectOption('');
+            await invitation.locator('[data-block-search]').fill('');
+            await invitation.locator('[data-block="garden-attendance"]').click();
+            await invitation.waitForFunction(count => globalThis.document.querySelectorAll('.editor-artboard .editor-stage-element').length === count, before + 1);
+            await invitation.locator('[data-editor-action="undo"]').click();
+            assert.equal(await board.count(), before, 'Eligible RSVP insertion is one undo step');
+          } finally { await invitation.close(); }
+          continue;
+        }
         await card.click();
         const count = item.create().length;
         try{await page.waitForFunction(count=>globalThis.document.querySelectorAll('.editor-artboard .editor-stage-element').length===count,count);}catch(error){throw new Error('Insertion failed for '+item.id,{cause:error});}
@@ -217,11 +237,11 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     await page.locator('[data-block-group-select]').selectOption('');
     // Lọc đúng 48 phần tử mới và 12 phần tử dùng gần đây, không cần tải lại trang.
     await control('filter-blocks').filter({hasText:'Mới thêm'}).click();
-    assert.equal(await page.locator('[data-block]:visible').count(), 159);
+    assert.equal(await page.locator('[data-block]:visible').count(), 165);
     await control('filter-blocks').filter({hasText:'Vừa dùng'}).click();
     assert.equal(await page.locator('[data-block]:visible').count(), 12);
     await control('filter-blocks').filter({hasText:'Tất cả'}).click();
-    assert.equal(await page.locator('[data-block]:visible').count(), 319);
+    assert.equal(await page.locator('[data-block]:visible').count(), 325);
     if (artifacts) {
       await page.evaluate(() => {
         const doc = globalThis.document;

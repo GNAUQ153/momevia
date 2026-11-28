@@ -1,6 +1,6 @@
 import fs from'node:fs';import path from'node:path';import assert from'node:assert/strict';import{chromium}from'playwright';
 export async function runGiftVolumeProof(base){
- const out=path.resolve('local/natural-objects-20261128');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
+ const out=path.resolve('local/natural-objects-20261128');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||undefined,headless:true});
  try{const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'no-preference'});await page.goto(base);await page.evaluate(async()=>{
   const {driveElementCards}=await import('/js/shared/canvas/drive-elements.js'),{renderElement,applyLayout}=await import('/js/features/gift-runtime/renderer.js'),{createMotion}=await import('/js/features/gift-runtime/effects.js'),{eventMediaUrl}=await import('/js/shared/canvas/event-media.js');
   globalThis.document.body.replaceChildren();const host=globalThis.document.createElement('div');host.className='gift-runtime';host.dataset.motion='on';host.style.backgroundColor='#F5EFFF';host.style.width='390px';host.style.height='844px';globalThis.document.body.append(host);

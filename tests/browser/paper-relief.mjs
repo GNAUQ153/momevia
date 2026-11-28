@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {chromium} from 'playwright';
 export async function runPaperReliefProof(base){
- const out=path.resolve('local/paper-relief-20261128');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),results=[];
+ const out=path.resolve('local/paper-relief-20261128');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||undefined,headless:true}),results=[];
  async function mount(page,kind,depth=8){
   await page.goto(base);await page.evaluate(async({kind,depth})=>{
    const {createDocument}=await import('/js/shared/canvas/presets.js'),{driveElementCards}=await import('/js/shared/canvas/drive-elements.js'),{addObjectAssets}=await import('/js/shared/canvas/natural-objects.js'),{eventMediaUrl}=await import('/js/shared/canvas/event-media.js'),{mountPlayer}=await import('/js/features/gift-runtime/index.js');

@@ -1,6 +1,8 @@
 import fs from'node:fs';import path from'node:path';import assert from'node:assert/strict';import{fileURLToPath}from'node:url';import{execFile}from'node:child_process';import{promisify}from'node:util';
 import{startSfxFixture}from'./sfx-fixture.mjs';import{CanvasLibraryService}from'../../src/modules/designs/library.service.mjs';import{builtinLibraryItems}from'../../src/modules/designs/library.seed.mjs';
 import{buildDriveLibraryRollout,planDriveLibraryRollout,applyDriveLibraryRollout,driveFingerprint,DRIVE_LIBRARY_KEYS,PAPER_LIBRARY_KEYS}from'../../src/modules/designs/drive-library-rollout.mjs';
+import{ORIGINAL_IDS}from'../../web/js/shared/canvas/originals-data.js';
+import{signatureElementIds}from'../../web/js/shared/canvas/signature/registry.js';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const reviewedPath=process.argv.find(a=>a.startsWith('--reviewed='))?.slice(11);if(!reviewedPath)throw new Error('Pass --reviewed=<immutable reviewed library export>');
 const reviewed=JSON.parse(fs.readFileSync(path.resolve(reviewedPath),'utf8'));
@@ -24,8 +26,15 @@ try{
  for(const r of reviewed)await conn.execute('INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?)',[r.kind,r.id,r.revision,r.status,r.sortOrder,JSON.stringify(r.definition)]);
  let old=(await library.rows()).find(r=>r.kind==='template'&&r.id==='proud-of-you');
  await library.put(admin,old.kind,old.id,{expectedRevision:old.revision,definition:{...old.definition,title:{vi:'Bản Admin QA giữ nguyên',en:'Preserved Admin QA edition'}}});
- const outside=(await library.rows()).filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint);
- await library.ready();assert.deepEqual((await library.rows()).filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint),outside);completed.push('existing library bootstrap preserves Admin edits and does not silently replace reviewed rows');
+ const beforeBootstrap=await library.rows();
+ await library.ready();const afterBootstrap=await library.rows();
+ for(const before of beforeBootstrap)assert.equal(driveFingerprint(afterBootstrap.find(r=>r.kind===before.kind&&r.id===before.id)),driveFingerprint(before),'Bootstrap changed existing '+before.kind+':'+before.id);
+ const collectionRows=builtinLibraryItems().filter(r=>r.kind==='template'&&ORIGINAL_IDS.includes(r.id)||r.kind==='element'&&signatureElementIds.includes(r.id));
+ const missingCollections=collectionRows.filter(r=>!beforeBootstrap.some(before=>r.kind===before.kind&&r.id===before.id));
+ const appended=afterBootstrap.filter(r=>!beforeBootstrap.some(before=>r.kind===before.kind&&r.id===before.id));
+ assert.deepEqual(appended.map(r=>r.kind+':'+r.id).sort(),missingCollections.map(r=>r.kind+':'+r.id).sort(),'Only main append-only Originals/Signature bootstrap is allowed');
+ const outside=afterBootstrap.filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint);
+ await library.ready();assert.deepEqual((await library.rows()).filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint),outside);completed.push('main append-only collections bootstrap retains every existing/Admin row exactly and is idempotent');
  // Exercise a row whose definition actually changes in this reviewed rollout.
  // Bumping an already identical Garden row can legitimately match a retry.
  const changed=bundle.changes.find(c=>c.before&&driveFingerprint(c.before.definition)!==driveFingerprint(c.next.definition));assert(changed,'The test rollout must contain a changed definition');

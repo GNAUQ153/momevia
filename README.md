@@ -91,16 +91,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bổ sung CTA tạo thiệp sau khi mở quà mẫu, dùng chung hộp thoại chọn loại thiệp với Hero; chuyển replay thành hành động phụ, giữ focus, giao diện VI/EN và reduced motion. Không phát sinh giao dịch hoặc dữ liệu nghiệp vụ.
+- Bổ sung audit metadata chỉ đọc cho migration 020; pin checksum migration và chặn nghiệm thu nếu cấu trúc session không khớp.
+- Mở rộng MySQL QA hiện có để kiểm tra phiên legacy, thu hồi từng phiên và đổi mật khẩu cạnh tranh qua hai kết nối; ghi rõ điều kiện nghiệm thu Auth.
 
 **Các commit gần nhất trên `main`:**
 
-- `5dd6c55` — feat(ui): introduce contextual gift showcase CTA and shared creation dialog (2026-11-27)
-- `af9c0ef` — feat(ui): introduce interactive gift opening showcase and replay (2026-11-27)
-- `b75905e` — feat(ui): introduce responsive interactive journey bento layout (2026-11-27)
-- `f3d9d77` — feat(ui): improve scroll reveal with staggered motion and stable section layout (2026-11-27)
-- `d5f25c9` — feat(ui): introduce animated hero mesh gradient with bounded motion lifecycle (2026-11-27)
-- `881b299` — fix(ui): stabilize responsive spacing between hero and featured templates (2026-11-27)
+- `6deb6e7` — test(canvas): keep recovery-journey at its relative path inside the fixture (2026-11-28)
+- `2e712c7` — feat(auth): consent, privacy center, session inventory and festival UI (2026-11-28)
+- `2af4740` — fix(release): include railpack.json in the verified release package (2026-11-28)
+- `da3eeee` — fix: serve .mjs as JavaScript on Hostinger and derive Originals scene count (2026-11-28)
+- `643ed6c` — fix(deploy): keep Railpack default runtime packages alongside fonts (2026-11-28)
+- `3e0dd79` — fix(deploy): install fonts on Railway for server-rendered covers (2026-11-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { runHeroTemplatesBrowser } from './hero-templates.mjs';
 import { runFeaturedCarousel } from './featured-carousel.mjs';
+import { runCatalogCardMotion } from './catalog-card-motion.mjs';
+import { runCatalogAcceptance } from './catalog-acceptance.mjs';
 
 const screens = [[1614, 1040], [1440, 900], [1024, 768], [820, 1180], [768, 1024], [390, 844], [320, 740]];
 
@@ -226,7 +228,7 @@ export async function runHomeBrowser(base) {
           assert(await journey.locator('[data-mkt-step="create"]').evaluate(node =>
             parseFloat(globalThis.getComputedStyle(node).fontSize) >= 13), 'mobile step labels remain readable');
           await journey.locator('[data-mkt-step="create"]').click();
-          await journey.locator('[data-mkt-journey-scene]').evaluate(scene => {
+          const afterVertical = await journey.locator('[data-mkt-journey-scene]').evaluate(scene => {
             const makeTouch = (type, x, y) => {
               const touch = new globalThis.Touch({ identifier: 1, target: scene, clientX: x, clientY: y });
               const options = type === 'touchstart'
@@ -235,8 +237,13 @@ export async function runHomeBrowser(base) {
               scene.dispatchEvent(new globalThis.TouchEvent(type, options));
             };
             makeTouch('touchstart', 215, 120);
+            makeTouch('touchend', 212, 240);
+            const stage = scene.dataset.stage;
+            makeTouch('touchstart', 215, 120);
             makeTouch('touchend', 120, 123);
+            return stage;
           });
+          assert.equal(afterVertical, 'create', 'Vertical swipe does not change stage');
           assert.equal(await journey.locator('[data-mkt-journey-scene]').getAttribute('data-stage'), 'share');
           assert.equal(await journey.locator('[data-mkt-step="share"]').getAttribute('aria-pressed'), 'true');
           assert.equal(await journey.locator('[data-mkt-panel="share"]').isVisible(), true);
@@ -361,6 +368,8 @@ export async function runHomeBrowser(base) {
     await motionPage.close();
     await runHeroTemplatesBrowser(browser, base);
     await runFeaturedCarousel(browser,base);
+    await runCatalogCardMotion(browser, base);
+    await runCatalogAcceptance(browser, base);
     console.log('PASS Browser home VI/EN: seven viewports, compact section gaps, first-screen actions, preview, Escape and focus, Back and how-it-works, reduced motion.');
   } finally { await browser.close(); }
 }
@@ -416,12 +425,12 @@ async function verifyCatalog(context, page, base) {
   await page.reload();
   assert.equal(await free.isChecked(), true);
   assert.equal(await page.locator('.seasonal-shelf').isVisible(), false);
-  await search.fill('sunny wishes');
+  await search.fill('qua cau tuyet');
   await page.locator('#catalog-grid .template-card__title').click();
   const returnLink = page.locator('.breadcrumb a');
-  assert.match(await returnLink.getAttribute('href'), /free=1&q=sunny\+wishes/);
+  assert.match(await returnLink.getAttribute('href'), /free=1&q=qua\+cau\+tuyet/);
   await page.goBack();
-  assert.equal(await search.inputValue(), 'sunny wishes');
+  assert.equal(await search.inputValue(), 'qua cau tuyet');
   assert.equal(await free.isChecked(), true);
   const clearSearch = page.locator('#template-search-clear');
   assert.equal(await clearSearch.isEnabled(), true);
@@ -435,16 +444,14 @@ async function verifyCatalog(context, page, base) {
   await page.locator('.catalog-reset').click();
   await page.waitForURL('**/explore');
   assert.equal(await free.isChecked(), false);
-  const shelf = page.locator('.seasonal-shelf');
-  await shelf.waitFor();
-  const [searchBox, shelfBox] = await Promise.all([search.boundingBox(), shelf.boundingBox()]);
-  assert(searchBox.y < shelfBox.y && searchBox.y + searchBox.height < page.viewportSize().height);
+  // Thư viện chỉ còn 16 mẫu Originals nên không hiển thị kệ mẫu theo mùa cũ.
+  assert.equal(await page.locator('.seasonal-shelf').count(), 0);
   await page.goBack();
   await page.waitForURL('**/pricing');
   await page.goto(base + '/explore');
   assert.equal(await free.isChecked(), false);
-  await search.fill('loi moi ben hien');
-  assert.equal(await page.locator('#catalog-grid .template-card[data-template-id="loi-moi-ben-hien"]').count(), 1, 'Vietnamese search works without accents');
+  await search.fill('hen nhau ben tach ca phe');
+  assert.equal(await page.locator('#catalog-grid .template-card[data-template-id="coffee-catchup"]').count(), 1, 'Vietnamese search works without accents');
   await search.fill('khong-co-mau-nao-qa-20261126');
   await page.locator('#catalog-grid .empty-state').waitFor();
   await page.locator('[data-clear-search]').click();
@@ -458,19 +465,14 @@ async function verifyCatalog(context, page, base) {
   const first = page.locator('#catalog-grid .template-card').first();
   const firstBox = await first.boundingBox();
   assert(firstBox.y < 844);
-  const shelfSummary = shelf.locator('summary');
-  assert.equal(await shelf.getAttribute('open'), null);
-  await shelfSummary.tap();
-  assert.notEqual(await shelf.getAttribute('open'), null);
-  await shelfSummary.press('Enter');
-  await search.fill('midnight bloom');
+  await search.fill('buu thiep mua dong');
   const cover=first.locator('img');
   await cover.waitFor({state:'visible'});
   await cover.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>Boolean(globalThis.document.querySelector('#catalog-grid .template-card img[src]:not([data-cover-lazy])')));
   const retainedCover=await cover.elementHandle(),coverSource=await cover.getAttribute('src');
   const retained = await first.elementHandle();
-  await search.fill('MIDNIGHT BLOOM');
+  await search.fill('BUU THIEP MUA DONG');
   assert.equal(await first.evaluate((node, original) => node === original, retained), true);
   assert.equal(await cover.evaluate((node, original) => node === original, retainedCover),true);
   assert.equal(await cover.getAttribute('src'),coverSource);

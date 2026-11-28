@@ -1,4 +1,7 @@
 import { DRIVE_TEMPLATE_META, createDriveTemplate } from './drive-templates.js';
+import { createSignatureTemplate } from './signature/templates.js';
+import { ORIGINALS } from './originals-data.js';
+import { createOriginalTemplate } from './originals.js';
 import { createGardenTea, GARDEN_TEA_ID } from './garden-tea.js';
 import { createInteractiveTemplate } from './interactive-templates.js';
 import { createOpenMeTemplate } from './open-me-templates.js';
@@ -38,6 +41,7 @@ export const BASIC_TEMPLATES = Object.freeze({
   'hai-phong-bi': { motif: 'two-letters', name: canonicalText('templates.hai-phong-bi.name'), bg: '#FFF8EB', paper: '#FFF8EB', ink: '#442638', accent: '#F4C9C4', detail: '#47715C', button: '#963851', headline: canonicalText('templates.hai-phong-bi.headline'), font: 'serif' },
   'to-doan-cau-se-chon': { motif: 'prediction', name: canonicalText('templates.to-doan-cau-se-chon.title'), bg: '#F5EFFF', paper: '#FFFAF6', ink: '#442638', accent: '#A987C9', detail: '#E8A5BC', button: '#77539B', headline: canonicalText('templates.to-doan-cau-se-chon.title'), font: 'serif' },
   ...COLLECTION_2027,
+  ...Object.fromEntries(ORIGINALS.map(p => [p.id, { ...p, note: true }])),
 });
 export const MEMORY_TEMPLATE_ID = 'mot-ky-niem';
 export const memoryGreetingStarterKeys = ['templates.starter.memory', 'templates.starter.thanks', 'templates.starter.birthday'];
@@ -59,6 +63,10 @@ export function createBasicTemplate(template, localize = canonicalText) {
   if (configured) return validateDocument(pinDocumentArtwork(configured));
   const drive=createDriveTemplate(template?.id,localize);
   if(drive)return validateDocument(drive);
+  const signature = createSignatureTemplate(template?.id, localize);
+  if (signature) return signature;
+  const original = createOriginalTemplate(template?.id, localize);
+  if (original) return original;
   if (template?.id === GARDEN_TEA_ID) return validateDocument(createGardenTea(localize));
   const openMe = createOpenMeTemplate(template?.id, localize);
   if (openMe) return openMe;

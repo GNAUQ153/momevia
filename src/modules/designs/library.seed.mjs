@@ -1,3 +1,4 @@
+import { signatureElementIds } from '../../../web/js/shared/canvas/signature/registry.js';
 import { stickerVector } from '../../../web/js/shared/canvas/sticker-style.js';
 import { eventRecipes } from '../../../web/js/shared/canvas/event-recipes.js';
 import { registry } from '../../../web/js/shared/canvas/registry.js';
@@ -49,7 +50,7 @@ export function builtinLibraryItems() {
     // Capture the complete compositions, not names pointing back to JS factories.
     for (const [index, group] of catalog.entries()) for (const card of group.items){
       const elements=card.create();
-      if(card.titleTexts||card.id==='natural-motion-heart'){
+      if(card.titleTexts||card.id==='natural-motion-heart'||signatureElementIds.includes(card.id)){
         const ids=new Map(elements.map((e,i)=>[e.id,card.id+'-subject'+(i?'-'+i:'')]));
         for(const e of elements){e.id=ids.get(e.id);if(e.groupId)e.groupId=ids.get(e.groupId);}
       }

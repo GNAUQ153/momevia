@@ -24,6 +24,8 @@ import { createSoundPlayer } from './audio.js';
 import { DRIVE_BLOCKS } from '../../shared/canvas/drive-elements.js';
 import {DRIVE_OPENING_PRESETS} from '../../shared/canvas/natural-objects.js';
 import { createSoundtrackPlayback } from './soundtrack.js';
+import { playGiftUnboxing } from '../gifts/christmas.js';
+import { signatureOpening, playSignatureOpening } from './signature-opening.js';
 import { stationeryFlow } from '../../shared/canvas/stationery-flow.js';
 export { renderElement, applyLayout, resolveText } from "./renderer.js";
 
@@ -37,6 +39,7 @@ export function mountPlayer(
     replyAdapter,
     onSceneChange = () => {},
     effectPreview,
+    christmasGift = false,
     runtimeVersion = runtimeVersionFor(input),
   } = {},
 ) {
@@ -71,6 +74,7 @@ export function mountPlayer(
   shell.className = `gift-runtime gift-runtime-mode-${mode}`;
   const driveDocument=document.elements.some(e=>DRIVE_BLOCKS.some(([id])=>id===e.props.kind)||DRIVE_OPENING_PRESETS.includes(e.props.preset)||e.accessibility?.label==='Momevia Drive vinyl v1');
   if(driveDocument){shell.classList.add('gift-runtime-drive');recipientContainer?.classList.add('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.add('recipient-section--drive');}
+  if (document.elements.some(e => e.type === 'sticker' && e.props.stickerId === 'originals-illustration')) shell.classList.add('gift-runtime-originals');
   if (isGardenDocument(document)) shell.classList.add('gift-runtime-garden');
   if (document.personalization) shell.classList.add('gift-runtime-personalized');
   if (document.personalization && document.personalization.mode !== 'manual' && !coverHasRecipient(document)) {
@@ -181,7 +185,7 @@ export function mountPlayer(
     };
     soundtrackPlayback = createSoundtrackPlayback(document.soundtrack, { onState: syncMusic });
     syncMusic({ playing: false });
-    musicButton.addEventListener('click', () => { void soundtrackPlayback.toggle(); }, { signal: lifetime.signal });
+    musicButton.addEventListener('click', () => { audio.stop(); void soundtrackPlayback.toggle(); }, { signal: lifetime.signal });
     musicVolume.addEventListener('input', () => {
       const percent = Number(musicVolume.value);
       if (!Number.isFinite(percent)) return;
@@ -226,7 +230,7 @@ export function mountPlayer(
   else shell.append(stage, status);
   stage.after(pageNavigation);
   if (hasSound) shell.insertBefore(soundControl,stage);
-  if (document.soundtrack || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
+  if (document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
     shell.insertBefore(toolbar, stage);
   root.replaceChildren(shell);
   const recipientPreferences=recipientContainer?.querySelector(':scope > .recipient-preferences');
@@ -281,11 +285,13 @@ export function mountPlayer(
     sceneContent = globalThis.document.createElement("div");
     sceneContent.className = "gift-scene-content";
     stage.replaceChildren(sceneContent);
+    pageNavigation.hidden=true;
     stage.style.height='';
     stage.style.backgroundColor = scene.background.color;
     pageNavigation.hidden=true;
     applySurface(stage, scene.effects?.surface);
     const nodes = [];
+    const opening = !family ? signatureOpening(document, scene) : null;
     let firstContentPhoto = true;
     // Layer order changes stacking, while document order preserves reading and Tab.
     const presentation = scenePresentation(document,scene);
@@ -308,7 +314,7 @@ export function mountPlayer(
         replyAdapter,
         signal, motion,
         previewFamily: family,
-        onSound:(sound,options)=>{void audio.play(sound,options);},
+        onSound:(sound,options)=>{if(options?.explicit && sound.kind==='audio') soundtrackPlayback?.pause(); void audio.play(sound,options);},
         onAction: (actions, react) => {
           const [action] = actions;
           if(isSceneFooter(model)&&action?.targetSceneId&&turnPage(sceneDirection(document.scenes,activeSceneId,action.targetSceneId)))return;
@@ -330,7 +336,17 @@ export function mountPlayer(
           const sourceEnvelope=model.props.preset===ENVELOPE_SOURCE_PRESET;
           if(action?.type==='replay'&&sourceEnvelope&&activeSceneId===document.entrySceneId){void react?.(signal);return;}
           if (action?.type === "replay") requestScene(document.entrySceneId, model.sound&&!sourceEnvelope ? undefined : react);
-          else if (action?.targetSceneId) requestScene(action.targetSceneId, model.sound&&!sourceEnvelope ? undefined : react);
+          else if (action?.targetSceneId) {
+            const signature = opening?.controlId === model.id;
+            const openChristmasBox = christmasGift && mode === "public" && motion.enabled() &&
+              scene.id === document.entrySceneId && action.targetSceneId !== scene.id &&
+              (model.id === "open-gift" || model.type === "gift-box" || model.type === "envelope");
+            requestScene(action.targetSceneId, openChristmasBox
+              ? intentSignal => playGiftUnboxing(node, AbortSignal.any([signal, intentSignal]))
+              : signature
+              ? intentSignal => playSignatureOpening(opening, nodes, motion, AbortSignal.any([signal, intentSignal]))
+              : model.sound&&!sourceEnvelope ? undefined : react);
+          }
         },
       });
       node.style.zIndex = String(scene.elementIds.indexOf(model.id));

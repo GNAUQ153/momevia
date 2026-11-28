@@ -77,6 +77,7 @@ export async function runNewTemplates(base) {
     const stage = page.locator('.gift-runtime-stage');
     await stage.getByText('Ảnh mừng sinh nhật', { exact: true }).waitFor();
     await stage.getByRole('button', { name: 'Lật góc khung ảnh' }).click();
+    let lastPart;
     const readLongGreeting=async()=>{
       const greeting=stage.locator('.gift-runtime-text').filter({hasText:'Mừng sinh nhật bạn.'}).first();await greeting.waitFor();
       const previousPart=page.locator('.gift-page-navigation button').first(),nextPart=page.locator('.gift-page-navigation button').last();
@@ -85,7 +86,7 @@ export async function runNewTemplates(base) {
         parts.push(await greeting.textContent());
         assert(await stage.locator('.gift-scene-body').evaluate(node=>node.scrollHeight<=node.clientHeight+1),'Each greeting part fits without scrolling');
         if(await nextPart.isDisabled())break;await nextPart.click();
-      }assert.equal(parts.join(''),long,'Every authored character remains available across fitted parts');
+      }lastPart=parts.at(-1);assert.equal(parts.join(''),long,'Every authored character remains available across fitted parts');
     };
     await readLongGreeting();
     await capture('memory-long-greeting.png');
@@ -98,6 +99,9 @@ export async function runNewTemplates(base) {
     const playerLocale = preferences.locator('.nav-actions [data-locale-select]');
     await playerLocale.selectOption('en');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'en');
+    await page.getByRole('button',{name:'Next part',exact:true}).waitFor();
+    const currentGreeting=stage.locator('.gift-runtime-text').filter({hasText:'Mừng sinh nhật bạn.'}).first();
+    assert.equal(await currentGreeting.textContent(),lastPart,'Changing locale retains the current reading part');
     await readLongGreeting();
     await stage.getByRole('button', { name: 'Gửi một lời hồi đáp' }).click();
     await stage.getByLabel('Reply', { exact: true }).fill('Lời đáp đang nhập ở trang quà.');

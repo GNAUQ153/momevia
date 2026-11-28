@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {chromium} from 'playwright';
 export async function runSourceGiftProof(base){
- const out=path.resolve('local/source-objects-20261128');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
+ const out=path.resolve('local/source-objects-20261128');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||undefined,headless:true});
  try{const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'no-preference'}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
  await page.evaluate(async()=>{
   const {driveElementCards}=await import('/js/shared/canvas/drive-elements.js'),{renderElement,applyLayout}=await import('/js/features/gift-runtime/renderer.js'),{createMotion}=await import('/js/features/gift-runtime/effects.js');

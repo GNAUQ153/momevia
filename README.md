@@ -91,17 +91,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bổ sung audit metadata chỉ đọc cho migration 020; pin checksum migration và chặn nghiệm thu nếu cấu trúc session không khớp.
-- Mở rộng MySQL QA hiện có để kiểm tra phiên legacy, thu hồi từng phiên và đổi mật khẩu cạnh tranh qua hai kết nối; ghi rõ điều kiện nghiệm thu Auth.
+- Align the Auth browser regression with the shared 12px control radius while retaining responsive layout, validation, consent and OAuth checks.
+- Run card viewport regressions with Playwright Chromium by default, honoring BROWSER_CHANNEL when explicitly selected.
 
 **Các commit gần nhất trên `main`:**
 
+- `03ee86e` — Merge pull request #33 from GNAUQ153:feat/garden-tea-local-20261127 (2026-11-28)
 - `6deb6e7` — test(canvas): keep recovery-journey at its relative path inside the fixture (2026-11-28)
 - `2e712c7` — feat(auth): consent, privacy center, session inventory and festival UI (2026-11-28)
 - `2af4740` — fix(release): include railpack.json in the verified release package (2026-11-28)
 - `da3eeee` — fix: serve .mjs as JavaScript on Hostinger and derive Originals scene count (2026-11-28)
 - `643ed6c` — fix(deploy): keep Railpack default runtime packages alongside fonts (2026-11-28)
-- `3e0dd79` — fix(deploy): install fonts on Railway for server-rendered covers (2026-11-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

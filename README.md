@@ -91,17 +91,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Align the Auth browser regression with the shared 12px control radius while retaining responsive layout, validation, consent and OAuth checks.
-- Run card viewport regressions with Playwright Chromium by default, honoring BROWSER_CHANNEL when explicitly selected.
+- Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.
+- Giữ auth/consent, hiệu ứng Signature/Christmas, fit một trang, thư viện và hồi quy từ main; bảo toàn giá, source, quyền và snapshot. Video/dữ liệu QA vẫn local.
+- Giải conflict bằng merge main vào nhánh PR, không merge PR vào main hoặc deploy.
+- Đồng bộ kiểm MySQL HTTP/API với danh mục 16 Originals cộng sáu mẫu Drive/Garden Tea; giữ vòng tạo đủ 50 ID và toàn bộ kiểm giá/quyền/receipt/media.
 
 **Các commit gần nhất trên `main`:**
 
+- `eaab644` — Merge pull request #34 from GNAUQ153:fix/natural-canvas-objects-20261128 (2026-11-29)
 - `03ee86e` — Merge pull request #33 from GNAUQ153:feat/garden-tea-local-20261127 (2026-11-28)
 - `6deb6e7` — test(canvas): keep recovery-journey at its relative path inside the fixture (2026-11-28)
 - `2e712c7` — feat(auth): consent, privacy center, session inventory and festival UI (2026-11-28)
 - `2af4740` — fix(release): include railpack.json in the verified release package (2026-11-28)
 - `da3eeee` — fix: serve .mjs as JavaScript on Hostinger and derive Originals scene count (2026-11-28)
-- `643ed6c` — fix(deploy): keep Railpack default runtime packages alongside fonts (2026-11-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

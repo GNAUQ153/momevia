@@ -196,9 +196,12 @@ try{
   await check('C02 catalog matches all seeded presets, free template publishes and data stays intact',async()=>{
     const catalog=(await json('/api/catalog/templates')).templates;
     const originals=JSON.stringify(catalog);
-    // Thư viện chỉ liệt kê 16 Originals; mọi mẫu seed khác vẫn tạo được qua ID trực tiếp (vòng lặp dưới).
+    // Main's 16 Originals and all six Drive/Garden Tea cards are listed;
+    // every other seeded template remains reachable through its direct ID.
     const {ORIGINAL_IDS}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/originals-data.js')).href);
-    assert.deepEqual(catalog.map(template=>template.id).sort(),[...ORIGINAL_IDS].sort());
+    const {DRIVE_TEMPLATE_META}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/drive-templates.js')).href);
+    assert.equal(catalog.length,22);
+    assert.deepEqual(catalog.map(template=>template.id).sort(),[...ORIGINAL_IDS,'garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)].sort());
     for(const template of templates){const d=await create({kind:'template',templateId:template.id});assert.equal(d.source.templateId,template.id);assert.equal(d.document.scenes.length,template.scenes,template.id);}
     const free=await create({kind:'template',templateId:'confetti'});const saved=await save(free,fill(free));assert.equal((await preflight(saved)).canPublish,true);
     await post('/api/gifts/gifts/from-design',cookie,publishBody(saved),201);

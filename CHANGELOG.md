@@ -3,6 +3,7 @@
 - Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.
 - Giữ auth/consent, hiệu ứng Signature/Christmas, fit một trang, thư viện và hồi quy từ main; bảo toàn giá, source, quyền và snapshot. Video/dữ liệu QA vẫn local.
 - Giải conflict bằng merge main vào nhánh PR, không merge PR vào main hoặc deploy.
+- Đồng bộ kiểm MySQL HTTP/API với danh mục 16 Originals cộng sáu mẫu Drive/Garden Tea; giữ vòng tạo đủ 50 ID và toàn bộ kiểm giá/quyền/receipt/media.
 
 ## Unreleased — Giấy gấp, Polaroid, vé cào và vé xé (2026-11-28)
 

@@ -1,4 +1,7 @@
+import { DRIVE_BLOCKS } from './drive-elements.js';
 export const interactionKinds = Object.freeze({
+  'local-video':{label:'Video',video:true,icon:'▶',size:[326,260],fields:[['Tiêu đề','Chú thích']]},
+  ...Object.fromEntries(DRIVE_BLOCKS.map(([id,label,,clock,slots])=>[id,{label,drive:true,icon:'✦',size:[338,450],fields:Array.from({length:id==='four-choice-quiz'?4:1},()=>['Nhãn','Nội dung']),...(clock?{clock:true}:{}),...(slots?{slots,minimumPhotos:0}: {})}])),
   "prediction-choice": { label: "Tớ đoán cậu sẽ chọn…", prediction: true, icon: "?", size: [342, 550] },
   "flip-card": { label: "Thẻ lật hai mặt", fields: [["Mặt trước", "Mặt sau"]], icon: "↺", size: [320, 178] },
   "scratch-ticket": { label: "Vé cào bật mí", fields: [["Nhãn lớp phủ", "Lời bật mí"]], icon: "✦", size: [326, 196] },
@@ -14,7 +17,9 @@ export const interactionKinds = Object.freeze({
 
 export const photoSlots = element => {
   if (element.type === 'image') return [element.props];
-  if (element.type === 'interaction') return element.props.photos || [];
+  const props=element.props,slot=key=>({get assetId(){return props[key];},set assetId(value){props[key]=value;}});
+  if (element.type === 'interaction') return [...(props.photos || []),...(props.objectAssetId?[slot('objectAssetId')]:[])];
+  if(['envelope','gift-box'].includes(element.type))return [...(props.assetId?[slot('assetId')]:[]),...(props.sealAssetId?[slot('sealAssetId')]:[])];
   return [];
 };
 

@@ -1,3 +1,4 @@
+import { DRIVE_TEMPLATE_META } from '../../../web/js/shared/canvas/drive-templates.js';
 import { signatureTemplateDefinition } from '../../../web/js/shared/canvas/signature/templates.js';
 import { ORIGINAL_IDS, originalDefinition, originalSceneCount } from '../../../web/js/shared/canvas/originals-data.js';
 import { rigEffect } from '../../../web/js/shared/canvas/originals-rigs.js';
@@ -14,6 +15,7 @@ import { eventMetadata } from './event-metadata.mjs';
 import { systemCardType, normalizeCardTypeFilter, templateCardType } from '../../../web/js/shared/card-type.js';
 import { prioritizeTemplates } from '../../../web/js/shared/template-order.js';
 
+const DRIVE_PUBLIC_IDS=['garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)];
 const publicFields = ['id', 'title', 'subtitle', 'theme', 'style', 'price', 'scenes', 'effect', 'creator', 'featured', 'category', 'status', 'createdAt', 'isSeasonal', 'season', 'availableFrom', 'availableTo', 'palette', 'paletteLabel', 'paletteColors'];
 export function publicTemplate(template) {
   template = eventMetadata(template);
@@ -67,7 +69,7 @@ export class CatalogService {
     // Kể cả khi vô tình sao chép JSON demo, mẫu Signature không được quảng bá ở production.
     if (signatureTemplateDefinition(template?.id) && (!this.signatureQa || template.creatorId !== 'system')) return false;
     if (template?.creatorId==='system' && librarySnapshot() && librarySnapshot().items.some(r=>r.kind==='template'&&r.id===template.id&&r.status!=='active')) return false;
-    if (['loi-moi-ben-hien','cuon-phim-ngay-ay','ban-do-ngay-ra-truong', ...ORIGINAL_IDS].includes(template?.id) && librarySnapshot() && !librarySnapshot().items.some(r=>r.kind==='template'&&r.id===template.id&&r.status==='active')) return false;
+    if (['loi-moi-ben-hien','cuon-phim-ngay-ay','ban-do-ngay-ra-truong', ...ORIGINAL_IDS,...DRIVE_PUBLIC_IDS].includes(template?.id) && librarySnapshot() && !librarySnapshot().items.some(r=>r.kind==='template'&&r.id===template.id&&r.status==='active')) return false;
     return template?.status === 'published' && (!template.creatorDesignId || Boolean(template.versionId && await this.creatorTemplates.canCreate(template.creatorId)));
   }
   // Tất cả mẫu còn hiệu lực: dùng cho link trực tiếp, yêu thích, nháp và quà đã phát hành.
@@ -76,11 +78,11 @@ export class CatalogService {
     const visible = await Promise.all(items.map(item => this.isPublic(item)));
     return items.filter((_, index) => visible[index]);
   }
-  // Danh sách hiển thị trên Thư viện/Trang chủ: 16 mẫu Originals + mẫu do Creator đăng bán.
+  // Danh sách hiển thị trên Thư viện/Trang chủ: 16 mẫu Originals + sáu mẫu Drive/Garden Tea + mẫu do Creator đăng bán.
   // Mẫu hệ thống thế hệ cũ vẫn mở được qua link /template/<id> nhưng không quảng bá nữa.
   async publicList() {
     const listed = (await this.publicItems()).filter(item => item.creatorId !== 'system' ||
-      ORIGINAL_IDS.includes(item.id) || signatureTemplateDefinition(item.id));
+      ORIGINAL_IDS.includes(item.id) || DRIVE_PUBLIC_IDS.includes(item.id) || signatureTemplateDefinition(item.id));
     return prioritizeTemplates(listed.map(publicTemplate));
   }
   async search({ q = '', style = '', category = '', palette = '', cardType = 'all', locale = 'vi' }) {

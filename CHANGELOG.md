@@ -1,3 +1,77 @@
+## Unreleased — Giải conflict PR #34 (2026-11-29)
+
+- Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.
+- Giữ auth/consent, hiệu ứng Signature/Christmas, fit một trang, thư viện và hồi quy từ main; bảo toàn giá, source, quyền và snapshot. Video/dữ liệu QA vẫn local.
+- Giải conflict bằng merge main vào nhánh PR, không merge PR vào main hoặc deploy.
+- Đồng bộ kiểm MySQL HTTP/API với danh mục 16 Originals cộng sáu mẫu Drive/Garden Tea; giữ vòng tạo đủ 50 ID và toàn bộ kiểm giá/quyền/receipt/media.
+
+## Unreleased — Giấy gấp, Polaroid, vé cào và vé xé (2026-11-28)
+
+- Thêm kiểu Canvas tactile-v2 có độ sâu 0–16: thư có nếp mở, Polaroid xếp lớp/đổi thẻ, foil cào và cuống vé lật/xé. Chữ/ảnh/màu vẫn chỉnh được; chữ dài đọc đủ, chú thích album có dialog riêng, vé SVG không cắt mất trường dài.
+- Tích hợp đúng các cảnh đang dùng bốn loại thành phần trong sáu mẫu; giữ reader của nháp/quà cũ. Nhịp hữu hạn, reset/rapid, reduced/off và hủy khi rời theo cơ chế chung.
+- Thêm scope rollout 10 hàng có baseline/CAS/rollback; scope Drive 19 hàng cũ giữ nguyên. QA, video và dữ liệu thử chỉ ở local; chưa merge/deploy.
+
+## Unreleased — Máy ảnh, mũ và lịch có chiều sâu (2026-11-28)
+
+- Thêm lựa chọn Canvas dimensional-v2 cho ba card: máy ảnh có thân/ống kính nổi và feed ảnh theo nhịp; mũ xoay lộ mặt dưới, tua lệch pha và hạ dưới vùng tiêu đề; lịch có lớp giấy/khoen, sticker hai mặt và marker ngày thật.
+- Chỉnh được độ sâu/nhịp, depth 0 và motion-off/reduced. Zoom chỉ bật sau lượt in hiện hành; reset/in lại nhanh không nhận callback cũ. Các bản minh họa và style không dùng enum giữ nguyên.
+- Rà sáu mẫu, kiểm geometry/media/date/serialization và reader cũ; video/dữ liệu QA giữ local, chưa merge/deploy.
+
+## Unreleased — Nắp phong bì có bản lề và bằng cuộn giấy (2026-11-28)
+
+- Thêm lựa chọn Canvas physical-v2: phong bì có mặt cắt, nắp hai mặt/cạnh xoay quanh nếp gấp; thư nằm sau túi rồi trượt ra. Giữ reader minh họa/relief đã lưu.
+- Bằng dùng trụ và vòng giấy, bỏ cảm giác chốt gỗ; nơ rời trước, cuộn lăn khi giấy trải. Chữ vẫn sửa được, nội dung dài đọc đủ, vùng nút cố định.
+- Kiểm lưu/nhân bản/0/tắt, 3D giữa nhịp, reset/replay, reduced/off/abort và tương thích snapshot. Video/dữ liệu QA chỉ local, chưa merge/deploy.
+
+## Unreleased — Chiều sâu giấy và nhịp mở phong bì/bằng (2026-11-28)
+
+- Thêm tùy chọn Canvas cho chiều sâu giấy 0–16 ở phong bì Source và bằng Studio: gradient mặt/cuộn, bóng mép và phối cảnh nhẹ; giữ chữ thật và vùng bấm cố định.
+- Dấu sáp hoặc nơ rời trước, giấy mở sau rồi hạ ổn định để đọc. Có bật/tắt, depth 0, reset/replay và reduced/off; hủy lead/tail khi rời cảnh. Tài liệu cũ thiếu thuộc tính giữ nguyên kiểu đã lưu.
+- Giữ nguồn/giấy phép, ID, dữ liệu và quyền. Thêm kiểm tương thích, serialize, SVG và browser; video và dữ liệu QA chỉ lưu local. Chưa merge/deploy.
+
+## Unreleased — Phong bì, bằng, mũ và ảnh in rõ hơn (2026-11-28)
+
+- Thêm kiểu Canvas có phiên bản cho phong bì mở bằng nguồn vector/timeline đồng bộ, giấy cuộn/tháo nơ và mũ có tua bay rồi hạ còn hiện. Chữ, màu, ảnh và nhịp sửa được; giữ reader của nháp/quà cũ.
+- Camera giữ thân/khe native, cho xem lớn ảnh đã in bằng chạm hoặc bàn phím; Escape trả focus, rời cảnh đóng ảnh. Tái sử dụng dialog album và kiểm hồi quy.
+- Rà 54 cảnh của sáu mẫu, làm rõ chấm chương trình trên nền tối và giảm độ đậm đường kẻ. Thêm kiểm vị trí nút, reset, off/reduced, cleanup và chữ dài; lưu nguồn/giấy phép và kiểm hash. Video/dữ liệu QA chỉ ở local, chưa merge/deploy.
+
+## Unreleased — Hộp nguồn đồng bộ và vật thể chuyển động mềm hơn (2026-11-28)
+
+- Thay hộp mới bằng trọn bộ vector/timeline Gift Box Opening của Goodeisgn; bìa xuất từ cùng animation, màu chỉnh được, chiều sâu 2.5D nhẹ có thể chỉnh/tắt. Đóng gói player SVG light local theo giấy phép, chỉ tải khi tương tác; có fallback và hủy khi rời cảnh. Giữ reader hộp v4 cũ.
+- Thêm kiểu crafted cho các khối Drive trong Canvas: máy ảnh có khe in gắn thân và ảnh trượt trong vùng cố định; lịch có gáy/mép giấy; bằng cuộn, mũ, dấu, băng keo và cuống vé có phản hồi phù hợp vật liệu. Giữ ảnh cá nhân, dữ liệu sự kiện, RSVP/reply và các ID/quyền.
+- Rà sáu mẫu, thêm kiểm geometry/chạm đôi/độ nổi/giảm chuyển động/hủy player và bảo toàn snapshot. Các kiểu mới chỉ dùng khi tạo/chọn rõ ràng; video và dữ liệu QA giữ local.
+- Sửa nhóm thông/thẻ Santa bằng nhánh vector CC0, thẻ có lỗ và dây; tách lá/quả khỏi chữ. Giữ nhóm và bản sao độc lập, tối ưu contour để không vượt budget. Chỉ thông đung đưa, giấy/chữ không dịch theo.
+
+## Unreleased — Vật thể Canvas và hộp có chiều sâu (2026-11-28)
+
+- Rà lại sáu mẫu và dùng tài nguyên sẵn có trong Canvas cho phong bì giấy, dấu sáp, nơ satin, camera và mũ/bằng. Những thành phần giấy/lịch/vé phù hợp dạng phẳng được giữ đúng vai trò.
+- Thêm biến thể hộp có các mặt ngoài, lòng hộp, đáy, hai mặt nắp và bản lề 3D; thiệp nằm sau thành hộp khi đóng và trượt lên sau khi nắp mở. Loại phương án cắt ảnh hộp đóng gây dải trắng xuyên thân. Biến thể ảnh thử cũ chỉ mở ảnh/thư, không tiếp tục tách nắp giả.
+- Các kiểu mới chỉnh được màu, chữ thiệp/dấu, nhịp và ảnh trang trí trong Canvas. Chèn/đổi kiểu nhập hình qua cơ chế asset sở hữu hiện hành, giữ tham chiếu ảnh cá nhân đã có và không ghi đè sửa đổi đồng thời.
+- Tham chiếu hình trong vật thể đi qua cùng validator, clone, public projection, owner/invite/revoke và snapshot pins; không thêm kiểu lưu trữ hay URL ảnh tùy ý. Kiểu v1/v2 và các ID/giá/quyền cũ giữ nguyên.
+- Thêm hồi quy so sánh ảnh để phát hiện thiệp lộ qua thành hộp lúc đóng và xác nhận thiệp xuất hiện sau khi mở. Video và dữ liệu QA tiếp tục chỉ lưu local.
+
+## Unreleased — Trang thiệp vừa màn hình và màu rõ hơn (2026-11-28)
+
+- Sửa player Canvas dùng chung theo cả chiều rộng/cao và chiều cao thực của thanh điều khiển, áp dụng cho mẫu cũ, mới và tài liệu tạo sau này. Nội dung được đo/co thực, footer nằm trong viewport; bỏ thanh cuộn nội dung cảnh, không cắt phần tràn.
+- Thêm phần đọc tiếp cho lời nhắn dài, giữ đầy đủ chữ/khoảng trắng/dấu và trạng thái tương tác; không sửa scene/binding/snapshot đã lưu. Đổi ngôn ngữ và chuyển phần dừng typewriter cũ.
+- Sáu mẫu mới tạo có nền đậm xen vùng đọc sáng, màu nhấn rõ hơn, sticker Canvas có thể sửa/xóa và chuyển động giới hạn. Thu gọn khoảng trống ở thông tin sự kiện và tăng tương phản của nút chữ trên nền tối.
+- Thêm hồi quy trình duyệt cho mọi cảnh của thư viện và Canvas tùy biến dọc/ngang, kiểm cả tràn viewport và mất chữ. Video/dữ liệu QA tiếp tục chỉ lưu local.
+
+## Unreleased — Video local và hoàn thiện tương tác Drive (2026-11-28)
+
+- Thêm khối video WebM chọn được trong Canvas khi bật QA local JSON: tải/thay/gỡ, nhân bản, lưu và mở lại; tệp bất biến có chủ sở hữu, snapshot pins, invite/revoke và đọc Range để tua. Không lưu video vào Git, public assets, MySQL hoặc profile production.
+- Thêm biến thể mềm opt-in cho chín tương tác Drive, hộp quà/phong bì, thư gấp, album, vé cào và RSVP; chỉnh được bo góc, nhịp chuyển động, màu chữ/nhấn/chi tiết. Bản đã lưu kiểu cũ giữ nguyên.
+- Làm nơ, khung ảnh, lưới lịch, cuống vé và mũ sống động hơn; có nút thử lại tương tác, vẫn giữ tên trên vé và dữ liệu media. Nối reaction đã chọn trong Canvas vào thao tác của khối Drive; sửa/tắt reaction được lưu và phản ánh khi xem.
+- Phối các sắc độ theo từng cảnh, dùng lại chuyển trang T07/T08, E02, giấy cotton, bóng giấy và chuyển động ảnh đã có trong thư viện; chuyển động dừng theo vòng đời cảnh và chế độ giảm chuyển động.
+- Các mẫu mới tạo có video tùy chọn, bỏ trống thì thu gọn. Các quà QA bản trước được giữ để đối chiếu; không push, merge, deploy hoặc sửa cơ sở dữ liệu phục vụ.
+
+## Unreleased — Bộ sáu thiệp Drive, local QA (2026-11-28)
+
+- Thêm Secret Santa, Midnight Soirée, Graduation Countdown, Graduation Mixtape và The Last Chapter V2 bằng tài liệu Canvas VI/EN; nâng Garden Tea với âm thanh tùy chọn, giữ ID hiện có.
+- Thêm 13 mục Canvas tái dùng: lịch bóc ngày theo múi giờ, máy ảnh thay ảnh, lấy nét, học bạ, bằng tháo nơ, quiz bốn đáp án/câu hỏi độc lập, thư bóc, vé SVG, tung mũ, hai kiểu mở thiệp, đĩa theo nhạc và cụm nhánh thông. Tìm thư viện được bằng ID, tên VI/EN và từ khóa.
+- RSVP có kiểu giấy tùy chọn; lời hồi đáp có kiểu gấp sau khi máy chủ xác nhận. Preview mô phỏng, gửi lỗi giữ chữ; các biểu mẫu Canvas chủ động thay thế biểu mẫu ngoài để tránh trùng. Kiểu cũ vẫn là mặc định.
+- Nhạc chỉ phát sau thao tác, đĩa (kể cả khi chèn độc lập) chỉ quay lúc thực phát, dừng âm thanh khi rời cảnh của các mẫu thuộc phạm vi; tôn trọng tắt/giảm chuyển động, có đường chạm và bàn phím thay cử chỉ.
+- Có gói thư viện theo ID/fingerprint/revision, retry và rollback; kiểm JSON và MySQL QA cô lập, giữ Admin edits, nháp và snapshot. Giá 0 của năm ID mới chỉ là fixture local; chưa push, merge, deploy hoặc ghi DB phục vụ. Video tùy chọn còn thiếu hợp đồng asset/quyền và chưa hoàn thành.
 ## Unreleased — PR #33 browser CI compatibility (2026-11-28)
 
 - Align the Auth browser regression with the shared 12px control radius while retaining responsive layout, validation, consent and OAuth checks.

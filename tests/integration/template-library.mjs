@@ -1,5 +1,6 @@
 import { editInvitation } from '../../web/js/shared/canvas/invitation.js';
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
+import { serverText } from '../../src/shared/locale.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,10 +9,12 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import { randomBytes, randomUUID,createHash } from 'node:crypto';
 import {EVENT_MEDIA} from '../../web/js/shared/canvas/event-media.js';
+import {photoSlots} from '../../web/js/shared/canvas/interactions.js';
 import sharp from 'sharp';
 import { createDocument, publicDocument, canonicalStringify, BASIC_TEMPLATES, insertPhotoFrame } from '../../web/js/shared/canvas/index.js';
 import { materializeTemplateStart } from '../../web/js/features/canvas-editor/template-start.js';
 import { templates, addedSystemTemplates } from '../../src/modules/catalog/seed.mjs';
+import { DRIVE_TEMPLATE_META } from '../../web/js/shared/canvas/drive-templates.js';
 import { ORIGINAL_IDS } from '../../web/js/shared/canvas/originals-data.js';
 import { builtinMedia } from '../../src/modules/designs/builtin-media.mjs';
 
@@ -61,14 +64,20 @@ async function fixture(name, legacy = false, existingTemplates) {
 
 try {
   const current = await fixture('current');
-  // The library lists 16 Originals; all 45 templates remain available through direct links.
+  // Keep main's curated Originals and include the six Drive/Garden Tea cards.
+  // All 50 templates remain available through their direct links.
   const listed = (await current.request('/catalog/templates', undefined, 200, false)).templates;
-  assert.deepEqual(listed.map(t => t.id).sort(), [...ORIGINAL_IDS].sort());
+  assert.deepEqual(listed.map(t => t.id).sort(), [...ORIGINAL_IDS,'garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)].sort());
   const catalog = [];
   for (const seed of templates) catalog.push((await current.request(`/catalog/templates/${seed.id}`, undefined, 200, false)).template);
-  assert.equal(catalog.length, 45); let published = 0;
+  assert.equal(catalog.length, 50); let published = 0;
   assert.deepEqual(catalog.map(t=>t.id).sort(),Object.keys(BASIC_TEMPLATES).sort());
   assert(catalog.some(t=>t.id==='garden-tea'));
+  for(const locale of ['vi','en'])for(const id of ['garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)]){
+    const title=serverText(locale,'templates.'+id+'.title');
+    const matching=await current.request('/catalog/templates?q='+encodeURIComponent(title),undefined,200,false,locale);
+    assert(matching.templates.some(t=>t.id===id),'Listed and searchable '+id+' '+locale);
+  }
   for (const template of catalog) {
     const mutationId = randomUUID(); const created = await current.request('/designs/designs', { source: { kind: 'template', templateId: template.id }, presetId: 'envelope-basic', mutationId }, 201);
     let d = created.design;
@@ -85,11 +94,11 @@ try {
       assert.equal(response.status, 200); assert.deepEqual(Buffer.from(await response.arrayBuffer()), media.bytes);
       assert.equal((await fetch(`${current.base}/api/designs/designs/${d.id}/assets/${owned}`)).status, 401);
       ref.assetId = owned;
-      for (const element of expectedPreset.elements) if (element.type === 'image' && element.props.assetId === original) element.props.assetId = owned;
+      for (const element of expectedPreset.elements) for(const slot of photoSlots(element))if(slot.assetId===original)slot.assetId=owned;
     }
     assert.deepEqual(d.document, expectedPreset); assert.equal(d.source.templateId, template.id); assert.equal(d.source.kind, 'template');
     const originalSource = structuredClone(d.source);
-    if(d.document.invitation){editInvitation(d.document,'date','2027-01-03T09:45');editInvitation(d.document,'venue','QA event hall');}
+    if(d.document.invitation){editInvitation(d.document,'date','2027-01-03T09:50');editInvitation(d.document,'venue','QA event hall');}
     d.document.personalization={version:1,mode:'manual'};
     const prediction = d.document.elements.find(e => e.props.kind === 'prediction-choice');
     if (prediction) Object.assign(prediction.props, { question: 'Bữa tối nào?', optionA: 'Quán mì', optionB: 'Vào bếp', prediction: 'A', reason: 'Kỷ niệm năm nhất.', endingA: 'Hẹn ở quán.', endingB: 'Tớ sẽ nấu.' });
@@ -128,14 +137,15 @@ try {
   const sheets=await Promise.all(styles.map(async url=>{const response=await fetch(current.base+url);assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/text\/css/);return response.text();}));
   assert(sheets.some(css=>css.includes('.template-preview-dialog')),'The actual served stylesheet must contain the preview dialog styles');
   assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe-inline|unsafe-eval/);
-  console.log(`PASS Current JSON API: ${catalog.length} templates create/save/reload, free publications, paid license gate, ${catalog.length} SVG covers.`);
+  console.log(`PASS Current JSON API: ${catalog.length} templates create/save/reload, free publications, paid license gate, ${catalog.length} SVG covers; ${listed.length} curated system cards including all six Drive cards.`);
 
   const addedIds = new Set(addedSystemTemplates.map(template => template.id));
   const originals = templates.filter(template => !addedIds.has(template.id));
   const existing = await fixture('existing', false, originals);
   const updated = (await existing.request('/catalog/templates', undefined, 200, false)).templates;
   assert.deepEqual(updated, listed);
-  console.log(`PASS Existing JSON catalog: appended ${updated.length - originals.length} missing templates and preserved all ${originals.length} originals.`);
+  for(const original of originals){const row=(await existing.request('/catalog/templates/'+original.id,undefined,200,false)).template;assert.equal(row.price,original.price);assert.equal(row.status,original.status);}
+  console.log(`PASS Existing JSON catalog: appended ${catalog.length - originals.length} missing templates and preserved all ${originals.length} originals through direct links.`);
 
   const localizedStart = { source: { kind: 'template', templateId: 'sunny-wishes' }, mutationId: randomUUID() };
   const english = (await current.request('/designs/designs', localizedStart, 201, true, 'en')).design;
@@ -164,11 +174,11 @@ try {
   };
   await assert.rejects(materializeTemplateStart(original, { template, createMutationId: key, request,...initializerMedia }), /lost initialization ACK/);
   const recovered = await materializeTemplateStart(original, { template, createMutationId: key, request,...initializerMedia });
-  assert.equal(recovered.revision, 2); assert.deepEqual(writes[0], writes[1]); assert.deepEqual(recovered.source, original.source); assert.deepEqual(recovered.policy, original.policy); const normalized=structuredClone(recovered.document);for(const ref of normalized.assets)ref.assetId=aliases.get(ref.assetId)||ref.assetId;for(const e of normalized.elements)if(e.type==='image')e.props.assetId=aliases.get(e.props.assetId)||e.props.assetId;assert.deepEqual(normalized,createDocument({template}));
+  assert.equal(recovered.revision, 2); assert.deepEqual(writes[0], writes[1]); assert.deepEqual(recovered.source, original.source); assert.deepEqual(recovered.policy, original.policy); const normalized=structuredClone(recovered.document);for(const ref of normalized.assets)ref.assetId=aliases.get(ref.assetId)||ref.assetId;for(const e of normalized.elements)for(const slot of photoSlots(e))slot.assetId=aliases.get(slot.assetId)||slot.assetId;assert.deepEqual(normalized,createDocument({template}));
   recovered.document.bindings.message.value = 'Nội dung ở một tab khác';
   await legacy.request(`/designs/designs/${recovered.id}/save`, { expectedRevision: 2, mutationId: randomUUID(), title: recovered.title, document: recovered.document });
   const latest = await materializeTemplateStart(original, { template, createMutationId: key, request,...initializerMedia }); assert.equal(latest.revision, 3); assert.equal(latest.document.bindings.message.value, 'Nội dung ở một tab khác');
-  assert.equal(Object.keys(BASIC_TEMPLATES).length, 45);
+  assert.equal(Object.keys(BASIC_TEMPLATES).length, 50);
   console.log('PASS Cached-v1 fixture: updated client materializes template through real CAS; lost ACK retries identical key/body; latest draft edits/source/policy survive.');
 } finally {
   for (const app of apps) { await new Promise(resolve => app.server.close(resolve)); await app.close(); }

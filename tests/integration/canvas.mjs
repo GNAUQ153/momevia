@@ -273,8 +273,27 @@ try {
     const { runCreatorJourney } = await import('../browser/creator-journey.mjs'); await runCreatorJourney(base);
     const { runNewTemplates } = await import('../browser/new-templates.mjs');
     await check('Mobile memory template, optional photo and two-envelope keyboard branching', () => runNewTemplates(base));
+    const {runCardPageFit}=await import('../browser/card-page-fit.mjs');
+    await check('Shared screen fit: every built-in scene and future portrait/landscape prose pages',()=>runCardPageFit(base));
+    const {runGiftVolumeProof}=await import('../browser/gift-volume.mjs');
+    const {runSourceGiftProof}=await import('../browser/source-gift.mjs');
+    const {runCraftedMotionProof}=await import('../browser/crafted-motion.mjs');
+    const {runAnchoredTagProof}=await import('../browser/anchored-tag.mjs');
+    const {runStudioObjectProof}=await import('../browser/studio-objects.mjs');
+    await check('Studio source envelope, readable diploma, visible cap landing and accessible camera zoom',()=>runStudioObjectProof(base));
+    const {runPaperReliefProof}=await import('../browser/paper-relief.mjs');
+    await check('Opt-in paper relief: depth/zero, staged opening, stable mobile geometry, reduced motion and abort',()=>runPaperReliefProof(base));
+    const {runPhysicalPaperProof}=await import('../browser/physical-paper.mjs');
+    await check('Physical paper: two-sided hinge, thickness, rolling certificate, lifecycle and lossless mobile reading',()=>runPhysicalPaperProof(base));
+    const {runTactilePaperProof}=await import('../browser/tactile-paper.mjs');
+    await check('Tactile paper: editable folds/Polaroid, real scratch, ticket tear and full SVG/text',()=>runTactilePaperProof(base));
+    const {runDimensionalObjectsProof}=await import('../browser/dimensional-objects.mjs');
+    await check('Dimensional camera/cap/calendar: real media feed, two faces, correct dates, motion off and stable layout',()=>runDimensionalObjectsProof(base));
+    await check('Anchored gift tag keeps longer copy on paper and clear of the opening control',()=>runAnchoredTagProof(base));
+    await check('Crafted camera keeps fitted mobile geometry during photo ejection, feedback and reset',()=>runCraftedMotionProof(base));
+    await check('Reviewed source gift animation preserves geometry, motion preferences and lifecycle',()=>runSourceGiftProof(base));
+    await check('Physical gift box occludes the card while closed and exposes it after opening',()=>runGiftVolumeProof(base));
   }
-  if(process.argv.includes('--browser')){const {runCardPageFit}=await import('../browser/card-page-fit.mjs');await check('Every built-in and future card fits the viewport without inner scrolling',()=>runCardPageFit(base));}
   console.log(JSON.stringify({ gate: 'JSON API', cases, fixture: 'synthetic isolated single process', result: 'PASS' }));
 } catch (error) { console.error(logs); throw error; }
 finally {

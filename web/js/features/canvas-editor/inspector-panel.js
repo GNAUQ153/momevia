@@ -1,3 +1,7 @@
+import {supportsTactile,tactilePaper} from '../../shared/canvas/tactile-paper.js';
+import {supportsDimensional} from '../../shared/canvas/object-construction.js';
+import {NATURAL_OPENINGS} from '../../shared/canvas/natural-objects.js';
+import {localVideoAvailable} from '../../shared/canvas/local-video.js';
 import { currentLocale, message, t } from "../../core/i18n.js";
 import { createElement, registry, LIMITS } from "../../shared/canvas/index.js";
 import { SOUND_TYPES } from "../../shared/canvas/sound.js";
@@ -24,7 +28,7 @@ import { node, button, field, input, iconButton, select } from "./dom.js";
 // Panel chỉ dựng giao diện; mọi chỉnh sửa vẫn đi qua commit của Designer.
 // Getter tránh giữ store, design, stage hoặc clipboard cũ sau khi tải lại nháp.
 export function createInspectorPanel({
-  main, getStore, getDesign, getStage, getClipboard, isQuickMode, isComposing,
+  main, getStore, getDesign, getStage, getClipboard, isQuickMode, isComposing,isAssetPending=()=>false,
   selected, selectedIds, currentScene, textOptions, isLegacyFrame, assetUrl, commit, safe,
 }) {
   function effectFields(model, element) {
@@ -66,10 +70,27 @@ export function createInspectorPanel({
   function interactionFields(model) {
     const p = model.props, spec = interactionKinds[p.kind], doc = getStore().get().document;
     const fields = [input(message("editor.interface.blockBackground"), "props.color", p.color, { type: "color" })];
+    if(spec.drive||p.appearance&&['soft-v2','album-soft-v2','paper-fold-soft-v3','scratch-progress-soft-v2'].includes(p.appearance)){
+      if(spec.drive||!tactilePaper(p))fields.push(select(message('soft.style'),'props.appearance',p.appearance||'classic',[...(['camera-print','ribbon-diploma','cap-toss'].includes(p.kind)?[['object-studio-v5',message('studio.style')]]:[]),...(spec.drive?[['object-crafted-v4',message('crafted.style')]]:[]),...(['camera-print','ribbon-diploma','cap-toss'].includes(p.kind)?[['object-natural-v3',message('natural.style')]]:[]),[spec.drive?'soft-v2':p.appearance,message('soft.soft')],['classic',message('soft.classic')]]));if(p.appearance&&p.appearance!=='classic'){fields.push(select(message('soft.speed'),'props.motionSpeed',p.motionSpeed||'normal',[['fast',message('soft.fast')],['normal',message('soft.normal')],['slow',message('soft.slow')]]),input(message('soft.radius'),'props.cornerRadius',p.cornerRadius??24,{type:'number',min:0,max:48}));
+      for(const[key,label]of [['inkColor','ink'],['accentColor','accent'],['detailColor','detail']])fields.push(input(message('soft.'+label),'props.'+key,p[key]||({inkColor:'#27394B',accentColor:'#7D3854',detailColor:'#EAC572'}[key]),{type:'color'}));}
+    }
+    if(p.kind==='ribbon-diploma'&&p.appearance==='object-studio-v5')fields.push(field(message(p.paperConstruction==='physical-v2'?'physical.material':'studio.paperRelief'),node('input',{type:'checkbox',checked:p.paperRelief===true,'data-editor-field':'props.paperRelief'})),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??8,{type:'number',min:0,max:16}));
+    if(p.kind==='ribbon-diploma'&&p.appearance==='object-studio-v5')fields.push(select(message('physical.construction'),'props.paperConstruction',p.paperConstruction||'illustrated-v1',[['physical-v2',message('physical.folded')],['illustrated-v1',message('physical.illustrated')]]));
+    if(supportsDimensional(p))fields.push(select(message('depth.construction'),'props.objectConstruction',p.objectConstruction||'illustrated-v1',[['dimensional-v2',message('depth.solid')],['illustrated-v1',message('physical.illustrated')]]),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??10,{type:'number',min:0,max:16}));
+    if(supportsTactile(p))fields.push(select(message('tactile.treatment'),'props.paperTreatment',p.paperTreatment||'classic-v1',[['tactile-v2',message('tactile.layered')],['classic-v1',message('physical.illustrated')]]),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??8,{type:'number',min:0,max:16}));
+    if(p.kind==='swipe-album')fields.push(select(message('soft.style'),'props.appearance',p.appearance||'classic',[['classic',message('soft.classic')],['album-soft-v2',message('soft.soft')]]));
+    if(p.kind==='local-video'){
+      if(localVideoAvailable())fields.push(field(message('video.choose'),node('input',{type:'file',disabled:isAssetPending(),accept:'.webm,video/webm','data-editor-field':'local-video-upload'})),node('p',{class:'editor-help'},message('video.limits')),
+       select(message('video.uploaded'),'local-video-select',p.videoAssetId||'',[['',message('video.none')],...doc.assets.filter(a=>a.kind==='video').map((a,i)=>[a.assetId,message('editor.interface.assetNumber',{index:i+1})])]),button(message('video.remove'),'local-video-remove',{disabled:isAssetPending()}));
+      else fields.push(node('p',{class:'editor-help'},message('video.localOnly')));
+      if(isAssetPending())for(const item of fields)for(const control of item?.querySelectorAll?.('[data-editor-field="local-video-select"]')||[])control.disabled=true;
+    }
     if (p.kind === 'light-a-candle') fields.push(select(message('interactive.candleAppearance'),'props.appearance',p.appearance || 'classic',[['classic',message('interactive.candleClassic')],['cake-overlay-v1',message('interactive.candleOverlay')],['cake-photo-v2',message('interactive.candlePhoto')]]));
-    if(p.kind==='foldout-letter')fields.push(select(message('interactive.foldPaper'),'props.appearance',p.appearance || 'classic',[['classic',message('interactive.foldClassic')],['paper-fold-v2',message('interactive.foldPaper')]]));
-    if (p.kind === 'scratch-ticket') fields.push(select(message('gift.interactions.scratchProgress'), 'props.appearance', p.appearance || 'classic', [['classic', message('gift.interactions.scratchClassic')], ['scratch-progress-v1', message('gift.interactions.scratchProgress')]]));
+    if(p.kind==='foldout-letter')fields.push(select(message('interactive.foldPaper'),'props.appearance',p.appearance || 'classic',[['classic',message('interactive.foldClassic')],['paper-fold-v2',message('interactive.foldPaper')],['paper-fold-soft-v3',message('soft.soft')]]));
+    if (p.kind === 'scratch-ticket') fields.push(select(message('gift.interactions.scratchProgress'), 'props.appearance', p.appearance || 'classic', [['classic', message('gift.interactions.scratchClassic')], ['scratch-progress-v1', message('gift.interactions.scratchProgress')],['scratch-progress-soft-v2',message('soft.soft')]]));
     if (p.kind === PREDICTION_KIND) return [...fields, createPredictionFields(model, 'inspector')];
+    if(p.kind==='four-choice-quiz')fields.push(input(message('drive.question'),'props.question',p.question||'',{maxlength:240}));
+    if(p.bodyBinding==='message')fields.push(field(message('editor.binding.message'),node('textarea',{'data-editor-field':'binding.message',maxlength:LIMITS.text,rows:4},doc.bindings.message.value)));
     for (const [i, entry] of (p.entries || []).entries()) {
       fields.push(input(message(`editor.interactionField.${p.kind}.${i}.0`), `entry.${i}.heading`, entry.heading, { maxlength: 120 }));
       if (spec.fields[i][1]) fields.push(field(message(`editor.interactionField.${p.kind}.${i}.1`), node("textarea", {
@@ -117,6 +138,7 @@ export function createInspectorPanel({
       fields.push(select(message("editor.interface.timezone"), "props.timeZone", p.timeZone, [...zones].map(zone => [zone, zone])),
         input(message("editor.interface.eventAt"), "event-time", p.eventAt ? localEventTime(p.eventAt, p.timeZone) : "", { type: "datetime-local" }));
     }
+    if (Object.hasOwn(p, 'zoom')) fields.push(field(message('drive.zoomPhoto'),node('input',{type:'checkbox',checked:p.zoom,'data-editor-field':'props.zoom'})));
     if (Object.hasOwn(p, 'autoplay')) fields.push(field(message('templates.story.autoplay'), node('input', { type: 'checkbox', checked: p.autoplay, 'data-editor-field': 'props.autoplay' })));
     return fields;
   }
@@ -161,7 +183,7 @@ export function createInspectorPanel({
         input(message("editor.interface.layerName"), "element.name", element.name || "", {
           maxlength: 100,
         }),
-        element.type === "image" ? imagePicker(message(props.assetId ? "editor.interface.replacePhoto" : "editor.interface.choosePhoto")) : null,
+        (element.type === "image"||NATURAL_OPENINGS.includes(props.preset)&&!['lid-source-v6','wax-letter-source-v4'].includes(props.preset)) ? imagePicker(message(props.assetId ? "editor.interface.replacePhoto" : "editor.interface.choosePhoto")) : null,
       );
       if (element.type === "text") {
         children.push(

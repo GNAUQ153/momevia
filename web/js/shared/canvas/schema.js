@@ -9,11 +9,12 @@ import { effectsFor, effectSpeed, elementEffectFamilies, sceneEffectFamilies, CE
 import { validatePortableEffect, validateVector } from './library-contract.js';
 import { SOUND_TYPES, usesSound, validateSound } from './sound.js';
 import { usesMotions, validateMotions, validateAssembly } from './motion-stack.js';
+import {NATURAL_OPENINGS,OBJECT_APPEARANCE} from './natural-objects.js';
 
 const CANVAS_VERSIONS = Object.freeze([1, 2, 3, 4]);
 export const runtimeVersionFor = document => document.schemaVersion;
 export const requiresCanvasV2 = document => Boolean(document.soundtrack) || document.scenes.some(scene => scene.effects || scene.flow) || document.elements.some(e =>
-  e.type === 'interaction' || e.effects || e.artwork ||
+  e.type === 'interaction' || e.effects || e.artwork || NATURAL_OPENINGS.includes(e.props.preset) ||
   ['dropCap', 'pattern', 'mask', 'optional', 'caption'].some(key => own(e.props, key)) ||
   (e.type === 'sticker' && !originalStickerIds.includes(e.props.stickerId)) ||
   (e.type === 'shape' && Object.hasOwn(shapes, e.props.kind)));
@@ -47,20 +48,33 @@ function preflightTree(value, path = 'document', depth = 0, ancestors = new Set(
   }
 }
 
-function validateInteraction(p, path, assets, publishing) {
+function validateInteraction(p, path, assets, publishing, videos) {
   enumeration(p.kind, `${path}.kind`, Object.keys(interactionKinds));
   const spec = interactionKinds[p.kind];
   const keys = ['kind', 'color', ...(spec.fields ? ['entries'] : []),
     ...(spec.prediction ? [...Object.keys(predictionFields), 'prediction'] : []),
     ...(spec.slots ? ['photos'] : []), ...(spec.clock ? ['eventAt', 'timeZone'] : [])];
-  const extras = [...(['light-a-candle','foldout-letter','scratch-ticket'].includes(p.kind) ? ['appearance'] : []), ...(p.kind === 'swipe-album' ? ['optional', 'autoplay'] : []), ...(spec.clock ? ['optional', 'clockMode', 'clockSource'] : [])];
+  const extras = [...((spec.drive||['swipe-album','foldout-letter','scratch-ticket'].includes(p.kind))?['appearance','cornerRadius','motionSpeed','inkColor','accentColor','detailColor']:[]), ...(spec.video?['videoAssetId','optional']:[]), ...(spec.drive?['bodyBinding','objectAssetId']:[]),...(['camera-print','cap-toss','calendar-peel'].includes(p.kind)?['objectConstruction','objectDepth']:[]),...(['foldout-letter','swipe-album','scratch-ticket','tear-ticket'].includes(p.kind)?['paperTreatment','objectDepth']:[]),...(p.kind==='camera-print'?['zoom']:[]),...(p.kind==='ribbon-diploma'?['paperRelief','objectDepth','paperConstruction']:[]),...(p.kind==='four-choice-quiz'?['question']:[]), ...(['light-a-candle','foldout-letter','scratch-ticket'].includes(p.kind) ? ['appearance'] : []), ...((p.kind === 'swipe-album' || spec.slots) ? ['optional', ...(p.kind === 'swipe-album' ? ['autoplay','zoom'] : [])] : []), ...(spec.clock ? ['optional', 'clockMode', 'clockSource'] : [])];
   object(p, path, [...keys, ...extras], keys);
   if (own(p, 'optional')) boolean(p.optional, `${path}.optional`);
+  if(own(p,'paperTreatment'))enumeration(p.paperTreatment,`${path}.paperTreatment`,['classic-v1','tactile-v2']);
+  if(own(p,'objectConstruction'))enumeration(p.objectConstruction,`${path}.objectConstruction`,['illustrated-v1','dimensional-v2']);
+  if(own(p,'paperConstruction'))enumeration(p.paperConstruction,`${path}.paperConstruction`,['illustrated-v1','physical-v2']);
+  if(own(p,'paperRelief'))boolean(p.paperRelief,`${path}.paperRelief`);if(own(p,'objectDepth'))number(p.objectDepth,`${path}.objectDepth`,0,16);
   if (own(p, 'autoplay')) boolean(p.autoplay, `${path}.autoplay`);
+  if (own(p, 'zoom')) boolean(p.zoom, `${path}.zoom`);
   if (own(p, 'clockSource')) enumeration(p.clockSource, `${path}.clockSource`, ['invitation']);
   if (own(p, 'clockMode')) enumeration(p.clockMode, `${path}.clockMode`, ['countdown', 'elapsed']);
+  if(p.kind==='four-choice-quiz'&&own(p,'question'))string(p.question,`${path}.question`,240);
+  if(own(p,'bodyBinding'))enumeration(p.bodyBinding,`${path}.bodyBinding`,['message']);
+  if(spec.video){if(p.videoAssetId!==null){id(p.videoAssetId,`${path}.videoAssetId`);if(!videos.has(p.videoAssetId))fail(`${path}.videoAssetId`,'Video chưa được khai báo.','ASSET_REFERENCE');}else if(publishing&&!p.optional)fail(path,'Chọn video.','VIDEO_REQUIRED');}
+  if(own(p,'objectAssetId')){id(p.objectAssetId,`${path}.objectAssetId`);if(!assets.has(p.objectAssetId))fail(path,'Artwork asset must be declared','ASSET_REFERENCE');}
+  if(p.appearance===OBJECT_APPEARANCE||(p.appearance==='object-crafted-v4'&&['ribbon-diploma','cap-toss'].includes(p.kind))){if(!['camera-print','ribbon-diploma','cap-toss'].includes(p.kind))fail(path,'Natural artwork is not available for this widget.');if(!p.objectAssetId)fail(path,'Choose the object artwork.','ASSET_REFERENCE');}
+  if(p.appearance==='object-studio-v5'&&!['camera-print','ribbon-diploma','cap-toss'].includes(p.kind))fail(path,'Studio style is not available for this widget.');
   color(p.color, `${path}.color`);
-  if (own(p,'appearance')) enumeration(p.appearance,`${path}.appearance`,p.kind==='foldout-letter'?['classic','paper-fold-v2']:p.kind==='scratch-ticket'?['classic','scratch-progress-v1']:['classic','cake-overlay-v1','cake-photo-v2']);
+  for(const key of ['inkColor','accentColor','detailColor'])if(own(p,key))color(p[key],`${path}.${key}`);
+  if(own(p,'cornerRadius'))number(p.cornerRadius,`${path}.cornerRadius`,0,48);if(own(p,'motionSpeed'))enumeration(p.motionSpeed,`${path}.motionSpeed`,['fast','normal','slow']);
+  if (own(p,'appearance')) enumeration(p.appearance,`${path}.appearance`,spec.drive?['classic','soft-v2','object-natural-v3','object-crafted-v4','object-studio-v5']:p.kind==='swipe-album'?['classic','album-soft-v2']:p.kind==='foldout-letter'?['classic','paper-fold-v2','paper-fold-soft-v3']:p.kind==='scratch-ticket'?['classic','scratch-progress-v1','scratch-progress-soft-v2']:['classic','cake-overlay-v1','cake-photo-v2']);
   if (spec.prediction) {
     for (const [key, max] of Object.entries(predictionFields)) {
       string(p[key], `${path}.${key}`, max);
@@ -71,15 +85,17 @@ function validateInteraction(p, path, assets, publishing) {
       fail(`${path}.optionB`, 'Hai lựa chọn cần khác nhau sau khi bỏ khoảng trắng thừa.', 'PREDICTION_DUPLICATE_CHOICES');
   }
   if (spec.fields) {
+    const requiredContent=publishing&&!(spec.video&&p.optional&&p.videoAssetId===null);
     array(p.entries, `${path}.entries`, spec.fields.length);
     if (p.entries.length !== spec.fields.length) fail(`${path}.entries`, 'Thiếu vùng nội dung tương tác.');
     for (const [i, entry] of p.entries.entries()) {
       const fields = spec.fields[i].length === 2 ? ['heading', 'body'] : ['heading'];
       const q = `${path}.entries.${i}`;
       object(entry, q, fields, fields);
-      string(entry.heading, `${q}.heading`, 120, publishing ? 1 : 0);
-      if (fields.includes('body')) string(entry.body, `${q}.body`, LIMITS.text, publishing ? 1 : 0);
-      if (publishing) for (const [index, field] of fields.entries())
+      string(entry.heading, `${q}.heading`, 120, requiredContent ? 1 : 0);
+      if (fields.includes('body')) string(entry.body, `${q}.body`, LIMITS.text, requiredContent&&!spec.video ? 1 : 0);
+      if (requiredContent) for (const [index, field] of fields.entries())
+        if(!(spec.video&&field==='body'))
         if (!entry[field].trim()) fail(`${q}.${field}`, `Nhập ${spec.fields[i][index].toLowerCase()} cho ${spec.label}.`, 'INTERACTION_CONTENT_REQUIRED');
     }
   }
@@ -190,7 +206,8 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
       fail(`${p}.value`, 'Nội dung bắt buộc chưa được nhập.', 'BINDING_REQUIRED');
   }
   array(document.assets, 'assets', LIMITS.assets); const assets = new Set();
-  for (const [i, a] of document.assets.entries()) { const p = `assets.${i}`; object(a, p, ['assetId', 'kind'], ['assetId', 'kind']); id(a.assetId, `${p}.assetId`); enumeration(a.kind, `${p}.kind`, document.schemaVersion >= 3 ? ['image','audio'] : ['image']); if (assets.has(a.assetId)) fail(p, 'Asset trùng ID.'); assets.add(a.assetId); }
+  for (const [i, a] of document.assets.entries()) { const p = `assets.${i}`; object(a, p, ['assetId', 'kind'], ['assetId', 'kind']); id(a.assetId, `${p}.assetId`); enumeration(a.kind, `${p}.kind`, document.schemaVersion >= 3 ? ['image','audio','video'] : ['image']); if (assets.has(a.assetId)) fail(p, 'Asset trùng ID.'); assets.add(a.assetId); }
+  const videoAssets=new Set(document.assets.filter(a=>a.kind==='video').map(a=>a.assetId));
   const imageAssets = new Set(document.assets.filter(a=>a.kind==='image').map(a=>a.assetId));
   array(document.scenes, 'scenes', LIMITS.scenes); array(document.elements, 'elements', LIMITS.elements);
   if (!document.scenes.length) fail('scenes', 'Cần ít nhất một cảnh.');
@@ -233,10 +250,10 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
     number(e.layout.rotation, `${p}.layout.rotation`, -360, 360);
     const propKeys = e.type === 'text' ? ['text', 'textBinding', 'fontToken', 'fontSize', 'align', 'color', 'lineHeight', 'dropCap', 'fontStyle', 'fontWeight'] : registry[e.type].inspector;
     object(e.props, `${p}.props`, propKeys);
-    if (e.type === 'interaction') validateInteraction(e.props, `${p}.props`, imageAssets, mode === 'publish');
+    if (e.type === 'interaction') validateInteraction(e.props, `${p}.props`, imageAssets, mode === 'publish', videoAssets);
     for (const [k, v] of e.type === 'interaction' ? [] : Object.entries(e.props)) {
       const q = `${p}.props.${k}`;
-      if (['text', 'label', 'title', 'submitLabel'].includes(k)) string(v, q, k === 'text' ? LIMITS.text : 120);
+      if (['text', 'label', 'title', 'submitLabel','cardText'].includes(k)) string(v, q, k === 'text' ? LIMITS.text : 120);
       else if (k === 'textBinding') enumeration(v, q, BINDINGS);
       else if (k === 'fontToken') enumeration(v, q, FONT_TOKENS);
       else if (k === 'fontWeight') enumeration(v, q, [400, 500, 600, 700]);
@@ -247,26 +264,33 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
       else if (k === 'mask') { if (!e.props.maskPath) enumeration(v, q, Object.keys(masks)); else id(v, q); }
       else if (k === 'maskPath') { try { validateVector({ paths: [{ d: v }] }); } catch (error) { fail(q, error.message); } }
       else if (k === 'optional') boolean(v, q);
-      else if (k === 'replyMode') enumeration(v, q, ['attendance']);
+      else if (k === 'replyMode') enumeration(v, q, ['attendance','message','classic']);
       else if (k === 'placeholder') { enumeration(v, q, ['portrait','collapse']); if(v==='collapse'&&!e.props.optional)fail(q,'Chỉ thu gọn khối ảnh tùy chọn.'); }
       else if (k === 'variant') enumeration(v,q,['filled','text']);
       else if (k === 'placement') enumeration(v,q,['canvas','footer']);
       else if (k === 'caption') string(v, q, LIMITS.text);
       else if (k === 'pattern') { if (!e.artwork) enumeration(v, q, Object.keys(lines)); else id(v, q); }
       else if (k === 'align') enumeration(v, q, ['left', 'center', 'right']);
-      else if (k === 'color' || k === 'strokeColor') color(v, q);
+      else if (['color','strokeColor','paperColor','sealColor'].includes(k)) color(v, q);
+      else if(k==='cornerRadius')number(v,q,0,48);
+      else if(k==='objectDepth')number(v,q,0,16);
+      else if(k==='paperRelief')boolean(v,q);
+      else if(k==='paperConstruction')enumeration(v,q,['illustrated-v1','physical-v2']);
+      else if(k==='motionSpeed')enumeration(v,q,['fast','normal','slow']);
       else if (k === 'radius') number(v, q, 0, 512);
       else if (k === 'strokeWidth') number(v, q, 0, 40);
       else if (k === 'kind') { if (!e.artwork) enumeration(v, q, ['rectangle', 'ellipse', 'line', ...Object.keys(shapes)]); else id(v, q); }
       else if (k === 'fit') enumeration(v, q, ['cover', 'contain']);
       else if (k === 'focalPoint') { object(v, q, ['x', 'y'], ['x', 'y']); number(v.x, `${q}.x`, 0, 1); number(v.y, `${q}.y`, 0, 1); }
-      else if (k === 'assetId') { if (v === null && (mode === 'draft' || e.props.optional)) continue; id(v, q); if (!imageAssets.has(v)) fail(q, 'Ảnh chưa được khai báo.', 'ASSET_REFERENCE'); }
+      else if (['assetId','sealAssetId'].includes(k)) { if (v === null && (mode === 'draft' || e.props.optional)) continue; id(v, q); if (!imageAssets.has(v)) fail(q, 'Ảnh chưa được khai báo.', 'ASSET_REFERENCE'); }
       else if (k === 'stickerId') { if (!e.artwork) enumeration(v, q, Object.keys(STICKERS)); else id(v, q); }
-      else if (k === 'preset') enumeration(v, q, e.type === 'envelope' ? ['classic','compact-v2','photo-caption-v3','garden-gate-v1','botanical-gate-v2'] : ['classic']);
+      else if(k==='appearance')enumeration(v,q,['garden','paper-v1','garden-soft-v2','paper-soft-v2']);
+      else if (k === 'preset') enumeration(v, q, e.type === 'envelope' ? ['classic','compact-v2','photo-caption-v3','garden-gate-v1','botanical-gate-v2','wax-letter-v1','wax-letter-v2','wax-letter-natural-v3','wax-letter-source-v4'] : ['classic','lid-card-v1','lid-card-v2','lid-card-natural-v3','lid-volume-v4','lid-source-v6']);
     }
     if (e.type === 'text' && !own(e.props, 'text') && !own(e.props, 'textBinding')) fail(`${p}.props`, 'Văn bản cần literal hoặc binding.');
     if (e.type === 'text' && own(e.props, 'text') && own(e.props, 'textBinding')) fail(`${p}.props`, 'Chỉ chọn literal hoặc binding.');
     if (e.type === 'image' && !own(e.props, 'assetId')) fail(`${p}.props.assetId`, 'Cần asset hoặc placeholder null.');
+    if(mode==='publish'&&NATURAL_OPENINGS.includes(e.props.preset)&&e.props.preset!=='lid-source-v6'&&((e.props.preset!=='wax-letter-source-v4'&&!e.props.assetId)||(e.props.preset.startsWith('wax-letter')&&!e.props.sealAssetId)))fail(`${p}.props.assetId`,'Choose the object artwork.','ASSET_REFERENCE');
     object(e.accessibility, `${p}.accessibility`, ['role', 'level', 'label', 'alt', 'decorative']);
     for (const [k, v] of Object.entries(e.accessibility)) { const q = `${p}.accessibility.${k}`; if (k === 'role') enumeration(v, q, ['heading', 'paragraph']); else if (k === 'level') { number(v, q, 1, 6); if (!Number.isInteger(v)) fail(q, 'Heading level phải nguyên.'); } else if (k === 'decorative') boolean(v, q); else string(v, q, LIMITS.accessibilityText); }
     if (mode === 'publish' && e.type === 'image' && e.props.assetId && !e.accessibility.decorative && !e.accessibility.alt?.trim()) fail(`${p}.accessibility.alt`, 'Ảnh cần mô tả hoặc đánh dấu trang trí.', 'IMAGE_ALT_REQUIRED');
@@ -309,7 +333,7 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
 }
 
 export function imageAssetIds(document) { return [...new Set(document.elements.flatMap(photoSlots).map(photo => photo.assetId).filter(Boolean))]; }
-export function assetIds(document) { return [...new Set([...imageAssetIds(document),...document.elements.filter(e=>e.sound?.kind==='audio').map(e=>e.sound.assetId)])]; }
+export function assetIds(document) { return [...new Set([...imageAssetIds(document),...document.elements.filter(e=>e.type==='interaction'&&e.props.kind==='local-video'&&e.props.videoAssetId).map(e=>e.props.videoAssetId),...document.elements.filter(e=>e.sound?.kind==='audio').map(e=>e.sound.assetId)])]; }
 
 export function duplicateDocument(document, { idFactory = () => globalThis.crypto.randomUUID() } = {}) {
   const result = validateDocument(document); const ids = new Map();

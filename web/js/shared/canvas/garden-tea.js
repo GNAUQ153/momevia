@@ -1,4 +1,5 @@
 import { enrichGardenScenes } from './garden-scenes.js';
+import { polishDriveDocument } from './drive-polish.js';
 import { gardenSprigPaths, gardenFlowerPaths } from './garden-botanical.js';
 import { openMeDocument } from './open-me-document.js';
 
@@ -71,6 +72,7 @@ export function createGardenTea(localize) {
   binding(message, 'text-message', 'message', [32, 380, 326, 225], 21, p.ink, 'center');
   go(message, 'message-next', 'details', 'scene-details', [70, 744, 250, 58]);
 
+  add(message,'sound-button','garden-voice',[50,645,290,54],{label:c('voice'),color:p.accent,optional:true});
   const details = scene('scene-details', 'scene.details');
   title(details, 'details-heading', c('details'), 66, 31);
   doc.invitation = { dateElementId: 'event-date', venueElementId: 'event-location', eventAt: null, timeZone: 'Asia/Ho_Chi_Minh' };
@@ -118,5 +120,5 @@ export function createGardenTea(localize) {
   }
   // Human-readable names are copy, never executable markup or identity references.
   for (const e of doc.elements) if (e.name.startsWith('templates.garden-tea.layer.')) e.name = localize(`editor.element.${e.type}`);
-  return enrichGardenScenes(doc, localize);
+  return polishDriveDocument(enrichGardenScenes(doc, localize),GARDEN_TEA_ID,p,localize);
 }

@@ -1,3 +1,4 @@
+import {NATURAL_OPENINGS} from '../../shared/canvas/natural-objects.js';
 // Các điều khiển thuần giao diện của Inspector; không ghi Canvas JSON hoặc gọi API.
 import { currentLocale, message } from "../../core/i18n.js";
 import { LIMITS, registry } from "../../shared/canvas/registry.js";
@@ -9,22 +10,32 @@ import { button, field, iconButton, input, node, select } from "./dom.js";
 
 // Những trường đã có trình điều khiển chuyên dụng (văn bản, ảnh, crop).
 export const dedicatedInspectorProperties = Object.freeze([
-  "text", "textBinding", "fontToken", "fontSize", "align", "assetId", "focalPoint",
+  "text", "textBinding", "fontToken", "fontSize", "align", "assetId", "sealAssetId", "focalPoint",
 ]);
 
 export function buildInspectorPropertyFields(element) {
   const { props } = element;
   const fields = [];
   for (const key of element.type === "interaction" ? [] : registry[element.type].inspector) {
+    if(key==='paperConstruction'){if(props.preset==='wax-letter-source-v4')fields.push(select(message('physical.construction'),'props.paperConstruction',props.paperConstruction||'illustrated-v1',[['physical-v2',message('physical.folded')],['illustrated-v1',message('physical.illustrated')]]));continue;}
+    if(key==='paperRelief'){if(props.preset==='wax-letter-source-v4')fields.push(field(message(props.paperConstruction==='physical-v2'?'physical.material':'studio.paperRelief'),node('input',{type:'checkbox',checked:props.paperRelief===true,'data-editor-field':'props.paperRelief'})));continue;}
+    if(key==='objectDepth'){if(['lid-source-v6','wax-letter-source-v4'].includes(props.preset))fields.push(input(message('crafted.depth'),'props.objectDepth',props.objectDepth??8,{type:'number',min:0,max:16}));continue;}
+    if(['sealColor','paperColor'].includes(key)&&!props.preset?.startsWith('wax-letter')&&!['lid-volume-v4','lid-source-v6'].includes(props.preset))continue;
+    if(['cornerRadius','motionSpeed'].includes(key)&&!Object.hasOwn(props,key)&&!['lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(props.preset)&&!['paper-soft-v2','garden-soft-v2'].includes(props.appearance))continue;
+    if(['cornerRadius','motionSpeed'].includes(key)&&['envelope','gift-box'].includes(element.type)&&!['lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(props.preset))continue;
+    if(key==='cornerRadius'&&element.type==='reply'&&!['paper-soft-v2','garden-soft-v2'].includes(props.appearance))continue;
     if(element.assembly && key!=='color')continue;
+    if(key==='cardText'){if(NATURAL_OPENINGS.includes(props.preset))fields.push(input(message('natural.cardTextLabel'),'props.cardText',props.cardText||'',{maxlength:120}));continue;}
     // Vector Signature đã lưu đường nét riêng; không đổi sang hình Classic hoặc trường không có tác dụng.
     if (element.type === 'shape' && element.artwork && props.kind?.startsWith('signature-')) {
       if (key !== 'color' || !element.artwork.paths.some(path => path.fill === 'color' || path.stroke === 'color')) continue;
     }
     if (dedicatedInspectorProperties.includes(key)) continue;
-    if (["color", "strokeColor"].includes(key)) {
+    if(key==='cornerRadius'){fields.push(input(message('soft.radius'),'props.cornerRadius',props.cornerRadius??24,{type:'number',min:0,max:48}));continue;}
+    if(key==='motionSpeed'){fields.push(select(message('soft.speed'),'props.motionSpeed',props.motionSpeed||'normal',[['fast',message('soft.fast')],['normal',message('soft.normal')],['slow',message('soft.slow')]]));continue;}
+    if (["color", "strokeColor", "sealColor", "paperColor"].includes(key)) {
       const colorControl = node('input', { type: 'color', 'data-editor-field': `props.${key}`, value: props[key] || '#514463' });
-      fields.push(field(message(key === "color" ? "editor.interface.color" : "editor.interface.stroke"), colorControl));
+      fields.push(field(message(key === "color" ? "editor.interface.color" : key==='sealColor'?(element.type==='gift-box'?'natural.ribbonColor':'drive.sealColor'):key==='paperColor'?'drive.paperColor':"editor.interface.stroke"), colorControl));
       if ((element.type === 'text' && key === 'color') || (element.type === 'sticker' && key === 'strokeColor')) {
         const palette = node('select', { 'data-editor-color-preset': `props.${key}` },
           node('option', { value: '' }, message('editor.interface.customColor')),
@@ -51,6 +62,8 @@ export function buildInspectorPropertyFields(element) {
     } else if (key === "mask" && props.mask) {
       fields.push(select(message("editor.interface.imageMask"), "props.mask", props.mask,
         artworkChoices("mask", Object.keys(masks).map((id, i) => [id, message(`editor.interface.mask.${["round", "arch", "heart", "torn"][i]}`)]), currentLocale())));
+     } else if(key==='preset'&&['classic','lid-card-v1','wax-letter-v1','lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(props.preset)) {
+      fields.push(select(message('drive.openingStyle'),'props.preset',props.preset,element.type==='gift-box'?[['lid-source-v6',message('crafted.giftStyle')],['lid-volume-v4',message('natural.style')],['lid-card-natural-v3',message('natural.legacyPhoto')],['lid-card-v2',message('soft.soft')],['lid-card-v1',message('drive.block.santa-gift-box')],['classic',message('interactive.foldClassic')] ]:[['wax-letter-source-v4',message('studio.envelopeStyle')],['wax-letter-natural-v3',message('natural.style')],['wax-letter-v2',message('soft.soft')],['wax-letter-v1',message('drive.block.soiree-envelope')],['classic',message('interactive.foldClassic')]]));
     } else if (key === "caption" && Object.hasOwn(props, key)) {
       fields.push(field(message("editor.interface.caption"), node("textarea", {
         "data-editor-field": "props.caption", maxlength: LIMITS.text, rows: 3,
@@ -58,6 +71,10 @@ export function buildInspectorPropertyFields(element) {
     } else if (key === "pattern" && props.pattern) {
       fields.push(select(message("editor.interface.linePattern"), "props.pattern", props.pattern,
         artworkChoices("line", Object.keys(lines).map((id, i) => [id, message(`editor.interface.pattern.${["arc", "stitch", "arrow", "wave", "brace", "corners"][i]}`)]), currentLocale())));
+    } else if(key==='replyMode'&&element.type==='reply'&&props.replyMode!=='attendance'){
+      fields.push(select(message('drive.replyStyle'),'props.replyMode',props.replyMode||'classic',[['classic',message('drive.replyClassic')],['message',message('drive.replyFolded')]]));
+    } else if(key==='appearance'&&element.type==='reply'&&props.replyMode==='attendance'){
+      fields.push(select(message('drive.rsvpStyle'),'props.appearance',props.appearance||'garden',[['garden',message('drive.rsvpGarden')],['paper-v1',message('drive.rsvpPaper')],['garden-soft-v2',message('soft.gardenRsvp')],['paper-soft-v2',message('soft.paperRsvp')]]));
     } else if (key === "variant") {
       fields.push(select(message('editor.buttonVariant.label'),'props.variant',props.variant||'filled',[
         ['filled',message('editor.buttonVariant.filled')],['text',message('editor.buttonVariant.text')],
@@ -80,7 +97,7 @@ export function buildInspectorPropertyFields(element) {
     } else if (key === "stickerId") {
       fields.push(select(message("editor.interface.sticker"), "props.stickerId", props.stickerId,
         artworkChoices("sticker", Object.keys(stickerNames).map(id => [id, message(`editor.library.item.${id}`)]), currentLocale())));
-    } else if (!["preset", "pattern", "mask", "maskPath", "caption", "optional", "placeholder", "replyMode"].includes(key)) {
+    } else if (!["preset", "pattern", "mask", "maskPath", "caption", "optional", "placeholder", "replyMode", "appearance"].includes(key)) {
       fields.push(input({
         label: message("editor.interface.label.button"),
         title: message("editor.interface.label.title"),

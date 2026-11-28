@@ -13,8 +13,8 @@ const newIds = [
 ];
 
 test('Bộ 10 mẫu có ID duy nhất, giá và danh mục rõ, 3 cảnh Canvas chỉnh sửa được', () => {
-  assert.equal(templates.length, 45);
-  assert.equal(new Set(templates.map(item => item.id)).size, 45);
+  assert.equal(templates.length, 50);
+  assert.equal(new Set(templates.map(item => item.id)).size, 50);
   for (const id of newIds) {
     const template = templates.find(item => item.id === id);
     assert(template, `Thiếu ${id}`);
@@ -84,7 +84,7 @@ test('Chèn thiếu các mẫu mới không ghi đè dữ liệu đã có và kh
   const { mkdtempSync, rmSync } = await import('node:fs');
   const folder = mkdtempSync(path.join(os.tmpdir(), 'momevia-seasonal-seed-'));
   try {
-    const customized = { ...templates[0], title: 'Tựa đề đã chỉnh trong production', price: 12345 };
+    const customized = { ...templates[0], title: 'Tựa đề đã chỉnh trong production', price: 12505 };
     const repo = new JsonRepository(path.join(folder, 'templates.json'), [customized]);
     const addOnlyMissing = () => {
       for (const template of addedSystemTemplates) {

@@ -2,18 +2,93 @@
   "version": 1,
   "source": "builtin-seed",
   "templates": {
+    "secret-santa-invitation": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "ac3186a7cf42345c4b7238ad606ad6a769e4c2eea973ae6d2c2d759bda984826",
+          "catalog": "ffb706e2c68bd7af2058825046ce9d79c17c971190a768137bacd9a737052e60",
+          "seasonal": "32298fd4565e41aad1a6847079ebbe6da624a0e95763f1874b65aa3bf75c27a1"
+        },
+        "en": {
+          "portrait": "fbaa28ad632c9891835d97cde37f581643ee6ca01f60907813ee586ec9055f6e",
+          "catalog": "8fad9370306906c3dce195d571d4f20370fa5ed4e215142131d06cdbace8f4f2",
+          "seasonal": "dcdebf989fa36fbeb90082611f65a42fec014ca6e63115c050a8f693dc4ce6fe"
+        }
+      }
+    },
+    "midnight-soiree": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "4f1343906e7563dcf89a1fd9b2df165f392e61d20f87f97cce8de7a7f8fc0861",
+          "catalog": "69fe191328b4797dd08de70c4ffed43aebb9b393ce59020b80b78012c8cb2558",
+          "seasonal": "23907056fa2c6a2639764a8de1bcf94580e57afe970d79b45fe81431f9f0d5af"
+        },
+        "en": {
+          "portrait": "7b66efd7856181f365cdb22865d7b47eb90ce8239fbb80aae55afa8452b9b2a8",
+          "catalog": "baa3cb2350ec24616164925e6a70531cf092bc77f29f6c765e322389054ba67c",
+          "seasonal": "7e7b1743f61a32fd6a46c2e4d907041565ad3bb5bd4b15ffe99be4494a7700fa"
+        }
+      }
+    },
+    "graduation-countdown": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "9a1daf1b234e1b8de11a4e407b98d44b6d5082e9a343a65fab8f542531cb052c",
+          "catalog": "de96a2c134bf6e50f58b405a99c11fbf2efeb2a291233e80c54f6decbd8d0f62",
+          "seasonal": "39fd9de0f24db5bf64583507857cdbb7b9b04a2f1ede3e43d4bcf0ee9eb8474e"
+        },
+        "en": {
+          "portrait": "b2ddac45c465db9574ccb46ad3b9de5f371c90937d2b54d87ae27d845714f0cf",
+          "catalog": "df1f7be73c37706f1584073b76c6191a5c7f9b9f869e34057f5984b4ef3b34b1",
+          "seasonal": "6a281f28602e50609155c9ba3cebef6dcbb4665696a8242b29b09428d410abec"
+        }
+      }
+    },
+    "graduation-mixtape": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "36fe654b58c26e94c79e1aaa088b5eafffdd3b91c6aadae55745a4a6a8f23da1",
+          "catalog": "ccc55ad8079b021a9600faf7a9edf5e619693aed28478dea519800e6c7d0f32e",
+          "seasonal": "9904fd25093a9d5a796d17233fb35ebe6a32c3d7278c6c6a1e0e0472683fb5fc"
+        },
+        "en": {
+          "portrait": "e13add4999397c651233f53a13cecbbd74f1527bef27661b75ae9d1b79ec4b9a",
+          "catalog": "8f604fa94dbf80625476a31778a593f3d734c5ea6067f9e93e6bc36f7d7bd3b8",
+          "seasonal": "3dbbc4dc413ccc43c5b334a0b257224f4d2ad99192a39b6d8a533233f906d9a5"
+        }
+      }
+    },
+    "the-last-chapter-v2": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "cc7f4ff875091c0677c4d3b4978b0424ef6d8a12a3617f1bb434f4419022915b",
+          "catalog": "867dab8310192153917a48fefc4399ccd453ffa1170e68f2d4d9422802b4f1cd",
+          "seasonal": "3287177a26a9ae4364f0fd389eb94691083f5f8f47b9e32dae726094ef65f425"
+        },
+        "en": {
+          "portrait": "ebda18bd1338b1f74c924b85faa80219c91017ffb6f68694ce9b8c32358b2651",
+          "catalog": "00440efaf87a35dcd24d874a0e00a1be87b8ab5a1c8329c246221deaf036b5b1",
+          "seasonal": "f6bcbfb099b352b8eb2a0239c8da574eaf7a2e6dcb46314dd3318c60b11e9ba4"
+        }
+      }
+    },
     "garden-tea": {
       "revision": 1,
       "covers": {
         "vi": {
-          "portrait": "a8f2b418fdad0bebf2474a0350f980babadbcd4757927de9ac96c634b96865bc",
-          "catalog": "b1a53086fd183fba43f392af569d40543d2557089660735b97eedc74b129b906",
-          "seasonal": "71649153fe9526a01b2bf09640cf0776df4f9cc6351fcc7c457707447ac988cd"
+          "portrait": "afd025f53cdc8358ee1a5734dad338342d7977f8a1605aeaeae1c8a1f1e1c9ef",
+          "catalog": "14fa34a600178259d995cf27d02dfa7a387ede2bcb3fb2c97860eeae64a6721b",
+          "seasonal": "c1f164b2d1ae0a38f4e9418bcf5b1453c1b5948e2eb40686f337bef26a2e8b64"
         },
         "en": {
-          "portrait": "549b09b0756624764337f35bf59ce468a49b4bcab88ba18f441af1ed680ef9f9",
-          "catalog": "3e11cb45fdf10e7284ad9cf7f9691a10b848d215f280e17c9f137984a10a8bb1",
-          "seasonal": "bf99a3b835c7fcb41cbcbf6db85f2b48dfa4d956587d88ca29eb0ac7ad4d31d5"
+          "portrait": "ed410b208e1cdc0884479021be20e34bfb816e22eecfb4c81612f80d85371b7b",
+          "catalog": "c70c41871cbff54949f6a7dfede4ba384da6bce04e64fa999452c77763d65ed0",
+          "seasonal": "3992a9def5b71abc46a3d1803d0f7723afa6904b073e1a5f48c7716d296f7053"
         }
       }
     },

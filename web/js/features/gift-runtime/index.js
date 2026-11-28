@@ -1,4 +1,7 @@
+import {tactilePaper} from '../../shared/canvas/tactile-paper.js';
+import {dimensionalObject} from '../../shared/canvas/object-construction.js';
 import { reflowSceneNodes,growReadingSurfaces } from './reflow.js';
+import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
@@ -18,6 +21,8 @@ import { applySurface, createMotion, playAmbience, playElement, playReaction, sc
 import { playCelebrations } from './celebrations.js';
 import { createSceneNavigation } from './scene-navigation.js';
 import { createSoundPlayer } from './audio.js';
+import { DRIVE_BLOCKS } from '../../shared/canvas/drive-elements.js';
+import {DRIVE_OPENING_PRESETS} from '../../shared/canvas/natural-objects.js';
 import { createSoundtrackPlayback } from './soundtrack.js';
 import { playGiftUnboxing } from '../gifts/christmas.js';
 import { signatureOpening, playSignatureOpening } from './signature-opening.js';
@@ -67,6 +72,8 @@ export function mountPlayer(
     navigationIntent = null;
   const shell = globalThis.document.createElement("div");
   shell.className = `gift-runtime gift-runtime-mode-${mode}`;
+  const driveDocument=document.elements.some(e=>DRIVE_BLOCKS.some(([id])=>id===e.props.kind)||DRIVE_OPENING_PRESETS.includes(e.props.preset)||e.accessibility?.label==='Momevia Drive vinyl v1');
+  if(driveDocument){shell.classList.add('gift-runtime-drive');recipientContainer?.classList.add('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.add('recipient-section--drive');}
   if (document.elements.some(e => e.type === 'sticker' && e.props.stickerId === 'originals-illustration')) shell.classList.add('gift-runtime-originals');
   if (isGardenDocument(document)) shell.classList.add('gift-runtime-garden');
   if (document.personalization) shell.classList.add('gift-runtime-personalized');
@@ -106,7 +113,6 @@ export function mountPlayer(
   pagePosition.setAttribute('role','status');pageNavigation.append(pagePrevious,pagePosition,pageNext);
   let turnPage=()=>false,relayout=()=>{},refreshPageCopy=()=>{};
   pagePrevious.addEventListener('click',()=>turnPage(-1),{signal:lifetime.signal});pageNext.addEventListener('click',()=>turnPage(1),{signal:lifetime.signal});
-
   const audio=createSoundPlayer({assetUrl,onError:error=>setText(status,message(error?.code==='AUDIO_UNSUPPORTED'?'sfx.unsupportedPlayback':'sfx.playError'))});
   const hasSound=document.elements.some(e=>e.sound);
   const soundControl=globalThis.document.createElement('button');
@@ -142,7 +148,9 @@ export function mountPlayer(
   const typewriters = new Set();
   skip.addEventListener("click", () => typewriters.forEach(finish => finish()), { signal: lifetime.signal });
   toolbar.append(motionControl, skip);
+  const drivePlayback=driveDocument||isGardenDocument(document);
   let soundtrackPlayback = null;
+  stage.addEventListener('play',event=>{if(event.target.tagName==='VIDEO'&&event.target.closest('.gift-local-video')){audio.stop();soundtrackPlayback?.pause();}},{capture:true,signal:lifetime.signal});
   if (document.soundtrack) {
     toolbar.classList.add('gift-motion-toolbar--music');
     const musicGroup = globalThis.document.createElement('div');
@@ -170,6 +178,7 @@ export function mountPlayer(
     musicStatus.className = 'gift-soundtrack-status';
     musicStatus.setAttribute('role', 'status');
     const syncMusic = ({ playing, error = false }) => {
+      if(drivePlayback)shell.dataset.driveMusic=playing?'playing':'paused';
       musicButton.setAttribute('aria-pressed', String(playing));
       setText(musicButton, message(playing ? 'gift.music.pause' : 'gift.music.play'));
       setText(musicStatus, error ? message('gift.music.error') : message('gift.music.optIn'));
@@ -194,6 +203,12 @@ export function mountPlayer(
       const source=globalThis.document.createElement('a');source.href=track.sourceUrl;source.target='_blank';source.rel='noopener noreferrer';setText(source,message('editor.music.source'));credit.append(source);musicGroup.append(credit);
       const changes=globalThis.document.createElement('span');setText(changes,message('musicLibrary.mediaChanges'));credit.append(' - ',changes);
     }
+    if(driveDocument){
+      const options=globalThis.document.createElement('details');options.className='gift-drive-music-options';
+      const summary=globalThis.document.createElement('summary');setText(summary,message('drive.audioOptions'));options.append(summary);
+      for(const child of [...musicGroup.children])if(child!==musicButton)options.append(child);
+      musicGroup.append(options);
+    }
     toolbar.append(musicGroup);
   }
   const updateMotionControl = () => {
@@ -215,7 +230,7 @@ export function mountPlayer(
   else shell.append(stage, status);
   stage.after(pageNavigation);
   if (hasSound) shell.insertBefore(soundControl,stage);
-  if (document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions))))
+  if (document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
     shell.insertBefore(toolbar, stage);
   root.replaceChildren(shell);
   const recipientPreferences=recipientContainer?.querySelector(':scope > .recipient-preferences');
@@ -251,6 +266,7 @@ export function mountPlayer(
   const render = ({ focus = true,direction=1,transitionEnabled=focus } = {}) => {
     if (disposed) return;
     sceneController?.abort();
+    if(drivePlayback){audio.stop();soundtrackPlayback?.pause();}
     const signal = (sceneController = new AbortController()).signal;
     prepareSceneSound();
     stage.inert = false;
@@ -272,6 +288,7 @@ export function mountPlayer(
     pageNavigation.hidden=true;
     stage.style.height='';
     stage.style.backgroundColor = scene.background.color;
+    pageNavigation.hidden=true;
     applySurface(stage, scene.effects?.surface);
     const nodes = [];
     const opening = !family ? signatureOpening(document, scene) : null;
@@ -290,6 +307,7 @@ export function mountPlayer(
       if (imagePriority) firstContentPhoto = false;
       const node = renderElement(model, {
         document,
+        invitation,
         imagePriority,
         assetUrl,
         mode,
@@ -299,6 +317,7 @@ export function mountPlayer(
         onSound:(sound,options)=>{if(options?.explicit && sound.kind==='audio') soundtrackPlayback?.pause(); void audio.play(sound,options);},
         onAction: (actions, react) => {
           const [action] = actions;
+          if(isSceneFooter(model)&&action?.targetSceneId&&turnPage(sceneDirection(document.scenes,activeSceneId,action.targetSceneId)))return;
           const event = invitation || publicInvitation(document);
           if (action?.type === 'openEventMap') {
             const url = eventMapUrl(event); if (url) globalThis.open(url, '_blank', 'noopener,noreferrer');
@@ -314,7 +333,9 @@ export function mountPlayer(
             }
             return;
           }
-          if (action?.type === "replay") requestScene(document.entrySceneId, model.sound ? undefined : react);
+          const sourceEnvelope=model.props.preset===ENVELOPE_SOURCE_PRESET;
+          if(action?.type==='replay'&&sourceEnvelope&&activeSceneId===document.entrySceneId){void react?.(signal);return;}
+          if (action?.type === "replay") requestScene(document.entrySceneId, model.sound&&!sourceEnvelope ? undefined : react);
           else if (action?.targetSceneId) {
             const signature = opening?.controlId === model.id;
             const openChristmasBox = christmasGift && mode === "public" && motion.enabled() &&
@@ -324,7 +345,7 @@ export function mountPlayer(
               ? intentSignal => playGiftUnboxing(node, AbortSignal.any([signal, intentSignal]))
               : signature
               ? intentSignal => playSignatureOpening(opening, nodes, motion, AbortSignal.any([signal, intentSignal]))
-              : model.sound ? undefined : react);
+              : model.sound&&!sourceEnvelope ? undefined : react);
           }
         },
       });
@@ -510,6 +531,7 @@ export function mountPlayer(
     dispose() {
       if (disposed) return;
       disposed = true;
+      if(driveDocument){recipientContainer?.classList.remove('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.remove('recipient-section--drive');}
       if (gardenFrame) globalThis.document.documentElement.classList.remove('has-garden-gift');
       audio.dispose();
       lifetime.abort();

@@ -1,3 +1,5 @@
+import {localVideoModels,setLocalVideoAvailable} from '../../shared/canvas/local-video.js';
+import { driveElementCards } from '../../shared/canvas/drive-elements.js';
 import { signatureLibraryCards } from '../../shared/canvas/signature/registry.js';
 import { gardenElementCards } from '../../shared/canvas/garden-elements.js';
 import {ANIMATED_GROUPS,animatedElementCards} from '../../shared/canvas/animated-elements.js';
@@ -139,12 +141,17 @@ for(const [group,titles]of ANIMATED_GROUPS.entries())catalog.push({label:titles[
 const signatureGroup = canonicalText('editor.library.group.27');
 catalog.push({ label: signatureGroup, items: signatureLibraryCards(signatureGroup) });
 catalog.push({ label: 'Vườn trà Garden Tea', titleTexts: { vi: 'Vườn trà Garden Tea', en: 'Garden Tea collection' }, items: gardenElementCards(canonicalText).map(card => ({...card, group: 'Vườn trà Garden Tea'})) });
+catalog.push({label:'Thiệp Drive',titleTexts:{vi:'Thiệp Drive',en:'Drive cards'},items:driveElementCards(canonicalText).map(card=>({...card,group:'Thiệp Drive'}))});
 const normalized = value => value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replaceAll("đ", "d");
 const searchIndex = new Map(catalog.flatMap(({ items }) => items.map(block => [
-  block.id, normalized(`${block.title} ${block.group} ${block.keywords}`),
+  block.id, normalized(`${block.id} ${block.title} ${block.group} ${block.keywords}`),
 ])));
+export function configureLocalVideo(enabled){
+ setLocalVideoAvailable(enabled);for(const group of catalog)group.items=group.items.filter(item=>item.id!=='local-video-message');
+ if(enabled){const group=catalog.find(g=>g.items.some(i=>i.id.startsWith('drive-')))||catalog.at(-1);group.items.push({id:'local-video-message',title:canonicalText('video.title'),titleTexts:{vi:'Video',en:'Video'},group:group.label,visualKind:'interactive',keywords:'local video phim clip WebM',create:()=>localVideoModels()});}
+}
 export function matchesBlock(block, query) {
-  const label = block.database ? normalized(`${block.title} ${block.group} ${block.keywords}`) : searchIndex.get(block.id);
+  const label = block.database ? normalized(`${block.id} ${block.title} ${block.group} ${block.keywords}`) : (searchIndex.get(block.id)||normalized(`${block.id} ${block.title} ${block.group} ${block.keywords}`));
   return normalized(query).trim().split(/\s+/).every(word => label.includes(word));
 }
 export function replaceCatalog(groups) { catalog.splice(0, catalog.length, ...groups); }

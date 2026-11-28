@@ -77,17 +77,18 @@ export async function runNewTemplates(base) {
     const stage = page.locator('.gift-runtime-stage');
     await stage.getByText('Ảnh mừng sinh nhật', { exact: true }).waitFor();
     await stage.getByRole('button', { name: 'Lật góc khung ảnh' }).click();
-    const greeting=stage.locator('[data-runtime-element="text-message"]');
-    await greeting.waitFor();
-    const parts=[],nextPart=page.locator('.gift-page-navigation button').last();
-    for(let i=0;i<30;i++){
-      parts.push(await greeting.textContent());
-      if(await nextPart.isDisabled())break;
-      await nextPart.click();
-    }
-    assert.equal(parts.join(''),long,'Every character of the long greeting remains readable across parts');
-    const lastPart=parts.at(-1);
-    assert(await stage.locator('.gift-scene-body').evaluate(n=>n.scrollHeight<=n.clientHeight+1));
+    let lastPart;
+    const readLongGreeting=async()=>{
+      const greeting=stage.locator('.gift-runtime-text').filter({hasText:'Mừng sinh nhật bạn.'}).first();await greeting.waitFor();
+      const previousPart=page.locator('.gift-page-navigation button').first(),nextPart=page.locator('.gift-page-navigation button').last();
+      for(let i=0;i<10&&!(await previousPart.isDisabled());i++)await previousPart.click();
+      const parts=[];for(let i=0;i<10;i++){
+        parts.push(await greeting.textContent());
+        assert(await stage.locator('.gift-scene-body').evaluate(node=>node.scrollHeight<=node.clientHeight+1),'Each greeting part fits without scrolling');
+        if(await nextPart.isDisabled())break;await nextPart.click();
+      }lastPart=parts.at(-1);assert.equal(parts.join(''),long,'Every authored character remains available across fitted parts');
+    };
+    await readLongGreeting();
     await capture('memory-long-greeting.png');
     assert.equal(await page.locator('.recipient-preferences,.gift-runtime-navigation').count(), 0);
     // Preferences selected on another public tab still translate the player in
@@ -99,7 +100,9 @@ export async function runNewTemplates(base) {
     await playerLocale.selectOption('en');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'en');
     await page.getByRole('button',{name:'Next part',exact:true}).waitFor();
-    assert.equal(await greeting.textContent(),lastPart,'Changing locale retains the current reading part');
+    const currentGreeting=stage.locator('.gift-runtime-text').filter({hasText:'Mừng sinh nhật bạn.'}).first();
+    assert.equal(await currentGreeting.textContent(),lastPart,'Changing locale retains the current reading part');
+    await readLongGreeting();
     await stage.getByRole('button', { name: 'Gửi một lời hồi đáp' }).click();
     await stage.getByLabel('Reply', { exact: true }).fill('Lời đáp đang nhập ở trang quà.');
     const replyInput = await stage.locator('textarea').elementHandle();

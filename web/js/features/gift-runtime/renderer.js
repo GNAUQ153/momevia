@@ -1,3 +1,8 @@
+import { decorateDriveOpening, playDriveOpening } from './drive-interactions.js';
+import {decorateNaturalOpening} from './natural-objects.js';
+import {NATURAL_OPENINGS,DRIVE_OPENING_PRESETS,naturalObjectFrame} from '../../shared/canvas/natural-objects.js';
+import {VOLUME_GIFT_PRESET,giftVolumeGeometry} from '../../shared/canvas/gift-volume.js';
+import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { reflowSceneNodes } from './reflow.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFooterLayout } from '../../shared/canvas/scene-footer.js';
@@ -99,11 +104,18 @@ export function resolveText(node, document) {
 // The system preview regenerates the same document structure with translated copy.
 export function updateElementCopy(node, model, document) {
   const { type, props: p, accessibility: a = {} } = model;
+  if(node.updateTactileCopy){node.updateTactileCopy(model,document);return;}
+  if(node.updateDriveCopy){node.updateDriveCopy(model,document);return;}
   if (type === "text") {
     finishTypewriter(node);
     node.textContent = resolveText(model, document);
   } else if (["button", "envelope", "gift-box", "sound-button"].includes(type)) {
-    setText(node.querySelector(".gift-runtime-control-label"), p.label || a.label || label("gift.runtime.continue"));
+    if(DRIVE_OPENING_PRESETS.includes(p.preset)){
+      if(NATURAL_OPENINGS.includes(p.preset))node.updateNaturalCopy?.(p);
+      else{if(p.preset!=='lid-card-v2')node.querySelector('.gift-drive-bow').textContent=p.preset.startsWith('lid-card')?'∞':p.label;
+        node.querySelector('.gift-drive-sliding-card').textContent=p.label;
+        node.querySelector('.gift-drive-opening-label').textContent=p.preset.startsWith('wax-letter')?t('drive.openNow'):p.label;}
+    }else setText(node.querySelector(".gift-runtime-control-label"), p.label || a.label || label("gift.runtime.continue"));
     setAttr(node, "aria-label", a.label || p.label || label("gift.runtime.continue"));
     if(model.id==='open-gift'&&document.elements.some(e=>e.id.startsWith('refresh-')))node.classList.add('gift-runtime-object-control');
   } else if (type === 'reply' && p.replyMode === 'attendance') {
@@ -158,6 +170,11 @@ export function applyLayout(
   { responsive = false, scale = 1 } = {},
 ) {
   const layout = model.layout || model;
+  if(NATURAL_OPENINGS.includes(model.props?.preset)){
+    const s=responsive?scale:1,f=naturalObjectFrame(model.props,layout.width*s,layout.height*s);
+    for(const [key,value]of Object.entries(f))node.style.setProperty('--object-'+key,value+'px');
+    if(model.props.preset===VOLUME_GIFT_PRESET){const g=giftVolumeGeometry(f.width);for(const [key,value]of Object.entries(g))node.style.setProperty('--cube-'+(key==='lid'?'lid-size':key),value+'px');}
+  }
   node.style.position = "absolute";
   node.style.left = responsive
     ? `${(layout.x / baseSize.width) * 100}%`
@@ -201,6 +218,7 @@ export function renderElement(
   model,
   {
     document,
+    invitation,
     assetUrl = () => null,
     mode = "preview",
     onAction = () => {},
@@ -223,7 +241,15 @@ export function renderElement(
     const reactionTarget=model.motions?control.querySelector('[data-motion-family="reaction"]')||control:control;
     if (actions?.length) {
       onAction(actions, intentSignal => {
-        const played = type === 'envelope' && p.preset === 'garden-gate-v1'
+        if(['lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(p.preset)){
+          if(!preset){if(p.preset===ENVELOPE_SOURCE_PRESET)return playDriveOpening(control,{enabled:()=>false},signal?AbortSignal.any([intentSignal,signal]):intentSignal);return;}
+          const combined=signal?AbortSignal.any([intentSignal,signal]):intentSignal;
+          const base={fast:480,normal:800,slow:1200}[p.motionSpeed]||800,duration=Math.round(base*({fast:.7,normal:1,slow:1.3}[preset.speed||'normal']));
+          control.style.setProperty('--drive-duration',duration+'ms');
+          const opening=playDriveOpening(control,motion,combined,duration),extra=['R01','R02'].includes(preset.id)?null:playReaction(control,preset,motion,combined,event);
+          const played=extra?Promise.all([opening,extra]):opening;pendingControls.add(control);return played.finally(()=>pendingControls.delete(control));
+        }
+        const played = DRIVE_OPENING_PRESETS.includes(p.preset) ? playDriveOpening(control,motion,signal ? AbortSignal.any([intentSignal,signal]) : intentSignal,p.preset.endsWith('-v2')?({fast:480,normal:800,slow:1200}[p.motionSpeed]||800):850) : type === 'envelope' && p.preset === 'garden-gate-v1'
           ? playGardenGate(control, document, motion, signal ? AbortSignal.any([intentSignal, signal]) : intentSignal, () => {
             const scene = document.scenes.find(s => s.id === actions[0]?.targetSceneId);
             if (!scene) return null;
@@ -342,7 +368,7 @@ export function renderElement(
     if(model.id==='open-gift'&&document.elements.some(e=>e.id.startsWith('refresh-')))node.classList.add('gift-runtime-object-control');
     if (mode !== "thumbnail") node.type = "button";
     node.style.backgroundColor = p.color;
-    if (type === "button") node.style.color = readableLabel(p.color);
+    if (type === "button" && p.variant !== "text") node.style.color = readableLabel(p.color);
     if(type==='button')node.style.borderRadius=`${p.radius??12}px`;
     if(type==='button'&&p.variant==='text'){node.classList.add('gift-runtime-control-text');node.style.backgroundColor='transparent';node.style.color=p.color;}
     if(type==='envelope' && p.preset==='garden-gate-v1'){node.classList.add('gift-garden-gate');node.style.backgroundColor='#F8EBE6';node.style.color=p.color;}
@@ -382,6 +408,8 @@ export function renderElement(
       ),
     );
     setAttr(node, "aria-label", a.label || p.label || label("gift.runtime.continue"));
+    if(NATURAL_OPENINGS.includes(p.preset))decorateNaturalOpening(node,p,{assetUrl:id=>imageUrl(assetUrl(id),mode),mode,signal,renderImage:assetId=>renderElement({id:model.id+'-seal',type:'image',props:{assetId,fit:'contain'},accessibility:{decorative:true}},{document,assetUrl,mode,signal})});
+      else if(DRIVE_OPENING_PRESETS.includes(p.preset))decorateDriveOpening(node,p.preset,p.label,p.color,p.sealColor,p.paperColor,mode,signal,p);
     if (mode === "editor") node.tabIndex = -1;
     else if (mode !== "thumbnail")
       node.addEventListener(
@@ -392,18 +420,18 @@ export function renderElement(
   } else if (type === "interaction") {
     const interactionModel = p.clockSource === 'invitation' ? { ...model, props: { ...p, eventAt: document.invitation?.eventAt || null, timeZone: document.invitation?.timeZone || p.timeZone } } : model;
     node = renderInteraction(interactionModel, {
-      mode, signal, motion, bindings: document.bindings, activate, renderArt: drawVector,
+      mode, signal, motion, document, invitation,videoUrl:p.videoAssetId?imageUrl(assetUrl(p.videoAssetId),mode):null, bindings: document.bindings, activate, renderArt: drawVector,
       renderPhoto: photo => renderElement({
         id: photo.id, type: "image",
-        props: { assetId: photo.assetId, fit: "cover", focalPoint: photo.focalPoint, optional: true },
-        accessibility: { alt: photo.alt },
+          props: { assetId: photo.assetId, fit: photo.fit||"cover", focalPoint: photo.focalPoint, optional: !photo.decorative },
+          accessibility: { alt: photo.alt||'',...(photo.decorative?{decorative:true,label:NATURAL_ARTWORK_LABEL}:{}) },
       }, { document, assetUrl, mode, signal }),
     });
   } else if (type === 'reply' && p.replyMode === 'attendance' && mode !== 'thumbnail' && mode !== 'editor') {
     node = element('section', 'gift-runtime-reply gift-garden-rsvp');
     const attendance = replyAdapter?.attendance;
     mountGardenRsvp(node, attendance || { status: null, updatedAt: null, canRespond: mode === 'preview' }, {
-      signal, recipientName: displayRecipient(document), title: p.title, color: p.color,
+      signal, recipientName: displayRecipient(document), title: p.title, color: p.color, appearance:p.appearance,
       eventAt: attendance?.eventAt || document.invitation?.eventAt, timeZone: attendance?.timeZone || document.invitation?.timeZone,
       submit: mode === 'preview' ? async body => ({ ...body, canRespond: true, updatedAt: new Date().toISOString() }) : attendance?.submit,
       onClosed: attendance?.onClosed || (() => {}),
@@ -455,6 +483,14 @@ export function renderElement(
     messageLabel.append(message);
     form.append(nameLabel, messageLabel, submit, status);
     node.append(form);
+    let foldedNote,foldedMessage,foldedHeading;
+    if(p.replyMode==='message'){
+      foldedNote=element('section','gift-drive-folded-note');foldedNote.hidden=true;foldedNote.setAttribute('role','status');
+      foldedHeading=element('h3');foldedHeading.tabIndex=-1;foldedMessage=element('p','gift-drive-note-copy');
+      const again=element('button','gift-drive-button',label('drive.writeAnother'));again.type='button';
+      again.addEventListener('click',()=>{foldedNote.hidden=true;form.hidden=false;node.classList.remove('is-note-sent');message.focus();},signal?{signal}:{});
+      foldedNote.append(foldedHeading,foldedMessage,again);node.append(foldedNote);
+    }
     if (mode === "public" && !replyAdapter?.canSend) {
       form.hidden = true;
       node.append(element("p", "", label(replyAdapter?.repliesDisabled
@@ -503,6 +539,7 @@ export function renderElement(
             appendReply(reply);
             message.value = "";
             setText(status, label(mode === "preview" ? "gift.reply.previewSent" : "gift.reply.sent"));
+            if(foldedNote){setText(foldedHeading,label(mode==='preview'?'gift.reply.previewSent':'drive.noteSent'));foldedMessage.textContent=reply.message;form.hidden=true;foldedNote.hidden=false;node.classList.add('is-note-sent');foldedHeading.focus();}
             onReply(reply);
           } catch (error) {
             if (!signal?.aborted)
@@ -524,7 +561,9 @@ export function renderElement(
             setText(status, label("gift.reply.loadFailed"));
         });
   } else throw new Error(t("gift.runtime.unsupportedElement"));
+  if(['paper-soft-v2','garden-soft-v2'].includes(p.appearance)&&type==='reply'){if(p.appearance==='paper-soft-v2')node.classList.add('gift-drive-note-soft');node.style.setProperty('--drive-radius',(p.cornerRadius??24)+'px');}
   prepareMotionLayers(node,model);
+  if(model.accessibility?.label==='Momevia Drive vinyl v1')node.classList.add('gift-drive-vinyl');
   node.dataset.runtimeElement = model.id;
   applySurface(node, model.effects?.surface);
   if (model.visible === false) node.hidden = true;

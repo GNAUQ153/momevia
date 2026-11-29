@@ -1,3 +1,9 @@
+## Unreleased - FAQ trang chủ và bộ lọc Catalog dạng thanh bên (2026-11-29)
+
+- FAQ trở thành một mục riêng ở cuối trang chủ, không còn nằm trong footer. Footer giống nhau trên mọi trang.
+- Hero tự chuyển mẫu bằng một đồng hồ ẩn, bỏ hàng nút chọn mẫu bên dưới.
+- Bộ lọc Catalog chia thành các nhóm thu gọn được trong thanh bên, có nút ẩn hoặc hiện bộ lọc.
+
 ## Unreleased - Sửa deploy Railway thiếu Lottie (2026-11-29)
 
 - Railway bỏ sót `web/js/vendor/lottie-light.mjs` khi upload vì `.gitignore` chặn cả thư mục vendor, làm build production lỗi. Giờ chỉ chặn file vendor do build sinh ra.

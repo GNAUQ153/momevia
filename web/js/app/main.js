@@ -111,8 +111,8 @@ history.replaceState(
 
 const components = createComponents({ state });
 const viewContext = { state, buttonLink, requireLogin, ...components };
-const { home, featuredGifts, marketingFaq, aboutPage } = createHomeViews(viewContext);
-const { refreshNav } = createLayout({ state, header, footer, homeClosing: marketingFaq });
+const { home, featuredGifts, aboutPage } = createHomeViews(viewContext);
+const { refreshNav } = createLayout({ state, header, footer });
 const {
   matchingTemplates,
   syncCatalogResults,

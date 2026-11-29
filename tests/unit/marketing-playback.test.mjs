@@ -10,12 +10,12 @@ const vi = JSON.parse(read('../../web/assets/locales/vi.json'));
 const en = JSON.parse(read('../../web/assets/locales/en.json'));
 const html = createHomeViews({state:{templates:[]},buttonLink:(url,label)=>`<a href="${url}">${label}</a>`,templateCard:()=>''}).home();
 
-test('Hero keeps five rotating samples without a pause button', () => {
+test('Hero keeps five rotating samples and uses one noninteractive clock', () => {
   assert.equal((html.match(/data-template-preview/g)||[]).length, 1);
   assert.equal((html.match(/data-hero-image=/g)||[]).length, 5);
-  assert.equal((html.match(/data-hero-progress/g)||[]).length,5);
+  assert.match(html, /<span class="visually-hidden" data-hero-progress aria-hidden="true"><\/span>/);
   assert.equal((html.match(/data-active="true"/g)||[]).length,1);
-  assert.doesNotMatch(html, /data-hero-playback|data-season-toggle/);
+  assert.doesNotMatch(html, /data-hero-playback|data-hero-select|data-season-toggle/);
   assert.match(html, /data-i18n-aria-label/);
 });
 

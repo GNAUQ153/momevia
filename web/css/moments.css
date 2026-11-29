@@ -32,7 +32,6 @@
   grid-template-columns: 1.08fr 1fr;
   align-items: center;
   gap: 56px;
-  min-height: 650px;
   padding: 48px 0 16px;
 }
 .is-home .moments-hero .mkt-hero__intro {
@@ -240,19 +239,6 @@
   font-size: .875rem;
   transform: rotate(12deg);
 }
-.is-home .moments-hero .mkt-hero__rotation {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 26px;
-}
-.is-home .moments-hero .mkt-hero__rotation button {
-  min-height: 44px;
-  color: #453259;
-  font-size: .875rem;
-}
 .is-home .moments-hero[data-season-still="true"] .mkt-stage__envelope {
   animation-play-state: paused;
 }
@@ -328,7 +314,6 @@
 @media (max-width: 1100px) {
   .is-home .moments-hero .mkt-hero__layout {
     gap: 28px;
-    min-height: 570px;
   }
   .is-home .moments-hero .open-me-stack {
     height: 430px;

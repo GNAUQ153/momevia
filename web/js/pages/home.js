@@ -1,7 +1,7 @@
 import { attr, text } from "../core/i18n.js";
 import { templatePreviewDialog } from "../features/catalog/template-preview.js";
 import { selectFeaturedTemplates } from '../features/marketing/featured-carousel.js';
-import { heroImages, heroSelectors } from '../features/marketing/hero-templates.js';
+import { heroImages } from '../features/marketing/hero-templates.js';
 import { canonicalText } from "../shared/locale.js";
 import { icon } from "../ui/icons.js";
 import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
@@ -59,9 +59,7 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
         <div class="mkt-stage__cards"><button type="button" class="mkt-hero__cover" data-template-preview aria-haspopup="dialog" ${attr('aria-label','home.hero.preview')}>${heroImages(demos)}</button></div>
         <div class="mkt-stage__reply" aria-hidden="true"><span>${text('home.hero.reply.caption')}</span><strong>${icon('heart',15)} ${text('home.hero.reply.title')}</strong></div>
       </div>
-      <div class="mkt-hero__rotation open-me-hero__controls" role="group" ${attr('aria-label','home.hero.slides')}>
-        ${heroSelectors(demos)}
-      </div>
+      <span class="visually-hidden" data-hero-progress aria-hidden="true"></span>
       </div>
       </div>
       ${templatePreviewDialog(demos[0])}
@@ -181,9 +179,10 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
     </section>`;
   }
 
-  function marketingFaq() {
-    return `<h2 id="mkt-faq-title">${text("home.faq.title")}</h2>
-      <div class="mkt-faq">
+  function faq() {
+    return `<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">
+      <div class="container wrap">
+      <h2 id="mkt-faq-title">${text("home.faq.title")}</h2>
       <div class="mkt-faq__items">${["design", "account", "free", "payment"].map(key => `<details class="mkt-faq__item">
         <summary>${text(`home.faq.${key}.question`)} ${icon("chevron-down", 20)}</summary>
         <p>${text(`home.faq.${key}.answer`)}</p>
@@ -192,7 +191,7 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
         ${buttonLink("/explore", text("home.hero.cta"), "mkt-primary")}
         ${buttonLink("/pricing", text("home.faq.pricing"), "mkt-secondary", false)}
       </div>
-    </div>`;
+    </div></section>`;
   }
 
   function home({ catalogStatus = "ready" } = {}) {
@@ -203,7 +202,8 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
         <div id="home-featured-gifts">${featuredGifts(catalogStatus)}</div>
       </div></section>
       ${journey()}
-      ${steps()}`;
+      ${steps()}
+      ${faq()}`;
   }
 
 
@@ -245,5 +245,5 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
     <section class="section section--white"><div class="container about-cta"><h2>${text("home.about.closing.title")} <em>${text("home.about.closing.emphasis")}</em></h2><p>${text("home.about.closing.body")}</p>${buttonLink("/explore", text("home.about.closing.action"))}</div></section>`;
   }
 
-  return { home, featuredGifts, marketingFaq, aboutPage };
+  return { home, featuredGifts, aboutPage };
 }

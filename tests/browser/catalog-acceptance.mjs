@@ -51,6 +51,38 @@ export async function runCatalogAcceptance(browser, base) {
         const layout = await grid.evaluate(node => node.ownerDocument.defaultView.getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length);
         assert.equal(layout, columns, `${label}: catalog column count`);
         await noOverflow(page, label);
+        const sidebar = page.locator('.catalog-filters');
+        const groups = sidebar.locator('.catalog-filter-group');
+        const toggle = sidebar.locator('.catalog-filters__toggle');
+        assert.equal(await groups.count(), 6);
+        const resultColumn = page.locator('.catalog-results');
+        const [panel, results] = await Promise.all([sidebar.boundingBox(), resultColumn.boundingBox()]);
+        if (width > 860) {
+          assert(panel.x + panel.width < results.x, `${label}: filters beside results`);
+          assert.equal(await toggle.isVisible(), false);
+          await groups.first().locator('summary').press('Enter');
+        } else {
+          assert(panel.y + panel.height < results.y, `${label}: filters above results`);
+          assert.equal(await groups.first().isVisible(), false);
+          assert.equal(await toggle.getAttribute('aria-controls'), 'catalog-filter-groups');
+          await toggle.press('Enter');
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+          await groups.first().locator('summary').press('Enter');
+        }
+        const occasion = sidebar.locator('#occasion-filter');
+        await occasion.waitFor();
+        await occasion.selectOption({ index: 1 });
+        const occasionChip = page.locator('[data-filter="occasion"]');
+        await occasionChip.waitFor();
+        assert(await occasion.isVisible(), `${label}: control stays expanded after changing a filter`);
+        await occasionChip.press('Enter');
+        await occasionChip.waitFor({ state: 'detached' });
+        assert.equal(await occasion.inputValue(), 'all');
+        await groups.first().locator('summary').click();
+        if (width <= 860) {
+          await toggle.click();
+          assert.equal(await groups.first().isVisible(), false);
+        }
         if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `catalog-acceptance-${label}.png`) });
 
         // Tìm một mẫu Originals miễn phí theo đúng ngôn ngữ đang hiển thị.

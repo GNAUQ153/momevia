@@ -206,11 +206,6 @@
   animation-fill-mode: backwards;
 }
 
-.is-home .open-me-hero__controls {
-  min-height: 44px;
-  margin-top: 10px;
-}
-
 /* Nền mesh chỉ nằm trong sân khấu, không đổi màu nền dưới chữ hoặc mặt thiệp. */
 .is-home .open-me-stack .mkt-stage__atmosphere::before {
   position: absolute;
@@ -403,74 +398,11 @@
   background: var(--open-me-paper, var(--cream));
 }
 
-.catalog-compact .catalog-filters {
-  border-color: var(--line);
-  border-radius: 12px;
-  background: #fffdf8;
-}
-
 .catalog-intro {
   margin: 0 0 14px;
   color: var(--muted);
   font-size: var(--type-body);
   line-height: var(--type-line-body);
-}
-
-.catalog-advanced-filters {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.catalog-advanced-filters summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-height: 45px;
-  padding: 10px 14px;
-  border: 1px solid var(--app-control-border);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.catalog-advanced-filters summary::-webkit-details-marker {
-  display: none;
-}
-
-.catalog-advanced-filters[open] {
-  flex-basis: 100%;
-}
-
-.catalog-advanced-filters__body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding-top: 14px;
-}
-
-.catalog-advanced-filters summary:focus-visible {
-  outline: 3px solid var(--purple);
-  outline-offset: 3px;
-}
-
-.catalog-compact .catalog-style-select {
-  flex: 1 1 245px;
-}
-
-.catalog-compact .catalog-style-select > span {
-  color: var(--muted);
-}
-
-.catalog-compact .catalog-free-filter {
-  padding-inline: 8px;
-}
-
-.catalog-compact .catalog-reset {
-  color: var(--purple);
 }
 
 .template-preview-toolbar > button,
@@ -632,10 +564,6 @@
   .home-create-choice {
     gap: 8px;
     padding: var(--space-4);
-  }
-
-  .catalog-compact .catalog-style-select {
-    flex-basis: 100%;
   }
 
   .studio-space__hero-inner {

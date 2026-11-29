@@ -197,7 +197,7 @@
   padding-block: var(--mkt-section-space);
 }
 
-.is-home :is(.mkt-section h2, #mkt-faq-title) {
+.is-home .mkt-section h2 {
   margin: 0;
   color: inherit;
   font-family: var(--font-display);
@@ -418,11 +418,12 @@
 }
 
 .mkt-faq {
-  display: grid;
-  grid-template-columns: 1fr;
-  align-items: start;
-  gap: 18px;
-  margin-block: 16px 36px;
+  border-block: 1px solid var(--mkt-line);
+  background: var(--color-white);
+}
+
+.mkt-faq__items {
+  margin-top: var(--space-4);
 }
 
 .mkt-faq__item {
@@ -465,10 +466,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.home-footer-faq {
-  margin-bottom: clamp(20px, 2.3vw, 32px);
+  margin-top: var(--space-4);
 }
 
 @media (prefers-reduced-motion: no-preference) {

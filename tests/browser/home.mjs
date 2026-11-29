@@ -33,10 +33,11 @@ export async function runHomeBrowser(base) {
           await image.evaluate(img => img.decode());
           assert.equal(await page.locator('html').getAttribute('lang'), language);
           assert.equal(await page.locator('html').getAttribute('data-type'), 'software');
-          assert.equal(await page.locator('main > section').count(), 4);
+          assert.equal(await page.locator('main > section').count(), 5);
           assert.equal(await page.locator('main > .mkt-journey').count(), 1);
           assert.equal(await page.locator('.mkt-journey [data-mkt-step]').count(), 5);
-          assert.equal(await page.locator('footer #mkt-faq-title').count(), 1);
+          assert.equal(await page.locator('main > #home-faq:last-child .mkt-faq__item').count(), 4);
+          assert.equal(await page.locator('footer #mkt-faq-title').count(), 0);
           const brand = await page.locator('#site-header .brand').boundingBox();
           assert(brand.height >= 44, `${width}: brand tap target`);
           const [headingBox, primaryBox, previewBox, coverBox] = await Promise.all([
@@ -290,7 +291,7 @@ export async function runHomeBrowser(base) {
           await page.locator('main h1').waitFor();
           await page.goBack();
           await hero.waitFor();
-          const question = page.locator('footer details summary').first();
+          const question = page.locator('#home-faq details summary').first();
           await question.press('Enter');
           assert.equal(await question.evaluate(node => node.parentElement.open), true);
           await question.press('Enter');
@@ -419,7 +420,7 @@ async function verifyCatalog(context, page, base) {
   await freeLink.click();
   const free = page.locator('#free-filter');
   const search = page.getByRole('searchbox');
-  await free.waitFor();
+  await free.waitFor({ state: 'attached' });
   assert.equal(await free.isChecked(), true);
   await page.reload();
   assert.equal(await free.isChecked(), true);
@@ -455,12 +456,16 @@ async function verifyCatalog(context, page, base) {
   await page.locator('#catalog-grid .empty-state').waitFor();
   await page.locator('[data-clear-search]').click();
   assert.equal(await search.inputValue(), '', 'Empty result has a working clear action');
+  const filterToggle = page.locator('.catalog-filters__toggle');
+  await filterToggle.click();
+  await page.locator('.catalog-filter-group').filter({ has: page.locator('#card-type-filter') }).locator('summary').click();
   await page.locator('#card-type-filter').selectOption('invitation');
   const catalog = (await (await context.request.get(base + '/api/catalog/templates')).json()).templates;
   const invitations = new Set(catalog.filter(template => template.cardType === 'invitation').map(template => template.id));
   const ids = await page.locator('#catalog-grid .template-card').evaluateAll(cards => cards.map(card => card.dataset.templateId));
   assert(ids.length > 0 && ids.every(id => invitations.has(id)), 'Card-type selection filters by Catalog type');
   await page.locator('.catalog-reset').click();
+  await filterToggle.click();
   const first = page.locator('#catalog-grid .template-card').first();
   const firstBox = await first.boundingBox();
   assert(firstBox.y < 844);

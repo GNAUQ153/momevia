@@ -56,6 +56,9 @@ export function createCatalogActions({
       }
       return;
     }],
+    [["toggle-catalog-filters"], async (action, element) => {
+      element.setAttribute('aria-expanded', String(element.getAttribute('aria-expanded') === 'false'));
+    }],
     [["filter-seasonal"], async (action, element) => {
       // Chỉ thay đổi bộ lọc phía client; không đưa link mời riêng tư vào URL.
       state.filter = "Lễ hội";

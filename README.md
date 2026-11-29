@@ -93,19 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Không gian của tôi có ô tìm kiếm theo tên thiệp, bản nháp hoặc người nhận, tìm được cả khi gõ không dấu. Bản nháp, thiệp đã gửi và biên nhận chia trang 10 mục.
-- API mới `/api/studio/drafts`, `/api/studio/gifts` và `/api/studio/receipts` yêu cầu đăng nhập, lọc và phân trang ngay trong MySQL. Từ khóa được truyền dạng tham số.
-- `api-relay.php` trên Hostinger chuyển tiếp thêm đường dẫn `/api/studio`.
-- Link chia sẻ trong `/api/studio/gifts` đọc `baseUrl` khi xử lý request, giống các API thiệp khác, nên không bị sai địa chỉ khi cấu hình thay đổi sau lúc khởi động.
+- `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
+- Thêm test kiểm tra hai môi trường cùng giữ ngoại lệ này.
 
 **Các commit gần nhất trên `main`:**
 
+- `8a8517e` — fix(hostinger): allow same-origin framing for Envelope Studio (2026-11-30)
 - `d16b9ba` — test(canvas): scope Studio draft link to the drafts list (2026-11-30)
 - `c99b79e` — test(canvas): open designer from renamed Studio create link (2026-11-30)
 - `5808e74` — fix(studio): read baseUrl per request for owner share links (2026-11-30)
 - `1c266f0` — test(studio): open row menu for moved actions and use studio receipts API (2026-11-30)
 - `cd71b58` — Merge pull request #36 from GNAUQ153/redesign-ui (2026-11-30)
-- `0109818` — test(studio): match sentence-case anonymous recipient label (2026-11-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

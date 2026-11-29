@@ -9,7 +9,10 @@ services/**/data/
 *.log
 node_modules/
 dist/
-web/js/vendor/
+# Thư viện vendor do build sinh ra; Lottie được commit sẵn nên phải upload cùng mã nguồn (railway up đọc file này).
+web/js/vendor/*
+!web/js/vendor/lottie-light.mjs
+!web/js/vendor/LOTTIE_LICENSE.txt
 /web/assets/app/
 /web/assets/*-qa/
 .DS_Store

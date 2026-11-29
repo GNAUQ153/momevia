@@ -1,3 +1,8 @@
+## Unreleased - Sửa deploy Railway thiếu Lottie (2026-11-29)
+
+- Railway bỏ sót `web/js/vendor/lottie-light.mjs` khi upload vì `.gitignore` chặn cả thư mục vendor, làm build production lỗi. Giờ chỉ chặn file vendor do build sinh ra.
+- Thêm test báo lỗi khi có file đã commit mà vẫn bị `.gitignore` chặn.
+
 ## Unreleased - Thông số kiểu chữ header (2026-11-29)
 
 - Điều hướng desktop dùng Be Vietnam Pro 15 px, độ đậm 500 và 600 khi đang chọn. Hàng header cao tối thiểu 72 px.

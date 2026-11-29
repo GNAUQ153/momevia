@@ -66,7 +66,9 @@ export class DesignsService {
     return { source: { kind: 'template', templateId: template.id, templateVersionId }, provenance: { adapter: 'legacy-v1', templateHash }, template };
   }
   async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
-    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings']); uuid(input.mutationId);
+    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings', 'editor']); uuid(input.mutationId);
+    if (input.editor !== undefined && (input.editor !== 'envelope' || input.purpose || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
+      throw canvasError(422, 'INVALID_EDITOR', 'Trình thiết kế phong thư chỉ áp dụng cho thiệp tự tạo.');
     if (input.purpose !== undefined && (input.purpose !== 'creator' || input.source?.kind !== 'blank' || !['creator','admin'].includes(user.role)))
       throw canvasError(403, 'CREATOR_REQUIRED', 'Chỉ Creator được tạo nháp mẫu.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
@@ -81,6 +83,7 @@ export class DesignsService {
     const document = validateDocument(resolved.document || resolved.version?.document || createDocument({
       presetId: input.presetId || (resolved.template ? 'envelope-basic' : 'blank'), template: resolved.template, localize,
     }));
+    if (input.editor === 'envelope') document.envelopeStudio = {};
     if (!input.purpose) document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -164,7 +167,11 @@ export class DesignsService {
       },
     });
   }
-  enforcePolicy(current, document) { return enforceEditPolicy(current, document); }
+  enforcePolicy(current, document) {
+    if (Object.hasOwn(current.document ?? {}, 'envelopeStudio') !== Object.hasOwn(document, 'envelopeStudio'))
+      throw canvasError(422, 'INVALID_EDITOR', 'Không thể thay đổi loại trình thiết kế của bản nháp.');
+    return enforceEditPolicy(current, document);
+  }
   async assetsFor(ownerId, document, creator = false) {
     if(document.assets.some(a=>a.kind==='video')){requireLocalVideo();if(creator)throw canvasError(403,'VIDEO_SENDER_ONLY','Video local chỉ dùng cho thiệp cá nhân.');}
     for (const id of document.assets.map(a => a.assetId)) {

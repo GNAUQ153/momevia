@@ -1,3 +1,4 @@
+import { ENVELOPE_CHOICES, ENVELOPE_COLORS, ENVELOPE_ITEMS, ENVELOPE_TEXT_LIMITS, ENVELOPE_TOGGLES } from './envelope-studio.js';
 import { isOpening3d } from './opening-3d.js';
 import { isSenderWrap } from './sender-wrap.js';
 import { validateRecipientSettings } from '../recipient-naming.js';
@@ -187,7 +188,48 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   preflightTree(document);
   const serialized = JSON.stringify(document);
   if (new TextEncoder().encode(serialized).length > LIMITS.documentBytes) fail('document', 'Thiết kế vượt giới hạn 256 KiB.', 'DOCUMENT_BUDGET');
-  object(document, 'document', ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive', 'soundtrack', 'personalization', 'invitation', 'senderWrap', 'opening3d'], ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive']);
+  object(document, 'document', ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive', 'soundtrack', 'personalization', 'invitation', 'senderWrap', 'opening3d', 'envelopeStudio'], ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive']);
+  if (own(document, 'envelopeStudio')) {
+    const path = 'envelopeStudio';
+    const state = document.envelopeStudio;
+    object(state, path, [...Object.keys(ENVELOPE_CHOICES), ...Object.keys(ENVELOPE_TEXT_LIMITS),
+      ...ENVELOPE_TOGGLES, ...ENVELOPE_COLORS, 'placements', 'scenes28']);
+    for (const [key, choices] of Object.entries(ENVELOPE_CHOICES)) if (own(state, key)) enumeration(state[key], path + '.' + key, choices);
+    for (const [key, max] of Object.entries(ENVELOPE_TEXT_LIMITS)) if (own(state, key)) string(state[key], path + '.' + key, max);
+    for (const key of ENVELOPE_TOGGLES) if (own(state, key)) boolean(state[key], path + '.' + key);
+    for (const key of ENVELOPE_COLORS) {
+      if (!own(state, key) || (state[key] === '' && ['customEnv', 'vinylColor'].includes(key))) continue;
+      color(state[key], path + '.' + key);
+    }
+    if (own(state, 'scenes28')) {
+      const scenes = path + '.scenes28';
+      object(state.scenes28, scenes, ['env', 'response', ...ENVELOPE_ITEMS]);
+      for (const [key, scene] of Object.entries(state.scenes28)) {
+        const p = scenes + '.' + key;
+        object(scene, p, ['pattern', 'color'], ['pattern', 'color']);
+        enumeration(scene.pattern, p + '.pattern', ['paper', 'gingham', 'stripe', 'dots']);
+        color(scene.color, p + '.color');
+      }
+    }
+    if (own(state, 'placements')) {
+      const positions = path + '.placements';
+      object(state.placements, positions, ENVELOPE_ITEMS);
+      for (const [key, placement] of Object.entries(state.placements)) {
+        const p = positions + '.' + key;
+        const inside = placement?.zone === 'inside';
+        const fields = inside ? ['zone', 'x', 'y', 'w', 'z'] : ['zone', 'x', 'y', 'w'];
+        object(placement, p, fields, fields);
+        enumeration(placement.zone, p + '.zone', ['inside', 'outside']);
+        number(placement.w, p + '.w', .18, .58);
+        number(placement.x, p + '.x', inside ? .06 : .01, inside ? .94 - placement.w : .95);
+        number(placement.y, p + '.y', inside ? .07 : .01, inside ? .53 : .95);
+        if (inside) {
+          number(placement.z, p + '.z', 5, 999);
+          if (!Number.isInteger(placement.z)) fail(p + '.z', 'Invalid envelope layer.');
+        }
+      }
+    }
+  }
   if (own(document, 'personalization')) {
     try { validateRecipientSettings(document.personalization); } catch { fail('personalization', 'recipient.error.settings'); }
   }

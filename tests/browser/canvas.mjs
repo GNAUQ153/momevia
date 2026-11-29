@@ -238,7 +238,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
     await page.locator('#auth-privacy').check();
     await page.locator('#register-form button[type="submit"]').click(); await page.waitForURL('**/studio');
     assert.equal((await api('/auth/me')).data.user.role, 'sender');
-    await page.goto(base + '/design/new');
+    await page.goto(base + '/design/new?mode=layout');
     await control('create-blank').click();
     const greeting = 'Chúc bạn một ngày thật vui từ trang trống!';
     await field('binding.recipientName').fill('Ánh Mai');
@@ -286,8 +286,11 @@ export async function runCanvasBrowser(base, expiredSlug) {
     metrics.readableGreeting = await measureGiftReadability(browser, base, blankGift, greeting);
     await page.goto(base + '/studio');
     await page.locator('.dashboard-heading').first().waitFor();
+    await page.getByRole('link', { name: 'Tự thiết kế', exact: false }).click();
+    await page.frameLocator('.editor-envelope-dialog iframe').locator('[data-envelope-action=save]').waitFor();
     const editorStart = Date.now();
-    await page.getByRole('link', { name: 'Tự thiết kế', exact: false }).click(); await control('create-blank').click();
+    await page.goto(base + '/design/new?mode=layout');
+    await control('create-blank').click();
     await page.waitForURL('**/design/*'); await page.locator('.editor-workspace').waitFor();
     metrics.editorBlankReadyMs = Date.now() - editorStart;
     const designPath = new URL(page.url()).pathname; const id = designPath.split('/').at(-1);
@@ -513,7 +516,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
     assert.equal(new URL(page.url()).searchParams.has('mode'), false);
     completed.push('paid photo template: upload failure preserves image, mode switches share one draft, checkout returns to the saved draft, demo license permits quick publication');
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(base + '/design/new');
+    await page.goto(base + '/design/new?mode=layout');
     await control('create-celebration').waitFor();
     assert.deepEqual(await page.locator('.editor-start-options [data-preset]').evaluateAll(cards => cards.map(card => card.dataset.preset)), ['blank', 'envelope-basic', 'celebration']);
     // Ba cách bắt đầu dựng sẵn dùng hình minh họa riêng và có mô tả, không render thumbnail từ mẫu.

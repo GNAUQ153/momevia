@@ -194,7 +194,10 @@ export async function runPredictionBrowser(base, { account, artifactDir, oldGift
     await action('preview-close').click(); await page.setViewportSize({ width: 390, height: 844 });
     // Regift through Studio action, opening a real clean draft.
     await page.goto(base+'/studio');
-    await page.locator(`[data-action="regift"][data-id="${slugA}"]`).click();
+    const regift = page.locator(`[data-action="regift"][data-id="${slugA}"]`);
+    // Tặng lại nằm trong menu "Thao tác khác" của dòng thiệp.
+    await page.locator('.my-gift').filter({ has: regift }).locator('summary').click();
+    await regift.click();
     await page.waitForURL('**/design/*');
     const cleanId = new URL(page.url()).pathname.split('/').at(-1);
     await page.locator('[data-prediction-fields]').first().waitFor();

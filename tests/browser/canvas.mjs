@@ -91,6 +91,9 @@ async function checkShareInBrowser(browser, context, base, gifts) {
           }).map(control => control.getAttribute('aria-label') || control.textContent.trim());
         });
         assert.deepEqual(clipped, [], `Studio gift controls overflow at ${width}px`);
+        // Sao chép link nằm trong menu "Thao tác khác"; chỉ mở menu nếu đang đóng.
+        const more = card.locator('details.studio-row__more');
+        if (!await more.evaluate(menu => menu.open)) await more.locator('summary').click();
         await card.getByRole('button', { name: 'Sao chép link' }).click();
         const manual = page.getByRole('dialog').locator('[data-copy-value]');
         assert.equal(await manual.inputValue(), gift.url);

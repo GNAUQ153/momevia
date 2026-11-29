@@ -113,7 +113,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     return gift.id;
   } });
   modules.studio = { router: createStudioRouter({
-    designs: designs.service, gifts: gifts.service, checkout: checkout.service, resolveUser, baseUrl: config.baseUrl,
+    designs: designs.service, gifts: gifts.service, checkout: checkout.service, resolveUser, config,
   }) };
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
   registerContextRoutes(checkout.router, { service: designs.service, resolveUser, config });

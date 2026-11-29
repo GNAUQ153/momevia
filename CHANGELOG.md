@@ -3,6 +3,7 @@
 - Không gian của tôi có ô tìm kiếm theo tên thiệp, bản nháp hoặc người nhận, tìm được cả khi gõ không dấu. Bản nháp, thiệp đã gửi và biên nhận chia trang 10 mục.
 - API mới `/api/studio/drafts`, `/api/studio/gifts` và `/api/studio/receipts` yêu cầu đăng nhập, lọc và phân trang ngay trong MySQL. Từ khóa được truyền dạng tham số.
 - `api-relay.php` trên Hostinger chuyển tiếp thêm đường dẫn `/api/studio`.
+- Link chia sẻ trong `/api/studio/gifts` đọc `baseUrl` khi xử lý request, giống các API thiệp khác, nên không bị sai địa chỉ khi cấu hình thay đổi sau lúc khởi động.
 
 ## Unreleased - Hero phong bì, menu Khám phá và màn bắt đầu thiết kế (2026-11-29)
 

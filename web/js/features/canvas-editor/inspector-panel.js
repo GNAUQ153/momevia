@@ -1,3 +1,4 @@
+import { POPUP_ICONS, STATIONERY_APPEARANCE, STICKER_PEEK_APPEARANCE, popupIconAt, supportsStationery } from '../../shared/canvas/popup-stationery.js';
 import {supportsTactile,tactilePaper} from '../../shared/canvas/tactile-paper.js';
 import {supportsDimensional} from '../../shared/canvas/object-construction.js';
 import {NATURAL_OPENINGS} from '../../shared/canvas/natural-objects.js';
@@ -78,6 +79,14 @@ export function createInspectorPanel({
     if(p.kind==='ribbon-diploma'&&p.appearance==='object-studio-v5')fields.push(select(message('physical.construction'),'props.paperConstruction',p.paperConstruction||'illustrated-v1',[['physical-v2',message('physical.folded')],['illustrated-v1',message('physical.illustrated')]]));
     if(supportsDimensional(p))fields.push(select(message('depth.construction'),'props.objectConstruction',p.objectConstruction||'illustrated-v1',[['dimensional-v2',message('depth.solid')],['illustrated-v1',message('physical.illustrated')]]),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??10,{type:'number',min:0,max:16}));
     if(supportsTactile(p))fields.push(select(message('tactile.treatment'),'props.paperTreatment',p.paperTreatment||'classic-v1',[['tactile-v2',message('tactile.layered')],['classic-v1',message('physical.illustrated')]]),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??8,{type:'number',min:0,max:16}));
+    if (p.kind === 'popup-card') {
+      fields.push(select(message('popup.paperStyle'), 'props.appearance', p.appearance || 'classic',
+        [['classic', message('popup.classic')], [STATIONERY_APPEARANCE, message('popup.stationery')], [STICKER_PEEK_APPEARANCE, message('popup.stickerPeek')]]),
+        input(message('soft.accent'), 'props.accentColor', p.accentColor || '#352752', {type:'color'}),
+        ...(supportsStationery(p) ? [input(message('popup.sealColor'), 'props.detailColor', p.detailColor || '#E1AC70', {type:'color'})] : []),
+        select(message('soft.speed'), 'props.motionSpeed', p.motionSpeed || 'normal',
+          [['fast', message('soft.fast')], ['normal', message('soft.normal')], ['slow', message('soft.slow')]]));
+    }
     if (p.kind === 'flip-card') {
       fields.push(select(message('soft.style'), 'props.appearance', p.appearance || 'classic',
         [['classic', message('soft.classic')], ['paper-turn-v1', message('correspondence.flip.style')]]));
@@ -99,6 +108,8 @@ export function createInspectorPanel({
     if(p.bodyBinding==='message')fields.push(field(message('editor.binding.message'),node('textarea',{'data-editor-field':'binding.message',maxlength:LIMITS.text,rows:4},doc.bindings.message.value)));
     for (const [i, entry] of (p.entries || []).entries()) {
       fields.push(input(message(`editor.interactionField.${p.kind}.${i}.0`), `entry.${i}.heading`, entry.heading, { maxlength: 120 }));
+      if (supportsStationery(p)) fields.push(select(message('popup.iconChoice'), `entry.${i}.icon`, popupIconAt(entry, i),
+        Object.keys(POPUP_ICONS).map(id => [id, message(`popup.icon.${id}`)])));
       if (spec.fields[i][1]) fields.push(field(message(`editor.interactionField.${p.kind}.${i}.1`), node("textarea", {
         "data-editor-field": `entry.${i}.body`, maxlength: LIMITS.text, rows: 3,
       }, entry.body)));

@@ -1,4 +1,12 @@
 export const CORRESPONDENCE_TEMPLATES = Object.freeze({
+  'da-tiec-sau-rem': {
+    cardType: 'invitation', category: 'friendship', style: 'elegant', effect: 'openLetter', theme: 'navy', scenes: 1,
+    palette: { cover:'#182337', coverInk:'#FFF2DC', paper:'#F5E5C7', ink:'#45322A', accent:'#553C30', detail:'#A7794F', support:'#C2A27C' },
+  },
+  'buu-tiec-hoa-giay': {
+    cardType: 'invitation', category: 'birthday', style: 'playful', effect: 'openLetter', theme: 'sage', scenes: 1,
+    palette: { cover:'#D9E9E2', coverInk:'#234C42', paper:'#FCF0D9', ink:'#234C42', accent:'#315747', detail:'#6F957E', support:'#ACC4AB' },
+  },
   'ho-so-dem-tot-nghiep': {
     cardType: 'invitation', category: 'graduation', style: 'nostalgic', effect: 'surprise', theme: 'navy', scenes: 6,
     palette: { cover: '#171E2D', coverInk: '#FFF3DB', paper: '#F9EED6', ink: '#222B38', accent: '#883532', detail: '#D69A61', support: '#34495A' },

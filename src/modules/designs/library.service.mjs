@@ -128,7 +128,7 @@ export class CanvasLibraryService {
   async seedCollections() {
     const rows = builtinLibraryItems().filter(row =>
       (row.kind === 'template' && (ORIGINAL_IDS.includes(row.id) || INTERACTIVE_TEMPLATE_IDS.includes(row.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, row.id))) ||
-      (row.kind === 'element' && signatureElementIds.includes(row.id)) ||
+      (row.kind === 'element' && (signatureElementIds.includes(row.id) || row.id === 'popup-card')) ||
       (['animation', 'effect'].includes(row.kind) && ['T07', 'T08', 'cotton-paper-v2', 'paper-shadow-v2', 'photo-arrive-v3', 'porch-sun-v1'].includes(row.id)));
     await this.client.withTransaction(async tx => {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");

@@ -1,6 +1,11 @@
-## Unreleased — Vừa màn hình và thiệp popup một trang (2026-11-29)
+## Unreleased — Phong bì lớn và sticker ló đầu (2026-11-29)
 
-- Thêm chế độ Vừa màn hình, giữ bố cục trong khung và phân trang phần chữ dài. Mẫu hệ thống mới bắt đầu với lựa chọn này.
+- Làm gọn hai thiệp một trang, đưa phong bì lên làm trọng tâm. Bốn sticker giấy cắt thay nhãn ngoài, phần dưới nằm sau mép phong bì. Tên và nội dung hiện khi mở popup.
+
+## Unreleased — Phong bì giấy gấp cho hai mẫu một trang (2026-11-29)
+
+- Giữ nguyên mặt trước khi nắp mở. Bốn hình minh họa ngắn gọn nhô lên từ bên trong, mỗi hình mở một nội dung riêng.
+- Canvas cho đổi kiểu phong bì, màu nhấn, hình từng ngăn và nhịp mở. Giao diện thấp thu cụm hình theo không gian còn lại, popup giữ nguyên cụm ký tự khi chia trang.
 
 ## Unreleased — Đồng bộ giao diện và khôi phục bản xem thử (2026-11-29)
 
@@ -8,6 +13,12 @@
 - Bản dev chuyển sang bản dựng tương thích khi build hoàn tất. Gói Hostinger trả 404 đúng cho tệp giao diện bị thiếu.
 - Toàn bộ bản xem thử hiển thị vừa màn hình, kể cả mẫu có bố cục đã lưu ở chế độ đọc cuộn.
 - Bản dùng kho JSON có thể đọc chung một thư viện Canvas MySQL. Cấu hình này giữ riêng tài khoản, nháp và quà của từng môi trường.
+
+## Unreleased — Vừa màn hình và thiệp popup một trang (2026-11-29)
+
+- Thêm chế độ Vừa màn hình, giữ bố cục trong khung và phân trang phần chữ dài. Mẫu hệ thống mới bắt đầu với lựa chọn này.
+- Thêm phần tử Phong bì bốn ngăn trong Canvas. Popup có hỗ trợ bàn phím, chia trang, giảm chuyển động và quà bật mí.
+- Thêm hai mẫu miễn phí Dạ tiệc sau rèm và Bưu tiệc hoa giấy.
 
 ## Unreleased — Khôi phục ba mẫu có sẵn (2026-11-29)
 

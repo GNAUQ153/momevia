@@ -10,6 +10,7 @@ import { EVENT_MEDIA, NATURAL_ARTWORK_LABEL } from '../../web/js/shared/canvas/e
 import { ENVELOPE_SOURCE_PRESET } from '../../web/js/shared/canvas/studio-constants.js';
 import { builtinMedia } from '../../src/modules/designs/builtin-media.mjs';
 import { duplicateDocument, validateDocument } from '../../web/js/shared/canvas/schema.js';
+import { prosePages } from '../../web/js/features/gift-runtime/page-fit.js';
 
 test('Correspondence layouts publish and duplicate in either language, including direct RSVP before optional activities', () => {
   const activity = {
@@ -29,7 +30,18 @@ test('Correspondence layouts publish and duplicate in either language, including
       const model = key => draft.elements.find(element => element.id === key);
       assert.deepEqual(Object.values(draft.bindings).map(value => value.value), ['', '', ''], id);
       assert.equal(draft.scenes.length, meta.scenes, id);
-      assert.equal(draft.responsive.sceneOverflow, 'reading-scroll');
+      assert.equal(draft.responsive.sceneOverflow, 'screen-fit');
+      if (meta.scenes === 1) {
+        const popup = draft.elements.find(e => e.props.kind === 'popup-card');
+        assert.deepEqual(popup.props.entries.map(entry=>entry.icon), ['letter','calendar','gift',id==='da-tiec-sau-rem'?'attire':'party']);
+        assert.equal(popup.props.appearance,'stationery-stickers-v3');
+        assert(popup.layout.width >= 360 && popup.layout.height >= 380);
+        assert(!draft.elements.some(e => e.type === 'image'));
+        assert.equal(popup.props.bodyBinding,'message');
+        assert(!draft.elements.some(e => e.actions?.some(action=>action.type==='goToScene')));
+        validateDocument(duplicateDocument(preview), {mode:'publish'});
+        continue;
+      }
       assert.equal(draft.scenes.at(-1).id, 'scene-finish', id);
       assert(draft.elements.some(e => e.id === 'scene-reply-finish' && e.actions[0].targetSceneId === 'scene-finish'));
       assert(draft.elements.some(e => e.id === 'scene-finish-replay' && e.actions[0].type === 'replay'));
@@ -70,6 +82,26 @@ test('Correspondence layouts publish and duplicate in either language, including
       }
     }
   }
+});
+
+test('Stationery validates approved icons, accepts legacy documents and keeps grapheme clusters in long popups', () => {
+  const document = createDocument({ template:{id:'da-tiec-sau-rem'} });
+  const popup = document.elements.find(element=>element.props.kind==='popup-card');
+  const old = structuredClone(document);
+  const oldProps = old.elements.find(element=>element.id===popup.id).props;
+  delete oldProps.appearance;
+  delete oldProps.detailColor;
+  for (const entry of oldProps.entries) delete entry.icon;
+  assert.deepEqual(validateDocument(old),old);
+  popup.props.entries[0].icon = 'external-icon';
+  assert.throws(()=>validateDocument(document), error=>error.details?.[0]?.path.endsWith('.entries.0.icon'));
+  const family='👨‍👩‍👧‍👦', text='Địa điểm hẹn. ' + family.repeat(25) + ' a\u0301'.repeat(8);
+  const pages=prosePages(text,12,{graphemes:true});
+  const segmenter=new Intl.Segmenter('vi');
+  const starts=new Set(Array.from(segmenter.segment(text),x=>x.index));
+  assert.equal(pages.join(''),text);
+  let offset=0;
+  for(const page of pages) { assert(starts.has(offset)); offset+=page.length; }
 });
 
 test('Seeding a populated Canvas library adds only missing correspondence cards', async () => {

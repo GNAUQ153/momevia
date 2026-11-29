@@ -11,9 +11,12 @@ export function personalizationLabels(personalization) {
 }
 
 export function visibleBindingKeys(document) {
-  return new Set(document.elements
-    .filter(element => element.type === 'text' && element.visible !== false && element.opacity !== 0 && element.props.textBinding)
-    .map(element => element.props.textBinding));
+  const visible = document.elements.filter(element => element.visible !== false && element.opacity !== 0);
+  return new Set(visible.flatMap(element => {
+    if (element.type === 'text' && element.props.textBinding) return [element.props.textBinding];
+    if (element.type === 'interaction' && element.props.kind === 'popup-card' && element.props.bodyBinding) return [element.props.bodyBinding];
+    return [];
+  }));
 }
 
 export function lockedVisibleNames(document, editableBindings) {

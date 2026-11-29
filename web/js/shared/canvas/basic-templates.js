@@ -7,6 +7,7 @@ import { createInteractiveTemplate } from './interactive-templates.js';
 import { createOpenMeTemplate } from './open-me-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from './correspondence-meta.js';
 import { createCorrespondenceTemplate } from './correspondence-templates.js';
+import { createSinglePageTemplate } from './single-page-templates.js';
 import { canonicalText } from '../locale.js';
 import { templateCopyKey } from '../template-copy.js';
 import { createElement } from './registry.js';
@@ -83,6 +84,8 @@ function authoredTemplate(template, localize) {
   const original = createOriginalTemplate(template?.id, localize);
   if (original) return original;
   if (template?.id === GARDEN_TEA_ID) return validateDocument(createGardenTea(localize));
+  const single = createSinglePageTemplate(template?.id, localize);
+  if (single) return single;
   const correspondence = createCorrespondenceTemplate(template?.id, localize);
   if (correspondence) return correspondence;
   const openMe = createOpenMeTemplate(template?.id, localize);

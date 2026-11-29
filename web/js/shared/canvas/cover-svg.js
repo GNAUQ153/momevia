@@ -1,4 +1,5 @@
 import {tactilePaper} from './tactile-paper.js';
+import { stationeryCoverSvg, supportsStationery } from './popup-stationery.js';
 import {tactileInteractionSvg} from './tactile-cover.js';
 import {NATURAL_OPENINGS,OBJECT_APPEARANCE,DIPLOMA_MASK} from './natural-objects.js';
 import {naturalOpeningCover} from './natural-object-cover.js';
@@ -145,6 +146,12 @@ function interactionSvg(node, images, event) {
   const background = `<rect width="${w}" height="${h}" rx="14" fill="${p.color}"/>`;
   const panel = (x,y,width,height,fill='#FFF7EE') => `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="8" fill="${fill}"/>`;
   if (p.kind === 'light-a-candle' && ['cake-overlay-v1','cake-photo-v2'].includes(p.appearance)) return panel(0,h-54,w,54,'#FFF8F0') + labelSvg(p.entries[0].heading,16,h-20,w-32);
+  if (supportsStationery(p)) return stationeryCoverSvg(w, h, p);
+  if (p.kind === 'popup-card') {
+    const accent=p.accentColor || '#352752';
+    return panel(10,12,w-20,h-24,p.color) +
+      `<path d="M10 13H${w-10}L${w/2} ${h*.59}Z" fill="${accent}" opacity=".18"/><circle cx="${w/2}" cy="${h*.57}" r="${Math.max(3,Math.min(17,h*.13))}" fill="${accent}"/>`;
+  }
   if (p.kind === 'prediction-choice') {
     const compact = h < 400, row = compact ? Math.max(42, (h - 88) / 2) : 112;
     const first = compact ? 76 : 170;

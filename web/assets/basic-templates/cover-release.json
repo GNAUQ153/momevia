@@ -2,6 +2,36 @@
   "version": 1,
   "source": "builtin-seed",
   "templates": {
+    "da-tiec-sau-rem": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "92b776abaeb1bc309bf1635cb011c6578e254e783932b1cf6b723b1e58dcdc16",
+          "catalog": "a09aa6b5068bf47ecd8f9078411ebf3792e0de1f8dd38b5be56961ab21b15cbd",
+          "seasonal": "9acdf58079fffe734f3e3cfb40fa528d8682cf027bfcbf3f88011cb563094dc3"
+        },
+        "en": {
+          "portrait": "5bd97d4ca730b625684685db53e6ce7fbc50be196f6b5f6029f7afcdb8ef49e2",
+          "catalog": "04ba692d74cd95f55d18340f108df64705026fcd05ae3f251490e5d5dcb0cf34",
+          "seasonal": "9bfb37572544f8a309de1506987b3e4ef244eeee72bfd93ffb8a328abb826517"
+        }
+      }
+    },
+    "buu-tiec-hoa-giay": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "e5b90018c37e4f4dae28a745e690b9b1548a66e717f34ef18d566aa4e16a0913",
+          "catalog": "7f3e08d2dd8bad93bca3cde4b496c8e76c60a8c25178b139aaf2b17786d4c378",
+          "seasonal": "b5013433df31a7e43dd8c32420c361b04316aa24ac7ad49fc04a74dfd528102e"
+        },
+        "en": {
+          "portrait": "c10a40ef4c88beb0b271ae54351822cdb21b029c4752fce840024870af17af31",
+          "catalog": "57c2b0b9aba6a39b4cf46d6d77f8801e7065c2075fd5d425e6effeaeac85eb47",
+          "seasonal": "6d737e4561f881bc429d4b5c74484eb901b020a623676a336b970548249983ad"
+        }
+      }
+    },
     "ho-so-dem-tot-nghiep": {
       "revision": 1,
       "covers": {

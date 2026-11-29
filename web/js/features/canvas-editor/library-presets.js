@@ -1,6 +1,7 @@
 import {tactileModel} from '../../shared/canvas/tactile-paper.js';
 import { createElement } from "../../shared/canvas/registry.js";
 import { interactionKinds } from "../../shared/canvas/interactions.js";
+import { STATIONERY_APPEARANCE } from '../../shared/canvas/popup-stationery.js';
 
 const ink = "#32243B", plum = "#633D77", rose = "#F0C4D2", lilac = "#DDD0FF";
 const sage = "#BEDCCB", gold = "#F2D591", paper = "#FFF7EE", white = "#FFFFFF";
@@ -306,6 +307,9 @@ const interaction = (kind, color, entries, extras = {}) => () => {
 };
 
 export const interactions = [
+  ["popup-card", "#FFF4DE", [["Lời mời", "Mong gặp bạn trong ngày này."],
+    ["Thời gian và địa điểm", "18:00 · Thứ Bảy\nSân vườn"], ["Quà tặng", "Một lời chúc dành riêng cho bạn."],
+    ["Điểm hẹn", "Mời bạn cùng chụp ảnh cuối buổi."]], "popup phong bì bốn ngăn", {appearance:STATIONERY_APPEARANCE,accentColor:"#352752",detailColor:"#E1AC70",motionSpeed:"normal"}],
   ["flip-card", rose, [["Bạn đoán mình nhớ điều gì nhất?", "Mình nhớ những buổi chiều nghe bạn kể chuyện."]], "lật trước sau câu hỏi hai mặt"],
   ["scratch-ticket", lilac, [["Cào để mở bí mật", "Hẹn nhau ở quán nhỏ cuối phố nhé!"]], "cào vé bí mật mở ngay"],
   ["foldout-letter", paper, [["Khi mình gặp nhau", "Mình còn nhớ đúng buổi chiều ấy."],

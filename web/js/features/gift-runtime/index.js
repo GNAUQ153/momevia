@@ -6,6 +6,7 @@ import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
 import { isPaperTransition, sceneDirection } from './scene-transition.js';
+import { supportsStationery } from '../../shared/canvas/popup-stationery.js';
 import { responsiveTextSize,responsiveControlSize } from '../../shared/canvas/responsive-type.js';
 import { eventMapUrl, eventCalendar } from '../../shared/canvas/event-actions.js';
 import { publicInvitation } from '../../shared/canvas/invitation.js';
@@ -401,9 +402,9 @@ export function mountPlayer(
           node.style.height = "auto";
           node.style.minHeight='0px';
         }
-        if (['reply','interaction'].includes(model.type)) node.style.minHeight = '0px';
-        if (["reply", "interaction"].includes(model.type) || (model.type === "image" && model.props.caption))
-          node.style.height = "auto";
+        const contentSized = model.type === 'reply' || (model.type === 'interaction' && !supportsStationery(model.props));
+        if (contentSized) node.style.minHeight = '0px';
+        if (contentSized || (model.type === 'image' && model.props.caption)) node.style.height = 'auto';
         if(!isSceneFooter(model)&&['text','reply','interaction','button'].includes(model.type)&&!model.layout.rotation
           &&model.layout.x>=0&&model.layout.x<size.width)
           node.style.maxWidth=`${Math.max(0,bodyViewport.clientWidth-node.offsetLeft)}px`;

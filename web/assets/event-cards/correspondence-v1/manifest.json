@@ -113,6 +113,38 @@
           "height": 384
         }
       }
+    },
+    {
+      "key": "velvet",
+      "id": "event-correspondence-velvet-0c2acf72298f",
+      "spec": {
+        "file": "correspondence-v1/velvet-0c2acf72298f.webp",
+        "sha256": "0c2acf72298fdca8d386a59f00f359ea142a8fabaec86b7dafbdbbbc16d61c91",
+        "width": 768,
+        "height": 768,
+        "cover": {
+          "file": "correspondence-v1/velvet-cover-979f50ca1414.webp",
+          "sha256": "979f50ca1414f04e24cf8573111b364d9b932e27baa12ccb226609b59ba20984",
+          "width": 384,
+          "height": 384
+        }
+      }
+    },
+    {
+      "key": "paperparty",
+      "id": "event-correspondence-paperparty-7ed48c4ecb23",
+      "spec": {
+        "file": "correspondence-v1/paperparty-7ed48c4ecb23.webp",
+        "sha256": "7ed48c4ecb23cf272f45c289a9ffac07cb9be973561cce738078289ac25d64dd",
+        "width": 768,
+        "height": 768,
+        "cover": {
+          "file": "correspondence-v1/paperparty-cover-8ada5d2314ed.webp",
+          "sha256": "8ada5d2314ed3b5e809ce9659548b1758ba8dd5e70dd24e02f34835b9a893dd8",
+          "width": 384,
+          "height": 384
+        }
+      }
     }
   ]
 }

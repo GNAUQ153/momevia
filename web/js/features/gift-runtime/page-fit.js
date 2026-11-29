@@ -8,12 +8,22 @@ export function bodyFit({width,height,contentHeight}){
  return {scale,left:width*(1-scale)/2};
 }
 // Break only long prose at word boundaries. Forms and widgets keep one live node.
-export function prosePages(text,limit=320){
- const original=String(text||'');if(original.length<=limit)return [original];
- const pages=[];let rest=original;
- while(rest.length>limit){let end=rest.lastIndexOf(' ',limit-1);if(end<limit/2)end=limit;else end++;
-  pages.push(rest.slice(0,end));rest=rest.slice(end);
- }if(rest)pages.push(rest);return pages;
+export function prosePages(text, limit = 320, { graphemes = false } = {}) {
+ const original = String(text || '');
+ if (original.length <= limit) return [original];
+ const units = graphemes ? Array.from(new Intl.Segmenter().segment(original), ({segment}) => segment) : original;
+ const asText = part => typeof part === 'string' ? part : part.join('');
+ const pages = [];
+ let offset = 0;
+ while (units.length - offset > limit) {
+  const next = offset + limit;
+  const space = units.lastIndexOf(' ', next - 1);
+  const end = space - offset >= limit / 2 ? space + 1 : next;
+  pages.push(asText(units.slice(offset, end)));
+  offset = end;
+ }
+ pages.push(asText(units.slice(offset)));
+ return pages;
 }
 export function pageChunks(nodes, limit){
  const prose=nodes.flatMap(({model,node})=>model.type==='text'&&model.accessibility?.role!=='heading'?[node]

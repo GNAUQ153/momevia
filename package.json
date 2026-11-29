@@ -12,7 +12,7 @@
     "changelog:check": "node scripts/quality/check-changelog.mjs --staged",
     "package": "node scripts/release/package.mjs",
     "verify:package": "node scripts/release/verify.mjs dist/release",
-    "dev": "node dev.mjs",
+    "dev": "node --watch dev.mjs",
     "start": "node dev.mjs",
     "test": "node --test tests/unit/*.test.mjs",
     "test:auth": "node scripts/quality/auth-gate.mjs",

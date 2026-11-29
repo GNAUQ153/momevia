@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { builtinLibraryItems } from '../../src/modules/designs/library.seed.mjs';
 import { CanvasLibraryService, validateLibrary } from '../../src/modules/designs/library.service.mjs';
+import { CatalogService } from '../../src/modules/catalog/catalog.service.mjs';
+import { templates } from '../../src/modules/catalog/seed.mjs';
+import { originalDefinition } from '../../web/js/shared/canvas/originals-data.js';
 import { installLibrary, librarySnapshot } from '../../web/js/shared/canvas/library-state.js';
 import { effectPreset } from '../../web/js/shared/canvas/effects.js';
 import { materializeModels, refreshElementArtwork } from '../../web/js/shared/canvas/library-materialize.js';
@@ -44,6 +47,44 @@ test('shared Canvas library can follow MySQL revisions while writes stay in the 
     assert.equal(queries.length, 3);
     assert(queries.every(sql => sql.startsWith('SELECT')));
   } finally { installLibrary(before); }
+});
+test('catalog reads a shared library change before listing or opening previews', async () => {
+  const previous = librarySnapshot();
+  const seed = templates.find(row => row.id === 'balloon-quest');
+  const template = { ...seed, theme: 'sky', scenes: 3 };
+  const row = {
+    kind: 'template', id: template.id, revision: 1, status: 'active', sort_order: 0,
+    definition: { documents: { vi: createDocument() } },
+  };
+  let indexReads = 0, documentReads = 0;
+  const library = new CanvasLibraryService(null, { reader: {
+    async execute(sql) {
+      if (sql.startsWith('SELECT version')) return [[{ version: '013_canvas_library' }]];
+      const { definition, ...metadata } = row;
+      if (sql.includes(',definition')) { documentReads++; return [[{ ...metadata, definition }]]; }
+      indexReads++;
+      return [[metadata]];
+    },
+  } });
+  const catalog = new CatalogService({ all: async () => [template], get: async () => template }, null, {
+    refreshLibrary: () => library.refreshIfChanged(),
+  });
+  try {
+    await library.ready();
+    const [[listed], detail] = await Promise.all([catalog.publicList(), catalog.publicOne(template.id)]);
+    assert.equal(listed.scenes, 1);
+    assert.equal(listed.theme, originalDefinition(template.id).theme);
+    assert.deepEqual(detail, listed);
+    assert.equal(documentReads, 1, 'unchanged revision only reads the index');
+    assert.equal(indexReads, 1, 'parallel Catalog requests share the index check');
+
+    Object.assign(row, { revision: 2, status: 'disabled' });
+    assert.deepEqual(await catalog.publicList(), []);
+    await assert.rejects(catalog.publicOne(template.id), { status: 404 });
+    assert.equal(documentReads, 2, 'a new revision reads the shared definition once');
+    Object.assign(row, { revision: 3, status: 'active' });
+    assert.equal((await catalog.publicOne(template.id)).scenes, 1);
+  } finally { installLibrary(previous); }
 });
 test('DB-only artwork and animation are frozen in the saved and public document', () => {
   const before = librarySnapshot();

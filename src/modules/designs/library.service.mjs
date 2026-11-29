@@ -1,9 +1,8 @@
 import { signatureElementIds } from '../../../web/js/shared/canvas/signature/registry.js';
-import { ORIGINAL_IDS } from '../../../web/js/shared/canvas/originals-data.js';
+import { driveElementCards } from '../../../web/js/shared/canvas/drive-elements.js';
 import { createHash } from 'node:crypto';
 import { builtinLibraryItems } from './library.seed.mjs';
-import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
-import { INTERACTIVE_TEMPLATE_IDS } from '../../../web/js/shared/canvas/interactive-templates.js';
+import { addedSystemTemplates } from '../catalog/seed.mjs';
 import { LIBRARY_KINDS, CORE_EFFECT_IDS, libraryId, validateAnimation, validatePortableEffect, validateVector, builtinEffectApplies } from '../../../web/js/shared/canvas/library-contract.js';
 import { installLibrary, librarySnapshot, libraryEntry } from '../../../web/js/shared/canvas/library-state.js';
 import { renderTemplateCover } from './template-cover.mjs';
@@ -20,6 +19,7 @@ import { usesPreviousStationery } from './stationery-upgrade.mjs';
 const check = (ok, message) => { if (!ok) throw canvasError(422, 'INVALID_LIBRARY_DEFINITION', message); };
 const parse = v => typeof v === 'string' ? JSON.parse(v) : v;
 const fromRow = r => ({ kind: r.kind, id: r.id, revision: Number(r.revision), status: r.status, sortOrder: r.sort_order, definition: parse(r.definition) });
+const revisionIndex = rows => JSON.stringify(rows.map(({ kind, id, revision, status, sortOrder }) => [kind, id, revision, status, sortOrder]));
 function documentFor(elements) { const version=usesSound({elements,assets:[]})?3:2;return { schemaVersion: version, registryVersion: version,
   artboard: { baseSize: { width: 390, height: 844 }, layoutMode: 'responsive-scene', safeInsets: { top: 24, right: 20, bottom: 24, left: 20 } },
   entrySceneId: 'library-validation', bindings: Object.fromEntries(['recipientName','senderName','message'].map(key => [key, { type: 'text', value: '' }])),
@@ -127,9 +127,11 @@ export class CanvasLibraryService {
   }
   // Bổ sung mục hệ thống thiếu; chỉ nâng cấp Originals còn nguyên định nghĩa cũ, giữ chỉnh sửa và trạng thái của Admin.
   async seedCollections() {
+    const templateIds = new Set(addedSystemTemplates.map(template => template.id));
+    const elementIds = new Set([...signatureElementIds, ...driveElementCards().map(row => row.id), 'popup-card']);
     const rows = builtinLibraryItems().filter(row =>
-      (row.kind === 'template' && (ORIGINAL_IDS.includes(row.id) || INTERACTIVE_TEMPLATE_IDS.includes(row.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, row.id))) ||
-      (row.kind === 'element' && (signatureElementIds.includes(row.id) || row.id === 'popup-card')) ||
+      (row.kind === 'template' && templateIds.has(row.id)) ||
+      (row.kind === 'element' && elementIds.has(row.id)) ||
       (['animation', 'effect'].includes(row.kind) && ['T07', 'T08', 'cotton-paper-v2', 'paper-shadow-v2', 'photo-arrive-v3', 'porch-sun-v1'].includes(row.id)));
     await this.client.withTransaction(async tx => {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");
@@ -154,6 +156,15 @@ export class CanvasLibraryService {
     const [rows] = await tx.execute('SELECT kind,id,revision,status,sort_order,definition FROM canvas_library_items ORDER BY sort_order,kind,id');
     return rows.map(fromRow);
   }
+  refreshIfChanged() {
+    if (!this.reader) return;
+    // Catalog checks revisions without transferring every Canvas document.
+    return this.pendingRefresh ??= this.reader.execute(
+      'SELECT kind,id,revision,status,sort_order FROM canvas_library_items ORDER BY sort_order,kind,id',
+    ).then(([rows]) => {
+      if (revisionIndex(rows.map(fromRow)) !== this.installedRevisionIndex) return this.refresh();
+    }).finally(() => { this.pendingRefresh = null; });
+  }
   async refresh({ admin = false } = {}) {
     if (!this.reader) return null;
     const rows = await this.rows();
@@ -161,6 +172,7 @@ export class CanvasLibraryService {
     if (revision !== this.validatedRevision) { validateLibrary(rows); this.validatedRevision = revision; }
     const snapshot = { formatVersion: 1, revision, items: rows.filter(row => admin || row.status === 'active') };
     installLibrary({ ...snapshot, items: rows });
+    this.installedRevisionIndex = revisionIndex(rows);
     return snapshot;
   }
   async cover(id, locale, variant = 'portrait') {

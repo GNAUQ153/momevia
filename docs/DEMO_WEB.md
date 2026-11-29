@@ -1,5 +1,11 @@
 # Web demo Momevia
 
+## Dùng chung thư viện Canvas giữa 4100 và 4110
+
+Cổng `4100` chạy cấu hình phát triển trong `.env`. Cổng `4110` chạy profile demo với tài khoản, mẫu Creator, nháp, quà và tệp của profile đó. Hai cổng có thể dùng cùng thư viện hệ thống qua MySQL. Với `DESIGNS_STORAGE=json` ở `4100`, đặt `CANVAS_LIBRARY_DATABASE` thành tên schema thư viện mà `4110` đang dùng. Tài khoản MySQL của `4100` cần quyền đọc schema này. Admin quản lý thư viện qua cổng sở hữu MySQL.
+
+Catalog kiểm tra phiên bản thư viện chung khi tải danh sách và chi tiết mẫu. Bản phát triển tự nạp lại khi mã đang sử dụng thay đổi qua `npm run dev`. Khi triển khai mẫu hệ thống bổ sung, chạy cùng phiên bản mã ở cả hai cổng. Profile quản lý MySQL bổ sung các mẫu và thành phần Drive còn thiếu khi khởi động, đồng thời giữ trạng thái và các bản đã chỉnh trong Admin.
+
 ## Hồ sơ đã chuyển MySQL
 
 Profile đã chuyển có `storage.json` nằm cạnh `app/`; launcher và backend đọc cấu hình này mỗi lần khởi động, kể cả khi được mở lại qua HTTPS. Identity, Catalog, Checkout, Gifts, Designs và Support cùng dùng DB của profile. File này chứa thông tin kết nối riêng, không chia sẻ hoặc commit. Profile mới chưa chuyển vẫn khởi tạo bằng JSON.
@@ -19,7 +25,7 @@ npm ci
 npm run demo:web
 ```
 
-Mở [localhost:4110](http://localhost:4110) hoặc [127.0.0.1:4110](http://127.0.0.1:4110). Cả hai địa chỉ hỗ trợ đăng nhập; cookie phiên riêng theo hostname nên cần đăng nhập lại khi đổi địa chỉ. Lệnh build web và chạy một backend JSON riêng, chỉ nghe loopback. Giữ terminal mở khi thử. Ctrl+C dừng demo. Mỗi lần chạy đều lấy mã nguồn mới và giữ dữ liệu đã tạo ở cùng cổng. Để dùng cổng trống khác:
+Mở [localhost:4110](http://localhost:4110) hoặc [127.0.0.1:4110](http://127.0.0.1:4110). Cả hai địa chỉ hỗ trợ đăng nhập. Cookie phiên theo hostname nên khi đổi địa chỉ bạn cần đăng nhập lại. Lệnh build web và chạy backend theo kho dữ liệu của profile, với mặc định JSON cho profile mới. Backend demo chỉ nghe loopback. Giữ terminal mở khi thử và dùng Ctrl+C để dừng demo. Mỗi lần chạy đều lấy mã nguồn mới và giữ dữ liệu đã tạo ở cùng cổng. Để dùng cổng trống khác:
 
 ```powershell
 npm run demo:web -- --port 4112

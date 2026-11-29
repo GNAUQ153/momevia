@@ -93,19 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.
-- Include the popup-card insertion in the 326-element browser regression while retaining the original 100-element check.
-- Select synthetic interaction scenes by ID in both preview and every public keyboard/touch navigation step so newly added blocks cannot shift regression targets.
-- Sample the running cap-turn animation at a fixed timeline position instead of a timing-sensitive 480ms pose.
+- Hero trang chủ là phong bì: chạm để mở và xem lá thư mẫu, kéo ngang để xoay hoặc đổi phong bì. Chạm vào lá thư để mở Preview.
+- Menu Khám phá ở header có lối tắt theo dịp, tất cả mẫu và tự thiết kế thiệp.
+- Màn bắt đầu thiết kế giải thích từng cách bắt đầu. Preview trong Creator có chế độ Thiết kế/Người nhận và danh sách lớp trong thiệp.
+- Cập nhật hai test kiểm tra test trình duyệt Hero theo bố cục phong bì.
 
 **Các commit gần nhất trên `main`:**
 
+- `787d44b` — test(canvas): match illustrated design starter cards (2026-11-29)
+- `acbabfc` — feat(home): envelope hero, explore menu and design start screen (2026-11-29)
 - `5b65c10` — Merge pull request #35 from GNAUQ153/fix/restore-interactive-templates-20261129 (2026-11-29)
 - `3f3a7f5` — feat(home): interactive letter demo and journey progress (2026-11-29)
 - `b20a3ba` — feat(ui): move home FAQ into page and add catalog filter sidebar (2026-11-29)
 - `452bd02` — fix(deploy): keep committed Lottie vendor files in Railway uploads (2026-11-29)
-- `6732955` — feat(opening): 3D card opening and sender wrap, merged with PR #33/#34 (2026-11-29)
-- `eaab644` — Merge pull request #34 from GNAUQ153:fix/natural-canvas-objects-20261128 (2026-11-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

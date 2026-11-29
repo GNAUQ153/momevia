@@ -3,6 +3,7 @@
 - Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.
 - Include the popup-card insertion in the 326-element browser regression while retaining the original 100-element check.
 - Select synthetic interaction scenes by ID in both preview and every public keyboard/touch navigation step so newly added blocks cannot shift regression targets.
+- Sample the running cap-turn animation at a fixed timeline position instead of a timing-sensitive 480ms pose.
 
 ## Unreleased — PR #35 merge compatibility (2026-11-29)
 

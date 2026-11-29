@@ -8,6 +8,7 @@ import { canonicalText } from '../locale.js';
 export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   const document = structuredClone(snapshot);
   clearTemplateBindingDefaults(document);
+  delete document.envelopeStudio;
   // Tặng lại chỉ giữ bố cục, không mang theo lựa chọn nhạc cá nhân của người gửi trước.
   delete document.soundtrack;
   // Không mang thời gian và địa điểm sự kiện riêng sang lượt tặng mới.

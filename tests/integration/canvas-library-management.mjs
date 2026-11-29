@@ -58,7 +58,7 @@ export async function runLibraryManagement({ base, cookie, admin, userId, reques
   const page = await context.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await page.goto(base + '/design/new');
+    await page.goto(base + '/design/new?mode=layout');
     await page.locator('[data-preset="db-start"]').click();
     await page.locator('[data-editor-field="title"]').waitFor();
     const designId = new URL(page.url()).pathname.split('/').at(-1);

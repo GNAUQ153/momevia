@@ -1,3 +1,8 @@
+## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
+
+- `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
+- Thêm test kiểm tra hai môi trường cùng giữ ngoại lệ này.
+
 ## Unreleased - Tìm kiếm và phân trang Không gian của tôi (2026-11-29)
 
 - Không gian của tôi có ô tìm kiếm theo tên thiệp, bản nháp hoặc người nhận, tìm được cả khi gõ không dấu. Bản nháp, thiệp đã gửi và biên nhận chia trang 10 mục.

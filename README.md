@@ -93,18 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Mục "Cách hoạt động" có thư mẫu cho chọn màu và nhập lời chúc, xem trước ngay trên trang. Các bước dùng biểu tượng thay cho số thứ tự.
-- Hành trình trang chủ thêm thanh tiến độ, phong bì và nơ hộp quà. Phần điều hướng bước gọn hơn.
-- Mũi tên dãy mẫu thiệp dùng biểu tượng Material Icons (Apache 2.0), giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
+- Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.
+- Include the popup-card insertion in the 326-element browser regression while retaining the original 100-element check.
+- Select synthetic interaction scenes by ID in both preview and every public keyboard/touch navigation step so newly added blocks cannot shift regression targets.
+- Sample the running cap-turn animation at a fixed timeline position instead of a timing-sensitive 480ms pose.
 
 **Các commit gần nhất trên `main`:**
 
+- `5b65c10` — Merge pull request #35 from GNAUQ153/fix/restore-interactive-templates-20261129 (2026-11-29)
 - `3f3a7f5` — feat(home): interactive letter demo and journey progress (2026-11-29)
 - `b20a3ba` — feat(ui): move home FAQ into page and add catalog filter sidebar (2026-11-29)
 - `452bd02` — fix(deploy): keep committed Lottie vendor files in Railway uploads (2026-11-29)
 - `6732955` — feat(opening): 3D card opening and sender wrap, merged with PR #33/#34 (2026-11-29)
 - `eaab644` — Merge pull request #34 from GNAUQ153:fix/natural-canvas-objects-20261128 (2026-11-29)
-- `03ee86e` — Merge pull request #33 from GNAUQ153:feat/garden-tea-local-20261127 (2026-11-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

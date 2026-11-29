@@ -1,6 +1,6 @@
 import { RESTYLE_PAIRS } from '../../shared/canvas/restyle-pairs.js';
 import {ensureFullStyles} from '../../core/client-styles.js';
-import { attr, createLocaleControl, message, onLocaleChange, setAttr, text, t } from '../../core/i18n.js';
+import { attr, message, onLocaleChange, setAttr, text, t } from '../../core/i18n.js';
 import { isSystemTemplate } from '../../shared/template-copy.js';
 import { templateField, templateValue } from './template-copy.js';
 import { templateCreateUrl } from './template-create-url.js';
@@ -42,9 +42,7 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
     if (dialog.open && player && localizedPreview) player.updatePreviewCopy(localizedPreview(activeTemplate, t));
   });
   const toolbar = dialog.querySelector('.template-preview-toolbar');
-  toolbar.querySelector('.template-preview-actions').prepend(createLocaleControl());
-  // Locale, zoom and a visible Replay action can change the sticky toolbar's
-  // height. Reserve its measured space when focusing content in the player.
+  // Giữ chỗ cho thanh công cụ khi zoom, đổi ngôn ngữ hoặc hiện nút xem lại.
   const syncScrollPadding = () => {
     if (dialog.open) {
       const height=Math.ceil(toolbar.getBoundingClientRect().height),css=getComputedStyle(dialog);
@@ -107,6 +105,7 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
       dialog.dataset.screenFit = '';
       player = mountPlayer(playerHost, {
         document: previewCopy(),
+        templateId: template.id,
         mode: 'preview',
         assetUrl: endpoint ? id => `/api${endpoint}/assets/${encodeURIComponent(id)}` : eventMediaUrl,
       });

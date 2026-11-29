@@ -1,5 +1,6 @@
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
 import assert from 'node:assert/strict';
+import { selectLocaleFromOtherTab } from './site-locale.mjs';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -150,9 +151,10 @@ export async function runCreatorJourney(base) {
     assert(await visibleInViewport(phone, firstCard), 'Danh sách mẫu chính phải cuộn tới được trên mobile');
     const search = phone.getByRole('searchbox', { name: 'Tìm kiếm mẫu' });
     await search.fill('sinh nhat ben khung anh');
+    await phone.getByRole('button', { name: 'Bộ lọc', exact: true }).click();
+    await phone.locator('.catalog-filter-group').filter({ has: phone.locator('#free-filter') }).locator('summary').click();
     await phone.getByRole('checkbox', { name: 'Miễn phí' }).check();
-    // Các bộ lọc chi tiết nằm trong disclosure để giữ thanh tìm mẫu gọn trên mobile.
-    await phone.locator('.catalog-advanced-filters > summary').click();
+    await phone.locator('.catalog-filter-group').filter({ has: phone.locator('#photo-filter') }).locator('summary').click();
     await phone.getByRole('checkbox', { name: 'Thay được ảnh' }).check();
     assert.equal(await phone.locator('#catalog-grid .template-card').count(), 1);
     await phone.getByRole('button', { name: 'Bỏ lọc' }).click();
@@ -187,13 +189,11 @@ export async function runCreatorJourney(base) {
     await phone.getByRole('dialog').getByRole('alert').getByText('Chưa mở được bản xem thử.').waitFor();
     await phone.getByRole('dialog').getByRole('button', { name: 'Thử lại' }).click();
     await phone.locator('.template-preview-player').getByText('Mai', { exact: true }).waitFor();
-    const previewLocale = phone.getByRole('dialog').locator('[data-locale-select]');
-    await previewLocale.selectOption('en');
-    await phone.waitForFunction(() => globalThis.document.documentElement.lang === 'en');
+    assert.equal(await phone.getByRole('dialog').locator('[data-locale-select]').count(), 0);
+    await selectLocaleFromOtherTab(phone, 'en');
     await phone.locator('.template-preview-player').getByText('Mai', { exact: true }).waitFor();
     assert.equal(versionRequests, 2);
-    await previewLocale.selectOption('vi');
-    await phone.waitForFunction(() => globalThis.document.documentElement.lang === 'vi');
+    await selectLocaleFromOtherTab(phone, 'vi');
     await loaded(phone);
     await phone.getByRole('button', { name: 'Đóng', exact: true }).click();
     let releasePreview;

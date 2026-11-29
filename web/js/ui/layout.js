@@ -2,9 +2,9 @@ import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { attr, localeControl, text } from "../core/i18n.js";
 
-export function createLayout({ state, header, footer, homeClosing }) {
+export function createLayout({ state, header, footer }) {
   let headerKey;
-  let footerIsHome;
+  let footerRendered = false;
 
   function activeLink(path, label) {
     const current = location.pathname;
@@ -21,7 +21,6 @@ export function createLayout({ state, header, footer, homeClosing }) {
 
   function refreshNav() {
     const signedIn = Boolean(state.user);
-    const home = location.pathname === '/';
     const links = [
       activeLink("/", text("shell.nav.home")),
       activeLink("/explore", text("shell.nav.explore")),
@@ -73,7 +72,6 @@ export function createLayout({ state, header, footer, homeClosing }) {
           : ""
       }
       <nav class="mobile-nav" id="mobile-nav" hidden ${attr("aria-label", "shell.nav.main")}>
-        ${localeControl()}
         ${links.join("")}
         ${signedIn ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/favorites" data-link>${text("shell.pages.favorites")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>` : `<a href="/login" data-link>${text("shell.pages.login")}</a>`}
         ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
@@ -82,10 +80,9 @@ export function createLayout({ state, header, footer, homeClosing }) {
     `;
       headerKey = nextHeaderKey;
     }
-    if (footerIsHome === home) return;
+    if (footerRendered) return;
     footer.innerHTML = `
       <div class="container wrap">
-      ${home && homeClosing ? `<div class="home-footer-faq">${homeClosing()}</div>` : ''}
       <div class="footer-grid">
         <div class="footer-about"><div class="footer-logo">momevia<span>.</span></div>
         <p>${text("shell.footer.pitch")}</p></div>
@@ -96,7 +93,7 @@ export function createLayout({ state, header, footer, homeClosing }) {
       <div class="footer-bottom"><span>${text("shell.footer.copyright")}</span></div>
       </div>
     `;
-    footerIsHome = home;
+    footerRendered = true;
   }
 
   return { activeLink, refreshNav };

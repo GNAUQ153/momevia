@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { waitForHomeConstruction } from './home-construction.mjs';
 
 export async function runFeaturedCarousel(browser,base){
@@ -26,7 +27,33 @@ export async function runFeaturedCarousel(browser,base){
       const expected=Array.from({length:3},(_,i)=>ids[(start+i)%ids.length]).join(',');assert.equal(await read(),expected);
     }
     assert.equal(await page.locator('[data-featured-track] > article:not([inert])').count(),3,'Only visible cards enter the tab order');
-    const saved=await read();await page.emulateMedia({reducedMotion:'reduce'});await page.clock.fastForward(10000);assert.equal(await read(),saved);
+    const waitForStart = index => page.waitForFunction(value =>
+      globalThis.document.querySelector('[data-featured-carousel]').dataset.featuredStart === String(value), index);
+    const previous = root.locator('[data-featured-previous]');
+    const next = root.locator('[data-featured-next]');
+    const viewportBounds = await viewport.boundingBox();
+    assert((await previous.boundingBox()).x < viewportBounds.x);
+    assert((await next.boundingBox()).x >= viewportBounds.x + viewportBounds.width);
+    if (process.env.BROWSER_ARTIFACT_DIR) {
+      await page.locator('.mkt-featured').screenshot({
+        path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'home-carousel-desktop.png'),
+      });
+    }
+    await previous.click();
+    await waitForStart(15);
+    assert.equal(await read(), [ids[15], ids[0], ids[1]].join(','));
+    await next.click();
+    await waitForStart(0);
+    await next.blur();
+    await page.clock.fastForward(5000);
+    await waitForStart(1);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await previous.press('Enter');
+    await waitForStart(0);
+    const saved = await read();
+    await page.clock.fastForward(10000);
+    assert.equal(await read(), saved);
+    await previous.blur();
     await page.emulateMedia({reducedMotion:'no-preference'});await page.locator('#how-it-works').scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>globalThis.document.querySelector('[data-featured-carousel]').dataset.featuredRunning==='false');
     await page.clock.fastForward(10000);assert.equal(await read(),saved,'Offscreen carousel does not rotate');

@@ -1,3 +1,5 @@
+import { selectHeaderLocale } from './site-locale.mjs';
+
 // Secondary Editor controls live in a native disclosure in both workspace modes.
 // Exercise its visible summary instead of bypassing browser actionability.
 async function useEditorTools(page, interact) {
@@ -10,10 +12,7 @@ async function useEditorTools(page, interact) {
 }
 
 export async function selectEditorLocale(page, locale) {
-  await useEditorTools(page, async tools => {
-    await tools.locator('[data-locale-select]').selectOption(locale);
-    await page.waitForFunction(expected => globalThis.document.documentElement.lang === expected, locale);
-  });
+  await selectHeaderLocale(page, locale);
 }
 
 export async function clickEditorTool(page, action) {

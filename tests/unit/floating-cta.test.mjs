@@ -114,14 +114,16 @@ test('catalog has a single floating create action only after its top CTA becomes
 test('home and pricing CTAs stay visible after their intro, but hide at the footer and dialogs',()=>{
  const keys=['document','ResizeObserver','IntersectionObserver','requestAnimationFrame','getComputedStyle'];
  const saved=Object.fromEntries(keys.map(key=>[key,globalThis[key]]));
- let notify,observed,journeyTop=1000,controlTop=0,heroTop=-100,dialogOpen=false;
+ let notify,observed,journeyTop=1000,demoTop=1000,controlTop=0,heroTop=-100,dialogOpen=false;
  const box=(top,height=50)=>({left:1000,right:1200,top,bottom:top+height,width:200,height});
  let grid={getBoundingClientRect:()=>box(900,200),focus(){}};
  const footer={querySelector:()=>grid,getBoundingClientRect:()=>box(500,700),focus(){}};
  const source={getBoundingClientRect:()=>box(heroTop),querySelectorAll:()=>[]};
  const control={getBoundingClientRect:()=>box(controlTop)};
  const journey={getBoundingClientRect:()=>box(journeyTop,600)};
- const main={querySelector:selector=>selector.includes('.mkt-hero')||selector==='.pricing-intro'?source:selector==='[data-mkt-journey]'?journey:selector==='dialog[open]'&&dialogOpen?{}:null,querySelectorAll:()=>[control]};
+ const demo={getBoundingClientRect:()=>box(demoTop,450)};
+ const targets=new Map([['.mkt-hero .mkt-actions',source],['.pricing-intro',source],['[data-mkt-journey]',journey],['.mkt-journey__showcase',demo]]);
+ const main={querySelector:selector=>targets.get(selector)||(selector==='dialog[open]'&&dialogOpen?{}:null),querySelectorAll:()=>[control]};
  const panel={hidden:true,dataset:{},contains:()=>false,querySelector:()=>null,querySelectorAll:()=>[],getBoundingClientRect:()=>box(650,122)};
  try{
   globalThis.document={documentElement:{clientHeight:800},createElement:()=>panel,
@@ -138,7 +140,8 @@ test('home and pricing CTAs stay visible after their intro, but hide at the foot
   heroTop=-100;dock.sync('/');assert.equal(panel.hidden,false,'Show as soon as the hero actions leave');
   journeyTop=700;dock.sync('/');assert.equal(panel.hidden,false,'Journey entering the viewport must not dismiss the dock');
   journeyTop=-200;dock.sync('/');assert.equal(panel.hidden,false,'Keep actions available through the journey');
-  journeyTop=-700;dock.sync('/');assert.equal(panel.hidden,false,'Return after leaving the journey');
+  demoTop=350;dock.sync('/');assert.equal(panel.hidden,true,'Dock yields where it overlaps the demo');
+  journeyTop=-700;demoTop=-700;dock.sync('/');assert.equal(panel.hidden,false,'Return after leaving the journey');
   controlTop=680;dock.sync('/');assert.equal(panel.hidden,false,'Passing home content must not make the dock blink away');
   controlTop=0;dock.sync('/');assert.equal(panel.hidden,false,'Return when home content clears the dock');
   notify([{target:footer,isIntersecting:true}]);assert.equal(panel.hidden,false,'The FAQ wrapper is not the footer boundary');

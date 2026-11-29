@@ -254,6 +254,6 @@ test('Reveal không ẩn section hoặc dịch chuyển tiêu đề, stagger gi�
   assert.match(css, /@keyframes mkt-reveal-title \{\s*from \{\s*opacity: \.92;/);
   const titleFrames = css.split('@keyframes mkt-reveal-title')[1].split('@keyframes mkt-reveal-detail')[0];
   assert.doesNotMatch(titleFrames, /transform:/);
-  assert.match(css, /@media \(min-width: 900px\) and \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\s*\.is-home #main\[data-mkt-motion-ready\] \.mkt-is-visible \.mkt-step-number/);
+  assert.match(css, /@media \(min-width: 900px\) and \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\s*\.is-home #main\[data-mkt-motion-ready\] \.mkt-is-visible \.mkt-step-icon/);
   assert.match(css, /animation-delay: 160ms;/);
 });

@@ -38,6 +38,7 @@ export async function buildClientBundles(){
  const qrLicense=['LICENSE','LICENSE.txt','LICENSE.md'].map(file=>path.join(root,'node_modules/qrcode-generator',file)).find(file=>fs.existsSync(file));
  if(qrLicense)fs.copyFileSync(qrLicense,path.join(outdir,'QRCODE_LICENSE.txt'));
  else fs.writeFileSync(path.join(outdir,'QRCODE_NOTICE.txt'),fs.readFileSync(path.join(root,'node_modules/qrcode-generator/dist/qrcode.mjs'),'utf8').split(/\r?\n/).slice(0,17).join('\n')+'\n');
+ fs.copyFileSync(path.join(root,'node_modules/three/LICENSE'),path.join(outdir,'THREE_LICENSE.txt'));
  if(clientSourceRevision(webRoot)!==sourceRevision)throw new Error('Client source changed during the build. Run the build again.');
  html=html.replace('</head>',`<!-- momevia-client-source: ${sourceRevision} -->\n</head>`);
  fs.writeFileSync(path.join(outdir,'index.next.html'),html);

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ORIGINALS, ORIGINAL_IDS } from '../../web/js/shared/canvas/originals-data.js';
+import { stationeryDesigns } from '../../web/js/shared/canvas/stationery-art.js';
+import { coverVariant } from '../../web/js/shared/canvas/refresh-21-config.js';
+import { signatureOpening } from '../../web/js/features/gift-runtime/signature-opening.js';
 import { templatePreviewDocument, createDocument } from '../../web/js/shared/canvas/presets.js';
 import { validateDocument, duplicateDocument } from '../../web/js/shared/canvas/schema.js';
 import { systemCardType } from '../../web/js/shared/card-type.js';
@@ -58,7 +61,20 @@ test('16 mẫu Originals có câu chuyện riêng, bìa 3D và luồng hợp l�
       assert.equal(doc.elements.find(e => e.id === 'skip-surprise').actions[0].targetSceneId, 'scene-main');
       assert.equal(doc.elements.find(e => e.id === 'open-gift').effects, undefined);
       const kinds = new Set(doc.elements.map(e => e.props.kind));
-      for (const role of ['cover-decoration', ...RIG_ROLES[item.rig]]) assert(kinds.has('signature-' + role), `${item.id} thiếu ${role}`);
+      const redesigned = Object.hasOwn(stationeryDesigns, item.id);
+      const roles = redesigned ? ['stationery-paper', 'stationery-art', 'stationery-shadow'] : RIG_ROLES[item.rig];
+      for (const role of ['cover-decoration', ...roles]) assert(kinds.has('signature-' + role), `${item.id} thiếu ${role}`);
+      if (redesigned) {
+        assert(!doc.elements.some(element => element.type === 'sticker'), item.id + ' dùng minh họa riêng');
+        assert.equal(signatureOpening(doc, doc.scenes[0]).kind, 'stationery-card');
+        const illustration = doc.elements.find(element => element.id === 'stationery-illustration');
+        for (const [variant, height] of [['catalog', 330], ['seasonal', 466]]) {
+          const thumbnail = coverVariant(doc, variant);
+          assert.equal(thumbnail.artboard.baseSize.height, height);
+          assert.deepEqual(thumbnail.elements.find(element => element.id === illustration.id).artwork, illustration.artwork);
+          validateDocument(thumbnail, { mode: 'publish', requiredBindings: [] });
+        }
+      }
       assert.equal(doc.elements.find(e => e.id === 'surprise').props.kind, item.discover);
       if (item.branch) {
         const targets = doc.elements.find(e => e.id === 'surprise').actions.map(a => a.targetSceneId);
@@ -105,7 +121,11 @@ test('seed Catalog và thư viện có đầy đủ 16 mẫu độc lập', () =
     assert(addedSystemTemplates.some(t => t.id === p.id));
     const publicRow = publicTemplate(template);
     assert.equal(publicRow.cardType, p.cardType);
-    assert.deepEqual(publicRow.paletteColors, [p.bg,p.ink,p.button,p.detail]);
+    const art = stationeryDesigns[p.id];
+    const main = templatePreviewDocument(p).scenes.find(scene => scene.id === 'scene-main');
+    assert.deepEqual(publicRow.paletteColors, art
+      ? [main.background.color, p.ink, art.ground, art.foil]
+      : [p.bg, p.ink, p.button, p.detail]);
     const row = rows.find(r => r.kind === 'template' && r.id === p.id);
     assert(row.definition.documents.vi && row.definition.documents.en);
   }

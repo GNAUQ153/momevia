@@ -15,6 +15,7 @@ import { buildLibraryPreview, activatePreviewDependencies } from './library-prev
 import { builtinCoverResources } from './builtin-media.mjs';
 import { builtinMedia } from './builtin-media.mjs';
 import { usesSound } from '../../../web/js/shared/canvas/sound.js';
+import { usesPreviousStationery } from './stationery-upgrade.mjs';
 
 const check = (ok, message) => { if (!ok) throw canvasError(422, 'INVALID_LIBRARY_DEFINITION', message); };
 const parse = v => typeof v === 'string' ? JSON.parse(v) : v;
@@ -124,7 +125,7 @@ export class CanvasLibraryService {
       for(const row of rows)await tx.execute(`INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id`,[row.kind,row.id,row.revision,row.status,row.sortOrder,JSON.stringify(row.definition)]);
     });
   }
-  // Chỉ bổ sung các mục hệ thống thiếu, giữ phiên bản và trạng thái của Admin.
+  // Bổ sung mục hệ thống thiếu; chỉ nâng cấp Originals còn nguyên định nghĩa cũ, giữ chỉnh sửa và trạng thái của Admin.
   async seedCollections() {
     const rows = builtinLibraryItems().filter(row =>
       (row.kind === 'template' && (ORIGINAL_IDS.includes(row.id) || INTERACTIVE_TEMPLATE_IDS.includes(row.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, row.id))) ||
@@ -134,9 +135,19 @@ export class CanvasLibraryService {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");
       const current = await this.rows(tx);
       const missing = rows.filter(row => !current.some(old => old.kind === row.kind && old.id === row.id));
-      if (!missing.length) return;
-      validateLibrary([...current, ...missing]);
+      const definitions = new Map(rows.filter(row => row.kind === 'template').map(row => [row.id, row.definition]));
+      const replacements = new Map(current.filter(usesPreviousStationery).map(old => [old, {
+        ...old, revision: old.revision + 1, definition: definitions.get(old.id),
+      }]));
+      if (!missing.length && !replacements.size) return;
+      validateLibrary([...current.map(row => replacements.get(row) || row), ...missing]);
       for (const row of missing) await tx.execute('INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?)', [row.kind, row.id, row.revision, row.status, row.sortOrder, JSON.stringify(row.definition)]);
+      for (const [old, next] of replacements) {
+        await tx.execute('INSERT INTO canvas_library_history(kind,id,revision,snapshot) VALUES (?,?,?,?)',
+          [old.kind, old.id, old.revision, JSON.stringify(old)]);
+        await tx.execute('UPDATE canvas_library_items SET revision=?,definition=? WHERE kind=? AND id=?',
+          [next.revision, JSON.stringify(next.definition), next.kind, next.id]);
+      }
     });
   }
   async rows(tx = this.reader) {

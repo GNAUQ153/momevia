@@ -3,8 +3,9 @@ import { INTERACTIVE_TEMPLATE_IDS } from '../../../web/js/shared/canvas/interact
 import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
 import { signatureTemplateDefinition } from '../../../web/js/shared/canvas/signature/templates.js';
 import { ORIGINAL_IDS, originalDefinition, originalSceneCount } from '../../../web/js/shared/canvas/originals-data.js';
-import { rigEffect } from '../../../web/js/shared/canvas/originals-rigs.js';
-import { librarySnapshot } from '../../../web/js/shared/canvas/library-state.js';
+import { rigEffect, shade } from '../../../web/js/shared/canvas/originals-rigs.js';
+import { stationeryDesigns } from '../../../web/js/shared/canvas/stationery-art.js';
+import { libraryEntry, librarySnapshot } from '../../../web/js/shared/canvas/library-state.js';
 import { randomUUID } from 'node:crypto';
 import { HttpError } from '../../shared/http.mjs';
 import { sanitizeText, sanitizeOptionalText } from '../../shared/security.mjs';
@@ -27,7 +28,17 @@ export function publicTemplate(template) {
     'proud-of-you':['nightPaper',['#172849','#FFF8E7','#FFC857','#315B82']],
   };
   const original = originalDefinition(template.id);
-  const originalPalette = original && [{sage:'greenPaper',cream:'warmPaper',sky:'bluePaper',navy:'bluePaper',lilac:'pinkPaper',rose:'pinkPaper',peach:'warmPaper',amber:'warmPaper',violet:'pinkPaper'}[original.theme], [original.bg,original.ink,original.button,original.detail]];
+  const libraryTemplate = original && libraryEntry('template', template.id);
+  const savedDocument = libraryTemplate?.definition.documents?.vi || libraryTemplate?.definition.document;
+  const stationery = (!savedDocument || savedDocument.elements.some(element => element.props.kind === 'signature-stationery-paper'))
+    && Object.hasOwn(stationeryDesigns, template.id) ? stationeryDesigns[template.id] : null;
+  const originalColors = stationery
+    ? [shade(stationery.ground, .9), original.ink, stationery.ground, stationery.foil]
+    : original && [original.bg, original.ink, original.button, original.detail];
+  const originalPalette = original && [{
+    sage: 'greenPaper', cream: 'warmPaper', sky: 'bluePaper', navy: 'bluePaper', lilac: 'pinkPaper',
+    lavender: 'pinkPaper', rose: 'pinkPaper', peach: 'warmPaper', amber: 'warmPaper', violet: 'pinkPaper', plum: 'pinkPaper',
+  }[original.theme], originalColors];
   const correspondence = CORRESPONDENCE_TEMPLATES[template.id]?.palette;
   const correspondencePalette = correspondence && [
     { navy: 'bluePaper', sky: 'bluePaper', peach: 'warmPaper', sage: 'greenPaper', lilac: 'pinkPaper' }[template.theme],
@@ -42,7 +53,7 @@ export function publicTemplate(template) {
   // Bản ghi Catalog cũ trong MySQL giữ số cảnh/hiệu ứng lúc khởi tạo; 16 Originals lấy theo thiết kế hiện tại.
   if (view.systemOwned && original) {
     view.scenes = originalSceneCount(original);
-    view.effect = serverText('vi', `templates.meta.effect.${rigEffect(original.rig)}`);
+    view.effect = serverText('vi', `templates.meta.effect.${stationery ? 'cardFlip' : rigEffect(original.rig)}`);
   }
   if (view.systemOwned && signatureTemplateDefinition(template.id)) {
     view.coverRevision = 'signature-qa-v1';

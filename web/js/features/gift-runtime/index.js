@@ -26,6 +26,11 @@ import { DRIVE_BLOCKS } from '../../shared/canvas/drive-elements.js';
 import {DRIVE_OPENING_PRESETS} from '../../shared/canvas/natural-objects.js';
 import { createSoundtrackPlayback } from './soundtrack.js';
 import { playGiftUnboxing } from '../gifts/christmas.js';
+import { opening3dControl } from '../../shared/canvas/opening-3d.js';
+import { coverIllustration, threeDesignData } from './three-data.js';
+import { originalDefinition } from '../../shared/canvas/originals-data.js';
+import { playThreeOpening } from './three-opening.js';
+import { mountSenderEnvelope } from './sender-envelope.js';
 import { signatureOpening, playSignatureOpening } from './signature-opening.js';
 import { stationeryFlow } from '../../shared/canvas/stationery-flow.js';
 export { renderElement, applyLayout, resolveText } from "./renderer.js";
@@ -34,6 +39,7 @@ export function mountPlayer(
   root,
   {
     document: input,
+    templateId,
     assetUrl,
     invitation,
     mode = "preview",
@@ -77,7 +83,11 @@ export function mountPlayer(
   if (screenFit) shell.dataset.screenFit = '';
   const driveDocument=document.elements.some(e=>DRIVE_BLOCKS.some(([id])=>id===e.props.kind)||DRIVE_OPENING_PRESETS.includes(e.props.preset)||e.accessibility?.label==='Momevia Drive vinyl v1');
   if(driveDocument){shell.classList.add('gift-runtime-drive');recipientContainer?.classList.add('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.add('recipient-section--drive');}
-  if (document.elements.some(e => e.type === 'sticker' && e.props.stickerId === 'originals-illustration')) shell.classList.add('gift-runtime-originals');
+  const stationery = document.elements.some(e => e.props.kind === 'signature-stationery-paper');
+  const category = originalDefinition(templateId)?.category;
+  const threeKind = stationery && ['christmas', 'birthday', 'graduation', 'wedding'].includes(category) ? category : null;
+  if (stationery || document.elements.some(e => e.props.stickerId === 'originals-illustration'))
+    shell.classList.add('gift-runtime-originals');
   if (isGardenDocument(document)) shell.classList.add('gift-runtime-garden');
   if (document.personalization) shell.classList.add('gift-runtime-personalized');
   if (document.personalization && document.personalization.mode !== 'manual' && !coverHasRecipient(document)) {
@@ -233,7 +243,7 @@ export function mountPlayer(
   else shell.append(stage, status);
   stage.after(pageNavigation);
   if (hasSound) shell.insertBefore(soundControl,stage);
-  if (document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
+  if (document.opening3d || document.senderWrap || document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
     shell.insertBefore(toolbar, stage);
   root.replaceChildren(shell);
   const recipientPreferences=recipientContainer?.querySelector(':scope > .recipient-preferences');
@@ -257,6 +267,10 @@ export function mountPlayer(
   globalThis.visualViewport?.addEventListener('resize',()=>relayout(),{signal:lifetime.signal});
   globalThis.visualViewport?.addEventListener('scroll',()=>relayout(),{signal:lifetime.signal});
   const size = document.artboard.baseSize;
+  const envelope = document.senderWrap && !effectPreview
+    ? mountSenderEnvelope(shell, stage, { motion, signal: lifetime.signal, coverIllustration: () => coverIllustration(document), onRead: () => render() })
+    : null;
+  envelope?.update(document.senderWrap, displayRecipient(document));
   let sceneContent;
   function syncSceneCopy() {
     const scene = document.scenes.find(s => s.id === activeSceneId);
@@ -295,6 +309,8 @@ export function mountPlayer(
     applySurface(stage, scene.effects?.surface);
     const nodes = [];
     const opening = !family ? signatureOpening(document, scene) : null;
+    const customOpening = !family && scene.id === document.entrySceneId && document.opening3d
+      ? opening3dControl(document) : null;
     let firstContentPhoto = true;
     // Layer order changes stacking, while document order preserves reading and Tab.
     const presentation = scenePresentation(document,scene);
@@ -310,6 +326,8 @@ export function mountPlayer(
     }
     bodyViewport.append(bodyCanvas);sceneContent.append(bodyViewport);
     for (const model of presentation.elements) {
+      // Giữ minh họa in bên dưới khi người gửi để trống khung ảnh.
+      if (stationery && model.type === 'image' && model.props.optional && !model.props.assetId) continue;
       const imagePriority = firstContentPhoto && model.type === "image" &&
         Boolean(model.props?.assetId) && model.accessibility?.decorative !== true;
       if (imagePriority) firstContentPhoto = false;
@@ -342,18 +360,39 @@ export function mountPlayer(
             return;
           }
           const sourceEnvelope=model.props.preset===ENVELOPE_SOURCE_PRESET;
+          // Âm thanh riêng của nút thay hiệu ứng phản hồi, trừ phong bì nguồn luôn tự diễn.
+          const silentReact=model.sound&&!sourceEnvelope;
           if(action?.type==='replay'&&sourceEnvelope&&activeSceneId===document.entrySceneId){void react?.(signal);return;}
-          if (action?.type === "replay") requestScene(document.entrySceneId, model.sound&&!sourceEnvelope ? undefined : react);
+          if (action?.type === "replay") {
+            if (envelope) reset();
+            else requestScene(document.entrySceneId, silentReact ? undefined : react);
+          }
           else if (action?.targetSceneId) {
             const signature = opening?.controlId === model.id;
             const openChristmasBox = christmasGift && mode === "public" && motion.enabled() &&
               scene.id === document.entrySceneId && action.targetSceneId !== scene.id &&
               (model.id === "open-gift" || model.type === "gift-box" || model.type === "envelope");
-            requestScene(action.targetSceneId, openChristmasBox
-              ? intentSignal => playGiftUnboxing(node, AbortSignal.any([signal, intentSignal]))
-              : signature
-              ? intentSignal => playSignatureOpening(opening, nodes, motion, AbortSignal.any([signal, intentSignal]))
-              : model.sound&&!sourceEnvelope ? undefined : react);
+            const custom = customOpening?.id === model.id;
+            const threeOpening = custom || (!envelope && signature && opening.kind === 'stationery-card' && threeKind);
+            if (!threeOpening && !openChristmasBox && !signature) {
+              requestScene(action.targetSceneId, silentReact ? undefined : react);
+              return;
+            }
+            requestScene(action.targetSceneId, async intentSignal => {
+              const active = AbortSignal.any([signal, intentSignal]);
+              if (threeOpening && motion.enabled()) {
+                const control = node.querySelector('button') || node;
+                control.setAttribute('aria-disabled', 'true');
+                const data = custom ? threeDesignData(document, document.opening3d, assetUrl)
+                  : { kind: threeKind, illustration: coverIllustration(document) };
+                const played = await playThreeOpening(control, data, { motion, signal: active });
+                control.removeAttribute('aria-disabled');
+                if (played || active.aborted || !motion.enabled() || globalThis.document.hidden) return;
+              }
+              if (openChristmasBox && !envelope) await playGiftUnboxing(node, active);
+              else if (signature) await playSignatureOpening(opening, nodes, motion, active);
+              else if (!silentReact && !active.aborted) await react?.(intentSignal);
+            });
           }
         },
       });
@@ -538,7 +577,7 @@ export function mountPlayer(
     else finish();
   };
   function requestScene(id, react, {focus=true}={}) {
-    if (!document.scenes.some((s) => s.id === id) || disposed) return;
+    if (!document.scenes.some((s) => s.id === id) || disposed || envelope?.closed) return;
     audio.cancelPending();
     navigationIntent?.abort();
     const intent = navigationIntent = new AbortController();
@@ -554,15 +593,27 @@ export function mountPlayer(
     else commit();
   }
   const goToScene = id => requestScene(id);
-  render({ focus: false });
-  return {
-    reset() {
+  function reset() {
+    if (!envelope) {
       goToScene(document.entrySceneId);
-    },
+      return;
+    }
+    navigationIntent?.abort();
+    sceneController?.abort();
+    resizeObserver?.disconnect();
+    audio.cancelPending();
+    activeSceneId = document.entrySceneId;
+    envelope.reset({ focus: true });
+  }
+  if (!envelope) render({ focus: false });
+  return {
+    reset,
     goToScene,
     updatePreviewCopy(localized) {
       if (disposed || mode !== "preview") return;
       document = localized;
+      envelope?.update(document.senderWrap, displayRecipient(document));
+      if (envelope?.closed) return;
       const elements = new Map(localized.elements.map(model => [model.id, model]));
       for (const node of stage.querySelectorAll("[data-runtime-element]")) {
         const model = elements.get(node.dataset.runtimeElement);

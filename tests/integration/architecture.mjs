@@ -152,6 +152,14 @@ async function startFixture() {
   if(process.argv.includes('--browser')) {
     const { runAuthEntryBrowser } = await import('../browser/auth-entry.mjs');
     await runAuthEntryBrowser(base);
+    const { runSenderJourneyBrowser } = await import('../browser/sender-journey.mjs');
+    await runSenderJourneyBrowser(base);
+    const { runStationeryBrowser } = await import('../browser/stationery.mjs');
+    await runStationeryBrowser(base);
+    const { runThreeOpeningBrowser } = await import('../browser/three-opening.mjs');
+    await runThreeOpeningBrowser(base);
+    const { runThreeStudioBrowser } = await import('../browser/three-studio.mjs');
+    await runThreeStudioBrowser(base);
     const {runLocaleBrowser}=await import('../browser/locale.mjs');
     await runLocaleBrowser(base);
     const { runFestivalBrowser } = await import('../browser/festival.mjs');

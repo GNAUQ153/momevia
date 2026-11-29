@@ -5,7 +5,55 @@
   min-width: 0;
 }
 
+.featured-carousel[data-featured-navigable="true"] {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-areas: "previous viewport next";
+  align-items: center;
+  column-gap: clamp(6px, 1vw, 14px);
+}
+
+.featured-carousel__arrow {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-control-border);
+  border-radius: 50%;
+  color: var(--mkt-action-hover, var(--purple-deep));
+  background: var(--paper);
+  box-shadow: 0 3px 12px rgb(49 31 70 / 10%);
+  cursor: pointer;
+}
+
+.featured-carousel__arrow[hidden] {
+  display: none;
+}
+
+.featured-carousel__arrow--previous {
+  grid-area: previous;
+}
+
+.featured-carousel__arrow--next {
+  grid-area: next;
+  justify-self: end;
+}
+
+.featured-carousel__arrow:is(:hover, :active) {
+  border-color: var(--mkt-action, var(--purple));
+  background: var(--app-accent-soft);
+}
+
+.featured-carousel__arrow:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
 .featured-carousel__viewport {
+  grid-area: viewport;
+  min-width: 0;
   overflow: hidden;
   padding: var(--space-2) 0 var(--space-8);
 }
@@ -30,6 +78,18 @@
 }
 
 @media (max-width: 767px) {
+  .is-home .mkt-featured:has(.featured-carousel[data-featured-navigable="true"]) {
+    padding-block-end: var(--space-5);
+  }
+
+  .featured-carousel[data-featured-navigable="true"] {
+    grid-template-areas: "viewport viewport viewport" "previous . next";
+  }
+
+  .featured-carousel[data-featured-navigable="true"] .featured-carousel__viewport {
+    padding-bottom: var(--space-3);
+  }
+
   .featured-carousel {
     --featured-columns: 1;
     --featured-gap: var(--layout-card-gap-mobile);

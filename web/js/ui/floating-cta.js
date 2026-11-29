@@ -168,7 +168,11 @@ export function mountFloatingCta() {
     if (desiredVisible) {
       measure();
       const box = panel.getBoundingClientRect();
-      desiredVisible = home || pricing || catalog || detail || !boxes.some(contentBox => overlapsContent(box, contentBox));
+      const coversDemo = home && ['.mkt-journey__showcase', '[data-home-letter]'].some(selector => {
+        const bounds = main?.querySelector(selector)?.getBoundingClientRect();
+        return bounds && overlapsContent(box, bounds);
+      });
+      desiredVisible = !coversDemo && (home || pricing || catalog || detail || !boxes.some(contentBox => overlapsContent(box, contentBox)));
     }
     panel.hidden = previousHidden;
     hide(panel, !desiredVisible);

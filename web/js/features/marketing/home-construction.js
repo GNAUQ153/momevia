@@ -107,11 +107,10 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
   const regions = [
     { lanes: () => [
       sectionLane('.open-me-hero', ['.mkt-hero__eyebrow', 'h1', '.hero__lead', '.mkt-actions > *', '.mkt-hero__benefits li', '.mkt-hero__scroll']),
-      sectionLane('.open-me-hero', ['.open-me-stack', '.open-me-posters__stamp', '.mkt-stage__note', '.mkt-hero__cover', '.mkt-stage__reply', '.mkt-hero__rotation']),
+      sectionLane('.open-me-hero', ['.open-me-stack', '.open-me-posters__stamp', '.mkt-stage__note', '.mkt-hero__cover', '.mkt-stage__reply']),
     ] },
     { lanes: () => [
       sectionLane('.mkt-featured', ['.mkt-featured__heading h2', '.mkt-featured__heading .btn']),
-      sectionLane('.mkt-featured', ['.mkt-occasion__link']),
     ] },
     { lanes: cardLanes },
     { lanes: () => [
@@ -120,12 +119,12 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
     ] },
     { lanes: () => [
       [...sectionLane('.mkt-how', ['h2']), ...[...(find('.mkt-how')?.querySelectorAll('.mkt-steps li') || [])].flatMap(step => select(step, [':scope > span', 'h3', 'p']))],
-      sectionLane('.mkt-how', ['.mkt-example', '.mkt-example__editor h3', '.mkt-example__field strong', '.mkt-example__field p', '.mkt-example__recipient h3', '.mkt-example__letter span', '.mkt-example__letter p']),
+      sectionLane('.mkt-how', ['.mkt-example', '.mkt-example__editor h3', '.mkt-example__recipient h3']),
     ] },
-    { lanes: () => {
-      const footer = doc.getElementById('site-footer');
-      return [select(footer, ['#mkt-faq-title', '.mkt-faq__callout .btn']), select(footer, ['.mkt-faq__item'])];
-    } },
+    { lanes: () => [
+      sectionLane('#home-faq', ['#mkt-faq-title', '.mkt-faq__callout .btn']),
+      sectionLane('#home-faq', ['.mkt-faq__item']),
+    ] },
     { lanes: () => {
       const footer = doc.getElementById('site-footer');
       return [select(footer, ['.footer-logo', '.footer-about p', '.footer-bottom']), ...[...(footer?.querySelectorAll('.footer-column') || [])].map(column => select(column, [':scope > *']))];
@@ -366,7 +365,7 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
     visible: target => constructionTargetInViewport(target.getBoundingClientRect(), {
       width: view.innerWidth, height: view.innerHeight - 16, top: headerOffset() - 12,
     }),
-    group: target => target.closest('.mkt-hero__intro, .mkt-hero__artwork, .mkt-occasion__links, .template-card--home, .mkt-journey__heading, .mkt-journey__steps, .mkt-journey__showcase, .mkt-steps, .mkt-example, .footer-column, .footer-about, .mkt-hero, .mkt-section, .home-footer-faq, .footer-grid') || target.parentElement,
+    group: target => target.closest('.mkt-hero__intro, .mkt-hero__artwork, .template-card--home, .mkt-journey__heading, .mkt-journey__steps, .mkt-journey__showcase, .mkt-steps, .mkt-example, .footer-column, .footer-about, .mkt-hero, .mkt-section, .footer-grid') || target.parentElement,
     build, idle: startIdle, pendingContent: () => awaitingCatalog,
     advance: target => {
       const rect = target.getBoundingClientRect();

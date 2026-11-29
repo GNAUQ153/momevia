@@ -14,7 +14,7 @@ import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import {takeCatalogBootstrap,rememberCatalogMetadata} from '../core/catalog-bootstrap.js';
 import {mountCoverLoading} from '../core/cover-loading.js';
 import {ensureFullStyles} from '../core/client-styles.js';
-import { attr, initializeLocale, localeControl, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
+import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
 import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { focusVisibleTarget, scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
@@ -36,6 +36,7 @@ import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
+import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHeroTemplates, mountHomeChoices } from "../features/marketing/hero-templates.js";
 import { mountFeaturedCarousel } from '../features/marketing/featured-carousel.js';
 import { mountTemplatePreview } from "../features/catalog/template-preview.js";
@@ -111,8 +112,8 @@ history.replaceState(
 
 const components = createComponents({ state });
 const viewContext = { state, buttonLink, requireLogin, ...components };
-const { home, featuredGifts, marketingFaq, aboutPage } = createHomeViews(viewContext);
-const { refreshNav } = createLayout({ state, header, footer, homeClosing: marketingFaq });
+const { home, featuredGifts, aboutPage } = createHomeViews(viewContext);
+const { refreshNav } = createLayout({ state, header, footer });
 const {
   matchingTemplates,
   syncCatalogResults,
@@ -346,6 +347,7 @@ function mountHome() {
     : mountHomeConstruction(main, { signal, catalogPending: true });
   const rotation = mountHeroTemplates(main, selectHomeDemos(state.templates));
   const disposeChoices = mountHomeChoices(main);
+  mountLetterDemo(main, { signal });
   const preview = mountTemplatePreview(main, homeDemo, { api, onOpen: loadAppFonts, getTemplate: () => rotation.template });
   const featured = main.querySelector('#home-featured-gifts');
   let featuredCarousel=null;
@@ -568,12 +570,13 @@ async function render({ transition = false, resetScroll = false } = {}) {
         const { mountPlayer } =
           await import("../features/gift-runtime/index.js");
         if (generation !== renderGeneration) return;
-        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${gift.recipientMode === 'self' ? `<div class="recipient-preferences">${localeControl()}</div>` : ''}<div id="canvas-public-player" class="recipient-player-host"></div>${originalInvitation ? '<div data-event-tools hidden></div>' : ''}${gift.rsvp && !hasCanvasResponse(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
+        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell"><div id="canvas-public-player" class="recipient-player-host"></div>${originalInvitation ? '<div data-event-tools hidden></div>' : ''}${gift.rsvp && !hasCanvasResponse(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
         const player = mountPlayer(
           document.getElementById("canvas-public-player"),
           {
             document: gift.documentSnapshot,
             invitation: gift.invitation,
+            templateId: gift.templateId,
             runtimeVersion: gift.runtimeVersion,
             christmasGift,
             mode: "public",
@@ -940,11 +943,11 @@ function closeModal() {
   if (wasOpen && modalReturnFocus?.isConnected) modalReturnFocus.focus();
   modalReturnFocus = null;
 }
-function openModal(content, { showLocaleControl = true } = {}) {
+function openModal(content) {
   disposeInbox?.();
   disposeInbox = null;
   if (!modal.hasChildNodes()) modalReturnFocus = document.activeElement;
-  modal.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1" ${attr("aria-label", "shell.dialog")}><button type="button" class="icon-button dialog-close" data-action="close-modal" ${attr("aria-label", "common.actions.close")}>${icon("close", 21)}</button>${showLocaleControl ? localeControl() : ""}${content}</div></div>`;
+  modal.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1" ${attr("aria-label", "shell.dialog")}><button type="button" class="icon-button dialog-close" data-action="close-modal" ${attr("aria-label", "common.actions.close")}>${icon("close", 21)}</button>${content}</div></div>`;
   const heading = modal.querySelector('.dialog h2');
   if (heading) {
     heading.id ||= 'site-dialog-title';
@@ -973,7 +976,7 @@ function openSupport(report, { withdrawal = false } = {}) {
       <button type="submit" class="btn btn--dark btn--wide">${text('support.send')} ${icon("send", 17)}</button>
     </form>
     <p class="support-note">${text('support.privacy')}</p>
-  </div>`, { showLocaleControl: false });
+  </div>`);
 }
 function setAccountMenu(open, restoreFocus = false) {
   const menu = document.getElementById("account-menu");
@@ -1327,7 +1330,7 @@ document.addEventListener("submit", async (event) => {
         <div class="support-success__code"><strong>${e(result.ticket.code)}</strong>
           <button type="button" data-action="copy-link" data-value="${e(result.ticket.code)}" ${attr('aria-label', 'support.success.copyCode')}>${icon("copy", 18)} ${text('gift.share.copy')}</button></div>
         <p class="support-note">${text('support.success.note')}</p>
-      </div>`, { showLocaleControl: false });
+      </div>`);
     } else if (form.id === "reply-form") {
       try {
         await submitReplyIntent(form.dataset.replyScope || form.dataset.slug, data, body => api.post(form.dataset.endpoint, body));

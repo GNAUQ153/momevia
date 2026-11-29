@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const fixedFiles=['index.html','metafile.json','QRCODE_LICENSE.txt','QRCODE_NOTICE.txt'];
+const fixedFiles=['index.html','metafile.json','QRCODE_LICENSE.txt','QRCODE_NOTICE.txt','THREE_LICENSE.txt'];
 function localOutput(value){
   const normalized=String(value).replaceAll('\\','/'),marker='assets/app/',at=normalized.indexOf(marker);
   if(at<0)return null;

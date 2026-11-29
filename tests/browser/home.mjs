@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectLocaleFromOtherTab } from './site-locale.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { runHeroTemplatesBrowser } from './hero-templates.mjs';
@@ -32,10 +33,11 @@ export async function runHomeBrowser(base) {
           await image.evaluate(img => img.decode());
           assert.equal(await page.locator('html').getAttribute('lang'), language);
           assert.equal(await page.locator('html').getAttribute('data-type'), 'software');
-          assert.equal(await page.locator('main > section').count(), 4);
+          assert.equal(await page.locator('main > section').count(), 5);
           assert.equal(await page.locator('main > .mkt-journey').count(), 1);
           assert.equal(await page.locator('.mkt-journey [data-mkt-step]').count(), 5);
-          assert.equal(await page.locator('footer #mkt-faq-title').count(), 1);
+          assert.equal(await page.locator('main > #home-faq:last-child .mkt-faq__item').count(), 4);
+          assert.equal(await page.locator('footer #mkt-faq-title').count(), 0);
           const brand = await page.locator('#site-header .brand').boundingBox();
           assert(brand.height >= 44, `${width}: brand tap target`);
           const [headingBox, primaryBox, previewBox, coverBox] = await Promise.all([
@@ -106,14 +108,14 @@ export async function runHomeBrowser(base) {
           assert.equal(await cover.evaluate(node => globalThis.getComputedStyle(node).animationName), 'none');
           const cards = page.locator('#home-featured-gifts .template-card');
           await cards.first().waitFor();
-          // Chỉ hiển thị dịp có mẫu thật, nhãn có thể đọc bằng bàn phím/trình đọc màn hình.
-          const occasions = page.locator('#home-featured-gifts .mkt-occasion__link');
-          assert(await occasions.count() > 0, `${width}: occasion shortcuts are available`);
-          assert(await occasions.count() <= 6, `${width}: bounded occasion list`);
-          const occasionBox = await occasions.first().boundingBox();
-          assert(occasionBox.height >= 44, `${width}: occasion link is a touch target`);
-          assert.match(await occasions.first().getAttribute('aria-label'),
-            language === 'en' ? /Browse \d+ templates? for / : /Xem \d+ mẫu cho dịp /);
+          const arrows = page.locator('#home-featured-gifts .featured-carousel__arrow');
+          assert.equal(await arrows.count(), 2);
+          assert.equal(await page.locator('#home-featured-gifts .mkt-occasion__link').count(), 0);
+          for (const control of await arrows.all()) {
+            const box = await control.boundingBox();
+            assert(box.width >= 44 && box.height >= 44, `${width}: carousel arrow is a touch target`);
+          }
+          assert.equal(await arrows.first().getAttribute('aria-label'), language === 'en' ? 'Previous card' : 'Mẫu thiệp trước');
           const [featuredTitle, journeyTitle, howTitle, cardsTail, journeySection] = await Promise.all([
             page.locator('.mkt-featured__heading h2').boundingBox(),
             page.locator('#mkt-journey-title').boundingBox(),
@@ -131,6 +133,11 @@ export async function runHomeBrowser(base) {
             `${width}×${height} ${language} featured → journey: ${featuredToJourneyGap}px`);
           assert(journeyToHowGap >= 20 && journeyToHowGap <= 100,
             `${width}×${height} ${language} journey → how-to: ${journeyToHowGap}px`);
+          if (process.env.BROWSER_ARTIFACT_DIR && width === 390 && height === 844 && language === 'vi') {
+            await page.locator('.mkt-featured').screenshot({
+              path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'home-carousel-mobile.png'),
+            });
+          }
           const footerStep = await page.locator('footer .footer-column a').evaluateAll(items =>
             items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().top);
           assert(footerStep >= 28 && footerStep <= 44, `${width}×${height} ${language} footer link spacing: ${footerStep}px`);
@@ -152,7 +159,7 @@ export async function runHomeBrowser(base) {
             await selector.selectOption(language);
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
           }
-          // Bento desktop giữ thứ tự DOM, vùng chạm và điều khiển cảnh thật.
+          // Danh sách desktop giữ thứ tự, vùng chạm và điều khiển từng cảnh.
           if (width >= 901) {
             const journey = page.locator('main > .mkt-journey');
             const buttons = journey.locator('[data-mkt-step]');
@@ -160,11 +167,10 @@ export async function runHomeBrowser(base) {
               const rect = node.getBoundingClientRect();
               return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, overflow: node.scrollWidth > node.clientWidth };
             }));
-            assert(boxes.every(box => box.height >= 44 && !box.overflow), `${width}: bento controls fit`);
-            assert(boxes[0].width > boxes[1].width * 1.8, `${width}: create spans both columns`);
-            assert(Math.abs(boxes[1].y - boxes[2].y) <= 1, `${width}: share and open share a row`);
-            assert(Math.abs(boxes[3].y - boxes[4].y) <= 1, `${width}: reply and keep share a row`);
-            assert(boxes[3].y > boxes[1].y, `${width}: row order is preserved`);
+            assert(boxes.every(box => box.height >= 44 && !box.overflow), `${width}: journey controls fit`);
+            assert(boxes.slice(1).every((box, index) =>
+              box.y > boxes[index].y && Math.abs(box.x - boxes[0].x) <= 1
+            ), `${width}: five steps in one column`);
             if (width === 1440) {
               await buttons.first().focus();
               await buttons.first().press('ArrowRight');
@@ -174,6 +180,16 @@ export async function runHomeBrowser(base) {
               assert.equal(await journey.locator('[data-mkt-journey-scene]').getAttribute('data-stage'), 'share');
               assert.equal(await journey.locator('#mkt-journey-panel-share').isVisible(), true);
               await selected.press('Home');
+              assert.equal(await buttons.first().getAttribute('aria-pressed'), 'true');
+              const advance = journey.locator('[data-mkt-journey-next]');
+              await advance.evaluate(node => node.scrollIntoView({ block: 'end', behavior: 'instant' }));
+              await page.locator('[data-floating-cta]').waitFor({ state: 'hidden' });
+              await advance.press('Enter');
+              assert.equal(await selected.getAttribute('aria-pressed'), 'true');
+              assert.equal(await journey.locator('#mkt-journey-panel-share [data-complete]').count(), 2);
+              await selected.press('End');
+              assert.equal(await advance.locator('[data-mkt-restart-label]').isVisible(), true);
+              await advance.press('Enter');
               assert.equal(await buttons.first().getAttribute('aria-pressed'), 'true');
             }
           }
@@ -264,11 +280,9 @@ export async function runHomeBrowser(base) {
           const entry = stage.locator('button[data-runtime-element], [data-runtime-element] button').first();
           await entry.tap();
           await page.waitForFunction(name => globalThis.document.querySelector('.template-preview-dialog .gift-runtime-stage')?.getAttribute('aria-label') !== name, coverName);
-          const previewLanguage = dialog.locator('[data-locale-select]');
-          await previewLanguage.selectOption(language === 'vi' ? 'en' : 'vi');
-          await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language === 'vi' ? 'en' : 'vi');
-          await previewLanguage.selectOption(language);
-          await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
+          assert.equal(await dialog.locator('[data-locale-select]').count(), 0);
+          await selectLocaleFromOtherTab(page, language === 'vi' ? 'en' : 'vi');
+          await selectLocaleFromOtherTab(page, language);
           if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `home-preview-${language}-390.png`) });
           await page.keyboard.press('Escape');
           await dialog.waitFor({ state: 'hidden' });
@@ -286,21 +300,16 @@ export async function runHomeBrowser(base) {
           await page.locator('main h1').waitFor();
           await page.goBack();
           await hero.waitFor();
-          const question = page.locator('footer details summary').first();
+          const question = page.locator('#home-faq details summary').first();
           await question.press('Enter');
           assert.equal(await question.evaluate(node => node.parentElement.open), true);
           await question.press('Enter');
           assert.equal(await question.evaluate(node => node.parentElement.open), false);
-          // Người xem đi từ chip dịp trên trang chủ tới đúng bộ lọc Explore.
-          const firstOccasion = page.locator('#home-featured-gifts .mkt-occasion__link').first();
-          const occasionHref = await firstOccasion.getAttribute('href');
-          const occasionValue = new URL(occasionHref, base).searchParams.get('occasion');
-          await firstOccasion.click();
-          await page.waitForURL(new URL(occasionHref, base).href);
-          await page.locator('#occasion-filter').waitFor();
-          assert.equal(await page.locator('#occasion-filter').inputValue(), occasionValue);
+          await page.locator('.mkt-featured__heading a[href="/explore"]').click();
+          await page.waitForURL(new URL('/explore', base).href);
+          await page.locator('#template-search').waitFor();
           await page.goBack();
-          await page.locator('#home-featured-gifts .mkt-occasion__link').first().waitFor();
+          await page.locator('[data-featured-next]').waitFor();
         }
         await page.goto(base + '/#how-it-works');
         await waitForHowHeading(page);
@@ -309,6 +318,7 @@ export async function runHomeBrowser(base) {
         assert.equal(await page.locator('html').getAttribute('data-type'), null);
         await page.goBack();
         await waitForHowHeading(page);
+        await verifyLetterDemo(page, language);
         await verifyCatalog(context, page, base);
         for (const width of [1440, 390]) {
           await page.setViewportSize({ width, height: 900 });
@@ -346,7 +356,7 @@ export async function runHomeBrowser(base) {
     const how = motionPage.locator('#how-it-works');
     await how.scrollIntoViewIfNeeded();
     await motionPage.waitForFunction(() => globalThis.document.getElementById('how-it-works').classList.contains('mkt-is-visible'));
-    const steps = how.locator('.mkt-step-number');
+    const steps = how.locator('.mkt-step-icon');
     assert.deepEqual(await steps.evaluateAll(nodes => nodes.map(node => node.ownerDocument.defaultView.getComputedStyle(node).animationDelay)), ['0s', '0.08s', '0.16s']);
     const title = motionPage.locator('[data-moment="liquid-type"] h2');
     const filter = motionPage.locator('filter[id^="mo-lt-"]');
@@ -404,6 +414,58 @@ function waitForHowHeading(page) {
   });
 }
 
+async function verifyLetterDemo(page, language) {
+  const demo = page.locator('[data-home-letter]');
+  const input = demo.locator('textarea');
+  const preview = demo.locator('[data-letter-preview]');
+  const flip = demo.locator('[data-letter-flip]');
+  const reset = demo.locator('[data-letter-reset]');
+  const count = demo.locator('[data-letter-count]');
+  const sample = await input.inputValue();
+  const draft = 'Gửi bạn <một điều thật riêng> & một lời cảm ơn.';
+  const writes = [];
+  const trackRequests = request => {
+    if (request.url().includes('/api/') && request.method() !== 'GET') writes.push(request.method());
+  };
+  page.on('request', trackRequests);
+  try {
+    await input.fill(draft);
+    assert.equal(await preview.textContent(), draft);
+    assert.equal(await preview.locator('*').count(), 0, 'Demo renders the draft as plain text');
+    assert.equal((await count.textContent()).trim(), `${draft.length}/160`);
+    await demo.locator('[data-swatch="peach"] input').press('ArrowRight');
+    assert.equal(await demo.getAttribute('data-letter-theme'), 'mint');
+    assert(await demo.locator('[data-swatch="mint"] input').isChecked());
+
+    await flip.press('Enter');
+    assert.equal(await demo.getAttribute('data-letter-side'), 'cover');
+    assert.equal(await demo.locator('[data-letter-message]').getAttribute('aria-hidden'), 'true');
+    assert.equal(await demo.locator('[data-letter-cover]').getAttribute('aria-hidden'), 'false');
+    const motionDuration = await demo.locator('.mkt-example__postcard').evaluate(node =>
+      Number.parseFloat(node.ownerDocument.defaultView.getComputedStyle(node).transitionDuration));
+    assert(motionDuration < 0.001, 'Reduced motion removes the visible flip animation');
+    await flip.press('Enter');
+    assert.equal(await demo.getAttribute('data-letter-side'), 'message');
+
+    const other = language === 'vi' ? 'en' : 'vi';
+    await selectLocaleFromOtherTab(page, other);
+    assert.equal(await input.inputValue(), draft);
+    assert.equal(await preview.textContent(), draft);
+    assert.equal(await demo.getAttribute('data-letter-theme'), 'mint');
+    await input.clear();
+    assert.equal((await preview.textContent()).trim(), other === 'en' ? 'Your message will appear here.' : 'Lời nhắn của bạn sẽ hiện ở đây.');
+    await reset.press('Enter');
+    assert.notEqual(await input.inputValue(), sample, 'Reset uses the selected language');
+    await selectLocaleFromOtherTab(page, language);
+    assert.equal(await input.inputValue(), sample);
+    assert.equal(await preview.textContent(), sample);
+    assert.equal(await demo.locator('.mkt-example__footer a').getAttribute('href'), '/explore');
+    assert.deepEqual(writes, [], 'Using the demo sends no write requests');
+  } finally {
+    page.off('request', trackRequests);
+  }
+}
+
 async function verifyCatalog(context, page, base) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base + '/pricing');
@@ -420,7 +482,7 @@ async function verifyCatalog(context, page, base) {
   await freeLink.click();
   const free = page.locator('#free-filter');
   const search = page.getByRole('searchbox');
-  await free.waitFor();
+  await free.waitFor({ state: 'attached' });
   assert.equal(await free.isChecked(), true);
   await page.reload();
   assert.equal(await free.isChecked(), true);
@@ -456,12 +518,16 @@ async function verifyCatalog(context, page, base) {
   await page.locator('#catalog-grid .empty-state').waitFor();
   await page.locator('[data-clear-search]').click();
   assert.equal(await search.inputValue(), '', 'Empty result has a working clear action');
+  const filterToggle = page.locator('.catalog-filters__toggle');
+  await filterToggle.click();
+  await page.locator('.catalog-filter-group').filter({ has: page.locator('#card-type-filter') }).locator('summary').click();
   await page.locator('#card-type-filter').selectOption('invitation');
   const catalog = (await (await context.request.get(base + '/api/catalog/templates')).json()).templates;
   const invitations = new Set(catalog.filter(template => template.cardType === 'invitation').map(template => template.id));
   const ids = await page.locator('#catalog-grid .template-card').evaluateAll(cards => cards.map(card => card.dataset.templateId));
   assert(ids.length > 0 && ids.every(id => invitations.has(id)), 'Card-type selection filters by Catalog type');
   await page.locator('.catalog-reset').click();
+  await filterToggle.click();
   const first = page.locator('#catalog-grid .template-card').first();
   const firstBox = await first.boundingBox();
   assert(firstBox.y < 844);

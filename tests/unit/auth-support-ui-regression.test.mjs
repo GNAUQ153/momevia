@@ -45,17 +45,16 @@ test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus r�
   assert.match(css, /\.auth-panel \.auth-social:focus-visible/);
 });
 
-test("Support form và màn thành công không chèn bộ chuyển ngôn ngữ riêng", () => {
+test("Header có một bộ chọn ngôn ngữ dùng chung, kể cả khi mở Support", () => {
   const main = file("web/js/app/main.js");
-  assert.match(main, /function openModal\(content, \{ showLocaleControl = true \} = \{\}\)/);
-  assert.match(main, /\$\{showLocaleControl \? localeControl\(\) : ""\}\$\{content\}/);
+  const layout = file("web/js/ui/layout.js");
+  assert.equal((layout.match(/localeControl\(\)/g) || []).length, 1);
+  assert.match(layout, /<div class="nav-actions">\s*\$\{localeControl\(\)\}/);
+  assert.doesNotMatch(main, /localeControl\(|showLocaleControl/);
   const form = main.slice(main.indexOf("function openSupport(report,"), main.indexOf("function setAccountMenu("));
   assert.match(form, /<form id="support-form"/);
-  assert.match(form, /showLocaleControl: false/);
   const success = main.slice(main.indexOf('form.id === "support-form"'), main.indexOf('form.id === "reply-form"'));
   assert.match(success, /support-success/);
-  assert.match(success, /showLocaleControl: false/);
-  assert.equal((main.match(/showLocaleControl: false/g) || []).length, 2);
 });
 
 test("Ngôn ngữ VI/EN lấy từ dictionary chung và đồng nhất khóa", () => {

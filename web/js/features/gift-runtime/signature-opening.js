@@ -1,7 +1,22 @@
 // Chuyển động chỉ dùng các layer Canvas hiện có, không tạo HTML hoặc artwork thay thế.
 // Mỗi track có thời lượng chung để các layer kết thúc đồng thời trước khi chuyển cảnh.
 const track = (role, frames, origin) => ({ role, frames, origin });
+const liftPaper = [
+  { offset: 0 },
+  { offset: .34, transform: 'translateY(-3%) rotate(-2deg)' },
+  { offset: 1, transform: 'perspective(750px) translateY(-14%) rotateY(-77deg) rotate(-4deg)', fade: 0 },
+];
+
 const openings = {
+  'stationery-card': {
+    anchor: 'stationery-paper',
+    duration: 630,
+    tracks: [
+      track('stationery-shadow', [{ offset: 0 }, { offset: 1, transform: 'scale(.91)', fade: 0 }]),
+      track('stationery-paper', liftPaper),
+      track('stationery-art', liftPaper),
+    ],
+  },
   'ribbon-pull': {
     anchor: 'bow', duration: 850, tracks: [
       track('bow', [{ offset: 0 }, { offset: .32, transform: 'translate(55%, -15%) rotate(18deg)', fade: .8 }, { offset: 1, transform: 'translate(125%, -70%) rotate(40deg)', fade: 0 }]),

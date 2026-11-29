@@ -1,3 +1,8 @@
+## Unreleased — PR #35 CI regression compatibility (2026-11-29)
+
+- Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.
+- Include the popup-card insertion in the 326-element browser regression while retaining the original 100-element check.
+
 ## Unreleased — PR #35 merge compatibility (2026-11-29)
 
 - Preserve restored interactive and correspondence templates alongside the current stationery upgrades, 3D opening flow and sender controls.

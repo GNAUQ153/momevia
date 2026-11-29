@@ -196,13 +196,12 @@ try{
   await check('C02 catalog matches all seeded presets, free template publishes and data stays intact',async()=>{
     const catalog=(await json('/api/catalog/templates')).templates;
     const originals=JSON.stringify(catalog);
-    // Main's 16 Originals and all six Drive/Garden Tea cards are listed;
+    // Originals, Drive/Garden Tea, interactive and correspondence cards are listed;
     // every other seeded template remains reachable through its direct ID.
     const {ORIGINAL_IDS}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/originals-data.js')).href);
     const {DRIVE_TEMPLATE_META}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/drive-templates.js')).href);
     const {INTERACTIVE_TEMPLATE_IDS}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/interactive-templates.js')).href);
     const {CORRESPONDENCE_TEMPLATES}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/correspondence-meta.js')).href);
-    assert.equal(catalog.length,22);
     assert.deepEqual(catalog.map(template=>template.id).sort(),[...ORIGINAL_IDS,'garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id),...INTERACTIVE_TEMPLATE_IDS,...Object.keys(CORRESPONDENCE_TEMPLATES)].sort());
     for(const template of templates){const d=await create({kind:'template',templateId:template.id});assert.equal(d.source.templateId,template.id);assert.equal(d.document.scenes.length,template.scenes,template.id);}
     const free=await create({kind:'template',templateId:'confetti'});const saved=await save(free,fill(free));assert.equal((await preflight(saved)).canPublish,true);

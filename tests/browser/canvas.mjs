@@ -289,7 +289,8 @@ export async function runCanvasBrowser(base, expiredSlug) {
     metrics.readableGreeting = await measureGiftReadability(browser, base, blankGift, greeting);
     await page.goto(base + '/studio');
     await page.locator('.dashboard-heading').first().waitFor();
-    await page.getByRole('link', { name: 'Tự thiết kế', exact: false }).click();
+    // Studio mới đặt nút tạo thiết kế ở phần đầu trang với nhãn "Tạo thiết kế mới".
+    await page.getByRole('link', { name: 'Tạo thiết kế mới' }).click();
     await page.frameLocator('.editor-envelope-dialog iframe').locator('[data-envelope-action=save]').waitFor();
     const editorStart = Date.now();
     await page.goto(base + '/design/new?mode=layout');

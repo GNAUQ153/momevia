@@ -4,7 +4,6 @@ import { selectFeaturedTemplates } from '../features/marketing/featured-carousel
 import { heroImages, heroSelectors } from '../features/marketing/hero-templates.js';
 import { canonicalText } from "../shared/locale.js";
 import { icon } from "../ui/icons.js";
-import { occasionExploreUrl, occasionShortcuts } from '../features/marketing/occasion-shortcuts.js';
 import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
 import { templateCardType } from '../shared/card-type.js';
 
@@ -61,11 +60,6 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
         <div class="mkt-stage__reply" aria-hidden="true"><span>${text('home.hero.reply.caption')}</span><strong>${icon('heart',15)} ${text('home.hero.reply.title')}</strong></div>
       </div>
       <div class="mkt-hero__rotation open-me-hero__controls" role="group" ${attr('aria-label','home.hero.slides')}>
-        <button type="button"
-          class="mkt-hero__playback"
-          data-hero-playback
-          hidden
-        >${text('home.hero.pauseSlides')}</button>
         ${heroSelectors(demos)}
       </div>
       </div>
@@ -80,25 +74,18 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
     </div></section>`;
   }
 
-  function occasionBrowse() {
-    const options = occasionShortcuts(state.templates);
-    if (!options.length) return '';
-    return `<nav class="mkt-occasion" ${attr('aria-label', 'home.featured.occasionBrowse')}>
-      <div class="mkt-occasion__links">${options.map(({ value, labelKey, count }) => `<a class="mkt-occasion__link" href="${occasionExploreUrl(value)}" data-link ${attr('aria-label', 'home.featured.occasionAction', { category: { format: 'message', key: labelKey }, count })}>
-        <span class="mkt-occasion__name">${text(labelKey)}</span>
-        <span class="mkt-occasion__count" aria-hidden="true">${count}</span>
-        ${icon('arrow', 16)}
-      </a>`).join('')}</div>
-    </nav>`;
-  }
-
   function featuredGifts(status) {
     if (status === "loading") return `<p role="status">${text("home.featured.loading")}</p>`;
     if (status === "error") return `<p role="alert">${text("home.featured.error")}</p>
       <button class="btn mkt-secondary" type="button" data-home-catalog-retry>${text("common.actions.retry")}</button>`;
     const selections=selectFeaturedTemplates(state.templates);
     return selections.length
-      ? `${occasionBrowse()}<div class="featured-carousel" data-featured-carousel data-featured-count="${selections.length}" role="group" ${attr('aria-label','home.featured.title')}><div class="featured-carousel__viewport" data-featured-viewport><div class="mkt-gift-grid featured-carousel__track" data-featured-track data-visual>${selections.map(template=>templateCard(template,{compact:true})).join('')}</div></div></div>`
+      ? `<div class="featured-carousel" data-featured-carousel data-featured-count="${selections.length}" role="group" ${attr('aria-label','home.featured.title')}>
+        <button type="button" class="featured-carousel__arrow featured-carousel__arrow--previous" data-featured-previous ${attr('aria-label', 'home.featured.previous')} hidden>${icon('arrow-left', 20)}</button>
+        <div class="featured-carousel__viewport" data-featured-viewport><div class="mkt-gift-grid featured-carousel__track" data-featured-track data-visual>${selections.map(template => templateCard(template, { compact: true })).join('')}</div></div>
+        <button type="button" class="featured-carousel__arrow featured-carousel__arrow--next" data-featured-next ${attr('aria-label', 'home.featured.next')} hidden>${icon('arrow', 20)}</button>
+        <p class="visually-hidden" role="status" data-featured-status></p>
+      </div>`
       : `<p role="status">${text("home.featured.empty")}</p>`;
   }
 

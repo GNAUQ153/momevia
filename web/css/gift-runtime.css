@@ -1,8 +1,8 @@
-body.is-playing-gift #site-header, body.is-playing-gift #site-footer, body.is-playing-gift #announcement, body.is-playing-gift .site-tools {
+body.is-playing-gift #site-footer, body.is-playing-gift #announcement, body.is-playing-gift .site-tools {
   display: none;
 }
 body.is-playing-gift #main {
-  min-height: 100dvh;
+  min-height: var(--workspace-viewport, 100dvh);
 }
 .gift-runtime {
   width: 100%;

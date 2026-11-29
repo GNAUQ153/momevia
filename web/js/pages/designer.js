@@ -1,10 +1,12 @@
+import { createInertLock } from '../ui/inert-lock.js';
+import { opening3dControl } from '../shared/canvas/opening-3d.js';
 import { ORIGINAL_IDS } from '../shared/canvas/originals-data.js';
 import { mountRecipientOptions } from '../features/canvas-editor/recipient-options.js';
 import { RECIPIENT_TOKEN } from '../shared/recipient-naming.js';
 import { RESTYLE_PAIRS } from '../shared/canvas/template-slots.js';
 import {materializeInsertionMedia} from '../features/canvas-editor/natural-insert.js';
 import { openTemplateTrial } from '../features/catalog/template-trial.js';
-import { captureTranslator, createLocaleControl, currentLocale, message, onLocaleChange, setAttr, setText, t } from "../core/i18n.js";
+import { captureTranslator, currentLocale, message, onLocaleChange, setAttr, setText, t } from "../core/i18n.js";
 import { errorCopy } from "../core/api.js";
 import {
   createElement,
@@ -74,6 +76,7 @@ import { canStartInlineFabric, assertInlineFabricRevision } from "../features/ca
 import { soundtrackById } from '../shared/canvas/soundtracks.js';
 import { createMusicPanel, filterMusicPanel, syncMusicPanel } from '../features/canvas-editor/music-panel.js';
 import { openCanvasPreview } from "../features/canvas-editor/preview-dialog.js";
+import { createSenderJourney } from "../features/canvas-editor/sender-journey.js";
 import { openGiftAccessDialog } from "../features/canvas-editor/gift-access-dialog.js";
 import { icon } from "../ui/icons.js";
 import { createSceneLayerPanel } from "../features/canvas-editor/scene-layer-panel.js";
@@ -125,7 +128,7 @@ export function mountDesigner(
     assetPending = false,
     publishing = false,
     snap = true;
-  let musicPreview = null, recipientOptions = null;
+  let musicPreview = null, recipientOptions = null, senderJourney = null;
   // Nghe thử chỉ hoạt động khi Sender đang xem tab thiết kế.
   globalThis.document.addEventListener("visibilitychange", () => {
     if (globalThis.document.hidden) musicPreview?.pause();
@@ -438,6 +441,7 @@ export function mountDesigner(
     const next = workspace.querySelector(quickMode ? ".editor-stage-scroll" : ".editor-mobile-dock");
     next.before(sceneBar);
     showLibrary(libraryTab);
+    senderJourney?.activate(quickMode);
     updateCanvasGuidance();
   }
 
@@ -480,7 +484,6 @@ export function mountDesigner(
       node('div', { class: 'editor-more-tools__panel' },
         design.source?.kind === 'template' ? button('', 'toggle-mode', { class: 'editor-mode' }) : null,
         button(message('editor.interface.draft'), 'recovery-center', { class: 'editor-recovery-entry', title: message('editor.interface.draftHint') }),
-        createLocaleControl(),
         canOpenAdvancedEditor(design.policy) ? button(message('editor.actions.inline'), 'inline-fabric', {
           class: 'editor-inline-cta', title: message('editor.actions.inlineHint'),
         }) : null,
@@ -500,6 +503,7 @@ export function mountDesigner(
       iconButton(message("editor.actions.redo"), "redo", "redo"),
       button(message("editor.actions.saveDraft"), "save", { class: "editor-save" }),
       button(message("editor.actions.preview"), "preview"),
+      design.policy?.kind !== 'creator-template' ? button(message('editor.three.title'), 'edit-three') : null,
       design.purpose === "creator"
         ? button(message("editor.actions.submit"), "submit-template", { class: "editor-primary" })
         : button(message("editor.actions.publish"), "publish", { class: "editor-primary editor-layout-only" }),
@@ -652,6 +656,23 @@ export function mountDesigner(
       node("div", { class: "editor-stage-scroll" }),
       node("div", { class: "editor-inline-mount", hidden: true, "aria-label": message("editor.stage.fabricLabel") }),
     );
+    senderJourney = design.purpose !== 'creator' && design.source?.kind === 'template'
+      ? createSenderJourney({
+        canWrap: design.policy?.kind === 'sender-basic',
+        content: sidebar.querySelector('#editor-panel-content'),
+        onWrap: safe(config => commit(({ document }) => {
+          if (config) document.senderWrap = config;
+          else delete document.senderWrap;
+        }, t('sender.history.wrap'))),
+        onPreview: safe(() => openPreview()),
+        onCard: fit,
+      }) : null;
+    if (senderJourney) {
+      sidebar.prepend(senderJourney.guide);
+      sidebar.append(senderJourney.wrap, senderJourney.review, senderJourney.footer);
+      stageArea.prepend(senderJourney.lookBar);
+      stageArea.append(senderJourney.envelopeView);
+    }
     const inspector = node("aside", {
       class: "editor-inspector editor-layout-only",
       id: "editor-inspector",
@@ -681,7 +702,7 @@ export function mountDesigner(
     main.replaceChildren(
       node(
         "section",
-        { class: "editor-workspace" },
+        { class: senderJourney ? "editor-workspace has-sender-journey" : "editor-workspace" },
         top,
         design.policy?.kind === "creator-template" && lockedVisibleNames(design.document, design.policy.editableBindings).length
           ? node("p", { class: "editor-help" }, message("editor.interface.lockedNames"))
@@ -771,6 +792,7 @@ export function mountDesigner(
     if (!store || disposed) return;
     const doc = store.get().document;
     recipientOptions?.sync();
+    senderJourney?.update(doc);
     if (!doc.scenes.some((value) => value.id === sceneId))
       sceneId = doc.entrySceneId;
     if (!currentScene().elementIds.includes(selection)) selection = null;
@@ -921,7 +943,6 @@ export function mountDesigner(
       node(
         "section",
         { class: "editor-start" },
-        createLocaleControl(),
         node("h1", {}, message("editor.start.title")),
         node(
           "div",
@@ -943,6 +964,7 @@ export function mountDesigner(
     if (!store || !stage) return;
     fitted = true;
     const scroll = main.querySelector(".editor-stage-scroll");
+    if (!scroll?.getClientRects().length) return;
     const padding = getComputedStyle(scroll);
     // Leave a small tolerance for outlines, artwork bleed and fractional zoom.
     const width = scroll.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight) - 8;
@@ -1040,6 +1062,7 @@ export function mountDesigner(
     closePreview?.();
     closePreview = openCanvasPreview({
       document: structuredClone(store.get().document),
+      templateId: design.source?.templateId,
       assetUrl,
       quickMode,
       effectPreview,
@@ -1302,7 +1325,11 @@ export function mountDesigner(
         }
       }
     }
-    sheet = { target, previous: trigger || document.activeElement, dockTrigger, background, backdrop };
+    const header = document.getElementById('site-header');
+    const setHeaderInert = header ? createInertLock(header) : null;
+    const previous = trigger || document.activeElement;
+    setHeaderInert?.(true);
+    sheet = { target, previous, dockTrigger, background, backdrop, setHeaderInert };
     dockTrigger?.setAttribute("aria-expanded", "true");
     target.classList.add("editor-sheet-open");
     target.setAttribute("role", "dialog");
@@ -1319,8 +1346,9 @@ export function mountDesigner(
     sheet.target.removeAttribute("tabindex");
     sheet.target.removeAttribute("role");
     sheet.target.removeAttribute("aria-modal");
-    const { previous, dockTrigger, background, backdrop } = sheet;
+    const { previous, dockTrigger, background, backdrop, setHeaderInert } = sheet;
     if (backdrop) backdrop.hidden = true;
+    setHeaderInert?.(false);
     for (const panel of background) panel.inert = false;
     dockTrigger?.setAttribute("aria-expanded", "false");
     sheet = null;
@@ -1471,6 +1499,7 @@ export function mountDesigner(
     }
     if (name === "focus-blocker") {
       if (target.dataset.field?.startsWith('prediction.') && quickMode) {
+        senderJourney?.showWrite();
         main.querySelector(`[data-editor-field="${CSS.escape(target.dataset.field)}"]`)?.focus();
         return;
       }
@@ -1492,6 +1521,7 @@ export function mountDesigner(
       }
       if (target.dataset.field) {
         showLibrary("content");
+        senderJourney?.showWrite();
         openSheet("content", target);
         main
           .querySelector(
@@ -1691,6 +1721,33 @@ export function mountDesigner(
         if (photo.groupId) repairElementGroups(document.elements);
         document.assets = document.assets.filter(asset => assetIds(document).includes(asset.assetId));
       }, message("editor.quick.removePhoto"));
+      return;
+    }
+    if (name === 'edit-three') {
+      if (design.policy?.kind === 'creator-template') return;
+      const control = opening3dControl(store.get().document);
+      if (!control) throw new Error(t('editor.three.needsButton'));
+      if (target.getAttribute('aria-busy') === 'true') return;
+      target.setAttribute('aria-busy', 'true');
+      try {
+        const { openThreeStudio } = await import('../features/canvas-editor/three-studio.js');
+        if (!signal.aborted) openThreeStudio({
+          draft: store.get().document,
+          controlId: control.id,
+          templateId: design.source?.templateId,
+          assetUrl,
+          signal,
+          dialogs,
+          onApply(config) {
+            commit(({ document }) => {
+              if (config) document.opening3d = config;
+              else delete document.opening3d;
+            }, t('editor.three.history'));
+          },
+        });
+      } finally {
+        target.removeAttribute('aria-busy');
+      }
       return;
     }
     if (name === "preview") {
@@ -2093,6 +2150,10 @@ export function mountDesigner(
         if (key.startsWith('story-text.')) {const e=next.document.elements.find(e=>e.id===key.split('.')[1]);if(e)e.props.text=value;return;}
         if (key.startsWith('story-fold.')) {const [,id,index,property]=key.split('.');const e=next.document.elements.find(e=>e.id===id);if(e)e.props.entries[index][property]=value;return;}
         if (key.startsWith("binding.")) {
+          if (quickMode && senderJourney && key === 'binding.message') {
+            const line = next.document.elements.find(element => element.props.textBinding === 'message' && element.visible !== false);
+            sceneId = next.document.scenes.find(scene => scene.elementIds.includes(line?.id))?.id || sceneId;
+          }
           next.document.bindings[key.slice(8)].value = value;
           return;
         }

@@ -1,4 +1,4 @@
-import { attr, localeControl, text } from "../core/i18n.js";
+import { attr, text } from "../core/i18n.js";
 import { api, escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { recipientViralCta } from "../ui/recipient-viral.js";
@@ -89,7 +89,7 @@ export function createGiftViews({
   function giftPage(gift) {
     const permissions = gift.replyPermissions;
     return `<section class="recipient-page recipient-page--${e(gift.theme)}"><div class="recipient-backdrop recipient-backdrop--one"></div><div class="recipient-backdrop recipient-backdrop--two"></div>
-      <div class="recipient-wrapper"><div class="recipient-preferences">${localeControl()}</div><div class="gift-topline"><span>${icon("sparkles", 17)} ${text("gift.legacy.eyebrow")}</span><span>${icon("lock", 14)} ${text("gift.legacy.private")}</span></div>
+      <div class="recipient-wrapper"><div class="gift-topline"><span>${icon("sparkles", 17)} ${text("gift.legacy.eyebrow")}</span><span>${icon("lock", 14)} ${text("gift.legacy.private")}</span></div>
         ${recipientJourneyMarkup()}
         <div class="recipient-card" id="recipient-card">
           <div class="recipient-sealed"><span class="recipient-sealed__subtitle">${text("gift.legacy.dedicated")}</span><h1>${["list","self"].includes(gift.recipientMode) ? text("recipient.address", { name: gift.recipientName }) : e(gift.recipientName)}</h1><div class="envelope-scene"><span class="envelope-scene__letter"></span><span class="envelope-scene__body"></span><span class="envelope-scene__flap"></span><span class="envelope-scene__seal">${icon("heart", 24)}</span></div>

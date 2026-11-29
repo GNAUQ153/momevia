@@ -395,6 +395,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
           assert.equal(await opened.count(), 1);
           assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
           assert.equal(await backdrop.isVisible(), true);
+          assert.equal(await page.locator('#site-header').evaluate(node => node.inert), true);
           assert.equal(await opened.evaluate(node => node.contains(node.ownerDocument.activeElement)), true);
           if (kind === 'library' && width === 390) {
             // Sheet mở tại nút đóng, Shift+Tab chuyển về cuối và Tab quay về đầu.
@@ -407,6 +408,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
           else await page.keyboard.press('Escape');
           assert.equal(await opened.count(), 0);
           assert.equal(await backdrop.isHidden(), true);
+          assert.equal(await page.locator('#site-header').evaluate(node => node.inert), false);
           assert(await trigger.evaluate(node => node === node.ownerDocument.activeElement));
         }
       }
@@ -434,7 +436,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
     await page.goto(`${base}/template/polaroid`);
     await page.getByRole('link', { name: 'Dùng mẫu' }).click();
     await page.locator('.editor-workspace').waitFor();
-    await page.getByRole('heading', { name: 'Điền nội dung' }).waitFor({ timeout: 5000 });
+    await page.locator('[data-sender-step="write"][aria-current="step"]').waitFor({ timeout: 5000 });
     assert.equal(await control('scene-add').isVisible(), false);
     const quickDraft = new URL(page.url());
     assert.equal(quickDraft.searchParams.get('mode'), 'quick');

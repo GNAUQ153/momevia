@@ -6,8 +6,7 @@
 }
 body :is(.btn, .auth-submit, .auth-support, .auth-social, .editor-primary, .editor-secondary,
   .studio-space__filters button, .studio-space__jump a, .catalog-reset,
-  .role-workspace button, .library-admin__header button, .legal-sidebar a,
-  .account-menu a, .account-menu button) {
+  .role-workspace button, .library-admin__header button, .legal-sidebar a) {
   min-height: var(--control-height);
   max-width: 100%;
   border-radius: var(--layout-radius-control);
@@ -92,11 +91,12 @@ body :is(.field, .auth-input, .editor-field, .creator-form, .library-admin__form
 .auth-panel .auth-toggle-password {
   border-radius: var(--layout-radius-control);
 }
-body .locale-control select,
-body .nav-actions > .locale-control select {
+body .site-header .locale-control select {
   min-height: var(--ui-control-min-height);
   border-radius: var(--layout-radius-control);
-  font-size: var(--ui-control-type);
+  font-size: var(--header-button-type);
+  font-weight: 600;
+  line-height: 1.5;
 }
 .studio-space .studio-space__search input {
   font-size: max(1rem, 16px);

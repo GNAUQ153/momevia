@@ -1,4 +1,3 @@
-body.is-designing #site-header,
 body.is-designing #site-footer,
 body.is-designing #announcement,
 body.is-designing .site-tools {
@@ -10,11 +9,11 @@ body.is-designing {
 body.is-designing #main {
   width: 100%;
   min-width: 0;
-  min-height: 100dvh;
+  min-height: var(--workspace-viewport, 100dvh);
 }
 .editor-main {
   background: #f6f3fa;
-  min-height: 100dvh;
+  min-height: var(--workspace-viewport, 100dvh);
   min-width: 0;
   max-width: 100%;
 }
@@ -511,7 +510,7 @@ body.is-designing #main {
 .editor-stage-scroll {
   overflow: auto;
   min-height: 450px;
-  height: calc(100dvh - 316px);
+  height: calc(var(--workspace-viewport, 100dvh) - 316px);
   max-height: 1150px;
   padding: 22px;
   background-color: #eee9f4;
@@ -927,7 +926,7 @@ body.is-designing #main {
   margin: 8px 0 10px;
 }
 .is-quick .editor-stage-scroll {
-  height: calc(100dvh - 245px);
+  height: calc(var(--workspace-viewport, 100dvh) - 245px);
 }
 .is-quick .editor-scene-bar {
   margin: 0 0 8px;

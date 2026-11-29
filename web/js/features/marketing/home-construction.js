@@ -111,7 +111,6 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
     ] },
     { lanes: () => [
       sectionLane('.mkt-featured', ['.mkt-featured__heading h2', '.mkt-featured__heading .btn']),
-      sectionLane('.mkt-featured', ['.mkt-occasion__link']),
     ] },
     { lanes: cardLanes },
     { lanes: () => [
@@ -366,7 +365,7 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
     visible: target => constructionTargetInViewport(target.getBoundingClientRect(), {
       width: view.innerWidth, height: view.innerHeight - 16, top: headerOffset() - 12,
     }),
-    group: target => target.closest('.mkt-hero__intro, .mkt-hero__artwork, .mkt-occasion__links, .template-card--home, .mkt-journey__heading, .mkt-journey__steps, .mkt-journey__showcase, .mkt-steps, .mkt-example, .footer-column, .footer-about, .mkt-hero, .mkt-section, .home-footer-faq, .footer-grid') || target.parentElement,
+    group: target => target.closest('.mkt-hero__intro, .mkt-hero__artwork, .template-card--home, .mkt-journey__heading, .mkt-journey__steps, .mkt-journey__showcase, .mkt-steps, .mkt-example, .footer-column, .footer-about, .mkt-hero, .mkt-section, .home-footer-faq, .footer-grid') || target.parentElement,
     build, idle: startIdle, pendingContent: () => awaitingCatalog,
     advance: target => {
       const rect = target.getBoundingClientRect();

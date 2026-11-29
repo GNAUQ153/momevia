@@ -13,8 +13,7 @@ export async function runHeroTemplatesBrowser(browser,base) {
       const cover=page.locator('.mkt-hero__cover'),choices=page.locator('.home-create-dialog'),create=page.locator('[data-home-create]');
       await cover.waitFor();
       assert.equal(await cover.count(),1);
-      assert.equal(await page.locator('[data-hero-playback]').count(),1);
-      assert.equal(await page.locator('[data-hero-playback]').isVisible(),false);
+      assert.equal(await page.locator('[data-hero-playback]').count(),0);
       const catalog=(await(await context.request.get(base+'/api/catalog/templates')).json()).templates;
       await page.waitForFunction(()=>globalThis.document.querySelectorAll('[data-hero-select]').length===5);
       const ids=await cover.locator('img').evaluateAll(ns=>ns.map(n=>n.dataset.heroImage));assert.equal(new Set(ids).size,5);
@@ -57,7 +56,7 @@ export async function runHeroTemplatesBrowser(browser,base) {
     await selectors.nth(1).click();
     await selectors.nth(1).and(page.locator('[aria-pressed="true"]')).waitFor();
     assert.equal(await hero.getAttribute('data-mkt-ambient-running'), null);
-    assert.equal(await hero.locator('[data-hero-playback]').isVisible(),false);
+    assert.equal(await hero.locator('[data-hero-playback]').count(),0);
 
     // CTA nổi không che hành động tạo thiệp sau demo.
     const openStep = page.locator('[data-mkt-step="open"]');
@@ -83,7 +82,7 @@ export async function runHeroTemplatesBrowser(browser,base) {
     await floating.waitFor({state:'hidden'});
   } finally { await touchContext.close(); }
   await runHeroMotionBrowser(browser,base);
-  console.log('PASS classic five-template cycle: one foreground, decoded next-card teaser behind, circular handoff, accessible playback control, correct preview/version VI/EN and zero writes.');
+  console.log('PASS classic five-template cycle: one foreground, decoded next-card teaser behind, circular handoff, keyboard focus pause and resume, correct preview/version VI/EN and zero writes.');
 }
 
 export async function runHeroMotionBrowser(browser,base) {
@@ -110,23 +109,13 @@ export async function runHeroMotionBrowser(browser,base) {
       await page.waitForFunction(id=>globalThis.document.querySelector('.mkt-hero').dataset.heroTemplate===id,ids[target]);
       assert.equal(await cover.locator('[data-active="true"]').count(),1);
     }
-    // Kiểm tra tạm dừng và tiếp tục trên desktop.
-    const playback = page.locator('[data-hero-playback]');
-    await playback.waitFor({state:'visible'});
-    assert.equal(await playback.getAttribute('data-state'),'playing');
-
-    await playback.click();
-    assert.equal(await playback.getAttribute('data-state'),'paused');
-    assert.equal(await page.locator('.mkt-hero').getAttribute('data-mkt-ambient-running'),null);
-
-    await playback.click();
-    assert.equal(await playback.getAttribute('data-state'),'playing');
-
-    // Tab từ nút điều khiển sang nút chọn mẫu phải tạm dừng.
-    await page.keyboard.press('Tab');
-    assert.equal(await playback.getAttribute('data-state'),'paused');
-    await playback.click();
-    assert.equal(await playback.getAttribute('data-state'),'playing');
+    assert.equal(await page.locator('[data-hero-playback]').count(), 0);
+    const picks = page.locator('[data-hero-select]');
+    await picks.first().press('Tab');
+    assert(await picks.nth(1).evaluate(node => node === node.ownerDocument.activeElement));
+    assert.equal(await page.locator('.mkt-hero').getAttribute('data-mkt-ambient-running'), null);
+    await picks.nth(1).blur();
+    await page.locator('.mkt-hero[data-mkt-ambient-running]').waitFor();
     const hero=await page.locator('.mkt-hero').boundingBox(),art=await page.locator('.open-me-hero__showcase').boundingBox(),intro=await page.locator('.mkt-hero__intro').boundingBox();
     assert(hero.y+hero.height-Math.max(art.y+art.height,intro.y+intro.height)<=65,'No viewport-sized blank below hero');
     await cover.click();await page.locator('.template-preview-player .gift-runtime').waitFor();

@@ -1,3 +1,5 @@
+import { isOpening3d } from './opening-3d.js';
+import { isSenderWrap } from './sender-wrap.js';
 import { validateRecipientSettings } from '../recipient-naming.js';
 import { invitationIssue } from './invitation.js';
 import { registry, STICKERS, FONT_TOKENS, BINDINGS, LIMITS } from './registry.js';
@@ -181,10 +183,12 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   preflightTree(document);
   const serialized = JSON.stringify(document);
   if (new TextEncoder().encode(serialized).length > LIMITS.documentBytes) fail('document', 'Thiết kế vượt giới hạn 256 KiB.', 'DOCUMENT_BUDGET');
-  object(document, 'document', ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive', 'soundtrack', 'personalization', 'invitation'], ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive']);
+  object(document, 'document', ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive', 'soundtrack', 'personalization', 'invitation', 'senderWrap', 'opening3d'], ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive']);
   if (own(document, 'personalization')) {
     try { validateRecipientSettings(document.personalization); } catch { fail('personalization', 'recipient.error.settings'); }
   }
+  if (own(document, 'opening3d') && !isOpening3d(document.opening3d)) fail('opening3d', 'Cấu hình mở thiệp 3D không hợp lệ.');
+  if (own(document, 'senderWrap') && !isSenderWrap(document.senderWrap)) fail('senderWrap', 'Cấu hình gói thiệp không hợp lệ.');
   if (own(document, 'soundtrack')) {
     object(document.soundtrack, 'soundtrack', ['id', 'volume'], ['id', 'volume']);
     if (!soundtrackById(document.soundtrack.id)) fail('soundtrack.id', 'Bài nhạc không thuộc thư viện đã duyệt.', 'SOUNDTRACK_NOT_ALLOWED');
@@ -341,6 +345,7 @@ export function duplicateDocument(document, { idFactory = () => globalThis.crypt
   result.entrySceneId = ids.get(result.entrySceneId);
   for (const s of result.scenes) { s.id = ids.get(s.id); s.elementIds = s.elementIds.map(id => ids.get(id)); }
   for (const e of result.elements) { e.id = ids.get(e.id); if (e.groupId) e.groupId = ids.get(e.groupId); for (const a of e.actions || []) if (a.targetSceneId) a.targetSceneId = ids.get(a.targetSceneId); }
+  if (result.opening3d && ids.has(result.opening3d.controlId)) result.opening3d.controlId = ids.get(result.opening3d.controlId);
   if (result.invitation) {
     result.invitation.dateElementId = ids.get(result.invitation.dateElementId);
     result.invitation.venueElementId = ids.get(result.invitation.venueElementId);
@@ -364,6 +369,8 @@ export function publicDocument(document) {
     ...(d.personalization ? { personalization: { version: 1, mode: d.personalization.mode, ...(d.personalization.resolved ? { resolved: true } : {}) } } : {}),
     ...(d.soundtrack ? { soundtrack: d.soundtrack } : {}),
     ...(d.invitation ? { invitation: d.invitation } : {}),
+    ...(d.senderWrap ? { senderWrap: d.senderWrap } : {}),
+    ...(d.opening3d ? { opening3d: d.opening3d } : {}),
     elements: d.elements.map(e => ({ id: e.id, ...(e.groupId ? {groupId:e.groupId} : {}), type: e.type, elementVersion: e.elementVersion, layout: e.layout, props: publicProps(e), accessibility: e.accessibility, ...(e.motions ? {motions:e.motions} : {}), ...(e.assembly ? {assembly:e.assembly} : {}), ...(e.sound ? {sound:e.sound} : {}), ...(e.actions ? { actions: e.actions } : {}), ...(e.effects ? { effects: e.effects } : {}), ...(e.artwork ? { artwork: e.artwork } : {}), ...(own(e, 'visible') ? { visible: e.visible } : {}), ...(own(e, 'opacity') ? { opacity: e.opacity } : {}) })),
     responsive: d.responsive,
   };

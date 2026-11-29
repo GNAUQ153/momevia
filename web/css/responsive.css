@@ -50,8 +50,7 @@
   }
   .mobile-nav a,
   .mobile-nav button {
-    font-size: 14px;
-    font-weight: 700;
+    font-weight: 650;
   }
   .section {
     padding-block: 75px;
@@ -432,9 +431,6 @@
   }
   .nav-links {
     gap: 12px;
-  }
-  .nav-links a {
-    font-size: 12px;
   }
   .nav-actions {
     gap: 6px;

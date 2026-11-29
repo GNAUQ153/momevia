@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectHeaderLocale } from './site-locale.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ import sharp from 'sharp';
 import jsQR from 'jsqr';
 import { chromium } from 'playwright';
 import { confirmGiftAccess } from './gift-access.mjs';
+import { clickEditorTool } from './editor-tools.mjs';
 import { predictionCard, predictionFields } from '../../web/js/shared/canvas/prediction.js';
 import { demoProfile } from '../../scripts/dev/web-demo-config.mjs';
 import { canonicalText } from '../../web/js/shared/locale.js';
@@ -60,8 +62,8 @@ export async function runPredictionBrowser(base, { account, artifactDir, oldGift
   let draftUrl, giftA, giftB;
   try {
     const login = await sender.request.post(base+'/api/auth/login', { data: account, headers: { origin: base } }); assert.equal(login.status(), 200);
-    await page.goto(base+'/explore?q='+encodeURIComponent('Tớ đoán'));
-    await page.locator('a.template-card__title[href="/template/to-doan-cau-se-chon"]').click();
+    // Mẫu hệ thống cũ vẫn mở được bằng link chi tiết.
+    await page.goto(base+'/template/to-doan-cau-se-chon');
     await page.getByRole('button', { name: 'Xem thử', exact: true }).click();
     const preview = page.locator('dialog.template-preview-dialog[open]');
     await preview.getByRole('button', { name: 'B - '+sample.optionB, exact: true }).waitFor();
@@ -90,8 +92,8 @@ export async function runPredictionBrowser(base, { account, artifactDir, oldGift
     await save(); await page.reload(); await cardField('question').waitFor();
     assert(await predictionRadio('A').isChecked());
     assert.equal(await cardField('optionA').inputValue(), 'Quán mì vừa đổi tên');
-    await action('toggle-mode').click();
-    await action('toggle-mode').click();
+    await clickEditorTool(page, 'toggle-mode');
+    await clickEditorTool(page, 'toggle-mode');
     assert(await predictionRadio('A').isChecked());
     await cardField('optionA').fill(sample.optionA);
     await cardField('optionB').fill('  Quán mì   hồi năm nhất  ');
@@ -101,17 +103,17 @@ export async function runPredictionBrowser(base, { account, artifactDir, oldGift
     assert.equal(await cardField('optionB').evaluate(node => node === globalThis.document.activeElement), true);
     await cardField('optionB').fill(sample.optionB);
     // A blocker also focuses the correct inspector field in layout mode.
-    await cardField('reason').fill(''); await action('toggle-mode').click();
+    await cardField('reason').fill(''); await clickEditorTool(page, 'toggle-mode');
     await action('publish').click();
     await page.getByRole('button', { name: 'Cần điền “Vì sao cậu đoán như vậy?”.', exact: true }).click();
     assert.equal(await cardField('reason').evaluate(node => node === globalThis.document.activeElement), true);
     await cardField('reason').fill(sample.reason);
     await page.locator('.editor-inspector [data-editor-action="close-sheet"]:visible').click();
-    await action('toggle-mode').click();
-    await page.locator('.editor-top-actions [data-locale-select]').selectOption('en');
+    await clickEditorTool(page, 'toggle-mode');
+    await selectHeaderLocale(page, 'en');
     await page.getByRole('group', { name: 'What do you think your friend will choose?', exact: true }).waitFor();
     assert.equal(await cardField('question').inputValue(), sample.question);
-    await page.locator('.editor-top-actions [data-locale-select]').selectOption('vi');
+    await selectHeaderLocale(page, 'vi');
     await save();
     const before = (await api(`/designs/designs/${draftId}`)).design;
     assert.equal(predictionCard(before.document).props.prediction, 'A');
@@ -134,8 +136,7 @@ export async function runPredictionBrowser(base, { account, artifactDir, oldGift
     await recipient.goto(giftA);
     const stage = recipient.locator('.gift-runtime-stage');
     await stage.getByRole('button', { name: 'A - '+sample.optionA, exact: true }).waitFor();
-    assert.equal(await recipient.locator('.gift-runtime-navigation button').count(), 1);
-    assert.equal(await recipient.locator('.gift-runtime-navigation').innerText(), '1. Mở quà');
+    assert.equal(await recipient.locator('.gift-runtime-navigation').count(), 0);
     await capture(recipient, 'recipient-question-390.png');
     await play(recipient, stage, 'B', 'A', { double: true });
     await capture(recipient, 'recipient-A-B-390.png');
@@ -164,11 +165,11 @@ export async function runPredictionBrowser(base, { account, artifactDir, oldGift
     await play(recipient, stage, 'B', 'B');
     await capture(recipient, 'recipient-B-B-390.png');
     // Language preference changes only system copy, preserving the played branch.
-    await recipient.locator('.recipient-preferences [data-locale-select]').selectOption('en');
+    await selectHeaderLocale(recipient, 'en');
     await stage.getByRole('button', { name: 'Play again', exact: true }).waitFor();
     assert.equal(await stage.locator('.gift-prediction-ending .gift-interaction-copy').innerText(), sample.endingB);
     assert.equal(await stage.locator('.gift-prediction-guessed').innerText(), 'Minh guessed - '+sample.optionB);
-    await recipient.locator('.recipient-preferences [data-locale-select]').selectOption('vi');
+    await selectHeaderLocale(recipient, 'vi');
     // Long copy and 320px do not overflow; use real UI input + preview.
     await page.goto(draftUrl); await cardField('question').waitFor();
     const longLabel = 'Bữa ăn sinh nhật thật dài với những người bạn cũ, rồi cùng nhau dạo quanh phố và kể chuyện năm nhất';

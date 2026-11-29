@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectLocaleFromOtherTab } from './site-locale.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { runHeroTemplatesBrowser } from './hero-templates.mjs';
@@ -106,14 +107,14 @@ export async function runHomeBrowser(base) {
           assert.equal(await cover.evaluate(node => globalThis.getComputedStyle(node).animationName), 'none');
           const cards = page.locator('#home-featured-gifts .template-card');
           await cards.first().waitFor();
-          // Chỉ hiển thị dịp có mẫu thật, nhãn có thể đọc bằng bàn phím/trình đọc màn hình.
-          const occasions = page.locator('#home-featured-gifts .mkt-occasion__link');
-          assert(await occasions.count() > 0, `${width}: occasion shortcuts are available`);
-          assert(await occasions.count() <= 6, `${width}: bounded occasion list`);
-          const occasionBox = await occasions.first().boundingBox();
-          assert(occasionBox.height >= 44, `${width}: occasion link is a touch target`);
-          assert.match(await occasions.first().getAttribute('aria-label'),
-            language === 'en' ? /Browse \d+ templates? for / : /Xem \d+ mẫu cho dịp /);
+          const arrows = page.locator('#home-featured-gifts .featured-carousel__arrow');
+          assert.equal(await arrows.count(), 2);
+          assert.equal(await page.locator('#home-featured-gifts .mkt-occasion__link').count(), 0);
+          for (const control of await arrows.all()) {
+            const box = await control.boundingBox();
+            assert(box.width >= 44 && box.height >= 44, `${width}: carousel arrow is a touch target`);
+          }
+          assert.equal(await arrows.first().getAttribute('aria-label'), language === 'en' ? 'Previous card' : 'Mẫu thiệp trước');
           const [featuredTitle, journeyTitle, howTitle, cardsTail, journeySection] = await Promise.all([
             page.locator('.mkt-featured__heading h2').boundingBox(),
             page.locator('#mkt-journey-title').boundingBox(),
@@ -131,6 +132,11 @@ export async function runHomeBrowser(base) {
             `${width}×${height} ${language} featured → journey: ${featuredToJourneyGap}px`);
           assert(journeyToHowGap >= 20 && journeyToHowGap <= 100,
             `${width}×${height} ${language} journey → how-to: ${journeyToHowGap}px`);
+          if (process.env.BROWSER_ARTIFACT_DIR && width === 390 && height === 844 && language === 'vi') {
+            await page.locator('.mkt-featured').screenshot({
+              path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'home-carousel-mobile.png'),
+            });
+          }
           const footerStep = await page.locator('footer .footer-column a').evaluateAll(items =>
             items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().top);
           assert(footerStep >= 28 && footerStep <= 44, `${width}×${height} ${language} footer link spacing: ${footerStep}px`);
@@ -264,11 +270,9 @@ export async function runHomeBrowser(base) {
           const entry = stage.locator('button[data-runtime-element], [data-runtime-element] button').first();
           await entry.tap();
           await page.waitForFunction(name => globalThis.document.querySelector('.template-preview-dialog .gift-runtime-stage')?.getAttribute('aria-label') !== name, coverName);
-          const previewLanguage = dialog.locator('[data-locale-select]');
-          await previewLanguage.selectOption(language === 'vi' ? 'en' : 'vi');
-          await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language === 'vi' ? 'en' : 'vi');
-          await previewLanguage.selectOption(language);
-          await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
+          assert.equal(await dialog.locator('[data-locale-select]').count(), 0);
+          await selectLocaleFromOtherTab(page, language === 'vi' ? 'en' : 'vi');
+          await selectLocaleFromOtherTab(page, language);
           if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `home-preview-${language}-390.png`) });
           await page.keyboard.press('Escape');
           await dialog.waitFor({ state: 'hidden' });
@@ -291,16 +295,11 @@ export async function runHomeBrowser(base) {
           assert.equal(await question.evaluate(node => node.parentElement.open), true);
           await question.press('Enter');
           assert.equal(await question.evaluate(node => node.parentElement.open), false);
-          // Người xem đi từ chip dịp trên trang chủ tới đúng bộ lọc Explore.
-          const firstOccasion = page.locator('#home-featured-gifts .mkt-occasion__link').first();
-          const occasionHref = await firstOccasion.getAttribute('href');
-          const occasionValue = new URL(occasionHref, base).searchParams.get('occasion');
-          await firstOccasion.click();
-          await page.waitForURL(new URL(occasionHref, base).href);
-          await page.locator('#occasion-filter').waitFor();
-          assert.equal(await page.locator('#occasion-filter').inputValue(), occasionValue);
+          await page.locator('.mkt-featured__heading a[href="/explore"]').click();
+          await page.waitForURL(new URL('/explore', base).href);
+          await page.locator('#template-search').waitFor();
           await page.goBack();
-          await page.locator('#home-featured-gifts .mkt-occasion__link').first().waitFor();
+          await page.locator('[data-featured-next]').waitFor();
         }
         await page.goto(base + '/#how-it-works');
         await waitForHowHeading(page);

@@ -39,7 +39,7 @@ try {
   const account = JSON.parse(fs.readFileSync(path.join(profile,'tai-khoan-demo.json'),'utf8')).sender;
   const state = JSON.parse(fs.readFileSync(path.join(profile,'trang-thai-demo.json'),'utf8'));
   await runPredictionBrowser(base, { account, artifactDir: artifacts, oldGift: state.gift, revokedGift: state.revoked, expiredGift: state.expired });
-  console.log('PASS Isolated prediction browser: full library-to-publication journey and all four branches. Temporary links are test evidence only.');
+  console.log('PASS Isolated prediction browser: full template-to-publication journey and all four branches. Temporary links are test evidence only.');
 } finally {
   if (child?.exitCode === null) {
     child.send('demo-stop', () => {});

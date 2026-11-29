@@ -1,5 +1,6 @@
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
 import assert from 'node:assert/strict';
+import { selectLocaleFromOtherTab } from './site-locale.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -210,11 +211,11 @@ export async function runCanvasResilience(base) {
     await page.locator('[data-action="start-payment"]').click(); await page.locator('.toast--error').filter({ hasText: 'Không thể kết nối' }).waitFor();
     assert.equal(contexts.length, 1); assert.equal(contexts[0].designId, paidA.id);
     createMode = 'delayed'; createGate = gate(); createStarted = gate(); createFinished = gate();
-    const modalLocale = page.locator('#modal-root [data-locale-select]');
+    assert.equal(await page.locator('#modal-root [data-locale-select]').count(), 0);
     const paymentButton = await page.locator('[data-action="start-payment"]').elementHandle();
     await page.locator('[data-action="start-payment"]').click();
     await bounded(createStarted.promise, 'localized checkout create started');
-    await modalLocale.selectOption('en');
+    await selectLocaleFromOtherTab(page, 'en');
     await page.getByRole('heading', { name: 'Buy a template license' }).waitFor();
     assert.equal(await page.locator('[data-action="start-payment"]').evaluate((node, previous) => node === previous && node.disabled, paymentButton), true);
     createGate.resolve();
@@ -222,7 +223,7 @@ export async function runCanvasResilience(base) {
     createMode = 'normal';
     await page.getByRole('heading', { name: 'Scan VietQR to pay' }).waitFor();
     const qrBeforeLanguageSwitch = await page.locator('.qr-image').getAttribute('src');
-    await modalLocale.selectOption('vi');
+    await selectLocaleFromOtherTab(page, 'vi');
     await page.getByRole('heading', { name: 'Quét VietQR để thanh toán' }).waitFor();
     assert.equal(await page.locator('.qr-image').getAttribute('src'), qrBeforeLanguageSwitch);
     assert.equal(contexts.length, 1); assert.deepEqual(contextRequests[0], contextRequests[1]); assert.equal(contextRequests[1].designId, paidA.id);

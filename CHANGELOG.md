@@ -1,3 +1,45 @@
+## Unreleased - Thông số kiểu chữ header (2026-11-29)
+
+- Điều hướng desktop dùng Be Vietnam Pro 15 px, độ đậm 500 và 600 khi đang chọn. Hàng header cao tối thiểu 72 px.
+- Nút và bộ chọn VI/EN dùng 14 px. Mục trong menu tài khoản dùng 15 px và giữ vùng chạm tối thiểu 44 px.
+
+## Unreleased - Gọn điều khiển trang chủ (2026-11-29)
+
+- Bỏ nút tắt hiệu ứng lễ và nút tạm dừng chuyển mẫu. Hiệu ứng lễ và tự chuyển tuân theo tùy chọn giảm chuyển động của thiết bị.
+
+## Unreleased - Header và dãy mẫu thiệp trang chủ (2026-11-29)
+
+- Đồng nhất cỡ chữ điều hướng, tăng độ rõ của tên và vai trò trong menu tài khoản.
+- Thay hàng nút theo dịp bằng hai mũi tên chuyển mẫu và giữ cơ chế tự chạy của dãy thiệp.
+
+## Unreleased - Dùng chung bộ đổi ngôn ngữ ở header (2026-11-29)
+
+- Một bộ chọn VI/EN cho toàn website trên desktop và điện thoại. Canvas Editor và trình xem thiệp Canvas dùng header gọn.
+- Gỡ các bộ chọn lặp trong menu, cửa sổ xem trước, trình chỉnh thiệp và hộp thoại.
+
+## Unreleased - Chỉnh cảnh mở 3D trong Canvas Editor (2026-11-29)
+
+- Chọn mô hình, bảng màu, bề mặt, góc xoay và hạt sáng ngay trong editor. Cho kéo xoay, xem thử và hoàn tác cài đặt.
+- Lưu tùy chọn cùng bản nháp và dùng lại trong link nhận. Bề mặt thiệp 3D lấy nội dung từ cảnh được mở.
+
+## Unreleased - Mở thiệp bằng Three.js (2026-11-29)
+
+- Thêm bốn mô hình mở thiệp cho 14 Originals theo dịp, sử dụng minh họa của từng mẫu trong cảnh 3D.
+- Dùng chung hiệu ứng trong bản xem trước và link nhận. Phong thư 3D dùng màu giấy, loại nắp, dấu niêm và nền do người gửi chọn.
+- Tải Three.js theo thao tác mở thiệp. Hỗ trợ giảm chuyển động và mở theo giao diện tiêu chuẩn trên thiết bị thiếu WebGL2.
+
+## Unreleased - Bàn viết thiệp dành cho Sender (2026-11-29)
+
+- Thêm ba bước Lời nhắn, Gói thiệp và Xem và gửi cho luồng tạo nhanh từ mẫu.
+- Cho xem trực tiếp phong thư, dấu niêm, chất giấy và nền. Phong thư dùng tên người nhận và lưu trong cùng bản nháp.
+- Người nhận có thể mở phong thư hoặc xem thiệp ngay. Bản xem trước dùng cùng cách trình bày với link đã gửi.
+
+## Unreleased - Thiệp minh họa Momevia Originals (2026-11-29)
+
+- Thiết kế lại 14 mẫu Giáng sinh, Sinh nhật, Tốt nghiệp và Đám cưới bằng minh họa vector riêng, gồm bìa, bản thu nhỏ, giấy mời và khung ảnh.
+- Bổ sung chuyển động lật thiệp và lời dẫn VI/EN. Giữ mã mẫu, luồng tương tác, RSVP và hồi đáp.
+- Cập nhật định nghĩa hệ thống có nội dung trùng bản cũ trong thư viện MySQL và lưu lịch sử revision.
+
 ## Unreleased — Giải conflict PR #34 (2026-11-29)
 
 - Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.

@@ -1,5 +1,5 @@
 import { icon } from "../../ui/icons.js";
-import { createLocaleControl, isMessage, setAttr, setText } from "../../core/i18n.js";
+import { isMessage, setAttr, setText } from "../../core/i18n.js";
 
 export function node(tag, attrs = {}, ...children) {
   const item = document.createElement(tag);
@@ -85,7 +85,6 @@ export function trapDialog(dialog, onClose, { signal, lifetime = new AbortContro
     return close;
   }
   try {
-    dialog.prepend(createLocaleControl());
     dialog.showModal();
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();

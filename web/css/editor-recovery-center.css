@@ -168,15 +168,11 @@
     transition: none !important;
   }
 }
-/* Công cụ ngôn ngữ luôn nằm trong dialog để có thể đổi VI/EN khi đang khôi phục. */
 .recovery-center__head-controls {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   flex-shrink: 0;
-}
-.recovery-center__head-controls .locale-control {
-  max-width: 112px;
 }
 .recovery-center__head-controls .recovery-center__button {
   white-space: nowrap;

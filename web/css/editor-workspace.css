@@ -3,13 +3,13 @@ body.is-designing:has(.editor-workspace):not(:has(.editor-inline-active)) {
   overflow: hidden;
 }
 .editor-main:not(.editor-inline-active):has(.editor-workspace) {
-  height: 100dvh;
+  height: var(--workspace-viewport, 100dvh);
   overflow: hidden;
 }
 .editor-main:not(.editor-inline-active) .editor-workspace {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: var(--workspace-viewport, 100dvh);
   max-width: none;
   min-height: 0;
   padding: 12px;
@@ -102,10 +102,6 @@ body.is-designing:has(.editor-workspace):not(:has(.editor-inline-active)) {
   grid-column: auto;
   text-align: left;
   font-size: 13px;
-}
-.editor-more-tools__panel .locale-control select {
-  width: 100%;
-  min-height: 44px;
 }
 .editor-main .editor-help-disclosure {
   margin: 8px 0;
@@ -512,7 +508,7 @@ body.is-designing:has(.editor-workspace):not(:has(.editor-inline-active)) {
   }
   .editor-main:not(.editor-inline-active) .editor-workspace.is-quick {
     height: auto;
-    min-height: 100dvh;
+    min-height: var(--workspace-viewport, 100dvh);
   }
   .editor-main .editor-workspace.is-quick .editor-grid {
     display: flex;

@@ -489,14 +489,6 @@
   gap: 6px;
   min-width: 0;
 }
-.template-preview-actions .locale-control {
-  flex: 0 0 auto;
-  margin: 0;
-}
-.template-preview-actions .locale-control select {
-  width: auto;
-  padding: 8px;
-}
 .template-preview-toolbar .btn {
   min-height: 44px;
   max-width: 100%;

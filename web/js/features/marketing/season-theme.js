@@ -1,9 +1,7 @@
 import { canonicalText } from '../../shared/locale.js';
 import { vietnamDay } from '../catalog/seasonal.js';
 
-export const seasonMotionEvent = 'momevia-season-motion';
 export const seasonDateEvent = 'momevia-season-date';
-const motionKey = 'momevia-season-motion';
 const campaigns = [
   { id: 'valentine', from: '02-12', to: '02-15' },
   { id: 'christmas', from: '11-10', to: '12-26' },
@@ -39,34 +37,17 @@ export function adventDay(date) {
   return Number(day.slice(3));
 }
 
-let storedPause;
-export function seasonPaused(view) {
-  if (storedPause === undefined) {
-    try { storedPause = view.localStorage.getItem(motionKey) === 'off'; }
-    catch { storedPause = false; }
-  }
-  return storedPause;
-}
-
-export function setSeasonPaused(view, paused) {
-  storedPause = paused;
-  try { view.localStorage.setItem(motionKey, paused ? 'off' : 'on'); } catch { /* Lưu trong phiên nếu bộ nhớ bị chặn. */ }
-  view.dispatchEvent(new view.Event(seasonMotionEvent));
-}
-
 export function watchSeasonMotion(view, callback, { signal } = {}) {
   const media = ['(prefers-reduced-motion: reduce)', '(prefers-reduced-data: reduce)'].map(query => view.matchMedia(query));
   const connection = view.navigator.connection;
   const options = { signal };
   const sync = () => callback({
     reduced: media.some(item => item.matches) || Boolean(connection?.saveData),
-    paused: seasonPaused(view),
     hidden: view.document.hidden,
   });
   for (const item of media) item.addEventListener('change', sync, options);
   connection?.addEventListener?.('change', sync, options);
   view.document.addEventListener('visibilitychange', sync, options);
-  view.addEventListener(seasonMotionEvent, sync, options);
   sync();
 }
 
@@ -83,13 +64,8 @@ export function mountSeasonTheme(doc) {
       view.dispatchEvent(new view.Event(seasonDateEvent));
     }
   }
-  view.addEventListener('storage', event => {
-    if (event.key !== motionKey && event.key !== null) return;
-    storedPause = undefined;
-    view.dispatchEvent(new view.Event(seasonMotionEvent));
-  });
-  watchSeasonMotion(view, ({ paused, reduced, hidden }) => {
-    root.dataset.festivalStill = String(paused || reduced || hidden);
+  watchSeasonMotion(view, ({ reduced, hidden }) => {
+    root.dataset.festivalStill = String(reduced || hidden);
     if (!hidden) syncDate();
   });
   view.setInterval(syncDate, 30000);

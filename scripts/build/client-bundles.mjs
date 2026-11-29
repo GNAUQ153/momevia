@@ -36,6 +36,7 @@ export async function buildClientBundles(){
  const qrLicense=['LICENSE','LICENSE.txt','LICENSE.md'].map(file=>path.join(root,'node_modules/qrcode-generator',file)).find(file=>fs.existsSync(file));
  if(qrLicense)fs.copyFileSync(qrLicense,path.join(outdir,'QRCODE_LICENSE.txt'));
  else fs.writeFileSync(path.join(outdir,'QRCODE_NOTICE.txt'),fs.readFileSync(path.join(root,'node_modules/qrcode-generator/dist/qrcode.mjs'),'utf8').split(/\r?\n/).slice(0,17).join('\n')+'\n');
+ fs.copyFileSync(path.join(root,'node_modules/three/LICENSE'),path.join(outdir,'THREE_LICENSE.txt'));
  fs.writeFileSync(path.join(outdir,'index.next.html'),html);
  fs.renameSync(path.join(outdir,'index.next.html'),path.join(outdir,'index.html'));
  const removed=pruneClientOutput(outdir,clientOutputFiles(metadata,html),previousOutputs);

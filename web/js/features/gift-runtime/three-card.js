@@ -60,8 +60,13 @@ export function mountThreeCard(host, data, signal, { observe = false, onContextL
     renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.5));
     const scene = new Scene();
     const camera = new PerspectiveCamera(34, 1, .1, 30);
-    camera.position.set(3.15, 2.73, 6.37);
-    camera.lookAt(0, .28, .05);
+    if (data.envelopeOnly) {
+      camera.position.set(.23, .28, 3.95);
+      camera.lookAt(0, .02, 0);
+    } else {
+      camera.position.set(3.15, 2.73, 6.37);
+      camera.lookAt(0, .28, .05);
+    }
     const key = new DirectionalLight(0xffebd8, 3.1);
     key.position.set(2, 4, 5);
     const fill = new DirectionalLight(0xc6d5ff, 1.25);
@@ -74,7 +79,7 @@ export function mountThreeCard(host, data, signal, { observe = false, onContextL
     const render = () => renderer.render(scene, camera);
     const pose = () => {
       art.open(progress);
-      art.root.rotation.y = angle * Math.PI / 180 + progress * .42;
+      art.root.rotation.y = angle * Math.PI / 180 + (data.envelopeOnly ? 0 : progress * .42);
       render();
     };
     function setDesign(next) {

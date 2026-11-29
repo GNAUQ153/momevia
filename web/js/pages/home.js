@@ -52,13 +52,40 @@ export function createHomeViews({ state, buttonLink, templateCard }) {
         <a class="mkt-hero__scroll" href="#how-it-works">${text("home.hero.how")} ${icon("chevron-down", 17)}</a>
       </div>
       <div class="mkt-hero__artwork open-me-hero__showcase">
-      <div class="mkt-hero__frame mkt-stage open-me-stack" data-visual data-enter-media data-mkt-tilt data-mkt-tilt-strength="0.15">
-        <div class="mkt-stage__atmosphere" aria-hidden="true"><span class="mkt-stage__orb mkt-stage__orb--first"></span><span class="mkt-stage__orb mkt-stage__orb--second"></span><span class="mkt-stage__ring"></span><span class="mkt-stage__envelope"></span></div>
-        <span class="open-me-posters__stamp" aria-hidden="true">${text('home.openMe.stamp')}</span>
-        <div class="mkt-stage__note" aria-hidden="true"><span>${text('home.hero.note.caption')}</span><strong>${text('home.hero.note.title')}</strong></div>
+      <div class="mkt-hero__frame mkt-stage open-me-stack" data-hero-envelope data-envelope-open="false" data-envelope-face="seal" data-visual data-enter-media data-mkt-tilt data-mkt-tilt-strength="0.15">
+        <div class="mkt-stage__atmosphere" aria-hidden="true"><span class="mkt-stage__orb mkt-stage__orb--first"></span><span class="mkt-stage__orb mkt-stage__orb--second"></span><span class="mkt-stage__ring"></span></div>
+        <div class="mkt-hero__envelope-visual" aria-hidden="true">
+          <div class="mkt-hero__paper">
+            <div class="mkt-hero__paper-spin">
+              <div class="mkt-hero__paper-seal">
+                <span class="mkt-stage__envelope"></span>
+                <span class="open-me-posters__stamp">${icon('heart', 22)}</span>
+              </div>
+              <div class="mkt-hero__paper-address">
+                <span class="mkt-hero__postmark">${icon('heart', 18)}</span>
+                <span class="mkt-hero__address-label">${text('common.roles.sender')}</span>
+                <strong data-envelope-sender></strong>
+                <span data-envelope-address-title></span>
+              </div>
+            </div>
+          </div>
+          <div class="mkt-hero__three" data-envelope-three></div>
+          <span class="mkt-stage__note"></span>
+          <span class="mkt-stage__reply"></span>
+        </div>
         ${renderChristmasTree()}
-        <div class="mkt-stage__cards"><button type="button" class="mkt-hero__cover" data-template-preview aria-haspopup="dialog" ${attr('aria-label','home.hero.preview')}>${heroImages(demos)}</button></div>
-        <div class="mkt-stage__reply" aria-hidden="true"><span>${text('home.hero.reply.caption')}</span><strong>${icon('heart',15)} ${text('home.hero.reply.title')}</strong></div>
+        <div class="mkt-hero__post-caption">
+          <strong class="mkt-hero__post-title" data-envelope-title>${text('home.envelope.sample', { title: { format: 'message', key: 'templates.snowglobe-countdown.title' } })}</strong>
+          <span class="mkt-hero__post-hint" data-envelope-guide>${text('home.envelope.tap')}</span>
+        </div>
+        <button type="button" class="mkt-hero__envelope-hit" data-envelope-toggle aria-expanded="false" aria-controls="hero-envelope-letter" ${attr('aria-label','home.envelope.open')}></button>
+        <button type="button" class="mkt-hero__cover" id="hero-envelope-letter" data-template-preview aria-haspopup="dialog" ${attr('aria-label','home.hero.preview')}>
+          <span class="mkt-hero__gallery" data-hero-gallery aria-hidden="true">${heroImages(demos)}</span>
+        </button>
+        <button type="button" class="mkt-hero__post-control mkt-hero__post-control--flip" data-envelope-flip ${attr('aria-label','home.envelope.flip')} ${attr('title','home.envelope.flip')}>${icon('redo', 20)}</button>
+        <button type="button" class="mkt-hero__post-control mkt-hero__post-control--previous" data-envelope-template-prev ${attr('aria-label','home.envelope.previous')}>${icon('material-chevron-left', 23)}</button>
+        <button type="button" class="mkt-hero__post-control mkt-hero__post-control--next" data-envelope-template-next ${attr('aria-label','home.envelope.next')}>${icon('material-chevron-right', 23)}</button>
+        <span class="visually-hidden" data-envelope-status role="status"></span>
       </div>
       <span class="visually-hidden" data-hero-progress aria-hidden="true"></span>
       </div>

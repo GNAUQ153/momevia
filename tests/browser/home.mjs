@@ -9,7 +9,7 @@ import { runCatalogAcceptance } from './catalog-acceptance.mjs';
 
 const screens = [[1614, 1040], [1440, 900], [1024, 768], [820, 1180], [768, 1024], [390, 844], [320, 740]];
 
-export async function runHomeBrowser(base) {
+export async function runHomeBrowser(base, { pickerCookie } = {}) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   try {
     for (const language of ['vi', 'en']) {
@@ -40,15 +40,21 @@ export async function runHomeBrowser(base) {
           assert.equal(await page.locator('footer #mkt-faq-title').count(), 0);
           const brand = await page.locator('#site-header .brand').boundingBox();
           assert(brand.height >= 44, `${width}: brand tap target`);
-          const [headingBox, primaryBox, previewBox, coverBox] = await Promise.all([
-            hero.getByRole('heading', { level: 1 }).boundingBox(), primary.boundingBox(), preview.boundingBox(), cover.boundingBox(),
+          const [headingBox, primaryBox, previewBox] = await Promise.all([
+            hero.getByRole('heading', { level: 1 }).boundingBox(), primary.boundingBox(), preview.boundingBox(),
           ]);
           assert(headingBox.y + headingBox.height <= primaryBox.y, `${width}: headline precedes actions`);
           assert(primaryBox.height >= 44 && previewBox.height >= 44 && previewBox.y + previewBox.height <= height, `${width}: both actions fit the first screen`);
-          assert(coverBox.width >= 100, `${width}: each complete thumbnail is at least 100px wide`);
+          if (width < 768) {
+            assert(primaryBox.height <= 48 && previewBox.height <= 48, `${width}: compact mobile buttons`);
+            assert(primaryBox.width + previewBox.width < width, `${width}: actions size to their labels`);
+          }
           const frame = await hero.locator('.open-me-stack').boundingBox();
-          assert(coverBox.x >= frame.x && coverBox.x + coverBox.width <= frame.x + frame.width, `${width}: featured cover stays within its frame`);
-          // Phong bì chỉ trang trí; không che thao tác xem thiệp hay nhận focus.
+          assert.equal(await cover.isVisible(), false);
+          assert.match(await cover.getAttribute('aria-label'), /.+/);
+          const envelopeToggle = hero.locator('[data-envelope-toggle]');
+          assert((await envelopeToggle.boundingBox()).height >= 44, `${width}: envelope action has a touch target`);
+          // Mô hình chỉ vẽ phong bì; nút thao tác phủ đúng vùng ảnh.
           const envelope = hero.locator('.mkt-stage__envelope');
           assert.equal(await envelope.count(), 1);
           assert.equal(await hero.locator('.mkt-stage__atmosphere').getAttribute('aria-hidden'), 'true');
@@ -61,10 +67,27 @@ export async function runHomeBrowser(base) {
           assert.match(mesh.background, /radial-gradient/);
           assert.equal(mesh.animation, 'none');
           assert.equal(mesh.pointer, 'none');
-          assert.equal(await cover.evaluate(node => node.ownerDocument.defaultView.getComputedStyle(node).transform), 'none');
+
           const showDecorativeLabels = !(width <= 520 || (width >= 768 && width <= 1100));
-          for (const selector of ['.mkt-stage__note', '.mkt-stage__reply', '.open-me-posters__stamp']) {
+          for (const selector of ['.mkt-stage__note', '.mkt-stage__reply']) {
             assert.equal(await hero.locator(selector).isVisible(), showDecorativeLabels);
+          }
+          assert(await hero.locator('.open-me-posters__stamp').isVisible(), 'Wax seal stays visible on small screens');
+          if (width === 390) {
+            assert.equal(await envelopeToggle.getAttribute('aria-expanded'), 'false');
+            assert.equal(await hero.locator('[data-envelope-three] canvas').count(), 0);
+            await envelopeToggle.press('Enter');
+            assert.equal(await envelopeToggle.getAttribute('aria-expanded'), 'true');
+            const envelopeStage = hero.locator('[data-hero-envelope]');
+            assert.equal(await envelopeStage.getAttribute('data-envelope-open'), 'true');
+            await cover.waitFor();
+            await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.querySelector('.mkt-hero__cover')).opacity === '1');
+            const letter = await cover.boundingBox();
+            const stageBox = await envelopeStage.boundingBox();
+            assert(letter.width >= 100 && letter.height >= 44);
+            assert(letter.y > stageBox.y && letter.y + letter.height < stageBox.y + stageBox.height);
+            await envelopeToggle.press('Enter');
+            assert.equal(await envelopeToggle.getAttribute('aria-expanded'), 'false');
           }
           assert.equal(await hero.locator('[data-hero-image][data-active="true"]').count(),1,'Exactly one featured sample');
           assert.equal(await hero.locator('[data-hero-image]').count(),5,'Five distinct sample layers');
@@ -268,8 +291,9 @@ export async function runHomeBrowser(base) {
           assert(new URL(await image.getAttribute('src'),base).pathname.includes(firstTemplateId), 'Cover source and visible template identity agree');
           assert(!requests.some(request => request.url().includes('/gift-runtime/index.js')), 'Guest landing leaves the player unloaded');
           const dialog = page.locator('.template-preview-dialog');
-          await cover.focus();
-          await page.keyboard.press('Enter');
+          await hero.locator('[data-envelope-toggle]').tap();
+          await cover.waitFor();
+          await cover.press('Enter');
           await dialog.waitFor({ state: 'visible' });
           const useTemplate = dialog.locator('[data-template-use]');
           await useTemplate.waitFor({ state: 'visible' });
@@ -380,6 +404,8 @@ export async function runHomeBrowser(base) {
     await runFeaturedCarousel(browser,base);
     await runCatalogCardMotion(browser, base);
     await runCatalogAcceptance(browser, base);
+    await verifyCreatorShowcase(browser, base);
+    await verifyExploreMenuAndPicker(browser, base, pickerCookie);
     console.log('PASS Browser home VI/EN: seven viewports, compact section gaps, first-screen actions, preview, Escape and focus, Back and how-it-works, reduced motion.');
   } finally { await browser.close(); }
 }
@@ -389,7 +415,7 @@ function headerSnapshot(page) {
     const view = header.ownerDocument.defaultView;
     const style = view.getComputedStyle(header);
     const nav = header.querySelector('.nav-inner');
-    const current = header.querySelector('.nav-links a.is-active');
+    const current = header.querySelector('.nav-links .is-active');
     const underline = view.getComputedStyle(current, '::after');
     return {
       height: header.offsetHeight,
@@ -403,6 +429,102 @@ function headerSnapshot(page) {
       links: [...header.querySelectorAll('.nav-links a')].map(link => link.getAttribute('href')),
     };
   });
+}
+
+async function verifyCreatorShowcase(browser, base) {
+  for (const [language, width] of [['vi', 1440], ['en', 390]]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+    try {
+      await context.addInitScript(locale => localStorage.setItem('momevia-locale', locale), language);
+      const page = await context.newPage();
+      await page.goto(base + '/creator');
+      const demo = page.locator('[data-creator-showcase]');
+      await demo.waitFor();
+      const design = demo.locator('input[value="design"]');
+      const receive = demo.locator('input[value="receive"]');
+      const layers = demo.locator('.creator-showcase__inspector');
+      const image = demo.locator('img');
+      await image.evaluate(node => node.decode());
+      assert.equal(await design.isChecked(), true);
+      assert.equal(await layers.isVisible(), true);
+      assert.match(await image.getAttribute('src'), language === 'en' ? /\/en\/birthday-radiance/ : /basic-templates\/birthday-radiance/);
+      assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width);
+      await design.press('ArrowRight');
+      assert.equal(await receive.isChecked(), true);
+      assert.equal(await layers.isVisible(), false);
+      await receive.press('ArrowLeft');
+      assert.equal(await design.isChecked(), true);
+      assert.equal(await layers.isVisible(), true);
+      await demo.locator('.creator-showcase__link').click();
+      await page.waitForURL('**/template/birthday-radiance?preview=1');
+      const player = page.locator('.template-preview-dialog .gift-runtime');
+      await player.waitFor({ timeout: 15000 });
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+async function verifyExploreMenuAndPicker(browser, base, pickerCookie) {
+  for (const [language, width] of [['vi', 1440], ['en', 390]]) {
+    const mobile = width < 1151;
+    const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: mobile, reducedMotion: 'reduce' });
+    try {
+      await context.addInitScript(locale => localStorage.setItem('momevia-locale', locale), language);
+      const page = await context.newPage();
+      await page.goto(base, { waitUntil: 'domcontentloaded' });
+      if (mobile) await page.locator('[data-action="toggle-menu"]').tap();
+      const toggle = page.locator(mobile ? '.mobile-nav [data-explore-toggle]' : '.nav-links [data-explore-toggle]');
+      const panel = page.locator(mobile ? '#explore-nav-mobile' : '#explore-nav-desktop');
+      await toggle.press('Enter');
+      await panel.waitFor();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+      assert.equal(await panel.locator('a').first().evaluate(link => globalThis.document.activeElement === link), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      assert.equal(await toggle.evaluate(button => globalThis.document.activeElement === button), true);
+      const label = toggle.locator('span');
+      const occasion = panel.locator('a[href*="occasion="]').first();
+      if (mobile) {
+        await label.tap();
+      } else {
+        await label.hover();
+        await panel.waitFor();
+        assert.equal((await panel.boundingBox()).width, width);
+        // Di từ chữ xuống menu qua khoảng trống của header.
+        const box = await toggle.boundingBox();
+        const menu = await panel.boundingBox();
+        assert(box && menu);
+        await page.mouse.move(box.x + box.width / 2, menu.y + 12, { steps: 12 });
+        await occasion.hover();
+        assert.equal(await panel.isVisible(), true);
+        await page.mouse.move(5, 875);
+        await panel.waitFor({ state: 'hidden' });
+        await label.hover();
+        await panel.waitFor();
+      }
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+      assert.equal(new URL(page.url()).pathname, '/');
+      await occasion.click();
+      await page.waitForURL('**/explore?occasion=*');
+      await page.waitForFunction(() => globalThis.document.querySelector('#occasion-filter')?.value === 'Sinh nhật');
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+
+      if (!pickerCookie) continue;
+      await context.addCookies([pickerCookie]);
+      await page.goto(base + '/design/new', { waitUntil: 'domcontentloaded' });
+      const picker = page.locator('.editor-start');
+      await picker.waitFor();
+      const cards = picker.locator('.editor-start-card');
+      assert.deepEqual(await cards.evaluateAll(nodes => nodes.slice(0, 3).map(node => node.dataset.preset)), ['blank', 'envelope-basic', 'celebration']);
+      assert.match(await picker.locator('h1').textContent(), language === 'vi' ? /Tự thiết kế/ : /Design your own/);
+      assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width);
+      await picker.locator('.editor-start__browse').click();
+      await page.waitForURL('**/explore');
+    } finally {
+      await context.close();
+    }
+  }
 }
 
 function waitForHowHeading(page) {

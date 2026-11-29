@@ -943,19 +943,36 @@ export function mountDesigner(
       node(
         "section",
         { class: "editor-start" },
-        node("h1", {}, message("editor.start.title")),
+        node("header", { class: "editor-start__heading" },
+          node("h1", {}, message("editor.start.title")),
+          node("p", {}, message("editor.start.intro")),
+        ),
         node(
           "div",
           { class: "editor-start-options" },
           ...starterPresets(captureTranslator()).map(({ id, labelKey, label }) => {
-            const doc = sampleBindings(createDocument({ presetId: id }));
-            const scene = doc.scenes.find(scene => scene.id === doc.entrySceneId);
             const card = button("", starterActions[id] || 'create-library-preset', { class: "editor-start-card", "data-preset": id });
-            card.append(sceneThumbnail(doc, scene, { width: 104 }), node("span", {}, labelKey ? message(labelKey) : label));
+            const art = node("span", { class: "editor-start-card__art", "aria-hidden": "true" });
+            if (Object.hasOwn(starterActions, id)) {
+              art.append(node("span", { class: "editor-start-card__object" }), node("span", { class: "editor-start-card__accent" }));
+            } else {
+              const doc = sampleBindings(createDocument({ presetId: id }));
+              const scene = doc.scenes.find(scene => scene.id === doc.entrySceneId);
+              art.append(sceneThumbnail(doc, scene, { width: 104 }));
+            }
+            const arrow = node("span", { class: "editor-start-card__arrow", "aria-hidden": "true" });
+            arrow.innerHTML = icon("arrow", 17);
+            card.append(art, node("span", { class: "editor-start-card__copy" },
+              node("strong", {}, labelKey ? message(labelKey) : label),
+              node("span", {}, message(Object.hasOwn(starterActions, id) ? "editor.start." + id : "editor.start.library")),
+            ), arrow);
             return card;
           }),
         ),
-        button(message("editor.start.back"), "studio"),
+        node("div", { class: "editor-start__actions" },
+          button(message("editor.start.back"), "studio"),
+          node("a", { class: "editor-start__browse", href: "/explore", "data-link": "" }, message("editor.start.browse")),
+        ),
         node("div", { class: "editor-error", role: "alert", hidden: true }),
       ),
     );

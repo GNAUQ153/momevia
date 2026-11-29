@@ -11,7 +11,8 @@ export async function runHeroTemplatesBrowser(browser,base) {
       page.on('request',r=>{if(r.url().includes('/api/')&&!['GET','HEAD'].includes(r.method()))writes.push(r.url());});
       await page.goto(base);
       const cover=page.locator('.mkt-hero__cover'),choices=page.locator('.home-create-dialog'),create=page.locator('[data-home-create]');
-      await cover.waitFor();
+      await cover.waitFor({ state: 'attached' });
+      assert.equal(await cover.isVisible(), false);
       assert.equal(await cover.count(),1);
       assert.equal(await page.locator('[data-hero-playback]').count(),0);
       const catalog=(await(await context.request.get(base+'/api/catalog/templates')).json()).templates;
@@ -26,8 +27,9 @@ export async function runHeroTemplatesBrowser(browser,base) {
       assert(ids.every(id => catalog.some(template => template.id === id)), 'Each sample comes from the live Catalog');
       const activeId = await cover.locator('[data-active="true"]').getAttribute('data-hero-image');
       const template = catalog.find(item => item.id === activeId);
-      await cover.focus();
-      await page.keyboard.press('Enter');
+      await page.locator('[data-envelope-toggle]').press('Enter');
+      await cover.waitFor();
+      await cover.press('Enter');
       const dialog = page.locator('.template-preview-dialog');
       await dialog.waitFor({ state: 'visible' });
       await dialog.locator('.gift-runtime').waitFor();
@@ -90,7 +92,8 @@ export async function runHeroMotionBrowser(browser,base) {
   const context=await browser.newContext({viewport:{width:1440,height:1100},reducedMotion:'no-preference'});
   try {
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
-    const cover=page.locator('.mkt-hero__cover');await cover.waitFor();
+    const cover=page.locator('.mkt-hero__cover'), envelope=page.locator('[data-envelope-toggle]');
+    await envelope.waitFor();
     await waitForHomeConstruction(page);
     const mesh = page.locator('.mkt-stage__atmosphere');
     const meshStyle = () => mesh.evaluate(node => {
@@ -112,14 +115,15 @@ export async function runHeroMotionBrowser(browser,base) {
     }
     assert.equal(await page.locator('[data-hero-playback]').count(), 0);
     assert.equal(await page.locator('[data-hero-select]').count(), 0);
-    await cover.press('Shift+Tab');
+    await envelope.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    assert(await cover.evaluate(node => node.matches(':focus-visible')));
+    assert(await envelope.evaluate(node => node.matches(':focus-visible')));
     assert.equal(await page.locator('.mkt-hero').getAttribute('data-mkt-ambient-running'), null);
-    await cover.blur();
+    await envelope.blur();
     await page.locator('.mkt-hero[data-mkt-ambient-running]').waitFor();
     const hero=await page.locator('.mkt-hero').boundingBox(),art=await page.locator('.open-me-hero__showcase').boundingBox(),intro=await page.locator('.mkt-hero__intro').boundingBox();
     assert(hero.y+hero.height-Math.max(art.y+art.height,intro.y+intro.height)<=65,'No viewport-sized blank below hero');
+    await envelope.click();
     await cover.click();await page.locator('.template-preview-player .gift-runtime').waitFor();
     assert.equal(await page.locator('.mkt-hero').getAttribute('data-mkt-ambient-running'),null);
     assert.equal((await meshStyle()).state, 'paused');

@@ -3,7 +3,7 @@ import { createInertLock } from './inert-lock.js';
 // Giữ hành vi liên kết gốc nếu người dùng mở tab mới hoặc dùng phím bổ trợ.
 export function skipToMain(event, main) {
   if (!main?.isConnected || main.inert || event.defaultPrevented || event.button !== 0 ||
-      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+    event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
   event.preventDefault();
   main.focus({ preventScroll: true });
   main.scrollIntoView({ block: 'start', behavior: 'instant' });

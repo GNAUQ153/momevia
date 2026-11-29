@@ -10,12 +10,15 @@ export function heroImages(templates, active = 0) {
 }
 
 // Đồng bộ chuyển mẫu, mẫu kế tiếp và các chi tiết chuyển động trên cùng một đồng hồ.
-export function mountHeroTemplates(host, initialTemplates) {
+export function mountHeroTemplates(host, initialTemplates, { onTemplateChange } = {}) {
   const root = host.querySelector('.mkt-hero');
   const cover = root.querySelector('.mkt-hero__cover');
+  const gallery = cover.querySelector('[data-hero-gallery]');
   const clock = root.querySelector('[data-hero-progress]');
+  const previous = root.querySelector('[data-envelope-template-prev]');
+  const nextButton = root.querySelector('[data-envelope-template-next]');
   let templates = initialTemplates;
-  let images = [...cover.querySelectorAll('[data-hero-image]')];
+  let images = [...gallery.querySelectorAll('[data-hero-image]')];
   const notes = [...root.querySelectorAll('.mkt-stage__note, .mkt-stage__reply')];
   const dialog = root.querySelector('.template-preview-dialog');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,8 +47,8 @@ export function mountHeroTemplates(host, initialTemplates) {
   function updateTemplates(next) {
     if (!next?.length) return;
     ++generation; resetProgress(); templates = next; index = Math.min(index, next.length - 1);
-    cover.innerHTML = heroImages(templates, index);
-    images = [...cover.querySelectorAll('[data-hero-image]')];
+    gallery.innerHTML = heroImages(templates, index);
+    images = [...gallery.querySelectorAll('[data-hero-image]')];
     ensureImage(index); update(); schedule();
   }
 
@@ -105,7 +108,7 @@ export function mountHeroTemplates(host, initialTemplates) {
     return !lifetime.signal.aborted &&
       !reduce.matches &&
       !dataPaused && !document.hidden && visible && !dialog.open &&
-      !root.querySelector('[data-template-preview]:focus-visible') &&
+      !root.querySelector('[data-hero-envelope] :focus-visible, [data-envelope-engaged], [data-envelope-face="sender"], [data-envelope-open="true"]') &&
       templates.length > 1 &&
       fullMotion.matches &&
       !host.hasAttribute('data-home-construction-running');
@@ -159,20 +162,24 @@ export function mountHeroTemplates(host, initialTemplates) {
 
   function update() {
     root.dataset.heroTemplate = templates[index].id;
+    const singleTemplate = templates.length < 2;
+    previous.hidden = nextButton.hidden = singleTemplate;
+    onTemplateChange?.(templates[index], templates[(index - 1 + templates.length) % templates.length], templates[(index + 1) % templates.length]);
     images.forEach((image, position) => { image.dataset.active = String(position === index); });
     for (const trigger of root.querySelectorAll('[data-template-preview]'))
       setAttr(trigger, 'aria-label', message('home.hero.openTemplate', { title: templateValue(templates[index], 'title') }));
   }
 
-  async function advance() {
-    const next = (index + 1) % templates.length;
+  async function advance(next = (index + 1) % templates.length, manual = false) {
+    if (next === index || lifetime.signal.aborted) return;
     if (peek) peek.currentTime = duration;
     noteMotions.forEach(motion => { motion.currentTime = duration; });
     progress?.pause(); peek?.pause(); noteMotions.forEach(motion => motion.pause());
     const request = ++generation;
     try {
-      await ensureImage(next).decode();
-      if (request !== generation || !canRotate()) return;
+      const image = ensureImage(next);
+      if (!manual) await image.decode();
+      if (request !== generation || lifetime.signal.aborted || (!manual && !canRotate())) return;
       const held = clearPeek(images[next] === peekImage);
       resetProgress(true);
       images.forEach((image, position) => image.toggleAttribute('data-exiting', position === index));
@@ -185,6 +192,9 @@ export function mountHeroTemplates(host, initialTemplates) {
   root.addEventListener('focusin', schedule, options);
   root.addEventListener('focusout', () => queueMicrotask(schedule), options);
 
+  previous.addEventListener('click', () => advance((index - 1 + templates.length) % templates.length, true), options);
+  nextButton.addEventListener('click', () => advance((index + 1) % templates.length, true), options);
+  root.addEventListener('hero-envelope:state', schedule, options);
   root.addEventListener('click', event => {
     if (event.target.closest('[data-template-preview]')) schedule();
   }, options);
@@ -206,7 +216,7 @@ export function mountHeroTemplates(host, initialTemplates) {
     visible = entries[0].isIntersecting;
     schedule();
   });
-  observer.observe(cover);
+  observer.observe(cover.closest('[data-hero-envelope]'));
   ensureImage(index);
   update();
   schedule();

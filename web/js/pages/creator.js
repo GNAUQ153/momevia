@@ -27,6 +27,47 @@ function creatorJourney(creator) {
   </nav>`;
 }
 
+function creatorShowcase() {
+  const tools = [
+    ['pencil', 'creator.preview.textLayer'],
+    ['image', 'creator.preview.imageLayer'],
+    ['sparkles', 'creator.preview.motionLayer'],
+  ];
+  return `<section class="creator-showcase" data-creator-showcase aria-labelledby="creator-preview-title">
+    <div class="creator-showcase__window">
+      <div class="creator-showcase__bar">
+        <h2 id="creator-preview-title">${icon('layers', 19)} ${text('creator.preview.title')}</h2>
+        <fieldset class="creator-showcase__modes">
+          <legend class="visually-hidden">${text('creator.preview.mode')}</legend>
+          <label class="creator-showcase__mode">
+            <input class="visually-hidden" type="radio" name="creator-preview-mode" value="design" checked>
+            ${icon('pencil', 16)} ${text('creator.preview.design')}
+          </label>
+          <label class="creator-showcase__mode">
+            <input class="visually-hidden" type="radio" name="creator-preview-mode" value="receive">
+            ${icon('gift', 16)} ${text('creator.preview.receive')}
+          </label>
+        </fieldset>
+      </div>
+      <div class="creator-showcase__body">
+        <div class="creator-showcase__stage">
+          <div class="creator-showcase__card">
+            <span class="creator-showcase__outline" aria-hidden="true"></span>
+            <img ${attr('src', 'creator.preview.cover')} ${attr('alt', 'creator.preview.alt')} width="390" height="844" fetchpriority="high" />
+          </div>
+        </div>
+        <div class="creator-showcase__inspector">
+          <h3>${text('creator.preview.layers')}</h3>
+          <ul role="list">${tools.map(([symbol, label]) => `<li>${icon(symbol, 17)} <span>${text(label)}</span></li>`).join('')}</ul>
+        </div>
+      </div>
+      <div class="creator-showcase__footer">
+        <a class="creator-showcase__link" href="/template/birthday-radiance?preview=1" data-link>${icon('play', 16)} ${text('creator.preview.action')}</a>
+      </div>
+    </div>
+  </section>`;
+}
+
 function creatorTemplateCard(template) {
   const status = templateStatus(template);
   return `<article class="my-gift creator-template">
@@ -101,15 +142,7 @@ export function createCreatorViews({ state }) {
           ${!creator ? `<p class="creator-hero__access">${text(state.user ? 'creator.access.requestRole' : 'creator.access.login')}</p>` : ''}
           <div class="creator-perks"><span>${icon('check-circle', 16)} ${text('creator.perks.free')}</span><span>${icon('check-circle', 16)} ${text('creator.perks.review')}</span><span>${icon('check-circle', 16)} ${text('creator.perks.management')}</span></div>
         </div>
-        <div class="creator-showcase"><span class="creator-showcase__spark" aria-hidden="true">${icon('sparkles', 36)}</span>
-          <div class="creator-showcase__window"><div class="creator-showcase__bar"><span>${icon('gift', 18)} ${text('creator.preview.title')}</span><span>${icon('heart', 16)}</span></div>
-            <div class="creator-showcase__stage"><img ${attr('src', 'creator.preview.cover')} ${attr('alt', 'creator.preview.alt')} width="390" height="844" fetchpriority="high" />
-              <div class="creator-showcase__tools" aria-hidden="true">${icon('pencil', 18)}${icon('image', 18)}${icon('music', 18)}${icon('sparkles', 18)}</div>
-            </div>
-            <a class="creator-showcase__link" href="/template/birthday-radiance" data-link>${icon('play', 16)} ${text('creator.preview.action')}</a>
-          </div>
-          <span class="creator-showcase__note">${icon('heart', 18)} ${text('creator.preview.note')}</span>
-        </div>
+        ${creatorShowcase()}
       </div></section>
       <div class="container creator-journey-wrap">${creatorJourney(creator)}</div>
       ${feedback.length ? `<div class="container role-workspace__review-wrap"><section class="role-workspace__review-notice" role="status" aria-labelledby="creator-review-notice-title" data-creator-review-notice>

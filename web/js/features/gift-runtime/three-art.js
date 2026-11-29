@@ -1,7 +1,7 @@
 import {
   BoxGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, SphereGeometry,
-  SRGBColorSpace, TorusGeometry,
+  RepeatWrapping, SRGBColorSpace, TorusGeometry,
 } from 'three';
 
 // Bốn bộ hình khối được dựng riêng cho Originals. Bìa lấy nét in từ tài liệu đang mở.
@@ -77,8 +77,81 @@ function stockTexture(illustration, paper) {
   return texture;
 }
 
-export function buildThreeArt({ kind, wrap, illustration, settings }) {
-  const colors = wrap ? wrapPaper[wrap.paper] : customPalettes[settings?.palette] || palettes[kind];
+function paperGrain() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const ink = canvas.getContext('2d');
+  if (!ink) return null;
+  const grain = ink.createImageData(96, 96);
+  let seed = 42;
+  for (let index = 0; index < grain.data.length; index += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const tint = 185 + (seed >>> 26);
+    grain.data.set([tint, tint, tint, 255], index);
+  }
+  ink.putImageData(grain, 0, 0);
+  const texture = new CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  return texture;
+}
+
+// In tên người gửi lên mặt giấy đối diện dấu niêm để chữ xoay cùng phong bì.
+function senderTexture({ label, sender, title }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = 612;
+  const ink = canvas.getContext('2d');
+  if (!ink) return null;
+
+  ink.fillStyle = '#fff8ed';
+  ink.fillRect(58, 178, 844, 330);
+  ink.strokeStyle = '#c0a68e';
+  ink.lineWidth = 2;
+  ink.strokeRect(71, 191, 818, 304);
+  ink.fillStyle = '#5a4659';
+  ink.font = '600 33px "Be Vietnam Pro", sans-serif';
+  ink.fillText(label, 105, 276, 700);
+  ink.fillStyle = '#28213a';
+  ink.font = 'bold 65px Georgia, serif';
+  ink.fillText(sender, 105, 366, 740);
+  ink.beginPath();
+  ink.moveTo(107, 398);
+  ink.lineTo(850, 398);
+  ink.stroke();
+  ink.fillStyle = '#5a4659';
+  ink.font = '500 33px "Be Vietnam Pro", sans-serif';
+  ink.fillText(title, 105, 454, 737);
+
+  ink.save();
+  ink.translate(816, 105);
+  ink.rotate(.11);
+  ink.fillStyle = '#f8e1cb';
+  ink.fillRect(-63, -48, 126, 96);
+  ink.strokeStyle = '#8f4a5e';
+  ink.strokeRect(-53, -38, 106, 76);
+  ink.beginPath();
+  ink.moveTo(0, -24);
+  ink.lineTo(7, -7);
+  ink.lineTo(24, 0);
+  ink.lineTo(7, 7);
+  ink.lineTo(0, 24);
+  ink.lineTo(-7, 7);
+  ink.lineTo(-24, 0);
+  ink.lineTo(-7, -7);
+  ink.closePath();
+  ink.fillStyle = '#8f4a5e';
+  ink.fill();
+  ink.restore();
+
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+export function buildThreeArt({ kind, wrap, illustration, settings, envelopeOnly = false, envelopeStyle, address }) {
+  const colors = envelopeOnly
+    ? { base: '#2b5549', lid: '#3a6758', fold: '#315c4e', wax: '#a44367', accent: '#dcb581', paper: '#fff8ed', ...envelopeStyle }
+    : wrap ? wrapPaper[wrap.paper] : customPalettes[settings?.palette] || palettes[kind];
   const finish = finishes[settings?.finish] || [0, .7];
   const root = new Group(), lid = new Group(), art = new Group();
   const objects = new Set();
@@ -90,6 +163,16 @@ export function buildThreeArt({ kind, wrap, illustration, settings }) {
   const top = material(colors.lid, ...finish);
   const foil = material(colors.accent, .34, .38);
   const ivory = material('#FFEDD5');
+  const grain = envelopeOnly && paperGrain();
+  const lowerFold = envelopeOnly ? material(colors.fold) : top;
+  if (grain) {
+    remember(grain);
+    for (const paper of [base, top, lowerFold]) {
+      paper.map = grain;
+      paper.bumpMap = grain;
+      paper.bumpScale = .013;
+    }
+  }
   const mesh = (geometry, look, parent, x = 0, y = 0, z = 0) => {
     const object = new Mesh(remember(geometry), look);
     object.position.set(x, y, z);
@@ -114,6 +197,7 @@ export function buildThreeArt({ kind, wrap, illustration, settings }) {
   };
 
   let pose;
+  let heroSeal;
   if (kind === 'christmas') {
     block(2.05, .88, 1.45, base, root, 0, -.25);
     block(.27, .9, 1.46, foil, root, 0, -.25);
@@ -161,8 +245,14 @@ export function buildThreeArt({ kind, wrap, illustration, settings }) {
   } else {
     const envelope = wrap?.envelope ?? 'folio';
     block(2.12, 1.36, .17, base, root, 0, -.12);
-    cut([[-1.06, -.8], [1.06, -.8], [0, -.06]], top, root, .10);
-    cut([[-1.06, -.8], [-1.06, .55], [0, -.06]], ivory, root, .107);
+    const addressInk = envelopeOnly && address && senderTexture(address);
+    if (addressInk) {
+      const print = remember(new MeshBasicMaterial({ map: remember(addressInk), transparent: true, depthWrite: false }));
+      const back = mesh(new PlaneGeometry(2.12, 1.36), print, root, 0, -.12, -.088);
+      back.rotation.y = Math.PI;
+    }
+    cut([[-1.06, -.8], [1.06, -.8], [0, -.06]], lowerFold, root, .10);
+    cut([[-1.06, -.8], [-1.06, .55], [0, -.06]], envelopeOnly ? base : ivory, root, .107);
     cut([[1.06, -.8], [1.06, .55], [0, -.06]], base, root, .111);
     const flap = {
       letter: [[-1.06, 0], [1.06, 0], [0, -.77]],
@@ -170,22 +260,50 @@ export function buildThreeArt({ kind, wrap, illustration, settings }) {
       pocket: [[-1.06, 0], [1.06, 0], [.9, -.24], [.61, -.52], [.29, -.68], [0, -.74], [-.29, -.68], [-.61, -.52], [-.9, -.24]],
     }[envelope];
     lid.position.set(0, .55, .128);
-    cut(flap, top, lid, 0);
+    if (envelopeOnly) {
+      const outline = new Shape();
+      outline.moveTo(-1.06, 0);
+      outline.lineTo(1.06, 0);
+      if (envelopeStyle?.shape === 'round') {
+        outline.bezierCurveTo(.93, -.43, .43, -.68, 0, -.68);
+        outline.bezierCurveTo(-.43, -.68, -.93, -.43, -1.06, 0);
+      } else {
+        outline.quadraticCurveTo(.96, -.18, .72, -.36);
+        outline.lineTo(.16, -.68);
+        outline.quadraticCurveTo(0, -.80, -.16, -.68);
+        outline.lineTo(-.72, -.36);
+        outline.quadraticCurveTo(-.96, -.18, -1.06, 0);
+      }
+      mesh(new ShapeGeometry(outline), top, lid);
+    } else cut(flap, top, lid, 0);
     if (wrap?.seal === 'ribbon') {
       const ribbon = block(2.12, .15, .068, foil, lid, 0, -.62, .04);
       ribbon.rotation.z = .09;
     } else if (wrap?.seal !== 'none') {
-      const wax = disc(.20, .065, foil, lid, 0, -.68, .05);
+      const waxLook = envelopeOnly ? material(colors.wax, .08, .56) : foil;
+      const waxMark = envelopeOnly ? material('#dfa3b6', .12, .54) : ivory;
+      const seal = envelopeOnly ? new Group() : lid;
+      if (envelopeOnly) {
+        heroSeal = seal;
+        lid.add(seal);
+      }
+      const wax = disc(.20, .065, waxLook, seal, 0, -.68, .05);
       wax.rotation.x = Math.PI / 2;
-      mesh(new TorusGeometry(.126, .013, 8, 32), ivory, lid, 0, -.68, .087);
-      oval([0, -.68, .095], [.04, .048, .012], ivory, lid);
+      if (envelopeOnly) mesh(new TorusGeometry(.145, .009, 8, 32), waxMark, seal, 0, -.68, .086);
+      else mesh(new TorusGeometry(.126, .013, 8, 32), waxMark, seal, 0, -.68, .087);
+      if (envelopeOnly) {
+        const heart = new Shape();
+        heart.moveTo(0, -.066);
+        heart.bezierCurveTo(-.15, .04, -.047, .104, 0, .049);
+        heart.bezierCurveTo(.047, .104, .15, .04, 0, -.066);
+        mesh(new ShapeGeometry(heart), waxMark, seal, 0, -.681, .089);
+      } else oval([0, -.68, .095], [.04, .048, .012], waxMark, lid);
     }
     pose = { lid: [0, 0, 0], flap: -2.25, art: [0, .37, .57], rise: 1.21 };
   }
-
   root.add(lid, art);
-  block(1.28, 1.42, .055, sheet, art);
-  const texture = stockTexture(illustration, colors.paper);
+  if (!envelopeOnly) block(1.28, 1.42, .055, sheet, art);
+  const texture = envelopeOnly ? null : stockTexture(illustration, colors.paper);
   if (texture) {
     remember(texture);
     const print = remember(new MeshBasicMaterial({ map: texture }));
@@ -194,7 +312,6 @@ export function buildThreeArt({ kind, wrap, illustration, settings }) {
   art.scale.setScalar(.04);
   art.visible = false;
   art.position.set(...pose.art);
-
   const sparkles = [];
   for (let index = 0; settings?.sparkles !== false && index < 14; index++) {
     const star = mesh(new IcosahedronGeometry(index % 3 === 0 ? .044 : .025), index % 3 === 0 ? ivory : foil, root);
@@ -205,10 +322,11 @@ export function buildThreeArt({ kind, wrap, illustration, settings }) {
   function open(progress) {
     const reveal = Math.max(0, (progress - .22) / .78);
     const eased = 1 - (1 - progress) ** 3;
+    if (heroSeal) heroSeal.visible = progress < .26;
     const appear = 1 - (1 - reveal) ** 3;
     lid.position.set(...pose.lid.map((distance, axis) => lidStart.getComponent(axis) + distance * eased));
     lid.rotation.set((pose.flap || 0) * eased, (pose.fold || 0) * eased, (pose.tilt || 0) * eased);
-    art.visible = reveal > 0;
+    art.visible = !envelopeOnly && reveal > 0;
     art.position.y = pose.art[1] - .57 + (pose.rise - .54) * appear;
     art.position.z = pose.art[2];
     art.scale.setScalar(.12 + .96 * appear);

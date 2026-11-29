@@ -82,8 +82,10 @@ function sync(form) {
   const data = values(controls);
   const busy = form.getAttribute('aria-busy') === 'true';
   const rules = form.querySelector('#auth-password-rules');
-  const validRules = { length: data.password.length >= 8,
-    letter: /[A-Z]/.test(data.password), number: /[0-9]/.test(data.password) };
+  const validRules = {
+    length: data.password.length >= 8,
+    letter: /[A-Z]/.test(data.password), number: /[0-9]/.test(data.password)
+  };
   rules.dataset.active = String(Boolean(data.password) || form.dataset.authAttempted === 'true');
   for (const rule of rules.querySelectorAll('[data-password-rule]')) {
     const met = validRules[rule.dataset.passwordRule];

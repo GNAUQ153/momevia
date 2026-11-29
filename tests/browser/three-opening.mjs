@@ -124,8 +124,65 @@ export async function runThreeOpeningBrowser(base) {
     await fallback.locator('[data-runtime-element="to-discover"]').waitFor();
     assert.equal(await fallback.locator('canvas[data-three-card]').count(), 0);
     assert.deepEqual(errors, []);
+    await Promise.all([page.close(), still.close(), fallback.close()]);
+    await verifyHeroEnvelope(browser, base);
   } finally {
     await browser.close();
   }
-  console.log('PASS Three.js: four models, lazy loading, public wrapping, motion toggle and WebGL fallback.');
+  console.log('PASS Three.js: hero envelope, four recipient models, lazy loading, public wrapping, motion preferences and WebGL fallback.');
+}
+
+async function verifyHeroEnvelope(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 950 }, reducedMotion: 'no-preference' });
+  try {
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    const stage = page.locator('[data-hero-envelope]');
+    const toggle = stage.locator('[data-envelope-toggle]');
+    const canvas = stage.locator('[data-envelope-three] canvas');
+    await canvas.waitFor({ timeout: 12000 });
+    assert.equal(await stage.getAttribute('data-envelope-renderer'), 'three');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    const flip = stage.locator('[data-envelope-flip]');
+    await flip.press('Enter');
+    await page.waitForFunction(() => globalThis.document.querySelector('[data-hero-envelope]').dataset.envelopeFace === 'sender');
+    assert.equal(await canvas.getAttribute('data-angle'), '180');
+    assert.equal(await stage.locator('[data-envelope-sender]').textContent(), 'Từ An');
+    const drag = await toggle.boundingBox();
+    assert(drag);
+    await page.mouse.move(drag.x + 12, drag.y + drag.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(drag.x + 192, drag.y + drag.height / 2, { steps: 10 });
+    assert(Number(await canvas.getAttribute('data-angle')) >= 530, 'Kéo ngang đủ một vòng khi bắt đầu từ mặt người gửi');
+    await page.mouse.up();
+    await page.waitForFunction(() => !globalThis.document.querySelector('[data-envelope-engaged]'));
+    assert.equal(await stage.getAttribute('data-envelope-face'), 'sender');
+
+    await flip.press('Enter');
+    await page.waitForFunction(() => globalThis.document.querySelector('[data-hero-envelope]').dataset.envelopeFace === 'seal');
+    assert.equal(await canvas.getAttribute('data-angle'), '0');
+
+    const previous = await stage.getAttribute('data-envelope-template');
+    await stage.locator('[data-envelope-template-next]').press('Enter');
+    const chosen = await stage.getAttribute('data-envelope-template');
+    assert.notEqual(chosen, previous);
+    assert.equal(await stage.locator('[data-hero-image][data-active="true"]').getAttribute('data-hero-image'), chosen);
+    const visual = await stage.locator('.mkt-hero__envelope-visual').boundingBox();
+    await page.mouse.click(visual.x + visual.width / 2, visual.y + visual.height / 2);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+
+    await canvas.evaluate(node => node.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await canvas.waitFor({ state: 'detached' });
+    assert.equal(await stage.getAttribute('data-envelope-renderer'), null);
+    assert.equal(await stage.getAttribute('data-envelope-open'), 'true');
+
+    await toggle.press('Enter');
+    assert.equal(await stage.getAttribute('data-envelope-open'), 'false');
+    const card = stage.locator('[data-template-preview]');
+    assert.equal(await card.isVisible(), false);
+    await toggle.press('Enter');
+    await card.click();
+    await page.locator('.template-preview-dialog[open] .gift-runtime').waitFor();
+  } finally {
+    await page.close();
+  }
 }

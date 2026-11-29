@@ -38,6 +38,8 @@ import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHeroTemplates, mountHomeChoices } from "../features/marketing/hero-templates.js";
+import { mountHeroEnvelope } from '../features/marketing/hero-envelope.js';
+import { mountExploreMenu } from '../ui/explore-nav.js';
 import { mountFeaturedCarousel } from '../features/marketing/featured-carousel.js';
 import { mountTemplatePreview } from "../features/catalog/template-preview.js";
 import { createCatalogViews } from "../pages/catalog.js";
@@ -114,6 +116,7 @@ const components = createComponents({ state });
 const viewContext = { state, buttonLink, requireLogin, ...components };
 const { home, featuredGifts, aboutPage } = createHomeViews(viewContext);
 const { refreshNav } = createLayout({ state, header, footer });
+mountExploreMenu(header);
 const {
   matchingTemplates,
   syncCatalogResults,
@@ -345,7 +348,8 @@ function mountHome() {
   const construction = main.querySelector('.moments-hero')
     ? { refresh() {}, dispose() {} }
     : mountHomeConstruction(main, { signal, catalogPending: true });
-  const rotation = mountHeroTemplates(main, selectHomeDemos(state.templates));
+  const envelope = mountHeroEnvelope(main, { signal });
+  const rotation = mountHeroTemplates(main, selectHomeDemos(state.templates), { onTemplateChange: envelope.setTemplate });
   const disposeChoices = mountHomeChoices(main);
   mountLetterDemo(main, { signal });
   const preview = mountTemplatePreview(main, homeDemo, { api, onOpen: loadAppFonts, getTemplate: () => rotation.template });
@@ -1371,6 +1375,7 @@ document.addEventListener("submit", async (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented) return;
   if (!modal.hasChildNodes()) {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     const account = document.getElementById('account-menu');

@@ -11,12 +11,14 @@ const render = () => createHomeViews({
   templateCard: () => '',
 }).home();
 
-test('Phong bì nằm trong lớp trang trí aria-hidden, không thêm điều khiển', () => {
+test('Phong bì có phương án CSS và nút mở điều khiển bằng bàn phím', () => {
   const html = render();
-  const atmosphere = html.match(/<div class="mkt-stage__atmosphere" aria-hidden="true">(.*?)<\/div>/)?.[1];
-  assert(atmosphere);
-  assert.match(atmosphere, /<span class="mkt-stage__envelope"><\/span>/);
-  assert.doesNotMatch(atmosphere, /tabindex|<button|<a\s/);
+  const artwork = html.match(/<div class="mkt-hero__envelope-visual" aria-hidden="true">([\s\S]*?)<\/div>/)?.[1];
+  assert(artwork);
+  assert.match(artwork, /<span class="mkt-stage__envelope"><\/span>/);
+  assert.doesNotMatch(artwork, /tabindex|<button|<a\s/);
+  assert.match(html, /class="mkt-hero__envelope-hit" data-envelope-toggle aria-expanded="false" aria-controls="hero-envelope-letter"/);
+  assert.doesNotMatch(html, /mkt-hero__preview-label|data-envelope-label/);
   assert.match(css, /\.mkt-stage__envelope \{[^}]*pointer-events: none;/);
 });
 

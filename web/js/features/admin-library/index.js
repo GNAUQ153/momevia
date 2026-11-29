@@ -8,8 +8,10 @@ import { eventTimeFromLocal } from '../../shared/canvas/interactions.js';
 import { libraryFields } from './fields.js';
 import { preserveScroll, captureFieldFocus, restoreFieldFocus } from '../../ui/scroll-state.js';
 import { mountMusicLibrary } from '../music-library/index.js';
-import { categories, categoryFor, itemKey, itemTitle, fingerprint, makeItem, duplicateItem, animationDefaults,
-  compatibleAnimation, getDocument, layers, setPath, metadata, editFrame, makeLayer, makeInteraction, removeScene, normalizeSelection, sameItemContent } from './model.js';
+import {
+  categories, categoryFor, itemKey, itemTitle, fingerprint, makeItem, duplicateItem, animationDefaults,
+  compatibleAnimation, getDocument, layers, setPath, metadata, editFrame, makeLayer, makeInteraction, removeScene, normalizeSelection, sameItemContent
+} from './model.js';
 
 const button = (key, action, attrs = {}) => node('button', { type: 'button', class: 'btn btn--outline', 'data-library-action': action, ...attrs }, message(`adminLibrary.${key}`));
 const localized = key => message(`adminLibrary.${key}`);
@@ -28,7 +30,7 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
     button('loadLatest', 'reload-latest'), button('copyChanges', 'duplicate-changes'));
   const search = node('input', { type: 'search', placeholder: t('adminLibrary.search'), 'aria-label': localized('search'), 'data-library-search': '' });
   const filter = node('select', { 'aria-label': localized('filterStatus'), 'data-library-filter': '' },
-    ...['all','active','disabled'].map(id => node('option', { value: id }, localized(`filter.${id}`))));
+    ...['all', 'active', 'disabled'].map(id => node('option', { value: id }, localized(`filter.${id}`))));
   const list = node('ul', { class: 'library-admin__list', 'aria-label': localized('list'), 'data-library-list': '' });
   const heading = node('h2', { class: 'library-admin__editing-title' });
   const savedState = node('span', { class: 'library-admin__save-state', role: 'status', 'data-library-save-state': 'clean' });
@@ -41,7 +43,7 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
   const previewStatus = node('p', { class: 'library-admin__help', role: 'status', 'data-library-preview-status': '' });
   const auto = node('input', { type: 'checkbox', checked: true, 'data-library-auto': '' });
   const previewFamily = node('select', { 'aria-label': localized('preview.family'), 'data-library-preview-family': '' },
-    ...['entrance','emphasis','transition','reaction','ambience'].map(id => node('option', { value: id }, message(`editor.effects.family.${id}`))));
+    ...['entrance', 'emphasis', 'transition', 'reaction', 'ambience'].map(id => node('option', { value: id }, message(`editor.effects.family.${id}`))));
   const previewScenes = node('select', { 'aria-label': localized('preview.scene'), hidden: true, 'data-library-preview-scene': '' });
   const previewPanel = node('aside', { class: 'library-admin__preview', 'aria-label': localized('preview.title') },
     node('div', { class: 'library-admin__preview-heading' }, node('h2', {}, localized('preview.title')), button('preview.play', 'play')),
@@ -83,7 +85,7 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
     previewFamily.hidden = draft.kind !== 'animation' || draft.definition.engine !== 'keyframes';
   }
   function filtered() {
-    const normalized = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ','d').toLowerCase();
+    const normalized = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ', 'd').toLowerCase();
     const words = normalized(query).trim().split(/\s+/);
     return rows.filter(row => categoryFor(row.kind) === category && (stateFilter === 'all' || row.status === stateFilter) &&
       words.every(word => normalized(`${itemTitle(row, rows, currentLocale())} ${row.id}`).includes(word)));
@@ -157,7 +159,7 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
   }
   function mutate(fn, structural = false) {
     if (!draft || saving) return;
-    if (['preset','template'].includes(draft.kind)) getDocument(draft, contentLocale, true);
+    if (['preset', 'template'].includes(draft.kind)) getDocument(draft, contentLocale, true);
     fn(); mark(); conflict.hidden = true; feedback.hidden = true;
     if (structural) renderFields(); schedulePreview();
   }
@@ -256,12 +258,12 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
   function changeField(target, structural) {
     if (!draft || saving) return;
     const operation = target.dataset.operation;
-    if (['content-locale','scene-select','layer-select','add-type'].includes(operation)) {
+    if (['content-locale', 'scene-select', 'layer-select', 'add-type'].includes(operation)) {
       if (operation === 'content-locale') contentLocale = target.value;
       if (operation === 'scene-select') { sceneIndex = getDocument(draft, contentLocale).scenes.findIndex(s => s.id === target.value); layerIndex = 0; }
       if (operation === 'layer-select') layerIndex = layers(draft, contentLocale, sceneIndex).findIndex(e => e.id === target.value);
       if (operation === 'add-type') { addType = target.value; return; }
-      renderFields(); if (['content-locale','scene-select'].includes(operation)) schedulePreview(true); return;
+      renderFields(); if (['content-locale', 'scene-select'].includes(operation)) schedulePreview(true); return;
     }
     mutate(() => {
       const e = selectedLayer(), d = draft.definition, raw = target.value;
@@ -276,7 +278,7 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
       if (operation === 'engine') { draft.definition = { ...animationDefaults(raw), ...(d.title ? { title: d.title } : {}) }; return; }
       if (operation === 'family') {
         d.family = raw; d.defaults = raw === 'surface' ? {} : { speed: 'normal' };
-        d.targets = { scenes: ['surface','transition','ambience'].includes(raw), types: raw === 'reaction' ? ['button'] : ['transition','ambience'].includes(raw) ? [] : ['text'] };
+        d.targets = { scenes: ['surface', 'transition', 'ambience'].includes(raw), types: raw === 'reaction' ? ['button'] : ['transition', 'ambience'].includes(raw) ? [] : ['text'] };
         const reference = rows.find(row => row.kind === 'effect' && row.status === 'active' && row.definition.family === raw);
         if (reference) { d.animationId = reference.definition.animationId; d.targets = copy(reference.definition.targets); d.defaults = copy(reference.definition.defaults || {}); }
         else d.animationId = rows.find(row => row.kind === 'animation' && row.status === 'active' && compatibleAnimation(row, raw))?.id || '';
@@ -351,27 +353,33 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
     if (action === 'back-form') { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     mutate(() => {
       const doc = getDocument(draft, contentLocale, true), list = layers(draft, contentLocale, sceneIndex), e = selectedLayer();
-      if (action === 'add-frame') { const frames = draft.definition.keyframes, previous = frames.at(-2).offset ?? .5;
-        frames.splice(-1, 0, { offset: (previous + (frames.at(-1).offset ?? 1)) / 2, opacity: 1 }); }
+      if (action === 'add-frame') {
+        const frames = draft.definition.keyframes, previous = frames.at(-2).offset ?? .5;
+        frames.splice(-1, 0, { offset: (previous + (frames.at(-1).offset ?? 1)) / 2, opacity: 1 });
+      }
       if (action === 'remove-frame' && draft.definition.keyframes.length > 2) draft.definition.keyframes.splice(Number(control.dataset.index), 1);
       if (action === 'add-scene') { const id = globalThis.crypto.randomUUID(); doc.scenes.push({ id, name: t('adminLibrary.scene.newName', { number: doc.scenes.length + 1 }), background: { kind: 'solid', color: '#F5EFFF' }, elementIds: [] }); sceneIndex = doc.scenes.length - 1; layerIndex = 0; }
       if (action === 'remove-scene') { removeScene(doc, sceneIndex); sceneIndex = Math.max(0, sceneIndex - 1); layerIndex = 0; }
       if (action === 'add-layer') { const added = makeLayer(addType, t); if (doc) { doc.elements.push(added); doc.scenes[sceneIndex].elementIds.push(added.id); } else draft.definition.elements.push(added); layerIndex = list.length; }
-      if (action === 'remove-layer' && e) { if (doc) { doc.elements = doc.elements.filter(layer => layer.id !== e.id); doc.scenes[sceneIndex].elementIds = doc.scenes[sceneIndex].elementIds.filter(id => id !== e.id); }
+      if (action === 'remove-layer' && e) {
+        if (doc) { doc.elements = doc.elements.filter(layer => layer.id !== e.id); doc.scenes[sceneIndex].elementIds = doc.scenes[sceneIndex].elementIds.filter(id => id !== e.id); }
         else draft.definition.elements = draft.definition.elements.filter(layer => layer.id !== e.id);
         if (e.groupId) repairElementGroups(doc ? doc.elements : draft.definition.elements);
-        layerIndex = Math.max(0, layerIndex - 1); }
-      if (['layer-up','layer-down'].includes(action)) { const next = layerIndex + (action === 'layer-up' ? -1 : 1), target = doc ? doc.scenes[sceneIndex].elementIds : draft.definition.elements;
-        if (next >= 0 && next < target.length) { [target[layerIndex], target[next]] = [target[next], target[layerIndex]]; layerIndex = next; } }
+        layerIndex = Math.max(0, layerIndex - 1);
+      }
+      if (['layer-up', 'layer-down'].includes(action)) {
+        const next = layerIndex + (action === 'layer-up' ? -1 : 1), target = doc ? doc.scenes[sceneIndex].elementIds : draft.definition.elements;
+        if (next >= 0 && next < target.length) { [target[layerIndex], target[next]] = [target[next], target[layerIndex]]; layerIndex = next; }
+      }
     }, true);
   }, { signal });
   list.addEventListener('keydown', event => {
-    if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
     const buttons = [...list.querySelectorAll('button')], index = buttons.indexOf(document.activeElement), next = index + (event.key === 'ArrowDown' ? 1 : -1);
     if (buttons[next]) { event.preventDefault(); buttons[next].focus(); }
   }, { signal });
   tabs.addEventListener('keydown', event => {
-    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     const buttons = [...tabs.querySelectorAll('button')], index = buttons.indexOf(document.activeElement);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
     event.preventDefault(); buttons[next].focus(); buttons[next].click();
@@ -379,8 +387,10 @@ export function mountAdminLibrary(host, { api, initialCategory = 'element' }) {
   root.addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (audioActive) audioController?.save(); else void save(); } }, { signal });
   window.addEventListener('beforeunload', event => { if (dirty()) { event.preventDefault(); event.returnValue = ''; } }, { signal });
   const removeLocale = onLocaleChange(() => { if (!disposed) { renderList(); renderFields(); schedulePreview(true); } });
-  const observer = new IntersectionObserver(entries => { inViewport = entries[0].isIntersecting; if (!inViewport) { player?.dispose(); player = null; }
-    else if (latestPreview && !player) showPreview(latestPreview); }, { threshold: .02 });
+  const observer = new IntersectionObserver(entries => {
+    inViewport = entries[0].isIntersecting; if (!inViewport) { player?.dispose(); player = null; }
+    else if (latestPreview && !player) showPreview(latestPreview);
+  }, { threshold: .02 });
   observer.observe(previewHost);
   mark();
   if (initialCategory === 'audio') setAudioActive(true);

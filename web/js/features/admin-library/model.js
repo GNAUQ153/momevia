@@ -6,7 +6,7 @@ import { libraryLabel as libraryText } from '../../shared/canvas/library-state.j
 import { validateAnimation } from '../../shared/canvas/library-contract.js';
 import { canonicalStringify } from '../../shared/canvas/schema.js';
 
-export const categories = ['element','effect','animation','preset'];
+export const categories = ['element', 'effect', 'animation', 'preset'];
 export const categoryFor = kind => kind === 'template' ? 'preset' : kind;
 export const itemKey = item => `${item.kind}:${item.id}`;
 export const fingerprint = value => JSON.stringify(value);
@@ -16,9 +16,11 @@ export function itemTitle(item, rows, locale = 'vi') {
 }
 export function animationDefaults(engine) {
   return engine === 'builtin' ? { engine, builtinId: 'E01' } : engine === 'surface' ? { engine, styles: { borderColor: '#6136DF', borderWidth: 2, borderRadius: 16, shadowColor: '#D9C8FF', shadowBlur: 12 } }
-    : engine === 'particles' ? { engine, glyphs: ['✦','❀'], colors: ['#B98ADC','#F45278'], count: 8, duration: 1600, drift: -100 }
-      : { engine: 'keyframes', duration: 700, easing: 'ease-out', iterations: 1,
-        keyframes: [{ offset: 0, opacity: 0, transform: 'translateY(20px) scale(0.96)' }, { offset: 1, opacity: 1, transform: 'translateY(0px) scale(1)' }] };
+    : engine === 'particles' ? { engine, glyphs: ['✦', '❀'], colors: ['#B98ADC', '#F45278'], count: 8, duration: 1600, drift: -100 }
+      : {
+        engine: 'keyframes', duration: 700, easing: 'ease-out', iterations: 1,
+        keyframes: [{ offset: 0, opacity: 0, transform: 'translateY(20px) scale(0.96)' }, { offset: 1, opacity: 1, transform: 'translateY(0px) scale(1)' }]
+      };
 }
 export function makeInteraction(kind) {
   const spec = interactionKinds[kind], props = { kind, color: '#F5EFFF' };
@@ -27,8 +29,10 @@ export function makeInteraction(kind) {
   if (kind === 'swipe-album') Object.assign(props, { optional: true, autoplay: false });
   if (spec.clock) Object.assign(props, { eventAt: null, timeZone: 'Asia/Ho_Chi_Minh', optional: true, clockMode: 'countdown' });
   if (spec.prediction) Object.assign(props, emptyPrediction());
-  return createElement('interaction', { props, layout: { x: 25, y: 80, width: spec.size[0], height: spec.size[1] },
-    ...(spec.targets ? { actions: Array.from({ length: 2 }, () => ({ on: 'activate', type: 'goToScene', targetSceneId: null })) } : {}) });
+  return createElement('interaction', {
+    props, layout: { x: 25, y: 80, width: spec.size[0], height: spec.size[1] },
+    ...(spec.targets ? { actions: Array.from({ length: 2 }, () => ({ on: 'activate', type: 'goToScene', targetSceneId: null })) } : {})
+  });
 }
 export function makeLayer(type, localize) {
   if (type === 'interaction') return makeInteraction('flip-card');
@@ -37,8 +41,10 @@ export function makeLayer(type, localize) {
 export function makeItem(kind, rows, localize) {
   const id = `library-${kind}-${globalThis.crypto.randomUUID().slice(0, 8)}`, title = { vi: localize(`adminLibrary.new.${kind}`), en: '' };
   const definition = kind === 'animation' ? { ...animationDefaults('keyframes'), title }
-    : kind === 'effect' ? { title, family: 'entrance', animationId: rows.find(r => r.kind === 'animation' && r.status === 'active' && compatibleAnimation(r, 'entrance'))?.id || 'E01',
-      targets: { scenes: false, types: ['text','image','shape','sticker'] }, defaults: { speed: 'normal', delay: 0 } }
+    : kind === 'effect' ? {
+      title, family: 'entrance', animationId: rows.find(r => r.kind === 'animation' && r.status === 'active' && compatibleAnimation(r, 'entrance'))?.id || 'E01',
+      targets: { scenes: false, types: ['text', 'image', 'shape', 'sticker'] }, defaults: { speed: 'normal', delay: 0 }
+    }
       : kind === 'preset' ? { title, documents: { vi: createDocument() } }
         : { title, group: { vi: localize('adminLibrary.group.default'), en: '' }, keywords: '', elements: [makeLayer('text', localize)] };
   return { kind, id, revision: 0, status: 'active', sortOrder: 10000, definition };
@@ -51,7 +57,7 @@ export function duplicateItem(item, rows, localize) {
 }
 export const compatibleAnimation = (row, family) => { try { validateAnimation(row.definition, family); return true; } catch { return false; } };
 export function getDocument(item, locale = 'vi', ensure = false) {
-  if (!['preset','template'].includes(item.kind)) return null;
+  if (!['preset', 'template'].includes(item.kind)) return null;
   if (!item.definition.documents) {
     if (!ensure) return item.definition.document;
     item.definition.documents = { vi: item.definition.document }; delete item.definition.document;
@@ -75,7 +81,7 @@ export const sameItemContent = (left, right) => Boolean(left && right && itemKey
   canonicalStringify({ definition: right.definition, status: right.status, sortOrder: right.sortOrder }));
 export function setPath(value, path, next) {
   const keys = path.split('.');
-  if (keys.some(k => ['__proto__','prototype','constructor'].includes(k))) throw new Error('Invalid field path');
+  if (keys.some(k => ['__proto__', 'prototype', 'constructor'].includes(k))) throw new Error('Invalid field path');
   let target = value;
   for (const key of keys.slice(0, -1)) { if (target[key] == null) target[key] = {}; target = target[key]; }
   if (next === undefined) delete target[keys.at(-1)]; else target[keys.at(-1)] = next;
@@ -91,10 +97,10 @@ export function frameValue(frame, field) {
   return frame.transform?.match(new RegExp(fn + '\\((-?[\\d.]+)(?:px|deg)?\\)'))?.[1] || '';
 }
 export function editFrame(frame, field, value) {
-  if (['opacity','offset'].includes(field)) { if (value === '') delete frame[field]; else frame[field] = Number(value) / 100; return; }
+  if (['opacity', 'offset'].includes(field)) { if (value === '') delete frame[field]; else frame[field] = Number(value) / 100; return; }
   const fn = { x: 'translateX', y: 'translateY', scale: 'scale', rotate: 'rotate' }[field];
   const source = frame.transform || '', pattern = new RegExp(fn + '\\([^)]*\\)');
-  const replacement = value === '' ? '' : `${fn}(${Number(value)}${field === 'rotate' ? 'deg' : ['x','y'].includes(field) ? 'px' : ''})`;
+  const replacement = value === '' ? '' : `${fn}(${Number(value)}${field === 'rotate' ? 'deg' : ['x', 'y'].includes(field) ? 'px' : ''})`;
   frame.transform = (pattern.test(source) ? source.replace(pattern, replacement) : [source, replacement].filter(Boolean).join(' ')).trim();
   if (!frame.transform) delete frame.transform;
 }

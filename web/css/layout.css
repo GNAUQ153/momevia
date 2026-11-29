@@ -119,7 +119,7 @@ html.is-page-pending::after {
   align-items: center;
   gap: 32px;
 }
-.nav-links a {
+.nav-links :is(a, .explore-nav__toggle) {
   position: relative;
   color: #504464;
   font-size: var(--header-link-type);
@@ -129,11 +129,10 @@ html.is-page-pending::after {
   white-space: nowrap;
   transition: color .2s ease;
 }
-.nav-links a:hover,
-.nav-links a.is-active {
+.nav-links :is(a, .explore-nav__toggle):is(:hover, .is-active) {
   color: var(--purple);
 }
-.nav-links a.is-active::after {
+.nav-links .is-active::after {
   content: "";
   position: absolute;
   right: 0;
@@ -142,6 +141,168 @@ html.is-page-pending::after {
   height: 2px;
   background: var(--purple);
 }
+.nav-links .explore-nav__toggle {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.explore-nav__toggle:focus-visible,
+.explore-nav__panel a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.site-header > .explore-nav__panel:not([hidden]) {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 12;
+  max-height: calc(100dvh - var(--header-row) - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--color-border);
+  background: var(--color-white);
+  box-shadow: 0 20px 38px rgb(37 28 53 / 13%);
+}
+
+.explore-nav__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  width: min(100%, var(--layout-max));
+  margin-inline: auto;
+  padding: var(--space-8) var(--layout-gutter);
+}
+
+.explore-nav__groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.explore-nav__panel h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font: 650 .8125rem/1.4 var(--font-body);
+}
+
+.explore-nav__panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explore-nav__panel li a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 8px;
+  border-radius: 10px;
+  color: var(--color-ink);
+  font: 600 .875rem/1.4 var(--font-body);
+}
+
+.explore-nav__panel li a:hover {
+  background: #f4eefb;
+}
+
+.explore-nav__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--color-lavender);
+  color: var(--purple-deep);
+}
+
+.site-header .explore-nav__feature {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-4);
+  border: 1px solid #e8d9ee;
+  border-radius: var(--layout-radius-card-inner);
+  background: linear-gradient(145deg, #f5eaff, #fbefe8);
+  color: var(--purple-deep);
+}
+
+.explore-nav__feature-art {
+  display: grid;
+  width: 66px;
+  height: 66px;
+  place-items: center;
+  border: 1px solid #ffffffc0;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fff2e1, #eed3f1);
+  box-shadow: 0 7px 12px #572c741d;
+  transform: rotate(-8deg);
+}
+
+.explore-nav__feature strong,
+.explore-nav__feature small {
+  display: block;
+}
+
+.explore-nav__feature small {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font: 450 .8125rem/1.45 var(--font-body);
+}
+
+.explore-nav__feature > .icon {
+  margin-top: auto;
+  align-self: flex-end;
+}
+
+.explore-nav__mobile {
+  grid-column: 1 / -1;
+}
+
+.site-header .explore-nav__mobile .explore-nav__toggle {
+  cursor: pointer;
+}
+
+.explore-nav__mobile .explore-nav__panel:not([hidden]) {
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--layout-radius-control);
+}
+
+.explore-nav__mobile .explore-nav__body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.explore-nav__mobile .explore-nav__groups {
+  gap: var(--space-2);
+}
+
+.explore-nav__mobile .explore-nav__feature {
+  flex-direction: row;
+  align-items: center;
+}
+
+.explore-nav__mobile .explore-nav__feature-art {
+  display: none;
+}
+
+.explore-nav__mobile .explore-nav__feature > .icon {
+  flex: none;
+  margin: 0 0 0 auto;
+  align-self: center;
+}
+
 .nav-actions {
   gap: 14px;
 }
@@ -347,7 +508,7 @@ html.is-page-pending::after {
   color: var(--ink-deep);
   font-weight: 800;
 }
-.nav-links a.is-active::after {
+.nav-links .is-active::after {
   height: 3px;
   border-radius: 3px;
 }

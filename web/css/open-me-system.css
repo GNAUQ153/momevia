@@ -50,13 +50,13 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
   border-color: var(--line);
 }
 
-.nav-links a.is-active,
+.nav-links .is-active,
 .nav-studio.is-current,
 .mobile-nav a.is-active {
   color: var(--purple);
 }
 
-.nav-links a.is-active::after {
+.nav-links .is-active::after {
   background: var(--purple);
 }
 

@@ -165,7 +165,8 @@ async function startFixture() {
     const { runFestivalBrowser } = await import('../browser/festival.mjs');
     await runFestivalBrowser(base);
     const {runHomeBrowser}=await import('../browser/home.mjs');
-    await runHomeBrowser(base);
+    const [sessionName, ...sessionValue] = sessionCookie(seededLogin).split('=');
+    await runHomeBrowser(base, { pickerCookie: { name: sessionName, value: sessionValue.join('='), url: base } });
     const {runBrowserSmoke}=await import('../browser/smoke.mjs');
     await runBrowserSmoke(base);
   }

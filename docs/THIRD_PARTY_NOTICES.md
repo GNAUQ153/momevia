@@ -8,6 +8,8 @@
 
 Hai biểu tượng `KeyboardArrowLeft` và `KeyboardArrowRight` trong [Material UI](https://mui.com/material-ui/material-icons/) dùng SVG gốc từ [Google Material Icons](https://github.com/google/material-design-icons), Apache 2.0. Hai path được nhúng trong `web/js/ui/icons.js` với màu theo nút, và giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
 
+**Three.js** (MIT) dựng phong bì trên Hero từ hình khối và chất liệu giấy do Momevia thiết kế. Bộ dựng dùng chung với bản xem thử và Canvas. Bản build giữ giấy phép ở `web/assets/app/THREE_LICENSE.txt`.
+
 UI, nền artwork, CSS animation và source code còn lại được tạo riêng cho MVP. Không sử dụng ảnh stock hoặc emoji trong giao diện.
 
 6. **Google Fonts** — Bricolage Grotesque, Be Vietnam Pro, Fraunces (UI); Plus Jakarta Sans, Inter, Lora (Canvas/fallback) và IBM Plex Sans (tài nguyên cũ). Font UI mới được tải từ Google Fonts và phân phối nội bộ dưới dạng WOFF2 theo SIL Open Font License 1.1. Nguồn, checksum và giấy phép của ba font mới nằm trong `web/assets/fonts/app/manifest.json` và các file `*-OFL.txt` tương ứng. Xem `docs/PHASE04_TYPOGRAPHY.md`. Giữ nguyên byte giấy phép tải về, không tự xóa khoảng trắng cuối dòng. Cần tiếp tục đối chiếu giấy phép các font cũ trước phát hành.

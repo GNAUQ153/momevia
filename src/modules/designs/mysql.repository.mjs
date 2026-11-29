@@ -1,5 +1,6 @@
 import { MySqlClient } from "../../infrastructure/mysql/client.mjs";
 import { mysqlDate } from "../../infrastructure/mysql/datetime.mjs";
+import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { jsonValue, iso, designFromRow } from "./mysql-row-mapping.mjs";
 import { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets, insertDesignAssetRefs } from "./mysql-transaction.mjs";
 import * as assetsModule from "./mysql-assets.mjs";
@@ -8,6 +9,13 @@ import * as contexts from "./mysql-contexts.mjs";
 // Giữ export cũ cho script import database, test và consumer hiện hữu.
 export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping.mjs";
 export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./mysql-transaction.mjs";
+
+const senderDrafts = "FROM designs WHERE owner_id=? AND archived_at IS NULL AND NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator')";
+const draftColumns = 'id,title,source_kind,revision,created_at,updated_at';
+const draftRow = row => ({
+  id: row.id, title: row.title, source: { kind: row.source_kind }, revision: Number(row.revision),
+  createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
+});
 
 export class MySqlDesignsRepository {
   constructor(client = new MySqlClient()) {
@@ -44,10 +52,18 @@ export class MySqlDesignsRepository {
   }
   async list(ownerId, { offset = 0, limit = 50 } = {}) {
     const [rows] = await this.client.execute(
-      "SELECT id,title,source_kind,revision,created_at,updated_at FROM designs WHERE owner_id=? AND archived_at IS NULL AND NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator') ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?",
+      `SELECT ${draftColumns} ${senderDrafts} ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?`,
       [ownerId, limit, offset],
     );
-    return rows.map(row => ({ id: row.id, title: row.title, source: { kind: row.source_kind }, revision: Number(row.revision), createdAt: iso(row.created_at), updatedAt: iso(row.updated_at) }));
+    return rows.map(draftRow);
+  }
+  async studioPage(ownerId, { page, terms }) {
+    const search = studioSearchSql(terms, 'title');
+    const { items, pagination } = await sqlStudioPage(this.client, {
+      page, select: draftColumns, scope: senderDrafts + search.clause,
+      values: [ownerId, ...search.values], order: 'updated_at DESC, id DESC',
+    });
+    return { items: items.map(draftRow), pagination };
   }
   async get(ownerId, id) {
     const [rows] = await this.client.execute(

@@ -166,7 +166,10 @@ async function startFixture() {
     await runFestivalBrowser(base);
     const {runHomeBrowser}=await import('../browser/home.mjs');
     const [sessionName, ...sessionValue] = sessionCookie(seededLogin).split('=');
-    await runHomeBrowser(base, { pickerCookie: { name: sessionName, value: sessionValue.join('='), url: base } });
+    const browserCookie = { name: sessionName, value: sessionValue.join('='), url: base };
+    await runHomeBrowser(base, { pickerCookie: browserCookie });
+    const { runWorkspaceBrowser } = await import('../browser/workspace.mjs');
+    await runWorkspaceBrowser(base, browserCookie);
     const {runBrowserSmoke}=await import('../browser/smoke.mjs');
     await runBrowserSmoke(base);
   }
@@ -288,6 +291,70 @@ async function runLegacy({ base, env, ports, seededLogin }) {
   console.log('PASS  Role được cập nhật qua Identity sau khi khởi động lại ở chế độ production');
 }
 
+async function checkStudioPages(base, cookie, otherCookie, ownerId) {
+  const titles = Array.from({ length: 12 }, (_, index) => index === 0 ? 'Đám cưới của Bảo Trâm' : 'Nháp Studio ' + (index + 1));
+  for (const title of titles) {
+    const created = await request(base, '/api/designs/designs', {
+      method: 'POST', cookie, body: { title, source: { kind: 'blank' }, presetId: 'blank', mutationId: randomUUID() },
+    });
+    assert.equal(created.status, 201);
+  }
+  const rows = Array.from({ length: 13 }, (_, index) => ({
+    id: randomUUID(), userId: ownerId,
+    createdAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+  }));
+  // Chỉ ghi dữ liệu vào bản sao fixture JSON. Dùng đủ dòng để chạm biên phân trang.
+  for (const [directory, filename, items] of [
+    ['gifts', 'gifts.json', rows.slice(0, 12).map((row, index) => ({
+      ...row, slug: row.id, recipientName: index === 0 ? 'Bảo Trâm' : 'Minh Anh',
+      senderName: 'QA', templateTitle: 'Thiệp Studio', templateId: 'studio-test', replyCount: 0,
+      expiresAt: '2030-01-01T00:00:00.000Z', access: { open: 'invite' }, inviteToken: 'test-token',
+      ...(index === 0 ? { senderArchivedAt: row.createdAt } : {}),
+    }))],
+    ['checkout', 'orders.json', rows.map((row, index) => ({
+      ...row, templateTitle: 'Biên nhận Studio', status: index === 12 ? 'pending' : 'paid', grossAmount: 49000,
+    }))],
+  ]) {
+    const store = path.join(fixture, 'services', directory, 'data', filename);
+    const prior = JSON.parse(fs.readFileSync(store, 'utf8'));
+    fs.writeFileSync(store, JSON.stringify([...prior, ...items]));
+  }
+
+  for (const section of ['drafts', 'gifts', 'receipts']) {
+    const endpoint = '/api/studio/' + section;
+    assert.equal((await request(base, endpoint)).status, 401);
+    assert.equal((await request(base, endpoint + '?page=0', { cookie })).status, 400);
+    const own = await request(base, endpoint, { cookie });
+    assert.equal(own.status, 200);
+    assert.equal(own.headers['cache-control'], 'private, no-store');
+    assert.equal(own.data.items.length, 10);
+    assert.deepEqual(own.data.pagination, { page: 1, pageSize: 10, total: 12, totalPages: 2 });
+    const next = await request(base, endpoint + '?page=2', { cookie });
+    assert.deepEqual(next.data.pagination, { page: 2, pageSize: 10, total: 12, totalPages: 2 });
+    assert.equal(next.data.items.length, 2);
+    assert.equal(new Set([...own.data.items, ...next.data.items].map(item => item.id)).size, 12);
+    const last = await request(base, endpoint + '?page=50', { cookie });
+    assert.equal(last.data.pagination.page, 2);
+    const other = await request(base, endpoint + '?ownerId=' + ownerId, { cookie: otherCookie });
+    assert.equal(other.status, 200);
+    assert.equal(other.data.items.length, 0);
+    if (section === 'drafts') assert.equal(next.data.latestDraft.id, own.data.items[0].id);
+    if (section === 'gifts') {
+      assert(own.data.items.every(item => !Object.hasOwn(item, 'inviteToken')));
+      assert.equal(next.data.items.at(-1).recipientName, 'Bảo Trâm');
+      assert.match(next.data.items.at(-1).inviteUrl, /\?invite=test-token$/);
+    }
+    if (section === 'receipts') assert(next.data.items.every(item => !Object.hasOwn(item, 'userId')));
+  }
+  const found = await request(base, '/api/studio/gifts?q=bao+tram', { cookie });
+  assert.equal(found.data.pagination.total, 1);
+  assert.equal(found.data.items[0].recipientName, 'Bảo Trâm');
+  const draft = await request(base, '/api/studio/drafts?q=dam+cuoi', { cookie });
+  assert.equal(draft.data.pagination.total, 1);
+  assert.equal(draft.data.items[0].title, 'Đám cưới của Bảo Trâm');
+  console.log('PASS Studio API: 10 items, exact totals, all-page search, owner isolation and private cache.');
+}
+
 async function runMonolith({ base, env }) {
   const email = `architecture-${randomUUID()}@example.test`;
   const account = {consent: registrationConsent(true, true),name:'Kiểm thử kiến trúc',email,password:'RegressionPass123',confirmPassword:'RegressionPass123'};
@@ -312,6 +379,7 @@ async function runMonolith({ base, env }) {
   assert.equal(roleSignup.data.user.role,'sender','Register must ignore a client-supplied role');
   const roleId=roleSignup.data.user.id;
   const roleCookie=roleSignup.headers['set-cookie'][0].split(';')[0];
+  await checkStudioPages(base, cookie, roleCookie, registrations.find(result => result.status === 201).data.user.id);
   const rolePath=`/api/auth/admin/users/${roleId}/role`;
   assert.equal((await request(base,rolePath,{method:'POST',cookie:roleCookie,body:{role:'admin'}})).status,403);
   assert.equal((await request(base,'/api/auth/admin/users',{cookie:roleCookie})).status,403);

@@ -22,6 +22,7 @@ import { canvasError } from '../modules/designs/errors.mjs';
 import { requireGiftPermission } from '../modules/gifts/access.mjs';
 import { CreatorTemplates } from '../modules/catalog/creator-templates.mjs';
 import { registerCreatorRoutes } from '../modules/catalog/creator-routes.mjs';
+import { createStudioRouter } from '../modules/studio/routes.mjs';
 
 const prefixes = [
   ['/api/auth', 'identity'],
@@ -30,6 +31,7 @@ const prefixes = [
   ['/api/gifts', 'gifts'],
   ['/api/support', 'support'],
   ['/api/designs', 'designs'],
+  ['/api/studio', 'studio'],
 ];
 
 export async function createHttpApp(config = environment(), options = {}) {
@@ -110,6 +112,9 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     requireGiftPermission(gift, invite);
     return gift.id;
   } });
+  modules.studio = { router: createStudioRouter({
+    designs: designs.service, gifts: gifts.service, checkout: checkout.service, resolveUser, baseUrl: config.baseUrl,
+  }) };
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
   registerContextRoutes(checkout.router, { service: designs.service, resolveUser, config });
   gifts.router.on('GET', '/gifts/:slug/assets/:assetId', async ({ req, res, params, url }) => {

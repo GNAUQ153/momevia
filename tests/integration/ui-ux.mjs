@@ -34,7 +34,10 @@ try{
    globalThis.qaViews=globalThis.qaGift.createGiftViews({state:globalThis.qaState,buttonLink:(url,text)=>`<a class="btn btn--dark" href="${url}">${text}</a>`});
    globalThis.qaStudioCleanup?.();globalThis.qaMain.innerHTML=globalThis.qaViews.dashboard();
    const {mountStudioSpace}=await import('/js/features/studio/studio-space.js');
-   globalThis.qaStudioCleanup=mountStudioSpace(globalThis.qaMain);
+   globalThis.qaStudioCleanup=mountStudioSpace(globalThis.qaMain, {
+    get: async () => ({ items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } }),
+    views: { drafts: globalThis.qaViews.studioDrafts, gifts: globalThis.qaViews.studioGifts, orders: globalThis.qaViews.studioOrders },
+   }).dispose;
   },locale);
   const m=await page.evaluate(()=>{
    const a=globalThis.document.querySelector('.studio-space__hero-inner > a'),s=globalThis.getComputedStyle(a);
@@ -111,7 +114,10 @@ try{
   await page.evaluate(async locale=>{
    globalThis.qaStudioCleanup?.();globalThis.qaState.user.provider='email';globalThis.qaState.user.emailVerified=false;globalThis.qaState.providers.recoveryEmail=true;
    await globalThis.qaI18n.selectLocale(locale);globalThis.qaMain.innerHTML=globalThis.qaViews.dashboard();
-   const {mountStudioSpace}=await import('/js/features/studio/studio-space.js');globalThis.qaStudioCleanup=mountStudioSpace(globalThis.qaMain);
+   const {mountStudioSpace}=await import('/js/features/studio/studio-space.js');globalThis.qaStudioCleanup=mountStudioSpace(globalThis.qaMain, {
+    get: async () => ({ items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } }),
+    views: { drafts: globalThis.qaViews.studioDrafts, gifts: globalThis.qaViews.studioGifts, orders: globalThis.qaViews.studioOrders },
+   }).dispose;
    globalThis.document.querySelectorAll('.studio-space__hero-actions .btn').forEach(n=>{n.textContent=locale==='vi'?'Tiếp tục chỉnh sửa thiết kế dành cho Nguyễn Trần Hoàng Mai Anh':'Continue editing the gift for Nguyễn Trần Hoàng Mai Anh';n.style.fontSize='28px';});
   },locale);
   assert(await page.evaluate(()=>globalThis.document.documentElement.scrollWidth<=globalThis.document.documentElement.clientWidth+1));

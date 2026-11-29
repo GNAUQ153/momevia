@@ -7,14 +7,13 @@ import { mountInbox } from '../features/gifts/inbox.js';
 // Nhóm hành động studio; nhận dependency từ Application Controller.
 export function createStudioActions({
   api,
-  render,
+  refreshStudio,
   navigate,
   openModal,
   modal,
   getRenderGeneration,
   setDisposeInbox,
   renderReplies,
-  draftCards,
   copyText,
 }) {
   return [
@@ -26,7 +25,7 @@ export function createStudioActions({
       if (!confirmed) return;
       const id = encodeURIComponent(element.dataset.id);
       await api.post(archive ? `/designs/designs/${id}/archive` : `/gifts/gifts/mine/${id}/revoke`);
-      await render();
+      await refreshStudio(archive ? 'drafts' : 'gifts');
       return;
     }],
     [["renew-gift"], async (action, element) => {
@@ -34,7 +33,7 @@ export function createStudioActions({
       element.disabled = true;
       try {
         await api.post(`/gifts/gifts/mine/${encodeURIComponent(element.dataset.id)}/renew`, { expectedExpiresAt: element.dataset.expiry });
-        await render();
+        await refreshStudio('gifts');
       } finally { if (element.isConnected) element.disabled = false; }
       return;
     }],
@@ -44,7 +43,7 @@ export function createStudioActions({
       element.disabled = true;
       try {
         await api.post(`/gifts/gifts/mine/${encodeURIComponent(element.dataset.id)}/archive`, { archived });
-        await render();
+        await refreshStudio('gifts');
       } finally { if (element.isConnected) element.disabled = false; }
       return;
     }],
@@ -91,16 +90,6 @@ export function createStudioActions({
       } finally {
         element.disabled = false;
       }
-      return;
-    }],
-    [["load-more-designs"], async (action, element) => {
-      const generation = getRenderGeneration(); element.disabled = true;
-      try {
-        const result = await api.get(`/designs/designs?offset=${Number(element.dataset.offset)}`);
-        if (generation !== getRenderGeneration()) return;
-        document.getElementById('studio-drafts').insertAdjacentHTML('beforeend', draftCards(result.designs));
-        if (result.nextOffset === null) element.remove(); else element.dataset.offset = String(result.nextOffset);
-      } finally { if (element.isConnected) element.disabled = false; }
       return;
     }],
     [["open-gift", "reveal-gift"], async (action, element) => {

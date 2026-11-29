@@ -14,7 +14,7 @@ $uri = $_SERVER['REQUEST_URI'] ?? '';
 $path = parse_url($uri, PHP_URL_PATH);
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
-if (!is_string($path) || !preg_match('~^/api/(auth|catalog|checkout|gifts|support|designs)(?:/|$)~D', $path)) {
+if (!is_string($path) || !preg_match('~^/api/(auth|catalog|checkout|gifts|support|designs|studio)(?:/|$)~D', $path)) {
     http_response_code(404);
     exit;
 }

@@ -2,16 +2,13 @@ import { streamPrivateAsset } from '../../shared/asset-response.mjs';
 import { parseJson, sendJson, localizedError } from '../../shared/http.mjs';
 import { currentUser } from '../../shared/security.mjs';
 import { clientIp } from '../../shared/proxy.mjs';
-import { giftOwnerLinks, giftShareUrl } from './links.mjs';
+import { giftOwnerView, giftShareUrl } from './links.mjs';
 import { readRequestIds, replyView } from './replies.mjs';
 import { recipientWorkbook } from './recipient-workbook.mjs';
 
 export function registerRoutes(router, { config, creationLimit, globalReplies, service, resolveUser = currentUser }) {
   const withShareUrl = gift => ({ ...gift, url: giftShareUrl(config.baseUrl, gift.slug) });
-  const ownerShare = gift => {
-    const { inviteToken, ...view } = gift;
-    return { ...view, ...giftOwnerLinks(config.baseUrl, { slug: view.slug, inviteToken }) };
-  };
+  const ownerShare = gift => giftOwnerView(config.baseUrl, gift);
   router.on('GET', '/health', ({res}) => sendJson(res, 200, {name:'gifts', ok:true}));
   router.on('GET', '/gifts/mine', async ({req,res}) => {
     const user = await resolveUser(req, config.jwtSecret);

@@ -1,0 +1,169 @@
+import { text } from '../../core/i18n.js';
+import { escapeHtml as e } from '../../core/api.js';
+import { icon } from '../../ui/icons.js';
+
+function art(symbol) {
+  return `<span class="studio-row__art" aria-hidden="true">${icon(symbol, 22)}</span>`;
+}
+
+function moreActions(actions) {
+  if (!actions) return '';
+  return `<details class="studio-row__more">
+    <summary>${icon('more', 18)} ${text('studio.space.actions.more')}</summary>
+    <div class="studio-row__options">${actions}</div>
+  </details>`;
+}
+
+function emptyState(symbol, title, hint, action = '') {
+  return `<div class="studio-empty">
+    ${art(symbol)}
+    <div><strong>${text(title)}</strong>${hint ? `<p>${text(hint)}</p>` : ''}</div>
+    ${action}
+  </div>`;
+}
+
+export function createStudioViews({ state }) {
+  function dashboard() {
+    return `<section class="studio-space__hero"><div class="container studio-space__hero-inner">
+      <div class="studio-space__intro">
+        <p class="studio-space__greeting">${text('studio.space.welcome', { name: state.user.name })}</p>
+        <h1>${text('shell.pages.studio')}</h1>
+        <p class="studio-space__lead">${text('studio.workspaceHint')}</p>
+        <div class="studio-space__hero-actions">
+          <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
+          <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text('studio.space.hero.explore')}</a>
+        </div>
+      </div>
+      <aside class="studio-next" aria-labelledby="studio-next-title">
+        <span class="studio-next__art" aria-hidden="true"><span></span>${icon('mail', 30)}</span>
+        <div class="studio-next__copy">
+          <p>${text('studio.space.next.label')}</p>
+          <h2 id="studio-next-title" data-studio-next-title>${text('studio.space.next.loading')}</h2>
+          <a href="/design/new" class="studio-next__link" data-studio-resume data-link hidden>
+            ${text('studio.drafts.continue')} ${icon('arrow', 17)}
+          </a>
+        </div>
+      </aside>
+      ${state.providers?.recoveryEmail && state.user.provider === 'email' && !state.user.emailVerified
+    ? `<a class="studio-space__verify" href="/verify-email" data-link>${text('studio.verify')}</a>` : ''}
+    </div></section>
+    <section class="studio-space__main"><div class="container studio-space__content">
+      <div class="studio-space__results">
+        <section class="studio-space__section" id="sender-drafts" aria-labelledby="sender-drafts-heading">
+          <div class="dashboard-heading"><h2 id="sender-drafts-heading">${text('studio.drafts.title')}</h2></div>
+          <div id="studio-drafts-section"></div>
+        </section>
+        <section class="studio-space__section" id="sender-gifts" aria-labelledby="sender-gifts-heading">
+          <div class="dashboard-heading"><h2 id="sender-gifts-heading">${text('studio.gifts.title')}</h2>
+            <a class="btn btn--outline" href="/favorites" data-link>${icon('heart', 17)} ${text('studio.gifts.favorites', { count: state.favorites.size })}</a>
+          </div>
+          <div id="studio-gifts-section"></div>
+        </section>
+        <section class="studio-space__section" id="sender-orders" aria-labelledby="sender-orders-heading">
+          <div class="dashboard-heading"><h2 id="sender-orders-heading">${text('studio.orders.title')}</h2></div>
+          <div id="studio-orders-section"></div>
+        </section>
+      </div>
+    </div></section>`;
+  }
+
+  function draftCards(designs) {
+    return designs.map(draft => {
+      const id = e(draft.id);
+      const actions = `<button type="button" data-action="duplicate-design" data-id="${id}">${icon('copy', 17)} ${text('studio.drafts.duplicate')}</button>
+        <button type="button" data-action="archive-design" data-id="${id}">${text('studio.drafts.archive')}</button>`;
+      return `<article class="my-gift studio-row studio-row--draft">
+        ${art('pencil')}
+        <div class="my-gift-detail">
+          <h3 data-studio-item-title>${e(draft.title)}</h3>
+          <p>${text('studio.drafts.revision', { revision: Number(draft.revision), date: { format: 'date', value: draft.updatedAt } })}</p>
+        </div>
+        <div class="my-gift-actions">
+          <a class="btn btn--outline" href="/design/${id}" data-studio-draft-link data-link>${text('studio.drafts.continue')} ${icon('arrow', 16)}</a>
+          ${moreActions(actions)}
+        </div>
+      </article>`;
+    }).join('');
+  }
+
+  function studioDrafts({ items }) {
+    return `<div class="my-gifts" id="studio-drafts">${items.length ? draftCards(items)
+      : emptyState('pencil', 'studio.space.next.empty', 'studio.drafts.empty')}</div>`;
+  }
+
+  function giftCard(gift) {
+    const active = gift.status === 'active';
+    const slug = e(gift.slug);
+    const status = ['active', 'expired', 'revoked'].includes(gift.status) ? gift.status : '';
+    const url = gift.access?.open === 'invite' ? gift.inviteUrl : gift.url;
+    const share = active
+      ? `<a class="btn btn--dark" href="/success/${slug}" data-link>${icon('send', 17)} ${text('studio.gifts.share')}</a>` : '';
+    const linkActions = active && gift.recipientMode !== 'list'
+      ? `<a href="${e(new URL(url).pathname + new URL(url).search)}" data-link>${text('studio.gifts.open')} ${icon('arrow-up-right', 16)}</a>
+        <button type="button" data-action="copy-link" data-value="${e(url)}">${icon('copy', 17)} ${text('studio.gifts.copy')}</button>` : '';
+    const revoke = active ? `<button type="button" class="studio-row__danger" data-action="revoke-gift" data-id="${slug}">${text('studio.gifts.revoke')}</button>` : '';
+    const archive = gift.senderArchivedAt
+      ? `<button type="button" data-action="restore-gift-list" data-id="${slug}">${text('studio.gifts.restoreList')}</button>`
+      : !active ? `<button type="button" data-action="archive-gift" data-id="${slug}">${text('studio.gifts.archive')}</button>` : '';
+    const renewal = active && Number.isInteger(gift.renewalDays) && gift.renewalDays > 0 && gift.renewalDays <= 30
+      ? `<button type="button" data-action="renew-gift" data-id="${slug}" data-expiry="${e(gift.expiresAt)}" data-days="${gift.renewalDays}">${text('studio.gifts.renew', { days: gift.renewalDays })}</button>` : '';
+    const regift = gift.canRegift
+      ? `<button type="button" data-action="regift" data-id="${slug}">${text('studio.gifts.regift')}</button>` : '';
+    const results = gift.recipientMode && gift.recipientMode !== 'manual'
+      ? `<button type="button" data-action="recipient-results" data-id="${slug}">${text('recipient.results.button', { count: Number(gift.recipientCount || 0) })}</button>` : '';
+    const recipient = ['list', 'self'].includes(gift.recipientMode) ? text('recipient.mode.' + gift.recipientMode)
+      : gift.recipientName ? text('studio.gifts.recipientName', { name: gift.recipientName }) : text('studio.gifts.anonymousLabel');
+    const warning = active && gift.expiringSoon ? `<p class="studio-row__warning" role="status">${text('studio.gifts.expiringSoon')}</p>` : '';
+    return `<article class="my-gift studio-row studio-row--gift">
+      ${art('gift')}
+      <div class="my-gift-detail">
+        <div class="studio-row__title">
+          <h3 data-studio-item-title>${e(gift.templateTitle)}</h3>
+          ${status ? `<span class="studio-row__status" data-gift-status="${status}">${text('studio.gifts.' + status)}</span>` : ''}
+        </div>
+        <p data-studio-item-recipient>${recipient}</p>
+        <p>${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</p>
+        ${warning}
+      </div>
+      <div class="my-gift-actions">${share}
+        <button type="button" class="btn btn--outline" data-action="gift-inbox" data-id="${slug}">
+          ${icon('message-circle', 17)} ${text('studio.gifts.replies', { count: Number(gift.replyCount) })}
+          <span class="studio-row__unread" data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span>
+        </button>
+        ${moreActions(linkActions + results + renewal + regift + archive + revoke)}
+      </div>
+    </article>`;
+  }
+
+  function studioGifts({ items, stats }, { searching = false } = {}) {
+    const visible = items.filter(gift => !gift.senderArchivedAt);
+    const archived = items.filter(gift => gift.senderArchivedAt);
+    const metrics = stats?.gifts ? `<dl class="studio-gift-stats">
+      <div><dt>${text('studio.stats.gifts')}</dt><dd>${stats.gifts}</dd></div>
+      <div><dt>${text('studio.stats.replies')}</dt><dd>${stats.replies}</dd></div>
+      <div><dt>${text('studio.stats.templates')}</dt><dd>${stats.templates}</dd></div>
+    </dl>` : '';
+    const browse = `<a class="btn btn--outline" href="/explore" data-link>${text('studio.gifts.firstTemplate')}</a>`;
+    const list = visible.length ? `<div class="my-gifts">${visible.map(giftCard).join('')}</div>`
+      : archived.length ? '' : emptyState('gift', 'studio.gifts.empty', 'studio.space.gifts.emptyHint', browse);
+    return metrics + list + (archived.length ? `<details class="studio-archive"${searching || !visible.length ? ' open' : ''}>
+      <summary>${text('studio.gifts.archiveTitle', { count: archived.length })}</summary>
+      <p>${text('studio.gifts.archiveHint')}</p>
+      <div class="my-gifts">${archived.map(giftCard).join('')}</div>
+    </details>` : '');
+  }
+
+  function studioOrders({ items }) {
+    if (!items.length) return emptyState('credit-card', 'studio.orders.empty');
+    return `<div class="my-gifts">${items.map(order => `<article class="my-gift studio-row studio-row--order">
+      ${art('credit-card')}
+      <div class="my-gift-detail">
+        <h3 data-studio-item-title>${e(order.templateTitle)}</h3>
+        <p>${text('common.price.value', { amount: { format: 'currency', value: order.grossAmount } })}</p>
+      </div>
+      <a class="btn btn--outline" href="/payment-result/${e(order.id)}" data-link>${text('studio.orders.view')} ${icon('arrow-up-right', 16)}</a>
+    </article>`).join('')}</div>`;
+  }
+
+  return { dashboard, studioDrafts, studioGifts, studioOrders };
+}

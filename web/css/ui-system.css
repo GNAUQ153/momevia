@@ -4,7 +4,7 @@
     flex-basis: max-content;
   }
 }
-body :is(.btn, .auth-submit, .auth-support, .auth-social, .editor-primary, .editor-secondary,
+body :is(.btn, .auth-submit, .auth-social, .editor-primary, .editor-secondary,
   .studio-space__filters button, .studio-space__jump a, .catalog-reset,
   .role-workspace button, .library-admin__header button, .legal-sidebar a) {
   min-height: var(--control-height);
@@ -28,7 +28,7 @@ body :is(.catalog-compact, .pricing-page, .studio-space, .creator-space, .role-w
 body.is-home .btn,
 body .studio-space__hero-actions .btn,
 body .site-header .btn,
-body.is-auth-entry .auth-panel :is(.auth-submit, .auth-social, .auth-support) {
+body.is-auth-entry .auth-panel :is(.auth-submit, .auth-social) {
   font-size: var(--ui-control-type);
   border-radius: var(--layout-radius-control);
   min-height: var(--control-height);

@@ -13,6 +13,7 @@ import { randomId } from '../../shared/security.mjs';
 import { canvasError, fields, owned, revision, uuid } from './errors.mjs';
 import { createGiftAccess } from '../gifts/access.mjs';
 import { serverText } from '../../shared/locale.mjs';
+import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { isSystemTemplate, templateFieldKey } from '../../../web/js/shared/template-copy.js';
 import { materializeBuiltinMedia } from './builtin-media.mjs';
 import { EVENT_MEDIA } from '../../../web/js/shared/canvas/event-media.js';
@@ -46,6 +47,17 @@ export class DesignsService {
     return d;
   }
   async list(user, offset = 0, limit = 50) { return (await this.repository.list(user.sub, { offset, limit })).map(designSummary); }
+  async studioPage(user, query) {
+    if (!this.repository.studioPage) {
+      const drafts = await this.list(user, 0, Number.MAX_SAFE_INTEGER);
+      return { ...pageStudioItems(drafts, query, draft => draft.title), latestDraft: drafts[0] || null };
+    }
+    const result = await this.repository.studioPage(user.sub, query);
+    const items = result.items.map(designSummary);
+    const latestDraft = !query.terms.length && result.pagination.page === 1
+      ? items[0] : (await this.list(user, 0, 1))[0];
+    return { items, pagination: result.pagination, latestDraft: latestDraft || null };
+  }
   async source(input) {
     fields(input, ['kind', 'templateId', 'templateVersionId']);
     if (input.kind === 'blank') { fields(input, ['kind']); return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } }; }

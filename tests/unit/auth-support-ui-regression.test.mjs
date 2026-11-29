@@ -36,6 +36,14 @@ test("Register có hai lựa chọn OAuth, liên kết đăng nhập và ô đ�
   assert.equal((html.match(/type="checkbox" required data-auth-consent/g) || []).length, 2);
 });
 
+test("Login và Register dùng nút hỗ trợ có biểu tượng của site shell", () => {
+  for (const mode of ["login", "register"]) {
+    assert.doesNotMatch(makeViews().authPage(mode), /data-action="support"/);
+  }
+  const shell = file("web/index.html");
+  assert.match(shell, /class="floating-tool floating-tool--support" data-action="support"[^>]*>\s*<svg/);
+});
+
 test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus rõ", () => {
   const css = file("web/css/auth-pages.css");
   assert.doesNotMatch(css, /\.auth-switch a\s*,\s*\.is-auth \.site-tools\s*\{\s*display:\s*none/);

@@ -143,9 +143,11 @@ export async function runLocaleBrowser(base) {
     const mobilePage = await mobile.newPage();
     for (const route of ['/login', '/register', '/recover']) {
       await mobilePage.goto(base + route);
-      const supportTrigger = mobilePage.locator('main [data-action="support"]');
-      await supportTrigger.waitFor();
       const entry=route==='/login'||route==='/register';
+      // Đăng nhập/đăng ký dùng nút hỗ trợ nổi; trang khôi phục giữ nút hỗ trợ trong nội dung.
+      const supportTrigger = mobilePage.locator(entry ? '.site-tools .floating-tool--support' : 'main [data-action="support"]');
+      await supportTrigger.waitFor();
+      if (entry) assert.equal(await mobilePage.locator('main [data-action="support"]').count(), 0, route + ' has no duplicate support button');
       assert.equal(await mobilePage.locator('#site-footer').isVisible(),!entry,route+' footer visibility follows the Auth layout');
       const policies = mobilePage.locator(route === '/register' ? 'main .auth-consent a'
         : route === '/login' ? 'main .auth-policy-note a' : 'footer a[href="/policies/privacy"]');

@@ -71,10 +71,11 @@ export class DesignsService {
       throw canvasError(403, 'CREATOR_REQUIRED', 'Chỉ Creator được tạo nháp mẫu.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
     if (previous) return { ...previous, design: designView(previous.design) };
-    await this.library?.refresh();
-    if (input.presetId !== undefined && (this.profile?.mode === 'mysql' ? !libraryEntry('preset', input.presetId) : !['blank', 'envelope-basic', 'celebration'].includes(input.presetId))) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
+    const library = await this.library?.refresh();
+    const useLibraryPresets = Boolean(library) || this.profile?.mode === 'mysql';
+    if (input.presetId !== undefined && (useLibraryPresets ? !libraryEntry('preset', input.presetId) : !['blank', 'envelope-basic', 'celebration'].includes(input.presetId))) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
     const resolved = await sourceFor();
-    if (this.profile?.mode === 'mysql' && !resolved.document && !resolved.version && !resolved.template && !libraryEntry('preset', input.presetId || 'blank'))
+    if (useLibraryPresets && !resolved.document && !resolved.version && !resolved.template && !libraryEntry('preset', input.presetId || 'blank'))
       throw canvasError(422, 'INVALID_PRESET', 'Bố cục đang tạm tắt trong thư viện.');
     const localize = (key, params) => serverText(locale ?? 'vi', key, params);
     const document = validateDocument(resolved.document || resolved.version?.document || createDocument({

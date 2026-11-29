@@ -9,7 +9,8 @@ import { JsonDesignRepository } from '../../src/modules/designs/json.repository.
 import { DesignsService, designView, hash, publicGiftView, giftSummary } from '../../src/modules/designs/designs.service.mjs';
 import { AssetsService } from '../../src/modules/designs/assets.service.mjs';
 import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
-import { createElement, templatePreviewDocument } from '../../web/js/shared/canvas/index.js';
+import { createDocument, createElement, templatePreviewDocument } from '../../web/js/shared/canvas/index.js';
+import { installLibrary, librarySnapshot } from '../../web/js/shared/canvas/library-state.js';
 import { templates } from '../../src/modules/catalog/seed.mjs';
 import { publicTemplate } from '../../src/modules/catalog/catalog.service.mjs';
 
@@ -47,6 +48,19 @@ test('canvas JSON create is owner-scoped and replay survives repository restart;
   await assert.rejects(f.service.create(user, { ...input, title: 'Khác nội dung' }), status(409));
   const otherCreated = await f.service.create(other, input); assert.notEqual(otherCreated.design.id, first.design.id);
   await assert.rejects(f.service.get(other, first.design.id), status(404));
+});
+
+test('JSON drafts can use a preset from the shared Canvas library', async t => {
+  const f = fixture(t), before = librarySnapshot();
+  const document = createDocument();
+  document.scenes[0].background.color = '#E9D5FF';
+  const snapshot = { items: [{ kind: 'preset', id: 'shared-layout', status: 'active', definition: { documents: { vi: document } } }] };
+  f.service.library = { async refresh() { installLibrary(snapshot); return snapshot; } };
+  try {
+    const draft = await create(f, { kind: 'blank' }, { presetId: 'shared-layout' });
+    assert.equal(draft.document.scenes[0].background.color, '#E9D5FF');
+    assert.equal((await f.restart().get(user, draft.id)).id, draft.id);
+  } finally { installLibrary(before); }
 });
 
 test('old Creator draft provenance clears locked demo values while keeping Sender names and already-sent snapshots', async t => {

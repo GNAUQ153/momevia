@@ -1,3 +1,7 @@
+## Unreleased — Đồng bộ giao diện và khôi phục bản xem thử (2026-11-29)
+
+- Bản dùng kho JSON có thể đọc chung một thư viện Canvas MySQL. Cấu hình này giữ riêng tài khoản, nháp và quà của từng môi trường.
+
 ## Unreleased — Khôi phục ba mẫu có sẵn (2026-11-29)
 
 - Thêm các bố cục còn thiếu của Lời mời bên hiên, Cuộn phim ngày ấy và Bản đồ ngày ra trường cho kho Canvas đã có dữ liệu. Ba mẫu miễn phí xuất hiện lại trong danh mục, theo trạng thái Catalog và Canvas hiện có.

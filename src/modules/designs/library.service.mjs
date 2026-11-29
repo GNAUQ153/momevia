@@ -92,11 +92,15 @@ export function validateLibrary(items) {
 }
 
 export class CanvasLibraryService {
-  constructor(client) { this.client = client; }
+  constructor(client, { reader = client } = {}) {
+    this.client = client;
+    this.reader = reader;
+  }
   async ready() {
-    if (!this.client) return;
-    const [ledger] = await this.client.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library'");
+    if (!this.reader) return;
+    const [ledger] = await this.reader.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library'");
     if (!ledger.length) throw canvasError(503, 'CANVAS_MIGRATION_REQUIRED', 'Canvas library requires migration 013.');
+    if (!this.client) return this.refresh();
     const [[row]] = await this.client.execute('SELECT COUNT(*) n FROM canvas_library_items');
     if (!Number(row.n)) await this.seed();
     else {
@@ -135,12 +139,12 @@ export class CanvasLibraryService {
       for (const row of missing) await tx.execute('INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?)', [row.kind, row.id, row.revision, row.status, row.sortOrder, JSON.stringify(row.definition)]);
     });
   }
-  async rows(tx = this.client) {
+  async rows(tx = this.reader) {
     const [rows] = await tx.execute('SELECT kind,id,revision,status,sort_order,definition FROM canvas_library_items ORDER BY sort_order,kind,id');
     return rows.map(fromRow);
   }
   async refresh({ admin = false } = {}) {
-    if (!this.client) return null;
+    if (!this.reader) return null;
     const rows = await this.rows();
     const revision = createHash('sha256').update(canonicalStringify(rows)).digest('hex');
     if (revision !== this.validatedRevision) { validateLibrary(rows); this.validatedRevision = revision; }

@@ -375,6 +375,7 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     console.log('PASS Browser ảnh vòm và album: tải/thay, crop, alt, chú thích, nhân bản, undo và lưu lại');
 
     await control('preview').click();
+    await dialog.locator('.gift-runtime-scene-select').selectOption('flip-card');
     await dialog.locator('.gift-runtime-flip-card').getByRole('button',{name:'Lật thẻ'}).press('Space');
     await dialog.getByText('Mình nhớ những buổi chiều nghe bạn kể chuyện.').waitFor();
     await close();
@@ -393,9 +394,14 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
 
     const guest = await pageFor(mobile);
     const stagePublic = guest.locator('.gift-runtime-stage:not([inert])');
-    const nav = n => stagePublic.getByRole('button', { name: `Cảnh QA ${n}`, exact: true });
+    const nav = id => {
+      const index = controls.sceneIds.indexOf(id);
+      assert(index >= 0, `Missing interaction scene: ${id}`);
+      return stagePublic.getByRole('button', { name: `Cảnh QA ${index + 1}`, exact: true });
+    };
     await guest.goto(`${base}/g/${controls.slug}`);
     assert.equal(await guest.locator('.gift-runtime-navigation,.gift-runtime-progress').count(), 0);
+    await nav('flip-card').tap();
     const flip = stagePublic.getByRole('button',{name:'Lật thẻ'});
     await flip.tap();
     assert.equal(await flip.getAttribute('aria-pressed'),'true');

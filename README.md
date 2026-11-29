@@ -91,17 +91,18 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Railway bỏ sót `web/js/vendor/lottie-light.mjs` khi upload vì `.gitignore` chặn cả thư mục vendor, làm build production lỗi. Giờ chỉ chặn file vendor do build sinh ra.
-- Thêm test báo lỗi khi có file đã commit mà vẫn bị `.gitignore` chặn.
+- FAQ trở thành một mục riêng ở cuối trang chủ, không còn nằm trong footer. Footer giống nhau trên mọi trang.
+- Hero tự chuyển mẫu bằng một đồng hồ ẩn, bỏ hàng nút chọn mẫu bên dưới.
+- Bộ lọc Catalog chia thành các nhóm thu gọn được trong thanh bên, có nút ẩn hoặc hiện bộ lọc.
 
 **Các commit gần nhất trên `main`:**
 
+- `b20a3ba` — feat(ui): move home FAQ into page and add catalog filter sidebar (2026-11-29)
 - `452bd02` — fix(deploy): keep committed Lottie vendor files in Railway uploads (2026-11-29)
 - `6732955` — feat(opening): 3D card opening and sender wrap, merged with PR #33/#34 (2026-11-29)
 - `eaab644` — Merge pull request #34 from GNAUQ153:fix/natural-canvas-objects-20261128 (2026-11-29)
 - `03ee86e` — Merge pull request #33 from GNAUQ153:feat/garden-tea-local-20261127 (2026-11-28)
 - `6deb6e7` — test(canvas): keep recovery-journey at its relative path inside the fixture (2026-11-28)
-- `2e712c7` — feat(auth): consent, privacy center, session inventory and festival UI (2026-11-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -1,3 +1,4 @@
+import { journeySessionHeaders } from '../features/analytics/journey.js';
 import { currentLocale, formatCurrency, message, t } from './i18n.js';
 import { vi } from '../shared/locale.js';
 
@@ -44,6 +45,9 @@ export const api = {
   async request(url, options) {
     let response;
     const headers = new Headers(options.headers);
+    if (options.method === 'POST' && (/^\/gifts\/gifts\/[^/?]+\/(?:replies|rsvp)(?:\?|$)/.test(url) || url === '/designs/designs')) {
+      for (const [name, value] of Object.entries(journeySessionHeaders())) headers.set(name, value);
+    }
     headers.set('x-momevia-locale', currentLocale());
     try {
       response = await fetch(`/api${url}`, {

@@ -1,3 +1,4 @@
+import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { originalDefinition } from '../shared/canvas/originals-data.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
@@ -447,6 +448,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
   try {
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
+    if (!route || ['explore','template','create','design'].includes(route)) trackVisit();
     if(!['explore','template','favorites'].includes(route)){await ensureFullStyles();if(generation!==renderGeneration)return;}
     if (["create", "design"].includes(route) || (route === "admin" && id === "library")) {
       try { await loadLibrary(); }
@@ -556,6 +558,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (document.visibilityState === "visible")
           api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal }).catch(closed);
       };
+      const trackOpen = event => {
+        if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host]')) trackRecipientOpen(event, giftEndpoint, query);
+      };
+      main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
+      main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
       document.addEventListener("visibilitychange", recheck, { signal: lifetime.signal });
       const poll = setInterval(recheck, 15000);
       lifetime.signal.addEventListener("abort", () => clearInterval(poll), { once: true });
@@ -814,6 +822,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (generation !== renderGeneration) return;
         routeController = mountAdminLibrary(main, { api, initialCategory: id === 'music-library' ? 'audio' : 'element' });
         await routeController.ready;
+      } else if (id === 'journey' && segments.length === 2) {
+        const { mountAdminJourney } = await import('../pages/admin-journey.js');
+        if (generation !== renderGeneration) return;
+        routeController = mountAdminJourney(main, { api });
+        await routeController.ready;
       } else if (id === "payments" && segments.length === 2) {
         refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
         const lifetime = new AbortController();
@@ -1018,6 +1031,7 @@ async function copyText(trigger) {
   try {
     await navigator.clipboard.writeText(value);
     toast(message("gift.share.copied"));
+    return true;
   } catch {
     if (!trigger.isConnected) return;
     const instruction = message("gift.share.manualCopy");

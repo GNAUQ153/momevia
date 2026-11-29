@@ -1,3 +1,6 @@
+import { JourneyRepository } from '../modules/analytics/repository.mjs';
+import { JourneyService } from '../modules/analytics/service.mjs';
+import { registerJourneyRoutes } from '../modules/analytics/routes.mjs';
 import {requireLocalVideo} from '../modules/designs/local-video.service.mjs';
 import { createPerformanceMonitor, performanceInterval } from '../shared/performance-monitor.mjs';
 import { MySqlClient } from '../infrastructure/mysql/client.mjs';
@@ -110,6 +113,13 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     requireGiftPermission(gift, invite);
     return gift.id;
   } });
+  const journey = process.env.MVP_JOURNEY_STORAGE === 'mysql'
+    ? new JourneyService({ repository: new JourneyRepository(mysqlClient), secret: config.jwtSecret,
+      enabled: process.env.MVP_JOURNEY_ENABLED === 'true' && designs.profile.supported && designs.profile.mode === 'mysql' }) : null;
+  designs.service.analytics = gifts.service.analytics = checkout.paymentService.repository.analytics = journey;
+  const journeyRoutes = registerJourneyRoutes({ analytics: journey, designs, gifts, resolveUser });
+  modules.journey = { close: async () => { journeyRoutes.close(); await journey?.close(); } };
+  journey?.start();
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
   registerContextRoutes(checkout.router, { service: designs.service, resolveUser, config });
   gifts.router.on('GET', '/gifts/:slug/assets/:assetId', async ({ req, res, params, url }) => {

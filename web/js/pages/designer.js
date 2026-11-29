@@ -78,6 +78,7 @@ import { createMusicPanel, filterMusicPanel, syncMusicPanel } from '../features/
 import { openCanvasPreview } from "../features/canvas-editor/preview-dialog.js";
 import { createSenderJourney } from "../features/canvas-editor/sender-journey.js";
 import { openGiftAccessDialog } from "../features/canvas-editor/gift-access-dialog.js";
+import { trackDraftEdit } from "../features/analytics/journey.js";
 import { icon } from "../ui/icons.js";
 import { createSceneLayerPanel } from "../features/canvas-editor/scene-layer-panel.js";
 import { mountSceneMenus } from '../features/canvas-editor/scene-menu.js';
@@ -316,7 +317,7 @@ export function mountDesigner(
     if(usesMotions(next.document))next.document.schemaVersion=next.document.registryVersion=4;
     else if(usesSound(next.document)&&next.document.schemaVersion<3)next.document.schemaVersion=next.document.registryVersion=3;
     validateDocument(next.document);
-    store.replace(next, label, options);
+    if (store.replace(next, label, options) && design.purpose !== 'creator') trackDraftEdit(design.id);
     clearError();
   }
   function designView() {

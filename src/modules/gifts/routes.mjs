@@ -5,6 +5,7 @@ import { clientIp } from '../../shared/proxy.mjs';
 import { giftOwnerLinks, giftShareUrl } from './links.mjs';
 import { readRequestIds, replyView } from './replies.mjs';
 import { recipientWorkbook } from './recipient-workbook.mjs';
+import { recordDraft, recordGiftResponse } from '../analytics/hooks.mjs';
 
 export function registerRoutes(router, { config, creationLimit, globalReplies, service, resolveUser = currentUser }) {
   const withShareUrl = gift => ({ ...gift, url: giftShareUrl(config.baseUrl, gift.slug) });
@@ -67,12 +68,14 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
   router.on('POST', '/gifts/mine/:slug/regift', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
     const result = await service.regift(user, params.slug, await parseJson(req, 4096));
+    recordDraft(service, req, result);
     sendJson(res, result.replayed ? 200 : 201, result);
   });
   router.on('POST', '/gifts', async ({req,res}) => {
     const user = await resolveUser(req, config.jwtSecret);
     if (!creationLimit.consume(user.sub)) throw localizedError(429, 'errors.gift.createLimit');
     const gift = await service.create(user, await parseJson(req));
+    service.analytics?.published(null, gift);
     sendJson(res, 201, { gift: ownerShare({ ...gift, imageFile: undefined, userId: undefined }) });
   });
   router.on('GET', '/gifts/:slug', async ({res,params,url}) => sendJson(res, 200, {gift: withShareUrl(await service.publicGift(params.slug, url.searchParams.get('invite'), url.searchParams.get('r')))}));
@@ -91,12 +94,14 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 1024);
     const rsvp = await service.respondRsvp(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), body);
+    recordGiftResponse(service, req, params.slug, 'rsvp_sent', { token: url.searchParams.get('r'), at: rsvp.updatedAt });
     sendJson(res, 200, { rsvp });
   });
   router.on('POST', '/gifts/:slug/replies', async ({req,res,params,url}) => {
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 8192);
     const reply = await service.reply(params.slug, body, clientIp(req), url.searchParams.get('invite'), url.searchParams.get('r'));
+    recordGiftResponse(service, req, params.slug, 'reply_sent', { id: reply.id, at: reply.createdAt });
     sendJson(res, 201, { reply: replyView(reply) });
   });
 }

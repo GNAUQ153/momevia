@@ -1,3 +1,4 @@
+import { sourceCard } from '../analytics/service.mjs';
 import { createRecipients } from '../gifts/recipients.mjs';
 import { SEMANTIC_TEMPLATE_IDS, captureSemanticRoles } from '../../../web/js/shared/canvas/template-slots.js';
 import { randomUUID } from 'node:crypto';
@@ -190,7 +191,10 @@ export class DesignsService {
     }
     if(this.flags.sfxCreate===false)for(const element of document.elements)if(element.sound&&canonicalStringify(element.sound)!==canonicalStringify(design.document.elements.find(e=>e.id===element.id)?.sound||null))this.requireSoundCreate();
     await this.assetsFor(user.sub, document, design.provenance?.purpose === 'creator');
-    return this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, current => this.enforcePolicy(current, document));
+    const result = await this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, current => this.enforcePolicy(current, document));
+    if (design.provenance?.purpose !== 'creator' && !result.replayed)
+      this.analytics?.record('draft_saved', id, sourceCard(design));
+    return result;
   }
   async duplicate(user, id, input) {
     this.requireEdit(); fields(input, ['mutationId']); uuid(input.mutationId);
@@ -220,7 +224,10 @@ export class DesignsService {
     fields(input, ['expectedRevision']); revision(input.expectedRevision); const d = await this.get(user, id);
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     if (d.revision !== input.expectedRevision) throw canvasError(409, 'REVISION_CONFLICT', 'Thiết kế đã thay đổi. Tải lại để kiểm tra bản mới.');
-    return this.check(d);
+    const result = await this.check(d);
+    if (result.canPublish || (result.authorization.status === 'needs_template_license' && result.blockers.every(b => b.code === 'TEMPLATE_LICENSE_REQUIRED')))
+      this.analytics?.record('draft_completed', id, sourceCard(d));
+    return result;
   }
   requireProfile() {
     if (!this.profile.supported) throw canvasError(503, 'CANVAS_PROFILE_UNSUPPORTED', 'Cấu hình storage canvas chưa đồng nhất; xuất bản đang bị chặn.');

@@ -82,5 +82,9 @@
   {
     "version": "021_identity_role_audit",
     "sha256": "cbc43e3d1b0cb7e5c952066f13863dc10945ea1bfb0d705269dd05e70dc66428"
+  },
+  {
+    "version": "022_mvp_journey",
+    "sha256": "86e05df97656a29c91e536064872c5849518644db5486c8f14ac30f131bbf022"
   }
 ]

@@ -57,7 +57,7 @@ export function createGiftViews({
 
   function successPage(gift) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
-    if (gift.recipientMode === 'list') return `<section class="success-section"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
+    if (gift.recipientMode === 'list') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
     const primaryInvited = gift.access?.open === "invite";
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const shareLink = (url, invited, primary) => {
@@ -70,7 +70,7 @@ export function createGiftViews({
         ${share ? `<button class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic")}</button>` : ''}
         <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button></div></section>`;
     };
-    return `<section class="success-section"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
+    return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
       <h1>${text("gift.share.ready")}</h1>
       <div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
         <ol>
@@ -182,7 +182,7 @@ export function createGiftViews({
     const renewal = active && Number.isInteger(gift.renewalDays) && gift.renewalDays > 0 && gift.renewalDays <= 30
       ? `<button type="button" class="btn btn--outline" data-action="renew-gift" data-id="${slug}" data-expiry="${e(gift.expiresAt)}" data-days="${gift.renewalDays}">${text("studio.gifts.renew", { days: gift.renewalDays })}</button>` : '';
     const regift = gift.canRegift ? `<button class="btn btn--outline" data-action="regift" data-id="${slug}">${text("studio.gifts.regift")}</button>` : "";
-    return `<article class="my-gift my-gift--sent"><div class="my-gift-art artwork artwork--${e(gift.theme)}">${icon("gift", 40)}</div><div class="my-gift-detail"><span>${recipient}</span><h3>${e(gift.templateTitle)}</h3><p>${status} - ${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</p>${warning}</div><div class="my-gift-actions">${opens}${renewal}<button class="btn btn--outline" data-action="gift-inbox" data-id="${slug}">${text('studio.gifts.replies', { count: Number(gift.replyCount) })}<span data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span></button>${gift.recipientMode && gift.recipientMode !== "manual" ? `<button class="btn btn--outline" data-action="recipient-results" data-id="${slug}">${text("recipient.results.button", { count: Number(gift.recipientCount || 0) })}</button>` : ""}${regift}${archive}</div></article>`;
+    return `<article class="my-gift my-gift--sent" data-gift-id="${e(gift.id)}"><div class="my-gift-art artwork artwork--${e(gift.theme)}">${icon("gift", 40)}</div><div class="my-gift-detail"><span>${recipient}</span><h3>${e(gift.templateTitle)}</h3><p>${status} - ${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</p>${warning}</div><div class="my-gift-actions">${opens}${renewal}<button class="btn btn--outline" data-action="gift-inbox" data-id="${slug}">${text('studio.gifts.replies', { count: Number(gift.replyCount) })}<span data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span></button>${gift.recipientMode && gift.recipientMode !== "manual" ? `<button class="btn btn--outline" data-action="recipient-results" data-id="${slug}">${text("recipient.results.button", { count: Number(gift.recipientCount || 0) })}</button>` : ""}${regift}${archive}</div></article>`;
   }
 
   return {

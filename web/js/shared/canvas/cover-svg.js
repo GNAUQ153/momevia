@@ -27,7 +27,7 @@ function assemblySvg(node,images){
  const draw=part=>{
   const index=assembly.parts.indexOf(part),clipId=`assembly-${id}-${index}`,rest=part.rest||{},transform=rest.x!==undefined||rest.y!==undefined||rest.rotation!==undefined?` transform="translate(${rest.x||0} ${rest.y||0}) rotate(${rest.rotation||0} ${part.anchor.x*100} ${part.anchor.y*100})"`:'';
   const boundary=part.clip?(part.clip.d?`<path clip-rule="evenodd" d="${escape(part.clip.d)}"/>`:part.clip.x!==undefined?`<rect x="${part.clip.x}" y="${part.clip.y}" width="${part.clip.width}" height="${part.clip.height}"/>`:`<ellipse cx="${part.clip.cx}" cy="${part.clip.cy}" rx="${part.clip.rx}" ry="${part.clip.ry}"/>`):'';
-  const media=part.image&&(images.get(part.image.mediaId)||images.get(p.assetId)),picture=part.image&&media?`<image href="${escape(media.url)}" x="${part.image.x}" y="${part.image.y}" width="${part.image.width}" height="${part.image.height}" preserveAspectRatio="none"/>`:'';
+  const media=part.image&&(images.get(p.assetId)||images.get(part.image.mediaId)),picture=part.image&&media?`<image href="${escape(media.url)}" x="${part.image.x}" y="${part.image.y}" width="${part.image.width}" height="${part.image.height}" preserveAspectRatio="none"/>`:'';
   const paths=part.vector.paths.map(path=>`<path d="${escape(path.d)}" fill="${paint(path.fill)||'none'}" stroke="${paint(path.stroke)||'none'}" stroke-width="${path.strokeWidth==='strokeWidth'?p.strokeWidth||0:path.strokeWidth||0}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   return `${boundary?`<clipPath id="${clipId}">${boundary}</clipPath>`:''}<g${transform}${rest.opacity!==undefined?` opacity="${rest.opacity}"`:''}${boundary?` clip-path="url(#${clipId})"`:''}>${picture}${paths}${assembly.parts.filter(child=>child.parent===part.id).map(draw).join('')}</g>`;
  };
@@ -106,7 +106,7 @@ function wrap(text, width, size, font, embeddedSerif = false) {
 function photoSvg(photo, media, w, h, id) {
   const url = media?.url || media;
   let inner;
-  if (typeof url === 'string' && /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(url)) {
+  if (typeof url === 'string' && /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(url)) {
     if (media?.width && media?.height) {
       const scale = (photo.fit === 'contain' ? Math.min : Math.max)(w / media.width, h / media.height);
       const width = media.width * scale, height = media.height * scale;
@@ -186,12 +186,12 @@ function interactionSvg(node, images, event) {
     (p.kind === 'event-countdown' ? labelSvg('00 : 00 : 00',16,123,w-32,25) : '');
 }
 
-export function previewSvg(document, sceneId = document.entrySceneId, images = new Map(), { serifWoff2, validationMode = 'publish', locale = 'vi', ariaLabel } = {}) {
+export function previewSvg(document, sceneId = document.entrySceneId, images = new Map(), { serifWoff2, validationMode = 'publish', locale = 'vi', ariaLabel, canvasFonts = false, resolveText } = {}) {
   validateDocument(document, { mode: validationMode, requiredBindings: [] });
   const scene = document.scenes.find(s => s.id === sceneId), presentation=scenePresentation(document,scene), size = { ...presentation.size };
   const nodes = new Map(presentation.elements.map(element => [element.id, element]));
   const measured = new Map((scene.flow?document.elements.filter(e=>e.type==='text'&&scene.elementIds.includes(e.id)):[]).map(e=>{
-    const value=e.props.textBinding?document.bindings[e.props.textBinding].value:e.props.text;
+    const value=resolveText ? resolveText(e, document) : e.props.textBinding?document.bindings[e.props.textBinding].value:e.props.text;
     return [e.id,wrap(value,e.layout.width,e.props.fontSize,e.props.fontToken,Boolean(serifWoff2)).length*e.props.fontSize*(e.props.lineHeight||1.4)];
   }));
   const footer=sceneFooterLayout(presentation.elements,size);
@@ -216,10 +216,11 @@ export function previewSvg(document, sceneId = document.entrySceneId, images = n
       : `<rect width="${w}" height="${h}" rx="${p.radius || 0}" fill="${p.color}" stroke="${p.strokeColor}" stroke-width="${p.strokeWidth || 0}"/>`;
     else if (node.type === 'line') body = `<path d="M0 1H${w}" stroke="${p.color}" stroke-width="${p.strokeWidth || 1}"/>`;
     else if (node.type === 'text') {
-      const text = p.textBinding ? document.bindings[p.textBinding].value : p.text;
+      const text = resolveText ? resolveText(node, document) : p.textBinding ? document.bindings[p.textBinding].value : p.text;
       const lines = wrap(text, w, p.fontSize, p.fontToken,Boolean(serifWoff2)), anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
       const tx = anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0;
-      body = `<text x="${tx}" y="${p.fontSize}" fill="${p.color}" font-family="${p.fontToken === 'serif' ? 'Georgia,serif' : 'Arial,sans-serif'}" font-size="${p.fontSize}" ${p.fontStyle ? `font-style="${p.fontStyle}" ` : ''}font-weight="${p.fontWeight || (node.accessibility.role === 'heading' ? '700' : '400')}" text-anchor="${anchor}">${lines.map((line, i) => `<tspan x="${tx}" dy="${i ? p.fontSize * (p.lineHeight || 1.4) : 0}">${p.dropCap && !i ? `<tspan font-size="${p.fontSize*1.65}">${escape(line[0] || '')}</tspan>${escape(line.slice(1))}` : escape(line)}</tspan>`).join('')}</text>`;
+      const family = canvasFonts ? ({ serif: 'Lora', heading: 'Plus Jakarta Sans', body: 'Inter' }[p.fontToken] || 'Inter') : p.fontToken === 'serif' ? 'Georgia,serif' : 'Arial,sans-serif';
+      body = `<text x="${tx}" y="${p.fontSize}" fill="${p.color}" font-family="${family}" font-size="${p.fontSize}" ${p.fontStyle ? `font-style="${p.fontStyle}" ` : ''}font-weight="${p.fontWeight || (node.accessibility.role === 'heading' ? '700' : '400')}" text-anchor="${anchor}">${lines.map((line, i) => `<tspan x="${tx}" dy="${i ? p.fontSize * (p.lineHeight || 1.4) : 0}">${p.dropCap && !i ? `<tspan font-size="${p.fontSize*1.65}">${escape(line[0] || '')}</tspan>${escape(line.slice(1))}` : escape(line)}</tspan>`).join('')}</text>`;
     } else if (node.type === 'sticker') body = `<text x="${w / 2}" y="${h * .77}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${Math.min(w, h) * .8}" fill="${p.color}">${escape(STICKERS[p.stickerId])}</text>`;
     else if (['button', 'envelope', 'gift-box', 'sound-button'].includes(node.type)) {
       const envelope = node.type === 'envelope', box = node.type === 'gift-box', photoCaption=envelope&&p.preset==='photo-caption-v3';
@@ -238,7 +239,7 @@ export function previewSvg(document, sceneId = document.entrySceneId, images = n
     } else if (node.type === 'image') {
       const photoHeight = p.caption ? Math.max(1, h - 32) : h;
       const media=images.get(p.assetId);
-      body = flow.surfaces.has(id)&&media?.width&&media?.height&&/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(media.url)
+      body = flow.surfaces.has(id)&&media?.width&&media?.height&&/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(media.url)
         ? paperSlices(media.width,media.height,w,photoHeight).map(s=>`<svg x="${s.x}" y="${s.y}" width="${s.width}" height="${s.height}" viewBox="${s.sx} ${s.sy} ${s.sw} ${s.sh}" preserveAspectRatio="none"><image href="${escape(media.url)}" width="${media.width}" height="${media.height}"/></svg>`).join('')
         : photoSvg(p, media, w, photoHeight, node.id);
       if (p.caption) body += `<rect y="${photoHeight}" width="${w}" height="32" fill="#FFF7EE"/><text x="6" y="${photoHeight+16}" font-family="Arial,sans-serif" font-size="14" fill="#32243B">${wrap(p.caption,w-12,14,'body').slice(0,2).map((line,i)=>`<tspan x="6" dy="${i*14}">${escape(line)}</tspan>`).join('')}</text>`;

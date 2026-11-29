@@ -5,6 +5,10 @@ export const isRsvpStatus = value => RSVP_STATUSES.includes(value);
 // replyMode retain the existing Gifts-level RSVP surface.
 export const hasCanvasResponse = document => Boolean(document?.elements?.some(e=>e.type==='reply'&&['attendance','message'].includes(e.props?.replyMode)));
 
+// Message-only scenes can coexist with the external attendance form.
+export const hasCanvasAttendance = document => Boolean(document?.elements?.some(e =>
+  e.type === 'reply' && e.props?.replyMode === 'attendance'));
+
 export function rsvpCounts(recipients) {
   const counts = { attending: 0, declined: 0, tentative: 0, unanswered: 0 };
   for (const recipient of recipients) {

@@ -3,6 +3,7 @@ import { escapeHtml as e } from '../core/api.js';
 import { icon } from '../ui/icons.js';
 import { advanceRecipientStage } from '../features/gifts/recipient-journey.js';
 import { mountInbox } from '../features/gifts/inbox.js';
+import { trackGiftAction } from '../features/analytics/journey.js';
 
 // Nhóm hành động studio; nhận dependency từ Application Controller.
 export function createStudioActions({
@@ -17,7 +18,26 @@ export function createStudioActions({
   draftCards,
   copyText,
 }) {
+  const giftId = control => control.closest('[data-gift-id]')?.dataset.giftId;
+  const copyGiftLink = async control => {
+    const id = giftId(control);
+    if (await copyText(control) && id) trackGiftAction('link_copied', id);
+  };
   return [
+    [["correct-event"], async (_action, element) => {
+      const { gift } = await api.get('/gifts/gifts/mine/' + encodeURIComponent(element.dataset.id) + '/event');
+      const { openEventCorrection } = await import('../features/gifts/event-correction.js');
+      if (element.isConnected) openEventCorrection({ gift, api, openModal, modal, render });
+    }],
+    [["download-cover"], async (_action, element) => {
+      if (element.disabled) return;
+      element.disabled = true;
+      try {
+        const { downloadPublishedCover } = await import('../features/gifts/published-cover.js');
+        const id = await downloadPublishedCover(api, element.dataset.id, () => element.isConnected);
+        if (id) trackGiftAction('image_downloaded', id);
+      } finally { if (element.isConnected) element.disabled = false; }
+    }],
     [["archive-design", "revoke-gift"], async (action, element) => {
       const archive = action === "archive-design";
       const confirmed = window.confirm(archive
@@ -49,7 +69,7 @@ export function createStudioActions({
       return;
     }],
     [["recipient-results"], async (action, element) => {
-      openModal(`<div data-recipient-results-host></div>`);
+      openModal(`<div data-recipient-results-host data-gift-id="${e(giftId(element) || '')}"></div>`);
       const { mountRecipientResults } = await import("../features/gifts/recipient-results.js");
       await mountRecipientResults(modal.querySelector("[data-recipient-results-host]"), element.dataset.id);
       return;
@@ -112,13 +132,16 @@ export function createStudioActions({
       return;
     }],
     [["copy-link"], async (action, element) => {
-      return copyText(element);
+      return copyGiftLink(element);
     }],
     [["share-gift"], async (action, element) => {
       try {
+        const id = giftId(element);
+        if (id) trackGiftAction('share_opened', id);
         await navigator.share({ url: element.dataset.value });
+        if (id) trackGiftAction('share_completed', id);
       } catch (error) {
-        if (error.name !== "AbortError") await copyText(element);
+        if (error.name !== "AbortError") await copyGiftLink(element);
       }
       return;
     }],
@@ -128,7 +151,7 @@ export function createStudioActions({
       if(generation!==getRenderGeneration()||!element.isConnected)return;
       const url = giftQrDataUrl(link);
       openModal(
-        `<div class="qr-modal" data-copy-container><h2>${text('gift.qr.title')}</h2><p>${text('gift.qr.hint')}</p><img class="qr-image" src="${e(url)}" ${attr('alt', 'gift.qr.alt')}/><a class="btn btn--dark btn--wide" href="${e(url)}" download="momevia-qr.gif">${text('gift.qr.download')}</a><button class="btn btn--outline btn--wide" data-action="copy-link" data-value="${e(link)}">${icon("copy", 17)} ${text('studio.gifts.copy')}</button><label class="field" data-copy-fallback hidden><span>${text('gift.share.link')}</span><input data-copy-value readonly value="${e(link)}"/></label></div>`,
+        `<div class="qr-modal" data-copy-container data-gift-id="${e(giftId(element) || '')}"><h2>${text('gift.qr.title')}</h2><p>${text('gift.qr.hint')}</p><img class="qr-image" src="${e(url)}" ${attr('alt', 'gift.qr.alt')}/><a class="btn btn--dark btn--wide" href="${e(url)}" download="momevia-qr.gif">${text('gift.qr.download')}</a><button class="btn btn--outline btn--wide" data-action="copy-link" data-value="${e(link)}">${icon("copy", 17)} ${text('studio.gifts.copy')}</button><label class="field" data-copy-fallback hidden><span>${text('gift.share.link')}</span><input data-copy-value readonly value="${e(link)}"/></label></div>`,
       );
       return;
     }],

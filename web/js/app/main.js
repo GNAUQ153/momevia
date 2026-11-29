@@ -2,7 +2,8 @@ import { originalDefinition } from '../shared/canvas/originals-data.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { createCatalogActions } from './catalog-actions.js';
-import { hasCanvasResponse } from '../shared/rsvp.js';
+import { hasCanvasAttendance } from '../shared/rsvp.js';
+import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
 import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
@@ -451,6 +452,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
   try {
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
+    if (!route || ['explore','template','create','design'].includes(route)) trackVisit();
     if(!['explore','template','favorites'].includes(route)){await ensureFullStyles();if(generation!==renderGeneration)return;}
     if (["create", "design"].includes(route) || (route === "admin" && id === "library")) {
       try { await loadLibrary(); }
@@ -495,6 +497,17 @@ async function render({ transition = false, resetScroll = false } = {}) {
       id &&
       segments.length === 2
     ) {
+      const search = new URLSearchParams(location.search);
+      const mode = search.get("mode");
+      const trial = route === "create" && ['sunny-wishes', 'confetti'].includes(id)
+        && !search.has('version') && (mode === 'trial' || (!state.user && (!mode || mode === 'quick')));
+      if (trial) {
+        const { mountGuestTrialPage } = await import('../features/catalog/guest-trial-page.js');
+        if (generation !== renderGeneration) return;
+        commitPage();
+        routeController = mountGuestTrialPage(main, { templateId: id, user: state.user, api, navigate });
+        return;
+      }
       if (!state.user) {
         requireLogin(location.pathname + location.search);
         return;
@@ -556,10 +569,22 @@ async function render({ transition = false, resetScroll = false } = {}) {
       }
       repliesEndpoint = `${giftEndpoint}/replies${query}`;
       if (generation !== renderGeneration) return;
-      const recheck = () => {
-        if (document.visibilityState === "visible")
-          api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal }).catch(closed);
+      let checking = false;
+      const recheck = async () => {
+        if (checking || document.visibilityState !== "visible" || lifetime.signal.aborted) return;
+        checking = true;
+        try {
+          const status = await api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal });
+          if (!lifetime.signal.aborted && generation === renderGeneration && (status.eventVersion || 0) !== (gift.eventVersion || 0)) await render();
+        } catch (error) { closed(error); }
+        finally { checking = false; }
       };
+      const trackOpen = event => {
+        if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host]')) trackRecipientOpen(event, giftEndpoint, query);
+      };
+      main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
+      main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
       document.addEventListener("visibilitychange", recheck, { signal: lifetime.signal });
       const poll = setInterval(recheck, 15000);
       lifetime.signal.addEventListener("abort", () => clearInterval(poll), { once: true });
@@ -570,11 +595,14 @@ async function render({ transition = false, resetScroll = false } = {}) {
       if (gift.documentSnapshot) {
         document.body.classList.add("is-playing-gift");
         const openMeRecipient = ['garden-tea','club-22-invitation', 'cozy-christmas-invitation', 'tet-phong-thu'].includes(gift.templateId);
-        const originalInvitation = originalDefinition(gift.templateId)?.cardType === 'invitation' && gift.invitation;
+        const hasInvitation = Boolean(gift.invitation);
         const { mountPlayer } =
           await import("../features/gift-runtime/index.js");
         if (generation !== renderGeneration) return;
-        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell"><div id="canvas-public-player" class="recipient-player-host"></div>${originalInvitation ? '<div data-event-tools hidden></div>' : ''}${gift.rsvp && !hasCanvasResponse(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
+        const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
+        const hideToolsOnCover = gift.documentSnapshot.scenes.length > 1;
+        const toolsHost = hasInvitation ? `<div data-event-tools${hideToolsOnCover ? ' hidden' : ''}></div>` : '';
+        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${toolsHost}${gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
         const player = mountPlayer(
           document.getElementById("canvas-public-player"),
           {
@@ -586,7 +614,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
             mode: "public",
             onSceneChange: sceneId => {
               const eventTools = main.querySelector('[data-event-tools]');
-              if (eventTools) eventTools.hidden = sceneId === gift.documentSnapshot.entrySceneId;
+              if (eventTools) eventTools.hidden = hideToolsOnCover && sceneId === gift.documentSnapshot.entrySceneId;
               if (gift.templateId === 'garden-tea') {
                 const host = main.querySelector('[data-rsvp-host]');
                 if (host) host.hidden = sceneId !== 'scene-reply';
@@ -639,12 +667,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (christmasGift) christmas.mountChristmasGift(main.querySelector(".recipient-player-host"), {
           signal: lifetime.signal, hasSoundtrack: Boolean(gift.documentSnapshot.soundtrack),
         });
-        if (originalInvitation) {
+        if (hasInvitation) {
           const { mountInvitationTools } = await import('../features/gifts/invitation-tools.js');
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
-          mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, { title: gift.title, signal: lifetime.signal });
+          mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, { title: gift.title, uid: gift.id, version: gift.eventVersion || 0, signal: lifetime.signal });
         }
-        if (gift.rsvp && !hasCanvasResponse(gift.documentSnapshot)) {
+        if (gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot)) {
           const { mountRsvp } = await import('../features/gifts/rsvp.js');
           const mount = mountRsvp;
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
@@ -817,6 +845,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
         const { mountAdminLibrary } = await import('../features/admin-library/index.js');
         if (generation !== renderGeneration) return;
         routeController = mountAdminLibrary(main, { api, initialCategory: id === 'music-library' ? 'audio' : 'element' });
+        await routeController.ready;
+      } else if (id === 'journey' && segments.length === 2) {
+        const { mountAdminJourney } = await import('../pages/admin-journey.js');
+        if (generation !== renderGeneration) return;
+        routeController = mountAdminJourney(main, { api });
         await routeController.ready;
       } else if (id === "payments" && segments.length === 2) {
         refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
@@ -1022,6 +1055,7 @@ async function copyText(trigger) {
   try {
     await navigator.clipboard.writeText(value);
     toast(message("gift.share.copied"));
+    return true;
   } catch {
     if (!trigger.isConnected) return;
     const instruction = message("gift.share.manualCopy");

@@ -5,6 +5,7 @@ import { clientIp } from '../../shared/proxy.mjs';
 import { giftOwnerLinks, giftShareUrl } from './links.mjs';
 import { readRequestIds, replyView } from './replies.mjs';
 import { recipientWorkbook } from './recipient-workbook.mjs';
+import { recordDraft, recordGiftResponse } from '../analytics/hooks.mjs';
 
 export function registerRoutes(router, { config, creationLimit, globalReplies, service, resolveUser = currentUser }) {
   const withShareUrl = gift => ({ ...gift, url: giftShareUrl(config.baseUrl, gift.slug) });
@@ -23,7 +24,31 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
   });
   router.on('GET', '/gifts/mine/:slug/recipients', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
-    sendJson(res, 200, { recipients: await service.recipientRows(user, params.slug) });
+    sendJson(res, 200, await service.recipientResults(user, params.slug));
+  });
+  router.on('GET', '/gifts/mine/:slug/event', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, { gift: ownerShare(await service.eventEditor(user, params.slug)) });
+  });
+  router.on('POST', '/gifts/mine/:slug/event', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await service.correctInvitation(user, params.slug, await parseJson(req, 65536)));
+  });
+  router.on('GET', '/gifts/mine/:slug/cover', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, { cover: await service.cover(user, params.slug) });
+  });
+  router.on('GET', '/gifts/mine/:slug/cover/status', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await service.coverStatus(user, params.slug));
+  });
+  router.on('GET', '/gifts/mine/:slug/cover/photo', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    streamPrivateAsset(res, await service.coverPhoto(user, params.slug));
+  });
+  router.on('GET', '/gifts/mine/:slug/cover/assets/:assetId', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    streamPrivateAsset(res, await service.coverAsset(user, params.slug, params.assetId));
   });
   router.on('GET', '/gifts/mine/:slug/recipients.csv', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
@@ -67,18 +92,19 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
   router.on('POST', '/gifts/mine/:slug/regift', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
     const result = await service.regift(user, params.slug, await parseJson(req, 4096));
+    recordDraft(service, req, result);
     sendJson(res, result.replayed ? 200 : 201, result);
   });
   router.on('POST', '/gifts', async ({req,res}) => {
     const user = await resolveUser(req, config.jwtSecret);
     if (!creationLimit.consume(user.sub)) throw localizedError(429, 'errors.gift.createLimit');
     const gift = await service.create(user, await parseJson(req));
+    service.analytics?.published(null, gift);
     sendJson(res, 201, { gift: ownerShare({ ...gift, imageFile: undefined, userId: undefined }) });
   });
   router.on('GET', '/gifts/:slug', async ({res,params,url}) => sendJson(res, 200, {gift: withShareUrl(await service.publicGift(params.slug, url.searchParams.get('invite'), url.searchParams.get('r')))}));
   router.on('GET', '/gifts/:slug/status', async ({res,params,url}) => {
-    await service.publicStatus(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'));
-    sendJson(res, 200, { status: 'active' });
+    sendJson(res, 200, await service.publicStatus(params.slug, url.searchParams.get('invite'), url.searchParams.get('r')));
   });
   router.on('GET', '/gifts/:slug/photo', async ({res,params,url}) => {
     const { filePath, contentType } = await service.photo(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'));
@@ -91,12 +117,14 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 1024);
     const rsvp = await service.respondRsvp(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), body);
+    recordGiftResponse(service, req, params.slug, 'rsvp_sent', { token: url.searchParams.get('r'), at: rsvp.updatedAt });
     sendJson(res, 200, { rsvp });
   });
   router.on('POST', '/gifts/:slug/replies', async ({req,res,params,url}) => {
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 8192);
     const reply = await service.reply(params.slug, body, clientIp(req), url.searchParams.get('invite'), url.searchParams.get('r'));
+    recordGiftResponse(service, req, params.slug, 'reply_sent', { id: reply.id, at: reply.createdAt });
     sendJson(res, 201, { reply: replyView(reply) });
   });
 }

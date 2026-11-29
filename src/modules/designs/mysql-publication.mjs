@@ -5,6 +5,7 @@ import { activeEntitlementSql } from '../checkout/entitlement-policy.mjs';
 import { readPublicationAuthority, consumePublicationCredit } from '../checkout/publication-credit.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { requireActiveGift } from '../gifts/access.mjs';
+import { verifiedClockIds } from './published-event-clocks.mjs';
 import { designFromRow, assetFromRow, iso, jsonValue } from './mysql-row-mapping.mjs';
 import { canvasTransaction, canvasError, ensureAssets, lockOwner, lockedDesign, sameRequest, sameRevision, insertGiftAssetRefs } from './mysql-transaction.mjs';
 
@@ -114,6 +115,24 @@ export class MySqlPublicationUnitOfWork {
         VALUES (?,?,?,?,?,?)`, [ownerId, request.idempotencyKey, requestHash, design.id, design.revision, savedGift.id]);
       return { gift: savedGift, publishedRevision: design.revision, replayed: false };
     });
+  }
+  async publishedClockIds(gift, { includeDraft = true } = {}) {
+    const [rows] = await this.client.execute(`SELECT v.id AS version_id,v.document AS snapshot,v.document_hash AS source_hash,
+        v.revision AS published_revision,d.id AS design_id,d.owner_id,d.revision,d.document_hash,
+        CASE WHEN ? AND d.revision=v.revision AND d.document_hash=v.document_hash THEN d.document END AS document,
+        CASE WHEN ? AND d.revision=v.revision AND d.document_hash=v.document_hash THEN d.provenance END AS provenance
+      FROM gifts g JOIN design_versions v ON v.id=g.design_version_id
+      JOIN designs d ON d.id=v.design_id AND d.owner_id=g.user_id
+      WHERE g.id=? AND g.user_id=? AND v.id=? LIMIT 1`, [includeDraft, includeDraft, gift.id, gift.userId, gift.designVersionId]);
+    const row = rows[0];
+    if (!row) return null;
+    return verifiedClockIds(gift, {
+      id: row.version_id, designId: row.design_id, revision: Number(row.published_revision),
+      document: jsonValue(row.snapshot), documentHash: row.source_hash,
+    }, {
+      id: row.design_id, ownerId: row.owner_id, revision: Number(row.revision),
+      document: jsonValue(row.document), documentHash: row.document_hash, provenance: jsonValue(row.provenance),
+    }, includeDraft);
   }
   async pinnedAsset(slug, assetId) {
     const [rows] = await this.client.execute(`SELECT a.*,g.expires_at,g.payload AS gift_payload FROM gift_asset_refs r

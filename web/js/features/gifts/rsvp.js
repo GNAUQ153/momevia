@@ -2,8 +2,10 @@ import { message, setText, text } from '../../core/i18n.js';
 import { RSVP_STATUSES, isRsvpStatus } from '../../shared/rsvp.js';
 
 // Chỉ dùng mã nhận hiện có trong URL API; không lưu hoặc chia sẻ thông tin khách khác.
-export function mountRsvp(host, initial, { submit, signal, onClosed }) {
-  let state = initial;
+export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt }) {
+  let state = initial, saving = false, timer;
+  const cutoff = Date.parse(eventAt);
+  const closed = () => !state.canRespond || Date.now() >= cutoff;
   host.innerHTML = `<section class="rsvp-panel" aria-labelledby="rsvp-heading">
     <h2 id="rsvp-heading">${text('rsvp.title')}</h2>
     <p>${text('rsvp.hint')}</p>
@@ -26,9 +28,8 @@ export function mountRsvp(host, initial, { submit, signal, onClosed }) {
   function messageStatus(status) { return isRsvpStatus(status) ? status : 'unanswered'; }
   function renderCurrent() {
     setText(current, message(`rsvp.status.${messageStatus(state.status)}`));
-    if (!state.canRespond) {
-      select.disabled = true;
-      button.disabled = true;
+    select.disabled = button.disabled = saving || closed();
+    if (closed()) {
       setText(feedback, message('rsvp.closed'));
     }
   }
@@ -39,14 +40,16 @@ export function mountRsvp(host, initial, { submit, signal, onClosed }) {
   }
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!state.canRespond || button.disabled || !isRsvpStatus(select.value)) return;
+    if (closed()) return renderCurrent();
+    if (saving || !isRsvpStatus(select.value)) return;
+    saving = true;
     button.disabled = select.disabled = true;
     setText(feedback, message('rsvp.saving'));
     try {
       state = await submit(select.value);
       if (signal.aborted || !host.isConnected) return;
       refresh();
-      setText(feedback, message('rsvp.saved'));
+      if (!closed()) setText(feedback, message('rsvp.saved'));
     } catch (error) {
       if (signal.aborted || !host.isConnected) return;
       onClosed(error);
@@ -55,8 +58,16 @@ export function mountRsvp(host, initial, { submit, signal, onClosed }) {
         refresh();
       } else if (!signal.aborted) setText(feedback, error.translation || message('rsvp.error.save'));
     } finally {
-      if (!signal.aborted && host.isConnected && state.canRespond) button.disabled = select.disabled = false;
+      saving = false;
+      if (!signal.aborted && host.isConnected) renderCurrent();
     }
   }, { signal });
+  const tick = () => {
+    renderCurrent();
+    const remaining = cutoff - Date.now();
+    if (!closed() && remaining > 0) timer = setTimeout(tick, Math.min(remaining, 60000));
+  };
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   refresh();
+  tick();
 }

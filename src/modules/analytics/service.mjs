@@ -1,0 +1,79 @@
+import { createHmac } from 'node:crypto';
+import { systemCardType } from '../../../web/js/shared/card-type.js';
+import { cardTypes, journeyReport, reportWindow, retention } from './report.mjs';
+
+export const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+export const randomId = value => uuid(value) && value[14] === '4';
+export function sourceCard(object) {
+  if (object.documentSnapshot?.invitation || object.document?.invitation) return 'invitation';
+  return systemCardType(object.source?.templateId ?? object.templateId ?? '');
+}
+
+const subjects = {
+  visit: 'session', trial_edited: 'trial', draft_created: 'draft', edit_started: 'draft',
+  draft_saved: 'draft', draft_completed: 'draft', gift_published: 'gift',
+  interactive_open: 'gift', reply_sent: 'gift', rsvp_sent: 'gift',
+  link_copied: 'gift', share_opened: 'gift', share_completed: 'gift', image_downloaded: 'gift',
+  paid_sandbox: 'order', paid_production: 'order',
+};
+const perSession = new Set(['interactive_open', 'reply_sent', 'rsvp_sent']);
+
+export class JourneyService {
+  constructor({ repository, secret, enabled, now = Date.now }) {
+    Object.assign(this, { repository, secret, enabled, now });
+    this.pending = new Set();
+    this.dropped = 0;
+  }
+  run(work) {
+    // Product requests never await analytics or log the request that failed.
+    if (!this.enabled) return;
+    if (this.pending.size >= 128) { this.dropped++; return; }
+    const job = Promise.resolve().then(work).catch(() => { this.dropped++; }).finally(() => this.pending.delete(job));
+    this.pending.add(job);
+  }
+  alias(domain, value) {
+    return createHmac('sha256', this.secret).update('mvp-journey-v1:' + domain + ':' + value.toLowerCase()).digest('hex');
+  }
+  async write(type, id, card = 'unspecified', { related = null, session = null, operation = null, at = this.now() } = {}) {
+    if (!this.enabled || !Object.hasOwn(subjects, type) || !uuid(id) || !cardTypes.includes(card)) return;
+    if (perSession.has(type) && !uuid(session)) return;
+    const timestamp = new Date(at).getTime();
+    if (!Number.isFinite(timestamp) || timestamp < this.now() - retention || timestamp > this.now()) return;
+    const subject = this.alias(subjects[type], id);
+    const sessionKey = uuid(session) ? this.alias('session', session) : null;
+    const relation = type === 'draft_created' ? 'trial' : type === 'gift_published' ? 'draft' : null;
+    const row = { type, card, subject, session: sessionKey,
+      related: relation && uuid(related) ? this.alias(relation, related) : null, at: new Date(timestamp).toISOString(),
+      key: this.alias(type, subject + (operation || (perSession.has(type) ? sessionKey : ''))) };
+    await this.repository.insert(row);
+  }
+  record(...args) { this.run(() => this.write(...args)); }
+  published(draftId, gift) {
+    this.record('gift_published', gift.id, sourceCard(gift), { related: draftId, at: gift.createdAt });
+  }
+  // Purging continues when capture is switched off but the storage is configured.
+  start() {
+    const sweep = () => {
+      if (this.sweeping) return;
+      this.sweeping = Promise.resolve().then(() => this.repository.purge(this.now()-retention))
+        .catch(() => { this.purgeFailed = true; }).finally(() => { this.sweeping = null; });
+    };
+    sweep();
+    this.timer = setInterval(sweep, 60_000);
+    this.timer.unref();
+  }
+  async close() {
+    clearInterval(this.timer);
+    await Promise.allSettled([...this.pending, this.sweeping]);
+  }
+  async report(from, to, days = null) {
+    const now = this.now();
+    if (days !== null) {
+      if (from !== null || to !== null || !['1', '7', '30'].includes(days)) throw new RangeError('Invalid reporting period.');
+      from = new Date(now - Number(days)*86400000).toISOString();
+    }
+    const window = reportWindow(from, to, now);
+    return { ...journeyReport(await this.repository.read(window.from, window.to), window),
+      storageConfigured: true, collectionEnabled: this.enabled, droppedSinceStart: this.dropped, purgeFailedSinceStart: Boolean(this.purgeFailed) };
+  }
+}

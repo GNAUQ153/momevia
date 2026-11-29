@@ -281,6 +281,7 @@ async function runLegacy({ base, env, ports, seededLogin }) {
   });
   assert.equal(introspection.status, 200);
   assert.equal(introspection.data.user.role, 'creator');
+  assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'admin' } })).status, 200);
   assert.equal((await request(base, `/api/auth/admin/users/${admin.data.user.id}/role`, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'admin' } })).status, 403);
   assert.equal((await request(base, '/api/catalog/admin/pending', { cookie: adminCookie })).status, 403);
@@ -405,6 +406,7 @@ async function runMonolith({ base, env }) {
   assert.equal((await request(base,'/api/auth/logout',{method:'POST',cookie})).status,200);
   assert.equal((await request(base,'/api/auth/me',{cookie})).data.user,null);
   for (const route of protectedRoutes) assert.equal((await request(base,route,{cookie})).status,401,route);
+  assert.equal((await request(base,rolePath,{method:'POST',cookie:adminCookie,body:{role:'admin'}})).status,200);
   assert.equal((await request(base,`/api/auth/admin/users/${adminId}/role`,{method:'POST',cookie:adminCookie,body:{role:'sender'}})).status,200);
   assert.equal((await request(base,rolePath,{method:'POST',cookie:adminCookie,body:{role:'admin'}})).status,403);
   assert.equal((await request(base,'/api/catalog/admin/pending',{cookie:adminCookie})).status,403);

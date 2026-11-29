@@ -36,6 +36,17 @@ test("Register có hai lựa chọn OAuth, liên kết đăng nhập và ô đ�
   assert.equal((html.match(/type="checkbox" required data-auth-consent/g) || []).length, 2);
 });
 
+test("Khôi phục và xác minh báo rõ khi kênh email tắt", () => {
+  for (const html of [makeViews().recoveryPage(), makeViews({provider: "email", emailVerified: false}).recoveryPage({verify: true})]) {
+    assert.match(html, /Email khôi phục đang tạm tắt/);
+    assert.doesNotMatch(html, /id="recovery-request-form"|Mã reset cũng dùng được/);
+    assert.match(html, /data-action="support"/);
+  }
+  const verified = makeViews({provider: "email", emailVerified: true}).recoveryPage({verify: true});
+  assert.match(verified, /đã được xác minh/);
+  assert.doesNotMatch(verified, /đang tạm tắt/);
+});
+
 test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus rõ", () => {
   const css = file("web/css/auth-pages.css");
   assert.doesNotMatch(css, /\.auth-switch a\s*,\s*\.is-auth \.site-tools\s*\{\s*display:\s*none/);

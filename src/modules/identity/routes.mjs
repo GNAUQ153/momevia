@@ -134,6 +134,11 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     sendJson(res, 200, { user: publicUser(updated) });
   });
 
+  router.on('GET', '/admin/role-history', async ({req, res}) => {
+    const session = await sessions.find(sessionToken(req));
+    if (!session) throw localizedError(401, 'errors.unauthorized');
+    sendJson(res, 200, { changes: await roles.history(session.sub) });
+  });
   router.on('GET', '/admin/users', async ({req, res}) => {
     const session = await sessions.find(sessionToken(req));
     if (!session) throw localizedError(401, 'errors.unauthorized');

@@ -34,6 +34,23 @@ test('Admin đổi một role hợp lệ, không thay thuộc tính tài khoản
 
 test('Admin bị hạ quyền không thể dùng role cũ để đổi quyền tiếp', () => {
   const {service}=fixture();
+  service.change('a','s','admin');
   service.change('a','a','sender');
   assert.throws(()=>service.change('a','s','admin'),{status:403});
+});
+
+test('Admin cuối được bảo vệ trên cả hai role đích và lịch sử chỉ thêm khi đổi thật', () => {
+  const {service}=fixture();
+  for (const role of ['sender','creator']) assert.throws(()=>service.change('a','a',role),{status:409});
+  service.change('a','a','admin');
+  assert.deepEqual(service.history('a'), []);
+  service.change('a','s','admin');
+  service.change('a','s','admin');
+  service.change('s','a','creator');
+  assert.throws(()=>service.history('a'),{status:403});
+  assert.throws(()=>service.change('s','s','sender'),{status:409});
+  assert.equal(service.history('s').length,2);
+  assert.deepEqual(Object.keys(service.history('s')[0]).sort(),['actorId','at','fromRole','toRole','userId']);
+  service.now = () => Date.now() + 91 * 86400000;
+  assert.deepEqual(service.history('s'),[]);
 });

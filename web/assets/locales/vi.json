@@ -1506,6 +1506,7 @@
   "errors.auth.consentVersion": "Chính sách đã thay đổi. Vui lòng tải lại trang, đọc và xác nhận lại.",
   "errors.auth.adminCode": "Mã quản trị không chính xác.",
   "errors.auth.adminRole": "Chỉ quản trị viên được thay đổi vai trò tài khoản.",
+  "errors.auth.lastAdmin": "Cần ít nhất một quản trị viên. Hãy cấp quyền quản trị cho tài khoản khác trước khi đổi vai trò này.",
   "errors.auth.attempts": "Quá nhiều lần thử xác thực. Vui lòng thử lại sau.",
   "errors.auth.badCredentials": "Email hoặc mật khẩu không chính xác.",
   "errors.auth.busy": "Xác thực đang bận. Vui lòng thử lại sau.",

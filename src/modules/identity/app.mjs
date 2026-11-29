@@ -24,5 +24,11 @@ export async function createApp(config = environment(), { sendRecoveryMail = rec
   const recovery = new RecoveryService({ users: repo, credentials, secret: config.internalKey, sendMail: sendRecoveryMail, now: recoveryNow });
   const router = new Router();
   registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery });
-  return { router, sessions, service, close: async () => { authLimits.close(); if (!mysqlClient) await client?.close(); } };
+  const prune = () => Promise.resolve().then(() => roles.pruneHistory()).catch(() => {
+    console.error('Identity role history cleanup failed.');
+  });
+  const cleanup = setInterval(prune, 60 * 60_000);
+  cleanup.unref();
+  void prune();
+  return { router, sessions, service, close: async () => { clearInterval(cleanup); authLimits.close(); if (!mysqlClient) await client?.close(); } };
 }

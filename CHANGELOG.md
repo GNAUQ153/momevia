@@ -1,3 +1,7 @@
+## Unreleased — Tạo, gửi và quản lý thiệp MVP (2026-11-29)
+
+- Identity bảo vệ Admin cuối cùng và ghi lịch sử đổi quyền trong 90 ngày.
+
 ## Unreleased — PR #35 CI regression compatibility (2026-11-29)
 
 - Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.

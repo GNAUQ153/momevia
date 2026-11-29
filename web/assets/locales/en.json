@@ -1514,6 +1514,7 @@
   "errors.auth.consentVersion": "The policies have changed. Reload the page, review them and confirm again.",
   "errors.auth.adminCode": "The administrator code is incorrect.",
   "errors.auth.adminRole": "Only administrators can change account roles.",
+  "errors.auth.lastAdmin": "At least one administrator is required. Grant another account administrator access before changing this role.",
   "errors.auth.attempts": "Too many sign-in attempts. Please try again later.",
   "errors.auth.badCredentials": "The email address or password is incorrect.",
   "errors.auth.busy": "The sign-in service is busy. Please try again shortly.",

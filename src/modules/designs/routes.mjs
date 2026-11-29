@@ -4,11 +4,12 @@ import { signatureTemplateDefinition } from '../../../web/js/shared/canvas/signa
 import { previewSvg } from '../../../web/js/shared/canvas/cover-svg.js';
 import { createDocument,templatePreviewDocument } from '../../../web/js/shared/canvas/presets.js';
 import { serverText } from '../../shared/locale.mjs';
-import { RESTYLE_PAIRS } from '../../../web/js/shared/canvas/template-slots.js';
+import { guestTrialTemplates, supportsGuestTrial } from '../../../web/js/shared/guest-trial.js';
 import { previewRestyle, createRestyle } from './restyle.mjs';
 import { sendBuiltinThumbnail, streamPrivateAsset } from '../../shared/asset-response.mjs';
 import { parseJson, sendJson } from '../../shared/http.mjs';
-import { canvasError } from './errors.mjs';
+import { canvasError, fields } from './errors.mjs';
+import { hash } from './document-hash.mjs';
 import { designView, giftSummary } from './design-views.mjs';
 import { imageBody } from './assets.service.mjs';
 import { giftOwnerLinks } from '../gifts/links.mjs';
@@ -103,10 +104,15 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
   });
   router.on('POST', '/template-trial', async ({req,res}) => {
     const input=await parseJson(req,4096);
-    if (!RESTYLE_PAIRS[input.templateId]) throw canvasError(422,'RESTYLE_INCOMPATIBLE','Mẫu này chưa có bản phối tương thích.');
+    fields(input, ['templateId']);
+    service.requireEdit();
+    if (!guestTrialTemplates.includes(input.templateId)) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này chưa hỗ trợ chỉnh thử.');
     await service.library?.refresh();
     const resolved=await service.source({kind:'template',templateId:input.templateId});
-    sendJson(res,200,{source:resolved.source,document:createDocument({template:resolved.template,localize:(key,params)=>serverText(requestLocale(req),key,params)})});
+    if (!supportsGuestTrial(resolved.template)) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này chưa hỗ trợ chỉnh thử.');
+    const locale = requestLocale(req);
+    const document = createDocument({ template: resolved.template, localize: (key, params) => serverText(locale, key, params) });
+    sendJson(res, 200, { source: resolved.source, document, trialPreview: { locale, documentHash: hash(document) } });
   });
   router.on('GET', '/designs', async ({ req, res, url }) => {
     const numberParam = (key, fallback, max) => { const raw = url.searchParams.get(key); if (raw === null) return fallback; const value = Number(raw); return Number.isSafeInteger(value) && value >= 0 ? Math.min(max, value) : fallback; };

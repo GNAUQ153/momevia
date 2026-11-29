@@ -19,6 +19,7 @@ import { materializeBuiltinMedia } from './builtin-media.mjs';
 import { EVENT_MEDIA } from '../../../web/js/shared/canvas/event-media.js';
 import { libraryEntry, librarySnapshot } from '../../../web/js/shared/canvas/library-state.js';
 
+import { supportsGuestTrial, validTrialText } from '../../../web/js/shared/guest-trial.js';
 import { hash } from './document-hash.mjs';
 import { designView, designSummary } from './design-views.mjs';
 import { enforceEditPolicy } from './edit-policy.mjs';
@@ -67,7 +68,13 @@ export class DesignsService {
     return { source: { kind: 'template', templateId: template.id, templateVersionId }, provenance: { adapter: 'legacy-v1', templateHash }, template };
   }
   async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
-    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings']); uuid(input.mutationId);
+    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings', 'trialOwnerId', 'trialPreview', 'trialId']); uuid(input.mutationId);
+    if (input.trialId !== undefined) {
+      if (!input.trialBindings) throw canvasError(422, 'INVALID_TRIAL', 'Mã chỉnh thử cần đi kèm nội dung thử.');
+      uuid(input.trialId, 'trialId');
+    }
+    if (input.trialOwnerId !== undefined && (input.trialBindings === undefined || input.trialOwnerId !== user.sub))
+      throw canvasError(409, 'TRIAL_ACCOUNT_CHANGED', 'Tài khoản đã thay đổi. Xác nhận tài khoản để tiếp tục.');
     if (input.purpose !== undefined && (input.purpose !== 'creator' || input.source?.kind !== 'blank' || !['creator','admin'].includes(user.role)))
       throw canvasError(403, 'CREATOR_REQUIRED', 'Chỉ Creator được tạo nháp mẫu.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
@@ -78,10 +85,27 @@ export class DesignsService {
     const resolved = await sourceFor();
     if (useLibraryPresets && !resolved.document && !resolved.version && !resolved.template && !libraryEntry('preset', input.presetId || 'blank'))
       throw canvasError(422, 'INVALID_PRESET', 'Bố cục đang tạm tắt trong thư viện.');
+    let trialPrecondition;
+    if (input.trialBindings !== undefined) {
+      if (!supportsGuestTrial(resolved.template) || resolved.version || input.purpose || input.presetId ||
+          input.source.templateVersionId !== resolved.source.templateVersionId || !validTrialText(input.trialBindings))
+        throw canvasError(422, 'TRIAL_SOURCE_UNSUPPORTED', 'Kiểm tra phiên bản mẫu và ba trường chữ đã chỉnh thử.');
+      const libraryItem = library?.items.find(item => item.kind === 'template' && item.id === resolved.source.templateId);
+      trialPrecondition = { templates: [{ id: resolved.template.id, price: 0 }],
+        libraryRevisions: libraryItem ? [{ id: libraryItem.id, revision: libraryItem.revision }] : [] };
+    }
+    if (input.trialPreview !== undefined) {
+      fields(input.trialPreview, ['locale', 'documentHash']);
+      if (input.trialBindings === undefined || !['en','vi'].includes(input.trialPreview.locale))
+        throw canvasError(422, 'INVALID_TRIAL_PREVIEW', 'Bản xem trước không hợp lệ.');
+      locale = input.trialPreview.locale;
+    }
     const localize = (key, params) => serverText(locale ?? 'vi', key, params);
     const document = validateDocument(resolved.document || resolved.version?.document || createDocument({
       presetId: input.presetId || (resolved.template ? 'envelope-basic' : 'blank'), template: resolved.template, localize,
     }));
+    if (input.trialPreview && input.trialPreview.documentHash !== hash(document))
+      throw canvasError(409, 'TEMPLATE_VERSION_CONFLICT', 'Bản xem trước đã thay đổi. Xem lại mẫu để tiếp tục.');
     if (!input.purpose) document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -111,8 +135,6 @@ export class DesignsService {
     const defaultTitle = templateTitle ? localize('templates.draft.from', { title: templateTitle }).slice(0, 120)
       : localize('templates.draft.untitled');
     if (input.trialBindings !== undefined) {
-      fields(input.trialBindings,['recipientName','senderName','message']);
-      if (resolved.version || input.purpose) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này không hỗ trợ dữ liệu thử.');
       for (const [key,value] of Object.entries(input.trialBindings)) document.bindings[key].value=value;
       validateDocument(document);
     }
@@ -122,7 +144,7 @@ export class DesignsService {
         ...(!resolved.document && !resolved.version && SEMANTIC_TEMPLATE_IDS.includes(resolved.source.templateId) ? {slotMap:{templateVersionId:resolved.source.templateVersionId,elements:captureSemanticRoles(document)}} : {}) }, policy, revision: 1, schemaVersion: document.schemaVersion,
       document, documentHash: hash(document), createdAt: now, updatedAt: now, archivedAt: null };
     validateDocument(document);
-    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, assets);
+    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, assets, trialPrecondition);
     return { ...result, design: designView(result.design) };
   }
   async regift(user, gift, input) {

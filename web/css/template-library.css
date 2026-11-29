@@ -582,3 +582,28 @@
   background: var(--paper);
   color: var(--ink);
 }
+
+
+.guest-trial-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, .8fr);
+  align-items: start;
+  gap: clamp(1.25rem, 4vw, 3rem);
+}
+.guest-trial-content .template-trial-fields label:has(textarea) {
+  grid-column: 1 / -1;
+}
+.guest-trial-content textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+.guest-trial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+@media (max-width: 720px) {
+  .guest-trial-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

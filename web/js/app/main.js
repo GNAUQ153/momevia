@@ -493,6 +493,17 @@ async function render({ transition = false, resetScroll = false } = {}) {
       id &&
       segments.length === 2
     ) {
+      const search = new URLSearchParams(location.search);
+      const mode = search.get("mode");
+      const trial = route === "create" && ['sunny-wishes', 'confetti'].includes(id)
+        && !search.has('version') && (mode === 'trial' || (!state.user && (!mode || mode === 'quick')));
+      if (trial) {
+        const { mountGuestTrialPage } = await import('../features/catalog/guest-trial-page.js');
+        if (generation !== renderGeneration) return;
+        commitPage();
+        routeController = mountGuestTrialPage(main, { templateId: id, user: state.user, api, navigate });
+        return;
+      }
       if (!state.user) {
         requireLogin(location.pathname + location.search);
         return;

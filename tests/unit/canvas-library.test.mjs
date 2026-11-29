@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { builtinLibraryItems } from '../../src/modules/designs/library.seed.mjs';
-import { validateLibrary } from '../../src/modules/designs/library.service.mjs';
+import { CanvasLibraryService, validateLibrary } from '../../src/modules/designs/library.service.mjs';
 import { installLibrary, librarySnapshot } from '../../web/js/shared/canvas/library-state.js';
 import { effectPreset } from '../../web/js/shared/canvas/effects.js';
 import { materializeModels, refreshElementArtwork } from '../../web/js/shared/canvas/library-materialize.js';
@@ -17,11 +17,33 @@ function customItems() {
       definition: { family: 'entrance', title: { vi: 'Nghiêng nhẹ', en: 'Gentle tilt' }, animationId: 'db-motion', targets: { types: ['text'] }, defaults: { speed: 'slow', delay: 150 } } },
   ];
 }
-test('590 complete builtin definitions validate and contain no executable factories', () => {
+test('600 complete builtin definitions validate and contain no executable factories', () => {
   const rows = builtinLibraryItems(); validateLibrary(rows);
-  assert.equal(rows.length, 590); assert.equal(rows.filter(r => r.kind === 'element').length, 325);
+  assert.equal(rows.length, 600); assert.equal(rows.filter(r => r.kind === 'element').length, 326);
   assert.equal(rows.filter(r => r.kind === 'animation').length, 44);
   assert.deepEqual(JSON.parse(JSON.stringify(rows)), rows);
+});
+test('shared Canvas library can follow MySQL revisions while writes stay in the owning app', async () => {
+  const before = librarySnapshot();
+  const row = { kind: 'animation', id: 'shared-motion', revision: 1, status: 'active', sort_order: 0, definition: recipe };
+  const queries = [];
+  const reader = {
+    async execute(sql) {
+      queries.push(sql);
+      return [sql.startsWith('SELECT version') ? [{ version: '013_canvas_library' }] : [row]];
+    },
+  };
+  try {
+    const library = new CanvasLibraryService(null, { reader });
+    const first = await library.ready();
+    assert.deepEqual(librarySnapshot().items, first.items);
+    assert.equal(first.items[0].id, row.id);
+    row.revision++;
+    assert.notEqual((await library.refresh()).revision, first.revision);
+    await assert.rejects(library.put({ role: 'admin' }, 'animation', row.id, { expectedRevision: row.revision }), { code: 'LIBRARY_MYSQL_REQUIRED' });
+    assert.equal(queries.length, 3);
+    assert(queries.every(sql => sql.startsWith('SELECT')));
+  } finally { installLibrary(before); }
 });
 test('DB-only artwork and animation are frozen in the saved and public document', () => {
   const before = librarySnapshot();

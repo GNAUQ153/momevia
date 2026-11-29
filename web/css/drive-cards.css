@@ -69,6 +69,13 @@
    box-shadow: 2px 3px 0 #d8a8be;
    transition: transform .5s;
 }
+@media (max-width: 480px) {
+  [data-reading-scroll] .gift-drive-block .gift-drive-date-sticker {
+    min-inline-size: 28px;
+    justify-self: center;
+    padding-inline: 2px;
+  }
+}
 .gift-drive-date-sticker.is-peeled  {
    transform: rotate(8deg) scale(.88);
    background: #fff8e8;

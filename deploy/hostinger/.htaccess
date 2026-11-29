@@ -26,6 +26,9 @@ RewriteRule ^api(?:/|$) api-relay.php [QSA,L]
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]
 
+# Missing application assets are 404 responses, not HTML loaded as JavaScript.
+RewriteRule ^(?:assets|css|js)(?:/|$) - [R=404,L,NC]
+
 # Support client-side routes /login, /register, /g/<slug>, /explore, etc.
 RewriteRule ^ index.html [L]
 

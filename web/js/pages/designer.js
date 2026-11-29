@@ -2175,6 +2175,10 @@ export function mountDesigner(
           if (photo) photo[key.startsWith('event-alt.') ? 'alt' : 'caption'] = value;
           return;
         }
+        if (key === 'responsive.sceneOverflow') {
+          next.document.responsive.sceneOverflow = value;
+          return;
+        }
         if (key === "scene.name") {
           next.document.scenes.find((item) => item.id === sceneId).name = value;
           return;

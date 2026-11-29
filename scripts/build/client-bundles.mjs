@@ -4,12 +4,14 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {brotliCompressSync,constants} from 'node:zlib';
 import {clientOutputFiles,readClientOutputFiles,pruneClientOutput} from './client-output.mjs';
+import {clientSourceRevision} from '../../src/gateway/client-source.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 // Source HTML remains readable for development. The server selects this built
 // shell only after a complete build; all chunks keep content-addressed names.
 export async function buildClientBundles(){
- const outdir=path.join(root,'web/assets/app'),source=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
+ const webRoot=path.join(root,'web'),sourceRevision=clientSourceRevision(webRoot);
+ const outdir=path.join(webRoot,'assets/app'),source=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
  const previousOutputs=readClientOutputFiles(outdir);
  fs.mkdirSync(outdir,{recursive:true});
  const common={absWorkingDir:root,outdir,bundle:true,minify:true,target:'es2022',metafile:true,legalComments:'eof',logLevel:'warning'};
@@ -29,7 +31,7 @@ export async function buildClientBundles(){
  visit(entry);
  let inserted=false;
  let html=source.replace(/<link\b[^>]*rel="stylesheet"[^>]*href="\/css\/[^">]+"[^>]*>/g,()=>{if(inserted)return '';inserted=true;return `<link id="app-fonts" rel="stylesheet" href="${url(style)}" data-catalog-css="${url(catalogStyle)}" data-full-css="${url(style)}" />`;});
- html=html.replace('src="/js/app.js"',`src="${url(entry)}"`).replace('<script type="module" async src="/js/catalog-bootstrap.js"></script>',`<script async src="${url(bootstrap)}"></script>`).replace('</head>',[...preloads].map(file=>`<link rel="modulepreload" href="${url(file)}" />`).join('\n')+'\n</head>');
+ html=html.replace('src="/js/app.js"',`src="${url(entry)}" data-app-build="${sourceRevision}"`).replace('<script type="module" async src="/js/catalog-bootstrap.js"></script>',`<script async src="${url(bootstrap)}"></script>`).replace('</head>',[...preloads].map(file=>`<link rel="modulepreload" href="${url(file)}" />`).join('\n')+'\n</head>');
  const metadata={...js.metafile,outputs:{...js.metafile.outputs,...boot.metafile.outputs,...css.metafile.outputs,...catalogCss.metafile.outputs}};
  fs.writeFileSync(path.join(outdir,'metafile.json'),JSON.stringify(metadata,null,2)+'\n');
  for(const file of [...Object.keys(js.metafile.outputs),...Object.keys(boot.metafile.outputs),...Object.keys(css.metafile.outputs),...Object.keys(catalogCss.metafile.outputs)].filter(f=>/\.(js|css)$/.test(f)))fs.writeFileSync(path.resolve(root,file)+'.br',brotliCompressSync(fs.readFileSync(path.resolve(root,file)),{params:{[constants.BROTLI_PARAM_QUALITY]:11}}));
@@ -37,6 +39,8 @@ export async function buildClientBundles(){
  if(qrLicense)fs.copyFileSync(qrLicense,path.join(outdir,'QRCODE_LICENSE.txt'));
  else fs.writeFileSync(path.join(outdir,'QRCODE_NOTICE.txt'),fs.readFileSync(path.join(root,'node_modules/qrcode-generator/dist/qrcode.mjs'),'utf8').split(/\r?\n/).slice(0,17).join('\n')+'\n');
  fs.copyFileSync(path.join(root,'node_modules/three/LICENSE'),path.join(outdir,'THREE_LICENSE.txt'));
+ if(clientSourceRevision(webRoot)!==sourceRevision)throw new Error('Client source changed during the build. Run the build again.');
+ html=html.replace('</head>',`<!-- momevia-client-source: ${sourceRevision} -->\n</head>`);
  fs.writeFileSync(path.join(outdir,'index.next.html'),html);
  fs.renameSync(path.join(outdir,'index.next.html'),path.join(outdir,'index.html'));
  const removed=pruneClientOutput(outdir,clientOutputFiles(metadata,html),previousOutputs);

@@ -1,5 +1,6 @@
 import { signatureTemplateDefinition } from './canvas/signature/templates.js';
 import { originalDefinition } from './canvas/originals-data.js';
+import { CORRESPONDENCE_TEMPLATES } from './canvas/correspondence-meta.js';
 // Loại thiệp khác với dịp sử dụng; không suy đoán từ tên hoặc danh mục.
 export const CARD_TYPES = Object.freeze(['invitation', 'greeting', 'unspecified']);
 const invitationIds = new Set(['secret-santa-invitation','midnight-soiree','graduation-countdown','graduation-mixtape','the-last-chapter-v2','garden-tea', 'loi-moi-ben-hien', 'club-22-invitation', 'cozy-christmas-invitation']);
@@ -19,6 +20,7 @@ export function systemCardType(id) {
   if (signatureTemplateDefinition(id)) return 'invitation';
   const original = originalDefinition(id);
   if (original) return original.cardType;
+  if (Object.hasOwn(CORRESPONDENCE_TEMPLATES, id)) return CORRESPONDENCE_TEMPLATES[id].cardType;
   if (invitationIds.has(id)) return 'invitation';
   if (greetingIds.has(id)) return 'greeting';
   return 'unspecified';

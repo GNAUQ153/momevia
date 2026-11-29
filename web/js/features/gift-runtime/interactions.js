@@ -4,6 +4,8 @@ import {openPhotoDialog} from './photo-dialog.js';
 import {applySoftAppearance} from './soft-appearance.js';
 import {renderLocalVideo} from './local-video.js';
 import { renderDriveInteraction } from './drive-interactions.js';
+import { renderPaperTurn } from './paper-turn.js';
+import { renderPopupCard } from './popup-card.js';
 import { mountProgressScratch } from './scratch-progress.js';
 import { CANDLE_SKINS } from '../../shared/canvas/candle-skins.js';
 import { eventMediaUrl } from '../../shared/canvas/event-media.js';
@@ -50,7 +52,9 @@ export function renderInteraction(model, { mode, signal, motion, bindings, rende
     return body;
   };
   const [first] = entries || [];
-  if (kind === 'prediction-choice') {
+  if (kind === 'popup-card') {
+    renderPopupCard(root,model,{live,signal,motion,bindings});
+  } else if (kind === 'prediction-choice') {
     const p = model.props;
     let chosen = null;
     const timers = new Set();
@@ -98,6 +102,8 @@ export function renderInteraction(model, { mode, signal, motion, bindings, rende
       root.append(options);
     };
     start();
+  } else if (kind === 'flip-card' && model.props.appearance === 'paper-turn-v1') {
+    renderPaperTurn(root, first, { live, signal, motion, speed: model.props.motionSpeed, button });
   } else if (kind === "flip-card") {
     const back = status(first.heading);
     let flipped = false;

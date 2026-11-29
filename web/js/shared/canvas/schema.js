@@ -2,6 +2,7 @@ import { isOpening3d } from './opening-3d.js';
 import { isSenderWrap } from './sender-wrap.js';
 import { validateRecipientSettings } from '../recipient-naming.js';
 import { invitationIssue } from './invitation.js';
+import { POPUP_ICONS, STATIONERY_APPEARANCE, STICKER_PEEK_APPEARANCE } from './popup-stationery.js';
 import { registry, STICKERS, FONT_TOKENS, BINDINGS, LIMITS } from './registry.js';
 import { soundtrackById } from './soundtracks.js';
 import { lines, masks, originalStickerIds, shapes } from './artwork.js';
@@ -57,6 +58,8 @@ function validateInteraction(p, path, assets, publishing, videos) {
     ...(spec.prediction ? [...Object.keys(predictionFields), 'prediction'] : []),
     ...(spec.slots ? ['photos'] : []), ...(spec.clock ? ['eventAt', 'timeZone'] : [])];
   const extras = [...((spec.drive||['swipe-album','foldout-letter','scratch-ticket'].includes(p.kind))?['appearance','cornerRadius','motionSpeed','inkColor','accentColor','detailColor']:[]), ...(spec.video?['videoAssetId','optional']:[]), ...(spec.drive?['bodyBinding','objectAssetId']:[]),...(['camera-print','cap-toss','calendar-peel'].includes(p.kind)?['objectConstruction','objectDepth']:[]),...(['foldout-letter','swipe-album','scratch-ticket','tear-ticket'].includes(p.kind)?['paperTreatment','objectDepth']:[]),...(p.kind==='camera-print'?['zoom']:[]),...(p.kind==='ribbon-diploma'?['paperRelief','objectDepth','paperConstruction']:[]),...(p.kind==='four-choice-quiz'?['question']:[]), ...(['light-a-candle','foldout-letter','scratch-ticket'].includes(p.kind) ? ['appearance'] : []), ...((p.kind === 'swipe-album' || spec.slots) ? ['optional', ...(p.kind === 'swipe-album' ? ['autoplay','zoom'] : [])] : []), ...(spec.clock ? ['optional', 'clockMode', 'clockSource'] : [])];
+  if (p.kind === 'flip-card') extras.push('appearance', 'motionSpeed');
+  if (p.kind === 'popup-card') extras.push('accentColor','detailColor','motionSpeed','bodyBinding','appearance');
   object(p, path, [...keys, ...extras], keys);
   if (own(p, 'optional')) boolean(p.optional, `${path}.optional`);
   if(own(p,'paperTreatment'))enumeration(p.paperTreatment,`${path}.paperTreatment`,['classic-v1','tactile-v2']);
@@ -76,7 +79,7 @@ function validateInteraction(p, path, assets, publishing, videos) {
   color(p.color, `${path}.color`);
   for(const key of ['inkColor','accentColor','detailColor'])if(own(p,key))color(p[key],`${path}.${key}`);
   if(own(p,'cornerRadius'))number(p.cornerRadius,`${path}.cornerRadius`,0,48);if(own(p,'motionSpeed'))enumeration(p.motionSpeed,`${path}.motionSpeed`,['fast','normal','slow']);
-  if (own(p,'appearance')) enumeration(p.appearance,`${path}.appearance`,spec.drive?['classic','soft-v2','object-natural-v3','object-crafted-v4','object-studio-v5']:p.kind==='swipe-album'?['classic','album-soft-v2']:p.kind==='foldout-letter'?['classic','paper-fold-v2','paper-fold-soft-v3']:p.kind==='scratch-ticket'?['classic','scratch-progress-v1','scratch-progress-soft-v2']:['classic','cake-overlay-v1','cake-photo-v2']);
+  if (own(p,'appearance')) enumeration(p.appearance,`${path}.appearance`,spec.drive?['classic','soft-v2','object-natural-v3','object-crafted-v4','object-studio-v5']:p.kind==='popup-card'?['classic',STATIONERY_APPEARANCE,STICKER_PEEK_APPEARANCE]:p.kind==='flip-card'?['classic','paper-turn-v1']:p.kind==='swipe-album'?['classic','album-soft-v2']:p.kind==='foldout-letter'?['classic','paper-fold-v2','paper-fold-soft-v3']:p.kind==='scratch-ticket'?['classic','scratch-progress-v1','scratch-progress-soft-v2']:['classic','cake-overlay-v1','cake-photo-v2']);
   if (spec.prediction) {
     for (const [key, max] of Object.entries(predictionFields)) {
       string(p[key], `${path}.${key}`, max);
@@ -93,7 +96,8 @@ function validateInteraction(p, path, assets, publishing, videos) {
     for (const [i, entry] of p.entries.entries()) {
       const fields = spec.fields[i].length === 2 ? ['heading', 'body'] : ['heading'];
       const q = `${path}.entries.${i}`;
-      object(entry, q, fields, fields);
+      object(entry, q, p.kind === 'popup-card' ? [...fields, 'icon'] : fields, fields);
+      if (p.kind === 'popup-card' && own(entry, 'icon')) enumeration(entry.icon, `${q}.icon`, Object.keys(POPUP_ICONS));
       string(entry.heading, `${q}.heading`, 120, requiredContent ? 1 : 0);
       if (fields.includes('body')) string(entry.body, `${q}.body`, LIMITS.text, requiredContent&&!spec.video ? 1 : 0);
       if (requiredContent) for (const [index, field] of fields.entries())
@@ -331,7 +335,7 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   if (document.schemaVersion < 3 && usesSound(document)) fail('schemaVersion', 'Âm thanh cần Canvas phiên bản 3.');
   if (document.schemaVersion < 4 && usesMotions(document)) fail('schemaVersion', 'Chuyển động nhiều dòng cần Canvas phiên bản 4.');
   object(document.responsive, 'responsive', ['textOverflow', 'sceneOverflow', 'desktop'], ['textOverflow', 'sceneOverflow', 'desktop']);
-  enumeration(document.responsive.textOverflow, 'responsive.textOverflow', ['expand-flow']); enumeration(document.responsive.sceneOverflow, 'responsive.sceneOverflow', ['scroll']);
+  enumeration(document.responsive.textOverflow, 'responsive.textOverflow', ['expand-flow']); enumeration(document.responsive.sceneOverflow, 'responsive.sceneOverflow', ['scroll', 'reading-scroll', 'screen-fit']);
   object(document.responsive.desktop, 'responsive.desktop', ['maxContentWidth', 'align'], ['maxContentWidth', 'align']); number(document.responsive.desktop.maxContentWidth, 'responsive.desktop.maxContentWidth', 240, 1440); enumeration(document.responsive.desktop.align, 'responsive.desktop.align', ['center']);
   return JSON.parse(serialized);
 }

@@ -78,6 +78,12 @@ export function createInspectorPanel({
     if(p.kind==='ribbon-diploma'&&p.appearance==='object-studio-v5')fields.push(select(message('physical.construction'),'props.paperConstruction',p.paperConstruction||'illustrated-v1',[['physical-v2',message('physical.folded')],['illustrated-v1',message('physical.illustrated')]]));
     if(supportsDimensional(p))fields.push(select(message('depth.construction'),'props.objectConstruction',p.objectConstruction||'illustrated-v1',[['dimensional-v2',message('depth.solid')],['illustrated-v1',message('physical.illustrated')]]),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??10,{type:'number',min:0,max:16}));
     if(supportsTactile(p))fields.push(select(message('tactile.treatment'),'props.paperTreatment',p.paperTreatment||'classic-v1',[['tactile-v2',message('tactile.layered')],['classic-v1',message('physical.illustrated')]]),input(message('crafted.depth'),'props.objectDepth',p.objectDepth??8,{type:'number',min:0,max:16}));
+    if (p.kind === 'flip-card') {
+      fields.push(select(message('soft.style'), 'props.appearance', p.appearance || 'classic',
+        [['classic', message('soft.classic')], ['paper-turn-v1', message('correspondence.flip.style')]]));
+      if (p.appearance === 'paper-turn-v1') fields.push(select(message('soft.speed'), 'props.motionSpeed', p.motionSpeed || 'normal',
+        [['fast', message('soft.fast')], ['normal', message('soft.normal')], ['slow', message('soft.slow')]]));
+    }
     if(p.kind==='swipe-album')fields.push(select(message('soft.style'),'props.appearance',p.appearance||'classic',[['classic',message('soft.classic')],['album-soft-v2',message('soft.soft')]]));
     if(p.kind==='local-video'){
       if(localVideoAvailable())fields.push(field(message('video.choose'),node('input',{type:'file',disabled:isAssetPending(),accept:'.webm,video/webm','data-editor-field':'local-video-upload'})),node('p',{class:'editor-help'},message('video.limits')),
@@ -175,6 +181,8 @@ export function createInspectorPanel({
         input(message("editor.interface.background"), "scene.color", scene.background.color, {
           type: "color",
         }),
+        select(message('correspondence.reading.layout'), 'responsive.sceneOverflow', store.get().document.responsive.sceneOverflow,
+          [['scroll', message('correspondence.reading.fit')], ['reading-scroll', message('correspondence.reading.scroll')]]),
         ...effectFields(scene),
       );
     } else {

@@ -5,6 +5,8 @@ import { createOriginalTemplate } from './originals.js';
 import { createGardenTea, GARDEN_TEA_ID } from './garden-tea.js';
 import { createInteractiveTemplate } from './interactive-templates.js';
 import { createOpenMeTemplate } from './open-me-templates.js';
+import { CORRESPONDENCE_TEMPLATES } from './correspondence-meta.js';
+import { createCorrespondenceTemplate } from './correspondence-templates.js';
 import { canonicalText } from '../locale.js';
 import { templateCopyKey } from '../template-copy.js';
 import { createElement } from './registry.js';
@@ -15,11 +17,16 @@ import { paintEventCard } from './event-cards.js';
 import { libraryDocument } from './library-state.js';
 import { pinDocumentArtwork } from './library-materialize.js';
 import { paintRefreshedTemplate } from './refresh-21.js';
+import { REVIEWED_READING_IDS, repairReviewedTemplate } from './library-reading-review.js';
 
 // Built-in editable compositions, not Creator-approved versions or new products.
 // Existing IDs, prices and provenance stay with Catalog; only new starting layouts change.
 export const BASIC_TEMPLATE_REVISION = 2;
 export const BASIC_TEMPLATES = Object.freeze({
+  ...Object.fromEntries(Object.entries(CORRESPONDENCE_TEMPLATES).map(([id, { palette: p }]) => [id, {
+    motif: 'correspondence', name: canonicalText(`templates.${id}.title`), bg: p.cover, paper: p.paper,
+    ink: p.coverInk, accent: p.accent, detail: p.detail, button: p.accent, font: 'serif',
+  }])),
   ...Object.fromEntries(DRIVE_TEMPLATE_META.map(({id,palette:p})=>[id,{motif:'drive',name:canonicalText('templates.'+id+'.title'),bg:p.cover,paper:p.paper,ink:['secret-santa-invitation','midnight-soiree'].includes(id)?p.paper:p.ink,accent:p.accent,detail:p.detail,button:p.accent,headline:canonicalText('templates.'+id+'.headline'),font:'serif'}])),
   'garden-tea': { motif: 'garden-tea', name: canonicalText('templates.garden-tea.title'), bg: '#F8EBE6', paper: '#F8EBE6', ink: '#34452F', accent: '#934850', detail: '#829176', button: '#934850', headline: canonicalText('templates.garden-tea.headline'), font: 'serif' },
   'loi-moi-ben-hien': {motif:'interactive',name:canonicalText('templates.loi-moi-ben-hien.title'),bg:'#F8F1E6',paper:'#F8F1E6',ink:'#263C32',accent:'#59705B',detail:'#AA5744',button:'#59705B',headline:canonicalText('templates.loi-moi-ben-hien.headline'),font:'serif'},
@@ -61,6 +68,11 @@ const LAYER_NAMES = {
 export function createBasicTemplate(template, localize = canonicalText) {
   const configured = libraryDocument('template', template?.id, localize);
   if (configured) return validateDocument(pinDocumentArtwork(configured));
+  const authored = authoredTemplate(template, localize);
+  return authored && REVIEWED_READING_IDS.has(template.id) ? validateDocument(repairReviewedTemplate(template.id, authored)) : authored;
+}
+
+function authoredTemplate(template, localize) {
   const drive=createDriveTemplate(template?.id,localize);
   if(drive)return validateDocument(drive);
   const signature = createSignatureTemplate(template?.id, localize);
@@ -68,6 +80,8 @@ export function createBasicTemplate(template, localize = canonicalText) {
   const original = createOriginalTemplate(template?.id, localize);
   if (original) return original;
   if (template?.id === GARDEN_TEA_ID) return validateDocument(createGardenTea(localize));
+  const correspondence = createCorrespondenceTemplate(template?.id, localize);
+  if (correspondence) return correspondence;
   const openMe = createOpenMeTemplate(template?.id, localize);
   if (openMe) return openMe;
   const interactive = createInteractiveTemplate(template?.id, localize);

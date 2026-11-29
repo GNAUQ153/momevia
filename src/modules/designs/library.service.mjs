@@ -2,6 +2,8 @@ import { signatureElementIds } from '../../../web/js/shared/canvas/signature/reg
 import { ORIGINAL_IDS } from '../../../web/js/shared/canvas/originals-data.js';
 import { createHash } from 'node:crypto';
 import { builtinLibraryItems } from './library.seed.mjs';
+import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
+import { INTERACTIVE_TEMPLATE_IDS } from '../../../web/js/shared/canvas/interactive-templates.js';
 import { LIBRARY_KINDS, CORE_EFFECT_IDS, libraryId, validateAnimation, validatePortableEffect, validateVector, builtinEffectApplies } from '../../../web/js/shared/canvas/library-contract.js';
 import { installLibrary, librarySnapshot, libraryEntry } from '../../../web/js/shared/canvas/library-state.js';
 import { renderTemplateCover } from './template-cover.mjs';
@@ -118,11 +120,12 @@ export class CanvasLibraryService {
       for(const row of rows)await tx.execute(`INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id`,[row.kind,row.id,row.revision,row.status,row.sortOrder,JSON.stringify(row.definition)]);
     });
   }
-  // Chỉ thêm mẫu và cụm Signature thiếu; giữ nguyên mọi chỉnh sửa của Admin.
+  // Chỉ bổ sung các mục hệ thống thiếu, giữ phiên bản và trạng thái của Admin.
   async seedCollections() {
     const rows = builtinLibraryItems().filter(row =>
-      (row.kind === 'template' && ORIGINAL_IDS.includes(row.id)) ||
-      (row.kind === 'element' && signatureElementIds.includes(row.id)));
+      (row.kind === 'template' && (ORIGINAL_IDS.includes(row.id) || INTERACTIVE_TEMPLATE_IDS.includes(row.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, row.id))) ||
+      (row.kind === 'element' && signatureElementIds.includes(row.id)) ||
+      (['animation', 'effect'].includes(row.kind) && ['T07', 'T08', 'cotton-paper-v2', 'paper-shadow-v2', 'photo-arrive-v3', 'porch-sun-v1'].includes(row.id)));
     await this.client.withTransaction(async tx => {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");
       const current = await this.rows(tx);

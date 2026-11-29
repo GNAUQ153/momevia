@@ -4,11 +4,34 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {clientOutputFiles,readClientOutputFiles,pruneClientOutput} from '../../scripts/build/client-output.mjs';
+import { builtClientMatchesSource, clientSourceRevision } from '../../src/gateway/client-source.mjs';
 const fixture=t=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'momevia-client-output-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return fs.realpathSync(root);};
 test('client output retention includes dynamic chunks, both stylesheets and compressed copies',()=>{
   const files=clientOutputFiles({outputs:{'web/assets/app/app-A.js':{},'web/assets/app/chunks/editor-B.js':{}}},'<link href="/assets/app/styles-C.css" data-catalog-css="/assets/app/catalog-D.css">');
   for(const name of ['app-A.js','app-A.js.br','chunks/editor-B.js','chunks/editor-B.js.br','styles-C.css','catalog-D.css','catalog-D.css.br','index.html'])assert(files.has(name),name);
   assert(!clientOutputFiles({outputs:{'web/assets/app/../../outside.js':{}}}).has('../../outside.js'));
+});
+test('client build freshness follows the Canvas reader contents even when the file timestamp is unchanged', t => {
+  const root = fixture(t);
+  for (const directory of ['js/shared/canvas', 'css', 'assets/locales', 'assets/app'])
+    fs.mkdirSync(path.join(root, directory), { recursive: true });
+  fs.writeFileSync(path.join(root, 'index.html'), '<script type="module" src="/js/app.js"></script>');
+  const runtime = path.join(root, 'js/shared/canvas/schema.js');
+  const built = path.join(root, 'assets/app/index.html');
+  fs.writeFileSync(runtime, 'export const revision = 1;');
+  assert.equal(builtClientMatchesSource(root), false);
+  fs.writeFileSync(built, '<script type="module" src="/assets/app/app-OLD.js"></script>');
+  assert.equal(builtClientMatchesSource(root), false);
+
+  const build = () => fs.writeFileSync(built, `<!-- momevia-client-source: ${clientSourceRevision(root)} -->`);
+  build();
+  assert.equal(builtClientMatchesSource(root), true);
+  const { atime, mtime } = fs.statSync(runtime);
+  fs.writeFileSync(runtime, 'export const revision = 2;');
+  fs.utimesSync(runtime, atime, mtime);
+  assert.equal(builtClientMatchesSource(root), false);
+  build();
+  assert.equal(builtClientMatchesSource(root), true);
 });
 test('pruning retains current and preceding client versions and removes only obsolete outputs',t=>{
   const root=fixture(t);fs.mkdirSync(path.join(root,'chunks'));

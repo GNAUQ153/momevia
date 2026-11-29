@@ -1,4 +1,6 @@
 import { DRIVE_TEMPLATE_META } from '../../../web/js/shared/canvas/drive-templates.js';
+import { INTERACTIVE_TEMPLATE_IDS } from '../../../web/js/shared/canvas/interactive-templates.js';
+import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
 import { signatureTemplateDefinition } from '../../../web/js/shared/canvas/signature/templates.js';
 import { ORIGINAL_IDS, originalDefinition, originalSceneCount } from '../../../web/js/shared/canvas/originals-data.js';
 import { rigEffect } from '../../../web/js/shared/canvas/originals-rigs.js';
@@ -15,7 +17,7 @@ import { eventMetadata } from './event-metadata.mjs';
 import { systemCardType, normalizeCardTypeFilter, templateCardType } from '../../../web/js/shared/card-type.js';
 import { prioritizeTemplates } from '../../../web/js/shared/template-order.js';
 
-const DRIVE_PUBLIC_IDS=['garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)];
+const LIBRARY_COLLECTION_IDS = ['garden-tea', ...DRIVE_TEMPLATE_META.map(t => t.id), ...INTERACTIVE_TEMPLATE_IDS, ...Object.keys(CORRESPONDENCE_TEMPLATES)];
 const publicFields = ['id', 'title', 'subtitle', 'theme', 'style', 'price', 'scenes', 'effect', 'creator', 'featured', 'category', 'status', 'createdAt', 'isSeasonal', 'season', 'availableFrom', 'availableTo', 'palette', 'paletteLabel', 'paletteColors'];
 export function publicTemplate(template) {
   template = eventMetadata(template);
@@ -26,7 +28,12 @@ export function publicTemplate(template) {
   };
   const original = originalDefinition(template.id);
   const originalPalette = original && [{sage:'greenPaper',cream:'warmPaper',sky:'bluePaper',navy:'bluePaper',lilac:'pinkPaper',rose:'pinkPaper',peach:'warmPaper',amber:'warmPaper',violet:'pinkPaper'}[original.theme], [original.bg,original.ink,original.button,original.detail]];
-  const palette=originalPalette || ownPalettes[template.id] || {sage:['greenPaper',['#F8F1E6','#263C32','#59705B','#AA5744']],cream:['warmPaper',['#F6EBD9','#352B30','#825943','#DEA99C']],sky:['bluePaper',['#E6EFF1','#21394C','#375B6A','#E9BA63']],navy:['bluePaper',['#E6EFF1','#21394C','#375B6A','#E9BA63']],lilac:['pinkPaper',['#F5EFFF','#7757A2','#F4C9C4','#263C32']]}[template.theme];
+  const correspondence = CORRESPONDENCE_TEMPLATES[template.id]?.palette;
+  const correspondencePalette = correspondence && [
+    { navy: 'bluePaper', sky: 'bluePaper', peach: 'warmPaper', sage: 'greenPaper', lilac: 'pinkPaper' }[template.theme],
+    [correspondence.cover, correspondence.coverInk, correspondence.detail, correspondence.support],
+  ];
+  const palette=correspondencePalette || originalPalette || ownPalettes[template.id] || {sage:['greenPaper',['#F8F1E6','#263C32','#59705B','#AA5744']],cream:['warmPaper',['#F6EBD9','#352B30','#825943','#DEA99C']],sky:['bluePaper',['#E6EFF1','#21394C','#375B6A','#E9BA63']],navy:['bluePaper',['#E6EFF1','#21394C','#375B6A','#E9BA63']],lilac:['pinkPaper',['#F5EFFF','#7757A2','#F4C9C4','#263C32']]}[template.theme];
   if(palette && template.creatorId==='system')template={...template,palette:palette[0],paletteLabel:serverText('vi',`templates.meta.palette.${palette[0]}`),paletteColors:palette[1]};
   const view = Object.fromEntries(publicFields.filter(key => Object.hasOwn(template, key)).map(key => [key, template[key]]));
   if (template.creatorId === 'system' && template.creator === 'Momevia Originals' && !template.versionId && !template.creatorDesignId)
@@ -52,6 +59,7 @@ export function publicTemplate(template) {
     }
   } else {
     const document = createDocument({ template });
+    if (view.systemOwned && correspondence) view.scenes = document.scenes.length;
     const albumSlots = document.elements.filter(e => e.type === 'interaction' && e.props.kind === 'swipe-album' && e.props.optional)
       .reduce((count, e) => count + e.props.photos.length, 0);
     const photoFrames = signatureTemplateDefinition(template.id)
@@ -69,7 +77,7 @@ export class CatalogService {
     // Kể cả khi vô tình sao chép JSON demo, mẫu Signature không được quảng bá ở production.
     if (signatureTemplateDefinition(template?.id) && (!this.signatureQa || template.creatorId !== 'system')) return false;
     if (template?.creatorId==='system' && librarySnapshot() && librarySnapshot().items.some(r=>r.kind==='template'&&r.id===template.id&&r.status!=='active')) return false;
-    if (['loi-moi-ben-hien','cuon-phim-ngay-ay','ban-do-ngay-ra-truong', ...ORIGINAL_IDS,...DRIVE_PUBLIC_IDS].includes(template?.id) && librarySnapshot() && !librarySnapshot().items.some(r=>r.kind==='template'&&r.id===template.id&&r.status==='active')) return false;
+    if ([...ORIGINAL_IDS,...LIBRARY_COLLECTION_IDS].includes(template?.id) && librarySnapshot() && !librarySnapshot().items.some(r=>r.kind==='template'&&r.id===template.id&&r.status==='active')) return false;
     return template?.status === 'published' && (!template.creatorDesignId || Boolean(template.versionId && await this.creatorTemplates.canCreate(template.creatorId)));
   }
   // Tất cả mẫu còn hiệu lực: dùng cho link trực tiếp, yêu thích, nháp và quà đã phát hành.
@@ -78,11 +86,11 @@ export class CatalogService {
     const visible = await Promise.all(items.map(item => this.isPublic(item)));
     return items.filter((_, index) => visible[index]);
   }
-  // Danh sách hiển thị trên Thư viện/Trang chủ: 16 mẫu Originals + sáu mẫu Drive/Garden Tea + mẫu do Creator đăng bán.
+  // Thư viện hiển thị các bộ sưu tập hệ thống hiện hành và mẫu Creator đang bán.
   // Mẫu hệ thống thế hệ cũ vẫn mở được qua link /template/<id> nhưng không quảng bá nữa.
   async publicList() {
     const listed = (await this.publicItems()).filter(item => item.creatorId !== 'system' ||
-      ORIGINAL_IDS.includes(item.id) || DRIVE_PUBLIC_IDS.includes(item.id) || signatureTemplateDefinition(item.id));
+      ORIGINAL_IDS.includes(item.id) || LIBRARY_COLLECTION_IDS.includes(item.id) || signatureTemplateDefinition(item.id));
     return prioritizeTemplates(listed.map(publicTemplate));
   }
   async search({ q = '', style = '', category = '', palette = '', cardType = 'all', locale = 'vi' }) {

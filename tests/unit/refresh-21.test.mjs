@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ORIGINAL_IDS } from '../../web/js/shared/canvas/originals-data.js';
+import { CORRESPONDENCE_TEMPLATES } from '../../web/js/shared/canvas/correspondence-meta.js';
+import { INTERACTIVE_TEMPLATE_IDS } from '../../web/js/shared/canvas/interactive-templates.js';
+import { repairReviewedTemplate } from '../../web/js/shared/canvas/library-reading-review.js';
 import { builtinLibraryItems } from '../../src/modules/designs/library.seed.mjs';
 import { REFRESH_21,coverVariant } from '../../web/js/shared/canvas/refresh-21-config.js';
 import { canonicalStringify,validateDocument,duplicateDocument } from '../../web/js/shared/canvas/schema.js';
@@ -12,10 +15,21 @@ import { fabricView } from '../../web/js/features/canvas-editor/fabric-adapter.j
 import {EVENT_MEDIA,NATURAL_ARTWORK_LABEL} from '../../web/js/shared/canvas/event-media.js';
 const personalPhotos=doc=>doc.elements.filter(e=>e.type==='image'&&!(e.accessibility.decorative&&e.accessibility.label===NATURAL_ARTWORK_LABEL));
 const before=JSON.parse(fs.readFileSync(new URL('../fixtures/refresh-21-before.json',import.meta.url))),current=builtinLibraryItems();
-test('21 designs have distinct scenes; control documents retain all fields outside reviewed text spacing',()=>{
+const pinnedTransition = (id, speed) => {
+ const effect=current.find(row=>row.kind==='effect'&&row.id===id);
+ const {family,title,targets,animationId}=effect.definition;
+ const animation=current.find(row=>row.kind==='animation'&&row.id===animationId).definition;
+ return {id,speed,definition:{id,revision:effect.revision,family,title,targets,animation}};
+};
+const restoredTurns = {
+ 'loi-moi-ben-hien': ['T01','T07','T07','T08','T08'],
+ 'cuon-phim-ngay-ay': ['T01','T08','T08','T08'],
+ 'ban-do-ngay-ra-truong': ['T01','T07','T07','T07','T08'],
+};
+test('21 designs have distinct scenes; controls retain all fields outside reviewed changes',()=>{
  assert.equal(Object.keys(REFRESH_21).length,21);
  const signatures=[new Set(),new Set(),new Set()];
- for(const row of current.filter(r=>r.kind==='template'&&!ORIGINAL_IDS.includes(r.id)&&r.id!=='garden-tea'&&!['secret-santa-invitation','midnight-soiree','graduation-countdown','graduation-mixtape','the-last-chapter-v2'].includes(r.id))){
+ for(const row of current.filter(r=>r.kind==='template'&&!Object.hasOwn(CORRESPONDENCE_TEMPLATES,r.id)&&!ORIGINAL_IDS.includes(r.id)&&r.id!=='garden-tea'&&!['secret-santa-invitation','midnight-soiree','graduation-countdown','graduation-mixtape','the-last-chapter-v2'].includes(r.id))){
   if(!REFRESH_21[row.id]){
    const original=before.find(r=>r.kind==='template'&&r.id===row.id).definition.documents;
    const expected=structuredClone(original);
@@ -35,6 +49,20 @@ test('21 designs have distinct scenes; control documents retain all fields outsi
      Object.assign(find('wish-to-time').layout,{y:735,height:64});
     }
    }
+   if(INTERACTIVE_TEMPLATE_IDS.includes(row.id))for(const doc of Object.values(expected)){
+    doc.responsive.sceneOverflow='reading-scroll';
+    doc.scenes.forEach((scene,index)=>{
+     const speed=index===0?'fast':row.id==='cuon-phim-ngay-ay'&&scene.id==='scene-album'?'slow':'normal';
+     scene.effects.transition=pinnedTransition(restoredTurns[row.id][index],speed);
+    });
+    for(const button of doc.elements.filter(e=>e.type==='button'))button.props.placement='footer';
+    doc.elements.find(e=>e.id==='back-cover').actions=[{on:'activate',type:'replay'}];
+    delete doc.elements.find(e=>e.id==='cover-art').effects.emphasis;
+    if(row.id==='cuon-phim-ngay-ay')Object.assign(doc.elements.find(e=>e.id==='event-album').props,{
+     appearance:'album-soft-v2',paperTreatment:'tactile-v2',objectDepth:8,motionSpeed:'normal',
+    });
+   }
+   for (const doc of Object.values(expected)) repairReviewedTemplate(row.id, doc);
    assert.deepEqual(row.definition.documents,expected,row.id);
    continue;
   }

@@ -40,6 +40,25 @@ test('isolated demo can opt out of static caching without changing the default',
   } finally { await new Promise(resolve => server.close(resolve)); }
 });
 
+test('a stale development build falls back to matching source without caching the reader', async () => {
+  const server = createServer((req, res) => staticFile(req, res, new URL(req.url, 'http://localhost'), { preferSourceClient: true }));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const page = await fetch(`${base}/template/the-last-chapter-v2`);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /src="\/js\/app\.js"/);
+    assert.doesNotMatch(html, /src="\/assets\/app\/app-/);
+    for (const route of ['/js/shared/canvas/schema.js', '/css/gift-runtime.css', '/assets/locales/vi.json']) {
+      const response = await fetch(base + route, { method: 'HEAD' });
+      assert.equal(response.status, 200, route);
+      assert.equal(response.headers.get('cache-control'), 'no-store', route);
+    }
+  } finally { await new Promise(resolve => server.close(resolve)); }
+});
+
 // Đường dẫn riêng tư không được cache hoặc lập chỉ mục trên máy chủ Node.
 test('Thiệp riêng tư có noindex; URL lỗi trả 400', async () => {
   const server = createServer((req, res) => staticFile(req, res, new URL(req.url, 'http://localhost')));

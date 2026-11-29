@@ -15,6 +15,8 @@ import { createDocument, publicDocument, canonicalStringify, BASIC_TEMPLATES, in
 import { materializeTemplateStart } from '../../web/js/features/canvas-editor/template-start.js';
 import { templates, addedSystemTemplates } from '../../src/modules/catalog/seed.mjs';
 import { DRIVE_TEMPLATE_META } from '../../web/js/shared/canvas/drive-templates.js';
+import { INTERACTIVE_TEMPLATE_IDS } from '../../web/js/shared/canvas/interactive-templates.js';
+import { CORRESPONDENCE_TEMPLATES } from '../../web/js/shared/canvas/correspondence-meta.js';
 import { ORIGINAL_IDS } from '../../web/js/shared/canvas/originals-data.js';
 import { builtinMedia } from '../../src/modules/designs/builtin-media.mjs';
 
@@ -64,16 +66,16 @@ async function fixture(name, legacy = false, existingTemplates) {
 
 try {
   const current = await fixture('current');
-  // Keep main's curated Originals and include the six Drive/Garden Tea cards.
-  // All 50 templates remain available through their direct links.
+  const correspondence = Object.keys(CORRESPONDENCE_TEMPLATES);
+  const collections = ['garden-tea', ...DRIVE_TEMPLATE_META.map(t => t.id), ...INTERACTIVE_TEMPLATE_IDS, ...correspondence];
   const listed = (await current.request('/catalog/templates', undefined, 200, false)).templates;
-  assert.deepEqual(listed.map(t => t.id).sort(), [...ORIGINAL_IDS,'garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)].sort());
+  assert.deepEqual(listed.map(t => t.id).sort(), [...ORIGINAL_IDS, ...collections].sort());
   const catalog = [];
   for (const seed of templates) catalog.push((await current.request(`/catalog/templates/${seed.id}`, undefined, 200, false)).template);
-  assert.equal(catalog.length, 50); let published = 0;
+  assert.equal(catalog.length, 57); let published = 0;
   assert.deepEqual(catalog.map(t=>t.id).sort(),Object.keys(BASIC_TEMPLATES).sort());
   assert(catalog.some(t=>t.id==='garden-tea'));
-  for(const locale of ['vi','en'])for(const id of ['garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)]){
+  for(const locale of ['vi','en'])for(const id of collections){
     const title=serverText(locale,'templates.'+id+'.title');
     const matching=await current.request('/catalog/templates?q='+encodeURIComponent(title),undefined,200,false,locale);
     assert(matching.templates.some(t=>t.id===id),'Listed and searchable '+id+' '+locale);
@@ -178,7 +180,7 @@ try {
   recovered.document.bindings.message.value = 'Nội dung ở một tab khác';
   await legacy.request(`/designs/designs/${recovered.id}/save`, { expectedRevision: 2, mutationId: randomUUID(), title: recovered.title, document: recovered.document });
   const latest = await materializeTemplateStart(original, { template, createMutationId: key, request,...initializerMedia }); assert.equal(latest.revision, 3); assert.equal(latest.document.bindings.message.value, 'Nội dung ở một tab khác');
-  assert.equal(Object.keys(BASIC_TEMPLATES).length, 50);
+  assert.equal(Object.keys(BASIC_TEMPLATES).length, 57);
   console.log('PASS Cached-v1 fixture: updated client materializes template through real CAS; lost ACK retries identical key/body; latest draft edits/source/policy survive.');
 } finally {
   for (const app of apps) { await new Promise(resolve => app.server.close(resolve)); await app.close(); }

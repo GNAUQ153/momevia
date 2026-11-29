@@ -2,6 +2,111 @@
   "version": 1,
   "source": "builtin-seed",
   "templates": {
+    "ho-so-dem-tot-nghiep": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "09f5e003e9268c6be4f93c28bcd05bf24bfa4066d71980865960d38b83232165",
+          "catalog": "6aaea0da653229abfde9c32c72ff68c8d162ae3062970e7dd14b5f8f6e006b81",
+          "seasonal": "0a7e00e76016b3113f528813186a1f5cbda2913366b7c5a1fc1cad03890ed215"
+        },
+        "en": {
+          "portrait": "e396673971fe6ab5ae35f1c73c6069e090c9afbbd498a0f7294de14c2ad2d067",
+          "catalog": "e54729b07f63a978131d31c20225ade7a8b0e30ae34231f81420869a7e2c0ac5",
+          "seasonal": "929a7f2c4a263e57aedd0ac885248aed0bd6563db65e1967a2b6afccea9911f5"
+        }
+      }
+    },
+    "ga-hen-ban-cu": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "fcd75da0532e3930cc1396c3a12afda1bb41a46f26d3972ce3d3c7d2c0ac1c7e",
+          "catalog": "78af369c770554732bbe2f0cc4cdd384d5fa5318a51384a127c10a6f647e3169",
+          "seasonal": "bcdeb025eebf05559b563f286685309f665cf5fa3d9bf95cd5cc88fd60c45ccb"
+        },
+        "en": {
+          "portrait": "0de450cb2abb34f76c7b7c69d26be29cd25cef083dc9ec7a8495ce3e982ab453",
+          "catalog": "371595ed7f4437c4f1b0a9a809b8375ce967c8b25cf8a8d99884eccb0561d50e",
+          "seasonal": "4880bbcda7a32c615304307dae2010033a1d7aa30de797be94aac265f660ba29"
+        }
+      }
+    },
+    "buu-thiep-hai-mua": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "e57a3aa330676c7f0a33794d70594bce9dcd3035b8e332defd80882410adc9bf",
+          "catalog": "a8053b8fee3c6db552ceb75308baad148412ede368a9d3f3495705c7869b54fe",
+          "seasonal": "aa85e6009ad0e20a093a28b02a19eda9fc59f7a49e0e18625479eab42bba1da6"
+        },
+        "en": {
+          "portrait": "7ef07db0707265f217e149f7b977d28bf6c19d50f55e39309dcda071083caa0e",
+          "catalog": "ef2588dca4d96c878e84c00719506e77b1787937da6c6a01ef3de77a40bcbab8",
+          "seasonal": "2a6d861f62cf234133452516acdc2ff6b6530c44cf0244ffb0df4120576ac3d2"
+        }
+      }
+    },
+    "vuon-ep-trong-thu": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "b459463f822ca555a46f8508424b5142a9d2b8240a72a82172d04756f0db53f9",
+          "catalog": "5c936c37176332de4f249cdcf09a920b5c1ec56b2536fa7a7bf562fc1f3d93c6",
+          "seasonal": "842d18dfe5358ebac559412312f7dd57cd275f49a44f53f2a3a3a08b50a07317"
+        },
+        "en": {
+          "portrait": "0873e9b9325660fb47c71ad407e7d39d4b80e76956c7a68c93d94fdb91109203",
+          "catalog": "0fcc0172e60f20af761a010bd087d227fc3fa522053d1a502f695a9a5fae93c5",
+          "seasonal": "e21103473d38d6f019af4a15422c13a9c3b0f808b706d4c0f4fc1c103453a1fc"
+        }
+      }
+    },
+    "mat-ma-dom-dom": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "4c247ce8452a303ebb941b789bb862fd55eba32cfdc56405e64b9f8ef5bda11e",
+          "catalog": "dc9c7493774cd86d1db5c6ccc41079b0ddc7205ac328d986862295dd640811c8",
+          "seasonal": "49d10fb81e6d8f72d74614f8f993ff41717f25ff1074b4a5812bf80c22a424b8"
+        },
+        "en": {
+          "portrait": "cb047f08d76042fba4db58aef2f2edf338cca49827c944093f179251b2251674",
+          "catalog": "af8260e32cf75831642600a0a7ea605e1fed30254b6aa9534c97cd011888a85d",
+          "seasonal": "a51d1943db73fa57132b17ba3557487d4c93852d7e7a6f8d1857295d25dcc96a"
+        }
+      }
+    },
+    "buu-kien-ngay-mai": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "cb91ff634ef7700706d0361426eecbef19e523d224af7c87de4ad931da23f9a6",
+          "catalog": "808784657351505a18430839b7d34958f107d08ea77ea227b4c462cb3405bf22",
+          "seasonal": "19b0f8179265415e92bb0804f15cbfcd10f3f50276a5bc723acaaf49b8c98926"
+        },
+        "en": {
+          "portrait": "2cccfb886bc3a14fa4149b8a1e64f6c356e91ae25f04f0c63778e57f1ebf875c",
+          "catalog": "9720e80384cf5432d8b7b53e0a04630b05ecb3a716f691f703ae8eb5706009d5",
+          "seasonal": "baa0b44025575a1c1c6650303d08aad35fee82c96b71b04220a0e547b634970c"
+        }
+      }
+    },
+    "ve-vao-may": {
+      "revision": 1,
+      "covers": {
+        "vi": {
+          "portrait": "f1916cc5df9eac2d5b0334e1347f068f09c1137e2dedbb6dc706f1d36ba72311",
+          "catalog": "6cd552664d7e6f081e259aad4418deb7fbdc421361e2d6cef16343e64e5165c0",
+          "seasonal": "350940f6638bc9549fe884041f78d19f8dcd900bfc7640de4f29a0b8f002fa39"
+        },
+        "en": {
+          "portrait": "efa37252d0fe5c48ff9ecb7ad68281540cc3ff37f8e647f61724d4c01acd7a33",
+          "catalog": "502c79fb9e289ef6ebb702c9ac2e727fecc60165cb7f4e7a32a7b62e1b5e0d38",
+          "seasonal": "0190f656970a978fe8cebe0276c8010f9100e563e14d55cdb2f32e2771b2082a"
+        }
+      }
+    },
     "secret-santa-invitation": {
       "revision": 1,
       "covers": {
@@ -96,12 +201,12 @@
       "revision": 1,
       "covers": {
         "vi": {
-          "portrait": "465db0c95c3c4f173f36bff0baa2a3dab42c9dc625e3fe38e9fb988eb00a0ba7",
+          "portrait": "f770d69db592272f1e9631a03cdd11b2854f2585862730e2bcae92891715578a",
           "catalog": "8cf3b5e0dfe5fae48826a4df3d32127511b23af365b751a078a90e70b2f78bc2",
           "seasonal": "c34073a6aa571ff450489567d347e1d173c3599a2fe9bb30530fb4ff05ae9237"
         },
         "en": {
-          "portrait": "dcee1cd05bb427c02eb89b289e53b1d40204457a865fb46e7eabd7139ec8f4ab",
+          "portrait": "bba5a0d1449ae6b63e684a46996c7a193285b3a6bc865e13dcced77d97d3b88c",
           "catalog": "432d4915e4c86805eafadb5dc45ee55be5df688c127c0762b8f93f49c489a1c2",
           "seasonal": "d003926360ece41dad88437962edeccb6953c38644fb8e5e82308bc7a97c6f88"
         }
@@ -111,12 +216,12 @@
       "revision": 1,
       "covers": {
         "vi": {
-          "portrait": "047a4dbc7db79f5600c7552b43c6b545b27495443cfffe047a9180ceb2c2c9c1",
+          "portrait": "979462344a7dd79167d31c782259c70e82b088000b0cca3c220b56c0b2231a25",
           "catalog": "4947a585f4d556fdbd3eef51074f4f1b2e8986c1bc5b0b0515765f41a60ca5d2",
           "seasonal": "5efaff32798ff5b6b6d904d0d3cf05907b6e14b787f0ad3738c1eef3f8f9620b"
         },
         "en": {
-          "portrait": "00cb0b1b69d472c283f6ae56fa3164e349be17341bc9198037547a384fc25070",
+          "portrait": "92c21b1563dc15b23b4dc990649db16c75841842254b61b6f36dd82a3b6a0811",
           "catalog": "75ab988d17cf180242053e5d575923ef4cb2bf734a992c8d55212dec1fa654d2",
           "seasonal": "f12576b5e1bb412143e84838ddfcde94901b98d1d01548da5f65c466ea9e8373"
         }
@@ -126,12 +231,12 @@
       "revision": 1,
       "covers": {
         "vi": {
-          "portrait": "67afd5b875b3183d604e02abaa19643bc806a6948c78a5cd0a52c8e302d7b67c",
+          "portrait": "d47a083efad9e1c8605145b28817df96879b42e1434f63233705f435fe9c4412",
           "catalog": "846cffbd54c494634ecb07acb5bfb8739b9a907f4d5220ed4fd275ded67a10dc",
           "seasonal": "cb5b2e14cd995a738f6c79063806137ac676edeae2fca68b0d16bebe2091b12e"
         },
         "en": {
-          "portrait": "57465f43f603811c6c001bc7de5938d2d04a8b1a7e3a3141f5e02ebdb7ffdf80",
+          "portrait": "e19393be63c44b0285645d2d90de20e582aa7222c2da3ef8e8de6904426de6a6",
           "catalog": "25d1a791043d1ed3e25e6a9477f5c5aadc88a65925cb9e824b15d33186cf67c6",
           "seasonal": "f54de219bc579573064f56a6643137806952382f5ea185fd40fcfb7daabebcfb"
         }

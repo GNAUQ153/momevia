@@ -93,8 +93,12 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
       if (signal.aborted || !dialog.open) return;
       const previewCopy=()=>structuredClone(source.documents[document.documentElement.lang==='en'?'en':'vi']);
       localizedPreview = !endpoint&&isSystemTemplate(template) ? previewCopy : null;
+      // Supply a reading-size view for approved Creator previews. Their authored
+      // version, published gifts and starting documents keep the saved setting.
+      const layout = endpoint ? structuredClone(source) : previewCopy();
+      if (endpoint && layout.responsive.sceneOverflow === 'scroll') layout.responsive.sceneOverflow = 'reading-scroll';
       player = mountPlayer(playerHost, {
-        document: endpoint ? source : previewCopy(),
+        document: layout,
         mode: 'preview',
         assetUrl: endpoint ? id => `/api${endpoint}/assets/${encodeURIComponent(id)}` : eventMediaUrl,
       });

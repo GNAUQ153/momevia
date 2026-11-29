@@ -4,12 +4,14 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {brotliCompressSync,constants} from 'node:zlib';
 import {clientOutputFiles,readClientOutputFiles,pruneClientOutput} from './client-output.mjs';
+import {clientSourceRevision} from '../../src/gateway/client-source.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 // Source HTML remains readable for development. The server selects this built
 // shell only after a complete build; all chunks keep content-addressed names.
 export async function buildClientBundles(){
- const outdir=path.join(root,'web/assets/app'),source=fs.readFileSync(path.join(root,'web/index.html'),'utf8');
+ const webRoot=path.join(root,'web'),sourceRevision=clientSourceRevision(webRoot);
+ const outdir=path.join(webRoot,'assets/app'),source=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
  const previousOutputs=readClientOutputFiles(outdir);
  fs.mkdirSync(outdir,{recursive:true});
  const common={absWorkingDir:root,outdir,bundle:true,minify:true,target:'es2022',metafile:true,legalComments:'eof',logLevel:'warning'};
@@ -36,6 +38,8 @@ export async function buildClientBundles(){
  const qrLicense=['LICENSE','LICENSE.txt','LICENSE.md'].map(file=>path.join(root,'node_modules/qrcode-generator',file)).find(file=>fs.existsSync(file));
  if(qrLicense)fs.copyFileSync(qrLicense,path.join(outdir,'QRCODE_LICENSE.txt'));
  else fs.writeFileSync(path.join(outdir,'QRCODE_NOTICE.txt'),fs.readFileSync(path.join(root,'node_modules/qrcode-generator/dist/qrcode.mjs'),'utf8').split(/\r?\n/).slice(0,17).join('\n')+'\n');
+ if(clientSourceRevision(webRoot)!==sourceRevision)throw new Error('Client source changed during the build. Run the build again.');
+ html=html.replace('</head>',`<!-- momevia-client-source: ${sourceRevision} -->\n</head>`);
  fs.writeFileSync(path.join(outdir,'index.next.html'),html);
  fs.renameSync(path.join(outdir,'index.next.html'),path.join(outdir,'index.html'));
  const removed=pruneClientOutput(outdir,clientOutputFiles(metadata,html),previousOutputs);

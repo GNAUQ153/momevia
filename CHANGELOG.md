@@ -1,3 +1,20 @@
+## Unreleased — Khôi phục ba mẫu có sẵn (2026-11-29)
+
+- Thêm các bố cục còn thiếu của Lời mời bên hiên, Cuộn phim ngày ấy và Bản đồ ngày ra trường cho kho Canvas đã có dữ liệu. Ba mẫu miễn phí xuất hiện lại trong danh mục, theo trạng thái Catalog và Canvas hiện có.
+- Giữ cỡ chữ trên điện thoại, để nút điều hướng ở chân thiệp và dùng chuyển cảnh giấy. Cuộn phim có hiệu ứng chuyển ảnh, ảnh vẫn là trường tùy chọn.
+
+## Unreleased — Rà soát thư viện và thêm hai mẫu (2026-11-29)
+
+- Thêm hai mẫu Canvas miễn phí Mật mã đom đóm và Bưu kiện gửi ngày mai, với bìa gốc, hiệu ứng mở và hồi đáp.
+- Áp dụng cách đọc giữ cỡ chữ cho 47 mẫu hệ thống đã đo trên màn hình hẹp. Những mẫu cũ chưa có chuyển động mở hoặc chuyển trang được bổ sung hiệu ứng chọn được trong Canvas.
+- Cải thiện bản xem thử của mẫu Creator và vùng bấm ngày trên lịch. Các bản đã phát hành tiếp tục dùng trạng thái bố cục đã lưu.
+
+## Unreleased — Năm mẫu thiệp tương tác miễn phí (2026-11-29)
+
+- Thêm Hồ sơ đêm tốt nghiệp, Ga hẹn bạn cũ, Bưu thiếp hai mùa, Vườn ép trong thư và Vé vào mây cho thư viện. Nội dung Việt–Anh và các lớp Canvas có thể chỉnh sửa.
+- Dùng ảnh minh họa gốc cho bìa, phong bì có nếp gấp vật lý và hoạt ảnh hộp quà có sẵn. Ba mẫu mời đặt đường dẫn RSVP ngay trong thông tin cuộc hẹn.
+- Thêm các mẫu mới vào kho có sẵn theo ID ổn định và giữ các phiên bản Admin đã lưu. Giá mặc định của năm mẫu là 0 đồng.
+
 ## Unreleased — Giải conflict PR #34 (2026-11-29)
 
 - Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.

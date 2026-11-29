@@ -399,6 +399,27 @@ button.gift-interaction-button {
 .gift-runtime-flip-card.is-flipped {
   box-shadow: inset 6px 6px #8c57812c;
 }
+.gift-paper-turn-frame {
+  min-width: 0;
+  perspective: 670px;
+}
+.gift-paper-turn-plane {
+  display: grid;
+  min-height: 66px;
+  transform-style: preserve-3d;
+}
+.gift-paper-turn-face {
+  grid-area: 1 / 1;
+  align-content: center;
+  padding: 8px 12px;
+  border: 1px solid #77557e35;
+  border-radius: 6px;
+  background: #fffaf1;
+  backface-visibility: hidden;
+}
+.gift-paper-turn-face--back {
+  transform: rotateY(180deg);
+}
 .gift-runtime-scene-choices {
   grid-template-columns: repeat(2,minmax(0,1fr));
   align-content: stretch;

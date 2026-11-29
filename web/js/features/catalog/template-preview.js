@@ -4,6 +4,7 @@ import { attr, createLocaleControl, message, onLocaleChange, setAttr, text, t } 
 import { isSystemTemplate } from '../../shared/template-copy.js';
 import { templateField, templateValue } from './template-copy.js';
 import { templateCreateUrl } from './template-create-url.js';
+import { PreviewClientAssetError, previewAddress, refreshPreviewClient } from './preview-client-recovery.js';
 import { templatePriceText, templatePriceTier } from './price.js';
 
 export function templatePreviewDialog(template) {
@@ -36,7 +37,7 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
   const lifecycle = new AbortController();
   const options = { signal: lifecycle.signal };
   let opener, attempt, player, localizedPreview;
-  let activeTemplate = template;
+  let activeTemplate = template, clientAssetsFailed = false;
   const removeLocaleListener = onLocaleChange(() => {
     if (dialog.open && player && localizedPreview) player.updatePreviewCopy(localizedPreview(activeTemplate, t));
   });
@@ -77,18 +78,22 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
 
   async function load() {
     clear();
+    clientAssetsFailed = false;
     const template = activeTemplate;
     const endpoint = template.versionId && `/catalog/templates/${encodeURIComponent(template.id)}/versions/${encodeURIComponent(template.versionId)}`;
     const { signal } = attempt = new AbortController();
     setPreviewState('loading');
     try {
-      const [{ mountPlayer }, source, {eventMediaUrl}] = await Promise.all([
+      const assets = Promise.all([
         import('../gift-runtime/index.js'),
-        endpoint
-          ? api.get(endpoint, { signal }).then(({ version }) => version.document)
-          : api.get(`/designs/library/templates/${encodeURIComponent(template.id)}/preview`,{signal}),
         import('../../shared/canvas/event-media.js'),
         ensureFullStyles(),
+      ]).catch(error => { throw new PreviewClientAssetError(error); });
+      const [[{ mountPlayer }, { eventMediaUrl }], source] = await Promise.all([
+        assets,
+        endpoint
+          ? api.get(endpoint, { signal }).then(({ version }) => version.document)
+          : api.get(`/designs/library/templates/${encodeURIComponent(template.id)}/preview`, { signal }),
       ]);
       if (signal.aborted || !dialog.open) return;
       const previewCopy=()=>structuredClone(source.documents[document.documentElement.lang==='en'?'en':'vi']);
@@ -105,7 +110,10 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
       // Ghi chú mô phỏng luôn hiển thị, kể cả khi player đã sẵn sàng.
       setPreviewState('ready');
       syncScrollPadding();
-    } catch {
+    } catch (error) {
+      if (signal.aborted || !dialog.open) return;
+      clientAssetsFailed = error instanceof PreviewClientAssetError;
+      if (clientAssetsFailed && await refreshPreviewClient(template.id, signal)) return;
       if (signal.aborted || !dialog.open) return;
       clear();
       setPreviewState('error');
@@ -136,6 +144,10 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
   close.addEventListener('click', () => dialog.close(), options);
   reset.addEventListener('click', () => player?.reset(), options);
   retry.addEventListener('click', () => {
+    if (clientAssetsFailed) {
+      location.replace(previewAddress(activeTemplate.id, location.href).href);
+      return;
+    }
     dialog.scrollTop = 0;
     close.focus({ preventScroll: true });
     load();

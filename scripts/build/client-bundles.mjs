@@ -31,7 +31,7 @@ export async function buildClientBundles(){
  visit(entry);
  let inserted=false;
  let html=source.replace(/<link\b[^>]*rel="stylesheet"[^>]*href="\/css\/[^">]+"[^>]*>/g,()=>{if(inserted)return '';inserted=true;return `<link id="app-fonts" rel="stylesheet" href="${url(style)}" data-catalog-css="${url(catalogStyle)}" data-full-css="${url(style)}" />`;});
- html=html.replace('src="/js/app.js"',`src="${url(entry)}"`).replace('<script type="module" async src="/js/catalog-bootstrap.js"></script>',`<script async src="${url(bootstrap)}"></script>`).replace('</head>',[...preloads].map(file=>`<link rel="modulepreload" href="${url(file)}" />`).join('\n')+'\n</head>');
+ html=html.replace('src="/js/app.js"',`src="${url(entry)}" data-app-build="${sourceRevision}"`).replace('<script type="module" async src="/js/catalog-bootstrap.js"></script>',`<script async src="${url(bootstrap)}"></script>`).replace('</head>',[...preloads].map(file=>`<link rel="modulepreload" href="${url(file)}" />`).join('\n')+'\n</head>');
  const metadata={...js.metafile,outputs:{...js.metafile.outputs,...boot.metafile.outputs,...css.metafile.outputs,...catalogCss.metafile.outputs}};
  fs.writeFileSync(path.join(outdir,'metafile.json'),JSON.stringify(metadata,null,2)+'\n');
  for(const file of [...Object.keys(js.metafile.outputs),...Object.keys(boot.metafile.outputs),...Object.keys(css.metafile.outputs),...Object.keys(catalogCss.metafile.outputs)].filter(f=>/\.(js|css)$/.test(f)))fs.writeFileSync(path.resolve(root,file)+'.br',brotliCompressSync(fs.readFileSync(path.resolve(root,file)),{params:{[constants.BROTLI_PARAM_QUALITY]:11}}));

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {clientOutputFiles,readClientOutputFiles,pruneClientOutput} from '../../scripts/build/client-output.mjs';
-import { builtClientMatchesSource, clientSourceRevision } from '../../src/gateway/client-source.mjs';
+import { builtClientMatchesSource, clientSourceRevision, createClientSourcePreference } from '../../src/gateway/client-source.mjs';
 const fixture=t=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'momevia-client-output-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return fs.realpathSync(root);};
 test('client output retention includes dynamic chunks, both stylesheets and compressed copies',()=>{
   const files=clientOutputFiles({outputs:{'web/assets/app/app-A.js':{},'web/assets/app/chunks/editor-B.js':{}}},'<link href="/assets/app/styles-C.css" data-catalog-css="/assets/app/catalog-D.css">');
@@ -32,6 +32,18 @@ test('client build freshness follows the Canvas reader contents even when the fi
   assert.equal(builtClientMatchesSource(root), false);
   build();
   assert.equal(builtClientMatchesSource(root), true);
+});
+test('running dev picks a completed compatible build without restarting', t => {
+  const root=fixture(t);
+  for(const directory of ['js','css','assets/locales','assets/app'])fs.mkdirSync(path.join(root,directory),{recursive:true});
+  fs.writeFileSync(path.join(root,'index.html'),'<script type="module" src="/js/app.js"></script>');
+  const match=createClientSourcePreference(root), built=path.join(root,'assets/app/index.html');
+  assert.equal(match(),true);
+  fs.writeFileSync(built,`<!-- momevia-client-source: ${clientSourceRevision(root)} -->`);
+  assert.equal(match(),false);
+  assert.equal(match(),false);
+  fs.writeFileSync(built,'<html>obsolete source marker</html>');
+  assert.equal(match(),true);
 });
 test('pruning retains current and preceding client versions and removes only obsolete outputs',t=>{
   const root=fixture(t);fs.mkdirSync(path.join(root,'chunks'));

@@ -25,10 +25,11 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
   try { pathname = decodeURIComponent(url.pathname); }
   catch { res.writeHead(400); return res.end('Bad request'); }
   const sourceAsset = pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/locales/');
+  const useSourceClient = typeof preferSourceClient === 'function' ? preferSourceClient() : preferSourceClient;
   const builtIndex = path.join(webRoot, 'assets/app/index.html');
   const file = sourceAsset || pathname.startsWith('/assets/') || pathname === '/favicon.svg'
     ? path.resolve(webRoot, `.${pathname}`)
-    : !preferSourceClient && fs.existsSync(builtIndex) ? builtIndex : path.join(webRoot, 'index.html');
+    : !useSourceClient && fs.existsSync(builtIndex) ? builtIndex : path.join(webRoot, 'index.html');
   let safeFile = false;
   try {
     const realRoot = fs.realpathSync(webRoot);
@@ -46,7 +47,7 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
   const type = mime[path.extname(file)] || 'application/octet-stream';
   const headers = {
     'content-type': type,
-    'cache-control': cacheControl ?? (type.startsWith('text/html') || (preferSourceClient && sourceAsset) ? 'no-store' : 'public, max-age=300'),
+    'cache-control': cacheControl ?? (type.startsWith('text/html') || (useSourceClient && sourceAsset) ? 'no-store' : 'public, max-age=300'),
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'x-frame-options': 'DENY',
@@ -61,7 +62,7 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
   const encodings=new Map(String(req.headers['accept-encoding']||'').split(',').map(value=>{const [name,...params]=value.trim().toLowerCase().split(';'),quality=params.find(p=>p.trim().startsWith('q='));return [name,quality?Number(quality.trim().slice(2)):1];}));
   const quality=name=>{const n=encodings.get(name)??encodings.get('*')??0;return Number.isFinite(n)&&n>=0&&n<=1?n:0;};
   let brotli=false;
-  if(compressible&&!type.startsWith('text/html')&&!(preferSourceClient&&sourceAsset)&&quality('br')>0&&quality('br')>=quality('gzip'))try{const candidate=fs.realpathSync(file+'.br');brotli=candidate.startsWith(fs.realpathSync(webRoot)+path.sep)&&fs.statSync(candidate).isFile();}catch{/* Source mode and older builds use gzip. */}
+  if(compressible&&!type.startsWith('text/html')&&!(useSourceClient&&sourceAsset)&&quality('br')>0&&quality('br')>=quality('gzip'))try{const candidate=fs.realpathSync(file+'.br');brotli=candidate.startsWith(fs.realpathSync(webRoot)+path.sep)&&fs.statSync(candidate).isFile();}catch{/* Source mode and older builds use gzip. */}
   const gzip = compressible&&!brotli&&quality('gzip')>0;
   headers.vary = 'Accept-Encoding';
   if (gzip||brotli) headers['content-encoding'] = brotli?'br':'gzip';

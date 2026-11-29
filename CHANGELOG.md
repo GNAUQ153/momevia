@@ -1,5 +1,7 @@
 ## Unreleased — Đồng bộ giao diện và khôi phục bản xem thử (2026-11-29)
 
+- Tải lại đúng mẫu đang chọn khi tab cũ không tải được tài nguyên của trình xem và máy chủ đã phục vụ bản dựng mới. Lỗi dữ liệu mẫu tiếp tục thử lại như trước.
+- Bản dev chuyển sang bản dựng tương thích khi build hoàn tất. Gói Hostinger trả 404 đúng cho tệp giao diện bị thiếu.
 - Bản dùng kho JSON có thể đọc chung một thư viện Canvas MySQL. Cấu hình này giữ riêng tài khoản, nháp và quà của từng môi trường.
 
 ## Unreleased — Khôi phục ba mẫu có sẵn (2026-11-29)

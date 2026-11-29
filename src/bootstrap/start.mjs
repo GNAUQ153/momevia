@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { loadEnvironment, validateSecrets } from '../shared/config.mjs';
 import { checkProductionStartup } from '../shared/production.mjs';
-import { builtClientMatchesSource } from '../gateway/client-source.mjs';
+import { createClientSourcePreference } from '../gateway/client-source.mjs';
 
 // Một tiến trình Node.js cho API và các module nghiệp vụ.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -19,8 +19,8 @@ checkProductionStartup(process.env);
 
 const { createHttpApp } = await import('../server/app.mjs');
 const local = !['production', 'test'].includes(process.env.NODE_ENV);
-const preferSourceClient = local && !builtClientMatchesSource(path.join(root, 'web'));
-if (preferSourceClient) console.log('[Momevia] Bản build giao diện thiếu hoặc đã cũ. Đang phục vụ giao diện từ mã nguồn hiện tại.');
+const preferSourceClient = local ? createClientSourcePreference(path.join(root, 'web')) : false;
+if (local && preferSourceClient()) console.log('[Momevia] Bản build giao diện thiếu hoặc đã cũ. Đang phục vụ giao diện từ mã nguồn hiện tại.');
 const app = await createHttpApp(undefined, { staticOptions: { preferSourceClient } });
 const port = Number(process.env.PORT || 4100);
 const host = process.env.HOST || '127.0.0.1';

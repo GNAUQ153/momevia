@@ -33,3 +33,25 @@ export function builtClientMatchesSource(webRoot) {
   const revision = html.match(/<!-- momevia-client-source: ([a-f0-9]{64}) -->/)?.[1];
   return Boolean(revision && revision === clientSourceRevision(webRoot));
 }
+
+// Dev can start before a build has finished. Recheck once when its published
+// index changes, instead of pinning source mode for the life of the process.
+export function createClientSourcePreference(webRoot) {
+  const index = path.join(webRoot, 'assets/app/index.html');
+  let stamp, useSource = true;
+  return () => {
+    let next;
+    try {
+      const stat = fs.statSync(index);
+      next = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      next = '';
+    }
+    if (next !== stamp) {
+      useSource = !next || !builtClientMatchesSource(webRoot);
+      stamp = next;
+    }
+    return useSource;
+  };
+}

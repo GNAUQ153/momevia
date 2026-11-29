@@ -168,7 +168,7 @@ export class DesignsService {
     });
   }
   enforcePolicy(current, document) {
-    if (Object.hasOwn(current.document, 'envelopeStudio') !== Object.hasOwn(document, 'envelopeStudio'))
+    if (Object.hasOwn(current.document ?? {}, 'envelopeStudio') !== Object.hasOwn(document, 'envelopeStudio'))
       throw canvasError(422, 'INVALID_EDITOR', 'Không thể thay đổi loại trình thiết kế của bản nháp.');
     return enforceEditPolicy(current, document);
   }

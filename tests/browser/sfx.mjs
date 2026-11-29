@@ -25,7 +25,7 @@ export async function runSfxBrowser({fixture,owner,gift,check}){
  const warmCutEnd=Math.min(1800,Math.floor(currentCatalog.assets.find(a=>a.id==='warm-ending').durationMs));
  try{
   await check('Studio: create from starter, discover Sound, audition all 50 without editing or loading the trimmer',async()=>{
-   await page.goto(base+'/design/new');await control('create-starter').click();await page.locator('.editor-artboard').waitFor();await page.waitForURL(/\/design\/[0-9a-f-]{36}$/);created=await read();
+   await page.goto(base+'/design/new?mode=layout');await control('create-starter').click();await page.locator('.editor-artboard').waitFor();await page.waitForURL(/\/design\/[0-9a-f-]{36}$/);created=await read();
    await control('library-tab').filter({hasText:'Âm thanh'}).click();const before=await save();await control('sound-add').click();await dialog().locator('.sfx-row').last().waitFor();assert.equal(await dialog().locator('.sfx-row').count(),50);
    assert.equal(requests.filter(p=>p.includes('/sfx/2/')).length,0);assert(!requests.some(p=>p.includes('audio-trimmer')));
    await dialog().getByRole('searchbox').fill('boc bang dinh');assert.equal(await dialog().locator('.sfx-row').count(),1);await dialog().getByRole('searchbox').fill('Bóc băng dính');assert.equal(await dialog().locator('.sfx-row').count(),1);await dialog().getByRole('searchbox').fill('');

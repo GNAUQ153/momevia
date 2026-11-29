@@ -8,7 +8,7 @@ export async function checkCanvasGroups(page, base) {
   const outline = board.locator('.editor-selection-outline');
   const layout = () => layers.evaluateAll(nodes => nodes.map(node =>
     Object.fromEntries(['left','top','width','height'].map(key => [key, parseFloat(node.style[key])]))));
-  await page.goto(base + '/design/new');
+  await page.goto(base + '/design/new?mode=layout');
   await action('create-blank').click();
   await page.locator('[data-tab="add"]').click();
   const card = page.locator('[data-block="photo-diptych"]');

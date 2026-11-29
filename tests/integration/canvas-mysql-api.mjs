@@ -276,7 +276,7 @@ try{
         const context=await browser.newContext({viewport:{width:1440,height:1000}});const separator=cookie.indexOf('=');await context.addCookies([{name:cookie.slice(0,separator),value:cookie.slice(separator+1),url:base}]);
         await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
         const page=await context.newPage();let previewWrites=0;page.on('request',r=>{if(r.method()==='POST'&&/\/replies$/.test(r.url()))previewWrites++;});
-        await page.goto(`${base}/design/new`);await page.locator('[data-editor-action="create-starter"]').click();await page.locator('.editor-workspace').waitFor();
+        await page.goto(`${base}/design/new?mode=layout`);await page.locator('[data-editor-action="create-starter"]').click();await page.locator('.editor-workspace').waitFor();
         await page.locator('[data-editor-field="binding.recipientName"]').fill('Mai');await page.locator('[data-editor-field="binding.senderName"]').fill('An');await page.locator('[data-editor-field="binding.message"]').fill('Lời chúc MySQL từ trang trống');
         await page.locator('[data-editor-action="library-tab"][data-tab="add"]').click();
         await page.locator('[data-block="paragraph"]').click();await page.locator('[data-editor-field="props.text"]').fill('Tiếng Việt được lưu: ă â ê ô ơ ư đ');

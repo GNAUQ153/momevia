@@ -91,17 +91,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Điều hướng desktop dùng Be Vietnam Pro 15 px, độ đậm 500 và 600 khi đang chọn. Hàng header cao tối thiểu 72 px.
-- Nút và bộ chọn VI/EN dùng 14 px. Mục trong menu tài khoản dùng 15 px và giữ vùng chạm tối thiểu 44 px.
+- Railway bỏ sót `web/js/vendor/lottie-light.mjs` khi upload vì `.gitignore` chặn cả thư mục vendor, làm build production lỗi. Giờ chỉ chặn file vendor do build sinh ra.
+- Thêm test báo lỗi khi có file đã commit mà vẫn bị `.gitignore` chặn.
 
 **Các commit gần nhất trên `main`:**
 
+- `452bd02` — fix(deploy): keep committed Lottie vendor files in Railway uploads (2026-11-29)
 - `6732955` — feat(opening): 3D card opening and sender wrap, merged with PR #33/#34 (2026-11-29)
 - `eaab644` — Merge pull request #34 from GNAUQ153:fix/natural-canvas-objects-20261128 (2026-11-29)
 - `03ee86e` — Merge pull request #33 from GNAUQ153:feat/garden-tea-local-20261127 (2026-11-28)
 - `6deb6e7` — test(canvas): keep recovery-journey at its relative path inside the fixture (2026-11-28)
 - `2e712c7` — feat(auth): consent, privacy center, session inventory and festival UI (2026-11-28)
-- `2af4740` — fix(release): include railpack.json in the verified release package (2026-11-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

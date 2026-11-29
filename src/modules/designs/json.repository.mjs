@@ -6,6 +6,7 @@ import { canvasError, owned } from './errors.mjs';
 import { requireGiftPermission } from '../gifts/access.mjs';
 import { checkReplyReplay } from '../gifts/replies.mjs';
 import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
+import { verifiedClockIds } from './published-event-clocks.mjs';
 
 const empty = () => ({ formatVersion: 1, designs: {}, creates: {}, mutations: {}, assets: {}, contexts: {}, publications: {}, versions: {}, replies: {} });
 const clone = value => structuredClone(value);
@@ -116,6 +117,13 @@ export class JsonDesignRepository {
     });
   }
   async findBySlug(slug) { const p = Object.values(this.read().publications).find(p => p.result.gift.slug === slug); return p ? clone(p.result.gift) : null; }
+  async publishedClockIds(gift, { includeDraft = true } = {}) {
+    const state = this.read();
+    const publication = Object.values(state.publications).find(p => p.ownerId === gift.userId && p.result.gift.id === gift.id);
+    if (!publication || publication.result.gift.designVersionId !== gift.designVersionId) return null;
+    const version = state.versions[gift.designVersionId];
+    return verifiedClockIds(gift, version, version && state.designs[version.designId], includeDraft);
+  }
   async listForUser(ownerId) {
     const state = this.read();
     return Object.values(state.publications).filter(p => p.ownerId === ownerId).map(({ result: { gift } }) => ({

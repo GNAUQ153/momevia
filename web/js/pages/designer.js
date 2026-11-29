@@ -1160,7 +1160,7 @@ export function mountDesigner(
   }
   function chooseGiftAccess() {
     // Hộp thoại chỉ thu lựa chọn; API vẫn xác minh quyền ở phía máy chủ.
-    return openGiftAccessDialog({ message, signal, dialogs });
+    return openGiftAccessDialog({ message, signal, dialogs, document: store.get().document });
   }
   async function publish() {
     if (publishing) return;

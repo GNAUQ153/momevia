@@ -1,7 +1,15 @@
 ## Unreleased — Tạo, gửi và quản lý thiệp MVP (2026-11-29)
 
 - Khách có thể chỉnh nội dung Sunny Wishes và Confetti trước khi đăng nhập, rồi nhận lại nháp trong tài khoản đã chọn.
+- Chủ quà có thể đính chính lịch và địa điểm trên cùng liên kết, giữ các phản hồi RSVP và tải ảnh bìa PNG từ quà đã phát hành. Với thiệp cũ thiếu thông tin liên kết đồng hồ, chủ quà chọn đồng hồ đi theo lịch mới.
 - Identity bảo vệ Admin cuối cùng và ghi lịch sử đổi quyền trong 90 ngày. Admin có báo cáo tổng hợp hành trình tạo và nhận thiệp với thời hạn lưu sự kiện 30 ngày.
+
+## Unreleased - Hero phong bì, menu Khám phá và màn bắt đầu thiết kế (2026-11-29)
+
+- Hero trang chủ là phong bì: chạm để mở và xem lá thư mẫu, kéo ngang để xoay hoặc đổi phong bì. Chạm vào lá thư để mở Preview.
+- Menu Khám phá ở header có lối tắt theo dịp, tất cả mẫu và tự thiết kế thiệp.
+- Màn bắt đầu thiết kế giải thích từng cách bắt đầu. Preview trong Creator có chế độ Thiết kế/Người nhận và danh sách lớp trong thiệp.
+- Cập nhật hai test kiểm tra test trình duyệt Hero theo bố cục phong bì.
 
 ## Unreleased — PR #35 CI regression compatibility (2026-11-29)
 

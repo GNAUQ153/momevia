@@ -24,6 +24,20 @@ export function createStudioActions({
     if (await copyText(control) && id) trackGiftAction('link_copied', id);
   };
   return [
+    [["correct-event"], async (_action, element) => {
+      const { gift } = await api.get('/gifts/gifts/mine/' + encodeURIComponent(element.dataset.id) + '/event');
+      const { openEventCorrection } = await import('../features/gifts/event-correction.js');
+      if (element.isConnected) openEventCorrection({ gift, api, openModal, modal, render });
+    }],
+    [["download-cover"], async (_action, element) => {
+      if (element.disabled) return;
+      element.disabled = true;
+      try {
+        const { downloadPublishedCover } = await import('../features/gifts/published-cover.js');
+        const id = await downloadPublishedCover(api, element.dataset.id, () => element.isConnected);
+        if (id) trackGiftAction('image_downloaded', id);
+      } finally { if (element.isConnected) element.disabled = false; }
+    }],
     [["archive-design", "revoke-gift"], async (action, element) => {
       const archive = action === "archive-design";
       const confirmed = window.confirm(archive

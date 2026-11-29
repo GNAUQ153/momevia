@@ -53,6 +53,7 @@ export function mountRecipientOptions(host, { store, commit, policy, signal }) {
   function sync() {
     const settings = store.get().document.personalization || { mode: 'manual' };
     rsvpHint.hidden = !store.get().document.invitation;
+    if (!rsvpHint.hidden) rsvpHint.textContent = t(settings.mode === 'manual' ? 'recipient.publish.noRsvp' : 'recipient.publish.rsvp');
     for (const radio of choices.querySelectorAll('input')) radio.checked = radio.value === settings.mode;
     list.hidden = settings.mode !== 'list'; self.hidden = settings.mode !== 'self';
     const recipient = host.querySelector('[data-editor-field="binding.recipientName"]');

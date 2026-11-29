@@ -1,9 +1,9 @@
-import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { originalDefinition } from '../shared/canvas/originals-data.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { createCatalogActions } from './catalog-actions.js';
-import { hasCanvasResponse } from '../shared/rsvp.js';
+import { hasCanvasAttendance } from '../shared/rsvp.js';
+import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
 import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
@@ -565,9 +565,15 @@ async function render({ transition = false, resetScroll = false } = {}) {
       }
       repliesEndpoint = `${giftEndpoint}/replies${query}`;
       if (generation !== renderGeneration) return;
-      const recheck = () => {
-        if (document.visibilityState === "visible")
-          api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal }).catch(closed);
+      let checking = false;
+      const recheck = async () => {
+        if (checking || document.visibilityState !== "visible" || lifetime.signal.aborted) return;
+        checking = true;
+        try {
+          const status = await api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal });
+          if (!lifetime.signal.aborted && generation === renderGeneration && (status.eventVersion || 0) !== (gift.eventVersion || 0)) await render();
+        } catch (error) { closed(error); }
+        finally { checking = false; }
       };
       const trackOpen = event => {
         if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
@@ -585,11 +591,14 @@ async function render({ transition = false, resetScroll = false } = {}) {
       if (gift.documentSnapshot) {
         document.body.classList.add("is-playing-gift");
         const openMeRecipient = ['garden-tea','club-22-invitation', 'cozy-christmas-invitation', 'tet-phong-thu'].includes(gift.templateId);
-        const originalInvitation = originalDefinition(gift.templateId)?.cardType === 'invitation' && gift.invitation;
+        const hasInvitation = Boolean(gift.invitation);
         const { mountPlayer } =
           await import("../features/gift-runtime/index.js");
         if (generation !== renderGeneration) return;
-        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell"><div id="canvas-public-player" class="recipient-player-host"></div>${originalInvitation ? '<div data-event-tools hidden></div>' : ''}${gift.rsvp && !hasCanvasResponse(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
+        const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
+        const hideToolsOnCover = gift.documentSnapshot.scenes.length > 1;
+        const toolsHost = hasInvitation ? `<div data-event-tools${hideToolsOnCover ? ' hidden' : ''}></div>` : '';
+        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${toolsHost}${gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
         const player = mountPlayer(
           document.getElementById("canvas-public-player"),
           {
@@ -601,7 +610,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
             mode: "public",
             onSceneChange: sceneId => {
               const eventTools = main.querySelector('[data-event-tools]');
-              if (eventTools) eventTools.hidden = sceneId === gift.documentSnapshot.entrySceneId;
+              if (eventTools) eventTools.hidden = hideToolsOnCover && sceneId === gift.documentSnapshot.entrySceneId;
               if (gift.templateId === 'garden-tea') {
                 const host = main.querySelector('[data-rsvp-host]');
                 if (host) host.hidden = sceneId !== 'scene-reply';
@@ -654,12 +663,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (christmasGift) christmas.mountChristmasGift(main.querySelector(".recipient-player-host"), {
           signal: lifetime.signal, hasSoundtrack: Boolean(gift.documentSnapshot.soundtrack),
         });
-        if (originalInvitation) {
+        if (hasInvitation) {
           const { mountInvitationTools } = await import('../features/gifts/invitation-tools.js');
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
-          mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, { title: gift.title, signal: lifetime.signal });
+          mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, { title: gift.title, uid: gift.id, version: gift.eventVersion || 0, signal: lifetime.signal });
         }
-        if (gift.rsvp && !hasCanvasResponse(gift.documentSnapshot)) {
+        if (gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot)) {
           const { mountRsvp } = await import('../features/gifts/rsvp.js');
           const mount = mountRsvp;
           if (generation !== renderGeneration || lifetime.signal.aborted) return;

@@ -52,6 +52,14 @@ npm run db:verify
 
 `npm run db:verify` kiểm tra bắt buộc đến `005`. Dùng `SELECT version, applied_at FROM schema_migrations ORDER BY version` để đối chiếu mọi phiên bản. Sau `008`, kiểm tra `gift_replies.read_status` và index `gift_replies_unread_idx`. Khi Catalog khởi động, ứng dụng bổ sung hai mẫu hệ thống mới còn thiếu theo ID và bảo toàn bản ghi đã có. Dữ liệu từ kho JSON chuyển sang MySQL qua các lệnh import ở trên.
 
+### Phục hồi một thiệp đã gửi
+
+1. Ghi lại profile của tiến trình tạo quà, schema thực sự, SHA ứng dụng, danh sách migration, thư mục dữ liệu và đường dẫn kho media. Một tiến trình có thể dùng schema khác để đọc thư viện Canvas. Ghi lại cả nguồn thư viện trong trường hợp đó.
+2. Chọn thời điểm nhất quán cho dữ liệu và media. Với quyền xuất riêng, người vận hành lưu dump MySQL nhất quán cùng file nhị phân, hoặc tạm ngưng các tác vụ ghi trong thời gian lấy bản sao. Manifest ghi thời điểm UTC, phiên bản, SHA-256 của dump, kích thước và SHA-256 mỗi file. Giữ thông tin xác thực ở kho riêng của người vận hành.
+3. Bao gồm snapshot quà, quyền link, lượt nhận, RSVP/reply, phiên bản mẫu, nháp và các bảng tham chiếu `gift_asset_refs`, `design_asset_refs`, `design_assets`. Ghép mỗi storage key với file thật dưới `services/designs/data/assets`; ảnh legacy dùng `services/gifts/data/images`. Nếu có `MOMEVIA_DATA_DIR`, lấy đường dẫn theo `dataPath`. Ghi cả ảnh, WAV, WebM đã upload, nhạc/hiệu ứng đóng gói, font, catalog âm nhạc và phiên bản bundle dùng lúc phát hành.
+4. So khớp số lượng, khóa tham chiếu, kích thước và hash trước/sau sao chép. Script `database/scripts/canvas-backup.mjs` dành cho fixture MySQL cô lập và chỉ nhận PNG/JPG/WebP/WAV trong danh sách design assets. Khi có WebM, phải dùng phương án sao lưu bao phủ và xác minh file đó trước khi đánh dấu đủ. Đối chiếu lại metadata khi kết thúc để phát hiện thay đổi trong lúc lấy bản sao.
+5. Diễn tập trên đích độc lập chỉ khi đích đó được phép. Kiểm hash trước import, khôi phục đúng bản mã, schema, media và khóa vận hành được ủy quyền. Đọc quà qua URL/QR thử, kiểm quyền media, RSVP, reply, lịch, ảnh và trạng thái thu hồi. Một dump có checksum đúng mới chứng minh được tính toàn vẹn của file dump. Ghi riêng kết quả mở lại thiệp và thời gian khôi phục đo được.
+
 ## CI và phát hành
 
 ### Dựng bìa theo phiên bản thư viện

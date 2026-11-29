@@ -1,10 +1,17 @@
 .catalog-layout {
+  --catalog-filter-offset: calc(var(--header-row) + var(--space-3) + 1px);
   display: grid;
   gap: var(--space-4);
   align-items: start;
 }
 
 .catalog-filters {
+  position: sticky;
+  inset-block-start: var(--catalog-filter-offset);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(100dvh - var(--catalog-filter-offset) - var(--space-3));
   min-width: 0;
   padding-inline: var(--space-4);
   border: 1px solid var(--color-border);
@@ -14,6 +21,7 @@
 
 .catalog-filters__heading {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -39,6 +47,14 @@
   background: transparent;
   text-align: start;
   cursor: pointer;
+}
+
+.catalog-filters__groups {
+  min-block-size: 0;
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  overflow-y: auto;
+  scroll-padding-block: var(--space-2);
 }
 
 .catalog-filter-group {
@@ -178,6 +194,26 @@
 }
 
 @media (max-width: 860px) {
+  .catalog-layout {
+    --catalog-filter-offset: calc(var(--header-row) + 1px);
+    --catalog-scroll-offset: calc(var(--catalog-filter-offset) + 68px);
+    display: block;
+  }
+
+  .catalog-layout:has(.catalog-filters__toggle[aria-expanded="true"]) {
+    --catalog-scroll-offset: calc(var(--catalog-filter-offset) + 48dvh + var(--space-3));
+  }
+
+  .catalog-results :is(#catalog-range, .template-card a, .favorite-button, #catalog-pagination button) {
+    scroll-margin-block-start: var(--catalog-scroll-offset);
+  }
+
+  .catalog-filters {
+    margin-block-end: var(--space-4);
+    max-block-size: min(48dvh, calc(100dvh - var(--catalog-filter-offset)));
+    box-shadow: var(--layout-shadow-card);
+  }
+
   .catalog-filters__heading h2 {
     display: none;
   }

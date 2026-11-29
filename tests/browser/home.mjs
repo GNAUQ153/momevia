@@ -159,7 +159,7 @@ export async function runHomeBrowser(base) {
             await selector.selectOption(language);
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
           }
-          // Bento desktop giữ thứ tự DOM, vùng chạm và điều khiển cảnh thật.
+          // Danh sách desktop giữ thứ tự, vùng chạm và điều khiển từng cảnh.
           if (width >= 901) {
             const journey = page.locator('main > .mkt-journey');
             const buttons = journey.locator('[data-mkt-step]');
@@ -167,11 +167,10 @@ export async function runHomeBrowser(base) {
               const rect = node.getBoundingClientRect();
               return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, overflow: node.scrollWidth > node.clientWidth };
             }));
-            assert(boxes.every(box => box.height >= 44 && !box.overflow), `${width}: bento controls fit`);
-            assert(boxes[0].width > boxes[1].width * 1.8, `${width}: create spans both columns`);
-            assert(Math.abs(boxes[1].y - boxes[2].y) <= 1, `${width}: share and open share a row`);
-            assert(Math.abs(boxes[3].y - boxes[4].y) <= 1, `${width}: reply and keep share a row`);
-            assert(boxes[3].y > boxes[1].y, `${width}: row order is preserved`);
+            assert(boxes.every(box => box.height >= 44 && !box.overflow), `${width}: journey controls fit`);
+            assert(boxes.slice(1).every((box, index) =>
+              box.y > boxes[index].y && Math.abs(box.x - boxes[0].x) <= 1
+            ), `${width}: five steps in one column`);
             if (width === 1440) {
               await buttons.first().focus();
               await buttons.first().press('ArrowRight');
@@ -181,6 +180,16 @@ export async function runHomeBrowser(base) {
               assert.equal(await journey.locator('[data-mkt-journey-scene]').getAttribute('data-stage'), 'share');
               assert.equal(await journey.locator('#mkt-journey-panel-share').isVisible(), true);
               await selected.press('Home');
+              assert.equal(await buttons.first().getAttribute('aria-pressed'), 'true');
+              const advance = journey.locator('[data-mkt-journey-next]');
+              await advance.evaluate(node => node.scrollIntoView({ block: 'end', behavior: 'instant' }));
+              await page.locator('[data-floating-cta]').waitFor({ state: 'hidden' });
+              await advance.press('Enter');
+              assert.equal(await selected.getAttribute('aria-pressed'), 'true');
+              assert.equal(await journey.locator('#mkt-journey-panel-share [data-complete]').count(), 2);
+              await selected.press('End');
+              assert.equal(await advance.locator('[data-mkt-restart-label]').isVisible(), true);
+              await advance.press('Enter');
               assert.equal(await buttons.first().getAttribute('aria-pressed'), 'true');
             }
           }
@@ -309,6 +318,7 @@ export async function runHomeBrowser(base) {
         assert.equal(await page.locator('html').getAttribute('data-type'), null);
         await page.goBack();
         await waitForHowHeading(page);
+        await verifyLetterDemo(page, language);
         await verifyCatalog(context, page, base);
         for (const width of [1440, 390]) {
           await page.setViewportSize({ width, height: 900 });
@@ -346,7 +356,7 @@ export async function runHomeBrowser(base) {
     const how = motionPage.locator('#how-it-works');
     await how.scrollIntoViewIfNeeded();
     await motionPage.waitForFunction(() => globalThis.document.getElementById('how-it-works').classList.contains('mkt-is-visible'));
-    const steps = how.locator('.mkt-step-number');
+    const steps = how.locator('.mkt-step-icon');
     assert.deepEqual(await steps.evaluateAll(nodes => nodes.map(node => node.ownerDocument.defaultView.getComputedStyle(node).animationDelay)), ['0s', '0.08s', '0.16s']);
     const title = motionPage.locator('[data-moment="liquid-type"] h2');
     const filter = motionPage.locator('filter[id^="mo-lt-"]');
@@ -402,6 +412,58 @@ function waitForHowHeading(page) {
     const header = globalThis.document.getElementById('site-header')?.getBoundingClientRect();
     return heading && header && heading.top >= header.bottom - 1 && heading.bottom <= globalThis.innerHeight;
   });
+}
+
+async function verifyLetterDemo(page, language) {
+  const demo = page.locator('[data-home-letter]');
+  const input = demo.locator('textarea');
+  const preview = demo.locator('[data-letter-preview]');
+  const flip = demo.locator('[data-letter-flip]');
+  const reset = demo.locator('[data-letter-reset]');
+  const count = demo.locator('[data-letter-count]');
+  const sample = await input.inputValue();
+  const draft = 'Gửi bạn <một điều thật riêng> & một lời cảm ơn.';
+  const writes = [];
+  const trackRequests = request => {
+    if (request.url().includes('/api/') && request.method() !== 'GET') writes.push(request.method());
+  };
+  page.on('request', trackRequests);
+  try {
+    await input.fill(draft);
+    assert.equal(await preview.textContent(), draft);
+    assert.equal(await preview.locator('*').count(), 0, 'Demo renders the draft as plain text');
+    assert.equal((await count.textContent()).trim(), `${draft.length}/160`);
+    await demo.locator('[data-swatch="peach"] input').press('ArrowRight');
+    assert.equal(await demo.getAttribute('data-letter-theme'), 'mint');
+    assert(await demo.locator('[data-swatch="mint"] input').isChecked());
+
+    await flip.press('Enter');
+    assert.equal(await demo.getAttribute('data-letter-side'), 'cover');
+    assert.equal(await demo.locator('[data-letter-message]').getAttribute('aria-hidden'), 'true');
+    assert.equal(await demo.locator('[data-letter-cover]').getAttribute('aria-hidden'), 'false');
+    const motionDuration = await demo.locator('.mkt-example__postcard').evaluate(node =>
+      Number.parseFloat(node.ownerDocument.defaultView.getComputedStyle(node).transitionDuration));
+    assert(motionDuration < 0.001, 'Reduced motion removes the visible flip animation');
+    await flip.press('Enter');
+    assert.equal(await demo.getAttribute('data-letter-side'), 'message');
+
+    const other = language === 'vi' ? 'en' : 'vi';
+    await selectLocaleFromOtherTab(page, other);
+    assert.equal(await input.inputValue(), draft);
+    assert.equal(await preview.textContent(), draft);
+    assert.equal(await demo.getAttribute('data-letter-theme'), 'mint');
+    await input.clear();
+    assert.equal((await preview.textContent()).trim(), other === 'en' ? 'Your message will appear here.' : 'Lời nhắn của bạn sẽ hiện ở đây.');
+    await reset.press('Enter');
+    assert.notEqual(await input.inputValue(), sample, 'Reset uses the selected language');
+    await selectLocaleFromOtherTab(page, language);
+    assert.equal(await input.inputValue(), sample);
+    assert.equal(await preview.textContent(), sample);
+    assert.equal(await demo.locator('.mkt-example__footer a').getAttribute('href'), '/explore');
+    assert.deepEqual(writes, [], 'Using the demo sends no write requests');
+  } finally {
+    page.off('request', trackRequests);
+  }
 }
 
 async function verifyCatalog(context, page, base) {

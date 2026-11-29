@@ -89,5 +89,6 @@ test('Demo chỉ có một nút native, nội dung song ngữ và liên kết AR
   }
   const css = read('web/css/marketing-journey.css');
   assert.match(css, /\[data-stage="open"\]\[data-gift-open="true"\] \.mkt-journey__postcard/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.mkt-journey__gift-lid \{\s*transition: none;/);
+  const reducedMotion = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reducedMotion, /\.mkt-journey__gift-lid,[^{]*\{\s*transition: none;/);
 });

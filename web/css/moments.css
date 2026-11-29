@@ -270,35 +270,6 @@
   font-size: 1.375rem;
   line-height: 1.4;
 }
-.is-home .mkt-journey {
-  padding: 64px 0;
-  border-block: 1px solid #d7e4d0;
-  background: #e9f3e4;
-}
-.is-home .mkt-journey__scene {
-  border: 1px solid #bdcdb3;
-  border-radius: 28px;
-  background: radial-gradient(ellipse at 50% 50%, #faffef, #d6e8c9);
-}
-.is-home .mkt-journey__heading h2,
-.is-home .mkt-how h2 {
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1.2rem + 1.7vw, 2.75rem);
-  line-height: 1.25;
-}
-.is-home .mkt-how {
-  padding: 80px 0;
-  background: #fff1e9;
-}
-.is-home .mkt-example {
-  border: 1px solid #e5baad;
-  border-radius: 24px;
-  box-shadow: 8px 8px 0 #f4d4c7;
-}
-.is-home .mkt-step-number {
-  color: #78507b;
-  background: #ffffffb3;
-}
 .moments-season a:focus-visible {
   outline: 3px solid #5934ab;
   outline-offset: 4px;
@@ -383,9 +354,7 @@
     width: 140px;
     height: 95px;
   }
-  .is-home .mkt-featured,
-  .is-home .mkt-journey,
-  .is-home .mkt-how {
+  .is-home .mkt-featured {
     padding: 48px 0;
   }
   .is-home .mkt-featured__heading {

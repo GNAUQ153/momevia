@@ -12,7 +12,7 @@ const html = createHomeViews({
   templateCard: () => '',
 }).home();
 
-test('Bento giữ năm nút đúng thứ tự, mỗi nút điều khiển panel thật', () => {
+test('Hành trình giữ năm nút đúng thứ tự, mỗi nút điều khiển panel thật', () => {
   const buttons = [...html.matchAll(/data-mkt-step="([a-z]+)" aria-pressed="(true|false)" aria-controls="([^"]+)"/g)];
   assert.deepEqual(buttons.map(match => match[1]), journeySteps);
   assert.equal(buttons.filter(match => match[2] === 'true').length, 1);
@@ -22,9 +22,10 @@ test('Bento giữ năm nút đúng thứ tự, mỗi nút điều khiển panel 
   }
 });
 
-test('Bento dùng hai cột trên desktop và giữ rail mobile', () => {
-  assert.match(css, /@media \(min-width: 901px\) \{\s*\.is-home \.mkt-journey__steps \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(css, /\[data-mkt-step="create"\] \{\s*grid-column: 1 \/ -1;/);
+test('Danh sách các bước có trạng thái rõ ràng, chỉ báo tiến độ và rail mobile', () => {
+  assert.match(css, /grid-template-areas: "symbol label index"/);
+  assert.match(html, /data-mkt-journey-next/);
+  assert.match(html, /class="mkt-journey__meter" aria-hidden="true"/);
   assert.match(css, /@media \(max-width: 500px\) \{[\s\S]*?grid-auto-flow: column;[\s\S]*?overflow-x: auto;/);
   assert.match(css, /box-shadow: inset 0 0 0 1px var\(--mkt-action\)/);
 });
@@ -37,5 +38,5 @@ test('Hover giới hạn thiết bị và giảm chuyển động, hướng dẫ
     const locale = JSON.parse(read(`web/assets/locales/${lang}.json`));
     assert(locale['home.journey.keyboardHint']?.length > 20);
   }
-  assert.match(read('web/index.html'), /marketing-journey\.css\?v=20261127-gift-cta/);
+  assert.match(read('web/index.html'), /marketing-journey\.css\?v=20261129-journey-demo/);
 });

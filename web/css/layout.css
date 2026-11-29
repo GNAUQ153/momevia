@@ -36,8 +36,11 @@ html.is-page-pending::after {
   letter-spacing: .085em;
   text-align: center;
 }
-.site-header {
+:root {
   --header-row: 72px;
+}
+
+.site-header {
   --header-link-type: .9375rem;
   --header-button-type: .875rem;
   --ui-control-type: var(--header-button-type);

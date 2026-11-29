@@ -117,5 +117,5 @@ test('Chip dùng nhãn VI/EN, vùng chạm và cache CSS', () => {
   const css = read('web/css/catalog-filters.css');
   assert.match(css, /\.catalog-active-filters \.catalog-filter-chip \{[^}]*min-height: var\(--ui-control-min-height\)/);
   assert.match(css, /\.catalog-active-filters\[hidden\] \{\s*display: none/);
-  assert.match(read('web/index.html'), /catalog-filters\.css\?v=20261129-filter-sidebar/);
+  assert.match(read('web/index.html'), /catalog-filters\.css\?v=20261129-sticky-filters/);
 });

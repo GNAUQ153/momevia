@@ -8,9 +8,6 @@
   .mkt-gift-grid .template-card__info {
     padding: 12px;
   }
-  .mkt-how__body {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (min-width: 681px) and (max-width: 900px) {
@@ -61,12 +58,6 @@
   }
   .mkt-actions {
     display: grid;
-  }
-  .mkt-example {
-    grid-template-columns: 1fr;
-  }
-  .mkt-example > div {
-    gap: 12px;
   }
   .mkt-faq__callout {
     display: grid;

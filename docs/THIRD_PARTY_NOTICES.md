@@ -6,6 +6,8 @@
 4. **Zalo Social API v4** — API đăng nhập ngoài, phụ thuộc điều khoản của Zalo; https://docs.zaloplatforms.com/docs/Social/social-api/tham-khao/user-access-token-v4 . Không phải thư viện mã nguồn mở đóng gói.
 5. **qrcode-generator 2.0.4** — tạo QR cục bộ, MIT, Copyright (c) 2009 Kazuhiko Arase; https://github.com/kazuhikoarase/qrcode-generator . Build sao chép module từ package đã khóa phiên bản vào `web/js/vendor/qrcode.js`, giữ nguyên phần ghi nhận bản quyền. Không sử dụng QR Server API nữa.
 
+Hai biểu tượng `KeyboardArrowLeft` và `KeyboardArrowRight` trong [Material UI](https://mui.com/material-ui/material-icons/) dùng SVG gốc từ [Google Material Icons](https://github.com/google/material-design-icons), Apache 2.0. Hai path được nhúng trong `web/js/ui/icons.js` với màu theo nút, và giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
+
 UI, nền artwork, CSS animation và source code còn lại được tạo riêng cho MVP. Không sử dụng ảnh stock hoặc emoji trong giao diện.
 
 6. **Google Fonts** — Bricolage Grotesque, Be Vietnam Pro, Fraunces (UI); Plus Jakarta Sans, Inter, Lora (Canvas/fallback) và IBM Plex Sans (tài nguyên cũ). Font UI mới được tải từ Google Fonts và phân phối nội bộ dưới dạng WOFF2 theo SIL Open Font License 1.1. Nguồn, checksum và giấy phép của ba font mới nằm trong `web/assets/fonts/app/manifest.json` và các file `*-OFL.txt` tương ứng. Xem `docs/PHASE04_TYPOGRAPHY.md`. Giữ nguyên byte giấy phép tải về, không tự xóa khoảng trắng cuối dòng. Cần tiếp tục đối chiếu giấy phép các font cũ trước phát hành.

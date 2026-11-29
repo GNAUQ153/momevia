@@ -57,6 +57,17 @@ export async function runCatalogAcceptance(browser, base) {
         assert.equal(await groups.count(), 6);
         const resultColumn = page.locator('.catalog-results');
         const [panel, results] = await Promise.all([sidebar.boundingBox(), resultColumn.boundingBox()]);
+        await sidebar.evaluate(node => globalThis.scrollTo({
+          top: globalThis.scrollY + node.getBoundingClientRect().top + 140,
+          behavior: 'instant',
+        }));
+        await page.waitForFunction(() => {
+          const header = globalThis.document.querySelector('#site-header').getBoundingClientRect();
+          const filters = globalThis.document.querySelector('.catalog-filters').getBoundingClientRect();
+          const gap = globalThis.innerWidth > 860 ? 12 : 0;
+          return Math.abs(filters.top - header.bottom - gap) <= 2;
+        }, null, { timeout: 5000 });
+        await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: 'instant' }));
         if (width > 860) {
           assert(panel.x + panel.width < results.x, `${label}: filters beside results`);
           assert.equal(await toggle.isVisible(), false);

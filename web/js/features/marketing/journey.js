@@ -79,17 +79,22 @@ export function mountJourney(root, { signal } = {}) {
       return;
     }
     const button = event.target.closest?.('[data-mkt-step]');
-    if (button && host.contains(button)) activate(button.dataset.mktStep);
+    if (button && host.contains(button)) {
+      activate(button.dataset.mktStep);
+    } else if (event.target.closest?.('[data-mkt-journey-next]')) {
+      activate(journeySteps[(activeIndex + 1) % journeySteps.length]);
+    }
   }
 
   function onKeydown(event) {
-    if (disposed || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    if (disposed || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     const button = event.target.closest?.('[data-mkt-step]');
     if (!button || !host.contains(button)) return;
     const current = journeySteps.indexOf(button.dataset.mktStep);
     if (current === -1) return;
+    const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? journeySteps.length - 1
-      : (current + (event.key === 'ArrowRight' ? 1 : -1) + journeySteps.length) % journeySteps.length;
+      : (current + (forward ? 1 : -1) + journeySteps.length) % journeySteps.length;
     event.preventDefault();
     activate(journeySteps[next], { focus: true });
   }

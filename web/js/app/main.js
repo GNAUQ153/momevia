@@ -36,6 +36,7 @@ import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
+import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHeroTemplates, mountHomeChoices } from "../features/marketing/hero-templates.js";
 import { mountFeaturedCarousel } from '../features/marketing/featured-carousel.js';
 import { mountTemplatePreview } from "../features/catalog/template-preview.js";
@@ -346,6 +347,7 @@ function mountHome() {
     : mountHomeConstruction(main, { signal, catalogPending: true });
   const rotation = mountHeroTemplates(main, selectHomeDemos(state.templates));
   const disposeChoices = mountHomeChoices(main);
+  mountLetterDemo(main, { signal });
   const preview = mountTemplatePreview(main, homeDemo, { api, onOpen: loadAppFonts, getTemplate: () => rotation.template });
   const featured = main.querySelector('#home-featured-gifts');
   let featuredCarousel=null;

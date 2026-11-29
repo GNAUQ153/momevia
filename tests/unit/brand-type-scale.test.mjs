@@ -77,7 +77,7 @@ test('Catalog, Pricing và marketing dùng cùng thang chữ; không đổi toke
 test('CSS mới được tải theo cùng thứ tự và không có thang chữ riêng theo locale', () => {
   const html = read('web/index.html');
   for (const name of ['tokens', ...styles, 'marketing-journey', 'brand-system', 'template-library', 'ui-polish']) {
-    assert(html.includes(`/css/${name}.css?v=${name === "marketing-journey" ? "20261127-gift-cta" : name === "marketing" ? "20261129-home-faq" : name === "marketing-immersive" ? "20261129-hero-rotation" : name === "open-me-website" ? "20261129-catalog-hero" : name === "template-library" ? "20261129-filter-sidebar" : "20261127-type-scale"}`), name);
+    assert(html.includes(`/css/${name}.css?v=${name === "marketing-journey" ? "20261129-journey-demo" : name === "marketing" ? "20261129-letter-demo" : name === "marketing-immersive" ? "20261129-letter-demo" : name === "open-me-website" ? "20261129-catalog-hero" : name === "template-library" ? "20261129-filter-sidebar" : "20261127-type-scale"}`), name);
     assert.doesNotMatch(css(name), /(?:\[lang[^\]]*\]|:lang\([^)]*\))[^{}]*\{[^}]*var\(--type-/);
   }
 });

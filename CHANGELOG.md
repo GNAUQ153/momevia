@@ -1,3 +1,9 @@
+## Unreleased - Thư mẫu tương tác và hành trình trang chủ (2026-11-29)
+
+- Mục "Cách hoạt động" có thư mẫu cho chọn màu và nhập lời chúc, xem trước ngay trên trang. Các bước dùng biểu tượng thay cho số thứ tự.
+- Hành trình trang chủ thêm thanh tiến độ, phong bì và nơ hộp quà. Phần điều hướng bước gọn hơn.
+- Mũi tên dãy mẫu thiệp dùng biểu tượng Material Icons (Apache 2.0), giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
+
 ## Unreleased - FAQ trang chủ và bộ lọc Catalog dạng thanh bên (2026-11-29)
 
 - FAQ trở thành một mục riêng ở cuối trang chủ, không còn nằm trong footer. Footer giống nhau trên mọi trang.

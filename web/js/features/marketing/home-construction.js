@@ -119,7 +119,7 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
     ] },
     { lanes: () => [
       [...sectionLane('.mkt-how', ['h2']), ...[...(find('.mkt-how')?.querySelectorAll('.mkt-steps li') || [])].flatMap(step => select(step, [':scope > span', 'h3', 'p']))],
-      sectionLane('.mkt-how', ['.mkt-example', '.mkt-example__editor h3', '.mkt-example__field strong', '.mkt-example__field p', '.mkt-example__recipient h3', '.mkt-example__letter span', '.mkt-example__letter p']),
+      sectionLane('.mkt-how', ['.mkt-example', '.mkt-example__editor h3', '.mkt-example__recipient h3']),
     ] },
     { lanes: () => [
       sectionLane('#home-faq', ['#mkt-faq-title', '.mkt-faq__callout .btn']),

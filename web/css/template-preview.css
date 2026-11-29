@@ -113,3 +113,38 @@
     position: static;
   }
 }
+
+/* Full-screen card previews reserve one bounded slot for the player. */
+.template-preview-dialog[data-screen-fit][open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(950px, calc(100dvh - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  padding: 8px;
+}
+.template-preview-dialog[data-screen-fit] .template-preview-toolbar {
+  position: static;
+  margin: 0;
+  padding: 4px 0;
+}
+.template-preview-dialog[data-screen-fit] .template-preview-toolbar h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.template-preview-dialog[data-screen-fit] :is([data-preview-price], .catalog-price-note, .template-preview-note) {
+  display: none;
+}
+.template-preview-dialog[data-screen-fit] .template-preview-player {
+  min-height: 0;
+  height: 100%;
+}
+html:has(.template-preview-dialog[data-screen-fit][open]) {
+  overflow: hidden;
+}
+@media (max-height: 470px) {
+  .template-preview-dialog[data-screen-fit] .template-preview-toolbar h2 {
+    display: none;
+  }
+}

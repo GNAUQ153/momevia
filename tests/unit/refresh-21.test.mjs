@@ -62,7 +62,10 @@ test('21 designs have distinct scenes; controls retain all fields outside review
      appearance:'album-soft-v2',paperTreatment:'tactile-v2',objectDepth:8,motionSpeed:'normal',
     });
    }
-   for (const doc of Object.values(expected)) repairReviewedTemplate(row.id, doc);
+   for (const doc of Object.values(expected)) {
+    repairReviewedTemplate(row.id, doc);
+    doc.responsive.sceneOverflow='screen-fit';
+   }
    assert.deepEqual(row.definition.documents,expected,row.id);
    continue;
   }

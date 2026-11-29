@@ -182,7 +182,7 @@ export function createInspectorPanel({
           type: "color",
         }),
         select(message('correspondence.reading.layout'), 'responsive.sceneOverflow', store.get().document.responsive.sceneOverflow,
-          [['scroll', message('correspondence.reading.fit')], ['reading-scroll', message('correspondence.reading.scroll')]]),
+          [['scroll', message('correspondence.reading.fit')], ['reading-scroll', message('correspondence.reading.scroll')], ['screen-fit', message('popup.fit')]]),
         ...effectFields(scene),
       );
     } else {

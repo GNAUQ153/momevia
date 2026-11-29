@@ -70,8 +70,10 @@ export function mountPlayer(
     sceneController = null,
     resizeObserver = null,
     navigationIntent = null;
+  const screenFit = document.responsive.sceneOverflow === 'screen-fit';
   const shell = globalThis.document.createElement("div");
   shell.className = `gift-runtime gift-runtime-mode-${mode}`;
+  if (screenFit) shell.dataset.screenFit = '';
   const driveDocument=document.elements.some(e=>DRIVE_BLOCKS.some(([id])=>id===e.props.kind)||DRIVE_OPENING_PRESETS.includes(e.props.preset)||e.accessibility?.label==='Momevia Drive vinyl v1');
   if(driveDocument){shell.classList.add('gift-runtime-drive');recipientContainer?.classList.add('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.add('recipient-section--drive');}
   if (document.elements.some(e => e.type === 'sticker' && e.props.stickerId === 'originals-illustration')) shell.classList.add('gift-runtime-originals');
@@ -369,10 +371,20 @@ export function mountPlayer(
       const after=children.slice(children.indexOf(stage)+1).reduce((sum,e)=>{const css=globalThis.getComputedStyle(e);return css.position==='absolute'?sum:sum+e.getBoundingClientRect().height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);},0);
       const viewportHeight = globalThis.visualViewport?.height || globalThis.innerHeight;
       const fitted=fittedPage({width:stage.clientWidth,authoredWidth:size.width,authoredHeight:size.height,viewportHeight,stageTop,chromeAfter:after});
-      const scale = readingScroll ? Math.min(1, fitted.scale) : fitted.scale;
-      const inset = readingScroll ? Math.max(0, (stage.clientWidth - size.width * scale) / 2) : 0;
+      if (screenFit) {
+        const modalHeight = root.closest('dialog[data-screen-fit]') ? root.clientHeight : 0;
+        const outerChrome = recipientContainer ? [...recipientContainer.children].filter(node => node !== root && node.offsetHeight > 0 && node.getBoundingClientRect().top >= root.getBoundingClientRect().top).reduce((sum,node)=>sum+node.offsetHeight,0) : 0;
+        const remaining = modalHeight
+          ? modalHeight - (stageTop - root.getBoundingClientRect().top) - after - 6
+          : viewportHeight - Math.max(0,stageTop) - after - outerChrome - 10;
+        fitted.height = Math.max(56, Math.min(size.height * Math.min(1,fitted.scale), Math.floor(remaining)));
+      }
+      const scale = screenFit ? Math.min(1, fitted.scale, fitted.height / size.height)
+        : readingScroll ? Math.min(1, fitted.scale) : fitted.scale;
+      const widthScale = screenFit ? Math.min(1, fitted.scale) : scale;
+      const inset = readingScroll || screenFit ? Math.max(0, (stage.clientWidth - size.width * widthScale) / 2) : 0;
       if (readingScroll) fitted.height = Math.min(size.height * scale, Math.max(fitted.height, viewportHeight * .7));
-      const authoredFrame=sceneFrameLayout(presentation.elements,size,scale);
+      const authoredFrame=sceneFrameLayout(presentation.elements,size,scale,widthScale);
       const delta=authoredFrame.height-fitted.height;
       const frame={...authoredFrame,height:fitted.height,bodyHeight:Math.max(32,authoredFrame.bodyHeight-delta),layouts:new Map([...authoredFrame.layouts].map(([id,l])=>[id,{...l,y:l.y-delta}]))};
       const bodyNodes=nodes.filter(({model})=>!isSceneFooter(model));
@@ -402,15 +414,35 @@ export function mountPlayer(
       }
       const finishBody=(end,minimum=frame.bodyHeight)=>{
         growReadingSurfaces(bodyNodes,scale);
-        const height=Math.max(minimum,end+24);
+        const measuredNodes = screenFit ? bodyNodes.flatMap(({model,node})=>
+          model.accessibility?.decorative ? [] : [node, ...node.querySelectorAll('button,input,select,textarea')]
+            .filter(element=>element.getClientRects().length > 0)) : [];
+        const measureBottom = origin => Math.max(0,...measuredNodes.map(element=>element.getBoundingClientRect().bottom-origin));
+        const measuredEnd = screenFit ? Math.max(end,measureBottom(bodyCanvas.getBoundingClientRect().top)) : end;
+        const height=Math.max(minimum,measuredEnd+(screenFit ? 8 : 24));
         bodyCanvas.style.height=`${height}px`;
         if (readingScroll) {
           bodyViewport.tabIndex = height > frame.bodyHeight + 1 ? 0 : -1;
           return;
         }
         const fit=bodyFit({width:stage.clientWidth,height:frame.bodyHeight,contentHeight:height});
-        bodyCanvas.style.zoom=String(fit.scale);bodyCanvas.style.left=`${fit.left/fit.scale}px`;
+        const place = zoom => {
+          bodyCanvas.style.zoom=String(zoom);
+          const left = screenFit ? (stage.clientWidth - (stage.clientWidth - 2 * inset) * zoom) / 2 : fit.left;
+          bodyCanvas.style.left=`${left/zoom}px`;
+        };
         bodyViewport.tabIndex=-1;bodyViewport.scrollTop=0;
+        let zoom=fit.scale;
+        place(zoom);
+        // Some intrinsically sized widgets rewrap after CSS zoom. Measure the
+        // actual final controls so the bottom row still fits in a short frame.
+        if (screenFit) for (let pass=0;pass<3;pass++) {
+          const boundary=bodyViewport.getBoundingClientRect();
+          const renderedEnd=measureBottom(boundary.top);
+          if (renderedEnd <= boundary.height - 1) break;
+          zoom*=Math.max(.05,(boundary.height-4)/renderedEnd);
+          place(zoom);
+        }
       };
       if (scene.flow) {
         const heights = new Map(bodyNodes.filter(({model})=>model.type==='text').map(({model,node})=>[model.id,node.scrollHeight/scale]));
@@ -422,19 +454,20 @@ export function mountPlayer(
         }
         const top = (bodyCanvas||stage).getBoundingClientRect().top;
         const end = Math.max(0, ...bodyNodes.filter(({model})=>!model.accessibility.decorative).map(({node})=>node.getBoundingClientRect().bottom-top));
-        finishBody(end,frame.bodyHeight+flow.growth*scale);
+        finishBody(end,frame.bodyHeight+(screenFit?0:flow.growth*scale));
         return;
       }
       const { actualEnd } = reflowSceneNodes(bodyNodes, scale, bodyCanvas.getBoundingClientRect().top);
       finishBody(actualEnd);
       }finally{layingOut=false;}
     };
-    prose=pageChunks(nodes);
+    const textLimit = screenFit ? (globalThis.innerHeight <= 510 ? 140 : 220) : undefined;
+    prose=pageChunks(nodes,textLimit);
     const showPart=()=>{typewriters.forEach(finish=>finish());for(const entry of prose.entries)entry.node.textContent=entry.pages[Math.min(pageIndex,entry.pages.length-1)];
       pageNavigation.hidden=prose.count<2;pagePrevious.disabled=pageIndex===0;pageNext.disabled=pageIndex===prose.count-1;
       setText(pagePosition,message('gift.page.position',{index:pageIndex+1,total:prose.count}));bodyViewport.scrollTop=0;layout();};
     turnPage=direction=>{if(prose.count<2||pageIndex+direction<0||pageIndex+direction>=prose.count)return false;pageIndex+=direction;showPart();return true;};
-    refreshPageCopy=()=>{prose=pageChunks(nodes);pageIndex=Math.min(pageIndex,prose.count-1);showPart();};
+    refreshPageCopy=()=>{prose=pageChunks(nodes,textLimit);pageIndex=Math.min(pageIndex,prose.count-1);showPart();};
     relayout=layout;showPart();
     layout();
     const transitionDone = sceneTransition(stage, sceneContent, previous, transition, motion, signal,{direction});

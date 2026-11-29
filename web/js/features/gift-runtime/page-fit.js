@@ -15,9 +15,10 @@ export function prosePages(text,limit=320){
   pages.push(rest.slice(0,end));rest=rest.slice(end);
  }if(rest)pages.push(rest);return pages;
 }
-export function pageChunks(nodes){
+export function pageChunks(nodes, limit){
  const prose=nodes.flatMap(({model,node})=>model.type==='text'&&model.accessibility?.role!=='heading'?[node]
   :model.type==='interaction'&&(model.props.bodyBinding==='message'||model.props.appearance==='object-studio-v5')?[...node.querySelectorAll('.gift-drive-reveal-body')]:[]);
- const entries=prose.filter(node=>node.textContent.length>Number(node.dataset?.studioProse||620)).map(node=>({node,pages:prosePages(node.textContent,Number(node.dataset?.studioProse||320))}));
+  const entries=prose.filter(node=>node.textContent.length>(limit || Number(node.dataset?.studioProse||620)))
+  .map(node=>({node,pages:prosePages(node.textContent, limit || Number(node.dataset?.studioProse||320))}));
  return {entries,count:Math.max(1,...entries.map(e=>e.pages.length))};
 }

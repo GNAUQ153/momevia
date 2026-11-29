@@ -1403,3 +1403,26 @@ span.gift-comparison-range {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+body.is-playing-gift .recipient-section:has(.gift-runtime[data-screen-fit]) {
+  padding-block: 4px;
+  align-content: start;
+}
+html:has(.gift-runtime-mode-public[data-screen-fit]) {
+  overflow: hidden;
+}
+.gift-runtime[data-screen-fit] .gift-runtime-navigation {
+  margin-block: 3px;
+}
+.gift-runtime[data-screen-fit] .gift-runtime-mode-label {
+  display: none;
+}
+
+.gift-runtime[data-screen-fit] .gift-runtime-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

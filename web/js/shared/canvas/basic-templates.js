@@ -69,7 +69,10 @@ export function createBasicTemplate(template, localize = canonicalText) {
   const configured = libraryDocument('template', template?.id, localize);
   if (configured) return validateDocument(pinDocumentArtwork(configured));
   const authored = authoredTemplate(template, localize);
-  return authored && REVIEWED_READING_IDS.has(template.id) ? validateDocument(repairReviewedTemplate(template.id, authored)) : authored;
+  if (!authored || !Object.hasOwn(BASIC_TEMPLATES,template?.id)) return authored;
+  if (REVIEWED_READING_IDS.has(template.id)) repairReviewedTemplate(template.id, authored);
+  authored.responsive.sceneOverflow = 'screen-fit';
+  return validateDocument(authored);
 }
 
 function authoredTemplate(template, localize) {

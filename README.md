@@ -93,17 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
-- Thêm test kiểm tra hai môi trường cùng giữ ngoại lệ này.
+- Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.
+- Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu, kể cả hành trình Creator và giữ nguyên ô nhập, nội dung đang soạn khi đổi ngôn ngữ.
 
 **Các commit gần nhất trên `main`:**
 
+- `59bcb13` — Merge pull request #40 from GNAUQ153/fix/mvp-trial-analytics-local-e2e (2026-11-30)
 - `8a8517e` — fix(hostinger): allow same-origin framing for Envelope Studio (2026-11-30)
 - `d16b9ba` — test(canvas): scope Studio draft link to the drafts list (2026-11-30)
 - `c99b79e` — test(canvas): open designer from renamed Studio create link (2026-11-30)
 - `5808e74` — fix(studio): read baseUrl per request for owner share links (2026-11-30)
 - `1c266f0` — test(studio): open row menu for moved actions and use studio receipts API (2026-11-30)
-- `cd71b58` — Merge pull request #36 from GNAUQ153/redesign-ui (2026-11-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -2,6 +2,7 @@ import { signatureElementIds } from '../../../web/js/shared/canvas/signature/reg
 import { ORIGINAL_IDS } from '../../../web/js/shared/canvas/originals-data.js';
 import { createHash } from 'node:crypto';
 import { builtinLibraryItems } from './library.seed.mjs';
+import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
 import { LIBRARY_KINDS, CORE_EFFECT_IDS, libraryId, validateAnimation, validatePortableEffect, validateVector, builtinEffectApplies } from '../../../web/js/shared/canvas/library-contract.js';
 import { installLibrary, librarySnapshot, libraryEntry } from '../../../web/js/shared/canvas/library-state.js';
 import { renderTemplateCover } from './template-cover.mjs';
@@ -121,7 +122,7 @@ export class CanvasLibraryService {
   // Chỉ thêm mẫu và cụm Signature thiếu; giữ nguyên mọi chỉnh sửa của Admin.
   async seedCollections() {
     const rows = builtinLibraryItems().filter(row =>
-      (row.kind === 'template' && ORIGINAL_IDS.includes(row.id)) ||
+      (row.kind === 'template' && (ORIGINAL_IDS.includes(row.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, row.id))) ||
       (row.kind === 'element' && signatureElementIds.includes(row.id)));
     await this.client.withTransaction(async tx => {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");

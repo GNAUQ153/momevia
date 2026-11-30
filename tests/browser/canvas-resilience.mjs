@@ -59,7 +59,7 @@ export async function runCanvasResilience(base) {
     await field('binding.message').fill('A đã commit nhưng ACK đến muộn'); await control('save').click(); const heldAck = await bounded(ackSeen.promise, 'real save ACK held');
     assert.equal(heldAck.savedRevision, designA.revision + 1);
     page.once('dialog', dialog => dialog.accept()); await control('studio').click(); await page.waitForURL('**/studio');
-    await page.locator(`a[href="/design/${designB.id}"]`).click(); await field('binding.message').waitFor();
+    await page.locator('#studio-drafts-section').locator(`a[href="/design/${designB.id}"]`).click(); await field('binding.message').waitFor();
     releaseAck.resolve(); await bounded(ackFinished.promise, 'late ACK handler finished'); await page.unroute(delayedSave);
     await page.evaluate(() => new Promise(globalThis.requestAnimationFrame));
     assert.equal(new URL(page.url()).pathname, `/design/${designB.id}`); assert.equal(await field('binding.message').inputValue(), designB.document.bindings.message.value);
@@ -263,7 +263,9 @@ export async function runCanvasResilience(base) {
     createMode = 'delayed'; createGate = gate(); createStarted = gate(); createFinished = gate();
     const attachmentsBefore = contextRequests.length;
     await page.locator('[data-action="start-payment"]').click(); await bounded(createStarted.promise, 'delayed payment create started');
-    await page.locator('#modal-root [aria-label="Đóng"]').click(); await control('studio').click(); await page.waitForURL('**/studio'); await page.locator(`a[href="/design/${paidB.id}"]`).click(); await field('binding.message').waitFor();
+    await page.locator('#modal-root [aria-label="Đóng"]').click(); await control('studio').click(); await page.waitForURL('**/studio');
+    // Bản nháp mới nhất còn có link ở khối "Bản nháp gần nhất"; chỉ bấm link trong danh sách bản nháp.
+    await page.locator('#studio-drafts-section').locator(`a[href="/design/${paidB.id}"]`).click(); await field('binding.message').waitFor();
     createGate.resolve(); await bounded(createFinished.promise, 'delayed payment create completed'); await page.evaluate(() => new Promise(globalThis.requestAnimationFrame));
     assert.equal(new URL(page.url()).pathname, `/design/${paidB.id}`); assert.equal(await field('binding.message').inputValue(), expectedPaidBMessage); assert.equal(contextRequests.length, attachmentsBefore); assert.equal(await page.locator('#modal-root>*').count(), 0); assert.equal(giftPosts, 0); assert(!external.some(url => url.includes('merchant.invalid')));
     completed.push('C24 closing checkout during delayed create then opening B prevents stale attach/modal/redirect');

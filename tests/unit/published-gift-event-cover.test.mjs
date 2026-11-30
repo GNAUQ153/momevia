@@ -16,6 +16,10 @@ import { giftOwnerLinks } from '../../src/modules/gifts/links.mjs';
 import { giftQrDataUrl } from '../../web/js/features/gifts/qr.js';
 import { coverSources } from '../../web/js/features/gifts/published-cover.js';
 import { updateRsvp, rsvpView } from '../../src/modules/gifts/rsvp.mjs';
+import { createGiftViews } from '../../web/js/pages/gifts.js';
+import { createActionDispatcher } from '../../web/js/app/action-dispatcher.js';
+import { createStudioActions } from '../../web/js/app/studio-actions.js';
+import { JSDOM } from 'jsdom';
 import { previewSvg } from '../../web/js/shared/canvas/cover-svg.js';
 
 const now = Date.now();
@@ -178,4 +182,46 @@ test('cover SVG keeps original artboard and glyphs, only collecting media used b
   assert.ok(svg.includes(`viewBox="0 0 ${doc.artboard.baseSize.width} ${doc.artboard.baseSize.height}"`));
   assert.match(svg, /Lời mời/);
   assert.match(svg, /font-family="(?:Inter|Plus Jakarta Sans|Lora)"/);
+});
+
+test('paginated Studio keeps owner event details, correction, cover download and gift identity', () => {
+  const { gift } = fixture();
+  const service = new GiftService({ config });
+  const views = createGiftViews({ state: {}, buttonLink: () => '', requireLogin: () => {} });
+  const item = { ...service.ownerView(gift), ...giftOwnerLinks(config.baseUrl, gift) };
+  const html = views.studioGifts({ items: [item] });
+  assert.ok(html.includes(`data-gift-id="${gift.id}"`));
+  assert.match(html, /V??n h?ng/);
+  assert.match(html, /data-action="correct-event"/);
+  assert.match(html, /data-action="download-cover"/);
+  assert.doesNotMatch(views.studioGifts({ items: [{ ...item, canCorrectEvent: false }] }), /data-action="correct-event"/);
+  assert.doesNotMatch(views.studioGifts({ items: [{ ...item, status: 'expired' }] }), /data-action="correct-event"|data-action="download-cover"/);
+});
+
+test('Studio correction action opens the form and renders after a successful save', async t => {
+  const { gift } = fixture();
+  const prepared = { ...gift, status: 'active', eventVersion: 0, invitation: effectiveInvitation(gift) };
+  const dom = new JSDOM('<main></main>');
+  t.after(() => dom.window.close());
+  const modal = dom.window.document.querySelector('main');
+  const calls = [];
+  let renders = 0;
+  const dispatch = createActionDispatcher(createStudioActions({
+    api: {
+      get: async endpoint => { calls.push(endpoint); return { gift: prepared }; },
+      post: async (endpoint, body) => { calls.push([endpoint, body]); },
+    },
+    modal, openModal: html => { modal.innerHTML = html; }, render: () => { renders++; },
+  }));
+  await dispatch('correct-event', { dataset: { id: gift.slug }, isConnected: true });
+  const form = modal.querySelector('form');
+  form.elements.venue.value = 'H?i tr??ng B';
+  form.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(calls[0], `/gifts/gifts/mine/${gift.slug}/event`);
+  assert.equal(calls[1][0], calls[0]);
+  assert.equal(calls[1][1].venue, 'H?i tr??ng B');
+  assert.equal(renders, 1);
 });

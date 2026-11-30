@@ -153,7 +153,7 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
       return (await response.json()).design.document;
     };
 
-    await page.goto(base+'/design/new');
+    await page.goto(base+'/design/new?mode=layout');
     await control('create-blank').click();
     await addTab.click();
     // Không giảm bộ cũ: 100 khối gốc + 24 họa tiết Phase 5.4 + 48 vector Phase 5.5.

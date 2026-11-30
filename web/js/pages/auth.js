@@ -68,7 +68,6 @@ export function createAuthViews({ state, buttonLink }) {
       ${consent("auth-terms", "auth.register.acceptTerms", "auth.register.terms", "/policies/general")}
       ${consent("auth-privacy", "auth.register.acceptPrivacy", "shell.footer.privacy", "/policies/privacy")}
     </div>` : "";
-    const supportButton = `<button type="button" class="btn btn--outline auth-support" data-action="support">${text("common.actions.support")}</button>`;
     const story = registering ? "register" : "login";
     const showcase = `<aside class="auth-showcase" ${attr("aria-label", "auth.showcase.about")}>
         <div class="auth-showcase__art" aria-hidden="true">
@@ -109,10 +108,7 @@ export function createAuthViews({ state, buttonLink }) {
         </form>
         ${socialSection}
         ${registering ? `<p class="auth-switch">${text("auth.register.haveAccount")} <a href="/login" data-link>${text("shell.pages.login")}</a></p>` : `<p class="auth-switch auth-switch--signup">${text("auth.login.noAccount")} <a href="/register" data-link>${text("auth.register.switch")}</a></p>`}
-        <div class="auth-panel__footer">
-          ${registering ? "" : `<p class="auth-policy-note">${text("auth.policies.prefix")} <a href="/policies/general" data-link>${text("auth.policies.general")}</a> ${text("auth.policies.conjunction")} <a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a>.</p>`}
-          ${supportButton}
-        </div>
+        ${registering ? "" : `<p class="auth-policy-note">${text("auth.policies.prefix")} <a href="/policies/general" data-link>${text("auth.policies.general")}</a> ${text("auth.policies.conjunction")} <a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a>.</p>`}
       </div>
     </div></section>`;
   }

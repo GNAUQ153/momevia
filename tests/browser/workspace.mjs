@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const time = '2026-11-24T14:30:00.000Z';
+const expiresAt = '2027-01-15T00:00:00.000Z';
+const drafts = [
+  { id: 'draft-birthday', title: 'Thiệp sinh nhật cho Minh Anh', revision: 3, updatedAt: time },
+  { id: 'draft-noel', title: 'Lời chúc Giáng sinh', revision: 1, updatedAt: time },
+];
+const more = { id: 'draft-wedding', title: 'Lời mời đám cưới cuối năm', revision: 2, updatedAt: time };
+
+function gifts(base) {
+  const active = {
+    slug: 'sent-card', templateId: 'birthday', templateTitle: 'Tiệc sinh nhật', recipientName: 'Minh Anh',
+    status: 'active', recipientMode: 'manual', expiresAt, url: base + '/g/sent-card',
+    inviteUrl: base + '/g/sent-card?invite=test', access: { open: 'invite' },
+    canRegift: true, replyCount: 2, unreadCount: 1, expiringSoon: true, renewalDays: 7,
+  };
+  const archived = {
+    ...active, slug: 'archived-card', templateTitle: 'Lễ tốt nghiệp', recipientName: 'Bảo Trâm',
+    status: 'expired', senderArchivedAt: time, replyCount: 0, unreadCount: 0,
+  };
+  return [active, archived];
+}
+
+async function routeWorkspace(page, base, { failFirst, empty }) {
+  const allDrafts = [...drafts, ...Array.from({ length: 10 }, (_, index) => ({
+    ...drafts[0], id: 'draft-' + (index + 3), title: index === 9 ? more.title : 'Bản nháp ' + (index + 3),
+  }))];
+  const [active, archived] = gifts(base);
+  const allGifts = [active, ...Array.from({ length: 10 }, (_, index) => ({
+    ...active, slug: 'sent-' + (index + 2), recipientName: 'Minh Anh',
+  })), archived];
+  const receipts = Array.from({ length: 11 }, (_, index) => ({
+    id: 'paid-order-' + (index + 1), templateTitle: 'Thiệp mời mùa đông ' + (index + 1), grossAmount: 49000,
+  }));
+  const datasets = { drafts: allDrafts, gifts: allGifts, receipts };
+  let shouldFail = failFirst;
+  await page.route('**/api/studio/**', route => {
+    const url = new URL(route.request().url());
+    const type = url.pathname.split('/').at(-1);
+    if (type === 'drafts' && shouldFail) {
+      shouldFail = false;
+      return route.fulfill({ status: 503, json: { error: 'Test fixture request failed' } });
+    }
+    const query = url.searchParams.get('q');
+    const items = empty ? [] : !query ? datasets[type] : type === 'gifts' && query === 'bao tram' ? [archived] : [];
+    const totalPages = Math.max(1, Math.ceil(items.length / 10));
+    const current = Math.min(totalPages, Number(url.searchParams.get('page')));
+    const offset = (current - 1) * 10;
+    return route.fulfill({ json: {
+      items: items.slice(offset, offset + 10),
+      pagination: { page: current, pageSize: 10, total: items.length, totalPages },
+      ...(type === 'drafts' ? { latestDraft: empty ? null : drafts[0] } : {}),
+      ...(type === 'gifts' && !query ? { stats: { gifts: empty ? 0 : allGifts.length, replies: 2, templates: 1 } } : {}),
+    } });
+  });
+}
+
+async function assertResponsive(page) {
+  assert(await page.evaluate(() => {
+    const { document } = globalThis;
+    return document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+  }));
+}
+
+async function assertWorkspaceLayout(page, desktop) {
+  const content = page.locator('.studio-space__content');
+  const filters = content.locator('[data-studio-filter]');
+  const [sidebar, results, search, first, second] = await Promise.all([
+    content.locator('.studio-space__sidebar').boundingBox(),
+    content.locator('.studio-space__results').boundingBox(),
+    content.locator('.studio-space__search').boundingBox(),
+    filters.nth(0).boundingBox(),
+    filters.nth(1).boundingBox(),
+  ]);
+  assert(sidebar && results && search && first && second);
+  if (desktop) {
+    assert(sidebar.x + sidebar.width < results.x);
+    assert.equal(first.x, second.x);
+    assert(first.y + first.height <= second.y);
+    assert(Math.abs(search.x + search.width - results.x - results.width) <= 1);
+  } else {
+    assert(sidebar.y + sidebar.height <= results.y);
+    assert.equal(first.y, second.y);
+    assert(Math.abs(search.width - results.width) <= 1);
+  }
+}
+
+async function assertStickyFilters(page) {
+  await page.evaluate(() => {
+    const layout = globalThis.document.querySelector('.studio-space__content');
+    globalThis.scrollTo({ top: layout.getBoundingClientRect().top + globalThis.scrollY + 280, behavior: 'instant' });
+  });
+  const headerGap = await page.locator('.studio-space__sidebar').evaluate(sidebar => {
+    const nav = globalThis.document.getElementById('site-header').getBoundingClientRect();
+    const position = sidebar.getBoundingClientRect();
+    return position.top - nav.bottom;
+  });
+  assert(headerGap >= 0 && headerGap <= 20, 'The sidebar should stick just below the site header');
+  await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+export async function runWorkspaceBrowser(base, cookie) {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
+  try {
+    for (const [language, width] of [['vi', 1440], ['en', 390], ['vi', 320]]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      try {
+        await context.addCookies([cookie]);
+        await context.addInitScript(locale => globalThis.localStorage.setItem('momevia-locale', locale), language);
+        const page = await context.newPage();
+        const empty = width === 320;
+        await routeWorkspace(page, base, { failFirst: width === 390, empty });
+        await page.goto(base + '/studio', { waitUntil: 'domcontentloaded' });
+        const hero = page.locator('.studio-space__hero');
+        const heading = hero.locator('h1');
+        await heading.waitFor();
+        assert.equal((await heading.innerText()).trim(), language === 'en' ? 'My studio' : 'Không gian của tôi');
+        const latest = hero.locator('[data-studio-resume]');
+        const draftSection = page.locator('#studio-drafts-section');
+        const summary = page.locator('[data-studio-results]');
+        if (width === 390) {
+          await draftSection.locator('[role="alert"]').waitFor();
+          assert.equal(await latest.isVisible(), false);
+          await draftSection.getByRole('button').click();
+        }
+        if (empty) {
+          await draftSection.locator('.studio-empty').waitFor();
+          assert.equal(await latest.isVisible(), false);
+          await assertResponsive(page);
+          continue;
+        }
+
+        await latest.waitFor();
+        assert.equal(await latest.getAttribute('href'), '/design/' + drafts[0].id);
+        assert.equal((await hero.locator('[data-studio-next-title]').innerText()).trim(), drafts[0].title);
+        const search = page.locator('[data-studio-search]');
+        const filter = type => page.locator('[data-studio-filter="' + type + '"]');
+        const giftSection = page.locator('#sender-gifts');
+        const orderSection = page.locator('#sender-orders');
+        const archive = giftSection.locator('.studio-archive');
+        await orderSection.locator('a[href="/payment-result/paid-order-1"]').waitFor();
+        assert.equal(await orderSection.locator('a[href="/payment-result/paid-order-11"]').count(), 0);
+        const visibleCounts = filter('gifts').locator('[data-studio-count]');
+        await visibleCounts.waitFor();
+        assert.equal(await visibleCounts.innerText(), '12');
+        assert.match(await summary.innerText(), /35/);
+        for (const section of [draftSection, giftSection, orderSection]) {
+          assert.equal(await section.locator('.my-gift').count(), 10);
+        }
+        await assertResponsive(page);
+        await assertWorkspaceLayout(page, width >= 861);
+        if (width >= 861) {
+          const giftDetails = await giftSection.locator('.my-gift-detail').first().boundingBox();
+          assert(giftDetails.width >= 250, 'The sidebar leaves enough room for the card details');
+          await assertStickyFilters(page);
+          await page.setViewportSize({ width: 900, height: 900 });
+          await assertResponsive(page);
+          await assertWorkspaceLayout(page, true);
+          await page.setViewportSize({ width, height: 900 });
+        }
+        if (process.env.BROWSER_ARTIFACT_DIR) {
+          await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'studio-' + language + '-' + width + '.png'), fullPage: true });
+        }
+
+        await filter('drafts').click();
+        assert.equal(await filter('drafts').getAttribute('aria-pressed'), 'true');
+        assert.equal(await giftSection.isVisible(), false);
+        assert.equal(await filter('drafts').locator('[data-studio-count]').innerText(), '12');
+        await draftSection.locator('[data-studio-page="2"]').click();
+        await draftSection.getByRole('heading', { name: more.title }).waitFor();
+        assert.equal(await draftSection.locator('.my-gift').count(), 2);
+        assert.equal(await draftSection.locator('[data-studio-page="3"]').isDisabled(), true);
+        assert.equal(await latest.getAttribute('href'), '/design/' + drafts[0].id);
+        const options = draftSection.locator('.studio-row__more').first();
+        await options.locator('summary').press('Enter');
+        assert.equal(await options.locator('[data-action="duplicate-design"]').isVisible(), true);
+        assert.equal(await options.locator('[data-action="archive-design"]').isVisible(), true);
+        await assertResponsive(page);
+
+        await filter('orders').click();
+        await orderSection.locator('[data-studio-page="2"]').click();
+        await orderSection.locator('a[href="/payment-result/paid-order-11"]').waitFor();
+        assert.equal(await orderSection.locator('.my-gift').count(), 1);
+
+        await filter('gifts').click();
+        assert.equal(await giftSection.locator('.my-gift').count(), 10);
+        await giftSection.locator('[data-studio-page="2"]').click();
+        await archive.waitFor();
+        assert.equal(await giftSection.locator('.my-gift').count(), 2);
+        await giftSection.locator('[data-studio-page="1"]').click();
+        const sent = giftSection.locator('.studio-row--gift').filter({ has: page.locator('[data-action=gift-inbox][data-id=sent-card]') });
+        await sent.waitFor();
+        assert.equal(await sent.locator('[data-action="gift-inbox"]').isVisible(), true);
+        assert.equal(await sent.locator('a[href="/success/sent-card"]').isVisible(), true);
+        await sent.locator('summary').click();
+        assert.equal(await sent.locator('[data-action="renew-gift"]').isVisible(), true);
+        assert.equal(await sent.locator('[data-action="copy-link"]').getAttribute('data-value'), base + '/g/sent-card?invite=test');
+        await assertResponsive(page);
+
+        await search.fill('bao tram');
+        const found = giftSection.getByRole('heading', { name: 'Lễ tốt nghiệp' });
+        await found.waitFor();
+        assert(await archive.evaluate(element => element.open));
+        assert.equal(await sent.isVisible(), false);
+        await search.fill('no-such-item');
+        const emptyResults = page.locator('[data-studio-empty]');
+        await emptyResults.waitFor();
+        await emptyResults.locator('[data-studio-reset]').click();
+        assert.equal(await search.inputValue(), '');
+        assert.equal(await filter('all').getAttribute('aria-pressed'), 'true');
+        await giftSection.locator('[data-studio-page="2"]').waitFor();
+        assert.equal(await archive.count(), 0);
+        await assertResponsive(page);
+      } finally {
+        await context.close();
+      }
+    }
+    console.log('PASS Studio browser: sticky sidebar, right-aligned search, mobile layout, pagination and search.');
+  } finally {
+    await browser.close();
+  }
+}

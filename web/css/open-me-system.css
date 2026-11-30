@@ -89,7 +89,6 @@ body:not(.is-auth-entry) .auth-panel .auth-submit,
 .btn--outline,
 .btn--light,
 .is-home .btn.mkt-secondary,
-body:not(.is-auth-entry) .auth-panel .auth-support,
 .floating-cta__explore {
   background: var(--paper);
   border-color: var(--app-control-border);
@@ -243,7 +242,6 @@ body:not(.is-auth-entry) .auth-panel .auth-social--disabled {
 body:not(.is-auth-entry) .auth-panel .auth-switch a,
 body:not(.is-auth-entry) .auth-panel .auth-recovery-link a,
 body:not(.is-auth-entry) .auth-panel .auth-policy-note a,
-body:not(.is-auth-entry) .auth-panel .auth-support,
 body:not(.is-auth-entry) .auth-panel .auth-back {
   color: var(--purple);
   border-color: var(--app-control-border);

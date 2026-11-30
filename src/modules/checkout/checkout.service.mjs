@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, localizedError } from '../../shared/http.mjs';
+import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { demoPurchaseAllowed } from './demo-policy.mjs';
 import { summarizePublications } from './publication-usage.mjs';
 import { legacyOrderActive, legacyOrderGroup, summarizeEntitlements } from './entitlement-policy.mjs';
@@ -9,6 +10,13 @@ export class CheckoutService {
   async orders(user) {
     if (this.repository.allForUser) return this.repository.allForUser(user.sub);
     return this.repository.all().filter(order => order.userId === user.sub).reverse();
+  }
+  async studioReceipts(user, query) {
+    if (this.repository.studioReceipts) return this.repository.studioReceipts(user.sub, query);
+    const paid = (await this.orders(user)).filter(order => order.status === 'paid')
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id.localeCompare(a.id));
+    const result = pageStudioItems(paid, query, order => order.templateTitle);
+    return { ...result, items: result.items.map(({ id, templateTitle, grossAmount }) => ({ id, templateTitle, grossAmount })) };
   }
   async purchase(user, templateId) {
     if (!demoPurchaseAllowed(this.config, this.env))

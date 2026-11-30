@@ -513,6 +513,11 @@ async function verifyExploreMenuAndPicker(browser, base, pickerCookie) {
       if (!pickerCookie) continue;
       await context.addCookies([pickerCookie]);
       await page.goto(base + '/design/new', { waitUntil: 'domcontentloaded' });
+      const studio = page.locator('.editor-envelope-dialog iframe');
+      await studio.contentFrame().locator('[data-envelope-action=save]').waitFor();
+      await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
+
+      await page.goto(base + '/design/new?mode=layout', { waitUntil: 'domcontentloaded' });
       const picker = page.locator('.editor-start');
       await picker.waitFor();
       const cards = picker.locator('.editor-start-card');

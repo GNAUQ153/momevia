@@ -103,9 +103,9 @@ test('MySQL khóa hàng và ghi cột expires_at cùng payload, retry không đ�
 test('Studio chỉ hiện nút gia hạn khi backend cấp quyền, cảnh báo không phụ thuộc cờ', () => {
   const views = createGiftViews({ state: {}, buttonLink: () => '', requireLogin: () => {} });
   const gift = fixture({ status: 'active', url: 'https://example.test/g/abc', inviteUrl: 'https://example.test/g/abc?invite=token', expiringSoon: true });
-  const html = views.studioGifts({ gifts: [gift] });
+  const html = views.studioGifts({ items: [gift] });
   assert.match(html, /role="status"/);
   assert.doesNotMatch(html, /data-action="renew-gift"/);
-  assert.match(views.studioGifts({ gifts: [{ ...gift, renewalDays: 7 }] }), /data-action="renew-gift"/);
-  assert.doesNotMatch(views.studioGifts({ gifts: [{ ...gift, status: 'revoked', renewalDays: 7 }] }), /data-action="renew-gift"/);
+  assert.match(views.studioGifts({ items: [{ ...gift, renewalDays: 7 }] }), /data-action="renew-gift"/);
+  assert.doesNotMatch(views.studioGifts({ items: [{ ...gift, status: 'revoked', renewalDays: 7 }] }), /data-action="renew-gift"/);
 });

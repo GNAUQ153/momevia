@@ -93,19 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Hero trang chủ là phong bì: chạm để mở và xem lá thư mẫu, kéo ngang để xoay hoặc đổi phong bì. Chạm vào lá thư để mở Preview.
-- Menu Khám phá ở header có lối tắt theo dịp, tất cả mẫu và tự thiết kế thiệp.
-- Màn bắt đầu thiết kế giải thích từng cách bắt đầu. Preview trong Creator có chế độ Thiết kế/Người nhận và danh sách lớp trong thiệp.
-- Cập nhật hai test kiểm tra test trình duyệt Hero theo bố cục phong bì.
+- `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
+- Thêm test kiểm tra hai môi trường cùng giữ ngoại lệ này.
 
 **Các commit gần nhất trên `main`:**
 
-- `787d44b` — test(canvas): match illustrated design starter cards (2026-11-29)
-- `acbabfc` — feat(home): envelope hero, explore menu and design start screen (2026-11-29)
-- `5b65c10` — Merge pull request #35 from GNAUQ153/fix/restore-interactive-templates-20261129 (2026-11-29)
-- `3f3a7f5` — feat(home): interactive letter demo and journey progress (2026-11-29)
-- `b20a3ba` — feat(ui): move home FAQ into page and add catalog filter sidebar (2026-11-29)
-- `452bd02` — fix(deploy): keep committed Lottie vendor files in Railway uploads (2026-11-29)
+- `8a8517e` — fix(hostinger): allow same-origin framing for Envelope Studio (2026-11-30)
+- `d16b9ba` — test(canvas): scope Studio draft link to the drafts list (2026-11-30)
+- `c99b79e` — test(canvas): open designer from renamed Studio create link (2026-11-30)
+- `5808e74` — fix(studio): read baseUrl per request for owner share links (2026-11-30)
+- `1c266f0` — test(studio): open row menu for moved actions and use studio receipts API (2026-11-30)
+- `cd71b58` — Merge pull request #36 from GNAUQ153/redesign-ui (2026-11-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

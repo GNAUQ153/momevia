@@ -3,7 +3,7 @@ import { api, escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { recipientViralCta } from "../ui/recipient-viral.js";
 import { recipientJourneyMarkup } from "../features/gifts/recipient-journey.js";
-import { roleQuickLinks } from "../ui/role-workspace.js";
+import { createStudioViews } from "../features/studio/studio-views.js";
 import { giftLinkDescriptionKeys } from "../shared/gift-permissions.js";
 
 export function createGiftViews({
@@ -137,77 +137,13 @@ export function createGiftViews({
       : `<p class="no-replies">${text("gift.legacy.emptyReplies")}</p>`;
   }
 
-  function draftCards(designs, emphasizeLatest = false) {
-    return designs.map((d, index) => {
-      const latest = emphasizeLatest && index === 0;
-      return `<article class="my-gift"><div class="my-gift-detail"><strong>${e(d.title)}</strong><p>${text('studio.drafts.revision', { revision: Number(d.revision), date: { format: 'date', value: d.updatedAt } })}</p></div><div class="my-gift-actions"><a class="btn ${latest ? 'btn--dark' : 'btn--outline'}" href="/design/${e(d.id)}" data-link>${latest ? text("studio.drafts.latest") : text("studio.drafts.continue")}</a><button class="btn btn--outline" data-action="duplicate-design" data-id="${e(d.id)}">${text("studio.drafts.duplicate")}</button><button class="btn btn--outline" data-action="archive-design" data-id="${e(d.id)}">${text("studio.drafts.archive")}</button></div></article>`;
-    }).join('');
-  }
-  function dashboard() {
-    return `<section class="page-banner page-banner--dashboard"><div class="container"><h1>${text('studio.greeting')} <em>${e(state.user.name)}.</em></h1>
-      ${state.providers?.recoveryEmail && state.user.provider === "email" && !state.user.emailVerified ? `<a href="/verify-email" data-link>${text("studio.verify")}</a>` : ''}</div></section>
-    <section class="section dashboard-section role-workspace role-workspace--sender"><div class="container">
-      <div class="role-workspace__navigation-wrap">${roleQuickLinks([
-        { href: '#sender-drafts', labelKey: 'role.sender.draftsLink', iconName: 'pencil' },
-        { href: '#sender-gifts', labelKey: 'role.sender.giftsLink', iconName: 'gift' },
-        { href: '#sender-orders', labelKey: 'role.sender.ordersLink', iconName: 'layers' },
-      ])}</div>
-      <section class="role-workspace__section" id="sender-drafts" aria-labelledby="sender-drafts-heading"><div class="dashboard-heading"><h2 id="sender-drafts-heading">${text("studio.drafts.title")}</h2>${buttonLink("/design/new", text("studio.drafts.create"))}</div><div id="studio-drafts-section"></div></section>
-      <section class="role-workspace__section" id="sender-gifts" aria-labelledby="sender-gifts-heading"><div class="dashboard-heading"><div><h2 id="sender-gifts-heading">${text("studio.gifts.title")}</h2></div><div class="dashboard-heading__actions"><a class="btn btn--outline" href="/favorites" data-link>${icon("heart", 17)} ${text('studio.gifts.favorites', { count: state.favorites.size })}</a>${buttonLink("/explore", text("studio.gifts.useTemplate"))}</div></div><div id="studio-gifts-section"></div></section>
-      <section class="role-workspace__section" id="sender-orders" aria-labelledby="sender-orders-heading"><div class="dashboard-heading"><h2 id="sender-orders-heading">${text("studio.orders.title")}</h2></div><div id="studio-orders-section"></div></section>
-    </div></section>`;
-  }
-  function studioDrafts({ designs, nextOffset }) {
-    return `<div class="my-gifts" id="studio-drafts">${designs.length ? draftCards(designs, true) : `<p>${text("studio.drafts.empty")}</p>`}</div>
-    ${nextOffset !== null ? `<button class="btn btn--outline" data-action="load-more-designs" data-offset="${Number(nextOffset)}">${text("studio.drafts.more")}</button>` : ''}`;
-  }
-  function studioGifts({ gifts }) {
-    const usedTemplates = new Set(gifts.map(gift => gift.templateId).filter(Boolean)).size;
-    const visible = gifts.filter(gift => !gift.senderArchivedAt);
-    const archived = gifts.filter(gift => gift.senderArchivedAt);
-    return `<div class="dashboard-stats">
-      <article class="stat-card">${icon("gift", 23)}<strong>${gifts.length}</strong><span>${text("studio.stats.gifts")}</span></article>
-      <article class="stat-card">${icon("message-circle", 23)}<strong>${gifts.reduce((n, g) => n + g.replyCount, 0)}</strong><span>${text("gift.reply.title")}</span></article>
-      <article class="stat-card">${icon("layers", 23)}<strong>${usedTemplates}</strong><span>${text("studio.stats.templates")}</span></article>
-      </div>${visible.length
-        ? `<div class="my-gifts">${visible.map(giftCard).join("")}</div>`
-        : archived.length ? `<p>${text("studio.gifts.noUnarchived")}</p>` : `<div class="empty-state empty-state--panel">${icon("gift", 38)}<h3>${text("studio.gifts.empty")}</h3><p>${text("studio.gifts.emptyHint")}</p>${buttonLink("/explore", text("studio.gifts.firstTemplate"))}</div>`
-      }${archived.length ? `<details class="gift-archive"><summary>${text("studio.gifts.archiveTitle", { count: archived.length })}</summary><p>${text("studio.gifts.archiveHint")}</p><div class="my-gifts">${archived.map(giftCard).join("")}</div></details>` : ''}`;
-  }
-  function studioOrders({ orders }) {
-    const paid = orders.filter(order => order.status === "paid");
-    return paid.length ? `<div class="my-gifts">${paid.map(order =>
-      `<article class="my-gift"><div class="my-gift-detail"><strong>${e(order.templateTitle)}</strong><p>${text('common.price.value', { amount: { format: 'currency', value: order.grossAmount } })}</p></div><a class="btn btn--outline" href="/payment-result/${e(order.id)}" data-link>${text("studio.orders.view")}</a></article>`,
-    ).join("")}</div>` : `<p>${text("studio.orders.empty")}</p>`;
-  }
-  function giftCard(gift) {
-    const active = gift.status === "active";
-    const url = gift.access?.open === "invite" ? gift.inviteUrl : gift.url;
-    const status = ['active', 'expired', 'revoked'].includes(gift.status) ? text(`studio.gifts.${gift.status}`) : '';
-    const slug = e(gift.slug);
-    const opens = active && gift.recipientMode === "list" ? `<a class="btn btn--outline" href="/success/${slug}" data-link>${text("studio.gifts.share")}</a><button class="btn btn--outline" data-action="revoke-gift" data-id="${slug}">${text("studio.gifts.revoke")}</button>` : active ? `<a href="${e(new URL(url).pathname + new URL(url).search)}" data-link class="btn btn--outline">${text("studio.gifts.open")} ${icon("arrow-up-right", 16)}</a><a class="btn btn--outline" href="/success/${slug}" data-link>${text("studio.gifts.share")}</a><button class="icon-button" ${attr("aria-label", "studio.gifts.copy")} data-action="copy-link" data-value="${e(url)}">${icon("copy", 18)}</button><button class="btn btn--outline" data-action="revoke-gift" data-id="${slug}">${text("studio.gifts.revoke")}</button>` : '';
-    const recipient = ['list','self'].includes(gift.recipientMode) ? text(`recipient.mode.${gift.recipientMode}`) : gift.recipientName ? text('studio.gifts.recipient', { name: gift.recipientName }) : text('studio.gifts.anonymous');
-    const archive = gift.senderArchivedAt
-      ? `<button type="button" class="btn btn--outline" data-action="restore-gift-list" data-id="${slug}">${text("studio.gifts.restoreList")}</button>`
-      : !active ? `<button type="button" class="btn btn--outline" data-action="archive-gift" data-id="${slug}">${text("studio.gifts.archive")}</button>` : '';
-    const warning = active && gift.expiringSoon ? `<p role="status">${text("studio.gifts.expiringSoon")}</p>` : '';
-    const renewal = active && Number.isInteger(gift.renewalDays) && gift.renewalDays > 0 && gift.renewalDays <= 30
-      ? `<button type="button" class="btn btn--outline" data-action="renew-gift" data-id="${slug}" data-expiry="${e(gift.expiresAt)}" data-days="${gift.renewalDays}">${text("studio.gifts.renew", { days: gift.renewalDays })}</button>` : '';
-    const regift = gift.canRegift ? `<button class="btn btn--outline" data-action="regift" data-id="${slug}">${text("studio.gifts.regift")}</button>` : "";
-    return `<article class="my-gift my-gift--sent" data-gift-id="${e(gift.id)}"><div class="my-gift-art artwork artwork--${e(gift.theme)}">${icon("gift", 40)}</div><div class="my-gift-detail"><span>${recipient}</span><h3>${e(gift.templateTitle)}</h3><p>${status} - ${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</p>${warning}${ownerEventDetails(gift)}</div><div class="my-gift-actions">${opens}${ownerGiftActions(gift)}${renewal}<button class="btn btn--outline" data-action="gift-inbox" data-id="${slug}">${text('studio.gifts.replies', { count: Number(gift.replyCount) })}<span data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span></button>${gift.recipientMode && gift.recipientMode !== "manual" ? `<button class="btn btn--outline" data-action="recipient-results" data-id="${slug}">${text("recipient.results.button", { count: Number(gift.recipientCount || 0) })}</button>` : ""}${regift}${archive}</div></article>`;
-  }
-
   return {
     livePreview,
     createPage,
     successPage,
     giftPage,
     renderReplies,
-    dashboard,
-    studioDrafts,
-    studioGifts,
-    studioOrders,
-    draftCards,
+    ...createStudioViews({ state, ownerGiftActions, ownerEventDetails }),
   };
 }
 

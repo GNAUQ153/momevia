@@ -61,6 +61,7 @@ export function mountFloatingCta() {
   const heroMotion = createHeroCtaMotion(panel);
   const exitMotion = createCtaExitMotion(panel);
   let routeHidden = true, toolsRouteHidden = false, footerInView = false, queued = false, dirty = true, home = false, pricing = false, catalog = false, detail = false;
+  let authEntry = false;
   let heroActions = null, catalogCreate = null;
   let content = [];
   let footerTarget = null, footerObserver = null;
@@ -156,7 +157,7 @@ export function mountFloatingCta() {
     // Chỉ đo DOM khi cần kiểm tra va chạm.
     const toolsDisabled = toolsRouteHidden || disabled || editing;
     const needsBoxes = (eligible && !(home || pricing || catalog || detail)) ||
-      (tools && !toolsDisabled);
+      (tools && !authEntry && !toolsDisabled);
 
     const boxes = needsBoxes ? content.flatMap(element => {
       const box = element.getBoundingClientRect();
@@ -177,7 +178,10 @@ export function mountFloatingCta() {
     panel.hidden = previousHidden;
     hide(panel, !desiredVisible);
     document.body.classList.toggle('has-floating-cta', desiredVisible);
-    if (tools) {
+    if (tools && authEntry) {
+      // Trang xác thực dành chỗ cho nút hỗ trợ. Hộp thoại xử lý focus và trạng thái inert.
+      tools.hidden = false;
+    } else if (tools) {
       tools.hidden = toolsDisabled;
       const box = tools.getBoundingClientRect();
       hide(tools, tools.hidden || boxes.some(contentBox => overlapsContent(box, contentBox)));
@@ -237,7 +241,8 @@ export function mountFloatingCta() {
       panel.classList?.toggle('floating-cta--catalog', catalog || detail);
       if (exploreAction) exploreAction.hidden = catalog || detail;
       routeHidden = isTaskRoute(pathname);
-      toolsRouteHidden = isEditingRoute(pathname) || /^\/(?:login|register|recover|verify-email|creator|g)(?:\/|$)/.test(pathname);
+      authEntry = /^\/(?:login|register)\/?$/.test(pathname);
+      toolsRouteHidden = isEditingRoute(pathname) || /^\/(?:recover|verify-email|creator|g)(?:\/|$)/.test(pathname);
       dirty = true;
       syncVisibility();
       if (main) schedule();

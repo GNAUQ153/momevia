@@ -426,94 +426,6 @@
   color: #fff;
 }
 
-.studio-space__hero {
-  border-bottom: 1px solid #dedce6;
-  background: #f4f3f7;
-  color: var(--ink);
-}
-
-.studio-space__hero-inner {
-  min-height: 240px;
-  padding-block: 34px;
-}
-
-.studio-space__hero-inner > h1 {
-  font-size: clamp(30px, 4vw, 44px);
-}
-
-.studio-space__hero-inner > h1 em {
-  color: var(--purple);
-}
-
-.studio-space__eyebrow--light {
-  border-color: var(--line);
-  background: #fff;
-  color: var(--purple);
-}
-
-.studio-space__hero-bottom > p {
-  color: var(--muted);
-}
-
-.studio-space__visual {
-  display: none;
-}
-
-.studio-space__hero-actions .btn--dark {
-  border-color: var(--purple);
-  background: var(--purple);
-  color: #fff;
-}
-
-.studio-space__hero-actions .btn--outline {
-  border-color: var(--app-control-border);
-  background: #fff;
-  color: var(--purple);
-}
-
-.studio-space__section .my-gift {
-  flex-wrap: wrap;
-}
-
-.studio-space__section .my-gift:not(.my-gift--sent) .my-gift-detail {
-  flex: 1 1 220px;
-}
-
-.studio-space__section .my-gift:not(.my-gift--sent) .my-gift-actions {
-  flex: 1 1 390px;
-  justify-content: flex-end;
-}
-
-.studio-space__section .my-gift--sent {
-  display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
-  gap: 14px 20px;
-}
-
-.studio-space__section .my-gift--sent .my-gift-art {
-  grid-row: 1 / span 2;
-}
-
-.studio-space__section .my-gift--sent .my-gift-detail,
-.studio-space__section .my-gift--sent .my-gift-actions {
-  grid-column: 2;
-  min-width: 0;
-}
-
-.studio-space__section .my-gift--sent .my-gift-actions {
-  justify-content: flex-start;
-}
-
-.studio-space__section .my-gift-detail > span {
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: .04em;
-}
-
-.studio-space__section .my-gift-actions .btn {
-  min-height: 44px;
-}
-
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
 
   .home-create-choice:hover {
@@ -566,35 +478,6 @@
     padding: var(--space-4);
   }
 
-  .studio-space__hero-inner {
-    min-height: 0;
-    padding-block: 28px;
-  }
-
-  .studio-space__section .my-gift--sent {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .studio-space__section .my-gift--sent .my-gift-art {
-    grid-row: 1;
-    width: 64px;
-    height: 72px;
-  }
-
-  .studio-space__section .my-gift--sent .my-gift-actions {
-    grid-column: 1 / -1;
-  }
-
-  .studio-space__section .my-gift-detail h3 {
-    font-size: 20px;
-    line-height: 1.3;
-  }
-
-  .studio-space__section .my-gift:not(.my-gift--sent) .my-gift-actions {
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
 }
 
 @media (max-width: 360px) {

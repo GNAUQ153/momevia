@@ -15,7 +15,8 @@ body.is-auth-entry {
 
 /* Dùng chung header và bộ chọn VI/EN của website. */
 body.is-auth-entry #announcement,
-body.is-auth-entry #site-footer {
+body.is-auth-entry #site-footer,
+body.is-auth-entry .floating-tool--top {
   display: none;
 }
 
@@ -600,23 +601,6 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
   text-underline-offset: 2px;
 }
 
-.auth-panel .auth-support {
-  align-self: center;
-  min-height: 44px;
-  margin-top: 2px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--auth-link);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.auth-panel .auth-support:hover {
-  background: var(--auth-page);
-}
-
 .auth-showcase__explore:focus-visible,
 .auth-panel .auth-social:focus-visible,
 .auth-panel .auth-toggle-password:focus-visible,
@@ -624,8 +608,7 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 .auth-panel .auth-back:focus-visible,
 .auth-panel .auth-switch a:focus-visible,
 .auth-panel .auth-recovery-link a:focus-visible,
-.auth-panel .auth-policy-note a:focus-visible,
-.auth-panel .auth-support:focus-visible {
+.auth-panel .auth-policy-note a:focus-visible {
   outline: 3px solid var(--auth-focus);
   outline-offset: 3px;
 }
@@ -671,6 +654,30 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 @media (min-width: 991px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .auth-showcase__art > img {
     animation: auth-float 700ms ease-out both;
+  }
+}
+
+/* Dành một hàng dưới form để nút hỗ trợ không che nội dung khi cuộn. */
+@media (max-width: 1280px) {
+  body.is-auth-entry {
+    height: 100dvh;
+    min-height: 0;
+    padding-bottom: max(72px, calc(58px + env(safe-area-inset-bottom, 0px)));
+  }
+
+  body.is-auth-entry #main {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  body.is-auth-entry .auth-page {
+    min-height: 100%;
+  }
+
+  body.is-auth-entry .site-tools {
+    right: max(14px, env(safe-area-inset-right, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -765,11 +772,6 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
   }
 }
 
-
-.auth-panel__footer {
-  display: grid;
-  justify-items: center;
-}
 .auth-password-rules {
   display: flex;
   flex-wrap: wrap;

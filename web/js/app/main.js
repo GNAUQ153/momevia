@@ -126,9 +126,9 @@ const {
   templateDetail,
   favoritesPage,
 } = createCatalogViews(viewContext);
-let successPage,giftPage,renderReplies,dashboard,draftCards,studioDrafts,studioGifts,studioOrders,mountStudioSpace,giftViewsLoad;
+let successPage,giftPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,mountStudioSpace,giftViewsLoad;
 function loadGiftViews(){return giftViewsLoad??=Promise.all([import('../pages/gifts.js'),import('../features/studio/studio-space.js')]).then(([gifts,studio])=>{
- ({successPage,giftPage,renderReplies,dashboard,draftCards,studioDrafts,studioGifts,studioOrders}=gifts.createGiftViews(viewContext));({mountStudioSpace}=studio);
+ ({successPage,giftPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders}=gifts.createGiftViews(viewContext));({mountStudioSpace}=studio);
 }).catch(error=>{giftViewsLoad=null;throw error;});}
 let creatorPage,adminPage,adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
   adminExceptionsCsv,creatorSalesCsv,exportFileName,downloadCsvFile,roleViewsLoad;
@@ -315,22 +315,6 @@ async function finishAuthentication(user, notice, { defaultTarget = "/studio" } 
   if (notice) toast(notice);
   navigate(intent?.path || defaultTarget, { replace: true });
   return true;
-}
-function loadStudioSection(name, endpoint, view, signal) {
-  const section = document.getElementById(`studio-${name}-section`);
-  const label = { section: { format: 'message', key: `studio.sections.${name}` } };
-  const load = async () => {
-    section.innerHTML = `<p role="status">${text('studio.loading', label)}</p>`;
-    try {
-      const result = await api.get(endpoint, { signal });
-      if (!signal.aborted) section.innerHTML = view(result);
-    } catch {
-      if (signal.aborted) return;
-      section.innerHTML = `<p role="alert">${text('studio.loadFailed', label)}</p><button class="btn btn--outline" type="button">${text('common.actions.retry')}</button>`;
-      section.querySelector("button").addEventListener("click", load, { once: true, signal });
-    }
-  };
-  return load();
 }
 function mountHome() {
   const lifetime = new AbortController();
@@ -813,15 +797,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
             await finishAuthentication(state.user, null, { defaultTarget: null })) return;
-        const lifetime = new AbortController();
         main.innerHTML = dashboard();
-        const disposeStudioSpace = mountStudioSpace(main);
-        routeController = { dispose: () => { lifetime.abort(); disposeStudioSpace(); } };
-        await Promise.all([
-          loadStudioSection("drafts", "/designs/designs", studioDrafts, lifetime.signal),
-          loadStudioSection("gifts", "/gifts/gifts/mine", studioGifts, lifetime.signal),
-          loadStudioSection("orders", "/checkout/orders", studioOrders, lifetime.signal),
-        ]);
+        routeController = mountStudioSpace(main, {
+          get: (endpoint, options) => api.get(endpoint, options),
+          views: { drafts: studioDrafts, gifts: studioGifts, orders: studioOrders },
+        });
+        await routeController.ready;
         if (generation !== renderGeneration) return;
       }
     } else if (route === 'privacy-center' && !id) {
@@ -1158,7 +1139,7 @@ const handleAction = createActionDispatcher(
     getRenderGeneration: () => renderGeneration,
     setDisposeInbox: dispose => { disposeInbox = dispose; },
     renderReplies: (...args) => renderReplies(...args),
-    draftCards: (...args) => draftCards(...args),
+    refreshStudio: type => routeController?.refresh?.(type) ?? render(),
     copyText,
   }),
 );

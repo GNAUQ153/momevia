@@ -3,6 +3,7 @@ import { recipientText, recipientCsv } from '../../../web/js/shared/recipient-na
 import { giftOwnerLinks } from './links.mjs';
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
+import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { randomId, sanitizeText, sanitizeOptionalText } from '../../shared/security.mjs';
 import { decodePhoto } from './photo.mjs';
 import { publicGiftView, giftSummary } from '../designs/design-views.mjs';
@@ -181,7 +182,7 @@ export class GiftService {
     if (!result) throw localizedError(404, 'errors.gift.notFound');
     return result;
   }
-  async mine(user) {
+  async senderGifts(user) {
     const legacyStats = new Map();
     if (!this.giftsRepo.allForUser) {
       for (const reply of this.repliesRepo.all()) {
@@ -197,7 +198,27 @@ export class GiftService {
         ...gift, ...(legacyStats.get(gift.id) || { replyCount: 0, unreadCount: 0 }),
       }));
     if (this.canvas?.profile.mode === 'json') items.push(...await this.canvas.repository.listForUser(user.sub));
+    return items;
+  }
+  async mine(user) {
+    const items = await this.senderGifts(user);
     return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(gift => this.ownerView(gift));
+  }
+  async studioPage(user, query) {
+    if (this.giftsRepo.studioPage && this.canvas?.profile.mode !== 'json') {
+      const result = await this.giftsRepo.studioPage(user.sub, query);
+      return { ...result, items: result.items.map(gift => this.ownerView(gift)) };
+    }
+    const gifts = await this.senderGifts(user);
+    gifts.sort((a, b) => Number(Boolean(a.senderArchivedAt)) - Number(Boolean(b.senderArchivedAt)) ||
+      b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+    const result = pageStudioItems(gifts, query, gift => [gift.title || gift.templateTitle, gift.recipientName].join(' '));
+    const stats = query.terms.length ? null : {
+      gifts: gifts.length,
+      replies: gifts.reduce((sum, gift) => sum + (Number(gift.replyCount) || 0), 0),
+      templates: new Set(gifts.map(gift => gift.templateId).filter(Boolean)).size,
+    };
+    return { ...result, items: result.items.map(gift => this.ownerView(gift)), stats };
   }
   async photo(slug, invite, token) {
     const gift = await this.validateSlug(slug);

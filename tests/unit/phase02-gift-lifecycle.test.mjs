@@ -112,14 +112,14 @@ test('MySQL pinned asset kiểm tra lại thu hồi và hết hạn trước khi
 test('Studio tách kho lưu trữ, giữ nút đọc phản hồi và không hiện nút mở thiệp đã đóng', () => {
   const views = createGiftViews({ state: {}, buttonLink: () => '', requireLogin: () => {} });
   const closed = fixture({ status: 'revoked', recipientMode: 'list', senderArchivedAt: new Date(now).toISOString() });
-  const html = views.studioGifts({ gifts: [closed] });
-  assert.match(html, /<details class="gift-archive">/);
+  const html = views.studioGifts({ items: [closed] });
+  assert.match(html, /<details class="studio-archive" open>/);
   assert.match(html, /data-action="restore-gift-list"/);
   assert.match(html, /data-action="gift-inbox"/);
   assert.match(html, /data-action="recipient-results"/);
   assert.doesNotMatch(html, /data-action="copy-link"|data-action="archive-gift"/);
-  assert.match(views.studioGifts({ gifts: [fixture({ status: 'expired' })] }), /data-action="archive-gift"/);
-  assert.doesNotMatch(views.studioGifts({ gifts: [fixture({ status: 'active', url: 'https://example.test/g/abc' })] }), /data-action="archive-gift"/);
+  assert.match(views.studioGifts({ items: [fixture({ status: 'expired' })] }), /data-action="archive-gift"/);
+  assert.doesNotMatch(views.studioGifts({ items: [fixture({ status: 'active', url: 'https://example.test/g/abc' })] }), /data-action="archive-gift"/);
 });
 
 test('CSS kho thiệp giữ mỗi thuộc tính một dòng và không lặp khai báo', () => {

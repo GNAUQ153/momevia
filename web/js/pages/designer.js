@@ -138,6 +138,8 @@ export function mountDesigner(
     closePreview = null,
     sheet = null,
     creating = false;
+  let envelopeEditorOpening = false;
+  let envelopeEditorDirty = false;
   let libraryTab = "content", fitted = true, stageObserver;
   let discoveryMode = "all";
   // Đổi ngôn ngữ không thay đổi nháp; chỉ cập nhật kết quả tìm và trạng thái bộ lọc.
@@ -898,14 +900,55 @@ export function mountDesigner(
     if (!session.dirty) renderSaveFeedback(describeSaveFeedback(session, message));
     fit();
   }
-  async function create(presetId, source) {
+  async function editEnvelope() {
+    if (!design?.document.envelopeStudio || envelopeEditorOpening) return;
+    envelopeEditorOpening = true;
+    try {
+      const { applyEnvelopeChanges, envelopePhotoIds, openEnvelopeEditor } = await import('../features/canvas-editor/envelope-editor.js');
+      const { document } = store.get();
+      const seed = { to: '', from: user.name?.slice(0, 60) || '', message: '',
+        ...(Object.keys(document.envelopeStudio).length ? { collection25: 'cherry' } : {}),
+        ...document.envelopeStudio };
+      const endpoint = `/designs/designs/${encodeURIComponent(design.id)}/assets`;
+      await openEnvelopeEditor({
+        key: JSON.stringify([ownerId, design.id]),
+        seed,
+        initialPhotoIds: envelopePhotoIds(document),
+        assetUrl: id => `/api${endpoint}/${encodeURIComponent(id)}`,
+        uploadPhoto: async (data, mutationId) => {
+          const match = /^data:(image\/(?:png|jpeg|webp));base64,([\da-z+/=]+)$/i.exec(data);
+          if (!match) throw new Error(t('editor.upload.invalid'));
+          const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
+          if (bytes.length > 2 * 1024 * 1024) throw new Error(t('editor.upload.invalid'));
+          const { asset } = await request(endpoint, undefined, {
+            method: 'POST', headers: { 'content-type': match[1], 'x-mutation-id': mutationId }, body: bytes,
+          });
+          return asset.id;
+        },
+        message,
+        signal,
+        publish,
+        exit: () => navigate('/studio'),
+        onClose: () => { envelopeEditorOpening = false; envelopeEditorDirty = false; },
+        onDirty: value => { envelopeEditorDirty = value; },
+        saveCanvas: async (current, photoIds) => {
+          commit(next => applyEnvelopeChanges(next, current, photoIds), message('editor.envelope.title'));
+          await flushSave();
+        },
+      });
+    } catch (error) {
+      envelopeEditorOpening = false;
+      throw error;
+    }
+  }
+  async function create(presetId, source, editor) {
     if (creating) return;
     creating = true;
     const localize = captureTranslator();
     for (const button of main.querySelectorAll(".editor-start-options button"))
       button.disabled = true;
     try {
-      const cacheKey = `momevia:canvas:create:${ownerId}:${source.kind}:${source.templateId || presetId}${source.templateVersionId ? `:${source.templateVersionId}` : ""}`;
+      const cacheKey = `momevia:canvas:create:${ownerId}:${source.kind}:${source.templateId || presetId}${source.templateVersionId ? `:${source.templateVersionId}` : ""}${editor ? `:${editor}` : ""}`;
       let mutationId;
       try {
         mutationId = sessionStorage.getItem(cacheKey);
@@ -922,6 +965,7 @@ export function mountDesigner(
         source,
         presetId,
         mutationId,
+        ...(editor ? { editor } : {}),
       });
       let loaded = result.design;
       if (source.kind === 'template' && loaded.policy?.kind === 'sender-basic') {
@@ -2433,7 +2477,7 @@ export function mountDesigner(
   });
   window.addEventListener("keydown", safe(handleKey), { signal });
   function hasUnsaved() {
-    return hasPendingEditorWork({
+    return envelopeEditorDirty || hasPendingEditorWork({
       sessionDirty: session?.dirty,
       inlineFabricOpening,
       inlineFabricActive: Boolean(inlineFabricSession),
@@ -2464,7 +2508,9 @@ export function mountDesigner(
       );
     else if (templateId)
       await create("envelope-basic", { kind: "template", templateId, ...(templateVersionId ? { templateVersionId } : {}) });
-    else picker();
+    else if (mode === "layout") picker();
+    else await create("envelope-basic", { kind: "blank" }, "envelope");
+    if (design?.document.envelopeStudio) await editEnvelope();
   })().catch((error) => {
     warn(error);
     if (!disposed && !store)

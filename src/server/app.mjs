@@ -68,7 +68,9 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     if (!user && required) throw localizedError(401, 'errors.unauthorized');
     return user;
   };
-  const catalog = modules.catalog = await catalogApp(config, { resolveUser, mysqlClient });
+  const catalog = modules.catalog = await catalogApp(config, {
+    resolveUser, mysqlClient, refreshLibrary: () => modules.designs.library.refreshIfChanged(),
+  });
   const checkout = modules.checkout = await checkoutApp(config, {
     resolveUser, mysqlClient,
     paymentProviders, paymentEnv,

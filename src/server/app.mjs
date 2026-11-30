@@ -1,3 +1,6 @@
+import { JourneyRepository } from '../modules/analytics/repository.mjs';
+import { JourneyService } from '../modules/analytics/service.mjs';
+import { registerJourneyRoutes } from '../modules/analytics/routes.mjs';
 import {requireLocalVideo} from '../modules/designs/local-video.service.mjs';
 import { createPerformanceMonitor, performanceInterval } from '../shared/performance-monitor.mjs';
 import { MySqlClient } from '../infrastructure/mysql/client.mjs';
@@ -67,7 +70,9 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     if (!user && required) throw localizedError(401, 'errors.unauthorized');
     return user;
   };
-  const catalog = modules.catalog = await catalogApp(config, { resolveUser, mysqlClient });
+  const catalog = modules.catalog = await catalogApp(config, {
+    resolveUser, mysqlClient, refreshLibrary: () => modules.designs.library.refreshIfChanged(),
+  });
   const checkout = modules.checkout = await checkoutApp(config, {
     resolveUser, mysqlClient,
     paymentProviders, paymentEnv,
@@ -112,6 +117,13 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     requireGiftPermission(gift, invite);
     return gift.id;
   } });
+  const journey = process.env.MVP_JOURNEY_STORAGE === 'mysql'
+    ? new JourneyService({ repository: new JourneyRepository(mysqlClient), secret: config.jwtSecret,
+      enabled: process.env.MVP_JOURNEY_ENABLED === 'true' && designs.profile.supported && designs.profile.mode === 'mysql' }) : null;
+  designs.service.analytics = gifts.service.analytics = checkout.paymentService.repository.analytics = journey;
+  const journeyRoutes = registerJourneyRoutes({ analytics: journey, designs, gifts, resolveUser });
+  modules.journey = { close: async () => { journeyRoutes.close(); await journey?.close(); } };
+  journey?.start();
   modules.studio = { router: createStudioRouter({
     designs: designs.service, gifts: gifts.service, checkout: checkout.service, resolveUser, config,
   }) };

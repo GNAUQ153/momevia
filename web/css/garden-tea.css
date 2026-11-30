@@ -3,15 +3,7 @@ html.has-garden-gift {
   scrollbar-gutter: auto;
 }
 body.is-playing-gift .recipient-section.recipient-section--garden {
-  display: grid;
-  place-items: start center;
-  min-height: 100svh;
-  padding: 16px 0;
   background: #d6dccf;
-}
-.recipient-shell.recipient-shell-garden .recipient-player-host {
-  width: min(100%, var(--gift-content-limit, 600px), max(200px, calc((100svh - 36px - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
-  min-height: 0;
 }
 .recipient-shell.recipient-shell-garden .gift-runtime-stage {
   border-radius: var(--layout-radius-card);
@@ -41,6 +33,10 @@ body.is-playing-gift .recipient-section.recipient-section--garden {
 .gift-runtime-garden .gift-runtime-stage,
 .gift-garden-underlay {
   background-image: radial-gradient(ellipse at 100% 0, #e9c9c64d, transparent 55%), radial-gradient(ellipse at 0 60%, #dfe5d366, transparent 60%);
+}
+.recipient-shell[data-mobile-invitation] .gift-garden-gate {
+  min-width: var(--garden-touch-min, 44px);
+  min-height: var(--garden-touch-min, 44px) !important;
 }
 .gift-runtime-garden .gift-runtime-control:not(.gift-garden-gate) {
   border-radius: var(--layout-radius-control);

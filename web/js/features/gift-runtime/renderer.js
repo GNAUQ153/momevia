@@ -430,12 +430,16 @@ export function renderElement(
   } else if (type === 'reply' && p.replyMode === 'attendance' && mode !== 'thumbnail' && mode !== 'editor') {
     node = element('section', 'gift-runtime-reply gift-garden-rsvp');
     const attendance = replyAdapter?.attendance;
-    mountGardenRsvp(node, attendance || { status: null, updatedAt: null, canRespond: mode === 'preview' }, {
-      signal, recipientName: displayRecipient(document), title: p.title, color: p.color, appearance:p.appearance,
-      eventAt: attendance?.eventAt || document.invitation?.eventAt, timeZone: attendance?.timeZone || document.invitation?.timeZone,
-      submit: mode === 'preview' ? async body => ({ ...body, canRespond: true, updatedAt: new Date().toISOString() }) : attendance?.submit,
-      onClosed: attendance?.onClosed || (() => {}),
-    });
+    if (mode === 'public' && !attendance) {
+      node.append(element('p', '', label('rsvp.notCollected')));
+    } else {
+      mountGardenRsvp(node, attendance || { status: null, updatedAt: null, canRespond: mode === 'preview' }, {
+        signal, recipientName: displayRecipient(document), title: p.title, color: p.color, appearance:p.appearance,
+        eventAt: attendance?.eventAt || document.invitation?.eventAt, timeZone: attendance?.timeZone || document.invitation?.timeZone,
+        submit: mode === 'preview' ? async body => ({ ...body, canRespond: true, updatedAt: new Date().toISOString() }) : attendance?.submit,
+        onClosed: attendance?.onClosed || (() => {}),
+      });
+    }
   } else if (type === "reply") {
     node = element("section", "gift-runtime-reply");
     setAttr(node, "aria-label", a.label || p.title || label("gift.reply.title"));

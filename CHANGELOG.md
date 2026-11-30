@@ -1,3 +1,8 @@
+## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
+
+- Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.
+- Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu, kể cả hành trình Creator và giữ nguyên ô nhập, nội dung đang soạn khi đổi ngôn ngữ.
+
 ## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
 
 - `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
@@ -9,6 +14,12 @@
 - API mới `/api/studio/drafts`, `/api/studio/gifts` và `/api/studio/receipts` yêu cầu đăng nhập, lọc và phân trang ngay trong MySQL. Từ khóa được truyền dạng tham số.
 - `api-relay.php` trên Hostinger chuyển tiếp thêm đường dẫn `/api/studio`.
 - Link chia sẻ trong `/api/studio/gifts` đọc `baseUrl` khi xử lý request, giống các API thiệp khác, nên không bị sai địa chỉ khi cấu hình thay đổi sau lúc khởi động.
+
+## Unreleased — Tạo, gửi và quản lý thiệp MVP (2026-11-29)
+
+- Khách có thể chỉnh nội dung Sunny Wishes và Confetti trước khi đăng nhập, rồi nhận lại nháp trong tài khoản đã chọn.
+- Chủ quà có thể đính chính lịch và địa điểm trên cùng liên kết, giữ các phản hồi RSVP và tải ảnh bìa PNG từ quà đã phát hành. Với thiệp cũ thiếu thông tin liên kết đồng hồ, chủ quà chọn đồng hồ đi theo lịch mới.
+- Identity bảo vệ Admin cuối cùng và ghi lịch sử đổi quyền trong 90 ngày. Admin có báo cáo tổng hợp hành trình tạo và nhận thiệp với thời hạn lưu sự kiện 30 ngày.
 
 ## Unreleased - Hero phong bì, menu Khám phá và màn bắt đầu thiết kế (2026-11-29)
 

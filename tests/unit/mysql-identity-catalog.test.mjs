@@ -53,14 +53,47 @@ test('MySQL sessions verify durable jti, revoke, and resolve current role from U
   assert.equal(await store.find(token),null);
 });
 
-test('MySQL roles reject unauthorized changes and return authoritative role', async () => {
-  const all=[{...user,role:'sender'}];
-  const users={get:async target=>all.find(u=>u.id===target), all:async()=>all,
-    update:async(target,patch)=>Object.assign(all.find(u=>u.id===target),patch)};
-  const roles=new MySqlRoleService(users);
-  await assert.rejects(roles.change(id,id,'admin'),{status:403});
-  all[0].role='admin';
-  assert.equal((await roles.change(id,id,'creator')).role,'creator');
+test('MySQL đổi role và ghi log cùng giao dịch, kiểm lại actor sau khóa, rollback khi ghi log lỗi', async () => {
+  let rows = ['a','b'].map(id => ({id, role:'admin', created_at:'2026-01-01 00:00:00.000'}));
+  const audits = [];
+  let failAudit = false;
+  let tail = Promise.resolve();
+  const client = { withTransaction(work) {
+    // Giả lập giao dịch được tuần tự hóa. Buộc service lấy đúng hàng khóa trước khi đọc user.
+    const job = tail.then(async () => {
+      const next = structuredClone(rows), changes = [];
+      let locked = false;
+      const result = await work({ execute: async (sql, args = []) => {
+        if (sql === 'SELECT id FROM identity_role_guard WHERE id=1 FOR UPDATE') { locked = true; return [[{id:1}]]; }
+        assert.ok(locked);
+        if (sql === 'SELECT role FROM users WHERE id=? FOR UPDATE' || sql === 'SELECT * FROM users WHERE id=? FOR UPDATE')
+          return [next.filter(row => row.id === args[0])];
+        if (sql.includes("WHERE role='admin' AND id<>?")) return [next.filter(row => row.role === 'admin' && row.id !== args[0])];
+        if (sql.startsWith('UPDATE users SET role=')) { next.find(row => row.id === args[2]).role = args[0]; return [{}]; }
+        assert.match(sql, /INSERT INTO identity_role_audit/);
+        if (failAudit) throw new Error('fixture audit failure');
+        changes.push(args);
+        return [{}];
+      } });
+      rows = next;
+      audits.push(...changes);
+      return result;
+    });
+    tail = job.catch(() => {});
+    return job;
+  }};
+  const roles = new MySqlRoleService(new MySqlUsersRepository(client));
+  failAudit = true;
+  await assert.rejects(roles.change('a','b','creator'), /fixture audit failure/);
+  assert.equal(rows[1].role,'admin');
+  failAudit = false;
+  const results = await Promise.allSettled([roles.change('a','b','creator'),roles.change('b','a','sender')]);
+  assert.equal(results[0].value.role,'creator');
+  assert.equal(results[1].reason.status,403);
+  assert.equal((await roles.change('a','b','creator')).role,'creator');
+  await assert.rejects(roles.change('b','b','admin'),{status:403});
+  await assert.rejects(roles.change('a','a','sender'),{status:409});
+  assert.deepEqual(audits,[['a','b','admin','creator']]);
 });
 
 test('MySQL Catalog preserves template payload and guards Favorites before SQL', async () => {

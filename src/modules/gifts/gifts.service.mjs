@@ -8,7 +8,8 @@ import { randomId, sanitizeText, sanitizeOptionalText } from '../../shared/secur
 import { decodePhoto } from './photo.mjs';
 import { publicGiftView, giftSummary } from '../designs/design-views.mjs';
 import { hash } from '../designs/document-hash.mjs';
-import { createGiftAccess, requireGiftPermission } from './access.mjs';
+import { createGiftAccess, giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
+import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
 import { checkReplyReplay, replyId, replyView } from './replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpView, updateRsvp } from './rsvp.mjs';
 import { setGiftArchive } from './lifecycle.mjs';
@@ -35,7 +36,10 @@ export class GiftService {
     return gift;
   }
   ownerView(gift) {
+    const invitation = effectiveInvitation(gift);
     return { ...giftSummary(gift), unreadCount: gift.unreadCount ?? 0, canRegift: Boolean(this.canvas?.flags.edit && (gift.templateId || gift.documentSnapshot)),
+      ...(invitation ? { invitation, eventVersion: eventVersion(gift),
+        canCorrectEvent: process.env.GIFT_EVENT_CORRECTIONS_WRITE_ENABLED !== 'false' } : {}),
       access: gift.access, inviteToken: gift.inviteToken,
       ...renewalView(gift, this.config.giftRenewalDays),
       ...(gift.senderArchivedAt ? { senderArchivedAt: gift.senderArchivedAt } : {}),
@@ -66,20 +70,96 @@ export class GiftService {
       return { id: receipt.id, name: receipt.name };
     });
   }
-  async recipientRows(user, slug) {
+  async recipientResults(user, slug) {
     const gift = await this.ownGift(user, slug);
     const replies = await this.giftReplies(gift);
     const { url: publicUrl, inviteUrl } = giftOwnerLinks(this.config.baseUrl, gift);
     const hasRsvp = supportsRsvp(gift);
-    return (gift.recipients || []).map(({ token, rsvp, ...receipt }) => {
+    const recipients = (gift.recipients || []).map(({ token, rsvp, ...receipt }) => {
       const link = new URL(inviteUrl || publicUrl);
       if (receipt.source === 'list') link.searchParams.set('r', token);
       return { ...receipt, ...(hasRsvp ? { rsvp: rsvpRecord({ rsvp }) } : {}), url: link.href, status: replies.some(r => r.recipientId === receipt.id) ? 'replied' : receipt.confirmedAt ? 'confirmed' : 'created' };
     });
+    if (!hasRsvp) return { recipients };
+    const { eventAt, timeZone } = effectiveInvitation(gift);
+    const now = Date.now();
+    const accepting = giftStatus(gift, now) === 'active' && gift.access?.send !== 'disabled' && now < Date.parse(eventAt);
+    return { recipients, attendance: { eventAt, timeZone, accepting } };
   }
+  async recipientRows(user, slug) { return (await this.recipientResults(user, slug)).recipients; }
   async recipientExport(user, slug) { return recipientCsv(await this.recipientRows(user, slug)); }
-  async publicStatus(slug, invite) {
-    requireGiftPermission(await this.validateSlug(slug), invite);
+  async publicStatus(slug, invite, token) {
+    const gift = await this.validateSlug(slug);
+    requireGiftPermission(gift, invite);
+    receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
+    return { status: 'active', eventVersion: eventVersion(gift) };
+  }
+  async recoveredClockIds(gift, includeDraft = true) {
+    if (Array.isArray(gift.eventClockIds) || !gift.designVersionId || !unknownClockLayers(gift).length) return null;
+    return (await this.canvas?.publication?.publishedClockIds?.(gift, { includeDraft })) ?? null;
+  }
+  async eventEditor(user, slug) {
+    const gift = await this.ownGift(user, slug);
+    requireActiveGift(gift);
+    const recovered = await this.recoveredClockIds(gift);
+    return { ...this.ownerView(gift), clockChoices: recovered == null ? unknownClockLayers(gift) : [],
+      canResolvePrevious: unresolvedCorrectedSchedule(gift), canConfirmClockLinks: unresolvedCorrectedSchedule(gift) && recovered != null };
+  }
+  async eventReader(gift) {
+    if (!unresolvedCorrectedSchedule(gift)) return gift;
+    // Public content must stay stable when someone edits a draft later. Only
+    // use immutable evidence here. A sender correction can verify and pin
+    // evidence from the original draft revision in its normal write transaction.
+    const recovered = await this.recoveredClockIds(gift, false);
+    return recovered == null ? gift : { ...gift, eventClockIds: recovered };
+  }
+  async correctInvitation(user, slug, body) {
+    const gift = await this.ownGift(user, slug);
+    if (process.env.GIFT_EVENT_CORRECTIONS_WRITE_ENABLED === 'false') throw localizedError(503, 'errors.unavailable');
+    const invite = effectiveInvitation(gift);
+    // The evidence identifies one immutable published document. A concurrent
+    // draft edit cannot invalidate an already verified original hash.
+    const checkClocks = invite && (body?.eventAt !== invite.eventAt || body?.timeZone !== invite.timeZone || body?.venue === invite.venue);
+    const replay = gift.eventCorrections?.some(item => item.mutationId === body?.mutationId);
+    const recovered = checkClocks && !replay ? await this.recoveredClockIds(gift) : null;
+    const result = await this.mutateGift(gift, current => correctEvent(current, user.sub, body, Date.now(), recovered));
+    if (!result) throw localizedError(404, 'errors.gift.notFound');
+    return result;
+  }
+  async activeCoverGift(user, slug) {
+    const gift = await this.ownGift(user, slug);
+    requireActiveGift(gift);
+    if (gift.documentSnapshot && (!this.canvas || !this.canvas.flags.read))
+      throw localizedError(503, 'errors.gift.canvasReadDisabled');
+    return gift;
+  }
+  async cover(user, slug) {
+    const gift = await this.activeCoverGift(user, slug);
+    const view = publicGiftView(await this.eventReader(gift));
+    const multiple = ['list', 'self'].includes(gift.recipientMode);
+    if (multiple && view.documentSnapshot) view.documentSnapshot.bindings.recipientName.value = '';
+    return { id: gift.id, eventVersion: eventVersion(gift), recipientMode: view.recipientMode,
+      ...(view.documentSnapshot ? { document: view.documentSnapshot } :
+        { legacy: { recipientName: multiple ? '' : view.recipientName, senderName: view.senderName,
+          theme: gift.theme, hasPhoto: Boolean(gift.imageFile) } }) };
+  }
+  async coverStatus(user, slug) {
+    const gift = await this.activeCoverGift(user, slug);
+    return { eventVersion: eventVersion(gift) };
+  }
+  async coverPhoto(user, slug) {
+    const gift = await this.activeCoverGift(user, slug);
+    if (!gift.imageFile) throw localizedError(404, 'errors.gift.emptyPhoto');
+    return this.media.find(gift.imageFile);
+  }
+  async coverAsset(user, slug, id) {
+    const gift = await this.activeCoverGift(user, slug);
+    if (!gift.documentSnapshot || !gift.assetIds?.includes(id)) throw localizedError(404, 'errors.notFound');
+    const { profile, publication, repository, service } = this.canvas;
+    const asset = profile.mode === 'mysql' ? await publication.pinnedAsset(slug, id) : await repository.getAsset(gift.userId, id);
+    if (!asset || asset.status !== 'ready' || !['image/webp','image/png','image/jpeg'].includes(asset.mime) || !service.assetExists(asset))
+      throw localizedError(404, 'errors.notFound');
+    return { filePath: service.assetPath(asset), contentType: asset.mime };
   }
   async revoke(user, slug) {
     const gift = await this.ownGift(user, slug);
@@ -241,7 +321,7 @@ export class GiftService {
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
     const receipt = receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     if (gift.recipientMode === 'self' && !receipt) return { slug: gift.slug, recipientMode: 'self', nameRequired: true };
-    const resolved = structuredClone(gift);
+    const resolved = structuredClone(await this.eventReader(gift));
     if (receipt) {
       resolved.recipientName = receipt.name;
       if (resolved.documentSnapshot) {

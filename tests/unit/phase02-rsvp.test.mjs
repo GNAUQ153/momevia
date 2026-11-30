@@ -10,6 +10,7 @@ import { rsvpCounts } from '../../web/js/shared/rsvp.js';
 import { supportsRsvp, rsvpRecord, rsvpView, updateRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { publicGiftView, DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
+import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
 import { templates } from '../../src/modules/catalog/seed.mjs';
 
 const tokenA = 'a'.repeat(43), tokenB = 'b'.repeat(43), inviteToken = 'c'.repeat(43);
@@ -134,4 +135,28 @@ test('RSVP lưu trên snapshot JSON thật, ghi đồng thời không mất lư�
   assert.deepEqual(reopened.documentSnapshot, initial.documentSnapshot);
   assert.equal(reopened.replyCount, initial.replyCount);
   assert.equal(reopened.recipients[0].token, a.token);
+});
+
+
+test('Studio reports the self-link RSVP window even before the first receipt and keeps roster access owner-only', async () => {
+  const gift = fixture('self');
+  gift.recipients = [];
+  const service = new GiftService({ giftsRepo: { getBySlug: async () => gift }, repliesRepo: { all: () => [] },
+    config: { baseUrl: 'https://example.test' } });
+  const owner = { sub: gift.userId };
+  const result = () => service.recipientResults(owner, gift.slug);
+  assert.deepEqual((await result()).recipients, []);
+  assert.equal((await result()).attendance.accepting, true);
+  await assert.rejects(service.recipientResults({ sub: 'another' }, gift.slug), { status: 404 });
+  gift.access.read = 'link';
+  await assert.rejects(service.recipientResults({ sub: 'another' }, gift.slug), { status: 404 });
+  gift.access.send = 'disabled';
+  assert.equal((await result()).attendance.accepting, false);
+  gift.access.send = 'link';
+  gift.eventCorrections = [{ version: 1, event: { eventAt: '2000-01-01T00:00:00.000Z', timeZone: 'UTC', venue: 'QA' } }];
+  assert.equal((await result()).attendance.accepting, false);
+  assert.equal((await result()).attendance.eventAt, gift.eventCorrections[0].event.eventAt);
+  gift.recipientMode = 'manual';
+  assert.equal((await result()).attendance, undefined);
+  assert.deepEqual(await service.recipientRows(owner, gift.slug), []);
 });

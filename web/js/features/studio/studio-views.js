@@ -22,7 +22,7 @@ function emptyState(symbol, title, hint, action = '') {
   </div>`;
 }
 
-export function createStudioViews({ state }) {
+export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
   function dashboard() {
     return `<section class="studio-space__hero"><div class="container studio-space__hero-inner">
       <div class="studio-space__intro">
@@ -114,7 +114,7 @@ export function createStudioViews({ state }) {
     const recipient = ['list', 'self'].includes(gift.recipientMode) ? text('recipient.mode.' + gift.recipientMode)
       : gift.recipientName ? text('studio.gifts.recipientName', { name: gift.recipientName }) : text('studio.gifts.anonymousLabel');
     const warning = active && gift.expiringSoon ? `<p class="studio-row__warning" role="status">${text('studio.gifts.expiringSoon')}</p>` : '';
-    return `<article class="my-gift studio-row studio-row--gift">
+    return `<article class="my-gift studio-row studio-row--gift" data-gift-id="${e(gift.id)}">
       ${art('gift')}
       <div class="my-gift-detail">
         <div class="studio-row__title">
@@ -123,14 +123,14 @@ export function createStudioViews({ state }) {
         </div>
         <p data-studio-item-recipient>${recipient}</p>
         <p>${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</p>
-        ${warning}
+        ${warning}${ownerEventDetails(gift)}
       </div>
       <div class="my-gift-actions">${share}
         <button type="button" class="btn btn--outline" data-action="gift-inbox" data-id="${slug}">
           ${icon('message-circle', 17)} ${text('studio.gifts.replies', { count: Number(gift.replyCount) })}
           <span class="studio-row__unread" data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span>
         </button>
-        ${moreActions(linkActions + results + renewal + regift + archive + revoke)}
+        ${moreActions(linkActions + ownerGiftActions(gift) + results + renewal + regift + archive + revoke)}
       </div>
     </article>`;
   }

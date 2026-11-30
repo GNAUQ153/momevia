@@ -2,7 +2,7 @@ import { DRIVE_TEMPLATE_META } from '../../../web/js/shared/canvas/drive-templat
 import { INTERACTIVE_TEMPLATE_IDS } from '../../../web/js/shared/canvas/interactive-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
 import { signatureTemplateDefinition } from '../../../web/js/shared/canvas/signature/templates.js';
-import { ORIGINAL_IDS, originalDefinition, originalSceneCount } from '../../../web/js/shared/canvas/originals-data.js';
+import { ORIGINAL_IDS, originalDefinition } from '../../../web/js/shared/canvas/originals-data.js';
 import { rigEffect, shade } from '../../../web/js/shared/canvas/originals-rigs.js';
 import { stationeryDesigns } from '../../../web/js/shared/canvas/stationery-art.js';
 import { libraryEntry, librarySnapshot } from '../../../web/js/shared/canvas/library-state.js';
@@ -50,9 +50,8 @@ export function publicTemplate(template) {
   if (template.creatorId === 'system' && template.creator === 'Momevia Originals' && !template.versionId && !template.creatorDesignId)
     view.systemOwned = true;
   view.cardType = view.systemOwned ? systemCardType(template.id) : 'unspecified';
-  // Bản ghi Catalog cũ trong MySQL giữ số cảnh/hiệu ứng lúc khởi tạo; 16 Originals lấy theo thiết kế hiện tại.
   if (view.systemOwned && original) {
-    view.scenes = originalSceneCount(original);
+    view.theme = original.theme;
     view.effect = serverText('vi', `templates.meta.effect.${stationery ? 'cardFlip' : rigEffect(original.rig)}`);
   }
   if (view.systemOwned && signatureTemplateDefinition(template.id)) {
@@ -70,7 +69,7 @@ export function publicTemplate(template) {
     }
   } else {
     const document = createDocument({ template });
-    if (view.systemOwned && correspondence) view.scenes = document.scenes.length;
+    if (view.systemOwned) view.scenes = document.scenes.length;
     const albumSlots = document.elements.filter(e => e.type === 'interaction' && e.props.kind === 'swipe-album' && e.props.optional)
       .reduce((count, e) => count + e.props.photos.length, 0);
     const photoFrames = signatureTemplateDefinition(template.id)
@@ -82,7 +81,12 @@ export function publicTemplate(template) {
 }
 
 export class CatalogService {
-  constructor(repository, favorites, { signatureQa = false } = {}) { this.repo = repository; this.favorites = favorites; this.signatureQa = signatureQa; }
+  constructor(repository, favorites, { signatureQa = false, refreshLibrary } = {}) {
+    this.repo = repository;
+    this.favorites = favorites;
+    this.signatureQa = signatureQa;
+    this.refreshLibrary = refreshLibrary;
+  }
 
   async isPublic(template) {
     // Kể cả khi vô tình sao chép JSON demo, mẫu Signature không được quảng bá ở production.
@@ -94,6 +98,7 @@ export class CatalogService {
   // Tất cả mẫu còn hiệu lực: dùng cho link trực tiếp, yêu thích, nháp và quà đã phát hành.
   async publicItems() {
     const items = (await this.repo.all()).filter(item => item.status === 'published');
+    await this.refreshLibrary?.();
     const visible = await Promise.all(items.map(item => this.isPublic(item)));
     return items.filter((_, index) => visible[index]);
   }
@@ -155,6 +160,7 @@ export class CatalogService {
   }
   async publicOne(id) {
     const item = await this.repo.get(id);
+    if (item?.creatorId === 'system') await this.refreshLibrary?.();
     if (!await this.isPublic(item)) throw new HttpError(404, 'Mẫu quà không tồn tại.');
     return publicTemplate(item);
   }

@@ -133,9 +133,9 @@ export function createAuthViews({ state, buttonLink }) {
         ${verify ? '' : `<label class="field"><span>${text("auth.recovery.newPassword")}</span><input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required/></label><label class="field"><span>${text("auth.recovery.confirmPassword")}</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required/></label>`}
         <p class="auth-inline-error" role="alert" hidden></p>
         <button class="btn btn--dark" type="submit">${verify ? text("auth.verify.title") : text("auth.recovery.reset")}</button>
-      </form>` : ''}
+      </form>` : (!verify || !state.user.emailVerified) ? `<p role="status">${text("errors.recoveryDisabled")}</p>` : ''}
       ${!verify && state.providers.google ? `<p><a class="btn btn--outline" href="/api/auth/google?recover=1">${text("auth.recovery.useGoogle")}</a></p>` : ''}
-      ${verify ? `<p>${buttonLink("/studio", text("auth.recovery.studio"), "btn--outline")}</p>` : `<p>${text("auth.recovery.help")}</p>`}
+      ${verify ? `<p>${buttonLink("/studio", text("auth.recovery.studio"), "btn--outline")}</p>` : enabled ? `<p>${text("auth.recovery.help")}</p>` : ''}
       <button type="button" class="btn btn--outline" data-action="support">${text("common.actions.support")}</button>
     </div></div></section>`;
   }

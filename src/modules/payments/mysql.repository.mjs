@@ -1,3 +1,4 @@
+import { sourceCard } from '../analytics/service.mjs';
 import { randomUUID, randomInt } from 'node:crypto';
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { localizedError } from '../../shared/http.mjs';
@@ -178,7 +179,7 @@ export class MySqlPaymentRepository {
     if (success !== true) return { settled: false, reason: 'not-paid' };
     if (!Number.isSafeInteger(amount) || amount <= 0 || currency !== 'VND' || !paymentReference(reference) || !['momo', 'payos'].includes(provider))
       throw localizedError(400, 'errors.payment.invalidTransaction');
-    return this.client.withTransaction(async tx => {
+    const result = await this.client.withTransaction(async tx => {
       const [matches] = await tx.execute(`SELECT p.*,o.user_id,o.template_id,o.is_test,
         o.creator_amount_vnd,o.status AS order_status,t.creator_id AS seller_id
         FROM payment_intents p JOIN orders o ON o.id=p.order_id
@@ -227,6 +228,17 @@ export class MySqlPaymentRepository {
       }
       return { settled: true, replay: false, orderId: item.order_id };
     });
+    this.analytics?.run(async () => {
+      const [rows] = await this.client.execute(`SELECT o.is_test,o.template_id,p.paid_at
+        FROM orders o JOIN payment_intents p ON p.order_id=o.id JOIN payment_receipts r ON r.order_id=o.id
+        WHERE o.id=? AND o.status='paid' AND (${verifiedReceiptSql}) LIMIT 1`, [result.orderId]);
+      const receipt = rows[0];
+      const at = paidAtIso(receipt?.paid_at);
+      const sandbox = storedPaymentScope(receipt?.is_test);
+      if (at && sandbox !== null) await this.analytics.write(sandbox ? 'paid_sandbox' : 'paid_production',
+        result.orderId, sourceCard({ templateId: receipt.template_id }), { at });
+    });
+    return result;
   }
   async close() { await this.client.close(); }
 }

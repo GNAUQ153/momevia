@@ -16,6 +16,7 @@ export function authDestination(path) {
       ? { q: /^[^\u0000-\u001f]{0,160}$/, style: /^[\p{L}\p{M} \-]{1,60}$/u, free: /^1$/, photo: /^1$/, page: /^\d{1,6}$/ }
       : {};
   for (const [name, value] of url.searchParams) {
+    if (name === 'mode' && value === 'trial' && /^\/create\/(sunny-wishes|confetti)$/.test(url.pathname) && url.search === '?mode=trial') continue;
     if (!Object.hasOwn(keys, name) || !keys[name].test(value) || url.searchParams.getAll(name).length !== 1) return null;
   }
   if (url.hash && (url.pathname !== '/' || !/^#[a-z][a-z0-9-]{0,59}$/i.test(url.hash))) return null;

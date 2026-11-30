@@ -20,7 +20,7 @@ for (const name of ['assets', 'css', 'js', 'favicon.svg']) {
   });
 }
 fs.copyFileSync(builtIndex, path.join(output, 'index.html'));
-for (const name of ['.htaccess', 'api-relay.php']) {
+for (const name of ['.htaccess', 'api-relay.php', 'request-headers.php']) {
   fs.copyFileSync(path.join(root, 'deploy/hostinger', name), path.join(output, name));
 }
 console.log('Đã tạo dist/hostinger-public từ mã nguồn và cấu hình Hostinger có quản lý phiên bản.');

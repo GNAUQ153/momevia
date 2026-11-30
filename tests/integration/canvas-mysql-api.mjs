@@ -299,7 +299,10 @@ try{
         await page.addInitScript(()=>{globalThis.__canvasCsp=[];globalThis.document.addEventListener('securitypolicyviolation',e=>globalThis.__canvasCsp.push(e.violatedDirective));});
         await page.goto(`${base}/g/${blankGift.slug}`);await page.locator('.gift-runtime-envelope').waitFor();
         await page.locator('.gift-runtime-envelope').focus();await page.keyboard.press('Enter');await page.getByRole('button',{name:'Đọc lời nhắn',exact:true}).click();
+        await page.locator('.reply-step-launch').click();
         await page.getByLabel('Lời đáp',{exact:true}).fill('Lời đáp MySQL bằng trình duyệt');await page.getByRole('button',{name:'Gửi lời đáp',exact:true}).click();
+        await page.waitForFunction(() => globalThis.document.querySelector('dialog.reply-compose textarea')?.value === '');
+        await page.locator('dialog.reply-compose > header button').click();
         await page.locator('.gift-runtime-replies').getByText('Lời đáp MySQL bằng trình duyệt').waitFor();
         assert.equal((await json(`/api/gifts/gifts/${blankGift.slug}/replies`)).replies.length,2);
         for(const width of [320,375,390,768,1024,1440]){

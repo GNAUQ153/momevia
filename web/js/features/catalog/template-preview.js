@@ -1,4 +1,4 @@
-import { RESTYLE_PAIRS } from '../../shared/canvas/restyle-pairs.js';
+import { supportsGuestTrial } from '../../shared/guest-trial.js';
 import {ensureFullStyles} from '../../core/client-styles.js';
 import { attr, message, onLocaleChange, setAttr, text, t } from '../../core/i18n.js';
 import { isSystemTemplate } from '../../shared/template-copy.js';
@@ -20,10 +20,13 @@ export function templatePreviewDialog(template) {
 }
 
 export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = false, getTemplate = () => template }) {
-  if (RESTYLE_PAIRS[template.id]) {
-    const button=document.createElement('button');button.className='btn btn--outline';button.textContent=t('restyle.trial');
-    host.querySelector('.detail-start-actions')?.append(button);
-    button.addEventListener('click',async()=>{const [{openTemplateTrial}]=await Promise.all([import('./template-trial.js'),ensureFullStyles()]);await openTemplateTrial({templateId:template.id,request:(url,body)=>body?api.post(url,body):api.get(url),navigate:path=>{location.href=path;}});});
+  if (supportsGuestTrial(template)) {
+    const link = document.createElement('a');
+    link.className = 'btn btn--outline';
+    link.href = `/create/${encodeURIComponent(template.id)}?mode=trial`;
+    link.dataset.link = '';
+    link.textContent = t('trial.edit');
+    host.querySelector('.detail-start-actions')?.append(link);
   }
   const dialog = host.querySelector('.template-preview-dialog');
   const close = dialog.querySelector('[data-template-close]');

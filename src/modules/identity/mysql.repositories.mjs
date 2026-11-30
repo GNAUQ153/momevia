@@ -1,5 +1,6 @@
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { localizedError } from '../../shared/http.mjs';
+import { validateRoleChange, requireRemainingAdmin } from './roles.service.mjs';
 import { signSession, verifySession } from '../../shared/security.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
 import { mysqlDate, mysqlTimestampToIso as fromMysqlDate } from '../../infrastructure/mysql/datetime.mjs';
@@ -171,11 +172,35 @@ export class MySqlRoleService {
   }
   async list(actorId) { await this.requireAdmin(actorId); return this.users.all(); }
   async change(actorId, userId, role) {
+    return this.users.client.withTransaction(async tx => {
+      const [guard] = await tx.execute('SELECT id FROM identity_role_guard WHERE id=1 FOR UPDATE');
+      if (!guard.length) throw new Error('Missing identity role guard');
+      const [actors] = await tx.execute('SELECT role FROM users WHERE id=? FOR UPDATE', [actorId]);
+      if (actors[0]?.role !== 'admin') throw localizedError(403, 'errors.auth.adminRole');
+      validateRoleChange(userId, role);
+      const [targets] = await tx.execute('SELECT * FROM users WHERE id=? FOR UPDATE', [userId]);
+      const user = userFromRow(targets[0]);
+      if (!user) throw localizedError(404, 'errors.auth.noAccount');
+      if (user.role === role) return user;
+      if (user.role === 'admin') {
+        const [others] = await tx.execute("SELECT id FROM users WHERE role='admin' AND id<>? LIMIT 1", [userId]);
+        requireRemainingAdmin(user.role, role, others.length > 0);
+      }
+      await tx.execute("UPDATE users SET role=?, legacy_payload=JSON_SET(legacy_payload, '$.role', ?) WHERE id=?", [role, role, userId]);
+      await tx.execute(`INSERT INTO identity_role_audit(actor_id,target_id,from_role,to_role,changed_at)
+        VALUES (?,?,?,?,UTC_TIMESTAMP(3))`, [actorId, userId, user.role, role]);
+      return { ...user, role };
+    });
+  }
+  async history(actorId) {
     await this.requireAdmin(actorId);
-    if (typeof userId !== 'string' || !userId || userId.length > 100 || !['sender','creator','admin'].includes(role))
-      throw localizedError(400, 'errors.auth.invalidRole');
-    const user = await this.users.get(userId);
-    if (!user) throw localizedError(404, 'errors.auth.noAccount');
-    return user.role === role ? user : this.users.update(userId, { role });
+    const [rows] = await this.users.client.execute(`SELECT actor_id AS actorId,target_id AS userId,
+      from_role AS fromRole,to_role AS toRole,changed_at AS at FROM identity_role_audit
+      WHERE changed_at > UTC_TIMESTAMP(3) - INTERVAL 90 DAY
+      AND EXISTS (SELECT 1 FROM users WHERE id=? AND role='admin') ORDER BY changed_at DESC,id DESC`, [actorId]);
+    return rows.map(row => ({ ...row, at: fromMysqlDate(row.at) }));
+  }
+  async pruneHistory() {
+    await this.users.client.execute('DELETE FROM identity_role_audit WHERE changed_at <= UTC_TIMESTAMP(3) - INTERVAL 90 DAY');
   }
 }

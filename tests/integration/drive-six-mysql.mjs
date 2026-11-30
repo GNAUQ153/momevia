@@ -1,8 +1,9 @@
 import fs from'node:fs';import path from'node:path';import assert from'node:assert/strict';import{fileURLToPath}from'node:url';import{execFile}from'node:child_process';import{promisify}from'node:util';
 import{startSfxFixture}from'./sfx-fixture.mjs';import{CanvasLibraryService}from'../../src/modules/designs/library.service.mjs';import{builtinLibraryItems}from'../../src/modules/designs/library.seed.mjs';
 import{buildDriveLibraryRollout,planDriveLibraryRollout,applyDriveLibraryRollout,driveFingerprint,DRIVE_LIBRARY_KEYS,PAPER_LIBRARY_KEYS}from'../../src/modules/designs/drive-library-rollout.mjs';
-import{ORIGINAL_IDS}from'../../web/js/shared/canvas/originals-data.js';
+import{addedSystemTemplates}from'../../src/modules/catalog/seed.mjs';
 import{signatureElementIds}from'../../web/js/shared/canvas/signature/registry.js';
+import{usesPreviousStationery}from'../../src/modules/designs/stationery-upgrade.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const reviewedPath=process.argv.find(a=>a.startsWith('--reviewed='))?.slice(11);if(!reviewedPath)throw new Error('Pass --reviewed=<immutable reviewed library export>');
 const reviewed=JSON.parse(fs.readFileSync(path.resolve(reviewedPath),'utf8'));
@@ -28,11 +29,18 @@ try{
  await library.put(admin,old.kind,old.id,{expectedRevision:old.revision,definition:{...old.definition,title:{vi:'Bản Admin QA giữ nguyên',en:'Preserved Admin QA edition'}}});
  const beforeBootstrap=await library.rows();
  await library.ready();const afterBootstrap=await library.rows();
- for(const before of beforeBootstrap)assert.equal(driveFingerprint(afterBootstrap.find(r=>r.kind===before.kind&&r.id===before.id)),driveFingerprint(before),'Bootstrap changed existing '+before.kind+':'+before.id);
- const collectionRows=builtinLibraryItems().filter(r=>r.kind==='template'&&ORIGINAL_IDS.includes(r.id)||r.kind==='element'&&signatureElementIds.includes(r.id));
+ const builtins=builtinLibraryItems();
+ for(const before of beforeBootstrap){
+  const expected=usesPreviousStationery(before)?{...before,revision:before.revision+1,definition:builtins.find(r=>r.kind===before.kind&&r.id===before.id).definition}:before;
+  assert.equal(driveFingerprint(afterBootstrap.find(r=>r.kind===before.kind&&r.id===before.id)),driveFingerprint(expected),'Unreviewed bootstrap change to '+before.kind+':'+before.id);
+ }
+ const catalogIds=new Set(addedSystemTemplates.map(t=>t.id));
+ const collectionRows=builtins.filter(r=>r.kind==='template'&&catalogIds.has(r.id)
+  ||r.kind==='element'&&(signatureElementIds.includes(r.id)||DRIVE_LIBRARY_KEYS.includes('element:'+r.id)||r.id==='popup-card')
+  ||['effect','animation'].includes(r.kind)&&['T07','T08','cotton-paper-v2','paper-shadow-v2','photo-arrive-v3','porch-sun-v1'].includes(r.id));
  const missingCollections=collectionRows.filter(r=>!beforeBootstrap.some(before=>r.kind===before.kind&&r.id===before.id));
  const appended=afterBootstrap.filter(r=>!beforeBootstrap.some(before=>r.kind===before.kind&&r.id===before.id));
- assert.deepEqual(appended.map(r=>r.kind+':'+r.id).sort(),missingCollections.map(r=>r.kind+':'+r.id).sort(),'Only main append-only Originals/Signature bootstrap is allowed');
+ assert.deepEqual(appended.map(r=>r.kind+':'+r.id).sort(),missingCollections.map(r=>r.kind+':'+r.id).sort(),'Only reviewed system collections are backfilled at startup');
  const outside=afterBootstrap.filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint);
  await library.ready();assert.deepEqual((await library.rows()).filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint),outside);completed.push('main append-only collections bootstrap retains every existing/Admin row exactly and is idempotent');
  // Exercise a row whose definition actually changes in this reviewed rollout.
@@ -43,7 +51,8 @@ try{
  const refused=await applyDriveLibraryRollout(library,admin,bundle);assert.deepEqual(refused.applied,[]);
  // Reset only this intentionally simulated QA revision before exercising the approved baseline.
  await conn.execute('UPDATE canvas_library_items SET revision=revision-1 WHERE kind=? AND id=?',[changed.before.kind,changed.before.id]);completed.push('concurrent revision mismatch blocks the entire scoped update before any write');
- const applied=await applyDriveLibraryRollout(library,admin,bundle);assert(applied.canApply);assert.equal(applied.applied.length,scopeKeys.length);
+ const pending=planDriveLibraryRollout(await library.rows(),bundle).actions.filter(a=>a.status==='ready').map(a=>a.key);
+ const applied=await applyDriveLibraryRollout(library,admin,bundle);assert(applied.canApply);assert.deepEqual(applied.applied,pending);
  assert.deepEqual((await library.rows()).filter(r=>!scopeKeys.includes(r.kind+':'+r.id)).map(driveFingerprint),outside);
  const again=await applyDriveLibraryRollout(library,admin,bundle);assert(again.canApply);assert.deepEqual(again.applied,[]);
  const row=(await library.rows()).find(r=>r.kind==='template'&&r.id==='garden-tea');await assert.rejects(library.put(admin,row.kind,row.id,{expectedRevision:row.revision-1,definition:row.definition}),{code:'LIBRARY_REVISION_CONFLICT'});

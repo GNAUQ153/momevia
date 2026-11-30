@@ -283,6 +283,7 @@ export async function runCreatorJourney(base) {
     await receiver.locator('.gift-runtime-stage').getByText(greeting, { exact: true }).waitFor();
     await receiver.getByText('Chỉ người gửi quà đọc được lời đáp.').waitFor();
     await capture(receiver, 'recipient-390');
+    await receiver.locator('.reply-step-launch').click();
     await receiver.getByLabel('Lời đáp', { exact: true }).fill('Cảm ơn Linh vì tấm ảnh!');
     let originalIntent;
     await receiver.route(`**/api${recipientEndpoint}/replies?*`, async route => {
@@ -297,11 +298,13 @@ export async function runCreatorJourney(base) {
     await receiver.reload();
     await receiver.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
     await receiver.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();
+    await receiver.locator('.reply-step-launch').click();
     await receiver.getByLabel('Lời đáp', { exact: true }).fill('Cảm ơn Linh vì tấm ảnh!');
     const retryReply = receiver.waitForRequest(request => request.method() === 'POST' && request.url().includes('/replies'));
     await receiver.getByRole('button', { name: 'Gửi lời đáp' }).click();
     assert.equal((await retryReply).postDataJSON().intentId, originalIntent);
     await receiver.getByText('Đã gửi lời đáp.').waitFor();
+    await receiver.locator('dialog.reply-compose > header button').click();
     await guest.call(recipientEndpoint + '/replies' + inviteQuery, undefined, 403);
     const before = (await guest.call(recipientEndpoint + inviteQuery)).gift;
     assert.equal(before.recipientName, 'Mai');

@@ -88,8 +88,10 @@ export class MySqlDesignsRepository {
         return { design: designFromRow(rows[0]), replayed: true };
       }
       if (precondition) {
-        const source = await lockedDesign(tx, ownerId, precondition.id);
-        sameRevision(source, precondition.expectedRevision, precondition.expectedDocumentHash);
+        if (precondition.id) {
+          const source = await lockedDesign(tx, ownerId, precondition.id);
+          sameRevision(source, precondition.expectedRevision, precondition.expectedDocumentHash);
+        }
         for (const item of precondition.templates || []) {
           const [rows] = await tx.execute('SELECT price_vnd,status,creator_id FROM templates WHERE id=? FOR SHARE',[item.id]);
           if(rows.length!==1 || rows[0].status!=='published' || Number(rows[0].price_vnd)!==item.price || rows[0].creator_id!==null) throw canvasError(409,'RESTYLE_TARGET_CHANGED','Quyền hoặc giá mẫu đã đổi. Xem lại trước khi tạo bản mới.');

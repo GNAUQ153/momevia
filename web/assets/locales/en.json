@@ -2866,6 +2866,7 @@
   "journey.payments": "Verified payment orders",
   "journey.ratios": "Numerator / denominator and rate",
   "trial.edit": "Try editing this card",
+  "trial.explore": "Try editing {template}",
   "trial.scope": "Enter the recipient, sender and message. After signing in, you can add photos in the editor.",
   "trial.login": "Sign in to save this draft",
   "trial.save": "Save to this account",

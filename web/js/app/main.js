@@ -43,7 +43,8 @@ import { mountHeroEnvelope } from '../features/marketing/hero-envelope.js';
 import { mountExploreMenu } from '../ui/explore-nav.js';
 import { mountFeaturedCarousel } from '../features/marketing/featured-carousel.js';
 import { mountTemplatePreview } from "../features/catalog/template-preview.js";
-import { createCatalogViews } from "../pages/catalog.js";
+import { createCatalogViews, mountExploreGuestTrial } from "../pages/catalog.js";
+import { guestTrialTemplates } from "../shared/guest-trial.js";
 import { pricingPage } from '../pages/pricing.js';
 import { paymentMethodText, paymentReceipt, paymentStatusPanel } from "../pages/payment-status.js";
 import { refundBuyerPanel, refundAdminPanel } from "../pages/refund-review.js";
@@ -480,6 +481,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     else if (route === "explore") {
       readCatalogUrl();
       showPage(explore({ catalogFailed }));
+      void mountExploreGuestTrial(main, api);
       const scrollPosition = history.state?.catalogScrollY;
       if (Number.isFinite(scrollPosition)) window.scrollTo({ top: scrollPosition, behavior: 'instant' });
     }
@@ -499,7 +501,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     ) {
       const search = new URLSearchParams(location.search);
       const mode = search.get("mode");
-      const trial = route === "create" && ['sunny-wishes', 'confetti'].includes(id)
+      const trial = route === "create" && guestTrialTemplates.includes(id)
         && !search.has('version') && (mode === 'trial' || (!state.user && (!mode || mode === 'quick')));
       if (trial) {
         const { mountGuestTrialPage } = await import('../features/catalog/guest-trial-page.js');

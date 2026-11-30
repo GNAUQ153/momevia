@@ -2855,6 +2855,7 @@
   "journey.payments": "Đơn thanh toán đã xác minh",
   "journey.ratios": "Tử số / mẫu số và tỷ lệ",
   "trial.edit": "Chỉnh thử nội dung thiệp",
+  "trial.explore": "Chỉnh thử mẫu {template}",
   "trial.scope": "Nhập tên người nhận, tên người gửi và lời nhắn. Sau khi đăng nhập, bạn có thể thêm ảnh trong trình thiết kế.",
   "trial.login": "Đăng nhập để lưu bản nháp",
   "trial.save": "Lưu vào tài khoản này",

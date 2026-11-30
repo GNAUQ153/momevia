@@ -582,7 +582,7 @@ try {
     }), error => error === rollback);
     assert.deepEqual(await readIntegrityCounts(db), baseline);
   });
-  await check('Auth V5.2B: migration 020, legacy session preservation and exact schema metadata', async () => {
+  await check('Auth V5.2B: migration 020 through latest, legacy session preservation and exact schema metadata', async () => {
     const secret = 'isolated-auth-session-fixture-secret';
     const users = new MySqlUsersRepository(db);
     const user = await users.get(owner);
@@ -591,6 +591,8 @@ try {
     await admin.query(await fs.readFile(new URL('../../database/migrations/020_session_inventory.sql', import.meta.url), 'utf8'));
     const repository = await auditRepository();
     assert.deepEqual(repository.issues, []);
+    for (const migration of repository.migrations.filter(row => row.version > '020_session_inventory'))
+      await admin.query(await fs.readFile(new URL(`../../database/migrations/${migration.version}.sql`, import.meta.url), 'utf8'));
     const schema = assessSchema(repository.migrations, await readSchemaMetadata(db), { requireLatest: true });
     assert.equal(schema.status, 'latest');
     assert.equal((await auditAuthSchema(db, schema)).status, 'ok');

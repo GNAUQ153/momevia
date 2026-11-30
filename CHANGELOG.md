@@ -1,3 +1,7 @@
+## Unreleased - Ki?m th? n?ng c?p MySQL (2026-11-30)
+
+- B? ki?m th? MySQL ?p d?ng c?c migration m?i sau b??c n?ng c?p phi?n ??ng nh?p, r?i ki?m tra ??y ?? schema hi?n t?i v? vi?c gi? nguy?n phi?n c?.
+
 ## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
 
 - `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.

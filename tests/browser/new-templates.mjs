@@ -105,14 +105,15 @@ export async function runNewTemplates(base) {
     assert.equal(await currentGreeting.textContent(),lastPart,'Changing locale retains the current reading part');
     await readLongGreeting();
     await stage.getByRole('button', { name: 'Gửi một lời hồi đáp' }).click();
-    await stage.getByLabel('Reply', { exact: true }).fill('Lời đáp đang nhập ở trang quà.');
-    const replyInput = await stage.locator('textarea').elementHandle();
+    await page.locator('.reply-step-launch').click();
+    await page.getByLabel('Reply', { exact: true }).fill('Lời đáp đang nhập ở trang quà.');
+    const replyInput = await page.locator('dialog.reply-compose textarea').elementHandle();
     await capture('locale-recipient-en-390.png');
     await playerLocale.selectOption('vi');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'vi');
-    await stage.getByLabel('Lời đáp', { exact: true }).waitFor();
-    assert.equal(await stage.locator('textarea').evaluate((node, previous) => node === previous, replyInput), true);
-    assert.equal(await stage.locator('textarea').inputValue(), 'Lời đáp đang nhập ở trang quà.');
+    await page.getByLabel('Lời đáp', { exact: true }).waitFor();
+    assert.equal(await page.locator('dialog.reply-compose textarea').evaluate((node, previous) => node === previous, replyInput), true);
+    assert.equal(await page.locator('dialog.reply-compose textarea').inputValue(), 'Lời đáp đang nhập ở trang quà.');
     await preferences.close();
     console.log('PASS Browser locale: 390 px editor keeps input, caret, undo and Fabric canvas; gift keeps scene, author text and in-progress reply.');
 

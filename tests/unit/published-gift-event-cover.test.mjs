@@ -191,7 +191,7 @@ test('paginated Studio keeps owner event details, correction, cover download and
   const item = { ...service.ownerView(gift), ...giftOwnerLinks(config.baseUrl, gift) };
   const html = views.studioGifts({ items: [item] });
   assert.ok(html.includes(`data-gift-id="${gift.id}"`));
-  assert.match(html, /V??n h?ng/);
+  assert.ok(html.includes(item.invitation.venue));
   assert.match(html, /data-action="correct-event"/);
   assert.match(html, /data-action="download-cover"/);
   assert.doesNotMatch(views.studioGifts({ items: [{ ...item, canCorrectEvent: false }] }), /data-action="correct-event"/);
@@ -215,13 +215,13 @@ test('Studio correction action opens the form and renders after a successful sav
   }));
   await dispatch('correct-event', { dataset: { id: gift.slug }, isConnected: true });
   const form = modal.querySelector('form');
-  form.elements.venue.value = 'H?i tr??ng B';
+  form.elements.venue.value = 'New hall';
   form.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
   form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(calls[0], `/gifts/gifts/mine/${gift.slug}/event`);
   assert.equal(calls[1][0], calls[0]);
-  assert.equal(calls[1][1].venue, 'H?i tr??ng B');
+  assert.equal(calls[1][1].venue, 'New hall');
   assert.equal(renders, 1);
 });

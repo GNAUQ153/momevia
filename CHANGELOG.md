@@ -1,6 +1,7 @@
-## Unreleased - Ki?m th? n?ng c?p MySQL (2026-11-30)
+## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
 
-- B? ki?m th? MySQL ?p d?ng c?c migration m?i sau b??c n?ng c?p phi?n ??ng nh?p, r?i ki?m tra ??y ?? schema hi?n t?i v? vi?c gi? nguy?n phi?n c?.
+- Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.
+- Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu.
 
 ## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
 

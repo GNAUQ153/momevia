@@ -169,8 +169,11 @@ async function checkRecipientDependencies(browser, base, canvasGift, legacyGift,
     await page.getByText('Đang tải lời hồi đáp…').waitFor();
     releaseLegacyReplies.resolve();
     await page.locator('#reply-list .no-replies').waitFor();
+    await page.locator('.reply-step-launch').click();
     await page.locator('#reply-form textarea').fill('Lời hồi đáp quà legacy.');
     await page.locator('#reply-form button[type="submit"]').click();
+    await page.waitForFunction(() => globalThis.document.querySelector('#reply-form textarea').value === '');
+    await page.locator('dialog.reply-compose > header button').click();
     await page.locator('#reply-list').getByText('Lời hồi đáp quà legacy.', { exact: true }).waitFor();
     await page.goto(base + `/g/${expiredSlug}`);
     await page.getByText('Món quà đã hết thời gian hoạt động.').waitFor();
@@ -434,8 +437,10 @@ export async function runCanvasBrowser(base, expiredSlug) {
     const publicStart = Date.now(); await publicPage.goto(`${base}/g/${slug}`); await publicPage.locator('.gift-runtime-stage').waitFor(); metrics.publicReadableMs = Date.now() - publicStart;
     assert(!modules.some(url => /canvas-editor|pages\/designer/.test(url)), 'recipient loads no editor');
     assert.equal((await publicPage.request.get(`${base}/api/auth/me`).then(r => r.json())).user, null);
+    await publicPage.locator('.reply-step-launch').click();
     await publicPage.locator('textarea[name="message"]').fill('Cảm ơn người gửi!'); await publicPage.locator('button[type="submit"]').click();
     await publicPage.getByText('Đã gửi lời đáp.', { exact: true }).waitFor();
+    await publicPage.locator('dialog.reply-compose > header button').click();
     assert.equal((await publicPage.request.get(`${base}/api/gifts/gifts/${slug}/replies`).then(r => r.json())).replies.length, 1);
     if (artifacts) await publicPage.screenshot({ path: path.join(artifacts, 'canvas-recipient-390.png'), fullPage: true });
     await recipient.close(); completed.push('anonymous recipient/reply, no editor module');

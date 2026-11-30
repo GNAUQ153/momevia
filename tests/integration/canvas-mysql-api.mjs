@@ -64,7 +64,7 @@ async function request(route,{method='GET',cookie,body,bytes,headers={}}={}) {
   const dataBytes=Buffer.from(await res.arrayBuffer());let data=null;try{data=JSON.parse(dataBytes);}catch{/* binary or HTML */}
   return {status:res.status,headers:res.headers,data,bytes:dataBytes};
 }
-async function json(route,options={},expected=200){const r=await request(route,options);assert.equal(r.status,expected,`${route}: ${JSON.stringify(r.data)}`);return r.data;}
+async function json(route,options={},expected=200){const r=await request(route,options);assert.equal(r.status,expected,`Unexpected HTTP status for ${route.split('/')[2]}`);return r.data;}
 async function post(route,cookie,body,expected=200){return json(route,{method:'POST',cookie,body},expected);}
 async function check(label,fn){await fn();count++;console.log(`PASS ${label}`);}
 let cookie,otherCookie,owner,blank,blankGift,paidA,paidB,payment,contexts=[],contextRequests=[];
@@ -350,6 +350,10 @@ try{
   if (process.argv.includes('--browser')) await check('Creator birthday template V1/V2, real UI and MySQL', async () => {
     const { runCreatorJourney } = await import('../browser/creator-journey.mjs');
     restoreGift = await runCreatorJourney(base);
+  });
+  if (restoreGift) await check('Guest Explore through login and a lost save response adds exactly one owner draft', async () => {
+    const { runExploreGuestTrial } = await import('../browser/guest-trial.mjs');
+    await runExploreGuestTrial(base, restoreGift.trialActors);
   });
   await check('C27 writer disabled keeps reader/media; C22 TTL guards public/reply/assets',async()=>{
     app.modules.designs.flags.edit=false;app.modules.designs.flags.publish=false;

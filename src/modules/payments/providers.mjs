@@ -3,6 +3,8 @@ import { localizedError } from '../../shared/http.mjs';
 import { paymentReference, providerInteger } from './settlement-evidence.mjs';
 
 const hmac = (key, content) => createHmac('sha256', key).update(content).digest('hex');
+// The provider may have received a create request despite the missing response.
+export class PaymentLinkOutcomeUnknown extends Error {}
 function equalHex(a, b) {
   if (typeof a !== 'string' || !/^[a-f0-9]{64}$/i.test(a)) return false;
   const left = Buffer.from(a, 'hex');
@@ -61,9 +63,16 @@ export function createPayOsProvider(env = process.env) {
   }
   return {
     async create({ code, amount, description, returnUrl, cancelUrl }) {
-      const result = await (await instance()).paymentRequests.create({
-        orderCode: Number(code), amount, description, returnUrl, cancelUrl,
-      });
+      const client = await instance();
+      let result;
+      try {
+        result = await client.paymentRequests.create({ orderCode: Number(code), amount, description, returnUrl, cancelUrl });
+      } catch (error) {
+        const { ConnectionError, ConnectionTimeoutError } = await import('@payos/node');
+        if (error instanceof ConnectionError || error instanceof ConnectionTimeoutError)
+          throw new PaymentLinkOutcomeUnknown();
+        throw error;
+      }
       if (!result?.checkoutUrl || !result?.paymentLinkId) throw new Error('payOS không trả đường dẫn thanh toán hợp lệ.');
       const url = new URL(result.checkoutUrl);
       if (url.protocol !== 'https:' || url.hostname !== 'pay.payos.vn') throw new Error('payOS checkout URL không hợp lệ.');
@@ -102,12 +111,19 @@ export function createMomoProvider(env = process.env, http = fetch) {
       const raw = `accessKey=${accessKey}&amount=${amount}&extraData=&ipnUrl=${ipnUrl}` +
         `&orderId=${code}&orderInfo=${description}&partnerCode=${partnerCode}` +
         `&redirectUrl=${returnUrl}&requestId=${requestId}&requestType=captureWallet`;
-      const response = await http(endpoint, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...data, signature: hmac(secretKey, raw) }),
-        signal: AbortSignal.timeout(30_000),
-      });
-      const result = await response.json();
+      let response, result;
+      try {
+        response = await http(endpoint, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...data, signature: hmac(secretKey, raw) }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        result = await response.json();
+      } catch (error) {
+        if (error instanceof TypeError || ['AbortError', 'TimeoutError'].includes(error.name))
+          throw new PaymentLinkOutcomeUnknown();
+        throw localizedError(502, 'errors.payment.momoCreate');
+      }
       if (!response.ok || result.resultCode !== 0 || !result.payUrl) throw localizedError(502, 'errors.payment.momoCreate');
       const url = new URL(result.payUrl);
       if (url.protocol !== 'https:' || !/(^|\.)momo\.vn$/.test(url.hostname)) throw new Error('MoMo URL không hợp lệ.');

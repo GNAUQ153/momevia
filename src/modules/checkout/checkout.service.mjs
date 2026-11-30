@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { HttpError, localizedError } from '../../shared/http.mjs';
+import { localizedError } from '../../shared/http.mjs';
+import { isPaidTemplatePrice } from '../../../web/js/shared/template-price.js';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { demoPurchaseAllowed } from './demo-policy.mjs';
 import { summarizePublications } from './publication-usage.mjs';
@@ -13,7 +14,7 @@ export class CheckoutService {
   }
   async studioReceipts(user, query) {
     if (this.repository.studioReceipts) return this.repository.studioReceipts(user.sub, query);
-    const paid = (await this.orders(user)).filter(order => order.status === 'paid')
+    const paid = (await this.orders(user)).filter(order => ['paid', 'refunded'].includes(order.status))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id.localeCompare(a.id));
     const result = pageStudioItems(paid, query, order => order.templateTitle);
     return { ...result, items: result.items.map(({ id, templateTitle, grossAmount }) => ({ id, templateTitle, grossAmount })) };
@@ -23,8 +24,7 @@ export class CheckoutService {
       throw localizedError(503, 'errors.payment.method');
     const template = await this.catalog.getTemplate(templateId);
     if (template.price === 0) return { free: true, templateId, status: 'free' };
-    if (!Number.isSafeInteger(template.price) || template.price < 0 || template.price > 500000)
-      throw new HttpError(400, 'Giá mẫu không hợp lệ.');
+    if (!isPaidTemplatePrice(template.price)) throw localizedError(400, 'errors.payment.priceRange');
     // Only local-demo purchases. Never accept a client-supplied paid status or grant real revenue.
     if (this.repository.purchaseDemo) return this.repository.purchaseDemo({
       userId: user.sub, templateId, templateTitle: template.title, grossAmount: template.price,

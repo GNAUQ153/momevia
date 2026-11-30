@@ -7,13 +7,14 @@ import { canvasError } from './errors.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { designView } from './design-views.mjs';
 import { hash } from './document-hash.mjs';
+import { creditRecipientAllowed } from '../checkout/publication-credit.mjs';
 
 const preflightCopy = (path, code, messageKey, messageParams) => ({
   path, code, message: serverText('vi', messageKey, messageParams), messageKey, messageParams,
 });
 
 // Callback đọc dữ liệu có thể đến từ transaction xuất bản, không tự mở repository mới.
-export async function checkPublication(design, { getAsset, hasLicense, getTemplate, assetExists, config, profile }) {
+export async function checkPublication(design, { getAsset, hasLicense, getCreditAuthority, getTemplate, assetExists, config, profile }) {
   if (design.provenance?.purpose === 'creator') throw canvasError(403, 'CREATOR_DRAFT', 'Gửi bản mẫu qua Creator Studio để Admin duyệt.');
   const blockers = []; let authorization = { status: 'allowed', reasonCodes: [] }; let template = null;
   const { document, reviewTemplateDefaults } = designView(design);
@@ -62,7 +63,14 @@ export async function checkPublication(design, { getAsset, hasLicense, getTempla
         : await getTemplate(design.source.templateId);
       if (template?.price > 0 && profile.mode && profile.checkoutMode && profile.mode !== profile.checkoutMode) throw canvasError(503, 'CHECKOUT_PROFILE_UNSUPPORTED', 'Quyền mẫu trả phí cần Checkout cùng profile dữ liệu.');
       if (!template || template.status === 'rejected') authorization = { status: 'denied', reasonCodes: ['TEMPLATE_UNAVAILABLE'] };
-      else if (template.price > 0 && !await hasLicense(design.ownerId, design.source.templateId)) authorization = { status: 'needs_template_license', reasonCodes: ['TEMPLATE_LICENSE_REQUIRED'] };
+      else if (template.price > 0) {
+        const authority = getCreditAuthority ? await getCreditAuthority(design.ownerId, design.source.templateId) : null;
+        const licensed = authority ? authority.allowed : await hasLicense(design.ownerId, design.source.templateId);
+        if (!licensed) authorization = { status: 'needs_template_license', reasonCodes: ['TEMPLATE_LICENSE_REQUIRED'] };
+        if (authority && !authority.legacyUnlimited && !creditRecipientAllowed(design.source.templateId,
+          document.invitation, document.personalization?.mode, document.personalization?.names?.length))
+          blockers.push(preflightCopy('personalization', 'CREDIT_PRIMARY_RECIPIENT', 'errors.payment.primaryRecipient'));
+      }
     } catch (error) {
       if (error.status === 404) authorization = { status: 'denied', reasonCodes: ['TEMPLATE_UNAVAILABLE'] };
       else throw Object.assign(canvasError(503, 'AUTHORIZATION_UNAVAILABLE', 'Không kiểm tra được quyền mẫu. Thử lại sau.', [{ path: 'authorization', status: 'unavailable' }]), { authorization: { status: 'unavailable', reasonCodes: [error.code || 'AUTHORIZATION_UNAVAILABLE'] } });

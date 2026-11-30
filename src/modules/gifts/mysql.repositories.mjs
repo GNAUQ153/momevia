@@ -4,7 +4,7 @@ import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../infrastructure/mysql/datetime.mjs';
 import { requireGiftPermission } from './access.mjs';
 import { checkReplyReplay } from './replies.mjs';
-import { readPublicationAuthority, consumePublicationCredit } from '../checkout/publication-credit.mjs';
+import { readPublicationAuthority, consumePublicationCredit, creditRecipientAllowed } from '../checkout/publication-credit.mjs';
 
 function asGift(row) {
   if (!row) return null;
@@ -89,6 +89,8 @@ export class MySqlGiftsRepository {
       const authority = Number(templates[0].price_vnd) > 0
         ? await readPublicationAuthority(tx, gift.userId, gift.templateId, { lock: true }) : null;
       if (authority && !authority.allowed) throw localizedError(402, 'errors.gift.licenseRequired');
+      if (authority?.creditId && !creditRecipientAllowed(gift.templateId, false, gift.recipientMode, gift.recipients?.length))
+        throw localizedError(422, 'errors.payment.primaryRecipient');
       await persist(tx);
       if (authority) await consumePublicationCredit(tx, authority, gift.id);
       return gift;

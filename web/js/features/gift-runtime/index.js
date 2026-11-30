@@ -422,7 +422,7 @@ export function mountPlayer(
         actions.className = 'recipient-reply-actions';
         root.after(actions);
         mountReplyComposer(node.querySelector('form'), actions, {
-          signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy')?.textContent,
+          signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy'),
         });
         signal.addEventListener('abort', () => actions.remove(), { once: true });
       }

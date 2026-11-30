@@ -49,7 +49,12 @@ export function sendJson(res, status, data, headers = {}) {
 export function sendError(res, error) {
   if (res.headersSent) return res.end();
   const status = error instanceof HttpError || (error.name === 'CanvasValidationError' && error.status === 422) ? error.status : 500;
-  if (status === 500) console.error(error);
+  if (status === 500) {
+    // Driver errors may include SQL parameters, gift URLs and reply text.
+    const errno = error.errno;
+    const diagnostic = Number.isSafeInteger(errno) ? ` (errno ${errno})` : '';
+    console.error(`Momevia HTTP 500${diagnostic}`);
+  }
   sendJson(res, status, { error: status === 500 ? canonicalText('errors.server') : error.message,
     ...(status !== 500 && error.code ? { code: error.code, message: error.message, details: error.details || [] } : {}),
     ...(status === 500 ? { messageKey: 'errors.server' } : error.messageKey ? { messageKey: error.messageKey, messageParams: error.messageParams } : {}),

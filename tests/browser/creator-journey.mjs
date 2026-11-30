@@ -41,7 +41,7 @@ export async function runCreatorJourney(base) {
     const ask = (endpoint, data) => data === undefined ? context.request.get(`${base}/api${endpoint}`) : context.request.post(`${base}/api${endpoint}`, { data });
     const call = async (endpoint, data, status = 200) => {
       const res = await ask(endpoint, data);
-      assert.equal(res.status(), status, endpoint);
+      assert.equal(res.status(), status, `Unexpected HTTP status for ${endpoint.split('/')[1]}`);
       return res.json();
     };
     const register = name => call('/auth/register', {
@@ -257,6 +257,20 @@ export async function runCreatorJourney(base) {
     const recipientEndpoint = `/gifts/gifts/${slug}`;
     const inviteQuery = new URL(inviteUrl).search;
     assert.notEqual(url, inviteUrl);
+    const coverDownload = phone.waitForEvent('download');
+    await phone.getByRole('button', { name: 'Tải ảnh bìa PNG' }).click();
+    const coverFile = await coverDownload;
+    assert.equal(coverFile.suggestedFilename(), 'momevia-cover.png');
+    const coverPath = await coverFile.path();
+    const cover = await sharp(coverPath).metadata();
+    assert.equal(cover.format, 'png');
+    const { channels } = await sharp(coverPath).stats();
+    assert(cover.width > 0 && cover.height > 0 && channels.slice(0, 3).some(ch => ch.max > ch.min));
+    if (process.env.MOMEVIA_JOURNEY_EVIDENCE) {
+      await phone.getByRole('button', { name: 'Tải ảnh bìa PNG' }).screenshot({
+        path: path.join(process.env.MOMEVIA_JOURNEY_EVIDENCE, 'tai-anh-bia.png'),
+      });
+    }
     const regularShare = phone.locator('.share-option').filter({ has: phone.getByRole('heading', { name: 'Link thường' }) });
     const inviteShare = phone.locator('.share-option').filter({ has: phone.getByRole('heading', { name: 'Link mời riêng' }) });
     await regularShare.getByText('Mở được quà. Cần link mời để gửi lời đáp. Chỉ người gửi quà đọc được lời đáp.').waitFor();
@@ -450,16 +464,25 @@ export async function runCreatorJourney(base) {
     await sender.call(`/designs/designs/${senderId}/preflight`, { expectedRevision: senderDesign.revision });
     assert.deepEqual((await guest.call(recipientEndpoint + inviteQuery)).gift.documentSnapshot, before.documentSnapshot);
     assert.deepEqual(await (await guest.ask(`${recipientEndpoint}/assets/${uploaded.asset.id}${inviteQuery}`)).body(), originalPhoto);
+    await receiver.goto(base + giftPath(inviteUrl));
+    await receiver.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
+    await receiver.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();
+    await receiver.locator('.gift-runtime-stage').getByText(greeting, { exact: true }).waitFor();
     const { gift: restoreGift } = await sender.call('/gifts/gifts/from-design', {
       designId: senderId, expectedRevision: senderDesign.revision, expectedDocumentHash: senderDesign.documentHash,
-      idempotencyKey: randomUUID(), access: { open: 'invite', send: 'disabled', read: 'invite' },
+      idempotencyKey: randomUUID(), access: { open: 'invite', send: 'invite', read: 'sender' },
     }, 201);
     const restorePath = `/gifts/gifts/${restoreGift.slug}`;
     const restoreOwner = (await sender.call(`/gifts/gifts/mine/${restoreGift.slug}`)).gift;
     const restoreQuery = new URL(restoreOwner.inviteUrl).search;
     await denied.call(restorePath, undefined, 403);
     await denied.call(`${restorePath}/assets/${uploaded.asset.id}`, undefined, 403);
-    await guest.call(restorePath + '/replies' + restoreQuery, { message: 'Hồi đáp đã tắt' }, 403);
+    const disabledReplyUrl = new URL(newGift.inviteUrl);
+    await guest.call(`/gifts/gifts/${newGift.slug}/replies${disabledReplyUrl.search}`, { message: 'Hồi đáp đã tắt' }, 403);
+    const savedReply = 'Bản kiểm tra phục hồi';
+    await guest.call(restorePath + '/replies' + restoreQuery, { message: savedReply, intentId: randomUUID() }, 201);
+    await guest.call(restorePath + '/replies' + restoreQuery, undefined, 403);
+    const ownerCookie = (await phone.context().cookies(base)).map(item => `${item.name}=${item.value}`).join('; ');
 
     const revokeEndpoint = `/gifts/gifts/mine/${slug}/revoke`;
     await other.call(revokeEndpoint, {}, 404);
@@ -536,7 +559,10 @@ export async function runCreatorJourney(base) {
     await guest.call(recipientEndpoint + '/replies' + inviteQuery, { message: 'Không được ghi sau khi thu hồi' }, 410);
     assert.equal((await sender.call(`/gifts/gifts/mine/${slug}/replies`)).replies.length, 1);
     console.log('PASS Creator V1/V2 browser: role/ownership, fixed version, approved demo ACL, Sender photo, anonymous invite/reply, reports, concurrent review, withdrawal, revoke and offline-safe history.');
+    const trialActor = ({ user }) => ({ id: user.id, email: user.email });
     return { slug: restoreGift.slug, query: restoreQuery, assetId: uploaded.asset.id, greeting, originalPhoto, templateId: id,
-      templateVersionId: v1, legacy: { slug: activeLegacy.slug, photo: legacyPhoto } };
+      trialActors: { owner: trialActor(profiles[3]), other: trialActor(profiles[2]) },
+      templateVersionId: v1, ownerCookie, savedReply, disabledReplyPath: giftPath(newGift.inviteUrl),
+      legacy: { slug: activeLegacy.slug, photo: legacyPhoto } };
   } finally { await browser.close(); }
 }

@@ -1,4 +1,5 @@
 import { originalDefinition } from '../shared/canvas/originals-data.js';
+import { isPaidTemplatePrice, parseTemplatePrice } from '../shared/template-price.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { createCatalogActions } from './catalog-actions.js';
@@ -263,13 +264,20 @@ async function openCanvasCheckout(context) {
     `<div class="support-modal"><h2>${text("payment.checkout.license")}</h2><p role="status">${text("payment.checkout.methodsLoading")}</p></div>`,
   );
   try {
-    const { methods, demoPurchaseAvailable, repurchaseAvailable } = await api.get("/checkout/payments/methods");
-    if (generation !== renderGeneration || canvasCheckout !== context) return;
     const templateId = context.design.source.templateId;
+    const [{ methods, demoPurchaseAvailable, repurchaseAvailable, publicationCreditsQa }, { template }] = await Promise.all([
+      api.get("/checkout/payments/methods"), api.get(`/catalog/templates/${encodeURIComponent(templateId)}`),
+    ]);
+    if (generation !== renderGeneration || canvasCheckout !== context) return;
+    if (!isPaidTemplatePrice(template?.price)) {
+      openModal(`<div class="support-modal"><h2>${text('payment.checkout.license')}</h2><p>${text('errors.payment.priceRange')}</p></div>`);
+      return;
+    }
+    const creditTerms = publicationCreditsQa ? `<p>${text('payment.checkout.creditTerms')}</p>` : '';
     if (!methods.length) {
       openModal(
         demoPurchaseAvailable
-          ? `<div class="support-modal"><h2>${text("payment.checkout.demo")}</h2><p>${text("payment.checkout.demoHint")}</p><button class="btn btn--dark btn--wide" data-action="demo-buy" data-id="${e(templateId)}">${text("payment.checkout.demoButton")}</button></div>`
+          ? `<div class="support-modal"><h2>${text("payment.checkout.demo")}</h2><p>${text("payment.checkout.demoHint")}</p>${creditTerms}<button class="btn btn--dark btn--wide" data-action="demo-buy" data-id="${e(templateId)}">${text("payment.checkout.demoButton")}</button></div>`
           : `<div class="support-modal"><h2>${text("payment.checkout.noMethods")}</h2><p>${text("payment.checkout.noMethodsHint")}</p></div>`,
       );
       return;
@@ -277,11 +285,10 @@ async function openCanvasCheckout(context) {
     const previousOrderId = repurchaseAvailable
       ? (await api.get(`/checkout/payments/repurchase/${encodeURIComponent(templateId)}`)).previousOrderId : null;
     if (generation !== renderGeneration || canvasCheckout !== context) return;
-    const template = state.templates.find(item => item.id === templateId) || context.preflight.template;
     const title = template?.title ? templateValue(template, "title") : templateId;
-    const amount = { format: "currency", value: Number(context.preflight.template?.price || 0) };
+    const amount = { format: "currency", value: template.price };
     openModal(`<div class="support-modal"><h2>${previousOrderId ? text("payment.checkout.repurchase") : text("payment.checkout.purchase")}</h2><p>${text("payment.checkout.templatePrice", { title, amount })}</p>
-      <p>${previousOrderId ? text("payment.checkout.repurchaseHint") : text("payment.checkout.priceHint")}</p>
+      <p>${previousOrderId ? text("payment.checkout.repurchaseHint") : text("payment.checkout.priceHint")}</p>${creditTerms}
       ${methods.map((method) => `<button class="btn btn--outline btn--wide" data-action="start-payment" data-id="${e(templateId)}" data-method="${e(method.id)}"${previousOrderId ? ` data-previous-order-id="${e(previousOrderId)}"` : ""}>${paymentMethodText(method)}</button>`).join("")}</div>`);
   } catch (error) {
     if (generation !== renderGeneration || canvasCheckout !== context) return;
@@ -691,7 +698,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
           const { mountReplyComposer } = await import('../features/gifts/reply-composer.js');
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
           mountReplyComposer(replyForm, replyForm.parentElement, {
-            signal: lifetime.signal, privacy: replyForm.parentElement.querySelector('.reply-heading p')?.textContent,
+            signal: lifetime.signal, privacy: replyForm.parentElement.querySelector('.reply-heading p'),
           });
         }
         if (replyList) api.get(repliesEndpoint, { signal: lifetime.signal })
@@ -718,7 +725,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
           contexts = [],
           contextError = null,
           resumeContext = null;
-        if (payment.status === "paid") {
+        const hasOriginalReceipt = ['paid', 'refunded', 'refund_review'].includes(payment.status);
+        if (hasOriginalReceipt) {
           try {
             receipt = (
               await api.get(
@@ -743,7 +751,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         }
         let refundRequest = null;
         let refundAvailable = false;
-        if (payment.status === 'paid') {
+        if (hasOriginalReceipt) {
           try {
             const response = await api.get(`/checkout/payments/orders/${encodeURIComponent(id)}/refund-request`);
             refundRequest = response.request;
@@ -1279,7 +1287,7 @@ document.addEventListener("submit", async (event) => {
       "support-form",
       "recovery-request-form",
       "recovery-confirm-form",
-    ].includes(form.id)
+    ].includes(form.id) && !form.hasAttribute('data-legacy-price')
   )
     return;
   event.preventDefault();
@@ -1298,7 +1306,19 @@ document.addEventListener("submit", async (event) => {
   else if (form.id === "support-form") form.setAttribute("aria-busy", "true");
   try {
     const data = Object.fromEntries(new FormData(form));
-    if (form.id === 'refund-request-form') {
+    if (form.hasAttribute('data-legacy-price')) {
+      const price = parseTemplatePrice(data.price);
+      if (price === null) {
+        setText(inlineError, message('errors.catalog.templatePrice'));
+        inlineError.hidden = false;
+        return;
+      }
+      await api.post(`/catalog/creator/templates/${encodeURIComponent(form.dataset.legacyPrice)}/price`, { price });
+      if (!form.isConnected) return;
+      await loadTemplates();
+      await render();
+      toast(message('creator.legacyPrice.saved'));
+    } else if (form.id === 'refund-request-form') {
       await api.post(`/checkout/payments/orders/${encodeURIComponent(form.dataset.orderId)}/refund-request`, {
         reasonCode: data.reasonCode,
         detail: String(data.detail || '').trim(),

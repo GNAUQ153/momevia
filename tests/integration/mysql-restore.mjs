@@ -48,6 +48,14 @@ export async function runMysqlRestore({ root, sourceFixture, database, container
     assert.equal(stored.templateId, gift.templateId);
     const mediaResponse = await fetch(`${endpoint}/assets/${gift.assetId}${gift.query}`);
     assert.deepEqual(Buffer.from(await mediaResponse.arrayBuffer()), gift.originalPhoto);
+    assert.equal((await fetch(endpoint + '/replies' + gift.query)).status, 403);
+    const inbox = await fetch(`${config.baseUrl}/api/gifts/gifts/mine/${gift.slug}/replies`, {
+      headers: { cookie: gift.ownerCookie },
+    });
+    assert.equal(inbox.status, 200);
+    const { replies } = await inbox.json();
+    assert.equal(replies.length, 1);
+    assert.ok(replies[0].message === gift.savedReply, 'Sender reply content changed during restore');
     const legacy = await fetch(`${config.baseUrl}/api/gifts/gifts/${gift.legacy.slug}/photo`);
     assert.equal(legacy.status, 200);
     assert.deepEqual(Buffer.from(await legacy.arrayBuffer()), gift.legacy.photo);
@@ -57,10 +65,15 @@ export async function runMysqlRestore({ root, sourceFixture, database, container
     await page.route('**/*', route => new URL(route.request().url()).origin === config.baseUrl ? route.continue() : route.abort());
     await page.goto(`${config.baseUrl}/g/${gift.slug}${gift.query}`);
     await page.locator('.gift-runtime-stage img').first().waitFor();
-    await page.getByRole('button', { name: /Lời chúc/ }).click();
+    await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
+    await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();
     await page.locator('.gift-runtime-stage').getByText(gift.greeting, { exact: true }).waitFor();
+    await page.getByText('Chỉ người gửi quà đọc được lời đáp.').waitFor();
+    await page.goto(config.baseUrl + gift.disabledReplyPath);
+    await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
+    await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();
     await page.getByText('Người gửi đã tắt hồi đáp.').waitFor();
-    console.log('PASS restored application: same link and port, original image bytes, version V1 and invite-only access in a clean MySQL schema and fresh app.');
+    console.log('PASS restored application: same link, V1, original photo bytes, private reply in Sender inbox and disabled replies on the companion gift.');
     if (extended) {
       const endpoint = `${config.baseUrl}/api/gifts/gifts/${extended.slug}`;
       const response = await fetch(endpoint);

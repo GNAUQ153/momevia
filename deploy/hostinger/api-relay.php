@@ -91,11 +91,11 @@ if ($method === 'HEAD') {
     curl_setopt($client, CURLOPT_NOBODY, true);
 }
 $success = curl_exec($client);
-$error = curl_error($client);
+$errorNumber = curl_errno($client);
 curl_close($client);
 if ($success === false && !headers_sent()) {
     header('Content-Type: application/json; charset=utf-8');
     http_response_code(502);
     echo '{"error":"Backend connection failed"}';
-    error_log('Momevia relay connection failed: ' . $error);
+    error_log('Momevia relay connection failed (cURL ' . $errorNumber . ')');
 }

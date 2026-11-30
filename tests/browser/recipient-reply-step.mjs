@@ -115,6 +115,11 @@ export async function runReplyStep({ base, wish, revoked, build, output }) {
         await visit(wish);
         await enterReply(page);
         const dialog = page.getByRole('dialog'), area = dialog.locator('textarea');
+        assert(await dialog.evaluate(el => {
+          const description = globalThis.document.getElementById(el.getAttribute('aria-describedby'));
+          return description && el.contains(description) && description.textContent.length > 0 &&
+            description.textContent === globalThis.document.querySelector('.gift-runtime-reply-privacy')?.textContent;
+        }), 'The composer must announce the same reply audience as the card');
         await record(page, 'editor-' + w);
         const ime = await ctx.newCDPSession(page);
         try {

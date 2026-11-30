@@ -102,14 +102,27 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     const input = await parseJson(req, 1500000);
     sendJson(res, 200, await service.library.preview(actor, params.kind, params.id, input, input.locale === 'en' ? 'en' : 'vi'));
   });
-  router.on('POST', '/template-trial', async ({req,res}) => {
-    const input=await parseJson(req,4096);
-    fields(input, ['templateId']);
+  async function guestTrialSource(templateId) {
     service.requireEdit();
-    if (!guestTrialTemplates.includes(input.templateId)) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này chưa hỗ trợ chỉnh thử.');
-    await service.library?.refresh();
-    const resolved=await service.source({kind:'template',templateId:input.templateId});
-    if (!supportsGuestTrial(resolved.template)) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này chưa hỗ trợ chỉnh thử.');
+    if (!guestTrialTemplates.includes(templateId)) throw canvasError(422, 'TRIAL_SOURCE_UNSUPPORTED', 'Mẫu này chưa hỗ trợ chỉnh thử.');
+    // Catalog refreshes changed library revisions when resolving a public source.
+    const resolved = await service.source({ kind: 'template', templateId });
+    if (!supportsGuestTrial(resolved.template)) throw canvasError(422, 'TRIAL_SOURCE_UNSUPPORTED', 'Mẫu này chưa hỗ trợ chỉnh thử.');
+    return resolved;
+  }
+  router.on('GET', '/template-trial', async ({ res, url }) => {
+    try {
+      const { source } = await guestTrialSource(url.searchParams.get('templateId'));
+      sendJson(res, 200, { templateId: source.templateId });
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      throw canvasError(404, 'TRIAL_SOURCE_UNAVAILABLE', error.message);
+    }
+  });
+  router.on('POST', '/template-trial', async ({req,res}) => {
+    const input = await parseJson(req, 4096);
+    fields(input, ['templateId']);
+    const resolved = await guestTrialSource(input.templateId);
     const locale = requestLocale(req);
     const document = createDocument({ template: resolved.template, localize: (key, params) => serverText(locale, key, params) });
     sendJson(res, 200, { source: resolved.source, document, trialPreview: { locale, documentHash: hash(document) } });

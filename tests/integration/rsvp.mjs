@@ -6,7 +6,7 @@ import { editInvitation } from '../../web/js/shared/canvas/invitation.js';
 export async function runRsvpApi(request, ownerCookie, otherCookie, prepareRenewal) {
   async function call(route, options = {}, expected = 200) {
     const result = await request(route, options);
-    assert.equal(result.status, expected, `${route}: ${JSON.stringify(result.data)}`);
+    assert.equal(result.status, expected, 'Unexpected RSVP response status');
     return result.data;
   }
   const owner = { cookie: ownerCookie };

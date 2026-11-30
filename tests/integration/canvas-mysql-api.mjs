@@ -11,6 +11,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { confirmGiftAccess } from '../browser/gift-access.mjs';
 import { runRecovery, simulatedGoogle } from './recovery-journey.mjs';
 import { runReplyIntents } from './reply-intents.mjs';
+import { runReplyAuthorEdit } from './reply-author-edit.mjs';
 import { runRsvpApi } from './rsvp.mjs';
 import { runExpandedApi } from './canvas-expanded.mjs';
 
@@ -354,6 +355,15 @@ try{
   if (restoreGift) await check('Guest Explore through login and a lost save response adds exactly one owner draft', async () => {
     const { runExploreGuestTrial } = await import('../browser/guest-trial.mjs');
     await runExploreGuestTrial(base, restoreGift.trialActors);
+  });
+  await check('Anonymous reply ownership and simultaneous corrections on MySQL', () =>
+    runReplyAuthorEdit({ base, ownerCookie: cookie, otherCookie }));
+  if (process.argv.includes('--browser')) await check('Reply author resumes after closing the whole browser', async () => {
+    const { runReplyAuthorBrowser } = await import('../browser/reply-author.mjs');
+    await runReplyAuthorBrowser({ base, ownerCookie: cookie, canvasSlug: blankGift.slug, ageReply: async (giftId, id) => {
+      const [result] = await admin.execute('UPDATE gift_replies SET created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 24 HOUR) WHERE gift_id=? AND id=?', [giftId, id]);
+      assert.equal(result.affectedRows, 1);
+    } });
   });
   await check('C27 writer disabled keeps reader/media; C22 TTL guards public/reply/assets',async()=>{
     app.modules.designs.flags.edit=false;app.modules.designs.flags.publish=false;

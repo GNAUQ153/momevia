@@ -1,7 +1,7 @@
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
 import assert from 'node:assert/strict';
 import { selectLocaleFromOtherTab } from './site-locale.mjs';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import jsQR from 'jsqr';
@@ -295,7 +295,7 @@ export async function runCreatorJourney(base) {
     await receiver.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
     await receiver.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();
     await receiver.locator('.gift-runtime-stage').getByText(greeting, { exact: true }).waitFor();
-    await receiver.getByText('Chỉ người gửi quà đọc được lời đáp.').waitFor();
+    await receiver.getByText('Lời đáp chỉ được chia sẻ với người gửi quà.').waitFor();
     await capture(receiver, 'recipient-390');
     await receiver.locator('.reply-step-launch').click();
     await receiver.getByLabel('Lời đáp', { exact: true }).fill('Cảm ơn Linh vì tấm ảnh!');
@@ -480,7 +480,12 @@ export async function runCreatorJourney(base) {
     const disabledReplyUrl = new URL(newGift.inviteUrl);
     await guest.call(`/gifts/gifts/${newGift.slug}/replies${disabledReplyUrl.search}`, { message: 'Hồi đáp đã tắt' }, 403);
     const savedReply = 'Bản kiểm tra phục hồi';
-    await guest.call(restorePath + '/replies' + restoreQuery, { message: savedReply, intentId: randomUUID() }, 201);
+    const replyProof = { intentId: randomUUID(), editKey: randomBytes(32).toString('base64url') };
+    const sentReply = await guest.call(restorePath + '/replies' + restoreQuery, { message: 'QA original', ...replyProof }, 201);
+    const correction = await guest.call(`${restorePath}/replies/${sentReply.reply.id}/edit${restoreQuery}`, {
+      editKey: replyProof.editKey, expectedRevision: 0, message: savedReply,
+    });
+    assert.equal(correction.author.revision, 1);
     await guest.call(restorePath + '/replies' + restoreQuery, undefined, 403);
     const ownerCookie = (await phone.context().cookies(base)).map(item => `${item.name}=${item.value}`).join('; ');
 
@@ -562,7 +567,7 @@ export async function runCreatorJourney(base) {
     const trialActor = ({ user }) => ({ id: user.id, email: user.email });
     return { slug: restoreGift.slug, query: restoreQuery, assetId: uploaded.asset.id, greeting, originalPhoto, templateId: id,
       trialActors: { owner: trialActor(profiles[3]), other: trialActor(profiles[2]) },
-      templateVersionId: v1, ownerCookie, savedReply, disabledReplyPath: giftPath(newGift.inviteUrl),
+      templateVersionId: v1, ownerCookie, savedReply, replyProof, disabledReplyPath: giftPath(newGift.inviteUrl),
       legacy: { slug: activeLegacy.slug, photo: legacyPhoto } };
   } finally { await browser.close(); }
 }

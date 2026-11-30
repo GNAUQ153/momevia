@@ -416,14 +416,18 @@ export function mountPlayer(
       node.style.zIndex = String(scene.elementIds.indexOf(model.id));
       nodes.push({ model, node });
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
-      if (recipientPage && model.type === 'reply' && model.props.replyMode !== 'attendance' && replyAdapter?.canSend) {
-        if (!replyDrafts.has(model.id)) replyDrafts.set(model.id, {});
+      if (recipientPage && model.type === 'reply' && model.props.replyMode !== 'attendance' &&
+          (replyAdapter?.canSend || replyAdapter?.author?.hasProof())) {
         const actions = globalThis.document.createElement('div');
         actions.className = 'recipient-reply-actions';
         root.after(actions);
-        mountReplyComposer(node.querySelector('form'), actions, {
-          signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy'),
-        });
+        if (replyAdapter.canSend) {
+          if (!replyDrafts.has(model.id)) replyDrafts.set(model.id, {});
+          mountReplyComposer(node.querySelector('form'), actions, {
+            signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy'),
+          });
+        }
+        replyAdapter.author?.mount(actions, { signal });
         signal.addEventListener('abort', () => actions.remove(), { once: true });
       }
     }

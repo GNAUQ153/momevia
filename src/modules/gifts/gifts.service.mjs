@@ -10,7 +10,7 @@ import { publicGiftView, giftSummary } from '../designs/design-views.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { createGiftAccess, giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
 import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
-import { checkReplyReplay, replyId, replyView } from './replies.mjs';
+import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyView, scopedReplyId } from './replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpView, updateRsvp } from './rsvp.mjs';
 import { setGiftArchive } from './lifecycle.mjs';
 import { renewalView, renewGift } from './renewal.mjs';
@@ -352,16 +352,18 @@ export class GiftService {
     const acceptNew = () => {
       if (!this.repliesLimit.consume(key)) throw localizedError(429, 'errors.gift.replyLimit');
     };
+    const id = scopedReplyId(gift, receipt, body.intentId);
+    const message = sanitizeText(body.message, 1000);
     const reply = {
-      id: replyId(receipt ? `${gift.id}:${receipt.id}` : gift.id, body.intentId), giftId: gift.id,
+      id, giftId: gift.id, ...replyProof(id, message, body.editKey, body.intentId),
       ...(receipt ? { recipientId: receipt.id, cardName: receipt.name } : {}),
       name: sanitizeOptionalText(body.name, 50) || 'Người nhận',
-      message: sanitizeText(body.message, 1000), createdAt: new Date().toISOString(), readStatus: 'unread',
+      message, createdAt: new Date().toISOString(), readStatus: 'unread',
     };
-    if (gift.documentSnapshot && this.canvas?.profile.mode === 'json') return this.canvas.repository.addReply(gift.id, reply, invite, acceptNew);
-    if (this.giftsRepo.addReply) return this.giftsRepo.addReply(gift.id, reply, invite, acceptNew);
+    if (gift.documentSnapshot && this.canvas?.profile.mode === 'json') return this.canvas.repository.addReply(gift.id, reply, invite, acceptNew, token);
+    if (this.giftsRepo.addReply) return this.giftsRepo.addReply(gift.id, reply, invite, acceptNew, token);
     // The legacy JSON reply list is authoritative if a process stops between the two writes.
-    requireGiftPermission(this.giftsRepo.all().find(item => item.id === gift.id), invite, 'canSend');
+    checkReplySubmissionScope(this.giftsRepo.all().find(item => item.id === gift.id), invite, token, reply.recipientId);
     const existing = this.repliesRepo.all().filter(item => item.giftId === gift.id);
     const replay = existing.find(item => item.id === reply.id);
     if (replay) checkReplyReplay(replay, reply);
@@ -371,5 +373,24 @@ export class GiftService {
     }
     this.giftsRepo.update(gift.id, { replyCount: existing.length + Number(!replay) });
     return replay || reply;
+  }
+  async authorReply(slug, id, body, invite, token) {
+    const editing = id !== null;
+    const fields = editing ? ['editKey', 'message', 'expectedRevision'] : ['editKey', 'intentId'];
+    if (Object.keys(body).some(field => !fields.includes(field))) throw localizedError(422, 'errors.validation');
+    const gift = await this.validateSlug(slug);
+    if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
+    requireGiftPermission(gift, invite, editing ? 'canSend' : 'canOpen');
+    const target = editing ? id : authoredReplyId(gift, invite, token, body);
+    const apply = (current, reply) => authorOperation(current, reply, invite, token, body, editing);
+    if (gift.documentSnapshot && this.canvas?.profile.mode === 'json') return this.canvas.repository.authorReply(gift.id, target, apply);
+    if (this.giftsRepo.authorReply) return this.giftsRepo.authorReply(gift.id, target, apply);
+    // Legacy JSON uses one process. Read, check and write synchronously after the final await.
+    const current = this.giftsRepo.all().find(item => item.id === gift.id);
+    if (!current) throw localizedError(404, 'errors.gift.notFound');
+    const reply = this.repliesRepo.all().find(item => item.giftId === gift.id && item.id === target);
+    const { changed, response } = apply(current, reply);
+    if (changed) this.repliesRepo.update(target, { message: response.reply.message, editRevision: response.author.revision });
+    return response;
   }
 }

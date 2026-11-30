@@ -1,3 +1,9 @@
+## Unreleased — Sửa lời đáp trên cùng trình duyệt (2026-11-30)
+
+- Người nhận có thể mở lại thiệp, xem lời đáp đã gửi từ trình duyệt này và sửa nội dung trong 24 giờ tính từ lần gửi đầu. Khi thiệp còn hiệu lực, họ vẫn xem được lời của mình sau hạn sửa.
+- Trình duyệt lưu mã riêng cho từng lời đáp. Máy chủ đối chiếu bằng mã băm. Khi chuyển sang máy khác hoặc xóa dữ liệu trang, người nhận cần dùng lại trình duyệt còn lưu mã để sửa. Quyền đọc chung vẫn do Sender chọn.
+- Migration `023_reply_author_edits` lưu bằng chứng tác giả và phiên bản của lời đáp mới trên MySQL. Lời đáp cũ chỉ có thể được xem theo quyền của thiệp.
+
 ## Unreleased — Dùng thử, quyền xuất bản và giao dịch (2026-11-30)
 
 - Khám phá và trang chi tiết kiểm tra khả năng dùng thử của mẫu. Khách có thể sửa ba trường của Confetti trên cùng cảnh, đăng nhập và lưu lại vào đúng tài khoản sau khi mất phản hồi.

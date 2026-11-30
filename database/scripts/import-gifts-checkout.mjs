@@ -7,6 +7,7 @@ import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { mysqlDate } from '../../src/modules/identity/mysql.repositories.mjs';
 import { readIdentityCatalogSnapshot } from './import-identity-catalog.mjs';
 import { rejectCanvasAggregate, rejectCanvasGifts } from './canvas-import-guard.mjs';
+import { replyImportRow } from './reply-import.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const slugPattern = /^[A-Za-z0-9_-]{18,48}$/;
@@ -85,6 +86,7 @@ export function prepareGiftsCheckout(snapshot, identityCatalog, { root = project
     text(r.name, 'reply.name', 100);
     text(r.message, 'reply.message', 10000);
     date(r.createdAt, 'reply.createdAt');
+    replyImportRow(r);
     replyCounts.set(r.giftId, replyCounts.get(r.giftId) + 1);
   }
   for (const g of gifts) check(replyCounts.get(g.id) === g.replyCount,
@@ -151,9 +153,11 @@ export async function applyGiftsCheckout(plan, client = new MySqlClient()) {
     [g.id, g.slug, g.userId, g.templateId, g.recipientName, g.senderName, g.message,
       g.imageFile || null, g.replyCount, date(g.createdAt, 'gift.createdAt'),
       date(g.expiresAt, 'gift.expiresAt'), JSON.stringify(g)]);
-    for (const r of plan.replies) await tx.execute(`INSERT INTO gift_replies
-      (id, gift_id, name, message, created_at) VALUES (?,?,?,?,?)`,
-    [r.id, r.giftId, r.name, r.message, date(r.createdAt, 'reply.createdAt')]);
+    for (const reply of plan.replies) {
+      const row = replyImportRow(reply);
+      const columns = Object.keys(row);
+      await tx.execute(`INSERT INTO gift_replies (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`, Object.values(row));
+    }
     return { orders: plan.orders.length, gifts: plan.gifts.length,
       replies: plan.replies.length, demoEntitlements: plan.orders.length };
   });

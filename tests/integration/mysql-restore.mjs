@@ -56,6 +56,19 @@ export async function runMysqlRestore({ root, sourceFixture, database, container
     const { replies } = await inbox.json();
     assert.equal(replies.length, 1);
     assert.ok(replies[0].message === gift.savedReply, 'Sender reply content changed during restore');
+    const authorRequest = (suffix, proof) => fetch(endpoint + '/replies/' + suffix + gift.query, {
+      method: 'POST', headers: { origin: config.baseUrl, 'content-type': 'application/json' }, body: JSON.stringify(proof),
+    });
+    const own = await authorRequest('author', gift.replyProof);
+    assert.equal(own.status, 200);
+    const restoredReply = await own.json();
+    assert.equal(restoredReply.author.revision, 1);
+    assert.ok(restoredReply.reply.id === replies[0].id && restoredReply.reply.message === gift.savedReply);
+    const corrected = await authorRequest(restoredReply.reply.id + '/edit', {
+      editKey: gift.replyProof.editKey, expectedRevision: 1, message: 'QA after restore',
+    });
+    assert.equal(corrected.status, 200);
+    assert.equal((await corrected.json()).author.revision, 2);
     const legacy = await fetch(`${config.baseUrl}/api/gifts/gifts/${gift.legacy.slug}/photo`);
     assert.equal(legacy.status, 200);
     assert.deepEqual(Buffer.from(await legacy.arrayBuffer()), gift.legacy.photo);
@@ -68,7 +81,7 @@ export async function runMysqlRestore({ root, sourceFixture, database, container
     await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
     await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();
     await page.locator('.gift-runtime-stage').getByText(gift.greeting, { exact: true }).waitFor();
-    await page.getByText('Chỉ người gửi quà đọc được lời đáp.').waitFor();
+    await page.getByText('Lời đáp chỉ được chia sẻ với người gửi quà.').waitFor();
     await page.goto(config.baseUrl + gift.disabledReplyPath);
     await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="open-gift"]').click();
     await page.locator('.gift-runtime-stage:not([inert]) [data-runtime-element="to-message"]').click();

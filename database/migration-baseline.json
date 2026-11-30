@@ -86,5 +86,9 @@
   {
     "version": "022_mvp_journey",
     "sha256": "86e05df97656a29c91e536064872c5849518644db5486c8f14ac30f131bbf022"
+  },
+  {
+    "version": "023_reply_author_edits",
+    "sha256": "ca806f5252e3abf8debd4ba571de049708112dae2c61fbcf0e77b0dcea05d6e4"
   }
 ]

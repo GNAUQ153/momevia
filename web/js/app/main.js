@@ -2,7 +2,8 @@ import { originalDefinition } from '../shared/canvas/originals-data.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { createCatalogActions } from './catalog-actions.js';
-import { hasCanvasResponse } from '../shared/rsvp.js';
+import { hasCanvasAttendance } from '../shared/rsvp.js';
+import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
 import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
@@ -14,7 +15,7 @@ import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import {takeCatalogBootstrap,rememberCatalogMetadata} from '../core/catalog-bootstrap.js';
 import {mountCoverLoading} from '../core/cover-loading.js';
 import {ensureFullStyles} from '../core/client-styles.js';
-import { attr, initializeLocale, localeControl, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
+import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
 import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { focusVisibleTarget, scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
@@ -36,10 +37,14 @@ import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
+import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHeroTemplates, mountHomeChoices } from "../features/marketing/hero-templates.js";
+import { mountHeroEnvelope } from '../features/marketing/hero-envelope.js';
+import { mountExploreMenu } from '../ui/explore-nav.js';
 import { mountFeaturedCarousel } from '../features/marketing/featured-carousel.js';
 import { mountTemplatePreview } from "../features/catalog/template-preview.js";
-import { createCatalogViews } from "../pages/catalog.js";
+import { createCatalogViews, mountExploreGuestTrial } from "../pages/catalog.js";
+import { guestTrialTemplates } from "../shared/guest-trial.js";
 import { pricingPage } from '../pages/pricing.js';
 import { paymentMethodText, paymentReceipt, paymentStatusPanel } from "../pages/payment-status.js";
 import { refundBuyerPanel, refundAdminPanel } from "../pages/refund-review.js";
@@ -111,8 +116,9 @@ history.replaceState(
 
 const components = createComponents({ state });
 const viewContext = { state, buttonLink, requireLogin, ...components };
-const { home, featuredGifts, marketingFaq, aboutPage } = createHomeViews(viewContext);
-const { refreshNav } = createLayout({ state, header, footer, homeClosing: marketingFaq });
+const { home, featuredGifts, aboutPage } = createHomeViews(viewContext);
+const { refreshNav } = createLayout({ state, header, footer });
+mountExploreMenu(header);
 const {
   matchingTemplates,
   syncCatalogResults,
@@ -344,8 +350,10 @@ function mountHome() {
   const construction = main.querySelector('.moments-hero')
     ? { refresh() {}, dispose() {} }
     : mountHomeConstruction(main, { signal, catalogPending: true });
-  const rotation = mountHeroTemplates(main, selectHomeDemos(state.templates));
+  const envelope = mountHeroEnvelope(main, { signal });
+  const rotation = mountHeroTemplates(main, selectHomeDemos(state.templates), { onTemplateChange: envelope.setTemplate });
   const disposeChoices = mountHomeChoices(main);
+  mountLetterDemo(main, { signal });
   const preview = mountTemplatePreview(main, homeDemo, { api, onOpen: loadAppFonts, getTemplate: () => rotation.template });
   const featured = main.querySelector('#home-featured-gifts');
   let featuredCarousel=null;
@@ -437,6 +445,15 @@ async function render({ transition = false, resetScroll = false } = {}) {
     commitPage();
     main.innerHTML = html;
   }
+  function showClosedGift(error) {
+    routeController?.dispose();
+    routeController = null;
+    closeModal();
+    document.body.classList.add('is-playing-gift');
+    const reason = error.code === 'GIFT_EXPIRED' ? 'errors.gift.expired' : 'errors.gift.revoked';
+    main.innerHTML = `<section class="recipient-closed"><h1 tabindex="-1">${text(reason)}</h1>${buttonLink('/', text('common.actions.home'))}</section>`;
+    main.querySelector('h1').focus({ preventScroll: true });
+  }
   if (!deferred) {
     commitPage();
     if (resetScroll) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -445,6 +462,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
   try {
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
+    if (!route || ['explore','template','create','design'].includes(route)) trackVisit();
     if(!['explore','template','favorites'].includes(route)){await ensureFullStyles();if(generation!==renderGeneration)return;}
     if (["create", "design"].includes(route) || (route === "admin" && id === "library")) {
       try { await loadLibrary(); }
@@ -472,6 +490,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     else if (route === "explore") {
       readCatalogUrl();
       showPage(explore({ catalogFailed }));
+      void mountExploreGuestTrial(main, api);
       const scrollPosition = history.state?.catalogScrollY;
       if (Number.isFinite(scrollPosition)) window.scrollTo({ top: scrollPosition, behavior: 'instant' });
     }
@@ -489,6 +508,17 @@ async function render({ transition = false, resetScroll = false } = {}) {
       id &&
       segments.length === 2
     ) {
+      const search = new URLSearchParams(location.search);
+      const mode = search.get("mode");
+      const trial = route === "create" && guestTrialTemplates.includes(id)
+        && !search.has('version') && (mode === 'trial' || (!state.user && (!mode || mode === 'quick')));
+      if (trial) {
+        const { mountGuestTrialPage } = await import('../features/catalog/guest-trial-page.js');
+        if (generation !== renderGeneration) return;
+        commitPage();
+        routeController = mountGuestTrialPage(main, { templateId: id, user: state.user, api, navigate });
+        return;
+      }
       if (!state.user) {
         requireLogin(location.pathname + location.search);
         return;
@@ -525,11 +555,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
       let repliesEndpoint;
       routeController = { dispose: () => lifetime.abort() };
       const closed = error => {
-        if (error.status !== 410 || lifetime.signal.aborted) return;
-        routeController?.dispose();
-        document.body.classList.remove("is-playing-gift");
-        closeModal();
-        main.innerHTML = errorPage(errorCopy(error));
+        if (error.status !== 410 || lifetime.signal.aborted || generation !== renderGeneration) return;
+        showClosedGift(error);
       };
       const initialReceipt = new URLSearchParams(location.search).get('r');
       if (initialReceipt) query += `${query ? '&' : '?'}r=${encodeURIComponent(initialReceipt)}`;
@@ -550,10 +577,22 @@ async function render({ transition = false, resetScroll = false } = {}) {
       }
       repliesEndpoint = `${giftEndpoint}/replies${query}`;
       if (generation !== renderGeneration) return;
-      const recheck = () => {
-        if (document.visibilityState === "visible")
-          api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal }).catch(closed);
+      let checking = false;
+      const recheck = async () => {
+        if (checking || document.visibilityState !== "visible" || lifetime.signal.aborted) return;
+        checking = true;
+        try {
+          const status = await api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal });
+          if (!lifetime.signal.aborted && generation === renderGeneration && (status.eventVersion || 0) !== (gift.eventVersion || 0)) await render();
+        } catch (error) { closed(error); }
+        finally { checking = false; }
       };
+      const trackOpen = event => {
+        if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host]')) trackRecipientOpen(event, giftEndpoint, query);
+      };
+      main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
+      main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
       document.addEventListener("visibilitychange", recheck, { signal: lifetime.signal });
       const poll = setInterval(recheck, 15000);
       lifetime.signal.addEventListener("abort", () => clearInterval(poll), { once: true });
@@ -564,26 +603,32 @@ async function render({ transition = false, resetScroll = false } = {}) {
       if (gift.documentSnapshot) {
         document.body.classList.add("is-playing-gift");
         const openMeRecipient = ['garden-tea','club-22-invitation', 'cozy-christmas-invitation', 'tet-phong-thu'].includes(gift.templateId);
-        const originalInvitation = originalDefinition(gift.templateId)?.cardType === 'invitation' && gift.invitation;
+        const hasInvitation = Boolean(gift.invitation);
         const { mountPlayer } =
           await import("../features/gift-runtime/index.js");
         if (generation !== renderGeneration) return;
-        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${gift.recipientMode === 'self' ? `<div class="recipient-preferences">${localeControl()}</div>` : ''}<div id="canvas-public-player" class="recipient-player-host"></div>${originalInvitation ? '<div data-event-tools hidden></div>' : ''}${gift.rsvp && !hasCanvasResponse(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
+        const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
+        const hideToolsOnCover = gift.documentSnapshot.scenes.length > 1;
+        const toolsHost = hasInvitation ? `<div data-event-tools${hideToolsOnCover ? ' hidden' : ''}></div>` : '';
+        let invitationStep;
+        main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${toolsHost}${gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
         const player = mountPlayer(
           document.getElementById("canvas-public-player"),
           {
             document: gift.documentSnapshot,
             invitation: gift.invitation,
+            templateId: gift.templateId,
             runtimeVersion: gift.runtimeVersion,
             christmasGift,
             mode: "public",
             onSceneChange: sceneId => {
               const eventTools = main.querySelector('[data-event-tools]');
-              if (eventTools) eventTools.hidden = sceneId === gift.documentSnapshot.entrySceneId;
+              if (eventTools) eventTools.hidden = hideToolsOnCover && sceneId === gift.documentSnapshot.entrySceneId;
               if (gift.templateId === 'garden-tea') {
                 const host = main.querySelector('[data-rsvp-host]');
                 if (host) host.hidden = sceneId !== 'scene-reply';
               }
+              invitationStep?.setScene(sceneId);
               if (openMeRecipient) {
                 const dedication = main.querySelector('.recipient-dedication');
                 if (dedication) {
@@ -632,12 +677,14 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (christmasGift) christmas.mountChristmasGift(main.querySelector(".recipient-player-host"), {
           signal: lifetime.signal, hasSoundtrack: Boolean(gift.documentSnapshot.soundtrack),
         });
-        if (originalInvitation) {
+        if (hasInvitation) {
           const { mountInvitationTools } = await import('../features/gifts/invitation-tools.js');
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
-          mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, { title: gift.title, signal: lifetime.signal });
+          invitationStep = mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, {
+            title: gift.title, uid: gift.id, version: gift.eventVersion || 0, snapshot: gift.documentSnapshot, signal: lifetime.signal,
+          });
         }
-        if (gift.rsvp && !hasCanvasResponse(gift.documentSnapshot)) {
+        if (gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot)) {
           const { mountRsvp } = await import('../features/gifts/rsvp.js');
           const mount = mountRsvp;
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
@@ -647,13 +694,22 @@ async function render({ transition = false, resetScroll = false } = {}) {
             signal: lifetime.signal, onClosed: closed,
           });
         }
+        invitationStep?.setScene(player.sceneId);
       } else {
         await loadGiftViews();if(generation!==renderGeneration)return;
         main.innerHTML = giftPage(gift);
         if (christmasGift) christmas.mountChristmasGift(main.querySelector("#recipient-card"), { signal: lifetime.signal, legacy: true });
         const replyForm = main.querySelector("#reply-form");
         const replyList = main.querySelector("#reply-list");
-        if (replyForm) { replyForm.dataset.endpoint = repliesEndpoint; replyForm.dataset.replyScope = `${id}:${gift.receiptId || 'manual'}`; }
+        if (replyForm) {
+          replyForm.dataset.endpoint = repliesEndpoint;
+          replyForm.dataset.replyScope = `${id}:${gift.receiptId || 'manual'}`;
+          const { mountReplyComposer } = await import('../features/gifts/reply-composer.js');
+          if (generation !== renderGeneration || lifetime.signal.aborted) return;
+          mountReplyComposer(replyForm, replyForm.parentElement, {
+            signal: lifetime.signal, privacy: replyForm.parentElement.querySelector('.reply-heading p')?.textContent,
+          });
+        }
         if (replyList) api.get(repliesEndpoint, { signal: lifetime.signal })
           .then(({ replies }) => {
             if (!replyList.dataset.loaded) updateLegacyReplies(replyList, replies);
@@ -811,6 +867,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (generation !== renderGeneration) return;
         routeController = mountAdminLibrary(main, { api, initialCategory: id === 'music-library' ? 'audio' : 'element' });
         await routeController.ready;
+      } else if (id === 'journey' && segments.length === 2) {
+        const { mountAdminJourney } = await import('../pages/admin-journey.js');
+        if (generation !== renderGeneration) return;
+        routeController = mountAdminJourney(main, { api });
+        await routeController.ready;
       } else if (id === "payments" && segments.length === 2) {
         refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
         const lifetime = new AbortController();
@@ -861,7 +922,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
       });
   } catch (error) {
     if (generation !== renderGeneration || error.name === "AbortError") return;
-    showPage(errorPage(errorCopy(error, message("system.error.unknown"))));
+    if (error.status === 410 && /^\/g\/[^/]+\/?$/.test(location.pathname)) showClosedGift(error);
+    else showPage(errorPage(errorCopy(error, message("system.error.unknown"))));
   } finally {
     if (generation === renderGeneration && committed) {
       if (deferred && resetScroll && !Number.isFinite(history.state?.catalogScrollY)) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -940,11 +1002,11 @@ function closeModal() {
   if (wasOpen && modalReturnFocus?.isConnected) modalReturnFocus.focus();
   modalReturnFocus = null;
 }
-function openModal(content, { showLocaleControl = true } = {}) {
+function openModal(content) {
   disposeInbox?.();
   disposeInbox = null;
   if (!modal.hasChildNodes()) modalReturnFocus = document.activeElement;
-  modal.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1" ${attr("aria-label", "shell.dialog")}><button type="button" class="icon-button dialog-close" data-action="close-modal" ${attr("aria-label", "common.actions.close")}>${icon("close", 21)}</button>${showLocaleControl ? localeControl() : ""}${content}</div></div>`;
+  modal.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1" ${attr("aria-label", "shell.dialog")}><button type="button" class="icon-button dialog-close" data-action="close-modal" ${attr("aria-label", "common.actions.close")}>${icon("close", 21)}</button>${content}</div></div>`;
   const heading = modal.querySelector('.dialog h2');
   if (heading) {
     heading.id ||= 'site-dialog-title';
@@ -973,7 +1035,7 @@ function openSupport(report, { withdrawal = false } = {}) {
       <button type="submit" class="btn btn--dark btn--wide">${text('support.send')} ${icon("send", 17)}</button>
     </form>
     <p class="support-note">${text('support.privacy')}</p>
-  </div>`, { showLocaleControl: false });
+  </div>`);
 }
 function setAccountMenu(open, restoreFocus = false) {
   const menu = document.getElementById("account-menu");
@@ -1015,6 +1077,7 @@ async function copyText(trigger) {
   try {
     await navigator.clipboard.writeText(value);
     toast(message("gift.share.copied"));
+    return true;
   } catch {
     if (!trigger.isConnected) return;
     const instruction = message("gift.share.manualCopy");
@@ -1327,7 +1390,7 @@ document.addEventListener("submit", async (event) => {
         <div class="support-success__code"><strong>${e(result.ticket.code)}</strong>
           <button type="button" data-action="copy-link" data-value="${e(result.ticket.code)}" ${attr('aria-label', 'support.success.copyCode')}>${icon("copy", 18)} ${text('gift.share.copy')}</button></div>
         <p class="support-note">${text('support.success.note')}</p>
-      </div>`, { showLocaleControl: false });
+      </div>`);
     } else if (form.id === "reply-form") {
       try {
         await submitReplyIntent(form.dataset.replyScope || form.dataset.slug, data, body => api.post(form.dataset.endpoint, body));
@@ -1368,6 +1431,7 @@ document.addEventListener("submit", async (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented) return;
   if (!modal.hasChildNodes()) {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     const account = document.getElementById('account-menu');

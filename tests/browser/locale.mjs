@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { selectHeaderLocale } from './site-locale.mjs';
 import en from '../../web/assets/locales/en.json' with { type: 'json' };
 
 export async function runLocaleBrowser(base) {
@@ -20,6 +21,7 @@ export async function runLocaleBrowser(base) {
     await page.goto(login);
     await page.getByRole('heading', { name: 'Rất vui khi bạn quay lại!' }).waitFor();
     assert.equal(await html.getAttribute('lang'), 'vi');
+    assert.equal(await page.locator('[data-locale-select]').count(), 1);
     await input.fill('SyntheticFixture123');
     await input.evaluate(element => element.setSelectionRange(3, 8));
     const original = await input.elementHandle();
@@ -67,6 +69,22 @@ export async function runLocaleBrowser(base) {
     await page.goto(base);
     const homeHeading = page.locator('.mkt-hero h1');
     await homeHeading.waitFor();
+    const header = page.locator('#site-header');
+    const headerSizes = await header.evaluate(node => {
+      const style = selector => globalThis.getComputedStyle(node.querySelector(selector));
+      return {
+        row: node.querySelector('.nav-inner').getBoundingClientRect().height,
+        gap: style('.nav-links').columnGap,
+        nav: style('.nav-links a').fontSize,
+        active: style('.nav-links a[aria-current="page"]').fontWeight,
+        other: style('.nav-links a:not([aria-current])').fontWeight,
+        button: style('.login-trigger').fontSize,
+        locale: style('[data-locale-select]').fontSize,
+      };
+    });
+    assert.deepEqual(headerSizes, {
+      row: 72, gap: '24px', nav: '15px', active: '600', other: '500', button: '14px', locale: '14px',
+    });
     assert.equal((await homeHeading.innerText()).replace(/\s+/g, ' ').trim(), `${en['home.openMe.title']} ${en['home.openMe.emphasis']}`);
     await capture(page, 'locale-home-en-desktop.png');
     await page.goto(base + '/explore');
@@ -92,9 +110,30 @@ export async function runLocaleBrowser(base) {
     assert.equal(await account.evaluate(el => el === el.ownerDocument.activeElement), true);
     await page.locator('[data-action="support"]').first().click();
     const support = page.getByRole('dialog');
+    assert.equal(await support.locator('[data-locale-select]').count(), 0);
     assert.equal(await support.getAttribute('aria-labelledby'), await support.locator('h2').getAttribute('id'));
     await page.keyboard.press('Escape');
     await support.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto(base + '/explore');
+    await page.locator('#site-header .avatar-button').waitFor();
+    await selectHeaderLocale(page, 'vi');
+    assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), 320);
+    const targets = await page.locator('#site-header :is([data-locale-select], .avatar-button, .nav-toggle)').evaluateAll(
+      controls => controls.map(control => {
+        const { width, height } = control.getBoundingClientRect();
+        return { width, height };
+      }),
+    );
+    assert.equal(targets.length, 3);
+    assert(targets.every(({ width, height }) => width >= 44 && height >= 44));
+    await account.press('Enter');
+    const menuText = page.locator('#account-menu a').first();
+    assert.equal(await menuText.evaluate(node => globalThis.getComputedStyle(node).fontSize), '15px');
+    const menuBounds = await page.locator('#account-menu').boundingBox();
+    assert(menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= 320);
+    await capture(page, 'header-account-320.png');
+    await page.keyboard.press('Escape');
     await context.close();
 
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -137,13 +176,27 @@ export async function runLocaleBrowser(base) {
     await mobilePage.goto(base+'/explore');
     await mobilePage.locator('#template-search').waitFor();
     await mobilePage.getByRole('button', { name: 'Mở menu' }).click();
-    await mobilePage.locator('#mobile-nav [data-locale-select]').selectOption('en');
+    await selectHeaderLocale(mobilePage, 'en');
     await mobilePage.getByRole('heading', { name: 'Gift template library', exact: true }).waitFor();
-    await mobilePage.locator('#mobile-nav [data-locale-select]').focus();
+    assert.equal(await mobilePage.locator('#mobile-nav [data-locale-select]').count(), 0);
+    await mobilePage.locator('#mobile-nav a').first().focus();
     await mobilePage.keyboard.press('Escape');
     const menu = mobilePage.getByRole('button', { name: 'Open menu' });
     assert.equal(await menu.getAttribute('aria-expanded'), 'false');
     assert.equal(await menu.evaluate(element => element === element.ownerDocument.activeElement), true);
+    await mobilePage.route('**/api/gifts/gifts/locale-recipient', route => route.fulfill({
+      json: { gift: { recipientMode: 'self', nameRequired: true } },
+    }));
+    await mobilePage.goto(base + '/g/locale-recipient');
+    const recipientGate = mobilePage.locator('[data-recipient-gate]');
+    const recipient = recipientGate.locator('input[name="cardName"]');
+    await recipient.fill('Minh Anh');
+    const originalRecipient = await recipient.elementHandle();
+    await selectHeaderLocale(mobilePage, 'en');
+    assert.equal(await recipientGate.getByRole('heading').innerText(), en['recipient.gate.title']);
+    assert.equal(await recipient.inputValue(), 'Minh Anh');
+    assert.equal(await recipient.evaluate((element, previous) => element === previous, originalRecipient), true);
+    assert.equal(await mobilePage.locator('#site-header').isVisible(), true);
     await mobile.close();
     console.log('PASS Browser locale: VI default, EN/VI in-place form, failed load and retry, no API refetch, reload and tab sync, mobile blocked storage.');
   } finally {

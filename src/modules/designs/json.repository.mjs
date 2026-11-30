@@ -6,6 +6,7 @@ import { canvasError, owned } from './errors.mjs';
 import { requireGiftPermission } from '../gifts/access.mjs';
 import { checkReplyReplay } from '../gifts/replies.mjs';
 import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
+import { verifiedClockIds } from './published-event-clocks.mjs';
 
 const empty = () => ({ formatVersion: 1, designs: {}, creates: {}, mutations: {}, assets: {}, contexts: {}, publications: {}, versions: {}, replies: {} });
 const clone = value => structuredClone(value);
@@ -58,7 +59,7 @@ export class JsonDesignRepository {
     return this.change(state => {
       const key = `${ownerId}:${mutationId}`;
       if (state.creates[key]) return this.replay(state.creates[key], requestHash);
-      if (precondition) {
+      if (precondition?.id) {
         const source = this.owner(state, ownerId, precondition.id);
         if (source.archivedAt || source.revision !== precondition.expectedRevision || source.documentHash !== precondition.expectedDocumentHash) throw canvasError(409,'REVISION_CONFLICT','Bản gốc đã đổi. Xem lại trước khi tạo bản mới.');
         for (const ref of record.document.assets) if (!assets.some(a=>a.id===ref.assetId) && (state.assets[ref.assetId]?.ownerId !== ownerId || state.assets[ref.assetId]?.status !== 'ready')) throw canvasError(422,'ASSET_NOT_READY','Ảnh không còn khả dụng.');
@@ -116,6 +117,13 @@ export class JsonDesignRepository {
     });
   }
   async findBySlug(slug) { const p = Object.values(this.read().publications).find(p => p.result.gift.slug === slug); return p ? clone(p.result.gift) : null; }
+  async publishedClockIds(gift, { includeDraft = true } = {}) {
+    const state = this.read();
+    const publication = Object.values(state.publications).find(p => p.ownerId === gift.userId && p.result.gift.id === gift.id);
+    if (!publication || publication.result.gift.designVersionId !== gift.designVersionId) return null;
+    const version = state.versions[gift.designVersionId];
+    return verifiedClockIds(gift, version, version && state.designs[version.designId], includeDraft);
+  }
   async listForUser(ownerId) {
     const state = this.read();
     return Object.values(state.publications).filter(p => p.ownerId === ownerId).map(({ result: { gift } }) => ({

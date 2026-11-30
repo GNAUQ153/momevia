@@ -30,7 +30,7 @@ export function giftAccessDescriptions(access) {
   return descriptions;
 }
 
-export function openGiftAccessDialog({ message, signal, dialogs }) {
+export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument }) {
   // Khi route đã đóng, không mở modal hoặc giữ Promise chưa giải quyết.
   if (signal?.aborted) return Promise.resolve(null);
   const lifetime = new AbortController();
@@ -38,11 +38,18 @@ export function openGiftAccessDialog({ message, signal, dialogs }) {
   const link = ["link", message("editor.access.link")];
   const invite = ["invite", message("editor.access.invite")];
   const descriptions = node("div", { role: "status", "aria-live": "polite" });
+  const mode = designDocument?.personalization?.mode || 'manual';
+  const modeKey = ['self','list'].includes(mode) ? mode : 'manual';
+  const invitation = Boolean(designDocument?.invitation);
+  const attendance = invitation && modeKey !== 'manual';
   const form = node("form", {},
     node("h2", {}, message("editor.access.title")),
     node("p", {}, message("editor.access.help")),
+    node("p", {}, message(`recipient.publish.${modeKey}`)),
+    invitation ? node("p", {}, message(attendance ? 'recipient.publish.rsvp' : 'recipient.publish.noRsvp')) : null,
     select(message("editor.access.open"), "open", "", [choose, link, invite]),
-    select(message("editor.access.send"), "send", "", [choose, link, invite, ["disabled", message("editor.access.disabled")]]),
+    select(message(attendance ? "recipient.publish.sendBoth" : "editor.access.send"), "send", "", [choose, link, invite,
+      ["disabled", message(attendance ? "recipient.publish.disableBoth" : "editor.access.disabled")]]),
     select(message("editor.access.read"), "read", "", [choose, link, invite, ["sender", message("editor.access.sender")]]),
     descriptions,
     node("button", { type: "submit", class: "editor-primary" }, message("editor.access.publish")),

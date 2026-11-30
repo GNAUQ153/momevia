@@ -28,13 +28,13 @@ export async function runFestivalBrowser(base) {
     assert.match(await advent.getByRole('status').innerText(), /Ngày 5/);
     await page.locator('.nav-actions [data-locale-select]').selectOption('en');
     await page.waitForFunction(() => globalThis.document.querySelector('[data-advent-result]').textContent.startsWith('Day 5.'));
-    const toggle = page.locator('[data-season-toggle]');
-    await toggle.click();
+    assert.equal(await page.locator('[data-season-toggle]').count(), 0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
-    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.festival-particles').count(), 0);
-    await toggle.click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'false');
 
     await page.locator('[data-season-link]').click();
     await page.locator('#catalog-grid .template-card').first().waitFor();
@@ -64,6 +64,12 @@ export async function runFestivalBrowser(base) {
       replyPermissions: { canSend: false, canRead: false },
     };
     await page.route('**/api/gifts/gifts/festival-fixture', route => route.fulfill({ json: { gift } }));
+    await page.addInitScript(() => {
+      const getContext = globalThis.HTMLCanvasElement.prototype.getContext;
+      globalThis.HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+        return type === 'webgl2' ? null : getContext.call(this, type, ...options);
+      };
+    });
     const giftUrl = base + '/g/festival-fixture';
     await page.goto(giftUrl);
     const opener = page.locator('[data-runtime-element="open-gift"]');
@@ -96,5 +102,5 @@ export async function runFestivalBrowser(base) {
   } finally {
     await browser.close();
   }
-  console.log('PASS festival browser: countdown, header, calendar, preference persistence, collection, mobile snow and recipient unboxing.');
+  console.log('PASS festival browser: countdown, header, calendar, system motion preference, collection, mobile snow and recipient unboxing.');
 }

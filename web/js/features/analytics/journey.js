@@ -1,0 +1,52 @@
+const storageKey = 'momevia:journey:session-v1';
+const uuid = id => typeof id === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[48][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(id);
+const observed = new Set();
+let memorySession;
+function currentSession() {
+  try {
+    const now = Date.now();
+    let session = memorySession;
+    if (!session) {
+      try { session = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* Storage may be unavailable. */ }
+    }
+    if (!uuid(session?.id) || !(session.last > now - 1800000 && session.last <= now)) {
+      session = { id: crypto.randomUUID(), last: now };
+      observed.clear();
+    }
+    session.last = now;
+    memorySession = session;
+    try { sessionStorage.setItem(storageKey, JSON.stringify(session)); } catch { /* Use this page lifetime. */ }
+    return session.id;
+  } catch { return null; }
+}
+export function trialHeaders(trialId) {
+  return uuid(trialId) ? { 'x-momevia-journey-trial': trialId } : {};
+}
+export function journeySessionHeaders() {
+  const session = currentSession();
+  return session ? { 'x-momevia-journey-session': session } : {};
+}
+function postOnce(path, body, key) {
+  try {
+    if (globalThis.navigator?.webdriver === true) return;
+    const headers = journeySessionHeaders();
+    if (!headers['x-momevia-journey-session'] || observed.has(key)) return;
+    observed.add(key);
+    fetch('/api' + path, { method: 'POST', credentials: 'same-origin', keepalive: true,
+      referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+      .then(response => { if (!response.ok) observed.delete(key); }).catch(() => observed.delete(key));
+  } catch { observed.delete(key); }
+}
+const sender = (type, id, extra) => postOnce('/designs/journey', id ? { type, id, ...extra } : { type }, type + (id || ''));
+export const trackVisit = () => sender('visit');
+export const trackDraftEdit = id => { if (uuid(id)) sender('edit_started', id); };
+export const trackTrialEdit = (id, card) => { if (uuid(id)) sender('trial_edited', id, { card }); };
+export const trackGiftAction = (type, id) => {
+  if (uuid(id) && ['link_copied','share_opened','share_completed','image_downloaded'].includes(type)) sender(type, id);
+};
+export function trackRecipientOpen(event, endpoint, query = '') {
+  if (!event?.isTrusted || !['click','pointerup','keydown'].includes(event.type)) return;
+  if (event.type === 'keydown' && !['Enter',' '].includes(event.key)) return;
+  if (!/^\/gifts\/gifts\/[\w-]+$/.test(endpoint) || (query && !query.startsWith('?'))) return;
+  postOnce(endpoint + '/interactive-open' + query, {}, 'open:' + endpoint);
+}

@@ -77,7 +77,8 @@ test('CTA xem thử hiển thị trên mobile với focus và chiều cao tối 
 test('Browser test chỉ kiểm tra CTA sau khi mở Preview modal bằng bàn phím', () => {
   const browser = source('tests/browser/home.mjs');
   const begin = browser.indexOf("const dialog = page.locator('.template-preview-dialog');");
-  const open = browser.indexOf("await page.keyboard.press('Enter');", begin);
+  // Lá thư trong phong bì Hero là nút mở Preview, nên nhấn Enter ngay trên lá thư.
+  const open = browser.indexOf("await cover.press('Enter');", begin);
   const visible = browser.indexOf("await dialog.waitFor({ state: 'visible' });", open);
   const href = browser.indexOf("useTemplate.getAttribute('href')", visible);
   assert(begin >= 0, 'Home browser test phải tìm Preview dialog');

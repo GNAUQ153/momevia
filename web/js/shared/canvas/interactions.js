@@ -3,6 +3,7 @@ export const interactionKinds = Object.freeze({
   'local-video':{label:'Video',video:true,icon:'▶',size:[326,260],fields:[['Tiêu đề','Chú thích']]},
   ...Object.fromEntries(DRIVE_BLOCKS.map(([id,label,,clock,slots])=>[id,{label,drive:true,icon:'✦',size:[338,450],fields:Array.from({length:id==='four-choice-quiz'?4:1},()=>['Nhãn','Nội dung']),...(clock?{clock:true}:{}),...(slots?{slots,minimumPhotos:0}: {})}])),
   "prediction-choice": { label: "Tớ đoán cậu sẽ chọn…", prediction: true, icon: "?", size: [342, 550] },
+  "popup-card": { label: "Phong bì bốn ngăn", fields: Array.from({length:4}, () => ['Nhãn ngăn', 'Nội dung popup']), icon: "✉", size: [334, 225] },
   "flip-card": { label: "Thẻ lật hai mặt", fields: [["Mặt trước", "Mặt sau"]], icon: "↺", size: [320, 178] },
   "scratch-ticket": { label: "Vé cào bật mí", fields: [["Nhãn lớp phủ", "Lời bật mí"]], icon: "✦", size: [326, 196] },
   "foldout-letter": { label: "Thư gấp ba nếp", fields: Array.from({length:3}, (_, i) => [`Tên nếp ${i+1}`, `Nội dung nếp ${i+1}`]), icon: "▤", size: [336, 230] },

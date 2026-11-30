@@ -3,7 +3,7 @@ import { icon } from '../../ui/icons.js';
 import { vietnamDay } from '../catalog/seasonal.js';
 import {
   adventDay, christmasCountdown, seasonCampaign, seasonCatalogUrl, seasonDateEvent,
-  setSeasonPaused, watchSeasonMotion,
+  watchSeasonMotion,
 } from './season-theme.js';
 
 export { seasonCampaign };
@@ -15,9 +15,6 @@ export function renderSeasonBanner(date = new Date()) {
       <a href="${seasonCatalogUrl(season)}" data-link data-season-link class="moments-season__link">${icon('sparkles', 18)}<span data-season-title>${text('moments.season.' + season)}</span></a>
       <span class="festival-countdown" data-season-countdown ${season === 'christmas' ? '' : 'hidden'}></span>
     </div>
-    <button type="button" class="moments-season__motion" data-season-toggle aria-pressed="false">
-      ${icon('pause', 16)}<span data-season-label>${text('moments.motion.pause')}</span>
-    </button>
   </div>`;
 }
 
@@ -47,8 +44,6 @@ export function mountSeasonCampaign(root, { signal } = {}) {
   const view = doc.defaultView;
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
-  const toggle = hero.querySelector('[data-season-toggle]');
-  const label = hero.querySelector('[data-season-label]');
   const link = hero.querySelector('[data-season-link]');
   const title = hero.querySelector('[data-season-title]');
   const countdown = hero.querySelector('[data-season-countdown]');
@@ -60,16 +55,12 @@ export function mountSeasonCampaign(root, { signal } = {}) {
   let layer;
   let loading;
   const compact = view.matchMedia('(max-width: 680px)');
-  const canAnimate = () => preferences && !preferences.reduced && !preferences.paused &&
+  const canAnimate = () => preferences && !preferences.reduced &&
     !preferences.hidden && visible && hero.dataset.season !== 'everyday';
 
   function syncMotion() {
     if (!preferences) return;
-    const { reduced, paused } = preferences;
     hero.dataset.seasonStill = String(!canAnimate());
-    toggle.disabled = reduced;
-    toggle.setAttribute('aria-pressed', String(paused));
-    setText(label, message(reduced ? 'moments.motion.reduced' : paused ? 'moments.motion.resume' : 'moments.motion.pause'));
     if (!canAnimate() || layer || loading) return;
     loading = import('./season-particles.js').then(({ createSeasonParticles }) => {
       if (lifetime.signal.aborted || !canAnimate()) return;
@@ -85,7 +76,6 @@ export function mountSeasonCampaign(root, { signal } = {}) {
     link.href = seasonCatalogUrl(campaign);
     setText(title, message('moments.season.' + campaign));
     const christmas = campaign === 'christmas';
-    toggle.hidden = campaign === 'everyday';
     countdown.hidden = tree.hidden = advent.hidden = !christmas;
     if (christmas) {
       const time = christmasCountdown(now);
@@ -104,7 +94,6 @@ export function mountSeasonCampaign(root, { signal } = {}) {
     syncMotion();
   }
 
-  toggle.addEventListener('click', () => setSeasonPaused(view, !preferences.paused), options);
   tree.addEventListener('click', () => {
     tree.setAttribute('aria-pressed', String(tree.getAttribute('aria-pressed') !== 'true'));
   }, options);

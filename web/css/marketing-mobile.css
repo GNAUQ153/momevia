@@ -8,9 +8,6 @@
   .mkt-gift-grid .template-card__info {
     padding: 12px;
   }
-  .mkt-how__body {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (min-width: 681px) and (max-width: 900px) {
@@ -62,12 +59,6 @@
   .mkt-actions {
     display: grid;
   }
-  .mkt-example {
-    grid-template-columns: 1fr;
-  }
-  .mkt-example > div {
-    gap: 12px;
-  }
   .mkt-faq__callout {
     display: grid;
     grid-template-columns: 1fr;
@@ -80,27 +71,5 @@
   }
   .mkt-hero__layout {
     gap: 14px;
-  }
-}
-
-/* Nhóm dịp cuộn ngang khi hẹp; không ép toàn bộ trang phải cuộn ngang. */
-@media (max-width: 680px) {
-  .mkt-occasion {
-    margin-inline: -12px;
-    overflow: hidden;
-  }
-
-  .mkt-occasion__links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    padding: 4px 12px 10px;
-    scroll-padding-inline: 12px;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .mkt-occasion__link {
-    flex: none;
   }
 }

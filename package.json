@@ -12,7 +12,7 @@
     "changelog:check": "node scripts/quality/check-changelog.mjs --staged",
     "package": "node scripts/release/package.mjs",
     "verify:package": "node scripts/release/verify.mjs dist/release",
-    "dev": "node dev.mjs",
+    "dev": "node --watch dev.mjs",
     "start": "node dev.mjs",
     "test": "node --test tests/unit/*.test.mjs",
     "test:auth": "node scripts/quality/auth-gate.mjs",
@@ -85,7 +85,8 @@
     "mysql2": "3.24.6",
     "qrcode-generator": "2.0.4",
     "read-excel-file": "6.0.3",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "acorn": "8.19.0",

@@ -12,6 +12,8 @@ import { templatePriceText, templatePriceTier } from "../features/catalog/price.
 import { CARD_TYPES, templateCardType } from '../shared/card-type.js';
 import { prioritizeTemplates } from '../shared/template-order.js';
 import { preserveLoadedCovers } from '../core/cover-loading.js';
+import { supportsGuestTrial } from '../shared/guest-trial.js';
+import { trialPath } from '../features/catalog/guest-trial-store.js';
 import { SEASONAL_COVER_SIZES } from '../shared/cover-images.js';
 import {
   activeCatalogFilters,
@@ -19,6 +21,23 @@ import {
   styleOptions,
   paginateTemplates,
 } from "../features/catalog/filter.js";
+
+export async function mountExploreGuestTrial(host, api) {
+  const slot = host.querySelector('[data-explore-trial]');
+  if (!slot) return;
+  try {
+    const [{ template }, { capabilities }] = await Promise.all([
+      api.get('/catalog/templates/confetti'),
+      api.get('/designs/health'),
+    ]);
+    if (!capabilities?.edit || template?.id !== 'confetti' || !supportsGuestTrial(template)) return;
+    slot.innerHTML = `<a class="btn btn--outline" href="${trialPath(template.id)}" data-link>${text('trial.explore', {
+      template: { format: 'message', key: 'templates.confetti.title' },
+    })}</a>`;
+  } catch {
+    // The rest of Explore stays usable when trial availability cannot be confirmed.
+  }
+}
 
 export function createCatalogViews({
   state,
@@ -146,6 +165,27 @@ export function createCatalogViews({
     </details>`;
   }
 
+  function filterGroup(label, control, active = false) {
+    return `<details class="catalog-filter-group" ${active ? 'open' : ''}>
+      <summary>${text(label)}${icon('chevron-down', 17)}</summary>
+      <div class="catalog-filter-group__body">${control}</div>
+    </details>`;
+  }
+
+  function filterSelect(id, label, options) {
+    return `<div class="catalog-style-select">
+      <select id="${id}" ${attr('aria-label', label)}>${options}</select>
+      ${icon('chevron-down', 17)}
+    </div>`;
+  }
+
+  function filterCheckbox(id, label, checked) {
+    return `<label class="catalog-free-filter">
+      <input id="${id}" type="checkbox" ${checked ? 'checked' : ''}/>
+      <span>${text(label)}</span>
+    </label>`;
+  }
+
   function explore({ catalogFailed = false } = {}) {
     // Tùy chọn phong cách lấy từ dữ liệu, không tạo hàng chip có thể tràn ngang.
     const styles = styleOptions(state.templates);
@@ -156,35 +196,57 @@ export function createCatalogViews({
         style: key ? { format: 'message', key } : style, count,
       })}</option>`;
     });
+    const occasions = [...new Set(state.templates.map(template => template.category))];
+    const palettes = new Map(state.templates.filter(template => template.palette).map(template => [template.palette, template.paletteLabel]));
+    const occasionOptions = occasions.map(value => {
+      const key = templateMetaKey('category', value);
+      return `<option value="${e(value)}" ${state.occasion === value ? 'selected' : ''}>${key ? text(key) : e(value)}</option>`;
+    });
+    const paletteOptions = [...palettes].map(([value, label]) =>
+      `<option value="${e(value)}" ${state.palette === value ? 'selected' : ''}>${text(`templates.meta.palette.${value}`) || e(label)}</option>`
+    );
+    const typeOptions = CARD_TYPES.map(type =>
+      `<option value="${type}" ${state.cardType === type ? 'selected' : ''}>${text(`catalog.cardType.${type}`)}</option>`
+    );
     return `<section class="section catalog-section catalog-compact"><div class="container">
-      <div class="catalog-toolbar"><div class="catalog-title"><h1>${text("shell.pages.catalog")}</h1>${catalogFailed ? '' : `<span id="catalog-count" aria-live="polite" aria-atomic="true">${text('catalog.results.count', { count: result.total })}</span>`}<p class="catalog-intro">${text('catalog.intro')}</p></div>
+      <div class="catalog-toolbar"><div class="catalog-title"><h1>${text("shell.pages.catalog")}</h1><p class="catalog-intro">${text('catalog.intro')}</p>
+        ${!state.user && !catalogFailed ? '<div data-explore-trial></div>' : ''}</div>
         <div class="catalog-toolbar__actions"><div class="search-field"><label class="search-field__label">${icon("search", 19)}<span class="visually-hidden">${text("catalog.search.label")}</span><input type="search" id="template-search" ${attr("placeholder", "catalog.search.placeholder")} value="${e(state.search)}"/></label><button type="button" id="template-search-clear" class="search-field__clear" data-action="clear-catalog-search" ${attr("aria-label", "catalog.search.clear")} ${state.search.length ? "" : "disabled"}>${icon("close", 18)}</button></div>
           <a class="btn btn--dark catalog-create-cta" href="/design/new" data-link data-catalog-create-cta referrerpolicy="no-referrer">${icon('pencil', 18)} ${text('floatingCta.create')}</a></div></div>
-      <div class="catalog-filters" role="group" ${attr("aria-label", "catalog.filters.group")}>
-        <label class="catalog-style-select"><span>${text('catalog.cardType.label')}</span><select id="card-type-filter" ${attr('aria-label','catalog.cardType.label')}>
-          <option value="all" ${!state.cardType || state.cardType === 'all' ? 'selected' : ''}>${text('catalog.cardType.all')}</option>
-          ${CARD_TYPES.map(type => `<option value="${type}" ${state.cardType === type ? 'selected' : ''}>${text(`catalog.cardType.${type}`)}</option>`).join('')}
-        </select>${icon('chevron-down', 18)}</label>
-        <details class="catalog-advanced-filters" ${state.filter !== 'all' || state.photoOnly || (state.occasion && state.occasion !== 'all') || (state.palette && state.palette !== 'all') ? 'open' : ''}>
-        <summary>${icon('filter', 17)} ${text('catalog.filters.more')} ${icon('chevron-down', 17)}</summary>
-        <div class="catalog-advanced-filters__body">
-        <label class="catalog-style-select"><span>${text("catalog.filters.style")}</span><select id="style-filter" ${attr("aria-label", "catalog.filters.byStyle")}>
-          <option value="all" ${state.filter === "all" ? "selected" : ""}>${text('catalog.filters.all', { count: state.templates.length })}</option>
-          ${options.join('')}
-        </select>${icon("chevron-down", 18)}</label>
-        <label class="catalog-style-select"><span>${text('catalog.filters.occasion')}</span><select id="occasion-filter" ${attr('aria-label','catalog.filters.occasion')}><option value="all">${text('catalog.filters.allOccasions')}</option>${[...new Set(state.templates.map(t=>t.category))].map(value=>`<option value="${e(value)}" ${state.occasion===value?'selected':''}>${templateMetaKey('category',value)?text(templateMetaKey('category',value)):e(value)}</option>`).join('')}</select></label>
-        <label class="catalog-style-select"><span>${text('catalog.filters.palette')}</span><select id="palette-filter" ${attr('aria-label','catalog.filters.palette')}><option value="all">${text('catalog.filters.allPalettes')}</option>${[...new Map(state.templates.filter(t=>t.palette).map(t=>[t.palette,t.paletteLabel])).entries()].map(([value,label])=>`<option value="${e(value)}" ${state.palette===value?'selected':''}>${text(`templates.meta.palette.${value}`)||e(label)}</option>`).join('')}</select></label>
-        <label class="catalog-free-filter"><input id="photo-filter" type="checkbox" ${state.photoOnly ? "checked" : ""}/><span>${text("catalog.filters.photo")}</span></label>
-        </div></details>
-        <label class="catalog-free-filter"><input id="free-filter" type="checkbox" ${state.freeOnly ? "checked" : ""}/><span>${text("catalog.price.freeOnly")}</span></label>
-        <button type="button" class="catalog-reset" data-action="clear-filters">${icon("close", 15)} ${text("catalog.filters.reset")}</button>
-      </div>
+      <div class="catalog-layout">
+      <aside class="catalog-filters" ${attr('aria-label', 'catalog.filters.group')}>
+        <div class="catalog-filters__heading">
+          <h2>${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
+          <button type="button" class="catalog-filters__toggle" data-action="toggle-catalog-filters" aria-controls="catalog-filter-groups" aria-expanded="false">
+            ${icon('filter', 19)} ${text('catalog.filters.group')} ${icon('chevron-down', 17)}
+          </button>
+          <button type="button" class="catalog-reset" data-action="clear-filters">${icon('close', 15)} ${text('catalog.filters.reset')}</button>
+        </div>
+        <div class="catalog-filters__groups" id="catalog-filter-groups">
+          ${filterGroup('catalog.filters.occasion', filterSelect('occasion-filter', 'catalog.filters.occasion',
+            `<option value="all">${text('catalog.filters.allOccasions')}</option>${occasionOptions.join('')}`), state.occasion && state.occasion !== 'all')}
+          ${filterGroup('catalog.filters.palette', filterSelect('palette-filter', 'catalog.filters.palette',
+            `<option value="all">${text('catalog.filters.allPalettes')}</option>${paletteOptions.join('')}`), state.palette && state.palette !== 'all')}
+          ${filterGroup('catalog.filters.photos', filterCheckbox('photo-filter', 'catalog.filters.photo', state.photoOnly), state.photoOnly)}
+          ${filterGroup('catalog.filters.style', filterSelect('style-filter', 'catalog.filters.byStyle',
+            `<option value="all">${text('catalog.filters.all', { count: state.templates.length })}</option>${options.join('')}`), state.filter !== 'all')}
+          ${filterGroup('catalog.price.label', filterCheckbox('free-filter', 'catalog.price.freeOnly', state.freeOnly), state.freeOnly)}
+          ${filterGroup('catalog.cardType.label', filterSelect('card-type-filter', 'catalog.cardType.label',
+            `<option value="all">${text('catalog.cardType.all')}</option>${typeOptions.join('')}`), state.cardType && state.cardType !== 'all')}
+        </div>
+      </aside>
+      <div class="catalog-results">
       ${catalogFailed ? `<div role="alert"><p>${text('catalog.results.failed')}</p><button class="btn btn--outline" type="button" data-action="retry-catalog">${text('common.actions.retry')}</button></div>` : `
       <div class="catalog-active-filters" id="catalog-active-filters" role="group" ${attr('aria-label', 'catalog.filters.active')} ${hasFilters() ? '' : 'hidden'}>${activeFilterMarkup()}</div>
-      <div class="catalog-range" id="catalog-range" tabindex="-1">${result.total ? text('catalog.results.range', result) : text('catalog.results.empty')}</div>
+      <div class="catalog-results__toolbar">
+        <span id="catalog-count" aria-live="polite" aria-atomic="true">${text('catalog.results.count', { count: result.total })}</span>
+        <div class="catalog-range" id="catalog-range" tabindex="-1">${result.total ? text('catalog.results.range', result) : text('catalog.results.empty')}</div>
+      </div>
       <div class="template-grid catalog-grid" id="catalog-grid">${cards}</div>
       <div id="catalog-pagination">${paginationMarkup(result, "catalog")}</div>
       ${seasonalShelf()}`}
+      </div>
+      </div>
     </div></section>`;
   }
 

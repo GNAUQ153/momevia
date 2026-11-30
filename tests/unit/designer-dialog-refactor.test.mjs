@@ -69,7 +69,7 @@ test("Route đã đóng không mở hộp thoại hay giữ thao tác xuất b�
 test("Designer dùng module riêng và không đưa quyền lên API trước khi người dùng chọn", () => {
   const source = readFileSync("web/js/pages/designer.js", "utf8");
   const giftDialog = readFileSync("web/js/features/canvas-editor/gift-access-dialog.js", "utf8");
-  assert.match(source, /openGiftAccessDialog\(\{ message, signal, dialogs \}\)/);
+  assert.match(source, /openGiftAccessDialog\(\{ message, signal, dialogs, document: store\.get\(\)\.document \}\)/);
   assert.match(source, /const access = await chooseGiftAccess\(\);/);
   assert.match(source, /if \(!access \|\| disposed\) return;/);
   assert.match(source, /request\("\/gifts\/gifts\/from-design", \{/);

@@ -1,8 +1,8 @@
 import { signatureElementIds } from '../../../web/js/shared/canvas/signature/registry.js';
-import { ORIGINAL_IDS } from '../../../web/js/shared/canvas/originals-data.js';
+import { driveElementCards } from '../../../web/js/shared/canvas/drive-elements.js';
 import { createHash } from 'node:crypto';
 import { builtinLibraryItems } from './library.seed.mjs';
-import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
+import { addedSystemTemplates } from '../catalog/seed.mjs';
 import { LIBRARY_KINDS, CORE_EFFECT_IDS, libraryId, validateAnimation, validatePortableEffect, validateVector, builtinEffectApplies } from '../../../web/js/shared/canvas/library-contract.js';
 import { installLibrary, librarySnapshot, libraryEntry } from '../../../web/js/shared/canvas/library-state.js';
 import { renderTemplateCover } from './template-cover.mjs';
@@ -14,10 +14,12 @@ import { buildLibraryPreview, activatePreviewDependencies } from './library-prev
 import { builtinCoverResources } from './builtin-media.mjs';
 import { builtinMedia } from './builtin-media.mjs';
 import { usesSound } from '../../../web/js/shared/canvas/sound.js';
+import { usesPreviousStationery } from './stationery-upgrade.mjs';
 
 const check = (ok, message) => { if (!ok) throw canvasError(422, 'INVALID_LIBRARY_DEFINITION', message); };
 const parse = v => typeof v === 'string' ? JSON.parse(v) : v;
 const fromRow = r => ({ kind: r.kind, id: r.id, revision: Number(r.revision), status: r.status, sortOrder: r.sort_order, definition: parse(r.definition) });
+const revisionIndex = rows => JSON.stringify(rows.map(({ kind, id, revision, status, sortOrder }) => [kind, id, revision, status, sortOrder]));
 function documentFor(elements) { const version=usesSound({elements,assets:[]})?3:2;return { schemaVersion: version, registryVersion: version,
   artboard: { baseSize: { width: 390, height: 844 }, layoutMode: 'responsive-scene', safeInsets: { top: 24, right: 20, bottom: 24, left: 20 } },
   entrySceneId: 'library-validation', bindings: Object.fromEntries(['recipientName','senderName','message'].map(key => [key, { type: 'text', value: '' }])),
@@ -91,11 +93,15 @@ export function validateLibrary(items) {
 }
 
 export class CanvasLibraryService {
-  constructor(client) { this.client = client; }
+  constructor(client, { reader = client } = {}) {
+    this.client = client;
+    this.reader = reader;
+  }
   async ready() {
-    if (!this.client) return;
-    const [ledger] = await this.client.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library'");
+    if (!this.reader) return;
+    const [ledger] = await this.reader.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library'");
     if (!ledger.length) throw canvasError(503, 'CANVAS_MIGRATION_REQUIRED', 'Canvas library requires migration 013.');
+    if (!this.client) return this.refresh();
     const [[row]] = await this.client.execute('SELECT COUNT(*) n FROM canvas_library_items');
     if (!Number(row.n)) await this.seed();
     else {
@@ -119,31 +125,54 @@ export class CanvasLibraryService {
       for(const row of rows)await tx.execute(`INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id`,[row.kind,row.id,row.revision,row.status,row.sortOrder,JSON.stringify(row.definition)]);
     });
   }
-  // Chỉ thêm mẫu và cụm Signature thiếu; giữ nguyên mọi chỉnh sửa của Admin.
+  // Bổ sung mục hệ thống thiếu; chỉ nâng cấp Originals còn nguyên định nghĩa cũ, giữ chỉnh sửa và trạng thái của Admin.
   async seedCollections() {
+    const templateIds = new Set(addedSystemTemplates.map(template => template.id));
+    const elementIds = new Set([...signatureElementIds, ...driveElementCards().map(row => row.id), 'popup-card']);
     const rows = builtinLibraryItems().filter(row =>
-      (row.kind === 'template' && (ORIGINAL_IDS.includes(row.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, row.id))) ||
-      (row.kind === 'element' && signatureElementIds.includes(row.id)));
+      (row.kind === 'template' && templateIds.has(row.id)) ||
+      (row.kind === 'element' && elementIds.has(row.id)) ||
+      (['animation', 'effect'].includes(row.kind) && ['T07', 'T08', 'cotton-paper-v2', 'paper-shadow-v2', 'photo-arrive-v3', 'porch-sun-v1'].includes(row.id)));
     await this.client.withTransaction(async tx => {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");
       const current = await this.rows(tx);
       const missing = rows.filter(row => !current.some(old => old.kind === row.kind && old.id === row.id));
-      if (!missing.length) return;
-      validateLibrary([...current, ...missing]);
+      const definitions = new Map(rows.filter(row => row.kind === 'template').map(row => [row.id, row.definition]));
+      const replacements = new Map(current.filter(usesPreviousStationery).map(old => [old, {
+        ...old, revision: old.revision + 1, definition: definitions.get(old.id),
+      }]));
+      if (!missing.length && !replacements.size) return;
+      validateLibrary([...current.map(row => replacements.get(row) || row), ...missing]);
       for (const row of missing) await tx.execute('INSERT INTO canvas_library_items(kind,id,revision,status,sort_order,definition) VALUES (?,?,?,?,?,?)', [row.kind, row.id, row.revision, row.status, row.sortOrder, JSON.stringify(row.definition)]);
+      for (const [old, next] of replacements) {
+        await tx.execute('INSERT INTO canvas_library_history(kind,id,revision,snapshot) VALUES (?,?,?,?)',
+          [old.kind, old.id, old.revision, JSON.stringify(old)]);
+        await tx.execute('UPDATE canvas_library_items SET revision=?,definition=? WHERE kind=? AND id=?',
+          [next.revision, JSON.stringify(next.definition), next.kind, next.id]);
+      }
     });
   }
-  async rows(tx = this.client) {
+  async rows(tx = this.reader) {
     const [rows] = await tx.execute('SELECT kind,id,revision,status,sort_order,definition FROM canvas_library_items ORDER BY sort_order,kind,id');
     return rows.map(fromRow);
   }
+  refreshIfChanged() {
+    if (!this.reader) return;
+    // Catalog checks revisions without transferring every Canvas document.
+    return this.pendingRefresh ??= this.reader.execute(
+      'SELECT kind,id,revision,status,sort_order FROM canvas_library_items ORDER BY sort_order,kind,id',
+    ).then(([rows]) => {
+      if (revisionIndex(rows.map(fromRow)) !== this.installedRevisionIndex) return this.refresh();
+    }).finally(() => { this.pendingRefresh = null; });
+  }
   async refresh({ admin = false } = {}) {
-    if (!this.client) return null;
+    if (!this.reader) return null;
     const rows = await this.rows();
     const revision = createHash('sha256').update(canonicalStringify(rows)).digest('hex');
     if (revision !== this.validatedRevision) { validateLibrary(rows); this.validatedRevision = revision; }
     const snapshot = { formatVersion: 1, revision, items: rows.filter(row => admin || row.status === 'active') };
     installLibrary({ ...snapshot, items: rows });
+    this.installedRevisionIndex = revisionIndex(rows);
     return snapshot;
   }
   async cover(id, locale, variant = 'portrait') {

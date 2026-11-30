@@ -1,3 +1,4 @@
+import { journeySessionHeaders } from '../features/analytics/journey.js';
 import { currentLocale, formatCurrency, message, t } from './i18n.js';
 import { vi } from '../shared/locale.js';
 
@@ -23,10 +24,12 @@ function fromResponse(status, data) {
   if (Object.hasOwn(vi, key))
     return new ApiError(status, t(key, data.messageParams), data, message(key, data.messageParams));
   if (currentLocale() === 'vi' && (data.error || data.message)) return new ApiError(status, data.error || data.message, data);
-  const fallback = ({ 400: 'errors.validation', 401: 'errors.unauthorized', 403: 'errors.forbidden',
+  const fallback = ({
+    400: 'errors.validation', 401: 'errors.unauthorized', 403: 'errors.forbidden',
     404: 'errors.notFound', 410: 'errors.gift.closed', 413: 'errors.payloadTooLarge',
     415: 'errors.contentType', 422: 'errors.validation', 429: 'errors.rateLimit',
-    500: 'errors.server', 502: 'errors.unavailable', 503: 'errors.unavailable' })[status] || 'errors.requestFailed';
+    500: 'errors.server', 502: 'errors.unavailable', 503: 'errors.unavailable'
+  })[status] || 'errors.requestFailed';
   return new ApiError(status, t(fallback), data, message(fallback));
 }
 export const api = {
@@ -44,6 +47,9 @@ export const api = {
   async request(url, options) {
     let response;
     const headers = new Headers(options.headers);
+    if (options.method === 'POST' && (/^\/gifts\/gifts\/[^/?]+\/(?:replies|rsvp)(?:\?|$)/.test(url) || url === '/designs/designs')) {
+      for (const [name, value] of Object.entries(journeySessionHeaders())) headers.set(name, value);
+    }
     headers.set('x-momevia-locale', currentLocale());
     try {
       response = await fetch(`/api${url}`, {

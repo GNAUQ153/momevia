@@ -1,0 +1,71 @@
+.gift-three-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gift-three-opening.is-ready {
+  visibility: visible;
+  background: rgb(23 28 28 / 52%);
+}
+
+.gift-three-opening__stage {
+  display: grid;
+  place-items: center;
+  width: min(94vw, 33rem);
+  height: min(74svh, 27rem);
+  min-height: 12rem;
+  border: 1px solid rgb(255 254 241 / 63%);
+  border-radius: clamp(1rem, 4vw, 2rem);
+  background:
+    radial-gradient(ellipse at 48% 34%, #fff7e4 5%, transparent 72%),
+    var(--gift-three-backdrop, #ddd8c7);
+  box-shadow: 0 1.5rem 5rem rgb(14 24 27 / 30%);
+}
+
+.gift-three-opening[data-kind="christmas"] {
+  --gift-three-backdrop: #acc4b6;
+}
+
+.gift-three-opening[data-kind="birthday"] {
+  --gift-three-backdrop: #efc5c9;
+}
+
+.gift-three-opening[data-kind="graduation"] {
+  --gift-three-backdrop: #becad7;
+}
+
+.gift-three-opening[data-kind="wedding"] {
+  --gift-three-backdrop: #d6c8a9;
+}
+
+.gift-three-opening[data-backdrop="lilac"] {
+  --gift-three-backdrop: #c7b4d8;
+}
+
+.gift-three-opening[data-backdrop="garden"] {
+  --gift-three-backdrop: #a7b89b;
+}
+
+.gift-three-opening[data-backdrop="night"] {
+  --gift-three-backdrop: #7384a4;
+}
+
+.gift-three-opening__stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-three-opening {
+    display: none;
+  }
+}

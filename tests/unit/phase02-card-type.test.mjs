@@ -12,13 +12,13 @@ const invitation = templates.find(t => t.id === 'loi-moi-ben-hien');
 const greeting = templates.find(t => t.id === 'hai-phong-bi');
 
 test('Phân biệt loại thiệp và dịp; toàn bộ mẫu hệ thống hiện tại có loại rõ ràng', () => {
-  assert.equal(templates.length, 55);
+  assert.equal(templates.length, 59);
   assert.equal(systemCardType(invitation.id), 'invitation');
   assert.equal(systemCardType(greeting.id), 'greeting');
   assert.equal(systemCardType('ban-do-ngay-ra-truong'), 'greeting');
   assert.equal(systemCardType('future-template'), 'unspecified');
-  assert.equal(templates.filter(t => systemCardType(t.id) === 'invitation').length, 20);
-  assert.equal(templates.filter(t => systemCardType(t.id) === 'greeting').length, 35);
+  assert.equal(templates.filter(t => systemCardType(t.id) === 'invitation').length, 23);
+  assert.equal(templates.filter(t => systemCardType(t.id) === 'greeting').length, 36);
 });
 
 test('API chỉ gán loại cho mẫu hệ thống, không sửa bản ghi nguồn', () => {

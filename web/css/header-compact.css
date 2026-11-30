@@ -30,7 +30,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px 12px;
-    max-height: calc(100svh - 84px);
+    max-height: calc(100svh - var(--header-row) - 1px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 14px max(24px, calc((100vw - 880px) / 2)) 20px;
@@ -43,19 +43,66 @@
     min-height: 48px;
     padding: 12px 14px;
     font-family: var(--font-body);
-    font-size: 15px;
+    font-size: var(--header-link-type);
     font-weight: 650;
     line-height: 1.5;
   }
 
-  .site-header .mobile-nav [data-locale-select] {
-    min-height: 44px;
+}
+
+@media (max-width: 360px) {
+  .site-header .nav-inner {
+    gap: 8px;
   }
+
+  .site-header .brand,
+  .site-header .nav-actions {
+    gap: 6px;
+  }
+
+  .site-header .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .site-header .brand-name {
+    font-size: 21px;
+  }
+}
+
+/* Một header gọn để Canvas và thiệp nhận giữ được diện tích làm việc. */
+body:is(.is-designing, .is-playing-gift) {
+  --compact-header-row: 52px;
+}
+body.is-designing {
+  --workspace-viewport: calc(100dvh - var(--compact-header-row) - 1px);
+}
+
+body:is(.is-designing, .is-playing-gift) #site-header .nav-inner {
+  min-height: var(--compact-header-row);
+  gap: 12px;
+}
+
+body:is(.is-designing, .is-playing-gift) #site-header :is(.nav-links, .nav-studio, .login-trigger, .avatar-button, .nav-toggle, .mobile-nav, .account-menu) {
+  display: none !important;
+}
+
+body:is(.is-designing, .is-playing-gift) #site-header .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+
+body:is(.is-designing, .is-playing-gift) #site-header .brand-name {
+  font-size: 21px;
+}
+
+body.is-designing:has(.editor-sheet-open) #site-header {
+  z-index: 30;
 }
 
 /* Mở rộng vùng chạm và hỗ trợ điều hướng bằng bàn phím. */
 .site-header .nav-toggle:focus-visible,
-.site-header .mobile-nav :is(a, button, select):focus-visible {
+.site-header :is(.mobile-nav, .account-menu) :is(a, button):focus-visible {
   outline: 3px solid var(--brand-focus, var(--purple));
   outline-offset: 3px;
 }

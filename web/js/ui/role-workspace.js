@@ -9,11 +9,11 @@ const localDestination = /^(?:#[a-z][a-z0-9-]*|\/[a-z0-9/_-]+)$/;
 export function roleQuickLinks(items = []) {
   return `<nav class="role-workspace__links" ${attr('aria-label', 'role.workspace.nav')}>
     ${items.map(({ href, labelKey, iconName }) => {
-      if (!localDestination.test(href)) throw new TypeError('Invalid role navigation destination');
-      return `<a class="role-workspace__link" href="${escapeHtml(href)}"${href.startsWith('/') ? ' data-link' : ''}>
+    if (!localDestination.test(href)) throw new TypeError('Invalid role navigation destination');
+    return `<a class="role-workspace__link" href="${escapeHtml(href)}"${href.startsWith('/') ? ' data-link' : ''}>
         ${icon(iconName, 18)}<span>${text(labelKey)}</span>${icon('arrow-up-right', 14)}
       </a>`;
-    }).join('')}
+  }).join('')}
   </nav>`;
 }
 

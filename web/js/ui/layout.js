@@ -1,30 +1,23 @@
 import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { attr, localeControl, text } from "../core/i18n.js";
+import { explorePanel, exploreToggle } from './explore-nav.js';
 
-export function createLayout({ state, header, footer, homeClosing }) {
+export function createLayout({ state, header, footer }) {
   let headerKey;
-  let footerIsHome;
+  let footerRendered = false;
 
   function activeLink(path, label) {
-    const current = location.pathname;
-    const active =
-      path === "/"
-        ? current === "/"
-        : current === path ||
-          (path === "/explore" &&
-            ["/template/", "/create/"].some((prefix) =>
-              current.startsWith(prefix),
-            ));
+    const active = location.pathname === path;
     return `<a href="${path}" data-link class="${active ? "is-active" : ""}" ${active ? 'aria-current="page"' : ""}>${label}</a>`;
   }
 
   function refreshNav() {
     const signedIn = Boolean(state.user);
-    const home = location.pathname === '/';
+    const exploreActive = location.pathname === "/explore" ||
+      ["/template/", "/create/"].some(prefix => location.pathname.startsWith(prefix));
     const links = [
       activeLink("/", text("shell.nav.home")),
-      activeLink("/explore", text("shell.nav.explore")),
       activeLink("/creator", text("shell.nav.forCreators")),
       activeLink("/pricing", text("shell.pages.pricing")),
       activeLink("/about", text("shell.nav.about")),
@@ -43,7 +36,7 @@ export function createLayout({ state, header, footer, homeClosing }) {
           <img class="brand-mark" src="/assets/momevia-brand-92.webp" alt="" width="50" height="50" loading="lazy" />
           <span class="brand-name">momevia<span class="brand-period">.</span></span>
         </a>
-        <nav class="nav-links" ${attr("aria-label", "shell.nav.main")}>${links.join("")}</nav>
+        <nav class="nav-links" ${attr("aria-label", "shell.nav.main")}>${links[0]}${exploreToggle('explore-nav-desktop', exploreActive)}${links.slice(1).join("")}</nav>
         <div class="nav-actions">
           ${localeControl()}
           ${
@@ -57,6 +50,7 @@ export function createLayout({ state, header, footer, homeClosing }) {
           <button type="button" class="icon-button nav-toggle" data-action="toggle-menu" ${attr("aria-label", "shell.nav.openMenu")} aria-expanded="false" aria-controls="mobile-nav">${icon("menu", 22)}</button>
         </div>
       </div>
+      ${explorePanel('explore-nav-desktop')}
       ${
         signedIn
           ? `<div class="account-menu" id="account-menu" hidden>
@@ -73,8 +67,9 @@ export function createLayout({ state, header, footer, homeClosing }) {
           : ""
       }
       <nav class="mobile-nav" id="mobile-nav" hidden ${attr("aria-label", "shell.nav.main")}>
-        ${localeControl()}
-        ${links.join("")}
+        ${links[0]}
+        <div class="explore-nav__mobile">${exploreToggle('explore-nav-mobile', exploreActive)}${explorePanel('explore-nav-mobile')}</div>
+        ${links.slice(1).join("")}
         ${signedIn ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/favorites" data-link>${text("shell.pages.favorites")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>` : `<a href="/login" data-link>${text("shell.pages.login")}</a>`}
         ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
         ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a><a href="/admin/payments" data-link>${text("shell.pages.adminPayments")}</a><a href="/admin/library" data-link>${text('adminLibrary.nav')}</a>` : ''}
@@ -82,10 +77,9 @@ export function createLayout({ state, header, footer, homeClosing }) {
     `;
       headerKey = nextHeaderKey;
     }
-    if (footerIsHome === home) return;
+    if (footerRendered) return;
     footer.innerHTML = `
       <div class="container wrap">
-      ${home && homeClosing ? `<div class="home-footer-faq">${homeClosing()}</div>` : ''}
       <div class="footer-grid">
         <div class="footer-about"><div class="footer-logo">momevia<span>.</span></div>
         <p>${text("shell.footer.pitch")}</p></div>
@@ -96,7 +90,7 @@ export function createLayout({ state, header, footer, homeClosing }) {
       <div class="footer-bottom"><span>${text("shell.footer.copyright")}</span></div>
       </div>
     `;
-    footerIsHome = home;
+    footerRendered = true;
   }
 
   return { activeLink, refreshNav };

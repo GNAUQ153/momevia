@@ -75,13 +75,8 @@ html[data-festival="christmas"] body:not(.is-designing) .festival-lights {
   background: #922131;
 }
 .is-home .moments-hero[data-season="christmas"] .open-me-stack {
-  background: var(--festival-evergreen);
-}
-.is-home .moments-hero[data-season="christmas"] .mkt-stage__atmosphere {
-  background: radial-gradient(ellipse at 60% 40%, #dbf0dd70, transparent 70%);
-}
-.is-home .moments-hero[data-season="christmas"] .mkt-stage__orb {
-  opacity: .44;
+  --showcase-top: #fff9ef;
+  --showcase-bottom: #dbece3;
 }
 .is-home .moments-hero[data-season="valentine"] {
   background: radial-gradient(ellipse at 78% 24%, #edb3c8, transparent 60%), #fff3ef;
@@ -213,8 +208,8 @@ html[data-festival-still="true"] .festival-lights::after {
 .festival-tree:not([hidden]) {
   position: absolute;
   z-index: 5;
-  bottom: 8%;
-  left: 2%;
+  top: 15px;
+  left: 15px;
   display: grid;
   justify-items: center;
   min-width: 44px;
@@ -224,16 +219,20 @@ html[data-festival-still="true"] .festival-lights::after {
   border-radius: 12px;
   background: #fff8eded;
   color: #103e35;
-  font: inherit;
-  font-size: .875rem;
-  font-weight: 700;
   cursor: pointer;
+}
+.festival-tree > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .festival-tree__art {
   position: relative;
   display: block;
-  width: 45px;
-  height: 55px;
+  width: 28px;
+  height: 34px;
   background: #216653;
   clip-path: polygon(50% 0, 78% 34%, 66% 34%, 90% 62%, 75% 62%, 100% 90%, 57% 90%, 57% 100%, 43% 100%, 43% 90%, 0 90%, 25% 62%, 10% 62%, 34% 34%, 22% 34%);
 }
@@ -241,15 +240,15 @@ html[data-festival-still="true"] .festival-lights::after {
   position: absolute;
   top: 29%;
   left: 44%;
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: #fff8ed70;
-  box-shadow: -8px 16px #fff8ed70, 9px 21px #fff8ed70, -14px 29px #fff8ed70, 13px 32px #fff8ed70;
+  box-shadow: -5px 9px #fff8ed70, 6px 12px #fff8ed70, -8px 17px #fff8ed70, 8px 19px #fff8ed70;
 }
 .festival-tree[aria-pressed="true"] .festival-tree__art i {
   background: #ffdc68;
-  box-shadow: -8px 16px #ffdf6c, 9px 21px #ffe5ad, -14px 29px #ffd348, 13px 32px #fff0ad;
+  box-shadow: -5px 9px #ffdf6c, 6px 12px #ffe5ad, -8px 17px #ffd348, 8px 19px #fff0ad;
   filter: drop-shadow(0 0 3px #ffdd69);
 }
 .festival-advent:not([hidden]) {
@@ -433,26 +432,8 @@ html[data-festival-still="true"] .festival-lights::after {
   .festival-countdown:not([hidden]) {
     font-size: .8125rem;
   }
-  .festival-tree:not([hidden]) {
-    bottom: 2%;
-    left: 0;
-  }
-  .festival-tree > span:last-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .festival-tree__art {
-    width: 26px;
-    height: 37px;
-  }
-  .festival-tree__art i {
-    transform: scale(.55);
-    transform-origin: top center;
-  }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .festival-particles,
   .festival-unboxing {

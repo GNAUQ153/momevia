@@ -251,7 +251,7 @@ export async function runExpandedApi(base, cookie, otherCookie, { artifacts, all
     const ack=await save(draft,document);
     const {gift}=await api('/gifts/gifts/from-design',{status:201,body:{designId:draft.id,expectedRevision:ack.savedRevision,
       expectedDocumentHash:ack.documentHash,idempotencyKey:randomUUID()}});
-    controls = {draftId:draft.id,slug:gift.slug};
+    controls = {draftId:draft.id,slug:gift.slug,sceneIds:document.scenes.map(scene=>scene.id)};
   }
   return { cards,controls };
 }

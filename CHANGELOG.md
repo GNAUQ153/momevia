@@ -1,3 +1,120 @@
+## Unreleased — Tạo, gửi và quản lý thiệp MVP (2026-11-29)
+
+- Khách có thể chỉnh nội dung Sunny Wishes và Confetti trước khi đăng nhập, rồi nhận lại nháp trong tài khoản đã chọn.
+- Chủ quà có thể đính chính lịch và địa điểm trên cùng liên kết, giữ các phản hồi RSVP và tải ảnh bìa PNG từ quà đã phát hành. Với thiệp cũ thiếu thông tin liên kết đồng hồ, chủ quà chọn đồng hồ đi theo lịch mới.
+- Identity bảo vệ Admin cuối cùng và ghi lịch sử đổi quyền trong 90 ngày. Admin có báo cáo tổng hợp hành trình tạo và nhận thiệp với thời hạn lưu sự kiện 30 ngày.
+
+## Unreleased - Hero phong bì, menu Khám phá và màn bắt đầu thiết kế (2026-11-29)
+
+- Hero trang chủ là phong bì: chạm để mở và xem lá thư mẫu, kéo ngang để xoay hoặc đổi phong bì. Chạm vào lá thư để mở Preview.
+- Menu Khám phá ở header có lối tắt theo dịp, tất cả mẫu và tự thiết kế thiệp.
+- Màn bắt đầu thiết kế giải thích từng cách bắt đầu. Preview trong Creator có chế độ Thiết kế/Người nhận và danh sách lớp trong thiệp.
+- Cập nhật hai test kiểm tra test trình duyệt Hero theo bố cục phong bì.
+
+## Unreleased — PR #35 CI regression compatibility (2026-11-29)
+
+- Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.
+- Include the popup-card insertion in the 326-element browser regression while retaining the original 100-element check.
+- Select synthetic interaction scenes by ID in both preview and every public keyboard/touch navigation step so newly added blocks cannot shift regression targets.
+- Sample the running cap-turn animation at a fixed timeline position instead of a timing-sensitive 480ms pose.
+
+## Unreleased — PR #35 merge compatibility (2026-11-29)
+
+- Preserve restored interactive and correspondence templates alongside the current stationery upgrades, 3D opening flow and sender controls.
+- Keep client build revision checks, Three.js licensing, localized copy and screen-fit previews together after merging main.
+
+## Unreleased - Thư mẫu tương tác và hành trình trang chủ (2026-11-29)
+
+- Mục "Cách hoạt động" có thư mẫu cho chọn màu và nhập lời chúc, xem trước ngay trên trang. Các bước dùng biểu tượng thay cho số thứ tự.
+- Hành trình trang chủ thêm thanh tiến độ, phong bì và nơ hộp quà. Phần điều hướng bước gọn hơn.
+- Mũi tên dãy mẫu thiệp dùng biểu tượng Material Icons (Apache 2.0), giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
+
+## Unreleased - FAQ trang chủ và bộ lọc Catalog dạng thanh bên (2026-11-29)
+
+- FAQ trở thành một mục riêng ở cuối trang chủ, không còn nằm trong footer. Footer giống nhau trên mọi trang.
+- Hero tự chuyển mẫu bằng một đồng hồ ẩn, bỏ hàng nút chọn mẫu bên dưới.
+- Bộ lọc Catalog chia thành các nhóm thu gọn được trong thanh bên, có nút ẩn hoặc hiện bộ lọc.
+
+## Unreleased - Sửa deploy Railway thiếu Lottie (2026-11-29)
+
+- Railway bỏ sót `web/js/vendor/lottie-light.mjs` khi upload vì `.gitignore` chặn cả thư mục vendor, làm build production lỗi. Giờ chỉ chặn file vendor do build sinh ra.
+- Thêm test báo lỗi khi có file đã commit mà vẫn bị `.gitignore` chặn.
+
+## Unreleased - Thông số kiểu chữ header (2026-11-29)
+
+- Điều hướng desktop dùng Be Vietnam Pro 15 px, độ đậm 500 và 600 khi đang chọn. Hàng header cao tối thiểu 72 px.
+- Nút và bộ chọn VI/EN dùng 14 px. Mục trong menu tài khoản dùng 15 px và giữ vùng chạm tối thiểu 44 px.
+
+## Unreleased - Gọn điều khiển trang chủ (2026-11-29)
+
+- Bỏ nút tắt hiệu ứng lễ và nút tạm dừng chuyển mẫu. Hiệu ứng lễ và tự chuyển tuân theo tùy chọn giảm chuyển động của thiết bị.
+
+## Unreleased - Header và dãy mẫu thiệp trang chủ (2026-11-29)
+
+- Đồng nhất cỡ chữ điều hướng, tăng độ rõ của tên và vai trò trong menu tài khoản.
+- Thay hàng nút theo dịp bằng hai mũi tên chuyển mẫu và giữ cơ chế tự chạy của dãy thiệp.
+
+## Unreleased - Dùng chung bộ đổi ngôn ngữ ở header (2026-11-29)
+
+- Một bộ chọn VI/EN cho toàn website trên desktop và điện thoại. Canvas Editor và trình xem thiệp Canvas dùng header gọn.
+- Gỡ các bộ chọn lặp trong menu, cửa sổ xem trước, trình chỉnh thiệp và hộp thoại.
+
+## Unreleased - Chỉnh cảnh mở 3D trong Canvas Editor (2026-11-29)
+
+- Chọn mô hình, bảng màu, bề mặt, góc xoay và hạt sáng ngay trong editor. Cho kéo xoay, xem thử và hoàn tác cài đặt.
+- Lưu tùy chọn cùng bản nháp và dùng lại trong link nhận. Bề mặt thiệp 3D lấy nội dung từ cảnh được mở.
+
+## Unreleased - Mở thiệp bằng Three.js (2026-11-29)
+
+- Thêm bốn mô hình mở thiệp cho 14 Originals theo dịp, sử dụng minh họa của từng mẫu trong cảnh 3D.
+- Dùng chung hiệu ứng trong bản xem trước và link nhận. Phong thư 3D dùng màu giấy, loại nắp, dấu niêm và nền do người gửi chọn.
+- Tải Three.js theo thao tác mở thiệp. Hỗ trợ giảm chuyển động và mở theo giao diện tiêu chuẩn trên thiết bị thiếu WebGL2.
+
+## Unreleased - Bàn viết thiệp dành cho Sender (2026-11-29)
+
+- Thêm ba bước Lời nhắn, Gói thiệp và Xem và gửi cho luồng tạo nhanh từ mẫu.
+- Cho xem trực tiếp phong thư, dấu niêm, chất giấy và nền. Phong thư dùng tên người nhận và lưu trong cùng bản nháp.
+- Người nhận có thể mở phong thư hoặc xem thiệp ngay. Bản xem trước dùng cùng cách trình bày với link đã gửi.
+
+## Unreleased - Thiệp minh họa Momevia Originals (2026-11-29)
+
+- Thiết kế lại 14 mẫu Giáng sinh, Sinh nhật, Tốt nghiệp và Đám cưới bằng minh họa vector riêng, gồm bìa, bản thu nhỏ, giấy mời và khung ảnh.
+- Bổ sung chuyển động lật thiệp và lời dẫn VI/EN. Giữ mã mẫu, luồng tương tác, RSVP và hồi đáp.
+- Cập nhật định nghĩa hệ thống có nội dung trùng bản cũ trong thư viện MySQL và lưu lịch sử revision.
+
+## Unreleased — Phong bì lớn và sticker ló đầu (2026-11-29)
+
+- Làm gọn hai thiệp một trang, đưa phong bì lên làm trọng tâm. Bốn sticker giấy cắt thay nhãn ngoài, phần dưới nằm sau mép phong bì. Tên và nội dung hiện khi mở popup.
+
+## Unreleased — Phong bì giấy gấp cho hai mẫu một trang (2026-11-29)
+
+- Giữ nguyên mặt trước khi nắp mở. Bốn hình minh họa ngắn gọn nhô lên từ bên trong, mỗi hình mở một nội dung riêng.
+- Canvas cho đổi kiểu phong bì, màu nhấn, hình từng ngăn và nhịp mở. Giao diện thấp thu cụm hình theo không gian còn lại, popup giữ nguyên cụm ký tự khi chia trang.
+
+## Unreleased — Đồng bộ giao diện và khôi phục bản xem thử (2026-11-29)
+
+- Tải lại đúng mẫu đang chọn khi tab cũ không tải được tài nguyên của trình xem và máy chủ đã phục vụ bản dựng mới. Lỗi dữ liệu mẫu tiếp tục thử lại như trước.
+- Bản dev chuyển sang bản dựng tương thích khi build hoàn tất. Gói Hostinger trả 404 đúng cho tệp giao diện bị thiếu.
+- Toàn bộ bản xem thử hiển thị vừa màn hình, kể cả mẫu có bố cục đã lưu ở chế độ đọc cuộn.
+- Bản dùng kho JSON có thể đọc chung một thư viện Canvas MySQL. Cấu hình này giữ riêng tài khoản, nháp và quà của từng môi trường.
+
+## Unreleased — Vừa màn hình và thiệp popup một trang (2026-11-29)
+
+- Thêm chế độ Vừa màn hình, giữ bố cục trong khung và phân trang phần chữ dài. Mẫu hệ thống mới bắt đầu với lựa chọn này.
+- Thêm phần tử Phong bì bốn ngăn trong Canvas. Popup có hỗ trợ bàn phím, chia trang, giảm chuyển động và quà bật mí.
+- Thêm hai mẫu miễn phí Dạ tiệc sau rèm và Bưu tiệc hoa giấy.
+
+## Unreleased — Khôi phục ba mẫu có sẵn (2026-11-29)
+
+- Thêm các bố cục còn thiếu của Lời mời bên hiên, Cuộn phim ngày ấy và Bản đồ ngày ra trường cho kho Canvas đã có dữ liệu. Ba mẫu miễn phí xuất hiện lại trong danh mục, theo trạng thái Catalog và Canvas hiện có.
+- Giữ cỡ chữ trên điện thoại, để nút điều hướng ở chân thiệp và dùng chuyển cảnh giấy. Cuộn phim có hiệu ứng chuyển ảnh, ảnh vẫn là trường tùy chọn.
+
+## Unreleased — Rà soát thư viện và thêm hai mẫu (2026-11-29)
+
+- Thêm hai mẫu Canvas miễn phí Mật mã đom đóm và Bưu kiện gửi ngày mai, với bìa gốc, hiệu ứng mở và hồi đáp.
+- Áp dụng cách đọc giữ cỡ chữ cho 47 mẫu hệ thống đã đo trên màn hình hẹp. Những mẫu cũ chưa có chuyển động mở hoặc chuyển trang được bổ sung hiệu ứng chọn được trong Canvas.
+- Cải thiện bản xem thử của mẫu Creator và vùng bấm ngày trên lịch. Các bản đã phát hành tiếp tục dùng trạng thái bố cục đã lưu.
+
 ## Unreleased — Năm mẫu thiệp tương tác miễn phí (2026-11-29)
 
 - Thêm Hồ sơ đêm tốt nghiệp, Ga hẹn bạn cũ, Bưu thiếp hai mùa, Vườn ép trong thư và Vé vào mây cho thư viện. Nội dung Việt–Anh và các lớp Canvas có thể chỉnh sửa.

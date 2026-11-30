@@ -158,15 +158,16 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     await addTab.click();
     // Không giảm bộ cũ: 100 khối gốc + 24 họa tiết Phase 5.4 + 48 vector Phase 5.5.
     const catalogIds = catalog.flatMap(group => group.items.map(item => item.id));
-    assert.equal(catalogIds.filter(id => !/^m5[45]-/.test(id) && !id.startsWith('object-') && !id.startsWith('natural-') && !id.startsWith('motion-') && !id.startsWith('garden-') && !id.startsWith('drive-') && !id.startsWith('signature-') && !EVENT_CLUSTER_IDS.includes(id) && id!=='sound-button').length, 100, 'Không được thiếu 100 elements gốc');
+    assert.equal(catalogIds.filter(id => !/^m5[45]-/.test(id) && !id.startsWith('object-') && !id.startsWith('natural-') && !id.startsWith('motion-') && !id.startsWith('garden-') && !id.startsWith('drive-') && !id.startsWith('signature-') && !EVENT_CLUSTER_IDS.includes(id) && !['sound-button', 'popup-card'].includes(id)).length, 100, 'Không được thiếu 100 elements gốc');
+    assert(catalogIds.includes('popup-card'), 'Khối thiệp bật mở phải có trong thư viện');
     assert.equal(catalogIds.filter(id=>id.startsWith('object-')).length,21,'All 21 refreshed objects are reusable insertions');
     assert.equal(catalogIds.filter(id => id.startsWith('m54-')).length, 24, 'Không được mất sticker Phase 5.4');
     assert.equal(catalogIds.filter(id => id.startsWith('m55-')).length, 48, 'Phải có đủ 48 hình trang trí mới');
-    assert.equal(new Set(catalogIds).size, 325, 'Không được trùng ID element');
+    assert.equal(new Set(catalogIds).size, 326, 'Không được trùng ID element');
     const visibleIds = await page.locator('[data-block]:visible').evaluateAll(nodes => nodes.map(node => node.dataset.block));
     assert.deepEqual(visibleIds.slice().sort(), catalogIds.slice().sort(),
-      'Thư viện phải hiển thị đủ 325 elements, không thiếu hoặc trùng mục');
-    assert.match(await page.locator('#editor-block-count').innerText(), /325/);
+      'Thư viện phải hiển thị đủ 326 elements, không thiếu hoặc trùng mục');
+    assert.match(await page.locator('#editor-block-count').innerText(), /326/);
     await shot(page,'library-1440.png');
     const search = page.locator('[data-block-search]');
     await search.fill('con dau');
@@ -241,7 +242,7 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     await control('filter-blocks').filter({hasText:'Vừa dùng'}).click();
     assert.equal(await page.locator('[data-block]:visible').count(), 12);
     await control('filter-blocks').filter({hasText:'Tất cả'}).click();
-    assert.equal(await page.locator('[data-block]:visible').count(), 325);
+    assert.equal(await page.locator('[data-block]:visible').count(), 326);
     if (artifacts) {
       await page.evaluate(() => {
         const doc = globalThis.document;
@@ -374,6 +375,7 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     console.log('PASS Browser ảnh vòm và album: tải/thay, crop, alt, chú thích, nhân bản, undo và lưu lại');
 
     await control('preview').click();
+    await dialog.locator('.gift-runtime-scene-select').selectOption('flip-card');
     await dialog.locator('.gift-runtime-flip-card').getByRole('button',{name:'Lật thẻ'}).press('Space');
     await dialog.getByText('Mình nhớ những buổi chiều nghe bạn kể chuyện.').waitFor();
     await close();
@@ -392,22 +394,27 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
 
     const guest = await pageFor(mobile);
     const stagePublic = guest.locator('.gift-runtime-stage:not([inert])');
-    const nav = n => stagePublic.getByRole('button', { name: `Cảnh QA ${n}`, exact: true });
+    const nav = id => {
+      const index = controls.sceneIds.indexOf(id);
+      assert(index >= 0, `Missing interaction scene: ${id}`);
+      return stagePublic.getByRole('button', { name: `Cảnh QA ${index + 1}`, exact: true });
+    };
     await guest.goto(`${base}/g/${controls.slug}`);
     assert.equal(await guest.locator('.gift-runtime-navigation,.gift-runtime-progress').count(), 0);
+    await nav('flip-card').tap();
     const flip = stagePublic.getByRole('button',{name:'Lật thẻ'});
     await flip.tap();
     assert.equal(await flip.getAttribute('aria-pressed'),'true');
-    await nav(2).tap();
+    await nav('scratch-ticket').tap();
     await stagePublic.getByRole('button',{name:'Mở ngay',...exact}).press('Enter');
     await stagePublic.getByText('Hẹn nhau ở quán nhỏ cuối phố nhé!').waitFor();
-    await nav(3).tap();
+    await nav('foldout-letter').tap();
     const fold = stagePublic.getByText('Điều mình muốn nói',exact);
     await fold.press('Enter');
     await stagePublic.getByText('Cảm ơn vì bạn luôn dành thời gian.').waitFor();
     await fold.tap();
     assert(!await stagePublic.getByText('Cảm ơn vì bạn luôn dành thời gian.').isVisible());
-    await nav(4).tap();
+    await nav('swipe-album').tap();
     const picture = stagePublic.locator('.gift-interaction-picture');
     await picture.getByAltText('Ảnh QA 1').waitFor();
     await picture.scrollIntoViewIfNeeded();
@@ -423,37 +430,37 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
     await stagePublic.getByText('Ảnh 1/2',exact).waitFor();
     await stagePublic.getByRole('button',{name:'Sau',...exact}).tap();
     await stagePublic.getByText('Ảnh 2/2',exact).waitFor();
-    await nav(5).tap();
+    await nav('photo-comparison').tap();
     const slider=stagePublic.getByRole('slider');
     await slider.press('ArrowRight');
     assert.equal(await slider.inputValue(),'51');
     await slider.tap({position:{x:30,y:10}});
     assert(Number(await slider.inputValue())<51);
-    await nav(6).tap();
+    await nav('scene-choices').tap();
     await stagePublic.getByRole('button',{name:'Một ngày mưa'}).press('Enter');
     await stagePublic.getByRole('button',{name:'Bình yên'}).tap();
     await stagePublic.getByText('Chúc bạn mỗi ngày có chút thời gian cho mình.').waitFor();
     await stagePublic.getByRole('button',{name:'Niềm vui'}).press('Space');
     await stagePublic.getByText('Chúc bạn có nhiều điều nhỏ để mỉm cười.').waitFor();
-    await nav(6).tap();
+    await nav('scene-choices').tap();
     await stagePublic.getByRole('button',{name:'Một ngày nắng'}).tap();
     await stagePublic.getByRole('button',{name:'Thắp nến'}).press('Space');
     await stagePublic.getByText('Chúc điều bạn ước sẽ thành hiện thực.').waitFor();
-    await nav(9).tap();
+    await nav('heart-puzzle').tap();
     await stagePublic.getByRole('button',{name:'Mảnh 1'}).tap();
     await stagePublic.getByRole('button',{name:'Mảnh 2'}).press('Enter');
     await stagePublic.getByRole('button',{name:'Mảnh 3'}).tap();
     await stagePublic.getByText('Mỗi mảnh đều nhắc mình tới bạn.').waitFor();
-    await nav(10).tap();
+    await nav('event-countdown').tap();
     await stagePublic.getByText('Đến giờ gặp nhau rồi!').waitFor();
     const timers = await guest.evaluate(()=>globalThis.canvasQaTimers.size);
-    await nav(11).tap();
+    await nav('future-clock').tap();
     await stagePublic.locator('time[datetime]').waitFor();
     assert.equal(await guest.evaluate(()=>globalThis.canvasQaTimers.size),timers+1);
-    await nav(1).tap();
+    await nav('flip-card').tap();
     assert.equal(await guest.evaluate(()=>globalThis.canvasQaTimers.size),timers);
     assert.equal(await flip.getAttribute('aria-pressed'),'false');
-    await nav(2).tap();
+    await nav('scratch-ticket').tap();
     assert(await stagePublic.getByRole('button',{name:'Mở ngay',...exact}).isVisible());
     const scratch = stagePublic.locator('.gift-scratch-canvas');
     await scratch.scrollIntoViewIfNeeded();
@@ -464,7 +471,7 @@ export async function runExpandedBrowser(base, cookie, {cards, controls}, artifa
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:scratchBox.x+5+(scratchBox.width-10)*step/16,y:row}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await stagePublic.getByText('Hẹn nhau ở quán nhỏ cuối phố nhé!').waitFor();
-    await nav(4).press('Enter');
+    await nav('swipe-album').press('Enter');
     await stagePublic.getByText('Ảnh 1/2',exact).waitFor();
     console.log('PASS Browser public 10 tương tác bằng bàn phím/touch và đặt lại khi rời cảnh');
 

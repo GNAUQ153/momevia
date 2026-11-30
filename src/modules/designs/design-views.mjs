@@ -2,6 +2,7 @@ import { publicDocument } from '../../../web/js/shared/canvas/index.js';
 import { publicInvitation, invitationSlots } from '../../../web/js/shared/canvas/invitation.js';
 import { clearTemplateBindingDefaults } from '../../../web/js/shared/canvas/personalization.js';
 import { giftStatus } from '../gifts/access.mjs';
+import { effectiveSnapshot, eventVersion } from '../gifts/event-corrections.mjs';
 import { systemCardType } from '../../../web/js/shared/card-type.js';
 
 const copy = value => structuredClone(value);
@@ -35,10 +36,13 @@ export function publicGiftView(gift) {
   const base = { ...giftSummary(gift), message: gift.message, photoUrl: gift.imageFile ? `/api/gifts/gifts/${gift.slug}/photo` : null };
   if (gift.documentSnapshot) {
     base.runtimeVersion = gift.runtimeVersion; base.schemaVersion = gift.documentSnapshot.schemaVersion;
-    base.documentSnapshot = publicDocument(gift.documentSnapshot);
+    base.documentSnapshot = publicDocument(effectiveSnapshot(gift));
     // Reader cũ vẫn đọc được Canvas: dữ liệu sự kiện có contract riêng ở API.
     const invitation = publicInvitation(base.documentSnapshot);
-    if (invitation) base.invitation = invitation;
+    if (invitation) {
+      base.invitation = invitation;
+      base.eventVersion = eventVersion(gift);
+    }
     delete base.documentSnapshot.invitation;
   }
   return base;

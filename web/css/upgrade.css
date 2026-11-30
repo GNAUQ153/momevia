@@ -16,18 +16,16 @@
   letter-spacing: -0.055em;
 }
 .nav-links {
-  gap: 23px;
+  gap: 24px;
 }
-.nav-links a {
+.nav-links :is(a, .explore-nav__toggle) {
   padding: 13px 0;
-  font-size: 12.5px;
-  font-weight: 700;
 }
-.nav-links a.is-active {
+.nav-links .is-active {
   color: var(--purple);
-  font-weight: 800;
+  font-weight: 600;
 }
-.nav-links a.is-active::after {
+.nav-links .is-active::after {
   bottom: 4px;
   height: 3px;
   border-radius: 4px;
@@ -44,17 +42,21 @@
 .nav-actions .login-trigger {
   min-height: 44px;
   padding: 10px 20px;
-  font-size: 13px;
+  font-size: var(--header-button-type);
+  font-weight: 600;
+  line-height: 1.5;
 }
 .nav-studio.is-current {
   color: var(--purple);
 }
-.mobile-nav a.is-active {
+.mobile-nav :is(a, .explore-nav__toggle).is-active {
   color: var(--purple);
-  background: var(--app-accent-soft);
   font-weight: 800;
 }
-.mobile-nav button {
+.mobile-nav a.is-active {
+  background: var(--app-accent-soft);
+}
+.mobile-nav button:not(.explore-nav__toggle) {
   background: var(--purple);
   color: white;
   justify-content: center;

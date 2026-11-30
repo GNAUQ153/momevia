@@ -14,9 +14,9 @@ const validRef = value => typeof value === 'string' && value.length === 64 && /^
 export function inventoryView(data, selected = null) {
   const rows = data?.sessions;
   if (!Array.isArray(rows) || !rows.length || rows.length > limit || rows.filter(row => row?.current === true).length !== 1 ||
-      typeof data.truncated !== 'boolean' || !Number.isSafeInteger(data.unclassifiedCount) || data.unclassifiedCount < 0 ||
-      rows.some(row => !row || typeof row.current !== 'boolean' || !validDate(row.expiresAt) || (row.issuedAt !== null && !validDate(row.issuedAt)) ||
-        (row.revokeRef !== undefined && (row.current || !validRef(row.revokeRef))))) throw new Error('Invalid session inventory');
+    typeof data.truncated !== 'boolean' || !Number.isSafeInteger(data.unclassifiedCount) || data.unclassifiedCount < 0 ||
+    rows.some(row => !row || typeof row.current !== 'boolean' || !validDate(row.expiresAt) || (row.issuedAt !== null && !validDate(row.issuedAt)) ||
+      (row.revokeRef !== undefined && (row.current || !validRef(row.revokeRef))))) throw new Error('Invalid session inventory');
   const refs = rows.filter(row => row.revokeRef !== undefined).map(row => row.revokeRef);
   if (new Set(refs).size !== refs.length) throw new Error('Duplicate session action reference');
   const action = row => !row.revokeRef ? '' : row.revokeRef === selected

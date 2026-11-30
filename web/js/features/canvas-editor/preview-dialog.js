@@ -4,6 +4,7 @@ import { button, iconButton, node, trapDialog } from "./dom.js";
 
 export function openCanvasPreview({
   document: canvasDocument,
+  templateId,
   assetUrl,
   quickMode,
   effectPreview,
@@ -49,6 +50,7 @@ export function openCanvasPreview({
   try {
     player = mountPlayer(dialog.querySelector(".editor-preview-player"), {
       document: canvasDocument,
+      templateId,
       assetUrl,
       mode: "preview",
       effectPreview,

@@ -34,7 +34,7 @@ export function createPageTransition(main, root = document.documentElement) {
         const active = animation;
         active.finished.then(() => {
           if (animation === active) { active.cancel(); animation = null; }
-        }, () => {});
+        }, () => { });
       };
     },
   };

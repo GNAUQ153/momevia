@@ -16,7 +16,8 @@ test('One foreground cover has a fixed artboard and a bounded teaser stage', () 
 
 test('Browser regression measures the featured cover and all five layers without hiding page overflow', () => {
   const browserTest = read('tests/browser/home.mjs');
-  assert.match(browserTest, /coverBox\.x >= frame\.x && coverBox\.x \+ coverBox\.width <= frame\.x \+ frame\.width/);
+  // Hero dạng phong bì: lá thư mở ra phải nằm gọn trong vùng phong bì.
+  assert.match(browserTest, /letter\.y > stageBox\.y && letter\.y \+ letter\.height < stageBox\.y \+ stageBox\.height/);
   assert.match(browserTest, /Exactly one featured sample/);
   assert.match(browserTest, /boundingBox\(\)/);
   assert.match(browserTest, /documentElement\.scrollWidth\), width/);

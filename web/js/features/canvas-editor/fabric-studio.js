@@ -1,4 +1,4 @@
-import { createLocaleControl, message, setAttr, setText, t } from "../../core/i18n.js";
+import { message, setAttr, setText, t } from "../../core/i18n.js";
 import { dropCapFabricObject, bindDropCapFabricObject } from './fabric-drop-cap.js';
 import { node, button } from './dom.js';
 import { canFabricEdit, fabricView, fabricDiff, isOptionalEmptyPhoto } from './fabric-adapter.js';
@@ -401,7 +401,6 @@ export async function openFabricStudio({ snapshot, sceneId, policy, assetUrl, on
       node('strong', {}, message("editor.fabric.badge")),
       node('p', {}, message("editor.fabric.description")),
     ),
-    createLocaleControl(),
     button(message("common.actions.close"), 'fabric-close'),
   );
   const actions = node('div', { class: 'fabric-actions', role: 'toolbar', 'aria-label': message("editor.fabric.toolbar") });

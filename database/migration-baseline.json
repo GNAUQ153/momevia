@@ -78,5 +78,13 @@
   {
     "version": "020_session_inventory",
     "sha256": "5fe52cac61a2828b917b95bd8f2dfc265b16c60caf63150b2be103d31a087105"
+  },
+  {
+    "version": "021_identity_role_audit",
+    "sha256": "cbc43e3d1b0cb7e5c952066f13863dc10945ea1bfb0d705269dd05e70dc66428"
+  },
+  {
+    "version": "022_mvp_journey",
+    "sha256": "86e05df97656a29c91e536064872c5849518644db5486c8f14ac30f131bbf022"
   }
 ]

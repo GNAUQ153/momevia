@@ -7,6 +7,7 @@ import { createInteractiveTemplate } from './interactive-templates.js';
 import { createOpenMeTemplate } from './open-me-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from './correspondence-meta.js';
 import { createCorrespondenceTemplate } from './correspondence-templates.js';
+import { createSinglePageTemplate } from './single-page-templates.js';
 import { canonicalText } from '../locale.js';
 import { templateCopyKey } from '../template-copy.js';
 import { createElement } from './registry.js';
@@ -17,6 +18,7 @@ import { paintEventCard } from './event-cards.js';
 import { libraryDocument } from './library-state.js';
 import { pinDocumentArtwork } from './library-materialize.js';
 import { paintRefreshedTemplate } from './refresh-21.js';
+import { REVIEWED_READING_IDS, repairReviewedTemplate } from './library-reading-review.js';
 
 // Built-in editable compositions, not Creator-approved versions or new products.
 // Existing IDs, prices and provenance stay with Catalog; only new starting layouts change.
@@ -67,6 +69,14 @@ const LAYER_NAMES = {
 export function createBasicTemplate(template, localize = canonicalText) {
   const configured = libraryDocument('template', template?.id, localize);
   if (configured) return validateDocument(pinDocumentArtwork(configured));
+  const authored = authoredTemplate(template, localize);
+  if (!authored || !Object.hasOwn(BASIC_TEMPLATES,template?.id)) return authored;
+  if (REVIEWED_READING_IDS.has(template.id)) repairReviewedTemplate(template.id, authored);
+  authored.responsive.sceneOverflow = 'screen-fit';
+  return validateDocument(authored);
+}
+
+function authoredTemplate(template, localize) {
   const drive=createDriveTemplate(template?.id,localize);
   if(drive)return validateDocument(drive);
   const signature = createSignatureTemplate(template?.id, localize);
@@ -74,6 +84,8 @@ export function createBasicTemplate(template, localize = canonicalText) {
   const original = createOriginalTemplate(template?.id, localize);
   if (original) return original;
   if (template?.id === GARDEN_TEA_ID) return validateDocument(createGardenTea(localize));
+  const single = createSinglePageTemplate(template?.id, localize);
+  if (single) return single;
   const correspondence = createCorrespondenceTemplate(template?.id, localize);
   if (correspondence) return correspondence;
   const openMe = createOpenMeTemplate(template?.id, localize);

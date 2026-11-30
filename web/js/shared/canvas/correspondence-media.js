@@ -4,7 +4,11 @@ export const CORRESPONDENCE_IMAGE_IDS = Object.freeze({
   "station": "event-correspondence-station-6947146436ad",
   "postcard": "event-correspondence-postcard-b588bb797a1d",
   "pressed": "event-correspondence-pressed-495d504a4f62",
-  "cloud": "event-correspondence-cloud-99217585352d"
+  "cloud": "event-correspondence-cloud-99217585352d",
+  "firefly": "event-correspondence-firefly-b847723ddbfc",
+  "tomorrow": "event-correspondence-tomorrow-8639be7e1775",
+  "velvet": "event-correspondence-velvet-0c2acf72298f",
+  "paperparty": "event-correspondence-paperparty-7ed48c4ecb23"
 });
 export const CORRESPONDENCE_MEDIA = Object.freeze({
   "event-correspondence-dossier-bd8347ae6f1c": {
@@ -63,6 +67,54 @@ export const CORRESPONDENCE_MEDIA = Object.freeze({
     "cover": {
       "file": "correspondence-v1/cloud-cover-d9e8f9ea4eb9.webp",
       "sha256": "d9e8f9ea4eb90787efa86e500572d407f63e6554b6d619c71c3ee1dcb2aaf574",
+      "width": 384,
+      "height": 384
+    }
+  },
+  "event-correspondence-firefly-b847723ddbfc": {
+    "file": "correspondence-v1/firefly-b847723ddbfc.webp",
+    "sha256": "b847723ddbfc67ac1cd104c76f01ae7dc9ef58988d410f67599541875bb01fc7",
+    "width": 768,
+    "height": 768,
+    "cover": {
+      "file": "correspondence-v1/firefly-cover-e9115563cd56.webp",
+      "sha256": "e9115563cd567b1d3f7e2b59f5a3b5cec9f69f7bd547eec30e8fbbd5ea3dccf8",
+      "width": 384,
+      "height": 384
+    }
+  },
+  "event-correspondence-tomorrow-8639be7e1775": {
+    "file": "correspondence-v1/tomorrow-8639be7e1775.webp",
+    "sha256": "8639be7e1775822b1cc7c50e65e739eec9122bbbaed9434979a57b022e916806",
+    "width": 768,
+    "height": 768,
+    "cover": {
+      "file": "correspondence-v1/tomorrow-cover-6757c9c0dcaf.webp",
+      "sha256": "6757c9c0dcaf359be4b01862527ba5efb3aea63b9bbaae486e011f6b51055e8b",
+      "width": 384,
+      "height": 384
+    }
+  },
+  "event-correspondence-velvet-0c2acf72298f": {
+    "file": "correspondence-v1/velvet-0c2acf72298f.webp",
+    "sha256": "0c2acf72298fdca8d386a59f00f359ea142a8fabaec86b7dafbdbbbc16d61c91",
+    "width": 768,
+    "height": 768,
+    "cover": {
+      "file": "correspondence-v1/velvet-cover-979f50ca1414.webp",
+      "sha256": "979f50ca1414f04e24cf8573111b364d9b932e27baa12ccb226609b59ba20984",
+      "width": 384,
+      "height": 384
+    }
+  },
+  "event-correspondence-paperparty-7ed48c4ecb23": {
+    "file": "correspondence-v1/paperparty-7ed48c4ecb23.webp",
+    "sha256": "7ed48c4ecb23cf272f45c289a9ffac07cb9be973561cce738078289ac25d64dd",
+    "width": 768,
+    "height": 768,
+    "cover": {
+      "file": "correspondence-v1/paperparty-cover-8ada5d2314ed.webp",
+      "sha256": "8ada5d2314ed3b5e809ce9659548b1758ba8dd5e70dd24e02f34835b9a893dd8",
       "width": 384,
       "height": 384
     }

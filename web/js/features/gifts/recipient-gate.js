@@ -1,4 +1,4 @@
-import { localeControl, message, setText, text, t } from '../../core/i18n.js';
+import { message, setText, text, t } from '../../core/i18n.js';
 import { validRecipientName } from '../../shared/recipient-naming.js';
 
 const keyFor = slug => `momevia:recipient:${slug}`;
@@ -9,7 +9,7 @@ function newToken() {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 export async function openRecipientGate(main, { slug, endpoint, api, signal }) {
-  main.innerHTML = `<section class="recipient-name-page"><div class="recipient-name-card"><div class="recipient-preferences">${localeControl()}</div><form data-recipient-gate><h1>${text('recipient.gate.title')}</h1><label class="field"><span>${text('recipient.gate.label')}</span><input name="cardName" maxlength="60" required autocomplete="off" aria-describedby="recipient-name-notice recipient-name-error"/></label><p id="recipient-name-notice">${text('recipient.gate.notice')}</p><p id="recipient-name-error" class="recipient-field-error" role="alert"></p><button class="btn btn--dark btn--wide" type="submit">${text('recipient.gate.open')}</button></form></div></section>`;
+  main.innerHTML = `<section class="recipient-name-page"><div class="recipient-name-card"><form data-recipient-gate><h1>${text('recipient.gate.title')}</h1><label class="field"><span>${text('recipient.gate.label')}</span><input name="cardName" maxlength="60" required autocomplete="off" aria-describedby="recipient-name-notice recipient-name-error"/></label><p id="recipient-name-notice">${text('recipient.gate.notice')}</p><p id="recipient-name-error" class="recipient-field-error" role="alert"></p><button class="btn btn--dark btn--wide" type="submit">${text('recipient.gate.open')}</button></form></div></section>`;
   const form = main.querySelector('form'), name = form.elements.cardName, error = form.querySelector('[role="alert"]'), submit = form.querySelector('button');
   const previous = read(slug); name.value = previous.name || '';
   const other = addChangeRecipient(main, slug, () => { name.value = ''; setText(error, ''); name.focus(); });

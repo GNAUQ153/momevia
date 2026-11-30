@@ -1,0 +1,74 @@
+import { escapeHtml } from '../core/api.js';
+import { currentLocale, text } from '../core/i18n.js';
+
+const stages = ['trialToDraft', 'draftToEdit', 'draftToSave', 'draftToComplete',
+  'draftToPublished', 'publishedToInteractiveOpen', 'interactiveSessionToResponse', 'reply_sent', 'rsvp_sent'];
+const actions = ['link_copied', 'share_opened', 'share_completed', 'image_downloaded'];
+const kinds = ['all', 'invitation', 'greeting', 'unspecified'];
+const metric = (label, value) => `<div class="finance-metric"><span>${label}</span><strong>${value}</strong></div>`;
+const utc = (value, locale) => new Intl.DateTimeFormat(locale, {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
+}).format(new Date(value));
+
+export function journeySummary(report, kind = 'all') {
+  if (!report.storageConfigured) return `<p role="status">${text('journey.unconfigured')}</p>`;
+  const data = kind === 'all' ? report.overall : report.byCardType[kind];
+  const locale = currentLocale();
+  const count = new Intl.NumberFormat(locale);
+  const percent = new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:1});
+  const rate = value => value.denominator ? `${count.format(value.numerator)} / ${count.format(value.denominator)} · ${percent.format(value.rate)}` : text('journey.noSample');
+  const elapsed = data.draftToLinkTime;
+  return `<p>${text('journey.window',{from:utc(report.from,locale),to:utc(report.to,locale)})}</p>
+    ${!report.collectionEnabled ? `<p role="status">${text('journey.stopped')}</p>` : ''}
+    ${report.droppedSinceStart ? `<p role="status">${text('journey.incomplete',{count:report.droppedSinceStart})}</p>` : ''}
+    ${report.purgeFailedSinceStart ? `<p role="status">${text('journey.purge')}</p>` : ''}
+    <section class="finance-panel"><h2>${text('journey.ratios')}</h2>
+      ${metric(text('journey.visitToEdit'), kind === 'all' ? rate(data.visitToEdit) : text('journey.visitToEditOverallOnly'))}
+      ${[...stages.map(key=>[key,data[key]]),...actions.map(key=>[key,data.giftActions[key]])]
+        .map(([key,value])=>metric(text('journey.'+key),rate(value))).join('')}
+      ${metric(text('journey.time'), elapsed.count ? text('journey.duration',{seconds:count.format(elapsed.medianMs/1000),count:elapsed.count}) : text('admin.payments.noData'))}
+    </section><section class="finance-panel"><h2>${text('journey.payments')}</h2>
+      ${metric(text('finance.group.live'),count.format(data.verifiedSettlements.production))}
+      ${metric(text('finance.group.sandbox'),count.format(data.verifiedSettlements.sandbox))}
+    </section>`;
+}
+
+export function mountAdminJourney(main, {api}) {
+  const life = new AbortController();
+  let request, report;
+  main.innerHTML = `<section class="section role-workspace role-workspace--admin"><div class="container">
+    <p><a href="/admin" data-link>${text('shell.pages.admin')}</a></p><h1>${text('journey.title')}</h1>
+    <p>${text('journey.source')}</p><div class="finance-panel__groups">
+      <label class="field"><span>${text('journey.period')}</span><select data-journey-days>
+        ${[1,7,30].map(days=>`<option value="${days}"${days===30?' selected':''}>${text('journey.days',{count:days})}</option>`).join('')}
+      </select></label>
+      <label class="field"><span>${text('catalog.cardType.label')}</span><select data-journey-kind>
+        ${kinds.map(kind=>`<option value="${kind}">${text('catalog.cardType.'+kind)}</option>`).join('')}
+      </select></label>
+    </div><div data-journey-result aria-live="polite"></div></div></section>`;
+  const days = main.querySelector('[data-journey-days]'), kind = main.querySelector('[data-journey-kind]');
+  const result = main.querySelector('[data-journey-result]');
+  const render = () => { if (report) result.innerHTML = journeySummary(report,kind.value); };
+  async function load() {
+    request?.abort();
+    const active = request = new AbortController();
+    report = null;
+    result.replaceChildren();
+    result.setAttribute('aria-busy','true');
+    try {
+      const value = await api.get('/designs/admin/journey?days='+days.value,{signal:active.signal});
+      if (active.signal.aborted) return;
+      report = value;
+      render();
+    } catch (error) {
+      if (active.signal.aborted) return;
+      result.innerHTML = `<p role="alert">${escapeHtml(error.message)}</p><button class="btn btn--outline" type="button">${text('common.actions.retry')}</button>`;
+      result.querySelector('button').addEventListener('click',load,{once:true,signal:life.signal});
+    } finally {
+      if (!active.signal.aborted) result.removeAttribute('aria-busy');
+    }
+  }
+  days.addEventListener('change',load,{signal:life.signal});
+  kind.addEventListener('change',render,{signal:life.signal});
+  return { ready: load(), dispose() { life.abort(); request?.abort(); } };
+}

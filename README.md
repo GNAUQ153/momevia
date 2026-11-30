@@ -50,6 +50,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 Mở **http://localhost:4100**. Dừng server bằng `Ctrl+C`. Không commit `.env` hoặc thông tin mật. `npm start` cũng khởi động ứng dụng; cách chạy trên là dành cho phát triển local.
 
+Nếu dùng JSON cho tài khoản và nháp, có thể đặt `CANVAS_LIBRARY_DATABASE` trong `.env` thành tên database MySQL của thư viện Canvas đã có. Bản JSON đọc bố cục, bìa, thành phần và hiệu ứng từ thư viện đó qua cấu hình `MYSQL_*`. Các thao tác quản lý thư viện thực hiện trên bản MySQL. Để trống biến này để dùng mẫu mặc định trong mã nguồn.
+
 ## Chạy localhost với MySQL 8.4 (tùy chọn)
 
 1. Mở **Docker Desktop**. Trong `.env`, đặt `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `MYSQL_HOST=127.0.0.1`, `MYSQL_DATABASE=momevia_dev` và `MYSQL_PORT` (ví dụ `3307` nếu cổng 3306 đang được sử dụng).
@@ -91,19 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.
-- Giữ auth/consent, hiệu ứng Signature/Christmas, fit một trang, thư viện và hồi quy từ main; bảo toàn giá, source, quyền và snapshot. Video/dữ liệu QA vẫn local.
-- Giải conflict bằng merge main vào nhánh PR, không merge PR vào main hoặc deploy.
-- Đồng bộ kiểm MySQL HTTP/API với danh mục 16 Originals cộng sáu mẫu Drive/Garden Tea; giữ vòng tạo đủ 50 ID và toàn bộ kiểm giá/quyền/receipt/media.
+- Hero trang chủ là phong bì: chạm để mở và xem lá thư mẫu, kéo ngang để xoay hoặc đổi phong bì. Chạm vào lá thư để mở Preview.
+- Menu Khám phá ở header có lối tắt theo dịp, tất cả mẫu và tự thiết kế thiệp.
+- Màn bắt đầu thiết kế giải thích từng cách bắt đầu. Preview trong Creator có chế độ Thiết kế/Người nhận và danh sách lớp trong thiệp.
+- Cập nhật hai test kiểm tra test trình duyệt Hero theo bố cục phong bì.
 
 **Các commit gần nhất trên `main`:**
 
-- `eaab644` — Merge pull request #34 from GNAUQ153:fix/natural-canvas-objects-20261128 (2026-11-29)
-- `03ee86e` — Merge pull request #33 from GNAUQ153:feat/garden-tea-local-20261127 (2026-11-28)
-- `6deb6e7` — test(canvas): keep recovery-journey at its relative path inside the fixture (2026-11-28)
-- `2e712c7` — feat(auth): consent, privacy center, session inventory and festival UI (2026-11-28)
-- `2af4740` — fix(release): include railpack.json in the verified release package (2026-11-28)
-- `da3eeee` — fix: serve .mjs as JavaScript on Hostinger and derive Originals scene count (2026-11-28)
+- `787d44b` — test(canvas): match illustrated design starter cards (2026-11-29)
+- `acbabfc` — feat(home): envelope hero, explore menu and design start screen (2026-11-29)
+- `5b65c10` — Merge pull request #35 from GNAUQ153/fix/restore-interactive-templates-20261129 (2026-11-29)
+- `3f3a7f5` — feat(home): interactive letter demo and journey progress (2026-11-29)
+- `b20a3ba` — feat(ui): move home FAQ into page and add catalog filter sidebar (2026-11-29)
+- `452bd02` — fix(deploy): keep committed Lottie vendor files in Railway uploads (2026-11-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

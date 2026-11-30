@@ -3,9 +3,12 @@ import {dimensionalObject} from '../../shared/canvas/object-construction.js';
 import { reflowSceneNodes,growReadingSurfaces } from './reflow.js';
 import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
+import { mountReplyComposer } from '../gifts/reply-composer.js';
+import { mountSceneReading } from '../gifts/scene-reading.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
 import { isPaperTransition, sceneDirection } from './scene-transition.js';
+import { supportsStationery } from '../../shared/canvas/popup-stationery.js';
 import { responsiveTextSize,responsiveControlSize } from '../../shared/canvas/responsive-type.js';
 import { eventMapUrl, eventCalendar } from '../../shared/canvas/event-actions.js';
 import { publicInvitation } from '../../shared/canvas/invitation.js';
@@ -25,6 +28,11 @@ import { DRIVE_BLOCKS } from '../../shared/canvas/drive-elements.js';
 import {DRIVE_OPENING_PRESETS} from '../../shared/canvas/natural-objects.js';
 import { createSoundtrackPlayback } from './soundtrack.js';
 import { playGiftUnboxing } from '../gifts/christmas.js';
+import { opening3dControl } from '../../shared/canvas/opening-3d.js';
+import { coverIllustration, threeDesignData } from './three-data.js';
+import { originalDefinition } from '../../shared/canvas/originals-data.js';
+import { playThreeOpening } from './three-opening.js';
+import { mountSenderEnvelope } from './sender-envelope.js';
 import { signatureOpening, playSignatureOpening } from './signature-opening.js';
 import { stationeryFlow } from '../../shared/canvas/stationery-flow.js';
 export { renderElement, applyLayout, resolveText } from "./renderer.js";
@@ -33,6 +41,7 @@ export function mountPlayer(
   root,
   {
     document: input,
+    templateId,
     assetUrl,
     invitation,
     mode = "preview",
@@ -52,6 +61,8 @@ export function mountPlayer(
     requiredBindings: [],
   });
   const recipientContainer = mode === 'public' ? root.closest?.('.recipient-shell') : null;
+  const recipientPage = recipientContainer?.closest('#main > .recipient-section');
+  const inlineTrial = mode === 'preview' && root.closest?.('.guest-trial');
   const gardenFrame = recipientContainer && isGardenDocument(document);
   if (gardenFrame) {
     recipientContainer.classList.add('recipient-shell-garden');
@@ -70,11 +81,17 @@ export function mountPlayer(
     sceneController = null,
     resizeObserver = null,
     navigationIntent = null;
+  const screenFit = document.responsive.sceneOverflow === 'screen-fit';
   const shell = globalThis.document.createElement("div");
   shell.className = `gift-runtime gift-runtime-mode-${mode}`;
+  if (screenFit) shell.dataset.screenFit = '';
   const driveDocument=document.elements.some(e=>DRIVE_BLOCKS.some(([id])=>id===e.props.kind)||DRIVE_OPENING_PRESETS.includes(e.props.preset)||e.accessibility?.label==='Momevia Drive vinyl v1');
   if(driveDocument){shell.classList.add('gift-runtime-drive');recipientContainer?.classList.add('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.add('recipient-section--drive');}
-  if (document.elements.some(e => e.type === 'sticker' && e.props.stickerId === 'originals-illustration')) shell.classList.add('gift-runtime-originals');
+  const stationery = document.elements.some(e => e.props.kind === 'signature-stationery-paper');
+  const category = originalDefinition(templateId)?.category;
+  const threeKind = stationery && ['christmas', 'birthday', 'graduation', 'wedding'].includes(category) ? category : null;
+  if (stationery || document.elements.some(e => e.props.stickerId === 'originals-illustration'))
+    shell.classList.add('gift-runtime-originals');
   if (isGardenDocument(document)) shell.classList.add('gift-runtime-garden');
   if (document.personalization) shell.classList.add('gift-runtime-personalized');
   if (document.personalization && document.personalization.mode !== 'manual' && !coverHasRecipient(document)) {
@@ -230,7 +247,7 @@ export function mountPlayer(
   else shell.append(stage, status);
   stage.after(pageNavigation);
   if (hasSound) shell.insertBefore(soundControl,stage);
-  if (document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
+  if (document.opening3d || document.senderWrap || document.soundtrack || document.scenes.some(scene => signatureOpening(document, scene)) || (document.schemaVersion >= 2 && (document.scenes.some(scene => scene.effects) || document.elements.some(element => element.effects || element.motions || dimensionalObject(element.props||{}) || tactilePaper(element.props||{})))))
     shell.insertBefore(toolbar, stage);
   root.replaceChildren(shell);
   const recipientPreferences=recipientContainer?.querySelector(':scope > .recipient-preferences');
@@ -251,10 +268,27 @@ export function mountPlayer(
   const chromeObserver=globalThis.ResizeObserver?new ResizeObserver(syncPlayerChrome):null;
   for(const child of chromeNodes)chromeObserver?.observe(child);
   globalThis.addEventListener('resize',()=>relayout(),{signal:lifetime.signal});
-  globalThis.visualViewport?.addEventListener('resize',()=>relayout(),{signal:lifetime.signal});
+  const viewport = globalThis.visualViewport;
+  const syncViewport = () => {
+    if (recipientPage && viewport?.scale === 1) {
+      globalThis.document.body.style.setProperty('--recipient-viewport-height', `${viewport.height}px`);
+    }
+    relayout();
+  };
+  viewport?.addEventListener('resize', syncViewport, {signal:lifetime.signal});
+  syncViewport();
+  if (recipientPage) {
+    root.addEventListener('load', () => relayout(), {capture: true, signal: lifetime.signal});
+    globalThis.document.fonts?.addEventListener('loadingdone', () => relayout(), {signal: lifetime.signal});
+  }
   globalThis.visualViewport?.addEventListener('scroll',()=>relayout(),{signal:lifetime.signal});
   const size = document.artboard.baseSize;
+  const envelope = document.senderWrap && !effectPreview
+    ? mountSenderEnvelope(shell, stage, { motion, signal: lifetime.signal, coverIllustration: () => coverIllustration(document), onRead: () => render() })
+    : null;
+  envelope?.update(document.senderWrap, displayRecipient(document));
   let sceneContent;
+  const replyDrafts = new Map();
   function syncSceneCopy() {
     const scene = document.scenes.find(s => s.id === activeSceneId);
     stage.setAttribute("aria-label", scene.name);
@@ -292,6 +326,8 @@ export function mountPlayer(
     applySurface(stage, scene.effects?.surface);
     const nodes = [];
     const opening = !family ? signatureOpening(document, scene) : null;
+    const customOpening = !family && scene.id === document.entrySceneId && document.opening3d
+      ? opening3dControl(document) : null;
     let firstContentPhoto = true;
     // Layer order changes stacking, while document order preserves reading and Tab.
     const presentation = scenePresentation(document,scene);
@@ -300,8 +336,15 @@ export function mountPlayer(
     const bodyViewport=globalThis.document.createElement('div'),bodyCanvas=globalThis.document.createElement('div');
     bodyViewport.className='gift-scene-body';bodyCanvas.className='gift-scene-body-content';
     bodyViewport.setAttribute('role','region');setAttr(bodyViewport,'aria-label',message('gift.runtime.scrollContent'));
+    const readingScroll = document.responsive.sceneOverflow === 'reading-scroll';
+    if (readingScroll) {
+      bodyViewport.style.overflowY = 'auto';
+      bodyViewport.dataset.readingScroll = '';
+    }
     bodyViewport.append(bodyCanvas);sceneContent.append(bodyViewport);
     for (const model of presentation.elements) {
+      // Giữ minh họa in bên dưới khi người gửi để trống khung ảnh.
+      if (stationery && model.type === 'image' && model.props.optional && !model.props.assetId) continue;
       const imagePriority = firstContentPhoto && model.type === "image" &&
         Boolean(model.props?.assetId) && model.accessibility?.decorative !== true;
       if (imagePriority) firstContentPhoto = false;
@@ -334,43 +377,117 @@ export function mountPlayer(
             return;
           }
           const sourceEnvelope=model.props.preset===ENVELOPE_SOURCE_PRESET;
+          // Âm thanh riêng của nút thay hiệu ứng phản hồi, trừ phong bì nguồn luôn tự diễn.
+          const silentReact=model.sound&&!sourceEnvelope;
           if(action?.type==='replay'&&sourceEnvelope&&activeSceneId===document.entrySceneId){void react?.(signal);return;}
-          if (action?.type === "replay") requestScene(document.entrySceneId, model.sound&&!sourceEnvelope ? undefined : react);
+          if (action?.type === "replay") {
+            if (envelope) reset();
+            else requestScene(document.entrySceneId, silentReact ? undefined : react);
+          }
           else if (action?.targetSceneId) {
             const signature = opening?.controlId === model.id;
             const openChristmasBox = christmasGift && mode === "public" && motion.enabled() &&
               scene.id === document.entrySceneId && action.targetSceneId !== scene.id &&
               (model.id === "open-gift" || model.type === "gift-box" || model.type === "envelope");
-            requestScene(action.targetSceneId, openChristmasBox
-              ? intentSignal => playGiftUnboxing(node, AbortSignal.any([signal, intentSignal]))
-              : signature
-              ? intentSignal => playSignatureOpening(opening, nodes, motion, AbortSignal.any([signal, intentSignal]))
-              : model.sound&&!sourceEnvelope ? undefined : react);
+            const custom = customOpening?.id === model.id;
+            const threeOpening = custom || (!envelope && signature && opening.kind === 'stationery-card' && threeKind);
+            if (!threeOpening && !openChristmasBox && !signature) {
+              requestScene(action.targetSceneId, silentReact ? undefined : react);
+              return;
+            }
+            requestScene(action.targetSceneId, async intentSignal => {
+              const active = AbortSignal.any([signal, intentSignal]);
+              if (threeOpening && motion.enabled()) {
+                const control = node.querySelector('button') || node;
+                control.setAttribute('aria-disabled', 'true');
+                const data = custom ? threeDesignData(document, document.opening3d, assetUrl)
+                  : { kind: threeKind, illustration: coverIllustration(document) };
+                const played = await playThreeOpening(control, data, { motion, signal: active });
+                control.removeAttribute('aria-disabled');
+                if (played || active.aborted || !motion.enabled() || globalThis.document.hidden) return;
+              }
+              if (openChristmasBox && !envelope) await playGiftUnboxing(node, active);
+              else if (signature) await playSignatureOpening(opening, nodes, motion, active);
+              else if (!silentReact && !active.aborted) await react?.(intentSignal);
+            });
           }
         },
       });
       node.style.zIndex = String(scene.elementIds.indexOf(model.id));
       nodes.push({ model, node });
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
+      if (recipientPage && model.type === 'reply' && model.props.replyMode !== 'attendance' && replyAdapter?.canSend) {
+        if (!replyDrafts.has(model.id)) replyDrafts.set(model.id, {});
+        const actions = globalThis.document.createElement('div');
+        actions.className = 'recipient-reply-actions';
+        root.after(actions);
+        mountReplyComposer(node.querySelector('form'), actions, {
+          signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy')?.textContent,
+        });
+        signal.addEventListener('abort', () => actions.remove(), { once: true });
+      }
     }
+    const actions = nodes.filter(({ node }) => node.matches('button.gift-runtime-control'));
+    const syncReading = recipientPage && (!invitation || scene.id === document.entrySceneId)
+      ? mountSceneReading(root, nodes, document, scene, signal) : null;
+    const single = recipientPage && !hasFooter && actions.length === 1 ? actions[0] : null;
+    const dockable = single && (single.model.type === 'button' && !single.model.props.preset ||
+      single.node.querySelector(':scope > .gift-control-illustration:first-child + .gift-runtime-control-label:last-child'));
+    let docked = false, measuredWidth = 0, measuredHeight = 0;
     let prose=null,pageIndex=0,layingOut=false;
     const layout = () => {
       if(layingOut)return;layingOut=true;
       try{
-      if (disposed || sceneContent.hasAttribute('data-garden-opening')) return;
+      if (disposed || sceneContent.hasAttribute('data-garden-opening') || (recipientPage && !root.getClientRects().length)) return;
       syncPlayerChrome();
       const stageTop=stage.getBoundingClientRect().top;
       const children=[...shell.children];
       const after=children.slice(children.indexOf(stage)+1).reduce((sum,e)=>{const css=globalThis.getComputedStyle(e);return css.position==='absolute'?sum:sum+e.getBoundingClientRect().height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);},0);
-      const fitted=fittedPage({width:stage.clientWidth,authoredWidth:size.width,authoredHeight:size.height,viewportHeight:globalThis.visualViewport?.height||globalThis.innerHeight,stageTop,chromeAfter:after});
-      const {scale}=fitted;
-      const authoredFrame=sceneFrameLayout(presentation.elements,size,scale);
+      // The public shell ends above the safe area. Reserve the actual space
+      // below the player, including margins, while keeping the tools in flow.
+      let viewportHeight = globalThis.visualViewport?.height || globalThis.innerHeight;
+      if (recipientPage && root.getClientRects().length) {
+        const visibleRows = [...recipientContainer.children].filter(row => row.getClientRects().length);
+        const last = visibleRows.at(-1);
+        const below = last.getBoundingClientRect().bottom - root.getBoundingClientRect().bottom
+          + (parseFloat(getComputedStyle(last).marginBottom) || 0);
+        viewportHeight = recipientContainer.getBoundingClientRect().bottom - below
+          - (parseFloat(getComputedStyle(recipientContainer).paddingBottom) || 0);
+      }
+      const fitted=fittedPage({width:stage.clientWidth,authoredWidth:size.width,authoredHeight:size.height,viewportHeight,stageTop,chromeAfter:after,bottomInset:recipientPage ? 0 : undefined});
+      if (screenFit) {
+        const modalHeight = root.closest('dialog[data-screen-fit]') ? root.clientHeight : 0;
+        const remaining = modalHeight
+          ? modalHeight - (stageTop - root.getBoundingClientRect().top) - after - 6
+          : viewportHeight - (inlineTrial ? 0 : Math.max(0,stageTop)) - after - (recipientPage ? 0 : 10);
+        fitted.height = Math.max(56, Math.min(size.height * Math.min(1,fitted.scale), Math.floor(remaining)));
+      }
+      const scale = screenFit ? Math.min(1, fitted.scale, fitted.height / size.height)
+        : readingScroll ? Math.min(1, fitted.scale) : fitted.scale;
+      const widthScale = screenFit ? Math.min(1, fitted.scale) : scale;
+      const inset = readingScroll || screenFit ? Math.max(0, (stage.clientWidth - size.width * widthScale) / 2) : 0;
+      if (readingScroll && !recipientPage) fitted.height = Math.min(size.height * scale, Math.max(fitted.height, viewportHeight * .7));
+      const authoredFrame=sceneFrameLayout(presentation.elements,size,scale,widthScale);
       const delta=authoredFrame.height-fitted.height;
       const frame={...authoredFrame,height:fitted.height,bodyHeight:Math.max(32,authoredFrame.bodyHeight-delta),layouts:new Map([...authoredFrame.layouts].map(([id,l])=>[id,{...l,y:l.y-delta}]))};
-      const bodyNodes=nodes.filter(({model})=>!isSceneFooter(model));
-      bodyCanvas.style.zoom='1';bodyCanvas.style.left='0px';
+      if (dockable && (measuredWidth !== stage.clientWidth || measuredHeight !== fitted.height || !matchMedia('(max-width: 900px)').matches)) {
+        docked = false;
+        measuredWidth = stage.clientWidth;
+        measuredHeight = fitted.height;
+      }
+      if (dockable) {
+        const parent = docked ? sceneContent : bodyCanvas;
+        if (single.node.parentElement !== parent) {
+          const focused = single.node === globalThis.document.activeElement;
+          parent.append(single.node);
+          if (focused) single.node.focus({ preventScroll: true });
+        }
+        if (docked) frame.bodyHeight = Math.max(0, frame.height - 56);
+      }
+      const bodyNodes=nodes.filter(item=>!isSceneFooter(item.model) && !(docked && item === single));
+      bodyCanvas.style.zoom='1';bodyCanvas.style.left=`${inset}px`;
       stage.style.height=stage.style.minHeight=`${frame.height}px`;
-      bodyViewport.style.height=`${frame.bodyHeight}px`;bodyCanvas.style.width=`${stage.clientWidth}px`;
+      bodyViewport.style.height=`${frame.bodyHeight}px`;bodyCanvas.style.width=`${stage.clientWidth - 2 * inset}px`;
       // Intentional overlaps form a cohort. Preserve every position inside it;
       // only overflow beyond its original bottom pushes later disjoint cohorts.
       for (const { model, node } of nodes) {
@@ -381,24 +498,61 @@ export function mountPlayer(
           node.style.height = "auto";
           node.style.minHeight='0px';
         }
-        if (['reply','interaction'].includes(model.type)) node.style.minHeight = '0px';
-        if (["reply", "interaction"].includes(model.type) || (model.type === "image" && model.props.caption))
-          node.style.height = "auto";
+        const contentSized = model.type === 'reply' || (model.type === 'interaction' && !supportsStationery(model.props));
+        if (contentSized) node.style.minHeight = '0px';
+        if (contentSized || (model.type === 'image' && model.props.caption)) node.style.height = 'auto';
         if(!isSceneFooter(model)&&['text','reply','interaction','button'].includes(model.type)&&!model.layout.rotation
           &&model.layout.x>=0&&model.layout.x<size.width)
           node.style.maxWidth=`${Math.max(0,bodyViewport.clientWidth-node.offsetLeft)}px`;
       }
       for(const {model,node}of nodes.filter(({model})=>isSceneFooter(model))){
         const box=frame.layouts.get(model.id);
-        Object.assign(node.style,{left:`${box.x}px`,top:`${box.y}px`,width:`${box.width}px`,height:`${box.height}px`,minHeight:`${box.height}px`,fontSize:responsiveControlSize(scale),lineHeight:'1.3',padding:'4px 8px'});
+        Object.assign(node.style,{left:`${box.x + inset}px`,top:`${box.y}px`,width:`${box.width}px`,height:`${box.height}px`,minHeight:`${box.height}px`,fontSize:responsiveControlSize(scale),lineHeight:'1.3',padding:'4px 8px'});
+      }
+      if (docked) {
+        Object.assign(single.node.style, { left: '4px', top: (frame.height - 52) + 'px',
+          width: (stage.clientWidth - 8) + 'px', maxWidth: 'none', height: '48px', minHeight: '48px' });
       }
       const finishBody=(end,minimum=frame.bodyHeight)=>{
         growReadingSurfaces(bodyNodes,scale);
-        const height=Math.max(minimum,end+24);
+        const measuredNodes = screenFit ? bodyNodes.flatMap(({model,node})=>
+          model.accessibility?.decorative ? [] : [node, ...node.querySelectorAll('button,input,select,textarea')]
+            .filter(element=>element.getClientRects().length > 0)) : [];
+        const measureBottom = origin => Math.max(0,...measuredNodes.map(element=>element.getBoundingClientRect().bottom-origin));
+        const measuredEnd = screenFit ? Math.max(end,measureBottom(bodyCanvas.getBoundingClientRect().top)) : end;
+        const height=Math.max(minimum,measuredEnd+(screenFit ? 8 : 24));
         bodyCanvas.style.height=`${height}px`;
+        if (readingScroll) {
+          bodyViewport.tabIndex = height > frame.bodyHeight + 1 ? 0 : -1;
+          return;
+        }
         const fit=bodyFit({width:stage.clientWidth,height:frame.bodyHeight,contentHeight:height});
-        bodyCanvas.style.zoom=String(fit.scale);bodyCanvas.style.left=`${fit.left/fit.scale}px`;
+        const place = zoom => {
+          bodyCanvas.style.zoom=String(zoom);
+          if (gardenFrame) bodyCanvas.style.setProperty('--garden-touch-min', `${Math.ceil(44 / zoom)}px`);
+          const left = screenFit ? (stage.clientWidth - (stage.clientWidth - 2 * inset) * zoom) / 2 : fit.left;
+          bodyCanvas.style.left=`${left/zoom}px`;
+        };
         bodyViewport.tabIndex=-1;bodyViewport.scrollTop=0;
+        let zoom=fit.scale;
+        place(zoom);
+        // Some intrinsically sized widgets rewrap after CSS zoom. Measure the
+        // actual final controls so the bottom row still fits in a short frame.
+        if (screenFit) for (let pass=0;pass<3;pass++) {
+          const boundary=bodyViewport.getBoundingClientRect();
+          const renderedEnd=measureBottom(boundary.top);
+          if (renderedEnd <= boundary.height - 1) break;
+          zoom*=Math.max(.05,(boundary.height-4)/renderedEnd);
+          place(zoom);
+        }
+        if (dockable && !docked && matchMedia('(max-width: 900px)').matches) {
+          const bounds = single.node.getBoundingClientRect();
+          // Leave room for fractional zoom and the end of the scene transition.
+          if (bounds.width > 0 && bounds.height > 0 && Math.min(bounds.width, bounds.height) < 48) {
+            docked = true;
+            queueMicrotask(() => { if (!signal.aborted) layout(); });
+          }
+        }
       };
       if (scene.flow) {
         const heights = new Map(bodyNodes.filter(({model})=>model.type==='text').map(({model,node})=>[model.id,node.scrollHeight/scale]));
@@ -410,19 +564,20 @@ export function mountPlayer(
         }
         const top = (bodyCanvas||stage).getBoundingClientRect().top;
         const end = Math.max(0, ...bodyNodes.filter(({model})=>!model.accessibility.decorative).map(({node})=>node.getBoundingClientRect().bottom-top));
-        finishBody(end,frame.bodyHeight+flow.growth*scale);
+        finishBody(end,frame.bodyHeight+(screenFit?0:flow.growth*scale));
         return;
       }
       const { actualEnd } = reflowSceneNodes(bodyNodes, scale, bodyCanvas.getBoundingClientRect().top);
       finishBody(actualEnd);
-      }finally{layingOut=false;}
+      }finally{layingOut=false;if (!signal.aborted) syncReading?.();}
     };
-    prose=pageChunks(nodes);
+    const textLimit = screenFit ? (globalThis.innerHeight <= 510 ? 140 : 220) : undefined;
+    prose=pageChunks(nodes,textLimit);
     const showPart=()=>{typewriters.forEach(finish=>finish());for(const entry of prose.entries)entry.node.textContent=entry.pages[Math.min(pageIndex,entry.pages.length-1)];
       pageNavigation.hidden=prose.count<2;pagePrevious.disabled=pageIndex===0;pageNext.disabled=pageIndex===prose.count-1;
-      setText(pagePosition,message('gift.page.position',{index:pageIndex+1,total:prose.count}));layout();};
+      setText(pagePosition,message('gift.page.position',{index:pageIndex+1,total:prose.count}));bodyViewport.scrollTop=0;layout();};
     turnPage=direction=>{if(prose.count<2||pageIndex+direction<0||pageIndex+direction>=prose.count)return false;pageIndex+=direction;showPart();return true;};
-    refreshPageCopy=()=>{prose=pageChunks(nodes);pageIndex=Math.min(pageIndex,prose.count-1);showPart();};
+    refreshPageCopy=()=>{prose=pageChunks(nodes,textLimit);pageIndex=Math.min(pageIndex,prose.count-1);showPart();};
     relayout=layout;showPart();
     layout();
     const transitionDone = sceneTransition(stage, sceneContent, previous, transition, motion, signal,{direction});
@@ -475,6 +630,10 @@ export function mountPlayer(
     }
     if (globalThis.ResizeObserver) {
       resizeObserver = new ResizeObserver(layout);
+      if (recipientPage) {
+        resizeObserver.observe(recipientContainer);
+        for (const row of recipientContainer.children) if (row !== root) resizeObserver.observe(row);
+      }
       resizeObserver.observe(stage);
       resizeObserver.observe(bodyViewport);
       for (const { node, model } of nodes)
@@ -492,7 +651,7 @@ export function mountPlayer(
     else finish();
   };
   function requestScene(id, react, {focus=true}={}) {
-    if (!document.scenes.some((s) => s.id === id) || disposed) return;
+    if (!document.scenes.some((s) => s.id === id) || disposed || envelope?.closed) return;
     audio.cancelPending();
     navigationIntent?.abort();
     const intent = navigationIntent = new AbortController();
@@ -508,15 +667,27 @@ export function mountPlayer(
     else commit();
   }
   const goToScene = id => requestScene(id);
-  render({ focus: false });
-  return {
-    reset() {
+  function reset() {
+    if (!envelope) {
       goToScene(document.entrySceneId);
-    },
+      return;
+    }
+    navigationIntent?.abort();
+    sceneController?.abort();
+    resizeObserver?.disconnect();
+    audio.cancelPending();
+    activeSceneId = document.entrySceneId;
+    envelope.reset({ focus: true });
+  }
+  if (!envelope) render({ focus: false });
+  return {
+    reset,
     goToScene,
     updatePreviewCopy(localized) {
       if (disposed || mode !== "preview") return;
       document = localized;
+      envelope?.update(document.senderWrap, displayRecipient(document));
+      if (envelope?.closed) return;
       const elements = new Map(localized.elements.map(model => [model.id, model]));
       for (const node of stage.querySelectorAll("[data-runtime-element]")) {
         const model = elements.get(node.dataset.runtimeElement);
@@ -531,6 +702,7 @@ export function mountPlayer(
     dispose() {
       if (disposed) return;
       disposed = true;
+      if (recipientPage) globalThis.document.body.style.removeProperty('--recipient-viewport-height');
       if(driveDocument){recipientContainer?.classList.remove('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.remove('recipient-section--drive');}
       if (gardenFrame) globalThis.document.documentElement.classList.remove('has-garden-gift');
       audio.dispose();
@@ -540,6 +712,7 @@ export function mountPlayer(
       sceneController?.abort();
       resizeObserver?.disconnect();
       chromeObserver?.disconnect();
+      replyDrafts.clear();
       root.replaceChildren();
     },
   };

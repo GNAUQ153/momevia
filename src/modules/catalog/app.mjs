@@ -7,7 +7,7 @@ import { FavoritesService } from './favorites.service.mjs';
 import { addedSystemTemplates } from './seed.mjs';
 import { signatureQaEnabled, signatureQaTemplates } from './signature-qa.mjs';
 
-export async function createApp(config = environment(), { resolveUser, mysqlClient } = {}) {
+export async function createApp(config = environment(), { resolveUser, mysqlClient, refreshLibrary } = {}) {
   const signatureQa = signatureQaEnabled();
   const { templates: repo, favorites: favoritesRepo, favoritesService, client, mode } = createRepositories(mysqlClient);
   for (const template of [...addedSystemTemplates, ...(signatureQa ? signatureQaTemplates() : [])]) {
@@ -18,7 +18,7 @@ export async function createApp(config = environment(), { resolveUser, mysqlClie
     }
   }
   const favorites = mode === 'mysql' ? favoritesService : new FavoritesService(favoritesRepo);
-  const service = new CatalogService(repo, favorites, { signatureQa });
+  const service = new CatalogService(repo, favorites, { signatureQa, refreshLibrary });
   const router = new Router();
   registerRoutes(router, { config, service, resolveUser });
   return { router, service, close: async () => { if (!mysqlClient) await client?.close(); } };

@@ -26,6 +26,28 @@ Chạy profile demo độc lập (không dùng MySQL production). Chọn mẫu L
 
 Backend và frontend cần cùng phiên bản để chỉnh sửa nháp có metadata. Triển khai backend mới trước, xác minh CI/CD, sau đó build/gói và cập nhật frontend Hostinger trước khi cho phép người dùng tạo nháp có metadata mới. Viewer cũ có thể đọc public projection; **không khẳng định Editor/backend phiên bản cũ có thể mở/lưu nháp mới**. Nếu rollback sau khi đã có dữ liệu mới, không tự xóa metadata; giữ phiên bản đọc hỗ trợ trường mới hoặc lập kế hoạch phục hồi tương thích với backup. Không chạy migration.
 
-## Chưa hoàn thiện
+## Đính chính sau khi phát hành
 
-RSVP, loại thiệp ở cấp nháp trống và Creator, bắt buộc metadata cho mọi lượt thiệp mời, lịch trình nhiều mục, sự kiện online có URL riêng, kiểm soát số lượt mua, chi tiết vòng đời, xuất lịch ICS. Đây là bước opt-in có chủ đích, không phải hoàn thành toàn bộ M06/M11. MySQL live, trình duyệt và full regression phải được xác minh trên môi trường đầy đủ dependency trước khi deploy.
+Trong Studio hoặc trang chia sẻ thành công, chủ quà đang hoạt động có thể sửa ngày, giờ, múi giờ và địa điểm trước thời điểm RSVP hiện hành. Lịch mới phải ở tương lai và trước hạn liên kết. Người nhận thấy thông báo đính chính trên quà. Lượt xác nhận, lời đáp, URL và QR đã gửi tiếp tục dùng như trước.
+
+`POST /api/gifts/gifts/mine/:slug/event` nhận `expectedVersion`, `mutationId`, `eventAt`, `timeZone` và `venue`. Mỗi thay đổi được ghi cùng người sửa, thời điểm và phiên bản trong payload của quà. Cả MySQL và JSON dùng thao tác ghi có khóa của Gifts. Hai biểu mẫu cùng phiên bản sẽ nhận một kết quả thành công và một xung đột nếu cùng ghi các thay đổi khác nhau. Gửi lại nguyên thao tác trả phiên bản đã nhận. Để khôi phục lịch cũ, chủ quà có thể gửi một đính chính mới trong thời hạn cho phép.
+
+API người nhận, Studio, RSVP và ảnh bìa dùng phiên bản hiện hành. Các lớp ngày, địa điểm và đồng hồ liên kết được chiếu lên bản sao của snapshot. Khi tab đang hiển thị, trình đọc kiểm tra phiên bản mỗi 15 giây và khi trở lại tab. Tệp lịch dùng ID quà làm UID và phiên bản đính chính làm SEQUENCE. Thiệp thiếu sự kiện có cấu trúc vẫn dùng luồng xem hiện có.
+
+Khi mở biểu mẫu, `GET /api/gifts/gifts/mine/:slug/event` cung cấp thông tin hiện hành cho chủ quà. Quà mới lưu danh sách ID đồng hồ liên kết lúc xuất bản. Với quà cũ, Gifts có thể khôi phục liên kết từ bản gốc còn trong phiên bản đã phát hành, hoặc từ nháp còn khớp chủ sở hữu, phiên bản, số revision và hash thực tế của nội dung gốc. Phần phục hồi chỉ lấy ID lớp đồng hồ. Trang người nhận và ảnh bìa dùng bằng chứng bất biến hoặc danh sách đã chốt trên quà.
+
+Nếu liên kết còn thiếu, người gửi chọn các lớp theo tên cảnh, tên lớp và thứ tự trong cảnh. Khi sửa lịch, `selectedClockIds` chứa danh sách đã chọn. Mảng rỗng thể hiện lựa chọn giữ giờ riêng cho toàn bộ các lớp được hỏi. Việc sửa riêng địa điểm vẫn lưu được khi chưa xác định liên kết. Lựa chọn và phiên bản lịch được lưu cùng một lần ghi. Các đồng hồ tình cờ chạy tới cùng một thời điểm có thể giữ các lịch khác nhau.
+
+Các đính chính đã lưu tiếp tục giữ ngày, múi giờ, địa điểm và lịch sử. Khi một lịch cũ đã đổi giờ nhưng thiếu liên kết, chủ quà có thể xác nhận đồng hồ theo ngay lịch đó. Biểu mẫu gửi `confirmClockLinks: true` khi đã có bằng chứng từ nguồn được xác minh, hoặc `selectedClockIds` khi chủ quà tự chọn. Cho tới khi xác nhận, các lớp thiếu bằng chứng bất biến vẫn hiện giờ trong snapshot. Các thao tác xem và sửa riêng địa điểm không tự ghi lại lựa chọn cho những lớp này.
+
+Đặt `GIFT_EVENT_CORRECTIONS_WRITE_ENABLED=false` cho tiến trình Gifts và khởi động lại để dừng ghi đính chính. Giữ phiên bản đọc hỗ trợ `eventCorrections` để các lịch đã cập nhật tiếp tục hiển thị. Email thông báo nằm ngoài luồng đính chính này.
+
+## Tải ảnh bìa của quà
+
+Người gửi tải `momevia-cover.png` từ Studio hoặc trang chia sẻ sau khi phát hành. Với Canvas, hình lấy cảnh mở đầu của snapshot với chiều rộng và chiều cao gấp đôi artboard. Với thiệp cũ dạng HTML co giãn, dùng kích thước thẻ desktop 700 × 590 trước khi nhân đôi và ảnh đã đính kèm làm phần thư trong phong bì. Các thiệp dùng danh sách khách hoặc liên kết tự nhập tên hiển thị cách xưng hô chung.
+
+`GET /api/gifts/gifts/mine/:slug/cover` cung cấp dữ liệu thành phẩm sau kiểm tra quyền. Ảnh riêng dùng các đường dẫn `/cover/photo` và `/cover/assets/:assetId` trên cùng quà. Trình duyệt chờ ảnh và phông chữ của bìa, xuất PNG trong bộ nhớ và kiểm tra lại quyền cùng phiên bản qua `/cover/status` trước khi tải.
+
+## Phần tiếp theo
+
+Loại thiệp ở cấp nháp trống và Creator, bắt buộc metadata cho mọi lượt thiệp mời, lịch trình nhiều mục và sự kiện online có URL riêng còn nằm ngoài phần đính chính. Bằng chứng chạy local và giới hạn nghiệm thu được ghi trong báo cáo của đợt triển khai.

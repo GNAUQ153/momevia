@@ -36,6 +36,17 @@ test("Register có hai lựa chọn OAuth, liên kết đăng nhập và ô đ�
   assert.equal((html.match(/type="checkbox" required data-auth-consent/g) || []).length, 2);
 });
 
+test("Khôi phục và xác minh báo rõ khi kênh email tắt", () => {
+  for (const html of [makeViews().recoveryPage(), makeViews({provider: "email", emailVerified: false}).recoveryPage({verify: true})]) {
+    assert.match(html, /Email khôi phục đang tạm tắt/);
+    assert.doesNotMatch(html, /id="recovery-request-form"|Mã reset cũng dùng được/);
+    assert.match(html, /data-action="support"/);
+  }
+  const verified = makeViews({provider: "email", emailVerified: true}).recoveryPage({verify: true});
+  assert.match(verified, /đã được xác minh/);
+  assert.doesNotMatch(verified, /đang tạm tắt/);
+});
+
 test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus rõ", () => {
   const css = file("web/css/auth-pages.css");
   assert.doesNotMatch(css, /\.auth-switch a\s*,\s*\.is-auth \.site-tools\s*\{\s*display:\s*none/);
@@ -45,17 +56,16 @@ test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus r�
   assert.match(css, /\.auth-panel \.auth-social:focus-visible/);
 });
 
-test("Support form và màn thành công không chèn bộ chuyển ngôn ngữ riêng", () => {
+test("Header có một bộ chọn ngôn ngữ dùng chung, kể cả khi mở Support", () => {
   const main = file("web/js/app/main.js");
-  assert.match(main, /function openModal\(content, \{ showLocaleControl = true \} = \{\}\)/);
-  assert.match(main, /\$\{showLocaleControl \? localeControl\(\) : ""\}\$\{content\}/);
+  const layout = file("web/js/ui/layout.js");
+  assert.equal((layout.match(/localeControl\(\)/g) || []).length, 1);
+  assert.match(layout, /<div class="nav-actions">\s*\$\{localeControl\(\)\}/);
+  assert.doesNotMatch(main, /localeControl\(|showLocaleControl/);
   const form = main.slice(main.indexOf("function openSupport(report,"), main.indexOf("function setAccountMenu("));
   assert.match(form, /<form id="support-form"/);
-  assert.match(form, /showLocaleControl: false/);
   const success = main.slice(main.indexOf('form.id === "support-form"'), main.indexOf('form.id === "reply-form"'));
   assert.match(success, /support-success/);
-  assert.match(success, /showLocaleControl: false/);
-  assert.equal((main.match(/showLocaleControl: false/g) || []).length, 2);
 });
 
 test("Ngôn ngữ VI/EN lấy từ dictionary chung và đồng nhất khóa", () => {

@@ -50,13 +50,13 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
   border-color: var(--line);
 }
 
-.nav-links a.is-active,
+.nav-links .is-active,
 .nav-studio.is-current,
 .mobile-nav a.is-active {
   color: var(--purple);
 }
 
-.nav-links a.is-active::after {
+.nav-links .is-active::after {
   background: var(--purple);
 }
 
@@ -130,8 +130,6 @@ body:not(.is-auth-entry) .auth-panel .auth-social:hover:not(:disabled) {
   color: var(--purple-deep);
 }
 
-.catalog-compact .catalog-filters,
-.catalog-advanced-filters summary,
 .catalog-style-select select,
 .search-input,
 .field input,
@@ -149,8 +147,7 @@ body:not(.is-auth-entry) .auth-panel .auth-social {
 
 .eyebrow,
 .eyebrow--outlined,
-.catalog-reset,
-.catalog-title #catalog-count {
+.catalog-reset {
   color: var(--purple);
 }
 
@@ -381,8 +378,7 @@ body.is-designing {
   opacity: 0.5;
 }
 
-.catalog-compact .catalog-style-select select,
-.catalog-compact .catalog-advanced-filters summary {
+.catalog-compact .catalog-style-select select {
   min-height: var(--control-height);
   border-color: var(--color-control-border);
   border-radius: var(--layout-radius-control);
@@ -390,12 +386,6 @@ body.is-designing {
   color: var(--color-ink);
   font-size: var(--control-font-size);
   line-height: 1.5;
-}
-
-.catalog-compact .catalog-style-select > span {
-  flex-shrink: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .catalog-compact .catalog-reset {
@@ -410,7 +400,7 @@ body.is-designing {
 }
 
 .catalog-compact .search-field:focus-within,
-.catalog-compact :is(.catalog-style-select select, .catalog-free-filter input, .catalog-advanced-filters summary, .catalog-reset, .search-field__clear):focus-visible,
+.catalog-compact :is(.catalog-style-select select, .catalog-free-filter input, .catalog-filter-group summary, .catalog-filters__toggle, .catalog-reset, .search-field__clear):focus-visible,
 :is(.catalog-compact, .pricing-page, .is-home .mkt-actions) .btn:focus-visible {
   outline: var(--control-focus-width) solid var(--color-focus);
   outline-offset: var(--control-focus-offset);

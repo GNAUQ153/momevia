@@ -1,4 +1,4 @@
-import { attr, message, onLocaleChange, setAttr, setText } from '../../core/i18n.js';
+import { message, onLocaleChange, setAttr } from '../../core/i18n.js';
 import { heroTemplateCover, templateValue } from '../catalog/template-copy.js';
 import { escapeHtml as e } from '../../shared/locale.js';
 import { marketingConnection, marketingDataSaverEnabled } from './motion-preferences.js';
@@ -8,17 +8,17 @@ const duration = 5000;
 export function heroImages(templates, active = 0) {
   return templates.map((template, index) => `<img ${index === active ? heroTemplateCover(template) : ''} data-hero-image="${e(template.id)}" data-active="${index === active}" alt="" width="390" height="844" ${index === active ? 'fetchpriority="high"' : 'decoding="async"'} />`).join('');
 }
-export function heroSelectors(templates, active = 0) {
-  return templates.map((template, index) => `<button type="button" class="mkt-hero__slide" data-hero-select="${index}" aria-pressed="${index === active}" ${attr('aria-label', 'catalog.actions.viewNamed', { title: templateValue(template, 'title') })}><span aria-hidden="true"><span data-hero-progress></span></span></button>`).join('');
-}
 
-// One native animation clocks both the progress fill and the next cover.
-// The live player is loaded on demand.
-export function mountHeroTemplates(host, initialTemplates) {
+// Đồng bộ chuyển mẫu, mẫu kế tiếp và các chi tiết chuyển động trên cùng một đồng hồ.
+export function mountHeroTemplates(host, initialTemplates, { onTemplateChange } = {}) {
   const root = host.querySelector('.mkt-hero');
   const cover = root.querySelector('.mkt-hero__cover');
-  const rotation = root.querySelector('.mkt-hero__rotation');
-  let templates = initialTemplates, images = [...cover.querySelectorAll('[data-hero-image]')], selectors = [...root.querySelectorAll('[data-hero-select]')];
+  const gallery = cover.querySelector('[data-hero-gallery]');
+  const clock = root.querySelector('[data-hero-progress]');
+  const previous = root.querySelector('[data-envelope-template-prev]');
+  const nextButton = root.querySelector('[data-envelope-template-next]');
+  let templates = initialTemplates;
+  let images = [...gallery.querySelectorAll('[data-hero-image]')];
   const notes = [...root.querySelectorAll('.mkt-stage__note, .mkt-stage__reply')];
   const dialog = root.querySelector('.template-preview-dialog');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -31,27 +31,6 @@ export function mountHeroTemplates(host, initialTemplates) {
   let index = 0, progress, peek, peekImage, generation = 0, visible = true;
   const savingData = () => marketingDataSaverEnabled({ reducedData: reducedData?.matches, saveData: connection?.saveData });
   let dataPaused = savingData();
-  let userPaused = false;
-  const playback = root.querySelector('[data-hero-playback]');
-
-  // Giữ lựa chọn tạm dừng của người dùng trong vòng đời Hero.
-  function updatePlayback() {
-    if (!playback) return;
-
-    playback.hidden = reduce.matches ||
-      !fullMotion.matches ||
-      dataPaused ||
-      templates.length < 2;
-
-    const state = userPaused ? 'paused' : 'playing';
-
-    if (playback.dataset.state !== state) {
-      playback.dataset.state = state;
-      setText(playback, message(userPaused
-        ? 'home.hero.resumeSlides'
-        : 'home.hero.pauseSlides'));
-    }
-  }
   let noteMotions = [], noteStarts;
 
   function ensureImage(position) {
@@ -68,18 +47,8 @@ export function mountHeroTemplates(host, initialTemplates) {
   function updateTemplates(next) {
     if (!next?.length) return;
     ++generation; resetProgress(); templates = next; index = Math.min(index, next.length - 1);
-    cover.innerHTML = heroImages(templates, index);
-    // Giữ nút điều khiển khi danh mục mẫu được cập nhật.
-    if (playback) {
-      selectors.forEach(button => button.remove());
-      rotation.insertAdjacentHTML(
-        'beforeend',
-        heroSelectors(templates, index)
-      );
-    } else {
-      rotation.innerHTML = heroSelectors(templates, index);
-    }
-    images = [...cover.querySelectorAll('[data-hero-image]')]; selectors = [...rotation.querySelectorAll('[data-hero-select]')];
+    gallery.innerHTML = heroImages(templates, index);
+    images = [...gallery.querySelectorAll('[data-hero-image]')];
     ensureImage(index); update(); schedule();
   }
 
@@ -139,7 +108,8 @@ export function mountHeroTemplates(host, initialTemplates) {
     return !lifetime.signal.aborted &&
       !reduce.matches &&
       !dataPaused && !document.hidden && visible && !dialog.open &&
-      !userPaused && templates.length > 1 &&
+      !root.querySelector('[data-hero-envelope] :focus-visible, [data-envelope-engaged], [data-envelope-face="sender"], [data-envelope-open="true"]') &&
+      templates.length > 1 &&
       fullMotion.matches &&
       !host.hasAttribute('data-home-construction-running');
   }
@@ -148,7 +118,6 @@ export function mountHeroTemplates(host, initialTemplates) {
     if (lifetime.signal.aborted) return;
     // Dùng cùng trạng thái với đồng hồ thiệp để tạm dừng quầng sáng CSS.
     // Không để animation chạy ngầm khi hero ngoài viewport, tab ẩn hoặc mở preview.
-    updatePlayback();
     const running = canRotate();
     root.toggleAttribute('data-mkt-ambient-running', running);
     if (!running) {
@@ -159,16 +128,13 @@ export function mountHeroTemplates(host, initialTemplates) {
       return;
     }
     if (progress && Number(progress.currentTime) >= duration) {
-      void select((index + 1) % templates.length, true);
+      void advance();
       return;
     }
     if (!progress) {
-      const animation = progress = selectors[index].querySelector('[data-hero-progress]').animate(
-        [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-        { duration, easing: 'linear', fill: 'forwards' },
-      );
+      const animation = progress = clock.animate([], { duration, fill: 'forwards' });
       animation.onfinish = () => {
-        if (progress === animation && canRotate()) void select((index + 1) % templates.length, true);
+        if (progress === animation && canRotate()) void advance();
       };
       preparePeek(animation);
       moveNotes(animation);
@@ -196,48 +162,39 @@ export function mountHeroTemplates(host, initialTemplates) {
 
   function update() {
     root.dataset.heroTemplate = templates[index].id;
+    const singleTemplate = templates.length < 2;
+    previous.hidden = nextButton.hidden = singleTemplate;
+    onTemplateChange?.(templates[index], templates[(index - 1 + templates.length) % templates.length], templates[(index + 1) % templates.length]);
     images.forEach((image, position) => { image.dataset.active = String(position === index); });
-    selectors.forEach((button, position) => button.setAttribute('aria-pressed', String(position === index)));
     for (const trigger of root.querySelectorAll('[data-template-preview]'))
       setAttr(trigger, 'aria-label', message('home.hero.openTemplate', { title: templateValue(templates[index], 'title') }));
   }
 
-  async function select(next, automatic = false) {
-    if (automatic && peek) peek.currentTime = duration;
-    if (automatic) noteMotions.forEach(motion => { motion.currentTime = duration; });
+  async function advance(next = (index + 1) % templates.length, manual = false) {
+    if (next === index || lifetime.signal.aborted) return;
+    if (peek) peek.currentTime = duration;
+    noteMotions.forEach(motion => { motion.currentTime = duration; });
     progress?.pause(); peek?.pause(); noteMotions.forEach(motion => motion.pause());
     const request = ++generation;
     try {
-      await ensureImage(next).decode();
-      if (request !== generation || lifetime.signal.aborted || (automatic && !canRotate())) return;
-      const held = clearPeek(next !== index && images[next] === peekImage);
+      const image = ensureImage(next);
+      if (!manual) await image.decode();
+      if (request !== generation || lifetime.signal.aborted || (!manual && !canRotate())) return;
+      const held = clearPeek(images[next] === peekImage);
       resetProgress(true);
-      if (next !== index) images.forEach((image, position) => image.toggleAttribute('data-exiting', position === index));
+      images.forEach((image, position) => image.toggleAttribute('data-exiting', position === index));
       index = next; update();
       held?.style.removeProperty('transform'); held?.style.removeProperty('opacity'); held?.style.removeProperty('filter');
     } catch { if (request === generation) resetProgress(); }
     finally { if (request === generation) schedule(); }
   }
-  playback?.addEventListener('click', () => {
-    userPaused = !userPaused;
-    schedule();
-  }, options);
+  // Tạm ngưng khi người dùng dùng bàn phím để truy cập nút xem thử.
+  root.addEventListener('focusin', schedule, options);
+  root.addEventListener('focusout', () => queueMicrotask(schedule), options);
 
-  // Không tự đổi thiệp khi người dùng đang điều hướng bằng bàn phím.
-  root.addEventListener('focusin', event => {
-    const control = event.target.closest?.(
-      '[data-hero-select], [data-template-preview]'
-    );
-
-    if (!control?.matches(':focus-visible')) return;
-    userPaused = true;
-    schedule();
-  }, options);
-
-  rotation.addEventListener('click', event => {
-    const button = event.target.closest('[data-hero-select]');
-    if (button) void select(Number(button.dataset.heroSelect));
-  }, options);
+  previous.addEventListener('click', () => advance((index - 1 + templates.length) % templates.length, true), options);
+  nextButton.addEventListener('click', () => advance((index + 1) % templates.length, true), options);
+  root.addEventListener('hero-envelope:state', schedule, options);
   root.addEventListener('click', event => {
     if (event.target.closest('[data-template-preview]')) schedule();
   }, options);
@@ -259,7 +216,7 @@ export function mountHeroTemplates(host, initialTemplates) {
     visible = entries[0].isIntersecting;
     schedule();
   });
-  observer.observe(cover);
+  observer.observe(cover.closest('[data-hero-envelope]'));
   ensureImage(index);
   update();
   schedule();

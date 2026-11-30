@@ -9,8 +9,8 @@ import { confirmGiftAccess } from './gift-access.mjs';
 import { clickEditorTool, selectEditorLocale } from './editor-tools.mjs';
 import { checkContextualCanvas } from './canvas-contextual.mjs';
 import { checkCanvasGroups } from './canvas-element-groups.mjs';
-import {catalog} from '../../web/js/features/canvas-editor/library.js';
-import {filteredIds} from '../../web/js/features/canvas-editor/library-discovery.js';
+import { catalog } from '../../web/js/features/canvas-editor/library.js';
+import { filteredIds } from '../../web/js/features/canvas-editor/library-discovery.js';
 
 // Public Canvas gifts have no shell links. Drive the SPA's browser-history
 // entry point directly when testing pending navigation and return behavior.
@@ -29,10 +29,12 @@ async function checkShareInBrowser(browser, context, base, gifts) {
     const cookies = await context.cookies(base);
     await alternate.addCookies(cookies.map(({ name, value }) => ({ name, value, url: alias })));
     await alternate.addInitScript(() => {
-      Object.defineProperty(globalThis.navigator, 'share', { value: async ({ url }) => {
-        globalThis.sharedGiftUrl = url;
-        throw new DOMException('Share canceled', 'AbortError');
-      } });
+      Object.defineProperty(globalThis.navigator, 'share', {
+        value: async ({ url }) => {
+          globalThis.sharedGiftUrl = url;
+          throw new DOMException('Share canceled', 'AbortError');
+        }
+      });
       Object.defineProperty(globalThis.navigator, 'canShare', { value: () => true });
       Object.defineProperty(globalThis.navigator.clipboard, 'writeText', {
         value: async value => {
@@ -395,6 +397,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
           assert.equal(await opened.count(), 1);
           assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
           assert.equal(await backdrop.isVisible(), true);
+          assert.equal(await page.locator('#site-header').evaluate(node => node.inert), true);
           assert.equal(await opened.evaluate(node => node.contains(node.ownerDocument.activeElement)), true);
           if (kind === 'library' && width === 390) {
             // Sheet mở tại nút đóng, Shift+Tab chuyển về cuối và Tab quay về đầu.
@@ -407,6 +410,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
           else await page.keyboard.press('Escape');
           assert.equal(await opened.count(), 0);
           assert.equal(await backdrop.isHidden(), true);
+          assert.equal(await page.locator('#site-header').evaluate(node => node.inert), false);
           assert(await trigger.evaluate(node => node === node.ownerDocument.activeElement));
         }
       }
@@ -434,20 +438,20 @@ export async function runCanvasBrowser(base, expiredSlug) {
     await page.goto(`${base}/template/polaroid`);
     await page.getByRole('link', { name: 'Dùng mẫu' }).click();
     await page.locator('.editor-workspace').waitFor();
-    await page.getByRole('heading', { name: 'Điền nội dung' }).waitFor({ timeout: 5000 });
+    await page.locator('[data-sender-step="write"][aria-current="step"]').waitFor({ timeout: 5000 });
     assert.equal(await control('scene-add').isVisible(), false);
     const quickDraft = new URL(page.url());
     assert.equal(quickDraft.searchParams.get('mode'), 'quick');
     const quickId = quickDraft.pathname.split('/').at(-1);
-    const quickInitial=(await api(`/designs/designs/${quickId}`)).data.design;
+    const quickInitial = (await api(`/designs/designs/${quickId}`)).data.design;
     const beforeToggle = (await api('/designs/designs')).data.designs.length;
     await field('binding.recipientName').fill('Mai');
     await field('binding.senderName').fill('An');
     const quickGreeting = 'Một nháp trả phí, có ảnh kỷ niệm.';
     await field('binding.message').fill(quickGreeting);
-    const uploadedPhoto=page.waitForResponse(r=>r.url().endsWith('/assets')&&r.request().method()==='POST'&&r.status()===201);
+    const uploadedPhoto = page.waitForResponse(r => r.url().endsWith('/assets') && r.request().method() === 'POST' && r.status() === 201);
     await field('quick-photo').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: bytes });
-    const uploadedAsset=(await (await uploadedPhoto).json()).asset;
+    const uploadedAsset = (await (await uploadedPhoto).json()).asset;
     await page.locator(`.editor-artboard [data-element-id="photo-window-image"] img[src$="/${uploadedAsset.id}"]`).waitFor();
     await field('quick-photo').setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('invalid PNG fixture') });
     await page.locator('.editor-error').waitFor();
@@ -466,14 +470,14 @@ export async function runCanvasBrowser(base, expiredSlug) {
     await page.locator(`.editor-artboard [data-element-id="photo-window-image"] img[src$="/${uploadedAsset.id}"]`).waitFor();
     await control('preview').click();
     const quickPreview = page.locator('dialog[open]');
-    const messageScene=quickInitial.document.scenes.find(scene=>scene.elementIds.some(id=>quickInitial.document.elements.some(e=>e.id===id&&e.props.textBinding==='message')));
+    const messageScene = quickInitial.document.scenes.find(scene => scene.elementIds.some(id => quickInitial.document.elements.some(e => e.id === id && e.props.textBinding === 'message')));
     await quickPreview.locator('.gift-runtime-scene-select').selectOption(messageScene.id);
     await quickPreview.getByText(quickGreeting, { exact: true }).waitFor();
     await control('preview-close').click();
     const quickPersisted = (await api(`/designs/designs/${quickId}`)).data.design;
     assert.equal((await api('/designs/designs')).data.designs.length, beforeToggle);
     assert.equal(quickPersisted.source.templateId, 'polaroid');
-    assert.deepEqual(quickPersisted.document.assets.map(a=>a.assetId).sort(),[...quickInitial.document.assets.map(a=>a.assetId),uploadedAsset.id].sort());
+    assert.deepEqual(quickPersisted.document.assets.map(a => a.assetId).sort(), [...quickInitial.document.assets.map(a => a.assetId), uploadedAsset.id].sort());
     assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth + 1));
     await page.route('**/api/checkout/payments/methods', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Lỗi methods giả lập' }) }));
     await control('preview').click(); await control('preview-send').click();
@@ -512,7 +516,10 @@ export async function runCanvasBrowser(base, expiredSlug) {
     await page.goto(base + '/design/new');
     await control('create-celebration').waitFor();
     assert.deepEqual(await page.locator('.editor-start-options [data-preset]').evaluateAll(cards => cards.map(card => card.dataset.preset)), ['blank', 'envelope-basic', 'celebration']);
-    assert.equal(await page.locator('.editor-start-options .editor-thumbnail').count(), 3);
+    // Ba cách bắt đầu dựng sẵn dùng hình minh họa riêng và có mô tả, không render thumbnail từ mẫu.
+    assert.equal(await page.locator('.editor-start-options .editor-start-card__art').count(), 3);
+    assert.equal(await page.locator('.editor-start-options .editor-start-card__copy strong').count(), 3);
+    assert.equal(await page.locator('.editor-start-options .editor-thumbnail').count(), 0);
     if (artifacts) await page.screenshot({ path: path.join(artifacts, 'canvas-starters-1440.png'), fullPage: true });
     await control('create-celebration').click();
     await page.locator('.editor-artboard .gift-runtime-gift-box').waitFor();
@@ -526,7 +533,7 @@ export async function runCanvasBrowser(base, expiredSlug) {
     await field('binding.message').fill('Mong bạn tìm được nhiều niềm vui mới.');
     await tab('add').click();
     await search.fill('ngoi sao');
-    assert.deepEqual((await library.locator('[data-block]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.block))).sort(),[...filteredIds(catalog,{query:'ngoi sao'})].sort());
+    assert.deepEqual((await library.locator('[data-block]:visible').evaluateAll(nodes => nodes.map(n => n.dataset.block))).sort(), [...filteredIds(catalog, { query: 'ngoi sao' })].sort());
     await block('star').click();
     const star = page.locator('.editor-artboard .gift-runtime-sticker');
     assert.equal(await star.textContent(), '★');

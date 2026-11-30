@@ -115,11 +115,11 @@ async function loadDictionary(value) {
 }
 
 function syncControls(failed = false) {
-  for (const select of document.querySelectorAll('[data-locale-select]')) {
-    if (select.value !== selectedLocale) select.value = selectedLocale;
-    select.closest('.locale-control').querySelector('[data-locale-error]').textContent =
-      failed ? t('common.preferences.loadFailed') : '';
-  }
+  const select = document.querySelector('[data-locale-select]');
+  if (!select) return;
+  if (select.value !== selectedLocale) select.value = selectedLocale;
+  select.closest('.locale-control').querySelector('[data-locale-error]').textContent =
+    failed ? t('common.preferences.loadFailed') : '';
 }
 
 export async function selectLocale(value, { persist = true } = {}) {
@@ -155,12 +155,6 @@ export function localeControl() {
     <option value="vi" ${attr('aria-label', 'common.preferences.vietnamese')}${selectedLocale === 'vi' ? ' selected' : ''}>VI</option>
     <option value="en" ${attr('aria-label', 'common.preferences.english')}${selectedLocale === 'en' ? ' selected' : ''}>EN</option>
   </select><span class="locale-error" role="status" data-locale-error></span></div>`;
-}
-
-export function createLocaleControl() {
-  const template = document.createElement('template');
-  template.innerHTML = localeControl();
-  return template.content.firstElementChild;
 }
 
 export function initializeLocale() {

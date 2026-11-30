@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { selectHeaderLocale } from './site-locale.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -44,14 +45,14 @@ export async function runNewTemplates(base) {
     await clickEditorTool(page, 'inline-fabric');
     const fabric = page.locator('.editor-fabric-dialog--inline[open]');
     const fabricCanvas = await fabric.locator('canvas.upper-canvas').elementHandle();
-    await fabric.locator('[data-locale-select]').selectOption('en');
+    await selectHeaderLocale(page, 'en');
     await fabric.getByRole('button', { name: 'Apply to design' }).waitFor();
     assert.equal(await fabric.locator('canvas.upper-canvas').evaluate((node, previous) => node === previous, fabricCanvas), true);
     await capture('locale-fabric-en-390.png');
-    await fabric.locator('[data-locale-select]').selectOption('vi');
+    await selectHeaderLocale(page, 'vi');
     await fabric.getByRole('button', { name: 'Đóng', exact: true }).click();
     await clickEditorTool(page, 'toggle-mode');
-    await page.getByRole('heading', { name: 'Điền nội dung' }).waitFor();
+    await page.locator('[data-sender-step="write"][aria-current="step"]').waitFor();
     assert.equal(await field('binding.message').inputValue(), 'Lời chúc đang viết.');
     await page.getByLabel('Chú thích ảnh').fill('Ảnh mừng sinh nhật');
     for (const [width, height, color] of [[90, 50, '#91ACA0'], [50, 90, '#C98461']]) {

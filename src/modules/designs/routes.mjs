@@ -1,13 +1,15 @@
+import { recordDraft } from '../analytics/hooks.mjs';
 import {LocalVideoAssetsService,localVideoBody,localVideoEnabled,requireLocalVideo} from './local-video.service.mjs';
 import { signatureTemplateDefinition } from '../../../web/js/shared/canvas/signature/templates.js';
 import { previewSvg } from '../../../web/js/shared/canvas/cover-svg.js';
 import { createDocument,templatePreviewDocument } from '../../../web/js/shared/canvas/presets.js';
 import { serverText } from '../../shared/locale.mjs';
-import { RESTYLE_PAIRS } from '../../../web/js/shared/canvas/template-slots.js';
+import { guestTrialTemplates, supportsGuestTrial } from '../../../web/js/shared/guest-trial.js';
 import { previewRestyle, createRestyle } from './restyle.mjs';
 import { sendBuiltinThumbnail, streamPrivateAsset } from '../../shared/asset-response.mjs';
 import { parseJson, sendJson } from '../../shared/http.mjs';
-import { canvasError } from './errors.mjs';
+import { canvasError, fields } from './errors.mjs';
+import { hash } from './document-hash.mjs';
 import { designView, giftSummary } from './design-views.mjs';
 import { imageBody } from './assets.service.mjs';
 import { giftOwnerLinks } from '../gifts/links.mjs';
@@ -102,10 +104,15 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
   });
   router.on('POST', '/template-trial', async ({req,res}) => {
     const input=await parseJson(req,4096);
-    if (!RESTYLE_PAIRS[input.templateId]) throw canvasError(422,'RESTYLE_INCOMPATIBLE','Mẫu này chưa có bản phối tương thích.');
+    fields(input, ['templateId']);
+    service.requireEdit();
+    if (!guestTrialTemplates.includes(input.templateId)) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này chưa hỗ trợ chỉnh thử.');
     await service.library?.refresh();
     const resolved=await service.source({kind:'template',templateId:input.templateId});
-    sendJson(res,200,{source:resolved.source,document:createDocument({template:resolved.template,localize:(key,params)=>serverText(requestLocale(req),key,params)})});
+    if (!supportsGuestTrial(resolved.template)) throw canvasError(422,'TRIAL_SOURCE_UNSUPPORTED','Mẫu này chưa hỗ trợ chỉnh thử.');
+    const locale = requestLocale(req);
+    const document = createDocument({ template: resolved.template, localize: (key, params) => serverText(locale, key, params) });
+    sendJson(res, 200, { source: resolved.source, document, trialPreview: { locale, documentHash: hash(document) } });
   });
   router.on('GET', '/designs', async ({ req, res, url }) => {
     const numberParam = (key, fallback, max) => { const raw = url.searchParams.get(key); if (raw === null) return fallback; const value = Number(raw); return Number.isSafeInteger(value) && value >= 0 ? Math.min(max, value) : fallback; };
@@ -113,13 +120,20 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     const designs = await service.list(await user(req), offset, limit);
     sendJson(res, 200, { designs, nextOffset: designs.length === limit ? offset + limit : null });
   });
-  router.on('POST', '/designs', async ({ req, res }) => sendJson(res, 201,
-    await service.create(await writeUser(req), await parseJson(req, 16384), { locale: requestLocale(req) })));
+  const created = (req, res, result, input) => {
+    recordDraft(service, req, result, input);
+    sendJson(res, 201, result);
+  };
+  router.on('POST', '/designs', async ({ req, res }) => {
+    const actor = await writeUser(req);
+    const input = await parseJson(req, 16384);
+    created(req, res, await service.create(actor, input, { locale: requestLocale(req) }), input);
+  });
   router.on('GET', '/designs/:id', async ({ req, res, params }) => sendJson(res, 200, { design: designView(await service.get(await user(req), params.id)) }));
   router.on('POST', '/designs/:id/save', async ({ req, res, params }) => sendJson(res, 200, await service.save(await writeUser(req), params.id, await parseJson(req, 600000))));
   router.on('POST', '/designs/:id/restyle/preview', async ({req,res,params}) => sendJson(res,200,await previewRestyle(service,await user(req),params.id,await parseJson(req,8192),requestLocale(req))));
-  router.on('POST', '/designs/:id/restyle', async ({req,res,params}) => sendJson(res,201,await createRestyle(service,await writeUser(req),params.id,await parseJson(req,8192),requestLocale(req))));
-  router.on('POST', '/designs/:id/duplicate', async ({ req, res, params }) => sendJson(res, 201, await service.duplicate(await writeUser(req), params.id, await parseJson(req, 4096))));
+  router.on('POST', '/designs/:id/restyle', async ({req,res,params}) => created(req,res,await createRestyle(service,await writeUser(req),params.id,await parseJson(req,8192),requestLocale(req))));
+  router.on('POST', '/designs/:id/duplicate', async ({ req, res, params }) => created(req,res,await service.duplicate(await writeUser(req), params.id, await parseJson(req, 4096))));
   router.on('POST', '/designs/:id/archive', async ({ req, res, params }) => {
     service.requireEdit(); const actor = await writeUser(req); await service.get(actor, params.id);
     await service.repository.archive(actor.sub, params.id); sendJson(res, 200, { archived: true });
@@ -135,7 +149,9 @@ export function registerPublicationRoutes(router, { service, resolveUser, config
   router.on('POST', '/gifts/from-design', async ({ req, res }) => {
     const user = await resolveUser(req, config.jwtSecret);
     if (!writeLimit.consume(user.sub)) throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.');
-    const result = await service.publish(user, await parseJson(req, 4096));
+    const input = await parseJson(req, 4096);
+    const result = await service.publish(user, input);
+    service.analytics?.published(input.designId, result.gift);
     sendJson(res, result.replayed ? 200 : 201, { ...result, gift: { ...giftSummary(result.gift), ...giftOwnerLinks(config.baseUrl, result.gift) } });
   });
 }

@@ -1,4 +1,4 @@
-import { createLocaleControl, message, setAttr, setText } from '../../core/i18n.js';
+import { message, setAttr, setText } from '../../core/i18n.js';
 // Phase 6.3a: UI-only recovery dashboard. Never bypasses server CAS/ACL.
 // Browser-only APIs are invoked from openRecoveryCenter; pure helpers are Node-testable.
 
@@ -107,7 +107,7 @@ export function openRecoveryCenter({ session, store, design, onRetry, onCompare,
   const dialog = dom('dialog', { class: 'recovery-center', 'aria-labelledby': headingId },
     dom('div', { class: 'recovery-center__head' },
       dom('div', {}, dom('p', { class: 'recovery-center__eyebrow', text: 'MOMEVIA - CANVAS' }), title),
-      dom('div', { class: 'recovery-center__head-controls' }, createLocaleControl(), closeButton)),
+      dom('div', { class: 'recovery-center__head-controls' }, closeButton)),
     dom('div', { class: 'recovery-center__overview' }, badge, state),
     dom('div', { class: 'recovery-center__grid' },
       dom('div', { class: 'recovery-center__panel' }, dom('h3', { text: message('editor.recovery.serverTitle') }), current),

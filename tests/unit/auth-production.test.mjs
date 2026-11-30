@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { authProductionIssues } from '../../src/shared/auth-production.mjs';
 import { productionIssues, checkProductionStartup } from '../../src/shared/production.mjs';
 import { cookie } from '../../src/shared/security.mjs';
@@ -75,9 +77,22 @@ test('Cookie Secure follows parsed HTTPS protocol; local HTTP and invalid URLs d
 
 test('Hostinger relay forwards Origin and Fetch Metadata without trusting arbitrary forwarded IP', () => {
   const source = readFileSync(new URL('../../deploy/hostinger/api-relay.php', import.meta.url), 'utf8');
-  assert.match(source, /'HTTP_ORIGIN'\s*=>\s*'Origin'/);
-  assert.match(source, /'HTTP_SEC_FETCH_SITE'\s*=>\s*'Sec-Fetch-Site'/);
-  assert.doesNotMatch(source, /'HTTP_X_FORWARDED_FOR'\s*=>/);
+  const headers = readFileSync(new URL('../../deploy/hostinger/request-headers.php', import.meta.url), 'utf8');
+  assert.match(headers, /'HTTP_ORIGIN'\s*=>\s*'Origin'/);
+  assert.match(headers, /'HTTP_SEC_FETCH_SITE'\s*=>\s*'Sec-Fetch-Site'/);
+  assert.match(headers, /'HTTP_X_MOMEVIA_JOURNEY_SESSION'\s*=>\s*'X-Momevia-Journey-Session'/);
+  assert.match(headers, /'HTTP_X_MOMEVIA_JOURNEY_TRIAL'\s*=>\s*'X-Momevia-Journey-Trial'/);
+  assert.doesNotMatch(headers + source, /'HTTP_X_FORWARDED_FOR'\s*=>/);
+  assert.match(source, /\$headers = momeviaRequestHeaders\(\$_SERVER\)/);
+  assert.match(source, /CURLOPT_HTTPHEADER\s*=>\s*\$headers/);
   assert.match(source, /CURLOPT_FOLLOWLOCATION\s*=>\s*false/);
   assert.match(source, /CURLOPT_SSL_VERIFYPEER\s*=>\s*true/);
+});
+
+test('PHP maps allowed request headers and drops missing or invalid values locally', t => {
+  const fixture = fileURLToPath(new URL('../fixtures/relay-request-headers.php', import.meta.url));
+  const result = spawnSync('php', ['-n', fixture], { encoding: 'utf8' });
+  if (result.error?.code === 'ENOENT') return t.skip('PHP CLI unavailable');
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
 });

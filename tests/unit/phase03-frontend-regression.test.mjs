@@ -29,7 +29,9 @@ function fixture(t, { saveData = false } = {}) {
   const track = {
     children: cards,
     get firstElementChild() { return cards[0]; },
+    get lastElementChild() { return cards.at(-1); },
     append(card) { cards.splice(cards.indexOf(card), 1); cards.push(card); },
+    prepend(card) { cards.splice(cards.indexOf(card), 1); cards.unshift(card); },
     animate() {
       let resolve, reject;
       const finished = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -46,7 +48,14 @@ function fixture(t, { saveData = false } = {}) {
   const root = new EventTarget();
   root.dataset = {};
   root.closest = () => null;
-  root.querySelector = selector => selector === '[data-featured-viewport]' ? viewport : selector === '[data-featured-track]' ? track : selector === ':focus-visible' && focus ? cards[0] : null;
+  const previous = new EventTarget(), next = new EventTarget();
+  root.querySelector = selector => ({
+    '[data-featured-viewport]': viewport,
+    '[data-featured-track]': track,
+    '[data-featured-previous]': previous,
+    '[data-featured-next]': next,
+    ':focus-visible': focus ? cards[0] : null,
+  })[selector] ?? null;
   class Observer {
     constructor(callback) { this.callback = callback; this.disconnects = 0; observers.push(this); }
     observe() {}
@@ -65,7 +74,7 @@ function fixture(t, { saveData = false } = {}) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
     }
   });
-  return { root, track, document, reduce, data, connection, timers, observers, motions, component,
+  return { root, track, document, reduce, data, connection, timers, observers, motions, component, previous, next,
     visible(value = true) { observers[1].callback([{ isIntersecting: value, intersectionRatio: value ? 1 : 0 }]); },
     tick() { assert.equal(timers.size, 1); [...timers.values()][0](); },
     setFocus(value) { focus = value; root.dispatchEvent(new Event(value ? 'focusin' : 'focusout')); },
@@ -94,6 +103,33 @@ test('Carousel trượt đúng một thẻ, giữ DOM và chỉ mở ba thẻ ch
   assert.equal(f.root.dataset.featuredWindow, 'card-1,card-2,card-3');
   assert.deepEqual(f.track.children.map(card => card.inert), [false, false, false, true, true]);
   assert.deepEqual(f.track.children.map(card => card.attributes['aria-hidden']), ['false', 'false', 'false', 'true', 'true']);
+});
+
+test('Nút trước trượt vòng, nút sau nối tiếp và tự động chạy lại sau thao tác chuột', async t => {
+  const f = fixture(t);
+  f.visible();
+  f.previous.dispatchEvent(new Event('click'));
+  f.next.dispatchEvent(new Event('click'));
+  assert.equal(f.timers.size, 0);
+  f.motions[0].finish();
+  await flush();
+  assert.equal(f.root.dataset.featuredWindow, 'card-4,card-0,card-1');
+  f.motions[1].finish();
+  await flush();
+  assert.equal(f.root.dataset.featuredWindow, 'card-0,card-1,card-2');
+  assert.equal(f.timers.size, 1);
+});
+
+test('Giảm chuyển động vẫn cho phép đi trước và sau bằng nút', t => {
+  const f = fixture(t);
+  f.reduce.matches = true;
+  f.visible();
+  f.previous.dispatchEvent(new Event('click'));
+  assert.equal(f.root.dataset.featuredStart, '4');
+  f.next.dispatchEvent(new Event('click'));
+  assert.equal(f.root.dataset.featuredStart, '0');
+  assert.equal(f.motions.length, 0);
+  assert.equal(f.timers.size, 0);
 });
 
 test('Carousel hủy chuyển động khi focus bàn phím, tiếp tục sau khi bỏ focus', async t => {

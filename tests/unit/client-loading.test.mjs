@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {rememberCatalogMetadata} from '../../web/js/core/catalog-bootstrap.js';
 import {templateCover} from '../../web/js/features/catalog/template-copy.js';
 import {installLibrary,librarySnapshot} from '../../web/js/shared/canvas/library-state.js';
+import {BUILTIN_COVER_REVISION} from '../../web/js/shared/cover-images.js';
 
 test('responsive covers defer all candidates, keep locale/revision in every URL and preserve SVG detail',()=>{
  const prior=librarySnapshot();
@@ -17,7 +18,7 @@ test('responsive covers defer all candidates, keep locale/revision in every URL 
    assert.equal(sources.length,5);
    for(const source of sources){const[url,width]=source.split(' '),parsed=new URL(url,'http://localhost');
     assert.equal(parsed.searchParams.get('locale'),'vi');assert.equal(parsed.searchParams.get('variant'),'catalog');
-    assert.equal(parsed.searchParams.get('width')+'w',width);assert.equal(parsed.searchParams.get('v'),template.coverRevision||'10');
+    assert.equal(parsed.searchParams.get('width')+'w',width);assert.equal(parsed.searchParams.get('v'),template.coverRevision||String(BUILTIN_COVER_REVISION));
    }
   }
   assert.doesNotMatch(templateCover({id:'afterglow',coverRevision:'revision-2'},{variant:'portrait'}),/srcset|width=/);

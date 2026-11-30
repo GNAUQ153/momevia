@@ -10,7 +10,7 @@ import { personalizationText, templateCover, templateField, templateValue } from
 export function createComponents({ state }) {
   function artwork(template, variant = "", { eager = false, responsive = false } = {}) {
     const loading = eager ? 'eager' : 'lazy';
-    if (isSystemTemplate(template)) return `<div class="artwork artwork--${e(template.theme)} artwork--canvas ${variant}"><img ${templateCover(template,{defer:!eager,variant:variant.includes('detail')?'portrait':'catalog',responsive})} ${attr('alt', 'catalog.artwork.systemAlt', { title: templateValue(template, 'title') })} width="390" height="${variant.includes('detail')?'844':'330'}" loading="${loading}" ${eager?'fetchpriority="high"':''}/></div>`;
+    if (isSystemTemplate(template)) return `<div class="artwork artwork--${e(template.theme)} artwork--canvas ${variant}"><img ${templateCover(template, { defer: !eager, variant: variant.includes('detail') ? 'portrait' : 'catalog', responsive })} ${attr('alt', 'catalog.artwork.systemAlt', { title: templateValue(template, 'title') })} width="390" height="${variant.includes('detail') ? '844' : '330'}" loading="${loading}" ${eager ? 'fetchpriority="high"' : ''}/></div>`;
     if (template.thumbnail) {
       // Danh mục và yêu thích dùng cùng bộ tải ảnh trì hoãn; không đổi Hero hoặc chi tiết.
       const deferred = responsive && !eager;

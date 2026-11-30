@@ -1,9 +1,10 @@
-import { RESTYLE_PAIRS } from '../../shared/canvas/restyle-pairs.js';
+import { supportsGuestTrial } from '../../shared/guest-trial.js';
 import {ensureFullStyles} from '../../core/client-styles.js';
-import { attr, createLocaleControl, message, onLocaleChange, setAttr, text, t } from '../../core/i18n.js';
+import { attr, message, onLocaleChange, setAttr, text, t } from '../../core/i18n.js';
 import { isSystemTemplate } from '../../shared/template-copy.js';
 import { templateField, templateValue } from './template-copy.js';
 import { templateCreateUrl } from './template-create-url.js';
+import { PreviewClientAssetError, previewAddress, refreshPreviewClient } from './preview-client-recovery.js';
 import { templatePriceText, templatePriceTier } from './price.js';
 
 export function templatePreviewDialog(template) {
@@ -19,10 +20,13 @@ export function templatePreviewDialog(template) {
 }
 
 export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = false, getTemplate = () => template }) {
-  if (RESTYLE_PAIRS[template.id]) {
-    const button=document.createElement('button');button.className='btn btn--outline';button.textContent=t('restyle.trial');
-    host.querySelector('.detail-start-actions')?.append(button);
-    button.addEventListener('click',async()=>{const [{openTemplateTrial}]=await Promise.all([import('./template-trial.js'),ensureFullStyles()]);await openTemplateTrial({templateId:template.id,request:(url,body)=>body?api.post(url,body):api.get(url),navigate:path=>{location.href=path;}});});
+  if (supportsGuestTrial(template)) {
+    const link = document.createElement('a');
+    link.className = 'btn btn--outline';
+    link.href = `/create/${encodeURIComponent(template.id)}?mode=trial`;
+    link.dataset.link = '';
+    link.textContent = t('trial.edit');
+    host.querySelector('.detail-start-actions')?.append(link);
   }
   const dialog = host.querySelector('.template-preview-dialog');
   const close = dialog.querySelector('[data-template-close]');
@@ -36,14 +40,12 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
   const lifecycle = new AbortController();
   const options = { signal: lifecycle.signal };
   let opener, attempt, player, localizedPreview;
-  let activeTemplate = template;
+  let activeTemplate = template, clientAssetsFailed = false;
   const removeLocaleListener = onLocaleChange(() => {
     if (dialog.open && player && localizedPreview) player.updatePreviewCopy(localizedPreview(activeTemplate, t));
   });
   const toolbar = dialog.querySelector('.template-preview-toolbar');
-  toolbar.querySelector('.template-preview-actions').prepend(createLocaleControl());
-  // Locale, zoom and a visible Replay action can change the sticky toolbar's
-  // height. Reserve its measured space when focusing content in the player.
+  // Giữ chỗ cho thanh công cụ khi zoom, đổi ngôn ngữ hoặc hiện nút xem lại.
   const syncScrollPadding = () => {
     if (dialog.open) {
       const height=Math.ceil(toolbar.getBoundingClientRect().height),css=getComputedStyle(dialog);
@@ -66,6 +68,7 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
   }
 
   function clear() {
+    delete dialog.dataset.screenFit;
     attempt?.abort();
     attempt = null;
     player?.dispose();
@@ -77,31 +80,45 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
 
   async function load() {
     clear();
+    clientAssetsFailed = false;
     const template = activeTemplate;
     const endpoint = template.versionId && `/catalog/templates/${encodeURIComponent(template.id)}/versions/${encodeURIComponent(template.versionId)}`;
     const { signal } = attempt = new AbortController();
     setPreviewState('loading');
     try {
-      const [{ mountPlayer }, source, {eventMediaUrl}] = await Promise.all([
+      const assets = Promise.all([
         import('../gift-runtime/index.js'),
-        endpoint
-          ? api.get(endpoint, { signal }).then(({ version }) => version.document)
-          : api.get(`/designs/library/templates/${encodeURIComponent(template.id)}/preview`,{signal}),
         import('../../shared/canvas/event-media.js'),
         ensureFullStyles(),
+      ]).catch(error => { throw new PreviewClientAssetError(error); });
+      const [[{ mountPlayer }, { eventMediaUrl }], source] = await Promise.all([
+        assets,
+        endpoint
+          ? api.get(endpoint, { signal }).then(({ version }) => version.document)
+          : api.get(`/designs/library/templates/${encodeURIComponent(template.id)}/preview`, { signal }),
       ]);
       if (signal.aborted || !dialog.open) return;
-      const previewCopy=()=>structuredClone(source.documents[document.documentElement.lang==='en'?'en':'vi']);
-      localizedPreview = !endpoint&&isSystemTemplate(template) ? previewCopy : null;
+      const previewCopy = () => {
+        const locale = document.documentElement.lang === 'en' ? 'en' : 'vi';
+        const layout = structuredClone(endpoint ? source : source.documents[locale]);
+        layout.responsive.sceneOverflow = 'screen-fit';
+        return layout;
+      };
+      localizedPreview = !endpoint && isSystemTemplate(template) ? previewCopy : null;
+      dialog.dataset.screenFit = '';
       player = mountPlayer(playerHost, {
-        document: endpoint ? source : previewCopy(),
+        document: previewCopy(),
+        templateId: template.id,
         mode: 'preview',
         assetUrl: endpoint ? id => `/api${endpoint}/assets/${encodeURIComponent(id)}` : eventMediaUrl,
       });
       // Ghi chú mô phỏng luôn hiển thị, kể cả khi player đã sẵn sàng.
       setPreviewState('ready');
       syncScrollPadding();
-    } catch {
+    } catch (error) {
+      if (signal.aborted || !dialog.open) return;
+      clientAssetsFailed = error instanceof PreviewClientAssetError;
+      if (clientAssetsFailed && await refreshPreviewClient(template.id, signal)) return;
       if (signal.aborted || !dialog.open) return;
       clear();
       setPreviewState('error');
@@ -132,6 +149,10 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
   close.addEventListener('click', () => dialog.close(), options);
   reset.addEventListener('click', () => player?.reset(), options);
   retry.addEventListener('click', () => {
+    if (clientAssetsFailed) {
+      location.replace(previewAddress(activeTemplate.id, location.href).href);
+      return;
+    }
     dialog.scrollTop = 0;
     close.focus({ preventScroll: true });
     load();

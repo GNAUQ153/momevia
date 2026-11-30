@@ -30,7 +30,34 @@ export const REFRESH_21 = Object.freeze({
 
 export const refreshedTemplateId = doc => Object.keys(REFRESH_21).find(id => doc.elements.some(e => e.id === `refresh-${id}`));
 
+function stationeryCoverVariant(document, variant) {
+  const doc = structuredClone(document);
+  const scene = doc.scenes.find(item => item.id === doc.entrySceneId);
+  const seasonal = variant === 'seasonal';
+  const height = seasonal ? 466 : 330;
+  const boxes = {
+    'cover-decoration': [8, 8, 374, height - 16],
+    'cover-title': [27, seasonal ? 31 : 21, 336, 70],
+    'stationery-shadow': seasonal ? [62, 108, 276, 326] : [84, 94, 230, 224],
+    'stationery-paper': seasonal ? [55, 100, 276, 326] : [79, 89, 230, 224],
+    'stationery-illustration': seasonal ? [71, 140, 244, 244] : [97, 105, 194, 194],
+  };
+  doc.artboard.baseSize = { width: 390, height };
+  scene.elementIds = scene.elementIds.filter(id => Object.hasOwn(boxes, id));
+  doc.scenes = [scene];
+  doc.elements = doc.elements.filter(element => scene.elementIds.includes(element.id));
+  for (const element of doc.elements) {
+    const [x, y, width, height] = boxes[element.id];
+    element.layout = { x, y, width, height, rotation: 0 };
+    if (element.type === 'text') element.props.fontSize = seasonal ? 29 : 25;
+  }
+  return doc;
+}
+
 export function coverVariant(document, variant = 'portrait', templateId) {
+  if (['catalog', 'seasonal'].includes(variant) &&
+      document.elements.some(element => element.id === 'stationery-paper' && element.props.kind === 'signature-stationery-paper'))
+    return stationeryCoverVariant(document, variant);
   // Current Originals use layered opening rigs instead of the legacy originals-<id> marker.
   if (ORIGINAL_IDS.includes(templateId) && document.elements.some(e => e.props.kind === 'signature-cover-decoration') && ['catalog', 'seasonal'].includes(variant)) {
     const doc = structuredClone(document), height = variant === 'catalog' ? 330 : 466;

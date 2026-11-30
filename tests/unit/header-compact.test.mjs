@@ -25,7 +25,11 @@ test('Menu có nhãn navigation và hỗ trợ focus, giảm chuyển động', 
   assert.match(css, /:focus-visible/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\)/);
   assert.match(css, /min-height: 48px;/);
-  assert.match(css, /font-size: 15px;/);
+  assert.match(css, /font-size: var\(--header-link-type\);/);
+  const layout = source('web/css/layout.css');
+  assert.match(layout, /--header-link-type: \.9375rem;/);
+  assert.match(layout, /--header-button-type: \.875rem;/);
+  assert.match(layout, /--header-row: 72px;/);
 });
 
 test('Khi trở lại desktop, menu được đóng và aria-expanded đồng bộ', () => {

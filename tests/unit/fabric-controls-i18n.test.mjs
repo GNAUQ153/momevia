@@ -56,6 +56,7 @@ function installDOM() {
   globalThis.document = {
     documentElement: root,
     createElement(tag) { return new MockElement(tag); },
+    querySelector() { return null; },
     querySelectorAll() { return []; },
     createTreeWalker(target) {
       const nodes = [];

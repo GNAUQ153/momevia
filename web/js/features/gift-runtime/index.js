@@ -60,6 +60,7 @@ export function mountPlayer(
   });
   const recipientContainer = mode === 'public' ? root.closest?.('.recipient-shell') : null;
   const recipientPage = recipientContainer?.closest('#main > .recipient-section');
+  const inlineTrial = mode === 'preview' && root.closest?.('.guest-trial');
   const gardenFrame = recipientContainer && isGardenDocument(document);
   if (gardenFrame) {
     recipientContainer.classList.add('recipient-shell-garden');
@@ -413,6 +414,11 @@ export function mountPlayer(
       nodes.push({ model, node });
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
     }
+    const actions = nodes.filter(({ node }) => node.matches('button.gift-runtime-control'));
+    const single = recipientPage && !hasFooter && actions.length === 1 ? actions[0] : null;
+    const dockable = single && (single.model.type === 'button' && !single.model.props.preset ||
+      single.node.querySelector(':scope > .gift-control-illustration:first-child + .gift-runtime-control-label:last-child'));
+    let docked = false, measuredWidth = 0, measuredHeight = 0;
     let prose=null,pageIndex=0,layingOut=false;
     const layout = () => {
       if(layingOut)return;layingOut=true;
@@ -438,7 +444,7 @@ export function mountPlayer(
         const modalHeight = root.closest('dialog[data-screen-fit]') ? root.clientHeight : 0;
         const remaining = modalHeight
           ? modalHeight - (stageTop - root.getBoundingClientRect().top) - after - 6
-          : viewportHeight - Math.max(0,stageTop) - after - (recipientPage ? 0 : 10);
+          : viewportHeight - (inlineTrial ? 0 : Math.max(0,stageTop)) - after - (recipientPage ? 0 : 10);
         fitted.height = Math.max(56, Math.min(size.height * Math.min(1,fitted.scale), Math.floor(remaining)));
       }
       const scale = screenFit ? Math.min(1, fitted.scale, fitted.height / size.height)
@@ -449,7 +455,21 @@ export function mountPlayer(
       const authoredFrame=sceneFrameLayout(presentation.elements,size,scale,widthScale);
       const delta=authoredFrame.height-fitted.height;
       const frame={...authoredFrame,height:fitted.height,bodyHeight:Math.max(32,authoredFrame.bodyHeight-delta),layouts:new Map([...authoredFrame.layouts].map(([id,l])=>[id,{...l,y:l.y-delta}]))};
-      const bodyNodes=nodes.filter(({model})=>!isSceneFooter(model));
+      if (dockable && (measuredWidth !== stage.clientWidth || measuredHeight !== fitted.height || !matchMedia('(max-width: 900px)').matches)) {
+        docked = false;
+        measuredWidth = stage.clientWidth;
+        measuredHeight = fitted.height;
+      }
+      if (dockable) {
+        const parent = docked ? sceneContent : bodyCanvas;
+        if (single.node.parentElement !== parent) {
+          const focused = single.node === globalThis.document.activeElement;
+          parent.append(single.node);
+          if (focused) single.node.focus({ preventScroll: true });
+        }
+        if (docked) frame.bodyHeight = Math.max(0, frame.height - 56);
+      }
+      const bodyNodes=nodes.filter(item=>!isSceneFooter(item.model) && !(docked && item === single));
       bodyCanvas.style.zoom='1';bodyCanvas.style.left=`${inset}px`;
       stage.style.height=stage.style.minHeight=`${frame.height}px`;
       bodyViewport.style.height=`${frame.bodyHeight}px`;bodyCanvas.style.width=`${stage.clientWidth - 2 * inset}px`;
@@ -473,6 +493,10 @@ export function mountPlayer(
       for(const {model,node}of nodes.filter(({model})=>isSceneFooter(model))){
         const box=frame.layouts.get(model.id);
         Object.assign(node.style,{left:`${box.x + inset}px`,top:`${box.y}px`,width:`${box.width}px`,height:`${box.height}px`,minHeight:`${box.height}px`,fontSize:responsiveControlSize(scale),lineHeight:'1.3',padding:'4px 8px'});
+      }
+      if (docked) {
+        Object.assign(single.node.style, { left: '4px', top: (frame.height - 52) + 'px',
+          width: (stage.clientWidth - 8) + 'px', maxWidth: 'none', height: '48px', minHeight: '48px' });
       }
       const finishBody=(end,minimum=frame.bodyHeight)=>{
         growReadingSurfaces(bodyNodes,scale);
@@ -504,6 +528,14 @@ export function mountPlayer(
           if (renderedEnd <= boundary.height - 1) break;
           zoom*=Math.max(.05,(boundary.height-4)/renderedEnd);
           place(zoom);
+        }
+        if (dockable && !docked && matchMedia('(max-width: 900px)').matches) {
+          const bounds = single.node.getBoundingClientRect();
+          // Leave room for fractional zoom and the end of the scene transition.
+          if (bounds.width > 0 && bounds.height > 0 && Math.min(bounds.width, bounds.height) < 48) {
+            docked = true;
+            queueMicrotask(() => { if (!signal.aborted) layout(); });
+          }
         }
       };
       if (scene.flow) {

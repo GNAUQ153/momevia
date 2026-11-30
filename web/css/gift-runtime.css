@@ -223,6 +223,31 @@ body.is-playing-gift #main {
 .gift-runtime-gift-box {
   box-shadow: inset 10px 0 0 #ffffff30, inset -10px 0 0 #0000000c;
 }
+/* Lay out the plain icon and label against the authored button's own size. */
+.gift-runtime .gift-runtime-gift-box:has(> .gift-control-illustration:first-child + .gift-runtime-control-label:last-child) {
+  container: gift-box-button / size;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  padding: 3px 4px;
+  gap: min(10px, 6%) 4px;
+}
+@container gift-box-button (min-height: 65px) {
+  .gift-control-illustration {
+    width: clamp(68px, 33cqw, 125px);
+    height: min(48cqh, 100px);
+  }
+}
+@container gift-box-button (max-height: 64.99px) {
+  .gift-control-illustration, .gift-runtime-control-label {
+    grid-row: 1;
+  }
+  .gift-control-illustration {
+    width: min(15cqw, 80cqh);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
 .gift-runtime-control:focus-visible, .gift-runtime-navigation button:focus-visible, .gift-runtime-reply :focus-visible {
   outline: 3px solid #e79b16;
   outline-offset: 4px;

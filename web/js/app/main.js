@@ -445,6 +445,15 @@ async function render({ transition = false, resetScroll = false } = {}) {
     commitPage();
     main.innerHTML = html;
   }
+  function showClosedGift(error) {
+    routeController?.dispose();
+    routeController = null;
+    closeModal();
+    document.body.classList.add('is-playing-gift');
+    const reason = error.code === 'GIFT_EXPIRED' ? 'errors.gift.expired' : 'errors.gift.revoked';
+    main.innerHTML = `<section class="recipient-closed"><h1 tabindex="-1">${text(reason)}</h1>${buttonLink('/', text('common.actions.home'))}</section>`;
+    main.querySelector('h1').focus({ preventScroll: true });
+  }
   if (!deferred) {
     commitPage();
     if (resetScroll) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -546,11 +555,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
       let repliesEndpoint;
       routeController = { dispose: () => lifetime.abort() };
       const closed = error => {
-        if (error.status !== 410 || lifetime.signal.aborted) return;
-        routeController?.dispose();
-        document.body.classList.remove("is-playing-gift");
-        closeModal();
-        main.innerHTML = errorPage(errorCopy(error));
+        if (error.status !== 410 || lifetime.signal.aborted || generation !== renderGeneration) return;
+        showClosedGift(error);
       };
       const initialReceipt = new URLSearchParams(location.search).get('r');
       if (initialReceipt) query += `${query ? '&' : '?'}r=${encodeURIComponent(initialReceipt)}`;
@@ -695,7 +701,15 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (christmasGift) christmas.mountChristmasGift(main.querySelector("#recipient-card"), { signal: lifetime.signal, legacy: true });
         const replyForm = main.querySelector("#reply-form");
         const replyList = main.querySelector("#reply-list");
-        if (replyForm) { replyForm.dataset.endpoint = repliesEndpoint; replyForm.dataset.replyScope = `${id}:${gift.receiptId || 'manual'}`; }
+        if (replyForm) {
+          replyForm.dataset.endpoint = repliesEndpoint;
+          replyForm.dataset.replyScope = `${id}:${gift.receiptId || 'manual'}`;
+          const { mountReplyComposer } = await import('../features/gifts/reply-composer.js');
+          if (generation !== renderGeneration || lifetime.signal.aborted) return;
+          mountReplyComposer(replyForm, replyForm.parentElement, {
+            signal: lifetime.signal, privacy: replyForm.parentElement.querySelector('.reply-heading p')?.textContent,
+          });
+        }
         if (replyList) api.get(repliesEndpoint, { signal: lifetime.signal })
           .then(({ replies }) => {
             if (!replyList.dataset.loaded) updateLegacyReplies(replyList, replies);
@@ -908,7 +922,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
       });
   } catch (error) {
     if (generation !== renderGeneration || error.name === "AbortError") return;
-    showPage(errorPage(errorCopy(error, message("system.error.unknown"))));
+    if (error.status === 410 && /^\/g\/[^/]+\/?$/.test(location.pathname)) showClosedGift(error);
+    else showPage(errorPage(errorCopy(error, message("system.error.unknown"))));
   } finally {
     if (generation === renderGeneration && committed) {
       if (deferred && resetScroll && !Number.isFinite(history.state?.catalogScrollY)) window.scrollTo({ top: 0, behavior: 'instant' });

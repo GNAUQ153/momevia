@@ -276,3 +276,164 @@ body.is-playing-gift .recipient-shell > * {
 .recipient-event-step .garden-rsvp-panel textarea {
   height: 52px;
 }
+
+.recipient-closed {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 12px;
+  text-align: center;
+}
+.recipient-closed h1 {
+  margin: 0;
+  max-width: 26ch;
+  font-size: clamp(1.25rem, 4vw, 2rem);
+}
+.recipient-reply-actions {
+  align-self: center;
+  padding-block: 4px;
+}
+.recipient-reply-actions:has(> [hidden]), form.reply-step-source {
+  display: none;
+}
+.reply-compose {
+  box-sizing: border-box;
+  position: fixed;
+  inset: var(--reply-top, 0px) 0 auto;
+  width: min(42rem, 100%);
+  max-width: none;
+  height: min(40rem, var(--reply-height, 100dvh));
+  max-height: none;
+  margin: 0 auto;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper, white);
+  color: var(--ink);
+}
+.reply-compose[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+}
+.reply-compose::backdrop { background: rgb(33 26 35 / 55%); }
+/* During composition the editor owns the visible screen; the card stays mounted. */
+body.is-editing-reply {
+  height: var(--active-reply-height, 100dvh);
+  min-height: 0;
+}
+body.is-editing-reply > :is(#site-header, #main, #site-footer, #announcement, .site-tools) {
+  display: none;
+}
+.reply-compose > header, .reply-page-navigation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reply-compose > header { justify-content: space-between; }
+.reply-compose > header p {
+  max-width: 34ch;
+  margin: 0;
+  text-align: end;
+  font-size: .875rem;
+  line-height: 1.25;
+}
+.reply-compose :is(button, .btn), .recipient-reply-actions .reply-step-launch {
+  min-height: 44px;
+  min-width: 44px;
+}
+.reply-compose > header button {
+  flex: none;
+  white-space: nowrap;
+}
+.reply-compose-form {
+  display: grid;
+  grid-template: "name name" auto "message message" minmax(0, 1fr) "pages send" auto "status status" auto /
+    minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin: 0;
+  min-height: 0;
+}
+.reply-compose .reply-author {
+  grid-area: name;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.reply-author input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  font-size: 16px;
+}
+.reply-compose .reply-message {
+  grid-area: message;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+}
+.reply-page-space {
+  display: block;
+  min-height: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+.reply-page-space:focus-within { outline: 2px solid var(--purple); }
+.reply-page-window {
+  position: relative;
+  display: block;
+  overflow: clip;
+}
+.reply-compose .reply-page-window > :is(textarea, .reply-line-mirror) {
+  box-sizing: border-box;
+  display: block;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  resize: none;
+  font: 400 16px/24px var(--font-body);
+  letter-spacing: normal;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+.reply-page-window textarea { background: transparent; outline: none; }
+.reply-line-mirror { visibility: hidden; pointer-events: none; }
+.reply-page-navigation { grid-area: pages; }
+.reply-page-navigation button.btn { min-width: 44px; padding: 4px 9px; }
+.reply-page-navigation output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.reply-compose-form > [type=submit] { grid-area: send; align-self: center; }
+.reply-compose-form > [role=status] { grid-area: status; min-height: 0; margin: 0; }
+.reply-compose-form > [role=status]:empty { display: none; }
+@media (max-width: 480px) {
+  .reply-compose-form {
+    grid-template: "name" auto "message" minmax(0, 1fr) "pages" auto "send" auto "status" auto / minmax(0, 1fr);
+  }
+  .reply-page-navigation { justify-content: space-between; }
+}
+.reply-compose[data-short-keyboard][open] {
+  grid-template: "back name name" auto "privacy message message" minmax(0, 1fr) "pages pages send" auto
+    "status status status" auto / minmax(8rem, .7fr) minmax(0, 1fr) auto;
+  gap: 3px 8px;
+}
+.reply-compose[data-short-keyboard] :is(header, .reply-compose-form) { display: contents; }
+.reply-compose[data-short-keyboard] header button { grid-area: back; }
+.reply-compose[data-short-keyboard] header p { grid-area: privacy; align-self: center; text-align: start; }

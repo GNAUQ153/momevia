@@ -3,6 +3,7 @@ import {dimensionalObject} from '../../shared/canvas/object-construction.js';
 import { reflowSceneNodes,growReadingSurfaces } from './reflow.js';
 import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
+import { mountReplyComposer } from '../gifts/reply-composer.js';
 import { mountSceneReading } from '../gifts/scene-reading.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
@@ -287,6 +288,7 @@ export function mountPlayer(
     : null;
   envelope?.update(document.senderWrap, displayRecipient(document));
   let sceneContent;
+  const replyDrafts = new Map();
   function syncSceneCopy() {
     const scene = document.scenes.find(s => s.id === activeSceneId);
     stage.setAttribute("aria-label", scene.name);
@@ -414,6 +416,16 @@ export function mountPlayer(
       node.style.zIndex = String(scene.elementIds.indexOf(model.id));
       nodes.push({ model, node });
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
+      if (recipientPage && model.type === 'reply' && model.props.replyMode !== 'attendance' && replyAdapter?.canSend) {
+        if (!replyDrafts.has(model.id)) replyDrafts.set(model.id, {});
+        const actions = globalThis.document.createElement('div');
+        actions.className = 'recipient-reply-actions';
+        root.after(actions);
+        mountReplyComposer(node.querySelector('form'), actions, {
+          signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy')?.textContent,
+        });
+        signal.addEventListener('abort', () => actions.remove(), { once: true });
+      }
     }
     const actions = nodes.filter(({ node }) => node.matches('button.gift-runtime-control'));
     const syncReading = recipientPage && (!invitation || scene.id === document.entrySceneId)
@@ -426,7 +438,7 @@ export function mountPlayer(
     const layout = () => {
       if(layingOut)return;layingOut=true;
       try{
-      if (disposed || sceneContent.hasAttribute('data-garden-opening')) return;
+      if (disposed || sceneContent.hasAttribute('data-garden-opening') || (recipientPage && !root.getClientRects().length)) return;
       syncPlayerChrome();
       const stageTop=stage.getBoundingClientRect().top;
       const children=[...shell.children];
@@ -700,6 +712,7 @@ export function mountPlayer(
       sceneController?.abort();
       resizeObserver?.disconnect();
       chromeObserver?.disconnect();
+      replyDrafts.clear();
       root.replaceChildren();
     },
   };

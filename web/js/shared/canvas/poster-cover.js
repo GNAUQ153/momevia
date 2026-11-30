@@ -1,4 +1,5 @@
 import { DRIVE_TEMPLATE_META } from './drive-templates.js';
+import { CORRESPONDENCE_TEMPLATES } from './correspondence-meta.js';
 import { createElement } from './registry.js';
 
 // Short cover editions use the actual entry-scene layers, including Admin artwork
@@ -30,7 +31,8 @@ export function posterCover(document, variant, id) {
     for(const e of doc.elements){e.layout.x=offset+e.layout.x*scale;e.layout.y*=scale;e.layout.width=Math.max(1,e.layout.width*scale);e.layout.height=Math.max(1,e.layout.height*scale);if(e.type==='text')e.props.fontSize=Math.max(10,e.props.fontSize*scale);}
     doc.artboard.baseSize.height=height;return doc;
   }
-  if (!photoCovers.has(id) && !letterCovers.has(id) && id !== 'hai-phong-bi' && id !== 'to-doan-cau-se-chon' && id !== 'garden-tea') return document;
+  const correspondence = Object.hasOwn(CORRESPONDENCE_TEMPLATES, id);
+  if (!correspondence && !photoCovers.has(id) && !letterCovers.has(id) && id !== 'hai-phong-bi' && id !== 'to-doan-cau-se-chon' && id !== 'garden-tea') return document;
   if (id === 'garden-tea' && variant !== 'portrait') {
     const doc = structuredClone(document), height = variant === 'seasonal' ? 466 : 330;
     const scale = height / doc.artboard.baseSize.height;
@@ -73,7 +75,11 @@ export function posterCover(document, variant, id) {
   const top = seasonal ? 141 : 97;
   const artBox = rect(14, top, 362, height - top - 14);
 
-  if (photoCovers.has(id)) {
+  if (correspondence) {
+    const art = layers.filter(layer => layer.id.startsWith('cover-art-'));
+    fitLayers(art, rect(24, 250, 342, 365), artBox);
+    art.forEach(layer => keep.add(layer.id));
+  } else if (photoCovers.has(id)) {
     const photo = layers.find(layer => layer.type === 'image');
     if (photo) {
       const art = layers.filter(layer => layer === photo ||
@@ -141,7 +147,10 @@ export function posterCover(document, variant, id) {
   delete doc.invitation;
   doc.elements = scene.elementIds.map(key => {
     const layer = byId.get(key);
-    delete layer.actions;
+    if (correspondence && ['envelope', 'gift-box'].includes(layer.type)) {
+      layer.actions = [{ on: 'activate', type: 'replay' }];
+      layer.props.label = '';
+    } else delete layer.actions;
     return layer;
   });
   doc.artboard.baseSize = { width: 390, height };

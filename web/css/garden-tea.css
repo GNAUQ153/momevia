@@ -3,15 +3,7 @@ html.has-garden-gift {
   scrollbar-gutter: auto;
 }
 body.is-playing-gift .recipient-section.recipient-section--garden {
-  display: grid;
-  place-items: start center;
-  min-height: 100svh;
-  padding: 16px 0;
   background: #d6dccf;
-}
-.recipient-shell.recipient-shell-garden .recipient-player-host {
-  width: min(100%, var(--gift-content-limit, 600px), max(200px, calc((100svh - 36px - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
-  min-height: 0;
 }
 .recipient-shell.recipient-shell-garden .gift-runtime-stage {
   border-radius: var(--layout-radius-card);

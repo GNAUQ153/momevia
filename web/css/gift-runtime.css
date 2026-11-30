@@ -2,7 +2,11 @@ body.is-playing-gift #site-footer, body.is-playing-gift #announcement, body.is-p
   display: none;
 }
 body.is-playing-gift #main {
-  min-height: var(--workspace-viewport, 100dvh);
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  container-type: size;
 }
 .gift-runtime {
   width: 100%;
@@ -1405,8 +1409,8 @@ span.gift-comparison-range {
 }
 
 body.is-playing-gift .recipient-section:has(.gift-runtime[data-screen-fit]) {
-  padding-block: 4px;
-  align-content: start;
+  --recipient-gutter: 4px;
+  padding-block: var(--recipient-gutter);
 }
 html:has(.gift-runtime-mode-public[data-screen-fit]) {
   overflow: hidden;

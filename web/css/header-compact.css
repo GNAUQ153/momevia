@@ -73,6 +73,8 @@
 /* Một header gọn để Canvas và thiệp nhận giữ được diện tích làm việc. */
 body:is(.is-designing, .is-playing-gift) {
   --compact-header-row: 52px;
+}
+body.is-designing {
   --workspace-viewport: calc(100dvh - var(--compact-header-row) - 1px);
 }
 

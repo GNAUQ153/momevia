@@ -3,7 +3,14 @@ html:has(body.is-playing-gift) {
   scrollbar-gutter: auto;
 }
 body.is-playing-gift {
+  height: var(--recipient-viewport-height, 100dvh);
+  min-height: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   margin: 0;
+}
+body.is-playing-gift #site-header {
+  flex: none;
 }
 .gift-page-navigation {
   display: flex;
@@ -53,16 +60,22 @@ body.is-playing-gift {
 }
 body.is-playing-gift .recipient-section {
   display: grid;
-  place-items: start center;
-  min-height: 100svh;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
   padding: 16px 0;
 }
 body.is-playing-gift .recipient-section > .recipient-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   width: 100%;
   max-width: none;
 }
+body.is-playing-gift .recipient-shell > * {
+  flex: none;
+}
 .recipient-shell {
-  --recipient-card-width: min(100%, var(--gift-content-limit, 720px), max(200px, calc((100svh - 36px - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
+  --recipient-card-width: min(100%, var(--gift-content-limit, 720px), max(200px, calc((100cqh - 2 * var(--recipient-gutter, 16px) - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
   min-width: 0;
 }
 .recipient-shell .recipient-player-host {
@@ -96,10 +109,8 @@ body.is-playing-gift .recipient-section > .recipient-shell {
 }
 @media (min-width: 1025px) and (min-aspect-ratio: 3/2) {
   body.is-playing-gift .recipient-section {
-    padding: 24px 0;
-  }
-  .recipient-shell {
-    --recipient-card-width: min(100%, var(--gift-content-limit, 720px), max(200px, calc((100svh - 52px - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
+    --recipient-gutter: 24px;
+    padding-block: var(--recipient-gutter);
   }
   .recipient-shell .recipient-player-host {
     min-height: 0;

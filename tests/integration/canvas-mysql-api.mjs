@@ -200,8 +200,9 @@ try{
     // every other seeded template remains reachable through its direct ID.
     const {ORIGINAL_IDS}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/originals-data.js')).href);
     const {DRIVE_TEMPLATE_META}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/drive-templates.js')).href);
+    const {CORRESPONDENCE_TEMPLATES}=await import(pathToFileURL(path.join(fixture,'web/js/shared/canvas/correspondence-meta.js')).href);
     assert.equal(catalog.length,22);
-    assert.deepEqual(catalog.map(template=>template.id).sort(),[...ORIGINAL_IDS,'garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id)].sort());
+    assert.deepEqual(catalog.map(template=>template.id).sort(),[...ORIGINAL_IDS,'garden-tea',...DRIVE_TEMPLATE_META.map(t=>t.id),...Object.keys(CORRESPONDENCE_TEMPLATES)].sort());
     for(const template of templates){const d=await create({kind:'template',templateId:template.id});assert.equal(d.source.templateId,template.id);assert.equal(d.document.scenes.length,template.scenes,template.id);}
     const free=await create({kind:'template',templateId:'confetti'});const saved=await save(free,fill(free));assert.equal((await preflight(saved)).canPublish,true);
     await post('/api/gifts/gifts/from-design',cookie,publishBody(saved),201);

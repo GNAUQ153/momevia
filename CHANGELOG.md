@@ -1,3 +1,9 @@
+## Unreleased — Năm mẫu thiệp tương tác miễn phí (2026-11-29)
+
+- Thêm Hồ sơ đêm tốt nghiệp, Ga hẹn bạn cũ, Bưu thiếp hai mùa, Vườn ép trong thư và Vé vào mây cho thư viện. Nội dung Việt–Anh và các lớp Canvas có thể chỉnh sửa.
+- Dùng ảnh minh họa gốc cho bìa, phong bì có nếp gấp vật lý và hoạt ảnh hộp quà có sẵn. Ba mẫu mời đặt đường dẫn RSVP ngay trong thông tin cuộc hẹn.
+- Thêm các mẫu mới vào kho có sẵn theo ID ổn định và giữ các phiên bản Admin đã lưu. Giá mặc định của năm mẫu là 0 đồng.
+
 ## Unreleased — Giải conflict PR #34 (2026-11-29)
 
 - Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.

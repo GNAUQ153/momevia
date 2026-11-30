@@ -12,6 +12,8 @@ import { templatePriceText, templatePriceTier } from "../features/catalog/price.
 import { CARD_TYPES, templateCardType } from '../shared/card-type.js';
 import { prioritizeTemplates } from '../shared/template-order.js';
 import { preserveLoadedCovers } from '../core/cover-loading.js';
+import { supportsGuestTrial } from '../shared/guest-trial.js';
+import { trialPath } from '../features/catalog/guest-trial-store.js';
 import { SEASONAL_COVER_SIZES } from '../shared/cover-images.js';
 import {
   activeCatalogFilters,
@@ -19,6 +21,23 @@ import {
   styleOptions,
   paginateTemplates,
 } from "../features/catalog/filter.js";
+
+export async function mountExploreGuestTrial(host, api) {
+  const slot = host.querySelector('[data-explore-trial]');
+  if (!slot) return;
+  try {
+    const [{ template }, { capabilities }] = await Promise.all([
+      api.get('/catalog/templates/confetti'),
+      api.get('/designs/health'),
+    ]);
+    if (!capabilities?.edit || template?.id !== 'confetti' || !supportsGuestTrial(template)) return;
+    slot.innerHTML = `<a class="btn btn--outline" href="${trialPath(template.id)}" data-link>${text('trial.explore', {
+      template: { format: 'message', key: 'templates.confetti.title' },
+    })}</a>`;
+  } catch {
+    // The rest of Explore stays usable when trial availability cannot be confirmed.
+  }
+}
 
 export function createCatalogViews({
   state,
@@ -190,7 +209,8 @@ export function createCatalogViews({
       `<option value="${type}" ${state.cardType === type ? 'selected' : ''}>${text(`catalog.cardType.${type}`)}</option>`
     );
     return `<section class="section catalog-section catalog-compact"><div class="container">
-      <div class="catalog-toolbar"><div class="catalog-title"><h1>${text("shell.pages.catalog")}</h1><p class="catalog-intro">${text('catalog.intro')}</p></div>
+      <div class="catalog-toolbar"><div class="catalog-title"><h1>${text("shell.pages.catalog")}</h1><p class="catalog-intro">${text('catalog.intro')}</p>
+        ${!state.user && !catalogFailed ? '<div data-explore-trial></div>' : ''}</div>
         <div class="catalog-toolbar__actions"><div class="search-field"><label class="search-field__label">${icon("search", 19)}<span class="visually-hidden">${text("catalog.search.label")}</span><input type="search" id="template-search" ${attr("placeholder", "catalog.search.placeholder")} value="${e(state.search)}"/></label><button type="button" id="template-search-clear" class="search-field__clear" data-action="clear-catalog-search" ${attr("aria-label", "catalog.search.clear")} ${state.search.length ? "" : "disabled"}>${icon("close", 18)}</button></div>
           <a class="btn btn--dark catalog-create-cta" href="/design/new" data-link data-catalog-create-cta referrerpolicy="no-referrer">${icon('pencil', 18)} ${text('floatingCta.create')}</a></div></div>
       <div class="catalog-layout">

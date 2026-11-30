@@ -3,6 +3,8 @@ import {dimensionalObject} from '../../shared/canvas/object-construction.js';
 import { reflowSceneNodes,growReadingSurfaces } from './reflow.js';
 import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
+import { mountReplyComposer } from '../gifts/reply-composer.js';
+import { mountSceneReading } from '../gifts/scene-reading.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
 import { isPaperTransition, sceneDirection } from './scene-transition.js';
@@ -59,6 +61,8 @@ export function mountPlayer(
     requiredBindings: [],
   });
   const recipientContainer = mode === 'public' ? root.closest?.('.recipient-shell') : null;
+  const recipientPage = recipientContainer?.closest('#main > .recipient-section');
+  const inlineTrial = mode === 'preview' && root.closest?.('.guest-trial');
   const gardenFrame = recipientContainer && isGardenDocument(document);
   if (gardenFrame) {
     recipientContainer.classList.add('recipient-shell-garden');
@@ -264,7 +268,19 @@ export function mountPlayer(
   const chromeObserver=globalThis.ResizeObserver?new ResizeObserver(syncPlayerChrome):null;
   for(const child of chromeNodes)chromeObserver?.observe(child);
   globalThis.addEventListener('resize',()=>relayout(),{signal:lifetime.signal});
-  globalThis.visualViewport?.addEventListener('resize',()=>relayout(),{signal:lifetime.signal});
+  const viewport = globalThis.visualViewport;
+  const syncViewport = () => {
+    if (recipientPage && viewport?.scale === 1) {
+      globalThis.document.body.style.setProperty('--recipient-viewport-height', `${viewport.height}px`);
+    }
+    relayout();
+  };
+  viewport?.addEventListener('resize', syncViewport, {signal:lifetime.signal});
+  syncViewport();
+  if (recipientPage) {
+    root.addEventListener('load', () => relayout(), {capture: true, signal: lifetime.signal});
+    globalThis.document.fonts?.addEventListener('loadingdone', () => relayout(), {signal: lifetime.signal});
+  }
   globalThis.visualViewport?.addEventListener('scroll',()=>relayout(),{signal:lifetime.signal});
   const size = document.artboard.baseSize;
   const envelope = document.senderWrap && !effectPreview
@@ -272,6 +288,7 @@ export function mountPlayer(
     : null;
   envelope?.update(document.senderWrap, displayRecipient(document));
   let sceneContent;
+  const replyDrafts = new Map();
   function syncSceneCopy() {
     const scene = document.scenes.find(s => s.id === activeSceneId);
     stage.setAttribute("aria-label", scene.name);
@@ -399,35 +416,75 @@ export function mountPlayer(
       node.style.zIndex = String(scene.elementIds.indexOf(model.id));
       nodes.push({ model, node });
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
+      if (recipientPage && model.type === 'reply' && model.props.replyMode !== 'attendance' && replyAdapter?.canSend) {
+        if (!replyDrafts.has(model.id)) replyDrafts.set(model.id, {});
+        const actions = globalThis.document.createElement('div');
+        actions.className = 'recipient-reply-actions';
+        root.after(actions);
+        mountReplyComposer(node.querySelector('form'), actions, {
+          signal, draft: replyDrafts.get(model.id), privacy: node.querySelector('.gift-runtime-reply-privacy')?.textContent,
+        });
+        signal.addEventListener('abort', () => actions.remove(), { once: true });
+      }
     }
+    const actions = nodes.filter(({ node }) => node.matches('button.gift-runtime-control'));
+    const syncReading = recipientPage && (!invitation || scene.id === document.entrySceneId)
+      ? mountSceneReading(root, nodes, document, scene, signal) : null;
+    const single = recipientPage && !hasFooter && actions.length === 1 ? actions[0] : null;
+    const dockable = single && (single.model.type === 'button' && !single.model.props.preset ||
+      single.node.querySelector(':scope > .gift-control-illustration:first-child + .gift-runtime-control-label:last-child'));
+    let docked = false, measuredWidth = 0, measuredHeight = 0;
     let prose=null,pageIndex=0,layingOut=false;
     const layout = () => {
       if(layingOut)return;layingOut=true;
       try{
-      if (disposed || sceneContent.hasAttribute('data-garden-opening')) return;
+      if (disposed || sceneContent.hasAttribute('data-garden-opening') || (recipientPage && !root.getClientRects().length)) return;
       syncPlayerChrome();
       const stageTop=stage.getBoundingClientRect().top;
       const children=[...shell.children];
       const after=children.slice(children.indexOf(stage)+1).reduce((sum,e)=>{const css=globalThis.getComputedStyle(e);return css.position==='absolute'?sum:sum+e.getBoundingClientRect().height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);},0);
-      const viewportHeight = globalThis.visualViewport?.height || globalThis.innerHeight;
-      const fitted=fittedPage({width:stage.clientWidth,authoredWidth:size.width,authoredHeight:size.height,viewportHeight,stageTop,chromeAfter:after});
+      // The public shell ends above the safe area. Reserve the actual space
+      // below the player, including margins, while keeping the tools in flow.
+      let viewportHeight = globalThis.visualViewport?.height || globalThis.innerHeight;
+      if (recipientPage && root.getClientRects().length) {
+        const visibleRows = [...recipientContainer.children].filter(row => row.getClientRects().length);
+        const last = visibleRows.at(-1);
+        const below = last.getBoundingClientRect().bottom - root.getBoundingClientRect().bottom
+          + (parseFloat(getComputedStyle(last).marginBottom) || 0);
+        viewportHeight = recipientContainer.getBoundingClientRect().bottom - below
+          - (parseFloat(getComputedStyle(recipientContainer).paddingBottom) || 0);
+      }
+      const fitted=fittedPage({width:stage.clientWidth,authoredWidth:size.width,authoredHeight:size.height,viewportHeight,stageTop,chromeAfter:after,bottomInset:recipientPage ? 0 : undefined});
       if (screenFit) {
         const modalHeight = root.closest('dialog[data-screen-fit]') ? root.clientHeight : 0;
-        const outerChrome = recipientContainer ? [...recipientContainer.children].filter(node => node !== root && node.offsetHeight > 0 && node.getBoundingClientRect().top >= root.getBoundingClientRect().top).reduce((sum,node)=>sum+node.offsetHeight,0) : 0;
         const remaining = modalHeight
           ? modalHeight - (stageTop - root.getBoundingClientRect().top) - after - 6
-          : viewportHeight - Math.max(0,stageTop) - after - outerChrome - 10;
+          : viewportHeight - (inlineTrial ? 0 : Math.max(0,stageTop)) - after - (recipientPage ? 0 : 10);
         fitted.height = Math.max(56, Math.min(size.height * Math.min(1,fitted.scale), Math.floor(remaining)));
       }
       const scale = screenFit ? Math.min(1, fitted.scale, fitted.height / size.height)
         : readingScroll ? Math.min(1, fitted.scale) : fitted.scale;
       const widthScale = screenFit ? Math.min(1, fitted.scale) : scale;
       const inset = readingScroll || screenFit ? Math.max(0, (stage.clientWidth - size.width * widthScale) / 2) : 0;
-      if (readingScroll) fitted.height = Math.min(size.height * scale, Math.max(fitted.height, viewportHeight * .7));
+      if (readingScroll && !recipientPage) fitted.height = Math.min(size.height * scale, Math.max(fitted.height, viewportHeight * .7));
       const authoredFrame=sceneFrameLayout(presentation.elements,size,scale,widthScale);
       const delta=authoredFrame.height-fitted.height;
       const frame={...authoredFrame,height:fitted.height,bodyHeight:Math.max(32,authoredFrame.bodyHeight-delta),layouts:new Map([...authoredFrame.layouts].map(([id,l])=>[id,{...l,y:l.y-delta}]))};
-      const bodyNodes=nodes.filter(({model})=>!isSceneFooter(model));
+      if (dockable && (measuredWidth !== stage.clientWidth || measuredHeight !== fitted.height || !matchMedia('(max-width: 900px)').matches)) {
+        docked = false;
+        measuredWidth = stage.clientWidth;
+        measuredHeight = fitted.height;
+      }
+      if (dockable) {
+        const parent = docked ? sceneContent : bodyCanvas;
+        if (single.node.parentElement !== parent) {
+          const focused = single.node === globalThis.document.activeElement;
+          parent.append(single.node);
+          if (focused) single.node.focus({ preventScroll: true });
+        }
+        if (docked) frame.bodyHeight = Math.max(0, frame.height - 56);
+      }
+      const bodyNodes=nodes.filter(item=>!isSceneFooter(item.model) && !(docked && item === single));
       bodyCanvas.style.zoom='1';bodyCanvas.style.left=`${inset}px`;
       stage.style.height=stage.style.minHeight=`${frame.height}px`;
       bodyViewport.style.height=`${frame.bodyHeight}px`;bodyCanvas.style.width=`${stage.clientWidth - 2 * inset}px`;
@@ -452,6 +509,10 @@ export function mountPlayer(
         const box=frame.layouts.get(model.id);
         Object.assign(node.style,{left:`${box.x + inset}px`,top:`${box.y}px`,width:`${box.width}px`,height:`${box.height}px`,minHeight:`${box.height}px`,fontSize:responsiveControlSize(scale),lineHeight:'1.3',padding:'4px 8px'});
       }
+      if (docked) {
+        Object.assign(single.node.style, { left: '4px', top: (frame.height - 52) + 'px',
+          width: (stage.clientWidth - 8) + 'px', maxWidth: 'none', height: '48px', minHeight: '48px' });
+      }
       const finishBody=(end,minimum=frame.bodyHeight)=>{
         growReadingSurfaces(bodyNodes,scale);
         const measuredNodes = screenFit ? bodyNodes.flatMap(({model,node})=>
@@ -468,6 +529,7 @@ export function mountPlayer(
         const fit=bodyFit({width:stage.clientWidth,height:frame.bodyHeight,contentHeight:height});
         const place = zoom => {
           bodyCanvas.style.zoom=String(zoom);
+          if (gardenFrame) bodyCanvas.style.setProperty('--garden-touch-min', `${Math.ceil(44 / zoom)}px`);
           const left = screenFit ? (stage.clientWidth - (stage.clientWidth - 2 * inset) * zoom) / 2 : fit.left;
           bodyCanvas.style.left=`${left/zoom}px`;
         };
@@ -482,6 +544,14 @@ export function mountPlayer(
           if (renderedEnd <= boundary.height - 1) break;
           zoom*=Math.max(.05,(boundary.height-4)/renderedEnd);
           place(zoom);
+        }
+        if (dockable && !docked && matchMedia('(max-width: 900px)').matches) {
+          const bounds = single.node.getBoundingClientRect();
+          // Leave room for fractional zoom and the end of the scene transition.
+          if (bounds.width > 0 && bounds.height > 0 && Math.min(bounds.width, bounds.height) < 48) {
+            docked = true;
+            queueMicrotask(() => { if (!signal.aborted) layout(); });
+          }
         }
       };
       if (scene.flow) {
@@ -499,7 +569,7 @@ export function mountPlayer(
       }
       const { actualEnd } = reflowSceneNodes(bodyNodes, scale, bodyCanvas.getBoundingClientRect().top);
       finishBody(actualEnd);
-      }finally{layingOut=false;}
+      }finally{layingOut=false;if (!signal.aborted) syncReading?.();}
     };
     const textLimit = screenFit ? (globalThis.innerHeight <= 510 ? 140 : 220) : undefined;
     prose=pageChunks(nodes,textLimit);
@@ -560,6 +630,10 @@ export function mountPlayer(
     }
     if (globalThis.ResizeObserver) {
       resizeObserver = new ResizeObserver(layout);
+      if (recipientPage) {
+        resizeObserver.observe(recipientContainer);
+        for (const row of recipientContainer.children) if (row !== root) resizeObserver.observe(row);
+      }
       resizeObserver.observe(stage);
       resizeObserver.observe(bodyViewport);
       for (const { node, model } of nodes)
@@ -628,6 +702,7 @@ export function mountPlayer(
     dispose() {
       if (disposed) return;
       disposed = true;
+      if (recipientPage) globalThis.document.body.style.removeProperty('--recipient-viewport-height');
       if(driveDocument){recipientContainer?.classList.remove('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.remove('recipient-section--drive');}
       if (gardenFrame) globalThis.document.documentElement.classList.remove('has-garden-gift');
       audio.dispose();
@@ -637,6 +712,7 @@ export function mountPlayer(
       sceneController?.abort();
       resizeObserver?.disconnect();
       chromeObserver?.disconnect();
+      replyDrafts.clear();
       root.replaceChildren();
     },
   };

@@ -1,7 +1,7 @@
 ## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
 
 - Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.
-- Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu, kể cả hành trình Creator và đổi ngôn ngữ khi đang soạn.
+- Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu, kể cả hành trình Creator và giữ nguyên ô nhập, nội dung đang soạn khi đổi ngôn ngữ.
 
 ## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
 

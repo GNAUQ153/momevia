@@ -111,7 +111,7 @@ export async function runNewTemplates(base) {
     await capture('locale-recipient-en-390.png');
     await playerLocale.selectOption('vi');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'vi');
-    await page.getByLabel('Lời đáp', { exact: true }).waitFor();
+    await page.waitForFunction(() => globalThis.document.querySelector('dialog.reply-compose textarea')?.labels[0]?.firstChild?.textContent === 'Lời đáp');
     assert.equal(await page.locator('dialog.reply-compose textarea').evaluate((node, previous) => node === previous, replyInput), true);
     assert.equal(await page.locator('dialog.reply-compose textarea').inputValue(), 'Lời đáp đang nhập ở trang quà.');
     await preferences.close();

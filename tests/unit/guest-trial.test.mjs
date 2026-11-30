@@ -13,13 +13,64 @@ import { hash } from '../../src/modules/designs/document-hash.mjs';
 import { serverText } from '../../src/shared/locale.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { templates } from '../../src/modules/catalog/seed.mjs';
-import { publicTemplate } from '../../src/modules/catalog/catalog.service.mjs';
+import { CatalogService, publicTemplate } from '../../src/modules/catalog/catalog.service.mjs';
+import { registerDesignRoutes } from '../../src/modules/designs/routes.mjs';
+import { Router } from '../../src/shared/http.mjs';
+import { Readable } from 'node:stream';
+import { JSDOM } from 'jsdom';
+import { createCatalogViews, mountExploreGuestTrial } from '../../web/js/pages/catalog.js';
 import { hasCanvasAttendance } from '../../web/js/shared/rsvp.js';
 
 function tab() {
   const data = new Map();
   return { getItem: key => data.get(key) || null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) };
 }
+
+test('Explore points guests to a public trial the Designs route accepts, and hides unavailable offers', async t => {
+  const records = new Map(templates.map(row => [row.id, row]));
+  const catalog = new CatalogService({ all: async () => [...records.values()], get: async id => records.get(id) });
+  const designs = new DesignsService({ flags: { edit: true }, catalog: { getTemplate: id => catalog.publicOne(id) } });
+  const router = new Router();
+  registerDesignRoutes(router, { service: designs });
+  const state = { templates: await catalog.publicList(), search: '', catalogPage: 1 };
+  const views = createCatalogViews({ state, templateCard: () => '', paginationMarkup: () => '' });
+  const dom = new JSDOM('<main></main>');
+  t.after(() => dom.window.close());
+  const host = dom.window.document.querySelector('main');
+  async function request(path, body) {
+    const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
+    Object.assign(req, { method: body ? 'POST' : 'GET', url: path, headers: { 'content-type': 'application/json' } });
+    let result, status;
+    await router.handle(req, { setHeader() {}, writeHead(code) { status = code; }, end(bytes) { result = JSON.parse(bytes); } });
+    assert.equal(status, 200);
+    return result;
+  }
+  async function entry() {
+    host.innerHTML = views.explore();
+    await mountExploreGuestTrial(host, { async get(path) {
+      if (path === '/designs/health') return request('/health');
+      assert.match(path, /^\/catalog\/templates\//);
+      return { template: await catalog.publicOne(path.split('/').at(-1)) };
+    } });
+    return host.querySelector('a[href*="mode=trial"]');
+  }
+  const link = await entry();
+  assert.ok(link, 'A guest must be able to find at least one supported trial in Explore');
+  assert.match(link.textContent, /Make a Wish/);
+  const href = link.getAttribute('href');
+  assert.equal(href, '/create/confetti?mode=trial');
+  const trial = await request('/template-trial', { templateId: new URL(href, 'https://example.test').pathname.split('/').pop() });
+  assert.equal(trial.source.templateId, 'confetti');
+  assert.deepEqual(Object.keys(trial.document.bindings).sort(), ['message', 'recipientName', 'senderName']);
+  designs.flags.edit = false;
+  assert.equal(await entry(), null);
+  designs.flags.edit = true;
+  const original = records.get('confetti');
+  for (const changes of [{ price: 1000 }, { creatorId: 'creator' }, { status: 'draft' }]) {
+    records.set('confetti', { ...original, ...changes });
+    assert.equal(await entry(), null);
+  }
+});
 const bindings = { recipientName: 'Lan', senderName: 'An', message: 'Chúc mừng!' };
 const source = { kind: 'template', templateId: 'sunny-wishes', templateVersionId: randomUUID() };
 

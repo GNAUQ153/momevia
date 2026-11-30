@@ -11,7 +11,13 @@ const multiple = mode => mode === 'self' || mode === 'list';
 
 async function decoded(source) {
   const image = new Image();
-  image.src = source;
+  // SVG decode can finish before its embedded fonts load. Drawing at that point
+  // can permanently omit text from the first PNG in a fresh browser session.
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('IMAGE_UNAVAILABLE'));
+    image.src = source;
+  });
   await image.decode();
   if (!image.naturalWidth || !image.naturalHeight) throw new Error('IMAGE_UNAVAILABLE');
   return image;

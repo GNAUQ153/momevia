@@ -15,6 +15,7 @@ import { canvasError, fields, owned, revision, uuid } from './errors.mjs';
 import { createGiftAccess } from '../gifts/access.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
+import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { isSystemTemplate, templateFieldKey } from '../../../web/js/shared/template-copy.js';
 import { materializeBuiltinMedia } from './builtin-media.mjs';
 import { EVENT_MEDIA } from '../../../web/js/shared/canvas/event-media.js';
@@ -49,6 +50,17 @@ export class DesignsService {
     return d;
   }
   async list(user, offset = 0, limit = 50) { return (await this.repository.list(user.sub, { offset, limit })).map(designSummary); }
+  async studioPage(user, query) {
+    if (!this.repository.studioPage) {
+      const drafts = await this.list(user, 0, Number.MAX_SAFE_INTEGER);
+      return { ...pageStudioItems(drafts, query, draft => draft.title), latestDraft: drafts[0] || null };
+    }
+    const result = await this.repository.studioPage(user.sub, query);
+    const items = result.items.map(designSummary);
+    const latestDraft = !query.terms.length && result.pagination.page === 1
+      ? items[0] : (await this.list(user, 0, 1))[0];
+    return { items, pagination: result.pagination, latestDraft: latestDraft || null };
+  }
   async source(input) {
     fields(input, ['kind', 'templateId', 'templateVersionId']);
     if (input.kind === 'blank') { fields(input, ['kind']); return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } }; }
@@ -69,13 +81,15 @@ export class DesignsService {
     return { source: { kind: 'template', templateId: template.id, templateVersionId }, provenance: { adapter: 'legacy-v1', templateHash }, template };
   }
   async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
-    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings', 'trialOwnerId', 'trialPreview', 'trialId']); uuid(input.mutationId);
+    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings', 'trialOwnerId', 'trialPreview', 'trialId', 'editor']); uuid(input.mutationId);
     if (input.trialId !== undefined) {
       if (!input.trialBindings) throw canvasError(422, 'INVALID_TRIAL', 'Mã chỉnh thử cần đi kèm nội dung thử.');
       uuid(input.trialId, 'trialId');
     }
     if (input.trialOwnerId !== undefined && (input.trialBindings === undefined || input.trialOwnerId !== user.sub))
       throw canvasError(409, 'TRIAL_ACCOUNT_CHANGED', 'Tài khoản đã thay đổi. Xác nhận tài khoản để tiếp tục.');
+    if (input.editor !== undefined && (input.editor !== 'envelope' || input.purpose || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
+      throw canvasError(422, 'INVALID_EDITOR', 'Trình thiết kế phong thư chỉ áp dụng cho thiệp tự tạo.');
     if (input.purpose !== undefined && (input.purpose !== 'creator' || input.source?.kind !== 'blank' || !['creator','admin'].includes(user.role)))
       throw canvasError(403, 'CREATOR_REQUIRED', 'Chỉ Creator được tạo nháp mẫu.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
@@ -107,6 +121,7 @@ export class DesignsService {
     }));
     if (input.trialPreview && input.trialPreview.documentHash !== hash(document))
       throw canvasError(409, 'TEMPLATE_VERSION_CONFLICT', 'Bản xem trước đã thay đổi. Xem lại mẫu để tiếp tục.');
+    if (input.editor === 'envelope') document.envelopeStudio = {};
     if (!input.purpose) document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -188,7 +203,11 @@ export class DesignsService {
       },
     });
   }
-  enforcePolicy(current, document) { return enforceEditPolicy(current, document); }
+  enforcePolicy(current, document) {
+    if (Object.hasOwn(current.document ?? {}, 'envelopeStudio') !== Object.hasOwn(document, 'envelopeStudio'))
+      throw canvasError(422, 'INVALID_EDITOR', 'Không thể thay đổi loại trình thiết kế của bản nháp.');
+    return enforceEditPolicy(current, document);
+  }
   async assetsFor(ownerId, document, creator = false) {
     if(document.assets.some(a=>a.kind==='video')){requireLocalVideo();if(creator)throw canvasError(403,'VIDEO_SENDER_ONLY','Video local chỉ dùng cho thiệp cá nhân.');}
     for (const id of document.assets.map(a => a.assetId)) {

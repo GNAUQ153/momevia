@@ -137,7 +137,8 @@ export async function runSenderIdentity(base) {
     assert.equal(publicGift.recipientName, '', 'The public gift must exclude the demo recipient name.');
     assert.equal(publicGift.senderName, '', 'The public gift must exclude the demo signature.');
     await sender.page.goto(base + '/studio');
-    await sender.page.getByText('QUÀ KHÔNG GHI TÊN NGƯỜI NHẬN', { exact: true }).waitFor();
+    // Danh sách Studio mới ghi nhãn người nhận bằng câu thường, không viết hoa.
+    await sender.page.getByText('Thiệp không ghi tên người nhận', { exact: true }).waitFor();
     await creator.page.getByRole('link', { name: 'Mở nháp' }).click();
     await creator.page.getByLabel('Tên thiết kế').fill('Sinh nhật giữ một quyền V2');
     await editor(creator.page, 'submit-template').click();

@@ -11,13 +11,33 @@ export async function runAuthEntryBrowser(base) {
     page.on('pageerror', error => errors.push(error.message));
     await page.clock.setFixedTime(new Date('2026-12-05T02:00:00Z'));
     for (const route of ['login', 'register']) {
-      for (const width of [320, 390, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
+      for (const [width, height] of [[320, 640], [390, 844], [1100, 760], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
         await page.goto(base + '/' + route);
         const panel = page.locator('.auth-panel');
         const headline = panel.getByRole('heading', { level: 1 });
         await headline.waitFor();
         assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width);
+        assert.equal(await panel.locator('[data-action="support"]').count(), 0);
+        const support = page.locator('.site-tools .floating-tool--support');
+        await support.waitFor();
+        assert.equal(await page.locator('[data-action="support"]:visible').count(), 1);
+        assert.equal(await support.getAttribute('aria-label'), 'Liên hệ hỗ trợ');
+        const supportBox = await support.boundingBox();
+        assert(supportBox && supportBox.width >= 44 && supportBox.height >= 44);
+        assert(supportBox.x + supportBox.width >= width - 32 && supportBox.x + supportBox.width <= width);
+        assert(supportBox.y + supportBox.height >= height - 32 && supportBox.y + supportBox.height <= height);
+        assert.equal(await page.locator('#site-header [data-action="support"]').count(), 0);
+        if (width <= 390) {
+          if (width === 320) await support.click();
+          else await support.press('Enter');
+          const form = page.locator('#support-form');
+          await form.waitFor();
+          await page.keyboard.press('Escape');
+          await form.waitFor({ state: 'detached' });
+          assert(await support.evaluate(node => node === node.ownerDocument.activeElement));
+          await page.mouse.move(0, 0);
+        }
         const showcase = page.locator('.auth-showcase');
         assert.equal(await showcase.isVisible(), width > 990);
         if (width > 990) {
@@ -44,7 +64,14 @@ export async function runAuthEntryBrowser(base) {
           assert((await field.boundingBox()).height >= 44);
         }
         assert.deepEqual(await panel.evaluate(node => globalThis.getComputedStyle(node).backgroundColor), 'rgb(255, 252, 246)');
-        if (process.env.BROWSER_ARTIFACT_DIR && width !== 320) {
+        if (width <= 390) {
+          const submit = panel.locator('button[type="submit"]');
+          await submit.scrollIntoViewIfNeeded();
+          const submitBox = await submit.boundingBox();
+          assert(submitBox.y + submitBox.height < supportBox.y);
+          assert.deepEqual(await support.boundingBox(), supportBox);
+        }
+        if (process.env.BROWSER_ARTIFACT_DIR && (width === 390 || width === 1440)) {
           await page.evaluate(() => globalThis.document.fonts.ready);
           await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `auth-${route}-${width}.png`), fullPage: true });
         }
@@ -95,6 +122,7 @@ export async function runAuthEntryBrowser(base) {
     const locale = page.locator('#site-header .nav-actions [data-locale-select]');
     await locale.selectOption('en');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'en');
+    assert.match(await page.locator('.site-tools .floating-tool--support').getAttribute('aria-label'), /support/i);
     const mismatch = register.locator('#auth-error-confirmPassword');
     assert.match(await mismatch.innerText(), /match/i);
     assert.equal(await register.getByRole('alert').isHidden(), true);

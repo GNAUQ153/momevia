@@ -19,7 +19,7 @@ export async function runAdminLibraryDeepAudit({ base, browser, admin, userId, c
   const previewReady = () => page.locator('[data-library-preview-status]').filter({ hasText: 'Bản xem thử đã cập nhật.' }).waitFor();
   const confirm = () => page.once('dialog', dialog => dialog.accept());
   const createCanvas = async () => {
-    await page.goto(base + '/design/new'); await page.locator(`[data-preset="${items.presetId}"]`).click();
+    await page.goto(base + '/design/new?mode=layout'); await page.locator(`[data-preset="${items.presetId}"]`).click();
     await page.locator('[data-editor-field="title"]').waitFor(); const id = new URL(page.url()).pathname.split('/').at(-1);
     await page.locator('[data-editor-action="library-tab"][data-tab="add"]').click();
     await page.locator(`[data-block="${items.elementId}"]`).click();
@@ -73,7 +73,7 @@ export async function runAdminLibraryDeepAudit({ base, browser, admin, userId, c
     const enable = await fetch(`${base}/api/designs/admin/library/effect/${items.effectId}`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify({ expectedRevision: (await getRow('effect',items.effectId)).revision, status: 'active' }) }); assert.equal(enable.status, 422);
     assert.deepEqual((await request(`/api/designs/designs/${initialCanvas.id}`)).value.design.document, original);
-    await page.goto(base + '/design/new'); await page.locator('[data-preset="blank"]').waitFor(); assert.equal(await page.locator(`[data-preset="${items.presetId}"]`).count(), 0);
+    await page.goto(base + '/design/new?mode=layout'); await page.locator('[data-preset="blank"]').waitFor(); assert.equal(await page.locator(`[data-preset="${items.presetId}"]`).count(), 0);
     await page.goto(`${base}/design/${initialCanvas.id}`); await page.locator('[data-editor-field="title"]').waitFor();
     await page.locator('[data-editor-action="library-tab"][data-tab="add"]').click(); assert.equal(await page.locator(`[data-block="${items.elementId}"]`).count(), 0);
     await page.locator('[data-editor-action="library-tab"][data-tab="layers"]').click(); await page.locator(`.editor-layers [data-id="${originalElement.id}"]`).click();

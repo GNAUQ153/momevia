@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../infrastructure/mysql/datetime.mjs';
 import { localizedError } from '../../shared/http.mjs';
+import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { activeEntitlementSql, entitlementSourceSql, entitlementStateSql } from './entitlement-policy.mjs';
 import { readPublicationAuthority, grantPublicationCredit } from './publication-credit.mjs';
 
@@ -21,6 +22,16 @@ export class MySqlCheckoutRepository {
   async allForUser(userId) {
     const [rows] = await this.client.execute('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC, id DESC', [userId]);
     return rows.map(rowToOrder);
+  }
+
+  async studioReceipts(userId, { page, terms }) {
+    const title = "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.templateTitle'))";
+    const search = studioSearchSql(terms, title);
+    const { items, pagination } = await sqlStudioPage(this.client, {
+      page, select: `id, ${title} AS title, gross_vnd`, scope: "FROM orders WHERE user_id=? AND status='paid'" + search.clause,
+      values: [userId, ...search.values], order: 'created_at DESC, id DESC',
+    });
+    return { items: items.map(row => ({ id: row.id, templateTitle: row.title, grossAmount: Number(row.gross_vnd) })), pagination };
   }
 
   async hasLicense(userId, templateId) {

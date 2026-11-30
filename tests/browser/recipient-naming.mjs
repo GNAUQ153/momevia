@@ -99,7 +99,10 @@ export async function runRecipientBrowser(base,{owner,manual,old,list,self,roste
       const href=await page.locator('.recipient-result input').first().inputValue();assert.notEqual(href,new URL(roster[0].url).href);
       await page.locator('.recipient-result [data-action="qr"]').first().click();const qr=page.locator('.dialog .qr-image').first();await qr.waitFor();const png=await sharp(await qr.screenshot()).ensureAlpha().raw().toBuffer({resolveWithObject:true});const decoded=jsQR(new Uint8ClampedArray(png.data),png.info.width,png.info.height);assert.equal(decoded.data,href);
       const viaQr=await context();await viaQr.page.goto(decoded.data);await viaQr.page.getByText('Gửi '+names[0],{exact:true}).waitFor();
-      await page.keyboard.press('Escape');await page.goto(base+'/studio');await page.locator(`[data-action="recipient-results"][data-id="${self.slug}"]`).click();await page.locator('.recipient-result').first().waitFor();await shot(page,'studio-recipients-1440.png');
+      await page.keyboard.press('Escape');await page.goto(base+'/studio');
+      // Kết quả người nhận nằm trong menu "Thao tác khác" của dòng thiệp.
+      const results=page.locator(`[data-action="recipient-results"][data-id="${self.slug}"]`);
+      await page.locator('.my-gift').filter({has:results}).locator('summary').click();await results.click();await page.locator('.recipient-result').first().waitFor();await shot(page,'studio-recipients-1440.png');
       await page.goto(base+'/success/'+self.slug);await page.locator('#share-link').waitFor();
       assert.equal(new URL(await page.locator('#share-link').inputValue()).searchParams.has('r'),false);
       await page.locator('[data-action="qr"]').first().click();await page.locator('.qr-image').waitFor();

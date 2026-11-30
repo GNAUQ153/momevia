@@ -1,5 +1,6 @@
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { localizedError } from '../../shared/http.mjs';
+import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../infrastructure/mysql/datetime.mjs';
 import { requireGiftPermission } from './access.mjs';
 import { checkReplyReplay } from './replies.mjs';
@@ -48,6 +49,23 @@ export class MySqlGiftsRepository {
     const [rows] = await this.client.execute(`SELECT g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count
       FROM gifts g WHERE g.user_id=? ORDER BY g.created_at DESC, g.id DESC`, [userId]);
     return rows.map(asGift);
+  }
+  async studioPage(userId, { page, terms }) {
+    const title = "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(g.payload, '$.title')), ''), JSON_UNQUOTE(JSON_EXTRACT(g.payload, '$.templateTitle')))";
+    const search = studioSearchSql(terms, `CONCAT_WS(' ', ${title}, g.recipient_name)`);
+    const archived = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(g.payload, '$.senderArchivedAt')), '') NOT IN ('', 'null')";
+    const { items, pagination, summary } = await sqlStudioPage(this.client, {
+      page,
+      select: "g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count",
+      aggregate: terms.length ? undefined : "COUNT(*) AS total, SUM(g.reply_count) AS replies, COUNT(DISTINCT NULLIF(g.template_id, '')) AS templates",
+      scope: 'FROM gifts g WHERE g.user_id=?' + search.clause,
+      values: [userId, ...search.values],
+      order: `(${archived}), g.created_at DESC, g.id DESC`,
+    });
+    return {
+      items: items.map(asGift), pagination,
+      stats: terms.length ? null : { gifts: pagination.total, replies: Number(summary.replies || 0), templates: Number(summary.templates) },
+    };
   }
   async insert(gift) {
     const persist = async db => {

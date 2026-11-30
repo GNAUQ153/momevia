@@ -14,7 +14,7 @@ export async function checkContextualCanvas({ page, base, browser, context, arti
     await control('save').click();
     await page.locator('.editor-save-status').filter({ hasText: 'Đã lưu' }).waitFor();
   };
-  await page.goto(base + '/design/new');
+  await page.goto(base + '/design/new?mode=layout');
   await control('create-blank').click();
   await field('binding.recipientName').waitFor();
   const id = new URL(page.url()).pathname.split('/').at(-1);

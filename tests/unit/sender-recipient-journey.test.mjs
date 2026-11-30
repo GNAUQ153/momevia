@@ -101,17 +101,17 @@ test('No transaction, API route, Canvas document schema or stored names are chan
 });
 
 
-test('Sender Studio quick navigation reuses role design system and points to real sections', () => {
+test('Sender Studio has accessible content sections and a dedicated recent-draft action', () => {
   const studio = createGiftViews({
     state: { user: { name: 'Tester' }, favorites: new Set() },
     buttonLink: (url, label) => `<a href="${url}">${label}</a>`,
   }).dashboard();
   for (const section of ['sender-drafts', 'sender-gifts', 'sender-orders']) {
-    assert.match(studio, new RegExp(`href="#${section}"`));
     assert.match(studio, new RegExp(`id="${section}" aria-labelledby="${section}-heading"`));
   }
-  assert.match(studio, /role-workspace--sender/);
-  assert.match(studio, /role\.workspace\.nav/);
+  assert.match(studio, /data-studio-next-title/);
+  assert.match(studio, /data-studio-resume data-link hidden/);
+  assert.match(studio, /href="\/design\/new" data-link/);
   assert.doesNotMatch(studio, /<script>/);
 });
 

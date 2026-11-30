@@ -461,7 +461,8 @@ export async function runCreatorJourney(base) {
     const revokeEndpoint = `/gifts/gifts/mine/${slug}/revoke`;
     await other.call(revokeEndpoint, {}, 404);
     const calls = [];
-    await phone.route('**/api/checkout/orders', async route => {
+    // Studio tải biên nhận qua API phân trang /api/studio/receipts?page=…
+    await phone.route(url => url.pathname === '/api/studio/receipts', async route => {
       calls.push('orders');
       if (calls.length === 1) await route.fulfill({ status: 503, json: { error: 'QA outage' } });
       else await route.continue();
@@ -501,18 +502,24 @@ export async function runCreatorJourney(base) {
     await phone.goto(base + '/studio');
     const draftCard = phone.locator('.my-gift').filter({ has: phone.locator(`a[href="/design/${senderId}"]`) });
     phone.once('dialog', dialog => dialog.accept());
+    // Lưu trữ bản nháp nằm trong menu "Thao tác khác".
+    await draftCard.locator('summary').click();
     await draftCard.getByRole('button', { name: 'Lưu trữ bản nháp' }).click();
     await draftCard.waitFor({ state: 'detached' });
     await guest.call(recipientEndpoint + inviteQuery);
     const giftCard = phone.locator('.my-gift').filter({ has: phone.locator(`a[href="/success/${slug}"]`) });
-    await giftCard.getByText(/Đang hoạt động - Hết hạn ngày/).waitFor();
+    // Trạng thái và ngày hết hạn hiển thị thành hai dòng riêng.
+    await giftCard.locator('[data-gift-status="active"]').getByText('Đang hoạt động').waitFor();
+    await giftCard.getByText(/Hết hạn ngày/).waitFor();
     await giftCard.getByRole('button', { name: /Hồi đáp/ }).click();
     await phone.getByRole('dialog').getByText('Cảm ơn Linh vì tấm ảnh!').waitFor();
     await phone.getByRole('dialog').getByRole('checkbox', { name: 'Chưa đọc' }).waitFor();
     await phone.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
     phone.once('dialog', dialog => dialog.accept());
+    // Thu hồi nằm trong menu "Thao tác khác".
+    await giftCard.locator('summary').click();
     await giftCard.getByRole('button', { name: 'Ngừng chia sẻ món quà' }).click();
-    await phone.getByText(/Đã thu hồi - Hết hạn ngày/).waitFor();
+    await phone.locator('[data-gift-status="revoked"]').getByText('Đã thu hồi').waitFor();
     await sender.call(revokeEndpoint, {});
     if (await receiver.locator('#modal-root .dialog').isVisible())
       await receiver.getByRole('button', { name: 'Đóng', exact: true }).click();

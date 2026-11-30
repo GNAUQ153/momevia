@@ -1,3 +1,15 @@
+## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
+
+- `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
+- Thêm test kiểm tra hai môi trường cùng giữ ngoại lệ này.
+
+## Unreleased - Tìm kiếm và phân trang Không gian của tôi (2026-11-29)
+
+- Không gian của tôi có ô tìm kiếm theo tên thiệp, bản nháp hoặc người nhận, tìm được cả khi gõ không dấu. Bản nháp, thiệp đã gửi và biên nhận chia trang 10 mục.
+- API mới `/api/studio/drafts`, `/api/studio/gifts` và `/api/studio/receipts` yêu cầu đăng nhập, lọc và phân trang ngay trong MySQL. Từ khóa được truyền dạng tham số.
+- `api-relay.php` trên Hostinger chuyển tiếp thêm đường dẫn `/api/studio`.
+- Link chia sẻ trong `/api/studio/gifts` đọc `baseUrl` khi xử lý request, giống các API thiệp khác, nên không bị sai địa chỉ khi cấu hình thay đổi sau lúc khởi động.
+
 ## Unreleased — Tạo, gửi và quản lý thiệp MVP (2026-11-29)
 
 - Khách có thể chỉnh nội dung Sunny Wishes và Confetti trước khi đăng nhập, rồi nhận lại nháp trong tài khoản đã chọn.

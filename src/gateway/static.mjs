@@ -24,10 +24,12 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
   catch { res.writeHead(400); return res.end('Bad request'); }
+  const envelopeStudio = pathname === '/studio/envelope' || pathname === '/assets/envelope-studio/index.html';
   const sourceAsset = pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/locales/');
   const useSourceClient = typeof preferSourceClient === 'function' ? preferSourceClient() : preferSourceClient;
   const builtIndex = path.join(webRoot, 'assets/app/index.html');
-  const file = sourceAsset || pathname.startsWith('/assets/') || pathname === '/favicon.svg'
+  const file = envelopeStudio ? path.join(webRoot, 'assets/envelope-studio/index.html')
+    : sourceAsset || pathname.startsWith('/assets/') || pathname === '/favicon.svg'
     ? path.resolve(webRoot, `.${pathname}`)
     : !useSourceClient && fs.existsSync(builtIndex) ? builtIndex : path.join(webRoot, 'index.html');
   let safeFile = false;
@@ -57,6 +59,16 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
   if (/^\/(?:g|success)(?:\/|$)/.test(pathname)) {
     headers['x-robots-tag'] = 'noindex, nofollow, noarchive';
     headers['cache-control'] = 'private, no-store';
+  }
+  if (envelopeStudio) {
+    if (pathname === '/assets/envelope-studio/index.html' && url.searchParams.get('embedded') === '1') {
+      headers['x-frame-options'] = 'SAMEORIGIN';
+      headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+    }
+    headers['content-security-policy'] = headers['content-security-policy']
+      .replace("connect-src 'self'", "connect-src 'self' https://cdn.meshy.ai")
+      .replace("media-src 'self' blob:", "media-src 'self' blob: data:")
+      + "; style-src-attr 'unsafe-inline'";
   }
   const compressible = type.startsWith('text/') || ['image/svg+xml','application/json'].includes(type);
   const encodings=new Map(String(req.headers['accept-encoding']||'').split(',').map(value=>{const [name,...params]=value.trim().toLowerCase().split(';'),quality=params.find(p=>p.trim().startsWith('q='));return [name,quality?Number(quality.trim().slice(2)):1];}));

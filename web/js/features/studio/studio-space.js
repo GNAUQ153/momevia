@@ -1,169 +1,205 @@
-// Phase 5.6: cải thiện trang Không gian của tôi mà không thay đổi API hay nghiệp vụ.
 import { icon } from '../../ui/icons.js';
 import { attr, onLocaleChange, t, text } from '../../core/i18n.js';
 
 const TYPES = Object.freeze([
-  { id: 'all', key: 'studio.space.filter.all' },
-  { id: 'drafts', key: 'studio.space.filter.drafts' },
-  { id: 'gifts', key: 'studio.space.filter.gifts' },
-  { id: 'orders', key: 'studio.space.filter.orders' },
+  { id: 'all', key: 'studio.space.filter.all', symbol: 'layers' },
+  { id: 'drafts', endpoint: 'drafts', key: 'studio.space.filter.drafts', symbol: 'pencil' },
+  { id: 'gifts', endpoint: 'gifts', key: 'studio.space.filter.gifts', symbol: 'send' },
+  { id: 'orders', endpoint: 'receipts', key: 'studio.space.filter.orders', symbol: 'credit-card' },
 ]);
 
-export function normalizeStudioSearch(value) {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLocaleLowerCase('vi-VN')
-    .trim();
-}
-
-export function matchStudioItem(text, search) {
-  const words = normalizeStudioSearch(search).split(/\s+/).filter(Boolean);
-  const haystack = normalizeStudioSearch(text);
-  return words.every((word) => haystack.includes(word));
-}
-
-export function filterStudioEntries(entries, { type = 'all', query = '' } = {}) {
-  return entries.filter((item) => (type === 'all' || item.type === type) && matchStudioItem(item.text, query));
-}
-
-function heroContent() {
-  return `<div class="studio-space__hero-bottom">
-    <p>${text("studio.workspaceHint")}</p>
-    <div class="studio-space__hero-actions">
-      <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text("studio.space.hero.create")}</a>
-      <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text("studio.space.hero.explore")}</a>
+function filtersMarkup() {
+  return `<aside class="studio-space__sidebar">
+    <h2 class="studio-space__sidebar-title">${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
+    <div class="studio-space__filters" role="group" ${attr('aria-label', 'studio.space.filter.label')}>
+      ${TYPES.map(({ id, key, symbol }) => `<button type="button" class="studio-space__filter" data-studio-filter="${id}" aria-pressed="${id === 'all'}">
+        <span class="studio-space__filter-icon" aria-hidden="true">${icon(symbol, 20)}</span><span>${text(key)}</span><span class="studio-space__count" data-studio-count hidden></span>
+      </button>`).join('')}
     </div>
-  </div>`;
+  </aside>`;
 }
 
-function toolbarContent() {
-  return `<div class="studio-space__toolbar">
-    <div class="studio-space__toolbar-copy">
-      <span class="studio-space__eyebrow">${text("studio.space.toolbar.badge")}</span>
-      <h2>${text("studio.space.toolbar.title")}</h2>
-      <p>${text("studio.space.toolbar.intro")}</p>
-    </div>
+function toolsMarkup() {
+  return `<div class="studio-space__tools">
+    <p class="studio-space__result" role="status" aria-live="polite" data-studio-results>${text('studio.space.results.initial')}</p>
     <label class="studio-space__search">
-      <span class="visually-hidden">${text("studio.space.search.label")}</span>
+      <span class="visually-hidden">${text('studio.space.search.label')}</span>
       ${icon('search', 19)}
-      <input type="search" autocomplete="off" maxlength="100" ${attr("placeholder", "studio.space.search.placeholder")} data-studio-search />
+      <input type="search" autocomplete="off" maxlength="100" ${attr('placeholder', 'studio.space.search.placeholder')} data-studio-search />
     </label>
   </div>
-  <div class="studio-space__filters" role="group" ${attr("aria-label", "studio.space.filter.label")}>
-    ${TYPES.map((type) => `<button type="button" class="studio-space__filter" data-studio-filter="${type.id}" aria-pressed="${type.id === 'all'}">${text(type.key)}</button>`).join('')}
-  </div>
-  <p class="studio-space__result" role="status" aria-live="polite" data-studio-results>${text("studio.space.results.initial")}</p>
-  <div class="studio-space__no-results" data-studio-empty hidden>
-    ${icon('search', 29)}
-    <strong>${text("studio.space.empty.title")}</strong>
-    <p>${text("studio.space.empty.body")}</p>
-    <button type="button" class="btn btn--outline" data-studio-reset>${text("studio.space.empty.clear")}</button>
-  </div>`;
+    <div class="studio-space__no-results" data-studio-empty hidden>
+      ${icon('search', 24)}
+      <div><strong>${text('studio.space.empty.title')}</strong><p>${text('studio.space.empty.body')}</p></div>
+      <button type="button" class="btn btn--outline" data-studio-reset>${text('studio.space.empty.clear')}</button>
+    </div>`;
 }
 
-/**
- * Progressive enhancement: nội dung API và mọi nút nghiệp vụ gốc được giữ nguyên.
- * Trả hàm cleanup để trang SPA không để lại listener/observer sau điều hướng.
- */
-export function mountStudioSpace(root) {
-  const hero = root.querySelector('.page-banner--dashboard');
-  const section = root.querySelector('.dashboard-section > .container');
-  if (!hero || !section || hero.classList.contains('studio-space__hero')) return () => {};
+function paginationMarkup(section, { page, totalPages }) {
+  if (totalPages <= 1) return '';
+  return `<nav class="studio-pagination" ${attr('aria-label', 'studio.page.label', { section: { format: 'message', key: section.key } })}>
+    <button type="button" class="btn btn--outline" data-studio-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>
+      ${icon('arrow-left', 16)} ${text('catalog.pagination.prev')}
+    </button>
+    <span>${text('studio.page.position', { page, totalPages })}</span>
+    <button type="button" class="btn btn--outline" data-studio-page="${page + 1}" ${page === totalPages ? 'disabled' : ''}>
+      ${text('catalog.pagination.next')} ${icon('arrow', 16)}
+    </button>
+  </nav>`;
+}
 
-  const heroInner = hero.querySelector('.container');
-  if (!heroInner) return () => {};
-  hero.classList.add('studio-space__hero');
-  heroInner.classList.add('studio-space__hero-inner');
-  heroInner.insertAdjacentHTML('afterbegin', `<span class="studio-space__eyebrow studio-space__eyebrow--light">${icon('sparkles', 16)} ${text("studio.space.hero.badge")}</span>`);
-  heroInner.insertAdjacentHTML('beforeend', heroContent());
-
-  root.querySelector('.dashboard-section')?.classList.add('studio-space__main');
-  section.classList.add('studio-space__content');
-  const toolbar = document.createElement('div');
-  toolbar.className = 'studio-space__controls';
-  toolbar.innerHTML = toolbarContent();
-  section.prepend(toolbar);
-
-  const search = toolbar.querySelector('[data-studio-search]');
-  const buttons = [...toolbar.querySelectorAll('[data-studio-filter]')];
-  const result = toolbar.querySelector('[data-studio-results]');
-  const empty = toolbar.querySelector('[data-studio-empty]');
-  const reset = toolbar.querySelector('[data-studio-reset]');
-  const sections = TYPES.filter((type) => type.id !== 'all').map((type) => {
-    const data = root.querySelector(`#studio-${type.id}-section`);
-    const wrapper = data?.closest('section');
-    if (wrapper) {
-      wrapper.classList.add('studio-space__section');
-    }
-    return { ...type, data, wrapper };
+export function mountStudioSpace(root, { get, views }) {
+  const content = root.querySelector('.studio-space__content');
+  const results = content.querySelector('.studio-space__results');
+  content.insertAdjacentHTML('afterbegin', filtersMarkup());
+  results.insertAdjacentHTML('afterbegin', toolsMarkup());
+  const sidebar = content.querySelector('.studio-space__sidebar');
+  const buttons = [...sidebar.querySelectorAll('[data-studio-filter]')];
+  const search = results.querySelector('[data-studio-search]');
+  const result = results.querySelector('[data-studio-results]');
+  const empty = results.querySelector('[data-studio-empty]');
+  const reset = results.querySelector('[data-studio-reset]');
+  const resume = root.querySelector('[data-studio-resume]');
+  const recentTitle = root.querySelector('[data-studio-next-title]');
+  const sections = TYPES.slice(1).map(type => {
+    const data = root.querySelector('#studio-' + type.id + '-section');
+    const wrapper = data.closest('section');
+    return { ...type, data, wrapper, heading: wrapper.querySelector('h2'), status: 'loading', page: 1 };
   });
+  const drafts = sections[0];
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   let currentType = 'all';
+  let query = '';
+  let latestDraft;
+  let searchTimer;
 
-  const apply = () => {
-    let total = 0;
-    let waiting = false;
-    let loadFailed = false;
-    for (const target of sections) {
-      if (!target.data || !target.wrapper) continue;
-      target.wrapper.hidden = currentType !== 'all' && currentType !== target.id;
-      if (target.wrapper.hidden) continue;
-      waiting ||= Boolean(target.data.querySelector('[role="status"]'));
-      loadFailed ||= Boolean(target.data.querySelector('[role="alert"]'));
-      for (const card of target.data.querySelectorAll('.my-gift')) {
-        const visible = matchStudioItem(card.textContent, search.value);
-        card.hidden = !visible;
-        if (visible) total += 1;
+  function updateRecentDraft() {
+    resume.hidden = !latestDraft;
+    if (latestDraft) resume.href = '/design/' + encodeURIComponent(latestDraft.id);
+    recentTitle.textContent = latestDraft?.title ?? t('studio.space.next.' + (drafts.status === 'ready' ? 'empty' : drafts.status));
+  }
+
+  function updateControls() {
+    const included = sections.filter(section => currentType === 'all' || currentType === section.id);
+    for (const section of sections) {
+      section.wrapper.hidden = !included.includes(section) ||
+        Boolean(query && section.status === 'ready' && section.payload.pagination.total === 0);
+    }
+    const pending = included.some(section => section.status === 'loading');
+    const failed = included.some(section => section.status === 'error');
+    const total = included.reduce((sum, section) => sum + (section.payload?.pagination?.total || 0), 0);
+    for (const button of buttons) {
+      const type = button.dataset.studioFilter;
+      button.setAttribute('aria-pressed', String(type === currentType));
+      const count = sections.find(section => section.id === type)?.payload?.pagination?.total;
+      const badge = button.querySelector('[data-studio-count]');
+      badge.hidden = count === undefined;
+      badge.textContent = count ?? '';
+    }
+    let summary;
+    if (failed) summary = t('studio.space.results.error');
+    else if (pending) summary = t('studio.space.results.loading');
+    else if (query) summary = t('studio.space.results.matching', { count: total, query });
+    else summary = t('studio.space.results.count', { count: total });
+    if (summary !== result.textContent) result.textContent = summary;
+    empty.hidden = !(query && !total && !pending && !failed);
+    updateRecentDraft();
+  }
+
+  function showLoading(section) {
+    section.status = 'loading';
+    section.data.setAttribute('aria-busy', 'true');
+    section.data.innerHTML = `<p role="status">${text('studio.loading', section.label)}</p>`;
+  }
+
+  async function load(section, page, focus = false) {
+    section.request?.abort();
+    const request = section.request = new AbortController();
+    section.page = page;
+    showLoading(section);
+    updateControls();
+    try {
+      const params = new URLSearchParams({ page: String(page) });
+      if (query) params.set('q', query);
+      const payload = await get('/studio/' + section.endpoint + '?' + params, { signal: request.signal });
+      if (request.signal.aborted) return;
+      const list = views[section.id](payload, { searching: Boolean(query) });
+      section.data.innerHTML = list + paginationMarkup(section, payload.pagination);
+      section.payload = payload;
+      if (section === drafts) latestDraft = payload.latestDraft;
+      section.page = payload.pagination.page;
+      section.status = 'ready';
+    } catch {
+      if (request.signal.aborted) return;
+      section.status = 'error';
+      section.data.innerHTML = `<p role="alert">${text('studio.loadFailed', section.label)}</p>
+        <button type="button" class="btn btn--outline" data-studio-retry>${text('common.actions.retry')}</button>`;
+    } finally {
+      if (!request.signal.aborted) {
+        section.data.removeAttribute('aria-busy');
+        updateControls();
+        if (focus && !section.wrapper.hidden) {
+          const target = section.data.querySelector('[data-studio-retry]') || section.heading;
+          target.focus();
+        }
       }
     }
-    const term = search.value.trim();
-    if (loadFailed) {
-      result.textContent = t('studio.space.results.error');
-    } else if (waiting) {
-      result.textContent = t('studio.space.results.loading');
-    } else if (term) {
-      result.textContent = t('studio.space.results.matching', { count: total, query: term });
-    } else if (currentType !== 'all') {
-      result.textContent = t('studio.space.results.filtered', { section: t(TYPES.find((type) => type.id === currentType)?.key || 'studio.space.filter.all'), count: total });
-    } else {
-      result.textContent = t('studio.space.results.default');
-    }
-    empty.hidden = !((term || currentType !== 'all') && total === 0 && !waiting && !loadFailed);
-  };
+  }
 
-  const onInput = () => apply();
-  const onFilter = (event) => {
+  function refresh(type) {
+    return Promise.all(sections.filter(section => !type || type === section.id)
+      .map(section => load(section, section.page)));
+  }
+
+  function changeQuery(immediate = false) {
+    const term = search.value.trim();
+    if (term === query) return;
+    query = term;
+    clearTimeout(searchTimer);
+    for (const section of sections) {
+      section.request?.abort();
+      section.page = 1;
+      section.payload = undefined;
+      showLoading(section);
+    }
+    updateControls();
+    if (immediate) void refresh();
+    else searchTimer = setTimeout(refresh, 280);
+  }
+
+  for (const section of sections) {
+    section.label = { section: { format: 'message', key: 'studio.sections.' + section.id } };
+    section.heading.tabIndex = -1;
+    section.data.addEventListener('click', event => {
+      const button = event.target.closest('[data-studio-page], [data-studio-retry]');
+      if (!button || button.disabled) return;
+      void load(section, Number(button.dataset.studioPage || section.page), true);
+    }, { signal });
+  }
+  search.addEventListener('input', () => changeQuery(), { signal });
+  sidebar.addEventListener('click', event => {
     const button = event.target.closest('[data-studio-filter]');
-    if (!button || !toolbar.contains(button)) return;
+    if (!button) return;
     currentType = button.dataset.studioFilter;
-    for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
-    apply();
-  };
-  const onReset = () => {
+    updateControls();
+  }, { signal });
+  reset.addEventListener('click', () => {
     search.value = '';
     currentType = 'all';
-    for (const item of buttons) item.setAttribute('aria-pressed', String(item.dataset.studioFilter === 'all'));
-    apply();
+    changeQuery(true);
     search.focus();
-  };
+  }, { signal });
 
-  search.addEventListener('input', onInput);
-  toolbar.addEventListener('click', onFilter);
-  reset.addEventListener('click', onReset);
-  const observer = new MutationObserver(() => apply());
-  for (const target of sections) {
-    if (target.data) observer.observe(target.data, { childList: true, subtree: true });
-  }
-  const disposeLocale = onLocaleChange(apply);
-  apply();
-
-  return () => {
-    disposeLocale();
-    observer.disconnect();
-    search.removeEventListener('input', onInput);
-    toolbar.removeEventListener('click', onFilter);
-    reset.removeEventListener('click', onReset);
+  const disposeLocale = onLocaleChange(updateControls);
+  return {
+    ready: refresh(),
+    refresh,
+    dispose() {
+      clearTimeout(searchTimer);
+      lifetime.abort();
+      for (const section of sections) section.request?.abort();
+      disposeLocale();
+    },
   };
 }

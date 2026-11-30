@@ -76,7 +76,7 @@ export async function runAdminLibraryUi({ base, browser, admin, userId, cookie, 
       if (artifacts) await page.screenshot({ path: path.join(artifacts, `admin-library-${width}.png`) });
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto(base + '/design/new'); await page.locator(`[data-preset="${presetId}"]`).click();
+    await page.goto(base + '/design/new?mode=layout'); await page.locator(`[data-preset="${presetId}"]`).click();
     await page.locator('[data-editor-field="title"]').waitFor();
     const designId = new URL(page.url()).pathname.split('/').at(-1);
     await page.locator('[data-editor-action="library-tab"][data-tab="add"]').click(); await page.locator(`[data-block="${elementId}"]`).click();

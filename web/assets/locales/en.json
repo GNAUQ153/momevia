@@ -2851,6 +2851,7 @@
   "journey.purge": "At least one retention cleanup failed since startup.",
   "journey.noSample": "No denominator yet",
   "journey.visitToEdit": "Visiting sessions → edited",
+  "journey.visitToEditOverallOnly": "Available only for all card types combined. Visits do not record a card type.",
   "journey.trialToDraft": "Edited trials → account drafts",
   "journey.draftToEdit": "Drafts → edited",
   "journey.draftToSave": "Drafts → saved",

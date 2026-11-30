@@ -10,6 +10,7 @@ import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.reposit
 import { Router } from '../../src/shared/http.mjs';
 import { trackDraftEdit, trackGiftAction, trackRecipientOpen } from '../../web/js/features/analytics/journey.js';
 import { journeySummary } from '../../web/js/pages/admin-journey.js';
+import { JSDOM } from 'jsdom';
 
 const now = Date.UTC(2026, 10, 29, 8);
 const at = delta => new Date(now + delta).toISOString();
@@ -76,6 +77,10 @@ test('two sender sessions, three drafts, two gifts and three recipient sessions 
   assert.deepEqual(result.giftActions.share_completed,ratio(0,2));
   assert.deepEqual(report.byCardType.greeting.interactiveSessionToResponse,ratio(0,0));
   assert.deepEqual(report.byCardType.invitation.publishedToInteractiveOpen,ratio(1,1));
+  assert.deepEqual(report.byCardType.greeting.draftToEdit, ratio(1, 2));
+  assert.equal(displayedMetric(report, 'greeting', 'Nháp → có chỉnh sửa'), '1 / 2 · 50%');
+  assert.deepEqual(report.byCardType.invitation.draftToEdit, ratio(1, 1));
+  assert.equal(displayedMetric(report, 'invitation', 'Nháp → có chỉnh sửa'), '1 / 1 · 100%');
   const raw = JSON.stringify([...rows.values()]);
   for (const privateValue of [a,one,gift1,reply,receipt,'private-slug','example-private-token']) assert.ok(!raw.includes(privateValue));
   assert.doesNotMatch(JSON.stringify(report),/subject|session_key|[0-9a-f]{64}/);
@@ -165,6 +170,50 @@ async function dispatch(router, method, path, body, reqHeaders) {
   await router.handle(req,res);
   return {status,result};
 }
+
+const sessionA = random(), sessionB = random(), trialA = random(), draftB = random();
+const visit = (session, time = -8000) => ['visit', session, undefined, { at: at(time) }];
+const trialEdit = (time = -4000) => ['trial_edited', trialA, 'greeting', { session: sessionA, at: at(time) }];
+const invitationEdit = (session, time = -2000) => ['edit_started', draftB, 'invitation', { session, at: at(time) }];
+const noSample = 'Chưa có mẫu số';
+const overallOnly = 'Chỉ tính ở mức tổng. Lượt ghé trang chưa ghi loại thiệp.';
+const cases = [
+  { name: 'greeting trial', events: [visit(sessionA), trialEdit()], n: 1, d: 1, label: '1 / 1 · 100%' },
+  { name: 'invitation draft', events: [visit(sessionB), invitationEdit(sessionB)], n: 1, d: 1, label: '1 / 1 · 100%' },
+  { name: 'visit then leave', events: [visit(sessionA)], n: 0, d: 1, label: '0 / 1 · 0%' },
+  { name: 'switch card type in one session', events: [visit(sessionA), trialEdit(), invitationEdit(sessionA)], n: 1, d: 1, label: '1 / 1 · 100%' },
+  { name: 'retry visit and edit', events: [visit(sessionA), visit(sessionA), trialEdit(), trialEdit()], n: 1, d: 1, label: '1 / 1 · 100%' },
+  { name: 'one of two visitors leaves', events: [visit(sessionA), visit(sessionB), trialEdit()], n: 1, d: 2, label: '1 / 2 · 50%' },
+  { name: 'inclusive UTC start and exclusive end', events: [visit(sessionA, -10000), trialEdit(-1), visit(sessionB), invitationEdit(sessionB, 0)], n: 1, d: 2, label: '1 / 2 · 50%' },
+  { name: 'visit before UTC start, edit inside', events: [visit(sessionA, -10001), trialEdit()], n: 0, d: 0, label: noSample },
+  { name: 'empty window', events: [], n: 0, d: 0, label: noSample },
+];
+
+function displayedMetric(report, kind, label) {
+  const section = JSDOM.fragment(journeySummary(report, kind));
+  const metric = [...section.querySelectorAll('.finance-metric')].find(el => el.querySelector('span').textContent === label);
+  assert.ok(metric, label);
+  return metric.querySelector('strong').textContent;
+}
+
+for (const { name, events, n, d, label } of cases) {
+  test(`Admin API and dashboard: ${name}`, async t => {
+    const { analytics } = fixture();
+    const designs = { router: new Router() }, gifts = { router: new Router() };
+    const routes = registerJourneyRoutes({ analytics, designs, gifts, resolveUser: async () => ({ role: 'admin' }) });
+    t.after(() => routes.close());
+    for (const event of events) await analytics.write(...event);
+    const query = new URLSearchParams({ from: at(-10000), to: at(0) });
+    const { status, result } = await dispatch(designs.router, 'GET', '/admin/journey?' + query, null, {});
+    assert.equal(status, 200);
+    assert.deepEqual(result.overall.visitToEdit, ratio(n, d));
+    assert.equal(displayedMetric(result, 'all', 'Phiên truy cập → có chỉnh sửa'), label);
+    for (const kind of ['greeting', 'invitation', 'unspecified']) {
+      assert.deepEqual(result.byCardType[kind].visitToEdit, { scope: 'overall_only', numerator: null, denominator: null, rate: null });
+      assert.equal(displayedMetric(result, kind, 'Phiên truy cập → có chỉnh sửa'), overallOnly);
+    }
+  });
+}
 test('real route handlers accept only authorized, classified events, and only Admin reads aggregates', async () => {
   const {analytics, rows} = fixture();
   const owner=random(), session=random(), gift={id:random(),templateId:'garden-tea',userId:owner,
@@ -174,6 +223,8 @@ test('real route handlers accept only authorized, classified events, and only Ad
   const routes=registerJourneyRoutes({analytics,designs,gifts,resolveUser:async()=>({role,sub:who})});
   try {
     const h=headers(session), path='/gifts/sample/interactive-open';
+    assert.equal((await dispatch(designs.router,'POST','/journey',{type:'visit'},headers('invalid'))).status,400);
+    assert.equal((await dispatch(designs.router,'POST','/journey',{type:'trial_edited',id:'invalid',card:'greeting'},h)).status,400);
     assert.equal((await dispatch(gifts.router,'POST',path,{},h)).status,403);
     await dispatch(gifts.router,'POST',path+'?r=private-token',{},h);
     assert.equal(rows.size,0);

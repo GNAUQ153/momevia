@@ -8,7 +8,7 @@ Mỗi tỷ lệ trả về số đạt, mẫu số và thương số từ 0 đ�
 
 | Chỉ số | Mẫu số | Tử số hoặc giá trị |
 | --- | --- | --- |
-| Truy cập → chỉnh | Phiên ghé trang người tạo | Phiên có ít nhất một lần sửa dữ liệu thật trên Canvas hoặc guest trial |
+| Truy cập → chỉnh (Tổng) | Mã phiên riêng biệt có sự kiện `visit` trong kỳ, gồm cả phiên ghé rồi rời | Trong các phiên đó, số phiên có ít nhất một `trial_edited` hoặc `edit_started` trong cùng kỳ |
 | Trial → nháp | Mã trial đã sửa | Trial có máy chủ xác nhận tạo nháp từ cùng mã mutation sau đăng nhập |
 | Nháp → chỉnh/lưu/hoàn thành | Nháp Sender mới | Sửa nội dung, lưu thành công, hoặc vượt kiểm tra nội dung khi yêu cầu preflight. Thiếu riêng quyền Premium vẫn đủ tiêu chí nội dung |
 | Nháp → xuất bản | Nháp Sender mới | Ít nhất một quà công bố từ nháp. Thời gian dùng trung vị từ tạo nháp đến lần công bố đầu |
@@ -18,6 +18,18 @@ Mỗi tỷ lệ trả về số đạt, mẫu số và thương số từ 0 đ�
 | Thanh toán đã xác minh | Đếm đơn riêng theo môi trường | Sau khi giao dịch commit, đối chiếu trạng thái, phạm vi, số tiền và tham chiếu qua receipt cùng intent. Chỉ lưu mốc và mã đơn đã biến đổi. Không thu giá trị tiền vào bảng hành trình |
 
 Trình duyệt sinh mã phiên ngẫu nhiên trong tab, xoay sau 30 phút không hoạt động. Hai khách dùng chung một trình duyệt/tab trong khoảng này có thể dùng chung mã. Tải lại không đổi phiên. Mất storage có thể bắt đầu phiên khác. Dữ liệu đã xác nhận không được diễn giải thành số người duy nhất.
+
+### Phạm vi của tỷ lệ truy cập → chỉnh
+
+Lượt ghé được ghi trước khi biết khách sẽ chọn loại thiệp nào. Loại thiệp gắn với sự kiện chỉnh tại thời điểm chỉnh. Một phiên ghé rồi chỉnh cả thiệp chúc mừng và thiệp mời vẫn chỉ đóng góp **1/1** vào Tổng. Nếu một phiên khác ghé rồi rời trong cùng kỳ, Tổng là **1/2 (50%)**. Quy tắc này áp dụng cả khi đọc lại dữ liệu đã thu.
+
+| Trường hợp | Giá trị API | Nội dung Admin |
+| --- | --- | --- |
+| Tổng, có lượt ghé nhưng chưa có phiên chỉnh | `overall.visitToEdit` có tử số 0, mẫu số dương, `rate: 0` | Hiện số đếm và 0% |
+| Tổng, không có lượt ghé trong kỳ | `{numerator: 0, denominator: 0, rate: null}` | Chưa có mẫu số |
+| Lọc `greeting`, `invitation` hoặc `unspecified` | `byCardType[loại].visitToEdit` trả `{scope: "overall_only", numerator: null, denominator: null, rate: null}` | Chỉ tính ở mức tổng. Lượt ghé trang chưa ghi loại thiệp. |
+
+Các chỉ số như **nháp → chỉnh** vẫn dùng mẫu số của chính loại đang lọc. Trường `visits` trong nhóm đếm các mã phiên ghé riêng biệt theo nhãn lúc ghi. Lượt ghé chung mang nhãn `unspecified`. Báo cáo giữ nhãn đã ghi kể cả khi khách chỉnh nhiều loại thiệp trong một phiên.
 
 ## Nguồn và chống trùng
 

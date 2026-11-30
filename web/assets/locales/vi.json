@@ -2840,6 +2840,7 @@
   "journey.purge": "Chưa dọn được một lượt dữ liệu hết hạn kể từ khi khởi động.",
   "journey.noSample": "Chưa có mẫu số",
   "journey.visitToEdit": "Phiên truy cập → có chỉnh sửa",
+  "journey.visitToEditOverallOnly": "Chỉ tính ở mức tổng. Lượt ghé trang chưa ghi loại thiệp.",
   "journey.trialToDraft": "Trial đã sửa → nháp tài khoản",
   "journey.draftToEdit": "Nháp → có chỉnh sửa",
   "journey.draftToSave": "Nháp → đã lưu",

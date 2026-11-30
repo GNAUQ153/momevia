@@ -1,7 +1,7 @@
 import { escapeHtml } from '../core/api.js';
 import { currentLocale, text } from '../core/i18n.js';
 
-const stages = ['visitToEdit', 'trialToDraft', 'draftToEdit', 'draftToSave', 'draftToComplete',
+const stages = ['trialToDraft', 'draftToEdit', 'draftToSave', 'draftToComplete',
   'draftToPublished', 'publishedToInteractiveOpen', 'interactiveSessionToResponse', 'reply_sent', 'rsvp_sent'];
 const actions = ['link_copied', 'share_opened', 'share_completed', 'image_downloaded'];
 const kinds = ['all', 'invitation', 'greeting', 'unspecified'];
@@ -23,6 +23,7 @@ export function journeySummary(report, kind = 'all') {
     ${report.droppedSinceStart ? `<p role="status">${text('journey.incomplete',{count:report.droppedSinceStart})}</p>` : ''}
     ${report.purgeFailedSinceStart ? `<p role="status">${text('journey.purge')}</p>` : ''}
     <section class="finance-panel"><h2>${text('journey.ratios')}</h2>
+      ${metric(text('journey.visitToEdit'), kind === 'all' ? rate(data.visitToEdit) : text('journey.visitToEditOverallOnly'))}
       ${[...stages.map(key=>[key,data[key]]),...actions.map(key=>[key,data.giftActions[key]])]
         .map(([key,value])=>metric(text('journey.'+key),rate(value))).join('')}
       ${metric(text('journey.time'), elapsed.count ? text('journey.duration',{seconds:count.format(elapsed.medianMs/1000),count:elapsed.count}) : text('admin.payments.noData'))}

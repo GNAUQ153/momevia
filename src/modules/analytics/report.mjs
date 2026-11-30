@@ -7,6 +7,11 @@ const by = rows => new Map(rows.map(row => [row.subject, row]));
 const pair = row => row.subject + ':' + row.session;
 const actions = ['link_copied', 'share_opened', 'share_completed', 'image_downloaded'];
 
+function overallVisitToEdit(visits, edits, trials) {
+  const startedSessions = unique([...edits.values(), ...trials.values()], 'session');
+  return ratio(sizeWhere(visits, id => startedSessions.has(id)), visits.size);
+}
+
 export function reportWindow(from, to, now) {
   const end = to == null ? now : parseUtc(to);
   const start = from == null ? now - retention : parseUtc(from);
@@ -45,7 +50,6 @@ export function journeyReport(records, window) {
     const openedAt = new Map(openRows.map(row => [pair(row), row.at]));
     const responses = selected.filter(row => ['reply_sent','rsvp_sent'].includes(row.type) && openedAt.get(pair(row)) <= row.at);
     const respondedPairs = new Set(responses.map(pair));
-    const startedSessions = unique([...edits.values(), ...trials.values()].filter(row => row.session), 'session');
     const draftKeys = new Set(drafts.keys());
     const giftKeys = new Set(gifts.keys());
     const trialLinks = new Set([...drafts.values()].map(row => row.related).filter(Boolean));
@@ -56,7 +60,9 @@ export function journeyReport(records, window) {
     const middle = Math.floor(timings.length / 2);
     return {
       visits: visits.size, drafts: drafts.size, gifts: gifts.size, interactiveSessions: openedPairs.size,
-      visitToEdit: ratio(sizeWhere(visits, id => startedSessions.has(id)), visits.size),
+      visitToEdit: kind
+        ? { scope: 'overall_only', numerator: null, denominator: null, rate: null }
+        : overallVisitToEdit(visits, edits, trials),
       trialToDraft: ratio(sizeWhere(new Set(trials.keys()), id => trialLinks.has(id)), trials.size),
       draftToEdit: ratio(editedDrafts.size, drafts.size),
       draftToSave: ratio(sizeWhere(draftKeys, id => saved.has(id)), drafts.size),

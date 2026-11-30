@@ -29,6 +29,10 @@ export function registerRoutes(router, { config, service, resolveUser = currentU
     const result = await service.createDraft(user, await parseJson(req));
     sendJson(res, 201, { template: result });
   });
+  router.on('POST', '/creator/templates/:id/price', async ({ req, res, params }) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, { template: await service.correctLegacyPrice(user, params.id, await parseJson(req)) });
+  });
   router.on('GET', '/admin/pending', async ({ req, res }) => {
     const user = await resolveUser(req, config.jwtSecret);
     sendJson(res, 200, { templates: await service.pending(user) });

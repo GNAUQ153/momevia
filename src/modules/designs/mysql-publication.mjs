@@ -27,6 +27,9 @@ function giftFromRow(row) {
 // entitlement lock: whichever operation obtains it first determines authority.
 export class MySqlPublicationUnitOfWork {
   constructor(client = new MySqlClient(), { quotaEnabled = false } = {}) { this.client = client; this.quotaEnabled = quotaEnabled === true; }
+  creditAuthority(ownerId, templateId) {
+    return readPublicationAuthority(this.client, ownerId, templateId);
+  }
   async publish(ownerId, request, requestHash, build) {
     return canvasTransaction(this.client, async tx => {
       await lockOwner(tx, ownerId);
@@ -85,6 +88,7 @@ export class MySqlPublicationUnitOfWork {
         return structuredClone(assetsById.get(assetId) || null);
       };
       const result = await build({ design: structuredClone(design), hasLicense, getTemplate, getAsset,
+        getCreditAuthority: this.quotaEnabled ? () => authority : null,
         checkout, catalog: { getTemplate }, assets: { getAsset } });
       const { gift, version } = result;
       const assetIds = [...new Set(result.assetIds || [])].sort();

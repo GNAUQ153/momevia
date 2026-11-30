@@ -5,6 +5,7 @@ import { recipientViralCta } from "../ui/recipient-viral.js";
 import { recipientJourneyMarkup } from "../features/gifts/recipient-journey.js";
 import { createStudioViews } from "../features/studio/studio-views.js";
 import { giftLinkDescriptionKeys } from "../shared/gift-permissions.js";
+import { isPaidTemplatePrice } from '../shared/template-price.js';
 
 export function createGiftViews({
   state,
@@ -33,11 +34,13 @@ export function createGiftViews({
       api.get("/checkout/payments/methods").catch(() => null),
     ]);
     const licensed = access?.licensed === true;
-    const paymentAvailable = Boolean(paymentOptions?.methods?.length);
-    const demoAvailable = paymentOptions?.demoPurchaseAvailable === true && !paymentAvailable;
+    const purchasable = isPaidTemplatePrice(template.price);
+    const paymentAvailable = purchasable && Boolean(paymentOptions?.methods?.length);
+    const demoAvailable = purchasable && paymentOptions?.demoPurchaseAvailable === true && !paymentAvailable;
     const checkoutNotice = licensed ? '' : `<div class="demo-notice">${icon("shield", 20)}<p>${
-      !access || !paymentOptions ? text("errors.unavailable") : paymentAvailable ? text("gift.builder.realCheckout") :
-        demoAvailable ? text("gift.builder.demoCheckout") : text("payment.checkout.noMethods")}</p></div>`;
+      !access || !paymentOptions ? text("errors.unavailable") : !purchasable ? text('errors.payment.priceRange') : paymentAvailable ? text("gift.builder.realCheckout") :
+        demoAvailable ? text("gift.builder.demoCheckout") : text("payment.checkout.noMethods")}</p>
+      ${paymentOptions?.publicationCreditsQa && (paymentAvailable || demoAvailable) ? `<p>${text('payment.checkout.creditTerms')}</p>` : ''}</div>`;
     const checkoutAction = licensed ? `<button type="submit" class="btn btn--dark btn--wide">${text("gift.builder.publish")} ${icon("arrow", 19)}</button>` :
       !access || !paymentOptions ? '' : paymentAvailable ? `<button type="button" class="btn btn--dark btn--wide" data-action="payment-options" data-id="${e(template.id)}">${text("gift.builder.pay")} ${icon("arrow", 18)}</button>` :
       demoAvailable ? `<button type="button" class="btn btn--dark btn--wide" data-action="demo-buy" data-id="${e(template.id)}">${text("gift.builder.tryDemo")} ${icon("arrow", 18)}</button><p class="helper-text">${text("gift.builder.demoNotice")}</p>` : '';
@@ -148,6 +151,6 @@ export function createGiftViews({
 }
 
 export function replyAudienceLabel(audience) {
-  const key = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudience', sender: 'gift.reply.senderAudience' }[audience];
+  const key = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudienceRecipient', sender: 'gift.reply.senderAudienceRecipient' }[audience];
   return key ? text(key) : '';
 }

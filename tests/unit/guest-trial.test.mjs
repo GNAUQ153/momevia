@@ -19,6 +19,7 @@ import { Router } from '../../src/shared/http.mjs';
 import { Readable } from 'node:stream';
 import { JSDOM } from 'jsdom';
 import { createCatalogViews, mountExploreGuestTrial } from '../../web/js/pages/catalog.js';
+import { mountTemplatePreview, templatePreviewDialog } from '../../web/js/features/catalog/template-preview.js';
 import { hasCanvasAttendance } from '../../web/js/shared/rsvp.js';
 
 function tab() {
@@ -35,40 +36,100 @@ test('Explore points guests to a public trial the Designs route accepts, and hid
   const state = { templates: await catalog.publicList(), search: '', catalogPage: 1 };
   const views = createCatalogViews({ state, templateCard: () => '', paginationMarkup: () => '' });
   const dom = new JSDOM('<main></main>');
-  t.after(() => dom.window.close());
+  const originalAbortController = globalThis.AbortController;
+  const originalDocument = globalThis.document;
+  globalThis.AbortController = dom.window.AbortController;
+  globalThis.document = dom.window.document;
+  t.after(() => {
+    globalThis.AbortController = originalAbortController;
+    globalThis.document = originalDocument;
+    dom.window.close();
+  });
   const host = dom.window.document.querySelector('main');
   async function request(path, body) {
     const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
     Object.assign(req, { method: body ? 'POST' : 'GET', url: path, headers: { 'content-type': 'application/json' } });
     let result, status;
     await router.handle(req, { setHeader() {}, writeHead(code) { status = code; }, end(bytes) { result = JSON.parse(bytes); } });
-    assert.equal(status, 200);
-    return result;
+    return { status, result };
   }
-  async function entry() {
+  const resultOrError = ({ status, result }) => {
+    if (status !== 200) throw Object.assign(new Error('Trial unavailable'), { status, code: result.code });
+    return result;
+  };
+  let fallbackAttempts = 0;
+  const api = {
+    async get(path) {
+      assert.equal(path, '/designs/template-trial?templateId=confetti');
+      return resultOrError(await request(path.slice('/designs'.length)));
+    },
+    async post(path, body) {
+      fallbackAttempts++;
+      assert.equal(path, '/designs/template-trial');
+      return resultOrError(await request(path.slice('/designs'.length), body));
+    },
+  };
+  const missingProbe = status => ({
+    ...api, async get() { throw Object.assign(new Error('Missing trial probe'), { status }); },
+  });
+  const trialLink = () => host.querySelector('a[href*="mode=trial"]');
+  async function entry(entryApi = api) {
     host.innerHTML = views.explore();
-    await mountExploreGuestTrial(host, { async get(path) {
-      if (path === '/designs/health') return request('/health');
-      assert.match(path, /^\/catalog\/templates\//);
-      return { template: await catalog.publicOne(path.split('/').at(-1)) };
-    } });
-    return host.querySelector('a[href*="mode=trial"]');
+    await mountExploreGuestTrial(host, entryApi);
+    assert.equal(host.querySelector('[data-catalog-create-cta]').getAttribute('href'), '/design/new');
+    return trialLink();
+  }
+  async function detail(template, detailApi = api) {
+    host.innerHTML = `<div class="detail-start-actions"></div>${templatePreviewDialog(template)}`;
+    const controller = mountTemplatePreview(host, template, { api: detailApi });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(host.querySelector('[data-template-use]'));
+    const link = trialLink();
+    controller.dispose();
+    return link;
   }
   const link = await entry();
   assert.ok(link, 'A guest must be able to find at least one supported trial in Explore');
   assert.match(link.textContent, /Make a Wish/);
   const href = link.getAttribute('href');
   assert.equal(href, '/create/confetti?mode=trial');
-  const trial = await request('/template-trial', { templateId: new URL(href, 'https://example.test').pathname.split('/').pop() });
+  const templateId = new URL(href, 'https://example.test').pathname.split('/').pop();
+  const { status, result: trial } = await request('/template-trial', { templateId });
+  assert.equal(status, 200);
   assert.equal(trial.source.templateId, 'confetti');
   assert.deepEqual(Object.keys(trial.document.bindings).sort(), ['message', 'recipientName', 'senderName']);
+  const confetti = await catalog.publicOne('confetti');
+  assert.equal((await detail(confetti)).getAttribute('href'), href);
+  for (const status of [404, 405]) {
+    assert.equal((await entry(missingProbe(status))).getAttribute('href'), href);
+    assert.equal((await detail(confetti, missingProbe(status))).getAttribute('href'), href);
+  }
+  assert.equal(fallbackAttempts, 4);
+  const legacyPreview = { ...trial, trialPreview: undefined };
+  const wrongSource = { ...trial, source: { ...trial.source, templateId: 'sunny-wishes' } };
+  for (const result of [legacyPreview, wrongSource])
+    assert.equal(await detail(confetti, { ...missingProbe(404), post: async () => result }), null);
+  assert.equal(await detail(confetti, missingProbe(500)), null);
   designs.flags.edit = false;
   assert.equal(await entry(), null);
+  assert.equal(await detail(confetti), null);
+  assert.equal((await request('/template-trial', { templateId })).status, 503);
+  assert.equal(fallbackAttempts, 4, 'An existing probe returning a disabled status must not use POST');
   designs.flags.edit = true;
   const original = records.get('confetti');
   for (const changes of [{ price: 1000 }, { creatorId: 'creator' }, { status: 'draft' }]) {
     records.set('confetti', { ...original, ...changes });
     assert.equal(await entry(), null);
+    assert.equal(await detail(confetti), null);
+    assert.notEqual((await request('/template-trial', { templateId })).status, 200);
+  }
+  assert.equal(fallbackAttempts, 4, 'An existing probe returning an unavailable template must not use POST');
+  assert.equal(await entry(missingProbe(404)), null, 'The compatible older preview still rejects unavailable templates');
+  for (const template of [{ ...confetti, price: 1000 }, { ...confetti, versionId: randomUUID() }]) {
+    let calls = 0;
+    assert.equal(await detail(template, { get: async () => { calls++; return { templateId }; } }), null);
+    assert.equal(calls, 0);
+    assert.equal(host.querySelector('[data-template-use]').getAttribute('href').startsWith('/create/confetti?mode=quick'), true);
   }
 });
 const bindings = { recipientName: 'Lan', senderName: 'An', message: 'Chúc mừng!' };

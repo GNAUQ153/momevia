@@ -9,7 +9,7 @@ import { readGuestTrial } from '../../web/js/features/catalog/guest-trial-store.
 import { takeAuthReturn } from '../../web/js/core/auth-return.js';
 import { mountRsvp } from '../../web/js/features/gifts/rsvp.js';
 
-const dom = new JSDOM('<main></main>', { url: 'http://localhost:4110/create/sunny-wishes?mode=quick', pretendToBeVisual: true });
+const dom = new JSDOM('<main></main>', { url: 'http://localhost:4110/create/confetti?mode=trial', pretendToBeVisual: true });
 const window = dom.window;
 for (const key of ['window', 'document', 'location', 'sessionStorage', 'localStorage', 'getComputedStyle',
   'requestAnimationFrame', 'cancelAnimationFrame', 'Node', 'HTMLElement', 'AbortController', 'AbortSignal', 'Event',
@@ -22,7 +22,7 @@ globalThis.fetch = async () => ({ ok: true });
 
 const owner = { id: crypto.randomUUID(), email: 'qa@example.test' };
 const other = { id: crypto.randomUUID(), email: 'other@example.test' };
-const source = { kind: 'template', templateId: 'sunny-wishes', templateVersionId: crypto.randomUUID() };
+const source = { kind: 'template', templateId: 'confetti', templateVersionId: crypto.randomUUID() };
 const documentModel = createDocument({ template: { id: source.templateId } });
 const requests = [], destinations = [];
 let accept = true, loseAck = true, page;
@@ -54,12 +54,24 @@ try {
   await open(null);
   assert.equal(host.querySelectorAll('[data-trial-binding]').length, 3);
   assert(host.querySelector('.gift-runtime'), host.textContent);
+  const scenes = host.querySelector('.gift-runtime-scene-select');
+  scenes.value = 'scene-surprise';
+  scenes.dispatchEvent(new Event('change', { bubbles: true }));
+  const markers = { recipientName: 'QA-R7', senderName: 'QA-S7', message: 'QA-M7' };
+  for (const [key, value] of Object.entries(markers)) {
+    const field = host.querySelector(`[data-trial-binding=${key}]`);
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  await delay(220);
+  assert.equal(host.querySelector('.gift-runtime-scene-select'), scenes, 'Typing should keep the mounted preview');
+  assert.equal(scenes.value, 'scene-surprise');
+  const stage = host.querySelector('.gift-runtime-stage');
+  assert(Object.values(markers).every(value => stage.textContent.includes(value)), 'All trial fields should render in the selected scene');
   const input = host.querySelector('[data-trial-binding=message]');
-  input.value = 'fixture text';
-  input.dispatchEvent(new Event('input', { bubbles: true }));
   click('.guest-trial-actions .btn--dark');
   assert.equal(destinations.pop(), '/login');
-  assert.equal(takeAuthReturn().path, '/create/sunny-wishes?mode=trial');
+  assert.equal(takeAuthReturn().path, '/create/confetti?mode=trial');
 
   await open(owner);
   assert.equal(host.querySelector('[data-trial-binding=message]').value, input.value);

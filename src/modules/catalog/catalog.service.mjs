@@ -7,7 +7,8 @@ import { rigEffect, shade } from '../../../web/js/shared/canvas/originals-rigs.j
 import { stationeryDesigns } from '../../../web/js/shared/canvas/stationery-art.js';
 import { libraryEntry, librarySnapshot } from '../../../web/js/shared/canvas/library-state.js';
 import { randomUUID } from 'node:crypto';
-import { HttpError } from '../../shared/http.mjs';
+import { HttpError, localizedError } from '../../shared/http.mjs';
+import { isTemplatePrice, parseTemplatePrice } from '../../../web/js/shared/template-price.js';
 import { sanitizeText, sanitizeOptionalText } from '../../shared/security.mjs';
 import { createDocument, isPhotoFrame } from '../../../web/js/shared/canvas/index.js';
 import { visibleBindingKeys } from '../../../web/js/shared/canvas/personalization.js';
@@ -156,7 +157,23 @@ export class CatalogService {
     const current = await this.repo.get(id);
     if (!current) throw new HttpError(404, 'Không tìm thấy mẫu.');
     if (current.creatorDesignId) throw new HttpError(404, 'Hãy duyệt phiên bản mẫu trong hàng đợi.');
+    if (patch.status === 'published' && !isTemplatePrice(current.price))
+      throw localizedError(400, 'errors.catalog.templatePrice');
     return this.repo.update(id, patch);
+  }
+  async correctLegacyPrice(user, id, input) {
+    if (!['creator', 'admin'].includes(user.role)) throw localizedError(403, 'errors.forbidden');
+    const price = parseTemplatePrice(input.price);
+    if (price === null) throw localizedError(400, 'errors.catalog.templatePrice');
+    const missing = () => new HttpError(404, 'Không tìm thấy mẫu.');
+    const updated = await this.repo.mutate(id, current => {
+      if (current.creatorId !== user.sub) throw missing();
+      if (current.price === price) return null;
+      if (isTemplatePrice(current.price)) throw localizedError(409, 'errors.catalog.priceCurrent');
+      return { price };
+    });
+    if (!updated) throw missing();
+    return { id: updated.id, price: updated.price };
   }
   async publicOne(id) {
     const item = await this.repo.get(id);
@@ -168,8 +185,8 @@ export class CatalogService {
     if (!['creator', 'admin'].includes(user.role)) throw new HttpError(403, 'Bạn cần đăng ký Creator trước.');
     const themes = ['violet', 'sunshine', 'rose', 'navy', 'peach', 'sage', 'coral', 'sky', 'lilac', 'cream', 'amber', 'mint'];
     const theme = themes.includes(data.theme) ? data.theme : 'violet';
-    const price = Number(data.price);
-    if (!Number.isInteger(price) || price < 0 || price > 500000) throw new HttpError(400, 'Giá bán phải trong khoảng 0–500.000đ.');
+    const price = parseTemplatePrice(data.price);
+    if (price === null) throw localizedError(400, 'errors.catalog.templatePrice');
     return this.repo.insert({
       id: randomUUID(),
       title: sanitizeText(data.title, 60),

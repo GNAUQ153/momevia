@@ -12,8 +12,7 @@ import { templatePriceText, templatePriceTier } from "../features/catalog/price.
 import { CARD_TYPES, templateCardType } from '../shared/card-type.js';
 import { prioritizeTemplates } from '../shared/template-order.js';
 import { preserveLoadedCovers } from '../core/cover-loading.js';
-import { supportsGuestTrial } from '../shared/guest-trial.js';
-import { trialPath } from '../features/catalog/guest-trial-store.js';
+import { mountGuestTrialLink } from '../features/catalog/guest-trial-link.js';
 import { SEASONAL_COVER_SIZES } from '../shared/cover-images.js';
 import {
   activeCatalogFilters,
@@ -22,21 +21,12 @@ import {
   paginateTemplates,
 } from "../features/catalog/filter.js";
 
-export async function mountExploreGuestTrial(host, api) {
-  const slot = host.querySelector('[data-explore-trial]');
-  if (!slot) return;
-  try {
-    const [{ template }, { capabilities }] = await Promise.all([
-      api.get('/catalog/templates/confetti'),
-      api.get('/designs/health'),
-    ]);
-    if (!capabilities?.edit || template?.id !== 'confetti' || !supportsGuestTrial(template)) return;
-    slot.innerHTML = `<a class="btn btn--outline" href="${trialPath(template.id)}" data-link>${text('trial.explore', {
+export function mountExploreGuestTrial(host, api) {
+  return mountGuestTrialLink(host.querySelector('[data-explore-trial]'), {
+    api, templateId: 'confetti', label: message('trial.explore', {
       template: { format: 'message', key: 'templates.confetti.title' },
-    })}</a>`;
-  } catch {
-    // The rest of Explore stays usable when trial availability cannot be confirmed.
-  }
+    }),
+  });
 }
 
 export function createCatalogViews({

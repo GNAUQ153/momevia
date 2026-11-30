@@ -6,11 +6,13 @@ import { icon } from '../ui/icons.js';
 export function paymentStatusPanel(payment) {
   const paid = payment?.status === 'paid';
   const pending = payment?.status === 'pending';
+  const refund = payment?.status === 'refunded' || payment?.status === 'refund_review';
+  const simulated = refund && payment.testPayment === true && payment.refundSimulated === true;
   const needsReview = pending && payment?.needsReview === true;
-  const title = paid ? text("payment.status.paid")
+  const title = simulated ? text('payment.status.refundSimulated') : paid ? text("payment.status.paid")
     : pending ? text("payment.status.pending")
       : text("payment.status.review");
-  const message = paid
+  const message = refund ? text(simulated ? 'payment.status.refundSimulatedHint' : 'payment.status.refundReviewHint') : paid
     ? text("payment.status.paidHint")
     : pending
       ? text("payment.status.pendingHint")
@@ -21,12 +23,13 @@ export function paymentStatusPanel(payment) {
     <span class="payment-status__eyebrow">${text("payment.status.eyebrow")}</span>
     <h1>${title}</h1>
     <p>${message}</p>
+    ${pending && payment.linkState === 'unconfirmed' ? `<p>${text('payment.status.linkUnconfirmed')}</p>` : ''}
     ${payment?.testPayment === true ? `<p role="note">${text('payment.receipt.testNote')}</p>` : ''}
     <div class="payment-status__facts" ${attr("aria-label", "payment.status.details")}>
       <div><span>${text("payment.status.order")}</span><strong>${payment?.orderId ? e(payment.orderId) : text("payment.status.noOrder")}</strong></div>
       <div><span>${text("payment.status.amount")}</span><strong>${priceText(payment?.amountVnd ?? payment?.amount ?? 0)}</strong></div>
     </div>
-    ${!paid ? `<div class="payment-status__notice" role="note">
+    ${!paid && !refund ? `<div class="payment-status__notice" role="note">
       ${icon('shield', 18)}
       <span>${text("payment.status.wait")}</span>
     </div>
@@ -61,6 +64,8 @@ export function paymentReceipt(receipt) {
     <p>${text('payment.receipt.method', { provider: receipt.provider })}</p>
     <p>${text('payment.receipt.reference', { reference: receipt.transactionReference })}</p>
     ${receipt.testPayment === true ? `<p role="note">${text('payment.receipt.testNote')}</p>` : ''}
+    ${receipt.refundSimulated && receipt.testPayment ? `<p>${text('payment.status.refundSimulatedHint')}</p>` : ''}
+    ${receipt.status === 'refund_review' ? `<p>${text('payment.status.refundReviewHint')}</p>` : ''}
     <p>${text('payment.receipt.taxNote')}</p>
     </div><button class="btn btn--outline" data-action="print-receipt">${text('payment.receipt.print')}</button>`;
 }

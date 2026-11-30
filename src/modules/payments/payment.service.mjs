@@ -1,10 +1,11 @@
 import { localizedError } from '../../shared/http.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
-import { createMomoProvider, createPayOsProvider } from './providers.mjs';
+import { createMomoProvider, createPayOsProvider, PaymentLinkOutcomeUnknown } from './providers.mjs';
 import { canonicalText } from '../../../web/js/shared/locale.js';
 import { RefundReviewService } from './refund-review.mjs';
 import { paymentReference } from './settlement-evidence.mjs';
 import { configuredPaymentScope, samePaymentScope } from './payment-scope.mjs';
+import { isPaidTemplatePrice } from '../../../web/js/shared/template-price.js';
 
 export function paymentMethods(env = process.env) {
   if (env.PAYMENT_ENABLED !== 'true' || env.CHECKOUT_STORAGE !== 'mysql'
@@ -31,7 +32,7 @@ export class PaymentService {
     // One lookup per buyer/order/30 seconds; limits provider API abuse in a single-process deployment.
     this.reconcileLimiter = reconcileLimiter || new RateLimiter({ limit: 1, windowMs: 30_000, maxKeys: 5000 });
     this.ownsReconcileLimiter = !reconcileLimiter;
-    this.repurchaseLinks = new Map();
+    this.pendingLinks = new Map();
   }
   close() { if (this.ownsReconcileLimiter) this.reconcileLimiter.close(); }
   provider(name) {
@@ -70,7 +71,7 @@ export class PaymentService {
     const base = this.requireReady(method);
     const template = await this.catalog.getTemplate(templateId);
     const amount = template.price;
-    if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 500000)
+    if (!isPaidTemplatePrice(amount))
       throw localizedError(400, 'errors.payment.priceRange');
     if (this.env.CHECKOUT_STORAGE !== 'mysql' || this.env.IDENTITY_STORAGE !== 'mysql' || this.env.CATALOG_STORAGE !== 'mysql')
       throw localizedError(503, 'errors.payment.storage');
@@ -87,22 +88,39 @@ export class PaymentService {
     // Check the provider BEFORE returning any cached checkout link.
     if (intent.provider !== method) throw localizedError(409, 'errors.payment.otherMethod');
     if (intent.checkoutUrl) return intent;
-    if (previousOrderId !== undefined) return this.repurchaseLink(user, intent, base);
-    return this.createLink(intent, base, method);
+    if (this.pendingLinks.has(intent.id)) return this.pendingLinks.get(intent.id);
+    const work = this.pendingLink(user, intent, base);
+    this.pendingLinks.set(intent.id, work);
+    try { return await work; } finally { this.pendingLinks.delete(intent.id); }
   }
-  async repurchaseLink(user, intent, base) {
-    // Gộp yêu cầu tạo link đồng thời trong cùng backend process; không tạo intent mới khi mất ACK.
-    if (!this.repurchaseLinks.has(intent.id)) {
-      const work = (async () => {
-        const latest = await this.repository.forUser(intent.orderId, user.sub);
-        if (!latest || latest.id !== intent.id || latest.status !== 'pending' || latest.provider !== 'momo' || latest.isTest !== true)
-          throw localizedError(409, 'errors.payment.previousClosed');
-        return latest.checkoutUrl ? latest : this.createLink(latest, base, 'momo');
-      })();
-      this.repurchaseLinks.set(intent.id, work);
-      try { return await work; } finally { this.repurchaseLinks.delete(intent.id); }
+  async pendingLink(user, intent, base) {
+    const readPending = async () => {
+      const latest = await this.repository.forUser(intent.orderId, user.sub);
+      if (!latest || latest.id !== intent.id || latest.status !== 'pending'
+        || latest.provider !== intent.provider || latest.isTest !== intent.isTest)
+        throw localizedError(409, 'errors.payment.previousClosed');
+      return latest;
+    };
+    const latest = await readPending();
+    if (latest.checkoutUrl) return latest;
+    const recover = async () => {
+      const record = await readPending();
+      return record.checkoutUrl ? record : { ...record, checkoutUrl: null, linkState: 'unconfirmed' };
+    };
+    let link;
+    try { link = await this.createLink(latest, base, latest.provider); }
+    catch (error) {
+      if (error instanceof PaymentLinkOutcomeUnknown) return recover();
+      throw error;
     }
-    return this.repurchaseLinks.get(intent.id);
+    // Another process can win the write or settlement can close the order during provider I/O.
+    let saved;
+    try { saved = await this.repository.setLink(latest.id, link); }
+    catch { return recover(); }
+    if (saved) return { ...latest, ...link };
+    const winner = await readPending();
+    if (!winner.checkoutUrl) throw localizedError(409, 'errors.payment.previousClosed');
+    return winner;
   }
   async createLink(intent, base, method) {
     const provider = this.provider(method);
@@ -111,12 +129,10 @@ export class PaymentService {
       cancelUrl: new URL(`/payment-result/${encodeURIComponent(intent.orderId)}`, base).href,
       ipnUrl: new URL(`/api/checkout/payments/webhooks/${method}`, base).href,
     };
-    const link = await provider.create({
+    return provider.create({
       code: intent.code, amount: intent.amount,
       description: `MOMEVIA ${intent.code}`, ...urls
     });
-    await this.repository.setLink(intent.id, link);
-    return { ...intent, ...link };
   }
   async webhook(providerName, body) {
     // In-flight payment callbacks still need processing when new checkout creation is disabled.
@@ -143,8 +159,10 @@ export class PaymentService {
     return {
       orderId: record.orderId, status: record.status, method: record.provider,
       ...(record.isTest === true ? { testPayment: true } : {}),
+      ...(record.refundSimulated ? { refundSimulated: true } : {}),
       // Lịch sử vẫn đọc được, nhưng không tiếp tục thanh toán qua link khác môi trường.
       amountVnd: record.amount, checkoutUrl: record.status === 'pending' && scopeMatches ? record.checkoutUrl : null,
+      ...(record.status === 'pending' && !record.checkoutUrl ? { linkState: 'unconfirmed' } : {}),
       pendingSince, needsReview,
       ...(needsReview ? { notice: canonicalText('payment.status.longPending') } : {})
     };

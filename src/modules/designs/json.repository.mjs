@@ -3,8 +3,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { replaceFileWithRetry } from '../../shared/atomic-file.mjs';
 import { canvasError, owned } from './errors.mjs';
-import { requireGiftPermission } from '../gifts/access.mjs';
-import { checkReplyReplay } from '../gifts/replies.mjs';
+import { localizedError } from '../../shared/http.mjs';
+import { checkReplyReplay, checkReplySubmissionScope } from '../gifts/replies.mjs';
 import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
 import { verifiedClockIds } from './published-event-clocks.mjs';
 
@@ -146,11 +146,11 @@ export class JsonDesignRepository {
       return clone(publication.result.gift);
     });
   }
-  async addReply(giftId, reply, invite, acceptNew = () => {}) {
+  async addReply(giftId, reply, invite, acceptNew = () => {}, token) {
     return this.change(state => {
       const p = Object.values(state.publications).find(p => p.result.gift.id === giftId);
       if (!p) throw canvasError(404, 'GIFT_NOT_FOUND', 'Không tìm thấy quà.');
-      requireGiftPermission(p.result.gift, invite, 'canSend');
+      checkReplySubmissionScope(p.result.gift, invite, token, reply.recipientId);
       const replies = state.replies[giftId] ||= [];
       const existing = replies.find(item => item.id === reply.id);
       if (existing) return checkReplyReplay(existing, reply);
@@ -158,6 +158,21 @@ export class JsonDesignRepository {
       replies.push(clone(reply));
       p.result.gift.replyCount = replies.length;
       return reply;
+    });
+  }
+  async authorReply(giftId, id, apply) {
+    return this.exclusive(() => {
+      const state = this.read();
+      const gift = Object.values(state.publications).find(p => p.result.gift.id === giftId)?.result.gift;
+      if (!gift) throw localizedError(404, 'errors.gift.notFound');
+      const reply = state.replies[giftId]?.find(item => item.id === id);
+      const { changed, response } = apply(gift, reply);
+      if (changed) {
+        reply.message = response.reply.message;
+        reply.editRevision = response.author.revision;
+        this.write(state);
+      }
+      return response;
     });
   }
   async markRepliesRead(giftId, ids) {

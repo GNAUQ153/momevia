@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { HttpError } from '../../shared/http.mjs';
+import { HttpError, localizedError } from '../../shared/http.mjs';
+import { isTemplatePrice } from '../../../web/js/shared/template-price.js';
 import { sanitizeText } from '../../shared/security.mjs';
 import { assetIds, validateDocument } from '../../../web/js/shared/canvas/index.js';
 import { clearTemplateBindingDefaults, lockedVisibleNames, visibleBindingKeys } from '../../../web/js/shared/canvas/personalization.js';
@@ -48,8 +49,8 @@ export class CreatorTemplates {
   async mine(user) {
     this.requireCreator(user);
     return (await this.repository.all()).filter(item => item.creatorId === user.sub && item.creatorDesignId)
-      .map(({ id, creatorDesignId, title, subtitle, versionId, versions, withdrawn }) => ({
-        id, creatorDesignId, title, subtitle, versionId, withdrawn,
+      .map(({ id, creatorDesignId, title, subtitle, price, versionId, versions, withdrawn }) => ({
+        id, creatorDesignId, title, subtitle, price, versionId, withdrawn,
         versions: versions.map(({ id, status, reason, revision, createdAt }) => ({ id, status, reason, revision, createdAt })),
       }));
   }
@@ -143,6 +144,7 @@ export class CreatorTemplates {
       this.authored(current);
       const version = this.findVersion(current, versionId);
       if (version.status !== 'pending') throw new HttpError(409, 'Phiên bản đã được xử lý.');
+      if (approval && !isTemplatePrice(current.price)) throw localizedError(400, 'errors.catalog.templatePrice');
       if (approval) requireNamesEditable(version.document, version.bindings);
       if (approval && version.rights && body.rightsConfirmed !== true)
         throw new HttpError(422, 'Xác nhận quyền phân phối ảnh demo trước khi duyệt.');

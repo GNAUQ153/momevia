@@ -254,8 +254,9 @@ export class DesignsService {
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);
     return { ...result, design: designView(result.design) };
   }
-  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), hasLicense = (owner, template) => this.checkout.hasLicense(owner, template), getTemplate = id => this.catalog.getTemplate(id) } = {}) {
-    return checkPublication(design, { getAsset, hasLicense, getTemplate, assetExists: asset => this.assetExists(asset), config: this.config, profile: this.profile });
+  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), hasLicense = (owner, template) => this.checkout.hasLicense(owner, template), getTemplate = id => this.catalog.getTemplate(id),
+    getCreditAuthority = this.publication?.quotaEnabled ? this.publication.creditAuthority.bind(this.publication) : null } = {}) {
+    return checkPublication(design, { getAsset, hasLicense, getCreditAuthority, getTemplate, assetExists: asset => this.assetExists(asset), config: this.config, profile: this.profile });
   }
   assetPath(asset) {
     if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');

@@ -2,9 +2,8 @@ import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../infrastructure/mysql/datetime.mjs';
-import { requireGiftPermission } from './access.mjs';
-import { checkReplyReplay } from './replies.mjs';
-import { readPublicationAuthority, consumePublicationCredit } from '../checkout/publication-credit.mjs';
+import { checkReplyReplay, checkReplySubmissionScope } from './replies.mjs';
+import { readPublicationAuthority, consumePublicationCredit, creditRecipientAllowed } from '../checkout/publication-credit.mjs';
 
 function asGift(row) {
   if (!row) return null;
@@ -14,10 +13,19 @@ function asGift(row) {
     message: row.message, imageFile: row.image_file, replyCount: Number(row.reply_count),
     createdAt: iso(row.created_at), expiresAt: iso(row.expires_at), unreadCount: Number(row.unread_count ?? 0) };
 }
-function asReply(row) {
+export function asReply(row) {
   return { id: row.id, giftId: row.gift_id, name: row.name,
     recipientId: row.recipient_id || undefined, cardName: row.card_name || undefined,
-    message: row.message, createdAt: iso(row.created_at), readStatus: row.read_status };
+    message: row.message, createdAt: iso(row.created_at), readStatus: row.read_status,
+    ...(row.edit_key_hash ? { editKeyHash: row.edit_key_hash, originalMessageHash: row.original_message_hash,
+      editRevision: Number(row.edit_revision) } : {}) };
+}
+
+async function lockedReplyGift(tx, giftId) {
+  const [rows] = await tx.execute('SELECT expires_at,payload FROM gifts WHERE id=? FOR UPDATE', [giftId]);
+  if (!rows.length) throw localizedError(404, 'errors.gift.notFound');
+  const { expires_at, payload } = rows[0];
+  return { ...(typeof payload === 'string' ? JSON.parse(payload) : payload), id: giftId, expiresAt: iso(expires_at) };
 }
 
 export class MySqlGiftsRepository {
@@ -89,6 +97,8 @@ export class MySqlGiftsRepository {
       const authority = Number(templates[0].price_vnd) > 0
         ? await readPublicationAuthority(tx, gift.userId, gift.templateId, { lock: true }) : null;
       if (authority && !authority.allowed) throw localizedError(402, 'errors.gift.licenseRequired');
+      if (authority?.creditId && !creditRecipientAllowed(gift.templateId, false, gift.recipientMode, gift.recipients?.length))
+        throw localizedError(422, 'errors.payment.primaryRecipient');
       await persist(tx);
       if (authority) await consumePublicationCredit(tx, authority, gift.id);
       return gift;
@@ -106,20 +116,43 @@ export class MySqlGiftsRepository {
       return gift;
     });
   }
-  async addReply(giftId, reply, invite, acceptNew = () => {}) {
+  async addReply(giftId, reply, invite, acceptNew = () => {}, token) {
     return this.client.withTransaction(async tx => {
-      const [rows] = await tx.execute('SELECT expires_at,payload FROM gifts WHERE id=? FOR UPDATE', [giftId]);
-      if (!rows.length) throw localizedError(404, 'errors.gift.notFound');
-      const { expires_at, payload } = rows[0];
-      requireGiftPermission({ ...(typeof payload === 'string' ? JSON.parse(payload) : payload), expiresAt: iso(expires_at) }, invite, 'canSend');
+      const gift = await lockedReplyGift(tx, giftId);
+      checkReplySubmissionScope(gift, invite, token, reply.recipientId);
       const [existing] = await tx.execute('SELECT * FROM gift_replies WHERE gift_id=? AND id=?', [giftId, reply.id]);
       if (existing.length) return checkReplyReplay(asReply(existing[0]), reply);
       acceptNew();
-      await tx.execute(`INSERT INTO gift_replies(id, gift_id, name, message, created_at, read_status, recipient_id, card_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [reply.id, giftId, reply.name, reply.message, mysqlDate(reply.createdAt), reply.readStatus ?? null, reply.recipientId || null, reply.cardName || null]);
+      const { editKeyHash, originalMessageHash, editRevision, ...ordinary } = reply;
+      const columns = ['id', 'gift_id', 'name', 'message', 'created_at', 'read_status', 'recipient_id', 'card_name'];
+      const values = [reply.id, giftId, reply.name, reply.message, mysqlDate(reply.createdAt), reply.readStatus ?? null, reply.recipientId || null, reply.cardName || null];
+      let stored = ordinary;
+      if (editKeyHash) {
+        const [schema] = await tx.execute("SELECT version FROM schema_migrations WHERE version='023_reply_author_edits'");
+        if (schema.length) {
+          columns.push('edit_key_hash', 'original_message_hash', 'edit_revision');
+          values.push(editKeyHash, originalMessageHash, editRevision);
+          stored = reply;
+        }
+      }
+      await tx.execute(`INSERT INTO gift_replies(${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, values);
       await tx.execute('UPDATE gifts SET reply_count=reply_count+1 WHERE id=?', [giftId]);
-      return reply;
+      return stored;
+    });
+  }
+  async authorReply(giftId, id, apply) {
+    return this.client.withTransaction(async tx => {
+      const gift = await lockedReplyGift(tx, giftId);
+      const [rows] = await tx.execute('SELECT * FROM gift_replies WHERE gift_id=? AND id=? FOR UPDATE', [giftId, id]);
+      const reply = rows.length ? asReply(rows[0]) : null;
+      const { changed, response } = apply(gift, reply);
+      if (changed) {
+        const [updated] = await tx.execute(`UPDATE gift_replies SET message=?,edit_revision=?
+          WHERE gift_id=? AND id=? AND edit_revision=? AND created_at>UTC_TIMESTAMP(3)-INTERVAL 24 HOUR`,
+        [response.reply.message, response.author.revision, giftId, id, reply.editRevision]);
+        if (updated.affectedRows !== 1) throw localizedError(410, 'errors.gift.replyEditExpired');
+      }
+      return response;
     });
   }
 }
@@ -127,7 +160,8 @@ export class MySqlGiftsRepository {
 export class MySqlRepliesRepository {
   constructor(client) { this.client = client; }
   async allForGift(giftId) {
-    const [rows] = await this.client.execute('SELECT * FROM gift_replies WHERE gift_id=? ORDER BY created_at, id', [giftId]);
+    const [rows] = await this.client.execute(`SELECT id,gift_id,name,message,created_at,read_status,recipient_id,card_name
+      FROM gift_replies WHERE gift_id=? ORDER BY created_at, id`, [giftId]);
     return rows.map(asReply);
   }
   async markRead(giftId, ids) {

@@ -11,6 +11,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { confirmGiftAccess } from '../browser/gift-access.mjs';
 import { runRecovery, simulatedGoogle } from './recovery-journey.mjs';
 import { runReplyIntents } from './reply-intents.mjs';
+import { runReplyAuthorEdit } from './reply-author-edit.mjs';
 import { runRsvpApi } from './rsvp.mjs';
 import { runExpandedApi } from './canvas-expanded.mjs';
 
@@ -64,7 +65,7 @@ async function request(route,{method='GET',cookie,body,bytes,headers={}}={}) {
   const dataBytes=Buffer.from(await res.arrayBuffer());let data=null;try{data=JSON.parse(dataBytes);}catch{/* binary or HTML */}
   return {status:res.status,headers:res.headers,data,bytes:dataBytes};
 }
-async function json(route,options={},expected=200){const r=await request(route,options);assert.equal(r.status,expected,`${route}: ${JSON.stringify(r.data)}`);return r.data;}
+async function json(route,options={},expected=200){const r=await request(route,options);assert.equal(r.status,expected,`Unexpected HTTP status for ${route.split('/')[2]}`);return r.data;}
 async function post(route,cookie,body,expected=200){return json(route,{method:'POST',cookie,body},expected);}
 async function check(label,fn){await fn();count++;console.log(`PASS ${label}`);}
 let cookie,otherCookie,owner,blank,blankGift,paidA,paidB,payment,contexts=[],contextRequests=[];
@@ -350,6 +351,19 @@ try{
   if (process.argv.includes('--browser')) await check('Creator birthday template V1/V2, real UI and MySQL', async () => {
     const { runCreatorJourney } = await import('../browser/creator-journey.mjs');
     restoreGift = await runCreatorJourney(base);
+  });
+  if (restoreGift) await check('Guest Explore through login and a lost save response adds exactly one owner draft', async () => {
+    const { runExploreGuestTrial } = await import('../browser/guest-trial.mjs');
+    await runExploreGuestTrial(base, restoreGift.trialActors);
+  });
+  await check('Anonymous reply ownership and simultaneous corrections on MySQL', () =>
+    runReplyAuthorEdit({ base, ownerCookie: cookie, otherCookie }));
+  if (process.argv.includes('--browser')) await check('Reply author resumes after closing the whole browser', async () => {
+    const { runReplyAuthorBrowser } = await import('../browser/reply-author.mjs');
+    await runReplyAuthorBrowser({ base, ownerCookie: cookie, canvasSlug: blankGift.slug, ageReply: async (giftId, id) => {
+      const [result] = await admin.execute('UPDATE gift_replies SET created_at=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 24 HOUR) WHERE gift_id=? AND id=?', [giftId, id]);
+      assert.equal(result.affectedRows, 1);
+    } });
   });
   await check('C27 writer disabled keeps reader/media; C22 TTL guards public/reply/assets',async()=>{
     app.modules.designs.flags.edit=false;app.modules.designs.flags.publish=false;

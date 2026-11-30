@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { projectRoot } from '../../src/shared/paths.mjs';
 import { templates as systemTemplates } from '../../src/modules/catalog/seed.mjs';
 import { rejectCanvasAggregate, rejectCanvasGifts } from './canvas-import-guard.mjs';
+import { replyImportRow } from './reply-import.mjs';
 
 const collections = Object.freeze([
   ['users', 'identity', 'users.json'],
@@ -173,6 +174,7 @@ export function validateSnapshot(snapshot) {
     requiredText(r.name, 'replies.name');
     requiredText(r.message, 'replies.message');
     validDate(r.createdAt, 'replies.createdAt');
+    replyImportRow(r);
   }
   ensureUnique(snapshot.replies, r => r.id, 'replies.id');
 
@@ -208,7 +210,7 @@ export function generateImportSql(snapshot) {
   validateSnapshot(snapshot);
   const output = [
     '-- Momevia v0.8 (MySQL). Dữ liệu cá nhân: KHÔNG commit hoặc chia sẻ.',
-    '-- Chỉ dùng database DEV trống đã chạy migration 001 và 002.',
+    '-- Chỉ dùng database DEV trống đã áp dụng migration cho các trường trong bản xuất. Lời đáp có mã tác giả cần migration 023.',
     'SET NAMES utf8mb4;',
     "SET time_zone = '+00:00';",
     'DELIMITER $$',
@@ -248,8 +250,11 @@ export function generateImportSql(snapshot) {
   for (const g of snapshot.gifts) insert('gifts',
     ['id', 'slug', 'user_id', 'template_id', 'recipient_name', 'sender_name', 'message', 'image_file', 'reply_count', 'created_at', 'expires_at', 'payload'],
     [sqlUuid(g.id), sqlText(g.slug), sqlUuid(g.userId), sqlText(g.templateId), sqlText(g.recipientName), sqlText(g.senderName), sqlText(g.message), sqlText(optionalText(g.imageFile, 'gifts.imageFile')), sqlNumber(g.replyCount), sqlDate(g.createdAt, 'gifts.createdAt'), sqlDate(g.expiresAt, 'gifts.expiresAt'), sqlJson(g)]);
-  for (const r of snapshot.replies) insert('gift_replies', ['id', 'gift_id', 'name', 'message', 'created_at'],
-    [sqlUuid(r.id), sqlUuid(r.giftId), sqlText(r.name), sqlText(r.message), sqlDate(r.createdAt, 'replies.createdAt')]);
+  for (const reply of snapshot.replies) {
+    const row = replyImportRow(reply);
+    const values = Object.values(row).map(value => typeof value === 'number' ? sqlNumber(value) : sqlText(value));
+    insert('gift_replies', Object.keys(row), values);
+  }
 
   for (const o of snapshot.orders) insert('orders',
     ['id', 'user_id', 'template_id', 'gross_vnd', 'platform_fee_vnd', 'creator_amount_vnd', 'currency', 'status', 'payment_provider', 'is_test', 'created_at', 'payload'],

@@ -16,7 +16,7 @@ test('Biên nhận chỉ truy vấn đơn đã trả tiền của chủ sở h�
   const repo = new MySqlPaymentRepository({ async execute(sql, params) { call = { sql, params }; return [[row]]; } });
   const receipt = await repo.receipt('order', 'buyer');
   assert.deepEqual(call.params, ['order', 'buyer']);
-  assert.match(call.sql, /o\.user_id=\? AND o\.status='paid'/);
+  assert.match(call.sql, /o\.user_id=\? AND o\.status IN \('paid','refunded'\)/);
   assert.match(call.sql, /JOIN payment_intents p ON p\.order_id=o\.id/);
   assert(call.sql.includes(verifiedReceiptSql));
   assert.equal(receipt.paidAt, '2026-11-25T08:00:00.123Z');

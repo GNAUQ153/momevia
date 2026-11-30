@@ -38,7 +38,11 @@ test('create returns PENDING link without giving access before a verified webhoo
   const calls=[];
   const repo={
     async createPending(q){calls.push(q);return {id:'intent',orderId:'ord',code:'1000012345',provider:q.provider,amount:q.amount,status:'pending'};},
-    async setLink(id,link){ calls.push({id,link}); },
+    async forUser(orderId, userId) {
+      assert.equal(userId, buyer.sub);
+      return {id:'intent',orderId,code:'1000012345',provider:'momo',amount:25000,status:'pending'};
+    },
+    async setLink(id,link){ calls.push({id,link}); return true; },
   };
   const result=await fixture(repo).create(buyer,'template-1','momo');
   assert.equal(result.status,'pending');
@@ -165,7 +169,7 @@ test('cloud-nine: callback và đối soát cạnh tranh, ghi biên nhận lỗi
       intent = {id:'intent', orderId, amount:data.amount, code:event.code, provider:'momo', isTest:true, status:'pending'};
       return intent;
     },
-    async setLink() {},
+    async setLink() { return true; },
     async forUser(id, owner) { return id===orderId && owner===buyer.sub ? {...intent,status:paid?'paid':'pending'} : null; },
     settleVerified: settlement.settleVerified.bind(settlement),
   };

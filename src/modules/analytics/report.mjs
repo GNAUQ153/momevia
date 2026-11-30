@@ -7,11 +7,6 @@ const by = rows => new Map(rows.map(row => [row.subject, row]));
 const pair = row => row.subject + ':' + row.session;
 const actions = ['link_copied', 'share_opened', 'share_completed', 'image_downloaded'];
 
-function overallVisitToEdit(visits, edits, trials) {
-  const startedSessions = unique([...edits.values(), ...trials.values()], 'session');
-  return ratio(sizeWhere(visits, id => startedSessions.has(id)), visits.size);
-}
-
 export function reportWindow(from, to, now) {
   const end = to == null ? now : parseUtc(to);
   const start = from == null ? now - retention : parseUtc(from);
@@ -34,8 +29,11 @@ export function journeyReport(records, window) {
     const of = type => selected.filter(row => row.type === type);
     const visits = unique(of('visit'));
     const drafts = by(of('draft_created'));
-    const trials = by(of('trial_edited'));
-    const edits = by(of('edit_started'));
+    const trialRows = of('trial_edited');
+    const editRows = of('edit_started');
+    const trials = unique(trialRows);
+    const edits = unique(editRows);
+    const editingSessions = unique([...trialRows, ...editRows], 'session');
     const saved = unique(of('draft_saved'));
     const ready = unique(of('draft_completed'));
     const gifts = by(of('gift_published'));
@@ -62,8 +60,8 @@ export function journeyReport(records, window) {
       visits: visits.size, drafts: drafts.size, gifts: gifts.size, interactiveSessions: openedPairs.size,
       visitToEdit: kind
         ? { scope: 'overall_only', numerator: null, denominator: null, rate: null }
-        : overallVisitToEdit(visits, edits, trials),
-      trialToDraft: ratio(sizeWhere(new Set(trials.keys()), id => trialLinks.has(id)), trials.size),
+        : ratio(sizeWhere(visits, id => editingSessions.has(id)), visits.size),
+      trialToDraft: ratio(sizeWhere(trials, id => trialLinks.has(id)), trials.size),
       draftToEdit: ratio(editedDrafts.size, drafts.size),
       draftToSave: ratio(sizeWhere(draftKeys, id => saved.has(id)), drafts.size),
       draftToComplete: ratio(sizeWhere(draftKeys, id => ready.has(id)), drafts.size),

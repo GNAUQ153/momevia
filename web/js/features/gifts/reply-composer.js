@@ -1,7 +1,7 @@
-import { message, setText, t } from '../../core/i18n.js';
+import { message, onLocaleChange, setAttr, setText } from '../../core/i18n.js';
 import { mountReplyPages } from './reply-pages.js';
 
-export function mountReplyComposer(form, launcherHost, { signal, draft = {}, privacy = '' }) {
+export function mountReplyComposer(form, launcherHost, { signal, draft = {}, privacy }) {
   if (!form || form.hidden) return;
   const area = form.elements.namedItem('message');
   const name = form.elements.namedItem('name');
@@ -37,11 +37,17 @@ export function mountReplyComposer(form, launcherHost, { signal, draft = {}, pri
     const legacyPosition = form.id === 'reply-form' ? { left: scrollX, top: scrollY } : null;
     const dialog = document.createElement('dialog');
     dialog.className = 'reply-compose';
-    dialog.setAttribute('aria-label', t('gift.reply.compose'));
+    setAttr(dialog, 'aria-label', message('gift.reply.compose'));
     const header = document.createElement('header');
     const back = button('gift.event.backToCard');
     const description = document.createElement('p');
-    description.textContent = privacy;
+    if (privacy) {
+      description.id = 'reply-compose-privacy';
+      dialog.setAttribute('aria-describedby', description.id);
+      const showPrivacy = () => { description.textContent = privacy.textContent; };
+      showPrivacy();
+      active.addEventListener('abort', onLocaleChange(showPrivacy), { once: true });
+    }
     header.append(back, description);
     const nav = document.createElement('div');
     nav.className = 'reply-page-navigation';

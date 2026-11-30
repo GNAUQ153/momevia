@@ -1,4 +1,5 @@
 import { originalDefinition } from '../shared/canvas/originals-data.js';
+import { isPaidTemplatePrice, parseTemplatePrice } from '../shared/template-price.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { createCatalogActions } from './catalog-actions.js';
@@ -22,7 +23,6 @@ import { canTransitionPage, createPageTransition, sameDocument } from '../core/p
 import { icon } from "../ui/icons.js";
 import { normalizeCardTypeFilter } from '../shared/card-type.js';
 import { legalPages, legalPage } from "../pages/policies.js";
-import { submitReplyIntent } from "../features/gifts/reply-intent.js";
 import { supportTopics, topicForRequest, topicKey } from "../features/support/topics.js";
 import { withdrawalTopic } from "../shared/privacy-requests.js";
 import { state } from "../core/state.js";
@@ -53,6 +53,7 @@ import { createSystemViews } from "../pages/system.js";
 
 const floatingCta=mountFloatingCta();
 const main = document.getElementById("main");
+const legacyReplyActions = new WeakMap();
 const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
 mountSeasonTheme(document);
@@ -263,13 +264,20 @@ async function openCanvasCheckout(context) {
     `<div class="support-modal"><h2>${text("payment.checkout.license")}</h2><p role="status">${text("payment.checkout.methodsLoading")}</p></div>`,
   );
   try {
-    const { methods, demoPurchaseAvailable, repurchaseAvailable } = await api.get("/checkout/payments/methods");
-    if (generation !== renderGeneration || canvasCheckout !== context) return;
     const templateId = context.design.source.templateId;
+    const [{ methods, demoPurchaseAvailable, repurchaseAvailable, publicationCreditsQa }, { template }] = await Promise.all([
+      api.get("/checkout/payments/methods"), api.get(`/catalog/templates/${encodeURIComponent(templateId)}`),
+    ]);
+    if (generation !== renderGeneration || canvasCheckout !== context) return;
+    if (!isPaidTemplatePrice(template?.price)) {
+      openModal(`<div class="support-modal"><h2>${text('payment.checkout.license')}</h2><p>${text('errors.payment.priceRange')}</p></div>`);
+      return;
+    }
+    const creditTerms = publicationCreditsQa ? `<p>${text('payment.checkout.creditTerms')}</p>` : '';
     if (!methods.length) {
       openModal(
         demoPurchaseAvailable
-          ? `<div class="support-modal"><h2>${text("payment.checkout.demo")}</h2><p>${text("payment.checkout.demoHint")}</p><button class="btn btn--dark btn--wide" data-action="demo-buy" data-id="${e(templateId)}">${text("payment.checkout.demoButton")}</button></div>`
+          ? `<div class="support-modal"><h2>${text("payment.checkout.demo")}</h2><p>${text("payment.checkout.demoHint")}</p>${creditTerms}<button class="btn btn--dark btn--wide" data-action="demo-buy" data-id="${e(templateId)}">${text("payment.checkout.demoButton")}</button></div>`
           : `<div class="support-modal"><h2>${text("payment.checkout.noMethods")}</h2><p>${text("payment.checkout.noMethodsHint")}</p></div>`,
       );
       return;
@@ -277,11 +285,10 @@ async function openCanvasCheckout(context) {
     const previousOrderId = repurchaseAvailable
       ? (await api.get(`/checkout/payments/repurchase/${encodeURIComponent(templateId)}`)).previousOrderId : null;
     if (generation !== renderGeneration || canvasCheckout !== context) return;
-    const template = state.templates.find(item => item.id === templateId) || context.preflight.template;
     const title = template?.title ? templateValue(template, "title") : templateId;
-    const amount = { format: "currency", value: Number(context.preflight.template?.price || 0) };
+    const amount = { format: "currency", value: template.price };
     openModal(`<div class="support-modal"><h2>${previousOrderId ? text("payment.checkout.repurchase") : text("payment.checkout.purchase")}</h2><p>${text("payment.checkout.templatePrice", { title, amount })}</p>
-      <p>${previousOrderId ? text("payment.checkout.repurchaseHint") : text("payment.checkout.priceHint")}</p>
+      <p>${previousOrderId ? text("payment.checkout.repurchaseHint") : text("payment.checkout.priceHint")}</p>${creditTerms}
       ${methods.map((method) => `<button class="btn btn--outline btn--wide" data-action="start-payment" data-id="${e(templateId)}" data-method="${e(method.id)}"${previousOrderId ? ` data-previous-order-id="${e(previousOrderId)}"` : ""}>${paymentMethodText(method)}</button>`).join("")}</div>`);
   } catch (error) {
     if (generation !== renderGeneration || canvasCheckout !== context) return;
@@ -534,7 +541,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
     } else if (route === "g" && id) {
       const lifetime = new AbortController();
       const giftEndpoint = `/gifts/gifts/${encodeURIComponent(id)}`;
-      const invite = new URLSearchParams(location.search).get("invite");
+      const search = new URLSearchParams(location.search);
+      const invite = search.get("invite");
       let query = invite ? `?invite=${encodeURIComponent(invite)}` : "";
       let repliesEndpoint;
       routeController = { dispose: () => lifetime.abort() };
@@ -542,25 +550,43 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (error.status !== 410 || lifetime.signal.aborted || generation !== renderGeneration) return;
         showClosedGift(error);
       };
-      const initialReceipt = new URLSearchParams(location.search).get('r');
-      if (initialReceipt) query += `${query ? '&' : '?'}r=${encodeURIComponent(initialReceipt)}`;
+      const hasInitialReceipt = search.has('r');
+      const initialReceipt = search.get('r');
+      const receiptQuery = token => {
+        const params = new URLSearchParams(query);
+        params.set('r', token);
+        return '?' + params;
+      };
+      if (hasInitialReceipt) query = receiptQuery(initialReceipt);
       let { gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal });
-      let gateTools;
+      const { createRecipientReplies, readSelfReplyContext } = await import('../features/gifts/recipient-replies.js');
+      if (lifetime.signal.aborted || generation !== renderGeneration) return;
+      let gateTools, selfReceipt;
       if (gift.recipientMode === 'self') {
         gateTools = await import('../features/gifts/recipient-gate.js');
-        let receipt = initialReceipt || gateTools.recipientSession(id);
+        let receipt = hasInitialReceipt ? initialReceipt : gateTools.recipientSession(id);
         if (gift.nameRequired && receipt) {
-          try { ({ gift } = await api.get(giftEndpoint + query + `${query ? '&' : '?'}r=${encodeURIComponent(receipt)}`, { signal: lifetime.signal })); }
+          try { ({ gift } = await api.get(giftEndpoint + receiptQuery(receipt), { signal: lifetime.signal })); }
           catch (error) { if (error.status !== 403) throw error; receipt = ''; }
         }
         if (gift.nameRequired) {
-          receipt = await gateTools.openRecipientGate(main, { slug: id, endpoint: `${giftEndpoint}/recipient${query}`, api, signal: lifetime.signal });
-          query += `${query ? '&' : '?'}r=${encodeURIComponent(receipt)}`;
+          const saved = !hasInitialReceipt && !receipt ? readSelfReplyContext(id) : null;
+          const gate = new AbortController();
+          const gateSignal = AbortSignal.any([lifetime.signal, gate.signal]);
+          const priorAuthor = saved && createRecipientReplies({ api, endpoint: giftEndpoint, query: receiptQuery(saved.receiptToken),
+            slug: id, giftId: saved.giftId, receiptId: saved.receiptId, onClosed: closed }).author;
+          receipt = await gateTools.openRecipientGate(main, { slug: id, endpoint: `${giftEndpoint}/recipient${query}`, api,
+            signal: gateSignal, mountOwn: priorAuthor ? host => priorAuthor.mount(host, { signal: gateSignal }) : undefined });
+          gate.abort();
+          query = receiptQuery(receipt);
           ({ gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal }));
-        } else if (receipt && !initialReceipt) query += `${query ? '&' : '?'}r=${encodeURIComponent(receipt)}`;
+        } else if (receipt && !hasInitialReceipt) query = receiptQuery(receipt);
+        selfReceipt = receipt;
       }
       repliesEndpoint = `${giftEndpoint}/replies${query}`;
       if (generation !== renderGeneration) return;
+      const recipientReplies = createRecipientReplies({ api, endpoint: giftEndpoint, query, slug: id, giftId: gift.id,
+        receiptId: gift.receiptId, selfReceipt, onClosed: closed });
       let checking = false;
       const recheck = async () => {
         if (checking || document.visibilityState !== "visible" || lifetime.signal.aborted) return;
@@ -635,14 +661,10 @@ async function render({ transition = false, resetScroll = false } = {}) {
               `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
             replyAdapter: {
               ...gift.replyPermissions, cardName: gift.recipientName,
+              author: recipientReplies.author, onEdit: recipientReplies.onEdit,
               attendance: gift.rsvp ? { ...gift.rsvp, eventAt: gift.invitation?.eventAt, timeZone: gift.invitation?.timeZone, onClosed: closed,
                 submit: async body => (await api.post(`${giftEndpoint}/rsvp${query}`, body, { signal: lifetime.signal })).rsvp } : null,
-              send: gift.replyPermissions.canSend ? async (reply) =>
-                submitReplyIntent(`${id}:${gift.receiptId || 'manual'}`, reply, async body => (
-                  await api.post(repliesEndpoint, body, {
-                    signal: lifetime.signal,
-                  }).catch(error => { closed(error); throw error; })
-                ).reply) : null,
+              send: gift.replyPermissions.canSend ? async reply => (await recipientReplies.send(reply, lifetime.signal)).reply : null,
               list: gift.replyPermissions.canRead ? async () =>
                 (
                   await api.get(repliesEndpoint, {
@@ -685,24 +707,37 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (christmasGift) christmas.mountChristmasGift(main.querySelector("#recipient-card"), { signal: lifetime.signal, legacy: true });
         const replyForm = main.querySelector("#reply-form");
         const replyList = main.querySelector("#reply-list");
+        let replyLoad = 0;
+        async function refreshReplies() {
+          if (!replyList) return;
+          const current = ++replyLoad;
+          try {
+            const { replies } = await api.get(repliesEndpoint, { signal: lifetime.signal });
+            if (current === replyLoad) updateLegacyReplies(replyList, replies);
+          } catch (error) {
+            closed(error);
+            if (current === replyLoad && replyList.isConnected && !replyList.dataset.loaded)
+              setText(replyList, message('gift.legacy.loadRepliesError'));
+          }
+        }
         if (replyForm) {
-          replyForm.dataset.endpoint = repliesEndpoint;
-          replyForm.dataset.replyScope = `${id}:${gift.receiptId || 'manual'}`;
+          legacyReplyActions.set(replyForm, { send: input => recipientReplies.send(input, lifetime.signal), refreshReplies });
+          const actions = document.createElement('div');
+          actions.className = 'recipient-reply-actions';
+          replyForm.after(actions);
           const { mountReplyComposer } = await import('../features/gifts/reply-composer.js');
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
-          mountReplyComposer(replyForm, replyForm.parentElement, {
-            signal: lifetime.signal, privacy: replyForm.parentElement.querySelector('.reply-heading p')?.textContent,
+          mountReplyComposer(replyForm, actions, {
+            signal: lifetime.signal, privacy: replyForm.parentElement.querySelector('.reply-heading p'),
           });
+          recipientReplies.author.mount(actions, { signal: lifetime.signal });
+        } else if (recipientReplies.author.hasProof()) {
+          recipientReplies.author.mount(main.querySelector('.recipient-opened'), { signal: lifetime.signal });
         }
-        if (replyList) api.get(repliesEndpoint, { signal: lifetime.signal })
-          .then(({ replies }) => {
-            if (!replyList.dataset.loaded) updateLegacyReplies(replyList, replies);
-          })
-          .catch(error => {
-            closed(error);
-            if (replyList.isConnected && !replyList.dataset.loaded)
-              setText(replyList, message('gift.legacy.loadRepliesError'));
-          });
+        if (replyList) {
+          recipientReplies.onEdit(() => void refreshReplies(), lifetime.signal);
+          void refreshReplies();
+        }
       }
       if (gift.recipientMode === 'self') gateTools.addChangeRecipient(main, id, () => void render());
     } else if (route === "payment-result" && id) {
@@ -718,7 +753,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
           contexts = [],
           contextError = null,
           resumeContext = null;
-        if (payment.status === "paid") {
+        const hasOriginalReceipt = ['paid', 'refunded', 'refund_review'].includes(payment.status);
+        if (hasOriginalReceipt) {
           try {
             receipt = (
               await api.get(
@@ -743,7 +779,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         }
         let refundRequest = null;
         let refundAvailable = false;
-        if (payment.status === 'paid') {
+        if (hasOriginalReceipt) {
           try {
             const response = await api.get(`/checkout/payments/orders/${encodeURIComponent(id)}/refund-request`);
             refundRequest = response.request;
@@ -1279,13 +1315,14 @@ document.addEventListener("submit", async (event) => {
       "support-form",
       "recovery-request-form",
       "recovery-confirm-form",
-    ].includes(form.id)
+    ].includes(form.id) && !form.hasAttribute('data-legacy-price')
   )
     return;
   event.preventDefault();
   const authEntry = form.id === "register-form" || form.id === "email-login-form";
   if ((authEntry || form.id === "support-form") && form.getAttribute("aria-busy") === "true") return;
   const submit = form.querySelector("[type=submit]");
+  if (form.id === 'reply-form' && submit?.disabled) return;
   const inlineError = form.querySelector(".auth-inline-error");
   if (inlineError) {
     inlineError.hidden = true;
@@ -1298,7 +1335,19 @@ document.addEventListener("submit", async (event) => {
   else if (form.id === "support-form") form.setAttribute("aria-busy", "true");
   try {
     const data = Object.fromEntries(new FormData(form));
-    if (form.id === 'refund-request-form') {
+    if (form.hasAttribute('data-legacy-price')) {
+      const price = parseTemplatePrice(data.price);
+      if (price === null) {
+        setText(inlineError, message('errors.catalog.templatePrice'));
+        inlineError.hidden = false;
+        return;
+      }
+      await api.post(`/catalog/creator/templates/${encodeURIComponent(form.dataset.legacyPrice)}/price`, { price });
+      if (!form.isConnected) return;
+      await loadTemplates();
+      await render();
+      toast(message('creator.legacyPrice.saved'));
+    } else if (form.id === 'refund-request-form') {
       await api.post(`/checkout/payments/orders/${encodeURIComponent(form.dataset.orderId)}/refund-request`, {
         reasonCode: data.reasonCode,
         detail: String(data.detail || '').trim(),
@@ -1373,16 +1422,13 @@ document.addEventListener("submit", async (event) => {
         <p class="support-note">${text('support.success.note')}</p>
       </div>`);
     } else if (form.id === "reply-form") {
-      try {
-        await submitReplyIntent(form.dataset.replyScope || form.dataset.slug, data, body => api.post(form.dataset.endpoint, body));
-        const list = form.isConnected ? main.querySelector("#reply-list") : null;
-        if (list) updateLegacyReplies(list, (await api.get(form.dataset.endpoint)).replies);
-      } catch (error) {
-        if (error.status === 410 && form.isConnected) await render();
-        throw error;
-      }
-      toast(message("gift.legacy.replySent"));
+      const reply = legacyReplyActions.get(form);
+      if (!reply) return;
+      await reply.send(data);
+      if (!form.isConnected) return;
+      toast(message('gift.legacy.replySent'));
       form.querySelector("textarea").value = "";
+      void reply.refreshReplies();
     } else if (form.id === "creator-template-form") {
       const mutation = form.dataset.mutation || (form.dataset.mutation = crypto.randomUUID());
       const result = await api.post("/catalog/creator/workspaces", { ...data, mutationId: mutation });

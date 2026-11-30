@@ -2,7 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { once } from 'node:events';
-import { Router, parseJson } from '../../src/shared/http.mjs';
+import { Router, parseJson, sendError } from '../../src/shared/http.mjs';
+
+test('Server error logs retain the numeric diagnostic without request values or SQL', t => {
+  const log = t.mock.method(console, 'error', () => {});
+  const marker = 'private-fixture-marker';
+  const res = { writeHead(status) { assert.equal(status, 500); }, end(body) { assert.ok(!body.includes(marker)); } };
+  const failure = Object.assign(new Error(marker), { sql: marker, code: marker, errno: 1062 });
+  sendError(res, failure);
+  sendError(res, new Error(marker));
+  const logged = log.mock.calls.map(call => call.arguments.map(String).join(' '));
+  assert.equal(logged.length, 2);
+  assert.ok(logged.every(line => !line.includes(marker)), 'A request value appeared in the error log');
+  assert.match(logged[0], /1062/);
+});
 
 test('JSON parser giới hạn bytes và chỉ chấp nhận object', async () => {
   const body=(text,headers={})=>Object.assign(Readable.from([Buffer.from(text)]),{headers:{'content-type':'application/json',...headers}});

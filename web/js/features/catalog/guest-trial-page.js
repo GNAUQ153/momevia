@@ -94,10 +94,12 @@ export function mountGuestTrialPage(host, { templateId, user, api, navigate }) {
     const fields = node('div', { class: 'template-trial-fields' });
     function draw() {
       if (signal.aborted) return;
-      player?.dispose();
       const view = structuredClone(document);
       for (const [key, value] of Object.entries(trial.bindings)) view.bindings[key].value = value;
-      player = mountPlayer(preview, { document: view, mode: 'preview', assetUrl: id => eventMediaUrl(id) || null });
+      if (player) player.updatePreviewCopy(view);
+      else player = mountPlayer(preview, {
+        document: view, templateId: trial.source.templateId, mode: 'preview', assetUrl: id => eventMediaUrl(id) || null,
+      });
     }
     for (const [key, limit] of Object.entries(guestTrialLimits)) {
       const input = node(key === 'message' ? 'textarea' : 'input', { maxlength: limit, 'data-trial-binding': key, value: trial.bindings[key] });
@@ -158,7 +160,8 @@ export function mountGuestTrialPage(host, { templateId, user, api, navigate }) {
     } catch (error) {
       if (signal.aborted) return;
       status.textContent = error.message;
-      body.replaceChildren(button('common.actions.retry', () => load(id)));
+      body.replaceChildren(button('common.actions.retry', () => load(id)),
+        node('a', { href: '/explore', 'data-link': '' }, message('shell.pages.catalog')));
       if (trial) {
         const text = node('div', { class: 'template-trial-fields' });
         for (const [key, value] of Object.entries(trial.bindings))

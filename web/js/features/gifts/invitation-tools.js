@@ -1,4 +1,5 @@
 import { currentLocale, message, setText, t } from '../../core/i18n.js';
+import { mountInvitationStep } from './invitation-step.js';
 
 export function eventMapUrl(venue) {
   const url = new URL('https://www.google.com/maps/search/');
@@ -21,14 +22,15 @@ export function eventRemaining(eventAt, now = Date.now()) {
   return [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
 }
 
-export function mountInvitationTools(root, invitation, { title, uid, version, signal }) {
+export function mountInvitationTools(root, invitation, { title, uid, version, snapshot, signal }) {
   if (!root || signal.aborted || !Number.isFinite(Date.parse(invitation.eventAt)) || !invitation.venue) return;
   const element = (tag, key) => {
     const item = document.createElement(tag);
     if (key) setText(item, message(key));
     return item;
   };
-  root.className = 'gift-event-tools';
+  const panel = element('section');
+  panel.className = 'gift-event-tools';
   const heading = element('h2', 'originals.eventDetails');
   const date = element('p');
   date.textContent = new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'long', timeStyle: 'short', timeZone: invitation.timeZone }).format(new Date(invitation.eventAt));
@@ -59,5 +61,7 @@ export function mountInvitationTools(root, invitation, { title, uid, version, si
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, { signal });
-  root.replaceChildren(heading, date, venue, countdown, maps, save);
+  panel.append(heading, date, venue, countdown, maps, save);
+  root.replaceChildren(panel);
+  return mountInvitationStep(root, panel, { snapshot, version, venue, signal });
 }

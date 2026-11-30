@@ -3,6 +3,7 @@ import {dimensionalObject} from '../../shared/canvas/object-construction.js';
 import { reflowSceneNodes,growReadingSurfaces } from './reflow.js';
 import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
+import { mountSceneReading } from '../gifts/scene-reading.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
 import { isPaperTransition, sceneDirection } from './scene-transition.js';
@@ -415,6 +416,8 @@ export function mountPlayer(
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
     }
     const actions = nodes.filter(({ node }) => node.matches('button.gift-runtime-control'));
+    const syncReading = recipientPage && (!invitation || scene.id === document.entrySceneId)
+      ? mountSceneReading(root, nodes, document, scene, signal) : null;
     const single = recipientPage && !hasFooter && actions.length === 1 ? actions[0] : null;
     const dockable = single && (single.model.type === 'button' && !single.model.props.preset ||
       single.node.querySelector(':scope > .gift-control-illustration:first-child + .gift-runtime-control-label:last-child'));
@@ -514,6 +517,7 @@ export function mountPlayer(
         const fit=bodyFit({width:stage.clientWidth,height:frame.bodyHeight,contentHeight:height});
         const place = zoom => {
           bodyCanvas.style.zoom=String(zoom);
+          if (gardenFrame) bodyCanvas.style.setProperty('--garden-touch-min', `${Math.ceil(44 / zoom)}px`);
           const left = screenFit ? (stage.clientWidth - (stage.clientWidth - 2 * inset) * zoom) / 2 : fit.left;
           bodyCanvas.style.left=`${left/zoom}px`;
         };
@@ -553,7 +557,7 @@ export function mountPlayer(
       }
       const { actualEnd } = reflowSceneNodes(bodyNodes, scale, bodyCanvas.getBoundingClientRect().top);
       finishBody(actualEnd);
-      }finally{layingOut=false;}
+      }finally{layingOut=false;if (!signal.aborted) syncReading?.();}
     };
     const textLimit = screenFit ? (globalThis.innerHeight <= 510 ? 140 : 220) : undefined;
     prose=pageChunks(nodes,textLimit);

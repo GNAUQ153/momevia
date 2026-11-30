@@ -604,6 +604,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
         const hideToolsOnCover = gift.documentSnapshot.scenes.length > 1;
         const toolsHost = hasInvitation ? `<div data-event-tools${hideToolsOnCover ? ' hidden' : ''}></div>` : '';
+        let invitationStep;
         main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${toolsHost}${gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot) ? '<div data-rsvp-host></div>' : ''}</div></section>`;
         const player = mountPlayer(
           document.getElementById("canvas-public-player"),
@@ -621,6 +622,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
                 const host = main.querySelector('[data-rsvp-host]');
                 if (host) host.hidden = sceneId !== 'scene-reply';
               }
+              invitationStep?.setScene(sceneId);
               if (openMeRecipient) {
                 const dedication = main.querySelector('.recipient-dedication');
                 if (dedication) {
@@ -672,7 +674,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (hasInvitation) {
           const { mountInvitationTools } = await import('../features/gifts/invitation-tools.js');
           if (generation !== renderGeneration || lifetime.signal.aborted) return;
-          mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, { title: gift.title, uid: gift.id, version: gift.eventVersion || 0, signal: lifetime.signal });
+          invitationStep = mountInvitationTools(main.querySelector('[data-event-tools]'), gift.invitation, {
+            title: gift.title, uid: gift.id, version: gift.eventVersion || 0, snapshot: gift.documentSnapshot, signal: lifetime.signal,
+          });
         }
         if (gift.rsvp && !hasCanvasAttendance(gift.documentSnapshot)) {
           const { mountRsvp } = await import('../features/gifts/rsvp.js');
@@ -684,6 +688,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
             signal: lifetime.signal, onClosed: closed,
           });
         }
+        invitationStep?.setScene(player.sceneId);
       } else {
         await loadGiftViews();if(generation!==renderGeneration)return;
         main.innerHTML = giftPage(gift);

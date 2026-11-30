@@ -34,6 +34,10 @@ body.is-playing-gift .recipient-section.recipient-section--garden {
 .gift-garden-underlay {
   background-image: radial-gradient(ellipse at 100% 0, #e9c9c64d, transparent 55%), radial-gradient(ellipse at 0 60%, #dfe5d366, transparent 60%);
 }
+.recipient-shell[data-mobile-invitation] .gift-garden-gate {
+  min-width: var(--garden-touch-min, 44px);
+  min-height: var(--garden-touch-min, 44px) !important;
+}
 .gift-runtime-garden .gift-runtime-control:not(.gift-garden-gate) {
   border-radius: var(--layout-radius-control);
   font-weight: 600;

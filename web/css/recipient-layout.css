@@ -119,3 +119,160 @@ body.is-playing-gift .recipient-shell > * {
     border-radius: var(--layout-radius-card);
   }
 }
+
+/* Short public invitations keep their artwork and open event details in a separate step. */
+.recipient-event-actions:not([hidden]), .recipient-event-navigation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recipient-event-actions:not([hidden]) {
+  padding-block: 4px;
+}
+.recipient-event-actions button, .recipient-event-navigation button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.recipient-shell[data-mobile-invitation]:has(> [data-event-tools]:not([hidden])) [data-event-equivalent]:not(.recipient-step-surface) {
+  display: none;
+}
+.recipient-event-step {
+  box-sizing: border-box;
+  width: min(42rem, calc(100% - 16px));
+  max-width: none;
+  max-height: calc(var(--recipient-viewport-height, 100dvh) - 16px);
+  margin: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper, white);
+  color: var(--ink);
+}
+.recipient-event-step::backdrop {
+  background: rgb(33 26 35 / 55%);
+}
+.recipient-event-step:has(.recipient-step-form) {
+  padding-block: 6px;
+}
+.recipient-event-step[open]:not(:has(.recipient-step-surface)) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.recipient-event-step .gift-event-tools {
+  grid-column: 1 / -1;
+}
+.recipient-event-navigation {
+  justify-content: space-between;
+}
+.recipient-event-correction {
+  margin: 6px 0;
+  text-align: center;
+  font-size: .875rem;
+}
+.recipient-event-step .gift-event-tools {
+  max-width: none;
+  margin: 4px 0 0;
+  padding: 6px 10px;
+}
+.recipient-event-step .gift-event-tools :is(h2, p) {
+  margin: 3px 0;
+  line-height: 1.25;
+}
+.recipient-event-venue [hidden] {
+  display: none;
+}
+.recipient-event-venue[data-paged] {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+}
+.recipient-event-venue[data-paged] button {
+  margin: 0;
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+.recipient-scene-reading p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 1rem/1.45 var(--font-body);
+}
+.recipient-event-step .recipient-step-surface {
+  position: static !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 4px 0 0;
+  padding: 0;
+  transform: none !important;
+}
+.recipient-event-step .gift-runtime-scratch-progress .gift-scratch-area {
+  height: clamp(80px, 27dvh, 160px);
+  min-height: 80px;
+}
+.recipient-event-step .gift-runtime-scratch-progress button {
+  min-height: 48px;
+  min-width: 48px;
+  font-size: 1rem;
+}
+.recipient-event-step .gift-tactile-scratch:not([data-scratch-open=true]) > .gift-tactile-pager {
+  display: none;
+}
+.recipient-event-step .garden-rsvp-panel {
+  padding: 8px;
+}
+.recipient-event-step .garden-rsvp-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.recipient-event-step .garden-rsvp-header :is(h2, p) {
+  margin: 0;
+}
+.recipient-event-step .garden-rsvp-date:not([hidden]) {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.recipient-event-step .garden-rsvp-state {
+  margin: 4px 0;
+}
+.recipient-event-step .garden-rsvp-feedback:empty {
+  display: none;
+}
+.recipient-event-step .garden-party-size {
+  width: 44px;
+}
+.recipient-event-step .garden-rsvp-art,
+.recipient-event-step[data-rsvp-part="guests"] :is(.garden-rsvp-note, .garden-rsvp-actions, .garden-rsvp-footer),
+.recipient-event-step[data-rsvp-part="answer"] :is(.garden-rsvp-header, .garden-rsvp-name, .garden-rsvp-party) {
+  display: none;
+}
+.recipient-event-step .garden-rsvp-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+.recipient-event-step .garden-rsvp-form :is(.garden-rsvp-feedback, .garden-rsvp-actions, .garden-rsvp-note) {
+  grid-column: 1 / -1;
+}
+.recipient-event-step .garden-rsvp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recipient-event-step .garden-rsvp-choice {
+  flex: 1;
+  min-height: 44px;
+}
+.recipient-event-step .garden-rsvp-panel :is(input, textarea) {
+  min-height: 44px;
+}
+.recipient-event-step .garden-rsvp-panel textarea {
+  height: 52px;
+}

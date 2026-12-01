@@ -15,7 +15,7 @@ export function canFabricEdit(element, policy = null) {
 
 // Ô ảnh tùy chọn chưa có asset khác với ảnh đã tải nhưng bị lỗi.
 export function isOptionalEmptyPhoto(element) {
-  return element?.type === 'image' && element.props?.optional === true && element.props.assetId === null;
+  return element?.type === 'image' && element.props?.optional === true && element.props.assetId === null && !element.props.sourceArtwork;
 }
 
 export function displayText(element, document) {

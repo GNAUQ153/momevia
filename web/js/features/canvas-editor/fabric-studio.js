@@ -8,6 +8,7 @@ import { mountFabricQuickbar } from './fabric-quickbar.js';
 import { mountFabricProperties } from './fabric-properties.js';
 import {mountFabricShortcuts} from './fabric-shortcuts.js';
 import { masks, vectorParts } from '../../shared/canvas/artwork.js';
+import { stationeryArtworkUrl } from '../../shared/canvas/stationery-artwork.js';
 import { eventMediaUrl } from '../../shared/canvas/event-media.js';
 import { PAPER_GRAIN_URL } from '../../shared/canvas/paper-grain.js';
 import {usesMotions} from '../../shared/canvas/motion-stack.js';
@@ -133,9 +134,10 @@ async function makeFabricObject(fabric, model, assetUrl, signal) {
     });
     // Fabric tự đo chiều cao text; lưu chiều cao DOM theo schema gốc ở bước apply.
     object.momeviaBaseHeight = options.height;
-  } else if (model.type === 'image' && props.assetId) {
-    const url = assetUrl(props.assetId);
-    if (typeof url === 'string' && (/^\/api\/designs\/designs\/[\w-]+\/assets\/[\w-]+$/.test(url) || url === eventMediaUrl(props.assetId))) {
+  } else if (model.type === 'image' && (props.assetId || props.sourceArtwork)) {
+    const builtin = stationeryArtworkUrl(props.sourceArtwork);
+    const url = props.assetId ? assetUrl(props.assetId) : builtin;
+    if (typeof url === 'string' && (/^\/api\/designs\/designs\/[\w-]+\/assets\/[\w-]+$/.test(url) || url === eventMediaUrl(props.assetId) || url === builtin)) {
       try {
         object = await fabric.FabricImage.fromURL(url, { crossOrigin: 'anonymous', signal });
         if (signal.aborted) { object.dispose(); return; }
@@ -155,7 +157,23 @@ async function makeFabricObject(fabric, model, assetUrl, signal) {
           const context=buffer.getContext('2d');context.scale(pixelRatio,pixelRatio);
           for(const slice of paperSlices(sourceWidth,sourceHeight,options.width,frameHeight))context.drawImage(object.getElement(),slice.sx,slice.sy,slice.sw,slice.sh,slice.x,slice.y,slice.width,slice.height);
           object.dispose();object=new fabric.FabricImage(buffer,{...frameOptions,width:buffer.width,height:buffer.height,scaleX:options.width/buffer.width,scaleY:frameHeight/buffer.height});
-        }else if(props.fit==='contain'){
+        } else if (props.sourceMask || props.photoZoom) {
+          const buffer = document.createElement('canvas');
+          buffer.width = Math.max(1, Math.round(options.width * 2));
+          buffer.height = Math.max(1, Math.round(frameHeight * 2));
+          const context = buffer.getContext('2d');
+          const scale = (props.fit === 'contain' ? Math.min : Math.max)(buffer.width / sourceWidth, buffer.height / sourceHeight) * (props.photoZoom || 1);
+          const w = sourceWidth * scale, h = sourceHeight * scale;
+          context.drawImage(object.getElement(), (buffer.width - w) * (props.focalPoint?.x ?? .5), (buffer.height - h) * (props.focalPoint?.y ?? .5), w, h);
+          if (props.sourceMask) {
+            const mask = await fabric.FabricImage.fromURL(stationeryArtworkUrl(props.sourceMask), { signal });
+            context.globalCompositeOperation = 'destination-in';
+            context.drawImage(mask.getElement(), 0, 0, buffer.width, buffer.height);
+            mask.dispose();
+          }
+          object.dispose();
+          object = new fabric.FabricImage(buffer, { ...frameOptions, width: buffer.width, height: buffer.height, scaleX: options.width / buffer.width, scaleY: frameHeight / buffer.height });
+        } else if(props.fit==='contain'){
           const pixelScale=Math.max(1,Math.min(2,Math.max(sourceWidth/options.width,sourceHeight/options.height))),canvas=document.createElement('canvas');
           canvas.width=Math.max(1,Math.round(options.width*pixelScale));canvas.height=Math.max(1,Math.round(frameHeight*pixelScale));
           const context=canvas.getContext('2d'),scale=Math.min(canvas.width/sourceWidth,canvas.height/sourceHeight),w=sourceWidth*scale,h=sourceHeight*scale;

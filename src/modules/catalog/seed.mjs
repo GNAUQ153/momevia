@@ -1,3 +1,4 @@
+import { STATIONERY_TEMPLATES, isStationeryTemplate } from '../../../web/js/shared/canvas/original-seven-meta.js';
 import { DRIVE_TEMPLATE_META } from '../../../web/js/shared/canvas/drive-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
 import { ORIGINALS, ORIGINAL_IDS, originalSceneCount } from '../../../web/js/shared/canvas/originals-data.js';
@@ -43,6 +44,11 @@ export const templates = [
   // Garden Tea pilot: free in local fixtures; no running Catalog is modified by source edits.
   { id: 'garden-tea', title: canonicalText('templates.garden-tea.title'), subtitle: canonicalText('templates.garden-tea.subtitle'), theme: 'sage', style: canonicalText('templates.meta.style.nature'), category: canonicalText('templates.garden-tea.category'), cardType: 'invitation', price: 0, scenes: 9, effect: canonicalText('templates.garden-tea.effect'), creator: 'Momevia Originals' },
   ...DRIVE_TEMPLATE_META.map(({id,theme,scenes,category})=>({id,title:canonicalText('templates.'+id+'.title'),subtitle:canonicalText('templates.'+id+'.subtitle'),theme,scenes,category:canonicalText(category==='graduation'?'templates.meta.category.graduation':'templates.'+id+'.category'),style:canonicalText('templates.meta.style.elegant'),price:0,cardType:'invitation',effect:canonicalText('templates.'+id+'.effect'),creator:'Momevia Originals'})),
+  ...Object.entries(STATIONERY_TEMPLATES).map(([id, meta]) => ({
+    id, title: meta.title, subtitle: canonicalText('templates.' + id + '.subtitle'), theme: meta.theme,
+    category: canonicalText('templates.meta.category.' + meta.category), style: canonicalText('templates.meta.style.' + meta.style),
+    scenes: 8, cardType: meta.cardType, price: 0, creator: 'Momevia Originals', effect: canonicalText('templates.meta.effect.openLetter'),
+  })),
   ...Object.entries(CORRESPONDENCE_TEMPLATES).map(([id, meta]) => ({
     id, theme: meta.theme, scenes: meta.scenes, cardType: meta.cardType,
     title: canonicalText(`templates.${id}.title`),
@@ -60,4 +66,4 @@ export const templates = [
   createdAt: '2026-11-01T00:00:00.000Z',
 }));
 // Chỉ chèn mẫu hệ thống chưa tồn tại; không cập nhật đè giá, trạng thái hay snapshot cũ.
-export const addedSystemTemplates = templates.filter(template => Object.hasOwn(CORRESPONDENCE_TEMPLATES, template.id) || ORIGINAL_IDS.includes(template.id) || [...DRIVE_TEMPLATE_META.map(t=>t.id),'garden-tea','loi-moi-ben-hien','cuon-phim-ngay-ay','ban-do-ngay-ra-truong','mot-ky-niem', 'hai-phong-bi', 'to-doan-cau-se-chon'].includes(template.id) || template.isSeasonal || ['birthday-radiance', 'thank-you-bloom', 'proud-of-you', 'faraway-hug', 'gentle-apology', 'calm-light'].includes(template.id));
+export const addedSystemTemplates = templates.filter(template => isStationeryTemplate(template.id) || Object.hasOwn(CORRESPONDENCE_TEMPLATES, template.id) || ORIGINAL_IDS.includes(template.id) || [...DRIVE_TEMPLATE_META.map(t=>t.id),'garden-tea','loi-moi-ben-hien','cuon-phim-ngay-ay','ban-do-ngay-ra-truong','mot-ky-niem', 'hai-phong-bi', 'to-doan-cau-se-chon'].includes(template.id) || template.isSeasonal || ['birthday-radiance', 'thank-you-bloom', 'proud-of-you', 'faraway-hug', 'gentle-apology', 'calm-light'].includes(template.id));

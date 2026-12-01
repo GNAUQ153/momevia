@@ -19,7 +19,7 @@ export function createInvitationFields(doc, fallback) {
       input(message('invitation.date'), 'invitation.date', event?.eventAt ? localEventTime(event.eventAt, zone) : '', { type: 'datetime-local' }),
       select(message('invitation.zone'), 'invitation.zone', zone, zones.map(z => [z, z])),
       input(message('invitation.venue'), 'invitation.venue', invitationVenue(slots.venue), { maxlength: INVITATION_VENUE_LIMIT }),
-      node('p', { class: 'editor-help' }, message('invitation.publishHint')),
+      node('p', { class: 'editor-help' }, message(fallback?.optionalDetails ? 'stationery.optionalEventHint' : 'invitation.publishHint')),
     ),
   );
 }

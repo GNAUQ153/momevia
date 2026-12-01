@@ -19,6 +19,12 @@ import { masks, vectorParts } from "../../shared/canvas/artwork.js";
 import { renderInteraction } from "./interactions.js";
 import { applySurface, finishTypewriter, playReaction } from "./effects.js";
 import { EVENT_MEDIA, eventMediaUrl, EVENT_ARTWORK_LABEL, ORIGINAL_ARTWORK_LABEL, REALISTIC_ARTWORK_LABEL, NATURAL_ARTWORK_LABEL } from '../../shared/canvas/event-media.js';
+import { publicInvitation } from '../../shared/canvas/invitation.js';
+import { studioAtmosphere } from '../../shared/canvas/studio-envelope-atmosphere.js';
+import { renderStudioMediaArt } from './studio-envelope-media-art.js';
+import { stationeryArtworkUrl } from '../../shared/canvas/stationery-artwork.js';
+import { STATIONERY_ENVELOPE } from '../../shared/canvas/stationery-envelope.js';
+import { decorateStationeryEnvelope, playStationeryEnvelope } from './stationery-envelope.js';
 import { mountRuntimeImage } from './image-state.js';
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -157,6 +163,25 @@ export function textFont(token) {
     token === "serif" ? "var(--canvas-font-serif)" : "var(--canvas-font-body)";
 }
 
+export function fitCanvasText(node, height, minimum = 12) {
+  const previous = node.style.height, previousMin = node.style.minHeight;
+  node.style.height = 'auto';
+  node.style.minHeight = '0';
+  const font = Math.floor(parseFloat(getComputedStyle(node).fontSize));
+  if (node.scrollHeight > height && font > minimum) {
+    let lower = minimum, upper = font - 1;
+    while (lower < upper) {
+      const next = Math.ceil((lower + upper) / 2);
+      node.style.fontSize = next + 'px';
+      if (node.scrollHeight <= height + 1) lower = next;
+      else upper = next - 1;
+    }
+    node.style.fontSize = lower + 'px';
+  }
+  node.style.height = previous;
+  node.style.minHeight = previousMin;
+}
+
 export function applyFocalPoint(img, focalPoint) {
   img.style.objectPosition = `${(focalPoint?.x ?? 0.5) * 100}% ${(focalPoint?.y ?? 0.5) * 100}%`;
 }
@@ -214,6 +239,52 @@ export function applyStationerySurface(node, scale=1) {
   node.style.borderImageRepeat='stretch';
 }
 
+function renderStationeryItem(node, model, { document, assetUrl, signal, invitation }) {
+  const item = model.props.stationeryItem;
+  node.classList.add('gift-stationery-item', 'gift-stationery-item--' + item);
+  node.querySelector('.gift-runtime-control-label')?.classList.add('gift-stationery-item-label');
+  const object = element('span', 'gift-stationery-item-object');
+  object.setAttribute('aria-hidden', 'true');
+  const scene = document.scenes.find(row => row.id === model.actions?.[0]?.targetSceneId);
+  const source = document.scenes.find(row => row.elementIds.includes(model.id));
+  const profile = studioAtmosphere(source?.background.studioAtmosphere);
+  if (item === 'card' && scene) {
+    const art = scenePresentation(document, scene, invitation || document.invitation ? 'invitation' : 'greeting');
+    const paper = art.elements.find(e => e.type === 'shape');
+    if (paper) {
+      const frame = paper.layout;
+      for (const layer of art.elements.filter(e => ['image', 'shape', 'text', 'sticker', 'line'].includes(e.type))) {
+        const visual = renderElement(layer, { document, assetUrl, signal, mode: 'thumbnail' });
+        const box = layer.layout;
+        visual.removeAttribute('data-runtime-element');
+        Object.assign(visual.style, {
+          position: 'absolute', left: ((box.x - frame.x) / frame.width * 100) + '%',
+          top: ((box.y - frame.y) / frame.height * 100) + '%', width: (box.width / frame.width * 100) + '%',
+          height: (box.height / frame.height * 100) + '%', minHeight: '0', zIndex: String(scene.elementIds.indexOf(layer.id)),
+          transform: 'rotate(' + box.rotation + 'deg)',
+        });
+        if (layer.type === 'text') visual.style.fontSize = (layer.props.fontSize / frame.width * 100) + 'cqw';
+        object.append(visual);
+      }
+    }
+  } else {
+    if (profile && (item === 'music' || item === 'video')) renderStudioMediaArt(object,item,profile,document);
+    else object.append(element('span', 'gift-stationery-item-icon', { album: '▧', music: '●', video: '▶' }[item]));
+    if (item === 'album' && scene) {
+      const album = document.elements.find(e => scene.elementIds.includes(e.id) && e.props.kind === 'swipe-album');
+      for (const photo of (album?.props.photos || []).filter(row => row.assetId || row.sourceArtwork)) {
+        const visual = renderElement({
+          id: photo.id, type: 'image', props: { assetId: photo.assetId, sourceArtwork: photo.sourceArtwork, fit: 'cover' },
+          accessibility: { decorative: true },
+        }, { document, assetUrl, signal, mode: 'thumbnail' });
+        visual.removeAttribute('data-runtime-element');
+        object.append(visual);
+      }
+    }
+  }
+  node.append(object);
+}
+
 export function renderElement(
   model,
   {
@@ -241,6 +312,11 @@ export function renderElement(
     const reactionTarget=model.motions?control.querySelector('[data-motion-family="reaction"]')||control:control;
     if (actions?.length) {
       onAction(actions, intentSignal => {
+        if (p.preset === STATIONERY_ENVELOPE && !p.stationeryOpen) {
+          const combined = signal ? AbortSignal.any([intentSignal, signal]) : intentSignal;
+          pendingControls.add(control);
+          return playStationeryEnvelope(control, motion, combined).finally(() => pendingControls.delete(control));
+        }
         if(['lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(p.preset)){
           if(!preset){if(p.preset===ENVELOPE_SOURCE_PRESET)return playDriveOpening(control,{enabled:()=>false},signal?AbortSignal.any([intentSignal,signal]):intentSignal);return;}
           const combined=signal?AbortSignal.any([intentSignal,signal]):intentSignal;
@@ -299,7 +375,7 @@ export function renderElement(
     node = element(
       a.role === "heading" ? `h${a.level || 2}` : "p",
       "gift-runtime-text",
-      resolveText(model, document),
+      p.eventField === 'venue' ? invitation?.venue || publicInvitation(document, { allowPartial: true })?.venue || '' : resolveText(model, document),
     );
     node.style.fontFamily = textFont(p.fontToken);
     if (p.dropCap) node.classList.add("gift-runtime-drop-cap");
@@ -313,15 +389,21 @@ export function renderElement(
   } else if (type === "image") {
     node = element("div", "gift-runtime-image");
     if (a.decorative) node.setAttribute("aria-hidden", "true");
-    if (a.decorative && [EVENT_ARTWORK_LABEL,ORIGINAL_ARTWORK_LABEL,REALISTIC_ARTWORK_LABEL,NATURAL_ARTWORK_LABEL].includes(a.label)) node.style.backgroundColor = "transparent";
-    const url = p.assetId ? imageUrl(assetUrl(p.assetId), mode) : null;
-    const framed = p.optional || p.mask || p.caption !== undefined;
+    if (p.sourceArtwork || (a.decorative && [EVENT_ARTWORK_LABEL,ORIGINAL_ARTWORK_LABEL,REALISTIC_ARTWORK_LABEL,NATURAL_ARTWORK_LABEL].includes(a.label))) node.style.backgroundColor = "transparent";
+    const url = p.assetId ? imageUrl(assetUrl(p.assetId), mode) : stationeryArtworkUrl(p.sourceArtwork);
+    const sourceMask = stationeryArtworkUrl(p.sourceMask);
+    const framed = p.optional || p.mask || sourceMask || p.photoZoom || p.caption !== undefined;
     const frame = framed ? element("div", "gift-runtime-photo-frame") : node;
     if (framed) {
       node.classList.add("gift-runtime-photo");
       if (p.caption) node.classList.add("gift-runtime-photo-captioned");
       frame.style.borderRadius = `${p.radius || 0}px`;
       if (p.mask) clipPhoto(frame, p.mask, p.maskPath);
+      if (sourceMask) {
+        frame.style.maskImage = 'url("' + sourceMask + '")';
+        frame.style.maskSize = '100% 100%';
+        frame.style.maskRepeat = 'no-repeat';
+      }
       node.append(frame);
       if (p.caption) node.append(element("p", "gift-runtime-photo-caption", p.caption));
     }
@@ -330,6 +412,10 @@ export function renderElement(
       img.alt = a.decorative ? "" : a.alt || "";
       img.style.objectFit = p.fit || "cover";
       applyFocalPoint(img, p.focalPoint);
+      if (p.photoZoom) {
+        img.style.transform = 'scale(' + p.photoZoom + ')';
+        img.style.transformOrigin = img.style.objectPosition || 'center';
+      }
       mountRuntimeImage(img, frame, { url, signal, priority: imagePriority });
     } else if (framed && (p.placeholder !== 'collapse' || mode === 'editor')) {
       frame.append(drawVector(p.placeholder === 'portrait' ? [
@@ -364,9 +450,14 @@ export function renderElement(
     node.style.color = p.color;
     node.setAttribute("aria-hidden", "true");
   } else if (["button", "envelope", "gift-box", "sound-button"].includes(type)) {
-    node = element(mode === "thumbnail" ? "span" : "button", `gift-runtime-control gift-runtime-${type}`);
+    node = element(mode === "thumbnail" || p.stationeryOpen ? "span" : "button", `gift-runtime-control gift-runtime-${type}`);
     if(model.id==='open-gift'&&document.elements.some(e=>e.id.startsWith('refresh-')))node.classList.add('gift-runtime-object-control');
-    if (mode !== "thumbnail") node.type = "button";
+    if (node.tagName === 'BUTTON') node.type = 'button';
+    const eventAction = model.actions?.[0]?.type;
+    if (node.tagName === 'BUTTON' && ['preview','public'].includes(mode) && document?.elements?.some(e => e.props.preset === STATIONERY_ENVELOPE)) {
+      if (eventAction === 'saveEventCalendar' && !invitation?.eventAt) node.disabled = true;
+      if (eventAction === 'openEventMap' && !invitation?.venue) node.disabled = true;
+    }
     node.style.backgroundColor = p.color;
     if (type === "button" && p.variant !== "text") node.style.color = readableLabel(p.color);
     if(type==='button')node.style.borderRadius=`${p.radius??12}px`;
@@ -408,10 +499,12 @@ export function renderElement(
       ),
     );
     setAttr(node, "aria-label", a.label || p.label || label("gift.runtime.continue"));
-    if(NATURAL_OPENINGS.includes(p.preset))decorateNaturalOpening(node,p,{assetUrl:id=>imageUrl(assetUrl(id),mode),mode,signal,renderImage:assetId=>renderElement({id:model.id+'-seal',type:'image',props:{assetId,fit:'contain'},accessibility:{decorative:true}},{document,assetUrl,mode,signal})});
+    if (p.variant === 'artwork' && p.stationeryItem) renderStationeryItem(node, model, { document, assetUrl, signal, invitation });
+    if (p.preset === STATIONERY_ENVELOPE) decorateStationeryEnvelope(node, p);
+    else if(NATURAL_OPENINGS.includes(p.preset))decorateNaturalOpening(node,p,{assetUrl:id=>imageUrl(assetUrl(id),mode),mode,signal,renderImage:assetId=>renderElement({id:model.id+'-seal',type:'image',props:{assetId,fit:'contain'},accessibility:{decorative:true}},{document,assetUrl,mode,signal})});
       else if(DRIVE_OPENING_PRESETS.includes(p.preset))decorateDriveOpening(node,p.preset,p.label,p.color,p.sealColor,p.paperColor,mode,signal,p);
     if (mode === "editor") node.tabIndex = -1;
-    else if (mode !== "thumbnail")
+    else if (node.tagName === 'BUTTON')
       node.addEventListener(
         "click",
         event => activate(node, event, null, model.actions),
@@ -423,7 +516,7 @@ export function renderElement(
       mode, signal, motion, document, invitation,videoUrl:p.videoAssetId?imageUrl(assetUrl(p.videoAssetId),mode):null, bindings: document.bindings, activate, renderArt: drawVector,
       renderPhoto: photo => renderElement({
         id: photo.id, type: "image",
-          props: { assetId: photo.assetId, fit: photo.fit||"cover", focalPoint: photo.focalPoint, optional: !photo.decorative },
+          props: { assetId: photo.assetId, sourceArtwork: photo.sourceArtwork, fit: photo.fit||"cover", focalPoint: photo.focalPoint, optional: !photo.decorative },
           accessibility: { alt: photo.alt||'',...(photo.decorative?{decorative:true,label:NATURAL_ARTWORK_LABEL}:{}) },
       }, { document, assetUrl, mode, signal }),
     });

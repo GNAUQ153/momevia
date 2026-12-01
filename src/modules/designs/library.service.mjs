@@ -1,6 +1,7 @@
 import { signatureElementIds } from '../../../web/js/shared/canvas/signature/registry.js';
 import { driveElementCards } from '../../../web/js/shared/canvas/drive-elements.js';
 import { createHash } from 'node:crypto';
+import { letterParticleIds } from '../../../web/js/shared/canvas/event-recipes.js';
 import { builtinLibraryItems } from './library.seed.mjs';
 import { addedSystemTemplates } from '../catalog/seed.mjs';
 import { LIBRARY_KINDS, CORE_EFFECT_IDS, libraryId, validateAnimation, validatePortableEffect, validateVector, builtinEffectApplies } from '../../../web/js/shared/canvas/library-contract.js';
@@ -132,7 +133,7 @@ export class CanvasLibraryService {
     const rows = builtinLibraryItems().filter(row =>
       (row.kind === 'template' && templateIds.has(row.id)) ||
       (row.kind === 'element' && elementIds.has(row.id)) ||
-      (['animation', 'effect'].includes(row.kind) && ['T07', 'T08', 'cotton-paper-v2', 'paper-shadow-v2', 'photo-arrive-v3', 'porch-sun-v1'].includes(row.id)));
+      (['animation', 'effect'].includes(row.kind) && ['T07', 'T08', 'cotton-paper-v2', 'paper-shadow-v2', 'photo-arrive-v3', 'porch-sun-v1', ...letterParticleIds].includes(row.id)));
     await this.client.withTransaction(async tx => {
       await tx.execute("SELECT version FROM schema_migrations WHERE version='013_canvas_library' FOR UPDATE");
       const current = await this.rows(tx);

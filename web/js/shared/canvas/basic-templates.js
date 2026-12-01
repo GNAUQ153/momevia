@@ -1,3 +1,5 @@
+import { STATIONERY_TEMPLATES } from './original-seven-meta.js';
+import { createStationeryTemplate } from './original-seven-templates.js';
 import { DRIVE_TEMPLATE_META, createDriveTemplate } from './drive-templates.js';
 import { createSignatureTemplate } from './signature/templates.js';
 import { ORIGINALS } from './originals-data.js';
@@ -24,6 +26,9 @@ import { REVIEWED_READING_IDS, repairReviewedTemplate } from './library-reading-
 // Existing IDs, prices and provenance stay with Catalog; only new starting layouts change.
 export const BASIC_TEMPLATE_REVISION = 2;
 export const BASIC_TEMPLATES = Object.freeze({
+  ...Object.fromEntries(Object.entries(STATIONERY_TEMPLATES).map(([id, s]) => [id, {
+    motif: 'stationery', name: s.title, bg:s.bg, paper:s.paper, ink:s.ink, accent:s.accent, button:s.accent, font:'serif',
+  }])),
   ...Object.fromEntries(Object.entries(CORRESPONDENCE_TEMPLATES).map(([id, { palette: p }]) => [id, {
     motif: 'correspondence', name: canonicalText(`templates.${id}.title`), bg: p.cover, paper: p.paper,
     ink: p.coverInk, accent: p.accent, detail: p.detail, button: p.accent, font: 'serif',
@@ -77,6 +82,8 @@ export function createBasicTemplate(template, localize = canonicalText) {
 }
 
 function authoredTemplate(template, localize) {
+  const stationery = createStationeryTemplate(template?.id, localize);
+  if (stationery) return stationery;
   const drive=createDriveTemplate(template?.id,localize);
   if(drive)return validateDocument(drive);
   const signature = createSignatureTemplate(template?.id, localize);

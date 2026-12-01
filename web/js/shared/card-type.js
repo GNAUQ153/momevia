@@ -1,3 +1,4 @@
+import { STATIONERY_TEMPLATES, isStationeryTemplate } from './canvas/original-seven-meta.js';
 import { signatureTemplateDefinition } from './canvas/signature/templates.js';
 import { originalDefinition } from './canvas/originals-data.js';
 import { CORRESPONDENCE_TEMPLATES } from './canvas/correspondence-meta.js';
@@ -17,6 +18,7 @@ const greetingIds = new Set([
 
 // Chỉ phân loại tự động các mẫu hệ thống đã rà soát, không gán loại cho Creator.
 export function systemCardType(id) {
+  if (isStationeryTemplate(id)) return STATIONERY_TEMPLATES[id].cardType;
   if (signatureTemplateDefinition(id)) return 'invitation';
   const original = originalDefinition(id);
   if (original) return original.cardType;

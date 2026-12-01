@@ -1,5 +1,18 @@
 // Momevia Originals, recipe v1. Definitions are pinned into each document.
+const letterParticles = [
+  ['hearts', 'Cánh hoa sinh nhật', 'Birthday petals', ['❧','•','◆'], ['#D98DA9','#EDB8C7','#E2BE70'], 21, 175],
+  ['confetti', 'Hoa giấy trong phong thư', 'Letter confetti', ['▪','▰','•'], ['#EB9FC1','#EFCD91','#ADF0E6','#F8E9E2'], 22, 195],
+  ['sparkles', 'Tia sáng ánh kim', 'Metallic sparkles', ['✧','✦','◆'], ['#C676AC','#A5A0CF','#92ABD2','#ECD3E6'], 19, 160],
+  ['snow', 'Tuyết nhẹ', 'Soft snowfall', ['•','·','❅'], ['#FFFFFF','#EEE5D9','#DFCCA8'], 20, 200],
+].map(([id, vi, en, glyphs, colors, count, drift]) => ({
+  id: 'letter-' + id + '-v1', family: 'ambience', title: {vi,en}, targets: {scenes:true,types:[]},
+  defaults: {speed:'normal',density:'normal',loop:false},
+  animation: {engine:'particles',duration: 4600,glyphs,colors,count,drift},
+}));
+export const letterParticleIds = letterParticles.map(recipe => recipe.id);
+
 export const eventRecipes = [
+  ...letterParticles,
   {id:'paper-unfold-natural-v1',family:'entrance',title:{vi:'Giấy nghiêng mở vào cảnh',en:'Paper turns into view'},targets:{types:['image']},defaults:{speed:'normal',delay:0},animation:{engine:'keyframes',duration:650,easing:'ease-out',iterations:1,composite:'add',keyframes:[{opacity:0,transform:'perspective(1000px) rotateY(-28deg) translateX(-8px)'},{opacity:1,transform:'perspective(1000px) rotateY(3deg) translateX(0px)',offset:.8},{opacity:1,transform:'perspective(1000px) rotateY(0deg) translateX(0px)'}]}},
   { id: 'photo-settle-v1', family: 'entrance', title: { vi: 'Góc ảnh hạ xuống', en: 'A photo settles' }, targets: { types: ['image'] },
     defaults: { speed: 'normal', delay: 0 }, animation: { engine: 'keyframes', duration: 380, easing: 'ease-out', iterations: 1,

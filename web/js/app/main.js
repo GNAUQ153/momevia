@@ -587,7 +587,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
       if (gift.documentSnapshot) {
         document.body.classList.add("is-playing-gift");
         const openMeRecipient = ['garden-tea','club-22-invitation', 'cozy-christmas-invitation', 'tet-phong-thu'].includes(gift.templateId);
-        const hasInvitation = Boolean(gift.invitation);
+        const inCanvasEvent = gift.documentSnapshot.invitation === undefined &&
+          gift.documentSnapshot.elements.some(e => e.props.preset === 'stationery-v1') &&
+          gift.documentSnapshot.elements.some(e => e.actions?.some(action => action.type === 'saveEventCalendar')) &&
+          gift.documentSnapshot.elements.some(e => e.actions?.some(action => action.type === 'openEventMap'));
+        const hasInvitation = Boolean(gift.invitation) && !inCanvasEvent;
         const { mountPlayer } =
           await import("../features/gift-runtime/index.js");
         if (generation !== renderGeneration) return;
@@ -600,7 +604,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
           document.getElementById("canvas-public-player"),
           {
             document: gift.documentSnapshot,
-            invitation: gift.invitation,
+            invitation: gift.invitation || gift.canvasInvitation,
             templateId: gift.templateId,
             runtimeVersion: gift.runtimeVersion,
             christmasGift,

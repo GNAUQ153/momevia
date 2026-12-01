@@ -5,6 +5,8 @@ import {ENVELOPE_SOURCE_PRESET} from '../../shared/canvas/studio-constants.js';
 import { fittedPage,bodyFit,pageChunks } from './page-fit.js';
 import { mountReplyComposer } from '../gifts/reply-composer.js';
 import { mountSceneReading } from '../gifts/scene-reading.js';
+import { invitationChapters } from '../../shared/canvas/invitation-chapters.js';
+import { mountInvitationChapters } from './invitation-chapters.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
 import { isSceneFooter, sceneFrameLayout } from '../../shared/canvas/scene-footer.js';
 import { isPaperTransition, sceneDirection } from './scene-transition.js';
@@ -17,7 +19,13 @@ import { coverHasRecipient, displayRecipient } from '../../shared/recipient-nami
 import { validateDocument, runtimeVersionFor } from "../../shared/canvas/schema.js";
 import { message, setAttr, setText, t } from "../../core/i18n.js";
 import { focusVisibleTarget } from "../../core/motion.js";
-import { renderElement, applyLayout, updateElementCopy, applyStationerySurface } from "./renderer.js";
+import { studioAtmosphere } from '../../shared/canvas/studio-envelope-atmosphere.js';
+import { applyStudioBackdrop, studioParticlePreset, playStudioBurst, playStudioFall } from './studio-envelope-atmosphere.js';
+import { STUDIO_ENVELOPE_CONSTRUCTION } from '../../shared/canvas/studio-envelope-art.js';
+import { createStudioPocket, layoutStudioEnvelope } from './studio-envelope-layout.js';
+import { playStationeryEnvelope } from './stationery-envelope.js';
+import { STATIONERY_ENVELOPE } from '../../shared/canvas/stationery-envelope.js';
+import { renderElement, fitCanvasText, applyLayout, updateElementCopy, applyStationerySurface } from "./renderer.js";
 import {NATURAL_ARTWORK_LABEL} from '../../shared/canvas/event-media.js';
 import { builtinPreset } from '../../shared/canvas/effects.js';
 import { applySurface, createMotion, playAmbience, playElement, playReaction, sceneTransition } from "./effects.js";
@@ -85,6 +93,11 @@ export function mountPlayer(
   const shell = globalThis.document.createElement("div");
   shell.className = `gift-runtime gift-runtime-mode-${mode}`;
   if (screenFit) shell.dataset.screenFit = '';
+  const letterSuite = document.elements.some(e => e.props.preset === STATIONERY_ENVELOPE);
+  if (letterSuite) {
+    shell.classList.add('gift-runtime-letter-suite');
+    recipientPage?.classList.add('recipient-section--letter-suite');
+  }
   const driveDocument=document.elements.some(e=>DRIVE_BLOCKS.some(([id])=>id===e.props.kind)||DRIVE_OPENING_PRESETS.includes(e.props.preset)||e.accessibility?.label==='Momevia Drive vinyl v1');
   if(driveDocument){shell.classList.add('gift-runtime-drive');recipientContainer?.classList.add('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.add('recipient-section--drive');}
   const stationery = document.elements.some(e => e.props.kind === 'signature-stationery-paper');
@@ -287,12 +300,12 @@ export function mountPlayer(
     ? mountSenderEnvelope(shell, stage, { motion, signal: lifetime.signal, coverIllustration: () => coverIllustration(document), onRead: () => render() })
     : null;
   envelope?.update(document.senderWrap, displayRecipient(document));
-  let sceneContent;
+  let sceneContent, studioBurst, invitationPlayer;
   const replyDrafts = new Map();
-  function syncSceneCopy() {
-    const scene = document.scenes.find(s => s.id === activeSceneId);
+  function syncSceneCopy(id = activeSceneId) {
+    const scene = document.scenes.find(s => s.id === id);
     stage.setAttribute("aria-label", scene.name);
-    sceneNavigation?.sync(document.scenes, activeSceneId);
+    sceneNavigation?.sync(document.scenes, id);
     setText(status, mode === 'preview' ? message("gift.player.scenePosition", {
       index: document.scenes.indexOf(scene) + 1, total: document.scenes.length, name: scene.name,
     }) : '');
@@ -307,6 +320,7 @@ export function mountPlayer(
     resizeObserver?.disconnect();
     const scene = document.scenes.find((s) => s.id === activeSceneId);
     recipientContainer?.style.setProperty('--recipient-scene-background', scene.background.color);
+    if (letterSuite) recipientPage?.style.setProperty('--letter-scene-background', scene.background.color);
     const family = effectPreview?.family;
     const transition = ((!family && transitionEnabled) || family === "transition") ? scene.effects?.transition : null;
     let previous;
@@ -318,7 +332,9 @@ export function mountPlayer(
     }
     sceneContent = globalThis.document.createElement("div");
     sceneContent.className = "gift-scene-content";
+    invitationPlayer = undefined;
     stage.replaceChildren(sceneContent);
+    stage.scrollTop = 0;
     pageNavigation.hidden=true;
     stage.style.height='';
     stage.style.backgroundColor = scene.background.color;
@@ -330,7 +346,22 @@ export function mountPlayer(
       ? opening3dControl(document) : null;
     let firstContentPhoto = true;
     // Layer order changes stacking, while document order preserves reading and Tab.
-    const presentation = scenePresentation(document,scene);
+    const presentation = scenePresentation(document, scene, invitation || document.invitation ? 'invitation' : 'greeting');
+    const studioEnvelope = screenFit && presentation.elements.find(e => e.props.stationeryConstruction === STUDIO_ENVELOPE_CONSTRUCTION);
+    const chapters = studioEnvelope?.props.stationeryOpen && !effectPreview && (invitation || document.invitation)
+      ? invitationChapters(document) : [];
+    stage.toggleAttribute('data-invitation-scroll', chapters.length > 0);
+    shell.toggleAttribute('data-studio-envelope', Boolean(studioEnvelope));
+    const atmosphere = studioEnvelope && studioAtmosphere(scene.background.studioAtmosphere);
+    const backdrop = atmosphere ? scene.background : undefined;
+    applyStudioBackdrop(stage, backdrop);
+    applyStudioBackdrop(recipientPage, backdrop);
+    if (!atmosphere || !studioEnvelope.props.stationeryOpen) {
+      studioBurst?.abort();
+      studioBurst = undefined;
+    }
+    const atmosphereHost = recipientPage || shell;
+    let studioMotion;
     const hasFooter=presentation.elements.some(isSceneFooter);
     if(hasFooter)sceneContent.classList.add('has-scene-footer');
     const bodyViewport=globalThis.document.createElement('div'),bodyCanvas=globalThis.document.createElement('div');
@@ -342,26 +373,43 @@ export function mountPlayer(
       bodyViewport.dataset.readingScroll = '';
     }
     bodyViewport.append(bodyCanvas);sceneContent.append(bodyViewport);
-    for (const model of presentation.elements) {
-      // Giữ minh họa in bên dưới khi người gửi để trống khung ảnh.
-      if (stationery && model.type === 'image' && model.props.optional && !model.props.assetId) continue;
-      const imagePriority = firstContentPhoto && model.type === "image" &&
-        Boolean(model.props?.assetId) && model.accessibility?.decorative !== true;
-      if (imagePriority) firstContentPhoto = false;
+    const makeLiveElement = (model, imagePriority, onAction) => {
       const node = renderElement(model, {
         document,
-        invitation,
+        invitation: invitation || publicInvitation(document, { allowPartial: true }),
         imagePriority,
         assetUrl,
         mode,
         replyAdapter,
         signal, motion,
         previewFamily: family,
-        onSound:(sound,options)=>{if(options?.explicit && sound.kind==='audio') soundtrackPlayback?.pause(); void audio.play(sound,options);},
+        onSound: (sound, options) => {
+          if (options?.explicit && sound.kind === 'audio') soundtrackPlayback?.pause();
+          if (options?.explicit && invitationPlayer)
+            for (const video of stage.querySelectorAll('.gift-local-video video')) video.pause();
+          if (!letterSuite || model.type !== 'sound-button' || !model.props.optional) {
+            void audio.play(sound, options);
+            return;
+          }
+          const setPlaying = (playing) => {
+            node.setAttribute('aria-pressed', String(playing));
+            const title = playing ? message('stationery.stopAudio') : model.props.label;
+            setText(node.querySelector('.gift-runtime-control-label'), title);
+            setAttr(node, 'aria-label', title);
+          };
+          if (node.getAttribute('aria-pressed') === 'true') {
+            audio.stop();
+            setPlaying(false);
+            return;
+          }
+          setPlaying(true);
+          void audio.play(sound, { ...options, onEnded:() => setPlaying(false) }).then(ok => {
+            if (!ok && !signal.aborted) setPlaying(false);
+          });
+        },
         onAction: (actions, react) => {
           const [action] = actions;
-          if(isSceneFooter(model)&&action?.targetSceneId&&turnPage(sceneDirection(document.scenes,activeSceneId,action.targetSceneId)))return;
-          const event = invitation || publicInvitation(document);
+          const event = invitation || publicInvitation(document, { allowPartial: true });
           if (action?.type === 'openEventMap') {
             const url = eventMapUrl(event); if (url) globalThis.open(url, '_blank', 'noopener,noreferrer');
             return;
@@ -376,6 +424,43 @@ export function mountPlayer(
             }
             return;
           }
+          onAction(action, react);
+        },
+      });
+      if (letterSuite && model.type === 'sound-button' && model.props.optional) {
+        node.setAttribute('aria-pressed','false');
+        signal.addEventListener('abort', () => {
+          if (node.getAttribute('aria-pressed') === 'true') audio.stop();
+        }, { once:true });
+      }
+      return node;
+    };
+    for (const model of presentation.elements) {
+      // Giữ minh họa in bên dưới khi người gửi để trống khung ảnh.
+      if (stationery && model.type === 'image' && model.props.optional && !model.props.assetId) continue;
+      const imagePriority = firstContentPhoto && model.type === "image" &&
+        Boolean(model.props?.assetId) && model.accessibility?.decorative !== true;
+      if (imagePriority) firstContentPhoto = false;
+      const node = makeLiveElement(model, imagePriority, (action, react) => {
+          if(isSceneFooter(model)&&action?.targetSceneId&&turnPage(sceneDirection(document.scenes,activeSceneId,action.targetSceneId)))return;
+          if (studioMotion && !studioEnvelope.props.stationeryOpen &&
+              action?.targetSceneId === studioEnvelope.actions?.[0]?.targetSceneId) {
+            if (!stage.hasAttribute('data-studio-opening')) requestScene(action.targetSceneId, async intent => {
+              stage.toggleAttribute('data-studio-opening', true);
+              const preset = studioParticlePreset(atmosphere, studioMotion.nextScene?.effects?.ambience);
+              if (preset && motion.enabled()) {
+                studioBurst?.abort();
+                studioBurst = new AbortController();
+                playStudioBurst(atmosphereHost, atmosphere, preset, motion, AbortSignal.any([studioBurst.signal, lifetime.signal]));
+              }
+              try {
+                await playStationeryEnvelope(studioMotion.envelope.node, motion, AbortSignal.any([intent, signal]), studioMotion);
+              } finally {
+                stage.removeAttribute('data-studio-opening');
+              }
+            });
+            return;
+          }
           const sourceEnvelope=model.props.preset===ENVELOPE_SOURCE_PRESET;
           // Âm thanh riêng của nút thay hiệu ứng phản hồi, trừ phong bì nguồn luôn tự diễn.
           const silentReact=model.sound&&!sourceEnvelope;
@@ -385,8 +470,15 @@ export function mountPlayer(
             else requestScene(document.entrySceneId, silentReact ? undefined : react);
           }
           else if (action?.targetSceneId) {
+            const stationery = model.type === 'button' && scene.id === document.entrySceneId && nodes.find(item =>
+              item.model.props.preset === STATIONERY_ENVELOPE && !item.model.props.stationeryOpen &&
+              item.model.actions?.[0]?.targetSceneId === action.targetSceneId);
+            if (stationery) {
+              requestScene(action.targetSceneId, intent => playStationeryEnvelope(stationery.node, motion, AbortSignal.any([intent, signal])));
+              return;
+            }
             const signature = opening?.controlId === model.id;
-            const openChristmasBox = christmasGift && mode === "public" && motion.enabled() &&
+            const openChristmasBox = model.props.preset !== STATIONERY_ENVELOPE && christmasGift && mode === "public" && motion.enabled() &&
               scene.id === document.entrySceneId && action.targetSceneId !== scene.id &&
               (model.id === "open-gift" || model.type === "gift-box" || model.type === "envelope");
             const custom = customOpening?.id === model.id;
@@ -411,8 +503,9 @@ export function mountPlayer(
               else if (!silentReact && !active.aborted) await react?.(intentSignal);
             });
           }
-        },
       });
+      if (atmosphere && !studioEnvelope.props.stationeryOpen && model.props.textBinding === 'recipientName')
+        node.classList.add('gift-studio-cover-addressee');
       node.style.zIndex = String(scene.elementIds.indexOf(model.id));
       nodes.push({ model, node });
       (isSceneFooter(model)?sceneContent:bodyCanvas).append(node);
@@ -426,6 +519,40 @@ export function mountPlayer(
         });
         signal.addEventListener('abort', () => actions.remove(), { once: true });
       }
+    }
+    if (studioEnvelope) {
+      const envelope = nodes.find(({model}) => model.id === studioEnvelope.id);
+      const pocket = createStudioPocket(envelope.node);
+      const opened = studioEnvelope.props.stationeryOpen;
+      const nextScene = !opened && document.scenes.find(s => s.id === studioEnvelope.actions?.[0]?.targetSceneId);
+      const lifts = !nextScene ? [] : scenePresentation(document, nextScene, invitation || document.invitation ? 'invitation' : 'greeting').elements
+        .filter(model => model.props.stationeryItem)
+        .map(model => {
+          const node = renderElement(model, { document, assetUrl, invitation, mode:'thumbnail', signal });
+          node.removeAttribute('data-runtime-element');
+          node.classList.add('gift-studio-envelope-lift');
+          node.setAttribute('aria-hidden','true');
+          node.style.zIndex = String(nextScene.elementIds.indexOf(model.id) + 2);
+          bodyCanvas.append(node);
+          return {model,node};
+        });
+      bodyCanvas.append(pocket);
+      pocket.style.zIndex = String(scene.elementIds.length + 2);
+      pocket.classList.toggle('is-cover', !opened);
+      envelope.node.classList.toggle('has-studio-foreground', Boolean(opened));
+      studioMotion = { envelope, pocket, lifts, nextScene };
+    }
+    if (chapters.length) {
+      invitationPlayer = mountInvitationChapters({
+        stage, hero:{ id:scene.id, node:sceneContent }, chapters, document, size, motion, signal,
+        makeNode: model => makeLiveElement(model, false, action => {
+          if (action?.targetSceneId) requestScene(action.targetSceneId);
+        }),
+        onNavigate: id => {
+          syncSceneCopy(id);
+          onSceneChange(id);
+        },
+      });
     }
     const actions = nodes.filter(({ node }) => node.matches('button.gift-runtime-control'));
     const syncReading = recipientPage && (!invitation || scene.id === document.entrySceneId)
@@ -453,6 +580,17 @@ export function mountPlayer(
           + (parseFloat(getComputedStyle(last).marginBottom) || 0);
         viewportHeight = recipientContainer.getBoundingClientRect().bottom - below
           - (parseFloat(getComputedStyle(recipientContainer).paddingBottom) || 0);
+      }
+      if (studioMotion) {
+        const modal = root.closest('dialog[data-screen-fit]');
+        const room = modal ? root.clientHeight - (stageTop - root.getBoundingClientRect().top) : viewportHeight - stageTop;
+        const height = Math.max(240, Math.floor(room - after - (recipientPage ? 0 : 8)));
+        layoutStudioEnvelope({stage,bodyCanvas,bodyViewport,nodes,size,height,atmosphere,...studioMotion});
+        if (invitationPlayer) {
+          sceneContent.style.height = bodyCanvas.style.height;
+          bodyViewport.style.height = bodyCanvas.style.height;
+        }
+        return;
       }
       const fitted=fittedPage({width:stage.clientWidth,authoredWidth:size.width,authoredHeight:size.height,viewportHeight,stageTop,chromeAfter:after,bottomInset:recipientPage ? 0 : undefined});
       if (screenFit) {
@@ -493,10 +631,12 @@ export function mountPlayer(
       for (const { model, node } of nodes) {
         if(scene.flow)node.style.transitionProperty='none';
         applyLayout(node, model, size, { responsive: true, scale });
+        if (letterSuite && node.matches('button.gift-runtime-control')) node.style.minHeight = Math.max(24, model.layout.height * scale) + 'px';
         if (model.type === "text") {
           node.style.fontSize = responsiveTextSize(model,scale);
           node.style.height = "auto";
           node.style.minHeight='0px';
+          if (model.props.fitBox) fitCanvasText(node, model.layout.height * scale);
         }
         const contentSized = model.type === 'reply' || (model.type === 'interaction' && !supportsStationery(model.props));
         if (contentSized) node.style.minHeight = '0px';
@@ -587,11 +727,15 @@ export function mountPlayer(
       const target = effectPreview?.celebrationId;
       const settings = target ? { [target]: scene.effects?.celebrations?.[target] } : scene.effects?.celebrations;
       const ambience = scene.effects?.ambience;
-      if (!target && ambience && !Object.hasOwn(settings || {}, ambience.id)) void playAmbience(stage, ambience, motion, signal);
+      const preset = !target && studioEnvelope?.props.stationeryOpen ? studioParticlePreset(atmosphere, ambience) : undefined;
+      if (!preset && !target && ambience && !Object.hasOwn(settings || {}, ambience.id)) void playAmbience(stage, ambience, motion, signal);
       let stop = () => {};
       resumeCelebrations = () => {
         stop();
-        if (!signal.aborted && !disposed) stop = playCelebrations(stage, settings, motion, signal);
+        if (signal.aborted || disposed) return;
+        const stopCelebrations = playCelebrations(stage, settings, motion, signal);
+        const stopFall = preset ? playStudioFall(atmosphereHost, atmosphere, preset, motion, signal) : () => {};
+        stop = () => { stopFall(); stopCelebrations(); };
       };
       resumeCelebrations();
     }
@@ -652,6 +796,7 @@ export function mountPlayer(
   };
   function requestScene(id, react, {focus=true}={}) {
     if (!document.scenes.some((s) => s.id === id) || disposed || envelope?.closed) return;
+    if (invitationPlayer?.goTo(id,{focus})) return;
     audio.cancelPending();
     navigationIntent?.abort();
     const intent = navigationIntent = new AbortController();
@@ -693,16 +838,23 @@ export function mountPlayer(
         const model = elements.get(node.dataset.runtimeElement);
         if (model) updateElementCopy(node, model, localized);
       }
-      syncSceneCopy();
+      syncSceneCopy(invitationPlayer?.active);
+      invitationPlayer?.layout();
       refreshPageCopy();
     },
     get sceneId() {
-      return activeSceneId;
+      return invitationPlayer?.active || activeSceneId;
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       if (recipientPage) globalThis.document.body.style.removeProperty('--recipient-viewport-height');
+      applyStudioBackdrop(recipientPage);
+      studioBurst?.abort();
+      if (letterSuite) {
+        recipientPage?.classList.remove('recipient-section--letter-suite');
+        recipientPage?.style.removeProperty('--letter-scene-background');
+      }
       if(driveDocument){recipientContainer?.classList.remove('recipient-shell-drive');recipientContainer?.closest('.recipient-section')?.classList.remove('recipient-section--drive');}
       if (gardenFrame) globalThis.document.documentElement.classList.remove('has-garden-gift');
       audio.dispose();

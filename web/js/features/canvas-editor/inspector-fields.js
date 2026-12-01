@@ -1,3 +1,4 @@
+import { STATIONERY_ENVELOPE, STATIONERY_LINERS, STATIONERY_SEALS } from '../../shared/canvas/stationery-envelope.js';
 import {NATURAL_OPENINGS} from '../../shared/canvas/natural-objects.js';
 // Các điều khiển thuần giao diện của Inspector; không ghi Canvas JSON hoặc gọi API.
 import { currentLocale, message } from "../../core/i18n.js";
@@ -20,7 +21,18 @@ export function buildInspectorPropertyFields(element) {
     if(key==='paperConstruction'){if(props.preset==='wax-letter-source-v4')fields.push(select(message('physical.construction'),'props.paperConstruction',props.paperConstruction||'illustrated-v1',[['physical-v2',message('physical.folded')],['illustrated-v1',message('physical.illustrated')]]));continue;}
     if(key==='paperRelief'){if(props.preset==='wax-letter-source-v4')fields.push(field(message(props.paperConstruction==='physical-v2'?'physical.material':'studio.paperRelief'),node('input',{type:'checkbox',checked:props.paperRelief===true,'data-editor-field':'props.paperRelief'})));continue;}
     if(key==='objectDepth'){if(['lid-source-v6','wax-letter-source-v4'].includes(props.preset))fields.push(input(message('crafted.depth'),'props.objectDepth',props.objectDepth??8,{type:'number',min:0,max:16}));continue;}
-    if(['sealColor','paperColor'].includes(key)&&!props.preset?.startsWith('wax-letter')&&!['lid-volume-v4','lid-source-v6'].includes(props.preset))continue;
+    if (['sourceArtwork', 'sourceMask', 'stationeryConstruction', 'stationeryOpen', 'stationeryLinerSource', 'stationerySealSource', 'stationeryItem'].includes(key)) continue;
+    if (key === 'photoZoom') {
+      if (Object.hasOwn(props, key)) fields.push(input(message('stationery.photoZoom'), 'props.photoZoom', props.photoZoom, {type:'number', min:1, max:3, step:.05}));
+      continue;
+    }
+    if (['stationerySeal', 'stationeryLiner'].includes(key)) {
+      const values = key === 'stationerySeal' ? STATIONERY_SEALS : STATIONERY_LINERS;
+      if (props.preset === STATIONERY_ENVELOPE && !props[key+'Source'])
+        fields.push(select(message('stationery.' + key), 'props.' + key, props[key] || values[0], values.map(v => [v, message('stationery.' + v)])));
+      continue;
+    }
+    if(props.preset!==STATIONERY_ENVELOPE&&['sealColor','paperColor'].includes(key)&&!props.preset?.startsWith('wax-letter')&&!['lid-volume-v4','lid-source-v6'].includes(props.preset))continue;
     if(['cornerRadius','motionSpeed'].includes(key)&&!Object.hasOwn(props,key)&&!['lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(props.preset)&&!['paper-soft-v2','garden-soft-v2'].includes(props.appearance))continue;
     if(['cornerRadius','motionSpeed'].includes(key)&&['envelope','gift-box'].includes(element.type)&&!['lid-card-v2','wax-letter-v2',...NATURAL_OPENINGS].includes(props.preset))continue;
     if(key==='cornerRadius'&&element.type==='reply'&&!['paper-soft-v2','garden-soft-v2'].includes(props.appearance))continue;
@@ -75,6 +87,8 @@ export function buildInspectorPropertyFields(element) {
       fields.push(select(message('drive.replyStyle'),'props.replyMode',props.replyMode||'classic',[['classic',message('drive.replyClassic')],['message',message('drive.replyFolded')]]));
     } else if(key==='appearance'&&element.type==='reply'&&props.replyMode==='attendance'){
       fields.push(select(message('drive.rsvpStyle'),'props.appearance',props.appearance||'garden',[['garden',message('drive.rsvpGarden')],['paper-v1',message('drive.rsvpPaper')],['garden-soft-v2',message('soft.gardenRsvp')],['paper-soft-v2',message('soft.paperRsvp')]]));
+    } else if (key === "variant" && props.stationeryItem) {
+      continue;
     } else if (key === "variant") {
       fields.push(select(message('editor.buttonVariant.label'),'props.variant',props.variant||'filled',[
         ['filled',message('editor.buttonVariant.filled')],['text',message('editor.buttonVariant.text')],

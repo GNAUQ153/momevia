@@ -2,6 +2,7 @@ import {tactilePaper,captionPreview} from '../../shared/canvas/tactile-paper.js'
 import {applyTactile,renderTactileLetter,readPager,albumTurn} from './tactile-paper.js';
 import {openPhotoDialog} from './photo-dialog.js';
 import {applySoftAppearance} from './soft-appearance.js';
+import { renderFlipAlbum } from './flip-album.js';
 import {renderLocalVideo} from './local-video.js';
 import { renderDriveInteraction } from './drive-interactions.js';
 import { renderPaperTurn } from './paper-turn.js';
@@ -23,6 +24,8 @@ function node(tag, css, text) {
 
 export function renderInteraction(model, { mode, signal, motion, bindings, renderPhoto, renderArt, activate, document, invitation,videoUrl }) {
   if(model.props.kind==='foldout-letter'&&tactilePaper(model.props))return renderTactileLetter(model,{mode,signal,motion,activate});
+  if (model.props.kind === 'swipe-album' && model.props.appearance === 'album-flip-v1')
+    return renderFlipAlbum(model.props, { mode, signal, motion, renderPhoto });
   if(model.props.kind==='local-video')return renderLocalVideo(model,{mode,signal,url:videoUrl});
   if(interactionKinds[model.props.kind]?.drive)return renderDriveInteraction(model,{mode,signal,motion,renderPhoto,document,invitation,activate});
   const { kind, color, entries, photos, eventAt, timeZone } = model.props;

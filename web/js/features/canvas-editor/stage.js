@@ -1,5 +1,6 @@
 import { message, setAttr, t } from "../../core/i18n.js";
-import { renderElement, applyLayout, resolveText, applyFocalPoint, textFont, applyStationerySurface } from "../gift-runtime/renderer.js";
+import { applyStudioBackdrop } from '../gift-runtime/studio-envelope-atmosphere.js';
+import { renderElement, fitCanvasText, applyLayout, resolveText, applyFocalPoint, textFont, applyStationerySurface } from "../gift-runtime/renderer.js";
 import { applySurface, createMotion, playElement } from "../gift-runtime/effects.js";
 import { logicalPoint, gestureLayout, snapLayout } from "./store.js";
 import { node } from "./dom.js";
@@ -88,6 +89,7 @@ export function createStage(
     selectionOutline = null;
     artboard.style.backgroundColor = scene.background.color;
     applySurface(artboard, scene.effects?.surface);
+    applyStudioBackdrop(artboard, scene.background);
     const readOnly = isReadOnly();
     setAttr(artboard, "aria-label", readOnly ? scene.name : message("editor.stage.edit"));
     const selectedIds = new Set(readOnly ? [] : [...getSelections(), getSelection()]);
@@ -112,6 +114,7 @@ export function createStage(
       const key = element.groupId || id;
       if (selectedIds.has(id) && (!outlines.has(key) || id === getSelection())) outlines.set(key, element);
       artboard.append(item);
+      if (element.type === 'text' && element.props.fitBox) fitCanvasText(item, element.layout.height);
       if(element.visible!==false&&(element.opacity??1)>0&&(element.effects||element.motions)){
         const currentSignal=renderLifecycle.signal;
         void Promise.all([...item.querySelectorAll('img')].map(img=>img.decode().catch(()=>{}))).then(()=>{

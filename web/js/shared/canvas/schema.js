@@ -2,6 +2,11 @@ import { ENVELOPE_CHOICES, ENVELOPE_COLORS, ENVELOPE_ITEMS, ENVELOPE_TEXT_LIMITS
 import { isOpening3d } from './opening-3d.js';
 import { isSenderWrap } from './sender-wrap.js';
 import { validateRecipientSettings } from '../recipient-naming.js';
+import { stationeryArtwork, isStationeryMask } from './stationery-artwork.js';
+import { INVITATION_CHAPTERS, BIRTHDAY_WIDE_ROLES } from './invitation-chapters.js';
+import { STUDIO_ATMOSPHERES } from './studio-envelope-atmosphere.js';
+import { STUDIO_ENVELOPE_CONSTRUCTION } from './studio-envelope-art.js';
+import { STATIONERY_ENVELOPE, STATIONERY_SEALS, STATIONERY_LINERS } from './stationery-envelope.js';
 import { invitationIssue } from './invitation.js';
 import { POPUP_ICONS, STATIONERY_APPEARANCE, STICKER_PEEK_APPEARANCE } from './popup-stationery.js';
 import { registry, STICKERS, FONT_TOKENS, BINDINGS, LIMITS } from './registry.js';
@@ -80,7 +85,7 @@ function validateInteraction(p, path, assets, publishing, videos) {
   color(p.color, `${path}.color`);
   for(const key of ['inkColor','accentColor','detailColor'])if(own(p,key))color(p[key],`${path}.${key}`);
   if(own(p,'cornerRadius'))number(p.cornerRadius,`${path}.cornerRadius`,0,48);if(own(p,'motionSpeed'))enumeration(p.motionSpeed,`${path}.motionSpeed`,['fast','normal','slow']);
-  if (own(p,'appearance')) enumeration(p.appearance,`${path}.appearance`,spec.drive?['classic','soft-v2','object-natural-v3','object-crafted-v4','object-studio-v5']:p.kind==='popup-card'?['classic',STATIONERY_APPEARANCE,STICKER_PEEK_APPEARANCE]:p.kind==='flip-card'?['classic','paper-turn-v1']:p.kind==='swipe-album'?['classic','album-soft-v2']:p.kind==='foldout-letter'?['classic','paper-fold-v2','paper-fold-soft-v3']:p.kind==='scratch-ticket'?['classic','scratch-progress-v1','scratch-progress-soft-v2']:['classic','cake-overlay-v1','cake-photo-v2']);
+  if (own(p,'appearance')) enumeration(p.appearance,`${path}.appearance`,spec.drive?['classic','soft-v2','object-natural-v3','object-crafted-v4','object-studio-v5']:p.kind==='popup-card'?['classic',STATIONERY_APPEARANCE,STICKER_PEEK_APPEARANCE]:p.kind==='flip-card'?['classic','paper-turn-v1']:p.kind==='swipe-album'?['classic','album-soft-v2','album-flip-v1']:p.kind==='foldout-letter'?['classic','paper-fold-v2','paper-fold-soft-v3']:p.kind==='scratch-ticket'?['classic','scratch-progress-v1','scratch-progress-soft-v2']:['classic','cake-overlay-v1','cake-photo-v2']);
   if (spec.prediction) {
     for (const [key, max] of Object.entries(predictionFields)) {
       string(p[key], `${path}.${key}`, max);
@@ -113,7 +118,9 @@ function validateInteraction(p, path, assets, publishing, videos) {
     for (const [i, photo] of p.photos.entries()) {
       const q = `${path}.photos.${i}`;
       const fields = ['id', 'assetId', 'alt', 'caption', 'focalPoint'];
-      object(photo, q, fields, fields);
+      object(photo, q, p.appearance === 'album-flip-v1' ? [...fields, 'sourceArtwork'] : fields, fields);
+      if (own(photo, 'sourceArtwork') && (!stationeryArtwork(photo.sourceArtwork) || isStationeryMask(photo.sourceArtwork)))
+        fail(q + '.sourceArtwork', 'Unknown stationery photo.', 'ASSET_REFERENCE');
       id(photo.id, `${q}.id`);
       if (slots.has(photo.id)) fail(`${q}.id`, 'Ô ảnh trùng ID.');
       slots.add(photo.id);
@@ -263,7 +270,8 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   if (!document.scenes.length) fail('scenes', 'Cần ít nhất một cảnh.');
   const sceneIds = new Set(), elementIds = new Set(), assigned = new Set();
   for (const [i, s] of document.scenes.entries()) {
-    const p = `scenes.${i}`; object(s, p, ['id', 'name', 'background', 'elementIds', 'effects', 'flow'], ['id', 'name', 'background', 'elementIds']); id(s.id, `${p}.id`); string(s.name, `${p}.name`, 100, 1);
+    const p = `scenes.${i}`; object(s, p, ['id', 'name', 'background', 'elementIds', 'effects', 'flow', 'invitationChapter'], ['id', 'name', 'background', 'elementIds']); id(s.id, `${p}.id`); string(s.name, `${p}.name`, 100, 1);
+    if (own(s, 'invitationChapter')) enumeration(s.invitationChapter, p + '.invitationChapter', INVITATION_CHAPTERS);
     if (own(s, 'flow')) {
       object(s.flow, `${p}.flow`, ['version', 'region'], ['version', 'region']);
       enumeration(s.flow.version, `${p}.flow.version`, [1]);
@@ -273,13 +281,14 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
     }
     if (own(s,'effects')) validateEffects(s.effects,`${p}.effects`);
     if (sceneIds.has(s.id)) fail(`${p}.id`, 'Cảnh trùng ID.'); sceneIds.add(s.id);
-    object(s.background, `${p}.background`, ['kind', 'color'], ['kind', 'color']); enumeration(s.background.kind, `${p}.background.kind`, ['solid']); color(s.background.color, `${p}.background.color`);
+    object(s.background, `${p}.background`, ['kind', 'color', 'studioAtmosphere'], ['kind', 'color']); enumeration(s.background.kind, `${p}.background.kind`, ['solid']); color(s.background.color, `${p}.background.color`);
+    if (own(s.background,'studioAtmosphere')) enumeration(s.background.studioAtmosphere, `${p}.background.studioAtmosphere`, STUDIO_ATMOSPHERES);
     array(s.elementIds, `${p}.elementIds`, LIMITS.elements);
     for (const e of s.elementIds) { id(e, `${p}.elementIds`); if (assigned.has(e)) fail(`${p}.elementIds`, 'Element chỉ được thuộc một cảnh.'); assigned.add(e); }
   }
   id(document.entrySceneId, 'entrySceneId'); if (!sceneIds.has(document.entrySceneId)) fail('entrySceneId', 'Cảnh mở đầu không tồn tại.');
   for (const [i, e] of document.elements.entries()) {
-    const p = `elements.${i}`; object(e, p, ['id', 'groupId', 'type', 'elementVersion', 'layout', 'props', 'accessibility', 'actions', 'name', 'visible', 'locked', 'opacity', 'effects', 'artwork', 'sound', 'assembly', 'motions'], ['id', 'type', 'elementVersion', 'layout', 'props', 'accessibility']);
+    const p = `elements.${i}`; object(e, p, ['id', 'groupId', 'type', 'elementVersion', 'layout', 'props', 'accessibility', 'actions', 'name', 'visible', 'showInMode', 'invitationWideRole', 'locked', 'opacity', 'effects', 'artwork', 'sound', 'assembly', 'motions'], ['id', 'type', 'elementVersion', 'layout', 'props', 'accessibility']);
     if (own(e, 'groupId')) id(e.groupId, `${p}.groupId`);
     try {
       if(e.assembly){if(e.type!=='shape'&&!(e.type==='image'&&e.assembly.version===2))fail(p,'Assembly requires a decorative shape or an internal image assembly.');validateAssembly(e.assembly);}
@@ -293,12 +302,14 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
     if (e.artwork) { if (!['shape','line','sticker'].includes(e.type)) fail(p, 'Vector artwork requires a vector element.'); try { validateVector(e.artwork); } catch (error) { fail(p, error.message); } }
     id(e.id, `${p}.id`); if (elementIds.has(e.id) || sceneIds.has(e.id)) fail(`${p}.id`, 'Node trùng ID.'); elementIds.add(e.id);
     if (!own(registry, e.type)) fail(`${p}.type`, 'Element chưa được hỗ trợ.', 'UNSUPPORTED_ELEMENT'); enumeration(e.elementVersion, `${p}.elementVersion`, [1]);
+    if (own(e, 'invitationWideRole')) enumeration(e.invitationWideRole, p + '.invitationWideRole', BIRTHDAY_WIDE_ROLES);
+    if (own(e, 'showInMode')) enumeration(e.showInMode, p+'.showInMode', ['greeting', 'invitation']);
     if (own(e, 'name')) string(e.name, `${p}.name`, 100); if (own(e, 'visible')) boolean(e.visible, `${p}.visible`); if (own(e, 'locked')) boolean(e.locked, `${p}.locked`); if (own(e, 'opacity')) number(e.opacity, `${p}.opacity`, 0, 1);
     object(e.layout, `${p}.layout`, ['x', 'y', 'width', 'height', 'rotation'], ['x', 'y', 'width', 'height', 'rotation']);
     for (const k of ['x', 'y']) number(e.layout[k], `${p}.layout.${k}`, -LIMITS.coordinate, LIMITS.coordinate);
     for (const k of ['width', 'height']) number(e.layout[k], `${p}.layout.${k}`, 1, LIMITS.coordinate);
     number(e.layout.rotation, `${p}.layout.rotation`, -360, 360);
-    const propKeys = e.type === 'text' ? ['text', 'textBinding', 'fontToken', 'fontSize', 'align', 'color', 'lineHeight', 'dropCap', 'fontStyle', 'fontWeight'] : registry[e.type].inspector;
+    const propKeys = e.type === 'text' ? ['text', 'textBinding', 'fontToken', 'fontSize', 'align', 'color', 'lineHeight', 'dropCap', 'fontStyle', 'fontWeight', 'fitBox', 'compactDate', 'eventField'] : registry[e.type].inspector;
     object(e.props, `${p}.props`, propKeys);
     if (e.type === 'interaction') validateInteraction(e.props, `${p}.props`, imageAssets, mode === 'publish', videoAssets);
     for (const [k, v] of e.type === 'interaction' ? [] : Object.entries(e.props)) {
@@ -310,13 +321,14 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
       else if (k === 'fontStyle') enumeration(v, q, ['normal', 'italic']);
       else if (k === 'fontSize') number(v, q, 10, 160);
       else if (k === 'lineHeight') number(v, q, 1, 3);
-      else if (k === 'dropCap') boolean(v, q);
+      else if (k === 'dropCap' || k === 'fitBox' || k === 'compactDate') boolean(v, q);
       else if (k === 'mask') { if (!e.props.maskPath) enumeration(v, q, Object.keys(masks)); else id(v, q); }
       else if (k === 'maskPath') { try { validateVector({ paths: [{ d: v }] }); } catch (error) { fail(q, error.message); } }
       else if (k === 'optional') boolean(v, q);
       else if (k === 'replyMode') enumeration(v, q, ['attendance','message','classic']);
       else if (k === 'placeholder') { enumeration(v, q, ['portrait','collapse']); if(v==='collapse'&&!e.props.optional)fail(q,'Chỉ thu gọn khối ảnh tùy chọn.'); }
-      else if (k === 'variant') enumeration(v,q,['filled','text']);
+      else if (k === 'variant') enumeration(v,q,['filled','text','artwork']);
+      else if (k === 'stationeryItem') enumeration(v,q,['card','album','music','video']);
       else if (k === 'placement') enumeration(v,q,['canvas','footer']);
       else if (k === 'caption') string(v, q, LIMITS.text);
       else if (k === 'pattern') { if (!e.artwork) enumeration(v, q, Object.keys(lines)); else id(v, q); }
@@ -330,12 +342,27 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
       else if (k === 'radius') number(v, q, 0, 512);
       else if (k === 'strokeWidth') number(v, q, 0, 40);
       else if (k === 'kind') { if (!e.artwork) enumeration(v, q, ['rectangle', 'ellipse', 'line', ...Object.keys(shapes)]); else id(v, q); }
+      else if (k === 'sourceArtwork' || k === 'stationeryLinerSource' || k === 'stationerySealSource') {
+        if (!stationeryArtwork(v) || isStationeryMask(v)) fail(q, 'Unknown stationery artwork.', 'ASSET_REFERENCE');
+      }
+      else if (k === 'sourceMask') {
+        if (!isStationeryMask(v) || e.props.mask) fail(q, 'Choose one approved photo mask.', 'ASSET_REFERENCE');
+      }
+      else if (k === 'photoZoom') number(v, q, 1, 3);
+      else if (k === 'stationeryConstruction') {
+        if (e.props.preset !== STATIONERY_ENVELOPE) fail(q, 'Envelope construction requires a stationery envelope.');
+        enumeration(v, q, [STUDIO_ENVELOPE_CONSTRUCTION]);
+      }
+      else if (k === 'stationeryOpen') boolean(v, q);
+      else if (k === 'stationerySeal') enumeration(v, q, STATIONERY_SEALS);
+      else if (k === 'stationeryLiner') enumeration(v, q, STATIONERY_LINERS);
+      else if (k === 'eventField') enumeration(v, q, ['venue']);
       else if (k === 'fit') enumeration(v, q, ['cover', 'contain']);
       else if (k === 'focalPoint') { object(v, q, ['x', 'y'], ['x', 'y']); number(v.x, `${q}.x`, 0, 1); number(v.y, `${q}.y`, 0, 1); }
-      else if (['assetId','sealAssetId'].includes(k)) { if (v === null && (mode === 'draft' || e.props.optional)) continue; id(v, q); if (!imageAssets.has(v)) fail(q, 'Ảnh chưa được khai báo.', 'ASSET_REFERENCE'); }
+      else if (['assetId','sealAssetId'].includes(k)) { if (v === null && (mode === 'draft' || e.props.optional || (k === 'assetId' && e.props.sourceArtwork))) continue; id(v, q); if (!imageAssets.has(v)) fail(q, 'Ảnh chưa được khai báo.', 'ASSET_REFERENCE'); }
       else if (k === 'stickerId') { if (!e.artwork) enumeration(v, q, Object.keys(STICKERS)); else id(v, q); }
       else if(k==='appearance')enumeration(v,q,['garden','paper-v1','garden-soft-v2','paper-soft-v2']);
-      else if (k === 'preset') enumeration(v, q, e.type === 'envelope' ? ['classic','compact-v2','photo-caption-v3','garden-gate-v1','botanical-gate-v2','wax-letter-v1','wax-letter-v2','wax-letter-natural-v3','wax-letter-source-v4'] : ['classic','lid-card-v1','lid-card-v2','lid-card-natural-v3','lid-volume-v4','lid-source-v6']);
+      else if (k === 'preset') enumeration(v, q, e.type === 'envelope' ? ['classic','compact-v2','photo-caption-v3','garden-gate-v1','botanical-gate-v2','wax-letter-v1','wax-letter-v2','wax-letter-natural-v3','wax-letter-source-v4', STATIONERY_ENVELOPE] : ['classic','lid-card-v1','lid-card-v2','lid-card-natural-v3','lid-volume-v4','lid-source-v6']);
     }
     if (e.type === 'text' && !own(e.props, 'text') && !own(e.props, 'textBinding')) fail(`${p}.props`, 'Văn bản cần literal hoặc binding.');
     if (e.type === 'text' && own(e.props, 'text') && own(e.props, 'textBinding')) fail(`${p}.props`, 'Chỉ chọn literal hoặc binding.');
@@ -417,7 +444,7 @@ export function publicDocument(document) {
     ...(d.invitation ? { invitation: d.invitation } : {}),
     ...(d.senderWrap ? { senderWrap: d.senderWrap } : {}),
     ...(d.opening3d ? { opening3d: d.opening3d } : {}),
-    elements: d.elements.map(e => ({ id: e.id, ...(e.groupId ? {groupId:e.groupId} : {}), type: e.type, elementVersion: e.elementVersion, layout: e.layout, props: publicProps(e), accessibility: e.accessibility, ...(e.motions ? {motions:e.motions} : {}), ...(e.assembly ? {assembly:e.assembly} : {}), ...(e.sound ? {sound:e.sound} : {}), ...(e.actions ? { actions: e.actions } : {}), ...(e.effects ? { effects: e.effects } : {}), ...(e.artwork ? { artwork: e.artwork } : {}), ...(own(e, 'visible') ? { visible: e.visible } : {}), ...(own(e, 'opacity') ? { opacity: e.opacity } : {}) })),
+    elements: d.elements.map(e => ({ id: e.id, ...(e.groupId ? {groupId:e.groupId} : {}), type: e.type, elementVersion: e.elementVersion, layout: e.layout, props: publicProps(e), accessibility: e.accessibility, ...(e.motions ? {motions:e.motions} : {}), ...(e.assembly ? {assembly:e.assembly} : {}), ...(e.sound ? {sound:e.sound} : {}), ...(e.actions ? { actions: e.actions } : {}), ...(e.effects ? { effects: e.effects } : {}), ...(e.artwork ? { artwork: e.artwork } : {}), ...(e.showInMode ? { showInMode: e.showInMode } : {}), ...(e.invitationWideRole ? { invitationWideRole:e.invitationWideRole } : {}), ...(own(e, 'visible') ? { visible: e.visible } : {}), ...(own(e, 'opacity') ? { opacity: e.opacity } : {}) })),
     responsive: d.responsive,
   };
 }

@@ -1,3 +1,4 @@
+import { compactInvitationDate } from './canvas/invitation.js';
 import { displayCopy } from './locale.js';
 
 // Versioned opt-in: published documents without this marker keep literal braces.
@@ -32,7 +33,8 @@ export function displayLayerText(element, document, translate) {
     return displayCopy(translate('recipient.address', { name }));
   }
   const value = binding === 'recipientName' ? name : binding ? document.bindings[binding]?.value : element.props.text;
-  return displayCopy(recipientText(value || '', name, document.personalization?.version === 1));
+  const copy = element.props.compactDate ? compactInvitationDate(value || '') : value || '';
+  return displayCopy(recipientText(copy, name, document.personalization?.version === 1));
 }
 export function coverHasRecipient(document) {
   const cover = document.scenes.find(s => s.id === document.entrySceneId);

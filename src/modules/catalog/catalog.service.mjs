@@ -1,3 +1,4 @@
+import { STATIONERY_TEMPLATES } from '../../../web/js/shared/canvas/original-seven-meta.js';
 import { DRIVE_TEMPLATE_META } from '../../../web/js/shared/canvas/drive-templates.js';
 import { INTERACTIVE_TEMPLATE_IDS } from '../../../web/js/shared/canvas/interactive-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from '../../../web/js/shared/canvas/correspondence-meta.js';
@@ -18,7 +19,7 @@ import { eventMetadata } from './event-metadata.mjs';
 import { systemCardType, normalizeCardTypeFilter, templateCardType } from '../../../web/js/shared/card-type.js';
 import { prioritizeTemplates } from '../../../web/js/shared/template-order.js';
 
-const LIBRARY_COLLECTION_IDS = ['garden-tea', ...DRIVE_TEMPLATE_META.map(t => t.id), ...INTERACTIVE_TEMPLATE_IDS, ...Object.keys(CORRESPONDENCE_TEMPLATES)];
+const LIBRARY_COLLECTION_IDS = ['garden-tea', ...DRIVE_TEMPLATE_META.map(t => t.id), ...INTERACTIVE_TEMPLATE_IDS, ...Object.keys(CORRESPONDENCE_TEMPLATES), ...Object.keys(STATIONERY_TEMPLATES)];
 const publicFields = ['id', 'title', 'subtitle', 'theme', 'style', 'price', 'scenes', 'effect', 'creator', 'featured', 'category', 'status', 'createdAt', 'isSeasonal', 'season', 'availableFrom', 'availableTo', 'palette', 'paletteLabel', 'paletteColors'];
 export function publicTemplate(template) {
   template = eventMetadata(template);

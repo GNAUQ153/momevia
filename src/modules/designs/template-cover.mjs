@@ -1,3 +1,5 @@
+import { isStationeryTemplate } from '../../../web/js/shared/canvas/original-seven-meta.js';
+import { stationeryCoverImages } from './builtin-media.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { templatePreviewDocument } from '../../../web/js/shared/canvas/presets.js';
 import { libraryDocument, libraryEntry, libraryText } from '../../../web/js/shared/canvas/library-state.js';
@@ -21,5 +23,9 @@ export function renderTemplateCover(id, locale, variant, { images, serifWoff2 })
   const title = libraryText(libraryEntry('template', id)?.definition.title, locale) ||
     translate('templates.' + id + '.title');
   const ariaLabel = translate('catalog.artwork.systemAlt', { title });
-  return previewSvg(coverVariant(document, variant, id), undefined, images, { serifWoff2, locale, ariaLabel });
+  const sceneId = isStationeryTemplate(id) && document.entrySceneId === 'scene-cover' && document.scenes.some(scene => scene.id === 'scene-card')
+    ? 'scene-card' : document.entrySceneId;
+  const cover = coverVariant({ ...document, entrySceneId: sceneId }, variant, id);
+  const elements = cover.scenes.find(scene => scene.id === cover.entrySceneId).elementIds;
+  return previewSvg(cover, undefined, stationeryCoverImages(cover.elements.filter(e => elements.includes(e.id)), images), { serifWoff2, locale, ariaLabel });
 }

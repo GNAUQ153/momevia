@@ -12,7 +12,8 @@ export function enforceEditPolicy(current, document) {
     throw canvasError(403, 'INVITATION_CREATOR_DRAFT', 'invitation.error.creator');
   if (document.invitation) {
     const slots = invitationSlotIds(current);
-    if (!slots || slots.dateElementId !== document.invitation.dateElementId || slots.venueElementId !== document.invitation.venueElementId)
+    if (!slots || slots.dateElementId !== document.invitation.dateElementId || slots.venueElementId !== document.invitation.venueElementId ||
+        (document.invitation.optionalDetails && !slots.optionalDetails))
       throw canvasError(403, 'INVITATION_SOURCE_UNSUPPORTED', 'invitation.error.source');
   }
   if (current.policy?.kind === 'creator-template') {

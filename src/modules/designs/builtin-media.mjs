@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
+import { stationeryArtwork } from '../../../web/js/shared/canvas/stationery-artwork.js';
 import { EVENT_MEDIA } from '../../../web/js/shared/canvas/event-media.js';
 import { photoSlots } from '../../../web/js/shared/canvas/interactions.js';
 import { canvasError } from './errors.mjs';
@@ -25,6 +26,25 @@ export function builtinCoverImages() {
     return [id, { url: `data:image/webp;base64,${media.bytes.toString('base64')}`, width: media.width, height: media.height }];
   }));
 }
+const stationeryCoverCache = new Map();
+export function stationeryCoverImages(elements, images) {
+  const ids = new Set(elements.flatMap(({props}) => [props.sourceArtwork, props.sourceMask, props.stationerySealSource, props.stationeryLinerSource]).filter(Boolean));
+  if (!ids.size) return images;
+  const combined = new Map(images);
+  for (const id of ids) {
+    if (!stationeryCoverCache.has(id)) {
+      const media = stationeryArtwork(id);
+      if (!media) continue;
+      const bytes = fs.readFileSync(new URL('../../../web/assets/envelope-studio/original-seven/' + media.file, import.meta.url));
+      if (createHash('sha256').update(bytes).digest('hex') !== media.sha256)
+        throw canvasError(503, 'BUILTIN_MEDIA_UNAVAILABLE', 'Cover artwork integrity mismatch');
+      stationeryCoverCache.set(id, { url: 'data:' + media.mime + ';base64,' + bytes.toString('base64'), width: media.width, height: media.height });
+    }
+    combined.set(id, stationeryCoverCache.get(id));
+  }
+  return combined;
+}
+
 export function builtinCoverResources() {
   // Static exports and DB-backed covers must use the same verified artwork
   // and embedded typeface. SVG images do not inherit the app's loaded fonts.

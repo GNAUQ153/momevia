@@ -1,3 +1,5 @@
+import { isStationeryTemplate } from './original-seven-meta.js';
+import { setStationeryPreview } from './original-seven-templates.js';
 import { DRIVE_TEMPLATE_META } from './drive-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from './correspondence-meta.js';
 import { signatureTemplateDefinition } from './signature/templates.js';
@@ -107,6 +109,7 @@ export function templatePreviewDocument(template, localize = canonicalText) {
     editInvitation(doc, 'date', '2027-01-09T15:00');
     editInvitation(doc, 'venue', localize('templates.garden-tea.previewVenue'));
   }
+  if (isStationeryTemplate(template?.id)) setStationeryPreview(doc, localize);
   const prediction = predictionCard(doc);
   if (prediction) {
     doc.bindings.senderName.value = 'Minh'; doc.bindings.recipientName.value = 'An';

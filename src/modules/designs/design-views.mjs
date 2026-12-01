@@ -3,6 +3,7 @@ import { publicInvitation, invitationSlots } from '../../../web/js/shared/canvas
 import { clearTemplateBindingDefaults } from '../../../web/js/shared/canvas/personalization.js';
 import { giftStatus } from '../gifts/access.mjs';
 import { effectiveSnapshot, eventVersion } from '../gifts/event-corrections.mjs';
+import { isStationeryTemplate } from '../../../web/js/shared/canvas/original-seven-meta.js';
 import { systemCardType } from '../../../web/js/shared/card-type.js';
 
 const copy = value => structuredClone(value);
@@ -11,10 +12,11 @@ const copy = value => structuredClone(value);
 export function invitationSlotIds(d) {
   // Catalog admits only published sources. Keep their supported event slots
   // editable in saved drafts even after a source stops being advertised.
-  if (systemCardType(d.source?.templateId) !== 'invitation' || d.policy?.kind !== 'sender-basic') return undefined;
+  const stationery = isStationeryTemplate(d.source?.templateId);
+  if ((!stationery && systemCardType(d.source?.templateId) !== 'invitation') || d.policy?.kind !== 'sender-basic') return undefined;
   const mapped = d.provenance?.slotMap?.elements;
   const slots = invitationSlots(d.document, { dateElementId: mapped?.['event-date'], venueElementId: mapped?.['event-location'] });
-  return slots ? { dateElementId: slots.date.id, venueElementId: slots.venue.id } : undefined;
+  return slots ? { dateElementId: slots.date.id, venueElementId: slots.venue.id, ...(stationery ? { optionalDetails: true } : {}) } : undefined;
 }
 export function designView(d) {
   const document = copy(d.document);
@@ -43,6 +45,8 @@ export function publicGiftView(gift) {
       base.invitation = invitation;
       base.eventVersion = eventVersion(gift);
     }
+    if (!invitation && base.documentSnapshot.invitation?.optionalDetails)
+      base.canvasInvitation = publicInvitation(base.documentSnapshot, { allowPartial: true });
     delete base.documentSnapshot.invitation;
   }
   return base;

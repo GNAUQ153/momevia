@@ -23,10 +23,13 @@ export function layoutStudioEnvelope({ stage, bodyViewport, bodyCanvas, nodes, s
   const paperBottom = artY + artHeight * 534 / 560;
   const actionY = desktop ? Math.min(paperBottom + 49, height - 54) : paperBottom + 25;
   const bodyHeight = Math.max(height, actionY + (desktop ? 52 : 88));
+  const fit = Math.min(1, height / bodyHeight);
   stage.style.height = stage.style.minHeight = height + 'px';
   bodyViewport.style.height = height + 'px';
-  bodyViewport.style.overflowY = bodyHeight > height + 1 ? 'auto' : '';
-  Object.assign(bodyCanvas.style, { width: width + 'px', height: bodyHeight + 'px', left:'0', zoom:'1' });
+  bodyViewport.style.overflowY = '';
+  // Keep the complete envelope and its actions inside a short landscape frame.
+  Object.assign(bodyCanvas.style, { width: width + 'px', height: bodyHeight + 'px',
+    left: (width * (1 - fit) / (2 * fit)) + 'px', zoom: String(fit) });
 
   const place = (model, node, box) => applyLayout(node, { ...model, layout: { ...model.layout, ...box } }, size);
   // Fit the source frame while preserving offsets and rotations authored on Canvas.

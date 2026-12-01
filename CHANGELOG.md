@@ -3,6 +3,7 @@
 - Giữ bảy mẫu stationery khi cập nhật từ `main`, gồm quyền sửa lời đáp và biên nhận sau hoàn tiền.
 - Ảnh bìa catalog và mùa lễ dùng đúng kích thước chung; lời chúc Graduation Pink có độ tương phản tối thiểu 4,5:1 trên nền giấy.
 - Thiệp dùng bố cục cuộn vẫn mở được trình xem trước và trang nhận khi không có phong bì stationery.
+- Phong bì stationery và các nút thao tác nằm trọn trong khung xem trên màn hình ngang thấp, không tạo vùng cuộn bên trong.
 
 ## Unreleased — Sửa lời đáp trên cùng trình duyệt (2026-11-30)
 

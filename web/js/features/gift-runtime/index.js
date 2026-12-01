@@ -347,7 +347,7 @@ export function mountPlayer(
     let firstContentPhoto = true;
     // Layer order changes stacking, while document order preserves reading and Tab.
     const presentation = scenePresentation(document, scene, invitation || document.invitation ? 'invitation' : 'greeting');
-    const studioEnvelope = screenFit && presentation.elements.find(e => e.props.stationeryConstruction === STUDIO_ENVELOPE_CONSTRUCTION);
+    const studioEnvelope = screenFit ? presentation.elements.find(e => e.props.stationeryConstruction === STUDIO_ENVELOPE_CONSTRUCTION) : null;
     const chapters = studioEnvelope?.props.stationeryOpen && !effectPreview && (invitation || document.invitation)
       ? invitationChapters(document) : [];
     stage.toggleAttribute('data-invitation-scroll', chapters.length > 0);

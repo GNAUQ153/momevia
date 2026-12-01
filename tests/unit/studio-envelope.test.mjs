@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
@@ -16,7 +16,9 @@ test('SvgPath đọc M/L/H/V/Q/Z, kể cả số âm viết liền, và báo l�
   assert.throws(() => new SvgPath('M0 0 C1 1 2 2 3 3'), SyntaxError);
 });
 
-test('Đường vẽ phong thư và bảng màu lấy đúng từ reference V28', () => {
+test('Đường vẽ phong thư và bảng màu lấy đúng từ reference V28', t => {
+  // Thư mục reference chỉ có trong repo, không đóng vào gói phát hành.
+  if (!existsSync(fileURLToPath(new URL('reference/MOMEVIA_Birthday_V28.html', root)))) return t.skip('reference không có trong gói phát hành');
   const reference = read('reference/MOMEVIA_Birthday_V28.html');
   for (const key of ['back', 'lid', 'liner', 'left', 'right', 'bottom'])
     assert(reference.includes(`d="${STUDIO_ENVELOPE_PATHS[key]}"`), key);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
@@ -84,8 +84,10 @@ test('Ảnh PNG phải đúng chữ ký và kích thước 256×256; lớp gốc
   assert.throws(() => art({ id: '../escape' }), /không hợp lệ/);
 });
 
-test('Byte của bộ đồ họa ổn định giữa Windows và Linux', () => {
+test('Byte của bộ đồ họa ổn định giữa Windows và Linux', t => {
   assert.equal(VectorArt.sanitize('<svg>\r\n<path d="M0 0"/>\r</svg>').includes('\r'), false);
+  // Gói phát hành không mang .gitattributes (chỉ có trong repo); kiểm tra cấu hình git khi file có mặt.
+  if (!existsSync(fileURLToPath(new URL('.gitattributes', root)))) return t.diagnostic('.gitattributes không có trong gói phát hành');
   assert.match(read('.gitattributes'), /^web\/assets\/stationery-kit\/\*\* -text/m);
 });
 

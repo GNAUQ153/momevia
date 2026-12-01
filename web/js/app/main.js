@@ -378,29 +378,36 @@ async function render({ transition = false, resetScroll = false } = {}) {
     } else if (route === "g" && id) {
       const lifetime = new AbortController();
       const giftEndpoint = `/gifts/gifts/${encodeURIComponent(id)}`;
-      const invite = new URLSearchParams(location.search).get("invite");
+      const search = new URLSearchParams(location.search);
+      const invite = search.get("invite");
       let query = invite ? `?invite=${encodeURIComponent(invite)}` : "";
       routeController = { dispose: () => lifetime.abort() };
       const closed = error => {
         if (error.status !== 410 || lifetime.signal.aborted || generation !== renderGeneration) return;
         showClosedGift(error);
       };
-      const initialReceipt = new URLSearchParams(location.search).get('r');
-      if (initialReceipt) query += `${query ? '&' : '?'}r=${encodeURIComponent(initialReceipt)}`;
+      const hasInitialReceipt = search.has('r');
+      const initialReceipt = search.get('r');
+      const receiptQuery = token => {
+        const params = new URLSearchParams(query);
+        params.set('r', token);
+        return '?' + params;
+      };
+      if (hasInitialReceipt) query = receiptQuery(initialReceipt);
       let { gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal });
       let gateTools;
       if (gift.recipientMode === 'self') {
         gateTools = await import('../features/gifts/recipient-gate.js');
-        let receipt = initialReceipt || gateTools.recipientSession(id);
+        let receipt = hasInitialReceipt ? initialReceipt : gateTools.recipientSession(id);
         if (gift.nameRequired && receipt) {
-          try { ({ gift } = await api.get(giftEndpoint + query + `${query ? '&' : '?'}r=${encodeURIComponent(receipt)}`, { signal: lifetime.signal })); }
+          try { ({ gift } = await api.get(giftEndpoint + receiptQuery(receipt), { signal: lifetime.signal })); }
           catch (error) { if (error.status !== 403) throw error; receipt = ''; }
         }
         if (gift.nameRequired) {
           receipt = await gateTools.openRecipientGate(main, { slug: id, endpoint: `${giftEndpoint}/recipient${query}`, api, signal: lifetime.signal });
-          query += `${query ? '&' : '?'}r=${encodeURIComponent(receipt)}`;
+          query = receiptQuery(receipt);
           ({ gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal }));
-        } else if (receipt && !initialReceipt) query += `${query ? '&' : '?'}r=${encodeURIComponent(receipt)}`;
+        } else if (receipt && !hasInitialReceipt) query = receiptQuery(receipt);
       }
       if (generation !== renderGeneration) return;
       let checking = false;
@@ -779,6 +786,7 @@ document.addEventListener("submit", async (event) => {
   const authEntry = form.id === "register-form" || form.id === "email-login-form";
   if ((authEntry || form.id === "support-form") && form.getAttribute("aria-busy") === "true") return;
   const submit = form.querySelector("[type=submit]");
+  if (form.id === 'reply-form' && submit?.disabled) return;
   const inlineError = form.querySelector(".auth-inline-error");
   if (inlineError) {
     inlineError.hidden = true;

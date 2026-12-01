@@ -17,6 +17,7 @@ const subjects = {
   paid_sandbox: 'order', paid_production: 'order',
 };
 const perSession = new Set(['interactive_open', 'reply_sent', 'rsvp_sent']);
+const sessionEventKeys = new Set([...perSession, 'trial_edited', 'edit_started']);
 
 export class JourneyService {
   constructor({ repository, secret, enabled, now = Date.now }) {
@@ -42,9 +43,10 @@ export class JourneyService {
     const subject = this.alias(subjects[type], id);
     const sessionKey = uuid(session) ? this.alias('session', session) : null;
     const relation = type === 'draft_created' ? 'trial' : type === 'gift_published' ? 'draft' : null;
+    const occurrence = operation || (sessionEventKeys.has(type) ? sessionKey : '') || '';
     const row = { type, card, subject, session: sessionKey,
       related: relation && uuid(related) ? this.alias(relation, related) : null, at: new Date(timestamp).toISOString(),
-      key: this.alias(type, subject + (operation || (perSession.has(type) ? sessionKey : ''))) };
+      key: this.alias(type, subject + occurrence) };
     await this.repository.insert(row);
   }
   record(...args) { this.run(() => this.write(...args)); }

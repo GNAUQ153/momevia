@@ -5,7 +5,10 @@ import { demoPurchaseAllowed } from '../checkout/demo-policy.mjs';
 export function registerPaymentRoutes(router, { service, config, resolveUser = currentUser }) {
   router.on('GET', '/payments/methods', ({ res }) => {
     const methods = service.methods();
-    sendJson(res, 200, { methods, ...(service.repurchaseAvailable?.() ? { repurchaseAvailable: true } : {}), ...(!methods.length && demoPurchaseAllowed(config, service.env) ? { demoPurchaseAvailable: true } : {}) });
+    sendJson(res, 200, { methods,
+      ...(service.repository?.quotaEnabled ? { publicationCreditsQa: true } : {}),
+      ...(service.repurchaseAvailable?.() ? { repurchaseAvailable: true } : {}),
+      ...(!methods.length && demoPurchaseAllowed(config, service.env) ? { demoPurchaseAvailable: true } : {}) });
   });
   router.on('GET', '/payments/orders/:orderId', async ({ req, res, params }) => {
     const user = await resolveUser(req, config.jwtSecret);

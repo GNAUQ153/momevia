@@ -292,10 +292,87 @@ body.is-playing-gift .recipient-shell > * {
 }
 .recipient-reply-actions {
   align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
   padding-block: 4px;
 }
-.recipient-reply-actions:has(> [hidden]), form.reply-step-source {
+.recipient-reply-actions:not(:has(> :not([hidden]))), form.reply-step-source {
   display: none;
+}
+[data-own-replies-launch], .own-replies-dialog button {
+  min-height: 44px;
+}
+.recipient-name-card > [data-own-replies-launch] {
+  margin-top: 12px;
+}
+.own-replies-unavailable {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: .875rem;
+  text-align: center;
+}
+.own-replies-unavailable:empty {
+  display: none;
+}
+.own-replies-dialog {
+  width: min(38rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--paper, white);
+}
+.own-replies-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.own-replies-dialog::backdrop {
+  background: rgb(33 26 35 / 55%);
+}
+.own-replies-dialog > header, .own-reply-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.own-replies-dialog h2, .own-replies-dialog p {
+  margin: 0;
+}
+.own-replies-content, .own-replies-list, [data-own-reply-card], [data-own-reply-card] form {
+  display: grid;
+  gap: 10px;
+}
+.own-replies-content {
+  overflow: auto;
+  padding: 2px;
+}
+.own-replies-content [role="status"]:empty, .own-replies-list:empty {
+  display: none;
+}
+[data-own-reply-card] {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+[data-own-reply-edit] {
+  justify-self: start;
+}
+.own-reply-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-own-reply-card] textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font: inherit;
+  font-size: 1rem;
 }
 .reply-compose {
   box-sizing: border-box;

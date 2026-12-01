@@ -87,6 +87,35 @@ test('two sender sessions, three drafts, two gifts and three recipient sessions 
 });
 function random() { return randomUUID(); }
 
+for (const editType of ['edit_started', 'trial_edited']) {
+  test(`visit counts two editing sessions on the same ${editType} subject, including its historical row`, async () => {
+    const { analytics, rows } = fixture();
+    const [first, second, draft, trial] = Array.from({ length: 4 }, random);
+    const subjectId = editType === 'edit_started' ? draft : trial;
+    for (const session of [first, second]) await analytics.write('visit', session, 'unspecified', { at: at(-9000) });
+    // The layout before session-scoped edit keys is durable in existing databases.
+    const subject = analytics.alias(editType === 'edit_started' ? 'draft' : 'trial', subjectId);
+    const key = analytics.alias(editType, subject);
+    rows.set(key, { type: editType, card: 'greeting', subject, key, session: analytics.alias('session', first),
+      related: null, at: at(-8000) });
+    await analytics.write('draft_created', draft, 'greeting', {
+      at: at(-7000), session: first, ...(editType === 'trial_edited' ? { related: trial } : {}),
+    });
+    for (const session of [second, second, first]) {
+      await analytics.write(editType, subjectId, 'greeting', { session, at: at(-4000) });
+    }
+    const report = await analytics.report(at(-10000), at(0));
+    assert.deepEqual(report.overall.visitToEdit, ratio(2, 2));
+    assert.equal(report.overall.drafts, 1);
+    assert.deepEqual(report.overall.draftToEdit, ratio(1, 1));
+    assert.deepEqual(report.byCardType.greeting.draftToEdit, ratio(1, 1));
+    assert.deepEqual(report.overall.trialToDraft, editType === 'trial_edited' ? ratio(1, 1) : ratio(0, 0));
+    for (const group of Object.values(report.byCardType)) {
+      assert.deepEqual(group.visitToEdit, { scope: 'overall_only', numerator: null, denominator: null, rate: null });
+    }
+  });
+}
+
 test('claim links a validated trial id independently of its account save key and accepts a legacy claim', async () => {
   const {analytics,rows}=fixture();
   const trialId=random(), session=random();
@@ -122,6 +151,33 @@ test('browser emits only trusted keyboard/click interactions and approved action
   assert.deepEqual(JSON.parse(calls[2].options.body),{type:'edit_started',id:draft});
   const sessions=new Set(calls.map(call=>call.options.headers['x-momevia-journey-session']));
   assert.equal(sessions.size,1);
+});
+
+test('browser records the same draft and trial once in each visiting session after inactivity', async t => {
+  let time = now;
+  const calls = [];
+  t.mock.method(Date, 'now', () => time);
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    calls.push({ session: options.headers['x-momevia-journey-session'], type: JSON.parse(options.body).type });
+    return { ok: true };
+  });
+  const { trackVisit, trackDraftEdit, trackTrialEdit } = await import('../../web/js/features/analytics/journey.js?session-expiry-test');
+  const draft = random(), trial = random();
+  function editSession() {
+    trackVisit();
+    trackDraftEdit(draft);
+    trackTrialEdit(trial, 'greeting');
+    trackDraftEdit(draft);
+    trackTrialEdit(trial, 'greeting');
+  }
+  editSession();
+  time += 31 * 60000;
+  editSession();
+  const sessions = new Set(calls.map(row => row.session));
+  assert.equal(sessions.size, 2);
+  for (const session of sessions) {
+    assert.deepEqual(calls.filter(row => row.session === session).map(row => row.type), ['visit', 'edit_started', 'trial_edited']);
+  }
 });
 
 test('UTC cutoff, purge while stopped, and failed asynchronous writes', async () => {

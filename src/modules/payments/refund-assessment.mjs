@@ -12,7 +12,7 @@ export async function refundAssessmentQuery(db) {
     WHEN c.gift_id IS NOT NULL AND c.consumed_at IS NOT NULL THEN 'consumed'
     ELSE 'unknown' END` : "'unavailable'";
   return {
-    projection: `CASE WHEN o.status='paid' AND o.user_id=r.requester_id AND EXISTS (
+    projection: `CASE WHEN o.status IN ('paid','refunded') AND o.user_id=r.requester_id AND EXISTS (
       SELECT 1 FROM payment_receipts r JOIN payment_intents p ON p.order_id=r.order_id
       WHERE r.order_id=o.id AND (${verifiedReceiptSql})
     ) THEN 1 ELSE 0 END AS receipt_consistent,

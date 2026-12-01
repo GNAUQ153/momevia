@@ -33,6 +33,8 @@ Các chỉ số như **nháp → chỉnh** vẫn dùng mẫu số của chính l
 
 ## Nguồn và chống trùng
 
+Một phiên chỉ được tính một lần khi sửa cùng một nháp hoặc bản dùng thử. Hai phiên chỉnh cùng một nháp có thể đóng góp hai lượt vào tỷ lệ truy cập → chỉnh. Mẫu số của tỷ lệ nháp → chỉnh vẫn tính một nháp. Với dữ liệu cũ, báo cáo chỉ tính được các phiên chỉnh mà hệ thống đã ghi lại.
+
 Trình duyệt phát truy cập, sửa có thay đổi, thao tác chia sẻ/tải và tương tác trong trang người nhận. Endpoint dành cho client nhận đúng danh sách trường và kiểm quyền sở hữu khi có ID nháp/quà của Sender. Endpoint mở thiệp kiểm quyền đọc hiện tại, token người nhận nếu cần, loại chủ quà đã đăng nhập và yêu cầu có nguồn trình duyệt cùng origin. Trình phát chỉ ghi tương tác từ thao tác trình duyệt tin cậy. Trình thu loại WebDriver; GET, preview, bot tải trang và nguồn thiếu Fetch Metadata không sinh lượt mở. Một client chủ ý giả dạng trình duyệt vẫn có thể làm sai tín hiệu tự khai.
 
 Máy chủ phát nháp đã tạo/lưu, preflight hoàn thành, công bố, reply/RSVP đã lưu và settlement đã đối chiếu. Nhập thay bởi chủ quà dùng luồng riêng. Một trial giữ mã qua đăng nhập và liên kết khi mã ở header khớp dữ liệu trial của thao tác tạo nháp đã xác nhận. Khóa lưu của tài khoản có thể khác mã trial. Retry cùng nháp, quà, reply, bản cập nhật RSVP hoặc đơn thanh toán dùng khóa chống trùng tại nơi lưu. Mở lại cùng quà/phiên chỉ tính một. Tải mẫu lên và duyệt phiên bản thuộc công cụ pilot cũ.

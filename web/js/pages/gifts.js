@@ -72,6 +72,6 @@ export function createGiftViews({
 }
 
 export function replyAudienceLabel(audience) {
-  const key = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudience', sender: 'gift.reply.senderAudience' }[audience];
+  const key = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudienceRecipient', sender: 'gift.reply.senderAudienceRecipient' }[audience];
   return key ? text(key) : '';
 }

@@ -22,6 +22,10 @@
   - gỡ test của phần đã xoá;
   - `test:architecture`, `test:browser`, demo và sao lưu dùng thiệp Card Studio;
   - gỡ `test:motion:browser`.
+- **Gộp với PR #41:**
+  - giữ backend sửa lời đáp trong 24 giờ (migration `023_reply_author_edits`, API lời đáp) và cách dựng tham số người nhận;
+  - gỡ giao diện sửa lời đáp gắn với trang quà cũ (`recipient-replies.js`, `reply-author-dialog.js`). Khi Card Studio có phần "Phản hồi" có thể lấy lại từ commit `957f313`;
+  - gỡ phần chỉnh thử mẫu, giá mẫu của Creator và mua mẫu (`mvp-commerce`).
 
 ## Unreleased - Gỡ route backend của kho mẫu, Creator và mua mẫu (2026-12-01)
 
@@ -255,6 +259,18 @@
 - Desktop: khung nổi ở góc phải và canvas 2D tự căn sang chỗ trống. Màn hình nhỏ: khung 3D thay chỗ canvas, đóng lại để quay về 2D.
 - Three.js chỉ tải khi mở khung; đóng khung, chuyển chế độ nhanh hoặc rời trang đều giải phóng WebGL. Thiết bị không có WebGL vẫn thiết kế bình thường.
 - Thêm unit test và test trình duyệt cho khung 3D trực tiếp.
+## Unreleased — Sửa lời đáp trên cùng trình duyệt (2026-11-30)
+
+- Người nhận có thể mở lại thiệp, xem lời đáp đã gửi từ trình duyệt này và sửa nội dung trong 24 giờ tính từ lần gửi đầu. Khi thiệp còn hiệu lực, họ vẫn xem được lời của mình sau hạn sửa.
+- Trình duyệt lưu mã riêng cho từng lời đáp. Máy chủ đối chiếu bằng mã băm. Khi chuyển sang máy khác hoặc xóa dữ liệu trang, người nhận cần dùng lại trình duyệt còn lưu mã để sửa. Quyền đọc chung vẫn do Sender chọn.
+- Migration `023_reply_author_edits` lưu bằng chứng tác giả và phiên bản của lời đáp mới trên MySQL. Lời đáp cũ chỉ có thể được xem theo quyền của thiệp.
+
+## Unreleased — Dùng thử, quyền xuất bản và giao dịch (2026-11-30)
+
+- Khám phá và trang chi tiết kiểm tra khả năng dùng thử của mẫu. Khách có thể sửa ba trường của Confetti trên cùng cảnh, đăng nhập và lưu lại vào đúng tài khoản sau khi mất phản hồi.
+- Creator có thể điều chỉnh giá cũ ngoài khoảng thanh toán. Giá miễn phí là 0 đồng, giá trả phí từ 1.000 đến 500.000 đồng. Trong môi trường thử, một lượt xuất bản áp dụng cho một thiệp chúc đến một người nhận chính hoặc một sự kiện có nhiều khách.
+- Người mua có thể theo dõi đơn đang chờ khi mất phản hồi tạo liên kết thanh toán và xem lại biên nhận gốc sau hoàn tiền mô phỏng. Hộp viết lời đáp thông báo cho người nhận biết ai được đọc.
+- Báo cáo Admin tính riêng từng phiên đã chỉnh cùng một nháp. Nhật ký lỗi HTTP và relay chỉ ghi thông tin chẩn đoán kỹ thuật.
 
 ## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
 

@@ -28,7 +28,7 @@ export class MySqlCheckoutRepository {
     const title = "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.templateTitle'))";
     const search = studioSearchSql(terms, title);
     const { items, pagination } = await sqlStudioPage(this.client, {
-      page, select: `id, ${title} AS title, gross_vnd`, scope: "FROM orders WHERE user_id=? AND status='paid'" + search.clause,
+      page, select: `id, ${title} AS title, gross_vnd`, scope: "FROM orders WHERE user_id=? AND status IN ('paid','refunded')" + search.clause,
       values: [userId, ...search.values], order: 'created_at DESC, id DESC',
     });
     return { items: items.map(row => ({ id: row.id, templateTitle: row.title, grossAmount: Number(row.gross_vnd) })), pagination };
@@ -102,9 +102,11 @@ export class MySqlCheckoutRepository {
       const [rows] = await this.client.execute(`SELECT o.*, CASE WHEN e.id IS NOT NULL
         AND o.user_id=d.user_id AND o.template_id=d.template_id
         AND o.payment_provider='local_demo_only' AND o.is_test=1 AND o.status='demo_paid'
+        ${this.quotaEnabled ? 'AND c.gift_id IS NULL AND c.consumed_at IS NULL' : ''}
         AND ${activeEntitlementSql} THEN 1 ELSE 0 END AS active_demo FROM demo_purchases d
         INNER JOIN orders o ON o.id=d.order_id
         LEFT JOIN template_entitlements e ON e.order_id=o.id
+        ${this.quotaEnabled ? 'LEFT JOIN publication_credits c ON c.entitlement_id=e.id' : ''}
         WHERE d.user_id=? AND d.template_id=? LIMIT 1`, [userId, templateId]);
       if (!rows.length) throw error;
       if (Number(rows[0].active_demo) !== 1) throw localizedError(409, 'errors.payment.previousClosed');

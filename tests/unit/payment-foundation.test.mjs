@@ -37,7 +37,11 @@ test('create returns PENDING link without giving access before a verified webhoo
   const calls=[];
   const repo={
     async createPending(q){calls.push(q);return {id:'intent',orderId:'ord',code:'1000012345',provider:q.provider,amount:q.amount,status:'pending'};},
-    async setLink(id,link){ calls.push({id,link}); },
+    async forUser(orderId, userId) {
+      assert.equal(userId, buyer.sub);
+      return {id:'intent',orderId,code:'1000012345',provider:'momo',amount:25000,status:'pending'};
+    },
+    async setLink(id,link){ calls.push({id,link}); return true; },
   };
   const result=await fixture(repo).create(buyer,'template-1','momo');
   assert.equal(result.status,'pending');

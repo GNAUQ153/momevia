@@ -16,6 +16,17 @@ import { paymentReference } from './settlement-evidence.mjs';
 
 const fromJson = value => typeof value === 'string' ? JSON.parse(value) : (value || {});
 const receiptNo = id => `MV-RC-${id.replace(/-/g, '').toUpperCase()}`;
+// A support review alone has no monetary effect. Only the isolated simulator writes this marker.
+const simulatedRefundSql = `(o.status='refunded' AND o.is_test=1 AND EXISTS (
+  SELECT 1 FROM payment_transactions x WHERE x.order_id=o.id AND x.status='refunded'
+    AND x.amount_vnd=o.gross_vnd AND BINARY x.provider=BINARY o.payment_provider
+    AND JSON_EXTRACT(x.provider_payload,'$.simulated')=CAST('true' AS JSON)))`;
+
+function refundView(row) {
+  if (row.order_status !== 'refunded') return {};
+  return Number(row.simulated_refund) === 1
+    ? { status: 'refunded', refundSimulated: true } : { status: 'refund_review' };
+}
 
 export class MySqlPaymentRepository {
   constructor(client = new MySqlClient(), { scopedCheckout = false, quotaEnabled = false } = {}) { this.client = client; this.scopedCheckout = scopedCheckout === true; this.quotaEnabled = quotaEnabled === true; this.finance = new FinanceReport(client); this.audit = new ReconciliationAudit(client); this.refunds = new RefundReviewRepository(client); }
@@ -104,24 +115,25 @@ export class MySqlPaymentRepository {
       amount: Number(row.amount_vnd), provider: row.provider, status: row.status,
       checkoutUrl: row.checkout_url || null, qrPayload: row.qr_payload || null, createdAt,
       providerPaymentId: row.provider_payment_id || null,
-      isTest: storedPaymentScope(row.is_test)
+      isTest: storedPaymentScope(row.is_test), ...refundView(row)
     };
   }
   async setLink(intentId, link) {
-    await this.client.execute(`UPDATE payment_intents SET checkout_url=?, qr_payload=?,provider_payment_id=?
-      WHERE id=? AND status='pending'`, [link.checkoutUrl, link.qrPayload || '', link.providerPaymentId || '', intentId]);
+    const [result] = await this.client.execute(`UPDATE payment_intents SET checkout_url=?, qr_payload=?,provider_payment_id=?
+      WHERE id=? AND status='pending' AND checkout_url IS NULL`, [link.checkoutUrl, link.qrPayload || '', link.providerPaymentId || '', intentId]);
+    return result.affectedRows === 1;
   }
   async forUser(orderId, userId) {
-    const [rows] = await this.client.execute(`SELECT p.*, o.is_test FROM payment_intents p
+    const [rows] = await this.client.execute(`SELECT p.*, o.is_test,o.status AS order_status,${simulatedRefundSql} AS simulated_refund FROM payment_intents p
       JOIN orders o ON o.id=p.order_id WHERE o.id=? AND o.user_id=? LIMIT 1`, [orderId, userId]);
     return rows[0] ? this.intentRow(rows[0]) : null;
   }
   async receipt(orderId, userId) {
     const [rows] = await this.client.execute(`SELECT r.*,o.user_id,o.template_id,o.gross_vnd,o.currency,
-      o.is_test,o.status,o.payload,p.paid_at FROM payment_receipts r
+      o.is_test,o.status AS order_status,o.payload,p.paid_at,${simulatedRefundSql} AS simulated_refund FROM payment_receipts r
       JOIN orders o ON o.id=r.order_id
       JOIN payment_intents p ON p.order_id=o.id
-      WHERE o.id=? AND o.user_id=? AND o.status='paid' AND (${verifiedReceiptSql}) LIMIT 1`,
+      WHERE o.id=? AND o.user_id=? AND o.status IN ('paid','refunded') AND (${verifiedReceiptSql}) LIMIT 1`,
       [orderId, userId]);
     const row = rows[0];
     if (!row) return null;
@@ -132,7 +144,7 @@ export class MySqlPaymentRepository {
       currency: row.currency, provider: row.provider,
       transactionReference: row.provider_reference, issuedAt: row.issued_at,
       paidAt: paidAtIso(row.paid_at),
-      testPayment: storedPaymentScope(row.is_test) === true, status: 'paid',
+      testPayment: storedPaymentScope(row.is_test) === true, status: 'paid', ...refundView(row),
       note: canonicalText('payment.receipt.taxNote'),
     };
   }
@@ -184,7 +196,8 @@ export class MySqlPaymentRepository {
         o.creator_amount_vnd,o.status AS order_status,t.creator_id AS seller_id
         FROM payment_intents p JOIN orders o ON o.id=p.order_id
         LEFT JOIN templates t ON t.id=o.template_id
-        WHERE p.provider=? AND p.provider_order_code=? FOR UPDATE`, [provider, code]);
+        WHERE p.provider=? AND p.provider_order_code=? AND p.amount_vnd=o.gross_vnd
+          AND o.currency='VND' AND BINARY p.provider=BINARY o.payment_provider FOR UPDATE`, [provider, code]);
       const item = matches[0];
       if (!item) throw localizedError(404, 'errors.payment.orderNotFound');
       if (Number(item.amount_vnd) !== amount) throw localizedError(400, 'errors.payment.amountMismatch');

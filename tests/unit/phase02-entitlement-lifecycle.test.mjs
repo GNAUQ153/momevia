@@ -1,12 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { once } from 'node:events';
 import { CheckoutService } from '../../src/modules/checkout/checkout.service.mjs';
 import { MySqlCheckoutRepository } from '../../src/modules/checkout/mysql.repository.mjs';
 import { activeEntitlementSql, entitlementSourceSql, entitlementStateSql, summarizeEntitlements } from '../../src/modules/checkout/entitlement-policy.mjs';
-import { registerRoutes } from '../../src/modules/checkout/routes.mjs';
-import { Router, HttpError } from '../../src/shared/http.mjs';
 
 const catalog = { async getTemplate(id) { return { id, price: id === 'free' ? 0 : 59000 }; } };
 const buyer = { sub: 'buyer', role: 'sender' };
@@ -83,37 +79,3 @@ test('Quyền MySQL: đơn đã thu hồi hoặc không hợp lệ không đư�
   assert.deepEqual(calls, [['buyer', 'premium']]);
 });
 
-test('HTTP: chi tiết chỉ của session; Admin tổng hợp riêng, không lộ payload, không cache', async () => {
-  const service = fixture();
-  const router = new Router();
-  const resolveUser = async req => {
-    const actor = req.headers['x-fixture-user'];
-    if (!actor) throw new HttpError(401, 'Unauthorized');
-    return { sub: actor, role: actor === 'admin' ? 'admin' : 'sender' };
-  };
-  registerRoutes(router, { service, config: {}, resolveUser });
-  const server = http.createServer((req, res) => router.handle(req, res));
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const get = (path, actor) => fetch(`http://127.0.0.1:${server.address().port}${path}`, { headers: actor ? { 'x-fixture-user': actor } : {} });
-  try {
-    assert.equal((await get('/licenses/premium/details')).status, 401);
-    const response = await get('/licenses/premium/details?userId=other', buyer.sub);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-    const details = await response.json();
-    assert.equal(details.totals.active, 2);
-    assert.doesNotMatch(JSON.stringify(details), /secret|privatePayload|userId|orderId/);
-    assert.equal((await get('/licenses/premium/details?userId=buyer', 'other').then(r => r.json())).totals.active, 1);
-    assert.equal((await get('/admin/entitlements/summary')).status, 401);
-    assert.equal((await get('/admin/entitlements/summary?role=admin', buyer.sub)).status, 403);
-    const adminResponse = await get('/admin/entitlements/summary', 'admin');
-    assert.equal(adminResponse.status, 200);
-    assert.equal((await adminResponse.json()).totals.active, 3);
-    // Hợp đồng cũ vẫn giữ nguyên.
-    assert.deepEqual(await get('/licenses/premium', buyer.sub).then(r => r.json()), { templateId: 'premium', free: false, licensed: true });
-  } finally {
-    server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
-  }
-});

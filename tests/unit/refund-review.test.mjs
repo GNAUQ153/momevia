@@ -201,16 +201,12 @@ test('Migration, routes và front-end có đầy đủ luồng và không thêm 
   const migration = await readFile(new URL('../../database/migrations/010_refund_review.sql', import.meta.url), 'utf8');
   const dbVerify = await readFile(new URL('../../database/scripts/mysql-verify.mjs', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../../src/modules/payments/routes.mjs', import.meta.url), 'utf8');
-  const app = await readFile(new URL('../../web/js/app/main.js', import.meta.url), 'utf8');
   assert.match(migration, /UNIQUE KEY refund_review_order_uk/);
   assert.match(migration, /refund_review_events/);
   assert.match(dbVerify, /'010_refund_review'/);
   assert.match(dbVerify, /'refund_review_requests', 'refund_review_events'/);
   assert.match(routes, /'POST', '\/payments\/orders\/:orderId\/refund-request'/);
   assert.match(routes, /'POST', '\/payments\/admin\/refund-requests\/:requestId\/transition'/);
-  assert.match(app, /refundBuyerPanel\(payment, refundRequest, refundAvailable\)/);
-  assert.match(app, /form.id === 'refund-request-form'/);
-  assert.match(app, /"refund-request-form",/); // Submit must be intercepted to avoid query-string PII.
   const adminView = await readFile(new URL('../../web/js/pages/admin-payments.js', import.meta.url), 'utf8');
   assert.match(adminView, /refundAdminPanel\(refunds, refundPage\)/);
   assert.doesNotMatch(routes, /refund-execute|refund-provider|payout-execute/);

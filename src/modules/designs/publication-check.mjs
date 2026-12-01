@@ -2,7 +2,7 @@ import { requireNamingEnabled } from '../gifts/recipients.mjs';
 import { validateDocument, assetIds } from '../../../web/js/shared/canvas/index.js';
 import { PREDICTION_KIND } from '../../../web/js/shared/canvas/prediction.js';
 import { invitationTimingIssue } from '../../../web/js/shared/canvas/invitation.js';
-import { lockedVisibleNames, visibleBindingKeys } from '../../../web/js/shared/canvas/personalization.js';
+import { visibleBindingKeys } from '../../../web/js/shared/canvas/personalization.js';
 import { canvasError } from './errors.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { designView } from './design-views.mjs';
@@ -13,17 +13,16 @@ const preflightCopy = (path, code, messageKey, messageParams) => ({
 });
 
 // Callback đọc dữ liệu có thể đến từ transaction xuất bản, không tự mở repository mới.
-export async function checkPublication(design, { getAsset, hasLicense, getTemplate, assetExists, config, profile }) {
-  if (design.provenance?.purpose === 'creator') throw canvasError(403, 'CREATOR_DRAFT', 'Gửi bản mẫu qua Creator Studio để Admin duyệt.');
-  const blockers = []; let authorization = { status: 'allowed', reasonCodes: [] }; let template = null;
-  const { document, reviewTemplateDefaults } = designView(design);
-  const editable = design.policy?.kind === 'creator-template' ? design.policy.editableBindings : null;
+// Kho mẫu, Creator và quyền mẫu trả phí đã gỡ: mọi bản nháp Card Studio đều được phép gửi khi đủ nội dung.
+export async function checkPublication(design, { getAsset, assetExists, config }) {
+  if (design.source?.kind === 'template' || design.provenance?.purpose === 'creator')
+    throw canvasError(410, 'LEGACY_DRAFT_RETIRED', 'Bản nháp từ kho mẫu cũ không còn gửi được. Hãy tạo thiết kế mới bằng Card Studio.');
+  const blockers = []; const authorization = { status: 'allowed', reasonCodes: [] };
+  const { document } = designView(design);
   if (document.personalization?.mode !== 'manual' && document.personalization) {
     try { requireNamingEnabled(document.personalization, design.ownerId); } catch { blockers.push(preflightCopy('personalization', 'RECIPIENT_DISABLED', 'recipient.error.disabled')); }
-    if (editable && !editable.includes('recipientName')) blockers.push(preflightCopy('personalization', 'RECIPIENT_LOCKED', 'recipient.locked'));
     if (document.personalization.mode === 'list' && !document.personalization.names?.length) blockers.push(preflightCopy('personalization.names', 'RECIPIENT_LIST_REQUIRED', 'recipient.error.list'));
   }
-  if (reviewTemplateDefaults) blockers.push(preflightCopy('document.bindings', 'REVIEW_TEMPLATE_DEFAULTS', 'editor.preflight.reviewDefaults'));
   try { validateDocument(document, { mode: 'publish', requiredBindings: [] }); }
   catch (error) {
     for (const detail of error.details || [{ path: 'document', code: 'INVALID_DOCUMENT', message: error.message }]) {
@@ -55,31 +54,16 @@ export async function checkPublication(design, { getAsset, hasLicense, getTempla
     return element.type !== 'image' || Boolean(element.props.assetId || element.props.caption?.trim());
   });
   if (!hasContent) blockers.push(preflightCopy('document.elements', 'EMPTY_DESIGN', 'editor.preflight.empty'));
-  if (design.source.kind === 'template') {
-    try {
-      template = design.provenance?.adapter === 'creator-v1'
-        ? { id: design.source.templateId, title: design.title, price: design.provenance.price, status: 'published' }
-        : await getTemplate(design.source.templateId);
-      if (template?.price > 0 && profile.mode && profile.checkoutMode && profile.mode !== profile.checkoutMode) throw canvasError(503, 'CHECKOUT_PROFILE_UNSUPPORTED', 'Quyền mẫu trả phí cần Checkout cùng profile dữ liệu.');
-      if (!template || template.status === 'rejected') authorization = { status: 'denied', reasonCodes: ['TEMPLATE_UNAVAILABLE'] };
-      else if (template.price > 0 && !await hasLicense(design.ownerId, design.source.templateId)) authorization = { status: 'needs_template_license', reasonCodes: ['TEMPLATE_LICENSE_REQUIRED'] };
-    } catch (error) {
-      if (error.status === 404) authorization = { status: 'denied', reasonCodes: ['TEMPLATE_UNAVAILABLE'] };
-      else throw Object.assign(canvasError(503, 'AUTHORIZATION_UNAVAILABLE', 'Không kiểm tra được quyền mẫu. Thử lại sau.', [{ path: 'authorization', status: 'unavailable' }]), { authorization: { status: 'unavailable', reasonCodes: [error.code || 'AUTHORIZATION_UNAVAILABLE'] } });
-    }
-  }
   for (const id of assetIds(design.document)) {
     const a = await getAsset(id);
     if (!a || a.ownerId !== design.ownerId || a.status !== 'ready' || !assetExists(a))
       blockers.push(preflightCopy(`assets.${id}`, 'ASSET_NOT_READY', 'editor.preflight.asset'));
   }
-  if (authorization.status !== 'allowed') blockers.push(preflightCopy('source', authorization.reasonCodes[0], 'editor.preflight.permission'));
   const values = design.document.bindings;
   const predictionStory = elements.some(e => e.type === 'interaction' && e.props.kind === PREDICTION_KIND && e.visible !== false && e.opacity !== 0);
   const visibleBindings = visibleBindingKeys(document);
   for (const [key, max] of [['recipientName', 60], ['senderName', 60], ['message', 1000]]) {
     if (key === 'recipientName' && document.personalization && document.personalization.mode !== 'manual') continue;
-    if (editable && !editable.includes(key)) continue;
     // Tương tác dự đoán dùng hai kết thúc thay cho lời chúc chung không hiển thị.
     if (key === 'message' && predictionStory && !visibleBindings.has(key)) continue;
     const v = values[key]?.value;
@@ -87,8 +71,6 @@ export async function checkPublication(design, { getAsset, hasLicense, getTempla
       blockers.push(preflightCopy(`bindings.${key}`, 'BINDING_REQUIRED', 'editor.preflight.binding',
         { binding: { format: 'message', key: `catalog.personalization.${key}` }, max }));
   }
-  return { designId: design.id, revision: design.revision, documentHash: hash(design.document), authorization, canPublish: authorization.status === 'allowed' && blockers.length === 0,
-    blockers, warnings: editable && lockedVisibleNames(document, editable).length
-      ? [preflightCopy('document.bindings', 'LOCKED_NAMES_OMITTED', 'editor.preflight.lockedNames')] : [],
-    summary: { sceneCount: document.scenes.length, assetCount: assetIds(document).length }, ...(template ? { template: { id: template.id, title: template.title, price: template.price } } : {}) };
+  return { designId: design.id, revision: design.revision, documentHash: hash(design.document), authorization, canPublish: blockers.length === 0,
+    blockers, warnings: [], summary: { sceneCount: document.scenes.length, assetCount: assetIds(document).length } };
 }

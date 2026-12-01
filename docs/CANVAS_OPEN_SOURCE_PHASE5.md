@@ -1,5 +1,7 @@
 # Momevia — Canvas Editor nâng cao (Phase 5, beta)
 
+> **Lưu ý (01/12/2026):** tài liệu này ghi lại quyết định cũ. Fabric.js đã được thay bằng Konva (MIT) và gỡ khỏi dự án. Xem [ENGINE_ARCHITECTURE.md](ENGINE_ARCHITECTURE.md). Nguyên tắc không lưu JSON riêng của thư viện vẽ và mọi thay đổi đi qua `validateDocument()` vẫn giữ nguyên.
+
 ## Quyết định kiến trúc
 
 Momevia sử dụng **Canvas document schema v1** làm nguồn dữ liệu duy nhất. Trình xem thiệp của người nhận giữ nguyên DOM-based player (nhiều cảnh, chuyển cảnh, phản hồi, quyền truy cập). Công cụ Fabric Studio mới chỉ mở trong trang editor dành cho Sender/Creator với quyền chỉnh bố cục và **không lưu Fabric JSON vào MySQL**.

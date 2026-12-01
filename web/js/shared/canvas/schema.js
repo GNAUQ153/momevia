@@ -14,6 +14,7 @@ import { validatePortableEffect, validateVector } from './library-contract.js';
 import { SOUND_TYPES, usesSound, validateSound } from './sound.js';
 import { usesMotions, validateMotions, validateAssembly } from './motion-stack.js';
 import {NATURAL_OPENINGS,OBJECT_APPEARANCE} from './natural-objects.js';
+import { CardStudioError, cardStudioAssetIds, validateCardStudio } from '../card-studio/index.js';
 
 const CANVAS_VERSIONS = Object.freeze([1, 2, 3, 4]);
 export const runtimeVersionFor = document => document.schemaVersion;
@@ -188,7 +189,7 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   preflightTree(document);
   const serialized = JSON.stringify(document);
   if (new TextEncoder().encode(serialized).length > LIMITS.documentBytes) fail('document', 'Thiết kế vượt giới hạn 256 KiB.', 'DOCUMENT_BUDGET');
-  object(document, 'document', ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive', 'soundtrack', 'personalization', 'invitation', 'senderWrap', 'opening3d', 'envelopeStudio'], ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive']);
+  object(document, 'document', ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive', 'soundtrack', 'personalization', 'invitation', 'senderWrap', 'opening3d', 'envelopeStudio', 'cardStudio'], ['schemaVersion', 'registryVersion', 'artboard', 'entrySceneId', 'bindings', 'assets', 'scenes', 'elements', 'responsive']);
   if (own(document, 'envelopeStudio')) {
     const path = 'envelopeStudio';
     const state = document.envelopeStudio;
@@ -259,6 +260,13 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   for (const [i, a] of document.assets.entries()) { const p = `assets.${i}`; object(a, p, ['assetId', 'kind'], ['assetId', 'kind']); id(a.assetId, `${p}.assetId`); enumeration(a.kind, `${p}.kind`, document.schemaVersion >= 3 ? ['image','audio','video'] : ['image']); if (assets.has(a.assetId)) fail(p, 'Asset trùng ID.'); assets.add(a.assetId); }
   const videoAssets=new Set(document.assets.filter(a=>a.kind==='video').map(a=>a.assetId));
   const imageAssets = new Set(document.assets.filter(a=>a.kind==='image').map(a=>a.assetId));
+  const audioAssets = new Set(document.assets.filter(a => a.kind === 'audio').map(a => a.assetId));
+  // Card Studio kiểm tra cả tài sản ảnh và âm thanh đã khai báo.
+  if (own(document, 'cardStudio')) {
+    if (own(document, 'envelopeStudio')) fail('cardStudio', 'Không dùng đồng thời hai trình thiết kế phong thư.', 'INVALID_EDITOR');
+    try { validateCardStudio(document.cardStudio, { assetIds: imageAssets, audioIds: audioAssets }); }
+    catch (error) { if (error instanceof CardStudioError) fail(error.path, error.message, 'CARD_STUDIO'); throw error; }
+  }
   array(document.scenes, 'scenes', LIMITS.scenes); array(document.elements, 'elements', LIMITS.elements);
   if (!document.scenes.length) fail('scenes', 'Cần ít nhất một cảnh.');
   const sceneIds = new Set(), elementIds = new Set(), assigned = new Set();
@@ -383,7 +391,7 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
 }
 
 export function imageAssetIds(document) { return [...new Set(document.elements.flatMap(photoSlots).map(photo => photo.assetId).filter(Boolean))]; }
-export function assetIds(document) { return [...new Set([...imageAssetIds(document),...document.elements.filter(e=>e.type==='interaction'&&e.props.kind==='local-video'&&e.props.videoAssetId).map(e=>e.props.videoAssetId),...document.elements.filter(e=>e.sound?.kind==='audio').map(e=>e.sound.assetId)])]; }
+export function assetIds(document) { return [...new Set([...imageAssetIds(document),...cardStudioAssetIds(document.cardStudio),...document.elements.filter(e=>e.type==='interaction'&&e.props.kind==='local-video'&&e.props.videoAssetId).map(e=>e.props.videoAssetId),...document.elements.filter(e=>e.sound?.kind==='audio').map(e=>e.sound.assetId)])]; }
 
 export function duplicateDocument(document, { idFactory = () => globalThis.crypto.randomUUID() } = {}) {
   const result = validateDocument(document); const ids = new Map();
@@ -417,6 +425,7 @@ export function publicDocument(document) {
     ...(d.invitation ? { invitation: d.invitation } : {}),
     ...(d.senderWrap ? { senderWrap: d.senderWrap } : {}),
     ...(d.opening3d ? { opening3d: d.opening3d } : {}),
+    ...(d.cardStudio ? { cardStudio: d.cardStudio } : {}),
     elements: d.elements.map(e => ({ id: e.id, ...(e.groupId ? {groupId:e.groupId} : {}), type: e.type, elementVersion: e.elementVersion, layout: e.layout, props: publicProps(e), accessibility: e.accessibility, ...(e.motions ? {motions:e.motions} : {}), ...(e.assembly ? {assembly:e.assembly} : {}), ...(e.sound ? {sound:e.sound} : {}), ...(e.actions ? { actions: e.actions } : {}), ...(e.effects ? { effects: e.effects } : {}), ...(e.artwork ? { artwork: e.artwork } : {}), ...(own(e, 'visible') ? { visible: e.visible } : {}), ...(own(e, 'opacity') ? { opacity: e.opacity } : {}) })),
     responsive: d.responsive,
   };

@@ -23,7 +23,8 @@ for (const entry of ['src', 'web', 'scripts/dev', 'package.json', 'dev.mjs']) {
 fs.symlinkSync(path.join(root, 'node_modules'), path.join(fixture, 'node_modules'), 'junction');
 let child, ended, browser, logs = '';
 async function waitUntil(check, description) {
-  for (let i = 0; i < 100; i++) {
+  // Lần chạy đầu phải khởi động máy chủ và tạo dữ liệu Card Studio qua HTTP; chờ tối đa 30 giây.
+  for (let i = 0; i < 300; i++) {
     if (await check()) return;
     await delay(100);
   }
@@ -80,24 +81,28 @@ try {
   assert.equal((await fetch(base + '/js/pages/home.js')).headers.get('cache-control'), 'no-store');
 
   // Open previews and editing routes keep their live state until safe refresh.
-  await page.locator('.mkt-actions [data-template-preview]').click();
-  await page.getByRole('dialog').locator('[data-runtime-element="open-memory"]').waitFor();
+  // Hộp chọn loại thiệp đang mở: demo không được tải lại trang dưới tay người dùng.
+  await page.locator('.mkt-actions [data-home-create]').click();
+  await page.locator('.home-create-dialog[open]').waitFor();
   fs.writeFileSync(homeFile, original.replace('class="mkt-hero__intro"', 'class="mkt-hero__intro" data-demo-update="two"'));
   await waitUntil(async () => (await (await fetch(base + '/js/pages/home.js')).text()).includes('data-demo-update="two"'), 'changed source served while preview open');
   await delay(1500);
   assert.equal(await page.locator('[data-demo-update="one"]').count(), 1);
-  assert.equal(await page.getByRole('dialog').isVisible(), true);
+  assert.equal(await page.locator('.home-create-dialog').evaluate(node => node.open), true);
   await page.keyboard.press('Escape');
   await page.locator('[data-demo-update="two"]').waitFor();
 
   const separator = cookie.indexOf('=');
   await page.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: base, httpOnly: true, sameSite: 'Lax' }]);
   await page.goto(state.senderDraft);
-  const unsavedField = page.locator('[data-editor-field="binding.message"]');
+  // Card Studio: chọn lời nhắn trên thiệp rồi sửa ở bảng trái.
+  await page.locator('.cs-rail__item[data-tab="card"]').click();
+  await page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Edited draft must survive' }).click();
+  const unsavedField = page.locator('.cs-panel textarea');
   await unsavedField.waitFor();
   // Model an edit whose save has not reached the server yet.
   await page.route('**/api/designs/designs/*/save', route => route.abort());
-  await unsavedField.fill('Unsaved Canvas edit must not disappear on source refresh.');
+  await unsavedField.fill('Unsaved Card Studio edit must not disappear on source refresh.');
   await unsavedField.press('Tab');
   const backendFile = path.join(fixture, 'src/server/app.mjs');
   const backend = fs.readFileSync(backendFile, 'utf8');
@@ -106,7 +111,7 @@ try {
     try { return (await fetch(base)).headers.get('x-demo-test') === 'restarted'; } catch { return false; }
   }, 'backend source restarted');
   await delay(1500);
-  assert.equal(await unsavedField.inputValue(), 'Unsaved Canvas edit must not disappear on source refresh.');
+  assert.equal(await unsavedField.inputValue(), 'Unsaved Card Studio edit must not disappear on source refresh.');
   assert.deepEqual((await api(draftUrl)).design, saved, 'Edited draft, revision, rights and session survive restart');
   assert.deepEqual((await api(giftUrl)).gift, gift, 'Published snapshot survives restart');
   assert(fs.readFileSync(stateFile).equals(stateBytes));

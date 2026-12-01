@@ -7,7 +7,6 @@ import { staticFile } from './static.mjs';
 
 const defaultRoutes = [
   ['/api/auth', 4101],
-  ['/api/catalog', 4102],
   ['/api/checkout', 4104],
   ['/api/gifts', 4103],
   ['/api/support', 4105],
@@ -29,6 +28,11 @@ export function createGatewayServer(config, routes = defaultRoutes) {
         // Bảo vệ các thao tác ghi khỏi yêu cầu cross-origin qua cookie phiên.
         if (req.method === 'POST') requireRequestOrigin(req, config);
         return proxy(req, res, service[1], route + url.search);
+      }
+      // API không có service nhận (gồm các route đã gỡ như kho mẫu) trả 404 JSON.
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify({ error: 'Không tìm thấy tài nguyên.' }));
       }
       if (!['GET', 'HEAD'].includes(req.method)) {
         res.writeHead(405); return res.end();

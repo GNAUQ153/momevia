@@ -516,31 +516,169 @@
   }
 }
 
-.sender-small-preview {
+
+.gift-letter-opening .letter-desk {
+  position: relative;
+}
+
+.gift-letter-opening__surface {
+  position: absolute;
+  inset: 0 0 58px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gift-letter-opening .letter-desk[data-renderer="three"] {
+  align-content: end;
+}
+
+.gift-letter-opening .letter-desk[data-renderer="three"] .gift-letter-opening__surface {
+  visibility: visible;
+}
+
+.gift-letter-opening__surface canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Khung xem 3D và các nhóm tùy chỉnh trong chế độ tạo thiệp nhanh. */
+.editor-main .editor-workspace.is-quick[data-sender-wrap-studio] .editor-library,
+.editor-main .editor-workspace.is-quick[data-sender-wrap-studio] .editor-stage-column {
+  padding: clamp(14px, 2vw, 28px);
+  background: #fffdf9;
+}
+
+[data-sender-wrap-studio] .sender-steps {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--sender-edge);
+}
+
+[data-sender-wrap-studio] .sender-steps button {
+  flex: 1 0 auto;
+}
+
+[data-sender-wrap-studio] .sender-wrap-group__choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+[data-sender-wrap-studio] button.sender-choice {
+  min-height: 68px;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+
+.sender-envelope-preview {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sender-preview__frame.letter-desk {
+  position: relative;
+  display: grid;
+  place-items: stretch;
+  min-height: clamp(270px, 47dvh, 550px);
+  padding: 0;
+}
+
+.sender-preview__frame > .letter-desk {
+  min-height: inherit;
+  border: 0;
+  border-radius: 0;
+}
+
+.sender-preview__surface {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.sender-preview__frame[data-renderer="three"] .sender-preview__surface {
+  visibility: visible;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.sender-preview__frame[data-renderer="three"] .sender-preview__surface:active {
+  cursor: grabbing;
+}
+
+.sender-preview__surface canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sender-preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sender-preview__actions button,
+.sender-look__switch .sender-panel-toggle {
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid var(--sender-edge);
+  border-radius: 10px;
+  color: var(--sender-action);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sender-preview__actions button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.sender-preview__actions button:focus-visible {
+  outline: 3px solid #7853a0;
+  outline-offset: 2px;
+}
+
+.sender-preview__summary {
+  margin: 0;
+  color: var(--sender-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sender-look__switch .sender-panel-toggle {
   display: none;
 }
 
-@media (max-width: 860px) {
-  .is-quick.has-sender-journey:has(#sender-wrap:not([hidden])) .editor-stage-column.shows-sender-wrap {
+@media (min-width: 1025px) {
+  .editor-main .editor-workspace.is-quick[data-sender-wrap-studio] .editor-grid {
+    grid-template-columns: minmax(340px, .88fr) minmax(0, 1.12fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .editor-main .editor-workspace.is-quick[data-sender-wrap-studio] .editor-stage-column {
+    order: -1;
+  }
+
+  .editor-main .editor-workspace.is-quick[data-sender-wrap-studio] .editor-stage-column.shows-sender-wrap {
+    height: auto;
+  }
+
+  [data-sender-wrap-studio] .sender-preview__frame.letter-desk {
+    min-height: clamp(240px, 37dvh, 360px);
+  }
+
+  [data-sender-wrap-studio] .sender-look__switch {
+    flex-wrap: wrap;
+  }
+
+  [data-sender-wrap-studio] .sender-look__switch .sender-panel-toggle {
+    display: inline-flex;
+  }
+
+  .editor-main .editor-workspace.sender-options-closed.is-quick[data-sender-wrap-studio] .editor-library {
     display: none;
-  }
-
-  .sender-small-preview {
-    display: block;
-    margin: 13px 0;
-  }
-
-  .sender-small-preview .letter-desk {
-    min-height: 216px;
-    gap: 14px;
-    padding: 17px;
-  }
-
-  .sender-small-preview .letter-packet {
-    width: min(68%, 190px);
-  }
-
-  .sender-small-preview .letter-address__name {
-    font-size: 20px;
   }
 }

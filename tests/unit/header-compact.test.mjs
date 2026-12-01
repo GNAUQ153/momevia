@@ -42,5 +42,4 @@ test('Browser regression vẫn chống tràn ngang và xác nhận menu hoạt �
   assert.match(browserTest, /documentElement\.scrollWidth\), width/);
   assert.match(browserTest, /width === 1024/);
   assert.match(browserTest, /await toggle\.press\('Escape'\)/);
-  assert.match(browserTest, /compactFontSize >= 14/);
 });

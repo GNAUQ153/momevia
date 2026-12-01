@@ -60,7 +60,6 @@ if (!prepared) {
   writeJson('runtime.json', { jwtSecret: key(), internalKey: key() });
   writeJson('tai-khoan-demo.json', {
     admin: account('admin', 'Admin demo Momevia'),
-    creator: account('creator', 'Mai Vy · Creator'),
     sender: account('sender', 'Minh Khôi · Sender'),
   });
   fs.mkdirSync(appDir);
@@ -162,7 +161,6 @@ try {
             // dictionaries. Refresh its module cache when those files change.
             if (batch.some(file => !file.startsWith('web' + path.sep) ||
                 file.startsWith(path.join('web', 'js', 'shared') + path.sep) ||
-                file.startsWith(path.join('web', 'js', 'features', 'canvas-editor', 'library')) ||
                 file === path.join('web', 'js', 'features', 'catalog', 'filter.js') ||
                 file.startsWith(path.join('web', 'assets', 'locales') + path.sep))) {
               await stopChild();

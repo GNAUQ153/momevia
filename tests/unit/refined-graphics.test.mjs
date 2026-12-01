@@ -6,7 +6,6 @@ import sharp from 'sharp';
 import { NATURAL_MEDIA_IDS } from '../../web/js/shared/canvas/natural-media.js';
 import { REFINED_MEDIA, REFINED_MEDIA_IDS } from '../../web/js/shared/canvas/refined-media.js';
 import { EVENT_MEDIA } from '../../web/js/shared/canvas/event-media.js';
-import { builtinLibraryItems } from '../../src/modules/designs/library.seed.mjs';
 
 test('refined media retain legacy hashes and safe transparent margins at every rendition size', async () => {
   for (const id of ['event-natural-element-open-kit-cloud-2f1bbabd6c09', 'event-natural-element-open-vintage-flower-f64025de5762']) {
@@ -35,12 +34,3 @@ test('refined media retain legacy hashes and safe transparent margins at every r
   }
 });
 
-test('cloud shadow can be disabled independently of its contiguous source image', () => {
-  const row = builtinLibraryItems().find(item => item.kind === 'element' && item.id === 'natural-open-kit-cloud');
-  assert.equal(row.definition.elements.length, 1);
-  const model = row.definition.elements[0];
-  assert.equal(model.props.assetId, REFINED_MEDIA_IDS['element-open-kit-cloud']);
-  assert.equal(model.effects.surface.id, 'paper-shadow-v2');
-  delete model.effects.surface;
-  assert.equal(model.props.assetId, REFINED_MEDIA_IDS['element-open-kit-cloud']);
-});

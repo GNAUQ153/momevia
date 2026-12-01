@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function selectHeaderLocale(page, value) {
-  const control = page.locator('#site-header [data-locale-select]');
+  const control = page.locator('[data-locale-select]');
   await control.waitFor();
   assert.equal(await page.locator('[data-locale-select]').count(), 1);
   await control.selectOption(value);

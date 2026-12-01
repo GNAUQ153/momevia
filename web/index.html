@@ -8,8 +8,7 @@
   <meta name="description" data-i18n-content="shell.meta.homeDescription"
     content="Chọn mẫu quà, viết lời nhắn và gửi bằng một đường link. Mở thử quà tương tác ngay trên Momevia." />
   <title data-i18n="shell.meta.homeTitle">Momevia — Tạo quà tương tác gửi bằng link</title>
-  <script type="module" async src="/js/catalog-bootstrap.js"></script>
-  <link rel="icon" type="image/png" href="/assets/momevia-icon-128.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/momevia-favicon-round.png" />
   <!-- Font nhận diện và font Canvas cũ được phục vụ nội bộ, có giấy phép. -->
   <link id="app-fonts" rel="stylesheet" href="/css/app-fonts.css?v=20261126-typography" />
   <link rel="stylesheet" href="/css/tokens.css?v=20261127-type-scale" />
@@ -21,7 +20,7 @@
   <link rel="stylesheet" href="/css/auth.css" />
   <link rel="stylesheet" href="/css/about.css" />
   <link rel="stylesheet" href="/css/responsive.css?v=20261127-layout" />
-  <link rel="stylesheet" href="/css/upgrade.css?v=20261129-explore-text" />
+  <link rel="stylesheet" href="/css/upgrade.css?v=20261201-clear-brand" />
   <link rel="stylesheet" href="/css/catalog-filters.css?v=20261129-sticky-filters" />
   <link rel="stylesheet" href="/css/auth-pages.css?v=20261129-auth-corner-support" />
   <link rel="stylesheet" href="/css/legal.css?v=20261128-consent-history" />
@@ -63,9 +62,10 @@
   <link rel="stylesheet" href="/css/editor-discovery.css" />
   <!-- Phase 5.7: Canvas Designer & Fabric Studio UI. -->
   <link rel="stylesheet" href="/css/editor-experience.css" />
-  <link rel="stylesheet" href="/css/sender-journey.css" />
+  <link rel="stylesheet" href="/css/sender-journey.css?v=20261130-sender-preview" />
   <link rel="stylesheet" href="/css/three-studio.css" />
   <link rel="stylesheet" href="/css/editor-fabric-inline.css" />
+  <link rel="stylesheet" href="/css/editor-design-studio.css" />
   <link rel="stylesheet" href="/css/editor-fabric-inspector.css" />
   <link rel="stylesheet" href="/css/editor-fabric-quickbar.css" />
   <!-- Phase 6.0b: bảng kiểu dáng theo loại lớp, không dùng emoji. -->
@@ -86,7 +86,7 @@
   <link rel="stylesheet" href="/css/creator-space.css?v=20261129-preview-modes" />
   <link rel="stylesheet" href="/css/editor-workspace.css" />
   <link rel="stylesheet" href="/css/recipient-layout.css" />
-  <link rel="stylesheet" href="/css/open-me-website.css?v=20261129-catalog-hero-studio" />
+  <link rel="stylesheet" href="/css/open-me-website.css?v=20261130-catalog-hero-three" />
   <link rel="stylesheet" href="/css/featured-carousel.css?v=20261127-layout" />
   <link rel="stylesheet" href="/css/open-me-system.css?v=20261129-filter-sidebar" />
   <!-- Hiệu ứng thẻ mẫu chỉ áp dụng trong Catalog. -->
@@ -94,7 +94,7 @@
   <link rel="stylesheet" href="/css/catalog-price.css?v=20261127-price-scope" />
   <link rel="stylesheet" href="/css/home-construction.css?v=20261127" />
   <!-- Giao diện và hiệu ứng theo mùa; dùng chung cấu trúc VI/EN. -->
-  <link rel="stylesheet" href="/css/moments.css?v=20261129-envelope-direct" />
+  <link rel="stylesheet" href="/css/moments.css?v=20261130-envelope-three" />
   <link rel="stylesheet" href="/css/festival.css?v=20261129-envelope-preview" />
   <link rel="stylesheet" href="/css/ui-system.css?v=20261127-responsive" />
   <link rel="stylesheet" href="/css/drive-cards.css">
@@ -109,6 +109,12 @@
   <link rel="stylesheet" href="/css/physical-paper.css">
   <link rel="stylesheet" href="/css/dimensional-objects.css">
   <link rel="stylesheet" href="/css/tactile-paper.css">
+  <!-- Giao diện "Bàn làm thiệp ấm" của Canvas Editor; tải cuối để ghi đè lớp trình bày. -->
+  <link rel="stylesheet" href="/css/editor-desk.css?v=20261130-desk" />
+  <!-- Bố cục Studio (thanh công cụ + một bảng + vùng thiết kế trên khăn caro, thiệp trong phong thư). -->
+  <link rel="stylesheet" href="/css/editor-studio-layout.css?v=20261201-studio" />
+  <!-- Card Studio (Envelope Studio bản nâng cấp): bộ render dùng chung cho Studio, Xem trước và người nhận. -->
+  <link rel="stylesheet" href="/css/card-studio.css?v=20261201-insert-scale" />
 </head>
 
 <body>

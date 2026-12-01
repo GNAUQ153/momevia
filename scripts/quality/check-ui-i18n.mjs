@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 // Các chuỗi thuộc dữ liệu thiệp được cho phép có giải thích tường minh.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const auditedFile = 'web/js/pages/designer.js';
-const designerModules = ['web/js/features/canvas-editor/asset-panel.js', 'web/js/features/canvas-editor/inspector-panel.js', 'web/js/features/canvas-editor/keyboard-handler.js', 'web/js/features/canvas-editor/clipboard-actions.js', 'web/js/features/canvas-editor/selection.js'];
+// Designer giờ là Card Studio: kiểm tra trình sửa, bảng điều khiển và bộ render dùng chung.
+const designerModules = ['studio/studio.js', 'studio/panels.js', 'studio/card-editor.js', 'studio/controls.js', 'preview-dialog.js', 'player.js', 'render/experience.js']
+  .map(file => `web/js/features/card-studio/${file}`);
 const appShellFolder = 'web/js/app';
 // Tên bộ lọc danh mục được lưu trong catalog metadata, không phải nhãn UI.
 export const persistedShellCopy = new Set(['Lễ hội']);
@@ -18,7 +20,8 @@ export const persistedCanvasCopy = new Set([
   'Món quà của tôi', // Giá trị mặc định của tiêu đề được lưu.
   'Lời chúc của bạn', // Giá trị mặc định của trường text được lưu.
 ]);
-const viChars = /[À-ỹđĐ]/u;
+// Bỏ qua ký hiệu × và ÷ (nằm giữa dải chữ Latin nhưng không phải chữ).
+const viChars = /[À-ÖØ-öø-ỹđĐ]/u;
 
 export function readUiLiterals(source) {
   const found = [];
@@ -103,7 +106,7 @@ if (current) {
   } else {
     // Phạm vi toàn giao diện chỉ là danh sách ứng viên cần phân loại thủ công.
     // Không tự dịch tên thiệp, dữ liệu mẫu, từ khóa nghiệp vụ hay nội dung người dùng.
-    const folders = ['web/js/pages', 'web/js/features/canvas-editor', 'web/js/app'];
+    const folders = ['web/js/pages', 'web/js/features/card-studio', 'web/js/app'];
     let total = 0;
     for (const folder of folders) {
       for (const file of walkJs(path.join(root, folder))) {

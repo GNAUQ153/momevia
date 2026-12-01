@@ -7,7 +7,7 @@
   height: 52px;
   object-fit: contain;
   flex: none;
-  filter: drop-shadow(0 5px 8px rgba(96, 49, 225, 0.15));
+  filter: drop-shadow(0 2px 4px rgba(96, 49, 130, 0.14));
 }
 .brand-name {
   color: var(--ink);

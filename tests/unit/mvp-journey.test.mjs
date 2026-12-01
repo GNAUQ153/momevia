@@ -34,7 +34,7 @@ test('two sender sessions, three drafts, two gifts and three recipient sessions 
   const write = (type, id, card, options = {}) => analytics.write(type, id, card, { at: at(-1000), ...options });
   for (const session of [a,b,c]) await write('visit',session,'unspecified',{at:at(-8000)});
   await write('trial_edited',trial,'greeting',{session:a,at:at(-6000)});
-  const draft = {id:one, source:{templateId:'sunny-wishes'}, createdAt:at(-5000)};
+  const draft = {id:one, source:{kind:'blank'}, document:{cardStudio:{mode:'greeting'}}, createdAt:at(-5000)};
   const req = {headers:{...headers(a),'x-momevia-journey-trial':trial}};
   const input = {trialBindings:{},trialId:trial,mutationId:random()};
   recordDraft({analytics},req,{design:draft},input);
@@ -55,7 +55,7 @@ test('two sender sessions, three drafts, two gifts and three recipient sessions 
   // Preview, crawler, demo checkout and owner-entered RSVP are outside the event vocabulary.
   for (const type of ['preview','crawler','demo_paid','manual_rsvp']) await write(type,gift1,'greeting');
   const reply = randomUUID(), receipt = randomUUID();
-  const service = {analytics, validateSlug:async()=>({id:gift2,templateId:'garden-tea',recipientMode:'list',recipients:[{id:receipt, token:'example-private-token'}]})};
+  const service = {analytics, validateSlug:async()=>({id:gift2,documentSnapshot:{cardStudio:{mode:'invitation'}},recipientMode:'list',recipients:[{id:receipt, token:'example-private-token'}]})};
   const response = (session,type,details) => recordGiftResponse(service,{headers:headers(session)},'private-slug',type,details);
   response(guest1,'reply_sent',{id:reply,at:at(-500)});
   response(guest3,'reply_sent',{id:reply,at:at(-500)}); // same committed reply, new browser session
@@ -216,7 +216,7 @@ for (const { name, events, n, d, label } of cases) {
 }
 test('real route handlers accept only authorized, classified events, and only Admin reads aggregates', async () => {
   const {analytics, rows} = fixture();
-  const owner=random(), session=random(), gift={id:random(),templateId:'garden-tea',userId:owner,
+  const owner=random(), session=random(), gift={id:random(),documentSnapshot:{cardStudio:{mode:'invitation'}},userId:owner,
     expiresAt:'2099-01-01T00:00:00Z',recipientMode:'list',recipients:[{id:random(),token:'private-token'}]};
   const designs={router:new Router(),service:{}}, gifts={router:new Router(),service:{validateSlug:async()=>gift}};
   let role='sender', who=owner;
@@ -272,6 +272,7 @@ test('settlement hook rechecks receipt after commit, rejects mismatched amounts,
   await analytics.close();
   assert.equal(rows.size,2);
   const result=await analytics.report(at(-4000),at(0));
-  assert.deepEqual(result.byCardType.invitation.verifiedSettlements,{sandbox:1,production:1});
+  // Đơn cũ mua theo mẫu không còn suy ra loại thiệp từ mã mẫu.
+  assert.deepEqual(result.byCardType.unspecified.verifiedSettlements,{sandbox:1,production:1});
   assert.equal(analytics.dropped,0);
 });

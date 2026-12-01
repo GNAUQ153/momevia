@@ -1,0 +1,175 @@
+import { CARD_SIZE } from '../../../shared/card-studio/index.js';
+import { html, paperLayers, svg } from './paint.js';
+import { renderSticker } from './sticker.js';
+
+// Font có bộ chữ tiếng Việt đầy đủ trong repo (assets/fonts/app): không lỗi dấu trên mọi thiết bị.
+export const CARD_FONTS = Object.freeze({
+  display: { family: '"Fraunces", Georgia, serif', style: 'normal' },
+  serif: { family: '"Fraunces", Georgia, serif', style: 'normal' },
+  italic: { family: '"Fraunces", Georgia, serif', style: 'italic' },
+  sans: { family: '"Be Vietnam Pro", system-ui, sans-serif', style: 'normal' },
+  grotesk: { family: '"Bricolage Grotesque", "Be Vietnam Pro", sans-serif', style: 'normal' },
+});
+
+// Mép giấy xé tay (deckle) và viền vỏ sò: sinh tất định từ kích thước, không ngẫu nhiên giữa các lần vẽ.
+function deckle({ width, height }) {
+  const jag = (index, amplitude) => Math.sin(index * 12.9898) * 43758.5453 % 1 * amplitude;
+  const points = [];
+  for (let x = 0; x <= width; x += 12) points.push([x, Math.abs(jag(x, 3))]);
+  for (let y = 0; y <= height; y += 12) points.push([width - Math.abs(jag(y + 7, 3)), y]);
+  for (let x = width; x >= 0; x -= 12) points.push([x, height - Math.abs(jag(x + 3, 3))]);
+  for (let y = height; y >= 0; y -= 12) points.push([Math.abs(jag(y + 11, 3)), y]);
+  return `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
+}
+function scallop({ width, height }, inset, radius) {
+  const x0 = inset, y0 = inset, x1 = width - inset, y1 = height - inset;
+  let d = `M${x0} ${y0}`;
+  const run = (from, to, axis, sign) => {
+    const count = Math.max(2, Math.round(Math.abs(to - from) / (radius * 2)));
+    const step = (to - from) / count;
+    for (let index = 0; index < count; index++)
+      d += axis === 'x' ? `a${Math.abs(step) / 2} ${radius} 0 0 ${sign} ${step} 0` : `a${radius} ${Math.abs(step) / 2} 0 0 ${sign} 0 ${step}`;
+  };
+  run(x0, x1, 'x', 1); run(y0, y1, 'y', 1); run(x1, x0, 'x', 1); run(y1, y0, 'y', 1);
+  return d + 'Z';
+}
+
+function paper(card) {
+  const root = svg('svg', { class: 'cs-card__paper', viewBox: `0 0 ${CARD_SIZE.width} ${CARD_SIZE.height}`, 'aria-hidden': 'true' });
+  const defs = svg('defs');
+  const shape = card.border === 'deckle'
+    ? svg('path', { d: deckle(CARD_SIZE) })
+    : svg('rect', { width: CARD_SIZE.width, height: CARD_SIZE.height, rx: 6 });
+  root.append(defs, ...paperLayers(defs, shape, { color: card.paper, pattern: card.pattern, patternColor: card.patternColor,
+    material: card.material, texture: card.texture, patternSize: 34 }));
+  const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
+  if (card.border === 'fine') root.append(line({ x: 22, y: 22, width: 556, height: 796, rx: 2, 'stroke-width': 1.4 }));
+  if (card.border === 'double') root.append(line({ x: 18, y: 18, width: 564, height: 804, 'stroke-width': 2.6 }), line({ x: 27, y: 27, width: 546, height: 786, 'stroke-width': 1 }));
+  if (card.border === 'scallop') root.append(svg('path', { d: scallop(CARD_SIZE, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-width': 2 }));
+  return root;
+}
+
+function shapeArt({ shape, fill = '#000000', stroke = '#000000', strokeWidth = 2 }, width, height) {
+  const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const middle = height / 2;
+  if (shape === 'line') root.append(svg('path', { d: `M0 ${middle}H${width}`, stroke, 'stroke-width': strokeWidth, fill: 'none' }));
+  if (shape === 'divider') root.append(
+    svg('path', { d: `M0 ${middle}H${width / 2 - 10}M${width / 2 + 10} ${middle}H${width}`, stroke, 'stroke-width': strokeWidth, fill: 'none' }),
+    svg('path', { d: `M${width / 2} ${middle - 5}L${width / 2 + 5} ${middle}L${width / 2} ${middle + 5}L${width / 2 - 5} ${middle}Z`, fill: stroke }));
+  if (shape === 'rect') root.append(svg('rect', { x: strokeWidth / 2, y: strokeWidth / 2, width: width - strokeWidth, height: height - strokeWidth, fill, stroke, 'stroke-width': strokeWidth }));
+  if (shape === 'ellipse') root.append(svg('ellipse', { cx: width / 2, cy: middle, rx: width / 2 - strokeWidth, ry: middle - strokeWidth, fill, stroke, 'stroke-width': strokeWidth }));
+  return root;
+}
+
+/**
+ * Thiệp chính: giấy (SVG) + các element độc lập (chữ, ảnh, sticker, hình) theo toạ độ logic 600 × 840.
+ * Dùng chung cho Studio (editable), Xem trước và trang người nhận.
+ */
+export class CardView {
+  #options;
+  element;
+
+  /**
+   * @param {{ assetUrl: (id: string) => string, text: (element: object) => string,
+   *   placeholder?: (element: object) => string, editing?: boolean, labels?: Record<string, string> }} options
+   */
+  constructor(options) {
+    this.#options = options;
+    this.element = html('div', 'cs-card');
+    this.element.style.width = `${CARD_SIZE.width}px`;
+    this.element.style.height = `${CARD_SIZE.height}px`;
+  }
+
+  render(design) {
+    const card = design.card;
+    const layer = html('div', 'cs-card__elements');
+    for (const [index, model] of card.elements.entries()) {
+      if (model.hidden && !this.#options.editing) continue;
+      layer.append(this.renderElement(model, index));
+    }
+    this.element.replaceChildren(paper(card), layer);
+    return this.element;
+  }
+
+  node(id) {
+    return this.element.querySelector(`[data-element-id="${CSS.escape(id)}"]`);
+  }
+
+  renderElement(model, index) {
+    const node = html('div', `cs-el cs-el--${model.type}`);
+    node.dataset.elementId = model.id;
+    if (model.hidden) node.classList.add('is-hidden');
+    node.style.zIndex = String(index + 1);
+    this.place(node, model);
+    const content = this.#content(model);
+    if (content) node.append(content);
+    return node;
+  }
+
+  // Vị trí/kích thước/góc theo toạ độ logic; Studio gọi lại khi kéo để vẽ ngay không chờ lưu.
+  place(node, { x, y, width, height, rotation }) {
+    Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`,
+      transform: rotation ? `rotate(${rotation}deg)` : '' });
+  }
+
+  #content(model) {
+    const props = model.props;
+    if (model.type === 'text') {
+      const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
+      const value = this.#options.text(model);
+      const node = html('div', 'cs-el__text', value || this.#options.placeholder?.(model) || '');
+      if (!value) node.classList.add('is-placeholder');
+      Object.assign(node.style, {
+        fontFamily: font.family, fontStyle: props.italic || font.style === 'italic' ? 'italic' : 'normal',
+        fontSize: `${props.size}px`, fontWeight: String(props.weight ?? 400), color: props.color, textAlign: props.align,
+        letterSpacing: `${props.letterSpacing ?? 0}px`, lineHeight: String(props.lineHeight ?? 1.25),
+        textTransform: props.uppercase ? 'uppercase' : 'none',
+      });
+      return node;
+    }
+    if (model.type === 'image') return this.#photo(model);
+    if (model.type === 'sticker') {
+      const art = renderSticker(props.sticker, props);
+      if (props.animate) art?.classList.add('is-animated');
+      return art;
+    }
+    return shapeArt(props, model.width, model.height);
+  }
+
+  // Ảnh luôn nằm gọn trong khung của mẫu (cắt theo khung, không tràn lên hoạ tiết xung quanh).
+  #photo(model) {
+    const props = model.props;
+    const frame = html('div', `cs-photo cs-photo--${props.frame}`);
+    frame.style.setProperty('--frame-color', props.frameColor ?? '#ffffff');
+    if (props.frame === 'arch') frame.style.setProperty('--arch', `${model.width / 2}px`);
+    if (props.frame === 'rect' && props.radius) frame.style.setProperty('--radius', `${props.radius}px`);
+    const window = html('div', 'cs-photo__window');
+    if (props.assetId) {
+      const image = document.createElement('img');
+      image.alt = props.caption || '';
+      image.decoding = 'async';
+      image.draggable = false;
+      image.src = this.#options.assetUrl(props.assetId);
+      image.style.objectPosition = `${(props.focusX ?? .5) * 100}% ${(props.focusY ?? .5) * 100}%`;
+      if ((props.zoom ?? 1) !== 1) image.style.transform = `scale(${props.zoom})`;
+      window.append(image);
+    } else {
+      // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt và gợi ý trong Studio.
+      window.classList.add('is-empty');
+      const hint = this.#options.labels?.addPhoto;
+      if (this.#options.editing && hint) window.append(html('span', 'cs-photo__hint', hint));
+    }
+    frame.append(window);
+    if (props.frame === 'polaroid') frame.append(html('span', 'cs-photo__caption', props.caption || ''));
+    return frame;
+  }
+}
+
+/** Co giãn thiệp logic vào khung hiển thị (giữ tỉ lệ), trả về hệ số. */
+export function fitCard(cardElement, box, padding = 0) {
+  const scale = Math.max(.05, Math.min((box.width - padding * 2) / CARD_SIZE.width, (box.height - padding * 2) / CARD_SIZE.height));
+  cardElement.style.transform = `scale(${scale})`;
+  cardElement.style.transformOrigin = '0 0';
+  return scale;
+}
+

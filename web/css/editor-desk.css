@@ -1,0 +1,406 @@
+/* Giao diện "Bàn làm thiệp ấm" cho Canvas Editor: giấy kem, thiệp nổi như giấy thật, tím Momevia làm điểm nhấn. */
+/* Tải sau cùng để ghi đè lớp trình bày; không đổi cấu trúc DOM hay kích thước điều khiển dùng cho cảm ứng. */
+.editor-main .editor-workspace {
+  --desk-paper: #fffaf1;
+  --desk-cream: #f8f0e3;
+  --desk-linen: #efe3d0;
+  --desk-line: #e7d9c4;
+  --desk-line-strong: #d8c5a8;
+  --desk-ink: #2f2433;
+  --desk-muted: #6e6070;
+  --desk-accent: var(--color-primary, #5939d0);
+  --desk-accent-deep: var(--color-primary-hover, #4327a8);
+  --desk-accent-soft: #efe8ff;
+  --desk-peach: #f4ba72;
+  --desk-lift: 0 1px 0 #ffffffb3 inset, 0 6px 18px #5a3f2412;
+  --editor-ux-border: var(--desk-line);
+  background: var(--desk-cream);
+  color: var(--desk-ink);
+}
+
+/* Thanh trên: giấy kem, tiêu đề dùng chữ hiển thị, nút bo tròn như nhãn giấy. */
+.editor-main .editor-workspace .editor-topbar {
+  border-bottom-color: var(--desk-line);
+  background: linear-gradient(180deg, var(--desk-paper), #fbf3e6);
+  box-shadow: 0 1px 0 #ffffff inset;
+}
+
+.editor-main .editor-workspace .editor-title {
+  border-color: transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--desk-ink);
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+.editor-main .editor-workspace .editor-title:hover,
+.editor-main .editor-workspace .editor-title:focus {
+  border-color: var(--desk-line-strong);
+  background: #ffffff;
+}
+
+.editor-main .editor-workspace .editor-top-actions button,
+.editor-main .editor-workspace .editor-heading > button,
+.editor-main .editor-workspace .editor-more-tools > summary {
+  border: 1px solid var(--desk-line-strong);
+  border-radius: 999px;
+  background: var(--desk-paper);
+  color: var(--desk-ink);
+  box-shadow: var(--desk-lift);
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+
+.editor-main .editor-workspace .editor-top-actions button:hover:not(:disabled),
+.editor-main .editor-workspace .editor-heading > button:hover,
+.editor-main .editor-workspace .editor-more-tools > summary:hover {
+  border-color: var(--desk-accent);
+  background: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 1px 0 #ffffff inset, 0 10px 22px #5939d01f;
+}
+
+/* Nút Xuất bản: con dấu tím, có biểu tượng phong bì vẽ bằng nền để không đổi tên truy cập. */
+.editor-main .editor-workspace .editor-top-actions button.editor-primary {
+  padding-left: 38px;
+  border-color: var(--desk-accent-deep);
+  background-color: var(--desk-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='5.5' width='18' height='13' rx='2'/%3E%3Cpath d='m3.5 7 8.5 6.5L20.5 7'/%3E%3C/svg%3E"), linear-gradient(135deg, #6c4be0, var(--desk-accent-deep));
+  background-position: 14px 50%, 0 0;
+  background-repeat: no-repeat;
+  background-size: 18px 18px, auto;
+  color: #ffffff;
+  box-shadow: 0 1px 0 #ffffff40 inset, 0 10px 22px #5939d040;
+}
+
+.editor-main .editor-workspace .editor-top-actions button.editor-primary:hover:not(:disabled) {
+  border-color: var(--desk-accent-deep);
+  background-color: var(--desk-accent-deep);
+  box-shadow: 0 1px 0 #ffffff40 inset, 0 14px 28px #5939d052;
+}
+
+.editor-main .editor-workspace .editor-top-actions .editor-save {
+  border-color: #e9c58f;
+  background: #fff4e2;
+}
+
+.editor-main .editor-workspace .editor-save-status {
+  color: var(--desk-muted);
+}
+
+/* Lưới ba cột: khe giữa các tấm giấy. */
+.editor-main .editor-workspace .editor-grid {
+  gap: 1px;
+  background: var(--desk-line);
+}
+
+.editor-main .editor-workspace .editor-library,
+.editor-main .editor-workspace .editor-inspector {
+  background: var(--desk-paper);
+  color: var(--desk-ink);
+}
+
+.editor-main .editor-workspace .editor-library-heading h2,
+.editor-main .editor-workspace .editor-inspector h2,
+.editor-main .editor-workspace .editor-panel-heading h2 {
+  color: var(--desk-ink);
+  font-family: var(--font-display);
+  letter-spacing: -.01em;
+}
+
+.editor-main .editor-workspace .editor-library-heading p,
+.editor-main .editor-workspace .editor-help {
+  color: var(--desk-muted);
+}
+
+/* Thanh công cụ trái: tab đang mở là nhãn tím nhạt có vạch mực bên trái. */
+.editor-main .editor-workspace .editor-library-tabs button {
+  position: relative;
+  border-color: transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--desk-muted);
+  transition: background-color .18s ease, color .18s ease;
+}
+
+.editor-main .editor-workspace .editor-library-tabs button:hover {
+  background: #f6ecdc;
+  color: var(--desk-ink);
+}
+
+.editor-main .editor-workspace .editor-library-tabs button[aria-pressed="true"] {
+  background: var(--desk-accent-soft);
+  color: var(--desk-accent-deep);
+}
+
+.editor-main .editor-workspace .editor-library-tabs button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: -6px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--desk-accent);
+}
+
+/* Ô nhập: giấy trắng, viền ấm, vòng focus tím. */
+.editor-main .editor-workspace .editor-field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+  border-color: var(--desk-line-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--desk-ink);
+}
+
+.editor-main .editor-workspace .editor-field :is(input, select, textarea):focus-visible {
+  border-color: var(--desk-accent);
+  outline: 3px solid #5939d02e;
+  outline-offset: 1px;
+}
+
+/* Sân khấu là mặt bàn: nền 3D nằm dưới mọi nội dung của cột nhờ stacking context riêng. */
+.editor-main .editor-workspace .editor-stage-column.has-desk {
+  position: relative;
+  isolation: isolate;
+  background: var(--desk-linen);
+}
+
+.editor-desk-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--desk-linen, #efe3d0);
+  background-image: radial-gradient(ellipse at 50% 42%, #fffaf0 0%, #f6ebda 46%, #ead9bf 100%), repeating-linear-gradient(90deg, #ffffff0d 0 2px, transparent 2px 6px), repeating-linear-gradient(0deg, #8a6a4008 0 1px, transparent 1px 5px);
+}
+
+.editor-desk-backdrop__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-main .editor-workspace .has-desk .editor-stage-scroll {
+  background: transparent;
+  background-image: none;
+}
+
+.editor-main .editor-workspace .has-desk .editor-stage-tools {
+  border-bottom-color: var(--desk-line);
+  background: #fffaf1e6;
+  backdrop-filter: blur(8px);
+}
+
+.editor-main .editor-workspace .has-desk .editor-stage-tools :is(button, select) {
+  border-color: var(--desk-line-strong);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.editor-main .editor-workspace .has-desk .editor-current-scene {
+  font-family: var(--font-display);
+}
+
+/* Tấm thiệp: giấy thật với bóng đổ nhiều lớp; nghiêng nhẹ theo chuột khi con trỏ ở ngoài thiệp. */
+.editor-main .editor-workspace .has-desk .editor-artboard-surround {
+  border-radius: 4px;
+  outline: 0;
+  box-shadow: 0 1px 1px #5a3f2417, 0 6px 14px #5a3f241c, 0 24px 52px #5a3f242e;
+  transition: transform .55s cubic-bezier(.2, .7, .2, 1), box-shadow .55s ease;
+}
+
+.editor-main .editor-workspace .has-desk .editor-artboard-surround.is-desk-tilted {
+  transform: perspective(1600px) rotateX(var(--desk-tilt-x, 0deg)) rotateY(var(--desk-tilt-y, 0deg));
+  box-shadow: 0 1px 1px #5a3f2417, 0 10px 20px #5a3f241f, 0 34px 64px #5a3f2433;
+}
+
+.editor-main .editor-workspace .has-desk .editor-artboard-surround.is-desk-pressed {
+  transform: none;
+  transition: none;
+}
+
+.editor-main .editor-workspace .has-desk.is-desk-entering .editor-artboard-surround {
+  animation: desk-card-in .56s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes desk-card-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+    scale: .94;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* Màn chào: quà 3D mở trên mặt bàn rồi mờ đi, không chặn thao tác. */
+.editor-desk-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 46%, #fffaf0f5 0%, #f4e7d2ee 62%, #ead9bfe6 100%);
+  transition: opacity .48s ease;
+}
+
+.editor-desk-intro.is-leaving {
+  opacity: 0;
+}
+
+.editor-desk-intro__stage {
+  display: grid;
+  place-items: center;
+  width: min(440px, 92%);
+  height: min(360px, 78%);
+}
+
+/* Dấu sáp khi lưu và phong bì bay khi gửi nằm ở body, phía trên giao diện. */
+.editor-desk-stamp {
+  position: fixed;
+  z-index: 80;
+  width: 120px;
+  height: 120px;
+  pointer-events: none;
+}
+
+.editor-desk-stamp canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-desk-send {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.editor-desk-send__stage {
+  display: grid;
+  place-items: center;
+  width: min(440px, 90vw);
+  height: min(380px, 60vh);
+  filter: drop-shadow(0 24px 40px #5a3f2433);
+}
+
+.editor-desk-send.is-flying .editor-desk-send__stage {
+  animation: desk-send-fly .7s cubic-bezier(.55, 0, .75, .2) forwards;
+}
+
+@keyframes desk-send-fly {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+  to {
+    opacity: 0;
+    translate: 44vw -54vh;
+    scale: .16;
+    rotate: 16deg;
+  }
+}
+
+/* Dải cảnh: mỗi cảnh là một tấm bưu thiếp; cảnh đang mở có băng dính giấy màu đào. */
+.editor-main .editor-workspace > .editor-scene-bar {
+  border-top: 1px solid var(--desk-line);
+  background: linear-gradient(180deg, #fbf3e6, var(--desk-cream));
+}
+
+.editor-main .editor-workspace .editor-scene-choice {
+  border-color: var(--desk-line);
+  border-radius: 12px;
+  background: var(--desk-paper);
+  box-shadow: var(--desk-lift);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.editor-main .editor-workspace .editor-scene-choice:hover {
+  border-color: var(--desk-line-strong);
+  transform: translateY(-2px);
+}
+
+.editor-main .editor-workspace .editor-scene-choice[aria-pressed="true"] {
+  border-color: var(--desk-accent);
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #5939d024, 0 10px 22px #5a3f241f;
+}
+
+.editor-main .editor-workspace .editor-scene-choice[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 46px;
+  height: 14px;
+  border-radius: 2px;
+  background: #f4ba72b3;
+  transform: translateX(-50%) rotate(-3deg);
+  pointer-events: none;
+}
+
+/* Khung Xem 3D theo cùng chất liệu giấy. */
+.editor-main .editor-workspace .live-three {
+  border-color: var(--desk-line-strong);
+  background: var(--desk-paper);
+  box-shadow: 0 1px 0 #ffffff inset, 0 22px 50px #5a3f2433;
+}
+
+.editor-main .editor-workspace .live-three__header h2 {
+  font-family: var(--font-display);
+}
+
+.editor-main .editor-workspace .live-three-toggle {
+  border-color: #c9b6f2;
+  background: var(--desk-accent-soft);
+  color: var(--desk-accent-deep);
+}
+
+/* Thanh dưới trên điện thoại. */
+.editor-main .editor-workspace .editor-mobile-dock {
+  border-top: 1px solid var(--desk-line);
+  background: #fffaf1f2;
+  backdrop-filter: blur(8px);
+}
+
+.editor-main .editor-workspace .editor-mobile-dock button {
+  border-color: var(--desk-line-strong);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--desk-ink);
+}
+
+@media (max-width: 680px) {
+  /* Màn hẹp: bỏ biểu tượng phong bì để chữ nút không xuống dòng. */
+  .editor-main .editor-workspace .editor-top-actions button.editor-primary {
+    padding-left: 12px;
+    background-image: linear-gradient(135deg, #6c4be0, var(--desk-accent-deep));
+    background-position: 0 0;
+    background-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-main .editor-workspace .has-desk .editor-artboard-surround,
+  .editor-main .editor-workspace .editor-scene-choice,
+  .editor-main .editor-workspace .editor-top-actions button,
+  .editor-desk-intro {
+    transition: none;
+  }
+
+  .editor-main .editor-workspace .has-desk.is-desk-entering .editor-artboard-surround,
+  .editor-desk-send.is-flying .editor-desk-send__stage {
+    animation: none;
+  }
+}

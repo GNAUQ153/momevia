@@ -706,6 +706,10 @@ span.gift-comparison-range {
 .gift-transition-layer {
   transform-origin: left;
 }
+/* Canvas PixiJS của hạt nặng; PixiJS tự đặt width/height theo cỡ cảnh. */
+.gift-particle-canvas {
+  display: block;
+}
 .gift-transition-layer > * {
   margin: 0;
 }

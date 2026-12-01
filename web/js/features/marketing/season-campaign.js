@@ -49,6 +49,8 @@ export function mountSeasonCampaign(root, { signal } = {}) {
   const countdown = hero.querySelector('[data-season-countdown]');
   const tree = hero.querySelector('[data-festival-tree]');
   const advent = root.querySelector('[data-festival-advent]');
+  // Thiếu cây thông hoặc lịch Advent (bố cục khác) thì bỏ qua thay vì làm hỏng cả trang chủ.
+  if (!tree || !advent) return () => {};
   const doors = [...advent.querySelectorAll('[data-advent-day]')];
   let preferences;
   let visible = !view.IntersectionObserver;

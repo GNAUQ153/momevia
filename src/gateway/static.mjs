@@ -1,5 +1,4 @@
 import { createGzip } from 'node:zlib';
-import {Readable} from 'node:stream';
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from '../shared/paths.mjs';
@@ -19,17 +18,15 @@ const mime = {
   '.json': 'application/json',
   '.wav': 'audio/wav',
 };
-export function staticFile(req, res, url, { cacheControl, publicCatalog, preferSourceClient = false } = {}) {
+export function staticFile(req, res, url, { cacheControl, preferSourceClient = false } = {}) {
   // Chỉ phục vụ tệp thật nằm trong web; không đọc thư mục hoặc symlink ra ngoài.
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
   catch { res.writeHead(400); return res.end('Bad request'); }
-  const envelopeStudio = pathname === '/studio/envelope' || pathname === '/assets/envelope-studio/index.html';
   const sourceAsset = pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/locales/');
   const useSourceClient = typeof preferSourceClient === 'function' ? preferSourceClient() : preferSourceClient;
   const builtIndex = path.join(webRoot, 'assets/app/index.html');
-  const file = envelopeStudio ? path.join(webRoot, 'assets/envelope-studio/index.html')
-    : sourceAsset || pathname.startsWith('/assets/') || pathname === '/favicon.svg'
+  const file = sourceAsset || pathname.startsWith('/assets/') || pathname === '/favicon.svg'
     ? path.resolve(webRoot, `.${pathname}`)
     : !useSourceClient && fs.existsSync(builtIndex) ? builtIndex : path.join(webRoot, 'index.html');
   let safeFile = false;
@@ -60,16 +57,6 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
     headers['x-robots-tag'] = 'noindex, nofollow, noarchive';
     headers['cache-control'] = 'private, no-store';
   }
-  if (envelopeStudio) {
-    if (pathname === '/assets/envelope-studio/index.html' && url.searchParams.get('embedded') === '1') {
-      headers['x-frame-options'] = 'SAMEORIGIN';
-      headers['content-security-policy'] = headers['content-security-policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'");
-    }
-    headers['content-security-policy'] = headers['content-security-policy']
-      .replace("connect-src 'self'", "connect-src 'self' https://cdn.meshy.ai")
-      .replace("media-src 'self' blob:", "media-src 'self' blob: data:")
-      + "; style-src-attr 'unsafe-inline'";
-  }
   const compressible = type.startsWith('text/') || ['image/svg+xml','application/json'].includes(type);
   const encodings=new Map(String(req.headers['accept-encoding']||'').split(',').map(value=>{const [name,...params]=value.trim().toLowerCase().split(';'),quality=params.find(p=>p.trim().startsWith('q='));return [name,quality?Number(quality.trim().slice(2)):1];}));
   const quality=name=>{const n=encodings.get(name)??encodings.get('*')??0;return Number.isFinite(n)&&n>=0&&n<=1?n:0;};
@@ -82,15 +69,7 @@ export function staticFile(req, res, url, { cacheControl, publicCatalog, preferS
     res.writeHead(200, headers);
     return res.end();
   }
-  let source;
-  if(type.startsWith('text/html')&&publicCatalog){
-    // Public DTO only, never auth or private design data. Escaping '<' also
-    // prevents a Creator title containing </script> from closing this data tag.
-    const data=JSON.stringify(publicCatalog).replaceAll('<','\\u003c');
-    const html=fs.readFileSync(file,'utf8').replace(/(<link id="app-fonts"[^>]*href=")[^"]*("[^>]*data-catalog-css="([^"]+)")/,(_,before,rest,catalogCss)=>before+catalogCss+rest);
-    const tag=`<script type="application/json" id="public-catalog-bootstrap">${data}</script>`,charset=/<meta charset="UTF-8"\s*\/?>/i;
-    source=Readable.from([charset.test(html)?html.replace(charset,match=>match+tag):html.replace('<head>','<head>'+tag)]);
-  }else source=fs.createReadStream(brotli?file+'.br':file);
+  const source = fs.createReadStream(brotli ? file + '.br' : file);
   source.on('error', () => {
     // Tránh sự kiện lỗi stream không được xử lý làm dừng tiến trình HTTP.
     if (res.headersSent) res.destroy();

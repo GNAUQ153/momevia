@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { installAppFonts, verifyAppFonts, parseFontCss } from '../../scripts/assets/install-app-fonts.mjs';
-import { textFont } from '../../web/js/features/gift-runtime/renderer.js';
 
 const specs = [
   { family: 'Bricolage Grotesque', slug: 'bricolagegrotesque', styles: [['normal', '400 800']] },
@@ -84,14 +83,4 @@ test('Kiểm tra offline phát hiện file font, license hoặc CSS bị sửa',
   fs.writeFileSync(license, licenseBytes);
   fs.appendFileSync(cssPath, '/* unexpected */');
   assert.throws(() => verifyAppFonts(project), /CSS font/);
-});
-test('Token chữ Canvas tách khỏi bộ font UI mới', () => {
-  assert.equal(textFont('heading'), 'var(--canvas-font-display)');
-  assert.equal(textFont('body'), 'var(--canvas-font-body)');
-  assert.equal(textFont('serif'), 'var(--canvas-font-serif)');
-  const tokens = fs.readFileSync(new URL('../../web/css/tokens.css',import.meta.url),'utf8');
-  assert.match(tokens, /\.editor-artboard,\s*\.gift-runtime-stage\s*\{\s*--font-display: var\(--canvas-font-display\)/);
-  const marketing = fs.readFileSync(new URL('../../web/css/marketing.css',import.meta.url),'utf8');
-  assert.doesNotMatch(marketing, /--font-display: var\(--mkt-font\)/);
-  assert.match(marketing, /font-family: var\(--font-display\)/);
 });

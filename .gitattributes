@@ -21,3 +21,6 @@ web/js/vendor/LOTTIE_LICENSE.txt -text
 # Keep reviewed third-party object sources and notices byte-exact.
 web/assets/studio-objects/* -text
 web/assets/studio-objects/noto-ribbon.svg whitespace=-blank-at-eol
+
+# Bộ đồ họa thư tay: giữ nguyên byte để khớp SHA-256 trong manifest (npm run stationery:check).
+web/assets/stationery-kit/** -text whitespace=-blank-at-eol

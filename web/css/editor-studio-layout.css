@@ -1,0 +1,429 @@
+/* Bố cục Studio cho Canvas Editor (theo Envelope Studio): thanh trên trắng, thanh công cụ có nhãn,
+   một cột bảng bên trái (công cụ hoặc Chỉnh), vùng thiết kế rộng trên nền khăn caro hồng.
+   Tải sau editor-desk.css; không đổi kích thước điều khiển cảm ứng hay cấu trúc DOM của thiệp. */
+.editor-main .editor-workspace {
+  --studio-chrome: #ffffff;
+  --studio-panel: #fbf8f5;
+  --studio-line: #ece4de;
+  --studio-line-strong: #dcd3cc;
+  --studio-ink: #2b2230;
+  --studio-muted: #6f6470;
+  --studio-cloth: #fdf3f2;
+  --studio-check: rgb(232 176 188 / 22%);
+  --desk-paper: var(--studio-panel);
+  --desk-cream: var(--studio-panel);
+  --desk-line: var(--studio-line);
+  --desk-line-strong: var(--studio-line-strong);
+  --desk-ink: var(--studio-ink);
+  --desk-muted: var(--studio-muted);
+  --editor-ux-border: var(--studio-line);
+  background: var(--studio-chrome);
+}
+
+/* Đầu trang trên trang thiết kế: trắng liền với thanh công cụ, như Envelope Studio. */
+body.is-designing:has(.editor-workspace) #site-header {
+  border-bottom: 1px solid #ece4de;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+/* Thanh trên: trắng phẳng, nút dạng viên với viền mảnh, nút chính tím đặc. */
+.editor-main .editor-workspace .editor-topbar {
+  border-bottom: 1px solid var(--studio-line);
+  background: var(--studio-chrome);
+  box-shadow: none;
+}
+
+.editor-main .editor-workspace .editor-top-actions button,
+.editor-main .editor-workspace .editor-heading > button,
+.editor-main .editor-workspace .editor-more-tools > summary {
+  border-color: var(--studio-line-strong);
+  background: var(--studio-chrome);
+  box-shadow: none;
+}
+
+.editor-main .editor-workspace .editor-top-actions button:hover:not(:disabled),
+.editor-main .editor-workspace .editor-heading > button:hover,
+.editor-main .editor-workspace .editor-more-tools > summary:hover {
+  border-color: var(--studio-ink);
+  background: var(--studio-chrome);
+  transform: none;
+  box-shadow: none;
+}
+
+.editor-main .editor-workspace .editor-top-actions .editor-save {
+  border-color: var(--studio-line-strong);
+  background: var(--studio-chrome);
+}
+
+.editor-main .editor-workspace .editor-top-actions button.editor-primary {
+  border-color: var(--desk-accent);
+  background-color: var(--desk-accent);
+  box-shadow: 0 6px 16px rgb(89 57 208 / 22%);
+}
+
+/* Nền khăn caro hồng: hai lớp sọc trong suốt chồng nhau thành ô vuông đậm nhạt như Envelope Studio. */
+.editor-main .editor-workspace .editor-stage-column.has-desk,
+.editor-main .editor-workspace .editor-desk-backdrop,
+.editor-envelope-view {
+  background-color: var(--studio-cloth, #fdf3f2);
+  background-image: linear-gradient(90deg, var(--studio-check, rgb(232 176 188 / 22%)) 50%, transparent 50%), linear-gradient(var(--studio-check, rgb(232 176 188 / 22%)) 50%, transparent 50%);
+  background-size: 56px 56px;
+}
+
+.editor-main .editor-workspace .has-desk .editor-stage-tools {
+  border-bottom: 1px solid var(--studio-line);
+  background: rgb(255 255 255 / 92%);
+}
+
+/* Thiệp như tấm giấy thật đặt trên khăn: viền giấy mảnh, bóng đổ mềm. */
+.editor-main .editor-workspace .has-desk .editor-artboard-surround {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgb(60 36 44 / 8%), 0 2px 4px rgb(60 36 44 / 6%), 0 26px 54px rgb(96 52 64 / 18%);
+}
+
+.editor-main .editor-workspace > .editor-scene-bar {
+  border-top: 1px solid var(--studio-line);
+  background: var(--studio-chrome);
+}
+
+.editor-main .editor-workspace .editor-scene-choice {
+  border-color: var(--studio-line);
+  background: var(--studio-chrome);
+}
+
+.editor-main .editor-workspace .editor-envelope-entry {
+  font-weight: 650;
+}
+
+/* Bàn làm việc rộng: thanh công cụ + một bảng + vùng thiết kế, bảng Chỉnh dùng chung cột với công cụ. */
+@media (min-width: 1025px) {
+  .editor-main:not(.editor-inline-active) .editor-workspace:not(.is-quick) {
+    padding: 0;
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-topbar {
+    margin: 0;
+    padding: 14px 24px;
+    border-radius: 0;
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-grid {
+    grid-template-columns: 412px minmax(0, 1fr);
+    gap: 0;
+    background: var(--studio-chrome);
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-library,
+  .editor-main .editor-workspace:not(.is-quick) .editor-inspector {
+    grid-column: 1;
+    grid-row: 1;
+    border: 0;
+    border-right: 1px solid var(--studio-line);
+    border-radius: 0;
+    background: var(--studio-panel);
+    box-shadow: none;
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-library {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-library-tabs {
+    gap: 6px;
+    padding: 14px 8px;
+    border-right: 1px solid var(--studio-line);
+    background: var(--studio-chrome);
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-library-tabs button {
+    min-height: 70px;
+    border-radius: 12px;
+    font-size: 12px;
+  }
+
+  .editor-main .editor-workspace .editor-library-tabs button[aria-pressed="true"]::before {
+    display: none;
+  }
+
+  /* Bảng Chỉnh phủ đúng phần bảng, chừa thanh công cụ bên trái. */
+  .editor-main .editor-workspace:not(.is-quick) .editor-inspector {
+    z-index: 2;
+    margin-left: 88px;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .editor-main .editor-workspace:not(.is-quick)[data-editor-panel="library"]:not([data-editor-has-selection="true"]) .editor-inspector,
+  .editor-main .editor-workspace:not(.is-quick)[data-editor-panel="inspect"] .editor-library > :not(.editor-library-tabs) {
+    display: none;
+  }
+
+  /* Có phần tử được chọn khi đang ở bảng công cụ: bảng Chỉnh nằm ở nửa dưới, công cụ thu lên nửa trên. */
+  .editor-main .editor-workspace:not(.is-quick)[data-editor-panel="library"][data-editor-has-selection="true"] .editor-inspector {
+    align-self: end;
+    height: 56%;
+    border-top: 1px solid var(--studio-line);
+    box-shadow: 0 -10px 24px rgb(60 36 44 / 6%);
+  }
+
+  .editor-main .editor-workspace:not(.is-quick)[data-editor-panel="library"][data-editor-has-selection="true"] .editor-library [data-library-panel]:not([hidden]) {
+    align-self: start;
+    max-height: 37%;
+  }
+
+  .editor-main .editor-workspace:not(.is-quick) .editor-stage-column {
+    grid-column: 2;
+    grid-row: 1;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .editor-main .editor-workspace .editor-rail-inspect {
+    display: none;
+  }
+}
+
+/* Phong thư trên vùng thiết kế. */
+.editor-envelope-view {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+  padding: 24px;
+  overflow: hidden;
+  transition: opacity .38s ease;
+}
+
+.editor-envelope-view[hidden] {
+  display: none;
+}
+
+/* Màn mở đầu không chặn con trỏ: thao tác đầu tiên chỉ bỏ qua nó. */
+.editor-envelope-view:not(.is-browsing) {
+  pointer-events: none;
+}
+
+.editor-envelope-view.is-leaving {
+  opacity: 0;
+}
+
+.editor-envelope-view__stage {
+  width: min(56%, 520px);
+  padding-top: min(17%, 150px);
+}
+
+.editor-envelope-view__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Màu giấy theo gói thiệp: kem (mặc định), xanh lá xô thơm, hồng phấn. */
+.editor-envelope {
+  --env-paper: #eadcc6;
+  --env-light: #f6eddf;
+  --env-shade: #d9c6a9;
+  --env-inside: #e3d2b8;
+  --env-wax: #b8264e;
+  --env-wax-dark: #861a39;
+  position: relative;
+  aspect-ratio: 3 / 2;
+  filter: drop-shadow(0 26px 28px rgb(96 52 64 / 22%));
+}
+
+.editor-envelope[data-paper="sage"] {
+  --env-paper: #c6d3bd;
+  --env-light: #e0e8d8;
+  --env-shade: #aebda4;
+  --env-inside: #bccab2;
+  --env-wax: #8a6a3c;
+  --env-wax-dark: #5f4626;
+}
+
+.editor-envelope[data-paper="blush"] {
+  --env-paper: #edcccc;
+  --env-light: #f8e3e1;
+  --env-shade: #dcb1b3;
+  --env-inside: #e5c0c0;
+  --env-wax: #9c3557;
+  --env-wax-dark: #6e223c;
+}
+
+.editor-envelope > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.editor-envelope__tone-paper {
+  stop-color: var(--env-paper);
+}
+
+.editor-envelope__tone-light {
+  stop-color: var(--env-light);
+}
+
+.editor-envelope__tone-shade {
+  stop-color: var(--env-shade);
+}
+
+.editor-envelope__tone-inside {
+  stop-color: var(--env-inside);
+}
+
+.editor-envelope__fold {
+  stroke: rgb(90 60 40 / 10%);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.editor-envelope__back {
+  z-index: 0;
+}
+
+.editor-envelope__front {
+  z-index: 2;
+}
+
+/* Nắp gập quanh mép trên; khi mở lật ngược lên và nằm sau các tấm thiệp. */
+.editor-envelope__flap {
+  z-index: 3;
+  transform-origin: 50% 0;
+  transition: transform .55s cubic-bezier(.4, 0, .2, 1), z-index 0s .28s;
+}
+
+.editor-envelope-view.is-open .editor-envelope__flap {
+  z-index: 0;
+  transform: scaleY(-1);
+}
+
+.editor-envelope__seal {
+  position: absolute;
+  pointer-events: none;
+  top: 54%;
+  left: 50%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 12%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 47% 53% 49% 51%;
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--env-wax) 70%, #ffffff), var(--env-wax) 46%, var(--env-wax-dark));
+  box-shadow: 0 4px 8px rgb(70 20 34 / 35%), inset 0 0 0 4px rgb(255 255 255 / 16%);
+  color: #fff4ec;
+  transition: opacity .2s ease;
+}
+
+.editor-envelope[data-seal="none"] .editor-envelope__seal {
+  display: none;
+}
+
+/* Niêm bằng ruy băng: dải lụa ngang thay cho dấu sáp. */
+.editor-envelope[data-seal="ribbon"] .editor-envelope__seal {
+  width: 104%;
+  height: 9%;
+  aspect-ratio: auto;
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--env-wax) 60%, #ffffff), var(--env-wax) 55%, var(--env-wax-dark));
+}
+
+.editor-envelope[data-seal="ribbon"] .editor-envelope__initials {
+  display: none;
+}
+
+.editor-envelope__initials {
+  font-family: var(--font-serif, serif);
+  font-size: clamp(14px, 2.4vw, 28px);
+  font-style: italic;
+  font-weight: 700;
+}
+
+.editor-envelope-view.is-open .editor-envelope__seal {
+  opacity: 0;
+}
+
+/* Các tấm thiệp nằm trong túi phong thư, xoè ra và nhô lên khi mở. */
+.editor-envelope-view__cards {
+  position: absolute;
+  inset: 5% 8% 6%;
+  z-index: 1;
+  display: grid;
+  place-items: end center;
+}
+
+.editor-envelope-card {
+  grid-area: 1 / 1;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: 0 10px 22px rgb(60 36 44 / 20%);
+  transform: translateX(var(--card-shift, 0)) rotate(var(--card-turn, 0deg));
+  transition: transform .75s cubic-bezier(.2, .8, .2, 1) .3s, box-shadow .18s ease;
+}
+
+.editor-envelope-view.is-open .editor-envelope-card {
+  transform: translate(var(--card-shift, 0), calc(-44% + var(--card-rise, 0%))) rotate(var(--card-turn, 0deg));
+}
+
+.editor-envelope-card .editor-thumbnail {
+  display: block;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.editor-envelope-view.is-browsing button.editor-envelope-card {
+  cursor: pointer;
+}
+
+.editor-envelope-view.is-browsing button.editor-envelope-card:hover,
+.editor-envelope-view.is-browsing button.editor-envelope-card:focus-visible {
+  z-index: 10 !important;
+  box-shadow: 0 0 0 3px var(--purple, #5939d0), 0 16px 30px rgb(60 36 44 / 26%);
+}
+
+.editor-envelope-view__hint {
+  margin: 0;
+  padding: 8px 18px;
+  border: 1px solid var(--studio-line, #ece4de);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--studio-muted, #6f6470);
+  font-size: 14px;
+}
+
+.editor-envelope-view:not(.is-browsing) .editor-envelope-view__back {
+  display: none;
+}
+
+.editor-envelope-view .editor-envelope-view__back {
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid var(--studio-line-strong, #dcd3cc);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--studio-ink, #2b2230);
+  font-weight: 650;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-envelope-view,
+  .editor-envelope__flap,
+  .editor-envelope__seal,
+  .editor-envelope-card {
+    transition: none;
+  }
+}

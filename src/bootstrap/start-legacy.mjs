@@ -15,7 +15,6 @@ if (process.env.NODE_ENV !== 'production') {
 validateSecrets(process.env);
 const services = [
   ['identity', 'src/modules/identity/server.mjs'],
-  ['catalog', 'src/modules/catalog/server.mjs'],
   ['checkout', 'src/modules/checkout/server.mjs'],
   ['gifts', 'src/modules/gifts/server.mjs'],
   ['support', 'src/modules/support/server.mjs'],

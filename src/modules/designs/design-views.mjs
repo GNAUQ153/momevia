@@ -1,28 +1,13 @@
 import { publicDocument } from '../../../web/js/shared/canvas/index.js';
-import { publicInvitation, invitationSlots } from '../../../web/js/shared/canvas/invitation.js';
-import { clearTemplateBindingDefaults } from '../../../web/js/shared/canvas/personalization.js';
+import { publicInvitation } from '../../../web/js/shared/canvas/invitation.js';
 import { giftStatus } from '../gifts/access.mjs';
 import { effectiveSnapshot, eventVersion } from '../gifts/event-corrections.mjs';
-import { systemCardType } from '../../../web/js/shared/card-type.js';
 
 const copy = value => structuredClone(value);
 
-// Vai trò vùng nội dung của mẫu được giữ khi nhân bản và đổi ID Canvas.
-export function invitationSlotIds(d) {
-  // Catalog admits only published sources. Keep their supported event slots
-  // editable in saved drafts even after a source stops being advertised.
-  if (systemCardType(d.source?.templateId) !== 'invitation' || d.policy?.kind !== 'sender-basic') return undefined;
-  const mapped = d.provenance?.slotMap?.elements;
-  const slots = invitationSlots(d.document, { dateElementId: mapped?.['event-date'], venueElementId: mapped?.['event-location'] });
-  return slots ? { dateElementId: slots.date.id, venueElementId: slots.venue.id } : undefined;
-}
 export function designView(d) {
   const document = copy(d.document);
-  const reviewTemplateDefaults = d.source.kind === 'template' && d.source.templateVersionId && d.provenance?.adapter === 'creator-v1'
-    && d.policy?.kind === 'creator-template' && clearTemplateBindingDefaults(document, d.policy.editableBindings);
-  const slots = invitationSlotIds(d);
-  return { ...(slots ? { invitationSlotIds: slots } : {}), ...(d.provenance?.restyledFrom ? {restyledFrom:copy(d.provenance.restyledFrom)} : {}), id: d.id, title: d.title, source: copy(d.source), policy: copy(d.policy), purpose: d.provenance?.purpose, revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
-    ...(reviewTemplateDefaults ? { reviewTemplateDefaults } : {}),
+  return { id: d.id, title: d.title, source: copy(d.source), policy: copy(d.policy), purpose: d.provenance?.purpose, revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
     ...(d.provenance?.startingLocale ? { startingLocale: d.provenance.startingLocale } : {}),
     createdAt: d.createdAt, updatedAt: d.updatedAt };
 }

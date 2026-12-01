@@ -41,22 +41,15 @@ jobs:
         run: npm run test:auth -- --check
       - name: Unit regressions including Auth Gateway security
         run: npm test
-      - run: npm run test:templates
       - name: Install Chromium for browser regression
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: npx playwright install --with-deps chromium
       - name: Browser regression on isolated fixture
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: npm run test:browser
-      - name: Canvas browser regression on isolated fixture
-        if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
-        run: npm run test:canvas:browser
       - name: HTTP architecture regression on the other matrix entries
         if: matrix.os != 'ubuntu-latest' || matrix.node != '24'
         run: npm run test:architecture
-      - name: HTTP canvas regression on the other matrix entries
-        if: matrix.os != 'ubuntu-latest' || matrix.node != '24'
-        run: npm run test:canvas
       - name: Legacy topology and fresh web demo
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: |
@@ -99,10 +92,6 @@ jobs:
         env:
           CANVAS_QA_MYSQL_DATABASE: momevia_canvas_qa_adapters
           CANVAS_QA_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
-      - run: npm run test:canvas:mysql:api
-        env:
-          CANVAS_QA_MYSQL_DATABASE: momevia_canvas_qa_api
-          CANVAS_QA_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
 
   package:
     name: Verified release package
@@ -140,8 +129,6 @@ jobs:
           npm run test:auth -- --check
           npm test
           npm run test:architecture
-          npm run test:templates
-          npm run test:canvas
       - run: npm run verify:package
       - name: Archive source package
         run: |

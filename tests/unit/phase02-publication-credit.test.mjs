@@ -1,24 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quotaQaEnabled } from '../../src/modules/checkout/quota-config.mjs';
 import { publicationAuthority, readPublicationAuthority, grantPublicationCredit, consumePublicationCredit, requireCreditSchema } from '../../src/modules/checkout/publication-credit.mjs';
 import { MySqlGiftsRepository } from '../../src/modules/gifts/mysql.repositories.mjs';
 import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
 
-const qa = { PUBLICATION_QUOTA_QA_ENABLED: 'true', NODE_ENV: 'test', PAYMENT_ENV: 'sandbox',
-  MYSQL_HOST: '127.0.0.1', MYSQL_DATABASE: 'momevia_canvas_qa_credit', CANVAS_QA_MYSQL_ISOLATED: 'true',
-  IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql', CHECKOUT_STORAGE: 'mysql', GIFTS_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql' };
 const available = { credit_id: 'credit', gift_id: null };
 const used = { credit_id: 'credit', gift_id: 'gift' };
 const legacy = { credit_id: null, gift_id: null };
-
-test('Quota tắt mặc định và không thể bật nhầm trên production hoặc profile JSON', () => {
-  assert.equal(quotaQaEnabled({}), false);
-  assert.equal(quotaQaEnabled(qa), true);
-  for (const override of [{ NODE_ENV: 'production' }, { RAILWAY_ENVIRONMENT_ID: 'qa' }, { PAYMENT_ENV: 'production' },
-    { PAYMENT_LIVE_ENABLED: 'true' }, { MYSQL_HOST: 'mysql.railway.internal' }, { MYSQL_DATABASE: 'railway' },
-    { CANVAS_QA_MYSQL_ISOLATED: 'false' }, { GIFTS_STORAGE: 'json' }]) assert.throws(() => quotaQaEnabled({ ...qa, ...override }), /QA/);
-});
 
 test('Credit đã dùng không được cấp quyền mới; quyền lịch sử không bị tiêu hao', () => {
   assert.deepEqual(publicationAuthority([]), { allowed: false, creditId: null, legacyUnlimited: false, remaining: 0, consumed: 0 });

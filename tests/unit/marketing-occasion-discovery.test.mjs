@@ -1,35 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHomeViews } from '../../web/js/pages/home.js';
-import { filterTemplates } from '../../web/js/features/catalog/filter.js';
+import fs from 'node:fs';
+import { designSetsGrid, explorePage } from '../../web/js/pages/design-sets.js';
+import { CARD_TEMPLATES } from '../../web/js/shared/card-studio/index.js';
 
-const samples = ['Giáng sinh', 'Sinh nhật', 'Đám cưới'].map((category, index) => ({
-  id: 'card-' + index, category, title: 'Mẫu ' + index, featured: true,
-  price: 0, style: 'Tươi vui', personalization: { photoFrames: 0 },
-}));
-
-function view(templates = samples) {
-  return createHomeViews({
-    state: { templates },
-    templateCard: item => `<article class="template-card">${item.id}</article>`,
-    buttonLink: (url, label) => `<a href="${url}">${label}</a>`,
-  });
-}
-
-test('Trang chủ dùng hai nút có nhãn trợ năng và vẫn giữ toàn bộ mẫu thật', () => {
-  const html = view().featuredGifts('ready');
-  assert.doesNotMatch(html, /mkt-occasion|occasion=/);
-  assert.match(html, /<button[^>]*data-featured-previous[^>]*home\.featured\.previous/);
-  assert.match(html, /<button[^>]*data-featured-next[^>]*home\.featured\.next/);
-  assert.equal((html.match(/<article /g) || []).length, samples.length);
-});
-
-test('Danh mục trống hoặc đang tải không hiển thị nút chuyển mẫu', () => {
-  for (const status of ['loading', 'error', 'ready']) {
-    assert.doesNotMatch(view([]).featuredGifts(status), /data-featured-(previous|next)/);
+test('Khám phá và trang chủ chỉ giới thiệu các bộ thiết kế Card Studio; mỗi bộ mở Studio với bộ đó', () => {
+  for (const html of [designSetsGrid(), explorePage()]) {
+    assert.equal((html.match(/<article class="design-set">/g) || []).length, CARD_TEMPLATES.length);
+    for (const template of CARD_TEMPLATES) assert.match(html, new RegExp(`href="/design/new\\?set=${template.id}"`));
+    assert.doesNotMatch(html, /template-card|\/template\/|\/create\//);
   }
+  const home = fs.readFileSync(new URL('../../web/js/pages/home.js', import.meta.url), 'utf8');
+  assert.match(home, /<div id="home-featured-gifts">\$\{designSetsGrid\(\)\}<\/div>/);
 });
 
-test('Kho mẫu vẫn lọc được theo dịp', () => {
-  assert.deepEqual(filterTemplates(samples, { category: 'Sinh nhật' }).map(item => item.id), ['card-1']);
-});

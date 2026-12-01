@@ -1,3 +1,261 @@
+## Unreleased - Xoá kho mẫu dựng sẵn và quà cũ (2026-12-01)
+
+- **Thiệp đã gửi:** Không gian của tôi chỉ liệt kê thiệp Card Studio. Thêm `scripts/maintenance/purge-legacy-gifts.mjs`:
+  - xoá hẳn quà cũ (từ mẫu/Canvas cũ) ở mọi trạng thái, kèm hồi đáp;
+  - giữ quà đã tiêu lượt xuất bản trả phí làm chứng từ;
+  - mặc định chạy thử, thêm `--confirm` để thực hiện.
+- **Xoá kho mẫu dựng sẵn:**
+  - 67 mẫu (`BASIC_TEMPLATES`) và các module định nghĩa mẫu;
+  - 203 ảnh bìa `web/assets/basic-templates` và bước build tạo chúng;
+  - module `catalog`, thư viện Canvas (seed, rollout, xem trước, ảnh bìa), `database/updates`;
+  - công cụ import JSON→MySQL và rollout thư viện.
+- **Xoá phần chạy của trình cũ:**
+  - trình phát quà cũ;
+  - Design Engine Konva, Scene Engine Three.js;
+  - ứng dụng Envelope Studio cũ, kèm ngoại lệ CSP riêng của nó;
+  - gỡ gói `konva` và `three`.
+- **Backend:**
+  - `designs.service` chỉ còn bản nháp trống/Card Studio: bỏ mẫu, chỉnh thử, phiên bản Creator, quyền mẫu và gắn thiết kế với đơn mua mẫu;
+  - tặng lại chỉ cho thiệp Card Studio;
+  - đường dẫn `/api/*` không có module nhận trả 404 JSON.
+- **Test:**
+  - gỡ test của phần đã xoá;
+  - `test:architecture`, `test:browser`, demo và sao lưu dùng thiệp Card Studio;
+  - gỡ `test:motion:browser`.
+
+## Unreleased - Gỡ route backend của kho mẫu, Creator và mua mẫu (2026-12-01)
+
+- **Gỡ route API.** Các route sau không còn tồn tại:
+  - kho mẫu công khai, Yêu thích;
+  - Creator: mẫu, khu làm việc, hàng đợi duyệt;
+  - quyền mẫu, mua thử, tạo đơn và mua thêm, báo cáo Creator;
+  - tạo quà trực tiếp từ mẫu;
+  - thư viện mẫu và nhạc của Admin, ảnh bìa mẫu, chỉnh thử mẫu, đổi phong cách.
+
+  Bản nháp mới chỉ tạo được từ thiệp trống hoặc Card Studio; tạo từ mẫu trả 410.
+- **Gỡ dữ liệu kho mẫu nhúng sẵn trong HTML** và script preload kho mẫu.
+- **Giữ lại:** tầng service đọc dữ liệu cũ; tra cứu, đối soát, hoàn tiền, webhook và lịch sử đơn cũ; RSVP, phản hồi và tải ảnh/âm thanh vào bản nháp.
+- **Demo:** dữ liệu mẫu giờ là bản nháp và thiệp Card Studio, không còn tài khoản Creator.
+- **Test và CI:**
+  - gỡ bộ kiểm tra API của trình Canvas cũ (`test:canvas*` trừ `test:canvas:mysql`);
+  - smoke `legacy` đổi thành `retired`;
+  - Auth gate bỏ `recovery-center`;
+  - kiểm tra kiến trúc tạo quà qua Card Studio.
+
+## Unreleased - Gỡ kho mẫu, Creator, Bảng giá và mua mẫu (2026-12-01)
+
+- **Đã gỡ khỏi giao diện:**
+  - Yêu thích, Creator, Bảng giá và mua mẫu theo từng thiệp;
+  - menu thả "Khám phá mẫu", thẻ mẫu, nút yêu thích;
+  - trang biên nhận mua mẫu;
+  - hàng đợi duyệt mẫu và thư viện mẫu/nhạc trong trang quản trị.
+
+  Menu chính còn Trang chủ, Bộ thiết kế và Về chúng tôi. Gửi thiệp Card Studio miễn phí.
+- **Link cũ.** `/favorites`, `/creator`, `/pricing` chuyển về `/explore`; `/payment-result/<id>` chuyển về `/studio`. Đăng nhập xong có thể quay lại `/design/new?set=<mã bộ>`.
+- **Trang chủ.** Hộp chọn loại thiệp mở thẳng Studio với bộ Editorial Noir (thiệp mời) hoặc Cherry Post (thiệp chúc mừng). Liên kết mùa lễ dẫn tới trang bộ thiết kế. Cây thông Giáng sinh vẫn ở Hero.
+- **Mã nguồn.** Xoá 93 module frontend không còn dùng: trình Canvas, kho mẫu, Creator, Bảng giá, trình phát quà cũ, Hero xoay mẫu. Xoá các test đơn vị, trình duyệt và tích hợp chỉ phục vụ những phần này. `scripts/quality` giờ kiểm tra chuỗi giao diện của Card Studio.
+- **Giữ lại:** đối soát thanh toán, hoàn tiền và hỗ trợ của Admin cho đơn cũ. Route API cũ ở backend đã gỡ ở mục ngay phía trên.
+
+## Unreleased - Card Studio là trình thiết kế duy nhất (2026-12-01)
+
+- **Trang Khám phá** chỉ còn các bộ thiết kế của Card Studio (Cherry Post, Starlight Y2K, Editorial Noir). Mỗi bộ được vẽ bằng chính phong thư 3D của Studio; "Dùng bộ này" mở Studio với bộ đó. Khối nổi bật ở trang chủ cũng dùng các bộ này.
+- **Gỡ khỏi người dùng:**
+  - kho 299 mẫu Canvas và trang chi tiết mẫu (link cũ chuyển về Khám phá);
+  - tạo thiệp từ mẫu (chuyển về Studio);
+  - trình Canvas nhiều cảnh và Envelope Studio cũ;
+  - trình phát thiệp cũ: thiệp cũ báo "không còn khả dụng".
+- Không gian của tôi chỉ liệt kê bản nháp Card Studio.
+- **Thêm `scripts/maintenance/purge-legacy-drafts.mjs`.** Mặc định chạy thử; `--confirm` mới thực hiện trong một transaction.
+  - Bản nháp cũ chưa xuất bản hay thanh toán: xoá hẳn.
+  - Bản nháp đã xuất bản hoặc có thanh toán: chỉ lưu trữ, để giữ chứng từ.
+
+## Unreleased - Card Studio (Envelope Studio bản nâng cấp), giai đoạn 1 (2026-12-01)
+
+- `/design/new` mở **Card Studio**, gồm:
+  - thanh trên: loại thiệp (chúc mừng / thiệp mời), hoàn tác, làm lại, lưu, xem trước, gửi thiệp;
+  - 12 nhóm công cụ ở thanh trái và bảng chỉnh sửa cố định bên trái;
+  - canvas bên phải cập nhật ngay khi chỉnh.
+
+  Bản nháp Canvas và Envelope Studio cũ vẫn mở được.
+- **Phong thư 3D.** Dựng bằng CSS 3D + SVG: mặt sau có địa chỉ, lớp lót, túi gấp, nắp hai mặt, độ dày giấy, nếp gấp, bóng đổ, dấu niêm (sáp, nơ, sticker). Kéo để xoay 360°, đứng yên khi không tương tác.
+- **Tuỳ chỉnh phong thư:** kiểu dáng, màu bằng swatch tròn kèm swatch cầu vồng, chất liệu, texture, họa tiết, lớp lót, dấu niêm và sticker.
+- **Mở thư.** Âm thanh tách sáp và tiếng giấy (WebAudio), nắp mở chậm, vật phẩm lần lượt nhô lên và nảy nhẹ, hiệu ứng bất ngờ theo chủ đề (PixiJS). Vật phẩm không xuyên qua giấy, lớp lót không lộ ra ngoài khi đóng. Nhấn vật phẩm để xem toàn màn hình rồi quay lại phong thư.
+- **Thiệp chính** gồm các element độc lập: chữ gắn tên người nhận, người gửi, lời nhắn; ảnh luôn nằm gọn trong khung; sticker; đường kẻ.
+  - Kéo, đổi cỡ, xoay bằng tay cầm; nhân bản, xoá, đổi thứ tự lớp, khoá, ẩn.
+  - Phím tắt: Delete, Ctrl/⌘+D, phím mũi tên.
+- **3 bộ thiết kế hoàn chỉnh:** Cherry Post, Starlight Y2K, Editorial Noir. Thêm 22 sticker SVG vẽ tay theo chủ đề, các tuỳ chọn phông nền, hiệu ứng mở có cường độ và nút bật/tắt âm thanh, và ô nhập thông tin sự kiện.
+- **Dùng chung bộ render và backend hiện có.** Studio, Xem trước và trang người nhận dùng chung một bộ render và cùng dữ liệu `document.cardStudio`. Lưu nháp, xuất bản, link, QR và quyền truy cập dùng backend hiện có. Dữ liệu được kiểm tra chặt ở cả client lẫn server, và server kiểm quyền sở hữu ảnh.
+- **Responsive.** Trên điện thoại: canvas ở trên, bảng chỉnh sửa ở dưới, thanh công cụ cuộn ngang; phong thư co theo khung chứa.
+- Có đủ chuỗi tiếng Việt và tiếng Anh. Tài liệu: `docs/CARD_STUDIO.md`.
+
+## Unreleased - Trình thiết kế theo bố cục Studio, thiệp trong phong thư (2026-12-01)
+
+- **Bố cục.** Trình thiết kế dùng bố cục của Envelope Studio:
+  - thanh trên trắng, nút dạng viên;
+  - thanh công cụ trái có nhãn, cùng một cột bảng;
+  - vùng thiết kế rộng trên nền khăn caro hồng.
+- **Bảng thuộc tính.** Bảng thuộc tính bên phải chuyển vào cột trái thành mục "Chỉnh".
+  - Bấm một phần tử trên thiệp thì mở bảng Chỉnh.
+  - Đang ở Thêm, Lớp hoặc Nội dung mà có phần tử được chọn thì bảng Chỉnh hiện ở nửa dưới cột, công cụ vẫn ở nửa trên. Thêm nhiều khối liên tiếp hay chọn nhiều lớp để gộp nhóm không bị nhảy bảng.
+  - Mọi tính năng cũ giữ nguyên: cảnh, lớp, hiệu ứng, âm thanh, 3D.
+- **Thiệp trong phong thư.**
+  - Lần đầu mở bản nháp trong phiên, phong thư tự mở và tấm thiệp trượt ra. Màn này không chặn thao tác; khi giảm chuyển động thì bỏ qua.
+  - Nút "Phong thư" mở phong thư với mỗi cảnh là một tấm thiệp; chọn tấm nào thì chỉnh cảnh đó.
+  - Màu giấy, kiểu nắp và dấu niêm theo cấu hình gói thiệp.
+- **Bỏ nền 3D của bàn.** Nền bàn chỉ còn CSS, không tạo WebGL context. Màn chào 3D được thay bằng phong thư.
+- **Đa ngôn ngữ.** Có đủ chuỗi tiếng Việt và tiếng Anh cho phần mới.
+
+## Unreleased - Mọi điểm gọi đi qua engine, giai đoạn 5 (2026-12-01)
+
+- `gift-runtime/index.js` chạy hiệu ứng qua `motionEngine()`. Trang người nhận, trình thiết kế và người gửi giờ dùng cùng một Animation Engine, kể cả engine hạt PixiJS.
+- Mở thiệp 3D, phong thư người gửi, xem trước phong thư trong trình thiết kế và phong thư 3D trang chủ dùng `SceneEngine` thay cho import thẳng `three-card.js`. Thời gian chờ tải 1250 ms của màn mở thiệp được giữ nguyên nhờ `SceneEngine.preloadCard()`.
+- Trang chủ tải composition root của engine theo kiểu import động, cùng lúc với mô hình 3D, nên không nặng thêm ở lần tải đầu.
+- `tests/unit/engines.test.mjs` không còn ngoại lệ `pending`: mọi thư viện engine chỉ được gọi qua `web/js/engines/index.js`.
+
+## Unreleased - Hạt nặng bằng PixiJS, giai đoạn 4 (2026-12-01)
+
+- Thêm hợp đồng `ParticleEngine` (`web/js/engines/particles`), mặc định PixiJS 8.23.0 (MIT). Gói PixiJS (~400 KB) chỉ tải ở lần phát hạt đầu tiên, và chỉ khi máy có WebGL thật.
+- Pháo hoa, pháo giấy, cánh hoa rơi, sao trôi và đom đóm vẽ bằng GPU: nhiều hạt hơn, có trọng lực, lực cản, lắc và nhấp nháy; hạt không khí vẫn chỉ bay ở hai mép thiệp. Bong bóng, bướm, hoa giữ bản DOM.
+- Không có WebGL, bật tiết kiệm dữ liệu hoặc không tải được PixiJS: tự quay về hiệu ứng DOM cũ. QA ép DOM bằng `localStorage 'momevia:engine:particles' = 'dom'`.
+- Mỗi cảnh dùng một canvas (một WebGL context) cho mọi lượt phát và giải phóng sau 8 giây nghỉ. Giảm chuyển động và tạm dừng có hiệu lực ngay.
+- Giữ nguyên CSP `script-src 'self'` nhờ bản vá `pixi.js/unsafe-eval`; build kiểm tra gói không có `<style>` nội tuyến hay Worker.
+- `MotionEngine` có thêm `playCelebrations`. `gift-runtime/index.js` (đang sửa dở) vẫn gọi thẳng `effects.js`/`celebrations.js` và sẽ được chuyển sau.
+
+## Unreleased - HTML Studio bằng Moveable, giai đoạn 3 (2026-12-01)
+
+- Vùng thiết kế chính dùng Moveable (MIT, 0.53.0) qua hợp đồng mới `TransformEngine` (`web/js/engines/transform`). Moveable chỉ tải khi mở trình thiết kế.
+- Thêm 8 tay cầm đổi cỡ (cảm ứng: 4 góc, 24px) và tay cầm xoay ngay trên thiệp; Shift xoay theo bước 15°. Ảnh giữ tỉ lệ, Shift để đổi tự do; nhóm luôn co giãn đều.
+- Bắt dính cả mép/tâm thiệp lẫn mép/tâm các lớp khác; Alt tạm tắt. Vị trí sát mép/tâm thiệp được đặt khít khi thả.
+- Chạm đầu tiên trên mobile vừa chọn vừa kéo được (giữ node đang chạm qua lần vẽ lại).
+- CSS của Moveable nạp bằng constructable stylesheet thay cho thẻ `<style>` nội tuyến, giữ nguyên CSP `style-src 'self'`.
+- Bỏ tay cầm và phép tính kéo tự viết (`gestureLayout`, `snapLayout`, `logicalPoint`, `dragGroupCorner`). Một thao tác vẫn là một bước Hoàn tác; giấy thư tự chảy giữ đúng toạ độ lưu.
+
+## Unreleased - Design Engine Konva, bước 2.3: thay hẳn Fabric (2026-12-01)
+
+- Konva là Design Engine mặc định. Fabric.js đã được gỡ: studio, chữ hoa đầu đoạn, phím tắt, surface và engine cũ, script build `fabric-vendor.mjs`, gói `fabric`. Bản build không còn `web/js/vendor/fabric.mjs` (khoảng 299 KB).
+- Konva có thêm:
+  - chữ hoa đầu đoạn hiển thị giống trang người nhận, sửa được bằng ô nhập HTML;
+  - bố cục "giấy thư" tự chảy: chữ dài đẩy các dòng sau xuống, giấy dài ra, ảnh nền giấy giữ viền;
+  - nền vân giấy;
+  - chặn tải PNG khi chú thích ảnh tràn hoặc đè lên lớp khác.
+- Sửa lỗi trôi bố cục: vị trí lưu được tính từ điểm neo thật của node, nên chữ tự giãn hoặc nằm trong giấy thư không bị lệch khi mở rồi Áp dụng. Căn chỉnh và bắt dính dùng tâm hiển thị.
+- Sửa lỗi đóng studio khi ảnh còn đang tải: nút Đóng/Hủy và Esc (khi nhúng) giờ dùng được ngay, không phải chờ ảnh tải xong.
+- Sửa lỗi xem trước cỡ chữ: bảng kiểu không còn đọc font của trang khi chỉ đổi cỡ, màu hay căn lề.
+- `jsdom` 26.1.0 được khai báo trong `devDependencies` (trước đi kèm Fabric) cho các unit test dùng DOM.
+- Test:
+  - unit: `nodeShape`/`visualGeometry` cho chữ trong giấy thư; bảng i18n dùng `KonvaSurface` với node giả (`tests/unit/konva-fakes.mjs`);
+  - trình duyệt `konva-studio.mjs`: Konva là mặc định; trang thư có lời nhắn dài làm giấy giãn, mở rồi Áp dụng không đổi lớp nào; sửa chữ hoa đầu đoạn chỉ đổi nội dung;
+  - bỏ 3 bản kiểm tra thủ công gắn với nội bộ Fabric.
+
+## Unreleased - Design Engine Konva, bước 2.2 (2026-12-01)
+
+- Thêm `DesignSurface`, giao diện trung lập giữa các bảng của chế độ thiết kế nâng cao và engine vẽ. Bảng thuộc tính số, bảng kiểu và thanh chỉnh nhanh giờ dùng chung cho Konva (`KonvaSurface`) và Fabric (`FabricSurface`, tạm thời).
+- Konva có thêm:
+  - chọn nhiều lớp (Shift+bấm, Ctrl+A);
+  - nhân bản (Ctrl+D), sao chép/cắt/dán, xóa;
+  - hoàn tác/làm lại trong phiên (60 bước);
+  - xem trước kiểu: màu, chữ, viền, bo góc, độ mờ.
+  Áp dụng ra cùng patch (`commands`, `styles`) với engine cũ.
+- Sửa lỗi trải nghiệm trong Konva studio: sửa một ô số rồi bấm ngay sang bảng lớp thì cú bấm bị mất, do bảng lớp bị dựng lại. Giờ bảng lớp chỉ dựng lại khi danh sách thật sự đổi.
+- Test: `tests/unit/design-surface.test.mjs` (surface, lịch sử hoàn tác). Test trình duyệt Konva kiểm tra thêm bảng số, bảng kiểu, nhân bản/xóa/hoàn tác và bản nháp đã lưu có lớp nhân bản.
+- Test trình duyệt Konva tự đăng ký tài khoản riêng, và test giao diện bàn dùng chung một phiên cho hai trang. Nhờ vậy `test:browser` không vượt hạn mức 10 lần đăng nhập/15 phút của tài khoản dùng chung `env-qa`; hạn mức của sản phẩm giữ nguyên.
+
+## Unreleased - Design Engine Konva, bước 2.1 (2026-12-01)
+
+- Thêm Konva 10.12.0 (MIT), đóng gói cục bộ thành `web/js/vendor/konva.mjs` (khoảng 199 KB, Fabric khoảng 299 KB) và chỉ tải khi mở chế độ thiết kế nâng cao.
+- `KonvaDesignEngine` chạy song song Fabric, chưa phải mặc định. Bật thử bằng `localStorage.setItem('momevia:engine:design', 'konva')`.
+- Tính năng đã có:
+  - chọn, kéo, co giãn, xoay; bắt dính; dịch bằng phím mũi tên;
+  - căn chỉnh một hoặc nhiều lớp; ẩn/hiện, khóa tạm, đổi thứ tự lớp;
+  - sửa chữ bằng ô nhập HTML, gõ tiếng Việt chuẩn;
+  - tải PNG; Áp dụng ra cùng định dạng patch với engine cũ.
+- Phần tử được vẽ bằng bộ vẽ SVG dùng chung với ảnh bìa và trang người nhận (tách ra `element-svg.js`; Fabric dùng lại bản này). Chữ dùng font thật của trang.
+- Test: `tests/unit/konva-geometry.test.mjs`, thêm ranh giới import Konva trong `tests/unit/engines.test.mjs`. Test trình duyệt `tests/browser/konva-studio.mjs`: chọn lớp, dịch 30px, sửa chữ tiếng Việt, Áp dụng, kiểm tra bản nháp đã lưu và các lớp khác không đổi.
+- Các tính năng Konva còn thiếu so với Fabric được liệt kê trong `docs/ENGINE_ARCHITECTURE.md`.
+
+## Unreleased - Kiến trúc engine, giai đoạn 1 (2026-11-30)
+
+- Thêm `web/js/engines/` để thay engine theo từng chức năng mà không sửa phần còn lại của ứng dụng:
+  - lớp trừu tượng `DesignEngine`, `MotionEngine`, `SceneEngine`;
+  - `EngineRegistry` tải lười và chỉ nhận engine đã đăng ký;
+  - adapter bọc code hiện có: Fabric (Design), Web Animations (Motion), Three.js (Scene).
+- Canvas Editor, vùng thiết kế, ảnh thu nhỏ và renderer quà gọi hiệu ứng qua Animation Engine. Chế độ Chỉnh nâng cao/Chỉnh trực tiếp mở qua Design Engine. Khung Xem 3D, nền bàn, màn chào, hiệu ứng gửi và hộp thoại Mở thiệp 3D dựng mô hình qua Scene Engine.
+- Chưa đổi hành vi. Engine mặc định vẫn là Fabric, Web Animations và Three.js.
+- `tests/unit/engines.test.mjs` kiểm tra hợp đồng, sổ đăng ký và **ranh giới kiến trúc**: chỉ engine được import trực tiếp Fabric studio, `effects.js`, `three-card.js`, `desk-scene.js`.
+- Tài liệu cho team: `docs/ENGINE_ARCHITECTURE.md`, gồm hợp đồng, cách thêm engine, lộ trình 5 giai đoạn và lý do không dùng GSAP.
+
+## Unreleased - Phong thư Envelope Studio trong Three.js và thư viện Canvas (2026-11-30)
+
+- Đường vẽ phong thư của `reference/MOMEVIA_Birthday_V28.html` (mặt sau, nắp, lót, ba túi, dấu sáp) và 5 bộ màu nằm chung trong `web/js/shared/canvas/studio-envelope.js`. Thêm class `SvgPath` đọc và biến đổi đường SVG.
+- **Three.js:** thêm mô hình mở thiệp 3D "Phong thư Studio" (`letter`, class `StudioEnvelopeModel`).
+  - Phong thư dựng từ đúng đường vẽ gốc. Nắp hai mặt xoay quanh bản lề, lớp lót lộ ra khi mở, dấu sáp 3D in chữ M, tấm thiệp có khung viền mảnh trồi lên và in cảnh đang sửa.
+  - Thêm 5 bảng màu Cherry, Chủ nhật xanh, Mùa xuân, Hạt dẻ, Raspberry. Các mô hình 3D khác cũng dùng được các bảng màu này.
+  - 5 mẫu thư tay mặc định mở bằng mô hình này với đúng bộ màu. Mô hình dùng được trong khung Xem 3D, hộp thoại Mở thiệp 3D, màn chào, hiệu ứng gửi và trang người nhận.
+- **Canvas:** thêm nhóm thư viện "Thư tay Studio" (class `StudioEnvelopeKit`) gồm 8 thẻ:
+  - phong thư đã dán theo 5 bộ màu;
+  - phong thư mở nắp;
+  - dấu sáp chữ M;
+  - khung viền mảnh.
+  Mỗi phần là một lớp riêng chọn và đổi màu được.
+- Không tách ảnh nhúng base64 trong file reference vì chưa rõ nguồn gốc; chỉ dùng đường vẽ và bảng màu.
+- Cập nhật số lượng thư viện trong test: 326 lên 334 phần tử, 605 lên 613 định nghĩa. Thêm unit test và test trình duyệt cho mô hình 3D và việc chèn thẻ thư viện.
+
+## Unreleased - Bộ đồ họa thư tay có giấy phép rõ ràng (2026-11-30)
+
+- Thêm `web/assets/stationery-kit/` gồm 23 tài nguyên được phép dùng thương mại:
+  - 16 sticker 3D từ Microsoft Fluent Emoji (MIT): thư tình, phong thư, nơ, hộp quà, hoa, bánh, pháo giấy, bóng bay, hòm thư…
+  - 2 dấu sáp, 2 nơ và 2 khung hoa văn cổ điển từ Openclipart (CC0);
+  - font viết tay Vujahday Script (OFL), có đủ bộ ký tự tiếng Việt.
+- `npm run stationery:install` tải lại bộ đồ họa:
+  - chỉ qua HTTPS, từ danh sách máy chủ cho phép, không đi theo chuyển hướng;
+  - nguồn GitHub ghim theo commit;
+  - PNG kiểm tra chữ ký và kích thước rồi nén sang WebP;
+  - SVG từ chối script, sự kiện, liên kết ngoài, `@import` và ảnh nhúng, đồng thời gỡ metadata của trình vẽ;
+  - font bắt buộc có bộ `vietnamese` và kèm tệp OFL.
+- `manifest.json` ghi SHA-256 từng tệp và `LICENSES.md` ghi nguồn, tác giả, giấy phép. `npm run check` chạy thêm `stationery:check` (không cần mạng) để phát hiện tệp bị sửa hoặc giấy phép lạ.
+- `.gitattributes` giữ nguyên byte của thư mục này để checksum khớp trên Windows và Linux.
+- Chưa gắn vào Canvas Editor; bước tiếp theo sẽ đưa sticker, dấu sáp, nơ, khung và font vào thư viện thiết kế.
+
+## Unreleased - Năm mẫu thiệp phong cách Envelope Studio (2026-11-30)
+
+- Thêm năm mẫu Canvas sửa được, dựng lại theo năm bộ trong `reference/MOMEVIA_Birthday_V28.html`. Màu phong thư, giấy và mực lấy đúng bộ gốc.
+  - Lá thư Cherry (thiệp chúc);
+  - Chủ nhật xanh (thiệp chúc);
+  - Thân gửi mùa xuân (thiệp chúc);
+  - Vượt thời gian (thiệp chúc);
+  - Tiệc tối sinh nhật (thiệp mời).
+- Luồng mỗi thiệp: phong thư có dấu sáp, rồi trang vật phẩm trong thư (ảnh polaroid, đĩa than có nhãn theo màu bộ, mẩu giấy lật), lá thư có khung viền mảnh góc khuyết, hồi đáp và lời kết. Thiệp mời có thêm trang thời gian, địa điểm, bản đồ, lưu lịch và xác nhận tham dự.
+- Mẫu dùng chung trang sự kiện, thư và hồi đáp của nhóm thư từ (correspondence) nên tự có trong Catalog, ảnh bìa VI/EN và thư viện Canvas. Phần riêng nằm trong class `StationeryCollection`; bảng màu nằm trong `stationery-meta.js`.
+- Đủ chữ tiếng Việt và tiếng Anh. Catalog có thêm tông `rose` và `cream` cho bảng màu giấy.
+- Cập nhật số lượng mẫu trong test (59 lên 64 mẫu, 600 lên 605 định nghĩa thư viện). Thêm test kiểm tra màu đúng bộ gốc, luồng cảnh, khung viền nằm dưới chữ và xuất bản VI/EN.
+
+## Unreleased - Giao diện "Bàn làm thiệp ấm" cho Canvas Editor (2026-11-30)
+
+- Canvas Editor đổi sang chất liệu giấy kem: thanh trên, bảng công cụ, ô nhập và dải cảnh dạng bưu thiếp, có băng dính giấy đánh dấu cảnh đang mở. Nút Xuất bản là con dấu tím có biểu tượng phong bì.
+- Sân khấu là mặt bàn. Nền Three.js có phong bì, tem, giấy thư trôi nhẹ quanh mép bàn và đổi góc nhìn theo chuột. Tấm thiệp có bóng đổ như giấy thật, nghiêng nhẹ về phía con trỏ khi con trỏ ở ngoài thiệp và nằm phẳng khi chỉnh hoặc đang chọn phần tử.
+- Mở một bản nháp lần đầu trong phiên: hộp quà 3D mở ra rồi tấm thiệp trượt vào bàn. Bấm Lưu nháp: dấu sáp 3D ấn xuống cạnh nút. Xuất bản: thiệp thu vào mô hình rồi bay đi, không làm chậm việc chuyển sang trang thành công.
+- Mọi hiệu ứng chỉ để trang trí, không chặn thao tác, tải Three.js khi cần, tự dừng vòng vẽ khi không tương tác. Khi bật giảm chuyển động hoặc tiết kiệm dữ liệu thì bỏ màn chào và hiệu ứng.
+- Mã 3D của Editor tổ chức theo class, trạng thái để trong trường private:
+  - `LiveThreePreview` (khung Xem 3D), `DeskExperience` điều phối `DeskBackdrop`, `CardTilt` và `DeskIntro`;
+  - `DeskScene` (nền Three.js);
+  - `SaveStampEffect` và `SendOffEffect` kế thừa lớp trừu tượng `OverlayEffect`;
+  - `MotionPreferences` và `GpuResources` dùng chung.
+- Tối ưu: geometry và texture dùng chung theo loại vật thể, nền dừng vẽ khi sân khấu bị khuất, mỗi frame đo layout tối đa một lần.
+- An toàn dữ liệu:
+  - khoá màn chào trong sessionStorage là mã băm, không chứa mã bản nháp;
+  - lớp hiệu ứng có in nội dung thiệp tự gỡ khi rời trang và bỏ tham chiếu tới bản nháp sau khi chạy xong;
+  - bản in 3D chỉ dựng trong trình duyệt, không gửi đi đâu.
+- Test `three-opening` chỉ đếm lần tải Three.js trên trang xem mẫu, vì hero trang chủ đã chủ động tải trước.
+- Thêm unit test và test trình duyệt cho giao diện mới.
+
+## Unreleased - Xem 3D trực tiếp trong Canvas Editor (2026-11-30)
+
+- Thanh công cụ sân khấu có nút "Xem 3D". Khung 3D in cảnh đang sửa lên mô hình mở thiệp (Three.js) và in lại sau mỗi chỉnh sửa, kể cả khi đổi cảnh, hoàn tác hoặc làm lại.
+- Kéo ngang để xoay, gập hoặc mở thiệp ngay trong khung. Góc xoay chỉ để xem, không ghi vào bản nháp. Mô hình, bảng màu và bề mặt theo thiết lập "Mở thiệp 3D" của bản nháp.
+- Desktop: khung nổi ở góc phải và canvas 2D tự căn sang chỗ trống. Màn hình nhỏ: khung 3D thay chỗ canvas, đóng lại để quay về 2D.
+- Three.js chỉ tải khi mở khung; đóng khung, chuyển chế độ nhanh hoặc rời trang đều giải phóng WebGL. Thiết bị không có WebGL vẫn thiết kế bình thường.
+- Thêm unit test và test trình duyệt cho khung 3D trực tiếp.
+
 ## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
 
 - Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.

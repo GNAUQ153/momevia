@@ -11,28 +11,21 @@ export function createFinanceActions({
   getRefundQueue,
   loadAdminRefundQueue,
   adminExceptionsCsv,
-  creatorSalesCsv,
   exportFileName,
   downloadCsvFile,
   paymentAuditRows,
 }) {
   return [
-    [["creator-finance-export", "admin-finance-export"], async (action, element) => {
-      const isAdmin = action === 'admin-finance-export';
-      if (isAdmin ? state.user?.role !== 'admin' : !['creator', 'admin'].includes(state.user?.role)) return;
+    [["admin-finance-export"], async (action, element) => {
+      if (state.user?.role !== 'admin') return;
       element.disabled = true;
       try {
-        // Luôn tải báo cáo mới, chỉ từ API đã xác thực; không nhận creatorId từ trình duyệt.
-        const result = await api.get(isAdmin
-          ? '/checkout/payments/admin/finance/exceptions?limit=100'
-          : '/checkout/payments/creator/statement?limit=100');
+        // Luôn tải báo cáo mới, chỉ từ API đã xác thực.
+        const result = await api.get('/checkout/payments/admin/finance/exceptions?limit=100');
         if (!element.isConnected) return;
-        const report = isAdmin ? result.audit : result.statement;
-        const records = isAdmin ? report?.records : report?.recent;
-        if (!Array.isArray(records) || !records.length) return toast(message('finance.export.empty'));
-        const csv = isAdmin ? adminExceptionsCsv(report) : creatorSalesCsv(report);
-        const kind = isAdmin ? 'admin-exceptions' : 'creator-sales';
-        downloadCsvFile(exportFileName(kind), csv);
+        const report = result.audit;
+        if (!Array.isArray(report?.records) || !report.records.length) return toast(message('finance.export.empty'));
+        downloadCsvFile(exportFileName('admin-exceptions'), adminExceptionsCsv(report));
       } catch {
         if (element.isConnected) toast(message('finance.export.error'), 'error');
       } finally {

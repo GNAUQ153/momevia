@@ -28,33 +28,36 @@ export async function runBrowserSmoke(base) {
     await page.locator('#register-form button[type="submit"]').click();
     await page.waitForURL('**/studio');
     await page.locator('.dashboard-heading').first().waitFor();
-    await page.goto(base + '/creator');
-    await page.locator('#main').getByText('Liên hệ quản trị viên để được cấp quyền Creator.').waitFor();
-    assert.equal(await page.locator('#creator-template-form').count(), 0);
-    await page.goto(base + '/explore');
-    await page.locator('#catalog-grid .template-card').first().waitFor();
-    const saved = page.locator('#catalog-grid [data-action="toggle-favorite"]').first();
-    await saved.click();
-    await page.locator('#catalog-grid [data-action="toggle-favorite"][aria-pressed="true"]').first().waitFor();
-    const toast = page.locator('#toast-host .toast');
-    const toastNode = await toast.elementHandle();
-    await saved.click();
-    await toast.getByText('Đã bỏ mẫu khỏi yêu thích.').waitFor();
-    assert.equal(await toast.evaluate((node, original) => node === original, toastNode), true);
-    await saved.click();
-    await toast.getByText('Đã lưu mẫu vào yêu thích.').waitFor();
-    await page.goto(base + '/favorites');
-    await page.locator('.template-card').first().waitFor();
-    const catalog = await (await page.request.get(base + '/api/catalog/templates')).json();
-    const free = catalog.templates.find(template => template.price === 0);
-    await page.goto(base + `/create/${free.id}`);
-    await page.locator('[data-editor-field="binding.recipientName"]').fill('Mai');
-    await page.locator('[data-editor-field="binding.senderName"]').fill('Browser QA');
-    await page.locator('[data-editor-field="binding.message"]').fill('Browser refactor regression');
-    await page.locator('[data-editor-action="save"]').click();
-    await page.locator('.editor-save-status').filter({hasText:'Đã lưu'}).waitFor();
-    await page.getByRole('button', { name: 'Xem như người nhận' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Gửi', exact: true }).click();
+    // Kho mẫu, Yêu thích và Creator đã gỡ: link cũ về trang bộ thiết kế của Card Studio.
+    for (const legacy of ['/creator', '/favorites']) {
+      await page.goto(base + legacy);
+      await page.waitForURL('**/explore');
+    }
+    await page.locator('.design-sets-page .design-set__use').first().click();
+    await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
+    const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
+    await action('preview').waitFor();
+    assert.equal(await action('save').count(), 0);
+    // Thiếu tên và lời nhắn thì kiểm tra trước khi gửi chặn lại và nêu rõ việc cần làm.
+    await action('publish').click();
+    const notice = page.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
+    await notice.getByText('Còn 3 mục cần kiểm tra').waitFor();
+    await page.locator('.editor-error').waitFor({ state: 'hidden' });
+    assert.equal(await notice.getByRole('heading').evaluate(node => node === node.ownerDocument.activeElement), true);
+    for (const [key, label, value, remaining] of [
+      ['recipientName', 'Tên người nhận', 'Mai', 2],
+      ['senderName', 'Tên người gửi', 'Browser QA', 1],
+      ['message', 'Lời nhắn', 'Browser refactor regression', 0],
+    ]) {
+      await notice.getByRole('button', { name: label, exact: true }).click();
+      const input = page.locator(`[data-card-binding="${key}"]`);
+      assert.equal(await input.evaluate(node => node === node.ownerDocument.activeElement), true);
+      await input.fill(value);
+      if (remaining) await notice.getByText(`Còn ${remaining} mục cần kiểm tra`).waitFor();
+    }
+    await notice.waitFor({ state: 'hidden' });
+    await page.locator('.editor-save-status[data-tone="saved"]').filter({ hasText: 'Đã lưu' }).waitFor();
+    await action('publish').click();
     await confirmGiftAccess(page);
     await page.waitForURL('**/success/*');
     await page.locator('[data-action="qr"]').click();
@@ -89,7 +92,7 @@ export async function runBrowserSmoke(base) {
     await page.waitForURL('**/studio');
     assert.deepEqual(errors, [], 'Browser JavaScript errors');
     assert.deepEqual(failures, [], 'Local HTTP resource/API failures');
-    console.log('PASS Browser: register/login, pages, favorites, Creator guard, gift publication and local QR (isolated data)');
+    console.log('PASS Browser: register/login, legacy redirects, Card Studio publication and local QR (isolated data)');
   } finally { await browser.close(); }
 }
 import { confirmGiftAccess } from './gift-access.mjs';

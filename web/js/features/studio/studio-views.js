@@ -55,7 +55,6 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         </section>
         <section class="studio-space__section" id="sender-gifts" aria-labelledby="sender-gifts-heading">
           <div class="dashboard-heading"><h2 id="sender-gifts-heading">${text('studio.gifts.title')}</h2>
-            <a class="btn btn--outline" href="/favorites" data-link>${icon('heart', 17)} ${text('studio.gifts.favorites', { count: state.favorites.size })}</a>
           </div>
           <div id="studio-gifts-section"></div>
         </section>

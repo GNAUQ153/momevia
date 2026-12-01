@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CreatorTemplates } from '../../src/modules/catalog/creator-templates.mjs';
 import { PaymentService, paymentMethods } from '../../src/modules/payments/payment.service.mjs';
 import { MySqlSupportRepository } from '../../src/modules/support/mysql.repository.mjs';
 import { SupportService } from '../../src/modules/support/support.service.mjs';
@@ -72,18 +71,6 @@ test('signed production webhooks may settle in-flight orders when new live payme
     { momo: { async verifyWebhook() { return verified; } } }).webhook('momo', {}), { status: 503 });
 });
 
-test('withdrawn Creator template blocks NEW reuse even if an old version was approved', async () => {
-  const version = { id: 'version-1', status: 'approved', assets: {}, rightsConfirmed: true };
-  const store = { template: { id: 'template-1', creatorDesignId: 'design-1', creatorId: 'owner', status: 'rejected', withdrawn: true,
-    title: 'Một mẫu', price: 0, versions: [version] } };
-  const service = new CreatorTemplates({ get: async () => store.template }, {
-    getDraft: async () => {}, getAsset: async () => {}, canCreate: async () => true,
-  });
-  await assert.rejects(service.reusable('template-1', 'version-1'), { status: 403 });
-  store.template = { ...store.template, withdrawn: false, status: 'published' };
-  assert.equal((await service.reusable('template-1', 'version-1')).version.id, version.id);
-});
-
 function supportFixture() {
   const rows = [
     { id: 'normal', topic: 'Hỗ trợ tài khoản', status: 'new', createdAt: '2026-11-18T10:00:00.000Z' },
@@ -128,9 +115,9 @@ test('Support MySQL update uses optimistic status/assignee check for all tickets
 });
 
 test('Admin UI includes claim and resolve actions for non-report support tickets', () => {
-  const html = createAdminViews().adminPage([], [{ id: 'normal', topic: 'Tài khoản', status: 'new',
+  const html = createAdminViews().adminPage([{ id: 'normal', topic: 'Tài khoản', status: 'new',
     code: 'HT-001', name: 'An', email: 'an@example.com', message: 'Không đăng nhập được',
-    createdAt: '2026-11-18T10:00:00.000Z' }], { id: 'admin', name: 'Admin' }, []);
+    createdAt: '2026-11-18T10:00:00.000Z' }], { id: 'admin', name: 'Admin' });
   assert.match(html, /data-action="claim-report" data-id="normal"/);
   assert.match(html, /Trạng thái: Mới/);
 });

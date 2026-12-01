@@ -1,4 +1,3 @@
-import { canonicalText } from '../../shared/locale.js';
 import { vietnamDay } from '../catalog/seasonal.js';
 
 export const seasonDateEvent = 'momevia-season-date';
@@ -19,9 +18,9 @@ export function seasonCampaign(date = new Date()) {
   return 'everyday';
 }
 
-export function seasonCatalogUrl(campaign) {
-  if (campaign === 'everyday') return '/explore';
-  return '/explore?occasion=' + encodeURIComponent(canonicalText('templates.meta.category.' + campaign));
+// Kho mẫu theo dịp đã gỡ: mọi chiến dịch mùa lễ dẫn tới trang bộ thiết kế của Card Studio.
+export function seasonCatalogUrl() {
+  return '/explore';
 }
 
 export function christmasCountdown(date) {

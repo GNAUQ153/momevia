@@ -10,7 +10,8 @@ import * as contexts from "./mysql-contexts.mjs";
 export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping.mjs";
 export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./mysql-transaction.mjs";
 
-const senderDrafts = "FROM designs WHERE owner_id=? AND archived_at IS NULL AND NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator')";
+// Chỉ bản nháp Card Studio: trình Canvas và Envelope Studio cũ đã ngừng (xem scripts/maintenance/purge-legacy-drafts.mjs).
+const senderDrafts = "FROM designs WHERE owner_id=? AND archived_at IS NULL AND NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator') AND JSON_CONTAINS_PATH(document,'one','$.cardStudio')";
 const draftColumns = 'id,title,source_kind,revision,created_at,updated_at';
 const draftRow = row => ({
   id: row.id, title: row.title, source: { kind: row.source_kind }, revision: Number(row.revision),

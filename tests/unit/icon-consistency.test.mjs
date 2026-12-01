@@ -19,7 +19,8 @@ test('Mã frontend không dùng glyph emoji cho UI', () => {
     const code = readFileSync(new URL(`../../web/js/shared/canvas/${name}.js`, import.meta.url), 'utf8');
     assert.doesNotMatch(code, /[\u{1F300}-\u{1FAFF}]/u);
   }
-  const renderer = readFileSync(new URL('../../web/js/features/gift-runtime/renderer.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(renderer, /[\u{1F300}-\u{1FAFF}]/u);
-  assert.match(renderer, /gift-control-illustration/);
+  for (const name of ['card', 'envelope', 'experience', 'sticker']) {
+    const code = readFileSync(new URL(`../../web/js/features/card-studio/render/${name}.js`, import.meta.url), 'utf8');
+    assert.doesNotMatch(code, /[\u{1F300}-\u{1FAFF}]/u);
+  }
 });

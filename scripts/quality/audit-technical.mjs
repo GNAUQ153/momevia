@@ -18,7 +18,12 @@ const sourceEdges = new Map([
   ['web/js/features/canvas-editor/library.js -> web/assets/canvas/vector-insertions-v1.json', 'web/assets/canvas/vector-insertions-v1.json'],
 ]);
 const generatedEdges = new Map([
-  ['web/js/features/canvas-editor/fabric-studio.js -> web/js/vendor/fabric.mjs', 'web/js/vendor/fabric.mjs'],
+  // Design Engine Konva: file build từ scripts/build/konva-vendor.mjs.
+  ['web/js/engines/design/konva-design-engine.js -> web/js/vendor/konva.mjs', 'web/js/vendor/konva.mjs'],
+  // Transform Engine Moveable: file build từ scripts/build/moveable-vendor.mjs.
+  ['web/js/engines/transform/moveable-transform-engine.js -> web/js/vendor/moveable.mjs', 'web/js/vendor/moveable.mjs'],
+  // Hạt nặng PixiJS: file build từ scripts/build/pixi-vendor.mjs.
+  ['web/js/engines/particles/pixi-particle-engine.js -> web/js/vendor/pixi.mjs', 'web/js/vendor/pixi.mjs'],
   ['web/js/features/gifts/qr.js -> web/js/vendor/qrcode.js', 'web/js/vendor/qrcode.js'],
   ['web/js/features/gifts/recipient-import.js -> web/js/vendor/recipient-xlsx.mjs', 'web/js/vendor/recipient-xlsx.mjs'],
 ]);

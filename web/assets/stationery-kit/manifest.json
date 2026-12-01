@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "love-letter",
+      "kind": "stickers",
+      "title": "Thư tình",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Love%20letter/3D/love_letter_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Love%20letter",
+      "files": [
+        {
+          "file": "stickers/love-letter.webp",
+          "bytes": 3776,
+          "sha256": "cdf2143610ec1bbfec855dc9ecb6b39f7df3a1b978ab9b7f24cab2994dd9d6a2"
+        }
+      ]
+    },
+    {
+      "id": "envelope-arrow",
+      "kind": "stickers",
+      "title": "Phong thư nhận",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Envelope%20with%20arrow/3D/envelope_with_arrow_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Envelope%20with%20arrow",
+      "files": [
+        {
+          "file": "stickers/envelope-arrow.webp",
+          "bytes": 3430,
+          "sha256": "3095cbdec33f21badb845c4b1b3fadb2fada610970035e720a6068f094f06432"
+        }
+      ]
+    },
+    {
+      "id": "ribbon",
+      "kind": "stickers",
+      "title": "Nơ ruy băng",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Ribbon/3D/ribbon_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Ribbon",
+      "files": [
+        {
+          "file": "stickers/ribbon.webp",
+          "bytes": 6538,
+          "sha256": "cb7479f00ae607aafb77e268881bfc3c6b57551ef3361b2d5adffbb2d4e09455"
+        }
+      ]
+    },
+    {
+      "id": "wrapped-gift",
+      "kind": "stickers",
+      "title": "Hộp quà",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Wrapped%20gift/3D/wrapped_gift_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Wrapped%20gift",
+      "files": [
+        {
+          "file": "stickers/wrapped-gift.webp",
+          "bytes": 4392,
+          "sha256": "29a28b31b6b63969e0510ac81cf41a8b68a60b9534380a4941c636947b505b82"
+        }
+      ]
+    },
+    {
+      "id": "heart-ribbon",
+      "kind": "stickers",
+      "title": "Trái tim thắt nơ",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Heart%20with%20ribbon/3D/heart_with_ribbon_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Heart%20with%20ribbon",
+      "files": [
+        {
+          "file": "stickers/heart-ribbon.webp",
+          "bytes": 7100,
+          "sha256": "39dd29aafae56a31582a498186e33a8be459c6e1c752a8679aae6c505c551bc5"
+        }
+      ]
+    },
+    {
+      "id": "two-hearts",
+      "kind": "stickers",
+      "title": "Hai trái tim",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Two%20hearts/3D/two_hearts_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Two%20hearts",
+      "files": [
+        {
+          "file": "stickers/two-hearts.webp",
+          "bytes": 6000,
+          "sha256": "f34b8d953b26ff307e91e3df29cf5f299661ed22d9c38ecf23c5f90eb73629e0"
+        }
+      ]
+    },
+    {
+      "id": "rose",
+      "kind": "stickers",
+      "title": "Hoa hồng",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Rose/3D/rose_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Rose",
+      "files": [
+        {
+          "file": "stickers/rose.webp",
+          "bytes": 4774,
+          "sha256": "5b71ee8e0185d828e61fd12d69e3d25a035f36ba4fe569d4aa2d86b60a214331"
+        }
+      ]
+    },
+    {
+      "id": "tulip",
+      "kind": "stickers",
+      "title": "Hoa tulip",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Tulip/3D/tulip_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Tulip",
+      "files": [
+        {
+          "file": "stickers/tulip.webp",
+          "bytes": 5460,
+          "sha256": "a05fd006ba887d4c844fc98c6958820c9626be450802bd5c676bc6b68da251f9"
+        }
+      ]
+    },
+    {
+      "id": "cherry-blossom",
+      "kind": "stickers",
+      "title": "Hoa anh đào",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cherry%20blossom/3D/cherry_blossom_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cherry%20blossom",
+      "files": [
+        {
+          "file": "stickers/cherry-blossom.webp",
+          "bytes": 7032,
+          "sha256": "5fde8d42ea9652a3fed18aa1bf6dabf6d027f59754aeef4de8022c07fca761a1"
+        }
+      ]
+    },
+    {
+      "id": "bouquet",
+      "kind": "stickers",
+      "title": "Bó hoa",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Bouquet/3D/bouquet_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Bouquet",
+      "files": [
+        {
+          "file": "stickers/bouquet.webp",
+          "bytes": 7586,
+          "sha256": "b1a88cce4ca7f9d56304e497e9b357e28dd2d787879f7c5739e9c221fb5cf790"
+        }
+      ]
+    },
+    {
+      "id": "sparkles",
+      "kind": "stickers",
+      "title": "Lấp lánh",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sparkles/3D/sparkles_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sparkles",
+      "files": [
+        {
+          "file": "stickers/sparkles.webp",
+          "bytes": 7322,
+          "sha256": "95971e10df6f035cf688d1e88b3b832393c02f1336f404c1545e224c8a3f6f20"
+        }
+      ]
+    },
+    {
+      "id": "birthday-cake",
+      "kind": "stickers",
+      "title": "Bánh sinh nhật",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Birthday%20cake/3D/birthday_cake_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Birthday%20cake",
+      "files": [
+        {
+          "file": "stickers/birthday-cake.webp",
+          "bytes": 7046,
+          "sha256": "661b83ae7e250ad316bea79c33d56c1c20444911593cc68815df8d995b91cc37"
+        }
+      ]
+    },
+    {
+      "id": "party-popper",
+      "kind": "stickers",
+      "title": "Pháo giấy",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Party%20popper/3D/party_popper_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Party%20popper",
+      "files": [
+        {
+          "file": "stickers/party-popper.webp",
+          "bytes": 11338,
+          "sha256": "5588c2173ac4340c966aaa9e41e9f50032ddbf5d6860365444b03ad357f49bc0"
+        }
+      ]
+    },
+    {
+      "id": "balloon",
+      "kind": "stickers",
+      "title": "Bóng bay",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Balloon/3D/balloon_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Balloon",
+      "files": [
+        {
+          "file": "stickers/balloon.webp",
+          "bytes": 5244,
+          "sha256": "fee271da84e0944e7e293da722f64408b88aca5202b11b4b41719fe51ee2ef52"
+        }
+      ]
+    },
+    {
+      "id": "postbox",
+      "kind": "stickers",
+      "title": "Hòm thư",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Postbox/3D/postbox_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Postbox",
+      "files": [
+        {
+          "file": "stickers/postbox.webp",
+          "bytes": 3586,
+          "sha256": "978c1c17ee85caf8532fec3e7bf2c8b0d07949cccbd2ad2c552c3622b12d890d"
+        }
+      ]
+    },
+    {
+      "id": "mailbox",
+      "kind": "stickers",
+      "title": "Hộp thư",
+      "author": "Microsoft (Fluent Emoji)",
+      "license": "MIT License",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "source": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Closed%20mailbox%20with%20raised%20flag/3D/closed_mailbox_with_raised_flag_3d.png",
+      "origin": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Closed%20mailbox%20with%20raised%20flag",
+      "files": [
+        {
+          "file": "stickers/mailbox.webp",
+          "bytes": 3360,
+          "sha256": "f024caddfdb1f34c280ca84df5a91759c788c4d14287baf99f3e5d5ab8f4845c"
+        }
+      ]
+    },
+    {
+      "id": "red-wax-seal",
+      "kind": "seals",
+      "title": "Dấu sáp đỏ",
+      "author": "gadgetscode (Openclipart)",
+      "license": "CC0 1.0 (Public Domain)",
+      "licenseUrl": "https://openclipart.org/share",
+      "source": "https://openclipart.org/download/167567/1327995275.svg",
+      "origin": "https://openclipart.org/detail/167567",
+      "files": [
+        {
+          "file": "seals/red-wax-seal.svg",
+          "bytes": 9474,
+          "sha256": "8fea2ab6632c5f25856ef09d7f8de104a2e66ebf0f9f24eaad70e3ea6bc48ec6"
+        }
+      ]
+    },
+    {
+      "id": "wax-drop",
+      "kind": "seals",
+      "title": "Giọt sáp trơn",
+      "author": "Glumbosch (Openclipart)",
+      "license": "CC0 1.0 (Public Domain)",
+      "licenseUrl": "https://openclipart.org/share",
+      "source": "https://openclipart.org/download/326890/wax-drop1.svg",
+      "origin": "https://openclipart.org/detail/326890",
+      "files": [
+        {
+          "file": "seals/wax-drop.svg",
+          "bytes": 6058,
+          "sha256": "dc97b00f4c0152be5487bf8e703efa418bb864338f768e5e86dd8a08c3dc7cae"
+        }
+      ]
+    },
+    {
+      "id": "pink-bow",
+      "kind": "bows",
+      "title": "Nơ hồng",
+      "author": "Gigglish (Openclipart)",
+      "license": "CC0 1.0 (Public Domain)",
+      "licenseUrl": "https://openclipart.org/share",
+      "source": "https://openclipart.org/download/170156/pinkribbon.svg",
+      "origin": "https://openclipart.org/detail/170156",
+      "files": [
+        {
+          "file": "bows/pink-bow.svg",
+          "bytes": 8467,
+          "sha256": "8ac046f421478d35a4a902dacbdfe902deb7d3a67870e27738dff59cefc1a4e1"
+        }
+      ]
+    },
+    {
+      "id": "red-bow",
+      "kind": "bows",
+      "title": "Nơ ruy băng đỏ",
+      "author": "GR8DAN (Openclipart)",
+      "license": "CC0 1.0 (Public Domain)",
+      "licenseUrl": "https://openclipart.org/share",
+      "source": "https://openclipart.org/download/174861/red-bowed-ribbon.svg",
+      "origin": "https://openclipart.org/detail/174861",
+      "files": [
+        {
+          "file": "bows/red-bow.svg",
+          "bytes": 4531,
+          "sha256": "809484fefe36e3d8d7189ddf446dd372f6c3f9ee9f72669750d4ee05c299dca3"
+        }
+      ]
+    },
+    {
+      "id": "flowery-frame-2",
+      "kind": "frames",
+      "title": "Khung hoa văn cổ điển 2",
+      "author": "Firkin (Openclipart)",
+      "license": "CC0 1.0 (Public Domain)",
+      "licenseUrl": "https://openclipart.org/share",
+      "source": "https://openclipart.org/download/236918/Flowery-Vintage-Frame-2.svg",
+      "origin": "https://openclipart.org/detail/236918",
+      "files": [
+        {
+          "file": "frames/flowery-frame-2.svg",
+          "bytes": 228039,
+          "sha256": "4533c62ddad062aaaf6bf08a53ca1f75a9c7490f728e59f9e7e4979370add894"
+        }
+      ]
+    },
+    {
+      "id": "flowery-frame-4",
+      "kind": "frames",
+      "title": "Khung hoa văn cổ điển 4",
+      "author": "Firkin (Openclipart)",
+      "license": "CC0 1.0 (Public Domain)",
+      "licenseUrl": "https://openclipart.org/share",
+      "source": "https://openclipart.org/download/236920/Flowery-Vintage-Frame-4.svg",
+      "origin": "https://openclipart.org/detail/236920",
+      "files": [
+        {
+          "file": "frames/flowery-frame-4.svg",
+          "bytes": 184819,
+          "sha256": "1abb64831fc07b39400444ed1cf5d4a2e6411655953e05e216d6b0759b83bdbe"
+        }
+      ]
+    },
+    {
+      "id": "vujahday-script",
+      "kind": "fonts",
+      "title": "Vujahday Script (chữ viết tay, có tiếng Việt)",
+      "author": "Robert Leuschke (TypeSETit)",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://github.com/google/fonts/blob/5026800714d07231937d92eb4cceabf06e05d74e/ofl/vujahdayscript/OFL.txt",
+      "source": "https://fonts.googleapis.com/css2?family=Vujahday+Script&display=swap",
+      "origin": "https://fonts.google.com/specimen/Vujahday+Script",
+      "files": [
+        {
+          "file": "fonts/vujahdayscript-vietnamese.woff2",
+          "bytes": 12040,
+          "sha256": "f246cf6195ed12d6805521a980a8bf212ac83ebf475bf17558e81bc70712ad7a"
+        },
+        {
+          "file": "fonts/vujahdayscript-latin-ext.woff2",
+          "bytes": 38368,
+          "sha256": "d6cf9ad9c6d9d4003a0d3369d8010f5746c91b4eaec6cf8ad690c32c09993bda"
+        },
+        {
+          "file": "fonts/vujahdayscript-latin.woff2",
+          "bytes": 43992,
+          "sha256": "4e62dade380dc44ad293aa4ada16a6b7956baa2f8b4955ec5bb48410aea4aeb5"
+        },
+        {
+          "file": "fonts/vujahdayscript-OFL.txt",
+          "bytes": 4397,
+          "sha256": "e609059f5600ecaa921d782de1f5072f92c08e5b4868de63be7c98abfd9b4061"
+        },
+        {
+          "file": "fonts/vujahday-script.css",
+          "bytes": 1202,
+          "sha256": "ffcecac3871a672580736b87732d9769040bade2820753f5f315d1d4ae5c013c"
+        }
+      ]
+    }
+  ]
+}

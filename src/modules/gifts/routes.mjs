@@ -92,13 +92,7 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
     recordDraft(service, req, result);
     sendJson(res, result.replayed ? 200 : 201, result);
   });
-  router.on('POST', '/gifts', async ({req,res}) => {
-    const user = await resolveUser(req, config.jwtSecret);
-    if (!creationLimit.consume(user.sub)) throw localizedError(429, 'errors.gift.createLimit');
-    const gift = await service.create(user, await parseJson(req));
-    service.analytics?.published(null, gift);
-    sendJson(res, 201, { gift: ownerShare({ ...gift, imageFile: undefined, userId: undefined }) });
-  });
+  // Tạo quà trực tiếp từ mẫu đã gỡ; quà mới đi qua Card Studio (/gifts/from-design).
   router.on('GET', '/gifts/:slug', async ({res,params,url}) => sendJson(res, 200, {gift: withShareUrl(await service.publicGift(params.slug, url.searchParams.get('invite'), url.searchParams.get('r')))}));
   router.on('GET', '/gifts/:slug/status', async ({res,params,url}) => {
     sendJson(res, 200, await service.publicStatus(params.slug, url.searchParams.get('invite'), url.searchParams.get('r')));

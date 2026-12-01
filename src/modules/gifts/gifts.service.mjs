@@ -198,7 +198,8 @@ export class GiftService {
         ...gift, ...(legacyStats.get(gift.id) || { replyCount: 0, unreadCount: 0 }),
       }));
     if (this.canvas?.profile.mode === 'json') items.push(...await this.canvas.repository.listForUser(user.sub));
-    return items;
+    // Chỉ liệt kê thiệp Card Studio. JSON giữ snapshot trong quà; MySQL đã lọc bằng SQL.
+    return this.giftsRepo.allForUser ? items : items.filter(gift => gift.documentSnapshot?.cardStudio);
   }
   async mine(user) {
     const items = await this.senderGifts(user);

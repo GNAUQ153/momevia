@@ -87,13 +87,10 @@ export async function runLocaleBrowser(base) {
     });
     assert.equal((await homeHeading.innerText()).replace(/\s+/g, ' ').trim(), `${en['home.openMe.title']} ${en['home.openMe.emphasis']}`);
     await capture(page, 'locale-home-en-desktop.png');
+    // Khám phá giờ là trang bộ thiết kế của Card Studio, dịch theo ngôn ngữ đang chọn.
     await page.goto(base + '/explore');
-    await page.getByRole('heading', { name: 'Gift template library' }).waitFor();
-    await page.getByRole('searchbox').fill('Snowglobe Countdown');
-    await page.getByText('1 matching template', { exact: true }).waitFor();
-    await page.getByRole('link', { name: 'Snowglobe Countdown', exact: true }).click();
-    await page.getByRole('heading', { name: 'Snowglobe Countdown', exact: true }).waitFor();
-    assert.match(await page.locator('.detail-art img').getAttribute('src'), /basic-templates\/en\/snowglobe-countdown\.svg/);
+    await page.getByRole('heading', { name: en['designSets.title'] }).waitFor();
+    assert.equal(await page.locator('.design-sets-page .design-set__use').first().innerText(), en['designSets.use']);
     await page.goto(login);
     await page.locator('#email-login-form input[name="email"]').fill('env-qa@example.test');
     await input.fill('EnvFixturePass123');
@@ -176,10 +173,10 @@ export async function runLocaleBrowser(base) {
     // Exercise the shared compact menu on a route that still exposes it.
     assert.equal(await mobilePage.locator('#site-header [data-action="toggle-menu"]').isVisible(),false);
     await mobilePage.goto(base+'/explore');
-    await mobilePage.locator('#template-search').waitFor();
+    await mobilePage.locator('.design-sets-page .design-set').first().waitFor();
     await mobilePage.getByRole('button', { name: 'Mở menu' }).click();
     await selectHeaderLocale(mobilePage, 'en');
-    await mobilePage.getByRole('heading', { name: 'Gift template library', exact: true }).waitFor();
+    await mobilePage.getByRole('heading', { name: en['designSets.title'], exact: true }).waitFor();
     assert.equal(await mobilePage.locator('#mobile-nav [data-locale-select]').count(), 0);
     await mobilePage.locator('#mobile-nav a').first().focus();
     await mobilePage.keyboard.press('Escape');

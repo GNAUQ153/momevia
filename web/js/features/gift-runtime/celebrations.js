@@ -1,5 +1,6 @@
 import { effectSpeed, CELEBRATION_IDS, defaultCelebrations, builtinPreset } from '../../shared/canvas/effects.js';
 import { playParticleRecipe, playRecipe } from './recipe-runtime.js';
+import { particlesOr } from './heavy-particles.js';
 // Bounded bursts. Motion owns every animation and cancels them when
 // the scene closes or reduced motion is enabled; no per-frame JS or layout loop.
 const ns='http://www.w3.org/2000/svg';
@@ -22,6 +23,12 @@ export function celebrate(stage,preset,motion,signal) {
   preset = builtinPreset(preset);
   const custom = playParticleRecipe(stage, { ...preset, loop: false }, motion, signal) || playRecipe(stage, preset, motion, signal);
   if (custom) return custom;
+  // Pháo hoa: engine hạt (GPU) nếu được; luôn trả về Promise vì vòng lặp mừng chờ nó.
+  if (preset.id==='B07') return Promise.resolve(particlesOr(stage,preset,motion,signal,() => domCelebrate(stage,preset,motion,signal)));
+  return domCelebrate(stage,preset,motion,signal);
+}
+
+function domCelebrate(stage,preset,motion,signal) {
   const layer=decoration('gift-ambience gift-celebration');stage.append(layer);
   const tasks=[],type=preset.id,count=preset.density==='sparse'?6:preset.density==='dense'?14:10;
   layer.dataset.giftEffect=type;

@@ -45,11 +45,6 @@ test('Không dựng số liệu hay đánh giá giả và không dùng emoji tro
   assert.doesNotMatch(html, /[\p{Extended_Pictographic}]/u);
 });
 
-test('Nếu dữ liệu không có featured vẫn có thể giới thiệu mẫu sẵn có', () => {
-  const html = render([{ ...sample, featured: false, title: 'Mẫu mặc định' }]);
-  assert.match(html, /Mẫu mặc định/);
-});
-
 test('CSS marketing chia file và hỗ trợ responsive, keyboard, giảm chuyển động', () => {
   assert.match(page, /\/css\/marketing\.css/);
   assert.match(page, /\/css\/marketing-mobile\.css/);

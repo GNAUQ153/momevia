@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHomeViews } from '../../web/js/pages/home.js';
-import { mountHomeChoices } from '../../web/js/features/marketing/hero-templates.js';
+import { mountHomeChoices } from '../../web/js/features/marketing/home-choices.js';
 
 function fixture() {
   const triggers = [new EventTarget(), new EventTarget()];

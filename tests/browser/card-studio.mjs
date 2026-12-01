@@ -1,0 +1,422 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import jsQR from 'jsqr';
+import sharp from 'sharp';
+import { chromium } from 'playwright';
+import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
+import { confirmGiftAccess } from './gift-access.mjs';
+import { selectHeaderLocale } from './site-locale.mjs';
+
+// Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
+async function clickExposed(item, page) {
+  const point = await item.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    for (const y of [0.4, 0.25, 0.15, 0.55, 0.65]) {
+      for (const x of [0.5, 0.35, 0.65, 0.25, 0.75]) {
+        const at = { x: box.x + box.width * x, y: box.y + box.height * y };
+        if (node.contains(node.ownerDocument.elementFromPoint(at.x, at.y))) return at;
+      }
+    }
+    return null;
+  });
+  assert(point, `Vật phẩm ${await item.getAttribute('data-item')} bấm được`);
+  await page.mouse.click(point.x, point.y);
+}
+
+async function assertInsertScale(items) {
+  const widths = await items.evaluate(node => {
+    const envelopeWidth = node.closest('.cs-env').offsetWidth;
+    return Object.fromEntries([...node.querySelectorAll('[data-item]')].map(item =>
+      [item.dataset.item, item.getBoundingClientRect().width > 0 ? item.offsetWidth / envelopeWidth : 0]));
+  });
+  assert(widths.card >= .50 && widths.record >= .46 && widths.photo >= .35,
+    `Vật phẩm đủ lớn so với phong thư (${JSON.stringify(widths)})`);
+}
+
+// Card Studio (Envelope Studio bản nâng cấp), đầu cuối: tạo → chỉnh phong thư/thiệp/sticker → hoàn tác → lưu →
+// xem trước bằng cùng bộ render → xuất bản lấy link + QR → người nhận mở phong thư và xem thiệp chính.
+export async function runCardStudioBrowser(base, { email = 'env-qa@example.test', password = 'EnvFixturePass123' } = {}) {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
+  const shot = async (page, name) => {
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, name) });
+  };
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      globalThis.cardQaViolations = [];
+      globalThis.document.addEventListener('securitypolicyviolation', event => globalThis.cardQaViolations.push(event.violatedDirective));
+    });
+    const identity = await page.request.post(base + '/api/auth/login', {
+      headers: { origin: base }, data: { email, password },
+    });
+    assert.equal(identity.status(), 200);
+    // Khám phá chỉ còn bộ thiết kế của Card Studio; link mẫu/tạo từ mẫu cũ quay về Khám phá/Studio.
+    await page.goto(base + '/template/polaroid');
+    await page.waitForURL('**/explore');
+    const sets = page.locator('.design-set');
+    await sets.first().waitFor();
+    assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
+    assert(await sets.count() >= 3);
+    await page.locator('.design-set__art .cs-env.is-open').first().waitFor({ state: 'attached' });
+    await page.locator('.design-set__use[href="/design/new?set=editorial-noir"]').click();
+    await page.locator('.cs-template[data-template="editorial-noir"][aria-pressed="true"]').waitFor();
+    await page.goto(base + '/design/new');
+    const studio = page.locator('.cs-studio');
+    await studio.waitFor();
+    await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
+    const designId = new URL(page.url()).pathname.split('/').at(-1);
+    const read = async () => (await (await page.request.get(`${base}/api/designs/designs/${designId}`)).json()).design;
+    const tab = name => page.locator(`.cs-rail__item[data-tab="${name}"]`);
+    const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
+
+    // Thanh biểu tượng và bảng công cụ mở cạnh canvas lúc vào Studio.
+    assert.equal(await page.locator('.cs-rail__item').count(), 12);
+    assert.equal(await page.locator('.cs-env.is-open').count(), 0);
+    const panelBox = await page.locator('.cs-panel').boundingBox();
+    const canvasBox = await page.locator('.cs-canvas').boundingBox();
+    assert(panelBox.x < canvasBox.x, 'Bảng chỉnh sửa luôn ở bên trái canvas');
+    assert.equal(await studio.locator('.cs-rail__group').count(), 3);
+    const toolbar = studio.locator('.cs-topbar');
+    assert.equal(await action('save').count(), 0);
+    assert.equal(await toolbar.locator('[data-locale-select]').count(), 0);
+    await action('preview').click();
+    const draftPreview = page.getByRole('dialog').filter({ has: page.locator('.cs-player') });
+    await draftPreview.locator('[data-editor-action="preview-send"]').click();
+    const notice = studio.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
+    await notice.getByText('Còn 3 mục cần kiểm tra').waitFor();
+    await shot(page, 'studio-send-notice-desktop.png');
+    await page.setViewportSize({ width: 320, height: 740 });
+    const noticeBox = await notice.boundingBox();
+    assert(noticeBox && noticeBox.x >= 0 && noticeBox.x + noticeBox.width <= 320 && noticeBox.height <= 120);
+    assert.equal(await notice.getByRole('button').count(), 4);
+    await shot(page, 'studio-send-notice-mobile.png');
+    await notice.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await notice.waitFor({ state: 'hidden' });
+    assert.equal(await action('publish').evaluate(node => node === node.ownerDocument.activeElement), true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('#site-header').waitFor({ state: 'hidden' });
+    for (const width of [1440, 1024, 861]) {
+      await page.setViewportSize({ width, height: 900 });
+      const row = await Promise.all([
+        toolbar.locator('.brand').boundingBox(),
+        toolbar.locator('.editor-title').boundingBox(),
+        toolbar.locator('.cs-mode').boundingBox(),
+        action('publish').boundingBox(),
+      ]);
+      const [brand, title, mode, publish] = row;
+      assert(row.every(box => box && box.width > 0 && box.x + box.width <= width), 'Thanh trên vừa trong màn hình');
+      assert(brand.x < title.x && title.x < mode.x && mode.x < publish.x);
+      assert(Math.max(...row.map(box => box.y)) < Math.min(...row.map(box => box.y + box.height)), 'Các nút nằm trên cùng một hàng');
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const tools = studio.locator('.cs-studio__tools');
+    const rail = tools.locator('.cs-rail');
+    const panel = tools.locator('.cs-panel');
+    const railBox = await rail.boundingBox();
+    const toolsBox = await tools.boundingBox();
+    assert(Math.abs(panelBox.x - railBox.x - railBox.width) < 1, 'Dải icon và bảng công cụ nằm sát nhau');
+    assert(Math.abs(railBox.y - panelBox.y) < 1 && toolsBox.x < railBox.x && toolsBox.x + toolsBox.width > panelBox.x + panelBox.width);
+    const foldPanel = studio.getByRole('button', { name: 'Thu gọn bảng chỉnh sửa' });
+    assert(railBox.width <= 64, 'Thanh biểu tượng gọn trên desktop');
+    await tab('templates').locator('.cs-rail__label').waitFor({ state: 'hidden' });
+    assert.equal(await tab('templates').getAttribute('title'), 'Bộ thiết kế');
+    assert.equal(await tab('templates').getAttribute('aria-expanded'), 'true');
+    await shot(page, 'studio-workspace-desktop.png');
+
+    await page.setViewportSize({ width: 1440, height: 560 });
+    assert(await rail.evaluate(node => node.clientHeight < node.scrollHeight &&
+      node.clientWidth === node.offsetWidth && globalThis.getComputedStyle(node).scrollbarWidth === 'none'));
+    await rail.hover();
+    await page.mouse.wheel(0, 350);
+    await page.waitForFunction(() => globalThis.document.querySelector('.cs-rail').scrollTop > 0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await foldPanel.click();
+    await panel.waitFor({ state: 'hidden' });
+    assert((await tools.boundingBox()).width <= railBox.width + 2, 'Khung thu gọn ôm sát dải icon');
+    assert.equal(await tab('templates').getAttribute('aria-expanded'), 'false');
+    assert.equal(await tab('templates').evaluate(button => button === globalThis.document.activeElement), true);
+    assert((await studio.locator('.cs-canvas').boundingBox()).width > canvasBox.width + 280);
+    await shot(page, 'studio-workspace-desktop-collapsed.png');
+    await tab('stickers').press('Enter');
+    await panel.getByRole('heading', { name: 'Sticker', exact: true }).waitFor();
+    assert.equal(await tab('stickers').getAttribute('aria-expanded'), 'true');
+    await shot(page, 'studio-workspace-desktop-stickers.png');
+    await tab('stickers').click();
+    await panel.waitFor({ state: 'hidden' });
+    await tab('templates').click();
+    await panel.getByRole('heading', { name: 'Bộ thiết kế', exact: true }).waitFor();
+
+    const view = name => studio.locator(`[data-canvas-view="${name}"]`);
+    assert.equal(await view('envelope').getAttribute('aria-pressed'), 'true');
+    await studio.getByRole('button', { name: 'Lật phong thư', exact: true }).press('Enter');
+    assert.equal(await studio.locator('.cs-env-stage').getAttribute('data-side'), 'back');
+    await studio.getByRole('button', { name: 'Chính diện', exact: true }).click();
+    assert.equal(await studio.locator('.cs-env-stage').getAttribute('data-side'), 'front');
+    await view('card').press('Enter');
+    await studio.locator('.cs-editor').waitFor();
+    assert.equal(await view('card').getAttribute('aria-pressed'), 'true');
+    assert.equal(await studio.locator('.cs-envelope-tools').isHidden(), true);
+    await tab('templates').click();
+
+    // Đổi bộ thiết kế: phong thư, lót, dấu niêm đổi đồng bộ.
+    await page.locator('.cs-template[data-template="y2k-starlight"]').click();
+    await page.locator('.cs-template[data-template="y2k-starlight"][aria-pressed="true"]').waitFor();
+    assert.equal(await page.locator('.cs-env').getAttribute('data-shape'), 'pointed');
+
+    // Swatch tròn đổi màu phong thư; hoàn tác/làm lại.
+    await tab('envelope').click();
+    await page.locator('.cs-swatch[data-value="#1f2a44"]').first().click();
+    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="true"]').first().waitFor();
+    await action('undo').click();
+    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="false"]').first().waitFor();
+    await action('redo').click();
+    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="true"]').first().waitFor();
+
+    // Thiệp chính: chọn tên người nhận trên thiệp, nhập ở bảng trái, canvas cập nhật ngay.
+    await tab('card').click();
+    const recipientText = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Tên người nhận' });
+    await recipientText.click();
+    await page.locator('.cs-panel textarea').fill('Minh Anh');
+    await page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Minh Anh' }).waitFor();
+    assert(await page.locator('.editor-transform-controls .moveable-control').count() >= 8, 'Có tay cầm đổi cỡ và xoay');
+
+    // Lời nhắn và tên người gửi (bắt buộc khi xuất bản) cũng sửa ngay trên thiệp.
+    for (const [placeholder, value] of [['Lời nhắn của bạn', 'Chúc bạn một tuổi mới rực rỡ.'], ['Tên người gửi', 'Khôi']]) {
+      await page.locator('.cs-panel__back').click();
+      await page.locator('.cs-editor .cs-el--text').filter({ hasText: placeholder }).click();
+      await page.locator('.cs-panel textarea').fill(value);
+    }
+
+    // Ảnh đã tải lên cũng xuất hiện trong bản in nằm trong phong thư.
+    await studio.locator('.cs-editor .cs-el--image').first().click();
+    const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } }).png().toBuffer();
+    await panel.locator('input[type="file"]').setInputFiles({ name: 'studio-qa.png', mimeType: 'image/png', buffer: photo });
+    await studio.locator('.cs-editor .cs-el--image img').first().waitFor();
+
+    // Sticker vẽ tay dán lên thiệp rồi kéo bằng chuột.
+    await tab('stickers').click();
+    await page.locator('.cs-sticker-tile').filter({ hasText: 'Bánh kem' }).click();
+    const sticker = page.locator('.cs-editor .cs-el--sticker.is-selected');
+    await sticker.waitFor();
+    const before = await sticker.boundingBox();
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + before.width / 2 + 60, before.y + before.height / 2 + 30, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(x => {
+      const node = globalThis.document.querySelector('.cs-editor .cs-el--sticker.is-selected');
+      return node && node.getBoundingClientRect().x > x + 20;
+    }, before.x);
+    await shot(page, 'card-studio-card-1440.png');
+
+    // Tên và nội dung được tự lưu lên máy chủ sau khi chỉnh, kể cả khi người dùng không gửi thiệp.
+    const draftTitle = toolbar.locator('.editor-title');
+    await draftTitle.fill('Thiệp dành cho Minh Anh');
+    await draftTitle.blur();
+    await page.locator('.editor-save-status[data-tone="saved"]').filter({ hasText: 'Đã lưu' }).waitFor();
+    const saved = await read();
+    assert.equal(saved.title, 'Thiệp dành cho Minh Anh');
+    await page.reload();
+    assert.equal(await draftTitle.inputValue(), saved.title);
+    assert.equal(saved.document.cardStudio.templateId, 'y2k-starlight');
+    assert.equal(saved.document.cardStudio.envelope.color, '#1f2a44');
+    assert.equal(saved.document.bindings.recipientName.value, 'Minh Anh');
+    assert(saved.document.cardStudio.card.elements.some(element => element.props.sticker === 'cake'));
+
+    // Màn nhỏ vẫn có Xem trước/Gửi, và thu gọn bảng để lấy thêm chỗ cho thiệp.
+    for (const width of [390, 375, 320]) {
+      await page.setViewportSize({ width, height: 740 });
+      await tab('templates').locator('.cs-rail__label').waitFor();
+      const mobilePanelBox = await panel.boundingBox();
+      const mobileRailBox = await rail.boundingBox();
+      assert(Math.abs(mobileRailBox.y - mobilePanelBox.y - mobilePanelBox.height) < 1,
+        'Bảng chỉnh sửa liền với thanh công cụ trên mobile');
+      const settings = studio.locator('#card-studio-settings');
+      const toggle = studio.locator('.cs-panel__toggle');
+      const stage = studio.locator('.cs-canvas__view');
+      const initial = await stage.boundingBox();
+      assert(initial && initial.height > 120);
+      assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width);
+      for (const name of ['preview', 'publish']) {
+        const box = await action(name).boundingBox();
+        assert(box && box.width >= 44 && box.height >= 44 && box.x + box.width <= width, name);
+      }
+      const mode = await toolbar.locator('.cs-mode').boundingBox();
+      const undo = await action('undo').boundingBox();
+      const redo = await action('redo').boundingBox();
+      assert(mode && undo && redo && mode.x + mode.width < undo.x && redo.x + redo.width <= width,
+        `Các nút không chồng lên nhau ở ${width}px`);
+      const titleBox = await draftTitle.boundingBox();
+      const saveState = await studio.locator('.editor-save-status').boundingBox();
+      assert(titleBox && titleBox.width >= 96 && saveState && saveState.y >= titleBox.y + titleBox.height);
+      assert(saveState.x + saveState.width < (await action('preview').boundingBox()).x);
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      await settings.waitFor({ state: 'hidden' });
+      assert((await stage.boundingBox()).height > initial.height + 40);
+      await view('envelope').click();
+      assert.equal(await view('envelope').getAttribute('aria-pressed'), 'true');
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      if (width === 390) await shot(page, 'studio-workspace-mobile-collapsed.png');
+      await tab('templates').click();
+      await settings.waitFor();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+      if (width === 390) await shot(page, 'studio-workspace-mobile.png');
+    }
+    const home = await context.newPage();
+    try {
+      await home.goto(base + '/');
+      await selectHeaderLocale(home, 'en');
+      await studio.getByRole('button', { name: 'Collapse editor panel' }).waitFor();
+      assert.equal(await tab('templates').getAttribute('title'), 'Design sets');
+      await studio.getByRole('button', { name: 'Preview', exact: true }).waitFor();
+      await selectHeaderLocale(home, 'vi');
+      await studio.getByRole('button', { name: 'Thu gọn bảng chỉnh sửa' }).waitFor();
+    } finally {
+      await home.close();
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Vật phẩm kèm theo có cấu hình riêng và giữ nguyên sau tự lưu.
+    await view('card').click();
+    await panel.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill('Mùa lễ của chúng mình');
+    await panel.getByRole('textbox', { name: 'Lời mở đầu', exact: true }).fill('Minh Anh, mở từng món để tìm bất ngờ nhé.');
+    await tab('photos').click();
+    const logo = new URL('../../web/assets/momevia-brand.webp', import.meta.url);
+    const portrait = await sharp(await readFile(logo)).resize(192, 288, { fit: 'cover' }).png().toBuffer();
+    await panel.locator('[data-packet-upload="photo"]').setInputFiles({ name: 'memory.png', mimeType: 'image/png', buffer: portrait });
+    await panel.getByRole('textbox', { name: 'Chú thích ảnh' }).fill('Kỷ niệm mùa đông');
+    await tab('sound').click();
+    await panel.locator('[data-value="music-wintery"]').click();
+    await panel.locator('[data-value="music-wintery"][aria-checked="true"]').waitFor();
+    await action('preview').click();
+    const musicPreview = page.getByRole('dialog').filter({ has: page.locator('.cs-player') });
+    await musicPreview.locator('.cs-env__seal').click();
+    const musicItem = musicPreview.locator('.cs-env__items.is-risen [data-item="record"]');
+    await musicItem.waitFor();
+    await musicItem.evaluate(async node => {
+      await Promise.allSettled(node.getAnimations().map(animation => animation.finished));
+    });
+    await clickExposed(musicItem, page);
+    await musicPreview.getByRole('button', { name: 'Tạm dừng' }).waitFor();
+    assert.match(await musicPreview.locator('audio').getAttribute('src'), /music-wintery\.mp3/);
+    await musicPreview.locator('.cs-viewer__back').click();
+    await page.keyboard.press('Escape');
+    const wav = Buffer.from(encodeWav(Float32Array.from({ length: 88200 }, (_, i) => .12 * Math.sin(i * .063))));
+    await panel.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: wav });
+    await panel.getByText('Đã kèm âm thanh của bạn.').waitFor();
+    await tab('stickers').click();
+    await panel.locator('[data-value="pine"]').click();
+    await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    const attachments = (await read()).document;
+    assert.equal(attachments.cardStudio.items.sticker.stickerId, 'pine');
+    assert(attachments.assets.some(asset => asset.kind === 'audio' && asset.assetId === attachments.cardStudio.items.record.assetId));
+    assert(attachments.assets.some(asset => asset.kind === 'image' && asset.assetId === attachments.cardStudio.items.photo.assetId));
+    await tab('envelope').click();
+
+    // Studio mở lại được khi đóng trong lúc animation đang chạy.
+    const openExample = studio.getByRole('button', { name: 'Mở thử', exact: true });
+    const closeExample = studio.getByRole('button', { name: 'Đóng lại', exact: true });
+    if (await studio.locator('.cs-env.is-open').isVisible()) await closeExample.click();
+    await studio.locator('.cs-insert--record').waitFor({ state: 'hidden' });
+    await openExample.click();
+    await closeExample.click();
+    await studio.locator('.cs-insert--record').waitFor({ state: 'hidden' });
+    await openExample.click();
+    const studioInserts = studio.locator('.cs-env__items.is-risen');
+    await studioInserts.locator('[data-item="photo"] img').waitFor();
+    assert.equal(await studioInserts.locator('.cs-item').count(), 4);
+    await assertInsertScale(studioInserts);
+    await studioInserts.evaluate(async node => {
+      await Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished));
+    });
+    await shot(page, 'studio-open-envelope.png');
+
+    // Xem trước: cùng bộ render với người nhận; nhấn phong thư để mở, nhấn thiệp để xem toàn màn hình.
+    await action('preview').click();
+    const preview = page.getByRole('dialog').filter({ has: page.locator('.cs-player') });
+    await preview.locator('.cs-env-stage').waitFor();
+    await preview.locator('.cs-env__seal').click();
+    await preview.locator('.cs-env.is-open').waitFor();
+    await preview.locator('.cs-env__items.is-risen .cs-insert--record').waitFor();
+    assert.equal(await preview.locator('.cs-item').count(), 4);
+    const cardButton = preview.locator('.cs-env__items.is-risen [data-item="card"]');
+    const thumbnail = cardButton.locator('.cs-item__card');
+    const [buttonBox, thumbnailBox] = await Promise.all([cardButton.boundingBox(), thumbnail.boundingBox()]);
+    assert(Math.abs(buttonBox.width - thumbnailBox.width) < 1 && Math.abs(buttonBox.height - thumbnailBox.height) < 1);
+    await clickExposed(cardButton, page);
+    const cover = preview.locator('.cs-viewer:not([hidden])');
+    await cover.getByRole('heading', { name: 'Mùa lễ của chúng mình' }).waitFor();
+    await cover.getByText('Minh Anh, mở từng món để tìm bất ngờ nhé.').waitFor();
+    await cover.getByRole('button', { name: 'Đọc lời chúc' }).click();
+    await cover.getByText('Minh Anh', { exact: true }).waitFor();
+    await preview.locator('.cs-viewer__back').click();
+    await page.keyboard.press('Escape');
+
+    // Bản thiệp mời dùng nút khác, người nhận mở đủ vật phẩm bằng link + QR.
+    await toolbar.getByRole('button', { name: 'Thiệp mời' }).click();
+    await action('publish').click();
+    await confirmGiftAccess(page);
+    await page.waitForURL(/\/success\//);
+    await page.locator('#site-header [data-locale-select]').waitFor();
+    assert.equal(await page.locator('[data-locale-select]').count(), 1);
+    const link = await page.locator('#share-link').inputValue();
+    await page.locator('[data-action="qr"]').first().click();
+    const qr = page.locator('.qr-image').first();
+    await qr.waitFor();
+    const png = await sharp(await qr.screenshot()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(jsQR(new Uint8ClampedArray(png.data), png.info.width, png.info.height)?.data, link);
+    assert.deepEqual(await page.evaluate(() => globalThis.cardQaViolations), []);
+
+    const recipient = await (await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })).newPage();
+    const recipientErrors = [];
+    recipient.on('pageerror', error => recipientErrors.push(error.message));
+    await recipient.goto(link);
+    const player = recipient.locator('.cs-player');
+    await player.locator('.cs-env-stage').waitFor();
+    assert.equal(await recipient.evaluate(() => globalThis.document.documentElement.scrollWidth), 390, 'Không có thanh cuộn ngang');
+    const envelope = await player.locator('.cs-env').boundingBox();
+    assert(Math.abs(envelope.x + envelope.width / 2 - 195) < 24, 'Phong thư nằm giữa màn hình');
+    await player.locator('.cs-env__seal').click();
+    await player.locator('.cs-env.is-open').waitFor();
+    const items = player.locator('.cs-env__items.is-risen');
+    const photoItem = items.locator('[data-item="photo"]');
+    await photoItem.waitFor();
+    await assertInsertScale(items);
+    const stickerBox = await items.locator('[data-item="sticker"]').boundingBox();
+    const vinylBox = await items.locator('[data-item="record"]').boundingBox();
+    assert(stickerBox.y < vinylBox.y - 12, 'Sticker lộ rõ phía trên đĩa than');
+    await shot(recipient, 'recipient-open-envelope-390.png');
+    const viewer = player.locator('.cs-viewer:not([hidden])');
+    await clickExposed(photoItem, recipient);
+    await viewer.getByText('Kỷ niệm mùa đông').waitFor();
+    const backButton = await viewer.locator('.cs-viewer__back').boundingBox();
+    assert(backButton && backButton.y + backButton.height <= 844, 'Nút quay lại nằm trong màn hình');
+    assert(await viewer.locator('.cs-viewer__photo img').evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
+    await shot(recipient, 'recipient-polaroid-390.png');
+    await viewer.locator('.cs-viewer__back').click();
+    await clickExposed(items.locator('[data-item="record"]'), recipient);
+    await viewer.getByRole('heading', { name: 'Đoạn ghi âm' }).waitFor();
+    await viewer.getByRole('button', { name: 'Tạm dừng' }).waitFor();
+    assert(await viewer.locator('audio').evaluate(audio => !audio.paused && audio.duration <= 10));
+    await viewer.locator('.cs-viewer__back').click();
+    await clickExposed(items.locator('[data-item="sticker"]'), recipient);
+    await viewer.getByRole('heading', { name: 'Cây thông' }).waitFor();
+    await viewer.locator('.cs-viewer__back').click();
+    await clickExposed(items.locator('[data-item="card"]'), recipient);
+    await viewer.getByRole('heading', { name: 'Mùa lễ của chúng mình' }).waitFor();
+    await shot(recipient, 'recipient-card-intro-390.png');
+    await viewer.getByRole('button', { name: 'Xem nội dung' }).click();
+    await viewer.getByText('Minh Anh', { exact: true }).waitFor();
+    await shot(recipient, 'card-studio-recipient-390.png');
+    assert.deepEqual(recipientErrors, []);
+    assert.deepEqual(errors, []);
+    console.log('PASS Card Studio: 12 tool groups, design sets, round swatches with undo/redo, live card editing with handles, stickers, save, shared-render preview, publish link + QR, recipient opens the envelope on mobile.');
+  } finally {
+    await browser.close();
+  }
+}

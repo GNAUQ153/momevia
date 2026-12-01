@@ -5,7 +5,6 @@ import { createHmac } from 'node:crypto';
 import { PaymentService, paymentMethods } from '../../src/modules/payments/payment.service.mjs';
 import { createMomoProvider } from '../../src/modules/payments/providers.mjs';
 import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
-import { templates } from '../../src/modules/catalog/seed.mjs';
 
 const env = {
   PAYMENT_ENABLED:'true', PAYMENT_ENV:'sandbox', PUBLIC_BASE_URL:'https://testing.example.com',
@@ -129,64 +128,6 @@ test('only owner can read receipt and source never accepts client-paid flag', as
   const code=fs.readFileSync(new URL('../../src/modules/payments/routes.mjs',import.meta.url),'utf8');
   assert.match(code,/verifyWebhook|service\.webhook/);
   assert.doesNotMatch(code,/body\.status\s*===\s*['"]paid/);
-});
-
-test('cloud-nine: callback và đối soát cạnh tranh, ghi biên nhận lỗi rồi thử lại chỉ cấp một quyền', async () => {
-  const template = templates.find(item => item.id === 'cloud-nine');
-  assert.equal(template.price, 39000);
-  const event = { provider:'momo', code:'1000012345', amount:template.price, reference:'qa-verified', currency:'VND', success:true };
-  const orderId = '88888888-1234-4123-a123-123456789abc';
-  let intent, paid = false, failReceipt = true, tail = Promise.resolve();
-  const committed = [];
-  const client = { withTransaction(work) {
-    const transaction = tail.then(async () => {
-      const writes = [];
-      const result = await work({ execute: async (sql, args) => {
-        if (sql.includes('FROM payment_intents p JOIN orders o')) {
-          assert.match(sql, /FOR UPDATE/);
-          return [args[1] !== event.code ? [] : [{ id:'intent', order_id:orderId, amount_vnd:template.price, is_test:1,
-            user_id:buyer.sub, template_id:template.id, status:paid?'paid':'pending', order_status:paid?'paid':'pending_payment',
-            provider_reference:paid?event.reference:null }]];
-        }
-        if (failReceipt && sql.includes('INSERT INTO payment_receipts')) throw new Error('receipt fixture');
-        writes.push(sql);
-        return [{affectedRows:1}];
-      }});
-      if (writes.length) { committed.push(...writes); paid = true; }
-      return result;
-    });
-    tail = transaction.catch(() => {});
-    return transaction;
-  }};
-  const settlement = new MySqlPaymentRepository(client);
-  const repository = {
-    async createPending(data) {
-      assert.equal(data.amount,39000);
-      intent = {id:'intent', orderId, amount:data.amount, code:event.code, provider:'momo', isTest:true, status:'pending'};
-      return intent;
-    },
-    async setLink() {},
-    async forUser(id, owner) { return id===orderId && owner===buyer.sub ? {...intent,status:paid?'paid':'pending'} : null; },
-    settleVerified: settlement.settleVerified.bind(settlement),
-  };
-  const simulated = { ...providers.momo, verifyWebhook:async value => value, queryStatus:async () => ({...event,state:'paid'}) };
-  const service = new PaymentService({ repository, env, catalog:{getTemplate:async () => template},
-    providers:{momo:simulated}, checkout:{hasLicense:async () => paid}, reconcileLimiter:{consume:() => true} });
-  assert.equal((await service.create(buyer, template.id,'momo')).status,'pending');
-  await assert.rejects(service.webhook('momo',{...event,code:'another'}),{status:404});
-  await assert.rejects(service.webhook('momo',{...event,amount:1000}),{status:400});
-  await assert.rejects(settlement.settleVerified(event,false),{status:409});
-  await assert.rejects(service.webhook('momo',event),/receipt fixture/);
-  assert.equal(paid,false);
-  assert.equal(committed.length,0);
-  failReceipt = false;
-  await Promise.all([service.reconcile(buyer,orderId),service.webhook('momo',event)]);
-  assert.equal((await service.webhook('momo',event)).replay,true);
-  assert.equal((await service.status(buyer,orderId)).status,'paid');
-  for (const table of ['payment_events','payment_transactions','template_entitlements','payment_receipts'])
-    assert.equal(committed.filter(sql => sql.includes('INSERT INTO '+table+'(') || sql.includes('INSERT INTO '+table+'\n')).length,1,table);
-  await assert.rejects(service.create(buyer,template.id,'momo'),{status:409});
-  service.close();
 });
 
 test('migration adds unique checkout key and receipt, without altering demo payment ledger',()=>{

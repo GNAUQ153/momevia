@@ -70,6 +70,37 @@
   --gift-three-backdrop: #dfcaab;
 }
 
+/* Năm bộ màu Envelope Studio: nền lấy từ màu nền cảnh của từng bộ trong reference. */
+.three-studio[data-palette="cherry"],
+.gift-three-opening[data-palette="cherry"] {
+  --studio-wash: #ecd3c8;
+  --gift-three-backdrop: #ecd3c8;
+}
+
+.three-studio[data-palette="blue"],
+.gift-three-opening[data-palette="blue"] {
+  --studio-wash: #d3dde4;
+  --gift-three-backdrop: #d3dde4;
+}
+
+.three-studio[data-palette="spring"],
+.gift-three-opening[data-palette="spring"] {
+  --studio-wash: #dde3d0;
+  --gift-three-backdrop: #dde3d0;
+}
+
+.three-studio[data-palette="timeless"],
+.gift-three-opening[data-palette="timeless"] {
+  --studio-wash: #e3d5c2;
+  --gift-three-backdrop: #e3d5c2;
+}
+
+.three-studio[data-palette="raspberry"],
+.gift-three-opening[data-palette="raspberry"] {
+  --studio-wash: #efd6d6;
+  --gift-three-backdrop: #efd6d6;
+}
+
 .three-studio__stage canvas {
   display: block;
   width: 100%;
@@ -200,5 +231,141 @@
     position: sticky;
     bottom: 0;
     background: #fffaf4;
+  }
+}
+
+/* Xem 3D trực tiếp trong Canvas Editor: nổi ở góc sân khấu trên desktop, xếp dưới canvas trên màn hình nhỏ. */
+.editor-main .editor-workspace .editor-stage-column:has(> .live-three:not([hidden])) {
+  position: relative;
+}
+
+.live-three {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100% - 32px));
+  overflow: hidden;
+  border: 1px solid #decfde;
+  border-radius: 18px;
+  background: #fffaf4;
+  color: #2b2033;
+  box-shadow: 0 18px 48px #22182f33;
+}
+
+.live-three[hidden] {
+  display: none;
+}
+
+.editor-main .editor-workspace .live-three {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 4;
+}
+
+.live-three__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid #decfde;
+}
+
+.live-three__header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.live-three button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #decfde;
+  border-radius: 10px;
+  background: #fff;
+  color: #593972;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.live-three button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.live-three__surface {
+  display: grid;
+  place-items: center;
+  height: 240px;
+  cursor: grab;
+  touch-action: pan-y;
+  background: radial-gradient(ellipse at 48% 35%, #fff9eb 0%, #d6c8a9 85%);
+}
+
+.live-three__surface:active {
+  cursor: grabbing;
+}
+
+.live-three__surface canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.live-three[data-renderer="fallback"] .live-three__surface {
+  cursor: default;
+}
+
+.live-three__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+}
+
+.live-three__status {
+  margin: 0;
+  color: #6b5d73;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.live-three-toggle[aria-pressed="true"] {
+  border-color: #593972;
+  background: #eee6ff;
+  color: #3f2558;
+}
+
+.editor-main.editor-inline-active .live-three {
+  display: none !important;
+}
+
+@media (min-width: 1025px) {
+  /* Chừa chỗ cho khung nổi; ResizeObserver của sân khấu tự căn lại canvas 2D. */
+  .editor-main .editor-workspace .editor-stage-column:has(> .live-three:not([hidden])) > .editor-stage-scroll {
+    padding-right: 352px;
+  }
+}
+
+@media (max-width: 1024px) {
+  /* Màn hình nhỏ: khung 3D thay chỗ canvas 2D; các ngăn Thêm, Lớp, Chỉnh vẫn sửa được và 3D in lại theo. */
+  .editor-main .editor-workspace .editor-stage-column:has(> .live-three:not([hidden])) > .editor-stage-scroll {
+    display: none;
+  }
+
+  .editor-main .editor-workspace .live-three {
+    position: static;
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 0;
+    margin: 8px;
+  }
+
+  .live-three__surface {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 220px;
   }
 }

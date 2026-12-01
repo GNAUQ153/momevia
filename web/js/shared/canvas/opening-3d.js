@@ -1,20 +1,10 @@
-import { originalDefinition } from './originals-data.js';
+import { STUDIO_ENVELOPE_PALETTE_IDS } from './studio-envelope.js';
 
-export const openingModels = Object.freeze(['christmas', 'birthday', 'graduation', 'wedding']);
-export const openingPalettes = Object.freeze(['original', 'evergreen', 'rose', 'midnight', 'ivory']);
+// 'letter' là phong thư Envelope Studio; thêm mới ở cuối để giá trị cũ trong bản nháp vẫn hợp lệ.
+export const openingModels = Object.freeze(['christmas', 'birthday', 'graduation', 'wedding', 'letter']);
+export const openingPalettes = Object.freeze(['original', 'evergreen', 'rose', 'midnight', 'ivory', ...STUDIO_ENVELOPE_PALETTE_IDS]);
 export const openingFinishes = Object.freeze(['paper', 'satin', 'foil']);
 export const openingAngle = Object.freeze({ min: -55, max: 55, default: -18 });
-
-export function defaultOpening3d(templateId) {
-  const category = originalDefinition(templateId)?.category;
-  return {
-    model: openingModels.includes(category) ? category : 'wedding',
-    palette: 'original',
-    finish: 'paper',
-    angle: openingAngle.default,
-    sparkles: true,
-  };
-}
 
 export function isOpening3d(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value) &&

@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 
-const groups = ['identity', 'catalog', 'checkout', 'gifts', 'support', 'designs', 'static', 'other'];
+const groups = ['identity', 'checkout', 'gifts', 'support', 'designs', 'static', 'other'];
 const operations = ['query', 'transaction'];
 const bounds = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 const round = value => Math.round(value * 100) / 100;

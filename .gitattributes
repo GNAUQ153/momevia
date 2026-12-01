@@ -21,3 +21,6 @@ web/js/vendor/LOTTIE_LICENSE.txt -text
 # Keep reviewed third-party object sources and notices byte-exact.
 web/assets/studio-objects/* -text
 web/assets/studio-objects/noto-ribbon.svg whitespace=-blank-at-eol
+
+# Keep source stationery artwork byte-exact for manifest SHA-256 validation.
+web/assets/envelope-studio/original-seven/**/*.svg -text

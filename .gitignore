@@ -58,3 +58,4 @@ skills-lock.json
 
 # Local visual review profiles and generated QA/QC evidence.
 /.taste-skill/
+.vscode/

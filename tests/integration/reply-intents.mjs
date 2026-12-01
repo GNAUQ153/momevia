@@ -9,7 +9,7 @@ export async function runReplyIntents(base, slug, owner, other) {
       headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) },
       body: body ? JSON.stringify(body) : undefined });
     const data = await response.json();
-    assert.equal(response.status, status, JSON.stringify(data));
+    assert.equal(response.status, status, 'Unexpected reply response status');
     return data;
   };
   const intent = { intentId: randomUUID(), name: 'Người nhận QA', message: 'Cảm ơn bạn!' };

@@ -5,6 +5,8 @@ import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
+import { asReply } from '../../src/modules/gifts/mysql.repositories.mjs';
+import { replyImportRow } from './reply-import.mjs';
 import { mysqlDate } from '../../src/modules/identity/mysql.repositories.mjs';
 import { hash } from '../../src/modules/designs/designs.service.mjs';
 import { designFromRow, assetFromRow, jsonValue, iso } from '../../src/modules/designs/mysql.repository.mjs';
@@ -84,7 +86,10 @@ export function planCanvasImport(snapshot) {
   check(new Set(gifts.map(g => g.slug)).size === gifts.length, 'duplicate gift slug');
   const replies = [...s.replies, ...Object.values(c.replies).flat()];
   const giftIds = new Set(gifts.map(g => g.id));
-  for (const r of replies) check(giftIds.has(r.giftId), 'unresolved reply gift');
+  for (const r of replies) {
+    check(giftIds.has(r.giftId), 'unresolved reply gift');
+    replyImportRow(r);
+  }
   for (const g of gifts) {
     check(users.has(g.userId), 'unresolved gift owner');
     check(g.templateId == null || templates.has(g.templateId), 'unresolved gift template');
@@ -137,6 +142,14 @@ async function insert(tx, table, columns, values) {
   await tx.execute(`INSERT INTO ${table} (${columns}) VALUES (${values.map(() => '?').join(',')})`, values);
 }
 
+function comparableReply(reply) {
+  return {
+    ...reply, readStatus: reply.readStatus ?? null, recipientId: reply.recipientId ?? null,
+    cardName: reply.cardName ?? null, editKeyHash: reply.editKeyHash ?? null,
+    originalMessageHash: reply.originalMessageHash ?? null, editRevision: reply.editRevision ?? 0,
+  };
+}
+
 export async function applyCanvasImport(plan, client, { label, beforeCommit = async () => {} } = {}) {
   const s = plan.snapshot, c = s.canvas;
   check(label && label.length <= 160, 'source label required');
@@ -144,6 +157,12 @@ export async function applyCanvasImport(plan, client, { label, beforeCommit = as
     const [allTables] = await tx.execute('SELECT table_name AS name FROM information_schema.tables WHERE table_schema=DATABASE()');
     for (const { name } of allTables) {
       if (['schema_migrations', 'schema_migration_pending'].includes(name)) continue;
+      if (name === 'identity_role_guard') {
+        // Migration 021 seeds this singleton even on a brand-new database.
+        const [guard] = await tx.execute('SELECT id FROM identity_role_guard FOR UPDATE');
+        check(guard.length === 1 && Number(guard[0].id) === 1, 'unexpected identity role guard');
+        continue;
+      }
       check(/^[a-z_]+$/.test(name), 'unexpected table name');
       const [[row]] = await tx.execute(`SELECT COUNT(*) n FROM ${name}`);
       check(Number(row.n) === 0, `target ${name} is not empty; refusing overwrite`);
@@ -185,8 +204,10 @@ export async function applyCanvasImport(plan, client, { label, beforeCommit = as
       'id,slug,user_id,template_id,recipient_name,sender_name,message,image_file,reply_count,created_at,expires_at,payload,source_kind,design_version_id',
       [g.id, g.slug, g.userId, g.templateId || null, g.recipientName, g.senderName, g.message, g.imageFile || null, g.replyCount,
         date(g.createdAt), date(g.expiresAt), json(g), g.sourceKind || 'legacy', g.designVersionId || null]);
-    for (const r of plan.replies) await insert(tx, 'gift_replies', 'id,gift_id,name,message,created_at,read_status',
-      [r.id, r.giftId, r.name, r.message, date(r.createdAt), r.readStatus ?? null]);
+    for (const reply of plan.replies) {
+      const row = replyImportRow(reply);
+      await insert(tx, 'gift_replies', Object.keys(row).join(','), Object.values(row));
+    }
     for (const p of plan.publications) {
       for (const id of p.assetIds) await insert(tx, 'gift_asset_refs', 'gift_id,asset_id', [p.gift.id, id]);
       await insert(tx, 'gift_publication_requests', 'owner_id,idempotency_key,request_hash,design_id,design_revision,gift_id,created_at',
@@ -255,8 +276,7 @@ export async function verifyCanvasImport(plan, client) {
   const [replyRows] = await client.execute('SELECT * FROM gift_replies');
   for (const row of replyRows) {
     const v = plan.replies.find(v => v.id === row.id);
-    check(v && same({ id: row.id, giftId: row.gift_id, name: row.name, message: row.message, createdAt: iso(row.created_at), readStatus: row.read_status },
-      { ...v, readStatus: v.readStatus ?? null }), 'reply round-trip mismatch');
+    check(v && same(comparableReply(asReply(row)), comparableReply(v)), 'reply round-trip mismatch');
   }
   const [createRows] = await client.execute('SELECT owner_id,mutation_id,request_hash,design_id FROM design_create_requests');
   for (const row of createRows) {

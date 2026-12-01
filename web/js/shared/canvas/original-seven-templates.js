@@ -193,7 +193,7 @@ export function createStationeryTemplate(id, t) {
     [[239,452,55,55],[214,619,44,44],[802,912,48,48],[723,1026,46,46]].forEach((box, i) =>
       art('pink-star-' + i, 'pink-star', {box}));
     ct('pink-name', recipient, [737,445,254,94], 12, { color:'#9A3057', fontToken:'body', fontWeight:700, fitBox:true });
-    ct('card-message', message, [185,1080,674,196], 16, { mode:'greeting', color:'#9A3057' });
+    ct('card-message', message, [185,1080,674,196], 16, { mode:'greeting', color:'#912B51' });
     ct('card-signature', sender, [175,1311,694,57], 14, { color:'#AA3D65', fitBox:true });
     dateBox = [185,1110,674,61]; venueBox = [133,1196,778,93];
     break;

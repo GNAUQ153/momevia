@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ORIGINAL_IDS } from '../../web/js/shared/canvas/originals-data.js';
 import { CORRESPONDENCE_TEMPLATES } from '../../web/js/shared/canvas/correspondence-meta.js';
+import { isStationeryTemplate } from '../../web/js/shared/canvas/original-seven-meta.js';
 import { INTERACTIVE_TEMPLATE_IDS } from '../../web/js/shared/canvas/interactive-templates.js';
 import { repairReviewedTemplate } from '../../web/js/shared/canvas/library-reading-review.js';
 import { builtinLibraryItems } from '../../src/modules/designs/library.seed.mjs';
@@ -29,7 +30,7 @@ const restoredTurns = {
 test('21 designs have distinct scenes; controls retain all fields outside reviewed changes',()=>{
  assert.equal(Object.keys(REFRESH_21).length,21);
  const signatures=[new Set(),new Set(),new Set()];
- for(const row of current.filter(r=>r.kind==='template'&&!Object.hasOwn(CORRESPONDENCE_TEMPLATES,r.id)&&!ORIGINAL_IDS.includes(r.id)&&r.id!=='garden-tea'&&!['secret-santa-invitation','midnight-soiree','graduation-countdown','graduation-mixtape','the-last-chapter-v2'].includes(r.id))){
+ for(const row of current.filter(r=>r.kind==='template'&&!isStationeryTemplate(r.id)&&!Object.hasOwn(CORRESPONDENCE_TEMPLATES,r.id)&&!ORIGINAL_IDS.includes(r.id)&&r.id!=='garden-tea'&&!['secret-santa-invitation','midnight-soiree','graduation-countdown','graduation-mixtape','the-last-chapter-v2'].includes(r.id))){
   if(!REFRESH_21[row.id]){
    const original=before.find(r=>r.kind==='template'&&r.id===row.id).definition.documents;
    const expected=structuredClone(original);

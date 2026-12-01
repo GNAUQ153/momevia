@@ -3,7 +3,7 @@ import { parseJson, sendJson, localizedError } from '../../shared/http.mjs';
 import { currentUser } from '../../shared/security.mjs';
 import { clientIp } from '../../shared/proxy.mjs';
 import { giftOwnerView, giftShareUrl } from './links.mjs';
-import { readRequestIds, replyView } from './replies.mjs';
+import { authorMetadata, readRequestIds, replyView } from './replies.mjs';
 import { recipientWorkbook } from './recipient-workbook.mjs';
 import { recordDraft, recordGiftResponse } from '../analytics/hooks.mjs';
 
@@ -122,6 +122,14 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, s
     const body = await parseJson(req, 8192);
     const reply = await service.reply(params.slug, body, clientIp(req), url.searchParams.get('invite'), url.searchParams.get('r'));
     recordGiftResponse(service, req, params.slug, 'reply_sent', { id: reply.id, at: reply.createdAt });
-    sendJson(res, 201, { reply: replyView(reply) });
+    sendJson(res, 201, { reply: replyView(reply), ...(reply.editKeyHash ? { author: authorMetadata(reply, true) } : {}) });
   });
+  const authored = editing => async ({ req, res, params, url }) => {
+    if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
+    const body = await parseJson(req, 8192);
+    const result = await service.authorReply(params.slug, editing ? params.id : null, body, url.searchParams.get('invite'), url.searchParams.get('r'));
+    sendJson(res, 200, result);
+  };
+  router.on('POST', '/gifts/:slug/replies/author', authored(false));
+  router.on('POST', '/gifts/:slug/replies/:id/edit', authored(true));
 }

@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { collectSnapshot, generateImportSql, sqlText, validateSnapshot } from '../../database/scripts/prepare-import.mjs';
+import { replyImportRow } from '../../database/scripts/reply-import.mjs';
+import { asReply } from '../../src/modules/gifts/mysql.repositories.mjs';
 
 function sample() {
   const userId = randomUUID();
@@ -37,6 +39,20 @@ test('snapshot đầy đủ có thể chuẩn bị thành SQL transaction', () =
   assert.match(sql, /TRUE, CONVERT\(0x[a-f0-9]+ USING utf8mb4\)/);
   assert.doesNotMatch(sql, /O'Brien|Chúc mừng nhé!|a@example\.com/);
   assert.doesNotMatch(sql, /template_entitlements.*VALUES/);
+});
+
+test('Reply imports preserve author revisions and named recipients while accepting original snapshots', () => {
+  const data = sample(), reply = data.replies[0];
+  assert.deepEqual(Object.keys(replyImportRow(reply)), ['id', 'gift_id', 'name', 'message', 'created_at']);
+  Object.assign(reply, { recipientId: randomUUID(), cardName: 'QA', readStatus: 'read' });
+  assert.equal(replyImportRow(reply).recipient_id, reply.recipientId);
+  assert.ok(!Object.hasOwn(replyImportRow(reply), 'edit_key_hash'));
+  Object.assign(reply, { editKeyHash: 'a'.repeat(64), originalMessageHash: 'b'.repeat(64), editRevision: 2 });
+  assert.deepEqual(asReply(replyImportRow(reply)), reply);
+  const sql = generateImportSql(data);
+  assert.match(sql, /INSERT INTO gift_replies[^\n]+edit_key_hash, original_message_hash, edit_revision/);
+  assert.throws(() => replyImportRow({ ...reply, originalMessageHash: null }), /metadata/);
+  assert.throws(() => validateSnapshot({ ...data, replies: [{ ...reply, editKey: 'fixture' }] }), /browser-only/);
 });
 
 test('SQL UTF-8 không đưa văn bản nhập trực tiếp vào câu lệnh', () => {

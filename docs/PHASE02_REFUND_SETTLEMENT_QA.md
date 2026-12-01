@@ -9,7 +9,7 @@
 - Cờ `REFUND_SETTLEMENT_QA_ENABLED=true` chỉ được truyền trong fixture QA; mặc định tắt. Bắt buộc NODE_ENV=test, PAYMENT_ENV=sandbox, không Railway, không Live, host 127.0.0.1, tên schema `momevia_canvas_qa_*`, xác nhận cô lập và kiểm tra DATABASE() tại transaction.
 - Khóa chủ tài khoản trước khi khóa hồ sơ, order, intent, receipt, entitlement và credit. Đối chiếu giao dịch paid gốc và ledger; không dùng Creator hiện tại của mẫu làm căn cứ đảo doanh thu.
 - Cập nhật order/payload, thu hồi entitlement, thêm transaction hoàn tiền mô phỏng có mã `qa-refund:<UUID>`, đảo sale và ghi audit trong cùng transaction. Không xóa receipt, intent paid, credit, thiệp hoặc khóa checkout. Retry đúng mã và dữ liệu hoàn trả chỉ đọc; mã khác bị từ chối.
-- Hồ sơ vẫn `awaiting_provider` vì chưa có xác nhận thật. Intent vẫn paid để lưu sự kiện gốc; API trạng thái và biên nhận production chưa được thiết kế cho order refunded. Không bật hoặc nối module này vào API production.
+- Hồ sơ giữ trạng thái `awaiting_provider` cho đến khi có xác nhận của nhà cung cấp. Intent lưu sự kiện thanh toán gốc. Chủ đơn xem lại được biên nhận gốc. API trả `refundSimulated` khi tìm được bút toán hoàn QA khớp đơn, môi trường và số tiền. Đơn đã đánh dấu hoàn nhưng thiếu bằng chứng này được hiển thị là cần đối soát.
 
 ## Kiểm thử
 

@@ -46,8 +46,11 @@ test('only identical versions share a canonical revision; original IDs stay in t
 
 test('canvas import refuses any occupied target before issuing a write', async () => {
   const calls = [], client = { withTransaction: work => work({ execute: async sql => {
-    calls.push(sql); return sql.includes('information_schema') ? [[{ name: 'users' }]] : [[{ n: 1 }]];
+    calls.push(sql);
+    if (sql.includes('information_schema')) return [[{ name: 'identity_role_guard' }, { name: 'users' }]];
+    if (sql.startsWith('SELECT id FROM identity_role_guard')) return [[{ id: 1 }]];
+    return [[{ n: 1 }]];
   } }) };
-  await assert.rejects(applyCanvasImport(planCanvasImport(fixture()), client, { label: 'fixture' }), /not empty/);
+  await assert.rejects(applyCanvasImport(planCanvasImport(fixture()), client, { label: 'fixture' }), /users is not empty/);
   assert(calls.every(sql => sql.startsWith('SELECT')));
 });

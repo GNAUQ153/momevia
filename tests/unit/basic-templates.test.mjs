@@ -19,7 +19,7 @@ function contrast(a, b) {
 
 test('all 12 original shared IDs retain distinct editable compositions and publish budgets', () => {
   const original = structuredClone(templates), signatures = new Set();
-  assert.equal(Object.keys(BASIC_TEMPLATES).length, 59);
+  assert.equal(Object.keys(BASIC_TEMPLATES).length, 66);
   const addedIds = new Set(addedSystemTemplates.map(template => template.id));
   for (const template of templates.filter(item => !addedIds.has(item.id))) {
     const d = createDocument({ template }); assert.equal(d.scenes.length, 3); assert(d.elements.length >= 18);
@@ -63,12 +63,12 @@ test('body/button contrast stays readable on the scene background, including lon
   for (const [id, p] of Object.entries(BASIC_TEMPLATES)) {
     const d = templatePreviewDocument({ id });
     assert(contrast(p.ink, p.bg) >= 4.5, `${id} cover contrast`);
-    assert(contrast('#FFFFFF', p.button) >= 4.5, `${id} button contrast`);
-    const scene = d.scenes[1] || d.scenes[0], message = d.elements.find(e => e.id === 'text-message') || d.elements.find(e => scene.elementIds.includes(e.id) && e.type === 'text');
+    assert(contrast(id === 'disco-birthday' ? '#1F1A24' : '#FFFFFF', p.button) >= 4.5, `${id} button contrast`);
+    const scene = d.scenes[1] || d.scenes[0], message = d.elements.find(e => e.id === 'card-message') || d.elements.find(e => e.id === 'text-message') || d.elements.find(e => scene.elementIds.includes(e.id) && e.type === 'text');
     const messageScene=d.scenes.find(s=>s.elementIds.includes(message.id)),centre={x:message.layout.x+message.layout.width/2,y:message.layout.y+message.layout.height/2};
     const surface=d.elements.find(e=>messageScene.elementIds.includes(e.id)&&e.type==='shape'&&e.props.kind==='rectangle'&&e.layout.width>100&&e.layout.height>100&&e.layout.x<=centre.x&&e.layout.y<=centre.y&&e.layout.x+e.layout.width>=centre.x&&e.layout.y+e.layout.height>=centre.y);
     const drive=['garden-tea','secret-santa-invitation','midnight-soiree','graduation-countdown','graduation-mixtape','the-last-chapter-v2'].includes(id);
-    assert(contrast(message.props.color,drive?(surface?.props.color||messageScene.background.color):scene.background.color)>=4.5,`${id} message contrast on its reading surface`);
+    assert(contrast(message.props.color,drive||p.motif==='stationery'?(surface?.props.color||messageScene.background.color):scene.background.color)>=4.5,`${id} message contrast on its reading surface`);
     for (const node of d.elements.filter(e => e.type !== 'shape' && e.type !== 'line' && e.type !== 'sticker' && !(e.type==='image'&&e.accessibility.decorative&&e.accessibility.label===NATURAL_ARTWORK_LABEL))) {
       assert(node.layout.x >= 0 && node.layout.y >= 0 && node.layout.x + node.layout.width <= 390 && node.layout.y + node.layout.height <= 844, `${id} interactive/content bounds ${node.id}`);
     }
@@ -116,13 +116,14 @@ test('managed cover SVGs match validated layouts and escape text without scripts
     assert.equal(createHash('sha256').update(packaged).digest('hex'), release.templates[id].covers.vi.portrait);
     const { width, height } = doc.artboard.baseSize;
     for (const value of [svg, packaged]) {
+      for (const [, anchor] of value.matchAll(/href="#([\w-]+)"/g)) assert(value.includes(`id="${anchor}"`), 'SVG fragments must resolve within the same cover');
       assert(value.includes(`viewBox="0 0 ${width} ${height}"`), `Cover dimensions for ${id}`);
-      assert.doesNotMatch(value.replace(fontRule, '').replace(/href="data:image\/webp;base64,[A-Za-z0-9+/=]+"/g, ''), /<script|foreignObject|onload=|href=|(?<![-\w])style\s*=/i);
+      assert.doesNotMatch(value.replace(fontRule, '').replace(/href="(?:data:image\/(?:webp|png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+|#[\w-]+)"/g, ''), /<script|foreignObject|onload=|href=|(?<![-\w])style\s*=/i);
     }
     assert.equal(svg.includes(fontRule), defaultSvg.includes('Georgia,serif'));
     assert.doesNotMatch(svg.replace(fontRule, ''), /<style|url\(["']?(?:https?:|data:)/i);
     assert.doesNotMatch(defaultSvg, /Momevia Cover/);
-    assert.doesNotMatch(svg.replace(/href="data:image\/webp;base64,[A-Za-z0-9+/=]+"/g, ''), /<script|foreignObject|onload=|href=|(?<![-\w])style\s*=/i);
+    assert.doesNotMatch(svg.replace(/href="(?:data:image\/(?:webp|png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+|#[\w-]+)"/g, ''), /<script|foreignObject|onload=|href=|(?<![-\w])style\s*=/i);
     assert(defaultSvg.includes(`viewBox="0 0 ${width} ${height}"`));
   }
   const doc = templatePreviewDocument({ id: 'love-letter' }); doc.bindings.recipientName.value = '<script>alert(1)</script>';

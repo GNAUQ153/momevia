@@ -1,6 +1,25 @@
-## Unreleased - Ki?m th? n?ng c?p MySQL (2026-11-30)
+## Unreleased — Tích hợp bảy mẫu stationery (2026-12-01)
 
-- B? ki?m th? MySQL ?p d?ng c?c migration m?i sau b??c n?ng c?p phi?n ??ng nh?p, r?i ki?m tra ??y ?? schema hi?n t?i v? vi?c gi? nguy?n phi?n c?.
+- Giữ bảy mẫu stationery khi cập nhật từ `main`, gồm quyền sửa lời đáp và biên nhận sau hoàn tiền.
+- Ảnh bìa catalog và mùa lễ dùng đúng kích thước chung; lời chúc Graduation Pink có độ tương phản tối thiểu 4,5:1 trên nền giấy.
+
+## Unreleased — Sửa lời đáp trên cùng trình duyệt (2026-11-30)
+
+- Người nhận có thể mở lại thiệp, xem lời đáp đã gửi từ trình duyệt này và sửa nội dung trong 24 giờ tính từ lần gửi đầu. Khi thiệp còn hiệu lực, họ vẫn xem được lời của mình sau hạn sửa.
+- Trình duyệt lưu mã riêng cho từng lời đáp. Máy chủ đối chiếu bằng mã băm. Khi chuyển sang máy khác hoặc xóa dữ liệu trang, người nhận cần dùng lại trình duyệt còn lưu mã để sửa. Quyền đọc chung vẫn do Sender chọn.
+- Migration `023_reply_author_edits` lưu bằng chứng tác giả và phiên bản của lời đáp mới trên MySQL. Lời đáp cũ chỉ có thể được xem theo quyền của thiệp.
+
+## Unreleased — Dùng thử, quyền xuất bản và giao dịch (2026-11-30)
+
+- Khám phá và trang chi tiết kiểm tra khả năng dùng thử của mẫu. Khách có thể sửa ba trường của Confetti trên cùng cảnh, đăng nhập và lưu lại vào đúng tài khoản sau khi mất phản hồi.
+- Creator có thể điều chỉnh giá cũ ngoài khoảng thanh toán. Giá miễn phí là 0 đồng, giá trả phí từ 1.000 đến 500.000 đồng. Trong môi trường thử, một lượt xuất bản áp dụng cho một thiệp chúc đến một người nhận chính hoặc một sự kiện có nhiều khách.
+- Người mua có thể theo dõi đơn đang chờ khi mất phản hồi tạo liên kết thanh toán và xem lại biên nhận gốc sau hoàn tiền mô phỏng. Hộp viết lời đáp thông báo cho người nhận biết ai được đọc.
+- Báo cáo Admin tính riêng từng phiên đã chỉnh cùng một nháp. Nhật ký lỗi HTTP và relay chỉ ghi thông tin chẩn đoán kỹ thuật.
+
+## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
+
+- Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.
+- Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu, kể cả hành trình Creator và giữ nguyên ô nhập, nội dung đang soạn khi đổi ngôn ngữ.
 
 ## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
 

@@ -114,7 +114,7 @@ test('Service dùng lại link trong hai yêu cầu đồng thời và không tr
   let latest = { ...intent };
   const { s, calls } = service({ ...qa, async createPending(q) { assert.equal(q.previousOrderId, previousOrderId); return { ...intent }; },
     async forUser(id, userId) { assert.equal(id, intent.orderId); assert.equal(userId, buyer.sub); return latest; },
-    async setLink(id, link) { latest = { ...latest, ...link }; } });
+    async setLink(id, link) { latest = { ...latest, ...link }; return true; } });
   try {
     const [a,b] = await Promise.all([s.create(buyer, 'premium', 'momo', previousOrderId), s.create(buyer, 'premium', 'momo', previousOrderId)]);
     assert.equal(a.checkoutUrl, b.checkoutUrl); assert.equal(calls(), 1);

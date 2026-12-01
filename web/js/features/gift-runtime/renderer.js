@@ -549,8 +549,8 @@ export function renderElement(
         "gift-runtime-reply-privacy",
         mode === "public" ? ({
           link: label("gift.reply.linkAudience"),
-          invite: label("gift.reply.inviteAudience"),
-          sender: label("gift.reply.senderAudience"),
+          invite: label("gift.reply.inviteAudienceRecipient"),
+          sender: label("gift.reply.senderAudienceRecipient"),
         }[replyAdapter?.replyAudience] || "") : label("gift.reply.preview"),
       ),
     );
@@ -580,7 +580,7 @@ export function renderElement(
     messageLabel.append(message);
     form.append(nameLabel, messageLabel, submit, status);
     node.append(form);
-    let foldedNote,foldedMessage,foldedHeading;
+    let foldedNote,foldedMessage,foldedHeading,foldedReplyId;
     if(p.replyMode==='message'){
       foldedNote=element('section','gift-drive-folded-note');foldedNote.hidden=true;foldedNote.setAttribute('role','status');
       foldedHeading=element('h3');foldedHeading.tabIndex=-1;foldedMessage=element('p','gift-drive-note-copy');
@@ -594,19 +594,25 @@ export function renderElement(
         ? "gift.reply.disabled" : "gift.reply.inviteRequired")));
     }
     const replies = element("div", "gift-runtime-replies");
-    const displayedReplies = new Set();
+    const displayedReplies = new Map();
     node.append(replies);
     replies.hidden = mode === "public" && !replyAdapter?.canRead;
     const appendReply = (reply) => {
       if (reply.id && displayedReplies.has(reply.id)) return;
-      if (reply.id) displayedReplies.add(reply.id);
+      const content = element("p", "", reply.message);
+      if (reply.id) displayedReplies.set(reply.id, content);
       const item = element("blockquote");
       item.append(
-        element("p", "", reply.message),
+        content,
         element("cite", "", reply.name || label("gift.reply.recipient")),
       );
       replies.prepend(item);
     };
+    if (mode === 'public' && signal) replyAdapter?.onEdit?.(reply => {
+      const content = displayedReplies.get(reply.id);
+      if (content) content.textContent = reply.message;
+      if (foldedMessage && foldedReplyId === reply.id) foldedMessage.textContent = reply.message;
+    }, signal);
     if (mode === "editor") {
       for (const control of [name, message, submit]) {
         control.disabled = true;
@@ -636,7 +642,7 @@ export function renderElement(
             appendReply(reply);
             message.value = "";
             setText(status, label(mode === "preview" ? "gift.reply.previewSent" : "gift.reply.sent"));
-            if(foldedNote){setText(foldedHeading,label(mode==='preview'?'gift.reply.previewSent':'drive.noteSent'));foldedMessage.textContent=reply.message;form.hidden=true;foldedNote.hidden=false;node.classList.add('is-note-sent');foldedHeading.focus();}
+            if(foldedNote){foldedReplyId=reply.id;setText(foldedHeading,label(mode==='preview'?'gift.reply.previewSent':'drive.noteSent'));foldedMessage.textContent=reply.message;form.hidden=true;foldedNote.hidden=false;node.classList.add('is-note-sent');foldedHeading.focus();}
             onReply(reply);
           } catch (error) {
             if (!signal?.aborted)

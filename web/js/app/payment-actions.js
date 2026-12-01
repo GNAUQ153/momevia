@@ -110,7 +110,7 @@ export function createPaymentActions({
             /* Server context list also supports resume. */
           }
         }
-        if (payment.status === "paid") {
+        if (payment.status === "paid" || (payment.status === "pending" && payment.linkState === "unconfirmed")) {
           closeModal();
           navigate(`/payment-result/${encodeURIComponent(payment.orderId)}`);
           return;

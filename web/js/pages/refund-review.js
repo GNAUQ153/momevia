@@ -19,7 +19,7 @@ function refundReason(value) {
 }
 
 export function refundBuyerPanel(payment, request, available = true) {
-  if (payment?.status !== 'paid') return '';
+  if (!['paid', 'refunded', 'refund_review'].includes(payment?.status)) return '';
   const intro = `<h2>${text('refund.buyer.title')}</h2><p>${text('refund.buyer.notice')}</p>`;
   if (!available) return `<section class="refund-review" ${attr('aria-label','refund.buyer.title')}>
     ${intro}<p role="status">${text('refund.unavailable')}</p></section>`;
@@ -28,6 +28,7 @@ export function refundBuyerPanel(payment, request, available = true) {
       <span>${text('refund.buyer.current')}</span><strong>${refundStatus(request.status)}</strong>
       <span>${text('refund.buyer.reason')}</span><span>${refundReason(request.reasonCode)}</span>
     </div><p>${text('refund.buyer.existing')}</p></section>`;
+  if (payment.status !== 'paid') return '';
   return `<section class="refund-review" ${attr('aria-label','refund.buyer.title')}>
     ${intro}<form id="refund-request-form" data-order-id="${e(payment.orderId || '')}">
       <label>${text('refund.buyer.reason')}

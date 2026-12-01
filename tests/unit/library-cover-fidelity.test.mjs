@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { buildTemplatePreviews } from '../../scripts/build/template-previews.mjs';
 import { BASIC_TEMPLATES } from '../../web/js/shared/canvas/basic-templates.js';
 import { OPEN_ME_TEMPLATE_IDS } from '../../web/js/shared/canvas/open-me-templates.js';
-import { SINGLE_PAGE_TEMPLATE_IDS } from '../../web/js/shared/canvas/single-page-templates.js';
+import { templatePreviewDocument } from '../../web/js/shared/canvas/presets.js';
 import { builtinLibraryItems } from '../../src/modules/designs/library.seed.mjs';
 import { CanvasLibraryService } from '../../src/modules/designs/library.service.mjs';
 import { installLibrary, librarySnapshot } from '../../web/js/shared/canvas/library-state.js';
@@ -57,7 +57,7 @@ test('all shipped cover renditions identify their locale, owning release bytes a
     const suffix = variant === 'portrait' ? '' : '-' + variant;
     const svg = fs.readFileSync(new URL((locale === 'en' ? 'en/' : '') + id + suffix + '.svg', root), 'utf8');
     assert.equal(createHash('sha256').update(svg).digest('hex'), release.templates[id].covers[locale][variant]);
-    const frameHeight = variant === 'portrait' && SINGLE_PAGE_TEMPLATE_IDS.includes(id) ? 620 : height;
+    const frameHeight = variant === 'portrait' ? templatePreviewDocument({ id }).artboard.baseSize.height : height;
     assert.ok(svg.includes('viewBox="0 0 390 ' + frameHeight + '"'), id + '/' + variant);
     assert.ok(svg.includes('lang="' + locale + '"'));
     assert.match(svg, locale === 'en' ? /aria-label="[^"]*[A-Za-z][^"]+"/ : /aria-label="[^"]+"/);

@@ -1,11 +1,12 @@
 import { supportsGuestTrial } from '../../shared/guest-trial.js';
 import {ensureFullStyles} from '../../core/client-styles.js';
-import { attr, message, onLocaleChange, setAttr, text, t } from '../../core/i18n.js';
+import { attr, message, onLocaleChange, setAttr, text } from '../../core/i18n.js';
 import { isSystemTemplate } from '../../shared/template-copy.js';
 import { templateField, templateValue } from './template-copy.js';
 import { templateCreateUrl } from './template-create-url.js';
 import { PreviewClientAssetError, previewAddress, refreshPreviewClient } from './preview-client-recovery.js';
 import { templatePriceText, templatePriceTier } from './price.js';
+import { mountGuestTrialLink } from './guest-trial-link.js';
 
 export function templatePreviewDialog(template) {
   return `<dialog class="template-preview-dialog" data-preview-state="idle" ${attr('aria-label', 'catalog.detail.previewLabel', { title: templateValue(template, 'title') })}>
@@ -20,14 +21,6 @@ export function templatePreviewDialog(template) {
 }
 
 export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = false, getTemplate = () => template }) {
-  if (supportsGuestTrial(template)) {
-    const link = document.createElement('a');
-    link.className = 'btn btn--outline';
-    link.href = `/create/${encodeURIComponent(template.id)}?mode=trial`;
-    link.dataset.link = '';
-    link.textContent = t('trial.edit');
-    host.querySelector('.detail-start-actions')?.append(link);
-  }
   const dialog = host.querySelector('.template-preview-dialog');
   const close = dialog.querySelector('[data-template-close]');
   const useTemplate = dialog.querySelector('[data-template-use]');
@@ -39,10 +32,15 @@ export function mountTemplatePreview(host, template, { api, onOpen, autoOpen = f
   const playerHost = dialog.querySelector('.template-preview-player');
   const lifecycle = new AbortController();
   const options = { signal: lifecycle.signal };
+  if (supportsGuestTrial(template)) {
+    void mountGuestTrialLink(host.querySelector('.detail-start-actions'), {
+      api, templateId: template.id, label: message('trial.edit'), signal: lifecycle.signal,
+    });
+  }
   let opener, attempt, player, localizedPreview;
   let activeTemplate = template, clientAssetsFailed = false;
   const removeLocaleListener = onLocaleChange(() => {
-    if (dialog.open && player && localizedPreview) player.updatePreviewCopy(localizedPreview(activeTemplate, t));
+    if (dialog.open && player && localizedPreview) player.updatePreviewCopy(localizedPreview());
   });
   const toolbar = dialog.querySelector('.template-preview-toolbar');
   // Giữ chỗ cho thanh công cụ khi zoom, đổi ngôn ngữ hoặc hiện nút xem lại.

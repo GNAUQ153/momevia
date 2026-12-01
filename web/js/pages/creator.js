@@ -1,6 +1,17 @@
 import { attr, moneyText, priceText, text } from "../core/i18n.js";
 import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
+import { isTemplatePrice, maximumTemplatePrice } from '../shared/template-price.js';
+
+function priceCorrection(template) {
+  if (!Object.hasOwn(template, 'price') || isTemplatePrice(template.price)) return '';
+  return `<form data-legacy-price="${e(template.id)}">
+    <label class="field"><span>${text('creator.legacyPrice.label', { title: template.title })}</span>
+      <input name="price" type="number" inputmode="numeric" min="0" step="1" max="${maximumTemplatePrice}" value="${e(String(template.price))}" required>
+      <small>${text('errors.catalog.templatePrice')}</small></label>
+    <button class="btn btn--outline" type="submit">${text('creator.legacyPrice.save')}</button>
+    <p class="auth-inline-error" role="alert" hidden></p></form>`;
+}
 
 function latestVersion(template) {
   return (template.versions || []).reduce((latest, version) =>
@@ -79,6 +90,7 @@ function creatorTemplateCard(template) {
         status: ['pending', 'approved', 'changes_requested'].includes(version.status)
           ? { format: 'message', key: `creator.status.${version.status}` } : version.status,
       })}${version.reason ? ` · ${e(version.reason)}` : ''}</p>`).join('')}
+      ${priceCorrection(template)}
     </div>
     <div class="my-gift-actions"><a class="btn btn--dark creator-cta" href="/design/${e(template.creatorDesignId)}" data-link>${icon('pencil', 16)} ${text('creator.actions.open')}</a>
       <button type="button" class="btn btn--outline" data-action="duplicate-template" data-id="${e(template.id)}">${icon('copy', 16)} ${text('creator.actions.duplicate')}</button>
@@ -162,7 +174,7 @@ export function createCreatorViews({ state }) {
           <p class="creator-list__intro">${text('creator.list.intro')}</p>
           <div class="creator-list__summary">${['draft', 'pending', 'approved'].map(status => `<span>${text(`creator.status.${status}`)}<strong>${templates.filter(template => templateStatus(template) === status).length}</strong></span>`).join('')}</div>
           <div class="creator-list__items">${templates.length ? templates.map(creatorTemplateCard).join('') : `<div class="creator-empty"><span aria-hidden="true">${icon('layers', 32)}</span><h3>${text('creator.list.empty')}</h3><p>${text('creator.list.emptyHint')}</p><a class="btn btn--outline" href="#creator-form" data-action="creator-jump">${icon('pencil', 17)} ${text('creator.actions.first')}</a></div>`}</div>
-          ${legacy.length ? `<h3>${text("creator.list.legacy")}</h3>${legacy.map(t => `<p>${e(t.title)} - ${priceText(t.price)}${t.rejectionReason ? ` - ${e(t.rejectionReason)}` : ''}</p>`).join("")}` : ''}</div>
+          ${legacy.length ? `<h3>${text("creator.list.legacy")}</h3>${legacy.map(t => `<p>${e(t.title)} - ${priceText(t.price)}${t.rejectionReason ? ` - ${e(t.rejectionReason)}` : ''}</p>${priceCorrection(t)}`).join("")}` : ''}</div>
       </div></section>${creatorFinancePanel(statement)}`
         : `<section class="section" id="creator-benefits" tabindex="-1"><div class="container creator-benefits"><div class="section-heading section-heading--center"><span class="eyebrow">${text("creator.benefits.badge")}</span><h2>${text("creator.benefits.title")} <em>${text("creator.benefits.emphasis")}</em></h2></div><div class="steps-grid"><article class="step-card">${icon("pencil", 30)}<h3>${text("creator.benefits.design")}</h3><p>${text("creator.benefits.designHint")}</p></article><article class="step-card">${icon("layers", 30)}<h3>${text("creator.benefits.management")}</h3><p>${text("creator.benefits.managementHint")}</p></article><article class="step-card">${icon("heart", 30)}<h3>${text("creator.benefits.reach")}</h3><p>${text("creator.benefits.reachHint")}</p></article></div></div></section>`
       }</div>`;

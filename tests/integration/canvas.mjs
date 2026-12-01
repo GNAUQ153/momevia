@@ -10,6 +10,7 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { runReplyIntents } from './reply-intents.mjs';
+import { runReplyAuthorEdit } from './reply-author-edit.mjs';
 import { runRsvpApi } from './rsvp.mjs';
 import { runExpandedApi } from './canvas-expanded.mjs';
 
@@ -294,6 +295,8 @@ try {
     await check('Reviewed source gift animation preserves geometry, motion preferences and lifecycle',()=>runSourceGiftProof(base));
     await check('Physical gift box occludes the card while closed and exposes it after opening',()=>runGiftVolumeProof(base));
   }
+  await check('Anonymous reply ownership and simultaneous corrections on JSON', () =>
+    runReplyAuthorEdit({ base, ownerCookie: owner.cookie, otherCookie: other.cookie }));
   console.log(JSON.stringify({ gate: 'JSON API', cases, fixture: 'synthetic isolated single process', result: 'PASS' }));
 } catch (error) { console.error(logs); throw error; }
 finally {

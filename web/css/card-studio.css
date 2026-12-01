@@ -255,7 +255,7 @@
 
 .cs-env__items.has-inserts .cs-insert--card {
   --item-left: 62%;
-  --item-rise: 32%;
+  --item-rise: 40%;
   --item-angle: 5deg;
   width: 57%;
 }
@@ -289,7 +289,7 @@
 
 .cs-insert--sticker {
   --item-left: 20%;
-  --item-rise: 218%;
+  --item-rise: 235%;
   --item-angle: -9deg;
   z-index: 2;
   width: 32%;

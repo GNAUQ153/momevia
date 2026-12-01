@@ -12,6 +12,8 @@ for (const target of [path.join(root, 'dist'), output]) {
     throw new Error('Thư mục build phải nằm trực tiếp trong workspace.');
   }
 }
+// Tạo lại gói từ đầu để không mang theo file của bản build trước (ví dụ tài nguyên đã gỡ).
+fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 for (const name of ['assets', 'css', 'js', 'favicon.svg']) {
   fs.cpSync(path.join(root, 'web', name), path.join(output, name), {

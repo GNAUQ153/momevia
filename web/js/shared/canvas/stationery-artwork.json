@@ -1,0 +1,1254 @@
+{
+  "version": 1,
+  "sourceSha256": "2b92465155713cd8ce03682aec39f8bb9c23377a8cd61e7c425239f4c8cc33f4",
+  "assets": [
+    {
+      "id": "dinner-scene",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-scene.png",
+      "width": 1106,
+      "height": 760,
+      "sha256": "6d23b5d245b1bce9afef363e3decfd20e9c19624aebabc60f07d663bb753cd95",
+      "mime": "image/png",
+      "source": "birthdayAssets.scene (CSS contain, bottom center)",
+      "sourceBox": [
+        50,
+        510,
+        900,
+        435
+      ],
+      "sourceView": [
+        1000,
+        1000
+      ],
+      "normalizedBox": [
+        0.05,
+        0.51,
+        0.9,
+        0.435
+      ],
+      "z": 5
+    },
+    {
+      "id": "dinner-cake",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-cake.png",
+      "width": 362,
+      "height": 474,
+      "sha256": "ac4c2e6dca41be25bf00ae10cb3f92e2388ee932f03a3b5ad3a254d7863d38a7",
+      "mime": "image/png",
+      "source": "birthdayAssets.cake"
+    },
+    {
+      "id": "dinner-border",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-border.svg",
+      "width": 300,
+      "height": 425,
+      "sha256": "d7bcbeca42cdfb651e94b18927a9df09e9678fec8534d3fbe21296923f54b18c",
+      "mime": "image/svg+xml",
+      "source": "border26",
+      "sourceBox": [
+        25,
+        25,
+        950,
+        950
+      ],
+      "sourceView": [
+        1000,
+        1000
+      ],
+      "normalizedBox": [
+        0.025,
+        0.025,
+        0.95,
+        0.95
+      ],
+      "z": 1
+    },
+    {
+      "id": "dinner-bow",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-bow.svg",
+      "width": 100,
+      "height": 38,
+      "sha256": "5cd58f01bdf5b4499e1a2bb9efa9c85ff08df0d274190f188d1cb96fdc456b6b",
+      "mime": "image/svg+xml",
+      "source": "bow26"
+    },
+    {
+      "id": "dinner-liner",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "a9478db22ad5a9b3215b92ece72ce1b7513b57a2d5431fd25fc6fb494be4e4e7",
+      "mime": "image/svg+xml",
+      "source": "linerArt('birthday', '#c91559')"
+    },
+    {
+      "id": "chrome-corner-tl",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-corner-tl.png",
+      "width": 240,
+      "height": 196,
+      "sha256": "ab7752beb19c6ae4b0f2fecf1d2bbcf69021bdc5e109c78199df3ce22d0cb743",
+      "mime": "image/png",
+      "source": "assets39.chTL.src",
+      "sourceBox": [
+        0,
+        0,
+        240,
+        196
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.0,
+        0.0,
+        0.38709677,
+        0.22425629
+      ],
+      "z": 1
+    },
+    {
+      "id": "chrome-corner-tr",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-corner-tr.png",
+      "width": 239,
+      "height": 196,
+      "sha256": "87be9f379490e3c78b2f5d91c8203410b158bb1e23832fa6da22bdad8c74771f",
+      "mime": "image/png",
+      "source": "assets39.chTR.src",
+      "sourceBox": [
+        381,
+        0,
+        239,
+        196
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.61451613,
+        0.0,
+        0.38548387,
+        0.22425629
+      ],
+      "z": 2
+    },
+    {
+      "id": "chrome-corner-bl",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-corner-bl.png",
+      "width": 175,
+      "height": 307,
+      "sha256": "f322734d54194d8d8f92875201968bd68db14b6608dd8c0a05e646ef698dd8fb",
+      "mime": "image/png",
+      "source": "assets39.chBL.src",
+      "sourceBox": [
+        0,
+        567,
+        175,
+        307
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.0,
+        0.64874142,
+        0.28225806,
+        0.35125858
+      ],
+      "z": 3
+    },
+    {
+      "id": "chrome-corner-br",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-corner-br.png",
+      "width": 176,
+      "height": 308,
+      "sha256": "09a1d72d1edc89fa2536fc55af9206f55234b21f53a17d30ce75770d94cc44db",
+      "mime": "image/png",
+      "source": "assets39.chBR.src",
+      "sourceBox": [
+        444,
+        566,
+        176,
+        308
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.71612903,
+        0.64759725,
+        0.28387097,
+        0.35240275
+      ],
+      "z": 4
+    },
+    {
+      "id": "chrome-headline",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-headline.png",
+      "width": 370,
+      "height": 150,
+      "sha256": "0c52fd48ff2fea8772c3bc52952abbd58873a9925a920989dd74c04494af97d1",
+      "mime": "image/png",
+      "source": "assets39.chTitle.src",
+      "sourceBox": [
+        125,
+        105,
+        370,
+        150
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.2016129,
+        0.1201373,
+        0.59677419,
+        0.17162471
+      ],
+      "z": 5
+    },
+    {
+      "id": "chrome-heart-photo",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-heart-photo.png",
+      "width": 480,
+      "height": 425,
+      "sha256": "575d8f3a77e37a0590ace6206524179db9c449bf19d2cc64cff1874a1562c096",
+      "mime": "image/png",
+      "source": "assets39.chPhoto.src",
+      "sourceBox": [
+        70,
+        305,
+        480,
+        425
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.11290323,
+        0.34897025,
+        0.77419355,
+        0.48627002
+      ],
+      "z": 7
+    },
+    {
+      "id": "chrome-heart-frame",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-heart-frame.png",
+      "width": 480,
+      "height": 425,
+      "sha256": "6e1f6745a2021c58ec445c21edcfcc71e508a79e42e2011b920d68ffa88305f2",
+      "mime": "image/png",
+      "source": "assets39.chFrame.src",
+      "sourceBox": [
+        70,
+        305,
+        480,
+        425
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.11290323,
+        0.34897025,
+        0.77419355,
+        0.48627002
+      ],
+      "z": 8
+    },
+    {
+      "id": "chrome-heart-mask",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-heart-mask.png",
+      "width": 480,
+      "height": 425,
+      "sha256": "39dbf00f2a29292fefa51b53a02278d7d2c939f97fddc64cad33a8c705c126d8",
+      "mime": "image/png",
+      "source": "assets39.chPhoto.mask (original luminance copied losslessly to alpha)",
+      "sourceBox": [
+        70,
+        305,
+        480,
+        425
+      ],
+      "sourceView": [
+        620,
+        874
+      ],
+      "normalizedBox": [
+        0.11290323,
+        0.34897025,
+        0.77419355,
+        0.48627002
+      ]
+    },
+    {
+      "id": "classic-headline",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-headline.png",
+      "width": 685,
+      "height": 525,
+      "sha256": "71bc0064f2afdbef6acba24975fb377667d709d06dfe30968cb6547b3ca762c5",
+      "mime": "image/png",
+      "source": "assets39.xcTitle.src",
+      "sourceBox": [
+        180,
+        255,
+        685,
+        525
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.17241379,
+        0.1732337,
+        0.65613027,
+        0.35665761
+      ],
+      "z": 3
+    },
+    {
+      "id": "classic-bow",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-bow.png",
+      "width": 262,
+      "height": 127,
+      "sha256": "f9b0394a9251b8c7a3ebafc20127ea3a5f6b0818e07f7b3d0607f1dc2169e8e5",
+      "mime": "image/png",
+      "source": "assets39.xcBow.src",
+      "sourceBox": [
+        393,
+        90,
+        262,
+        127
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.37643678,
+        0.0611413,
+        0.25095785,
+        0.08627717
+      ],
+      "z": 4
+    },
+    {
+      "id": "christmas-ornaments",
+      "suite": "christmas-bow",
+      "file": "christmas-bow/christmas-ornaments.png",
+      "width": 1044,
+      "height": 355,
+      "sha256": "2f995175c57d8cdf717b848ada9b8fec4858a8ce688a6150e6eeb1e0794ddaac",
+      "mime": "image/png",
+      "source": "assets39.xbOrnaments.src",
+      "sourceBox": [
+        0,
+        0,
+        1044,
+        355
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.0,
+        0.0,
+        1.0,
+        0.24116848
+      ],
+      "z": 1
+    },
+    {
+      "id": "christmas-bow",
+      "suite": "christmas-bow",
+      "file": "christmas-bow/christmas-bow.png",
+      "width": 416,
+      "height": 348,
+      "sha256": "21ba82bf0b145157879d29cd106f45fb3e238061450ff0c25b448701357fc98e",
+      "mime": "image/png",
+      "source": "assets39.xbBow.src",
+      "sourceBox": [
+        315,
+        268,
+        416,
+        348
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.30172414,
+        0.18206522,
+        0.39846743,
+        0.23641304
+      ],
+      "z": 2
+    },
+    {
+      "id": "christmas-headline",
+      "suite": "christmas-bow",
+      "file": "christmas-bow/christmas-headline.png",
+      "width": 826,
+      "height": 123,
+      "sha256": "f17df4ebc524ddca85596559706d2847c867098e70b48668fbc1496013980744",
+      "mime": "image/png",
+      "source": "assets39.xbTitle.src",
+      "sourceBox": [
+        105,
+        750,
+        826,
+        123
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.10057471,
+        0.50951087,
+        0.79118774,
+        0.08355978
+      ],
+      "z": 3
+    },
+    {
+      "id": "christmas-divider",
+      "suite": "christmas-bow",
+      "file": "christmas-bow/christmas-divider.png",
+      "width": 416,
+      "height": 36,
+      "sha256": "c318a93fb6a0032ced77f812a440bdaf54ac14bdc688cfb8640f2a8bb2fca8e8",
+      "mime": "image/png",
+      "source": "assets39.xbDivider.src",
+      "sourceBox": [
+        316,
+        974,
+        416,
+        36
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.30268199,
+        0.66168478,
+        0.39846743,
+        0.02445652
+      ],
+      "z": 6
+    },
+    {
+      "id": "pink-headline",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-headline.png",
+      "width": 605,
+      "height": 177,
+      "sha256": "642675ed240fb4d5c1c972bd59e1bbefe6c9b3e37993e29c4f3bb366d033ecfa",
+      "mime": "image/png",
+      "source": "assets39.gpTitle.src",
+      "sourceBox": [
+        225,
+        260,
+        605,
+        177
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.21551724,
+        0.17663043,
+        0.57950192,
+        0.12024457
+      ],
+      "z": 3
+    },
+    {
+      "id": "pink-photo",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-photo.png",
+      "width": 420,
+      "height": 403,
+      "sha256": "684ba4cf0945611c839a70e557aad7f0fa1b169d70b05520b2f8a927d2d82050",
+      "mime": "image/png",
+      "source": "assets39.gpPhoto.src",
+      "sourceBox": [
+        319,
+        524,
+        420,
+        403
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.30555556,
+        0.35597826,
+        0.40229885,
+        0.27377717
+      ],
+      "z": 5
+    },
+    {
+      "id": "pink-arrow-left",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-arrow-left.png",
+      "width": 184,
+      "height": 177,
+      "sha256": "b81fcb19e51a17390a052eb08dc988194c5c48d54b71be8b22fe7a400522b4cd",
+      "mime": "image/png",
+      "source": "assets39.gpArrowL.src",
+      "sourceBox": [
+        211,
+        694,
+        184,
+        177
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.20210728,
+        0.47146739,
+        0.17624521,
+        0.12024457
+      ],
+      "z": 6
+    },
+    {
+      "id": "pink-arrow-right",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-arrow-right.png",
+      "width": 217,
+      "height": 115,
+      "sha256": "622bc93a3a0bfef0667426ff1dabb6ff847e768b6ab167df76c231775d665d25",
+      "mime": "image/png",
+      "source": "assets39.gpArrowR.src",
+      "sourceBox": [
+        672,
+        550,
+        217,
+        115
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.64367816,
+        0.3736413,
+        0.20785441,
+        0.078125
+      ],
+      "z": 7
+    },
+    {
+      "id": "cap-hat",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-hat.png",
+      "width": 839,
+      "height": 1465,
+      "sha256": "7468891f794e3c7f70e90abb564160f82cd81997608c3bc8311da9f727459c27",
+      "mime": "image/png",
+      "source": "assets39.gcHat.src",
+      "sourceBox": [
+        205,
+        0,
+        839,
+        1465
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.19636015,
+        0.0,
+        0.80363985,
+        0.99524457
+      ],
+      "z": 1
+    },
+    {
+      "id": "cap-headline",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-headline.png",
+      "width": 628,
+      "height": 126,
+      "sha256": "bfb14cba32be633dafc8bce87b37cf9ac5937e366f196e20cbd42549b2647ab1",
+      "mime": "image/png",
+      "source": "assets39.gcTitle.src",
+      "sourceBox": [
+        99,
+        711,
+        628,
+        126
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.09482759,
+        0.4830163,
+        0.60153257,
+        0.08559783
+      ],
+      "z": 3
+    },
+    {
+      "id": "cap-party",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-party.png",
+      "width": 293,
+      "height": 125,
+      "sha256": "5dbec3e7fa43ed41c6ea84a667724b8f81c4e07377de4f6f28a4a21679392bde",
+      "mime": "image/png",
+      "source": "assets39.gcParty.src",
+      "sourceBox": [
+        97,
+        800,
+        293,
+        125
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.09291188,
+        0.54347826,
+        0.28065134,
+        0.08491848
+      ],
+      "z": 4
+    },
+    {
+      "id": "classic-argyle",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-argyle.svg",
+      "width": 1044,
+      "height": 1472,
+      "sha256": "0e2eea73992517a8d1fac38afa540448127db48d036e8c061bff16cd499ef263",
+      "mime": "image/svg+xml",
+      "source": "cardSchema39.classic-argyle",
+      "sourceBox": [
+        0,
+        0,
+        1044,
+        1472
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "z": 1
+    },
+    {
+      "id": "classic-panel",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-panel.svg",
+      "width": 836,
+      "height": 1268,
+      "sha256": "7ddfa1e147534ca255c2a52873b2e0761d67853b64e48993470f53fed8001a32",
+      "mime": "image/svg+xml",
+      "source": "cardSchema39.classic-panel",
+      "sourceBox": [
+        104,
+        102,
+        836,
+        1268
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.09961686,
+        0.06929348,
+        0.80076628,
+        0.86141304
+      ],
+      "z": 2
+    },
+    {
+      "id": "classic-rule",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-rule.svg",
+      "width": 374,
+      "height": 4,
+      "sha256": "252307ce026eab244d0210f16c6dd22ad87cbd65d53e1a5579a8f688803ac732",
+      "mime": "image/svg+xml",
+      "source": "cardSchema39.classic-rule",
+      "sourceBox": [
+        335,
+        832,
+        374,
+        4
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.32088123,
+        0.56521739,
+        0.35823755,
+        0.00271739
+      ],
+      "z": 5
+    },
+    {
+      "id": "pink-border",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-border.svg",
+      "width": 1044,
+      "height": 1472,
+      "sha256": "9313baf87ce41265f30f1c35cc81bb1a369501df092fbbaf0d76423d653b32e3",
+      "mime": "image/svg+xml",
+      "source": "cardSchema39.gradPink.border",
+      "sourceBox": [
+        0,
+        0,
+        1044,
+        1472
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "z": 1
+    },
+    {
+      "id": "pink-star",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-star.svg",
+      "width": 100,
+      "height": 100,
+      "sha256": "ca6350ba12517ab0dab370affed6b25beacb4bb6508ee806ed66f605d9395f61",
+      "mime": "image/svg+xml",
+      "source": "cardSchema39.gradPink.star"
+    },
+    {
+      "id": "disco-photo-mask",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-photo-mask.svg",
+      "width": 720,
+      "height": 680,
+      "sha256": "045288c25f063b93374c59cc82642ba74509d2d7e5e7d9fe487c25c7dc858477",
+      "mime": "image/svg+xml",
+      "source": "discoLayers38 photo clip, translated to crop coordinates",
+      "sourceBox": [
+        140,
+        330,
+        720,
+        680
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.13409962,
+        0.22418478,
+        0.68965517,
+        0.46195652
+      ]
+    },
+    {
+      "id": "disco-photo",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-photo.png",
+      "width": 720,
+      "height": 680,
+      "sha256": "0da48c02ee9d94abffed6c42310807e227ee531cf75563462f89020e3f466843",
+      "mime": "image/png",
+      "source": "discoAssets29.original clipped to source editable photo region",
+      "sourceBox": [
+        140,
+        330,
+        720,
+        680
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.13409962,
+        0.22418478,
+        0.68965517,
+        0.46195652
+      ],
+      "z": 2
+    },
+    {
+      "id": "disco-background",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-background.png",
+      "width": 1044,
+      "height": 1472,
+      "sha256": "3ad12c98b23c09e9eb160438c5d2ebf8af83e65145b7924e0e28ece1ea5439d4",
+      "mime": "image/png",
+      "source": "discoAssets29.original with source title/caption/date correction patches and neutral masked photo region",
+      "sourceBox": [
+        0,
+        0,
+        1044,
+        1472
+      ],
+      "sourceView": [
+        1044,
+        1472
+      ],
+      "normalizedBox": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "z": 1
+    },
+    {
+      "id": "disco-grain",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-grain.jpg",
+      "width": 235,
+      "height": 132,
+      "sha256": "f19b4aa3aa4b09091c653f95991114204b66c23e8fd633f8b93922c0da689b0d",
+      "mime": "image/jpeg",
+      "source": "discoAssets29.grain"
+    },
+    {
+      "id": "dinner-cake-sticker",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-cake-sticker.png",
+      "width": 348,
+      "height": 480,
+      "sha256": "ba28d05051d5a42852e22de573d5dc6dad00edcf1f56ced11855c8b30a6e10c8",
+      "mime": "image/png",
+      "source": "stickerDefs29.dinnerCake"
+    },
+    {
+      "id": "dinner-flower",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-flower.png",
+      "width": 176,
+      "height": 379,
+      "sha256": "8d9bee5eb7ca86b908eda6ff7514ec062d8a66b180b2628a5ecab888525056c7",
+      "mime": "image/png",
+      "source": "stickerDefs29.dinnerFlower"
+    },
+    {
+      "id": "dinner-candle",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-candle.png",
+      "width": 117,
+      "height": 480,
+      "sha256": "dd12c34b6993935d7e24efd3be6ec88445b5df0ea7ef838fae6ea12a460fc386",
+      "mime": "image/png",
+      "source": "stickerDefs29.dinnerCandle"
+    },
+    {
+      "id": "dinner-glass",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-glass.png",
+      "width": 124,
+      "height": 130,
+      "sha256": "daeaac4b4bac7e47b2087ebf3e525572f57c71f4882bf98424f1f4f523507f20",
+      "mime": "image/png",
+      "source": "stickerDefs29.dinnerGlass"
+    },
+    {
+      "id": "dinner-ribbon-sticker",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-ribbon-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "d7ab7ec0fb19ef77e818f84f5da5a585f6cb5becbf896a3c0099f90df7fb5f4c",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.dinnerBow"
+    },
+    {
+      "id": "dinner-spark-sticker",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/dinner-spark-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "b8ab4476c0c610eb119072603e4fbdfee8445a137554ddf23ff2eb1af0f2b1dc",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.dinnerSpark"
+    },
+    {
+      "id": "chrome-heart-sticker",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-heart-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "7265ef0bee6246436f1b6a889b1047810cc44763775c42bb07973260f3667570",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.chromeHeart"
+    },
+    {
+      "id": "chrome-star-sticker",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-star-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "9bd708195c737ca94b07e9e37a9aa13e0eb837f4486ef968d1305ffeb3779c21",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.chromeStar"
+    },
+    {
+      "id": "chrome-spark-sticker",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-spark-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "b9853f023fac9fcb093cdd4ae40a5a243d9e218a9ca8272d4fbf8eaf95ef1280",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.chromeSpark"
+    },
+    {
+      "id": "chrome-orb-sticker",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-orb-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "3c0f6174d177ff44f5c1d57a590658c0a97eea59f241a892c0e8e1ea72df2a45",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.chromeOrb"
+    },
+    {
+      "id": "chrome-ring-sticker",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/chrome-ring-sticker.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "4d58a595cbbdd05d61918235d0cf7d193afcab6127023d433c385f3275462182",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.chromeRing"
+    },
+    {
+      "id": "disco-sequin-star",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-sequin-star.png",
+      "width": 157,
+      "height": 159,
+      "sha256": "1961791ed7d6ce0ed45b40040a448042c2a166eae1456493ca539d13677d34bb",
+      "mime": "image/png",
+      "source": "stickerDefs29.star"
+    },
+    {
+      "id": "disco-small-sequin-star",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-small-sequin-star.png",
+      "width": 107,
+      "height": 115,
+      "sha256": "50cafafb797033cc502d14452f893d113ce2701d0dca809f06d2f49b2f7ebce3",
+      "mime": "image/png",
+      "source": "stickerDefs29.star2"
+    },
+    {
+      "id": "disco-ink-bow",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-ink-bow.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "c795b280cc806aca1c4399ff94558d5e65c347ed1998c67a9b823348e27e480c",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.bow"
+    },
+    {
+      "id": "disco-scribble-heart",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-scribble-heart.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "513cc86004f547d920a986be911136d3512d27511c3de4b38b829081b2ab1807",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.heart"
+    },
+    {
+      "id": "disco-sparkle",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-sparkle.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "99df1d6148f6e90b7f0516af1283a277eda121e05bdfdcbcba54764700cf14e9",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.sparkle"
+    },
+    {
+      "id": "disco-ball",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/disco-ball.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "4b7f3568c25b0a9b297aa1bb0e3dfe3d3ad7d265bc7da49e15004a5c8baeb172",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.disco"
+    },
+    {
+      "id": "classic-ribbon-sticker",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-ribbon-sticker.png",
+      "width": 256,
+      "height": 125,
+      "sha256": "fcaa84db7b22ef3ee9ef6d306c96dd38bed00ead4b67b490c2c080a3d6be5a76",
+      "mime": "image/png",
+      "source": "stickerDefs29.classicBow37"
+    },
+    {
+      "id": "christmas-ribbon-sticker",
+      "suite": "christmas-bow",
+      "file": "christmas-bow/christmas-ribbon-sticker.png",
+      "width": 360,
+      "height": 310,
+      "sha256": "2a75d63f2344f4a582a680c8f3061a2823a861109c715af32fb8669b7157f9f7",
+      "mime": "image/png",
+      "source": "stickerDefs29.candyBow37"
+    },
+    {
+      "id": "classic-gold-bauble",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-gold-bauble.png",
+      "width": 164,
+      "height": 187,
+      "sha256": "9997407dc25bb6662526f82fa9f26547715f49ca3ce08951f60a89ca3666c364",
+      "mime": "image/png",
+      "source": "stickerDefs29.goldBauble37"
+    },
+    {
+      "id": "classic-gold-star",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-gold-star.png",
+      "width": 157,
+      "height": 153,
+      "sha256": "ab09211b7500dfa8a575e2546b8ffcea83456b6bd749216f9a55bee7cf45901e",
+      "mime": "image/png",
+      "source": "stickerDefs29.goldStar37"
+    },
+    {
+      "id": "pink-gold-sparkle",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-gold-sparkle.png",
+      "width": 62,
+      "height": 66,
+      "sha256": "3b0cbfbd77f9f98d7f41add9a908d0dce97338443d9d0eac063abdefcbb475b1",
+      "mime": "image/png",
+      "source": "stickerDefs29.gradSpark37"
+    },
+    {
+      "id": "pink-arrow-sticker",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-arrow-sticker.png",
+      "width": 209,
+      "height": 117,
+      "sha256": "ed069415eb2578c73238144ee6f51841a7e7902b991370e489d77206c4aa65f3",
+      "mime": "image/png",
+      "source": "stickerDefs29.gradArrow37"
+    },
+    {
+      "id": "classic-holly",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-holly.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "a0f5a87ce1ec402914d3ab497662b3f6fa9db7db9718226c6ffb316a6605dd92",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.holly37"
+    },
+    {
+      "id": "cap-hat-sticker",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-hat-sticker.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "919ccf6a6435f1a0aeb09896e426f796059efe8a52aeabb53ef8b75212030b55",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.gradCapSticker37"
+    },
+    {
+      "id": "cap-diploma",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-diploma.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "478188b201993823fdf273d414aefb6ecda63a59999b17b6c17bb5d38df570dc",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.diploma37"
+    },
+    {
+      "id": "cap-confetti",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-confetti.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "a17edc9781115fac31cd81366112f70418ddce387fef8148957b18fbded36054",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.gradConfetti37"
+    },
+    {
+      "id": "classic-pine",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-pine.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "876977b353bb6b335ebf480d8e2304285f57d4e83ee9263f52ba10164ec99619",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.pine37"
+    },
+    {
+      "id": "classic-wreath",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/classic-wreath.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "84c569ffa6b1ca4e01b78b0d928762110d13752467998d849deba41c9e109848",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.wreath37"
+    },
+    {
+      "id": "pink-bouquet",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/pink-bouquet.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "ff4cfedfb8afda06c034b92b58968024636fda2c167f279c92f220c1e6264843",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.gradFlowers37"
+    },
+    {
+      "id": "cap-bouquet",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/cap-bouquet.svg",
+      "width": 160,
+      "height": 160,
+      "sha256": "dd1c6942bdef32a0613c8a1cad3e6fecc8f4ced556eab0f5be95c967a00db47f",
+      "mime": "image/svg+xml",
+      "source": "stickerDefs29.gradWhiteFlowers37"
+    },
+    {
+      "id": "studio-liner-birthday-dinner",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "7dd33d4c7cd7c9d0418ba3d381aeb78c37a1feb4ecb6ea3fa411dd3fa480acbe",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, birthday"
+    },
+    {
+      "id": "studio-liner-disco-birthday",
+      "suite": "disco-birthday",
+      "file": "disco-birthday/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "44e7bea0ec316bba8ec3491905b24b3d8de4aae686e6f97f44b319e3934da0bd",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, disco"
+    },
+    {
+      "id": "studio-liner-liquid-chrome",
+      "suite": "liquid-chrome",
+      "file": "liquid-chrome/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "190ff81b0e10368e0b05da76f47d4d7c4980881174758a291d4c9dcff9b283b3",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, chrome"
+    },
+    {
+      "id": "studio-liner-christmas-classic",
+      "suite": "christmas-classic",
+      "file": "christmas-classic/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "2091628822d6b45bab27f8310514902478990c2b16719da5030c7039250ca00a",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, xmasClassic"
+    },
+    {
+      "id": "studio-liner-christmas-bow",
+      "suite": "christmas-bow",
+      "file": "christmas-bow/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "832ed007a81b64ba93c2fc8d05aa356934251c2f9295dcbcaf4367e356e86c1a",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, xmasBow"
+    },
+    {
+      "id": "studio-liner-graduation-pink",
+      "suite": "graduation-pink",
+      "file": "graduation-pink/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "ed66c07c63fa9edfdd6aded5190b314e6b9b5b1588cf41806374add468127a52",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, gradPink"
+    },
+    {
+      "id": "studio-liner-graduation-cap",
+      "suite": "graduation-cap",
+      "file": "graduation-cap/studio-liner.svg",
+      "width": 120,
+      "height": 120,
+      "sha256": "0835a36e6bbd3ef94b9211f28f823bc0007591a6bc85a13136cab0f36887e7d5",
+      "mime": "image/svg+xml",
+      "source": "Original Studio preview, linerImage, gradCap"
+    },
+    {
+      "id": "studio-vinyl-record",
+      "suite": "birthday-dinner",
+      "file": "birthday-dinner/studio-vinyl.png",
+      "width": 736,
+      "height": 735,
+      "sha256": "366fdd1fbcd7116a2eb1ca1b7f0b8509f95200f1a18df151ac3f6243acaa024c",
+      "mime": "image/png",
+      "source": "Original Studio recipient preview, shared disc22 vinyl artwork (six styles)"
+    }
+  ]
+}

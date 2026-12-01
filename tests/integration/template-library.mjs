@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { createDocument, publicDocument, canonicalStringify, BASIC_TEMPLATES, insertPhotoFrame } from '../../web/js/shared/canvas/index.js';
 import { materializeTemplateStart } from '../../web/js/features/canvas-editor/template-start.js';
 import { templates, addedSystemTemplates } from '../../src/modules/catalog/seed.mjs';
+import { STATIONERY_TEMPLATES } from '../../web/js/shared/canvas/original-seven-meta.js';
 import { DRIVE_TEMPLATE_META } from '../../web/js/shared/canvas/drive-templates.js';
 import { INTERACTIVE_TEMPLATE_IDS } from '../../web/js/shared/canvas/interactive-templates.js';
 import { CORRESPONDENCE_TEMPLATES } from '../../web/js/shared/canvas/correspondence-meta.js';
@@ -53,8 +54,8 @@ async function fixture(name, legacy = false, existingTemplates) {
   app.server.listen(0, '127.0.0.1'); await once(app.server, 'listening'); const base = `http://127.0.0.1:${app.server.address().port}`; config.baseUrl = base;
   const response = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Template QA', email: `${randomUUID()}@example.test`, password: 'BasicTemplatesQA123', consent: registrationConsent(true, true), confirmPassword: 'BasicTemplatesQA123' }) });
   assert.equal(response.status, 201); const cookie = response.headers.get('set-cookie').split(';')[0];
-  async function request(route, body, status = 200, authenticated = true, locale) {
-    const result = await fetch(base + '/api' + route, { method: body === undefined ? 'GET' : 'POST', headers: { ...(authenticated ? { cookie } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...(locale ? { 'x-momevia-locale': locale } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  async function request(route, body, status = 200, authenticated = true, locale, session = cookie) {
+    const result = await fetch(base + '/api' + route, { method: body === undefined ? 'GET' : 'POST', headers: { ...(authenticated ? { cookie: session } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...(locale ? { 'x-momevia-locale': locale } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const data = await result.json(); assert.equal(result.status, status, JSON.stringify(data)); return data;
   }
   const upload = async (designId, bytes,mime='image/png',mutationId=randomUUID()) => {
@@ -67,12 +68,12 @@ async function fixture(name, legacy = false, existingTemplates) {
 try {
   const current = await fixture('current');
   const correspondence = Object.keys(CORRESPONDENCE_TEMPLATES);
-  const collections = ['garden-tea', ...DRIVE_TEMPLATE_META.map(t => t.id), ...INTERACTIVE_TEMPLATE_IDS, ...correspondence];
+  const collections = ['garden-tea', ...DRIVE_TEMPLATE_META.map(t => t.id), ...INTERACTIVE_TEMPLATE_IDS, ...correspondence, ...Object.keys(STATIONERY_TEMPLATES)];
   const listed = (await current.request('/catalog/templates', undefined, 200, false)).templates;
   assert.deepEqual(listed.map(t => t.id).sort(), [...ORIGINAL_IDS, ...collections].sort());
   const catalog = [];
   for (const seed of templates) catalog.push((await current.request(`/catalog/templates/${seed.id}`, undefined, 200, false)).template);
-  assert.equal(catalog.length, 59); let published = 0;
+  assert.equal(catalog.length, 66); let published = 0;
   assert.deepEqual(catalog.map(t=>t.id).sort(),Object.keys(BASIC_TEMPLATES).sort());
   assert(catalog.some(t=>t.id==='garden-tea'));
   for(const locale of ['vi','en'])for(const id of collections){
@@ -80,8 +81,17 @@ try {
     const matching=await current.request('/catalog/templates?q='+encodeURIComponent(title),undefined,200,false,locale);
     assert(matching.templates.some(t=>t.id===id),'Listed and searchable '+id+' '+locale);
   }
+  // Exercise new rows with a second sender while retaining the production write budget.
+  const registration = await fetch(current.base + '/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Stationery QA', email: randomUUID() + '@example.test', password: 'StationeryQA2026',
+      consent: registrationConsent(true, true), confirmPassword: 'StationeryQA2026' }) });
+  assert.equal(registration.status, 201);
+  const stationeryCookie = registration.headers.get('set-cookie').split(';')[0];
   for (const template of catalog) {
-    const mutationId = randomUUID(); const created = await current.request('/designs/designs', { source: { kind: 'template', templateId: template.id }, presetId: 'envelope-basic', mutationId }, 201);
+    const isStationery = Object.hasOwn(STATIONERY_TEMPLATES, template.id);
+    const request = (route, body, status, authenticated, locale) =>
+      current.request(route, body, status, authenticated, locale, isStationery ? stationeryCookie : current.cookie);
+    const mutationId = randomUUID(); const created = await request('/designs/designs', { source: { kind: 'template', templateId: template.id }, presetId: 'envelope-basic', mutationId }, 201);
     let d = created.design;
     const expectedPreset = createDocument({ template });
     // A new Sender draft opts into versioned manual recipient naming; the
@@ -105,27 +115,27 @@ try {
     const prediction = d.document.elements.find(e => e.props.kind === 'prediction-choice');
     if (prediction) Object.assign(prediction.props, { question: 'Bữa tối nào?', optionA: 'Quán mì', optionB: 'Vào bếp', prediction: 'A', reason: 'Kỷ niệm năm nhất.', endingA: 'Hẹn ở quán.', endingB: 'Tớ sẽ nấu.' });
     d.document.bindings.recipientName.value = 'Nguyễn Mai'; d.document.bindings.senderName.value = 'Trần An'; d.document.bindings.message.value = `Lời chúc thử nghiệm mẫu ${template.title}, giữ đầy đủ dấu tiếng Việt.`;
-    await current.request(`/designs/designs/${d.id}/save`, { expectedRevision: d.revision, mutationId: randomUUID(), title: d.title, document: d.document });
-    const expected = structuredClone(d.document); d = (await current.request(`/designs/designs/${d.id}`)).design; assert.equal(d.revision, 2); assert.deepEqual(d.document, expected); assert.deepEqual(d.source, originalSource);
+    await request(`/designs/designs/${d.id}/save`, { expectedRevision: d.revision, mutationId: randomUUID(), title: d.title, document: d.document });
+    const expected = structuredClone(d.document); d = (await request(`/designs/designs/${d.id}`)).design; assert.equal(d.revision, 2); assert.deepEqual(d.document, expected); assert.deepEqual(d.source, originalSource);
     if (template.id === 'polaroid') {
       const bytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#91ACA0' } }).png().toBuffer();
       const asset = await current.upload(d.id, bytes); assert.equal(asset.status, 'ready');
       const withPhoto = insertPhotoFrame(d.document, asset.id);
-      await current.request(`/designs/designs/${d.id}/save`, { expectedRevision: d.revision, mutationId: randomUUID(), title: d.title, document: withPhoto });
-      d = (await current.request(`/designs/designs/${d.id}`)).design;
+      await request(`/designs/designs/${d.id}/save`, { expectedRevision: d.revision, mutationId: randomUUID(), title: d.title, document: withPhoto });
+      d = (await request(`/designs/designs/${d.id}`)).design;
       assert.equal(d.revision, 3); assert.deepEqual(d.document, withPhoto); assert.equal(d.document.elements.find(e => e.id === 'photo-window-image').props.assetId, asset.id);
       assert.equal((await fetch(`${current.base}/api/designs/designs/${d.id}/assets/${asset.id}`)).status, 401);
     }
-    const preflight = await current.request(`/designs/designs/${d.id}/preflight`, { expectedRevision: d.revision });
+    const preflight = await request(`/designs/designs/${d.id}/preflight`, { expectedRevision: d.revision });
     const publish = { designId: d.id, expectedRevision: d.revision, expectedDocumentHash: d.documentHash, idempotencyKey: randomUUID() };
     if (template.price) {
       assert.equal(preflight.authorization.status, 'needs_template_license'); assert.equal(preflight.canPublish, false);
-      await current.request('/gifts/gifts/from-design', publish, 402);
+      await request('/gifts/gifts/from-design', publish, 402);
     } else {
       assert.equal(preflight.canPublish, true, JSON.stringify(preflight));
-      const result = await current.request('/gifts/gifts/from-design', publish, 201); const replay = await current.request('/gifts/gifts/from-design', publish);
+      const result = await request('/gifts/gifts/from-design', publish, 201); const replay = await request('/gifts/gifts/from-design', publish);
       assert.equal(replay.gift.slug, result.gift.slug);
-      const view = (await current.request(`/gifts/gifts/${result.gift.slug}`, undefined, 200, false)).gift;
+      const view = (await request(`/gifts/gifts/${result.gift.slug}`, undefined, 200, false)).gift;
       const projected=publicDocument(expected);
       if(projected.invitation){assert.deepEqual(view.invitation,{eventAt:projected.invitation.eventAt,timeZone:projected.invitation.timeZone,venue:expected.elements.find(e=>e.id===projected.invitation.venueElementId).props.text});delete projected.invitation;}
       assert.deepEqual(view.documentSnapshot, projected); published++;
@@ -180,7 +190,7 @@ try {
   recovered.document.bindings.message.value = 'Nội dung ở một tab khác';
   await legacy.request(`/designs/designs/${recovered.id}/save`, { expectedRevision: 2, mutationId: randomUUID(), title: recovered.title, document: recovered.document });
   const latest = await materializeTemplateStart(original, { template, createMutationId: key, request,...initializerMedia }); assert.equal(latest.revision, 3); assert.equal(latest.document.bindings.message.value, 'Nội dung ở một tab khác');
-  assert.equal(Object.keys(BASIC_TEMPLATES).length, 59);
+  assert.equal(Object.keys(BASIC_TEMPLATES).length, 66);
   console.log('PASS Cached-v1 fixture: updated client materializes template through real CAS; lost ACK retries identical key/body; latest draft edits/source/policy survive.');
 } finally {
   for (const app of apps) { await new Promise(resolve => app.server.close(resolve)); await app.close(); }

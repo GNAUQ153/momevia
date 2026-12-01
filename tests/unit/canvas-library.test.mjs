@@ -20,10 +20,10 @@ function customItems() {
       definition: { family: 'entrance', title: { vi: 'Nghiêng nhẹ', en: 'Gentle tilt' }, animationId: 'db-motion', targets: { types: ['text'] }, defaults: { speed: 'slow', delay: 150 } } },
   ];
 }
-test('600 complete builtin definitions validate and contain no executable factories', () => {
+test('615 complete builtin definitions validate and contain no executable factories', () => {
   const rows = builtinLibraryItems(); validateLibrary(rows);
-  assert.equal(rows.length, 600); assert.equal(rows.filter(r => r.kind === 'element').length, 326);
-  assert.equal(rows.filter(r => r.kind === 'animation').length, 44);
+  assert.equal(rows.length, 615); assert.equal(rows.filter(r => r.kind === 'element').length, 326);
+  assert.equal(rows.filter(r => r.kind === 'animation').length, 48);
   assert.deepEqual(JSON.parse(JSON.stringify(rows)), rows);
 });
 test('shared Canvas library can follow MySQL revisions while writes stay in the owning app', async () => {

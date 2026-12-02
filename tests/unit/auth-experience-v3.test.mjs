@@ -14,7 +14,7 @@ test('Register có thể gửi kiểm tra ngay cả khi chưa điền; hai check
   assert.match(register, /id="register-form" class="auth-form" novalidate/);
   assert.match(register, /auth-submit" type="submit">/);
   assert.equal((register.match(/required data-auth-consent/g) || []).length, 2);
-  assert.match(register, /data-auth-provider-url="\/api\/auth\/google" disabled/);
+  assert.match(register, /data-auth-provider-url="\/api\/auth\/google" aria-describedby="auth-form-error"/);
   assert.doesNotMatch(login, /novalidate/);
 });
 test('Kiểm tra toàn bộ dữ liệu trống và chỉ cho qua dữ liệu hợp lệ', () => {

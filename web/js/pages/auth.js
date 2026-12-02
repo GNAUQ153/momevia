@@ -32,7 +32,7 @@ export function createAuthViews({ state, buttonLink }) {
       const action = registering ? "auth.providers.registerWith" : "auth.providers.signInWith";
       const content = `${providerLogo(id)}<span>${label}</span>`;
       if (registering && enabled)
-        return `<button type="button" class="auth-social" data-auth-provider="${id}" data-auth-provider-url="/api/auth/${id}" disabled ${attr("aria-label", action, { provider: label })}>${content}</button>`;
+        return `<button type="button" class="auth-social" data-auth-provider="${id}" data-auth-provider-url="/api/auth/${id}" aria-describedby="auth-form-error" ${attr("aria-label", action, { provider: label })}>${content}</button>`;
       return enabled
         ? `<a class="auth-social" href="/api/auth/${id}" data-auth-provider="${id}" ${attr("aria-label", "auth.providers.signInWith", { provider: label })}>${content}</a>`
         : `<button type="button" class="auth-social auth-social--disabled" data-auth-provider="${id}" disabled ${attr("aria-label", "auth.providers.notEnabled", { provider: label })} ${attr("title", "auth.providers.notEnabled", { provider: label })}>${content}</button>`;

@@ -32,8 +32,9 @@ test('Login và Register đặt Google/Zalo sau nút gửi form', () => {
 
   const register = auth('register', { google: true, zalo: true });
   assert.ok(register.indexOf('class="auth-form"') < register.indexOf('class="auth-buttons"'));
-  assert.match(register, /data-auth-provider="google" data-auth-provider-url="\/api\/auth\/google" disabled/);
-  assert.match(register, /data-auth-provider="zalo" data-auth-provider-url="\/api\/auth\/zalo" disabled/);
+  assert.match(register, /data-auth-provider="google" data-auth-provider-url="\/api\/auth\/google" aria-describedby="auth-form-error"/);
+  assert.match(register, /data-auth-provider="zalo" data-auth-provider-url="\/api\/auth\/zalo" aria-describedby="auth-form-error"/);
+  assert.doesNotMatch(register, /data-auth-provider-url="[^"]+" disabled/);
 });
 
 test('OAuth chưa cấu hình có trạng thái vô hiệu hóa trên cả hai trang', () => {

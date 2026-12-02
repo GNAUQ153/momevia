@@ -20,7 +20,8 @@ for (const mode of ['login', 'register']) {
         assert.ok(match.groups.attrs.includes(`auth.providers.${key}`));
         if (!enabled || mode === 'register') {
           assert.equal(match.groups.tag, 'button');
-          assert.match(match.groups.attrs, /\bdisabled\b/);
+          if (enabled) assert.doesNotMatch(match.groups.attrs, /\bdisabled\b/);
+          else assert.match(match.groups.attrs, /\bdisabled\b/);
           assert.doesNotMatch(match.groups.attrs, /\bhref=/);
         } else {
           assert.equal(match.groups.tag, 'a');

@@ -29,7 +29,7 @@ test('Cả hai trang dùng nhãn OAuth tương ứng hành động, không mở 
   }
   assert.equal((register.match(/required data-auth-consent/g) || []).length, 2);
   assert.doesNotMatch(login, /data-auth-consent/);
-  assert.equal((register.match(/data-auth-provider-url="\/api\/auth\/(?:google|zalo)" disabled/g) || []).length, 2);
+  assert.equal((register.match(/data-auth-provider-url="\/api\/auth\/(?:google|zalo)" aria-describedby="auth-form-error"/g) || []).length, 2);
   assert.match(register, /class="btn btn--dark btn--wide auth-submit" type="submit">/);
   assert.match(login, /href="\/api\/auth\/google"/);
 });

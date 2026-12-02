@@ -29,7 +29,7 @@ test('Login dùng logo Zalo nội bộ cho cả hai trạng thái OAuth', () => 
 
 test('Register dùng logo Zalo nội bộ và chờ xác nhận trước khi cho phép chuyển trang', () => {
   const register = view('register', { google: true, zalo: true });
-  assert.match(register, /data-auth-provider="zalo" data-auth-provider-url="\/api\/auth\/zalo" disabled/);
+  assert.match(register, /data-auth-provider="zalo" data-auth-provider-url="\/api\/auth\/zalo" aria-describedby="auth-form-error"/);
   assert.match(register, /src="\/assets\/brand\/zalo\.svg"/);
 });
 

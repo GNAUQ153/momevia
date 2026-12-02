@@ -6012,5 +6012,6 @@
   "cardStudio.retired.action": "Tạo thiết kế mới",
   "cardStudio.retired.giftTitle": "Thiệp này không còn khả dụng",
   "cardStudio.retired.giftBody": "Thiệp được tạo bằng trình thiết kế cũ đã ngừng hỗ trợ.",
-  "cardStudio.history.title": "Đổi tên thiệp"
+  "cardStudio.history.title": "Đổi tên thiệp",
+  "auth.providers.consentFirst": "Vui lòng tick đồng ý Điều khoản sử dụng và xử lý dữ liệu cá nhân ở trên trước khi đăng ký bằng {provider}."
 }

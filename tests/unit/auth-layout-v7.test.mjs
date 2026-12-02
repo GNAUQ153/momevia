@@ -58,7 +58,7 @@ test("OAuth Google/Zalo chỉ có URL khi backend sẵn sàng", () => {
   assert.doesNotMatch(two, /auth-provider-note" role="status"/);
 
   const register = views({ google: true, zalo: true }).authPage("register");
-  assert.equal((register.match(/data-auth-provider-url="\/api\/auth\/(google|zalo)" disabled/g) || []).length, 2);
+  assert.equal((register.match(/data-auth-provider-url="\/api\/auth\/(google|zalo)" aria-describedby="auth-form-error"/g) || []).length, 2);
 });
 
 test("Form đủ label, toggle password và báo lỗi truy cập được", () => {

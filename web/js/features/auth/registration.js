@@ -92,10 +92,17 @@ function sync(form) {
     rule.dataset.met = String(met);
     setText(rule.querySelector('[data-password-rule-status]'), message(met ? 'auth.rules.met' : 'auth.rules.unmet'));
   }
-  // Chỉ nút submit bị khóa trong lúc gửi; OAuth vẫn cần đủ hai đồng ý.
+  // Chỉ khóa trong lúc gửi. Thiếu đồng ý thì báo khi bấm (xem mountRegistration), không khóa im lặng.
   form.querySelector('[type=submit]').disabled = busy;
   for (const provider of form.closest('.auth-panel').querySelectorAll('[data-auth-provider-url]')) {
-    provider.disabled = busy || !data.terms || !data.privacy;
+    provider.disabled = busy;
+  }
+  // Thông báo "cần đồng ý trước" tự ẩn khi người dùng đã tick đủ hai ô.
+  const summary = form.querySelector('.auth-inline-error');
+  if (summary?.dataset.consentNotice === 'true' && data.terms && data.privacy) {
+    delete summary.dataset.consentNotice;
+    setText(summary, '');
+    summary.hidden = true;
   }
 }
 
@@ -133,10 +140,27 @@ export function mountRegistration(root) {
   form.addEventListener('change', update);
   for (const provider of form.closest('.auth-panel').querySelectorAll('[data-auth-provider-url]')) {
     provider.addEventListener('click', async () => {
-      if (form.getAttribute('aria-busy') === 'true' || !controls.terms.checked || !controls.privacy.checked) return;
+      if (form.getAttribute('aria-busy') === 'true') return;
       const url = provider.dataset.authProviderUrl;
       if (url !== '/api/auth/google' && url !== '/api/auth/zalo') return;
       const summary = form.querySelector('.auth-inline-error');
+      // Đăng ký bằng Google/Zalo cũng tạo tài khoản, nên cần đủ hai đồng ý trước khi gửi dữ liệu.
+      // Không khóa nút im lặng: nêu rõ lý do, đánh dấu ô còn thiếu và đưa người dùng tới đó.
+      if (!controls.terms.checked || !controls.privacy.checked) {
+        // Đánh dấu đã chạm để lỗi dưới từng ô tự mất ngay khi người dùng tick.
+        touched.add('terms');
+        touched.add('privacy');
+        checkForm(form, ['terms', 'privacy']);
+        setText(summary, message('auth.providers.consentFirst', { provider: url.endsWith('/zalo') ? 'Zalo' : 'Google' }));
+        summary.dataset.consentNotice = 'true';
+        summary.hidden = false;
+        const missing = controls.terms.checked ? controls.privacy : controls.terms;
+        const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        missing.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+        missing.focus({ preventScroll: true });
+        return;
+      }
+      delete summary.dataset.consentNotice;
       summary.hidden = true;
       setRegistrationPending(form, true);
       let navigating = false;

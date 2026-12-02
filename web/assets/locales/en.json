@@ -6024,5 +6024,6 @@
   "cardStudio.retired.action": "Create a new design",
   "cardStudio.retired.giftTitle": "This card is no longer available",
   "cardStudio.retired.giftBody": "It was made with a designer that is no longer supported.",
-  "cardStudio.history.title": "Rename card"
+  "cardStudio.history.title": "Rename card",
+  "auth.providers.consentFirst": "Please accept the Terms of Use and personal data processing above before signing up with {provider}."
 }

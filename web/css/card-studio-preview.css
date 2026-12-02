@@ -1,0 +1,269 @@
+/* Hộp "Xem trước món quà" của Card Studio: thanh tiêu đề, chọn khung máy tính/điện thoại,
+   sân khấu chứa đúng trình phát của trang người nhận. Icon: Lucide (ISC). */
+.cs-preview {
+  --preview-ink: #241b33;
+  --preview-muted: #5e5470;
+  --preview-line: #e6dff0;
+  --preview-paper: #fffdf9;
+  --preview-phone: #17121f;
+  width: min(1180px, calc(100vw - 32px));
+  max-width: none;
+  height: min(900px, calc(100dvh - 32px));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffffff2e;
+  border-radius: 24px;
+  color: var(--preview-ink);
+  background: var(--preview-paper);
+  box-shadow: 0 40px 120px -30px #0d0820b3;
+  font-family: var(--font-body);
+}
+.cs-preview[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  animation: cs-preview-in 260ms var(--ease) both;
+}
+.cs-preview::backdrop {
+  background: rgb(20 14 36 / 62%);
+  backdrop-filter: blur(6px);
+}
+
+/* Thanh tiêu đề: tên hộp thoại, chọn khung hiển thị, hành động. */
+.cs-preview__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px 14px 24px;
+  border-bottom: 1px solid var(--preview-line);
+}
+.cs-preview__heading {
+  min-width: 0;
+}
+.cs-preview__kicker {
+  margin: 0 0 2px;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.cs-preview h2 {
+  margin: 0;
+  color: var(--preview-ink);
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 1.1rem + .6vw, 1.625rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.cs-preview__devices {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--preview-line);
+  border-radius: 999px;
+  background: #f4f0fa;
+}
+.cs-preview__device {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--preview-muted);
+  background: transparent;
+  font: 600 .875rem/1 var(--font-body);
+  cursor: pointer;
+  transition: background var(--ui-transition), color var(--ui-transition), box-shadow var(--ui-transition);
+}
+.cs-preview__device:hover {
+  color: var(--preview-ink);
+}
+.cs-preview__device[aria-pressed="true"] {
+  color: var(--preview-ink);
+  background: #ffffff;
+  box-shadow: 0 2px 8px #2a1f4a1f;
+}
+.cs-preview__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-preview__restart,
+.cs-preview__send {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font: 700 .9375rem/1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--ui-transition), background var(--ui-transition), box-shadow var(--ui-transition);
+}
+.cs-preview__restart {
+  border: 1px solid var(--preview-line);
+  color: var(--preview-ink);
+  background: #ffffff;
+}
+.cs-preview__restart:hover {
+  background: #f6f2fb;
+}
+.cs-preview__send {
+  border: 1px solid transparent;
+  color: #ffffff;
+  background: var(--color-gradient-action);
+  box-shadow: 0 12px 26px -14px var(--color-primary);
+}
+.cs-preview__send:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 30px -14px var(--color-primary);
+}
+.cs-preview__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--preview-line);
+  border-radius: 50%;
+  color: var(--preview-ink);
+  background: #ffffff;
+  cursor: pointer;
+}
+.cs-preview__close:hover {
+  background: #f6f2fb;
+}
+.cs-preview :is(.cs-preview__device, .cs-preview__restart, .cs-preview__send, .cs-preview__close):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Sân khấu: trình phát lấp đầy khung; khung điện thoại có viền máy và tai thỏ. */
+.cs-preview__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: clamp(12px, 2vw, 24px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0%, #ffffff, transparent 62%), linear-gradient(180deg, #f3eefb, #fbe9e4);
+}
+.cs-preview__frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: 0 18px 40px -26px #2a1f4a80;
+  transition: width 320ms var(--ease), height 320ms var(--ease), padding 320ms var(--ease), border-radius 320ms var(--ease);
+}
+.cs-preview__player.cs-player {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.cs-preview[data-device="phone"] .cs-preview__frame {
+  width: min(390px, 100%);
+  height: min(800px, 100%);
+  padding: 10px;
+  border-radius: 46px;
+  background: var(--preview-phone);
+  box-shadow: 0 0 0 1px #ffffff1a inset, 0 30px 60px -22px #1a1035a6;
+}
+.cs-preview[data-device="phone"] .cs-preview__player {
+  border-radius: 36px;
+}
+.cs-preview[data-device="phone"] .cs-preview__frame::before {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  left: 50%;
+  width: 86px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--preview-phone);
+  transform: translateX(-50%);
+  content: "";
+  pointer-events: none;
+}
+.cs-preview__note {
+  margin: 0;
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--preview-line);
+  color: var(--preview-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+@keyframes cs-preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(.985);
+  }
+}
+
+/* Điện thoại thật: hộp thoại toàn màn hình, bỏ khung máy giả và nút chọn khung. */
+@media (max-width: 720px) {
+  .cs-preview {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .cs-preview__head {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 66px 12px 14px;
+  }
+  .cs-preview__devices {
+    display: none;
+  }
+  .cs-preview__actions {
+    margin-right: -52px;
+  }
+  .cs-preview__restart,
+  .cs-preview__send {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .cs-preview .cs-preview__close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+  }
+  .cs-preview[data-device] .cs-preview__frame {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 16px;
+    background: none;
+  }
+  .cs-preview[data-device] .cs-preview__frame::before {
+    display: none;
+  }
+  .cs-preview[data-device] .cs-preview__player {
+    border-radius: 16px;
+  }
+  .cs-preview__stage {
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-preview[open] {
+    animation: none;
+  }
+  .cs-preview__frame {
+    transition: none;
+  }
+}

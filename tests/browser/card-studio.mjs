@@ -114,6 +114,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await toolbar.locator('[data-locale-select]').count(), 0);
     await action('preview').click();
     const draftPreview = page.getByRole('dialog').filter({ has: page.locator('.cs-player') });
+    // Hộp Xem trước có tiêu đề riêng và đổi giữa khung máy tính / điện thoại.
+    await draftPreview.getByRole('heading', { name: 'Xem trước món quà' }).waitFor();
+    assert.equal(await draftPreview.getAttribute('data-device'), 'desktop');
+    await draftPreview.locator('[data-editor-action="preview-device"][data-device="phone"]').click();
+    assert.equal(await draftPreview.getAttribute('data-device'), 'phone');
+    assert.equal(await draftPreview.locator('[data-device="phone"][aria-pressed="true"]').count(), 1);
     await draftPreview.locator('[data-editor-action="preview-send"]').click();
     const notice = studio.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
     await notice.getByText('Còn 3 mục cần kiểm tra').waitFor();

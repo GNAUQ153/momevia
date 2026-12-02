@@ -1418,7 +1418,7 @@
   "editor.preview.close": "Đóng xem trước",
   "editor.preview.edit": "Sửa nội dung",
   "editor.preview.restart": "Phát lại",
-  "editor.preview.send": "Gửi",
+  "editor.preview.send": "Gửi thiệp",
   "editor.preview.title": "Xem trước món quà",
   "editor.preview.waitPhoto": "Chờ ảnh xử lý xong trước khi xem trước.",
   "editor.publish.done": "Đã xuất bản món quà.",
@@ -6193,5 +6193,10 @@
   "home.horizon.year.newYear.name": "Năm mới",
   "home.horizon.year.newYear.line": "Một lời hẹn cho năm tới, giữ lại như tấm vé đầu tiên.",
   "home.horizon.tickerPause": "Tạm dừng dải chữ chạy",
-  "home.steps.kicker": "Viết thử ngay tại đây"
+  "home.steps.kicker": "Viết thử ngay tại đây",
+  "cardStudio.preview.kicker": "Góc nhìn người nhận",
+  "cardStudio.preview.device": "Khung hiển thị",
+  "cardStudio.preview.desktop": "Máy tính",
+  "cardStudio.preview.phone": "Điện thoại",
+  "cardStudio.preview.note": "Đây đúng là những gì người nhận thấy khi mở link. Xem trước không thay đổi bản nháp của bạn."
 }

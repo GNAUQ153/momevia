@@ -1268,6 +1268,9 @@
 
 .cs-experience {
   --env-width: min(540px, 86cqw, 74cqh);
+  /* Đệm trên chừa chỗ cho thiệp trồi lên khi mở thư; đệm dưới cho bóng đổ. */
+  --scene-top: calc(var(--env-width) * .41);
+  --scene-bottom: calc(var(--env-width) * .09);
   position: relative;
   display: grid;
   place-items: center;
@@ -1282,12 +1285,28 @@
   display: grid;
   place-items: center;
   width: 100%;
-  padding: calc(var(--env-width) * .41) 16px calc(var(--env-width) * .09);
+  padding: var(--scene-top) 16px var(--scene-bottom);
+  transition: padding-top 520ms var(--ease);
 }
 
+/* Trình phát (xem trước, người nhận, trang chủ): thư còn đóng thì đặt phong thư chính giữa;
+   khi mở, gợi ý ẩn đi, đệm trên trở lại để thiệp có chỗ trồi lên. */
+.cs-player .cs-experience:has(> .cs-experience__hint:not([hidden])) {
+  --scene-top: var(--scene-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-experience__scene {
+    transition: none;
+  }
+}
+
+/* Gợi ý mở thư neo theo đáy phong thư, cách 20px. Cảnh được căn giữa, phong thư cao 2/3 độ rộng,
+   nên đáy phong thư nằm dưới tâm (đệm trên − đệm dưới) / 2 + độ rộng / 3.
+   Khung quá thấp thì giữ gợi ý trong khung thay vì tràn ra ngoài. */
 .cs-experience__hint {
   position: absolute;
-  bottom: clamp(16px, 5dvh, 40px);
+  top: min(calc(50% + (var(--scene-top) - var(--scene-bottom)) / 2 + var(--env-width) / 3 + 20px), calc(100% - 52px));
   left: 50%;
   margin: 0;
   padding: 8px 18px;

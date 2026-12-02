@@ -1425,7 +1425,7 @@
   "editor.preview.close": "Close preview",
   "editor.preview.edit": "Edit content",
   "editor.preview.restart": "Replay",
-  "editor.preview.send": "Send",
+  "editor.preview.send": "Send card",
   "editor.preview.title": "Preview your gift",
   "editor.preview.waitPhoto": "Wait for the photo to finish processing before previewing.",
   "editor.publish.done": "Gift published.",
@@ -6206,5 +6206,10 @@
   "home.horizon.year.newYear.name": "New Year",
   "home.horizon.year.newYear.line": "A promise for the year ahead, kept like a first ticket.",
   "home.horizon.tickerPause": "Pause the scrolling text",
-  "home.steps.kicker": "Try it right here"
+  "home.steps.kicker": "Try it right here",
+  "cardStudio.preview.kicker": "What they will see",
+  "cardStudio.preview.device": "Display size",
+  "cardStudio.preview.desktop": "Desktop",
+  "cardStudio.preview.phone": "Phone",
+  "cardStudio.preview.note": "This is exactly what they see when they open the link. Previewing does not change your draft."
 }

@@ -1,3 +1,16 @@
+## Unreleased — Hộp Xem trước của Card Studio và chữ thương hiệu (2026-12-02)
+
+- Hộp "Xem trước món quà" được thiết kế lại:
+  - thanh tiêu đề có nhãn "Góc nhìn người nhận";
+  - nút Phát lại và Gửi thiệp có icon, nút đóng tròn;
+  - chọn khung Máy tính hoặc Điện thoại (khung điện thoại có viền máy và tai thỏ);
+  - dòng ghi chú cho biết xem trước không thay đổi bản nháp.
+- Trên điện thoại thật, hộp xem trước mở toàn màn hình. Hộp thoại có nền mờ phía sau, hiệu ứng mở nhẹ và tắt hiệu ứng khi người dùng chọn giảm chuyển động.
+- Khi thư còn đóng, phong thư nằm chính giữa khung xem. Khi mở, phong thư trượt xuống nhẹ để thiệp có chỗ trồi lên.
+- Gợi ý "Chạm vào phong thư để mở" luôn nằm dưới phong thư, cách 20px, thay vì neo theo đáy khung và có thể đè lên phong thư. Áp dụng cho xem trước, trang người nhận và trang chủ.
+- Chữ "momevia." ở header, thanh trên cùng của Studio và footer dùng chung font Fraunces nghiêng.
+- Thêm icon Lucide `monitor`, `smartphone`, `rotate-ccw`.
+
 ## Unreleased — Giao diện Horizon theo mùa (2026-12-02)
 
 - Các trang công khai và trang tài khoản (trừ Card Studio) dùng lớp giao diện mới `web/css/horizon.css`: tiêu đề Fraunces, tem và dấu bưu điện vintage, nền giấy kem, header và footer có đường chân trời. Màu nhấn, nút và họa tiết đổi theo dịp.

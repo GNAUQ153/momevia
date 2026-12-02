@@ -26,16 +26,16 @@ const campaigns = [
 
 export const seasons = Object.freeze(['everyday', 'christmas', 'newYear', 'tet', 'valentine', 'womensDay', 'midAutumn', 'teachersDay']);
 
-// Lịch dịp trong năm trên trang chủ; mỗi dịp gợi ý một bộ thiết kế của Card Studio.
+// Lịch dịp trong năm trên trang chủ.
 export const occasions = Object.freeze([
-  { id: 'tet', set: 'cherry-post', dates: lunarDays.tet },
-  { id: 'valentine', set: 'cherry-post', day: '02-14' },
-  { id: 'womensDay', set: 'y2k-starlight', day: '03-08' },
-  { id: 'midAutumn', set: 'y2k-starlight', dates: lunarDays.midAutumn },
-  { id: 'vietnameseWomensDay', set: 'y2k-starlight', day: '10-20' },
-  { id: 'teachersDay', set: 'cherry-post', day: '11-20' },
-  { id: 'christmas', set: 'cherry-post', day: '12-25' },
-  { id: 'newYear', set: 'editorial-noir', day: '01-01' },
+  { id: 'tet', dates: lunarDays.tet },
+  { id: 'valentine', day: '02-14' },
+  { id: 'womensDay', day: '03-08' },
+  { id: 'midAutumn', dates: lunarDays.midAutumn },
+  { id: 'vietnameseWomensDay', day: '10-20' },
+  { id: 'teachersDay', day: '11-20' },
+  { id: 'christmas', day: '12-25' },
+  { id: 'newYear', type: 'invitation', day: '01-01' },
 ]);
 
 function shiftDay(day, offset) {

@@ -13,7 +13,7 @@ import { createGiftAccess } from '../gifts/access.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { CARD_TEMPLATE_IDS, createCardDesign } from '../../../web/js/shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_TEMPLATE_IDS, createCardDesign } from '../../../web/js/shared/card-studio/index.js';
 
 import { hash } from './document-hash.mjs';
 import { designView, designSummary } from './design-views.mjs';
@@ -64,7 +64,7 @@ export class DesignsService {
     return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } };
   }
   async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
-    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'editor', 'cardTemplate', 'fromDesignSet']); uuid(input.mutationId);
+    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'editor', 'cardTemplate', 'fromDesignSet', 'cardMode']); uuid(input.mutationId);
     // Card Studio là trình thiết kế duy nhất cho bản nháp mới; bộ thiết kế phải có trong thư viện của Studio.
     if (input.editor !== undefined && (input.editor !== 'card' || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
       throw canvasError(422, 'INVALID_EDITOR', 'Trình thiết kế phong thư chỉ áp dụng cho thiệp tự tạo.');
@@ -72,13 +72,15 @@ export class DesignsService {
         (input.fromDesignSet !== undefined && typeof input.fromDesignSet !== 'boolean') ||
         (input.fromDesignSet && input.cardTemplate === undefined))
       throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Bộ thiết kế không hợp lệ.');
+    if (input.cardMode !== undefined && (input.editor !== 'card' || input.cardTemplate !== undefined || !CARD_CHOICES.mode.includes(input.cardMode)))
+      throw canvasError(422, 'INVALID_CARD_MODE', 'Loại thiệp trống không hợp lệ.');
     if (input.presetId !== undefined && !PRESETS.some(preset => preset.id === input.presetId)) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
     if (previous) return { ...previous, design: designView(previous.design) };
     const resolved = await sourceFor();
     const localize = (key, params) => serverText(locale ?? 'vi', key, params);
     const document = validateDocument(resolved.document || createDocument({ presetId: input.presetId || 'blank', localize }));
-    if (input.editor === 'card') document.cardStudio = createCardDesign({ templateId: input.cardTemplate, copy: key => localize(key) });
+    if (input.editor === 'card') document.cardStudio = createCardDesign({ templateId: input.cardTemplate, mode: input.cardMode, copy: key => localize(key) });
     document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
     const provenance = input.fromDesignSet ? { ...resolved.provenance, selectedCardTemplate: input.cardTemplate } : resolved.provenance;

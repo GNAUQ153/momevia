@@ -1,6 +1,5 @@
 import { attr, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
-import { designSetUrl } from '../../pages/design-sets.js';
 import { seasonDateEvent, upcomingOccasions } from './season-theme.js';
 
 // Giao diện "Horizon" của trang chủ: bầu trời theo mùa, dải chữ chạy và lịch dịp cuộn ngang.
@@ -46,7 +45,7 @@ function occasionFrame(occasion, index) {
     <p class="hz-frame__date"><time datetime="${occasion.date}">${label}</time><span>${countdown}</span></p>
     <h3>${text(`home.horizon.year.${occasion.id}.name`)}</h3>
     <p class="hz-frame__line">${text(`home.horizon.year.${occasion.id}.line`)}</p>
-    <a class="hz-frame__cta" href="${designSetUrl(occasion.set)}" data-link>${text('home.horizon.year.cta')} ${icon('arrow', 16)}</a>
+    <a class="hz-frame__cta" href="/design/new?type=${occasion.type ?? 'greeting'}" data-link>${text('home.horizon.year.cta')} ${icon('arrow', 16)}</a>
   </li>`;
 }
 

@@ -7,7 +7,6 @@ import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 // Mỗi bộ được vẽ bằng đúng bộ render của Studio, bấm vào là mở Studio với bộ đó.
 
 export const designSetUrl = id => `/design/new?selectedSet=${encodeURIComponent(id)}`;
-export const cardPresetUrl = id => `/design/new?set=${encodeURIComponent(id)}`;
 
 export function designSetsGrid() {
   return `<div class="design-sets">${CARD_TEMPLATES.map(template => `

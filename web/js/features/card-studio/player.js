@@ -20,10 +20,15 @@ export function cardInitials(document) {
 export const playerLabels = () => ({
   open: t('cardStudio.player.open'),
   back: t('cardStudio.player.back'),
+  ambience: t('cardStudio.effects.motion'),
   card: t('cardStudio.item.card'),
   record: t('cardStudio.packet.record'),
   photo: t('cardStudio.packet.photo'),
   sticker: t('cardStudio.packet.sticker'),
+  video: t('cardStudio.tab.video'),
+  previousPage: t('cardStudio.tf.previousPage'),
+  nextPage: t('cardStudio.tf.nextPage'),
+  pageNumber: number => t('cardStudio.tf.pageNumber', { number }),
   message: t('cardStudio.binding.message'),
   intro: t('cardStudio.packet.defaultIntro'),
   title: mode => t(`cardStudio.packet.${mode}`),
@@ -57,11 +62,12 @@ export function mountRetiredPlayer(root) {
  * Trình phát Card Studio cho Xem trước và trang người nhận; cùng giao diện với mountPlayer của Canvas.
  * @returns {{ reset: () => void, goToScene: () => void, updatePreviewCopy: (document: object) => void, sceneId: string, dispose: () => void }}
  */
-export function mountCardPlayer(root, { document, assetUrl, mode = 'preview' }) {
+export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', onRsvp }) {
   root.classList.add('cs-player');
   root.dataset.mode = mode;
   const experience = new CardExperience(root, {
     assetUrl,
+    onRsvp,
     labels: playerLabels(),
     text: cardText,
     initials: cardInitials,

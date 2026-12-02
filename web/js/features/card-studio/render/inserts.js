@@ -10,18 +10,28 @@ export function memoryPhoto(photo, assetUrl, label) {
   return image;
 }
 
+export const vinylLabelColor = design => design.items.record?.color ?? mix(design.seal.color, '#fbf2de', .68);
+
+export function enclosureSticker(sticker) {
+  const art = renderSticker(sticker.stickerId, { animate: sticker.animate });
+  if (sticker.animate && !art?.dataset.motion) art?.classList.add('is-animated');
+  return art;
+}
+
 export function vinylLabel(design) {
-  const label = html('span', 'cs-insert__label', 'M');
-  label.style.setProperty('--insert-label', mix(design.seal.color, '#fbf2de', .68));
+  const label = html('span', 'cs-insert__label');
+  label.style.setProperty('--insert-label', vinylLabelColor(design));
   label.setAttribute('aria-hidden', 'true');
   return label;
 }
 
 export function envelopeInserts(design, assetUrl, itemButton) {
-  const { photo, record, sticker } = design.items;
+  const { photo, record, sticker, video } = design.items;
+  const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
   return [
-    sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', renderSticker(sticker.stickerId))),
+    sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker))),
     record && itemButton('record', 'cs-insert--record', vinylLabel(design)),
-    photo && itemButton('photo', 'cs-insert--print', html('span', 'cs-insert__window', memoryPhoto(photo, assetUrl, ''))),
+    photo && itemButton('photo', 'cs-insert--print', html('span', 'cs-insert__window cs-insert__window--' + (photo.frame ?? 'polaroid'), memoryPhoto(photo, assetUrl, ''))),
+    video && itemButton('video', 'cs-insert--video', html('span', 'cs-insert__window', cover, html('span', 'cs-insert__play', '\u25b6'))),
   ].filter(Boolean);
 }

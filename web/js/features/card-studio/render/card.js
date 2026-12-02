@@ -1,5 +1,6 @@
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { html, paperLayers, svg } from './paint.js';
+import { renderUtility } from './utilities.js';
 import { renderSticker } from './sticker.js';
 
 // Font có bộ chữ tiếng Việt đầy đủ trong repo (assets/fonts/app): không lỗi dấu trên mọi thiết bị.
@@ -133,6 +134,7 @@ export class CardView {
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');
       return art;
     }
+    if (model.type === 'utility') return renderUtility(props, this.#options);
     return shapeArt(props, model.width, model.height);
   }
 

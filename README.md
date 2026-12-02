@@ -98,12 +98,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `9186d63` — fix(ci): remove unused Card Studio import (2026-12-03)
+- `7980864` — feat(ui): refine explore navigation, floating actions and studio layout (2026-12-03)
+- `3bc5fc3` — Merge pull request #47 from GNAUQ153/redesign-ui (2026-12-03)
 - `15aa6fc` — Merge pull request #48 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `77abd75` — Merge pull request #46 from GNAUQ153:review/cta-screen-flow (2026-12-03)
 - `8424019` — Merge pull request #45 from GNAUQ153/feat/studio-draft-trash (2026-12-02)
-- `66d4bfe` — feat(explore): trang Khám phá hai cột với bộ lọc bám cố định (2026-12-02)
-- `cd060be` — feat(studio): gọn Studio, đặt tên và cho xóa nhiều bản nháp (2026-12-02)
-- `4bcfa9e` — feat(studio): thiết kế lại hộp Xem trước và thống nhất chữ thương hiệu (2026-12-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

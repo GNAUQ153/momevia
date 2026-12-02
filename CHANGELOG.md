@@ -1,8 +1,8 @@
-## Unreleased ? ??ng b? PR #42 v?i Card Studio tr?n main (2026-12-02)
+## Unreleased — Đồng bộ PR #42 với Card Studio trên main (2026-12-02)
 
-- Gi? Card Studio l? tr?nh thi?t k? duy nh?t v? gi? vi?c g? kho m?u, tr?nh Canvas, tr?nh ph?t qu? c? c?ng c?c API/test t??ng ?ng tr?n `main`.
-- Kh?ng kh?i ph?c b?y m?u stationery, ?nh b?a catalog hay c?c module h? tr? lu?ng ?? g?.
-- Gi? b? ?? h?a g?c c?a PR t?i `web/assets/envelope-studio/original-seven/` c?ng `manifest.json` ?? ??i chi?u SHA-256. ??y l? t?i nguy?n ngu?n, ch?a t?ch h?p th?nh b? thi?t k? Card Studio.
+- Giữ Card Studio là trình thiết kế duy nhất và giữ việc gỡ kho mẫu, trình Canvas, trình phát quà cũ cùng các API/test tương ứng trên `main`.
+- Không khôi phục bảy mẫu stationery, ảnh bìa catalog hay các module hỗ trợ luồng đã gỡ.
+- Giữ bộ đồ họa gốc của PR tại `web/assets/envelope-studio/original-seven/` cùng `manifest.json` để đối chiếu SHA-256. Đây là tài nguyên nguồn, chưa tích hợp thành bộ thiết kế Card Studio.
 
 ## Unreleased - Xoá kho mẫu dựng sẵn và quà cũ (2026-12-01)
 

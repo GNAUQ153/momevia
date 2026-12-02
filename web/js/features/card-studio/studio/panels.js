@@ -1,6 +1,6 @@
 import { t } from '../../../core/i18n.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate, createCardDesign,
+import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, stickerById } from '../../../shared/card-studio/index.js';
 import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';

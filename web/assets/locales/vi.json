@@ -5940,6 +5940,8 @@
   "cardStudio.history.sticker": "Sửa sticker",
   "cardStudio.history.delete": "Xoá phần tử",
   "cardStudio.history.duplicate": "Nhân bản phần tử",
+  "cardStudio.history.cut": "Cắt phần tử",
+  "cardStudio.history.paste": "Dán phần tử",
   "cardStudio.history.order": "Đổi thứ tự lớp",
   "cardStudio.history.photo": "Thay ảnh",
   "cardStudio.history.background": "Sửa phông nền",

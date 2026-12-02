@@ -5952,6 +5952,8 @@
   "cardStudio.history.sticker": "Edit sticker",
   "cardStudio.history.delete": "Delete element",
   "cardStudio.history.duplicate": "Duplicate element",
+  "cardStudio.history.cut": "Cut element",
+  "cardStudio.history.paste": "Paste element",
   "cardStudio.history.order": "Change layer order",
   "cardStudio.history.photo": "Replace photo",
   "cardStudio.history.background": "Edit background",

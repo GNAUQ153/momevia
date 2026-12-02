@@ -207,11 +207,60 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Thiệp chính: chọn tên người nhận trên thiệp, nhập ở bảng trái, canvas cập nhật ngay.
     await tab('card').click();
+    // Chọn từ bảng lớp rồi dùng phím ngay, kể cả khi bảng thuộc tính vừa thay nút đang có focus.
+    const cardElements = studio.locator('.cs-editor .cs-el');
+    const selectedElement = studio.locator('.cs-editor .cs-el.is-selected');
+    const elementCount = await cardElements.count();
+    await panel.locator('.cs-layer__name').first().press('Enter');
+    const originalId = await selectedElement.getAttribute('data-element-id');
+    await page.keyboard.press('Control+d');
+    assert.equal(await cardElements.count(), elementCount + 1);
+    assert.notEqual(await selectedElement.getAttribute('data-element-id'), originalId);
+    const getLeft = () => selectedElement.evaluate(node => parseFloat(node.style.left));
+    const duplicateLeft = await getLeft();
+    await page.keyboard.press('Shift+ArrowRight');
+    assert.equal(await getLeft(), duplicateLeft + 10);
+    await page.keyboard.press('Delete');
+    assert.equal(await cardElements.count(), elementCount);
+
+    await panel.locator('.cs-layer__name').first().press('Enter');
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Escape');
+    assert.equal(await selectedElement.count(), 0);
+    await page.keyboard.press('Control+v');
+    assert.equal(await cardElements.count(), elementCount + 1);
+    await page.keyboard.press('Control+x');
+    assert.equal(await cardElements.count(), elementCount);
+    await page.keyboard.press('Control+v');
+    assert.equal(await cardElements.count(), elementCount + 1);
+    await page.keyboard.press('Delete');
+
     const recipientText = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Tên người nhận' });
     await recipientText.click();
-    await page.locator('.cs-panel textarea').fill('Minh Anh');
-    await page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Minh Anh' }).waitFor();
+    const recipientField = panel.locator('textarea');
+    const saveStatus = studio.locator('.editor-save-status');
+    const savedStatus = saveStatus.and(studio.locator('[data-tone="saved"]'));
+    const cardArea = studio.locator('.cs-canvas');
+    await savedStatus.waitFor();
+    const canvasTop = (await cardArea.boundingBox()).y;
+    await recipientField.fill('Minh Anh');
+    assert.equal(await saveStatus.getAttribute('data-tone'), 'pending');
+    assert.equal((await cardArea.boundingBox()).y, canvasTop);
+    await recipientField.press('Home');
+    await recipientField.press('Delete');
+    assert.equal(await recipientField.inputValue(), 'inh Anh');
+    assert.equal(await cardElements.count(), elementCount);
+    await recipientField.fill('Minh Anh');
+    await savedStatus.waitFor();
+    assert.equal((await cardArea.boundingBox()).y, canvasTop);
+    const editedRecipient = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Minh Anh' });
+    await editedRecipient.waitFor();
     assert(await page.locator('.editor-transform-controls .moveable-control').count() >= 8, 'Có tay cầm đổi cỡ và xoay');
+    await recipientField.press('Control+d');
+    assert.equal(await cardElements.count(), elementCount + 1);
+    await page.keyboard.press('Delete');
+    assert.equal(await cardElements.count(), elementCount);
+    await editedRecipient.click();
 
     // Lời nhắn và tên người gửi (bắt buộc khi xuất bản) cũng sửa ngay trên thiệp.
     for (const [placeholder, value] of [['Lời nhắn của bạn', 'Chúc bạn một tuổi mới rực rỡ.'], ['Tên người gửi', 'Khôi']]) {

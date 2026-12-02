@@ -1,6 +1,7 @@
 ## Unreleased — Ổn định trạng thái lưu trong Studio (2026-12-02)
 
 - Giữ thanh chỉnh sửa ổn định khi trạng thái lưu thay đổi và đưa thông tin bản nháp vào mô tả trạng thái.
+- Hỗ trợ phím tắt nhân bản, di chuyển, xóa, sao chép, cắt và dán thành phần trên thiệp chính.
 
 ## Unreleased — Hiển thị bộ thiết kế đã chọn (2026-12-02)
 

@@ -164,8 +164,9 @@ function validateElement(element, path, { stickerIds, assetIds }) {
     });
     optional(props, 'photoAssetIds', ids => {
       const field = `${at}.photoAssetIds`;
-      if (props.sticker !== 'instant-print' || !Array.isArray(ids) || ids.length > CARD_LIMITS.printPhotos || new Set(ids).size !== ids.length)
-        fail(field, 'chỉ máy ảnh nhận tối đa ba ảnh khác nhau.');
+      const limit = props.sticker === 'instant-print' ? CARD_LIMITS.printPhotos : stickerById(props.sticker)?.photoWindow ? 1 : 0;
+      if (!limit || !Array.isArray(ids) || ids.length > limit || new Set(ids).size !== ids.length)
+        fail(field, 'số lượng ảnh không hợp lệ cho sticker này.');
       for (const id of ids) if (!assetIds.has(id)) fail(field, 'ảnh chưa được khai báo trong assets.');
     });
   } else if (element.type === 'utility') {

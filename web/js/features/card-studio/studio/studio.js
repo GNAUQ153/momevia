@@ -1,7 +1,7 @@
 import { message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_LIMITS, cardPages, createCardDesign, elementId, pageCard } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, cardPages, createCardDesign, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { CardExperience } from '../render/experience.js';
 import { html } from '../render/paint.js';
@@ -169,7 +169,11 @@ export class CardStudio {
       if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
     };
     const pendingItems = new Map();
-    const photoCollection = (design, target, id) => (target === 'card' ? find(design, id) : design.envelope.stickers.find(item => item.id === id));
+    const photoCollection = (design, target, id) => {
+      const item = target === 'card' ? find(design, id) : design.envelope.stickers.find(candidate => candidate.id === id);
+      if (!item) return null;
+      return item.props.kind === 'album' || item.props.sticker === 'instant-print' || stickerById(item.props.sticker)?.photoWindow ? item : null;
+    };
     function declareImages(document, ids) {
       for (const assetId of ids) {
         if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ kind: 'image', assetId });
@@ -248,6 +252,8 @@ export class CardStudio {
       canUploadVideo: Boolean(this.#host.uploadVideo),
       async uploadPrints(target, id, files) {
         if (!files.length) return;
+        const sticker = photoCollection(studio.#document().cardStudio, target, id);
+        if (!sticker || (stickerById(sticker.props.sticker)?.photoWindow && files.length !== 1)) return;
         if (files.length > CARD_LIMITS.printPhotos) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
         const key = `prints:${target}:${id}`;
         const token = Symbol();

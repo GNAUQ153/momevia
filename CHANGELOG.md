@@ -1,3 +1,8 @@
+## Unreleased — Sticker Giáng sinh trong Card Studio (2026-12-03)
+
+- Thêm 44 sticker vào cả hai bộ lọc Giáng sinh và Vintage. Chồng thư Bắc Cực, xe chở thông, chuông đôi buộc nơ và các cụm trang trí giữ nguyên bố cục trong ảnh gốc.
+- Dây cờ Merry Christmas và áp phích Santa Claus hiển thị đúng chiều đọc khi chèn. Khung oval giữ nguyên bức tranh xe trượt tuyết.
+
 ## Unreleased — Sticker cổ điển trong Card Studio (2026-12-03)
 
 - Thư viện Vintage bổ sung 36 sticker từ bốn ảnh gốc. Các cụm như chồng thư buộc nơ, đôi thiên nga và bình hoa hồng có thể di chuyển nguyên cụm trên thiệp hoặc phong thư.

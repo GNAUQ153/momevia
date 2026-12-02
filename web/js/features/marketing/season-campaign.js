@@ -2,14 +2,14 @@ import { attr, message, setText, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { vietnamDay } from '../catalog/seasonal.js';
 import {
-  adventDay, christmasCountdown, seasonCampaign, seasonCatalogUrl, seasonDateEvent,
+  activeSeason, adventDay, christmasCountdown, seasonCampaign, seasonCatalogUrl, seasonDateEvent,
   watchSeasonMotion,
 } from './season-theme.js';
 
 export { seasonCampaign };
 
 export function renderSeasonBanner(date = new Date()) {
-  const season = seasonCampaign(date);
+  const season = activeSeason(date);
   return `<div class="moments-season">
     <div class="festival-banner-copy">
       <a href="${seasonCatalogUrl(season)}" data-link data-season-link class="moments-season__link">${icon('sparkles', 18)}<span data-season-title>${text('moments.season.' + season)}</span></a>
@@ -73,8 +73,11 @@ export function mountSeasonCampaign(root, { signal } = {}) {
 
   function syncDate() {
     const now = new Date();
-    const campaign = seasonCampaign(now);
+    const campaign = activeSeason(now, view);
     hero.dataset.season = campaign;
+    // Nội dung theo mùa (tiêu đề hero, dải chữ chạy) đổi cùng lúc với giao diện.
+    for (const node of root.querySelectorAll('[data-season-copy]'))
+      setText(node, message(`home.horizon.${campaign}.${node.dataset.seasonCopy}`));
     link.href = seasonCatalogUrl(campaign);
     setText(title, message('moments.season.' + campaign));
     const christmas = campaign === 'christmas';

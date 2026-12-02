@@ -28,6 +28,7 @@ import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
+import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
@@ -229,6 +230,7 @@ function mountHome() {
   }, { signal });
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
   const disposeSeason = mountSeasonCampaign(main, { signal });
+  const disposeHorizon = mountHorizon(main, { signal });
   // Landing mới luôn hiển thị sẵn nội dung; animation xây trang cũ chỉ dùng cho bố cục cũ.
   const construction = main.querySelector('.moments-hero')
     ? { refresh() {}, dispose() {} }
@@ -265,6 +267,7 @@ function mountHome() {
     lifetime.abort();
     disposeMarketingMotion();
     disposeSeason();
+    disposeHorizon();
     construction.dispose();
     disposeChoices();
     removeLocaleListener();

@@ -29,7 +29,8 @@ const page = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf
 test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML native', () => {
   const html = render();
   assert.match(html, /href="\/explore"/);
-  assert.match(html, /href="\/pricing"/);
+  // Bảng giá đã gỡ: trang chủ không còn dẫn tới /pricing.
+  assert.doesNotMatch(html, /href="\/pricing"/);
   assert.match(html, /id="how-it-works"/);
   assert.match(html, /aria-labelledby="mkt-experience-title"/);
   assert.match(html, /mở quà bằng đường link hợp lệ mà không cần tài khoản/);

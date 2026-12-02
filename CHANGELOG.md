@@ -1,3 +1,17 @@
+## Unreleased — Giao diện Horizon theo mùa (2026-12-02)
+
+- Các trang công khai và trang tài khoản (trừ Card Studio) dùng lớp giao diện mới `web/css/horizon.css`: tiêu đề Fraunces, tem và dấu bưu điện vintage, nền giấy kem, header và footer có đường chân trời. Màu nhấn, nút và họa tiết đổi theo dịp.
+- Thêm các mùa Ngày phụ nữ (8/3, 20/10), Trung thu (theo âm lịch), Nhà giáo 20/11 và Tết 2028–2029, bên cạnh Giáng sinh, Năm mới, Tết và Valentine.
+- Trang chủ có:
+  - hero bầu trời theo mùa với nội dung riêng cho từng dịp;
+  - dải chữ chạy có nút tạm dừng;
+  - **Lịch của những lá thư**: 8 dịp, đếm ngày còn lại, cuộn ngang khi kéo trang trên desktop và vuốt ngang trên di động.
+- Các khối phía dưới trang chủ cũng theo mùa: Trải nghiệm Momevia (sân khấu trời đêm có dãy đồi, bước đang chọn có gáy màu), Viết thử thiệp (bàn viết giấy kem), lịch Advent dạng vé giấy và Hỏi đáp dạng thẻ đánh số. Các biến màu cũ (`--purple`, `--cream`, `--line`…) nay đổi theo mùa.
+- Sửa tiêu đề khối bộ thiết kế thành "Ba bộ phong thư, muôn cách mở đầu." cho đúng số bộ hiện có; thêm nhãn mở đầu cho khối Viết thử và Hỏi đáp.
+- Nội dung có đủ tiếng Việt và tiếng Anh.
+- Gỡ liên kết "Xem bảng giá" còn sót ở phần Hỏi đáp trên trang chủ.
+- Xem trước từng mùa trên máy phát triển bằng `?seasonPreview=<mùa>`. Chi tiết trong `docs/HORIZON_SEASONAL_UI.md`.
+
 ## Unreleased — Ổn định trạng thái lưu trong Studio (2026-12-02)
 
 - Giữ thanh chỉnh sửa ổn định khi trạng thái lưu thay đổi và đưa thông tin bản nháp vào mô tả trạng thái.

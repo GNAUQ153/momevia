@@ -3,17 +3,22 @@ import { cardPresetUrl, designSetsGrid } from './design-sets.js';
 import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
 import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
+import { activeSeason } from '../features/marketing/season-theme.js';
+import { renderHorizonSky, renderHorizonTicker, renderHorizonYear, seasonCopy } from '../features/marketing/horizon.js';
 
 export function createHomeViews({ state, buttonLink }) {
-  function hero() {
-    return `<section class="hero hero--split mkt-hero open-me-hero moments-hero" data-enter><div class="container wrap">
+  // Hero "Horizon": bầu trời và nội dung đổi theo dịp; giữ nguyên các hook của thiệp mẫu và lịch Advent.
+  function hero(season) {
+    return `<section class="hero hero--split mkt-hero open-me-hero moments-hero hz-hero" data-season="${season}" data-enter>
+      ${renderHorizonSky()}
+      <div class="container wrap">
       ${renderSeasonBanner()}
       <div class="hero-text mkt-hero__layout">
       <div class="mkt-hero__intro">
         <span class="open-me-intro-sheen" aria-hidden="true"></span>
-        <span class="mkt-hero__eyebrow">${icon("sparkles", 17)} ${text("home.openMe.eyebrow")}</span>
-        <h1>${text("home.openMe.title")}<br><em>${text("home.openMe.emphasis")}</em></h1>
-        <p class="hero__lead">${text("home.openMe.description")}</p>
+        <span class="mkt-hero__eyebrow">${icon("sparkles", 17)} ${seasonCopy(season, 'kicker')}</span>
+        <h1>${seasonCopy(season, 'title')}<br>${seasonCopy(season, 'emphasis', 'em')}</h1>
+        ${seasonCopy(season, 'lead', 'p', 'hero__lead')}
         <div class="mkt-actions">
           <button type="button" class="btn mkt-primary" data-home-create aria-haspopup="dialog">${text("home.openMe.create")}</button>
           ${buttonLink("/explore", text("home.openMe.browse"), "mkt-secondary")}
@@ -26,6 +31,7 @@ export function createHomeViews({ state, buttonLink }) {
       </div>
       <div class="mkt-hero__artwork open-me-hero__showcase">
         <div class="home-hero-card" data-hero-card></div>
+        <span class="hz-postmark" aria-hidden="true">${seasonCopy(season, 'stamp')}</span>
         ${renderChristmasTree()}
       </div>
       </div>
@@ -48,6 +54,7 @@ export function createHomeViews({ state, buttonLink }) {
       <div class="container wrap">
         <div class="mkt-how__body">
           <div class="mkt-how__intro">
+            <span class="hz-kicker">${text('home.steps.kicker')}</span>
             <h2 id="mkt-experience-title" class="mo-lt__type">${text('home.steps.heading')}</h2>
             <p>${text('home.steps.intro')}</p>
           </div>
@@ -149,6 +156,7 @@ export function createHomeViews({ state, buttonLink }) {
   function faq() {
     return `<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">
       <div class="container wrap">
+      <span class="hz-kicker">${text("home.faq.badge")}</span>
       <h2 id="mkt-faq-title">${text("home.faq.title")}</h2>
       <div class="mkt-faq__items">${["design", "account", "free", "payment"].map(key => `<details class="mkt-faq__item">
         <summary>${text(`home.faq.${key}.question`)} ${icon("chevron-down", 20)}</summary>
@@ -156,18 +164,20 @@ export function createHomeViews({ state, buttonLink }) {
       </details>`).join("")}</div>
       <div class="mkt-faq__callout">
         ${buttonLink("/explore", text("home.hero.cta"), "mkt-primary")}
-        ${buttonLink("/pricing", text("home.faq.pricing"), "mkt-secondary", false)}
       </div>
     </div></section>`;
   }
 
-  function home({ catalogStatus = "ready" } = {}) {
-    return `${hero()}
+  function home() {
+    const season = activeSeason();
+    return `${hero(season)}
+      ${renderHorizonTicker(season)}
       <section class="mkt-section mkt-featured" aria-labelledby="mkt-featured-title" data-mkt-reveal><div class="container wrap">
         <div class="mkt-featured__heading"><h2 id="mkt-featured-title">${text("home.featured.title")}</h2>
         ${buttonLink("/explore", text("home.featured.all"), "mkt-secondary")}</div>
         <div id="home-featured-gifts">${designSetsGrid()}</div>
       </div></section>
+      ${renderHorizonYear()}
       ${journey()}
       ${steps()}
       ${faq()}`;

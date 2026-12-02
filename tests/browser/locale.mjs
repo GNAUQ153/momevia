@@ -85,7 +85,9 @@ export async function runLocaleBrowser(base) {
     assert.deepEqual(headerSizes, {
       row: 72, gap: '24px', nav: '15px', active: '600', other: '500', button: '14px', locale: '14px',
     });
-    assert.equal((await homeHeading.innerText()).replace(/\s+/g, ' ').trim(), `${en['home.openMe.title']} ${en['home.openMe.emphasis']}`);
+    // Tiêu đề hero đổi theo mùa (Horizon); so với đúng bộ chữ của mùa đang hiển thị.
+    const season = await page.locator('.mkt-hero').getAttribute('data-season');
+    assert.equal((await homeHeading.innerText()).replace(/\s+/g, ' ').trim(), `${en[`home.horizon.${season}.title`]} ${en[`home.horizon.${season}.emphasis`]}`);
     await capture(page, 'locale-home-en-desktop.png');
     // Khám phá giờ là trang bộ thiết kế của Card Studio, dịch theo ngôn ngữ đang chọn.
     await page.goto(base + '/explore');

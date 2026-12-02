@@ -1,13 +1,50 @@
 import { vietnamDay } from '../catalog/seasonal.js';
 
 export const seasonDateEvent = 'momevia-season-date';
+
+// Ngày dương lịch của các dịp âm lịch, tra sẵn theo từng năm (giờ Việt Nam).
+const lunarDays = {
+  tet: ['2027-02-06', '2028-01-26', '2029-02-13'],
+  midAutumn: ['2026-09-25', '2027-09-15', '2028-10-03', '2029-09-22'],
+};
+
+// Thứ tự là độ ưu tiên: dịp ngắn đứng trước để thắng mùa dài khi hai cửa sổ chồng nhau.
 const campaigns = [
   { id: 'valentine', from: '02-12', to: '02-15' },
+  { id: 'womensDay', from: '03-03', to: '03-08' },
+  { id: 'womensDay', from: '10-15', to: '10-20' },
+  { id: 'teachersDay', from: '11-14', to: '11-20' },
   { id: 'christmas', from: '11-10', to: '12-26' },
   { id: 'newYear', from: '12-27', to: '01-07' },
   // Giai đoạn truyền thông Tết thay đổi theo năm âm lịch.
   { id: 'tet', from: '2027-01-15', to: '2027-02-22' },
+  { id: 'tet', from: '2028-01-08', to: '2028-02-10' },
+  { id: 'tet', from: '2029-01-24', to: '2029-02-24' },
+  // Trung thu: mười hai ngày trước rằm tháng Tám đến hết ngày sau rằm.
+  ...lunarDays.midAutumn.map(day => ({ id: 'midAutumn', from: shiftDay(day, -12), to: shiftDay(day, 1) })),
 ];
+
+export const seasons = Object.freeze(['everyday', 'christmas', 'newYear', 'tet', 'valentine', 'womensDay', 'midAutumn', 'teachersDay']);
+
+// Lịch dịp trong năm trên trang chủ; mỗi dịp gợi ý một bộ thiết kế của Card Studio.
+export const occasions = Object.freeze([
+  { id: 'tet', set: 'cherry-post', dates: lunarDays.tet },
+  { id: 'valentine', set: 'cherry-post', day: '02-14' },
+  { id: 'womensDay', set: 'y2k-starlight', day: '03-08' },
+  { id: 'midAutumn', set: 'y2k-starlight', dates: lunarDays.midAutumn },
+  { id: 'vietnameseWomensDay', set: 'y2k-starlight', day: '10-20' },
+  { id: 'teachersDay', set: 'cherry-post', day: '11-20' },
+  { id: 'christmas', set: 'cherry-post', day: '12-25' },
+  { id: 'newYear', set: 'editorial-noir', day: '01-01' },
+]);
+
+function shiftDay(day, offset) {
+  return new Date(Date.parse(day + 'T00:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
+}
+
+function dayDistance(from, to) {
+  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+}
 
 export function seasonCampaign(date = new Date()) {
   const day = vietnamDay(date);
@@ -16,6 +53,30 @@ export function seasonCampaign(date = new Date()) {
     if (from <= to ? value >= from && value <= to : value >= from || value <= to) return id;
   }
   return 'everyday';
+}
+
+/**
+ * Mùa đang hiển thị. Trên máy phát triển có thể xem trước từng mùa bằng ?seasonPreview=tet;
+ * bản production luôn theo lịch thật để người dùng không bị lệch mùa.
+ */
+export function activeSeason(date = new Date(), view = globalThis) {
+  const location = view?.location;
+  if (location && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const preview = new URLSearchParams(location.search).get('seasonPreview');
+    if (seasons.includes(preview)) return preview;
+  }
+  return seasonCampaign(date);
+}
+
+/** Các dịp sắp tới (kể cả hôm nay), sắp theo số ngày còn lại. */
+export function upcomingOccasions(date = new Date()) {
+  const today = vietnamDay(date);
+  const year = Number(today.slice(0, 4));
+  return occasions.map(occasion => {
+    const candidates = occasion.dates ?? [year, year + 1].map(value => `${value}-${occasion.day}`);
+    const next = candidates.find(day => day >= today);
+    return next ? { ...occasion, date: next, days: dayDistance(today, next) } : null;
+  }).filter(Boolean).sort((first, second) => first.days - second.days);
 }
 
 // Kho mẫu theo dịp đã gỡ: mọi chiến dịch mùa lễ dẫn tới trang bộ thiết kế của Card Studio.
@@ -59,7 +120,7 @@ export function mountSeasonTheme(doc) {
     const next = vietnamDay(now);
     if (day !== next) {
       day = next;
-      root.dataset.festival = seasonCampaign(now);
+      root.dataset.festival = activeSeason(now, view);
       view.dispatchEvent(new view.Event(seasonDateEvent));
     }
   }

@@ -22,5 +22,8 @@ web/js/vendor/LOTTIE_LICENSE.txt -text
 web/assets/studio-objects/* -text
 web/assets/studio-objects/noto-ribbon.svg whitespace=-blank-at-eol
 
-# Keep source stationery artwork byte-exact for manifest SHA-256 validation.
+# Bộ đồ họa thư tay: giữ nguyên byte để khớp SHA-256 trong manifest (npm run stationery:check).
+web/assets/stationery-kit/** -text whitespace=-blank-at-eol
+
+# Keep original PR #42 artwork byte-exact for the archived manifest.
 web/assets/envelope-studio/original-seven/**/*.svg -text

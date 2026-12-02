@@ -1,5 +1,3 @@
-import { compactInvitationDate } from './invitation.js';
-import { STATIONERY_ENVELOPE, stationeryEnvelopeSvg } from './stationery-envelope.js';
 import {tactilePaper} from './tactile-paper.js';
 import { stationeryCoverSvg, supportsStationery } from './popup-stationery.js';
 import {tactileInteractionSvg} from './tactile-cover.js';
@@ -105,22 +103,18 @@ function wrap(text, width, size, font, embeddedSerif = false) {
   });
 }
 
-function photoSvg(photo, media, w, h, id, sourceMask) {
+function photoSvg(photo, media, w, h, id) {
   const url = media?.url || media;
   let inner;
-  if (typeof url === 'string' && /^data:image\/(?:webp|png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(url)) {
+  if (typeof url === 'string' && /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(url)) {
     if (media?.width && media?.height) {
-      const scale = (photo.fit === 'contain' ? Math.min : Math.max)(w / media.width, h / media.height) * (photo.photoZoom || 1);
+      const scale = (photo.fit === 'contain' ? Math.min : Math.max)(w / media.width, h / media.height);
       const width = media.width * scale, height = media.height * scale;
       const x = (w - width) * (photo.focalPoint?.x ?? .5), y = (h - height) * (photo.focalPoint?.y ?? .5);
       inner = `<image x="${x}" y="${y}" width="${width}" height="${height}" href="${url}"/>`;
     } else inner = `<image width="${w}" height="${h}" href="${url}" preserveAspectRatio="xMidYMid ${photo.fit === 'contain' ? 'meet' : 'slice'}"/>`;
   } else if (photo.optional) inner = `<svg width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0H100V100H0Z" fill="#EBDEF4"/><circle cx="71" cy="29" r="11" fill="#FFF2C9"/><path d="M0 82 28 43 54 72 67 55 100 87V100H0Z" fill="#AD94BF"/><path d="M0 92 23 75 46 87 77 73 100 86V100H0Z" fill="#7F698F"/></svg>`;
   if (!inner) return '';
-  if (sourceMask?.url) {
-    return '<mask id="photo-' + id + '" mask-type="alpha"><image href="' + escape(sourceMask.url) +
-      '" width="' + w + '" height="' + h + '" preserveAspectRatio="none"/></mask><g mask="url(#photo-' + id + ')">' + inner + '</g>';
-  }
   if (photo.mask || photo.optional || media?.width) {
     const clip = photo.mask ? `<path d="${escape(photo.maskPath || masks[photo.mask])}" transform="scale(${w/100} ${h/100})"/>` : `<rect width="${w}" height="${h}" rx="${photo.radius || 0}"/>`;
     return `<clipPath id="photo-${id}">${clip}</clipPath><g clip-path="url(#photo-${id})">${inner}</g>`;
@@ -222,16 +216,12 @@ export function previewSvg(document, sceneId = document.entrySceneId, images = n
       : `<rect width="${w}" height="${h}" rx="${p.radius || 0}" fill="${p.color}" stroke="${p.strokeColor}" stroke-width="${p.strokeWidth || 0}"/>`;
     else if (node.type === 'line') body = `<path d="M0 1H${w}" stroke="${p.color}" stroke-width="${p.strokeWidth || 1}"/>`;
     else if (node.type === 'text') {
-      const copy = resolveText ? resolveText(node, document) : p.textBinding ? document.bindings[p.textBinding].value : p.text;
-      const text = p.compactDate ? compactInvitationDate(copy) : copy;
+      const text = resolveText ? resolveText(node, document) : p.textBinding ? document.bindings[p.textBinding].value : p.text;
       const lines = wrap(text, w, p.fontSize, p.fontToken,Boolean(serifWoff2)), anchor = p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start';
       const tx = anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0;
       const family = canvasFonts ? ({ serif: 'Lora', heading: 'Plus Jakarta Sans', body: 'Inter' }[p.fontToken] || 'Inter') : p.fontToken === 'serif' ? 'Georgia,serif' : 'Arial,sans-serif';
       body = `<text x="${tx}" y="${p.fontSize}" fill="${p.color}" font-family="${family}" font-size="${p.fontSize}" ${p.fontStyle ? `font-style="${p.fontStyle}" ` : ''}font-weight="${p.fontWeight || (node.accessibility.role === 'heading' ? '700' : '400')}" text-anchor="${anchor}">${lines.map((line, i) => `<tspan x="${tx}" dy="${i ? p.fontSize * (p.lineHeight || 1.4) : 0}">${p.dropCap && !i ? `<tspan font-size="${p.fontSize*1.65}">${escape(line[0] || '')}</tspan>${escape(line.slice(1))}` : escape(line)}</tspan>`).join('')}</text>`;
     } else if (node.type === 'sticker') body = `<text x="${w / 2}" y="${h * .77}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${Math.min(w, h) * .8}" fill="${p.color}">${escape(STICKERS[p.stickerId])}</text>`;
-    else if (node.type === 'envelope' && p.preset === STATIONERY_ENVELOPE) body = stationeryEnvelopeSvg(p, id, {
-      width: w, height: h, linerUrl: images.get(p.stationeryLinerSource)?.url, sealUrl: images.get(p.stationerySealSource)?.url,
-    });
     else if (['button', 'envelope', 'gift-box', 'sound-button'].includes(node.type)) {
       const envelope = node.type === 'envelope', box = node.type === 'gift-box', photoCaption=envelope&&p.preset==='photo-caption-v3';
       body = `<rect y="${photoCaption?h-60:0}" width="${w}" height="${photoCaption?60:h}" rx="${envelope ? 12 : node.type==='button'?p.radius??12:16}" fill="${p.color}"/>`;
@@ -248,10 +238,10 @@ export function previewSvg(document, sceneId = document.entrySceneId, images = n
       if (node.type==='button'&&p.variant==='text')body=`<text x="${w/2}" y="${h/2+6}" text-anchor="middle" fill="${p.color}" font-family="Arial,sans-serif" font-size="16">${escape(p.label)}</text>`;
     } else if (node.type === 'image') {
       const photoHeight = p.caption ? Math.max(1, h - 32) : h;
-      const media = images.get(p.assetId) || images.get(p.sourceArtwork);
+      const media=images.get(p.assetId);
       body = flow.surfaces.has(id)&&media?.width&&media?.height&&/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(media.url)
         ? paperSlices(media.width,media.height,w,photoHeight).map(s=>`<svg x="${s.x}" y="${s.y}" width="${s.width}" height="${s.height}" viewBox="${s.sx} ${s.sy} ${s.sw} ${s.sh}" preserveAspectRatio="none"><image href="${escape(media.url)}" width="${media.width}" height="${media.height}"/></svg>`).join('')
-        : photoSvg(p, media, w, photoHeight, node.id, images.get(p.sourceMask));
+        : photoSvg(p, media, w, photoHeight, node.id);
       if (p.caption) body += `<rect y="${photoHeight}" width="${w}" height="32" fill="#FFF7EE"/><text x="6" y="${photoHeight+16}" font-family="Arial,sans-serif" font-size="14" fill="#32243B">${wrap(p.caption,w-12,14,'body').slice(0,2).map((line,i)=>`<tspan x="6" dy="${i*14}">${escape(line)}</tspan>`).join('')}</text>`;
     } else if (node.type === 'interaction') body = interactionSvg(node, images, document.invitation);
     else if (node.type === 'reply') body = `<rect width="${w}" height="${h}" rx="20" fill="#FFFFFF"/><text x="18" y="35" fill="#32243B" font-size="20" font-family="Arial,sans-serif">${escape(p.title)}</text><rect x="18" y="70" width="${w - 36}" height="42" rx="8" fill="#F7F4FA"/><rect x="18" y="130" width="${w - 36}" height="88" rx="8" fill="#F7F4FA"/>`;

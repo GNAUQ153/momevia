@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createToast } from '../../web/js/ui/feedback.js';
 import { focusDialog, trapDialogTab } from '../../web/js/ui/dialog-focus.js';
-import { createComponents } from '../../web/js/ui/components.js';
 import { message } from '../../web/js/core/i18n.js';
 
 const read = name => fs.readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
@@ -92,22 +91,9 @@ test('Modal phục hồi focus bên ngoài và có fallback khi không có đi�
   assert.equal(doc.activeElement, dialog);
 });
 
-test('Card giữ nguyên giá từ i18n, chỉ thêm phân loại CSS cho giá miễn phí', () => {
-  const { templateCard } = createComponents({ state: { favorites: new Set() } });
-  const base = { id: 'creator-fixture', title: 'Mẫu <b>test</b>', creator: 'Creator', subtitle: 'Description', style: 'classic', scenes: 1, cardType: 'greeting' };
-  const free = templateCard({ ...base, price: 0 });
-  const paid = templateCard({ ...base, price: 29000 });
-  assert.match(free, /class="template-card__price template-card__price--free"/);
-  assert.match(free, /Miễn phí/);
-  assert.match(paid, /class="template-card__price"/);
-  assert.doesNotMatch(paid, /template-card__price--free/);
-  assert.match(free, /Mẫu &lt;b&gt;test&lt;\/b&gt;/);
-});
-
-test('Feedback và card dùng token, modal không ghi đè Auth và giữ live region', () => {
+test('Feedback dùng token, modal không ghi đè Auth và giữ live region', () => {
   const css = read('web/css/open-me-system.css');
   const html = read('web/index.html');
-  assert.match(css, /\.catalog-compact \.template-card__price--free \{[^}]*background: var\(--color-success-soft\)/);
   assert.match(css, /#modal-root \.dialog:not\(:has\(\.auth-modal\)\) \{[^}]*overflow-y: auto/);
   assert.match(css, /\.toast-host \.toast--error \{[^}]*color: var\(--color-error\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.toast-host \.toast \{\s*animation: none/);

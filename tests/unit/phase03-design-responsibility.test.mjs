@@ -5,23 +5,20 @@ import { DesignsService, hash, designView, designSummary, giftSummary, publicGif
 import { hash as documentHash } from '../../src/modules/designs/document-hash.mjs';
 import * as views from '../../src/modules/designs/design-views.mjs';
 import { createDocument, createElement } from '../../web/js/shared/canvas/index.js';
-import { createOpenMeTemplate } from '../../web/js/shared/canvas/open-me-templates.js';
 
 const user = { sub: randomUUID(), role: 'sender' };
-function design({ price = 59000 } = {}) {
+function design() {
   const document = createDocument({ presetId: 'envelope-basic' });
   for (const binding of Object.values(document.bindings)) binding.value = 'QA';
-  return { id: randomUUID(), ownerId: user.sub, title: 'QA', source: { kind: 'template', templateId: 'qa-template' },
-    provenance: { adapter: 'legacy-v1' }, policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1,
-    document, documentHash: hash(document), templatePrice: price };
+  return { id: randomUUID(), ownerId: user.sub, title: 'QA', source: { kind: 'blank' },
+    provenance: { adapter: 'blank' }, policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1,
+    document, documentHash: hash(document) };
 }
 function service(record, extra = {}) {
   return new DesignsService({ repository: { get: async () => record },
-    catalog: { getTemplate: async () => ({ id: record.source.templateId, title: 'QA', price: record.templatePrice, status: 'published' }) },
-    checkout: { hasLicense: async () => true }, config: { giftTtlDays: 365 },
+    config: { giftTtlDays: 365 },
     profile: { supported: true, mode: 'mysql', checkoutMode: 'mysql' }, flags: { edit: true, publish: true }, ...extra });
 }
-const request = record => ({ designId: record.id, expectedRevision: record.revision, expectedDocumentHash: record.documentHash, idempotencyKey: randomUUID() });
 
 test('giữ nguyên các export cũ và fingerprint canonical', () => {
   assert.equal(hash, documentHash);
@@ -44,25 +41,6 @@ test('projection không sửa bản ghi và không xuất metadata riêng tư c�
   assert.deepEqual(gift, before);
 });
 
-test('existing invitation drafts keep editable event slots across projection and save policy', () => {
-  for (const templateId of ['club-22-invitation', 'cozy-christmas-invitation']) {
-    const record = design();
-    record.source.templateId = templateId;
-    record.document = createOpenMeTemplate(templateId);
-    const before = structuredClone(record);
-    const view = designView(record);
-    assert.deepEqual(view.invitationSlotIds, {
-      dateElementId: record.document.invitation.dateElementId,
-      venueElementId: record.document.invitation.venueElementId,
-    });
-    const editor = service(record);
-    assert.doesNotThrow(() => editor.enforcePolicy(record, view.document));
-    view.document.invitation.venueElementId = 'unapproved-slot';
-    assert.throws(() => editor.enforcePolicy(record, view.document), { code: 'INVITATION_SOURCE_UNSUPPORTED' });
-    assert.deepEqual(record, before);
-  }
-});
-
 test('khóa chỉnh sửa được kiểm tra trên revision trong callback repository.save', async () => {
   const record = design();
   const element = record.document.elements[0];
@@ -81,29 +59,8 @@ test('khóa chỉnh sửa được kiểm tra trên revision trong callback repo
   assert.equal(checked, true);
 });
 
-test('preflight và publish dùng quyền tại transaction, không dùng kết quả preflight cũ', async () => {
-  const record = design();
-  let calls = 0;
-  const publication = { publish: async (owner, input, fingerprint, build) => {
-    assert.equal(owner, user.sub); assert.equal(fingerprint, hash(input));
-    await build({ design: record, getTemplate: async () => ({ id: record.source.templateId, price: 59000, status: 'published' }),
-      hasLicense: async (ownerId, templateId) => { calls++; assert.equal(ownerId, user.sub); assert.equal(templateId, record.source.templateId); return false; } });
-    assert.fail('Không được xuất bản khi quyền đã mất');
-  } };
-  const s = service(record, { publication });
-  assert.equal((await s.check(record)).canPublish, true);
-  await assert.rejects(s.publish(user, request(record)), { code: 'PUBLISH_BLOCKED', status: 402 });
-  assert.equal(calls, 1);
-});
-
-test('preflight giữ lỗi fail-closed khi provider quyền không khả dụng', async () => {
-  const record = design();
-  await assert.rejects(service(record).check(record, { hasLicense: async () => { throw Object.assign(new Error('offline'), { code: 'QA_OFFLINE' }); } }),
-    error => error.status === 503 && error.code === 'AUTHORIZATION_UNAVAILABLE' && error.authorization.reasonCodes[0] === 'QA_OFFLINE');
-});
-
 test('preflight kiểm tra tài sản từ callback được truyền và chặn tài sản khác chủ', async () => {
-  const record = design({ price: 0 });
+  const record = design();
   const assetId = randomUUID();
   const photo = createElement('image', { id: 'qa-photo', props: { assetId } });
   record.document.assets.push({ kind: 'image', assetId });

@@ -65,13 +65,9 @@ test('Admin Refund panel exposes a localized, accessible load status', () => {
   assert.match(html, /id="admin-refund-filter"/); // placeholder below uses the actual select ID
 });
 
-test('Payment reconciliation notice and photo preview are bound to the active locale', () => {
-  const payment = fs.readFileSync(new URL('../../web/js/app/payment-actions.js', import.meta.url), 'utf8');
-  assert.deepEqual(checkAppShellCopy(payment), []);
-  assert.match(payment, /toast\(message\('payment\.status\.manualReview'\)\)/);
-  assert.match(source, /setAttr\(img, 'alt', message\('gift\.builder\.photoPreview'\)\)/);
+test('Refund queue notices are bound to the active locale', () => {
   assert.deepEqual(checkAppShellCopy(source), []);
-  for (const key of ['payment.status.manualReview', 'gift.builder.photoPreview', 'refund.queue.loading', 'refund.queue.loadFailed']) {
+  for (const key of ['refund.queue.loading', 'refund.queue.loadFailed']) {
     assert.equal(typeof en[key], 'string');
     assert.equal(typeof vi[key], 'string');
     assert.notEqual(en[key], vi[key]);

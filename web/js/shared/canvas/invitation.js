@@ -17,11 +17,6 @@ export function invitationDateText(eventAt, timeZone) {
   return `${localEventTime(eventAt, timeZone).replace('T', ' ')} (${timeZone})`;
 }
 
-export function compactInvitationDate(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}) \([^)]+\)$/.exec(value);
-  return match ? match[3] + '/' + match[2] + '/' + match[1] + ' · ' + match[4] : value;
-}
-
 export function invitationVenue(slot) {
   const value = slot.props.text.trim();
   return venuePrompts.has(value) ? '' : value;
@@ -36,19 +31,7 @@ export function editInvitation(doc, field, value, fallback) {
   const slots = invitationSlots(doc, fallback);
   if (!slots) throw new Error('INVITATION_SLOT_REQUIRED');
   if (field === 'enabled') {
-    if (!doc.invitation) {
-      const previous = fallback?.optionalDetails === true
-        ? /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) \(([A-Za-z][\w+/-]*)\)$/.exec(slots.date.props.text) : null;
-      let eventAt = null, timeZone = INVITATION_ZONE;
-      if (previous) {
-        try {
-          eventAt = eventTimeFromLocal(previous[1] + 'T' + previous[2], previous[3]);
-          timeZone = previous[3];
-        } catch { /* A handwritten date remains editable after switching modes. */ }
-      }
-      doc.invitation = { dateElementId: slots.date.id, venueElementId: slots.venue.id, eventAt, timeZone,
-        ...(fallback?.optionalDetails === true ? { optionalDetails: true } : {}) };
-    }
+    doc.invitation ??= { dateElementId: slots.date.id, venueElementId: slots.venue.id, eventAt: null, timeZone: INVITATION_ZONE };
     return;
   }
   const event = doc.invitation;
@@ -78,9 +61,7 @@ export function invitationIssue(doc, publishing = false) {
   if (!Object.hasOwn(doc, 'invitation')) return null;
   const event = doc.invitation;
   if (!event || typeof event !== 'object' || Array.isArray(event) ||
-      keys.some(key => !Object.hasOwn(event, key)) ||
-      Object.keys(event).some(key => !keys.includes(key) && key !== 'optionalDetails') ||
-      (Object.hasOwn(event, 'optionalDetails') && event.optionalDetails !== true)) return 'structure';
+      Object.keys(event).length !== keys.length || keys.some(key => !Object.hasOwn(event, key))) return 'structure';
   if (typeof event.dateElementId !== 'string' || typeof event.venueElementId !== 'string') return 'structure';
   const slots = invitationSlots(doc);
   if (!slots) return 'slots';
@@ -92,11 +73,6 @@ export function invitationIssue(doc, publishing = false) {
     if (!Number.isFinite(date.getTime()) || date.toISOString() !== event.eventAt) return 'date';
   }
   if (!publishing) return null;
-  if (event.optionalDetails) {
-    if (event.eventAt && slots.date.props.text !== invitationDateText(event.eventAt, event.timeZone)) return 'dateMismatch';
-    if (invitationVenue(slots.venue).length > INVITATION_VENUE_LIMIT) return 'venue';
-    return null;
-  }
   if (!event.eventAt) return 'date';
   if ([slots.date, slots.venue].some(e => e.visible === false || e.opacity === 0)) return 'slots';
   if (slots.date.props.text !== invitationDateText(event.eventAt, event.timeZone)) return 'dateMismatch';
@@ -105,14 +81,10 @@ export function invitationIssue(doc, publishing = false) {
   return null;
 }
 
-export function publicInvitation(doc, { allowPartial = false } = {}) {
+export function publicInvitation(doc) {
   if (!doc?.invitation || invitationIssue(doc, true)) return undefined;
   const { eventAt, timeZone } = doc.invitation;
-  const slots = invitationSlots(doc);
-  const venue = slots.venue.visible === false || slots.venue.opacity === 0 ? '' : invitationVenue(slots.venue);
-  const date = slots.date.visible === false || slots.date.opacity === 0 ? null : eventAt;
-  if (!allowPartial && (!date || !venue)) return undefined;
-  return { eventAt: date, timeZone, venue };
+  return { eventAt, timeZone, venue: invitationVenue(invitationSlots(doc).venue) };
 }
 
 // Áp dụng riêng lúc xuất bản, không làm hỏng snapshot đã phát hành khi sự kiện qua ngày.

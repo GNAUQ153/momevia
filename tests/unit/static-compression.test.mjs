@@ -30,8 +30,3 @@ test('precompressed public files honor br/gzip quality, HEAD and lossless bytes'
   const head=await get('br','HEAD');assert.equal(head.body.length,0);assert.equal(head.headers['content-encoding'],'br');assert.equal(head.headers.vary,'Accept-Encoding');
  }finally{await new Promise(resolve=>server.close(resolve));fs.rmSync(url);fs.rmSync(new URL(url.href+'.br'));}
 });
-test('public Catalog data is no-store, inert JSON and escapes closing-script text',async()=>{
- const title='</script><script>alert("unsafe")</script>',publicCatalog={endpoint:'/catalog/templates',data:{templates:[{id:'safe',title}]}};
- const server=http.createServer((req,res)=>staticFile(req,res,new URL(req.url,'http://127.0.0.1'),{publicCatalog}));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- try{const response=await fetch(`http://127.0.0.1:${server.address().port}/explore`),html=await response.text();assert.equal(response.headers.get('cache-control'),'no-store');assert(!html.includes(title));const raw=html.match(/id="public-catalog-bootstrap">([\s\S]*?)<\/script>/)[1];assert.equal(JSON.parse(raw).data.templates[0].title,title);}finally{await new Promise(resolve=>server.close(resolve));}
-});

@@ -1,14 +1,11 @@
 import { sourceCard } from '../analytics/service.mjs';
 import { createRecipients } from '../gifts/recipients.mjs';
-import { SEMANTIC_TEMPLATE_IDS, captureSemanticRoles } from '../../../web/js/shared/canvas/template-slots.js';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { requireLocalVideo } from './local-video.service.mjs';
-import { validateDocument, canonicalStringify, createDocument, duplicateDocument, assetIds, publicDocument } from '../../../web/js/shared/canvas/index.js';
+import { validateDocument, canonicalStringify, createDocument, duplicateDocument, assetIds, publicDocument, PRESETS } from '../../../web/js/shared/canvas/index.js';
 import { runtimeVersionFor } from '../../../web/js/shared/canvas/schema.js';
-import { photoSlots } from '../../../web/js/shared/canvas/interactions.js';
-import { clearTemplateBindingDefaults } from '../../../web/js/shared/canvas/personalization.js';
 import { cleanGiftLayout } from '../../../web/js/shared/canvas/clean-layout.js';
 import { randomId } from '../../shared/security.mjs';
 import { canvasError, fields, owned, revision, uuid } from './errors.mjs';
@@ -16,12 +13,8 @@ import { createGiftAccess } from '../gifts/access.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { isSystemTemplate, templateFieldKey } from '../../../web/js/shared/template-copy.js';
-import { materializeBuiltinMedia } from './builtin-media.mjs';
-import { EVENT_MEDIA } from '../../../web/js/shared/canvas/event-media.js';
-import { libraryEntry, librarySnapshot } from '../../../web/js/shared/canvas/library-state.js';
+import { CARD_TEMPLATE_IDS, createCardDesign } from '../../../web/js/shared/card-studio/index.js';
 
-import { supportsGuestTrial, validTrialText } from '../../../web/js/shared/guest-trial.js';
 import { hash } from './document-hash.mjs';
 import { designView, designSummary } from './design-views.mjs';
 import { enforceEditPolicy } from './edit-policy.mjs';
@@ -38,16 +31,13 @@ function title(value) {
 }
 
 export class DesignsService {
-  constructor({ repository, publication, catalog, checkout, orders, config, flags, mediaRoot, profile }) {
-    Object.assign(this, { repository, publication, catalog, checkout, orders, config, flags, mediaRoot, profile });
+  constructor({ repository, publication, config, flags, mediaRoot, profile }) {
+    Object.assign(this, { repository, publication, config, flags, mediaRoot, profile });
   }
   requireEdit() { if (!this.flags.edit) throw canvasError(503, 'CANVAS_EDIT_DISABLED', 'Tạo và chỉnh thiết kế đang tạm tắt. Quà đã gửi vẫn đọc được.'); }
   requireSoundCreate() { if(this.flags.sfxCreate===false)throw canvasError(503,'SFX_CREATE_DISABLED','Tạo âm thanh mới đang tạm tắt. Âm trong quà đã gửi vẫn dùng được.'); }
   async get(user, id) {
-    uuid(id, 'designId'); const d = owned(await this.repository.get(user.sub, id));
-    if (d.provenance?.purpose === 'creator' && !['creator', 'admin'].includes(user.role))
-      throw canvasError(403, 'CREATOR_REQUIRED', 'Thiết kế này thuộc Creator Studio.');
-    return d;
+    uuid(id, 'designId'); return owned(await this.repository.get(user.sub, id));
   }
   async list(user, offset = 0, limit = 50) { return (await this.repository.list(user.sub, { offset, limit })).map(designSummary); }
   async studioPage(user, query) {
@@ -61,162 +51,56 @@ export class DesignsService {
       ? items[0] : (await this.list(user, 0, 1))[0];
     return { items, pagination: result.pagination, latestDraft: latestDraft || null };
   }
-  async source(input) {
-    fields(input, ['kind', 'templateId', 'templateVersionId']);
-    if (input.kind === 'blank') { fields(input, ['kind']); return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } }; }
-    if (input.kind !== 'template' || typeof input.templateId !== 'string' || !/^[\w-]{1,128}$/.test(input.templateId)) throw canvasError(422, 'INVALID_SOURCE', 'Nguồn thiết kế không hợp lệ.');
-    const template = await this.catalog.getTemplate(input.templateId);
-    if (this.profile?.mode === 'mysql' && librarySnapshot()?.items.some(row => row.kind === 'template' && row.id === template.id && row.status !== 'active'))
-      throw canvasError(403, 'LIBRARY_TEMPLATE_DISABLED', 'Mẫu bố cục đang tạm tắt trong thư viện.');
-    if (template.versionId) {
-      const version = await this.catalog.approvedVersion(template.id, input.templateVersionId || template.versionId);
-      return { source: { kind: 'template', templateId: template.id, templateVersionId: version.id },
-        provenance: { adapter: 'creator-v1', price: template.price }, template, version };
-    }
-    // Fingerprint an actual legacy preset; this is not an approved Creator TemplateVersion.
-    const templateHash = hash({ id: template.id, title: template.title, theme: template.theme, scenes: template.scenes, effect: template.effect, presetDocument: createDocument({ template }) });
-    const hex = templateHash.slice(7, 39).split(''); hex[12] = '5'; hex[16] = '8'; const h = hex.join('');
-    const templateVersionId = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-    if (input.templateVersionId && input.templateVersionId !== templateVersionId) throw canvasError(409, 'TEMPLATE_VERSION_CONFLICT', 'Mẫu đã thay đổi. Mở lại mẫu để tiếp tục.');
-    return { source: { kind: 'template', templateId: template.id, templateVersionId }, provenance: { adapter: 'legacy-v1', templateHash }, template };
+  source(input) {
+    if (input?.kind === 'template') throw canvasError(410, 'TEMPLATE_SOURCE_RETIRED', 'Kho mẫu đã ngừng. Hãy tạo thiết kế mới bằng Card Studio.');
+    fields(input, ['kind']);
+    if (input.kind !== 'blank') throw canvasError(422, 'INVALID_SOURCE', 'Nguồn thiết kế không hợp lệ.');
+    return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } };
   }
   async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
-    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'purpose', 'trialBindings', 'trialOwnerId', 'trialPreview', 'trialId', 'editor']); uuid(input.mutationId);
-    if (input.trialId !== undefined) {
-      if (!input.trialBindings) throw canvasError(422, 'INVALID_TRIAL', 'Mã chỉnh thử cần đi kèm nội dung thử.');
-      uuid(input.trialId, 'trialId');
-    }
-    if (input.trialOwnerId !== undefined && (input.trialBindings === undefined || input.trialOwnerId !== user.sub))
-      throw canvasError(409, 'TRIAL_ACCOUNT_CHANGED', 'Tài khoản đã thay đổi. Xác nhận tài khoản để tiếp tục.');
-    if (input.editor !== undefined && (input.editor !== 'envelope' || input.purpose || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
+    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'editor', 'cardTemplate']); uuid(input.mutationId);
+    // Card Studio là trình thiết kế duy nhất cho bản nháp mới; bộ thiết kế phải có trong thư viện của Studio.
+    if (input.editor !== undefined && (input.editor !== 'card' || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
       throw canvasError(422, 'INVALID_EDITOR', 'Trình thiết kế phong thư chỉ áp dụng cho thiệp tự tạo.');
-    if (input.purpose !== undefined && (input.purpose !== 'creator' || input.source?.kind !== 'blank' || !['creator','admin'].includes(user.role)))
-      throw canvasError(403, 'CREATOR_REQUIRED', 'Chỉ Creator được tạo nháp mẫu.');
+    if (input.cardTemplate !== undefined && (input.editor !== 'card' || !CARD_TEMPLATE_IDS.includes(input.cardTemplate)))
+      throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Bộ thiết kế không hợp lệ.');
+    if (input.presetId !== undefined && !PRESETS.some(preset => preset.id === input.presetId)) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
     if (previous) return { ...previous, design: designView(previous.design) };
-    const library = await this.library?.refresh();
-    const useLibraryPresets = Boolean(library) || this.profile?.mode === 'mysql';
-    if (input.presetId !== undefined && (useLibraryPresets ? !libraryEntry('preset', input.presetId) : !['blank', 'envelope-basic', 'celebration'].includes(input.presetId))) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
     const resolved = await sourceFor();
-    if (useLibraryPresets && !resolved.document && !resolved.version && !resolved.template && !libraryEntry('preset', input.presetId || 'blank'))
-      throw canvasError(422, 'INVALID_PRESET', 'Bố cục đang tạm tắt trong thư viện.');
-    let trialPrecondition;
-    if (input.trialBindings !== undefined) {
-      if (!supportsGuestTrial(resolved.template) || resolved.version || input.purpose || input.presetId ||
-          input.source.templateVersionId !== resolved.source.templateVersionId || !validTrialText(input.trialBindings))
-        throw canvasError(422, 'TRIAL_SOURCE_UNSUPPORTED', 'Kiểm tra phiên bản mẫu và ba trường chữ đã chỉnh thử.');
-      const libraryItem = library?.items.find(item => item.kind === 'template' && item.id === resolved.source.templateId);
-      trialPrecondition = { templates: [{ id: resolved.template.id, price: 0 }],
-        libraryRevisions: libraryItem ? [{ id: libraryItem.id, revision: libraryItem.revision }] : [] };
-    }
-    if (input.trialPreview !== undefined) {
-      fields(input.trialPreview, ['locale', 'documentHash']);
-      if (input.trialBindings === undefined || !['en','vi'].includes(input.trialPreview.locale))
-        throw canvasError(422, 'INVALID_TRIAL_PREVIEW', 'Bản xem trước không hợp lệ.');
-      locale = input.trialPreview.locale;
-    }
     const localize = (key, params) => serverText(locale ?? 'vi', key, params);
-    const document = validateDocument(resolved.document || resolved.version?.document || createDocument({
-      presetId: input.presetId || (resolved.template ? 'envelope-basic' : 'blank'), template: resolved.template, localize,
-    }));
-    if (input.trialPreview && input.trialPreview.documentHash !== hash(document))
-      throw canvasError(409, 'TEMPLATE_VERSION_CONFLICT', 'Bản xem trước đã thay đổi. Xem lại mẫu để tiếp tục.');
-    if (input.editor === 'envelope') document.envelopeStudio = {};
-    if (!input.purpose) document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
+    const document = validateDocument(resolved.document || createDocument({ presetId: input.presetId || 'blank', localize }));
+    if (input.editor === 'card') document.cardStudio = createCardDesign({ templateId: input.cardTemplate, copy: key => localize(key) });
+    document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
-    const id = randomUUID();
-    const assets = [];
-    if (!resolved.version) assets.push(...materializeBuiltinMedia(document, { ownerId: user.sub, designId: id, mediaRoot: this.mediaRoot, createdAt: now }));
-    let policy = { kind: 'sender-basic', lockedElements: {} };
-    if (resolved.version) {
-      const mapping = new Map();
-      for (const asset of Object.values(resolved.version.assets)) {
-        if (!this.assetExists(asset)) throw canvasError(503, 'DEMO_ASSET_UNAVAILABLE', 'Ảnh minh họa của mẫu đang tạm thời không khả dụng.');
-        const assetId = randomUUID();
-        mapping.set(asset.id, assetId);
-        assets.push({ ...asset, id: assetId, ownerId: user.sub, designId: id, createdAt: now });
-      }
-      for (const ref of document.assets) ref.assetId = mapping.get(ref.assetId);
-      for (const element of document.elements) {
-        if(element.sound?.kind==='audio')element.sound.assetId=mapping.get(element.sound.assetId);
-        for (const photo of photoSlots(element)) if (photo.assetId) photo.assetId = mapping.get(photo.assetId);
-      }
-      clearTemplateBindingDefaults(document);
-      const photoId = resolved.version.photoId;
-      policy = { kind: 'creator-template', editableBindings: resolved.version.bindings, photoId,
-        lockedElements: Object.fromEntries(document.elements.map(element => [element.id, { editableProps: element.id === photoId ? ['assetId'] : [] }])) };
-    }
-    const templateTitleKey = templateFieldKey(resolved.template, 'title');
-    const templateTitle = templateTitleKey ? localize(templateTitleKey) : resolved.template?.title;
-    const defaultTitle = templateTitle ? localize('templates.draft.from', { title: templateTitle }).slice(0, 120)
-      : localize('templates.draft.untitled');
-    if (input.trialBindings !== undefined) {
-      for (const [key,value] of Object.entries(input.trialBindings)) document.bindings[key].value=value;
-      validateDocument(document);
-    }
-    const record = { id, ownerId: user.sub, title: title(input.title || defaultTitle),
-      source: resolved.source, provenance: { ...resolved.provenance, ...(input.purpose ? { purpose: input.purpose } : {}),
-        ...(locale && isSystemTemplate(resolved.template) ? { startingLocale: locale } : {}),
-        ...(!resolved.document && !resolved.version && SEMANTIC_TEMPLATE_IDS.includes(resolved.source.templateId) ? {slotMap:{templateVersionId:resolved.source.templateVersionId,elements:captureSemanticRoles(document)}} : {}) }, policy, revision: 1, schemaVersion: document.schemaVersion,
+    const record = { id: randomUUID(), ownerId: user.sub, title: title(input.title || localize('templates.draft.untitled')),
+      source: resolved.source, provenance: resolved.provenance, policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1,
       document, documentHash: hash(document), createdAt: now, updatedAt: now, archivedAt: null };
     validateDocument(document);
-    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, assets, trialPrecondition);
+    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, []);
     return { ...result, design: designView(result.design) };
   }
   async regift(user, gift, input) {
     fields(input, ['mutationId']);
-    const source = gift.templateId ? { kind: 'template', templateId: gift.templateId, ...(gift.templateVersionId ? { templateVersionId: gift.templateVersionId } : {}) } : { kind: 'blank' };
+    if (!gift.documentSnapshot?.cardStudio) throw canvasError(410, 'LEGACY_GIFT_RETIRED', 'Thiệp cũ không còn tặng lại được. Hãy tạo thiết kế mới bằng Card Studio.');
+    const source = { kind: 'blank' };
     return this.create(user, { source, mutationId: input.mutationId }, {
       requestHash: hash({ regift: gift.id, ...input }),
-      sourceFor: async () => {
-        if (source.kind === 'blank') {
-          if (!gift.documentSnapshot) throw canvasError(422, 'LAYOUT_UNAVAILABLE', 'Hãy chọn lại mẫu cho lượt tặng mới.');
-          return { source, provenance: { adapter: 'blank' }, document: cleanGiftLayout(gift.documentSnapshot) };
-        }
-        const previous = source.templateVersionId && await this.catalog.reusableVersion(source.templateId, source.templateVersionId);
-        // Approved Creator versions keep their existing version/lock policy. A built-in
-        // legacy version is a fingerprint, not an archived Catalog version. Resolve its
-        // current authorization without demanding an obsolete fingerprint, then reuse
-        // the gift's own layout with personal content removed. Never downgrade a
-        // Creator version or an unknown source on a conflict.
-        let resolved;
-        if (previous) resolved = { source, ...previous, provenance: { adapter: 'creator-v1', price: previous.template.price } };
-        else {
-          const current = await this.catalog.getTemplate(source.templateId);
-          const systemSnapshot = gift.documentSnapshot && current.systemOwned === true && current.creator === 'Momevia Originals'
-            && !current.versionId && isSystemTemplate(current);
-          resolved = await this.source(systemSnapshot ? { kind: 'template', templateId: source.templateId } : source);
-          if (systemSnapshot || (gift.documentSnapshot?.elements.some(e=>e.sound) && !resolved.version)) {
-            const sharedImages = new Map();
-            for (const ref of gift.documentSnapshot.assets) {
-              const asset = await this.repository.getAsset(user.sub, ref.assetId);
-              const known = asset?.ownerId === user.sub && asset.status === 'ready'
-                && Object.keys(EVENT_MEDIA).find(id => asset.contentHash === `sha256:${EVENT_MEDIA[id].sha256}`);
-              if (known) sharedImages.set(ref.assetId, known);
-            }
-            resolved.document = cleanGiftLayout(gift.documentSnapshot, { sharedImages });
-          }
-        }
-        if (resolved.template.price > 0 && !await this.checkout.hasLicense(user.sub, source.templateId))
-          throw canvasError(402, 'TEMPLATE_LICENSE_REQUIRED', 'Cần quyền dùng mẫu còn hiệu lực để tạo lượt tặng mới.');
-        return resolved;
-      },
+      sourceFor: async () => ({ source, provenance: { adapter: 'blank' }, document: cleanGiftLayout(gift.documentSnapshot) }),
     });
   }
   enforcePolicy(current, document) {
-    if (Object.hasOwn(current.document ?? {}, 'envelopeStudio') !== Object.hasOwn(document, 'envelopeStudio'))
+    if (['envelopeStudio', 'cardStudio'].some(key => Object.hasOwn(current.document ?? {}, key) !== Object.hasOwn(document, key)))
       throw canvasError(422, 'INVALID_EDITOR', 'Không thể thay đổi loại trình thiết kế của bản nháp.');
     return enforceEditPolicy(current, document);
   }
-  async assetsFor(ownerId, document, creator = false) {
-    if(document.assets.some(a=>a.kind==='video')){requireLocalVideo();if(creator)throw canvasError(403,'VIDEO_SENDER_ONLY','Video local chỉ dùng cho thiệp cá nhân.');}
+  async assetsFor(ownerId, document) {
+    if(document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     for (const id of document.assets.map(a => a.assetId)) {
       const a = await this.repository.getAsset(ownerId, id);
       if (!a || a.status !== 'ready') throw canvasError(422, 'ASSET_NOT_READY', 'Ảnh không thuộc tài khoản hoặc chưa sẵn sàng.', [{ path: `assets.${id}`, code: 'ASSET_NOT_READY' }]);
       const ref=document.assets.find(ref=>ref.assetId===id);
       if(ref.kind!==(a.mediaKind||'image'))throw canvasError(422,'ASSET_KIND','Kiểu tài sản không khớp nội dung.');
-      if (creator && (await this.repository.get(ownerId, a.designId))?.provenance?.purpose !== 'creator')
-        throw canvasError(403, 'PRIVATE_SENDER_ASSET', 'Chỉ ảnh tải từ Creator Studio được dùng để thiết kế mẫu.');
     }
   }
   async save(user, id, input) {
@@ -227,15 +111,19 @@ export class DesignsService {
     const design = await this.get(user, id);
     if(this.musicLibrary){
       const disabled=new Set((await this.musicLibrary.list()).items.filter(row=>row.status==='disabled').map(row=>row.key));
-      const references=doc=>[...(doc.soundtrack?[`music:${doc.soundtrack.id}`]:[]),...doc.elements.filter(e=>e.sound?.kind==='library').map(e=>`sfx:${e.sound.version}:${e.sound.id}`)];
+      const references = doc => [
+        ...[doc.soundtrack?.id, doc.cardStudio?.items.record?.trackId].filter(Boolean).map(id => `music:${id}`),
+        ...doc.elements.filter(e => e.sound?.kind === 'library').map(e => `sfx:${e.sound.version}:${e.sound.id}`),
+      ];
       const previous=new Set(references(design.document));
       if(references(document).some(key=>disabled.has(key)&&!previous.has(key)))throw canvasError(422,'AUDIO_SELECTION_DISABLED','Âm này đã ngừng cho chọn mới. Hãy chọn âm khác. Quà đã gửi vẫn giữ nguyên.');
     }
     if(this.flags.sfxCreate===false)for(const element of document.elements)if(element.sound&&canonicalStringify(element.sound)!==canonicalStringify(design.document.elements.find(e=>e.id===element.id)?.sound||null))this.requireSoundCreate();
-    await this.assetsFor(user.sub, document, design.provenance?.purpose === 'creator');
+    const nextAudio = document.cardStudio?.items.record?.assetId;
+    if (nextAudio && nextAudio !== design.document.cardStudio?.items.record?.assetId) this.requireSoundCreate();
+    await this.assetsFor(user.sub, document);
     const result = await this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, current => this.enforcePolicy(current, document));
-    if (design.provenance?.purpose !== 'creator' && !result.replayed)
-      this.analytics?.record('draft_saved', id, sourceCard(design));
+    if (!result.replayed) this.analytics?.record('draft_saved', id, sourceCard(design));
     return result;
   }
   async duplicate(user, id, input) {
@@ -248,15 +136,14 @@ export class DesignsService {
     if (policy.photoId) policy.photoId = mapping.get(policy.photoId);
     const now = new Date().toISOString();
     const provenance=copy(current.provenance);
-    if(current.policy.kind==='sender-basic' && SEMANTIC_TEMPLATE_IDS.includes(current.source.templateId))provenance.slotMap={templateVersionId:current.source.templateVersionId,elements:captureSemanticRoles(current.document,current.provenance?.slotMap?.elements,mapping)};
+    delete provenance.slotMap;
     const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${current.title.slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
     await this.assetsFor(user.sub, document);
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);
     return { ...result, design: designView(result.design) };
   }
-  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), hasLicense = (owner, template) => this.checkout.hasLicense(owner, template), getTemplate = id => this.catalog.getTemplate(id),
-    getCreditAuthority = this.publication?.quotaEnabled ? this.publication.creditAuthority.bind(this.publication) : null } = {}) {
-    return checkPublication(design, { getAsset, hasLicense, getCreditAuthority, getTemplate, assetExists: asset => this.assetExists(asset), config: this.config, profile: this.profile });
+  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id) } = {}) {
+    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config });
   }
   assetPath(asset) {
     if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');
@@ -268,8 +155,7 @@ export class DesignsService {
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     if (d.revision !== input.expectedRevision) throw canvasError(409, 'REVISION_CONFLICT', 'Thiết kế đã thay đổi. Tải lại để kiểm tra bản mới.');
     const result = await this.check(d);
-    if (result.canPublish || (result.authorization.status === 'needs_template_license' && result.blockers.every(b => b.code === 'TEMPLATE_LICENSE_REQUIRED')))
-      this.analytics?.record('draft_completed', id, sourceCard(d));
+    if (result.canPublish) this.analytics?.record('draft_completed', id, sourceCard(d));
     return result;
   }
   requireProfile() {
@@ -285,7 +171,7 @@ export class DesignsService {
       const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
       if (actualHash !== input.expectedDocumentHash) throw canvasError(409, 'DOCUMENT_HASH_CONFLICT', 'Nội dung không khớp revision yêu cầu.');
       const p = await this.check(d, context);
-      if (!p.canPublish) throw canvasError(p.authorization.status === 'needs_template_license' ? 402 : p.authorization.status === 'denied' ? 403 : 422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
+      if (!p.canPublish) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
       const document = publicDocument(d.document);
       if (d.document.personalization?.mode && d.document.personalization.mode !== 'manual') document.bindings.recipientName.value = '';
       const now = new Date().toISOString(); const versionId = randomUUID();
@@ -298,34 +184,5 @@ export class DesignsService {
       const version = { id: versionId, designId: d.id, revision: d.revision, schemaVersion: document.schemaVersion, runtimeVersion: runtimeVersionFor(document), documentHash: actualHash, document, createdAt: now };
       return { gift, version, assetIds: gift.assetIds };
     });
-  }
-  async order(user, id) {
-    const orders = await this.orders(user); const order = orders.find(o => o.id === id);
-    if (!order) throw canvasError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy giao dịch.'); return order;
-  }
-  contextView(c) { return { contextId: c.contextId, orderId: c.orderId, designId: c.designId, designRevision: c.designRevision, documentHash: c.documentHash, source: c.source, resumePath: `/design/${c.designId}`, replayed: Boolean(c.replayed) }; }
-  async attachContext(user, orderId, input) {
-    fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'mutationId']); uuid(input.mutationId); revision(input.expectedRevision);
-    const order = await this.order(user, orderId);
-    const prior = (await this.repository.listContexts(user.sub, orderId)).find(c => c.mutationId === input.mutationId);
-    if (prior) {
-      if (prior.requestHash !== hash(input)) throw canvasError(409, 'IDEMPOTENCY_CONFLICT', 'Context đã dùng cho nội dung khác.');
-      return this.contextView({ ...prior, replayed: true });
-    }
-    const d = await this.get(user, input.designId);
-    if (d.source.kind !== 'template' || d.source.templateId !== order.templateId) throw canvasError(409, 'CONTEXT_SOURCE_MISMATCH', 'Giao dịch không khớp mẫu của thiết kế.');
-    if (d.revision !== input.expectedRevision || d.documentHash !== input.expectedDocumentHash) throw canvasError(409, 'REVISION_CONFLICT', 'Lưu và kiểm tra lại thiết kế trước khi thanh toán.');
-    const record = { contextId: randomUUID(), orderId, designId: d.id, designRevision: d.revision, documentHash: d.documentHash, source: copy(d.source), createdAt: new Date().toISOString() };
-    return this.contextView(await this.repository.attachContext(user.sub, orderId, input.mutationId, hash(input), record));
-  }
-  async contexts(user, orderId) {
-    await this.order(user, orderId);
-    return Promise.all((await this.repository.listContexts(user.sub, orderId)).map(async c => { const d = await this.repository.get(user.sub, c.designId); return { ...this.contextView(c), title: d?.title || 'Thiết kế đã lưu', available: Boolean(d) }; }));
-  }
-  async context(user, orderId, contextId) {
-    await this.order(user, orderId); const c = await this.repository.getContext(user.sub, orderId, contextId);
-    if (!c) throw canvasError(404, 'CONTEXT_NOT_FOUND', 'Không tìm thấy context thiết kế.');
-    const d = await this.get(user, c.designId);
-    return { ...this.contextView(c), currentRevision: d.revision, changed: d.revision !== c.designRevision || d.documentHash !== c.documentHash };
   }
 }

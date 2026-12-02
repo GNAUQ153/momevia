@@ -1,12 +1,12 @@
 import { createHmac } from 'node:crypto';
-import { systemCardType } from '../../../web/js/shared/card-type.js';
+import { cardStudioType } from '../../../web/js/shared/card-type.js';
 import { cardTypes, journeyReport, reportWindow, retention } from './report.mjs';
 
 export const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 export const randomId = value => uuid(value) && value[14] === '4';
 export function sourceCard(object) {
   if (object.documentSnapshot?.invitation || object.document?.invitation) return 'invitation';
-  return systemCardType(object.source?.templateId ?? object.templateId ?? '');
+  return cardStudioType(object.document ?? object.documentSnapshot);
 }
 
 const subjects = {

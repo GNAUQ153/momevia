@@ -112,11 +112,9 @@ test('desktop and compact menu omit How it works, including on the home anchor',
     const layout = createLayout({ state: { user: null }, header, footer });
     layout.refreshNav();
     assert.doesNotMatch(header.innerHTML, /href="\/#how-it-works"|Cách hoạt động/);
-    assert.equal((header.innerHTML.match(/href="\/explore" data-link/g) || []).length, 2);
-    assert.doesNotMatch(header.innerHTML, /href="\/explore" data-link class="/);
-    assert.equal((header.innerHTML.match(/data-explore-toggle aria-expanded="false"/g) || []).length, 2);
+    assert.equal((header.innerHTML.match(/href="\/explore" data-link class=""/g) || []).length, 2);
+    assert.doesNotMatch(header.innerHTML, /data-explore-toggle|href="\/creator"|href="\/pricing"|href="\/favorites"/);
     assert.equal((header.innerHTML.match(/href="\/" data-link class="is-active"/g) || []).length, 2);
     assert.match(header.innerHTML, /id="mobile-nav"/);
-    assert.match(header.innerHTML, /href="\/creator"/);
   } finally { globalThis.location = previous; }
 });

@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import en from '../../web/assets/locales/en.json' with { type: 'json' };
 import { translate, vi } from '../../web/js/shared/locale.js';
-import { BASIC_TEMPLATES } from '../../web/js/shared/canvas/basic-templates.js';
 import { legalPages } from '../../web/js/pages/policies.js';
 import { reviewStates } from '../../web/js/pages/admin-payments.js';
 import { CARD_TYPES } from '../../web/js/shared/card-type.js';
@@ -42,9 +41,6 @@ export function checkLocales() {
   for (const issue of ['structure', 'slots', 'zone', 'date', 'dateMismatch', 'venue', 'past', 'expiry', 'creator', 'source'])
     verify(`invitation.error.${issue}`, 'invitation validation');
   for (const binding of ['recipientName', 'senderName', 'message']) verify(`catalog.personalization.${binding}`, 'personalization');
-  for (const [id, definition] of Object.entries(BASIC_TEMPLATES))
-    for (const field of ['name', 'title', 'subtitle', 'headline', ...(definition.note ? ['note'] : [])])
-      verify(`templates.${id}.${field}`, 'built-in template');
   for (const [id, policy] of Object.entries(legalPages)) {
     for (const field of ['title', 'description']) verify(`policies.${id}.${field}`, 'policy page');
     for (const index of policy.sections.keys())
@@ -69,9 +65,8 @@ export function checkLocales() {
   const shell = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   for (const [, key] of shell.matchAll(/\bdata-i18n(?:-[a-z-]+)?="([^"]+)"/g)) verify(key, 'web/index.html');
   const localizedViews = [
-    'pages/admin-payments.js', 'pages/admin.js', 'pages/auth.js', 'pages/catalog.js',
-    'pages/creator.js', 'pages/home.js', 'pages/payment-status.js', 'pages/policies.js',
-    'pages/pricing.js', 'pages/refund-review.js', 'pages/system.js', 'ui/layout.js', 'ui/recipient-viral.js',
+    'pages/admin-payments.js', 'pages/admin.js', 'pages/auth.js', 'pages/design-sets.js',
+    'pages/home.js', 'pages/policies.js', 'pages/refund-review.js', 'pages/system.js', 'ui/layout.js',
   ];
   const brands = new Set(['momevia', 'Momevia', 'MoMo', 'payOS / VietQR']);
   const literal = /<(?:h[1-6]|p|button|a|label|span|summary|strong|small|option)\b[^>]*>\s*([^<${>]+?)\s*<\/|\b(?:aria-label|title|placeholder|alt)="([^"${}]+)"/g;

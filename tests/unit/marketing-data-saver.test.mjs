@@ -29,16 +29,6 @@ test('Lấy connection có fallback mà không cần cấp quyền hoặc truy c
   assert.equal(marketingConnection({ connection: { saveData: false } }).saveData, false);
 });
 
-test('Hero giữ tiết kiệm dữ liệu, reduced motion và nạp player theo yêu cầu', () => {
-  const source = read('../../web/js/features/marketing/hero-templates.js');
-  assert.doesNotMatch(source, /setInterval|setTimeout|import\(/);
-  assert.match(source,/dataPaused\s*=\s*savingData\(\)/);
-  assert.match(source,/!reduce\.matches &&\s*!dataPaused/);
-  assert.match(source,/connection\?\.addEventListener\?\.\('change', onDataPreferenceChange/);
-  assert.match(source, /get template\(\)/);
-  assert.match(source, /lifetime\.abort\(\)/);
-});
-
 test('Lối thoát nội dung reveal vẫn hiện khi dữ liệu hạn chế, không thay đổi Canvas', () => {
   const source = read('../../web/js/features/marketing/scene-motion.js');
   assert.match(source, /staticPreferred\(\) \|\| typeof window\.IntersectionObserver/);

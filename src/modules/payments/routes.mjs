@@ -1,6 +1,7 @@
 import { parseJson, sendJson, localizedError } from '../../shared/http.mjs';
-import { currentUser, sanitizeText } from '../../shared/security.mjs';
+import { currentUser } from '../../shared/security.mjs';
 import { demoPurchaseAllowed } from '../checkout/demo-policy.mjs';
+// Mua mẫu đã gỡ: không còn tạo đơn mới. Giữ tra cứu, đối soát, hoàn tiền và webhook cho đơn cũ.
 export function registerPaymentRoutes(router, { service, config, resolveUser = currentUser }) {
   router.on('GET', '/payments/methods', ({ res }) => {
     const methods = service.methods();
@@ -8,18 +9,6 @@ export function registerPaymentRoutes(router, { service, config, resolveUser = c
       ...(service.repository?.quotaEnabled ? { publicationCreditsQa: true } : {}),
       ...(service.repurchaseAvailable?.() ? { repurchaseAvailable: true } : {}),
       ...(!methods.length && demoPurchaseAllowed(config, service.env) ? { demoPurchaseAvailable: true } : {}) });
-  });
-  router.on('GET', '/payments/repurchase/:templateId', async ({ req, res, params }) => {
-    const user = await resolveUser(req, config.jwtSecret);
-    sendJson(res, 200, await service.repurchaseCandidate(user, sanitizeText(params.templateId, 100)));
-  });
-  router.on('POST', '/payments/create', async ({ req, res }) => {
-    const user = await resolveUser(req, config.jwtSecret);
-    const data = await parseJson(req, 2048);
-    const templateId = sanitizeText(data.templateId, 100);
-    const method = sanitizeText(data.method, 30);
-    const payment = await service.create(user, templateId, method, data.previousOrderId);
-    sendJson(res, payment.linkState === 'unconfirmed' ? 202 : 201, { payment });
   });
   router.on('GET', '/payments/orders/:orderId', async ({ req, res, params }) => {
     const user = await resolveUser(req, config.jwtSecret);
@@ -64,11 +53,7 @@ export function registerPaymentRoutes(router, { service, config, resolveUser = c
     const data = await parseJson(req, 2048);
     sendJson(res, 200, { request: await service.refundReview.adminMove(admin, params.requestId, data) });
   });
-  // Báo cáo chỉ đọc. Không nhận role/creatorId do client tự khai.
-  router.on('GET', '/payments/creator/statement', async ({ req, res, url }) => {
-    const creator = await resolveUser(req, config.jwtSecret);
-    sendJson(res, 200, { statement: await service.creatorStatement(creator, url.searchParams.get('limit')) });
-  });
+  // Báo cáo chỉ đọc cho Admin. Không nhận role do client tự khai.
   router.on('GET', '/payments/admin/finance', async ({ req, res }) => {
     const admin = await resolveUser(req, config.jwtSecret);
     sendJson(res, 200, { finance: await service.adminFinance(admin) });

@@ -1,0 +1,142 @@
+// Công cụ vẽ SVG dùng chung cho Card Studio: phần tử SVG, hoa văn và chất liệu giấy.
+// Mọi texture được tạo bằng bộ lọc SVG (feTurbulence) ngay trong trang: không phụ thuộc ảnh ngoài,
+// nên Studio, Xem trước và bản gửi người nhận không bao giờ mất texture.
+
+export const SVG_NS = 'http://www.w3.org/2000/svg';
+let sequence = 0;
+
+export const uid = prefix => `cs-${prefix}-${++sequence}`;
+
+export function svg(tag, attrs = {}, ...children) {
+  const item = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) if (value != null) item.setAttribute(key, String(value));
+  for (const child of children) if (child) item.append(child);
+  return item;
+}
+
+export function html(tag, className, ...children) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  for (const child of children) if (child != null) item.append(child);
+  return item;
+}
+
+// Pha màu theo tỉ lệ (0..1) về phía target; dùng cho nếp gấp sáng/tối của giấy.
+export function mix(hex, target, amount) {
+  const parse = value => [1, 3, 5].map(index => Number.parseInt(value.slice(index, index + 2), 16));
+  const [a, b] = [parse(hex), parse(target)];
+  return '#' + a.map((channel, index) => Math.round(channel + (b[index] - channel) * amount).toString(16).padStart(2, '0')).join('');
+}
+export const lighten = (hex, amount) => mix(hex, '#ffffff', amount);
+export const darken = (hex, amount) => mix(hex, '#000000', amount);
+
+// Độ sáng cảm nhận (0..1) để chọn màu chữ/nét tương phản trên nền.
+export function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map(index => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
+const PATTERN_TILES = Object.freeze({
+  gingham: (color, size) => [
+    svg('rect', { width: size, height: size / 2, fill: color, opacity: .32 }),
+    svg('rect', { width: size / 2, height: size, fill: color, opacity: .32 }),
+  ],
+  stripe: (color, size) => [svg('rect', { width: size * .22, height: size, fill: color, opacity: .55 })],
+  dots: (color, size) => [svg('circle', { cx: size / 4, cy: size / 4, r: size * .11, fill: color }),
+    svg('circle', { cx: size * .75, cy: size * .75, r: size * .11, fill: color })],
+  floral: (color, size) => {
+    const flower = (cx, cy, r) => svg('g', { fill: color },
+      ...[0, 72, 144, 216, 288].map(angle => svg('ellipse', { cx, cy: cy - r, rx: r * .55, ry: r, transform: `rotate(${angle} ${cx} ${cy})`, opacity: .8 })),
+      svg('circle', { cx, cy, r: r * .45, fill: '#ffffff', opacity: .85 }));
+    return [flower(size * .28, size * .3, size * .1), flower(size * .76, size * .74, size * .08)];
+  },
+  stars: (color, size) => {
+    const star = (cx, cy, r) => svg('path', { fill: color,
+      d: `M${cx} ${cy - r}C${cx + r * .15} ${cy - r * .15} ${cx + r * .15} ${cy - r * .15} ${cx + r} ${cy}C${cx + r * .15} ${cy + r * .15} ${cx + r * .15} ${cy + r * .15} ${cx} ${cy + r}C${cx - r * .15} ${cy + r * .15} ${cx - r * .15} ${cy + r * .15} ${cx - r} ${cy}C${cx - r * .15} ${cy - r * .15} ${cx - r * .15} ${cy - r * .15} ${cx} ${cy - r}Z` });
+    return [star(size * .26, size * .28, size * .13), star(size * .74, size * .7, size * .08), svg('circle', { cx: size * .78, cy: size * .2, r: size * .025, fill: color })];
+  },
+  trellis: (color, size) => [svg('path', { d: `M0 0L${size} ${size}M${size} 0L0 ${size}`, stroke: color, 'stroke-width': size * .045, fill: 'none', opacity: .7 })],
+  confetti: (color, size) => [
+    svg('rect', { x: size * .12, y: size * .2, width: size * .14, height: size * .06, fill: color, transform: `rotate(28 ${size * .19} ${size * .23})` }),
+    svg('circle', { cx: size * .7, cy: size * .3, r: size * .045, fill: color, opacity: .75 }),
+    svg('rect', { x: size * .55, y: size * .72, width: size * .12, height: size * .05, fill: color, opacity: .85, transform: `rotate(-36 ${size * .61} ${size * .74})` }),
+    svg('path', { d: `M${size * .2} ${size * .78}q${size * .06} -${size * .08} ${size * .12} 0`, stroke: color, 'stroke-width': size * .03, fill: 'none' }),
+  ],
+});
+
+/** Hoa văn lặp: trả về fill url(#…) và tự thêm <pattern> vào defs; 'none' trả về null. */
+export function patternPaint(defs, kind, color, { size = 28, rotate = 0 } = {}) {
+  const tile = PATTERN_TILES[kind];
+  if (!tile) return null;
+  const id = uid(`pattern-${kind}`);
+  defs.append(svg('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse',
+    patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...tile(color, size)));
+  return `url(#${id})`;
+}
+
+// Bộ lọc chất liệu: nhiễu mịn để giấy có thớ thật mà không nhoè hay bẩn khi phóng lớn.
+// Độ đậm thấp và màu nâu ấm: thớ giấy thấy được khi nhìn gần nhưng không làm giấy xám/bẩn.
+const TEXTURES = Object.freeze({
+  fiber: { frequency: '0.75', octaves: 2, alpha: .07 },
+  linen: { frequency: '0.03 0.8', octaves: 2, alpha: .09 },
+  speckle: { frequency: '0.42', octaves: 1, alpha: .1, threshold: true },
+  grain: { frequency: '1.2', octaves: 1, alpha: .06 },
+});
+
+/** Lớp phủ chất liệu cho một vùng; trả về phần tử SVG để đặt trên nền màu, hoặc null. */
+export function textureOverlay(defs, kind, shape) {
+  const spec = TEXTURES[kind];
+  if (!spec) return null;
+  const id = uid(`texture-${kind}`);
+  const matrix = spec.threshold
+    ? '0 0 0 0 0.36  0 0 0 0 0.27  0 0 0 0 0.18  0 0 0 -2.2 1.1'
+    : `0 0 0 0 0.42  0 0 0 0 0.32  0 0 0 0 0.22  0 0 0 ${spec.alpha * 3} -${spec.alpha}`;
+  defs.append(svg('filter', { id, x: 0, y: 0, width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' },
+    svg('feTurbulence', { type: 'fractalNoise', baseFrequency: spec.frequency, numOctaves: spec.octaves, seed: sequence % 97, stitchTiles: 'stitch' }),
+    svg('feColorMatrix', { type: 'matrix', values: matrix }),
+    svg('feComposite', { in2: 'SourceGraphic', operator: 'in' })));
+  const overlay = shape.cloneNode();
+  overlay.setAttribute('fill', '#000000');
+  overlay.setAttribute('filter', `url(#${id})`);
+  overlay.setAttribute('class', 'cs-texture');
+  overlay.removeAttribute('stroke');
+  return overlay;
+}
+
+// Ánh chất liệu giấy: ngọc trai có vệt sáng, kraft ngả nâu, vellum trong mờ.
+export function materialOverlay(defs, material, shape) {
+  if (material === 'pearl') {
+    const id = uid('pearl');
+    defs.append(svg('linearGradient', { id, x1: 0, y1: 0, x2: 1, y2: 1 },
+      svg('stop', { offset: 0, 'stop-color': '#ffffff', 'stop-opacity': .0 }),
+      svg('stop', { offset: .45, 'stop-color': '#ffffff', 'stop-opacity': .38 }),
+      svg('stop', { offset: .55, 'stop-color': '#e8e0ff', 'stop-opacity': .22 }),
+      svg('stop', { offset: 1, 'stop-color': '#ffffff', 'stop-opacity': 0 })));
+    return paint(shape, `url(#${id})`);
+  }
+  if (material === 'kraft') return paint(shape, '#8a5a2b', .14);
+  if (material === 'vellum') return paint(shape, '#ffffff', .22);
+  return null;
+}
+
+function paint(shape, fill, opacity = 1) {
+  const overlay = shape.cloneNode();
+  overlay.setAttribute('fill', fill);
+  overlay.setAttribute('opacity', String(opacity));
+  overlay.removeAttribute('stroke');
+  return overlay;
+}
+
+/** Tô một hình: màu nền + hoa văn + chất liệu + texture, theo thứ tự từ dưới lên. */
+export function paperLayers(defs, shape, { color, pattern = 'none', patternColor = '#ffffff', material = 'cotton', texture = 'none', patternSize }) {
+  const base = shape.cloneNode();
+  base.setAttribute('fill', color);
+  const layers = [base];
+  const fill = patternPaint(defs, pattern, patternColor, { size: patternSize });
+  if (fill) layers.push(paint(shape, fill));
+  const sheen = materialOverlay(defs, material, shape);
+  if (sheen) layers.push(sheen);
+  const grain = textureOverlay(defs, texture, shape);
+  if (grain) layers.push(grain);
+  return layers;
+}

@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createDocument, createElement, validateDocument, canonicalStringify, duplicateDocument, publicDocument, assetIds, registry, LIMITS, templatePreviewDocument } from '../../web/js/shared/canvas/index.js';
-import { templates } from '../../src/modules/catalog/seed.mjs';
+import { createDocument, createElement, validateDocument, canonicalStringify, duplicateDocument, publicDocument, assetIds, LIMITS } from '../../web/js/shared/canvas/index.js';
 
 function complete(presetId = 'envelope-basic') {
   const d = createDocument({ presetId });
@@ -10,20 +9,6 @@ function complete(presetId = 'envelope-basic') {
   return d;
 }
 function add(d, element) { d.elements.push(element); d.scenes[0].elementIds.push(element.id); return d; }
-
-test('canvas schema is lossless, Unicode-safe and accepts all 25 presets without mutating templates', () => {
-  const original = structuredClone(templates);
-  for (const template of templates) {
-    const d = createDocument({ template }); assert.equal(d.scenes.length, template.scenes);
-    for (const [key, b] of Object.entries(complete().bindings)) d.bindings[key] = b;
-    const completed = (['to-doan-cau-se-chon', 'garden-tea'].includes(template.id) || Boolean(d.invitation)) ? templatePreviewDocument(template) : d;
-    assert.deepEqual(validateDocument(JSON.parse(JSON.stringify(completed)), { mode: 'publish' }), completed);
-  }
-  assert.deepEqual(templates, original);
-  assert.equal(createDocument().scenes.length, 1);
-  assert.equal(Object.values(registry).filter(type => type.capability === 'basic').length, 10);
-  assert.equal(registry.interaction.capability, 'extended');
-});
 
 test('canonical serialization has fixed key order, preserves array order and a stable SHA-256 fixture', () => {
   assert.equal(canonicalStringify({ z: 1, a: { b: 'Việt', a: [2, 1] } }), '{"a":{"a":[2,1],"b":"Việt"},"z":1}');

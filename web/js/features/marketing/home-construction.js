@@ -107,7 +107,7 @@ export function mountHomeConstruction(root, { signal, catalogPending = false } =
   const regions = [
     { lanes: () => [
       sectionLane('.open-me-hero', ['.mkt-hero__eyebrow', 'h1', '.hero__lead', '.mkt-actions > *', '.mkt-hero__benefits li', '.mkt-hero__scroll']),
-      sectionLane('.open-me-hero', ['.open-me-stack', '.open-me-posters__stamp', '.mkt-stage__note', '.mkt-hero__cover', '.mkt-stage__reply']),
+      sectionLane('.open-me-hero', ['.open-me-stack', '.mkt-stage__note', '.mkt-hero__cover', '.mkt-stage__reply']),
     ] },
     { lanes: () => [
       sectionLane('.mkt-featured', ['.mkt-featured__heading h2', '.mkt-featured__heading .btn']),

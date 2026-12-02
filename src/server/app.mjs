@@ -15,21 +15,18 @@ import { requireRequestOrigin } from '../shared/request-origin.mjs';
 import { sessionToken } from '../shared/security.mjs';
 import { staticFile } from '../gateway/static.mjs';
 import { createApp as identityApp } from '../modules/identity/app.mjs';
-import { createApp as catalogApp } from '../modules/catalog/app.mjs';
 import { createApp as checkoutApp } from '../modules/checkout/app.mjs';
 import { createApp as giftsApp } from '../modules/gifts/app.mjs';
 import { createApp as supportApp } from '../modules/support/app.mjs';
 import { createApp as designsApp } from '../modules/designs/app.mjs';
-import { registerPublicationRoutes, registerContextRoutes, streamAsset } from '../modules/designs/routes.mjs';
+import { registerPublicationRoutes, streamAsset } from '../modules/designs/routes.mjs';
+import { retiredCatalog } from '../shared/retired-catalog.mjs';
 import { canvasError } from '../modules/designs/errors.mjs';
 import { requireGiftPermission } from '../modules/gifts/access.mjs';
-import { CreatorTemplates } from '../modules/catalog/creator-templates.mjs';
-import { registerCreatorRoutes } from '../modules/catalog/creator-routes.mjs';
 import { createStudioRouter } from '../modules/studio/routes.mjs';
 
 const prefixes = [
   ['/api/auth', 'identity'],
-  ['/api/catalog', 'catalog'],
   ['/api/checkout', 'checkout'],
   ['/api/gifts', 'gifts'],
   ['/api/support', 'support'],
@@ -70,49 +67,21 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     if (!user && required) throw localizedError(401, 'errors.unauthorized');
     return user;
   };
-  const catalog = modules.catalog = await catalogApp(config, {
-    resolveUser, mysqlClient, refreshLibrary: () => modules.designs.library.refreshIfChanged(),
-  });
+  // Kho mẫu, Creator và thư viện mẫu đã gỡ: luồng cũ còn tra mẫu nhận lỗi 410.
   const checkout = modules.checkout = await checkoutApp(config, {
     resolveUser, mysqlClient,
     paymentProviders, paymentEnv,
-    catalog: { getTemplate: async id => catalog.service.publicOne(id) },
+    catalog: retiredCatalog,
   });
-  const designs = modules.designs = await designsApp(config, {
-    resolveUser, mysqlClient,
-    catalog: { getTemplate: id => catalog.service.publicOne(id),
-      approvedVersion: (id, version) => catalog.service.creatorTemplates.approved(id, version),
-      reusableVersion: (id, version) => catalog.service.creatorTemplates.reusable(id, version) },
-    checkout: { hasLicense: (userId, templateId) => checkout.service.hasLicense(userId, templateId) },
-    orders: user => checkout.service.orders(user),
-  });
-  const creatorTemplates = new CreatorTemplates(catalog.service.repo, {
-    async getDraft(user, id) {
-      const draft = await designs.service.get(user, id);
-      if (draft.provenance?.purpose !== 'creator') throw new HttpError(404, 'Không tìm thấy nháp mẫu.');
-      return draft;
-    },
-    async getAsset(user, id) {
-      const asset = await designs.repository.getAsset(user.sub, id);
-      const source = asset && await designs.repository.get(user.sub, asset.designId);
-      if (source?.provenance?.purpose !== 'creator' || asset.status !== 'ready' || !designs.service.assetExists(asset))
-        throw new HttpError(422, 'Ảnh demo phải được tải từ Creator Studio và sẵn sàng.');
-      return asset;
-    },
-    async canCreate(ownerId) {
-      return ['creator', 'admin'].includes((await identity.service.users.get(ownerId))?.role);
-    },
-  });
-  catalog.service.creatorTemplates = creatorTemplates;
-  registerCreatorRoutes(catalog.router, { service: creatorTemplates, user: req => resolveUser(req), designs: designs.service, streamAsset });
+  const designs = modules.designs = await designsApp(config, { resolveUser, mysqlClient });
   const gifts = modules.gifts = await giftsApp(config, {
     resolveUser, mysqlClient,
     canvas: designs,
-    catalog: { getTemplate: async id => catalog.service.publicOne(id) },
+    catalog: retiredCatalog,
     checkout: { hasLicense: async (userId, templateId) => checkout.service.hasLicense(userId, templateId) },
   });
   modules.support = supportApp(config, { resolveUser, mysqlClient, async resolveReport(kind, id, invite) {
-    if (kind === 'template') return (await catalog.service.publicOne(id)).id;
+    if (kind === 'template') return retiredCatalog.getTemplate(id);
     const gift = await gifts.service.validateSlug(id);
     requireGiftPermission(gift, invite);
     return gift.id;
@@ -128,7 +97,6 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     designs: designs.service, gifts: gifts.service, checkout: checkout.service, resolveUser, config,
   }) };
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
-  registerContextRoutes(checkout.router, { service: designs.service, resolveUser, config });
   gifts.router.on('GET', '/gifts/:slug/assets/:assetId', async ({ req, res, params, url }) => {
     const gift = await gifts.service.validateSlug(params.slug);
     requireGiftPermission(gift, url.searchParams.get('invite'));
@@ -169,20 +137,13 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
         }
         return modules[name].router.handle(req, res, { pathname, url });
       }
+      // API không có module nhận (gồm các route đã gỡ như kho mẫu) trả 404 JSON, không rơi xuống trang tĩnh.
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) throw localizedError(404, 'errors.notFound');
       classify?.('static');
       if (!['GET', 'HEAD'].includes(req.method)) {
         res.writeHead(405); return res.end();
       }
-      let publicCatalog;
-      if(req.method==='GET'){
-        const detail=url.pathname.match(/^\/template\/([^/]+)\/?$/);
-        try{
-          if(/^\/explore\/?$/.test(url.pathname))publicCatalog={endpoint:'/catalog/templates',data:{templates:await catalog.service.publicList()}};
-          else if(detail)publicCatalog={endpoint:`/catalog/templates/${detail[1]}`,data:{template:await catalog.service.publicOne(decodeURIComponent(detail[1]))}};
-          if(publicCatalog&&Buffer.byteLength(JSON.stringify(publicCatalog))>65536)publicCatalog=undefined;
-        }catch{/* The app retains its normal API retry/error path. */}
-      }
-      staticFile(req, res, url, {...staticOptions,publicCatalog});
+      staticFile(req, res, url, staticOptions);
     } catch (error) {
       sendError(res, error);
     }

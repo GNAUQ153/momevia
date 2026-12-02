@@ -150,31 +150,3 @@ test('Migration 019 chỉ thêm bảng với khóa duy nhất cho đơn trước
   assert.doesNotMatch(sql, /\b(?:ALTER|DROP|DELETE|UPDATE)\b/i);
 });
 
-test('HTTP candidate yêu cầu session; create dùng chủ từ session và khóa mua thêm từ body', async () => {
-  const { default: http } = await import('node:http');
-  const { once } = await import('node:events');
-  const { Router, HttpError } = await import('../../src/shared/http.mjs');
-  const { registerPaymentRoutes } = await import('../../src/modules/payments/routes.mjs');
-  const router = new Router();
-  const calls = [];
-  const s = { methods: () => [], env: {}, repurchaseAvailable: () => true,
-    async repurchaseCandidate(user, templateId) { calls.push([user.sub, templateId]); return { previousOrderId }; },
-    async create(user, templateId, method, prior) { calls.push([user.sub, templateId, method, prior]); return { status: 'pending' }; } };
-  registerPaymentRoutes(router, { config: {}, service: s, resolveUser: async req => {
-    if (!req.headers['x-fixture-user']) throw new HttpError(401, 'Cần đăng nhập');
-    return { sub: req.headers['x-fixture-user'] };
-  } });
-  const server = http.createServer((req, res) => router.handle(req, res));
-  server.listen(0, '127.0.0.1'); await once(server, 'listening');
-  const base = `http://127.0.0.1:${server.address().port}`;
-  try {
-    assert.equal((await fetch(base + '/payments/repurchase/premium')).status, 401);
-    const response = await fetch(base + '/payments/repurchase/premium?userId=other', { headers: { 'x-fixture-user': 'buyer' } });
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await response.json(), { previousOrderId });
-    const create = await fetch(base + '/payments/create', { method: 'POST', headers: { 'content-type': 'application/json', 'x-fixture-user': 'buyer' },
-      body: JSON.stringify({ templateId: 'premium', method: 'momo', previousOrderId, userId: 'other' }) });
-    assert.equal(create.status, 201);
-    assert.deepEqual(calls, [['buyer', 'premium'], ['buyer', 'premium', 'momo', previousOrderId]]);
-  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
-});

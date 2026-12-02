@@ -1,7 +1,6 @@
 import { attr, message, setText, t, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
 import { icon } from '../ui/icons.js';
-import { advanceRecipientStage } from '../features/gifts/recipient-journey.js';
 import { mountInbox } from '../features/gifts/inbox.js';
 import { trackGiftAction } from '../features/analytics/journey.js';
 
@@ -111,14 +110,6 @@ export function createStudioActions({
       } finally {
         element.disabled = false;
       }
-      return;
-    }],
-    [["open-gift", "reveal-gift"], async (action, element) => {
-      // Chỉ đổi trạng thái giao diện; nội dung và quyền quà vẫn do backend quyết định.
-      advanceRecipientStage(
-        document.getElementById("recipient-card"),
-        action === "open-gift" ? "surprise" : "opened",
-      );
       return;
     }],
     [["copy-link"], async (action, element) => {

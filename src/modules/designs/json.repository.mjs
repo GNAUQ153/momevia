@@ -49,7 +49,7 @@ export class JsonDesignRepository {
     if (record.requestHash !== hash) throw canvasError(409, 'IDEMPOTENCY_CONFLICT', 'Mã thao tác đã được dùng cho nội dung khác.');
     return { ...clone(record.result), replayed: true };
   }
-  async list(ownerId, { offset = 0, limit = 50 } = {}) { return Object.values(this.read().designs).filter(d => d.ownerId === ownerId && !d.archivedAt && d.provenance?.purpose !== 'creator').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id)).slice(offset, offset + limit); }
+  async list(ownerId, { offset = 0, limit = 50 } = {}) { return Object.values(this.read().designs).filter(d => d.ownerId === ownerId && !d.archivedAt && d.provenance?.purpose !== 'creator' && d.document?.cardStudio).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id)).slice(offset, offset + limit); }
   async get(ownerId, id) { const d = this.read().designs[id]; return d?.ownerId === ownerId && !d.archivedAt ? clone(d) : null; }
   async findCreate(ownerId, mutationId, requestHash) {
     const record = this.read().creates[`${ownerId}:${mutationId}`];

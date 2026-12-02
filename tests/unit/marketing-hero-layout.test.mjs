@@ -11,15 +11,12 @@ test('One foreground cover has a fixed artboard and a bounded teaser stage', () 
   const block = css.match(/\.is-home \.open-me-stack\s*\{([^}]+)\}/);
   assert.ok(block, 'Artwork có vùng bố cục riêng');
   assert.match(block[1], /min-height:\s*0/);
-  assert.match(read('web/js/features/marketing/hero-templates.js'), /width="390" height="844"/);
 });
 
-test('Browser regression measures the featured cover and all five layers without hiding page overflow', () => {
+test('Browser regression measures the Card Studio hero and design sets without hiding page overflow', () => {
   const browserTest = read('tests/browser/home.mjs');
-  // Hero dạng phong bì: lá thư mở ra phải nằm gọn trong vùng phong bì.
-  assert.match(browserTest, /letter\.y > stageBox\.y && letter\.y \+ letter\.height < stageBox\.y \+ stageBox\.height/);
-  assert.match(browserTest, /Exactly one featured sample/);
-  assert.match(browserTest, /boundingBox\(\)/);
+  assert.match(browserTest, /\[data-hero-card\] \.cs-env/);
+  assert.match(browserTest, /#home-featured-gifts \.design-set/);
   assert.match(browserTest, /documentElement\.scrollWidth\), width/);
   assert.doesNotMatch(read('web/css/open-me-website.css'), /(?:html|body)\s*\{[^}]*overflow[^:]*:\s*(?:hidden|clip)/);
 });

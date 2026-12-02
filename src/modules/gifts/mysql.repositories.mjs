@@ -53,9 +53,10 @@ export class MySqlGiftsRepository {
       FROM gifts g WHERE g.slug=? LIMIT 1`, [slug]);
     return asGift(rows[0]);
   }
+  // Không gian của tôi chỉ liệt kê thiệp Card Studio; quà cũ (từ mẫu/Canvas cũ) đã gỡ.
   async allForUser(userId) {
     const [rows] = await this.client.execute(`SELECT g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count
-      FROM gifts g WHERE g.user_id=? ORDER BY g.created_at DESC, g.id DESC`, [userId]);
+      FROM gifts g WHERE g.user_id=? AND EXISTS (SELECT 1 FROM design_versions v WHERE v.id=g.design_version_id AND JSON_CONTAINS_PATH(v.document,'one','$.cardStudio')) ORDER BY g.created_at DESC, g.id DESC`, [userId]);
     return rows.map(asGift);
   }
   async studioPage(userId, { page, terms }) {
@@ -66,7 +67,7 @@ export class MySqlGiftsRepository {
       page,
       select: "g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count",
       aggregate: terms.length ? undefined : "COUNT(*) AS total, SUM(g.reply_count) AS replies, COUNT(DISTINCT NULLIF(g.template_id, '')) AS templates",
-      scope: 'FROM gifts g WHERE g.user_id=?' + search.clause,
+      scope: "FROM gifts g WHERE g.user_id=? AND EXISTS (SELECT 1 FROM design_versions v WHERE v.id=g.design_version_id AND JSON_CONTAINS_PATH(v.document,'one','$.cardStudio'))" + search.clause,
       values: [userId, ...search.values],
       order: `(${archived}), g.created_at DESC, g.id DESC`,
     });

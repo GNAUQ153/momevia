@@ -1,13 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { once } from 'node:events';
 import { summarizePublications } from '../../src/modules/checkout/publication-usage.mjs';
 import { CheckoutService } from '../../src/modules/checkout/checkout.service.mjs';
 import { MySqlCheckoutRepository } from '../../src/modules/checkout/mysql.repository.mjs';
 import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
-import { registerRoutes } from '../../src/modules/checkout/routes.mjs';
-import { Router, HttpError } from '../../src/shared/http.mjs';
 
 const buyer = { sub: 'buyer' };
 const expected = { basis: 'existing_gifts', sources: { legacy: 1, template: 2 }, total: 3, quotaEnforced: false };
@@ -38,36 +34,6 @@ test('MySQL chỉ đọc số thiệp của một tài khoản/mẫu; không joi
 test('Không báo số lượt bằng 0 giả trên JSON khi thiếu nguồn dữ liệu', async () => {
   const service = new CheckoutService({ repository: { all() { throw Error('Must not infer from orders'); } } });
   await assert.rejects(service.publicationUsage(buyer, 'premium'), { status: 503 });
-});
-
-test('HTTP: cần session, chỉ dùng chủ thiệp đã xác thực và không trả dữ liệu cá nhân', async () => {
-  const service = new CheckoutService({ repository: { async publicationGroups(userId, templateId) {
-    assert.equal(templateId, 'premium');
-    return userId === 'buyer' ? [{ source: 'template', total: 2 }] : [];
-  } } });
-  const router = new Router();
-  registerRoutes(router, { service, config: {}, resolveUser: async req => {
-    const actor = req.headers['x-fixture-user'];
-    if (!actor) throw new HttpError(401, 'Unauthorized');
-    return { sub: actor };
-  } });
-  const server = http.createServer((req, res) => router.handle(req, res));
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const get = actor => fetch(`http://127.0.0.1:${server.address().port}/licenses/premium/publications?userId=buyer`, { headers: actor ? { 'x-fixture-user': actor } : {} });
-  try {
-    assert.equal((await get()).status, 401);
-    const other = await get('other');
-    assert.equal(other.status, 200);
-    assert.equal(other.headers.get('cache-control'), 'no-store');
-    assert.equal((await other.json()).total, 0);
-    const own = await (await get('buyer')).json();
-    assert.equal(own.total, 2);
-    assert.doesNotMatch(JSON.stringify(own), /userId|slug|message|recipientName|remaining/);
-  } finally {
-    server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
-  }
 });
 
 const purchase = { userId: 'buyer', templateId: 'premium', title: 'Mẫu', amount: 10000, provider: 'momo', isTest: true };

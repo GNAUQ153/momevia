@@ -37,12 +37,7 @@ test('Gói nguồn loại secret/data/dependency và phát hiện file bị sử
     const baselineContents = '{"formatVersion":1,"migrations":[]}\n';
     write(migrationBaseline, baselineContents);
     write('database/private-export.json', 'PRIVATE_SENTINEL');
-    // Chỉ đóng gói bundle update được duyệt; không gom cả thư mục updates.
-    write('database/updates/interactive-cards-20261122-v1.json', '{"formatVersion":1,"changes":[]}\n');
-    // Dữ liệu mẫu phục vụ kiểm thử các bundle thư viện mới.
-    write('database/updates/template-refresh-natural-20261123-v2.json', '{"formatVersion":1,"changes":[]}\n');
-    write('database/updates/natural-motion-loop-20261123-v1.json', '{"formatVersion":1,"changes":[]}\n');
-    write('database/updates/natural-open-elements-20261123-v1.json', '{"formatVersion":1,"changes":[]}\n');
+    // Thư viện mẫu và bundle rollout đã gỡ: file trong database/updates không được đóng gói.
     write('database/updates/private-export.json', 'PRIVATE_SENTINEL');
     write('database/migrations/001_initial.sql', '-- schema fixture\n');
     write('database/migrations/003_identity_catalog.sql', '-- v0.9 fixture\n');
@@ -91,10 +86,6 @@ test('Gói nguồn loại secret/data/dependency và phát hiện file bị sử
     });
     assert(!fs.existsSync(path.join(release, 'database/private-export.json')));
     assert(!manifest.files.some(entry => entry.path === 'database/private-export.json'));
-    const updateBundle = 'database/updates/interactive-cards-20261122-v1.json';
-    assert(fs.existsSync(path.join(release, updateBundle)), 'Thiếu bundle rollout trong gói phát hành');
-    assert(manifest.files.some(entry => entry.path === updateBundle), 'Bundle rollout không có trong manifest');
-    assert.equal(fs.readFileSync(path.join(release, updateBundle), 'utf8'), '{"formatVersion":1,"changes":[]}\n');
     assert(!fs.existsSync(path.join(release, 'database/updates/private-export.json')), 'Không đóng gói file update ngoài allowlist');
     assert(fs.existsSync(path.join(release, 'database/migrations/001_initial.sql')));
     assert(fs.existsSync(path.join(release, 'database/migrations/003_identity_catalog.sql')));

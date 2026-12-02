@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { MySqlUsersRepository, MySqlSessionStore, MySqlRoleService } from '../../src/modules/identity/mysql.repositories.mjs';
-import { MySqlTemplatesRepository, MySqlFavoritesService } from '../../src/modules/catalog/mysql.repositories.mjs';
 
 const id = randomUUID();
 const user = {id,provider:'email',providerId:'foo@example.test',name:'Foo',email:'foo@example.test',
@@ -96,26 +95,3 @@ test('MySQL đổi role và ghi log cùng giao dịch, kiểm lại actor sau kh
   assert.deepEqual(audits,[['a','b','admin','creator']]);
 });
 
-test('MySQL Catalog preserves template payload and guards Favorites before SQL', async () => {
-  let stored;
-  const queries=[];
-  const client={async execute(sql, params=[]) {
-    queries.push([sql,params]);
-    if(sql.includes('INSERT INTO templates')) {stored=params;return [{}];}
-    if(sql.includes('SELECT * FROM templates')) return [[{id:stored[0],creator_id:stored[1],title:stored[2],
-      style:stored[3],theme:stored[4],price_vnd:stored[5],status:stored[6],created_at:stored[7],payload:stored[8]}]];
-    if(sql.includes('SELECT template_id')) return [[{templateId:'seed-1'}]];
-    return [[]];
-  }};
-  const repo=new MySqlTemplatesRepository(client);
-  const template={id:'seed-1',creatorId:'system',title:'Mẫu 1',style:'Vui',theme:'mint',price:0,
-    status:'published',createdAt:'2026-11-01T00:00:00.000Z',subtitle:'Một mẫu'};
-  await repo.insert(template);
-  assert.equal((await repo.get('seed-1')).subtitle,'Một mẫu');
-  assert.equal(stored[1],null);
-  const favorites=new MySqlFavoritesService(client);
-  await assert.rejects(favorites.set(id,'missing',true,new Set(['seed-1'])),{status:404});
-  assert.deepEqual(await favorites.list(id,new Set(['seed-1'])),['seed-1']);
-  await favorites.set(id,'seed-1',true,new Set(['seed-1']));
-  assert(queries.some(([sql])=>sql.includes('ON DUPLICATE KEY UPDATE')));
-});

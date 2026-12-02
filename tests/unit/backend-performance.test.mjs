@@ -50,7 +50,7 @@ test('Histogram có kích thước cố định, không ghi URL hoặc nhãn tù
     f.advance(i === 999 ? 15000 : 7); res.emit('finish');
   }
   f.tick(); const report = f.reports[0];
-  assert.equal(Object.keys(report.http.groups).length, 8);
+  assert.equal(Object.keys(report.http.groups).length, 7);
   assert.equal(report.http.groups.other.count, 1000);
   assert.equal(report.http.groups.other.status['5xx'], 1000);
   assert.equal(report.http.groups.other.p99UpperMs, 10);
@@ -60,16 +60,16 @@ test('Histogram có kích thước cố định, không ghi URL hoặc nhãn tù
 
 test('Cửa sổ mới không đếm trùng, giữ request chưa hoàn thành', () => {
   const f = fixture(); f.monitor.start();
-  const res = response(); f.monitor.observeResponse(res)('catalog');
+  const res = response(); f.monitor.observeResponse(res)('gifts');
   f.advance(30000); f.tick();
   assert.equal(f.reports[0].http.inFlight, 1);
-  assert.equal(f.reports[0].http.groups.catalog.count, 0);
+  assert.equal(f.reports[0].http.groups.gifts.count, 0);
   res.emit('finish'); f.advance(30000); f.tick();
-  assert.equal(f.reports[1].http.groups.catalog.count, 1);
-  assert.equal(f.reports[1].http.groups.catalog.p95UpperMs, 30000);
+  assert.equal(f.reports[1].http.groups.gifts.count, 1);
+  assert.equal(f.reports[1].http.groups.gifts.p95UpperMs, 30000);
   assert.equal(f.reports[1].http.peakInFlight, 1);
-  f.advance(30000); f.tick(); assert.equal(f.reports[2].http.groups.catalog.count, 0);
-  assert.equal(f.reports[2].http.groups.catalog.p95UpperMs, null);
+  f.advance(30000); f.tick(); assert.equal(f.reports[2].http.groups.gifts.count, 0);
+  assert.equal(f.reports[2].http.groups.gifts.p95UpperMs, null);
 });
 
 test('CPU theo một core, RSS theo byte và ELU theo cửa sổ', () => {

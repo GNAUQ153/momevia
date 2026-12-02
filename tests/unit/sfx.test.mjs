@@ -7,8 +7,6 @@ import { createDocument,createElement } from '../../web/js/shared/canvas/index.j
 import { cleanGiftLayout } from '../../web/js/shared/canvas/clean-layout.js';
 import { validatePcmWav,sfxCatalog } from '../../src/modules/designs/audio.service.mjs';
 import { encodeWav,trimPcm,sampleWindow } from '../../web/js/shared/canvas/audio-pcm.js';
-import { createSoundPlayer } from '../../web/js/features/gift-runtime/audio.js';
-import { normalizeSoundSearch } from '../../web/js/features/canvas-editor/sound-editor.js';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -24,7 +22,7 @@ function documentWithSound(){const d=createDocument();d.schemaVersion=d.registry
 test('legacy synthesized v1 stays byte-compatible for already-pinned gifts',()=>{
  const catalog=sfxCatalog(1);assert.equal(catalog.assets.length,40);const groups=new Map(),hashes=new Set();
  for(const a of catalog.assets){const bytes=fs.readFileSync(new URL('../../'+a.sourceFile,import.meta.url)),pcm=validatePcmWav(bytes);assert.equal(pcm.sampleCount,a.sampleCount);assert.equal(pcm.durationMs,a.durationMs);assert.equal(bytes.length,a.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),a.sha256);assert(a.name.vi&&a.name.en&&a.author&&a.evidence&&a.sourceFile);assert.equal(a.license,'CC0-1.0');groups.set(a.group,(groups.get(a.group)||0)+1);hashes.add(a.sha256);let peak=0;for(let i=44;i<bytes.length;i+=2)peak=Math.max(peak,Math.abs(bytes.readInt16LE(i)));assert(peak>1000&&peak<30000);}
- assert.equal(hashes.size,40);assert.equal(groups.size,8);assert.deepEqual([...groups.values()],Array(8).fill(5));assert.equal(normalizeSoundSearch('BÓC NIÊM PHONG Đẹp'),'boc niem phong dep');
+ assert.equal(hashes.size,40);assert.equal(groups.size,8);assert.deepEqual([...groups.values()],Array(8).fill(5));
 });
 test('SFX requires v3, private refs are typed and public/regift projections preserve only the intended sound',()=>{
  const d=documentWithSound();assert.deepEqual(validateDocument(d),d);d.schemaVersion=d.registryVersion=2;assert.throws(()=>validateDocument(d));d.schemaVersion=d.registryVersion=3;
@@ -51,14 +49,6 @@ test('Canvas v3 keeps background music and both sound kinds through public proje
  assert.deepEqual(regift.assets,[]);
 });
 
-test('Creator v3 permits background music personalization while keeping element sounds locked',()=>{
- const service=new DesignsService({}),document=documentWithSound();
- const current={document,policy:{kind:'creator-template',editableBindings:[],photoId:null}};
- const next=structuredClone(document);next.soundtrack={id:'calm-dawn',volume:.35};
- assert.doesNotThrow(()=>service.enforcePolicy(current,next));
- next.elements[0].sound.volume=.1;
- assert.throws(()=>service.enforcePolicy(current,next),error=>error.code==='LOCKED_ELEMENT');
-});
 test('PCM export cuts exact middle samples without gain; start/end/minimum clips and malformed server headers',()=>{
  const samples=Float32Array.from({length:132300},(_,i)=>Math.sin(2*Math.PI*(i<44100?220:i<88200?880:1760)*i/44100)*.4),buffer={sampleRate:44100,length:samples.length,numberOfChannels:1,getChannelData:()=>samples};
  for(const [start,end]of [[1000,2000],[0,100],[2900,3000],[0,10000]]){
@@ -67,13 +57,6 @@ test('PCM export cuts exact middle samples without gain; start/end/minimum clips
  }
  const bytes=Buffer.from(encodeWav(samples.slice(0,4410)));for(const offset of [0,4,8,12,16,20,22,24,28,32,34,36,40]){const bad=Buffer.from(bytes);bad[offset]^=1;assert.throws(()=>validatePcmWav(bad));}
  assert.throws(()=>sampleWindow(0,99,44100,44100));assert.throws(()=>validatePcmWav(Buffer.concat([bytes,Buffer.from([0])])));
-});
-test('runtime stays silent initially, limits voices, starts cached sound synchronously, and drops stale fetches',async()=>{
- let requests=0,starts=0,stops=0,closed=0,gainValue;const buffer={duration:.85},context={state:'running',destination:{},resume:async()=>{},close:async()=>{closed++;},decodeAudioData:async()=>buffer,createGain:()=>({gain:{set value(v){gainValue=v;}},connect(){},disconnect(){}}),createBufferSource:()=>({connect(){},disconnect(){},start(){starts++;},stop(){stops++;}})};
- const player=createSoundPlayer({assetUrl:()=>'/private.wav',contextFactory:()=>context,fetcher:async()=>{requests++;return new Response(new Uint8Array(44));}});
- assert.equal(await player.play(sound),false);assert.equal(requests,0);await player.play(sound,{explicit:true});assert.equal(starts,1);assert.equal(gainValue,.6);
- player.setEnabled(true);const pending=player.play(sound);assert.equal(starts,2,'cached sound starts inside the activation call');await pending;assert(stops>=1);player.setEnabled(false);player.dispose();assert.equal(closed,1);
- let resolve;const late=new Promise(r=>{resolve=r;}),other=createSoundPlayer({assetUrl:()=>'/slow.wav',contextFactory:()=>context,fetcher:()=>late});const play=other.play(sound,{explicit:true});other.cancelPending();resolve(new Response(new Uint8Array(44)));await play;assert.equal(starts,2);other.dispose();
 });
 test('binary API enforces actual/declaration sizes, media type and PCM sample boundaries',async()=>{
  const bytes=Buffer.from(encodeWav(new Float32Array(4410))),make=(headers,body=bytes)=>{const req=Readable.from([body]);req.headers=headers;return req;};

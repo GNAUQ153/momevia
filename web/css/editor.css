@@ -486,27 +486,6 @@ body.is-designing #main {
   padding: 5px;
   font-size: 10px;
 }
-.editor-guide {
-  position: absolute;
-  pointer-events: none !important;
-  z-index: 5;
-  background: #ea477c;
-}
-.editor-guide-x {
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-}
-.editor-guide-y {
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-}
-.editor-guide[hidden] {
-  display: none;
-}
 .editor-stage-scroll {
   overflow: auto;
   min-height: 450px;
@@ -521,6 +500,7 @@ body.is-designing #main {
 }
 .editor-artboard-surround {
   position: relative;
+  isolation: isolate;
   margin: 0 auto;
   box-shadow: 0 5px 30px #28153c1a;
   flex: none;
@@ -596,23 +576,29 @@ body.is-designing #main {
   outline-offset: 2px;
   pointer-events: none;
 }
-.editor-selection-outline .editor-resize-handle {
-  position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 15px;
-  height: 15px;
-  border: 2px solid white;
-  background: var(--purple);
-  border-radius: 3px;
-  pointer-events: auto;
-  cursor: nwse-resize;
-  touch-action: none;
+/* Khung chọn chính là proxy của Moveable; Moveable tự vẽ viền, tay cầm và đường bắt dính. */
+.editor-selection-outline.is-transformable {
+  outline: 0;
 }
-.editor-resize-handle::after {
-  content: "";
-  position: absolute;
-  inset: -12px;
+/* Tay cầm Moveable (Transform Engine): màu thương hiệu, nằm trong lớp xếp chồng của tấm thiệp. */
+.editor-artboard-surround .editor-transform-controls {
+  --moveable-color: var(--purple);
+}
+.editor-artboard-surround .editor-transform-controls .moveable-control {
+  border: 2px solid white;
+  box-shadow: 0 1px 3px #28153c40;
+}
+.editor-artboard-surround .editor-transform-controls .moveable-rotation-control {
+  border-color: white;
+  background: var(--purple);
+}
+@media (pointer: coarse) {
+  .editor-artboard-surround .editor-transform-controls .moveable-control {
+    width: 24px;
+    height: 24px;
+    margin-top: -12px;
+    margin-left: -12px;
+  }
 }
 .editor-dragging .editor-stage-element {
   transition: none !important;
@@ -754,21 +740,6 @@ body.is-designing #main {
   line-height: 1.6;
 }
 .editor-error[hidden] {
-  display: none;
-}
-.editor-preflight {
-  padding: 12px;
-  border: 1px solid #e8a3b5;
-  border-radius: 10px;
-  background: white;
-  margin: 8px 0;
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  align-items: center;
-  font-size: 12px;
-}
-.editor-preflight[hidden] {
   display: none;
 }
 .editor-session-actions {

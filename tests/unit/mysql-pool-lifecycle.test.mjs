@@ -1,11 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
-import { createRepositories as identity } from '../../src/modules/identity/repositories.mjs';
-import { createRepositories as catalog } from '../../src/modules/catalog/repositories.mjs';
-import { createRepositories as checkout } from '../../src/modules/checkout/repositories.mjs';
-import { createRepositories as gifts } from '../../src/modules/gifts/repositories.mjs';
-import { createRepositories as support } from '../../src/modules/support/repositories.mjs';
 
 const env = { MYSQL_PASSWORD: 'fixture-only', MYSQL_DATABASE: 'momevia_test' };
 const deferred = () => Promise.withResolvers();
@@ -26,25 +21,6 @@ function fixture(overrides = {}) {
   const client = new MySqlClient({ env, createPool: () => { calls.push('pool'); return pool; } });
   return { client, pool, connection, calls };
 }
-
-test('Các Repository nhận cùng client nhưng chế độ độc lập vẫn có client riêng', () => {
-  const settings = ['IDENTITY_STORAGE', 'CATALOG_STORAGE', 'CHECKOUT_STORAGE', 'GIFTS_STORAGE', 'SUPPORT_STORAGE'];
-  const previous = settings.map(key => process.env[key]);
-  try {
-    settings.forEach(key => { process.env[key] = 'mysql'; });
-    const { client } = fixture();
-    const repos = [identity(client).users, catalog(client).templates, catalog(client).favoritesService,
-      checkout(client).orders, gifts(client).gifts, gifts(client).replies, support(client).requests];
-    for (const repo of repos) assert.equal(repo.client, client);
-    assert.notEqual(identity().client, catalog().client);
-    assert.notEqual(support().requests.client, client);
-    settings.forEach(key => { process.env[key] = 'json'; });
-    assert.equal(identity(client).client, undefined);
-    assert.equal(checkout(client).client, undefined);
-  } finally {
-    settings.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
-  }
-});
 
 test('Nhiều truy vấn đồng thời chỉ khởi tạo một pool', async () => {
   const { client, calls } = fixture();

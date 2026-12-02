@@ -27,11 +27,7 @@ test('Ctrl/Cmd+Z, Shift+Z và Ctrl+Y xử lý thống nhất, không chặn Alt/
 
 test('Designer sử dụng cùng guard cho trước khi đóng tab và rời route', () => {
   const source = fs.readFileSync(new URL('../../web/js/pages/designer.js', import.meta.url), 'utf8');
-  assert.match(source, /const beforeUnload = \(event\) => \{[\s\S]*?if \(hasUnsaved\(\)\)/);
+  assert.match(source, /addEventListener\("beforeunload", event => \{[\s\S]*?if \(!hasUnsaved\(\)\) return;/);
   assert.match(source, /function beforeLeave\(\) \{[\s\S]*?!hasUnsaved\(\)/);
   assert.match(source, /function hasUnsaved\(\) \{[\s\S]*?hasPendingEditorWork/);
-  const keyboard = fs.readFileSync(new URL('../../web/js/features/canvas-editor/keyboard-handler.js', import.meta.url), 'utf8');
-  assert.match(source, /safe\(handleKey\), \{ signal \}/);
-  assert.match(keyboard, /const historyAction = historyShortcut\(event\)/);
-  assert.match(keyboard, /if \(stopKeys\(event.target\) \|\| document.querySelector\("dialog\[open\]"\)\)/);
 });

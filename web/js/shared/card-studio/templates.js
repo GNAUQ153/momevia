@@ -1,0 +1,123 @@
+import { CARD_STUDIO_VERSION, elementId } from './model.js';
+
+// Bộ template hoàn chỉnh: mỗi mẫu là một hệ thống thiết kế đồng bộ (phong thư, lót, dấu niêm, thiệp chính,
+// phông nền, sticker, hiệu ứng) với bảng màu, typography và chuyển động riêng.
+// Chữ mẫu lấy qua copy(key) để server/client dịch theo ngôn ngữ; chữ gắn binding lấy từ document.bindings.
+
+const text = (x, y, width, height, props) => ({ type: 'text', x, y, width, height, rotation: 0, props });
+const sticker = (x, y, size, id, rotation = 0, extra = {}) => ({ type: 'sticker', x, y, width: size, height: size, rotation, props: { sticker: id, ...extra } });
+const image = (x, y, width, height, frame, frameColor) => ({ type: 'image', x, y, width, height, rotation: 0, props: { assetId: null, frame, frameColor, focusX: .5, focusY: .5, zoom: 1 } });
+const shape = (x, y, width, height, props, rotation = 0) => ({ type: 'shape', x, y, width, height, rotation, props });
+
+export const CARD_TEMPLATES = Object.freeze([
+  {
+    // Văn phòng phẩm cổ điển: kem, đỏ anh đào, khăn caro, dấu sáp đỏ rượu.
+    id: 'cherry-post', mode: 'greeting', themes: ['vintage', 'meetup'],
+    envelope: { shape: 'classic', color: '#efe2cc', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#c8243f',
+      stickers: [sticker(474, 286, 92, 'heart-stamp', 6), sticker(36, 300, 110, 'postmark', -8)] },
+    liner: { color: '#f8ecea', pattern: 'gingham', patternColor: '#d23a52' },
+    seal: { kind: 'wax', color: '#9e1b32', mark: 'initials', text: '' },
+    openEffect: { kind: 'petals', intensity: 2, sound: true },
+    background: { kind: 'gingham', color: '#fdf2f1', accent: '#ecb4bf' },
+    card: { paper: '#fbf5ea', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#c8243f', border: 'fine', borderColor: '#c8243f',
+      elements: copy => [
+        text(60, 78, 480, 36, { text: copy('kicker'), font: 'sans', size: 17, color: '#c8243f', align: 'center', weight: 600, letterSpacing: 6, uppercase: true }),
+        text(50, 122, 500, 120, { text: '', font: 'italic', size: 74, color: '#9e1b32', align: 'center', weight: 500, lineHeight: 1.05, binding: 'recipientName' }),
+        shape(240, 254, 120, 12, { shape: 'divider', stroke: '#c8243f', strokeWidth: 2 }),
+        image(150, 290, 300, 330, 'arch', '#fbf5ea'),
+        sticker(418, 520, 118, 'cherry', 12),
+        sticker(54, 300, 84, 'daisy', -14),
+        text(70, 640, 460, 120, { text: '', font: 'serif', size: 22, color: '#4a3530', align: 'center', lineHeight: 1.5, binding: 'message' }),
+        text(70, 768, 460, 44, { text: '', font: 'italic', size: 28, color: '#9e1b32', align: 'center', binding: 'senderName' }),
+      ] },
+  },
+  {
+    // Y2K / digital scrapbook: tím oải hương ánh ngọc trai, xanh cobalt, sao và đĩa disco.
+    id: 'y2k-starlight', mode: 'greeting', themes: ['y2k', 'birthday'],
+    envelope: { shape: 'pointed', color: '#cbc3f3', material: 'pearl', texture: 'speckle', pattern: 'stars', patternColor: '#f6f3ff',
+      stickers: [sticker(470, 40, 80, 'sparkle', 8), sticker(60, 300, 70, 'star', -12)] },
+    liner: { color: '#2d3bbf', pattern: 'stars', patternColor: '#f6d56b' },
+    seal: { kind: 'sticker', color: '#f6d56b', mark: 'star', text: '' },
+    openEffect: { kind: 'sparkles', intensity: 3, sound: true },
+    background: { kind: 'stripe', color: '#efebff', accent: '#ddd5ff' },
+    card: { paper: '#f5f2ff', material: 'pearl', texture: 'none', pattern: 'dots', patternColor: '#ddd6ff', border: 'scallop', borderColor: '#7c6cf2',
+      elements: copy => [
+        text(60, 70, 480, 40, { text: copy('kicker'), font: 'grotesk', size: 20, color: '#7c6cf2', align: 'center', weight: 700, letterSpacing: 4, uppercase: true }),
+        text(40, 110, 520, 190, { text: '', font: 'grotesk', size: 82, color: '#2d3bbf', align: 'center', weight: 800, lineHeight: .95, uppercase: true, binding: 'recipientName' }),
+        image(170, 300, 260, 260, 'circle', '#ffffff'),
+        sticker(408, 268, 120, 'disco', 10),
+        sticker(66, 470, 110, 'balloon', -10),
+        sticker(430, 520, 70, 'sparkle', 0),
+        text(70, 600, 460, 140, { text: '', font: 'sans', size: 21, color: '#3a3570', align: 'center', lineHeight: 1.5, binding: 'message' }),
+        text(70, 756, 460, 44, { text: '', font: 'grotesk', size: 26, color: '#7c6cf2', align: 'center', weight: 700, binding: 'senderName' }),
+      ] },
+  },
+  {
+    // Editorial tối giản cho thiệp mời: xanh mực, ngà, nhũ vàng; chữ lớn kiểu tạp chí.
+    id: 'editorial-noir', mode: 'invitation', themes: ['graduation', 'meetup'],
+    envelope: { shape: 'square', color: '#1f2a44', material: 'linen', texture: 'linen', pattern: 'none', patternColor: '#c9a45c', stickers: [] },
+    liner: { color: '#f4efe6', pattern: 'stripe', patternColor: '#c9a45c' },
+    seal: { kind: 'wax', color: '#c9a45c', mark: 'initials', text: '' },
+    openEffect: { kind: 'confetti', intensity: 1, sound: true },
+    background: { kind: 'paper', color: '#ebe6dd', accent: '#c9a45c' },
+    card: { paper: '#f8f4ec', material: 'linen', texture: 'grain', pattern: 'none', patternColor: '#c9a45c', border: 'double', borderColor: '#1f2a44',
+      elements: copy => [
+        text(60, 74, 480, 30, { text: copy('kicker'), font: 'sans', size: 15, color: '#8a7444', align: 'center', weight: 600, letterSpacing: 8, uppercase: true }),
+        text(50, 118, 500, 96, { text: '', font: 'display', size: 64, color: '#1f2a44', align: 'center', weight: 500, lineHeight: 1, binding: 'recipientName' }),
+        text(60, 222, 480, 40, { text: copy('headline'), font: 'italic', size: 30, color: '#8a7444', align: 'center' }),
+        shape(270, 276, 60, 10, { shape: 'line', stroke: '#c9a45c', strokeWidth: 2 }),
+        image(120, 306, 360, 300, 'polaroid', '#ffffff'),
+        sticker(440, 560, 96, 'fern', 16),
+        text(70, 636, 460, 120, { text: '', font: 'serif', size: 21, color: '#33384a', align: 'center', lineHeight: 1.55, binding: 'message' }),
+        text(70, 764, 460, 40, { text: '', font: 'sans', size: 16, color: '#1f2a44', align: 'center', weight: 600, letterSpacing: 4, uppercase: true, binding: 'senderName' }),
+      ] },
+  },
+]);
+
+export const CARD_TEMPLATE_IDS = Object.freeze(CARD_TEMPLATES.map(template => template.id));
+export const DEFAULT_CARD_TEMPLATE = 'cherry-post';
+export const cardTemplate = id => CARD_TEMPLATES.find(template => template.id === id) ?? null;
+export const templateCopyKey = (templateId, key) => `cardStudio.template.${templateId}.${key}`;
+
+const withIds = (elements, newId) => elements.map(element => ({ id: newId(), ...structuredClone(element) }));
+
+/**
+ * Thiết kế mới theo mẫu.
+ * @param {{ templateId?: string, mode?: 'greeting'|'invitation', copy?: (key: string) => string, newId?: () => string }} options
+ */
+export function createCardDesign({ templateId = DEFAULT_CARD_TEMPLATE, mode, copy = () => '', newId = () => elementId() } = {}) {
+  const template = cardTemplate(templateId);
+  if (!template) throw new RangeError(`Không có mẫu ${templateId}.`);
+  const localized = key => copy(templateCopyKey(template.id, key));
+  return {
+    version: CARD_STUDIO_VERSION,
+    mode: mode ?? template.mode,
+    templateId: template.id,
+    envelope: { ...structuredClone(template.envelope), stickers: withIds(template.envelope.stickers, newId) },
+    liner: structuredClone(template.liner),
+    seal: structuredClone(template.seal),
+    openEffect: structuredClone(template.openEffect),
+    background: structuredClone(template.background),
+    card: { ...structuredClone({ ...template.card, elements: undefined }), elements: withIds(template.card.elements(localized), newId) },
+    items: { card: { kind: 'card', enabled: true } },
+    event: {},
+  };
+}
+
+/**
+ * Đổi mẫu: cập nhật toàn bộ hệ thống thiết kế, giữ lựa chọn của người dùng còn ý nghĩa
+ * (chế độ thiệp, vật phẩm bật/tắt, thông tin sự kiện, ảnh đã tải được đưa vào khung ảnh của mẫu mới).
+ */
+export function applyCardTemplate(design, templateId, options = {}) {
+  const next = createCardDesign({ ...options, templateId, mode: design.mode });
+  const photos = design.card.elements.filter(element => element.type === 'image' && element.props.assetId);
+  const frames = next.card.elements.filter(element => element.type === 'image');
+  frames.forEach((frame, index) => {
+    const photo = photos[index];
+    if (!photo) return;
+    Object.assign(frame.props, { assetId: photo.props.assetId, focusX: photo.props.focusX ?? .5, focusY: photo.props.focusY ?? .5 });
+  });
+  next.items = structuredClone(design.items);
+  if (design.event) next.event = structuredClone(design.event);
+  return next;
+}

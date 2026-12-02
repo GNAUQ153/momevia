@@ -4,7 +4,6 @@ import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
 import { ReconciliationAudit, sanitizeAuditRow } from '../../src/modules/payments/reconciliation-audit.mjs';
 import { registerPaymentRoutes } from '../../src/modules/payments/routes.mjs';
 import { adminPaymentsPage, adminReconciliationPanel } from '../../web/js/pages/admin-payments.js';
-import { creatorFinancePanel } from '../../web/js/pages/creator.js';
 import { readFile } from 'node:fs/promises';
 
 const buyer = { sub: 'buyer-one', role: 'sender' };
@@ -135,18 +134,6 @@ test('UI danh sách không chèn HTML không tin cậy và không có thao tác 
   assert.match(audit, /Giao dịch thử nghiệm/);
   assert.match(audit, /Thiếu biên nhận/);
   assert.doesNotMatch(audit, /data-action="(?:refund|pay|payout|mark-paid)"/);
-});
-
-test('UI Creator sử dụng báo cáo thật có lịch sử, escape tên mẫu; không hiển thị nút rút', () => {
-  const summary = { live: { orders: 1, grossVnd: 59000, platformFeeVnd: 11800, creatorVnd: 47200 }, sandbox: { orders: 0, grossVnd: 0, platformFeeVnd: 0, creatorVnd: 0 } };
-  const html = creatorFinancePanel({ summary, recent: [{
-    templateId: 'template<script>alert(1)</script>', orderId: '00000000-0000-4000-8000-000000000001',
-    creatorVnd: 47200, sandbox: false,
-  }] });
-  assert.match(html, /Giao dịch Creator gần đây/);
-  assert.match(html, /47\.200/);
-  assert.doesNotMatch(html, /<script>/);
-  assert.doesNotMatch(html, /data-action="(?:payout|withdraw|refund)"/);
 });
 
 test('Hai từ điển có cùng khóa và cùng bộ tham số nội suy', async () => {

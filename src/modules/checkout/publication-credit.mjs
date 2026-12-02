@@ -1,10 +1,10 @@
 import { localizedError } from '../../shared/http.mjs';
 import { activeEntitlementSql } from './entitlement-policy.mjs';
-import { systemCardType } from '../../../web/js/shared/card-type.js';
 
 // Invitations can personalize guest links to the same event. A greeting credit covers one fixed recipient.
-export function creditRecipientAllowed(templateId, invitation, mode, count) {
-  if (invitation || systemCardType(templateId) === 'invitation') return true;
+// Kho mẫu đã gỡ nên loại thiệp không còn suy ra từ mã mẫu; chỉ thiệp có thông tin sự kiện được coi là thiệp mời.
+export function creditRecipientAllowed(_templateId, invitation, mode, count) {
+  if (invitation) return true;
   return mode !== 'self' && (mode !== 'list' || count === 1);
 }
 

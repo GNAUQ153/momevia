@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, applyCardTemplate, cardStudioAssetIds, createCardDesign }
+  from '../../web/js/shared/card-studio/index.js';
+import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
+import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
+import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
+
+const read = file => JSON.parse(fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+const vi = read('web/assets/locales/vi.json');
+const en = read('web/assets/locales/en.json');
+const copy = key => vi[key];
+
+function documentWith(design) {
+  const document = createDocument({ presetId: 'envelope-basic' });
+  document.cardStudio = design;
+  return document;
+}
+
+test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc lập và có chữ VI/EN', () => {
+  for (const template of CARD_TEMPLATES) {
+    const design = createCardDesign({ templateId: template.id, copy });
+    validateDocument(documentWith(design));
+    assert.equal(design.templateId, template.id);
+    assert(design.card.elements.length >= 6, `${template.id}: thiệp chính phải gồm nhiều element`);
+    assert(new Set(design.card.elements.map(element => element.type)).size >= 3, `${template.id}: chữ, ảnh, sticker là element riêng`);
+    assert(design.card.elements.some(element => element.props.binding === 'recipientName'));
+    assert(design.card.elements.some(element => element.type === 'image' && element.props.assetId === null), 'khung ảnh trống vẫn giữ trong bố cục');
+    for (const key of ['name', 'note', 'kicker']) {
+      assert(vi[`cardStudio.template.${template.id}.${key}`], `vi ${template.id}.${key}`);
+      assert(en[`cardStudio.template.${template.id}.${key}`], `en ${template.id}.${key}`);
+    }
+  }
+  // Bản sắc riêng: không hai mẫu nào trùng màu phong thư/lót/dấu niêm hay hiệu ứng mở.
+  for (const key of ['envelope.color', 'liner.color', 'seal.color', 'openEffect.kind', 'background.kind']) {
+    const values = CARD_TEMPLATES.map(template => key.split('.').reduce((value, part) => value[part], template));
+    assert.equal(new Set(values).size, values.length, key);
+  }
+});
+
+test('Dữ liệu sai bị chặn với đường dẫn trường rõ ràng (client và server dùng chung)', () => {
+  const base = createCardDesign({ copy });
+  const cases = [
+    [design => { design.extra = 1; }, /cardStudio\.extra/],
+    [design => { design.envelope.color = 'red'; }, /envelope\.color.*#RRGGBB/],
+    [design => { design.templateId = 'khong-co'; }, /templateId/],
+    [design => { design.card.elements[0].props.font = 'comic'; }, /props\.font/],
+    [design => { design.card.elements.push({ ...structuredClone(design.card.elements[0]) }); }, /trùng mã/],
+    [design => { design.card.elements[0].props.text = 'a\u0007b'; }, /ký tự không hợp lệ/],
+    [design => { design.card.elements[0].x = 1e9; }, /\.x/],
+    [design => { design.card.elements.find(element => element.type === 'sticker').props.sticker = 'emoji'; }, /thư viện/],
+    [design => { design.envelope.stickers.push({ ...design.card.elements[0], id: 'textonenv' }); }, /chỉ nhận sticker/],
+    [design => { design.event = { date: '01/12/2026' }; }, /YYYY-MM-DD/],
+    [design => { design.items.card.kind = 'photo'; }, /không khớp/],
+    [design => { design.card.elements = Array.from({ length: 41 }, (_, index) => ({ ...structuredClone(base.card.elements[0]), id: `e${index}` })); }, /tối đa 40/],
+    [design => { design.card.elements.find(element => element.type === 'image').props.assetId = randomUUID(); }, /chưa được khai báo/],
+  ];
+  for (const [mutate, pattern] of cases) {
+    const design = structuredClone(base);
+    mutate(design);
+    assert.throws(() => validateDocument(documentWith(design)), pattern);
+  }
+  const both = documentWith(structuredClone(base));
+  both.envelopeStudio = {};
+  assert.throws(() => validateDocument(both), /hai trình thiết kế/);
+});
+
+test('Ảnh của Card Studio được khai báo, giữ trong bản công khai và tính vào quyền sở hữu tài sản', () => {
+  const design = createCardDesign({ copy });
+  const assetId = randomUUID();
+  design.card.elements.find(element => element.type === 'image').props.assetId = assetId;
+  const document = documentWith(design);
+  document.assets.push({ assetId, kind: 'image' });
+  validateDocument(document);
+  assert.deepEqual(cardStudioAssetIds(design), [assetId]);
+  assert(assetIds(document).includes(assetId));
+  const published = publicDocument(document);
+  assert.deepEqual(published.cardStudio, design);
+  assert(published.assets.some(asset => asset.assetId === assetId));
+});
+
+test('Ảnh kèm và ghi âm giữ đúng loại tài sản khi xuất bản', () => {
+  const design = createCardDesign({ copy });
+  const document = documentWith(design);
+  const photoId = randomUUID(), audioId = randomUUID(), unusedId = randomUUID();
+  document.schemaVersion = document.registryVersion = 3;
+  document.assets = [{ assetId: photoId, kind: 'image' }, { assetId: audioId, kind: 'audio' }, { assetId: unusedId, kind: 'image' }];
+  design.items.photo = { kind: 'photo', assetId: photoId, caption: 'Kỷ niệm' };
+  design.items.record = { kind: 'record', assetId: audioId };
+  design.items.sticker = { kind: 'sticker', stickerId: 'pine' };
+  design.items.card.intro = 'Một món quà nhỏ';
+  assert.deepEqual(publicDocument(document).assets, document.assets.slice(0, 2));
+  assert.deepEqual(applyCardTemplate(design, 'editorial-noir', { copy }).items, design.items);
+  design.items.record.assetId = photoId;
+  assert.throws(() => validateDocument(document), /items\.record\.assetId/);
+  design.items.record = { kind: 'record', trackId: 'https://example.test/music' };
+  assert.throws(() => validateDocument(document), /items\.record\.trackId/);
+});
+
+test('Đổi mẫu cập nhật cả hệ thống thiết kế, giữ ảnh, vật phẩm bật/tắt, thông tin sự kiện và loại thiệp', () => {
+  const design = createCardDesign({ templateId: 'cherry-post', copy, mode: 'invitation' });
+  const assetId = randomUUID();
+  design.card.elements.find(element => element.type === 'image').props.assetId = assetId;
+  design.items.card.enabled = false;
+  design.event = { title: 'Tiệc tối', date: '2027-01-02', time: '19:00' };
+  const next = applyCardTemplate(design, 'editorial-noir', { copy });
+  assert.equal(next.templateId, 'editorial-noir');
+  assert.equal(next.mode, 'invitation');
+  assert.equal(next.envelope.color, CARD_TEMPLATES.find(item => item.id === 'editorial-noir').envelope.color);
+  assert.equal(next.card.elements.find(element => element.type === 'image').props.assetId, assetId);
+  assert.equal(next.items.card.enabled, false);
+  assert.deepEqual(next.event, design.event);
+  assert.notEqual(next.card.elements[0].id, design.card.elements[0].id);
+});
+
+test('Thư viện sticker và mọi lựa chọn trong Studio có nhãn VI/EN', () => {
+  assert(STICKERS.length >= 20);
+  for (const sticker of STICKERS) {
+    assert(vi[`cardStudio.sticker.${sticker.id}`] && en[`cardStudio.sticker.${sticker.id}`], sticker.id);
+    assert(sticker.themes.length, sticker.id);
+    assert(sticker.parts.every(part => typeof part.d === 'string' && part.d.length > 4), sticker.id);
+  }
+  const groups = { shape: 'envelopeShape', material: 'material', texture: 'texture', pattern: 'pattern', seal: 'sealKind', mark: 'sealMark',
+    effect: 'openEffect', background: 'background', border: 'cardBorder', font: 'font', align: 'align', binding: 'binding', frame: 'frame', shapeKind: 'shape' };
+  for (const [group, choice] of Object.entries(groups))
+    for (const value of CARD_CHOICES[choice]) {
+      assert(vi[`cardStudio.option.${group}.${value}`], `vi ${group}.${value}`);
+      assert(en[`cardStudio.option.${group}.${value}`], `en ${group}.${value}`);
+    }
+  const viKeys = Object.keys(vi).filter(key => key.startsWith('cardStudio.'));
+  const enKeys = Object.keys(en).filter(key => key.startsWith('cardStudio.'));
+  assert.deepEqual(new Set(viKeys), new Set(enKeys));
+});
+
+function service(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'momevia-card-studio-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repository = new JsonDesignRepository(path.join(root, 'canvas.json'));
+  return new DesignsService({ repository, publication: repository,
+    config: { giftTtlDays: 365, baseUrl: 'http://fixture.test' }, flags: { read: true, edit: true, publish: true },
+    mediaRoot: path.join(root, 'assets'), profile: { mode: 'json', supported: true } });
+}
+const owner = { sub: '6f2b1d55-4d2a-4c55-9d38-0c5a9e7b3a11', role: 'sender' };
+
+test('Server tạo bản nháp Card Studio, lưu thay đổi, không cho đổi loại trình thiết kế hay dùng ảnh của người khác', async t => {
+  const designs = service(t);
+  const { design } = await designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', mutationId: randomUUID() });
+  assert.equal(design.document.cardStudio.templateId, 'cherry-post');
+  assert.equal(design.document.cardStudio.card.elements[0].props.text, vi['cardStudio.template.cherry-post.kicker'], 'chữ mẫu dịch theo ngôn ngữ');
+  await assert.rejects(designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'canvas', mutationId: randomUUID() }),
+    error => error.code === 'INVALID_EDITOR');
+
+  const document = structuredClone(design.document);
+  document.cardStudio.envelope.color = '#1f2a44';
+  await designs.save(owner, design.id, { expectedRevision: design.revision, mutationId: randomUUID(), title: 'Thiệp phong thư', document });
+  const saved = await designs.get(owner, design.id);
+  assert.equal(saved.document.cardStudio.envelope.color, '#1f2a44');
+
+  const stripped = structuredClone(saved.document);
+  delete stripped.cardStudio;
+  await assert.rejects(designs.save(owner, design.id, { expectedRevision: saved.revision, mutationId: randomUUID(), title: 'x', document: stripped }),
+    error => error.code === 'INVALID_EDITOR');
+
+  const foreign = structuredClone(saved.document);
+  const assetId = randomUUID();
+  foreign.assets.push({ assetId, kind: 'image' });
+  foreign.cardStudio.card.elements.find(element => element.type === 'image').props.assetId = assetId;
+  await assert.rejects(designs.save(owner, design.id, { expectedRevision: saved.revision, mutationId: randomUUID(), title: 'x', document: foreign }),
+    error => error.code === 'ASSET_NOT_READY');
+});

@@ -43,7 +43,7 @@ async function auth(base) {
 async function ui(base) {
   const routes = [
     '/login', '/register', '/explore', '/policies/general', '/policies/payment', '/policies/privacy', '/policies/content',
-    '/js/catalog-filter.js', '/js/legal.js', '/css/auth-pages.css', '/css/catalog-filters.css', '/css/pagination.css', '/css/legal.css',
+    '/js/legal.js', '/js/pages/design-sets.js', '/css/auth-pages.css', '/css/card-studio.css', '/css/pagination.css', '/css/legal.css',
   ];
   for (const route of routes) {
     const response = await fetch(base + route);
@@ -68,60 +68,32 @@ async function upgrade(base) {
   assert.equal(logo.status, 200);
   assert.match(logo.headers.get('content-type'), /^image\/png/);
 
-  const { data: { templates } } = await call('/catalog/templates');
-  assert(templates.length >= 12);
-  const { id: templateId } = templates[0];
   const account = credentials();
-  await call('/catalog/favorites', { status: 401 });
-  const first = session((await call('/auth/register', { body: account, status: 201 })).headers);
-  const getFavorites = async cookie => (await call('/catalog/favorites', { cookie })).data.templateIds;
-  assert.deepEqual(await getFavorites(first), []);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await call('/catalog/favorites', { cookie: first, body: { templateId, saved: true } });
-    assert.deepEqual(await getFavorites(first), [templateId]);
-  }
+  session((await call('/auth/register', { body: account, status: 201 })).headers);
   const second = session((await call('/auth/register', { body: credentials(), status: 201 })).headers);
-  assert.deepEqual(await getFavorites(second), []);
-  await call('/catalog/favorites', { cookie: first, body: { templateId, saved: false } });
-  assert.deepEqual(await getFavorites(first), []);
 
   const ticket = { name: account.name, email: account.email, topic: 'Tạo và chia sẻ quà', message: 'Mình cần hỗ trợ một vấn đề khi tạo quà trên điện thoại.' };
   const result = await call('/support/requests', { body: ticket, status: 201 });
   assert.match(result.data.ticket.code, /^HT-\d{4}-[A-F0-9]{8}$/);
   await call('/support/admin/requests', { cookie: second, status: 403 });
   await call('/support/requests', { body: { ...ticket, email: 'invalid' }, status: 400 });
-  console.log('PASS trang chủ, logo cục bộ, danh mục, yêu thích và Support');
+  console.log('PASS trang chủ, logo cục bộ, đăng ký và Support');
 }
 
-async function legacy(base, adminCode) {
+// Kho mẫu, Yêu thích, Creator, duyệt mẫu, quyền mẫu và mua mẫu đã gỡ (Card Studio thay thế).
+// Các route cũ phải trả 404; tạo bản nháp từ mẫu trả 410; đổi role vẫn chỉ do Admin.
+async function retired(base, adminCode) {
   const call = client(base);
   assert.equal((await call('/auth/providers')).data.demo, true);
-  const { data: { templates } } = await call('/catalog/templates');
-  const free = templates.find(template => template.price === 0);
-  // 16 mẫu Originals đang miễn phí; mẫu trả phí cũ vẫn mua được qua link trực tiếp.
-  const paid = templates.find(template => template.price > 0) ||
-    (await call('/catalog/templates/midnight-bloom')).data.template;
-  assert(free && paid && paid.price > 0);
-  const demo = await call('/auth/demo', { body: { name: 'Người kiểm thử', deviceId: randomUUID() } });
-  const cookie = session(demo.headers);
-  const gift = { recipientName: 'Mai', senderName: 'An', message: 'Chúc mừng sinh nhật!', access: { open: 'link', send: 'link', read: 'link' } };
-  await call('/gifts/gifts', { cookie, body: { ...gift, templateId: paid.id }, status: 402 });
-  const { data: { gift: { slug } } } = await call('/gifts/gifts', { cookie, body: { ...gift, templateId: free.id }, status: 201 });
-  assert(slug.length > 18);
-  const route = `/gifts/gifts/${slug}`;
-  const { data: { gift: publicGift } } = await call(route);
-  assert.equal(publicGift.message, gift.message);
-  assert(!('userId' in publicGift));
-  await call(route + '/replies', { body: { name: 'Mai', message: 'Cảm ơn bạn!' }, status: 201 });
-  assert.equal((await call(route + '/replies')).data.replies.length, 1);
-  const licenseRoute = `/checkout/licenses/${encodeURIComponent(paid.id)}`;
-  await call(licenseRoute, { status: 401 });
-  assert.deepEqual((await call(licenseRoute, { cookie })).data, { templateId: paid.id, free: false, licensed: false });
-  assert.deepEqual((await call(`/checkout/licenses/${encodeURIComponent(free.id)}`, { cookie })).data, { templateId: free.id, free: true, licensed: true });
-  const purchase = await call('/checkout/orders/demo-purchase', { cookie, body: { templateId: paid.id }, status: 201 });
-  assert.equal(purchase.data.order.status, 'demo_paid');
-  assert.equal((await call(licenseRoute, { cookie })).data.licensed, true);
-  await call('/gifts/gifts', { cookie, body: { ...gift, templateId: paid.id }, status: 201 });
+  const cookie = session((await call('/auth/demo', { body: { name: 'Người kiểm thử', deviceId: randomUUID() } })).headers);
+  for (const route of ['/catalog/templates', '/catalog/templates/sunny-wishes', '/catalog/favorites',
+    '/catalog/creator/templates', '/catalog/admin/pending', '/checkout/licenses/sunny-wishes', '/designs/library'])
+    await call(route, { cookie, status: 404 });
+  const gift = { recipientName: 'Mai', senderName: 'An', message: 'Chúc mừng sinh nhật!', templateId: 'sunny-wishes' };
+  await call('/gifts/gifts', { cookie, body: gift, status: 404 });
+  await call('/checkout/orders/demo-purchase', { cookie, body: { templateId: 'sunny-wishes' }, status: 404 });
+  await call('/checkout/payments/create', { cookie, body: { templateId: 'sunny-wishes', method: 'payos' }, status: 404 });
+  await call('/designs/designs', { cookie, body: { source: { kind: 'template', templateId: 'sunny-wishes' }, mutationId: randomUUID() }, status: 410 });
 
   await call('/auth/creator', { cookie, body: {}, status: 403 });
   assert(adminCode, 'Cần DEMO_ADMIN_CODE riêng của fixture.');
@@ -130,18 +102,11 @@ async function legacy(base, adminCode) {
   const role = await call(`/auth/admin/users/${encodeURIComponent(userId)}/role`, { cookie: admin, body: { role: 'creator' } });
   assert.equal(role.headers.get('set-cookie'), null);
   assert.equal(role.data.user.role, 'creator');
-  const { data: { template } } = await call('/catalog/creator/templates', {
-    cookie, status: 201,
-    body: { title: `Mẫu cũ ${randomUUID().slice(0, 6)}`, subtitle: 'Mẫu mô phỏng do Creator đăng.', theme: 'rose', price: 39000 },
-  });
-  assert.equal(template.status, 'pending');
-  await call(`/catalog/templates/${template.id}`, { status: 404 });
-  await call(`/catalog/admin/templates/${template.id}/approve`, { cookie: admin, body: {} });
-  await call(`/catalog/templates/${template.id}`);
-  console.log('PASS hợp đồng legacy cho quà miễn phí, quyền mẫu có giá, phản hồi và duyệt mẫu');
+  await call('/catalog/creator/templates', { cookie, body: { title: 'Mẫu cũ', subtitle: 'Không còn nhận.', theme: 'rose', price: 0 }, status: 404 });
+  console.log('PASS route kho mẫu, Yêu thích, Creator và mua mẫu đã gỡ; bản nháp từ mẫu bị từ chối');
 }
 
-const suites = { auth, upgrade, legacy, ui };
+const suites = { auth, upgrade, retired, ui };
 export async function runHttpSmoke(base, { group = 'all', adminCode } = {}) {
   if (group !== 'all' && !Object.hasOwn(suites, group)) throw new Error(`Không có nhóm smoke ${group}.`);
   const selected = group === 'all' ? Object.values(suites) : [suites[group]];

@@ -70,7 +70,6 @@ test('Audit source thật gồm runtime, test, tool và bỏ vendor; không ch�
   const r = runUnusedAudit();
   assert(r.targets > 0 && r.scopes.runtime > 0 && r.scopes.test > 0 && r.scopes.tool > 0);
   assert(r.entries.includes('web/js/app.js'));
-  assert(r.entries.includes('web/js/catalog-bootstrap.js'));
   assert(!r.noIncoming.includes('web/js/app.js'));
   assert(!r.noIncoming.some(f => f.startsWith('web/js/vendor/')));
 });

@@ -3,6 +3,10 @@ import { isPaperTransition, playPaperTransition } from './scene-transition.js';
 import { effectSpeed, builtinPreset } from "../../shared/canvas/effects.js";
 import { celebrate, photoFragments } from './celebrations.js';
 import { playRecipe, playParticleRecipe, applyRecipeSurface } from './recipe-runtime.js';
+import { particlesOr } from './heavy-particles.js';
+
+export { useParticleEngine } from './heavy-particles.js';
+export { playCelebrations } from './celebrations.js';
 
 const duration = preset => preset.definition?.animation.duration || effectSpeed[preset.speed || "normal"];
 const standard = "cubic-bezier(.22,.61,.36,1)";
@@ -54,7 +58,7 @@ export function createMotion(isEnabled) {
     pending.add(stop);
     return () => pending.delete(stop);
   }
-  return { run, track, stats:()=>({animations:animations.size,pending:pending.size}), pause:()=>{paused=true;animations.forEach(a=>a.pause());}, resume:()=>{paused=false;if(isEnabled())animations.forEach(a=>a.play());}, cancel: () => pending.forEach(stop => stop()), enabled: isEnabled };
+  return { run, track, stats:()=>({animations:animations.size,pending:pending.size}), paused:()=>paused, pause:()=>{paused=true;animations.forEach(a=>a.pause());}, resume:()=>{paused=false;if(isEnabled())animations.forEach(a=>a.play());}, cancel: () => pending.forEach(stop => stop()), enabled: isEnabled };
 }
 
 const typewriters = new WeakMap();
@@ -196,6 +200,11 @@ export function playAmbience(stage,preset,motion,signal) {
   const custom = playParticleRecipe(stage, preset, motion, signal) || playRecipe(stage, preset, motion, signal);
   if (custom) return custom;
   if (['B05','B06','B07','B08'].includes(preset.id)) return celebrate(stage,preset,motion,signal);
+  // Pháo giấy, cánh hoa, sao, đom đóm: engine hạt (GPU) nếu được, nếu không thì DOM như trước.
+  return particlesOr(stage,preset,motion,signal,() => domAmbience(stage,preset,motion,signal));
+}
+
+function domAmbience(stage,preset,motion,signal) {
   const layer = decoration("gift-ambience");
   layer.dataset.giftEffect = preset.id;
   stage.append(layer);

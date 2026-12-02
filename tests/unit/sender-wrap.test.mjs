@@ -15,6 +15,4 @@ test('Sender envelope persists through validation, duplication and publication',
     assert.throws(() => validateDocument({ ...draft, senderWrap }), error => error.details?.[0]?.path === 'senderWrap');
   }
   assert.doesNotThrow(() => enforceEditPolicy({ policy: { kind: 'sender-basic' }, document: draft }, wrapped));
-  const locked = { policy: { kind: 'creator-template', editableBindings: [] }, document: draft };
-  assert.throws(() => enforceEditPolicy(locked, wrapped), error => error.code === 'LOCKED_ELEMENT');
 });

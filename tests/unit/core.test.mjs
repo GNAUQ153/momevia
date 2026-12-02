@@ -5,7 +5,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { signSession, verifySession, sanitizeText, randomId } from '../../src/shared/security.mjs';
 import { JsonRepository } from '../../src/shared/storage.mjs';
-import { templates } from '../../src/modules/catalog/seed.mjs';
 
 const key = 'test-secret-this-secret-is-not-for-production';
 test('JWT: ký và xác minh đúng thông tin', () => {
@@ -27,14 +26,6 @@ test('Validation: không nhận nội dung trống hoặc vượt giới hạn',
 });
 test('ID: tạo slug đủ độ dài và URL-safe', () => {
   assert.match(randomId(24), /^[A-Za-z0-9_-]{32}$/);
-});
-test('Dữ liệu mẫu: 59 mẫu, giá nguyên không âm, không lặp ID', () => {
-  assert.equal(templates.length, 66);
-  assert.equal(new Set(templates.map(t => t.id)).size, templates.length);
-  for (const template of templates) {
-    assert(Number.isInteger(template.price) && template.price >= 0);
-    assert.equal(template.status, 'published');
-  }
 });
 test('Repository: lưu và sửa dữ liệu đúng, tách biệt nơi lưu trữ', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mira-repo-'));

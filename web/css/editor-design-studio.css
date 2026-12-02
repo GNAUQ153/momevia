@@ -1,0 +1,28 @@
+/* Chế độ thiết kế nâng cao bằng Konva: dùng lại bố cục của studio cũ, chỉ thêm phần riêng của Konva. */
+.editor-design-studio .fabric-stage-stack {
+  position: relative;
+}
+
+.editor-design-studio .konva-surface {
+  display: grid;
+  justify-content: center;
+}
+
+.editor-design-studio .konva-surface > div:focus-visible {
+  outline: 3px solid #5939d066;
+  outline-offset: 2px;
+}
+
+/* Ô sửa chữ đặt chồng lên lớp chữ; ô nhập thật nên bộ gõ tiếng Việt hoạt động chuẩn. */
+.konva-text-editor {
+  z-index: 5;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed #6437d6;
+  border-radius: 4px;
+  background: #fffffff2;
+  outline: none;
+  resize: none;
+}

@@ -5,9 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { normalizeEmail, validatePassword } from '../../src/shared/credential-policy.mjs';
-import { giftRenewalDays, quotaQaEnabled } from '../../src/shared/feature-config.mjs';
-import { giftRenewalDays as legacyRenewalDays } from '../../src/modules/gifts/renewal.mjs';
-import { quotaQaEnabled as legacyQuotaQaEnabled } from '../../src/modules/checkout/quota-config.mjs';
 import { CredentialsService } from '../../src/modules/identity/credentials.service.mjs';
 import { testAccountConfig } from '../../src/shared/config.mjs';
 import { HttpError } from '../../src/shared/http.mjs';
@@ -23,19 +20,6 @@ const account = { TEST_ACCOUNT_ENABLED: 'true', TEST_ACCOUNT_EMAIL: ' QA@Example
 function assertCredentialError(fn, input, key) {
   assert.throws(() => fn(input), error => error instanceof HttpError && error.status === 400 && error.messageKey === key);
 }
-
-test('Import tương thích trỏ tới cùng hàm cấu hình, không nhân đôi policy', () => {
-  assert.equal(legacyRenewalDays, giftRenewalDays);
-  assert.equal(legacyQuotaQaEnabled, quotaQaEnabled);
-  assert.equal(giftRenewalDays(undefined), 0);
-  assert.equal(giftRenewalDays('30'), 30);
-  assert.throws(() => giftRenewalDays('31'), /GIFT_RENEWAL_DAYS/);
-  assert.equal(quotaQaEnabled({}), false);
-  assert.equal(quotaQaEnabled(qa), true);
-  for (const patch of [{ NODE_ENV: 'production' }, { RAILWAY_SERVICE_ID: 'qa' }, { PAYMENT_LIVE_ENABLED: 'true' }, { DESIGNS_STORAGE: 'json' }]) {
-    assert.throws(() => quotaQaEnabled({ ...qa, ...patch }), /PUBLICATION_QUOTA_QA_ENABLED/);
-  }
-});
 
 test('Email giữ nguyên chuẩn hóa, mã lỗi và kiểu HttpError ở cả policy và service', () => {
   const service = new CredentialsService();

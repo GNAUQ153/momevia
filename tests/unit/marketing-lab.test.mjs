@@ -16,17 +16,6 @@ test('Báo cảnh báo tràn ngang, thiếu LCP nhưng không tự gắn nhãn C
   assert.deepEqual(marketingLabWarnings(metrics), ['horizontal-overflow', 'lcp-unavailable']);
 });
 
-test('Hero khôi phục animation và dừng đồng hồ khi ẩn hoặc unmount', () => {
-  const js = read('../../web/js/features/marketing/hero-templates.js');
-  const html = read('../../web/js/pages/home.js');
-  assert.doesNotMatch(js, /setInterval|setTimeout/);
-  for(const marker of ['mkt-stage__orb','data-mkt-tilt'])assert(html.includes(marker));
-  assert(js.includes('data-hero-progress'));
-  assert.match(js,/root\.toggleAttribute\('data-mkt-ambient-running', running\)/);
-  assert.match(js,/lifetime\.abort\(\);/);assert.match(js,/resetProgress\(\);/);
-  assert.match(js, /const removeLocaleListener = onLocaleChange/);
-});
-
 test('Công cụ lab chỉ đo máy local, không gửi số liệu ra dịch vụ ngoài', () => {
   const src = read('../../scripts/quality/measure-marketing.mjs');
   assert.match(src, /\['127\.0\.0\.1', 'localhost', '\[::1\]'\]/);

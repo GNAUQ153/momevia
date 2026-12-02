@@ -1,9 +1,8 @@
 // Optional photo blocks can reserve space in the editor and collapse in playback.
 // Resolve a view without changing the saved layouts, media or published snapshot.
-export function scenePresentation(document, scene, mode = document.invitation ? 'invitation' : 'greeting') {
-  const elements = document.elements.filter(e => scene.elementIds.includes(e.id) && e.visible !== false &&
-    (!e.showInMode || e.showInMode === mode));
-  const empty=elements.filter(e=>(e.type==='image'&&e.props.optional&&e.props.placeholder==='collapse'&&!e.props.assetId&&!e.props.sourceArtwork)||(e.type==='sound-button'&&e.props.optional&&!e.sound));
+export function scenePresentation(document, scene) {
+  const elements=document.elements.filter(e=>scene.elementIds.includes(e.id)&&e.visible!==false);
+  const empty=elements.filter(e=>(e.type==='image'&&e.props.optional&&e.props.placeholder==='collapse'&&!e.props.assetId)||(e.type==='sound-button'&&e.props.optional&&!e.sound));
   for(const e of elements)if(e.type==='interaction'&&e.props.kind==='local-video'&&e.props.optional&&!e.props.videoAssetId)empty.push(e);
   const hidden=new Set(),regions=[];
   for(const photo of empty){

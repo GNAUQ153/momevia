@@ -93,18 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Người nhận có thể mở lại thiệp, xem lời đáp đã gửi từ trình duyệt này và sửa nội dung trong 24 giờ tính từ lần gửi đầu. Khi thiệp còn hiệu lực, họ vẫn xem được lời của mình sau hạn sửa.
-- Trình duyệt lưu mã riêng cho từng lời đáp. Máy chủ đối chiếu bằng mã băm. Khi chuyển sang máy khác hoặc xóa dữ liệu trang, người nhận cần dùng lại trình duyệt còn lưu mã để sửa. Quyền đọc chung vẫn do Sender chọn.
-- Migration `023_reply_author_edits` lưu bằng chứng tác giả và phiên bản của lời đáp mới trên MySQL. Lời đáp cũ chỉ có thể được xem theo quyền của thiệp.
+- **Thiệp đã gửi:** Không gian của tôi chỉ liệt kê thiệp Card Studio. Thêm `scripts/maintenance/purge-legacy-gifts.mjs`:
+- xoá hẳn quà cũ (từ mẫu/Canvas cũ) ở mọi trạng thái, kèm hồi đáp;
+- giữ quà đã tiêu lượt xuất bản trả phí làm chứng từ;
+- mặc định chạy thử, thêm `--confirm` để thực hiện.
 
 **Các commit gần nhất trên `main`:**
 
-- `01b29e6` — Merge pull request #41 from GNAUQ153:feat/mvp-journeys-20261130 (2026-11-30)
+- `06344d3` — chore: xác thực tên miền Zalo; đóng gói Hostinger từ thư mục sạch (2026-12-02)
+- `133fa29` — test: bỏ qua kiểm tra file chỉ có trong repo khi chạy trong gói phát hành (2026-12-01)
+- `5fdc9cd` — Merge origin/main: gộp PR #41 vào bản chỉ còn Card Studio (2026-12-01)
+- `069624b` — chore: bỏ qua cài đặt VS Code cá nhân (2026-12-01)
+- `dcf5398` — feat: chỉ còn Card Studio; gỡ kho mẫu, Creator, Bảng giá, mua mẫu, quà cũ và hạ tầng mẫu (2026-12-01)
 - `59bcb13` — Merge pull request #40 from GNAUQ153/fix/mvp-trial-analytics-local-e2e (2026-11-30)
-- `8a8517e` — fix(hostinger): allow same-origin framing for Envelope Studio (2026-11-30)
-- `d16b9ba` — test(canvas): scope Studio draft link to the drafts list (2026-11-30)
-- `c99b79e` — test(canvas): open designer from renamed Studio create link (2026-11-30)
-- `5808e74` — fix(studio): read baseUrl per request for owner share links (2026-11-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

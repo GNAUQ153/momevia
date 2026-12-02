@@ -8,7 +8,6 @@ import {
   exportFileName,
 } from '../../web/js/features/finance/export-csv.js';
 import { adminReconciliationPanel } from '../../web/js/pages/admin-payments.js';
-import { creatorFinancePanel } from '../../web/js/pages/creator.js';
 
 const audit = (records = []) => ({ scope: 'internal_paid_order_exceptions', records, scanLimit: 100 });
 const statement = (recent = []) => ({ scope: 'verified_paid_sales', currency: 'VND', recent });
@@ -75,10 +74,6 @@ test('UI chỉ hiển thị nút xuất khi có dữ liệu, không hiện khi l
   assert.doesNotMatch(adminReconciliationPanel(null), /admin-finance-export/);
   assert.doesNotMatch(adminReconciliationPanel(audit()), /admin-finance-export/);
   assert.match(adminReconciliationPanel(audit([anomaly])), /data-action="admin-finance-export"/);
-  assert.doesNotMatch(creatorFinancePanel(null), /creator-finance-export/);
-  const summary = { live: { orders: 0, grossVnd: 0, platformFeeVnd: 0, creatorVnd: 0 }, sandbox: { orders: 0, grossVnd: 0, platformFeeVnd: 0, creatorVnd: 0 } };
-  assert.doesNotMatch(creatorFinancePanel({ summary, recent: [] }), /creator-finance-export/);
-  assert.match(creatorFinancePanel({ summary, recent: [sale] }), /data-action="creator-finance-export"/);
 });
 
 test('Tên CSV cố định, không nhận path injection; luồng frontend sử dụng endpoint role-scoped', async () => {
@@ -86,7 +81,6 @@ test('Tên CSV cố định, không nhận path injection; luồng frontend sử
   assert.throws(() => exportFileName('../../private', new Date()), TypeError);
   const app = await readFile(new URL('../../web/js/app/finance-actions.js', import.meta.url), 'utf8');
   assert.match(app, /state\.user\?\.role !== 'admin'/);
-  assert.match(app, /'\/checkout\/payments\/creator\/statement\?limit=100'/);
   assert.match(app, /'\/checkout\/payments\/admin\/finance\/exceptions\?limit=100'/);
   assert(!/exportFileName\('admin-exceptions',\s*element\.dataset/.test(app));
 });

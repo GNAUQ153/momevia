@@ -3,13 +3,13 @@ import { Router } from '../../shared/http.mjs';
 import { createRepositories } from './repositories.mjs';
 import { registerRoutes } from './routes.mjs';
 import { CheckoutService } from './checkout.service.mjs';
-import { createCatalogClient } from '../catalog/client.mjs';
+import { retiredCatalog } from '../../shared/retired-catalog.mjs';
 import { MySqlPaymentRepository } from '../payments/mysql.repository.mjs';
 import { PaymentService } from '../payments/payment.service.mjs';
 import { registerPaymentRoutes } from '../payments/routes.mjs';
 import { requireCreditSchema } from './publication-credit.mjs';
 
-export async function createApp(config = environment(), { catalog = createCatalogClient(config.internalKey), resolveUser, paymentProviders, paymentEnv, mysqlClient } = {}) {
+export async function createApp(config = environment(), { catalog = retiredCatalog, resolveUser, paymentProviders, paymentEnv, mysqlClient } = {}) {
   const { orders: repository, client, mode } = createRepositories(mysqlClient);
   if (mode === 'mysql') await client.execute('SELECT order_id FROM demo_purchases LIMIT 0');
   if (repository.quotaEnabled) await requireCreditSchema(client);

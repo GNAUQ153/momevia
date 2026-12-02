@@ -11,7 +11,7 @@ const dir = path.join(root, 'tests/unit');
 const required = [
   'auth-gateway-security', 'auth-integration-security', 'auth-password-policy', 'auth-provider-labels',
   'credentials', 'identity-recovery-unverified', 'registration-consent', 'oauth-consent', 'policy-archive',
-  'consent-history', 'privacy-center', 'privacy-requests', 'recovery-center', 'recovery-guards',
+  'consent-history', 'privacy-center', 'privacy-requests', 'recovery-guards',
   'recovery-security', 'password-change', 'sessions', 'session-security', 'session-inventory',
   'session-revocation', 'request-origin', 'proxy', 'test-account', 'legal', 'auth-production', 'phase01-security',
   'auth-schema-audit', 'mysql-identity-catalog', 'mysql-identity-catalog-services', 'mysql-migration-audit', 'mysql-support',

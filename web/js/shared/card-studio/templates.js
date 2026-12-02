@@ -75,18 +75,28 @@ export const CARD_TEMPLATES = Object.freeze([
 ]);
 
 export const CARD_TEMPLATE_IDS = Object.freeze(CARD_TEMPLATES.map(template => template.id));
-export const DEFAULT_CARD_TEMPLATE = 'cherry-post';
 export const cardTemplate = id => CARD_TEMPLATES.find(template => template.id === id) ?? null;
 export const templateCopyKey = (templateId, key) => `cardStudio.template.${templateId}.${key}`;
+
+const blankCard = {
+  id: null, mode: 'greeting',
+  envelope: { shape: 'classic', color: '#ffffff', material: 'cotton', texture: 'none', pattern: 'none', patternColor: '#dddddd', stickers: [] },
+  liner: { color: '#ffffff', pattern: 'none', patternColor: '#dddddd' },
+  seal: { kind: 'none', color: '#555555', mark: 'initials', text: '' },
+  openEffect: { kind: 'none', intensity: 1, sound: false },
+  background: { kind: 'paper', color: '#fbf5ea', accent: '#efe2cc' },
+  card: { paper: '#ffffff', material: 'cotton', texture: 'none', pattern: 'none', patternColor: '#dddddd',
+    border: 'none', borderColor: '#2b2230', elements: () => [] },
+};
 
 const withIds = (elements, newId) => elements.map(element => ({ id: newId(), ...structuredClone(element) }));
 
 /**
- * Thiết kế mới theo mẫu.
+ * Khởi tạo tờ thiệp trắng hoặc áp dụng bộ thiết kế được chọn.
  * @param {{ templateId?: string, mode?: 'greeting'|'invitation', copy?: (key: string) => string, newId?: () => string }} options
  */
-export function createCardDesign({ templateId = DEFAULT_CARD_TEMPLATE, mode, copy = () => '', newId = () => elementId() } = {}) {
-  const template = cardTemplate(templateId);
+export function createCardDesign({ templateId = null, mode, copy = () => '', newId = () => elementId() } = {}) {
+  const template = templateId === null ? blankCard : cardTemplate(templateId);
   if (!template) throw new RangeError(`Không có mẫu ${templateId}.`);
   const localized = key => copy(templateCopyKey(template.id, key));
   return {

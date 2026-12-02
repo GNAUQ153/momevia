@@ -1,3 +1,8 @@
+## Unreleased — Tạo thiệp từ phong thư trắng (2026-12-03)
+
+- Chọn **Thiệp mời**, **Lời chúc**, **Tự thiết kế từ trang trống** hoặc **Tạo thiệp ngay** sẽ mở tab **Phong thư** với phong thư trắng trên nền giấy kem nhạt. Người gửi có thể đổi nền ở mục **Phông nền** hoặc chuyển sang **Thiệp chính** để thêm chữ, ảnh hoặc sticker.
+- Nút **Dùng bộ này** trên thẻ bộ thiết kế mở Studio với mẫu đã chọn.
+
 ## Unreleased — Thùng rác trong Không gian của tôi (2026-12-02)
 
 - Nút **Xóa** chuyển một hoặc nhiều bản nháp vào **Thùng rác**. Mục này cũng hiển thị các bản nháp Card Studio đã xóa trước đây.

@@ -72,7 +72,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Studio không còn bảng Bộ thiết kế hay nút chuyển loại thiệp: bộ và loại thiệp đọc từ bản nháp đã lưu.
     const openedDesign = async () => {
       await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
-      await page.locator('.cs-studio .cs-env').first().waitFor();
+      await page.locator('.cs-studio[data-view]').waitFor();
       const id = new URL(page.url()).pathname.split('/').at(-1);
       return (await (await page.request.get(`${base}/api/designs/designs/${id}`)).json()).design.document.cardStudio;
     };
@@ -80,6 +80,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const design = await openedDesign();
       assert.equal(design.templateId, id);
       if (mode) assert.equal(design.mode, mode);
+      const studio = page.locator('.cs-studio[data-tab="envelope"][data-view="envelope"]');
+      await studio.locator('.cs-env').first().waitFor();
+      if (id === null) {
+        assert.equal(design.envelope.color, '#ffffff');
+        assert.equal(await studio.locator('.cs-env__sticker').count(), 0);
+        assert.equal(await studio.locator('.cs-env__seal').isHidden(), true);
+        assert.deepEqual(design.card.elements, []);
+      }
       assert.equal(await page.locator('.cs-rail__item[data-tab="templates"]').count(), 0);
       assert.equal(await page.locator('.cs-mode, .cs-template').count(), 0);
     };
@@ -101,19 +109,22 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await waitForTemplate(id);
       await page.goto(base + '/explore');
     }
-    for (const [mode, id] of [['invitation', 'editorial-noir'], ['greeting', 'cherry-post']]) {
+    for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
       await page.locator('.mkt-actions [data-home-create]').click();
       await page.locator(`.home-create-choice--${mode}`).click();
-      await waitForTemplate(id, mode);
+      await waitForTemplate(null, mode);
     }
     await page.goto(base);
     await page.locator('.mkt-actions [data-home-create]').click();
     await page.locator('.home-create-dialog__blank').click();
     const studio = page.locator('.cs-studio');
-    await waitForTemplate('cherry-post');
+    await waitForTemplate(null, 'greeting');
+    await page.reload();
+    await waitForTemplate(null, 'greeting');
     // Phần còn lại chạy trên một bản nháp Starlight Y2K (bộ thiết kế chọn từ trang Khám phá).
-    await page.goto(base + '/design/new?set=y2k-starlight');
+    await page.goto(base + '/explore');
+    await sets.filter({ has: page.locator('[data-design-set-art="y2k-starlight"]') }).locator('.design-set__use').click();
     await waitForTemplate('y2k-starlight');
     const designId = new URL(page.url()).pathname.split('/').at(-1);
     const read = async () => (await (await page.request.get(`${base}/api/designs/designs/${designId}`)).json()).design;

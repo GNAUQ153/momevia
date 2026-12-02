@@ -185,7 +185,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => key !== 'event'));
   if (value.version !== CARD_STUDIO_VERSION) fail(`${path}.version`, `phải là ${CARD_STUDIO_VERSION}.`);
   choice(value.mode, `${path}.mode`, CARD_CHOICES.mode);
-  if (!templateIds.has(value.templateId)) fail(`${path}.templateId`, 'mẫu không tồn tại.');
+  if (value.templateId !== null && !templateIds.has(value.templateId)) fail(`${path}.templateId`, 'mẫu không tồn tại.');
   const context = { stickerIds, assetIds };
 
   const envelope = value.envelope;

@@ -33,6 +33,7 @@ import { mountHomeConstruction } from '../features/marketing/home-construction.j
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTemplate } from "../shared/card-studio/templates.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
@@ -371,8 +372,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
       const selectedSet = id === "new" ? search.get("selectedSet") : null;
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
-        cardSet: selectedSet || search.get("set"),
-        fromDesignSet: Boolean(selectedSet),
+        cardSet: selectedSet,
+        // Liên kết cũ từ hộp chọn loại thiệp dùng mã bộ để xác định loại.
+        cardMode: search.get("type") || cardTemplate(search.get("set"))?.mode,
         user: state.user,
         api,
         navigate,

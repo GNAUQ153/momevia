@@ -40,6 +40,7 @@ export async function runHomeBrowser(base) {
           // Mục nổi bật: đủ bộ thiết kế, mỗi bộ mở Studio với đúng bộ đó.
           const sets = page.locator('#home-featured-gifts .design-set');
           assert.equal(await sets.count(), SET_COUNT);
+          assert.equal(await page.locator('a[href*="selectedSet="]:not(.design-set__use)').count(), 0);
           for (const link of await page.locator('#home-featured-gifts .design-set__use').all()) {
             assert.match(await link.getAttribute('href'), /^\/design\/new\?selectedSet=[a-z0-9-]+$/);
           }
@@ -68,12 +69,12 @@ export async function runHomeBrowser(base) {
             assert.deepEqual(await page.locator('#site-header .nav-links a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/explore', '/about']);
           }
           if (width !== 390 && width !== 1440) continue;
-          // Hộp chọn loại thiệp: mỗi lựa chọn mở Studio với bộ thiết kế tương ứng.
+          // Hai lựa chọn giữ loại thiệp khi chuyển đến trang thiết kế trống.
           const choices = hero.locator('.home-create-dialog');
           await primary.click();
           await choices.waitFor({ state: 'visible' });
-          assert.equal(await choices.locator('.home-create-choice--greeting').getAttribute('href'), '/design/new?set=cherry-post');
-          assert.equal(await choices.locator('.home-create-choice--invitation').getAttribute('href'), '/design/new?set=editorial-noir');
+          assert.equal(await choices.locator('.home-create-choice--greeting').getAttribute('href'), '/design/new?type=greeting');
+          assert.equal(await choices.locator('.home-create-choice--invitation').getAttribute('href'), '/design/new?type=invitation');
           await page.keyboard.press('Escape');
           await choices.waitFor({ state: 'hidden' });
           assert.equal(await primary.evaluate(node => node === node.ownerDocument.activeElement), true);

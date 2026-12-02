@@ -1,7 +1,7 @@
 import { t } from '../../../core/i18n.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, applyCardTemplate, cardTemplate, createCardDesign,
-  elementId } from '../../../shared/card-studio/index.js';
+  elementId, stickerById } from '../../../shared/card-studio/index.js';
 import { CardView } from '../render/card.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
@@ -109,10 +109,101 @@ function linerPanel(api, set) {
 }
 
 // Danh sách sticker đã dán (phong thư hoặc thiệp): ẩn/hiện, xoá.
+function printPhotoControl(api, model, target) {
+  const input = html('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.multiple = true;
+  input.hidden = true;
+  input.dataset.printUpload = target;
+  const pick = button(t('cardStudio.print.choose'), () => input.click(), { icon: icon('photos', 16) });
+  input.addEventListener('change', async () => {
+    const files = Array.from(input.files);
+    input.value = '';
+    pick.disabled = true;
+    try { await api.uploadPrints(target, model.id, files); }
+    finally { pick.disabled = false; }
+  });
+  const list = html('ol', 'cs-print-photos');
+  let current;
+  return { node: section(t('cardStudio.print.title'), pick, input, list), update(design) {
+    const elements = target === 'card' ? design.card.elements : design.envelope.stickers;
+    const ids = elements.find(item => item.id === model.id)?.props.photoAssetIds ?? [];
+    if (current === ids.join(',')) return;
+    current = ids.join(',');
+    list.replaceChildren(...ids.map((id, index) => {
+      const photo = html('img');
+      photo.src = api.assetUrl(id);
+      photo.alt = '';
+      const label = t('cardStudio.print.number', { number: index + 1 });
+      const earlier = iconButton('up', t('cardStudio.print.earlier', { number: index + 1 }), () => api.editPrint(target, model.id, id, true));
+      earlier.disabled = index === 0;
+      return html('li', 'cs-layer', photo, html('span', 'cs-layer__name', label), earlier,
+        iconButton('trash', t('cardStudio.print.remove', { number: index + 1 }), () => api.editPrint(target, model.id, id, false)));
+    }));
+  } };
+}
+
+function loopControl(api, model, target) {
+  const defaults = stickerById(model.props.sticker).defaultLoops;
+  const select = html('select');
+  const label = t('cardStudio.loop.title');
+  select.setAttribute('aria-label', label);
+  for (const [value, text] of [['default', t('cardStudio.loop.default', { count: defaults })],
+    ['count', t('cardStudio.loop.custom')], ['infinite', t('cardStudio.loop.infinite')]]) {
+    const option = html('option', '', text);
+    option.value = value;
+    select.append(option);
+  }
+  const count = html('input');
+  count.type = 'number';
+  count.min = count.step = '1';
+  count.required = true;
+  const countLabel = html('label', 'cs-field', html('span', 'cs-field__label', t('cardStudio.loop.count')), count);
+  const node = html('div', 'cs-loop-settings', html('label', 'cs-field', html('span', 'cs-field__label', label), select), countLabel);
+  if (model.props.sticker === 'instant-print') node.append(html('span', 'cs-field__hint', t('cardStudio.loop.album')));
+  const find = design => (target === 'card' ? design.card.elements : design.envelope.stickers).find(el => el.id === model.id);
+  function write(value) {
+    api.update(design => {
+      const props = find(design)?.props;
+      if (!props) return;
+      if (value === 'default') delete props.loopCount;
+      else props.loopCount = value;
+    }, label);
+  }
+  select.addEventListener('change', () => {
+    write(select.value === 'count' ? defaults : select.value);
+    if (select.value === 'count') { count.focus(); count.select(); }
+  });
+  count.addEventListener('change', () => {
+    if (Number.isSafeInteger(count.valueAsNumber) && count.valueAsNumber >= 1) write(count.valueAsNumber);
+    else {
+      count.reportValidity();
+      count.value = String(find(api.design()).props.loopCount);
+    }
+  });
+  count.addEventListener('keydown', event => { if (event.key === 'Enter') count.blur(); });
+  return { node, update(design) {
+    const loops = find(design)?.props.loopCount;
+    select.value = typeof loops === 'number' ? 'count' : loops ?? 'default';
+    countLabel.hidden = select.value !== 'count';
+    if (document.activeElement !== count) count.value = String(typeof loops === 'number' ? loops : defaults);
+  } };
+}
+
 function stickerList(api, set, target) {
   const list = html('ul', 'cs-layer-list');
+  let rowKey;
+  let loopControls = [];
   set.add({ node: list, update(design) {
     const items = target === 'envelope' ? design.envelope.stickers : [];
+    const nextKey = JSON.stringify(items.map(item => [item.id, item.hidden, item.props.sticker, item.props.animate, item.props.photoAssetIds]));
+    if (rowKey === nextKey) {
+      for (const control of loopControls) control.update(design);
+      return;
+    }
+    rowKey = nextKey;
+    loopControls = [];
     list.replaceChildren(...items.map(model => {
       const row = html('li', 'cs-layer');
       row.append(html('span', 'cs-layer__name', t(`cardStudio.sticker.${model.props.sticker}`)),
@@ -121,6 +212,26 @@ function stickerList(api, set, target) {
         iconButton('trash', t('cardStudio.layer.delete'), () =>
           api.update(next => { next.envelope.stickers = next.envelope.stickers.filter(entry => entry.id !== model.id); }, t('cardStudio.history.sticker'))));
       row.classList.toggle('is-hidden', Boolean(model.hidden));
+      if (stickerById(model.props.sticker)?.motion) {
+        const motion = iconButton('play', t('cardStudio.sticker.animate'), () =>
+          api.update(next => {
+            const item = next.envelope.stickers.find(entry => entry.id === model.id);
+            item.props.animate = item.props.animate === false;
+          }, t('cardStudio.history.sticker')));
+        motion.setAttribute('aria-pressed', String(model.props.animate !== false));
+        row.insertBefore(motion, row.children[1]);
+        const control = loopControl(api, model, target);
+        loopControls.push(control);
+        control.update(design);
+        const wrapper = html('li', 'cs-sticker-layer', html('div', row.className, ...Array.from(row.children)), control.node);
+        if (model.props.sticker === 'instant-print') {
+          wrapper.classList.add('cs-camera-layer');
+          const photos = printPhotoControl(api, model, target);
+          photos.update(design);
+          wrapper.append(photos.node);
+        }
+        return wrapper;
+      }
       return row;
     }));
     if (!items.length) list.append(html('li', 'cs-layer cs-layer--empty', t('cardStudio.envelope.noStickers')));
@@ -250,6 +361,8 @@ export function elementPanel(model, api) {
       set.add(swatches({ label: t('cardStudio.sticker.color'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'color') ?? STICKERS.find(item => item.id === model.props.sticker)?.color, write: prop('color') })),
       set.add(swatches({ label: t('cardStudio.sticker.accent'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'accent') ?? STICKERS.find(item => item.id === model.props.sticker)?.accent, write: prop('accent') })),
       set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) }))));
+    if (stickerById(model.props.sticker)?.motion) nodes.push(set.add(loopControl(api, model, 'card')));
+    if (model.props.sticker === 'instant-print') nodes.push(set.add(printPhotoControl(api, model, 'card')));
   } else {
     nodes.push(section(t('cardStudio.shape.title'),
       set.add(choices({ label: t('cardStudio.shape.kind'), options: option('shapeKind', CARD_CHOICES.shape), read: design => read(design, 'shape'), write: prop('shape', false) })),
@@ -318,16 +431,17 @@ function photoPanel(api, set) {
 }
 
 function stickersPanel(api, set) {
-  const filters = ['all', ...STICKER_THEMES];
+  const filters = ['all', 'animated', ...STICKER_THEMES];
   const grid = html('div', 'cs-sticker-grid');
   const themeChoice = choices({ label: t('cardStudio.sticker.theme'), options: filters.map(value => [value, t(`cardStudio.theme.${value}`)]),
     read: () => api.state.stickerTheme, write: value => { api.state.stickerTheme = value; api.refreshPanel(); } });
   const targetChoice = choices({ label: t('cardStudio.sticker.target'), options: [['card', t('cardStudio.sticker.toCard')], ['envelope', t('cardStudio.sticker.toEnvelope')]],
     read: () => api.state.stickerTarget, write: value => { api.state.stickerTarget = value; api.refreshPanel(); api.syncView(); } });
   const theme = api.state.stickerTheme;
-  for (const sticker of STICKERS.filter(item => theme === 'all' || item.themes.includes(theme))) {
+  for (const sticker of STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme))) {
     const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', t(`cardStudio.sticker.${sticker.id}`)));
     node.type = 'button';
+    node.title = t(`cardStudio.sticker.${sticker.id}`);
     node.addEventListener('click', () => api.addSticker(sticker.id, api.state.stickerTarget));
     grid.append(node);
   }
@@ -405,5 +519,5 @@ export function newSticker(stickerId, target) {
   const size = target === 'envelope' ? 96 : 120;
   const area = target === 'envelope' ? ENVELOPE_SIZE : CARD_SIZE;
   return { id: elementId(), type: 'sticker', x: Math.round(area.width / 2 - size / 2), y: Math.round(area.height * (target === 'envelope' ? .62 : .5) - size / 2),
-    width: size, height: size, rotation: 0, props: { sticker: stickerId } };
+    width: size, height: size, rotation: 0, props: { sticker: stickerId, ...(stickerById(stickerId)?.motion ? { animate: true } : {}) } };
 }

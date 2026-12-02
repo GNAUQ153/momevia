@@ -450,6 +450,739 @@
   }
 }
 
+/* The paper outline and artwork turn around the same pivot on the SVG artboard. */
+.cs-sticker[data-motion="pinwheel"] {
+  --cs-sticker-motion: cs-pinwheel 7s cubic-bezier(.48,.03,.43,1) var(--cs-loops) forwards;
+  /* SVG user coordinates of the brass pin, shared by the ink and paper cut. */
+  --cs-sticker-pivot: 50px 41px;
+}
+
+.cs-sticker[data-motion="steam"] {
+  --cs-sticker-motion: cs-steam 2s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="pendulum"] {
+  --cs-sticker-motion: cs-pendulum 1.25s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50% 67.24%;
+}
+
+.cs-sticker[data-motion="flame"] {
+  --cs-sticker-motion: cs-flame .92s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50% 39.65%;
+}
+
+.cs-sticker[data-motion="wings"] {
+  --cs-sticker-motion: cs-wings 1.2s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50% 52%;
+}
+
+.cs-sticker [data-part="crank"] {
+  --cs-sticker-motion: cs-crank 2.2s linear var(--cs-loops);
+  --cs-sticker-pivot: 74px 59px;
+}
+
+.cs-sticker [data-part="note"] {
+  --cs-sticker-motion: cs-melody 2.2s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="print"] {
+  --cs-print-step: 2.4s;
+  --cs-sticker-motion: cs-print var(--cs-print-step) ease-in-out var(--cs-print-passes) forwards;
+}
+
+.cs-sticker[data-motion="wave"] {
+  --cs-sticker-motion: cs-paw 1.65s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 26px 66px;
+}
+
+.cs-sticker[data-motion="turn"] {
+  --cs-sand-cycle: 6s;
+}
+
+.cs-sticker [data-part="glass-case"] {
+  --cs-sticker-motion: cs-glass-flip var(--cs-sand-cycle) ease-in-out var(--cs-loops) forwards;
+  --cs-sticker-pivot: 50px 50px;
+}
+
+.cs-sticker [data-part="upper-sand"] {
+  --cs-sticker-motion: cs-sand-drain var(--cs-sand-cycle) linear var(--cs-loops) forwards;
+  --cs-sticker-pivot: 50px 48px;
+}
+
+.cs-sticker [data-part="lower-sand"] {
+  --cs-sticker-motion: cs-sand-fill var(--cs-sand-cycle) linear var(--cs-loops) forwards;
+  --cs-sticker-pivot: 50px 75px;
+  transform-box: view-box;
+  transform-origin: 50px 75px;
+  transform: scale(.18);
+}
+
+.cs-sand-bed {
+  --cs-sticker-motion: cs-sand-settle var(--cs-sand-cycle) ease-in-out var(--cs-loops) forwards;
+}
+
+.cs-sticker [data-part="sand-grains"] {
+  --cs-sticker-motion: cs-sand-fall var(--cs-sand-cycle) linear var(--cs-loops) forwards;
+  opacity: 0;
+}
+
+.cs-print-frame {
+  opacity: 0;
+  --cs-sticker-motion: var(--cs-face, none) calc(var(--cs-print-step) * var(--cs-print-count)) steps(1, end) var(--cs-loops) forwards;
+}
+
+.cs-print-frame[data-frame="1"] {
+  opacity: 1;
+}
+
+.cs-sticker[data-print-count="2"] [data-frame="1"] {
+  --cs-face: cs-print-first-half;
+}
+
+.cs-sticker[data-print-count="2"] [data-frame="2"] {
+  --cs-face: cs-print-second-half;
+}
+
+.cs-sticker[data-print-count="3"] [data-frame="1"] {
+  --cs-face: cs-print-first-third;
+}
+
+.cs-sticker[data-print-count="3"] [data-frame="2"] {
+  --cs-face: cs-print-middle-third;
+}
+
+.cs-sticker[data-print-count="3"] [data-frame="3"] {
+  --cs-face: cs-print-last-third;
+}
+
+.cs-sticker[data-motion="bob"] {
+  --cs-sticker-motion: cs-bottle 1.9s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 47% 69%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cs-sticker[data-motion] :is(.cs-sticker__moving, .cs-print-frame, .cs-sand-bed) {
+    animation: var(--cs-sticker-motion);
+    transform-box: view-box;
+    transform-origin: var(--cs-sticker-pivot, center);
+  }
+
+  .cs-sticker-tile:not(:focus-visible) :is(.cs-sticker__moving, .cs-print-frame, .cs-sand-bed) {
+    animation-name: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .cs-sticker-tile:hover .cs-sticker[data-motion] :is(.cs-sticker__moving, .cs-print-frame, .cs-sand-bed) {
+    animation: var(--cs-sticker-motion);
+  }
+}
+
+@keyframes cs-pinwheel {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cs-steam {
+  0% {
+    transform: translateY(3px) scaleX(.92);
+    opacity: .45;
+  }
+
+  45% {
+    transform: translateY(-2px) scaleX(1.05);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(-8px) scaleX(.96);
+    opacity: 0;
+  }
+}
+
+@keyframes cs-pendulum {
+  0%, 100% {
+    transform: rotate(-20deg);
+  }
+
+  50% {
+    transform: rotate(20deg);
+  }
+}
+
+@keyframes cs-flame {
+  0%, 100% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: rotate(-6deg) scale(.93,1.08);
+  }
+
+  70% {
+    transform: rotate(4deg) scale(1.04,.95);
+  }
+}
+
+@keyframes cs-wings {
+  0%, 54%, 100% {
+    transform: scaleX(1);
+  }
+
+  25% {
+    transform: scaleX(.57);
+  }
+
+  78% {
+    transform: scaleX(.78);
+  }
+}
+
+@keyframes cs-melody {
+  0%, 100% {
+    opacity: 0;
+  }
+
+  18% {
+    transform: translate(0,5px);
+    opacity: 0;
+  }
+
+  48% {
+    opacity: 1;
+  }
+
+  98% {
+    transform: translate(5px,-11px);
+    opacity: 0;
+  }
+}
+
+@keyframes cs-crank {
+  from {
+    transform: scaleX(.52) rotate(0deg);
+  }
+
+  to {
+    transform: scaleX(.52) rotate(360deg);
+  }
+}
+
+@keyframes cs-print {
+  0%, 10% {
+    transform: translateY(-34px);
+  }
+
+  68%, 100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cs-print-first-half {
+  0% {
+    opacity: 1;
+  }
+
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes cs-print-second-half {
+  0% {
+    opacity: 0;
+  }
+
+  50%, 100% {
+    opacity: 1;
+  }
+}
+
+@keyframes cs-print-first-third {
+  0% {
+    opacity: 1;
+  }
+
+  33.333333%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes cs-print-middle-third {
+  0%, 66.666667%, 100% {
+    opacity: 0;
+  }
+
+  33.333333% {
+    opacity: 1;
+  }
+}
+
+@keyframes cs-print-last-third {
+  0% {
+    opacity: 0;
+  }
+
+  66.666667%, 100% {
+    opacity: 1;
+  }
+}
+
+@keyframes cs-paw {
+  0%, 15%, 88%, 100% {
+    transform: rotate(0deg) scaleY(1);
+  }
+
+  53% {
+    transform: rotate(8deg) scaleY(.72);
+  }
+}
+
+@keyframes cs-glass-flip {
+  0%, 80% {
+    transform: rotate(0deg);
+  }
+
+  99%, 100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes cs-sand-drain {
+  0%, 3% {
+    transform: scale(1);
+  }
+
+  77%, 100% {
+    transform: scale(0);
+  }
+}
+
+@keyframes cs-sand-fill {
+  0%, 3% {
+    transform: scale(0);
+  }
+
+  80%, 100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cs-sand-fall {
+  0%, 2% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+
+  5%, 74% {
+    opacity: 1;
+  }
+
+  80%, 100% {
+    opacity: 0;
+    stroke-dashoffset: -102;
+  }
+}
+
+@keyframes cs-sand-settle {
+  0%, 83% {
+    d: path("M31 75Q50 75 69 75Q61 73 50 62Q39 73 31 75Z");
+  }
+
+  99%, 100% {
+    d: path("M35 67Q50 69 65 67Q60 58 50 52Q40 58 35 67Z");
+  }
+}
+
+@keyframes cs-bottle {
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+
+  50% {
+    transform: translateY(-4px) rotate(5deg);
+  }
+}
+
+.cs-sticker [data-part="carriage"] {
+  --cs-sticker-motion: cs-type 2.8s linear var(--cs-loops);
+}
+
+.cs-sticker [data-part="needle"] {
+  --cs-sticker-motion: cs-compass 3.2s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 54px;
+}
+
+.cs-sticker [data-part="sewing-needle"] {
+  --cs-sticker-motion: cs-stitch .74s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker [data-part="knocker"] {
+  --cs-sticker-motion: cs-knock 1.5s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 32px;
+}
+
+.cs-sticker [data-part="lamplight"] {
+  --cs-sticker-motion: cs-lamp .8s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker [data-part="teapot"] {
+  --cs-sticker-motion: cs-pour 3.2s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 68px 38px;
+}
+
+.cs-sticker [data-part="tea-stream"] {
+  --cs-sticker-motion: cs-tea-stream 3.2s linear var(--cs-loops) forwards;
+  opacity: 0;
+}
+
+.cs-sticker [data-part="tea-ripple"] {
+  --cs-sticker-motion: cs-ripple 3.2s ease-out var(--cs-loops);
+  --cs-sticker-pivot: 77px 70px;
+  opacity: 0;
+}
+
+.cs-sticker [data-part="flag"] {
+  --cs-sticker-motion: cs-flag 4s ease-in-out var(--cs-loops) forwards, cs-flag-first .48s linear;
+  --cs-sticker-pivot: 61px 52px;
+}
+
+.cs-sticker [data-part="mail-door"] {
+  --cs-sticker-motion: cs-mail-door 4s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 35px 64px;
+}
+
+.cs-sticker [data-part="mail-parcel"] {
+  --cs-sticker-motion: cs-mail-parcel 4s ease-in-out var(--cs-loops);
+  opacity: 0;
+}
+
+.cs-sticker [data-part="toast"] {
+  --cs-sticker-motion: cs-toast 2s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker [data-part="watering-body"] {
+  --cs-sticker-motion: cs-water-tilt 2.6s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 68px 34px;
+}
+
+.cs-sticker [data-part="drops-near"] {
+  --cs-sticker-motion: cs-water-near 2.6s linear var(--cs-loops);
+  opacity: 0;
+}
+
+.cs-sticker [data-part="drops-far"] {
+  --cs-sticker-motion: cs-water-far 2.6s linear var(--cs-loops);
+  opacity: 0;
+}
+
+.cs-sticker [data-part="seedling"] {
+  --cs-sticker-motion: cs-seedling 2.6s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 78px 72px;
+}
+
+.cs-sticker [data-part="piano-key"] {
+  --cs-sticker-motion: cs-piano 1.6s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 43px;
+}
+
+@keyframes cs-type {
+  0%, 12%, 100% {
+    transform: translateX(4px);
+  }
+
+  29%, 35% {
+    transform: translateX(1px);
+  }
+
+  52%, 60% {
+    transform: translateX(-2px);
+  }
+
+  76%, 86% {
+    transform: translateX(-6px);
+  }
+}
+
+@keyframes cs-compass {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+
+  26% {
+    transform: rotate(23deg);
+  }
+
+  56% {
+    transform: rotate(-10deg);
+  }
+
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes cs-stitch {
+  0%, 100% {
+    transform: translateY(-2px);
+  }
+
+  55%, 65% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes cs-knock {
+  0%, 72%, 100% {
+    transform: scaleY(1);
+  }
+
+  43% {
+    transform: scaleY(.7);
+  }
+
+  83% {
+    transform: scaleY(.94);
+  }
+}
+
+@keyframes cs-lamp {
+  0%, 14%, 92%, 100% {
+    opacity: .04;
+  }
+
+  32%, 69% {
+    opacity: .92;
+  }
+}
+
+@keyframes cs-pour {
+  0%, 9%, 100% {
+    transform: rotate(0deg);
+  }
+
+  32%, 70% {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes cs-tea-stream {
+  0%, 28% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  29% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+
+  44%, 71% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  86% {
+    stroke-dashoffset: -1;
+    opacity: 1;
+  }
+
+  87%, 100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+@keyframes cs-ripple {
+  0%, 42%, 100% {
+    transform: scaleX(.4);
+    opacity: 0;
+  }
+
+  53%, 70% {
+    transform: scaleX(.8);
+    opacity: .9;
+  }
+
+  89% {
+    transform: scaleX(1.12);
+    opacity: .4;
+  }
+}
+
+@keyframes cs-flag {
+  0%, 94%, 100% {
+    transform: rotate(0deg);
+  }
+
+  12%, 73% {
+    transform: rotate(82deg);
+  }
+}
+
+@keyframes cs-flag-first {
+  from, to {
+    transform: rotate(82deg);
+  }
+}
+
+@keyframes cs-mail-door {
+  0%, 12%, 73%, 100% {
+    transform: skewX(0deg) scaleY(1);
+  }
+
+  28%, 58% {
+    transform: skewX(-22deg) scaleY(-.38);
+  }
+}
+
+@keyframes cs-mail-parcel {
+  0%, 28% {
+    transform: translate(-7px,4px);
+    opacity: 0;
+  }
+
+  35% {
+    transform: translate(-4px,2px);
+    opacity: 1;
+  }
+
+  54% {
+    transform: translate(30px,0);
+    opacity: 1;
+  }
+
+  59%, 100% {
+    transform: translate(44px,0);
+    opacity: 0;
+  }
+}
+
+@keyframes cs-toast {
+  0%, 22%, 100% {
+    transform: translateY(15px);
+  }
+
+  43% {
+    transform: translateY(-4px);
+  }
+
+  56%, 78% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cs-water-tilt {
+  0%, 7%, 100% {
+    transform: rotate(-7deg);
+  }
+
+  29%, 66% {
+    transform: rotate(23deg);
+  }
+}
+
+@keyframes cs-water-near {
+  0%, 23%, 49%, 100% {
+    opacity: 0;
+    transform: translate(0,0);
+  }
+
+  28%, 54% {
+    opacity: 1;
+  }
+
+  43%, 70% {
+    transform: translate(8px,34px);
+    opacity: 0;
+  }
+}
+
+@keyframes cs-water-far {
+  0%, 31%, 59%, 100% {
+    opacity: 0;
+    transform: translate(0,0);
+  }
+
+  36%, 65% {
+    opacity: 1;
+  }
+
+  52%, 81% {
+    transform: translate(10px,32px);
+    opacity: 0;
+  }
+}
+
+@keyframes cs-seedling {
+  0%, 38%, 100% {
+    transform: rotate(0deg);
+  }
+
+  48%, 78% {
+    transform: rotate(7deg);
+  }
+
+  58%, 90% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes cs-piano {
+  0%, 19%, 86%, 100% {
+    transform: scaleY(1);
+  }
+
+  44%, 60% {
+    transform: scaleY(.78);
+  }
+}
+
+.cs-print-photos {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-print-photos img {
+  width: 40px;
+  height: 30px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.cs-sticker-layer {
+  list-style: none;
+}
+
+.cs-loop-settings {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.cs-loop-settings select {
+  min-height: 36px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--cs-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--cs-ink);
+  font: inherit;
+}
+
+.cs-loop-settings [hidden] {
+  display: none;
+}
+
 .cs-photo {
   position: relative;
   width: 100%;
@@ -570,6 +1303,20 @@
 
 .cs-experience__hint[hidden] {
   display: none;
+}
+
+.cs-paper-surprise {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cs-paper-surprise svg {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 .cs-viewer {
@@ -1665,6 +2412,11 @@ body.is-designing:has(.cs-workspace) {
 .cs-icon-button:hover {
   background: #f6f0ec;
   color: var(--cs-ink);
+}
+
+.cs-icon-button[aria-pressed="true"] {
+  background: var(--cs-accent-soft);
+  color: var(--cs-accent);
 }
 
 .cs-templates {

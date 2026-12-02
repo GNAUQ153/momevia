@@ -134,14 +134,27 @@ export class CardStudio {
     const insertCopy = (source, label) => {
       const offset = value => Math.min(CARD_LIMITS.coordinate, value + 18);
       const copy = { ...structuredClone(source), id: elementId(), x: offset(source.x), y: offset(source.y), locked: false };
-      update(design => {
+      update((design, document) => {
         const elements = design.card.elements;
         const index = elements.findIndex(item => item.id === source.id);
         elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
+        declareImages(document, copy.props.photoAssetIds ?? []);
       }, label);
       if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
     };
     const pendingItems = new Map();
+    const printCamera = (design, target, id) => (target === 'card' ? design.card.elements : design.envelope.stickers)
+      .find(item => item.id === id && item.props.sticker === 'instant-print');
+    function declareImages(document, ids) {
+      for (const assetId of ids) {
+        if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ kind: 'image', assetId });
+      }
+    }
+    function releasePrints(document, previous) {
+      if (!previous.length) return;
+      const used = new Set(assetIds(document));
+      document.assets = document.assets.filter(asset => !previous.includes(asset.assetId) || used.has(asset.assetId));
+    }
     const writeItem = (key, item, mediaKind) => update((design, document) => {
       const previous = design.items[key]?.assetId;
       if (item) design.items[key] = item;
@@ -179,6 +192,43 @@ export class CardStudio {
         }
       },
       assetUrl: this.#host.assetUrl,
+      async uploadPrints(target, id, files) {
+        if (!files.length) return;
+        if (files.length > CARD_LIMITS.printPhotos) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
+        const key = `prints:${target}:${id}`;
+        const token = Symbol();
+        pendingItems.set(key, token);
+        try {
+          const ids = [];
+          for (const file of files) {
+            if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
+            ids.push(await studio.#host.upload(file));
+          }
+          if (studio.#signal.aborted || pendingItems.get(key) !== token || !printCamera(studio.#document().cardStudio, target, id)) return;
+          update((design, document) => {
+            const camera = printCamera(design, target, id);
+            const previous = camera.props.photoAssetIds ?? [];
+            camera.props.photoAssetIds = [...new Set(ids)];
+            declareImages(document, camera.props.photoAssetIds);
+            releasePrints(document, previous);
+          }, t('cardStudio.history.photo'));
+        } catch (error) {
+          if (!studio.#signal.aborted && pendingItems.get(key) === token) studio.#host.onError(error);
+        } finally {
+          if (pendingItems.get(key) === token) pendingItems.delete(key);
+        }
+      },
+      editPrint(target, id, assetId, earlier) {
+        pendingItems.delete(`prints:${target}:${id}`);
+        update((design, document) => {
+          const camera = printCamera(design, target, id);
+          const ids = camera?.props.photoAssetIds ?? [];
+          const index = ids.indexOf(assetId);
+          if (index < 0) return;
+          if (!earlier) releasePrints(document, ids.splice(index, 1));
+          else if (index > 0) [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+        }, t('cardStudio.history.photo'));
+      },
       selectedCardTemplate: this.#host.selectedCardTemplate,
       design: () => studio.#document().cardStudio,
       document: () => studio.#document(),

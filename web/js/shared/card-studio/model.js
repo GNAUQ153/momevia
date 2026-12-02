@@ -2,11 +2,14 @@
 // Studio, Xem trước và trang người nhận đọc cùng dữ liệu này qua cùng bộ render (features/card-studio/render).
 // Module dùng chung client/server: không chạm DOM, mọi giá trị đều được kiểm tra chặt trước khi lưu hoặc xuất bản.
 
+import { stickerById } from './stickers.js';
+
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;
 export const CARD_RECORD_TRACKS = Object.freeze(['music-wintery', 'music-happy', 'music-serenade']);
 
 export const CARD_LIMITS = Object.freeze({
+  printPhotos: 3,
   elements: 40,
   envelopeStickers: 12,
   text: 600,
@@ -29,7 +32,7 @@ export const CARD_CHOICES = Object.freeze({
   pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti'],
   sealKind: ['wax', 'ribbon', 'sticker', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
-  openEffect: ['none', 'confetti', 'petals', 'sparkles', 'snow', 'hearts'],
+  openEffect: ['none', 'confetti', 'petals', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains'],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop'],
   elementType: ['text', 'image', 'sticker', 'shape'],
@@ -57,7 +60,7 @@ const OBJECT_KEYS = Object.freeze({
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'letterSpacing', 'lineHeight', 'uppercase', 'binding'],
   image: ['assetId', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
-  sticker: ['sticker', 'color', 'accent', 'animate'],
+  sticker: ['sticker', 'color', 'accent', 'animate', 'photoAssetIds', 'loopCount'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
 
@@ -144,6 +147,16 @@ function validateElement(element, path, { stickerIds, assetIds }) {
     optional(props, 'color', value => color(value, `${at}.color`));
     optional(props, 'accent', value => color(value, `${at}.accent`));
     optional(props, 'animate', value => boolean(value, `${at}.animate`));
+    optional(props, 'loopCount', value => {
+      if (!stickerById(props.sticker)?.motion || (value !== 'infinite' && !(Number.isSafeInteger(value) && value >= 1)))
+        fail(`${at}.loopCount`, 'sticker động nhận số lượt nguyên dương hoặc infinite.');
+    });
+    optional(props, 'photoAssetIds', ids => {
+      const field = `${at}.photoAssetIds`;
+      if (props.sticker !== 'instant-print' || !Array.isArray(ids) || ids.length > CARD_LIMITS.printPhotos || new Set(ids).size !== ids.length)
+        fail(field, 'chỉ máy ảnh nhận tối đa ba ảnh khác nhau.');
+      for (const id of ids) if (!assetIds.has(id)) fail(field, 'ảnh chưa được khai báo trong assets.');
+    });
   } else {
     object(props, at, OBJECT_KEYS.shape, ['shape']);
     choice(props.shape, `${at}.shape`, CARD_CHOICES.shape);
@@ -258,7 +271,8 @@ export function cardStudioAssetIds(design) {
   const images = design.card.elements.filter(element => element.type === 'image' && element.props.assetId)
     .map(element => element.props.assetId);
   const { photo, record } = design.items;
-  return [...new Set([...images, photo?.assetId, record?.assetId].filter(Boolean))];
+  const prints = [...design.card.elements, ...design.envelope.stickers].flatMap(element => element.props.photoAssetIds ?? []);
+  return [...new Set([...images, ...prints, photo?.assetId, record?.assetId].filter(Boolean))];
 }
 
 // Mã phần tử mới, ngắn, không đoán được thứ tự.

@@ -83,6 +83,48 @@ test('Ảnh của Card Studio được khai báo, giữ trong bản công khai v
   assert(published.assets.some(asset => asset.assetId === assetId));
 });
 
+test('Vòng lặp giữ mặc định cũ, chỉ nhận vô hạn hoặc số lượt nguyên dương cho sticker động', () => {
+  const design = createCardDesign({ copy });
+  const doc = documentWith(design);
+  const props = design.envelope.stickers[0].props;
+  props.sticker = 'pouring-teapot';
+  assert(!Object.hasOwn(publicDocument(doc).cardStudio.envelope.stickers[0].props, 'loopCount'));
+  for (const value of [1, 7, 100, 'infinite']) {
+    props.loopCount = value;
+    assert.equal(publicDocument(doc).cardStudio.envelope.stickers[0].props.loopCount, value);
+  }
+  for (const value of [0, -1, 2.5, '3', 'default', Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    props.loopCount = value;
+    assert.throws(() => validateDocument(doc), error => error.details[0].path.endsWith('.props.loopCount'));
+  }
+  Object.assign(props, { sticker: 'cherry', loopCount: 2 });
+  assert.throws(() => validateDocument(doc), /loopCount/);
+});
+
+test('Ảnh trượt ra giữ thứ tự ảnh riêng của thiệp và phong thư khi xuất bản', () => {
+  const design = createCardDesign({ copy });
+  const doc = documentWith(design);
+  const ids = Array.from({ length: 4 }, () => randomUUID());
+  doc.schemaVersion = doc.registryVersion = 3;
+  doc.assets = ids.map(assetId => ({ kind: 'image', assetId }));
+  const camera = design.card.elements.find(el => el.type === 'sticker').props;
+  camera.sticker = 'instant-print';
+  camera.photoAssetIds = [ids[2], ids[0]];
+  Object.assign(design.envelope.stickers[0].props, { sticker: camera.sticker, photoAssetIds: [ids[1]] });
+  const snapshot = publicDocument(doc);
+  assert.deepEqual(snapshot.assets, doc.assets.slice(0, 3));
+  assert.deepEqual(snapshot.cardStudio, design);
+  for (const invalid of [ids, [ids[0], ids[0]], [randomUUID()]]) {
+    camera.photoAssetIds = invalid;
+    assert.throws(() => validateDocument(doc), /photoAssetIds/);
+  }
+  camera.photoAssetIds = [ids[0]];
+  doc.assets[0].kind = 'audio';
+  assert.throws(() => validateDocument(doc), /photoAssetIds/);
+  camera.sticker = 'cherry';
+  assert.throws(() => validateDocument(doc), /photoAssetIds/);
+});
+
 test('Ảnh kèm và ghi âm giữ đúng loại tài sản khi xuất bản', () => {
   const design = createCardDesign({ copy });
   const document = documentWith(design);

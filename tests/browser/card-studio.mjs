@@ -291,6 +291,117 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     }, before.x);
     await shot(page, 'card-studio-card-1440.png');
 
+    await tab('stickers').click();
+    const tiles = panel.locator('.cs-sticker-tile');
+    assert.equal(await tiles.count(), 62);
+    await panel.locator('[data-value="envelope"]').click();
+    await tiles.getByText('Bưu thiếp', { exact: true }).click();
+    await panel.locator('[data-value="animated"]').click();
+    assert.equal(await tiles.count(), 20);
+    const motions = await tiles.locator('[data-motion]').evaluateAll(nodes => nodes.map(node => node.dataset.motion));
+    assert.equal(new Set(motions).size, 20);
+    for (const name of motions) {
+      const tile = tiles.filter({ has: page.locator(`[data-motion="${name}"]`) });
+      await tile.hover();
+      assert(await tile.locator('.cs-sticker__moving').last().evaluate(node => node.getAnimations().length > 0), name);
+    }
+    await tiles.getByText('Bướm vỗ cánh', { exact: true }).click();
+    const envelopeMotion = panel.locator('.cs-layer').filter({ hasText: 'Bướm vỗ cánh' }).locator('[aria-pressed]');
+    await envelopeMotion.click();
+    assert.equal(await envelopeMotion.getAttribute('aria-pressed'), 'false');
+    await envelopeMotion.click();
+    const envelopeLoop = panel.locator('.cs-sticker-layer').filter({ hasText: 'Bướm vỗ cánh' }).getByRole('combobox', { name: 'Vòng lặp' });
+    await envelopeLoop.selectOption('infinite');
+    assert.equal(await envelopeLoop.inputValue(), 'infinite');
+    await tiles.getByText('Ảnh trượt ra', { exact: true }).click();
+    await panel.locator('[data-print-upload="envelope"]').setInputFiles({ name: 'envelope-photo.png', mimeType: 'image/png', buffer: photo });
+    await panel.locator('.cs-camera-layer .cs-print-photos img').waitFor();
+    await panel.locator('[data-value="card"]').click();
+    await tiles.getByText('Chong chóng', { exact: true }).click();
+    const pinwheel = studio.locator('.cs-editor .cs-el.is-selected .cs-sticker');
+    await pinwheel.locator('.cs-sticker__moving').first().waitFor({ state: 'attached' });
+    assert.equal(await pinwheel.getAttribute('data-motion'), 'pinwheel');
+    const drift = await pinwheel.evaluate(svg => {
+      const rotor = [...svg.querySelectorAll('[data-part="rotor"]')];
+      const pin = new globalThis.DOMPoint(50, 41);
+      const fixed = pin.matrixTransform(svg.getScreenCTM());
+      let max = 0;
+      for (const group of rotor) {
+        const [animation] = group.getAnimations();
+        animation.pause();
+        if (animation.effect.getTiming().duration !== 7000) throw new Error('Pinwheel timing');
+        for (const ms of [0, 600, 1600, 3500, 5500, 7000]) {
+          animation.currentTime = ms;
+          const live = pin.matrixTransform(group.getScreenCTM());
+          max = Math.max(max, Math.hypot(live.x - fixed.x, live.y - fixed.y));
+        }
+      }
+      return max;
+    });
+    assert(drift < .1, `Pinwheel axle drifted ${drift} CSS pixels`);
+    const loopMode = panel.getByRole('combobox', { name: 'Vòng lặp' });
+    const loopCount = panel.getByRole('spinbutton', { name: 'Số lượt phát' });
+    assert.equal(await loopMode.inputValue(), 'default');
+    await loopMode.selectOption('count');
+    await loopCount.fill('5');
+    await loopCount.press('Enter');
+    assert.equal(await pinwheel.locator('[data-part="rotor"]').last().evaluate(node => node.getAnimations()[0].effect.getTiming().iterations), 5);
+    await loopMode.selectOption('default');
+    assert.equal(await pinwheel.locator('[data-part="rotor"]').last().evaluate(node => node.getAnimations()[0].effect.getTiming().iterations), 1);
+    await loopMode.selectOption('count');
+    await loopCount.fill('5');
+    await loopCount.press('Enter');
+    const motionToggle = panel.getByRole('switch', { name: 'Chuyển động nhẹ' });
+    await motionToggle.press('Space');
+    assert.equal(await pinwheel.getAttribute('data-motion'), null);
+    await motionToggle.press('Space');
+    await tab('stickers').click();
+    await tiles.getByText('Ảnh trượt ra', { exact: true }).click();
+    const printFiles = await Promise.all(['#bb565d', '#89ad97', '#8d99bd'].map(async (background, index) => ({
+      name: `frame-${index}.png`, mimeType: 'image/png',
+      buffer: await sharp({ create: { width: 82, height: 48, channels: 3, background } }).png().toBuffer(),
+    })));
+    await panel.locator('[data-print-upload="card"]').setInputFiles(printFiles);
+    const printList = panel.locator('.cs-print-photos');
+    await printList.locator('img').nth(2).waitFor();
+    const photoOrder = () => printList.locator('img').evaluateAll(images => images.map(image => image.src.split('/').at(-1)));
+    const uploaded = await photoOrder();
+    await printList.getByRole('button', { name: 'Đưa ảnh 3 lên trước' }).click();
+    const printOrder = [uploaded[0], uploaded[2], uploaded[1]];
+    assert.deepEqual(await photoOrder(), printOrder);
+    const camera = studio.locator('.cs-editor .cs-el.is-selected [data-motion="print"]');
+    const exposure = await camera.evaluate(svg => {
+      const poses = [1200, 3600, 6000, 7800];
+      const animations = svg.getAnimations({ subtree: true });
+      animations.forEach(a => a.pause());
+      return poses.map(ms => {
+        animations.forEach(a => { a.currentTime = ms; });
+        return [...svg.querySelectorAll('.cs-print-frame')].filter(node => Number(globalThis.getComputedStyle(node).opacity) > .9)
+          .map(node => node.querySelector('image').getAttribute('href').split('/').at(-1));
+      });
+    });
+    assert.deepEqual(exposure, [...printOrder, printOrder[2]].map(id => [id]));
+    await loopMode.selectOption('infinite');
+    const secondAlbum = await camera.evaluate(svg => {
+      const animations = svg.getAnimations({ subtree: true });
+      for (const a of animations) { a.pause(); a.currentTime = 8400; }
+      return [...svg.querySelectorAll('.cs-print-frame')].filter(el => Number(globalThis.getComputedStyle(el).opacity) > .9)
+        .map(el => el.dataset.frame);
+    });
+    assert.deepEqual(secondAlbum, ['1']);
+    await loopMode.selectOption('default');
+    await tab('effects').click();
+    for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains']) {
+      await panel.locator(`[data-value="${kind}"]`).click();
+      await panel.getByRole('button', { name: 'Xem thử' }).click();
+      const particle = studio.locator(`.cs-paper-surprise[data-effect="${kind}"] svg`).first();
+      await particle.waitFor();
+      assert(await particle.evaluate(node => node.getAnimations()[0].effect.getKeyframes().length >= 3), kind);
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await studio.locator('.cs-paper-surprise').waitFor({ state: 'detached' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
     // Tên và nội dung được tự lưu lên máy chủ sau khi chỉnh, kể cả khi người dùng không gửi thiệp.
     const draftTitle = toolbar.locator('.editor-title');
     await draftTitle.fill('Thiệp dành cho Minh Anh');
@@ -304,6 +415,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(saved.document.cardStudio.envelope.color, '#1f2a44');
     assert.equal(saved.document.bindings.recipientName.value, 'Minh Anh');
     assert(saved.document.cardStudio.card.elements.some(element => element.props.sticker === 'cake'));
+    assert(saved.document.cardStudio.card.elements.some(element => element.props.sticker === 'pinwheel' && element.props.animate));
+    assert.equal(saved.document.cardStudio.card.elements.find(element => element.props.sticker === 'pinwheel').props.loopCount, 5);
+    assert.equal(saved.document.cardStudio.envelope.stickers.find(element => element.props.sticker === 'butterfly').props.loopCount, 'infinite');
+    assert(!Object.hasOwn(saved.document.cardStudio.card.elements.find(element => element.props.sticker === 'instant-print').props, 'loopCount'));
+    assert.deepEqual(saved.document.cardStudio.card.elements.find(element => element.props.sticker === 'instant-print').props.photoAssetIds, printOrder);
+    assert(saved.document.cardStudio.envelope.stickers.some(element => element.props.sticker === 'postcard'));
+    assert(saved.document.cardStudio.envelope.stickers.some(element => element.props.sticker === 'butterfly' && element.props.animate));
+    assert.equal(saved.document.cardStudio.openEffect.kind, 'star-fountains');
 
     // Màn nhỏ vẫn có Xem trước/Gửi, và thu gọn bảng để lấy thêm chỗ cho thiệp.
     for (const width of [390, 375, 320]) {
@@ -432,6 +551,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await cover.getByText('Minh Anh, mở từng món để tìm bất ngờ nhé.').waitFor();
     await cover.getByRole('button', { name: 'Đọc lời chúc' }).click();
     await cover.getByText('Minh Anh', { exact: true }).waitFor();
+    await cover.locator('[data-motion="pinwheel"]').waitFor();
+    assert.equal(await cover.locator('[data-part="rotor"]').last().evaluate(node => node.getAnimations()[0].effect.getTiming().iterations), 5);
+    assert.equal(await cover.locator('.cs-print-frame image').count(), 3);
     await preview.locator('.cs-viewer__back').click();
     await page.keyboard.press('Escape');
 
@@ -490,6 +612,22 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(recipient, 'recipient-card-intro-390.png');
     await viewer.getByRole('button', { name: 'Xem nội dung' }).click();
     await viewer.getByText('Minh Anh', { exact: true }).waitFor();
+    const publicRotor = viewer.locator('[data-motion="pinwheel"] .cs-sticker__moving').last();
+    await publicRotor.waitFor({ state: 'attached' });
+    assert.equal(await publicRotor.evaluate(node => node.getAnimations().length), 0);
+    await recipient.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal(await publicRotor.evaluate(node => node.getAnimations()[0].effect.getTiming().iterations), 5);
+    const publicWings = player.locator('.cs-env__stickers [data-motion="wings"] .cs-sticker__moving').last();
+    assert.equal(await publicWings.evaluate(node => node.ownerSVGElement.style.getPropertyValue('--cs-loops')), 'infinite');
+    const publicPrints = viewer.locator('.cs-print-frame image');
+    const publicUrls = await publicPrints.evaluateAll(nodes => nodes.map(node => new URL(node.getAttribute('href'), node.baseURI).href));
+    assert.deepEqual(publicUrls.map(url => new URL(url).pathname.split('/').at(-1)), printOrder);
+    for (const url of publicUrls) assert.equal((await recipient.request.get(url)).status(), 200);
+    const envelopePrint = player.locator('.cs-env__stickers .cs-print-frame image');
+    assert.equal(await envelopePrint.count(), 1);
+    const envelopePhotoUrl = await envelopePrint.getAttribute('href');
+    assert.equal((await recipient.request.get(new URL(envelopePhotoUrl, recipient.url()).href)).status(), 200);
+    assert.equal(await player.locator('.cs-paper-surprise').count(), 0);
     await shot(recipient, 'card-studio-recipient-390.png');
     assert.deepEqual(recipientErrors, []);
     assert.deepEqual(errors, []);

@@ -7,6 +7,7 @@ import { envelopeInserts, memoryPhoto, vinylLabel } from './inserts.js';
 import { html } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { renderSticker } from './sticker.js';
+import { playPaperSurprise } from './paper-surprises.js';
 
 // Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
 export function applyBackground(node, { kind, color, accent }) {
@@ -68,6 +69,7 @@ export class CardExperience {
   #inserts = [];
   #lifecycle = new AbortController();
   #opening = null;
+  #effectPlayback = null;
   element;
 
   /**
@@ -132,7 +134,7 @@ export class CardExperience {
     this.#design = document.cardStudio;
     applyBackground(this.element, this.#design.background);
     this.element.dataset.mode = this.#design.mode;
-    this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document) });
+    this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
     this.#renderItems();
     if (this.#viewerKind === 'content') this.#showCard();
   }
@@ -208,16 +210,22 @@ export class CardExperience {
   }
 
   async #surprise() {
+    if (this.signal.aborted || reducedMotion()) return;
+    this.#effectPlayback?.abort();
+    this.#effectPlayback = new AbortController();
+    const signal = this.#effectPlayback.signal;
+    if (playPaperSurprise(this.element, this.#design, signal)) return;
     const plan = surprisePlan(this.#design);
-    if (!plan || this.signal.aborted) return;
+    if (!plan) return;
     try {
       const field = await (await particleEngine())?.mount(this.element);
-      if (field && !this.signal.aborted) await field.play(plan, { signal: this.signal });
+      if (field && !signal.aborted) await field.play(plan, { signal });
     } catch { /* Không vẽ được hạt: trải nghiệm vẫn đầy đủ. */ }
   }
 
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
   reset() {
+    this.#effectPlayback?.abort();
     this.closeItem();
     this.#opening = null;
     this.#envelope.close();
@@ -228,6 +236,7 @@ export class CardExperience {
   }
 
   openItem(kind, origin) {
+    this.#effectPlayback?.abort();
     // Studio: nhấn vật phẩm để phóng lớn và chỉnh chi tiết thay vì xem toàn màn hình.
     if (this.#options.onItem) return this.#options.onItem(kind);
     this.#returnFocus = origin;

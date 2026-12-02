@@ -129,8 +129,8 @@ export class CardView {
     }
     if (model.type === 'image') return this.#photo(model);
     if (model.type === 'sticker') {
-      const art = renderSticker(props.sticker, props);
-      if (props.animate) art?.classList.add('is-animated');
+      const art = renderSticker(props.sticker, props, this.#options.assetUrl);
+      if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');
       return art;
     }
     return shapeArt(props, model.width, model.height);

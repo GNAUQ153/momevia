@@ -93,19 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Các trang công khai và trang tài khoản (trừ Card Studio) dùng lớp giao diện mới `web/css/horizon.css`: tiêu đề Fraunces, tem và dấu bưu điện vintage, nền giấy kem, header và footer có đường chân trời. Màu nhấn, nút và họa tiết đổi theo dịp.
-- Thêm các mùa Ngày phụ nữ (8/3, 20/10), Trung thu (theo âm lịch), Nhà giáo 20/11 và Tết 2028–2029, bên cạnh Giáng sinh, Năm mới, Tết và Valentine.
-- Trang chủ có:
-- hero bầu trời theo mùa với nội dung riêng cho từng dịp;
+- Hộp "Xem trước món quà" được thiết kế lại:
+- thanh tiêu đề có nhãn "Góc nhìn người nhận";
+- nút Phát lại và Gửi thiệp có icon, nút đóng tròn;
+- chọn khung Máy tính hoặc Điện thoại (khung điện thoại có viền máy và tai thỏ);
 
 **Các commit gần nhất trên `main`:**
 
+- `4bcfa9e` — feat(studio): thiết kế lại hộp Xem trước và thống nhất chữ thương hiệu (2026-12-02)
 - `c8f48ca` — feat(ui): giao diện Horizon theo mùa cho toàn site (trừ Card Studio) (2026-12-02)
 - `f945be4` — Merge pull request #44 from GNAUQ153/feat/studio-selected-design-set (2026-12-02)
 - `dc2d151` — Merge pull request #43 from GNAUQ153:feat/auth-email-verification-recovery-a11y (2026-12-02)
 - `3b9624d` — Merge branch 'main' into fix/mvp-trial-analytics-local-e2e (2026-12-02)
 - `5da5534` — feat(auth): nút Google/Zalo ở trang đăng ký báo rõ khi chưa đồng ý thay vì bị khoá (2026-12-02)
-- `912c43c` — Merge pull request #42 from GNAUQ153:wip/pr40-safe-review-20261130 (2026-12-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

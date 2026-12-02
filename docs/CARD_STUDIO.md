@@ -91,10 +91,10 @@ Các test đơn vị và trình duyệt chỉ phục vụ những phần này c�
 |---|---|
 | `web/js/shared/card-studio/model.js` | Hằng số, giới hạn, `validateCardDesign`, `cardStudioAssetIds` |
 | `web/js/shared/card-studio/templates.js` | 3 bộ thiết kế hoàn chỉnh, `createCardDesign`, `applyCardTemplate` |
-| `web/js/shared/card-studio/stickers.js` | Thư viện 22 sticker vẽ tay theo chủ đề |
+| `web/js/shared/card-studio/stickers.js`, `stationery-stickers.js` | 42 sticker tĩnh và 20 sticker có chuyển động riêng, dùng trên thiệp hoặc phong thư. Bộ lọc **Chuyển động** hiển thị 20 mẫu động. |
 | `web/js/features/card-studio/render/envelope.js` | Phong thư 3D (CSS 3D + SVG): mặt sau, lớp lót, túi trước, nắp hai mặt, độ dày, dấu niêm; kéo để xoay 360° |
 | `web/js/features/card-studio/render/card.js` | Thiệp chính: giấy SVG + element độc lập (chữ, ảnh trong khung, sticker, đường kẻ) |
-| `web/js/features/card-studio/render/experience.js` | Trải nghiệm mở thư: âm thanh, niêm bung, nắp mở, vật phẩm nhô lên và nảy, hiệu ứng bất ngờ, xem toàn màn hình |
+| `web/js/features/card-studio/render/experience.js`, `paper-surprises.js` | Trải nghiệm mở thư, âm thanh, vật phẩm và 10 hiệu ứng bất ngờ. Có thể chọn cường độ và xem thử ngay trong Studio. |
 | `web/js/features/card-studio/render/paint.js`, `sticker.js`, `sfx.js` | Hoa văn/chất liệu, vẽ sticker, âm thanh |
 | `web/js/features/card-studio/player.js` | Trình phát cho Xem trước và người nhận (`mountPlayer` rẽ nhánh khi có `cardStudio`) |
 | `web/js/features/card-studio/studio/*` | Studio: thanh trên, 12 nhóm công cụ, bảng trái cố định, canvas phải, chỉnh thiệp bằng Moveable |
@@ -112,7 +112,23 @@ Các test đơn vị và trình duyệt chỉ phục vụ những phần này c�
 
 ## Giới hạn hiện tại
 
+### Chuyển động của sticker
+
+Trên mặt thiệp, chọn sticker động để mở mục **Vòng lặp**. Trên phong thư, mục này nằm ngay dưới tên sticker đã dán. **Mặc định** dùng số lượt của mẫu trong bảng dưới đây. **Chọn số lượt** nhận số nguyên từ 1 trở lên. **Vô hạn** phát lặp khi thiệp đang hiển thị. Lựa chọn được lưu riêng cho từng sticker. Có thể tắt chuyển động rồi bật lại để dùng tiếp số lượt đã chọn. Mở lại thiệp sẽ phát lại từ đầu. Khi người nhận bật giảm chuyển động, các sticker giữ hình tĩnh.
+
+| Số lượt | Sticker và thời lượng mỗi lượt |
+|---|---|
+| 1 | Chong chóng tăng tốc rồi chậm dần, hết một vòng quanh ghim trong 7 giây. Đồng hồ cát chảy khoảng 4,8 giây rồi lật 180° quanh tâm, tổng cộng 6 giây. La bàn 3,2 giây. |
+| 2 | Tách trà 2 giây, hộp nhạc 2,2 giây, thư trong chai 1,9 giây, máy đánh chữ 2,8 giây, vòng gõ cửa 1,5 giây, đèn bàn 0,8 giây, ấm trà 3,2 giây, hộp thư 4 giây (mở cửa, đưa kiện vào, đóng cửa, dựng cờ), bánh mì bật lên 2 giây, phím đàn 1,6 giây. |
+| 3 | Máy đếm nhịp 1,25 giây, bướm 1,2 giây, mèo vẫy tay 1,65 giây, bình tưới 2,6 giây. |
+| 4 | Nến 0,92 giây, máy may 0,74 giây. |
+| 1 lượt cả bộ ảnh | Máy ảnh dành 2,4 giây cho mỗi lần nhả một ảnh, phát hết bộ rồi giữ ảnh cuối. Nếu chọn nhiều lượt, mỗi lượt phát lại cả bộ từ ảnh đầu. Chọn từ 1 đến 3 ảnh, sắp thứ tự hoặc gỡ ảnh trong phần **Ảnh trong máy**. Khi chưa chọn ảnh, máy dùng ba tranh minh họa. |
+
+Sticker tĩnh trên mặt thiệp có tùy chọn **Chuyển động nhẹ** để lắc liên tục, mỗi chu kỳ 3,2 giây.
+
+### Các giới hạn khác
+
 - Nhóm Âm thanh, Hình ảnh, Video và Phản hồi trong Studio chỉ giới thiệu nội dung của giai đoạn 2–4; chưa có nút thao tác.
 - Sticker trên phong thư thêm, ẩn, xoá được và tự dán theo nắp hoặc túi trước. Kéo thả trên phong thư thuộc giai đoạn 3.
 - Thông tin sự kiện đã lưu, nhưng chỉ hiện ra trong các section của thiệp mời ở giai đoạn 4.
-- Hiệu ứng bất ngờ cần WebGL thật. Thiếu WebGL thì vẫn mở thư bình thường nhưng không có hạt.
+- Ruy băng, bong bóng xà phòng, đom đóm, nốt nhạc và suối sao đôi dùng SVG và Web Animations. Năm hiệu ứng hạt ban đầu dùng WebGL. Chế độ giảm chuyển động giữ hình sticker tĩnh và bỏ hiệu ứng bất ngờ khi mở thư.

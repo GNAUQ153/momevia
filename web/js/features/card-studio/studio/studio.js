@@ -1,7 +1,7 @@
 import { message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { elementId } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, elementId } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { CardExperience } from '../render/experience.js';
 import { html } from '../render/paint.js';
@@ -48,7 +48,7 @@ export class CardStudio {
    *   upload: (file: File) => Promise<string>, uploadAudio: (file: File) => Promise<string>, assetUrl: (id: string) => string, onError: (error: Error) => void,
    *   signal: AbortSignal, title: HTMLElement, status: HTMLElement, notices: HTMLElement[],
    *   mountEditorHeader: (brand: HTMLElement, signal: AbortSignal) => void, flushSave: () => Promise<void>,
-   *   backLabel: object, publishLabel: object }} host
+   *   backLabel: object, publishLabel: object, selectedCardTemplate?: string }} host
    */
   constructor(host) {
     this.#host = host;
@@ -64,14 +64,33 @@ export class CardStudio {
   // Phím lưu gửi ngay thay đổi đang chờ. Hoàn tác văn bản trong ô nhập do trình duyệt xử lý.
   #shortcuts() {
     globalThis.addEventListener('keydown', event => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+      if (event.defaultPrevented || event.altKey || event.isComposing) return;
+      const target = event.target;
+      const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
+      const field = target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+      const document = this.element.ownerDocument;
+      const elementField = field && this.#selection && this.#panelBody.contains(field);
+      // Chọn lớp có thể thay bảng thuộc tính và làm focus rơi về body.
+      if (this.#viewName() === 'card' && target instanceof Element &&
+          (this.element.contains(target) || (target === document.body && !document.querySelector('dialog[open], [aria-modal="true"]')))) {
+        if (elementField && event.key === 'Escape') {
+          event.preventDefault();
+          this.#editor.element.focus({ preventScroll: true });
+          return;
+        }
+        if (!field || (elementField && command && key === 'd')) {
+          this.#editor.handleShortcut(event);
+          if (event.defaultPrevented) return;
+        }
+      }
+      if (!command) return;
       if (key === 's') {
         event.preventDefault();
         void this.#host.flushSave();
         return;
       }
-      if (event.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+      if (field) return;
       const name = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null;
       if (!name) return;
       const control = this.element.querySelector(`[data-editor-action="${name}"]`);
@@ -112,7 +131,30 @@ export class CardStudio {
     const update = (mutate, label, options) => studio.#safe(() =>
       studio.#host.commit(next => mutate(next.document.cardStudio, next.document), label, options));
     const find = (design, id) => design.card.elements.find(item => item.id === id);
+    const insertCopy = (source, label) => {
+      const offset = value => Math.min(CARD_LIMITS.coordinate, value + 18);
+      const copy = { ...structuredClone(source), id: elementId(), x: offset(source.x), y: offset(source.y), locked: false };
+      update((design, document) => {
+        const elements = design.card.elements;
+        const index = elements.findIndex(item => item.id === source.id);
+        elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
+        declareImages(document, copy.props.photoAssetIds ?? []);
+      }, label);
+      if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
+    };
     const pendingItems = new Map();
+    const printCamera = (design, target, id) => (target === 'card' ? design.card.elements : design.envelope.stickers)
+      .find(item => item.id === id && item.props.sticker === 'instant-print');
+    function declareImages(document, ids) {
+      for (const assetId of ids) {
+        if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ kind: 'image', assetId });
+      }
+    }
+    function releasePrints(document, previous) {
+      if (!previous.length) return;
+      const used = new Set(assetIds(document));
+      document.assets = document.assets.filter(asset => !previous.includes(asset.assetId) || used.has(asset.assetId));
+    }
     const writeItem = (key, item, mediaKind) => update((design, document) => {
       const previous = design.items[key]?.assetId;
       if (item) design.items[key] = item;
@@ -150,6 +192,44 @@ export class CardStudio {
         }
       },
       assetUrl: this.#host.assetUrl,
+      async uploadPrints(target, id, files) {
+        if (!files.length) return;
+        if (files.length > CARD_LIMITS.printPhotos) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
+        const key = `prints:${target}:${id}`;
+        const token = Symbol();
+        pendingItems.set(key, token);
+        try {
+          const ids = [];
+          for (const file of files) {
+            if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
+            ids.push(await studio.#host.upload(file));
+          }
+          if (studio.#signal.aborted || pendingItems.get(key) !== token || !printCamera(studio.#document().cardStudio, target, id)) return;
+          update((design, document) => {
+            const camera = printCamera(design, target, id);
+            const previous = camera.props.photoAssetIds ?? [];
+            camera.props.photoAssetIds = [...new Set(ids)];
+            declareImages(document, camera.props.photoAssetIds);
+            releasePrints(document, previous);
+          }, t('cardStudio.history.photo'));
+        } catch (error) {
+          if (!studio.#signal.aborted && pendingItems.get(key) === token) studio.#host.onError(error);
+        } finally {
+          if (pendingItems.get(key) === token) pendingItems.delete(key);
+        }
+      },
+      editPrint(target, id, assetId, earlier) {
+        pendingItems.delete(`prints:${target}:${id}`);
+        update((design, document) => {
+          const camera = printCamera(design, target, id);
+          const ids = camera?.props.photoAssetIds ?? [];
+          const index = ids.indexOf(assetId);
+          if (index < 0) return;
+          if (!earlier) releasePrints(document, ids.splice(index, 1));
+          else if (index > 0) [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+        }, t('cardStudio.history.photo'));
+      },
+      selectedCardTemplate: this.#host.selectedCardTemplate,
       design: () => studio.#document().cardStudio,
       document: () => studio.#document(),
       text: element => cardText(studio.#document(), element),
@@ -174,17 +254,16 @@ export class CardStudio {
           studio.#showTab('card');
         }
       },
-      removeElement(id) {
-        update(design => { design.card.elements = design.card.elements.filter(item => item.id !== id); }, t('cardStudio.history.delete'));
+      removeElement(id, reason) {
+        update(design => { design.card.elements = design.card.elements.filter(item => item.id !== id); },
+          t(reason === 'cut' ? 'cardStudio.history.cut' : 'cardStudio.history.delete'));
         if (studio.#selection === id) studio.#select(null);
       },
       duplicate(id) {
         const source = find(studio.#document().cardStudio, id);
-        if (!source) return;
-        const copy = { ...structuredClone(source), id: elementId(), x: source.x + 18, y: source.y + 18, locked: false };
-        update(design => { design.card.elements.splice(design.card.elements.findIndex(item => item.id === id) + 1, 0, copy); }, t('cardStudio.history.duplicate'));
-        studio.#select(copy.id);
+        if (source) insertCopy(source, t('cardStudio.history.duplicate'));
       },
+      paste: source => insertCopy(source, t('cardStudio.history.paste')),
       reorder(id, direction) {
         update(design => {
           const list = design.card.elements;
@@ -335,8 +414,9 @@ export class CardStudio {
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
       onSelect: id => this.#select(id, { fromCanvas: true }),
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
-      onDelete: id => this.#api.removeElement(id),
+      onDelete: (id, reason) => this.#api.removeElement(id, reason),
       onDuplicate: id => this.#api.duplicate(id),
+      onPaste: source => this.#api.paste(source),
       onEditText: id => {
         this.#select(id);
         this.#setPanelCollapsed(false);

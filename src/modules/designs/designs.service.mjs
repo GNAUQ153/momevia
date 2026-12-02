@@ -58,11 +58,13 @@ export class DesignsService {
     return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } };
   }
   async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
-    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'editor', 'cardTemplate']); uuid(input.mutationId);
+    this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'editor', 'cardTemplate', 'fromDesignSet']); uuid(input.mutationId);
     // Card Studio là trình thiết kế duy nhất cho bản nháp mới; bộ thiết kế phải có trong thư viện của Studio.
     if (input.editor !== undefined && (input.editor !== 'card' || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
       throw canvasError(422, 'INVALID_EDITOR', 'Trình thiết kế phong thư chỉ áp dụng cho thiệp tự tạo.');
-    if (input.cardTemplate !== undefined && (input.editor !== 'card' || !CARD_TEMPLATE_IDS.includes(input.cardTemplate)))
+    if ((input.cardTemplate !== undefined && (input.editor !== 'card' || !CARD_TEMPLATE_IDS.includes(input.cardTemplate))) ||
+        (input.fromDesignSet !== undefined && typeof input.fromDesignSet !== 'boolean') ||
+        (input.fromDesignSet && input.cardTemplate === undefined))
       throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Bộ thiết kế không hợp lệ.');
     if (input.presetId !== undefined && !PRESETS.some(preset => preset.id === input.presetId)) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);
@@ -73,8 +75,9 @@ export class DesignsService {
     if (input.editor === 'card') document.cardStudio = createCardDesign({ templateId: input.cardTemplate, copy: key => localize(key) });
     document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
+    const provenance = input.fromDesignSet ? { ...resolved.provenance, selectedCardTemplate: input.cardTemplate } : resolved.provenance;
     const record = { id: randomUUID(), ownerId: user.sub, title: title(input.title || localize('templates.draft.untitled')),
-      source: resolved.source, provenance: resolved.provenance, policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1,
+      source: resolved.source, provenance, policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1,
       document, documentHash: hash(document), createdAt: now, updatedAt: now, archivedAt: null };
     validateDocument(document);
     const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, []);
@@ -137,6 +140,7 @@ export class DesignsService {
     const now = new Date().toISOString();
     const provenance=copy(current.provenance);
     delete provenance.slotMap;
+    delete provenance.selectedCardTemplate;
     const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${current.title.slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
     await this.assetsFor(user.sub, document);
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);

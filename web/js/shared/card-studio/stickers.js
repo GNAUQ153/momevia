@@ -3,6 +3,8 @@
 // Viền giấy trắng kiểu sticker bế (die-cut) và nét mực được renderer thêm, nên mọi sticker đồng bộ một phong cách.
 // Chỉ là dữ liệu: server dùng danh sách mã để kiểm tra, client dùng để vẽ.
 
+import { animatedStickers, stationeryStickers } from './stationery-stickers.js';
+
 const petals = (count, d, fill) => Array.from({ length: count }, (_, index) => ({ d, fill, transform: `rotate(${index * 360 / count} 50 50)` }));
 const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
 
@@ -144,6 +146,8 @@ export const STICKERS = Object.freeze([
     { d: 'M45 34h10v50H45Z', fill: 'accent', cut: false },
     { d: 'M50 34C40 20 26 22 30 30C33 36 44 35 50 34ZM50 34C60 20 74 22 70 30C67 36 56 35 50 34Z', fill: 'accent' },
   ] },
+  ...stationeryStickers,
+  ...animatedStickers,
 ]);
 
 export const STICKER_IDS = Object.freeze(STICKERS.map(sticker => sticker.id));

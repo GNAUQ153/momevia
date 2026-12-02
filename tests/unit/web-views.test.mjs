@@ -33,7 +33,7 @@ test('Các trang tách module giữ nội dung, escape HTML và các form/action
 test('Trang Khám phá chỉ liệt kê bộ thiết kế Card Studio, mỗi bộ mở Studio với đúng bộ đó', () => {
   const html = explorePage();
   for (const template of CARD_TEMPLATES) {
-    assert.match(html, new RegExp(`href="/design/new\\?set=${template.id}" data-link`));
+    assert.match(html, new RegExp(`href="/design/new\\?selectedSet=${template.id}" data-link`));
   }
   assert.doesNotMatch(html, /catalog-grid|toggle-favorite|\/template\//);
 });

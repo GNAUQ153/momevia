@@ -17,6 +17,7 @@ export class CardEditor {
   #controls = null;
   #design = null;
   #selection = null;
+  #clipboard = null;
   #gesture = null;
   #scale = 1;
   element;
@@ -24,7 +25,8 @@ export class CardEditor {
   /**
    * @param {{ signal: AbortSignal, assetUrl: Function, text: Function, placeholder: Function, labels: object,
    *   onSelect: (id: string|null) => void, onChange: (id: string, box: object, label: string) => void,
-   *   onDelete: (id: string) => void, onDuplicate: (id: string) => void, onEditText: (id: string) => void }} options
+   *   onDelete: (id: string, reason?: string) => void, onDuplicate: (id: string) => void,
+   *   onPaste: (source: object) => void, onEditText: (id: string) => void }} options
    */
   constructor(options) {
     this.#options = options;
@@ -71,6 +73,43 @@ export class CardEditor {
   select(id) {
     this.#selection = id;
     this.#syncOutline();
+  }
+
+  handleShortcut(event) {
+    if (this.#gesture) return;
+    const model = this.#model();
+    if (event.ctrlKey || event.metaKey) {
+      if (!event.shiftKey) this.#handleCommand(event, model);
+      return;
+    }
+    if (!model) return;
+    const step = event.shiftKey ? 10 : 1;
+    const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+    if (move && !model.locked) {
+      event.preventDefault();
+      this.#options.onChange(model.id, { x: round(model.x + move[0]), y: round(model.y + move[1]) }, 'nudge');
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && !model.locked) {
+      event.preventDefault();
+      this.#options.onDelete(model.id);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.#options.onSelect(null);
+    }
+  }
+
+  #handleCommand(event, model) {
+    const key = event.key.toLowerCase();
+    if (key === 'v' && this.#clipboard) {
+      event.preventDefault();
+      this.#options.onPaste(this.#clipboard);
+    } else if (key === 'd' && model) {
+      event.preventDefault();
+      this.#options.onDuplicate(model.id);
+    } else if (model && (key === 'c' || (key === 'x' && !model.locked))) {
+      event.preventDefault();
+      this.#clipboard = structuredClone(model);
+      if (key === 'x') this.#options.onDelete(model.id, 'cut');
+    }
   }
 
   fit() {
@@ -170,25 +209,6 @@ export class CardEditor {
     this.element.addEventListener('dblclick', event => {
       const id = event.target.closest('.cs-el--text')?.dataset.elementId;
       if (id) this.#options.onEditText(id);
-    }, { signal });
-    this.element.addEventListener('keydown', event => {
-      const model = this.#model();
-      if (!model || event.target !== this.element) return;
-      const step = event.shiftKey ? 10 : 1;
-      const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-      if (move && !model.locked) {
-        event.preventDefault();
-        this.#options.onChange(model.id, { x: round(model.x + move[0]), y: round(model.y + move[1]) }, 'nudge');
-      } else if ((event.key === 'Delete' || event.key === 'Backspace') && !model.locked) {
-        event.preventDefault();
-        this.#options.onDelete(model.id);
-      } else if (event.key.toLowerCase() === 'd' && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        this.#options.onDuplicate(model.id);
-      } else if (event.key === 'Escape') {
-        this.select(null);
-        this.#options.onSelect(null);
-      }
     }, { signal });
   }
 }

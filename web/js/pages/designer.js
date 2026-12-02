@@ -20,7 +20,7 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
@@ -73,11 +73,6 @@ export function mountDesigner(main, { id = null, cardSet = null, user, api, navi
       status.dataset.tone = tone;
       setAttr(status, "title", detail);
     }
-    const hint = main.querySelector(".editor-save-hint");
-    if (hint) {
-      setText(hint, detail);
-      hint.hidden = !detail || tone === "saved";
-    }
   }
   const markStatus = (key, tone) => renderSaveFeedback({ label: message(key), tone });
 
@@ -108,8 +103,7 @@ export function mountDesigner(main, { id = null, cardSet = null, user, api, navi
 
   const assetUrl = assetId => `/api/designs/designs/${encodeURIComponent(design.id)}/assets/${encodeURIComponent(assetId)}`;
   const statusNode = () => node("div", { class: "editor-save-group" },
-    node("span", { class: "editor-save-status", "data-tone": "saved", role: "status", "aria-live": "polite" }),
-    node("span", { class: "editor-save-hint", hidden: true }));
+    node("span", { class: "editor-save-status", "data-tone": "saved", role: "status", "aria-live": "polite" }));
 
   function retired() {
     main.replaceChildren(node("section", { class: "cs-retired" },
@@ -149,6 +143,7 @@ export function mountDesigner(main, { id = null, cardSet = null, user, api, navi
     ];
     studio = new CardStudio({
       getDocument: () => store.get().document,
+      selectedCardTemplate: design.selectedCardTemplate,
       commit,
       upload: uploadPhoto,
       uploadAudio,
@@ -196,18 +191,19 @@ export function mountDesigner(main, { id = null, cardSet = null, user, api, navi
     if (!session.dirty) renderSaveFeedback(describeSaveFeedback(session, message));
   }
 
-  // Thiệp mới luôn là Card Studio, theo bộ thiết kế chọn ở trang Khám phá (?set=) nếu có.
+  // Phân biệt bộ được chọn trực tiếp với bộ mặc định của loại thiệp.
   async function create() {
     if (creating) return;
     creating = true;
     try {
-      const cacheKey = `momevia:card:create:${ownerId}:${cardSet || "default"}`;
+      const cacheKey = `momevia:card:create:${ownerId}:${cardSet || "default"}${fromDesignSet ? ":selected" : ""}`;
       let mutationId;
       try { mutationId = sessionStorage.getItem(cacheKey); } catch { /* Không có sessionStorage. */ }
       mutationId ||= newId();
       try { sessionStorage.setItem(cacheKey, mutationId); } catch { /* Không có sessionStorage. */ }
       const result = await request("/designs/designs", {
         source: { kind: "blank" }, presetId: "envelope-basic", mutationId, editor: "card", ...(cardSet ? { cardTemplate: cardSet } : {}),
+        ...(fromDesignSet ? { fromDesignSet: true } : {}),
       });
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }
       history.replaceState(history.state, "", `/design/${encodeURIComponent(result.design.id)}`);

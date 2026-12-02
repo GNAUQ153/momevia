@@ -1,5 +1,5 @@
 import { attr, text } from "../core/i18n.js";
-import { designSetUrl, designSetsGrid } from './design-sets.js';
+import { cardPresetUrl, designSetsGrid } from './design-sets.js';
 import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
 import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
@@ -32,7 +32,7 @@ export function createHomeViews({ state, buttonLink }) {
       <dialog class="home-create-dialog" aria-labelledby="home-create-title">
         <div class="home-create-dialog__heading"><h2 id="home-create-title">${text('home.openMe.choose')}</h2><button type="button" class="icon-button" data-home-create-close ${attr('aria-label','common.actions.close')}>${icon('close', 22)}</button></div>
         <p>${text('home.openMe.chooseHint')}</p>
-        <div class="home-create-dialog__choices">${['invitation','greeting'].map(type => `<a href="${designSetUrl(type === 'invitation' ? 'editorial-noir' : 'cherry-post')}" data-link class="home-create-choice home-create-choice--${type}">${icon(type === 'invitation' ? 'calendar' : 'heart', 28)}<strong>${text(`home.openMe.${type}`)}</strong><span>${text(`home.openMe.${type}Hint`)}</span>${icon('arrow', 20)}</a>`).join('')}</div>
+        <div class="home-create-dialog__choices">${['invitation','greeting'].map(type => `<a href="${cardPresetUrl(type === 'invitation' ? 'editorial-noir' : 'cherry-post')}" data-link class="home-create-choice home-create-choice--${type}">${icon(type === 'invitation' ? 'calendar' : 'heart', 28)}<strong>${text(`home.openMe.${type}`)}</strong><span>${text(`home.openMe.${type}Hint`)}</span>${icon('arrow', 20)}</a>`).join('')}</div>
         <a href="/design/new" data-link class="home-create-dialog__blank">${text('home.openMe.blank')} ${icon('arrow', 16)}</a>
       </dialog>
     </div></section>`;

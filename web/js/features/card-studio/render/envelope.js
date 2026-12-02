@@ -102,21 +102,21 @@ function pocketFace(design) {
   return face('cs-env__pocket', root);
 }
 
-function stickerLayer(models) {
+function stickerLayer(models, assetUrl) {
   const layer = html('div', 'cs-env__stickers');
   for (const model of models) {
     const node = html('div', 'cs-env__sticker');
     node.dataset.elementId = model.id;
     Object.assign(node.style, { left: `${model.x / W * 100}%`, top: `${model.y / H * 100}%`, width: `${model.width / W * 100}%`,
       height: `${model.height / H * 100}%`, transform: model.rotation ? `rotate(${model.rotation}deg)` : '' });
-    const art = renderSticker(model.props.sticker, model.props);
+    const art = renderSticker(model.props.sticker, model.props, assetUrl);
     if (art) node.append(art);
     layer.append(node);
   }
   return layer;
 }
 
-function flapFaces(design, stickers = []) {
+function flapFaces(design, stickers, assetUrl) {
   const flap = FLAPS[design.envelope.shape] ?? FLAPS.classic;
   const outer = canvas();
   const envelope = design.envelope;
@@ -131,7 +131,7 @@ function flapFaces(design, stickers = []) {
   const liner = svg('path', { d: flap.d, transform: 'translate(30 0) scale(.9 .88)' });
   inner.root.append(...paperLayers(inner.defs, liner, { color: design.liner.color, pattern: design.liner.pattern, patternColor: design.liner.patternColor, patternSize: 32 }));
   const node = html('div', 'cs-env__flap');
-  node.append(face('cs-env__flap-out', outer.root, stickerLayer(stickers)), face('cs-env__flap-in', inner.root));
+  node.append(face('cs-env__flap-out', outer.root, stickerLayer(stickers, assetUrl)), face('cs-env__flap-in', inner.root));
   return { node, seal: flap.seal };
 }
 
@@ -222,17 +222,17 @@ export class EnvelopeView {
     return { ...this.#rotation };
   }
 
-  render(design, { recipient = '', initials = '' } = {}) {
+  render(design, { recipient = '', initials = '', assetUrl } = {}) {
     const visible = design.envelope.stickers.filter(model => !model.hidden);
     const flapStickers = visible.filter(model => onFlap(design.envelope.shape, model));
-    const flap = flapFaces(design, flapStickers);
+    const flap = flapFaces(design, flapStickers, assetUrl);
     this.#flap = flap.node;
     this.#seal = renderSeal(design.seal, initials);
     this.#sealHolder.replaceChildren(...(this.#seal ? [this.#seal] : []));
     this.#sealHolder.hidden = !this.#seal;
     this.#sealHolder.dataset.kind = design.seal.kind;
     this.#sealHolder.style.top = `${flap.seal * 100}%`;
-    const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)));
+    const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
     this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocketFace(design), stickers, this.#flap,
       this.#sealHolder, ...edges(design.envelope.color));
     this.body.dataset.shape = design.envelope.shape;

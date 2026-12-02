@@ -41,7 +41,7 @@ export async function runHomeBrowser(base) {
           const sets = page.locator('#home-featured-gifts .design-set');
           assert.equal(await sets.count(), SET_COUNT);
           for (const link of await page.locator('#home-featured-gifts .design-set__use').all()) {
-            assert.match(await link.getAttribute('href'), /^\/design\/new\?set=[a-z0-9-]+$/);
+            assert.match(await link.getAttribute('href'), /^\/design\/new\?selectedSet=[a-z0-9-]+$/);
           }
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width, `${width}: no horizontal overflow`);
           if (width === 1024) {

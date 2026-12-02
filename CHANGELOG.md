@@ -1,3 +1,13 @@
+## Unreleased — Ổn định trạng thái lưu trong Studio (2026-12-02)
+
+- Giữ thanh chỉnh sửa ổn định khi trạng thái lưu thay đổi và đưa thông tin bản nháp vào mô tả trạng thái.
+- Hỗ trợ phím tắt nhân bản, di chuyển, xóa, sao chép, cắt và dán thành phần trên thiệp chính.
+
+## Unreleased — Hiển thị bộ thiết kế đã chọn (2026-12-02)
+
+- Khi chọn “Dùng bộ này”, Studio chỉ hiển thị bộ đã chọn, kể cả sau khi tải lại hoặc mở lại bản nháp.
+- Tạo thiệp trống và chọn loại thiệp ở trang chủ tiếp tục hiển thị đầy đủ các bộ thiết kế.
+
 ## Unreleased — Xác minh email lần đầu và khôi phục tài khoản (2026-12-02)
 
 - Khi bật chính sách, tài khoản email đăng ký mới xác minh trước khi nhận phiên. Tài khoản cũ và OAuth giữ luồng đăng nhập hiện tại.

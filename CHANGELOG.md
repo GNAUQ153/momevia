@@ -1,3 +1,7 @@
+## Unreleased — Ổn định trạng thái lưu trong Studio (2026-12-02)
+
+- Giữ thanh chỉnh sửa ổn định khi trạng thái lưu thay đổi và đưa thông tin bản nháp vào mô tả trạng thái.
+
 ## Unreleased — Hiển thị bộ thiết kế đã chọn (2026-12-02)
 
 - Khi chọn “Dùng bộ này”, Studio chỉ hiển thị bộ đã chọn, kể cả sau khi tải lại hoặc mở lại bản nháp.

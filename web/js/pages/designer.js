@@ -73,11 +73,6 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
       status.dataset.tone = tone;
       setAttr(status, "title", detail);
     }
-    const hint = main.querySelector(".editor-save-hint");
-    if (hint) {
-      setText(hint, detail);
-      hint.hidden = !detail || tone === "saved";
-    }
   }
   const markStatus = (key, tone) => renderSaveFeedback({ label: message(key), tone });
 
@@ -108,8 +103,7 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
 
   const assetUrl = assetId => `/api/designs/designs/${encodeURIComponent(design.id)}/assets/${encodeURIComponent(assetId)}`;
   const statusNode = () => node("div", { class: "editor-save-group" },
-    node("span", { class: "editor-save-status", "data-tone": "saved", role: "status", "aria-live": "polite" }),
-    node("span", { class: "editor-save-hint", hidden: true }));
+    node("span", { class: "editor-save-status", "data-tone": "saved", role: "status", "aria-live": "polite" }));
 
   function retired() {
     main.replaceChildren(node("section", { class: "cs-retired" },

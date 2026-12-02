@@ -96,12 +96,6 @@ body.is-designing #main {
 .editor-save-status[data-tone="danger"] {
   color: #a13345;
 }
-.editor-save-hint {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
 @media (prefers-reduced-motion: no-preference) {
   .editor-save-status[data-tone="saving"]::before {
     animation: editor-status-pulse 1.2s ease-in-out infinite alternate;

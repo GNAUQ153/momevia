@@ -99,12 +99,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `5da5534` — feat(auth): nút Google/Zalo ở trang đăng ký báo rõ khi chưa đồng ý thay vì bị khoá (2026-12-02)
 - `912c43c` — Merge pull request #42 from GNAUQ153:wip/pr40-safe-review-20261130 (2026-12-02)
 - `06344d3` — chore: xác thực tên miền Zalo; đóng gói Hostinger từ thư mục sạch (2026-12-02)
 - `133fa29` — test: bỏ qua kiểm tra file chỉ có trong repo khi chạy trong gói phát hành (2026-12-01)
 - `5fdc9cd` — Merge origin/main: gộp PR #41 vào bản chỉ còn Card Studio (2026-12-01)
 - `069624b` — chore: bỏ qua cài đặt VS Code cá nhân (2026-12-01)
-- `dcf5398` — feat: chỉ còn Card Studio; gỡ kho mẫu, Creator, Bảng giá, mua mẫu, quà cũ và hạ tầng mẫu (2026-12-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

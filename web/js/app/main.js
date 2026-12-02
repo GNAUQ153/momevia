@@ -100,9 +100,9 @@ history.replaceState(
 const viewContext = { state, buttonLink, requireLogin };
 const { home, aboutPage } = createHomeViews(viewContext);
 const { refreshNav, mountEditorHeader } = createLayout({ state, header, footer });
-let successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,mountStudioSpace,giftViewsLoad;
+let successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,studioTrash,mountStudioSpace,giftViewsLoad;
 function loadGiftViews(){return giftViewsLoad??=Promise.all([import('../pages/gifts.js'),import('../features/studio/studio-space.js')]).then(([gifts,studio])=>{
- ({successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders}=gifts.createGiftViews(viewContext));({mountStudioSpace}=studio);
+ ({successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,studioTrash}=gifts.createGiftViews(viewContext));({mountStudioSpace}=studio);
 }).catch(error=>{giftViewsLoad=null;throw error;});}
 let adminPage,adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
   adminExceptionsCsv,exportFileName,downloadCsvFile,roleViewsLoad;
@@ -498,7 +498,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         main.innerHTML = dashboard();
         routeController = mountStudioSpace(main, {
           get: (endpoint, options) => api.get(endpoint, options),
-          views: { drafts: studioDrafts, gifts: studioGifts, orders: studioOrders },
+          views: { drafts: studioDrafts, gifts: studioGifts, orders: studioOrders, trash: studioTrash },
         });
         await routeController.ready;
         if (generation !== renderGeneration) return;
@@ -727,7 +727,7 @@ const handleAction = createActionDispatcher(
     getRenderGeneration: () => renderGeneration,
     setDisposeInbox: dispose => { disposeInbox = dispose; },
     renderReplies: (...args) => renderReplies(...args),
-    refreshStudio: type => routeController?.refresh?.(type) ?? render(),
+    refreshStudio: (...types) => routeController?.refresh?.(...types) ?? render(),
     copyText,
   }),
 );

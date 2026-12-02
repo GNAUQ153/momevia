@@ -57,6 +57,35 @@ test('versioned canvas JSON backup restores exact authoritative bytes, IDs, snap
   const reexport = path.join(f.root, 'second-backup'); assert.deepEqual(exportCanvas({ source: f.restored, target: reexport, offline: true }).counts, manifest.counts);
 });
 
+test('purging a Card Studio draft erases editable copies and preserves the published card and its assets in backups', async t => {
+  const f = await fixture(t);
+  const { designs, versions } = f.repository.read();
+  const id = versions[f.gift.designVersionId].designId;
+  const draft = designs[id];
+  const originalCreate = Object.entries(f.repository.read().creates).find(([, r]) => r.result.design.id === id);
+  await assert.rejects(f.repository.purge(f.user.sub, id), { status: 404 });
+  await f.repository.archive(f.user.sub, id);
+  const trash = () => f.repository.list(f.user.sub, { trash: true });
+  assert.deepEqual((await trash()).map(d => d.id), [id]);
+  assert.deepEqual(await f.repository.list(randomUUID(), { trash: true }), []);
+  await assert.rejects(f.repository.restore(randomUUID(), id), { status: 404 });
+  await assert.rejects(f.repository.purge(randomUUID(), id), { status: 404 });
+  await f.repository.restore(f.user.sub, id);
+  assert.deepEqual(await f.repository.get(f.user.sub, id), draft);
+  await f.repository.archive(f.user.sub, id);
+  await f.repository.purge(f.user.sub, id);
+  assert.deepEqual(await trash(), []);
+  assert.equal(await f.repository.get(f.user.sub, id), null);
+  await assert.rejects(f.repository.restore(f.user.sub, id), { status: 404 });
+  await assert.rejects(f.repository.findCreate(f.user.sub, originalCreate[0].split(':')[1], originalCreate[1].requestHash), { status: 404 });
+  assert(!JSON.stringify(f.repository.read()).includes('Bản nháp mới, không đổi quà đã phát hành.'));
+  exportCanvas({ source: f.source, target: f.backup, offline: true });
+  restoreCanvas({ source: f.backup, target: f.restored });
+  const reopened = new JsonDesignRepository(path.join(f.restored, 'canvas.json'));
+  assert.deepEqual((await reopened.findBySlug(f.gift.slug)).documentSnapshot, f.gift.documentSnapshot);
+  assert.equal((await reopened.getAsset(f.user.sub, f.userAssetId)).id, f.userAssetId);
+});
+
 test('backup restores a V2 snapshot and the private bytes pinned by a nested album slot', async t => {
   const f = await fixture(t, true);
   exportCanvas({ source:f.source,target:f.backup,offline:true });

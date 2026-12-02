@@ -213,6 +213,35 @@ try {
     assert.equal(replay.gift.id,publication.gift.id); assert.equal(replay.replayed,true);
     assert.equal((await recreated.pinnedAsset(publication.gift.slug,asset.id)).id,asset.id);
   });
+  await check('Studio trash: only the owner can restore or purge, published snapshots survive, stale creates stay consumed', async () => {
+    const card = record(), key = uuid();
+    card.document.cardStudio = { test: true };
+    card.documentHash = hash(card.document);
+    await repo.create(owner, key, 'trash-create', card);
+    const posted = await uow.publish(owner, publishRequest(card), 'trash-publish', builder());
+    await assert.rejects(repo.purge(owner, card.id), { status: 404 });
+    await repo.archive(owner, card.id);
+    const query = { page: 1, terms: [] };
+    assert.deepEqual((await repo.studioPage(owner, query, true)).items.map(d => d.id), [card.id]);
+    assert.deepEqual((await repo.studioPage(other, query, true)).items, []);
+    await assert.rejects(repo2.restore(other, card.id), { status: 404 });
+    await assert.rejects(repo2.purge(other, card.id), { status: 404 });
+    await repo2.restore(owner, card.id);
+    assert.deepEqual((await repo.get(owner, card.id)).document, card.document);
+    await repo.archive(owner, card.id);
+    const race = await Promise.allSettled([repo2.purge(owner, card.id), repo.restore(owner, card.id)]);
+    assert.equal(race.filter(r => r.status === 'fulfilled').length, 1);
+    if (race[1].status === 'fulfilled') { await repo.archive(owner, card.id); await repo.purge(owner, card.id); }
+    assert.equal(await repo.get(owner, card.id), null);
+    assert.deepEqual((await repo.studioPage(owner, query, true)).items, []);
+    await assert.rejects(repo.restore(owner, card.id), { status: 404 });
+    await assert.rejects(repo.findCreate(owner, key, 'trash-create'), { status: 404 });
+    const [[remaining]] = await admin.execute('SELECT document,title FROM designs WHERE id=?', [card.id]);
+    assert.deepEqual(JSON.parse(remaining.document), {});
+    assert.equal(remaining.title, '');
+    const gift = await new MySqlGiftsRepository(db).getBySlug(posted.gift.slug);
+    assert.deepEqual(gift.documentSnapshot, posted.gift.documentSnapshot);
+  });
   const paid=record({kind:'template',templateId,templateVersionId:uuid()});
   await repo.create(owner,uuid(),'paid-create',paid);
   const orderId=uuid(),entitlementId=uuid();

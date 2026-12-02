@@ -1,3 +1,9 @@
+## Unreleased — Thùng rác trong Không gian của tôi (2026-12-02)
+
+- Nút **Xóa** chuyển một hoặc nhiều bản nháp vào **Thùng rác**. Mục này cũng hiển thị các bản nháp Card Studio đã xóa trước đây.
+- Người gửi có thể tìm và khôi phục bản nháp hoặc xác nhận xóa vĩnh viễn các mục đã chọn. Thiệp đã gửi tiếp tục sử dụng bản đã xuất bản.
+- Thùng rác có bộ lọc, tìm kiếm, phân trang và thao tác chọn nhiều trong Không gian của tôi.
+
 ## Unreleased — Trang Khám phá hai cột có bộ lọc (2026-12-02)
 
 - Trang Khám phá chia hai cột: bộ lọc bên trái bám ngay dưới header khi cuộn, các bộ thiết kế bên phải.

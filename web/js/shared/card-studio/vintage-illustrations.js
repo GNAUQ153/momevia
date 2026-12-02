@@ -1,0 +1,46 @@
+// Dimensions are the trimmed source artwork in pixels. The heart opening uses the same coordinates.
+function illustration(id, width, height, photoWindow) {
+  return { id, width, height, themes: ['vintage'], src: `/assets/card-studio/vintage-stickers/${id}.png`, photoWindow };
+}
+
+export const vintageIllustrations = [
+  illustration('gold-four-point-star', 119, 139),
+  illustration('spiral-sun', 191, 192),
+  illustration('radiant-sun', 345, 341),
+  illustration('crimson-rose-seal', 232, 224),
+  illustration('knight-embrace', 422, 497),
+  illustration('bundled-letters', 277, 203),
+  illustration('tied-red-roses', 210, 282),
+  illustration('swan-pair', 290, 274),
+  illustration('porcelain-tea-set', 206, 132),
+  illustration('antique-dagger', 133, 285),
+  illustration('ruby-pushpin', 87, 96),
+  illustration('rose-paper-scrap', 300, 414),
+  illustration('rose-goblet', 279, 402),
+  illustration('rose-pocket-watch', 149, 192),
+  illustration('lace-ribbon', 257, 447),
+  illustration('oval-rose-seal', 180, 222),
+  illustration('brass-clip', 197, 165),
+  illustration('floral-gramophone', 196, 384),
+  illustration('heart-envelope', 229, 133),
+  illustration('burgundy-hibiscus', 244, 256),
+  illustration('ivory-hibiscus', 235, 220),
+  illustration('gilt-button', 224, 225),
+  illustration('embroidered-butterfly', 210, 179),
+  illustration('heart-locket', 209, 250),
+  illustration('gilt-heart-frame', 275, 289, {
+    x: 44, y: 51, width: 186, height: 183,
+    path: 'M74 54 L56 67 L46 90 L44 130 L47 146 L70 187 L96 213 L128 233 L149 230 L185 205 L218 164 L229 129 L229 103 L224 80 L215 65 L193 53 L169 53 L157 58 L154 64 L141 67 L112 58 L106 51 Z',
+  }),
+  illustration('pearl-shell', 168, 146),
+  illustration('vintage-swan', 297, 246),
+  illustration('pennsylvania-stamp', 248, 247),
+  illustration('wax-heart', 224, 211),
+  illustration('wine-orchids', 257, 244),
+  illustration('scarlet-butterfly', 329, 242),
+  illustration('burgundy-button', 214, 215),
+  illustration('party-hat-character', 97, 162),
+  illustration('pressed-flowers', 278, 174),
+  illustration('botanical-stamp', 413, 292),
+  illustration('cinema-ticket', 270, 150),
+];

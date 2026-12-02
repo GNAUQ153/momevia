@@ -1,3 +1,8 @@
+## Unreleased — Sticker cổ điển trong Card Studio (2026-12-03)
+
+- Thư viện Vintage bổ sung 36 sticker từ bốn ảnh gốc. Các cụm như chồng thư buộc nơ, đôi thiên nga và bình hoa hồng có thể di chuyển nguyên cụm trên thiệp hoặc phong thư.
+- Khung tim vàng có thể để trong suốt hoặc lồng một ảnh. Người gửi có thể thay ảnh hoặc chuyển lại sang khung trong suốt.
+
 ## Unreleased — Tạo thiệp từ phong thư trắng (2026-12-03)
 
 - Chọn **Thiệp mời**, **Lời chúc**, **Tự thiết kế từ trang trống** hoặc **Tạo thiệp ngay** sẽ mở tab **Phong thư** với phong thư trắng trên nền giấy kem nhạt. Người gửi có thể đổi nền ở mục **Phông nền** hoặc chuyển sang **Thiệp chính** để thêm chữ, ảnh hoặc sticker.

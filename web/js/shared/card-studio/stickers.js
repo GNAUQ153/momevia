@@ -4,6 +4,7 @@
 // Chỉ là dữ liệu: server dùng danh sách mã để kiểm tra, client dùng để vẽ.
 
 import { animatedStickers, stationeryStickers } from './stationery-stickers.js';
+import { vintageIllustrations } from './vintage-illustrations.js';
 
 const petals = (count, d, fill) => Array.from({ length: count }, (_, index) => ({ d, fill, transform: `rotate(${index * 360 / count} 50 50)` }));
 const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
@@ -148,6 +149,7 @@ export const STICKERS = Object.freeze([
   ] },
   ...stationeryStickers,
   ...animatedStickers,
+  ...vintageIllustrations,
 ]);
 
 export const STICKER_IDS = Object.freeze(STICKERS.map(sticker => sticker.id));

@@ -325,7 +325,27 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     await tab('stickers').click();
     const tiles = panel.locator('.cs-sticker-tile');
-    assert.equal(await tiles.count(), 62);
+    assert.equal(await tiles.count(), 98);
+    const illustrations = tiles.locator('image[href*="/vintage-stickers/"]');
+    assert.equal(await illustrations.count(), 36);
+    await illustrations.evaluateAll(nodes => Promise.all(nodes.map(async node => {
+      const image = new globalThis.Image();
+      image.src = node.getAttribute('href');
+      await image.decode();
+    })));
+    await tiles.getByText('Khung tim vàng', { exact: true }).click();
+    const framePhoto = studio.locator('.cs-editor .cs-el.is-selected image[clip-path]');
+    const frameInput = panel.locator('[data-frame-upload="card"]');
+    const frameFile = { name: 'heart.png', mimeType: 'image/png', buffer: photo };
+    assert.equal(await framePhoto.count(), 0);
+    await frameInput.setInputFiles(frameFile);
+    await framePhoto.waitFor();
+    await panel.getByRole('button', { name: 'Để lòng khung trong suốt' }).click();
+    await framePhoto.waitFor({ state: 'detached' });
+    await frameInput.setInputFiles(frameFile);
+    await framePhoto.waitFor();
+    const heartPhotoId = (await framePhoto.getAttribute('href')).split('/').at(-1);
+    await tab('stickers').click();
     await panel.locator('[data-value="envelope"]').click();
     await tiles.getByText('Bưu thiếp', { exact: true }).click();
     await panel.locator('[data-value="animated"]').click();
@@ -443,6 +463,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(saved.title, 'Thiệp dành cho Minh Anh');
     await page.reload();
     assert.equal(await draftTitle.inputValue(), saved.title);
+    assert.deepEqual(saved.document.cardStudio.card.elements.find(el => el.props.sticker === 'gilt-heart-frame').props.photoAssetIds, [heartPhotoId]);
     assert.equal(saved.document.cardStudio.templateId, 'y2k-starlight');
     assert.equal(saved.document.cardStudio.envelope.color, '#1f2a44');
     assert.equal(saved.document.bindings.recipientName.value, 'Minh Anh');
@@ -586,6 +607,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await cover.locator('[data-motion="pinwheel"]').waitFor();
     assert.equal(await cover.locator('[data-part="rotor"]').last().evaluate(node => node.getAnimations()[0].effect.getTiming().iterations), 5);
     assert.equal(await cover.locator('.cs-print-frame image').count(), 3);
+    await cover.locator('image[href$="/gilt-heart-frame.png"]').waitFor();
     await preview.locator('.cs-viewer__back').click();
     await page.keyboard.press('Escape');
 
@@ -651,6 +673,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const publicWings = player.locator('.cs-env__stickers [data-motion="wings"] .cs-sticker__moving').last();
     assert.equal(await publicWings.evaluate(node => node.ownerSVGElement.style.getPropertyValue('--cs-loops')), 'infinite');
     const publicPrints = viewer.locator('.cs-print-frame image');
+    const frame = viewer.locator('svg.cs-sticker').filter({ has: recipient.locator('image[href$="/gilt-heart-frame.png"]') });
+    const frameUrl = await frame.locator('image[clip-path]').getAttribute('href');
+    assert.equal(frameUrl.split('/').at(-1), heartPhotoId);
+    assert.equal((await recipient.request.get(new URL(frameUrl, recipient.url()).href)).status(), 200);
     const publicUrls = await publicPrints.evaluateAll(nodes => nodes.map(node => new URL(node.getAttribute('href'), node.baseURI).href));
     assert.deepEqual(publicUrls.map(url => new URL(url).pathname.split('/').at(-1)), printOrder);
     for (const url of publicUrls) assert.equal((await recipient.request.get(url)).status(), 200);

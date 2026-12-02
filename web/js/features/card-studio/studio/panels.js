@@ -111,6 +111,28 @@ function printPhotoControl(api, model, target) {
   } };
 }
 
+function framePhotoControl(api, model, target) {
+  const input = html('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.hidden = true;
+  input.dataset.frameUpload = target;
+  const pick = button(t('cardStudio.photo.upload'), () => input.click(), { icon: icon('photos', 16) });
+  let currentPhoto;
+  const clear = button(t('cardStudio.frame.transparent'), () => api.editPrint(target, model.id, currentPhoto, false));
+  input.addEventListener('change', () => {
+    const [file] = input.files;
+    input.value = '';
+    if (file) void api.uploadPrints(target, model.id, [file]);
+  });
+  return { node: section(t('cardStudio.frame.title'), clear, pick, input), update(design) {
+    const items = target === 'card' ? design.card.elements : design.envelope.stickers;
+    currentPhoto = items.find(item => item.id === model.id)?.props.photoAssetIds?.[0];
+    clear.setAttribute('aria-pressed', String(!currentPhoto));
+    pick.querySelector('span').textContent = t(currentPhoto ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload');
+  } };
+}
+
 function loopControl(api, model, target) {
   const defaults = stickerById(model.props.sticker).defaultLoops;
   const select = html('select');
@@ -179,6 +201,11 @@ function stickerList(api, set, target) {
         iconButton('trash', t('cardStudio.layer.delete'), () =>
           api.update(next => { next.envelope.stickers = next.envelope.stickers.filter(entry => entry.id !== model.id); }, t('cardStudio.history.sticker'))));
       row.classList.toggle('is-hidden', Boolean(model.hidden));
+      if (stickerById(model.props.sticker)?.photoWindow) {
+        const frame = framePhotoControl(api, model, target);
+        frame.update(design);
+        return html('li', 'cs-sticker-layer', html('div', row.className, ...Array.from(row.children)), frame.node);
+      }
       if (stickerById(model.props.sticker)?.motion) {
         const motion = iconButton('play', t('cardStudio.sticker.animate'), () =>
           api.update(next => {
@@ -324,12 +351,15 @@ export function elementPanel(model, api) {
       set.add(swatches({ label: t('cardStudio.photo.frameColor'), colors: palette('#ffffff', model.props.frameColor), custom: t('cardStudio.color.custom'), read: design => read(design, 'frameColor') ?? '#ffffff', write: prop('frameColor') })),
       set.add(textInput({ label: t('cardStudio.photo.caption'), max: 240, read: design => read(design, 'caption') ?? '', write: prop('caption') }))));
   } else if (model.type === 'sticker') {
-    nodes.push(section(t('cardStudio.sticker.title'),
+    const sticker = stickerById(model.props.sticker);
+    if (!sticker?.src) nodes.push(section(t('cardStudio.sticker.title'),
       set.add(swatches({ label: t('cardStudio.sticker.color'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'color') ?? STICKERS.find(item => item.id === model.props.sticker)?.color, write: prop('color') })),
       set.add(swatches({ label: t('cardStudio.sticker.accent'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'accent') ?? STICKERS.find(item => item.id === model.props.sticker)?.accent, write: prop('accent') })),
       set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) }))));
     if (stickerById(model.props.sticker)?.motion) nodes.push(set.add(loopControl(api, model, 'card')));
     if (model.props.sticker === 'instant-print') nodes.push(set.add(printPhotoControl(api, model, 'card')));
+    if (sticker?.photoWindow) nodes.push(set.add(framePhotoControl(api, model, 'card')));
+    if (sticker?.src) nodes.push(set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) })));
   } else {
     nodes.push(section(t('cardStudio.shape.title'),
       set.add(choices({ label: t('cardStudio.shape.kind'), options: option('shapeKind', CARD_CHOICES.shape), read: design => read(design, 'shape'), write: prop('shape', false) })),
@@ -485,6 +515,10 @@ export function newElement(kind, design) {
 export function newSticker(stickerId, target) {
   const size = target === 'envelope' ? 96 : 120;
   const area = target === 'envelope' ? ENVELOPE_SIZE : CARD_SIZE;
-  return { id: elementId(), type: 'sticker', x: Math.round(area.width / 2 - size / 2), y: Math.round(area.height * (target === 'envelope' ? .62 : .5) - size / 2),
-    width: size, height: size, rotation: 0, props: { sticker: stickerId, ...(stickerById(stickerId)?.motion ? { animate: true } : {}) } };
+  const sticker = stickerById(stickerId);
+  const scale = sticker?.src ? size / Math.max(sticker.width, sticker.height) : 1;
+  const width = Math.round((sticker?.width ?? size) * scale);
+  const height = Math.round((sticker?.height ?? size) * scale);
+  return { id: elementId(), type: 'sticker', x: Math.round((area.width - width) / 2), y: Math.round(area.height * (target === 'envelope' ? .62 : .5) - height / 2),
+    width, height, rotation: 0, props: { sticker: stickerId, ...(sticker?.motion ? { animate: true } : {}) } };
 }

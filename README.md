@@ -93,19 +93,18 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang Khám phá chia hai cột: bộ lọc bên trái bám ngay dưới header khi cuộn, các bộ thiết kế bên phải.
-- Lọc theo loại thiệp (Tất cả, Thiệp chúc mừng, Thiệp mời) và phong cách/dịp (Vintage, Gặp gỡ, Y2K, Sinh nhật, Tốt nghiệp). Mỗi lựa chọn có số bộ tương ứng, dòng kết quả đếm số bộ phù hợp, có trạng thái trống và nút "Xóa bộ lọc".
-- Lựa chọn lọc ghi vào URL (`?type=invitation&style=y2k`) để chia sẻ hoặc tải lại đúng kết quả.
-- Trên điện thoại, bộ lọc nằm trên danh sách, mỗi nhóm là một hàng nút tròn vuốt ngang.
+- Nút **Xóa** chuyển một hoặc nhiều bản nháp vào **Thùng rác**. Mục này cũng hiển thị các bản nháp Card Studio đã xóa trước đây.
+- Người gửi có thể tìm và khôi phục bản nháp hoặc xác nhận xóa vĩnh viễn các mục đã chọn. Thiệp đã gửi tiếp tục sử dụng bản đã xuất bản.
+- Thùng rác có bộ lọc, tìm kiếm, phân trang và thao tác chọn nhiều trong Không gian của tôi.
 
 **Các commit gần nhất trên `main`:**
 
+- `8424019` — Merge pull request #45 from GNAUQ153/feat/studio-draft-trash (2026-12-02)
 - `66d4bfe` — feat(explore): trang Khám phá hai cột với bộ lọc bám cố định (2026-12-02)
 - `cd060be` — feat(studio): gọn Studio, đặt tên và cho xóa nhiều bản nháp (2026-12-02)
 - `4bcfa9e` — feat(studio): thiết kế lại hộp Xem trước và thống nhất chữ thương hiệu (2026-12-02)
 - `c8f48ca` — feat(ui): giao diện Horizon theo mùa cho toàn site (trừ Card Studio) (2026-12-02)
 - `f945be4` — Merge pull request #44 from GNAUQ153/feat/studio-selected-design-set (2026-12-02)
-- `dc2d151` — Merge pull request #43 from GNAUQ153:feat/auth-email-verification-recovery-a11y (2026-12-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

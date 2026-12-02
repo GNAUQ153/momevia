@@ -364,9 +364,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
       const { mountDesigner } = await import("../pages/designer.js");
       if (generation !== renderGeneration) return;
       document.body.classList.add("is-designing");
+      const selectedSet = id === "new" ? search.get("selectedSet") : null;
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
-        cardSet: search.get("set"),
+        cardSet: selectedSet || search.get("set"),
+        fromDesignSet: Boolean(selectedSet),
         user: state.user,
         api,
         navigate,

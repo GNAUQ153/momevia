@@ -50,23 +50,52 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       globalThis.cardQaViolations = [];
       globalThis.document.addEventListener('securitypolicyviolation', event => globalThis.cardQaViolations.push(event.violatedDirective));
     });
-    const identity = await page.request.post(base + '/api/auth/login', {
-      headers: { origin: base }, data: { email, password },
-    });
-    assert.equal(identity.status(), 200);
     // Khám phá chỉ còn bộ thiết kế của Card Studio; link mẫu/tạo từ mẫu cũ quay về Khám phá/Studio.
     await page.goto(base + '/template/polaroid');
     await page.waitForURL('**/explore');
     const sets = page.locator('.design-set');
     await sets.first().waitFor();
     assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
-    assert(await sets.count() >= 3);
+    const templateIds = await sets.locator('[data-design-set-art]').evaluateAll(nodes => nodes.map(node => node.dataset.designSetArt));
+    assert(templateIds.length >= 3);
     await page.locator('.design-set__art .cs-env.is-open').first().waitFor({ state: 'attached' });
-    await page.locator('.design-set__use[href="/design/new?set=editorial-noir"]').click();
-    await page.locator('.cs-template[data-template="editorial-noir"][aria-pressed="true"]').waitFor();
-    await page.goto(base + '/design/new');
+    const studioTemplates = page.locator('.cs-template');
+    const visibleTemplateIds = () => studioTemplates.evaluateAll(nodes => nodes.map(node => node.dataset.template));
+    const waitForTemplate = id => page.locator(`.cs-template[data-template="${id}"][aria-pressed="true"]`).waitFor();
+    for (const id of templateIds) {
+      await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
+      if (id === templateIds[0]) {
+        await page.waitForURL('**/login');
+        const form = page.locator('#email-login-form');
+        await form.locator('[name="email"]').fill(email);
+        await form.locator('[name="password"]').fill(password);
+        await form.locator('[type="submit"]').click();
+      }
+      await waitForTemplate(id);
+      assert.deepEqual(await visibleTemplateIds(), [id]);
+      const draftPath = new URL(page.url()).pathname;
+      await page.reload();
+      await waitForTemplate(id);
+      assert.deepEqual(await visibleTemplateIds(), [id]);
+      await page.goto(base + '/studio');
+      await page.locator(`[data-studio-draft-link][href="${draftPath}"]`).click();
+      await waitForTemplate(id);
+      assert.deepEqual(await visibleTemplateIds(), [id]);
+      await page.goto(base + '/explore');
+    }
+    for (const [mode, id] of [['invitation', 'editorial-noir'], ['greeting', 'cherry-post']]) {
+      await page.goto(base);
+      await page.locator('.mkt-actions [data-home-create]').click();
+      await page.locator(`.home-create-choice--${mode}`).click();
+      await waitForTemplate(id);
+      assert.deepEqual(await visibleTemplateIds(), templateIds);
+    }
+    await page.goto(base);
+    await page.locator('.mkt-actions [data-home-create]').click();
+    await page.locator('.home-create-dialog__blank').click();
     const studio = page.locator('.cs-studio');
-    await studio.waitFor();
+    await waitForTemplate('cherry-post');
+    assert.deepEqual(await visibleTemplateIds(), templateIds);
     await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
     const designId = new URL(page.url()).pathname.split('/').at(-1);
     const read = async () => (await (await page.request.get(`${base}/api/designs/designs/${designId}`)).json()).design;

@@ -48,7 +48,7 @@ export class CardStudio {
    *   upload: (file: File) => Promise<string>, uploadAudio: (file: File) => Promise<string>, assetUrl: (id: string) => string, onError: (error: Error) => void,
    *   signal: AbortSignal, title: HTMLElement, status: HTMLElement, notices: HTMLElement[],
    *   mountEditorHeader: (brand: HTMLElement, signal: AbortSignal) => void, flushSave: () => Promise<void>,
-   *   backLabel: object, publishLabel: object }} host
+   *   backLabel: object, publishLabel: object, selectedCardTemplate?: string }} host
    */
   constructor(host) {
     this.#host = host;
@@ -150,6 +150,7 @@ export class CardStudio {
         }
       },
       assetUrl: this.#host.assetUrl,
+      selectedCardTemplate: this.#host.selectedCardTemplate,
       design: () => studio.#document().cardStudio,
       document: () => studio.#document(),
       text: element => cardText(studio.#document(), element),

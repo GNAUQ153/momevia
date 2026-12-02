@@ -55,11 +55,13 @@ function templateCard(template, api) {
 }
 
 function templatesPanel(api, set) {
-  const grid = html('div', 'cs-templates', ...CARD_TEMPLATES.map(template => templateCard(template, api)));
+  const selected = cardTemplate(api.selectedCardTemplate);
+  const templates = selected ? [selected] : CARD_TEMPLATES;
+  const grid = html('div', 'cs-templates', ...templates.map(template => templateCard(template, api)));
   set.add({ node: grid, update(design) {
     for (const node of grid.children) node.setAttribute('aria-pressed', String(node.dataset.template === design.templateId));
   } });
-  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.templates.lead')), grid)];
+  return [section(null, selected ? null : html('p', 'cs-panel__lead', t('cardStudio.templates.lead')), grid)];
 }
 
 function envelopePanel(api, set) {

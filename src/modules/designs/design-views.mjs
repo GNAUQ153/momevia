@@ -9,6 +9,7 @@ export function designView(d) {
   const document = copy(d.document);
   return { id: d.id, title: d.title, source: copy(d.source), policy: copy(d.policy), purpose: d.provenance?.purpose, revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
     ...(d.provenance?.startingLocale ? { startingLocale: d.provenance.startingLocale } : {}),
+    ...(d.provenance?.selectedCardTemplate ? { selectedCardTemplate: d.provenance.selectedCardTemplate } : {}),
     createdAt: d.createdAt, updatedAt: d.updatedAt };
 }
 export const designSummary = d => ({ id: d.id, title: d.title, revision: d.revision, sourceKind: d.source.kind, updatedAt: d.updatedAt, createdAt: d.createdAt });

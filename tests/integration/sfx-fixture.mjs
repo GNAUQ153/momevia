@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import mysql from 'mysql2/promise';
 import { resolveMysqlConfig } from '../../src/infrastructure/mysql/client.mjs';
 
-export async function startSfxFixture({sql=false,externalSql=false,port=0,label='run',publicHost='127.0.0.1',baseline=false,baselineCommit='34f4e52930231dfbff9e2d9dda9f65b99cbb11ed'}={}){
+export async function startSfxFixture({sql=false,externalSql=false,port=0,label='run',publicHost='127.0.0.1',baseline=false,baselineCommit='34f4e52930231dfbff9e2d9dda9f65b99cbb11ed',identityConfig={},identityOptions={}}={}){
  if(!['127.0.0.1','localhost'].includes(publicHost))throw new Error('QA public host must remain loopback.');
  const root=fileURLToPath(new URL('../../',import.meta.url)),directory=path.join(root,'local/sfx-qa',`${label}-${Date.now()}`),previousCwd=process.cwd(),previousEnv={...process.env};
  fs.mkdirSync(directory,{recursive:true});
@@ -54,8 +54,16 @@ export async function startSfxFixture({sql=false,externalSql=false,port=0,label=
   }
   process.chdir(directory);
   const {createHttpApp}=await import(pathToFileURL(path.join(directory,'src/server/app.mjs')));
-  const config={baseUrl:'http://127.0.0.1',jwtSecret:randomBytes(32).toString('hex'),internalKey:randomBytes(32).toString('hex'),demoEnabled:false,adminCode:'',giftTtlDays:365,testAccount:null,googleId:'',googleSecret:'',zaloId:'',zaloSecret:''};
-  app=await createHttpApp(config);await new Promise((resolve,reject)=>{app.server.once('error',reject);app.server.listen(port,'127.0.0.1',resolve);});
+  const config={baseUrl:'http://127.0.0.1',jwtSecret:randomBytes(32).toString('hex'),internalKey:randomBytes(32).toString('hex'),demoEnabled:false,adminCode:'',giftTtlDays:365,testAccount:null,googleId:'',googleSecret:'',zaloId:'',zaloSecret:'',...identityConfig};
+  async function listen(nextPort) {
+    app = await createHttpApp(config, identityOptions);
+    await new Promise((resolve, reject) => { app.server.once('error', reject); app.server.listen(nextPort, '127.0.0.1', resolve); });
+  }
+  async function closeApp() {
+    await new Promise(resolve => app.server.close(resolve));
+    await app.close();
+  }
+  await listen(port);
   // localhost separates browser QA cookies from the persistent 127.0.0.1 demo.
   const base=`http://${publicHost}:${app.server.address().port}`;config.baseUrl=base;
   async function request(route,{cookie,body,bytes,method,headers={}}={}){
@@ -64,7 +72,14 @@ export async function startSfxFixture({sql=false,externalSql=false,port=0,label=
   }
   async function register(name){const email=`${randomUUID()}@example.test`,password='SfxLocalFixture2026',r=await request('/auth/register',{body:{name,email,password,consent: registrationConsent(true, true), confirmPassword:password}});if(r.status!==201)throw new Error(JSON.stringify(r.data));return {user:r.data.user,cookie:r.headers.get('set-cookie').split(';')[0],email,password};}
   const dropExternal=async()=>{if(externalDatabase){if(!/^momevia_canvas_qa_music_[a-f0-9]{12}$/.test(externalDatabase))throw new Error('Unsafe QA database name.');await connection.query(`DROP DATABASE \`${externalDatabase}\``);}};
-  return {app,base,directory,request,register,connection,container,async close(){await new Promise(resolve=>app.server.close(resolve));await app.close();await dropExternal();await connection?.end();if(container)docker(['stop',container]);process.chdir(previousCwd);for(const key of Object.keys(process.env))if(!(key in previousEnv))delete process.env[key];Object.assign(process.env,previousEnv);}};
+  return {get app(){return app;},base,directory,request,register,connection,container,
+    async restart(configPatch = {}) {
+      const { port: boundPort } = app.server.address();
+      await closeApp();
+      Object.assign(config, configPatch);
+      await listen(boundPort);
+    },
+    async close(){await closeApp();await dropExternal();await connection?.end();if(container)docker(['stop',container]);process.chdir(previousCwd);for(const key of Object.keys(process.env))if(!(key in previousEnv))delete process.env[key];Object.assign(process.env,previousEnv);}};
  }catch(error){if(app){app.server.close();await app.close();}if(externalDatabase&&/^momevia_canvas_qa_music_[a-f0-9]{12}$/.test(externalDatabase)&&connection)await connection.query(`DROP DATABASE \`${externalDatabase}\``).catch(()=>{});await connection?.end();if(container)docker(['stop',container]);process.chdir(previousCwd);throw error;}
 }
 function assertBaseline(value){if(!/^[a-f0-9]{40}$/.test(value))throw new Error('Verified full baseline commit required.');}

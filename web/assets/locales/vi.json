@@ -6211,5 +6211,10 @@
   },
   "cardStudio.draft.title": "{set} · {time}",
   "cardStudio.draft.blank": "Thiệp mới",
-  "cardStudio.top.rename": "Bấm để đổi tên thiệp"
+  "cardStudio.top.rename": "Bấm để đổi tên thiệp",
+  "designSets.filters.style": "Phong cách & dịp",
+  "designSets.results": {
+    "other": "{count} bộ thiết kế phù hợp"
+  },
+  "designSets.empty": "Chưa có bộ thiết kế phù hợp với bộ lọc này."
 }

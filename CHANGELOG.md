@@ -1,3 +1,10 @@
+## Unreleased — Trang Khám phá hai cột có bộ lọc (2026-12-02)
+
+- Trang Khám phá chia hai cột: bộ lọc bên trái bám ngay dưới header khi cuộn, các bộ thiết kế bên phải.
+- Lọc theo loại thiệp (Tất cả, Thiệp chúc mừng, Thiệp mời) và phong cách/dịp (Vintage, Gặp gỡ, Y2K, Sinh nhật, Tốt nghiệp). Mỗi lựa chọn có số bộ tương ứng, dòng kết quả đếm số bộ phù hợp, có trạng thái trống và nút "Xóa bộ lọc".
+- Lựa chọn lọc ghi vào URL (`?type=invitation&style=y2k`) để chia sẻ hoặc tải lại đúng kết quả.
+- Trên điện thoại, bộ lọc nằm trên danh sách, mỗi nhóm là một hàng nút tròn vuốt ngang.
+
 ## Unreleased — Gọn thanh công cụ Card Studio (2026-12-02)
 
 - Bỏ nút chuyển "Thiệp chúc / Thiệp mời" trên thanh trên cùng. Loại thiệp do bộ thiết kế quyết định lúc tạo (Editorial Noir là thiệp mời, các bộ khác là thiệp chúc).

@@ -2,6 +2,7 @@ import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
+import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../features/auth/field-error.js';
 import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
 import { createShellActions } from './shell-actions.js';
@@ -111,8 +112,14 @@ function loadRoleViews(){
     ({adminExceptionsCsv,exportFileName,downloadCsvFile}=csv);
   }).catch(error=>{roleViewsLoad=null;throw error;});
 }
-let authPage,recoveryPage,authViewsLoad;
-function loadAuthViews(){return authViewsLoad??=import('../pages/auth.js').then(auth=>{({authPage,recoveryPage}=auth.createAuthViews(viewContext));}).catch(error=>{authViewsLoad=null;throw error;});}
+let authPage, recoveryPage, mountRecovery, authViewsLoad;
+function loadAuthViews() {
+  return authViewsLoad ??= Promise.all([import('../pages/auth.js'), import('../features/auth/recovery.js')])
+    .then(([auth, recovery]) => {
+      ({ authPage, recoveryPage } = auth.createAuthViews(viewContext));
+      ({ mountRecovery } = recovery);
+    }).catch(error => { authViewsLoad = null; throw error; });
+}
 const { errorPage, loadingPage } = createSystemViews(viewContext);
 
 function updatePageMetadata() {
@@ -272,6 +279,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
   const deferred = transition && main.hasChildNodes() && canTransitionPage(location.pathname);
   const finishTransition = pageTransition.begin(deferred);
   let committed = false;
+  let focusAfterRender;
   function commitPage() {
     if (committed || generation !== renderGeneration) return;
     committed = true;
@@ -534,8 +542,24 @@ async function render({ transition = false, resetScroll = false } = {}) {
         main.innerHTML = adminPage(tickets.value?.requests ?? null, state.user);
       }
     } else if (route === "about") showPage(aboutPage());
-    else if (route === "recover" || route === "verify-email")
-      showPage(recoveryPage({ verify: route === "verify-email", googleUnlinked: new URLSearchParams(location.search).get("google") === "unlinked" }));
+    else if (route === "recover" || route === "verify-email") {
+      const verify = route === "verify-email";
+      let pending;
+      if (verify) {
+        const identity = await api.get("/auth/me");
+        if (generation !== renderGeneration) return;
+        const accountChanged = state.user?.id !== identity.user?.id;
+        setUser(identity.user);
+        if (accountChanged && !deferred) refreshNav();
+        if (!state.user) ({ pending } = await api.get("/auth/verify-email/pending"));
+      }
+      if (generation !== renderGeneration) return;
+      showPage(recoveryPage({ verify, pending, googleUnlinked: new URLSearchParams(location.search).get("google") === "unlinked" }));
+      routeController = mountRecovery(main, { verify, pending, account: state.user?.id, onComplete: async user => {
+        await finishAuthentication(user, message(verify ? "auth.verify.flash" : "auth.recovery.flash"));
+      } });
+      if (verify) focusAfterRender = main.querySelector(pending?.codeActive ? '[name="code"]' : 'h1');
+    }
     else if (route === "login" || route === "register") {
       if (state.user && await finishAuthentication(state.user, null, { defaultTarget: null })) return;
       if (generation !== renderGeneration) return;
@@ -557,7 +581,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
   } finally {
     if (generation === renderGeneration && committed) {
       if (deferred && resetScroll) window.scrollTo({ top: 0, behavior: 'instant' });
-      if (deferred) main.focus({ preventScroll: true });
+      if (focusAfterRender) focusAfterRender.focus();
+      else if (deferred) main.focus({ preventScroll: true });
       finishTransition();
     }
   }
@@ -751,6 +776,8 @@ function updateAdminPaymentList() {
 }
 document.addEventListener("input", (event) => {
   if (event.target.id === "admin-payment-search") updateAdminPaymentList();
+  if (event.target.dataset?.authApiInvalid && event.target.form?.matches('#register-form, #email-login-form'))
+    clearAuthFieldError(event.target.form);
 });
 document.addEventListener("change", async (event) => {
   if (event.target.id === 'admin-refund-filter') {
@@ -777,8 +804,6 @@ document.addEventListener("submit", async (event) => {
       "register-form",
       "admin-login-form",
       "support-form",
-      "recovery-request-form",
-      "recovery-confirm-form",
     ].includes(form.id)
   )
     return;
@@ -792,6 +817,11 @@ document.addEventListener("submit", async (event) => {
     inlineError.hidden = true;
     inlineError.textContent = "";
   }
+  if (authEntry) {
+    clearAuthFieldError(form);
+    const help = form.querySelector('[data-existing-account]');
+    if (help) help.hidden = true;
+  }
   if (form.id === "register-form" && !validateRegistrationForm(form)) return;
   if (submit) submit.disabled = true;
   if (form.id === "register-form") setRegistrationPending(form, true);
@@ -799,21 +829,7 @@ document.addEventListener("submit", async (event) => {
   else if (form.id === "support-form") form.setAttribute("aria-busy", "true");
   try {
     const data = Object.fromEntries(new FormData(form));
-    if (form.id === "recovery-request-form" || form.id === "recovery-confirm-form") {
-      const verify = form.dataset.verify === "true";
-      const requestCode = form.id === "recovery-request-form";
-      const result = await api.post(`/auth/${verify ? "verify-email" : "recover"}/${requestCode ? "request" : "confirm"}`, data);
-      if (!form.isConnected) return;
-      if (requestCode) {
-        const confirm = document.getElementById("recovery-confirm-form");
-        if (!verify) confirm.elements.email.value = data.email.trim();
-        confirm.hidden = false;
-        setText(document.getElementById("recovery-notice"), message(verify ? "auth.verify.checkMail" : "auth.recovery.checkMail"));
-        confirm.elements.code.focus();
-      } else {
-        await finishAuthentication(result.user, message(verify ? "auth.verify.flash" : "auth.recovery.flash"));
-      }
-    } else if (authEntry) {
+    if (authEntry) {
       const endpoint =
         form.id === "register-form" ? "/auth/register" : "/auth/login";
       if (form.id === "register-form") {
@@ -821,6 +837,12 @@ document.addEventListener("submit", async (event) => {
           form.querySelector('#auth-privacy').checked);
       }
       const result = await api.post(endpoint, data);
+      if (!form.isConnected || !/^\/(login|register)\/?$/.test(location.pathname)) return;
+      if (result.status === "verification_required") {
+        setUser(null);
+        navigate("/verify-email", { replace: true });
+        return;
+      }
       await finishAuthentication(result.user,
         form.id === "register-form"
           ? message("auth.register.done")
@@ -860,6 +882,9 @@ document.addEventListener("submit", async (event) => {
       </div>`);
     }
   } catch (error) {
+    if (authEntry && !form.isConnected) return;
+    if (authEntry && showAuthFieldError(form, authErrorField(error), errorCopy(error, message("system.error.submit")))) return;
+    if (form.id === "register-form" && error.status === 409) form.querySelector('[data-existing-account]').hidden = false;
     if (inlineError) {
       setText(inlineError, errorCopy(error, message("system.error.submit")));
       inlineError.hidden = false;

@@ -33,7 +33,7 @@ test("Login đặt CTA Đăng ký ngay cạnh form; Register có liên kết qua
   assert.match(register, /name="name" autocomplete="name"/);
   assert.match(register, /name="confirmPassword" type="password" autocomplete="new-password"/);
   assert.match(register, /minlength="8"/);
-  assert.match(login, /name="email" type="email" autocomplete="email" inputmode="email"/);
+  assert.match(login, /name="email" type="email" autocomplete="username" inputmode="email"/);
   assert.match(login, /autocomplete="current-password"/);
   assert.match(register, /autocomplete="new-password"/);
 });
@@ -65,7 +65,8 @@ test("Form đủ label, toggle password và báo lỗi truy cập được", () 
   for (const route of ["login", "register"]) {
     const html = views().authPage(route);
     assert.match(html, /class="auth-field__label"/);
-    assert.match(html, /class="auth-inline-error" role="alert" hidden/);
+    assert.match(html, /class="auth-inline-error" hidden id="auth-form-error" tabindex="-1"/);
+    assert.match(html, /role="status" data-auth-progress/);
     assert.match(html, /data-action="toggle-password"/);
     assert.match(html, /aria-pressed="false"/);
     assert.match(html, /class="btn btn--dark btn--wide auth-submit" type="submit"/);

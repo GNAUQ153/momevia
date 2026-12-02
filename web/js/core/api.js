@@ -10,6 +10,7 @@ export class ApiError extends Error {
     super(description);
     this.status = status;
     this.code = data.code;
+    this.messageKey = data.messageKey;
     this.details = data.details;
     this.translation = translation;
   }

@@ -64,6 +64,7 @@ export function setAuthPending(form, pending) {
     ? (pending ? 'auth.register.pending' : 'auth.register.submit')
     : (pending ? 'auth.login.pending' : 'shell.pages.login');
   setText(label, message(key));
+  setText(form.parentElement.querySelector('[data-auth-progress]'), pending ? message(key) : '');
   if (register) syncRegistrationActions(form);
   else form.querySelector('button[type=submit]').disabled = pending;
 }

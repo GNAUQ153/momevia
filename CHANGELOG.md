@@ -1,3 +1,9 @@
+## Unreleased ? ??ng b? PR #42 v?i Card Studio tr?n main (2026-12-02)
+
+- Gi? Card Studio l? tr?nh thi?t k? duy nh?t v? gi? vi?c g? kho m?u, tr?nh Canvas, tr?nh ph?t qu? c? c?ng c?c API/test t??ng ?ng tr?n `main`.
+- Kh?ng kh?i ph?c b?y m?u stationery, ?nh b?a catalog hay c?c module h? tr? lu?ng ?? g?.
+- Gi? b? ?? h?a g?c c?a PR t?i `web/assets/envelope-studio/original-seven/` c?ng `manifest.json` ?? ??i chi?u SHA-256. ??y l? t?i nguy?n ngu?n, ch?a t?ch h?p th?nh b? thi?t k? Card Studio.
+
 ## Unreleased - Xoá kho mẫu dựng sẵn và quà cũ (2026-12-01)
 
 - **Thiệp đã gửi:** Không gian của tôi chỉ liệt kê thiệp Card Studio. Thêm `scripts/maintenance/purge-legacy-gifts.mjs`:
@@ -259,6 +265,13 @@
 - Desktop: khung nổi ở góc phải và canvas 2D tự căn sang chỗ trống. Màn hình nhỏ: khung 3D thay chỗ canvas, đóng lại để quay về 2D.
 - Three.js chỉ tải khi mở khung; đóng khung, chuyển chế độ nhanh hoặc rời trang đều giải phóng WebGL. Thiết bị không có WebGL vẫn thiết kế bình thường.
 - Thêm unit test và test trình duyệt cho khung 3D trực tiếp.
+## Unreleased — Tích hợp bảy mẫu stationery (2026-12-01)
+
+- Giữ bảy mẫu stationery khi cập nhật từ `main`, gồm quyền sửa lời đáp và biên nhận sau hoàn tiền.
+- Ảnh bìa catalog và mùa lễ dùng đúng kích thước chung; lời chúc Graduation Pink có độ tương phản tối thiểu 4,5:1 trên nền giấy.
+- Thiệp dùng bố cục cuộn vẫn mở được trình xem trước và trang nhận khi không có phong bì stationery.
+- Phong bì stationery và các nút thao tác nằm trọn trong khung xem trên màn hình ngang thấp, không tạo vùng cuộn bên trong.
+
 ## Unreleased — Sửa lời đáp trên cùng trình duyệt (2026-11-30)
 
 - Người nhận có thể mở lại thiệp, xem lời đáp đã gửi từ trình duyệt này và sửa nội dung trong 24 giờ tính từ lần gửi đầu. Khi thiệp còn hiệu lực, họ vẫn xem được lời của mình sau hạn sửa.

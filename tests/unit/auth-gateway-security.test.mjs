@@ -13,6 +13,7 @@ import { SessionStore } from '../../src/modules/identity/sessions.service.mjs';
 import { IdentityService } from '../../src/modules/identity/identity.service.mjs';
 import { AuthLimits } from '../../src/modules/identity/auth-limits.mjs';
 import { registerRoutes } from '../../src/modules/identity/routes.mjs';
+import { RecoveryService } from '../../src/modules/identity/recovery.service.mjs';
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
 import { runAuthBoundary } from '../integration/auth-boundary.mjs';
 
@@ -36,19 +37,22 @@ function secureCookie(value, name, maxAge) {
 
 // Explicit fixture config; never load local .env. HTTPS public origin tests cookie serialization,
 // not TLS transport: both actual HTTP listeners bind to loopback only.
-async function fixture(t) {
+async function fixture(t, { verifyOnRegister = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'momevia-gateway-auth-'));
   const original = process.env.PUBLIC_BASE_URL;
   process.env.PUBLIC_BASE_URL = 'https://momevia.example';
   const secret = 'fixture-gateway-auth-key-not-for-production';
   const config = { baseUrl: process.env.PUBLIC_BASE_URL, allowedOrigins: [], jwtSecret: secret, internalKey: 'fixture-internal-key', demoEnabled: false,
+    requireEmailVerification: verifyOnRegister,
     googleId: 'fixture-google', googleSecret: 'fixture-google-secret', googleCallback: 'https://momevia.example/api/auth/google/callback',
     zaloId: 'fixture-zalo', zaloSecret: 'fixture-zalo-secret', zaloCallback: 'https://momevia.example/api/auth/zalo/callback' };
   const users = new JsonRepository(join(dir, 'users.json'));
   const sessions = new SessionStore(new JsonRepository(join(dir, 'sessions.json')), users, secret);
   const credentials = new CredentialsService(users), service = new IdentityService({ users, sessions, config });
   const authLimits = new AuthLimits(), router = new Router();
-  registerRoutes(router, { config, credentials, sessions, authLimits, service });
+  const mail = [];
+  const recovery = new RecoveryService({ users, credentials, secret: config.internalKey, sendMail: async message => { mail.push(message); } });
+  registerRoutes(router, { config, credentials, sessions, authLimits, service, recovery });
   const identity = http.createServer((req, res) => router.handle(req, res));
   let gateway;
   t.after(async () => {
@@ -66,8 +70,30 @@ async function fixture(t) {
   const call = (path, options) => request(base, `/api/auth${path}`, options);
   const register = email => call('/register', { method: 'POST', body: { email, name: 'QA', password, confirmPassword: password, consent: registrationConsent(true, true) }, headers: { origin: base } });
   const login = email => call('/login', { method: 'POST', body: { email, password }, headers: { origin: base } });
-  return { base, call, register, login, identity, users };
+  return { base, call, register, login, identity, users, mail };
 }
+
+test('Gateway thật: pending riêng, từ chối sai origin và chỉ cấp phiên sau OTP', async t => {
+  const f = await fixture(t, { verifyOnRegister: true });
+  const result = await f.register('pending@example.test');
+  assert.equal(result.status, 202);
+  assert.equal(result.data.status, 'verification_required');
+  assert.equal(result.headers['cache-control'], 'no-store');
+  secureCookie(result.headers['set-cookie'][0], 'email_verification', 900);
+  secureCookie(result.headers['set-cookie'][1], 'session', 0);
+  const pendingCookie = sessionCookie(result);
+  assert.equal((await f.call('/me', { cookie: pendingCookie })).data.user, null);
+  const body = { context: result.data.context, code: /\b\d{8}\b/.exec(f.mail[0].text)[0] };
+  const confirm = origin => f.call('/verify-email/pending/confirm', {
+    method: 'POST', cookie: pendingCookie, body, headers: { origin },
+  });
+  assert.equal((await confirm('https://foreign.example')).status, 403);
+  const accepted = await confirm(f.base);
+  assert.equal(accepted.status, 200);
+  secureCookie(accepted.headers['set-cookie'][0], 'session', 7 * 86400);
+  secureCookie(accepted.headers['set-cookie'][1], 'email_verification', 0);
+  assert.equal((await f.call('/me', { cookie: sessionCookie(accepted) })).data.user.emailVerified, true);
+});
 
 test('Gateway thật: CSRF, cookie, private cache, phương thức HTTP và session không bị thay đổi khi từ chối', async t => {
   const f = await fixture(t);

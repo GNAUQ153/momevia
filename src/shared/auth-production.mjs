@@ -23,7 +23,7 @@ export function authProductionIssues(env, { requireProviders = false } = {}) {
     if (!origin || env[callback] !== `${origin}/api/auth/${provider}/callback`)
       issues.push(`${callback} phải khớp public origin và đường dẫn callback của MOMEVIA.`);
   }
-  if (requireProviders || configured('RECOVERY_MAIL_URL') || configured('RECOVERY_MAIL_TOKEN')) {
+  if (requireProviders || env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true' || configured('RECOVERY_MAIL_URL') || configured('RECOVERY_MAIL_TOKEN')) {
     if (!clean('RECOVERY_MAIL_TOKEN')) issues.push('RECOVERY_MAIL_TOKEN phải được cấu hình, không có khoảng trắng.');
     try {
       const value = env.RECOVERY_MAIL_URL;

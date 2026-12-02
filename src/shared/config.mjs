@@ -43,6 +43,8 @@ export function environment() {
     googleCallback: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:4100/api/auth/google/callback',
     recoveryMailUrl: process.env.RECOVERY_MAIL_URL || '',
     recoveryMailToken: process.env.RECOVERY_MAIL_TOKEN || '',
+    requireEmailVerification: process.env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true',
+    passwordBreachLookup: process.env.PASSWORD_BREACH_LOOKUP !== 'false' && process.env.NODE_ENV !== 'test',
     zaloId: process.env.ZALO_APP_ID || '',
     zaloSecret: process.env.ZALO_APP_SECRET || '',
     zaloCallback: process.env.ZALO_CALLBACK_URL || 'http://localhost:4100/api/auth/zalo/callback',

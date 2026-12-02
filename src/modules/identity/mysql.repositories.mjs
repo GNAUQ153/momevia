@@ -3,6 +3,7 @@ import { localizedError } from '../../shared/http.mjs';
 import { validateRoleChange, requireRemainingAdmin } from './roles.service.mjs';
 import { signSession, verifySession } from '../../shared/security.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
+import { needsEmailVerification } from './pending-verification.mjs';
 import { mysqlDate, mysqlTimestampToIso as fromMysqlDate } from '../../infrastructure/mysql/datetime.mjs';
 
 // Giữ đường dẫn import cũ cho các công cụ migration và consumer hiện có.
@@ -62,7 +63,7 @@ export class MySqlUsersRepository {
         if (!rows.length) return null;
         const current = userFromRow(rows[0]);
         if (session) {
-          if (session.sub !== id || (current.credentialVersion || 0) !== (session.cv || 0))
+          if (session.sub !== id || needsEmailVerification(current) || (current.credentialVersion || 0) !== (session.cv || 0))
             throw localizedError(401, 'errors.unauthorized');
           // Khóa theo cùng thứ tự với revokeOne/revokeOthers: user rồi session.
           const [active] = await tx.execute(`SELECT id FROM sessions
@@ -87,6 +88,7 @@ export class MySqlUsersRepository {
 export class MySqlSessionStore {
   constructor(client, users, secret) { Object.assign(this, { client, users, secret }); }
   async create(user) {
+    if (needsEmailVerification(user)) throw localizedError(403, 'errors.auth.verifySignIn');
     const token = signSession(user, this.secret);
     const claims = verifySession(token, this.secret);
     await this.client.execute('DELETE FROM sessions WHERE expires_at <= UTC_TIMESTAMP(3)');
@@ -101,7 +103,8 @@ export class MySqlSessionStore {
       WHERE id=? AND user_id=? AND expires_at > UTC_TIMESTAMP(3) LIMIT 1`, [claims.jti, claims.sub]);
     if (!rows.length) return null;
     const user = await this.users.get(claims.sub);
-    return user && (user.credentialVersion || 0) === (claims.cv || 0) ? { ...claims, role: user.role, name: user.name } : null;
+    return user && !needsEmailVerification(user) && (user.credentialVersion || 0) === (claims.cv || 0)
+      ? { ...claims, role: user.role, name: user.name } : null;
   }
   async mutateAuthenticated(token, update) {
     const claims = verifySession(token, this.secret);

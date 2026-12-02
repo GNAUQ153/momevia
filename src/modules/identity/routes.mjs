@@ -7,8 +7,30 @@ import { registerSessionInventoryRoute, registerSessionRevocationRoute } from '.
 import { registrationEvidence } from './consent.mjs';
 import { consentReceipt, policySnapshot } from './policy-archive.mjs';
 import { consentHistory, confirmPolicy } from './consent-history.mjs';
+import { clearPendingVerification, maskedEmail, needsEmailVerification, pendingVerification, readPendingVerification } from './pending-verification.mjs';
 
 export function registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery }) {
+  function verificationResult(user, context, challenge = recovery.state(user, 'verify')) {
+    return { status: 'verification_required', context, emailHint: maskedEmail(user.email),
+      canSend: Boolean(recovery.sendMail), ...challenge };
+  }
+  function sendPending(res, user, challenge) {
+    const { header, context } = pendingVerification(config.jwtSecret, user);
+    res.setHeader('set-cookie', [header, cookie('session', '', 0)]);
+    return sendJson(res, 202, verificationResult(user, context, challenge));
+  }
+  async function pendingAccount(req, context) {
+    const claims = readPendingVerification(config.jwtSecret, req);
+    if (!claims || (context !== undefined && claims.context !== context) || await service.findCurrent(req)) return null;
+    const user = await service.users.get(claims.sub);
+    return needsEmailVerification(user) && (user.credentialVersion || 0) === claims.cv ? { user, claims } : null;
+  }
+  async function requirePending(req, context) {
+    const pending = typeof context === 'string' && await pendingAccount(req, context);
+    if (!pending) throw localizedError(403, 'errors.auth.verificationExpired');
+    return pending.user;
+  }
+
   router.on('GET', '/health', ({res}) => sendJson(res, 200, { name: 'identity', ok: true }));
   router.on('GET', '/providers', ({res}) => sendJson(res, 200, {
     demo: config.demoEnabled,
@@ -51,7 +73,14 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     authLimits.consume('register', req, res);
     const body = await parseJson(req, 16_384);
     if (body.confirmPassword !== body.password) throw localizedError(400, 'auth.password.mismatch');
-    const user = await credentials.registerPublic(body, requestLocale(req));
+    const requireEmailVerification = config.requireEmailVerification === true;
+    if (requireEmailVerification) recovery.requireMail();
+    const locale = requestLocale(req);
+    const user = await credentials.registerPublic(body, locale, { requireEmailVerification });
+    if (needsEmailVerification(user)) {
+      const challenge = await recovery.start(user, 'verify', locale, { waitForRelay: true });
+      return sendPending(res, user, challenge);
+    }
     await service.issueSession(res, user);
     sendJson(res, 201, { user: publicUser(user) });
   });
@@ -59,6 +88,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     const body = await parseJson(req, 16_384);
     authLimits.consume('login', req, res, body.email);
     const user = await credentials.login(body);
+    if (needsEmailVerification(user)) return sendPending(res, user);
     await service.issueSession(res, user);
     sendJson(res, 200, { user: publicUser(user) });
   });
@@ -74,24 +104,47 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     res.setHeader('set-cookie', cookie('session', '', 0));
     sendJson(res, 200, { ok: true });
   });
+  router.on('GET', '/verify-email/pending', async ({ req, res }) => {
+    const pending = await pendingAccount(req);
+    sendJson(res, 200, { pending: pending ? verificationResult(pending.user, pending.claims.context) : null });
+  });
+  router.on('POST', '/verify-email/pending/request', async ({ req, res }) => {
+    const { context } = await parseJson(req, 4096);
+    const user = await requirePending(req, context);
+    authLimits.consume('recovery', req, res, user.email);
+    const challenge = await recovery.start(user, 'verify', requestLocale(req), { waitForRelay: true });
+    sendJson(res, 202, verificationResult(user, context, challenge));
+  });
+  router.on('POST', '/verify-email/pending/confirm', async ({ req, res }) => {
+    const { context, code } = await parseJson(req, 4096);
+    const user = await requirePending(req, context);
+    authLimits.consume('recovery', req, res, user.email);
+    const updated = await recovery.finish(user, 'verify', code);
+    await service.issueSession(res, updated);
+    sendJson(res, 200, { user: publicUser(updated) });
+  });
   router.on('POST', '/verify-email/request', async ({ req, res }) => {
     const user = await service.findCurrent(req);
     if (user?.provider !== 'email') throw localizedError(403, 'errors.auth.verifySignIn');
+    const body = req.headers['content-type'] ? await parseJson(req, 4096) : {};
+    if (body.account !== undefined && body.account !== user.id) throw localizedError(403, 'errors.auth.verificationExpired');
     authLimits.consume('recovery', req, res, user.email);
-    await recovery.start(user, 'verify', requestLocale(req));
-    sendJson(res, 202, { ok: true });
+    const challenge = await recovery.start(user, 'verify', requestLocale(req), { waitForRelay: true });
+    sendJson(res, 202, { ok: true, ...challenge });
   });
   router.on('POST', '/verify-email/confirm', async ({ req, res }) => {
     const user = await service.findCurrent(req);
     if (user?.provider !== 'email') throw localizedError(403, 'errors.auth.verifySignIn');
     authLimits.consume('recovery', req, res, user.email);
-    const { code } = await parseJson(req, 4096);
+    const { code, account } = await parseJson(req, 4096);
+    if (account !== undefined && account !== user.id) throw localizedError(403, 'errors.auth.verificationExpired');
     const updated = await recovery.finish(user, 'verify', code);
     sendJson(res, 200, { user: publicUser(updated) });
   });
   router.on('POST', '/recover/request', async ({ req, res }) => {
     const { email } = await parseJson(req, 4096);
     authLimits.consume('recovery', req, res, email);
+    recovery.requireMail();
     await recovery.start(await recovery.byEmail(email), 'reset', requestLocale(req));
     sendJson(res, 202, { ok: true });
   });
@@ -162,7 +215,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   router.on('POST', '/logout', async ({req,res}) => {
     await sessions.revoke(sessionToken(req));
-    res.setHeader('set-cookie', cookie('session', '', 0));
+    res.setHeader('set-cookie', [cookie('session', '', 0), clearPendingVerification()]);
     sendJson(res, 200, { ok: true });
   });
 

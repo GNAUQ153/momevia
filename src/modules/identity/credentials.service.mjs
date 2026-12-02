@@ -3,19 +3,24 @@ import { promisify } from 'node:util';
 import { HttpError, localizedError } from '../../shared/http.mjs';
 import { registrationEvidence } from './consent.mjs';
 import { normalizeEmail, validatePassword } from '../../shared/credential-policy.mjs';
+import { clearRecoveryChallenges } from './recovery.service.mjs';
+import { PasswordScreening } from './password-screening.mjs';
 
 const scrypt = promisify(scryptCallback);
 
 // Dịch vụ quản lý thông tin đăng nhập local cho MVP, không lưu mật khẩu gốc.
 export class CredentialsService {
-  constructor(repository) {
+  constructor(repository, screening = new PasswordScreening()) {
     this.repository = repository;
+    this.screening = screening;
     this.activeHashes = 0;
   }
 
   normalizeEmail(value) { return normalizeEmail(value); }
 
   validatePassword(value) { return validatePassword(value); }
+
+  async checkNewPassword(value) { await this.screening.check(value); }
 
   async hashPassword(password) {
     const salt = randomBytes(16);
@@ -45,12 +50,12 @@ export class CredentialsService {
   }
 
   // Đăng ký công khai phải qua consent; provision tài khoản QA nội bộ không giả lập đồng ý.
-  async registerPublic(body, locale) {
+  async registerPublic(body, locale, { requireEmailVerification = false } = {}) {
     const evidence = registrationEvidence(body.consent, locale);
-    return this.register(body, evidence);
+    return this.register(body, evidence, { screenPassword: true, requireEmailVerification });
   }
 
-  async register({ name, email, password }, evidence) {
+  async register({ name, email, password }, evidence, { screenPassword = false, requireEmailVerification = false } = {}) {
     if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 50) {
       throw localizedError(400, 'errors.auth.nameLength');
     }
@@ -60,6 +65,7 @@ export class CredentialsService {
       : this.repository.all().some(u => u.provider === 'email' && u.email === normalizedEmail))) {
       throw localizedError(409, 'errors.auth.emailTaken');
     }
+    if (screenPassword) await this.checkNewPassword(password);
     const passwordHash = await this.hashPassword(password);
     // Một đăng ký khác có thể hoàn tất trong lúc scrypt chạy bất đồng bộ.
     // Kiểm tra lại và insert đồng bộ trong cùng tiến trình sở hữu repository.
@@ -77,6 +83,7 @@ export class CredentialsService {
       avatar: null,
       role: 'sender',
       ...(evidence ? { registrationConsent: evidence } : {}),
+      ...(requireEmailVerification ? { emailVerificationRequired: true } : {}),
       createdAt: new Date().toISOString(),
     });
   }
@@ -94,6 +101,7 @@ export class CredentialsService {
     if (!(await this.verifyPassword(currentPassword, user.passwordHash)))
       throw localizedError(400, 'errors.auth.currentPassword');
     if (password === currentPassword) throw localizedError(400, 'errors.auth.passwordUnchanged');
+    await this.checkNewPassword(password);
     const passwordHash = await this.hashPassword(password);
     // Không giữ khóa trong lúc scrypt. Kiểm tra phiên trong cùng thao tác ghi.
     let changed = false;
@@ -101,7 +109,7 @@ export class CredentialsService {
       if (current.provider !== 'email' || current.passwordHash !== user.passwordHash ||
         (current.credentialVersion || 0) !== (session.cv || 0)) return null;
       changed = true;
-      return { passwordHash, credentialVersion: (session.cv || 0) + 1, recoveryChallenge: null };
+      return { passwordHash, credentialVersion: (session.cv || 0) + 1, ...clearRecoveryChallenges };
     });
     if (!changed || !updated) throw localizedError(409, 'errors.auth.credentialChanged');
     return updated;

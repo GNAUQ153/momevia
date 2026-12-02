@@ -58,9 +58,9 @@ export async function createHttpApp(config = environment(), options = {}) {
   }
 }
 
-async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, recoveryNow, staticOptions }, mysqlClient, modules, close, monitor) {
+async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, recoveryNow, fetchPasswordRange, staticOptions }, mysqlClient, modules, close, monitor) {
   const tlsOptions = loadTlsOptions(config);
-  const identity = modules.identity = await identityApp(config, { sendRecoveryMail, recoveryNow, mysqlClient });
+  const identity = modules.identity = await identityApp(config, { sendRecoveryMail, recoveryNow, fetchPasswordRange, mysqlClient });
   // Phiên và role được xác nhận từ Identity module tại mỗi request, kể cả sau khi logout.
   const resolveUser = async (req, _secret, required = true) => {
     const user = await identity.sessions.find(sessionToken(req));

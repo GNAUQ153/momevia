@@ -11,6 +11,14 @@ import { verifiedClockIds } from './published-event-clocks.mjs';
 const empty = () => ({ formatVersion: 1, designs: {}, creates: {}, mutations: {}, assets: {}, contexts: {}, publications: {}, versions: {}, replies: {} });
 const clone = value => structuredClone(value);
 const processQueues = new Map();
+const senderCard = draft => draft?.document?.cardStudio && draft.provenance?.purpose !== 'creator';
+
+function trashedDraft(state, ownerId, id) {
+  const draft = state.designs[id];
+  if (draft?.ownerId !== ownerId || !draft.archivedAt || !senderCard(draft))
+    throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
+  return draft;
+}
 
 // One process only. A single atomic rename commits document+ACK or publication+pins+result.
 // Uncommitted .tmp files are never read. GC is deliberately disabled, so orphan bytes are recoverable.
@@ -49,16 +57,26 @@ export class JsonDesignRepository {
     if (record.requestHash !== hash) throw canvasError(409, 'IDEMPOTENCY_CONFLICT', 'Mã thao tác đã được dùng cho nội dung khác.');
     return { ...clone(record.result), replayed: true };
   }
-  async list(ownerId, { offset = 0, limit = 50 } = {}) { return Object.values(this.read().designs).filter(d => d.ownerId === ownerId && !d.archivedAt && d.provenance?.purpose !== 'creator' && d.document?.cardStudio).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id)).slice(offset, offset + limit); }
+  async list(ownerId, { offset = 0, limit = 50, trash = false } = {}) {
+    const order = trash ? 'archivedAt' : 'updatedAt';
+    return Object.values(this.read().designs)
+      .filter(d => d.ownerId === ownerId && Boolean(d.archivedAt) === trash && senderCard(d))
+      .sort((a, b) => b[order].localeCompare(a[order]) || b.id.localeCompare(a.id)).slice(offset, offset + limit);
+  }
   async get(ownerId, id) { const d = this.read().designs[id]; return d?.ownerId === ownerId && !d.archivedAt ? clone(d) : null; }
   async findCreate(ownerId, mutationId, requestHash) {
-    const record = this.read().creates[`${ownerId}:${mutationId}`];
-    return record ? this.replay(record, requestHash) : null;
+    const state = this.read();
+    const record = state.creates[`${ownerId}:${mutationId}`];
+    return record ? this.replayCreate(state, ownerId, record, requestHash) : null;
+  }
+  replayCreate(state, ownerId, record, requestHash) {
+    this.owner(state, ownerId, record.result?.design?.id);
+    return this.replay(record, requestHash);
   }
   async create(ownerId, mutationId, requestHash, record, assets = [], precondition) {
     return this.change(state => {
       const key = `${ownerId}:${mutationId}`;
-      if (state.creates[key]) return this.replay(state.creates[key], requestHash);
+      if (state.creates[key]) return this.replayCreate(state, ownerId, state.creates[key], requestHash);
       if (precondition?.id) {
         const source = this.owner(state, ownerId, precondition.id);
         if (source.archivedAt || source.revision !== precondition.expectedRevision || source.documentHash !== precondition.expectedDocumentHash) throw canvasError(409,'REVISION_CONFLICT','Bản gốc đã đổi. Xem lại trước khi tạo bản mới.');
@@ -84,6 +102,28 @@ export class JsonDesignRepository {
     });
   }
   async archive(ownerId, id) { return this.change(state => { this.owner(state, ownerId, id).archivedAt = new Date().toISOString(); return { archived: true }; }); }
+  async restore(ownerId, id) {
+    return this.change(state => {
+      trashedDraft(state, ownerId, id).archivedAt = null;
+    });
+  }
+  async purge(ownerId, id) {
+    return this.change(state => {
+      const draft = trashedDraft(state, ownerId, id);
+      // Publications, checkout contexts and consumed create keys retain their original identity.
+      state.designs[id] = { id, ownerId, source: draft.source, revision: draft.revision, archivedAt: draft.archivedAt, purged: true };
+      // Keep the mutation key consumed, but erase its copy of the editable document.
+      for (const request of Object.values(state.creates))
+        if (request.result?.design?.id === id) request.result = { design: { id } };
+      for (const key of Object.keys(state.mutations))
+        if (key.startsWith(id + ':')) delete state.mutations[key];
+      const pinned = new Set(Object.values(state.publications).flatMap(p => p.assetIds || []));
+      for (const draft of Object.values(state.designs))
+        for (const ref of draft.document?.assets || []) pinned.add(ref.assetId);
+      for (const asset of Object.values(state.assets))
+        if (asset.designId === id && !pinned.has(asset.id)) delete state.assets[asset.id];
+    });
+  }
   async insertAsset(ownerId, designId, asset, {prepare}={}) {
     return this.change(async state => {
       this.owner(state, ownerId, designId);

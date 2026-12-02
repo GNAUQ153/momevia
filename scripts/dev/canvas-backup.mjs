@@ -182,6 +182,11 @@ function validateAggregate(state, records) {
         design.revision > 0,
       "invalid design identity/revision.",
     );
+    if (design.purged === true) {
+      check(Boolean(design.archivedAt) && !Object.hasOwn(design, 'document') &&
+        ['blank', 'template'].includes(design.source?.kind), 'invalid purged draft identity.');
+      continue;
+    }
     validateDocument(design.document);
     check(
       hash(canonicalStringify(design.document)) === design.documentHash,
@@ -252,7 +257,7 @@ function validateAggregate(state, records) {
     refs(gift.documentSnapshot, gift.userId);
     check(!gifts.has(gift.id), "duplicate publication gift identity.");
     gifts.set(gift.id, gift);
-    if (version.revision === design.revision)
+    if (!design.purged && version.revision === design.revision)
       check(
         same(publicDocument(design.document), version.document),
         "current revision and immutable snapshot differ.",

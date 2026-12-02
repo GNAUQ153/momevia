@@ -1,3 +1,8 @@
+## Unreleased — Thùng rác trong Không gian của tôi (2026-12-02)
+
+- Nút **Xóa** chuyển một hoặc nhiều bản nháp vào **Thùng rác**. Mục này cũng hiển thị các bản nháp Card Studio đã xóa trước đây.
+- Người gửi có thể tìm và khôi phục bản nháp hoặc xác nhận xóa vĩnh viễn các mục đã chọn. Thiệp đã gửi tiếp tục sử dụng bản đã xuất bản.
+
 ## Unreleased — Gọn thanh công cụ Card Studio (2026-12-02)
 
 - Bỏ nút chuyển "Thiệp chúc / Thiệp mời" trên thanh trên cùng. Loại thiệp do bộ thiết kế quyết định lúc tạo (Editorial Noir là thiệp mời, các bộ khác là thiệp chúc).

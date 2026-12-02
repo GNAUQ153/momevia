@@ -51,6 +51,12 @@ export class DesignsService {
       ? items[0] : (await this.list(user, 0, 1))[0];
     return { items, pagination: result.pagination, latestDraft: latestDraft || null };
   }
+  async studioTrash(user, query) {
+    const { items, pagination } = this.repository.studioPage
+      ? await this.repository.studioPage(user.sub, query, true)
+      : pageStudioItems(await this.repository.list(user.sub, { limit: Number.MAX_SAFE_INTEGER, trash: true }), query, d => d.title);
+    return { items: items.map(({ id, title, archivedAt }) => ({ id, title, archivedAt })), pagination };
+  }
   source(input) {
     if (input?.kind === 'template') throw canvasError(410, 'TEMPLATE_SOURCE_RETIRED', 'Kho mẫu đã ngừng. Hãy tạo thiết kế mới bằng Card Studio.');
     fields(input, ['kind']);

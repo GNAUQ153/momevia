@@ -11,7 +11,9 @@ export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping
 export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./mysql-transaction.mjs";
 
 // Chỉ bản nháp Card Studio: trình Canvas và Envelope Studio cũ đã ngừng (xem scripts/maintenance/purge-legacy-drafts.mjs).
-const senderDrafts = "FROM designs WHERE owner_id=? AND archived_at IS NULL AND NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator') AND JSON_CONTAINS_PATH(document,'one','$.cardStudio')";
+const senderCard = "NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator') AND JSON_CONTAINS_PATH(document,'one','$.cardStudio')";
+const senderDrafts = `FROM designs WHERE owner_id=? AND archived_at IS NULL AND ${senderCard}`;
+const trashedDrafts = `FROM designs WHERE owner_id=? AND archived_at IS NOT NULL AND ${senderCard}`;
 const draftColumns = 'id,title,source_kind,revision,created_at,updated_at';
 const draftRow = row => ({
   id: row.id, title: row.title, source: { kind: row.source_kind }, revision: Number(row.revision),
@@ -58,13 +60,13 @@ export class MySqlDesignsRepository {
     );
     return rows.map(draftRow);
   }
-  async studioPage(ownerId, { page, terms }) {
+  async studioPage(ownerId, { page, terms }, trash = false) {
     const search = studioSearchSql(terms, 'title');
     const { items, pagination } = await sqlStudioPage(this.client, {
-      page, select: draftColumns, scope: senderDrafts + search.clause,
-      values: [ownerId, ...search.values], order: 'updated_at DESC, id DESC',
+      page, select: trash ? draftColumns + ',archived_at' : draftColumns, scope: (trash ? trashedDrafts : senderDrafts) + search.clause,
+      values: [ownerId, ...search.values], order: trash ? 'archived_at DESC, id DESC' : 'updated_at DESC, id DESC',
     });
-    return { items: items.map(draftRow), pagination };
+    return { items: items.map(row => trash ? { ...draftRow(row), archivedAt: iso(row.archived_at) } : draftRow(row)), pagination };
   }
   async get(ownerId, id) {
     const [rows] = await this.client.execute(
@@ -86,6 +88,7 @@ export class MySqlDesignsRepository {
           "SELECT * FROM designs WHERE id=? AND owner_id=?",
           [requests[0].design_id, ownerId],
         );
+        if (!rows[0] || rows[0].archived_at) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
         return { design: designFromRow(rows[0]), replayed: true };
       }
       if (precondition) {
@@ -143,6 +146,7 @@ export class MySqlDesignsRepository {
     sameRequest(requests[0].request_hash, requestHash);
     const [rows] = await this.client.execute('SELECT * FROM designs WHERE id=? AND owner_id=?', [requests[0].design_id, ownerId]);
     if (!rows.length) throw canvasError(409, 'CREATE_RESULT_UNAVAILABLE', 'Không tìm thấy kết quả tạo nháp đã ghi nhận.');
+    if (rows[0].archived_at) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
     return { design: designFromRow(rows[0]), replayed: true };
   }
   async save(ownerId, id, input, validateCurrent = () => {}) {
@@ -203,6 +207,27 @@ export class MySqlDesignsRepository {
         "UPDATE designs SET archived_at=UTC_TIMESTAMP(3) WHERE id=? AND owner_id=?",
         [id, ownerId],
       );
+    });
+  }
+  async restore(ownerId, id) {
+    const [result] = await this.client.execute(
+      `UPDATE designs SET archived_at=NULL WHERE owner_id=? AND id=? AND archived_at IS NOT NULL AND ${senderCard}`,
+      [ownerId, id]);
+    if (!result.affectedRows) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
+  }
+  async purge(ownerId, id) {
+    return canvasTransaction(this.client, async tx => {
+      await lockOwner(tx, ownerId);
+      const [rows] = await tx.execute(`SELECT id ${trashedDrafts} AND id=? FOR UPDATE`, [ownerId, id]);
+      if (!rows.length) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
+      await tx.execute('DELETE FROM design_mutations WHERE design_id=?', [id]);
+      await tx.execute('DELETE FROM design_asset_refs WHERE design_id=?', [id]);
+      await tx.execute(`DELETE a FROM design_assets a WHERE a.design_id=?
+        AND NOT EXISTS (SELECT 1 FROM design_asset_refs d WHERE d.asset_id=a.id)
+        AND NOT EXISTS (SELECT 1 FROM gift_asset_refs g WHERE g.asset_id=a.id)`, [id]);
+      // Retain the identity referenced by create keys, shared assets, payments and immutable publications.
+      await tx.execute(`UPDATE designs SET title='',document='{}',document_hash='',policy=JSON_OBJECT(),
+        provenance=JSON_OBJECT('purged', TRUE) WHERE id=?`, [id]);
     });
   }
   async insertAsset(ownerId, designId, asset, options = {}) {

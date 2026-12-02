@@ -1,16 +1,15 @@
 import { t } from '../../../core/i18n.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, applyCardTemplate, cardTemplate, createCardDesign,
+import { CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, stickerById } from '../../../shared/card-studio/index.js';
-import { CardView } from '../render/card.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
 import { ControlSet, button, choices, section, slider, swatches, textInput, toggle } from './controls.js';
 import { icon } from './icons.js';
 
-// 12 nhóm công cụ của thanh bên trái; nhóm 'card' và sticker dán lên thiệp chỉnh trên thiệp phóng lớn.
-export const TABS = Object.freeze(['templates', 'envelope', 'liner', 'card', 'sound', 'photos', 'video', 'stickers', 'background', 'effects', 'event', 'reply']);
+// 11 nhóm công cụ của thanh bên trái (bộ thiết kế chọn ở trang Khám phá, không đổi trong Studio); nhóm 'card' và sticker dán lên thiệp chỉnh trên thiệp phóng lớn.
+export const TABS = Object.freeze(['envelope', 'liner', 'card', 'sound', 'photos', 'video', 'stickers', 'background', 'effects', 'event', 'reply']);
 // Các nhóm thuộc giai đoạn sau: bảng chỉ giới thiệu, không có nút giả.
 export const UPCOMING = Object.freeze(['video', 'reply']);
 
@@ -30,38 +29,6 @@ function patternArt(kind) {
   const node = html('span', `cs-choice__pattern cs-pattern--${kind}`);
   node.setAttribute('aria-hidden', 'true');
   return node;
-}
-
-function templateCard(template, api) {
-  const preview = createCardDesign({ templateId: template.id, copy: key => t(key) });
-  const card = new CardView({ assetUrl: api.assetUrl, text: element => api.text(element) || api.placeholder(element), labels: {} });
-  const art = html('span', 'cs-template__card', card.render(preview));
-  const envelope = html('span', 'cs-template__envelope');
-  envelope.style.setProperty('--env', template.envelope.color);
-  envelope.style.setProperty('--liner', template.liner.color);
-  envelope.style.setProperty('--seal', template.seal.color);
-  const node = html('button', 'cs-template',
-    html('span', 'cs-template__art', envelope, art),
-    html('span', 'cs-template__name', t(`cardStudio.template.${template.id}.name`)),
-    html('span', 'cs-template__note', t(`cardStudio.template.${template.id}.note`)));
-  node.type = 'button';
-  node.dataset.template = template.id;
-  node.addEventListener('click', () => {
-    if (api.design().templateId === template.id) return;
-    api.update(design => Object.assign(design, applyCardTemplate(design, template.id, { copy: key => t(key) })),
-      t('cardStudio.history.template'));
-  });
-  return node;
-}
-
-function templatesPanel(api, set) {
-  const selected = cardTemplate(api.selectedCardTemplate);
-  const templates = selected ? [selected] : CARD_TEMPLATES;
-  const grid = html('div', 'cs-templates', ...templates.map(template => templateCard(template, api)));
-  set.add({ node: grid, update(design) {
-    for (const node of grid.children) node.setAttribute('aria-pressed', String(node.dataset.template === design.templateId));
-  } });
-  return [section(null, selected ? null : html('p', 'cs-panel__lead', t('cardStudio.templates.lead')), grid)];
 }
 
 function envelopePanel(api, set) {
@@ -494,7 +461,7 @@ function upcomingPanel(tab) {
     html('p', 'cs-panel__note', t('cardStudio.upcoming.note')))];
 }
 
-const BUILDERS = Object.freeze({ templates: templatesPanel, envelope: envelopePanel, liner: linerPanel, card: cardPanel, stickers: stickersPanel,
+const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel, stickers: stickersPanel,
   background: backgroundPanel, effects: effectsPanel, event: eventPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */

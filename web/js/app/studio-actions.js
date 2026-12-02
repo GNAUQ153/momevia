@@ -48,6 +48,18 @@ export function createStudioActions({
       await refreshStudio(archive ? 'drafts' : 'gifts');
       return;
     }],
+    // Xóa nhiều bản nháp đã chọn: gọi lần lượt endpoint lưu trữ, rồi tải lại danh sách dù có lỗi giữa chừng.
+    [["delete-selected-drafts"], async (_action, element) => {
+      const section = element.closest('#studio-drafts-section') ?? document;
+      const ids = [...section.querySelectorAll('[data-draft-select]:checked')].map(box => box.value);
+      if (!ids.length || !window.confirm(t("studio.drafts.confirmDeleteMany", { count: ids.length }))) return;
+      element.disabled = true;
+      try {
+        for (const id of ids) await api.post(`/designs/designs/${encodeURIComponent(id)}/archive`);
+      } finally {
+        await refreshStudio('drafts');
+      }
+    }],
     [["renew-gift"], async (action, element) => {
       if (!window.confirm(t("studio.gifts.confirmRenew", { days: Number(element.dataset.days) }))) return;
       element.disabled = true;

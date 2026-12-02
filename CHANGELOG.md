@@ -1,3 +1,18 @@
+## Unreleased — Gọn thanh công cụ Card Studio (2026-12-02)
+
+- Bỏ nút chuyển "Thiệp chúc / Thiệp mời" trên thanh trên cùng. Loại thiệp do bộ thiết kế quyết định lúc tạo (Editorial Noir là thiệp mời, các bộ khác là thiệp chúc).
+- Bỏ mục "Bộ thiết kế" trên thanh biểu tượng cùng bảng chọn bộ. Bộ thiết kế được chọn ở trang Khám phá hoặc hộp "Bạn muốn trao gửi điều gì?" trên trang chủ.
+- Studio mở thẳng vào bảng Phong thư; thanh biểu tượng còn 11 nhóm. Dọn CSS và code không còn dùng (`.cs-mode`, `.cs-template`, `templatesPanel`).
+- Test trình duyệt Card Studio kiểm tra bộ thiết kế và loại thiệp qua bản nháp đã lưu.
+
+## Unreleased — Đặt tên và xóa bản nháp trong Không gian của tôi (2026-12-02)
+
+- Bản nháp mới được đặt tên theo bộ thiết kế và giờ tạo (ví dụ "Starlight Y2K - 21:40 2 thg 12"), thay vì cùng mang tên "Món quà của tôi". Tên được giữ cùng mã tạo để tải lại giữa chừng không sinh bản nháp trùng.
+- Ô tên thiệp trên thanh Studio có gạch chân đứt nét, icon bút chì và chú thích "Bấm để đổi tên thiệp".
+- Danh sách bản nháp hiện cả giờ cập nhật để phân biệt các bản nháp cũ trùng tên.
+- Nút "Xóa" nằm ngay trên từng bản nháp, có hộp xác nhận. Thêm thanh chọn nhiều (chọn tất cả trên trang, đếm số đã chọn, "Xóa bản nháp đã chọn").
+- Xóa dùng endpoint lưu trữ sẵn có: bản nháp biến mất khỏi Không gian của tôi và không mở lại được; thiệp đã gửi vẫn hoạt động. Không cần cập nhật backend.
+
 ## Unreleased — Hộp Xem trước của Card Studio và chữ thương hiệu (2026-12-02)
 
 - Hộp "Xem trước món quà" được thiết kế lại:

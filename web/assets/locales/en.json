@@ -2442,8 +2442,8 @@
   "shell.pages.verify": "Verify email",
   "shell.skip": "Skip to main content",
   "shell.tools": "Support tools",
-  "studio.drafts.archive": "Archive draft",
-  "studio.drafts.confirmArchive": "Archive this draft? Links for gifts already sent from it will still work.",
+  "studio.drafts.archive": "Delete",
+  "studio.drafts.confirmArchive": "Remove this draft from My space? You will not be able to open it again. Cards already sent from it keep working.",
   "studio.drafts.continue": "Continue",
   "studio.drafts.create": "Design your own",
   "studio.drafts.duplicate": "Duplicate",
@@ -6211,5 +6211,20 @@
   "cardStudio.preview.device": "Display size",
   "cardStudio.preview.desktop": "Desktop",
   "cardStudio.preview.phone": "Phone",
-  "cardStudio.preview.note": "This is exactly what they see when they open the link. Previewing does not change your draft."
+  "cardStudio.preview.note": "This is exactly what they see when they open the link. Previewing does not change your draft.",
+  "studio.drafts.deleteNamed": "Delete draft {title}",
+  "studio.drafts.select": "Select draft {title}",
+  "studio.drafts.selectAll": "Select all on this page",
+  "studio.drafts.selected": {
+    "one": "{count} draft selected",
+    "other": "{count} drafts selected"
+  },
+  "studio.drafts.deleteSelected": "Delete selected drafts",
+  "studio.drafts.confirmDeleteMany": {
+    "one": "Remove {count} selected draft from My space? You will not be able to open it again. Cards already sent keep working.",
+    "other": "Remove {count} selected drafts from My space? You will not be able to open them again. Cards already sent keep working."
+  },
+  "cardStudio.draft.title": "{set} · {time}",
+  "cardStudio.draft.blank": "New card",
+  "cardStudio.top.rename": "Click to rename your card"
 }

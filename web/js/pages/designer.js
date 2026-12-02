@@ -1,4 +1,5 @@
-import { message, setAttr, setText, t } from "../core/i18n.js";
+import { currentLocale, message, setAttr, setText, t } from "../core/i18n.js";
+import { localeTag } from "../shared/locale.js";
 import { errorCopy } from "../core/api.js";
 import { validateDocument } from "../shared/canvas/index.js";
 import { createEditorStore } from "../features/canvas-editor/store.js";
@@ -128,7 +129,7 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
     studioLifetime?.abort();
     studioLifetime = new AbortController();
     const title = node("input", { class: "editor-title", "aria-label": message("editor.fields.title"), "data-editor-field": "title",
-      value: store.get().title, maxlength: 120 });
+      title: message("cardStudio.top.rename"), value: store.get().title, maxlength: 120 });
     sendNotice = createSendNotice({
       focusBinding: key => studio.focusBinding(key),
       restoreFocus: () => main.querySelector('[data-editor-action="publish"]')?.focus(),
@@ -143,7 +144,6 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
     ];
     studio = new CardStudio({
       getDocument: () => store.get().document,
-      selectedCardTemplate: design.selectedCardTemplate,
       commit,
       upload: uploadPhoto,
       uploadAudio,
@@ -191,18 +191,29 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
     if (!session.dirty) renderSaveFeedback(describeSaveFeedback(session, message));
   }
 
+  // Tên mặc định của bản nháp mới: tên bộ thiết kế và giờ tạo, để các bản nháp không trùng tên nhau.
+  function draftTitle(set) {
+    const time = new Intl.DateTimeFormat(localeTag(currentLocale()), {
+      hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
+    }).format(new Date());
+    const name = set ? t(`cardStudio.template.${set}.name`) : t("cardStudio.draft.blank");
+    return t("cardStudio.draft.title", { set: name, time });
+  }
+
   // Phân biệt bộ được chọn trực tiếp với bộ mặc định của loại thiệp.
   async function create() {
     if (creating) return;
     creating = true;
     try {
       const cacheKey = `momevia:card:create:${ownerId}:${cardSet || "default"}${fromDesignSet ? ":selected" : ""}`;
-      let mutationId;
-      try { mutationId = sessionStorage.getItem(cacheKey); } catch { /* Không có sessionStorage. */ }
-      mutationId ||= newId();
-      try { sessionStorage.setItem(cacheKey, mutationId); } catch { /* Không có sessionStorage. */ }
+      // Mã tạo và tên được giữ cùng nhau: tải lại giữa chừng vẫn gửi đúng yêu cầu cũ, không sinh bản nháp trùng.
+      let pending;
+      try { pending = JSON.parse(sessionStorage.getItem(cacheKey) || "null"); } catch { /* Không có sessionStorage hoặc dữ liệu cũ. */ }
+      const mutationId = pending?.mutationId || newId();
+      const title = pending?.title || draftTitle(cardSet);
+      try { sessionStorage.setItem(cacheKey, JSON.stringify({ mutationId, title })); } catch { /* Không có sessionStorage. */ }
       const result = await request("/designs/designs", {
-        source: { kind: "blank" }, presetId: "envelope-basic", mutationId, editor: "card", ...(cardSet ? { cardTemplate: cardSet } : {}),
+        source: { kind: "blank" }, presetId: "envelope-basic", mutationId, title, editor: "card", ...(cardSet ? { cardTemplate: cardSet } : {}),
         ...(fromDesignSet ? { fromDesignSet: true } : {}),
       });
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }

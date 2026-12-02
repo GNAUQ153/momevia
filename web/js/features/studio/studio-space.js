@@ -1,5 +1,5 @@
 import { icon } from '../../ui/icons.js';
-import { attr, onLocaleChange, t, text } from '../../core/i18n.js';
+import { attr, message, onLocaleChange, setText, t, text } from '../../core/i18n.js';
 
 const TYPES = Object.freeze([
   { id: 'all', key: 'studio.space.filter.all', symbol: 'layers' },
@@ -177,6 +177,23 @@ export function mountStudioSpace(root, { get, views }) {
       void load(section, Number(button.dataset.studioPage || section.page), true);
     }, { signal });
   }
+  // Chọn nhiều bản nháp: đồng bộ ô "chọn tất cả", số đã chọn và nút xóa.
+  drafts.data.addEventListener('change', event => {
+    const boxes = [...drafts.data.querySelectorAll('[data-draft-select]')];
+    const all = drafts.data.querySelector('[data-draft-select-all]');
+    if (event.target === all) for (const box of boxes) box.checked = all.checked;
+    else if (!event.target.matches('[data-draft-select]')) return;
+    const count = boxes.filter(box => box.checked).length;
+    if (all) {
+      all.checked = count > 0 && count === boxes.length;
+      all.indeterminate = count > 0 && count < boxes.length;
+    }
+    const summary = drafts.data.querySelector('[data-draft-selected]');
+    if (summary) setText(summary, count ? message('studio.drafts.selected', { count }) : '');
+    const remove = drafts.data.querySelector('[data-action="delete-selected-drafts"]');
+    if (remove) remove.disabled = count === 0;
+    for (const box of boxes) box.closest('.studio-row')?.classList.toggle('is-selected', box.checked);
+  }, { signal });
   search.addEventListener('input', () => changeQuery(), { signal });
   sidebar.addEventListener('click', event => {
     const button = event.target.closest('[data-studio-filter]');

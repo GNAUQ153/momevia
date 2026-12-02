@@ -177,7 +177,15 @@ export async function runWorkspaceBrowser(base, cookie) {
         const options = draftSection.locator('.studio-row__more').first();
         await options.locator('summary').press('Enter');
         assert.equal(await options.locator('[data-action="duplicate-design"]').isVisible(), true);
-        assert.equal(await options.locator('[data-action="archive-design"]').isVisible(), true);
+        // Nút Xóa nằm ngay trên hàng bản nháp; thanh chọn nhiều bật nút xóa khi có bản nháp được chọn.
+        assert.equal(await draftSection.locator('.studio-row--draft').first().locator('[data-action="archive-design"]').isVisible(), true);
+        const bulkDelete = draftSection.locator('[data-action="delete-selected-drafts"]');
+        assert.equal(await bulkDelete.isDisabled(), true);
+        await draftSection.locator('[data-draft-select-all]').check();
+        assert.equal(await bulkDelete.isDisabled(), false);
+        assert.equal(await draftSection.locator('[data-draft-select]:checked').count(), 2);
+        await draftSection.locator('[data-draft-select]').first().uncheck();
+        assert.equal(await draftSection.locator('[data-draft-select-all]').evaluate(node => node.indeterminate), true);
         await assertResponsive(page);
 
         await filter('orders').click();

@@ -59,9 +59,20 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const templateIds = await sets.locator('[data-design-set-art]').evaluateAll(nodes => nodes.map(node => node.dataset.designSetArt));
     assert(templateIds.length >= 3);
     await page.locator('.design-set__art .cs-env.is-open').first().waitFor({ state: 'attached' });
-    const studioTemplates = page.locator('.cs-template');
-    const visibleTemplateIds = () => studioTemplates.evaluateAll(nodes => nodes.map(node => node.dataset.template));
-    const waitForTemplate = id => page.locator(`.cs-template[data-template="${id}"][aria-pressed="true"]`).waitFor();
+    // Studio không còn bảng Bộ thiết kế hay nút chuyển loại thiệp: bộ và loại thiệp đọc từ bản nháp đã lưu.
+    const openedDesign = async () => {
+      await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
+      await page.locator('.cs-studio .cs-env').first().waitFor();
+      const id = new URL(page.url()).pathname.split('/').at(-1);
+      return (await (await page.request.get(`${base}/api/designs/designs/${id}`)).json()).design.document.cardStudio;
+    };
+    const waitForTemplate = async (id, mode) => {
+      const design = await openedDesign();
+      assert.equal(design.templateId, id);
+      if (mode) assert.equal(design.mode, mode);
+      assert.equal(await page.locator('.cs-rail__item[data-tab="templates"]').count(), 0);
+      assert.equal(await page.locator('.cs-mode, .cs-template').count(), 0);
+    };
     for (const id of templateIds) {
       await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
       if (id === templateIds[0]) {
@@ -72,38 +83,35 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await form.locator('[type="submit"]').click();
       }
       await waitForTemplate(id);
-      assert.deepEqual(await visibleTemplateIds(), [id]);
       const draftPath = new URL(page.url()).pathname;
       await page.reload();
       await waitForTemplate(id);
-      assert.deepEqual(await visibleTemplateIds(), [id]);
       await page.goto(base + '/studio');
       await page.locator(`[data-studio-draft-link][href="${draftPath}"]`).click();
       await waitForTemplate(id);
-      assert.deepEqual(await visibleTemplateIds(), [id]);
       await page.goto(base + '/explore');
     }
     for (const [mode, id] of [['invitation', 'editorial-noir'], ['greeting', 'cherry-post']]) {
       await page.goto(base);
       await page.locator('.mkt-actions [data-home-create]').click();
       await page.locator(`.home-create-choice--${mode}`).click();
-      await waitForTemplate(id);
-      assert.deepEqual(await visibleTemplateIds(), templateIds);
+      await waitForTemplate(id, mode);
     }
     await page.goto(base);
     await page.locator('.mkt-actions [data-home-create]').click();
     await page.locator('.home-create-dialog__blank').click();
     const studio = page.locator('.cs-studio');
     await waitForTemplate('cherry-post');
-    assert.deepEqual(await visibleTemplateIds(), templateIds);
-    await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
+    // Phần còn lại chạy trên một bản nháp Starlight Y2K (bộ thiết kế chọn từ trang Khám phá).
+    await page.goto(base + '/design/new?set=y2k-starlight');
+    await waitForTemplate('y2k-starlight');
     const designId = new URL(page.url()).pathname.split('/').at(-1);
     const read = async () => (await (await page.request.get(`${base}/api/designs/designs/${designId}`)).json()).design;
     const tab = name => page.locator(`.cs-rail__item[data-tab="${name}"]`);
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
 
     // Thanh biểu tượng và bảng công cụ mở cạnh canvas lúc vào Studio.
-    assert.equal(await page.locator('.cs-rail__item').count(), 12);
+    assert.equal(await page.locator('.cs-rail__item').count(), 11);
     assert.equal(await page.locator('.cs-env.is-open').count(), 0);
     const panelBox = await page.locator('.cs-panel').boundingBox();
     const canvasBox = await page.locator('.cs-canvas').boundingBox();
@@ -139,12 +147,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const row = await Promise.all([
         toolbar.locator('.brand').boundingBox(),
         toolbar.locator('.editor-title').boundingBox(),
-        toolbar.locator('.cs-mode').boundingBox(),
         action('publish').boundingBox(),
       ]);
-      const [brand, title, mode, publish] = row;
+      const [brand, title, publish] = row;
       assert(row.every(box => box && box.width > 0 && box.x + box.width <= width), 'Thanh trên vừa trong màn hình');
-      assert(brand.x < title.x && title.x < mode.x && mode.x < publish.x);
+      assert(brand.x < title.x && title.x + title.width < publish.x);
       assert(Math.max(...row.map(box => box.y)) < Math.min(...row.map(box => box.y + box.height)), 'Các nút nằm trên cùng một hàng');
     }
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -157,9 +164,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert(Math.abs(railBox.y - panelBox.y) < 1 && toolsBox.x < railBox.x && toolsBox.x + toolsBox.width > panelBox.x + panelBox.width);
     const foldPanel = studio.getByRole('button', { name: 'Thu gọn bảng chỉnh sửa' });
     assert(railBox.width <= 64, 'Thanh biểu tượng gọn trên desktop');
-    await tab('templates').locator('.cs-rail__label').waitFor({ state: 'hidden' });
-    assert.equal(await tab('templates').getAttribute('title'), 'Bộ thiết kế');
-    assert.equal(await tab('templates').getAttribute('aria-expanded'), 'true');
+    await tab('envelope').locator('.cs-rail__label').waitFor({ state: 'hidden' });
+    assert.equal(await tab('envelope').getAttribute('title'), 'Phong thư');
+    assert.equal(await tab('envelope').getAttribute('aria-expanded'), 'true');
     await shot(page, 'studio-workspace-desktop.png');
 
     await page.setViewportSize({ width: 1440, height: 560 });
@@ -172,8 +179,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await foldPanel.click();
     await panel.waitFor({ state: 'hidden' });
     assert((await tools.boundingBox()).width <= railBox.width + 2, 'Khung thu gọn ôm sát dải icon');
-    assert.equal(await tab('templates').getAttribute('aria-expanded'), 'false');
-    assert.equal(await tab('templates').evaluate(button => button === globalThis.document.activeElement), true);
+    assert.equal(await tab('envelope').getAttribute('aria-expanded'), 'false');
+    assert.equal(await tab('envelope').evaluate(button => button === globalThis.document.activeElement), true);
     assert((await studio.locator('.cs-canvas').boundingBox()).width > canvasBox.width + 280);
     await shot(page, 'studio-workspace-desktop-collapsed.png');
     await tab('stickers').press('Enter');
@@ -182,8 +189,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(page, 'studio-workspace-desktop-stickers.png');
     await tab('stickers').click();
     await panel.waitFor({ state: 'hidden' });
-    await tab('templates').click();
-    await panel.getByRole('heading', { name: 'Bộ thiết kế', exact: true }).waitFor();
+    await tab('envelope').click();
+    await panel.getByRole('heading', { name: 'Phong thư', exact: true }).waitFor();
 
     const view = name => studio.locator(`[data-canvas-view="${name}"]`);
     assert.equal(await view('envelope').getAttribute('aria-pressed'), 'true');
@@ -195,11 +202,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await studio.locator('.cs-editor').waitFor();
     assert.equal(await view('card').getAttribute('aria-pressed'), 'true');
     assert.equal(await studio.locator('.cs-envelope-tools').isHidden(), true);
-    await tab('templates').click();
 
-    // Đổi bộ thiết kế: phong thư, lót, dấu niêm đổi đồng bộ.
-    await page.locator('.cs-template[data-template="y2k-starlight"]').click();
-    await page.locator('.cs-template[data-template="y2k-starlight"][aria-pressed="true"]').waitFor();
+    // Rời thiệp chính về phong thư: bản nháp Starlight Y2K mang phong thư nhọn của bộ.
+    await tab('background').click();
     assert.equal(await page.locator('.cs-env').getAttribute('data-shape'), 'pointed');
 
     // Swatch tròn đổi màu phong thư; hoàn tác/làm lại.
@@ -433,7 +438,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Màn nhỏ vẫn có Xem trước/Gửi, và thu gọn bảng để lấy thêm chỗ cho thiệp.
     for (const width of [390, 375, 320]) {
       await page.setViewportSize({ width, height: 740 });
-      await tab('templates').locator('.cs-rail__label').waitFor();
+      await tab('envelope').locator('.cs-rail__label').waitFor();
       const mobilePanelBox = await panel.boundingBox();
       const mobileRailBox = await rail.boundingBox();
       assert(Math.abs(mobileRailBox.y - mobilePanelBox.y - mobilePanelBox.height) < 1,
@@ -448,10 +453,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const box = await action(name).boundingBox();
         assert(box && box.width >= 44 && box.height >= 44 && box.x + box.width <= width, name);
       }
-      const mode = await toolbar.locator('.cs-mode').boundingBox();
+      const brandBox = await toolbar.locator('.brand').boundingBox();
       const undo = await action('undo').boundingBox();
       const redo = await action('redo').boundingBox();
-      assert(mode && undo && redo && mode.x + mode.width < undo.x && redo.x + redo.width <= width,
+      assert(brandBox && undo && redo && brandBox.x + brandBox.width < undo.x && redo.x + redo.width <= width,
         `Các nút không chồng lên nhau ở ${width}px`);
       const titleBox = await draftTitle.boundingBox();
       const saveState = await studio.locator('.editor-save-status').boundingBox();
@@ -465,7 +470,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       assert.equal(await view('envelope').getAttribute('aria-pressed'), 'true');
       assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
       if (width === 390) await shot(page, 'studio-workspace-mobile-collapsed.png');
-      await tab('templates').click();
+      await tab('envelope').click();
       await settings.waitFor();
       assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
       if (width === 390) await shot(page, 'studio-workspace-mobile.png');
@@ -475,7 +480,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await home.goto(base + '/');
       await selectHeaderLocale(home, 'en');
       await studio.getByRole('button', { name: 'Collapse editor panel' }).waitFor();
-      assert.equal(await tab('templates').getAttribute('title'), 'Design sets');
+      assert.equal(await tab('envelope').getAttribute('title'), 'Envelope');
       await studio.getByRole('button', { name: 'Preview', exact: true }).waitFor();
       await selectHeaderLocale(home, 'vi');
       await studio.getByRole('button', { name: 'Thu gọn bảng chỉnh sửa' }).waitFor();
@@ -563,8 +568,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await preview.locator('.cs-viewer__back').click();
     await page.keyboard.press('Escape');
 
-    // Bản thiệp mời dùng nút khác, người nhận mở đủ vật phẩm bằng link + QR.
-    await toolbar.getByRole('button', { name: 'Thiệp mời' }).click();
+    // Gửi bản thiệp (loại thiệp do bộ thiết kế quyết định), người nhận mở đủ vật phẩm bằng link + QR.
     await action('publish').click();
     await confirmGiftAccess(page);
     await page.waitForURL(/\/success\//);
@@ -616,7 +620,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await clickExposed(items.locator('[data-item="card"]'), recipient);
     await viewer.getByRole('heading', { name: 'Mùa lễ của chúng mình' }).waitFor();
     await shot(recipient, 'recipient-card-intro-390.png');
-    await viewer.getByRole('button', { name: 'Xem nội dung' }).click();
+    await viewer.getByRole('button', { name: 'Đọc lời chúc' }).click();
     await viewer.getByText('Minh Anh', { exact: true }).waitFor();
     const publicRotor = viewer.locator('[data-motion="pinwheel"] .cs-sticker__moving').last();
     await publicRotor.waitFor({ state: 'attached' });
@@ -637,7 +641,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(recipient, 'card-studio-recipient-390.png');
     assert.deepEqual(recipientErrors, []);
     assert.deepEqual(errors, []);
-    console.log('PASS Card Studio: 12 tool groups, design sets, round swatches with undo/redo, live card editing with handles, stickers, save, shared-render preview, publish link + QR, recipient opens the envelope on mobile.');
+    console.log('PASS Card Studio: 11 tool groups (no in-studio set or mode switch), design sets, round swatches with undo/redo, live card editing with handles, stickers, save, shared-render preview, publish link + QR, recipient opens the envelope on mobile.');
   } finally {
     await browser.close();
   }

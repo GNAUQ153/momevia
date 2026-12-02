@@ -2432,8 +2432,8 @@
   "shell.pages.verify": "Xác minh email",
   "shell.skip": "Đi tới nội dung chính",
   "shell.tools": "Công cụ hỗ trợ",
-  "studio.drafts.archive": "Lưu trữ bản nháp",
-  "studio.drafts.confirmArchive": "Lưu trữ bản nháp này? Link của các món quà đã gửi từ bản nháp vẫn hoạt động.",
+  "studio.drafts.archive": "Xóa",
+  "studio.drafts.confirmArchive": "Xóa bản nháp này khỏi Không gian của tôi? Bạn sẽ không mở lại được bản nháp này. Thiệp đã gửi từ bản nháp vẫn hoạt động bình thường.",
   "studio.drafts.continue": "Tiếp tục",
   "studio.drafts.create": "Tự thiết kế",
   "studio.drafts.duplicate": "Nhân bản",
@@ -6198,5 +6198,18 @@
   "cardStudio.preview.device": "Khung hiển thị",
   "cardStudio.preview.desktop": "Máy tính",
   "cardStudio.preview.phone": "Điện thoại",
-  "cardStudio.preview.note": "Đây đúng là những gì người nhận thấy khi mở link. Xem trước không thay đổi bản nháp của bạn."
+  "cardStudio.preview.note": "Đây đúng là những gì người nhận thấy khi mở link. Xem trước không thay đổi bản nháp của bạn.",
+  "studio.drafts.deleteNamed": "Xóa bản nháp {title}",
+  "studio.drafts.select": "Chọn bản nháp {title}",
+  "studio.drafts.selectAll": "Chọn tất cả trên trang này",
+  "studio.drafts.selected": {
+    "other": "Đã chọn {count} bản nháp"
+  },
+  "studio.drafts.deleteSelected": "Xóa bản nháp đã chọn",
+  "studio.drafts.confirmDeleteMany": {
+    "other": "Xóa {count} bản nháp đã chọn khỏi Không gian của tôi? Bạn sẽ không mở lại được các bản nháp này. Thiệp đã gửi vẫn hoạt động bình thường."
+  },
+  "cardStudio.draft.title": "{set} · {time}",
+  "cardStudio.draft.blank": "Thiệp mới",
+  "cardStudio.top.rename": "Bấm để đổi tên thiệp"
 }

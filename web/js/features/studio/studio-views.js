@@ -1,4 +1,4 @@
-import { text } from '../../core/i18n.js';
+import { attr, text } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../core/api.js';
 import { icon } from '../../ui/icons.js';
 
@@ -66,27 +66,40 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     </div></section>`;
   }
 
+  // Ngày giờ cập nhật giúp phân biệt các bản nháp trùng tên (bản nháp cũ đều mang tên mặc định).
+  const draftTime = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+
   function draftCards(designs) {
     return designs.map(draft => {
       const id = e(draft.id);
-      const actions = `<button type="button" data-action="duplicate-design" data-id="${id}">${icon('copy', 17)} ${text('studio.drafts.duplicate')}</button>
-        <button type="button" data-action="archive-design" data-id="${id}">${text('studio.drafts.archive')}</button>`;
+      const actions = `<button type="button" data-action="duplicate-design" data-id="${id}">${icon('copy', 17)} ${text('studio.drafts.duplicate')}</button>`;
       return `<article class="my-gift studio-row studio-row--draft">
+        <label class="studio-row__select"><input type="checkbox" data-draft-select value="${id}" ${attr('aria-label', 'studio.drafts.select', { title: draft.title })} /></label>
         ${art('pencil')}
         <div class="my-gift-detail">
           <h3 data-studio-item-title>${e(draft.title)}</h3>
-          <p>${text('studio.drafts.revision', { revision: Number(draft.revision), date: { format: 'date', value: draft.updatedAt } })}</p>
+          <p>${text('studio.drafts.revision', { revision: Number(draft.revision), date: { format: 'date', value: draft.updatedAt, options: draftTime } })}</p>
         </div>
         <div class="my-gift-actions">
           <a class="btn btn--outline" href="/design/${id}" data-studio-draft-link data-link>${text('studio.drafts.continue')} ${icon('arrow', 16)}</a>
+          <button type="button" class="studio-row__delete" data-action="archive-design" data-id="${id}" ${attr('aria-label', 'studio.drafts.deleteNamed', { title: draft.title })}>${icon('trash', 17)} <span>${text('studio.drafts.archive')}</span></button>
           ${moreActions(actions)}
         </div>
       </article>`;
     }).join('');
   }
 
+  // Thanh chọn nhiều: xóa một lượt các bản nháp không dùng đến trên trang hiện tại.
+  function draftBulkBar() {
+    return `<div class="studio-bulk" data-draft-bulk>
+      <label class="studio-bulk__all"><input type="checkbox" data-draft-select-all /> ${text('studio.drafts.selectAll')}</label>
+      <span class="studio-bulk__count" data-draft-selected role="status"></span>
+      <button type="button" class="studio-bulk__delete" data-action="delete-selected-drafts" disabled>${icon('trash', 17)} ${text('studio.drafts.deleteSelected')}</button>
+    </div>`;
+  }
+
   function studioDrafts({ items }) {
-    return `<div class="my-gifts" id="studio-drafts">${items.length ? draftCards(items)
+    return `${items.length ? draftBulkBar() : ''}<div class="my-gifts" id="studio-drafts">${items.length ? draftCards(items)
       : emptyState('pencil', 'studio.space.next.empty', 'studio.drafts.empty')}</div>`;
   }
 

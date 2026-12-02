@@ -28,7 +28,7 @@ const caption = (tag, className, label) => {
 export class CardStudio {
   #host;
   #signal;
-  #tab = 'templates';
+  #tab = 'envelope';
   #selection = null;
   #panel = null;
   #panelKey = '';
@@ -48,7 +48,7 @@ export class CardStudio {
    *   upload: (file: File) => Promise<string>, uploadAudio: (file: File) => Promise<string>, assetUrl: (id: string) => string, onError: (error: Error) => void,
    *   signal: AbortSignal, title: HTMLElement, status: HTMLElement, notices: HTMLElement[],
    *   mountEditorHeader: (brand: HTMLElement, signal: AbortSignal) => void, flushSave: () => Promise<void>,
-   *   backLabel: object, publishLabel: object, selectedCardTemplate?: string }} host
+   *   backLabel: object, publishLabel: object }} host
    */
   constructor(host) {
     this.#host = host;
@@ -56,7 +56,7 @@ export class CardStudio {
     this.#api = this.#createApi();
     this.element = html('section', 'cs-studio');
     this.element.append(this.#topbar(), ...host.notices, this.#body());
-    this.#showTab('templates');
+    this.#showTab('envelope');
     this.#shortcuts();
     this.#watchLocale();
   }
@@ -229,7 +229,6 @@ export class CardStudio {
           else if (index > 0) [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
         }, t('cardStudio.history.photo'));
       },
-      selectedCardTemplate: this.#host.selectedCardTemplate,
       design: () => studio.#document().cardStudio,
       document: () => studio.#document(),
       text: element => cardText(studio.#document(), element),
@@ -308,23 +307,13 @@ export class CardStudio {
       else node.append(caption('span', '', label));
       return node;
     };
-    this.#modeButtons = ['greeting', 'invitation'].map(mode => {
-      const node = caption('button', 'cs-mode__option', message(`cardStudio.mode.${mode}`));
-      node.type = 'button';
-      node.dataset.mode = mode;
-      node.addEventListener('click', () => this.#api.update(design => { design.mode = mode; }, t('cardStudio.history.mode')), { signal: this.#signal });
-      return node;
-    });
-    const mode = html('div', 'cs-mode', ...this.#modeButtons);
-    mode.setAttribute('role', 'group');
-    setAttr(mode, 'aria-label', message('cardStudio.mode.label'));
+    // Loại thiệp (chúc/mời) do bộ thiết kế quyết định lúc tạo; Studio không còn nút chuyển loại.
     const brand = html('div', 'cs-topbar__brand');
     this.#host.mountEditorHeader(brand, this.#signal);
     return html('header', 'cs-topbar',
       brand,
       html('div', 'cs-topbar__start', action('studio', this.#host.backLabel, { icon: 'back', iconOnly: true, className: 'is-ghost' }),
         html('div', 'cs-topbar__doc', this.#host.title, this.#host.status)),
-      mode,
       html('div', 'cs-topbar__end',
         html('div', 'cs-topbar__history',
           action('undo', message('editor.actions.undo'), { icon: 'undo', iconOnly: true }),
@@ -334,7 +323,6 @@ export class CardStudio {
           action('publish', this.#host.publishLabel, { icon: 'send', className: 'is-primary editor-primary' }))));
   }
 
-  #modeButtons = [];
   #rail;
   #panelTitle;
   #panelBody;
@@ -343,7 +331,7 @@ export class CardStudio {
   #body() {
     this.#rail = html('nav', 'cs-rail');
     setAttr(this.#rail, 'aria-label', message('cardStudio.rail.label'));
-    const creation = new Set(['templates', 'envelope', 'liner', 'card']);
+    const creation = new Set(['envelope', 'liner', 'card']);
     const groups = {
       creation: TABS.filter(tab => creation.has(tab)),
       details: TABS.filter(tab => !creation.has(tab) && !UPCOMING.includes(tab)),
@@ -578,7 +566,6 @@ export class CardStudio {
   render() {
     const document = this.#document();
     const design = document.cardStudio;
-    for (const node of this.#modeButtons) node.setAttribute('aria-pressed', String(node.dataset.mode === design.mode));
     this.element.dataset.mode = design.mode;
     if (this.#selection && !design.card.elements.some(item => item.id === this.#selection)) {
       this.#selection = null;

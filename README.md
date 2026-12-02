@@ -93,19 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bỏ nút chuyển "Thiệp chúc / Thiệp mời" trên thanh trên cùng. Loại thiệp do bộ thiết kế quyết định lúc tạo (Editorial Noir là thiệp mời, các bộ khác là thiệp chúc).
-- Bỏ mục "Bộ thiết kế" trên thanh biểu tượng cùng bảng chọn bộ. Bộ thiết kế được chọn ở trang Khám phá hoặc hộp "Bạn muốn trao gửi điều gì?" trên trang chủ.
-- Studio mở thẳng vào bảng Phong thư; thanh biểu tượng còn 11 nhóm. Dọn CSS và code không còn dùng (`.cs-mode`, `.cs-template`, `templatesPanel`).
-- Test trình duyệt Card Studio kiểm tra bộ thiết kế và loại thiệp qua bản nháp đã lưu.
+- Trang Khám phá chia hai cột: bộ lọc bên trái bám ngay dưới header khi cuộn, các bộ thiết kế bên phải.
+- Lọc theo loại thiệp (Tất cả, Thiệp chúc mừng, Thiệp mời) và phong cách/dịp (Vintage, Gặp gỡ, Y2K, Sinh nhật, Tốt nghiệp). Mỗi lựa chọn có số bộ tương ứng, dòng kết quả đếm số bộ phù hợp, có trạng thái trống và nút "Xóa bộ lọc".
+- Lựa chọn lọc ghi vào URL (`?type=invitation&style=y2k`) để chia sẻ hoặc tải lại đúng kết quả.
+- Trên điện thoại, bộ lọc nằm trên danh sách, mỗi nhóm là một hàng nút tròn vuốt ngang.
 
 **Các commit gần nhất trên `main`:**
 
+- `66d4bfe` — feat(explore): trang Khám phá hai cột với bộ lọc bám cố định (2026-12-02)
 - `cd060be` — feat(studio): gọn Studio, đặt tên và cho xóa nhiều bản nháp (2026-12-02)
 - `4bcfa9e` — feat(studio): thiết kế lại hộp Xem trước và thống nhất chữ thương hiệu (2026-12-02)
 - `c8f48ca` — feat(ui): giao diện Horizon theo mùa cho toàn site (trừ Card Studio) (2026-12-02)
 - `f945be4` — Merge pull request #44 from GNAUQ153/feat/studio-selected-design-set (2026-12-02)
 - `dc2d151` — Merge pull request #43 from GNAUQ153:feat/auth-email-verification-recovery-a11y (2026-12-02)
-- `3b9624d` — Merge branch 'main' into fix/mvp-trial-analytics-local-e2e (2026-12-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -1,5 +1,6 @@
 import { escapeHtml as e } from '../core/api.js';
-import { text } from '../core/i18n.js';
+import { message, setText, text } from '../core/i18n.js';
+import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 
 // Trang Khám phá: chỉ còn các bộ thiết kế của Card Studio (Envelope Studio bản nâng cấp).
@@ -10,7 +11,7 @@ export const cardPresetUrl = id => `/design/new?set=${encodeURIComponent(id)}`;
 
 export function designSetsGrid() {
   return `<div class="design-sets">${CARD_TEMPLATES.map(template => `
-    <article class="design-set">
+    <article class="design-set" data-mode="${e(template.mode)}" data-themes="${e(template.themes.join(' '))}">
       <div class="design-set__art" data-design-set-art="${e(template.id)}" aria-hidden="true"></div>
       <div class="design-set__body">
         <p class="design-set__mode">${text(`cardStudio.mode.${template.mode}`)}</p>
@@ -21,6 +22,37 @@ export function designSetsGrid() {
     </article>`).join('')}</div>`;
 }
 
+// Bộ lọc của trang Khám phá: loại thiệp (chọn một) và phong cách/dịp (chọn nhiều, khớp một là đủ).
+const MODES = ['greeting', 'invitation'];
+const THEMES = [...new Set(CARD_TEMPLATES.flatMap(template => template.themes))];
+const countBy = test => CARD_TEMPLATES.filter(test).length;
+
+function filterOption(type, name, value, label, count, checked = false) {
+  return `<label class="design-filter">
+    <input type="${type}" name="${name}" value="${value}" ${checked ? 'checked' : ''} />
+    <span class="design-filter__label">${label}</span>
+    <span class="design-filter__count" aria-hidden="true">${count}</span>
+  </label>`;
+}
+
+function filtersMarkup() {
+  return `<aside class="design-sets-filters" aria-labelledby="design-sets-filters-title">
+    <form class="design-sets-filters__panel" data-design-filters>
+      <h2 id="design-sets-filters-title">${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
+      <fieldset>
+        <legend>${text('catalog.cardType.label')}</legend>
+        ${filterOption('radio', 'mode', 'all', text('catalog.cardType.all'), CARD_TEMPLATES.length, true)}
+        ${MODES.map(mode => filterOption('radio', 'mode', mode, text(`catalog.cardType.${mode}`), countBy(item => item.mode === mode))).join('')}
+      </fieldset>
+      <fieldset>
+        <legend>${text('designSets.filters.style')}</legend>
+        ${THEMES.map(theme => filterOption('checkbox', 'theme', theme, text(`cardStudio.theme.${theme}`), countBy(item => item.themes.includes(theme)))).join('')}
+      </fieldset>
+      <button type="reset" class="design-sets-filters__reset" data-design-filters-reset hidden>${text('catalog.filters.clear')}</button>
+    </form>
+  </aside>`;
+}
+
 export function explorePage() {
   return `<section class="design-sets-page"><div class="container wrap">
     <header class="design-sets-page__header">
@@ -28,8 +60,70 @@ export function explorePage() {
       <h1>${text('designSets.title')}</h1>
       <p class="design-sets-page__lead">${text('designSets.lead')}</p>
     </header>
-    ${designSetsGrid()}
+    <div class="design-sets-layout">
+      ${filtersMarkup()}
+      <div class="design-sets-results">
+        <p class="design-sets-results__count" role="status" data-design-sets-count>${text('designSets.results', { count: CARD_TEMPLATES.length })}</p>
+        ${designSetsGrid()}
+        <div class="design-sets-results__empty" data-design-sets-empty hidden>
+          <p>${text('designSets.empty')}</p>
+          <button type="button" class="btn btn--outline" data-design-filters-clear>${text('catalog.filters.clear')}</button>
+        </div>
+      </div>
+    </div>
   </div></section>`;
+}
+
+/**
+ * Lọc bộ thiết kế ngay trên trang (ẩn/hiện thẻ, không tải lại). Trạng thái lọc ghi vào URL
+ * (?type=…&style=…) để chia sẻ hoặc quay lại đúng kết quả.
+ */
+export function mountDesignSetFilters(root, signal) {
+  const form = root?.querySelector('[data-design-filters]');
+  if (!form) return;
+  const cards = [...root.querySelectorAll('.design-sets-results .design-set')];
+  const count = root.querySelector('[data-design-sets-count]');
+  const empty = root.querySelector('[data-design-sets-empty]');
+  const reset = form.querySelector('[data-design-filters-reset]');
+  const params = new URLSearchParams(location.search);
+  const type = MODES.includes(params.get('type')) ? params.get('type') : 'all';
+  const styles = (params.get('style') ?? '').split(',').filter(theme => THEMES.includes(theme));
+  form.querySelector(`input[name="mode"][value="${type}"]`).checked = true;
+  for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
+
+  function apply({ writeUrl = true } = {}) {
+    const mode = form.querySelector('input[name="mode"]:checked')?.value ?? 'all';
+    const themes = [...form.querySelectorAll('input[name="theme"]:checked')].map(box => box.value);
+    let shown = 0;
+    for (const card of cards) {
+      const cardThemes = card.dataset.themes.split(' ');
+      const visible = (mode === 'all' || card.dataset.mode === mode) &&
+        (!themes.length || themes.some(theme => cardThemes.includes(theme)));
+      card.hidden = !visible;
+      if (visible) shown++;
+    }
+    setText(count, message('designSets.results', { count: shown }));
+    empty.hidden = shown > 0;
+    reset.hidden = mode === 'all' && !themes.length;
+    if (!writeUrl) return;
+    const next = new URLSearchParams(location.search);
+    if (mode === 'all') next.delete('type');
+    else next.set('type', mode);
+    if (themes.length) next.set('style', themes.join(','));
+    else next.delete('style');
+    const query = next.toString();
+    history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}`);
+  }
+
+  form.addEventListener('change', () => apply(), { signal });
+  // Sự kiện reset phát ra trước khi các ô trở về mặc định. Microtask có thể chạy ngay sau listener
+  // (khi người dùng bấm nút), nên chờ hẳn một nhịp của event loop rồi mới áp dụng.
+  form.addEventListener('reset', () => setTimeout(() => { if (!signal?.aborted) apply(); }), { signal });
+  root.querySelector('[data-design-filters-clear]')?.addEventListener('click', () => {
+    form.reset();
+    form.querySelector('input[name="mode"]').focus();
+  }, { signal });
+  apply({ writeUrl: false });
 }
 
 /** Hero trang chủ: phong thư thật của Studio (bộ mặc định), bấm để mở với âm thanh và hiệu ứng. */

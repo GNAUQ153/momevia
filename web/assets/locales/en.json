@@ -6240,5 +6240,11 @@
   },
   "cardStudio.draft.title": "{set} · {time}",
   "cardStudio.draft.blank": "New card",
-  "cardStudio.top.rename": "Click to rename your card"
+  "cardStudio.top.rename": "Click to rename your card",
+  "designSets.filters.style": "Style & occasion",
+  "designSets.results": {
+    "one": "{count} matching design set",
+    "other": "{count} matching design sets"
+  },
+  "designSets.empty": "No design set matches these filters yet."
 }

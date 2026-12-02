@@ -9,6 +9,19 @@ const PAPER = '#fffdf8';
 export function renderSticker(id, { color, accent, animate, photoAssetIds, loopCount } = {}, assetUrl) {
   const sticker = stickerById(id);
   if (!sticker) return null;
+  if (sticker.src) {
+    const { width, height, photoWindow } = sticker;
+    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'cs-sticker', 'aria-hidden': 'true', focusable: 'false' });
+    const photo = photoWindow && photoAssetIds?.[0] && assetUrl?.(photoAssetIds[0]);
+    if (photo) {
+      const clip = uid('frame-opening');
+      const { x, y, width, height, path } = photoWindow;
+      art.append(svg('defs', {}, svg('clipPath', { id: clip }, svg('path', { d: path }))),
+        svg('image', { x, y, width, height, href: photo, 'clip-path': `url(#${clip})`, preserveAspectRatio: 'xMidYMid slice' }));
+    }
+    art.append(svg('image', { width, height, href: sticker.src }));
+    return art;
+  }
   const tones = { color: color || sticker.color, accent: accent || sticker.accent, paper: PAPER, ink: INK };
   const tone = value => (value === 'none' ? 'none' : tones[value] ?? value);
   const root = svg('svg', { viewBox: '-8 -8 116 116', class: 'cs-sticker', 'aria-hidden': 'true', focusable: 'false' });

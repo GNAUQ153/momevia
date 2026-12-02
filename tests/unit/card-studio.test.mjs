@@ -164,7 +164,11 @@ test('Thư viện sticker và mọi lựa chọn trong Studio có nhãn VI/EN', 
   for (const sticker of STICKERS) {
     assert(vi[`cardStudio.sticker.${sticker.id}`] && en[`cardStudio.sticker.${sticker.id}`], sticker.id);
     assert(sticker.themes.length, sticker.id);
-    assert(sticker.parts.every(part => typeof part.d === 'string' && part.d.length > 4), sticker.id);
+    if (sticker.src) {
+      const png = fs.readFileSync(new URL(`../../web${sticker.src}`, import.meta.url));
+      assert.equal(png.subarray(1, 4).toString(), 'PNG', sticker.id);
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [sticker.width, sticker.height, 6], sticker.id);
+    } else assert(sticker.parts.every(part => typeof part.d === 'string' && part.d.length > 4), sticker.id);
   }
   const groups = { shape: 'envelopeShape', material: 'material', texture: 'texture', pattern: 'pattern', seal: 'sealKind', mark: 'sealMark',
     effect: 'openEffect', background: 'background', border: 'cardBorder', font: 'font', align: 'align', binding: 'binding', frame: 'frame', shapeKind: 'shape' };

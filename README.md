@@ -93,18 +93,18 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gi? Card Studio l? tr?nh thi?t k? duy nh?t v? gi? vi?c g? kho m?u, tr?nh Canvas, tr?nh ph?t qu? c? c?ng c?c API/test t??ng ?ng tr?n `main`.
-- Kh?ng kh?i ph?c b?y m?u stationery, ?nh b?a catalog hay c?c module h? tr? lu?ng ?? g?.
-- Gi? b? ?? h?a g?c c?a PR t?i `web/assets/envelope-studio/original-seven/` c?ng `manifest.json` ?? ??i chi?u SHA-256. ??y l? t?i nguy?n ngu?n, ch?a t?ch h?p th?nh b? thi?t k? Card Studio.
+- Giữ Card Studio là trình thiết kế duy nhất và giữ việc gỡ kho mẫu, trình Canvas, trình phát quà cũ cùng các API/test tương ứng trên `main`.
+- Không khôi phục bảy mẫu stationery, ảnh bìa catalog hay các module hỗ trợ luồng đã gỡ.
+- Giữ bộ đồ họa gốc của PR tại `web/assets/envelope-studio/original-seven/` cùng `manifest.json` để đối chiếu SHA-256. Đây là tài nguyên nguồn, chưa tích hợp thành bộ thiết kế Card Studio.
 
 **Các commit gần nhất trên `main`:**
 
+- `3b9624d` — Merge branch 'main' into fix/mvp-trial-analytics-local-e2e (2026-12-02)
 - `5da5534` — feat(auth): nút Google/Zalo ở trang đăng ký báo rõ khi chưa đồng ý thay vì bị khoá (2026-12-02)
 - `912c43c` — Merge pull request #42 from GNAUQ153:wip/pr40-safe-review-20261130 (2026-12-02)
 - `06344d3` — chore: xác thực tên miền Zalo; đóng gói Hostinger từ thư mục sạch (2026-12-02)
 - `133fa29` — test: bỏ qua kiểm tra file chỉ có trong repo khi chạy trong gói phát hành (2026-12-01)
 - `5fdc9cd` — Merge origin/main: gộp PR #41 vào bản chỉ còn Card Studio (2026-12-01)
-- `069624b` — chore: bỏ qua cài đặt VS Code cá nhân (2026-12-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

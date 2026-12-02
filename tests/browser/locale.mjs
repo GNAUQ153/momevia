@@ -55,13 +55,13 @@ export async function runLocaleBrowser(base) {
     const loginError = await loginResponse;
     assert.equal(loginError.status(), 401);
     assert.equal((await loginError.json()).error, 'Email hoặc mật khẩu không chính xác.');
-    await page.getByRole('alert').getByText('The email address or password is incorrect.').waitFor();
+    await page.locator('#auth-form-error').getByText('The email address or password is incorrect.').waitFor();
     const other = await context.newPage();
     await other.goto(login);
     await other.getByRole('heading', { name: 'Welcome back!' }).waitFor();
     await locale.selectOption('vi');
     await other.getByRole('heading', { name: 'Rất vui khi bạn quay lại!' }).waitFor();
-    await page.getByRole('alert').getByText('Email hoặc mật khẩu không chính xác.').waitFor();
+    await page.locator('#auth-form-error').getByText('Email hoặc mật khẩu không chính xác.').waitFor();
     await page.reload();
     await page.getByRole('heading', { name: 'Rất vui khi bạn quay lại!' }).waitFor();
     await locale.selectOption('en');

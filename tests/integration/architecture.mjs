@@ -129,6 +129,7 @@ async function startFixture() {
     'TEST_ACCOUNT_ROLE=creator',
   ].join('\n'));
   const env={...process.env, NODE_ENV:'test', PORT:String(port), PUBLIC_BASE_URL:base,
+    AUTH_REQUIRE_EMAIL_VERIFICATION:'false', RECOVERY_MAIL_URL:'', RECOVERY_MAIL_TOKEN:'',
     ALLOWED_ORIGINS:'https://qa-4110.asse.devtunnels.ms',
     IDENTITY_STORAGE:'json', CATALOG_STORAGE:'json', CHECKOUT_STORAGE:'json', GIFTS_STORAGE:'json', SUPPORT_STORAGE:'json', DESIGNS_STORAGE:'json',
     PAYMENT_ENABLED:'false', PAYMENT_LIVE_ENABLED:'false', CANVAS_READ_ENABLED:'true', CANVAS_EDIT_ENABLED:'true', CANVAS_PUBLISH_ENABLED:'true',

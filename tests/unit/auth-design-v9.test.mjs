@@ -52,7 +52,7 @@ test('OAuth chưa cấu hình có trạng thái vô hiệu hóa trên cả hai t
 
 test('Login giữ email, password, recovery và CTA đăng ký', () => {
   const page = auth('login');
-  for (const part of ['id="email-login-form"', 'autocomplete="email"', 'autocomplete="current-password"', 'href="/recover"', 'href="/register"', 'data-action="toggle-password"']) assert.ok(page.includes(part), part);
+  for (const part of ['id="email-login-form"', 'autocomplete="username"', 'autocomplete="current-password"', 'href="/recover"', 'href="/register"', 'data-action="toggle-password"']) assert.ok(page.includes(part), part);
 });
 
 test('Register giữ tên, email, mật khẩu tối thiểu 8 ký tự, xác nhận và link login', () => {
@@ -100,5 +100,5 @@ test('Giữ bảng dịch VI/EN tương ứng cho heading, CTA và lựa chọn 
 
 test('Auth CSS có version để tránh cache cũ sau khi deploy', () => {
   const html = src('web/index.html');
-  assert.match(html, /href="\/css\/auth-pages\.css\?v=20261129-auth-corner-support"/);
+  assert.match(html, /href="\/css\/auth-pages\.css\?v=\d{8}-[a-z-]+"/);
 });

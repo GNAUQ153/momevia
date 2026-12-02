@@ -4,14 +4,15 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { startSfxFixture } from './sfx-fixture.mjs';
 
-const output = path.join(process.cwd(), 'local/ui-ux-20261126/auth-dark');
-fs.mkdirSync(output, { recursive: true });
+const outputRoot = path.join(process.cwd(), 'local/auth-qa');
+fs.mkdirSync(outputRoot, { recursive: true });
+const output = fs.mkdtempSync(path.join(outputRoot, 'dark-'));
 const fixture = await startSfxFixture({ label: 'auth-dark' });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const results = [];
 try {
   for (const locale of ['vi', 'en']) {
-    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const context = await browser.newContext({ reducedMotion: 'reduce', colorScheme: 'dark' });
     await context.addInitScript(locale => localStorage.setItem('momevia-locale', locale), locale);
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -20,7 +21,9 @@ try {
       await page.goto(`${fixture.base}/${route}`);
       await page.locator('.auth-submit').waitFor();
       await page.evaluate(() => globalThis.document.fonts.ready);
-      await page.waitForFunction(() => globalThis.getComputedStyle(globalThis.document.body).backgroundColor === 'rgb(16, 13, 29)' && globalThis.getComputedStyle(globalThis.document.querySelector('.site-header')).backgroundColor === 'rgb(17, 13, 30)');
+      await page.waitForFunction(() =>
+        globalThis.getComputedStyle(globalThis.document.body).backgroundColor === 'rgb(24, 17, 36)' &&
+        globalThis.getComputedStyle(globalThis.document.querySelector('.site-header')).backgroundColor === 'rgb(33, 24, 50)');
       const styles = await page.evaluate(() => {
         const css = selector => globalThis.getComputedStyle(globalThis.document.querySelector(selector));
         return {
@@ -28,26 +31,24 @@ try {
           body: css('body').backgroundColor,
           page: css('.auth-page').backgroundImage,
           header: css('.site-header').backgroundColor,
-          panel: css('.auth-panel').backgroundImage,
+          panel: css('.auth-panel').backgroundColor,
           title: css('.auth-panel h1').color,
           input: css('.auth-input input').backgroundColor,
           submit: css('.auth-submit').backgroundImage,
-          story: css('.auth-showcase__story').backgroundImage,
           scroll: globalThis.document.documentElement.scrollWidth,
           width: globalThis.document.documentElement.clientWidth,
         };
       });
-      assert.equal(styles.body, 'rgb(16, 13, 29)', JSON.stringify(styles));
-      assert.equal(styles.header, 'rgb(17, 13, 30)');
+      assert.equal(styles.body, 'rgb(24, 17, 36)', JSON.stringify(styles));
+      assert.equal(styles.header, 'rgb(33, 24, 50)');
       assert.match(styles.page, /radial-gradient/);
-      assert.match(styles.panel, /linear-gradient/);
+      assert.equal(styles.panel, 'rgb(33, 24, 50)');
       assert.equal(styles.title, 'rgb(255, 247, 255)');
-      assert.equal(styles.input, 'rgba(255, 255, 255, 0.07)');
+      assert.equal(styles.input, 'rgb(49, 39, 66)');
       assert.match(styles.submit, /linear-gradient/);
-      assert.match(styles.story, /linear-gradient/);
       assert(styles.scroll <= styles.width + 1, JSON.stringify({ route, width, styles }));
       assert.equal(await page.locator('.auth-showcase').isVisible(), width > 990);
-      assert.equal(await page.locator('[data-auth-provider]').count(), route === 'login' ? 2 : 0);
+      assert.equal(await page.locator('[data-auth-provider]').count(), 2);
       if (route === 'login') {
         assert.equal(await page.locator('[data-auth-provider="zalo"] img').getAttribute('src'), '/assets/brand/zalo.svg');
         assert.equal(await page.locator('[data-auth-provider]:disabled').count(), 2);
@@ -70,13 +71,13 @@ try {
     await page.locator('.nav-actions [data-locale-select]').selectOption(locale === 'vi' ? 'en' : 'vi');
     assert.equal(await email.inputValue(), 'auth-dark@example.test');
     assert.equal(await page.locator('.auth-panel h1').evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(255, 247, 255)');
-    // The ordinary paper palette still serves browsing and recovery routes.
+    // Browsing keeps the paper palette; recovery controls use the dark panel.
     for (const route of ['/explore', '/recover', '/verify-email']) {
       await page.goto(fixture.base + route);
       await page.locator('main h1').waitFor();
       assert.equal(await page.locator('body').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(250, 248, 242)');
       if (await page.locator('.recovery-panel').count()) {
-        assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(255, 255, 255)');
+        assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(33, 24, 50)');
       }
     }
     assert.deepEqual(errors, []);
@@ -107,7 +108,7 @@ try {
   await page.waitForURL('**/studio');
   await context.close();
   fs.writeFileSync(path.join(output, 'measurements.json'), JSON.stringify(results, null, 2));
-  console.log(`PASS restored d36c664 Auth theme: ${results.length} VI/EN responsive screens, computed dark styles, toggle/focus, locale, paper routes, registration and sign-in.`);
+  console.log(`PASS Auth dark mode: ${results.length} VI/EN responsive screens, toggle/focus, locale, recovery panel and legacy registration/sign-in.`);
 } finally {
   await browser.close();
   await fixture.close();

@@ -50,7 +50,7 @@ export function createAuthViews({ state, buttonLink }) {
       <label for="auth-${name}" class="auth-field__label">${label} <span class="auth-required" aria-hidden="true">*</span></label>
       <div class="auth-input"><span class="auth-field-icon" aria-hidden="true">${icon("lock", 19)}</span>
         <input id="auth-${name}" name="${name}" type="password" autocomplete="${autocomplete}" minlength="${registering ? 8 : 1}" maxlength="128" required ${attr("placeholder", name === "confirmPassword" ? "auth.password.confirmPlaceholder" : "auth.password.placeholder")} ${registering && name === "password" ? 'aria-describedby="auth-password-rules"' : ""}/>
-        <button type="button" class="auth-toggle-password" data-action="toggle-password" aria-controls="auth-${name}" ${attr("aria-label", "auth.password.show")} aria-pressed="false">${icon("eye", 20)}</button>
+        <button type="button" class="auth-toggle-password" data-action="toggle-password" aria-controls="auth-${name}" ${attr("aria-label", name === 'confirmPassword' ? "auth.password.showConfirm" : "auth.password.show")} aria-pressed="false">${icon("eye", 20)}</button>
       </div>
     </div>`;
     const passwordRules = `<ul id="auth-password-rules" class="auth-password-rules">
@@ -96,16 +96,18 @@ export function createAuthViews({ state, buttonLink }) {
         : ""
       }
           <label class="auth-field"><span class="auth-field__label">${text("auth.fields.email")} <span class="auth-required" aria-hidden="true">*</span></span>
-            <span class="auth-input"><span class="auth-field-icon" aria-hidden="true">${icon("mail", 19)}</span><input name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" autocapitalize="none" spellcheck="false" required ${attr("placeholder", "auth.fields.emailPlaceholder")}/></span></label>
+            <span class="auth-input"><span class="auth-field-icon" aria-hidden="true">${icon("mail", 19)}</span><input name="email" type="email" autocomplete="${registering ? "email" : "username"}" inputmode="email" maxlength="254" autocapitalize="none" spellcheck="false" required ${attr("placeholder", "auth.fields.emailPlaceholder")}/></span></label>
           ${passwordField("password", text("auth.fields.password"), registering ? "new-password" : "current-password")}
           ${registering ? passwordRules + passwordField("confirmPassword", text("auth.fields.confirmPassword"), "new-password") : `<p class="auth-recovery-link"><a href="/recover" data-link>${text("auth.recovery.link")}</a></p>`}
           ${agreements}
-          <p class="auth-inline-error" role="alert"${registering && oauthConsent ? "" : " hidden"} id="auth-form-error" tabindex="-1">${registering && oauthConsent ? text("auth.providers.consentRequired") : ""}</p>
+          <p class="auth-inline-error"${registering && oauthConsent ? ' role="alert"' : " hidden"} id="auth-form-error" tabindex="-1">${registering && oauthConsent ? text("auth.providers.consentRequired") : ""}</p>
+          ${registering ? `<p class="auth-recovery-link" data-existing-account hidden><a href="/login" data-link>${text("shell.pages.login")}</a> · <a href="/recover" data-link>${text("auth.recovery.link")}</a></p>` : ''}
           <button class="btn btn--dark btn--wide auth-submit" type="submit">
             <span data-auth-submit-label>${text(registering ? "auth.register.submit" : "shell.pages.login")}</span>
             <span class="auth-submit__spinner" aria-hidden="true"></span>
           </button>
         </form>
+        <p class="visually-hidden" role="status" data-auth-progress></p>
         ${socialSection}
         ${registering ? `<p class="auth-switch">${text("auth.register.haveAccount")} <a href="/login" data-link>${text("shell.pages.login")}</a></p>` : `<p class="auth-switch auth-switch--signup">${text("auth.login.noAccount")} <a href="/register" data-link>${text("auth.register.switch")}</a></p>`}
         ${registering ? "" : `<p class="auth-policy-note">${text("auth.policies.prefix")} <a href="/policies/general" data-link>${text("auth.policies.general")}</a> ${text("auth.policies.conjunction")} <a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a>.</p>`}
@@ -113,30 +115,52 @@ export function createAuthViews({ state, buttonLink }) {
     </div></section>`;
   }
 
-  function recoveryPage({ verify = false, googleUnlinked = false } = {}) {
-    if (verify && state.user?.provider !== "email")
-      return `<section class="section"><div class="container"><h1>${text("auth.verify.title")}</h1><p>${text("auth.verify.signIn")}</p>${buttonLink("/login", text("shell.pages.login"))}</div></section>`;
-    const enabled = state.providers.recoveryEmail && (!verify || !state.user.emailVerified);
-    const code = `<label class="field"><span>${text("auth.recovery.code")}</span><input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required/></label>`;
-    const email = `<label class="field"><span>${text("auth.recovery.address")}</span><input name="email" type="email" maxlength="254" autocomplete="email" required/></label>`;
-    return `<section class="section"><div class="container"><div class="auth-panel recovery-panel">
-      <h1>${verify ? text("auth.verify.title") : text("auth.recovery.title")}</h1>
-      ${verify && state.user.emailVerified ? `<p>${text("auth.verify.done")}</p>` : ''}
+  function recoveryPage({ verify = false, pending, googleUnlinked = false } = {}) {
+    const canVerify = pending || state.user?.provider === "email";
+    const verified = Boolean(state.user?.emailVerified);
+    const showForms = !verify || (canVerify && !verified);
+    const canSend = pending?.canSend ?? state.providers.recoveryEmail;
+    const code = `<label class="field"><span>${text("auth.recovery.code")}</span><input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" aria-describedby="recovery-code-hint" required/></label>`;
+    const email = `<label class="field"><span>${text("auth.recovery.address")}</span><input name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required/></label>`;
+    const password = (name, key) => `<div class="auth-field"><label for="recovery-${name}">${text(key)}</label><div class="auth-input">
+      <input id="recovery-${name}" name="${name}" type="password" autocomplete="new-password" minlength="8" maxlength="128"${name === 'password' ? ' aria-describedby="recovery-password-hint"' : ''} required/>
+      <button type="button" class="auth-toggle-password" data-action="toggle-password" aria-controls="recovery-${name}" ${attr("aria-label", name === 'password' ? "auth.password.showNew" : "auth.password.showConfirm")} aria-pressed="false">${icon("eye", 20)}</button>
+    </div></div>`;
+    return `<section class="section"><div class="container"><div class="auth-panel recovery-panel" data-recovery-flow>
+      <h1 tabindex="-1">${verify ? text("auth.verify.title") : text("auth.recovery.title")}</h1>
+      ${verify && !canVerify ? `<p>${text("auth.verify.signIn")}</p>` : ''}
+      ${verify && verified ? `<p>${text("auth.verify.done")}</p>` : ''}
       ${googleUnlinked ? `<p role="alert">${text("auth.recovery.googleUnlinked")}</p>` : ''}
-      ${enabled ? `<form id="recovery-request-form" data-verify="${verify}" class="auth-form">
-        ${verify ? `<p>${text("auth.verify.destination")}</p>` : email}
-        <p class="auth-inline-error" role="alert" hidden></p>
-        <button class="btn btn--dark" type="submit">${text("auth.recovery.send")}</button>
-      </form><p id="recovery-notice" role="status"></p>
-      <form id="recovery-confirm-form" data-verify="${verify}" class="auth-form" hidden>
-        ${!verify ? '<input type="hidden" name="email"/>' : ''}${code}
-        ${verify ? '' : `<label class="field"><span>${text("auth.recovery.newPassword")}</span><input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required/></label><label class="field"><span>${text("auth.recovery.confirmPassword")}</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required/></label>`}
-        <p class="auth-inline-error" role="alert" hidden></p>
+      ${showForms ? `
+      ${!canSend ? `<p>${text("errors.recoveryDisabled")}</p>` : ''}
+      <form id="recovery-request-form" class="auth-form" method="post">
+        ${verify ? `<p>${pending ? text("auth.verify.emailHint", { email: pending.emailHint }) : text("auth.verify.destination")}</p>` : email}
+        <div class="recovery-actions">
+          <button class="btn btn--outline" type="submit"${canSend ? '' : ' hidden'} data-recovery-send>${text("auth.recovery.send")}</button>
+          ${!verify ? `<button class="btn btn--outline" type="button" data-recovery-use-code>${text("auth.recovery.useCode")}</button>
+            <button class="btn btn--outline" type="button" data-recovery-edit hidden>${text("auth.recovery.editEmail")}</button>` : ''}
+          <span data-recovery-countdown aria-hidden="true" hidden></span>
+        </div>
+        <p class="auth-inline-error" tabindex="-1" hidden></p>
+      </form>
+      <p id="recovery-notice" role="status"></p>
+      ${pending?.deliveryFailed ? `<p class="recovery-delivery">${text("auth.recovery.deliveryIssue")}</p>` : ''}
+      <form id="recovery-confirm-form" class="auth-form" method="post"${verify ? '' : ' hidden'}>
+        ${!verify ? '<input type="hidden" name="email" autocomplete="username"/>' : ''}
+        ${code}
+        <p id="recovery-code-hint">${text("auth.recovery.codeHint")}</p>
+        ${verify ? '' : `${password("password", "auth.recovery.newPassword")}<p id="recovery-password-hint">${text("auth.password.hint")}</p>
+          ${password("confirmPassword", "auth.recovery.confirmPassword")}`}
+        <p class="auth-inline-error" tabindex="-1" hidden></p>
         <button class="btn btn--dark" type="submit">${verify ? text("auth.verify.title") : text("auth.recovery.reset")}</button>
-      </form>` : (!verify || !state.user.emailVerified) ? `<p role="status">${text("errors.recoveryDisabled")}</p>` : ''}
+      </form>` : ''}
       ${!verify && state.providers.google ? `<p><a class="btn btn--outline" href="/api/auth/google?recover=1">${text("auth.recovery.useGoogle")}</a></p>` : ''}
-      ${verify ? `<p>${buttonLink("/studio", text("auth.recovery.studio"), "btn--outline")}</p>` : enabled ? `<p>${text("auth.recovery.help")}</p>` : ''}
-      <button type="button" class="btn btn--outline" data-action="support">${text("common.actions.support")}</button>
+      ${!verify ? `<p>${text("auth.recovery.help")}</p>` : ''}
+      <div class="recovery-actions">
+        ${verify && state.user ? buttonLink("/studio", text("auth.recovery.studio"), "btn--outline") : buttonLink("/login", text("shell.pages.login"), "btn--outline")}
+        ${verify && !verified ? buttonLink("/recover", text("auth.recovery.link"), "btn--outline") : ''}
+        <button type="button" class="btn btn--outline" data-action="support">${text("common.actions.support")}</button>
+      </div>
     </div></div></section>`;
   }
 

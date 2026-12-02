@@ -1,4 +1,4 @@
-import { message, setAttr, t } from '../core/i18n.js';
+import { message, t } from '../core/i18n.js';
 import { clearAuthReturn } from '../core/auth-return.js';
 import { icon } from '../ui/icons.js';
 import { scrollBehavior } from '../core/motion.js';
@@ -57,11 +57,6 @@ export function createShellActions({
       input.type = input.type === "password" ? "text" : "password";
       const showing = input.type === "text";
       element.innerHTML = icon(showing ? "eye-off" : "eye", 19);
-      setAttr(
-        element,
-        "aria-label",
-        message(showing ? "auth.password.hide" : "auth.password.show"),
-      );
       element.setAttribute("aria-pressed", String(showing));
       return;
     }],

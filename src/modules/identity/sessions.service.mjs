@@ -1,6 +1,7 @@
 import { signSession, verifySession } from '../../shared/security.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
+import { needsEmailVerification } from './pending-verification.mjs';
 
 // Identity sở hữu phiên; các service khác xác minh qua endpoint nội bộ.
 export class SessionStore {
@@ -10,6 +11,7 @@ export class SessionStore {
     this.secret = secret;
   }
   create(user) {
+    if (needsEmailVerification(user)) throw localizedError(403, 'errors.auth.verifySignIn');
     const token = signSession(user, this.secret);
     const claims = verifySession(token, this.secret);
     const active = this.repository.all().filter(row => row.exp > Date.now() / 1000);
@@ -22,7 +24,8 @@ export class SessionStore {
     if (!claims) return null;
     if (!this.repository.all().some(row => row.id === claims.jti && row.userId === claims.sub && row.exp > Date.now() / 1000)) return null;
     const user = this.users.get(claims.sub);
-    return user && (user.credentialVersion || 0) === (claims.cv || 0) ? { ...claims, role: user.role, name: user.name } : null;
+    return user && !needsEmailVerification(user) && (user.credentialVersion || 0) === (claims.cv || 0)
+      ? { ...claims, role: user.role, name: user.name } : null;
   }
   // JSON chỉ phục vụ một tiến trình: không await giữa kiểm tra phiên và mutate.
   mutateAuthenticated(token, update) {

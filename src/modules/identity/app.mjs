@@ -10,25 +10,35 @@ import { AuthLimits } from './auth-limits.mjs';
 import { provisionTestAccount } from './test-account.service.mjs';
 import { MySqlSessionStore, MySqlRoleService } from './mysql.repositories.mjs';
 import { RecoveryService, recoveryMailer } from './recovery.service.mjs';
+import { PasswordScreening } from './password-screening.mjs';
 
-export async function createApp(config = environment(), { sendRecoveryMail = recoveryMailer(config), recoveryNow, mysqlClient } = {}) {
+export async function createApp(config = environment(), {
+  sendRecoveryMail = recoveryMailer(config), recoveryNow, mysqlClient,
+  fetchPasswordRange = config.passwordBreachLookup ? globalThis.fetch : null,
+} = {}) {
   const { users: repo, sessions: sessionsRepo, client, mode } = createRepositories(mysqlClient);
   if (mode === 'mysql') await repo.all(); // Fail fast if MySQL/migrations are unavailable.
   const sessions = mode === 'mysql' ? new MySqlSessionStore(client, repo, config.jwtSecret)
     : new SessionStore(sessionsRepo, repo, config.jwtSecret);
-  const credentials = new CredentialsService(repo);
+  const metrics = { recoveryDeliveryFailed: 0, emailVerified: 0, passwordScreeningDegraded: 0 };
+  const credentials = new CredentialsService(repo, new PasswordScreening({ fetchRange: fetchPasswordRange, metrics }));
   await provisionTestAccount(credentials, config.testAccount);
   const roles = mode === 'mysql' ? new MySqlRoleService(repo) : new RoleService(repo);
   const authLimits = new AuthLimits();
   const service = new IdentityService({ users: repo, sessions, config });
-  const recovery = new RecoveryService({ users: repo, credentials, secret: config.internalKey, sendMail: sendRecoveryMail, now: recoveryNow });
+  const recovery = new RecoveryService({ users: repo, credentials, secret: config.internalKey, sendMail: sendRecoveryMail, now: recoveryNow, metrics });
   const router = new Router();
   registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery });
   const prune = () => Promise.resolve().then(() => roles.pruneHistory()).catch(() => {
     console.error('Identity role history cleanup failed.');
   });
-  const cleanup = setInterval(prune, 60 * 60_000);
+  function report() {
+    if (!Object.values(metrics).some(Boolean)) return;
+    console.info('Momevia auth email totals', JSON.stringify(metrics));
+    for (const key of Object.keys(metrics)) metrics[key] = 0;
+  }
+  const cleanup = setInterval(() => { report(); void prune(); }, 60 * 60_000);
   cleanup.unref();
   void prune();
-  return { router, sessions, service, close: async () => { clearInterval(cleanup); authLimits.close(); if (!mysqlClient) await client?.close(); } };
+  return { router, sessions, service, close: async () => { clearInterval(cleanup); report(); authLimits.close(); if (!mysqlClient) await client?.close(); } };
 }

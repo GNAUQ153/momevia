@@ -1,3 +1,11 @@
+## Unreleased — Xác minh email lần đầu và khôi phục tài khoản (2026-12-02)
+
+- Khi bật chính sách, tài khoản email đăng ký mới xác minh trước khi nhận phiên. Tài khoản cũ và OAuth giữ luồng đăng nhập hiện tại.
+- Mã xác minh và đặt lại mật khẩu có vòng đời riêng. Danh sách cục bộ và HIBP kiểm tra mật khẩu mới ở ba luồng. JSON và MySQL dùng các trường mở rộng hiện có.
+- Giao diện hỗ trợ tiếp tục xác minh, sửa địa chỉ khôi phục, dán OTP và nhận lỗi ở đúng trường nhập. Bổ sung focus bàn phím và chế độ tối cho các biểu mẫu xác thực.
+- CI chạy hành trình Auth có hộp thư giả trên Chromium và kiểm tra các thao tác ghi trên MySQL 8.4 tách biệt.
+- Chính sách xác minh mặc định tắt. Bật sau khi nhận thành công cả hai loại thư qua relay staging.
+
 ## Unreleased — Đồng bộ PR #42 với Card Studio trên main (2026-12-02)
 
 - Giữ Card Studio là trình thiết kế duy nhất và giữ việc gỡ kho mẫu, trình Canvas, trình phát quà cũ cùng các API/test tương ứng trên `main`.

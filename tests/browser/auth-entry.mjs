@@ -94,7 +94,7 @@ export async function runAuthEntryBrowser(base) {
     await registerSubmit.click();
     assert.equal(registerRequests, 0);
     assert.equal(await register.locator('input[name="name"]').getAttribute('aria-invalid'), 'true');
-    assert.equal(await register.getByRole('alert').isHidden(), true);
+    assert.equal(await register.locator('#auth-form-error').isHidden(), true);
     await register.locator('label[for="auth-terms"]').click();
     assert.equal(await terms.isChecked(), true);
     assert.equal(await registerSubmit.isEnabled(), true);
@@ -125,7 +125,7 @@ export async function runAuthEntryBrowser(base) {
     assert.match(await page.locator('.site-tools .floating-tool--support').getAttribute('aria-label'), /support/i);
     const mismatch = register.locator('#auth-error-confirmPassword');
     assert.match(await mismatch.innerText(), /match/i);
-    assert.equal(await register.getByRole('alert').isHidden(), true);
+    assert.equal(await register.locator('#auth-form-error').isHidden(), true);
     assert.equal(await register.locator('input[name="email"]').getAttribute('placeholder'), 'Enter your email address');
     assert.equal(await confirmation.getAttribute('placeholder'), 'Re-enter your password');
     assert.equal(await terms.isChecked(), true);
@@ -148,7 +148,7 @@ export async function runAuthEntryBrowser(base) {
       await route.fulfill({ status: 409, json: { messageKey: 'errors.auth.emailTaken' } });
     });
     await registerSubmit.click();
-    await register.getByRole('alert').waitFor();
+    await register.locator('#auth-form-error').waitFor();
     assert.equal(registerRequests, 1);
     assert.deepEqual(registrationBody.consent, { terms: true, privacy: true, version: registrationPolicyVersion });
     assert.equal(await registerSubmit.isEnabled(), true);
@@ -173,13 +173,14 @@ export async function runAuthEntryBrowser(base) {
     assert.match(await submit.innerText(), /Signing in/);
     await login.evaluate(form => form.requestSubmit());
     release();
-    await login.getByRole('alert').waitFor();
+    const loginError = login.locator('#auth-form-error');
+    await loginError.waitFor();
     assert.equal(requests, 1);
     assert.equal(await submit.isEnabled(), true);
     assert.equal(await login.getAttribute('aria-busy'), 'false');
-    assert.equal(await login.getByRole('alert').evaluate(node => node === node.ownerDocument.activeElement), true);
+    assert.equal(await loginError.evaluate(node => node === node.ownerDocument.activeElement), true);
     await login.locator('input[name="password"]').fill('Corrected123');
-    await login.getByRole('alert').waitFor({ state: 'hidden' });
+    await loginError.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
     await page.route('**/api/auth/providers', route => route.fulfill({ json: { google: true, zalo: false } }));
     const oauthDestination = 'https://accounts.google.com/o/oauth2/v2/auth?state=browser-fixture';
@@ -217,7 +218,7 @@ export async function runAuthEntryBrowser(base) {
     await notice.waitFor({ state: 'hidden' });
     assert.equal(oauthStarts.length, 0);
     await google.click();
-    await register.getByRole('alert').waitFor();
+    await register.locator('#auth-form-error').waitFor();
     assert.equal(new URL(page.url()).pathname, '/register');
     assert.equal(await google.isEnabled(), true);
     await Promise.all([page.waitForURL(oauthDestination), google.click()]);

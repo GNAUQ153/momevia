@@ -328,12 +328,17 @@
   display: grid;
   gap: 6px;
 }
-.privacy-password-form input[type="password"] {
+.privacy-password-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+}
+.privacy-password-input input {
   width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--border, #aaa);
+  border: 1px solid #8d7f98;
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -345,6 +350,8 @@
 }
 .privacy-password-confirm input {
   flex: 0 0 auto;
+  inline-size: 24px;
+  block-size: 24px;
   accent-color: var(--accent, #7451b2);
 }
 .privacy-password-form [data-password-error]:empty {
@@ -352,6 +359,7 @@
 }
 .privacy-password-form [data-password-error] {
   color: var(--danger, #a71930);
+  overflow-wrap: anywhere;
 }
 .privacy-password-form button {
   justify-self: start;

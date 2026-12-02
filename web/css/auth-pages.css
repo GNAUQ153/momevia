@@ -850,7 +850,7 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 
 .auth-consent {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: 24px minmax(0, 1fr);
   align-items: center;
   gap: 9px;
   min-height: 44px;
@@ -863,8 +863,8 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
   appearance: none;
   display: grid;
   place-items: center;
-  width: 19px;
-  height: 19px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   border: 1px solid var(--auth-border);
   border-radius: 4px;
@@ -985,6 +985,145 @@ html[data-festival="christmas"] .auth-showcase__halo {
   font-size: .875rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+body.is-auth .auth-panel.recovery-panel {
+  --auth-border: #8d7f98;
+  --auth-focus: #6941a5;
+  --auth-ink: #251931;
+  --auth-link: #60358b;
+  --recovery-input-surface: #fff;
+  background: var(--auth-paper, #fff);
+  color: var(--auth-ink);
+  gap: 1rem;
+  padding: clamp(1rem, 5vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+
+.recovery-panel :is(h1, p) {
+  margin: 0;
+}
+
+.recovery-panel h1 {
+  color: var(--auth-ink);
+}
+
+.recovery-panel [hidden] {
+  display: none;
+}
+
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.recovery-panel .btn,
+.privacy-password-form .btn {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.recovery-panel .field > span {
+  color: var(--auth-ink);
+  font-size: 1rem;
+}
+
+body.is-auth .auth-panel.recovery-panel :is(.field, .auth-input) input {
+  min-width: 0;
+  min-height: 44px;
+  border-color: var(--auth-border);
+  background: var(--recovery-input-surface);
+  color: var(--auth-ink);
+  font-size: 1rem;
+}
+
+.recovery-panel :is(input, button, a):focus-visible,
+.privacy-password-form :is(input, button):focus-visible {
+  outline: 2px solid #6941a5;
+  outline-offset: 2px;
+}
+
+body.is-auth .auth-panel.recovery-panel :is(.field, .auth-input) input:focus-visible {
+  border-color: var(--auth-focus);
+  outline-color: var(--auth-focus);
+}
+
+body.is-auth .auth-panel.recovery-panel .auth-toggle-password {
+  color: var(--auth-link);
+}
+
+.recovery-panel :is(input, button, a, [tabindex="-1"]),
+.privacy-password-form :is(input, button, [tabindex="-1"]) {
+  scroll-margin-block: 6rem 2rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:root body.is-auth-entry,
+  body.is-auth .auth-panel.recovery-panel,
+  .privacy-password-form {
+    color-scheme: dark;
+    --auth-page: #181124;
+    --auth-paper: #211832;
+    --auth-ink: #fff7ff;
+    --auth-muted: #dfd0ea;
+    --auth-link: #ebcaff;
+    --auth-border: #b7a8c4;
+    --auth-focus: #d8b5ff;
+    --auth-divider-line: #5f506e;
+  }
+
+  body.is-auth-entry .auth-page {
+    background: radial-gradient(ellipse at 78% 12%, #382247, transparent 55%), var(--auth-page);
+  }
+
+  html:root body.is-auth-entry {
+    background: var(--auth-page);
+  }
+
+  html:root body.is-auth-entry #site-header {
+    background: var(--auth-paper);
+  }
+
+  .is-auth-entry .auth-panel :is(.auth-input input, .auth-social, .auth-consent input),
+  .privacy-password-form .privacy-password-input input {
+    color: var(--auth-ink);
+    background: #312742;
+  }
+
+  body.is-auth .auth-panel.recovery-panel {
+    --recovery-input-surface: #312742;
+  }
+
+  :is(.recovery-panel, .privacy-password-form) .btn--outline {
+    border-color: #b7a8c4;
+    color: #fff7ff;
+    background: #312742;
+  }
+
+  :is(.is-auth-entry, .recovery-panel, .privacy-password-form) .auth-field-error,
+  .is-auth-entry .auth-required {
+    color: #ffb4c6;
+  }
+
+  :is(.recovery-panel, .privacy-password-form) :is(input, button, a):focus-visible {
+    outline-color: var(--auth-focus);
+  }
+
+  .privacy-password-form {
+    padding: .75rem;
+    color: var(--auth-ink);
+    background: var(--auth-paper);
+    border-radius: .75rem;
+  }
+
+  .privacy-password-form [data-password-error] {
+    color: #ffb4c6;
+  }
 }
 
 .auth-consent .auth-field-error {

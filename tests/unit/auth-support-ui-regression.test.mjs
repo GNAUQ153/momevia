@@ -39,7 +39,9 @@ test("Register có hai lựa chọn OAuth, liên kết đăng nhập và ô đ�
 test("Khôi phục và xác minh báo rõ khi kênh email tắt", () => {
   for (const html of [makeViews().recoveryPage(), makeViews({provider: "email", emailVerified: false}).recoveryPage({verify: true})]) {
     assert.match(html, /Email khôi phục đang tạm tắt/);
-    assert.doesNotMatch(html, /id="recovery-request-form"|Mã reset cũng dùng được/);
+    assert.match(html, /hidden data-recovery-send/);
+    assert.match(html, /id="recovery-confirm-form"/);
+    assert.match(html, /autocomplete="one-time-code"/);
     assert.match(html, /data-action="support"/);
   }
   const verified = makeViews({provider: "email", emailVerified: true}).recoveryPage({verify: true});

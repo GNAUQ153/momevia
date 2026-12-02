@@ -47,7 +47,7 @@ function paintError(control, key, error) {
     setText(node, message(error));
     node.hidden = false;
   } else {
-    control.removeAttribute('aria-invalid');
+    if (!control.dataset.authApiInvalid) control.removeAttribute('aria-invalid');
     if (node) node.hidden = true;
   }
   if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
@@ -109,6 +109,7 @@ function sync(form) {
 export function setRegistrationPending(form, pending) {
   form.setAttribute('aria-busy', String(pending));
   setText(form.querySelector('[data-auth-submit-label]'), message(pending ? 'auth.register.pending' : 'auth.register.submit'));
+  setText(form.parentElement.querySelector('[data-auth-progress]'), pending ? message('auth.register.pending') : '');
   sync(form);
 }
 

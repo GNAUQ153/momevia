@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { JSDOM } from 'jsdom';
 import { JsonRepository } from '../../src/shared/storage.mjs';
 import { CredentialsService } from '../../src/modules/identity/credentials.service.mjs';
 import { SessionStore } from '../../src/modules/identity/sessions.service.mjs';
@@ -94,23 +95,43 @@ test('route chỉ dùng session, yêu cầu xác nhận rõ ràng, xóa cookie v
   assert.match(res['set-cookie'], /Max-Age=0/i); assert.equal(res.headers['cache-control'], 'no-store');
 });
 
-test('form chỉ xuất hiện cho tài khoản email và controller không lưu mật khẩu', () => {
+test('form chỉ xuất hiện cho tài khoản email, liên kết lỗi và xóa mật khẩu sau thành công', async () => {
   assert.match(privacyPage({ provider: 'email' }), /data-password-change/);
   assert.doesNotMatch(privacyPage({ provider: 'google' }), /data-password-change/);
   assert.doesNotMatch(privacyPage({ provider: 'zalo' }), /data-password-change/);
-  const inputs = Object.fromEntries(['currentPassword', 'password', 'confirmPassword', 'confirmLogout'].map(name => [name, { value: '', checked: false, setAttribute() {}, focus() {} }]));
-  const submit = { disabled: false }, error = { textContent: '' };
-  const form = { elements: inputs, querySelector: () => submit, querySelectorAll: () => Object.values(inputs), reset() { Object.values(inputs).forEach(i => { i.value = ''; i.checked = false; }); }, setAttribute() {}, removeAttribute() {} };
-  const host = { innerHTML: '', querySelector(sel) { return sel === '[data-password-form]' ? form : error; }, contains: () => true, addEventListener(name, fn) { this.fire = () => fn({ target: form, preventDefault() {} }); }, replaceChildren() { this.innerHTML = ''; } };
+  const { window } = new JSDOM('<div id="host"></div>');
+  const host = window.document.getElementById('host');
   let sent;
-  const controller = mountPasswordChange(host, { api: { async post(url, body) { sent = { url, body: { ...body } }; return { ok: true }; } } });
+  const controller = mountPasswordChange(host, { api: { async post(url, body) {
+    if (body.password === 'Password123!') throw Object.assign(new Error('Blocked'), { status: 400, messageKey: 'errors.auth.passwordBlocked' });
+    sent = { url, body: { ...body } };
+    return { ok: true };
+  } } });
+  const form = host.querySelector('form');
+  const inputs = form.elements;
+  const submit = async () => {
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(resolve => setImmediate(resolve));
+  };
   assert.match(host.innerHTML, /autocomplete="current-password"/);
   assert.match(host.innerHTML, /<form[^>]+method="post"/);
-  return (async () => {
-    await host.fire(); assert.equal(sent, undefined); assert(error.textContent);
-    inputs.currentPassword.value = old; inputs.password.value = inputs.confirmPassword.value = password; inputs.confirmLogout.checked = true;
-    await host.fire(); assert.equal(sent.url, '/auth/password/change'); assert.deepEqual(sent.body, payload);
-    assert.equal(inputs.password.value, ''); assert.match(host.innerHTML, /href="\/login"/);
-    controller.dispose(); assert.equal(host.innerHTML, '');
-  })();
+  await submit();
+  assert.equal(sent, undefined);
+  assert.equal(inputs.currentPassword.getAttribute('aria-invalid'), 'true');
+  inputs.currentPassword.value = old;
+  inputs.password.value = inputs.confirmPassword.value = 'Password123!';
+  inputs.confirmLogout.checked = true;
+  await submit();
+  assert.equal(inputs.password.getAttribute('aria-invalid'), 'true');
+  assert.match(inputs.password.getAttribute('aria-describedby'), /password-change-hint.*api-error/);
+  assert.equal(inputs.currentPassword.value, old);
+  inputs.password.value = inputs.confirmPassword.value = password;
+  await submit();
+  assert.equal(sent.url, '/auth/password/change');
+  assert.deepEqual(sent.body, payload);
+  assert.equal(inputs.password.value, '');
+  assert.match(host.innerHTML, /href="\/login"/);
+  controller.dispose();
+  assert.equal(host.innerHTML, '');
+  window.close();
 });

@@ -9,7 +9,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = path.join(root, 'tests/unit');
 // Critical suites are required explicitly, so an omitted untracked module cannot silently reduce the gate.
 const required = [
-  'auth-gateway-security', 'auth-integration-security', 'auth-password-policy', 'auth-provider-labels',
+  'auth-gateway-security', 'auth-integration-security', 'auth-password-policy', 'auth-password-screening',
+  'auth-pending-verification', 'auth-provider-labels',
   'credentials', 'identity-recovery-unverified', 'registration-consent', 'oauth-consent', 'policy-archive',
   'consent-history', 'privacy-center', 'privacy-requests', 'recovery-guards',
   'recovery-security', 'password-change', 'sessions', 'session-security', 'session-inventory',

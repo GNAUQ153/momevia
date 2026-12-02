@@ -2400,7 +2400,7 @@
   "shell.nav.about": "Về chúng tôi",
   "shell.nav.account": "Tài khoản",
   "shell.nav.closeMenu": "Đóng menu",
-  "shell.nav.explore": "Bộ thiết kế",
+  "shell.nav.explore": "Khám phá mẫu",
   "shell.nav.forCreators": "Cho nhà sáng tạo",
   "shell.nav.home": "Trang chủ",
   "shell.nav.homeLabel": "Momevia - Trang chủ",
@@ -6166,7 +6166,7 @@
   "cardStudio.option.shapeKind.divider": "Đường hoa văn",
   "cardStudio.option.shapeKind.rect": "Khung",
   "cardStudio.option.shapeKind.ellipse": "Elip",
-  "designSets.kicker": "Bộ thiết kế",
+  "designSets.kicker": "Khám phá mẫu",
   "designSets.title": "Chọn một bộ phong thư để bắt đầu",
   "designSets.lead": "Mỗi bộ gồm phong thư, lớp lót, dấu niêm, thiệp chính, sticker và hiệu ứng mở thư. Bạn chỉnh mọi chi tiết trong Studio.",
   "designSets.use": "Dùng bộ này",
@@ -6373,9 +6373,23 @@
   "cardStudio.tf.configureRsvp": "Cài đặt phản hồi",
   "cardStudio.tf.videoUnavailable": "Tải video hiện chỉ có trong bản chạy cục bộ đã bật video.",
   "cardStudio.tf.enableReply": "Cho phép khách gửi lời đáp",
-  "designSets.filters.style": "Phong cách & dịp",
   "designSets.results": {
     "other": "{count} bộ thiết kế phù hợp"
   },
-  "designSets.empty": "Chưa có bộ thiết kế phù hợp với bộ lọc này."
+  "designSets.empty": "Chưa có bộ thiết kế phù hợp với bộ lọc này.",
+  "studio.space.nav.title": "Mục của bạn",
+  "studio.space.nav.all": "Mọi thứ ở một nơi",
+  "studio.space.nav.drafts": "Thiệp đang soạn dở",
+  "studio.space.nav.gifts": "Link và lời hồi đáp",
+  "studio.space.nav.orders": "Đã thanh toán",
+  "floatingCta.createHint": "Gửi bằng một đường link",
+  "floatingCta.exploreHint": "Phong thư đẹp theo dịp",
+  "shell.nav.exploreMenu.all": "Tất cả",
+  "shell.nav.exploreMenu.allHint": "Mọi bộ phong thư",
+  "shell.nav.exploreMenu.greeting": "Thiệp chúc",
+  "shell.nav.exploreMenu.greetingHint": "Lời chúc, cảm ơn, sinh nhật",
+  "shell.nav.exploreMenu.invitation": "Thiệp mời",
+  "shell.nav.exploreMenu.invitationHint": "Hẹn ngày, xác nhận tham dự",
+  "shell.nav.exploreMenu.occasion": "Thiệp theo dịp",
+  "shell.nav.exploreMenu.occasionHint": "Sinh nhật, tốt nghiệp, gặp gỡ"
 }

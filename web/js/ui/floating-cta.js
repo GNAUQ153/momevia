@@ -45,9 +45,15 @@ export function mountFloatingCta() {
   panel.className = 'floating-cta';
   panel.dataset.floatingCta = '';
   panel.hidden = true;
+  // Hai nút xếp dọc: icon, tiêu đề, dòng mô tả ngắn và mũi tên. Giữ cấu trúc nav > a cho hiệu ứng bay từ hero.
+  const action = (name, url, symbol) => `<a class="floating-cta__${name}" href="${url}" data-link data-floating-action="${name}" referrerpolicy="no-referrer">
+      <span class="floating-cta__icon" aria-hidden="true">${icon(symbol, 20)}</span>
+      <span class="floating-cta__text"><strong>${text(`floatingCta.${name}`)}</strong><small>${text(`floatingCta.${name}Hint`)}</small></span>
+      <span class="floating-cta__go" aria-hidden="true">${icon('arrow', 16)}</span>
+    </a>`;
   panel.innerHTML = `<nav ${attr('aria-label', 'floatingCta.label')}>
-    <a class="floating-cta__create" href="${FLOATING_CREATE_URL}" data-link data-floating-action="create" referrerpolicy="no-referrer">${icon('pencil', 18)}<span>${text('floatingCta.create')}</span></a>
-    <a class="floating-cta__explore" href="${FLOATING_EXPLORE_URL}" data-link data-floating-action="explore" referrerpolicy="no-referrer">${icon('layers', 18)}<span>${text('floatingCta.explore')}</span></a>
+    ${action('create', FLOATING_CREATE_URL, 'pencil')}
+    ${action('explore', FLOATING_EXPLORE_URL, 'layers')}
   </nav>`;
   document.body.append(panel);
   const main = document.getElementById('main');
@@ -155,9 +161,10 @@ export function mountFloatingCta() {
     document.body.classList.toggle('has-floating-cta', eligible);
     if (dirty) { content = main ? [...main.querySelectorAll(contentSelector)] : []; dirty = false; }
     // Chỉ đo DOM khi cần kiểm tra va chạm.
-    const toolsDisabled = toolsRouteHidden || disabled || editing;
-    const needsBoxes = (eligible && !(home || pricing || catalog || detail)) ||
-      (tools && !authEntry && !toolsDisabled);
+    // Hỗ trợ và Lên đầu trang luôn có mặt (trừ Studio và màn mở thiệp); chỉ nhường khi có hộp thoại
+    // hoặc bàn phím ảo đang mở, không còn tự ẩn khi chạm footer hay đè lên nội dung.
+    const toolsDisabled = toolsRouteHidden || dialogOpen || editing;
+    const needsBoxes = eligible && !(home || pricing || catalog || detail);
 
     const boxes = needsBoxes ? content.flatMap(element => {
       const box = element.getBoundingClientRect();
@@ -182,9 +189,7 @@ export function mountFloatingCta() {
       // Trang xác thực dành chỗ cho nút hỗ trợ. Hộp thoại xử lý focus và trạng thái inert.
       tools.hidden = false;
     } else if (tools) {
-      tools.hidden = toolsDisabled;
-      const box = tools.getBoundingClientRect();
-      hide(tools, tools.hidden || boxes.some(contentBox => overlapsContent(box, contentBox)));
+      hide(tools, toolsDisabled);
     }
   };
   const schedule = () => {
@@ -242,7 +247,7 @@ export function mountFloatingCta() {
       if (exploreAction) exploreAction.hidden = catalog || detail;
       routeHidden = isTaskRoute(pathname);
       authEntry = /^\/(?:login|register)\/?$/.test(pathname);
-      toolsRouteHidden = isEditingRoute(pathname) || /^\/(?:recover|verify-email|creator|g)(?:\/|$)/.test(pathname);
+      toolsRouteHidden = isEditingRoute(pathname) || /^\/g(?:\/|$)/.test(pathname);
       dirty = true;
       syncVisibility();
       if (main) schedule();

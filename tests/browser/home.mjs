@@ -67,7 +67,18 @@ export async function runHomeBrowser(base) {
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, otherLanguage);
             await selector.selectOption(language);
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
-            assert.deepEqual(await page.locator('#site-header .nav-links a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/explore', '/about']);
+            assert.deepEqual(await page.locator('#site-header .nav-links > a, #site-header .nav-explore__trigger').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/explore', '/about']);
+            // Rê chuột vào "Khám phá mẫu" mở danh mục; rời chuột khỏi menu thì đóng.
+            const exploreMenu = page.locator('#nav-explore-menu');
+            await page.locator('.nav-explore__trigger').hover();
+            await exploreMenu.waitFor();
+            assert.deepEqual(await exploreMenu.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+              ['/explore', '/explore?type=greeting', '/explore?type=invitation', '/explore?style=birthday,graduation,meetup']);
+            await exploreMenu.locator('a').nth(1).hover();
+            assert.equal(await exploreMenu.isVisible(), true, 'Di chuột xuống menu không làm menu đóng');
+            await page.mouse.move(10, 600);
+            await exploreMenu.waitFor({ state: 'hidden' });
+            assert.equal(await page.locator('.nav-explore__trigger').getAttribute('aria-expanded'), 'false');
           }
           if (width !== 390 && width !== 1440) continue;
           // Hai lựa chọn giữ loại thiệp khi chuyển đến trang thiết kế trống.

@@ -93,19 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Khi bật chính sách, tài khoản email đăng ký mới xác minh trước khi nhận phiên. Tài khoản cũ và OAuth giữ luồng đăng nhập hiện tại.
-- Mã xác minh và đặt lại mật khẩu có vòng đời riêng. Danh sách cục bộ và HIBP kiểm tra mật khẩu mới ở ba luồng. JSON và MySQL dùng các trường mở rộng hiện có.
-- Giao diện hỗ trợ tiếp tục xác minh, sửa địa chỉ khôi phục, dán OTP và nhận lỗi ở đúng trường nhập. Bổ sung focus bàn phím và chế độ tối cho các biểu mẫu xác thực.
-- CI chạy hành trình Auth có hộp thư giả trên Chromium và kiểm tra các thao tác ghi trên MySQL 8.4 tách biệt.
+- Giữ thanh chỉnh sửa ổn định khi trạng thái lưu thay đổi và đưa thông tin bản nháp vào mô tả trạng thái.
+- Hỗ trợ phím tắt nhân bản, di chuyển, xóa, sao chép, cắt và dán thành phần trên thiệp chính.
 
 **Các commit gần nhất trên `main`:**
 
+- `f945be4` — Merge pull request #44 from GNAUQ153/feat/studio-selected-design-set (2026-12-02)
 - `dc2d151` — Merge pull request #43 from GNAUQ153:feat/auth-email-verification-recovery-a11y (2026-12-02)
 - `3b9624d` — Merge branch 'main' into fix/mvp-trial-analytics-local-e2e (2026-12-02)
 - `5da5534` — feat(auth): nút Google/Zalo ở trang đăng ký báo rõ khi chưa đồng ý thay vì bị khoá (2026-12-02)
 - `912c43c` — Merge pull request #42 from GNAUQ153:wip/pr40-safe-review-20261130 (2026-12-02)
 - `06344d3` — chore: xác thực tên miền Zalo; đóng gói Hostinger từ thư mục sạch (2026-12-02)
-- `133fa29` — test: bỏ qua kiểm tra file chỉ có trong repo khi chạy trong gói phát hành (2026-12-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

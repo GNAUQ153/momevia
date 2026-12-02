@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, applyCardTemplate, cardStudioAssetIds, createCardDesign }
   from '../../web/js/shared/card-studio/index.js';
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
+import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 
@@ -38,7 +39,7 @@ test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc l�
   // Bản sắc riêng: không hai mẫu nào trùng màu phong thư/lót/dấu niêm hay hiệu ứng mở.
   for (const key of ['envelope.color', 'liner.color', 'seal.color', 'openEffect.kind', 'background.kind']) {
     const values = CARD_TEMPLATES.map(template => key.split('.').reduce((value, part) => value[part], template));
-    assert.equal(new Set(values).size, values.length, key);
+    assert.equal(new Set(values).size, CARD_TEMPLATES.length, key);
   }
 });
 
@@ -213,4 +214,46 @@ test('Server tạo bản nháp Card Studio, lưu thay đổi, không cho đổi 
   foreign.cardStudio.card.elements.find(element => element.type === 'image').props.assetId = assetId;
   await assert.rejects(designs.save(owner, design.id, { expectedRevision: saved.revision, mutationId: randomUUID(), title: 'x', document: foreign }),
     error => error.code === 'ASSET_NOT_READY');
+});
+
+
+test('Additional pages and enclosures validate and retain all referenced media in the published snapshot', () => {
+  const design = createCardDesign({ mode: 'invitation', copy });
+  const photo = randomUUID(), poster = randomUUID(), video = randomUUID();
+  const page = { id: 'details', title: 'Details', card: { ...design.card, elements: [
+    { id: 'album', type: 'utility', x: 60, y: 60, width: 450, height: 200, rotation: 0, props: { kind: 'album', photoAssetIds: [photo] } },
+  ] } };
+  design.pages = [page, { id: 'main', title: '' }];
+  design.items.card.pageId = page.id;
+  design.items.video = { kind: 'video', assetId: video, posterId: poster, x: 8, y: -5 };
+  const document = documentWith(design);
+  document.schemaVersion = document.registryVersion = 3;
+  document.assets = [{ assetId: photo, kind: 'image' }, { assetId: poster, kind: 'image' }, { assetId: video, kind: 'video' }];
+  const output = publicDocument(document);
+  assert.deepEqual(output.cardStudio.pages, design.pages);
+  assert.deepEqual(output.cardStudio.items, design.items);
+  assert.deepEqual(new Set(assetIds(output)), new Set([photo, poster, video]));
+  for (const mutate of [
+    bad => { bad.cardStudio.items.card.pageId = 'deleted'; },
+    bad => { bad.cardStudio.items.video.assetId = photo; },
+    bad => { bad.cardStudio.pages[0].card.elements.unshift(bad.cardStudio.card.elements[0]); },
+    bad => { bad.cardStudio.items.video.x = 36; },
+  ]) {
+    const bad = structuredClone(document);
+    mutate(bad);
+    assert.throws(() => validateDocument(bad));
+  }
+});
+
+test('Card Studio RSVP reuses the named-recipient policy and closes at the Vietnam event time', () => {
+  const design = createCardDesign({ mode: 'invitation', copy });
+  design.event = { date: '2030-03-12', time: '18:30', rsvp: true };
+  const gift = { recipientMode: 'self', documentSnapshot: documentWith(design) };
+  assert(supportsRsvp(gift));
+  const receipt = { rsvp: { status: 'attending', updatedAt: '2030-03-12T11:00:00Z' } };
+  assert(rsvpView(gift, receipt, true, Date.parse('2030-03-12T11:29:59Z')).canRespond);
+  assert.equal(rsvpView(gift, receipt, true, Date.parse('2030-03-12T11:30:00Z')).canRespond, false);
+  assert.equal(rsvpView({ ...gift, recipientMode: 'manual' }, receipt, true), undefined);
+  design.event.date = '2030-02-30';
+  assert.equal(supportsRsvp(gift), false);
 });

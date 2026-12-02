@@ -1,0 +1,111 @@
+import { html, svg } from './paint.js';
+import { paperSurpriseArt } from './paper-surprises.js';
+
+const EFFECTS = {
+  snow: { palette: ['#f5fbff', '#d3e7ff', '#ffffff', '#becce8'], amount: 30, size: [4, 16], time: [12, 23], drift: 11, spin: 85, light: '#e8f5ff' },
+  petals: { palette: ['#eea4b1', '#ffd2d9', '#fff0eb', '#ce6a81'], amount: 26, size: [7, 17], time: [10, 19], drift: 19, spin: 210 },
+  stars: { palette: ['#ffe5a6', '#f5cb77', '#fff1c7', '#e4c8ff'], amount: 23, size: [5, 16], time: [10, 19], drift: 12, spin: 140, light: '#ffe1a0' },
+  sparkles: { palette: ['#fff2c5', '#fff9ec', '#e5d8ff', '#ffcde8'], amount: 25, size: [6, 21], time: [9, 16], drift: 14, spin: 40, light: '#fff0ce' },
+  hearts: { palette: ['#e9769f', '#ff9eb9', '#ffc8d9', '#ffe4ef'], amount: 20, size: [6, 16], time: [11, 20], drift: 13, spin: 85, rising: true },
+  fireflies: { palette: ['#e4ee91', '#f8e694', '#fffcbd', '#c9e898'], amount: 26, size: [8, 21], time: [12, 23], drift: 21, spin: 20, rising: true, light: '#e4ea8f' },
+  'gold-dust': { palette: ['#b97832', '#f3c471', '#ffe5a0', '#fff3ce'], amount: 34, size: [3, 10], time: [10, 19], drift: 23, spin: 95, light: '#ebc273' },
+  bubbles: { palette: ['#b9e9f2', '#ffe3ff', '#dedaff', '#fff7e5'], amount: 20, size: [8, 24], time: [13, 23], drift: 16, spin: 40, rising: true },
+  leaves: { palette: ['#b86342', '#e4a24f', '#f0bb65', '#a46058'], amount: 24, size: [8, 19], time: [10, 19], drift: 23, spin: 240 },
+  confetti: { palette: ['#ed9eaf', '#eac871', '#9fcabc', '#baa6e5', '#9ac9ef'], amount: 26, size: [5, 12], time: [8, 15], drift: 18, spin: 310 },
+};
+
+function particleArt(kind) {
+  const path = (d, attrs) => svg('path', { d, ...attrs });
+  const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  const glint = 'M12 1Q13 10 23 12Q13 13 12 23Q11 14 1 12Q11 11 12 1Z';
+  const art = {
+    none: () => [svg('circle', { cx: 12, cy: 12, r: 8, ...stroke }), path('M6 18 18 6', stroke)],
+    snow: () => [0, 60, 120].map(angle => path('M12 2v20M9 4.5 12 7l3-2.5M9 19.5l3-2.5 3 2.5', { ...stroke, transform: `rotate(${angle} 12 12)` })),
+    petals: () => [path('M20 2C11 2 4 4 4 12c0 5 3 8 7 9C17 19 23 12 20 2Z'),
+      path('M10 20q6-6 7-13', { ...stroke, stroke: '#ffffff', opacity: .50 })],
+    stars: () => [path('m12 1 3.3 6.7 7.4 1.1-5.3 5.2 1.3 7.4-6.7-3.5-6.7 3.5 1.3-7.4-5.3-5.2 7.4-1.1Z'),
+      path('m7 10 3.7-.6 1.4-3.7', { ...stroke, stroke: '#ffffff', opacity: .60 })],
+    sparkles: () => [path(glint), svg('circle', { cx: 12, cy: 12, r: 1.75, fill: '#fffdfa' })],
+    hearts: () => [path('M12 21 4 13C-3 6 7 1 12 7c5-6 15-1 8 6Z')],
+    fireflies: () => [svg('circle', { cx: 12, cy: 12, r: 11, opacity: .12 }), svg('circle', { cx: 12, cy: 12, r: 8, opacity: .17 }),
+      svg('circle', { cx: 12, cy: 12, r: 5, opacity: .32 }), svg('circle', { cx: 12, cy: 12, r: 2.4, fill: '#fffbd5' })],
+    'gold-dust': () => [path(glint), svg('circle', { cx: 12, cy: 12, r: 4, fill: '#fff4ce' })],
+    bubbles: () => [svg('circle', { cx: 12, cy: 12, r: 9, fill: 'currentColor', opacity: .17 }),
+      svg('circle', { cx: 12, cy: 12, r: 9, ...stroke }), path('M5.8 11q.8-3.9 4.1-5', { ...stroke, stroke: '#fffafa' })],
+    leaves: () => [path('M21 2C12 4 4 3 3 12c-.2 3 2 6 5 7 8 1 13-7 13-17Z'),
+      path('M4 22c3-7 7-11 12-15M9 14l-2-4m5 2 5-1', { ...stroke, stroke: '#fff0cf', opacity: .48 })],
+    confetti: () => [path('m3 6 16-3 2 13-15 5Z'), path('m5 7 12-2', { ...stroke, stroke: '#ffffff', opacity: .55 })],
+  };
+  return svg('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, ...(art[kind]?.() ?? paperSurpriseArt(kind, '#98734c') ?? art.none()));
+}
+
+export function effectIcon(kind) {
+  const icon = html('span', 'cs-choice__effect', particleArt(kind));
+  icon.style.color = EFFECTS[kind]?.palette[0] ?? '#786e7e';
+  return icon;
+}
+
+const sample = ([low, high]) => low + Math.random() * (high - low);
+
+function fallingParticle(kind, profile, index, count, intensity) {
+  const depth = index % 4;
+  const duration = sample(profile.time) * (depth === 0 ? 1.2 : 1);
+  const shift = sample([-profile.drift, profile.drift]);
+  const node = html('span', 'cs-ambient__particle', particleArt(kind));
+  const travel = profile.rising ? ['108cqh', '-9cqh'] : ['-9cqh', '108cqh'];
+  const width = sample(profile.size) * (depth === 0 ? .65 : depth === 3 ? 1.15 : .88);
+  node.style.color = profile.palette[index % profile.palette.length];
+  node.style.left = `${(index + Math.random()) / count * 100}%`;
+  node.style.width = `${width}px`;
+  node.style.animationDuration = `${duration}s`;
+  node.style.animationDelay = `-${sample([0, duration])}s`;
+  for (const [key, value] of Object.entries({
+    '--particle-start': travel[0],
+    '--particle-end': travel[1],
+    '--particle-slide': `${shift}cqw`,
+    '--particle-sway': `${sample([-3.5, 3.5])}cqw`,
+    '--particle-turn': `${sample([-profile.spin, profile.spin])}deg`,
+    '--particle-alpha': String(sample(depth === 3 ? [.56, .86] : [.30, .65]) * (.86 + intensity * .07)),
+  })) node.style.setProperty(key, value);
+  return node;
+}
+
+export class CardAmbience {
+  #selection = '';
+  element = html('div', 'cs-ambient');
+  button;
+
+  constructor(label, signal) {
+    this.element.setAttribute('aria-hidden', 'true');
+    this.button = html('button', 'cs-ambient-toggle', svg('svg', {
+      viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true',
+    }, svg('path', { d: 'M9 2q1 5.9 7 7-6 1.1-7 7-1-5.9-7-7 6-1.1 7-7Zm9 10q.55 3.45 4 4-3.45.55-4 4-.55-3.45-4-4 3.45-.55 4-4Z', fill: 'currentColor' })));
+    this.button.type = 'button';
+    this.button.hidden = true;
+    this.button.setAttribute('aria-label', label);
+    this.button.title = label;
+    this.button.setAttribute('aria-pressed', 'true');
+    this.button.addEventListener('click', () => {
+      const paused = this.element.classList.toggle('is-paused');
+      this.button.setAttribute('aria-pressed', String(!paused));
+    }, { signal });
+  }
+
+  render({ kind, intensity }) {
+    const profile = EFFECTS[kind];
+    const selection = profile ? `${kind}:${intensity}` : '';
+    if (this.#selection === selection) return;
+    this.#selection = selection;
+    this.element.dataset.effect = profile ? kind : '';
+    this.element.style.setProperty('--ambient-light', profile?.light ?? 'transparent');
+    this.button.hidden = !profile;
+    const count = profile ? Math.round(profile.amount * (.51 + intensity * .20)) : 0;
+    this.element.replaceChildren(...Array.from({ length: count }, (_, index) => fallingParticle(kind, profile, index, count, intensity)));
+  }
+
+  reset() {
+    this.render({ kind: 'none' });
+    this.element.classList.remove('is-paused');
+    this.button.setAttribute('aria-pressed', 'true');
+  }
+}

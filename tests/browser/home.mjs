@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { selectLocaleFromOtherTab } from './site-locale.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { CARD_TEMPLATE_IDS } from '../../web/js/shared/card-studio/index.js';
 
 // Trang chủ sau khi gỡ kho mẫu: Hero là phong thư Card Studio, mục nổi bật là các bộ thiết kế.
 const screens = [[1614, 1040], [1440, 900], [1024, 768], [820, 1180], [768, 1024], [390, 844], [320, 740]];
-const SET_COUNT = 3;
+const SET_COUNT = CARD_TEMPLATE_IDS.length;
 
 export async function runHomeBrowser(base) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });

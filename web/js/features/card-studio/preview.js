@@ -5,6 +5,13 @@ import { CardExperience } from './render/experience.js';
 
 function sampleDocument(templateId) {
   const design = createCardDesign({ templateId, copy: key => t(key) });
+  if (templateId === 'christmas-classic') {
+    Object.assign(design.items, {
+      sticker: { kind: 'sticker', stickerId: 'pine' },
+      record: { kind: 'record', trackId: 'music-wintery' },
+      photo: { kind: 'photo', assetId: 'sample-memory' },
+    });
+  }
   return {
     cardStudio: design,
     bindings: {
@@ -17,7 +24,8 @@ function sampleDocument(templateId) {
 
 function sampleExperience(host, templateId, signal) {
   const experience = new CardExperience(host, {
-    assetUrl: () => '', labels: playerLabels(), signal, text: cardText, initials: cardInitials,
+    assetUrl: id => id === 'sample-memory' ? '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png' : '',
+    labels: playerLabels(), signal, text: cardText, initials: cardInitials,
     recipient: current => current.bindings.recipientName.value,
   });
   experience.render(sampleDocument(templateId));

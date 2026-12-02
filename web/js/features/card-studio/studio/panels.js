@@ -1,17 +1,14 @@
 import { t } from '../../../core/i18n.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
+import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate, createCardDesign,
   elementId, stickerById } from '../../../shared/card-studio/index.js';
+import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
+import { vinylLabelColor } from '../render/inserts.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
-import { ControlSet, button, choices, section, slider, swatches, textInput, toggle } from './controls.js';
+import { ControlSet, button, choices, field, section, slider, swatches, textInput, toggle } from './controls.js';
 import { icon } from './icons.js';
-
-// 11 nhóm công cụ của thanh bên trái (bộ thiết kế chọn ở trang Khám phá, không đổi trong Studio); nhóm 'card' và sticker dán lên thiệp chỉnh trên thiệp phóng lớn.
-export const TABS = Object.freeze(['envelope', 'liner', 'card', 'sound', 'photos', 'video', 'stickers', 'background', 'effects', 'event', 'reply']);
-// Các nhóm thuộc giai đoạn sau: bảng chỉ giới thiệu, không có nút giả.
-export const UPCOMING = Object.freeze(['video', 'reply']);
 
 const PALETTE = Object.freeze(['#fbf5ea', '#efe2cc', '#f6e3d6', '#f4d6d0', '#e9b0bc', '#c8243f', '#9e1b32', '#f6d56b', '#c9a45c',
   '#cbc3f3', '#7c6cf2', '#2d3bbf', '#1f2a44', '#6f8f5b', '#2f6f52', '#ffffff', '#2b2230']);
@@ -37,6 +34,13 @@ function envelopePanel(api, set) {
   const seal = (key, label) => value => api.update(design => { design.seal[key] = value; }, label, { merge: `seal.${key}` });
   const label = t('cardStudio.history.envelope');
   const template = cardTemplate(api.design().templateId);
+  const customMark = control => set.add({
+    node: control.node,
+    update(design) {
+      control.node.hidden = design.seal.kind === 'wax';
+      control.update(design);
+    },
+  });
   return [
     section(t('cardStudio.envelope.look'),
       set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value)]),
@@ -53,8 +57,8 @@ function envelopePanel(api, set) {
       set.add(choices({ label: t('cardStudio.seal.kind'), options: option('seal', CARD_CHOICES.sealKind), read: design => design.seal.kind, write: seal('kind', label) })),
       set.add(swatches({ label: t('cardStudio.seal.color'), colors: palette(template?.seal.color, '#b3263c', '#3a3f73'), custom: t('cardStudio.color.custom'),
         read: design => design.seal.color, write: seal('color', label) })),
-      set.add(choices({ label: t('cardStudio.seal.mark'), options: option('mark', CARD_CHOICES.sealMark), read: design => design.seal.mark, write: seal('mark', label) })),
-      set.add(textInput({ label: t('cardStudio.seal.text'), max: 3, placeholder: t('cardStudio.seal.textHint'),
+      customMark(choices({ label: t('cardStudio.seal.mark'), options: option('mark', CARD_CHOICES.sealMark), read: design => design.seal.mark, write: seal('mark', label) })),
+      customMark(textInput({ label: t('cardStudio.seal.text'), max: 3, placeholder: t('cardStudio.seal.textHint'),
         read: design => design.seal.text, write: value => api.update(design => { design.seal.text = value.slice(0, 3); }, label, { merge: 'seal.text' }) }))),
     section(t('cardStudio.envelope.stickers'),
       html('p', 'cs-panel__note', t('cardStudio.envelope.stickersHint')),
@@ -93,7 +97,7 @@ function printPhotoControl(api, model, target) {
   });
   const list = html('ol', 'cs-print-photos');
   let current;
-  return { node: section(t('cardStudio.print.title'), pick, input, list), update(design) {
+  return { node: section(t(model.props.kind === 'album' ? 'cardStudio.tf.utility.album' : 'cardStudio.print.title'), pick, input, list), update(design) {
     const elements = target === 'card' ? design.card.elements : design.envelope.stickers;
     const ids = elements.find(item => item.id === model.id)?.props.photoAssetIds ?? [];
     if (current === ids.join(',')) return;
@@ -223,14 +227,88 @@ function bindingInput(key, api, multiline = key === 'message') {
   return control;
 }
 
+function folded(label, ...children) {
+  return html('details', 'cs-settings-fold', html('summary', '', label), ...children);
+}
+
+function menu(label, options, onChange) {
+  const select = html('select', 'cs-select', ...options.map(([value, name]) => {
+    const node = html('option', '', name);
+    node.value = value;
+    return node;
+  }));
+  select.addEventListener('change', () => onChange(select.value, select));
+  select.setAttribute('aria-label', label);
+  return { select, node: field(label, select) };
+}
+
+function pageTools(api, set) {
+  const list = menu(t('cardStudio.tf.pages'), [], api.selectPage);
+  const title = textInput({ label: t('cardStudio.tf.pageTitle'), max: 80,
+    read: design => cardPages(design).find(page => page.id === api.pageId())?.title ?? '',
+    write: value => api.renamePage(api.pageId(), value) });
+  const template = menu(t('cardStudio.tf.pageDesign'), CARD_TEMPLATES.map(item => [item.id, t('cardStudio.template.' + item.id + '.name')]), () => {});
+  template.select.value = api.design().templateId;
+  const up = iconButton('up', t('cardStudio.tf.earlier'), () => api.changePageOrder(api.pageId(), -1));
+  const down = iconButton('down', t('cardStudio.tf.later'), () => api.changePageOrder(api.pageId(), 1));
+  const duplicate = iconButton('copy', t('cardStudio.tf.duplicate'), () => api.duplicatePage(api.pageId()));
+  const remove = iconButton('trash', t('cardStudio.tf.delete'), () => api.removePage(api.pageId()));
+  const addTemplate = button(t('cardStudio.tf.addTemplate'), () => api.addPage('template', template.select.value));
+  const addBlank = button(t('cardStudio.tf.addBlank'), () => api.addPage('blank'));
+  let signature;
+  return set.add({ node: section(null, list.node, title.node, html('div', 'cs-button-row', up, down, duplicate, remove),
+    folded(t('cardStudio.tf.addPage'), template.node, html('div', 'cs-button-row', addTemplate, addBlank))), update(design) {
+    const pages = cardPages(design);
+    const value = JSON.stringify(pages.map(({ id, title }) => [id, title]));
+    if (value !== signature) {
+      signature = value;
+      list.select.replaceChildren(...pages.map(({ id, title }, index) => {
+        const node = html('option', '', title || t('cardStudio.tf.pageNumber', { number: index + 1 }));
+        node.value = id;
+        return node;
+      }));
+    }
+    list.select.value = api.pageId();
+    title.update(design);
+    const index = pages.findIndex(page => page.id === api.pageId());
+    up.disabled = index <= 0;
+    down.disabled = index >= pages.length - 1;
+    remove.disabled = pages.length < 2;
+    duplicate.disabled = addTemplate.disabled = addBlank.disabled = pages.length >= CARD_LIMITS.pages;
+  } });
+}
+
+function cardItemPanel(api, set) {
+  const pages = menu(t('cardStudio.tf.pages'), [], pageId => api.patchItem('card', { pageId }));
+  let signature;
+  return [section(t('cardStudio.card.item'),
+    set.add(toggle({ label: t('cardStudio.card.enabled'), read: design => design.items.card.enabled,
+      write: enabled => api.patchItem('card', { enabled }) })),
+    set.add({ node: pages.node, update(design) {
+      const choices = cardPages(design).map(({ id, title }, index) => [id, title || t('cardStudio.tf.pageNumber', { number: index + 1 })]);
+      const next = JSON.stringify(choices);
+      if (next !== signature) {
+        signature = next;
+        pages.select.replaceChildren(...choices.map(([id, name]) => {
+          const node = html('option', '', name);
+          node.value = id;
+          return node;
+        }));
+      }
+      pages.select.value = design.items.card.pageId ?? choices[0][0];
+    } }),
+    ...['intro', 'title'].map(key => set.add(textInput({ label: t('cardStudio.packet.' + key), max: key === 'intro' ? 400 : 100,
+      multiline: key === 'intro', read: design => design.items.card[key] ?? '',
+      write: value => api.patchItem('card', { [key]: value }, { merge: 'cover.' + key }) }))) )];
+}
+
 function cardPanel(api, set) {
-  const label = t('cardStudio.history.card');
-  const write = key => value => api.update(design => { design.card[key] = value; }, label, { merge: `card.${key}` });
+  const write = key => value => api.updatePaper(key, value);
   const template = cardTemplate(api.design().templateId);
   const layers = html('ul', 'cs-layer-list');
   set.add({ node: layers, update(design) {
     layers.replaceChildren(...[...design.card.elements].reverse().map(model => {
-      const name = html('button', 'cs-layer__name', layerName(model, api));
+      const name = html('button', 'cs-layer__name', layerName(model));
       name.type = 'button';
       name.addEventListener('click', () => api.select(model.id));
       const row = html('li', 'cs-layer', name,
@@ -242,23 +320,24 @@ function cardPanel(api, set) {
     }));
   } });
   const add = (kind) => () => api.addElement(kind);
+  const layersFold = folded(t('cardStudio.card.layers'), layers);
+  layersFold.open = Boolean(api.state.layersOpen);
+  layersFold.addEventListener('toggle', () => { api.state.layersOpen = layersFold.open; });
+  const addUtility = menu(t('cardStudio.tf.utility'), [['', t('cardStudio.tf.choose')], ...CARD_CHOICES.utility.map(kind =>
+    [kind, t('cardStudio.tf.utility.' + kind)])], (kind, select) => { if (kind) api.addElement(kind); select.value = ''; });
   return [
-    section(t('cardStudio.sendNotice.details'),
+    pageTools(api, set),
+    folded(t('cardStudio.sendNotice.details'),
       ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api)))),
-    section(t('cardStudio.card.item'),
-      set.add(toggle({ label: t('cardStudio.card.enabled'), read: design => design.items.card.enabled,
-        write: value => api.update(design => { design.items.card.enabled = value; }, label) })),
-      ...['intro', 'title'].map(key => set.add(textInput({ label: t(`cardStudio.packet.${key}`), max: key === 'intro' ? 400 : 100,
-        multiline: key === 'intro', read: design => design.items.card[key] ?? '',
-        write: value => api.update(design => { design.items.card[key] = value; }, label, { merge: `cover.${key}` }) })))),
-    section(t('cardStudio.card.add'),
+    folded(t('cardStudio.card.add'),
       html('div', 'cs-button-row',
+        button(t('cardStudio.tf.heading'), add('heading'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addText'), add('text'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addPhoto'), add('image'), { icon: icon('photos', 16) }),
         button(t('cardStudio.card.addShape'), add('shape'), { icon: icon('plus', 16) }),
-        button(t('cardStudio.card.addSticker'), () => api.showTab('stickers'), { icon: icon('stickers', 16) }))),
-    section(t('cardStudio.card.layers'), html('p', 'cs-panel__note', t('cardStudio.card.layersHint')), layers),
-    section(t('cardStudio.card.paper'),
+        button(t('cardStudio.card.addSticker'), () => api.showTab('card-stickers'), { icon: icon('stickers', 16) })), addUtility.node),
+    layersFold,
+    folded(t('cardStudio.card.paper'),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
       set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
@@ -272,12 +351,13 @@ function cardPanel(api, set) {
   ];
 }
 
-function layerName(model, api) {
+function layerName(model) {
   if (model.type === 'text') {
     if (model.props.binding && model.props.binding !== 'none') return t(`cardStudio.binding.${model.props.binding}`);
     return model.props.text.trim().slice(0, 32) || t('cardStudio.element.text');
   }
   if (model.type === 'sticker') return t(`cardStudio.sticker.${model.props.sticker}`);
+  if (model.type === 'utility') return t('cardStudio.tf.utility.' + model.props.kind);
   return t(`cardStudio.element.${model.type}`);
 }
 
@@ -330,6 +410,16 @@ export function elementPanel(model, api) {
       set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) }))));
     if (stickerById(model.props.sticker)?.motion) nodes.push(set.add(loopControl(api, model, 'card')));
     if (model.props.sticker === 'instant-print') nodes.push(set.add(printPhotoControl(api, model, 'card')));
+  } else if (model.type === 'utility') {
+    const kind = model.props.kind;
+    const date = ['calendar', 'dateTime', 'countdown'].includes(kind);
+    nodes.push(section(t('cardStudio.tf.utility.' + kind),
+      set.add(textInput({ label: t(kind === 'map' ? 'cardStudio.event.place' : 'cardStudio.text.content'), max: 1000,
+        multiline: kind === 'schedule', read: design => read(design, 'text') ?? '', write: prop('text') })),
+      date ? set.add(textInput({ label: t('cardStudio.tf.utility.dateTime'), type: 'datetime-local',
+        read: design => read(design, 'dateTime') ?? '', write: prop('dateTime') })) : null,
+      kind === 'album' ? set.add(printPhotoControl(api, model, 'card')) : null,
+      kind === 'rsvp' ? button(t('cardStudio.tf.configureRsvp'), () => api.showTab('reply')) : null));
   } else {
     nodes.push(section(t('cardStudio.shape.title'),
       set.add(choices({ label: t('cardStudio.shape.kind'), options: option('shapeKind', CARD_CHOICES.shape), read: design => read(design, 'shape'), write: prop('shape', false) })),
@@ -338,7 +428,7 @@ export function elementPanel(model, api) {
       set.add(slider({ label: t('cardStudio.shape.width'), min: 0, max: 20, step: .5, read: design => read(design, 'strokeWidth') ?? 2, write: prop('strokeWidth') }))));
   }
   const at = design => design.card.elements.find(item => item.id === model.id);
-  nodes.push(section(t('cardStudio.element.arrange'),
+  nodes.push(folded(t('cardStudio.element.arrange'),
     set.add(slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180, read: design => at(design)?.rotation ?? 0,
       write: value => api.updateElement(model.id, item => { item.rotation = value; }, 'rotation'), format: value => `${Math.round(value)}°` })),
     html('div', 'cs-button-row',
@@ -347,7 +437,7 @@ export function elementPanel(model, api) {
       button(t('cardStudio.element.duplicate'), () => api.duplicate(model.id), { icon: icon('copy', 16) }),
       button(t('cardStudio.element.delete'), () => api.removeElement(model.id), { icon: icon('trash', 16), className: 'is-danger' })),
     set.add(toggle({ label: t('cardStudio.element.lock'), read: design => at(design)?.locked, write: value => api.updateElement(model.id, item => { item.locked = value; }, 'lock', false) }))));
-  return { nodes, set, title: layerName(model, api) };
+  return { nodes, set, title: layerName(model) };
 }
 
 function attachControl(api, set, key, accept, label, current) {
@@ -380,7 +470,12 @@ function soundPanel(api, set) {
       read: design => design.items.record?.trackId,
       write: trackId => api.setItem('record', { kind: 'record', trackId }) })),
     attachControl(api, set, 'record', 'audio/*,.mp3,.wav,.m4a,.ogg', 'cardStudio.packet.uploadAudio',
-      item => item?.trackId ? t(soundtrackById(item.trackId).titleKey) : t(item ? 'cardStudio.packet.voiceReady' : 'cardStudio.packet.noAudio')))];
+      item => item?.trackId ? t(soundtrackById(item.trackId).titleKey) : t(item ? 'cardStudio.packet.voiceReady' : 'cardStudio.packet.noAudio')),
+    itemSetting(set, 'record', swatches({ label: t('cardStudio.tf.recordColor'), colors: palette(vinylLabelColor(api.design())), custom: t('cardStudio.color.custom'),
+      read: vinylLabelColor, write: color => api.patchItem('record', { color }) })),
+    itemSetting(set, 'record', textInput({ label: t('cardStudio.tf.recordMessage'), max: 400, multiline: true,
+      read: design => design.items.record?.message ?? '',
+      write: message => api.patchItem('record', { message }, { merge: 'record.message' }) })))];
 }
 
 function photoPanel(api, set) {
@@ -391,33 +486,84 @@ function photoPanel(api, set) {
   return [section(t('cardStudio.packet.photo'), html('p', 'cs-panel__lead', t('cardStudio.packet.photoHelp')),
     attachControl(api, set, 'photo', 'image/png,image/jpeg,image/webp', 'cardStudio.photo.upload',
       item => t(item ? 'cardStudio.packet.photoReady' : 'cardStudio.packet.noPhoto')),
-    set.add({ node: caption.node, update(design) {
-      caption.node.hidden = !design.items.photo;
-      caption.update(design);
-    } }))];
+    itemSetting(set, 'photo', caption),
+    itemSetting(set, 'photo', choices({ label: t('cardStudio.photo.frame'), options: option('frame', CARD_CHOICES.frame),
+      read: design => design.items.photo?.frame ?? 'polaroid', write: frame => api.patchItem('photo', { frame }) })))];
 }
 
-function stickersPanel(api, set) {
+function stickerLibrary(api, set, target) {
   const filters = ['all', 'animated', ...STICKER_THEMES];
   const grid = html('div', 'cs-sticker-grid');
   const themeChoice = choices({ label: t('cardStudio.sticker.theme'), options: filters.map(value => [value, t(`cardStudio.theme.${value}`)]),
     read: () => api.state.stickerTheme, write: value => { api.state.stickerTheme = value; api.refreshPanel(); } });
-  const targetChoice = choices({ label: t('cardStudio.sticker.target'), options: [['card', t('cardStudio.sticker.toCard')], ['envelope', t('cardStudio.sticker.toEnvelope')]],
-    read: () => api.state.stickerTarget, write: value => { api.state.stickerTarget = value; api.refreshPanel(); api.syncView(); } });
   const theme = api.state.stickerTheme;
   for (const sticker of STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme))) {
     const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', t(`cardStudio.sticker.${sticker.id}`)));
     node.type = 'button';
     node.title = t(`cardStudio.sticker.${sticker.id}`);
-    node.addEventListener('click', () => api.addSticker(sticker.id, api.state.stickerTarget));
+    node.addEventListener('click', () => api.addSticker(sticker.id, target));
     grid.append(node);
   }
-  const inserts = [['none', t('cardStudio.packet.noSticker')], ...['pine', 'snowflake', 'gift', 'bow'].map(id => [id, t(`cardStudio.sticker.${id}`), renderSticker(id)])];
+  return [section(null, set.add(themeChoice), grid),
+    target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
+}
+
+function stickersPanel(api, set) {
+  const inserts = [['none', t('cardStudio.packet.noSticker')], ...STICKERS.map(({ id }) => [id, t('cardStudio.sticker.' + id)])];
+  const select = menu(t('cardStudio.packet.sticker'), inserts, id => api.setItem('sticker', id === 'none' ? null : { kind: 'sticker', stickerId: id }));
   return [section(t('cardStudio.packet.sticker'),
-    set.add(choices({ label: t('cardStudio.packet.sticker'), options: inserts, columns: 3, read: design => design.items.sticker?.stickerId ?? 'none',
-      write: id => api.setItem('sticker', id === 'none' ? null : { kind: 'sticker', stickerId: id }) }))),
-    section(null, html('p', 'cs-panel__lead', t('cardStudio.sticker.lead')), set.add(targetChoice), set.add(themeChoice), grid),
-    api.state.stickerTarget === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
+    set.add({ node: select.node, update: design => { select.select.value = design.items.sticker?.stickerId ?? 'none'; } }),
+    itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
+      write: animate => api.patchItem('sticker', { animate }) })))];
+}
+
+function itemSetting(set, kind, control) {
+  return set.add({ node: control.node, update(design) {
+    control.node.hidden = !design.items[kind];
+    control.update(design);
+  } });
+}
+
+function videoPanel(api, set) {
+  if (!api.canUploadVideo) return [section(null, html('p', 'cs-panel__lead', t('cardStudio.tf.videoUnavailable')),
+    api.design().items.video ? button(t('cardStudio.packet.remove'), () => { api.setItem('video', null); api.refreshPanel(); }) : null)];
+  const input = html('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.hidden = true;
+  input.addEventListener('change', () => {
+    const [file] = input.files;
+    input.value = '';
+    if (file) void api.attachPoster(file);
+  });
+  const poster = html('img', 'cs-poster-thumb');
+  poster.alt = '';
+  const cover = button(t('cardStudio.tf.poster'), () => input.click(), { icon: icon('upload', 16) });
+  return [section(null, attachControl(api, set, 'video', 'video/webm,.webm', 'cardStudio.tf.uploadVideo',
+    item => t(item ? 'cardStudio.tf.videoReady' : 'cardStudio.tf.videoEmpty')),
+  set.add({ node: html('div', 'cs-section', cover, input, poster), update(design) {
+    cover.hidden = !design.items.video;
+    const id = design.items.video?.posterId;
+    poster.hidden = !id;
+    if (id) poster.src = api.assetUrl(id);
+    else poster.removeAttribute('src');
+  } }))];
+}
+
+function itemsPanel(api, set) {
+  const labels = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers' };
+  const list = html('ul', 'cs-layer-list');
+  let signature;
+  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.tf.itemsHint')),
+    set.add({ node: list, update(design) {
+      const present = Object.keys(labels).filter(key => key === 'card' ? design.items.card.enabled : design.items[key]);
+      const next = present.join(',');
+      if (signature === next) return;
+      signature = next;
+      list.replaceChildren(...present.map(key => html('li', 'cs-layer',
+        button(t('cardStudio.tf.section.' + labels[key]), () => api.showTab(labels[key])),
+        iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem(key, null)))));
+    } }))];
 }
 
 function backgroundPanel(api, set) {
@@ -437,7 +583,8 @@ function effectsPanel(api, set) {
   const write = key => value => api.update(design => { design.openEffect[key] = value; }, label, { merge: `effect.${key}` });
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.effects.lead')),
-    set.add(choices({ label: t('cardStudio.effects.kind'), columns: 3, options: option('effect', CARD_CHOICES.openEffect), read: design => design.openEffect.kind, write: write('kind') })),
+    set.add(choices({ label: t('cardStudio.effects.kind'), columns: 3, options: option('effect', CARD_CHOICES.openEffect).map(([kind, name]) => [kind, name, effectIcon(kind)]),
+      read: design => design.openEffect.kind, write: write('kind') })),
     set.add(slider({ label: t('cardStudio.effects.intensity'), min: 1, max: 3, read: design => design.openEffect.intensity, write: write('intensity'),
       format: value => t(`cardStudio.effects.level.${value}`) })),
     set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('sound') })),
@@ -455,19 +602,30 @@ function eventPanel(api, set) {
     input('schedule', { max: 1000, multiline: true }), input('notes', { max: 1000, multiline: true }))];
 }
 
-function upcomingPanel(tab) {
-  return [section(null,
-    html('p', 'cs-panel__lead', t(`cardStudio.upcoming.${tab}`)),
-    html('p', 'cs-panel__note', t('cardStudio.upcoming.note')))];
+function replyPanel(api, set) {
+  const update = (key, value) => api.update(design => { design.event = { ...design.event, [key]: value }; },
+    t('cardStudio.history.event'), { merge: 'event.' + key });
+  return [section(null, set.add(toggle({ label: t('cardStudio.tf.enableReply'), read: design => design.event?.reply,
+    write: value => update('reply', value) }))),
+  section(t('cardStudio.tf.utility.rsvp'), html('p', 'cs-panel__lead', t('cardStudio.tf.rsvpHint')),
+    set.add(toggle({ label: t('cardStudio.tf.enableRsvp'), read: cardRsvpEnabled, write: value => update('rsvp', value) })),
+    set.add(toggle({ label: t('cardStudio.tf.confirmRecipient'), read: () => api.document().personalization?.mode === 'self',
+      write: api.setSelfRecipient })),
+    ...[['date', 'date'], ['time', 'time']].map(([key, type]) => set.add(textInput({
+      label: t('cardStudio.event.' + key), type, read: design => design.event?.[key] ?? '', write: value => update(key, value),
+    }))))];
 }
 
-const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel, stickers: stickersPanel,
-  background: backgroundPanel, effects: effectsPanel, event: eventPanel, sound: soundPanel, photos: photoPanel });
+const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel,
+  'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
+  'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
+  items: itemsPanel, 'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel,
+  background: backgroundPanel, effects: effectsPanel, event: eventPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */
 export function buildPanel(tab, api) {
   const set = new ControlSet();
-  const nodes = (UPCOMING.includes(tab) ? upcomingPanel(tab) : BUILDERS[tab](api, set)).filter(Boolean);
+  const nodes = BUILDERS[tab](api, set).filter(Boolean);
   return { nodes, set };
 }
 
@@ -475,8 +633,9 @@ export function buildPanel(tab, api) {
 export function newElement(kind, design) {
   const id = elementId();
   const ink = design.card.borderColor;
-  if (kind === 'text') return { id, type: 'text', x: 100, y: 380, width: 400, height: 80, rotation: 0,
-    props: { text: t('cardStudio.text.sample'), font: 'serif', size: 32, color: ink, align: 'center', lineHeight: 1.25 } };
+  if (CARD_CHOICES.utility.includes(kind)) return { id, type: 'utility', x: 80, y: 325, width: 440, height: kind === 'calendar' ? 230 : 190, rotation: 0, props: { kind } };
+  if (kind === 'text' || kind === 'heading') return { id, type: 'text', x: 100, y: 380, width: 400, height: 80, rotation: 0,
+    props: { text: t('cardStudio.text.sample'), font: kind === 'heading' ? 'display' : 'serif', size: kind === 'heading' ? 48 : 32, color: ink, align: 'center', lineHeight: 1.25 } };
   if (kind === 'image') return { id, type: 'image', x: 170, y: 290, width: 260, height: 260, rotation: 0,
     props: { assetId: null, frame: 'rect', frameColor: '#ffffff', focusX: .5, focusY: .5, zoom: 1, radius: 8 } };
   return { id, type: 'shape', x: 220, y: 412, width: 160, height: 16, rotation: 0, props: { shape: 'divider', stroke: ink, strokeWidth: 2 } };

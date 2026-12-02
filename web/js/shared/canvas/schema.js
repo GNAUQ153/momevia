@@ -264,7 +264,7 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   // Card Studio kiểm tra cả tài sản ảnh và âm thanh đã khai báo.
   if (own(document, 'cardStudio')) {
     if (own(document, 'envelopeStudio')) fail('cardStudio', 'Không dùng đồng thời hai trình thiết kế phong thư.', 'INVALID_EDITOR');
-    try { validateCardStudio(document.cardStudio, { assetIds: imageAssets, audioIds: audioAssets }); }
+    try { validateCardStudio(document.cardStudio, { assetIds: imageAssets, audioIds: audioAssets, videoIds: videoAssets }); }
     catch (error) { if (error instanceof CardStudioError) fail(error.path, error.message, 'CARD_STUDIO'); throw error; }
   }
   array(document.scenes, 'scenes', LIMITS.scenes); array(document.elements, 'elements', LIMITS.elements);

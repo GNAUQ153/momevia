@@ -10,6 +10,6 @@ const stickerIds = new Set(STICKER_IDS);
 const templateIds = new Set(CARD_TEMPLATE_IDS);
 
 /** Kiểm tra cardStudio với thư viện sticker/mẫu hiện hành và danh sách ảnh và âm thanh đã khai báo của document. */
-export function validateCardStudio(value, { assetIds = new Set(), audioIds = new Set(), path } = {}) {
-  return validateCardDesign(value, { stickerIds, templateIds, assetIds, audioIds, path });
+export function validateCardStudio(value, { assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), path } = {}) {
+  return validateCardDesign(value, { stickerIds, templateIds, assetIds, audioIds, videoIds, path });
 }

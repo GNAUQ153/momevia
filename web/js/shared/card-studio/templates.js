@@ -72,6 +72,25 @@ export const CARD_TEMPLATES = Object.freeze([
         text(70, 764, 460, 40, { text: '', font: 'sans', size: 16, color: '#1f2a44', align: 'center', weight: 600, letterSpacing: 4, uppercase: true, binding: 'senderName' }),
       ] },
   },
+  {
+    id: 'christmas-classic', mode: 'greeting', themes: ['christmas', 'vintage'],
+    envelope: { shape: 'pointed', color: '#790e20', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#9b2639', stickers: [] },
+    liner: { color: '#f5eedb', pattern: 'gingham', patternColor: '#47755e' },
+    seal: { kind: 'wax', color: '#9c2031', mark: 'star', text: '' },
+    openEffect: { kind: 'snow', intensity: 1, sound: true },
+    background: { kind: 'argyle', color: '#214737', accent: '#64917a' },
+    card: { paper: '#f8efda', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#43715a', border: 'double', borderColor: '#708463',
+      elements: copy => [
+        text(60, 92, 480, 84, { text: copy('kicker'), font: 'italic', size: 60, color: '#90192b', align: 'center' }),
+        text(40, 176, 520, 84, { text: copy('headline'), font: 'display', size: 66, color: '#90192b', align: 'center', uppercase: true }),
+        shape(226, 291, 148, 10, { shape: 'line', stroke: '#aa8441', strokeWidth: 2 }),
+        text(64, 326, 472, 100, { text: '', font: 'serif', size: 40, color: '#214737', align: 'center', binding: 'recipientName' }),
+        image(205, 424, 190, 148, 'rect', '#fcf5e7'),
+        sticker(382, 470, 72, 'ornament', 12),
+        text(72, 588, 456, 121, { text: '', font: 'serif', size: 23, color: '#483930', align: 'center', lineHeight: 1.45, binding: 'message' }),
+        text(72, 720, 456, 55, { text: '', font: 'italic', size: 34, color: '#90192b', align: 'center', binding: 'senderName' }),
+      ] },
+  },
 ]);
 
 export const CARD_TEMPLATE_IDS = Object.freeze(CARD_TEMPLATES.map(template => template.id));

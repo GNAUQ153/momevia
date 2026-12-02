@@ -435,7 +435,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       };
       const trackOpen = event => {
         if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host]')) trackRecipientOpen(event, giftEndpoint, query);
+        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host], [data-card-reply]')) trackRecipientOpen(event, giftEndpoint, query);
       };
       main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
       main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
@@ -448,12 +448,18 @@ async function render({ transition = false, resetScroll = false } = {}) {
       document.body.classList.add("is-playing-gift");
       const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
       const card = Boolean(gift.documentSnapshot?.cardStudio);
-      main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${card && gift.rsvp ? '<div data-rsvp-host></div>' : ''}</div></section>`;
+      const replyEnabled = card && gift.documentSnapshot.cardStudio.event?.reply && gift.replyPermissions?.canSend;
+      main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${card && gift.rsvp ? '<div data-rsvp-host></div>' : ''}${replyEnabled ? '<div data-card-reply></div>' : ''}</div></section>`;
       const host = document.getElementById("canvas-public-player");
       // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
       const player = card
         ? mountCardPlayer(host, {
           document: gift.documentSnapshot, mode: "public",
+          onRsvp: gift.rsvp ? () => {
+            const form = main.querySelector('[data-rsvp-host]');
+            form?.scrollIntoView({ block: 'center' });
+            form?.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
+          } : undefined,
           assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
         })
         : mountRetiredPlayer(host);
@@ -462,9 +468,16 @@ async function render({ transition = false, resetScroll = false } = {}) {
         const { mountRsvp } = await import('../features/gifts/rsvp.js');
         if (generation !== renderGeneration || lifetime.signal.aborted) return;
         mountRsvp(main.querySelector('[data-rsvp-host]'), gift.rsvp, {
-          recipientName: gift.recipientName, eventAt: gift.invitation?.eventAt,
+          recipientName: gift.recipientName, eventAt: gift.rsvpEventAt ?? gift.invitation?.eventAt,
           submit: async status => (await api.post(`${giftEndpoint}/rsvp${query}`, { status }, { signal: lifetime.signal })).rsvp,
           signal: lifetime.signal, onClosed: closed,
+        });
+      }
+      if (replyEnabled) {
+        const { mountCardReply } = await import('../features/gifts/card-reply.js');
+        if (generation !== renderGeneration || lifetime.signal.aborted) return;
+        mountCardReply(main.querySelector('[data-card-reply]'), { gift, signal: lifetime.signal, closed,
+          send: payload => api.post(giftEndpoint + '/replies' + query, payload, { signal: lifetime.signal }),
         });
       }
       if (gift.recipientMode === 'self') gateTools.addChangeRecipient(main, id, () => void render());

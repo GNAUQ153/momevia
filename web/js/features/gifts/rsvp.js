@@ -7,7 +7,7 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt }) 
   const cutoff = Date.parse(eventAt);
   const closed = () => !state.canRespond || Date.now() >= cutoff;
   host.innerHTML = `<section class="rsvp-panel" aria-labelledby="rsvp-heading">
-    <h2 id="rsvp-heading">${text('rsvp.title')}</h2>
+    <h2 id="rsvp-heading" tabindex="-1">${text('rsvp.title')}</h2>
     <p>${text('rsvp.hint')}</p>
     <p data-rsvp-current role="status"></p>
     <form data-rsvp-form>

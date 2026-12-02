@@ -5,9 +5,11 @@ import {canvasError,uuid} from './errors.mjs';
 
 export const LOCAL_VIDEO_LIMITS=Object.freeze({bytes:128*1024*1024,seconds:120,width:1920,height:1080});
 export const localVideoEnabled=(env=process.env)=>env.LOCAL_VIDEO_QA_ENABLED==='true'&&env.NODE_ENV!=='production'&&(env.DESIGNS_STORAGE||'json')==='json'&&(env.GIFTS_STORAGE||'json')==='json';
+export const localVideoAvailable = req => localVideoEnabled() &&
+  (!req || ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress));
+
 export function requireLocalVideo(req){
- const ip=req?.socket?.remoteAddress;
- if(!localVideoEnabled()||(req&&!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(ip)))throw canvasError(403,'LOCAL_VIDEO_ONLY','Video chỉ được dùng trong bản local đã bật tính năng.');
+ if(!localVideoAvailable(req))throw canvasError(403,'LOCAL_VIDEO_ONLY','Video chỉ được dùng trong bản local đã bật tính năng.');
 }
 // Bounded EBML metadata parser. No decoder process, remote URL or supplied code is executed.
 export function validateLocalWebm(input){

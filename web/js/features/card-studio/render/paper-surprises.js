@@ -61,6 +61,10 @@ const surprises = {
   },
 };
 
+export function paperSurpriseArt(kind, color) {
+  return surprises[kind]?.art(color, 0);
+}
+
 export function playPaperSurprise(host, design, signal) {
   const { kind, intensity } = design.openEffect;
   const effect = surprises[kind];

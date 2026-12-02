@@ -97,7 +97,7 @@ body.is-playing-gift .recipient-shell > * {
 .recipient-shell .gift-runtime-stage {
   border-radius: var(--layout-radius-card);
 }
-.recipient-shell [data-rsvp-host] {
+.recipient-shell :is([data-rsvp-host], [data-card-reply]) {
   max-width: var(--recipient-card-width);
   margin-inline: auto;
 }

@@ -2,6 +2,7 @@
 
 - Nút **Xóa** chuyển một hoặc nhiều bản nháp vào **Thùng rác**. Mục này cũng hiển thị các bản nháp Card Studio đã xóa trước đây.
 - Người gửi có thể tìm và khôi phục bản nháp hoặc xác nhận xóa vĩnh viễn các mục đã chọn. Thiệp đã gửi tiếp tục sử dụng bản đã xuất bản.
+- Thùng rác có bộ lọc, tìm kiếm, phân trang và thao tác chọn nhiều trong Không gian của tôi.
 
 ## Unreleased — Gọn thanh công cụ Card Studio (2026-12-02)
 

@@ -6,6 +6,7 @@ const TYPES = Object.freeze([
   { id: 'drafts', endpoint: 'drafts', key: 'studio.space.filter.drafts', symbol: 'pencil' },
   { id: 'gifts', endpoint: 'gifts', key: 'studio.space.filter.gifts', symbol: 'send' },
   { id: 'orders', endpoint: 'receipts', key: 'studio.space.filter.orders', symbol: 'credit-card' },
+  { id: 'trash', endpoint: 'trash', key: 'studio.trash.title', symbol: 'trash' },
 ]);
 
 function filtersMarkup() {
@@ -81,7 +82,7 @@ export function mountStudioSpace(root, { get, views }) {
   }
 
   function updateControls() {
-    const included = sections.filter(section => currentType === 'all' || currentType === section.id);
+    const included = sections.filter(section => currentType === 'all' ? section.id !== 'trash' : currentType === section.id);
     for (const section of sections) {
       section.wrapper.hidden = !included.includes(section) ||
         Boolean(query && section.status === 'ready' && section.payload.pagination.total === 0);
@@ -147,8 +148,8 @@ export function mountStudioSpace(root, { get, views }) {
     }
   }
 
-  function refresh(type) {
-    return Promise.all(sections.filter(section => !type || type === section.id)
+  function refresh(...types) {
+    return Promise.all(sections.filter(section => !types.length || types.includes(section.id))
       .map(section => load(section, section.page)));
   }
 
@@ -178,19 +179,20 @@ export function mountStudioSpace(root, { get, views }) {
     }, { signal });
   }
   // Chọn nhiều bản nháp: đồng bộ ô "chọn tất cả", số đã chọn và nút xóa.
-  drafts.data.addEventListener('change', event => {
-    const boxes = [...drafts.data.querySelectorAll('[data-draft-select]')];
-    const all = drafts.data.querySelector('[data-draft-select-all]');
+  results.addEventListener('change', event => {
+    const section = event.target.closest('.studio-space__section');
+    if (!section || !event.target.matches('[data-draft-select], [data-draft-select-all]')) return;
+    const boxes = [...section.querySelectorAll('[data-draft-select]')];
+    const all = section.querySelector('[data-draft-select-all]');
     if (event.target === all) for (const box of boxes) box.checked = all.checked;
-    else if (!event.target.matches('[data-draft-select]')) return;
     const count = boxes.filter(box => box.checked).length;
     if (all) {
       all.checked = count > 0 && count === boxes.length;
       all.indeterminate = count > 0 && count < boxes.length;
     }
-    const summary = drafts.data.querySelector('[data-draft-selected]');
+    const summary = section.querySelector('[data-draft-selected]');
     if (summary) setText(summary, count ? message('studio.drafts.selected', { count }) : '');
-    const remove = drafts.data.querySelector('[data-action="delete-selected-drafts"]');
+    const remove = section.querySelector('[data-draft-bulk] button');
     if (remove) remove.disabled = count === 0;
     for (const box of boxes) box.closest('.studio-row')?.classList.toggle('is-selected', box.checked);
   }, { signal });
@@ -203,7 +205,7 @@ export function mountStudioSpace(root, { get, views }) {
   }, { signal });
   reset.addEventListener('click', () => {
     search.value = '';
-    currentType = 'all';
+    if (currentType !== 'trash') currentType = 'all';
     changeQuery(true);
     search.focus();
   }, { signal });

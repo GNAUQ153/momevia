@@ -37,27 +37,37 @@ export function createStudioActions({
         if (id) trackGiftAction('image_downloaded', id);
       } finally { if (element.isConnected) element.disabled = false; }
     }],
-    [["archive-design", "revoke-gift"], async (action, element) => {
-      const archive = action === "archive-design";
-      const confirmed = window.confirm(archive
-        ? t("studio.drafts.confirmArchive")
-        : t("studio.gifts.confirmRevoke"));
-      if (!confirmed) return;
-      const id = encodeURIComponent(element.dataset.id);
-      await api.post(archive ? `/designs/designs/${id}/archive` : `/gifts/gifts/mine/${id}/revoke`);
-      await refreshStudio(archive ? 'drafts' : 'gifts');
-      return;
+    [["revoke-gift"], async (_action, element) => {
+      if (!window.confirm(t("studio.gifts.confirmRevoke"))) return;
+      await api.post(`/gifts/gifts/mine/${encodeURIComponent(element.dataset.id)}/revoke`);
+      await refreshStudio('gifts');
     }],
-    // Xóa nhiều bản nháp đã chọn: gọi lần lượt endpoint lưu trữ, rồi tải lại danh sách dù có lỗi giữa chừng.
-    [["delete-selected-drafts"], async (_action, element) => {
-      const section = element.closest('#studio-drafts-section') ?? document;
-      const ids = [...section.querySelectorAll('[data-draft-select]:checked')].map(box => box.value);
-      if (!ids.length || !window.confirm(t("studio.drafts.confirmDeleteMany", { count: ids.length }))) return;
+    [["archive-design", "restore-design", "purge-design"], async (action, element) => {
+      if (element.disabled) return;
+      const operation = { 'archive-design': 'archive', 'restore-design': 'restore', 'purge-design': 'purge' }[action];
+      if (operation === 'archive' && !window.confirm(t('studio.drafts.confirmArchive'))) return;
+      const title = element.closest('.studio-row')?.querySelector('[data-studio-item-title]')?.textContent;
+      if (operation === 'purge' && !window.confirm(t('studio.trash.confirmPurge', { title }))) return;
       element.disabled = true;
       try {
-        for (const id of ids) await api.post(`/designs/designs/${encodeURIComponent(id)}/archive`);
+        await api.post(`/designs/designs/${encodeURIComponent(element.dataset.id)}/${operation}`);
       } finally {
-        await refreshStudio('drafts');
+        await refreshStudio('drafts', 'trash');
+        if (element.isConnected) element.disabled = false;
+      }
+    }],
+    // Xóa nhiều bản nháp đã chọn: gọi lần lượt endpoint lưu trữ, rồi tải lại danh sách dù có lỗi giữa chừng.
+    [["delete-selected-drafts", "purge-selected-drafts"], async (action, element) => {
+      if (element.disabled) return;
+      const section = element.closest('.studio-space__section');
+      const ids = [...section.querySelectorAll('[data-draft-select]:checked')].map(box => box.value);
+      const purge = action === 'purge-selected-drafts';
+      if (!ids.length || !window.confirm(t(purge ? 'studio.trash.confirmPurgeMany' : 'studio.drafts.confirmDeleteMany', { count: ids.length }))) return;
+      element.disabled = true;
+      try {
+        for (const id of ids) await api.post(`/designs/designs/${encodeURIComponent(id)}/${purge ? 'purge' : 'archive'}`);
+      } finally {
+        await refreshStudio('drafts', 'trash');
       }
     }],
     [["renew-gift"], async (action, element) => {

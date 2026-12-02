@@ -12,7 +12,7 @@ import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 
 const { values } = parseArgs({ options: { confirm: { type: 'boolean', default: false } } });
 
-const LEGACY = "NOT JSON_CONTAINS_PATH(d.document,'one','$.cardStudio')";
+const LEGACY = "NOT JSON_CONTAINS_PATH(d.document,'one','$.cardStudio') AND NOT JSON_CONTAINS_PATH(d.provenance,'one','$.purged')";
 const PUBLISHED = `EXISTS (SELECT 1 FROM design_versions v JOIN gifts g ON g.design_version_id=v.id WHERE v.design_id=d.id)
   OR EXISTS (SELECT 1 FROM gift_publication_requests p WHERE p.design_id=d.id)
   OR EXISTS (SELECT 1 FROM checkout_design_contexts c WHERE c.design_id=d.id)`;

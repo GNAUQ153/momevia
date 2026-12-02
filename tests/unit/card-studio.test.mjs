@@ -44,7 +44,7 @@ test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc l�
 });
 
 test('Dữ liệu sai bị chặn với đường dẫn trường rõ ràng (client và server dùng chung)', () => {
-  const base = createCardDesign({ copy });
+  const base = createCardDesign({ templateId: 'cherry-post', copy });
   const cases = [
     [design => { design.extra = 1; }, /cardStudio\.extra/],
     [design => { design.envelope.color = 'red'; }, /envelope\.color.*#RRGGBB/],
@@ -71,7 +71,7 @@ test('Dữ liệu sai bị chặn với đường dẫn trường rõ ràng (cli
 });
 
 test('Ảnh của Card Studio được khai báo, giữ trong bản công khai và tính vào quyền sở hữu tài sản', () => {
-  const design = createCardDesign({ copy });
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
   const assetId = randomUUID();
   design.card.elements.find(element => element.type === 'image').props.assetId = assetId;
   const document = documentWith(design);
@@ -85,7 +85,7 @@ test('Ảnh của Card Studio được khai báo, giữ trong bản công khai v
 });
 
 test('Vòng lặp giữ mặc định cũ, chỉ nhận vô hạn hoặc số lượt nguyên dương cho sticker động', () => {
-  const design = createCardDesign({ copy });
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
   const doc = documentWith(design);
   const props = design.envelope.stickers[0].props;
   props.sticker = 'pouring-teapot';
@@ -103,7 +103,7 @@ test('Vòng lặp giữ mặc định cũ, chỉ nhận vô hạn hoặc số l�
 });
 
 test('Ảnh trượt ra giữ thứ tự ảnh riêng của thiệp và phong thư khi xuất bản', () => {
-  const design = createCardDesign({ copy });
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
   const doc = documentWith(design);
   const ids = Array.from({ length: 4 }, () => randomUUID());
   doc.schemaVersion = doc.registryVersion = 3;
@@ -191,7 +191,17 @@ const owner = { sub: '6f2b1d55-4d2a-4c55-9d38-0c5a9e7b3a11', role: 'sender' };
 
 test('Server tạo bản nháp Card Studio, lưu thay đổi, không cho đổi loại trình thiết kế hay dùng ảnh của người khác', async t => {
   const designs = service(t);
-  const { design } = await designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', mutationId: randomUUID() });
+  const input = { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card' };
+  const { design: blank } = await designs.create(owner, { ...input, mutationId: randomUUID() });
+  const card = blank.document.cardStudio;
+  assert.equal(card.templateId, null);
+  assert.deepEqual(card.card.elements, []);
+  assert.deepEqual(card.envelope.stickers, []);
+  assert.equal(card.seal.kind, 'none');
+  assert.equal(card.openEffect.kind, 'none');
+  assert.deepEqual(card.background, { kind: 'paper', color: '#fbf5ea', accent: '#efe2cc' });
+  assert.deepEqual(publicDocument(blank.document).cardStudio, card);
+  const { design } = await designs.create(owner, { ...input, cardTemplate: 'cherry-post', mutationId: randomUUID() });
   assert.equal(design.document.cardStudio.templateId, 'cherry-post');
   assert.equal(design.document.cardStudio.card.elements[0].props.text, vi['cardStudio.template.cherry-post.kicker'], 'chữ mẫu dịch theo ngôn ngữ');
   await assert.rejects(designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'canvas', mutationId: randomUUID() }),

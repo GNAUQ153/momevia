@@ -2,7 +2,7 @@ import { recordDraft } from '../analytics/hooks.mjs';
 import {LocalVideoAssetsService,localVideoAvailable,localVideoBody,requireLocalVideo} from './local-video.service.mjs';
 import { streamPrivateAsset } from '../../shared/asset-response.mjs';
 import { parseJson, sendJson } from '../../shared/http.mjs';
-import { canvasError } from './errors.mjs';
+import { canvasError, uuid } from './errors.mjs';
 import { designView, giftSummary } from './design-views.mjs';
 import { imageBody } from './assets.service.mjs';
 import { giftOwnerLinks } from '../gifts/links.mjs';
@@ -59,6 +59,14 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     service.requireEdit(); const actor = await writeUser(req); await service.get(actor, params.id);
     await service.repository.archive(actor.sub, params.id); sendJson(res, 200, { archived: true });
   });
+  for (const action of ['restore', 'purge']) {
+    router.on('POST', '/designs/:id/' + action, async ({ req, res, params }) => {
+      const actor = await writeUser(req);
+      service.requireEdit();
+      await service.repository[action](actor.sub, uuid(params.id, 'designId'));
+      sendJson(res, 200, { ok: true });
+    });
+  }
   router.on('POST', '/designs/:id/preflight', async ({ req, res, params }) => sendJson(res, 200, await service.preflight(await user(req), params.id, await parseJson(req, 4096))));
   router.on('POST', '/designs/:id/assets', async ({ req, res, params }) => {
     const actor = await writeUser(req); await service.get(actor, params.id);

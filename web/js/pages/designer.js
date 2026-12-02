@@ -21,7 +21,7 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, cardMode = "greeting", user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
@@ -202,12 +202,12 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
     return t("cardStudio.draft.title", { set: name, time });
   }
 
-  // Phân biệt bộ được chọn trực tiếp với bộ mặc định của loại thiệp.
   async function create() {
     if (creating) return;
     creating = true;
     try {
-      const cacheKey = `momevia:card:create:${ownerId}:${cardSet || "default"}${fromDesignSet ? ":selected" : ""}`;
+      const kind = cardSet ? `${cardSet}:selected` : `blank:${cardMode}`;
+      const cacheKey = `momevia:card:create:${ownerId}:${kind}`;
       // Mã tạo và tên được giữ cùng nhau: tải lại giữa chừng vẫn gửi đúng yêu cầu cũ, không sinh bản nháp trùng.
       let pending;
       try { pending = JSON.parse(sessionStorage.getItem(cacheKey) || "null"); } catch { /* Không có sessionStorage hoặc dữ liệu cũ. */ }
@@ -215,8 +215,8 @@ export function mountDesigner(main, { id = null, cardSet = null, fromDesignSet =
       const title = pending?.title || draftTitle(cardSet);
       try { sessionStorage.setItem(cacheKey, JSON.stringify({ mutationId, title })); } catch { /* Không có sessionStorage. */ }
       const result = await request("/designs/designs", {
-        source: { kind: "blank" }, presetId: "envelope-basic", mutationId, title, editor: "card", ...(cardSet ? { cardTemplate: cardSet } : {}),
-        ...(fromDesignSet ? { fromDesignSet: true } : {}),
+        source: { kind: "blank" }, presetId: "envelope-basic", mutationId, title, editor: "card",
+        ...(cardSet ? { cardTemplate: cardSet, fromDesignSet: true } : { cardMode }),
       });
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }
       history.replaceState(history.state, "", `/design/${encodeURIComponent(result.design.id)}`);

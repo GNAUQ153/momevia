@@ -62,6 +62,10 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
           <div class="dashboard-heading"><h2 id="sender-orders-heading">${text('studio.orders.title')}</h2></div>
           <div id="studio-orders-section"></div>
         </section>
+        <section class="studio-space__section" id="sender-trash" aria-labelledby="sender-trash-heading" hidden>
+          <div class="dashboard-heading"><h2 id="sender-trash-heading">${text('studio.trash.title')}</h2></div>
+          <div id="studio-trash-section"></div>
+        </section>
       </div>
     </div></section>`;
   }
@@ -69,38 +73,46 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
   // Ngày giờ cập nhật giúp phân biệt các bản nháp trùng tên (bản nháp cũ đều mang tên mặc định).
   const draftTime = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
 
-  function draftCards(designs) {
+  function draftCards(designs, trash = false) {
     return designs.map(draft => {
       const id = e(draft.id);
       const actions = `<button type="button" data-action="duplicate-design" data-id="${id}">${icon('copy', 17)} ${text('studio.drafts.duplicate')}</button>`;
+      const date = { format: 'date', value: trash ? draft.archivedAt : draft.updatedAt, options: draftTime };
       return `<article class="my-gift studio-row studio-row--draft">
         <label class="studio-row__select"><input type="checkbox" data-draft-select value="${id}" ${attr('aria-label', 'studio.drafts.select', { title: draft.title })} /></label>
-        ${art('pencil')}
+        ${art(trash ? 'trash' : 'pencil')}
         <div class="my-gift-detail">
           <h3 data-studio-item-title>${e(draft.title)}</h3>
-          <p>${text('studio.drafts.revision', { revision: Number(draft.revision), date: { format: 'date', value: draft.updatedAt, options: draftTime } })}</p>
+          <p>${trash ? text('studio.trash.deletedAt', { date }) : text('studio.drafts.revision', { revision: Number(draft.revision), date })}</p>
         </div>
         <div class="my-gift-actions">
-          <a class="btn btn--outline" href="/design/${id}" data-studio-draft-link data-link>${text('studio.drafts.continue')} ${icon('arrow', 16)}</a>
+          ${trash ? `<button type="button" class="btn btn--outline" data-action="restore-design" data-id="${id}" ${attr('aria-label', 'studio.trash.restoreNamed', { title: draft.title })}>${icon('rotate-ccw', 17)} ${text('studio.trash.restore')}</button>
+          <button type="button" class="studio-row__delete" data-action="purge-design" data-id="${id}" ${attr('aria-label', 'studio.trash.purgeNamed', { title: draft.title })}>${icon('trash', 17)} ${text('studio.trash.purge')}</button>`
+          : `<a class="btn btn--outline" href="/design/${id}" data-studio-draft-link data-link>${text('studio.drafts.continue')} ${icon('arrow', 16)}</a>
           <button type="button" class="studio-row__delete" data-action="archive-design" data-id="${id}" ${attr('aria-label', 'studio.drafts.deleteNamed', { title: draft.title })}>${icon('trash', 17)} <span>${text('studio.drafts.archive')}</span></button>
-          ${moreActions(actions)}
+          ${moreActions(actions)}`}
         </div>
       </article>`;
     }).join('');
   }
 
   // Thanh chọn nhiều: xóa một lượt các bản nháp không dùng đến trên trang hiện tại.
-  function draftBulkBar() {
+  function draftBulkBar(trash = false) {
     return `<div class="studio-bulk" data-draft-bulk>
       <label class="studio-bulk__all"><input type="checkbox" data-draft-select-all /> ${text('studio.drafts.selectAll')}</label>
       <span class="studio-bulk__count" data-draft-selected role="status"></span>
-      <button type="button" class="studio-bulk__delete" data-action="delete-selected-drafts" disabled>${icon('trash', 17)} ${text('studio.drafts.deleteSelected')}</button>
+      <button type="button" class="studio-bulk__delete" data-action="${trash ? 'purge-selected-drafts' : 'delete-selected-drafts'}" disabled>${icon('trash', 17)} ${trash ? text('studio.trash.purgeSelected') : text('studio.drafts.deleteSelected')}</button>
     </div>`;
   }
 
   function studioDrafts({ items }) {
     return `${items.length ? draftBulkBar() : ''}<div class="my-gifts" id="studio-drafts">${items.length ? draftCards(items)
       : emptyState('pencil', 'studio.space.next.empty', 'studio.drafts.empty')}</div>`;
+  }
+
+  function studioTrash({ items }) {
+    if (!items.length) return emptyState('trash', 'studio.trash.empty');
+    return draftBulkBar(true) + `<div class="my-gifts">${draftCards(items, true)}</div>`;
   }
 
   function giftCard(gift) {
@@ -177,5 +189,5 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     </article>`).join('')}</div>`;
   }
 
-  return { dashboard, studioDrafts, studioGifts, studioOrders };
+  return { dashboard, studioDrafts, studioGifts, studioOrders, studioTrash };
 }

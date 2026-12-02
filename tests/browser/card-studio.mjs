@@ -81,11 +81,21 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
     const templateIds = await sets.locator('[data-design-set-art]').evaluateAll(nodes => nodes.map(node => node.dataset.designSetArt));
     assert(templateIds.length >= 3);
+    // Bộ lọc bên trái (bám dưới header khi cuộn): chọn Thiệp mời chỉ còn Editorial Noir, trạng thái ghi vào URL.
+    const visibleSets = () => page.locator('.design-sets-results .design-set:not([hidden])').evaluateAll(nodes => nodes.map(node => node.querySelector('[data-design-set-art]').dataset.designSetArt));
+    assert.equal(await page.locator('.design-sets-filters').evaluate(node => globalThis.getComputedStyle(node).position), 'sticky');
+    await page.locator('.design-filter', { hasText: 'Thiệp mời' }).click();
+    await page.waitForFunction(() => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === 1);
+    assert.deepEqual(await visibleSets(), ['editorial-noir']);
+    assert.equal(new URL(page.url()).searchParams.get('type'), 'invitation');
+    await page.locator('[data-design-filters-reset]').click();
+    await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, templateIds.length);
+    assert.equal(new URL(page.url()).search, '');
     await page.locator('.design-set__art .cs-env.is-open').first().waitFor({ state: 'attached' });
     // Chế độ thiệp được chọn cùng bộ thiết kế trên trang Khám phá.
     const openedDesign = async () => {
       await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
-      await page.locator('.cs-studio .cs-env').first().waitFor();
+      await page.locator('.cs-studio[data-view]').waitFor();
       const id = new URL(page.url()).pathname.split('/').at(-1);
       return (await (await page.request.get(`${base}/api/designs/designs/${id}`)).json()).design.document.cardStudio;
     };
@@ -93,6 +103,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const design = await openedDesign();
       assert.equal(design.templateId, id);
       if (mode) assert.equal(design.mode, mode);
+      const studio = page.locator('.cs-studio[data-tab="envelope"][data-view="envelope"]');
+      await studio.locator('.cs-env').first().waitFor();
+      if (id === null) {
+        assert.equal(design.envelope.color, '#ffffff');
+        assert.equal(await studio.locator('.cs-env__sticker').count(), 0);
+        assert.equal(await studio.locator('.cs-env__seal').isHidden(), true);
+        assert.deepEqual(design.card.elements, []);
+      }
       assert.equal(await page.locator('.cs-rail__item[data-tab="templates"]').count(), 0);
       assert.equal(await page.locator('.cs-mode, .cs-template').count(), 0);
     };
@@ -114,11 +132,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await waitForTemplate(id);
       await page.goto(base + '/explore');
     }
-    for (const [mode, id] of [['invitation', 'editorial-noir'], ['greeting', 'cherry-post']]) {
+    for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
       await page.locator('.mkt-actions [data-home-create]').click();
       await page.locator(`.home-create-choice--${mode}`).click();
-      await waitForTemplate(id, mode);
+      await waitForTemplate(null, mode);
       if (mode === 'invitation') {
         const editor = page.locator('.cs-studio');
         await editor.locator('.cs-rail__item[data-tab="effects"]').click();
@@ -143,9 +161,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.locator('.mkt-actions [data-home-create]').click();
     await page.locator('.home-create-dialog__blank').click();
     const studio = page.locator('.cs-studio');
-    await waitForTemplate('cherry-post');
+    await waitForTemplate(null, 'greeting');
+    await page.reload();
+    await waitForTemplate(null, 'greeting');
     // Phần còn lại chạy trên một bản nháp Starlight Y2K (bộ thiết kế chọn từ trang Khám phá).
-    await page.goto(base + '/design/new?set=y2k-starlight');
+    await page.goto(base + '/explore');
+    await sets.filter({ has: page.locator('[data-design-set-art="y2k-starlight"]') }).locator('.design-set__use').click();
     await waitForTemplate('y2k-starlight');
     const designId = new URL(page.url()).pathname.split('/').at(-1);
     const read = async () => (await (await page.request.get(`${base}/api/designs/designs/${designId}`)).json()).design;

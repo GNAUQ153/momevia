@@ -35,7 +35,7 @@ const caption = (tag, className, label) => {
 export class CardStudio {
   #host;
   #signal;
-  #tab = 'envelope';
+  #tab;
   #selection = null;
   #pageId = 'main';
   #panel = null;
@@ -448,7 +448,6 @@ export class CardStudio {
       else node.append(caption('span', '', label));
       return node;
     };
-    // Loại thiệp (chúc/mời) do bộ thiết kế quyết định lúc tạo; Studio không còn nút chuyển loại.
     const brand = html('div', 'cs-topbar__brand');
     this.#host.mountEditorHeader(brand, this.#signal);
     return html('header', 'cs-topbar',

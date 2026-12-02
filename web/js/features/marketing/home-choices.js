@@ -1,4 +1,4 @@
-// Hộp thoại chọn loại thiệp ở trang chủ (Hero và CTA sau demo); mở Card Studio với bộ tương ứng.
+// Hộp thoại chọn loại thiệp trống ở trang chủ và sau demo.
 export function mountHomeChoices(host) {
   const dialog = host.querySelector('.home-create-dialog');
   if (!dialog) return () => { };

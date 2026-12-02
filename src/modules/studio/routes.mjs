@@ -11,6 +11,7 @@ export function createStudioRouter({ designs, gifts, checkout, resolveUser, conf
     sendJson(res, 200, result, { 'cache-control': 'private, no-store' });
   };
   router.on('GET', '/drafts', pageRoute((user, query) => designs.studioPage(user, query)));
+  router.on('GET', '/trash', pageRoute((user, query) => designs.studioTrash(user, query)));
   router.on('GET', '/gifts', pageRoute(async (user, query) => {
     const result = await gifts.studioPage(user, query);
     return { ...result, items: result.items.map(gift => giftOwnerView(config.baseUrl, gift)) };

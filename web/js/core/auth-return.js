@@ -10,8 +10,8 @@ export function authDestination(path) {
   const allowed = /^(?:\/|\/(?:explore|studio|privacy-center)|\/(?:design|success)\/[a-z0-9_-]{1,128})$/i;
   if (!allowed.test(url.pathname)) return null;
 
-  // Giữ bộ mặc định hoặc bộ người dùng đã chọn khi quay lại sau đăng nhập.
-  const keys = url.pathname === '/design/new' ? { set: idPattern, selectedSet: idPattern } : {};
+  // Giữ loại thiệp trống hoặc bộ người dùng chọn khi quay lại sau đăng nhập.
+  const keys = url.pathname === '/design/new' ? { type: /^(greeting|invitation)$/, set: idPattern, selectedSet: idPattern } : {};
   for (const [name, value] of url.searchParams) {
     if (!Object.hasOwn(keys, name) || !keys[name].test(value) || url.searchParams.getAll(name).length !== 1) return null;
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 
 const time = '2026-11-24T14:30:00.000Z';
@@ -35,7 +36,7 @@ async function routeWorkspace(page, base, { failFirst, empty }) {
   const receipts = Array.from({ length: 11 }, (_, index) => ({
     id: 'paid-order-' + (index + 1), templateTitle: 'Thiệp mời mùa đông ' + (index + 1), grossAmount: 49000,
   }));
-  const datasets = { drafts: allDrafts, gifts: allGifts, receipts };
+  const datasets = { drafts: allDrafts, gifts: allGifts, receipts, trash: [{ ...more, archivedAt: time }] };
   let shouldFail = failFirst;
   await page.route('**/api/studio/**', route => {
     const url = new URL(route.request().url());
@@ -102,9 +103,66 @@ async function assertStickyFilters(page) {
   await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: 'instant' }));
 }
 
+async function checkDraftTrash(browser, base, cookie) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await context.addCookies([cookie]);
+    const page = await context.newPage();
+    const title = 'Trash QA ' + randomUUID();
+    const ids = [];
+    for (const suffix of ['A', 'B']) {
+      const response = await context.request.post(base + '/api/designs/designs', { data: {
+        source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', title: title + suffix, mutationId: randomUUID(),
+      } });
+      assert.equal(response.status(), 201);
+      ids.push((await response.json()).design.id);
+    }
+    await page.goto(base + '/studio');
+    const search = page.locator('[data-studio-search]');
+    const drafts = page.locator('#studio-drafts-section');
+    const trash = page.locator('#studio-trash-section');
+    const openTrash = () => page.locator('[data-studio-filter="trash"]').click();
+    const action = (section, name, id) => section.locator(`[data-action="${name}"][data-id="${id}"]`);
+    await search.fill(title);
+    await page.getByRole('status').filter({ hasText: title }).waitFor();
+    await drafts.getByRole('heading', { name: title + 'A' }).waitFor();
+    await drafts.locator('[data-draft-select-all]').check();
+    page.once('dialog', dialog => dialog.accept());
+    await drafts.locator('[data-action="delete-selected-drafts"]').click();
+    await page.locator('[data-studio-empty]').waitFor();
+    await openTrash();
+    await trash.getByRole('heading', { name: title + 'B' }).waitFor();
+    await action(trash, 'restore-design', ids[0]).click();
+    await trash.getByRole('heading', { name: title + 'A' }).waitFor({ state: 'detached' });
+    await page.locator('[data-studio-filter="drafts"]').click();
+    await action(drafts, 'archive-design', ids[0]).waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await action(drafts, 'archive-design', ids[0]).click();
+    await page.locator('[data-studio-empty]').waitFor();
+    await page.reload();
+    await openTrash();
+    await search.fill(title);
+    await trash.getByRole('heading', { name: title + 'A' }).waitFor();
+    const purge = action(trash, 'purge-design', ids[0]);
+    page.once('dialog', dialog => dialog.dismiss());
+    await purge.click();
+    assert(await purge.isVisible());
+    await assertResponsive(page);
+    await trash.locator('[data-draft-select-all]').check();
+    page.once('dialog', dialog => dialog.accept());
+    await trash.locator('[data-action="purge-selected-drafts"]').click();
+    await page.locator('[data-studio-empty]').waitFor();
+    for (const id of ids) {
+      assert.equal((await context.request.get(base + '/api/designs/designs/' + id)).status(), 404);
+      assert.equal((await context.request.post(base + '/api/designs/designs/' + id + '/restore')).status(), 404);
+    }
+  } finally { await context.close(); }
+}
+
 export async function runWorkspaceBrowser(base, cookie) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   try {
+    await checkDraftTrash(browser, base, cookie);
     for (const [language, width] of [['vi', 1440], ['en', 390], ['vi', 320]]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
       try {

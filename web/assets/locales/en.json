@@ -2443,7 +2443,7 @@
   "shell.skip": "Skip to main content",
   "shell.tools": "Support tools",
   "studio.drafts.archive": "Delete",
-  "studio.drafts.confirmArchive": "Remove this draft from My space? You will not be able to open it again. Cards already sent from it keep working.",
+  "studio.drafts.confirmArchive": "Move this draft to Trash? You can restore it later.",
   "studio.drafts.continue": "Continue",
   "studio.drafts.create": "Design your own",
   "studio.drafts.duplicate": "Duplicate",
@@ -2494,6 +2494,7 @@
   "studio.sections.drafts": "drafts",
   "studio.sections.gifts": "sent gifts",
   "studio.sections.orders": "order history",
+  "studio.sections.trash": "trash",
   "studio.space.welcome": "Hello, {name}",
   "studio.space.actions.more": "More actions",
   "studio.space.next.label": "Latest draft",
@@ -3563,7 +3564,7 @@
   "home.openMe.invitation": "Invitations",
   "home.openMe.greeting": "Greetings",
   "home.openMe.choose": "What would you like to send?",
-  "home.openMe.chooseHint": "Choose a card type to find a template for your occasion.",
+  "home.openMe.chooseHint": "Choose a card type to start with a blank page.",
   "home.openMe.invitationHint": "Meet on a special day. Include a time, a place and an RSVP.",
   "home.openMe.greetingHint": "Send a personal wish. Include their name, a message and a little surprise.",
   "home.openMe.blank": "Start with a blank card",
@@ -6230,8 +6231,21 @@
   },
   "studio.drafts.deleteSelected": "Delete selected drafts",
   "studio.drafts.confirmDeleteMany": {
-    "one": "Remove {count} selected draft from My space? You will not be able to open it again. Cards already sent keep working.",
-    "other": "Remove {count} selected drafts from My space? You will not be able to open them again. Cards already sent keep working."
+    "one": "Move {count} selected draft to Trash? You can restore it later.",
+    "other": "Move {count} selected drafts to Trash? You can restore them later."
+  },
+  "studio.trash.title": "Trash",
+  "studio.trash.empty": "Trash is empty",
+  "studio.trash.deletedAt": "Deleted on {date}",
+  "studio.trash.restore": "Restore",
+  "studio.trash.restoreNamed": "Restore draft {title}",
+  "studio.trash.purge": "Delete permanently",
+  "studio.trash.purgeNamed": "Permanently delete draft {title}",
+  "studio.trash.purgeSelected": "Permanently delete selected drafts",
+  "studio.trash.confirmPurge": "Permanently delete “{title}”? You won’t be able to restore this draft.",
+  "studio.trash.confirmPurgeMany": {
+    "one": "Permanently delete {count} selected draft? You won’t be able to restore it.",
+    "other": "Permanently delete {count} selected drafts? You won’t be able to restore them."
   },
   "cardStudio.draft.title": "{set} · {time}",
   "cardStudio.draft.blank": "New card",
@@ -6292,5 +6306,11 @@
   "cardStudio.tf.confirmRecipient": "Confirm guest name on opening",
   "cardStudio.tf.configureRsvp": "Response settings",
   "cardStudio.tf.videoUnavailable": "Video upload is available in local environments with video enabled.",
-  "cardStudio.tf.enableReply": "Let recipients leave a message"
+  "cardStudio.tf.enableReply": "Let recipients leave a message",
+  "designSets.filters.style": "Style & occasion",
+  "designSets.results": {
+    "one": "{count} matching design set",
+    "other": "{count} matching design sets"
+  },
+  "designSets.empty": "No design set matches these filters yet."
 }

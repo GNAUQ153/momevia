@@ -2433,7 +2433,7 @@
   "shell.skip": "Đi tới nội dung chính",
   "shell.tools": "Công cụ hỗ trợ",
   "studio.drafts.archive": "Xóa",
-  "studio.drafts.confirmArchive": "Xóa bản nháp này khỏi Không gian của tôi? Bạn sẽ không mở lại được bản nháp này. Thiệp đã gửi từ bản nháp vẫn hoạt động bình thường.",
+  "studio.drafts.confirmArchive": "Chuyển bản nháp này vào Thùng rác? Bạn có thể khôi phục sau.",
   "studio.drafts.continue": "Tiếp tục",
   "studio.drafts.create": "Tự thiết kế",
   "studio.drafts.duplicate": "Nhân bản",
@@ -2483,6 +2483,7 @@
   "studio.sections.drafts": "bản nháp",
   "studio.sections.gifts": "quà đã gửi",
   "studio.sections.orders": "lịch sử đơn hàng",
+  "studio.sections.trash": "thùng rác",
   "studio.space.welcome": "Xin chào, {name}",
   "studio.space.actions.more": "Thao tác khác",
   "studio.space.next.label": "Bản nháp gần nhất",
@@ -3551,7 +3552,7 @@
   "home.openMe.invitation": "Thiệp mời",
   "home.openMe.greeting": "Lời chúc",
   "home.openMe.choose": "Bạn muốn trao gửi điều gì?",
-  "home.openMe.chooseHint": "Chọn một loại thiệp để tìm đúng mẫu cho dịp của bạn.",
+  "home.openMe.chooseHint": "Chọn loại thiệp để bắt đầu với một trang trắng.",
   "home.openMe.invitationHint": "Hẹn nhau vào một ngày đặc biệt. Có thời gian, nơi hẹn và xác nhận tham dự.",
   "home.openMe.greetingHint": "Gửi một lời chúc riêng. Có tên người nhận, lời nhắn và điều bất ngờ.",
   "home.openMe.blank": "Tự thiết kế từ trang trống",
@@ -6216,7 +6217,19 @@
   },
   "studio.drafts.deleteSelected": "Xóa bản nháp đã chọn",
   "studio.drafts.confirmDeleteMany": {
-    "other": "Xóa {count} bản nháp đã chọn khỏi Không gian của tôi? Bạn sẽ không mở lại được các bản nháp này. Thiệp đã gửi vẫn hoạt động bình thường."
+    "other": "Chuyển {count} bản nháp đã chọn vào Thùng rác? Bạn có thể khôi phục sau."
+  },
+  "studio.trash.title": "Thùng rác",
+  "studio.trash.empty": "Thùng rác trống",
+  "studio.trash.deletedAt": "Đã xóa lúc {date}",
+  "studio.trash.restore": "Khôi phục",
+  "studio.trash.restoreNamed": "Khôi phục bản nháp {title}",
+  "studio.trash.purge": "Xóa vĩnh viễn",
+  "studio.trash.purgeNamed": "Xóa vĩnh viễn bản nháp {title}",
+  "studio.trash.purgeSelected": "Xóa vĩnh viễn các bản nháp đã chọn",
+  "studio.trash.confirmPurge": "Xóa vĩnh viễn “{title}”? Bạn sẽ không thể khôi phục bản nháp này.",
+  "studio.trash.confirmPurgeMany": {
+    "other": "Xóa vĩnh viễn {count} bản nháp đã chọn? Bạn sẽ không thể khôi phục các bản nháp này."
   },
   "cardStudio.draft.title": "{set} · {time}",
   "cardStudio.draft.blank": "Thiệp mới",
@@ -6277,5 +6290,10 @@
   "cardStudio.tf.confirmRecipient": "Xác nhận tên khách khi mở thiệp",
   "cardStudio.tf.configureRsvp": "Cài đặt phản hồi",
   "cardStudio.tf.videoUnavailable": "Tải video hiện chỉ có trong bản chạy cục bộ đã bật video.",
-  "cardStudio.tf.enableReply": "Cho phép khách gửi lời đáp"
+  "cardStudio.tf.enableReply": "Cho phép khách gửi lời đáp",
+  "designSets.filters.style": "Phong cách & dịp",
+  "designSets.results": {
+    "other": "{count} bộ thiết kế phù hợp"
+  },
+  "designSets.empty": "Chưa có bộ thiết kế phù hợp với bộ lọc này."
 }

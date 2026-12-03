@@ -72,7 +72,7 @@ export async function runHomeBrowser(base) {
             await page.locator('.nav-explore__trigger').hover();
             await exploreMenu.waitFor();
             assert.deepEqual(await exploreMenu.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-              ['/explore', '/explore?type=greeting', '/explore?type=invitation', '/explore?style=birthday,graduation,meetup']);
+              ['/explore', '/explore?style=birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k']);
             await exploreMenu.locator('a').nth(1).hover();
             assert.equal(await exploreMenu.isVisible(), true, 'Di chuột xuống menu không làm menu đóng');
             await page.mouse.move(10, 600);

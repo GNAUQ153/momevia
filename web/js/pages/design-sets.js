@@ -40,7 +40,7 @@ export function designSetsGrid() {
     <article class="design-set" data-mode="${e(template.mode)}" data-themes="${e(template.themes.join(' '))}">
       <div class="design-set__art" data-design-set-art="${e(template.id)}" aria-hidden="true"></div>
       <div class="design-set__body">
-        <p class="design-set__mode">${text(`cardStudio.mode.${template.mode}`)}</p>
+        <p class="design-set__mode">${template.themes.map(theme => text(`cardStudio.theme.${theme}`)).join(' · ')}</p>
         <h3 class="design-set__name">${text(`cardStudio.template.${template.id}.name`)}</h3>
         <p class="design-set__note">${text(`cardStudio.template.${template.id}.note`)}</p>
         <a class="btn btn--dark design-set__use" href="${designSetUrl(template.id)}" data-link>${text('designSets.use')}</a>
@@ -48,11 +48,12 @@ export function designSetsGrid() {
     </article>`).join('')}</div>`;
 }
 
-// Bộ lọc của trang Khám phá: loại thiệp (chọn một) và phong cách/dịp (chọn nhiều, khớp một là đủ).
+// Bộ lọc của trang Khám phá: dịp và phong cách (chọn nhiều, khớp một là đủ). Không lọc theo loại thiệp:
+// bộ nào cũng dùng được cho thiệp chúc lẫn thiệp mời, loại thiệp được chọn ở bước tạo thiết kế.
 const MODES = ['greeting', 'invitation'];
 const THEMES = [...new Set(CARD_TEMPLATES.flatMap(template => template.themes))];
 // Chủ đề là dịp tặng (menu "Thiệp theo dịp" chọn sẵn nhóm này); còn lại là phong cách.
-const OCCASIONS = ['birthday', 'graduation', 'meetup'].filter(theme => THEMES.includes(theme));
+const OCCASIONS = ['birthday', 'graduation', 'meetup', 'christmas'].filter(theme => THEMES.includes(theme));
 const STYLES = THEMES.filter(theme => !OCCASIONS.includes(theme));
 const themeOption = theme => filterOption('checkbox', 'theme', theme, text(`cardStudio.theme.${theme}`), countBy(item => item.themes.includes(theme)));
 const countBy = test => CARD_TEMPLATES.filter(test).length;
@@ -69,11 +70,6 @@ function filtersMarkup() {
   return `<aside class="design-sets-filters" aria-labelledby="design-sets-filters-title">
     <form class="design-sets-filters__panel" data-design-filters>
       <h2 id="design-sets-filters-title">${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
-      <fieldset>
-        <legend>${text('catalog.cardType.label')}</legend>
-        ${filterOption('radio', 'mode', 'all', text('catalog.cardType.all'), CARD_TEMPLATES.length, true)}
-        ${MODES.map(mode => filterOption('radio', 'mode', mode, text(`catalog.cardType.${mode}`), countBy(item => item.mode === mode))).join('')}
-      </fieldset>
       <fieldset>
         <legend>${text('catalog.filters.occasion')}</legend>
         ${OCCASIONS.map(themeOption).join('')}
@@ -110,7 +106,7 @@ export function explorePage() {
 
 /**
  * Lọc bộ thiết kế ngay trên trang (ẩn/hiện thẻ, không tải lại). Trạng thái lọc ghi vào URL
- * (?type=…&style=…) để chia sẻ hoặc quay lại đúng kết quả.
+ * (?style=…) để chia sẻ hoặc quay lại đúng kết quả.
  */
 export function mountDesignSetFilters(root, signal) {
   const form = root?.querySelector('[data-design-filters]');
@@ -120,29 +116,25 @@ export function mountDesignSetFilters(root, signal) {
   const empty = root.querySelector('[data-design-sets-empty]');
   const reset = form.querySelector('[data-design-filters-reset]');
   const params = new URLSearchParams(location.search);
-  const type = MODES.includes(params.get('type')) ? params.get('type') : 'all';
   const styles = (params.get('style') ?? '').split(',').filter(theme => THEMES.includes(theme));
-  form.querySelector(`input[name="mode"][value="${type}"]`).checked = true;
   for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
 
   function apply({ writeUrl = true } = {}) {
-    const mode = form.querySelector('input[name="mode"]:checked')?.value ?? 'all';
     const themes = [...form.querySelectorAll('input[name="theme"]:checked')].map(box => box.value);
     let shown = 0;
     for (const card of cards) {
       const cardThemes = card.dataset.themes.split(' ');
-      const visible = (mode === 'all' || card.dataset.mode === mode) &&
-        (!themes.length || themes.some(theme => cardThemes.includes(theme)));
+      const visible = !themes.length || themes.some(theme => cardThemes.includes(theme));
       card.hidden = !visible;
       if (visible) shown++;
     }
     setText(count, message('designSets.results', { count: shown }));
     empty.hidden = shown > 0;
-    reset.hidden = mode === 'all' && !themes.length;
+    reset.hidden = !themes.length;
     if (!writeUrl) return;
     const next = new URLSearchParams(location.search);
-    if (mode === 'all') next.delete('type');
-    else next.set('type', mode);
+    // Liên kết cũ có ?type= (lọc theo loại thiệp) không còn ý nghĩa: bỏ khỏi địa chỉ.
+    next.delete('type');
     if (themes.length) next.set('style', themes.join(','));
     else next.delete('style');
     const query = next.toString();
@@ -155,7 +147,7 @@ export function mountDesignSetFilters(root, signal) {
   form.addEventListener('reset', () => setTimeout(() => { if (!signal?.aborted) apply(); }), { signal });
   root.querySelector('[data-design-filters-clear]')?.addEventListener('click', () => {
     form.reset();
-    form.querySelector('input[name="mode"]').focus();
+    form.querySelector('input[name="theme"]')?.focus();
   }, { signal });
   apply({ writeUrl: false });
 }

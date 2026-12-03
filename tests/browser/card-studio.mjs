@@ -82,13 +82,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
     const templateIds = await sets.locator('[data-design-set-art]').evaluateAll(nodes => nodes.map(node => node.dataset.designSetArt));
     assert(templateIds.length >= 3);
-    // Bộ lọc bên trái (bám dưới header khi cuộn): chọn Thiệp mời chỉ còn Editorial Noir, trạng thái ghi vào URL.
+    // Bộ lọc bên trái (bám dưới header khi cuộn) theo dịp/phong cách, không theo loại thiệp:
+    // chọn Y2K chỉ còn Starlight Y2K, trạng thái ghi vào URL.
     const visibleSets = () => page.locator('.design-sets-results .design-set:not([hidden])').evaluateAll(nodes => nodes.map(node => node.querySelector('[data-design-set-art]').dataset.designSetArt));
     assert.equal(await page.locator('.design-sets-filters').evaluate(node => globalThis.getComputedStyle(node).position), 'sticky');
-    await page.locator('.design-filter', { hasText: 'Thiệp mời' }).click();
+    assert.equal(await page.locator('.design-sets-filters input[name="mode"]').count(), 0, 'Không lọc theo loại thiệp');
+    await page.locator('.design-filter', { hasText: 'Y2K' }).click();
     await page.waitForFunction(() => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === 1);
-    assert.deepEqual(await visibleSets(), ['editorial-noir']);
-    assert.equal(new URL(page.url()).searchParams.get('type'), 'invitation');
+    assert.deepEqual(await visibleSets(), ['y2k-starlight']);
+    assert.equal(new URL(page.url()).searchParams.get('style'), 'y2k');
     await page.locator('[data-design-filters-reset]').click();
     await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, templateIds.length);
     assert.equal(new URL(page.url()).search, '');

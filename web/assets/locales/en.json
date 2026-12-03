@@ -6994,7 +6994,7 @@
   "shell.nav.exploreMenu.invitation": "Invitations",
   "shell.nav.exploreMenu.invitationHint": "Dates and RSVPs",
   "shell.nav.exploreMenu.occasion": "Cards by occasion",
-  "shell.nav.exploreMenu.occasionHint": "Birthdays, graduations, meet-ups",
+  "shell.nav.exploreMenu.occasionHint": "Birthdays, graduations, meet-ups, Christmas",
   "studio.space.nav.trash": "Deleted drafts",
   "cardStudio.chooser.kicker": "Start designing",
   "cardStudio.chooser.title": "What would you like to make?",
@@ -7110,5 +7110,7 @@
   "cardStudio.rail.expand": "Expand toolbar",
   "cardStudio.rail.collapse": "Collapse toolbar",
   "cardStudio.rail.expandShort": "Expand",
-  "cardStudio.rail.collapseShort": "Collapse"
+  "cardStudio.rail.collapseShort": "Collapse",
+  "shell.nav.exploreMenu.style": "By style",
+  "shell.nav.exploreMenu.styleHint": "Vintage, Y2K"
 }

@@ -6977,7 +6977,7 @@
   "shell.nav.exploreMenu.invitation": "Thiệp mời",
   "shell.nav.exploreMenu.invitationHint": "Hẹn ngày, xác nhận tham dự",
   "shell.nav.exploreMenu.occasion": "Thiệp theo dịp",
-  "shell.nav.exploreMenu.occasionHint": "Sinh nhật, tốt nghiệp, gặp gỡ",
+  "shell.nav.exploreMenu.occasionHint": "Sinh nhật, tốt nghiệp, gặp gỡ, Giáng sinh",
   "studio.space.nav.trash": "Bản nháp đã xóa",
   "cardStudio.chooser.kicker": "Bắt đầu thiết kế",
   "cardStudio.chooser.title": "Bạn muốn tạo loại thiệp nào?",
@@ -7093,5 +7093,7 @@
   "cardStudio.rail.expand": "Mở rộng thanh công cụ",
   "cardStudio.rail.collapse": "Thu gọn thanh công cụ",
   "cardStudio.rail.expandShort": "Mở rộng",
-  "cardStudio.rail.collapseShort": "Thu gọn"
+  "cardStudio.rail.collapseShort": "Thu gọn",
+  "shell.nav.exploreMenu.style": "Theo phong cách",
+  "shell.nav.exploreMenu.styleHint": "Vintage, Y2K"
 }

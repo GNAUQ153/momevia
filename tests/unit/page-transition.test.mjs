@@ -115,8 +115,10 @@ test('desktop and compact menu omit How it works, including on the home anchor',
     // Desktop: "Khám phá mẫu" mở menu danh mục; di động: link thường kèm các danh mục con.
     assert.equal((header.innerHTML.match(/href="\/explore" data-link class="nav-explore__trigger /g) || []).length, 1);
     assert.equal((header.innerHTML.match(/href="\/explore" data-link class=""/g) || []).length, 1);
-    for (const href of ['/explore?type=greeting', '/explore?type=invitation', '/explore?style=birthday,graduation,meetup'])
+    for (const href of ['/explore?style=birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k'])
       assert.equal(header.innerHTML.split(`href="${href}"`).length - 1, 2, href);
+    // Không còn danh mục theo loại thiệp: loại thiệp được chọn khi tạo thiết kế.
+    assert.doesNotMatch(header.innerHTML, /href="\/explore\?type=/);
     assert.doesNotMatch(header.innerHTML, /data-explore-toggle|href="\/creator"|href="\/pricing"|href="\/favorites"/);
     assert.equal((header.innerHTML.match(/href="\/" data-link class="is-active"/g) || []).length, 2);
     assert.match(header.innerHTML, /id="mobile-nav"/);

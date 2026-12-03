@@ -5,9 +5,9 @@ import { attr, localeControl, text } from "../core/i18n.js";
 // Danh mục của menu "Khám phá mẫu": mở khi rê chuột hoặc focus bàn phím, đóng khi rời khỏi vùng menu.
 const EXPLORE_MENU = [
   { id: 'all', href: '/explore', symbol: 'layers' },
-  { id: 'greeting', href: '/explore?type=greeting', symbol: 'heart' },
-  { id: 'invitation', href: '/explore?type=invitation', symbol: 'calendar' },
-  { id: 'occasion', href: '/explore?style=birthday,graduation,meetup', symbol: 'gift' },
+  // Không chia theo loại thiệp: loại (chúc/mời) được chọn khi tạo thiết kế, bộ nào cũng dùng được cho cả hai.
+  { id: 'occasion', href: '/explore?style=birthday,graduation,meetup,christmas', symbol: 'gift' },
+  { id: 'style', href: '/explore?style=vintage,y2k', symbol: 'sparkles' },
 ];
 
 function exploreMenu() {

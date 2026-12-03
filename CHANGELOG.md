@@ -1,3 +1,9 @@
+## Unreleased — Khám phá mẫu không lọc theo loại thiệp (2026-12-03)
+
+- Bỏ nhóm lọc "Loại thiệp" (Thiệp chúc / Thiệp mời) ở trang Khám phá và hai mục tương ứng trong menu "Khám phá mẫu": loại thiệp được chọn khi tạo thiết kế, bộ nào cũng dùng được cho cả hai. Liên kết cũ `?type=` được bỏ qua.
+- Menu "Khám phá mẫu" gồm Tất cả, Thiệp theo dịp (Sinh nhật, Tốt nghiệp, Gặp gỡ, Giáng sinh) và Theo phong cách (Vintage, Y2K). Giáng sinh chuyển sang nhóm Dịp tặng.
+- Thẻ bộ thiết kế hiện dịp/phong cách của bộ (ví dụ "Vintage · Gặp gỡ") thay cho nhãn loại thiệp.
+
 ## Unreleased — Popup tạo thiệp, thanh biểu tượng Studio và giới hạn kéo vật phẩm (2026-12-03)
 
 - "Tạo thiệp ngay", "Tạo thiết kế mới" và "Dùng bộ này" mở popup **Bạn muốn trao gửi điều gì?** (Thiệp mời / Lời chúc) thay vì chuyển trang. Từ "Dùng bộ này", popup ghi tên bộ đã chọn; chọn xong vào thẳng Studio với đúng loại và bộ. Trang chọn loại vẫn dùng khi mở trực tiếp `/design/new`.

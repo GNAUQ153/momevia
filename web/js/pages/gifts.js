@@ -23,14 +23,15 @@ export function createGiftViews({
   }
   function successPage(gift) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
-    if (gift.recipientMode === 'list') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
+    const passwordNote = gift.passwordProtected ? `<p>${text('gift.password.share')}</p>` : '';
+    if (gift.recipientMode === 'list') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
     const primaryInvited = gift.access?.open === "invite";
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const shareLink = (url, invited, primary) => {
       const title = invited ? "gift.share.invite" : "gift.share.public";
       const share = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url }));
       const linkLabel = primary ? "gift.share.link" : title;
-      return `<section class="share-option"><h2>${text(title)}</h2><p>${giftLinkDescriptionKeys(gift.access, invited).map(key => text(key)).join(' ')}</p>
+      return `<section class="share-option"><h2>${text(title)}</h2><p>${giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected).map(key => text(key)).join(' ')}</p>
         <div class="share-link" data-copy-container><input ${primary ? 'id="share-link"' : ''} data-copy-value readonly value="${e(url)}" ${attr("aria-label", linkLabel)}/><button data-action="copy-link" data-value="${e(url)}">${icon("copy", 18)} ${text(invited ? "gift.share.copyInvite" : "gift.share.copyPublic")}</button></div>
         <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--dark") : ''}
         ${share ? `<button class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic")}</button>` : ''}
@@ -38,6 +39,7 @@ export function createGiftViews({
     };
     return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
       <h1>${text("gift.share.ready")}</h1>
+      ${passwordNote}
       <div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
         <ol>
           <li><span aria-hidden="true">01</span><strong>${text('gift.share.guide.preview')}</strong></li>

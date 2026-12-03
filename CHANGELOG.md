@@ -1,3 +1,8 @@
+## Unreleased — Mật khẩu mở thiệp (2026-12-03)
+
+- Khi xuất bản, người gửi có thể đặt mật khẩu từ 4 đến 64 ký tự. Người nhận nhập mật khẩu để mở thiệp từ link hoặc mã QR. Trình duyệt ghi nhớ riêng từng thiệp trong phiên.
+- Hộp thoại xuất bản dùng nhãn ngắn cho ba quyền và đặt ô mật khẩu cùng hàng với lựa chọn bật. Khi dùng link mời, người gửi có thể mở phần so sánh quyền của từng link.
+
 ## Unreleased — Sáu bộ sticker mới trong Card Studio (2026-12-03)
 
 - Thêm 131 sticker PNG cho thiệp và phong thư. Bộ ánh bạc nằm trong Y2K. Năm bộ lọc mới gồm Kawaii, Pixel art, Doodle, Đất sét pastel và Pop art.

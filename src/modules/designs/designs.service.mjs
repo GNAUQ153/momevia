@@ -10,6 +10,7 @@ import { cleanGiftLayout } from '../../../web/js/shared/canvas/clean-layout.js';
 import { randomId } from '../../shared/security.mjs';
 import { canvasError, fields, owned, revision, uuid } from './errors.mjs';
 import { createGiftAccess } from '../gifts/access.mjs';
+import { hashGiftPassword } from '../gifts/password.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
@@ -175,9 +176,13 @@ export class DesignsService {
     if (!this.flags.publish) throw canvasError(503, 'CANVAS_PUBLISH_DISABLED', 'Xuất bản thiết kế đang tạm tắt.');
   }
   async publish(user, input) {
-    this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision);
+    this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access', 'password']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision);
     if (!/^sha256:[a-f0-9]{64}$/.test(input.expectedDocumentHash || '')) throw canvasError(422, 'INVALID_HASH', 'Document hash không hợp lệ.');
-    return this.publication.publish(user.sub, input, hash(input), async context => {
+    const { password, ...request } = input;
+    const protection = password === undefined ? {} : {
+      passwordHash: await hashGiftPassword(password, user.sub, request.idempotencyKey, this.config.jwtSecret),
+    };
+    return this.publication.publish(user.sub, request, hash({ ...request, ...protection }), async context => {
       const d = context.design;
       if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
       const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
@@ -192,7 +197,7 @@ export class DesignsService {
         theme: 'violet', recipientName: d.document.personalization && d.document.personalization.mode !== 'manual' ? '' : d.document.bindings.recipientName.value, senderName: d.document.bindings.senderName.value, message: d.document.bindings.message.value,
         ...createRecipients(d.document.personalization, user.sub), imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
         ...(document.invitation ? { eventClockIds: eventClockIds(d) } : {}),
-        documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(input.access) };
+        documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(request.access), ...protection };
       const version = { id: versionId, designId: d.id, revision: d.revision, schemaVersion: document.schemaVersion, runtimeVersion: runtimeVersionFor(document), documentHash: actualHash, document, createdAt: now };
       return { gift, version, assetIds: gift.assetIds };
     });

@@ -15,12 +15,13 @@ export async function createApp(config = environment(), { catalog = retiredCatal
   const repliesLimit = new RateLimiter({ limit: 3, windowMs: 60_000 });
   const globalReplies = new RateLimiter({ limit: 300, windowMs: 60_000, maxKeys: 1 });
   const creationLimit = new RateLimiter({ limit: 10, windowMs: 600_000 });
+  const unlockLimit = new RateLimiter({ limit: 10, windowMs: 60_000 });
   const service = new GiftService({ giftsRepo, repliesRepo, media, config, repliesLimit,
     catalog, checkout, canvas });
   const router = new Router();
-  registerRoutes(router, { config, creationLimit, globalReplies, service, resolveUser });
+  registerRoutes(router, { config, creationLimit, globalReplies, unlockLimit, service, resolveUser });
   return { router, service, close: async () => {
-    [repliesLimit, globalReplies, creationLimit].forEach(limiter => limiter.close());
+    [repliesLimit, globalReplies, creationLimit, unlockLimit].forEach(limiter => limiter.close());
     if (!mysqlClient) await client?.close();
   } };
 }

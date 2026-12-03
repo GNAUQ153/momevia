@@ -8,6 +8,8 @@ import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { MySqlDesignsRepository } from '../../src/modules/designs/mysql.repository.mjs';
 import { MySqlPublicationUnitOfWork } from '../../src/modules/designs/mysql-publication.mjs';
 import { MySqlGiftsRepository } from '../../src/modules/gifts/mysql.repositories.mjs';
+import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
+import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { MySqlCheckoutRepository } from '../../src/modules/checkout/mysql.repository.mjs';
 import { CheckoutService } from '../../src/modules/checkout/checkout.service.mjs';
 import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
@@ -672,6 +674,32 @@ try {
     await assert.rejects(credentials2.login({ email: account.email, password: loser }), { status: 401 });
     const fresh = await sessions2.create(await credentials2.login({ email: account.email, password: winner }));
     assert.equal((await sessions.listActive(fresh)).sessions.length, 1);
+  });
+  await check('Card Studio: a password survives MySQL publication, replay and reload', async () => {
+    const config = { jwtSecret: uuid(), giftTtlDays: 365 };
+    const flags = { read: true, edit: true, publish: true };
+    const profile = { mode: 'mysql', supported: true };
+    const designs = new DesignsService({ repository: repo, publication: uow, config, flags, profile });
+    const actor = { sub: owner };
+    const { design: draft } = await designs.create(actor, { editor: 'card', source: { kind: 'blank' },
+      presetId: 'envelope-basic', cardTemplate: 'cherry-post', mutationId: uuid() });
+    for (const [key, text] of Object.entries({ senderName: 'An', recipientName: 'Mai', message: 'Quà MySQL' }))
+      draft.document.bindings[key].value = text;
+    await designs.save(actor, draft.id, { expectedRevision: draft.revision, mutationId: uuid(), document: draft.document, title: draft.title });
+    const request = { ...publishRequest(await designs.get(actor, draft.id)), password: 'Mở🎁!' };
+    const published = await designs.publish(actor, request);
+    assert.equal((await designs.publish(actor, request)).gift.id, published.gift.id);
+    const reader = new GiftService({ giftsRepo: new MySqlGiftsRepository(db2), config, canvas: { flags, profile } });
+    const { slug } = published.gift;
+    await assert.rejects(reader.publicGift(slug), { code: 'GIFT_PASSWORD_REQUIRED' });
+    const grant = await reader.unlock(slug, null, null, request.password);
+    const opened = await reader.publicGift(slug, null, null, grant);
+    assert.equal(opened.message, 'Quà MySQL');
+    assert(!Object.hasOwn(opened, 'passwordHash'));
+    const [[row]] = await admin.execute('SELECT payload FROM gifts WHERE slug=?', [slug]);
+    assert(!JSON.stringify(row.payload).includes(request.password));
+    await admin.execute('UPDATE gifts SET expires_at=UTC_TIMESTAMP(3) WHERE slug=?', [slug]);
+    await assert.rejects(reader.publicGift(slug, null, null, grant), { status: 410, code: 'GIFT_EXPIRED' });
   });
   console.log(`RESULT PASS ${count} isolated MySQL integration cases; mocks are not included.`);
 } finally {

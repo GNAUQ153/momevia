@@ -23,6 +23,7 @@ import { registerPublicationRoutes, streamAsset } from '../modules/designs/route
 import { retiredCatalog } from '../shared/retired-catalog.mjs';
 import { canvasError } from '../modules/designs/errors.mjs';
 import { requireGiftPermission } from '../modules/gifts/access.mjs';
+import { readGiftGrant, requireGiftGrant } from '../modules/gifts/password.mjs';
 import { createStudioRouter } from '../modules/studio/routes.mjs';
 
 const prefixes = [
@@ -101,6 +102,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     const gift = await gifts.service.validateSlug(params.slug);
     requireGiftPermission(gift, url.searchParams.get('invite'));
     receiptFor(gift, url.searchParams.get('r'));
+    requireGiftGrant(gift, readGiftGrant(req), config.jwtSecret);
     if (!designs.flags.read || !gift.documentSnapshot || !gift.assetIds?.includes(params.assetId)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy ảnh.');
     const asset = designs.profile.mode === 'mysql' ? await designs.publication.pinnedAsset(params.slug, params.assetId) : await designs.repository.getAsset(gift.userId, params.assetId);
     if (!asset || asset.status !== 'ready' || !designs.service.assetExists(asset)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy ảnh.');

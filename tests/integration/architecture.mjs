@@ -13,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { runHttpSmoke } from '../smoke/http.mjs';
 import { runAuthBoundary } from './auth-boundary.mjs';
+import { checkGiftPasswords } from './gift-password.mjs';
 
 // Cả hai topology chạy từ bản sao nguồn với dữ liệu và cổng loopback riêng.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -76,13 +77,14 @@ function request(base, pathname, {method='GET',body,raw,cookie,headers={},localA
 }
 
 // Quà mới chỉ tạo qua Card Studio: bản nháp → (ảnh) → lưu → kiểm tra → xuất bản.
-async function createCardGift(base, cookie, { access = { open: 'link', send: 'link', read: 'link' }, copy = {}, photo } = {}) {
+async function createCardGift(base, cookie, { access = { open: 'link', send: 'link', read: 'link' }, copy = {}, photo, password, personalization } = {}) {
   const created = await request(base, '/api/designs/designs', { method: 'POST', cookie, body: {
     source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', cardTemplate: 'cherry-post',
     title: 'Thiệp kiểm thử', mutationId: randomUUID(),
   } });
   assert.equal(created.status, 201);
   const design = created.data.design;
+  if (personalization) design.document.personalization = personalization;
   let assetId;
   if (photo) {
     const uploaded = await request(base, `/api/designs/designs/${design.id}/assets`, {
@@ -104,7 +106,7 @@ async function createCardGift(base, cookie, { access = { open: 'link', send: 'li
   assert.equal(preflight.data.canPublish, true);
   const published = await request(base, '/api/gifts/gifts/from-design', { method: 'POST', cookie, body: {
     designId: design.id, expectedRevision: current.revision, expectedDocumentHash: preflight.data.documentHash,
-    idempotencyKey: randomUUID(), access,
+    idempotencyKey: randomUUID(), access, password,
   } });
   assert.equal(published.status, 201);
   return { gift: published.data.gift, assetId };
@@ -247,6 +249,7 @@ async function checkGiftTransport(base, env, cookie, email, { cardGifts = true }
   assert.deepEqual(await sharp(loaded.bytes).raw().toBuffer(), await sharp(photo).raw().toBuffer());
   assert.equal((await sharp(loaded.bytes).metadata()).exif, undefined);
   console.log('PASS  Ảnh trong thiệp Card Studio đã gửi trả đúng bytes, không lộ EXIF');
+  await checkGiftPasswords(base, cookie, { request, createCardGift, photo });
 
   const repliesRoute = `/api/gifts/gifts/${slug}/replies`;
   for (let i = 0; i < 3; i++) {

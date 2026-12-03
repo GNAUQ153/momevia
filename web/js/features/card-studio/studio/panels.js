@@ -527,17 +527,25 @@ function photoPanel(api, set) {
 function stickerLibrary(api, set, target) {
   const filters = ['all', 'animated', ...STICKER_THEMES];
   const grid = html('div', 'cs-sticker-grid');
-  const themeChoice = choices({ label: t('cardStudio.sticker.theme'), options: filters.map(value => [value, t(`cardStudio.theme.${value}`)]),
-    read: () => api.state.stickerTheme, write: value => { api.state.stickerTheme = value; api.refreshPanel(); } });
-  const theme = api.state.stickerTheme;
-  for (const sticker of STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme))) {
-    const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', t(`cardStudio.sticker.${sticker.id}`)));
-    node.type = 'button';
-    node.title = t(`cardStudio.sticker.${sticker.id}`);
-    node.addEventListener('click', () => api.addSticker(sticker.id, target));
-    grid.append(node);
+  const themeChoice = menu(t('cardStudio.sticker.theme'), filters.map(value => [value, t(`cardStudio.theme.${value}`)]), theme => {
+    api.state.stickerTheme = theme;
+    renderGrid(theme);
+  });
+  themeChoice.node.classList.add('cs-sticker-filter');
+  function renderGrid(theme) {
+    const stickers = STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme));
+    grid.replaceChildren(...stickers.map(sticker => {
+      const name = t(`cardStudio.sticker.${sticker.id}`);
+      const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', name));
+      node.type = 'button';
+      node.title = name;
+      node.addEventListener('click', () => api.addSticker(sticker.id, target));
+      return node;
+    }));
   }
-  return [section(null, set.add(themeChoice), grid),
+  themeChoice.select.value = api.state.stickerTheme;
+  renderGrid(themeChoice.select.value);
+  return [section(null, themeChoice.node, grid),
     target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
 }
 

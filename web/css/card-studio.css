@@ -2668,6 +2668,11 @@ body.is-designing:has(.cs-workspace) {
   color: var(--cs-accent);
 }
 
+.cs-sticker-filter {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
 .cs-sticker-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2980,6 +2985,10 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-studio[data-panel-collapsed] .cs-studio__tools {
     grid-template-rows: auto auto;
+  }
+
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-sticker-grid) {
+    grid-template-rows: min(40dvh, 330px) auto;
   }
 
   .cs-studio[data-panel-collapsed] .cs-panel__body {

@@ -369,8 +369,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     await openPanel('card', 'card-stickers');
     const tiles = panel.locator('.cs-sticker-tile');
+    const themeMenu = panel.getByRole('combobox', { name: 'Chủ đề', exact: true });
     assert.equal(await tiles.count(), 524);
-    assert.equal(await panel.locator('[data-value="cutout-lunar-new-year"]').count(), 0);
+    assert.equal(await themeMenu.inputValue(), 'all');
+    assert.equal(await themeMenu.locator('option[value="cutout-lunar-new-year"]').count(), 0);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
     const christmasArt = tiles.locator('image[href*="/christmas-stickers/"]');
     const sourcePaths = () => christmasArt.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')).sort());
@@ -395,7 +397,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       ['cutout-flowers', 41],
     ];
     for (const [theme, count] of stickerSets) {
-      await panel.locator(`[data-value="${theme}"]`).click();
+      await themeMenu.selectOption(theme);
       assert.equal(await tiles.count(), count, theme);
     }
     await tiles.getByText('Hoa hướng dương', { exact: true }).click();
@@ -405,7 +407,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       ['y2k', 'chrome', 32], ['kawaii', 'sushi', 14], ['pixel', 'pixel', 25],
       ['doodle', 'ink', 42], ['clay', 'clay', 2], ['pop-art', 'comic', 16],
     ]) {
-      await panel.locator(`[data-value="${filter}"]`).click();
+      await themeMenu.selectOption(filter);
       const sources = await tiles.locator('image[href*="/style-stickers/"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
       assert.equal(new Set(sources).size, count);
       assert(sources.every(src => src.includes(`/style-stickers/${directory}/`)), filter);
@@ -415,7 +417,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await studio.locator('.cs-editor .cs-el.is-selected').locator(comicWow).waitFor();
     await openPanel('card', 'card-stickers');
     for (const theme of ['christmas', 'vintage']) {
-      await panel.locator(`[data-value="${theme}"]`).click();
+      await themeMenu.selectOption(theme);
       assert.deepEqual(await sourcePaths(), allChristmas);
     }
     await tiles.getByText('Dây cờ Merry Christmas', { exact: true }).click();
@@ -435,10 +437,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await framePhoto.waitFor();
     const heartPhotoId = (await framePhoto.getAttribute('href')).split('/').at(-1);
     await openPanel('card', 'card-stickers');
-    await panel.locator('[data-value="all"]').click();
+    await themeMenu.selectOption('all');
     await openPanel('envelope', 'envelope-stickers');
     await tiles.getByText('Bưu thiếp', { exact: true }).click();
-    await panel.locator('[data-value="animated"]').click();
+    await themeMenu.selectOption('animated');
     assert.equal(await tiles.count(), 20);
     const motions = await tiles.locator('[data-motion]').evaluateAll(nodes => nodes.map(node => node.dataset.motion));
     assert.equal(new Set(motions).size, 20);

@@ -1,3 +1,7 @@
+## Unreleased — Thu gọn bộ lọc chủ đề sticker (2026-12-03)
+
+- Trong thư viện sticker của thiệp và phong thư, các chủ đề nằm trong một danh sách thả xuống để hàng sticker đầu tiên hiển thị ngay dưới bộ lọc.
+
 ## Unreleased — 60 họ phông chữ tiếng Việt trong Card Studio (2026-12-03)
 
 - Bảng Font chữ có 60 họ phông, gồm 21 kiểu viết tay. Arial và Times New Roman dùng phông trên thiết bị, với Arimo và Tinos dự phòng.

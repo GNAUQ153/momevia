@@ -73,6 +73,31 @@ export const CARD_TEMPLATES = Object.freeze([
       ] },
   },
   {
+    // Thiệp cưới ngà và đỏ rượu: phong thư ngà ánh ngọc, dấu sáp đỏ rượu, hoa dâm bụt, thiên nga, chữ nghiêng thanh lịch.
+    id: 'ivory-romance', mode: 'invitation', themes: ['wedding', 'vintage'],
+    envelope: { shape: 'classic', color: '#f4efe6', material: 'pearl', texture: 'none', pattern: 'none', patternColor: '#d9c3a5',
+      stickers: [sticker(18, 246, 132, 'burgundy-hibiscus', -10), sticker(112, 262, 104, 'ivory-hibiscus', 14)] },
+    liner: { color: '#f8f3ea', pattern: 'none', patternColor: '#d9c3a5' },
+    seal: { kind: 'wax', color: '#7b2d3b', mark: 'flower', text: '' },
+    openEffect: { kind: 'gold-dust', intensity: 1, sound: true },
+    background: { kind: 'solid', color: '#f3ece3', accent: '#d9c3a5' },
+    card: { paper: '#fbf7f0', material: 'pearl', texture: 'grain', pattern: 'none', patternColor: '#d9c3a5', border: 'fine', borderColor: '#b8955a',
+      elements: copy => [
+        text(60, 86, 480, 30, { text: copy('kicker'), font: 'serif', size: 17, color: '#7a5a45', align: 'center', weight: 600, letterSpacing: 5, uppercase: true }),
+        text(40, 126, 520, 110, { text: '', font: 'italic', size: 70, color: '#7b2d3b', align: 'center', lineHeight: 1.05, binding: 'recipientName' }),
+        shape(230, 250, 140, 12, { shape: 'divider', stroke: '#b8955a', strokeWidth: 2 }),
+        text(60, 280, 480, 40, { text: copy('headline'), font: 'serif', size: 26, color: '#4a3a36', align: 'center' }),
+        image(165, 336, 270, 290, 'arch', '#fbf7f0'),
+        sticker(50, 540, 120, 'burgundy-hibiscus', -12),
+        sticker(428, 318, 112, 'vintage-swan', 6),
+        text(70, 646, 460, 110, { text: '', font: 'serif', size: 21, color: '#4a3a36', align: 'center', lineHeight: 1.5, binding: 'message' }),
+        text(70, 760, 460, 44, { text: '', font: 'italic', size: 30, color: '#7b2d3b', align: 'center', binding: 'senderName' }),
+      ] },
+    // Bố cục nội dung gợi ý cho thiệp cưới: gia đình, lịch, nhạc và hai chương câu chuyện (chương sau nền đậm).
+    detailBlocks: ['invitation', 'family', 'eventInfo', 'schedule', 'calendar', 'location', 'map', 'music',
+      'story', { type: 'story', tone: 'accent' }, 'rsvp', 'thanks'],
+  },
+  {
     id: 'christmas-classic', mode: 'greeting', themes: ['christmas', 'vintage'],
     envelope: { shape: 'pointed', color: '#790e20', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#9b2639', stickers: [] },
     liner: { color: '#f5eedb', pattern: 'gingham', patternColor: '#47755e' },
@@ -132,7 +157,7 @@ export function createCardDesign({ templateId = null, mode, copy = () => '', new
     items: { card: { kind: 'card', enabled: true } },
     event: {},
     // Thiệp mời có sẵn bố cục nội dung chi tiết gợi ý; thiệp chúc không có vùng này.
-    ...(cardMode === 'invitation' ? { details: createDetails(newId) } : {}),
+    ...(cardMode === 'invitation' ? { details: createDetails(newId, template.detailBlocks) } : {}),
   };
 }
 

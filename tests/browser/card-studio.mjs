@@ -156,7 +156,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         assert.equal(await editor.locator('.cs-rail__item[data-tab="details"]').count(), 1);
         // Thiệp mời soạn theo hành trình người nhận: Bìa → Phong thư → Thiệp → Mục lục → từng trang con.
         assert.deepEqual(await editor.locator('.cs-step').evaluateAll(nodes => nodes.map(node => node.dataset.step)),
-          ['cover', 'envelope', 'card', 'hub', 'info', 'story', 'rsvp']);
+          ['cover', 'envelope', 'card', 'hub', 'info', 'music', 'story', 'rsvp']);
         await editor.locator('.cs-step[data-step="cover"]').click();
         await editor.locator('.cs-panel').getByLabel('Tiêu đề', { exact: true }).fill('Daisy & Ben');
         await editor.locator('.cs-canvas .cs-cover__title').getByText('Daisy & Ben').waitFor();

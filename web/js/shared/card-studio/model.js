@@ -76,9 +76,9 @@ const OBJECT_KEYS = Object.freeze({
  * Nội dung chi tiết của thiệp mời: các khối hiển thị trong vùng cuộn dọc bên dưới phong thư.
  * Khác hẳn vật phẩm tương tác (nằm trong phong thư). Thiệp chúc không có vùng này.
  */
-export const DETAIL_BLOCKS = Object.freeze(['invitation', 'family', 'eventInfo', 'photos', 'video', 'saveDate', 'calendar', 'countdown',
+export const DETAIL_BLOCKS = Object.freeze(['invitation', 'family', 'eventInfo', 'photos', 'video', 'music', 'saveDate', 'calendar', 'countdown',
   'schedule', 'location', 'map', 'dressCode', 'rules', 'story', 'rsvp', 'thanks']);
-export const DETAIL_LIMITS = Object.freeze({ blocks: 16, title: 120, text: 1200, story: 2000, photos: 6, entries: 12,
+export const DETAIL_LIMITS = Object.freeze({ blocks: 20, title: 120, text: 1200, story: 2000, photos: 6, entries: 12,
   entryTime: 20, entryText: 200, colors: 6, query: 300, sides: 2, sideLabel: 40, sideNames: 240, sidePlace: 120,
   partners: 2, partner: 60, monogram: 4, cover: 120, sectionTitle: 60, sectionText: 120, signature: 200 });
 // Trường của từng loại khối; Studio dựng ô nhập theo đúng bảng này.
@@ -89,6 +89,8 @@ export const DETAIL_FIELDS = Object.freeze({
   eventInfo: ['title'],
   photos: ['title', 'assetIds'],
   video: ['title', 'assetId'],
+  // Bài hát của thiệp: nhạc có sẵn (trackId) hoặc tệp âm thanh tải lên (assetId), lời đề tặng ngắn.
+  music: ['title', 'text', 'trackId', 'assetId'],
   saveDate: ['title'],
   // Lịch tháng của ngày sự kiện, đánh dấu ngày bằng hình tim.
   calendar: ['title'],
@@ -98,16 +100,19 @@ export const DETAIL_FIELDS = Object.freeze({
   map: ['title', 'query', 'display'],
   dressCode: ['title', 'text', 'colors'],
   rules: ['title', 'text'],
-  story: ['title', 'text', 'assetId'],
+  // Mỗi khối câu chuyện là một chương; tone 'accent' là chương nền đậm màu con dấu.
+  story: ['title', 'text', 'assetId', 'tone'],
   rsvp: ['title', 'text'],
   thanks: ['title', 'text'],
 });
 export const DETAIL_MAP_DISPLAY = Object.freeze(['link', 'embed']);
+export const DETAIL_STORY_TONES = Object.freeze(['paper', 'accent']);
 // Cách trình bày sau khi mở thư: cuộn dọc mọi khối, hoặc trang mục lục dẫn tới từng trang con.
 export const DETAIL_LAYOUTS = Object.freeze(['scroll', 'hub']);
 // Trang con của bố cục mục lục; mỗi loại khối thuộc đúng một trang.
 export const DETAIL_SECTIONS = Object.freeze({
   info: Object.freeze(['invitation', 'family', 'eventInfo', 'saveDate', 'calendar', 'countdown', 'schedule', 'location', 'map', 'dressCode', 'rules']),
+  music: Object.freeze(['music']),
   story: Object.freeze(['story', 'photos', 'video']),
   rsvp: Object.freeze(['rsvp', 'thanks']),
 });
@@ -266,7 +271,7 @@ function validateElements(list, path, max, context, ids = new Set()) {
   });
 }
 
-function validateDetails(details, path, { assetIds, videoIds }) {
+function validateDetails(details, path, { assetIds, videoIds, audioIds }) {
   object(details, path, ['blocks', 'layout', 'cover', 'sections', 'signature'], ['blocks']);
   optional(details, 'layout', value => choice(value, path + '.layout', DETAIL_LAYOUTS));
   optional(details, 'signature', value => text(value, path + '.signature', DETAIL_LIMITS.signature));
@@ -302,7 +307,8 @@ function validateDetails(details, path, { assetIds, videoIds }) {
     optional(block, 'assetId', value => {
       if (value === null) return;
       identifier(value, at + '.assetId');
-      if (!(block.type === 'video' ? videoIds : assetIds).has(value)) fail(at + '.assetId', 'tệp chưa được khai báo trong assets.');
+      const declared = { video: videoIds, music: audioIds }[block.type] ?? assetIds;
+      if (!declared.has(value)) fail(at + '.assetId', 'tệp chưa được khai báo trong assets.');
     });
     optional(block, 'assetIds', list => {
       if (!Array.isArray(list) || list.length > DETAIL_LIMITS.photos || new Set(list).size !== list.length)
@@ -327,6 +333,8 @@ function validateDetails(details, path, { assetIds, videoIds }) {
       if (!Array.isArray(list) || list.length > DETAIL_LIMITS.partners) fail(at + '.partners', `tối đa ${DETAIL_LIMITS.partners} tên.`);
       list.forEach((name, position) => text(name, `${at}.partners.${position}`, DETAIL_LIMITS.partner));
     });
+    optional(block, 'trackId', value => { if (value !== null) choice(value, at + '.trackId', CARD_RECORD_TRACKS); });
+    optional(block, 'tone', value => choice(value, at + '.tone', DETAIL_STORY_TONES));
     optional(block, 'monogram', value => text(value, at + '.monogram', DETAIL_LIMITS.monogram));
     optional(block, 'entries', list => {
       if (!Array.isArray(list) || list.length > DETAIL_LIMITS.entries) fail(at + '.entries', `tối đa ${DETAIL_LIMITS.entries} mốc.`);
@@ -465,7 +473,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   if (Object.hasOwn(value, 'details')) {
     // Nội dung chi tiết chỉ thuộc thiệp mời: không để dữ liệu lẫn sang thiệp chúc.
     if (value.mode !== 'invitation') fail(path + '.details', 'chỉ thiệp mời có nội dung chi tiết.');
-    validateDetails(value.details, path + '.details', { assetIds, videoIds });
+    validateDetails(value.details, path + '.details', { assetIds, videoIds, audioIds });
   }
   return value;
 }
@@ -504,13 +512,18 @@ export function cardStudioAssetIds(design) {
 export function createDetailBlock(type, newId = () => elementId()) {
   if (!DETAIL_BLOCKS.includes(type)) throw new RangeError(`Không có khối ${type}.`);
   const side = () => ({ label: '', names: '', place: '' });
-  const empty = { assetIds: [], entries: [], colors: [], display: 'link', assetId: null, sides: [side(), side()], partners: ['', ''] };
+  const empty = { assetIds: [], entries: [], colors: [], display: 'link', assetId: null, sides: [side(), side()], partners: ['', ''],
+    trackId: 'music-serenade', tone: 'paper' };
   return Object.fromEntries([['id', newId()], ['type', type],
-    ...DETAIL_FIELDS[type].map(field => [field, structuredClone(empty[field] ?? '')])]);
+    ...DETAIL_FIELDS[type].map(field => [field, structuredClone(Object.hasOwn(empty, field) ? empty[field] : '')])]);
 }
 
-export function createDetails(newId = () => elementId()) {
-  return { layout: 'hub', blocks: DEFAULT_DETAIL_BLOCKS.map(type => createDetailBlock(type, newId)) };
+/** Nội dung chi tiết mới; mỗi mục là loại khối hoặc { type, ...trường mặc định } (bộ mẫu dùng để gợi ý bố cục). */
+export function createDetails(newId = () => elementId(), types = DEFAULT_DETAIL_BLOCKS) {
+  return { layout: 'hub', blocks: types.map(entry => {
+    const { type, ...fields } = typeof entry === 'string' ? { type: entry } : entry;
+    return { ...createDetailBlock(type, newId), ...structuredClone(fields) };
+  }) };
 }
 
 /** Các khối đang hiện của thiệp mời; thiệp chúc luôn trả về danh sách rỗng. */

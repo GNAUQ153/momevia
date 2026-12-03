@@ -217,9 +217,9 @@ export class CardStudio {
     const state = { stickerTheme: 'all', detailBlock: null };
     const detailLabel = t('cardStudio.details.history');
     const findBlock = (design, id) => design.details?.blocks.find(block => block.id === id);
-    const declareVideo = (document, assetId) => {
+    const declareMedia = (document, assetId, kind) => {
       if (document.schemaVersion < 3) document.schemaVersion = document.registryVersion = 3;
-      if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ assetId, kind: 'video' });
+      if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ assetId, kind });
     };
     return {
       state,
@@ -283,8 +283,8 @@ export class CardStudio {
       async uploadDetailMedia(id, files) {
         const block = findBlock(studio.#document().cardStudio, id);
         if (!block || !files.length) return;
-        const video = block.type === 'video';
-        const upload = video ? studio.#host.uploadVideo : studio.#host.upload;
+        const kind = { video: 'video', music: 'audio' }[block.type] ?? 'image';
+        const upload = { video: studio.#host.uploadVideo, audio: studio.#host.uploadAudio, image: studio.#host.upload }[kind];
         if (!upload) return studio.#host.onError(new Error(t('cardStudio.tf.videoUnavailable')));
         const key = 'detail:' + id;
         if (pendingItems.has(key)) return;
@@ -306,8 +306,8 @@ export class CardStudio {
             }
             const previous = target.assetId;
             target.assetId = ids[0];
-            if (video) declareVideo(document, ids[0]);
-            else declareImages(document, [ids[0]]);
+            if (kind === 'image') declareImages(document, [ids[0]]);
+            else declareMedia(document, ids[0], kind);
             if (previous) releaseUnusedAssets(document, [previous]);
           }, detailLabel);
         } catch (error) {

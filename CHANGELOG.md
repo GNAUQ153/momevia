@@ -1,3 +1,13 @@
+## Unreleased — Thiệp mời theo hành trình (đợt 2): nhạc đĩa than, chương câu chuyện, bộ thiệp cưới (2026-12-03)
+
+- Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.
+- Bố cục mục lục: huy hiệu cạnh khung đầu tiên là **đĩa than** dẫn tới trang **Nhạc** (quay theo nhạc). Studio có thêm bước **Nhạc** trên thanh các bước.
+- **Câu chuyện nhiều chương**: mỗi khối câu chuyện là một chương có nhãn "Chương 01, 02…", ảnh minh hoạ và lựa chọn **Nền chương** (giấy ngà hoặc nền đậm màu con dấu).
+- Bộ thiết kế mới **Ivory Romance** (thiệp cưới ngà và đỏ rượu, hoa dâm bụt, thiên nga, dấu sáp hoa) với bố cục nội dung gợi ý: lời mời, gia đình hai bên, thông tin, lịch trình, lịch ngày vui, địa điểm, bản đồ, nhạc, hai chương câu chuyện, xác nhận tham dự và lời cảm ơn.
+- Thêm dịp **Đám cưới** vào bộ lọc Khám phá và menu "Thiệp theo dịp".
+- Sửa: khối câu chuyện/video mới thêm có trường tệp rỗng (`""`) thay vì `null` khiến bản nháp không lưu được.
+- Mô hình dữ liệu dùng chung thay đổi (khối `music`, trường `tone`, bộ mẫu `ivory-romance`): **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
+
 ## Unreleased — Thiệp mời theo hành trình: bìa, mục lục và trang con (đợt 1) (2026-12-03)
 
 - Studio của thiệp mời có thanh các bước theo đúng thứ tự khách xem: **Bìa → Phong thư → Thiệp → Mục lục → Thông tin · Câu chuyện · Phản hồi** (hoặc **Nội dung** khi chọn cuộn dọc). Chọn bước nào thì canvas hiện đúng màn hình đó và bảng bên trái hiện ô soạn của bước đó; bấm khung trên canvas cũng chuyển bước.

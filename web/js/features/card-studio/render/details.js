@@ -1,4 +1,5 @@
 import { t } from '../../../core/i18n.js';
+import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { DETAIL_SECTIONS, detailSection, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
 import { html, svg } from './paint.js';
 import { updateCardCountdowns } from './utilities.js';
@@ -93,11 +94,63 @@ function googleCalendar(event, at) {
   return 'https://calendar.google.com/calendar/render?' + params;
 }
 
+// Đĩa than: rãnh, nhãn giữa màu con dấu; quay khi nhạc đang phát.
+function vinyl(className = 'cs-vinyl') {
+  const disc = html('span', className, html('span', 'cs-vinyl__label', html('span', 'cs-vinyl__hole')));
+  disc.setAttribute('aria-hidden', 'true');
+  return disc;
+}
+
+/**
+ * Trình phát của khối Nhạc: đĩa than quay, nút Phát/Tạm dừng và Tắt tiếng.
+ * Nhạc tiếp tục khi khách chuyển trang con; dừng khi rời thiệp (dispose).
+ */
+function musicPlayer(block, { assetUrl, signal, players }) {
+  const track = block.trackId ? soundtrackById(block.trackId) : null;
+  const source = block.assetId ? assetUrl(block.assetId) : track?.src;
+  if (!source) return null;
+  const audio = html('audio');
+  audio.preload = 'none';
+  audio.loop = true;
+  audio.src = source;
+  const disc = vinyl('cs-vinyl cs-music__disc');
+  const play = html('button', 'cs-music__button is-primary', t('cardStudio.details.music.play'));
+  play.type = 'button';
+  const mute = html('button', 'cs-music__button', t('cardStudio.details.music.mute'));
+  mute.type = 'button';
+  mute.setAttribute('aria-pressed', 'false');
+  const status = html('p', 'cs-music__status');
+  status.setAttribute('role', 'status');
+  const sync = () => {
+    const playing = !audio.paused;
+    play.textContent = t(playing ? 'cardStudio.details.music.pause' : 'cardStudio.details.music.play');
+    disc.classList.toggle('is-playing', playing);
+    for (const node of players.charms) node.classList.toggle('is-playing', playing);
+  };
+  play.addEventListener('click', () => {
+    if (!audio.paused) return audio.pause();
+    status.textContent = '';
+    void audio.play().catch(error => { if (error.name !== 'AbortError') status.textContent = t('cardStudio.packet.audioError'); });
+  }, { signal });
+  mute.addEventListener('click', () => {
+    audio.muted = !audio.muted;
+    mute.setAttribute('aria-pressed', String(audio.muted));
+    mute.textContent = t(audio.muted ? 'cardStudio.details.music.unmute' : 'cardStudio.details.music.mute');
+  }, { signal });
+  for (const type of ['playing', 'pause', 'ended']) audio.addEventListener(type, sync, { signal });
+  players.audio.push(audio);
+  const name = block.assetId ? null : track ? t(track.titleKey) : null;
+  return html('div', 'cs-music', disc,
+    name ? html('p', 'cs-music__track', name) : null,
+    block.text?.trim() ? html('p', 'cs-music__quote', block.text.trim()) : null,
+    html('div', 'cs-music__controls', play, mute), audio, status);
+}
+
 /**
  * Nội dung của từng khối. Trả null khi khối chưa có gì để hiện (trang người nhận bỏ qua khối đó;
  * Studio hiện gợi ý nhập liệu thay thế).
  */
-function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls }) {
+function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls, players }) {
   const event = design.event ?? {};
   const at = eventInstant(event);
   switch (block.type) {
@@ -120,6 +173,8 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
         paragraph(block.text, 'cs-family__announce'),
         people.length ? html('p', 'cs-family__partners', ...people) : null);
     }
+    case 'music':
+      return musicPlayer(block, { assetUrl, signal, players });
     case 'calendar':
       if (!at) return null;
       return html('div', 'cs-detail__calendar', monthCalendar(at), calendarActions(event, at, { signal, urls }));
@@ -290,6 +345,8 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   element.style.setProperty('--details-paper', design.card.paper);
   element.style.setProperty('--details-accent', design.seal.color);
   const sections = [];
+  const players = { audio: [], charms: [] };
+  let chapter = 0;
   let replyMounted = false;
   let rsvpMounted = false;
   for (const block of visibleDetailBlocks(design)) {
@@ -297,11 +354,15 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
     const reply = first && !replyMounted ? mountReply : undefined;
     if (reply) replyMounted = true;
     if (first && mountRsvp) rsvpMounted = true;
-    const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, signal: lifetime.signal, urls });
+    const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, signal: lifetime.signal, urls, players });
     if (!body && !placeholders) continue;
-    const node = html('section', 'cs-detail cs-detail--' + block.type,
+    // Khối câu chuyện là các chương đánh số; chương nền đậm dùng màu con dấu.
+    const label = block.type === 'story'
+      ? html('p', 'cs-detail__chapter', t('cardStudio.details.chapter', { number: String(++chapter).padStart(2, '0') })) : null;
+    const node = html('section', 'cs-detail cs-detail--' + block.type, label,
       html('h2', 'cs-detail__title', block.title?.trim() || t(`cardStudio.details.block.${block.type}.title`)),
       body ?? html('p', 'cs-detail__placeholder', t(`cardStudio.details.block.${block.type}.empty`)));
+    if (block.type === 'story' && block.tone === 'accent') node.classList.add('is-accent');
     node.dataset.blockId = block.id;
     sections.push({ section: detailSection(block.type), node });
   }
@@ -327,7 +388,16 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
       title: design.details?.sections?.[id]?.title?.trim() || t(`cardStudio.details.section.${id}.title`),
       text: design.details?.sections?.[id]?.text?.trim() || t(`cardStudio.details.section.${id}.text`),
     });
-    const ids = detailSectionIds().filter(id => placeholders || sections.some(item => item.section === id));
+    const has = id => sections.some(item => item.section === id);
+    let ids = detailSectionIds().filter(id => id !== 'music' && (placeholders || has(id)));
+    // Trang Nhạc không có khung riêng: huy hiệu đĩa than cạnh khung đầu tiên mở trang này.
+    // Thiệp chỉ có nhạc thì Nhạc thành khung duy nhất.
+    let music = placeholders || has('music');
+    if (!ids.length && music) {
+      ids = ['music'];
+      music = false;
+    }
+    const pageIds = music ? [...ids.slice(0, 1), 'music', ...ids.slice(1)] : ids;
     const hub = html('div', 'cs-hub');
     hub.dataset.detailsPage = 'hub';
     const frames = html('ol', 'cs-hub__frames');
@@ -339,20 +409,38 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
       frame.type = 'button';
       frame.dataset.section = id;
       frame.addEventListener('click', () => show(id, { focus: true }), { signal: lifetime.signal });
-      const charm = html('span', 'cs-hub__charm', ornament(id));
-      charm.setAttribute('aria-hidden', 'true');
+      let charm;
+      if (index === 0 && music) {
+        charm = html('button', 'cs-hub__charm cs-hub__charm--music', vinyl('cs-vinyl cs-hub__vinyl'),
+          html('span', 'visually-hidden', copy('music').title));
+        charm.type = 'button';
+        charm.dataset.section = 'music';
+        charm.addEventListener('click', () => show('music', { focus: true }), { signal: lifetime.signal });
+        players.charms.push(charm);
+      } else {
+        charm = html('span', 'cs-hub__charm', ornament(id));
+        charm.setAttribute('aria-hidden', 'true');
+      }
       const item = html('li', 'cs-hub__item', frame, charm);
       item.dataset.side = index % 2 ? 'end' : 'start';
       frames.append(item);
+    }
+    for (const id of pageIds) {
+      const { title } = copy(id);
       const back = html('button', 'cs-hub__back', '← ' + t('cardStudio.details.hub.back'));
       back.type = 'button';
       back.addEventListener('click', () => show('hub', { focus: true, from: id }), { signal: lifetime.signal });
       const heading = html('h2', 'cs-hub__page-title', title);
       heading.tabIndex = -1;
       const content = sections.filter(entry => entry.section === id).map(entry => entry.node);
+      // Tiêu đề khối trùng tiêu đề trang (vd. trang Nhạc chỉ có một khối): chỉ giữ cho trình đọc màn hình.
+      for (const node of content) {
+        const blockTitle = node.querySelector(':scope > .cs-detail__title');
+        if (blockTitle?.textContent.trim() === title) blockTitle.classList.add('visually-hidden');
+      }
       const pageNode = html('div', 'cs-hub__page', back, heading,
         ...(content.length ? content : [html('p', 'cs-detail__placeholder', t('cardStudio.details.section.empty'))]),
-        id === ids.at(-1) ? signatureLine(design) : null);
+        id === pageIds.at(-1) ? signatureLine(design) : null);
       pageNode.dataset.detailsPage = id;
       pageNode.hidden = true;
       pages.set(id, pageNode);
@@ -382,6 +470,11 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
     empty: sections.length === 0 && (layout === 'scroll' || !placeholders),
     show: target => show(target),
     dispose() {
+      for (const audio of players.audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
       lifetime.abort();
       clearInterval(timer);
       for (const url of urls) URL.revokeObjectURL(url);

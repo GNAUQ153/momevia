@@ -25,7 +25,7 @@ test('Thiệp mời có sẵn bố cục nội dung chi tiết; thiệp chúc kh
 });
 
 test('Mỗi loại khối có đúng bộ trường và được kiểm tra chặt', () => {
-  assert.equal(DETAIL_BLOCKS.length, 16);
+  assert.equal(DETAIL_BLOCKS.length, 17);
   for (const type of DETAIL_BLOCKS) {
     const block = createDetailBlock(type, newId);
     assert.deepEqual(Object.keys(block).sort(), ['id', 'type', ...DETAIL_FIELDS[type]].sort(), type);
@@ -81,10 +81,30 @@ test('Bố cục mục lục, bìa, tiêu đề trang con, ký tên và khối g
     sections: { info: { title: 'Thông tin', text: 'Chạm vào đây' } }, blocks: [...design.details.blocks, family] };
   validateCardStudio({ ...design, details });
   assert.throws(() => validateCardStudio({ ...design, details: { ...details, layout: 'grid' } }), /layout/);
-  assert.throws(() => validateCardStudio({ ...design, details: { ...details, sections: { music: {} } } }), /không được hỗ trợ/);
+  assert.throws(() => validateCardStudio({ ...design, details: { ...details, sections: { gallery: {} } } }), /không được hỗ trợ/);
   assert.throws(() => validateCardStudio({ ...design, details: { ...details, cover: { title: 'x'.repeat(DETAIL_LIMITS.cover + 1) } } }), /cover\.title/);
   const tooMany = { ...family, sides: [...family.sides, family.sides[0]] };
   assert.throws(() => validateCardStudio({ ...design, details: { blocks: [tooMany] } }), /tối đa 2 bên/);
   assert.throws(() => validateCardStudio({ ...design, details: { blocks: [{ ...family, monogram: 'ABCDE' }] } }), /monogram/);
   assert.throws(() => validateCardStudio({ ...design, details: { blocks: [{ ...family, sides: [{ label: 'x' }] }] } }), /thiếu trường/);
+});
+
+test('Khối Nhạc dùng bài có sẵn hoặc tệp âm thanh đã khai báo; chương câu chuyện có nền đậm; bộ thiệp cưới có bố cục gợi ý', () => {
+  const design = createCardDesign({ templateId: 'ivory-romance', newId });
+  assert.equal(design.mode, 'invitation');
+  validateCardStudio(design);
+  const types = design.details.blocks.map(block => block.type);
+  for (const type of ['family', 'calendar', 'music']) assert(types.includes(type), type);
+  const stories = design.details.blocks.filter(block => block.type === 'story');
+  assert.deepEqual(stories.map(block => block.tone), ['paper', 'accent']);
+  const music = design.details.blocks.find(block => block.type === 'music');
+  assert.equal(music.assetId, null, 'Khối mới chưa có tệp: assetId là null, không phải chuỗi rỗng');
+  assert.throws(() => validateCardStudio({ ...design, details: { blocks: [{ ...music, trackId: 'khong-co' }] } }), /trackId/);
+  assert.throws(() => validateCardStudio({ ...design, details: { blocks: [{ ...music, assetId: 'song1' }] } }), /chưa được khai báo/);
+  // Tệp âm thanh phải nằm trong nhóm audio, không nhận ảnh.
+  assert.throws(() => validateCardStudio({ ...design, details: { blocks: [{ ...music, assetId: 'song1' }] } }, { assetIds: new Set(['song1']) }), /chưa được khai báo/);
+  validateCardStudio({ ...design, details: { blocks: [{ ...music, assetId: 'song1' }] } }, { audioIds: new Set(['song1']) });
+  assert.throws(() => validateCardStudio({ ...design, details: { blocks: [{ ...stories[0], tone: 'neon' }] } }), /tone/);
+  // Khối mới tạo từ bảng soạn cũng không có chuỗi rỗng ở trường tệp.
+  for (const type of ['story', 'video', 'music']) assert.equal(createDetailBlock(type, newId).assetId, null, type);
 });

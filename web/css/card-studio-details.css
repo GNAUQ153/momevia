@@ -1360,3 +1360,154 @@ body.is-playing-gift .recipient-section--invitation {
   display: grid;
   gap: 8px;
 }
+
+/* 15. Khối Nhạc: đĩa than quay khi phát, nút Phát/Tạm dừng và Tắt tiếng; huy hiệu đĩa than trên mục lục. */
+.cs-vinyl {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #1d1013 0 2px, #2c171c 2px 4px),
+    #1d1013;
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 6%),
+    0 22px 34px -20px rgb(40 10 20 / 75%);
+}
+.cs-vinyl::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, transparent 0 12%, rgb(255 255 255 / 14%) 16%, transparent 22% 62%, rgb(255 255 255 / 10%) 66%, transparent 72%);
+  content: "";
+}
+.cs-vinyl__label {
+  display: grid;
+  place-items: center;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--details-accent) 55%, #f6e7c8), var(--details-accent));
+  box-shadow: 0 0 0 3px #f1e2c4;
+}
+.cs-vinyl__hole {
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f6efe6;
+}
+.cs-vinyl.is-playing,
+.is-playing > .cs-vinyl {
+  animation: cs-vinyl-spin 3.2s linear infinite;
+}
+@keyframes cs-vinyl-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.cs-music {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.cs-music__disc {
+  width: min(240px, 70%);
+}
+.cs-music__track {
+  margin: 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem);
+  font-style: italic;
+}
+.cs-music__quote {
+  margin: 0;
+  color: #6b5a52;
+  font-style: italic;
+  white-space: pre-line;
+}
+.cs-music__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 420px);
+}
+.cs-music__button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--details-accent);
+  border-radius: 999px;
+  color: var(--details-accent);
+  background: #fffdf9;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-music__button.is-primary {
+  color: #ffffff;
+  background: var(--details-accent);
+}
+.cs-music__button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--details-accent) 12%, #ffffff);
+}
+.cs-music__button:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+.cs-music__status:empty {
+  display: none;
+}
+.cs-hub__charm--music {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+.cs-hub__charm--music .cs-hub__vinyl {
+  width: 100%;
+}
+.cs-hub__charm--music:hover .cs-hub__vinyl {
+  transform: scale(1.04);
+}
+.cs-hub__charm--music:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 4px;
+}
+
+/* 16. Chương câu chuyện: nhãn "Chương 01", ảnh lớn, chương nền đậm màu con dấu. */
+.cs-detail--story {
+  justify-items: center;
+  text-align: center;
+}
+.cs-detail__chapter {
+  margin: 0;
+  color: #8a7462;
+  font-size: 12px;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+}
+.cs-detail--story .cs-detail__title {
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.3rem);
+}
+.cs-detail--story .cs-detail__text {
+  text-align: left;
+}
+.cs-detail--story.is-accent {
+  color: #fbefe0;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--details-accent) 88%, #ffffff), color-mix(in srgb, var(--details-accent) 85%, #000000));
+}
+.cs-detail--story.is-accent .cs-detail__title {
+  color: #f6e2c2;
+}
+.cs-detail--story.is-accent .cs-detail__chapter {
+  color: #f1d9b8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-vinyl.is-playing,
+  .is-playing > .cs-vinyl {
+    animation: none;
+  }
+}

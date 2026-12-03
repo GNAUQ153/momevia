@@ -1,7 +1,8 @@
 import { t } from '../../../core/i18n.js';
-import { DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_SECTIONS, detailSection } from '../../../shared/card-studio/index.js';
+import { CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_SECTIONS, detailSection } from '../../../shared/card-studio/index.js';
 import { detailSectionIds, detailsLayout } from '../render/details.js';
 import { html } from '../render/paint.js';
+import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { ControlSet, button, choices, field, section, swatches, textInput } from './controls.js';
 import { icon } from './icons.js';
 
@@ -61,6 +62,18 @@ function blockEditor(api, set, block) {
       placeholder: 'B&D', read: read('monogram'), write: write('monogram') })));
     if (key === 'assetIds') controls.push(photoList(api, set, block));
     if (key === 'assetId') controls.push(singleMedia(api, set, block));
+    if (key === 'trackId') controls.push(set.add(choices({ label: t('cardStudio.packet.music'),
+      options: CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)]),
+      // Tệp tải lên được ưu tiên; chọn bài có sẵn thì bỏ tệp đó.
+      read: design => { const current = design.details?.blocks.find(item => item.id === block.id); return current?.assetId ? null : current?.trackId; },
+      write: trackId => {
+        const current = api.detailBlocks().find(item => item.id === block.id);
+        if (current?.assetId) api.removeDetailMedia(block.id, current.assetId);
+        api.patchDetailBlock(block.id, { trackId });
+      } })));
+    if (key === 'tone') controls.push(set.add(choices({ label: t('cardStudio.details.field.tone'),
+      options: [['paper', t('cardStudio.details.tone.paper')], ['accent', t('cardStudio.details.tone.accent')]],
+      read: design => read('tone')(design) ?? 'paper', write: write('tone', false) })));
   }
   if (['eventInfo', 'saveDate', 'calendar', 'countdown', 'location', 'map'].includes(block.type)) {
     const edit = html('button', 'cs-link-button', t('cardStudio.details.editEvent'));
@@ -179,11 +192,13 @@ function photoList(api, set, block) {
 
 function singleMedia(api, set, block) {
   const video = block.type === 'video';
+  const audio = block.type === 'music';
   if (video && !api.canUploadVideo) return html('p', 'cs-panel__note', t('cardStudio.tf.videoUnavailable'));
-  const input = fileInput(video ? 'video/webm,.webm' : 'image/png,image/jpeg,image/webp', false, files => void api.uploadDetailMedia(block.id, files));
+  const accept = video ? 'video/webm,.webm' : audio ? 'audio/*,.mp3,.wav,.m4a,.ogg' : 'image/png,image/jpeg,image/webp';
+  const input = fileInput(accept, false, files => void api.uploadDetailMedia(block.id, files));
   const status = html('p', 'cs-panel__note');
   status.setAttribute('role', 'status');
-  const pick = button(t(video ? 'cardStudio.tf.uploadVideo' : 'cardStudio.photo.upload'), () => input.click(), { icon: icon('upload', 16) });
+  const pick = button(t(video ? 'cardStudio.tf.uploadVideo' : audio ? 'cardStudio.packet.uploadAudio' : 'cardStudio.photo.upload'), () => input.click(), { icon: icon('upload', 16) });
   const remove = button(t('cardStudio.packet.remove'), () => {
     const current = api.detailBlocks().find(item => item.id === block.id)?.assetId;
     if (current) api.removeDetailMedia(block.id, current);
@@ -191,10 +206,10 @@ function singleMedia(api, set, block) {
   set.add({ node: status, update(design) {
     const current = design.details?.blocks.find(item => item.id === block.id)?.assetId;
     remove.hidden = !current;
-    status.textContent = t(current ? (video ? 'cardStudio.tf.videoReady' : 'cardStudio.packet.photoReady')
-      : (video ? 'cardStudio.tf.videoEmpty' : 'cardStudio.packet.noPhoto'));
+    status.textContent = t(current ? (video ? 'cardStudio.tf.videoReady' : audio ? 'cardStudio.packet.voiceReady' : 'cardStudio.packet.photoReady')
+      : (video ? 'cardStudio.tf.videoEmpty' : audio ? 'cardStudio.details.music.libraryInUse' : 'cardStudio.packet.noPhoto'));
   } });
-  return field(t(video ? 'cardStudio.details.field.video' : 'cardStudio.details.field.image'),
+  return field(t(video ? 'cardStudio.details.field.video' : audio ? 'cardStudio.details.field.audio' : 'cardStudio.details.field.image'),
     html('div', '', html('div', 'cs-button-row', pick, remove), input, status));
 }
 
@@ -256,7 +271,8 @@ function sectionCopy(api, set) {
     return section(t(`cardStudio.step.${id}`),
       set.add(textInput({ label: t('cardStudio.details.hub.title'), max: DETAIL_LIMITS.sectionTitle,
         placeholder: t(`cardStudio.details.section.${id}.title`), read: design => design.details?.sections?.[id]?.title ?? '', write: write('title') })),
-      set.add(textInput({ label: t('cardStudio.details.hub.text'), max: DETAIL_LIMITS.sectionText,
+      // Trang Nhạc mở từ huy hiệu đĩa than nên không có dòng gợi ý trên khung.
+      id === 'music' ? null : set.add(textInput({ label: t('cardStudio.details.hub.text'), max: DETAIL_LIMITS.sectionText,
         placeholder: t(`cardStudio.details.section.${id}.text`), read: design => design.details?.sections?.[id]?.text ?? '', write: write('text') })),
       open);
   });

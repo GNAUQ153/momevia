@@ -4,14 +4,14 @@ import { html, paperLayers, svg } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { renderSticker } from './sticker.js';
 
-// Font có bộ chữ tiếng Việt đầy đủ trong repo (assets/fonts/app): không lỗi dấu trên mọi thiết bị.
+const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
+  id, { family: '"' + name + '", ' + fallback, style: 'normal' },
+]));
+// Older documents can select Fraunces by a style preset.
 export const CARD_FONTS = Object.freeze({
-  display: { family: '"Fraunces", Georgia, serif', style: 'normal' },
-  serif: { family: '"Fraunces", Georgia, serif', style: 'normal' },
-  italic: { family: '"Fraunces", Georgia, serif', style: 'italic' },
-  sans: { family: '"Be Vietnam Pro", system-ui, sans-serif', style: 'normal' },
-  grotesk: { family: '"Bricolage Grotesque", "Be Vietnam Pro", sans-serif', style: 'normal' },
-  ...Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [id, { family: '"' + name + '", ' + fallback, style: 'normal' }])),
+  ...families,
+  serif: families.display,
+  italic: { ...families.display, style: 'italic' },
 });
 
 // Mép giấy xé tay (deckle) và viền vỏ sò: sinh tất định từ kích thước, không ngẫu nhiên giữa các lần vẽ.

@@ -1,4 +1,5 @@
 import { t } from '../../../core/i18n.js';
+import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, stickerById } from '../../../shared/card-studio/index.js';
@@ -403,7 +404,7 @@ export function elementPanel(model, api) {
       set.add(choices({ label: t('cardStudio.text.binding'), options: option('binding', CARD_CHOICES.binding), read: design => read(design, 'binding') ?? 'none',
         write: value => api.updateElement(model.id, item => { item.props.binding = value; }, 'binding', false) }))));
     nodes.push(section(t('cardStudio.text.style'),
-      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: CARD_CHOICES.font.slice(0, 5).map(value => {
+      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: quickFontPresets.map(value => {
         const sample = html('span', `cs-font-sample cs-font-sample--${value}`, 'Aa');
         return [value, t(`cardStudio.option.font.${value}`), sample];
       }), read: design => read(design, 'font'), write: prop('font', false) })),
@@ -678,15 +679,21 @@ function cardFontsPanel(api, set) {
   const picker = choices({
     label: t('cardStudio.text.font'),
     columns: 2,
-    options: CARD_CHOICES.font.map(value => {
+    options: letteringFonts.map(([value, name]) => {
       const sample = html('span', 'cs-font-sample', t('cardStudio.fonts.sample'));
       sample.style.fontFamily = CARD_FONTS[value].family;
       sample.style.fontStyle = CARD_FONTS[value].style;
       sample.setAttribute('aria-hidden', 'true');
-      return [value, t('cardStudio.option.font.' + value), sample];
+      return [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value), sample];
     }),
-    read: design => design.card.elements.find(item => item.id === current())?.props.font,
-    write: value => api.updateElement(current(), item => { item.props.font = value; }, 'font', false),
+    read: design => {
+      const font = design.card.elements.find(item => item.id === current())?.props.font;
+      return font === 'italic' || font === 'serif' ? 'display' : font;
+    },
+    write: value => api.updateElement(current(), item => {
+      if (item.props.font === 'italic') item.props.italic = true;
+      item.props.font = value;
+    }, 'font', false),
   });
   return [section(null, set.add({ node: select.node, update() { select.select.value = current(); } }), set.add(picker))];
 }

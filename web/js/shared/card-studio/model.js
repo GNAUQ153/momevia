@@ -2,7 +2,7 @@
 // Studio, Xem trước và trang người nhận đọc cùng dữ liệu này qua cùng bộ render (features/card-studio/render).
 // Module dùng chung client/server: không chạm DOM, mọi giá trị đều được kiểm tra chặt trước khi lưu hoặc xuất bản.
 
-import { letteringFonts } from './fonts.js';
+import { letteringFonts, quickFontPresets } from './fonts.js';
 import { stickerById } from './stickers.js';
 
 export const CARD_STUDIO_VERSION = 1;
@@ -38,7 +38,7 @@ export const CARD_CHOICES = Object.freeze({
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop'],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility'],
-  font: ['display', 'serif', 'italic', 'sans', 'grotesk', ...letteringFonts.map(([id]) => id)],
+  font: [...new Set([...quickFontPresets, ...letteringFonts.map(([id]) => id)])],
   align: ['left', 'center', 'right'],
   binding: ['none', 'recipientName', 'senderName', 'message'],
   frame: ['rect', 'arch', 'circle', 'polaroid', 'stamp'],

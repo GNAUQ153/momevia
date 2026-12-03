@@ -1,3 +1,7 @@
+## Unreleased — 60 họ phông chữ tiếng Việt trong Card Studio (2026-12-03)
+
+- Bảng Font chữ có 60 họ phông, gồm 21 kiểu viết tay. Arial và Times New Roman dùng phông trên thiết bị, với Arimo và Tinos dự phòng.
+
 ## Unreleased — Ghép Thùng rác vào danh sách "Mục của bạn" (2026-12-03)
 
 - Mục "Thùng rác" có dòng mô tả "Bản nháp đã xóa" như các mục khác.

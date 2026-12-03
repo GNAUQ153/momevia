@@ -533,7 +533,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.deepEqual(secondAlbum, ['1']);
     await loopMode.selectOption('default');
     await tab('effects').click();
-    await panel.locator('[data-value="petals"]').click();
+    await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).click();
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
     const bloom = studio.locator('.cs-flower-bloom');
     await previewEffect.click();
@@ -548,8 +548,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await trailingPetal.waitFor();
     assert(await trailingPetal.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
     await bloom.waitFor({ state: 'detached' });
+    await panel.getByRole('radio', { name: 'Hoa xoáy ốc' }).click();
     await previewEffect.click();
-    await bloom.waitFor();
+    await studio.locator('.cs-flower-bloom[data-effect="petals-spiral"]').waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await bloom.waitFor({ state: 'detached' });
     await previewEffect.click();

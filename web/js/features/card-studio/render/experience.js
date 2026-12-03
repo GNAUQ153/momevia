@@ -4,7 +4,7 @@ import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { EnvelopeView } from './envelope.js';
-import { playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
+import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, memoryPhoto, vinylLabel } from './inserts.js';
 import { html } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
@@ -145,12 +145,12 @@ export class CardExperience {
 
   // Dựng lại từ dữ liệu (Studio gọi mỗi khi thiết kế đổi): giữ trạng thái mở/xoay hiện tại.
   render(document) {
+    if (this.#design?.openEffect.kind !== document.cardStudio.openEffect.kind) this.#flowerPlayback?.abort();
     this.#document = document;
     this.#design = document.cardStudio;
-    if (this.#design.openEffect.kind === 'petals') {
+    if (isFlowerBloom(this.#design.openEffect.kind)) {
       if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
     } else {
-      this.#flowerPlayback?.abort();
       this.#flowerTextures = null;
     }
     applyBackground(this.element, this.#design.background);
@@ -272,11 +272,12 @@ export class CardExperience {
       await this.#envelope.open({
         reducedMotion: calm,
         onFlapOpening: () => {
-          if (calm || this.#design.openEffect.kind !== 'petals') return;
+          const { kind, intensity } = this.#design.openEffect;
+          if (calm || !isFlowerBloom(kind)) return;
           this.#flowerPlayback = new AbortController();
           this.#flowerTextures ??= preloadFlowerTextures();
           void playFlowerBloom(this.element, this.#envelope.body, this.#flowerTextures, {
-            intensity: this.#design.openEffect.intensity, signal: this.#flowerPlayback.signal,
+            kind, intensity, signal: this.#flowerPlayback.signal,
           }).catch(() => { /* Artwork failure leaves the envelope and card usable. */ });
         },
       });
@@ -297,7 +298,7 @@ export class CardExperience {
       }
       if (this.#opening !== opening || quiet) return;
       this.#options.onOpen?.();
-      if (!calm && this.#viewer.hidden && this.#design.openEffect.kind !== 'petals') void this.#surprise();
+      if (!calm && this.#viewer.hidden && !isFlowerBloom(this.#design.openEffect.kind)) void this.#surprise();
       this.#inserts[0]?.focus({ preventScroll: true });
     } catch (error) {
       if (error.name !== 'AbortError') throw error;

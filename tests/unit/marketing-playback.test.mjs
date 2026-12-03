@@ -13,10 +13,10 @@ test('Hero là phong thư Card Studio, không còn xoay vòng mẫu từ kho m�
   assert.doesNotMatch(html, /data-template-preview|data-hero-image=|data-hero-progress/);
 });
 
-test('Hộp chọn loại thiệp mở Card Studio với trang trắng theo loại đã chọn', () => {
+test('Hộp chọn loại thiệp dẫn tới mẫu hoặc trang trắng theo loại đã chọn', () => {
   assert.match(html, /data-home-create aria-haspopup="dialog"/);
   assert.match(html, /aria-labelledby="home-create-title"/);
-  for (const path of ['/design/new?type=invitation', '/design/new?type=greeting', '/design/new']) assert(html.includes(`href="${path}"`), path);
+  for (const path of ['/design/new?type=invitation', '/design/new?type=greeting']) assert(html.includes(`href="${path}"`), path);
   for (const key of ['home.openMe.create', 'home.openMe.browse', 'home.openMe.choose', 'home.openMe.invitation', 'home.openMe.greeting']) {
     assert(vi[key]?.trim());
     assert(en[key]?.trim());

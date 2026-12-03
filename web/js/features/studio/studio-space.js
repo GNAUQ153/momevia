@@ -1,7 +1,7 @@
 import { icon } from '../../ui/icons.js';
 import { attr, message, onLocaleChange, setText, t, text } from '../../core/i18n.js';
 
-const TYPES = Object.freeze([
+export const studioSpaceFilters = Object.freeze([
   { id: 'all', key: 'studio.space.filter.all', symbol: 'layers' },
   { id: 'drafts', endpoint: 'drafts', key: 'studio.space.filter.drafts', symbol: 'pencil' },
   { id: 'gifts', endpoint: 'gifts', key: 'studio.space.filter.gifts', symbol: 'send' },
@@ -14,7 +14,7 @@ function filtersMarkup() {
   return `<aside class="studio-space__sidebar">
     <h2 class="studio-space__sidebar-title">${text('studio.space.nav.title')}</h2>
     <div class="studio-space__filters" role="group" ${attr('aria-label', 'studio.space.filter.label')}>
-      ${TYPES.map(({ id, key, symbol }) => `<button type="button" class="studio-space__filter" data-studio-filter="${id}" aria-pressed="${id === 'all'}">
+      ${studioSpaceFilters.map(({ id, key, symbol }) => `<button type="button" class="studio-space__filter" data-studio-filter="${id}" aria-pressed="${id === 'all'}">
         <span class="studio-space__filter-icon" aria-hidden="true">${icon(symbol, 20)}</span>
         <span class="studio-space__filter-text"><span class="studio-space__filter-label">${text(key)}</span><span class="studio-space__filter-hint">${text(`studio.space.nav.${id}`)}</span></span>
         <span class="studio-space__count" data-studio-count hidden></span>
@@ -65,7 +65,7 @@ export function mountStudioSpace(root, { get, views }) {
   const reset = results.querySelector('[data-studio-reset]');
   const resume = root.querySelector('[data-studio-resume]');
   const recentTitle = root.querySelector('[data-studio-next-title]');
-  const sections = TYPES.slice(1).map(type => {
+  const sections = studioSpaceFilters.slice(1).map(type => {
     const data = root.querySelector('#studio-' + type.id + '-section');
     const wrapper = data.closest('section');
     return { ...type, data, wrapper, heading: wrapper.querySelector('h2'), status: 'loading', page: 1 };

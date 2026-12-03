@@ -259,22 +259,24 @@
   }
 }
 
-.home-create-choice:focus-visible,
-.home-create-dialog button:focus-visible,
-.home-create-dialog__blank:focus-visible {
+.home-create-dialog :is(a, button):focus-visible {
   outline: 3px solid var(--purple);
   outline-offset: 4px;
 }
 
 .home-create-dialog {
-  width: min(640px, calc(100% - 24px));
+  width: min(780px, calc(100% - 24px));
   max-height: calc(100svh - 24px);
-  padding: clamp(var(--space-5), 4vw, var(--space-8));
+  padding: clamp(14px, 3vw, 26px);
   border: 1px solid var(--line);
   border-radius: var(--layout-radius-card);
-  background: var(--cream);
+  background:
+    radial-gradient(ellipse at top left, #f7d9d6, transparent 68%),
+    radial-gradient(ellipse at bottom right, #d7e5df, transparent 64%),
+    #fbf1df;
   color: var(--ink);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .home-create-dialog::backdrop {
@@ -284,14 +286,17 @@
 .home-create-dialog__heading {
   display: flex;
   justify-content: space-between;
-  align-items: start;
+  align-items: center;
   gap: 16px;
+  margin-bottom: 12px;
+  background: url("/assets/card-studio/reference-stickers/sheet-73-rose-postage-stamp.webp")
+    right 52px center / 40px auto no-repeat;
 }
 
 .home-create-dialog__heading h2 {
   margin: 0;
-  font-size: var(--type-h3);
-  line-height: var(--type-line-heading);
+  padding-right: 50px;
+  font: 650 clamp(24px, 3.6vw, 32px)/1.15 "Fraunces", Georgia, serif;
 }
 
 .home-create-dialog__heading button {
@@ -300,50 +305,52 @@
   min-height: 44px;
 }
 
-.home-create-dialog > p {
-  margin: 14px 0 24px;
-  color: var(--muted);
-  line-height: 1.6;
+.home-create-dialog .card-type-option .design-set__art {
+  height: clamp(148px, 25svh, 212px);
 }
 
-.home-create-dialog__choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.home-create-choice {
-  display: grid;
-  gap: var(--space-3);
-  align-content: start;
-  padding: var(--space-5);
-  border: 1px solid var(--app-control-border);
-  border-radius: var(--layout-radius-control);
-  background: #fff;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.home-create-choice > .icon {
-  color: var(--purple);
-}
-
-.home-create-choice strong {
-  font-size: 20px;
-}
-
-.home-create-choice span {
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.home-create-dialog__blank {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+.home-create-dialog .card-type-explore {
   min-height: 44px;
-  margin-top: 18px;
-  color: var(--purple);
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .home-create-dialog .card-type-options {
+    gap: 12px;
+  }
+  .home-create-dialog .card-type-option {
+    display: grid;
+    grid-template-columns: minmax(92px, 38%) minmax(0, 1fr);
+    grid-template-areas:
+      "preview title"
+      "preview description"
+      "preview name"
+      "actions actions";
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 12px;
+    padding: 12px;
+  }
+  .home-create-dialog .card-type-option h2 {
+    grid-area: title;
+    font-size: 20px;
+  }
+  .home-create-dialog .card-type-option p {
+    grid-area: description;
+    margin-bottom: 6px;
+  }
+  .home-create-dialog .card-type-option h3 {
+    grid-area: name;
+    margin: 0;
+    font-size: 14px;
+  }
+  .home-create-dialog .card-type-actions {
+    grid-area: actions;
+    margin-top: 8px;
+  }
+  .home-create-dialog .card-type-option .design-set__art {
+    grid-area: preview;
+    height: clamp(110px, 34vw, 148px);
+  }
 }
 
 .catalog-section.catalog-compact,
@@ -377,14 +384,6 @@
 .pricing-page .pricing-card--featured .btn--dark {
   background: var(--purple);
   color: #fff;
-}
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-
-  .home-create-choice:hover {
-    border-color: var(--purple);
-    background: #f7f4ff;
-  }
 }
 
 @media (max-width: 1023px) {
@@ -421,15 +420,6 @@
 
 
 
-
-  .home-create-dialog__choices {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-create-choice {
-    gap: 8px;
-    padding: var(--space-4);
-  }
 
 }
 

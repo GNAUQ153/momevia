@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, applyCardTemplate, cardStudioAssetIds, createCardDesign }
+import sharp from 'sharp';
+import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardStudioAssetIds, createCardDesign, stickerById }
   from '../../web/js/shared/card-studio/index.js';
+import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
 import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
@@ -160,15 +162,53 @@ test('Đổi mẫu cập nhật cả hệ thống thiết kế, giữ ảnh, v�
   assert.notEqual(next.card.elements[0].id, design.card.elements[0].id);
 });
 
-test('Thư viện sticker và mọi lựa chọn trong Studio có nhãn VI/EN', () => {
+test('Cutout duplicates are hidden from the library and remain valid in saved cards', () => {
+  const cutouts = STICKERS.filter(sticker => sticker.id.startsWith('cutout-'));
+  assert.equal(cutouts.length, 251);
+  const themes = STICKER_THEMES.filter(theme => cutouts.some(sticker => sticker.themes.includes(theme)));
+  assert.deepEqual(Object.fromEntries(themes.map(theme => [
+    theme, cutouts.filter(sticker => sticker.themes.includes(theme)).length,
+  ])), {
+    'cutout-flowers': 41,
+    'cutout-butterflies': 7,
+    'cutout-cats': 4,
+    'cutout-party': 30,
+    'cutout-romance': 10,
+    'vintage': 45,
+    'cutout-summer': 10,
+    'graduation': 33,
+    'birthday': 16,
+    'cutout-vietnam': 43,
+    'cutout-blue': 12,
+  });
+  for (const theme of themes) assert(vi[`cardStudio.theme.${theme}`] && en[`cardStudio.theme.${theme}`], theme);
+  assert.equal(new Set(cutouts.map(sticker => sticker.src)).size, cutouts.length);
+  assert.equal(stickerById('cutout-sheet-76-dark-mirror-ball'), stickerById('cutout-37-mirror-disco-ball'));
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
+  assert.equal(retiredReferenceStickers.length, 40);
+  assert(!STICKER_THEMES.includes('cutout-lunar-new-year'));
+  for (const { id } of retiredReferenceStickers) {
+    assert(!cutouts.some(sticker => sticker.id === id), id);
+    assert(fs.existsSync(new URL('../../web' + stickerById(id).src, import.meta.url)), id);
+    design.items.sticker = { kind: 'sticker', stickerId: id };
+    validateDocument(documentWith(design));
+  }
+  const oldId = 'cutout-15-sky-blue-blossom';
+  design.items.sticker = { kind: 'sticker', stickerId: oldId };
+  validateDocument(documentWith(design));
+  assert.equal(stickerById(oldId), stickerById('cutout-14-sky-blue-blossom'));
+});
+
+test('Thư viện sticker và mọi lựa chọn trong Studio có nhãn VI/EN', async () => {
   assert(STICKERS.length >= 20);
   for (const sticker of STICKERS) {
     assert(vi[`cardStudio.sticker.${sticker.id}`] && en[`cardStudio.sticker.${sticker.id}`], sticker.id);
     assert(sticker.themes.length, sticker.id);
     if (sticker.src) {
-      const png = fs.readFileSync(new URL(`../../web${sticker.src}`, import.meta.url));
-      assert.equal(png.subarray(1, 4).toString(), 'PNG', sticker.id);
-      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [sticker.width, sticker.height, 6], sticker.id);
+      const image = fs.readFileSync(new URL(`../../web${sticker.src}`, import.meta.url));
+      const { format, width, height, hasAlpha } = await sharp(image).metadata();
+      assert.equal(format, sticker.src.split('.').at(-1), sticker.id);
+      assert.deepEqual([width, height, hasAlpha], [sticker.width, sticker.height, true], sticker.id);
     } else assert(sticker.parts.every(part => typeof part.d === 'string' && part.d.length > 4), sticker.id);
   }
   const groups = { shape: 'envelopeShape', material: 'material', texture: 'texture', pattern: 'pattern', seal: 'sealKind', mark: 'sealMark',

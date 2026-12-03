@@ -1378,6 +1378,15 @@
   display: none;
 }
 
+.cs-flower-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .cs-paper-surprise {
   position: absolute;
   inset: 0;
@@ -1423,7 +1432,8 @@
   animation: cs-ambient-drift linear infinite;
 }
 
-.cs-ambient__particle > svg {
+.cs-ambient__particle > svg,
+.cs-ambient__particle > img {
   display: block;
   width: 100%;
   height: auto;

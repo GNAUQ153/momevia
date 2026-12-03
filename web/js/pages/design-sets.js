@@ -24,6 +24,10 @@ export function designSetsGrid() {
 // Bộ lọc của trang Khám phá: loại thiệp (chọn một) và phong cách/dịp (chọn nhiều, khớp một là đủ).
 const MODES = ['greeting', 'invitation'];
 const THEMES = [...new Set(CARD_TEMPLATES.flatMap(template => template.themes))];
+// Chủ đề là dịp tặng (menu "Thiệp theo dịp" chọn sẵn nhóm này); còn lại là phong cách.
+const OCCASIONS = ['birthday', 'graduation', 'meetup'].filter(theme => THEMES.includes(theme));
+const STYLES = THEMES.filter(theme => !OCCASIONS.includes(theme));
+const themeOption = theme => filterOption('checkbox', 'theme', theme, text(`cardStudio.theme.${theme}`), countBy(item => item.themes.includes(theme)));
 const countBy = test => CARD_TEMPLATES.filter(test).length;
 
 function filterOption(type, name, value, label, count, checked = false) {
@@ -44,8 +48,12 @@ function filtersMarkup() {
         ${MODES.map(mode => filterOption('radio', 'mode', mode, text(`catalog.cardType.${mode}`), countBy(item => item.mode === mode))).join('')}
       </fieldset>
       <fieldset>
-        <legend>${text('designSets.filters.style')}</legend>
-        ${THEMES.map(theme => filterOption('checkbox', 'theme', theme, text(`cardStudio.theme.${theme}`), countBy(item => item.themes.includes(theme)))).join('')}
+        <legend>${text('catalog.filters.occasion')}</legend>
+        ${OCCASIONS.map(themeOption).join('')}
+      </fieldset>
+      <fieldset>
+        <legend>${text('catalog.filters.style')}</legend>
+        ${STYLES.map(themeOption).join('')}
       </fieldset>
       <button type="reset" class="design-sets-filters__reset" data-design-filters-reset hidden>${text('catalog.filters.clear')}</button>
     </form>

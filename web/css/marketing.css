@@ -12,10 +12,6 @@
   background: var(--mkt-paper);
 }
 
-.is-home .site-tools {
-  display: none;
-}
-
 .mkt-gift-grid {
   font-family: var(--mkt-font);
 }

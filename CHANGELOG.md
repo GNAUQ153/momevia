@@ -1,3 +1,8 @@
+## Unreleased — Sáu bộ sticker mới trong Card Studio (2026-12-03)
+
+- Thêm 131 sticker PNG cho thiệp và phong thư. Bộ ánh bạc nằm trong Y2K. Năm bộ lọc mới gồm Kawaii, Pixel art, Doodle, Đất sét pastel và Pop art.
+- Các mẫu giữ nguyên cụm mèo và sushi, cụm bạc ở mép ảnh và hai chùm móc khóa. Nét doodle có nền trong suốt cả bên trong hình.
+
 ## Unreleased — Sticker Giáng sinh trong Card Studio (2026-12-03)
 
 - Thêm 44 sticker vào cả hai bộ lọc Giáng sinh và Vintage. Chồng thư Bắc Cực, xe chở thông, chuông đôi buộc nơ và các cụm trang trí giữ nguyên bố cục trong ảnh gốc.
@@ -12,6 +17,19 @@
 
 - Chọn **Thiệp mời**, **Lời chúc**, **Tự thiết kế từ trang trống** hoặc **Tạo thiệp ngay** sẽ mở tab **Phong thư** với phong thư trắng trên nền giấy kem nhạt. Người gửi có thể đổi nền ở mục **Phông nền** hoặc chuyển sang **Thiệp chính** để thêm chữ, ảnh hoặc sticker.
 - Nút **Dùng bộ này** trên thẻ bộ thiết kế mở Studio với mẫu đã chọn.
+
+## Unreleased — CTA nổi xếp dọc, menu Khám phá mẫu và nút hỗ trợ trên mọi trang (2026-12-02)
+
+- Hai CTA nổi "Tạo thiệp ngay" và "Khám phá mẫu ngay" xếp dọc trong một khung. Mỗi nút có icon, tiêu đề, dòng mô tả ngắn và mũi tên nhích khi rê chuột. Màu và nhịp sáng khi xuất hiện theo màu nhấn của mùa; màn nhỏ ẩn dòng mô tả.
+- Menu "Bộ thiết kế" đổi tên thành "Khám phá mẫu". Rê chuột (hoặc focus bàn phím) mở danh mục Tất cả, Thiệp chúc, Thiệp mời, Thiệp theo dịp, mỗi mục có icon và mô tả. Có khoảng đệm để di chuột xuống không bị đóng; menu đóng khi rời chuột hoặc nhấn Escape. Chạm tay đi thẳng tới trang Khám phá; menu điện thoại liệt kê danh mục con.
+- Trang Khám phá tách bộ lọc thành "Dịp tặng" (Sinh nhật, Tốt nghiệp, Gặp gỡ) và "Phong cách" (Vintage, Y2K). "Thiệp theo dịp" mở sẵn nhóm dịp tặng.
+- Nút Liên hệ hỗ trợ và Lên đầu trang có trên mọi trang, kể cả trang chủ, khôi phục tài khoản và xác minh email. Ngoại lệ là Studio (soạn thiệp) và màn mở thiệp của người nhận. Hai nút không còn tự ẩn khi chạm footer hay đè lên nội dung; chỉ nhường khi có hộp thoại hoặc bàn phím ảo. Nút Lên đầu trang chỉ hiện sau khi đã cuộn xuống.
+
+## Unreleased — Danh sách mục trong Không gian của tôi (2026-12-02)
+
+- Khối "Bộ lọc" ở Không gian của tôi đổi thành danh sách điều hướng "Mục của bạn". Mỗi mục có icon, tên, mô tả ngắn ("Thiệp đang soạn dở", "Link và lời hồi đáp", "Đã thanh toán") và số lượng.
+- Mục đang chọn có vạch màu bên trái, nền nhạt, icon và số lượng nền màu nhấn (theo mùa), thay cho ô tô đặc. Mục "Tất cả" hiện tổng số mục.
+- Trên desktop danh sách vẫn bám dưới header khi cuộn. Trên điện thoại các mục thành một hàng nút tròn vuốt ngang, ẩn dòng mô tả.
 
 ## Unreleased — Thùng rác trong Không gian của tôi (2026-12-02)
 

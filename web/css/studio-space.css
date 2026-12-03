@@ -148,17 +148,20 @@
   container: studio-results / inline-size;
 }
 
+/* Danh sách mục của Không gian (điều hướng, không phải bộ lọc): tên, mô tả ngắn, số lượng.
+   Mục đang chọn có vạch màu bên trái và nền nhạt; icon đổi sang nền màu nhấn. */
 .studio-space__sidebar {
   min-width: 0;
 }
 
 .studio-space__sidebar-title {
   display: none;
-  align-items: center;
-  gap: var(--space-2);
   margin: 0 0 var(--space-3);
-  color: var(--color-ink);
-  font: 700 1rem/1.5 var(--font-body);
+  padding-inline: 10px;
+  color: var(--app-text-muted);
+  font: 700 .75rem/1.4 var(--font-display, var(--font-body));
+  letter-spacing: .12em;
+  text-transform: uppercase;
 }
 
 .studio-space__filters {
@@ -168,50 +171,95 @@
 }
 
 .studio-space__filters .studio-space__filter {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: 12px;
   min-height: 56px;
-  padding: 7px clamp(7px, 1.4vw, 15px);
-  border: 1px solid #e5deed;
-  border-radius: var(--layout-radius-control);
-  background: #fff;
-  color: var(--color-ink);
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--app-text);
   font-size: var(--type-small);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
   text-align: start;
   cursor: pointer;
+  transition: background var(--ui-transition), border-color var(--ui-transition), color var(--ui-transition);
 }
 
-.studio-space__filter[aria-pressed="true"],
-.studio-space__filter:hover {
-  border-color: #bba6e9;
-  background: #f4edff;
-  color: #4d2c98;
+.studio-space__filters .studio-space__filter:hover {
+  border-color: color-mix(in srgb, var(--app-accent) 30%, var(--app-border));
+  color: var(--app-text);
+  background: color-mix(in srgb, var(--app-accent) 5%, #ffffff);
+}
+
+.studio-space__filters .studio-space__filter[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--app-accent) 45%, transparent);
+  color: var(--app-accent-hover);
+  background: var(--app-accent-soft);
+}
+
+.studio-space__filters .studio-space__filter[aria-pressed="true"]::before {
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: -1px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--app-accent);
+  content: "";
 }
 
 .studio-space__filter-icon {
   display: grid;
-  width: 32px;
+  width: 36px;
   aspect-ratio: 1;
   place-items: center;
-  border-radius: 9px;
-  background: #f2ebfc;
-  color: #6843ac;
+  border-radius: 11px;
+  color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 10%, #ffffff);
+  transition: background var(--ui-transition), color var(--ui-transition);
+}
+
+.studio-space__filter[aria-pressed="true"] .studio-space__filter-icon {
+  color: #ffffff;
+  background: var(--app-accent);
+}
+
+.studio-space__filter-text {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.studio-space__filter-label {
+  font-weight: 700;
+}
+
+.studio-space__filter-hint {
+  color: var(--app-text-muted);
+  font-size: .75rem;
+  font-weight: 500;
 }
 
 .studio-space__count {
-  min-width: 24px;
-  padding: 3px 5px;
+  min-width: 26px;
+  padding: 3px 8px;
   border-radius: 99px;
-  background: #eee6fa;
-  color: #533285;
+  color: var(--app-text-muted);
+  background: var(--app-surface-muted);
   font-size: .75rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.studio-space__filter[aria-pressed="true"] .studio-space__count {
+  color: #ffffff;
+  background: var(--app-accent);
 }
 
 .studio-space__tools {
@@ -596,11 +644,12 @@
     position: sticky;
     inset-block-start: var(--studio-sidebar-top);
     max-block-size: calc(100dvh - var(--studio-sidebar-top) - var(--space-3));
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-3);
     overflow-y: auto;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--app-border);
     border-radius: var(--layout-radius-card);
-    background: var(--color-white);
+    background: #fffdf9;
+    box-shadow: 0 18px 40px -32px rgb(42 31 74 / 45%);
   }
 
   .studio-space__sidebar-title {
@@ -609,10 +658,46 @@
 
   .studio-space__filters {
     grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  /* Trên desktop các mục là danh sách liền mạch: không viền riêng từng mục. */
+  .studio-space__filters .studio-space__filter {
+    border-color: transparent;
+    background: transparent;
   }
 }
 
 @media (max-width: 860px) {
+  /* Điện thoại/tablet dọc: các mục thành một hàng vuốt ngang, ẩn dòng mô tả. */
+  .studio-space__filters {
+    display: flex;
+    margin-inline: calc(var(--layout-gutter) * -1);
+    padding: 2px var(--layout-gutter) 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .studio-space__filters .studio-space__filter {
+    flex: none;
+    min-height: 48px;
+    padding: 6px 12px 6px 8px;
+    border-radius: 999px;
+  }
+
+  .studio-space__filters .studio-space__filter[aria-pressed="true"]::before {
+    display: none;
+  }
+
+  .studio-space__filter-icon {
+    width: 32px;
+    border-radius: 50%;
+  }
+
+  .studio-space__filter-hint {
+    display: none;
+  }
+
   .studio-space__tools {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

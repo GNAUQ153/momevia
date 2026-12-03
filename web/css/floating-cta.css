@@ -1,8 +1,10 @@
+/* Hai CTA nổi xếp dọc trong một khung "vé": Tạo thiệp (màu nhấn, nhịp sáng khi xuất hiện) và
+   Khám phá mẫu (giấy kem). Mỗi nút có icon, tiêu đề, dòng mô tả và mũi tên. Màu theo mùa qua token. */
 .floating-cta {
-  --cta-width: 440px;
-  --cta-frame-background: var(--white, #fff);
-  --cta-frame-border: var(--line, #e6d9fb);
-  --cta-frame-shadow: 0 12px 32px rgb(69 35 132 / 18%);
+  --cta-width: 288px;
+  --cta-frame-background: color-mix(in srgb, var(--app-page, #fffdf8) 94%, transparent);
+  --cta-frame-border: color-mix(in srgb, var(--app-text, #2a2233) 12%, transparent);
+  --cta-frame-shadow: 0 24px 50px -22px rgb(30 20 50 / 45%);
   position: fixed;
   z-index: 55;
   right: 22px;
@@ -10,81 +12,112 @@
   width: min(var(--cta-width), calc(100% - 44px));
   padding: 8px;
   border: 1px solid var(--cta-frame-border);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--cta-frame-background);
   box-shadow: var(--cta-frame-shadow);
   font-family: var(--font-shell, sans-serif);
+  backdrop-filter: blur(10px);
 }
 .floating-cta[hidden] {
   display: none;
 }
 .floating-cta nav {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.floating-cta.floating-cta--catalog nav {
   grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
 }
 
 .floating-cta.floating-cta--catalog {
-  --cta-width: 220px;
-  --cta-frame-background: transparent;
-  --cta-frame-border: transparent;
-  --cta-frame-shadow: none;
-  right: 22px;
-  width: min(var(--cta-width), calc(100% - 44px));
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-}
-
-.floating-cta--catalog .floating-cta__create {
-  box-shadow: 0 8px 24px rgb(97 54 223 / 24%);
+  --cta-width: 288px;
 }
 .floating-cta a {
   position: relative;
   isolation: isolate;
-  display: flex;
-  min-height: 46px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 12px;
+  min-height: 60px;
   padding: 10px 12px;
+  overflow: hidden;
   border: 1px solid transparent;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 750;
-  line-height: 1.35;
-  text-align: center;
+  border-radius: 14px;
+  line-height: 1.3;
+  text-align: start;
   text-decoration: none;
-  transition: transform 150ms ease, background-color 150ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 .floating-cta a:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 .floating-cta a:active {
   transform: translateY(1px);
 }
 .floating-cta a:focus-visible {
-  outline: 3px solid var(--pink, #f5a4bd);
+  outline: 3px solid var(--color-focus, #5939d0);
   outline-offset: 3px;
 }
+.floating-cta__icon {
+  display: grid;
+  width: 38px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 12px;
+}
+.floating-cta__text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.floating-cta__text strong {
+  font-size: .9375rem;
+  font-weight: 750;
+}
+.floating-cta__text small {
+  font-size: .75rem;
+  font-weight: 500;
+  opacity: .82;
+}
+.floating-cta__go {
+  display: grid;
+  width: 28px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform 160ms ease;
+}
+.floating-cta a:hover .floating-cta__go {
+  transform: translateX(3px);
+}
 .floating-cta__create {
-  background: linear-gradient(115deg, #8054f3, #552bcf);
-  color: #fff;
+  color: #ffffff;
+  background: linear-gradient(120deg, var(--app-accent, #5939d0), var(--app-accent-hover, #4327a8));
+  box-shadow: 0 12px 24px -12px var(--app-accent, #5939d0);
+}
+.floating-cta__create .floating-cta__icon,
+.floating-cta__create .floating-cta__go {
+  background: rgb(255 255 255 / 18%);
 }
 .floating-cta__create:hover {
-  background: var(--purple-deep, #4e27bd);
+  box-shadow: 0 16px 30px -12px var(--app-accent, #5939d0);
 }
 .floating-cta__explore {
-  border-color: #d7c5ff;
-  background: #f1e8ff;
-  color: var(--purple-deep, #4e27bd);
+  border-color: color-mix(in srgb, var(--app-text, #2a2233) 12%, transparent);
+  color: var(--app-text, #2a2233);
+  background: #fffdf8;
+}
+.floating-cta__explore .floating-cta__icon {
+  color: var(--app-accent, #5939d0);
+  background: color-mix(in srgb, var(--app-accent, #5939d0) 10%, #ffffff);
+}
+.floating-cta__explore .floating-cta__go {
+  color: var(--app-accent, #5939d0);
+}
+.floating-cta__explore:hover {
+  border-color: color-mix(in srgb, var(--app-accent, #5939d0) 35%, transparent);
 }
 body.has-floating-cta {
-  --floating-cta-height: 64px;
+  --floating-cta-height: 140px;
 }
 body.has-floating-cta .site-tools {
   right: 22px;
@@ -101,25 +134,27 @@ body.has-floating-cta .floating-tool {
   .floating-cta {
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    width: min(280px, calc(100% - 24px));
-    padding: 8px;
-    border-radius: 16px;
-  }
-  .floating-cta nav {
-    grid-template-columns: minmax(0, 1fr);
+    width: min(260px, calc(100% - 24px));
+    padding: 6px;
+    border-radius: 18px;
   }
   .floating-cta.floating-cta--catalog {
     right: 12px;
-    width: calc(100% - 24px);
   }
   .floating-cta a {
-    min-height: 48px;
-    padding: 8px;
-    gap: 6px;
-    font-size: 14px;
+    min-height: 52px;
+    gap: 10px;
+    padding: 7px 10px;
+  }
+  .floating-cta__icon {
+    width: 34px;
+  }
+  /* Màn nhỏ: bỏ dòng mô tả để khung gọn. */
+  .floating-cta__text small {
+    display: none;
   }
   body.has-floating-cta {
-    --floating-cta-height: 122px;
+    --floating-cta-height: 116px;
   }
   body.has-floating-cta .site-tools {
     right: 12px;
@@ -127,7 +162,8 @@ body.has-floating-cta .floating-tool {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .floating-cta a {
+  .floating-cta a,
+  .floating-cta__go {
     transition: none;
   }
 }
@@ -207,24 +243,24 @@ body.has-floating-cta .floating-tool {
   }
 
   .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a::before {
-    background: rgb(113 71 244 / 18%);
+    background: color-mix(in srgb, var(--app-accent, #5939d0) 18%, transparent);
     opacity: 0;
     animation: floating-cta-beat 2400ms ease-in-out 2;
   }
 
   .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a::after {
-    border: 2px solid rgb(113 71 244 / 48%);
+    border: 2px solid color-mix(in srgb, var(--app-accent, #5939d0) 48%, transparent);
     opacity: 0;
     animation: floating-cta-ripple 3600ms ease-out 1;
   }
 
-  .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a > .icon {
+  .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a .floating-cta__icon {
     animation: floating-cta-icon-beat 2400ms ease-in-out 2;
   }
 
   .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a:nth-child(2)::before,
   .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a:nth-child(2)::after,
-  .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a:nth-child(2) > .icon {
+  .floating-cta:not([hidden]):not(.floating-cta--travelling):not(.floating-cta--entering):not(.floating-cta--leaving) a:nth-child(2) .floating-cta__icon {
     animation-delay: 160ms;
   }
 }

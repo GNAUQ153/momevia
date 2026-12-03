@@ -93,17 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thêm 44 sticker vào cả hai bộ lọc Giáng sinh và Vintage. Chồng thư Bắc Cực, xe chở thông, chuông đôi buộc nơ và các cụm trang trí giữ nguyên bố cục trong ảnh gốc.
-- Dây cờ Merry Christmas và áp phích Santa Claus hiển thị đúng chiều đọc khi chèn. Khung oval giữ nguyên bức tranh xe trượt tuyết.
+- Thêm 131 sticker PNG cho thiệp và phong thư. Bộ ánh bạc nằm trong Y2K. Năm bộ lọc mới gồm Kawaii, Pixel art, Doodle, Đất sét pastel và Pop art.
+- Các mẫu giữ nguyên cụm mèo và sushi, cụm bạc ở mép ảnh và hai chùm móc khóa. Nét doodle có nền trong suốt cả bên trong hình.
 
 **Các commit gần nhất trên `main`:**
 
+- `a7eccfe` — Merge pull request #50 from GNAUQ153/feat/sticker-library (2026-12-03)
+- `9186d63` — fix(ci): remove unused Card Studio import (2026-12-03)
+- `7980864` — feat(ui): refine explore navigation, floating actions and studio layout (2026-12-03)
+- `3bc5fc3` — Merge pull request #47 from GNAUQ153/redesign-ui (2026-12-03)
 - `15aa6fc` — Merge pull request #48 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `77abd75` — Merge pull request #46 from GNAUQ153:review/cta-screen-flow (2026-12-03)
-- `8424019` — Merge pull request #45 from GNAUQ153/feat/studio-draft-trash (2026-12-02)
-- `66d4bfe` — feat(explore): trang Khám phá hai cột với bộ lọc bám cố định (2026-12-02)
-- `cd060be` — feat(studio): gọn Studio, đặt tên và cho xóa nhiều bản nháp (2026-12-02)
-- `4bcfa9e` — feat(studio): thiết kế lại hộp Xem trước và thống nhất chữ thương hiệu (2026-12-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -112,7 +112,11 @@ test('desktop and compact menu omit How it works, including on the home anchor',
     const layout = createLayout({ state: { user: null }, header, footer });
     layout.refreshNav();
     assert.doesNotMatch(header.innerHTML, /href="\/#how-it-works"|Cách hoạt động/);
-    assert.equal((header.innerHTML.match(/href="\/explore" data-link class=""/g) || []).length, 2);
+    // Desktop: "Khám phá mẫu" mở menu danh mục; di động: link thường kèm các danh mục con.
+    assert.equal((header.innerHTML.match(/href="\/explore" data-link class="nav-explore__trigger /g) || []).length, 1);
+    assert.equal((header.innerHTML.match(/href="\/explore" data-link class=""/g) || []).length, 1);
+    for (const href of ['/explore?type=greeting', '/explore?type=invitation', '/explore?style=birthday,graduation,meetup'])
+      assert.equal(header.innerHTML.split(`href="${href}"`).length - 1, 2, href);
     assert.doesNotMatch(header.innerHTML, /data-explore-toggle|href="\/creator"|href="\/pricing"|href="\/favorites"/);
     assert.equal((header.innerHTML.match(/href="\/" data-link class="is-active"/g) || []).length, 2);
     assert.match(header.innerHTML, /id="mobile-nav"/);

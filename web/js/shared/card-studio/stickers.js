@@ -7,11 +7,15 @@ import { animatedStickers, stationeryStickers } from './stationery-stickers.js';
 import { vintageIllustrations } from './vintage-illustrations.js';
 import { christmasIllustrations } from './christmas-illustrations.js';
 import { referenceStickerAliases, referenceStickers, referenceStickerThemes, retiredReferenceStickers } from './reference-stickers.js';
+import { styleIllustrations } from './style-illustrations.js';
 
 const petals = (count, d, fill) => Array.from({ length: count }, (_, index) => ({ d, fill, transform: `rotate(${index * 360 / count} 50 50)` }));
 const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
 
-export const STICKER_THEMES = Object.freeze([...new Set([...referenceStickerThemes, 'birthday', 'christmas', 'graduation', 'meetup', 'vintage', 'y2k'])]);
+export const STICKER_THEMES = Object.freeze([...new Set([
+  ...referenceStickerThemes, 'birthday', 'christmas', 'graduation', 'meetup', 'vintage', 'y2k',
+  'kawaii', 'pixel', 'doodle', 'clay', 'pop-art',
+])]);
 
 export const STICKERS = Object.freeze([
   { id: 'cherry', themes: ['vintage', 'meetup'], color: '#c8243f', accent: '#5f8f4e', parts: [
@@ -154,6 +158,7 @@ export const STICKERS = Object.freeze([
   ...vintageIllustrations,
   ...christmasIllustrations,
   ...referenceStickers,
+  ...styleIllustrations,
 ]);
 
 const stickersById = new Map([...STICKERS, ...retiredReferenceStickers].map(sticker => [sticker.id, sticker]));

@@ -11,13 +11,13 @@ test('Khám phá và trang chủ chỉ giới thiệu các bộ thiết kế Car
     assert.doesNotMatch(html, /template-card|\/template\/|\/create\//);
   }
   const home = fs.readFileSync(new URL('../../web/js/pages/home.js', import.meta.url), 'utf8');
-  // Trang chủ: băng chuyền một hàng (tối đa 10 bộ) có nút ‹ › và nút tạm dừng.
+  // Trang chủ: băng chuyền một hàng (tối đa 10 bộ) xoay vòng, chỉ có nút ‹ › ở hai đầu.
   assert.match(home, /<div id="home-featured-gifts">\$\{designSetsCarousel\(\)\}<\/div>/);
   assert.equal(CAROUSEL_LIMIT, 10);
   assert.equal(EXPLORE_PAGE_SIZE, 9);
   const carousel = designSetsCarousel();
   assert.equal((carousel.match(/data-carousel-step="(-1|1)"/g) || []).length, 2);
-  assert.match(carousel, /data-carousel-toggle/);
+  assert.doesNotMatch(carousel, /data-carousel-toggle/);
   assert(CARD_TEMPLATES.length <= CAROUSEL_LIMIT || (carousel.match(/<article class="design-set"/g) || []).length === CAROUSEL_LIMIT);
 });
 

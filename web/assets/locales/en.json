@@ -7116,8 +7116,7 @@
   "designSets.carousel.label": "Featured design sets",
   "designSets.carousel.previous": "Previous set",
   "designSets.carousel.next": "Next set",
-  "designSets.carousel.pause": "Pause auto-scroll",
-  "designSets.carousel.play": "Resume auto-scroll",
   "designSets.pagination.label": "Design set pages",
-  "designSets.pagination.page": "Page {page}"
+  "designSets.pagination.page": "Page {page}",
+  "home.openMe.start": "Start designing"
 }

@@ -83,12 +83,12 @@ try {
   // Open previews and editing routes keep their live state until safe refresh.
   // Hộp chọn loại thiệp đang mở: demo không được tải lại trang dưới tay người dùng.
   await page.locator('.mkt-actions [data-home-create]').click();
-  await page.locator('.home-create-dialog[open]').waitFor();
+  await page.locator('dialog.create-dialog[open]').waitFor();
   fs.writeFileSync(homeFile, original.replace('class="mkt-hero__intro"', 'class="mkt-hero__intro" data-demo-update="two"'));
   await waitUntil(async () => (await (await fetch(base + '/js/pages/home.js')).text()).includes('data-demo-update="two"'), 'changed source served while preview open');
   await delay(1500);
   assert.equal(await page.locator('[data-demo-update="one"]').count(), 1);
-  assert.equal(await page.locator('.home-create-dialog').evaluate(node => node.open), true);
+  assert.equal(await page.locator('dialog.create-dialog').evaluate(node => node.open), true);
   await page.keyboard.press('Escape');
   await page.locator('[data-demo-update="two"]').waitFor();
 

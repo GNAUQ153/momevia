@@ -201,61 +201,107 @@ export function designSetsCarousel() {
     <div class="design-carousel__viewport" data-carousel-viewport tabindex="0" role="region" ${attr('aria-label', 'designSets.carousel.label')}>
       ${designSetsGrid(CARD_TEMPLATES.slice(0, CAROUSEL_LIMIT), 'design-sets design-sets--carousel')}
     </div>
-    <div class="design-carousel__controls">
-      <button type="button" class="design-carousel__button" data-carousel-step="-1" ${attr('aria-label', 'designSets.carousel.previous')}>${icon('chevron', 20)}</button>
-      <button type="button" class="design-carousel__button" data-carousel-toggle aria-pressed="false" ${attr('aria-label', 'designSets.carousel.pause')}>${icon('pause', 18)}</button>
-      <button type="button" class="design-carousel__button" data-carousel-step="1" ${attr('aria-label', 'designSets.carousel.next')}>${icon('chevron', 20)}</button>
-    </div>
+    <button type="button" class="design-carousel__button design-carousel__button--prev" data-carousel-step="-1" ${attr('aria-label', 'designSets.carousel.previous')}>${icon('chevron', 22)}</button>
+    <button type="button" class="design-carousel__button design-carousel__button--next" data-carousel-step="1" ${attr('aria-label', 'designSets.carousel.next')}>${icon('chevron', 22)}</button>
   </div>`;
 }
 
+const CAROUSEL_INTERVAL = 4000;
+const CAROUSEL_DURATION = 520;
+
 /**
- * Tự trượt mỗi 4 giây (đến cuối thì về đầu). Dừng khi rê chuột/focus vào băng chuyền, khi tab ẩn,
- * khi người dùng bấm tạm dừng hoặc hệ thống bật giảm chuyển động.
+ * Băng chuyền xoay vòng: mỗi 4 giây trượt sang trái một bộ; bộ vừa ra khỏi khung được chuyển xuống cuối
+ * hàng nên không bao giờ "tua về đầu". Nút ‹ › và vuốt ngang trượt theo hai chiều. Tự trượt dừng khi rê
+ * chuột/focus vào băng chuyền, khi tab ẩn hoặc khi hệ thống bật giảm chuyển động.
  */
 export function mountDesignCarousel(root, signal) {
   const carousel = root?.querySelector('[data-design-carousel]');
   if (!carousel) return;
   const viewport = carousel.querySelector('[data-carousel-viewport]');
-  const toggle = carousel.querySelector('[data-carousel-toggle]');
+  const track = viewport.querySelector('.design-sets--carousel');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = false;
   let hovering = false;
+  let busy = false;
   let timer = null;
-  const step = () => viewport.querySelector('.design-set')?.getBoundingClientRect().width + 20 || viewport.clientWidth;
-  const behavior = () => (reduced.matches ? 'auto' : 'smooth');
+  const cards = () => [...track.children];
+  const step = () => {
+    const [first, second] = cards();
+    return second ? second.offsetLeft - first.offsetLeft : 0;
+  };
+  // Bộ nằm ngoài khung không nhận focus/đọc màn hình, tránh tab vào thẻ bị che.
+  function syncVisible() {
+    const box = viewport.getBoundingClientRect();
+    for (const card of cards()) {
+      const rect = card.getBoundingClientRect();
+      card.inert = rect.left < box.left - 2 || rect.right > box.right + 2;
+    }
+  }
+  const canLoop = () => track.scrollWidth > viewport.clientWidth + 2 && cards().length > 1;
+  function slide(offset, done) {
+    if (reduced.matches) { done(); return; }
+    track.style.transition = `transform ${CAROUSEL_DURATION}ms cubic-bezier(.4, 0, .2, 1)`;
+    track.style.transform = `translateX(${offset}px)`;
+    setTimeout(done, CAROUSEL_DURATION);
+  }
   function move(direction) {
-    const max = viewport.scrollWidth - viewport.clientWidth;
-    if (max <= 1) return;
-    if (direction > 0 && viewport.scrollLeft >= max - 4) viewport.scrollTo({ left: 0, behavior: behavior() });
-    else if (direction < 0 && viewport.scrollLeft <= 4) viewport.scrollTo({ left: max, behavior: behavior() });
-    else viewport.scrollBy({ left: direction * step(), behavior: behavior() });
+    if (busy || !canLoop()) return;
+    busy = true;
+    const distance = step();
+    const finish = () => { busy = false; syncVisible(); };
+    if (direction > 0) {
+      slide(-distance, () => {
+        track.style.transition = 'none';
+        track.append(track.firstElementChild);
+        track.style.transform = '';
+        finish();
+      });
+    } else {
+      track.style.transition = 'none';
+      track.prepend(track.lastElementChild);
+      track.style.transform = `translateX(${-distance}px)`;
+      void track.offsetWidth;
+      slide(0, () => {
+        track.style.transition = 'none';
+        track.style.transform = '';
+        finish();
+      });
+    }
   }
   function schedule() {
     clearInterval(timer);
     timer = null;
-    const still = paused || hovering || reduced.matches || document.hidden || carousel.contains(document.activeElement);
+    const still = hovering || reduced.matches || document.hidden || carousel.contains(document.activeElement);
     carousel.toggleAttribute('data-still', still);
-    if (!still) timer = setInterval(() => move(1), 4000);
+    if (!still) timer = setInterval(() => move(1), CAROUSEL_INTERVAL);
   }
   carousel.addEventListener('click', event => {
     const button = event.target.closest('[data-carousel-step]');
     if (button) move(Number(button.dataset.carouselStep));
-    if (event.target.closest('[data-carousel-toggle]')) {
-      paused = !paused;
-      toggle.setAttribute('aria-pressed', String(paused));
-      toggle.innerHTML = icon(paused ? 'play' : 'pause', 18);
-      setAttr(toggle, 'aria-label', message(paused ? 'designSets.carousel.play' : 'designSets.carousel.pause'));
-      schedule();
-    }
   }, { signal });
-  carousel.addEventListener('pointerenter', () => { hovering = true; schedule(); }, { signal });
+  viewport.addEventListener('keydown', event => {
+    if (event.target !== viewport || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    move(event.key === 'ArrowRight' ? 1 : -1);
+  }, { signal });
+  // Vuốt ngang trên màn hình cảm ứng.
+  let startX = null;
+  viewport.addEventListener('pointerdown', event => { if (event.pointerType !== 'mouse') startX = event.clientX; }, { signal });
+  viewport.addEventListener('pointerup', event => {
+    if (startX === null) return;
+    const delta = event.clientX - startX;
+    startX = null;
+    if (Math.abs(delta) > 40) move(delta < 0 ? 1 : -1);
+  }, { signal });
+  viewport.addEventListener('pointercancel', () => { startX = null; }, { signal });
+  carousel.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { hovering = true; schedule(); } }, { signal });
   carousel.addEventListener('pointerleave', () => { hovering = false; schedule(); }, { signal });
   carousel.addEventListener('focusin', schedule, { signal });
   carousel.addEventListener('focusout', () => setTimeout(schedule), { signal });
   document.addEventListener('visibilitychange', schedule, { signal });
   reduced.addEventListener('change', schedule, { signal });
+  addEventListener('resize', syncVisible, { signal });
   signal?.addEventListener('abort', () => clearInterval(timer), { once: true });
+  syncVisible();
   schedule();
 }
 

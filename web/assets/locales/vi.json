@@ -7099,8 +7099,7 @@
   "designSets.carousel.label": "Các bộ thiết kế nổi bật",
   "designSets.carousel.previous": "Bộ trước",
   "designSets.carousel.next": "Bộ tiếp theo",
-  "designSets.carousel.pause": "Tạm dừng tự trượt",
-  "designSets.carousel.play": "Tiếp tục tự trượt",
   "designSets.pagination.label": "Phân trang bộ thiết kế",
-  "designSets.pagination.page": "Trang {page}"
+  "designSets.pagination.page": "Trang {page}",
+  "home.openMe.start": "Bắt đầu thiết kế"
 }

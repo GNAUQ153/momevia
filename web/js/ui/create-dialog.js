@@ -4,7 +4,8 @@ import { icon } from './icons.js';
 
 // Popup "Bạn muốn trao gửi điều gì?": mở khi bấm Tạo thiệp ngay, Tạo thiết kế mới hoặc Dùng bộ này,
 // thay vì chuyển sang trang chọn loại thiệp. Chọn xong đi thẳng vào Studio với đúng loại (và bộ thiết kế).
-const MODES = ['invitation', 'greeting'];
+// Cùng thứ tự với trang chọn loại thiệp: thiệp chúc (tông hồng) rồi thiệp mời (tông xanh).
+const MODES = ['greeting', 'invitation'];
 const SET_PATTERN = /^[a-z0-9-]{1,64}$/;
 
 // Link vào Studio cần hỏi loại thiệp: /design/new (không có ?type) và "Dùng bộ này" (?selectedSet=).
@@ -24,11 +25,11 @@ export function createHref(mode, set) {
 }
 
 function markup(set) {
-  const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" href="${e(createHref(mode, set))}" data-link>
-      <span class="create-choice__icon" aria-hidden="true">${icon(mode === 'invitation' ? 'calendar' : 'heart', 26)}</span>
+  const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" data-mode="${mode}" href="${e(createHref(mode, set))}" data-link>
+      <span class="create-choice__icon" aria-hidden="true">${icon(mode === 'invitation' ? 'calendar' : 'heart', 24)}</span>
       <strong>${text(`home.openMe.${mode}`)}</strong>
       <span class="create-choice__hint">${text(`home.openMe.${mode}Hint`)}</span>
-      <span class="create-choice__go" aria-hidden="true">${icon('arrow', 20)}</span>
+      <span class="create-choice__go">${text(set ? 'designSets.use' : 'home.openMe.start')} ${icon('arrow', 18)}</span>
     </a>`).join('');
   return `<div class="create-dialog__heading">
       <h2 id="create-dialog-title">${text('home.openMe.choose')}</h2>
@@ -41,29 +42,38 @@ function markup(set) {
     ${set ? '' : `<a class="create-dialog__more" href="/explore" data-link>${text('home.openMe.blankExplore')} ${icon('arrow', 16)}</a>`}`;
 }
 
+let dialog = null;
+let opener = null;
+
+/** Mở popup chọn loại thiệp; mọi nút tạo thiệp (kể cả Hero trang chủ) dùng chung hộp này. */
+export function openCreateDialog(source = null, set = null) {
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.className = 'create-dialog';
+    dialog.dataset.createDialog = '';
+    dialog.setAttribute('aria-labelledby', 'create-dialog-title');
+    dialog.addEventListener('click', event => {
+      // Bấm ra ngoài hộp (vào nền mờ) hoặc nút đóng để đóng; chọn loại thì đóng rồi để router điều hướng.
+      if (event.target === dialog || event.target.closest('[data-create-dialog-close]')) dialog.close();
+      else if (event.target.closest('a[data-link]')) dialog.close();
+    });
+    dialog.addEventListener('close', () => { if (opener?.isConnected) opener.focus(); });
+  }
+  if (!dialog.isConnected) document.body.append(dialog);
+  if (dialog.open) return;
+  opener = source;
+  dialog.innerHTML = markup(set);
+  dialog.showModal();
+  dialog.querySelector('.create-choice')?.focus();
+}
+
+/** Đóng popup nếu đang mở (vd. khi rời trang chủ). */
+export function closeCreateDialog() {
+  if (dialog?.open) dialog.close();
+}
+
 /** Gắn một lần cho cả ứng dụng; bắt click ở pha capture để chạy trước bộ điều hướng data-link. */
 export function mountCreateDialog(root = document) {
-  let dialog = null;
-  let opener = null;
-  function open(link, set) {
-    if (!dialog) {
-      dialog = document.createElement('dialog');
-      dialog.className = 'create-dialog';
-      dialog.dataset.createDialog = '';
-      dialog.setAttribute('aria-labelledby', 'create-dialog-title');
-      dialog.addEventListener('click', event => {
-        // Bấm ra ngoài hộp (vào nền mờ) hoặc nút đóng để đóng; chọn loại thì đóng rồi để router điều hướng.
-        if (event.target === dialog || event.target.closest('[data-create-dialog-close]')) dialog.close();
-        else if (event.target.closest('a[data-link]')) dialog.close();
-      });
-      dialog.addEventListener('close', () => { if (opener?.isConnected) opener.focus(); });
-      document.body.append(dialog);
-    }
-    opener = link;
-    dialog.innerHTML = markup(set);
-    dialog.showModal();
-    dialog.querySelector('.create-choice')?.focus();
-  }
   root.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.('a[href]');
@@ -71,6 +81,6 @@ export function mountCreateDialog(root = document) {
     if (!target) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    open(link, target.set);
+    openCreateDialog(link, target.set);
   }, true);
 }

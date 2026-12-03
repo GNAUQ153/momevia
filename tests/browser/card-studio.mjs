@@ -148,7 +148,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
       await page.locator('.mkt-actions [data-home-create]').click();
-      await page.locator(`.home-create-dialog a[href="/design/new?type=${mode}"]`).click();
+      await page.locator(`dialog.create-dialog a[href="/design/new?type=${mode}"]`).click();
       await waitForTemplate(null, mode);
       if (mode === 'invitation') {
         const editor = page.locator('.cs-studio');

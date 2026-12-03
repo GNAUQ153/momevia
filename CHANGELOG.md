@@ -1,3 +1,8 @@
+## Unreleased — Băng chuyền xoay vòng và một popup tạo thiệp chung (2026-12-03)
+
+- Băng chuyền trang chủ xoay vòng liên tục: bộ vừa trượt khỏi khung nối vào cuối hàng, không tua ngược về đầu. Bỏ nút tạm dừng; nút ‹ › nằm ở hai đầu hàng (mép thiệp đầu và thiệp cuối). Có thể vuốt ngang trên điện thoại hoặc dùng phím mũi tên khi băng chuyền đang được chọn. Băng chuyền vẫn dừng tự trượt khi rê chuột hoặc đang thao tác bên trong.
+- Mọi nút tạo thiệp (Tạo thiệp của bạn, nút tạo thiệp sau demo, Tạo thiệp ngay, Tạo thiết kế mới, Dùng bộ này) mở cùng một popup **Bạn muốn trao gửi điều gì?**. Popup dùng nền giấy theo mùa, tem thư, thẻ Lời chúc tông hồng và Thiệp mời tông xanh, không hiện ảnh mẫu. Hộp chọn loại có ảnh xem trước ở trang chủ đã bỏ.
+
 ## Unreleased — Băng chuyền mẫu ở trang chủ, phân trang Khám phá (2026-12-03)
 
 - Trang chủ hiển thị tối đa 10 bộ thiết kế trên một hàng, tự trượt từ phải sang trái mỗi 4 giây; nút ‹ › để xem lại, nút tạm dừng/tiếp tục. Băng chuyền dừng khi rê chuột, khi đang thao tác bên trong, khi tab bị ẩn hoặc khi người dùng bật giảm chuyển động.

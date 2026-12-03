@@ -93,19 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Studio của thiệp mời có thanh các bước theo đúng thứ tự khách xem: **Bìa → Phong thư → Thiệp → Mục lục → Thông tin · Câu chuyện · Phản hồi** (hoặc **Nội dung** khi chọn cuộn dọc). Chọn bước nào thì canvas hiện đúng màn hình đó và bảng bên trái hiện ô soạn của bước đó; bấm khung trên canvas cũng chuyển bước.
-- **Bìa**: dòng mở đầu, tiêu đề, dòng ngày phía trên phong thư đang đóng và nút **Mở phong thư**. Để trống thì dùng tên và ngày của sự kiện.
-- Người gửi chọn **cách trình bày sau khi mở thư**: *Mục lục + trang con* (khung trang trí nối chuỗi ngọc, mỗi khung mở một trang có nút quay lại) hoặc *Cuộn dọc*. Thiệp mời mới mặc định dùng mục lục; thiệp đã có giữ cuộn dọc. Tiêu đề và dòng gợi ý trên từng khung soạn được.
-- Khối mới: **Gia đình hai bên** (nhà trai/nhà gái, nơi ở, lời báo tin, tên hai người, chữ lồng) và **Lịch ngày vui** (lịch tháng, ngày sự kiện đánh dấu hình tim, thêm vào Google Calendar hoặc tải .ics). Lịch ngày vui có sẵn trong thiệp mời mới.
+- Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.
+- Bố cục mục lục: huy hiệu cạnh khung đầu tiên là **đĩa than** dẫn tới trang **Nhạc** (quay theo nhạc). Studio có thêm bước **Nhạc** trên thanh các bước.
+- **Câu chuyện nhiều chương**: mỗi khối câu chuyện là một chương có nhãn "Chương 01, 02…", ảnh minh hoạ và lựa chọn **Nền chương** (giấy ngà hoặc nền đậm màu con dấu).
+- Bộ thiết kế mới **Ivory Romance** (thiệp cưới ngà và đỏ rượu, hoa dâm bụt, thiên nga, dấu sáp hoa) với bố cục nội dung gợi ý: lời mời, gia đình hai bên, thông tin, lịch trình, lịch ngày vui, địa điểm, bản đồ, nhạc, hai chương câu chuyện, xác nhận tham dự và lời cảm ơn.
 
 **Các commit gần nhất trên `main`:**
 
+- `4344aef` — feat(studio): nhạc đĩa than, câu chuyện nhiều chương, bộ thiệp cưới Ivory Romance (2026-12-03)
 - `32cc49b` — feat(studio): thiệp mời theo hành trình - bìa, mục lục, trang con, khối gia đình và lịch tháng (2026-12-03)
 - `b155ed0` — feat(home): băng chuyền xoay vòng, một popup tạo thiệp chung (2026-12-03)
 - `2926305` — feat(home): băng chuyền mẫu tự trượt, phân trang trang Khám phá (2026-12-03)
 - `18cf176` — feat(explore): bỏ lọc theo loại thiệp, chia mẫu theo dịp và phong cách (2026-12-03)
 - `5e08c21` — feat(studio): popup chọn loại thiệp, thanh biểu tượng mở rộng, giữ vật phẩm trong phong thư (2026-12-03)
-- `04d0c6f` — Merge pull request #56 from GNAUQ153/feat/sticker-library (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

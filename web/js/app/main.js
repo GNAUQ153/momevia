@@ -33,7 +33,6 @@ import { mountHomeConstruction } from '../features/marketing/home-construction.j
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
-import { cardTemplate } from "../shared/card-studio/templates.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
@@ -373,8 +372,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
-        // Liên kết cũ từ hộp chọn loại thiệp dùng mã bộ để xác định loại.
-        cardMode: search.get("type") || cardTemplate(search.get("set"))?.mode,
+        // Loại thiệp chỉ lấy từ ?type=; thiếu thì Studio hỏi người dùng trước khi tạo.
+        cardMode: search.get("type"),
         user: state.user,
         api,
         navigate,
@@ -450,7 +449,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       };
       const trackOpen = event => {
         if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host], [data-card-reply]')) trackRecipientOpen(event, giftEndpoint, query);
+        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host], [data-card-reply], [data-card-details], .cs-reply-dialog')) trackRecipientOpen(event, giftEndpoint, query);
       };
       main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
       main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
@@ -463,9 +462,28 @@ async function render({ transition = false, resetScroll = false } = {}) {
       document.body.classList.add("is-playing-gift");
       const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
       const card = Boolean(gift.documentSnapshot?.cardStudio);
+      const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
       const replyEnabled = card && gift.documentSnapshot.cardStudio.event?.reply && gift.replyPermissions?.canSend;
-      main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${card && gift.rsvp ? '<div data-rsvp-host></div>' : ''}${replyEnabled ? '<div data-card-reply></div>' : ''}</div></section>`;
+      // Thiệp mời: phong thư ở trên, nội dung chi tiết cuộn dọc bên dưới (RSVP và lời nhắn nằm trong đó).
+      // Thiệp chúc: chỉ không gian phong thư; lời hồi âm mở trong hộp thoại từ nút trên phong thư.
+      main.innerHTML = `<section class="section recipient-section${invitation ? ' recipient-section--invitation' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${invitation ? '<div class="recipient-details" data-card-details hidden></div>' : ''}</div></section>`;
       const host = document.getElementById("canvas-public-player");
+      const [rsvpModule, replyModule] = await Promise.all([
+        card && gift.rsvp ? import('../features/gifts/rsvp.js') : null,
+        replyEnabled ? import('../features/gifts/card-reply.js') : null,
+      ]);
+      if (generation !== renderGeneration || lifetime.signal.aborted) return;
+      const mountRsvpHere = rsvpModule ? container => {
+        rsvpModule.mountRsvp(container, gift.rsvp, {
+          recipientName: gift.recipientName, eventAt: gift.rsvpEventAt ?? gift.invitation?.eventAt,
+          submit: async (status, note) => (await api.post(`${giftEndpoint}/rsvp${query}`, { status, ...(note ? { note } : {}) }, { signal: lifetime.signal })).rsvp,
+          signal: lifetime.signal, onClosed: closed,
+        });
+        return true;
+      } : undefined;
+      const mountReplyHere = replyModule ? container => replyModule.mountCardReply(container, { gift, signal: lifetime.signal, closed,
+        send: payload => api.post(giftEndpoint + '/replies' + query, payload, { signal: lifetime.signal }),
+      }) : undefined;
       // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
       const player = card
         ? mountCardPlayer(host, {
@@ -475,26 +493,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
             form?.scrollIntoView({ block: 'center' });
             form?.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
           } : undefined,
+          details: invitation ? { host: main.querySelector('[data-card-details]'), mountRsvp: mountRsvpHere, mountReply: mountReplyHere } : undefined,
+          reply: invitation ? undefined : mountReplyHere,
           assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
         })
         : mountRetiredPlayer(host);
       routeController = { dispose: () => { lifetime.abort(); player.dispose(); } };
-      if (card && gift.rsvp) {
-        const { mountRsvp } = await import('../features/gifts/rsvp.js');
-        if (generation !== renderGeneration || lifetime.signal.aborted) return;
-        mountRsvp(main.querySelector('[data-rsvp-host]'), gift.rsvp, {
-          recipientName: gift.recipientName, eventAt: gift.rsvpEventAt ?? gift.invitation?.eventAt,
-          submit: async status => (await api.post(`${giftEndpoint}/rsvp${query}`, { status }, { signal: lifetime.signal })).rsvp,
-          signal: lifetime.signal, onClosed: closed,
-        });
-      }
-      if (replyEnabled) {
-        const { mountCardReply } = await import('../features/gifts/card-reply.js');
-        if (generation !== renderGeneration || lifetime.signal.aborted) return;
-        mountCardReply(main.querySelector('[data-card-reply]'), { gift, signal: lifetime.signal, closed,
-          send: payload => api.post(giftEndpoint + '/replies' + query, payload, { signal: lifetime.signal }),
-        });
-      }
       if (gift.recipientMode === 'self') gateTools.addChangeRecipient(main, id, () => void render());
     } else if (route === "success" && id) {
       if (!requireLogin(location.pathname)) return;

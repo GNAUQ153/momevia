@@ -115,6 +115,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       assert.equal(await page.locator('.cs-rail__item[data-tab="templates"]').count(), 0);
       assert.equal(await page.locator('.cs-mode, .cs-template').count(), 0);
     };
+    // Tạo thiết kế luôn hỏi loại thiệp (chúc/mời) trước; loại đã chọn được khoá cho bản nháp.
+    const setModes = { 'cherry-post': 'greeting', 'y2k-starlight': 'greeting', 'editorial-noir': 'invitation' };
+    const chooseMode = async (mode, setName) => {
+      const chooser = page.locator('.cs-type-chooser');
+      await chooser.waitFor();
+      if (setName) await chooser.getByText(setName, { exact: false }).waitFor();
+      await chooser.locator(`[data-card-mode="${mode}"]`).click();
+    };
     for (const id of templateIds) {
       await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
       if (id === templateIds[0]) {
@@ -124,7 +132,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await form.locator('[name="password"]').fill(password);
         await form.locator('[type="submit"]').click();
       }
-      await waitForTemplate(id);
+      await chooseMode(setModes[id] ?? 'greeting');
+      await waitForTemplate(id, setModes[id] ?? 'greeting');
       const draftPath = new URL(page.url()).pathname;
       await page.reload();
       await waitForTemplate(id);
@@ -140,8 +149,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await waitForTemplate(null, mode);
       if (mode === 'invitation') {
         const editor = page.locator('.cs-studio');
-        await editor.locator('.cs-rail__item[data-tab="effects"]').click();
-        await editor.locator('[data-sub-tab="reply"]').click();
+        // Thiệp mời có nhóm Nội dung chi tiết; Phản hồi là nhóm riêng.
+        assert.equal(await editor.locator('.cs-rail__item[data-tab="details"]').count(), 1);
+        await editor.locator('.cs-rail__item[data-tab="reply"]').click();
         const settings = editor.locator('.cs-panel');
         await settings.getByRole('switch', { name: 'Hiện mục xác nhận tham dự' }).press('Space');
         await settings.getByRole('switch', { name: 'Xác nhận tên khách khi mở thiệp' }).press('Space');
@@ -149,8 +159,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await settings.getByLabel('Giờ', { exact: true }).fill('18:30');
         await editor.locator('[data-editor-action="preview"]').click();
         const preview = page.locator('.cs-preview');
-        await preview.locator('.cs-preview__responses summary').click();
-        const rsvp = preview.locator('.rsvp-panel');
+        // RSVP nằm trong vùng nội dung chi tiết, hiện sau khi mở phong thư.
+        await preview.locator('.cs-env').first().click();
+        await preview.locator('.cs-player__details-cue:not([hidden])').click();
+        const rsvp = preview.locator('.cs-details .rsvp-panel');
         await rsvp.waitFor();
         await rsvp.getByRole('combobox').selectOption('attending');
         await rsvp.getByRole('button', { name: 'Lưu xác nhận' }).click();
@@ -161,14 +173,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.goto(base);
     await page.locator('.mkt-actions [data-home-create]').click();
     await page.locator('.home-create-dialog__blank').click();
+    await chooseMode('greeting');
     const studio = page.locator('.cs-studio');
     await waitForTemplate(null, 'greeting');
+    // Thiệp chúc không có nhóm Nội dung chi tiết.
+    assert.equal(await page.locator('.cs-rail__item[data-tab="details"]').count(), 0);
     await page.reload();
     await waitForTemplate(null, 'greeting');
     // Phần còn lại chạy trên một bản nháp Starlight Y2K (bộ thiết kế chọn từ trang Khám phá).
     await page.goto(base + '/explore');
     await sets.filter({ has: page.locator('[data-design-set-art="y2k-starlight"]') }).locator('.design-set__use').click();
-    await waitForTemplate('y2k-starlight');
+    await chooseMode('greeting', 'Starlight Y2K');
+    await waitForTemplate('y2k-starlight', 'greeting');
     const designId = new URL(page.url()).pathname.split('/').at(-1);
     const read = async () => (await (await page.request.get(`${base}/api/designs/designs/${designId}`)).json()).design;
     const tab = name => page.locator(`.cs-rail__item[data-tab="${name}"]`);
@@ -181,12 +197,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
 
     // Thanh biểu tượng và bảng công cụ mở cạnh canvas lúc vào Studio.
-    assert.equal(await page.locator('.cs-rail__item').count(), 4);
+    assert.equal(await page.locator('.cs-rail__item').count(), 5);
     assert.equal(await page.locator('.cs-env.is-open').count(), 0);
     const panelBox = await page.locator('.cs-panel').boundingBox();
     const canvasBox = await page.locator('.cs-canvas').boundingBox();
     assert(panelBox.x < canvasBox.x, 'Bảng chỉnh sửa luôn ở bên trái canvas');
-    assert.deepEqual(await studio.locator('.cs-rail__label').allTextContents(), ['Phong thư', 'Nội dung', 'Vật phẩm', 'Trải nghiệm']);
+    assert.deepEqual(await studio.locator('.cs-rail__label').allTextContents(), ['Phong thư', 'Nội dung', 'Vật phẩm', 'Trải nghiệm', 'Phản hồi']);
     const toolbar = studio.locator('.cs-topbar');
     assert.equal(await action('save').count(), 0);
     assert.equal(await toolbar.locator('[data-locale-select]').count(), 0);
@@ -788,19 +804,23 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.getByText('Thêm vào thiệp', { exact: true }).click();
     await panel.getByRole('combobox', { name: 'Thêm tiện ích' }).selectOption('rsvp');
     await panel.getByRole('button', { name: 'Cài đặt phản hồi' }).click();
-    const event = new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10);
+    // Thiệp chúc: không có RSVP, ngày/giờ; lời hồi âm mở từ nút trên phong thư.
     await panel.getByRole('switch', { name: 'Cho phép khách gửi lời đáp' }).press('Space');
-    await panel.getByLabel('Ngày', { exact: true }).fill(event);
-    await panel.getByLabel('Giờ', { exact: true }).fill('18:30');
+    assert.equal(await panel.getByLabel('Ngày', { exact: true }).count(), 0);
     await panel.getByRole('switch', { name: 'Xác nhận tên khách khi mở thiệp' }).press('Space');
     await action('preview').click();
     const responsePreview = page.locator('.cs-preview');
-    const response = responsePreview.locator('.cs-preview__responses');
-    await response.locator('summary').click();
+    await responsePreview.locator('.cs-env').first().click();
+    await responsePreview.locator('.cs-player__reply:not([hidden])').click();
+    const response = responsePreview.locator('.cs-reply-dialog');
     await response.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Lời đáp xem trước');
     await response.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
     await response.getByText('Đã mô phỏng lời đáp.', { exact: false }).waitFor();
+    // Hộp thoại hồi âm lồng trong Xem trước: Escape đóng lớp trong trước, lần nữa đóng Xem trước.
     await page.keyboard.press('Escape');
+    await response.waitFor({ state: 'hidden' });
+    await page.keyboard.press('Escape');
+    await responsePreview.waitFor({ state: 'detached' });
     await openPanel('items', 'card-item');
     await panel.getByRole('combobox', { name: 'Trang nội dung', exact: true }).selectOption(detailsId);
     await openPanel('items', 'video');
@@ -914,7 +934,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await rsvp.getByRole('button', { name: 'Lưu xác nhận' }).click();
       await rsvp.getByText('Đã lưu xác nhận tham dự.').waitFor();
     }
-    const reply = recipient.locator('[data-card-reply]');
+    // Thiệp chúc: lời hồi âm mở trong hộp thoại từ nút trên phong thư, không nằm dưới phong thư.
+    if (cardMode !== 'invitation') {
+      await viewer.locator('.cs-viewer__back').click();
+      await player.locator('.cs-player__reply:not([hidden])').click();
+    }
+    const reply = cardMode === 'invitation' ? recipient.locator('.cs-details') : recipient.locator('.cs-reply-dialog');
     await reply.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Hẹn gặp tại buổi tiệc!');
     await reply.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
     await reply.getByText('Đã gửi lời đáp.').waitFor();

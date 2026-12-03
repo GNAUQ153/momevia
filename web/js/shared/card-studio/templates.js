@@ -1,4 +1,4 @@
-import { CARD_STUDIO_VERSION, elementId } from './model.js';
+import { CARD_STUDIO_VERSION, createDetails, elementId } from './model.js';
 
 // Bộ template hoàn chỉnh: mỗi mẫu là một hệ thống thiết kế đồng bộ (phong thư, lót, dấu niêm, thiệp chính,
 // phông nền, sticker, hiệu ứng) với bảng màu, typography và chuyển động riêng.
@@ -118,9 +118,10 @@ export function createCardDesign({ templateId = null, mode, copy = () => '', new
   const template = templateId === null ? blankCard : cardTemplate(templateId);
   if (!template) throw new RangeError(`Không có mẫu ${templateId}.`);
   const localized = key => copy(templateCopyKey(template.id, key));
+  const cardMode = mode ?? template.mode;
   return {
     version: CARD_STUDIO_VERSION,
-    mode: mode ?? template.mode,
+    mode: cardMode,
     templateId: template.id,
     envelope: { ...structuredClone(template.envelope), stickers: withIds(template.envelope.stickers, newId) },
     liner: structuredClone(template.liner),
@@ -130,6 +131,8 @@ export function createCardDesign({ templateId = null, mode, copy = () => '', new
     card: { ...structuredClone({ ...template.card, elements: undefined }), elements: withIds(template.card.elements(localized), newId) },
     items: { card: { kind: 'card', enabled: true } },
     event: {},
+    // Thiệp mời có sẵn bố cục nội dung chi tiết gợi ý; thiệp chúc không có vùng này.
+    ...(cardMode === 'invitation' ? { details: createDetails(newId) } : {}),
   };
 }
 
@@ -148,5 +151,7 @@ export function applyCardTemplate(design, templateId, options = {}) {
   });
   next.items = structuredClone(design.items);
   if (design.event) next.event = structuredClone(design.event);
+  // Giữ nguyên nội dung chi tiết người dùng đã soạn khi đổi bộ thiết kế.
+  if (design.details) next.details = structuredClone(design.details);
   return next;
 }

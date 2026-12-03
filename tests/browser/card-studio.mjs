@@ -352,7 +352,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Sticker vẽ tay dán lên thiệp rồi kéo bằng chuột.
     await openPanel('card', 'card-stickers');
-    await page.locator('.cs-sticker-tile').filter({ hasText: 'Bánh kem' }).click();
+    await panel.getByRole('button', { name: 'Bánh kem', exact: true }).click();
     const sticker = page.locator('.cs-editor .cs-el--sticker.is-selected');
     await sticker.waitFor();
     const before = await sticker.boundingBox();
@@ -368,7 +368,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     await openPanel('card', 'card-stickers');
     const tiles = panel.locator('.cs-sticker-tile');
-    assert.equal(await tiles.count(), 142);
+    assert.equal(await tiles.count(), 273);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
     const christmasArt = tiles.locator('image[href*="/christmas-stickers/"]');
     const sourcePaths = () => christmasArt.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')).sort());
@@ -381,6 +381,19 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       image.src = node.getAttribute('href');
       await image.decode();
     })));
+    for (const [filter, directory, count] of [
+      ['y2k', 'chrome', 32], ['kawaii', 'sushi', 14], ['pixel', 'pixel', 25],
+      ['doodle', 'ink', 42], ['clay', 'clay', 2], ['pop-art', 'comic', 16],
+    ]) {
+      await panel.locator(`[data-value="${filter}"]`).click();
+      const sources = await tiles.locator('image[href*="/style-stickers/"]').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+      assert.equal(new Set(sources).size, count);
+      assert(sources.every(src => src.includes(`/style-stickers/${directory}/`)), filter);
+    }
+    await tiles.getByText('WOW!', { exact: true }).click();
+    const comicWow = 'image[href$="/comic-wow.png"]';
+    await studio.locator('.cs-editor .cs-el.is-selected').locator(comicWow).waitFor();
+    await openPanel('card', 'card-stickers');
     for (const theme of ['christmas', 'vintage']) {
       await panel.locator(`[data-value="${theme}"]`).click();
       assert.deepEqual(await sourcePaths(), allChristmas);
@@ -530,6 +543,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await draftTitle.inputValue(), saved.title);
     const savedBunting = saved.document.cardStudio.card.elements.find(el => el.props.sticker === 'christmas-merry-bunting');
     assert(savedBunting.width > savedBunting.height);
+    assert(saved.document.cardStudio.card.elements.some(el => el.props.sticker === 'comic-wow'));
     assert.deepEqual(saved.document.cardStudio.card.elements.find(el => el.props.sticker === 'gilt-heart-frame').props.photoAssetIds, [heartPhotoId]);
     assert.equal(saved.document.cardStudio.templateId, 'y2k-starlight');
     assert.equal(saved.document.cardStudio.envelope.color, '#1f2a44');
@@ -716,6 +730,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await cover.locator('.cs-print-frame image').count(), 3);
     await cover.locator('image[href$="/gilt-heart-frame.png"]').waitFor();
     await cover.locator(bunting).waitFor();
+    await cover.locator(comicWow).waitFor();
     await cover.getByRole('button', { name: 'Trang sau' }).click();
     await cover.getByText('18:30 Đón khách').waitFor();
     await cover.getByRole('button', { name: 'Trang trước' }).click();
@@ -832,6 +847,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await publicWings.evaluate(node => node.ownerSVGElement.style.getPropertyValue('--cs-loops')), 'infinite');
     const publicPrints = viewer.locator('.cs-print-frame image');
     await viewer.locator(bunting).waitFor();
+    await viewer.locator(comicWow).waitFor();
     const frame = viewer.locator('svg.cs-sticker').filter({ has: recipient.locator('image[href$="/gilt-heart-frame.png"]') });
     const frameUrl = new URL(await frame.locator('image[clip-path]').getAttribute('href'), recipient.url());
     assert.equal(frameUrl.pathname.split('/').at(-1), heartPhotoId);

@@ -100,12 +100,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `f8f6289` — chore(deploy): bỏ nhạc mp3 và tệp tham khảo khỏi gói tải lên Railway (2026-12-03)
 - `4344aef` — feat(studio): nhạc đĩa than, câu chuyện nhiều chương, bộ thiệp cưới Ivory Romance (2026-12-03)
 - `32cc49b` — feat(studio): thiệp mời theo hành trình - bìa, mục lục, trang con, khối gia đình và lịch tháng (2026-12-03)
 - `b155ed0` — feat(home): băng chuyền xoay vòng, một popup tạo thiệp chung (2026-12-03)
 - `2926305` — feat(home): băng chuyền mẫu tự trượt, phân trang trang Khám phá (2026-12-03)
 - `18cf176` — feat(explore): bỏ lọc theo loại thiệp, chia mẫu theo dịp và phong cách (2026-12-03)
-- `5e08c21` — feat(studio): popup chọn loại thiệp, thanh biểu tượng mở rộng, giữ vật phẩm trong phong thư (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

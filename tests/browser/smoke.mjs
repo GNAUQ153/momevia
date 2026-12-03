@@ -34,6 +34,8 @@ export async function runBrowserSmoke(base) {
       await page.waitForURL('**/explore');
     }
     await page.locator('.design-sets-page .design-set__use').first().click();
+    // Tạo thiết kế hỏi loại thiệp trước khi mở Studio.
+    await page.locator('.cs-type-chooser [data-card-mode="greeting"]').click();
     await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
     await action('preview').waitFor();

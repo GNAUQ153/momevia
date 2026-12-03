@@ -3198,22 +3198,55 @@ body.is-designing:has(.cs-workspace) {
   --card-edge: #a8c0b7;
   --card-paper: #eff6ef;
 }
-.card-type-option h2, .card-type-actions a + a { color: var(--card-ink); }
-.card-type-option h2 { margin: 0; font: 650 23px/1.2 "Fraunces", Georgia, serif; }
-.card-type-option p { margin: 4px 0 12px; color: #645a66; font-size: 14px; }
+.card-type-option h2, .card-type-actions a + a {
+  color: var(--card-ink);
+}
+.card-type-option h2 {
+  margin: 0;
+  font: 650 23px/1.2 "Fraunces", Georgia, serif;
+}
+.card-type-option p {
+  margin: 4px 0 12px;
+  color: #645a66;
+  font-size: 14px;
+}
 .card-type-option .design-set__art {
   height: clamp(180px, 25vw, 240px);
   overflow: hidden;
   border-radius: 10px;
 }
-.card-type-option h3 { margin: 12px 0 8px; font-size: 16px; }
-.card-type-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.card-type-actions a { font-size: 14px; }
-.card-type-actions a + a { padding-block: 10px; }
-.card-type-explore { display: inline-flex; gap: 6px; align-items: center; padding: 8px 0; font-size: 14px; }
+.card-type-option h3 {
+  margin: 12px 0 8px;
+  font-size: 16px;
+}
+.card-type-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.card-type-actions a {
+  font-size: 14px;
+}
+.card-type-actions a + a {
+  padding-block: 10px;
+}
+.card-type-explore {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 14px;
+}
 @media (max-width: 1080px) {
-  #main:has(.card-type-page)::after { right: -45px; opacity: .25; }
-  #main:has(.card-type-page)::before { left: -60px; opacity: .4; }
+  #main:has(.card-type-page)::after {
+    right: -45px;
+    opacity: .25;
+  }
+  #main:has(.card-type-page)::before {
+    left: -60px;
+    opacity: .4;
+  }
 }
 
 .design-sets-page {

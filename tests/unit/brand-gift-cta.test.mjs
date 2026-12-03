@@ -11,23 +11,22 @@ function fixture() {
     trigger.focus = () => { trigger.focused = true; };
   }
   const closeButton = new EventTarget();
-  const firstChoice = { focus() { this.focused = true; } };
   const dialog = Object.assign(new EventTarget(), {
     open: false,
     opens: 0,
     showModal() { this.open = true; this.opens++; },
     close() { this.open = false; this.dispatchEvent(new Event('close')); },
-    querySelector(selector) { return selector === '.home-create-choice' ? firstChoice : closeButton; },
+    querySelector() { return closeButton; },
+    querySelectorAll() { return []; },
   });
   const dispose = mountHomeChoices({ querySelector: () => dialog, querySelectorAll: () => triggers });
-  return { triggers, dialog, firstChoice, closeButton, dispose };
+  return { triggers, dialog, closeButton, dispose };
 }
 
 test('Hai CTA dùng chung dialog và trả focus về đúng nút mở', () => {
-  const { triggers, dialog, firstChoice, closeButton, dispose } = fixture();
+  const { triggers, dialog, closeButton, dispose } = fixture();
   triggers[0].dispatchEvent(new Event('click'));
   assert.equal(dialog.open, true);
-  assert.equal(firstChoice.focused, true);
   closeButton.dispatchEvent(new Event('click'));
   assert.equal(triggers[0].focused, true);
   triggers[0].focused = false;

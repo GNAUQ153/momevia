@@ -315,7 +315,9 @@
 }
 
 @media (max-width: 640px) {
-  .home-create-dialog .card-type-options { gap: 12px; }
+  .home-create-dialog .card-type-options {
+    gap: 12px;
+  }
   .home-create-dialog .card-type-option {
     display: grid;
     grid-template-columns: minmax(92px, 38%) minmax(0, 1fr);
@@ -328,10 +330,23 @@
     column-gap: 12px;
     padding: 12px;
   }
-  .home-create-dialog .card-type-option h2 { grid-area: title; font-size: 20px; }
-  .home-create-dialog .card-type-option p { grid-area: description; margin-bottom: 6px; }
-  .home-create-dialog .card-type-option h3 { grid-area: name; margin: 0; font-size: 14px; }
-  .home-create-dialog .card-type-actions { grid-area: actions; margin-top: 8px; }
+  .home-create-dialog .card-type-option h2 {
+    grid-area: title;
+    font-size: 20px;
+  }
+  .home-create-dialog .card-type-option p {
+    grid-area: description;
+    margin-bottom: 6px;
+  }
+  .home-create-dialog .card-type-option h3 {
+    grid-area: name;
+    margin: 0;
+    font-size: 14px;
+  }
+  .home-create-dialog .card-type-actions {
+    grid-area: actions;
+    margin-top: 8px;
+  }
   .home-create-dialog .card-type-option .design-set__art {
     grid-area: preview;
     height: clamp(110px, 34vw, 148px);

@@ -90,6 +90,7 @@ export async function runHomeBrowser(base) {
             assert.equal(await option.locator(`a[href="/design/new?selectedSet=${sample}"]`).count(), 1);
             assert.equal(await option.locator(`a[href="/design/new?type=${mode}"]`).count(), 1);
           }
+          assert.equal(await choices.locator('[data-home-create-close]').evaluate(node => node === node.ownerDocument.activeElement), true);
           await page.keyboard.press('Escape');
           await choices.waitFor({ state: 'hidden' });
           assert.equal(await primary.evaluate(node => node === node.ownerDocument.activeElement), true);

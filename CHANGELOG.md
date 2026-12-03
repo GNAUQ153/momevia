@@ -10,6 +10,18 @@
 
 - Bảng Font chữ có 60 họ phông, gồm 21 kiểu viết tay. Arial và Times New Roman dùng phông trên thiết bị, với Arimo và Tinos dự phòng.
 
+## Unreleased — Thiệp chúc và Thiệp mời trong Card Studio (2026-12-03)
+
+- Tạo thiết kế luôn hỏi loại thiệp: Thiệp chúc hoặc Thiệp mời, kể cả khi đến từ "Dùng bộ này". Loại thiệp được khoá theo lựa chọn ban đầu. Máy chủ nhận `cardMode` cùng bộ thiết kế.
+- Studio hiện nhóm công cụ theo loại thiệp. Thiệp mời có thêm nhóm **Chi tiết** (danh sách khối + thông tin sự kiện) và khung xem Chi tiết trên canvas; thiệp chúc không có. Phản hồi là nhóm riêng.
+- Thiệp mời có **nội dung chi tiết** dạng khối (14 loại: lời mời, thông tin, hình ảnh, video, Save the Date, đếm ngược, lịch trình, địa điểm, bản đồ, dress code, lưu ý, câu chuyện, RSVP, lời cảm ơn), thêm/sửa/sắp xếp/ẩn/xoá được, có bố cục gợi ý. Vùng này nằm dưới phong thư, chỉ hiện sau khi mở thư, kèm nút "Xem chi tiết sự kiện".
+- Khối Bản đồ cho người gửi chọn nút mở Google Maps hoặc nhúng bản đồ Google (CSP thêm `frame-src https://www.google.com`). Save the Date thêm vào Google Calendar hoặc tải tệp `.ics`.
+- RSVP của thiệp mời hiện tên khách, trạng thái tham dự (có / không / phân vân) và lời nhắn, nằm trong vùng chi tiết.
+- Thiệp chúc không còn biểu mẫu nằm dưới phong thư: lời hồi âm (tên + lời nhắn) mở trong hộp thoại từ nút "Gửi lời hồi âm" trên phong thư; trang người nhận không cuộn.
+- Vật phẩm mới **Hộp quà** trong phong thư: chọn màu hộp, màu nơ, tiêu đề, lời nhắn, ảnh; người nhận nhấn để mở nắp.
+- Xem trước dùng cùng trình phát với trang người nhận: thiệp mời cuộn được trong khung xem trước, thiệp chúc không.
+- Mô hình dùng chung thêm `details` và `items.gift`, kiểm tra chặt (khối lạ, trường lạ, ảnh/video chưa khai báo, vượt giới hạn, dữ liệu chi tiết trên thiệp chúc). Cần deploy lại Railway.
+
 ## Unreleased — Ghép Thùng rác vào danh sách "Mục của bạn" (2026-12-03)
 
 - Mục "Thùng rác" có dòng mô tả "Bản nháp đã xóa" như các mục khác.

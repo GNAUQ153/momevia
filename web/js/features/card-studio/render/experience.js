@@ -5,7 +5,7 @@ import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { EnvelopeView } from './envelope.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
-import { enclosureSticker, envelopeInserts, memoryPhoto, vinylLabel } from './inserts.js';
+import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel } from './inserts.js';
 import { html } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
@@ -377,7 +377,7 @@ export class CardExperience {
 
   #showItem(kind) {
     const labels = this.#options.labels;
-    const { card, photo, sticker, video } = this.#design.items;
+    const { card, gift, photo, sticker, video } = this.#design.items;
     if (kind === 'card') {
       const read = html('button', 'cs-viewer__primary', labels.read(this.#design.mode));
       read.type = 'button';
@@ -393,6 +393,21 @@ export class CardExperience {
       return read;
     }
     if (kind === 'record') return this.#showRecord();
+    if (kind === 'gift') {
+      // Hộp quà: nắp bật lên rồi lộ lời nhắn (và ảnh nếu có) bên trong.
+      const box = giftBox(gift);
+      let image = null;
+      if (gift.assetId) {
+        image = memoryPhoto(gift, this.#options.assetUrl, gift.title || labels.gift);
+        image.className = 'cs-viewer__gift-photo';
+      }
+      const sheet = html('div', 'cs-viewer__sheet cs-viewer__gift', box,
+        html('h2', '', gift.title?.trim() || labels.giftTitle),
+        image, gift.message?.trim() ? html('p', 'cs-viewer__intro', gift.message.trim()) : null);
+      this.#viewerCard.replaceChildren(sheet);
+      requestAnimationFrame(() => box.classList.add('is-open'));
+      return null;
+    }
     if (kind === 'video') {
       const player = html('video', 'cs-viewer__video');
       player.controls = true;

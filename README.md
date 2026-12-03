@@ -93,17 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang chủ hiển thị tối đa 10 bộ thiết kế trên một hàng, tự trượt từ phải sang trái mỗi 4 giây; nút ‹ › để xem lại, nút tạm dừng/tiếp tục. Băng chuyền dừng khi rê chuột, khi đang thao tác bên trong, khi tab bị ẩn hoặc khi người dùng bật giảm chuyển động.
-- Trang Khám phá hiển thị 3 mẫu mỗi hàng (2 trên máy tính bảng, 1 trên điện thoại), tối đa 9 mẫu mỗi trang, có thanh phân trang (Trước/Tiếp và số trang). Trang hiện tại ghi vào URL (`?page=`); đổi bộ lọc thì quay về trang 1. Thanh phân trang chỉ hiện khi có hơn 9 mẫu.
+- Băng chuyền trang chủ xoay vòng liên tục: bộ vừa trượt khỏi khung nối vào cuối hàng, không tua ngược về đầu. Bỏ nút tạm dừng; nút ‹ › nằm ở hai đầu hàng (mép thiệp đầu và thiệp cuối). Có thể vuốt ngang trên điện thoại hoặc dùng phím mũi tên khi băng chuyền đang được chọn. Băng chuyền vẫn dừng tự trượt khi rê chuột hoặc đang thao tác bên trong.
+- Mọi nút tạo thiệp (Tạo thiệp của bạn, nút tạo thiệp sau demo, Tạo thiệp ngay, Tạo thiết kế mới, Dùng bộ này) mở cùng một popup **Bạn muốn trao gửi điều gì?**. Popup dùng nền giấy theo mùa, tem thư, thẻ Lời chúc tông hồng và Thiệp mời tông xanh, không hiện ảnh mẫu. Hộp chọn loại có ảnh xem trước ở trang chủ đã bỏ.
 
 **Các commit gần nhất trên `main`:**
 
+- `b155ed0` — feat(home): băng chuyền xoay vòng, một popup tạo thiệp chung (2026-12-03)
 - `2926305` — feat(home): băng chuyền mẫu tự trượt, phân trang trang Khám phá (2026-12-03)
 - `18cf176` — feat(explore): bỏ lọc theo loại thiệp, chia mẫu theo dịp và phong cách (2026-12-03)
 - `5e08c21` — feat(studio): popup chọn loại thiệp, thanh biểu tượng mở rộng, giữ vật phẩm trong phong thư (2026-12-03)
 - `04d0c6f` — Merge pull request #56 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `33d9285` — Merge pull request #54 from GNAUQ153:fix/studio-space-text (2026-12-03)
-- `7311bd6` — feat(studio): tách Thiệp chúc và Thiệp mời, thêm nội dung chi tiết sự kiện (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

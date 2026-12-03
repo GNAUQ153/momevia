@@ -4,6 +4,7 @@ import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { EnvelopeView } from './envelope.js';
+import { playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, memoryPhoto, vinylLabel } from './inserts.js';
 import { html } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
@@ -43,8 +44,6 @@ export function surprisePlan(design) {
   const plans = {
     confetti: { duration: 3400, emitters: [{ count: many(70), origin: { x: .5, y: .38 }, spread: { x: .2, y: .05 }, shape: 'confetti', colors: palette,
       speed: [260, 520], angle: [200, 340], gravity: 520, drag: 1.4, spin: [180, 600], size: [7, 12], life: [2200, 3200], sway: 8 }] },
-    petals: { duration: 5200, emitters: [{ count: many(34), origin: { x: .5, y: -.04 }, spread, stagger: 40, shape: 'petal', colors: [design.liner.patternColor, design.seal.color, '#f4c9c4'],
-      speed: [30, 70], angle: [70, 110], gravity: 26, drag: .3, spin: [40, 140], size: [10, 16], life: [3600, 5000], sway: 18 }] },
     sparkles: { duration: 3600, emitters: [{ count: many(36), origin: { x: .5, y: .45 }, spread: { x: .7, y: .6 }, stagger: 30, shape: 'star', colors: ['#f6d56b', '#ffffff', design.background.accent],
       speed: [10, 40], angle: [0, 360], gravity: -6, drag: .4, spin: [30, 90], size: [8, 16], life: [1400, 2600], twinkle: true }] },
     snow: { duration: 6000, emitters: [{ count: many(44), origin: { x: .5, y: -.04 }, spread, stagger: 50, shape: 'glow', colors: ['#ffffff', '#e8f1ff'],
@@ -82,6 +81,8 @@ export class CardExperience {
   #lifecycle = new AbortController();
   #opening = null;
   #effectPlayback = null;
+  #flowerPlayback = null;
+  #flowerTextures = null;
   element;
 
   /**
@@ -128,6 +129,7 @@ export class CardExperience {
     signal.addEventListener('abort', () => {
       observer.disconnect();
       this.reset();
+      this.#flowerTextures = null;
       this.#sounds.dispose();
       this.element.remove();
     }, { once: true });
@@ -145,6 +147,12 @@ export class CardExperience {
   render(document) {
     this.#document = document;
     this.#design = document.cardStudio;
+    if (this.#design.openEffect.kind === 'petals') {
+      if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
+    } else {
+      this.#flowerPlayback?.abort();
+      this.#flowerTextures = null;
+    }
     applyBackground(this.element, this.#design.background);
     this.element.dataset.mode = this.#design.mode;
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
@@ -261,7 +269,17 @@ export class CardExperience {
       globalThis.setTimeout(() => { if (this.#opening === opening) this.#sounds.paper(); }, 380);
     }
     try {
-      await this.#envelope.open({ reducedMotion: calm });
+      await this.#envelope.open({
+        reducedMotion: calm,
+        onFlapOpening: () => {
+          if (calm || this.#design.openEffect.kind !== 'petals') return;
+          this.#flowerPlayback = new AbortController();
+          this.#flowerTextures ??= preloadFlowerTextures();
+          void playFlowerBloom(this.element, this.#envelope.body, this.#flowerTextures, {
+            intensity: this.#design.openEffect.intensity, signal: this.#flowerPlayback.signal,
+          }).catch(() => { /* Artwork failure leaves the envelope and card usable. */ });
+        },
+      });
       if (this.#opening !== opening) return;
       this.#ambienceActive = !quiet;
       if (this.#ambienceActive) this.#ambience.render(this.#design.openEffect);
@@ -279,7 +297,7 @@ export class CardExperience {
       }
       if (this.#opening !== opening || quiet) return;
       this.#options.onOpen?.();
-      if (!calm && this.#viewer.hidden) void this.#surprise();
+      if (!calm && this.#viewer.hidden && this.#design.openEffect.kind !== 'petals') void this.#surprise();
       this.#inserts[0]?.focus({ preventScroll: true });
     } catch (error) {
       if (error.name !== 'AbortError') throw error;
@@ -305,6 +323,8 @@ export class CardExperience {
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
   reset() {
     this.#effectPlayback?.abort();
+    this.#flowerPlayback?.abort();
+    this.#flowerPlayback = null;
     this.closeItem();
     this.#opening = null;
     this.#ambienceActive = false;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { staticFile } from '../../src/gateway/static.mjs';
+import { referenceStickerAssetAliases } from '../../web/js/shared/card-studio/reference-stickers.js';
 
 // Kiểm chứng đường dẫn thư mục không gây lỗi stream làm sập máy chủ.
 test('Static server trả 404 cho thư mục, trả 200 cho tài nguyên hợp lệ', async () => {
@@ -75,4 +76,22 @@ test('Thiệp riêng tư có noindex; URL lỗi trả 400', async () => {
     assert.equal((await fetch(base + '/%ZZ')).status, 400);
     assert.equal((await fetch(base + '/')).headers.get('x-robots-tag'), null);
   } finally { await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Old sticker URLs serve their retained images and unknown sticker URLs still return 404', async () => {
+  const server = createServer((req, res) => staticFile(req, res, new URL(req.url, 'http://localhost')));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const [oldUrl, currentUrl] of referenceStickerAssetAliases) {
+      const [older, current] = await Promise.all([fetch(base + oldUrl), fetch(base + currentUrl)]);
+      assert.equal(older.status, 200, oldUrl);
+      assert.equal(older.headers.get('content-type'), 'image/webp', oldUrl);
+      assert.deepEqual(await older.arrayBuffer(), await current.arrayBuffer(), oldUrl);
+    }
+    assert.equal((await fetch(base + '/assets/card-studio/reference-stickers/missing.webp')).status, 404);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
 });

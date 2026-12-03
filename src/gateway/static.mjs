@@ -2,6 +2,7 @@ import { createGzip } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from '../shared/paths.mjs';
+import { referenceStickerAssetAliases } from '../../web/js/shared/card-studio/reference-stickers.js';
 
 const webRoot = path.join(projectRoot, 'web');
 const mime = {
@@ -26,8 +27,9 @@ export function staticFile(req, res, url, { cacheControl, preferSourceClient = f
   const sourceAsset = pathname.startsWith('/css/') || pathname.startsWith('/js/') || pathname.startsWith('/assets/locales/');
   const useSourceClient = typeof preferSourceClient === 'function' ? preferSourceClient() : preferSourceClient;
   const builtIndex = path.join(webRoot, 'assets/app/index.html');
+  const assetPath = referenceStickerAssetAliases.get(pathname) ?? pathname;
   const file = sourceAsset || pathname.startsWith('/assets/') || pathname === '/favicon.svg'
-    ? path.resolve(webRoot, `.${pathname}`)
+    ? path.resolve(webRoot, `.${assetPath}`)
     : !useSourceClient && fs.existsSync(builtIndex) ? builtIndex : path.join(webRoot, 'index.html');
   let safeFile = false;
   try {

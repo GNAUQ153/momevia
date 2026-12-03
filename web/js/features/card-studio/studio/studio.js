@@ -10,10 +10,10 @@ import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
 import { icon } from './icons.js';
 
 // Nhóm công cụ nào hiển thị thiệp phóng lớn; còn lại hiển thị phong thư (cùng bộ render với người nhận).
-const CARD_TABS = new Set(['card']);
+const CARD_TABS = new Set(['card', 'card-fonts']);
 const GROUPS = {
   envelope: ['envelope', 'liner', 'background', 'envelope-stickers'],
-  card: ['card', 'card-stickers'],
+  card: ['card', 'card-fonts', 'card-stickers'],
   items: ['items', 'card-item', 'sound', 'photos', 'video', 'stickers'],
   effects: ['effects', 'event', 'reply'],
 };
@@ -383,7 +383,7 @@ export class CardStudio {
           list.push(model);
         }, t('cardStudio.history.add'));
         studio.#select(model.id);
-        studio.#showTab('card');
+        studio.#showTab(studio.#tab === 'card-fonts' ? 'card-fonts' : 'card');
       },
       addSticker(id, target) {
         const model = newSticker(id, target);
@@ -433,6 +433,8 @@ export class CardStudio {
         }
       },
       select: id => { studio.#select(id); studio.#showTab('card'); },
+      selectedTextId: () => studio.#selection,
+      selectFontTarget: id => studio.#select(id),
       showTab: tab => studio.#showTab(tab),
       refreshPanel: () => studio.#renderPanel(true),
       syncView: () => studio.#syncView(),
@@ -554,7 +556,8 @@ export class CardStudio {
     this.#selection = id;
     this.#editor.select(id);
     if (fromCanvas && id) {
-      this.#tab = 'card';
+      const selected = this.#page(this.#document().cardStudio).elements.find(item => item.id === id);
+      if (this.#tab !== 'card-fonts' || selected?.type !== 'text') this.#tab = 'card';
       this.#setPanelCollapsed(false);
     }
     this.#renderPanel(true);
@@ -705,7 +708,7 @@ export class CardStudio {
         button.dataset.subTab = tab;
         button.setAttribute('aria-pressed', String(tab === this.#tab));
         button.addEventListener('click', () => {
-          this.#select(null);
+          if (tab !== 'card-fonts') this.#select(null);
           this.#showTab(tab);
           this.#panelBody.querySelector('[data-sub-tab="' + tab + '"]')?.focus();
         }, { signal: this.#signal });

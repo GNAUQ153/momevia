@@ -1,9 +1,10 @@
 import { html, svg } from './paint.js';
+import { petalTextures } from './flower-bloom.js';
 import { paperSurpriseArt } from './paper-surprises.js';
 
 const EFFECTS = {
   snow: { palette: ['#f5fbff', '#d3e7ff', '#ffffff', '#becce8'], amount: 30, size: [4, 16], time: [12, 23], drift: 11, spin: 85, light: '#e8f5ff' },
-  petals: { palette: ['#eea4b1', '#ffd2d9', '#fff0eb', '#ce6a81'], amount: 26, size: [7, 17], time: [10, 19], drift: 19, spin: 210 },
+  petals: { palette: ['#eea4b1'], amount: 7, layers: 4, size: [13, 27], time: [15, 26], drift: 14, spin: 185 },
   stars: { palette: ['#ffe5a6', '#f5cb77', '#fff1c7', '#e4c8ff'], amount: 23, size: [5, 16], time: [10, 19], drift: 12, spin: 140, light: '#ffe1a0' },
   sparkles: { palette: ['#fff2c5', '#fff9ec', '#e5d8ff', '#ffcde8'], amount: 25, size: [6, 21], time: [9, 16], drift: 14, spin: 40, light: '#fff0ce' },
   hearts: { palette: ['#e9769f', '#ff9eb9', '#ffc8d9', '#ffe4ef'], amount: 20, size: [6, 16], time: [11, 20], drift: 13, spin: 85, rising: true },
@@ -51,7 +52,14 @@ function fallingParticle(kind, profile, index, count, intensity) {
   const depth = index % 4;
   const duration = sample(profile.time) * (depth === 0 ? 1.2 : 1);
   const shift = sample([-profile.drift, profile.drift]);
-  const node = html('span', 'cs-ambient__particle', particleArt(kind));
+  const node = html('span', 'cs-ambient__particle');
+  if (kind === 'petals') {
+    const petal = html('img');
+    petal.src = petalTextures[index % petalTextures.length];
+    petal.alt = '';
+    petal.decoding = 'async';
+    node.append(petal);
+  } else node.append(particleArt(kind));
   const travel = profile.rising ? ['108cqh', '-9cqh'] : ['-9cqh', '108cqh'];
   const width = sample(profile.size) * (depth === 0 ? .65 : depth === 3 ? 1.15 : .88);
   node.style.color = profile.palette[index % profile.palette.length];
@@ -99,7 +107,7 @@ export class CardAmbience {
     this.element.dataset.effect = profile ? kind : '';
     this.element.style.setProperty('--ambient-light', profile?.light ?? 'transparent');
     this.button.hidden = !profile;
-    const count = profile ? Math.round(profile.amount * (.51 + intensity * .20)) : 0;
+    const count = profile ? Math.round(profile.amount * (.51 + intensity * .20)) * (profile.layers ?? 1) : 0;
     this.element.replaceChildren(...Array.from({ length: count }, (_, index) => fallingParticle(kind, profile, index, count, intensity)));
   }
 

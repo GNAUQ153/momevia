@@ -368,7 +368,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     await openPanel('card', 'card-stickers');
     const tiles = panel.locator('.cs-sticker-tile');
-    assert.equal(await tiles.count(), 142);
+    assert.equal(await tiles.count(), 393);
+    assert.equal(await panel.locator('[data-value="cutout-lunar-new-year"]').count(), 0);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
     const christmasArt = tiles.locator('image[href*="/christmas-stickers/"]');
     const sourcePaths = () => christmasArt.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')).sort());
@@ -381,6 +382,24 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       image.src = node.getAttribute('href');
       await image.decode();
     })));
+    const stickerSets = [
+      ['cutout-butterflies', 7],
+      ['cutout-cats', 4],
+      ['cutout-party', 30],
+      ['cutout-romance', 10],
+      ['cutout-vietnam', 43],
+      ['graduation', 53],
+      ['birthday', 34],
+      ['cutout-blue', 12],
+      ['cutout-flowers', 41],
+    ];
+    for (const [theme, count] of stickerSets) {
+      await panel.locator(`[data-value="${theme}"]`).click();
+      assert.equal(await tiles.count(), count, theme);
+    }
+    await tiles.getByText('Hoa hướng dương', { exact: true }).click();
+    await studio.locator('.cs-editor .cs-el.is-selected image[href$="/08-sunflower.webp"]').waitFor();
+    await openPanel('card', 'card-stickers');
     for (const theme of ['christmas', 'vintage']) {
       await panel.locator(`[data-value="${theme}"]`).click();
       assert.deepEqual(await sourcePaths(), allChristmas);
@@ -500,6 +519,29 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.deepEqual(secondAlbum, ['1']);
     await loopMode.selectOption('default');
     await tab('effects').click();
+    await panel.locator('[data-value="petals"]').click();
+    const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
+    const bloom = studio.locator('.cs-flower-bloom');
+    await previewEffect.click();
+    await bloom.waitFor();
+    await page.waitForFunction(() => {
+      const canvas = globalThis.document.querySelector('.cs-flower-bloom');
+      return canvas && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+        .some((channel, index) => index % 4 === 3 && channel > 0);
+    });
+    assert.equal(await bloom.evaluate(node => globalThis.getComputedStyle(node).pointerEvents), 'none');
+    const trailingPetal = studio.locator('.cs-ambient[data-effect="petals"] img').first();
+    await trailingPetal.waitFor();
+    assert(await trailingPetal.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
+    await bloom.waitFor({ state: 'detached' });
+    await previewEffect.click();
+    await bloom.waitFor();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await bloom.waitFor({ state: 'detached' });
+    await previewEffect.click();
+    await studio.locator('.cs-env.is-open').waitFor();
+    assert.equal(await bloom.count(), 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains']) {
       await panel.locator(`[data-value="${kind}"]`).click();
       await panel.getByRole('button', { name: 'Xem thử' }).click();

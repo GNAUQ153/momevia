@@ -1,7 +1,8 @@
 import { t } from '../../../core/i18n.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate, createCardDesign,
+import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_FONTS } from '../render/card.js';
 import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
 import { vinylLabelColor } from '../render/inserts.js';
@@ -402,10 +403,11 @@ export function elementPanel(model, api) {
       set.add(choices({ label: t('cardStudio.text.binding'), options: option('binding', CARD_CHOICES.binding), read: design => read(design, 'binding') ?? 'none',
         write: value => api.updateElement(model.id, item => { item.props.binding = value; }, 'binding', false) }))));
     nodes.push(section(t('cardStudio.text.style'),
-      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: CARD_CHOICES.font.map(value => {
+      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: CARD_CHOICES.font.slice(0, 5).map(value => {
         const sample = html('span', `cs-font-sample cs-font-sample--${value}`, 'Aa');
         return [value, t(`cardStudio.option.font.${value}`), sample];
       }), read: design => read(design, 'font'), write: prop('font', false) })),
+      button(t('cardStudio.tf.section.card-fonts'), () => api.showTab('card-fonts')),
       set.add(slider({ label: t('cardStudio.text.size'), min: 8, max: 160, read: design => read(design, 'size'), write: prop('size'), format: value => `${value}px` })),
       set.add(swatches({ label: t('cardStudio.text.color'), colors: palette(model.props.color), custom: t('cardStudio.color.custom'), read: design => read(design, 'color'), write: prop('color') })),
       set.add(choices({ label: t('cardStudio.text.align'), options: option('align', CARD_CHOICES.align), read: design => read(design, 'align'), write: prop('align', false) })),
@@ -541,8 +543,21 @@ function stickerLibrary(api, set, target) {
 function stickersPanel(api, set) {
   const inserts = [['none', t('cardStudio.packet.noSticker')], ...STICKERS.map(({ id }) => [id, t('cardStudio.sticker.' + id)])];
   const select = menu(t('cardStudio.packet.sticker'), inserts, id => api.setItem('sticker', id === 'none' ? null : { kind: 'sticker', stickerId: id }));
+  const activeIds = new Set(inserts.map(([id]) => id));
+  const unavailable = html('option');
+  unavailable.hidden = true;
+  unavailable.disabled = true;
   return [section(t('cardStudio.packet.sticker'),
-    set.add({ node: select.node, update: design => { select.select.value = design.items.sticker?.stickerId ?? 'none'; } }),
+    set.add({ node: select.node, update(design) {
+      const current = stickerById(design.items.sticker?.stickerId)?.id ?? 'none';
+      if (activeIds.has(current)) unavailable.remove();
+      else {
+        unavailable.value = current;
+        unavailable.textContent = t('cardStudio.sticker.' + current);
+        select.select.append(unavailable);
+      }
+      select.select.value = current;
+    } }),
     itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
       write: animate => api.patchItem('sticker', { animate }) })))];
 }
@@ -646,7 +661,38 @@ function replyPanel(api, set) {
     }))))];
 }
 
+function cardFontsPanel(api, set) {
+  const texts = api.design().card.elements.filter(element => element.type === 'text');
+  const current = () => texts.find(element => element.id === api.selectedTextId())?.id ?? texts[0]?.id;
+  if (!texts.length) return [section(null,
+    html('p', 'cs-panel__lead', t('cardStudio.fonts.empty')),
+    button(t('cardStudio.card.addText'), () => api.addElement('text')))];
+
+  const targets = texts.map((item, index) => {
+    const binding = item.props.binding;
+    const label = binding && binding !== 'none' ? t('cardStudio.option.binding.' + binding)
+      : item.props.text?.trim().slice(0, 42) || t('cardStudio.fonts.unnamed', { number: index + 1 });
+    return [item.id, label];
+  });
+  const select = menu(t('cardStudio.fonts.target'), targets, api.selectFontTarget);
+  const picker = choices({
+    label: t('cardStudio.text.font'),
+    columns: 2,
+    options: CARD_CHOICES.font.map(value => {
+      const sample = html('span', 'cs-font-sample', t('cardStudio.fonts.sample'));
+      sample.style.fontFamily = CARD_FONTS[value].family;
+      sample.style.fontStyle = CARD_FONTS[value].style;
+      sample.setAttribute('aria-hidden', 'true');
+      return [value, t('cardStudio.option.font.' + value), sample];
+    }),
+    read: design => design.card.elements.find(item => item.id === current())?.props.font,
+    write: value => api.updateElement(current(), item => { item.props.font = value; }, 'font', false),
+  });
+  return [section(null, set.add({ node: select.node, update() { select.select.value = current(); } }), set.add(picker))];
+}
+
 const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel,
+  'card-fonts': cardFontsPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
   items: itemsPanel, 'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel,

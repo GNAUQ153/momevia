@@ -24,6 +24,7 @@ function particleArt(kind) {
     snow: () => [0, 60, 120].map(angle => path('M12 2v20M9 4.5 12 7l3-2.5M9 19.5l3-2.5 3 2.5', { ...stroke, transform: `rotate(${angle} 12 12)` })),
     petals: () => [path('M20 2C11 2 4 4 4 12c0 5 3 8 7 9C17 19 23 12 20 2Z'),
       path('M10 20q6-6 7-13', { ...stroke, stroke: '#ffffff', opacity: .50 })],
+    'petals-spiral': () => [path('M12 12c-1-2 2-4 4-2 3 3 0 8-4 8-6 0-9-7-5-12 4-5 12-4 15 2', { ...stroke, 'stroke-width': 2 })],
     stars: () => [path('m12 1 3.3 6.7 7.4 1.1-5.3 5.2 1.3 7.4-6.7-3.5-6.7 3.5 1.3-7.4-5.3-5.2 7.4-1.1Z'),
       path('m7 10 3.7-.6 1.4-3.7', { ...stroke, stroke: '#ffffff', opacity: .60 })],
     sparkles: () => [path(glint), svg('circle', { cx: 12, cy: 12, r: 1.75, fill: '#fffdfa' })],
@@ -42,7 +43,7 @@ function particleArt(kind) {
 
 export function effectIcon(kind) {
   const icon = html('span', 'cs-choice__effect', particleArt(kind));
-  icon.style.color = EFFECTS[kind]?.palette[0] ?? '#786e7e';
+  icon.style.color = EFFECTS[kind === 'petals-spiral' ? 'petals' : kind]?.palette[0] ?? '#786e7e';
   return icon;
 }
 
@@ -99,7 +100,9 @@ export class CardAmbience {
     }, { signal });
   }
 
-  render({ kind, intensity }) {
+  render(effect) {
+    const { intensity } = effect;
+    const kind = effect.kind === 'petals-spiral' ? 'petals' : effect.kind;
     const profile = EFFECTS[kind];
     const selection = profile ? `${kind}:${intensity}` : '';
     if (this.#selection === selection) return;

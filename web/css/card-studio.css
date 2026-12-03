@@ -1378,6 +1378,15 @@
   display: none;
 }
 
+.cs-flower-mouth {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
 .cs-flower-bloom {
   position: absolute;
   inset: 0;

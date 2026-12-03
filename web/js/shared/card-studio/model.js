@@ -34,7 +34,7 @@ export const CARD_CHOICES = Object.freeze({
   pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti'],
   sealKind: ['wax', 'ribbon', 'sticker', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
-  openEffect: ['none', 'confetti', 'petals', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'stars', 'gold-dust', 'bubbles', 'leaves'],
+  openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'stars', 'gold-dust', 'bubbles', 'leaves'],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop'],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility'],

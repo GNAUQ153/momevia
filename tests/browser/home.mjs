@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { selectLocaleFromOtherTab } from './site-locale.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { CARD_TEMPLATE_IDS } from '../../web/js/shared/card-studio/index.js';
 
 // Trang chủ sau khi gỡ kho mẫu: Hero là phong thư Card Studio, mục nổi bật là các bộ thiết kế.
 const screens = [[1614, 1040], [1440, 900], [1024, 768], [820, 1180], [768, 1024], [390, 844], [320, 740]];
-const SET_COUNT = 3;
+const SET_COUNT = CARD_TEMPLATE_IDS.length;
 
 export async function runHomeBrowser(base) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
@@ -66,7 +67,18 @@ export async function runHomeBrowser(base) {
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, otherLanguage);
             await selector.selectOption(language);
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
-            assert.deepEqual(await page.locator('#site-header .nav-links a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/explore', '/about']);
+            assert.deepEqual(await page.locator('#site-header .nav-links > a, #site-header .nav-explore__trigger').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/explore', '/about']);
+            // Rê chuột vào "Khám phá mẫu" mở danh mục; rời chuột khỏi menu thì đóng.
+            const exploreMenu = page.locator('#nav-explore-menu');
+            await page.locator('.nav-explore__trigger').hover();
+            await exploreMenu.waitFor();
+            assert.deepEqual(await exploreMenu.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+              ['/explore', '/explore?type=greeting', '/explore?type=invitation', '/explore?style=birthday,graduation,meetup']);
+            await exploreMenu.locator('a').nth(1).hover();
+            assert.equal(await exploreMenu.isVisible(), true, 'Di chuột xuống menu không làm menu đóng');
+            await page.mouse.move(10, 600);
+            await exploreMenu.waitFor({ state: 'hidden' });
+            assert.equal(await page.locator('.nav-explore__trigger').getAttribute('aria-expanded'), 'false');
           }
           if (width !== 390 && width !== 1440) continue;
           // Hai lựa chọn giữ loại thiệp khi chuyển đến trang thiết kế trống.

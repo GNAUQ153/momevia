@@ -1,6 +1,9 @@
 import { message } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { button, iconButton, node, trapDialog } from '../canvas-editor/dom.js';
+import { cardRsvpSchedule } from '../../shared/card-studio/index.js';
+import { mountCardReply } from '../gifts/card-reply.js';
+import { mountRsvp } from '../gifts/rsvp.js';
 import { mountCardPlayer } from './player.js';
 
 // Nút có icon đứng trước nhãn; nhãn vẫn là chữ thật để trình đọc màn hình và bản dịch dùng được.
@@ -28,6 +31,13 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   const view = globalThis.window;
   const compact = view?.matchMedia?.('(max-width: 720px)').matches ?? false;
   const host = node('div', { class: 'cs-preview__player' });
+  const lifetime = new AbortController();
+  const design = document.cardStudio;
+  const reply = Boolean(design.event?.reply);
+  const schedule = ['self', 'list'].includes(document.personalization?.mode) ? cardRsvpSchedule(design) : null;
+  const response = schedule || reply
+    ? node('details', { class: 'cs-preview__responses' }, node('summary', {}, message('cardStudio.tf.section.reply'))) : null;
+  const rsvp = schedule ? node('div') : null;
   const devices = node('div', { class: 'cs-preview__devices', role: 'group', 'aria-label': message('cardStudio.preview.device') },
     deviceButton('desktop', 'monitor', !compact),
     deviceButton('phone', 'smartphone', compact));
@@ -48,14 +58,27 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   node('div', { class: 'cs-preview__stage' },
     node('div', { class: 'cs-preview__frame' }, host)),
   node('p', { class: 'cs-preview__note' }, message('cardStudio.preview.note')));
+  if (response) dialog.append(response);
+  if (rsvp) response.append(rsvp);
   globalThis.document.body.append(dialog);
   dialogs.add(dialog);
-  const player = mountCardPlayer(host, { document, assetUrl, mode: 'preview' });
+  const player = mountCardPlayer(host, { document, assetUrl, mode: 'preview',
+    onRsvp: rsvp ? () => {
+      response.open = true;
+      rsvp.scrollIntoView({ block: 'nearest' });
+      rsvp.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
+    } : undefined,
+  });
+  if (rsvp) mountRsvp(rsvp, { canRespond: true }, {
+    eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {},
+    submit: async status => ({ status, canRespond: true }),
+  });
+  if (reply) mountCardReply(response, { gift: { recipientName: document.bindings.recipientName.value }, preview: true, signal: lifetime.signal });
   const close = trapDialog(dialog, () => {
     player.dispose();
     dialogs.delete(dialog);
     onClose?.();
-  }, { signal });
+  }, { signal, lifetime });
   dialog.addEventListener('click', event => {
     const control = event.target.closest('[data-editor-action]');
     const name = control?.dataset.editorAction;

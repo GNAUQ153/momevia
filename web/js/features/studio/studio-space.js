@@ -9,12 +9,15 @@ const TYPES = Object.freeze([
   { id: 'trash', endpoint: 'trash', key: 'studio.trash.title', symbol: 'trash' },
 ]);
 
+// Danh sách mục của Không gian (không phải bộ lọc): mỗi mục có tên, mô tả ngắn và số lượng.
 function filtersMarkup() {
   return `<aside class="studio-space__sidebar">
-    <h2 class="studio-space__sidebar-title">${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
+    <h2 class="studio-space__sidebar-title">${text('studio.space.nav.title')}</h2>
     <div class="studio-space__filters" role="group" ${attr('aria-label', 'studio.space.filter.label')}>
       ${TYPES.map(({ id, key, symbol }) => `<button type="button" class="studio-space__filter" data-studio-filter="${id}" aria-pressed="${id === 'all'}">
-        <span class="studio-space__filter-icon" aria-hidden="true">${icon(symbol, 20)}</span><span>${text(key)}</span><span class="studio-space__count" data-studio-count hidden></span>
+        <span class="studio-space__filter-icon" aria-hidden="true">${icon(symbol, 20)}</span>
+        <span class="studio-space__filter-text"><span class="studio-space__filter-label">${text(key)}</span><span class="studio-space__filter-hint">${text(`studio.space.nav.${id}`)}</span></span>
+        <span class="studio-space__count" data-studio-count hidden></span>
       </button>`).join('')}
     </div>
   </aside>`;
@@ -93,7 +96,10 @@ export function mountStudioSpace(root, { get, views }) {
     for (const button of buttons) {
       const type = button.dataset.studioFilter;
       button.setAttribute('aria-pressed', String(type === currentType));
-      const count = sections.find(section => section.id === type)?.payload?.pagination?.total;
+      // "Tất cả" hiện tổng số mục khi mọi khu vực đã tải xong.
+      const count = type === 'all'
+        ? (sections.every(section => section.payload) ? sections.reduce((sum, section) => sum + section.payload.pagination.total, 0) : undefined)
+        : sections.find(section => section.id === type)?.payload?.pagination?.total;
       const badge = button.querySelector('[data-studio-count]');
       badge.hidden = count === undefined;
       badge.textContent = count ?? '';

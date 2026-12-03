@@ -10,6 +10,7 @@ export const CARD_RECORD_TRACKS = Object.freeze(['music-wintery', 'music-happy',
 
 export const CARD_LIMITS = Object.freeze({
   printPhotos: 3,
+  pages: 8,
   elements: 40,
   envelopeStickers: 12,
   text: 600,
@@ -32,31 +33,35 @@ export const CARD_CHOICES = Object.freeze({
   pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti'],
   sealKind: ['wax', 'ribbon', 'sticker', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
-  openEffect: ['none', 'confetti', 'petals', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains'],
-  background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti'],
+  openEffect: ['none', 'confetti', 'petals', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'stars', 'gold-dust', 'bubbles', 'leaves'],
+  background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop'],
-  elementType: ['text', 'image', 'sticker', 'shape'],
+  elementType: ['text', 'image', 'sticker', 'shape', 'utility'],
   font: ['display', 'serif', 'italic', 'sans', 'grotesk'],
   align: ['left', 'center', 'right'],
   binding: ['none', 'recipientName', 'senderName', 'message'],
   frame: ['rect', 'arch', 'circle', 'polaroid', 'stamp'],
   shape: ['line', 'rect', 'ellipse', 'divider'],
-  item: ['card', 'record', 'photo', 'sticker'],
+  item: ['card', 'record', 'photo', 'video', 'sticker'],
+  utility: ['calendar', 'dateTime', 'map', 'countdown', 'schedule', 'album', 'rsvp'],
 });
 
 const OBJECT_KEYS = Object.freeze({
-  design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'background', 'card', 'items', 'event'],
+  design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'background', 'card', 'pages', 'items', 'event'],
   envelope: ['shape', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers'],
   liner: ['color', 'pattern', 'patternColor'],
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound'],
   background: ['kind', 'color', 'accent'],
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'elements'],
-  cardItem: ['kind', 'enabled', 'title', 'intro'],
-  recordItem: ['kind', 'trackId', 'assetId'],
-  photoItem: ['kind', 'assetId', 'caption'],
-  stickerItem: ['kind', 'stickerId'],
-  event: ['title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
+  page: ['id', 'title', 'card'],
+  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y'],
+  recordItem: ['kind', 'trackId', 'assetId', 'color', 'message', 'x', 'y'],
+  photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y'],
+  videoItem: ['kind', 'assetId', 'posterId', 'x', 'y'],
+  stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y'],
+  utility: ['kind', 'text', 'dateTime', 'photoAssetIds'],
+  event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'letterSpacing', 'lineHeight', 'uppercase', 'binding'],
   image: ['assetId', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
@@ -104,6 +109,12 @@ function identifier(value, path) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) fail(path, 'mã không hợp lệ.');
 }
 const optional = (value, key, check) => { if (Object.hasOwn(value, key)) check(value[key]); };
+
+function dateTimeStamp(value) {
+  const at = Date.parse(value + '+07:00');
+  const local = new Date(at + 7 * 3600000);
+  return Number.isFinite(at) && local.toISOString().slice(0, 16) === value ? at : NaN;
+}
 
 function validateElement(element, path, { stickerIds, assetIds }) {
   object(element, path, OBJECT_KEYS.element, ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'props']);
@@ -158,6 +169,19 @@ function validateElement(element, path, { stickerIds, assetIds }) {
         fail(field, 'số lượng ảnh không hợp lệ cho sticker này.');
       for (const id of ids) if (!assetIds.has(id)) fail(field, 'ảnh chưa được khai báo trong assets.');
     });
+  } else if (element.type === 'utility') {
+    object(props, at, OBJECT_KEYS.utility, ['kind']);
+    choice(props.kind, at + '.kind', CARD_CHOICES.utility);
+    optional(props, 'text', value => text(value, at + '.text', CARD_LIMITS.eventLong));
+    optional(props, 'dateTime', value => {
+      if (typeof value !== 'string' || (value && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || !Number.isFinite(dateTimeStamp(value)))))
+        fail(at + '.dateTime', 'Ng\u00e0y gi\u1edd kh\u00f4ng h\u1ee3p l\u1ec7.');
+    });
+    optional(props, 'photoAssetIds', ids => {
+      if (props.kind !== 'album' || !Array.isArray(ids) || ids.length > CARD_LIMITS.printPhotos || new Set(ids).size !== ids.length)
+        fail(at + '.photoAssetIds', 'Album nh\u1eadn t\u1ed1i \u0111a ba \u1ea3nh kh\u00e1c nhau.');
+      for (const id of ids) if (!assetIds.has(id)) fail(at + '.photoAssetIds', '\u1ea2nh ch\u01b0a \u0111\u01b0\u1ee3c khai b\u00e1o.');
+    });
   } else {
     object(props, at, OBJECT_KEYS.shape, ['shape']);
     choice(props.shape, `${at}.shape`, CARD_CHOICES.shape);
@@ -167,9 +191,8 @@ function validateElement(element, path, { stickerIds, assetIds }) {
   }
 }
 
-function validateElements(list, path, max, context) {
+function validateElements(list, path, max, context, ids = new Set()) {
   if (!Array.isArray(list) || list.length > max) fail(path, `phải là danh sách tối đa ${max} phần tử.`);
-  const ids = new Set();
   list.forEach((element, index) => {
     validateElement(element, `${path}.${index}`, context);
     if (ids.has(element.id)) fail(`${path}.${index}.id`, 'trùng mã phần tử.');
@@ -177,13 +200,25 @@ function validateElements(list, path, max, context) {
   });
 }
 
+function validatePageCard(card, path, context, ids) {
+  object(card, path, OBJECT_KEYS.card);
+  color(card.paper, `${path}.paper`);
+  choice(card.material, `${path}.material`, CARD_CHOICES.material);
+  choice(card.texture, `${path}.texture`, CARD_CHOICES.texture);
+  choice(card.pattern, `${path}.pattern`, CARD_CHOICES.pattern);
+  color(card.patternColor, `${path}.patternColor`);
+  choice(card.border, `${path}.border`, CARD_CHOICES.cardBorder);
+  color(card.borderColor, `${path}.borderColor`);
+  validateElements(card.elements, `${path}.elements`, CARD_LIMITS.elements, context, ids);
+}
+
 /**
  * Kiểm tra cardStudio; ném CardStudioError với đường dẫn trường khi sai.
  * @param {object} value
  * @param {{ stickerIds: Set<string>, templateIds: Set<string>, assetIds?: Set<string>, path?: string }} context
  */
-export function validateCardDesign(value, { stickerIds, templateIds, assetIds = new Set(), audioIds = new Set(), path = 'cardStudio' }) {
-  object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => key !== 'event'));
+export function validateCardDesign(value, { stickerIds, templateIds, assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), path = 'cardStudio' }) {
+  object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => key !== 'event' && key !== 'pages'));
   if (value.version !== CARD_STUDIO_VERSION) fail(`${path}.version`, `phải là ${CARD_STUDIO_VERSION}.`);
   choice(value.mode, `${path}.mode`, CARD_CHOICES.mode);
   if (value.templateId !== null && !templateIds.has(value.templateId)) fail(`${path}.templateId`, 'mẫu không tồn tại.');
@@ -223,27 +258,40 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   color(value.background.color, `${path}.background.color`);
   color(value.background.accent, `${path}.background.accent`);
 
-  const card = value.card;
-  object(card, `${path}.card`, OBJECT_KEYS.card);
-  color(card.paper, `${path}.card.paper`);
-  choice(card.material, `${path}.card.material`, CARD_CHOICES.material);
-  choice(card.texture, `${path}.card.texture`, CARD_CHOICES.texture);
-  choice(card.pattern, `${path}.card.pattern`, CARD_CHOICES.pattern);
-  color(card.patternColor, `${path}.card.patternColor`);
-  choice(card.border, `${path}.card.border`, CARD_CHOICES.cardBorder);
-  color(card.borderColor, `${path}.card.borderColor`);
-  validateElements(card.elements, `${path}.card.elements`, CARD_LIMITS.elements, context);
+  const elementIds = new Set();
+  validatePageCard(value.card, path + '.card', context, elementIds);
+  const pageIds = new Set();
+  if (Object.hasOwn(value, 'pages')) {
+    if (!Array.isArray(value.pages) || !value.pages.length || value.pages.length > CARD_LIMITS.pages)
+      fail(path + '.pages', 'Số trang không hợp lệ.');
+    for (const [index, page] of value.pages.entries()) {
+      const at = path + '.pages.' + index;
+      object(page, at, OBJECT_KEYS.page, ['id', 'title']);
+      identifier(page.id, at + '.id');
+      if (pageIds.has(page.id)) fail(at + '.id', 'Trùng mã trang.');
+      pageIds.add(page.id);
+      text(page.title, at + '.title', 80);
+      if (page.id === 'main') {
+        if (Object.hasOwn(page, 'card')) fail(at + '.card', 'Trang chính dùng dữ liệu thiệp chính.');
+      } else validatePageCard(page.card, at + '.card', context, elementIds);
+    }
+    if (!pageIds.has('main')) fail(path + '.pages', 'Thiếu trang chính.');
+  } else pageIds.add('main');
 
   object(value.items, `${path}.items`, CARD_CHOICES.item, ['card']);
   for (const [key, item] of Object.entries(value.items)) {
     const itemPath = `${path}.items.${key}`;
     object(item, itemPath, OBJECT_KEYS[`${key}Item`], ['kind']);
     if (item.kind !== key) fail(`${itemPath}.kind`, 'không khớp tên vật phẩm.');
+    for (const axis of ['x', 'y']) optional(item, axis, offset => number(offset, itemPath + '.' + axis, -35, 35));
     if (key === 'card') {
+      optional(item, 'pageId', id => { if (!pageIds.has(id)) fail(itemPath + '.pageId', 'Trang không tồn tại.'); });
       boolean(item.enabled, `${itemPath}.enabled`);
       optional(item, 'title', value => text(value, `${itemPath}.title`, 100));
       optional(item, 'intro', value => text(value, `${itemPath}.intro`, 400));
     } else if (key === 'record') {
+      optional(item, 'color', value => color(value, itemPath + '.color'));
+      optional(item, 'message', value => text(value, itemPath + '.message', 400));
       if (Object.hasOwn(item, 'trackId') === Object.hasOwn(item, 'assetId'))
         fail(itemPath, 'chỉ chọn một nguồn âm cho đĩa than.');
       optional(item, 'trackId', value => choice(value, `${itemPath}.trackId`, CARD_RECORD_TRACKS));
@@ -251,14 +299,20 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
         fail(`${itemPath}.assetId`, 'âm thanh chưa được khai báo trong assets.');
     } else if (key === 'photo') {
       if (!assetIds.has(item.assetId)) fail(`${itemPath}.assetId`, 'ảnh chưa được khai báo trong assets.');
-      optional(item, 'caption', value => text(value, `${itemPath}.caption`, 120));
-    } else if (!stickerIds.has(item.stickerId)) {
-      fail(`${itemPath}.stickerId`, 'sticker không có trong thư viện.');
+      optional(item, 'caption', value => text(value, itemPath + '.caption', 120));
+      optional(item, 'frame', value => choice(value, itemPath + '.frame', CARD_CHOICES.frame));
+    } else if (key === 'video') {
+      if (!videoIds.has(item.assetId)) fail(itemPath + '.assetId', 'Video chưa được khai báo.');
+      optional(item, 'posterId', id => { if (!assetIds.has(id)) fail(itemPath + '.posterId', 'Ảnh bìa chưa được khai báo.'); });
+    } else {
+      if (!stickerIds.has(item.stickerId)) fail(itemPath + '.stickerId', 'Sticker không có trong thư viện.');
+      optional(item, 'animate', value => boolean(value, itemPath + '.animate'));
     }
   }
 
   if (Object.hasOwn(value, 'event')) {
     object(value.event, `${path}.event`, OBJECT_KEYS.event, []);
+    for (const key of ['reply', 'rsvp']) optional(value.event, key, enabled => boolean(enabled, path + '.event.' + key));
     for (const [key, max] of Object.entries(EVENT_LIMITS)) optional(value.event, key, field => text(field, `${path}.event.${key}`, max));
     optional(value.event, 'date', field => { if (field && !/^\d{4}-\d{2}-\d{2}$/.test(field)) fail(`${path}.event.date`, 'phải có dạng YYYY-MM-DD.'); });
     optional(value.event, 'time', field => { if (field && !/^([01]\d|2[0-3]):[0-5]\d$/.test(field)) fail(`${path}.event.time`, 'phải có dạng HH:MM.'); });
@@ -266,14 +320,33 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   return value;
 }
 
-// Chỉ chuyển các tệp thiết kế đang sử dụng vào bản đã gửi.
+export function cardPages(design) {
+  return design.pages ?? [{ id: 'main', title: '' }];
+}
+
+export function pageCard(design, id) {
+  return cardPages(design).find(page => page.id === id)?.card ?? design.card;
+}
+
+export function cardRsvpEnabled(design) {
+  return design.event?.rsvp ?? cardPages(design).some(page => pageCard(design, page.id).elements
+    .some(element => !element.hidden && element.type === 'utility' && element.props.kind === 'rsvp'));
+}
+
+export function cardRsvpSchedule(design) {
+  const { mode, event } = design ?? {};
+  if (mode !== 'invitation' || !event?.date || !event.time || !cardRsvpEnabled(design)) return null;
+  const instant = new Date(dateTimeStamp(event.date + 'T' + event.time));
+  return Number.isFinite(instant.getTime())
+    ? { eventAt: instant.toISOString(), timeZone: 'Asia/Ho_Chi_Minh' } : null;
+}
+
 export function cardStudioAssetIds(design) {
   if (!design) return [];
-  const images = design.card.elements.filter(element => element.type === 'image' && element.props.assetId)
-    .map(element => element.props.assetId);
-  const { photo, record } = design.items;
-  const prints = [...design.card.elements, ...design.envelope.stickers].flatMap(element => element.props.photoAssetIds ?? []);
-  return [...new Set([...images, ...prints, photo?.assetId, record?.assetId].filter(Boolean))];
+  const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...design.envelope.stickers];
+  const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? [])]);
+  const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId]);
+  return [...new Set([...media, ...inserts].filter(Boolean))];
 }
 
 // Mã phần tử mới, ngắn, không đoán được thứ tự.

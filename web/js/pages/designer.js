@@ -147,6 +147,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
       commit,
       upload: uploadPhoto,
       uploadAudio,
+      uploadVideo: design.localVideoAvailable
+        ? file => uploadAsset("video", "video/webm", () => file, "cardStudio.tf.videoPending") : null,
       assetUrl,
       onError: warn,
       signal: AbortSignal.any([signal, studioLifetime.signal]),
@@ -162,11 +164,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
     render();
   }
 
-  async function initialize(loaded) {
+  async function initialize({ design: loaded, localVideoAvailable = false }) {
     if (disposed) return;
     unsubscribe?.();
     session?.dispose();
-    design = loaded;
+    design = { ...loaded, localVideoAvailable };
     if (!design.document.cardStudio) {
       store = null;
       retired();
@@ -219,7 +221,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }
       history.replaceState(history.state, "", `/design/${encodeURIComponent(result.design.id)}`);
       onRouteReplace?.();
-      await initialize(result.design);
+      await initialize(result);
     } finally {
       creating = false;
     }
@@ -321,7 +323,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
     if (name === "load-retry") {
       target.disabled = true;
       try {
-        if (id) await initialize((await request(`/designs/designs/${encodeURIComponent(id)}`)).design);
+        if (id) await initialize(await request(`/designs/designs/${encodeURIComponent(id)}`));
         else await create();
       } finally {
         if (!disposed) target.disabled = false;
@@ -345,7 +347,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
     }
     if (name === "server-reload") {
       if (!globalThis.confirm(t("editor.interface.reloadConfirm"))) return;
-      const current = (await request(`/designs/designs/${encodeURIComponent(design.id)}`)).design;
+      const current = await request(`/designs/designs/${encodeURIComponent(design.id)}`);
       session.dispose();
       session.clearRecovery();
       session = null;
@@ -382,7 +384,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
 
   const ready = (async () => {
     if (!ownerId) throw new Error(t("editor.interface.notReady"));
-    if (id) await initialize((await request(`/designs/designs/${encodeURIComponent(id)}`)).design);
+    if (id) await initialize(await request(`/designs/designs/${encodeURIComponent(id)}`));
     else await create();
   })().catch(error => {
     warn(error);

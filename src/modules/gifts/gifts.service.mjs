@@ -11,7 +11,7 @@ import { hash } from '../designs/document-hash.mjs';
 import { createGiftAccess, giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
 import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
 import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyView, scopedReplyId } from './replies.mjs';
-import { supportsRsvp, rsvpRecord, rsvpView, updateRsvp } from './rsvp.mjs';
+import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './rsvp.mjs';
 import { setGiftArchive } from './lifecycle.mjs';
 import { renewalView, renewGift } from './renewal.mjs';
 
@@ -81,7 +81,7 @@ export class GiftService {
       return { ...receipt, ...(hasRsvp ? { rsvp: rsvpRecord({ rsvp }) } : {}), url: link.href, status: replies.some(r => r.recipientId === receipt.id) ? 'replied' : receipt.confirmedAt ? 'confirmed' : 'created' };
     });
     if (!hasRsvp) return { recipients };
-    const { eventAt, timeZone } = effectiveInvitation(gift);
+    const { eventAt, timeZone } = rsvpSchedule(gift);
     const now = Date.now();
     const accepting = giftStatus(gift, now) === 'active' && gift.access?.send !== 'disabled' && now < Date.parse(eventAt);
     return { recipients, attendance: { eventAt, timeZone, accepting } };
@@ -336,7 +336,7 @@ export class GiftService {
     if (view.photoUrl && token) view.photoUrl += `?r=${encodeURIComponent(token)}`;
     if (view.photoUrl && gift.access?.open === 'invite') view.photoUrl += `${view.photoUrl.includes('?') ? '&' : '?'}invite=${encodeURIComponent(invite)}`;
     const rsvp = rsvpView(gift, receipt, canSend);
-    return { ...view, ...(rsvp ? { rsvp } : {}), recipientCount: undefined, receiptId: receipt?.id, replyCount: canRead ? ownCount : undefined, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
+    return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}), recipientCount: undefined, receiptId: receipt?.id, replyCount: canRead ? ownCount : undefined, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
   }
   async respondRsvp(slug, invite, token, body) {
     const gift = await this.validateSlug(slug);

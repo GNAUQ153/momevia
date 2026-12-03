@@ -9,6 +9,7 @@ import { reviewStates } from '../../web/js/pages/admin-payments.js';
 import { CARD_TYPES } from '../../web/js/shared/card-type.js';
 import { RSVP_STATUSES } from '../../web/js/shared/rsvp.js';
 import { supportTopics } from '../../web/js/features/support/topics.js';
+import { studioSpaceFilters } from '../../web/js/features/studio/studio-space.js';
 
 const placeholders = value => [...new Set(Array.from(value.matchAll(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g), match => match[1]))].sort();
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -29,6 +30,10 @@ export function checkLocales() {
     }
   }
   const verify = (key, source) => assert(Object.hasOwn(vi, key), `Missing translation ${key} in ${source}`);
+  for (const { id, key } of studioSpaceFilters) {
+    verify(key, 'Studio sidebar label');
+    verify(`studio.space.nav.${id}`, 'Studio sidebar description');
+  }
   for (const status of ['clean', 'dirty', 'saving', 'offline', 'conflict', 'session-expired', 'error', 'asset-pending', 'publishing'])
     verify(`editor.status.${status}`, 'save session');
   for (const status of ['active', 'expired', 'revoked']) verify(`studio.gifts.${status}`, 'gift card');

@@ -21,7 +21,7 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, cardMode = "greeting", user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
@@ -206,7 +206,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
     if (creating) return;
     creating = true;
     try {
-      const kind = cardSet ? `${cardSet}:selected` : `blank:${cardMode}`;
+      const kind = `${cardSet ?? "blank"}:${cardMode}`;
       const cacheKey = `momevia:card:create:${ownerId}:${kind}`;
       // Mã tạo và tên được giữ cùng nhau: tải lại giữa chừng vẫn gửi đúng yêu cầu cũ, không sinh bản nháp trùng.
       let pending;
@@ -216,7 +216,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
       try { sessionStorage.setItem(cacheKey, JSON.stringify({ mutationId, title })); } catch { /* Không có sessionStorage. */ }
       const result = await request("/designs/designs", {
         source: { kind: "blank" }, presetId: "envelope-basic", mutationId, title, editor: "card",
-        ...(cardSet ? { cardTemplate: cardSet, fromDesignSet: true } : { cardMode }),
+        cardMode, ...(cardSet ? { cardTemplate: cardSet, fromDesignSet: true } : {}),
       });
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }
       history.replaceState(history.state, "", `/design/${encodeURIComponent(result.design.id)}`);
@@ -391,10 +391,44 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
     if (session && !["conflict", "session-expired"].includes(session.status)) session.save().catch(warn);
   }, { signal });
 
+  // Bước đầu khi tạo thiết kế: chọn Thiệp chúc hoặc Thiệp mời. Loại thiệp quyết định nhóm công cụ của Studio,
+  // vùng nội dung chi tiết và biểu mẫu phản hồi; sau khi tạo, loại thiệp được giữ cố định.
+  function chooseCardMode() {
+    return new Promise(resolve => {
+      const choice = mode => {
+        const button = node("button", { type: "button", class: `cs-type-choice cs-type-choice--${mode}`, "data-card-mode": mode },
+          node("span", { class: "cs-type-choice__art", "aria-hidden": "true" }),
+          node("strong", {}, message(`cardStudio.chooser.${mode}.title`)),
+          node("span", { class: "cs-type-choice__lead" }, message(`cardStudio.chooser.${mode}.lead`)),
+          node("span", { class: "cs-type-choice__parts" }, message(`cardStudio.chooser.${mode}.parts`)));
+        button.addEventListener("click", () => resolve(mode), { signal });
+        return button;
+      };
+      const set = cardSet ? node("p", { class: "cs-type-chooser__set" },
+        message("cardStudio.chooser.set", { set: { format: "message", key: `cardStudio.template.${cardSet}.name` } })) : null;
+      const back = node("a", { class: "cs-type-chooser__back", href: "/explore", "data-link": "" }, message("cardStudio.chooser.back"));
+      main.replaceChildren(node("section", { class: "cs-type-chooser", "aria-labelledby": "cs-type-chooser-title" },
+        node("p", { class: "cs-type-chooser__kicker" }, message("cardStudio.chooser.kicker")),
+        node("h1", { id: "cs-type-chooser-title" }, message("cardStudio.chooser.title")),
+        node("p", { class: "cs-type-chooser__lead" }, message("cardStudio.chooser.lead")),
+        set,
+        node("div", { class: "cs-type-chooser__choices" }, choice("greeting"), choice("invitation")),
+        node("p", { class: "cs-type-chooser__note" }, message("cardStudio.chooser.note")),
+        back));
+      main.querySelector(".cs-type-choice")?.focus();
+      signal.addEventListener("abort", () => resolve(null), { once: true });
+    });
+  }
+
   const ready = (async () => {
     if (!ownerId) throw new Error(t("editor.interface.notReady"));
     if (id) await initialize(await request(`/designs/designs/${encodeURIComponent(id)}`));
-    else await create();
+    else {
+      if (!["greeting", "invitation"].includes(cardMode)) cardMode = await chooseCardMode();
+      if (disposed || !cardMode) return;
+      main.replaceChildren(node("section", { class: "editor-loading", role: "status" }, message("editor.loading")));
+      await create();
+    }
   })().catch(error => {
     warn(error);
     if (!disposed && !store)

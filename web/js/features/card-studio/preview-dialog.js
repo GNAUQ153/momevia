@@ -33,11 +33,12 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   const host = node('div', { class: 'cs-preview__player' });
   const lifetime = new AbortController();
   const design = document.cardStudio;
+  const invitation = design.mode === 'invitation';
   const reply = Boolean(design.event?.reply);
   const schedule = ['self', 'list'].includes(document.personalization?.mode) ? cardRsvpSchedule(design) : null;
-  const response = schedule || reply
-    ? node('details', { class: 'cs-preview__responses' }, node('summary', {}, message('cardStudio.tf.section.reply'))) : null;
-  const rsvp = schedule ? node('div') : null;
+  // Thiệp mời: nội dung chi tiết nằm dưới phong thư trong cùng khung cuộn, đúng như trang người nhận.
+  const detailsHost = invitation ? node('div', { class: 'cs-preview__details' }) : null;
+  const scroller = node('div', { class: 'cs-preview__scroll' }, host, detailsHost);
   const devices = node('div', { class: 'cs-preview__devices', role: 'group', 'aria-label': message('cardStudio.preview.device') },
     deviceButton('desktop', 'monitor', !compact),
     deviceButton('phone', 'smartphone', compact));
@@ -56,24 +57,30 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
       labelledButton(message('editor.preview.send'), 'preview-send', 'send', { class: 'cs-preview__send' }),
       iconButton(message('editor.preview.close'), 'preview-close', 'close', { class: 'cs-preview__close' }))),
   node('div', { class: 'cs-preview__stage' },
-    node('div', { class: 'cs-preview__frame' }, host)),
-  node('p', { class: 'cs-preview__note' }, message('cardStudio.preview.note')));
-  if (response) dialog.append(response);
-  if (rsvp) response.append(rsvp);
+    node('div', { class: 'cs-preview__frame', 'data-scroll': String(invitation) }, scroller)),
+  node('p', { class: 'cs-preview__note' }, message(invitation ? 'cardStudio.preview.noteInvitation' : 'cardStudio.preview.note')));
   globalThis.document.body.append(dialog);
   dialogs.add(dialog);
+  const recipientName = document.bindings?.recipientName?.value ?? '';
+  // Biểu mẫu thử: không gửi gì lên server.
+  const mountRsvpPreview = schedule ? container => {
+    mountRsvp(container, { canRespond: true }, {
+      eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, recipientName,
+      submit: async (status, note) => ({ status, note, canRespond: true }),
+    });
+    return true;
+  } : undefined;
+  const mountReplyPreview = reply
+    ? container => mountCardReply(container, { gift: { recipientName }, preview: true, signal: lifetime.signal }) : undefined;
   const player = mountCardPlayer(host, { document, assetUrl, mode: 'preview',
-    onRsvp: rsvp ? () => {
-      response.open = true;
-      rsvp.scrollIntoView({ block: 'nearest' });
-      rsvp.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
+    onRsvp: schedule ? () => {
+      const form = dialog.querySelector('[data-rsvp-host]');
+      form?.scrollIntoView({ block: 'center' });
+      form?.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
     } : undefined,
+    details: invitation ? { host: detailsHost, mountRsvp: mountRsvpPreview, mountReply: mountReplyPreview } : undefined,
+    reply: invitation ? undefined : mountReplyPreview,
   });
-  if (rsvp) mountRsvp(rsvp, { canRespond: true }, {
-    eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {},
-    submit: async status => ({ status, canRespond: true }),
-  });
-  if (reply) mountCardReply(response, { gift: { recipientName: document.bindings.recipientName.value }, preview: true, signal: lifetime.signal });
   const close = trapDialog(dialog, () => {
     player.dispose();
     dialogs.delete(dialog);
@@ -82,7 +89,10 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   dialog.addEventListener('click', event => {
     const control = event.target.closest('[data-editor-action]');
     const name = control?.dataset.editorAction;
-    if (name === 'preview-reset') player.reset();
+    if (name === 'preview-reset') {
+      player.reset();
+      scroller.scrollTop = 0;
+    }
     if (name === 'preview-close') close();
     if (name === 'preview-device') {
       dialog.dataset.device = control.dataset.device;

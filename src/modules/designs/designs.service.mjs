@@ -73,7 +73,8 @@ export class DesignsService {
         (input.fromDesignSet !== undefined && typeof input.fromDesignSet !== 'boolean') ||
         (input.fromDesignSet && input.cardTemplate === undefined))
       throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Bộ thiết kế không hợp lệ.');
-    if (input.cardMode !== undefined && (input.editor !== 'card' || input.cardTemplate !== undefined || !CARD_CHOICES.mode.includes(input.cardMode)))
+    // Loại thiệp (chúc/mời) người dùng chọn khi tạo, kể cả khi bắt đầu từ một bộ thiết kế.
+    if (input.cardMode !== undefined && (input.editor !== 'card' || !CARD_CHOICES.mode.includes(input.cardMode)))
       throw canvasError(422, 'INVALID_CARD_MODE', 'Loại thiệp trống không hợp lệ.');
     if (input.presetId !== undefined && !PRESETS.some(preset => preset.id === input.presetId)) throw canvasError(422, 'INVALID_PRESET', 'Bố cục chưa được hỗ trợ.');
     const previous = await this.repository.findCreate(user.sub, input.mutationId, requestHash);

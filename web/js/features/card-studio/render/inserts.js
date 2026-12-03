@@ -25,13 +25,25 @@ export function vinylLabel(design) {
   return label;
 }
 
+// Hộp quà vẽ bằng CSS: thân hộp, nắp và nơ theo màu người gửi chọn.
+export function giftBox(gift) {
+  const box = html('span', 'cs-gift',
+    html('span', 'cs-gift__lid', html('span', 'cs-gift__bow')),
+    html('span', 'cs-gift__body'));
+  box.style.setProperty('--gift-color', gift.color ?? '#c8243f');
+  box.style.setProperty('--gift-ribbon', gift.ribbon ?? '#f6d56b');
+  box.setAttribute('aria-hidden', 'true');
+  return box;
+}
+
 export function envelopeInserts(design, assetUrl, itemButton) {
-  const { photo, record, sticker, video } = design.items;
+  const { gift, photo, record, sticker, video } = design.items;
   const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
   return [
     sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker))),
     record && itemButton('record', 'cs-insert--record', vinylLabel(design)),
     photo && itemButton('photo', 'cs-insert--print', html('span', 'cs-insert__window cs-insert__window--' + (photo.frame ?? 'polaroid'), memoryPhoto(photo, assetUrl, ''))),
     video && itemButton('video', 'cs-insert--video', html('span', 'cs-insert__window', cover, html('span', 'cs-insert__play', '\u25b6'))),
+    gift && itemButton('gift', 'cs-insert--gift', giftBox(gift)),
   ].filter(Boolean);
 }

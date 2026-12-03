@@ -8,6 +8,8 @@ import sharp from 'sharp';
 import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardStudioAssetIds, createCardDesign, stickerById }
   from '../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
+import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
+import { CARD_FONTS } from '../../web/js/features/card-studio/render/card.js';
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
 import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
@@ -197,6 +199,21 @@ test('Cutout duplicates are hidden from the library and remain valid in saved ca
   design.items.sticker = { kind: 'sticker', stickerId: oldId };
   validateDocument(documentWith(design));
   assert.equal(stickerById(oldId), stickerById('cutout-14-sky-blue-blossom'));
+});
+
+test('60 họ font riêng biệt và hai kiểu Fraunces cũ đều dùng được trên thiệp công khai', () => {
+  assert.equal(letteringFonts.length, 60);
+  assert.equal(new Set(letteringFonts.map(([, name]) => name)).size, 60);
+  const doc = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));
+  const text = doc.cardStudio.card.elements.find(item => item.type === 'text');
+  for (const [id, family] of [...letteringFonts, ['serif', 'Fraunces'], ['italic', 'Fraunces']]) {
+    text.props.font = id;
+    validateDocument(doc);
+    const saved = publicDocument(doc).cardStudio.card.elements.find(item => item.id === text.id);
+    assert.equal(saved.props.font, id);
+    assert.equal(CARD_FONTS[id].family.split(',')[0], '"' + family + '"');
+  }
+  assert.equal(CARD_FONTS.italic.style, 'italic');
 });
 
 test('Thư viện sticker và mọi lựa chọn trong Studio có nhãn VI/EN', async () => {

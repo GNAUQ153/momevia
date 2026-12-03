@@ -72,6 +72,28 @@ Các test đơn vị và trình duyệt chỉ phục vụ những phần này c�
 - Smoke `legacy` đổi thành `retired`: kiểm tra các route cũ đã trả 404.
 - `test:demo:browser` cần chạy khi chưa có bản build mới, vì demo chỉ tự tải lại khi phục vụ mã nguồn.
 
+## Thiệp chúc và Thiệp mời
+
+Hai loại thiệp dùng chung phong thư, thiệp chính, vật phẩm tương tác, hiệu ứng mở thư và bộ render. Khác nhau ở phần người nhận thấy sau khi mở thư.
+
+| | Thiệp chúc (`mode: 'greeting'`) | Thiệp mời (`mode: 'invitation'`) |
+|---|---|---|
+| Không gian phong thư | Có | Có, cơ chế mở thư giống hệt |
+| Vật phẩm tương tác (trong phong thư) | Thiệp chính, đĩa than, ảnh, video, sticker, hộp quà | Như thiệp chúc |
+| Nội dung chi tiết (vùng cuộn dưới phong thư) | Không có; dữ liệu `details` bị từ chối | `details.blocks`: 14 loại khối |
+| Phản hồi | Tên + lời nhắn, mở trong hộp thoại từ nút "Gửi lời hồi âm" trên phong thư | RSVP (tên khách, trạng thái tham dự, lời nhắn) và lời nhắn, nằm trong vùng chi tiết |
+| Cuộn trang người nhận | Không cuộn: mọi thứ trong một màn | Phong thư là màn đầu; sau khi mở thư mới hiện vùng chi tiết và nút "Xem chi tiết sự kiện" |
+
+**Chọn loại khi tạo.** `/design/new` luôn hỏi loại thiệp nếu thiếu `?type=greeting|invitation`, kể cả khi đến từ "Dùng bộ này" (`?selectedSet=`). Máy chủ nhận `cardMode` cùng `cardTemplate`. Loại thiệp được khoá theo lựa chọn ban đầu; Studio không có nút đổi loại.
+
+**Nhóm công cụ theo loại.** Thanh biểu tượng: Phong thư, Nội dung, Vật phẩm, *Chi tiết* (chỉ thiệp mời: danh sách khối + thông tin sự kiện), Trải nghiệm, Phản hồi. Thiệp mời có thêm khung xem *Chi tiết* trên canvas, dựng bằng cùng hàm `renderDetails` với trang người nhận.
+
+**Khối nội dung chi tiết** (`DETAIL_BLOCKS`, tối đa 16 khối): Lời mời, Thông tin sự kiện, Hình ảnh (tối đa 6), Video, Save the Date (Google Calendar + tệp `.ics` tạo trên trình duyệt), Đếm ngược, Lịch trình (tối đa 12 mốc), Địa điểm, Bản đồ, Dress code (kèm bảng màu), Lưu ý, Câu chuyện, Xác nhận tham dự, Lời cảm ơn. Khối có thể thêm, sửa, sắp xếp, ẩn, xoá. Thông tin, Save the Date, Đếm ngược, Địa điểm và Bản đồ dùng chung `event` (tên, ngày, giờ, địa điểm, từ khoá bản đồ). Thiệp mời mới có sẵn bố cục gợi ý 8 khối.
+
+**Bản đồ.** Người gửi chọn nút mở Google Maps hoặc nhúng bản đồ Google. CSP có `frame-src https://www.google.com` cho iframe nhúng; nút mở chỉ là liên kết, không tải gì từ Google khi chưa bấm.
+
+**Trạng thái trải nghiệm.** Phong thư đóng → đang mở → đã mở hẳn (`onOpen`: hiện vùng chi tiết/nút hồi âm) → xem một vật phẩm (`openItem`) → đóng vật phẩm (`closeItem`, quay về bố cục cũ, không mở lại thư) → đang gửi / đã gửi phản hồi (trạng thái của biểu mẫu RSVP và hồi âm). Xem trước dùng cùng `mountCardPlayer`, nên Studio, Xem trước và trang người nhận không lệch cấu trúc.
+
 ## Nguyên tắc
 
 1. **Một dữ liệu, một bộ render.** Studio, Xem trước và trang người nhận cùng đọc `document.cardStudio` qua cùng các lớp trong `features/card-studio/render`. Studio không có giao diện demo riêng, nên chỉnh trong Studio luôn khớp với bản người nhận thấy.
@@ -96,7 +118,10 @@ Các test đơn vị và trình duyệt chỉ phục vụ những phần này c�
 | `web/js/features/card-studio/render/card.js` | Thiệp chính: giấy SVG + element độc lập (chữ, ảnh trong khung, sticker, đường kẻ) |
 | `web/js/features/card-studio/render/experience.js`, `paper-surprises.js` | Trải nghiệm mở thư, âm thanh, vật phẩm và 10 hiệu ứng bất ngờ. Có thể chọn cường độ và xem thử ngay trong Studio. |
 | `web/js/features/card-studio/render/paint.js`, `sticker.js`, `sfx.js` | Hoa văn/chất liệu, vẽ sticker, âm thanh |
-| `web/js/features/card-studio/player.js` | Trình phát cho Xem trước và người nhận (`mountPlayer` rẽ nhánh khi có `cardStudio`) |
+| `web/js/features/card-studio/player.js` | Trình phát cho Xem trước và người nhận: vùng chi tiết (thiệp mời) và nút hồi âm (thiệp chúc) |
+| `web/js/features/card-studio/render/details.js` | Vùng nội dung chi tiết của thiệp mời, dùng chung cho Studio, Xem trước và người nhận |
+| `web/js/features/card-studio/studio/details-panel.js` | Bảng soạn khối nội dung chi tiết |
+| `web/css/card-studio-details.css` | Màn chọn loại thiệp, vùng chi tiết, hộp quà, nút hồi âm, bảng soạn khối |
 | `web/js/features/card-studio/studio/*` | Studio: thanh trên, 12 nhóm công cụ, bảng trái cố định, canvas phải, chỉnh thiệp bằng Moveable |
 | `web/css/card-studio.css` | Giao diện render và Studio (một khai báo mỗi dòng) |
 
@@ -107,7 +132,7 @@ Các test đơn vị và trình duyệt chỉ phục vụ những phần này c�
 | 1. Lõi + phong thư | Mô hình dữ liệu, render dùng chung, Studio 12 nhóm, phong thư 3D và hiệu ứng mở, thiệp chính nhiều element, sticker, phông nền, hiệu ứng, thông tin sự kiện, lưu, xem trước, xuất bản (link + QR) | **Xong** |
 | 2. Âm thanh, ảnh, video | Đĩa than, cassette, máy phát, music card (tải nhạc, ghi âm); polaroid, photobooth, album, film strip, scrapbook, collage (chụp ảnh, lật mặt sau, kéo thả); khung video (quay video, ảnh bìa, hiệu ứng mở) | Chưa làm |
 | 3. Sticker và element mở rộng | Sticker kéo vào mọi màn hình (phong thư, vật phẩm, phông nền, thiệp phản hồi), thứ tự lớp, chuyển động; thêm sticker theo chủ đề | Chưa làm |
-| 4. Thiệp mời | Các section cuộn: âm nhạc, thiệp mời chính, thông tin sự kiện (lịch tháng, đếm ngược, thêm vào lịch, bản đồ), album, video, RSVP lưu backend | Chưa làm |
+| 4. Thiệp mời | Chọn loại khi tạo; vùng nội dung chi tiết dạng khối (14 loại) cuộn dưới phong thư; RSVP gồm tên khách, trạng thái, lời nhắn; bản đồ nút mở hoặc nhúng; hộp quà | **Xong** |
 | 5. Thay thế hoàn toàn | Chuyển mọi lối vào "Tạo thiệp" sang Card Studio; gỡ kho mẫu, Yêu thích, Creator, Bảng giá, mua mẫu, trình Canvas và trình phát cũ | Xong (frontend và route backend); RSVP Card Studio ở giai đoạn 4 |
 
 ## Giới hạn hiện tại

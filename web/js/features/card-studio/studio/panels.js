@@ -1,4 +1,5 @@
 import { t } from '../../../core/i18n.js';
+import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, stickerById } from '../../../shared/card-studio/index.js';
@@ -9,6 +10,7 @@ import { vinylLabelColor } from '../render/inserts.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
 import { ControlSet, button, choices, field, section, slider, swatches, textInput, toggle } from './controls.js';
+import { detailsPanel } from './details-panel.js';
 import { icon } from './icons.js';
 
 const PALETTE = Object.freeze(['#fbf5ea', '#efe2cc', '#f6e3d6', '#f4d6d0', '#e9b0bc', '#c8243f', '#9e1b32', '#f6d56b', '#c9a45c',
@@ -403,7 +405,7 @@ export function elementPanel(model, api) {
       set.add(choices({ label: t('cardStudio.text.binding'), options: option('binding', CARD_CHOICES.binding), read: design => read(design, 'binding') ?? 'none',
         write: value => api.updateElement(model.id, item => { item.props.binding = value; }, 'binding', false) }))));
     nodes.push(section(t('cardStudio.text.style'),
-      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: CARD_CHOICES.font.slice(0, 5).map(value => {
+      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: quickFontPresets.map(value => {
         const sample = html('span', `cs-font-sample cs-font-sample--${value}`, 'Aa');
         return [value, t(`cardStudio.option.font.${value}`), sample];
       }), read: design => read(design, 'font'), write: prop('font', false) })),
@@ -526,17 +528,25 @@ function photoPanel(api, set) {
 function stickerLibrary(api, set, target) {
   const filters = ['all', 'animated', ...STICKER_THEMES];
   const grid = html('div', 'cs-sticker-grid');
-  const themeChoice = choices({ label: t('cardStudio.sticker.theme'), options: filters.map(value => [value, t(`cardStudio.theme.${value}`)]),
-    read: () => api.state.stickerTheme, write: value => { api.state.stickerTheme = value; api.refreshPanel(); } });
-  const theme = api.state.stickerTheme;
-  for (const sticker of STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme))) {
-    const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', t(`cardStudio.sticker.${sticker.id}`)));
-    node.type = 'button';
-    node.title = t(`cardStudio.sticker.${sticker.id}`);
-    node.addEventListener('click', () => api.addSticker(sticker.id, target));
-    grid.append(node);
+  const themeChoice = menu(t('cardStudio.sticker.theme'), filters.map(value => [value, t(`cardStudio.theme.${value}`)]), theme => {
+    api.state.stickerTheme = theme;
+    renderGrid(theme);
+  });
+  themeChoice.node.classList.add('cs-sticker-filter');
+  function renderGrid(theme) {
+    const stickers = STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme));
+    grid.replaceChildren(...stickers.map(sticker => {
+      const name = t(`cardStudio.sticker.${sticker.id}`);
+      const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', name));
+      node.type = 'button';
+      node.title = name;
+      node.addEventListener('click', () => api.addSticker(sticker.id, target));
+      return node;
+    }));
   }
-  return [section(null, set.add(themeChoice), grid),
+  themeChoice.select.value = api.state.stickerTheme;
+  renderGrid(themeChoice.select.value);
+  return [section(null, themeChoice.node, grid),
     target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
 }
 
@@ -596,7 +606,7 @@ function videoPanel(api, set) {
 }
 
 function itemsPanel(api, set) {
-  const labels = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers' };
+  const labels = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
   const list = html('ul', 'cs-layer-list');
   let signature;
   return [section(null, html('p', 'cs-panel__lead', t('cardStudio.tf.itemsHint')),
@@ -640,22 +650,58 @@ function eventPanel(api, set) {
   const label = t('cardStudio.history.event');
   const write = key => value => api.update(design => { design.event = { ...(design.event ?? {}), [key]: value }; }, label, { merge: `event.${key}` });
   const input = (key, options = {}) => set.add(textInput({ label: t(`cardStudio.event.${key}`), read: design => design.event?.[key] ?? '', write: write(key), ...options }));
+  // Thông tin chung của sự kiện: các khối Thông tin, Save the Date, Đếm ngược, Địa điểm, Bản đồ và RSVP dùng lại.
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.event.lead')),
     input('title', { max: 300 }), input('date', { type: 'date' }), input('time', { type: 'time' }), input('place', { max: 300 }),
-    input('mapQuery', { max: 300, placeholder: t('cardStudio.event.mapHint') }), input('dressCode', { max: 300 }),
-    input('schedule', { max: 1000, multiline: true }), input('notes', { max: 1000, multiline: true }))];
+    input('mapQuery', { max: 300, placeholder: t('cardStudio.event.mapHint') }))];
 }
 
+function giftPanel(api, set) {
+  const gift = design => design.items.gift;
+  const photo = html('input');
+  photo.type = 'file';
+  photo.accept = 'image/png,image/jpeg,image/webp';
+  photo.hidden = true;
+  photo.addEventListener('change', () => {
+    const [file] = photo.files;
+    photo.value = '';
+    if (file) void api.setGiftPhoto(file);
+  });
+  const pick = button(t('cardStudio.gift.photo'), () => photo.click(), { icon: icon('upload', 16) });
+  const clear = button(t('cardStudio.packet.remove'), () => api.clearGiftPhoto(), { icon: icon('trash', 16) });
+  return [section(t('cardStudio.packet.gift'), html('p', 'cs-panel__lead', t('cardStudio.gift.lead')),
+    set.add(toggle({ label: t('cardStudio.gift.enable'), read: gift,
+      write: value => api.setItem('gift', value ? { kind: 'gift', color: '#c8243f', ribbon: '#f6d56b' } : null) })),
+    itemSetting(set, 'gift', swatches({ label: t('cardStudio.gift.color'), colors: palette('#c8243f'), custom: t('cardStudio.color.custom'),
+      read: design => gift(design)?.color ?? '#c8243f', write: color => api.patchItem('gift', { color }) })),
+    itemSetting(set, 'gift', swatches({ label: t('cardStudio.gift.ribbon'), colors: palette('#f6d56b'), custom: t('cardStudio.color.custom'),
+      read: design => gift(design)?.ribbon ?? '#f6d56b', write: ribbon => api.patchItem('gift', { ribbon }) })),
+    itemSetting(set, 'gift', textInput({ label: t('cardStudio.gift.title'), max: 100, read: design => gift(design)?.title ?? '',
+      write: title => api.patchItem('gift', { title }, { merge: 'gift.title' }) })),
+    itemSetting(set, 'gift', textInput({ label: t('cardStudio.gift.message'), max: 600, multiline: true, read: design => gift(design)?.message ?? '',
+      write: message => api.patchItem('gift', { message }, { merge: 'gift.message' }) })),
+    set.add({ node: html('div', 'cs-button-row', pick, clear, photo), update(design) {
+      pick.parentElement.hidden = !gift(design);
+      clear.hidden = !gift(design)?.assetId;
+      pick.querySelector('span').textContent = t(gift(design)?.assetId ? 'cardStudio.photo.replace' : 'cardStudio.gift.photo');
+    } }))];
+}
+
+// Phản hồi theo loại thiệp: thiệp chúc nhận tên và lời nhắn; thiệp mời thêm xác nhận tham dự (RSVP).
 function replyPanel(api, set) {
   const update = (key, value) => api.update(design => { design.event = { ...design.event, [key]: value }; },
     t('cardStudio.history.event'), { merge: 'event.' + key });
-  return [section(null, set.add(toggle({ label: t('cardStudio.tf.enableReply'), read: design => design.event?.reply,
-    write: value => update('reply', value) }))),
+  const reply = section(null, html('p', 'cs-panel__lead', t(api.design().mode === 'invitation' ? 'cardStudio.reply.leadInvitation' : 'cardStudio.reply.leadGreeting')),
+    set.add(toggle({ label: t('cardStudio.tf.enableReply'), read: design => design.event?.reply,
+      write: value => update('reply', value) })),
+    // Khách tự nhập tên khi mở thiệp: dùng được cho cả hai loại (RSVP của thiệp mời cũng cần tên này).
+    set.add(toggle({ label: t('cardStudio.tf.confirmRecipient'), read: () => api.document().personalization?.mode === 'self',
+      write: api.setSelfRecipient })));
+  if (api.design().mode !== 'invitation') return [reply];
+  return [reply,
   section(t('cardStudio.tf.utility.rsvp'), html('p', 'cs-panel__lead', t('cardStudio.tf.rsvpHint')),
     set.add(toggle({ label: t('cardStudio.tf.enableRsvp'), read: cardRsvpEnabled, write: value => update('rsvp', value) })),
-    set.add(toggle({ label: t('cardStudio.tf.confirmRecipient'), read: () => api.document().personalization?.mode === 'self',
-      write: api.setSelfRecipient })),
     ...[['date', 'date'], ['time', 'time']].map(([key, type]) => set.add(textInput({
       label: t('cardStudio.event.' + key), type, read: design => design.event?.[key] ?? '', write: value => update(key, value),
     }))))];
@@ -678,20 +724,26 @@ function cardFontsPanel(api, set) {
   const picker = choices({
     label: t('cardStudio.text.font'),
     columns: 2,
-    options: CARD_CHOICES.font.map(value => {
+    options: letteringFonts.map(([value, name]) => {
       const sample = html('span', 'cs-font-sample', t('cardStudio.fonts.sample'));
       sample.style.fontFamily = CARD_FONTS[value].family;
       sample.style.fontStyle = CARD_FONTS[value].style;
       sample.setAttribute('aria-hidden', 'true');
-      return [value, t('cardStudio.option.font.' + value), sample];
+      return [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value), sample];
     }),
-    read: design => design.card.elements.find(item => item.id === current())?.props.font,
-    write: value => api.updateElement(current(), item => { item.props.font = value; }, 'font', false),
+    read: design => {
+      const font = design.card.elements.find(item => item.id === current())?.props.font;
+      return font === 'italic' || font === 'serif' ? 'display' : font;
+    },
+    write: value => api.updateElement(current(), item => {
+      if (item.props.font === 'italic') item.props.italic = true;
+      item.props.font = value;
+    }, 'font', false),
   });
   return [section(null, set.add({ node: select.node, update() { select.select.value = current(); } }), set.add(picker))];
 }
 
-const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel,
+const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel, details: detailsPanel, gift: giftPanel,
   'card-fonts': cardFontsPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),

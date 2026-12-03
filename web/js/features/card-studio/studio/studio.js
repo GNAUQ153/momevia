@@ -1,8 +1,9 @@
 import { message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_LIMITS, cardPages, createCardDesign, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
+import { renderDetails } from '../render/details.js';
 import { CardExperience } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { CardEditor } from './card-editor.js';
@@ -11,14 +12,20 @@ import { icon } from './icons.js';
 
 // Nhóm công cụ nào hiển thị thiệp phóng lớn; còn lại hiển thị phong thư (cùng bộ render với người nhận).
 const CARD_TABS = new Set(['card', 'card-fonts']);
+// Nhóm công cụ theo loại thiệp: "Nội dung chi tiết" (khối ở vùng cuộn dưới phong thư) chỉ có ở thiệp mời.
+// Vật phẩm tương tác (trong phong thư) và khối nội dung chi tiết là hai nhóm tách biệt.
 const GROUPS = {
   envelope: ['envelope', 'liner', 'background', 'envelope-stickers'],
   card: ['card', 'card-fonts', 'card-stickers'],
-  items: ['items', 'card-item', 'sound', 'photos', 'video', 'stickers'],
-  effects: ['effects', 'event', 'reply'],
+  items: ['items', 'card-item', 'sound', 'photos', 'video', 'stickers', 'gift'],
+  details: ['details', 'event'],
+  effects: ['effects'],
+  reply: ['reply'],
 };
+const INVITATION_GROUPS = new Set(['details']);
+const groupsFor = mode => Object.keys(GROUPS).filter(group => mode === 'invitation' || !INVITATION_GROUPS.has(group));
 const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
-const ITEM_TABS = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers' };
+const ITEM_TABS = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
 const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab));
 const horizontalRail = '(max-width: 860px)';
 const caption = (tag, className, label) => {
@@ -202,8 +209,128 @@ export class CardStudio {
       }
       releaseUnusedAssets(document, previous);
     }, t('cardStudio.packet.history'));
+    const state = { stickerTheme: 'all', detailBlock: null };
+    const detailLabel = t('cardStudio.details.history');
+    const findBlock = (design, id) => design.details?.blocks.find(block => block.id === id);
+    const declareVideo = (document, assetId) => {
+      if (document.schemaVersion < 3) document.schemaVersion = document.registryVersion = 3;
+      if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ assetId, kind: 'video' });
+    };
     return {
-      state: { stickerTheme: 'all' },
+      state,
+      // Nội dung chi tiết (chỉ thiệp mời): khối ở vùng cuộn dưới phong thư, không phải vật phẩm trong phong thư.
+      detailBlocks: () => studio.#document().cardStudio.details?.blocks ?? [],
+      seedDetails() {
+        update(design => { if (design.mode === 'invitation') design.details = createDetails(); }, detailLabel);
+      },
+      addDetailBlock(type) {
+        const block = createDetailBlock(type);
+        update(design => {
+          if (design.mode !== 'invitation') return;
+          design.details ??= { blocks: [] };
+          if (design.details.blocks.length >= DETAIL_LIMITS.blocks) throw new Error(t('cardStudio.details.limit', { count: DETAIL_LIMITS.blocks }));
+          design.details.blocks.push(block);
+        }, detailLabel);
+        if (findBlock(studio.#document().cardStudio, block.id)) state.detailBlock = block.id;
+        studio.#renderPanel(true);
+        studio.#syncView();
+      },
+      patchDetailBlock(id, fields, options) {
+        update(design => { const block = findBlock(design, id); if (block) Object.assign(block, fields); }, detailLabel, options);
+      },
+      moveDetailBlock(id, delta) {
+        update(design => {
+          const blocks = design.details?.blocks;
+          const index = blocks?.findIndex(block => block.id === id) ?? -1;
+          const target = index + delta;
+          if (index < 0 || target < 0 || target >= blocks.length) return;
+          blocks.splice(target, 0, ...blocks.splice(index, 1));
+        }, detailLabel);
+      },
+      removeDetailBlock(id) {
+        update((design, document) => {
+          const blocks = design.details?.blocks;
+          const index = blocks?.findIndex(block => block.id === id) ?? -1;
+          if (index < 0) return;
+          const [removed] = blocks.splice(index, 1);
+          releaseUnusedAssets(document, [removed.assetId, ...(removed.assetIds ?? [])].filter(Boolean));
+        }, detailLabel);
+        if (state.detailBlock === id) state.detailBlock = null;
+      },
+      async uploadDetailMedia(id, files) {
+        const block = findBlock(studio.#document().cardStudio, id);
+        if (!block || !files.length) return;
+        const video = block.type === 'video';
+        const upload = video ? studio.#host.uploadVideo : studio.#host.upload;
+        if (!upload) return studio.#host.onError(new Error(t('cardStudio.tf.videoUnavailable')));
+        const key = 'detail:' + id;
+        if (pendingItems.has(key)) return;
+        const token = Symbol();
+        pendingItems.set(key, token);
+        try {
+          const room = block.type === 'photos' ? DETAIL_LIMITS.photos - block.assetIds.length : 1;
+          if (room < 1) throw new Error(t('cardStudio.details.photoLimit', { count: DETAIL_LIMITS.photos }));
+          const ids = [];
+          for (const file of [...files].slice(0, room)) ids.push(await upload(file));
+          if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
+          update((design, document) => {
+            const target = findBlock(design, id);
+            if (!target) return;
+            if (target.type === 'photos') {
+              target.assetIds = [...target.assetIds, ...ids].slice(0, DETAIL_LIMITS.photos);
+              declareImages(document, ids);
+              return;
+            }
+            const previous = target.assetId;
+            target.assetId = ids[0];
+            if (video) declareVideo(document, ids[0]);
+            else declareImages(document, [ids[0]]);
+            if (previous) releaseUnusedAssets(document, [previous]);
+          }, detailLabel);
+        } catch (error) {
+          if (!studio.#signal.aborted) studio.#host.onError(error);
+        } finally {
+          if (pendingItems.get(key) === token) pendingItems.delete(key);
+        }
+      },
+      removeDetailMedia(id, assetId) {
+        update((design, document) => {
+          const block = findBlock(design, id);
+          if (!block) return;
+          if (block.type === 'photos') block.assetIds = block.assetIds.filter(item => item !== assetId);
+          else if (block.assetId === assetId) block.assetId = null;
+          releaseUnusedAssets(document, [assetId]);
+        }, detailLabel);
+      },
+      async setGiftPhoto(file) {
+        const token = Symbol();
+        pendingItems.set('gift-photo', token);
+        try {
+          const assetId = await studio.#host.upload(file);
+          if (studio.#signal.aborted || pendingItems.get('gift-photo') !== token) return;
+          update((design, document) => {
+            const gift = design.items.gift;
+            if (!gift) return;
+            const previous = gift.assetId;
+            gift.assetId = assetId;
+            declareImages(document, [assetId]);
+            if (previous) releaseUnusedAssets(document, [previous]);
+          }, t('cardStudio.packet.history'));
+        } catch (error) {
+          if (!studio.#signal.aborted) studio.#host.onError(error);
+        } finally {
+          if (pendingItems.get('gift-photo') === token) pendingItems.delete('gift-photo');
+        }
+      },
+      clearGiftPhoto() {
+        update((design, document) => {
+          const gift = design.items.gift;
+          if (!gift?.assetId) return;
+          const previous = gift.assetId;
+          delete gift.assetId;
+          releaseUnusedAssets(document, [previous]);
+        }, t('cardStudio.packet.history'));
+      },
       setItem(key, item) {
         pendingItems.delete(key);
         if (key === 'video' && !item) pendingItems.delete('poster');
@@ -499,7 +626,7 @@ export class CardStudio {
   #body() {
     this.#rail = html('nav', 'cs-rail');
     setAttr(this.#rail, 'aria-label', message('cardStudio.rail.label'));
-    this.#rail.append(...Object.keys(GROUPS).map(tab => this.#railItem(tab)));
+    this.#rail.append(...groupsFor(this.#document().cardStudio.mode).map(tab => this.#railItem(tab)));
     this.#panelTitle = html('h2', 'cs-panel__title');
     this.#panelBody = html('div', 'cs-panel__body');
     this.#panelBody.id = 'card-studio-settings';
@@ -548,7 +675,15 @@ export class CardStudio {
         this.#panelBody.querySelector('textarea')?.focus();
       },
     });
-    this.#views = { envelope: holder, card: this.#editor.element };
+    // Thiệp mời: khung xem vùng nội dung chi tiết, dựng bằng cùng hàm với trang người nhận.
+    const details = html('div', 'cs-canvas__details');
+    details.addEventListener('click', event => {
+      const section = event.target.closest('[data-block-id]');
+      if (!section || event.target.closest('a, button, video, iframe, input, select, textarea')) return;
+      this.#api.state.detailBlock = section.dataset.blockId;
+      this.#showTab('details');
+    }, { signal: this.#signal });
+    this.#views = { envelope: holder, card: this.#editor.element, details };
   }
 
   #select(id, { fromCanvas = false } = {}) {
@@ -605,7 +740,22 @@ export class CardStudio {
     }
   }
 
+  #detailsView = null;
+
+  #renderDetailsView(document) {
+    const holder = this.#views.details;
+    const scroll = holder.scrollTop;
+    this.#detailsView?.dispose();
+    this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true });
+    const active = this.#api.state.detailBlock;
+    if (active) this.#detailsView.element.querySelector(`[data-block-id="${active}"]`)?.classList.add('is-selected');
+    holder.replaceChildren(this.#detailsView.empty
+      ? html('p', 'cs-canvas__details-empty', t('cardStudio.details.emptyView')) : this.#detailsView.element);
+    holder.scrollTop = scroll;
+  }
+
   #viewName() {
+    if (groupOf(this.#tab) === 'details') return 'details';
     if (CARD_TABS.has(this.#tab)) return 'card';
     if (this.#tab === 'card-stickers') return 'card';
     return 'envelope';
@@ -618,9 +768,13 @@ export class CardStudio {
     this.element.dataset.view = name;
     for (const button of this.#viewButtons) button.setAttribute('aria-pressed', String(button.dataset.canvasView === name));
     this.#envelopeTools.hidden = name !== 'envelope';
-    setText(this.#canvasHint, message(name === 'card' ? 'cardStudio.canvas.cardHint' : 'cardStudio.canvas.envelopeHint'));
+    setText(this.#canvasHint, message({ card: 'cardStudio.canvas.cardHint', details: 'cardStudio.canvas.detailsHint' }[name] ?? 'cardStudio.canvas.envelopeHint'));
     const document = this.#document();
-    if (name === 'card') {
+    if (name === 'details') {
+      this.#renderDetailsView(document);
+      const active = this.#api.state.detailBlock;
+      if (active) requestAnimationFrame(() => this.#views.details.querySelector(`[data-block-id="${active}"]`)?.scrollIntoView({ block: 'nearest' }));
+    } else if (name === 'card') {
       this.#editor.render(this.#pageDesign(document.cardStudio));
       requestAnimationFrame(() => this.#editor.fit());
     } else {
@@ -651,7 +805,8 @@ export class CardStudio {
       button.addEventListener('click', onClick, { signal: this.#signal });
       return button;
     };
-    this.#viewButtons = ['envelope', 'card'].map(name => {
+    const views = this.#document().cardStudio.mode === 'invitation' ? ['envelope', 'card', 'details'] : ['envelope', 'card'];
+    this.#viewButtons = views.map(name => {
       const button = tool(message(`cardStudio.tab.${name}`), name, () => {
         if (this.#viewName() === name) return;
         if (name === 'envelope') this.#select(null);
@@ -738,7 +893,9 @@ export class CardStudio {
       this.#editor.select(null);
     }
     this.#renderPanel();
-    if (this.#viewName() === 'card') this.#editor.render(this.#pageDesign(design));
+    const view = this.#viewName();
+    if (view === 'card') this.#editor.render(this.#pageDesign(design));
+    else if (view === 'details') this.#renderDetailsView(document);
     else this.#experience.render(document);
   }
 }

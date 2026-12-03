@@ -1,0 +1,689 @@
+/* Thiệp chúc / Thiệp mời: màn chọn loại thiệp, vùng nội dung chi tiết (thiệp mời), hộp quà,
+   nút hồi âm trên phong thư (thiệp chúc) và bảng soạn khối trong Studio. Icon: Lucide (ISC). */
+
+/* 1. Màn chọn loại thiệp khi tạo thiết kế. */
+.cs-type-chooser {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(980px, calc(100% - 32px));
+  margin: clamp(24px, 6vh, 72px) auto;
+  text-align: center;
+}
+.cs-type-chooser__kicker {
+  margin: 0;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: .8125rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.cs-type-chooser h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.cs-type-chooser__lead,
+.cs-type-chooser__note {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-muted);
+}
+.cs-type-chooser__note {
+  font-size: .875rem;
+}
+.cs-type-chooser__set {
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: var(--color-primary-hover);
+  background: color-mix(in srgb, var(--color-primary) 9%, #ffffff);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.cs-type-chooser__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+  margin-top: 10px;
+}
+.cs-type-choice {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-height: 260px;
+  padding: 24px;
+  border: 1px solid #e4dceb;
+  border-radius: 22px;
+  color: #241b33;
+  background: #fffdf9;
+  box-shadow: 0 20px 40px -30px rgb(42 31 74 / 50%);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.cs-type-choice:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  box-shadow: 0 26px 48px -28px rgb(42 31 74 / 55%);
+  transform: translateY(-3px);
+}
+.cs-type-choice:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.cs-type-choice strong {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.cs-type-choice__lead {
+  color: #5e5470;
+  line-height: 1.55;
+}
+.cs-type-choice__parts {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed #e4dceb;
+  color: var(--color-primary-hover);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+/* Minh hoạ: phong thư (thiệp chúc) và phong thư kèm trang nội dung bên dưới (thiệp mời). */
+.cs-type-choice__art {
+  position: relative;
+  width: 112px;
+  height: 76px;
+  border-radius: 8px;
+  background: linear-gradient(155deg, #f8e7e1, #efd2c8);
+  box-shadow: inset 0 0 0 1px #e2c3b8;
+}
+.cs-type-choice__art::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(32deg, transparent 49%, #d9b2a6 50%, transparent 51%), linear-gradient(-32deg, transparent 49%, #d9b2a6 50%, transparent 51%);
+  content: "";
+}
+.cs-type-choice__art::after {
+  position: absolute;
+  top: 30px;
+  left: 46px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #b3264f;
+  content: "";
+}
+.cs-type-choice--invitation .cs-type-choice__art {
+  height: 96px;
+  background: linear-gradient(180deg, #e9e6f7 0 60%, #fffdf9 60%), linear-gradient(155deg, #e9e6f7, #d9d3f1);
+  box-shadow: inset 0 0 0 1px #d6cfee, inset 0 -18px 0 -16px #b9b1dd;
+}
+.cs-type-choice--invitation .cs-type-choice__art::before {
+  inset: 0 0 40%;
+  background: linear-gradient(32deg, transparent 49%, #b9b1dd 50%, transparent 51%), linear-gradient(-32deg, transparent 49%, #b9b1dd 50%, transparent 51%);
+}
+.cs-type-choice--invitation .cs-type-choice__art::after {
+  top: 64px;
+  left: 18px;
+  width: 76px;
+  height: 4px;
+  border-radius: 4px;
+  background: #b9b1dd;
+  box-shadow: 0 9px 0 #d6cfee, 0 18px 0 #d6cfee;
+}
+.cs-type-chooser__back {
+  color: var(--color-primary-hover);
+  font-weight: 600;
+}
+
+/* 2. Vùng nội dung chi tiết của thiệp mời (Studio, Xem trước, trang người nhận). */
+.cs-details {
+  display: grid;
+  gap: 18px;
+  width: min(760px, 100%);
+  margin-inline: auto;
+  padding: clamp(18px, 4vw, 40px) clamp(14px, 4vw, 32px) clamp(28px, 6vw, 56px);
+  color: #2b2230;
+  font-family: var(--font-body);
+}
+.cs-detail {
+  display: grid;
+  gap: 12px;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid color-mix(in srgb, var(--details-accent) 22%, transparent);
+  border-radius: 22px;
+  background: var(--details-paper);
+  box-shadow: 0 18px 40px -32px rgb(30 20 40 / 55%);
+  overflow-wrap: anywhere;
+}
+.cs-detail__title {
+  margin: 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 1.05rem + .9vw, 1.625rem);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.cs-detail__text {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.cs-detail__placeholder {
+  margin: 0;
+  color: #7a6f84;
+  font-style: italic;
+}
+.cs-detail__event {
+  display: grid;
+  gap: 8px;
+}
+.cs-detail__event-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.cs-detail__row {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.cs-detail__row strong {
+  color: #6b5f74;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.cs-detail__gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+.cs-detail__photo {
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  aspect-ratio: 4 / 5;
+}
+.cs-detail__photo img,
+.cs-detail__story-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cs-detail__story-image {
+  height: auto;
+  max-height: 420px;
+  border-radius: 14px;
+}
+.cs-detail__video {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: 14px;
+  background: #000000;
+}
+.cs-detail__save {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.cs-detail__date {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.cs-detail__weekday,
+.cs-detail__month,
+.cs-detail__hour {
+  color: #6b5f74;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.cs-detail__day {
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(3.5rem, 2.6rem + 4vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1;
+}
+.cs-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.cs-detail__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--details-accent);
+  border-radius: 999px;
+  color: var(--details-accent);
+  background: transparent;
+  font-weight: 700;
+  text-decoration: none;
+}
+.cs-detail__button:hover {
+  color: #ffffff;
+  background: var(--details-accent);
+}
+.cs-detail__countdown {
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+.cs-detail__timeline {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-detail__timeline li {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--details-accent) 25%, transparent);
+}
+.cs-detail__time {
+  color: var(--details-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cs-detail__place,
+.cs-detail__map-card,
+.cs-detail__map-embed,
+.cs-detail__dress,
+.cs-detail__story {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.cs-detail__address {
+  margin: 0;
+  font-weight: 600;
+  white-space: pre-line;
+}
+.cs-detail__map {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--details-accent) 8%, #ffffff);
+}
+.cs-detail__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cs-detail__swatch {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 15%);
+}
+.cs-detail__rsvp .rsvp-panel,
+.cs-detail__reply .rsvp-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.cs-detail__reply {
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, var(--details-accent) 25%, transparent);
+}
+.rsvp-panel__guest {
+  margin: 0 0 8px;
+}
+
+/* 3. Trang người nhận: thiệp chúc gói trong một màn; thiệp mời mở khoá cuộn để xem chi tiết. */
+body.is-playing-gift:has(.recipient-section--invitation) {
+  height: auto;
+  min-height: var(--recipient-viewport-height, 100dvh);
+}
+body.is-playing-gift .recipient-section--invitation {
+  display: block;
+}
+.recipient-details {
+  margin-top: 8px;
+  border-radius: 28px;
+  background: color-mix(in srgb, #ffffff 45%, transparent);
+}
+.recipient-details[hidden] {
+  display: none;
+}
+
+/* 4. Nút trong không gian phong thư: gợi ý cuộn xuống chi tiết (thiệp mời) và hồi âm (thiệp chúc). */
+.cs-player__action {
+  position: absolute;
+  z-index: 6;
+  bottom: clamp(14px, 4cqh, 28px);
+  left: 50%;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 999px;
+  color: #241b33;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 12px 28px -14px rgb(30 20 40 / 60%);
+  font: 700 .9375rem/1 var(--font-body, sans-serif);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+  animation: cs-action-in 320ms ease both;
+}
+.cs-player__action[hidden] {
+  display: none;
+}
+.cs-player__action:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 3px;
+}
+.cs-player__details-cue::after {
+  display: inline-block;
+  margin-inline-start: 8px;
+  content: "\2193";
+}
+.cs-reply-dialog {
+  width: min(460px, calc(100% - 24px));
+  padding: 20px;
+  border: 0;
+  border-radius: 20px;
+  background: #fffdf9;
+  box-shadow: 0 30px 80px -30px rgb(20 14 36 / 70%);
+}
+.cs-reply-dialog::backdrop {
+  background: rgb(20 14 36 / 50%);
+}
+.cs-reply-dialog__close {
+  float: right;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid #e4dceb;
+  border-radius: 999px;
+  background: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@keyframes cs-action-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+
+/* 5. Hộp quà trong phong thư và khi mở xem. */
+.cs-insert--gift {
+  --item-left: 82%;
+  --item-rise: 205%;
+  --item-angle: 6deg;
+  z-index: 4;
+  width: 28%;
+  aspect-ratio: 1;
+}
+.cs-insert--gift .cs-gift {
+  filter: drop-shadow(0 6px 8px rgb(40 24 30 / 30%));
+}
+.cs-gift {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.cs-gift__body {
+  position: absolute;
+  inset: 34% 8% 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent 43%, var(--gift-ribbon) 43% 57%, transparent 57%), var(--gift-color);
+  box-shadow: inset 0 -10px 18px rgb(0 0 0 / 18%);
+}
+.cs-gift__lid {
+  position: absolute;
+  inset: 20% 2% auto;
+  height: 18%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent 43%, var(--gift-ribbon) 43% 57%, transparent 57%), var(--gift-color);
+  box-shadow: 0 6px 10px -6px rgb(0 0 0 / 40%);
+  filter: brightness(1.08);
+  transform-origin: 10% 100%;
+  transition: transform 520ms cubic-bezier(.2, .8, .2, 1);
+}
+.cs-gift__bow {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: 46%;
+  height: 70%;
+  background: radial-gradient(ellipse at 25% 70%, var(--gift-ribbon) 34%, transparent 36%), radial-gradient(ellipse at 75% 70%, var(--gift-ribbon) 34%, transparent 36%);
+  transform: translateX(-50%);
+}
+.cs-gift.is-open .cs-gift__lid {
+  transform: translate(-6%, -40%) rotate(-24deg);
+}
+.cs-viewer__gift .cs-gift {
+  width: min(180px, 46vw);
+}
+.cs-viewer__gift-photo {
+  width: min(320px, 80vw);
+  max-height: 40vh;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+/* 6. Studio: khung xem vùng chi tiết và bảng soạn khối. */
+.cs-canvas__details {
+  height: 100%;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--cs-paper, #f6f3fa) 70%, #ffffff);
+}
+.cs-canvas__details .cs-detail {
+  cursor: pointer;
+  transition: box-shadow 160ms ease;
+}
+.cs-canvas__details .cs-detail:hover,
+.cs-canvas__details .cs-detail.is-selected {
+  box-shadow: 0 0 0 2px var(--details-accent), 0 18px 40px -32px rgb(30 20 40 / 55%);
+}
+.cs-canvas__details-empty {
+  margin: 40px auto;
+  max-width: 40ch;
+  color: #6b5f74;
+  text-align: center;
+}
+.cs-detail-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-detail-row {
+  border: 1px solid #e6dff0;
+  border-radius: 14px;
+  background: #ffffff;
+}
+.cs-detail-row.is-open {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+.cs-detail-row.is-hidden .cs-detail-row__name {
+  opacity: .55;
+}
+.cs-detail-row__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+}
+.cs-detail-row__name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #241b33;
+  font: inherit;
+  font-weight: 650;
+  text-align: start;
+  cursor: pointer;
+}
+.cs-detail-row__name small {
+  color: #7a6f84;
+  font-size: .75rem;
+  font-weight: 500;
+}
+.cs-detail-row__index {
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cs-detail-row__actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.cs-detail-row__actions .cs-icon-button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.cs-detail-editor {
+  display: grid;
+  gap: 12px;
+  padding: 4px 12px 14px;
+}
+.cs-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-hover);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cs-detail-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cs-detail-colors__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 6px;
+  border: 1px solid #e6dff0;
+  border-radius: 999px;
+}
+.cs-detail-colors__chip {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 15%);
+}
+.cs-detail-schedule {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.cs-detail-schedule li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.cs-detail-schedule .cs-input {
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 1px solid #d9d0e4;
+  border-radius: 10px;
+  font: inherit;
+}
+.cs-detail-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cs-detail-photos__item {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  aspect-ratio: 1;
+}
+.cs-detail-photos__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cs-detail-photos__item .cs-icon-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgb(255 255 255 / 90%);
+}
+
+/* 7. Xem trước: thiệp mời cuộn trong khung để xem chi tiết dưới phong thư. */
+.cs-preview__scroll {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+}
+.cs-preview__frame[data-scroll="false"] .cs-preview__scroll {
+  overflow: hidden;
+}
+.cs-preview__details:empty,
+.cs-preview__details[hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .cs-type-chooser__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cs-type-choice {
+    min-height: 0;
+  }
+  .cs-detail__row,
+  .cs-detail__timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-type-choice,
+  .cs-gift__lid,
+  .cs-player__action {
+    transition: none;
+    animation: none;
+  }
+}

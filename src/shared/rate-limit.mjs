@@ -28,6 +28,11 @@ export class RateLimiter {
     return true;
   }
 
+  hasCapacity(key) {
+    const bucket = this.buckets.get(this.bucketFor(key));
+    return !bucket || bucket.length < this.limit || this.now() - bucket[0] >= this.windowMs;
+  }
+
   bucketFor(key) {
     return createHmac('sha256', this.seed).update(String(key)).digest().readUInt32BE(0) % this.maxKeys;
   }

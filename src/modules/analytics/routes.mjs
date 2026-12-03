@@ -1,6 +1,7 @@
 import { HttpError, parseJson, sendJson, localizedError } from '../../shared/http.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { requireGiftPermission } from '../gifts/access.mjs';
+import { readGiftGrant, requireGiftGrant } from '../gifts/password.mjs';
 import { receiptFor } from '../gifts/recipients.mjs';
 import { cardTypes } from './report.mjs';
 import { sourceCard, uuid, randomId } from './service.mjs';
@@ -56,6 +57,7 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
     requireGiftPermission(gift, url.searchParams.get('invite'));
     const token = url.searchParams.get('r');
     const receipt = receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
+    requireGiftGrant(gift, readGiftGrant(req), gifts.service.config?.jwtSecret);
     const actor = await resolveUser(req, undefined, false);
     if (actor?.sub !== gift.userId && (gift.recipientMode !== 'self' || receipt)) {
       analytics.record('interactive_open', gift.id, sourceCard(gift), { session: sessionFrom(req), at });

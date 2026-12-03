@@ -120,6 +120,25 @@ test('canvas public/list DTOs omit private envelope, idempotency, storage and po
   assert.equal(summary.documentSnapshot, undefined); assert.equal(list[0].document, undefined); assert.equal(publicView.documentSnapshot.bindings.message.value, d.document.bindings.message.value);
 });
 
+test('protected publications keep no plaintext and replay only the original password across restart', async t => {
+  const f = fixture(t);
+  f.config.jwtSecret = randomUUID();
+  const design = await complete(f);
+  const password = '🎁'.repeat(63) + '!';
+  const request = publicationInput(design, { password });
+  for (const invalid of ['', '🎁'.repeat(3), password + '!', null, 1234])
+    await assert.rejects(f.service.publish(user, { ...request, password: invalid }), { status: 422 });
+  const { gift } = await f.service.publish(user, request);
+  const replay = await f.restart().publish(user, request);
+  assert.equal(replay.gift.id, gift.id);
+  assert.equal(replay.replayed, true);
+  await assert.rejects(f.service.publish(user, { ...request, password: 'Mật!' }), { code: 'IDEMPOTENCY_CONFLICT' });
+  assert(!fs.readFileSync(f.file, 'utf8').includes(password));
+  for (const view of [gift.documentSnapshot, publicGiftView(gift), giftSummary(gift)])
+    assert(!JSON.stringify(view).includes(gift.passwordHash));
+  assert.equal(Object.keys(f.repository.read().publications).length, 1);
+});
+
 test('canvas publication authoritative binding summaries match the immutable document exactly', async t => {
   const f = fixture(t), d = await create(f), input = saveInput(d, '  Một lời chúc\ncó khoảng trắng được giữ lại.  ');
   input.document.bindings.recipientName.value = ' Mai '; input.document.bindings.senderName.value = ' An ';

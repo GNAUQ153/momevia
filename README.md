@@ -93,17 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Băng chuyền trang chủ xoay vòng liên tục: bộ vừa trượt khỏi khung nối vào cuối hàng, không tua ngược về đầu. Bỏ nút tạm dừng; nút ‹ › nằm ở hai đầu hàng (mép thiệp đầu và thiệp cuối). Có thể vuốt ngang trên điện thoại hoặc dùng phím mũi tên khi băng chuyền đang được chọn. Băng chuyền vẫn dừng tự trượt khi rê chuột hoặc đang thao tác bên trong.
-- Mọi nút tạo thiệp (Tạo thiệp của bạn, nút tạo thiệp sau demo, Tạo thiệp ngay, Tạo thiết kế mới, Dùng bộ này) mở cùng một popup **Bạn muốn trao gửi điều gì?**. Popup dùng nền giấy theo mùa, tem thư, thẻ Lời chúc tông hồng và Thiệp mời tông xanh, không hiện ảnh mẫu. Hộp chọn loại có ảnh xem trước ở trang chủ đã bỏ.
+- Studio của thiệp mời có thanh các bước theo đúng thứ tự khách xem: **Bìa → Phong thư → Thiệp → Mục lục → Thông tin · Câu chuyện · Phản hồi** (hoặc **Nội dung** khi chọn cuộn dọc). Chọn bước nào thì canvas hiện đúng màn hình đó và bảng bên trái hiện ô soạn của bước đó; bấm khung trên canvas cũng chuyển bước.
+- **Bìa**: dòng mở đầu, tiêu đề, dòng ngày phía trên phong thư đang đóng và nút **Mở phong thư**. Để trống thì dùng tên và ngày của sự kiện.
+- Người gửi chọn **cách trình bày sau khi mở thư**: *Mục lục + trang con* (khung trang trí nối chuỗi ngọc, mỗi khung mở một trang có nút quay lại) hoặc *Cuộn dọc*. Thiệp mời mới mặc định dùng mục lục; thiệp đã có giữ cuộn dọc. Tiêu đề và dòng gợi ý trên từng khung soạn được.
+- Khối mới: **Gia đình hai bên** (nhà trai/nhà gái, nơi ở, lời báo tin, tên hai người, chữ lồng) và **Lịch ngày vui** (lịch tháng, ngày sự kiện đánh dấu hình tim, thêm vào Google Calendar hoặc tải .ics). Lịch ngày vui có sẵn trong thiệp mời mới.
 
 **Các commit gần nhất trên `main`:**
 
+- `32cc49b` — feat(studio): thiệp mời theo hành trình - bìa, mục lục, trang con, khối gia đình và lịch tháng (2026-12-03)
 - `b155ed0` — feat(home): băng chuyền xoay vòng, một popup tạo thiệp chung (2026-12-03)
 - `2926305` — feat(home): băng chuyền mẫu tự trượt, phân trang trang Khám phá (2026-12-03)
 - `18cf176` — feat(explore): bỏ lọc theo loại thiệp, chia mẫu theo dịp và phong cách (2026-12-03)
 - `5e08c21` — feat(studio): popup chọn loại thiệp, thanh biểu tượng mở rộng, giữ vật phẩm trong phong thư (2026-12-03)
 - `04d0c6f` — Merge pull request #56 from GNAUQ153/feat/sticker-library (2026-12-03)
-- `33d9285` — Merge pull request #54 from GNAUQ153:fix/studio-space-text (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

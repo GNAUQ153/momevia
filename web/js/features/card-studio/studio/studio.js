@@ -667,10 +667,35 @@ export class CardStudio {
     return button;
   }
 
+  // Thanh biểu tượng thu gọn (icon + nhãn nhỏ) hoặc mở rộng (icon + tên một hàng); trình duyệt nhớ lựa chọn.
+  #railExpander() {
+    const key = 'momevia:studio:rail-expanded';
+    let expanded = false;
+    try { expanded = globalThis.localStorage.getItem(key) === 'true'; } catch { /* Bộ nhớ bị chặn: dùng mặc định. */ }
+    const label = caption('span', 'cs-rail__label', message('cardStudio.rail.expand'));
+    const button = html('button', 'cs-rail__expand', icon('chevrons', 18), label);
+    button.type = 'button';
+    const sync = () => {
+      this.element.toggleAttribute('data-rail-expanded', expanded);
+      button.setAttribute('aria-pressed', String(expanded));
+      const text = message(expanded ? 'cardStudio.rail.collapse' : 'cardStudio.rail.expand');
+      setText(label, message(expanded ? 'cardStudio.rail.collapseShort' : 'cardStudio.rail.expandShort'));
+      setAttr(button, 'aria-label', text);
+      setAttr(button, 'title', text);
+    };
+    button.addEventListener('click', () => {
+      expanded = !expanded;
+      try { globalThis.localStorage.setItem(key, String(expanded)); } catch { /* Chỉ giữ trong phiên. */ }
+      sync();
+    }, { signal: this.#signal });
+    sync();
+    return button;
+  }
+
   #body() {
     this.#rail = html('nav', 'cs-rail');
     setAttr(this.#rail, 'aria-label', message('cardStudio.rail.label'));
-    this.#rail.append(...groupsFor(this.#document().cardStudio.mode).map(tab => this.#railItem(tab)));
+    this.#rail.append(...groupsFor(this.#document().cardStudio.mode).map(tab => this.#railItem(tab)), this.#railExpander());
     this.#panelTitle = html('h2', 'cs-panel__title');
     this.#panelBody = html('div', 'cs-panel__body');
     this.#panelBody.id = 'card-studio-settings';

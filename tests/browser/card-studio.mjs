@@ -117,14 +117,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     };
     // Tạo thiết kế luôn hỏi loại thiệp (chúc/mời) trước; loại đã chọn được khoá cho bản nháp.
     const setModes = { 'cherry-post': 'greeting', 'y2k-starlight': 'greeting', 'editorial-noir': 'invitation' };
+    // "Dùng bộ này" mở popup chọn loại thiệp (kèm tên bộ) thay vì chuyển trang.
     const chooseMode = async (mode, setName) => {
-      const chooser = page.locator('.cs-type-chooser');
-      await chooser.waitFor();
-      if (setName) await chooser.getByText(setName, { exact: false }).waitFor();
-      await chooser.locator(`[data-card-mode="${mode}"]`).click();
+      const popup = page.locator('dialog.create-dialog[open]');
+      await popup.waitFor();
+      if (setName) await popup.getByText(setName, { exact: false }).waitFor();
+      await popup.locator(`.create-choice--${mode}`).click();
     };
     for (const id of templateIds) {
       await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
+      await chooseMode(setModes[id] ?? 'greeting', id === 'cherry-post' ? 'Cherry Post' : undefined);
       if (id === templateIds[0]) {
         await page.waitForURL('**/login');
         const form = page.locator('#email-login-form');
@@ -132,7 +134,6 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await form.locator('[name="password"]').fill(password);
         await form.locator('[type="submit"]').click();
       }
-      await chooseMode(setModes[id] ?? 'greeting');
       await waitForTemplate(id, setModes[id] ?? 'greeting');
       const draftPath = new URL(page.url()).pathname;
       await page.reload();
@@ -200,7 +201,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const panelBox = await page.locator('.cs-panel').boundingBox();
     const canvasBox = await page.locator('.cs-canvas').boundingBox();
     assert(panelBox.x < canvasBox.x, 'Bảng chỉnh sửa luôn ở bên trái canvas');
-    assert.deepEqual(await studio.locator('.cs-rail__label').allTextContents(), ['Phong thư', 'Nội dung', 'Vật phẩm', 'Trải nghiệm', 'Phản hồi']);
+    assert.deepEqual(await studio.locator('.cs-rail__item .cs-rail__label').allTextContents(), ['Phong thư', 'Nội dung', 'Vật phẩm', 'Trải nghiệm', 'Phản hồi']);
     const toolbar = studio.locator('.cs-topbar');
     assert.equal(await action('save').count(), 0);
     assert.equal(await toolbar.locator('[data-locale-select]').count(), 0);
@@ -247,8 +248,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert(Math.abs(panelBox.x - railBox.x - railBox.width) < 1, 'Dải icon và bảng công cụ nằm sát nhau');
     assert(Math.abs(railBox.y - panelBox.y) < 1 && toolsBox.x < railBox.x && toolsBox.x + toolsBox.width > panelBox.x + panelBox.width);
     const foldPanel = studio.getByRole('button', { name: 'Thu gọn bảng chỉnh sửa' });
-    assert(railBox.width >= 120, 'Thanh công cụ đủ rộng để đọc tên từng mục');
+    // Thanh biểu tượng: mặc định icon + nhãn ngắn; nút cuối thanh mở rộng thành icon + tên một hàng.
+    assert(railBox.width >= 76 && railBox.width <= 96, 'Thanh biểu tượng gọn, vẫn đọc được nhãn');
     await tab('envelope').locator('.cs-rail__label').waitFor({ state: 'visible' });
+    const expandRail = studio.locator('.cs-rail__expand');
+    await expandRail.click();
+    assert.equal(await expandRail.getAttribute('aria-pressed'), 'true');
+    assert((await rail.boundingBox()).width >= 170, 'Mở rộng hiện tên đầy đủ từng mục');
+    await expandRail.click();
+    assert.equal(await expandRail.getAttribute('aria-pressed'), 'false');
+    assert((await rail.boundingBox()).width <= 96);
     assert.equal(await tab('envelope').getAttribute('title'), 'Phong thư');
     assert.equal(await tab('envelope').getAttribute('aria-expanded'), 'true');
     await shot(page, 'studio-workspace-desktop.png');

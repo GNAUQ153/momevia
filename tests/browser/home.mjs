@@ -87,7 +87,8 @@ export async function runHomeBrowser(base) {
           for (const [mode, sample] of [['greeting', 'cherry-post'], ['invitation', 'editorial-noir']]) {
             const option = choices.locator(`.card-type-option[data-mode="${mode}"]`);
             await option.locator('.cs-env.is-open').waitFor();
-            assert.equal(await option.locator(`a[href="/design/new?selectedSet=${sample}"]`).count(), 1);
+            // Mẫu xem trước đã gắn sẵn loại thiệp: vào thẳng Studio, không hỏi lại loại.
+            assert.equal(await option.locator(`a[href="/design/new?selectedSet=${sample}&type=${mode}"]`).count(), 1);
             assert.equal(await option.locator(`a[href="/design/new?type=${mode}"]`).count(), 1);
           }
           assert.equal(await choices.locator('[data-home-create-close]').evaluate(node => node === node.ownerDocument.activeElement), true);

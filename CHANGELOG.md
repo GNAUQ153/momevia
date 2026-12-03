@@ -1,3 +1,11 @@
+## Unreleased — Popup tạo thiệp, thanh biểu tượng Studio và giới hạn kéo vật phẩm (2026-12-03)
+
+- "Tạo thiệp ngay", "Tạo thiết kế mới" và "Dùng bộ này" mở popup **Bạn muốn trao gửi điều gì?** (Thiệp mời / Lời chúc) thay vì chuyển trang. Từ "Dùng bộ này", popup ghi tên bộ đã chọn; chọn xong vào thẳng Studio với đúng loại và bộ. Trang chọn loại vẫn dùng khi mở trực tiếp `/design/new`.
+- Mẫu xem trước trong hộp chọn ở trang chủ gắn sẵn loại thiệp (`&type=`).
+- Studio dùng thanh biểu tượng kèm bảng theo ngữ cảnh: mặc định icon + nhãn ngắn, mục đang chọn có nền và vạch màu; nút **Mở rộng/Thu gọn** ở cuối thanh chuyển sang icon + tên một hàng và được trình duyệt ghi nhớ.
+- Nút **Gửi thiệp** thấp hơn trên máy tính (38px); điện thoại giữ vùng chạm 44px.
+- Kéo thiệp chính hoặc vật phẩm (chuột và phím mũi tên) không còn tràn khỏi phong thư: giữ trong mép trái/phải và đáy phong thư, không vượt khỏi khung hiển thị.
+
 ## Unreleased — Xem mẫu khi chọn loại thiệp (2026-12-03)
 
 - Hộp thoại tạo thiệp trên trang chủ hiển thị mẫu cho từng loại cùng lựa chọn bắt đầu từ trang trống.

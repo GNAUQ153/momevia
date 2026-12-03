@@ -8,6 +8,7 @@ import { mountRegistration, validateRegistrationForm, setRegistrationPending } f
 import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
 import {mountFloatingCta} from '../ui/floating-cta.js';
+import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import {mountCoverLoading} from '../core/cover-loading.js';
 import {ensureFullStyles} from '../core/client-styles.js';
@@ -38,6 +39,8 @@ import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
 
 const floatingCta=mountFloatingCta();
+// Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
+mountCreateDialog(document);
 const main = document.getElementById("main");
 const pageTransition = createPageTransition(main);
 mountCoverLoading(main);

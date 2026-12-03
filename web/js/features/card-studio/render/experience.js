@@ -202,10 +202,30 @@ export class CardExperience {
     node.style.setProperty('--item-shift-y', y + '%');
   }
 
+  // Giữ vật phẩm trong phong thư khi kéo: không vượt mép trái/phải và đáy phong thư,
+  // không vượt lên khỏi khung hiển thị. Đổi phần tràn (px) sang % của vùng vật phẩm.
+  #containItem(node, position) {
+    const clamp = value => Math.max(-35, Math.min(35, Math.round(value * 10) / 10));
+    const envelope = this.#envelope.body.getBoundingClientRect();
+    const stage = this.element.getBoundingClientRect();
+    const area = this.#envelope.items.getBoundingClientRect();
+    let { x, y } = { x: clamp(position.x), y: clamp(position.y) };
+    this.#positionItem(node, { x, y });
+    const box = node.getBoundingClientRect();
+    if (area.width && area.height && box.width) {
+      if (box.width >= envelope.width) x = clamp(x + ((envelope.left + envelope.right) / 2 - (box.left + box.right) / 2) / area.width * 100);
+      else if (box.left < envelope.left) x = clamp(x + (envelope.left - box.left) / area.width * 100);
+      else if (box.right > envelope.right) x = clamp(x - (box.right - envelope.right) / area.width * 100);
+      if (box.bottom > envelope.bottom) y = clamp(y - (box.bottom - envelope.bottom) / area.height * 100);
+      else if (box.top < stage.top) y = clamp(y + (stage.top - box.top) / area.height * 100);
+      this.#positionItem(node, { x, y });
+    }
+    return { x, y };
+  }
+
   #bindItemMove(node, { x = 0, y = 0 }) {
     let drag;
     let moved = false;
-    const clamp = value => Math.max(-35, Math.min(35, Math.round(value * 10) / 10));
     node.classList.add('is-movable');
     node.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -220,8 +240,7 @@ export class CardExperience {
       const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
       if (!moved && Math.hypot(dx, dy) < 5) return;
       moved = true;
-      drag.position = { x: clamp(x + dx / drag.bounds.width * 100), y: clamp(y + dy / drag.bounds.height * 100) };
-      this.#positionItem(node, drag.position);
+      drag.position = this.#containItem(node, { x: x + dx / drag.bounds.width * 100, y: y + dy / drag.bounds.height * 100 });
     });
     node.addEventListener('pointerup', event => {
       if (drag?.id !== event.pointerId) return;
@@ -246,7 +265,7 @@ export class CardExperience {
       if (!step) return;
       event.preventDefault();
       event.stopPropagation();
-      this.#options.onItemMove(node.dataset.item, { x: clamp(x + step[0]), y: clamp(y + step[1]) });
+      this.#options.onItemMove(node.dataset.item, this.#containItem(node, { x: x + step[0], y: y + step[1] }));
       this.#envelope.items.querySelector('[data-item="' + node.dataset.item + '"]')?.focus({ preventScroll: true });
     });
   }

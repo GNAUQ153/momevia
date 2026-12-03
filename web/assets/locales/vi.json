@@ -7088,5 +7088,10 @@
   "cardStudio.details.block.rsvp.title": "Xác nhận tham dự",
   "cardStudio.details.block.rsvp.empty": "Biểu mẫu xác nhận tham dự hiện ở đây khi thiệp gửi theo danh sách khách hoặc khách tự xác nhận tên.",
   "cardStudio.details.block.thanks.title": "Lời cảm ơn",
-  "cardStudio.details.block.thanks.empty": "Viết lời cảm ơn để khép lại thiệp mời."
+  "cardStudio.details.block.thanks.empty": "Viết lời cảm ơn để khép lại thiệp mời.",
+  "home.openMe.blankExplore": "Chọn từ bộ thiết kế có sẵn",
+  "cardStudio.rail.expand": "Mở rộng thanh công cụ",
+  "cardStudio.rail.collapse": "Thu gọn thanh công cụ",
+  "cardStudio.rail.expandShort": "Mở rộng",
+  "cardStudio.rail.collapseShort": "Thu gọn"
 }

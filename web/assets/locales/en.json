@@ -7105,5 +7105,10 @@
   "cardStudio.details.block.rsvp.title": "RSVP",
   "cardStudio.details.block.rsvp.empty": "The RSVP form appears here when the card is sent to a guest list or guests confirm their name.",
   "cardStudio.details.block.thanks.title": "Thank you",
-  "cardStudio.details.block.thanks.empty": "Write a thank-you to close the invitation."
+  "cardStudio.details.block.thanks.empty": "Write a thank-you to close the invitation.",
+  "home.openMe.blankExplore": "Pick from ready-made designs",
+  "cardStudio.rail.expand": "Expand toolbar",
+  "cardStudio.rail.collapse": "Collapse toolbar",
+  "cardStudio.rail.expandShort": "Expand",
+  "cardStudio.rail.collapseShort": "Collapse"
 }

@@ -687,3 +687,103 @@ body.is-playing-gift .recipient-section--invitation {
     animation: none;
   }
 }
+
+/* 8. Studio: thanh biểu tượng kèm bảng theo ngữ cảnh (Icon Rail with Contextual Side Panel).
+   Mặc định: icon + nhãn nhỏ xếp dọc; nút cuối thanh mở rộng thành icon + tên một hàng. */
+.cs-rail__expand {
+  display: none;
+}
+@media (width > 860px) {
+  /* Nút Gửi thiệp mỏng hơn trên máy tính; điện thoại giữ vùng chạm 44px. */
+  .cs-topbar .cs-top-button.is-primary {
+    min-height: 38px;
+    padding-inline: 16px;
+    box-shadow: 0 4px 12px rgb(89 57 208 / 20%);
+  }
+  .cs-studio__tools {
+    --cs-rail-width: 84px;
+  }
+  .cs-studio[data-rail-expanded] .cs-studio__tools {
+    --cs-rail-width: 184px;
+  }
+  .cs-rail {
+    gap: 6px;
+    padding: 10px 8px;
+  }
+  .cs-rail__item,
+  .cs-rail__expand {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 62px;
+    padding: 8px 4px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--cs-muted);
+    background: transparent;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .cs-rail__item .cs-rail__label,
+  .cs-rail__expand .cs-rail__label {
+    white-space: normal;
+  }
+  .cs-rail__item:hover,
+  .cs-rail__expand:hover {
+    color: var(--cs-ink);
+    background: #f0e9f7;
+  }
+  .cs-rail__item[aria-current="true"] {
+    border-color: transparent;
+    color: #4d2a9a;
+    background: #ece3fa;
+  }
+  .cs-rail__item[aria-current="true"]::before {
+    position: absolute;
+    inset-block: 14px;
+    inset-inline-start: -8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: #5939d0;
+    content: "";
+  }
+  .cs-rail__expand {
+    display: flex;
+    margin-top: auto;
+    border-top: 1px solid #e9e0ef;
+    border-radius: 0 0 14px 14px;
+  }
+  .cs-rail__expand svg {
+    transition: transform 180ms ease;
+  }
+  .cs-studio[data-rail-expanded] .cs-rail__expand svg {
+    transform: rotate(180deg);
+  }
+  .cs-studio[data-rail-expanded] :is(.cs-rail__item, .cs-rail__expand) {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 46px;
+    padding: 8px 12px;
+    font-size: 14px;
+    text-align: start;
+  }
+  .cs-studio[data-rail-expanded] :is(.cs-rail__item, .cs-rail__expand) .cs-rail__label {
+    white-space: nowrap;
+  }
+  .cs-studio[data-panel-collapsed] .cs-rail__expand {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-rail__expand svg {
+    transition: none;
+  }
+}

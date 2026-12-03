@@ -17,7 +17,7 @@ export function cardTypeOptions() {
       <div class="design-set__art" data-design-set-art="${e(sample.id)}" aria-hidden="true"></div>
       <h3>${text(`cardStudio.template.${sample.id}.name`)}</h3>
       <div class="card-type-actions">
-        <a class="btn btn--dark" href="${designSetUrl(sample.id)}" data-link>${text('designSets.use')}</a>
+        <a class="btn btn--dark" href="${designSetUrl(sample.id)}&amp;type=${mode}" data-link>${text('designSets.use')}</a>
         <a href="/design/new?type=${mode}" data-link>${text('designSets.choose.blank')}</a>
       </div>
     </article>`;

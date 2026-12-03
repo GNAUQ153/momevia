@@ -98,12 +98,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `c03821e` — Merge pull request #51 from GNAUQ153/redesign-ui (2026-12-03)
 - `a7eccfe` — Merge pull request #50 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `9186d63` — fix(ci): remove unused Card Studio import (2026-12-03)
 - `7980864` — feat(ui): refine explore navigation, floating actions and studio layout (2026-12-03)
 - `3bc5fc3` — Merge pull request #47 from GNAUQ153/redesign-ui (2026-12-03)
 - `15aa6fc` — Merge pull request #48 from GNAUQ153/feat/sticker-library (2026-12-03)
-- `77abd75` — Merge pull request #46 from GNAUQ153:review/cta-screen-flow (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

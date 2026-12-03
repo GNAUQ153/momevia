@@ -1,3 +1,4 @@
+import { letteringFonts } from '../../../shared/card-studio/fonts.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { html, paperLayers, svg } from './paint.js';
 import { renderUtility } from './utilities.js';
@@ -10,6 +11,7 @@ export const CARD_FONTS = Object.freeze({
   italic: { family: '"Fraunces", Georgia, serif', style: 'italic' },
   sans: { family: '"Be Vietnam Pro", system-ui, sans-serif', style: 'normal' },
   grotesk: { family: '"Bricolage Grotesque", "Be Vietnam Pro", sans-serif', style: 'normal' },
+  ...Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [id, { family: '"' + name + '", ' + fallback, style: 'normal' }])),
 });
 
 // Mép giấy xé tay (deckle) và viền vỏ sò: sinh tất định từ kích thước, không ngẫu nhiên giữa các lần vẽ.

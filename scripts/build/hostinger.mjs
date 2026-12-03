@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { referenceStickerAssetAliases } from '../../web/js/shared/card-studio/reference-stickers.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const output = path.join(root, 'dist/hostinger-public');
@@ -20,6 +21,10 @@ for (const name of ['assets', 'css', 'js', 'favicon.svg']) {
     recursive: true,
     filter: source => !source.split(path.sep).some(part => part.endsWith('-qa')),
   });
+}
+// Static hosting serves the same legacy sticker URLs as the Node gateway.
+for (const [oldUrl, currentUrl] of referenceStickerAssetAliases) {
+  fs.copyFileSync(path.join(output, currentUrl), path.join(output, oldUrl));
 }
 fs.copyFileSync(builtIndex, path.join(output, 'index.html'));
 for (const name of ['.htaccess', 'api-relay.php', 'request-headers.php']) {

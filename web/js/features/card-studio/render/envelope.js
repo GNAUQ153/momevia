@@ -30,6 +30,8 @@ const POCKET = Object.freeze({
   bottom: `${FOLD}V395Q600 400 594 400H6Q0 400 0 395Z`,
 });
 
+export const ENVELOPE_POCKET_PATHS = Object.freeze(Object.values(POCKET));
+
 const BODY = 'M8 0H592Q600 0 600 8V392Q600 400 592 400H8Q0 400 0 392V8Q0 0 8 0Z';
 const LINER_MARGIN = 18;
 const LINER_BLEED = 2;
@@ -337,7 +339,7 @@ export class EnvelopeView {
   }
 
   // Mở: niêm bung, nắp lật lên (kéo theo lớp lót), rồi Experience đưa vật phẩm lên.
-  async open({ reducedMotion = false } = {}) {
+  async open({ reducedMotion = false, onFlapOpening } = {}) {
     if (this.#opened) return;
     this.#opened = true;
     this.body.classList.add('is-opening');
@@ -351,6 +353,7 @@ export class EnvelopeView {
     { duration: timing(420), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished);
     await Promise.all(steps);
     if (!this.#opened) return;
+    onFlapOpening?.();
     await this.#flap.animate([{ transform: 'translateZ(3.5px) rotateX(0deg)' }, { transform: 'translateZ(-3.5px) rotateX(180deg)' }],
       { duration: timing(950), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished;
     this.body.classList.add('is-open');

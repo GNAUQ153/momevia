@@ -93,17 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thêm 131 sticker PNG cho thiệp và phong thư. Bộ ánh bạc nằm trong Y2K. Năm bộ lọc mới gồm Kawaii, Pixel art, Doodle, Đất sét pastel và Pop art.
-- Các mẫu giữ nguyên cụm mèo và sushi, cụm bạc ở mép ảnh và hai chùm móc khóa. Nét doodle có nền trong suốt cả bên trong hình.
+- Khi xuất bản, người gửi có thể đặt mật khẩu từ 4 đến 64 ký tự. Người nhận nhập mật khẩu để mở thiệp từ link hoặc mã QR. Trình duyệt ghi nhớ riêng từng thiệp trong phiên.
+- Hộp thoại xuất bản dùng nhãn ngắn cho ba quyền và đặt ô mật khẩu cùng hàng với lựa chọn bật. Khi dùng link mời, người gửi có thể mở phần so sánh quyền của từng link.
 
 **Các commit gần nhất trên `main`:**
 
+- `b909324` — Merge pull request #52 from GNAUQ153:feat/gift-password (2026-12-03)
 - `c03821e` — Merge pull request #51 from GNAUQ153/redesign-ui (2026-12-03)
 - `a7eccfe` — Merge pull request #50 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `9186d63` — fix(ci): remove unused Card Studio import (2026-12-03)
 - `7980864` — feat(ui): refine explore navigation, floating actions and studio layout (2026-12-03)
 - `3bc5fc3` — Merge pull request #47 from GNAUQ153/redesign-ui (2026-12-03)
-- `15aa6fc` — Merge pull request #48 from GNAUQ153/feat/sticker-library (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

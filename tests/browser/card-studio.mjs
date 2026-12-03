@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { chromium } from 'playwright';
 import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 import { confirmGiftAccess } from './gift-access.mjs';
+import { checkGiftPasswordBrowser } from './gift-password.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
@@ -874,6 +875,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await reply.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Hẹn gặp tại buổi tiệc!');
     await reply.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
     await reply.getByText('Đã gửi lời đáp.').waitFor();
+    await checkGiftPasswordBrowser(browser, page, recipient, base + '/design/' + designId);
     assert.deepEqual(recipientErrors, []);
     assert.deepEqual(errors, []);
     console.log('PASS Card Studio: four tool groups, design-set selection, page management, enclosures, RSVP/reply, undo/redo, shared-render preview, publish link + QR, recipient experience on mobile.');

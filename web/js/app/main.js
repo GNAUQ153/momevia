@@ -399,8 +399,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
       let query = invite ? `?invite=${encodeURIComponent(invite)}` : "";
       routeController = { dispose: () => lifetime.abort() };
       const closed = error => {
-        if (error.status !== 410 || lifetime.signal.aborted || generation !== renderGeneration) return;
-        showClosedGift(error);
+        if (lifetime.signal.aborted || generation !== renderGeneration) return;
+        if (error.status === 410) showClosedGift(error);
+        else if (error.code === 'GIFT_PASSWORD_REQUIRED') void render();
       };
       const hasInitialReceipt = search.has('r');
       const initialReceipt = search.get('r');
@@ -410,7 +411,18 @@ async function render({ transition = false, resetScroll = false } = {}) {
         return '?' + params;
       };
       if (hasInitialReceipt) query = receiptQuery(initialReceipt);
-      let { gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal });
+      const loadGift = () => api.get(giftEndpoint + query, { signal: lifetime.signal });
+      let { gift } = await loadGift().catch(async error => {
+        if (error.code !== 'GIFT_PASSWORD_REQUIRED') throw error;
+        const { openGiftPasswordGate } = await import('../features/gifts/password-gate.js');
+        return openGiftPasswordGate(main, {
+          signal: lifetime.signal,
+          unlock: async password => {
+            await api.post(`${giftEndpoint}/unlock${query}`, { password }, { signal: lifetime.signal });
+            return loadGift();
+          },
+        });
+      });
       let gateTools;
       if (gift.recipientMode === 'self') {
         gateTools = await import('../features/gifts/recipient-gate.js');

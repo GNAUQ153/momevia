@@ -290,18 +290,27 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = "gre
         return;
       }
       sendNotice.clear();
-      const access = await openGiftAccessDialog({ message, signal, dialogs, document: store.get().document });
-      if (!access || disposed) return;
+      const options = await openGiftAccessDialog({ message, signal, dialogs, document: store.get().document });
+      if (!options || disposed) return;
+      const { access, password } = options;
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
-      const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}`;
+      const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}${password ? ':locked' : ''}`;
       let intent;
       try { intent = sessionStorage.getItem(key); } catch { /* Không có sessionStorage. */ }
       intent ||= newId();
       try { sessionStorage.setItem(key, intent); } catch { /* Không có sessionStorage. */ }
       markStatus("editor.status.publishing", "saving");
-      const result = await request("/gifts/gifts/from-design", {
-        designId: design.id, expectedRevision: saved.revision, expectedDocumentHash: preflight.documentHash, idempotencyKey: intent, access,
-      });
+      let result;
+      try {
+        result = await request("/gifts/gifts/from-design", {
+          designId: design.id, expectedRevision: saved.revision, expectedDocumentHash: preflight.documentHash, idempotencyKey: intent, ...options,
+        });
+      } catch (error) {
+        if (!password || error.code !== 'IDEMPOTENCY_CONFLICT') throw error;
+        // An earlier request already committed this intent. Offer an explicit new publish.
+        try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
+        throw new Error(t('gift.password.publishConflict'));
+      }
       try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
       publishing = false;
       toast(message("editor.publish.done"));

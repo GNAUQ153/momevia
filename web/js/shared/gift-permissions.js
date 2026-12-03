@@ -12,12 +12,12 @@ export function giftLinkPermissions(access, invited) {
   };
 }
 
-export function giftLinkDescriptionKeys(access, invited) {
+export function giftLinkDescriptionKeys(access, invited, passwordProtected = false) {
   const { canOpen, canSend, canRead, replyAudience, repliesDisabled } = giftLinkPermissions(access, invited);
   if (!canOpen) return ['gift.share.rights.inviteOnly'];
   const send = repliesDisabled ? 'gift.share.rights.noSend' : canSend ? 'gift.share.rights.send' : 'gift.share.rights.inviteSend';
   const read = canRead ? 'gift.share.rights.read' : replyAudience === 'sender' ? 'gift.reply.senderAudience' : 'gift.share.rights.inviteRead';
-  return ['gift.share.rights.open', send, read];
+  return [passwordProtected ? 'gift.password.openWithPassword' : 'gift.share.rights.open', send, read];
 }
 
 export function giftLinkDescription(access, invited) {

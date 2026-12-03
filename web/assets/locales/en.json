@@ -2022,7 +2022,7 @@
   "home.featured.empty": "The library has no gift designs yet.",
   "home.featured.error": "Gift designs could not load.",
   "home.featured.loading": "Loading gift designs…",
-  "home.featured.title": "Three envelopes, endless ways to begin.",
+  "home.featured.title": "Envelopes for every occasion, endless ways to begin.",
   "home.hero.caption": "JUST FOR SOMEONE YOU LOVE",
   "home.hero.cta": "Choose a gift design",
   "home.hero.description": "Write a message and send it with one link. They can tap to open the card in their browser.",
@@ -7112,5 +7112,12 @@
   "cardStudio.rail.expandShort": "Expand",
   "cardStudio.rail.collapseShort": "Collapse",
   "shell.nav.exploreMenu.style": "By style",
-  "shell.nav.exploreMenu.styleHint": "Vintage, Y2K"
+  "shell.nav.exploreMenu.styleHint": "Vintage, Y2K",
+  "designSets.carousel.label": "Featured design sets",
+  "designSets.carousel.previous": "Previous set",
+  "designSets.carousel.next": "Next set",
+  "designSets.carousel.pause": "Pause auto-scroll",
+  "designSets.carousel.play": "Resume auto-scroll",
+  "designSets.pagination.label": "Design set pages",
+  "designSets.pagination.page": "Page {page}"
 }

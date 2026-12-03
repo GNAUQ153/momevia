@@ -2012,7 +2012,7 @@
   "home.featured.empty": "Hiện chưa có mẫu quà trong thư viện.",
   "home.featured.error": "Chưa tải được mẫu quà.",
   "home.featured.loading": "Đang tải mẫu quà…",
-  "home.featured.title": "Ba bộ phong thư, muôn cách mở đầu.",
+  "home.featured.title": "Phong thư cho mọi dịp, muôn cách mở đầu.",
   "home.hero.caption": "GỬI RIÊNG MỘT NGƯỜI THƯƠNG",
   "home.hero.cta": "Chọn mẫu quà",
   "home.hero.description": "Viết lời chúc và gửi bằng 1 đường link. Người nhận chạm để mở thiệp trên trình duyệt.",
@@ -7095,5 +7095,12 @@
   "cardStudio.rail.expandShort": "Mở rộng",
   "cardStudio.rail.collapseShort": "Thu gọn",
   "shell.nav.exploreMenu.style": "Theo phong cách",
-  "shell.nav.exploreMenu.styleHint": "Vintage, Y2K"
+  "shell.nav.exploreMenu.styleHint": "Vintage, Y2K",
+  "designSets.carousel.label": "Các bộ thiết kế nổi bật",
+  "designSets.carousel.previous": "Bộ trước",
+  "designSets.carousel.next": "Bộ tiếp theo",
+  "designSets.carousel.pause": "Tạm dừng tự trượt",
+  "designSets.carousel.play": "Tiếp tục tự trượt",
+  "designSets.pagination.label": "Phân trang bộ thiết kế",
+  "designSets.pagination.page": "Trang {page}"
 }

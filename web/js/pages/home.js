@@ -1,5 +1,5 @@
 import { attr, text } from "../core/i18n.js";
-import { cardTypeOptions, designSetsGrid } from './design-sets.js';
+import { cardTypeOptions, designSetsCarousel } from './design-sets.js';
 import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
 import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
@@ -177,7 +177,7 @@ export function createHomeViews({ state, buttonLink }) {
       <section class="mkt-section mkt-featured" aria-labelledby="mkt-featured-title" data-mkt-reveal><div class="container wrap">
         <div class="mkt-featured__heading"><h2 id="mkt-featured-title">${text("home.featured.title")}</h2>
         ${buttonLink("/explore", text("home.featured.all"), "mkt-secondary")}</div>
-        <div id="home-featured-gifts">${designSetsGrid()}</div>
+        <div id="home-featured-gifts">${designSetsCarousel()}</div>
       </div></section>
       ${renderHorizonYear()}
       ${journey()}

@@ -33,7 +33,7 @@ import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTypePage, explorePage, mountDesignCarousel, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
@@ -243,6 +243,7 @@ function mountHome() {
   void mountHeroCard(main.querySelector('[data-hero-card]'), signal);
   // Khối nổi bật: các bộ thiết kế của Card Studio (kho mẫu Canvas đã gỡ), vẽ bằng cùng bộ render với Studio.
   void mountDesignSets(main.querySelector('#home-featured-gifts'), signal);
+  mountDesignCarousel(main.querySelector('#home-featured-gifts'), signal);
   construction.refresh({ catalogReady: true });
   loadIdentity().then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();

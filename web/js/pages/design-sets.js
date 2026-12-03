@@ -1,5 +1,5 @@
 import { escapeHtml as e } from '../core/api.js';
-import { message, setText, text } from '../core/i18n.js';
+import { attr, message, setAttr, setText, text } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 
@@ -35,8 +35,12 @@ export function cardTypePage() {
   </section>`;
 }
 
-export function designSetsGrid() {
-  return `<div class="design-sets">${CARD_TEMPLATES.map(template => `
+// Số bộ tối đa trên băng chuyền trang chủ và số bộ mỗi trang ở Khám phá (3 cột × 3 hàng).
+export const CAROUSEL_LIMIT = 10;
+export const EXPLORE_PAGE_SIZE = 9;
+
+export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-sets') {
+  return `<div class="${className}">${templates.map(template => `
     <article class="design-set" data-mode="${e(template.mode)}" data-themes="${e(template.themes.join(' '))}">
       <div class="design-set__art" data-design-set-art="${e(template.id)}" aria-hidden="true"></div>
       <div class="design-set__body">
@@ -95,6 +99,7 @@ export function explorePage() {
       <div class="design-sets-results">
         <p class="design-sets-results__count" role="status" data-design-sets-count>${text('designSets.results', { count: CARD_TEMPLATES.length })}</p>
         ${designSetsGrid()}
+        <nav class="pagination design-pagination" data-design-pagination ${attr('aria-label', 'designSets.pagination.label')} hidden></nav>
         <div class="design-sets-results__empty" data-design-sets-empty hidden>
           <p>${text('designSets.empty')}</p>
           <button type="button" class="btn btn--outline" data-design-filters-clear>${text('catalog.filters.clear')}</button>
@@ -115,19 +120,47 @@ export function mountDesignSetFilters(root, signal) {
   const count = root.querySelector('[data-design-sets-count]');
   const empty = root.querySelector('[data-design-sets-empty]');
   const reset = form.querySelector('[data-design-filters-reset]');
+  const pagination = root.querySelector('[data-design-pagination]');
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',').filter(theme => THEMES.includes(theme));
   for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
+  let page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
+
+  // Phân trang 3 × 3: chỉ hiện các bộ khớp bộ lọc thuộc trang hiện tại.
+  function renderPagination(total) {
+    const pages = Math.ceil(total / EXPLORE_PAGE_SIZE);
+    pagination.hidden = pages <= 1;
+    if (pages <= 1) return pagination.replaceChildren();
+    const button = (label, target, { current = false, disabled = false, arrow = '' } = {}) => {
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = arrow ? 'pagination__arrow' : 'pagination__number' + (current ? ' is-current' : '');
+      node.disabled = disabled;
+      node.dataset.page = String(target);
+      if (current) node.setAttribute('aria-current', 'page');
+      if (arrow) node.innerHTML = arrow === 'prev' ? `${icon('arrow-left', 15)} ${text('catalog.pagination.prev')}` : `${text('catalog.pagination.next')} ${icon('arrow', 15)}`;
+      else {
+        node.textContent = String(target);
+        setAttr(node, 'aria-label', message('designSets.pagination.page', { page: target }));
+      }
+      return node;
+    };
+    const numbers = document.createElement('div');
+    numbers.className = 'pagination__pages';
+    numbers.append(...Array.from({ length: pages }, (_, index) => button(String(index + 1), index + 1, { current: index + 1 === page })));
+    pagination.replaceChildren(button('', page - 1, { disabled: page === 1, arrow: 'prev' }), numbers,
+      button('', page + 1, { disabled: page === pages, arrow: 'next' }));
+  }
 
   function apply({ writeUrl = true } = {}) {
     const themes = [...form.querySelectorAll('input[name="theme"]:checked')].map(box => box.value);
-    let shown = 0;
-    for (const card of cards) {
-      const cardThemes = card.dataset.themes.split(' ');
-      const visible = !themes.length || themes.some(theme => cardThemes.includes(theme));
-      card.hidden = !visible;
-      if (visible) shown++;
-    }
+    const matching = cards.filter(card => !themes.length || themes.some(theme => card.dataset.themes.split(' ').includes(theme)));
+    const shown = matching.length;
+    page = Math.min(page, Math.max(1, Math.ceil(shown / EXPLORE_PAGE_SIZE)));
+    const start = (page - 1) * EXPLORE_PAGE_SIZE;
+    const onPage = new Set(matching.slice(start, start + EXPLORE_PAGE_SIZE));
+    for (const card of cards) card.hidden = !onPage.has(card);
+    renderPagination(shown);
     setText(count, message('designSets.results', { count: shown }));
     empty.hidden = shown > 0;
     reset.hidden = !themes.length;
@@ -137,19 +170,93 @@ export function mountDesignSetFilters(root, signal) {
     next.delete('type');
     if (themes.length) next.set('style', themes.join(','));
     else next.delete('style');
+    if (page > 1) next.set('page', String(page));
+    else next.delete('page');
     const query = next.toString();
     history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}`);
   }
 
-  form.addEventListener('change', () => apply(), { signal });
+  form.addEventListener('change', () => { page = 1; apply(); }, { signal });
+  pagination.addEventListener('click', event => {
+    const target = event.target.closest('button[data-page]');
+    if (!target || target.disabled) return;
+    page = Number(target.dataset.page);
+    apply();
+    root.querySelector('.design-sets-results')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    pagination.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+  }, { signal });
   // Sự kiện reset phát ra trước khi các ô trở về mặc định. Microtask có thể chạy ngay sau listener
   // (khi người dùng bấm nút), nên chờ hẳn một nhịp của event loop rồi mới áp dụng.
-  form.addEventListener('reset', () => setTimeout(() => { if (!signal?.aborted) apply(); }), { signal });
+  form.addEventListener('reset', () => setTimeout(() => { if (!signal?.aborted) { page = 1; apply(); } }), { signal });
   root.querySelector('[data-design-filters-clear]')?.addEventListener('click', () => {
     form.reset();
     form.querySelector('input[name="theme"]')?.focus();
   }, { signal });
   apply({ writeUrl: false });
+}
+
+/** Băng chuyền trang chủ: một hàng tối đa CAROUSEL_LIMIT bộ, tự trượt phải → trái, có nút ‹ ›. */
+export function designSetsCarousel() {
+  return `<div class="design-carousel" data-design-carousel>
+    <div class="design-carousel__viewport" data-carousel-viewport tabindex="0" role="region" ${attr('aria-label', 'designSets.carousel.label')}>
+      ${designSetsGrid(CARD_TEMPLATES.slice(0, CAROUSEL_LIMIT), 'design-sets design-sets--carousel')}
+    </div>
+    <div class="design-carousel__controls">
+      <button type="button" class="design-carousel__button" data-carousel-step="-1" ${attr('aria-label', 'designSets.carousel.previous')}>${icon('chevron', 20)}</button>
+      <button type="button" class="design-carousel__button" data-carousel-toggle aria-pressed="false" ${attr('aria-label', 'designSets.carousel.pause')}>${icon('pause', 18)}</button>
+      <button type="button" class="design-carousel__button" data-carousel-step="1" ${attr('aria-label', 'designSets.carousel.next')}>${icon('chevron', 20)}</button>
+    </div>
+  </div>`;
+}
+
+/**
+ * Tự trượt mỗi 4 giây (đến cuối thì về đầu). Dừng khi rê chuột/focus vào băng chuyền, khi tab ẩn,
+ * khi người dùng bấm tạm dừng hoặc hệ thống bật giảm chuyển động.
+ */
+export function mountDesignCarousel(root, signal) {
+  const carousel = root?.querySelector('[data-design-carousel]');
+  if (!carousel) return;
+  const viewport = carousel.querySelector('[data-carousel-viewport]');
+  const toggle = carousel.querySelector('[data-carousel-toggle]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = false;
+  let hovering = false;
+  let timer = null;
+  const step = () => viewport.querySelector('.design-set')?.getBoundingClientRect().width + 20 || viewport.clientWidth;
+  const behavior = () => (reduced.matches ? 'auto' : 'smooth');
+  function move(direction) {
+    const max = viewport.scrollWidth - viewport.clientWidth;
+    if (max <= 1) return;
+    if (direction > 0 && viewport.scrollLeft >= max - 4) viewport.scrollTo({ left: 0, behavior: behavior() });
+    else if (direction < 0 && viewport.scrollLeft <= 4) viewport.scrollTo({ left: max, behavior: behavior() });
+    else viewport.scrollBy({ left: direction * step(), behavior: behavior() });
+  }
+  function schedule() {
+    clearInterval(timer);
+    timer = null;
+    const still = paused || hovering || reduced.matches || document.hidden || carousel.contains(document.activeElement);
+    carousel.toggleAttribute('data-still', still);
+    if (!still) timer = setInterval(() => move(1), 4000);
+  }
+  carousel.addEventListener('click', event => {
+    const button = event.target.closest('[data-carousel-step]');
+    if (button) move(Number(button.dataset.carouselStep));
+    if (event.target.closest('[data-carousel-toggle]')) {
+      paused = !paused;
+      toggle.setAttribute('aria-pressed', String(paused));
+      toggle.innerHTML = icon(paused ? 'play' : 'pause', 18);
+      setAttr(toggle, 'aria-label', message(paused ? 'designSets.carousel.play' : 'designSets.carousel.pause'));
+      schedule();
+    }
+  }, { signal });
+  carousel.addEventListener('pointerenter', () => { hovering = true; schedule(); }, { signal });
+  carousel.addEventListener('pointerleave', () => { hovering = false; schedule(); }, { signal });
+  carousel.addEventListener('focusin', schedule, { signal });
+  carousel.addEventListener('focusout', () => setTimeout(schedule), { signal });
+  document.addEventListener('visibilitychange', schedule, { signal });
+  reduced.addEventListener('change', schedule, { signal });
+  signal?.addEventListener('abort', () => clearInterval(timer), { once: true });
+  schedule();
 }
 
 /** Hero trang chủ: phong thư thật của Studio (bộ mặc định), bấm để mở với âm thanh và hiệu ứng. */

@@ -1,3 +1,8 @@
+## Unreleased — Băng chuyền mẫu ở trang chủ, phân trang Khám phá (2026-12-03)
+
+- Trang chủ hiển thị tối đa 10 bộ thiết kế trên một hàng, tự trượt từ phải sang trái mỗi 4 giây; nút ‹ › để xem lại, nút tạm dừng/tiếp tục. Băng chuyền dừng khi rê chuột, khi đang thao tác bên trong, khi tab bị ẩn hoặc khi người dùng bật giảm chuyển động.
+- Trang Khám phá hiển thị 3 mẫu mỗi hàng (2 trên máy tính bảng, 1 trên điện thoại), tối đa 9 mẫu mỗi trang, có thanh phân trang (Trước/Tiếp và số trang). Trang hiện tại ghi vào URL (`?page=`); đổi bộ lọc thì quay về trang 1. Thanh phân trang chỉ hiện khi có hơn 9 mẫu.
+
 ## Unreleased — Khám phá mẫu không lọc theo loại thiệp (2026-12-03)
 
 - Bỏ nhóm lọc "Loại thiệp" (Thiệp chúc / Thiệp mời) ở trang Khám phá và hai mục tương ứng trong menu "Khám phá mẫu": loại thiệp được chọn khi tạo thiết kế, bộ nào cũng dùng được cho cả hai. Liên kết cũ `?type=` được bỏ qua.

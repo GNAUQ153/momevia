@@ -1,3 +1,8 @@
+## Unreleased — Sáu bộ sticker mới trong Card Studio (2026-12-03)
+
+- Thêm 131 sticker PNG cho thiệp và phong thư. Bộ ánh bạc nằm trong Y2K. Năm bộ lọc mới gồm Kawaii, Pixel art, Doodle, Đất sét pastel và Pop art.
+- Các mẫu giữ nguyên cụm mèo và sushi, cụm bạc ở mép ảnh và hai chùm móc khóa. Nét doodle có nền trong suốt cả bên trong hình.
+
 ## Unreleased — Sticker Giáng sinh trong Card Studio (2026-12-03)
 
 - Thêm 44 sticker vào cả hai bộ lọc Giáng sinh và Vintage. Chồng thư Bắc Cực, xe chở thông, chuông đôi buộc nơ và các cụm trang trí giữ nguyên bố cục trong ảnh gốc.

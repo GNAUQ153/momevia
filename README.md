@@ -93,19 +93,17 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- "Tạo thiệp ngay", "Tạo thiết kế mới" và "Dùng bộ này" mở popup **Bạn muốn trao gửi điều gì?** (Thiệp mời / Lời chúc) thay vì chuyển trang. Từ "Dùng bộ này", popup ghi tên bộ đã chọn; chọn xong vào thẳng Studio với đúng loại và bộ. Trang chọn loại vẫn dùng khi mở trực tiếp `/design/new`.
-- Mẫu xem trước trong hộp chọn ở trang chủ gắn sẵn loại thiệp (`&type=`).
-- Studio dùng thanh biểu tượng kèm bảng theo ngữ cảnh: mặc định icon + nhãn ngắn, mục đang chọn có nền và vạch màu; nút **Mở rộng/Thu gọn** ở cuối thanh chuyển sang icon + tên một hàng và được trình duyệt ghi nhớ.
-- Nút **Gửi thiệp** thấp hơn trên máy tính (38px); điện thoại giữ vùng chạm 44px.
+- Trang chủ hiển thị tối đa 10 bộ thiết kế trên một hàng, tự trượt từ phải sang trái mỗi 4 giây; nút ‹ › để xem lại, nút tạm dừng/tiếp tục. Băng chuyền dừng khi rê chuột, khi đang thao tác bên trong, khi tab bị ẩn hoặc khi người dùng bật giảm chuyển động.
+- Trang Khám phá hiển thị 3 mẫu mỗi hàng (2 trên máy tính bảng, 1 trên điện thoại), tối đa 9 mẫu mỗi trang, có thanh phân trang (Trước/Tiếp và số trang). Trang hiện tại ghi vào URL (`?page=`); đổi bộ lọc thì quay về trang 1. Thanh phân trang chỉ hiện khi có hơn 9 mẫu.
 
 **Các commit gần nhất trên `main`:**
 
+- `2926305` — feat(home): băng chuyền mẫu tự trượt, phân trang trang Khám phá (2026-12-03)
+- `18cf176` — feat(explore): bỏ lọc theo loại thiệp, chia mẫu theo dịp và phong cách (2026-12-03)
 - `5e08c21` — feat(studio): popup chọn loại thiệp, thanh biểu tượng mở rộng, giữ vật phẩm trong phong thư (2026-12-03)
 - `04d0c6f` — Merge pull request #56 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `33d9285` — Merge pull request #54 from GNAUQ153:fix/studio-space-text (2026-12-03)
 - `7311bd6` — feat(studio): tách Thiệp chúc và Thiệp mời, thêm nội dung chi tiết sự kiện (2026-12-03)
-- `dafbd23` — fix(studio-space): ghép Thùng rác vào danh sách Mục của bạn (2026-12-03)
-- `5e2c51c` — Merge pull request #53 from GNAUQ153:feat/sticker-library (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

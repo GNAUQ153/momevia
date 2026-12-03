@@ -1,0 +1,5 @@
+# Railway chỉ chạy API (Hostinger phục vụ giao diện tĩnh): bỏ tệp lớn mà server không đọc để gói tải lên dưới giới hạn.
+# Server chỉ cần web/assets/music/v2/catalog.json, không cần tệp mp3.
+web/assets/music/**/*.mp3
+# Tệp HTML tham khảo thiết kế, không dùng khi chạy.
+reference/

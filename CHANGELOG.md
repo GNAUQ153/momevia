@@ -1,3 +1,12 @@
+## Unreleased — Thiệp mời theo hành trình: bìa, mục lục và trang con (đợt 1) (2026-12-03)
+
+- Studio của thiệp mời có thanh các bước theo đúng thứ tự khách xem: **Bìa → Phong thư → Thiệp → Mục lục → Thông tin · Câu chuyện · Phản hồi** (hoặc **Nội dung** khi chọn cuộn dọc). Chọn bước nào thì canvas hiện đúng màn hình đó và bảng bên trái hiện ô soạn của bước đó; bấm khung trên canvas cũng chuyển bước.
+- **Bìa**: dòng mở đầu, tiêu đề, dòng ngày phía trên phong thư đang đóng và nút **Mở phong thư**. Để trống thì dùng tên và ngày của sự kiện.
+- Người gửi chọn **cách trình bày sau khi mở thư**: *Mục lục + trang con* (khung trang trí nối chuỗi ngọc, mỗi khung mở một trang có nút quay lại) hoặc *Cuộn dọc*. Thiệp mời mới mặc định dùng mục lục; thiệp đã có giữ cuộn dọc. Tiêu đề và dòng gợi ý trên từng khung soạn được.
+- Khối mới: **Gia đình hai bên** (nhà trai/nhà gái, nơi ở, lời báo tin, tên hai người, chữ lồng) và **Lịch ngày vui** (lịch tháng, ngày sự kiện đánh dấu hình tim, thêm vào Google Calendar hoặc tải .ics). Lịch ngày vui có sẵn trong thiệp mời mới.
+- **Lời ký tên cuối thiệp** (ví dụ "Thương mến, Daisy & Ben") hiện cuối mục lục hoặc cuối vùng cuộn.
+- Mô hình dữ liệu dùng chung thay đổi (`details.layout`, `details.cover`, `details.sections`, `details.signature`, khối `family` và `calendar`): **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
+
 ## Unreleased — Băng chuyền xoay vòng và một popup tạo thiệp chung (2026-12-03)
 
 - Băng chuyền trang chủ xoay vòng liên tục: bộ vừa trượt khỏi khung nối vào cuối hàng, không tua ngược về đầu. Bỏ nút tạm dừng; nút ‹ › nằm ở hai đầu hàng (mép thiệp đầu và thiệp cuối). Có thể vuốt ngang trên điện thoại hoặc dùng phím mũi tên khi băng chuyền đang được chọn. Băng chuyền vẫn dừng tự trượt khi rê chuột hoặc đang thao tác bên trong.

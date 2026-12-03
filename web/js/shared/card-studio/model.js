@@ -76,17 +76,22 @@ const OBJECT_KEYS = Object.freeze({
  * Nội dung chi tiết của thiệp mời: các khối hiển thị trong vùng cuộn dọc bên dưới phong thư.
  * Khác hẳn vật phẩm tương tác (nằm trong phong thư). Thiệp chúc không có vùng này.
  */
-export const DETAIL_BLOCKS = Object.freeze(['invitation', 'eventInfo', 'photos', 'video', 'saveDate', 'countdown', 'schedule',
-  'location', 'map', 'dressCode', 'rules', 'story', 'rsvp', 'thanks']);
+export const DETAIL_BLOCKS = Object.freeze(['invitation', 'family', 'eventInfo', 'photos', 'video', 'saveDate', 'calendar', 'countdown',
+  'schedule', 'location', 'map', 'dressCode', 'rules', 'story', 'rsvp', 'thanks']);
 export const DETAIL_LIMITS = Object.freeze({ blocks: 16, title: 120, text: 1200, story: 2000, photos: 6, entries: 12,
-  entryTime: 20, entryText: 200, colors: 6, query: 300 });
+  entryTime: 20, entryText: 200, colors: 6, query: 300, sides: 2, sideLabel: 40, sideNames: 240, sidePlace: 120,
+  partners: 2, partner: 60, monogram: 4, cover: 120, sectionTitle: 60, sectionText: 120, signature: 200 });
 // Trường của từng loại khối; Studio dựng ô nhập theo đúng bảng này.
 export const DETAIL_FIELDS = Object.freeze({
   invitation: ['title', 'text'],
+  // Gia đình hai bên (nhà trai/nhà gái…), lời báo tin, tên hai người và chữ lồng.
+  family: ['title', 'sides', 'text', 'partners', 'monogram'],
   eventInfo: ['title'],
   photos: ['title', 'assetIds'],
   video: ['title', 'assetId'],
   saveDate: ['title'],
+  // Lịch tháng của ngày sự kiện, đánh dấu ngày bằng hình tim.
+  calendar: ['title'],
   countdown: ['title'],
   schedule: ['title', 'entries'],
   location: ['title', 'text'],
@@ -98,8 +103,17 @@ export const DETAIL_FIELDS = Object.freeze({
   thanks: ['title', 'text'],
 });
 export const DETAIL_MAP_DISPLAY = Object.freeze(['link', 'embed']);
+// Cách trình bày sau khi mở thư: cuộn dọc mọi khối, hoặc trang mục lục dẫn tới từng trang con.
+export const DETAIL_LAYOUTS = Object.freeze(['scroll', 'hub']);
+// Trang con của bố cục mục lục; mỗi loại khối thuộc đúng một trang.
+export const DETAIL_SECTIONS = Object.freeze({
+  info: Object.freeze(['invitation', 'family', 'eventInfo', 'saveDate', 'calendar', 'countdown', 'schedule', 'location', 'map', 'dressCode', 'rules']),
+  story: Object.freeze(['story', 'photos', 'video']),
+  rsvp: Object.freeze(['rsvp', 'thanks']),
+});
+export const detailSection = type => Object.keys(DETAIL_SECTIONS).find(section => DETAIL_SECTIONS[section].includes(type)) ?? 'info';
 // Bố cục gợi ý khi tạo thiệp mời mới.
-export const DEFAULT_DETAIL_BLOCKS = Object.freeze(['invitation', 'eventInfo', 'countdown', 'schedule', 'location', 'map', 'rsvp', 'thanks']);
+export const DEFAULT_DETAIL_BLOCKS = Object.freeze(['invitation', 'eventInfo', 'countdown', 'schedule', 'calendar', 'location', 'map', 'rsvp', 'thanks']);
 
 const EVENT_LIMITS = Object.freeze({ title: CARD_LIMITS.eventText, date: 10, time: 5, place: CARD_LIMITS.eventText,
   mapQuery: CARD_LIMITS.eventText, dressCode: CARD_LIMITS.eventText, schedule: CARD_LIMITS.eventLong, notes: CARD_LIMITS.eventLong });
@@ -253,7 +267,22 @@ function validateElements(list, path, max, context, ids = new Set()) {
 }
 
 function validateDetails(details, path, { assetIds, videoIds }) {
-  object(details, path, ['blocks']);
+  object(details, path, ['blocks', 'layout', 'cover', 'sections', 'signature'], ['blocks']);
+  optional(details, 'layout', value => choice(value, path + '.layout', DETAIL_LAYOUTS));
+  optional(details, 'signature', value => text(value, path + '.signature', DETAIL_LIMITS.signature));
+  optional(details, 'cover', cover => {
+    object(cover, path + '.cover', ['kicker', 'title', 'date'], []);
+    for (const key of ['kicker', 'title', 'date']) optional(cover, key, value => text(value, `${path}.cover.${key}`, DETAIL_LIMITS.cover));
+  });
+  optional(details, 'sections', sections => {
+    object(sections, path + '.sections', Object.keys(DETAIL_SECTIONS), []);
+    for (const [key, section] of Object.entries(sections)) {
+      const where = `${path}.sections.${key}`;
+      object(section, where, ['title', 'text'], []);
+      optional(section, 'title', value => text(value, where + '.title', DETAIL_LIMITS.sectionTitle));
+      optional(section, 'text', value => text(value, where + '.text', DETAIL_LIMITS.sectionText));
+    }
+  });
   const blocks = details.blocks;
   if (!Array.isArray(blocks) || blocks.length > DETAIL_LIMITS.blocks) fail(path + '.blocks', `tối đa ${DETAIL_LIMITS.blocks} khối.`);
   const ids = new Set();
@@ -284,6 +313,21 @@ function validateDetails(details, path, { assetIds, videoIds }) {
       if (!Array.isArray(list) || list.length > DETAIL_LIMITS.colors) fail(at + '.colors', `tối đa ${DETAIL_LIMITS.colors} màu.`);
       list.forEach((value, position) => color(value, `${at}.colors.${position}`));
     });
+    optional(block, 'sides', list => {
+      if (!Array.isArray(list) || list.length > DETAIL_LIMITS.sides) fail(at + '.sides', `tối đa ${DETAIL_LIMITS.sides} bên.`);
+      list.forEach((side, position) => {
+        const where = `${at}.sides.${position}`;
+        object(side, where, ['label', 'names', 'place']);
+        text(side.label, where + '.label', DETAIL_LIMITS.sideLabel);
+        text(side.names, where + '.names', DETAIL_LIMITS.sideNames);
+        text(side.place, where + '.place', DETAIL_LIMITS.sidePlace);
+      });
+    });
+    optional(block, 'partners', list => {
+      if (!Array.isArray(list) || list.length > DETAIL_LIMITS.partners) fail(at + '.partners', `tối đa ${DETAIL_LIMITS.partners} tên.`);
+      list.forEach((name, position) => text(name, `${at}.partners.${position}`, DETAIL_LIMITS.partner));
+    });
+    optional(block, 'monogram', value => text(value, at + '.monogram', DETAIL_LIMITS.monogram));
     optional(block, 'entries', list => {
       if (!Array.isArray(list) || list.length > DETAIL_LIMITS.entries) fail(at + '.entries', `tối đa ${DETAIL_LIMITS.entries} mốc.`);
       list.forEach((entry, position) => {
@@ -459,13 +503,14 @@ export function cardStudioAssetIds(design) {
 /** Khối nội dung chi tiết mới với các trường rỗng theo DETAIL_FIELDS. */
 export function createDetailBlock(type, newId = () => elementId()) {
   if (!DETAIL_BLOCKS.includes(type)) throw new RangeError(`Không có khối ${type}.`);
-  const empty = { assetIds: [], entries: [], colors: [], display: 'link', assetId: null };
+  const side = () => ({ label: '', names: '', place: '' });
+  const empty = { assetIds: [], entries: [], colors: [], display: 'link', assetId: null, sides: [side(), side()], partners: ['', ''] };
   return Object.fromEntries([['id', newId()], ['type', type],
     ...DETAIL_FIELDS[type].map(field => [field, structuredClone(empty[field] ?? '')])]);
 }
 
 export function createDetails(newId = () => elementId()) {
-  return { blocks: DEFAULT_DETAIL_BLOCKS.map(type => createDetailBlock(type, newId)) };
+  return { layout: 'hub', blocks: DEFAULT_DETAIL_BLOCKS.map(type => createDetailBlock(type, newId)) };
 }
 
 /** Các khối đang hiện của thiệp mời; thiệp chúc luôn trả về danh sách rỗng. */

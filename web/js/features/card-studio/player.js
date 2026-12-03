@@ -21,6 +21,7 @@ export function cardInitials(document) {
 
 export const playerLabels = () => ({
   open: t('cardStudio.player.open'),
+  coverOpen: t('cardStudio.cover.open'),
   back: t('cardStudio.player.back'),
   ambience: t('cardStudio.effects.motion'),
   card: t('cardStudio.item.card'),

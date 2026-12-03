@@ -1,5 +1,6 @@
 import { t } from '../../../core/i18n.js';
-import { DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS } from '../../../shared/card-studio/index.js';
+import { DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_SECTIONS, detailSection } from '../../../shared/card-studio/index.js';
+import { detailSectionIds, detailsLayout } from '../render/details.js';
 import { html } from '../render/paint.js';
 import { ControlSet, button, choices, field, section, swatches, textInput } from './controls.js';
 import { icon } from './icons.js';
@@ -54,16 +55,43 @@ function blockEditor(api, set, block) {
       read: design => read('display')(design) ?? 'link', write: write('display', false) })));
     if (key === 'colors') controls.push(colorList(api, set, block));
     if (key === 'entries') controls.push(scheduleEditor(api, set, block));
+    if (key === 'sides') controls.push(familySides(api, set, block));
+    if (key === 'partners') controls.push(partnerNames(api, set, block));
+    if (key === 'monogram') controls.push(set.add(textInput({ label: t('cardStudio.details.field.monogram'), max: DETAIL_LIMITS.monogram,
+      placeholder: 'B&D', read: read('monogram'), write: write('monogram') })));
     if (key === 'assetIds') controls.push(photoList(api, set, block));
     if (key === 'assetId') controls.push(singleMedia(api, set, block));
   }
-  if (['eventInfo', 'saveDate', 'countdown', 'location', 'map'].includes(block.type)) {
+  if (['eventInfo', 'saveDate', 'calendar', 'countdown', 'location', 'map'].includes(block.type)) {
     const edit = html('button', 'cs-link-button', t('cardStudio.details.editEvent'));
     edit.type = 'button';
     edit.addEventListener('click', () => api.showTab('event'));
     controls.push(html('p', 'cs-panel__note', t('cardStudio.details.usesEvent'), ' ', edit));
   }
   return html('div', 'cs-detail-editor', ...controls);
+}
+
+// Hai bên gia đình: nhãn (Nhà trai/Nhà gái), tên người đại diện (mỗi dòng một người), nơi ở.
+function familySides(api, set, block) {
+  const current = () => api.detailBlocks().find(item => item.id === block.id)?.sides ?? [];
+  const sideField = (index, key, max, label, multiline = false, placeholder = '') => set.add(textInput({ label, max, multiline, placeholder,
+    read: design => design.details?.blocks.find(item => item.id === block.id)?.sides?.[index]?.[key] ?? '',
+    write: value => api.patchDetailBlock(block.id, {
+      sides: [0, 1].map(position => ({ label: '', names: '', place: '', ...current()[position], ...(position === index ? { [key]: value } : {}) })),
+    }, { merge: `details.${block.id}.sides.${index}.${key}` }) }));
+  return html('div', 'cs-detail-family', ...[0, 1].map(index => field(t('cardStudio.details.field.side', { number: index + 1 }), html('div', 'cs-detail-family__side',
+    sideField(index, 'label', DETAIL_LIMITS.sideLabel, t('cardStudio.details.field.sideLabel'), false, t(`cardStudio.details.field.sideLabelHint${index + 1}`)),
+    sideField(index, 'names', DETAIL_LIMITS.sideNames, t('cardStudio.details.field.sideNames'), true),
+    sideField(index, 'place', DETAIL_LIMITS.sidePlace, t('cardStudio.details.field.sidePlace'))))));
+}
+
+function partnerNames(api, set, block) {
+  const current = () => api.detailBlocks().find(item => item.id === block.id)?.partners ?? [];
+  return field(t('cardStudio.details.field.partners'), html('div', 'cs-detail-family__partners', ...[0, 1].map(index => set.add(textInput({
+    label: t('cardStudio.details.field.partner', { number: index + 1 }), max: DETAIL_LIMITS.partner,
+    read: design => design.details?.blocks.find(item => item.id === block.id)?.partners?.[index] ?? '',
+    write: value => api.patchDetailBlock(block.id, { partners: [0, 1].map(position => (position === index ? value : current()[position] ?? '')) },
+      { merge: `details.${block.id}.partners.${index}` }) })))));
 }
 
 function colorList(api, set, block) {
@@ -201,31 +229,97 @@ function blockRow(api, set, block, index, total) {
   return row;
 }
 
-export function detailsPanel(api, set) {
-  const design = api.design();
-  if (design.mode !== 'invitation') return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.greetingOnly')))];
-  if (!design.details) return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.lead')),
-    button(t('cardStudio.details.seed'), () => api.seedDetails(), { icon: icon('plus', 16), className: 'is-primary' }))];
+// Cách trình bày: cuộn dọc hoặc mục lục + trang con.
+function layoutChoice(api, set) {
+  return set.add(choices({ label: t('cardStudio.details.layout.label'),
+    options: [['hub', t('cardStudio.details.layout.hub')], ['scroll', t('cardStudio.details.layout.scroll')]],
+    read: design => detailsLayout(design), write: value => {
+      api.updateDetails(details => { details.layout = value; });
+      api.showDetailsPage('hub');
+    } }));
+}
+
+function signatureInput(api, set) {
+  return set.add(textInput({ label: t('cardStudio.details.signature'), max: DETAIL_LIMITS.signature,
+    placeholder: t('cardStudio.details.signatureHint'), read: design => design.details?.signature ?? '',
+    write: value => api.updateDetails(details => { details.signature = value; }, { merge: 'details.signature' }) }));
+}
+
+// Tiêu đề và dòng gợi ý trên từng khung của trang mục lục.
+function sectionCopy(api, set) {
+  return detailSectionIds().map(id => {
+    const write = key => value => api.updateDetails(details => {
+      details.sections ??= {};
+      details.sections[id] = { ...details.sections[id], [key]: value };
+    }, { merge: `details.sections.${id}.${key}` });
+    const open = button(t('cardStudio.details.hub.edit'), () => api.showDetailsPage(id), { icon: icon('details', 16) });
+    return section(t(`cardStudio.step.${id}`),
+      set.add(textInput({ label: t('cardStudio.details.hub.title'), max: DETAIL_LIMITS.sectionTitle,
+        placeholder: t(`cardStudio.details.section.${id}.title`), read: design => design.details?.sections?.[id]?.title ?? '', write: write('title') })),
+      set.add(textInput({ label: t('cardStudio.details.hub.text'), max: DETAIL_LIMITS.sectionText,
+        placeholder: t(`cardStudio.details.section.${id}.text`), read: design => design.details?.sections?.[id]?.text ?? '', write: write('text') })),
+      open);
+  });
+}
+
+// Danh sách khối (chỉ các khối thuộc trang con đang soạn khi dùng bố cục mục lục) và ô thêm khối.
+function blockList(api, set, page) {
+  const inPage = block => !page || detailSection(block.type) === page;
   const list = html('ol', 'cs-detail-list');
   let rows = new ControlSet();
   let signature;
   set.add({ node: list, update(next) {
-    const blocks = next.details?.blocks ?? [];
+    const all = next.details?.blocks ?? [];
+    const blocks = all.filter(inPage);
     const shape = JSON.stringify([api.state.detailBlock, blocks.map(block => [block.id, block.type, Boolean(block.hidden)])]);
     if (shape !== signature) {
       signature = shape;
       rows = new ControlSet();
-      list.replaceChildren(...blocks.map((block, index) => blockRow(api, rows, block, index, blocks.length)));
+      list.replaceChildren(...(blocks.length ? blocks.map((block, index) => blockRow(api, rows, block, index, blocks.length))
+        : [html('li', 'cs-panel__note', t('cardStudio.details.section.empty'))]));
     }
     rows.update(next);
   } });
-  const type = html('select', 'cs-select', ...DETAIL_BLOCKS.map(value => {
+  const types = page ? DETAIL_SECTIONS[page] : DETAIL_BLOCKS;
+  const type = html('select', 'cs-select', ...types.map(value => {
     const node = html('option', '', blockName(value));
     node.value = value;
     return node;
   }));
   type.setAttribute('aria-label', t('cardStudio.details.addType'));
   const add = button(t('cardStudio.details.add'), () => api.addDetailBlock(type.value), { icon: icon('plus', 16), className: 'is-primary' });
-  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.lead')), list),
-    section(t('cardStudio.details.addTitle'), field(t('cardStudio.details.addType'), type), add)];
+  return [list, section(t('cardStudio.details.addTitle'), field(t('cardStudio.details.addType'), type), add)];
+}
+
+export function detailsPanel(api, set) {
+  const design = api.design();
+  if (design.mode !== 'invitation') return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.greetingOnly')))];
+  if (!design.details) return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.lead')),
+    button(t('cardStudio.details.seed'), () => api.seedDetails(), { icon: icon('plus', 16), className: 'is-primary' }))];
+  if (detailsLayout(design) === 'scroll') {
+    const [list, add] = blockList(api, set, null);
+    return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.lead')), layoutChoice(api, set), list), add,
+      section(null, signatureInput(api, set))];
+  }
+  const page = api.detailsPage();
+  if (page === 'hub' || !DETAIL_SECTIONS[page]) {
+    return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.hub.lead')), layoutChoice(api, set)),
+      ...sectionCopy(api, set), section(null, signatureInput(api, set))];
+  }
+  const [list, add] = blockList(api, set, page);
+  const back = button(t('cardStudio.details.hub.back'), () => api.showDetailsPage('hub'), { icon: icon('back', 16) });
+  return [section(t(`cardStudio.step.${page}`), html('p', 'cs-panel__lead', t(`cardStudio.details.section.${page}.lead`)), back, list), add];
+}
+
+// Bìa thiệp mời: chữ phía trên phong thư khi còn đóng.
+export function coverPanel(api, set) {
+  const design = api.design();
+  if (design.mode !== 'invitation') return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.greetingOnly')))];
+  const input = (key, placeholder) => set.add(textInput({ label: t(`cardStudio.cover.field.${key}`), max: DETAIL_LIMITS.cover, placeholder,
+    read: next => next.details?.cover?.[key] ?? '',
+    write: value => api.updateDetails(details => { details.cover = { ...details.cover, [key]: value }; }, { merge: `details.cover.${key}` }) }));
+  const envelope = button(t('cardStudio.cover.envelope'), () => api.showTab('envelope'), { icon: icon('envelope', 16) });
+  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.cover.lead')),
+    input('kicker', t('cardStudio.cover.kicker')), input('title', t('cardStudio.cover.titleHint')), input('date', t('cardStudio.cover.dateHint')),
+    html('p', 'cs-panel__note', t('cardStudio.cover.note')), envelope)];
 }

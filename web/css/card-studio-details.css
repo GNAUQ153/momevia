@@ -896,3 +896,467 @@ body.is-playing-gift .recipient-section--invitation {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 11. Bìa thiệp mời: chữ phía trên phong thư đang đóng, nút "Mở phong thư" bên dưới. */
+.cs-experience[data-cover] {
+  --env-width: min(500px, 82cqw, 56cqh);
+}
+.cs-cover {
+  position: absolute;
+  bottom: calc(50% - (var(--scene-top) - var(--scene-bottom)) / 2 + var(--env-width) / 3 + 18px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(92%, 640px);
+  color: var(--cover-accent, #7b2d3b);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cs-cover[hidden],
+.cs-cover__open[hidden] {
+  display: none;
+}
+.cs-cover__kicker {
+  margin: 0;
+  color: #6b5a52;
+  font-family: var(--font-serif);
+  font-size: clamp(10px, 1.6cqw, 12px);
+  letter-spacing: .32em;
+  text-transform: uppercase;
+}
+.cs-cover__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 6.4cqw, 54px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.cs-cover__date {
+  margin: 0;
+  color: #6b5a52;
+  font-family: var(--font-serif);
+  font-size: clamp(11px, 1.8cqw, 13px);
+  letter-spacing: .24em;
+}
+.cs-cover__open {
+  position: absolute;
+  top: min(calc(50% + (var(--scene-top) - var(--scene-bottom)) / 2 + var(--env-width) / 3 + 24px), calc(100% - 60px));
+  left: 50%;
+  z-index: 2;
+  min-height: 46px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cover-accent, #7b2d3b) 88%, #ffffff), var(--cover-accent, #7b2d3b));
+  box-shadow: 0 14px 26px -14px var(--cover-accent, #7b2d3b);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.cs-cover__open:hover {
+  transform: translateX(-50%) translateY(-2px);
+}
+.cs-cover__open:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 3px;
+}
+.cs-experience__hint.is-covered {
+  display: none;
+}
+.cs-canvas__envelope .cs-cover__open {
+  pointer-events: auto;
+}
+
+/* 12. Bố cục mục lục: khung trang trí nối chuỗi ngọc, mỗi khung mở một trang con. */
+.cs-details--hub {
+  --hub-gold: #b8955a;
+  --hub-pearl: radial-gradient(circle, #fffaf0 0 2px, #cdb48a 2.6px, transparent 3.3px);
+  width: min(640px, 100%);
+}
+.cs-hub,
+.cs-hub__page {
+  display: grid;
+  gap: 18px;
+}
+.cs-hub[hidden],
+.cs-hub__page[hidden] {
+  display: none;
+}
+.cs-hub__frames {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-hub__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding-block: 22px;
+}
+/* Chuỗi ngọc nối từ khung trước xuống khung này. */
+.cs-hub__item + .cs-hub__item::before {
+  position: absolute;
+  top: -24px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 70px;
+  background: var(--hub-pearl) center top / 8px 8px repeat-y;
+  content: "";
+}
+/* Chuỗi ngọc ngang nối khung với huy hiệu bên cạnh. */
+.cs-hub__item::after {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 30%;
+  width: 40%;
+  height: 8px;
+  background: var(--hub-pearl) left center / 8px 8px repeat-x;
+  content: "";
+  z-index: 0;
+}
+.cs-hub__frame {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  width: min(100%, 280px);
+  min-height: 260px;
+  justify-self: center;
+  padding: 34px 26px;
+  border: 1px solid var(--hub-gold);
+  border-radius: 46px;
+  corner-shape: scoop;
+  color: var(--details-accent);
+  background:
+    radial-gradient(ellipse at top, #ffffff, transparent 70%),
+    linear-gradient(160deg, #fffdf8, #f6ecdd);
+  box-shadow:
+    0 0 0 7px #fbf5ea,
+    0 0 0 8px color-mix(in srgb, var(--hub-gold) 70%, transparent),
+    0 24px 40px -24px rgb(80 50 30 / 55%);
+  outline: 1px solid color-mix(in srgb, var(--hub-gold) 55%, transparent);
+  outline-offset: -12px;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+.cs-hub__frame:hover {
+  transform: translateY(-4px);
+}
+.cs-hub__frame:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 6px;
+}
+.cs-hub__item[data-side="end"] .cs-hub__frame {
+  grid-column: 2;
+}
+.cs-hub__item[data-side="end"] .cs-hub__charm {
+  grid-row: 1;
+  grid-column: 1;
+}
+/* Huy hiệu tròn màu con dấu ở phía đối diện khung, nối bằng chuỗi ngọc ngang. */
+.cs-hub__charm {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: clamp(110px, 22vw, 150px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #f6e7c8;
+  background:
+    repeating-radial-gradient(circle, transparent 0 5px, rgb(255 255 255 / 6%) 5px 6px),
+    radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--details-accent) 70%, #ffffff), var(--details-accent) 60%, color-mix(in srgb, var(--details-accent) 70%, #000000));
+  box-shadow: 0 22px 34px -20px rgb(40 10 20 / 70%);
+}
+.cs-hub__charm svg {
+  width: 38%;
+  height: 38%;
+}
+.cs-hub__item:last-child:not(:first-child) .cs-hub__charm {
+  display: none;
+}
+/* Khung cuối (thường là Phản hồi) trải ngang, nằm giữa như tấm thiệp đáp. */
+.cs-hub__item:last-child:not(:first-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cs-hub__item:last-child:not(:first-child)::after {
+  display: none;
+}
+.cs-hub__item:last-child:not(:first-child) .cs-hub__frame {
+  grid-column: 1;
+  width: min(100%, 520px);
+  min-height: 200px;
+  border-radius: 80px;
+}
+.cs-hub__ornament {
+  color: var(--hub-gold);
+}
+.cs-hub__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 1.1rem + 1.4vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.cs-hub__cta {
+  padding-bottom: 2px;
+  border-bottom: 1px solid currentColor;
+  color: #7a5a45;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+}
+.cs-hub__cta::after {
+  content: " ↗";
+}
+.cs-hub__back {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--details-accent) 35%, transparent);
+  border-radius: 999px;
+  color: var(--details-accent);
+  background: var(--details-paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-hub__back:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+.cs-hub__page-title {
+  margin: 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 1.3rem + 2vw, 2.6rem);
+  font-weight: 600;
+  text-align: center;
+}
+.cs-hub__page-title:focus {
+  outline: none;
+}
+.cs-details__signature {
+  margin: 12px 0 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.7rem);
+  font-style: italic;
+  text-align: center;
+  white-space: pre-line;
+}
+@media (max-width: 560px) {
+  .cs-hub__item {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 18px;
+  }
+  .cs-hub__item::after {
+    display: none;
+  }
+  .cs-hub__item[data-side="end"] .cs-hub__frame {
+    grid-column: 1;
+  }
+  .cs-hub__charm {
+    display: none;
+  }
+  .cs-hub__frame {
+    min-height: 220px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-hub__frame,
+  .cs-cover__open {
+    transition: none;
+  }
+}
+
+/* 13. Khối gia đình hai bên và lịch tháng. */
+.cs-family {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.cs-family__monogram {
+  margin: 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(2.4rem, 2rem + 2vw, 3.4rem);
+  font-style: italic;
+  letter-spacing: -.06em;
+}
+.cs-family__sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+.cs-family__label {
+  margin: 0 0 6px;
+  color: #8a7462;
+  font-size: 12px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.cs-family__names {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: pre-line;
+}
+.cs-family__place {
+  margin: 4px 0 0;
+  color: #7a6f84;
+  font-size: 14px;
+}
+.cs-family__announce {
+  margin: 0;
+  color: #6b5a52;
+  font-size: 13px;
+  letter-spacing: .2em;
+  line-height: 1.8;
+  text-transform: uppercase;
+  white-space: pre-line;
+}
+.cs-family__partners {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.cs-family__partner {
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 1.6rem + 2vw, 3rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.cs-family__and {
+  color: #8a7462;
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+.cs-detail__calendar {
+  display: grid;
+  gap: 14px;
+}
+.cs-calendar {
+  padding: 18px 14px 22px;
+  border: 1px solid color-mix(in srgb, var(--details-accent) 25%, transparent);
+  border-radius: 6px;
+  background: linear-gradient(170deg, #fffdf9, #f6efe6);
+}
+.cs-calendar__month {
+  margin: 0 0 14px;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem);
+  font-style: italic;
+  text-align: center;
+  text-transform: capitalize;
+}
+.cs-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 14px;
+  text-align: center;
+}
+.cs-calendar__weekday {
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--details-accent) 18%, transparent);
+  color: #7a6f84;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.cs-calendar__day {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 34px;
+  height: 32px;
+  font-family: var(--font-serif);
+  font-size: 14px;
+}
+.cs-calendar__day.is-event {
+  color: #ffffff;
+  background: var(--details-accent);
+  clip-path: path("M17 31C7 23 1 17 1 10.5A8 8 0 0 1 17 6.5A8 8 0 0 1 33 10.5C33 17 27 23 17 31Z");
+  font-weight: 700;
+}
+
+/* 14. Thanh các bước của thiệp mời trong Studio: Bìa → Phong thư → Thiệp → Nội dung/Mục lục → trang con. */
+.cs-steps {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px;
+  overflow-x: auto;
+  border: 1px solid #eae2f2;
+  border-radius: 13px;
+  background: #f6f1fb;
+  scrollbar-width: thin;
+}
+.cs-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--cs-ink, #241b33);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-step__index {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #6b6178;
+  background: #ffffff;
+  font-size: 11px;
+}
+.cs-step:hover {
+  background: #ffffff;
+}
+.cs-step[aria-current="step"] {
+  border-color: #e6deed;
+  background: #ffffff;
+  box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
+}
+.cs-step[aria-current="step"] .cs-step__index {
+  color: #ffffff;
+  background: var(--cs-accent, #5939d0);
+}
+.cs-step:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 1px;
+}
+.cs-detail-family__side,
+.cs-detail-family__partners {
+  display: grid;
+  gap: 8px;
+}

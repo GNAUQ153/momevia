@@ -3,6 +3,7 @@ import { CARD_RECORD_SECONDS, CARD_SIZE, cardPages, pageCard } from '../../../sh
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
+import { coverCopy } from './details.js';
 import { EnvelopeView } from './envelope.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel } from './inserts.js';
@@ -99,6 +100,13 @@ export class CardExperience {
     this.#ambience = new CardAmbience(options.labels.ambience, signal);
     this.#envelope = new EnvelopeView({ signal, label: options.labels.open, onActivate: () => void this.open() });
     this.hint = html('p', 'cs-experience__hint', options.labels.open);
+    // Bìa thiệp mời: dòng mở đầu, tiêu đề, ngày phía trên phong thư và nút "Mở phong thư" bên dưới.
+    this.cover = html('header', 'cs-cover');
+    this.cover.hidden = true;
+    this.coverOpen = html('button', 'cs-cover__open', options.labels.coverOpen ?? options.labels.open);
+    this.coverOpen.type = 'button';
+    this.coverOpen.hidden = true;
+    this.coverOpen.addEventListener('click', () => void this.open(), { signal });
     this.#viewer = html('div', 'cs-viewer');
     this.#viewer.hidden = true;
     this.#viewer.setAttribute('role', 'dialog');
@@ -122,7 +130,7 @@ export class CardExperience {
       next?.focus();
     }, { signal });
     this.#scene = html('div', 'cs-experience__scene', this.#envelope.element);
-    this.element.append(this.#scene, this.hint, this.#viewer, this.#ambience.element, this.#ambience.button);
+    this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#ambience.button);
     host.append(this.element);
     const observer = new ResizeObserver(() => this.#fitViewer());
     observer.observe(this.element);
@@ -157,6 +165,7 @@ export class CardExperience {
     this.element.dataset.mode = this.#design.mode;
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
     this.#renderItems();
+    this.#renderCover();
     if (this.#ambienceActive) this.#ambience.render(this.#design.openEffect);
     if (this.#viewerKind === 'content') this.#showCard();
   }
@@ -191,6 +200,21 @@ export class CardExperience {
     this.#envelope.items.replaceChildren(...this.#inserts);
     this.#envelope.items.classList.toggle('is-risen', revealed);
     requestAnimationFrame(() => this.#scaleCard());
+  }
+
+  #renderCover() {
+    const copy = coverCopy(this.#design);
+    this.element.toggleAttribute('data-cover', Boolean(copy));
+    this.element.style.setProperty('--cover-accent', this.#design.seal.color);
+    this.cover.replaceChildren(...(copy ? [
+      html('p', 'cs-cover__kicker', copy.kicker),
+      copy.title ? html('h1', 'cs-cover__title', copy.title) : null,
+      copy.date ? html('p', 'cs-cover__date', copy.date) : null,
+    ] : []));
+    const closed = !this.opened && !this.#opening;
+    this.cover.hidden = !copy || !closed;
+    this.coverOpen.hidden = !copy || !closed;
+    this.hint.classList.toggle('is-covered', Boolean(copy));
   }
 
   #entryPage() {
@@ -283,6 +307,8 @@ export class CardExperience {
     const calm = quiet || reducedMotion();
     const sound = this.#design.openEffect.sound && !calm;
     this.hint.hidden = true;
+    this.cover.hidden = true;
+    this.coverOpen.hidden = true;
     if (sound) {
       this.#sounds.seal();
       globalThis.setTimeout(() => { if (this.#opening === opening) this.#sounds.paper(); }, 380);
@@ -354,6 +380,7 @@ export class CardExperience {
     for (const node of this.#inserts) for (const animation of node.getAnimations()) animation.cancel();
     for (const node of this.#inserts) node.tabIndex = -1;
     this.hint.hidden = false;
+    if (this.#design) this.#renderCover();
   }
 
   openItem(kind, origin) {

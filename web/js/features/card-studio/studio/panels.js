@@ -10,7 +10,7 @@ import { vinylLabelColor } from '../render/inserts.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
 import { ControlSet, button, choices, field, section, slider, swatches, textInput, toggle } from './controls.js';
-import { detailsPanel } from './details-panel.js';
+import { coverPanel, detailsPanel } from './details-panel.js';
 import { randomGiftPanel } from './random-gift-panel.js';
 import { icon } from './icons.js';
 
@@ -747,7 +747,7 @@ function cardFontsPanel(api, set) {
   return [section(null, set.add({ node: select.node, update() { select.select.value = current(); } }), set.add(picker))];
 }
 
-const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel, details: detailsPanel, gift: giftPanel,
+const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, card: cardPanel, details: detailsPanel, cover: coverPanel, gift: giftPanel,
   'card-fonts': cardFontsPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),

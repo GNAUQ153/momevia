@@ -154,6 +154,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const editor = page.locator('.cs-studio');
         // Thiệp mời có nhóm Nội dung chi tiết; Phản hồi là nhóm riêng.
         assert.equal(await editor.locator('.cs-rail__item[data-tab="details"]').count(), 1);
+        // Thiệp mời soạn theo hành trình người nhận: Bìa → Phong thư → Thiệp → Mục lục → từng trang con.
+        assert.deepEqual(await editor.locator('.cs-step').evaluateAll(nodes => nodes.map(node => node.dataset.step)),
+          ['cover', 'envelope', 'card', 'hub', 'info', 'story', 'rsvp']);
+        await editor.locator('.cs-step[data-step="cover"]').click();
+        await editor.locator('.cs-panel').getByLabel('Tiêu đề', { exact: true }).fill('Daisy & Ben');
+        await editor.locator('.cs-canvas .cs-cover__title').getByText('Daisy & Ben').waitFor();
+        await editor.locator('.cs-step[data-step="hub"]').click();
+        // Bấm khung trên canvas mở đúng trang con và thanh các bước theo cùng.
+        await editor.locator('.cs-canvas__details .cs-hub__frame[data-section="info"]').click();
+        await editor.locator('.cs-step[data-step="info"][aria-current="step"]').waitFor();
         await editor.locator('.cs-rail__item[data-tab="reply"]').click();
         const settings = editor.locator('.cs-panel');
         await settings.getByRole('switch', { name: 'Hiện mục xác nhận tham dự' }).press('Space');
@@ -163,8 +173,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('[data-editor-action="preview"]').click();
         const preview = page.locator('.cs-preview');
         // RSVP nằm trong vùng nội dung chi tiết, hiện sau khi mở phong thư.
-        await preview.locator('.cs-env').first().click();
+        await preview.locator('.cs-cover__title').getByText('Daisy & Ben').waitFor();
+        await preview.locator('.cs-cover__open').click();
         await preview.locator('.cs-player__details-cue:not([hidden])').click();
+        // Mục lục: khung Xác nhận tham dự mở trang con chứa form RSVP.
+        await preview.locator('.cs-hub__frame[data-section="rsvp"]').click();
         const rsvp = preview.locator('.cs-details .rsvp-panel');
         await rsvp.waitFor();
         await rsvp.getByRole('combobox').selectOption('attending');

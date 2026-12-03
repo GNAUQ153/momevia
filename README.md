@@ -93,19 +93,16 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Tạo thiết kế luôn hỏi loại thiệp: Thiệp chúc hoặc Thiệp mời, kể cả khi đến từ "Dùng bộ này". Loại thiệp được khoá theo lựa chọn ban đầu. Máy chủ nhận `cardMode` cùng bộ thiết kế.
-- Studio hiện nhóm công cụ theo loại thiệp. Thiệp mời có thêm nhóm **Chi tiết** (danh sách khối + thông tin sự kiện) và khung xem Chi tiết trên canvas; thiệp chúc không có. Phản hồi là nhóm riêng.
-- Thiệp mời có **nội dung chi tiết** dạng khối (14 loại: lời mời, thông tin, hình ảnh, video, Save the Date, đếm ngược, lịch trình, địa điểm, bản đồ, dress code, lưu ý, câu chuyện, RSVP, lời cảm ơn), thêm/sửa/sắp xếp/ẩn/xoá được, có bố cục gợi ý. Vùng này nằm dưới phong thư, chỉ hiện sau khi mở thư, kèm nút "Xem chi tiết sự kiện".
-- Khối Bản đồ cho người gửi chọn nút mở Google Maps hoặc nhúng bản đồ Google (CSP thêm `frame-src https://www.google.com`). Save the Date thêm vào Google Calendar hoặc tải tệp `.ics`.
+- Hộp thoại tạo thiệp trên trang chủ hiển thị mẫu cho từng loại cùng lựa chọn bắt đầu từ trang trống.
 
 **Các commit gần nhất trên `main`:**
 
+- `33d9285` — Merge pull request #54 from GNAUQ153:fix/studio-space-text (2026-12-03)
 - `7311bd6` — feat(studio): tách Thiệp chúc và Thiệp mời, thêm nội dung chi tiết sự kiện (2026-12-03)
 - `dafbd23` — fix(studio-space): ghép Thùng rác vào danh sách Mục của bạn (2026-12-03)
 - `5e2c51c` — Merge pull request #53 from GNAUQ153:feat/sticker-library (2026-12-03)
 - `b909324` — Merge pull request #52 from GNAUQ153:feat/gift-password (2026-12-03)
 - `c03821e` — Merge pull request #51 from GNAUQ153/redesign-ui (2026-12-03)
-- `a7eccfe` — Merge pull request #50 from GNAUQ153/feat/sticker-library (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

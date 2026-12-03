@@ -3115,6 +3115,98 @@ body.is-designing:has(.cs-workspace) {
 }
 
 /* ---------- Bộ thiết kế (Khám phá, trang chủ) ---------- */
+#main:has(.card-type-page) {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse at 2% 20%, #f5d1cd 0%, transparent 46%),
+    radial-gradient(ellipse at 94% 85%, #d6e3df 0%, transparent 48%),
+    #fbf1df;
+}
+#main:has(.card-type-page)::before,
+#main:has(.card-type-page)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+#main:has(.card-type-page)::before {
+  width: clamp(130px, 18vw, 290px);
+  aspect-ratio: 1;
+  left: -3%;
+  bottom: 2%;
+  transform: rotate(-17deg);
+  background-image: url("/assets/card-studio/reference-stickers/sheet-74-vintage-airmail-envelope.webp");
+}
+#main:has(.card-type-page)::after {
+  width: clamp(78px, 10vw, 160px);
+  aspect-ratio: 1;
+  right: 2%;
+  top: 5%;
+  transform: rotate(13deg);
+  background-image: url("/assets/card-studio/reference-stickers/sheet-73-rose-postage-stamp.webp");
+}
+.card-type-page {
+  width: min(100% - 32px, 880px);
+  margin: clamp(24px, 5vh, 48px) auto;
+}
+.card-type-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 16px;
+}
+.card-type-page h1 {
+  margin: 0;
+  font: 650 clamp(27px, 4vw, 36px)/1.15 "Fraunces", Georgia, serif;
+}
+.card-type-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.card-type-option {
+  --card-ink: #88344c;
+  --card-edge: #d8a5a9;
+  --card-paper: #fff5f2;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--card-edge);
+  border-top: 4px solid var(--card-ink);
+  border-radius: 18px;
+  background: linear-gradient(var(--card-paper), #fffdf9 55%);
+  box-shadow: 0 9px 22px -15px #69404477;
+  color: #352d39;
+}
+.card-type-option[data-mode="invitation"] {
+  --card-ink: #345e58;
+  --card-edge: #a8c0b7;
+  --card-paper: #eff6ef;
+}
+.card-type-option h2, .card-type-actions a + a { color: var(--card-ink); }
+.card-type-option h2 { margin: 0; font: 650 23px/1.2 "Fraunces", Georgia, serif; }
+.card-type-option p { margin: 4px 0 12px; color: #645a66; font-size: 14px; }
+.card-type-option .design-set__art {
+  height: clamp(180px, 25vw, 240px);
+  overflow: hidden;
+  border-radius: 10px;
+}
+.card-type-option h3 { margin: 12px 0 8px; font-size: 16px; }
+.card-type-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.card-type-actions a { font-size: 14px; }
+.card-type-actions a + a { padding-block: 10px; }
+.card-type-explore { display: inline-flex; gap: 6px; align-items: center; padding: 8px 0; font-size: 14px; }
+@media (max-width: 1080px) {
+  #main:has(.card-type-page)::after { right: -45px; opacity: .25; }
+  #main:has(.card-type-page)::before { left: -60px; opacity: .4; }
+}
+
 .design-sets-page {
   padding: clamp(28px, 5vw, 64px) 0 clamp(40px, 6vw, 80px);
 }

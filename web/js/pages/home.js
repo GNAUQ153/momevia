@@ -39,7 +39,7 @@ export function createHomeViews({ state, buttonLink }) {
         <div class="home-create-dialog__heading"><h2 id="home-create-title">${text('home.openMe.choose')}</h2><button type="button" class="icon-button" data-home-create-close ${attr('aria-label','common.actions.close')}>${icon('close', 22)}</button></div>
         <p>${text('home.openMe.chooseHint')}</p>
         <div class="home-create-dialog__choices">${['invitation','greeting'].map(type => `<a href="/design/new?type=${type}" data-link class="home-create-choice home-create-choice--${type}">${icon(type === 'invitation' ? 'calendar' : 'heart', 28)}<strong>${text(`home.openMe.${type}`)}</strong><span>${text(`home.openMe.${type}Hint`)}</span>${icon('arrow', 20)}</a>`).join('')}</div>
-        <a href="/design/new" data-link class="home-create-dialog__blank">${text('home.openMe.blank')} ${icon('arrow', 16)}</a>
+        <a href="/design/new?type=greeting" data-link class="home-create-dialog__blank">${text('home.openMe.blank')} ${icon('arrow', 16)}</a>
       </dialog>
     </div></section>`;
   }

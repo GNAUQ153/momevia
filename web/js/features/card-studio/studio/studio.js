@@ -7,6 +7,7 @@ import { renderDetails } from '../render/details.js';
 import { CardExperience } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { CardEditor } from './card-editor.js';
+import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
 import { icon } from './icons.js';
 
@@ -171,7 +172,7 @@ export class CardStudio {
         const elements = studio.#page(design).elements;
         const index = elements.findIndex(item => item.id === source.id);
         elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
-        declareImages(document, copy.props.photoAssetIds ?? []);
+        declareImages(document, [...(copy.props.photoAssetIds ?? []), ...(copy.props.prizes ?? []).map(prize => prize.assetId).filter(Boolean)]);
       }, label);
       if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
     };
@@ -301,6 +302,47 @@ export class CardStudio {
           else if (block.assetId === assetId) block.assetId = null;
           releaseUnusedAssets(document, [assetId]);
         }, detailLabel);
+      },
+      async addGiftPrize(id, name, file) {
+        try {
+          const assetId = file ? await studio.#host.upload(file, { prizePhoto: true }) : null;
+          if (studio.#signal.aborted) return false;
+          const newId = elementId();
+          update((design, document) => {
+            const prizes = find(design, id)?.props.prizes;
+            if (!prizes) return;
+            if (assetId) declareImages(document, [assetId]);
+            addPrize(prizes, newId, name, assetId);
+          }, t('cardStudio.history.element'));
+          return Boolean(find(studio.#document().cardStudio, id)?.props.prizes?.some(entry => entry.id === newId));
+        } catch (error) {
+          if (!studio.#signal.aborted) studio.#host.onError(error);
+          return false;
+        }
+      },
+      async setPrizePhoto(id, prizeId, file) {
+        const key = 'prize:' + id + ':' + prizeId;
+        const token = Symbol();
+        pendingItems.set(key, token);
+        try {
+          const assetId = file ? await studio.#host.upload(file, { prizePhoto: true }) : null;
+          if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
+          update((design, document) => {
+            const prize = prizeGroups(find(design, id)?.props.prizes ?? []).find(item => item.id === prizeId);
+            if (!prize) return;
+            const previous = prize.assetId;
+            if (assetId) declareImages(document, [assetId]);
+            for (const entry of prize.entries) {
+              if (assetId) entry.assetId = assetId;
+              else delete entry.assetId;
+            }
+            if (previous) releaseUnusedAssets(document, [previous]);
+          }, t('cardStudio.history.photo'));
+        } catch (error) {
+          if (!studio.#signal.aborted && pendingItems.get(key) === token) studio.#host.onError(error);
+        } finally {
+          if (pendingItems.get(key) === token) pendingItems.delete(key);
+        }
       },
       async setGiftPhoto(file) {
         const token = Symbol();
@@ -495,7 +537,9 @@ export class CardStudio {
         const item = find(design, id);
         if (!item) return;
         const previous = item.props.assetId;
+        const prizePhotos = item.props.prizes?.map(prize => prize.assetId).filter(Boolean);
         mutate(item);
+        if (prizePhotos?.length) releaseUnusedAssets(document, prizePhotos);
         if (previous && previous !== item.props.assetId) releaseUnusedAssets(document, [previous]);
       },
         t('cardStudio.history.element'), merge ? { merge: `element.${id}.${key}` } : undefined),

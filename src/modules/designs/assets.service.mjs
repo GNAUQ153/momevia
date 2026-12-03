@@ -22,17 +22,25 @@ function stableAssetId(ownerId, designId, mutationId) {
 export class AssetsService {
   constructor(designs) { this.designs = designs; }
   view(asset) { return { id: asset.id, assetId: asset.id, status: asset.status, mime: asset.mime, bytes: asset.bytes, width: asset.width, height: asset.height }; }
-  async upload(user, designId, mutationId, input) {
-    const d = this.designs; d.requireEdit(); uuid(mutationId); await d.get(user, designId);
+  async upload(user, designId, mutationId, input, { prizePhoto = false } = {}) {
+    const d = this.designs; d.requireEdit(); uuid(mutationId); const design = await d.get(user, designId);
     // Reuse the existing EXIF/pixel/format validation. No bytes/base64 are saved in a document.
     const decoded = await decodePhoto(`data:${input.mime};base64,${input.bytes.toString('base64')}`);
-    const id = stableAssetId(user.sub, designId, mutationId); const contentHash = `sha256:${createHash('sha256').update(decoded.bytes).digest('hex')}`;
+    const contentHash = `sha256:${createHash('sha256').update(decoded.bytes).digest('hex')}`;
+    const id = stableAssetId(user.sub, designId, prizePhoto ? contentHash : mutationId);
     const existing = await d.repository.getAsset(user.sub, id);
     if (existing) {
       if (existing.contentHash !== contentHash) throw canvasError(409, 'ASSET_MUTATION_CONFLICT', 'Mã tải ảnh đã dùng cho ảnh khác.');
       if (d.assetExists(existing)) return this.view(existing);
       // A replay carrying validated bytes can repair an interrupted filesystem restore.
       // The asset ID/hash remains fixed; no publication or reference is changed.
+    }
+    // Also recognise photos attached by older Studio versions, before content-based IDs.
+    if (prizePhoto && !existing) {
+      for (const ref of design.document.assets.filter(asset => asset.kind === 'image')) {
+        const saved = await d.repository.getAsset(user.sub, ref.assetId);
+        if (saved?.contentHash === contentHash && saved.status === 'ready' && d.assetExists(saved)) return this.view(saved);
+      }
     }
     const meta = await sharp(decoded.bytes).metadata();
     fs.mkdirSync(d.mediaRoot, { recursive: true });

@@ -4,6 +4,7 @@
 
 import { letteringFonts, quickFontPresets } from './fonts.js';
 import { stickerById } from './stickers.js';
+import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
 
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;
@@ -37,7 +38,7 @@ export const CARD_CHOICES = Object.freeze({
   openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'stars', 'gold-dust', 'bubbles', 'leaves'],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop'],
-  elementType: ['text', 'image', 'sticker', 'shape', 'utility'],
+  elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],
   font: [...new Set([...quickFontPresets, ...letteringFonts.map(([id]) => id)])],
   align: ['left', 'center', 'right'],
   binding: ['none', 'recipientName', 'senderName', 'message'],
@@ -200,6 +201,26 @@ function validateElement(element, path, { stickerIds, assetIds }) {
         fail(field, 'số lượng ảnh không hợp lệ cho sticker này.');
       for (const id of ids) if (!assetIds.has(id)) fail(field, 'ảnh chưa được khai báo trong assets.');
     });
+  } else if (element.type === 'randomGift') {
+    object(props, at, ['mode', 'prizes']);
+    choice(props.mode, at + '.mode', GIFT_MODES);
+    if (!Array.isArray(props.prizes)) fail(at + '.prizes', 'cần danh sách món quà.');
+    const ids = new Set();
+    let total = 0;
+    for (const [index, prize] of props.prizes.entries()) {
+      const key = at + '.prizes.' + index;
+      object(prize, key, ['id', 'name', 'weight', 'assetId'], ['id', 'name', 'weight']);
+      identifier(prize.id, key + '.id');
+      if (ids.has(prize.id)) fail(key + '.id', 'trùng mã món quà.');
+      ids.add(prize.id);
+      text(prize.name, key + '.name', CARD_LIMITS.text);
+      if (!prize.name.trim()) fail(key + '.name', 'cần tên món quà.');
+      number(prize.weight, key + '.weight', 0, GIFT_TOTAL);
+      if (!Number.isInteger(prize.weight)) fail(key + '.weight', 'tỷ lệ chỉ nhận hai chữ số thập phân.');
+      if (Object.hasOwn(prize, 'assetId') && !assetIds.has(prize.assetId)) fail(key + '.assetId', 'ảnh chưa được khai báo.');
+      total += prize.weight;
+    }
+    if (ids.size && total !== GIFT_TOTAL) fail(at + '.prizes', 'tổng tỷ lệ phải bằng 100%.');
   } else if (element.type === 'utility') {
     object(props, at, OBJECT_KEYS.utility, ['kind']);
     choice(props.kind, at + '.kind', CARD_CHOICES.utility);
@@ -429,7 +450,7 @@ export function cardRsvpSchedule(design) {
 export function cardStudioAssetIds(design) {
   if (!design) return [];
   const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...design.envelope.stickers];
-  const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? [])]);
+  const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
   const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);
   return [...new Set([...media, ...inserts, ...details].filter(Boolean))];

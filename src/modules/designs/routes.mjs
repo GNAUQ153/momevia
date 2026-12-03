@@ -70,7 +70,8 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
   router.on('POST', '/designs/:id/preflight', async ({ req, res, params }) => sendJson(res, 200, await service.preflight(await user(req), params.id, await parseJson(req, 4096))));
   router.on('POST', '/designs/:id/assets', async ({ req, res, params }) => {
     const actor = await writeUser(req); await service.get(actor, params.id);
-    const image = await imageBody(req); sendJson(res, 201, { asset: await assets.upload(actor, params.id, req.headers['x-mutation-id'], image) });
+    const image = await imageBody(req);
+    sendJson(res, 201, { asset: await assets.upload(actor, params.id, req.headers['x-mutation-id'], image, { prizePhoto: req.headers['x-prize-photo'] === '1' }) });
   });
   router.on('GET', '/designs/:id/assets/:assetId', async ({ req, res, params }) => {const file=await assets.owner(await user(req),params.id,params.assetId);if(file.contentType==='video/webm')requireLocalVideo(req);return streamAsset(res,{...file,range:req.headers.range});});
 }

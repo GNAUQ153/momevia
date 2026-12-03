@@ -228,10 +228,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }
 
   // Ảnh: cùng endpoint, giới hạn và kiểm tra như trước; server kiểm quyền sở hữu khi lưu.
-  function uploadPhoto(file) {
+  function uploadPhoto(file, { prizePhoto = false } = {}) {
     if (!["image/png", "image/jpeg", "image/webp"].includes(file?.type) || file.size > 2 * 1024 * 1024)
       throw new Error(t("editor.upload.invalid"));
-    return uploadAsset("assets", file.type, () => file, "editor.status.photo");
+    return uploadAsset("assets", file.type, () => file, "editor.status.photo", prizePhoto ? { "x-prize-photo": "1" } : {});
   }
 
   function uploadAudio(file) {
@@ -241,14 +241,14 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     }, "cardStudio.packet.audioPending");
   }
 
-  async function uploadAsset(endpoint, type, prepare, status) {
+  async function uploadAsset(endpoint, type, prepare, status, headers = {}) {
     if (assetPending) throw new Error(t("cardStudio.packet.uploadPending"));
     assetPending = true;
     markStatus(status, "pending");
     try {
       const body = await prepare();
       const result = await request(`/designs/designs/${encodeURIComponent(design.id)}/${endpoint}`, undefined, {
-        method: "POST", headers: { "content-type": type, "x-mutation-id": newId() }, body,
+        method: "POST", headers: { "content-type": type, "x-mutation-id": newId(), ...headers }, body,
       });
       if (result.asset.status !== "ready") throw new Error(t("editor.upload.notReady"));
       return result.asset.id;

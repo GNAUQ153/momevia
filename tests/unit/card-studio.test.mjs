@@ -10,6 +10,7 @@ import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTempla
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
 import { CARD_FONTS } from '../../web/js/features/card-studio/render/card.js';
+import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../web/js/shared/card-studio/random-gift.js';
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
 import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
@@ -86,6 +87,100 @@ test('Ảnh của Card Studio được khai báo, giữ trong bản công khai v
   const published = publicDocument(document);
   assert.deepEqual(published.cardStudio, design);
   assert(published.assets.some(asset => asset.assetId === assetId));
+});
+
+test('Random Gift chia theo điểm phần trăm, dừng ở 0 và dùng đúng tỷ lệ để quay', () => {
+  const prizes = [];
+  const weights = () => prizes.map(prize => prize.weight);
+  for (const id of ['a', 'b', 'c', 'd']) addPrize(prizes, id, id);
+  assert.deepEqual(weights(), [2500, 2500, 2500, 2500]);
+  setPrizeWeight(prizes, 'a', 6000);
+  assert.deepEqual(weights(), [6000, 1333, 1333, 1334]);
+  removePrize(prizes, 'a');
+  assert.deepEqual(weights(), [3333, 3333, 3334]);
+  for (const [index, weight] of [5000, 4500, 500].entries()) prizes[index].weight = weight;
+  setPrizeWeight(prizes, 'b', 8000);
+  assert.deepEqual(weights(), [8000, 2000, 0]);
+  const draws = new Map();
+  for (let i = 0; i < 10000; i++) {
+    const { id } = drawPrize(prizes, () => (i + .5) / 10000);
+    draws.set(id, (draws.get(id) ?? 0) + 1);
+  }
+  assert.deepEqual([...draws], [['b', 8000], ['c', 2000]]);
+  setPrizeWeight(prizes, 'b', 6000);
+  assert.deepEqual(weights(), [6000, 3000, 1000]);
+  removePrize(prizes, 'b');
+  assert.deepEqual(weights(), [6000, 4000]);
+  addPrize(prizes, 'e', 'E');
+  assert.deepEqual(weights(), [3334, 3333, 3333]);
+  for (const id of ['c', 'd']) removePrize(prizes, id);
+  setPrizeWeight(prizes, 'e', 0);
+  assert.deepEqual(weights(), [10000]);
+  removePrize(prizes, 'e');
+  assert.deepEqual(prizes, []);
+});
+
+test('Random Gift luân phiên phần lẻ khi bấm tăng giảm liên tiếp, kể cả sau khi mở lại', () => {
+  const original = ['A', 'B', 'C', 'D', 'E'].map(id => ({ id, name: id, weight: 2000 }));
+  let prizes = structuredClone(original);
+  for (let value = 2001; value <= 2030; value++) {
+    setPrizeWeight(prizes, 'C', value);
+    if (value === 2011) prizes = JSON.parse(JSON.stringify(prizes));
+  }
+  assert.deepEqual(prizes.map(prize => prize.weight), [1992, 1992, 2030, 1993, 1993]);
+  const direct = structuredClone(original);
+  setPrizeWeight(direct, 'C', 2030);
+  assert.deepEqual(prizes, direct);
+  for (let value = 2029; value >= 2000; value--) setPrizeWeight(prizes, 'C', value);
+  assert.deepEqual(prizes, original);
+
+  const grouped = ['hello', 'hele', 'hehe', 'hihi', 'hele'].map((name, i) => ({ id: String(i), name, weight: 2000 }));
+  for (let value = 2001; value <= 2030; value++) setPrizeWeight(grouped, '2', value);
+  assert.deepEqual(prizeGroups(grouped).map(group => group.weight), [1990, 3990, 2030, 1990]);
+});
+
+test('Random Gift cộng dồn lượt trùng tên và ảnh, giữ tổng tỷ lệ đã chỉnh trong bản nháp cũ', () => {
+  const prizes = ['hello', 'hele', 'hehe', 'hihi', ' HELE '].map((name, index) => ({ id: String(index), name, weight: 2000 }));
+  const rates = () => prizeGroups(prizes).map(prize => prize.weight);
+  assert.deepEqual(rates(), [2000, 4000, 2000, 2000]);
+  addPrize(prizes, 'third', 'hele');
+  assert.deepEqual(rates(), [1667, 5000, 1667, 1666]);
+  addPrize(prizes, 'photo', 'hele', 'photo-a');
+  addPrize(prizes, 'other', 'hele', 'photo-b');
+  addPrize(prizes, 'same', 'hele', 'photo-a');
+  assert.deepEqual(prizeGroups(prizes).map(group => group.entries.length), [1, 3, 1, 1, 2, 1]);
+  setPrizeWeight(prizes, 'photo', 10000);
+  assert.deepEqual(rates(), [0, 0, 0, 0, 10000, 0]);
+  assert.equal(drawPrize(prizeGroups(prizes), () => .75).assetId, 'photo-a');
+  removePrize(prizes, 'photo');
+  assert.deepEqual(rates(), [2000, 2000, 2000, 2000, 2000]);
+});
+
+test('Random Gift giữ ảnh trên trang phụ khi xuất bản và kiểm tra tổng tỷ lệ, ID, loại ảnh', () => {
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
+  const image = randomUUID();
+  const element = { id: 'draw', type: 'randomGift', x: 10, y: 10, width: 300, height: 360, rotation: 0,
+    props: { mode: 'wheel', prizes: [{ id: 'tea', name: 'Trà', weight: 10000, assetId: image }] } };
+  design.pages = [{ id: 'main', title: '' }, { id: 'second', title: '', card: { ...design.card, elements: [element] } }];
+  const doc = documentWith(design);
+  doc.assets.push({ assetId: image, kind: 'image' });
+  assert.deepEqual(cardStudioAssetIds(design), [image]);
+  for (const mode of ['wheel', 'reel', 'shuffle']) {
+    element.props.mode = mode;
+    const published = publicDocument(doc);
+    assert.deepEqual(published.cardStudio.pages[1].card.elements[0], element);
+    assert.deepEqual(published.assets, doc.assets);
+  }
+  const prize = element.props.prizes[0];
+  prize.weight = 9999;
+  assert.throws(() => validateDocument(doc), /100%/);
+  element.props.prizes.push({ ...prize, weight: 1 });
+  assert.throws(() => validateDocument(doc), /trùng mã món quà/);
+  element.props.prizes.pop();
+  prize.weight = 10000;
+  doc.schemaVersion = doc.registryVersion = 3;
+  doc.assets[0].kind = 'audio';
+  assert.throws(() => validateDocument(doc), /assetId/);
 });
 
 test('Vòng lặp giữ mặc định cũ, chỉ nhận vô hạn hoặc số lượt nguyên dương cho sticker động', () => {

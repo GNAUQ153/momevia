@@ -3,6 +3,7 @@ import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { html, paperLayers, svg } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { renderSticker } from './sticker.js';
+import { renderRandomGift } from './random-gift.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -131,6 +132,7 @@ export class CardView {
       return node;
     }
     if (model.type === 'image') return this.#photo(model);
+    if (model.type === 'randomGift') return renderRandomGift(props, this.#options);
     if (model.type === 'sticker') {
       const art = renderSticker(props.sticker, props, this.#options.assetUrl);
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');

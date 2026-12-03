@@ -1,3 +1,7 @@
+## Unreleased — Xem mẫu khi chọn loại thiệp (2026-12-03)
+
+- Hộp thoại tạo thiệp trên trang chủ hiển thị mẫu cho từng loại cùng lựa chọn bắt đầu từ trang trống.
+
 ## Unreleased — Thu gọn bộ lọc chủ đề sticker (2026-12-03)
 
 - Trong thư viện sticker của thiệp và phong thư, các chủ đề nằm trong một danh sách thả xuống để hàng sticker đầu tiên hiển thị ngay dưới bộ lọc.

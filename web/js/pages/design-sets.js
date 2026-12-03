@@ -8,8 +8,8 @@ import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 
 export const designSetUrl = id => `/design/new?selectedSet=${encodeURIComponent(id)}`;
 
-export function cardTypePage() {
-  const choices = ['greeting', 'invitation'].map(mode => {
+export function cardTypeOptions() {
+  const choices = MODES.map(mode => {
     const sample = CARD_TEMPLATES.find(template => template.mode === mode);
     return `<article class="card-type-option" data-mode="${mode}">
       <h2>${text(`shell.nav.exploreMenu.${mode}`)}</h2>
@@ -18,16 +18,20 @@ export function cardTypePage() {
       <h3>${text(`cardStudio.template.${sample.id}.name`)}</h3>
       <div class="card-type-actions">
         <a class="btn btn--dark" href="${designSetUrl(sample.id)}" data-link>${text('designSets.use')}</a>
-        <a href="/design/new?type=${mode}" data-link>${text('home.openMe.blank')}</a>
+        <a href="/design/new?type=${mode}" data-link>${text('designSets.choose.blank')}</a>
       </div>
     </article>`;
   }).join('');
+  return `<div class="card-type-options">${choices}</div>`;
+}
+
+export function cardTypePage() {
   return `<section class="card-type-page" aria-labelledby="card-type-title">
     <header class="card-type-heading">
       <h1 id="card-type-title">${text('designSets.choose.title')}</h1>
       <a class="card-type-explore" href="/explore" data-link>${text('shell.nav.explore')} ${icon('arrow', 15)}</a>
     </header>
-    <div class="card-type-options">${choices}</div>
+    ${cardTypeOptions()}
   </section>`;
 }
 

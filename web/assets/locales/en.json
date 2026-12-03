@@ -1,5 +1,6 @@
 {
   "designSets.choose.title": "Choose a card type",
+  "designSets.choose.blank": "Blank card",
   "designSets.choose.greeting": "Send warm wishes or a thank-you.",
   "designSets.choose.invitation": "Invite guests and collect RSVPs.",
   "admin.access": "You need administrator access to open this page.",

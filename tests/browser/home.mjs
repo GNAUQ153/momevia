@@ -41,7 +41,6 @@ export async function runHomeBrowser(base) {
           // Mục nổi bật: đủ bộ thiết kế, mỗi bộ mở Studio với đúng bộ đó.
           const sets = page.locator('#home-featured-gifts .design-set');
           assert.equal(await sets.count(), SET_COUNT);
-          assert.equal(await page.locator('a[href*="selectedSet="]:not(.design-set__use)').count(), 0);
           for (const link of await page.locator('#home-featured-gifts .design-set__use').all()) {
             assert.match(await link.getAttribute('href'), /^\/design\/new\?selectedSet=[a-z0-9-]+$/);
           }
@@ -81,12 +80,16 @@ export async function runHomeBrowser(base) {
             assert.equal(await page.locator('.nav-explore__trigger').getAttribute('aria-expanded'), 'false');
           }
           if (width !== 390 && width !== 1440) continue;
-          // Hai lựa chọn giữ loại thiệp khi chuyển đến trang thiết kế trống.
+          // Mỗi loại thiệp có một mẫu xem trước và một liên kết mở trang trống.
           const choices = hero.locator('.home-create-dialog');
           await primary.click();
           await choices.waitFor({ state: 'visible' });
-          assert.equal(await choices.locator('.home-create-choice--greeting').getAttribute('href'), '/design/new?type=greeting');
-          assert.equal(await choices.locator('.home-create-choice--invitation').getAttribute('href'), '/design/new?type=invitation');
+          for (const [mode, sample] of [['greeting', 'cherry-post'], ['invitation', 'editorial-noir']]) {
+            const option = choices.locator(`.card-type-option[data-mode="${mode}"]`);
+            await option.locator('.cs-env.is-open').waitFor();
+            assert.equal(await option.locator(`a[href="/design/new?selectedSet=${sample}"]`).count(), 1);
+            assert.equal(await option.locator(`a[href="/design/new?type=${mode}"]`).count(), 1);
+          }
           await page.keyboard.press('Escape');
           await choices.waitFor({ state: 'hidden' });
           assert.equal(await primary.evaluate(node => node === node.ownerDocument.activeElement), true);

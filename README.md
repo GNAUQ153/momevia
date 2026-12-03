@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `04d0c6f` — Merge pull request #56 from GNAUQ153/feat/sticker-library (2026-12-03)
 - `33d9285` — Merge pull request #54 from GNAUQ153:fix/studio-space-text (2026-12-03)
 - `7311bd6` — feat(studio): tách Thiệp chúc và Thiệp mời, thêm nội dung chi tiết sự kiện (2026-12-03)
 - `dafbd23` — fix(studio-space): ghép Thùng rác vào danh sách Mục của bạn (2026-12-03)
 - `5e2c51c` — Merge pull request #53 from GNAUQ153:feat/sticker-library (2026-12-03)
 - `b909324` — Merge pull request #52 from GNAUQ153:feat/gift-password (2026-12-03)
-- `c03821e` — Merge pull request #51 from GNAUQ153/redesign-ui (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

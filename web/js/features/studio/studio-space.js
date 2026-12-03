@@ -96,9 +96,10 @@ export function mountStudioSpace(root, { get, views }) {
     for (const button of buttons) {
       const type = button.dataset.studioFilter;
       button.setAttribute('aria-pressed', String(type === currentType));
-      // "Tất cả" hiện tổng số mục khi mọi khu vực đã tải xong.
+      // "Tất cả" hiện tổng số mục (không tính Thùng rác) khi các khu vực đó đã tải xong.
+      const listed = sections.filter(section => section.id !== 'trash');
       const count = type === 'all'
-        ? (sections.every(section => section.payload) ? sections.reduce((sum, section) => sum + section.payload.pagination.total, 0) : undefined)
+        ? (listed.every(section => section.payload) ? listed.reduce((sum, section) => sum + section.payload.pagination.total, 0) : undefined)
         : sections.find(section => section.id === type)?.payload?.pagination?.total;
       const badge = button.querySelector('[data-studio-count]');
       badge.hidden = count === undefined;

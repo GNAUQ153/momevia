@@ -6934,5 +6934,6 @@
   "shell.nav.exploreMenu.invitation": "Invitations",
   "shell.nav.exploreMenu.invitationHint": "Dates and RSVPs",
   "shell.nav.exploreMenu.occasion": "Cards by occasion",
-  "shell.nav.exploreMenu.occasionHint": "Birthdays, graduations, meet-ups"
+  "shell.nav.exploreMenu.occasionHint": "Birthdays, graduations, meet-ups",
+  "studio.space.nav.trash": "Deleted drafts"
 }

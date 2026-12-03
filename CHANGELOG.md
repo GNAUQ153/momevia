@@ -1,3 +1,8 @@
+## Unreleased — Ghép Thùng rác vào danh sách "Mục của bạn" (2026-12-03)
+
+- Mục "Thùng rác" có dòng mô tả "Bản nháp đã xóa" như các mục khác.
+- Số tổng của "Tất cả" không tính Thùng rác, khớp với danh sách mà "Tất cả" hiển thị.
+
 ## Unreleased — Mật khẩu mở thiệp (2026-12-03)
 
 - Khi xuất bản, người gửi có thể đặt mật khẩu từ 4 đến 64 ký tự. Người nhận nhập mật khẩu để mở thiệp từ link hoặc mã QR. Trình duyệt ghi nhớ riêng từng thiệp trong phiên.

@@ -189,6 +189,7 @@ export class CardEditor {
     let pending = null;
     this.element.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
+      if (event.target.closest('button.cs-prize-spin')) { pending = null; return; }
       if (event.target.closest('.moveable-control-box')) return;
       const node = event.target.closest('.cs-el');
       const id = node?.dataset.elementId ?? null;

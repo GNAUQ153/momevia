@@ -11,6 +11,7 @@ import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
 import { ControlSet, button, choices, field, section, slider, swatches, textInput, toggle } from './controls.js';
 import { detailsPanel } from './details-panel.js';
+import { randomGiftPanel } from './random-gift-panel.js';
 import { icon } from './icons.js';
 
 const PALETTE = Object.freeze(['#fbf5ea', '#efe2cc', '#f6e3d6', '#f4d6d0', '#e9b0bc', '#c8243f', '#9e1b32', '#f6d56b', '#c9a45c',
@@ -364,6 +365,7 @@ function cardPanel(api, set) {
         button(t('cardStudio.tf.heading'), add('heading'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addText'), add('text'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addPhoto'), add('image'), { icon: icon('photos', 16) }),
+        button(t('cardStudio.element.randomGift'), add('randomGift'), { icon: icon('gift', 16) }),
         button(t('cardStudio.card.addShape'), add('shape'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addSticker'), () => api.showTab('card-stickers'), { icon: icon('stickers', 16) })), addUtility.node),
     layersFold,
@@ -418,6 +420,8 @@ export function elementPanel(model, api) {
       set.add(slider({ label: t('cardStudio.text.lineHeight'), min: .8, max: 2.4, step: .05, read: design => read(design, 'lineHeight') ?? 1.25, write: prop('lineHeight'), format: value => value.toFixed(2) })),
       set.add(toggle({ label: t('cardStudio.text.italic'), read: design => read(design, 'italic'), write: prop('italic', false) })),
       set.add(toggle({ label: t('cardStudio.text.uppercase'), read: design => read(design, 'uppercase'), write: prop('uppercase', false) }))));
+  } else if (model.type === 'randomGift') {
+    nodes.push(...randomGiftPanel(model.id, api, set));
   } else if (model.type === 'image') {
     const file = document.createElement('input');
     file.type = 'file';
@@ -761,6 +765,8 @@ export function buildPanel(tab, api) {
 export function newElement(kind, design) {
   const id = elementId();
   const ink = design.card.borderColor;
+  if (kind === 'randomGift') return { id, type: kind, x: 120, y: 225, width: 360, height: 390, rotation: 0,
+    props: { mode: 'wheel', prizes: [] } };
   if (CARD_CHOICES.utility.includes(kind)) return { id, type: 'utility', x: 80, y: 325, width: 440, height: kind === 'calendar' ? 230 : 190, rotation: 0, props: { kind } };
   if (kind === 'text' || kind === 'heading') return { id, type: 'text', x: 100, y: 380, width: 400, height: 80, rotation: 0,
     props: { text: t('cardStudio.text.sample'), font: kind === 'heading' ? 'display' : 'serif', size: kind === 'heading' ? 48 : 32, color: ink, align: 'center', lineHeight: 1.25 } };

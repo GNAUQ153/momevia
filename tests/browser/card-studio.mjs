@@ -776,9 +776,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await preview.locator('.cs-env__items.is-risen .cs-insert--record').waitFor();
     assert.equal(await preview.locator('.cs-item').count(), 4);
     const cardButton = preview.locator('.cs-env__items.is-risen [data-item="card"]');
-    const thumbnail = cardButton.locator('.cs-item__card');
-    const [buttonBox, thumbnailBox] = await Promise.all([cardButton.boundingBox(), thumbnail.boundingBox()]);
-    assert(Math.abs(buttonBox.width - thumbnailBox.width) < 1 && Math.abs(buttonBox.height - thumbnailBox.height) < 1);
+    // Đọc cùng một frame vì vật phẩm vẫn đang chuyển động khi lớp is-risen xuất hiện.
+    const boxesMatch = await cardButton.evaluate(button => {
+      const buttonBox = button.getBoundingClientRect();
+      const thumbnailBox = button.querySelector('.cs-item__card').getBoundingClientRect();
+      return Math.abs(buttonBox.width - thumbnailBox.width) < 1 && Math.abs(buttonBox.height - thumbnailBox.height) < 1;
+    });
+    assert(boxesMatch);
     await clickExposed(cardButton, page);
     const cover = preview.locator('.cs-viewer:not([hidden])');
     await cover.getByRole('heading', { name: 'Mùa lễ của chúng mình' }).waitFor();

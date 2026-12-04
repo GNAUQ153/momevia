@@ -4,32 +4,30 @@ import { displayRecipient } from '../../../shared/recipient-naming.js';
 import { CARD_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
-import { CardExperience } from '../render/experience.js';
+import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
 import { modeChoices } from './details-panel.js';
 import { icon } from './icons.js';
+import { itemSections, sectionPicker } from './section-picker.js';
 
-// Nhóm công cụ của thanh bên trái. Khung thiết kế có ba tab: Phong thư, Thiệp chính, Nội dung chi tiết (chỉ thiệp mời);
-// Vật phẩm (đĩa than, ảnh, video, trang trí) thuộc Thiệp chính nhưng hiện trong phong thư đang mở.
+// Nhóm công cụ của thanh bên trái. Vật phẩm hiện trong phong thư đang mở.
 const GROUPS = {
   envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects'],
   card: ['card', 'card-fonts', 'card-stickers'],
-  items: ['sound', 'photos', 'video', 'decor'],
+  items: ['items', ...Object.values(itemSections), 'decor', 'item-order'],
   details: ['details'],
   reply: ['reply'],
 };
-// Bảng của vật phẩm kiểu cũ (hộp quà, sticker kèm, thẻ nội dung) vẫn mở được khi chạm vào chúng nhưng không có trong menu.
-const LEGACY = { envelope: ['liner'], items: ['gift', 'stickers', 'card-item'] };
+const LEGACY = { envelope: ['liner'] };
 const INVITATION_GROUPS = new Set(['details']);
 const INVITATION_TABS = new Set(['cover']);
 // Thiệp mời và thiệp chúc đều có hai phần: Phong thư và Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
 const STAGE_OF = { envelope: 'envelope', card: 'card', items: 'card', details: 'card' };
 const groupsFor = mode => Object.keys(GROUPS).filter(group => mode === 'invitation' || !INVITATION_GROUPS.has(group));
-const OPEN_TABS = new Set([...GROUPS.items, ...LEGACY.items, 'liner']);
-const ITEM_TABS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', decor: 'decor' };
+const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
 const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab) || LEGACY[group]?.includes(tab));
 const horizontalRail = '(max-width: 860px)';
 const caption = (tag, className, label) => {
@@ -128,8 +126,11 @@ export class CardStudio {
       const document = this.element.ownerDocument;
       const elementField = field && this.#selection && this.#panelBody.contains(field);
       // Chọn lớp có thể thay bảng thuộc tính và làm focus rơi về body.
-      if (this.#viewName() === 'card' && target instanceof Element &&
-          (this.element.contains(target) || (target === document.body && !document.querySelector('dialog[open], [aria-modal="true"]')))) {
+      if (!(target instanceof Element) || (!this.element.contains(target) && target !== document.body)) return;
+      const editingCard = this.#viewName() !== 'envelope';
+      if (!command && !editingCard) return;
+      if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
+      if (editingCard) {
         if (elementField && event.key === 'Escape') {
           event.preventDefault();
           this.#editor.element.focus({ preventScroll: true });
@@ -212,7 +213,8 @@ export class CardStudio {
         const elements = studio.#page(design).elements;
         const index = elements.findIndex(item => item.id === source.id);
         elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
-        declareImages(document, [...(copy.props.photoAssetIds ?? []), ...(copy.props.prizes ?? []).map(prize => prize.assetId).filter(Boolean)]);
+        declareImages(document, [copy.props.assetId, ...(copy.props.photoAssetIds ?? []),
+          ...(copy.props.prizes ?? []).map(prize => prize.assetId)].filter(Boolean));
       }, label);
       if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
     };
@@ -236,9 +238,9 @@ export class CardStudio {
       const old = design.items[key];
       const previous = [old?.assetId, old?.posterId].filter(Boolean);
       if (item) {
-        const { x, y, color, title, message, caption, frame, posterId, animate } = old ?? {};
+        const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate } = old ?? {};
         const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
-        const settings = Object.fromEntries(Object.entries({ x, y, ...style }).filter(([, value]) => value !== undefined));
+        const settings = Object.fromEntries(Object.entries({ x, y, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
         design.items[key] = { ...settings, ...item };
       } else if (key === 'card') design.items.card.enabled = false;
       else delete design.items[key];
@@ -516,6 +518,10 @@ export class CardStudio {
       patchItem(key, fields, options) {
         update(design => { if (design.items[key]) Object.assign(design.items[key], fields); }, t('cardStudio.packet.history'), options);
       },
+      rotateItem(kind, rotation) {
+        const position = studio.#experience.positionAtAngle(kind, rotation);
+        this.patchItem(kind, { ...position, rotation }, { merge: 'item.rotation.' + kind });
+      },
       async attachPoster(file) {
         const token = Symbol();
         pendingItems.set('poster', token);
@@ -742,7 +748,11 @@ export class CardStudio {
           studio.#host.onError(error);
         }
       },
-      select: id => { studio.#select(id); studio.#showTab(studio.#editTab()); },
+      select: id => {
+        studio.#select(id);
+        studio.#showTab(studio.#editTab());
+        studio.#editor.element.focus({ preventScroll: true });
+      },
       selectedTextId: () => studio.#selection,
       selectFontTarget: id => studio.#select(id),
       showTab: tab => studio.#showTab(tab),
@@ -866,9 +876,15 @@ export class CardStudio {
       assetUrl: this.#host.assetUrl, labels: playerLabels(), signal: this.#signal,
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
-      onItem: kind => this.#showTab(ITEM_TABS[kind]),
+      editItem: kind => {
+        if (kind !== 'decor' && groupOf(this.#tab) !== 'items') return false;
+        this.#showTab(kind === 'decor' ? kind : itemSections[kind]);
+        return true;
+      },
       onItemMove: (kind, position) => (kind.startsWith('decor:')
         ? this.#api.patchDecor(kind.slice('decor:'.length), position) : this.#api.patchItem(kind, position)),
+      onItemRemove: kind => (kind.startsWith('decor:')
+        ? this.#api.removeDecor(kind.slice('decor:'.length)) : this.#api.setItem(kind, null)),
     });
     this.#editor = new CardEditor({
       signal: this.#signal, assetUrl: this.#host.assetUrl,
@@ -876,6 +892,8 @@ export class CardStudio {
       placeholder: element => this.#api.placeholder(element),
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
       onSelect: id => this.#select(id, { fromCanvas: true }),
+      // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
+      onFit: scale => this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px'),
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
       onDelete: (id, reason) => this.#api.removeElement(id, reason),
       onDuplicate: id => this.#api.duplicate(id),
@@ -943,6 +961,10 @@ export class CardStudio {
   }
 
   #showTab(tab, { keepPanel = false } = {}) {
+    if (tab === 'envelope' || tab === 'cover') {
+      this.#experience.reset();
+      this.#experience.envelope.rotateTo(0, 0);
+    } else this.#experience.closeItem();
     this.#tab = tab;
     this.#syncPage();
     if (keepPanel) this.#syncRail();
@@ -1045,9 +1067,12 @@ export class CardStudio {
     if (this.#canvasView.firstElementChild !== view) this.#canvasView.replaceChildren(view);
     this.element.dataset.view = name;
     this.element.toggleAttribute('data-custom-page', Boolean(this.#customPage()));
+    // Thiệp chính và nội dung chi tiết đặt trên cùng phông nền với phong thư, như người nhận thấy.
+    applyBackground(this.#canvasView, this.#document().cardStudio.background);
     this.#syncStages();
     this.#envelopeTools.hidden = name !== 'envelope';
-    const hint = this.#customPage() ? 'cardStudio.canvas.pageHint'
+    const hint = groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint'
+      : this.#customPage() ? 'cardStudio.canvas.pageHint'
       : { card: 'cardStudio.canvas.cardHint', flow: 'cardStudio.canvas.flowHint' }[name] ?? 'cardStudio.canvas.envelopeHint';
     setText(this.#canvasHint, message(hint));
     const document = this.#document();
@@ -1067,9 +1092,7 @@ export class CardStudio {
       });
     } else if (name === 'envelope') {
       this.#experience.render(document);
-      // Bước Bìa: phong thư đóng kèm chữ bìa và nút "Mở phong thư" như người nhận thấy.
-      if (this.#tab === 'cover' && (this.#experience.opened)) this.#experience.reset();
-      else if (OPEN_TABS.has(this.#tab) && !this.#experience.opened) void this.#openQuietly();
+      if (OPEN_TABS.has(this.#tab) && !this.#experience.opened) void this.#openQuietly();
     }
   }
 
@@ -1211,24 +1234,24 @@ export class CardStudio {
     const mode = this.#document().cardStudio.mode;
     const tabs = GROUPS[groupOf(this.#tab)].filter(tab => mode === 'invitation' || !INVITATION_TABS.has(tab));
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
-    // Tab con xếp lưới cố định (tối đa 4 cột): không xuống dòng hay nhảy chỗ khi đổi tab hoặc khi bảng hiện thanh cuộn.
-    const controls = !model && tabs.length > 1 ? html('div', 'cs-subnav',
-      ...tabs.map(tab => {
-        const button = html('button', 'cs-subnav__button', t('cardStudio.tf.section.' + tab));
-        button.type = 'button';
-        button.dataset.subTab = tab;
-        button.setAttribute('aria-pressed', String(tab === this.#tab));
-        button.addEventListener('click', () => {
-          if (tab !== 'card-fonts') this.#select(null);
-          this.#showTab(tab);
-          this.#panelBody.querySelector('[data-sub-tab="' + tab + '"]')?.focus();
-        }, { signal: this.#signal });
-        return button;
-      })) : null;
-    controls?.style.setProperty('--subnav-columns', String(tabs.length === 4 ? 4 : Math.min(tabs.length, 3)));
+    const controls = !model && tabs.length > 1 ? sectionPicker({
+      label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
+      options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
+      current: this.#tab,
+      onSelect: tab => {
+        if (tab !== 'card-fonts') this.#select(null);
+        this.#showTab(tab);
+        this.#focusSection();
+      },
+    }) : null;
     this.#panelBody.replaceChildren(...[controls, ...this.#panel.nodes].filter(Boolean));
     this.#panelBody.scrollTop = 0;
     this.#panel.set.update(design);
+  }
+
+  #focusSection() {
+    const selector = globalThis.matchMedia(horizontalRail).matches ? '.cs-subnav__select' : '.cs-subnav__button[aria-pressed="true"]';
+    this.#panelBody.querySelector(selector)?.focus({ preventScroll: true });
   }
 
   focusBinding(key) {

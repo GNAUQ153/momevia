@@ -93,19 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.
-- Bố cục mục lục: huy hiệu cạnh khung đầu tiên là **đĩa than** dẫn tới trang **Nhạc** (quay theo nhạc). Studio có thêm bước **Nhạc** trên thanh các bước.
-- **Câu chuyện nhiều chương**: mỗi khối câu chuyện là một chương có nhãn "Chương 01, 02…", ảnh minh hoạ và lựa chọn **Nền chương** (giấy ngà hoặc nền đậm màu con dấu).
-- Bộ thiết kế mới **Ivory Romance** (thiệp cưới ngà và đỏ rượu, hoa dâm bụt, thiên nga, dấu sáp hoa) với bố cục nội dung gợi ý: lời mời, gia đình hai bên, thông tin, lịch trình, lịch ngày vui, địa điểm, bản đồ, nhạc, hai chương câu chuyện, xác nhận tham dự và lời cảm ơn.
+- Trong Studio, bấm phong thư để mở và xem từng vật phẩm. Ở nhóm Vật phẩm, bấm một món trên canvas để chỉnh món đó.
+- Mỗi vật phẩm có thanh Góc xoay riêng. Khi hạ vật phẩm, mặt túi che phần đã lọt vào trong. Giới hạn kéo bám theo đường miệng túi ở vị trí hiện tại và chừa phần nhô ra để cầm lại. Khi triển khai, cập nhật cả giao diện và máy chủ để lưu được tọa độ và góc xoay.
+- Sau khi chọn hoặc kéo thả, vật phẩm tiếp tục nhận phím mũi tên. Giữ Shift để di chuyển bước lớn, nhấn Delete để gỡ và Ctrl/Cmd+Z để hoàn tác. Chọn lớp trên thiệp chính cũng đưa focus về canvas để dùng phím tắt.
+- Các bảng chỉnh sửa dùng chung bộ chọn mục có nhãn đầy đủ trên máy tính và danh sách chọn trên điện thoại. Sticker kèm theo có thư viện hình theo chủ đề như sticker dán trên thiệp và phong thư.
 
 **Các commit gần nhất trên `main`:**
 
+- `2f99374` — Merge pull request #57 from GNAUQ153:fix/card-opening-motion (2026-12-04)
+- `bda76f3` — feat(studio): kéo-thả sắp xếp vật phẩm, cột chi tiết rộng bằng thiệp chính (2026-12-04)
+- `5cb6d64` — test(architecture): khởi động lại backend trước ca kiểm tra giới hạn đăng nhập (2026-12-04)
+- `34d5f4e` — feat(studio): thiệp mời chọn cách soạn từ đầu, bảng chỉnh sửa gọn hơn (2026-12-04)
 - `f8f6289` — chore(deploy): bỏ nhạc mp3 và tệp tham khảo khỏi gói tải lên Railway (2026-12-03)
 - `4344aef` — feat(studio): nhạc đĩa than, câu chuyện nhiều chương, bộ thiệp cưới Ivory Romance (2026-12-03)
-- `32cc49b` — feat(studio): thiệp mời theo hành trình - bìa, mục lục, trang con, khối gia đình và lịch tháng (2026-12-03)
-- `b155ed0` — feat(home): băng chuyền xoay vòng, một popup tạo thiệp chung (2026-12-03)
-- `2926305` — feat(home): băng chuyền mẫu tự trượt, phân trang trang Khám phá (2026-12-03)
-- `18cf176` — feat(explore): bỏ lọc theo loại thiệp, chia mẫu theo dịp và phong cách (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -28,6 +28,13 @@ export const CARD_LIMITS = Object.freeze({
 export const CARD_SIZE = Object.freeze({ width: 600, height: 840 });
 // Mặt trước phong thư (tỉ lệ 3:2) dùng cho sticker dán trên phong thư.
 export const ENVELOPE_SIZE = Object.freeze({ width: 600, height: 400 });
+// Offsets from each enclosure's own anchor, in percent of the insert layer.
+export const ITEM_OFFSET_LIMIT = Object.freeze({ x: 100, y: 200 });
+const ITEM_ANGLES = Object.freeze({ card: -2, record: -8, photo: 6, video: 2, sticker: -7, gift: 6 });
+
+export function itemRotation(items, kind) {
+  return items[kind]?.rotation ?? (kind === 'card' && Object.keys(items).length > 1 ? 6 : ITEM_ANGLES[kind]);
+}
 
 export const CARD_CHOICES = Object.freeze({
   mode: ['greeting', 'invitation'],
@@ -63,14 +70,14 @@ const OBJECT_KEYS = Object.freeze({
   background: ['kind', 'color', 'accent'],
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'elements'],
   page: ['id', 'title', 'card'],
-  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y'],
-  recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y'],
-  photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y'],
-  videoItem: ['kind', 'assetId', 'posterId', 'x', 'y'],
-  stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y'],
-  giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y'],
+  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
+  recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
+  photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
+  videoItem: ['kind', 'assetId', 'posterId', 'x', 'y', 'rotation', 'layer'],
+  stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y', 'rotation', 'layer'],
+  giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
-  decor: ['id', 'stickerId', 'effect', 'x', 'y'],
+  decor: ['id', 'stickerId', 'effect', 'x', 'y', 'layer'],
   utility: ['kind', 'text', 'dateTime', 'photoAssetIds', 'display', 'link'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
@@ -170,6 +177,10 @@ function identifier(value, path) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) fail(path, 'mã không hợp lệ.');
 }
 const optional = (value, key, check) => { if (Object.hasOwn(value, key)) check(value[key]); };
+// Thứ tự lớp của vật phẩm trong phong thư: số nguyên, lớp lớn hơn nằm trên.
+function itemLayer(value, path) {
+  if (!Number.isInteger(value) || value < 1 || value > ITEM_LAYER_MAX) fail(path, `phải là số nguyên trong [1, ${ITEM_LAYER_MAX}].`);
+}
 
 // Liên kết bản đồ người gửi dán vào: chỉ https và tên miền Google Maps, để nút trên thiệp không dẫn đi nơi khác.
 export function isMapsLink(value) {
@@ -465,7 +476,9 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     const itemPath = `${path}.items.${key}`;
     object(item, itemPath, OBJECT_KEYS[`${key}Item`], ['kind']);
     if (item.kind !== key) fail(`${itemPath}.kind`, 'không khớp tên vật phẩm.');
-    for (const axis of ['x', 'y']) optional(item, axis, offset => number(offset, itemPath + '.' + axis, -35, 35));
+    optional(item, 'rotation', angle => number(angle, itemPath + '.rotation', -180, 180));
+    for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(item, axis, offset => number(offset, itemPath + '.' + axis, -limit, limit));
+    optional(item, 'layer', layer => itemLayer(layer, itemPath + '.layer'));
     if (key === 'card') {
       optional(item, 'pageId', id => { if (!pageIds.has(id)) fail(itemPath + '.pageId', 'Trang không tồn tại.'); });
       boolean(item.enabled, `${itemPath}.enabled`);
@@ -504,7 +517,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
         ids.add(entry.id);
         if (!stickerIds.has(entry.stickerId)) fail(at + '.stickerId', 'Sticker không có trong thư viện.');
         choice(entry.effect, at + '.effect', CARD_CHOICES.decorEffect);
-        for (const axis of ['x', 'y']) optional(entry, axis, offset => number(offset, at + '.' + axis, -35, 35));
+        for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(entry, axis, offset => number(offset, at + '.' + axis, -limit, limit));
+        optional(entry, 'layer', layer => itemLayer(layer, at + '.layer'));
       }
     } else {
       if (!stickerIds.has(item.stickerId)) fail(itemPath + '.stickerId', 'Sticker không có trong thư viện.');
@@ -540,6 +554,33 @@ export function pageCard(design, id) {
  * (một chỗ bật/tắt duy nhất, không lệch với công tắc riêng). Tự thiết kế từng trang hoặc thiệp cũ: theo event.rsvp,
  * chưa đặt thì theo ô RSVP trên thiệp.
  */
+// Lớp mặc định của từng loại vật phẩm (khớp z-index trong CSS cũ): thiệp dưới cùng, hình trang trí trên cùng.
+const ITEM_LAYER_MAX = 32;
+const DEFAULT_ITEM_LAYER = Object.freeze({ card: 1, sticker: 2, record: 3, photo: 4, video: 5, gift: 4, decor: 6 });
+const ITEM_LAYER_KINDS = ['card', 'sticker', 'record', 'photo', 'video', 'gift'];
+
+/**
+ * Các vật phẩm đang có trong phong thư, xếp từ lớp dưới cùng lên trên cùng.
+ * Mỗi mục: { key: 'card' | 'record' | … | 'decor:<id>', kind, item }. Cùng lớp thì giữ thứ tự mặc định.
+ */
+export function envelopeLayers(design) {
+  const { items } = design;
+  const entries = ITEM_LAYER_KINDS
+    .filter(kind => items[kind] && (kind !== 'card' || items.card.enabled))
+    .map(kind => ({ key: kind, kind, item: items[kind] }));
+  for (const entry of items.decor?.stickers ?? []) entries.push({ key: 'decor:' + entry.id, kind: 'decor', item: entry });
+  return entries
+    .map((entry, index) => ({ entry, index, layer: entry.item.layer ?? DEFAULT_ITEM_LAYER[entry.kind] }))
+    .sort((a, b) => a.layer - b.layer || a.index - b.index)
+    .map(({ entry }) => entry);
+}
+
+/** Ghi thứ tự lớp mới (mảng key từ dưới lên trên) vào thiết kế: đánh số lại 1..n cho mọi vật phẩm. */
+export function setEnvelopeLayers(design, keys) {
+  const byKey = new Map(envelopeLayers(design).map(entry => [entry.key, entry]));
+  keys.forEach((key, index) => { const entry = byKey.get(key); if (entry) entry.item.layer = Math.min(index + 1, ITEM_LAYER_MAX); });
+}
+
 export function cardRsvpEnabled(design) {
   const onCard = () => cardPages(design).some(page => pageCard(design, page.id).elements
     .some(element => !element.hidden && element.type === 'utility' && element.props.kind === 'rsvp'));

@@ -142,19 +142,22 @@
 }
 
 /* 2. Vùng nội dung chi tiết của thiệp mời (Studio, Xem trước, trang người nhận). */
+/* Cột chi tiết rộng bằng thiệp chính: lề ngoài cố định; lề và cỡ chữ bên trong tính theo cột (cqi), không theo cửa sổ trình duyệt,
+   nên Xem trước điện thoại hiện đúng như điện thoại thật. */
 .cs-details {
+  container-type: inline-size;
   display: grid;
   gap: 18px;
   width: min(760px, 100%);
   margin-inline: auto;
-  padding: clamp(18px, 4vw, 40px) clamp(14px, 4vw, 32px) clamp(28px, 6vw, 56px);
+  padding: 16px 12px 24px;
   color: #2b2230;
   font-family: var(--font-body);
 }
 .cs-detail {
   display: grid;
   gap: 12px;
-  padding: clamp(18px, 4vw, 30px);
+  padding: clamp(16px, 6cqi, 30px);
   border: 1px solid color-mix(in srgb, var(--details-accent) 22%, transparent);
   border-radius: 22px;
   background: var(--details-paper);
@@ -165,7 +168,7 @@
   margin: 0;
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.25rem, 1.05rem + .9vw, 1.625rem);
+  font-size: clamp(1.25rem, 1.05rem + 2cqi, 1.625rem);
   font-weight: 600;
   letter-spacing: -.01em;
 }
@@ -249,7 +252,7 @@
 .cs-detail__day {
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(3.5rem, 2.6rem + 4vw, 5.5rem);
+  font-size: clamp(3rem, 2.2rem + 8cqi, 5.5rem);
   font-weight: 600;
   line-height: 1;
 }
@@ -279,7 +282,8 @@
 .cs-detail__countdown {
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  font-size: clamp(1.25rem, 8cqi, 2.75rem);
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: center;
@@ -478,7 +482,6 @@
 .cs-insert--gift {
   --item-left: 82%;
   --item-rise: 205%;
-  --item-angle: 6deg;
   z-index: 4;
   width: 28%;
   aspect-ratio: 1;
@@ -544,8 +547,16 @@
   height: 100%;
 }
 .cs-canvas__details {
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--cs-paper, #f6f3fa) 70%, #ffffff);
+  container-type: inline-size;
+  padding-bottom: 28px;
+}
+/* Nội dung chi tiết nằm trên phông nền của thiệp, cùng nền kính mờ như trang người nhận,
+   rộng đúng bằng thiệp chính (tối thiểu 320px để chữ không bị chật). */
+.cs-canvas__details > .cs-details {
+  width: min(max(var(--detail-column, 760px), 320px), 100%);
+  margin-top: 28px;
+  border-radius: 24px;
+  background: color-mix(in srgb, #ffffff 55%, transparent);
 }
 .cs-canvas__details .cs-detail {
   cursor: pointer;
@@ -717,6 +728,9 @@
   .cs-type-choice {
     min-height: 0;
   }
+}
+/* Cột chi tiết hẹp (điện thoại, thiệp nhỏ): nhãn nằm trên giá trị thay vì hai cột chật. */
+@container (max-width: 440px) {
   .cs-detail__row,
   .cs-detail__timeline li {
     grid-template-columns: minmax(0, 1fr);
@@ -1026,7 +1040,7 @@
   margin: 12px 0 0;
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.25rem, 1rem + 1vw, 1.7rem);
+  font-size: clamp(1.25rem, 1rem + 2cqi, 1.7rem);
   font-style: italic;
   text-align: center;
   white-space: pre-line;
@@ -1048,7 +1062,7 @@
   margin: 0;
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(2.4rem, 2rem + 2vw, 3.4rem);
+  font-size: clamp(2.2rem, 1.8rem + 4cqi, 3.4rem);
   font-style: italic;
   letter-spacing: -.06em;
 }
@@ -1095,7 +1109,7 @@
 .cs-family__partner {
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(2rem, 1.6rem + 2vw, 3rem);
+  font-size: clamp(1.8rem, 1.4rem + 4cqi, 3rem);
   font-style: italic;
   font-weight: 500;
   line-height: 1.1;
@@ -1119,7 +1133,7 @@
   margin: 0 0 14px;
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem);
+  font-size: clamp(1.3rem, 1rem + 2.4cqi, 1.9rem);
   font-style: italic;
   text-align: center;
   text-transform: capitalize;
@@ -1327,7 +1341,7 @@
   margin: 0;
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem);
+  font-size: clamp(1.3rem, 1rem + 2.4cqi, 1.9rem);
   font-style: italic;
 }
 .cs-music__quote {
@@ -1381,7 +1395,7 @@
   text-transform: uppercase;
 }
 .cs-detail--story .cs-detail__title {
-  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.3rem);
+  font-size: clamp(1.5rem, 1.1rem + 3.2cqi, 2.3rem);
 }
 .cs-detail--story .cs-detail__text {
   text-align: left;
@@ -1769,6 +1783,7 @@
   box-shadow: 0 14px 28px -16px rgb(70 36 48 / 32%);
 }
 .cs-viewer__stage.is-scroll > .cs-details {
+  width: min(max(var(--detail-column, 760px), 320px), 100%);
   margin-top: 28px;
   border-radius: 24px;
   background: color-mix(in srgb, #ffffff 55%, transparent);
@@ -2173,4 +2188,83 @@
 }
 .cs-rsvp-summary .cs-panel__note {
   margin: 0;
+}
+
+/* 26. Vật phẩm › Sắp xếp: thứ tự lớp khi mở phong thư, dòng đầu nằm trên cùng. */
+.cs-item-order__row {
+  gap: 6px;
+}
+.cs-item-order__art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f6f1fa;
+  color: #5e5367;
+}
+.cs-item-order__art > svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+.cs-item-order__art > .cs-sticker,
+.cs-item-order__art > :not(svg) {
+  width: 100%;
+  height: 100%;
+}
+.cs-item-order .cs-layer__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cs-item-order__badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #efe8fb;
+  color: #5631a4;
+  font-size: 11px;
+  font-weight: 600;
+}
+.cs-item-order .cs-icon-button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.cs-item-order__row {
+  position: relative;
+  padding-left: 2px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-item-order__grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 36px;
+  color: #a399ad;
+  cursor: grab;
+  touch-action: none;
+}
+.cs-item-order__grip svg {
+  stroke-width: 3.4;
+}
+.cs-item-order__row:hover .cs-item-order__grip {
+  color: #5e5367;
+}
+.cs-item-order {
+  position: relative;
+}
+.cs-item-order.is-sorting {
+  cursor: grabbing;
+}
+.cs-item-order__row.is-dragging {
+  z-index: 2;
+  border-color: #c9b8ef;
+  box-shadow: 0 12px 24px -12px rgb(43 34 48 / 45%);
+  cursor: grabbing;
 }

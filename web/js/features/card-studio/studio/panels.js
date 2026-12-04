@@ -2,7 +2,7 @@ import { t } from '../../../core/i18n.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
-  elementId, isMapsLink, stickerById } from '../../../shared/card-studio/index.js';
+  elementId, envelopeLayers, isMapsLink, itemRotation, setEnvelopeLayers, stickerById } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { detailsMode } from '../render/details.js';
 import { effectIcon } from '../render/ambience.js';
@@ -14,6 +14,7 @@ import { coverPanel, detailsPanel } from './details-panel.js';
 import { randomGiftPanel } from './random-gift-panel.js';
 import { canRecordVideo, captureMedia } from './camera.js';
 import { icon } from './icons.js';
+import { itemSections } from './section-picker.js';
 
 const PALETTE = Object.freeze(['#fbf5ea', '#efe2cc', '#f6e3d6', '#f4d6d0', '#e9b0bc', '#c8243f', '#9e1b32', '#f6d56b', '#c9a45c',
   '#cbc3f3', '#7c6cf2', '#2d3bbf', '#1f2a44', '#6f8f5b', '#2f6f52', '#ffffff', '#2b2230']);
@@ -350,7 +351,11 @@ function layerList(api, set) {
     layers.replaceChildren(...[...design.card.elements].reverse().map(model => {
       const name = html('button', 'cs-layer__name', layerName(model));
       name.type = 'button';
-      name.addEventListener('click', () => api.select(model.id));
+      name.addEventListener('click', () => {
+        // Chọn lớp thay bảng ngay, có thể trước khi details phát sự kiện toggle.
+        api.state.layersOpen = true;
+        api.select(model.id);
+      });
       const row = html('li', 'cs-layer', name,
         iconButton('eye', t(model.hidden ? 'cardStudio.layer.show' : 'cardStudio.layer.hide'), () => api.updateElement(model.id, item => { item.hidden = !item.hidden; }, 'visibility')),
         iconButton('trash', t('cardStudio.layer.delete'), () => api.removeElement(model.id)));
@@ -679,7 +684,7 @@ function decorPanel(api, set) {
 // So khớp không phân biệt dấu: "hoa" tìm được "Hoa cúc", "tim" tìm được "Tem trái tim".
 const searchable = value => value.normalize('NFD').replace(/[\u0300-\u036f]/gu, '').replace(/đ/gu, 'd').replace(/Đ/gu, 'D').toLocaleLowerCase('vi');
 
-function stickerLibrary(api, set, target, onPick = id => api.addSticker(id, target)) {
+function stickerPicker(api, onPick, selected) {
   const filters = ['all', 'animated', ...STICKER_THEMES];
   const grid = html('div', 'cs-sticker-grid');
   const search = html('input', 'cs-input cs-sticker-search__input');
@@ -702,10 +707,13 @@ function stickerLibrary(api, set, target, onPick = id => api.addSticker(id, targ
     const stickers = STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme))
       .filter(item => !query || searchable(t(`cardStudio.sticker.${item.id}`)).includes(query) || item.id.toLowerCase().includes(query));
     empty.hidden = stickers.length > 0;
+    const selectedId = selected?.();
     grid.replaceChildren(...stickers.map(sticker => {
       const name = t(`cardStudio.sticker.${sticker.id}`);
       const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', name));
       node.type = 'button';
+      node.dataset.sticker = sticker.id;
+      if (selected) node.setAttribute('aria-pressed', String(selectedId === sticker.id));
       node.title = name;
       node.addEventListener('click', () => onPick(sticker.id));
       return node;
@@ -713,30 +721,35 @@ function stickerLibrary(api, set, target, onPick = id => api.addSticker(id, targ
   }
   themeChoice.select.value = api.state.stickerTheme;
   renderGrid(themeChoice.select.value);
-  return [section(null, html('div', 'cs-sticker-search', search, themeChoice.select), grid, empty),
+  return { node: section(null, html('div', 'cs-sticker-search', search, themeChoice.select), grid, empty), update() {
+    const previous = grid.querySelector('[aria-pressed="true"]');
+    previous?.setAttribute('aria-pressed', 'false');
+    const id = selected?.();
+    if (id) grid.querySelector(`[data-sticker="${CSS.escape(id)}"]`)?.setAttribute('aria-pressed', 'true');
+  } };
+}
+
+function stickerLibrary(api, set, target, onPick = id => api.addSticker(id, target)) {
+  return [stickerPicker(api, onPick).node,
     target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
 }
 
 function stickersPanel(api, set) {
-  const inserts = [['none', t('cardStudio.packet.noSticker')], ...STICKERS.map(({ id }) => [id, t('cardStudio.sticker.' + id)])];
-  const select = menu(t('cardStudio.packet.sticker'), inserts, id => api.setItem('sticker', id === 'none' ? null : { kind: 'sticker', stickerId: id }));
-  const activeIds = new Set(inserts.map(([id]) => id));
-  const unavailable = html('option');
-  unavailable.hidden = true;
-  unavailable.disabled = true;
+  const stickerIdOf = design => stickerById(design.items.sticker?.stickerId)?.id ?? null;
+  const current = html('div', 'cs-enclosed-sticker');
+  const remove = iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem('sticker', null));
+  let previous;
   return [section(t('cardStudio.packet.sticker'),
-    set.add({ node: select.node, update(design) {
-      const current = stickerById(design.items.sticker?.stickerId)?.id ?? 'none';
-      if (activeIds.has(current)) unavailable.remove();
-      else {
-        unavailable.value = current;
-        unavailable.textContent = t('cardStudio.sticker.' + current);
-        select.select.append(unavailable);
-      }
-      select.select.value = current;
+    set.add({ node: current, update(design) {
+      const id = stickerIdOf(design);
+      if (id === previous) return;
+      previous = id;
+      current.replaceChildren(...(id ? [renderSticker(id), html('span', '', t('cardStudio.sticker.' + id)), remove].filter(Boolean)
+        : [html('span', '', t('cardStudio.packet.noSticker'))]));
     } }),
     itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
-      write: animate => api.patchItem('sticker', { animate }) })))];
+      write: animate => api.patchItem('sticker', { animate }) }))),
+    set.add(stickerPicker(api, stickerId => api.setItem('sticker', { kind: 'sticker', stickerId }), () => stickerIdOf(api.design())))];
 }
 
 function itemSetting(set, kind, control) {
@@ -760,10 +773,169 @@ function videoPanel(api, set) {
       html('div', 'cs-button-row', locked('cardStudio.videoItem.upload', 'upload'), locked('cardStudio.camera.recordVideo', 'video'), remove),
       html('p', 'cs-soon', html('strong', '', t('cardStudio.videoItem.soonTitle')), ' ', t('cardStudio.videoItem.soon')))];
   }
+  const input = html('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.hidden = true;
+  input.addEventListener('change', () => {
+    const [file] = input.files;
+    input.value = '';
+    if (file) void api.attachPoster(file);
+  });
+  const poster = html('img', 'cs-poster-thumb');
+  poster.alt = '';
+  const cover = button(t('cardStudio.tf.poster'), () => input.click(), { icon: icon('upload', 16) });
   return [section(null, lead,
     attachControl(api, set, 'video', 'video/webm,.webm', 'cardStudio.videoItem.upload',
       item => t(item ? 'cardStudio.tf.videoReady' : 'cardStudio.tf.videoEmpty'),
-      [canRecordVideo() ? cameraButton(api, 'video', 'video', 'cardStudio.camera.recordVideo', 'video') : null]))];
+      [canRecordVideo() ? cameraButton(api, 'video', 'video', 'cardStudio.camera.recordVideo', 'video') : null]),
+    set.add({ node: html('div', 'cs-section', cover, input, poster), update(design) {
+      cover.hidden = !design.items.video;
+      const id = design.items.video?.posterId;
+      poster.hidden = !id;
+      if (id) poster.src = api.assetUrl(id);
+      else poster.removeAttribute('src');
+    } }))];
+}
+
+function itemsPanel(api, set) {
+  const list = html('ul', 'cs-layer-list');
+  let signature;
+  return [section(null,
+    set.add({ node: list, update(design) {
+      const present = Object.keys(itemSections).filter(key => key === 'card' ? design.items.card.enabled : design.items[key]);
+      const next = present.join(',');
+      if (signature === next) return;
+      signature = next;
+      list.replaceChildren(...present.map(key => html('li', 'cs-layer',
+        button(t('cardStudio.tf.section.' + itemSections[key]), () => api.showTab(itemSections[key])),
+        iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem(key, null)))));
+    } }))];
+}
+
+// Sắp xếp: thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
+const ORDER_ICONS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
+
+function itemOrderName({ kind, item }) {
+  if (kind === 'decor') return t('cardStudio.sticker.' + item.stickerId);
+  return t({ card: 'cardStudio.item.card', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
+    video: 'cardStudio.tab.video', sticker: 'cardStudio.packet.sticker', gift: 'cardStudio.packet.gift' }[kind]);
+}
+
+// Kéo-thả trong danh sách: dòng đang kéo đi theo con trỏ, các dòng khác trượt nhường chỗ; thả ra mới lưu.
+// Chuột kéo được cả dòng; cảm ứng kéo bằng tay nắm để vẫn cuộn bảng được. Nút mũi tên giữ cho bàn phím.
+function sortableRows(list, onDrop) {
+  let drag = null;
+  const slide = mutate => {
+    const rows = [...list.children].filter(row => row !== drag.row);
+    const before = new Map(rows.map(row => [row, row.getBoundingClientRect().top]));
+    mutate();
+    for (const row of rows) {
+      const delta = before.get(row) - row.getBoundingClientRect().top;
+      if (delta && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        row.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    }
+  };
+  const finish = commit => {
+    if (!drag) return;
+    const { row, moved, order } = drag;
+    drag = null;
+    row.style.removeProperty('transform');
+    row.classList.remove('is-dragging');
+    list.classList.remove('is-sorting');
+    const next = [...list.children].map(node => node.dataset.itemKey);
+    if (moved && commit && next.join() !== order.join()) onDrop(next);
+    else if (moved) onDrop(null);
+  };
+  list.addEventListener('pointerdown', event => {
+    const row = event.target.closest('.cs-item-order__row');
+    if (!row || drag || event.button !== 0 || event.target.closest('button')) return;
+    if (event.pointerType !== 'mouse' && !event.target.closest('.cs-item-order__grip')) return;
+    event.preventDefault();
+    const box = row.getBoundingClientRect();
+    drag = { row, id: event.pointerId, startY: event.clientY, grab: event.clientY - box.top, moved: false,
+      order: [...list.children].map(node => node.dataset.itemKey) };
+    // Giữ con trỏ ở cả danh sách: dòng được chuyển chỗ trong DOM khi kéo sẽ làm mất capture nếu giữ ở dòng.
+    list.setPointerCapture(event.pointerId);
+  });
+  list.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.moved && Math.abs(event.clientY - drag.startY) < 4) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      drag.row.classList.add('is-dragging');
+      list.classList.add('is-sorting');
+    }
+    // So theo vị trí bố cục (offsetTop), không theo hình đang trượt, để thứ tự không nhảy qua lại.
+    const pointer = event.clientY - list.getBoundingClientRect().top;
+    const after = [...list.children].filter(row => row !== drag.row)
+      .find(row => pointer < row.offsetTop + row.offsetHeight / 2) ?? null;
+    if (after !== drag.row.nextElementSibling) slide(() => list.insertBefore(drag.row, after));
+    const top = pointer - drag.grab;
+    drag.row.style.transform = `translateY(${top - drag.row.offsetTop}px)`;
+  });
+  list.addEventListener('pointerup', event => { if (drag?.id === event.pointerId) finish(true); });
+  list.addEventListener('pointercancel', event => { if (drag?.id === event.pointerId) finish(false); });
+  list.addEventListener('lostpointercapture', () => finish(true));
+}
+
+function itemOrderPanel(api, set) {
+  const list = html('ol', 'cs-layer-list cs-item-order');
+  const empty = html('p', 'cs-panel__note', t('cardStudio.itemOrder.empty'));
+  let refocus = null;
+  // keys: thứ tự từ dưới cùng lên trên cùng.
+  const commit = keys => api.update(design => setEnvelopeLayers(design, keys), t('cardStudio.itemOrder.history'));
+  const move = (key, step) => {
+    const keys = envelopeLayers(api.design()).map(entry => entry.key);
+    const index = keys.indexOf(key);
+    const target = index + step;
+    if (index < 0 || target < 0 || target >= keys.length) return;
+    [keys[index], keys[target]] = [keys[target], keys[index]];
+    commit(keys);
+  };
+  const arrow = (name, label, onClick, disabled) => {
+    const node = iconButton(name, label, onClick);
+    node.disabled = disabled;
+    return node;
+  };
+  const render = design => {
+    // Danh sách hiển thị từ trên cùng xuống dưới cùng; "lên trước" = lên một lớp.
+    const layers = envelopeLayers(design).reverse();
+    empty.hidden = layers.length > 1;
+    list.hidden = layers.length < 2;
+    list.replaceChildren(...layers.map((entry, index) => {
+      const name = itemOrderName(entry);
+      const art = entry.kind === 'decor' ? renderSticker(entry.item.stickerId) : icon(ORDER_ICONS[entry.kind], 18);
+      const badge = index === 0 ? t('cardStudio.itemOrder.top') : index === layers.length - 1 ? t('cardStudio.itemOrder.bottom') : '';
+      const grip = html('span', 'cs-item-order__grip', icon('grip', 18));
+      grip.title = t('cardStudio.itemOrder.drag');
+      grip.setAttribute('aria-hidden', 'true');
+      const row = html('li', 'cs-layer cs-item-order__row', grip,
+        html('span', 'cs-item-order__art', art),
+        html('span', 'cs-layer__name', name, badge ? html('small', 'cs-item-order__badge', badge) : null),
+        arrow('up', t('cardStudio.itemOrder.forward', { name }), () => {
+          refocus = [entry.key, 'up'];
+          move(entry.key, 1);
+        }, index === 0),
+        arrow('down', t('cardStudio.itemOrder.backward', { name }), () => {
+          refocus = [entry.key, 'down'];
+          move(entry.key, -1);
+        }, index === layers.length - 1));
+      row.dataset.itemKey = entry.key;
+      return row;
+    }));
+    if (refocus) {
+      const [key, direction] = refocus;
+      refocus = null;
+      const buttons = [...list.querySelectorAll(`[data-item-key="${key}"] button`)];
+      // Đã lên trên cùng (hoặc xuống dưới cùng): chuyển focus sang nút còn bấm được.
+      (direction === 'up' ? [buttons[0], buttons[1]] : [buttons[1], buttons[0]]).find(button => button && !button.disabled)?.focus();
+    }
+  };
+  // Thả ra: lưu thứ tự mới; thả về chỗ cũ hoặc huỷ kéo thì dựng lại danh sách như trước.
+  sortableRows(list, keys => (keys ? commit([...keys].reverse()) : render(api.design())));
+  set.add({ node: list, update: render });
+  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.itemOrder.lead')), list, empty)];
 }
 
 function backgroundPanel(api, set) {
@@ -935,17 +1107,26 @@ function customPagePanel(api, set) {
 }
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
-  details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
+  items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
   'card-fonts': cardFontsPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
-  'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel,
+  'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,
   background: backgroundPanel, effects: effectsPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */
 export function buildPanel(tab, api) {
   const set = new ControlSet();
   const nodes = BUILDERS[tab](api, set).filter(Boolean);
+  const kind = Object.keys(itemSections).find(key => itemSections[key] === tab);
+  if (kind) {
+    const angle = slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180, read: design => itemRotation(design.items, kind),
+      write: value => api.rotateItem(kind, value), format: value => value + '°' });
+    nodes[0].append(set.add({ node: angle.node, update(design) {
+      angle.node.hidden = kind === 'card' ? !design.items.card.enabled : !design.items[kind];
+      angle.update(design);
+    } }));
+  }
   return { nodes, set };
 }
 

@@ -3,9 +3,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 
 export async function runStudioSetBrowserQa({ browser, base, admin, sender, guest, apiJson }) {
-  const id = 'qa-managed-card-set';
   const title = 'Bộ thiệp QA mới';
-  const endpoint = `/api/designs/admin/studio-catalog/set/${id}`;
   const { design: source } = await apiJson(await admin.post('/api/designs/designs', { data: {
     source: { kind: 'blank' }, title: 'Bản nháp riêng QA', presetId: 'envelope-basic', editor: 'card', cardTemplate: 'cherry-post', mutationId: randomUUID(),
   } }), 201);
@@ -19,17 +17,86 @@ export async function runStudioSetBrowserQa({ browser, base, admin, sender, gues
   try {
     await editor.goto(base + '/admin');
     await editor.locator('.admin-workspace__nav [href="/admin/studio-catalog"]').click();
+    const rows = editor.locator('[data-catalog-row]');
+    await rows.first().waitFor();
+    const rowIds = () => rows.evaluateAll(nodes => nodes.map(node => node.dataset.catalogRow));
+    const originalIds = await rowIds();
+    assert(originalIds.length > 1);
+    await rows.first().getByRole('link', { name: 'Thiết kế thiệp' }).click();
+    await editor.locator('[data-editor-action="studio"]').click();
+    await rows.first().waitFor();
+    assert.deepEqual(await rowIds(), originalIds);
+    assert.equal(await editor.locator('[data-catalog-filter] [name=q]').inputValue(), '');
+    await editor.goto(base + '/admin/studio-catalog?kind=set&q=cherry');
+    await rows.first().getByRole('link', { name: 'Thiết kế thiệp' }).click();
+    await editor.locator('[data-editor-action="studio"]').click();
+    await rows.first().waitFor();
+    assert.deepEqual(await rowIds(), ['cherry-post']);
+    await editor.goto(base + '/admin/studio-catalog');
+    await editor.locator('[data-catalog-new]').click();
+    await editor.locator('.cs-studio').waitFor();
+    await editor.locator('[data-editor-action="studio"]').click();
+    await rows.first().waitFor();
+    assert.deepEqual(await rowIds(), originalIds);
+    await editor.locator('[data-catalog-new]').click();
+    await editor.locator('.cs-studio').waitFor();
+    const id = new URL(editor.url()).pathname.split('/').at(-2);
+    const endpoint = '/api/designs/admin/studio-catalog/set/' + id;
     const post = (suffix, trigger) => Promise.all([editor.waitForResponse(response =>
       response.request().method() === 'POST' && new URL(response.url()).pathname === endpoint + suffix), trigger.click()])
       .then(([response]) => apiJson(response, 200));
-    await editor.locator('[data-catalog-new]').click();
-    const metadata = editor.locator('[data-catalog-edit]');
-    await metadata.locator('[name=id]').fill(id);
-    await metadata.locator('[name=nameVi]').fill(title);
-    await metadata.locator('[name=nameEn]').fill('New QA Card Set');
-    await metadata.locator('[name=descriptionVi]').fill('Mẫu QA dùng để kiểm tra bố cục và luồng xuất bản.');
-    await metadata.locator('[name=descriptionEn]').fill('QA set for the publishing flow.');
-    await post('', metadata.locator('[type=submit]'));
+    await editor.locator('[data-editor-field="title"]').fill(title);
+    await editor.locator('[data-set-mode]').selectOption('invitation');
+    await editor.locator('.cs-rail__item[data-tab="details"]').waitFor();
+    await editor.locator('.cs-rail__item[data-tab="card"]').click();
+    const sample = 'Lời chúc được soạn trong Card Studio';
+    const message = editor.locator('[data-card-binding="message"]').first();
+    await editor.locator('details').filter({ has: message }).locator('summary').first().click();
+    await message.fill(sample);
+    const [photoChooser] = await Promise.all([editor.waitForEvent('filechooser'),
+      editor.getByRole('button', { name: 'Tải ảnh lên', exact: true }).click()]);
+    const samplePhoto = await sharp({ create: { width: 16, height: 14, channels: 3, background: '#ce6655' } }).png().toBuffer();
+    await Promise.all([editor.waitForResponse(response => new URL(response.url()).pathname === endpoint + '/editor/assets' && response.status() === 201),
+      photoChooser.setFiles({ name: 'sample.png', mimeType: 'image/png', buffer: samplePhoto })]);
+    await editor.locator('.cs-editor .cs-el--image img').first().waitFor();
+    await editor.locator('[data-editor-action="save-draft"]').click();
+    await editor.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    const readEditor = async () => (await apiJson(await admin.get(endpoint + '/editor'), 200)).design;
+    assert.equal((await readEditor()).document.bindings.message.value, sample);
+    await editor.locator('[data-editor-action="set-cover"]').click();
+    const coverDialog = editor.locator('.catalog-upload-dialog[open]');
+    await coverDialog.locator('[name=file]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: samplePhoto });
+    await coverDialog.locator('[name=author]').fill('QA');
+    await coverDialog.locator('[name=license]').fill('Synthetic QA');
+    await post('/cover', coverDialog.locator('[data-upload-save]'));
+    await coverDialog.locator('[data-upload-result] img').waitFor();
+    await coverDialog.locator('[data-upload-dismiss]').click();
+    await editor.locator('[data-editor-field="title"]').fill(title + '!');
+    await post('/editor/save', editor.locator('[data-editor-action="save-draft"]'));
+    await editor.locator('[data-editor-field="title"]').fill(title);
+    await post('/editor/save', editor.locator('[data-editor-action="save-draft"]'));
+    assert(!(await apiJson(await guest.get('/api/designs/studio-catalog?kind=set'), 200)).sets.some(set => set.id === id));
+    await editor.reload();
+    await editor.locator('[data-editor-action="preview"]').click();
+    await editor.locator('[data-editor-action="preview-send"]').click();
+    const publishDialog = editor.locator('.catalog-command-dialog[open]');
+    await publishDialog.locator('[name="reason"]').selectOption('scheduled');
+    const { item: firstRelease } = await post('/publish', publishDialog.locator('[type=submit]'));
+    assert.equal(firstRelease.published.definition.bindings.message.value, sample);
+    await senderPage.goto(base + '/explore');
+    const authored = senderPage.locator('.design-set').filter({ hasText: title });
+    await authored.waitFor({ state: 'attached' });
+    if (!await authored.isVisible()) await senderPage.locator('[data-design-pagination] .pagination__number').last().click();
+    await authored.locator('.design-set__use').click();
+    await senderPage.locator('dialog.create-dialog[open] .create-choice--greeting').click();
+    await senderPage.locator('.cs-studio').waitFor();
+    const personal = await apiJson(await sender.get('/api/designs/designs/' + new URL(senderPage.url()).pathname.split('/').at(-1)), 200);
+    assert.equal(personal.design.document.bindings.message.value, sample);
+    const sourceAsset = firstRelease.published.definition.assets[0].assetId;
+    const copiedAsset = personal.design.document.assets[0].assetId;
+    assert.notEqual(sourceAsset, copiedAsset);
+    assert.equal((await sender.get('/api/designs/designs/' + personal.design.id + '/assets/' + copiedAsset)).status(), 200);
+    await editor.locator('[data-catalog-item="' + id + '"]').click();
     const importForm = editor.locator('[data-catalog-import]');
     const panel = form => editor.locator('details').filter({ has: form }).locator('summary');
     await panel(importForm).click();

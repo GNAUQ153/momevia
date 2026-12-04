@@ -114,6 +114,47 @@ test('Cover needs rights and bytes, stays private until a published version and 
   assert.deepEqual(await catalog.publicSetCover('ivory-romance', 3), draftMedia);
 });
 
+test('Direct authoring preserves sample text and owned image copies across revisions and concurrent edits', async t => {
+  const { catalog, designs } = await fixture(t);
+  const id = randomUUID();
+  await assert.rejects(catalog.openSetEditor(sender, id, 'vi', true), { status: 403 });
+  const { design } = await catalog.openSetEditor(admin, id, 'vi', true);
+  assert.equal(design.revision, 0);
+  await assert.rejects(catalog.detail(admin, 'set', id), { status: 404 });
+  const bytes = await sharp({ create: { width: 12, height: 8, channels: 3, background: '#824846' } }).png().toBuffer();
+  const image = await catalog.setAssets.upload('image', { mime: 'image/png', bytes });
+  const doc = design.document;
+  doc.cardStudio = createCardDesign({ templateId: 'ivory-romance', mode, copy: () => 'Sample line' });
+  doc.cardStudio.card.elements.find(element => element.type === 'image').props.assetId = image.id;
+  doc.assets.push({ kind: 'image', assetId: image.id });
+  doc.bindings.message.value = 'An editable wish';
+  const save = { title: 'Sample invitation', document: doc, mutationId: randomUUID(), expectedRevision: 0 };
+  const ack = await catalog.saveSetDesign(admin, id, save);
+  assert.deepEqual(await catalog.saveSetDesign(admin, id, save), ack);
+  assert.equal(await catalog.getPublished('set', id), null);
+  const published = await catalog.command(admin, 'set', id, 'publish', action(ack.savedRevision));
+  const [first, second] = await Promise.all([sender, { sub: 'another', role: 'sender' }].map(user => designs.create(user, sourceInput(id))));
+  const personal = first.design.document;
+  assert.equal(personal.bindings.message.value, save.document.bindings.message.value);
+  assert(personal.cardStudio.card.elements.some(el => el.props.text === 'Sample line'));
+  const ownImage = personal.assets[0].assetId;
+  assert.notEqual(ownImage, image.id);
+  assert.notEqual(ownImage, second.design.document.assets[0].assetId);
+  assert.equal(personal.cardStudio.card.elements.find(el => el.type === 'image').props.assetId, ownImage);
+  assert(designs.assetExists(await designs.repository.getAsset(sender.sub, ownImage)));
+  personal.bindings.message.value = 'Changed just for me';
+  await designs.save(sender, first.design.id, { title: first.design.title, document: personal, mutationId: randomUUID(), expectedRevision: 1 });
+  const edits = await Promise.allSettled(['A', 'B'].map(name => catalog.saveSetDesign(admin, id, {
+    ...save, title: name, mutationId: randomUUID(), expectedRevision: published.revision,
+  })));
+  assert.equal(edits.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(edits.find(result => result.status === 'rejected').reason.status, 409);
+  const live = await catalog.getPublished('set', id);
+  assert.equal(live.name.vi, save.title);
+  assert.equal(live.definition.bindings.message.value, 'An editable wish');
+  assert.equal(live.definition.assets[0].assetId, image.id);
+});
+
 test('Resource preview is versioned separately from the Studio renderer and requires publication for public reads', async t => {
   const { catalog } = await fixture(t);
   const { items } = await catalog.adminList(admin, { kind: 'resource', page: 1 });

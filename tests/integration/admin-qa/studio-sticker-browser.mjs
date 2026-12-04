@@ -17,25 +17,34 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     const filter = editor.locator('[data-catalog-filter]');
     await filter.locator('[name=kind]').selectOption('sticker');
     await filter.locator('[type=submit]').click();
-    await editor.locator('[data-catalog-new]').click();
-    const metadata = editor.locator('[data-catalog-edit]');
-    await metadata.locator('[name=id]').fill(id);
-    await metadata.locator('[name=nameVi]').fill('Sticker động QA');
-    await metadata.locator('[name=nameEn]').fill('QA Motion Sticker');
-    await metadata.locator('[name=order]').fill('0');
-    await post('', metadata.locator('[type=submit]'));
-    const upload = editor.locator('[data-catalog-sticker-media]');
-    await editor.locator('details').filter({ has: upload }).locator('summary').click();
+    assert.equal(await filter.getByRole('button', { name: 'Tải ảnh sticker' }).count(), 0);
+    await filter.getByRole('button', { name: 'Thêm sticker' }).click();
+    const dialog = editor.locator('.catalog-upload-dialog[open]');
+    const upload = dialog.locator('[data-resource-upload]');
+    await upload.locator('[name=id]').fill(id);
+    await upload.locator('[name=nameVi]').fill('Sticker động QA');
+    await upload.locator('[name=nameEn]').fill('QA Motion Sticker');
+    await upload.locator('summary').filter({ hasText: 'Thông tin bổ sung' }).click();
+    await upload.locator('[name=order]').fill('3');
+    await upload.locator('[name=priceVnd]').fill('20000');
     const buffer = await sharp({ create: { width: 48, height: 48, channels: 4, background: '#ae372a' } }).png().toBuffer();
     await upload.locator('[name=file]').setInputFiles({ name: 'qa-sticker.png', mimeType: 'image/png', buffer });
-    await upload.locator('[name=rightsAuthor]').fill('QA');
-    await upload.locator('[name=rightsLicense]').fill('Synthetic QA artwork');
+    await upload.locator('[name=author]').fill('QA');
+    await upload.locator('[name=license]').fill('Synthetic QA artwork');
     await upload.locator('[name=motion]').selectOption('bob');
     await post('/media', upload.locator('[type=submit]'));
-    const actions = editor.locator('[data-catalog-action]');
-    await actions.locator('[name=reason]').selectOption('scheduled');
-    const { item: live } = await post('/publish', actions.locator('button[value=publish]'));
+    const publish = dialog.locator('[data-upload-publish]');
+    await publish.locator('[name=reason]').selectOption('scheduled');
+    const { item: live } = await post('/publish', publish.locator('[type=submit]'));
     assert.equal(live.status, 'published');
+    assert.equal(live.published.order, 3);
+    assert.equal(live.published.priceVnd, 20000);
+    await dialog.locator('[data-upload-result] a[target=_blank]').waitFor();
+    await dialog.locator('[data-upload-dismiss]').click();
+    await filter.locator('[name=q]').fill(id);
+    await filter.locator('[type=submit]').click();
+    await editor.locator('[data-catalog-item="' + id + '"]').click();
+    const actions = editor.locator('[data-catalog-action]');
 
     const { design } = await apiJson(await sender.post('/api/designs/designs', { data: {
       source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', cardTemplate: 'cherry-post',
@@ -46,6 +55,21 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     await studio.locator('.cs-studio .cs-env').first().waitFor();
     const panel = studio.locator('.cs-rail__item[data-tab=stickers]');
     const subTab = studio.locator('[data-sub-tab=envelope-stickers]');
+    if (await panel.getAttribute('aria-expanded') !== 'true') await panel.click();
+    await subTab.click();
+    assert.equal(await studio.getByRole('button', { name: 'Thêm vào thư viện sticker' }).count(), 0);
+    const [picker] = await Promise.all([studio.waitForEvent('filechooser'),
+      studio.getByRole('button', { name: 'Tải sticker vào thiệp' }).click()]);
+    const privateSave = studio.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === apiPath + '/save');
+    await picker.setFiles({ name: 'personal.png', mimeType: 'image/png', buffer });
+    await apiJson(await privateSave, 200);
+    const privateDraft = (await apiJson(await sender.get(apiPath), 200)).design;
+    const ownSticker = privateDraft.document.cardStudio.envelope.stickers.find(s => s.props.sticker === 'uploaded-image');
+    assert(ownSticker?.props.assetId);
+    const privateImage = apiPath + '/assets/' + ownSticker.props.assetId;
+    assert.equal((await guest.get(privateImage)).status(), 401);
+    await studio.reload();
+    await studio.locator('.cs-env image[href="' + privateImage + '"]').first().waitFor();
     if (await panel.getAttribute('aria-expanded') !== 'true') await panel.click();
     await subTab.click();
     const pick = studio.locator(`button[data-sticker="${id}"]`);
@@ -81,6 +105,7 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     await subTab.click();
     assert.equal(await pick.count(), 0);
     await recipient.goto(base + `/g/${gift.slug}`);
+    await recipient.locator('.cs-env image[href*="' + ownSticker.props.assetId + '"]').first().waitFor();
     const rendered = recipient.locator(motion).first();
     await rendered.waitFor();
     assert.equal(await rendered.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
@@ -89,6 +114,28 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     const served = await guest.get(`/api/designs/studio-catalog/sticker-media/${id}/${live.publishedRevision}`);
     assert.equal(served.status(), 200);
     assert.match(served.headers()['content-type'], /image\/webp/);
+
+    await editor.goto(base + '/admin/studio-catalog/set/cherry-post/edit');
+    await editor.locator('.cs-rail__item[data-tab=stickers]').click();
+    await editor.getByRole('button', { name: 'Thêm vào thư viện sticker' }).click();
+    const shared = editor.locator('.catalog-upload-dialog');
+    const newId = 'qa-in-studio-sticker';
+    const newPath = '/api/designs/admin/studio-catalog/sticker/' + newId;
+    await shared.locator('[name=newId]').fill(newId);
+    await shared.locator('[name=nameVi]').fill('Sticker từ Studio');
+    await shared.locator('[name=nameEn]').fill('Studio sticker');
+    await shared.locator('[name=author]').fill('QA');
+    await shared.locator('[name=license]').fill('Synthetic QA artwork');
+    await shared.locator('[name=file]').setInputFiles({ name: 'shared.png', mimeType: 'image/png', buffer });
+    await shared.locator('[data-upload-save]').click();
+    await shared.locator('[data-upload-publish] [name=reason]').selectOption('scheduled');
+    assert(!(await apiJson(await guest.get('/api/designs/studio-catalog?kind=sticker'), 200)).stickers.some(s => s.id === newId));
+    await Promise.all([editor.waitForResponse(response => new URL(response.url()).pathname === newPath + '/publish'),
+      shared.locator('[data-upload-publish] button').click()]);
+    await shared.locator('[data-upload-result] a[target=_blank]').waitFor();
+    await shared.locator('[data-upload-dismiss]').click();
+    await editor.locator('button[data-sticker="' + newId + '"]').click();
+    await editor.locator('.editor-save-status[data-tone=saved]').waitFor();
     console.log('PASS Admin uploads, publishes and hides moving sticker; Studio picker, saved draft, reduced-motion recipient, and pinned media verified');
   } finally {
     await Promise.all([editor.close(), studio.close(), recipient.close()]);

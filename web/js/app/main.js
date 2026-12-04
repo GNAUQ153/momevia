@@ -442,7 +442,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
       const replyEnabled = card && gift.documentSnapshot.cardStudio.event?.reply && gift.replyPermissions?.canSend;
       // Thiệp mời: chạm vào thiệp chính, lướt xuống dưới thiệp để đọc nội dung chi tiết, RSVP và lời nhắn.
       // Thiệp chúc: chỉ không gian phong thư; lời hồi âm mở trong hộp thoại từ nút trên phong thư.
-      main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
+      // Thiệp Card Studio: lớp riêng để phông nền của thiệp phủ kín trang (CSS trong recipient-layout.css).
+      main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
       const host = document.getElementById("canvas-public-player");
       const [rsvpModule, replyModule] = await Promise.all([
         card && gift.rsvp ? import('../features/gifts/rsvp.js') : null,

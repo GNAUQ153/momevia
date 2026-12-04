@@ -287,11 +287,6 @@
   background: rgb(34 24 52 / 56%);
 }
 
-:is(.landing-hero, .landing-season) .cs-viewer__back {
-  justify-self: start;
-  cursor: pointer;
-}
-
 .landing-hero__paper,
 .landing-hero__butterfly,
 .landing-hero__sticker {

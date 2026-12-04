@@ -8,7 +8,7 @@ import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel } from './inserts.js';
-import { html } from './paint.js';
+import { html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
 import { playPaperSurprise } from './paper-surprises.js';
@@ -187,8 +187,14 @@ export class CardExperience {
     this.#viewer.hidden = true;
     this.#viewer.setAttribute('role', 'dialog');
     this.#viewer.setAttribute('aria-modal', 'true');
-    this.#back = html('button', 'cs-viewer__back', options.labels.back);
+    // Nút quay lại gọn ở góc trên bên trái (đối xứng với nút nhạc bên phải), không chiếm chỗ dưới thiệp.
+    this.#back = html('button', 'cs-viewer__back', svg('svg', {
+      viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    }, svg('path', { d: 'M15 5l-7 7 7 7' })));
     this.#back.type = 'button';
+    this.#back.setAttribute('aria-label', options.labels.back);
+    this.#back.title = options.labels.back;
     this.#back.addEventListener('click', () => this.closeItem(), { signal });
     this.#viewerCard = html('div', 'cs-viewer__stage');
     if (options.modalViewer) {
@@ -896,7 +902,8 @@ export class CardExperience {
       more.addEventListener('click', () => details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }));
     }
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
-    this.#viewerCard.replaceChildren(html('div', 'cs-viewer__content', art, navigation, more, event), details);
+    // Thiệp chúc không có phần chi tiết: không truyền null vào replaceChildren (sẽ thành chữ "null").
+    this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, more, event), details].filter(Boolean));
     this.#viewerCard.scrollTop = scroll;
     clearInterval(this.#clock);
     this.#clock = holder.querySelector('[data-countdown-at]')

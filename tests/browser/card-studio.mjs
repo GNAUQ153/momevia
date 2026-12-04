@@ -361,12 +361,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
 
     // Thanh biểu tượng và bảng công cụ mở cạnh canvas lúc vào Studio.
-    assert.equal(await page.locator('.cs-rail__item').count(), 4);
+    assert.equal(await page.locator('.cs-rail__item').count(), 8);
     assert.equal(await page.locator('.cs-env.is-open').count(), 0);
     const panelBox = await page.locator('.cs-panel').boundingBox();
     const canvasBox = await page.locator('.cs-canvas').boundingBox();
     assert(panelBox.x < canvasBox.x, 'Bảng chỉnh sửa luôn ở bên trái canvas');
-    assert.deepEqual(await studio.locator('.cs-rail__item .cs-rail__label').allTextContents(), ['Phong thư', 'Thiệp chính', 'Vật phẩm', 'Phản hồi']);
+    assert.deepEqual(await studio.locator('.cs-rail__item .cs-rail__label').allTextContents(), ['Phong thư', 'Thiệp chính', 'Nội dung', 'Sticker', 'Hiệu ứng', 'Nhạc nền', 'Vật phẩm', 'Phản hồi']);
     const toolbar = studio.locator('.cs-topbar');
     assert.equal(await action('save').count(), 0);
     assert.equal(await toolbar.locator('[data-locale-select]').count(), 0);
@@ -668,7 +668,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await uploadedImage.getAttribute('src'), imageSource);
 
     // Sticker vẽ tay dán lên thiệp rồi kéo bằng chuột.
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     await panel.getByRole('button', { name: 'Bánh kem', exact: true }).click();
     const sticker = page.locator('.cs-editor .cs-el--sticker.is-selected');
     await sticker.waitFor();
@@ -683,7 +683,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     }, before.x);
     await shot(page, 'card-studio-card-1440.png');
 
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     const tiles = panel.locator('.cs-sticker-tile');
     const themeMenu = panel.getByRole('combobox', { name: 'Chủ đề', exact: true });
     assert.equal(await tiles.count(), 524);
@@ -718,7 +718,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     }
     await tiles.getByText('Hoa hướng dương', { exact: true }).click();
     await studio.locator('.cs-editor .cs-el.is-selected image[href$="/08-sunflower.webp"]').waitFor();
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     for (const [filter, directory, count] of [
       ['y2k', 'chrome', 32], ['kawaii', 'sushi', 14], ['pixel', 'pixel', 25],
       ['doodle', 'ink', 42], ['clay', 'clay', 2], ['pop-art', 'comic', 16],
@@ -731,7 +731,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await tiles.getByText('WOW!', { exact: true }).click();
     const comicWow = 'image[href$="/comic-wow.png"]';
     await studio.locator('.cs-editor .cs-el.is-selected').locator(comicWow).waitFor();
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     for (const theme of ['christmas', 'vintage']) {
       await themeMenu.selectOption(theme);
       assert.deepEqual(await sourcePaths(), allChristmas);
@@ -739,7 +739,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await tiles.getByText('Dây cờ Merry Christmas', { exact: true }).click();
     const bunting = 'image[href$="/christmas-merry-bunting.png"]';
     await studio.locator('.cs-editor .cs-el.is-selected').locator(bunting).waitFor();
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     await tiles.getByText('Khung tim vàng', { exact: true }).click();
     const framePhoto = studio.locator('.cs-editor .cs-el.is-selected image[clip-path]');
     const frameInput = panel.locator('[data-frame-upload="card"]');
@@ -752,9 +752,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await frameInput.setInputFiles(frameFile);
     await framePhoto.waitFor();
     const heartPhotoId = (await framePhoto.getAttribute('href')).split('/').at(-1);
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     await themeMenu.selectOption('all');
-    await openPanel('envelope', 'envelope-stickers');
+    await openPanel('stickers', 'envelope-stickers');
     await tiles.getByText('Bưu thiếp', { exact: true }).click();
     await themeMenu.selectOption('animated');
     assert.equal(await tiles.count(), 20);
@@ -776,7 +776,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await tiles.getByText('Ảnh trượt ra', { exact: true }).click();
     await panel.locator('[data-print-upload="envelope"]').setInputFiles({ name: 'envelope-photo.png', mimeType: 'image/png', buffer: photo });
     await panel.locator('.cs-camera-layer .cs-print-photos img').waitFor();
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     await tiles.getByText('Chong chóng', { exact: true }).click();
     const pinwheel = studio.locator('.cs-editor .cs-el.is-selected .cs-sticker');
     await pinwheel.locator('.cs-sticker__moving').first().waitFor({ state: 'attached' });
@@ -815,7 +815,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await motionToggle.press('Space');
     assert.equal(await pinwheel.getAttribute('data-motion'), null);
     await motionToggle.press('Space');
-    await openPanel('card', 'card-stickers');
+    await openPanel('stickers', 'card-stickers');
     await tiles.getByText('Ảnh trượt ra', { exact: true }).click();
     const printFiles = await Promise.all(['#bb565d', '#89ad97', '#8d99bd'].map(async (background, index) => ({
       name: `frame-${index}.png`, mimeType: 'image/png',
@@ -850,7 +850,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     });
     assert.deepEqual(secondAlbum, ['1']);
     await loopMode.selectOption('default');
-    await openPanel('envelope', 'effects');
+    await openPanel('effects');
     await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).click();
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
     const bloom = studio.locator('.cs-flower-bloom');
@@ -938,7 +938,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const mobilePanelBox = await panel.boundingBox();
       const mobileRailBox = await rail.boundingBox();
       assert(mobileRailBox.height <= 64, 'Mobile tools fit on one row');
-      assert(await rail.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'All five groups fit on mobile');
+      // Tám mục nằm một hàng; thiếu chỗ thì lướt ngang, mục đang mở luôn nằm trọn trong khung nhìn.
+      assert.equal(await rail.evaluate(node => globalThis.getComputedStyle(node).overflowX), 'auto');
+      const activeBox = await tab('envelope').boundingBox();
+      assert(activeBox.width >= 44 && activeBox.x >= mobileRailBox.x - 1 && activeBox.x + activeBox.width <= mobileRailBox.x + mobileRailBox.width + 1,
+        'Mục đang mở nằm trọn trên thanh mobile');
       assert(Math.abs(mobileRailBox.y - mobilePanelBox.y - mobilePanelBox.height) < 1,
         'Bảng chỉnh sửa liền với thanh công cụ trên mobile');
       const settings = studio.locator('#card-studio-settings');
@@ -1293,6 +1297,31 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await reply.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Hẹn gặp tại buổi tiệc!');
     await reply.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
     await reply.getByText('Đã gửi lời đáp.').waitFor();
+    // Máy tính: phông nền của thiệp phủ kín trang người nhận (không lộ nền web hai bên);
+    // nút quay lại là nút tròn ở góc trên bên trái, không chiếm chỗ dưới thiệp.
+    const wideContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const wide = await wideContext.newPage();
+    await wide.goto(link);
+    await wide.locator('[data-recipient-gate] [name=cardName]').fill('Minh Anh');
+    await wide.locator('[data-recipient-gate]').getByRole('button', { name: 'Mở thiệp', exact: true }).click();
+    const widePlayer = wide.locator('.cs-player');
+    await widePlayer.locator('.cs-env-stage').waitFor();
+    const wideBox = await widePlayer.boundingBox();
+    const wideViewport = await wide.evaluate(() => ({ width: globalThis.document.documentElement.clientWidth, height: globalThis.innerHeight }));
+    assert(wideBox.x <= 1 && wideBox.x + wideBox.width >= wideViewport.width - 1, `Phông nền phủ kín bề ngang: ${JSON.stringify(wideBox)}`);
+    assert(wideBox.y + wideBox.height >= wideViewport.height - 1, 'Phông nền phủ tới đáy màn hình');
+    await widePlayer.locator('.cs-env__seal').click();
+    await clickExposed(widePlayer.locator('.cs-env__items.is-risen [data-item="card"]'), wide);
+    const wideBack = await widePlayer.locator('.cs-viewer__back').boundingBox();
+    assert.equal(await widePlayer.locator('.cs-viewer__back').getAttribute('aria-label'), 'Quay lại phong thư');
+    assert(Math.abs(wideBack.width - 44) < 1 && Math.abs(wideBack.height - 44) < 1 && wideBack.x - wideBox.x < 40 && wideBack.y - wideBox.y < 40,
+      `Nút quay lại ở góc trên bên trái: ${JSON.stringify(wideBack)}`);
+    assert.equal(await widePlayer.locator('.cs-viewer__stage').evaluate(stage => [...stage.childNodes].some(node => node.nodeType === 3)), false,
+      'Khung xem thiệp không có chữ thừa');
+    await shot(wide, 'card-studio-recipient-1440.png');
+    await widePlayer.locator('.cs-viewer__back').click();
+    await widePlayer.locator('.cs-viewer').waitFor({ state: 'hidden' });
+    await wideContext.close();
     await checkGiftPasswordBrowser(browser, page, recipient, base + '/design/' + designId);
     assert.deepEqual(recipientErrors, []);
     assert.deepEqual(errors, []);

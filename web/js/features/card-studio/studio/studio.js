@@ -12,23 +12,33 @@ import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
 import { icon } from './icons.js';
 import { itemSections, sectionPicker } from './section-picker.js';
 
-// Nhóm công cụ của thanh bên trái. Vật phẩm hiện trong phong thư đang mở.
+// Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
+// Nhóm 'card' là Nội dung (soạn chữ và phần tử trên thiệp); 'paper' là Thiệp chính (giấy, hoa văn, viền).
+// Vật phẩm hiện trong phong thư đang mở.
 const GROUPS = {
-  envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects', 'music'],
-  card: ['card', 'card-fonts', 'card-stickers'],
+  envelope: ['envelope', 'seal', 'background', 'cover'],
+  paper: ['card-paper'],
+  card: ['card', 'card-fonts'],
+  stickers: ['card-stickers', 'envelope-stickers'],
+  effects: ['effects'],
+  music: ['music'],
   items: ['items', ...Object.values(itemSections), 'decor', 'item-order'],
   details: ['details'],
   reply: ['reply'],
 };
 const LEGACY = { envelope: ['liner'] };
-// Thiệp chúc: Phong thư, Thiệp chính, Vật phẩm, Phản hồi. Thiệp mời: Phong thư, Thiệp chính, Chi tiết, Phản hồi.
+// Thiệp chúc có Vật phẩm, thiệp mời có Chi tiết; các mục còn lại giống nhau.
 const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
 const INVITATION_TABS = new Set(['cover']);
-// Thiệp mời và thiệp chúc đều có hai phần: Phong thư và Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
-const STAGE_OF = { envelope: 'envelope', card: 'card', items: 'card', details: 'card' };
+// Biểu tượng riêng cho mục thanh bên khi khác tên nhóm.
+const RAIL_ICONS = { card: 'content', paper: 'card' };
 const groupsFor = mode => Object.keys(GROUPS).filter(group => !HIDDEN_GROUPS[mode]?.has(group));
 const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
 const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab) || LEGACY[group]?.includes(tab));
+// Thiệp mời và thiệp chúc đều có hai phần: Phong thư và Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
+// Mỗi mục soạn trên phần nào thì canvas hiện phần đó: sticker trên thiệp ở thiệp, sticker phong thư ở phong thư.
+const CARD_TABS = new Set([...GROUPS.paper, ...GROUPS.card, ...GROUPS.details, 'card-stickers']);
+const stageOf = tab => (CARD_TABS.has(tab) || groupOf(tab) === 'items' ? 'card' : groupOf(tab) === 'reply' ? null : 'envelope');
 const horizontalRail = '(max-width: 860px)';
 const caption = (tag, className, label) => {
   const node = html(tag, className);
@@ -809,7 +819,7 @@ export class CardStudio {
 
   #railItem(tab) {
     const label = message(`cardStudio.tf.group.${tab}`);
-    const button = html('button', 'cs-rail__item', icon(tab, 18), caption('span', 'cs-rail__label', label));
+    const button = html('button', 'cs-rail__item', icon(RAIL_ICONS[tab] ?? tab, 18), caption('span', 'cs-rail__label', label));
     button.type = 'button';
     button.dataset.tab = tab;
     button.setAttribute('aria-controls', 'card-studio-settings');
@@ -1064,8 +1074,7 @@ export class CardStudio {
   // 'flow': thiệp chính của thiệp mời và nội dung chi tiết bên dưới, đúng thứ tự người nhận lướt xem.
   // 'card': thiệp chúc hoặc trang tự tạo đang mở. 'envelope': phong thư và vật phẩm.
   #viewName() {
-    const group = groupOf(this.#tab);
-    if (group !== 'card' && group !== 'details') return 'envelope';
+    if (!CARD_TABS.has(this.#tab)) return 'envelope';
     if (this.#customPage()) return 'card';
     return this.#document().cardStudio.mode === 'invitation' ? 'flow' : 'card';
   }
@@ -1131,7 +1140,7 @@ export class CardStudio {
   #syncStages() {
     if (!this.#pageStrip) return;
     const design = this.#document().cardStudio;
-    const active = STAGE_OF[groupOf(this.#tab)] ?? null;
+    const active = stageOf(this.#tab);
     for (const button of this.#stageButtons) {
       if (button.dataset.stage === active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');

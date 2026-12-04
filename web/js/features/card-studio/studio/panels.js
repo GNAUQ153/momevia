@@ -369,8 +369,6 @@ function layerList(api, set) {
 }
 
 function cardPanel(api, set) {
-  const write = key => value => api.updatePaper(key, value);
-  const template = cardTemplate(api.design().templateId);
   const layers = layerList(api, set);
   const add = (kind) => () => api.addElement(kind);
   const layersFold = folded(t('cardStudio.card.layers'), layers);
@@ -396,7 +394,16 @@ function cardPanel(api, set) {
         button(t('cardStudio.card.addShape'), add('shape'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addSticker'), () => api.showTab('card-stickers'), { icon: icon('stickers', 16) })), addUtility.node),
     layersFold,
-    folded(t('cardStudio.card.paper'),
+  ];
+}
+
+// Thiệp chính: giấy, chất liệu, họa tiết và viền của tấm thiệp (nội dung trên thiệp soạn ở mục Nội dung).
+function cardPaperPanel(api, set) {
+  const write = key => value => api.updatePaper(key, value);
+  const template = cardTemplate(api.design().templateId);
+  return [
+    section(null,
+      html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
       set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
@@ -1173,7 +1180,7 @@ function customPagePanel(api, set) {
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
-  'card-fonts': cardFontsPanel,
+  'card-fonts': cardFontsPanel, 'card-paper': cardPaperPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
   'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,

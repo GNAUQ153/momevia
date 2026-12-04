@@ -1025,6 +1025,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.locator('.cs-decor-row select').selectOption('glow');
     await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
     const attachments = (await read()).document;
+    assert.equal(attachments.cardStudio.items.sticker.stickerId, 'pine');
     assert.deepEqual(attachments.cardStudio.items.decor.stickers.map(entry => [entry.stickerId, entry.effect]), [['pine', 'glow']]);
     assert.equal(attachments.cardStudio.items.record.title, 'Bài của tụi mình');
     assert(attachments.assets.some(asset => asset.kind === 'audio' && asset.assetId === attachments.cardStudio.items.record.assetId));
@@ -1057,16 +1058,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openExample.click();
     const studioInserts = studio.locator('.cs-env__items.is-risen');
     await studioInserts.locator('[data-item="photo"] img').waitFor();
-    assert.equal(await studioInserts.locator('.cs-item').count(), 4);
+    assert.equal(await studioInserts.locator('.cs-item').count(), 5);
     await assertInsertScale(studioInserts);
     await studioInserts.evaluate(async node => {
       await Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished));
     });
     const movablePhoto = studioInserts.locator('[data-item="photo"]');
-    const photoBox = await movablePhoto.boundingBox();
-    await page.mouse.move(photoBox.x + photoBox.width * .72, photoBox.y + photoBox.height * .25);
+    const photoGrip = await exposedPoint(movablePhoto);
+    await page.mouse.move(photoGrip.x, photoGrip.y);
     await page.mouse.down();
-    await page.mouse.move(photoBox.x + photoBox.width * .72 + 18, photoBox.y + photoBox.height * .25 - 10, { steps: 5 });
+    await page.mouse.move(photoGrip.x + 18, photoGrip.y - 10, { steps: 5 });
     await page.mouse.up();
     await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
     assert((await read()).document.cardStudio.items.photo.x > 0);
@@ -1089,7 +1090,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openAndCheckPocket(preview);
     await preview.locator('.cs-env.is-open').waitFor();
     await preview.locator('.cs-env__items.is-risen .cs-insert--record').waitFor();
-    assert.equal(await preview.locator('.cs-item').count(), 4);
+    assert.equal(await preview.locator('.cs-item').count(), 5);
     const cardButton = preview.locator('.cs-env__items.is-risen [data-item="card"]');
     // Đọc cùng một frame vì vật phẩm vẫn đang chuyển động khi lớp is-risen xuất hiện.
     const boxesMatch = await cardButton.evaluate(button => {

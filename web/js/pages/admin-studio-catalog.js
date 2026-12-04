@@ -55,33 +55,37 @@ function catalogPrices(item, editable = false) {
   const published = item.published?.priceVnd ?? null;
   const changed = item.publishedRevision != null && draft !== published;
   if (editable) return `<form class="catalog-price-editor" data-catalog-price-form="${e(item.id)}">
-    <label><span>${label('priceDraft')} (VND)</span><input name="priceVnd" type="number" min="0" max="999999999" step="1"
+    <label><span class="catalog-mobile-price-label">${label('price')}</span><input ${attr('aria-label', link('priceFor'), {name: localized(item.draft.name)})} name="priceVnd" type="number" min="0" max="999999999" step="1"
       inputmode="numeric" value="${draft ?? ''}" ${attr('placeholder', link('priceUnset'))}></label>
     <button class="btn btn--outline" type="submit" disabled>${text('admin.studioResources.savePrice')}</button>
     ${draft === 0 || changed ? `<small>${changed ? label('pricePublished') + ' · ' + catalogPrice(published) : catalogPrice(0)}</small>` : ''}
     <div role="alert"></div></form>`;
   return `<dl class="catalog-entry-prices">
-    <div><dt>${label(changed ? 'priceDraft' : 'price')}</dt><dd data-catalog-price-draft>${catalogPrice(draft)}</dd></div>
+    <div><dt>${label('price')}</dt><dd data-catalog-price-draft>${catalogPrice(draft)}</dd></div>
     ${changed ? `<div><dt>${label('pricePublished')}</dt><dd data-catalog-price-published>${catalogPrice(published)}</dd></div>` : ''}
   </dl>`;
 }
 
 function listMarkup(items, pagination, canWrite, canPublish) {
-  return `${items.length ? `<div class="catalog-entry-list">${items.map(item =>
-    `<article class="catalog-entry-row" data-catalog-row="${e(item.id)}">
-      <div class="admin-catalog-entry">
+  const priced = items.length && canPrice(items[0].kind);
+  return `${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
+    <div role="row" class="catalog-entry-head"><span role="columnheader">${label('nameColumn')}</span>
+      <span role="columnheader">${text('admin.accounts.status')}</span>
+      ${priced ? `<span role="columnheader">${label('price')}</span>` : ''}<span role="columnheader">${text('admin.accounts.action')}</span></div>${items.map(item =>
+    `<div role="row" class="catalog-entry-row" data-catalog-row="${e(item.id)}">
+      <div role="rowheader" class="admin-catalog-entry">
         ${hasThumbnail(item) ? '<div class="admin-catalog-thumb" aria-hidden="true" inert></div>' : ''}
         <div class="admin-record__primary"><strong>${e(localized(item.draft.name))}</strong><small>${e(item.id)}</small></div>
       </div>
-      <div class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
+      <div role="cell" class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
         <small>${label('revision')} ${item.revision}</small>
         ${hasNewDraft(item) ? `<small>${label('unpublishedEdits')}</small>` : ''}</div>
-      ${catalogPrices(item, canWrite)}
-      <div class="catalog-entry-actions">
+      ${priced ? `<div role="cell" class="catalog-row-price">${catalogPrices(item, canWrite)}</div>` : ''}
+      <div role="cell" class="catalog-entry-actions">
         <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
         ${canPublish ? rowCommands(item).map(action =>
           `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('') : ''}
-      </div></article>`).join('')}</div>`
+      </div></div>`).join('')}</div>`
     : `<p role="status">${text('adminLibrary.empty')}</p>`}
     ${pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
       <button class="btn btn--outline" type="button" data-catalog-page="${pagination.page - 1}" ${pagination.page === 1 ? 'disabled' : ''}>${text('catalog.pagination.prev')}</button>

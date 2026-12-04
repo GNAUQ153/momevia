@@ -1,4 +1,6 @@
 {
+  "admin.studioCatalog.nameColumn": "Name / ID",
+  "admin.studioCatalog.priceFor": "Price (VND) for {name}",
   "admin.studioResources.lastChanged": "Last updated",
   "journey.lastDay": "Last 1 day",
   "admin.workflow.additionalFilters": "Filter by assignee and date received",

@@ -1,4 +1,6 @@
 {
+  "admin.studioCatalog.nameColumn": "Tên / mã",
+  "admin.studioCatalog.priceFor": "Giá (VND) của {name}",
   "admin.studioResources.lastChanged": "Cập nhật gần nhất",
   "journey.lastDay": "1 ngày gần nhất",
   "admin.workflow.additionalFilters": "Lọc thêm theo người xử lý và ngày tiếp nhận",

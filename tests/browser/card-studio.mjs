@@ -1077,6 +1077,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (!dragged) await page.waitForTimeout(250);
     }
     assert(dragged, 'Thứ tự sau khi kéo-thả chưa được lưu.');
+    // Khôi phục thứ tự ban đầu trước ca người nhận chạm vào từng vật phẩm.
+    for (let step = 0; step < 5; step++) await action('undo').click();
+    assert.deepEqual(await orderRows(), ['decor', 'photo', 'record', 'sticker', 'card']);
+    await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
     await openPanel('envelope');
 
     // Studio mở lại được khi đóng trong lúc animation đang chạy.

@@ -100,12 +100,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
-- `15db863` — feat(studio): thanh bên tách Thiệp chính, Nội dung, Sticker, Hiệu ứng, Nhạc nền; nút quay lại tròn ở góc trên trái; phông nền thiệp phủ kín trang người nhận (2026-12-04)
-- `a3f0718` — Merge pull request #62 from GNAUQ153/redesign-ui (2026-12-04)
-- `e944247` — feat(studio): thiệp mời mở phong thư 3D, thiệp bật ra và phóng to; thông tin chi tiết là các trang A4 (trang trắng hoặc trang mẫu) nối liền sau thiệp chính (2026-12-04)
-- `b9378ea` — test(festival): dừng lịch tự chạy và chờ vẽ lại trước khi đo, sửa CI chập chờn (2026-12-04)
-- `af23dba` — feat(studio): nhạc nền cho thiệp chúc và thiệp mời, ẩn Vật phẩm ở thiệp mời, nút header cùng chiều cao (2026-12-04)
-- `189788b` — Merge pull request #61 from GNAUQ153:feat/sticker-library (2026-12-04)
+- `ea3d354` - Merge pull request #63 from GNAUQ153/feat/admin-payment-monitoring (2026-12-05)
+- `15db863` - feat(studio): thanh bên tách Thiệp chính, Nội dung, Sticker, Hiệu ứng, Nhạc nền; nút quay lại tròn ở góc trên trái; phông nền thiệp phủ kín trang người nhận (2026-12-04)
+- `a3f0718` - Merge pull request #62 from GNAUQ153/redesign-ui (2026-12-04)
+- `e944247` - feat(studio): thiệp mời mở phong thư 3D, thiệp bật ra và phóng to; thông tin chi tiết là các trang A4 (trang trắng hoặc trang mẫu) nối liền sau thiệp chính (2026-12-04)
+- `b9378ea` - test(festival): dừng lịch tự chạy và chờ vẽ lại trước khi đo, sửa CI chập chờn (2026-12-04)
+- `af23dba` - feat(studio): nhạc nền cho thiệp chúc và thiệp mời, ẩn Vật phẩm ở thiệp mời, nút header cùng chiều cao (2026-12-04)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

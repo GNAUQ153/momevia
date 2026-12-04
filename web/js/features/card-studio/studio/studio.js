@@ -10,6 +10,7 @@ import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
 import { icon } from './icons.js';
+import { itemSections, sectionPicker } from './section-picker.js';
 
 // Nhóm công cụ nào hiển thị thiệp phóng lớn; còn lại hiển thị phong thư (cùng bộ render với người nhận).
 const CARD_TABS = new Set(['card', 'card-fonts']);
@@ -18,7 +19,7 @@ const CARD_TABS = new Set(['card', 'card-fonts']);
 const GROUPS = {
   envelope: ['envelope', 'liner', 'background', 'envelope-stickers'],
   card: ['card', 'card-fonts', 'card-stickers'],
-  items: ['items', 'card-item', 'sound', 'photos', 'video', 'stickers', 'gift'],
+  items: ['items', ...Object.values(itemSections)],
   details: ['details', 'cover', 'event'],
   effects: ['effects'],
   reply: ['reply'],
@@ -26,7 +27,6 @@ const GROUPS = {
 const INVITATION_GROUPS = new Set(['details']);
 const groupsFor = mode => Object.keys(GROUPS).filter(group => mode === 'invitation' || !INVITATION_GROUPS.has(group));
 const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
-const ITEM_TABS = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
 const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab));
 const horizontalRail = '(max-width: 860px)';
 const caption = (tag, className, label) => {
@@ -92,8 +92,10 @@ export class CardStudio {
       const document = this.element.ownerDocument;
       const elementField = field && this.#selection && this.#panelBody.contains(field);
       // Chọn lớp có thể thay bảng thuộc tính và làm focus rơi về body.
-      if (this.#viewName() === 'card' && target instanceof Element &&
-          (this.element.contains(target) || (target === document.body && !document.querySelector('dialog[open], [aria-modal="true"]')))) {
+      if (!(target instanceof Element) || (!this.element.contains(target) && target !== document.body)) return;
+      if (!command && this.#viewName() !== 'card') return;
+      if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
+      if (this.#viewName() === 'card') {
         if (elementField && event.key === 'Escape') {
           event.preventDefault();
           this.#editor.element.focus({ preventScroll: true });
@@ -176,7 +178,8 @@ export class CardStudio {
         const elements = studio.#page(design).elements;
         const index = elements.findIndex(item => item.id === source.id);
         elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
-        declareImages(document, [...(copy.props.photoAssetIds ?? []), ...(copy.props.prizes ?? []).map(prize => prize.assetId).filter(Boolean)]);
+        declareImages(document, [copy.props.assetId, ...(copy.props.photoAssetIds ?? []),
+          ...(copy.props.prizes ?? []).map(prize => prize.assetId)].filter(Boolean));
       }, label);
       if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
     };
@@ -200,9 +203,9 @@ export class CardStudio {
       const old = design.items[key];
       const previous = [old?.assetId, old?.posterId].filter(Boolean);
       if (item) {
-        const { x, y, color, message, caption, frame, posterId, animate } = old ?? {};
+        const { x, y, rotation, color, message, caption, frame, posterId, animate } = old ?? {};
         const style = { record: { color, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
-        const settings = Object.fromEntries(Object.entries({ x, y, ...style }).filter(([, value]) => value !== undefined));
+        const settings = Object.fromEntries(Object.entries({ x, y, rotation, ...style }).filter(([, value]) => value !== undefined));
         design.items[key] = { ...settings, ...item };
       } else if (key === 'card') design.items.card.enabled = false;
       else delete design.items[key];
@@ -402,6 +405,10 @@ export class CardStudio {
       },
       patchItem(key, fields, options) {
         update(design => { if (design.items[key]) Object.assign(design.items[key], fields); }, t('cardStudio.packet.history'), options);
+      },
+      rotateItem(kind, rotation) {
+        const position = studio.#experience.positionAtAngle(kind, rotation);
+        this.patchItem(kind, { ...position, rotation }, { merge: 'item.rotation.' + kind });
       },
       async attachPoster(file) {
         const token = Symbol();
@@ -625,7 +632,11 @@ export class CardStudio {
           studio.#host.onError(error);
         }
       },
-      select: id => { studio.#select(id); studio.#showTab('card'); },
+      select: id => {
+        studio.#select(id);
+        studio.#showTab('card');
+        studio.#editor.element.focus({ preventScroll: true });
+      },
       selectedTextId: () => studio.#selection,
       selectFontTarget: id => studio.#select(id),
       showTab: tab => studio.#showTab(tab),
@@ -747,8 +758,13 @@ export class CardStudio {
       assetUrl: this.#host.assetUrl, labels: playerLabels(), signal: this.#signal,
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
-      onItem: kind => this.#showTab(ITEM_TABS[kind]),
+      editItem: kind => {
+        if (groupOf(this.#tab) !== 'items') return false;
+        this.#showTab(itemSections[kind]);
+        return true;
+      },
       onItemMove: (kind, position) => this.#api.patchItem(kind, position),
+      onItemRemove: kind => this.#api.setItem(kind, null),
     });
     this.#editor = new CardEditor({
       signal: this.#signal, assetUrl: this.#host.assetUrl,
@@ -791,6 +807,10 @@ export class CardStudio {
   }
 
   #showTab(tab, { keepPanel = false } = {}) {
+    if (tab === 'envelope' || tab === 'cover') {
+      this.#experience.reset();
+      this.#experience.envelope.rotateTo(0, 0);
+    } else this.#experience.closeItem();
     this.#tab = tab;
     if (keepPanel) this.#syncRail();
     else this.#setPanelCollapsed(false);
@@ -868,7 +888,10 @@ export class CardStudio {
     for (const button of this.#viewButtons) button.setAttribute('aria-pressed', String(button.dataset.canvasView === name));
     this.#syncSteps();
     this.#envelopeTools.hidden = name !== 'envelope';
-    setText(this.#canvasHint, message({ card: 'cardStudio.canvas.cardHint', details: 'cardStudio.canvas.detailsHint' }[name] ?? 'cardStudio.canvas.envelopeHint'));
+    const hint = groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint' : {
+      card: 'cardStudio.canvas.cardHint', details: 'cardStudio.canvas.detailsHint', envelope: 'cardStudio.canvas.envelopeHint',
+    }[name];
+    setText(this.#canvasHint, message(hint));
     const document = this.#document();
     if (name === 'details') {
       this.#renderDetailsView(document);
@@ -879,9 +902,7 @@ export class CardStudio {
       requestAnimationFrame(() => this.#editor.fit());
     } else {
       this.#experience.render(document);
-      // Bước Bìa: phong thư đóng kèm chữ bìa và nút "Mở phong thư" như người nhận thấy.
-      if (this.#tab === 'cover' && (this.#experience.opened)) this.#experience.reset();
-      else if (OPEN_TABS.has(this.#tab) && !this.#experience.opened) void this.#openQuietly();
+      if (OPEN_TABS.has(this.#tab) && !this.#experience.opened) void this.#openQuietly();
     }
   }
 
@@ -901,7 +922,10 @@ export class CardStudio {
   #goToStep(step) {
     if (step === 'cover' || step === 'envelope') this.#select(null);
     if (step === 'cover') this.#showTab('cover');
-    else if (step === 'envelope') this.#showTab('items', { keepPanel: true });
+    else if (step === 'envelope') {
+      this.#showTab('envelope', { keepPanel: true });
+      this.#openQuietly();
+    }
     else if (step === 'card') this.#showTab('card', { keepPanel: true });
     else {
       if (step !== 'details') this.#detailsPage = step;
@@ -956,7 +980,7 @@ export class CardStudio {
     const views = this.#document().cardStudio.mode === 'invitation' ? ['envelope', 'card', 'details'] : ['envelope', 'card'];
     this.#viewButtons = views.map(name => {
       const button = tool(message(`cardStudio.tab.${name}`), name, () => {
-        if (this.#viewName() === name) return;
+        if (this.#viewName() === name && name !== 'envelope') return;
         if (name === 'envelope') this.#select(null);
         this.#showTab(name, { keepPanel: true });
       }, 'cs-view-button');
@@ -1011,22 +1035,24 @@ export class CardStudio {
       this.#panel = buildPanel(this.#tab, this.#api);
     }
     const tabs = GROUPS[groupOf(this.#tab)];
-    const controls = !model && tabs.length > 1 ? html('div', 'cs-subnav',
-      ...tabs.map(tab => {
-        const button = html('button', 'cs-subnav__button', t('cardStudio.tf.section.' + tab));
-        button.type = 'button';
-        button.dataset.subTab = tab;
-        button.setAttribute('aria-pressed', String(tab === this.#tab));
-        button.addEventListener('click', () => {
-          if (tab !== 'card-fonts') this.#select(null);
-          this.#showTab(tab);
-          this.#panelBody.querySelector('[data-sub-tab="' + tab + '"]')?.focus();
-        }, { signal: this.#signal });
-        return button;
-      })) : null;
+    const controls = !model && tabs.length > 1 ? sectionPicker({
+      label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
+      options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
+      current: this.#tab,
+      onSelect: tab => {
+        if (tab !== 'card-fonts') this.#select(null);
+        this.#showTab(tab);
+        this.#focusSection();
+      },
+    }) : null;
     this.#panelBody.replaceChildren(...[controls, ...this.#panel.nodes].filter(Boolean));
     this.#panelBody.scrollTop = 0;
     this.#panel.set.update(design);
+  }
+
+  #focusSection() {
+    const selector = globalThis.matchMedia(horizontalRail).matches ? '.cs-subnav__select' : '.cs-subnav__button[aria-pressed="true"]';
+    this.#panelBody.querySelector(selector)?.focus({ preventScroll: true });
   }
 
   focusBinding(key) {

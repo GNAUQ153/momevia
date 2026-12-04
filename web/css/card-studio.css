@@ -191,6 +191,22 @@
   aspect-ratio: 1.4;
 }
 
+.cs-env__open-surface {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+}
+
+.cs-env.is-open .cs-env__open-surface {
+  pointer-events: none;
+}
+
+.cs-canvas__envelope .cs-env-stage {
+  touch-action: none;
+}
+
 .cs-env__seal > svg {
   display: block;
   width: 100%;
@@ -241,7 +257,7 @@
   filter: brightness(.88) contrast(1.14) saturate(1.06);
 }
 
-.cs-env__seal:focus-visible {
+:is(.cs-env__seal, .cs-env__open-surface):focus-visible {
   outline: 3px solid var(--cs-focus, #7c6cf2);
   outline-offset: 4px;
 }
@@ -268,6 +284,8 @@
 .cs-env__items {
   position: absolute;
   inset: 3% 4.5% 3%;
+  /* Expand the inset layer back to the paper sides and bottom. Leave the open mouth above clear. */
+  clip-path: inset(-200% calc(-100% * 4.5 / 91) calc(-100% * 3 / 94));
   visibility: hidden;
   transform: translateZ(0);
   backface-visibility: hidden;
@@ -276,6 +294,12 @@
 
 .cs-env__items.is-risen {
   visibility: visible;
+}
+
+/* The first revealed button must be focusable in the same frame, including in reduced motion. */
+.cs-env__items,
+.cs-env__items > .cs-insert {
+  transition-property: none;
 }
 
 .cs-insert {
@@ -298,7 +322,6 @@
 
 .cs-insert--card {
   --item-rise: 20%;
-  --item-angle: -2deg;
   z-index: 1;
   width: 60%;
   aspect-ratio: 600 / 840;
@@ -307,7 +330,6 @@
 .cs-env__items.has-inserts .cs-insert--card {
   --item-left: 69%;
   --item-rise: 44%;
-  --item-angle: 6deg;
   width: 58%;
 }
 
@@ -318,6 +340,14 @@
 .cs-experience .cs-item:focus-visible {
   outline: 2px solid var(--cs-focus, #7c6cf2);
   outline-offset: 3px;
+}
+
+.cs-experience .cs-insert--sticker:focus-visible {
+  outline: none;
+}
+
+.cs-insert--sticker:focus-visible .cs-sticker {
+  filter: drop-shadow(0 0 2px var(--cs-focus)) drop-shadow(0 0 2px var(--cs-focus));
 }
 
 .cs-item__card {
@@ -341,7 +371,6 @@
 .cs-insert--sticker {
   --item-left: 24%;
   --item-rise: 192%;
-  --item-angle: -7deg;
   z-index: 2;
   width: 38%;
   aspect-ratio: 1;
@@ -361,7 +390,6 @@
 .cs-insert--record {
   --item-left: 37%;
   --item-rise: 55%;
-  --item-angle: -8deg;
   z-index: 3;
   display: grid;
   width: 52%;
@@ -396,7 +424,6 @@
 .cs-insert--print {
   --item-left: 80%;
   --item-rise: 37%;
-  --item-angle: 6deg;
   z-index: 4;
   width: 39%;
   aspect-ratio: 2 / 3;
@@ -2399,7 +2426,7 @@ body.is-designing:has(.cs-workspace) {
 .cs-studio__tools {
   --cs-rail-width: 144px;
   --cs-rail-compact-width: 64px;
-  --cs-panel-width: clamp(272px, 24vw, 332px);
+  --cs-panel-width: clamp(320px, 28vw, 416px);
   display: grid;
   grid-template-columns: var(--cs-rail-width) var(--cs-panel-width);
   min-width: 0;
@@ -3223,7 +3250,7 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-studio__tools {
     --cs-rail-width: 134px;
-    --cs-panel-width: 278px;
+    --cs-panel-width: clamp(304px, 28vw, 332px);
   }
 
   .cs-top-button:not(.is-icon-only) {
@@ -3337,6 +3364,23 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-sticker-grid) {
     grid-template-rows: min(40dvh, 330px) auto;
+  }
+
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-enclosed-sticker) {
+    grid-template-rows: min(47dvh, 400px) auto;
+  }
+
+  .cs-panel__body .cs-section:has(> .cs-enclosed-sticker) {
+    gap: 6px;
+    padding-block: 4px 8px;
+  }
+
+  .cs-section:has(> .cs-enclosed-sticker) .cs-section__title {
+    display: none;
+  }
+
+  .cs-panel__body .cs-enclosed-sticker {
+    min-height: 32px;
   }
 
   .cs-studio[data-panel-collapsed] .cs-panel__body {
@@ -3910,10 +3954,10 @@ body.is-designing:has(.cs-workspace) {
 
 
 .cs-subnav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 12px 4px;
 }
 
 .cs-subnav__button,
@@ -3929,7 +3973,66 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-subnav__button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
   cursor: pointer;
+}
+
+.cs-subnav__button:first-child:nth-last-child(even) {
+  grid-column: 1 / -1;
+}
+
+.cs-subnav__button svg {
+  flex: none;
+}
+
+.cs-subnav__select {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .cs-subnav {
+    grid-template-columns: minmax(0, 1fr);
+    margin-block: 8px;
+  }
+
+  .cs-subnav__button {
+    display: none;
+  }
+
+  .cs-subnav__select {
+    display: block;
+    min-height: 44px;
+  }
+}
+
+.cs-enclosed-sticker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+
+.cs-enclosed-sticker > svg {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.cs-enclosed-sticker .cs-icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: auto;
+}
+
+.cs-sticker-tile[aria-pressed="true"] {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-soft);
 }
 
 .cs-subnav__button[aria-pressed="true"] {
@@ -3976,7 +4079,6 @@ body.is-designing:has(.cs-workspace) {
 .cs-insert--video {
   --item-left: 53%;
   --item-rise: 103%;
-  --item-angle: 2deg;
   z-index: 5;
   width: 40%;
   aspect-ratio: 16 / 10;

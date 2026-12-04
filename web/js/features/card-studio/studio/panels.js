@@ -2,7 +2,7 @@ import { t } from '../../../core/i18n.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
-  elementId, stickerById } from '../../../shared/card-studio/index.js';
+  elementId, itemRotation, stickerById } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
@@ -13,6 +13,7 @@ import { ControlSet, button, choices, field, section, slider, swatches, textInpu
 import { coverPanel, detailsPanel } from './details-panel.js';
 import { randomGiftPanel } from './random-gift-panel.js';
 import { icon } from './icons.js';
+import { itemSections } from './section-picker.js';
 
 const PALETTE = Object.freeze(['#fbf5ea', '#efe2cc', '#f6e3d6', '#f4d6d0', '#e9b0bc', '#c8243f', '#9e1b32', '#f6d56b', '#c9a45c',
   '#cbc3f3', '#7c6cf2', '#2d3bbf', '#1f2a44', '#6f8f5b', '#2f6f52', '#ffffff', '#2b2230']);
@@ -529,7 +530,7 @@ function photoPanel(api, set) {
       read: design => design.items.photo?.frame ?? 'polaroid', write: frame => api.patchItem('photo', { frame }) })))];
 }
 
-function stickerLibrary(api, set, target) {
+function stickerPicker(api, onPick, selected) {
   const filters = ['all', 'animated', ...STICKER_THEMES];
   const grid = html('div', 'cs-sticker-grid');
   const themeChoice = menu(t('cardStudio.sticker.theme'), filters.map(value => [value, t(`cardStudio.theme.${value}`)]), theme => {
@@ -539,41 +540,49 @@ function stickerLibrary(api, set, target) {
   themeChoice.node.classList.add('cs-sticker-filter');
   function renderGrid(theme) {
     const stickers = STICKERS.filter(item => theme === 'animated' ? item.motion : theme === 'all' || item.themes.includes(theme));
+    const selectedId = selected?.();
     grid.replaceChildren(...stickers.map(sticker => {
       const name = t(`cardStudio.sticker.${sticker.id}`);
       const node = html('button', 'cs-sticker-tile', renderSticker(sticker.id), html('span', 'cs-sticker-tile__name', name));
       node.type = 'button';
+      node.dataset.sticker = sticker.id;
+      if (selected) node.setAttribute('aria-pressed', String(selectedId === sticker.id));
       node.title = name;
-      node.addEventListener('click', () => api.addSticker(sticker.id, target));
+      node.addEventListener('click', () => onPick(sticker.id));
       return node;
     }));
   }
   themeChoice.select.value = api.state.stickerTheme;
   renderGrid(themeChoice.select.value);
-  return [section(null, themeChoice.node, grid),
+  return { node: section(null, themeChoice.node, grid), update() {
+    const previous = grid.querySelector('[aria-pressed="true"]');
+    previous?.setAttribute('aria-pressed', 'false');
+    const id = selected?.();
+    if (id) grid.querySelector(`[data-sticker="${CSS.escape(id)}"]`)?.setAttribute('aria-pressed', 'true');
+  } };
+}
+
+function stickerLibrary(api, set, target) {
+  return [stickerPicker(api, id => api.addSticker(id, target)).node,
     target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
 }
 
 function stickersPanel(api, set) {
-  const inserts = [['none', t('cardStudio.packet.noSticker')], ...STICKERS.map(({ id }) => [id, t('cardStudio.sticker.' + id)])];
-  const select = menu(t('cardStudio.packet.sticker'), inserts, id => api.setItem('sticker', id === 'none' ? null : { kind: 'sticker', stickerId: id }));
-  const activeIds = new Set(inserts.map(([id]) => id));
-  const unavailable = html('option');
-  unavailable.hidden = true;
-  unavailable.disabled = true;
+  const stickerIdOf = design => stickerById(design.items.sticker?.stickerId)?.id ?? null;
+  const current = html('div', 'cs-enclosed-sticker');
+  const remove = iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem('sticker', null));
+  let previous;
   return [section(t('cardStudio.packet.sticker'),
-    set.add({ node: select.node, update(design) {
-      const current = stickerById(design.items.sticker?.stickerId)?.id ?? 'none';
-      if (activeIds.has(current)) unavailable.remove();
-      else {
-        unavailable.value = current;
-        unavailable.textContent = t('cardStudio.sticker.' + current);
-        select.select.append(unavailable);
-      }
-      select.select.value = current;
+    set.add({ node: current, update(design) {
+      const id = stickerIdOf(design);
+      if (id === previous) return;
+      previous = id;
+      current.replaceChildren(...(id ? [renderSticker(id), html('span', '', t('cardStudio.sticker.' + id)), remove].filter(Boolean)
+        : [html('span', '', t('cardStudio.packet.noSticker'))]));
     } }),
     itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
-      write: animate => api.patchItem('sticker', { animate }) })))];
+      write: animate => api.patchItem('sticker', { animate }) }))),
+    set.add(stickerPicker(api, stickerId => api.setItem('sticker', { kind: 'sticker', stickerId }), () => stickerIdOf(api.design())))];
 }
 
 function itemSetting(set, kind, control) {
@@ -610,17 +619,16 @@ function videoPanel(api, set) {
 }
 
 function itemsPanel(api, set) {
-  const labels = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
   const list = html('ul', 'cs-layer-list');
   let signature;
-  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.tf.itemsHint')),
+  return [section(null,
     set.add({ node: list, update(design) {
-      const present = Object.keys(labels).filter(key => key === 'card' ? design.items.card.enabled : design.items[key]);
+      const present = Object.keys(itemSections).filter(key => key === 'card' ? design.items.card.enabled : design.items[key]);
       const next = present.join(',');
       if (signature === next) return;
       signature = next;
       list.replaceChildren(...present.map(key => html('li', 'cs-layer',
-        button(t('cardStudio.tf.section.' + labels[key]), () => api.showTab(labels[key])),
+        button(t('cardStudio.tf.section.' + itemSections[key]), () => api.showTab(itemSections[key])),
         iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem(key, null)))));
     } }))];
 }
@@ -758,6 +766,15 @@ const BUILDERS = Object.freeze({ envelope: envelopePanel, liner: linerPanel, car
 export function buildPanel(tab, api) {
   const set = new ControlSet();
   const nodes = BUILDERS[tab](api, set).filter(Boolean);
+  const kind = Object.keys(itemSections).find(key => itemSections[key] === tab);
+  if (kind) {
+    const angle = slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180, read: design => itemRotation(design.items, kind),
+      write: value => api.rotateItem(kind, value), format: value => value + '°' });
+    nodes[0].append(set.add({ node: angle.node, update(design) {
+      angle.node.hidden = kind === 'card' ? !design.items.card.enabled : !design.items[kind];
+      angle.update(design);
+    } }));
+  }
   return { nodes, set };
 }
 

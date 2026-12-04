@@ -22,11 +22,14 @@ export function onFlap(shape, { x, y, width, height }) {
   const cx = x + width / 2;
   return y + height / 2 < flap.depth(Math.max(0, Math.min(W, cx)));
 }
-const POCKET_LIP = 'M0 14Q0 0 12 7C96 55 207 154 298 214M600 14Q600 0 588 7C504 55 393 154 302 214';
+// The two front panels meet at the mouth in the envelope SVG's local coordinates.
+const POCKET_MOUTH = { x: W / 2, y: 214 };
+const LEFT_LIP = `M0 14Q0 0 12 7C96 55 207 154 ${POCKET_MOUTH.x - 2} ${POCKET_MOUTH.y}`;
+const RIGHT_LIP = `M600 14Q600 0 588 7C504 55 393 154 ${POCKET_MOUTH.x + 2} ${POCKET_MOUTH.y}`;
 const FOLD = 'M0 355C87 301 206 233 277 187C291 178 309 178 323 187C394 233 513 301 600 355';
 const POCKET = Object.freeze({
-  left: 'M0 14Q0 0 12 7C96 55 207 154 298 214Q306 220 298 226L8 397Q0 401 0 392Z',
-  right: 'M600 14Q600 0 588 7C504 55 393 154 302 214Q294 220 302 226L592 397Q600 401 600 392Z',
+  left: `${LEFT_LIP}Q306 220 298 226L8 397Q0 401 0 392Z`,
+  right: `${RIGHT_LIP}Q294 220 302 226L592 397Q600 401 600 392Z`,
   bottom: `${FOLD}V395Q600 400 594 400H6Q0 400 0 395Z`,
 });
 
@@ -151,7 +154,7 @@ function pocketFace(design) {
     ...paper(POCKET.left, [0, 0, .85, .73], [[0, light, .28], [.28, color, 0], [1, dark, .42]]),
     ...paper(POCKET.right, [.1, 0, .9, 1], [[0, light, .13], [.50, color, 0], [1, dark, .48]]),
     svg('g', { 'clip-path': contactClip(defs, [POCKET.left, POCKET.right]) },
-      edgeLight(defs, POCKET_LIP, light, { width: 9, softness: 4.7, opacity: .22, offset: 4 }),
+      edgeLight(defs, LEFT_LIP + RIGHT_LIP, light, { width: 9, softness: 4.7, opacity: .22, offset: 4 }),
       edgeLight(defs, FOLD, shadow, { width: 17, softness: 7, opacity: .31, offset: -5 })),
     ...paper(POCKET.bottom, [0, 0, 0, 1], [[0, light, .10], [.31, color, 0], [.82, color, 0], [1, dark, bottomShadow]]),
     svg('g', { 'clip-path': contactClip(defs, [POCKET.bottom]) },
@@ -293,6 +296,7 @@ export class EnvelopeView {
   #seal = null;
   #sealHolder;
   #opened = false;
+  #lipHeights = new Map();
 
   /**
    * @param {{ onActivate?: (event: Event) => void, rotatable?: boolean, signal?: AbortSignal, label?: string }} options
@@ -315,8 +319,37 @@ export class EnvelopeView {
     return this.#opened;
   }
 
+  // Convert the SVG mouth to the inserts' coordinate system before CSS perspective is applied.
+  get insertOrigin() {
+    return {
+      x: this.body.clientWidth * POCKET_MOUTH.x / W - this.items.offsetLeft,
+      y: this.body.clientHeight * POCKET_MOUTH.y / H - this.items.offsetTop,
+    };
+  }
+
   get rotation() {
     return { ...this.#rotation };
+  }
+
+  // Sample the same opaque pocket paths that cover and hit-test the inserts.
+  pocketLipAt(localX) {
+    const x = Math.max(1, Math.min(W - 1, Math.round(localX * W / this.body.clientWidth)));
+    if (!this.#lipHeights.has(x)) {
+      const paper = this.body.querySelectorAll('.cs-env__pocket-paper');
+      let low = 0, high = H - 12;
+      while (high - low > 1) {
+        const y = (low + high) / 2;
+        const point = new DOMPoint(x, y);
+        if (Array.from(paper).some(path => path.isPointInFill(point))) high = y;
+        else low = y;
+      }
+      this.#lipHeights.set(x, high);
+    }
+    return this.#lipHeights.get(x) * this.body.clientHeight / H;
+  }
+
+  get openFlapHeight() {
+    return FLAPS[this.body.dataset.shape].depth(W / 2) * this.body.clientHeight / H;
   }
 
   render(design, { recipient = '', initials = '', assetUrl } = {}) {
@@ -326,9 +359,10 @@ export class EnvelopeView {
     this.#flap = flap.node;
     this.#seal = renderSeal(design.seal, initials);
     this.#sealHolder.replaceChildren(...(this.#seal ? [this.#seal] : []));
-    this.#sealHolder.hidden = !this.#seal;
+    this.#sealHolder.className = this.#seal ? 'cs-env__seal' : 'cs-env__open-surface';
+    this.#sealHolder.tabIndex = this.#opened ? -1 : 0;
     this.#sealHolder.dataset.kind = design.seal.kind;
-    this.#sealHolder.style.top = `${flap.seal * 100}%`;
+    this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
     this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocketFace(design), stickers, this.#flap,
       this.#sealHolder, ...edges(design.envelope.color));
@@ -342,12 +376,13 @@ export class EnvelopeView {
   async open({ reducedMotion = false, onFlapOpening } = {}) {
     if (this.#opened) return;
     this.#opened = true;
+    this.#sealHolder.tabIndex = -1;
     this.body.classList.add('is-opening');
     const timing = ms => (reducedMotion ? 1 : ms);
     const seal = this.#sealHolder;
     const steps = [];
     // Giữ translateZ để dấu niêm luôn nằm trên nắp trong lúc bung.
-    if (!seal.hidden) steps.push(seal.animate([{ transform: 'translate(-50%, -50%) translateZ(6px) scale(1)', opacity: 1 },
+    if (this.#seal) steps.push(seal.animate([{ transform: 'translate(-50%, -50%) translateZ(6px) scale(1)', opacity: 1 },
       { transform: 'translate(-50%, -50%) translateZ(6px) scale(1.12) rotate(-8deg)', opacity: 1, offset: .35 },
       { transform: 'translate(-50%, -58%) translateZ(6px) scale(.6) rotate(14deg)', opacity: 0 }],
     { duration: timing(420), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished);
@@ -363,6 +398,7 @@ export class EnvelopeView {
   // Đóng lại ngay (Studio dùng để quay về trạng thái ban đầu).
   close() {
     this.#opened = false;
+    this.#sealHolder.tabIndex = 0;
     for (const node of [this.#flap, this.#sealHolder]) for (const animation of node?.getAnimations() ?? []) animation.cancel();
     this.body.classList.remove('is-open', 'is-opening');
   }
@@ -381,15 +417,15 @@ export class EnvelopeView {
   #bind() {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || event.target.closest?.('[data-item]')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item]')) return;
       this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false };
+      this.element.setPointerCapture(event.pointerId);
     }, { signal });
     this.element.addEventListener('pointermove', event => {
       const drag = this.#drag;
       if (!drag || drag.id !== event.pointerId || this.#options.rotatable === false) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-      if (!drag.moved) this.element.setPointerCapture?.(event.pointerId);
       drag.moved = true;
       this.element.classList.add('is-dragging');
       this.rotateTo(drag.start.x - dy * .25, drag.start.y + dx * .5);
@@ -403,9 +439,11 @@ export class EnvelopeView {
     };
     this.element.addEventListener('pointerup', end, { signal });
     this.element.addEventListener('pointercancel', end, { signal });
+    this.element.addEventListener('lostpointercapture', end, { signal });
     // Bàn phím: Enter/Space trên dấu niêm mở thư; mũi tên xoay.
     this.#sealHolder.addEventListener('click', event => { if (event.detail === 0) this.#options.onActivate?.(event); }, { signal });
     this.element.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
       const step = { ArrowLeft: [0, -15], ArrowRight: [0, 15], ArrowUp: [8, 0], ArrowDown: [-8, 0] }[event.key];
       if (!step || this.#options.rotatable === false) return;
       event.preventDefault();

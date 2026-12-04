@@ -1049,10 +1049,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openPanel('items', 'item-order');
     const orderRows = () => panel.locator('.cs-item-order__row').evaluateAll(rows =>
       rows.map(row => row.dataset.itemKey.split(':')[0]));
-    assert.deepEqual(await orderRows(), ['Cây thông', 'Ảnh', 'Đĩa than', 'Thiệp chính']);
-    assert(await panel.getByRole('button', { name: 'Đưa Cây thông lên trước' }).isDisabled());
-    for (let step = 0; step < 3; step++) await panel.getByRole('button', { name: 'Đưa Cây thông ra sau' }).click();
-    assert.deepEqual(await orderRows(), ['Ảnh', 'Đĩa than', 'Thiệp chính', 'Cây thông']);
+    assert.deepEqual(await orderRows(), ['decor', 'photo', 'record', 'sticker', 'card']);
+    const decorRow = panel.locator('.cs-item-order__row[data-item-key^="decor:"]');
+    assert(await decorRow.getByRole('button', { name: 'Đưa Cây thông lên trước' }).isDisabled());
+    for (let step = 0; step < 4; step++) await decorRow.getByRole('button', { name: 'Đưa Cây thông ra sau' }).click();
+    assert.deepEqual(await orderRows(), ['photo', 'record', 'sticker', 'card', 'decor']);
     assert.equal(await studio.locator('.cs-canvas__envelope [data-item^="decor:"]').evaluate(node => node.style.zIndex), '1');
     let layered;
     for (let attempt = 0; attempt < 40 && !layered; attempt++) {
@@ -1069,7 +1070,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.mouse.down();
     for (let step = 1; step <= 10; step++) await page.mouse.move(top.x + 80, top.y + top.height / 2 + (bottom.y + bottom.height - top.y) * step / 10);
     await page.mouse.up();
-    assert.deepEqual(await orderRows(), ['Đĩa than', 'Thiệp chính', 'Cây thông', 'Ảnh']);
+    assert.deepEqual(await orderRows(), ['record', 'sticker', 'card', 'decor', 'photo']);
     let dragged = false;
     for (let attempt = 0; attempt < 40 && !dragged; attempt++) {
       dragged = (await read()).document.cardStudio.items.photo.layer === 1;

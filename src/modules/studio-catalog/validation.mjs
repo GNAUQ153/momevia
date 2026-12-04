@@ -5,9 +5,8 @@ export const CATALOG_PLACEMENTS = Object.freeze(['card', 'envelope', 'insert', '
 export const CATALOG_RESOURCE_TYPES = Object.freeze(['background', 'pattern', 'frame', 'font', 'music', 'sfx', 'effect']);
 export const CATALOG_STATUSES = Object.freeze(['draft', 'published', 'hidden']);
 const maxPriceVnd = 999_999_999;
-const pricedKinds = new Set(['set', 'sticker', 'resource']);
 const pricingStates = new Set(['unset', 'free', 'priced']);
-export const catalogKindHasPrice = kind => pricedKinds.has(kind);
+export const catalogKindHasPrice = kind => CATALOG_KINDS.includes(kind);
 const idPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 const allowedKeys = keys => value => value && Object.getPrototypeOf(value) === Object.prototype &&
   Object.keys(value).every(key => keys.includes(key));

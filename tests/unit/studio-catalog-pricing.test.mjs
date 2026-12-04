@@ -15,6 +15,7 @@ const command = expectedRevision => ({ expectedRevision, reason });
 const eligible = [
   ['set', 'cherry-post', 'sets'],
   ['sticker', 'daisy', 'stickers'],
+  ['topic', 'wedding', 'topics'],
   ['resource', 'background-solid', 'resources'],
 ];
 
@@ -74,15 +75,12 @@ test('Admin price metadata treats legacy rows as unset, keeps 0 and preserves se
   assert.equal((await catalog.detail(admin, 'set', 'cherry-post')).item.published.priceVnd, 0);
 });
 
-test('Catalog pricing validates JSON types, excludes topics and carries draft price into copies and the audit event', async t => {
+test('Catalog pricing validates JSON types and carries draft price into copies and the audit event', async t => {
   const { catalog, adminAudit } = await fixture(t);
   for (const priceVnd of ['0', -1, 0.5, 1_000_000_000, undefined, NaN, Infinity, false, {}]) {
     await assert.rejects(catalog.save(admin, 'set', 'cherry-post', { expectedRevision: 1, priceVnd }),
       { status: 422, code: 'STUDIO_CATALOG_INVALID_PRICE' });
   }
-  await assert.rejects(catalog.save(admin, 'topic', 'wedding', { expectedRevision: 1, priceVnd: null }),
-    { status: 422, code: 'STUDIO_CATALOG_PRICE_UNSUPPORTED' });
-  assert(!Object.hasOwn((await catalog.detail(admin, 'topic', 'wedding')).item.draft, 'priceVnd'));
   const initial = (await catalog.detail(admin, 'set', 'cherry-post')).item;
   assert.equal(initial.revision, 1);
   await catalog.save(admin, 'set', 'cherry-post', { expectedRevision: 1, priceVnd: 1, reason });
@@ -131,7 +129,7 @@ test('Catalog pricing remains Admin-only and follows the same HTTP validation an
   assert(publicRows.sets.every(row => !Object.hasOwn(row, 'priceVnd')));
 });
 
-test('Admin pricing filter uses draft prices across all matching rows before paging and excludes topics', async t => {
+test('Admin pricing filter uses draft prices across all matching rows before paging, including topics', async t => {
   const { catalog } = await fixture(t);
   const names = { vi: 'Giá kiểm thử', en: 'Pricing QA' };
   for (let i = 0; i < 13; i++) {
@@ -144,9 +142,9 @@ test('Admin pricing filter uses draft prices across all matching rows before pag
   assert.deepEqual(second.pagination, { page: 2, pageSize: 10, total: 13, totalPages: 2 });
   assert(second.items.every(item => item.draft.priceVnd > 0));
   assert.deepEqual((await catalog.adminList(admin, { q: 'Pricing QA', pricing: 'free' })).items.map(item => item.id), ['pricing-free']);
-  assert.deepEqual((await catalog.adminList(admin, { q: 'Pricing QA', pricing: 'unset' })).items.map(item => item.id), ['pricing-unset']);
+  assert.deepEqual((await catalog.adminList(admin, { q: 'Pricing QA', pricing: 'unset' })).items.map(item => item.id).sort(), ['pricing-topic','pricing-unset']);
   assert.equal((await catalog.adminList(admin, { q: 'Pricing QA', pricing: '' })).pagination.total, 16);
-  assert.equal((await catalog.adminList(admin, { kind: 'topic', pricing: 'unset' })).pagination.total, 0);
+  assert.equal((await catalog.adminList(admin, { kind: 'topic', pricing: 'unset', q: 'Pricing QA' })).items[0].id, 'pricing-topic');
   await assert.rejects(catalog.adminList(admin, { pricing: 'discount' }),
     { status: 400, code: 'STUDIO_CATALOG_INVALID_FILTER' });
 });

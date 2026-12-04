@@ -29,7 +29,7 @@ const field = (labelCopy, input) => `<label class="field"><span>${labelCopy}</sp
 const input = (name, value = '', properties = '') => `<input name="${name}" value="${e(value)}" ${properties}>`;
 const textarea = (name, value = '') => `<textarea name="${name}" rows="2" maxlength="1000">${e(value)}</textarea>`;
 const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
-const canPrice = kind => kind === 'set' || kind === 'sticker' || kind === 'resource';
+const canPrice = kind => kinds.includes(kind);
 const catalogPrice = value => value == null ? label('priceUnset') : priceText(value);
 const hasThumbnail = item => (item.kind === 'set' || item.kind === 'sticker') && (item.draft.definition || item.draft.cover);
 
@@ -277,9 +277,9 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
         <select name="kind">${choiceOptions(kinds, 'kind', firstKind)}</select></label>
       ${field(text('adminLibrary.filterStatus'), `<select name="status">${option('', text('admin.accounts.all'), '')}${choiceOptions(statuses, 'status')}</select>`)}
       ${field(text('adminLibrary.search'), input('q', '', 'type="search" maxlength="120"'))}
-      <details class="catalog-pricing-filter"${firstKind === 'topic' ? ' hidden' : ''}>
+      <details class="catalog-pricing-filter">
         <summary>${label('pricingFilter')}</summary>
-        ${field(label('price'), `<select name="pricing"${firstKind === 'topic' ? ' disabled' : ''}>
+        ${field(label('price'), `<select name="pricing">
           ${option('', text('admin.accounts.all'), '')}${option('unset', label('priceUnset'))}
           ${option('free', text('common.price.free'))}${option('priced', label('pricePositive'))}
         </select>`)}
@@ -591,7 +591,6 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
     filters.elements.kind.value = kind;
     filters.elements.q.value = state?.q ?? '';
     filters.elements.status.value = state?.status ?? '';
-    pricingFilter.hidden = filters.elements.pricing.disabled = kind === 'topic';
     filters.elements.pricing.value = state?.pricing ?? '';
     pricingFilter.open = !pricingFilter.hidden && Boolean(filters.elements.pricing.value);
     currentPage = state?.page ?? 1;

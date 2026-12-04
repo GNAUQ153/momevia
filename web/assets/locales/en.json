@@ -6777,10 +6777,11 @@
   "home.horizon.year.kicker": "The letter calendar",
   "home.horizon.year.title": "One year,",
   "home.horizon.year.emphasis": "eight reasons to write.",
-  "home.horizon.year.intro": "Scroll through the year. The nearest occasion comes first, with a countdown so you are never late.",
+  "home.horizon.year.intro": "Find upcoming occasions and see how many days you have to get a card ready.",
   "home.horizon.year.region": "Occasions this year",
   "home.horizon.year.previous": "Previous occasion",
   "home.horizon.year.next": "Next occasion",
+  "home.horizon.year.pause": "Pause automatic advance",
   "home.horizon.year.countdown": {
     "one": "{count} day to go",
     "other": "{count} days to go"

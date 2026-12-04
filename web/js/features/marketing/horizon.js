@@ -2,7 +2,7 @@ import { attr, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { seasonDateEvent, upcomingOccasions } from './season-theme.js';
 
-// Giao diện "Horizon" của trang chủ: bầu trời theo mùa, dải chữ chạy và lịch dịp cuộn ngang.
+// Giao diện "Horizon" của trang chủ: bầu trời theo mùa, dải chữ chạy và lịch dịp.
 // Chỉ dùng HTML/CSS và CSSOM; không tải thư viện chuyển động bên ngoài.
 
 /** Bầu trời, mặt trời/trăng và đường chân trời phía sau hero; thuần trang trí. */
@@ -34,18 +34,35 @@ export function renderHorizonTicker(season) {
   </section>`;
 }
 
-function occasionFrame(occasion, index) {
+const stickers = '/assets/card-studio/reference-stickers/';
+const occasionArt = {
+  christmas: ['/assets/card-studio/christmas-stickers/christmas-santa-with-tree.png'],
+  newYear: [stickers + 'sheet-87-lunar-firework.webp'],
+  tet: [stickers + 'sheet-88-yellow-blossom-branch.webp', stickers + 'sheet-88-red-lucky-envelopes.webp'],
+  valentine: [stickers + 'sheet-73-paper-heart-wax-seal.webp'],
+  womensDay: [stickers + 'sheet-77-pink-tulips-lilac-ribbon.webp'],
+  midAutumn: [stickers + '07-red-lantern.webp'],
+  vietnameseWomensDay: [stickers + 'sheet-77-cream-kraft-roses.webp'],
+  teachersDay: ['/assets/event-cards/natural-v4/element-3d-notebook-thumbnail-cf4a96dc5de4.webp',
+    stickers + 'sheet-77-small-kraft-sunflowers.webp'],
+};
+
+function occasionFrame(occasion) {
   const label = `${occasion.date.slice(8)}.${occasion.date.slice(5, 7)}`;
   const countdown = occasion.days
     ? text('home.horizon.year.countdown', { count: occasion.days })
     : text('home.horizon.year.today');
   return `<li class="hz-frame" data-occasion="${occasion.id}">
-    <div class="hz-frame__sky" aria-hidden="true"><span></span></div>
-    <span class="hz-frame__index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-    <p class="hz-frame__date"><time datetime="${occasion.date}">${label}</time><span>${countdown}</span></p>
-    <h3>${text(`home.horizon.year.${occasion.id}.name`)}</h3>
-    <p class="hz-frame__line">${text(`home.horizon.year.${occasion.id}.line`)}</p>
-    <a class="hz-frame__cta" href="/design/new?type=${occasion.type ?? 'greeting'}" data-link>${text('home.horizon.year.cta')} ${icon('arrow', 16)}</a>
+    <div class="hz-frame__face">
+      <div class="hz-frame__surface">
+        <p class="hz-frame__date"><time datetime="${occasion.date}">${label}</time><span>${countdown}</span></p>
+        <h3>${text(`home.horizon.year.${occasion.id}.name`)}</h3>
+        <p class="hz-frame__line">${text(`home.horizon.year.${occasion.id}.line`)}</p>
+        <div class="hz-frame__art" aria-hidden="true">${occasionArt[occasion.id].map(src =>
+          `<img src="${src}" alt="" loading="lazy" decoding="async" draggable="false">`).join('')}</div>
+        <a class="hz-frame__cta" href="/design/new?type=${occasion.type ?? 'greeting'}" data-link>${text('home.horizon.year.cta')} ${icon('arrow', 16)}</a>
+      </div>
+    </div>
   </li>`;
 }
 
@@ -53,10 +70,10 @@ export function renderYearFrames(date = new Date()) {
   return upcomingOccasions(date).map(occasionFrame).join('');
 }
 
-/** Lịch dịp trong năm: cuộn dọc để trượt ngang trên desktop, vuốt ngang trên di động. */
+/** Lịch dịp trong năm: tự chuyển và hỗ trợ vuốt ngang. */
 export function renderHorizonYear() {
   return `<section class="hz-year" data-hz-year aria-labelledby="hz-year-title">
-    <div class="hz-year__sticky">
+    <div class="hz-year__body">
       <div class="container wrap hz-year__heading">
         <div>
           <span class="hz-kicker">${text('home.horizon.year.kicker')}</span>
@@ -66,20 +83,17 @@ export function renderHorizonYear() {
         <div class="hz-year__controls">
           <button type="button" class="hz-year__button" data-hz-step="-1" ${attr('aria-label', 'home.horizon.year.previous')}>${icon('chevron', 20)}</button>
           <button type="button" class="hz-year__button" data-hz-step="1" ${attr('aria-label', 'home.horizon.year.next')}>${icon('chevron', 20)}</button>
+          <button type="button" class="hz-year__button hz-year__autoplay" data-hz-year-toggle hidden aria-pressed="false" ${attr('aria-label', 'home.horizon.year.pause')}>${icon('pause', 18)}</button>
         </div>
       </div>
       <div class="hz-year__viewport" data-hz-viewport tabindex="0" role="region" ${attr('aria-label', 'home.horizon.year.region')}>
         <ol class="hz-year__track" data-hz-track role="list">${renderYearFrames()}</ol>
       </div>
-      <div class="hz-year__progress" aria-hidden="true"><span></span></div>
     </div>
   </section>`;
 }
 
-/**
- * Gắn chuyển động cho lịch dịp. Chế độ "pinned" (desktop, cho phép chuyển động): khối được ghim
- * và cuộn dọc đổi thành trượt ngang 1:1. Ngược lại dùng cuộn ngang gốc có scroll-snap.
- */
+/** Gắn cuộn tự động và xếp thẻ theo bậc dựa trên vị trí cuộn. */
 export function mountHorizon(root, { signal } = {}) {
   const section = root?.querySelector('[data-hz-year]');
   if (!section || signal?.aborted) return () => {};
@@ -91,42 +105,132 @@ export function mountHorizon(root, { signal } = {}) {
   const track = section.querySelector('[data-hz-track]');
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
-  const wide = view.matchMedia('(min-width: 960px) and (min-height: 620px)');
   const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
-  let distance = 0;
+  const rotationToggle = section.querySelector('[data-hz-year-toggle]');
+  let cards;
+  let faces;
+  let count;
+  let stride;
   let frame = 0;
-
-  const pinned = () => section.dataset.hzMode === 'pinned';
-  const frameWidth = () => track.firstElementChild?.getBoundingClientRect().width ?? viewport.clientWidth;
+  let rotationFrame = 0;
+  let timer;
+  let settleTimer;
+  let visible = false;
+  let hovered = false;
+  let touching = false;
+  let paused = false;
+  let drag;
 
   function paint() {
     frame = 0;
-    if (!pinned()) {
-      const max = viewport.scrollWidth - viewport.clientWidth;
-      section.style.setProperty('--hz-progress', String(max > 0 ? viewport.scrollLeft / max : 0));
-      return;
-    }
-    const travel = section.offsetHeight - view.innerHeight;
-    const progress = travel > 0 ? Math.min(1, Math.max(0, -section.getBoundingClientRect().top / travel)) : 0;
-    track.style.transform = `translate3d(${-Math.round(progress * distance)}px, 0, 0)`;
-    section.style.setProperty('--hz-progress', progress.toFixed(4));
+    const position = viewport.scrollLeft / stride;
+    faces.forEach((face, index) => {
+      const step = Math.min(4, Math.max(0, index - position));
+      const inset = Math.max(0, step - 1) * 9;
+      face.style.transform = reduced.matches ? '' :
+        `translate(${-inset}px, calc(var(--year-step-rise) * ${4 - step})) skewY(6deg) scale(${1 - step * .03})`;
+    });
   }
   const schedule = () => { if (!frame) frame = view.requestAnimationFrame(paint); };
 
   function layout() {
-    const mode = wide.matches && !reduced.matches ? 'pinned' : 'swipe';
-    section.dataset.hzMode = mode;
-    track.style.transform = '';
-    distance = mode === 'pinned' ? Math.max(0, track.scrollWidth - viewport.clientWidth) : 0;
-    section.style.setProperty('--hz-distance', `${distance}px`);
-    paint();
+    stopRotation();
+    const index = stride ? Math.round(viewport.scrollLeft / stride) : count;
+    const [first, second] = cards;
+    stride = Math.max(1, second.getBoundingClientRect().left - first.getBoundingClientRect().left);
+    viewport.scrollTo({ left: index * stride, behavior: 'instant' });
+    rotationToggle.hidden = reduced.matches;
+    if (reduced.matches) viewport.removeAttribute('data-free-scroll');
+    schedule();
+    restartRotation();
   }
 
-  // Ở chế độ ghim, cuộn trang tới vị trí tương ứng thay vì cuộn ngang khung nhìn.
-  function scrollToShift(shift) {
-    const top = view.scrollY + section.getBoundingClientRect().top + Math.min(distance, Math.max(0, shift));
-    view.scrollTo({ top, behavior: reduced.matches ? 'auto' : 'smooth' });
+  function buildLoop() {
+    const originals = Array.from(track.children);
+    count = originals.length;
+    const copy = card => {
+      const clone = card.cloneNode(true);
+      clone.setAttribute('aria-hidden', 'true');
+      clone.querySelector('a').tabIndex = -1;
+      return clone;
+    };
+    track.prepend(...originals.map(copy));
+    track.append(...originals.map(copy));
+    cards = Array.from(track.children);
+    faces = cards.map(card => card.firstElementChild);
+    track.style.setProperty('--year-front-layer', String(cards.length + 1));
+    cards.forEach((card, index) => {
+      card.style.setProperty('--year-layer', String(cards.length - index));
+    });
+    stride = 0;
+    layout();
   }
+
+  function normalizeLoop() {
+    if (drag || touching || viewport.hasAttribute('data-free-scroll')) return;
+    const index = Math.round(viewport.scrollLeft / stride);
+    if (index < count || index >= 2 * count) {
+      viewport.scrollTo({ left: (count + index % count) * stride, behavior: 'instant' });
+      schedule();
+    }
+  }
+
+  function move(step, instant = false) {
+    stopRotation();
+    normalizeLoop();
+    const index = Math.round(viewport.scrollLeft / stride);
+    viewport.removeAttribute('data-free-scroll');
+    viewport.scrollTo({
+      left: (index + step) * stride,
+      behavior: instant || reduced.matches ? 'instant' : 'smooth',
+    });
+  }
+
+  function stopRotation() {
+    view.clearTimeout(timer);
+    view.cancelAnimationFrame(rotationFrame);
+    rotationFrame = 0;
+  }
+
+  function restartRotation() {
+    view.clearTimeout(timer);
+    if (!visible || paused || touching || drag || reduced.matches ||
+        section.ownerDocument.hidden || viewport.matches(':focus-within') ||
+        section.querySelector('[data-hz-step]:focus-visible')) {
+      stopRotation();
+      return;
+    }
+    if (!rotationFrame) timer = view.setTimeout(startRotation, 1000);
+  }
+
+  function startRotation() {
+    view.clearTimeout(settleTimer);
+    viewport.setAttribute('data-free-scroll', '');
+    if (frame) view.cancelAnimationFrame(frame);
+    let position = viewport.scrollLeft / stride;
+    let previousTime;
+    let speed = hovered ? .24 : 1;
+    function advance(time) {
+      if (previousTime !== undefined) {
+        const elapsed = Math.min(50, time - previousTime);
+        const targetSpeed = hovered ? .24 : 1;
+        speed += (targetSpeed - speed) * (elapsed / 150);
+        position += elapsed * speed / 2400;
+      }
+      previousTime = time;
+      position = count + ((position % count + count) % count);
+      viewport.scrollLeft = position * stride;
+      paint();
+      rotationFrame = view.requestAnimationFrame(advance);
+    }
+    rotationFrame = view.requestAnimationFrame(advance);
+  }
+
+  const observer = new view.IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting && entry.intersectionRatio >= .45;
+    restartRotation();
+  }, { threshold: .45 });
+  observer.observe(viewport);
 
   toggle?.addEventListener('click', () => {
     const paused = toggle.getAttribute('aria-pressed') !== 'true';
@@ -137,33 +241,99 @@ export function mountHorizon(root, { signal } = {}) {
   section.addEventListener('click', event => {
     const button = event.target.closest('[data-hz-step]');
     if (!button) return;
-    const step = Number(button.dataset.hzStep) * frameWidth();
-    if (pinned()) {
-      const current = -new view.DOMMatrixReadOnly(view.getComputedStyle(track).transform).m41;
-      scrollToShift(current + step);
-    } else viewport.scrollBy({ left: step, behavior: reduced.matches ? 'auto' : 'smooth' });
+    move(Number(button.dataset.hzStep), event.detail === 0);
+    restartRotation();
   }, options);
-  // Bàn phím: đưa dịp đang được focus vào khung nhìn khi khối đang ghim.
+  rotationToggle.addEventListener('click', () => {
+    paused = !paused;
+    rotationToggle.setAttribute('aria-pressed', String(paused));
+    rotationToggle.innerHTML = icon(paused ? 'play' : 'pause', 18);
+    restartRotation();
+  }, options);
+  viewport.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    move(event.key === 'ArrowLeft' ? -1 : 1, true);
+  }, options);
   track.addEventListener('focusin', event => {
     const item = event.target.closest('.hz-frame');
-    if (!item || !pinned()) return;
-    viewport.scrollLeft = 0;
-    scrollToShift(item.offsetLeft - track.offsetLeft - 24);
+    if (item && event.target.matches(':focus-visible')) {
+      viewport.scrollTo({ left: cards.indexOf(item) * stride, behavior: 'instant' });
+    }
   }, options);
-  viewport.addEventListener('scroll', schedule, { ...options, passive: true });
-  view.addEventListener('scroll', schedule, { ...options, passive: true });
+  section.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'touch') hovered = true;
+    restartRotation();
+  }, options);
+  section.addEventListener('pointerleave', () => {
+    hovered = false;
+    restartRotation();
+  }, options);
+  viewport.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') {
+      touching = true;
+    } else if (event.button === 0) {
+      drag = { id: event.pointerId, start: event.clientX, left: viewport.scrollLeft, moved: false };
+    }
+    restartRotation();
+  }, options);
+  viewport.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const delta = event.clientX - drag.start;
+    if (!drag.moved && Math.abs(delta) < 8) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      viewport.setPointerCapture(event.pointerId);
+      viewport.setAttribute('data-dragging', '');
+    }
+    viewport.scrollLeft = drag.left - delta;
+  }, options);
+  function endPointer(event) {
+    if (event.pointerType === 'touch') touching = false;
+    if (drag?.id === event.pointerId) {
+      if (drag.moved) {
+        const left = Math.round(viewport.scrollLeft / stride) * stride;
+        viewport.removeAttribute('data-dragging');
+        viewport.scrollTo({ left, behavior: reduced.matches ? 'instant' : 'smooth' });
+      }
+      drag = undefined;
+    }
+    restartRotation();
+  }
+  view.addEventListener('pointerup', endPointer, options);
+  view.addEventListener('pointercancel', endPointer, options);
+  section.addEventListener('focusin', restartRotation, options);
+  section.addEventListener('focusout', () => view.queueMicrotask(() => {
+    if (!lifetime.signal.aborted) restartRotation();
+  }), options);
+  section.ownerDocument.addEventListener('visibilitychange', restartRotation, options);
+  viewport.addEventListener('scroll', () => {
+    if (rotationFrame) return;
+    schedule();
+    view.clearTimeout(settleTimer);
+    settleTimer = view.setTimeout(normalizeLoop, 140);
+    restartRotation();
+  }, { ...options, passive: true });
+  viewport.addEventListener('wheel', event => {
+    if (event.deltaX !== 0 || event.shiftKey) {
+      stopRotation();
+      restartRotation();
+    }
+  }, { ...options, passive: true });
   view.addEventListener('resize', layout, options);
-  wide.addEventListener('change', layout, options);
   reduced.addEventListener('change', layout, options);
   // Sang ngày mới: tính lại số ngày còn lại và thứ tự các dịp.
   view.addEventListener(seasonDateEvent, () => {
     track.innerHTML = renderYearFrames();
-    layout();
+    buildLoop();
   }, options);
-  layout();
+  buildLoop();
 
   function dispose() {
     lifetime.abort();
+    observer.disconnect();
+    stopRotation();
+    view.clearTimeout(settleTimer);
     if (frame) view.cancelAnimationFrame(frame);
     signal?.removeEventListener('abort', dispose);
   }

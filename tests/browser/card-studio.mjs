@@ -476,6 +476,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await page.mouse.down();
       await page.mouse.move(endX, endY, { steps: 8 });
       await page.mouse.up();
+      await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
       await checkStampEdge(studio, side);
     };
     const stampAngle = panel.getByRole('slider', { name: 'Góc xoay', exact: true });
@@ -486,12 +487,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await stamp.evaluate(n => n.style.getPropertyValue('--item-angle')), rotation + 'deg');
     for (const side of ['left', 'right', 'bottom']) await dragStampTo(side);
     const bottomGrip = await exposedPoint(stamp);
-    const resting = await stamp.boundingBox();
     const restingY = (await stampPosition())[1];
     await page.mouse.move(bottomGrip.x, bottomGrip.y);
     await page.mouse.down();
     await page.mouse.move(bottomGrip.x, bottomGrip.y - 42, { steps: 6 });
-    assert((await stamp.boundingBox()).y < resting.y - 35, 'Kéo phần tem lộ trên miệng túi để đưa tem lên lại');
+    const liftPercent = restingY - (await stampPosition())[1];
+    assert(liftPercent > 5, `Kéo phần tem lộ trên miệng túi để đưa tem lên lại (dịch ${liftPercent}%)`);
     await page.mouse.up();
     // Sau khi thả, khung có thể tự co lại theo vật phẩm. Kiểm tra vị trí lưu theo tỉ lệ phong thư.
     assert((await stampPosition())[1] < restingY);

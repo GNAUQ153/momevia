@@ -2879,6 +2879,17 @@ body.is-designing:has(.cs-workspace) {
   line-height: 1;
 }
 
+/* Tab Font chữ: chữ mẫu đúng độ đậm mặc định trên thiệp, hiện dần khi font của dòng đó tải xong. */
+.cs-font-sample[data-font] {
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.cs-font-sample[data-font].is-ready {
+  opacity: 1;
+}
+
 .cs-font-sample--display,
 .cs-font-sample--serif {
   font-family: "Fraunces", Georgia, serif;

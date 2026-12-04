@@ -1,0 +1,56 @@
+.admin-ops-breakdown {
+  margin-block-start: 0.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--ui-panel-border);
+  border-radius: var(--radius-sm);
+}
+
+.admin-ops-breakdown summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.admin-ops-breakdown__table {
+  width: 100%;
+  margin-block-start: 0.5rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.875rem;
+}
+
+.admin-ops-breakdown__table :is(th, td) {
+  padding: 0.45rem 0.3rem;
+  border-block-end: 1px solid var(--ui-panel-border);
+  overflow-wrap: anywhere;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-ops-breakdown__table th:first-child {
+  width: 29%;
+  text-align: start;
+}
+
+.admin-ops-breakdown__table tbody tr:last-child :is(th, td) {
+  border-block-end: 0;
+}
+
+.admin-payments #admin-payment-exceptions,
+.admin-payments #admin-payment-refunds {
+  scroll-margin-block-start: calc(var(--header-row, 72px) + 1rem);
+}
+
+.admin-payments .finance-audit__top strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .admin-ops-breakdown__table {
+    font-size: 0.78rem;
+  }
+
+  .admin-ops-breakdown__table :is(th, td) {
+    padding-inline: 0.18rem;
+  }
+}

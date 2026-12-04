@@ -1,4 +1,4 @@
-# Phase 2.1A — Phân loại thiệp
+# Phase 2.1A - Phân loại thiệp
 
 ## Phạm vi
 

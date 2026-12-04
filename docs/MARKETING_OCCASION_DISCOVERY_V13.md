@@ -1,4 +1,4 @@
-# Marketing Occasion Discovery V13 — Đường vào thư viện thiệp theo dịp
+# Marketing Occasion Discovery V13 - Đường vào thư viện thiệp theo dịp
 
 Ngày: 23/11/2026
 

@@ -1,4 +1,4 @@
-# Sáu mẫu: phong bì, máy ảnh, bằng và mũ — 28/11/2026
+# Sáu mẫu: phong bì, máy ảnh, bằng và mũ - 28/11/2026
 
 Phần bổ sung chiều sâu giấy và nhịp mở có lựa chọn cho phong bì/bằng được ghi riêng tại [PAPER_RELIEF_QA.md](PAPER_RELIEF_QA.md). Những tài liệu không bật thuộc tính mới tiếp tục dùng vật liệu đã mô tả ở đợt này.
 

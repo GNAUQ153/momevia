@@ -1,4 +1,4 @@
-# Phase 2.4B1 — Ranh giới xác nhận thanh toán
+# Phase 2.4B1 - Ranh giới xác nhận thanh toán
 
 - Scope do cấu hình server quyết định: `production` = live, `sandbox` = thử nghiệm MoMo ngoài production; payOS chỉ live. Không dùng dữ liệu scope do client/webhook tự khai. Thiếu cấu hình thì từ chối.
 - `settleVerified(event, expectedIsTest)` bắt buộc scope boolean. So khớp với `orders.is_test` trong transaction khóa đơn, trước replay hoặc bất kỳ cập nhật nào. Webhook hợp lệ cùng scope vẫn hoạt động khi tắt tạo giao dịch mới.

@@ -1,4 +1,4 @@
-# Signature S1 — nền tảng artwork
+# Signature S1 - nền tảng artwork
 
 Sáu HTML nguồn do người dùng cung cấp: Secret Santa, Midnight Soirée, Garden Tea, The Last Chapter V2, Graduation Mixtape, Graduation Countdown.
 

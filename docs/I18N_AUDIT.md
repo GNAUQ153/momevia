@@ -5,7 +5,7 @@
 - Đã sửa thuộc tính `alt` của ảnh xem trước và thông báo đối soát thanh toán để phản ứng với chuyển ngôn ngữ. Refund Queue có trạng thái tải/lỗi `aria-live` và bỏ qua phản hồi cũ khi người dùng đổi bộ lọc nhanh.
 - Xem `docs/GLOBAL_SHELL_UX_I18N.md` để kiểm thử thủ công và các giới hạn. Kiểm tra này **không** bảo đảm tất cả module frontend đã được dịch.
 
-# Kiểm toán ngôn ngữ UI — đợt Designer History & Fabric Design Tokens
+# Kiểm toán ngôn ngữ UI - đợt Designer History & Fabric Design Tokens
 
 ## Phạm vi đã kiểm tra
 

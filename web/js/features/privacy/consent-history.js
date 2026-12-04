@@ -15,7 +15,7 @@ export function historyView(data) {
   const rows = data.history.map(({ status, receipt }) => {
     if (!receipt || !statuses.has(status) || !sources.has(receipt.source) || !['vi', 'en'].includes(receipt.locale) ||
       typeof receipt.version !== 'string' || !Number.isFinite(Date.parse(receipt.acceptedAt))) throw new Error('Invalid history receipt');
-    return `<li><strong>${e(receipt.version)} — ${text(`privacyCenter.source.${receipt.source}`)}</strong><span>${text(`privacyCenter.status.${status}`)}</span><small>${text('privacyCenter.dateValue', { date: { format: 'date', value: receipt.acceptedAt, options: { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } } })} (UTC) · ${text(`privacyCenter.language.${receipt.locale}`)}</small></li>`;
+    return `<li><strong>${e(receipt.version)} - ${text(`privacyCenter.source.${receipt.source}`)}</strong><span>${text(`privacyCenter.status.${status}`)}</span><small>${text('privacyCenter.dateValue', { date: { format: 'date', value: receipt.acceptedAt, options: { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } } })} (UTC) · ${text(`privacyCenter.language.${receipt.locale}`)}</small></li>`;
   });
   const archive = archiveView(current.snapshot, { version: current.version, locale: current.locale });
   const translation = current.snapshot.translations[current.locale];

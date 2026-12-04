@@ -1,0 +1,115 @@
+import { localizedError } from '../../shared/http.mjs';
+
+export const CATALOG_KINDS = Object.freeze(['set', 'sticker', 'topic', 'resource']);
+export const CATALOG_PLACEMENTS = Object.freeze(['card', 'envelope', 'insert', 'decor']);
+export const CATALOG_RESOURCE_TYPES = Object.freeze(['background', 'pattern', 'frame', 'font', 'music', 'sfx', 'effect']);
+export const CATALOG_STATUSES = Object.freeze(['draft', 'published', 'hidden']);
+const maxPriceVnd = 999_999_999;
+const pricingStates = new Set(['unset', 'free', 'priced']);
+export const catalogKindHasPrice = kind => CATALOG_KINDS.includes(kind);
+const idPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/;
+const allowedKeys = keys => value => value && Object.getPrototypeOf(value) === Object.prototype &&
+  Object.keys(value).every(key => keys.includes(key));
+const text = (value, max, min = 0) => typeof value === 'string' && value.trim().length >= min &&
+  value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
+
+export function catalogError(status, code) {
+  const key = ({ 400: 'errors.invalidText', 404: 'errors.notFound', 409: 'adminLibrary.conflict',
+    422: 'errors.validation', 503: 'errors.unavailable' })[status] || 'errors.server';
+  return Object.assign(localizedError(status, key), { code });
+}
+
+const assertValid = (ok, code = 'STUDIO_CATALOG_INVALID_CONTENT') => {
+  if (!ok) throw catalogError(422, code);
+};
+
+export function catalogKey(kind, id) {
+  if (!CATALOG_KINDS.includes(kind) || typeof id !== 'string' || !idPattern.test(id))
+    throw catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
+  return kind + ':' + id;
+}
+
+function bilingual(value, max, min) {
+  assertValid(allowedKeys(['vi', 'en'])(value) && text(value.vi, max, min) && text(value.en, max, min));
+  return { vi: value.vi.trim(), en: value.en.trim() };
+}
+
+function uniqueList(value, max, valid) {
+  assertValid(Array.isArray(value) && value.length <= max && value.every(valid) && new Set(value).size === value.length);
+  return [...value];
+}
+
+const matchesIdPattern = value => typeof value === 'string' && idPattern.test(value);
+const validRevision = value => Number.isSafeInteger(value) && value >= 0 && value < 0xFFFFFFFF;
+
+export function requireCatalogRevision(value) {
+  assertValid(validRevision(value), 'STUDIO_CATALOG_INVALID_REVISION');
+  return value;
+}
+
+export function rightsSource(value) {
+  if (value == null) return null;
+  assertValid(allowedKeys(['author', 'license', 'sourceUrl'])(value) && text(value.author, 160, 1) &&
+    text(value.license, 160, 1) && text(value.sourceUrl, 600));
+  let url = null;
+  if (value.sourceUrl) {
+    try { url = new URL(value.sourceUrl); } catch { throw catalogError(422, 'STUDIO_CATALOG_INVALID_RIGHTS_SOURCE'); }
+    assertValid(url.protocol === 'https:' && !url.username && !url.password, 'STUDIO_CATALOG_INVALID_RIGHTS_SOURCE');
+  }
+  return { author: value.author.trim(), license: value.license.trim(), sourceUrl: url?.href ?? '' };
+}
+
+export function draftContent(kind, input, base, { definition, cover } = {}) {
+  assertValid(allowedKeys(['expectedRevision', 'name', 'description', 'order', 'topics', 'placements', 'mode', 'resourceType', 'rights', 'reason', 'priceVnd'])(input));
+  assertValid(catalogKindHasPrice(kind) || !Object.hasOwn(input, 'priceVnd'), 'STUDIO_CATALOG_PRICE_UNSUPPORTED');
+  const choose = (key, defaultValue) => Object.hasOwn(input, key) ? input[key] : base?.[key] ?? defaultValue;
+  const order = choose('order', 1000);
+  assertValid(Number.isSafeInteger(order) && order >= 0 && order <= 100_000);
+  const next = {
+    name: bilingual(choose('name'), 160, 1),
+    description: bilingual(choose('description', { vi: '', en: '' }), 1000, 0),
+    order,
+    topics: uniqueList(choose('topics', []), 25, matchesIdPattern),
+    definition: definition === undefined ? base?.definition ?? null : definition,
+    cover: cover === undefined ? base?.cover ?? null : cover,
+    rights: Object.hasOwn(input, 'rights') ? rightsSource(input.rights) : base?.rights ?? null,
+  };
+  if (catalogKindHasPrice(kind)) {
+    const price = choose('priceVnd', null);
+    assertValid(price === null || Number.isSafeInteger(price) && price >= 0 && price <= maxPriceVnd,
+      'STUDIO_CATALOG_INVALID_PRICE');
+    next.priceVnd = price === 0 ? 0 : price;
+  }
+  if (kind === 'set') {
+    next.mode = choose('mode', 'greeting');
+    assertValid(['greeting', 'invitation'].includes(next.mode));
+  }
+  if (kind === 'sticker') {
+    next.placements = uniqueList(choose('placements', CATALOG_PLACEMENTS), CATALOG_PLACEMENTS.length,
+      value => CATALOG_PLACEMENTS.includes(value));
+    assertValid(next.placements.length > 0);
+  }
+  if (kind === 'resource') {
+    if (base?.audioSample) next.audioSample = base.audioSample;
+    next.resourceType = choose('resourceType');
+    assertValid(CATALOG_RESOURCE_TYPES.includes(next.resourceType) && (!base || base.resourceType === next.resourceType));
+  }
+  return next;
+}
+
+export function requireCatalogCommand(input) {
+  assertValid(allowedKeys(['expectedRevision', 'reason'])(input));
+  return requireCatalogRevision(input.expectedRevision);
+}
+
+export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '' } = {}) {
+  if ((kind && !CATALOG_KINDS.includes(kind)) || (status && !CATALOG_STATUSES.includes(status)) ||
+      (resourceType && !CATALOG_RESOURCE_TYPES.includes(resourceType)) || (pricing !== '' && !pricingStates.has(pricing)) ||
+      !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)) || !text(q, 120))
+    throw catalogError(400, 'STUDIO_CATALOG_INVALID_FILTER');
+  return { kind, status, resourceType, pricing, page: Number(page), terms: folded(q).split(/\s+/).filter(Boolean) };
+}
+
+export function folded(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLocaleLowerCase('vi-VN').trim();
+}

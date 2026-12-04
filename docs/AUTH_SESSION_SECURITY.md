@@ -1,4 +1,4 @@
-# Auth V4D.1 — Thu hồi các phiên đăng nhập khác
+# Auth V4D.1 - Thu hồi các phiên đăng nhập khác
 
 ## Nghiệp vụ
 

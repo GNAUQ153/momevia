@@ -1,4 +1,4 @@
-# Phase 2.4B2 — Khóa checkout theo môi trường
+# Phase 2.4B2 - Khóa checkout theo môi trường
 
 ## Phạm vi
 

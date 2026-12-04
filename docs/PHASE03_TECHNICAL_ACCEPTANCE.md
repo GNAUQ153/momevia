@@ -1,4 +1,4 @@
-# Phase 3.8 — Nghiệm thu kỹ thuật và Architecture Regression
+# Phase 3.8 - Nghiệm thu kỹ thuật và Architecture Regression
 
 ## Cách chạy
 

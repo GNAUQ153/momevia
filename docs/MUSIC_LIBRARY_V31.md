@@ -1,4 +1,4 @@
-# Music Library 3.1 — Tìm kiếm và refactor Canvas Designer
+# Music Library 3.1 - Tìm kiếm và refactor Canvas Designer
 
 ## Phạm vi
 

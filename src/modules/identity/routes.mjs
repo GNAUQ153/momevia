@@ -8,6 +8,8 @@ import { registrationEvidence } from './consent.mjs';
 import { consentReceipt, policySnapshot } from './policy-archive.mjs';
 import { consentHistory, confirmPolicy } from './consent-history.mjs';
 import { clearPendingVerification, maskedEmail, needsEmailVerification, pendingVerification, readPendingVerification } from './pending-verification.mjs';
+import { accountLocked } from './account-policy.mjs';
+import { registerAdminAccountRoutes } from './admin-accounts.mjs';
 
 export function registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery }) {
   function verificationResult(user, context, challenge = recovery.state(user, 'verify')) {
@@ -23,7 +25,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     const claims = readPendingVerification(config.jwtSecret, req);
     if (!claims || (context !== undefined && claims.context !== context) || await service.findCurrent(req)) return null;
     const user = await service.users.get(claims.sub);
-    return needsEmailVerification(user) && (user.credentialVersion || 0) === claims.cv ? { user, claims } : null;
+    return !accountLocked(user) && needsEmailVerification(user) && (user.credentialVersion || 0) === claims.cv ? { user, claims } : null;
   }
   async function requirePending(req, context) {
     const pending = typeof context === 'string' && await pendingAccount(req, context);
@@ -182,7 +184,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     if (!session) throw localizedError(401, 'errors.unauthorized');
     await roles.requireAdmin(session.sub);
     const body = await parseJson(req, 4096);
-    const updated = await roles.change(session.sub, body.userId, 'creator');
+    const updated = await roles.change(session.sub, body.userId, 'creator', { actor: session });
     // Không cấp cookie của tài khoản đích cho Admin đang thực hiện thao tác.
     sendJson(res, 200, { user: publicUser(updated) });
   });
@@ -203,9 +205,10 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     if (!session) throw localizedError(401, 'errors.unauthorized');
     await roles.requireAdmin(session.sub);
     const body = await parseJson(req, 4096);
-    const updated = await roles.change(session.sub, params.id, body.role);
+    const updated = await roles.change(session.sub, params.id, body.role, { actor: session });
     sendJson(res, 200, { user: publicUser(updated) });
   });
+  registerAdminAccountRoutes(router, { roles, sessions });
   router.on('POST', '/sessions/revoke-others', async ({ req, res }) => {
     authLimits.consume('session', req, res);
     const body = await parseJson(req, 1024);

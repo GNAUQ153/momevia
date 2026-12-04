@@ -1,4 +1,4 @@
-# Signature S4 — Sáu mẫu Canvas nghiệm thu nội bộ
+# Signature S4 - Sáu mẫu Canvas nghiệm thu nội bộ
 
 S4 sử dụng artwork riêng đã phát triển ở S1–S3, không lấy sticker/illustration Classic. Mỗi mẫu có bốn scene: mở, nội dung sự kiện, ảnh kỷ niệm, hồi đáp. Mỗi layer có ID ổn định trong template, có thể chỉnh qua cơ chế Canvas hiện tại; ID của các bản sao được quản lý bằng cơ chế nhân bản hiện có.
 

@@ -53,8 +53,11 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
     if (!accept(req)) return done(res);
     const at = analytics.now();
     fields(await parseJson(req, 128), []);
-    const gift = await gifts.service.validateSlug(params.slug);
-    requireGiftPermission(gift, url.searchParams.get('invite'));
+    const invite = url.searchParams.get('invite');
+    const gift = gifts.service.validatePublicSlug
+      ? await gifts.service.validatePublicSlug(params.slug, invite)
+      : await gifts.service.validateSlug(params.slug);
+    requireGiftPermission(gift, invite);
     const token = url.searchParams.get('r');
     const receipt = receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     requireGiftGrant(gift, readGiftGrant(req), gifts.service.config?.jwtSecret);

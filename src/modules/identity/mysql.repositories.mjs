@@ -3,7 +3,8 @@ import { localizedError } from '../../shared/http.mjs';
 import { validateRoleChange, requireRemainingAdmin } from './roles.service.mjs';
 import { signSession, verifySession } from '../../shared/security.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
-import { needsEmailVerification } from './pending-verification.mjs';
+import { accountView, assertSessionCandidate, isActiveAdmin, sessionMatchesUser } from './account-policy.mjs';
+import { accountAuditInput, accountMutation, requireAccount, requireIdentityAdmin } from './admin-accounts.mjs';
 import { mysqlDate, mysqlTimestampToIso as fromMysqlDate } from '../../infrastructure/mysql/datetime.mjs';
 
 // Giữ đường dẫn import cũ cho các công cụ migration và consumer hiện có.
@@ -63,7 +64,7 @@ export class MySqlUsersRepository {
         if (!rows.length) return null;
         const current = userFromRow(rows[0]);
         if (session) {
-          if (session.sub !== id || needsEmailVerification(current) || (current.credentialVersion || 0) !== (session.cv || 0))
+          if (session.sub !== id || !sessionMatchesUser(current, session))
             throw localizedError(401, 'errors.unauthorized');
           // Khóa theo cùng thứ tự với revokeOne/revokeOthers: user rồi session.
           const [active] = await tx.execute(`SELECT id FROM sessions
@@ -88,7 +89,7 @@ export class MySqlUsersRepository {
 export class MySqlSessionStore {
   constructor(client, users, secret) { Object.assign(this, { client, users, secret }); }
   async create(user) {
-    if (needsEmailVerification(user)) throw localizedError(403, 'errors.auth.verifySignIn');
+    assertSessionCandidate(user, await this.users.get(user.id));
     const token = signSession(user, this.secret);
     const claims = verifySession(token, this.secret);
     await this.client.execute('DELETE FROM sessions WHERE expires_at <= UTC_TIMESTAMP(3)');
@@ -103,7 +104,7 @@ export class MySqlSessionStore {
       WHERE id=? AND user_id=? AND expires_at > UTC_TIMESTAMP(3) LIMIT 1`, [claims.jti, claims.sub]);
     if (!rows.length) return null;
     const user = await this.users.get(claims.sub);
-    return user && !needsEmailVerification(user) && (user.credentialVersion || 0) === (claims.cv || 0)
+    return sessionMatchesUser(user, claims)
       ? { ...claims, role: user.role, name: user.name } : null;
   }
   async mutateAuthenticated(token, update) {
@@ -120,7 +121,7 @@ export class MySqlSessionStore {
     return this.client.withTransaction(async tx => {
       const [users] = await tx.execute('SELECT * FROM users WHERE id = ? FOR UPDATE', [claims.sub]);
       const user = userFromRow(users[0]);
-      if (!user || (user.credentialVersion || 0) !== (claims.cv || 0)) return false;
+      if (!sessionMatchesUser(user, claims)) return false;
       const [rows] = await tx.execute(`SELECT id FROM sessions
         WHERE id=? AND user_id=? AND expires_at > UTC_TIMESTAMP(3) FOR UPDATE`, [claims.jti, claims.sub]);
       if (!rows.length || claims.exp <= Date.now() / 1000) return false;
@@ -146,7 +147,7 @@ export class MySqlSessionStore {
     return this.client.withTransaction(async tx => {
       const [users] = await tx.execute('SELECT * FROM users WHERE id = ? FOR UPDATE', [claims.sub]);
       const user = userFromRow(users[0]);
-      if (!user || (user.credentialVersion || 0) !== (claims.cv || 0)) return null;
+      if (!sessionMatchesUser(user, claims)) return null;
       const [current] = await tx.execute(`SELECT id FROM sessions
         WHERE id=? AND user_id=? AND expires_at > UTC_TIMESTAMP(3) FOR UPDATE`, [claims.jti, claims.sub]);
       if (!current.length || claims.exp <= Date.now() / 1000) return null;
@@ -168,31 +169,83 @@ export class MySqlSessionStore {
 }
 
 export class MySqlRoleService {
-  constructor(users) { this.users = users; }
+  constructor(users, { audit } = {}) { Object.assign(this, { users, audit }); }
   async requireAdmin(actorId) {
-    if ((await this.users.get(actorId))?.role !== 'admin')
-      throw localizedError(403, 'errors.auth.adminRole');
+    requireIdentityAdmin(await this.users.get(actorId));
   }
   async list(actorId) { await this.requireAdmin(actorId); return this.users.all(); }
-  async change(actorId, userId, role) {
+  async change(actorId, userId, role, options) {
+    return (await this.mutateAccount(actorId, userId, 'role', role, options)).user;
+  }
+  async assertAccountStorage() {
+    if (this.accountsAvailable) return;
+    const [rows] = await this.users.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['026_admin_account_state']);
+    if (!rows.length) throw localizedError(503, 'errors.auth.accountStorageUnavailable');
+    this.accountsAvailable = true;
+  }
+  async accounts(actorId, { q, role, status, page, pageSize }) {
+    await this.requireAdmin(actorId);
+    await this.assertAccountStorage();
+    const filters = [], params = [];
+    if (q) {
+      const needle = `%${q.replace(/[=%_]/g, '=$&')}%`;
+      filters.push("(name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=')");
+      params.push(needle, needle);
+    }
+    if (role) { filters.push('role=?'); params.push(role); }
+    if (status) { filters.push('admin_account_status=?'); params.push(status); }
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    return this.users.client.withTransaction(async tx => {
+      const [[{ total }]] = await tx.execute(`SELECT COUNT(*) AS total FROM users ${where}`, params);
+      const [rows] = await tx.execute(`SELECT id,name,email,provider,role,created_at,admin_account_status,
+        CASE WHEN admin_account_status='locked' THEN JSON_UNQUOTE(JSON_EXTRACT(legacy_payload,'$.accountLockedAt')) END AS locked_at
+        FROM users ${where} ORDER BY created_at DESC,id LIMIT ? OFFSET ?`, [...params, pageSize, (page - 1) * pageSize]);
+      return { accounts: rows.map(row => accountView({ ...row, createdAt: fromMysqlDate(row.created_at),
+        adminAccountStatus: row.admin_account_status, accountLockedAt: row.locked_at })), page, pageSize, total: Number(total) };
+    });
+  }
+  async account(actorId, userId) {
+    await this.requireAdmin(actorId);
+    await this.assertAccountStorage();
+    const account = accountView(requireAccount(await this.users.get(userId)));
+    const [rows] = await this.users.client.execute(`SELECT actor_id AS actorId,target_id AS userId,
+      from_role AS fromRole,to_role AS toRole,changed_at AS at,reason_code AS reason FROM identity_role_audit
+      WHERE target_id=? AND changed_at > UTC_TIMESTAMP(3) - INTERVAL 90 DAY ORDER BY changed_at DESC,id DESC`, [userId]);
+    return { account, roleHistory: rows.map(row => ({ ...row, at: fromMysqlDate(row.at) })) };
+  }
+  async mutateAccount(actorId, userId, action, value, { actor, reason = null } = {}) {
+    if (reason) await this.assertAccountStorage();
     return this.users.client.withTransaction(async tx => {
       const [guard] = await tx.execute('SELECT id FROM identity_role_guard WHERE id=1 FOR UPDATE');
       if (!guard.length) throw new Error('Missing identity role guard');
-      const [actors] = await tx.execute('SELECT role FROM users WHERE id=? FOR UPDATE', [actorId]);
-      if (actors[0]?.role !== 'admin') throw localizedError(403, 'errors.auth.adminRole');
-      validateRoleChange(userId, role);
-      const [targets] = await tx.execute('SELECT * FROM users WHERE id=? FOR UPDATE', [userId]);
-      const user = userFromRow(targets[0]);
-      if (!user) throw localizedError(404, 'errors.auth.noAccount');
-      if (user.role === role) return user;
-      if (user.role === 'admin') {
-        const [others] = await tx.execute("SELECT id FROM users WHERE role='admin' AND id<>? LIMIT 1", [userId]);
-        requireRemainingAdmin(user.role, role, others.length > 0);
+      const [actors] = await tx.execute('SELECT * FROM users WHERE id=? FOR UPDATE', [actorId]);
+      const actingUser = userFromRow(actors[0]);
+      requireIdentityAdmin(actingUser, actor);
+      if (action === 'role') validateRoleChange(userId, value);
+      const [targets] = actorId === userId ? [actors] : await tx.execute('SELECT * FROM users WHERE id=? FOR UPDATE', [userId]);
+      const user = requireAccount(userFromRow(targets[0]));
+      const mutation = accountMutation(user, action, value, Date.now);
+      if (!mutation) return { changed: false, user };
+      const { patch, eventAction } = mutation;
+      const updated = { ...user, ...patch };
+      if (isActiveAdmin(user) && !isActiveAdmin(updated)) {
+        const [others] = await tx.execute("SELECT * FROM users WHERE role='admin' AND id<>? FOR UPDATE", [userId]);
+        requireRemainingAdmin('admin', 'sender', others.some(row => isActiveAdmin(userFromRow(row))));
       }
-      await tx.execute("UPDATE users SET role=?, legacy_payload=JSON_SET(legacy_payload, '$.role', ?) WHERE id=?", [role, role, userId]);
-      await tx.execute(`INSERT INTO identity_role_audit(actor_id,target_id,from_role,to_role,changed_at)
-        VALUES (?,?,?,?,UTC_TIMESTAMP(3))`, [actorId, userId, user.role, role]);
-      return { ...user, role };
+      if (action === 'role') {
+        await tx.execute("UPDATE users SET role=?, legacy_payload=JSON_SET(legacy_payload, '$.role', ?) WHERE id=?", [value, value, userId]);
+        if (reason) {
+          await tx.execute(`INSERT INTO identity_role_audit(actor_id,target_id,from_role,to_role,reason_code,changed_at)
+            VALUES (?,?,?,?,?,UTC_TIMESTAMP(3))`, [actorId, userId, user.role, value, reason]);
+        } else {
+          await tx.execute(`INSERT INTO identity_role_audit(actor_id,target_id,from_role,to_role,changed_at)
+            VALUES (?,?,?,?,UTC_TIMESTAMP(3))`, [actorId, userId, user.role, value]);
+        }
+      } else {
+        await tx.execute('UPDATE users SET legacy_payload=? WHERE id=?', [JSON.stringify(updated), userId]);
+      }
+      if (reason) await this.audit.record(accountAuditInput(actorId, user, updated, eventAction, reason), { connection: tx });
+      return { changed: true, user: updated };
     });
   }
   async history(actorId) {

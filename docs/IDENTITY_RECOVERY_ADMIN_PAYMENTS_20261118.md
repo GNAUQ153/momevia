@@ -1,4 +1,4 @@
-# Momevia — Identity Recovery & Admin Payment Operations (2026-11-18)
+# Momevia - Identity Recovery & Admin Payment Operations (2026-11-18)
 
 ## Phạm vi
 

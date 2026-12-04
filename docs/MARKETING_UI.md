@@ -1,4 +1,4 @@
-# Momevia — Marketing UI v1 (2026-11-18)
+# Momevia - Marketing UI v1 (2026-11-18)
 
 ## Mục tiêu
 
@@ -37,7 +37,7 @@ Xây dựng trang chủ có độ nhận diện cao, dễ chuyển đổi sang k
 
 **Không tích hợp MUI hoặc Font Awesome** trong bản này vì frontend dùng HTML/CSS/vanilla JS và đã có icon SVG.
 
-1. **Lucide SVG icons**, nguồn https://lucide.dev/license — giấy phép **ISC** cho Lucide, và **MIT** với một số icon kế thừa Feather. Tác giả/credit: Lucide Icons and Contributors; Feather icons: Cole Bemis. Trong source, các path SVG hiện được duy trì ở `web/js/ui/icons.js`. Khi phân phối lại, bảo lưu thông báo copyright và nội dung giấy phép tương ứng.
+1. **Lucide SVG icons**, nguồn https://lucide.dev/license - giấy phép **ISC** cho Lucide, và **MIT** với một số icon kế thừa Feather. Tác giả/credit: Lucide Icons and Contributors; Feather icons: Cole Bemis. Trong source, các path SVG hiện được duy trì ở `web/js/ui/icons.js`. Khi phân phối lại, bảo lưu thông báo copyright và nội dung giấy phép tương ứng.
 2. **Plus Jakarta Sans, Inter và Lora**, tải qua Google Fonts trong `web/index.html`. Các font này thuộc **SIL Open Font License 1.1**, xem thông tin license từ Google Fonts / Google Fonts GitHub. Không đóng gói font binary; nếu sau này self-host cần kèm license và kiểm tra subset tiếng Việt.
 3. **Mã QR** giữ thư viện `qrcode-generator` đang có trong project (MIT), thông báo nguồn tại `docs/licenses/qrcode-generator-MIT.txt`.
 

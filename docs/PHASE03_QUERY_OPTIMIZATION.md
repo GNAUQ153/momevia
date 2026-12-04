@@ -1,4 +1,4 @@
-# Phase 3.5B — SQL Query & Index Optimization
+# Phase 3.5B - SQL Query & Index Optimization
 
 Baseline: ZIP 445c892 + Phase 3.4E + Phase 3.5A + CI Fix; commit đích theo terminal 7c45aad. Không thay đổi schema/migration hoặc cấu hình Railway.
 

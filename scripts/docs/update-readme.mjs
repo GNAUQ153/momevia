@@ -50,7 +50,7 @@ export function renderAutoSection({ version, changelog, commits }) {
     '',
     '**Các commit gần nhất trên `main`:**',
     '',
-    ...(recent.length ? recent.map(c => `- \`${c.hash}\` — ${c.subject}${c.date ? ` (${c.date})` : ''}`) : ['- Chưa có lịch sử commit để hiển thị.']),
+    ...(recent.length ? recent.map(c => `- \`${c.hash}\` - ${c.subject}${c.date ? ` (${c.date})` : ''}`) : ['- Chưa có lịch sử commit để hiển thị.']),
     '',
     '> Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.',
   ];

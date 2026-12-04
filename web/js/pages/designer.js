@@ -28,6 +28,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const ownerId = user?.sub || user?.id;
   const dialogs = new Set();
   let disposed = false, design = null, store = null, session = null, unsubscribe = null;
+  let catalogSets = null, catalogStickers = null, catalogTopics = null, catalogResources = null;
   let studio = null, sendNotice = null, studioLifetime = null, assetPending = false, publishing = false, creating = false, closePreview = null;
 
   main.classList.add("editor-main");
@@ -145,6 +146,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     ];
     studio = new CardStudio({
       getDocument: () => store.get().document,
+      catalogSets,
+      catalogStickers,
+      catalogTopics,
+      catalogResources,
       commit,
       upload: uploadPhoto,
       uploadAudio,
@@ -196,11 +201,14 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }
 
   // Tên mặc định của bản nháp mới: tên bộ thiết kế và giờ tạo, để các bản nháp không trùng tên nhau.
+  const selectedSetName = set => catalogSets?.find(entry => entry.id === set)?.name[currentLocale()]
+    ?? t(`cardStudio.template.${set}.name`);
+
   function draftTitle(set) {
     const time = new Intl.DateTimeFormat(localeTag(currentLocale()), {
       hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
     }).format(new Date());
-    const name = set ? t(`cardStudio.template.${set}.name`) : t("cardStudio.draft.blank");
+    const name = set ? selectedSetName(set) : t("cardStudio.draft.blank");
     return t("cardStudio.draft.title", { set: name, time });
   }
 
@@ -419,7 +427,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         return button;
       };
       const set = cardSet ? node("p", { class: "cs-type-chooser__set" },
-        message("cardStudio.chooser.set", { set: { format: "message", key: `cardStudio.template.${cardSet}.name` } })) : null;
+        message("cardStudio.chooser.set", { set: selectedSetName(cardSet) })) : null;
       const back = node("a", { class: "cs-type-chooser__back", href: "/explore", "data-link": "" }, message("cardStudio.chooser.back"));
       main.replaceChildren(node("section", { class: "cs-type-chooser", "aria-labelledby": "cs-type-chooser-title" },
         node("p", { class: "cs-type-chooser__kicker" }, message("cardStudio.chooser.kicker")),
@@ -436,6 +444,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
 
   const ready = (async () => {
     if (!ownerId) throw new Error(t("editor.interface.notReady"));
+    const library = (kind, key) => request('/designs/studio-catalog?kind=' + kind).then(result => result[key] ?? null, () => null);
+    [catalogSets, catalogStickers, catalogTopics, catalogResources] = await Promise.all([
+      library('set', 'sets'), library('sticker', 'stickers'), library('topic', 'topics'), library('resource', 'resources'),
+    ]);
+    if (disposed) return;
     if (id) await initialize(await request(`/designs/designs/${encodeURIComponent(id)}`));
     else {
       if (!["greeting", "invitation"].includes(cardMode)) cardMode = await chooseCardMode();

@@ -12,6 +12,10 @@ export function registerRoutes(router, { config, service, resolveUser = currentU
     const user = await resolveUser(req, config.jwtSecret);
     sendJson(res, 200, await service.adminEntitlementSummary(user));
   });
+  router.on('GET', '/admin/orders', async ({ req, res, url }) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await service.adminOrderHistory(user, url));
+  });
   router.on('GET', '/internal/license/:userId/:templateId', async ({req,res,params}) => {
     requireInternal(req, config.internalKey);
     sendJson(res, 200, { licensed: await service.hasLicense(params.userId, params.templateId) });

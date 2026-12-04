@@ -1,4 +1,4 @@
-/* Phase 6.3b — read-only conflict review, responsive and keyboard accessible */
+/* Phase 6.3b - read-only conflict review, responsive and keyboard accessible */
 .conflict-review {
   box-sizing: border-box;
   width: min(840px, calc(100vw - 24px));

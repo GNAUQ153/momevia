@@ -78,7 +78,7 @@ KOREAN = [
  ('Jindo Arirang.wav','진도 아리랑','Arirang Jindo','general',True),
  ('Miryang Arirang.wav','밀양 아리랑','Arirang Miryang','general',True),
  ('Old Arirang.wav','구 아리랑','Arirang xưa','general',True),
- ('2021 아리랑 응원가 윤도현 가창 음원.flac','2021 아리랑 응원가','Arirang — Yoon Do-hyun (2021)','newyear',False),
+ ('2021 아리랑 응원가 윤도현 가창 음원.flac','2021 아리랑 응원가','Arirang - Yoon Do-hyun (2021)','newyear',False),
 ]
 KOREAN_ENGLISH = {
  'music-korea-gangwondo': 'Gangwon Arirang',
@@ -86,7 +86,7 @@ KOREAN_ENGLISH = {
  'music-korea-jindo': 'Jindo Arirang',
  'music-korea-miryang': 'Miryang Arirang',
  'music-korea-old': 'Old Arirang',
- 'music-korea-arirang-2021': 'Arirang — Yoon Do-hyun (2021)',
+ 'music-korea-arirang-2021': 'Arirang - Yoon Do-hyun (2021)',
 }
 
 def save_json(file, value):
@@ -229,12 +229,12 @@ def main():
         file=ROOT/'web/assets/locales'/(locale+'.json');dictionary=json.loads(file.read_text(encoding='utf8'))
         for track in music:
             dictionary[track['titleKey']]=track['name'][locale]
-            dictionary[track['descriptionKey']]=track['originalTitle']+' — '+track['artist']+' · '+track['license']
+            dictionary[track['descriptionKey']]=track['originalTitle']+' - '+track['artist']+' · '+track['license']
         save_json(file,dictionary)
     credits=['# External audio credits','','Media below is externally authored. Original payloads are retained for pinned gifts. No human audition is claimed.','', '## SFX v2','']
     credits += [f"- {a['id']}: {a['author']} · {a['license']} · {a['provenance']['sourcePage']}" for a in assets]
     credits += ['', '## Music v2','']
-    credits += [f"- {t['originalTitle']} — {t['artist']} · {t['license']} ({t['licenseUrl']}) · {t['sourceUrl']} · Changes: {t['modifications']}" for t in music]
+    credits += [f"- {t['originalTitle']} - {t['artist']} · {t['license']} ({t['licenseUrl']}) · {t['sourceUrl']} · Changes: {t['modifications']}" for t in music]
     (LICENSES/'CREDITS.md').write_text('\n'.join(credits)+'\n',encoding='utf8')
     print(json.dumps({'sfx':len(assets),'music':len(music)},ensure_ascii=False))
 

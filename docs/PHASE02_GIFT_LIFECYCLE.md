@@ -1,4 +1,4 @@
-# Phase 2.5A — Vòng đời và kho thiệp Sender
+# Phase 2.5A - Vòng đời và kho thiệp Sender
 
 ## Quy tắc nghiệp vụ
 

@@ -1,12 +1,13 @@
 import { attr, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
 import { icon } from './icons.js';
+import { vi } from '../shared/locale.js';
 
 // Popup "Bạn muốn trao gửi điều gì?": mở khi bấm Tạo thiệp ngay, Tạo thiết kế mới hoặc Dùng bộ này,
 // thay vì chuyển sang trang chọn loại thiệp. Chọn xong đi thẳng vào Studio với đúng loại (và bộ thiết kế).
 // Cùng thứ tự với trang chọn loại thiệp: thiệp chúc (tông hồng) rồi thiệp mời (tông xanh).
 const MODES = ['greeting', 'invitation'];
-const SET_PATTERN = /^[a-z0-9-]{1,64}$/;
+const SET_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 
 // Link vào Studio cần hỏi loại thiệp: /design/new (không có ?type) và "Dùng bộ này" (?selectedSet=).
 export function createTarget(link) {
@@ -24,7 +25,9 @@ export function createHref(mode, set) {
   return '/design/new?' + params;
 }
 
-function markup(set) {
+function markup(set, localizedName) {
+  const nameKey = 'cardStudio.template.' + set + '.name';
+  const name = localizedName || (Object.hasOwn(vi, nameKey) ? { format: 'message', key: nameKey } : set);
   const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" data-mode="${mode}" href="${e(createHref(mode, set))}" data-link>
       <span class="create-choice__icon" aria-hidden="true">${icon(mode === 'invitation' ? 'calendar' : 'heart', 24)}</span>
       <strong>${text(`home.openMe.${mode}`)}</strong>
@@ -36,7 +39,7 @@ function markup(set) {
       <button type="button" class="icon-button" data-create-dialog-close ${attr('aria-label', 'common.actions.close')}>${icon('close', 22)}</button>
     </div>
     <p class="create-dialog__lead">${set
-    ? text('cardStudio.chooser.set', { set: { format: 'message', key: `cardStudio.template.${set}.name` } })
+    ? text('cardStudio.chooser.set', { set: name })
     : text('home.openMe.chooseHint')}</p>
     <div class="create-dialog__choices">${choices}</div>
     ${set ? '' : `<a class="create-dialog__more" href="/explore" data-link>${text('home.openMe.blankExplore')} ${icon('arrow', 16)}</a>`}`;
@@ -62,7 +65,7 @@ export function openCreateDialog(source = null, set = null) {
   if (!dialog.isConnected) document.body.append(dialog);
   if (dialog.open) return;
   opener = source;
-  dialog.innerHTML = markup(set);
+  dialog.innerHTML = markup(set, source?.dataset?.designSetName);
   dialog.showModal();
   dialog.querySelector('.create-choice')?.focus();
 }

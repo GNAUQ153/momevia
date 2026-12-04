@@ -1,4 +1,4 @@
-# Refund Queue (Beta) — hàng đợi đối soát yêu cầu hoàn tiền
+# Refund Queue (Beta) - hàng đợi đối soát yêu cầu hoàn tiền
 
 ## Mục đích
 

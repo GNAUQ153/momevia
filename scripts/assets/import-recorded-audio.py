@@ -98,11 +98,11 @@ SFX = [
   ('gentle-wind','Gió ngoài đồng','Wind in an open field','wind','',2,5),
   ('shore-wave','Nước chảy ven bờ','Small river flowing','river','',2,5)]),
  ('melody','Giai điệu ngắn','Short melodies',[
-  ('warm-ending','Kết ấm áp — đàn dây','Warm string ending','jingles','OGG/jingles_PIZZA/jingles_PIZZA00.ogg',0,10),
-  ('playful-ending','Kết vui — saxophone','Playful saxophone ending','jingles','OGG/jingles_SAX/jingles_SAX01.ogg',0,10),
-  ('tender-ending','Kết dịu — ngân thép','Tender steel ending','jingles','OGG/jingles_STEEL/jingles_STEEL00.ogg',0,10),
-  ('bright-ending','Kết rạng rỡ — đàn dây','Bright string ending','jingles','OGG/jingles_PIZZA/jingles_PIZZA02.ogg',0,10),
-  ('goodnight-ending','Kết yên — ngân thép','Quiet steel ending','jingles','OGG/jingles_STEEL/jingles_STEEL03.ogg',0,10)]),
+  ('warm-ending','Kết ấm áp - đàn dây','Warm string ending','jingles','OGG/jingles_PIZZA/jingles_PIZZA00.ogg',0,10),
+  ('playful-ending','Kết vui - saxophone','Playful saxophone ending','jingles','OGG/jingles_SAX/jingles_SAX01.ogg',0,10),
+  ('tender-ending','Kết dịu - ngân thép','Tender steel ending','jingles','OGG/jingles_STEEL/jingles_STEEL00.ogg',0,10),
+  ('bright-ending','Kết rạng rỡ - đàn dây','Bright string ending','jingles','OGG/jingles_PIZZA/jingles_PIZZA02.ogg',0,10),
+  ('goodnight-ending','Kết yên - ngân thép','Quiet steel ending','jingles','OGG/jingles_STEEL/jingles_STEEL03.ogg',0,10)]),
 ]
 MUSIC = [
  ('happy','music-happy','birthday','joyful','Sinh nhật tươi vui','Happy birthday','Happy','Alex McCulloch / Pro Sensory'),
@@ -280,12 +280,12 @@ def main():
         dictionary = json.loads(file.read_text(encoding='utf8'))
         for track in music:
             dictionary[track['titleKey']] = track['name'][locale]
-            dictionary[track['descriptionKey']] = track['originalTitle'] + ' — ' + track['artist'] + ' · CC0'
+            dictionary[track['descriptionKey']] = track['originalTitle'] + ' - ' + track['artist'] + ' · CC0'
         file.write_text(json.dumps(dictionary, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
     credits = ['# External audio sources', '', 'All new assets below were imported from their original author submissions under CC0-1.0. No waveform or music was synthesized by Momevia for version 2.', '', 'Source archives and raw author-page snapshots are retained under ignored local/audio-real-20261122/. Bundled upstream licenses are retained beside this file; missing bundled license files are explicitly noted in each catalog and are backed by the author-page declaration.', '', '## SFX v2', '']
-    credits += [f"- {a['id']}: {a['author']} — {a['provenance']['sourcePage']} — {a['provenance']['sourceDownloadUrl']} — CC0-1.0" for a in assets]
+    credits += [f"- {a['id']}: {a['author']} - {a['provenance']['sourcePage']} - {a['provenance']['sourceDownloadUrl']} - CC0-1.0" for a in assets]
     credits += ['', '## Instrumental music v2', '']
-    credits += [f"- {a['originalTitle']} — {a['artist']} — {a['sourceUrl']} — CC0-1.0" for a in music]
+    credits += [f"- {a['originalTitle']} - {a['artist']} - {a['sourceUrl']} - CC0-1.0" for a in music]
     credits += ['', 'Licensing: https://creativecommons.org/publicdomain/zero/1.0/legalcode', '', 'Foley/field recordings and authored interface/jingle sounds are distinguished in the catalog. Instrumental status follows source instrumentation and requires listening review; automated checks do not claim human audition.', '', 'Historical synthesized v1 effects and original 24-second music files remain unchanged only for already-pinned gifts.']
     (LICENSES / 'CREDITS.md').write_text('\n'.join(credits) + '\n', encoding='utf8')
     print(json.dumps({'sfx': len(assets), 'music': len(music), 'musicDurations': {a['id']: round(a['durationSeconds'], 3) for a in music}, 'sfxBytes': sum(a['bytes'] for a in assets), 'musicBytes': sum(a['bytes'] for a in music)}, ensure_ascii=False))

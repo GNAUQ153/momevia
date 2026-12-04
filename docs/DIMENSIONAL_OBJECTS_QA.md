@@ -1,4 +1,4 @@
-# Máy ảnh, mũ và lịch có chiều sâu — 28/11/2026
+# Máy ảnh, mũ và lịch có chiều sâu - 28/11/2026
 
 Tiếp từ `7b9b8a8`, cùng nhánh review trong clone cô lập. Repo gốc `3856921`, 179 WIP được giữ nguyên. QA 60639 và các profile cũ giữ source/data riêng. Chỉ source, bìa sinh và tài liệu đưa lên Git; video, tài khoản và dữ liệu QA ở local. Chưa merge/deploy hoặc ghi DB đang phục vụ.
 

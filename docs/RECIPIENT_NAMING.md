@@ -1,4 +1,4 @@
-# Chọn cách ghi tên người nhận — bàn giao 24/11/2026
+# Chọn cách ghi tên người nhận - bàn giao 24/11/2026
 
 Triển khai trên nhánh `feat/recipient-naming-20261124`, từ `main` tại `85ef36a` (cây mã sạch, không có WIP khi bắt đầu). Không đẩy Git hoặc triển khai ra máy chủ bên ngoài. Bản cục bộ đang chạy tại http://127.0.0.1:4110.
 

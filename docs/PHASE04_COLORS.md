@@ -1,4 +1,4 @@
-# Phase 4.2 — Hệ màu nhận diện
+# Phase 4.2 - Hệ màu nhận diện
 
 ## Phạm vi
 

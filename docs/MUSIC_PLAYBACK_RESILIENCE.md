@@ -1,4 +1,4 @@
-# Music Playback Reliability — 2026-11-22
+# Music Playback Reliability - 2026-11-22
 
 ## Phạm vi
 

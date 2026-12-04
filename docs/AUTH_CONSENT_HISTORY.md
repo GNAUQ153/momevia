@@ -1,4 +1,4 @@
-# Auth V4C.3B — Lịch sử xác nhận chính sách
+# Auth V4C.3B - Lịch sử xác nhận chính sách
 
 - `GET /api/auth/consent/history`: session hiện tại; trả bản chụp chính sách hiện hành đúng ngôn ngữ, digest, lịch sử đã lọc và cờ `confirmed`, `historyValid`. Không trả ID tài khoản, email hay mật khẩu.
 - `POST /api/auth/consent/confirm`: session hiện tại; JSON `{ terms: true, privacy: true, version, locale, digest }`. Client cần đọc bản chụp trước khi gửi. Server kiểm tra digest theo ngôn ngữ, phiên bản và hai boolean, tự đặt thời điểm. Dùng chung rate limit đăng ký; bảo vệ Origin tại gateway như các POST hiện có.

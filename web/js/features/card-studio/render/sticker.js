@@ -5,7 +5,7 @@ import { printFrames } from './instant-print.js';
 const INK = '#2b1f24';
 const PAPER = '#fffdf8';
 
-// Sticker bế: viền giấy trắng quanh hình, nét mực mảnh, bóng đổ rất nhẹ — đồng bộ một phong cách cho cả thư viện.
+// Sticker bế: viền giấy trắng quanh hình, nét mực mảnh, bóng đổ rất nhẹ - đồng bộ một phong cách cho cả thư viện.
 const CUT_STROKE_WIDTH = 9;
 
 // The draggable button includes transparent space around the printed artwork.
@@ -13,8 +13,8 @@ export function stickerFootprint(root) {
   return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
 }
 
-export function renderSticker(id, { color, accent, animate, photoAssetIds, loopCount } = {}, assetUrl) {
-  const sticker = stickerById(id);
+export function renderSticker(id, { color, accent, animate, photoAssetIds, loopCount, previewDefinition } = {}, assetUrl) {
+  const sticker = previewDefinition ?? stickerById(id);
   if (!sticker) return null;
   if (sticker.src) {
     const { width, height, photoWindow } = sticker;
@@ -26,7 +26,12 @@ export function renderSticker(id, { color, accent, animate, photoAssetIds, loopC
       art.append(svg('defs', {}, svg('clipPath', { id: clip }, svg('path', { d: path }))),
         svg('image', { x, y, width, height, href: photo, 'clip-path': `url(#${clip})`, preserveAspectRatio: 'xMidYMid slice' }));
     }
-    art.append(svg('image', { width, height, href: sticker.src }));
+    const image = svg('image', { width, height, href: sticker.src });
+    if (sticker.motion && animate !== false) {
+      art.dataset.motion = sticker.motion;
+      art.style.setProperty('--cs-loops', String(loopCount ?? sticker.defaultLoops));
+      art.append(svg('g', { class: 'cs-sticker__moving' }, image));
+    } else art.append(image);
     return art;
   }
   const tones = { color: color || sticker.color, accent: accent || sticker.accent, paper: PAPER, ink: INK };

@@ -1,6 +1,6 @@
 import { t } from '../../core/i18n.js';
 import { displayRecipient } from '../../shared/recipient-naming.js';
-import { visibleDetailBlocks } from '../../shared/card-studio/index.js';
+import { stickerById, studioStickerReference, visibleDetailBlocks } from '../../shared/card-studio/index.js';
 import { detailCustomPages, detailsMode, renderDetails } from './render/details.js';
 import { CardExperience } from './render/experience.js';
 
@@ -41,7 +41,8 @@ export const playerLabels = () => ({
   title: mode => t(`cardStudio.packet.${mode}`),
   read: mode => t(`cardStudio.packet.read.${mode}`),
   item: name => t('cardStudio.player.item', { name }),
-  stickerName: id => t(`cardStudio.sticker.${id}`),
+  stickerName: id => studioStickerReference(id)?.id.replaceAll('-', ' ') ??
+    t('cardStudio.sticker.' + (stickerById(id)?.id ?? id)),
   audioPlay: t('cardStudio.packet.play'),
   audioPause: t('cardStudio.packet.pause'),
   audioError: t('cardStudio.packet.audioError'),

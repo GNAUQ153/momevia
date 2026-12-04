@@ -1,4 +1,4 @@
-# Marketing 3D — Tối ưu xử lý con trỏ (2026-11-22)
+# Marketing 3D - Tối ưu xử lý con trỏ (2026-11-22)
 
 ## Hiện trạng và nguyên nhân
 

@@ -1,4 +1,4 @@
-# Phase 3.2A — Tách phụ thuộc cấu hình và nghiệp vụ
+# Phase 3.2A - Tách phụ thuộc cấu hình và nghiệp vụ
 
 ## Phạm vi
 

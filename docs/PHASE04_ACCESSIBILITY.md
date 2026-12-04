@@ -1,4 +1,4 @@
-# Phase 4.3E — Component Regression & Accessibility
+# Phase 4.3E - Component Regression & Accessibility
 
 - Liên kết bỏ qua điều hướng chuyển focus vào main, cuộn ngay, không thay đổi URL/history khi kích hoạt thông thường. Liên kết vẫn có href gốc.
 - Modal app shell cô lập main, header, footer, công cụ hỗ trợ và CTA nổi; khôi phục trạng thái inert trước khi mở. Không sửa native dialog của Canvas. Toast live region vẫn độc lập.

@@ -1,4 +1,4 @@
-# “Tớ đoán cậu sẽ chọn…” — bản đầu và demo cho Hà
+# “Tớ đoán cậu sẽ chọn…” - bản đầu và demo cho Hà
 
 Ngày 21/11/2026. Nhánh `feat/guess-your-choice`, nền `main` / `54a4c83`. Tệp kế hoạch ban đầu được giữ nguyên. Chưa push hoặc triển khai production.
 

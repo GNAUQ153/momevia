@@ -1,0 +1,699 @@
+import { errorCopy, escapeHtml as e } from '../core/api.js';
+import { attr, currentLocale, priceText, t, text } from '../core/i18n.js';
+import { renderSetPreview } from '../features/card-studio/preview.js';
+import { EnvelopeView } from '../features/card-studio/render/envelope.js';
+import { renderSticker } from '../features/card-studio/render/sticker.js';
+import { createCatalogCard } from '../shared/card-studio/index.js';
+
+const route = '/designs/admin/studio-catalog';
+const kinds = ['set', 'sticker', 'topic', 'resource'];
+const statuses = ['draft', 'published', 'hidden'];
+const priceFilters = ['unset', 'free', 'priced'];
+const placements = ['card', 'envelope', 'insert', 'decor'];
+const resources = ['background', 'pattern', 'frame', 'font', 'music', 'sfx', 'effect'];
+const link = key => 'admin.studioCatalog.' + key;
+const label = (key, params) => text(link(key), params);
+const localized = names => names?.[currentLocale()] ?? '';
+const option = (value, name, selected) => `<option value="${e(value)}"${value === selected ? ' selected' : ''}>${name}</option>`;
+const choiceOptions = (keys, group, selected) => keys.map(key => option(key, label(group + '.' + key), selected)).join('');
+const btn = (type, className, copy) => `<button class="btn ${className}" type="${type}">${copy}</button>`;
+const idRules = 'required maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}"';
+const rightsFields = rights => `
+  ${field(label('rightsAuthor'), input('rightsAuthor', rights?.author, 'maxlength="160"'))}
+  ${field(label('rightsLicense'), input('rightsLicense', rights?.license, 'maxlength="160"'))}
+  ${field(label('rightsSource'), input('rightsSource', rights?.sourceUrl, 'type="url" maxlength="600"'))}`;
+const rightsFromForm = value => value.rightsAuthor || value.rightsLicense || value.rightsSource
+  ? { author: value.rightsAuthor, license: value.rightsLicense, sourceUrl: value.rightsSource } : null;
+const imageField = () => field(label('file'), '<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required>');
+const field = (labelCopy, input) => `<label class="field"><span>${labelCopy}</span>${input}</label>`;
+const input = (name, value = '', properties = '') => `<input name="${name}" value="${e(value)}" ${properties}>`;
+const textarea = (name, value = '') => `<textarea name="${name}" rows="2" maxlength="1000">${e(value)}</textarea>`;
+const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
+const canPrice = kind => kinds.includes(kind);
+const catalogPrice = value => value == null ? label('priceUnset') : priceText(value);
+const hasThumbnail = item => (item.kind === 'set' || item.kind === 'sticker') && (item.draft.definition || item.draft.cover);
+
+function commandsFor(item) {
+  if (!item) return [];
+  return [
+    item.draft.definition || item.kind === 'topic' ? 'publish' : null,
+    item.status === 'published' ? 'hide' : null,
+    item.status === 'hidden' ? 'restore' : null,
+  ].filter(Boolean);
+}
+
+function rowCommands(item) {
+  return commandsFor(item).filter(action => action !== 'publish' || item.publishedRevision == null || hasNewDraft(item));
+}
+
+const hasNewDraft = item => item.publishedRevision != null && item.revision !== item.publishedRevision &&
+  JSON.stringify(item.draft) !== JSON.stringify(item.published);
+
+function catalogPrices(item, editable = false) {
+  if (!canPrice(item.kind)) return '';
+  const draft = item.draft.priceVnd ?? null;
+  const published = item.published?.priceVnd ?? null;
+  const changed = item.publishedRevision != null && draft !== published;
+  if (editable) return `<form class="catalog-price-editor" data-catalog-price-form="${e(item.id)}">
+    <label><span class="catalog-mobile-price-label">${label('price')}</span><input ${attr('aria-label', link('priceFor'), {name: localized(item.draft.name)})} name="priceVnd" type="number" min="0" max="999999999" step="1"
+      inputmode="numeric" value="${draft ?? ''}" ${attr('placeholder', link('priceUnset'))}></label>
+    <button class="btn btn--outline" type="submit" disabled>${text('admin.studioResources.savePrice')}</button>
+    ${draft === 0 || changed ? `<small>${changed ? label('pricePublished') + ' · ' + catalogPrice(published) : catalogPrice(0)}</small>` : ''}
+    <div role="alert"></div></form>`;
+  return `<dl class="catalog-entry-prices">
+    <div><dt>${label('price')}</dt><dd data-catalog-price-draft>${catalogPrice(draft)}</dd></div>
+    ${changed ? `<div><dt>${label('pricePublished')}</dt><dd data-catalog-price-published>${catalogPrice(published)}</dd></div>` : ''}
+  </dl>`;
+}
+
+function listMarkup(items, pagination, canWrite, canPublish) {
+  const priced = items.length && canPrice(items[0].kind);
+  return `${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
+    <div role="row" class="catalog-entry-head"><span role="columnheader">${label('nameColumn')}</span>
+      <span role="columnheader">${text('admin.accounts.status')}</span>
+      ${priced ? `<span role="columnheader">${label('price')}</span>` : ''}<span role="columnheader">${text('admin.accounts.action')}</span></div>${items.map(item =>
+    `<div role="row" class="catalog-entry-row" data-catalog-row="${e(item.id)}">
+      <div role="rowheader" class="admin-catalog-entry">
+        ${hasThumbnail(item) ? '<div class="admin-catalog-thumb" aria-hidden="true" inert></div>' : ''}
+        <div class="admin-record__primary"><strong>${e(localized(item.draft.name))}</strong><small>${e(item.id)}</small></div>
+      </div>
+      <div role="cell" class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
+        <small>${label('revision')} ${item.revision}</small>
+        ${hasNewDraft(item) ? `<small>${label('unpublishedEdits')}</small>` : ''}</div>
+      ${priced ? `<div role="cell" class="catalog-row-price">${catalogPrices(item, canWrite)}</div>` : ''}
+      <div role="cell" class="catalog-entry-actions">
+        <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
+        ${canPublish ? rowCommands(item).map(action =>
+          `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('') : ''}
+      </div></div>`).join('')}</div>`
+    : `<p role="status">${text('adminLibrary.empty')}</p>`}
+    ${pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
+      <button class="btn btn--outline" type="button" data-catalog-page="${pagination.page - 1}" ${pagination.page === 1 ? 'disabled' : ''}>${text('catalog.pagination.prev')}</button>
+      <span>${pagination.page} / ${pagination.totalPages}</span>
+      <button class="btn btn--outline" type="button" data-catalog-page="${pagination.page + 1}" ${pagination.page === pagination.totalPages ? 'disabled' : ''}>${text('catalog.pagination.next')}</button>
+    </nav>` : ''}`;
+}
+
+function itemThumbnail(host, item, signal) {
+  const definition = item.draft.definition;
+  const path = '/api' + route + '/' + item.kind + '/' + encodeURIComponent(item.id);
+  const revision = '?revision=' + item.revision;
+  const file = item.draft.cover ? path + '/cover' + revision
+    : definition?.type === 'image' ? path + '/media' + revision : definition?.thumbnail;
+  function art() {
+    if (!definition) return;
+    if (item.kind === 'set' && ['builtin', 'layout'].includes(definition.type)) {
+      const envelope = new EnvelopeView({ signal });
+      envelope.element.style.setProperty('--env-width', '2.75rem');
+      envelope.render(createCatalogCard({ ...item.draft, id: item.id, revision: item.revision }));
+      host.append(envelope.element);
+    } else if (definition.stickerId) {
+      const sticker = renderSticker(definition.stickerId, { animate: false });
+      if (!sticker) return;
+      sticker.setAttribute('width', '44');
+      sticker.setAttribute('height', '36');
+      host.append(sticker);
+    }
+  }
+  if (file) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.width = 44;
+    image.height = 36;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.addEventListener('error', () => {
+      image.remove();
+      if (item.kind === 'set') art();
+    }, { once: true, signal });
+    image.src = file;
+    host.append(image);
+  } else art();
+}
+
+function metadataFields(kind, item) {
+  const current = item?.draft ?? {};
+  return `
+    ${!item ? field(label('id'), input('id', '', 'required maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}"')) : ''}
+    ${field(text('adminLibrary.nameVi'), input('nameVi', current.name?.vi, 'required maxlength="160"'))}
+    ${field(text('adminLibrary.nameEn'), input('nameEn', current.name?.en, 'required maxlength="160"'))}
+    ${field(label('descriptionVi'), textarea('descriptionVi', current.description?.vi))}
+    ${field(label('descriptionEn'), textarea('descriptionEn', current.description?.en))}
+    ${field(label('order'), input('order', current.order ?? 1000, 'required type="number" min="0" max="100000"'))}
+    ${canPrice(kind) ? `<label class="field"><span>${label('price')}</span>
+      ${input('priceVnd', current.priceVnd, 'type="number" inputmode="numeric" min="0" max="999999999" step="1" aria-describedby="catalog-price-help"')}
+      <small id="catalog-price-help">${label('priceHelp')}</small></label>` : ''}
+    ${kind !== 'topic' ? field(label('topics'), input('topics', current.topics?.join(', '), 'maxlength="500"')) : ''}
+    ${kind === 'set' ? field(text('catalog.cardType.label'),
+      `<select name="mode">${['greeting', 'invitation'].map(mode => option(mode, text('shell.nav.exploreMenu.' + mode), current.mode)).join('')}</select>`) : ''}
+    ${kind === 'sticker' ? `<fieldset><legend>${label('placements')}</legend>${placements.map(place =>
+      `<label><input type="checkbox" name="placements" value="${place}" ${(current.placements ?? placements).includes(place) ? 'checked' : ''}>${label('place.' + place)}</label>`).join(' ')}</fieldset>` : ''}
+    ${kind === 'resource' ? field(label('resourceType'), `<select name="resourceType" ${item ? 'disabled' : ''}>
+      ${choiceOptions(resources, 'resource', current.resourceType)}</select>`) : ''}
+    ${kind === 'resource' || kind === 'sticker' ? rightsFields(current.rights) : ''}`;
+}
+
+function setOperations(item) {
+  return `<details><summary>${label('importSet')}</summary>
+      <form data-catalog-import class="admin-filter-bar">
+        ${field(label('sourceDraft'), input('draftId', '', 'required list="admin-catalog-drafts" maxlength="36"'))}
+        <datalist id="admin-catalog-drafts"></datalist>
+        ${btn('submit', 'btn--outline', label('importSet'))}
+      </form></details>
+    <details><summary>${text('adminLibrary.duplicate')}</summary>
+      <form data-catalog-duplicate class="admin-filter-bar">
+        ${field(label('id'), input('id', '', idRules))}
+        ${btn('submit', 'btn--outline', text('adminLibrary.duplicate'))}
+      </form></details>
+    <details><summary>${label('cover')}</summary>
+      <form data-catalog-cover class="admin-filter-bar">${imageField()}${rightsFields(item.draft.cover?.rights)}
+        ${btn('submit', 'btn--outline', label('uploadCover'))}
+      </form></details>`;
+}
+
+function stickerOperations(item) {
+  const motion = item.draft.definition?.motion ?? 'none';
+  return `<details><summary>${label('uploadSticker')}</summary>
+    <form data-catalog-sticker-media class="admin-filter-bar">${imageField()}${rightsFields(item.draft.rights)}
+      ${field(label('motion'), `<select name="motion">${choiceOptions(['none', 'bob'], 'motion', motion)}</select>`)}
+      ${btn('submit', 'btn--outline', label('uploadSticker'))}
+    </form>
+  </details>`;
+}
+
+function editMarkup(kind, item, canWrite, reasons) {
+  const commands = commandsFor(item);
+  const coverPath = kind === 'resource' ? 'resource' : 'set';
+  const coverAction = kind === 'resource' ? 'preview' : 'cover';
+  return `<section class="finance-panel admin-detail-panel"><h2 tabindex="-1" data-catalog-detail-heading>${item ? e(localized(item.draft.name)) : label('new')}</h2>
+    ${item ? `<p>${e(item.id)} · ${label('status.' + item.status)} · ${label('revision')} ${item.revision}
+      ${item.publishedRevision == null ? '' : ` · ${label('effectiveRevision', { revision: item.publishedRevision })}`}
+      ${hasNewDraft(item) ? ` · ${label('unpublishedEdits')}` : ''}</p>` : ''}
+    ${item ? catalogPrices(item) : ''}
+    ${item?.kind === 'set' ? `<p><a href="/admin/featured?q=${encodeURIComponent(item.id)}" data-link>${label('seeFeaturedSchedules')}</a></p>` : ''}
+    ${item?.draft.cover && ['set', 'resource'].includes(kind) ? `<img class="admin-catalog-cover" src="/api${route}/${coverPath}/${encodeURIComponent(item.id)}/${coverAction}?revision=${item.revision}" alt="">` : ''}
+    ${item?.kind === 'set' && item?.draft.definition ? `
+      <div class="library-admin__inline-actions" role="group" ${attr('aria-label', 'adminLibrary.preview.title')}>
+        <button class="btn btn--outline" type="button" data-catalog-preview-mode="desktop" aria-pressed="true">${label('desktop')}</button>
+        <button class="btn btn--outline" type="button" data-catalog-preview-mode="mobile" aria-pressed="false">${label('mobile')}</button>
+      </div>` : ''}
+    <div class="admin-catalog-preview" data-catalog-preview data-preview-mode="desktop"></div>
+    <form data-catalog-edit>
+      <fieldset class="admin-filter-grid" ${canWrite ? '' : 'disabled'}>${metadataFields(kind, item)}</fieldset>
+      ${canWrite ? btn('submit', 'btn--dark', text('adminLibrary.save')) : ''}
+    </form>
+    ${canWrite && item?.kind === 'set' ? setOperations(item) : ''}
+    ${canWrite && item?.kind === 'sticker' ? stickerOperations(item) : ''}
+    ${canWrite && commands.length ? `<form data-catalog-action class="admin-filter-bar">
+      ${field(label('reason'), `<select required name="reason"><option value=""></option>${choiceOptions(reasons, 'reason', '')}</select>`)}
+      <div class="library-admin__inline-actions">${commands.map(action =>
+        `<button class="btn btn--outline" type="submit" name="action" value="${action}">${label('action.' + action)}</button>`).join('')}</div>
+    </form>` : ''}
+    <p role="status" data-catalog-edit-status></p>
+    ${item ? `<section><h3>${label('history')}</h3><div data-catalog-history aria-live="polite"></div></section>` : ''}
+  </section>`;
+}
+
+function formInput(form, kind, item) {
+  const source = new FormData(form);
+  const value = Object.fromEntries(source);
+  const input = {
+    expectedRevision: item?.revision ?? 0,
+    name: { vi: value.nameVi, en: value.nameEn },
+    description: { vi: value.descriptionVi, en: value.descriptionEn },
+    order: Number(value.order),
+    topics: value.topics?.split(',').map(item => item.trim()).filter(Boolean) || [],
+  };
+  if (kind === 'set') input.mode = value.mode;
+  if (kind === 'sticker') input.placements = source.getAll('placements');
+  if (canPrice(kind)) input.priceVnd = value.priceVnd === '' ? null : Number(value.priceVnd);
+  if (kind === 'resource') input.resourceType = value.resourceType ?? item.draft.resourceType;
+  if (kind === 'sticker' || kind === 'resource') {
+    input.rights = rightsFromForm(value);
+  }
+  return { id: item?.id ?? value.id, input };
+}
+
+function asDataUrl(file) {
+  if (!file?.size || file.size > 2 * 1024 * 1024) throw new Error(t('editor.upload.invalid'));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(reader.result), { once: true });
+    reader.addEventListener('error', () => reject(reader.error), { once: true });
+    reader.readAsDataURL(file);
+  });
+}
+
+function historyMarkup(result, page, kind) {
+  return `<ol>${result.items.map(version =>
+    `<li>${label('revision')} ${version.revision} · ${label('event.' + version.action)} ·
+      ${version.action === 'seed' ? label('builtIn') : date(version.at)}${version.actorId ? ' · ' + e(version.actorId) : ''}
+      ${canPrice(kind) && version.content ? ` · ${catalogPrice(version.content.priceVnd)}` : ''}</li>`).join('')}</ol>
+    ${result.pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
+    <button class="btn btn--outline" type="button" data-history-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${text('catalog.pagination.prev')}</button>
+    <button class="btn btn--outline" type="button" data-history-page="${page + 1}" ${page === result.pagination.totalPages ? 'disabled' : ''}>${text('catalog.pagination.next')}</button>
+    </nav>` : ''}`;
+}
+
+export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
+  const life = new AbortController();
+  let request, selection, reasons = [], canWrite = false, selectedItem = null;
+  let rows = new Map(), currentPage = 1, rowAction = null, actionPending = false, browseOrigin = null;
+  const initial = new URLSearchParams(globalThis.location?.search);
+  const urlKind = initial.get('kind');
+  const firstKind = kinds.includes(urlKind) ? urlKind : kinds.includes(initialKind) ? initialKind : 'set';
+  const kindStates = new Map();
+  let activeKind = firstKind;
+  main.innerHTML = `<section class="section role-workspace role-workspace--admin admin-module-ui admin-catalog-compact"><div class="container">
+    <h1>${label('title')}</h1>
+    <div class="catalog-kind-tabs" role="tablist" ${attr('aria-label', link('kind'))}>
+      ${kinds.map(kind => `<button type="button" role="tab" id="catalog-tab-${kind}" aria-controls="admin-catalog-panel"
+        aria-selected="${kind === firstKind}" tabindex="${kind === firstKind ? 0 : -1}" data-catalog-kind="${kind}">${label('kind.' + kind)}</button>`).join('')}
+    </div>
+    <div role="tabpanel" id="admin-catalog-panel" aria-labelledby="catalog-tab-${firstKind}">
+    <div data-catalog-browse>
+    <form data-catalog-filter class="admin-filter-bar">
+      <label class="field catalog-kind-native"><span>${label('kind')}</span>
+        <select name="kind">${choiceOptions(kinds, 'kind', firstKind)}</select></label>
+      ${field(text('adminLibrary.filterStatus'), `<select name="status">${option('', text('admin.accounts.all'), '')}${choiceOptions(statuses, 'status')}</select>`)}
+      ${field(text('adminLibrary.search'), input('q', '', 'type="search" maxlength="120"'))}
+      <details class="catalog-pricing-filter">
+        <summary>${label('pricingFilter')}</summary>
+        ${field(label('price'), `<select name="pricing">
+          ${option('', text('admin.accounts.all'), '')}${option('unset', label('priceUnset'))}
+          ${option('free', text('common.price.free'))}${option('priced', label('pricePositive'))}
+        </select>`)}
+      </details>
+      ${btn('submit', 'btn--outline', label('search'))}
+      <button class="btn btn--dark" type="button" data-catalog-new hidden>${label('new')}</button>
+    </form>
+    <p role="status" data-catalog-storage></p>
+    <div aria-live="polite" data-catalog-notice></div>
+    <div data-catalog-list aria-live="polite"></div>
+    </div>
+    <div data-catalog-detail-screen hidden>
+      <div class="admin-module__toolbar"><button type="button" class="btn btn--outline" data-catalog-back>${label('backToList')}</button></div>
+      <div data-catalog-detail></div>
+    </div>
+    </div>
+    <dialog class="catalog-command-dialog" aria-labelledby="catalog-command-title">
+      <form data-catalog-command>
+        <h2 id="catalog-command-title"></h2>
+        <p data-catalog-command-item></p>
+        ${field(label('reason'), '<select name="reason" required></select>')}
+        <div class="catalog-entry-actions">
+          <button class="btn btn--outline" type="button" data-catalog-command-cancel>${text('common.actions.close')}</button>
+          <button class="btn btn--dark" type="submit"></button>
+        </div>
+        <div data-catalog-command-error aria-live="polite"></div>
+      </form>
+    </dialog>
+  </div></section>`;
+  const filters = main.querySelector('[data-catalog-filter]');
+  const list = main.querySelector('[data-catalog-list]');
+  const storage = main.querySelector('[data-catalog-storage]');
+  const browse = main.querySelector('[data-catalog-browse]');
+  const detailScreen = main.querySelector('[data-catalog-detail-screen]');
+  const back = main.querySelector('[data-catalog-back]');
+  const detail = main.querySelector('[data-catalog-detail]');
+  const creation = main.querySelector('[data-catalog-new]');
+  const pricingFilter = main.querySelector('.catalog-pricing-filter');
+  const notice = main.querySelector('[data-catalog-notice]');
+  const panel = main.querySelector('[role=tabpanel]');
+  const tabs = [...main.querySelectorAll('[data-catalog-kind]')];
+  const dialog = main.querySelector('.catalog-command-dialog');
+  const command = dialog.querySelector('form');
+  const confirm = command.querySelector('[type=submit]');
+  const cancel = command.querySelector('[data-catalog-command-cancel]');
+  const commandError = command.querySelector('[data-catalog-command-error]');
+  const kindValue = () => filters.elements.kind.value;
+  const failure = error => `<p role="alert">${e(errorCopy(error, ''))}</p>`;
+  const itemPath = (kind, id) => route + '/' + kind + '/' + encodeURIComponent(id);
+  const initialStatus = initial.get('status');
+  const initialPricing = initial.get('pricing');
+  filters.elements.status.value = statuses.includes(initialStatus) ? initialStatus : '';
+  filters.elements.pricing.value = canPrice(firstKind) && priceFilters.includes(initialPricing) ? initialPricing : '';
+  filters.elements.q.value = (initial.get('q') || '').slice(0, 120);
+  pricingFilter.open = Boolean(filters.elements.pricing.value);
+
+  async function load(page = 1, pending = new Map()) {
+    request?.abort();
+    const active = request = new AbortController();
+    list.setAttribute('aria-busy', 'true');
+    const params = new URLSearchParams(new FormData(filters));
+    if (!params.get('pricing')) params.delete('pricing');
+    params.set('page', page);
+    try {
+      const result = await api.get(route + '?' + params, { signal: active.signal });
+      if (active.signal.aborted) return;
+      canWrite = result.storage.available;
+      currentPage = result.pagination.page;
+      rows = new Map(result.items.map(item => [item.id, item]));
+      creation.hidden = !canWrite;
+      storage.innerHTML = canWrite ? '' : label('unavailable');
+      list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0);
+      for (const form of list.querySelectorAll('[data-catalog-price-form]')) {
+        const edit = pending.get(form.dataset.catalogPriceForm);
+        if (edit && rows.get(form.dataset.catalogPriceForm)?.revision === edit.revision) {
+          form.elements.priceVnd.value = edit.value;
+          form.querySelector('button').disabled = false;
+        }
+      }
+      const thumbnails = list.querySelectorAll('.admin-catalog-thumb');
+      const withArt = result.items.filter(hasThumbnail);
+      thumbnails.forEach((host, index) => itemThumbnail(host, withArt[index], active.signal));
+    } catch (error) {
+      if (!active.signal.aborted) {
+        rows.clear();
+        list.innerHTML = failure(error) + `<button type="button" class="btn btn--outline" data-catalog-page="${page}">${text('common.actions.retry')}</button>`;
+      }
+    } finally {
+      if (!active.signal.aborted) list.removeAttribute('aria-busy');
+    }
+  }
+
+  async function show(kind, item) {
+    selection?.abort();
+    const active = selection = new AbortController();
+    selectedItem = item;
+    detail.innerHTML = editMarkup(kind, item, canWrite, reasons);
+    const preview = detail.querySelector('[data-catalog-preview]');
+    const asset = item?.draft.definition;
+    if (item?.kind === 'set' && asset) {
+      preview.classList.add('design-set__art');
+      renderSetPreview(preview, { ...item.draft, id: item.id, revision: item.revision }, active.signal);
+    }
+    if (asset?.stickerId) preview.append(renderSticker(asset.stickerId));
+    else if (item?.kind === 'sticker' && asset?.type === 'image') {
+      const src = '/api' + itemPath(kind, item.id) + '/media?revision=' + item.revision;
+      preview.append(renderSticker(null, { previewDefinition: {
+        ...asset, src, motion: asset.motion === 'none' ? null : asset.motion, defaultLoops: 'infinite',
+      } }));
+    }
+    const draftOptions = detail.querySelector('#admin-catalog-drafts');
+    if (draftOptions) {
+      void api.get('/designs/designs?limit=100', { signal: active.signal }).then(result => {
+        if (!active.signal.aborted) draftOptions.innerHTML = result.designs.map(draft => option(draft.id, e(draft.title))).join('');
+      }).catch(() => {});
+    }
+    const history = detail.querySelector('[data-catalog-history]');
+    if (!history) return;
+    async function loadHistory(page = 1) {
+      history.setAttribute('aria-busy', 'true');
+      try {
+        const result = await api.get(itemPath(kind, item.id) + '/history?page=' + page, { signal: active.signal });
+        if (!active.signal.aborted) history.innerHTML = historyMarkup(result, result.pagination.page, kind);
+      } catch (error) {
+        if (!active.signal.aborted) history.innerHTML = failure(error);
+      } finally {
+        if (!active.signal.aborted) history.removeAttribute('aria-busy');
+      }
+    }
+    history.addEventListener('click', event => {
+      const button = event.target.closest('[data-history-page]');
+      if (button) void loadHistory(Number(button.dataset.historyPage));
+    }, { signal: active.signal });
+    await loadHistory();
+  }
+
+  function restoreDetailFocus(previous) {
+    if (!previous) return;
+    const previousForm = previous.closest('form');
+    const formKey = previousForm?.getAttributeNames().find(name => name.startsWith('data-catalog-'));
+    const replacement = formKey ? detail.querySelector(`form[${formKey}]`) : null;
+    const equivalent = replacement && [...replacement.elements].find(field =>
+      field.tagName === previous.tagName && field.name === previous.name &&
+      (field.tagName !== 'BUTTON' || field.value === previous.value));
+    const next = equivalent ?? detail.querySelector('[data-catalog-detail-heading]');
+    const disclosure = next?.closest('details');
+    if (disclosure) disclosure.open = true;
+    next?.focus({ preventScroll: true });
+  }
+
+  function openRowCommand(button) {
+    const item = rows.get(button.closest('[data-catalog-row]')?.dataset.catalogRow);
+    const action = button.dataset.catalogRowAction;
+    if (!canWrite || !item || !rowCommands(item).includes(action)) return;
+    rowAction = { item, action, trigger: button };
+    const title = label('action.' + action);
+    dialog.querySelector('h2').innerHTML = title;
+    dialog.querySelector('[data-catalog-command-item]').textContent = localized(item.draft.name) || item.id;
+    command.elements.reason.innerHTML = option('', label('reason'), '') + choiceOptions(reasons, 'reason', '');
+    commandError.replaceChildren();
+    confirm.innerHTML = title;
+    dialog.showModal();
+    command.elements.reason.focus();
+  }
+
+  function focusVisibleRow(id) {
+    const row = [...list.querySelectorAll('[data-catalog-row]')].find(node => node.dataset.catalogRow === id);
+    (row?.querySelector('[data-catalog-item]') ?? filters.elements.q).focus({ preventScroll: true });
+  }
+
+  function enterDetail(trigger, id) {
+    browseOrigin = { trigger, id, scroll: globalThis.scrollY };
+    browse.hidden = true;
+    detailScreen.hidden = false;
+  }
+
+  function returnToBrowse(restoreFocus = false) {
+    const origin = browseOrigin;
+    browseOrigin = null;
+    selection?.abort();
+    selectedItem = null;
+    detail.replaceChildren();
+    detailScreen.hidden = true;
+    browse.hidden = false;
+    if (!restoreFocus || !origin) return;
+    if (origin.trigger.isConnected) origin.trigger.focus({ preventScroll: true });
+    else focusVisibleRow(origin.id);
+    globalThis.scrollTo({ top: origin.scroll, behavior: 'instant' });
+  }
+
+  back.addEventListener('click', () => returnToBrowse(true), { signal: life.signal });
+  cancel.addEventListener('click', () => dialog.close(), { signal: life.signal });
+  dialog.addEventListener('cancel', event => {
+    if (actionPending) event.preventDefault();
+  }, { signal: life.signal });
+  dialog.addEventListener('close', () => {
+    const trigger = rowAction?.trigger;
+    rowAction = null;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, { signal: life.signal });
+  command.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!rowAction || actionPending) return;
+    const { item, action } = rowAction;
+    const reason = command.elements.reason.value;
+    actionPending = confirm.disabled = cancel.disabled = true;
+    commandError.replaceChildren();
+    notice.replaceChildren();
+    try {
+      await api.post(itemPath(item.kind, item.id) + '/' + action,
+        { expectedRevision: item.revision, reason }, { signal: life.signal });
+      if (life.signal.aborted) return;
+      dialog.close();
+      notice.innerHTML = `<p role="status">${text('adminLibrary.saved')}</p>`;
+      if (selectedItem?.kind === item.kind && selectedItem.id === item.id)
+        detail.querySelector('[data-catalog-edit-status]').innerHTML = label('rowRevisionChanged');
+      await load(currentPage);
+      if (!life.signal.aborted) focusVisibleRow(item.id);
+    } catch (error) {
+      if (life.signal.aborted) return;
+      if (error.status === 409) {
+        dialog.close();
+        notice.innerHTML = failure(error);
+        await load(currentPage);
+        if (!life.signal.aborted) focusVisibleRow(item.id);
+      } else commandError.innerHTML = failure(error);
+    } finally {
+      actionPending = confirm.disabled = cancel.disabled = false;
+    }
+  }, { signal: life.signal });
+
+  list.addEventListener('input', event => {
+    const form = event.target.closest('[data-catalog-price-form]');
+    if (form) form.querySelector('button').disabled = event.target.value === event.target.defaultValue;
+  }, { signal: life.signal });
+  list.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches('[data-catalog-price-form]')) return;
+    event.preventDefault();
+    const item = rows.get(form.dataset.catalogPriceForm);
+    if (!item || list.inert || !form.reportValidity()) return;
+    const raw = form.elements.priceVnd.value;
+    const pending = new Map();
+    for (const other of list.querySelectorAll('[data-catalog-price-form]')) {
+      if (other !== form && other.elements.priceVnd.value !== other.elements.priceVnd.defaultValue)
+        pending.set(other.dataset.catalogPriceForm, { revision: rows.get(other.dataset.catalogPriceForm).revision, value: other.elements.priceVnd.value });
+    }
+    const active = request;
+    list.inert = true;
+    try {
+      await api.post(itemPath(item.kind, item.id), { expectedRevision: item.revision, priceVnd: raw === '' ? null : Number(raw) }, { signal: life.signal });
+      if (active.signal.aborted) return;
+      notice.innerHTML = text('admin.studioResources.priceSaved', { name: localized(item.draft.name) });
+      await load(currentPage, pending);
+      list.inert = false;
+      list.querySelector(`[data-catalog-price-form="${CSS.escape(item.id)}"] input`)?.focus({ preventScroll: true });
+    } catch (error) {
+      if (!active.signal.aborted) form.querySelector('[role=alert]').innerHTML = failure(error) + (error.status === 409 ?
+        `<button type="button" class="btn btn--outline" data-catalog-page="${currentPage}">${text('common.actions.retry')}</button>` : '');
+    } finally { list.inert = false; }
+  }, { signal: life.signal });
+  list.addEventListener('click', async event => {
+    const button = event.target.closest('button');
+    if (button?.dataset.catalogPage) return load(Number(button.dataset.catalogPage));
+    if (button?.dataset.catalogRowAction) return openRowCommand(button);
+    if (!button?.dataset.catalogItem) return;
+    const id = button.dataset.catalogItem;
+    enterDetail(button, id);
+    selection?.abort();
+    const active = selection = new AbortController();
+    const kind = kindValue();
+    detail.setAttribute('aria-busy', 'true');
+    detail.innerHTML = `<p role="status">${text('system.loading')}</p>`;
+    try {
+      const { item } = await api.get(itemPath(kind, id), { signal: active.signal });
+      if (!active.signal.aborted) {
+        const rendered = show(kind, item);
+        detail.querySelector('[data-catalog-detail-heading]')?.focus();
+        await rendered;
+      }
+    } catch (error) {
+      if (!active.signal.aborted) detail.innerHTML = failure(error);
+    } finally {
+      if (!life.signal.aborted) detail.removeAttribute('aria-busy');
+    }
+  }, { signal: life.signal });
+
+  function applyFilters(page = 1) {
+    returnToBrowse();
+    notice.replaceChildren();
+    if (globalThis.location?.pathname.replace(/\/+$/, '') === '/admin/studio-catalog') {
+      const url = new URL(globalThis.location.href);
+      url.searchParams.set('kind', activeKind);
+      for (const key of ['q', 'status', 'pricing']) {
+        const value = filters.elements[key].value;
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      }
+      globalThis.history.replaceState(globalThis.history.state, '', url);
+    }
+    void load(page);
+  }
+  function activateKind(kind) {
+    if (kind === activeKind) return;
+    kindStates.set(activeKind, { q: filters.elements.q.value, status: filters.elements.status.value,
+      pricing: filters.elements.pricing.value, page: currentPage });
+    const state = kindStates.get(kind);
+    activeKind = kind;
+    filters.elements.kind.value = kind;
+    filters.elements.q.value = state?.q ?? '';
+    filters.elements.status.value = state?.status ?? '';
+    filters.elements.pricing.value = state?.pricing ?? '';
+    pricingFilter.open = !pricingFilter.hidden && Boolean(filters.elements.pricing.value);
+    currentPage = state?.page ?? 1;
+    panel.setAttribute('aria-labelledby', 'catalog-tab-' + kind);
+    for (const tab of tabs) {
+      const selected = tab.dataset.catalogKind === kind;
+      tab.tabIndex = selected ? 0 : -1;
+      tab.setAttribute('aria-selected', String(selected));
+    }
+    rows.clear();
+    list.innerHTML = `<p role="status">${text('system.loading')}</p>`;
+    applyFilters(currentPage);
+  }
+  filters.addEventListener('submit', event => {
+    event.preventDefault();
+    applyFilters();
+  }, { signal: life.signal });
+  filters.elements.kind.addEventListener('change', () => activateKind(kindValue()), { signal: life.signal });
+  filters.elements.status.addEventListener('change', () => filters.requestSubmit(), { signal: life.signal });
+  filters.elements.pricing.addEventListener('change', () => filters.requestSubmit(), { signal: life.signal });
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener('click', () => {
+      if (kindValue() !== tab.dataset.catalogKind) activateKind(tab.dataset.catalogKind);
+    }, { signal: life.signal });
+    tab.addEventListener('keydown', event => {
+      const target = { ArrowLeft: (index - 1 + tabs.length) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+        Home: 0, End: tabs.length - 1 }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      tabs[target].focus();
+      if (kindValue() !== tabs[target].dataset.catalogKind) activateKind(tabs[target].dataset.catalogKind);
+    }, { signal: life.signal });
+  }
+  creation.addEventListener('click', () => {
+    enterDetail(creation);
+    void show(kindValue(), null);
+    detail.querySelector('input')?.focus();
+  }, { signal: life.signal });
+
+  detail.addEventListener('click', event => {
+    const button = event.target.closest('[data-catalog-preview-mode]');
+    if (!button) return;
+    const preview = detail.querySelector('[data-catalog-preview]');
+    preview.dataset.previewMode = button.dataset.catalogPreviewMode;
+    for (const other of detail.querySelectorAll('[data-catalog-preview-mode]'))
+      other.setAttribute('aria-pressed', String(other === button));
+  }, { signal: life.signal });
+
+  detail.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches('[data-catalog-edit], [data-catalog-action], [data-catalog-import], [data-catalog-duplicate], [data-catalog-cover], [data-catalog-sticker-media]')) return;
+    event.preventDefault();
+    const kind = kindValue();
+    const output = detail.querySelector('[data-catalog-edit-status]');
+    const formValues = Object.fromEntries(new FormData(form));
+    const expectedRevision = selectedItem?.revision ?? 0;
+    const active = selection;
+    const submitter = event.submitter;
+    const startedInDetail = detail.contains(document.activeElement);
+    if (submitter) submitter.disabled = true;
+    try {
+      let id, input, action;
+      if (form.matches('[data-catalog-import]')) {
+        action = 'import';
+        id = selectedItem.id;
+        input = { expectedRevision, draftId: formValues.draftId };
+      } else if (form.matches('[data-catalog-duplicate]')) {
+        action = 'duplicate';
+        id = formValues.id;
+        input = { sourceId: selectedItem.id };
+      } else if (form.matches('[data-catalog-cover]')) {
+        action = 'cover';
+        id = selectedItem.id;
+        input = { expectedRevision, data: await asDataUrl(formValues.file), rights: rightsFromForm(formValues) };
+      } else if (form.matches('[data-catalog-sticker-media]')) {
+        action = 'media';
+        id = selectedItem.id;
+        input = { expectedRevision, motion: formValues.motion, data: await asDataUrl(formValues.file), rights: rightsFromForm(formValues) };
+      } else if (form.matches('[data-catalog-action]')) {
+        action = event.submitter.value;
+        id = selectedItem.id;
+        input = { expectedRevision, reason: formValues.reason };
+      } else ({ id, input } = formInput(form, kind, selectedItem));
+      if (active.signal.aborted) return;
+      const { item } = await api.post(itemPath(kind, id) + (action ? '/' + action : ''), input, { signal: active.signal });
+      if (active.signal.aborted) return;
+      const focused = detail.contains(document.activeElement) ? document.activeElement
+        : startedInDetail && document.activeElement === document.body ? submitter : null;
+      const page = selectedItem ? currentPage : 1;
+      const renderDetail = show(kind, item);
+      restoreDetailFocus(focused);
+      await Promise.all([renderDetail, load(page)]);
+      if (selectedItem === item) detail.querySelector('[data-catalog-edit-status]').innerHTML = text('adminLibrary.saved');
+    } catch (error) {
+      if (!active.signal.aborted) output.innerHTML = failure(error);
+    } finally {
+      if (submitter && !active.signal.aborted) submitter.disabled = false;
+    }
+  }, { signal: life.signal });
+
+  const ready = api.get('/auth/admin/capabilities', { signal: life.signal })
+    .then(capabilities => { reasons = Array.isArray(capabilities.auditReasonCodes) ? capabilities.auditReasonCodes : []; })
+    .catch(error => { if (!life.signal.aborted) storage.innerHTML = failure(error); })
+    .then(() => { if (!life.signal.aborted) return load(); });
+  return { ready, dispose() { life.abort(); request?.abort(); selection?.abort(); } };
+}

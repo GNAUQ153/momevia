@@ -1,4 +1,4 @@
-# Global Shell UI/UX và hàng đợi Refund — 21/11/2026
+# Global Shell UI/UX và hàng đợi Refund - 21/11/2026
 
 ## Đã thay đổi
 

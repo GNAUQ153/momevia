@@ -1,4 +1,4 @@
-# Recipient Canvas Player — Xử lý ảnh khi mạng chậm
+# Recipient Canvas Player - Xử lý ảnh khi mạng chậm
 
 Ngày cập nhật: 21/11/2026.
 

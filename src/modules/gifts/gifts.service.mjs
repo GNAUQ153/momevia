@@ -36,6 +36,22 @@ export class GiftService {
     if (!gift) throw localizedError(404, 'errors.gift.notFound');
     return gift;
   }
+  async moderationTarget(giftId) {
+    const gift = (await this.giftsRepo.get(giftId)) ??
+      (this.canvas?.profile.mode === 'json' ? await this.canvas.repository.giftLifecycleById(giftId) : null);
+    return gift ? { giftStatus: giftStatus(gift) } : null;
+  }
+  async hasModerationTarget(giftId) {
+    return Boolean(await this.moderationTarget(giftId));
+  }
+  async validatePublicSlug(slug, invite) {
+    const gift = await this.validateSlug(slug);
+    if (giftStatus(gift) === 'active' && await this.moderationBlocked?.(gift.id)) {
+      requireGiftPermission(gift, invite);
+      throw Object.assign(localizedError(410, 'errors.gift.moderated'), { code: 'GIFT_MODERATED' });
+    }
+    return gift;
+  }
   ownerView(gift) {
     const invitation = effectiveInvitation(gift);
     return { ...giftSummary(gift), unreadCount: gift.unreadCount ?? 0, canRegift: Boolean(this.canvas?.flags.edit && (gift.templateId || gift.documentSnapshot)),
@@ -65,7 +81,7 @@ export class GiftService {
     return result;
   }
   async confirmName(slug, invite, body, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     return this.mutateGift(gift, current => {
       requireGiftPermission(current, invite);
       requireGiftGrant(current, grant, this.config.jwtSecret);
@@ -92,7 +108,7 @@ export class GiftService {
   async recipientRows(user, slug) { return (await this.recipientResults(user, slug)).recipients; }
   async recipientExport(user, slug) { return recipientCsv(await this.recipientRows(user, slug)); }
   async publicStatus(slug, invite, token, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite);
     receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     requireGiftGrant(gift, grant, this.config.jwtSecret);
@@ -226,7 +242,7 @@ export class GiftService {
     return { ...result, items: result.items.map(gift => this.ownerView(gift)), stats };
   }
   async photo(slug, invite, token, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite);
     receiptFor(gift, token);
     requireGiftGrant(gift, grant, this.config.jwtSecret);
@@ -234,7 +250,7 @@ export class GiftService {
     return this.media.find(gift.imageFile);
   }
   async replies(slug, invite, token, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite, 'canRead');
     const receipt = receiptFor(gift, token);
     requireGiftGrant(gift, grant, this.config.jwtSecret);
@@ -323,7 +339,7 @@ export class GiftService {
     }
   }
   async unlock(slug, invite, token, password) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite);
     receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     if (!Object.hasOwn(gift, 'passwordHash')) throw localizedError(404, 'errors.notFound');
@@ -331,7 +347,7 @@ export class GiftService {
     return issueGiftGrant(gift, this.config.jwtSecret);
   }
   async publicGift(slug, invite, token, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     const { canSend, canRead, replyAudience, repliesDisabled } = requireGiftPermission(gift, invite);
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
     const receipt = receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
@@ -354,7 +370,7 @@ export class GiftService {
     return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}), recipientCount: undefined, receiptId: receipt?.id, replyCount: canRead ? ownCount : undefined, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
   }
   async respondRsvp(slug, invite, token, body, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
     return this.mutateGift(gift, current => {
       requireGiftGrant(current, grant, this.config.jwtSecret);
@@ -364,7 +380,7 @@ export class GiftService {
     });
   }
   async reply(slug, body, ip, invite, token, grant) {
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite, 'canSend');
     requireGiftGrant(gift, grant, this.config.jwtSecret);
     const receipt = receiptFor(gift, token);
@@ -398,7 +414,7 @@ export class GiftService {
     const editing = id !== null;
     const fields = editing ? ['editKey', 'message', 'expectedRevision'] : ['editKey', 'intentId'];
     if (Object.keys(body).some(field => !fields.includes(field))) throw localizedError(422, 'errors.validation');
-    const gift = await this.validateSlug(slug);
+    const gift = await this.validatePublicSlug(slug, invite);
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
     requireGiftPermission(gift, invite, editing ? 'canSend' : 'canOpen');
     requireGiftGrant(gift, grant, this.config.jwtSecret);

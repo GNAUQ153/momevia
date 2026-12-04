@@ -1,4 +1,4 @@
-# Auth V4D.3A — Danh sách phiên đăng nhập
+# Auth V4D.3A - Danh sách phiên đăng nhập
 
 Menu tài khoản (desktop/mobile) → Phiên đăng nhập (`/account-sessions`). `GET /api/auth/sessions` yêu cầu session hợp lệ, trả tối đa 50 bản ghi gồm `current`, `issuedAt`, `expiresAt`; `truncated` báo còn bản ghi, `unclassifiedCount` đếm bản ghi chưa hết hạn nhưng không có credential version. Không nhận userId, không trả JWT/JTI, credential version, IP hoặc User Agent. Ngày giờ hiển thị UTC. Đây không phải danh sách thiết bị hoặc trạng thái online.
 

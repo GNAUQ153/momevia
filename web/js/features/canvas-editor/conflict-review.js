@@ -35,7 +35,7 @@ export function summarizeCanvasConflict({ local, remote, localRevision } = {}) {
   categories.push({ key: "bindings", changed: bindingChanged,
     local: String(Object.keys(localBindings).length), remote: String(Object.keys(serverBindings).length) });
   const rest = doc => Object.fromEntries(Object.entries(doc).filter(([key]) => !keys.includes(key)));
-  categories.push({ key: "other", changed: !same(rest(lhs), rest(rhs)), local: "—", remote: "—" });
+  categories.push({ key: "other", changed: !same(rest(lhs), rest(rhs)), local: "-", remote: "-" });
   // Show at most eight text fields. Never leak opaque recovery envelopes or auth tokens.
   const bindings = bindingKeys.slice(0, 8).map(key => {
     const lhsText = typeof localBindings[key]?.value === "string" ? localBindings[key].value : "";

@@ -1,4 +1,4 @@
-# Phase 3.6A — Giám sát hiệu năng Backend
+# Phase 3.6A - Giám sát hiệu năng Backend
 
 ## Bật/tắt
 

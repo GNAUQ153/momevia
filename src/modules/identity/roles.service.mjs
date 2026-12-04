@@ -1,10 +1,11 @@
 import { localizedError } from '../../shared/http.mjs';
+import { accountRoles, accountView, isActiveAdmin } from './account-policy.mjs';
+import { accountAuditPatch, accountMutation, queryJsonAccounts, requireAccount, requireIdentityAdmin } from './admin-accounts.mjs';
 
-const roles = new Set(['sender', 'creator', 'admin']);
 const retentionMs = 90 * 24 * 60 * 60 * 1000;
 
 export function validateRoleChange(userId, role) {
-  if (typeof userId !== 'string' || !userId || userId.length > 100 || !roles.has(role))
+  if (typeof userId !== 'string' || !userId || userId.length > 100 || !accountRoles.includes(role))
     throw localizedError(400, 'errors.auth.invalidRole');
 }
 
@@ -16,11 +17,9 @@ export function requireRemainingAdmin(currentRole, nextRole, hasOtherAdmin) {
 export class RoleService {
   constructor(repository, now = Date.now) { this.repository = repository; this.now = now; }
 
-  requireAdmin(actorId) {
+  requireAdmin(actorId, actor) {
     // Nguồn quyết định là role hiện tại, không phải role cũ trong JWT/body.
-    if (this.repository.get(actorId)?.role !== 'admin') {
-      throw localizedError(403, 'errors.auth.adminRole');
-    }
+    requireIdentityAdmin(this.repository.get(actorId), actor);
   }
 
   list(actorId) {
@@ -28,17 +27,43 @@ export class RoleService {
     return this.repository.all();
   }
 
-  change(actorId, userId, role) {
+  change(actorId, userId, role, options) {
+    return this.mutateAccount(actorId, userId, 'role', role, options).user;
+  }
+
+  accounts(actorId, query) {
     this.requireAdmin(actorId);
-    validateRoleChange(userId, role);
-    const user = this.repository.get(userId);
-    if (!user) throw localizedError(404, 'errors.auth.noAccount');
-    if (user.role === role) return user;
-    requireRemainingAdmin(user.role, role, user.role !== 'admin' || this.repository.all().some(other => other.id !== userId && other.role === 'admin'));
-    const at = new Date(this.now()).toISOString();
-    const roleHistory = this.retained(user);
-    roleHistory.push({ actorId, userId, fromRole: user.role, toRole: role, at });
-    return this.repository.update(userId, { role, roleHistory });
+    return queryJsonAccounts(this.repository.all(), query);
+  }
+
+  account(actorId, userId) {
+    this.requireAdmin(actorId);
+    const user = requireAccount(this.repository.get(userId));
+    return { account: accountView(user), roleHistory: this.retained(user).sort((a, b) => b.at.localeCompare(a.at)) };
+  }
+
+  mutateAccount(actorId, userId, action, value, { actor, reason = null } = {}) {
+    // Rà soát và ghi cùng lượt đồng bộ của tiến trình sở hữu tệp JSON.
+    this.requireAdmin(actorId, actor);
+    if (action === 'role') validateRoleChange(userId, value);
+    const user = requireAccount(this.repository.get(userId));
+    const mutation = accountMutation(user, action, value, this.now);
+    if (!mutation) return { changed: false, user };
+    const { patch, eventAction } = mutation;
+    const updated = { ...user, ...patch };
+    if (isActiveAdmin(user) && !isActiveAdmin(updated)) {
+      requireRemainingAdmin('admin', 'sender', this.repository.all().some(other => other.id !== userId && isActiveAdmin(other)));
+    }
+    if (action === 'role') {
+      const at = new Date(this.now()).toISOString();
+      patch.roleHistory = [...this.retained(user), { actorId, userId, fromRole: user.role, toRole: value, at, ...(reason ? { reason } : {}) }];
+    }
+    if (reason) Object.assign(patch, accountAuditPatch(actorId, user, updated, eventAction, reason, this.now));
+    return { changed: true, user: this.repository.update(userId, patch) };
+  }
+
+  auditEvents() {
+    return this.repository.all().flatMap(user => user.adminAccountEvents || []);
   }
 
   retained(user) {
@@ -48,7 +73,9 @@ export class RoleService {
 
   history(actorId) {
     this.requireAdmin(actorId);
-    return this.repository.all().flatMap(user => this.retained(user)).sort((a, b) => b.at.localeCompare(a.at));
+    return this.repository.all().flatMap(user => this.retained(user))
+      .map(({ actorId, userId, fromRole, toRole, at }) => ({ actorId, userId, fromRole, toRole, at }))
+      .sort((a, b) => b.at.localeCompare(a.at));
   }
 
   pruneHistory() {

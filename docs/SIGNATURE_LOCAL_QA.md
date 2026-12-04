@@ -1,4 +1,4 @@
-# Signature S5A — Catalog nghiệm thu local
+# Signature S5A - Catalog nghiệm thu local
 
 S4 mới có Canvas document; sáu mẫu chưa đăng ký trong seed thông thường. S5A cho phép nghiệm thu trên website demo thật trước khi hoàn thành animation. Không bật Catalog production, không chạy migration, không thêm seed MySQL.
 

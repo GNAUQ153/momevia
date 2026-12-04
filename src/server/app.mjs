@@ -9,7 +9,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { loadTlsOptions } from '../shared/tls.mjs';
 import { environment } from '../shared/config.mjs';
-import { HttpError, sendError, serverTimeouts, localizedError } from '../shared/http.mjs';
+import { HttpError, sendError, sendJson, serverTimeouts, localizedError } from '../shared/http.mjs';
 import { isInternalRoute } from '../shared/proxy.mjs';
 import { requireRequestOrigin } from '../shared/request-origin.mjs';
 import { sessionToken } from '../shared/security.mjs';
@@ -25,6 +25,11 @@ import { canvasError } from '../modules/designs/errors.mjs';
 import { requireGiftPermission } from '../modules/gifts/access.mjs';
 import { readGiftGrant, requireGiftGrant } from '../modules/gifts/password.mjs';
 import { createStudioRouter } from '../modules/studio/routes.mjs';
+import { createAdminAudit, registerAdminAuditRoutes, requireAdminPermission } from '../modules/admin-audit/index.mjs';
+import { createStudioCatalog, registerStudioCatalogRoutes } from '../modules/studio-catalog/index.mjs';
+import { createStudioFeatured, registerStudioFeaturedRoutes } from '../modules/studio-featured/index.mjs';
+import { registerStudioResourceRoutes } from '../modules/studio-resources/index.mjs';
+import { isActiveAdmin } from '../modules/identity/account-policy.mjs';
 
 const prefixes = [
   ['/api/auth', 'identity'],
@@ -37,7 +42,11 @@ const prefixes = [
 
 export async function createHttpApp(config = environment(), options = {}) {
   // Composition Root sở hữu một client lazy cho toàn bộ module trong tiến trình.
-  const monitor = createPerformanceMonitor({ intervalMs: performanceInterval() });
+  let lastPerformance;
+  const monitor = createPerformanceMonitor({ intervalMs: performanceInterval(), emit(sample) {
+    lastPerformance = { observedAt: new Date().toISOString(), sample };
+    console.log(JSON.stringify(sample));
+  } });
   const mysqlClient = (options.createMysqlClient ?? (() => new MySqlClient({ monitor })))();
   const modules = {};
   let closing;
@@ -49,7 +58,7 @@ export async function createHttpApp(config = environment(), options = {}) {
     if (errors.length) throw new AggregateError(errors, 'Không đóng được toàn bộ tài nguyên Backend.');
   })();
   try {
-    const app = await assembleHttpApp(config, options, mysqlClient, modules, close, monitor);
+    const app = await assembleHttpApp(config, options, mysqlClient, modules, close, monitor, () => lastPerformance);
     monitor?.start(() => mysqlClient.active?.size ?? 0);
     return app;
   } catch (error) {
@@ -59,15 +68,20 @@ export async function createHttpApp(config = environment(), options = {}) {
   }
 }
 
-async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, recoveryNow, fetchPasswordRange, staticOptions }, mysqlClient, modules, close, monitor) {
+async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, recoveryNow, fetchPasswordRange, staticOptions }, mysqlClient, modules, close, monitor, latestPerformance) {
   const tlsOptions = loadTlsOptions(config);
-  const identity = modules.identity = await identityApp(config, { sendRecoveryMail, recoveryNow, fetchPasswordRange, mysqlClient });
+  const auditMysql = ['IDENTITY_STORAGE', 'SUPPORT_STORAGE', 'DESIGNS_STORAGE', 'GIFTS_STORAGE']
+    .some(key => process.env[key] === 'mysql');
+  const adminAudit = createAdminAudit({ mode: auditMysql ? 'mysql' : 'json', mysqlClient });
+  const identity = modules.identity = await identityApp(config, { sendRecoveryMail, recoveryNow, fetchPasswordRange, mysqlClient, adminAudit });
+  if (process.env.IDENTITY_STORAGE !== 'mysql') adminAudit.addSource(identity.accountAuditEvents);
   // Phiên và role được xác nhận từ Identity module tại mỗi request, kể cả sau khi logout.
   const resolveUser = async (req, _secret, required = true) => {
     const user = await identity.sessions.find(sessionToken(req));
     if (!user && required) throw localizedError(401, 'errors.unauthorized');
     return user;
   };
+  registerAdminAuditRoutes(identity.router, { audit: adminAudit, resolveUser });
   // Kho mẫu, Creator và thư viện mẫu đã gỡ: luồng cũ còn tra mẫu nhận lỗi 410.
   const checkout = modules.checkout = await checkoutApp(config, {
     resolveUser, mysqlClient,
@@ -75,23 +89,71 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     catalog: retiredCatalog,
   });
   const designs = modules.designs = await designsApp(config, { resolveUser, mysqlClient });
+  const studioCatalog = createStudioCatalog({ mode: designs.profile.mode, mysqlClient, adminAudit });
+  if ((await studioCatalog.ready()).available) await studioCatalog.seed();
+  designs.service.studioCatalog = studioCatalog;
+  registerStudioCatalogRoutes(designs.router, { catalog: studioCatalog, designs: designs.service, resolveUser });
+  registerStudioResourceRoutes(designs.router, { catalog: studioCatalog, resolveUser, designs, mysqlClient });
+  const featured = createStudioFeatured({ catalog: studioCatalog, mode: designs.profile.mode, mysqlClient, adminAudit });
+  registerStudioFeaturedRoutes(designs.router, { featured, catalog: studioCatalog, resolveUser });
   const gifts = modules.gifts = await giftsApp(config, {
     resolveUser, mysqlClient,
     canvas: designs,
     catalog: retiredCatalog,
     checkout: { hasLicense: async (userId, templateId) => checkout.service.hasLicense(userId, templateId) },
   });
-  modules.support = supportApp(config, { resolveUser, mysqlClient, async resolveReport(kind, id, invite) {
+  const findActiveAdmin = (id, connection) => {
+    if (process.env.IDENTITY_STORAGE !== 'mysql') return isActiveAdmin(identity.service.users.get(id));
+    if (!connection) return identity.service.users.get(id).then(isActiveAdmin);
+    return connection.execute("SELECT id FROM users WHERE id=? AND role='admin' AND admin_account_status='active' FOR SHARE", [id])
+      .then(([rows]) => rows.length === 1);
+  };
+  const listAssignees = async () => (await identity.service.users.all()).filter(isActiveAdmin).map(({ id, name }) => ({ id, name }));
+  modules.support = supportApp(config, { resolveUser, mysqlClient, adminAudit, listAssignees, validateAssignee: findActiveAdmin,
+    lookupModerationGift: id => gifts.service.moderationTarget(id), async resolveReport(kind, id, invite) {
     if (kind === 'template') return retiredCatalog.getTemplate(id);
     const gift = await gifts.service.validateSlug(id);
     requireGiftPermission(gift, invite);
     return gift.id;
   } });
+  if (process.env.SUPPORT_STORAGE !== 'mysql') adminAudit.addSource(() => modules.support.service.auditEvents());
+  gifts.service.moderationBlocked = id => modules.support.moderation.blocked(id);
+  if (process.env.GIFTS_STORAGE !== 'mysql') adminAudit.addSource(() => modules.support.moderation.auditEvents());
+  identity.router.on('GET', '/admin/overview', async ({ req, res }) => {
+    const actor = await resolveUser(req);
+    requireAdminPermission(actor, 'operations');
+    const count = async (mode, repository, mysqlQuery) => {
+      if (mode !== 'mysql') return (await repository.all()).length;
+      const [[row]] = await mysqlClient.execute(mysqlQuery);
+      return Number(row.total);
+    };
+    const [accounts, support, catalog] = await Promise.allSettled([
+      count(process.env.IDENTITY_STORAGE, identity.service.users, 'SELECT COUNT(*) AS total FROM users'),
+      modules.support.service.repo.overview(),
+      studioCatalog.overview(actor),
+    ]);
+    sendJson(res, 200, { accounts: accounts.value ?? null, support: support.value?.total ?? null,
+      queues: support.value?.queues ?? null, catalog: catalog.value ?? null });
+  });
   const journey = process.env.MVP_JOURNEY_STORAGE === 'mysql'
     ? new JourneyService({ repository: new JourneyRepository(mysqlClient), secret: config.jwtSecret,
       enabled: process.env.MVP_JOURNEY_ENABLED === 'true' && designs.profile.supported && designs.profile.mode === 'mysql' }) : null;
   designs.service.analytics = gifts.service.analytics = checkout.paymentService.repository.analytics = journey;
   const journeyRoutes = registerJourneyRoutes({ analytics: journey, designs, gifts, resolveUser });
+  identity.router.on('GET', '/admin/operations', async ({ req, res }) => {
+    requireAdminPermission(await resolveUser(req), 'operations');
+    const storage = Object.fromEntries(['identity', 'support', 'designs', 'gifts', 'checkout'].map(name =>
+      [name, process.env[`${name.toUpperCase()}_STORAGE`] === 'mysql' ? 'mysql' : 'json']));
+    const configured = Object.values(storage).includes('mysql') || process.env.MVP_JOURNEY_STORAGE === 'mysql'
+      || checkout.paymentService.repository.reviewStorageConfigured();
+    const mysql = configured ? await mysqlClient.execute('SELECT 1').then(() => 'ready', () => 'error') : 'unconfigured';
+    const report = latestPerformance();
+    sendJson(res, 200, {
+      backend: { status: 'ready', uptimeSeconds: Math.floor(process.uptime()) }, storage, mysql: { status: mysql },
+      monitor: { status: report ? 'ready' : monitor ? 'warming' : 'disabled', observedAt: report?.observedAt ?? null, sample: report?.sample ?? null },
+      journey: { storageConfigured: Boolean(journey), collectionEnabled: Boolean(journey?.enabled) },
+    });
+  });
   modules.journey = { close: async () => { journeyRoutes.close(); await journey?.close(); } };
   journey?.start();
   modules.studio = { router: createStudioRouter({
@@ -99,7 +161,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   }) };
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
   gifts.router.on('GET', '/gifts/:slug/assets/:assetId', async ({ req, res, params, url }) => {
-    const gift = await gifts.service.validateSlug(params.slug);
+    const gift = await gifts.service.validatePublicSlug(params.slug, url.searchParams.get('invite'));
     requireGiftPermission(gift, url.searchParams.get('invite'));
     receiptFor(gift, url.searchParams.get('r'));
     requireGiftGrant(gift, readGiftGrant(req), config.jwtSecret);
@@ -154,7 +216,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     server,
     modules,
     listen(port = 4100, host = '127.0.0.1') {
-      server.listen(port, host, () => console.log(`[Momevia] ${tlsOptions ? 'https' : 'http'}://${host}:${port} — một backend process`));
+      server.listen(port, host, () => console.log(`[Momevia] ${tlsOptions ? 'https' : 'http'}://${host}:${port} - một backend process`));
       return server;
     },
     close,

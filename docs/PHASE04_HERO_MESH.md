@@ -1,4 +1,4 @@
-# Phase 4.4B — Nền mesh của Hero
+# Phase 4.4B - Nền mesh của Hero
 
 - Lớp `::before` thuộc `.mkt-stage__atmosphere`, nằm trong vùng trang trí `aria-hidden`, có `overflow: hidden` từ component cũ.
 - Ba gradient dùng token thương hiệu, không đổi nền chữ, mặt thiệp hay kích thước layout.

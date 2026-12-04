@@ -1,4 +1,4 @@
-# Giải conflict PR #34 — 29/11/2026
+# Giải conflict PR #34 - 29/11/2026
 
 Hợp `main` tại `03ee86e` vào head PR `dcd564e` trong worktree cô lập. Đây là cập nhật nhánh PR, không merge PR vào main hoặc triển khai. Không đổi giá/ID/quyền, không ghi dữ liệu đang phục vụ; video và bằng chứng QA chỉ local.
 

@@ -1,4 +1,4 @@
-# Auth V5.1B — Quality Gate
+# Auth V5.1B - Quality Gate
 
 Baseline: `Momevia_Current_Full.tar.gz` + V51A.patch. No new migration or dependency.
 

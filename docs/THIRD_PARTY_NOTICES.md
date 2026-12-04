@@ -1,10 +1,10 @@
 # Thành phần mã nguồn mở và tài nguyên bên ngoài
 
-1. **Lucide Icons** — bộ icon SVG mã nguồn mở, ISC License (một số hình kế thừa Feather theo MIT). Website: https://lucide.dev/ . License: https://lucide.dev/license . File sử dụng các SVG path: `web/js/icons.js`, có chú thích nguồn ngay đầu file. Dự án không phân phối font icon bên ngoài.
-2. **Node.js** — runtime JavaScript (MIT và nhiều giấy phép thành phần), người dùng tự tải tại https://nodejs.org/ . Không đóng gói Node trong ZIP.
-3. **Google OAuth 2.0** — API đăng nhập bên ngoài, phụ thuộc điều khoản của Google; https://developers.google.com/identity/protocols/oauth2/web-server . Không phải thư viện mã nguồn mở đóng gói.
-4. **Zalo Social API v4** — API đăng nhập ngoài, phụ thuộc điều khoản của Zalo; https://docs.zaloplatforms.com/docs/Social/social-api/tham-khao/user-access-token-v4 . Không phải thư viện mã nguồn mở đóng gói.
-5. **qrcode-generator 2.0.4** — tạo QR cục bộ, MIT, Copyright (c) 2009 Kazuhiko Arase; https://github.com/kazuhikoarase/qrcode-generator . Build sao chép module từ package đã khóa phiên bản vào `web/js/vendor/qrcode.js`, giữ nguyên phần ghi nhận bản quyền. Không sử dụng QR Server API nữa.
+1. **Lucide Icons** - bộ icon SVG mã nguồn mở, ISC License (một số hình kế thừa Feather theo MIT). Website: https://lucide.dev/ . License: https://lucide.dev/license . File sử dụng các SVG path: `web/js/icons.js`, có chú thích nguồn ngay đầu file. Dự án không phân phối font icon bên ngoài.
+2. **Node.js** - runtime JavaScript (MIT và nhiều giấy phép thành phần), người dùng tự tải tại https://nodejs.org/ . Không đóng gói Node trong ZIP.
+3. **Google OAuth 2.0** - API đăng nhập bên ngoài, phụ thuộc điều khoản của Google; https://developers.google.com/identity/protocols/oauth2/web-server . Không phải thư viện mã nguồn mở đóng gói.
+4. **Zalo Social API v4** - API đăng nhập ngoài, phụ thuộc điều khoản của Zalo; https://docs.zaloplatforms.com/docs/Social/social-api/tham-khao/user-access-token-v4 . Không phải thư viện mã nguồn mở đóng gói.
+5. **qrcode-generator 2.0.4** - tạo QR cục bộ, MIT, Copyright (c) 2009 Kazuhiko Arase; https://github.com/kazuhikoarase/qrcode-generator . Build sao chép module từ package đã khóa phiên bản vào `web/js/vendor/qrcode.js`, giữ nguyên phần ghi nhận bản quyền. Không sử dụng QR Server API nữa.
 
 Hai biểu tượng `KeyboardArrowLeft` và `KeyboardArrowRight` trong [Material UI](https://mui.com/material-ui/material-icons/) dùng SVG gốc từ [Google Material Icons](https://github.com/google/material-design-icons), Apache 2.0. Hai path được nhúng trong `web/js/ui/icons.js` với màu theo nút, và giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
 
@@ -12,9 +12,9 @@ Hai biểu tượng `KeyboardArrowLeft` và `KeyboardArrowRight` trong [Material
 
 UI, nền artwork, CSS animation và source code còn lại được tạo riêng cho MVP. Không sử dụng ảnh stock hoặc emoji trong giao diện.
 
-6. **Google Fonts** — Bricolage Grotesque, Be Vietnam Pro, Fraunces (UI); Plus Jakarta Sans, Inter, Lora (Canvas/fallback) và IBM Plex Sans (tài nguyên cũ). Font UI mới được tải từ Google Fonts và phân phối nội bộ dưới dạng WOFF2 theo SIL Open Font License 1.1. Nguồn, checksum và giấy phép của ba font mới nằm trong `web/assets/fonts/app/manifest.json` và các file `*-OFL.txt` tương ứng. Xem `docs/PHASE04_TYPOGRAPHY.md`. Giữ nguyên byte giấy phép tải về, không tự xóa khoảng trắng cuối dòng. Cần tiếp tục đối chiếu giấy phép các font cũ trước phát hành.
-7. **Logo đăng nhập Google** — SVG nhận diện chữ G nhiều màu do Google cung cấp, tham khảo https://developers.google.com/identity/branding-guidelines và tài nguyên dùng trong FirebaseUI tại https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg . Đây là nhãn hiệu, không phải icon MIT; dùng để thể hiện đúng nhà cung cấp đăng nhập.
-8. **Logo đăng nhập Zalo** — icon Zalo do VNG cung cấp, được Wikimedia Commons ghi nguồn từ https://zalo.me/ và hiển thị tại https://upload.wikimedia.org/wikipedia/commons/9/91/Icon_of_Zalo.svg . Xem mô tả và tình trạng nhãn hiệu: https://commons.wikimedia.org/wiki/File:Icon_of_Zalo.svg . Không ám chỉ Momevia liên kết thương mại với Zalo. Yêu cầu tuân thủ quy định nhãn hiệu khi triển khai.
+6. **Google Fonts** - Bricolage Grotesque, Be Vietnam Pro, Fraunces (UI); Plus Jakarta Sans, Inter, Lora (Canvas/fallback) và IBM Plex Sans (tài nguyên cũ). Font UI mới được tải từ Google Fonts và phân phối nội bộ dưới dạng WOFF2 theo SIL Open Font License 1.1. Nguồn, checksum và giấy phép của ba font mới nằm trong `web/assets/fonts/app/manifest.json` và các file `*-OFL.txt` tương ứng. Xem `docs/PHASE04_TYPOGRAPHY.md`. Giữ nguyên byte giấy phép tải về, không tự xóa khoảng trắng cuối dòng. Cần tiếp tục đối chiếu giấy phép các font cũ trước phát hành.
+7. **Logo đăng nhập Google** - SVG nhận diện chữ G nhiều màu do Google cung cấp, tham khảo https://developers.google.com/identity/branding-guidelines và tài nguyên dùng trong FirebaseUI tại https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg . Đây là nhãn hiệu, không phải icon MIT; dùng để thể hiện đúng nhà cung cấp đăng nhập.
+8. **Logo đăng nhập Zalo** - icon Zalo do VNG cung cấp, được Wikimedia Commons ghi nguồn từ https://zalo.me/ và hiển thị tại https://upload.wikimedia.org/wikipedia/commons/9/91/Icon_of_Zalo.svg . Xem mô tả và tình trạng nhãn hiệu: https://commons.wikimedia.org/wiki/File:Icon_of_Zalo.svg . Không ám chỉ Momevia liên kết thương mại với Zalo. Yêu cầu tuân thủ quy định nhãn hiệu khi triển khai.
 
 **Lưu ý tải tài nguyên:** Font UI được phục vụ nội bộ; chỉ bước cài font của developer cần truy cập nguồn tải. Việc OAuth vẫn cần kết nối nhà cung cấp. Kiểm tra riêng các tài nguyên bên ngoài và fallback trước khi nghiệm thu offline.
 
@@ -26,11 +26,11 @@ Logo 3D của Momevia là hình tạo mới bằng AI theo yêu cầu người d
 
 ## Dependency xử lý và kiểm thử
 
-- **sharp 0.35.5** — Apache-2.0, https://sharp.pixelplumbing.com/ ; giải mã, giới hạn pixel và encode lại ảnh để bỏ metadata. Binary đi kèm có libvips và giấy phép thành phần riêng, được cài qua npm thay vì chép vào gói nguồn.
-- **js-yaml 5.5.0** — MIT, https://github.com/nodeca/js-yaml ; chỉ dùng để kiểm tra YAML trong môi trường phát triển/CI.
-- **jsQR 1.4.0** — Apache-2.0, https://github.com/cozmo/jsQR ; chỉ dùng trong kiểm thử để giải mã QR và đối chiếu link gốc.
-- **ESLint 10.15.0** và **globals 17.14.0** — MIT, https://eslint.org/ và https://github.com/sindresorhus/globals ; chỉ dùng trong quality check để kiểm tra định danh/import và môi trường Node/browser.
-- **Playwright 1.65.1** — Apache-2.0, https://playwright.dev/ ; chỉ dùng trong browser regression trên fixture. Browser binary được cài riêng hoặc dùng Edge có sẵn, không đóng gói trong gói nguồn.
+- **sharp 0.35.5** - Apache-2.0, https://sharp.pixelplumbing.com/ ; giải mã, giới hạn pixel và encode lại ảnh để bỏ metadata. Binary đi kèm có libvips và giấy phép thành phần riêng, được cài qua npm thay vì chép vào gói nguồn.
+- **js-yaml 5.5.0** - MIT, https://github.com/nodeca/js-yaml ; chỉ dùng để kiểm tra YAML trong môi trường phát triển/CI.
+- **jsQR 1.4.0** - Apache-2.0, https://github.com/cozmo/jsQR ; chỉ dùng trong kiểm thử để giải mã QR và đối chiếu link gốc.
+- **ESLint 10.15.0** và **globals 17.14.0** - MIT, https://eslint.org/ và https://github.com/sindresorhus/globals ; chỉ dùng trong quality check để kiểm tra định danh/import và môi trường Node/browser.
+- **Playwright 1.65.1** - Apache-2.0, https://playwright.dev/ ; chỉ dùng trong browser regression trên fixture. Browser binary được cài riêng hoặc dùng Edge có sẵn, không đóng gói trong gói nguồn.
 
 ## Nhạc nền tự tổng hợp theo dịp (Music Occasion V4)
 

@@ -14,7 +14,7 @@ import { hashGiftPassword } from '../gifts/password.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { CARD_CHOICES, CARD_TEMPLATE_IDS, createCardDesign } from '../../../web/js/shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_TEMPLATE_IDS, catalogTemplateRef, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
 
 import { hash } from './document-hash.mjs';
 import { designView, designSummary } from './design-views.mjs';
@@ -69,7 +69,7 @@ export class DesignsService {
     // Card Studio là trình thiết kế duy nhất cho bản nháp mới; bộ thiết kế phải có trong thư viện của Studio.
     if (input.editor !== undefined && (input.editor !== 'card' || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
       throw canvasError(422, 'INVALID_EDITOR', 'Trình thiết kế phong thư chỉ áp dụng cho thiệp tự tạo.');
-    if ((input.cardTemplate !== undefined && (input.editor !== 'card' || !CARD_TEMPLATE_IDS.includes(input.cardTemplate))) ||
+    if ((input.cardTemplate !== undefined && (input.editor !== 'card' || (typeof input.cardTemplate !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input.cardTemplate)))) ||
         (input.fromDesignSet !== undefined && typeof input.fromDesignSet !== 'boolean') ||
         (input.fromDesignSet && input.cardTemplate === undefined))
       throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Bộ thiết kế không hợp lệ.');
@@ -82,7 +82,15 @@ export class DesignsService {
     const resolved = await sourceFor();
     const localize = (key, params) => serverText(locale ?? 'vi', key, params);
     const document = validateDocument(resolved.document || createDocument({ presetId: input.presetId || 'blank', localize }));
-    if (input.editor === 'card') document.cardStudio = createCardDesign({ templateId: input.cardTemplate, mode: input.cardMode, copy: key => localize(key) });
+    const selected = input.cardTemplate && this.studioCatalog
+      ? await this.studioCatalog.getPublished('set', input.cardTemplate) : null;
+    if (input.cardTemplate && !selected && (this.studioCatalog || !CARD_TEMPLATE_IDS.includes(input.cardTemplate)))
+      throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Bộ thiết kế không hợp lệ hoặc không còn được chọn.');
+    if (input.editor === 'card') {
+      const options = { mode: input.cardMode, copy: key => localize(key) };
+      document.cardStudio = selected ? createCatalogCard(selected, options)
+        : createCardDesign({ ...options, templateId: input.cardTemplate });
+    }
     document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
     const provenance = input.fromDesignSet ? { ...resolved.provenance, selectedCardTemplate: input.cardTemplate } : resolved.provenance;
@@ -105,6 +113,10 @@ export class DesignsService {
   enforcePolicy(current, document) {
     if (['envelopeStudio', 'cardStudio'].some(key => Object.hasOwn(current.document ?? {}, key) !== Object.hasOwn(document, key)))
       throw canvasError(422, 'INVALID_EDITOR', 'Không thể thay đổi loại trình thiết kế của bản nháp.');
+    const before = current.document?.cardStudio?.templateId;
+    const after = document.cardStudio?.templateId;
+    if (before !== after && (catalogTemplateRef(before) || catalogTemplateRef(after)))
+      throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Không thể đổi phiên bản của bộ thiết kế trên bản nháp.');
     return enforceEditPolicy(current, document);
   }
   async assetsFor(ownerId, document) {
@@ -137,7 +149,14 @@ export class DesignsService {
     const nextMusic = document.cardStudio?.music?.assetId;
     if (nextMusic && nextMusic !== design.document.cardStudio?.music?.assetId) this.requireSoundCreate();
     await this.assetsFor(user.sub, document);
-    const result = await this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, current => this.enforcePolicy(current, document));
+    const result = await this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, (current, connection) => {
+      this.enforcePolicy(current, document);
+      if (this.studioCatalog) {
+        const previous = current.document.cardStudio;
+        return this.studioCatalog.requireSelectableStickers(previous, document.cardStudio, connection)
+          .then(() => this.studioCatalog.requireSelectableResources(previous, document.cardStudio, connection));
+      }
+    });
     if (!result.replayed) this.analytics?.record('draft_saved', id, sourceCard(design));
     return result;
   }

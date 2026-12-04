@@ -1,4 +1,4 @@
-# Auth V5.1A — Nghiệm thu tích hợp và bảo mật
+# Auth V5.1A - Nghiệm thu tích hợp và bảo mật
 
 Baseline: gói `Momevia_Current_Full.tar.gz`, CHANGELOG ở V4D.3B, có migration 020 và các module Auth/Privacy trước đó.
 

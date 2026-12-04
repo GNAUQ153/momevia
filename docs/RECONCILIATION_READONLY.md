@@ -1,4 +1,4 @@
-# Momevia — Kiểm soát đối soát tài chính (read-only)
+# Momevia - Kiểm soát đối soát tài chính (read-only)
 
 ## Nghiệp vụ
 
@@ -8,7 +8,7 @@
 
 ## API và phân quyền
 
-- `GET /api/checkout/payments/admin/finance/exceptions?limit=50` — bắt buộc Admin; `limit` 1–100; MySQL.
+- `GET /api/checkout/payments/admin/finance/exceptions?limit=50` - bắt buộc Admin; `limit` 1–100; MySQL.
 - API trả `orderId`, `provider`, `sandbox`, `amountVnd`, `createdAt`, `issues[]`. Không trả người mua, email, provider reference, khóa hoặc thông tin nhạy cảm.
 - Đối soát chỉ quét đơn `status='paid'` thuộc `momo` hoặc `payos`; không xem giao dịch demo là doanh thu thật.
 - Nếu DB/endpoint không khả dụng, UI hiện 'không thể tải', không hiện sai là 0 bất thường.

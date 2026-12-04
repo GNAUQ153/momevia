@@ -1,4 +1,4 @@
-# Phase 6.1b — Editor History & Recovery Guards
+# Phase 6.1b - Editor History & Recovery Guards
 
 ## Phạm vi
 

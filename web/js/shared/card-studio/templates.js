@@ -182,3 +182,39 @@ export function applyCardTemplate(design, templateId, options = {}) {
   if (design.details) next.details = structuredClone(design.details);
   return next;
 }
+
+const catalogTemplatePattern = /^catalog-set:([a-z0-9][a-z0-9_-]{0,79}):([1-9][0-9]{0,9})$/;
+
+export function catalogTemplateRef(value) {
+  const match = typeof value === 'string' && catalogTemplatePattern.exec(value);
+  return match && Number(match[2]) <= 0xFFFFFFFF ? { id: match[1], revision: Number(match[2]) } : null;
+}
+
+export function createCatalogCard(entry, { mode, copy = () => '', newId = () => elementId() } = {}) {
+  const templateId = 'catalog-set:' + entry.id + ':' + entry.revision;
+  const cardMode = mode ?? entry.mode;
+  if (entry.definition.type === 'builtin') {
+    const originalId = entry.definition.templateId;
+    const builtin = createCardDesign({ templateId: originalId, mode: cardMode, copy, newId });
+    if (entry.id !== originalId) builtin.templateId = templateId;
+    return builtin;
+  }
+  const layout = structuredClone(entry.definition.document);
+  layout.mode = cardMode;
+  layout.templateId = templateId;
+  const localize = elements => elements.forEach(element => {
+    element.id = newId();
+    if (element.type === 'text' && (!element.props.binding || element.props.binding === 'none'))
+      element.props.text = copy('cardStudio.sample.message');
+  });
+  localize(layout.envelope.stickers);
+  localize(layout.card.elements);
+  for (const page of layout.pages ?? []) {
+    if (page.id === 'main') continue;
+    page.id = newId();
+    localize(page.card.elements);
+  }
+  if (cardMode === 'invitation') layout.details = createDetails(newId, layout.details?.blocks.map(block => block.type));
+  else delete layout.details;
+  return layout;
+}

@@ -1,4 +1,4 @@
-# Phase 3.6D — Vòng đời tải ảnh Frontend
+# Phase 3.6D - Vòng đời tải ảnh Frontend
 
 ## Phạm vi
 

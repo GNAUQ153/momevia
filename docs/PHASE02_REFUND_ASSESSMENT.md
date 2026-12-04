@@ -1,4 +1,4 @@
-# Phase 2.7A — Rà soát yêu cầu hoàn tiền
+# Phase 2.7A - Rà soát yêu cầu hoàn tiền
 
 ## Phạm vi
 

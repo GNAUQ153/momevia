@@ -1,4 +1,4 @@
-# Signature S5B — hiệu ứng mở thiệp
+# Signature S5B - hiệu ứng mở thiệp
 
 S5B nối sáu hiệu ứng vào Recipient Player hiện có. Người nhận kích hoạt bằng nút chạm, click hoặc Enter/Space. Không sử dụng camera, microphone, script từ HTML gốc, font mới hoặc tài nguyên bên ngoài. Đây là mô phỏng mở thiệp bằng một lần kích hoạt, chưa phải thao tác kéo ruy băng vật lý, điều chỉnh thanh lấy nét hoặc chụp ảnh thật.
 

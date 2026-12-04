@@ -1,4 +1,4 @@
-# Auth V4D.2B — Đổi mật khẩu khi đã đăng nhập
+# Auth V4D.2B - Đổi mật khẩu khi đã đăng nhập
 
 - POST `/api/auth/password/change`: session hợp lệ, `currentPassword`, `password`, `confirmPassword`, `confirmLogout: true`; không nhận userId.
 - Chỉ tài khoản email có credential local. Kiểm tra mật khẩu hiện tại bằng scrypt, kiểm tra quy tắc mật khẩu mới, xác nhận khác mật khẩu cũ.

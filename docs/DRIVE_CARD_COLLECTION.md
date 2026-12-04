@@ -1,4 +1,4 @@
-# Sáu mẫu Drive — local QA
+# Sáu mẫu Drive - local QA
 
 Player đã có [cơ chế vừa trang dùng chung](SHARED_CARD_PAGE_FIT.md), áp dụng cả các mẫu cũ và Canvas tự tạo. Sáu mẫu mới khởi tạo dùng phối đậm–sáng và sticker native sống động hơn; nháp/snapshot đã có giữ màu và dữ liệu người gửi.
 

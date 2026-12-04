@@ -1,4 +1,4 @@
-# Music Library 3.0 — Giai điệu theo cảm xúc
+# Music Library 3.0 - Giai điệu theo cảm xúc
 
 Ngày 22/11/2026. Baseline: `Momevia_Main_Latest_20261122.zip` và các bản cập nhật nhạc đã qua CI trên `main` (đến Music Playback Resilience).
 

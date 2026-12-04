@@ -1,4 +1,4 @@
-# Phase 4.3D — Typography Scale
+# Phase 4.3D - Typography Scale
 
 Thang chữ dùng chung cho trang chủ, danh mục, bảng giá và hộp thoại tạo thiệp ở trang chủ. Cỡ chữ gốc 16px là giả định để minh họa các khoảng dưới đây; không ép `html` về 16px.
 

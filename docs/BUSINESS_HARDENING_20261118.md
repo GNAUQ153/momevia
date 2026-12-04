@@ -1,4 +1,4 @@
-# Momevia Business Hardening — 2026-11-18
+# Momevia Business Hardening - 2026-11-18
 
 Bản vá trên **Momevia_Main_Latest_20261118.zip**, không phải toàn bộ nhánh GitHub `main` sau thời điểm ZIP được tạo. Chỉ cập nhật code nghiệp vụ/UI và bài kiểm thử; không có migration MySQL.
 
@@ -11,9 +11,9 @@ Bản vá trên **Momevia_Main_Latest_20261118.zip**, không phải toàn bộ n
 5. **Creator rút mẫu:** `reusable` từ chối tạo lượt tặng/nháp mới từ template đã `withdrawn` hoặc không còn `published`, kể cả phiên bản cũ đã được duyệt. Snapshot quà đã gửi không bị xóa.
 6. **Admin Support:** nhận xử lý và đóng ticket thường **và** báo cáo vi phạm; vẫn yêu cầu Admin, bảo vệ người nhận xử lý và điều kiện trạng thái, dùng optimistic conditional update trong MySQL. UI Admin hiển thị trạng thái và nút xử lý cho ticket thường.
 
-## Chưa thực hiện — chặn go-live cho Marketplace thu tiền thật
+## Chưa thực hiện - chặn go-live cho Marketplace thu tiền thật
 
-- **Vòng đời đơn hàng đầy đủ:** `pending → failed/cancelled/expired → retry` chỉ được giải phóng khóa sau khi đối chiếu trạng thái cuối với **provider**, kể cả late webhook, partial/duplicate paid events, và hoàn tiền. Không an toàn nếu tự gỡ khóa `payment_checkout_keys` khi hết thời gian — người mua vẫn có thể chuyển khoản trên QR cũ.
+- **Vòng đời đơn hàng đầy đủ:** `pending → failed/cancelled/expired → retry` chỉ được giải phóng khóa sau khi đối chiếu trạng thái cuối với **provider**, kể cả late webhook, partial/duplicate paid events, và hoàn tiền. Không an toàn nếu tự gỡ khóa `payment_checkout_keys` khi hết thời gian - người mua vẫn có thể chuyển khoản trên QR cũ.
 - **Đối soát/hoàn tiền:** chưa có background worker quản lý đơn treo, reconciliation, dispute, partial refund, cảnh báo giao dịch trả muộn và cân bằng sổ cái.
 - **Creator Marketplace:** chưa có định giá qua Canvas Creator, quy tắc chiết khấu theo chủ mẫu, điều chỉnh phí khi refund, doanh thu có thể rút và payout. Hiện công thức 20% không được dùng làm chính sách tài chính chính thức.
 - **Admin operations:** ticket đã có vòng đời cơ bản, nhưng còn thiếu escalation, phân loại ưu tiên, SLA, lịch sử thao tác, gửi email kết quả và trang quản lý đối soát/hoàn tiền.

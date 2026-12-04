@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const fontDir = 'web/assets/fonts/app';
 const cssPath = 'web/css/app-fonts.css';
-const marker = '/* Phase 4.1 — font nhận diện Momevia (tự sinh). */';
+const marker = '/* Phase 4.1 - font nhận diện Momevia (tự sinh). */';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const subsets = ['latin-ext', 'latin', 'vietnamese'];
 const specs = [
@@ -70,7 +70,7 @@ function generatedCss(fonts) {
 }
 async function download(url) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' } });
-  if (!response.ok) throw new Error(`Tải font thất bại: HTTP ${response.status} — ${url}`);
+  if (!response.ok) throw new Error(`Tải font thất bại: HTTP ${response.status} - ${url}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length || bytes.length > 2 * 1024 * 1024) throw new Error('Dung lượng tài nguyên font không hợp lệ');
   return bytes;

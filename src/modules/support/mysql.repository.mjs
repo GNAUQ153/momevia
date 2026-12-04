@@ -1,8 +1,28 @@
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
-import { mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
+import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
+import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
+import { localizedError } from '../../shared/http.mjs';
+import { withdrawalTopic } from '../../../web/js/shared/privacy-requests.js';
+
+const workColumns = `id, code, report_kind AS reportKind, name, topic, status, created_at AS createdAt,
+  assigned_to AS assignedTo, workflow_version AS workflowRevision, workflow_updated_at AS updatedAt`;
+const detailColumns = `${workColumns}, COALESCE(user_id, legacy_user_id) AS userId, email, message,
+  report_target AS reportTarget, resolution`;
+const asWorkItem = row => ({ ...row, workflowRevision: Number(row.workflowRevision),
+  createdAt: mysqlTimestampToIso(row.createdAt), updatedAt: row.updatedAt ? mysqlTimestampToIso(row.updatedAt) : null });
+const asEvent = row => typeof row.event === 'string' ? JSON.parse(row.event) : row.event;
 
 export class MySqlSupportRepository {
   constructor(client = new MySqlClient()) { this.client = client; }
+
+  async overview() {
+    const [[row]] = await this.client.execute(`SELECT COUNT(*) AS total,
+      COUNT(CASE WHEN status='new' AND BINARY topic=? THEN 1 END) AS privacy,
+      COUNT(CASE WHEN status='new' AND BINARY topic<>? AND report_kind IS NOT NULL THEN 1 END) AS reports,
+      COUNT(CASE WHEN status='new' AND BINARY topic<>? AND report_kind IS NULL THEN 1 END) AS support
+      FROM support_requests`, [withdrawalTopic, withdrawalTopic, withdrawalTopic]);
+    return { total: Number(row.total), queues: { support: Number(row.support), privacy: Number(row.privacy), reports: Number(row.reports) } };
+  }
 
   async all() {
     const [rows] = await this.client.execute(`
@@ -13,6 +33,83 @@ export class MySqlSupportRepository {
       ORDER BY created_at DESC
     `);
     return rows.map(row => ({ ...row, createdAt: mysqlTimestampToIso(row.createdAt) }));
+  }
+
+  async workflowAvailable() {
+    if (!this.hasWorkflow) {
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['028_support_workflow']);
+      this.hasWorkflow = rows.length > 0;
+    }
+    return this.hasWorkflow;
+  }
+
+  async workItems(query) {
+    const { category, status, assignment, assignedTo, from, to } = query;
+    const categoryClause = {
+      support: 'BINARY topic<>? AND report_kind IS NULL',
+      privacy: 'BINARY topic=?',
+      reports: 'BINARY topic<>? AND report_kind IS NOT NULL',
+    }[category];
+    const conditions = [categoryClause];
+    const values = [withdrawalTopic];
+    if (status) {
+      conditions.push('status=?');
+      values.push(status);
+    }
+    if (assignment === 'unassigned') conditions.push("(assigned_to IS NULL OR assigned_to='')");
+    if (assignment === 'me') {
+      conditions.push('assigned_to=?');
+      values.push(assignedTo);
+    }
+    if (from) {
+      conditions.push('created_at>=?');
+      values.push(mysqlDate(from));
+    }
+    if (to) {
+      conditions.push('created_at<=?');
+      values.push(mysqlDate(to));
+    }
+    const search = studioSearchSql(query.terms, "CONCAT_WS(' ', code, name, email, topic)");
+    const result = await sqlStudioPage(this.client, {
+      page: query.page, select: workColumns,
+      scope: 'FROM support_requests WHERE ' + conditions.join(' AND ') + search.clause,
+      values: [...values, ...search.values],
+      order: 'created_at DESC, id DESC',
+    });
+    return { items: result.items.map(asWorkItem), pagination: result.pagination };
+  }
+
+  async workItem(id) {
+    const [[row]] = await this.client.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=?`, [id]);
+    return row ? asWorkItem(row) : null;
+  }
+
+  async workHistory(id, revision) {
+    const [rows] = await this.client.execute('SELECT event FROM support_workflow_events WHERE ticket_id=? AND workflow_version<=? ORDER BY workflow_version DESC LIMIT 100', [id, revision]);
+    return rows.map(asEvent);
+  }
+
+  async transitionWorkflow(id, apply, { record, validateAssignee } = {}) {
+    return this.client.withTransaction(async tx => {
+      const [[row]] = await tx.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=? FOR UPDATE`, [id]);
+      if (!row) return null;
+      const ticket = asWorkItem(row);
+      const { patch, event, historyEvent } = apply(ticket);
+      if (validateAssignee && !await validateAssignee(tx)) throw localizedError(422, 'errors.validation');
+      await tx.execute(`UPDATE support_requests
+        SET status=?, assigned_to=?, resolution=?, workflow_version=?, workflow_updated_at=?
+        WHERE id=?`, [patch.status, patch.assignedTo, patch.resolution, patch.workflowRevision, mysqlDate(patch.updatedAt), id]);
+      await tx.execute('INSERT INTO support_workflow_events (id,ticket_id,workflow_version,created_at,event) VALUES (?,?,?,?,?)',
+        [historyEvent.id, id, patch.workflowRevision, mysqlDate(patch.updatedAt), JSON.stringify(historyEvent)]);
+      if (record) await record(event, tx);
+      return { ...ticket, ...patch };
+    });
+  }
+
+  async auditEvents() {
+    if (!await this.workflowAvailable()) return [];
+    const [rows] = await this.client.execute('SELECT event FROM support_workflow_events');
+    return rows.map(asEvent);
   }
 
   async findPrivacyRequests(userId, topic, limit) {

@@ -1,4 +1,4 @@
-# Momevia — Interactive Digital Gift Platform
+# Momevia - Interactive Digital Gift Platform
 
 **Momevia** là nền tảng web tạo và gửi quà tặng số tương tác. Người gửi (Sender) có thể chọn mẫu, tùy biến nội dung, phát hành và chia sẻ bằng liên kết/QR; người nhận xem và hồi đáp mà không cần tài khoản. Nhà sáng tạo (Creator) có thể thiết kế mẫu, gửi kiểm duyệt và quản lý phiên bản; Admin quản trị người dùng, nội dung và hỗ trợ.
 
@@ -119,6 +119,6 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 - [Lịch sử chức năng và sửa lỗi](CHANGELOG.md)
 - [GitHub Actions](https://github.com/GNAUQ153/momevia/actions)
 
-## Phase 1 — Security & Production Stability
+## Phase 1 - Security & Production Stability
 
 Xem [hướng dẫn nâng cấp và kiểm tra production](docs/PHASE01_SECURITY.md). Chạy `npm run check:production` trước khi bật `PRODUCTION_STRICT=true`; không đổi kho dữ liệu chỉ để vượt kiểm tra.

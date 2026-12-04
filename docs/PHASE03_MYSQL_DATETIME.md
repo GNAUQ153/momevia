@@ -1,4 +1,4 @@
-# Phase 3.7B — Chuẩn hóa chuyển đổi thời gian MySQL
+# Phase 3.7B - Chuẩn hóa chuyển đổi thời gian MySQL
 
 Baseline: ZIP `Momevia_Main_Latest_20261126(1).zip`, README ghi nhận PR #30 (`197a5f3`). ZIP không chứa lịch sử Git.
 

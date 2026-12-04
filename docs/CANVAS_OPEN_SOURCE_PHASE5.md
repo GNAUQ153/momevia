@@ -1,4 +1,4 @@
-# Momevia — Canvas Editor nâng cao (Phase 5, beta)
+# Momevia - Canvas Editor nâng cao (Phase 5, beta)
 
 > **Lưu ý (01/12/2026):** tài liệu này ghi lại quyết định cũ. Fabric.js đã được thay bằng Konva (MIT) và gỡ khỏi dự án. Xem [ENGINE_ARCHITECTURE.md](ENGINE_ARCHITECTURE.md). Nguyên tắc không lưu JSON riêng của thư viện vẽ và mọi thay đổi đi qua `validateDocument()` vẫn giữ nguyên.
 

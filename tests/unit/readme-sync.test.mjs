@@ -28,7 +28,7 @@ test('README sync refuses missing or duplicate markers', () => {
 });
 
 test('README snapshot reflects changelog but never invents missing features', () => {
-  const updates = changelogHighlights('# Changelog\n## Unreleased — sprint\n- Payment reconciliation\n- Creator moderation\n## 1.1.0\n- Old feature');
+  const updates = changelogHighlights('# Changelog\n## Unreleased - sprint\n- Payment reconciliation\n- Creator moderation\n## 1.1.0\n- Old feature');
   assert.deepEqual(updates, ['Payment reconciliation', 'Creator moderation']);
   assert.deepEqual(changelogHighlights('## 1.1.0\n- Older feature'), []);
 });

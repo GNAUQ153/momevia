@@ -1,0 +1,333 @@
+import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
+import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
+import { dataPath } from '../../shared/paths.mjs';
+import { pageStudioItems } from '../../shared/studio-page.mjs';
+import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
+import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
+import { createStudioCatalogMedia } from './media.mjs';
+import { setLayoutFromDraft } from './set-layout.mjs';
+import { JsonStudioCatalog, MySqlStudioCatalog, studioCatalogMigration } from './repositories.mjs';
+import { CATALOG_KINDS, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
+
+const actions = Object.freeze({ publish: 'published', hide: 'hidden', restore: 'restored' });
+const groupNames = { set: 'sets', sticker: 'stickers', topic: 'topics', resource: 'resources' };
+const statusOf = item => item.publishedRevision == null ? 'draft' : item.visible ? 'published' : 'hidden';
+const adminContent = (kind, content) => content && catalogKindHasPrice(kind)
+  ? { ...content, priceVnd: content.priceVnd ?? null } : content;
+const adminView = item => ({ ...item, status: statusOf(item),
+  draft: adminContent(item.kind, item.draft), published: adminContent(item.kind, item.published) });
+function pricingStatus(item) {
+  if (!catalogKindHasPrice(item.kind)) return null;
+  const price = item.draft.priceVnd;
+  if (price == null) return 'unset';
+  return price === 0 ? 'free' : 'priced';
+}
+
+const legacyStickerIds = new Set(STICKER_IDS);
+const compare = (a, b) => a.order - b.order || a.id.localeCompare(b.id);
+const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
+const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
+
+function publicView(item, revision = item.publishedRevision, content = item.published) {
+  const { rights: _rights, priceVnd: _priceVnd, cover, audioSample, definition, ...safe } = content;
+  const { id, kind } = item;
+  const art = kind === 'sticker' && definition?.type === 'image' ? {
+    type: 'image', animated: definition.motion !== 'none',
+    ref: studioStickerRef(id, revision, definition), thumbnail: studioStickerMedia(id, revision),
+  } : definition;
+  if (audioSample) safe.audioSample = { durationMs: audioSample.durationMs,
+    src: '/api/designs/studio-catalog/resource-audio/' + encodeURIComponent(id) + '/' + revision };
+  return { ...safe, definition: art, id, kind, revision, cover: cover ? {
+    src: '/api/designs/studio-catalog/' + (kind === 'resource' ? 'resource-previews/' : 'set-covers/') + encodeURIComponent(item.id) + '/' + revision,
+    width: cover.width, height: cover.height,
+  } : null };
+}
+
+function auditState(item) {
+  if (!item) return null;
+  const state = { status: statusOf(item), revision: item.revision, publishedRevision: item.publishedRevision };
+  if (catalogKindHasPrice(item.kind)) {
+    state.priceVnd = item.draft.priceVnd ?? null;
+    state.publishedPriceVnd = item.published?.priceVnd ?? null;
+  }
+  return state;
+}
+
+export function createStudioCatalog({
+  mode = 'json', mysqlClient, adminAudit = createAdminAudit({ mode, mysqlClient }),
+  filepath = dataPath('designs', 'studio-catalog.json'), mediaRoot = dataPath('designs', 'studio-catalog-media'), now = Date.now,
+} = {}) {
+  if (!['json', 'mysql'].includes(mode) || (mode === 'mysql' && !mysqlClient))
+    throw new TypeError('Invalid Studio catalog storage');
+  const media = createStudioCatalogMedia(mediaRoot);
+  const defaults = studioCatalogDefaults();
+  const baseline = new Map(defaults.map(item => [catalogKey(item.kind, item.id), item]));
+  const repository = mode === 'mysql' ? new MySqlStudioCatalog(mysqlClient) : new JsonStudioCatalog(filepath);
+  let available = mode === 'json';
+  if (mode === 'json') adminAudit.addSource(() => repository.auditEvents());
+  const storage = () => ({ mode, available, migrationRequired: available ? null : studioCatalogMigration });
+  async function ready(connection) {
+    if (!available) available = await repository.ready(connection);
+    return storage();
+  }
+
+  async function get(kind, id, connection) {
+    const seed = baseline.get(catalogKey(kind, id));
+    await ready(connection);
+    return (available ? await repository.item(kind, id, connection) : null) ?? seed ?? null;
+  }
+
+  async function all(kind) {
+    await ready();
+    const items = new Map((kind ? defaults.filter(item => item.kind === kind) : defaults)
+      .map(item => [catalogKey(item.kind, item.id), item]));
+    if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), item);
+    return [...items.values()];
+  }
+
+  async function mutate(actor, kind, id, expectedRevision, change) {
+    const key = catalogKey(kind, id);
+    if (!(await ready()).available) throw missingMigration();
+    return repository.transact(async tx => {
+      const saved = await tx.item(kind, id);
+      const seed = baseline.get(key);
+      const current = saved ?? seed;
+      if ((current?.revision ?? 0) !== expectedRevision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
+      const { patch, action, reason } = await change(current, tx);
+      const updatedAt = new Date(now()).toISOString();
+      const next = { ...current, ...patch, kind, id, revision: expectedRevision + 1, updatedAt };
+      const content = action === 'published' ? next.published : next.draft;
+      const version = { revision: next.revision, action, actorId: actor.sub, at: updatedAt, content };
+      const versions = !saved && seed ? [seedVersion(seed), version] : [version];
+      const input = { actor, action: 'catalog.' + action, targetType: 'studio_' + kind, targetId: id, reason,
+        before: auditState(current), after: auditState(next) };
+      const auditEvent = tx.connection ? null : createAdminAuditEvent(input, { now });
+      await tx.save(next, versions, auditEvent);
+      if (tx.connection) await adminAudit.record(input, { connection: tx.connection });
+      return adminView(next);
+    });
+  }
+
+  async function publishedVersion(kind, id, revision) {
+    const storageKey = catalogKey(kind, id);
+    requireCatalogRevision(revision);
+    await ready();
+    const saved = available ? await repository.version(kind, id, revision) : null;
+    if (saved) return ['published', 'seed'].includes(saved.action) ? saved.content : null;
+    return revision === 1 ? baseline.get(storageKey)?.published ?? null : null;
+  }
+
+  return {
+    ready,
+    async seed() {
+      if (!(await ready()).available) throw missingMigration();
+      return repository.transact(tx => tx.seed(defaults));
+    },
+    async publicList({ kind } = {}) {
+      catalogListOptions({ kind });
+      const groups = Object.fromEntries(Object.values(groupNames).map(name => [name, []]));
+      for (const item of await all(kind)) {
+        if (item.visible && item.publishedRevision != null) groups[groupNames[item.kind]].push(publicView(item));
+      }
+      for (const list of Object.values(groups)) list.sort(compare);
+      return groups;
+    },
+    async getPublished(kind, id) {
+      const item = await get(kind, id);
+      return item?.visible && item.publishedRevision != null ? publicView(item) : null;
+    },
+    async getPublishedVersion(kind, id, revision) {
+      const content = await publishedVersion(kind, id, revision);
+      return content ? publicView({ kind, id }, revision, content) : null;
+    },
+    async overview(actor) {
+      requireAdminPermission(actor, 'content');
+      if (!(await ready()).available) return null;
+      const result = Object.fromEntries(CATALOG_KINDS.map(kind => [kind,
+        { total: 0, draft: 0, published: 0, hidden: 0, unset: catalogKindHasPrice(kind) ? 0 : null }]));
+      for (const item of await all()) {
+        const group = result[item.kind];
+        group.total++;
+        group[statusOf(item)]++;
+        if (group.unset !== null && item.draft.priceVnd == null) group.unset++;
+      }
+      return result;
+    },
+    async adminList(actor, filters) {
+      requireAdminPermission(actor, 'content');
+      const query = catalogListOptions(filters);
+      const items = (await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
+        (!query.resourceType || item.kind === 'resource' && item.draft.resourceType === query.resourceType) &&
+        (!query.pricing || query.pricing === pricingStatus(item)))
+        .sort((a, b) => compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
+      return { ...pageStudioItems(items, query, item => [item.id, item.draft.name.vi, item.draft.name.en].join(' ')), storage: storage() };
+    },
+    async detail(actor, kind, id) {
+      requireAdminPermission(actor, 'content');
+      const item = await get(kind, id);
+      if (!item) throw notFound();
+      return { item: adminView(item), storage: storage() };
+    },
+    async history(actor, kind, id, filters) {
+      requireAdminPermission(actor, 'content');
+      const query = catalogListOptions(filters);
+      const key = catalogKey(kind, id);
+      if (!(await get(kind, id))) throw notFound();
+      const saved = available ? await repository.versions(kind, id) : [];
+      const seed = baseline.get(key);
+      const versions = !saved.length && seed ? [seedVersion(seed)] : saved;
+      const items = versions.map(entry => ({ ...entry, content: adminContent(kind, entry.content) }));
+      return pageStudioItems(items, { page: query.page, terms: [] });
+    },
+    async save(actor, kind, id, input, internal = {}) {
+      requireAdminPermission(actor, 'content');
+      const expectedRevision = requireCatalogRevision(input.expectedRevision);
+      if (kind === 'sticker' && expectedRevision === 0 && legacyStickerIds.has(id) && !baseline.has(catalogKey(kind, id)))
+        throw catalogError(409, 'STUDIO_CATALOG_ID_RETIRED');
+      return mutate(actor, kind, id, expectedRevision, current => ({
+        patch: { draft: draftContent(kind, input, current?.draft, internal),
+          visible: current?.visible ?? false, publishedRevision: current?.publishedRevision ?? null, published: current?.published ?? null },
+        action: current ? 'updated' : 'created',
+        reason: input.reason == null ? null : requireAdminAuditReason(input.reason),
+      }));
+    },
+    async importSet(actor, id, expectedRevision, source) {
+      requireAdminPermission(actor, 'content');
+      const selected = new Set((await this.publicList({ kind: 'sticker' })).stickers.map(sticker => sticker.definition?.ref ?? sticker.id));
+      const document = setLayoutFromDraft(source, selected);
+      return mutate(actor, 'set', id, requireCatalogRevision(expectedRevision), current => {
+        if (!current) throw notFound();
+        return { patch: { draft: { ...current.draft, definition: { type: 'layout', document } } },
+          action: 'updated', reason: null };
+      });
+    },
+    async duplicateSet(actor, id, input) {
+      requireAdminPermission(actor, 'content');
+      const source = await get('set', input.sourceId);
+      if (!source) throw notFound();
+      const { definition, cover, rights, name, description, order, topics, mode, priceVnd = null } = source.draft;
+      return this.save(actor, 'set', id, {
+        expectedRevision: 0, rights, description, order, topics, mode, priceVnd,
+        name: { vi: (name.vi.slice(0, 146) + ' (bản sao)'), en: (name.en.slice(0, 148) + ' (copy)') },
+      }, { definition, cover });
+    },
+    async uploadSetCover(actor, id, input, kind = 'set') {
+      requireAdminPermission(actor, 'content');
+      const revision = requireCatalogRevision(input.expectedRevision);
+      const item = await get(kind, id);
+      if (!item) throw notFound();
+      if (item.revision !== revision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
+      const cover = await media.image(input.data, input.rights, 1200);
+      return mutate(actor, kind, id, revision, current => {
+        if (!current) throw notFound();
+        return { patch: { draft: { ...current.draft, cover } }, action: 'updated', reason: null };
+      });
+    },
+    async setCover(actor, id, revision, kind = 'set') {
+      requireAdminPermission(actor, 'content');
+      const item = await get(kind, id);
+      if (!item || item.revision !== revision || !item.draft.cover) throw notFound();
+      return media.read(item.draft.cover.hash);
+    },
+    async publicSetCover(id, revision, kind = 'set') {
+      const content = await publishedVersion(kind, id, revision);
+      if (!content?.cover) throw notFound();
+      return media.read(content.cover.hash);
+    },
+    async uploadResourceAudio(actor, id, input) {
+      requireAdminPermission(actor, 'content');
+      const revision = requireCatalogRevision(input.expectedRevision);
+      const item = await get('resource', id);
+      if (!item) throw notFound();
+      if (item.revision !== revision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
+      if (!['music', 'sfx'].includes(item.draft.resourceType)) throw catalogError(422, 'STUDIO_CATALOG_AUDIO_REQUIRED');
+      const audioSample = await media.audio(input.data, input.rights);
+      return mutate(actor, 'resource', id, revision, current => ({
+        patch: { draft: { ...current.draft, audioSample } }, action: 'updated', reason: null,
+      }));
+    },
+    async resourceAudio(actor, id, revision) {
+      requireAdminPermission(actor, 'content');
+      const item = await get('resource', id);
+      if (item?.revision !== revision || !item.draft.audioSample) throw notFound();
+      return media.read(item.draft.audioSample.hash, '.wav');
+    },
+    async publicResourceAudio(id, revision) {
+      const content = await publishedVersion('resource', id, revision);
+      if (!content?.audioSample) throw notFound();
+      return media.read(content.audioSample.hash, '.wav');
+    },
+    async uploadSticker(actor, id, input) {
+      requireAdminPermission(actor, 'content');
+      const revision = requireCatalogRevision(input.expectedRevision);
+      if (!['none', 'bob'].includes(input.motion)) throw catalogError(422, 'STUDIO_CATALOG_STICKER_MOTION');
+      const { rights, ...image } = await media.image(input.data, input.rights, 512);
+      const definition = { type: 'image', ...image, motion: input.motion };
+      return mutate(actor, 'sticker', id, revision, current => {
+        if (!current) throw notFound();
+        return { patch: { draft: { ...current.draft, definition, rights } }, action: 'updated', reason: null };
+      });
+    },
+    async stickerMedia(actor, id, revision) {
+      requireAdminPermission(actor, 'content');
+      const item = await get('sticker', id);
+      if (!item || item.revision !== revision || item.draft.definition?.type !== 'image') throw notFound();
+      return media.read(item.draft.definition.hash);
+    },
+    async publicStickerMedia(id, revision) {
+      const content = await publishedVersion('sticker', id, revision);
+      if (content?.definition?.type !== 'image') throw notFound();
+      return media.read(content.definition.hash);
+    },
+    async requireSelectableStickers(previous, current, connection) {
+      const existing = new Set(cardStickerUses(previous).map(({ key, ref }) => key + ':' + ref));
+      const seen = new Map();
+      for (const { key, ref, placement } of cardStickerUses(current)) {
+        if (existing.has(key + ':' + ref)) continue;
+        const id = studioStickerReference(ref)?.id ?? stickerById(ref)?.id;
+        if (!id) throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+        if (!seen.has(id)) seen.set(id, await get('sticker', id, connection));
+        const row = seen.get(id);
+        const variant = row?.published?.definition;
+        if (!row?.visible || !row.published?.placements?.includes(placement) ||
+            (variant?.type === 'image' && studioStickerRef(id, row.publishedRevision, variant) !== ref))
+          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+        if (variant?.type !== 'image' && studioStickerReference(ref))
+          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+      }
+    },
+    async requireSelectableResources(previous, current, connection) {
+      const existing = new Map(cardResourceUses(previous).map(({ key, token }) => [key, token]));
+      const seen = new Map();
+      for (const { key, token, id } of cardResourceUses(current)) {
+        if (!id || existing.get(key) === token) continue;
+        if (!seen.has(id)) seen.set(id, await get('resource', id, connection));
+        const resource = seen.get(id);
+        if (resource && !resource.visible) throw catalogError(422, 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE');
+      }
+    },
+    async command(actor, kind, id, command, input) {
+      requireAdminPermission(actor, 'publish');
+      if (!CATALOG_KINDS.includes(kind) || !Object.hasOwn(actions, command)) throw notFound();
+      const expectedRevision = requireCatalogCommand(input);
+      const reason = requireAdminAuditReason(input.reason);
+      return mutate(actor, kind, id, expectedRevision, async (current, tx) => {
+        if (!current) throw notFound();
+        if (command === 'publish') {
+          if (kind !== 'topic' && !current.draft.definition)
+            throw catalogError(422, 'STUDIO_CATALOG_RENDERER_REQUIRED');
+          if (kind === 'sticker' && current.draft.definition?.type === 'image' && !current.draft.rights)
+            throw catalogError(422, 'STUDIO_CATALOG_RIGHTS_REQUIRED');
+          for (const topicId of current.draft.topics) {
+            const topic = await tx.item('topic', topicId) ?? baseline.get(catalogKey('topic', topicId));
+            if (!topic?.visible) throw catalogError(422, 'STUDIO_CATALOG_TOPIC_UNAVAILABLE');
+          }
+          return { patch: { published: current.draft, publishedRevision: expectedRevision + 1, visible: true }, action: actions[command], reason };
+        }
+        if (current.publishedRevision == null || current.visible === (command === 'restore'))
+          throw catalogError(409, 'STUDIO_CATALOG_TRANSITION_CONFLICT');
+        return { patch: { visible: command === 'restore' }, action: actions[command], reason };
+      });
+    },
+  };
+}

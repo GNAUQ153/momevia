@@ -1,4 +1,4 @@
-# Auth V4D.3B — Thu hồi từng phiên đăng nhập
+# Auth V4D.3B - Thu hồi từng phiên đăng nhập
 
 Truy cập `/account-sessions`, chọn một phiên khác, nhấn Đăng xuất phiên này và xác nhận. Phiên hiện tại không có nút thu hồi. Hủy xác nhận không gửi yêu cầu. Sau thành công, giao diện đọc lại danh sách; khi mất mạng hoặc tham chiếu cũ, yêu cầu làm mới danh sách thay vì tự gửi lại.
 

@@ -590,8 +590,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const cardElements = studio.locator('.cs-editor .cs-el');
     const selectedElement = studio.locator('.cs-editor .cs-el.is-selected');
     const elementCount = await cardElements.count();
-    await panel.locator('summary').filter({ hasText: /^Các lớp$/ }).click();
-    await panel.locator('.cs-layer__name').first().press('Enter');
+    const layers = panel.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Các lớp$/ }) });
+    const firstLayer = layers.locator('.cs-layer__name').first();
+    await layers.locator('summary').click();
+    await firstLayer.press('Enter');
     const originalId = await selectedElement.getAttribute('data-element-id');
     await page.keyboard.press('Control+d');
     assert.equal(await cardElements.count(), elementCount + 1);
@@ -603,7 +605,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Delete');
     assert.equal(await cardElements.count(), elementCount);
 
-    await panel.locator('.cs-layer__name').first().press('Enter');
+    assert.equal(await layers.evaluate(node => node.open), true, 'Danh sách lớp vẫn mở sau khi xóa bản sao');
+    await firstLayer.press('Enter');
+    assert.equal(await selectedElement.getAttribute('data-element-id'), originalId);
     await page.keyboard.press('Control+c');
     await page.keyboard.press('Escape');
     assert.equal(await selectedElement.count(), 0);

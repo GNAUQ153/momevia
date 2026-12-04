@@ -351,7 +351,11 @@ function layerList(api, set) {
     layers.replaceChildren(...[...design.card.elements].reverse().map(model => {
       const name = html('button', 'cs-layer__name', layerName(model));
       name.type = 'button';
-      name.addEventListener('click', () => api.select(model.id));
+      name.addEventListener('click', () => {
+        // Chọn lớp thay bảng ngay, có thể trước khi details phát sự kiện toggle.
+        api.state.layersOpen = true;
+        api.select(model.id);
+      });
       const row = html('li', 'cs-layer', name,
         iconButton('eye', t(model.hidden ? 'cardStudio.layer.show' : 'cardStudio.layer.hide'), () => api.updateElement(model.id, item => { item.hidden = !item.hidden; }, 'visibility')),
         iconButton('trash', t('cardStudio.layer.delete'), () => api.removeElement(model.id)));

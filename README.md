@@ -100,12 +100,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `3fde8bf` — Merge pull request #59 from GNAUQ153/redesign-ui (2026-12-04)
 - `2f99374` — Merge pull request #57 from GNAUQ153:fix/card-opening-motion (2026-12-04)
 - `bda76f3` — feat(studio): kéo-thả sắp xếp vật phẩm, cột chi tiết rộng bằng thiệp chính (2026-12-04)
 - `5cb6d64` — test(architecture): khởi động lại backend trước ca kiểm tra giới hạn đăng nhập (2026-12-04)
 - `34d5f4e` — feat(studio): thiệp mời chọn cách soạn từ đầu, bảng chỉnh sửa gọn hơn (2026-12-04)
 - `f8f6289` — chore(deploy): bỏ nhạc mp3 và tệp tham khảo khỏi gói tải lên Railway (2026-12-03)
-- `4344aef` — feat(studio): nhạc đĩa than, câu chuyện nhiều chương, bộ thiệp cưới Ivory Romance (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

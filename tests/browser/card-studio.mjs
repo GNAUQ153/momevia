@@ -929,9 +929,22 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).waitFor();
       assert((await picker.boundingBox()).height >= 44);
       assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-      const firstTile = await panel.locator('.cs-sticker-tile').first().boundingBox();
-      const panelBounds = await panel.boundingBox();
-      assert(firstTile.y + firstTile.height <= panelBounds.y + panelBounds.height, 'Hàng sticker đầu tiên nằm trọn trong bảng');
+      const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
+      assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
+      const stickerGeometry = await panel.locator('.cs-sticker-grid').evaluate(async grid => {
+        await grid.ownerDocument.fonts.ready;
+        const body = grid.closest('.cs-panel__body');
+        const { top, bottom } = body.getBoundingClientRect();
+        const firstRow = [...grid.children].slice(0, 3).map(tile => {
+          const box = tile.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, height: box.height };
+        });
+        return { top, bottom, firstRow, scrollTop: body.scrollTop, overflow: body.scrollWidth - body.clientWidth };
+      });
+      const { top, bottom, firstRow, scrollTop, overflow } = stickerGeometry;
+      assert(scrollTop === 0 && overflow <= 1 && firstRow.length === 3
+        && firstRow.every(tile => tile.height >= 44 && tile.top >= top - 1 && tile.bottom <= bottom + 1),
+        'First sticker row is visible without scrolling at ' + width + 'px: ' + JSON.stringify(stickerGeometry));
       if (width === 390) await shot(page, 'studio-enclosed-sticker-mobile.png');
       await tab('envelope').click();
       await tab('envelope').locator('.cs-rail__label').waitFor();

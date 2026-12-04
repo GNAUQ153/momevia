@@ -1,4 +1,4 @@
-# Auth V4C.1 — Lưu phiên bản chính sách và đọc bằng chứng đăng ký
+# Auth V4C.1 - Lưu phiên bản chính sách và đọc bằng chứng đăng ký
 
 Bản chụp `src/modules/identity/policy-archive/2026-11-28.1.json` gồm nội dung Quy định chung, Chính sách bảo mật, cảnh báo dự thảo và lời xác nhận checkbox VI/EN đúng với dictionary baseline. Không sửa nội dung pháp lý hoặc tuyên bố bản dự thảo đã được duyệt.
 

@@ -1,4 +1,4 @@
-# Phase 3.1 — Kiểm tra kiến trúc và khả năng bảo trì
+# Phase 3.1 - Kiểm tra kiến trúc và khả năng bảo trì
 
 ## Phạm vi và cách chạy
 

@@ -1,4 +1,4 @@
-# Phase 3.6B — Giới hạn tài nguyên render thumbnail
+# Phase 3.6B - Giới hạn tài nguyên render thumbnail
 
 ## Phạm vi
 
@@ -25,8 +25,8 @@ Bản vá giữ khóa SHA-256 theo nội dung SVG và chiều rộng, chất lư
 
 ## Nghiệm thu
 
-- `node --test tests/unit/thumbnail-cache.test.mjs` — kiểm tra FIFO, giới hạn số job và byte, chống trùng, LRU, lỗi và thử lại.
-- `node --test tests/unit/cover-thumbnail.test.mjs` — kiểm tra tích hợp Sharp, WebP, ảnh nhúng và kích thước; cần cài dependency thật.
+- `node --test tests/unit/thumbnail-cache.test.mjs` - kiểm tra FIFO, giới hạn số job và byte, chống trùng, LRU, lỗi và thử lại.
+- `node --test tests/unit/cover-thumbnail.test.mjs` - kiểm tra tích hợp Sharp, WebP, ảnh nhúng và kích thước; cần cài dependency thật.
 - `npm run build && npm run check && npm test` và `npm run package && npm run verify:package`.
 - Chỉ kiểm thử tải trên local/QA. Kiểm tra nhiều người mở Catalog, cùng/khác mẫu, ảnh bị lỗi và mã HTTP 503; so sánh p95/p99, RSS, CPU và tỷ lệ lỗi giữa baseline và bản vá.
 - Dùng `MOMEVIA_PERF_INTERVAL_MS=60000` trong đợt đo, kết hợp Metrics Railway. Không diễn giải các giới hạn logic thành mức giảm RAM/CPU hoặc chi phí thực tế.

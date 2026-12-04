@@ -1,4 +1,4 @@
-# Phase 3.4E — Hồi quy kiến trúc Frontend
+# Phase 3.4E - Hồi quy kiến trúc Frontend
 
 Baseline: `445c892` (ZIP sau PR #29, gồm Phase 3.4D).
 

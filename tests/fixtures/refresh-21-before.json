@@ -4803,7 +4803,7 @@
             "rotation": 0
           },
           "props": {
-            "text": "— Một người bạn",
+            "text": "- Một người bạn",
             "fontToken": "body",
             "fontSize": 17,
             "align": "center",

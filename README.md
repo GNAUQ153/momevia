@@ -1,4 +1,4 @@
-# Momevia — Interactive Digital Gift Platform
+# Momevia - Interactive Digital Gift Platform
 
 **Momevia** là nền tảng web tạo và gửi quà tặng số tương tác. Người gửi (Sender) có thể chọn mẫu, tùy biến nội dung, phát hành và chia sẻ bằng liên kết/QR; người nhận xem và hồi đáp mà không cần tài khoản. Nhà sáng tạo (Creator) có thể thiết kế mẫu, gửi kiểm duyệt và quản lý phiên bản; Admin quản trị người dùng, nội dung và hỗ trợ.
 
@@ -100,12 +100,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
-- `e40cd93` — feat(studio): thêm font Poppins Việt hoá và Sans-serif, tab Font chữ tải font khi cuộn tới (2026-12-04)
-- `1dd2a93` — Merge branch 'feat/sticker-library' into main (2026-12-04)
-- `3fde8bf` — Merge pull request #59 from GNAUQ153/redesign-ui (2026-12-04)
-- `2f99374` — Merge pull request #57 from GNAUQ153:fix/card-opening-motion (2026-12-04)
-- `bda76f3` — feat(studio): kéo-thả sắp xếp vật phẩm, cột chi tiết rộng bằng thiệp chính (2026-12-04)
-- `5cb6d64` — test(architecture): khởi động lại backend trước ca kiểm tra giới hạn đăng nhập (2026-12-04)
+- `e40cd93` - feat(studio): thêm font Poppins Việt hoá và Sans-serif, tab Font chữ tải font khi cuộn tới (2026-12-04)
+- `1dd2a93` - Merge branch 'feat/sticker-library' into main (2026-12-04)
+- `3fde8bf` - Merge pull request #59 from GNAUQ153/redesign-ui (2026-12-04)
+- `2f99374` - Merge pull request #57 from GNAUQ153:fix/card-opening-motion (2026-12-04)
+- `bda76f3` - feat(studio): kéo-thả sắp xếp vật phẩm, cột chi tiết rộng bằng thiệp chính (2026-12-04)
+- `5cb6d64` - test(architecture): khởi động lại backend trước ca kiểm tra giới hạn đăng nhập (2026-12-04)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->
@@ -119,6 +119,6 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 - [Lịch sử chức năng và sửa lỗi](CHANGELOG.md)
 - [GitHub Actions](https://github.com/GNAUQ153/momevia/actions)
 
-## Phase 1 — Security & Production Stability
+## Phase 1 - Security & Production Stability
 
 Xem [hướng dẫn nâng cấp và kiểm tra production](docs/PHASE01_SECURITY.md). Chạy `npm run check:production` trước khi bật `PRODUCTION_STRICT=true`; không đổi kho dữ liệu chỉ để vượt kiểm tra.

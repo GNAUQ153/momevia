@@ -1,4 +1,4 @@
-# Phase 3.4C — Canvas State & Event Management
+# Phase 3.4C - Canvas State & Event Management
 
 ## Phạm vi
 

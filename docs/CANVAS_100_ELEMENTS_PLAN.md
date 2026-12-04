@@ -1,4 +1,4 @@
-# Momevia Canvas — kế hoạch mở rộng thư viện lên 100 khối
+# Momevia Canvas - kế hoạch mở rộng thư viện lên 100 khối
 
 Ngày khảo sát 19/11/2026. Tài liệu đề xuất cho Canvas của người gửi. Các số 01–100 dùng để đối chiếu danh mục. Trong ứng dụng, người gửi thấy tên tiếng Việt, hình minh họa và nhóm. Mã chữ trong bảng là khóa thư viện, độc lập với ID của từng lớp trên thiệp.
 

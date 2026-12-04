@@ -1564,7 +1564,7 @@
       "id": "warm-ending",
       "version": 2,
       "name": {
-        "vi": "Kết ấm áp — đàn dây",
+        "vi": "Kết ấm áp - đàn dây",
         "en": "Warm string ending"
       },
       "group": "melody",
@@ -1572,7 +1572,7 @@
         "vi": "Giai điệu ngắn",
         "en": "Short melodies"
       },
-      "keywords": "Kết ấm áp — đàn dây Warm string ending Giai điệu ngắn Short melodies",
+      "keywords": "Kết ấm áp - đàn dây Warm string ending Giai điệu ngắn Short melodies",
       "durationMs": 494.172335600907,
       "sampleCount": 21793,
       "sampleRate": 44100,
@@ -1611,7 +1611,7 @@
       "id": "playful-ending",
       "version": 2,
       "name": {
-        "vi": "Kết vui — saxophone",
+        "vi": "Kết vui - saxophone",
         "en": "Playful saxophone ending"
       },
       "group": "melody",
@@ -1619,7 +1619,7 @@
         "vi": "Giai điệu ngắn",
         "en": "Short melodies"
       },
-      "keywords": "Kết vui — saxophone Playful saxophone ending Giai điệu ngắn Short melodies",
+      "keywords": "Kết vui - saxophone Playful saxophone ending Giai điệu ngắn Short melodies",
       "durationMs": 887.8004535147392,
       "sampleCount": 39152,
       "sampleRate": 44100,
@@ -1658,7 +1658,7 @@
       "id": "tender-ending",
       "version": 2,
       "name": {
-        "vi": "Kết dịu — ngân thép",
+        "vi": "Kết dịu - ngân thép",
         "en": "Tender steel ending"
       },
       "group": "melody",
@@ -1666,7 +1666,7 @@
         "vi": "Giai điệu ngắn",
         "en": "Short melodies"
       },
-      "keywords": "Kết dịu — ngân thép Tender steel ending Giai điệu ngắn Short melodies",
+      "keywords": "Kết dịu - ngân thép Tender steel ending Giai điệu ngắn Short melodies",
       "durationMs": 932.8117913832199,
       "sampleCount": 41137,
       "sampleRate": 44100,
@@ -1705,7 +1705,7 @@
       "id": "bright-ending",
       "version": 2,
       "name": {
-        "vi": "Kết rạng rỡ — đàn dây",
+        "vi": "Kết rạng rỡ - đàn dây",
         "en": "Bright string ending"
       },
       "group": "melody",
@@ -1713,7 +1713,7 @@
         "vi": "Giai điệu ngắn",
         "en": "Short melodies"
       },
-      "keywords": "Kết rạng rỡ — đàn dây Bright string ending Giai điệu ngắn Short melodies",
+      "keywords": "Kết rạng rỡ - đàn dây Bright string ending Giai điệu ngắn Short melodies",
       "durationMs": 955.7369614512471,
       "sampleCount": 42148,
       "sampleRate": 44100,
@@ -1752,7 +1752,7 @@
       "id": "goodnight-ending",
       "version": 2,
       "name": {
-        "vi": "Kết yên — ngân thép",
+        "vi": "Kết yên - ngân thép",
         "en": "Quiet steel ending"
       },
       "group": "melody",
@@ -1760,7 +1760,7 @@
         "vi": "Giai điệu ngắn",
         "en": "Short melodies"
       },
-      "keywords": "Kết yên — ngân thép Quiet steel ending Giai điệu ngắn Short melodies",
+      "keywords": "Kết yên - ngân thép Quiet steel ending Giai điệu ngắn Short melodies",
       "durationMs": 1387.2562358276643,
       "sampleCount": 61178,
       "sampleRate": 44100,

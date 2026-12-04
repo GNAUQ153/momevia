@@ -1,4 +1,4 @@
-# Marketing Journey — Mobile UX
+# Marketing Journey - Mobile UX
 
 ## Mục tiêu
 Cải thiện trải nghiệm Create → Share → Open → Reply → Keep trên điện thoại mà không tác động vào dữ liệu người dùng, API hoặc Canvas Player.

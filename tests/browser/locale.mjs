@@ -43,7 +43,7 @@ export async function runLocaleBrowser(base) {
     await locale.selectOption('en');
     await page.getByRole('heading', { name: 'Welcome back!' }).waitFor();
     assert.equal(await html.getAttribute('lang'), 'en');
-    assert.equal(await page.title(), 'Sign in — Momevia');
+    assert.equal(await page.title(), 'Sign in - Momevia');
     assert.equal(await input.inputValue(), 'SyntheticFixture123');
     assert.deepEqual(await input.evaluate(element => [element.selectionStart, element.selectionEnd]), [3, 8]);
     assert.equal(await input.evaluate((element, previous) => element === previous, original), true);

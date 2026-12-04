@@ -1,4 +1,4 @@
-# Phase 2.3B — Vòng đời quyền sử dụng mẫu
+# Phase 2.3B - Vòng đời quyền sử dụng mẫu
 
 ## Phạm vi
 

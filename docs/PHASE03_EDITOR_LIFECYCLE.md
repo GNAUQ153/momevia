@@ -1,4 +1,4 @@
-# Phase 3.4D — Component Lifecycle & Memory Cleanup
+# Phase 3.4D - Component Lifecycle & Memory Cleanup
 
 Baseline: Git archive `5a5fc99dc7d6746a176daeb1619a0aa8d9e842d0` (Phase 3.4C).
 

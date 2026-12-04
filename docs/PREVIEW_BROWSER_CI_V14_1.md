@@ -1,4 +1,4 @@
-# Momevia V14.1 — Browser regression fix
+# Momevia V14.1 - Browser regression fix
 
 ## Lỗi quan sát từ GitHub Actions
 

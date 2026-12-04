@@ -1,4 +1,4 @@
-# Phase 2.6B — Bằng chứng thanh toán và đối soát
+# Phase 2.6B - Bằng chứng thanh toán và đối soát
 
 - payOS: inquiry chỉ tự xác nhận đơn PAID khi đủ tiền và có đúng một giao dịch đầy đủ với reference hợp lệ. Webhook dùng reference giao dịch từ dữ liệu SDK đã xác minh, không dùng paymentLinkId thay thế. ID link được đối chiếu với intent nếu đã lưu; nếu webhook tới trước khi lưu link, lưu ID đã xác minh trong transaction.
 - MoMo: không ép null, false hoặc chuỗi rỗng thành resultCode 0; loại transId bằng 0, số không an toàn và IPN thành công có requestId khác orderId (luồng create hiện dùng cùng một ID).

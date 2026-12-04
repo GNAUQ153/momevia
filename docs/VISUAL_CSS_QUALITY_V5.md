@@ -1,4 +1,4 @@
-# Momevia — Visual System & CSS Quality V5
+# Momevia - Visual System & CSS Quality V5
 
 Ngày: 22/11/2026 · Baseline: Music Occasion V4, workflow CI/CD `45012202020` PASS.
 

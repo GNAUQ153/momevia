@@ -1,4 +1,4 @@
-# Phase 2.4B4 — Mua thêm lượt xuất bản (QA)
+# Phase 2.4B4 - Mua thêm lượt xuất bản (QA)
 
 ## Phạm vi
 

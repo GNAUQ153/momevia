@@ -1,4 +1,4 @@
-# Phase 6.1a — Bảo trì Canvas Designer & an toàn release
+# Phase 6.1a - Bảo trì Canvas Designer & an toàn release
 
 ## Thực hiện
 

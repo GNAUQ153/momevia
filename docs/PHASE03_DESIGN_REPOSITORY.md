@@ -1,4 +1,4 @@
-# Phase 3.3 — Service & Repository Standardization (Designs)
+# Phase 3.3 - Service & Repository Standardization (Designs)
 
 ## Phạm vi
 

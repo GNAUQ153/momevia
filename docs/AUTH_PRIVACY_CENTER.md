@@ -1,4 +1,4 @@
-# Auth V4C.2 — Privacy Center
+# Auth V4C.2 - Privacy Center
 
 ## Cách sử dụng
 

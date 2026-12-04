@@ -1,4 +1,4 @@
-# Phase 2.1B — Thông tin sự kiện của thiệp mời
+# Phase 2.1B - Thông tin sự kiện của thiệp mời
 
 ## Phạm vi và quyết định tương thích
 

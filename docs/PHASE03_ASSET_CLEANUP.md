@@ -1,4 +1,4 @@
-# Phase 3.7C — Chuẩn hóa CSS và kiểm kê tài nguyên
+# Phase 3.7C - Chuẩn hóa CSS và kiểm kê tài nguyên
 
 ## Phạm vi
 

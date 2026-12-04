@@ -1,4 +1,4 @@
-# Sửa lỗi CI — vị trí điều khiển Hero trên mobile
+# Sửa lỗi CI - vị trí điều khiển Hero trên mobile
 
 ## Bằng chứng
 Run `44934481494` thất bại trong `npm run test:browser`, tại `tests/browser/hero-templates.mjs:90`, ở kiểm thử màn hình `390 × 844` bật Reduced Motion. `The three indicators sit below the artwork` trả về `false`.

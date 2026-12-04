@@ -1,4 +1,4 @@
-# Auth V5.2B — Business acceptance & handoff
+# Auth V5.2B - Business acceptance & handoff
 
 This phase freezes the reviewed migration 020 checksum, adds a read-only Auth schema gate, and extends the existing isolated MySQL 8.4 adapter QA. It does not certify a live deployment. Do not enable production strict mode or migrate a live database solely on the basis of a local pass.
 

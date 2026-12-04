@@ -1,4 +1,4 @@
-# Phase 3.6C — Cache & Asset Response
+# Phase 3.6C - Cache & Asset Response
 
 ## Phạm vi
 

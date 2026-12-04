@@ -1,4 +1,4 @@
-# Marketing Hero — Điều khiển chuyển mẫu
+# Marketing Hero - Điều khiển chuyển mẫu
 
 ## Mục tiêu
 

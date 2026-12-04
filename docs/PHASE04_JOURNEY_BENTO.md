@@ -1,4 +1,4 @@
-# Phase 4.4D — Interactive Bento
+# Phase 4.4D - Interactive Bento
 
 - Tái sử dụng năm bước Create–Share–Open–Reply–Keep và controller `mountJourney` hiện có. Không tạo route, API, thư viện, timer hoặc dữ liệu mới.
 - Desktop từ 901px: Bento hai cột, Create chiếm hai cột; các bước còn lại giữ thứ tự DOM. Màu nền từ Design Tokens, trạng thái chọn có viền kép, không chỉ phân biệt bằng màu.

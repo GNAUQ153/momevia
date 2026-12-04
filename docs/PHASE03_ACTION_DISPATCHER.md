@@ -1,4 +1,4 @@
-# Phase 3.4A — Application Controller và Action Dispatcher
+# Phase 3.4A - Application Controller và Action Dispatcher
 
 ## Phạm vi
 

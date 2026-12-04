@@ -1,4 +1,4 @@
-# Phase 3.5A — Database Schema & Migration Audit
+# Phase 3.5A - Database Schema & Migration Audit
 
 ## Phạm vi
 

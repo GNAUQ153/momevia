@@ -1,4 +1,4 @@
-/* Canvas 100 — bảng chọn nhanh trọng tâm ảnh, không chồng lên vùng kéo crop. */
+/* Canvas 100 - bảng chọn nhanh trọng tâm ảnh, không chồng lên vùng kéo crop. */
 .editor-crop-panel {
   display: grid;
   justify-items: center;

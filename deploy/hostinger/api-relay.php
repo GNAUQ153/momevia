@@ -1,6 +1,6 @@
 <?php
 /**
- * Momevia — tạm chuyển tiếp /api/* từ Hostinger Premium sang Railway.
+ * Momevia - tạm chuyển tiếp /api/* từ Hostinger Premium sang Railway.
  * LƯU Ý: Hạ tầng PHP relay không nên xem là giải pháp production lâu dài:
  * mọi request có thể cùng IP egress của Hostinger => giới hạn đăng nhập theo IP.
  * Không nhúng API key/secret bên frontend hoặc file này.

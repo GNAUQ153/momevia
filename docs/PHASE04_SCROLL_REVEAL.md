@@ -1,4 +1,4 @@
-# Phase 4.4C — Scroll Reveal
+# Phase 4.4C - Scroll Reveal
 
 - Tận dụng observer của `scene-motion.js`; mỗi section được đánh dấu khi giao viewport và bỏ theo dõi. Callback đến muộn sau khi dispose bị bỏ qua.
 - Không ẩn hoặc dịch chuyển toàn section; tiêu đề Featured và Journey chỉ fade nhẹ (420ms, 92–100%). Số thứ tự và minh họa How-to chuyển 8px trong 480ms, stagger tối đa 160ms trên desktop có con trỏ chính xác.

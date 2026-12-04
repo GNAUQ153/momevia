@@ -1,4 +1,4 @@
-# Momevia: Hostinger Premium — static frontend + temporary same-origin API relay.
+# Momevia: Hostinger Premium - static frontend + temporary same-origin API relay.
 # Only upload this file to the intended Momevia site's public_html.
 Options -MultiViews
 DirectoryIndex index.html

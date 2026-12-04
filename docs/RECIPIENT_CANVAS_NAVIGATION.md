@@ -1,4 +1,4 @@
-# Recipient Canvas Player — Scene Navigation & Mobile UX
+# Recipient Canvas Player - Scene Navigation & Mobile UX
 
 ## Mục tiêu
 

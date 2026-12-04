@@ -66,7 +66,7 @@ Các thành phần mới có thể ghép từ primitive hiện có và các chuy
 
 Link mời cấp quyền cho người giữ link. Người nhận hồi đáp theo quyền đã chọn khi gửi. Quà legacy giữ quyền ban đầu đến khi hết hạn hoặc bị thu hồi. Quà đã gửi giữ bản chụp và ảnh từ thời điểm xuất bản.
 
-### Trà chiều vườn xuân — Garden Tea
+### Trà chiều vườn xuân - Garden Tea
 
 Trong **Thêm → Nhóm khối → Vườn trà Garden Tea** có 13 khối: cành lá có gân, hoa nhiều lớp, góc hoa màu nước, tách trà có hơi ấm, khay trà đôi, khung ảnh vòm, thẻ lịch, giấy thư hoa ép, cánh hoa bay, nét hoa phân cách, cửa mở đôi, RSVP và vé cào. Khối nhiều lớp được nhóm khi chèn; bạn có thể sửa từng lớp và chỉnh chu kỳ, biên độ hoặc tắt chuyển động ở bảng thuộc tính. RSVP cần mẫu thiệp mời có thông tin sự kiện. Khối cửa mở đôi cho phép chọn hành động/cảnh đích bằng bảng thuộc tính như phong bì thông thường.
 

@@ -1,4 +1,4 @@
-# Phase 3.4B — Canvas Designer Responsibility
+# Phase 3.4B - Canvas Designer Responsibility
 
 ## Phạm vi
 

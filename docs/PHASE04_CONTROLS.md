@@ -1,4 +1,4 @@
-# Phase 4.3B — Điều khiển tương tác
+# Phase 4.3B - Điều khiển tương tác
 
 ## Phạm vi
 

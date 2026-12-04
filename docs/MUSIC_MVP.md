@@ -1,4 +1,4 @@
-# Momevia — Nhạc nền Canvas (MVP giới hạn)
+# Momevia - Nhạc nền Canvas (MVP giới hạn)
 
 Ngày 22/11/2026 · Baseline: `Momevia_Main_Latest_20261122.zip` (sau PR #19).
 

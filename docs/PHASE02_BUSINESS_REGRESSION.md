@@ -1,4 +1,4 @@
-# Phase 2.8 — Nghiệm thu hồi quy nghiệp vụ
+# Phase 2.8 - Nghiệm thu hồi quy nghiệp vụ
 
 ## Baseline và phạm vi
 

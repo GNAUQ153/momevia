@@ -1,4 +1,4 @@
-# Quy trình cập nhật CHANGELOG — Momevia
+# Quy trình cập nhật CHANGELOG - Momevia
 
 `CHANGELOG.md` là lịch sử thay đổi được biên tập bằng tay, không phải log tự sinh từ commit. CI/CD và README Sync không tự ghi file này.
 

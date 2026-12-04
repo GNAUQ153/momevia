@@ -1,4 +1,4 @@
-# Phase 3.7A — Rà soát module và export dư thừa
+# Phase 3.7A - Rà soát module và export dư thừa
 
 ## Cách chạy
 

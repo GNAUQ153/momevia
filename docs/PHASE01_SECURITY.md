@@ -1,4 +1,4 @@
-# Phase 1 — Security & Production Stability (24/11/2026)
+# Phase 1 - Security & Production Stability (24/11/2026)
 
 Bản vá cho source 1.1.0, không đổi phiên bản phát hành, không có migration, không xóa dữ liệu hoặc thay đổi dependency. Chưa triển khai production. Không phải chứng nhận an toàn thông tin.
 

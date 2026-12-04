@@ -1,4 +1,4 @@
-# Phase 2.2 — Xác nhận tham dự (RSVP)
+# Phase 2.2 - Xác nhận tham dự (RSVP)
 
 ## Phạm vi
 - Thiệp mời có dữ liệu sự kiện Phase 2.1B, sử dụng danh sách khách hoặc chế độ tự nhập tên. Không thay đổi thiệp cũ, thiệp chúc mừng hoặc chế độ một người nhận thủ công.

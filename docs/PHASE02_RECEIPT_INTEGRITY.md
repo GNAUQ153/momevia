@@ -1,4 +1,4 @@
-# Phase 2.6A — Đối soát và biên nhận thanh toán
+# Phase 2.6A - Đối soát và biên nhận thanh toán
 
 ## Phạm vi
 

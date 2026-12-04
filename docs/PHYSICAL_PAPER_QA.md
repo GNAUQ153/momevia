@@ -1,4 +1,4 @@
-# Giấy có cạnh, nắp có bản lề và cuộn giấy — 28/11/2026
+# Giấy có cạnh, nắp có bản lề và cuộn giấy - 28/11/2026
 
 Tiếp từ `2c1a57a` trên nhánh review hiện tại, trong clone cô lập. Repo gốc `3856921` với 179 WIP được giữ nguyên. QA trước ở 56805 giữ source/data riêng. Đợt này chỉ đổi cấu trúc hai thành phần Canvas; bốn mẫu còn lại giữ thiết kế và được kiểm hồi quy. Không merge/deploy, không DB đang phục vụ; media và dữ liệu QA chỉ ở local.
 

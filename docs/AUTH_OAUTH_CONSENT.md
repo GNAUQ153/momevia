@@ -1,4 +1,4 @@
-# Auth V4B — Đăng ký OAuth có consent
+# Auth V4B - Đăng ký OAuth có consent
 
 - `GET /api/auth/google` và `/zalo` chỉ đăng nhập tài khoản đã liên kết. Nếu chưa có tài khoản, callback chuyển tới `/register?oauth=consent`, không tạo tài khoản/session. Người dùng cần chọn provider lại từ Register.
 - `POST /api/auth/google/start` và `/zalo/start` nhận `{ consent: { terms: true, privacy: true, version } }`. Máy chủ xác nhận phiên bản chính sách, tự ghi thời điểm, locale và nguồn đăng ký; trả URL xác thực của provider. Cookie OAuth HttpOnly, SameSite=Lax được ký HMAC với JWT_SECRET, ràng buộc provider và hạn dùng 10 phút; cả Google và Zalo dùng PKCE. HTTPS production phải có PUBLIC_BASE_URL đúng để cookie có Secure.

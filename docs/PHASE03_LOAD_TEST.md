@@ -1,4 +1,4 @@
-# Phase 3.6E — Đo tải Backend và đánh giá chi phí
+# Phase 3.6E - Đo tải Backend và đánh giá chi phí
 
 ## Phạm vi và an toàn
 

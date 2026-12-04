@@ -12,11 +12,11 @@ for(const id of ids){
  const upload=await fetch(`${base}/api/designs/designs/${design.id}/assets`,{method:'POST',headers:{cookie:owner.cookie,'content-type':'image/png','x-mutation-id':randomUUID()},body:image});assert.equal(upload.status,201);const{asset}=await upload.json();
  design.document.assets.push({assetId:asset.id,kind:'image'});
  for(const e of design.document.elements){if(e.type==='image'&&e.props.optional){e.props.assetId=asset.id;e.accessibility.alt='Ảnh của chủ thiệp QA';}if(e.type==='interaction'&&e.props.photos)for(const slot of e.props.photos){slot.assetId=asset.id;slot.alt='Kỷ niệm tốt nghiệp';slot.caption='Một kỷ niệm có thể thay ảnh';}}
- Object.assign(design.document.bindings.recipientName,{value:'Khánh An'});Object.assign(design.document.bindings.senderName,{value:'Nguyễn Ánh'});Object.assign(design.document.bindings.message,{value:'Cảm ơn bạn đã cùng mình đi qua những năm tháng đáng nhớ. Hẹn gặp bạn trong ngày đặc biệt này. — Nguyễn Ánh'});
+ Object.assign(design.document.bindings.recipientName,{value:'Khánh An'});Object.assign(design.document.bindings.senderName,{value:'Nguyễn Ánh'});Object.assign(design.document.bindings.message,{value:'Cảm ơn bạn đã cùng mình đi qua những năm tháng đáng nhớ. Hẹn gặp bạn trong ngày đặc biệt này. - Nguyễn Ánh'});
  design.document.personalization={version:1,mode:'list',names:[{row:2,name:'Khánh An'},{row:3,name:'Khánh An'}]};
- editInvitation(design.document,'zone','Asia/Ho_Chi_Minh');editInvitation(design.document,'date','2027-01-03T09:45');editInvitation(design.document,'venue','Hội trường Nguyễn Văn A, Hà Nội — địa điểm QA');
+ editInvitation(design.document,'zone','Asia/Ho_Chi_Minh');editInvitation(design.document,'date','2027-01-03T09:45');editInvitation(design.document,'venue','Hội trường Nguyễn Văn A, Hà Nội - địa điểm QA');
  const oldRevision=design.revision;
- await api(`/designs/designs/${design.id}/save`,{title:catalog.find(t=>t.id===id).title+' — QA',document:design.document,expectedRevision:oldRevision,mutationId:randomUUID()});
+ await api(`/designs/designs/${design.id}/save`,{title:catalog.find(t=>t.id===id).title+' - QA',document:design.document,expectedRevision:oldRevision,mutationId:randomUUID()});
  await api(`/designs/designs/${design.id}/save`,{title:'stale write',document:design.document,expectedRevision:oldRevision,mutationId:randomUUID()},owner,409);
  design=(await api(`/designs/designs/${design.id}`)).design;
  const body={designId:design.id,expectedRevision:design.revision,expectedDocumentHash:design.documentHash,idempotencyKey:randomUUID(),access:{open:'link',send:'link',read:'sender'}};
@@ -31,10 +31,10 @@ for(const id of ids){
   await api(endpoint+'/replies'+q2,{...intent,intentId:randomUUID(),message:'Lưu bút QA từ người nhận thứ hai'},null,201);
   const replies=(await api(`/gifts/gifts/mine/${gift.slug}/replies`)).replies;assert.equal(replies.length,2);assert.notEqual(replies[0].id,replies[1].id);assert.deepEqual(new Set(replies.map(r=>r.recipientId)),new Set(recipients.map(r=>r.id)));
  }else{
-  const input={status:'attending',partySize:2,note:'Mình sẽ đến — QA'};
+  const input={status:'attending',partySize:2,note:'Mình sẽ đến - QA'};
   const a=await api(endpoint+'/rsvp'+q,input,null),b=await api(endpoint+'/rsvp'+q,input,null);assert.deepEqual(a.rsvp,b.rsvp);
   assert.equal((await api(endpoint+q2,undefined,null)).gift.rsvp.status,null);
-  await api(endpoint+'/rsvp'+q2,{status:'declined',partySize:1,note:'Hẹn lần sau — QA'},null);
+  await api(endpoint+'/rsvp'+q2,{status:'declined',partySize:1,note:'Hẹn lần sau - QA'},null);
   const roster=(await api(`/gifts/gifts/mine/${gift.slug}/recipients`)).recipients;assert.equal(roster[0].rsvp.note,input.note);assert.equal(roster[1].rsvp.status,'declined');
  }
  const snapshot=JSON.stringify(publicGift.documentSnapshot);

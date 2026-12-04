@@ -1,4 +1,4 @@
-# Role Workspace UI — Admin / Creator (21/11/2026)
+# Role Workspace UI - Admin / Creator (21/11/2026)
 
 ## Phạm vi
 

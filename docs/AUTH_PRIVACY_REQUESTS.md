@@ -1,4 +1,4 @@
-# Auth V4C.3A — Tiếp nhận yêu cầu thu hồi
+# Auth V4C.3A - Tiếp nhận yêu cầu thu hồi
 
 - Trang `/privacy-center` có nút mở form Support chuyên biệt, chủ đề lưu cố định `privacy-withdrawal`. Người dùng phải có session hợp lệ; email trong form là thông tin liên hệ do người dùng cung cấp, không phải bằng chứng quyền sở hữu tài khoản.
 - `POST /api/support/requests` tái sử dụng lưu ticket, giới hạn gửi và phân quyền hiện có. `userId`, thời điểm, mã và trạng thái do server quyết định. Không gắn yêu cầu thu hồi với báo cáo nội dung.

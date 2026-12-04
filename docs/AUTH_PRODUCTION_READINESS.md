@@ -1,4 +1,4 @@
-# Auth V5.2A — Production preflight (Hostinger + Railway)
+# Auth V5.2A - Production preflight (Hostinger + Railway)
 
 ## 1. Cấu hình tĩnh
 

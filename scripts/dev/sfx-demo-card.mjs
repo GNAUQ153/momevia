@@ -5,7 +5,7 @@ import { sfxCatalog } from '../../src/modules/designs/audio.service.mjs';
 import { SOUNDTRACKS } from '../../web/js/shared/canvas/soundtracks.js';
 export async function seedSfxDemoCard(fixture,owner,{withSound=true}={}){
  const post=async(route,body)=>{const result=await fixture.request(route,{cookie:owner.cookie,body});if(result.status>=300)throw new Error(JSON.stringify(result.data));return result.data;};
- const {design}=await post('/designs/designs',{source:{kind:'blank'},presetId:'envelope-basic',title:withSound?'Momevia — thử âm thanh':'Momevia — thiệp im lặng',mutationId:randomUUID()});
+ const {design}=await post('/designs/designs',{source:{kind:'blank'},presetId:'envelope-basic',title:withSound?'Momevia - thử âm thanh':'Momevia - thiệp im lặng',mutationId:randomUUID()});
  for(const [key,value]of Object.entries({recipientName:'Bạn thương',senderName:'Momevia',message:'Một lá thư nhỏ, một hộp quà và một lời chúc thật vui. Bạn vẫn đọc được mọi nội dung khi tắt tiếng.'}))design.document.bindings[key].value=value;
  let source,clip;
  if(withSound){

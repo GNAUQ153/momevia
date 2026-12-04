@@ -1,4 +1,4 @@
-# Phase 2.5B — Thời hạn và gia hạn thiệp
+# Phase 2.5B - Thời hạn và gia hạn thiệp
 
 - Sender thấy cảnh báo khi thiệp đang mở còn tối đa 7 ngày. Không gửi mail tự động.
 - `GIFT_RENEWAL_DAYS=0` (mặc định) tắt gia hạn. Chỉ thử 1–30 trên môi trường local/QA độc lập sau khi xác nhận điều khoản sản phẩm. Không bật production khi chưa chốt chính sách Free/Premium.

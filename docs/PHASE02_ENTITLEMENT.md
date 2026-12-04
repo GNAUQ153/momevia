@@ -1,4 +1,4 @@
-# Phase 2.3A — Kiểm soát cấp quyền mẫu
+# Phase 2.3A - Kiểm soát cấp quyền mẫu
 
 - `GET /api/checkout/licenses/:templateId` yêu cầu đăng nhập, lấy người dùng từ session, chỉ trả `{ templateId, free, licensed }`. Không cho truy vấn quyền của user khác. Mẫu không công khai trả lỗi theo Catalog.
 - Mẫu miễn phí không cần đơn hàng. Mẫu trả phí kiểm tra `CheckoutService.hasLicense` (MySQL: entitlement chưa thu hồi và đơn tương ứng; JSON: lịch sử đơn của môi trường thử nghiệm).

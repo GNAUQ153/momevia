@@ -1,4 +1,4 @@
-# Phase 3.5C — Quản lý kết nối và vòng đời transaction
+# Phase 3.5C - Quản lý kết nối và vòng đời transaction
 
 ## Phạm vi
 

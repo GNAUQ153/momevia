@@ -1,4 +1,4 @@
-# Phase 6.2b — Autosave / Offline UX
+# Phase 6.2b - Autosave / Offline UX
 
 ## Phạm vi
 

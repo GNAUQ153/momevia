@@ -1,5 +1,5 @@
 // Hợp đồng chung cho các engine của Momevia.
-// Mọi engine đọc và ghi qua Canvas document (schema v2) — nguồn dữ liệu duy nhất; engine không lưu định dạng riêng.
+// Mọi engine đọc và ghi qua Canvas document (schema v2) - nguồn dữ liệu duy nhất; engine không lưu định dạng riêng.
 // Thêm engine mới: kế thừa lớp tương ứng, cài các phương thức, rồi đăng ký vào web/js/engines/index.js.
 
 class AbstractEngine {

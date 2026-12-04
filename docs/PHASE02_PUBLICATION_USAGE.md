@@ -1,4 +1,4 @@
-# Phase 2.4A — Đối soát lượt xuất bản
+# Phase 2.4A - Đối soát lượt xuất bản
 
 ## Phạm vi
 

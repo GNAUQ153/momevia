@@ -1,4 +1,4 @@
-# Phase 2.7B — Mô phỏng nhất quán hoàn tiền (QA)
+# Phase 2.7B - Mô phỏng nhất quán hoàn tiền (QA)
 
 ## Phạm vi
 

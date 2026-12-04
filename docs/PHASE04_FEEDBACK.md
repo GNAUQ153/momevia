@@ -1,4 +1,4 @@
-# Phase 4.3C — Card, Badge, Modal & Toast
+# Phase 4.3C - Card, Badge, Modal & Toast
 
 - Catalog dùng chung token màu, typography và layout cho nhãn loại thiệp, giá miễn phí/thu phí, metadata và trạng thái rỗng. Không thay đổi giá, bộ lọc, URL, artwork hoặc quyền mua mẫu. Giá thu phí vẫn là số tiền đã có, không tự gắn nhãn Premium.
 - Hộp thoại app shell dùng `dialog-focus.js`: ưu tiên input khả dụng, loại điều khiển ẩn/disabled/inert khỏi danh sách, giữ Tab/Shift+Tab trong dialog, fallback vào dialog nếu không có điều khiển. Giữ cơ chế Escape, inert và trả focus hiện tại. Không đổi dialog native của Canvas. Auth giữ CSS riêng; hành vi focus chung vẫn được cải thiện.

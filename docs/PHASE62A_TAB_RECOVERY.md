@@ -1,4 +1,4 @@
-# Momevia Phase 6.2a — An toàn lưu nháp khi mở nhiều tab
+# Momevia Phase 6.2a - An toàn lưu nháp khi mở nhiều tab
 
 ## Nghiệp vụ được bổ sung
 

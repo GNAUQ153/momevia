@@ -41,7 +41,7 @@ try {
   design.document.personalization = { version: 1, mode: 'list', names: [{ row: 2, name: 'Khánh An' }, { row: 3, name: 'Khánh An' }] };
   editInvitation(design.document, 'zone', 'UTC');
   editInvitation(design.document, 'date', new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16));
-  editInvitation(design.document, 'venue', 'Vườn Ngọc Lan — địa điểm kiểm thử');
+  editInvitation(design.document, 'venue', 'Vườn Ngọc Lan - địa điểm kiểm thử');
   design = await save(design);
   assert.equal(design.document.elements.find(e => e.id === 'hero-photo').props.assetId, photo.props.assetId);
   completed.push('personalized template, image upload and draft readback');

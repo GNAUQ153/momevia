@@ -1,4 +1,4 @@
-# Phase 4.1 — Typography
+# Phase 4.1 - Typography
 
 - Heading: Bricolage Grotesque (normal 400–800); body: Be Vietnam Pro (normal 400/500/600/700/800, italic 400/600); artistic: Fraunces (normal/italic 400–800).
 - Tải các subset latin, latin-ext, vietnamese từ Google Fonts và OFL 1.1 từ kho google/fonts. Các nguồn và SHA-256 được ghi trong manifest; không sửa binary gốc. Font cũ được giữ cho Canvas và fallback.

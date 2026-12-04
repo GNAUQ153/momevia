@@ -1,4 +1,4 @@
-# Phase 3.2B — Tách trách nhiệm DesignsService
+# Phase 3.2B - Tách trách nhiệm DesignsService
 
 ## Phạm vi
 

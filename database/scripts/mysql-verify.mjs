@@ -51,10 +51,10 @@ try {
            (SELECT COUNT(*) FROM refund_review_requests) AS refund_requests_count,
            (SELECT COUNT(*) FROM refund_review_events) AS refund_events_count
   `);
-  console.log('PASS — MySQL Schema', versions);
+  console.log('PASS - MySQL Schema', versions);
   console.log('Số bản ghi:', counts[0]);
 } catch (error) {
-  console.error('FAIL — MySQL:', error.message);
+  console.error('FAIL - MySQL:', error.message);
   process.exitCode = 1;
 } finally {
   await client.close();

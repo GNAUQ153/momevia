@@ -1,4 +1,4 @@
-# Auth V4A — xác nhận chính sách khi đăng ký email
+# Auth V4A - xác nhận chính sách khi đăng ký email
 
 API POST `/api/auth/register` yêu cầu `consent: { terms: true, privacy: true, version: "2026-11-28.1" }`. Đây là thay đổi hợp đồng API: frontend và backend phải phát hành đồng bộ. Không áp dụng riêng backend lên Railway khi Hostinger còn bản cũ. Client cũ sẽ bị từ chối đăng ký, không mất tài khoản hiện có.
 

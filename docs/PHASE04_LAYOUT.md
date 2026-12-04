@@ -1,4 +1,4 @@
-# Phase 4.3A — Layout Foundation
+# Phase 4.3A - Layout Foundation
 
 ## Phạm vi
 

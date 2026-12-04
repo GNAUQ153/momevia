@@ -1,0 +1,26 @@
+.landing-occasions .landing-occasions__heading h2 {
+  font-size: clamp(2rem, 4.8vw, 4.25rem);
+}
+
+.occasion-card {
+  display: block;
+  position: relative;
+  aspect-ratio: 5 / 7;
+  container-type: inline-size;
+  overflow: clip;
+  box-shadow: 0 9px 18px #32223c28;
+}
+
+.occasion-card > .cs-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(calc(100cqw / 600px));
+  transform-origin: top left;
+}
+
+@media (max-width: 720px), (hover: none), (pointer: coarse) {
+  .landing-occasions .landing-occasions__heading h2 {
+    font-size: clamp(1.75rem, 7.5vw, 3.25rem);
+  }
+}

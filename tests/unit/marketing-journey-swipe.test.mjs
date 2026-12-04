@@ -94,7 +94,7 @@ test('Ngôn ngữ và CSS mobile có hướng dẫn vuốt và thanh điều hư
   const css = source('../../web/css/marketing-journey.css');
   const page = source('../../web/js/pages/home.js');
   assert.notEqual(vi['home.journey.swipeHint'], en['home.journey.swipeHint']);
-  assert.match(page, /home\.journey\.swipeHint/);
+  assert.doesNotMatch(page, /home\.journey\.swipeHint/);
   assert.match(css, /grid-auto-columns: minmax\(112px, 1fr\)/);
   assert.match(css, /font-size: 13px/);
   assert.match(css, /touch-action:\s*pan-y\s+pinch-zoom\s*;/);

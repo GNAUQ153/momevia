@@ -32,12 +32,12 @@ test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML n
   // Bảng giá đã gỡ: trang chủ không còn dẫn tới /pricing.
   assert.doesNotMatch(html, /href="\/pricing"/);
   assert.match(html, /id="how-it-works"/);
-  assert.match(html, /aria-labelledby="mkt-experience-title"/);
-  assert.match(html, /Người nhận mở trực tiếp trên trình duyệt/);
+  assert.match(html, /aria-labelledby="home-guide"/);
+  assert.doesNotMatch(html, /landing-guide__note/);
   assert.match(html, /<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">/);
   assert.match(html, /<details class="mkt-faq__item">/);
   assert.match(html, /Dịp quen thuộc/);
-  assert.match(html, /data-open-home-demo/);
+  assert.match(html, /href="\/explore" data-link data-home-explore/);
 });
 
 test('Không dựng số liệu hay đánh giá giả và không dùng emoji trong content', () => {

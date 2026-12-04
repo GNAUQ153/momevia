@@ -6,6 +6,7 @@ import { CardExperience } from '../card-studio/render/experience.js';
 import { mountRsvp } from '../gifts/rsvp.js';
 
 const assets = {
+  graduate: '/assets/envelope-studio/original-seven/graduation-pink/pink-photo.png',
   photo: '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png',
   poster: '/assets/envelope-studio/original-seven/disco-birthday/disco-photo.png',
 };
@@ -33,7 +34,7 @@ export async function renderPurposeArt(host, signal) {
   }
 
   const frame = design.card.elements.find(element => element.type === 'image');
-  if (frame) frame.props.assetId = 'photo';
+  if (frame) frame.props.assetId = design.mode === 'invitation' ? 'graduate' : 'photo';
 
   const experience = new CardExperience(scene, {
     signal, assetUrl, labels: playerLabels(), text: cardText, initials: cardInitials, showHint: false,

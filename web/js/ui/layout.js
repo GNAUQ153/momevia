@@ -2,46 +2,50 @@ import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { attr, localeControl, text } from "../core/i18n.js";
 
-const EXPLORE_OCCASIONS = [
-  { theme: 'wedding', iconName: 'heart' },
-  { theme: 'birthday', iconName: 'gift' },
-  { theme: 'graduation', iconName: 'star' },
-  { theme: 'meetup', iconName: 'calendar' },
-  { theme: 'christmas', iconName: 'sparkles' },
+const EXPLORE_OCCASIONS = {
+  wedding: ['wedding', 'heart', 'cardStudio.theme.wedding'],
+  birthday: ['birthday', 'gift', 'cardStudio.theme.birthday'],
+  graduation: ['graduation', 'star', 'cardStudio.theme.graduation'],
+  meetup: ['meetup', 'calendar', 'cardStudio.theme.meetup'],
+  christmas: ['christmas', 'sparkles', 'cardStudio.theme.christmas'],
+  tet: ['vintage', 'star', 'home.horizon.year.tet.name'],
+  womensDay: ['wedding,vintage', 'heart', 'home.horizon.year.womensDay.name'],
+  teachersDay: ['vintage', 'layers', 'home.horizon.year.teachersDay.name'],
+  newYear: ['y2k,meetup', 'sparkles', 'home.horizon.year.newYear.name'],
+};
+const EXPLORE_GROUPS = [
+  { type: 'invitation', art: 'editorial-noir', occasions: ['wedding', 'birthday', 'graduation', 'meetup', 'tet', 'christmas', 'newYear'] },
+  { type: 'greeting', art: 'cherry-post', occasions: ['birthday', 'graduation', 'tet', 'womensDay', 'teachersDay', 'christmas', 'newYear'] },
 ];
-const OCCASION_FILTER = EXPLORE_OCCASIONS.map(({ theme }) => theme).join(',');
 
 function exploreMenu(id) {
   return `<div class="nav-explore" data-nav-explore>
-    <button type="button" class="nav-explore__trigger" aria-expanded="false" aria-controls="${id}">
-      ${text('shell.nav.explore')}${icon('chevron-down', 14)}
-    </button>
+    <div class="nav-explore__types" role="group" ${attr('aria-label', 'shell.nav.explore')}>
+      ${EXPLORE_GROUPS.map(({ type }) => `<button type="button" class="nav-explore__trigger" data-nav-type="${type}" aria-expanded="false" aria-controls="${id}">
+        ${text(`shell.nav.exploreMenu.${type}`)}${icon('chevron-down', 14)}
+      </button>`).join('')}
+    </div>
     <div class="nav-explore__menu" id="${id}" inert>
       <div class="nav-explore__body">
         <div class="nav-explore__categories">
-          <a class="nav-explore__heading" href="/explore?style=${OCCASION_FILTER}" data-link>
-            ${text('shell.nav.exploreMenu.occasion')}${icon('arrow-up-right', 14)}
-          </a>
-          <ul class="nav-explore__occasions" role="list">
-            ${EXPLORE_OCCASIONS.map(({ theme, iconName }) => `<li><a href="/explore?style=${theme}" data-link>
-              ${icon(iconName, 19)}<span>${text(`cardStudio.theme.${theme}`)}</span>
-            </a></li>`).join('')}
-          </ul>
-          <div class="nav-explore__shortcuts">
-            <a href="/explore" data-link>${text('shell.nav.exploreMenu.all')}${icon('arrow', 15)}</a>
-            <a href="/explore?style=vintage,y2k" data-link>${text('shell.nav.exploreMenu.style')}${icon('arrow', 15)}</a>
-          </div>
-        </div>
-        <figure class="nav-explore__sample">
-          <div class="nav-explore__sample-art">
-            <div class="nav-explore__invite">
-              <span class="nav-explore__invite-kicker">${text('shell.nav.exploreMenu.sampleKicker')}</span>
-              <strong>${text('shell.nav.exploreMenu.sampleTitle')}</strong>
-              <span class="nav-explore__invite-detail">${text('shell.nav.exploreMenu.sampleDetails')}</span>
+          ${EXPLORE_GROUPS.map(({ type, occasions }, index) => `<div data-nav-panel="${type}" id="${id}-${type}" ${index ? 'hidden' : ''}>
+            <ul class="nav-explore__occasions" role="list">
+              ${occasions.map(occasion => {
+                const [style, symbol, label] = EXPLORE_OCCASIONS[occasion];
+                return `<li><a href="/explore?style=${style}&amp;cardType=${type}" data-link>
+                  ${icon(symbol, 19)}<span>${text(label)}</span>
+                </a></li>`;
+              }).join('')}
+            </ul>
+            <div class="nav-explore__shortcuts">
+              <a href="/explore?cardType=${type}" data-link>${text('shell.nav.exploreMenu.all')}${icon('arrow', 15)}</a>
+              <a href="/explore?style=vintage,y2k&amp;cardType=${type}" data-link>${text('shell.nav.exploreMenu.style')}${icon('arrow', 15)}</a>
             </div>
-            <img class="nav-explore__flower" src="/assets/card-studio/flower-bloom/burgundy-rose.webp" alt="" width="132" height="132" loading="lazy" decoding="async" />
-          </div>
-          <figcaption>${text('shell.nav.exploreMenu.sampleCaption')}</figcaption>
+          </div>`).join('')}
+        </div>
+        <figure class="nav-explore__sample" aria-hidden="true">
+          ${EXPLORE_GROUPS.map(({ type, art }, index) => `<img data-nav-art="${type}" src="/assets/card-studio/occasion-art/${art}-open.webp" alt=""
+            width="550" height="510" loading="lazy" decoding="async" ${index ? 'hidden' : ''} />`).join('')}
         </figure>
       </div>
     </div>
@@ -54,31 +58,39 @@ function bindExploreMenus(root) {
   const controller = new AbortController();
   const { signal } = controller;
   for (const wrapper of menus) {
-    const trigger = wrapper.querySelector('.nav-explore__trigger');
+    const triggers = [...wrapper.querySelectorAll('[data-nav-type]')];
     const menu = wrapper.querySelector('.nav-explore__menu');
-    const setOpen = open => {
-      menu.inert = !open;
-      wrapper.toggleAttribute('data-open', open);
-      trigger.setAttribute('aria-expanded', String(open));
+    let activeTrigger;
+    const setOpen = trigger => {
+      activeTrigger = trigger;
+      const mode = trigger?.dataset.navType;
+      menu.inert = !mode;
+      wrapper.toggleAttribute('data-open', Boolean(mode));
+      for (const button of triggers) button.setAttribute('aria-expanded', String(button === trigger));
+      if (!mode) return;
+      for (const panel of menu.querySelectorAll('[data-nav-panel]')) panel.hidden = panel.dataset.navPanel !== mode;
+      for (const art of menu.querySelectorAll('[data-nav-art]')) art.hidden = art.dataset.navArt !== mode;
     };
-    trigger.addEventListener('click', () => setOpen(menu.inert));
+    for (const trigger of triggers) {
+      trigger.addEventListener('click', () => setOpen(activeTrigger === trigger ? null : trigger), { signal });
+    }
     wrapper.addEventListener('focusout', event => {
-      if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(false);
+      if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(null);
     });
     wrapper.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || menu.inert) return;
       event.stopPropagation();
-      trigger.focus({ preventScroll: true });
-      setOpen(false);
+      activeTrigger?.focus({ preventScroll: true });
+      setOpen(null);
     });
     menu.addEventListener('click', event => {
       if (event.target.closest('a')) {
-        trigger.focus({ preventScroll: true });
-        setOpen(false);
+        activeTrigger?.focus({ preventScroll: true });
+        setOpen(null);
       }
     });
     root.ownerDocument.addEventListener('pointerdown', event => {
-      if (!wrapper.contains(event.target) && !menu.inert) setOpen(false);
+      if (!wrapper.contains(event.target) && !menu.inert) setOpen(null);
     }, { signal });
   }
   return () => controller.abort();
@@ -98,8 +110,9 @@ export function createLayout({ state, header, footer }) {
     const signedIn = Boolean(state.user);
     const homeLink = activeLink("/", text("shell.nav.home"));
     const aboutLink = activeLink("/about", text("shell.nav.about"));
-    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu'), aboutLink];
-    const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink];
+    const createLink = `<a class="nav-create" href="/design/new" data-link aria-haspopup="dialog">${icon('pencil', 16)} ${text('shell.nav.createTemplate')}</a>`;
+    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu'), aboutLink, createLink];
+    const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink, createLink];
     const studioActive = location.pathname === "/studio";
     const nextHeaderKey = JSON.stringify([
       location.pathname, state.user?.name, state.user?.role, signedIn,

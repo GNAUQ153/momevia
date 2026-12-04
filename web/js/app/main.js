@@ -7,7 +7,6 @@ import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
 import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
-import {mountFloatingCta} from '../ui/floating-cta.js';
 import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import {mountCoverLoading} from '../core/cover-loading.js';
@@ -28,18 +27,18 @@ import { createLayout } from "../ui/layout.js";
 import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
-import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
 import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
+import { mountSeasonSnow } from '../features/marketing/season-campaign.js';
+import { mountHomeGuide } from '../features/marketing/guide.js';
+import { mountOccasionCards } from '../features/marketing/occasion-cards.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
-import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignCarousel, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
 
-const floatingCta=mountFloatingCta();
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
 mountCreateDialog(document);
 const main = document.getElementById("main");
@@ -51,7 +50,7 @@ const toast = createToast(document.getElementById("toast-host"));
 const header = document.getElementById("site-header");
 const footer = document.getElementById("site-footer");
 const modalIsolation = createModalIsolation(() => [main, header, footer,
-  document.querySelector('.site-tools'), document.querySelector('[data-floating-cta]')]);
+  document.querySelector('.site-tools')]);
 let routeController = null,
   renderGeneration = 0,
   disposeInbox = null;
@@ -225,59 +224,23 @@ function mountHome() {
   const { signal } = lifetime;
   main.innerHTML = home();
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
-  const disposeSeason = mountSeasonCampaign(main, { signal });
   const disposeChoices = mountHomeChoices(main);
-  mountLetterDemo(main, { signal });
+  mountHomeGuide(main, signal);
   mountOccasions(main, signal);
+  mountOccasionCards(main, signal);
   mountHorizon(main, { signal });
   mountPurposeShowcase(main, signal);
-  const demoHost = main.querySelector('[data-hero-card]');
-  const demo = mountHeroCard(demoHost, signal);
-  const openDemo = main.querySelector('[data-open-home-demo]');
-  openDemo.addEventListener('click', async () => {
-    try {
-      const experience = await demo;
-      if (!experience || signal.aborted) return;
-      const showcase = demoHost.closest('#home-demo');
-      showcase.focus({ preventScroll: true });
-      showcase.scrollIntoView({ block: 'nearest' });
-      await experience.open();
-    } catch {
-      if (!signal.aborted) navigate('/explore');
-    }
-  }, { signal });
-  // Khối nổi bật: các bộ thiết kế của Card Studio (kho mẫu Canvas đã gỡ), vẽ bằng cùng bộ render với Studio.
-  void mountDesignSets(main.querySelector('#home-featured-gifts'), signal);
-  mountDesignCarousel(main.querySelector('#home-featured-gifts'), signal);
+  void mountHeroCard(main.querySelector('[data-hero-card]'), signal).catch(() => {});
+  mountSeasonSnow(main.querySelector('.landing-season'), signal);
+  const seasonEnvelope = main.querySelector('[data-season-envelope]');
+  void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => {});
   loadIdentity().then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
   }, () => {});
-  const moment = main.querySelector('[data-moment]');
-  const momentHost = moment.parentNode;
-  const preference = matchMedia("(prefers-reduced-motion: reduce)");
-  const kitPromise = import('/assets/moments/moments.js');
-  let momentWork = Promise.resolve(), version = 0;
-  function syncMoment() {
-    const request = ++version;
-    momentWork = momentWork.then(async () => {
-      const kit = await kitPromise;
-      if (signal.aborted || request !== version) return;
-      kit.unmountAll(momentHost);
-      delete moment.dataset.momentStill;
-      await kit.mount(moment);
-      if (signal.aborted) kit.unmountAll(momentHost);
-    }).catch(() => {});
-  }
-  syncMoment();
-  const removeLocaleListener = onLocaleChange(syncMoment);
-  preference.addEventListener("change", syncMoment, { signal });
   return { dispose() {
     lifetime.abort();
     disposeMarketingMotion();
-    disposeSeason();
     disposeChoices();
-    removeLocaleListener();
-    moment.__moment?.destroy?.();
   } };
 }
 async function render({ transition = false, resetScroll = false } = {}) {
@@ -299,13 +262,13 @@ async function render({ transition = false, resetScroll = false } = {}) {
     updatePageType(isHome);
     document.body.classList.remove('is-designing', 'is-playing-gift');
     document.body.classList.toggle('is-home', isHome);
+    document.body.classList.toggle('is-about', /^\/about\/?$/.test(location.pathname));
     document.body.classList.toggle('is-creator', /^\/creator\/?$/.test(location.pathname));
     document.body.classList.toggle('is-auth', isAuth);
     document.body.classList.toggle("is-auth-entry", /^\/(login|register)\/?$/.test(location.pathname));
     document.documentElement.classList.toggle('m-enter', isHome);
     document.getElementById('announcement').hidden = location.pathname.startsWith('/g/');
     refreshNav();
-    floatingCta.sync(location.pathname);
   }
   function showPage(html) {
     if (generation !== renderGeneration) return;
@@ -591,7 +554,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (generation !== renderGeneration) return;
         main.innerHTML = adminPage(tickets.value?.requests ?? null, state.user);
       }
-    } else if (route === "about") showPage(aboutPage());
+    } else if (route === "about") {
+      showPage(aboutPage());
+      const lifetime = new AbortController();
+      routeController = { dispose: () => lifetime.abort() };
+      void mountDesignSets(main, lifetime.signal).catch(() => {});
+    }
     else if (route === "recover" || route === "verify-email") {
       const verify = route === "verify-email";
       let pending;
@@ -988,12 +956,6 @@ window.addEventListener("popstate", (event) => {
   if (sameDocument(previous.href, location.href)) return;
   render({ transition: canTransitionPage(previous.pathname) && canTransitionPage(location.pathname) });
 });
-function updateScrollTools() {
-  const button = document.getElementById("back-to-top");
-  if (button) button.hidden = window.scrollY < 420;
-}
-window.addEventListener("scroll", updateScrollTools, { passive: true });
-updateScrollTools();
 function loadOnce(load) {
   let pending;
   return () => pending ??= load().catch(error => {

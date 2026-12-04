@@ -5,16 +5,16 @@ import { CardExperience } from './render/experience.js';
 
 function sampleDocument(templateId, heroDemo) {
   const design = createCardDesign({ templateId, copy: key => t(key) });
-  if (heroDemo) {
-    design.openEffect = { kind: 'none', intensity: 1, sound: false };
-    design.items.sticker = { kind: 'sticker', stickerId: 'daisy' };
-    design.items.photo = { kind: 'photo', assetId: 'sample-memory' };
-  } else if (templateId === 'christmas-classic') {
+  if (heroDemo) design.openEffect = { kind: 'none', intensity: 1, sound: false };
+  if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
       sticker: { kind: 'sticker', stickerId: 'pine' },
       record: { kind: 'record', trackId: 'music-wintery' },
       photo: { kind: 'photo', assetId: 'sample-memory' },
     });
+  } else if (heroDemo) {
+    design.items.sticker = { kind: 'sticker', stickerId: 'daisy' };
+    design.items.photo = { kind: 'photo', assetId: 'sample-memory' };
   }
   return {
     cardStudio: design,

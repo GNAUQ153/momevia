@@ -106,6 +106,7 @@ export function mountHorizon(root, { signal } = {}) {
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
   const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
+  const canPreview = view.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
   const rotationToggle = section.querySelector('[data-hz-year-toggle]');
   let cards;
   let faces;
@@ -119,6 +120,7 @@ export function mountHorizon(root, { signal } = {}) {
   let hovered = false;
   let touching = false;
   let paused = false;
+  let previewCard;
   let drag;
 
   function paint() {
@@ -134,6 +136,7 @@ export function mountHorizon(root, { signal } = {}) {
   const schedule = () => { if (!frame) frame = view.requestAnimationFrame(paint); };
 
   function layout() {
+    setPreview(null);
     stopRotation();
     const index = stride ? Math.round(viewport.scrollLeft / stride) : count;
     const [first, second] = cards;
@@ -176,6 +179,7 @@ export function mountHorizon(root, { signal } = {}) {
   }
 
   function move(step, instant = false) {
+    setPreview(null);
     stopRotation();
     normalizeLoop();
     const index = Math.round(viewport.scrollLeft / stride);
@@ -192,9 +196,17 @@ export function mountHorizon(root, { signal } = {}) {
     rotationFrame = 0;
   }
 
+  function setPreview(card) {
+    if (card === previewCard) return;
+    previewCard?.removeAttribute('data-year-preview');
+    previewCard = card;
+    previewCard?.setAttribute('data-year-preview', '');
+    restartRotation();
+  }
+
   function restartRotation() {
     view.clearTimeout(timer);
-    if (!visible || paused || touching || drag || reduced.matches ||
+    if (!visible || paused || previewCard || touching || drag || reduced.matches ||
         section.ownerDocument.hidden || viewport.matches(':focus-within') ||
         section.querySelector('[data-hz-step]:focus-visible')) {
       stopRotation();
@@ -269,6 +281,8 @@ export function mountHorizon(root, { signal } = {}) {
     hovered = false;
     restartRotation();
   }, options);
+  viewport.addEventListener('pointerleave', () => setPreview(null), options);
+  canPreview.addEventListener('change', () => setPreview(null), options);
   viewport.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch') {
       touching = true;
@@ -278,11 +292,17 @@ export function mountHorizon(root, { signal } = {}) {
     restartRotation();
   }, options);
   viewport.addEventListener('pointermove', event => {
+    if (!drag && event.pointerType !== 'touch' && canPreview.matches) {
+      const card = event.target.closest('.hz-frame__surface')?.closest('.hz-frame');
+      if (card) setPreview(card);
+      return;
+    }
     if (drag?.id !== event.pointerId) return;
     const delta = event.clientX - drag.start;
     if (!drag.moved && Math.abs(delta) < 8) return;
     if (!drag.moved) {
       drag.moved = true;
+      setPreview(null);
       viewport.setPointerCapture(event.pointerId);
       viewport.setAttribute('data-dragging', '');
     }
@@ -316,6 +336,7 @@ export function mountHorizon(root, { signal } = {}) {
   }, { ...options, passive: true });
   viewport.addEventListener('wheel', event => {
     if (event.deltaX !== 0 || event.shiftKey) {
+      setPreview(null);
       stopRotation();
       restartRotation();
     }

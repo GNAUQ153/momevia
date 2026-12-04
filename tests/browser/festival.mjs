@@ -11,11 +11,12 @@ export async function runFestivalBrowser(base) {
     page.on('pageerror', error => errors.push(error.message));
     await page.clock.setFixedTime(new Date('2026-12-05T02:00:00Z'));
     await page.goto(base);
-    const lights = page.locator('.festival-lights');
-    await lights.waitFor({ state: 'visible' });
-    assert.match(await page.locator('[data-season-countdown]').innerText(), /19 ngày 15 giờ/);
+    const season = page.locator('[data-season-campaign]');
+    await season.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.festival-lights').isVisible(), false);
+    assert.match(await season.locator('[data-season-countdown]').innerText(), /19 ngày 15 giờ/);
+    assert.equal(await season.getAttribute('data-season'), 'christmas');
     // Lịch bắt đầu từ Giáng sinh và giữ các điều khiển khi tự chuyển.
-    assert.equal(await page.locator('.hz-hero').getAttribute('data-season'), 'christmas');
     const originals = page.locator('.hz-frame:not([aria-hidden])');
     assert.equal(await originals.count(), 8);
     assert.equal(await page.locator('.hz-year__progress').count(), 0);
@@ -85,11 +86,8 @@ export async function runFestivalBrowser(base) {
     });
     await next.click();
     await waitForIndex(8);
-    const tickerToggle = page.locator('[data-hz-ticker-toggle]');
-    await tickerToggle.click();
-    assert.equal(await tickerToggle.getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('.hz-ticker[data-paused]').count(), 1);
-    await page.waitForFunction(() => globalThis.document.querySelectorAll('.festival-particles i').length === 30);
+    await season.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => globalThis.document.querySelectorAll('[data-season-campaign] .festival-particles i').length === 30);
     const tree = page.locator('[data-festival-tree]');
     await tree.press('Enter');
     assert.equal(await tree.getAttribute('aria-pressed'), 'true');
@@ -116,7 +114,8 @@ export async function runFestivalBrowser(base) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
-    await page.waitForFunction(() => globalThis.document.querySelectorAll('.festival-particles i').length === 12);
+    await season.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => globalThis.document.querySelectorAll('[data-season-campaign] .festival-particles i').length === 12);
     assert.equal(await page.locator('.festival-sleigh').count(), 0);
     await carousel.focus();
     await carousel.press('ArrowLeft');
@@ -128,9 +127,12 @@ export async function runFestivalBrowser(base) {
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'festival-home-390.png'), fullPage: true });
     }
 
+    await page.clock.setFixedTime(new Date('2027-01-05T02:00:00Z'));
+    await page.goto(base);
+    assert.equal(await season.count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
-  console.log('PASS festival browser: countdown, header, calendar, system motion preference, design sets and mobile snow.');
+  console.log('PASS festival browser: December section, Advent, reduced motion, design sets and mobile snow.');
 }

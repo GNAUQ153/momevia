@@ -67,7 +67,7 @@ export async function runLocaleBrowser(base) {
     await locale.selectOption('en');
     await page.getByRole('heading', { name: 'Welcome back!' }).waitFor();
     await page.goto(base);
-    const homeHeading = page.locator('.mkt-hero h1');
+    const homeHeading = page.locator('.landing-hero h1');
     await homeHeading.waitFor();
     const header = page.locator('#site-header');
     const headerSizes = await header.evaluate(node => {
@@ -77,7 +77,7 @@ export async function runLocaleBrowser(base) {
         gap: style('.nav-links').columnGap,
         nav: style('.nav-links a').fontSize,
         active: style('.nav-links a[aria-current="page"]').fontWeight,
-        other: style('.nav-links a:not([aria-current])').fontWeight,
+        other: style('.nav-links > a:not([aria-current])').fontWeight,
         button: style('.login-trigger').fontSize,
         locale: style('[data-locale-select]').fontSize,
       };
@@ -85,9 +85,7 @@ export async function runLocaleBrowser(base) {
     assert.deepEqual(headerSizes, {
       row: 72, gap: '24px', nav: '15px', active: '600', other: '500', button: '14px', locale: '14px',
     });
-    // Tiêu đề hero đổi theo mùa (Horizon); so với đúng bộ chữ của mùa đang hiển thị.
-    const season = await page.locator('.mkt-hero').getAttribute('data-season');
-    assert.equal((await homeHeading.innerText()).replace(/\s+/g, ' ').trim(), `${en[`home.horizon.${season}.title`]} ${en[`home.horizon.${season}.emphasis`]}`);
+    assert.equal((await homeHeading.innerText()).replace(/\s+/g, ' ').trim(), `${en['home.landing.title']} ${en['home.landing.emphasis']}`);
     await capture(page, 'locale-home-en-desktop.png');
     // Khám phá giờ là trang bộ thiết kế của Card Studio, dịch theo ngôn ngữ đang chọn.
     await page.goto(base + '/explore');

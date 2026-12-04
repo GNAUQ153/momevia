@@ -122,7 +122,7 @@ test('home and pricing CTAs stay visible after their intro, but hide at the foot
  const control={getBoundingClientRect:()=>box(controlTop)};
  const journey={getBoundingClientRect:()=>box(journeyTop,600)};
  const demo={getBoundingClientRect:()=>box(demoTop,450)};
- const targets=new Map([['.mkt-hero .mkt-actions',source],['.pricing-intro',source],['[data-mkt-journey]',journey],['.mkt-journey__showcase',demo]]);
+ const targets=new Map([['[data-home-actions]',source],['.pricing-intro',source],['[data-mkt-journey]',journey],['.mkt-journey__showcase',demo]]);
  const main={querySelector:selector=>targets.get(selector)||(selector==='dialog[open]'&&dialogOpen?{}:null),querySelectorAll:()=>[control]};
  const panel={hidden:true,dataset:{},contains:()=>false,querySelector:()=>null,querySelectorAll:()=>[],getBoundingClientRect:()=>box(650,122)};
  try{

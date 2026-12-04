@@ -2,62 +2,91 @@ import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { attr, localeControl, text } from "../core/i18n.js";
 
-// Danh mục của menu "Khám phá mẫu": mở khi rê chuột hoặc focus bàn phím, đóng khi rời khỏi vùng menu.
-const EXPLORE_MENU = [
-  { id: 'all', href: '/explore', symbol: 'layers' },
-  // Không chia theo loại thiệp: loại (chúc/mời) được chọn khi tạo thiết kế, bộ nào cũng dùng được cho cả hai.
-  { id: 'occasion', href: '/explore?style=wedding,birthday,graduation,meetup,christmas', symbol: 'gift' },
-  { id: 'style', href: '/explore?style=vintage,y2k', symbol: 'sparkles' },
+const EXPLORE_OCCASIONS = [
+  { theme: 'wedding', iconName: 'heart' },
+  { theme: 'birthday', iconName: 'gift' },
+  { theme: 'graduation', iconName: 'star' },
+  { theme: 'meetup', iconName: 'calendar' },
+  { theme: 'christmas', iconName: 'sparkles' },
 ];
+const OCCASION_FILTER = EXPLORE_OCCASIONS.map(({ theme }) => theme).join(',');
 
-function exploreMenu() {
-  const active = location.pathname === '/explore';
+function exploreMenu(id) {
   return `<div class="nav-explore" data-nav-explore>
-    <a href="/explore" data-link class="nav-explore__trigger ${active ? 'is-active' : ''}" ${active ? 'aria-current="page"' : ''}
-      aria-haspopup="true" aria-expanded="false" aria-controls="nav-explore-menu">${text('shell.nav.explore')}${icon('chevron-down', 14)}</a>
-    <div class="nav-explore__menu" id="nav-explore-menu" hidden>
-      <ul class="nav-explore__list" role="list">${EXPLORE_MENU.map(({ id, href, symbol }) => `<li>
-        <a class="nav-explore__item" href="${href}" data-link>
-          <span class="nav-explore__icon" aria-hidden="true">${icon(symbol, 18)}</span>
-          <span class="nav-explore__text"><strong>${text(`shell.nav.exploreMenu.${id}`)}</strong><small>${text(`shell.nav.exploreMenu.${id}Hint`)}</small></span>
-        </a>
-      </li>`).join('')}</ul>
+    <button type="button" class="nav-explore__trigger" aria-expanded="false" aria-controls="${id}">
+      ${text('shell.nav.explore')}${icon('chevron-down', 14)}
+    </button>
+    <div class="nav-explore__menu" id="${id}" inert>
+      <div class="nav-explore__body">
+        <div class="nav-explore__categories">
+          <a class="nav-explore__heading" href="/explore?style=${OCCASION_FILTER}" data-link>
+            ${text('shell.nav.exploreMenu.occasion')}${icon('arrow-up-right', 14)}
+          </a>
+          <ul class="nav-explore__occasions" role="list">
+            ${EXPLORE_OCCASIONS.map(({ theme, iconName }) => `<li><a href="/explore?style=${theme}" data-link>
+              ${icon(iconName, 19)}<span>${text(`cardStudio.theme.${theme}`)}</span>
+            </a></li>`).join('')}
+          </ul>
+          <div class="nav-explore__shortcuts">
+            <a href="/explore" data-link>${text('shell.nav.exploreMenu.all')}${icon('arrow', 15)}</a>
+            <a href="/explore?style=vintage,y2k" data-link>${text('shell.nav.exploreMenu.style')}${icon('arrow', 15)}</a>
+          </div>
+        </div>
+        <figure class="nav-explore__sample">
+          <div class="nav-explore__sample-art">
+            <div class="nav-explore__invite">
+              <span class="nav-explore__invite-kicker">${text('shell.nav.exploreMenu.sampleKicker')}</span>
+              <strong>${text('shell.nav.exploreMenu.sampleTitle')}</strong>
+              <span class="nav-explore__invite-detail">${text('shell.nav.exploreMenu.sampleDetails')}</span>
+            </div>
+            <img class="nav-explore__flower" src="/assets/card-studio/flower-bloom/burgundy-rose.webp" alt="" width="132" height="132" loading="lazy" decoding="async" />
+          </div>
+          <figcaption>${text('shell.nav.exploreMenu.sampleCaption')}</figcaption>
+        </figure>
+      </div>
     </div>
   </div>`;
 }
 
-// Mở/đóng menu thả xuống: rê chuột, focus bàn phím và Escape.
-function bindExploreMenu(root) {
-  const wrapper = root.querySelector?.('[data-nav-explore]');
-  if (!wrapper) return;
-  const trigger = wrapper.querySelector('.nav-explore__trigger');
-  const menu = wrapper.querySelector('.nav-explore__menu');
-  let timer;
-  const setOpen = open => {
-    clearTimeout(timer);
-    menu.hidden = !open;
-    wrapper.toggleAttribute('data-open', open);
-    trigger.setAttribute('aria-expanded', String(open));
-  };
-  // Chỉ chuột mới mở bằng rê (laptop cảm ứng vẫn dùng được); chạm tay đi thẳng tới trang Khám phá.
-  wrapper.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') setOpen(true); });
-  // Trễ một chút để kịp di chuột từ chữ xuống menu mà không bị đóng.
-  wrapper.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'mouse') timer = setTimeout(() => setOpen(false), 160);
-  });
-  wrapper.addEventListener('focusin', () => setOpen(true));
-  wrapper.addEventListener('focusout', event => { if (!wrapper.contains(event.relatedTarget)) setOpen(false); });
-  wrapper.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || menu.hidden) return;
-    event.stopPropagation();
-    setOpen(false);
-    trigger.focus();
-  });
-  menu.addEventListener('click', event => { if (event.target.closest('a')) setOpen(false); });
+function bindExploreMenus(root) {
+  const menus = root.querySelectorAll?.('[data-nav-explore]');
+  if (!menus?.length) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  for (const wrapper of menus) {
+    const trigger = wrapper.querySelector('.nav-explore__trigger');
+    const menu = wrapper.querySelector('.nav-explore__menu');
+    const setOpen = open => {
+      menu.inert = !open;
+      wrapper.toggleAttribute('data-open', open);
+      trigger.setAttribute('aria-expanded', String(open));
+    };
+    trigger.addEventListener('click', () => setOpen(menu.inert));
+    wrapper.addEventListener('focusout', event => {
+      if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(false);
+    });
+    wrapper.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || menu.inert) return;
+      event.stopPropagation();
+      trigger.focus({ preventScroll: true });
+      setOpen(false);
+    });
+    menu.addEventListener('click', event => {
+      if (event.target.closest('a')) {
+        trigger.focus({ preventScroll: true });
+        setOpen(false);
+      }
+    });
+    root.ownerDocument.addEventListener('pointerdown', event => {
+      if (!wrapper.contains(event.target) && !menu.inert) setOpen(false);
+    }, { signal });
+  }
+  return () => controller.abort();
 }
 
 export function createLayout({ state, header, footer }) {
   let headerKey;
+  let disconnectExploreMenus;
   let footerRendered = false;
 
   function activeLink(path, label) {
@@ -67,20 +96,16 @@ export function createLayout({ state, header, footer }) {
 
   function refreshNav() {
     const signedIn = Boolean(state.user);
-    const links = [
-      activeLink("/", text("shell.nav.home")),
-      activeLink("/explore", text("shell.nav.explore")),
-      activeLink("/about", text("shell.nav.about")),
-    ];
-    // Thanh menu desktop dùng menu thả xuống; menu di động liệt kê danh mục ngay dưới "Khám phá mẫu".
-    const desktopLinks = [links[0], exploreMenu(), links[2]];
-    const mobileLinks = [links[0], links[1], ...EXPLORE_MENU.slice(1).map(({ id, href }) =>
-      `<a class="mobile-nav__sub" href="${href}" data-link>${text(`shell.nav.exploreMenu.${id}`)}</a>`), links[2]];
+    const homeLink = activeLink("/", text("shell.nav.home"));
+    const aboutLink = activeLink("/about", text("shell.nav.about"));
+    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu'), aboutLink];
+    const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink];
     const studioActive = location.pathname === "/studio";
     const nextHeaderKey = JSON.stringify([
       location.pathname, state.user?.name, state.user?.role, signedIn,
     ]);
     if (headerKey !== nextHeaderKey) {
+      disconnectExploreMenus?.();
       header.innerHTML = `
       <div class="festival-lights" aria-hidden="true"></div>
       <div class="container wrap nav-inner">
@@ -123,7 +148,7 @@ export function createLayout({ state, header, footer }) {
       </nav>
     `;
       headerKey = nextHeaderKey;
-      bindExploreMenu(header);
+      disconnectExploreMenus = bindExploreMenus(header);
     }
     if (footerRendered) return;
     footer.innerHTML = `

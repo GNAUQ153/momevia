@@ -27,7 +27,7 @@ async function exposedPoint(item) {
   return point;
 }
 
-async function clickExposed(item, page, { touch = false } = {}) {
+export async function clickExposed(item, page, { touch = false } = {}) {
   const point = await exposedPoint(item);
   if (touch) await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);
@@ -235,7 +235,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     }
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
-      await page.locator('.mkt-actions [data-home-create]').click();
+      await page.locator('.landing-actions [data-home-create]').click();
       await page.locator(`dialog.create-dialog a[href="/design/new?type=${mode}"]`).click();
       await waitForTemplate(null, mode);
       const unsealed = page.locator('.cs-studio .cs-env__open-surface');

@@ -295,11 +295,12 @@ export class EnvelopeView {
   #flap = null;
   #seal = null;
   #sealHolder;
+  #closeFlap;
   #opened = false;
   #lipHeights = new Map();
 
   /**
-   * @param {{ onActivate?: (event: Event) => void, rotatable?: boolean, signal?: AbortSignal, label?: string }} options
+   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, closeLabel?: string, rotatable?: boolean, signal?: AbortSignal, label?: string }} options
    */
   constructor(options = {}) {
     this.#options = options;
@@ -311,6 +312,12 @@ export class EnvelopeView {
     this.#sealHolder = html('button', 'cs-env__seal');
     this.#sealHolder.type = 'button';
     if (options.label) this.#sealHolder.setAttribute('aria-label', options.label);
+    if (options.onClose) {
+      this.#closeFlap = html('button', 'cs-env__close-flap');
+      this.#closeFlap.type = 'button';
+      this.#closeFlap.hidden = true;
+      this.#closeFlap.setAttribute('aria-label', options.closeLabel);
+    }
     this.element.append(this.body);
     this.#bind();
   }
@@ -357,6 +364,13 @@ export class EnvelopeView {
     const flapStickers = visible.filter(model => onFlap(design.envelope.shape, model));
     const flap = flapFaces(design, flapStickers, assetUrl);
     this.#flap = flap.node;
+    if (this.#closeFlap) {
+      const lining = this.#flap.querySelector('.cs-env__flap-in');
+      lining.append(this.#closeFlap);
+      lining.addEventListener('click', () => {
+        if (!this.#closeFlap.hidden) this.#options.onClose();
+      }, { signal: this.#options.signal });
+    }
     this.#seal = renderSeal(design.seal, initials);
     this.#sealHolder.replaceChildren(...(this.#seal ? [this.#seal] : []));
     this.#sealHolder.className = this.#seal ? 'cs-env__seal' : 'cs-env__open-surface';
@@ -373,31 +387,49 @@ export class EnvelopeView {
   }
 
   // Mở: niêm bung, nắp lật lên (kéo theo lớp lót), rồi Experience đưa vật phẩm lên.
-  async open({ reducedMotion = false, onFlapOpening } = {}) {
+  async open({ reducedMotion = false, compact = false, onFlapOpening } = {}) {
     if (this.#opened) return;
     this.#opened = true;
     this.#sealHolder.tabIndex = -1;
     this.body.classList.add('is-opening');
-    const timing = ms => (reducedMotion ? 1 : ms);
+    const timing = (normal, short) => reducedMotion ? 1 : compact ? short : normal;
     const seal = this.#sealHolder;
     const steps = [];
     // Giữ translateZ để dấu niêm luôn nằm trên nắp trong lúc bung.
     if (this.#seal) steps.push(seal.animate([{ transform: 'translate(-50%, -50%) translateZ(6px) scale(1)', opacity: 1 },
       { transform: 'translate(-50%, -50%) translateZ(6px) scale(1.12) rotate(-8deg)', opacity: 1, offset: .35 },
       { transform: 'translate(-50%, -58%) translateZ(6px) scale(.6) rotate(14deg)', opacity: 0 }],
-    { duration: timing(420), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished);
+    { duration: timing(420, 150), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished);
     await Promise.all(steps);
     if (!this.#opened) return;
     onFlapOpening?.();
     await this.#flap.animate([{ transform: 'translateZ(3.5px) rotateX(0deg)' }, { transform: 'translateZ(-3.5px) rotateX(180deg)' }],
-      { duration: timing(950), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished;
+      { duration: timing(950, 570), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished;
     this.body.classList.add('is-open');
     this.body.classList.remove('is-opening');
+  }
+
+  enableClose() {
+    if (this.#closeFlap) this.#closeFlap.hidden = false;
+  }
+
+  // Nắp chỉ gập lại sau khi các vật phẩm đã thu vào trong.
+  async foldClosed(reducedMotion) {
+    if (this.#closeFlap) this.#closeFlap.hidden = true;
+    if (!reducedMotion) {
+      await this.#flap.animate([
+        { transform: 'translateZ(-3.5px) rotateX(180deg)' },
+        { transform: 'translateZ(3.5px) rotateX(0deg)' },
+      ], { duration: 480, easing: 'cubic-bezier(.4,.15,.25,1)', fill: 'forwards' }).finished;
+    }
+    this.close();
+    this.#sealHolder.focus({ preventScroll: true });
   }
 
   // Đóng lại ngay (Studio dùng để quay về trạng thái ban đầu).
   close() {
     this.#opened = false;
+    if (this.#closeFlap) this.#closeFlap.hidden = true;
     this.#sealHolder.tabIndex = 0;
     for (const node of [this.#flap, this.#sealHolder]) for (const animation of node?.getAnimations() ?? []) animation.cancel();
     this.body.classList.remove('is-open', 'is-opening');
@@ -417,7 +449,7 @@ export class EnvelopeView {
   #bind() {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item]')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap')) return;
       this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false };
       this.element.setPointerCapture(event.pointerId);
     }, { signal });

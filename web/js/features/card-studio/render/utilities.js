@@ -8,11 +8,69 @@ export function updateCardCountdowns(root, now = Date.now()) {
   for (const node of root.querySelectorAll('[data-countdown-at]')) {
     const seconds = Math.max(0, Math.ceil((Number(node.dataset.countdownAt) - now) / 1000));
     const days = Math.floor(seconds / 86400);
+    // Khung đếm ngược cố định: bốn ô ngày/giờ/phút/giây.
+    const units = node.querySelectorAll('[data-unit]');
+    if (units.length) {
+      const values = { days, hours: Math.floor(seconds / 3600) % 24, minutes: Math.floor(seconds / 60) % 60, seconds: seconds % 60 };
+      for (const unit of units) {
+        const value = String(values[unit.dataset.unit]).padStart(2, '0');
+        if (unit.textContent !== value) unit.textContent = value;
+      }
+      continue;
+    }
     const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
     const value = days ? t('cardStudio.tf.daysClock', { days, clock }) : clock;
     if (node.textContent !== value) node.textContent = value;
   }
+}
+
+const mapsSearch = query => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+const mapsEmbed = query => 'https://www.google.com/maps?q=' + encodeURIComponent(query) + '&output=embed';
+
+// Bản đồ trên thiệp: khung nhúng vuông (người nhận) hoặc nút mở Google Maps.
+// Trong Studio không tải bản đồ thật (thiệp vẽ lại liên tục khi chỉnh); hiện hình bản đồ giả kèm địa chỉ.
+function mapUtility(root, { text, display, link }, interactive) {
+  const address = text?.trim() ?? '';
+  const href = link?.trim() || (address ? mapsSearch(address) : '');
+  if (display === 'embed') {
+    root.classList.add('cs-utility--map-embed');
+    if (interactive && address) {
+      const frame = html('iframe', 'cs-utility__map');
+      frame.src = mapsEmbed(address);
+      frame.title = address;
+      frame.loading = 'lazy';
+      frame.referrerPolicy = 'no-referrer';
+      root.append(frame);
+    } else {
+      const art = html('span', 'cs-utility__map-art', html('span', 'cs-utility__map-pin'));
+      art.setAttribute('aria-hidden', 'true');
+      root.append(art, html('span', 'cs-utility__map-address', address || t('cardStudio.tf.utility.map')));
+    }
+    return;
+  }
+  root.classList.add('cs-utility--map-button');
+  root.append(html('strong', '', address || t('cardStudio.tf.utility.map')));
+  const label = t('cardStudio.utility.openMaps');
+  if (interactive && href) {
+    const action = html('a', 'cs-utility__action', label);
+    action.href = href;
+    action.target = '_blank';
+    action.rel = 'noopener noreferrer';
+    root.append(action);
+  } else root.append(html('span', 'cs-utility__action', label));
+}
+
+function countdownFrame(date, label) {
+  const clock = html('time', 'cs-utility__countdown');
+  clock.dataset.countdownAt = String(date.getTime());
+  clock.dateTime = date.toISOString();
+  for (const unit of ['days', 'hours', 'minutes', 'seconds']) {
+    const value = html('span', 'cs-utility__count');
+    value.dataset.unit = unit;
+    clock.append(html('span', 'cs-utility__cell', value, html('small', '', t('cardStudio.utility.unit.' + unit))));
+  }
+  return [html('strong', '', label), clock];
 }
 
 function monthCalendar(dateTime) {
@@ -28,25 +86,40 @@ function monthCalendar(dateTime) {
     const value = i - start + 1;
     return html('span', value === day ? 'is-event-day' : '', value > 0 ? String(value) : '');
   });
-  return html('div', 'cs-utility__calendar', ...weekdays, ...cells);
+  const heading = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(monthStart);
+  return html('div', 'cs-utility__month', html('strong', 'cs-utility__month-name', heading),
+    html('div', 'cs-utility__calendar', ...weekdays, ...cells));
 }
 
 export function renderUtility(props, { assetUrl, interactive, onRsvp }) {
   const { kind, text, dateTime } = props;
   const title = t('cardStudio.tf.utility.' + kind);
   const root = html('div', 'cs-utility cs-utility--' + kind);
-  const label = html('strong', '', kind === 'map' && text ? text : title);
+  const label = html('strong', '', title);
   const date = dateTime ? new Date(dateTime + '+07:00') : null;
-  const formatted = date && new Intl.DateTimeFormat(locale(), {
-    dateStyle: kind === 'calendar' ? 'long' : 'medium', ...(kind === 'calendar' ? {} : { timeStyle: 'short' }), timeZone,
-  }).format(date);
-  if (kind === 'map' && text && interactive) {
-    const link = html('a', 'cs-utility__action', text);
-    link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(text);
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    root.append(link);
-  } else if (kind === 'rsvp' && interactive) {
+  if (kind === 'map') {
+    mapUtility(root, props, interactive);
+    return root;
+  }
+  if (kind === 'countdown' && date) {
+    root.append(...countdownFrame(date, text?.trim() || title));
+    updateCardCountdowns(root);
+    return root;
+  }
+  if (kind === 'calendar' && date) {
+    root.append(monthCalendar(dateTime));
+    if (text) root.append(html('span', 'cs-utility__text', text));
+    return root;
+  }
+  if (kind === 'dateTime' && date) {
+    const format = options => new Intl.DateTimeFormat(locale(), { ...options, timeZone }).format(date);
+    root.append(html('span', 'cs-utility__weekday-name', format({ weekday: 'long' })),
+      html('strong', 'cs-utility__clock', format({ hour: '2-digit', minute: '2-digit' })),
+      html('time', '', format({ day: '2-digit', month: 'long', year: 'numeric' })));
+    if (text) root.append(html('span', 'cs-utility__text', text));
+    return root;
+  }
+  if (kind === 'rsvp' && interactive) {
     const action = html('button', 'cs-utility__action', text || title);
     action.type = 'button';
     action.disabled = !onRsvp;
@@ -68,14 +141,6 @@ export function renderUtility(props, { assetUrl, interactive, onRsvp }) {
       return link;
     })));
   }
-  if (kind === 'calendar' && date) root.append(html('small', '', formatted), monthCalendar(dateTime));
-  if (kind === 'dateTime' && date) root.append(html('time', '', formatted));
-  if (kind === 'countdown' && date) {
-    const countdown = html('time');
-    countdown.dataset.countdownAt = String(date.getTime());
-    root.append(countdown);
-    updateCardCountdowns(root);
-  }
-  if (text && !['map', 'rsvp'].includes(kind)) root.append(html('span', 'cs-utility__text', text));
+  if (text && kind !== 'rsvp') root.append(html('span', 'cs-utility__text', text));
   return root;
 }

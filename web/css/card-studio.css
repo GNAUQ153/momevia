@@ -327,10 +327,11 @@
   aspect-ratio: 600 / 840;
 }
 
+/* Có vật phẩm: thiệp vẫn ở giữa phong thư (không dạt sang phải tràn khỏi mép), chỉ nhô cao hơn một chút
+   để phần trên không bị đĩa than, ảnh che. */
 .cs-env__items.has-inserts .cs-insert--card {
-  --item-left: 69%;
-  --item-rise: 44%;
-  width: 58%;
+  --item-rise: 30%;
+  width: 56%;
 }
 
 .cs-env__items.is-risen .cs-item {
@@ -388,11 +389,11 @@
 }
 
 .cs-insert--record {
-  --item-left: 37%;
-  --item-rise: 55%;
+  --item-left: 30%;
+  --item-rise: 52%;
   z-index: 3;
   display: grid;
-  width: 52%;
+  width: 54%;
   aspect-ratio: 1;
   place-items: center;
   border: 1px solid #1b1923;
@@ -2623,6 +2624,7 @@ body.is-designing:has(.cs-workspace) {
   min-height: 0;
   padding: 2px 16px 24px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #ded2e3 transparent;
@@ -2718,6 +2720,21 @@ body.is-designing:has(.cs-workspace) {
 .cs-swatch--rainbow.is-active {
   outline: 2px solid var(--cs-ink);
   outline-offset: 2px;
+}
+
+.cs-swatch--more {
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--cs-line-strong);
+  color: var(--cs-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cs-swatch--more:hover {
+  color: var(--cs-ink);
 }
 
 .cs-swatch--rainbow {
@@ -3103,18 +3120,10 @@ body.is-designing:has(.cs-workspace) {
   border-bottom: 1px solid var(--cs-line);
 }
 
-.cs-view-switch,
 .cs-envelope-tools {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.cs-view-switch {
-  padding: 2px;
-  border: 1px solid #eae2f2;
-  border-radius: 13px;
-  background: #f6f1fb;
 }
 
 .cs-tool {
@@ -3148,18 +3157,6 @@ body.is-designing:has(.cs-workspace) {
   color: #542c9f;
 }
 
-.cs-view-button {
-  border-color: transparent;
-  background: transparent;
-  color: #5e5367;
-}
-
-.cs-view-button[aria-pressed="true"] {
-  border-color: #e5dcf0;
-  background: #ffffff;
-  color: #5631a4;
-  box-shadow: 0 1px 4px rgb(60 36 90 / 10%);
-}
 
 .cs-canvas__hint {
   flex: 1 1 100%;
@@ -3484,7 +3481,6 @@ body.is-designing:has(.cs-workspace) {
   }
 
   .cs-top-button.is-primary svg,
-  .cs-view-button span,
   .cs-envelope-tools .cs-tool.is-primary span {
     display: none;
   }
@@ -3953,6 +3949,7 @@ body.is-designing:has(.cs-workspace) {
 }
 
 
+/* Tab con dạng thanh phân đoạn, lưới cố định (--subnav-columns do Studio đặt): không xuống dòng khi đổi tab. */
 .cs-subnav {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4035,11 +4032,15 @@ body.is-designing:has(.cs-workspace) {
   background: var(--cs-accent-soft);
 }
 
+.cs-subnav__button:hover {
+  color: var(--cs-ink);
+}
+
 .cs-subnav__button[aria-pressed="true"] {
-  border-color: #c9b7ed;
-  background: #eee4fa;
+  border-color: #e3d8f3;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(43 34 48 / 10%);
   color: #5631a4;
-  font-weight: 650;
 }
 
 .cs-select {
@@ -4077,10 +4078,10 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-insert--video {
-  --item-left: 53%;
-  --item-rise: 103%;
+  --item-left: 52%;
+  --item-rise: 96%;
   z-index: 5;
-  width: 40%;
+  width: 46%;
   aspect-ratio: 16 / 10;
   border: 5px solid #fff8e9;
   border-radius: 8px;
@@ -4280,4 +4281,52 @@ body.is-designing:has(.cs-workspace) {
   color: var(--cs-ink);
   font-weight: 650;
   cursor: pointer;
+}
+
+/* Thư viện hình dán: ô tìm kiếm cạnh bộ lọc chủ đề. */
+.cs-sticker-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cs-sticker-search__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--cs-line-strong);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--cs-ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.cs-sticker-search__theme {
+  width: auto;
+  max-width: 132px;
+}
+
+.cs-sticker-empty {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.cs-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Tính năng sắp có (ví dụ video trên web thật). */
+.cs-soon {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f1dfb4;
+  border-radius: 12px;
+  background: #fff7e3;
+  color: #6b4a00;
+  font-size: 13px;
+  line-height: 1.5;
 }

@@ -37,13 +37,16 @@ export function giftBox(gift) {
 }
 
 export function envelopeInserts(design, assetUrl, itemButton) {
-  const { gift, photo, record, sticker, video } = design.items;
+  const { decor, gift, photo, record, sticker, video } = design.items;
   const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
   return [
     sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker))),
     record && itemButton('record', 'cs-insert--record', vinylLabel(design)),
-    photo && itemButton('photo', 'cs-insert--print', html('span', 'cs-insert__window cs-insert__window--' + (photo.frame ?? 'polaroid'), memoryPhoto(photo, assetUrl, ''))),
+    // Ảnh hiện đơn giản, không khung.
+    photo && itemButton('photo', 'cs-insert--photo', memoryPhoto(photo, assetUrl, '')),
     video && itemButton('video', 'cs-insert--video', html('span', 'cs-insert__window', cover, html('span', 'cs-insert__play', '\u25b6'))),
     gift && itemButton('gift', 'cs-insert--gift', giftBox(gift)),
+    ...(decor?.stickers ?? []).map(entry => itemButton('decor:' + entry.id, 'cs-insert--decor',
+      html('span', 'cs-insert__art', enclosureSticker({ stickerId: entry.stickerId })), entry)),
   ].filter(Boolean);
 }

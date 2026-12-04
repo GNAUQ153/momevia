@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardStudioAssetIds, createCardDesign, stickerById }
+import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, stickerById }
   from '../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
@@ -411,6 +411,19 @@ test('Additional pages and enclosures validate and retain all referenced media i
     mutate(bad);
     assert.throws(() => validateDocument(bad));
   }
+});
+
+test('Thiệp mời dùng các phần có sẵn bật RSVP theo phần Xác nhận tham dự; tự thiết kế dùng công tắc riêng', () => {
+  const design = createCardDesign({ mode: 'invitation', copy });
+  design.details.layout = 'scroll';
+  design.event = { rsvp: false };
+  assert.equal(cardRsvpEnabled(design), true);
+  design.details.blocks.find(block => block.type === 'rsvp').hidden = true;
+  assert.equal(cardRsvpEnabled(design), false);
+  design.details.layout = 'pages';
+  assert.equal(cardRsvpEnabled(design), false);
+  design.event.rsvp = true;
+  assert.equal(cardRsvpEnabled(design), true);
 });
 
 test('Card Studio RSVP reuses the named-recipient policy and closes at the Vietnam event time', () => {

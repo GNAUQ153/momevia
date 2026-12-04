@@ -12,9 +12,11 @@ test('Thiệp mời có sẵn bố cục nội dung chi tiết; thiệp chúc kh
   const invitation = createCardDesign({ templateId: 'cherry-post', mode: 'invitation', newId });
   assert.equal(invitation.mode, 'invitation');
   assert.deepEqual(invitation.details.blocks.map(block => block.type),
-    ['invitation', 'eventInfo', 'countdown', 'schedule', 'calendar', 'location', 'map', 'rsvp', 'thanks']);
-  // Thiệp mời mới dùng bố cục mục lục + trang con.
-  assert.equal(invitation.details.layout, 'hub');
+    ['invitation', 'eventInfo', 'countdown', 'schedule', 'calendar', 'location', 'rsvp', 'thanks']);
+  // Thiệp mời mới chưa chọn cách soạn (phần có sẵn hay tự thiết kế từng trang): Studio hỏi người gửi.
+  assert.equal(invitation.details.layout, undefined);
+  validateCardStudio({ ...invitation, details: { ...invitation.details, layout: 'pages' } });
+  assert.throws(() => validateCardStudio({ ...invitation, details: { ...invitation.details, layout: 'grid' } }), /layout/);
   validateCardStudio(invitation);
   const greeting = createCardDesign({ templateId: 'editorial-noir', mode: 'greeting', newId });
   assert.equal(greeting.mode, 'greeting');

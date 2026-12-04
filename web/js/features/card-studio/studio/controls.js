@@ -1,3 +1,4 @@
+import { t } from '../../../core/i18n.js';
 import { html } from '../render/paint.js';
 
 // Bộ điều khiển của bảng chỉnh sửa. Mỗi control trả về { node, update(design) } để Studio cập nhật giá trị
@@ -22,10 +23,11 @@ export function section(title, ...children) {
 }
 
 /**
- * Swatch tròn + swatch cầu vồng (chọn màu tuỳ ý).
- * @param {{ label: string, colors: string[], read: (design: object) => string, write: (value: string) => void, custom: string }} options
+ * Swatch tròn + swatch cầu vồng (chọn màu tuỳ ý). Bảng dài chỉ hiện `limit` màu đầu, nút "+" mở phần còn lại
+ * (tự mở khi màu đang chọn nằm trong phần ẩn) để bảng chỉnh sửa không ngợp màu.
+ * @param {{ label: string, colors: string[], read: (design: object) => string, write: (value: string) => void, custom: string, limit?: number }} options
  */
-export function swatches({ label, colors, read, write, custom }) {
+export function swatches({ label, colors, read, write, custom, limit = 9 }) {
   const group = html('div', 'cs-swatches');
   group.setAttribute('role', 'radiogroup');
   group.setAttribute('aria-label', label);
@@ -39,6 +41,24 @@ export function swatches({ label, colors, read, write, custom }) {
     button.addEventListener('click', () => write(color));
     return button;
   });
+  const extra = buttons.length > limit + 1 ? buttons.slice(limit) : [];
+  let more = null;
+  const expand = () => {
+    for (const button of extra) button.hidden = false;
+    more?.remove();
+    more = null;
+  };
+  if (extra.length) {
+    for (const button of extra) button.hidden = true;
+    more = html('button', 'cs-swatch cs-swatch--more', '+');
+    more.type = 'button';
+    more.setAttribute('aria-label', t('cardStudio.color.more', { count: extra.length }));
+    more.title = t('cardStudio.color.more', { count: extra.length });
+    more.addEventListener('click', () => {
+      expand();
+      extra[0]?.focus();
+    });
+  }
   const rainbow = html('label', 'cs-swatch cs-swatch--rainbow');
   rainbow.title = custom;
   const input = document.createElement('input');
@@ -46,7 +66,7 @@ export function swatches({ label, colors, read, write, custom }) {
   input.setAttribute('aria-label', `${label}: ${custom}`);
   input.addEventListener('input', () => write(input.value));
   rainbow.append(input);
-  group.append(...buttons, rainbow);
+  group.append(...buttons, ...(more ? [more] : []), rainbow);
   return {
     node: field(label, group),
     update(design) {
@@ -56,6 +76,7 @@ export function swatches({ label, colors, read, write, custom }) {
         const active = button.dataset.value === value;
         matched ||= active;
         button.setAttribute('aria-checked', String(active));
+        if (active && button.hidden) expand();
       }
       rainbow.classList.toggle('is-active', !matched);
       rainbow.style.setProperty('--swatch', value || '#ffffff');
@@ -89,6 +110,26 @@ export function choices({ label, options, read, write, columns }) {
     update(design) {
       const value = String(read(design));
       for (const button of buttons) button.setAttribute('aria-checked', String(button.dataset.value === value));
+    },
+  };
+}
+
+/** Menu thả xuống cho lựa chọn phụ (ít dùng), gọn hơn một hàng chip. */
+export function dropdown({ label, options, read, write }) {
+  const select = html('select', 'cs-select', ...options.map(([value, text]) => {
+    const node = html('option', '', text);
+    node.value = String(value);
+    return node;
+  }));
+  select.id = nextId();
+  select.addEventListener('change', () => write(select.value));
+  const node = field(label, select);
+  node.querySelector('.cs-field__label').replaceWith(Object.assign(html('label', 'cs-field__label', label), { htmlFor: select.id }));
+  return {
+    node,
+    update(design) {
+      const value = String(read(design));
+      if (select.value !== value) select.value = value;
     },
   };
 }

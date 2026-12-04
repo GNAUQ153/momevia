@@ -125,7 +125,9 @@ export class CardExperience {
    * @param {{ assetUrl: (id: string) => string, labels: { open: string, back: string, ambience: string, item: (name: string) => string, card: string },
    *   signal?: AbortSignal, text: (document: object, element: object) => string, initials: (document: object) => string,
    *   recipient: (document: object) => string, onOpen?: () => void, editItem?: (kind: string) => boolean,
-   *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void }} options
+   *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void,
+   *   details?: () => HTMLElement | null }} options
+   * `details` (thiệp mời): vùng nội dung chi tiết đặt ngay dưới thiệp chính khi chạm vào thiệp, người nhận lướt xuống để đọc.
    */
   constructor(host, options) {
     this.#options = options;
@@ -216,19 +218,23 @@ export class CardExperience {
 
   #renderItems() {
     const revealed = this.opened && this.#envelope.body.classList.contains('is-open');
-    const itemButton = (kind, style, art) => {
+    const itemButton = (kind, style, art, place = this.#design.items[kind]) => {
+      const labels = this.#options.labels;
+      const name = kind.startsWith('decor:') ? labels.stickerName(place.stickerId) : labels[kind];
       const node = html('button', `cs-insert cs-item ${style}`.trim(), art);
       node.type = 'button';
       node.dataset.item = kind;
-      const place = this.#design.items[kind];
-      node.style.setProperty('--item-angle', itemRotation(this.#design.items, kind) + 'deg');
+      if (!kind.startsWith('decor:')) node.style.setProperty('--item-angle', itemRotation(this.#design.items, kind) + 'deg');
       this.#positionItem(node, place);
       if (this.#options.onItemMove) this.#bindItemMove(node);
       node.tabIndex = revealed ? 0 : -1;
-      node.setAttribute('aria-label', this.#options.labels.item(this.#options.labels[kind]));
+      node.setAttribute('aria-label', labels.item(name));
       node.addEventListener('click', event => {
         event.stopPropagation();
-        if (this.#envelope.items.classList.contains('is-risen')) this.openItem(kind, node);
+        if (!this.#envelope.items.classList.contains('is-risen')) return;
+        // Hình trang trí: chạm vào chỉ rung nhẹ hoặc phát sáng, không mở màn hình xem.
+        if (kind.startsWith('decor:')) return this.#playDecor(node, kind);
+        this.openItem(kind, node);
       });
       return node;
     };
@@ -263,8 +269,26 @@ export class CardExperience {
     this.hint.classList.toggle('is-covered', Boolean(copy));
   }
 
+  // Thiệp mời: thiệp chính luôn là trang 'main'; các trang khác thuộc Nội dung chi tiết.
   #entryPage() {
+    if (this.#design.mode === 'invitation') return 'main';
     return this.#design.items.card.pageId ?? cardPages(this.#design)[0].id;
+  }
+
+  #cardPages() {
+    return this.#design.mode === 'invitation' ? [{ id: 'main', title: '' }] : cardPages(this.#design);
+  }
+
+  #playDecor(node, kind) {
+    const id = kind.slice('decor:'.length);
+    const entry = this.#design.items.decor?.stickers.find(item => item.id === id);
+    if (!entry) return;
+    node.classList.remove('is-shake', 'is-glow');
+    // Đọc kích thước để trình duyệt chạy lại hoạt ảnh khi chạm liên tiếp.
+    void node.offsetWidth;
+    node.classList.add('is-' + entry.effect);
+    node.addEventListener('animationend', () => node.classList.remove('is-' + entry.effect), { once: true });
+    this.#options.editItem?.('decor');
   }
 
   #positionItem(node, { x = 0, y = 0 }) {
@@ -274,8 +298,11 @@ export class CardExperience {
 
   #fitItems() {
     for (const node of this.#inserts) {
-      const place = this.#design.items[node.dataset.item];
-      if (!place.x && !place.y && place.rotation === undefined) continue;
+      const kind = node.dataset.item;
+      const place = kind.startsWith('decor:')
+        ? this.#design.items.decor?.stickers.find(entry => entry.id === kind.slice('decor:'.length))
+        : this.#design.items[kind];
+      if (!place || (!place.x && !place.y && place.rotation === undefined)) continue;
       const bounds = this.#moveBounds(node);
       if (bounds) this.#positionItem(node, this.#containItem(place.x ?? 0, place.y ?? 0, bounds));
     }
@@ -293,7 +320,7 @@ export class CardExperience {
     return this.#containItem(x, y, bounds);
   }
 
-  #moveBounds(node, angle = parseFloat(node.style.getPropertyValue('--item-angle'))) {
+  #moveBounds(node, angle = parseFloat(getComputedStyle(node).getPropertyValue('--item-angle')) || 0) {
     const layer = this.#envelope.items;
     const width = layer.clientWidth, height = layer.clientHeight;
     if (!width || !height || !node.offsetWidth) return null;
@@ -487,7 +514,7 @@ export class CardExperience {
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
     this.#viewer.append(this.#ambience.button);
-    this.#viewer.setAttribute('aria-label', origin.getAttribute('aria-label'));
+    this.#viewer.setAttribute('aria-label', origin.getAttribute('aria-label') ?? this.#options.labels.card);
     this.#scene.inert = true;
     applyBackground(this.#viewer, this.#design.background);
     const controls = this.#showItem(kind);
@@ -498,8 +525,20 @@ export class CardExperience {
 
   #returnFocus = null;
 
+  /** Mở thiệp chính rồi cuộn tới vùng nội dung chi tiết bên dưới (nút "Xem chi tiết sự kiện" trên phong thư). */
+  openDetails(origin) {
+    this.openItem('card', origin);
+    const details = this.#viewerCard.querySelector('.cs-details');
+    if (!details) return;
+    details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    details.querySelector('h2')?.setAttribute('tabindex', '-1');
+    details.querySelector('h2')?.focus({ preventScroll: true });
+  }
+
   closeItem() {
     if (this.#viewer.hidden) return;
+    // Nội dung chi tiết được giữ lại cho lần mở sau: dừng nhạc của khối Nhạc khi rời thiệp.
+    for (const audio of this.#viewerCard.querySelectorAll('audio')) audio.pause();
     this.#stopAudio?.();
     this.#stopAudio = null;
     this.#viewerKind = null;
@@ -508,6 +547,7 @@ export class CardExperience {
     this.#viewer.hidden = true;
     this.element.append(this.#ambience.button);
     this.#viewerCard.replaceChildren();
+    this.#viewerCard.classList.remove('is-scroll');
     this.#scene.inert = false;
     if (!this.signal.aborted) {
       const origin = this.#returnFocus;
@@ -519,20 +559,13 @@ export class CardExperience {
 
   #showItem(kind) {
     const labels = this.#options.labels;
-    const { card, gift, photo, sticker, video } = this.#design.items;
+    const { gift, photo, sticker, video } = this.#design.items;
     if (kind === 'card') {
-      const read = html('button', 'cs-viewer__primary', labels.read(this.#design.mode));
-      read.type = 'button';
-      read.addEventListener('click', () => {
-        this.#viewerKind = 'content';
-        this.#pageId = this.#entryPage();
-        this.#showCard();
-        this.#back.focus({ preventScroll: true });
-      });
-      this.#viewerCard.replaceChildren(html('div', 'cs-viewer__sheet',
-        html('h2', '', card.title?.trim() || labels.title(this.#design.mode)),
-        html('p', 'cs-viewer__intro', card.intro?.trim() || labels.intro), read));
-      return read;
+      // Chạm vào thiệp là thấy ngay nội dung thiệp, không qua trang giới thiệu.
+      this.#viewerKind = 'content';
+      this.#pageId = this.#entryPage();
+      this.#showCard();
+      return null;
     }
     if (kind === 'record') return this.#showRecord();
     if (kind === 'gift') {
@@ -561,8 +594,9 @@ export class CardExperience {
       return null;
     }
     if (kind === 'photo') {
+      // Ảnh không khung: chạm vào chỉ phóng to ảnh.
       const image = memoryPhoto(photo, this.#options.assetUrl, photo.caption || labels.photo);
-      const frame = html('figure', 'cs-viewer__photo cs-viewer__photo--' + (photo.frame ?? 'polaroid'), image, photo.caption ? html('figcaption', '', photo.caption) : null);
+      const frame = html('figure', 'cs-viewer__photo cs-viewer__photo--plain', image);
       image.addEventListener('error', () => frame.replaceChildren(html('p', '', labels.imageError)), { once: true });
       this.#viewerCard.replaceChildren(frame);
     } else {
@@ -583,10 +617,13 @@ export class CardExperience {
     play.type = 'button';
     const feedback = html('p', 'cs-viewer__audio-status');
     feedback.setAttribute('role', 'status');
-    const player = html('div', 'cs-viewer__sheet',
-      html('div', 'cs-insert--record cs-viewer__record', vinylLabel(this.#design)),
-      html('h2', '', track ? labels.track(track.titleKey) : labels.voice),
-      track ? html('p', 'cs-viewer__audio-status', track.artist) : null,
+    // Giao diện đĩa than cố định: đĩa quay khi phát, tên bài (hoặc tiêu đề người gửi đặt) và lời nhắn.
+    const disc = html('div', 'cs-viewer__vinyl', html('span', 'cs-vinyl cs-viewer__disc', vinylLabel(this.#design)));
+    disc.setAttribute('aria-hidden', 'true');
+    const title = record.title?.trim() || (track ? labels.track(track.titleKey) : labels.voice);
+    const player = html('div', 'cs-viewer__sheet cs-viewer__record-player', disc,
+      html('h2', '', title),
+      track ? html('p', 'cs-viewer__audio-status', record.title?.trim() ? labels.track(track.titleKey) + ' · ' + track.artist : track.artist) : null,
       record.message ? html('p', 'cs-viewer__intro', record.message) : null, play, audio, feedback);
     this.#viewerCard.replaceChildren(player);
     const start = () => {
@@ -599,7 +636,10 @@ export class CardExperience {
       if (audio.paused) start();
       else audio.pause();
     });
-    const sync = () => { play.textContent = audio.paused ? labels.audioPlay : labels.audioPause; };
+    const sync = () => {
+      play.textContent = audio.paused ? labels.audioPlay : labels.audioPause;
+      disc.firstElementChild.classList.toggle('is-playing', !audio.paused);
+    };
     audio.addEventListener('playing', sync);
     audio.addEventListener('pause', sync);
     audio.addEventListener('ended', sync);
@@ -620,15 +660,24 @@ export class CardExperience {
 
   #showCard() {
     const labels = this.#options.labels;
-    const pages = cardPages(this.#design);
+    const pages = this.#cardPages();
     let index = pages.findIndex(page => page.id === this.#pageId);
     if (index < 0) index = 0;
     this.#pageId = pages[index].id;
+    // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính trong cùng khung cuộn.
+    const details = this.#design.mode === 'invitation' ? this.#options.details?.() ?? null : null;
+    const scroll = this.#viewerCard.scrollTop;
+    const onRsvp = this.#options.onRsvp
+      ? () => {
+        // Biểu mẫu xác nhận ở ngay bên dưới thiệp thì chỉ cuộn tới, không đóng thiệp.
+        if (!details?.querySelector('[data-rsvp-host]')) this.closeItem();
+        this.#options.onRsvp();
+      } : null;
     const card = new CardView({ assetUrl: this.#options.assetUrl, text: element => this.#options.text(this.#document, element),
-      interactive: true, onRsvp: this.#options.onRsvp ? () => { this.closeItem(); this.#options.onRsvp(); } : null });
+      interactive: true, onRsvp });
     const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: pageCard(this.#design, this.#pageId) }));
     const art = html('div', 'cs-viewer__art', holder);
-    const event = this.#eventDetails();
+    const event = details ? null : this.#eventDetails();
     const navigation = pages.length > 1 ? html('nav', 'cs-page-nav') : null;
     if (navigation) {
       const go = (offset, label) => {
@@ -647,7 +696,15 @@ export class CardExperience {
       label.tabIndex = -1;
       navigation.append(go(-1, labels.previousPage), label, go(1, labels.nextPage));
     }
-    this.#viewerCard.replaceChildren(html('div', 'cs-viewer__content', art, navigation, event));
+    let more = null;
+    if (details) {
+      more = html('button', 'cs-viewer__more', html('span', '', labels.more), html('span', 'cs-viewer__more-arrow'));
+      more.type = 'button';
+      more.addEventListener('click', () => details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }));
+    }
+    this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
+    this.#viewerCard.replaceChildren(html('div', 'cs-viewer__content', art, navigation, more, event), details);
+    this.#viewerCard.scrollTop = scroll;
     clearInterval(this.#clock);
     this.#clock = holder.querySelector('[data-countdown-at]')
       ? setInterval(() => updateCardCountdowns(holder), 1000) : null;

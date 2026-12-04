@@ -3,6 +3,8 @@ export const quickFontPresets = Object.freeze(['display', 'serif', 'italic', 'sa
 export const letteringFonts = Object.freeze([
   ['arial', 'Arial', '"Arimo", sans-serif'],
   ['times-new-roman', 'Times New Roman', '"Tinos", serif'],
+  // Font không chân mặc định của thiết bị người xem (Windows: Arial, macOS/iOS: Helvetica, Android: Roboto).
+  ['sans-serif', 'Sans-serif', 'sans-serif'],
   ['display', 'Fraunces', 'Georgia, serif'],
   ['sans', 'Be Vietnam Pro', 'system-ui, sans-serif'],
   ['grotesk', 'Bricolage Grotesque', '"Be Vietnam Pro", sans-serif'],
@@ -45,6 +47,8 @@ export const letteringFonts = Object.freeze([
   ['spectral', 'Spectral', 'serif'],
 
   ['montserrat', 'Montserrat', 'sans-serif'],
+  // Poppins bản Việt hoá đủ dấu (DesignerVN); chỉ có Regular và ExtraBold, chữ đậm dùng ExtraBold.
+  ['poppins', 'Poppins', 'sans-serif'],
   ['quicksand', 'Quicksand', 'sans-serif'],
   ['nunito', 'Nunito', 'sans-serif'],
   ['lexend', 'Lexend', 'sans-serif'],

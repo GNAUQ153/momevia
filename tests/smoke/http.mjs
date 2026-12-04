@@ -64,9 +64,10 @@ async function upgrade(base) {
     assert(sheet,'Built HTML must identify its complete stylesheet.');
     const response=await fetch(base+sheet);assert.equal(response.status,200);assert((await response.text()).includes('.brand-mark'),'Built stylesheet must include the upgrade brand styles.');
   }
-  const logo = await fetch(base + '/assets/momevia-logo-3d.png');
+  // Logo trên thanh đầu trang và con dấu phong thư.
+  const logo = await fetch(base + '/assets/momevia-mark.webp');
   assert.equal(logo.status, 200);
-  assert.match(logo.headers.get('content-type'), /^image\/png/);
+  assert.match(logo.headers.get('content-type'), /^image\/webp/);
 
   const account = credentials();
   session((await call('/auth/register', { body: account, status: 201 })).headers);

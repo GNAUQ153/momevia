@@ -1030,6 +1030,30 @@ function rsvpSummary(api, set) {
     html('p', 'cs-panel__note', t('cardStudio.rsvpSummary.note')), open));
 }
 
+// Chữ mẫu chỉ gắn font khi dòng hiện ra trong bảng: mở tab Font chữ không tải cùng lúc cả 62 font (khoảng 2,8MB).
+// Chữ mẫu ẩn tới khi font tải xong để không nháy từ font mặc định sang font thật.
+function showFontSample(node) {
+  const font = CARD_FONTS[node.dataset.font];
+  node.style.fontFamily = font.family;
+  node.style.fontStyle = font.style;
+  const ready = () => node.classList.add('is-ready');
+  const fonts = node.ownerDocument.fonts;
+  if (!fonts) return ready();
+  fonts.load(`${font.style} 22px ${font.family}`, node.textContent).then(ready, ready);
+}
+let fontSampleObserver = null;
+function lazyFontSample(node) {
+  if (typeof IntersectionObserver !== 'function') return showFontSample(node);
+  fontSampleObserver ??= new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      fontSampleObserver.unobserve(entry.target);
+      showFontSample(entry.target);
+    }
+  }, { rootMargin: '120px 0px' });
+  fontSampleObserver.observe(node);
+}
+
 function cardFontsPanel(api, set) {
   const texts = api.design().card.elements.filter(element => element.type === 'text');
   const current = () => texts.find(element => element.id === api.selectedTextId())?.id ?? texts[0]?.id;
@@ -1049,9 +1073,9 @@ function cardFontsPanel(api, set) {
     columns: 2,
     options: letteringFonts.map(([value, name]) => {
       const sample = html('span', 'cs-font-sample', t('cardStudio.fonts.sample'));
-      sample.style.fontFamily = CARD_FONTS[value].family;
-      sample.style.fontStyle = CARD_FONTS[value].style;
+      sample.dataset.font = value;
       sample.setAttribute('aria-hidden', 'true');
+      lazyFontSample(sample);
       return [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value), sample];
     }),
     read: design => {

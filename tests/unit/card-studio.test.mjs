@@ -299,9 +299,9 @@ test('Cutout duplicates are hidden from the library and remain valid in saved ca
   assert.equal(stickerById(oldId), stickerById('cutout-14-sky-blue-blossom'));
 });
 
-test('60 họ font riêng biệt và hai kiểu Fraunces cũ đều dùng được trên thiệp công khai', () => {
-  assert.equal(letteringFonts.length, 60);
-  assert.equal(new Set(letteringFonts.map(([, name]) => name)).size, 60);
+test('62 họ font riêng biệt và hai kiểu Fraunces cũ đều dùng được trên thiệp công khai', () => {
+  assert.equal(letteringFonts.length, 62);
+  assert.equal(new Set(letteringFonts.map(([, name]) => name)).size, 62);
   const doc = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));
   const text = doc.cardStudio.card.elements.find(item => item.type === 'text');
   for (const [id, family] of [...letteringFonts, ['serif', 'Fraunces'], ['italic', 'Fraunces']]) {

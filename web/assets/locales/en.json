@@ -6679,6 +6679,8 @@
   "cardStudio.fonts.unnamed": "Text {number}",
   "cardStudio.option.font.arial": "Arial",
   "cardStudio.option.font.times-new-roman": "Times New Roman",
+  "cardStudio.option.font.sans-serif": "Sans-serif",
+  "cardStudio.option.font.poppins": "Poppins",
   "cardStudio.option.font.vujahday-script": "Vujahday Script",
   "cardStudio.option.font.allura": "Allura",
   "cardStudio.option.font.alex-brush": "Alex Brush",

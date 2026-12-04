@@ -24,6 +24,11 @@ export async function runFestivalBrowser(base) {
     assert.match(await originals.first().innerText(), /Còn 20 ngày/);
     const carousel = page.locator('[data-hz-viewport]');
     const rotation = page.locator('[data-hz-year-toggle]');
+    // Tạm dừng tự chạy trước khi lịch hiện ra: tự chạy bắt đầu sau 1 giây và ghi đè vị trí cuộn mỗi khung hình,
+    // máy CI chậm sẽ đo trúng lúc đang trôi. Bấm bằng script để không cuộn trang trước khi dừng.
+    await rotation.evaluate(button => button.click());
+    assert.equal(await rotation.getAttribute('aria-pressed'), 'true');
+    assert.equal(await carousel.getAttribute('data-free-scroll'), null, 'lịch chưa tự chạy trước khi đo');
     await carousel.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     const geometry = await carousel.evaluate(async viewport => {
@@ -39,8 +44,10 @@ export async function runFestivalBrowser(base) {
       viewport.style.scrollSnapType = 'none';
       const initial = viewport.scrollLeft;
       const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+      const resting = secondFace.style.transform;
       viewport.scrollLeft = initial + stride / 2;
-      await nextFrame();
+      // Sự kiện cuộn có thể tới trễ một khung hình: chờ tới khi thẻ được vẽ lại theo vị trí mới.
+      for (let frame = 0; frame < 30 && secondFace.style.transform === resting; frame++) await nextFrame();
       const moving = secondFace.getBoundingClientRect();
       viewport.scrollLeft = initial;
       viewport.style.scrollSnapType = '';
@@ -53,13 +60,16 @@ export async function runFestivalBrowser(base) {
       };
     });
     assert.ok(geometry.rise >= 29);
-    assert.ok(geometry.smallerOnRight && geometry.layered && geometry.growsToLeft);
+    assert.ok(geometry.smallerOnRight && geometry.layered && geometry.growsToLeft, JSON.stringify(geometry));
     const waitForIndex = index => page.waitForFunction(index => {
       const viewport = globalThis.document.querySelector('[data-hz-viewport]');
       const [first, second] = viewport.querySelector('[data-hz-track]').children;
       const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
       return Math.abs(viewport.scrollLeft / stride - index) < .02;
     }, index);
+    // Đo xong: cho lịch tự chạy lại.
+    await rotation.evaluate(button => button.click());
+    assert.equal(await rotation.getAttribute('aria-pressed'), 'false');
     const initial = await carousel.evaluate(viewport => viewport.scrollLeft);
     await page.waitForFunction(left => globalThis.document.querySelector('[data-hz-viewport]').scrollLeft > left + 70, initial);
     const sampleTravel = () => carousel.evaluate(async viewport => {

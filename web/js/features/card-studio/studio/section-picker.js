@@ -2,7 +2,7 @@ import { html } from '../render/paint.js';
 import { icon } from './icons.js';
 
 const sectionIcons = { 'card-item': 'card', 'card-fonts': 'card', 'card-stickers': 'stickers', 'envelope-stickers': 'stickers',
-  'item-order': 'grip', cover: 'envelope' };
+  'item-order': 'grip', cover: 'envelope', music: 'music' };
 
 export const itemSections = Object.freeze({ card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' });
 

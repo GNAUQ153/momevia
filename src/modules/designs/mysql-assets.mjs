@@ -24,6 +24,10 @@ export async function requireAudio(client) {
   const [rows]=await client.execute("SELECT version FROM schema_migrations WHERE version='014_canvas_audio'");
   if(!rows.length)throw canvasError(503,'CANVAS_MIGRATION_REQUIRED','Tải âm cá nhân cần migration 014_canvas_audio.');
 }
+export async function requireMusic(client) {
+  const [rows]=await client.execute("SELECT version FROM schema_migrations WHERE version='024_card_music'");
+  if(!rows.length)throw canvasError(503,'CANVAS_MIGRATION_REQUIRED','Tải nhạc nền cần migration 024_card_music.');
+}
 export async function getAsset(client, ownerId, assetId) {
   const [rows] = await client.execute(
     "SELECT * FROM design_assets WHERE id=? AND owner_id=? LIMIT 1",
@@ -36,6 +40,11 @@ export async function insertAssetRow(tx, ownerId, designId, asset) {
   if(asset.mediaKind==='audio'){
     await tx.execute(`INSERT INTO design_assets(id,owner_id,design_id,status,mime,bytes,width,height,content_hash,storage_key,created_at,media_kind,duration_ms,sample_count,sample_rate,channels)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,[asset.id,ownerId,designId,asset.status,asset.mime,asset.bytes,0,0,asset.contentHash,asset.storageKey,mysqlDate(asset.createdAt),'audio',asset.durationMs,asset.sampleCount,asset.sampleRate,asset.channels]);
+    return;
+  }
+  if(asset.mediaKind==='music'){
+    await tx.execute(`INSERT INTO design_assets(id,owner_id,design_id,status,mime,bytes,width,height,content_hash,storage_key,created_at,media_kind)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,[asset.id,ownerId,designId,asset.status,asset.mime,asset.bytes,0,0,asset.contentHash,asset.storageKey,mysqlDate(asset.createdAt),'music']);
     return;
   }
   await tx.execute(`INSERT INTO design_assets(id,owner_id,design_id,status,mime,bytes,width,height,content_hash,storage_key,created_at)

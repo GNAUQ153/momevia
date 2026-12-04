@@ -2,6 +2,7 @@ import { currentLocale, message, setAttr, setText, t } from "../core/i18n.js";
 import { localeTag } from "../shared/locale.js";
 import { errorCopy } from "../core/api.js";
 import { validateDocument } from "../shared/canvas/index.js";
+import { CARD_MUSIC_LIMITS } from "../shared/card-studio/model.js";
 import { createEditorStore } from "../features/canvas-editor/store.js";
 import { createSaveSession } from "../features/canvas-editor/session.js";
 import { renderCanvasConflictReview } from "../features/canvas-editor/conflict-review.js";
@@ -147,6 +148,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       commit,
       upload: uploadPhoto,
       uploadAudio,
+      uploadMusic,
       uploadVideo: design.localVideoAvailable
         ? file => uploadAsset("video", "video/webm", () => file, "cardStudio.tf.videoPending") : null,
       assetUrl,
@@ -239,6 +241,18 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const { recordWav } = await import("../features/card-studio/studio/audio.js");
       return recordWav(file);
     }, "cardStudio.packet.audioPending");
+  }
+
+  // Nhạc nền: gửi nguyên tệp mp3/m4a/wav (tối đa 5 MB); server kiểm chữ ký tệp.
+  // Điện thoại đôi khi để trống hoặc ghi kiểu riêng (audio/x-m4a), nên xét thêm đuôi tệp.
+  function uploadMusic(file) {
+    const types = { mp3: "audio/mpeg", mpeg: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/mp4", wav: "audio/wav", wave: "audio/wav" };
+    const byType = { "audio/mpeg": "audio/mpeg", "audio/mp3": "audio/mpeg", "audio/mp4": "audio/mp4", "audio/x-m4a": "audio/mp4",
+      "audio/m4a": "audio/mp4", "audio/aac": "audio/mp4", "audio/wav": "audio/wav", "audio/x-wav": "audio/wav", "audio/wave": "audio/wav" };
+    const type = byType[file?.type] ?? types[file?.name?.split(".").pop()?.toLowerCase()];
+    if (!type || !file.size) throw new Error(t("cardStudio.music.invalid"));
+    if (file.size > CARD_MUSIC_LIMITS.bytes) throw new Error(t("cardStudio.music.tooLarge"));
+    return uploadAsset("music", type, () => file, "cardStudio.music.pending");
   }
 
   async function uploadAsset(endpoint, type, prepare, status, headers = {}) {

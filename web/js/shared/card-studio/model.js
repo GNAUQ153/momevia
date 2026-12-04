@@ -9,6 +9,10 @@ import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;
 export const CARD_RECORD_TRACKS = Object.freeze(['music-wintery', 'music-happy', 'music-serenade']);
+// Nhạc nền của cả tấm thiệp: bài trong thư viện hoặc tệp người gửi tải từ máy (mp3, m4a, wav).
+// 5 MiB khớp giới hạn bộ chuyển tiếp API trên Hostinger.
+export const CARD_MUSIC_LIMITS = Object.freeze({ bytes: 5 * 1024 * 1024, title: 80 });
+export const CARD_MUSIC_TYPES = Object.freeze(['audio/mpeg', 'audio/mp4', 'audio/wav']);
 
 export const CARD_LIMITS = Object.freeze({
   printPhotos: 3,
@@ -62,7 +66,8 @@ export const CARD_CHOICES = Object.freeze({
 });
 
 const OBJECT_KEYS = Object.freeze({
-  design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'background', 'card', 'pages', 'items', 'event', 'details'],
+  design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details'],
+  music: ['trackId', 'assetId', 'title'],
   envelope: ['shape', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers'],
   liner: ['color', 'pattern', 'patternColor'],
   seal: ['kind', 'color', 'mark', 'text'],
@@ -410,8 +415,8 @@ function validatePageCard(card, path, context, ids) {
  * @param {object} value
  * @param {{ stickerIds: Set<string>, templateIds: Set<string>, assetIds?: Set<string>, path?: string }} context
  */
-export function validateCardDesign(value, { stickerIds, templateIds, assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), path = 'cardStudio' }) {
-  object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => !['event', 'pages', 'details'].includes(key)));
+export function validateCardDesign(value, { stickerIds, templateIds, assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), musicIds = new Set(), path = 'cardStudio' }) {
+  object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => !['event', 'pages', 'details', 'music'].includes(key)));
   if (value.version !== CARD_STUDIO_VERSION) fail(`${path}.version`, `phải là ${CARD_STUDIO_VERSION}.`);
   choice(value.mode, `${path}.mode`, CARD_CHOICES.mode);
   if (value.templateId !== null && !templateIds.has(value.templateId)) fail(`${path}.templateId`, 'mẫu không tồn tại.');
@@ -450,6 +455,14 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   choice(value.background.kind, `${path}.background.kind`, CARD_CHOICES.background);
   color(value.background.color, `${path}.background.color`);
   color(value.background.accent, `${path}.background.accent`);
+
+  optional(value, 'music', music => {
+    object(music, `${path}.music`, OBJECT_KEYS.music, []);
+    if (Object.hasOwn(music, 'trackId') === Object.hasOwn(music, 'assetId')) fail(`${path}.music`, 'chỉ chọn một nguồn nhạc nền.');
+    optional(music, 'trackId', id => choice(id, `${path}.music.trackId`, CARD_RECORD_TRACKS));
+    optional(music, 'assetId', id => { if (!musicIds.has(id)) fail(`${path}.music.assetId`, 'nhạc nền chưa được khai báo trong assets.'); });
+    optional(music, 'title', title => text(title, `${path}.music.title`, CARD_MUSIC_LIMITS.title));
+  });
 
   const elementIds = new Set();
   validatePageCard(value.card, path + '.card', context, elementIds);
@@ -603,7 +616,7 @@ export function cardStudioAssetIds(design) {
   const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
   const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);
-  return [...new Set([...media, ...inserts, ...details].filter(Boolean))];
+  return [...new Set([...media, ...inserts, ...details, design.music?.assetId].filter(Boolean))];
 }
 
 /** Khối nội dung chi tiết mới với các trường rỗng theo DETAIL_FIELDS. */

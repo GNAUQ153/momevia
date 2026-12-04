@@ -24,6 +24,7 @@ export const playerLabels = () => ({
   coverOpen: t('cardStudio.cover.open'),
   back: t('cardStudio.player.back'),
   ambience: t('cardStudio.effects.motion'),
+  music: { on: t('cardStudio.music.unmute'), off: t('cardStudio.music.mute') },
   card: t('cardStudio.item.card'),
   record: t('cardStudio.packet.record'),
   photo: t('cardStudio.packet.photo'),

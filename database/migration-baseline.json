@@ -90,5 +90,9 @@
   {
     "version": "023_reply_author_edits",
     "sha256": "ca806f5252e3abf8debd4ba571de049708112dae2c61fbcf0e77b0dcea05d6e4"
+  },
+  {
+    "version": "024_card_music",
+    "sha256": "d2814cce3a58dd330b022c78d61177ad823d2e9d5496313979c781af25c8f410"
   }
 ]

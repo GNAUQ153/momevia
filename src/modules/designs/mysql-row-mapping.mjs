@@ -44,6 +44,7 @@ export function assetFromRow(row) {
     width: Number(row.width),
     height: Number(row.height),
     ...(row.media_kind === 'audio' ? {mediaKind:'audio',durationMs:Number(row.sample_count)/44.1,sampleCount:Number(row.sample_count),sampleRate:Number(row.sample_rate),channels:Number(row.channels)} : {}),
+    ...(row.media_kind === 'music' ? {mediaKind:'music'} : {}),
     contentHash: row.content_hash,
     storageKey: row.storage_key,
     createdAt: iso(row.created_at),

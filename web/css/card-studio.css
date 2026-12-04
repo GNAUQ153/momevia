@@ -1845,11 +1845,18 @@ button.cs-prize-spin {
   animation-play-state: paused;
 }
 
-.cs-ambient-toggle {
+/* Nút góc của thiệp đang mở: bật/tắt nhạc nền và hiệu ứng nền. */
+.cs-experience__corner {
   position: absolute;
   inset-block-start: 12px;
   inset-inline-end: 12px;
   z-index: 22;
+  display: flex;
+  gap: 8px;
+}
+
+.cs-music-toggle,
+.cs-ambient-toggle {
   display: grid;
   width: 44px;
   height: 44px;
@@ -1862,13 +1869,24 @@ button.cs-prize-spin {
   cursor: pointer;
 }
 
+.cs-music-toggle[aria-pressed="false"],
 .cs-ambient-toggle[aria-pressed="false"] {
   color: #726572;
   background: #e8e0e6;
 }
 
+.cs-music-toggle[hidden],
 .cs-ambient-toggle[hidden] {
   display: none;
+}
+
+/* Gạch chéo trên nốt nhạc khi người nhận tắt nhạc nền. */
+.cs-music-toggle__off {
+  display: none;
+}
+
+.cs-music-toggle[aria-pressed="false"] .cs-music-toggle__off {
+  display: inline;
 }
 
 @keyframes cs-ambient-arrive {
@@ -2389,6 +2407,17 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-top-button.is-icon-only {
   padding: 0;
+}
+
+/* Mọi nút trên thanh đầu Studio cùng cao 44px và cùng dáng tròn, kể cả Gửi thiệp
+   (lớp editor-primary mang kiểu nút chung của ứng dụng: cao hơn, bo góc và cỡ chữ khác). */
+.cs-topbar .cs-top-button {
+  height: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .cs-top-button:not(:disabled):hover {

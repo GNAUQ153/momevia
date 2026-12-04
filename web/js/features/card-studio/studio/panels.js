@@ -1,7 +1,7 @@
 import { t } from '../../../core/i18n.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
+import { CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, envelopeLayers, isMapsLink, itemRotation, setEnvelopeLayers, stickerById } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { detailsMode } from '../render/details.js';
@@ -630,6 +630,47 @@ function soundPanel(api, set) {
       write: message => api.patchItem('record', { message }, { merge: 'record.message' }) })))];
 }
 
+// Nhạc nền: phát lặp từ lúc người nhận mở phong thư, cho cả thiệp chúc và thiệp mời.
+// Người gửi chọn bài có sẵn hoặc tải nhạc từ máy (mp3, m4a, wav, tối đa 5 MB); nghe thử bằng Mở thử phong thư.
+function musicPanel(api, set) {
+  const file = html('input');
+  file.type = 'file';
+  file.accept = 'audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,.mp3,.m4a,.wav';
+  file.hidden = true;
+  file.dataset.musicUpload = '';
+  file.addEventListener('change', () => {
+    const [selected] = file.files;
+    file.value = '';
+    if (selected) void api.uploadMusic(selected);
+  });
+  const upload = button(t('cardStudio.music.upload'), () => file.click(), { icon: icon('upload', 16) });
+  const listen = button(t('cardStudio.music.listen'), () => api.playOpen(), { icon: icon('play', 16) });
+  const remove = button(t('cardStudio.music.remove'), () => api.removeMusic(), { icon: icon('trash', 16) });
+  const status = html('p', 'cs-panel__note');
+  status.setAttribute('role', 'status');
+  const name = textInput({ label: t('cardStudio.music.title'), max: CARD_MUSIC_LIMITS.title,
+    read: design => design.music?.title ?? '', write: title => api.renameMusic(title) });
+  return [section(null,
+    html('p', 'cs-panel__lead', t('cardStudio.music.lead')),
+    set.add(choices({ label: t('cardStudio.music.library'), options: CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)]),
+      read: design => design.music?.trackId, write: trackId => api.setMusicTrack(trackId) })),
+    set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove), file, status), update(design) {
+      const music = design.music;
+      const pending = api.musicPending();
+      upload.disabled = pending;
+      listen.hidden = remove.hidden = !music;
+      status.textContent = pending ? t('cardStudio.music.pending')
+        : music?.trackId ? t('cardStudio.music.current', { name: t(soundtrackById(music.trackId).titleKey) })
+          : music ? t('cardStudio.music.currentUpload', { name: music.title || t('cardStudio.music.untitled') })
+            : t('cardStudio.music.none');
+    } }),
+    set.add({ node: name.node, update(design) {
+      name.node.hidden = !design.music?.assetId;
+      name.update(design);
+    } }),
+    html('p', 'cs-panel__note', t('cardStudio.music.note')))];
+}
+
 // Nút mở camera (chụp selfie hoặc quay video) rồi gắn tệp vào vật phẩm.
 function cameraButton(api, key, kind, label, iconName) {
   const node = button(t(label), async () => {
@@ -1136,7 +1177,7 @@ const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
   'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,
-  background: backgroundPanel, effects: effectsPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
+  background: backgroundPanel, effects: effectsPanel, music: musicPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */
 export function buildPanel(tab, api) {

@@ -236,6 +236,9 @@ export class MySqlDesignsRepository {
   async requireAudio() {
     return assetsModule.requireAudio(this.client);
   }
+  async requireMusic() {
+    return assetsModule.requireMusic(this.client);
+  }
   async getAsset(ownerId, assetId) {
     return assetsModule.getAsset(this.client, ownerId, assetId);
   }

@@ -752,9 +752,8 @@
   display: none;
 }
 @media (width > 860px) {
-  /* Nút Gửi thiệp mỏng hơn trên máy tính; điện thoại giữ vùng chạm 44px. */
+  /* Nút Gửi thiệp rộng hơn một chút trên máy tính; chiều cao giữ 44px như các nút khác của thanh đầu. */
   .cs-topbar .cs-top-button.is-primary {
-    min-height: 38px;
     padding-inline: 16px;
     box-shadow: 0 4px 12px rgb(89 57 208 / 20%);
   }

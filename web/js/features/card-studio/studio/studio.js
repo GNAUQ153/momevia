@@ -1,7 +1,7 @@
 import { message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
@@ -15,18 +15,19 @@ import { itemSections, sectionPicker } from './section-picker.js';
 
 // Nhóm công cụ của thanh bên trái. Vật phẩm hiện trong phong thư đang mở.
 const GROUPS = {
-  envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects'],
+  envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects', 'music'],
   card: ['card', 'card-fonts', 'card-stickers'],
   items: ['items', ...Object.values(itemSections), 'decor', 'item-order'],
   details: ['details'],
   reply: ['reply'],
 };
 const LEGACY = { envelope: ['liner'] };
-const INVITATION_GROUPS = new Set(['details']);
+// Thiệp chúc: Phong thư, Thiệp chính, Vật phẩm, Phản hồi. Thiệp mời: Phong thư, Thiệp chính, Chi tiết, Phản hồi.
+const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
 const INVITATION_TABS = new Set(['cover']);
 // Thiệp mời và thiệp chúc đều có hai phần: Phong thư và Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
 const STAGE_OF = { envelope: 'envelope', card: 'card', items: 'card', details: 'card' };
-const groupsFor = mode => Object.keys(GROUPS).filter(group => mode === 'invitation' || !INVITATION_GROUPS.has(group));
+const groupsFor = mode => Object.keys(GROUPS).filter(group => !HIDDEN_GROUPS[mode]?.has(group));
 const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
 const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab) || LEGACY[group]?.includes(tab));
 const horizontalRail = '(max-width: 860px)';
@@ -756,6 +757,47 @@ export class CardStudio {
       selectedTextId: () => studio.#selection,
       selectFontTarget: id => studio.#select(id),
       showTab: tab => studio.#showTab(tab),
+      // Nhạc nền: một bài trong thư viện hoặc tệp người gửi tải từ máy; đổi nguồn thì bỏ khai báo tệp cũ.
+      setMusicTrack(trackId) {
+        update((design, document) => {
+          const previous = design.music?.assetId;
+          design.music = { trackId };
+          if (previous) releaseUnusedAssets(document, [previous]);
+        }, t('cardStudio.music.history'));
+      },
+      async uploadMusic(file) {
+        if (pendingItems.has('music')) return;
+        const token = Symbol();
+        pendingItems.set('music', token);
+        studio.#renderPanel(true);
+        try {
+          const assetId = await studio.#host.uploadMusic(file);
+          if (studio.#signal.aborted || pendingItems.get('music') !== token) return;
+          const title = file.name.replace(/\.[^.]+$/, '').trim().slice(0, CARD_MUSIC_LIMITS.title);
+          update((design, document) => {
+            const previous = design.music?.assetId;
+            design.music = { assetId, ...(title ? { title } : {}) };
+            declareMedia(document, assetId, 'music');
+            if (previous && previous !== assetId) releaseUnusedAssets(document, [previous]);
+          }, t('cardStudio.music.history'));
+        } catch (error) {
+          if (!studio.#signal.aborted) studio.#host.onError(error);
+        } finally {
+          if (pendingItems.get('music') === token) pendingItems.delete('music');
+          if (!studio.#signal.aborted) studio.#renderPanel(true);
+        }
+      },
+      musicPending: () => pendingItems.has('music'),
+      renameMusic(title) {
+        update(design => { if (design.music?.assetId) design.music.title = title; }, t('cardStudio.music.history'), { merge: 'music.title' });
+      },
+      removeMusic() {
+        update((design, document) => {
+          const previous = design.music?.assetId;
+          delete design.music;
+          if (previous) releaseUnusedAssets(document, [previous]);
+        }, t('cardStudio.music.history'));
+      },
       refreshPanel: () => studio.#renderPanel(true),
       syncView: () => studio.#syncView(),
       playOpen: () => studio.#playOpen(),
@@ -877,6 +919,8 @@ export class CardStudio {
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
       editItem: kind => {
+        // Thiệp mời không có nhóm Vật phẩm: chạm vào vật phẩm (thiệp cũ) thì mở xem như người nhận.
+        if (this.#document().cardStudio.mode === 'invitation') return false;
         if (kind !== 'decor' && groupOf(this.#tab) !== 'items') return false;
         this.#showTab(kind === 'decor' ? kind : itemSections[kind]);
         return true;
@@ -1067,6 +1111,8 @@ export class CardStudio {
     if (this.#canvasView.firstElementChild !== view) this.#canvasView.replaceChildren(view);
     this.element.dataset.view = name;
     this.element.toggleAttribute('data-custom-page', Boolean(this.#customPage()));
+    // Nhạc nền phát thử khi Mở thử phong thư; sang thiệp chính hay chi tiết thì dừng để soạn trong yên tĩnh.
+    if (name !== 'envelope') this.#experience.stopMusic();
     // Thiệp chính và nội dung chi tiết đặt trên cùng phông nền với phong thư, như người nhận thấy.
     applyBackground(this.#canvasView, this.#document().cardStudio.background);
     this.#syncStages();

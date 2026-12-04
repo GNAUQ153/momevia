@@ -8,13 +8,14 @@ import { imageBody } from './assets.service.mjs';
 import { giftOwnerLinks } from '../gifts/links.mjs';
 import { requestLocale } from '../../shared/locale.mjs';
 import { AudioAssetsService, audioBody, sfxCatalog, librarySound } from './audio.service.mjs';
+import { MusicAssetsService, musicBody } from './music.service.mjs';
 
 export function streamAsset(res, file) {
   return streamPrivateAsset(res, file);
 }
 // Trình Canvas cũ, kho mẫu và thư viện mẫu/nhạc của Admin đã gỡ; Card Studio chỉ cần bản nháp, ảnh, kiểm tra và xuất bản.
 export function registerDesignRoutes(router, { service, assets, resolveUser, config, writeLimit }) {
-  const audio=new AudioAssetsService(service),video=new LocalVideoAssetsService(service);
+  const audio=new AudioAssetsService(service),video=new LocalVideoAssetsService(service),music=new MusicAssetsService(service);
   const user = req => resolveUser(req, config.jwtSecret);
   const writeUser = async req => { const actor = await user(req); if (!writeLimit.consume(actor.sub)) throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.'); return actor; };
   router.on('GET', '/health', ({ res }) => sendJson(res, 200, { name: 'designs', ok: true, profile: service.profile, capabilities: service.flags }));
@@ -31,6 +32,11 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
   router.on('POST','/designs/:id/audio',async ({req,res,params})=>{
     const actor=await writeUser(req);await service.get(actor,params.id);
     sendJson(res,201,{asset:await audio.upload(actor,params.id,req.headers['x-mutation-id'],await audioBody(req))});
+  });
+  // Nhạc nền Card Studio: tệp mp3/m4a/wav nguyên bản người gửi chọn từ máy.
+  router.on('POST','/designs/:id/music',async ({req,res,params})=>{
+    const actor=await writeUser(req);await service.get(actor,params.id);
+    sendJson(res,201,{asset:await music.upload(actor,params.id,req.headers['x-mutation-id'],await musicBody(req))});
   });
   router.on('GET', '/designs', async ({ req, res, url }) => {
     const numberParam = (key, fallback, max) => { const raw = url.searchParams.get(key); if (raw === null) return fallback; const value = Number(raw); return Number.isSafeInteger(value) && value >= 0 ? Math.min(max, value) : fallback; };

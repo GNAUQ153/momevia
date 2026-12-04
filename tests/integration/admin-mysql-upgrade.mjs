@@ -58,7 +58,7 @@ try {
   assert.equal(current.name, database);
   assert.match(current.engine, /^8\.4\./);
   const [[schema]] = await db.query('SELECT MAX(version) AS version FROM schema_migrations');
-  assert(stage === 'verify' ? schema.version >= '024_admin_audit' : schema.version.startsWith('023_'));
+  assert(stage === 'verify' ? schema.version >= '025_admin_audit' : schema.version.startsWith('023_'));
   if (stage !== 'verify') assert(process.env.ADMIN_UPGRADE_BASE_PATH, 'Set the path to the 189788be baseline checkout.');
   if (stage === 'seed') {
     const [[users]] = await db.query('SELECT COUNT(*) AS total FROM users');

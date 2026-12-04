@@ -6,6 +6,7 @@ import { CARD_TEMPLATE_IDS, catalogTemplateRef } from './templates.js';
 export * from './model.js';
 export { cardStickerUses, studioStickerMedia, studioStickerRef, studioStickerReference } from './managed-stickers.js';
 export { STICKERS, STICKER_IDS, STICKER_THEMES, stickerById } from './stickers.js';
+export { DETAIL_PAGE_TEMPLATES, detailPageElements } from './detail-pages.js';
 export { CARD_TEMPLATES, CARD_TEMPLATE_IDS, applyCardTemplate, cardTemplate, catalogTemplateRef, createCardDesign, createCatalogCard, templateCopyKey } from './templates.js';
 
 const knownStickerIds = new Set(STICKER_IDS);
@@ -14,6 +15,6 @@ const compiledTemplateIds = new Set(CARD_TEMPLATE_IDS);
 const templateIds = { has: id => compiledTemplateIds.has(id) || Boolean(catalogTemplateRef(id)) };
 
 /** Kiểm tra cardStudio với thư viện sticker/mẫu hiện hành và danh sách ảnh và âm thanh đã khai báo của document. */
-export function validateCardStudio(value, { assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), path } = {}) {
-  return validateCardDesign(value, { stickerIds, templateIds, assetIds, audioIds, videoIds, path });
+export function validateCardStudio(value, { assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), musicIds = new Set(), path } = {}) {
+  return validateCardDesign(value, { stickerIds, templateIds, assetIds, audioIds, videoIds, musicIds, path });
 }

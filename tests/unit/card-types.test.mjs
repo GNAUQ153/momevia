@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_SECTIONS, applyCardTemplate, cardStudioAssetIds, createCardDesign, createDetailBlock,
-  validateCardStudio, visibleDetailBlocks,
+  CARD_LIMITS, CARD_SIZE, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_PAGE_TEMPLATES, DETAIL_SECTIONS, applyCardTemplate, cardRsvpEnabled,
+  cardStudioAssetIds, createCardDesign, createDetailBlock, detailPageElements, validateCardStudio, visibleDetailBlocks,
 } from '../../web/js/shared/card-studio/index.js';
 
 let sequence = 0;
@@ -13,9 +13,10 @@ test('Thiệp mời có sẵn bố cục nội dung chi tiết; thiệp chúc kh
   assert.equal(invitation.mode, 'invitation');
   assert.deepEqual(invitation.details.blocks.map(block => block.type),
     ['invitation', 'eventInfo', 'countdown', 'schedule', 'calendar', 'location', 'rsvp', 'thanks']);
-  // Thiệp mời mới chưa chọn cách soạn (phần có sẵn hay tự thiết kế từng trang): Studio hỏi người gửi.
-  assert.equal(invitation.details.layout, undefined);
-  validateCardStudio({ ...invitation, details: { ...invitation.details, layout: 'pages' } });
+  // Thiệp mời mới soạn thông tin chi tiết bằng các trang A4; các phần có sẵn của mẫu vẫn được giữ cho cách soạn cũ.
+  assert.equal(invitation.details.layout, 'pages');
+  assert.equal(cardRsvpEnabled(invitation), true, 'thiệp mời mới nhận xác nhận tham dự ở cuối thiệp');
+  validateCardStudio({ ...invitation, details: { ...invitation.details, layout: 'scroll' } });
   assert.throws(() => validateCardStudio({ ...invitation, details: { ...invitation.details, layout: 'grid' } }), /layout/);
   validateCardStudio(invitation);
   const greeting = createCardDesign({ templateId: 'editorial-noir', mode: 'greeting', newId });
@@ -24,6 +25,32 @@ test('Thiệp mời có sẵn bố cục nội dung chi tiết; thiệp chúc kh
   assert.deepEqual(visibleDetailBlocks(greeting), []);
   // Dữ liệu chi tiết không được lẫn sang thiệp chúc.
   assert.throws(() => validateCardStudio({ ...greeting, details: { blocks: [] } }), /chỉ thiệp mời/);
+});
+
+test('Trang mẫu A4: dựng sẵn bằng phần tử thiệp, điền từ thông tin sự kiện, nằm trọn trong khổ thiệp', () => {
+  const design = createCardDesign({ templateId: 'cherry-post', mode: 'invitation', newId });
+  design.event = { ...design.event, title: 'Lễ cưới', date: '2027-01-16', time: '18:00', place: 'Riverside, Quận 7', schedule: '17:00 · Đón khách' };
+  design.pages = [{ id: 'main', title: '' }];
+  const copy = key => key;
+  for (const templateId of DETAIL_PAGE_TEMPLATES.filter(id => id !== 'blank')) {
+    const card = structuredClone(design.card);
+    card.elements = detailPageElements(templateId, { design, copy, newId });
+    assert.ok(card.elements.length > 3, templateId);
+    for (const element of card.elements) {
+      assert.ok(element.x >= 0 && element.y >= 0 && element.x + element.width <= CARD_SIZE.width && element.y + element.height <= CARD_SIZE.height,
+        `${templateId}: ${element.id} nằm ngoài trang`);
+    }
+    design.pages.push({ id: 'p-' + templateId, title: templateId, card });
+  }
+  assert.ok(design.pages.length <= CARD_LIMITS.pages);
+  validateCardStudio(design);
+  const page = id => design.pages.find(entry => entry.id === 'p-' + id).card.elements;
+  assert.equal(page('invitation').find(element => element.props.kind === 'dateTime').props.dateTime, '2027-01-16T18:00');
+  assert.equal(page('location').find(element => element.props.kind === 'map').props.text, 'Riverside, Quận 7');
+  assert.equal(page('schedule').find(element => element.props.kind === 'schedule').props.text, '17:00 · Đón khách');
+  assert.ok(page('rsvp').some(element => element.props.kind === 'rsvp'));
+  assert.deepEqual(detailPageElements('blank', { design, copy, newId }), []);
+  assert.throws(() => detailPageElements('poster', { design, copy, newId }), RangeError);
 });
 
 test('Mỗi loại khối có đúng bộ trường và được kiểm tra chặt', () => {

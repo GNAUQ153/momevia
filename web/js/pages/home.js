@@ -1,11 +1,9 @@
-import { attr, text } from "../core/i18n.js";
-import { designSetsCarousel } from './design-sets.js';
+import { text } from "../core/i18n.js";
+import { designSetUrl } from './design-sets.js';
 import { renderPurposeShowcase } from '../features/marketing/purpose-showcase.js';
 import { renderOccasions } from '../features/marketing/occasions.js';
 import { renderHorizonYear } from '../features/marketing/horizon.js';
-import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
-import { renderAdvent, renderChristmasTree } from '../features/marketing/season-campaign.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 
 export function createHomeViews({ buttonLink }) {
@@ -18,7 +16,7 @@ export function createHomeViews({ buttonLink }) {
           <p class="landing-lead">${text('home.landing.lead')}</p>
           <div class="landing-actions" data-home-actions>
             <button type="button" class="landing-button landing-button--primary" data-home-create aria-haspopup="dialog">${text('home.landing.create')} ${icon('arrow-up-right', 19)}</button>
-            <button type="button" class="landing-button landing-button--secondary" data-open-home-demo>${text('home.landing.open')} ${icon('mail', 19)}</button>
+            <a class="landing-button landing-button--secondary" href="/explore" data-link data-home-explore>${text('shell.nav.explore')} ${icon('arrow-up-right', 19)}</a>
           </div>
           <ul class="landing-proof" role="list">
             <li>${icon('check', 15)} ${text('home.landing.proofDesign')}</li>
@@ -45,104 +43,31 @@ export function createHomeViews({ buttonLink }) {
       { step: 'personalize', symbol: 'pencil' },
       { step: 'send', symbol: 'send' },
     ];
-    return `<section id="how-it-works" class="mkt-section mkt-how" data-mkt-reveal aria-labelledby="mkt-experience-title" data-moment="liquid-type" data-moment-opts='{"strength": 0.35}'>
+    return `<section id="how-it-works" class="landing-section landing-guide" aria-labelledby="home-guide">
       <div class="container wrap">
-        <div class="mkt-how__body">
-          <div class="mkt-how__intro">
-            <h2 id="mkt-experience-title" class="mo-lt__type">${text('home.steps.heading')}</h2>
+        <div class="landing-guide__body">
+          <div class="landing-heading landing-guide__intro" data-mkt-reveal>
+            <h2 id="home-guide">${text('home.steps.heading')}</h2>
             <p>${text('home.steps.intro')}</p>
           </div>
-          <ol class="mkt-steps" role="list">${items.map(({ step, symbol }) => `<li>
-            <span class="mkt-step-icon" aria-hidden="true">${icon(symbol, 19)}</span>
-            <div><h3>${text(`home.steps.${step}.title`)}</h3><p>${text(`home.steps.${step}.body`)}</p></div>
-          </li>`).join('')}</ol>
-          <p class="landing-how-note">${text('home.landing.shareNote')}</p>
-        </div>
-      </div>
-    </section>`;
-  }
-
-  function journey() {
-    const steps = [
-      { id: 'create', symbol: 'pencil' },
-      { id: 'share', symbol: 'send' },
-      { id: 'open', symbol: 'gift' },
-      { id: 'reply', symbol: 'message-circle' },
-      { id: 'keep', symbol: 'bookmark' },
-    ];
-    return `<section class="mkt-section mkt-journey" data-mkt-journey data-mkt-reveal aria-labelledby="mkt-journey-title">
-      <div class="container wrap mkt-journey__layout">
-        <div class="mkt-journey__heading">
-          <span class="mkt-journey__eyebrow">${text("home.landing.experienceKicker")}</span>
-          <h2 id="mkt-journey-title">${text("home.landing.experience")}</h2>
-          <p>${text("home.landing.experienceLead")}</p>
-          <a href="#home-demo" class="landing-text-link">${text("home.landing.experienceHint")} ${icon("arrow-up-right", 16)}</a>
-        </div>
-        <p id="mkt-journey-keyboard-hint" class="visually-hidden">${text("home.journey.keyboardHint")}</p>
-        <div class="mkt-journey__steps" role="group" aria-describedby="mkt-journey-keyboard-hint" ${attr("aria-label", "home.journey.stepsLabel")}>
-          ${steps.map(({ id, symbol }, index) => `<button type="button" class="mkt-journey__step" data-mkt-step="${id}" aria-pressed="${id === 'create'}" aria-controls="mkt-journey-panel-${id}">
-            <span class="mkt-journey__step-icon">${icon(symbol, 20)}</span>
-            <span class="mkt-journey__step-index" aria-hidden="true">0${index + 1}</span>
-            <span class="mkt-journey__step-label">${text(`home.journey.${id}.title`)}</span>
-          </button>`).join('')}
-        </div>
-        <div class="mkt-journey__showcase">
-          <div class="mkt-journey__scene" data-mkt-journey-scene data-stage="create" data-gift-open="false" aria-hidden="true">
-            <div class="mkt-journey__halo"></div>
-            <div class="mkt-journey__orbit mkt-journey__orbit--first"></div>
-            <div class="mkt-journey__orbit mkt-journey__orbit--second"></div>
-            <div class="mkt-journey__envelope">${icon('send', 18)}</div>
-            <div class="mkt-journey__keepsakes"></div>
-            <div class="mkt-journey__postcard">
-              <div class="mkt-journey__face mkt-journey__face--front">
-                <span class="mkt-journey__stamp">${icon('heart', 25)}</span>
-                <strong>${text("home.journey.scene.front")}</strong>
-                <span>${text("home.journey.scene.subtitle")}</span>
-              </div>
-              <div class="mkt-journey__face mkt-journey__face--back">
-                <span class="mkt-journey__stamp">${icon('message-circle', 25)}</span>
-                <strong>${text("home.journey.scene.back")}</strong>
-                <span>${text("home.journey.scene.reply")}</span>
-              </div>
-            </div>
-            <div class="mkt-journey__gift" aria-hidden="true">
-              <div class="mkt-journey__gift-base"></div>
-              <div class="mkt-journey__gift-lid"><span class="mkt-journey__gift-bow"></span></div>
-            </div>
-            <span class="mkt-journey__spark mkt-journey__spark--one"></span>
-            <span class="mkt-journey__spark mkt-journey__spark--two"></span>
+          <div class="landing-guide__journey" data-guide-state="choose">
+            <ol class="landing-guide__steps" role="list">${items.map(({ step, symbol }, index) => `<li data-mkt-reveal>
+              <button class="landing-guide__step" type="button" data-guide-step="${step}" aria-pressed="${index === 0}">
+                <span class="landing-guide__icon" aria-hidden="true">${icon(symbol, 21)}</span>
+                <span class="landing-guide__copy"><strong>${text(`home.steps.${step}.title`)}</strong><span>${text(`home.steps.${step}.body`)}</span></span>
+              </button>
+            </li>`).join('')}</ol>
+            <figure class="landing-guide__art" aria-hidden="true">
+              <img data-guide-art="choose" src="/assets/card-studio/occasion-art/y2k-starlight-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
+              <img data-guide-art="personalize" src="/assets/card-studio/occasion-art/cherry-post-open.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
+              <img data-guide-art="send" src="/assets/card-studio/occasion-art/cherry-post-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
+              <span class="landing-guide__send">${icon('send', 28)}</span>
+            </figure>
           </div>
-          <div class="mkt-journey__details" aria-live="polite" aria-atomic="true">
-            ${steps.map(({ id }, index) => `<div id="mkt-journey-panel-${id}" data-mkt-panel="${id}" ${id === 'create' ? '' : 'hidden'}>
-              <div class="mkt-journey__progress">
-                <span>${text('home.journey.progress', { step: index + 1, total: steps.length })}</span>
-                <div class="mkt-journey__meter" aria-hidden="true">
-                  ${steps.map((_, position) => `<span ${position <= index ? 'data-complete' : ''}></span>`).join('')}
-                </div>
-              </div>
-              <h3>${text(`home.journey.${id}.title`)}</h3>
-              <p>${text(`home.journey.${id}.body`)}</p>
-              ${id === 'open' ? `<div class="mkt-journey__gift-controls">
-                <button type="button" class="btn mkt-primary mkt-journey__gift-toggle" data-mkt-gift-toggle aria-expanded="false" aria-controls="mkt-journey-gift-message">
-                  ${icon('gift', 18)}<span data-mkt-gift-label-closed>${text('home.journey.gift.open')}</span><span data-mkt-gift-label-open hidden>${text('home.journey.gift.close')}</span>
-                </button>
-                <div id="mkt-journey-gift-message" class="mkt-journey__gift-next" data-mkt-gift-message hidden>
-                  <p>${text('home.journey.gift.message')}</p>
-                  <button type="button" class="btn mkt-primary mkt-journey__gift-create" data-home-create-after-demo aria-haspopup="dialog">${text('home.journey.gift.create')} ${icon('arrow-up-right', 18)}</button>
-                </div>
-              </div>` : ''}
-            </div>`).join('')}
-          </div>
-          <div class="mkt-journey__navigation">
-            <p class="mkt-journey__swipe-hint">${text('home.journey.swipeHint')}</p>
-            <button type="button" class="mkt-journey__next" data-mkt-journey-next>
-              <span data-mkt-next-label>${text('home.journey.next')}</span>
-              <span data-mkt-restart-label>${text('home.journey.restart')}</span>
-              ${icon('chevron', 18)}
-            </button>
+          <div class="landing-guide__footer">
+            <a class="landing-button landing-button--secondary" href="/explore" data-link>${text('shell.nav.explore')} ${icon('arrow-up-right', 17)}</a>
           </div>
         </div>
-        <div class="mkt-journey__footer">${buttonLink('/explore', text('home.journey.cta'), 'mkt-primary')}</div>
       </div>
     </section>`;
   }
@@ -159,41 +84,28 @@ export function createHomeViews({ buttonLink }) {
   }
 
 
-  function personalize() {
-    return `<section class="landing-section landing-personalize" aria-labelledby="home-personalize" data-mkt-reveal>
-      <div class="container wrap">
-        <div class="landing-heading">
-          <h2 id="home-personalize">${text('home.landing.personalize')}</h2>
-          <p>${text('home.landing.personalizeLead')}</p>
-        </div>
-        <ul class="landing-personalize__options" role="list">
-          <li>${icon('layers', 18)} ${text('home.landing.personalizeStyle')}</li>
-          <li>${icon('image', 18)} ${text('home.landing.personalizeContent')}</li>
-          <li>${icon('edit', 18)} ${text('home.landing.personalizeLayout')}</li>
-          <li>${icon('sparkles', 18)} ${text('home.landing.personalizeEffect')}</li>
-        </ul>
-        ${renderLetterDemo(buttonLink)}
-      </div>
-    </section>`;
-  }
-
   function seasonCollection() {
-    if (!CARD_TEMPLATES.some(template => template.themes.includes('christmas')) ||
+    const template = CARD_TEMPLATES.find(candidate => candidate.themes.includes('christmas'));
+    if (!template ||
         Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format()) !== 12) return '';
     return `<section class="landing-section landing-season" aria-labelledby="home-season" data-season-campaign data-mkt-reveal>
+      <div class="landing-season__lights" aria-hidden="true">${Array.from({ length: 9 }, () => '<i></i>').join('')}</div>
       <div class="container wrap landing-season__layout">
-        <div class="landing-heading">
+        <div class="landing-heading landing-season__intro">
           <p class="landing-kicker">${text('home.landing.seasonTag')}</p>
           <h2 id="home-season">${text('home.landing.season')}</h2>
           <p>${text('home.landing.seasonLead')}</p>
-          <a class="landing-button landing-button--secondary" href="/explore?style=christmas" data-link data-season-link>
-            <span data-season-title>${text('home.landing.seasonAction')}</span> ${icon('arrow-up-right', 17)}
-          </a>
-          <span class="festival-countdown" data-season-countdown hidden></span>
+          <div class="landing-season__actions">
+            <a class="landing-button landing-button--secondary" href="/explore?style=christmas" data-link data-season-link>
+              ${text('home.landing.seasonAction')} ${icon('arrow-up-right', 17)}
+            </a>
+            <a href="${designSetUrl(template.id)}" data-link data-season-use class="landing-text-link">${text('designSets.use')} ${icon('arrow-up-right', 17)}</a>
+          </div>
         </div>
-        <div class="landing-season__advent">
-          ${renderChristmasTree()}
-          ${renderAdvent()}
+        <div class="landing-season__preview">
+          <div class="landing-season__stage">
+            <div class="landing-season__art" data-season-envelope="${template.id}"></div>
+          </div>
         </div>
       </div>
     </section>`;
@@ -216,17 +128,7 @@ export function createHomeViews({ buttonLink }) {
       ${renderOccasions()}
       ${renderHorizonYear()}
       ${renderPurposeShowcase()}
-      <section class="landing-section landing-collection" aria-labelledby="mkt-featured-title" data-mkt-reveal>
-        <div class="container wrap">
-          <div class="landing-heading landing-collection__heading">
-            <div><h2 id="mkt-featured-title">${text('home.landing.collection')}</h2><p>${text('home.landing.collectionLead')}</p></div>
-            <a class="landing-button landing-button--secondary" href="/explore" data-link>${text('home.landing.collectionAction')} ${icon('arrow-up-right', 17)}</a>
-          </div>
-          <div id="home-featured-gifts">${designSetsCarousel()}</div>
-        </div>
-      </section>
-      ${journey()}
-      ${personalize()}
+      <div data-home-featured></div>
       ${steps()}
       ${seasonCollection()}
       ${faq()}
@@ -255,10 +157,13 @@ export function createHomeViews({ buttonLink }) {
       },
     ];
     return `<section class="about-hero"><div class="container about-hero__inner">
+      <div>
       <span class="eyebrow eyebrow--outlined">${text("home.about.badge")}</span>
       <h1>${text("home.about.title")}<br><em>${text("home.about.emphasis")}</em></h1>
       <p>${text("home.about.intro")}</p>
       ${buttonLink("/explore", text("home.about.explore"))}
+      </div>
+      <div class="design-set__art about-hero__art" data-design-set-art="ivory-romance" data-clear-background aria-hidden="true"></div>
     </div></section>
     <section class="section section--white"><div class="container">
       <div class="section-heading section-heading--center"><span class="eyebrow">${text("home.about.values.badge")}</span><h2>${text("home.about.values.title")} <em>${text("home.about.values.emphasis")}</em></h2><p>${text("home.about.values.body")}</p></div>

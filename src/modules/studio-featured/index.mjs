@@ -7,7 +7,7 @@ import { pageStudioItems, sqlStudioPage, studioQuery } from '../../shared/studio
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 
-const migration = '029_studio_featured';
+const migration = '030_studio_featured';
 const locations = ['home', 'explore'];
 const occasions = ['general', 'birthday', 'wedding', 'graduation', 'meetup', 'christmas'];
 const timeZones = ['Asia/Ho_Chi_Minh', 'UTC'];

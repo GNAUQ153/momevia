@@ -17,4 +17,4 @@ CREATE TABLE IF NOT EXISTS gift_moderation_events (
     CONSTRAINT gift_moderation_event_fk FOREIGN KEY (gift_id) REFERENCES gift_moderation(gift_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-INSERT IGNORE INTO schema_migrations(version) VALUES ('028_gift_moderation');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('029_gift_moderation');

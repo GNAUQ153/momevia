@@ -76,7 +76,7 @@ test('Audit and capability endpoints enforce role through the current session re
 test('MySQL audit reports missing schema and writes in the caller transaction', async () => {
   const written = [];
   const missing = createAdminAudit({ mysqlClient: { execute: async () => [[]] }, mode: 'mysql' });
-  assert.deepEqual((await missing.query()).storage, { mode: 'mysql', available: false, migrationRequired: '024_admin_audit' });
+  assert.deepEqual((await missing.query()).storage, { mode: 'mysql', available: false, migrationRequired: '025_admin_audit' });
   await assert.rejects(missing.record(event()), { status: 503, code: 'ADMIN_AUDIT_MIGRATION_REQUIRED' });
   const mysqlClient = {
     execute: async () => assert.fail('Use the transaction, including the readiness lookup'),

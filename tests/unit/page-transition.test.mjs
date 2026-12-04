@@ -114,10 +114,12 @@ test('desktop and compact menu omit How it works, including on the home anchor',
     assert.doesNotMatch(header.innerHTML, /href="\/#how-it-works"|Cách hoạt động/);
     for (const id of ['nav-explore-menu', 'mobile-explore-menu'])
       assert.match(header.innerHTML, new RegExp(`aria-expanded="false" aria-controls="${id}"`));
-    for (const href of ['/explore', '/explore?style=wedding,birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k',
-      ...['wedding', 'birthday', 'graduation', 'meetup', 'christmas'].map(theme => `/explore?style=${theme}`)])
-      assert.equal(header.innerHTML.split(`href="${href}"`).length - 1, 2, href);
-    // Không còn danh mục theo loại thiệp: loại thiệp được chọn khi tạo thiết kế.
+    for (const type of ['invitation', 'greeting']) {
+      const trigger = new RegExp(`data-nav-type="${type}" aria-expanded="false"`, 'g');
+      assert.equal((header.innerHTML.match(trigger) ?? []).length, 2);
+      assert.equal(header.innerHTML.split(`href="/explore?style=birthday&amp;cardType=${type}"`).length - 1, 2);
+      assert.equal(header.innerHTML.split(`href="/explore?cardType=${type}"`).length - 1, 2);
+    }
     assert.doesNotMatch(header.innerHTML, /href="\/explore\?type=/);
     assert.doesNotMatch(header.innerHTML, /data-explore-toggle|href="\/creator"|href="\/pricing"|href="\/favorites"/);
     assert.equal((header.innerHTML.match(/href="\/" data-link class="is-active"/g) || []).length, 2);

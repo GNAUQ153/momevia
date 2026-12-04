@@ -32,12 +32,13 @@ test('Dispose đóng popup và tháo listener của cả hai CTA', () => {
   assert.equal(opened.length, 1);
 });
 
-test('CTA chỉ nằm trong vùng kết quả ẩn ban đầu và dùng nhãn VI/EN', () => {
+test('Homepage retains the hero and closing create actions', () => {
   const html = createHomeViews({ state: { templates: [] }, buttonLink: (url, label) => `<a href="${url}">${label}</a>`, templateCard: () => '' }).home();
-  assert.equal((html.match(/data-home-create-after-demo\b/g) || []).length, 1);
-  assert.match(html, /data-mkt-gift-message hidden>\s*<p>[\s\S]*?<button type="button"[^>]*data-home-create-after-demo aria-haspopup="dialog">/);
+  assert.doesNotMatch(html, /data-home-create-after-demo/);
+  assert.equal((html.match(/data-home-create aria-haspopup="dialog"/g) || []).length, 2);
   for (const lang of ['vi', 'en']) {
     const locale = JSON.parse(readFileSync(new URL(`../../web/assets/locales/${lang}.json`, import.meta.url), 'utf8'));
-    assert(locale['home.journey.gift.create'].trim());
+    assert(locale['home.landing.create'].trim());
+    assert(locale['home.landing.closingAction'].trim());
   }
 });

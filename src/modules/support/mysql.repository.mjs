@@ -37,7 +37,7 @@ export class MySqlSupportRepository {
 
   async workflowAvailable() {
     if (!this.hasWorkflow) {
-      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['027_support_workflow']);
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['028_support_workflow']);
       this.hasWorkflow = rows.length > 0;
     }
     return this.hasWorkflow;

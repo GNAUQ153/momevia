@@ -137,7 +137,7 @@ export class DesignsService {
     if(this.musicLibrary){
       const disabled=new Set((await this.musicLibrary.list()).items.filter(row=>row.status==='disabled').map(row=>row.key));
       const references = doc => [
-        ...[doc.soundtrack?.id, doc.cardStudio?.items.record?.trackId].filter(Boolean).map(id => `music:${id}`),
+        ...[doc.soundtrack?.id, doc.cardStudio?.items.record?.trackId, doc.cardStudio?.music?.trackId].filter(Boolean).map(id => `music:${id}`),
         ...doc.elements.filter(e => e.sound?.kind === 'library').map(e => `sfx:${e.sound.version}:${e.sound.id}`),
       ];
       const previous=new Set(references(design.document));
@@ -146,6 +146,8 @@ export class DesignsService {
     if(this.flags.sfxCreate===false)for(const element of document.elements)if(element.sound&&canonicalStringify(element.sound)!==canonicalStringify(design.document.elements.find(e=>e.id===element.id)?.sound||null))this.requireSoundCreate();
     const nextAudio = document.cardStudio?.items.record?.assetId;
     if (nextAudio && nextAudio !== design.document.cardStudio?.items.record?.assetId) this.requireSoundCreate();
+    const nextMusic = document.cardStudio?.music?.assetId;
+    if (nextMusic && nextMusic !== design.document.cardStudio?.music?.assetId) this.requireSoundCreate();
     await this.assetsFor(user.sub, document);
     const result = await this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, (current, connection) => {
       this.enforcePolicy(current, document);
@@ -179,7 +181,7 @@ export class DesignsService {
     return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config });
   }
   assetPath(asset) {
-    if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');
+    if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm|mp3|m4a)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');
     return path.join(this.mediaRoot, asset.storageKey);
   }
   assetExists(asset) { return fs.existsSync(this.assetPath(asset)); }

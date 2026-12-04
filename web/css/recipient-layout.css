@@ -120,6 +120,23 @@ body.is-playing-gift .recipient-shell > * {
   }
 }
 
+/* Thiệp Card Studio: phông nền của thiệp phủ kín bề ngang trang người nhận, không lộ nền web ở hai bên. */
+body.is-playing-gift .recipient-section.recipient-section--card {
+  --recipient-gutter: 0px;
+  padding: 0;
+}
+body.is-playing-gift .recipient-section--card > .recipient-shell {
+  max-width: none;
+  padding-inline: 0;
+}
+.recipient-section--card .recipient-shell > [role="status"] {
+  padding-inline: 16px;
+}
+.recipient-section--card .recipient-shell .recipient-player-host {
+  width: 100%;
+  border-radius: 0;
+}
+
 /* Short public invitations keep their artwork and open event details in a separate step. */
 .recipient-event-actions:not([hidden]), .recipient-event-navigation {
   display: flex;

@@ -1,7 +1,7 @@
 import { currentLocale, t } from '../../../core/i18n.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
+import { CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, envelopeLayers, isMapsLink, itemRotation, setEnvelopeLayers, stickerById, studioStickerReference } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { detailsMode } from '../render/details.js';
@@ -372,8 +372,6 @@ function layerList(api, set) {
 }
 
 function cardPanel(api, set) {
-  const write = key => value => api.updatePaper(key, value);
-  const template = cardTemplate(api.design().templateId);
   const layers = layerList(api, set);
   const add = (kind) => () => api.addElement(kind);
   const layersFold = folded(t('cardStudio.card.layers'), layers);
@@ -399,7 +397,16 @@ function cardPanel(api, set) {
         button(t('cardStudio.card.addShape'), add('shape'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addSticker'), () => api.showTab('card-stickers'), { icon: icon('stickers', 16) })), addUtility.node),
     layersFold,
-    folded(t('cardStudio.card.paper'),
+  ];
+}
+
+// Thiệp chính: giấy, chất liệu, họa tiết và viền của tấm thiệp (nội dung trên thiệp soạn ở mục Nội dung).
+function cardPaperPanel(api, set) {
+  const write = key => value => api.updatePaper(key, value);
+  const template = cardTemplate(api.design().templateId);
+  return [
+    section(null,
+      html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
       set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
@@ -631,6 +638,48 @@ function soundPanel(api, set) {
     itemSetting(set, 'record', textInput({ label: t('cardStudio.tf.recordMessage'), max: 400, multiline: true,
       read: design => design.items.record?.message ?? '',
       write: message => api.patchItem('record', { message }, { merge: 'record.message' }) })))];
+}
+
+// Nhạc nền: phát lặp từ lúc người nhận mở phong thư, cho cả thiệp chúc và thiệp mời.
+// Người gửi chọn bài có sẵn hoặc tải nhạc từ máy (mp3, m4a, wav, tối đa 5 MB); nghe thử bằng Mở thử phong thư.
+function musicPanel(api, set) {
+  const file = html('input');
+  file.type = 'file';
+  file.accept = 'audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,.mp3,.m4a,.wav';
+  file.hidden = true;
+  file.dataset.musicUpload = '';
+  file.addEventListener('change', () => {
+    const [selected] = file.files;
+    file.value = '';
+    if (selected) void api.uploadMusic(selected);
+  });
+  const upload = button(t('cardStudio.music.upload'), () => file.click(), { icon: icon('upload', 16) });
+  const listen = button(t('cardStudio.music.listen'), () => api.playOpen(), { icon: icon('play', 16) });
+  const remove = button(t('cardStudio.music.remove'), () => api.removeMusic(), { icon: icon('trash', 16) });
+  const status = html('p', 'cs-panel__note');
+  status.setAttribute('role', 'status');
+  const name = textInput({ label: t('cardStudio.music.title'), max: CARD_MUSIC_LIMITS.title,
+    read: design => design.music?.title ?? '', write: title => api.renameMusic(title) });
+  const tracks = api.resourceOptions('music', CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)]));
+  return [section(null,
+    html('p', 'cs-panel__lead', t('cardStudio.music.lead')),
+    set.add(choices({ label: t('cardStudio.music.library'), options: tracks,
+      read: design => design.music?.trackId, write: trackId => api.setMusicTrack(trackId) })),
+    set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove), file, status), update(design) {
+      const music = design.music;
+      const pending = api.musicPending();
+      upload.disabled = pending;
+      listen.hidden = remove.hidden = !music;
+      status.textContent = pending ? t('cardStudio.music.pending')
+        : music?.trackId ? t('cardStudio.music.current', { name: tracks.find(([id]) => id === music.trackId)?.[1] ?? t(soundtrackById(music.trackId).titleKey) })
+          : music ? t('cardStudio.music.currentUpload', { name: music.title || t('cardStudio.music.untitled') })
+            : t('cardStudio.music.none');
+    } }),
+    set.add({ node: name.node, update(design) {
+      name.node.hidden = !design.music?.assetId;
+      name.update(design);
+    } }),
+    html('p', 'cs-panel__note', t('cardStudio.music.note')))];
 }
 
 // Nút mở camera (chụp selfie hoặc quay video) rồi gắn tệp vào vật phẩm.
@@ -1152,11 +1201,11 @@ function customPagePanel(api, set) {
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
-  'card-fonts': cardFontsPanel,
+  'card-fonts': cardFontsPanel, 'card-paper': cardPaperPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
   'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,
-  background: backgroundPanel, effects: effectsPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
+  background: backgroundPanel, effects: effectsPanel, music: musicPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */
 export function buildPanel(tab, api) {

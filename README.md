@@ -100,12 +100,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
-- `e40cd93` - feat(studio): thêm font Poppins Việt hoá và Sans-serif, tab Font chữ tải font khi cuộn tới (2026-12-04)
-- `1dd2a93` - Merge branch 'feat/sticker-library' into main (2026-12-04)
-- `3fde8bf` - Merge pull request #59 from GNAUQ153/redesign-ui (2026-12-04)
-- `2f99374` - Merge pull request #57 from GNAUQ153:fix/card-opening-motion (2026-12-04)
-- `bda76f3` - feat(studio): kéo-thả sắp xếp vật phẩm, cột chi tiết rộng bằng thiệp chính (2026-12-04)
-- `5cb6d64` - test(architecture): khởi động lại backend trước ca kiểm tra giới hạn đăng nhập (2026-12-04)
+- `15db863` — feat(studio): thanh bên tách Thiệp chính, Nội dung, Sticker, Hiệu ứng, Nhạc nền; nút quay lại tròn ở góc trên trái; phông nền thiệp phủ kín trang người nhận (2026-12-04)
+- `a3f0718` — Merge pull request #62 from GNAUQ153/redesign-ui (2026-12-04)
+- `e944247` — feat(studio): thiệp mời mở phong thư 3D, thiệp bật ra và phóng to; thông tin chi tiết là các trang A4 (trang trắng hoặc trang mẫu) nối liền sau thiệp chính (2026-12-04)
+- `b9378ea` — test(festival): dừng lịch tự chạy và chờ vẽ lại trước khi đo, sửa CI chập chờn (2026-12-04)
+- `af23dba` — feat(studio): nhạc nền cho thiệp chúc và thiệp mời, ẩn Vật phẩm ở thiệp mời, nút header cùng chiều cao (2026-12-04)
+- `189788b` — Merge pull request #61 from GNAUQ153:feat/sticker-library (2026-12-04)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -5,7 +5,7 @@ import { dataPath } from '../../shared/paths.mjs';
 import { JsonRepository } from '../../shared/storage.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 
-const migration = '028_gift_moderation';
+const migration = '029_gift_moderation';
 const giftStatuses = new Set(['active', 'expired', 'revoked']);
 const initial = id => ({ id, status: 'active', revision: 0, changedAt: null });
 const publicState = ({ id, status, revision, changedAt }) => ({ giftId: id, status, revision, changedAt });

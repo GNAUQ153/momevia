@@ -257,14 +257,16 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
       fail(`${p}.value`, 'Nội dung bắt buộc chưa được nhập.', 'BINDING_REQUIRED');
   }
   array(document.assets, 'assets', LIMITS.assets); const assets = new Set();
-  for (const [i, a] of document.assets.entries()) { const p = `assets.${i}`; object(a, p, ['assetId', 'kind'], ['assetId', 'kind']); id(a.assetId, `${p}.assetId`); enumeration(a.kind, `${p}.kind`, document.schemaVersion >= 3 ? ['image','audio','video'] : ['image']); if (assets.has(a.assetId)) fail(p, 'Asset trùng ID.'); assets.add(a.assetId); }
+  for (const [i, a] of document.assets.entries()) { const p = `assets.${i}`; object(a, p, ['assetId', 'kind'], ['assetId', 'kind']); id(a.assetId, `${p}.assetId`); enumeration(a.kind, `${p}.kind`, document.schemaVersion >= 3 ? ['image','audio','video','music'] : ['image']); if (assets.has(a.assetId)) fail(p, 'Asset trùng ID.'); assets.add(a.assetId); }
   const videoAssets=new Set(document.assets.filter(a=>a.kind==='video').map(a=>a.assetId));
   const imageAssets = new Set(document.assets.filter(a=>a.kind==='image').map(a=>a.assetId));
   const audioAssets = new Set(document.assets.filter(a => a.kind === 'audio').map(a => a.assetId));
+  // Nhạc nền Card Studio: tệp nén (mp3, m4a, wav) tải từ máy người gửi, khác đoạn âm 10 giây.
+  const musicAssets = new Set(document.assets.filter(a => a.kind === 'music').map(a => a.assetId));
   // Card Studio kiểm tra cả tài sản ảnh và âm thanh đã khai báo.
   if (own(document, 'cardStudio')) {
     if (own(document, 'envelopeStudio')) fail('cardStudio', 'Không dùng đồng thời hai trình thiết kế phong thư.', 'INVALID_EDITOR');
-    try { validateCardStudio(document.cardStudio, { assetIds: imageAssets, audioIds: audioAssets, videoIds: videoAssets }); }
+    try { validateCardStudio(document.cardStudio, { assetIds: imageAssets, audioIds: audioAssets, videoIds: videoAssets, musicIds: musicAssets }); }
     catch (error) { if (error instanceof CardStudioError) fail(error.path, error.message, 'CARD_STUDIO'); throw error; }
   }
   array(document.scenes, 'scenes', LIMITS.scenes); array(document.elements, 'elements', LIMITS.elements);

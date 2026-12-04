@@ -44,7 +44,7 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     const apiPath = `/api/designs/designs/${design.id}`;
     await studio.goto(base + `/design/${design.id}`);
     await studio.locator('.cs-studio .cs-env').first().waitFor();
-    const panel = studio.locator('.cs-rail__item[data-tab=envelope]');
+    const panel = studio.locator('.cs-rail__item[data-tab=stickers]');
     const subTab = studio.locator('[data-sub-tab=envelope-stickers]');
     if (await panel.getAttribute('aria-expanded') !== 'true') await panel.click();
     await subTab.click();

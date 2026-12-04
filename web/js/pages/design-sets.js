@@ -136,6 +136,14 @@ export function mountDesignSetFilters(root, signal) {
   const pagination = root.querySelector('[data-design-pagination]');
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',');
+  const cardType = params.get('cardType');
+  if (MODES.includes(cardType)) {
+    for (const action of root.querySelectorAll('.design-set__use')) {
+      const url = new URL(action.href);
+      url.searchParams.set('type', cardType);
+      action.href = url.pathname + url.search;
+    }
+  }
   for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
   let page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
 
@@ -209,10 +217,10 @@ export function mountDesignSetFilters(root, signal) {
 }
 
 /** Băng chuyền trang chủ: một hàng tối đa CAROUSEL_LIMIT bộ, tự trượt phải → trái, có nút ‹ ›. */
-export function designSetsCarousel() {
+export function designSetsCarousel(templates = CARD_TEMPLATES, topics, featuredGroups) {
   return `<div class="design-carousel" data-design-carousel>
     <div class="design-carousel__viewport" data-carousel-viewport tabindex="0" role="region" ${attr('aria-label', 'designSets.carousel.label')}>
-      ${designSetsGrid(CARD_TEMPLATES.slice(0, CAROUSEL_LIMIT), 'design-sets design-sets--carousel')}
+      ${designSetsGrid(templates.slice(0, CAROUSEL_LIMIT), 'design-sets design-sets--carousel', topics, featuredGroups)}
     </div>
     <button type="button" class="design-carousel__button design-carousel__button--prev" data-carousel-step="-1" ${attr('aria-label', 'designSets.carousel.previous')}>${icon('chevron', 22)}</button>
     <button type="button" class="design-carousel__button design-carousel__button--next" data-carousel-step="1" ${attr('aria-label', 'designSets.carousel.next')}>${icon('chevron', 22)}</button>
@@ -319,11 +327,11 @@ export function mountDesignCarousel(root, signal) {
 }
 
 /** Hero trang chủ: phong thư thật của Studio (bộ mặc định), bấm để mở với âm thanh và hiệu ứng. */
-export async function mountHeroCard(host, signal) {
+export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
   if (!host) return;
   const { renderSetExperience } = await import('../features/card-studio/preview.js');
   if (signal?.aborted) return;
-  const experience = renderSetExperience(host, 'cherry-post', { signal });
+  const experience = renderSetExperience(host, templateId, { signal });
   // Chỉ bỏ nền của bản demo Hero để phong thư đứng trên nền chung của trang.
   experience.element.style.background = 'none';
   return experience;
@@ -333,7 +341,7 @@ export async function mountHeroCard(host, signal) {
 export async function mountDesignSets(root, signal, {
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
   loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
-  featuredIds = [], featuredGroups,
+  featuredIds = [], featuredGroups, featuredOnly = false,
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
@@ -347,28 +355,36 @@ export async function mountDesignSets(root, signal, {
   const topics = topicCatalog ? new Map(topicCatalog.topics.map(topic => [topic.id, topic])) : null;
   const catalogById = new Map(sets.map(set => [set.id, set]));
   const featured = [...new Set(featuredIds)].map(id => catalogById.get(id)).filter(Boolean);
-  const selected = [...featured, ...sets.filter(set => !featured.includes(set))];
+  if (featuredOnly && !featured.length) return;
+  const selected = featuredOnly ? featured : [...featured, ...sets.filter(set => !featured.includes(set))];
   let rendering;
   const render = () => {
     rendering?.abort();
     rendering = new AbortController();
     const lifetime = signal ? AbortSignal.any([signal, rendering.signal]) : rendering.signal;
-    if (root.querySelector('[data-design-filters]')) {
+    if (featuredOnly) {
+      root.innerHTML = `<section class="landing-section" aria-labelledby="mkt-featured-title">
+        <div class="container wrap">
+          <div class="landing-heading">
+            <h2 id="mkt-featured-title">${text('home.landing.collection')}</h2>
+            <a class="landing-button landing-button--secondary" href="/explore" data-link>${text('home.landing.collectionAction')} ${icon('arrow-up-right', 17)}</a>
+          </div>
+          <div id="home-featured-gifts">${designSetsCarousel(selected, topics, featuredGroups)}</div>
+        </div>
+      </section>`;
+      mountDesignCarousel(root, lifetime);
+    } else if (root.querySelector('[data-design-filters]')) {
       root.innerHTML = explorePage(selected, topics, featuredGroups);
       mountDesignSetFilters(root, lifetime);
     } else {
       const types = root.querySelector('.card-type-options');
       if (types) types.outerHTML = cardTypeOptions(sets);
-      const carousel = root.querySelector('.design-sets--carousel');
-      if (carousel) {
-        carousel.outerHTML = designSetsGrid(selected.slice(0, CAROUSEL_LIMIT), 'design-sets design-sets--carousel', topics, featuredGroups);
-        mountDesignCarousel(root, lifetime);
-      }
     }
     for (const slot of root.querySelectorAll('[data-design-set-art]')) {
       const item = catalog && catalogById.get(slot.dataset.designSetArt);
-      if (item || CARD_TEMPLATES.some(template => template.id === slot.dataset.designSetArt))
-        renderSetPreview(slot, item || slot.dataset.designSetArt, lifetime);
+      if (!item && !CARD_TEMPLATES.some(template => template.id === slot.dataset.designSetArt)) continue;
+      const experience = renderSetPreview(slot, item || slot.dataset.designSetArt, lifetime);
+      if (slot.hasAttribute('data-clear-background')) experience.element.style.background = 'none';
     }
   };
   render();

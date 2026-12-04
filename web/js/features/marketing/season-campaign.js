@@ -78,8 +78,10 @@ export function mountSeasonCampaign(root, { signal } = {}) {
     // Nội dung theo mùa (tiêu đề hero, dải chữ chạy) đổi cùng lúc với giao diện.
     for (const node of root.querySelectorAll('[data-season-copy]'))
       setText(node, message(`home.horizon.${campaign}.${node.dataset.seasonCopy}`));
-    link.href = seasonCatalogUrl(campaign);
-    if (!hero.hasAttribute('data-season-campaign')) setText(title, message('moments.season.' + campaign));
+    if (!hero.hasAttribute('data-season-campaign')) {
+      link.href = seasonCatalogUrl(campaign);
+      setText(title, message('moments.season.' + campaign));
+    }
     const christmas = campaign === 'christmas';
     countdown.hidden = tree.hidden = advent.hidden = !christmas;
     if (christmas) {
@@ -135,4 +137,37 @@ export function mountSeasonCampaign(root, { signal } = {}) {
   }
   signal?.addEventListener('abort', dispose, { once: true });
   return dispose;
+}
+
+export function mountSeasonSnow(section, signal) {
+  if (!section || signal.aborted) return;
+  const doc = section.ownerDocument;
+  const view = doc.defaultView;
+  const compact = view.matchMedia('(max-width: 680px)');
+  let visible = !view.IntersectionObserver;
+  let canAnimate = false;
+  let layer;
+  let loading;
+  function sync() {
+    section.toggleAttribute('data-snow-playing', visible && canAnimate);
+    if (!visible || !canAnimate || layer || loading) return;
+    loading = import('./season-particles.js').then(({ createSeasonParticles }) => {
+      if (signal.aborted || !visible || !canAnimate) return;
+      layer = createSeasonParticles(doc, compact.matches, { snowOnly: true });
+      section.prepend(layer);
+    }).catch(() => {}).finally(() => { loading = null; });
+  }
+  const observer = view.IntersectionObserver ? new view.IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }) : null;
+  observer?.observe(section);
+  watchSeasonMotion(view, ({ reduced, hidden }) => {
+    canAnimate = !reduced && !hidden;
+    sync();
+  }, { signal });
+  signal.addEventListener('abort', () => {
+    observer?.disconnect();
+    layer?.remove();
+  }, { once: true });
 }

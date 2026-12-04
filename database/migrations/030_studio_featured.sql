@@ -17,4 +17,4 @@ CREATE TABLE IF NOT EXISTS studio_featured_placements (
   CONSTRAINT studio_featured_enabled_ck CHECK (enabled IN (0,1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-INSERT IGNORE INTO schema_migrations(version) VALUES ('029_studio_featured');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('030_studio_featured');

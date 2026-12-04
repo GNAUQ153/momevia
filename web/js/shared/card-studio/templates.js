@@ -155,9 +155,11 @@ export function createCardDesign({ templateId = null, mode, copy = () => '', new
     background: structuredClone(template.background),
     card: { ...structuredClone({ ...template.card, elements: undefined }), elements: withIds(template.card.elements(localized), newId) },
     items: { card: { kind: 'card', enabled: true } },
-    event: {},
-    // Thiệp mời có sẵn bố cục nội dung chi tiết gợi ý; thiệp chúc không có vùng này.
-    ...(cardMode === 'invitation' ? { details: createDetails(newId, template.detailBlocks) } : {}),
+    // Thiệp mời mới nhận xác nhận tham dự ở cuối thiệp (người gửi tắt được trong mục Chi tiết).
+    event: cardMode === 'invitation' ? { rsvp: true } : {},
+    // Thiệp mời: thông tin chi tiết là các trang A4 nối sau thiệp chính (trang trắng hoặc trang mẫu).
+    // Các phần có sẵn của mẫu vẫn được giữ cho thiệp cũ quay lại cách soạn trước.
+    ...(cardMode === 'invitation' ? { details: { ...createDetails(newId, template.detailBlocks), layout: 'pages' } } : {}),
   };
 }
 

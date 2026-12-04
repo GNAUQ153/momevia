@@ -1,5 +1,5 @@
 import { t } from '../../../core/i18n.js';
-import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, cardPages, cardRsvpEnabled } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_PAGE_TEMPLATES, cardPages, cardRsvpEnabled } from '../../../shared/card-studio/index.js';
 import { customPageTitle, detailCustomPages, detailsMode } from '../render/details.js';
 import { html } from '../render/paint.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
@@ -386,27 +386,6 @@ function blockList(api, set) {
   return [list, section(t('cardStudio.details.addTitle'), field(t('cardStudio.details.addType'), type), add)];
 }
 
-/**
- * Hai cách soạn phần thông tin dưới thiệp chính, hỏi người gửi ngay khi mở thiệp mời (hộp thoại, bảng Chi tiết, canvas).
- * `onPick` nhận 'sections' hoặc 'pages'; `current` đánh dấu cách đang dùng.
- */
-export function modeChoices(onPick, current = null) {
-  const choice = (mode, art) => {
-    const node = html('button', 'cs-mode-choice', html('span', 'cs-mode-choice__art cs-mode-choice__art--' + mode, ...art),
-      html('strong', 'cs-mode-choice__title', t(`cardStudio.details.mode.${mode}.title`)),
-      html('span', 'cs-mode-choice__text', t(`cardStudio.details.mode.${mode}.text`)),
-      html('span', 'cs-mode-choice__hint', t(`cardStudio.details.mode.${mode}.hint`)));
-    node.type = 'button';
-    node.dataset.mode = mode;
-    node.setAttribute('aria-pressed', String(current === mode));
-    node.addEventListener('click', () => onPick(mode));
-    return node;
-  };
-  const bar = () => html('span', 'cs-mode-choice__bar');
-  const sheet = () => html('span', 'cs-mode-choice__sheet');
-  return html('div', 'cs-mode-choices', choice('sections', [bar(), bar(), bar()]), choice('pages', [sheet(), sheet()]));
-}
-
 // Thông tin sự kiện điền một lần: các phần Lịch, Đếm ngược, Địa điểm và xác nhận tham dự cùng dùng.
 function eventSection(api, set) {
   const label = t('cardStudio.history.event');
@@ -429,24 +408,47 @@ function eventSection(api, set) {
   return fold;
 }
 
-// Đổi cách soạn: nội dung của cách kia vẫn được giữ để quay lại.
-function switchMode(api, mode) {
-  const other = mode === 'pages' ? 'sections' : 'pages';
-  const swap = html('button', 'cs-link-button', t(`cardStudio.details.mode.switchTo.${other}`));
-  swap.type = 'button';
-  swap.addEventListener('click', () => api.setDetailsMode(other));
-  return section(t('cardStudio.details.mode.label'), html('p', 'cs-panel__note', t(`cardStudio.details.mode.current.${mode}`), ' ', swap),
+// Thiệp cũ soạn bằng các phần có sẵn: mời chuyển sang trang A4; các phần cũ vẫn được giữ.
+function legacyNotice(api) {
+  const swap = button(t('cardStudio.details.mode.switchTo.pages'), () => api.setDetailsMode('pages'), { icon: icon('card', 16), className: 'is-primary' });
+  return section(t('cardStudio.details.mode.label'), html('p', 'cs-panel__note', t('cardStudio.details.mode.current.sections')), swap,
     html('p', 'cs-panel__note', t('cardStudio.details.mode.kept')));
 }
 
-// Tự thiết kế: danh sách trang trắng theo thứ tự khách lướt xem; nhấn tên trang để mở soạn như một tấm thiệp.
+// Hình thu nhỏ của trang mẫu: tờ A4 với vài vạch gợi bố cục (chữ, lịch, bản đồ…).
+function templateArt(id) {
+  const lines = { blank: [], invitation: ['title', 'text', 'text', 'box'], schedule: ['title', 'list', 'list', 'list'], location: ['title', 'text', 'square'],
+    date: ['title', 'grid', 'box'], album: ['title', 'photos'], rsvp: ['title', 'text', 'button'] }[id];
+  const art = html('span', 'cs-page-template__art', ...lines.map(kind => html('span', 'cs-page-template__mark is-' + kind)));
+  art.setAttribute('aria-hidden', 'true');
+  return art;
+}
+
+// Bộ chọn trang A4: trang trắng hoặc trang mẫu của hệ thống, điền sẵn từ thông tin sự kiện.
+function pageTemplates(api, set) {
+  const choices = DETAIL_PAGE_TEMPLATES.map(id => {
+    const node = html('button', 'cs-page-template', templateArt(id), html('span', 'cs-page-template__name', t(`cardStudio.pageTemplate.${id}.name`)));
+    node.type = 'button';
+    node.dataset.template = id;
+    node.addEventListener('click', () => api.addDetailPage(id));
+    return node;
+  });
+  const grid = html('div', 'cs-page-templates', ...choices);
+  grid.dataset.pageTemplates = '';
+  set.add({ node: grid, update(design) {
+    const full = cardPages(design).length >= CARD_LIMITS.pages;
+    for (const choice of choices) choice.disabled = full;
+  } });
+  return section(t('cardStudio.page.templatesTitle'), html('p', 'cs-panel__note', t('cardStudio.page.templatesLead')), grid);
+}
+
+// Trang A4 theo thứ tự khách lướt xem; nhấn tên trang để mở soạn như một tấm thiệp.
 function pageList(api, set) {
   const list = html('ol', 'cs-detail-list');
   let signature;
-  const add = button(t('cardStudio.page.addFull'), () => api.addDetailPage(), { icon: icon('plus', 16), className: 'is-primary' });
   set.add({ node: list, update(design) {
     const pages = detailCustomPages(design);
-    add.disabled = cardPages(design).length >= CARD_LIMITS.pages;
+    const full = cardPages(design).length >= CARD_LIMITS.pages;
     const shape = JSON.stringify(pages.map((page, index) => [page.id, customPageTitle(page, index)]));
     if (shape === signature) return;
     signature = shape;
@@ -459,37 +461,36 @@ function pageList(api, set) {
       const actions = html('div', 'cs-detail-row__actions',
         iconButton('up', t('cardStudio.tf.earlier'), () => api.moveDetailPage(page.id, -1), { disabled: index === 0 }),
         iconButton('down', t('cardStudio.tf.later'), () => api.moveDetailPage(page.id, 1), { disabled: index === pages.length - 1 }),
-        iconButton('copy', t('cardStudio.tf.duplicate'), () => api.duplicateDetailPage(page.id), { disabled: add.disabled }),
+        iconButton('copy', t('cardStudio.tf.duplicate'), () => api.duplicateDetailPage(page.id), { disabled: full }),
         iconButton('trash', t('cardStudio.page.remove'), () => api.removeDetailPage(page.id)));
       const row = html('li', 'cs-detail-row', html('div', 'cs-detail-row__head', open, actions));
       row.dataset.pageId = page.id;
       return row;
     }) : [html('li', 'cs-panel__note', t('cardStudio.page.none'))]));
   } });
-  return [list, add];
+  return list;
 }
 
 export function detailsPanel(api, set) {
   const design = api.design();
   if (design.mode !== 'invitation') return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.greetingOnly')))];
-  const mode = detailsMode(design);
-  if (!mode) return [section(null, html('p', 'cs-panel__lead', t('cardStudio.details.mode.ask')),
-    html('p', 'cs-panel__note', t('cardStudio.details.mode.askNote')), modeChoices(api.setDetailsMode))];
+  // Chưa đặt cách soạn (thiệp mời tạo trước khi có trang A4) cũng là các phần có sẵn như người nhận đang thấy.
+  const mode = detailsMode(design) ?? 'sections';
   const event = section(null, eventSection(api, set));
   if (mode === 'pages') {
-    const [list, add] = pageList(api, set);
-    // Tự thiết kế không có phần Xác nhận tham dự trong danh sách: công tắc này thêm hai nút ở cuối thiệp.
+    // Trang A4 không có phần Xác nhận tham dự trong danh sách: công tắc này thêm hai nút ở cuối thiệp.
     const rsvp = set.add(toggle({ label: t('cardStudio.details.rsvpPages'), read: cardRsvpEnabled,
       write: value => api.update(next => { next.event = { ...(next.event ?? {}), rsvp: value }; }, t('cardStudio.history.event')) }));
-    return [event, section(t('cardStudio.details.mode.pages.title'), html('p', 'cs-panel__lead', t('cardStudio.page.listLead')), list, add),
+    return [event, section(t('cardStudio.details.mode.pages.title'), html('p', 'cs-panel__lead', t('cardStudio.page.listLead')), pageList(api, set)),
+      pageTemplates(api, set),
       section(null, rsvp, html('p', 'cs-panel__note', t('cardStudio.rsvpSummary.note'))),
-      section(null, signatureInput(api, set)), switchMode(api, mode)];
+      section(null, signatureInput(api, set))];
   }
   const [list, add] = blockList(api, set);
   // Bước 2: các phần hiện dưới thiệp chính; nhãn Tự động/Cần điền cho biết phần nào còn việc phải làm.
   const heading = html('h3', 'cs-section__title cs-step-title', html('span', 'cs-step', '2'), t('cardStudio.details.listTitle'));
-  return [event, section(null, heading, html('p', 'cs-panel__lead', t('cardStudio.details.lead')), list), add,
-    section(null, signatureInput(api, set)), switchMode(api, mode)];
+  return [legacyNotice(api), event, section(null, heading, html('p', 'cs-panel__lead', t('cardStudio.details.lead')), list), add,
+    section(null, signatureInput(api, set))];
 }
 
 // Bìa thiệp mời: chữ phía trên phong thư khi còn đóng.

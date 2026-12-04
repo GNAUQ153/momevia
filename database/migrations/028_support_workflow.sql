@@ -13,4 +13,4 @@ CREATE TABLE IF NOT EXISTS support_workflow_events (
     CONSTRAINT support_workflow_request_fk FOREIGN KEY (ticket_id) REFERENCES support_requests(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-INSERT IGNORE INTO schema_migrations(version) VALUES ('027_support_workflow');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('028_support_workflow');

@@ -122,7 +122,7 @@ test('home and pricing CTAs stay visible after their intro, but hide at the foot
  const control={getBoundingClientRect:()=>box(controlTop)};
  const journey={getBoundingClientRect:()=>box(journeyTop,600)};
  const demo={getBoundingClientRect:()=>box(demoTop,450)};
- const targets=new Map([['[data-home-actions]',source],['.pricing-intro',source],['[data-mkt-journey]',journey],['.mkt-journey__showcase',demo]]);
+ const targets=new Map([['[data-home-actions]',source],['.pricing-intro',source],['[data-mkt-journey]',journey],['.landing-season__layout',demo]]);
  const main={querySelector:selector=>targets.get(selector)||(selector==='dialog[open]'&&dialogOpen?{}:null),querySelectorAll:()=>[control]};
  const panel={hidden:true,dataset:{},contains:()=>false,querySelector:()=>null,querySelectorAll:()=>[],getBoundingClientRect:()=>box(650,122)};
  try{
@@ -140,7 +140,7 @@ test('home and pricing CTAs stay visible after their intro, but hide at the foot
   heroTop=-100;dock.sync('/');assert.equal(panel.hidden,false,'Show as soon as the hero actions leave');
   journeyTop=700;dock.sync('/');assert.equal(panel.hidden,false,'Journey entering the viewport must not dismiss the dock');
   journeyTop=-200;dock.sync('/');assert.equal(panel.hidden,false,'Keep actions available through the journey');
-  demoTop=350;dock.sync('/');assert.equal(panel.hidden,true,'Dock yields where it overlaps the demo');
+  demoTop=350;dock.sync('/');assert.equal(panel.hidden,true,'Dock yields where it overlaps the December layout');
   journeyTop=-700;demoTop=-700;dock.sync('/');assert.equal(panel.hidden,false,'Return after leaving the journey');
   controlTop=680;dock.sync('/');assert.equal(panel.hidden,false,'Passing home content must not make the dock blink away');
   controlTop=0;dock.sync('/');assert.equal(panel.hidden,false,'Return when home content clears the dock');

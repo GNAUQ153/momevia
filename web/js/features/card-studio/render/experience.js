@@ -5,9 +5,10 @@ import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { coverCopy } from './details.js';
 import { EnvelopeView } from './envelope.js';
+import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel } from './inserts.js';
-import { html } from './paint.js';
+import { html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
 import { playPaperSurprise } from './paper-surprises.js';
@@ -58,6 +59,23 @@ export function surprisePlan(design) {
 
 const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/**
+ * Chuyển động lò xo cho Web Animations: lấy mẫu dao động tắt dần thành easing linear() (vượt đích rồi nảy về).
+ * Trình duyệt chưa hỗ trợ linear() dùng cubic-bezier vượt đích nhẹ. Thời lượng là lúc lò xo gần như đứng yên.
+ */
+export function springMotion({ stiffness = 170, damping = 18, mass = 1 } = {}) {
+  const omega = Math.sqrt(stiffness / mass);
+  const zeta = Math.min(.95, damping / (2 * Math.sqrt(stiffness * mass)));
+  const settle = -Math.log(.002) / (zeta * omega);
+  const duration = Math.round(settle * 1000);
+  if (!globalThis.CSS?.supports?.('animation-timing-function', 'linear(0, 1)'))
+    return { duration: Math.min(duration, 780), easing: 'cubic-bezier(.34,1.45,.64,1)' };
+  const damped = omega * Math.sqrt(1 - zeta * zeta);
+  const at = time => 1 - Math.exp(-zeta * omega * time) * (Math.cos(damped * time) + zeta * omega / damped * Math.sin(damped * time));
+  const steps = 48;
+  const points = Array.from({ length: steps + 1 }, (_, index) => (index === steps ? 1 : Number(at(settle * index / steps).toFixed(4))));
+  return { duration, easing: `linear(${points.join(', ')})` };
+}
 // Printed edges relative to the insert's layout origin on the envelope plane.
 function insertEdges(node, style, angle) {
   const halfWidth = node.offsetWidth / 2, halfHeight = node.offsetHeight / 2;
@@ -80,10 +98,15 @@ function insertEdges(node, style, angle) {
     gripX: center.x, gripY: center.y - Math.min(rx, ry) * .35 };
 }
 
-function riseFromPocket(node, index, mouth, compact = false) {
+function riseFromPocket(node, index, mouth, compact = false, pop = false) {
   // Layout offsets share the pocket's local coordinates, including when the envelope is rotated.
   const dx = mouth.x - node.offsetLeft;
   const dy = mouth.y - node.offsetTop;
+  // Thiệp mời: thiệp chính bật khỏi túi bằng lò xo (vượt lên rồi nảy về) trước khi phóng to.
+  if (pop) return node.animate([
+    { transform: `translate(calc(-50% + ${dx}px), ${dy}px) rotate(0deg) scale(.94)`, clipPath: 'inset(0 0 100% 0)' },
+    { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle)) scale(1)', clipPath: 'inset(-10%)' },
+  ], { ...springMotion({ stiffness: 190, damping: 14 }), delay: index * 90, fill: 'backwards' });
   return node.animate([
     { transform: `translate(calc(-50% + ${dx}px), ${dy}px) rotate(0deg)`, clipPath: 'inset(0 0 100% 0)' },
     { transform: 'translate(-50%, calc(var(--item-rise) * -1.04)) rotate(var(--item-angle))', clipPath: 'inset(0)', offset: .82 },
@@ -103,6 +126,9 @@ export class CardExperience {
   #sounds = new EnvelopeSounds();
   #viewer;
   #ambience;
+  #music;
+  // Nút góc (bật/tắt nhạc nền, hiệu ứng): theo thiệp vào khung xem vật phẩm rồi quay lại phong thư.
+  #corner;
   #ambienceActive = false;
   #viewerCard;
   #viewerKind = null;
@@ -120,6 +146,8 @@ export class CardExperience {
   #effectPlayback = null;
   #flowerPlayback = null;
   #flowerTextures = null;
+  // Thiệp mời: phong thư ngả ra sau (3D) trong lúc mở, huỷ khi thiệp đã phóng to.
+  #lean = null;
   element;
 
   /**
@@ -139,6 +167,8 @@ export class CardExperience {
     this.signal = signal;
     this.element = html('section', 'cs-experience');
     this.#ambience = new CardAmbience(options.labels.ambience, signal);
+    this.#music = new CardMusic(options.labels.music, signal);
+    this.#corner = html('div', 'cs-experience__corner', this.#music.button, this.#ambience.button);
     this.#envelope = new EnvelopeView({
       signal, label: options.labels.open, onActivate: () => void this.open(),
       closeLabel: options.closeLabel,
@@ -157,8 +187,14 @@ export class CardExperience {
     this.#viewer.hidden = true;
     this.#viewer.setAttribute('role', 'dialog');
     this.#viewer.setAttribute('aria-modal', 'true');
-    this.#back = html('button', 'cs-viewer__back', options.labels.back);
+    // Nút quay lại gọn ở góc trên bên trái (đối xứng với nút nhạc bên phải), không chiếm chỗ dưới thiệp.
+    this.#back = html('button', 'cs-viewer__back', svg('svg', {
+      viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    }, svg('path', { d: 'M15 5l-7 7 7 7' })));
     this.#back.type = 'button';
+    this.#back.setAttribute('aria-label', options.labels.back);
+    this.#back.title = options.labels.back;
     this.#back.addEventListener('click', () => this.closeItem(), { signal });
     this.#viewerCard = html('div', 'cs-viewer__stage');
     if (options.modalViewer) {
@@ -185,8 +221,13 @@ export class CardExperience {
       next?.focus();
     }, { signal });
     this.#scene = html('div', 'cs-experience__scene', this.#envelope.element);
-    this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#ambience.button);
+    this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#corner);
     host.append(this.element);
+    // Đĩa than, video, khối Nhạc phát thì nhạc nền nhường; sự kiện phát không nổi bọt nên nghe ở pha capture.
+    const media = event => event.target instanceof HTMLMediaElement ? event.target : null;
+    this.element.addEventListener('play', event => { if (media(event)) this.#music.hold(event.target); }, { capture: true, signal });
+    for (const type of ['pause', 'ended'])
+      this.element.addEventListener(type, event => { if (media(event)) this.#music.release(event.target); }, { capture: true, signal });
     const observer = new ResizeObserver(() => {
       this.#fitViewer();
       this.#fitItems();
@@ -231,6 +272,7 @@ export class CardExperience {
     }
     applyBackground(this.element, this.#design.background);
     this.element.dataset.mode = this.#design.mode;
+    this.#music.render(this.#design, this.#options.assetUrl);
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
     this.#renderItems();
     this.#renderCover();
@@ -478,6 +520,8 @@ export class CardExperience {
   // Mở phong thư: âm thanh → niêm bung → nắp mở → vật phẩm lần lượt nhô lên và nảy nhẹ → hiệu ứng bất ngờ.
   async open({ quiet = false } = {}) {
     if (this.opened || this.#opening || this.#closing || !this.#design) return;
+    // Nhạc nền bắt đầu ngay trong lần chạm mở thư (Safari chỉ cho phát âm thanh trong thao tác của người dùng).
+    if (!quiet) this.#music.start();
     const opening = Symbol();
     const document = this.element.ownerDocument;
     const initialFocus = document.activeElement;
@@ -486,6 +530,10 @@ export class CardExperience {
     const compact = Boolean(this.#options.closeLabel);
     if (compact) this.element.setAttribute('data-stage-expanded', '');
     const sound = this.#design.openEffect.sound && !calm;
+    // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
+    // các trang A4 thông tin chi tiết nối liền bên dưới.
+    const reveal = !quiet && this.#design.mode === 'invitation' && Boolean(this.#options.details) && Boolean(this.#cardItem);
+    if (reveal && !calm) this.#leanBack();
     this.hint.hidden = true;
     this.cover.hidden = true;
     this.coverOpen.hidden = true;
@@ -515,7 +563,7 @@ export class CardExperience {
       if (!calm) {
         // Start just behind the V of the front pocket and fan out to the saved layout.
         const mouth = this.#envelope.insertOrigin;
-        const animations = this.#inserts.map((node, index) => riseFromPocket(node, index, mouth, compact));
+        const animations = this.#inserts.map((node, index) => riseFromPocket(node, index, mouth, compact, reveal && node === this.#cardItem));
         if (sound && this.#cardItem) this.#sounds.pop();
         await Promise.all(animations.map(animation => animation.finished));
       }
@@ -525,6 +573,13 @@ export class CardExperience {
       if (quiet) return;
       this.#options.onOpen?.();
       if (!calm && this.#design.openEffect.kind !== 'none' && this.#viewer.hidden && !isFlowerBloom(this.#design.openEffect.kind)) void this.#surprise();
+      if (reveal && this.#viewer.hidden) {
+        // Để người nhận kịp thấy thiệp nằm trên phong thư (và hiệu ứng bất ngờ) rồi mới phóng to.
+        if (!calm) await new Promise(resolve => globalThis.setTimeout(resolve, this.#design.openEffect.kind === 'none' ? 260 : 700));
+        if (this.#opening !== opening || !this.#viewer.hidden) return;
+        await this.#revealCard(calm);
+        return;
+      }
       if (this.#viewer.hidden && (document.activeElement === initialFocus || document.activeElement === document.body)) {
         this.#inserts[0]?.focus({ preventScroll: true });
       }
@@ -532,6 +587,60 @@ export class CardExperience {
       if (error.name !== 'AbortError') throw error;
     } finally {
       if (this.#opening === opening) this.#opening = null;
+    }
+  }
+
+  // Phong thư ngả ra sau theo chiều sâu trong lúc nắp mở: người nhận như đang cầm thư nhìn vào trong.
+  #leanBack() {
+    const body = this.#envelope.body;
+    const base = body.style.transform;
+    this.#lean?.cancel();
+    this.#lean = body.animate([{ transform: base || 'none' }, { transform: `${base} rotateX(16deg) translateZ(-24px)`.trim() }],
+      { duration: 1100, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+  }
+
+  /**
+   * Thiệp chính phóng to từ vị trí trên phong thư thành khung xem toàn màn hình (lò xo, nảy nhẹ khi tới nơi);
+   * phong thư lùi xa và mờ đi, các trang A4 bên dưới hiện dần. Giảm chuyển động: mở thẳng khung xem.
+   */
+  async #revealCard(calm) {
+    const source = this.#cardItem;
+    const art = source.querySelector('.cs-item__card') ?? source;
+    const from = art.getBoundingClientRect();
+    this.openItem('card', source, { reveal: true });
+    const holder = this.#viewerCard.querySelector('.cs-viewer__card');
+    const to = holder?.getBoundingClientRect();
+    if (calm || !holder || !from.width || !to.width) {
+      this.#lean?.cancel();
+      return;
+    }
+    // Khung bao của thiệp đang nghiêng rộng hơn thiệp thật: suy ra bề rộng thật từ góc nghiêng.
+    const angle = Number.parseFloat(getComputedStyle(source).getPropertyValue('--item-angle')) || 0;
+    const radians = Math.abs(angle) * Math.PI / 180;
+    const cos = Math.cos(radians), sin = Math.sin(radians);
+    const width = cos * cos - sin * sin > .2 ? (from.width * cos - from.height * sin) / (cos * cos - sin * sin) : from.width;
+    const scale = Math.max(.05, width / to.width);
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const motion = springMotion({ stiffness: 120, damping: 15 });
+    this.#viewer.classList.add('is-revealing');
+    source.style.opacity = '0';
+    const scene = this.#scene.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }],
+      { duration: 560, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'forwards' });
+    const card = holder.animate([{ transform: `translate(${dx}px, ${dy}px) rotate(${angle}deg) scale(${scale})` }, { transform: 'none' }], motion);
+    const followers = [...this.#viewerCard.querySelectorAll('.cs-viewer__more, .cs-page-nav, .cs-viewer__stage > .cs-details'), this.#back];
+    for (const [index, node] of followers.entries()) node.animate([{ opacity: 0, transform: 'translateY(36px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 520, delay: motion.duration * .45 + index * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    try {
+      await card.finished;
+    } catch (error) {
+      if (error.name !== 'AbortError') throw error;
+    } finally {
+      this.#viewer.classList.remove('is-revealing');
+      scene.cancel();
+      this.#lean?.cancel();
+      this.#lean = null;
+      source.style.removeProperty('opacity');
     }
   }
 
@@ -582,6 +691,9 @@ export class CardExperience {
     this.#opening = null;
     this.#ambienceActive = false;
     this.#ambience.reset();
+    this.#music.stop();
+    this.#lean?.cancel();
+    this.#lean = null;
     this.#envelope.close();
     this.element.removeAttribute('data-stage-expanded');
     this.#envelope.items.classList.remove('is-risen', 'is-settled');
@@ -591,13 +703,13 @@ export class CardExperience {
     if (this.#design) this.#renderCover();
   }
 
-  openItem(kind, origin) {
+  openItem(kind, origin, { reveal = false } = {}) {
     this.#effectPlayback?.abort();
     if (this.#options.editItem?.(kind)) return;
     this.#returnFocus = origin;
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
-    this.#viewer.append(this.#ambience.button);
+    this.#viewer.append(this.#corner);
     this.#viewer.setAttribute('aria-label', origin?.getAttribute('aria-label') ?? this.#options.labels.card);
     this.#scene.inert = true;
     const modal = this.#options.modalViewer;
@@ -605,7 +717,7 @@ export class CardExperience {
     else applyBackground(this.#viewer, this.#design.background);
     const controls = this.#showItem(kind);
     (modal ? this.#back : controls ?? this.#back).focus({ preventScroll: true });
-    if (!this.#options.modalViewer && !reducedMotion()) this.#viewerCard.animate([{ opacity: 0, transform: 'scale(.94) translateY(16px)' }, { opacity: 1, transform: 'none' }],
+    if (!reveal && !this.#options.modalViewer && !reducedMotion()) this.#viewerCard.animate([{ opacity: 0, transform: 'scale(.94) translateY(16px)' }, { opacity: 1, transform: 'none' }],
       { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
 
@@ -632,7 +744,7 @@ export class CardExperience {
     this.#clock = null;
     if (this.#options.modalViewer) this.#viewer.close();
     this.#viewer.hidden = true;
-    this.element.append(this.#ambience.button);
+    this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();
     this.#viewerCard.classList.remove('is-scroll');
     this.#scene.inert = false;
@@ -790,7 +902,8 @@ export class CardExperience {
       more.addEventListener('click', () => details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }));
     }
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
-    this.#viewerCard.replaceChildren(html('div', 'cs-viewer__content', art, navigation, more, event), details);
+    // Thiệp chúc không có phần chi tiết: không truyền null vào replaceChildren (sẽ thành chữ "null").
+    this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, more, event), details].filter(Boolean));
     this.#viewerCard.scrollTop = scroll;
     clearInterval(this.#clock);
     this.#clock = holder.querySelector('[data-countdown-at]')
@@ -819,6 +932,11 @@ export class CardExperience {
     holder.style.setProperty('--card-scale', String(Math.max(.1, scale)));
     // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị.
     this.#viewerCard.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * Math.max(.1, scale)) + 'px');
+  }
+
+  /** Studio rời khung phong thư: dừng nhạc nền đang phát thử. */
+  stopMusic() {
+    this.#music.stop();
   }
 
   dispose() {

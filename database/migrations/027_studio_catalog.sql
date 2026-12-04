@@ -21,4 +21,4 @@ CREATE TABLE IF NOT EXISTS studio_catalog_versions (
     PRIMARY KEY (kind,id,revision),
     CONSTRAINT studio_catalog_versions_item FOREIGN KEY (kind,id) REFERENCES studio_catalog_items (kind,id)
 ) ENGINE=InnoDB;
-INSERT IGNORE INTO schema_migrations(version) VALUES ('026_studio_catalog');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('027_studio_catalog');

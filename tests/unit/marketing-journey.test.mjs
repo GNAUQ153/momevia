@@ -14,13 +14,9 @@ const html = createHomeViews({
   templateCard: () => '',
 }).home();
 
-test('Hành trình có đúng 5 bước, CTA thật và một layout VI/EN', () => {
+test('Homepage omits the journey and keeps locale data for its five steps', () => {
   assert.deepEqual(journeySteps, ['create', 'share', 'open', 'reply', 'keep']);
-  assert.match(html, /data-mkt-journey/);
-  assert.match(html, /data-mkt-journey-scene/);
-  assert.match(html, /href="\/explore"/);
-  assert.equal((html.match(/data-mkt-step="/g) || []).length, 5);
-  assert.equal((html.match(/data-mkt-panel="/g) || []).length, 5);
+  assert.doesNotMatch(html, /data-mkt-journey|data-mkt-step=|data-mkt-panel=/);
   assert.doesNotMatch(html, /[\p{Extended_Pictographic}]/u);
   for (const id of journeySteps) {
     for (const key of [`home.journey.${id}.title`, `home.journey.${id}.body`]) {

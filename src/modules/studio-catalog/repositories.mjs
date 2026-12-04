@@ -58,7 +58,7 @@ export class JsonStudioCatalog {
   }
 }
 
-export const studioCatalogMigration = '026_studio_catalog';
+export const studioCatalogMigration = '027_studio_catalog';
 const sqlDate = iso => iso.slice(0, -1).replace('T', ' ');
 const timestamp = value => (value instanceof Date ? value : new Date(value.replace(' ', 'T') + 'Z')).toISOString();
 const jsonValue = value => typeof value === 'string' ? JSON.parse(value) : value;

@@ -9,7 +9,7 @@ import { ADMIN_AUDIT_REASONS, ADMIN_PERMISSIONS, requireAdminPermission } from '
 export { createAdminAuditEvent } from './event.mjs';
 export { ADMIN_AUDIT_REASONS, ADMIN_PERMISSIONS, requireAdminAuditReason, requireAdminPermission } from './policy.mjs';
 
-const migration = '024_admin_audit';
+const migration = '025_admin_audit';
 const sqlFields = { actorId: 'actor_id', action: 'action', targetType: 'target_type', targetId: 'target_id' };
 const sqlDate = iso => iso.slice(0, -1).replace('T', ' ');
 const jsonValue = value => typeof value === 'string' ? JSON.parse(value) : value;

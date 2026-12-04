@@ -13,4 +13,4 @@ CREATE TABLE IF NOT EXISTS admin_audit_events (
     KEY admin_audit_action (action, created_at, id),
     KEY admin_audit_target (target_type, target_id, created_at, id)
 ) ENGINE=InnoDB;
-INSERT IGNORE INTO schema_migrations(version) VALUES ('024_admin_audit');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('025_admin_audit');

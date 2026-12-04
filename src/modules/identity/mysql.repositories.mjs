@@ -179,7 +179,7 @@ export class MySqlRoleService {
   }
   async assertAccountStorage() {
     if (this.accountsAvailable) return;
-    const [rows] = await this.users.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['025_admin_account_state']);
+    const [rows] = await this.users.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['026_admin_account_state']);
     if (!rows.length) throw localizedError(503, 'errors.auth.accountStorageUnavailable');
     this.accountsAvailable = true;
   }

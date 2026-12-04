@@ -43,7 +43,8 @@ export function sendBuiltinThumbnail(req, res, bytes) {
 // Quyền truy cập phải được kiểm tra tại route trước khi gọi hàm này.
 export function streamPrivateAsset(res, file) {
   if (res.destroyed || res.writableEnded) return;
-  if(file.contentType==='video/webm'){
+  // Video và âm thanh hỗ trợ Range: trình duyệt (nhất là Safari) tua và phát dần thay vì tải hết tệp.
+  if(file.contentType==='video/webm'||file.contentType.startsWith('audio/')){
     const size=statSync(file.filePath).size,headers={'content-type':file.contentType,'cache-control':'private, no-store','x-content-type-options':'nosniff','accept-ranges':'bytes'};
     let start=0,end=size-1,status=200;
     if(file.range){const m=/^bytes=(\d*)-(\d*)$/.exec(file.range);if(!m||(!m[1]&&!m[2])){res.writeHead(416,{...headers,'content-range':'bytes */'+size});return res.end();}

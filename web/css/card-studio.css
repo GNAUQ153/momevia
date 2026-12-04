@@ -1845,11 +1845,18 @@ button.cs-prize-spin {
   animation-play-state: paused;
 }
 
-.cs-ambient-toggle {
+/* Nút góc của thiệp đang mở: bật/tắt nhạc nền và hiệu ứng nền. */
+.cs-experience__corner {
   position: absolute;
   inset-block-start: 12px;
   inset-inline-end: 12px;
   z-index: 22;
+  display: flex;
+  gap: 8px;
+}
+
+.cs-music-toggle,
+.cs-ambient-toggle {
   display: grid;
   width: 44px;
   height: 44px;
@@ -1862,13 +1869,24 @@ button.cs-prize-spin {
   cursor: pointer;
 }
 
+.cs-music-toggle[aria-pressed="false"],
 .cs-ambient-toggle[aria-pressed="false"] {
   color: #726572;
   background: #e8e0e6;
 }
 
+.cs-music-toggle[hidden],
 .cs-ambient-toggle[hidden] {
   display: none;
+}
+
+/* Gạch chéo trên nốt nhạc khi người nhận tắt nhạc nền. */
+.cs-music-toggle__off {
+  display: none;
+}
+
+.cs-music-toggle[aria-pressed="false"] .cs-music-toggle__off {
+  display: inline;
 }
 
 @keyframes cs-ambient-arrive {
@@ -1915,8 +1933,7 @@ button.cs-prize-spin {
   inset: 0;
   z-index: 20;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 16px;
+  grid-template-rows: minmax(0, 1fr);
   padding: clamp(16px, 4cqi, 40px);
 }
 
@@ -2077,17 +2094,33 @@ button.cs-prize-spin {
   transform: scale(var(--card-scale, .5));
 }
 
+/* Nút quay lại phong thư: nút tròn ở góc trên bên trái, cùng kiểu với nút nhạc ở góc phải. */
 .cs-viewer__back {
-  justify-self: center;
-  min-height: 44px;
-  padding: 0 22px;
-  border: 1px solid var(--cs-line-strong);
-  border-radius: 999px;
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 23;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 50%;
+  background: rgb(255 252 250 / 90%);
+  color: #493b4c;
+  box-shadow: 0 3px 12px rgb(31 20 32 / 11%);
+  cursor: pointer;
+}
+
+.cs-viewer__back:hover {
   background: #ffffff;
   color: var(--cs-ink);
-  font-family: "Be Vietnam Pro", sans-serif;
-  font-size: 15px;
-  font-weight: 600;
+}
+
+.cs-viewer__back:focus-visible {
+  outline: 2px solid #5939d0;
+  outline-offset: 2px;
 }
 
 .cs-player {
@@ -2389,6 +2422,17 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-top-button.is-icon-only {
   padding: 0;
+}
+
+/* Mọi nút trên thanh đầu Studio cùng cao 44px và cùng dáng tròn, kể cả Gửi thiệp
+   (lớp editor-primary mang kiểu nút chung của ứng dụng: cao hơn, bo góc và cỡ chữ khác). */
+.cs-topbar .cs-top-button {
+  height: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .cs-top-button:not(:disabled):hover {
@@ -4267,12 +4311,20 @@ body.is-designing:has(.cs-workspace) {
   width: 100%;
 }
 
+/* Màn nhỏ: các mục thanh bên nằm một hàng, lướt ngang khi không đủ chỗ (không hiện thanh cuộn). */
 @media (max-width: 860px) {
   .cs-rail {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(68px, 1fr);
     gap: 2px;
     padding-inline: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .cs-rail::-webkit-scrollbar {
+    display: none;
   }
 
   .cs-rail__item {

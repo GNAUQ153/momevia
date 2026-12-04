@@ -51,6 +51,6 @@ Trong **Tài nguyên Card Studio**, lọc theo loại để so sánh các mẫu 
 
 ## Nâng cấp và QA
 
-Các migration `024`–`029` thêm nhật ký, trạng thái tài khoản, phiên bản danh mục, quy trình hỗ trợ, kiểm duyệt và lịch nổi bật. Chạy `npm run db:migrate` trên schema QA để đối chiếu trước khi dùng quy trình nâng cấp của môi trường triển khai. Lưu bản dump của schema và dữ liệu cùng kho media tương ứng để thử phục hồi. Fixture MySQL trong `tests/integration/admin-mysql-upgrade.mjs` hỗ trợ ba lượt `seed`, `verify`, `restore` với schema QA loopback được chỉ định rõ.
+Các migration `025`–`030` thêm nhật ký, trạng thái tài khoản, phiên bản danh mục, quy trình hỗ trợ, kiểm duyệt và lịch nổi bật. Chạy `npm run db:migrate` trên schema QA để đối chiếu trước khi dùng quy trình nâng cấp của môi trường triển khai. Lưu bản dump của schema và dữ liệu cùng kho media tương ứng để thử phục hồi. Fixture MySQL trong `tests/integration/admin-mysql-upgrade.mjs` hỗ trợ ba lượt `seed`, `verify`, `restore` với schema QA loopback được chỉ định rõ.
 
 `node tests/integration/admin-workspace.mjs` mở backend và trình duyệt tại cổng QA độc lập. Có thể đặt `ADMIN_QA_PORT` để chọn cổng khác và `BROWSER_CHANNEL=msedge` để dùng Edge đã cài. `--baseline` chỉ chạy các luồng dữ liệu đối chiếu của tài khoản, thiệp chúc, thiệp mời/RSVP, sticker cũ và đơn lịch sử.

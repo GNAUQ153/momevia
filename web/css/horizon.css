@@ -297,7 +297,6 @@ html[data-festival] body:not(.is-designing) :is(.about-hero h1, .legal-hero h1, 
   letter-spacing: -.03em;
 }
 html[data-festival] body:not(.is-designing) #site-header {
-  background: color-mix(in srgb, var(--hz-paper) 92%, transparent);
   border-bottom-color: color-mix(in srgb, var(--hz-ink) 12%, transparent);
   box-shadow: 0 3px 0 -2px color-mix(in srgb, var(--hz-ink) 8%, transparent);
 }
@@ -313,38 +312,6 @@ html[data-festival] body:not(.is-designing) #site-header .nav-links .is-active::
 html[data-festival] body:not(.is-designing) #announcement {
   color: var(--hz-paper);
   background: var(--hz-ink);
-}
-html[data-festival] body:not(.is-designing) #site-footer {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  border-top: 1px solid color-mix(in srgb, var(--hz-ink) 12%, transparent);
-  background: linear-gradient(180deg, var(--hz-paper-deep), color-mix(in srgb, var(--hz-soft-low) 70%, var(--hz-paper-deep)));
-}
-html[data-festival] body:not(.is-designing) #site-footer::before {
-  position: absolute;
-  z-index: -1;
-  right: clamp(16px, 8vw, 120px);
-  bottom: 0;
-  width: clamp(180px, 26vw, 360px);
-  aspect-ratio: 2 / 1;
-  border-radius: 999px 999px 0 0;
-  background: radial-gradient(circle at 50% 100%, var(--hz-orb-glow), var(--hz-orb) 46%, transparent 70%);
-  opacity: .55;
-  content: "";
-  pointer-events: none;
-}
-html[data-festival] body:not(.is-designing) #site-footer::after {
-  position: absolute;
-  z-index: -1;
-  inset: auto 0 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hz-ink) 28%, transparent), transparent);
-  content: "";
-  pointer-events: none;
-}
-html[data-festival] body:not(.is-designing) #site-footer .footer-logo span {
-  color: var(--hz-accent-2);
 }
 html[data-festival] body:not(.is-designing) #site-footer h3 {
   font-family: var(--font-display);
@@ -590,7 +557,7 @@ html[data-festival-still="true"] .hz-ticker__track {
   --year-stride: calc(var(--frame-width) - var(--year-overlap));
   --year-step-rise: 30px;
   position: relative;
-  background: linear-gradient(180deg, var(--hz-paper), var(--hz-paper-deep));
+  background: linear-gradient(152deg, #f0e4fa, #f8edf8 60%, #f7ddeb);
 }
 .hz-year__body {
   display: flex;
@@ -721,15 +688,31 @@ html[data-festival-still="true"] .hz-ticker__track {
   z-index: var(--year-front-layer);
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .hz-frame__surface {
-    transition: translate var(--ui-transition);
+  .hz-year__track {
+    --year-preview-gap: calc(var(--year-overlap) + clamp(7px, .7vw, 14px));
+    padding-top: 62px;
   }
-  .hz-year__viewport:not([data-dragging]) .hz-frame:hover {
+
+  .hz-frame__face,
+  .hz-frame__surface {
+    transition: translate 380ms cubic-bezier(.22, .75, .25, 1);
+  }
+
+  .hz-frame[data-year-preview] {
     z-index: var(--year-front-layer);
   }
-  .hz-year__viewport:not([data-dragging]) .hz-frame:hover .hz-frame__surface {
-    translate: 0 -14px;
+
+  .hz-frame[data-year-preview] .hz-frame__surface {
+    translate: 0 -42px;
     box-shadow: 0 1px 0 #ffffff80 inset, 0 20px 34px -14px #271d2950;
+  }
+
+  .hz-frame:has(~ .hz-frame[data-year-preview]) .hz-frame__face {
+    translate: calc(-1 * var(--year-preview-gap)) 0;
+  }
+
+  .hz-frame[data-year-preview] ~ .hz-frame .hz-frame__face {
+    translate: var(--year-preview-gap) 0;
   }
 }
 .hz-frame[data-occasion="tet"] {
@@ -851,8 +834,8 @@ html[data-festival-still="true"] .hz-ticker__track {
   margin-top: auto;
   padding: 10px 16px;
   border-radius: 999px;
-  color: #221b2b;
-  background: #fffdf8;
+  color: #452456;
+  background: linear-gradient(145deg, #fff5f9, #eadbf6);
   font-size: .875rem;
   font-weight: 700;
   text-decoration: none;

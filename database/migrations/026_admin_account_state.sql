@@ -18,4 +18,4 @@ ALTER TABLE identity_role_audit
   ADD COLUMN reason_code VARCHAR(40),
   ADD KEY identity_role_audit_account_time (target_id, changed_at, id);
 
-INSERT IGNORE INTO schema_migrations(version) VALUES ('025_admin_account_state');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('026_admin_account_state');

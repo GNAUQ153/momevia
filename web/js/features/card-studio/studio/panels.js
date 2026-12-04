@@ -764,7 +764,7 @@ function imageUploadControls(api, label, apply) {
 }
 
 function stickerPicker(api, target, onPick, selected) {
-  const actions = html('div', 'cs-button-row', ...imageUploadControls(api, 'cardStudio.stickerUpload.card',
+  const actions = html('div', 'cs-button-row cs-sticker-picker__actions', ...imageUploadControls(api, 'cardStudio.stickerUpload.card',
     assetId => onPick(UPLOADED_STICKER, assetId)), api.openStickerLibraryUpload
     ? button(t('cardStudio.stickerUpload.library'), api.openStickerLibraryUpload, { icon: icon('plus', 16) }) : null);
   const available = api.catalogStickers
@@ -813,7 +813,9 @@ function stickerPicker(api, target, onPick, selected) {
   }
   themeChoice.select.value = filters.includes(api.state.stickerTheme) ? api.state.stickerTheme : 'all';
   renderGrid(themeChoice.select.value);
-  return { node: section(null, actions, html('div', 'cs-sticker-search', search, themeChoice.select), grid, empty), update() {
+  const node = section(null, actions, html('div', 'cs-sticker-search', search, themeChoice.select), grid, empty);
+  node.classList.add('cs-section--sticker-picker');
+  return { node, update() {
     const previous = grid.querySelector('[aria-pressed="true"]');
     previous?.setAttribute('aria-pressed', 'false');
     const id = selected?.();

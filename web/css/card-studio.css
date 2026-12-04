@@ -3461,6 +3461,42 @@ body.is-designing:has(.cs-workspace) {
     min-height: 32px;
   }
 
+  .cs-section--sticker-picker {
+    gap: 8px;
+    padding-block: 8px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-search {
+    margin-bottom: 0;
+  }
+
+  .cs-sticker-picker__actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+    gap: 6px;
+  }
+
+  .cs-sticker-picker__actions .cs-button {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 8px;
+  }
+
+  .cs-sticker-picker__actions .cs-button svg {
+    flex: none;
+  }
+
+  .cs-panel__body:has(.cs-enclosed-sticker) .cs-sticker-tile {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+
+  .cs-panel__body:has(.cs-enclosed-sticker) .cs-sticker-tile .cs-sticker {
+    width: 48px;
+    height: 48px;
+  }
+
   .cs-studio[data-panel-collapsed] .cs-panel__body {
     display: none;
   }

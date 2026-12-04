@@ -6,6 +6,40 @@ const colors = ['#e9a7a2', '#f4cf78', '#a9cbb1', '#bdb4dd', '#f3b996', '#a4cbd4'
 const label = key => t('cardStudio.randomGift.' + key);
 
 const wrappedGift = '/assets/card-studio/reference-stickers/sheet-81-watercolor-gift-stack.webp';
+const reduced = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const CONFETTI = ['#f4cf78', '#e9a7a2', '#a9cbb1', '#bdb4dd', '#f3b996', '#ffffff', '#d65b6f'];
+
+/**
+ * Pháo giấy bung từ một điểm trong `host` (toạ độ tính theo host), tự gỡ khi rơi xong.
+ * Không chạy khi người xem bật giảm chuyển động.
+ */
+export function confettiBurst(host, { x = .5, y = .5, count = 44, colors = CONFETTI, spread = 1 } = {}) {
+  if (reduced() || !host.isConnected) return;
+  const layer = html('span', 'cs-confetti');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.setProperty('--burst-x', x * 100 + '%');
+  layer.style.setProperty('--burst-y', y * 100 + '%');
+  host.append(layer);
+  const size = Math.min(host.clientWidth, host.clientHeight || host.clientWidth) * spread;
+  const falls = [];
+  for (let index = 0; index < count; index++) {
+    const piece = html('span', 'cs-confetti__piece' + (index % 3 === 0 ? ' is-round' : ''));
+    piece.style.background = colors[index % colors.length];
+    layer.append(piece);
+    const angle = (index / count) * Math.PI * 2 + Math.random() * .5;
+    const distance = size * (.28 + Math.random() * .3);
+    const dx = Math.cos(angle) * distance;
+    const dy = Math.sin(angle) * distance - size * .12;
+    const spin = (Math.random() < .5 ? -1 : 1) * (240 + Math.random() * 420);
+    const move = (tx, ty, turn, scale = 1) => `translate(-50%, -50%) translate(${tx}px, ${ty}px) rotate(${turn}deg) scale(${scale})`;
+    falls.push(piece.animate([
+      { transform: move(0, 0, 0, .3), opacity: 1 },
+      { transform: move(dx, dy, spin * .6), opacity: 1, offset: .55 },
+      { transform: move(dx * 1.1, dy + size * .32, spin), opacity: 0 },
+    ], { duration: 1150 + Math.random() * 650, easing: 'cubic-bezier(.16, .84, .3, 1)', fill: 'forwards' }).finished);
+  }
+  void Promise.allSettled(falls).then(() => layer.remove());
+}
 
 function prizeFace(prize, assetUrl, illustrated = false) {
   let image;
@@ -49,13 +83,20 @@ function wheel(prizes, assetUrl) {
   } };
 }
 
-function prizeSequence(prizes, assetUrl, mode) {
+function prizeSequence(prizes, assetUrl, mode, mystery) {
   const reel = mode === 'reel';
   const track = html('div', 'cs-prize-track');
   const face = prize => prizeFace(prize, assetUrl, true);
   let current = 0;
+  // Hộp quà: thẻ quà úp (chưa lộ món nào) cho tới lượt quay đầu tiên.
+  let hidden = mystery;
   const at = index => prizes[(index + prizes.length) % prizes.length];
   function rest() {
+    if (hidden) {
+      track.style.transform = '';
+      track.replaceChildren(prizeFace({ name: label('mystery') }, assetUrl, true));
+      return;
+    }
     const cards = reel && prizes.length > 1 ? [at(current - 1), at(current), at(current + 1)] : [at(current)];
     track.style.transform = cards.length === 3 ? 'translateX(-100%)' : '';
     track.replaceChildren(...cards.map(face));
@@ -79,14 +120,20 @@ function prizeSequence(prizes, assetUrl, mode) {
       animation.cancel();
     }
     current = prizes.indexOf(winner);
+    hidden = false;
     rest();
+    track.querySelectorAll('.cs-prize-face')[reel && prizes.length > 1 ? 1 : 0]?.classList.add('is-winner');
   } };
 }
 
-export function renderRandomGift(props, { interactive, editing, assetUrl }) {
+/**
+ * Random Gift. `celebrate`: người nhận trúng quà thì pháo giấy bung và món trúng bật lên (khung xem, Hộp quà).
+ * `mystery`: thẻ quà úp cho tới lượt quay đầu. `onWin(prize)`: gọi sau khi lộ món trúng.
+ */
+export function renderRandomGift(props, { interactive, editing, assetUrl, celebrate = false, mystery = false, onWin }) {
   const { mode } = props;
   const prizes = prizeGroups(props.prizes);
-  const visual = prizes.length ? (mode === 'wheel' ? wheel(prizes, assetUrl) : prizeSequence(prizes, assetUrl, mode)) : null;
+  const visual = prizes.length ? (mode === 'wheel' ? wheel(prizes, assetUrl) : prizeSequence(prizes, assetUrl, mode, mystery)) : null;
   const empty = visual ? null : prizeFace({ name: label('empty') }, assetUrl, true);
   const stage = html('div', 'cs-prize-stage', visual?.node ?? empty);
   stage.setAttribute('aria-hidden', 'true');
@@ -110,8 +157,16 @@ export function renderRandomGift(props, { interactive, editing, assetUrl }) {
         trigger.removeAttribute('aria-busy');
         trigger.textContent = spinLabel;
       }
+      if (celebrate && !editing) {
+        root.classList.remove('is-won');
+        void root.offsetWidth;
+        root.classList.add('is-won');
+        confettiBurst(root, { y: .42 });
+      }
+      onWin?.(winner);
     });
   }
   const heading = html('div', 'cs-prize-heading', html('span', '', label(mode)));
-  return html('div', 'cs-random-gift cs-random-gift--' + mode, heading, stage, result, trigger);
+  const root = html('div', 'cs-random-gift cs-random-gift--' + mode, heading, stage, result, trigger);
+  return root;
 }

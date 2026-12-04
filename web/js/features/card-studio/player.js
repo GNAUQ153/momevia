@@ -37,7 +37,6 @@ export const playerLabels = () => ({
   pageNumber: number => t('cardStudio.tf.pageNumber', { number }),
   message: t('cardStudio.binding.message'),
   intro: t('cardStudio.packet.defaultIntro'),
-  more: t('cardStudio.viewer.more'),
   title: mode => t(`cardStudio.packet.${mode}`),
   read: mode => t(`cardStudio.packet.read.${mode}`),
   item: name => t('cardStudio.player.item', { name }),

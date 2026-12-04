@@ -81,7 +81,7 @@ const OBJECT_KEYS = Object.freeze({
   photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
   videoItem: ['kind', 'assetId', 'posterId', 'x', 'y', 'rotation', 'layer'],
   stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'x', 'y', 'rotation', 'layer'],
-  giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y', 'rotation', 'layer'],
+  giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'mode', 'prizes', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
   decor: ['id', 'stickerId', 'assetId', 'effect', 'x', 'y', 'layer'],
   utility: ['kind', 'text', 'dateTime', 'photoAssetIds', 'display', 'link'],
@@ -157,6 +157,27 @@ export class CardStudioError extends Error {
 const fail = (path, message) => { throw new CardStudioError(path, message); };
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+// Random Gift (phần tử trên thiệp hoặc trong Hộp quà): kiểu quay và danh sách món quà có tổng tỷ lệ 100%.
+function randomGift(props, at, assetIds) {
+  choice(props.mode, at + '.mode', GIFT_MODES);
+  if (!Array.isArray(props.prizes)) fail(at + '.prizes', 'cần danh sách món quà.');
+  const ids = new Set();
+  let total = 0;
+  for (const [index, prize] of props.prizes.entries()) {
+    const key = at + '.prizes.' + index;
+    object(prize, key, ['id', 'name', 'weight', 'assetId'], ['id', 'name', 'weight']);
+    identifier(prize.id, key + '.id');
+    if (ids.has(prize.id)) fail(key + '.id', 'trùng mã món quà.');
+    ids.add(prize.id);
+    text(prize.name, key + '.name', CARD_LIMITS.text);
+    if (!prize.name.trim()) fail(key + '.name', 'cần tên món quà.');
+    number(prize.weight, key + '.weight', 0, GIFT_TOTAL);
+    if (!Number.isInteger(prize.weight)) fail(key + '.weight', 'tỷ lệ chỉ nhận hai chữ số thập phân.');
+    if (Object.hasOwn(prize, 'assetId') && !assetIds.has(prize.assetId)) fail(key + '.assetId', 'ảnh chưa được khai báo.');
+    total += prize.weight;
+  }
+  if (ids.size && total !== GIFT_TOTAL) fail(at + '.prizes', 'tổng tỷ lệ phải bằng 100%.');
+}
 function object(value, path, keys, required = keys) {
   if (!isObject(value)) fail(path, 'phải là object.');
   for (const key of Object.keys(value)) if (!keys.includes(key)) fail(`${path}.${key}`, 'trường không được hỗ trợ.');
@@ -276,24 +297,7 @@ function validateElement(element, path, { stickerIds, assetIds }) {
     });
   } else if (element.type === 'randomGift') {
     object(props, at, ['mode', 'prizes']);
-    choice(props.mode, at + '.mode', GIFT_MODES);
-    if (!Array.isArray(props.prizes)) fail(at + '.prizes', 'cần danh sách món quà.');
-    const ids = new Set();
-    let total = 0;
-    for (const [index, prize] of props.prizes.entries()) {
-      const key = at + '.prizes.' + index;
-      object(prize, key, ['id', 'name', 'weight', 'assetId'], ['id', 'name', 'weight']);
-      identifier(prize.id, key + '.id');
-      if (ids.has(prize.id)) fail(key + '.id', 'trùng mã món quà.');
-      ids.add(prize.id);
-      text(prize.name, key + '.name', CARD_LIMITS.text);
-      if (!prize.name.trim()) fail(key + '.name', 'cần tên món quà.');
-      number(prize.weight, key + '.weight', 0, GIFT_TOTAL);
-      if (!Number.isInteger(prize.weight)) fail(key + '.weight', 'tỷ lệ chỉ nhận hai chữ số thập phân.');
-      if (Object.hasOwn(prize, 'assetId') && !assetIds.has(prize.assetId)) fail(key + '.assetId', 'ảnh chưa được khai báo.');
-      total += prize.weight;
-    }
-    if (ids.size && total !== GIFT_TOTAL) fail(at + '.prizes', 'tổng tỷ lệ phải bằng 100%.');
+    randomGift(props, at, assetIds);
   } else if (element.type === 'utility') {
     object(props, at, OBJECT_KEYS.utility, ['kind']);
     choice(props.kind, at + '.kind', CARD_CHOICES.utility);
@@ -528,6 +532,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       optional(item, 'title', value => text(value, itemPath + '.title', 100));
       optional(item, 'message', value => text(value, itemPath + '.message', 600));
       optional(item, 'assetId', id => { if (!assetIds.has(id)) fail(itemPath + '.assetId', 'ảnh chưa được khai báo trong assets.'); });
+      // Random Gift trong hộp: người nhận mở hộp rồi quay để nhận một món quà bất ngờ. Kiểu quay và danh sách đi cùng nhau.
+      if (Object.hasOwn(item, 'mode') || Object.hasOwn(item, 'prizes')) randomGift(item, itemPath, assetIds);
     } else if (key === 'decor') {
       // Hình trang trí trong phong thư khi mở: mỗi hình có vị trí và hiệu ứng khi chạm riêng.
       if (!Array.isArray(item.stickers) || item.stickers.length > CARD_LIMITS.decor) fail(itemPath + '.stickers', `tối đa ${CARD_LIMITS.decor} hình trang trí.`);
@@ -624,7 +630,7 @@ export function cardStudioAssetIds(design) {
   if (!design) return [];
   const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...design.envelope.stickers];
   const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
-  const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId]);
+  const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId, ...(item.prizes ?? []).map(prize => prize.assetId)]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);
   const decor = (design.items.decor?.stickers ?? []).map(item => item.assetId);
   return [...new Set([...media, ...inserts, ...decor, ...details, design.music?.assetId].filter(Boolean))];

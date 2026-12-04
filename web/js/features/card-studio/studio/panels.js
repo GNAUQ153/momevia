@@ -11,7 +11,7 @@ import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
 import { ControlSet, button, choices, dropdown, field, section, slider, swatches, textInput, toggle } from './controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
-import { randomGiftPanel } from './random-gift-panel.js';
+import { elementPrizes, giftBoxPrizes, GIFT_BOX_MODE, randomGiftPanel } from './random-gift-panel.js';
 import { canRecordVideo, captureMedia } from './camera.js';
 import { icon } from './icons.js';
 import { itemSections } from './section-picker.js';
@@ -444,11 +444,7 @@ export function elementPanel(model, api) {
       set.add(choices({ label: t('cardStudio.text.binding'), options: option('binding', CARD_CHOICES.binding), read: design => read(design, 'binding') ?? 'none',
         write: value => api.updateElement(model.id, item => { item.props.binding = value; }, 'binding', false) }))));
     nodes.push(section(t('cardStudio.text.style'),
-      set.add(choices({ label: t('cardStudio.text.font'), columns: 3, options: api.resourceOptions('font', quickFontPresets.map(value => {
-        const sample = html('span', `cs-font-sample cs-font-sample--${value}`, 'Aa');
-        return [value, t(`cardStudio.option.font.${value}`), sample];
-      })), read: design => read(design, 'font'), write: prop('font', false) })),
-      api.customPage() ? set.add(fontMenu(api, model, read)) : button(t('cardStudio.tf.section.card-fonts'), () => api.showTab('card-fonts')),
+      set.add(fontPicker(api, model, read)),
       set.add(formatBar(api, model, read)),
       set.add(slider({ label: t('cardStudio.text.size'), min: 8, max: 160, read: design => read(design, 'size'), write: prop('size'), format: value => `${value}px` })),
       set.add(swatches({ label: t('cardStudio.text.color'), colors: palette(model.props.color), custom: t('cardStudio.color.custom'), read: design => read(design, 'color'), write: prop('color') })),
@@ -458,7 +454,7 @@ export function elementPanel(model, api) {
       set.add(slider({ label: t('cardStudio.text.lineHeight'), min: .8, max: 2.4, step: .05, read: design => read(design, 'lineHeight') ?? 1.25, write: prop('lineHeight'), format: value => value.toFixed(2) })),
       set.add(toggle({ label: t('cardStudio.text.uppercase'), read: design => read(design, 'uppercase'), write: prop('uppercase', false) }))));
   } else if (model.type === 'randomGift') {
-    nodes.push(...randomGiftPanel(model.id, api, set));
+    nodes.push(...randomGiftPanel(elementPrizes(model.id, api), api, set));
   } else if (model.type === 'image') {
     const file = document.createElement('input');
     file.type = 'file';
@@ -545,15 +541,48 @@ function formatBar(api, model, read) {
   } };
 }
 
-// Trang tự tạo không có tab Font chữ riêng: chọn trong danh sách đầy đủ ngay tại bảng thuộc tính.
-function fontMenu(api, model, read) {
-  const list = menu(t('cardStudio.text.allFonts'), api.resourceOptions('font', letteringFonts.map(([value, name]) =>
-    [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value)])),
-  value => api.updateElement(model.id, item => { item.props.font = value; }, 'font', false));
-  return { node: list.node, update(design) {
-    const font = read(design, 'font');
-    list.select.value = font === 'italic' || font === 'serif' ? 'display' : font;
-  } };
+// Font của đoạn chữ đang chọn: ô tìm theo tên font (không phân biệt dấu, hoa thường) và lưới chữ mẫu của mọi font.
+function fontPicker(api, model, read) {
+  const names = new Map(letteringFonts.map(([value, name]) => [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value)]));
+  const picker = choices({
+    label: t('cardStudio.text.font'),
+    columns: 2,
+    // Font bị quản trị viên tắt không hiện (font đang dùng trên thiệp vẫn giữ nguyên).
+    options: api.resourceOptions('font', letteringFonts.map(([value]) => {
+      const sample = html('span', 'cs-font-sample', t('cardStudio.fonts.sample'));
+      sample.dataset.font = value;
+      sample.setAttribute('aria-hidden', 'true');
+      lazyFontSample(sample);
+      return [value, names.get(value), sample];
+    })),
+    // Kiểu chữ cũ "Serif" và "Nghiêng" là Fraunces (nghiêng giữ bằng định dạng In nghiêng).
+    read: design => {
+      const font = read(design, 'font');
+      return font === 'italic' || font === 'serif' ? 'display' : font;
+    },
+    write: value => api.updateElement(model.id, item => {
+      if (item.props.font === 'italic') item.props.italic = true;
+      item.props.font = value;
+    }, 'font', false),
+  });
+  const search = html('input', 'cs-input cs-font-search');
+  search.type = 'search';
+  search.placeholder = t('cardStudio.fonts.search');
+  search.setAttribute('aria-label', t('cardStudio.fonts.search'));
+  const empty = html('p', 'cs-panel__note', t('cardStudio.fonts.noMatch'));
+  empty.hidden = true;
+  search.addEventListener('input', () => {
+    const query = searchable(search.value.trim());
+    let shown = 0;
+    for (const option of picker.node.querySelectorAll('.cs-choice[data-value]')) {
+      // Tìm theo đúng tên đang hiện (quản trị viên có thể đặt tên riêng cho font).
+      const match = !query || searchable(option.querySelector('.cs-choice__label')?.textContent ?? '').includes(query);
+      option.hidden = !match;
+      if (match) shown++;
+    }
+    empty.hidden = shown > 0;
+  });
+  return { node: html('div', 'cs-font-picker', search, picker.node, empty), update: design => picker.update(design) };
 }
 
 // Lịch, Ngày giờ, Đếm ngược, Bản đồ: khung cố định, người gửi chỉ sửa nội dung bên trong.
@@ -1058,35 +1087,27 @@ function effectsPanel(api, set) {
     button(t('cardStudio.effects.try'), () => api.playOpen(), { icon: icon('play', 16), className: 'is-primary' }))];
 }
 
+// Hộp quà: người nhận chạm để mở nắp, bên trong là Random Gift (cùng cách soạn với Random Gift trên thiệp)
+// để quay nhận một món quà bất ngờ; lời nhắn hiện sau khi trúng quà.
 function giftPanel(api, set) {
   const gift = design => design.items.gift;
-  const photo = html('input');
-  photo.type = 'file';
-  photo.accept = 'image/png,image/jpeg,image/webp';
-  photo.hidden = true;
-  photo.addEventListener('change', () => {
-    const [file] = photo.files;
-    photo.value = '';
-    if (file) void api.setGiftPhoto(file);
-  });
-  const pick = button(t('cardStudio.gift.photo'), () => photo.click(), { icon: icon('upload', 16) });
-  const clear = button(t('cardStudio.packet.remove'), () => api.clearGiftPhoto(), { icon: icon('trash', 16) });
+  const draw = html('div', 'cs-gift-draw', ...randomGiftPanel(giftBoxPrizes(api), api, set));
+  // Hộp quà cũ có ảnh bên trong: vẫn gỡ được ảnh đó.
+  const clear = button(t('cardStudio.gift.removePhoto'), () => api.clearGiftPhoto(), { icon: icon('trash', 16) });
   return [section(t('cardStudio.packet.gift'), html('p', 'cs-panel__lead', t('cardStudio.gift.lead')),
     set.add(toggle({ label: t('cardStudio.gift.enable'), read: gift,
-      write: value => api.setItem('gift', value ? { kind: 'gift', color: '#c8243f', ribbon: '#f6d56b' } : null) })),
+      write: value => api.setItem('gift', value ? { kind: 'gift', color: '#c8243f', ribbon: '#f6d56b', mode: GIFT_BOX_MODE, prizes: [] } : null) })),
     itemSetting(set, 'gift', swatches({ label: t('cardStudio.gift.color'), colors: palette('#c8243f'), custom: t('cardStudio.color.custom'),
       read: design => gift(design)?.color ?? '#c8243f', write: color => api.patchItem('gift', { color }) })),
     itemSetting(set, 'gift', swatches({ label: t('cardStudio.gift.ribbon'), colors: palette('#f6d56b'), custom: t('cardStudio.color.custom'),
       read: design => gift(design)?.ribbon ?? '#f6d56b', write: ribbon => api.patchItem('gift', { ribbon }) })),
     itemSetting(set, 'gift', textInput({ label: t('cardStudio.gift.title'), max: 100, read: design => gift(design)?.title ?? '',
-      write: title => api.patchItem('gift', { title }, { merge: 'gift.title' }) })),
-    itemSetting(set, 'gift', textInput({ label: t('cardStudio.gift.message'), max: 600, multiline: true, read: design => gift(design)?.message ?? '',
-      write: message => api.patchItem('gift', { message }, { merge: 'gift.message' }) })),
-    set.add({ node: html('div', 'cs-button-row', pick, clear, photo), update(design) {
-      pick.parentElement.hidden = !gift(design);
-      clear.hidden = !gift(design)?.assetId;
-      pick.querySelector('span').textContent = t(gift(design)?.assetId ? 'cardStudio.photo.replace' : 'cardStudio.gift.photo');
-    } }))];
+      write: title => api.patchItem('gift', { title }, { merge: 'gift.title' }) }))),
+    set.add({ node: draw, update(design) { draw.hidden = !gift(design); } }),
+    section(null,
+      itemSetting(set, 'gift', textInput({ label: t('cardStudio.gift.message'), max: 600, multiline: true, read: design => gift(design)?.message ?? '',
+        write: message => api.patchItem('gift', { message }, { merge: 'gift.message' }) })),
+      set.add({ node: clear, update(design) { clear.hidden = !gift(design)?.assetId; } }))];
 }
 
 // Phản hồi theo loại thiệp: thiệp chúc nhận tên và lời nhắn; thiệp mời thêm xác nhận tham dự (RSVP).
@@ -1149,42 +1170,6 @@ function lazyFontSample(node) {
   fontSampleObserver.observe(node);
 }
 
-function cardFontsPanel(api, set) {
-  const texts = api.design().card.elements.filter(element => element.type === 'text');
-  const current = () => texts.find(element => element.id === api.selectedTextId())?.id ?? texts[0]?.id;
-  if (!texts.length) return [section(null,
-    html('p', 'cs-panel__lead', t('cardStudio.fonts.empty')),
-    button(t('cardStudio.card.addText'), () => api.addElement('text')))];
-
-  const targets = texts.map((item, index) => {
-    const binding = item.props.binding;
-    const label = binding && binding !== 'none' ? t('cardStudio.option.binding.' + binding)
-      : item.props.text?.trim().slice(0, 42) || t('cardStudio.fonts.unnamed', { number: index + 1 });
-    return [item.id, label];
-  });
-  const select = menu(t('cardStudio.fonts.target'), targets, api.selectFontTarget);
-  const picker = choices({
-    label: t('cardStudio.text.font'),
-    columns: 2,
-    options: api.resourceOptions('font', letteringFonts.map(([value, name]) => {
-      const sample = html('span', 'cs-font-sample', t('cardStudio.fonts.sample'));
-      sample.dataset.font = value;
-      sample.setAttribute('aria-hidden', 'true');
-      lazyFontSample(sample);
-      return [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value), sample];
-    })),
-    read: design => {
-      const font = design.card.elements.find(item => item.id === current())?.props.font;
-      return font === 'italic' || font === 'serif' ? 'display' : font;
-    },
-    write: value => api.updateElement(current(), item => {
-      if (item.props.font === 'italic') item.props.italic = true;
-      item.props.font = value;
-    }, 'font', false),
-  });
-  return [section(null, set.add({ node: select.node, update() { select.select.value = current(); } }), set.add(picker))];
-}
-
 // Trang trắng của Nội dung chi tiết: giấy, chữ, hình dán và các phần tử cố định (lịch, ngày giờ, đếm ngược, bản đồ).
 function customPagePanel(api, set) {
   const id = api.pageId();
@@ -1228,7 +1213,7 @@ function customPagePanel(api, set) {
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
-  'card-fonts': cardFontsPanel, 'card-paper': cardPaperPanel,
+  'card-paper': cardPaperPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
   'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,

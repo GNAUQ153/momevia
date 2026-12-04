@@ -8,6 +8,7 @@ import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel } from './inserts.js';
+import { confettiBurst, renderRandomGift } from './random-gift.js';
 import { html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
@@ -57,6 +58,8 @@ export function surprisePlan(design) {
   return plans[kind] ?? null;
 }
 
+// Phần trang kế tiếp ló lên dưới thiệp chính trong khung cuộn (px).
+const VIEWER_PEEK = 56;
 const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /**
@@ -628,7 +631,7 @@ export class CardExperience {
     const scene = this.#scene.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }],
       { duration: 560, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'forwards' });
     const card = holder.animate([{ transform: `translate(${dx}px, ${dy}px) rotate(${angle}deg) scale(${scale})` }, { transform: 'none' }], motion);
-    const followers = [...this.#viewerCard.querySelectorAll('.cs-viewer__more, .cs-page-nav, .cs-viewer__stage > .cs-details'), this.#back];
+    const followers = [...this.#viewerCard.querySelectorAll('.cs-page-nav, .cs-viewer__stage > .cs-details'), this.#back];
     for (const [index, node] of followers.entries()) node.animate([{ opacity: 0, transform: 'translateY(36px)' }, { opacity: 1, transform: 'none' }],
       { duration: 520, delay: motion.duration * .45 + index * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
     try {
@@ -767,8 +770,12 @@ export class CardExperience {
       return null;
     }
     if (kind === 'record') return this.#showRecord();
+    if (kind === 'gift' && gift.prizes?.length) {
+      this.#showGiftDraw(gift);
+      return null;
+    }
     if (kind === 'gift') {
-      // Hộp quà: nắp bật lên rồi lộ lời nhắn (và ảnh nếu có) bên trong.
+      // Hộp quà cũ (chưa có Random Gift): nắp bật lên rồi lộ lời nhắn (và ảnh nếu có) bên trong.
       const box = giftBox(gift);
       let image = null;
       if (gift.assetId) {
@@ -803,6 +810,40 @@ export class CardExperience {
         enclosureSticker(sticker, this.#options.assetUrl), html('h2', '', labels.stickerName(sticker.stickerId))));
     }
     return null;
+  }
+
+  // Hộp quà có Random Gift: nắp bật tung kèm pháo giấy, thẻ quà úp bật lên từ trong hộp; người nhận quay để lộ món quà,
+  // trúng quà thì pháo giấy bung lần nữa và lời nhắn của người gửi hiện ra.
+  #showGiftDraw(gift) {
+    const labels = this.#options.labels;
+    const box = giftBox(gift);
+    const colors = [gift.color ?? '#c8243f', gift.ribbon ?? '#f6d56b', '#ffffff', '#f4cf78', '#e9a7a2'];
+    const message = gift.message?.trim() ? html('p', 'cs-viewer__intro cs-viewer__gift-message', gift.message.trim()) : null;
+    if (message) message.hidden = true;
+    const sheet = html('div', 'cs-viewer__sheet cs-viewer__gift cs-viewer__gift--draw');
+    const draw = html('div', 'cs-viewer__gift-draw', renderRandomGift(gift, {
+      interactive: true, assetUrl: this.#options.assetUrl, celebrate: true, mystery: true,
+      onWin: () => {
+        if (!message?.hidden) return;
+        message.hidden = false;
+        if (!reducedMotion()) message.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      },
+    }));
+    sheet.append(box, html('h2', '', gift.title?.trim() || labels.giftTitle), draw, ...[message].filter(Boolean));
+    this.#viewerCard.replaceChildren(sheet);
+    requestAnimationFrame(() => box.classList.add('is-open'));
+    if (reducedMotion()) return;
+    draw.animate([{ opacity: 0, transform: 'translateY(-46px) scale(.55)' }, { opacity: 1, transform: 'none' }],
+      { ...springMotion({ stiffness: 210, damping: 16 }), delay: 420, fill: 'backwards' });
+    const viewer = this.#viewer;
+    globalThis.setTimeout(() => {
+      if (viewer.hidden || !box.isConnected) return;
+      const sheetBox = sheet.getBoundingClientRect();
+      const lid = box.getBoundingClientRect();
+      confettiBurst(sheet, { x: (lid.left + lid.width / 2 - sheetBox.left) / sheetBox.width,
+        y: (lid.top + lid.height * .3 - sheetBox.top) / Math.max(1, sheetBox.height), colors, spread: 1.4 });
+    }, 360);
   }
 
   #showRecord() {
@@ -895,15 +936,10 @@ export class CardExperience {
       label.tabIndex = -1;
       navigation.append(go(-1, labels.previousPage), label, go(1, labels.nextPage));
     }
-    let more = null;
-    if (details) {
-      more = html('button', 'cs-viewer__more', html('span', '', labels.more), html('span', 'cs-viewer__more-arrow'));
-      more.type = 'button';
-      more.addEventListener('click', () => details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }));
-    }
+    // Các trang thông tin nối liền ngay dưới thiệp chính (ngăn cách bằng đường gạch nhẹ), không cần nút "Lướt xuống".
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
     // Thiệp chúc không có phần chi tiết: không truyền null vào replaceChildren (sẽ thành chữ "null").
-    this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, more, event), details].filter(Boolean));
+    this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, event), details].filter(Boolean));
     this.#viewerCard.scrollTop = scroll;
     clearInterval(this.#clock);
     this.#clock = holder.querySelector('[data-countdown-at]')
@@ -927,7 +963,11 @@ export class CardExperience {
     this.#scaleCard();
     const holder = this.#viewerCard.querySelector('.cs-viewer__card');
     if (!holder || this.#viewer.hidden) return;
-    const box = holder.parentElement.getBoundingClientRect();
+    // Khung cuộn (thiệp mời có trang thông tin): thiệp vừa chiều cao khung, chừa một dải nhỏ để trang kế tiếp ló lên,
+    // báo cho người xem biết còn nội dung bên dưới.
+    const scrolling = this.#viewerCard.classList.contains('is-scroll');
+    const box = scrolling ? { width: this.#viewerCard.clientWidth, height: this.#viewerCard.clientHeight - VIEWER_PEEK }
+      : holder.parentElement.getBoundingClientRect();
     const scale = Math.min(box.width / CARD_SIZE.width, box.height / CARD_SIZE.height);
     holder.style.setProperty('--card-scale', String(Math.max(.1, scale)));
     // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị.

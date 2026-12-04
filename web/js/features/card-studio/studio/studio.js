@@ -14,6 +14,7 @@ import { icon } from './icons.js';
 import { remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './section-picker.js';
+import { GIFT_BOX_MODE, GIFT_BOX_PRIZES } from './random-gift-panel.js';
 
 // Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
 // Nhóm 'card' là Nội dung (soạn chữ và phần tử trên thiệp); 'paper' là Thiệp chính (giấy, hoa văn, viền).
@@ -21,7 +22,7 @@ import { itemSections, sectionPicker } from './section-picker.js';
 const GROUPS = {
   envelope: ['envelope', 'seal', 'background', 'cover'],
   paper: ['card-paper'],
-  card: ['card', 'card-fonts'],
+  card: ['card'],
   stickers: ['card-stickers', 'envelope-stickers'],
   effects: ['effects'],
   music: ['music'],
@@ -33,6 +34,12 @@ const LEGACY = { envelope: ['liner'] };
 // Thiệp chúc có Vật phẩm, thiệp mời có Chi tiết; các mục còn lại giống nhau.
 const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
 const INVITATION_TABS = new Set(['cover']);
+// Sticker kèm theo và Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
+// để người gửi vẫn sửa hoặc gỡ được.
+const RETIRED_TABS = {
+  stickers: design => Boolean(design.items.sticker),
+  decor: design => Boolean(design.items.decor?.stickers?.length),
+};
 // Biểu tượng riêng cho mục thanh bên khi khác tên nhóm.
 const RAIL_ICONS = { card: 'content', paper: 'card' };
 const groupsFor = mode => Object.keys(GROUPS).filter(group => !HIDDEN_GROUPS[mode]?.has(group));
@@ -188,6 +195,8 @@ export class CardStudio {
     const update = (mutate, label, options) => studio.#safe(() =>
       studio.#host.commit(next => mutate(next.document.cardStudio, next.document), label, options));
     const find = (design, id) => cardPages(design).flatMap(page => pageCard(design, page.id).elements).find(item => item.id === id);
+    // Nơi chứa danh sách quà: phần tử Random Gift trên thiệp, hoặc Hộp quà trong phong thư.
+    const prizeHost = (design, id) => (id === GIFT_BOX_PRIZES ? design.items.gift ?? null : find(design, id)?.props ?? null);
     const pageUpdate = (mutate, options) => update((design, document) => {
       design.pages ??= cardPages(design);
       mutate(design, document);
@@ -442,12 +451,15 @@ export class CardStudio {
           if (studio.#signal.aborted) return false;
           const newId = elementId();
           update((design, document) => {
-            const prizes = find(design, id)?.props.prizes;
-            if (!prizes) return;
+            const host = prizeHost(design, id);
+            if (!host) return;
+            // Hộp quà cũ chưa có danh sách quà: thêm kiểu quay mặc định cùng lúc.
+            host.mode ??= GIFT_BOX_MODE;
+            host.prizes ??= [];
             if (assetId) declareImages(document, [assetId]);
-            addPrize(prizes, newId, name, assetId);
+            addPrize(host.prizes, newId, name, assetId);
           }, t('cardStudio.history.element'));
-          return Boolean(find(studio.#document().cardStudio, id)?.props.prizes?.some(entry => entry.id === newId));
+          return Boolean(prizeHost(studio.#document().cardStudio, id)?.prizes?.some(entry => entry.id === newId));
         } catch (error) {
           if (!studio.#signal.aborted) studio.#host.onError(error);
           return false;
@@ -461,7 +473,7 @@ export class CardStudio {
           const assetId = file ? await studio.#host.upload(file, { prizePhoto: true }) : null;
           if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
           update((design, document) => {
-            const prize = prizeGroups(find(design, id)?.props.prizes ?? []).find(item => item.id === prizeId);
+            const prize = prizeGroups(prizeHost(design, id)?.prizes ?? []).find(item => item.id === prizeId);
             if (!prize) return;
             const previous = prize.assetId;
             if (assetId) declareImages(document, [assetId]);
@@ -477,25 +489,15 @@ export class CardStudio {
           if (pendingItems.get(key) === token) pendingItems.delete(key);
         }
       },
-      async setGiftPhoto(file) {
-        const token = Symbol();
-        pendingItems.set('gift-photo', token);
-        try {
-          const assetId = await studio.#host.upload(file);
-          if (studio.#signal.aborted || pendingItems.get('gift-photo') !== token) return;
-          update((design, document) => {
-            const gift = design.items.gift;
-            if (!gift) return;
-            const previous = gift.assetId;
-            gift.assetId = assetId;
-            declareImages(document, [assetId]);
-            if (previous) releaseUnusedAssets(document, [previous]);
-          }, t('cardStudio.packet.history'));
-        } catch (error) {
-          if (!studio.#signal.aborted) studio.#host.onError(error);
-        } finally {
-          if (pendingItems.get('gift-photo') === token) pendingItems.delete('gift-photo');
-        }
+      // Sửa Random Gift trong Hộp quà (kiểu quay, danh sách quà); hộp cũ chưa có danh sách thì tạo rỗng trước.
+      editGift(mutate) {
+        update(design => {
+          const gift = design.items.gift;
+          if (!gift) return;
+          gift.mode ??= GIFT_BOX_MODE;
+          gift.prizes ??= [];
+          mutate(gift);
+        }, t('cardStudio.packet.history'));
       },
       clearGiftPhoto() {
         update((design, document) => {
@@ -737,7 +739,7 @@ export class CardStudio {
           list.push(model);
         }, t('cardStudio.history.add'));
         studio.#select(model.id);
-        studio.#showTab(studio.#customPage() ? 'details' : studio.#tab === 'card-fonts' ? 'card-fonts' : 'card');
+        studio.#showTab(studio.#customPage() ? 'details' : 'card');
       },
       addSticker(id, target, assetId) {
         const model = newSticker(id, target);
@@ -804,8 +806,6 @@ export class CardStudio {
         studio.#showTab(studio.#editTab());
         studio.#editor.element.focus({ preventScroll: true });
       },
-      selectedTextId: () => studio.#selection,
-      selectFontTarget: id => studio.#select(id),
       showTab: tab => studio.#showTab(tab),
       // Nhạc nền: một bài trong thư viện hoặc tệp người gửi tải từ máy; đổi nguồn thì bỏ khai báo tệp cũ.
       setMusicTrack(trackId) {
@@ -1020,8 +1020,7 @@ export class CardStudio {
     this.#selection = id;
     this.#editor.select(id);
     if (fromCanvas && id) {
-      const selected = this.#page(this.#document().cardStudio).elements.find(item => item.id === id);
-      if (!this.#customPage() && (this.#tab !== 'card-fonts' || selected?.type !== 'text')) this.#tab = 'card';
+      if (!this.#customPage()) this.#tab = 'card';
       this.#setPanelCollapsed(false);
     }
     this.#renderPanel(true);
@@ -1335,14 +1334,15 @@ export class CardStudio {
       this.#panel = buildPanel(this.#tab, this.#api);
     }
     const mode = this.#document().cardStudio.mode;
-    const tabs = GROUPS[groupOf(this.#tab)].filter(tab => mode === 'invitation' || !INVITATION_TABS.has(tab));
+    const tabs = GROUPS[groupOf(this.#tab)].filter(tab => (mode === 'invitation' || !INVITATION_TABS.has(tab))
+      && (!RETIRED_TABS[tab] || RETIRED_TABS[tab](this.#document().cardStudio)));
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
     const controls = !model && tabs.length > 1 ? sectionPicker({
       label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
       options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
       current: this.#tab,
       onSelect: tab => {
-        if (tab !== 'card-fonts') this.#select(null);
+        this.#select(null);
         this.#showTab(tab);
         this.#focusSection();
       },

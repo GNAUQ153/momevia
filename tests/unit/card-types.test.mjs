@@ -81,6 +81,16 @@ test('Hộp quà là vật phẩm tương tác trong phong thư; ảnh trong h�
   validateCardStudio(design, { assetIds: new Set(['gift1', 'pic1', 'pic2', 'story1']) });
   assert.deepEqual(cardStudioAssetIds(design).filter(id => ['gift1', 'pic1', 'pic2', 'story1'].includes(id)).sort(), ['gift1', 'pic1', 'pic2', 'story1']);
   assert.throws(() => validateCardStudio({ ...design, items: { ...design.items, gift: { kind: 'gift', color: 'red' } } }), /RRGGBB/);
+  // Hộp quà có Random Gift: kiểu quay và danh sách quà đi cùng nhau, tổng tỷ lệ 100%, ảnh món quà được tính vào tài nguyên.
+  const prizes = [{ id: 'q1', name: 'Gấu bông', weight: 6000, assetId: 'prize1' }, { id: 'q2', name: 'Vé xem phim', weight: 4000 }];
+  const drawBox = { ...design.items.gift, mode: 'shuffle', prizes };
+  validateCardStudio({ ...design, items: { ...design.items, gift: drawBox } }, { assetIds: new Set(['gift1', 'pic1', 'pic2', 'story1', 'prize1']) });
+  assert(cardStudioAssetIds({ ...design, items: { ...design.items, gift: drawBox } }).includes('prize1'));
+  const assets = { assetIds: new Set(['gift1', 'pic1', 'pic2', 'story1', 'prize1']) };
+  assert.throws(() => validateCardStudio({ ...design, items: { ...design.items, gift: { ...drawBox, mode: 'dice' } } }, assets), /gift\.mode/);
+  assert.throws(() => validateCardStudio({ ...design, items: { ...design.items, gift: { ...drawBox, prizes: [{ ...prizes[0], weight: 100 }] } } }, assets), /100%/);
+  assert.throws(() => validateCardStudio({ ...design, items: { ...design.items, gift: { ...drawBox, mode: undefined } } }, assets), /gift\.mode/);
+  assert.throws(() => validateCardStudio({ ...design, items: { ...design.items, gift: drawBox } }), /chưa được khai báo/);
   // Ẩn khối thì vùng người nhận không hiện khối đó, dữ liệu vẫn giữ.
   design.details.blocks[0].hidden = true;
   assert.equal(visibleDetailBlocks(design).some(block => block.id === design.details.blocks[0].id), false);

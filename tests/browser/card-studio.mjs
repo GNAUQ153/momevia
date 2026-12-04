@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import jsQR from 'jsqr';
 import sharp from 'sharp';
 import { chromium } from 'playwright';
@@ -359,6 +360,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (await subTab(name).count() && await subTab(name).getAttribute('aria-pressed') !== 'true') await subTab(name).click();
     };
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
+    // Sticker kèm theo và Trang trí đã rời Vật phẩm, chỉ còn ở thiệp cũ: dựng sẵn qua API lưu bản nháp rồi tải lại Studio.
+    const seedItems = async items => {
+      await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
+      const design = await read();
+      const document = structuredClone(design.document);
+      Object.assign(document.cardStudio.items, items);
+      const response = await page.request.post(`${base}/api/designs/designs/${designId}/save`, {
+        headers: { origin: base }, data: { expectedRevision: design.revision, mutationId: randomUUID(), title: design.title, document } });
+      assert.equal(response.status(), 200, await response.text());
+      await page.reload();
+      await studio.locator('.cs-env').waitFor();
+    };
 
     // Thanh biểu tượng và bảng công cụ mở cạnh canvas lúc vào Studio.
     assert.equal(await page.locator('.cs-rail__item').count(), 8);
@@ -446,6 +459,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     const view = name => studio.locator(`.cs-stage-tab[data-stage="${name}"]`);
     assert.equal(await view('envelope').getAttribute('aria-current'), 'page');
+    // Thiệp mới không có Sticker kèm theo trong Vật phẩm.
+    await openPanel('items');
+    assert.equal(await subTab('stickers').count(), 0);
+    assert.equal(await subTab('decor').count(), 0);
+    await seedItems({ sticker: { kind: 'sticker', stickerId: 'cake' } });
     await openPanel('items', 'stickers');
     await studio.locator('.cs-env__items.is-risen').waitFor();
     await panel.getByRole('button', { name: 'Tem trái tim', exact: true }).click();
@@ -923,9 +941,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Màn nhỏ vẫn có Xem trước/Gửi, và thu gọn bảng để lấy thêm chỗ cho thiệp.
     for (const width of [390, 375, 320]) {
       await page.setViewportSize({ width, height: 740 });
-      await tab('items').click();
-      const picker = panel.getByRole('combobox', { name: 'Vật phẩm', exact: true });
-      await picker.selectOption('stickers');
+      await tab('stickers').click();
+      const picker = panel.getByRole('combobox', { name: 'Sticker', exact: true });
+      await picker.selectOption('card-stickers');
       await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).waitFor();
       assert((await picker.boundingBox()).height >= 44);
       assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
@@ -1033,6 +1051,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: wav });
     await panel.getByText('Đã kèm âm thanh của bạn.').waitFor();
     await panel.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill('Bài của tụi mình');
+    for (let attempt = 0; attempt < 40 && (await read()).document.cardStudio.items.record?.title !== 'Bài của tụi mình'; attempt++) await page.waitForTimeout(250);
+    await seedItems({ sticker: { kind: 'sticker', stickerId: 'cake' }, decor: { kind: 'decor', stickers: [{ id: 'decorpine1', stickerId: 'pine', effect: 'shake' }] } });
     await openPanel('items', 'stickers');
     await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).selectOption('all');
     const pine = panel.getByRole('button', { name: 'Cây thông', exact: true });
@@ -1047,7 +1067,6 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.getByRole('searchbox', { name: 'Tìm hình dán…' }).fill('cay thong');
     const found = await panel.locator('.cs-sticker-tile__name').allTextContents();
     assert(found.length > 0 && found.every(name => /cây thông/iu.test(name)), found.join(', '));
-    await panel.getByRole('button', { name: 'Cây thông', exact: true }).click();
     await panel.locator('.cs-decor-row select').selectOption('glow');
     await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
     const attachments = (await read()).document;

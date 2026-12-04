@@ -528,6 +528,19 @@
 .cs-viewer__gift .cs-gift {
   width: min(180px, 46vw);
 }
+/* Hộp quà có Random Gift: hộp nhỏ ở trên, thẻ quà úp bật lên từ hộp, lời nhắn hiện sau khi trúng. */
+.cs-viewer__gift--draw {
+  position: relative;
+  gap: 10px;
+}
+.cs-viewer__gift--draw .cs-gift {
+  width: min(118px, 30vw);
+}
+.cs-viewer__gift-draw {
+  width: min(330px, 76vw);
+  aspect-ratio: 360 / 390;
+  container-type: size;
+}
 .cs-viewer__gift-photo {
   width: min(320px, 80vw);
   max-height: 40vh;
@@ -1834,8 +1847,11 @@
   will-change: transform;
 }
 .cs-viewer__stage.is-scroll > .cs-viewer__content {
-  height: 100%;
-  padding-bottom: 14px;
+  height: auto;
+  padding-bottom: 0;
+}
+.cs-viewer__stage.is-scroll .cs-viewer__art {
+  flex: none;
 }
 /* Bóng đổ gọn để không bị cắt ngang ở mép khung cuộn. */
 .cs-viewer__stage.is-scroll .cs-viewer__card {
@@ -1843,46 +1859,35 @@
 }
 .cs-viewer__stage.is-scroll > .cs-details {
   width: min(max(var(--detail-column, 760px), 320px), 100%);
-  margin-top: 28px;
+  margin-top: 20px;
   border-radius: 24px;
   background: color-mix(in srgb, #ffffff 55%, transparent);
 }
-.cs-viewer__more {
-  display: inline-flex;
-  align-self: center;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--cs-ink);
-  background: rgb(255 255 255 / 82%);
-  box-shadow: 0 10px 24px -16px rgb(30 20 40 / 60%);
-  font: 600 .875rem/1 var(--font-body, sans-serif);
-  cursor: pointer;
+/* Thiệp mời ở khung xem (Xem trước, người nhận): thiệp chính và các trang A4 nối liền thành một dải giấy,
+   giữa hai trang là một đường gạch nhẹ như nếp xé; lướt xuống là đọc tiếp, không cần nút. */
+.cs-viewer__stage.is-scroll > .cs-details.cs-details--pages {
+  gap: 0;
+  margin-top: 0;
+  padding-bottom: 32px;
 }
-.cs-viewer__more:focus-visible {
-  outline: 3px solid var(--color-focus, #5939d0);
-  outline-offset: 2px;
+.cs-viewer__stage.is-scroll > .cs-details--pages > .cs-detail {
+  position: relative;
+  border-radius: 0;
 }
-.cs-viewer__more-arrow {
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  animation: cs-viewer-more 1.6s ease-in-out infinite;
+.cs-viewer__stage.is-scroll > .cs-details--pages > .cs-detail::before {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  z-index: 2;
+  border-top: 1.5px dashed rgb(70 36 48 / 26%);
+  pointer-events: none;
+  content: "";
 }
-@keyframes cs-viewer-more {
-  50% {
-    transform: translateY(2px) rotate(45deg);
-  }
+.cs-viewer__stage.is-scroll > .cs-details--pages .cs-detail-page__frame {
+  border-radius: 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .cs-viewer__more-arrow {
-    animation: none;
-  }
+.cs-viewer__stage.is-scroll > .cs-details--pages > .cs-details__signature {
+  padding-top: 20px;
 }
 
 /* 23. Bộ chọn trang A4 của phần Chi tiết: trang trắng hoặc trang mẫu, mỗi lựa chọn là một tờ giấy thu nhỏ. */

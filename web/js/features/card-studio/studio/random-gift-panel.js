@@ -7,11 +7,36 @@ import { button, choices, section } from './controls.js';
 
 const label = (key, params) => t('cardStudio.randomGift.' + key, params);
 
-export function randomGiftPanel(id, api, set) {
-  const read = design => design.card.elements.find(item => item.id === id).props;
-  const edit = mutate => api.updateElement(id, item => mutate(item.props.prizes), 'prizes', false);
+// Mã của Random Gift nằm trong Hộp quà (vật phẩm), phân biệt với mã phần tử trên thiệp.
+export const GIFT_BOX_PRIZES = 'item:gift';
+// Kiểu quay mặc định của Hộp quà: thẻ quà úp, đổi nhanh rồi lật ra món trúng.
+export const GIFT_BOX_MODE = 'shuffle';
+const EMPTY = Object.freeze({ mode: GIFT_BOX_MODE, prizes: Object.freeze([]) });
+
+/** Random Gift của phần tử trên thiệp. */
+export function elementPrizes(id, api) {
+  return {
+    id,
+    read: design => design.card.elements.find(item => item.id === id)?.props,
+    edit: (mutate, key) => api.updateElement(id, item => mutate(item.props), key, false),
+  };
+}
+
+/** Random Gift bên trong Hộp quà của phong thư. */
+export function giftBoxPrizes(api) {
+  return { id: GIFT_BOX_PRIZES, read: design => design.items.gift, edit: mutate => api.editGift(mutate) };
+}
+
+export function randomGiftPanel(target, api, set) {
+  const id = target.id;
+  // Hộp quà cũ (chỉ có lời nhắn) chưa có danh sách quà: coi như danh sách rỗng.
+  const read = design => {
+    const props = target.read(design);
+    return props?.prizes ? props : { ...EMPTY, ...(props?.mode ? { mode: props.mode } : {}) };
+  };
+  const edit = mutate => target.edit(props => mutate(props.prizes), 'prizes');
   const mode = choices({ label: label('mode'), options: GIFT_MODES.map(key => [key, label(key)]),
-    read: design => read(design).mode, write: value => api.updateElement(id, item => { item.props.mode = value; }, 'mode', false) });
+    read: design => read(design).mode, write: value => target.edit(props => { props.mode = value; }, 'mode') });
   const input = html('input', 'cs-input');
   input.maxLength = CARD_LIMITS.text;
   input.placeholder = label('name');

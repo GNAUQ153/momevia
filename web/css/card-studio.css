@@ -743,6 +743,69 @@ button.cs-prize-spin {
   transform: translateY(1px);
 }
 
+/* Trúng quà (người nhận): dòng kết quả bật lên, thẻ quà trúng phát sáng. */
+.cs-random-gift.is-won .cs-prize-result {
+  animation: cs-prize-pop 620ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.cs-prize-face.is-winner {
+  animation: cs-prize-glow 1.8s ease-out;
+}
+
+@keyframes cs-prize-pop {
+  from {
+    opacity: 0;
+    transform: scale(.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cs-prize-glow {
+  0% {
+    box-shadow: 0 0 0 0 #ffe7a6;
+  }
+  30% {
+    box-shadow: 0 0 0 1.6cqmin #ffe7a6, 0 0 6cqmin 2cqmin #ffd36e;
+  }
+  100% {
+    box-shadow: 0 0 0 0 #ffe7a600;
+  }
+}
+
+/* Pháo giấy khi mở Hộp quà và khi trúng quà; lớp riêng, không chặn thao tác, cắt gọn trong khung chứa. */
+.cs-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cs-confetti__piece {
+  position: absolute;
+  left: var(--burst-x, 50%);
+  top: var(--burst-y, 50%);
+  width: 8px;
+  height: 13px;
+  border-radius: 2px;
+}
+
+.cs-confetti__piece.is-round {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-random-gift.is-won .cs-prize-result,
+  .cs-prize-face.is-winner {
+    animation: none;
+  }
+}
+
 .cs-prize-spin:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
@@ -2940,7 +3003,29 @@ body.is-designing:has(.cs-workspace) {
   line-height: 1;
 }
 
-/* Tab Font chữ: chữ mẫu đúng độ đậm mặc định trên thiệp, hiện dần khi font của dòng đó tải xong. */
+/* Chọn font trong bảng thuộc tính của chữ: ô tìm tên font ở trên, lưới chữ mẫu cuộn riêng để bảng không quá dài. */
+.cs-font-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.cs-font-search {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.cs-font-picker .cs-choices {
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+
+.cs-font-picker .cs-choice[hidden] {
+  display: none;
+}
+
+/* Chữ mẫu đúng độ đậm mặc định trên thiệp, hiện dần khi font của dòng đó tải xong. */
 .cs-font-sample[data-font] {
   font-weight: 400;
   opacity: 0;
@@ -3440,8 +3525,9 @@ body.is-designing:has(.cs-workspace) {
     grid-template-rows: auto auto;
   }
 
+  /* Bảng có lưới sticker (mục Sticker): đủ cao để thấy trọn hàng sticker đầu tiên dưới nút tải lên và ô tìm kiếm. */
   .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-sticker-grid) {
-    grid-template-rows: min(40dvh, 330px) auto;
+    grid-template-rows: min(50dvh, 400px) auto;
   }
 
   .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-enclosed-sticker) {
@@ -4369,8 +4455,8 @@ body.is-designing:has(.cs-workspace) {
   .cs-rail {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(68px, 1fr);
-    gap: 2px;
+    grid-auto-columns: minmax(64px, max-content);
+    gap: 6px;
     padding-inline: 4px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -4384,12 +4470,13 @@ body.is-designing:has(.cs-workspace) {
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    padding: 2px;
+    padding: 2px 8px;
     text-align: center;
   }
 
+  /* Nhãn một dòng để thanh dưới luôn thấp, chừa chỗ cho bảng chỉnh sửa. */
   .cs-rail__item .cs-rail__label {
-    white-space: normal;
+    white-space: nowrap;
     font-size: .75rem;
     line-height: 1.1;
   }

@@ -133,7 +133,8 @@ export class CardView {
       return node;
     }
     if (model.type === 'image') return this.#photo(model);
-    if (model.type === 'randomGift') return renderRandomGift(props, this.#options);
+    // Người nhận trúng quà trên thiệp: pháo giấy bung trong khung Random Gift.
+    if (model.type === 'randomGift') return renderRandomGift(props, { ...this.#options, celebrate: Boolean(this.#options.interactive) });
     if (model.type === 'sticker') {
       const art = renderSticker(props.sticker, props, this.#options.assetUrl);
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');

@@ -2,12 +2,14 @@ import { t } from '../../core/i18n.js';
 import { createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
+import { catalogSetAssetUrl } from '../../shared/card-studio/templates.js';
 
 function sampleDocument(template, heroDemo) {
   const options = { copy: key => t(key) };
   const templateId = typeof template === 'string' ? template : template.id;
   const design = typeof template === 'string' ? createCardDesign({ templateId, ...options }) : createCatalogCard(template, options);
   if (heroDemo) design.openEffect = { kind: 'none', intensity: 1, sound: false };
+  if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
   if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
       sticker: { kind: 'sticker', stickerId: 'pine' },
@@ -28,9 +30,10 @@ function sampleDocument(template, heroDemo) {
   };
 }
 
-function sampleExperience(host, templateId, signal, heroDemo = false) {
+function sampleExperience(host, templateId, signal, heroDemo = false, assetUrl) {
   const experience = new CardExperience(host, {
-    assetUrl: id => id === 'sample-memory' ? '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png' : '',
+    assetUrl: assetUrl ?? (id => id === 'sample-memory' ? '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png'
+      : templateId?.definition?.authored ? catalogSetAssetUrl(templateId, id) : ''),
     labels: playerLabels(), signal, text: cardText, initials: cardInitials,
     modalViewer: heroDemo, closeLabel: heroDemo ? t('home.landing.closeEnvelope') : undefined, showHint: !heroDemo,
     recipient: current => current.bindings.recipientName.value,
@@ -46,9 +49,9 @@ export function renderSetExperience(host, templateId, { signal } = {}) {
 }
 
 // Ảnh minh hoạ một bộ thiết kế: phong thư mở sẵn, thiệp chính nhô lên, dùng đúng bộ render của Studio và người nhận.
-export function renderSetPreview(host, templateId, signal) {
+export function renderSetPreview(host, templateId, signal, assetUrl) {
   host.inert = true;
-  const experience = sampleExperience(host, templateId, signal);
+  const experience = sampleExperience(host, templateId, signal, false, assetUrl);
   void experience.open({ quiet: true });
   return experience;
 }

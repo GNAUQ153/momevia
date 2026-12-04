@@ -1,5 +1,6 @@
 import { escapeHtml as e } from '../core/api.js';
 import { attr, currentLocale, t, text } from '../core/i18n.js';
+import { trapDialog } from '../features/canvas-editor/dom.js';
 
 const path = '/designs/admin/studio-catalog';
 const types = ['sticker-new', 'sticker-existing', 'set-existing', 'set-copy', 'resource-existing', 'resource-audio'];
@@ -32,26 +33,28 @@ function choiceField() {
   </fieldset>`;
 }
 
-function editorMarkup() {
+function editorMarkup(destinations, newItem) {
   return `<section class="admin-resource-upload" id="admin-resource-upload" hidden aria-labelledby="admin-resource-upload-heading">
     <div class="admin-resource-upload__heading">
       <h2 id="admin-resource-upload-heading" tabindex="-1">${copy('title')}</h2>
       <button type="button" class="btn btn--outline" data-upload-dismiss>${text('common.actions.close')}</button>
     </div>
     <form data-resource-upload>
-      ${field(copy('destinationType'), `<select name="destination">${types.map(type =>
-        `<option value="${type}"${type === 'resource-audio' ? ' hidden' : ''}>${copy(type)}</option>`).join('')}</select>`)}
+      ${field(newItem ? text('admin.accounts.action') : copy('destinationType'), `<select name="destination">${destinations.map(type =>
+        `<option value="${type}">${copy(type)}</option>`).join('')}</select>`)}
       <div class="admin-resource-upload__columns">
         <div>
+          ${field(catalogCopy('resourceType'), `<select name="audioType">${['music', 'sfx'].map(type => option(type, catalogCopy('resource.' + type))).join('')}</select>`)}
           ${choiceField()}
           <fieldset data-upload-create><legend>${copy('newDetails')}</legend>
-            ${field(catalogCopy('id'), '<input name="newId" maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}">')}
+            ${newItem?.fields ?? `${field(catalogCopy('id'), '<input name="newId" maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}">')}
             ${field(text('adminLibrary.nameVi'), '<input name="nameVi" maxlength="160">')}
-            ${field(text('adminLibrary.nameEn'), '<input name="nameEn" maxlength="160">')}
+            ${field(text('adminLibrary.nameEn'), '<input name="nameEn" maxlength="160">')}`}
           </fieldset>
           ${field(catalogCopy('motion'), `<select name="motion">${['none','bob'].map(value => option(value, catalogCopy('motion.' + value))).join('')}</select>`)}
         </div>
         <div>
+          ${destinations.includes('resource-new') ? field(copy('fileKind'), `<select name="newAsset"><option value="image">${copy('resource-existing')}</option><option value="audio">${copy('resource-audio')}</option></select>`) : ''}
           ${field(`<span data-upload-file-label>${catalogCopy('file')}</span>`, '<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required>')}
           <p id="admin-resource-file-limit">${copy('fileLimit')}</p>
           <img class="admin-resource-upload__image" hidden data-upload-local ${attr('alt', 'admin.studioResources.upload.localPreview')}>
@@ -133,8 +136,8 @@ function resultMarkup(item, asset, stage, reasons) {
   </div>`;
 }
 
-export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss, getReasons }) {
-  host.innerHTML = editorMarkup();
+export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss, getReasons, destinations = types, newItem, fixedItem, onCommitted }) {
+  host.innerHTML = editorMarkup(destinations, newItem);
   const section = host.querySelector('section');
   const form = host.querySelector('form');
   const result = host.querySelector('[data-upload-result]');
@@ -142,6 +145,7 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   const status = host.querySelector('[data-upload-status]');
   const errorBox = host.querySelector('[data-upload-error]');
   const destination = form.elements.destination;
+  destination.closest('label').hidden = destinations.length === 1;
   const candidates = form.elements.itemId;
   const find = form.elements.find;
   const file = form.elements.file;
@@ -151,11 +155,24 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   const submit = host.querySelector('[data-upload-save]');
   file.setAttribute('aria-describedby', 'admin-resource-file-limit');
   let available = false, selection, activeLookup, page = 1, lookupItems = [];
-  let mediaUrl, previewRead, previewImage, busy = false, pendingDraft, lastSaved, lastAsset, lookupResourceType;
+  let mediaUrl, previewRead, previewImage, busy = false, pendingDraft, pendingMetadata, lastSaved, lastAsset;
 
   function destinationKind() { return destination.value.split('-')[0]; }
-  const creating = () => ['set-copy', 'sticker-new'].includes(destination.value);
-  const currentAsset = () => destination.value === 'resource-audio' ? 'audio' : 'image';
+  const newEntry = () => destination.value.endsWith('-new');
+  const creating = () => newEntry() || destination.value === 'set-copy';
+  const optionalFile = () => Boolean(newItem && newEntry());
+  const newAudioChoice = () => destination.value === 'resource-new' && ['music', 'sfx'].includes(form.elements.resourceType?.value);
+  const currentAsset = () => destination.value === 'resource-audio' || (newAudioChoice() && form.elements.newAsset.value === 'audio') ? 'audio' : 'image';
+
+  function syncFileFields() {
+    file.required = !optionalFile();
+    const rightsRequired = file.required || Boolean(file.files[0]);
+    form.elements.author.required = rightsRequired;
+    form.elements.license.required = rightsRequired;
+    host.querySelector('[data-upload-file-label]').innerHTML = optionalFile() ? copy('optionalFile')
+      : currentAsset() === 'audio' ? copy('audioFile') : catalogCopy('file');
+    submit.innerHTML = optionalFile() ? text('editor.actions.saveDraft') : copy(currentAsset() === 'audio' ? 'saveAudio' : 'saveDraft');
+  }
 
   function error(key, err, retry = '') {
     const message = err?.messageKey ? text(err.messageKey) : err?.message ? e(err.message) : '';
@@ -182,7 +199,7 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
     currentItem(null);
     try {
       const query = new URLSearchParams({ kind: type, q: find.value.trim(), page: requestedPage });
-      if (currentAsset() === 'audio' && lookupResourceType) query.set('resourceType', lookupResourceType);
+      if (currentAsset() === 'audio') query.set('resourceType', form.elements.audioType.value);
       const { items, pagination } = await api.get(path + '?' + query, { signal: lookupSignal });
       if (lookupSignal.aborted) return;
       lookupItems = items;
@@ -209,31 +226,34 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   function changeDestination(desired = '') {
     errorBox.replaceChildren();
     const sticker = destinationKind() === 'sticker';
-    const choose = destination.value !== 'sticker-new';
+    const choose = !newEntry();
     const audio = currentAsset() === 'audio';
-    section.querySelector('h2').innerHTML = copy(audio ? 'audioTitle' : 'title');
+    form.elements.audioType.closest('label').hidden = destination.value !== 'resource-audio';
+    if (form.elements.newAsset) form.elements.newAsset.closest('label').hidden = !newAudioChoice();
+    section.querySelector('h2').innerHTML = optionalFile() ? catalogCopy(sticker ? 'addSticker' : 'addResource') : audio ? copy('audioTitle') : sticker ? catalogCopy('uploadSticker')
+      : destinationKind() === 'set' ? catalogCopy('uploadCover') : copy('title');
     const choices = host.querySelector('[data-upload-choose]');
     const create = host.querySelector('[data-upload-create]');
-    choices.hidden = !choose;
-    choices.disabled = !choose;
+    choices.hidden = !choose || Boolean(fixedItem);
+    choices.disabled = choices.hidden;
     create.hidden = !creating();
     create.disabled = !creating();
-    form.elements.newId.required = creating();
+    (form.elements.newId ?? form.elements.namedItem('id')).required = creating();
     for (const name of ['nameVi', 'nameEn']) {
-      form.elements[name].closest('label').hidden = destination.value !== 'sticker-new';
-      form.elements[name].required = destination.value === 'sticker-new';
+      form.elements[name].closest('label').hidden = !newEntry();
+      form.elements[name].required = newEntry();
     }
     form.elements.motion.closest('label').hidden = !sticker;
-    host.querySelector('[data-upload-file-label]').innerHTML = audio ? copy('audioFile') : catalogCopy('file');
     host.querySelector('#admin-resource-file-limit').innerHTML = copy(audio ? 'audioLimit' : 'fileLimit');
     file.accept = audio ? '.wav,audio/wav,audio/x-wav' : 'image/png,image/jpeg,image/webp';
-    submit.innerHTML = copy(audio ? 'saveAudio' : 'saveDraft');
     if (file.files[0] && !validFile(file.files[0], currentAsset())) { file.value = ''; releasePreview(); }
     file.setCustomValidity('');
+    syncFileFields();
     candidates.required = choose;
     form.elements.motion.value = 'none';
     find.value = desired;
-    if (choose && available) void lookup(1, desired);
+    if (fixedItem) currentItem(fixedItem);
+    else if (choose && available) void lookup(1, desired);
     else { activeLookup?.abort(); currentItem(null); }
   }
 
@@ -270,12 +290,16 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   async function saveImage() {
     if (busy || !available) return;
     const asset = currentAsset();
-    if (!validFile(file.files[0], asset)) { error(asset === 'audio' ? 'invalidAudio' : 'invalidFile'); return; }
-    if (destination.value !== 'sticker-new' && !selection) { error('missingChoice'); return; }
+    const chosen = file.files[0];
+    if ((chosen || !optionalFile()) && !validFile(chosen, asset)) { error(asset === 'audio' ? 'invalidAudio' : 'invalidFile'); return; }
+    if (!newEntry() && !selection) { error('missingChoice'); return; }
     const values = Object.fromEntries(new FormData(form));
     const kind = destinationKind();
     const type = destination.value;
-    if (creating() && pendingDraft?.id !== values.newId) pendingDraft = null;
+    const newId = values.newId ?? values.id;
+    if (creating() && pendingDraft?.id !== newId) pendingDraft = null;
+    const rights = values.author || values.license || values.sourceUrl
+      ? { author: values.author, license: values.license, sourceUrl: values.sourceUrl } : null;
     let target = selection;
     busy = true;
     columns.inert = true;
@@ -283,39 +307,50 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
     submit.disabled = true;
     errorBox.replaceChildren();
     result.replaceChildren();
-    progress.hidden = false;
+    progress.hidden = !chosen;
     progress.value = 0;
-    status.innerHTML = copy('reading');
+    status.innerHTML = chosen ? copy('reading') : '';
     try {
-      const media = asset === 'audio' ? new Blob([file.files[0]], { type: 'audio/wav' }) : file.files[0];
-      const data = previewImage?.file === media ? previewImage.data : await readMedia(media, signal, value => { progress.value = value; });
+      const media = chosen && asset === 'audio' ? new Blob([chosen], { type: 'audio/wav' }) : chosen;
+      const data = !media ? null : previewImage?.file === media ? previewImage.data : await readMedia(media, signal, value => { progress.value = value; });
       if (signal.aborted) return;
       progress.removeAttribute('value');
-      status.innerHTML = copy(asset === 'audio' ? 'sendingAudio' : 'sending');
+      if (data) status.innerHTML = copy(asset === 'audio' ? 'sendingAudio' : 'sending');
       if (creating()) {
-        const id = values.newId;
+        const id = newId;
+        const metadata = newItem && newEntry() ? { ...newItem.read(form).input, rights } : null;
         if (pendingDraft?.kind === kind && pendingDraft.id === id) {
           target = pendingDraft;
+          if (metadata && JSON.stringify(metadata) !== pendingMetadata) {
+            ({ item: target } = await api.post(itemPath(kind, id), { ...metadata, expectedRevision: target.revision }, { signal }));
+          }
         } else if (type === 'set-copy') {
           ({ item: target } = await api.post(itemPath(kind, id) + '/duplicate', { sourceId: selection.id }, { signal }));
         } else {
-          ({ item: target } = await api.post(itemPath(kind, id), {
+          const input = metadata ?? {
             expectedRevision: 0, name: { vi: values.nameVi, en: values.nameEn }, placements: ['card', 'envelope', 'insert', 'decor'],
-          }, { signal }));
+          };
+          ({ item: target } = await api.post(itemPath(kind, id), input, { signal }));
         }
         pendingDraft = target;
+        pendingMetadata = JSON.stringify(metadata);
       }
-      const { item } = await api.post(mediaPath(target, asset), {
-        expectedRevision: target.revision, data,
-        rights: { author: values.author, license: values.license, sourceUrl: values.sourceUrl },
+      const { item } = data ? await api.post(mediaPath(target, asset), {
+        expectedRevision: target.revision, data, rights,
         ...(kind === 'sticker' ? { motion: values.motion } : {}),
-      }, { signal });
+      }, { signal }) : { item: target };
       if (signal.aborted) return;
+      if (fixedItem) fixedItem = item;
+      onCommitted?.(target.revision, item.revision);
       pendingDraft = null;
       form.reset();
       releasePreview();
-      changeDestination();
-      await reloadSaved(item, asset, 'saved');
+      if (!data) {
+        destination.value = asset === 'audio' ? 'resource-audio' : kind + '-existing';
+        if (asset === 'audio') form.elements.audioType.value = item.draft.resourceType;
+      }
+      changeDestination(data ? '' : item.id);
+      await reloadSaved(item, asset, data ? 'saved' : 'savedEntry');
     } catch (err) {
       if (!signal.aborted) {
         const stale = err?.status === 409;
@@ -352,6 +387,7 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   file.addEventListener('change', async () => {
     releasePreview();
     file.setCustomValidity('');
+    syncFileFields();
     errorBox.replaceChildren();
     const selectedFile = file.files[0];
     if (!selectedFile) return;
@@ -382,6 +418,9 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   }, { signal });
   signal.addEventListener('abort', () => { releasePreview(); activeLookup?.abort(); }, { once: true });
   destination.addEventListener('change', () => { pendingDraft = null; changeDestination(); }, { signal });
+  form.elements.audioType.addEventListener('change', () => changeDestination(), { signal });
+  form.elements.resourceType?.addEventListener('change', () => changeDestination(), { signal });
+  form.elements.newAsset?.addEventListener('change', () => changeDestination(), { signal });
   candidates.addEventListener('change', () => currentItem(lookupItems.find(item => item.id === candidates.value)), { signal });
   find.addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); void lookup(); }
@@ -433,18 +472,35 @@ export function mountAdminResourceUpload(host, { api, signal, onSaved, onDismiss
   }, { signal });
 
   return {
+    get busy() { return busy; },
     setAvailable(value) { available = value; submit.disabled = !available; destination.disabled = !available; },
     open(item, asset = 'image') {
       if (busy) return;
       const wasHidden = section.hidden;
       section.hidden = false;
       if (item) {
-        destination.value = asset === 'audio' ? 'resource-audio' : 'resource-existing';
-        lookupResourceType = item.draft.resourceType;
+        destination.value = asset === 'audio' ? 'resource-audio' : item.kind + '-existing';
+        if (['music', 'sfx'].includes(item.draft.resourceType)) form.elements.audioType.value = item.draft.resourceType;
         pendingDraft = null;
       }
       if (item || wasHidden) changeDestination(item?.id);
       section.querySelector('h2').focus();
     },
   };
+}
+
+export function openCatalogUpload({ api, signal, destinations, item, asset, getReasons, onSaved, newItem, onCommitted }) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'catalog-upload-dialog';
+  dialog.setAttribute('aria-labelledby', 'admin-resource-upload-heading');
+  document.body.append(dialog);
+  const lifetime = new AbortController();
+  const close = trapDialog(dialog, null, { signal, lifetime });
+  const upload = mountAdminResourceUpload(dialog, { api, signal: lifetime.signal, destinations, getReasons, onSaved, newItem,
+    fixedItem: item, onCommitted, onDismiss: close });
+  dialog.addEventListener('cancel', event => {
+    if (upload.busy) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, { capture: true, signal: lifetime.signal });
+  upload.setAvailable(true);
+  upload.open(item, asset);
 }

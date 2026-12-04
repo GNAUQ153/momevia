@@ -21,6 +21,7 @@ const PATHS = Object.freeze({
   event: 'M4 6h16v14H4ZM4 10h16M8 3v5M16 3v5M8 14h3v3H8Z',
   reply: 'M4 5h16v11H9l-5 4ZM8 9h8M8 12h5',
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2',
+  save: 'M4 3h13l4 4v14H3V3ZM7 3v6h9V3M7 21v-8h10v8',
   redo: 'M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h2',
   back: 'M15 5l-7 7 7 7',
   play: 'M7 4l13 8-13 8Z',

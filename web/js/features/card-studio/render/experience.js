@@ -800,7 +800,7 @@ export class CardExperience {
       this.#viewerCard.replaceChildren(frame);
     } else {
       this.#viewerCard.replaceChildren(html('div', 'cs-viewer__sheet cs-viewer__sticker',
-        enclosureSticker(sticker), html('h2', '', labels.stickerName(sticker.stickerId))));
+        enclosureSticker(sticker, this.#options.assetUrl), html('h2', '', labels.stickerName(sticker.stickerId))));
     }
     return null;
   }

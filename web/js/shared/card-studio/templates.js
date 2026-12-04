@@ -190,6 +190,10 @@ export function catalogTemplateRef(value) {
   return match && Number(match[2]) <= 0xFFFFFFFF ? { id: match[1], revision: Number(match[2]) } : null;
 }
 
+export function catalogSetAssetUrl(entry, assetId) {
+  return '/api/designs/studio-catalog/set-assets/' + encodeURIComponent(entry.id) + '/' + entry.revision + '/' + encodeURIComponent(assetId);
+}
+
 export function createCatalogCard(entry, { mode, copy = () => '', newId = () => elementId() } = {}) {
   const templateId = 'catalog-set:' + entry.id + ':' + entry.revision;
   const cardMode = mode ?? entry.mode;
@@ -202,6 +206,11 @@ export function createCatalogCard(entry, { mode, copy = () => '', newId = () => 
   const layout = structuredClone(entry.definition.document);
   layout.mode = cardMode;
   layout.templateId = templateId;
+  if (entry.definition.authored) {
+    if (cardMode === 'invitation') layout.details ??= { ...createDetails(newId), layout: 'pages' };
+    else delete layout.details;
+    return layout;
+  }
   const localize = elements => elements.forEach(element => {
     element.id = newId();
     if (element.type === 'text' && (!element.props.binding || element.props.binding === 'none'))

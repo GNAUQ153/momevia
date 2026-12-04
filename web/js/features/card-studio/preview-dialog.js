@@ -27,7 +27,7 @@ function deviceButton(device, symbol, pressed) {
  * Có hai khung hiển thị (máy tính, điện thoại) để người gửi thấy đúng cảm giác của người nhận.
  * @returns {() => void} đóng hộp thoại
  */
-export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose }) {
+export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose, sendLabel = message('editor.preview.send') }) {
   const view = globalThis.window;
   const compact = view?.matchMedia?.('(max-width: 720px)').matches ?? false;
   const host = node('div', { class: 'cs-preview__player' });
@@ -53,7 +53,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
     devices,
     node('div', { class: 'cs-preview__actions' },
       labelledButton(message('editor.preview.restart'), 'preview-reset', 'rotate-ccw', { class: 'cs-preview__restart' }),
-      labelledButton(message('editor.preview.send'), 'preview-send', 'send', { class: 'cs-preview__send' }),
+      labelledButton(sendLabel, 'preview-send', 'send', { class: 'cs-preview__send' }),
       iconButton(message('editor.preview.close'), 'preview-close', 'close', { class: 'cs-preview__close' }))),
   node('div', { class: 'cs-preview__stage' },
     node('div', { class: 'cs-preview__frame' }, scroller)),

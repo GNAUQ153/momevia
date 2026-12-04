@@ -11,6 +11,8 @@ import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
 import { icon } from './icons.js';
+import { remapCardMedia } from '../../../shared/card-studio/model.js';
+import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './section-picker.js';
 
 // Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
@@ -262,14 +264,15 @@ export class CardStudio {
         studio.#syncView();
       },
       // Trang trí trong phong thư: thêm hình (xếp so le để không chồng lên nhau), đổi hiệu ứng, kéo vị trí, xoá.
-      addDecor(stickerId) {
-        update(design => {
+      addDecor(stickerId, assetId) {
+        update((design, document) => {
           const stickers = design.items.decor?.stickers ?? [];
           if (stickers.length >= CARD_LIMITS.decor) throw new Error(t('cardStudio.decor.limit', { count: CARD_LIMITS.decor }));
           const spot = stickers.length % 8;
           const x = [-26, 26, -16, 16, -30, 30, 0, 0][spot];
           const y = [-20, -20, 18, 18, 0, 0, -28, 24][spot];
-          design.items.decor = { kind: 'decor', stickers: [...stickers, { id: elementId(), stickerId, effect: 'shake', x, y }] };
+          design.items.decor = { kind: 'decor', stickers: [...stickers, { id: elementId(), stickerId, effect: 'shake', x, y, ...(assetId ? { assetId } : {}) }] };
+          if (assetId) declareImages(document, [assetId]);
         }, decorLabel);
       },
       patchDecor(id, fields, options) {
@@ -279,11 +282,13 @@ export class CardStudio {
         }, decorLabel, options);
       },
       removeDecor(id) {
-        update(design => {
+        update((design, document) => {
           const decor = design.items.decor;
           if (!decor) return;
+          const assetId = decor.stickers.find(item => item.id === id)?.assetId;
           decor.stickers = decor.stickers.filter(item => item.id !== id);
           if (!decor.stickers.length) delete design.items.decor;
+          if (assetId) releaseUnusedAssets(document, [assetId]);
         }, decorLabel);
       },
       // Trang A4 của phần Chi tiết (thiệp mời): trang trắng hoặc trang mẫu dựng sẵn, giấy theo bộ thiết kế đang dùng.
@@ -504,7 +509,7 @@ export class CardStudio {
       setItem(key, item) {
         pendingItems.delete(key);
         if (key === 'video' && !item) pendingItems.delete('poster');
-        writeItem(key, item);
+        writeItem(key, item, key === 'sticker' && item?.assetId ? 'image' : undefined);
       },
       patchItem(key, fields, options) {
         update(design => { if (design.items[key]) Object.assign(design.items[key], fields); }, t('cardStudio.packet.history'), options);
@@ -592,7 +597,9 @@ export class CardStudio {
       },
       design: () => studio.#pageDesign(studio.#document().cardStudio),
       catalogSets: studio.#host.catalogSets,
-      catalogStickers: studio.#host.catalogStickers,
+      get catalogStickers() { return studio.#host.catalogStickers; },
+      uploadPhoto: file => studio.#host.upload(file),
+      openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
       catalogTopics: studio.#host.catalogTopics,
       resourceOptions,
       pageId: () => studio.#pageId,
@@ -605,15 +612,36 @@ export class CardStudio {
       updatePaper(key, value) {
         update(design => { studio.#page(design)[key] = value; }, t('cardStudio.history.card'), { merge: 'page.' + studio.#pageId + '.' + key });
       },
-      addPage(kind, templateId) {
+      async addPage(kind, templateId) {
         const id = elementId();
+        const entry = studio.#host.catalogSets?.find(item => item.id === templateId);
+        const authored = entry?.definition.authored && kind !== 'blank' ? createCatalogCard(entry).card : null;
+        const images = new Map();
+        if (authored) {
+          try {
+            for (const element of authored.elements) {
+              element.id = elementId();
+              const { assetId, photoAssetIds = [], prizes = [] } = element.props;
+              for (const ref of [assetId, ...photoAssetIds, ...prizes.map(prize => prize.assetId)].filter(Boolean)) {
+                if (images.has(ref)) continue;
+                const response = await fetch(catalogSetAssetUrl(entry, ref), { signal: studio.#signal });
+                if (!response.ok) throw new Error(t('editor.upload.notReady'));
+                images.set(ref, await studio.#host.upload(await response.blob()));
+              }
+            }
+            remapCardMedia(authored, images);
+          } catch (error) {
+            if (!studio.#signal.aborted) studio.#host.onError(error);
+            return;
+          }
+        }
         pageUpdate((design, document) => {
           const legacyId = catalogTemplateRef(design.templateId) ? null : design.templateId;
-          const entry = studio.#host.catalogSets?.find(item => item.id === templateId);
-          const card = kind === 'blank' && !legacyId && catalogTemplateRef(design.templateId)
+          const card = authored ?? (kind === 'blank' && !legacyId && catalogTemplateRef(design.templateId)
             ? { ...design.card, elements: [] }
             : entry ? createCatalogCard(entry, { copy: t }).card
-              : createCardDesign({ templateId: templateId ?? legacyId, copy: t }).card;
+              : createCardDesign({ templateId: templateId ?? legacyId, copy: t }).card);
+          declareImages(document, [...images.values()]);
           if (kind === 'blank') card.elements = [];
           else for (const { props } of card.elements) {
             if (props.binding !== 'message') continue;
@@ -684,7 +712,7 @@ export class CardStudio {
         if (previous && previous !== item.props.assetId) releaseUnusedAssets(document, [previous]);
       },
         t('cardStudio.history.element'), merge ? { merge: `element.${id}.${key}` } : undefined),
-      addElement(kind) {
+      addElement(kind, assetId) {
         const model = newElement(kind, studio.#document().cardStudio);
         if (model.type === 'text') model.props.font = preferredResource('font', CARD_CHOICES.font, model.props.font);
         if (model.type === 'image') model.props.frame = preferredResource('frame', CARD_CHOICES.frame, model.props.frame);
@@ -692,8 +720,12 @@ export class CardStudio {
           studio.#host.onError(new Error(t('errors.unavailable')));
           return;
         }
-        update(design => {
+        update((design, document) => {
           const list = studio.#page(design).elements;
+          if (assetId) {
+            model.props.assetId = assetId;
+            declareImages(document, [assetId]);
+          }
           if (studio.#customPage()) {
             // Trang tự tạo: xếp phần tử mới ngay dưới nội dung đã có để không chồng lên nhau.
             const bottom = list.reduce((lowest, item) => Math.max(lowest, item.y + item.height), 24);
@@ -707,13 +739,26 @@ export class CardStudio {
         studio.#select(model.id);
         studio.#showTab(studio.#customPage() ? 'details' : studio.#tab === 'card-fonts' ? 'card-fonts' : 'card');
       },
-      addSticker(id, target) {
+      addSticker(id, target, assetId) {
         const model = newSticker(id, target);
-        update(design => { (target === 'envelope' ? design.envelope.stickers : studio.#page(design).elements).push(model); }, t('cardStudio.history.sticker'));
+        update((design, document) => {
+          if (assetId) {
+            model.props.assetId = assetId;
+            declareImages(document, [assetId]);
+          }
+          (target === 'envelope' ? design.envelope.stickers : studio.#page(design).elements).push(model);
+        }, t('cardStudio.history.sticker'));
         if (target === 'card') {
           studio.#select(model.id);
           studio.#showTab(studio.#editTab());
         }
+      },
+      removeEnvelopeSticker(id) {
+        update((design, document) => {
+          const previous = assetIds(document);
+          design.envelope.stickers = design.envelope.stickers.filter(item => item.id !== id);
+          releaseUnusedAssets(document, previous);
+        }, t('cardStudio.history.sticker'));
       },
       removeElement(id, reason) {
         update((design, document) => {
@@ -834,6 +879,7 @@ export class CardStudio {
           action('undo', message('editor.actions.undo'), { icon: 'undo', iconOnly: true }),
           action('redo', message('editor.actions.redo'), { icon: 'redo', iconOnly: true })),
         html('div', 'cs-topbar__actions',
+          this.#host.saveLabel ? action('save-draft', this.#host.saveLabel, { icon: 'save', compact: true, className: 'is-preview' }) : null,
           action('preview', message('cardStudio.top.preview'), { icon: 'eye', compact: true, className: 'is-preview' }),
           action('publish', this.#host.publishLabel, { icon: 'send', className: 'is-primary editor-primary' }))));
   }
@@ -1309,6 +1355,13 @@ export class CardStudio {
   #focusSection() {
     const selector = globalThis.matchMedia(horizontalRail).matches ? '.cs-subnav__select' : '.cs-subnav__button[aria-pressed="true"]';
     this.#panelBody.querySelector(selector)?.focus({ preventScroll: true });
+  }
+
+  setCatalogStickers(stickers) {
+    this.#host.catalogStickers = stickers;
+    this.#api.state.stickerTheme = 'all';
+    this.#api.state.stickerQuery = '';
+    this.#renderPanel(true);
   }
 
   focusBinding(key) {

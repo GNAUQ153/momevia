@@ -4,6 +4,7 @@ import { renderSetPreview } from '../features/card-studio/preview.js';
 import { EnvelopeView } from '../features/card-studio/render/envelope.js';
 import { renderSticker } from '../features/card-studio/render/sticker.js';
 import { createCatalogCard } from '../shared/card-studio/index.js';
+import { openCatalogUpload } from './admin-resource-upload.js';
 
 const route = '/designs/admin/studio-catalog';
 const kinds = ['set', 'sticker', 'topic', 'resource'];
@@ -11,8 +12,11 @@ const statuses = ['draft', 'published', 'hidden'];
 const priceFilters = ['unset', 'free', 'priced'];
 const placements = ['card', 'envelope', 'insert', 'decor'];
 const resources = ['background', 'pattern', 'frame', 'font', 'music', 'sfx', 'effect'];
+const uploadDestinations = { sticker: ['sticker-new', 'sticker-existing'], resource: ['resource-new', 'resource-existing', 'resource-audio'] };
 const link = key => 'admin.studioCatalog.' + key;
 const label = (key, params) => text(link(key), params);
+const editorUrl = (id, action = 'edit') => '/admin/studio-catalog/set/' + encodeURIComponent(id) + '/' + action + (globalThis.location?.search ?? '');
+const editDesign = item => `<a class="btn btn--outline" href="${editorUrl(item.id)}" data-link>${label('editDesign')}</a>`;
 const localized = names => names?.[currentLocale()] ?? '';
 const option = (value, name, selected) => `<option value="${e(value)}"${value === selected ? ' selected' : ''}>${name}</option>`;
 const choiceOptions = (keys, group, selected) => keys.map(key => option(key, label(group + '.' + key), selected)).join('');
@@ -82,6 +86,7 @@ function listMarkup(items, pagination, canWrite, canPublish) {
         ${hasNewDraft(item) ? `<small>${label('unpublishedEdits')}</small>` : ''}</div>
       ${priced ? `<div role="cell" class="catalog-row-price">${catalogPrices(item, canWrite)}</div>` : ''}
       <div role="cell" class="catalog-entry-actions">
+        ${canWrite && item.kind === 'set' ? editDesign(item) : ''}
         <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
         ${canPublish ? rowCommands(item).map(action =>
           `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('') : ''}
@@ -105,7 +110,9 @@ function itemThumbnail(host, item, signal) {
     if (item.kind === 'set' && ['builtin', 'layout'].includes(definition.type)) {
       const envelope = new EnvelopeView({ signal });
       envelope.element.style.setProperty('--env-width', '2.75rem');
-      envelope.render(createCatalogCard({ ...item.draft, id: item.id, revision: item.revision }));
+      envelope.render(createCatalogCard({ ...item.draft, id: item.id, revision: item.revision }), {
+        assetUrl: id => path + '/editor/assets/' + encodeURIComponent(id),
+      });
       host.append(envelope.element);
     } else if (definition.stickerId) {
       const sticker = renderSticker(definition.stickerId, { animate: false });
@@ -131,12 +138,13 @@ function itemThumbnail(host, item, signal) {
   } else art();
 }
 
-function metadataFields(kind, item) {
+function metadataFields(kind, item, { inUploadForm = false } = {}) {
   const current = item?.draft ?? {};
   return `
     ${!item ? field(label('id'), input('id', '', 'required maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}"')) : ''}
     ${field(text('adminLibrary.nameVi'), input('nameVi', current.name?.vi, 'required maxlength="160"'))}
     ${field(text('adminLibrary.nameEn'), input('nameEn', current.name?.en, 'required maxlength="160"'))}
+    ${inUploadForm ? `<details><summary>${label('additionalDetails')}</summary>` : ''}
     ${field(label('descriptionVi'), textarea('descriptionVi', current.description?.vi))}
     ${field(label('descriptionEn'), textarea('descriptionEn', current.description?.en))}
     ${field(label('order'), input('order', current.order ?? 1000, 'required type="number" min="0" max="100000"'))}
@@ -148,13 +156,14 @@ function metadataFields(kind, item) {
       `<select name="mode">${['greeting', 'invitation'].map(mode => option(mode, text('shell.nav.exploreMenu.' + mode), current.mode)).join('')}</select>`) : ''}
     ${kind === 'sticker' ? `<fieldset><legend>${label('placements')}</legend>${placements.map(place =>
       `<label><input type="checkbox" name="placements" value="${place}" ${(current.placements ?? placements).includes(place) ? 'checked' : ''}>${label('place.' + place)}</label>`).join(' ')}</fieldset>` : ''}
+    ${inUploadForm ? '</details>' : ''}
     ${kind === 'resource' ? field(label('resourceType'), `<select name="resourceType" ${item ? 'disabled' : ''}>
       ${choiceOptions(resources, 'resource', current.resourceType)}</select>`) : ''}
-    ${kind === 'resource' || kind === 'sticker' ? rightsFields(current.rights) : ''}`;
+    ${!inUploadForm && (kind === 'resource' || kind === 'sticker') ? rightsFields(current.rights) : ''}`;
 }
 
 function setOperations(item) {
-  return `<details><summary>${label('importSet')}</summary>
+  return `${editDesign(item)}<details><summary>${label('importSet')}</summary>
       <form data-catalog-import class="admin-filter-bar">
         ${field(label('sourceDraft'), input('draftId', '', 'required list="admin-catalog-drafts" maxlength="36"'))}
         <datalist id="admin-catalog-drafts"></datalist>
@@ -198,6 +207,10 @@ function editMarkup(kind, item, canWrite, reasons) {
         <button class="btn btn--outline" type="button" data-catalog-preview-mode="mobile" aria-pressed="false">${label('mobile')}</button>
       </div>` : ''}
     <div class="admin-catalog-preview" data-catalog-preview data-preview-mode="desktop"></div>
+    ${canWrite && item?.kind === 'resource' ? `<div class="library-admin__inline-actions">
+      <button type="button" class="btn btn--outline" data-catalog-upload="image">${text('admin.studioResources.upload.previewAction')}</button>
+      ${['music', 'sfx'].includes(item.draft.resourceType) ? `<button type="button" class="btn btn--outline" data-catalog-upload="audio">${text('admin.studioResources.upload.audioTitle')}</button>` : ''}
+    </div>` : ''}
     <form data-catalog-edit>
       <fieldset class="admin-filter-grid" ${canWrite ? '' : 'disabled'}>${metadataFields(kind, item)}</fieldset>
       ${canWrite ? btn('submit', 'btn--dark', text('adminLibrary.save')) : ''}
@@ -255,7 +268,7 @@ function historyMarkup(result, page, kind) {
     </nav>` : ''}`;
 }
 
-export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
+export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'set' }) {
   const life = new AbortController();
   let request, selection, reasons = [], canWrite = false, selectedItem = null;
   let rows = new Map(), currentPage = 1, rowAction = null, actionPending = false, browseOrigin = null;
@@ -348,8 +361,15 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
       if (active.signal.aborted) return;
       canWrite = result.storage.available;
       currentPage = result.pagination.page;
+      if (globalThis.location?.pathname === '/admin/studio-catalog') {
+        const url = new URL(location.href);
+        if (currentPage > 1) url.searchParams.set('page', currentPage);
+        else url.searchParams.delete('page');
+        history.replaceState(history.state, '', url);
+      }
       rows = new Map(result.items.map(item => [item.id, item]));
       creation.hidden = !canWrite;
+      creation.innerHTML = label({ set: 'createTemplate', sticker: 'addSticker', resource: 'addResource', topic: 'addTopic' }[kindValue()]);
       storage.innerHTML = canWrite ? '' : label('unavailable');
       list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0);
       for (const form of list.querySelectorAll('[data-catalog-price-form]')) {
@@ -381,7 +401,8 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
     const asset = item?.draft.definition;
     if (item?.kind === 'set' && asset) {
       preview.classList.add('design-set__art');
-      renderSetPreview(preview, { ...item.draft, id: item.id, revision: item.revision }, active.signal);
+      renderSetPreview(preview, { ...item.draft, id: item.id, revision: item.revision }, active.signal, asset.authored
+        ? id => '/api' + itemPath(kind, item.id) + '/editor/assets/' + encodeURIComponent(id) : undefined);
     }
     if (asset?.stickerId) preview.append(renderSticker(asset.stickerId));
     else if (item?.kind === 'sticker' && asset?.type === 'image') {
@@ -588,6 +609,7 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
       pricing: filters.elements.pricing.value, page: currentPage });
     const state = kindStates.get(kind);
     activeKind = kind;
+    creation.hidden = true;
     filters.elements.kind.value = kind;
     filters.elements.q.value = state?.q ?? '';
     filters.elements.status.value = state?.status ?? '';
@@ -625,9 +647,35 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
     }, { signal: life.signal });
   }
   creation.addEventListener('click', () => {
+    const kind = kindValue();
+    if (kind === 'set') {
+      navigate(editorUrl(crypto.randomUUID(), 'new'));
+      return;
+    }
+    if (uploadDestinations[kind]) {
+      openCatalogUpload({ api, signal: life.signal, destinations: uploadDestinations[kind], getReasons: () => reasons,
+        newItem: { fields: metadataFields(kind, null, { inUploadForm: true }), read: form => formInput(form, kind, null) },
+        onSaved: () => { void load(currentPage); } });
+      return;
+    }
     enterDetail(creation);
     void show(kindValue(), null);
     detail.querySelector('input')?.focus();
+  }, { signal: life.signal });
+
+  main.addEventListener('click', event => {
+    const trigger = event.target.closest('[data-catalog-upload]');
+    if (!trigger || !canWrite) return;
+    const kind = kindValue();
+    const item = selectedItem;
+    if (!item) return;
+    const asset = trigger.dataset.catalogUpload;
+    const destinations = [asset === 'audio' ? 'resource-audio' : kind + '-existing'];
+    openCatalogUpload({ api, signal: life.signal, destinations, item, asset, getReasons: () => reasons,
+      onSaved(saved) {
+        void load(currentPage);
+        if (item && selectedItem?.id === saved.id) void show(kind, saved);
+      } });
   }, { signal: life.signal });
 
   detail.addEventListener('click', event => {
@@ -694,6 +742,6 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
   const ready = api.get('/auth/admin/capabilities', { signal: life.signal })
     .then(capabilities => { reasons = Array.isArray(capabilities.auditReasonCodes) ? capabilities.auditReasonCodes : []; })
     .catch(error => { if (!life.signal.aborted) storage.innerHTML = failure(error); })
-    .then(() => { if (!life.signal.aborted) return load(); });
+    .then(() => { if (!life.signal.aborted) return load(Math.max(1, Number.parseInt(initial.get('page'), 10) || 1)); });
   return { ready, dispose() { life.abort(); request?.abort(); selection?.abort(); } };
 }

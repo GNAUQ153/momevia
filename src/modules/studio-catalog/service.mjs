@@ -6,6 +6,11 @@ import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requi
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
 import { setLayoutFromDraft } from './set-layout.mjs';
+import { authoredSetDefinition, setEditorView } from './set-editor.mjs';
+import { serverText } from '../../shared/locale.mjs';
+import { createSetAssets } from './set-assets.mjs';
+import { hash } from '../designs/document-hash.mjs';
+import { uuid } from '../designs/errors.mjs';
 import { JsonStudioCatalog, MySqlStudioCatalog, studioCatalogMigration } from './repositories.mjs';
 import { CATALOG_KINDS, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
 
@@ -29,7 +34,7 @@ const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
 const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
 
 function publicView(item, revision = item.publishedRevision, content = item.published) {
-  const { rights: _rights, priceVnd: _priceVnd, cover, audioSample, definition, ...safe } = content;
+  const { rights: _rights, priceVnd: _priceVnd, editorMutation: _mutation, cover, audioSample, definition, ...safe } = content;
   const { id, kind } = item;
   const art = kind === 'sticker' && definition?.type === 'image' ? {
     type: 'image', animated: definition.motion !== 'none',
@@ -60,6 +65,7 @@ export function createStudioCatalog({
   if (!['json', 'mysql'].includes(mode) || (mode === 'mysql' && !mysqlClient))
     throw new TypeError('Invalid Studio catalog storage');
   const media = createStudioCatalogMedia(mediaRoot);
+  const setAssets = createSetAssets(mediaRoot);
   const defaults = studioCatalogDefaults();
   const baseline = new Map(defaults.map(item => [catalogKey(item.kind, item.id), item]));
   const repository = mode === 'mysql' ? new MySqlStudioCatalog(mysqlClient) : new JsonStudioCatalog(filepath);
@@ -119,6 +125,47 @@ export function createStudioCatalog({
 
   return {
     ready,
+    setAssets,
+    async openSetEditor(actor, id, locale, allowNew) {
+      requireAdminPermission(actor, 'content');
+      if (!(await ready()).available) throw missingMigration();
+      let item = await get('set', id);
+      if (!item) {
+        if (!allowNew) throw notFound();
+        uuid(id, 'setId');
+        const name = Object.fromEntries(['vi', 'en'].map(lang => [lang, serverText(lang, 'admin.studioCatalog.untitled')]));
+        item = { id, revision: 0, draft: { name, mode: 'greeting' } };
+      }
+      return { design: setEditorView(item, locale), hasDefinition: Boolean(item.draft.definition) };
+    },
+    async saveSetDesign(actor, id, input, locale = 'vi') {
+      requireAdminPermission(actor, 'content');
+      const revision = requireCatalogRevision(input.expectedRevision);
+      const mutationId = uuid(input.mutationId);
+      const definition = authoredSetDefinition(input.document);
+      const documentHash = hash(input.document);
+      const current = await get('set', id);
+      if (!current && revision !== 0) throw notFound();
+      if (!current) uuid(id, 'setId');
+      if (current?.revision === revision + 1 && current.draft.editorMutation === mutationId &&
+          current.draft.name[locale] === input.title && hash(current.draft.definition) === hash(definition))
+        return { savedRevision: current.revision, mutationId, documentHash };
+      for (const ref of definition.assets) {
+        const { meta } = await setAssets.read(ref.assetId);
+        if (meta.mediaKind !== ref.kind) throw catalogError(422, 'STUDIO_CATALOG_INVALID_CONTENT');
+      }
+      const item = await mutate(actor, 'set', id, revision, async (row, tx) => {
+        const previous = row?.draft.definition?.document;
+        await this.requireSelectableStickers(previous, definition.document, tx.connection);
+        await this.requireSelectableResources(previous, definition.document, tx.connection);
+        const name = row ? { ...row.draft.name, [locale]: input.title } : { vi: input.title, en: input.title };
+        const draft = draftContent('set', { name, mode: definition.document.mode }, row?.draft, { definition });
+        return { patch: { draft: { ...draft, editorMutation: mutationId }, visible: row?.visible ?? false,
+          published: row?.published ?? null, publishedRevision: row?.publishedRevision ?? null },
+          action: row ? 'updated' : 'created', reason: null };
+      });
+      return { savedRevision: item.revision, mutationId, documentHash };
+    },
     async seed() {
       if (!(await ready()).available) throw missingMigration();
       return repository.transact(tx => tx.seed(defaults));

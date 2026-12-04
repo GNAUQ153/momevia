@@ -608,6 +608,14 @@ async function render({ transition = false, resetScroll = false } = {}) {
       };
       if (state.user?.role !== "admin") {
         showPage(errorPage(message("admin.access")));
+      } else if (id === 'studio-catalog' && segments.length === 5 && segments[2] === 'set' && ['edit', 'new'].includes(segments[4])) {
+        const { mountDesigner } = await import('../pages/designer.js');
+        if (generation !== renderGeneration) return;
+        commitPage();
+        document.body.classList.add('is-designing');
+        routeController = mountDesigner(main, { catalogSetId: segments[3], newCatalogSet: segments[4] === 'new',
+          user: state.user, api, navigate, toast, mountEditorHeader });
+        await routeController.ready;
       } else if (segments.length > 2 || (id && !enabled && !['support', 'payments', 'journey'].includes(id))) {
         renderAdmin(errorPage(message('system.error.notFound')));
       } else if (id === 'journey') {
@@ -639,7 +647,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         }));
       } else if (enabled) {
         renderAdmin('');
-        const controller = await enabled.mount(adminContent, { api, user: state.user, isCurrent: () => generation === renderGeneration });
+        const controller = await enabled.mount(adminContent, { api, navigate, user: state.user, isCurrent: () => generation === renderGeneration });
         if (generation !== renderGeneration) controller?.dispose?.();
         else {
           routeController = controller;

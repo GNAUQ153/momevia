@@ -2372,6 +2372,23 @@ body.is-designing:has(.cs-workspace) {
   cursor: text;
 }
 
+.cs-set-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.cs-set-fields .editor-title {
+  flex: 1 1 9rem;
+}
+
+.cs-set-fields select {
+  max-width: 100%;
+  color: var(--cs-ink);
+  font: inherit;
+}
+
 .cs-topbar__doc .editor-title:hover,
 .cs-topbar__doc .editor-title:focus {
   border-color: var(--cs-line-strong);

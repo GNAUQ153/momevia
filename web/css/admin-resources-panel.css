@@ -2,6 +2,10 @@
   --resource-sample: 4.5rem;
   --resource-price: 10rem;
   --resource-status: 11rem;
+}
+
+.admin-studio-resources,
+.catalog-upload-dialog {
   --resource-paper: var(--color-page, #faf7fc);
   --resource-line: var(--ui-panel-border, #dfd3ee);
 }
@@ -465,6 +469,19 @@
   border-radius: 0.85rem;
   background: #fff;
   overflow-wrap: anywhere;
+}
+
+.catalog-upload-dialog {
+  box-sizing: border-box;
+  width: min(48rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+}
+
+.catalog-upload-dialog::backdrop {
+  background: rgb(20 29 26 / 45%);
 }
 
 .admin-resource-detail form fieldset,

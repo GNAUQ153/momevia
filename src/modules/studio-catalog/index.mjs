@@ -1,6 +1,12 @@
 import { parseJson, sendJson } from '../../shared/http.mjs';
 import { sendBuiltinThumbnail } from '../../shared/asset-response.mjs';
 import { requireAdminPermission } from '../admin-audit/index.mjs';
+import { streamPrivateAsset } from '../../shared/asset-response.mjs';
+import { requestLocale } from '../../shared/locale.mjs';
+import { imageBody } from '../designs/assets.service.mjs';
+import { audioBody } from '../designs/audio.service.mjs';
+import { musicBody } from '../designs/music.service.mjs';
+import { catalogError } from './validation.mjs';
 
 export { createStudioCatalog } from './service.mjs';
 
@@ -24,6 +30,31 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     const input = await parseJson(req, 4_000);
     const source = await designs.get(actor, input.draftId);
     sendJson(res, 200, { item: await catalog.importSet(actor, params.id, input.expectedRevision, source.document) });
+  });
+  const editor = prefix + '/set/:id/editor';
+  router.on('GET', editor, async ({ req, res, params, url }) =>
+    sendJson(res, 200, await catalog.openSetEditor(await resolveUser(req), params.id, requestLocale(req), url.searchParams.get('new') === '1')));
+  router.on('POST', editor + '/save', async ({ req, res, params }) => {
+    const actor = requireAdminPermission(await resolveUser(req), 'content');
+    sendJson(res, 200, await catalog.saveSetDesign(actor, params.id, await parseJson(req, 600000), requestLocale(req)));
+  });
+  for (const [endpoint, kind, body] of [['assets', 'image', imageBody], ['audio', 'audio', audioBody], ['music', 'music', musicBody]]) {
+    router.on('POST', editor + '/' + endpoint, async ({ req, res, params }) => {
+      const { storage } = await catalog.detail(await resolveUser(req), 'set', params.id);
+      if (!storage.available) throw catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
+      if (kind !== 'image') designs.requireSoundCreate();
+      sendJson(res, 201, { asset: await catalog.setAssets.upload(kind, await body(req)) });
+    });
+  }
+  router.on('GET', editor + '/assets/:assetId', async ({ req, res, params }) => {
+    await catalog.detail(await resolveUser(req), 'set', params.id);
+    streamPrivateAsset(res, { ...await catalog.setAssets.read(params.assetId), range: req.headers.range });
+  });
+  router.on('GET', '/studio-catalog/set-assets/:id/:revision/:assetId', async ({ req, res, params }) => {
+    const version = await catalog.getPublishedVersion('set', params.id, Number(params.revision));
+    if (!version?.definition?.assets?.some(ref => ref.assetId === params.assetId))
+      throw catalogError(404, 'STUDIO_CATALOG_MEDIA_NOT_FOUND');
+    streamPrivateAsset(res, { ...await catalog.setAssets.read(params.assetId), range: req.headers.range });
   });
   router.on('POST', prefix + '/set/:id/duplicate', async ({ req, res, params }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'content');

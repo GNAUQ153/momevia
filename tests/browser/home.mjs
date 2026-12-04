@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { selectLocaleFromOtherTab } from './site-locale.mjs';
+import { clickExposed } from './card-studio.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { CARD_TEMPLATE_IDS } from '../../web/js/shared/card-studio/index.js';
@@ -148,11 +149,11 @@ export async function runHomeBrowser(base) {
           await viewer.locator('.cs-viewer__back').click();
           await viewer.waitFor({ state: 'hidden' });
           assert.equal(await cardItem.evaluate(node => node === node.ownerDocument.activeElement), true);
-          await envelope.locator('[data-item="photo"]').click();
+          await clickExposed(envelope.locator('[data-item="photo"]'), page);
           await viewer.locator('img').evaluate(image => image.decode());
           await page.keyboard.press('Escape');
           await viewer.waitFor({ state: 'hidden' });
-          await envelope.locator('[data-item="sticker"]').click();
+          await clickExposed(envelope.locator('[data-item="sticker"]'), page);
           await viewer.locator('.cs-viewer__back').click();
           await viewer.waitFor({ state: 'hidden' });
           const flap = envelope.locator('.cs-env__close-flap');

@@ -27,7 +27,7 @@ async function exposedPoint(item) {
   return point;
 }
 
-async function clickExposed(item, page, { touch = false } = {}) {
+export async function clickExposed(item, page, { touch = false } = {}) {
   const point = await exposedPoint(item);
   if (touch) await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);

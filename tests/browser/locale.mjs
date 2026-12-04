@@ -77,7 +77,7 @@ export async function runLocaleBrowser(base) {
         gap: style('.nav-links').columnGap,
         nav: style('.nav-links a').fontSize,
         active: style('.nav-links a[aria-current="page"]').fontWeight,
-        other: style('.nav-links a:not([aria-current])').fontWeight,
+        other: style('.nav-links > a:not([aria-current])').fontWeight,
         button: style('.login-trigger').fontSize,
         locale: style('[data-locale-select]').fontSize,
       };

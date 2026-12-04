@@ -77,12 +77,9 @@ test('Đổi bước đặt lại quà, chọn lại cùng bước không đặt
   assert.equal(f.scene.dataset.stage, 'open');
 });
 
-test('Demo chỉ có một nút native, nội dung song ngữ và liên kết ARIA hợp lệ', () => {
+test('Homepage omits the gift demo and retains its locale data', () => {
   const html = createHomeViews({ state: { templates: [] }, buttonLink: (url, label) => `<a href="${url}">${label}</a>`, templateCard: () => '' }).home();
-  assert.equal((html.match(/data-mkt-gift-toggle\b/g) || []).length, 1);
-  assert.match(html, /type="button"[^>]*data-mkt-gift-toggle aria-expanded="false" aria-controls="mkt-journey-gift-message"/);
-  assert.match(html, /id="mkt-journey-gift-message"[^>]*data-mkt-gift-message hidden/);
-  assert.match(html, /data-mkt-journey-scene data-stage="create" data-gift-open="false" aria-hidden="true"/);
+  assert.doesNotMatch(html, /data-mkt-gift-toggle|data-mkt-journey-scene/);
   for (const lang of ['vi', 'en']) {
     const locale = JSON.parse(read(`web/assets/locales/${lang}.json`));
     for (const key of ['open', 'close', 'message']) assert(locale[`home.journey.gift.${key}`]);

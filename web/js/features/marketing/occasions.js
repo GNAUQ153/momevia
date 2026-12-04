@@ -2,30 +2,40 @@ import { attr, t, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 
 const occasions = [
-  { id: 'birthday', filter: 'birthday', template: 'y2k-starlight' },
-  { id: 'graduation', filter: 'graduation', template: 'editorial-noir' },
-  { id: 'christmas', filter: 'christmas', template: 'christmas-classic' },
-  { id: 'meetup', filter: 'meetup', template: 'cherry-post' },
-  { id: 'anniversary', filter: 'wedding,vintage', template: 'ivory-romance' },
-  { id: 'other', filter: '', template: 'cherry-post' },
+  { id: 'birthday', filter: 'birthday', motifs: ['gift', 'heart', 'star', 'sparkles'] },
+  { id: 'graduation', filter: 'graduation', motifs: ['star', 'calendar', 'layers', 'gift'] },
+  { id: 'christmas', filter: 'christmas', motifs: ['gift', 'star', 'sparkles', 'calendar'] },
+  { id: 'meetup', filter: 'meetup', motifs: ['heart', 'calendar', 'send', 'sparkles'] },
+  { id: 'anniversary', filter: 'wedding,vintage', motifs: ['heart', 'gift', 'calendar', 'star'] },
+  { id: 'other', filter: '', motifs: ['sparkles', 'image', 'mail', 'heart'] },
 ];
 
+function renderCardFace(motif, index) {
+  return `<span class="landing-occasion-card landing-occasion-card--${index + 1}">
+    <span class="landing-occasion-card__frame">
+      <span class="landing-occasion-card__motif">${icon(motif, 22)}</span>
+      <span class="landing-occasion-card__rules"><i></i><i></i></span>
+      <span class="landing-occasion-card__seal">${icon('sparkles', 10)}</span>
+    </span>
+  </span>`;
+}
+
 export function renderOccasions() {
-  return `<section class="landing-section landing-occasions" aria-labelledby="home-occasions" data-occasions data-mkt-reveal>
+  return `<section class="landing-section landing-occasions" aria-labelledby="home-occasions" data-occasions>
     <div class="container wrap">
       <div class="landing-heading landing-occasions__heading">
         <h2 id="home-occasions">${text('home.landing.occasions')}</h2>
         <p>${text('home.landing.occasionsLead')}</p>
       </div>
-      <ul class="landing-occasions__list" role="list">${occasions.map(({ id, filter, template }, index) => `<li>
+      <ul class="landing-occasions__list" role="list">${occasions.map(({ id, filter, motifs }, index) => `<li class="landing-occasions__item landing-occasions__item--${id}" data-mkt-reveal>
         <a class="landing-occasion" href="/explore${filter ? `?style=${filter}` : ''}" data-link>${text(`home.landing.occasion.${id}`)}</a>
         <button type="button" class="landing-occasion__preview" aria-pressed="${index === 0}"
           ${attr('aria-label', 'home.landing.occasionPreview', { occasion: t(`home.landing.occasion.${id}`) })}>
           ${icon('eye', 19)}
         </button>
         <span class="landing-occasion__art" aria-hidden="true">
-          <img src="/assets/card-studio/occasion-art/${template}-closed.webp" alt="" width="550" height="390" loading="lazy" decoding="async" />
-          <img src="/assets/card-studio/occasion-art/${id === 'other' ? 'ivory-romance' : template}-open.webp" alt="" width="550" height="510" loading="lazy" decoding="async" />
+          <span class="landing-occasion__side">${motifs.map(renderCardFace).join('')}</span>
+          <span class="landing-occasion__side">${[...motifs].reverse().map(renderCardFace).join('')}</span>
         </span>
       </li>`).join('')}</ul>
     </div>
@@ -40,6 +50,7 @@ export function mountOccasions(root, signal) {
     if (!preview) return;
     section.querySelector('.landing-occasion__preview[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     preview.setAttribute('aria-pressed', 'true');
-    preview.parentElement.querySelector('.landing-occasion__art').scrollIntoView({ block: 'center' });
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    preview.parentElement.querySelector('.landing-occasion__art').scrollIntoView({ behavior, block: 'nearest' });
   }, { signal });
 }

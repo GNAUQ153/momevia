@@ -45,7 +45,8 @@ test('Modal cô lập mọi vùng được cung cấp và khôi phục trạng t
 
 test('App shell tích hợp cô lập công cụ nổi, giữ live region và bỏ qua router cho skip link', () => {
   const js = read('web/js/app/main.js');
-  assert.match(js, /createModalIsolation\(\(\) => \[main, header, footer,\s*document.querySelector\('\.site-tools'\), document.querySelector\('\[data-floating-cta\]'\)\]\)/);
+  assert.doesNotMatch(js, /mountFloatingCta/);
+  assert.match(js, /createModalIsolation\(\(\) => \[main, header, footer,\s*document.querySelector\('\.site-tools'\)\]\)/);
   assert.match(js, /modalIsolation\.activate\(\);\s*focusDialog/);
   assert.match(js, /modalIsolation\.restore\(\);/);
   assert.match(js, /closest\('a\.skip-link\[href="#main"\]'\) && skipToMain\(event, main\)/);

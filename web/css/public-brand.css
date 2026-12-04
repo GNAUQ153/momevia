@@ -1,0 +1,121 @@
+/* Giao diện các trang công khai dùng chung sắc hồng tím của dấu MOMEVIA. */
+html[data-festival] body:not(.is-designing) :is(.about-hero, .design-sets-page, .legal-hero) {
+  background:
+    radial-gradient(ellipse at 84% 12%, #eedcf7, transparent 61%),
+    linear-gradient(165deg, #faf0fa, #fffbf6 580px);
+}
+
+html[data-festival] body:not(.is-designing) :is(.about-hero h1, .design-sets-page h1, .legal-hero h1) {
+  color: #342541;
+}
+
+html[data-festival] body:not(.is-designing) :is(.about-hero h1 em, .design-sets-page__kicker) {
+  color: #793a68;
+}
+
+.about-hero__inner {
+  display: grid;
+  max-width: 1120px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 5vw, 64px);
+}
+
+.is-about {
+  --app-accent: #633878;
+  --app-accent-hover: #4e2b66;
+  --app-accent-soft: #f3e7f8;
+  --color-primary: #633878;
+  --color-primary-hover: #4e2b66;
+  --color-focus: #633878;
+  --color-gradient-action: linear-gradient(135deg, #754282, #4e2b66);
+}
+
+html[data-festival] .is-about .about-hero::before {
+  opacity: .035;
+}
+
+html body.is-about :is(.about-hero, .about-cta) .btn--dark {
+  border-color: #673b79;
+  background: var(--color-gradient-action);
+  color: #ffffff;
+  box-shadow: 0 10px 22px -13px #45265f93;
+}
+
+html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
+  border-color: #4e2b66;
+  background: linear-gradient(135deg, #62356f, #412253);
+}
+
+.about-hero__art {
+  width: min(100%, 445px);
+  height: clamp(240px, 38vw, 430px);
+  justify-self: center;
+  filter: drop-shadow(0 18px 25px #45205424);
+}
+
+.about-hero__art .cs-experience {
+  --env-width: min(86cqw, 83cqh, 388px);
+}
+
+.design-sets-page__header {
+  padding-bottom: clamp(14px, 2vw, 23px);
+  border-bottom: 1px solid #e6d4e9;
+}
+
+html[data-festival] body:not(.is-designing) .design-set {
+  border-color: #e8d8e9;
+}
+
+.card-type-option[data-mode="invitation"] {
+  --card-ink: #563674;
+  --card-edge: #d9c5e6;
+  --card-paper: #f6edfc;
+}
+
+.card-type-option[data-mode="greeting"] {
+  --card-ink: #873c69;
+  --card-edge: #e7c9dd;
+  --card-paper: #fff0f6;
+}
+
+.auth-showcase__art {
+  border-color: #eed4ef;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .about-hero__art {
+    animation: public-art-enter 460ms cubic-bezier(.2, .72, .28, 1) both;
+  }
+
+  :is(.design-sets-page, .card-type-page) .design-set__art .cs-experience__scene {
+    transition: translate 320ms cubic-bezier(.2, .72, .28, 1);
+  }
+
+  :is(.design-set, .card-type-option):is(:hover, :focus-within) .design-set__art .cs-experience__scene {
+    translate: 0 -5px;
+  }
+}
+
+@keyframes public-art-enter {
+  from {
+    opacity: .65;
+    translate: 0 12px;
+  }
+
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .about-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .about-hero__art {
+    width: min(100%, 360px);
+    height: clamp(200px, 57vw, 300px);
+  }
+}

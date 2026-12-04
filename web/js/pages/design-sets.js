@@ -123,6 +123,14 @@ export function mountDesignSetFilters(root, signal) {
   const pagination = root.querySelector('[data-design-pagination]');
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',').filter(theme => THEMES.includes(theme));
+  const cardType = params.get('cardType');
+  if (MODES.includes(cardType)) {
+    for (const action of root.querySelectorAll('.design-set__use')) {
+      const url = new URL(action.href);
+      url.searchParams.set('type', cardType);
+      action.href = url.pathname + url.search;
+    }
+  }
   for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
   let page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
 
@@ -306,11 +314,11 @@ export function mountDesignCarousel(root, signal) {
 }
 
 /** Hero trang chủ: phong thư thật của Studio (bộ mặc định), bấm để mở với âm thanh và hiệu ứng. */
-export async function mountHeroCard(host, signal) {
+export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
   if (!host) return;
   const { renderSetExperience } = await import('../features/card-studio/preview.js');
   if (signal?.aborted) return;
-  const experience = renderSetExperience(host, 'cherry-post', { signal });
+  const experience = renderSetExperience(host, templateId, { signal });
   // Chỉ bỏ nền của bản demo Hero để phong thư đứng trên nền chung của trang.
   experience.element.style.background = 'none';
   return experience;
@@ -322,5 +330,8 @@ export async function mountDesignSets(root, signal) {
   if (!slots.length) return;
   const { renderSetPreview } = await import('../features/card-studio/preview.js');
   if (signal?.aborted) return;
-  for (const slot of slots) renderSetPreview(slot, slot.dataset.designSetArt, signal);
+  for (const slot of slots) {
+    const experience = renderSetPreview(slot, slot.dataset.designSetArt, signal);
+    if (slot.hasAttribute('data-clear-background')) experience.element.style.background = 'none';
+  }
 }

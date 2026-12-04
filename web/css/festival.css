@@ -6,7 +6,7 @@ html[data-festival] {
   --festival-snow: #fff8ed;
   --festival-night: #101d2d;
 }
-html[data-festival="christmas"] body:not(.is-designing, .is-home) {
+html[data-festival="christmas"] body:not(.is-designing, .is-home, .is-about) {
   --color-primary: var(--festival-evergreen);
   --color-primary-hover: #0a3028;
   --color-focus: var(--festival-red);
@@ -158,7 +158,7 @@ html[data-festival="christmas"] body:not(.is-designing, .is-home) .festival-ligh
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(var(--drift), 105vh, 0) rotate(160deg);
+    transform: translate3d(var(--drift), var(--festival-distance, 105vh), 0) rotate(160deg);
   }
 }
 @keyframes festival-firework {

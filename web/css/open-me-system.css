@@ -9,12 +9,10 @@
 }
 
 .site-header {
-  background: var(--cream);
   border-bottom-color: var(--brand-outline);
 }
 
 .site-footer {
-  background: var(--cream);
   color: var(--ink);
 }
 

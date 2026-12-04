@@ -112,10 +112,10 @@ test('desktop and compact menu omit How it works, including on the home anchor',
     const layout = createLayout({ state: { user: null }, header, footer });
     layout.refreshNav();
     assert.doesNotMatch(header.innerHTML, /href="\/#how-it-works"|Cách hoạt động/);
-    // Desktop: "Khám phá mẫu" mở menu danh mục; di động: link thường kèm các danh mục con.
-    assert.equal((header.innerHTML.match(/href="\/explore" data-link class="nav-explore__trigger /g) || []).length, 1);
-    assert.equal((header.innerHTML.match(/href="\/explore" data-link class=""/g) || []).length, 1);
-    for (const href of ['/explore?style=wedding,birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k'])
+    for (const id of ['nav-explore-menu', 'mobile-explore-menu'])
+      assert.match(header.innerHTML, new RegExp(`aria-expanded="false" aria-controls="${id}"`));
+    for (const href of ['/explore', '/explore?style=wedding,birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k',
+      ...['wedding', 'birthday', 'graduation', 'meetup', 'christmas'].map(theme => `/explore?style=${theme}`)])
       assert.equal(header.innerHTML.split(`href="${href}"`).length - 1, 2, href);
     // Không còn danh mục theo loại thiệp: loại thiệp được chọn khi tạo thiết kế.
     assert.doesNotMatch(header.innerHTML, /href="\/explore\?type=/);

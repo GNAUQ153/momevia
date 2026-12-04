@@ -382,6 +382,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Bản trưng bày giữ hai nút RSVP mới ở cỡ nhỏ, cùng khổ với phong thư mẫu. */
+.landing-purpose__art .landing-purpose__details .rsvp-panel .field {
+  display: none;
+}
+
+.landing-purpose__art .landing-purpose__details .rsvp-panel form > .rsvp-panel__choices {
+  display: grid;
+  gap: 4px;
+}
+
+.landing-purpose__art .landing-purpose__details .rsvp-panel__choices .btn {
+  min-height: 25px;
+  padding: 3px 4px;
+  font-size: clamp(.56rem, .78vw, .7rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
 .cs-detail__rsvp .rsvp-panel,
 .cs-detail__reply .rsvp-panel {
   margin: 0;

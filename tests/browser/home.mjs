@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { selectLocaleFromOtherTab } from './site-locale.mjs';
+import { clickExposed } from './card-studio.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { CARD_TEMPLATE_IDS } from '../../web/js/shared/card-studio/index.js';
@@ -21,23 +22,32 @@ export async function runHomeBrowser(base) {
         for (const [width, height] of screens) {
           await page.setViewportSize({ width, height });
           await page.goto(base);
-          const hero = page.locator('main > .mkt-hero');
+          const hero = page.locator('main > .landing-hero');
           await hero.getByRole('heading', { level: 1 }).waitFor();
           const primary = hero.locator('[data-home-create]');
-          const browse = hero.locator('.mkt-actions a[href="/explore"]');
+          const demo = hero.locator('[data-open-home-demo]');
           assert.equal(await page.locator('html').getAttribute('lang'), language);
           assert.equal(await page.locator('main > .mkt-journey').count(), 1);
           assert.equal(await page.locator('.mkt-journey [data-mkt-step]').count(), 5);
           // Hero dùng đúng bộ render phong thư của Studio.
-          await hero.locator('[data-hero-card] .cs-env').waitFor({ state: 'attached' });
-          const [headingBox, primaryBox, browseBox] = await Promise.all([
-            hero.getByRole('heading', { level: 1 }).boundingBox(), primary.boundingBox(), browse.boundingBox(),
+          await hero.locator('[data-hero-card] .cs-env').waitFor({ state: 'attached' }).catch(error => {
+            throw new Error(`Missing hero renderer in ${language} at ${width}px. ${errors.join(' | ')}`, { cause: error });
+          });
+          const [headingBox, primaryBox, demoBox] = await Promise.all([
+            hero.getByRole('heading', { level: 1 }).boundingBox(), primary.boundingBox(), demo.boundingBox(),
           ]);
           assert(headingBox.y + headingBox.height <= primaryBox.y, `${width}: headline precedes actions`);
-          assert(primaryBox.height >= 44 && browseBox.height >= 44 && browseBox.y + browseBox.height <= height, `${width}: both actions fit the first screen`);
+          assert(primaryBox.height >= 44 && demoBox.height >= 44 && demoBox.y + demoBox.height <= height, `${width}: both actions fit the first screen`);
           const card = await hero.locator('[data-hero-card]').boundingBox();
           assert(card.width > 100 && card.height > 100, `${width}: hero envelope has room`);
-          if (width >= 768) assert(headingBox.x + headingBox.width <= card.x + 1, `${width}: envelope and heading have distinct columns`);
+          assert(primaryBox.y + primaryBox.height <= card.y, `${width}: envelope sits below the actions`);
+          assert(Math.abs((headingBox.x + headingBox.width / 2) - (card.x + card.width / 2)) <= 2,
+            `${width}: envelope and headline share a center line`);
+          const background = await hero.locator('.cs-experience').evaluate(node => {
+            const style = globalThis.getComputedStyle(node);
+            return [style.backgroundImage, style.backgroundColor];
+          });
+          assert.deepEqual(background, ['none', 'rgba(0, 0, 0, 0)']);
           // Mục nổi bật: đủ bộ thiết kế, mỗi bộ mở Studio với đúng bộ đó.
           const sets = page.locator('#home-featured-gifts .design-set');
           assert.equal(await sets.count(), SET_COUNT);
@@ -52,7 +62,12 @@ export async function runHomeBrowser(base) {
             await toggle.click();
             await compactMenu.waitFor({ state: 'visible' });
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+            const exploreToggle = compactMenu.locator('.nav-explore__trigger');
+            await exploreToggle.click();
             assert.equal(await compactMenu.locator('a[href="/explore"]').isVisible(), true);
+            assert.equal(await compactMenu.locator('.nav-explore__occasions a').count(), 5);
+            await exploreToggle.press('Escape');
+            assert.equal(await exploreToggle.getAttribute('aria-expanded'), 'false');
             assert.equal(await compactMenu.locator('a[href="/creator"], a[href="/pricing"], a[href="/favorites"]').count(), 0);
             await toggle.press('Escape');
             await compactMenu.waitFor({ state: 'hidden' });
@@ -66,18 +81,28 @@ export async function runHomeBrowser(base) {
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, otherLanguage);
             await selector.selectOption(language);
             await page.waitForFunction(value => globalThis.document.documentElement.lang === value, language);
-            assert.deepEqual(await page.locator('#site-header .nav-links > a, #site-header .nav-explore__trigger').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/explore', '/about']);
-            // Rê chuột vào "Khám phá mẫu" mở danh mục; rời chuột khỏi menu thì đóng.
+            assert.deepEqual(await page.locator('#site-header .nav-links > a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/about']);
+            const trigger = page.locator('.nav-links .nav-explore__trigger');
             const exploreMenu = page.locator('#nav-explore-menu');
-            await page.locator('.nav-explore__trigger').hover();
+            await trigger.hover();
+            assert.equal(await exploreMenu.isVisible(), false);
+            await trigger.click();
             await exploreMenu.waitFor();
-            assert.deepEqual(await exploreMenu.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-              ['/explore', '/explore?style=wedding,birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k']);
+            assert.deepEqual(await exploreMenu.locator('.nav-explore__occasions a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+              ['wedding', 'birthday', 'graduation', 'meetup', 'christmas'].map(theme => `/explore?style=${theme}`));
+            const [categories, sample] = await Promise.all([
+              exploreMenu.locator('.nav-explore__categories').boundingBox(), exploreMenu.locator('figure').boundingBox(),
+            ]);
+            assert(categories.x + categories.width < sample.x, 'The sample sits beside the occasion list');
             await exploreMenu.locator('a').nth(1).hover();
-            assert.equal(await exploreMenu.isVisible(), true, 'Di chuột xuống menu không làm menu đóng');
             await page.mouse.move(10, 600);
+            assert.equal(await exploreMenu.isVisible(), true);
+            await page.keyboard.press('Tab');
+            assert.equal(await exploreMenu.locator('a').first().evaluate(node => node === node.ownerDocument.activeElement), true);
+            await page.keyboard.press('Escape');
             await exploreMenu.waitFor({ state: 'hidden' });
-            assert.equal(await page.locator('.nav-explore__trigger').getAttribute('aria-expanded'), 'false');
+            assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+            assert.equal(await trigger.evaluate(node => node === node.ownerDocument.activeElement), true);
           }
           if (width !== 390 && width !== 1440) continue;
           // Nút Hero mở popup chọn loại dùng chung với mọi nút tạo thiệp; mỗi loại dẫn tới trang trống.
@@ -104,6 +129,40 @@ export async function runHomeBrowser(base) {
           await page.keyboard.press('Escape');
           await choices.waitFor({ state: 'hidden' });
           await showcase.locator('[data-mkt-step="create"]').click();
+          assert.equal(await hero.locator('.cs-experience__hint').isVisible(), false);
+          const envelope = hero.locator('.cs-env');
+          const scene = hero.locator('[data-hero-card]');
+          const closedHeight = (await scene.boundingBox()).height;
+          const headlineRows = await hero.locator('h1 > span').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().toJSON()));
+          assert(headlineRows[1].top >= headlineRows[0].bottom + 4, 'Vietnamese accents have room between headline rows');
+          await demo.click();
+          await hero.locator('.cs-env.is-open .cs-env__items.is-risen').waitFor();
+          assert((await scene.boundingBox()).height > closedHeight + 65, 'The stage expands only for the open envelope');
+          const flapPaper = await envelope.locator('.cs-env__flap-in > svg > path').first().boundingBox();
+          const intro = await hero.locator('.landing-hero__intro').boundingBox();
+          assert(flapPaper.y >= intro.y + intro.height, 'The flap clears the intro in the open state');
+          assert.equal(await hero.locator('.cs-flower-bloom, .cs-ambient__particle, .cs-experience canvas').count(), 0);
+          const cardItem = envelope.locator('[data-item="card"]');
+          await cardItem.click();
+          const viewer = hero.locator('dialog.cs-viewer[open]');
+          await viewer.locator('.cs-viewer__card').waitFor();
+          await viewer.locator('.cs-viewer__back').click();
+          await viewer.waitFor({ state: 'hidden' });
+          assert.equal(await cardItem.evaluate(node => node === node.ownerDocument.activeElement), true);
+          await clickExposed(envelope.locator('[data-item="photo"]'), page);
+          await viewer.locator('img').evaluate(image => image.decode());
+          await page.keyboard.press('Escape');
+          await viewer.waitFor({ state: 'hidden' });
+          await clickExposed(envelope.locator('[data-item="sticker"]'), page);
+          await viewer.locator('.cs-viewer__back').click();
+          await viewer.waitFor({ state: 'hidden' });
+          const flap = envelope.locator('.cs-env__close-flap');
+          await flap.click();
+          await flap.waitFor({ state: 'hidden' });
+          assert.equal(await envelope.locator('.cs-env__items.is-risen').count(), 0);
+          assert(Math.abs((await scene.boundingBox()).height - closedHeight) < 2, 'Closing restores the compact stage');
+          await demo.click();
+          await flap.waitFor();
           const question = page.locator('#home-faq details summary').first();
           await question.press('Enter');
           assert.equal(await question.evaluate(node => node.parentElement.open), true);
@@ -117,17 +176,17 @@ export async function runHomeBrowser(base) {
         await waitForHowHeading(page);
         await verifyLetterDemo(page, language);
         // Khám phá mở trang bộ thiết kế; quay lại giữ trang chủ.
-        await page.locator('.mkt-hero .mkt-actions a[href="/explore"]').click();
+        await page.locator('.landing-collection__heading a[href="/explore"]').click();
         await page.waitForURL(new URL('/explore', base).href);
         await page.locator('.design-sets-page .design-set').first().waitFor();
         assert.equal(await page.locator('.design-sets-page .design-set').count(), SET_COUNT);
         await page.locator('.design-sets-page .cs-env.is-open').first().waitFor({ state: 'attached' });
         assert.equal(await page.locator('#template-search, .catalog-grid, [data-action="toggle-favorite"]').count(), 0);
         await page.goBack();
-        await page.locator('.mkt-hero h1').waitFor();
+        await page.locator('.landing-hero h1').waitFor();
         // Bỏ qua điều hướng bằng bàn phím, không tạo history/hash phụ.
         await page.goto(base);
-        await page.locator('.mkt-hero h1').waitFor();
+        await page.locator('.landing-hero h1').waitFor();
         const skip = page.locator('#site-header .skip-link');
         await skip.focus();
         await page.keyboard.press('Enter');

@@ -1,10 +1,12 @@
 import { t } from '../../core/i18n.js';
-import { createCardDesign } from '../../shared/card-studio/index.js';
+import { createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
 
-function sampleDocument(templateId, heroDemo) {
-  const design = createCardDesign({ templateId, copy: key => t(key) });
+function sampleDocument(template, heroDemo) {
+  const options = { copy: key => t(key) };
+  const templateId = typeof template === 'string' ? template : template.id;
+  const design = typeof template === 'string' ? createCardDesign({ templateId, ...options }) : createCatalogCard(template, options);
   if (heroDemo) {
     design.openEffect = { kind: 'none', intensity: 1, sound: false };
     design.items.sticker = { kind: 'sticker', stickerId: 'daisy' };

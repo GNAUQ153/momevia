@@ -11,9 +11,10 @@ import { provisionTestAccount } from './test-account.service.mjs';
 import { MySqlSessionStore, MySqlRoleService } from './mysql.repositories.mjs';
 import { RecoveryService, recoveryMailer } from './recovery.service.mjs';
 import { PasswordScreening } from './password-screening.mjs';
+import { createAdminAudit } from '../admin-audit/index.mjs';
 
 export async function createApp(config = environment(), {
-  sendRecoveryMail = recoveryMailer(config), recoveryNow, mysqlClient,
+  sendRecoveryMail = recoveryMailer(config), recoveryNow, mysqlClient, adminAudit,
   fetchPasswordRange = config.passwordBreachLookup ? globalThis.fetch : null,
 } = {}) {
   const { users: repo, sessions: sessionsRepo, client, mode } = createRepositories(mysqlClient);
@@ -23,7 +24,9 @@ export async function createApp(config = environment(), {
   const metrics = { recoveryDeliveryFailed: 0, emailVerified: 0, passwordScreeningDegraded: 0 };
   const credentials = new CredentialsService(repo, new PasswordScreening({ fetchRange: fetchPasswordRange, metrics }));
   await provisionTestAccount(credentials, config.testAccount);
-  const roles = mode === 'mysql' ? new MySqlRoleService(repo) : new RoleService(repo);
+  const roles = mode === 'mysql' ? new MySqlRoleService(repo, {
+    audit: adminAudit?.storage().mode === 'mysql' ? adminAudit : createAdminAudit({ mode, mysqlClient: client }),
+  }) : new RoleService(repo);
   const authLimits = new AuthLimits();
   const service = new IdentityService({ users: repo, sessions, config });
   const recovery = new RecoveryService({ users: repo, credentials, secret: config.internalKey, sendMail: sendRecoveryMail, now: recoveryNow, metrics });
@@ -40,5 +43,6 @@ export async function createApp(config = environment(), {
   const cleanup = setInterval(() => { report(); void prune(); }, 60 * 60_000);
   cleanup.unref();
   void prune();
-  return { router, sessions, service, close: async () => { clearInterval(cleanup); report(); authLimits.close(); if (!mysqlClient) await client?.close(); } };
+  return { router, sessions, service, accountAuditEvents: () => roles.auditEvents?.() ?? [],
+    close: async () => { clearInterval(cleanup); report(); authLimits.close(); if (!mysqlClient) await client?.close(); } };
 }

@@ -1,6 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { serverText } from '../../shared/locale.mjs';
+import { accountLocked } from './account-policy.mjs';
 
 const codeInvalid = () => localizedError(422, 'errors.invalidRecoveryCode');
 export const recoveryTtlMs = 15 * 60_000;
@@ -103,7 +104,7 @@ export class RecoveryService {
     }
   }
   sameCredential(current, user, purpose) {
-    return current.email === user.email && current.provider === 'email' &&
+    return !accountLocked(current) && current.email === user.email && current.provider === 'email' &&
       credentialVersion(current) === credentialVersion(user) && !(purpose === 'verify' && current.emailVerifiedAt);
   }
   // Kiểm tra challenge trong mutate đồng bộ (MySQL khóa hàng), kể cả lượt nhập sai.

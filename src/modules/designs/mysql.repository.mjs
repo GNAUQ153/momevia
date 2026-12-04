@@ -167,7 +167,7 @@ export class MySqlDesignsRepository {
           "REVISION_LIMIT",
           "Thiết kế đã đạt giới hạn revision kỹ thuật.",
         );
-      await validateCurrent(design);
+      await validateCurrent(design, tx);
       await ensureAssets(tx, ownerId, input.assetIds || []);
       const [result] = await tx.execute(
         `UPDATE designs SET title=?,document=?,document_hash=?,schema_version=?,revision=revision+1,updated_at=UTC_TIMESTAMP(3)

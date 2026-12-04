@@ -175,7 +175,7 @@ function blockEditor(api, set, block) {
     if (key === 'assetIds') controls.push(photoList(api, set, block));
     if (key === 'assetId') controls.push(singleMedia(api, set, block));
     if (key === 'trackId') controls.push(set.add(choices({ label: t('cardStudio.packet.music'),
-      options: CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)]),
+      options: api.resourceOptions('music', CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)])),
       // Tệp tải lên được ưu tiên; chọn bài có sẵn thì bỏ tệp đó.
       read: design => { const current = design.details?.blocks.find(item => item.id === block.id); return current?.assetId ? null : current?.trackId; },
       write: trackId => {

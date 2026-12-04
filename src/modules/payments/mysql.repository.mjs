@@ -34,6 +34,7 @@ export class MySqlPaymentRepository {
   async creatorStatement(creatorId, limit) { return this.finance.creatorStatement(creatorId, limit); }
   async adminFinance() { return this.finance.adminOverview(); }
   async adminFinanceExceptions(limit) { return this.audit.exceptions(limit); }
+  reviewStorageConfigured() { return !(this.client instanceof MySqlClient) || Boolean(this.client.env.MYSQL_PASSWORD); }
 
   async repurchaseCandidate(userId, templateId) {
     if (!this.quotaEnabled || !this.scopedCheckout) throw localizedError(503, 'errors.payment.storage');

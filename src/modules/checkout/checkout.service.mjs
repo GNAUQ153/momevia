@@ -5,6 +5,8 @@ import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { demoPurchaseAllowed } from './demo-policy.mjs';
 import { summarizePublications } from './publication-usage.mjs';
 import { legacyOrderActive, legacyOrderGroup, summarizeEntitlements } from './entitlement-policy.mjs';
+import { adminJsonOrders, adminOrderQuery } from './admin-orders.mjs';
+import { requireAdminPermission } from '../admin-audit/index.mjs';
 
 export class CheckoutService {
   constructor({ repository, config, catalog, env = process.env }) { Object.assign(this, { repository, config, catalog, env }); }
@@ -79,6 +81,12 @@ export class CheckoutService {
   async adminEntitlementSummary(user) {
     if (user?.role !== 'admin') throw localizedError(403, 'errors.payment.adminReview');
     return this.entitlementSummary();
+  }
+  async adminOrderHistory(user, url) {
+    requireAdminPermission(user, 'finance');
+    const query = adminOrderQuery(url);
+    if (this.repository.adminOrderHistory) return this.repository.adminOrderHistory(query);
+    return adminJsonOrders(this.repository.all(), query);
   }
   async hasLicense(userId, templateId) {
     if (this.repository.hasLicense) return this.repository.hasLicense(userId, templateId);

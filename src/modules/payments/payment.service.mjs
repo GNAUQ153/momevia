@@ -180,13 +180,21 @@ export class PaymentService {
   }
   async pendingReview(admin, limit) {
     this.requireAdmin(admin);
-    return this.repository.pendingReview(this.reviewLimit(limit));
+    const size = this.reviewLimit(limit);
+    this.requireReviewStorage();
+    return this.repository.pendingReview(size);
   }
   async reconciliationHistory(admin, orderId, limit) {
     this.requireAdmin(admin);
     if (typeof orderId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))
       throw localizedError(400, 'errors.payment.invalidOrder');
-    return this.repository.reconciliationHistory(orderId, this.reviewLimit(limit));
+    const size = this.reviewLimit(limit);
+    this.requireReviewStorage();
+    return this.repository.reconciliationHistory(orderId, size);
+  }
+  requireReviewStorage() {
+    if (this.repository.reviewStorageConfigured?.() === false)
+      throw Object.assign(localizedError(503, 'errors.payment.storage'), { code: 'PAYMENT_REVIEW_STORAGE_UNCONFIGURED' });
   }
   requireFinanceStorage() {
     if (this.env.CHECKOUT_STORAGE !== 'mysql')

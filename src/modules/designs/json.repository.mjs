@@ -157,6 +157,11 @@ export class JsonDesignRepository {
     });
   }
   async findBySlug(slug) { const p = Object.values(this.read().publications).find(p => p.result.gift.slug === slug); return p ? clone(p.result.gift) : null; }
+  async giftLifecycleById(giftId) {
+    const gift = Object.values(this.read().publications).find(p => p.result.gift.id === giftId)?.result.gift;
+    return gift ? { expiresAt: gift.expiresAt, revokedAt: gift.revokedAt } : null;
+  }
+  async hasGiftId(giftId) { return Boolean(await this.giftLifecycleById(giftId)); }
   async publishedClockIds(gift, { includeDraft = true } = {}) {
     const state = this.read();
     const publication = Object.values(state.publications).find(p => p.ownerId === gift.userId && p.result.gift.id === gift.id);

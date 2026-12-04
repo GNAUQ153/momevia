@@ -5,6 +5,7 @@ import { localizedError } from '../../shared/http.mjs';
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { activeEntitlementSql, entitlementSourceSql, entitlementStateSql } from './entitlement-policy.mjs';
 import { readPublicationAuthority, grantPublicationCredit } from './publication-credit.mjs';
+import { adminMysqlOrders } from './admin-orders.mjs';
 
 function rowToOrder(row) {
   if (!row) return null;
@@ -23,6 +24,8 @@ export class MySqlCheckoutRepository {
     const [rows] = await this.client.execute('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC, id DESC', [userId]);
     return rows.map(rowToOrder);
   }
+
+  async adminOrderHistory(query) { return adminMysqlOrders(this.client, query); }
 
   async studioReceipts(userId, { page, terms }) {
     const title = "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.templateTitle'))";

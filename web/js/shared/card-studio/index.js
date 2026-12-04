@@ -1,13 +1,17 @@
 import { validateCardDesign } from './model.js';
+import { studioStickerReference } from './managed-stickers.js';
 import { STICKER_IDS } from './stickers.js';
-import { CARD_TEMPLATE_IDS } from './templates.js';
+import { CARD_TEMPLATE_IDS, catalogTemplateRef } from './templates.js';
 
 export * from './model.js';
+export { cardStickerUses, studioStickerMedia, studioStickerRef, studioStickerReference } from './managed-stickers.js';
 export { STICKERS, STICKER_IDS, STICKER_THEMES, stickerById } from './stickers.js';
-export { CARD_TEMPLATES, CARD_TEMPLATE_IDS, applyCardTemplate, cardTemplate, createCardDesign, templateCopyKey } from './templates.js';
+export { CARD_TEMPLATES, CARD_TEMPLATE_IDS, applyCardTemplate, cardTemplate, catalogTemplateRef, createCardDesign, createCatalogCard, templateCopyKey } from './templates.js';
 
-const stickerIds = new Set(STICKER_IDS);
-const templateIds = new Set(CARD_TEMPLATE_IDS);
+const knownStickerIds = new Set(STICKER_IDS);
+const stickerIds = { has: id => knownStickerIds.has(id) || Boolean(studioStickerReference(id)) };
+const compiledTemplateIds = new Set(CARD_TEMPLATE_IDS);
+const templateIds = { has: id => compiledTemplateIds.has(id) || Boolean(catalogTemplateRef(id)) };
 
 /** Kiểm tra cardStudio với thư viện sticker/mẫu hiện hành và danh sách ảnh và âm thanh đã khai báo của document. */
 export function validateCardStudio(value, { assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), path } = {}) {

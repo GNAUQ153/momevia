@@ -1,11 +1,12 @@
-import { message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
+import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardPages, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
+import { resourceChoices } from '../../../shared/card-studio/managed-resources.js';
 import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
@@ -199,6 +200,11 @@ export class CardStudio {
 
   #createApi() {
     const studio = this;
+    const resourceOptions = (kind, options) => resourceChoices(studio.#host.catalogResources, kind, options, currentLocale());
+    const preferredResource = (kind, values, preferred) => {
+      const options = resourceOptions(kind, values.map(value => [value, value]));
+      return options.some(([value]) => value === preferred) ? preferred : options[0]?.[0] ?? null;
+    };
     const update = (mutate, label, options) => studio.#safe(() =>
       studio.#host.commit(next => mutate(next.document.cardStudio, next.document), label, options));
     const find = (design, id) => cardPages(design).flatMap(page => pageCard(design, page.id).elements).find(item => item.id === id);
@@ -308,7 +314,8 @@ export class CardStudio {
         pageUpdate(design => {
           if (design.mode !== 'invitation') return;
           if (design.pages.length >= CARD_LIMITS.pages) throw new Error(t('cardStudio.page.limit', { count: CARD_LIMITS.pages }));
-          const card = createCardDesign({ templateId: design.templateId, copy: t }).card;
+          const card = catalogTemplateRef(design.templateId) ? { ...design.card, elements: [] }
+            : createCardDesign({ templateId: design.templateId, copy: t }).card;
           card.elements = [];
           design.pages.push({ id, title: '', card });
         });
@@ -361,6 +368,7 @@ export class CardStudio {
       detailBlocks: () => studio.#document().cardStudio.details?.blocks ?? [],
       addDetailBlock(type) {
         const block = createDetailBlock(type);
+        if (block.trackId) block.trackId = preferredResource('music', CARD_RECORD_TRACKS, block.trackId);
         update(design => {
           if (design.mode !== 'invitation') return;
           design.details ??= { blocks: [] };
@@ -600,6 +608,10 @@ export class CardStudio {
         }, t('cardStudio.history.photo'));
       },
       design: () => studio.#pageDesign(studio.#document().cardStudio),
+      catalogSets: studio.#host.catalogSets,
+      catalogStickers: studio.#host.catalogStickers,
+      catalogTopics: studio.#host.catalogTopics,
+      resourceOptions,
       pageId: () => studio.#pageId,
       selectPage: id => studio.#selectPage(id),
       setSelfRecipient(enabled) {
@@ -613,7 +625,12 @@ export class CardStudio {
       addPage(kind, templateId) {
         const id = elementId();
         pageUpdate((design, document) => {
-          const card = createCardDesign({ templateId: templateId ?? design.templateId, copy: t }).card;
+          const legacyId = catalogTemplateRef(design.templateId) ? null : design.templateId;
+          const entry = studio.#host.catalogSets?.find(item => item.id === templateId);
+          const card = kind === 'blank' && !legacyId && catalogTemplateRef(design.templateId)
+            ? { ...design.card, elements: [] }
+            : entry ? createCatalogCard(entry, { copy: t }).card
+              : createCardDesign({ templateId: templateId ?? legacyId, copy: t }).card;
           if (kind === 'blank') card.elements = [];
           else for (const { props } of card.elements) {
             if (props.binding !== 'message') continue;
@@ -686,6 +703,12 @@ export class CardStudio {
         t('cardStudio.history.element'), merge ? { merge: `element.${id}.${key}` } : undefined),
       addElement(kind) {
         const model = newElement(kind, studio.#document().cardStudio);
+        if (model.type === 'text') model.props.font = preferredResource('font', CARD_CHOICES.font, model.props.font);
+        if (model.type === 'image') model.props.frame = preferredResource('frame', CARD_CHOICES.frame, model.props.frame);
+        if ((model.type === 'text' && !model.props.font) || (model.type === 'image' && !model.props.frame)) {
+          studio.#host.onError(new Error(t('errors.unavailable')));
+          return;
+        }
         update(design => {
           const list = studio.#page(design).elements;
           if (studio.#customPage()) {

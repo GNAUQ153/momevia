@@ -9,7 +9,7 @@ export function createAdminViews() {
     return `<section class="section role-workspace role-workspace--admin"><div class="container">
       ${roleHeader({
         eyebrowKey: 'role.admin.eyebrow',
-        titleKey: 'admin.moderation.title',
+        titleKey: 'admin.workspace.support',
         introKey: 'role.admin.intro',
         links: [
           { href: '#admin-support', labelKey: 'role.admin.supportLink', iconName: 'message-circle' },

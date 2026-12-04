@@ -34,7 +34,7 @@ import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignCarousel, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTypePage, explorePage, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
@@ -104,15 +104,72 @@ history.replaceState(
 const viewContext = { state, buttonLink, requireLogin };
 const { home, aboutPage } = createHomeViews(viewContext);
 const { refreshNav, mountEditorHeader } = createLayout({ state, header, footer });
+async function mountFeaturedDesignSets(host, location, signal) {
+  if (!host) return;
+  const { placements } = await api.get(`/designs/studio-featured?location=${location}`, { signal }).catch(() => ({ placements: [] }));
+  if (signal.aborted) return;
+  return mountDesignSets(host, signal, {
+    featuredIds: placements.map(row => row.setId),
+    featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
+  });
+}
 let successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,studioTrash,mountStudioSpace,giftViewsLoad;
 function loadGiftViews(){return giftViewsLoad??=Promise.all([import('../pages/gifts.js'),import('../features/studio/studio-space.js')]).then(([gifts,studio])=>{
  ({successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,studioTrash}=gifts.createGiftViews(viewContext));({mountStudioSpace}=studio);
 }).catch(error=>{giftViewsLoad=null;throw error;});}
-let adminPage,adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
+const adminWorkItems = category => async (host, options) => {
+  const { mountAdminSupport } = await import('../pages/admin-support.js');
+  if (!options.isCurrent()) return;
+  if (category === 'support') host.id = 'admin-support';
+  return mountAdminSupport(host, { ...options, category });
+};
+const adminSections = [
+  { href: '/admin/support', labelKey: 'admin.workspace.support', iconName: 'message-circle', mount: adminWorkItems('support') },
+  { href: '/admin/privacy', labelKey: 'admin.workflow.privacy', iconName: 'lock', mount: adminWorkItems('privacy') },
+  { href: '/admin/reports', labelKey: 'admin.workflow.reports', iconName: 'flag', mount: adminWorkItems('reports') },
+  { href: '/admin/accounts', labelKey: 'admin.accounts.title', iconName: 'user', mount: async (host, { api, user, isCurrent }) => {
+    const { adminAccountsPage, mountAdminAccounts } = await import('../pages/admin-accounts.js');
+    if (!isCurrent()) return;
+    host.innerHTML = adminAccountsPage();
+    return mountAdminAccounts(host.querySelector('[data-admin-accounts]'), {
+      api, isCurrent, userId: user.id, async onIdentityChanged() {
+        const { user: latest } = await api.get('/auth/me');
+        if (!isCurrent()) return;
+        setUser(latest);
+        await render();
+      },
+    });
+  } },
+  { href: '/admin/studio-catalog', labelKey: 'admin.studioCatalog.title', iconName: 'layers', mount: async (host, options) => {
+    const { mountAdminStudioCatalog } = await import('../pages/admin-studio-catalog.js');
+    return mountAdminStudioCatalog(host, options);
+  } },
+  { href: '/admin/studio-resources', labelKey: 'admin.studioResources.title', iconName: 'image', mount: async (host, options) => {
+    const { mountAdminStudioResources } = await import('../pages/admin-studio-resources.js');
+    return mountAdminStudioResources(host, options);
+  } },
+  { href: '/admin/featured', labelKey: 'admin.featured.title', iconName: 'star', mount: async (host, options) => {
+    const { mountAdminFeatured } = await import('../pages/admin-featured.js');
+    return mountAdminFeatured(host, options);
+  } },
+  { href: '/admin/orders', labelKey: 'admin.orders.title', iconName: 'credit-card', mount: async (host, options) => {
+    const { mountAdminOrders } = await import('../pages/admin-orders.js');
+    return mountAdminOrders(host, options);
+  } },
+  { href: '/admin/operations', labelKey: 'admin.operations.title', iconName: 'activity', mount: async (host, options) => {
+    const { mountAdminOperations } = await import('../pages/admin-operations.js');
+    return mountAdminOperations(host, options);
+  } },
+  { href: '/admin/audit', labelKey: 'admin.audit.title', iconName: 'shield', mount: async (host, options) => {
+    const { mountAdminAudit } = await import('../pages/admin-audit.js');
+    return mountAdminAudit(host, options);
+  } },
+];
+let adminWorkspace, adminOverview, adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
   adminExceptionsCsv,exportFileName,downloadCsvFile,roleViewsLoad;
 function loadRoleViews(){
-  return roleViewsLoad??=Promise.all([import('../pages/admin.js'),import('../pages/admin-payments.js'),import('../features/finance/export-csv.js')]).then(([admin,payments,csv])=>{
-    ({adminPage}=admin.createAdminViews(viewContext));
+  return roleViewsLoad??=Promise.all([import('../pages/admin-payments.js'),import('../features/finance/export-csv.js'),import('../pages/admin-workspace.js')]).then(([payments,csv,workspace])=>{
+    ({ adminWorkspace, adminOverview } = workspace);
     ({adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews}=payments);
     ({adminExceptionsCsv,exportFileName,downloadCsvFile}=csv);
   }).catch(error=>{roleViewsLoad=null;throw error;});
@@ -138,7 +195,9 @@ function updatePageMetadata() {
     admin: "admin",
   };
   const key = route === "admin" && id === "payments" ? "adminPayments" : Object.hasOwn(routes, route) ? routes[route] : null;
-  const page = key ? t(`shell.pages.${key}`) : route === "policies" ? legalPages[id]?.title : null;
+  const adminTitle = route === 'admin' && (adminSections.find(section => section.href === `/admin/${id}`)?.labelKey
+    || { support: 'admin.workspace.support', journey: 'journey.title' }[id]);
+  const page = adminTitle ? t(adminTitle) : key ? t(`shell.pages.${key}`) : route === "policies" ? legalPages[id]?.title : null;
   document.title = page ? t("shell.meta.routeTitle", { page }) : t("shell.meta.homeTitle");
   setAttr(document.querySelector('meta[name="description"]'), 'content',
     message(route ? 'shell.meta.description' : 'shell.meta.homeDescription'));
@@ -247,8 +306,7 @@ function mountHome() {
     }
   }, { signal });
   // Khối nổi bật: các bộ thiết kế của Card Studio (kho mẫu Canvas đã gỡ), vẽ bằng cùng bộ render với Studio.
-  void mountDesignSets(main.querySelector('#home-featured-gifts'), signal);
-  mountDesignCarousel(main.querySelector('#home-featured-gifts'), signal);
+  void mountFeaturedDesignSets(main.querySelector('#home-featured-gifts'), 'home', signal);
   loadIdentity().then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
   }, () => {});
@@ -317,7 +375,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
     routeController = null;
     closeModal();
     document.body.classList.add('is-playing-gift');
-    const reason = error.code === 'GIFT_EXPIRED' ? 'errors.gift.expired' : 'errors.gift.revoked';
+    const reason = { GIFT_EXPIRED: 'errors.gift.expired', GIFT_MODERATED: 'errors.gift.moderated' }[error.code]
+      || 'errors.gift.revoked';
     main.innerHTML = `<section class="recipient-closed"><h1 tabindex="-1">${text(reason)}</h1>${buttonLink('/', text('common.actions.home'))}</section>`;
     main.querySelector('h1').focus({ preventScroll: true });
   }
@@ -332,6 +391,10 @@ async function render({ transition = false, resetScroll = false } = {}) {
     const legacy = { template: '/explore', create: '/design/new', favorites: '/explore', creator: '/explore', pricing: '/explore', 'payment-result': '/studio' }[location.pathname.split("/").filter(Boolean)[0]];
     if (legacy) {
       history.replaceState(history.state, "", legacy);
+      activeUrl = location.pathname + location.search + location.hash;
+    }
+    if (/^\/admin\/?$/.test(location.pathname) && location.hash === '#admin-support') {
+      history.replaceState(history.state, '', `/admin/support${location.search}#admin-support`);
       activeUrl = location.pathname + location.search + location.hash;
     }
     const segments = location.pathname.split("/").filter(Boolean);
@@ -358,8 +421,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       showPage(explorePage());
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
-      mountDesignSetFilters(main, lifetime.signal);
-      void mountDesignSets(main, lifetime.signal);
+      void mountFeaturedDesignSets(main, 'explore', lifetime.signal);
     }
     else if (route === "design" && id === "new" && segments.length === 2 &&
       !["type", "set", "selectedSet"].some(key => new URLSearchParams(location.search).get(key))) {
@@ -558,38 +620,69 @@ async function render({ transition = false, resetScroll = false } = {}) {
       routeController = mountPrivacyCenter(main, { api, isCurrent: () => generation === renderGeneration && state.user === user });
       await routeController.ready;
     } else if (route === "admin") {
-      if (state.user?.role !== "admin")
-        main.innerHTML = errorPage(message("admin.access"));
-      else if (id === 'journey' && segments.length === 2) {
+      const path = `/${segments.join('/')}`;
+      const enabled = adminSections.find(section => section.href === path);
+      let adminContent;
+      const renderAdmin = content => {
+        if (generation !== renderGeneration) return;
+        if (adminContent) adminContent.innerHTML = content;
+        else {
+          showPage(adminWorkspace(path, content, { enabled: adminSections }));
+          adminContent = main.querySelector('.admin-workspace__content');
+          const toggle = main.querySelector('.admin-nav-toggle');
+          toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')));
+          toggle.closest('nav').addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+            event.preventDefault();
+            toggle.setAttribute('aria-expanded', 'false');
+            if (toggle.getClientRects().length) toggle.focus();
+          });
+        }
+      };
+      if (state.user?.role !== "admin") {
+        showPage(errorPage(message("admin.access")));
+      } else if (segments.length > 2 || (id && !enabled && !['support', 'payments', 'journey'].includes(id))) {
+        renderAdmin(errorPage(message('system.error.notFound')));
+      } else if (id === 'journey') {
         const { mountAdminJourney } = await import('../pages/admin-journey.js');
         if (generation !== renderGeneration) return;
-        routeController = mountAdminJourney(main, { api });
+        renderAdmin('');
+        routeController = mountAdminJourney(main.querySelector('.admin-workspace__content'), { api });
         await routeController.ready;
-      } else if (id === "payments" && segments.length === 2) {
+      } else if (id === "payments") {
         refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
+        renderAdmin(loadingPage());
         const lifetime = new AbortController();
         routeController = { dispose: () => lifetime.abort() };
-        try {
-          const [{ orders }, financeResult, auditResult, refundResult] = await Promise.all([
-            api.get("/checkout/payments/admin/review?limit=100", { signal: lifetime.signal }),
-            api.get("/checkout/payments/admin/finance", { signal: lifetime.signal }).catch(() => null),
-            api.get("/checkout/payments/admin/finance/exceptions?limit=50", { signal: lifetime.signal }).catch(() => null),
-            api.get("/checkout/payments/admin/refund-queue?filter=active&limit=20", { signal: lifetime.signal }).catch(() => null),
-          ]);
-          if (generation !== renderGeneration) return;
-          adminPaymentOrders = Array.isArray(orders) ? orders : [];
-          refundQueue.nextCursor = refundResult?.page?.nextCursor || null;
-          main.innerHTML = adminPaymentsPage(adminPaymentOrders, { finance: financeResult?.finance || null, audit: auditResult?.audit || null, refunds: refundResult?.page?.requests ?? null,
-            refundPage: { filter: 'active', nextCursor: refundQueue.nextCursor } });
-        } catch (error) {
-          if (generation !== renderGeneration || error.name === "AbortError") return;
-          adminPaymentOrders = [];
-          main.innerHTML = adminPaymentsPage([], { error: message("admin.payments.loadError") });
+        const [review, finance, audit, refunds] = await Promise.allSettled([
+          api.get("/checkout/payments/admin/review?limit=100", { signal: lifetime.signal }),
+          api.get("/checkout/payments/admin/finance", { signal: lifetime.signal }),
+          api.get("/checkout/payments/admin/finance/exceptions?limit=50", { signal: lifetime.signal }),
+          api.get("/checkout/payments/admin/refund-queue?filter=active&limit=20", { signal: lifetime.signal }),
+        ]);
+        if (generation !== renderGeneration || lifetime.signal.aborted) return;
+        adminPaymentOrders = review.value?.orders ?? [];
+        refundQueue.nextCursor = refunds.value?.page?.nextCursor ?? null;
+        renderAdmin(adminPaymentsPage(adminPaymentOrders, {
+          error: review.status === 'rejected' ? message('admin.payments.loadError') : null,
+          storageConfigured: review.reason?.code !== 'PAYMENT_REVIEW_STORAGE_UNCONFIGURED',
+          finance: finance.value?.finance ?? null, audit: audit.value?.audit ?? null,
+          refunds: refunds.value?.page?.requests ?? null,
+          refundPage: { filter: 'active', nextCursor: refundQueue.nextCursor },
+        }));
+      } else if (enabled) {
+        renderAdmin('');
+        const controller = await enabled.mount(adminContent, { api, user: state.user, isCurrent: () => generation === renderGeneration });
+        if (generation !== renderGeneration) controller?.dispose?.();
+        else {
+          routeController = controller;
+          await controller?.ready;
         }
       } else {
-        const [tickets] = await Promise.allSettled([api.get("/support/admin/requests")]);
+        renderAdmin(adminOverview());
+        const overview = await api.get('/auth/admin/overview').catch(() => ({ accounts: null, support: null, queues: null, catalog: null }));
         if (generation !== renderGeneration) return;
-        main.innerHTML = adminPage(tickets.value?.requests ?? null, state.user);
+        renderAdmin(adminOverview(overview));
       }
     } else if (route === "about") showPage(aboutPage());
     else if (route === "recover" || route === "verify-email") {

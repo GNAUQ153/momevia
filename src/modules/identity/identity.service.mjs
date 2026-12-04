@@ -4,6 +4,7 @@ import { sessionToken, cookie } from '../../shared/security.mjs';
 import { oauthStateCookie, readOAuthState } from './oauth-state.mjs';
 import { clearPendingVerification } from './pending-verification.mjs';
 import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
+import { accountLocked } from './account-policy.mjs';
 
 export class IdentityService {
   constructor({ users, sessions, config }) { this.users = users; this.sessions = sessions; this.config = config; }
@@ -39,6 +40,7 @@ export class IdentityService {
   }
   async demoAdmin() {
     const user = await this.findOrCreate('local-admin', 'local-admin', { name: 'Quản trị viên demo' });
+    if (accountLocked(user)) throw localizedError(403, 'errors.auth.accountLocked');
     await this.users.update(user.id, { role: 'admin' });
     return this.users.get(user.id);
   }

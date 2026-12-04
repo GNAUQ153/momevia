@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { Router } from '../../src/shared/http.mjs';
+import { createAdminAudit } from '../../src/modules/admin-audit/index.mjs';
+import { createStudioCatalog, registerStudioCatalogRoutes } from '../../src/modules/studio-catalog/index.mjs';
+import { resourceChoices } from '../../web/js/shared/card-studio/managed-resources.js';
+import { STICKERS, STICKER_THEMES, stickerById } from '../../web/js/shared/card-studio/index.js';
+
+const admin = { sub: 'qa-admin', role: 'admin' };
+const anotherAdmin = { sub: 'qa-second-admin', role: 'admin' };
+const sender = { sub: 'qa-sender', role: 'sender' };
+const creator = { sub: 'qa-creator', role: 'creator' };
+const requested = 'operational_correction';
+
+async function fixture(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'momevia-studio-catalog-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const adminAudit = createAdminAudit({ filepath: path.join(dir, 'audit.json') });
+  const config = { filepath: path.join(dir, 'catalog.json'), adminAudit };
+  return { config, catalog: createStudioCatalog(config) };
+}
+
+const draft = expectedRevision => ({
+  expectedRevision, name: { vi: 'Ngày đặc biệt', en: 'Special day' },
+  description: { vi: 'Nhãn dùng cho danh mục', en: 'Catalog label' }, order: 999,
+});
+const change = expectedRevision => ({ expectedRevision, reason: requested });
+
+test('Built-in catalog preserves stable IDs and order, including retired aliases as read-only compatibility', async t => {
+  const { catalog } = await fixture(t);
+  const before = await catalog.publicList();
+  assert.equal(before.sets.length, 5);
+  assert.deepEqual(before.stickers.map(item => item.id), STICKERS.map(item => item.id));
+  assert.equal(before.stickers.filter(item => item.definition.animated).length, 20);
+  assert(STICKER_THEMES.every(id => before.topics.some(item => item.id === id)));
+  assert(before.topics.some(item => item.id === 'wedding'));
+  assert(before.resources.filter(item => item.resourceType === 'music').every(item => !Object.hasOwn(item, 'rights')));
+  assert(before.resources.some(item => item.resourceType === 'font'));
+  assert.equal(stickerById('cutout-15-sky-blue-blossom'), stickerById('cutout-14-sky-blue-blossom'));
+  assert.equal(await catalog.getPublished('sticker', 'cutout-15-sky-blue-blossom'), null);
+  assert.deepEqual(await catalog.publicList({ kind: 'sticker' }), { sets: [], stickers: before.stickers, topics: [], resources: [] });
+  assert((await catalog.seed()) > 720);
+  assert.equal(await catalog.seed(), 0);
+  assert.deepEqual(await catalog.publicList(), before);
+});
+
+test('JSON concurrency, immutable published versions and hidden item restore', async t => {
+  const { config, catalog } = await fixture(t);
+  const sameFileCatalog = createStudioCatalog({ ...config, adminAudit: createAdminAudit({ filepath: config.filepath + '.audit' }) });
+  const id = 'cherry-post';
+  const first = await catalog.getPublished('set', id);
+  const [next, conflict] = await Promise.allSettled([
+    catalog.save(admin, 'set', id, draft(1)), sameFileCatalog.save(anotherAdmin, 'set', id, draft(1)),
+  ]);
+  assert.equal(next.status, 'fulfilled');
+  assert.equal(conflict.reason.status, 409);
+  assert.deepEqual(await catalog.getPublished('set', id), first);
+  const published = await sameFileCatalog.command(admin, 'set', id, 'publish', change(2));
+  assert.equal(published.publishedRevision, 3);
+  assert.equal((await catalog.getPublished('set', id)).name.vi, 'Ngày đặc biệt');
+  await catalog.command(admin, 'set', id, 'hide', change(3));
+  assert.equal(await catalog.getPublished('set', id), null);
+  const hidden = await catalog.adminList(admin, { status: 'hidden', q: 'ngay DAC' });
+  assert.equal(hidden.items[0].id, id);
+  assert.deepEqual(await catalog.getPublishedVersion('set', id, 1), first);
+  assert.equal((await catalog.getPublishedVersion('set', id, 3)).name.vi, 'Ngày đặc biệt');
+  assert.equal(await catalog.getPublishedVersion('set', id, 2), null);
+  await catalog.command(admin, 'set', id, 'restore', change(4));
+  assert.equal((await catalog.getPublished('set', id)).revision, 3);
+  assert.equal((await catalog.history(admin, 'set', id)).items.length, 5);
+  assert((await catalog.seed()) > 700);
+  assert.equal(await catalog.seed(), 0);
+  assert.equal((await catalog.getPublished('set', id)).name.vi, 'Ngày đặc biệt');
+  const recorded = await config.adminAudit.query({ targetId: id });
+  assert.equal(recorded.items.length, 4);
+  assert(recorded.items.every(item => item.targetType === 'studio_set'));
+  assert(!JSON.stringify(recorded).includes('Ngày đặc biệt'));
+});
+
+test('Only renderer-backed drafts can be published, references require selectable topics, and rights stay private', async t => {
+  const { catalog } = await fixture(t);
+  assert.equal((await catalog.save(admin, 'sticker', 'new-draft', draft(0))).status, 'draft');
+  await assert.rejects(catalog.command(admin, 'sticker', 'new-draft', 'publish', change(1)),
+    { status: 422, code: 'STUDIO_CATALOG_RENDERER_REQUIRED' });
+  await assert.rejects(catalog.save(admin, 'sticker', 'new-draft', { ...draft(1), definition: { src: 'https://example.test' } }),
+    { status: 422, code: 'STUDIO_CATALOG_INVALID_CONTENT' });
+  await assert.rejects(catalog.save(admin, 'sticker', 'cutout-15-sky-blue-blossom', draft(0)),
+    { status: 409, code: 'STUDIO_CATALOG_ID_RETIRED' });
+  const updated = await catalog.save(admin, 'sticker', 'new-draft', {
+    ...draft(1), topics: ['new-topic'], rights: { author: 'QA', license: 'CC0', sourceUrl: 'https://example.test/license' },
+  }, { definition: { type: 'builtin', stickerId: 'daisy', animated: false, thumbnail: null } });
+  await assert.rejects(catalog.command(admin, 'sticker', 'new-draft', 'publish', change(updated.revision)),
+    { status: 422, code: 'STUDIO_CATALOG_TOPIC_UNAVAILABLE' });
+  const topic = await catalog.save(admin, 'topic', 'new-topic', draft(0));
+  await catalog.command(admin, 'topic', 'new-topic', 'publish', change(topic.revision));
+  const ready = await catalog.command(admin, 'sticker', 'new-draft', 'publish', change(updated.revision));
+  const publicRow = await catalog.getPublished('sticker', 'new-draft');
+  assert(!Object.hasOwn(publicRow, 'rights'));
+  assert.equal(ready.draft.rights.author, 'QA');
+  assert.equal(await catalog.getPublishedVersion('sticker', 'new-draft', 1), null);
+});
+
+test('Public catalog works without a session and Admin routes guard before input processing', async t => {
+  const { catalog } = await fixture(t);
+  const router = new Router();
+  let user = null;
+  registerStudioCatalogRoutes(router, { catalog, resolveUser: () => user });
+  const server = router.listen(0);
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const publicCatalog = await fetch(base + '/studio-catalog?kind=set');
+  assert.equal(publicCatalog.status, 200);
+  assert.equal((await publicCatalog.json()).sets.length, 5);
+  const privateCatalog = base + '/admin/studio-catalog';
+  assert.equal((await fetch(privateCatalog)).status, 401);
+  for (const role of [sender, creator]) {
+    user = role;
+    assert.equal((await fetch(privateCatalog)).status, 403);
+    assert.equal((await fetch(privateCatalog + '/set/cherry-post', { method: 'POST' })).status, 403);
+  }
+  user = admin;
+  assert.equal((await fetch(privateCatalog + '/set/cherry-post')).status, 200);
+});
+
+test('Resource curation removes new choices while preserving the saved use of a hidden renderer token', async t => {
+  const { catalog } = await fixture(t);
+  const editor = {
+    envelope: { pattern: 'gingham' }, liner: { pattern: 'none' },
+    background: { kind: 'paper' }, openEffect: { kind: 'none' }, items: {},
+    card: { pattern: 'none', elements: [{ type: 'text', id: 'one', props: { font: 'serif' } }] },
+  };
+  const updated = await catalog.save(admin, 'resource', 'pattern-gingham', {
+    expectedRevision: 1, name: { vi: 'Carô QA', en: 'QA gingham' }, order: 77,
+  });
+  await catalog.command(admin, 'resource', updated.id, 'publish', change(updated.revision));
+  let choices = (await catalog.publicList({ kind: 'resource' })).resources;
+  assert.deepEqual(resourceChoices(choices, 'pattern', [['none', 'None'], ['gingham', 'Gingham']], 'en'),
+    [['none', 'None'], ['gingham', 'QA gingham']]);
+  await catalog.command(admin, 'resource', updated.id, 'hide', change(3));
+  choices = (await catalog.publicList({ kind: 'resource' })).resources;
+  assert.deepEqual(resourceChoices(choices, 'pattern', [['none', 'None'], ['gingham', 'Gingham']], 'en'), [['none', 'None']]);
+  assert((await catalog.adminList(admin, { kind: 'resource', resourceType: 'font' })).items.every(row => row.draft.resourceType === 'font'));
+  await assert.doesNotReject(catalog.requireSelectableResources(editor, editor));
+  const previous = structuredClone(editor);
+  previous.envelope.pattern = 'dots';
+  await assert.rejects(catalog.requireSelectableResources(previous, editor), { status: 422, code: 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE' });
+  assert((await catalog.getPublishedVersion('resource', updated.id, 3)).name.en === 'QA gingham');
+});

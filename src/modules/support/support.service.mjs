@@ -2,9 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { sanitizeText } from '../../shared/security.mjs';
 import { withdrawalTopic, withdrawalHistoryLimit } from '../../../web/js/shared/privacy-requests.js';
+import { checkedWorkflow, legacyWorkInput, requireWorkAccess, workCategory, workDetail, workQuery, workSummary, workUpdate } from './workflow.mjs';
 
 export class SupportService {
-  constructor({ repository, attempts, resolveReport }) { this.repo = repository; this.attempts = attempts; this.resolveReport = resolveReport; }
+  constructor({ repository, attempts, resolveReport, adminAudit, listAssignees, validateAssignee }) {
+    this.repo = repository;
+    Object.assign(this, { attempts, resolveReport, adminAudit, listAssignees, validateAssignee });
+  }
   async requests(user) {
     if (user.role !== 'admin') throw localizedError(403, 'errors.support.viewDenied');
     return (await this.repo.all()).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
@@ -20,6 +24,56 @@ export class SupportService {
       .slice(0, withdrawalHistoryLimit)
       .map(({ code, status, createdAt }) => ({ code, status, createdAt }));
   }
+
+  async requireWorkflow() {
+    if (this.repo.workflowAvailable && !await this.repo.workflowAvailable())
+      throw Object.assign(localizedError(503, 'errors.unavailable'), { code: 'SUPPORT_WORKFLOW_MIGRATION_REQUIRED' });
+  }
+
+  async workItems(actor, url) {
+    requireWorkAccess(actor, 'support');
+    const query = workQuery(url, actor.sub);
+    requireWorkAccess(actor, query.category);
+    await this.requireWorkflow();
+    const { items, pagination } = await this.repo.workItems(query);
+    return { items: items.map(workSummary), pagination };
+  }
+
+  async workItem(actor, id) {
+    requireWorkAccess(actor, 'support');
+    await this.requireWorkflow();
+    const ticket = await this.repo.workItem(id);
+    if (!ticket) throw localizedError(404, 'errors.support.notFound');
+    requireWorkAccess(actor, workCategory(ticket));
+    const history = await this.repo.workHistory(id, ticket.workflowRevision || 0);
+    return { ticket: workDetail(ticket, history) };
+  }
+
+  async assignees(actor) {
+    requireWorkAccess(actor, 'support');
+    const candidates = this.listAssignees ? await this.listAssignees() : [{ id: actor.sub, name: actor.name ?? actor.sub }];
+    return candidates.map(({ id, name }) => ({ id, name }));
+  }
+
+  async transitionWorkItem(actor, id, data, { legacy = false } = {}) {
+    requireWorkAccess(actor, 'support');
+    await this.requireWorkflow();
+    const input = legacy ? null : checkedWorkflow(data);
+    const validateAssignee = input?.action === 'assign'
+      ? connection => this.validateAssignee
+        ? this.validateAssignee(input.assigneeId, connection)
+        : this.assignees(actor).then(users => users.some(user => user.id === input.assigneeId))
+      : undefined;
+    const record = this.adminAudit?.storage().mode === 'mysql'
+      ? (event, connection) => this.adminAudit.record(event, { connection })
+      : undefined;
+    const saved = await this.repo.transitionWorkflow(id, ticket =>
+      workUpdate(actor, ticket, input || legacyWorkInput(actor, ticket, data)), { record, validateAssignee });
+    if (!saved) throw localizedError(404, 'errors.support.notFound');
+    return { ticket: workSummary(saved) };
+  }
+
+  async auditEvents() { return this.repo.auditEvents?.() ?? []; }
 
   async create(data, user, ip) {
     const name = sanitizeText(data.name, 60);
@@ -55,14 +109,14 @@ export class SupportService {
   }
   async updateRequest(user, id, data) {
     if (user.role !== 'admin') throw localizedError(403, 'errors.support.handleDenied');
+    if (this.repo.transitionWorkflow && (!this.repo.workflowAvailable || await this.repo.workflowAvailable())) {
+      const { ticket } = await this.transitionWorkItem(user, id, data, { legacy: true });
+      return { status: ticket.status };
+    }
     const ticket = (await this.repo.all()).find(item => item.id === id);
     if (!ticket) throw localizedError(404, 'errors.support.notFound');
-    const claim = data.action === 'claim' && ticket.status === 'new';
-    const resolve = data.action === 'resolve' && ticket.status === 'in_progress' && ticket.assignedTo === user.sub;
-    if (!claim && !resolve) throw localizedError(409, 'errors.support.inProgress');
-    const resolution = claim ? null : sanitizeText(data.resolution, 500);
-    if (resolve && !resolution) throw localizedError(422, 'errors.support.requireResolution');
-    const patch = { assignedTo: user.sub, status: claim ? 'in_progress' : 'resolved', resolution };
+    const { action, resolution } = legacyWorkInput(user, ticket, data);
+    const patch = { assignedTo: user.sub, status: action === 'claim' ? 'in_progress' : 'resolved', resolution };
     if (this.repo.updateRequest || this.repo.updateReport) {
       const update = this.repo.updateRequest || this.repo.updateReport;
       if (!await update.call(this.repo, id, patch, ticket)) throw localizedError(409, 'errors.support.stale');

@@ -5,6 +5,7 @@ import { registrationEvidence } from './consent.mjs';
 import { normalizeEmail, validatePassword } from '../../shared/credential-policy.mjs';
 import { clearRecoveryChallenges } from './recovery.service.mjs';
 import { PasswordScreening } from './password-screening.mjs';
+import { accountLocked } from './account-policy.mjs';
 
 const scrypt = promisify(scryptCallback);
 
@@ -123,6 +124,7 @@ export class CredentialsService {
     if (!user || !(await this.verifyPassword(password, user.passwordHash))) {
       throw localizedError(401, 'errors.auth.badCredentials');
     }
+    if (accountLocked(user)) throw localizedError(403, 'errors.auth.accountLocked');
     return user;
   }
 }

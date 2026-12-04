@@ -3,6 +3,7 @@
 // Viền giấy trắng kiểu sticker bế (die-cut) và nét mực được renderer thêm, nên mọi sticker đồng bộ một phong cách.
 // Chỉ là dữ liệu: server dùng danh sách mã để kiểm tra, client dùng để vẽ.
 
+import { managedSticker } from './managed-stickers.js';
 import { animatedStickers, stationeryStickers } from './stationery-stickers.js';
 import { vintageIllustrations } from './vintage-illustrations.js';
 import { christmasIllustrations } from './christmas-illustrations.js';
@@ -165,5 +166,5 @@ const stickersById = new Map([...STICKERS, ...retiredReferenceStickers].map(stic
 export const STICKER_IDS = Object.freeze([...stickersById.keys(), ...referenceStickerAliases.keys()]);
 export function stickerById(id) {
   const canonicalId = referenceStickerAliases.get(id) ?? id;
-  return stickersById.get(canonicalId) ?? null;
+  return stickersById.get(canonicalId) ?? managedSticker(id);
 }

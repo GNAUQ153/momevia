@@ -104,7 +104,7 @@ function updateDocument() {
 async function loadDictionary(value) {
   if (dictionaries.has(value)) return;
   if (!pending.has(value)) pending.set(value, (async () => {
-    const response = await fetch(`/assets/locales/${value}.json`);
+    const response = await fetch(`/assets/locales/${value}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Locale ${value}: HTTP ${response.status}`);
     const dictionary = await response.json();
     if (!dictionary || Array.isArray(dictionary) || typeof dictionary !== 'object')

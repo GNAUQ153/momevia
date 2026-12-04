@@ -48,7 +48,8 @@ export function staticFile(req, res, url, { cacheControl, preferSourceClient = f
   const type = mime[path.extname(file)] || 'application/octet-stream';
   const headers = {
     'content-type': type,
-    'cache-control': cacheControl ?? (type.startsWith('text/html') || (useSourceClient && sourceAsset) ? 'no-store' : 'public, max-age=300'),
+    'cache-control': cacheControl ?? (type.startsWith('text/html') || (useSourceClient && sourceAsset)
+      ? 'no-store' : pathname.startsWith('/assets/locales/') ? 'no-cache' : 'public, max-age=300'),
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'x-frame-options': 'DENY',

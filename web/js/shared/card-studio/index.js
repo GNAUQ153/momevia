@@ -4,7 +4,7 @@ import { STICKER_IDS } from './stickers.js';
 import { CARD_TEMPLATE_IDS, catalogTemplateRef } from './templates.js';
 
 export * from './model.js';
-export { cardStickerUses, studioStickerMedia, studioStickerRef, studioStickerReference } from './managed-stickers.js';
+export { cardStickerUses, studioStickerMedia, studioStickerRef, studioStickerReference, UPLOADED_STICKER } from './managed-stickers.js';
 export { STICKERS, STICKER_IDS, STICKER_THEMES, stickerById } from './stickers.js';
 export { DETAIL_PAGE_TEMPLATES, detailPageElements } from './detail-pages.js';
 export { CARD_TEMPLATES, CARD_TEMPLATE_IDS, applyCardTemplate, cardTemplate, catalogTemplateRef, createCardDesign, createCatalogCard, templateCopyKey } from './templates.js';

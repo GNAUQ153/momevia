@@ -4,6 +4,7 @@ import { repairElementGroups } from './element-groups.js';
 import { EVENT_ARTWORK_LABEL } from './event-media.js';
 import { emptyPrediction, PREDICTION_KIND } from './prediction.js';
 import { canonicalText } from '../locale.js';
+import { UPLOADED_STICKER } from '../card-studio/managed-stickers.js';
 
 export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   const document = structuredClone(snapshot);
@@ -14,6 +15,15 @@ export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   // Không mang thời gian và địa điểm sự kiện riêng sang lượt tặng mới.
   delete document.invitation;
   document.assets = [];
+  const card = document.cardStudio;
+  if (card) {
+    const reusable = element => element.props.sticker !== UPLOADED_STICKER;
+    for (const page of [card.card, ...(card.pages ?? []).map(page => page.card).filter(Boolean)])
+      page.elements = page.elements.filter(reusable);
+    card.envelope.stickers = card.envelope.stickers.filter(reusable);
+    if (card.items.sticker?.stickerId === UPLOADED_STICKER) delete card.items.sticker;
+    if (card.items.decor) card.items.decor.stickers = card.items.decor.stickers.filter(item => item.stickerId !== UPLOADED_STICKER);
+  }
   document.elements = document.elements.filter(element => element.type !== 'image' || sharedImages.has(element.props.assetId));
   repairElementGroups(document.elements);
   for (const element of document.elements.filter(e => e.type === 'image')) {

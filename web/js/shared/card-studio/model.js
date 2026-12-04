@@ -4,6 +4,7 @@
 
 import { letteringFonts, quickFontPresets } from './fonts.js';
 import { stickerById } from './stickers.js';
+import { UPLOADED_STICKER } from './managed-stickers.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
 
 export const CARD_STUDIO_VERSION = 1;
@@ -79,16 +80,16 @@ const OBJECT_KEYS = Object.freeze({
   recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
   videoItem: ['kind', 'assetId', 'posterId', 'x', 'y', 'rotation', 'layer'],
-  stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y', 'rotation', 'layer'],
+  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'x', 'y', 'rotation', 'layer'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
-  decor: ['id', 'stickerId', 'effect', 'x', 'y', 'layer'],
+  decor: ['id', 'stickerId', 'assetId', 'effect', 'x', 'y', 'layer'],
   utility: ['kind', 'text', 'dateTime', 'photoAssetIds', 'display', 'link'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding'],
   image: ['assetId', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
-  sticker: ['sticker', 'color', 'accent', 'animate', 'photoAssetIds', 'loopCount'],
+  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'loopCount'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
 
@@ -209,6 +210,15 @@ function dateTimeStamp(value) {
   return Number.isFinite(at) && local.toISOString().slice(0, 16) === value ? at : NaN;
 }
 
+function validateStickerSource(value, key, path, stickerIds, assetIds) {
+  if (value[key] === UPLOADED_STICKER) {
+    if (!assetIds.has(value.assetId)) fail(path + '.assetId', 'Ảnh sticker chưa được khai báo.');
+  } else {
+    if (!stickerIds.has(value[key])) fail(path + '.' + key, 'Sticker không có trong thư viện.');
+    if (Object.hasOwn(value, 'assetId')) fail(path + '.assetId', 'Sticker thư viện dùng hình ảnh của thư viện.');
+  }
+}
+
 function validateElement(element, path, { stickerIds, assetIds }) {
   object(element, path, OBJECT_KEYS.element, ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'props']);
   identifier(element.id, `${path}.id`);
@@ -249,7 +259,7 @@ function validateElement(element, path, { stickerIds, assetIds }) {
     optional(props, 'caption', value => text(value, `${at}.caption`, 240));
   } else if (element.type === 'sticker') {
     object(props, at, OBJECT_KEYS.sticker, ['sticker']);
-    if (!stickerIds.has(props.sticker)) fail(`${at}.sticker`, 'sticker không có trong thư viện.');
+    validateStickerSource(props, 'sticker', at, stickerIds, assetIds);
     optional(props, 'color', value => color(value, `${at}.color`));
     optional(props, 'accent', value => color(value, `${at}.accent`));
     optional(props, 'animate', value => boolean(value, `${at}.animate`));
@@ -528,13 +538,13 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
         identifier(entry.id, at + '.id');
         if (ids.has(entry.id)) fail(at + '.id', 'trùng mã hình trang trí.');
         ids.add(entry.id);
-        if (!stickerIds.has(entry.stickerId)) fail(at + '.stickerId', 'Sticker không có trong thư viện.');
+        validateStickerSource(entry, 'stickerId', at, stickerIds, assetIds);
         choice(entry.effect, at + '.effect', CARD_CHOICES.decorEffect);
         for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(entry, axis, offset => number(offset, at + '.' + axis, -limit, limit));
         optional(entry, 'layer', layer => itemLayer(layer, at + '.layer'));
       }
     } else {
-      if (!stickerIds.has(item.stickerId)) fail(itemPath + '.stickerId', 'Sticker không có trong thư viện.');
+      validateStickerSource(item, 'stickerId', itemPath, stickerIds, assetIds);
       optional(item, 'animate', value => boolean(value, itemPath + '.animate'));
     }
   }
@@ -616,7 +626,18 @@ export function cardStudioAssetIds(design) {
   const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
   const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);
-  return [...new Set([...media, ...inserts, ...details, design.music?.assetId].filter(Boolean))];
+  const decor = (design.items.decor?.stickers ?? []).map(item => item.assetId);
+  return [...new Set([...media, ...inserts, ...decor, ...details, design.music?.assetId].filter(Boolean))];
+}
+
+// Card Studio uses the same media fields in card pages, inserts and detail blocks.
+// Only rewrite references, since authored text may itself contain a UUID.
+export function remapCardMedia(object, mapping) {
+  for (const [key, value] of Object.entries(object)) {
+    if ((key === 'assetId' || key === 'posterId') && mapping.has(value)) object[key] = mapping.get(value);
+    else if (key === 'photoAssetIds' || key === 'assetIds') object[key] = value.map(id => mapping.get(id) ?? id);
+    else if (value && typeof value === 'object') remapCardMedia(value, mapping);
+  }
 }
 
 /** Khối nội dung chi tiết mới với các trường rỗng theo DETAIL_FIELDS. */

@@ -2,7 +2,7 @@ import { currentLocale, message, setAttr, setText, t } from "../core/i18n.js";
 import { localeTag } from "../shared/locale.js";
 import { errorCopy } from "../core/api.js";
 import { validateDocument } from "../shared/canvas/index.js";
-import { CARD_MUSIC_LIMITS } from "../shared/card-studio/model.js";
+import { CARD_MUSIC_LIMITS, createDetails } from "../shared/card-studio/model.js";
 import { createEditorStore } from "../features/canvas-editor/store.js";
 import { createSaveSession } from "../features/canvas-editor/session.js";
 import { renderCanvasConflictReview } from "../features/canvas-editor/conflict-review.js";
@@ -22,10 +22,16 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
+  const catalogPath = catalogSetId && '/designs/admin/studio-catalog/set/' + encodeURIComponent(catalogSetId);
+  const designPath = () => catalogPath ? catalogPath + '/editor' : '/designs/designs/' + encodeURIComponent(design?.id ?? id);
+  const loadDesign = () => request(designPath() + (newCatalogSet ? '?new=1' : ''));
+  const backPath = catalogPath ? '/admin/studio-catalog' + location.search : '/studio';
+  const publishLabel = message(catalogPath ? 'admin.studioCatalog.publishTemplate' : 'cardStudio.top.publish');
+  let hasDefinition = true;
   const dialogs = new Set();
   let disposed = false, design = null, store = null, session = null, unsubscribe = null;
   let catalogSets = null, catalogStickers = null, catalogTopics = null, catalogResources = null;
@@ -72,9 +78,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   function renderSaveFeedback({ label, tone, detail = "" }) {
     const status = main.querySelector(".editor-save-status");
     if (status) {
-      setText(status, label);
+      const untouched = catalogPath && session?.revision === 0 && session.status === 'clean';
+      setText(status, untouched ? message('admin.studioCatalog.unsavedTemplate') : label);
       status.dataset.tone = tone;
-      setAttr(status, "title", detail);
+      setAttr(status, "title", untouched ? message('admin.studioCatalog.unsavedTemplate') : detail);
     }
   }
   const markStatus = (key, tone) => renderSaveFeedback({ label: message(key), tone });
@@ -100,11 +107,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     const next = structuredClone(store.get());
     mutate(next);
     validateDocument(next.document);
-    if (store.replace(next, label, options)) trackDraftEdit(design.id);
+    if (store.replace(next, label, options) && !catalogPath) trackDraftEdit(design.id);
     clearError();
   }
 
-  const assetUrl = assetId => `/api/designs/designs/${encodeURIComponent(design.id)}/assets/${encodeURIComponent(assetId)}`;
+  const assetUrl = assetId => '/api' + designPath() + '/assets/' + encodeURIComponent(assetId);
   const statusNode = () => node("div", { class: "editor-save-group" },
     node("span", { class: "editor-save-status", "data-tone": "saved", role: "status", "aria-live": "polite" }));
 
@@ -117,21 +124,30 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
 
   function render() {
     if (!studio || disposed) return;
+    if (catalogPath && studio.element.dataset.mode && studio.element.dataset.mode !== store.get().document.cardStudio.mode) {
+      shell();
+      renderSaveFeedback(describeSaveFeedback(session, message));
+      return;
+    }
     studio.render();
-    sendNotice.sync(store.get().document);
+    if (!catalogPath) sendNotice.sync(store.get().document);
     for (const [name, enabled] of [["undo", store.canUndo], ["redo", store.canRedo]]) {
       const control = main.querySelector(`[data-editor-action="${name}"]`);
       if (control) control.disabled = !enabled;
     }
     const title = main.querySelector(".editor-title");
     if (title && title !== globalThis.document.activeElement) title.value = store.get().title;
+    const mode = main.querySelector('[data-set-mode]');
+    if (mode) mode.value = store.get().document.cardStudio.mode;
   }
 
   function shell() {
     studioLifetime?.abort();
     studioLifetime = new AbortController();
     const title = node("input", { class: "editor-title", "aria-label": message("editor.fields.title"), "data-editor-field": "title",
-      title: message("cardStudio.top.rename"), value: store.get().title, maxlength: 120 });
+      title: message("cardStudio.top.rename"), value: store.get().title, maxlength: catalogPath ? 160 : 120 });
+    const mode = catalogPath && node('select', { 'data-set-mode': '', 'aria-label': message('catalog.cardType.label') },
+      ...['greeting', 'invitation'].map(value => node('option', { value }, message('shell.nav.exploreMenu.' + value))));
     sendNotice = createSendNotice({
       focusBinding: key => studio.focusBinding(key),
       restoreFocus: () => main.querySelector('[data-editor-action="publish"]')?.focus(),
@@ -152,6 +168,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogResources,
       commit,
       upload: uploadPhoto,
+      openStickerLibraryUpload: user?.role === 'admin' ? safe(openStickerLibraryUpload) : null,
       uploadAudio,
       uploadMusic,
       uploadVideo: design.localVideoAvailable
@@ -159,30 +176,49 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       assetUrl,
       onError: warn,
       signal: AbortSignal.any([signal, studioLifetime.signal]),
-      title,
+      title: catalogPath ? node('div', { class: 'cs-set-fields' }, title, mode,
+        button(message('admin.studioCatalog.cover'), 'set-cover', { class: 'cs-button' })) : title,
       status: statusNode(),
       notices,
       mountEditorHeader,
       flushSave: safe(flushSave),
-      backLabel: message("editor.actions.studio"),
-      publishLabel: message("cardStudio.top.publish"),
+      backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : 'editor.actions.studio'),
+      publishLabel,
+      saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : null,
     });
     main.replaceChildren(node("section", { class: "cs-workspace" }, studio.element));
     render();
   }
 
-  async function initialize({ design: loaded, localVideoAvailable = false }) {
+  async function openStickerLibraryUpload() {
+    const [{ openCatalogUpload }, { auditReasonCodes }] = await Promise.all([
+      import('./admin-resource-upload.js'), request('/auth/admin/capabilities'),
+    ]);
+    if (disposed) return;
+    openCatalogUpload({ api, signal, destinations: ['sticker-new'], getReasons: () => auditReasonCodes,
+      async onSaved(item) {
+        if (item.revision !== item.publishedRevision) return;
+        try {
+          const result = await request('/designs/studio-catalog?kind=sticker');
+          catalogStickers = result.stickers;
+          studio.setCatalogStickers(catalogStickers);
+        } catch (error) { warn(error); }
+      } });
+  }
+
+  async function initialize({ design: loaded, localVideoAvailable = false, hasDefinition: defined = true }) {
     if (disposed) return;
     unsubscribe?.();
     session?.dispose();
     design = { ...loaded, localVideoAvailable };
+    hasDefinition = defined;
     if (!design.document.cardStudio) {
       store = null;
       retired();
       return;
     }
     store = createEditorStore(design);
-    session = createSaveSession({ design, store, request, userId: ownerId, onStatus: saveStatus });
+    session = createSaveSession({ design, store, request, savePath: designPath() + '/save', userId: ownerId, onStatus: saveStatus });
     shell();
     unsubscribe = store.subscribe(render);
     const recovery = session.readRecovery();
@@ -268,8 +304,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     assetPending = true;
     markStatus(status, "pending");
     try {
+      if (newCatalogSet && session.revision === 0) await session.save({ force: true });
       const body = await prepare();
-      const result = await request(`/designs/designs/${encodeURIComponent(design.id)}/${endpoint}`, undefined, {
+      const result = await request(designPath() + '/' + endpoint, undefined, {
         method: "POST", headers: { "content-type": type, "x-mutation-id": newId(), ...headers }, body,
       });
       if (result.asset.status !== "ready") throw new Error(t("editor.upload.notReady"));
@@ -283,7 +320,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   async function flushSave(options) {
     if (assetPending) throw new Error(t("editor.save.waitPhoto"));
     if (!session) throw new Error(t("editor.save.notReady"));
-    return session.save(options);
+    return session.save(options ?? { force: !hasDefinition && session.revision === design.revision });
   }
 
   function openPreview() {
@@ -291,6 +328,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     closePreview?.();
     closePreview = openCardPreview({
       document: structuredClone(store.get().document), assetUrl, signal, dialogs,
+      sendLabel: catalogPath ? publishLabel : undefined,
       onSend: () => void safe(publish)(),
       onClose: () => { closePreview = null; },
     });
@@ -304,6 +342,20 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     control.disabled = true;
     try {
       const saved = await flushSave();
+      if (catalogPath) {
+        const { chooseSetPublishReason } = await import('../features/card-studio/studio/set-publication.js');
+        const { auditReasonCodes } = await request('/auth/admin/capabilities');
+        const reason = await chooseSetPublishReason(store.get().title, auditReasonCodes, signal);
+        if (!reason || disposed) return;
+        if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
+        main.inert = true;
+        try { await request(catalogPath + '/publish', { expectedRevision: saved.revision, reason }); }
+        finally { main.inert = false; }
+        publishing = false;
+        toast(message('admin.studioCatalog.templatePublished'));
+        await navigate(backPath);
+        return;
+      }
       markStatus("editor.status.checking", "saving");
       const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision });
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
@@ -350,11 +402,17 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }
 
   async function action(name, target) {
-    if (name === "studio") return navigate("/studio");
+    if (name === "studio") {
+      if (catalogPath && session?.dirty) {
+        try { await flushSave(); }
+        catch (error) { warn(error); } // Navigation still offers the existing unsaved-changes choice.
+      }
+      return navigate(backPath);
+    }
     if (name === "load-retry") {
       target.disabled = true;
       try {
-        if (id) await initialize(await request(`/designs/designs/${encodeURIComponent(id)}`));
+        if (id || catalogPath) await initialize(await loadDesign());
         else await create();
       } finally {
         if (!disposed) target.disabled = false;
@@ -362,13 +420,24 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       return;
     }
     if (!store) return;
+    if (name === 'set-cover' && catalogPath) {
+      target.disabled = true;
+      try {
+        const { revision } = await flushSave();
+        const [{ openCatalogUpload }, { item }] = await Promise.all([import('./admin-resource-upload.js'), request(catalogPath)]);
+        if (item.revision !== revision || session.dirty) throw new Error(t('adminLibrary.conflict'));
+        openCatalogUpload({ api, signal, destinations: ['set-existing'], item, getReasons: () => [],
+          onCommitted: (previous, next) => session.acceptMetadataRevision(previous, next) });
+      } finally { target.disabled = false; }
+      return;
+    }
     if (name === "undo") return store.undo();
     if (name === "redo") return store.redo();
-    if (name === "retry-save") return flushSave();
+    if (name === "retry-save" || name === "save-draft") return flushSave();
     if (name === "preview") return openPreview();
     if (name === "publish") return publish();
     if (name === "server-view") {
-      const current = (await request(`/designs/designs/${encodeURIComponent(design.id)}`)).design;
+      const current = (await loadDesign()).design;
       const dialog = renderCanvasConflictReview({ local: store.get(), remote: current, localRevision: session.revision });
       globalThis.document.body.append(dialog);
       dialogs.add(dialog);
@@ -378,7 +447,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     }
     if (name === "server-reload") {
       if (!globalThis.confirm(t("editor.interface.reloadConfirm"))) return;
-      const current = await request(`/designs/designs/${encodeURIComponent(design.id)}`);
+      const current = await loadDesign();
       session.dispose();
       session.clearRecovery();
       session = null;
@@ -395,7 +464,23 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   main.addEventListener("input", safe(event => {
     if (!event.target.matches?.('[data-editor-field="title"]') || !store) return;
     const value = event.target.value;
-    commit(next => { next.title = value.trim() || t("editor.interface.defaultTitle"); }, t("cardStudio.history.title"), { merge: "title" });
+    commit(next => { next.title = value.trim() || t(catalogPath ? 'admin.studioCatalog.untitled' : "editor.interface.defaultTitle"); }, t("cardStudio.history.title"), { merge: "title" });
+  }), { signal });
+  main.addEventListener('change', safe(event => {
+    if (!catalogPath || !event.target.matches('[data-set-mode]')) return;
+    const mode = event.target.value;
+    if (mode === 'greeting' && !globalThis.confirm(t('admin.studioCatalog.removeInvitationDetails'))) {
+      event.target.value = 'invitation';
+      return;
+    }
+    commit(next => {
+      const card = next.document.cardStudio;
+      card.mode = mode;
+      if (mode === 'invitation') {
+        card.details = { ...createDetails(), layout: 'pages' };
+        (card.event ??= {}).rsvp ??= true;
+      } else delete card.details;
+    }, t('catalog.cardType.label'));
   }), { signal });
 
   function hasUnsaved() {
@@ -449,7 +534,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       library('set', 'sets'), library('sticker', 'stickers'), library('topic', 'topics'), library('resource', 'resources'),
     ]);
     if (disposed) return;
-    if (id) await initialize(await request(`/designs/designs/${encodeURIComponent(id)}`));
+    if (id || catalogPath) await initialize(await loadDesign());
     else {
       if (!["greeting", "invitation"].includes(cardMode)) cardMode = await chooseCardMode();
       if (disposed || !cardMode) return;

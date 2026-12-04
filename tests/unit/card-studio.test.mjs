@@ -13,6 +13,7 @@ import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
 import { CARD_FONTS } from '../../web/js/features/card-studio/render/card.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../web/js/shared/card-studio/random-gift.js';
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
+import { cleanGiftLayout } from '../../web/js/shared/canvas/clean-layout.js';
 import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
@@ -90,6 +91,24 @@ test('Ảnh của Card Studio được khai báo, giữ trong bản công khai v
   const published = publicDocument(document);
   assert.deepEqual(published.cardStudio, design);
   assert(published.assets.some(asset => asset.assetId === assetId));
+});
+
+test('Uploaded stickers reference design images in all four placements and stay out of regift copies', () => {
+  const card = createCardDesign({ templateId: 'cherry-post', copy });
+  const document = documentWith(card);
+  const ids = Array.from({ length: 4 }, () => randomUUID());
+  const element = card.card.elements.find(item => item.type === 'sticker');
+  element.props = { sticker: 'uploaded-image', assetId: ids[0] };
+  card.envelope.stickers.push({ ...structuredClone(element), id: 'uploaded-on-envelope',
+    props: { sticker: 'uploaded-image', assetId: ids[1] } });
+  card.items.sticker = { kind: 'sticker', stickerId: 'uploaded-image', assetId: ids[2] };
+  card.items.decor = { kind: 'decor', stickers: [{ id: 'ornament-1', effect: 'shake', stickerId: 'uploaded-image', assetId: ids[3] }] };
+  document.assets = ids.map(assetId => ({ assetId, kind: 'image' }));
+  assert.deepEqual(new Set(assetIds(validateDocument(document))), new Set(ids));
+  assert.deepEqual(publicDocument(document).assets, document.assets);
+  assert.deepEqual(cleanGiftLayout(document).assets, []);
+  document.assets.pop();
+  assert.throws(() => validateDocument(document), /assetId/);
 });
 
 test('Random Gift chia theo điểm phần trăm, dừng ở 0 và dùng đúng tỷ lệ để quay', () => {

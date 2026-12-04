@@ -1,4 +1,4 @@
-import { stickerById } from '../../../shared/card-studio/index.js';
+import { stickerById, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
 import { svg, uid } from './paint.js';
 import { printFrames } from './instant-print.js';
 
@@ -13,7 +13,12 @@ export function stickerFootprint(root) {
   return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
 }
 
-export function renderSticker(id, { color, accent, animate, photoAssetIds, loopCount, previewDefinition } = {}, assetUrl) {
+export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, loopCount, previewDefinition } = {}, assetUrl) {
+  if (id === UPLOADED_STICKER) {
+    const href = assetId && assetUrl?.(assetId);
+    return href ? svg('svg', { viewBox: '0 0 100 100', class: 'cs-sticker', 'aria-hidden': 'true' },
+      svg('image', { href, width: 100, height: 100 })) : null;
+  }
   const sticker = previewDefinition ?? stickerById(id);
   if (!sticker) return null;
   if (sticker.src) {

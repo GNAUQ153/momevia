@@ -12,8 +12,8 @@ export function memoryPhoto(photo, assetUrl, label) {
 
 export const vinylLabelColor = design => design.items.record?.color ?? mix(design.seal.color, '#fbf2de', .68);
 
-export function enclosureSticker(sticker) {
-  const art = renderSticker(sticker.stickerId, { animate: sticker.animate });
+export function enclosureSticker(sticker, assetUrl) {
+  const art = renderSticker(sticker.stickerId, sticker, assetUrl);
   if (sticker.animate && !art?.dataset.motion) art?.classList.add('is-animated');
   return art;
 }
@@ -40,13 +40,13 @@ export function envelopeInserts(design, assetUrl, itemButton) {
   const { decor, gift, photo, record, sticker, video } = design.items;
   const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
   return [
-    sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker))),
+    sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker, assetUrl))),
     record && itemButton('record', 'cs-insert--record', vinylLabel(design)),
     // Ảnh hiện đơn giản, không khung.
     photo && itemButton('photo', 'cs-insert--photo', memoryPhoto(photo, assetUrl, '')),
     video && itemButton('video', 'cs-insert--video', html('span', 'cs-insert__window', cover, html('span', 'cs-insert__play', '\u25b6'))),
     gift && itemButton('gift', 'cs-insert--gift', giftBox(gift)),
     ...(decor?.stickers ?? []).map(entry => itemButton('decor:' + entry.id, 'cs-insert--decor',
-      html('span', 'cs-insert__art', enclosureSticker({ stickerId: entry.stickerId })), entry)),
+      html('span', 'cs-insert__art', enclosureSticker(entry, assetUrl)), entry)),
   ].filter(Boolean);
 }

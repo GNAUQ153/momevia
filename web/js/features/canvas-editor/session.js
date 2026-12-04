@@ -7,6 +7,7 @@ export function createSaveSession({
   design,
   store,
   request,
+  savePath = `/designs/designs/${encodeURIComponent(design.id)}/save`,
   userId,
   storage = globalThis.localStorage,
   recoveryStorage = globalThis.sessionStorage ?? (globalThis.window ? null : storage),
@@ -130,7 +131,7 @@ export function createSaveSession({
       setStatus("saving");
       try {
         const ack = await request(
-          `/designs/designs/${encodeURIComponent(design.id)}/save`,
+          savePath,
           pending,
         );
         if (disposed) return;
@@ -203,6 +204,16 @@ export function createSaveSession({
   }
   return {
     save,
+    acceptMetadataRevision(previous, next) {
+      if (disposed) return;
+      if (revision !== previous || next !== previous + 1 || latestOtherRevision > next || dirty() || pending || flight) {
+        setStatus('conflict', otherTabConflict());
+        return;
+      }
+      revision = next;
+      tabSync.announce(next);
+      setStatus('clean');
+    },
     get revision() {
       return revision;
     },

@@ -14,7 +14,7 @@ export async function imageBody(req) {
   for await (const part of req) { size += part.length; if (size > max) throw canvasError(413, 'IMAGE_SIZE', 'Ảnh phải nhỏ hơn 2 MB.'); parts.push(part); }
   return { mime, bytes: Buffer.concat(parts) };
 }
-function stableAssetId(ownerId, designId, mutationId) {
+export function stableAssetId(ownerId, designId, mutationId) {
   const hex = createHash('sha256').update(`${ownerId}:${designId}:${mutationId}`).digest('hex').slice(0, 32).split('');
   hex[12] = '5'; hex[16] = '8'; const h = hex.join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;

@@ -97,8 +97,16 @@ export class DesignsService {
     const record = { id: randomUUID(), ownerId: user.sub, title: title(input.title || localize('templates.draft.untitled')),
       source: resolved.source, provenance, policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1,
       document, documentHash: hash(document), createdAt: now, updatedAt: now, archivedAt: null };
+    let assets = [];
+    if (selected?.definition.authored) {
+      document.bindings = structuredClone(selected.definition.bindings);
+      document.personalization.mode = selected.definition.personalization;
+      document.schemaVersion = document.registryVersion = 3;
+      assets = await this.studioCatalog.setAssets.copyToDesign(document, selected.definition, record, this.mediaRoot, input.mutationId);
+      record.documentHash = hash(document);
+    }
     validateDocument(document);
-    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, []);
+    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, assets);
     return { ...result, design: designView(result.design) };
   }
   async regift(user, gift, input) {

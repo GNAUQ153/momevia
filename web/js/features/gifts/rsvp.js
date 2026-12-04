@@ -1,10 +1,14 @@
 import { message, setText, text } from '../../core/i18n.js';
-import { RSVP_STATUSES, isRsvpStatus } from '../../shared/rsvp.js';
+import { isRsvpStatus } from '../../shared/rsvp.js';
 
 import { escapeHtml } from '../../core/api.js';
 
 // Chỉ dùng mã nhận hiện có trong URL API; không lưu hoặc chia sẻ thông tin khách khác.
-// Biểu mẫu gồm tên khách mời (theo lượt nhận), trạng thái tham dự và lời nhắn ngắn.
+// Biểu mẫu gồm tên khách mời (theo lượt nhận), lời nhắn ngắn và hai nút: Không thể tham dự, Xác nhận tham dự.
+// Bấm nút là gửi ngay lựa chọn đó; khách bấm nút còn lại để đổi ý trước giờ sự kiện.
+// Thứ tự hai nút trên thiệp; "Chưa quyết định" vẫn hợp lệ ở máy chủ cho phản hồi cũ nhưng không còn nút riêng.
+const CHOICES = Object.freeze(['declined', 'attending']);
+
 export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, recipientName = '' }) {
   let state = initial, saving = false, timer;
   const cutoff = Date.parse(eventAt);
@@ -15,45 +19,44 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
     <p data-rsvp-current role="status"></p>
     <form data-rsvp-form>
       ${recipientName ? `<p class="rsvp-panel__guest">${text('rsvp.guest')} <strong>${escapeHtml(recipientName)}</strong></p>` : ''}
-      <label class="field"><span>${text('rsvp.choice')}</span><select name="status" required>
-        <option value="">${text('rsvp.choose')}</option>
-        ${RSVP_STATUSES.map(status => `<option value="${status}">${text(`rsvp.status.${status}`)}</option>`).join('')}
-      </select></label>
       <label class="field"><span>${text('rsvp.note')}</span><textarea name="note" maxlength="140" rows="3"></textarea></label>
-      <button class="btn btn--outline" type="submit">${text('rsvp.save')}</button>
+      <div class="rsvp-panel__choices">
+        ${CHOICES.map(status => `<button class="btn${status === 'attending' ? '' : ' btn--outline'}" type="submit" name="status" value="${status}" aria-pressed="false">${text(`rsvp.answer.${status}`)}</button>`).join('')}
+      </div>
       <p data-rsvp-feedback role="status"></p>
     </form>
   </section>`;
   const form = host.querySelector('form');
-  const select = form.elements.status;
+  const choices = [...form.querySelectorAll('button[name="status"]')];
   const note = form.elements.note;
-  const button = form.querySelector('button');
   const current = host.querySelector('[data-rsvp-current]');
   const feedback = host.querySelector('[data-rsvp-feedback]');
   // Dùng key riêng để trạng thái luôn được dịch đúng khi đổi VI/EN.
   function messageStatus(status) { return isRsvpStatus(status) ? status : 'unanswered'; }
   function renderCurrent() {
     setText(current, message(`rsvp.status.${messageStatus(state.status)}`));
-    select.disabled = note.disabled = button.disabled = saving || closed();
+    note.disabled = saving || closed();
+    for (const choice of choices) choice.disabled = note.disabled;
     if (closed()) {
       setText(feedback, message('rsvp.closed'));
     }
   }
   // Giữ form hiển thị khi đóng để người nhận biết vì sao không còn thao tác được.
   function refresh() {
-    select.value = isRsvpStatus(state.status) ? state.status : '';
+    for (const choice of choices) choice.setAttribute('aria-pressed', String(choice.value === state.status));
     if (typeof state.note === 'string' && document.activeElement !== note) note.value = state.note;
     renderCurrent();
   }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (closed()) return renderCurrent();
-    if (saving || !isRsvpStatus(select.value)) return;
+    const status = event.submitter?.value;
+    if (saving || !isRsvpStatus(status)) return;
     saving = true;
-    button.disabled = select.disabled = true;
+    for (const choice of choices) choice.disabled = true;
     setText(feedback, message('rsvp.saving'));
     try {
-      state = await submit(select.value, note.value.trim());
+      state = await submit(status, note.value.trim());
       if (signal.aborted || !host.isConnected) return;
       refresh();
       if (!closed()) setText(feedback, message('rsvp.saved'));

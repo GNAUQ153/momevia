@@ -128,6 +128,7 @@ export class CardView {
         fontSize: `${props.size}px`, fontWeight: String(props.weight ?? 400), color: props.color, textAlign: props.align,
         letterSpacing: `${props.letterSpacing ?? 0}px`, lineHeight: String(props.lineHeight ?? 1.25),
         textTransform: props.uppercase ? 'uppercase' : 'none',
+        textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
       return node;
     }

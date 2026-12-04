@@ -6,6 +6,13 @@ const INK = '#2b1f24';
 const PAPER = '#fffdf8';
 
 // Sticker bế: viền giấy trắng quanh hình, nét mực mảnh, bóng đổ rất nhẹ — đồng bộ một phong cách cho cả thư viện.
+const CUT_STROKE_WIDTH = 9;
+
+// The draggable button includes transparent space around the printed artwork.
+export function stickerFootprint(root) {
+  return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
+}
+
 export function renderSticker(id, { color, accent, animate, photoAssetIds, loopCount } = {}, assetUrl) {
   const sticker = stickerById(id);
   if (!sticker) return null;
@@ -24,7 +31,7 @@ export function renderSticker(id, { color, accent, animate, photoAssetIds, loopC
   }
   const tones = { color: color || sticker.color, accent: accent || sticker.accent, paper: PAPER, ink: INK };
   const tone = value => (value === 'none' ? 'none' : tones[value] ?? value);
-  const root = svg('svg', { viewBox: '-8 -8 116 116', class: 'cs-sticker', 'aria-hidden': 'true', focusable: 'false' });
+  const root = svg('svg', { viewBox: '-8 -8 116 116', class: 'cs-sticker', 'data-die-cut': '', 'aria-hidden': 'true', focusable: 'false' });
   const loops = loopCount ?? sticker.defaultLoops;
   if (sticker.motion && animate !== false) {
     root.dataset.motion = sticker.motion;
@@ -57,7 +64,7 @@ export function renderSticker(id, { color, accent, animate, photoAssetIds, loopC
     }
     const attrs = { d: part.d, transform: part.transform };
     // Viền bế: cùng hình, nét giấy dày phía sau.
-    if (part.cut !== false) (movingCut ?? cut).append(svg('path', { ...attrs, fill: PAPER, stroke: PAPER, 'stroke-width': 9 }));
+    if (part.cut !== false) (movingCut ?? cut).append(svg('path', { ...attrs, fill: PAPER, stroke: PAPER, 'stroke-width': CUT_STROKE_WIDTH }));
     const stroke = part.stroke ? tone(part.stroke) : INK;
     (movingArt ?? art).append(svg('path', { ...attrs, fill: tone(part.fill), stroke, 'stroke-width': part.width ?? 2.2,
       'stroke-dasharray': part.dash, pathLength: part.pathLength, class: joint === 'lower-sand' ? 'cs-sand-bed' : null }));

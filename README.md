@@ -93,16 +93,19 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Hộp thoại tạo thiệp trên trang chủ hiển thị mẫu cho từng loại cùng lựa chọn bắt đầu từ trang trống.
+- Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.
+- Bố cục mục lục: huy hiệu cạnh khung đầu tiên là **đĩa than** dẫn tới trang **Nhạc** (quay theo nhạc). Studio có thêm bước **Nhạc** trên thanh các bước.
+- **Câu chuyện nhiều chương**: mỗi khối câu chuyện là một chương có nhãn "Chương 01, 02…", ảnh minh hoạ và lựa chọn **Nền chương** (giấy ngà hoặc nền đậm màu con dấu).
+- Bộ thiết kế mới **Ivory Romance** (thiệp cưới ngà và đỏ rượu, hoa dâm bụt, thiên nga, dấu sáp hoa) với bố cục nội dung gợi ý: lời mời, gia đình hai bên, thông tin, lịch trình, lịch ngày vui, địa điểm, bản đồ, nhạc, hai chương câu chuyện, xác nhận tham dự và lời cảm ơn.
 
 **Các commit gần nhất trên `main`:**
 
-- `33d9285` — Merge pull request #54 from GNAUQ153:fix/studio-space-text (2026-12-03)
-- `7311bd6` — feat(studio): tách Thiệp chúc và Thiệp mời, thêm nội dung chi tiết sự kiện (2026-12-03)
-- `dafbd23` — fix(studio-space): ghép Thùng rác vào danh sách Mục của bạn (2026-12-03)
-- `5e2c51c` — Merge pull request #53 from GNAUQ153:feat/sticker-library (2026-12-03)
-- `b909324` — Merge pull request #52 from GNAUQ153:feat/gift-password (2026-12-03)
-- `c03821e` — Merge pull request #51 from GNAUQ153/redesign-ui (2026-12-03)
+- `bda76f3` — feat(studio): kéo-thả sắp xếp vật phẩm, cột chi tiết rộng bằng thiệp chính (2026-12-04)
+- `5cb6d64` — test(architecture): khởi động lại backend trước ca kiểm tra giới hạn đăng nhập (2026-12-04)
+- `34d5f4e` — feat(studio): thiệp mời chọn cách soạn từ đầu, bảng chỉnh sửa gọn hơn (2026-12-04)
+- `f8f6289` — chore(deploy): bỏ nhạc mp3 và tệp tham khảo khỏi gói tải lên Railway (2026-12-03)
+- `4344aef` — feat(studio): nhạc đĩa than, câu chuyện nhiều chương, bộ thiệp cưới Ivory Romance (2026-12-03)
+- `32cc49b` — feat(studio): thiệp mời theo hành trình - bìa, mục lục, trang con, khối gia đình và lịch tháng (2026-12-03)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

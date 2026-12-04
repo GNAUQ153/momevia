@@ -1,14 +1,16 @@
 import { t } from '../../../core/i18n.js';
-import { visibleDetailBlocks } from '../../../shared/card-studio/index.js';
+import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
+import { CARD_SIZE, cardPages, cardRsvpEnabled, pageCard, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
+import { CardView } from './card.js';
 import { html } from './paint.js';
 import { updateCardCountdowns } from './utilities.js';
 
-// Vùng nội dung chi tiết của thiệp mời: các khối xếp dọc bên dưới phong thư.
+// Vùng nội dung chi tiết của thiệp mời: các khối xếp dọc ngay bên dưới thiệp chính, người nhận lướt xuống để đọc.
 // Studio, Xem trước và trang người nhận dùng chung hàm này để không lệch cấu trúc khi xuất bản.
 
 const timeZone = 'Asia/Ho_Chi_Minh';
 const locale = () => globalThis.document?.documentElement.lang || 'vi';
-const mapsSearch = query => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+const mapsDirections = query => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(query);
 const mapsEmbed = query => 'https://www.google.com/maps?q=' + encodeURIComponent(query) + '&output=embed';
 
 function eventInstant(event) {
@@ -45,6 +47,46 @@ function calendarFile(event, at) {
   return URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
 }
 
+// Nút thêm vào lịch (Google Calendar và tệp .ics) dùng chung cho khối "Lưu ngày" và "Lịch ngày vui".
+function calendarActions(event, at, { signal, urls }) {
+  const file = html('a', 'cs-detail__button', t('cardStudio.details.downloadIcs'));
+  file.download = 'momevia-event.ics';
+  file.href = '#';
+  // Tạo tệp khi bấm để không giữ Blob URL lâu hơn cần thiết.
+  file.addEventListener('click', () => {
+    const url = calendarFile(event, at);
+    urls.push(url);
+    file.href = url;
+  }, { signal });
+  return html('div', 'cs-detail__actions', link(t('cardStudio.details.googleCalendar'), googleCalendar(event, at)), file);
+}
+
+// Lịch tháng bắt đầu từ thứ Hai; ngày sự kiện có hình tim.
+function monthCalendar(at) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' })
+    .formatToParts(at).map(part => [part.type, Number(part.value)]));
+  const { year, month, day } = parts;
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const weekday = new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' });
+  const head = Array.from({ length: 7 }, (_, index) => html('span', 'cs-calendar__weekday',
+    weekday.format(new Date(Date.UTC(2024, 0, 1 + index)))));
+  const cells = [...Array.from({ length: offset }, () => html('span', 'cs-calendar__day is-blank')),
+    ...Array.from({ length: days }, (_, index) => {
+      const value = index + 1;
+      const cell = html('span', 'cs-calendar__day' + (value === day ? ' is-event' : ''), String(value));
+      if (value === day) cell.setAttribute('aria-current', 'date');
+      return cell;
+    })];
+  const title = new Intl.DateTimeFormat(locale(), { timeZone, month: 'long', year: 'numeric' }).format(at);
+  const grid = html('div', 'cs-calendar__grid', ...head, ...cells);
+  grid.setAttribute('aria-hidden', 'true');
+  const caption = html('p', 'cs-calendar__month', title);
+  const spoken = html('p', 'visually-hidden', formatDate(at, { dateStyle: 'full' }));
+  return html('div', 'cs-calendar', caption, grid, spoken);
+}
+
 function googleCalendar(event, at) {
   const stamp = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const end = new Date(at.getTime() + 2 * 3600 * 1000);
@@ -53,14 +95,131 @@ function googleCalendar(event, at) {
   return 'https://calendar.google.com/calendar/render?' + params;
 }
 
+// Đĩa than: rãnh, nhãn giữa màu con dấu; quay khi nhạc đang phát.
+function vinyl(className = 'cs-vinyl') {
+  const disc = html('span', className, html('span', 'cs-vinyl__label', html('span', 'cs-vinyl__hole')));
+  disc.setAttribute('aria-hidden', 'true');
+  return disc;
+}
+
+/**
+ * Trình phát của khối Nhạc: đĩa than quay, nút Phát/Tạm dừng và Tắt tiếng.
+ * Nhạc tiếp tục khi khách chuyển trang con; dừng khi rời thiệp (dispose).
+ */
+function musicPlayer(block, { assetUrl, signal, players }) {
+  const track = block.trackId ? soundtrackById(block.trackId) : null;
+  const source = block.assetId ? assetUrl(block.assetId) : track?.src;
+  if (!source) return null;
+  const audio = html('audio');
+  audio.preload = 'none';
+  audio.loop = true;
+  audio.src = source;
+  const disc = vinyl('cs-vinyl cs-music__disc');
+  const play = html('button', 'cs-music__button is-primary', t('cardStudio.details.music.play'));
+  play.type = 'button';
+  const mute = html('button', 'cs-music__button', t('cardStudio.details.music.mute'));
+  mute.type = 'button';
+  mute.setAttribute('aria-pressed', 'false');
+  const status = html('p', 'cs-music__status');
+  status.setAttribute('role', 'status');
+  const sync = () => {
+    const playing = !audio.paused;
+    play.textContent = t(playing ? 'cardStudio.details.music.pause' : 'cardStudio.details.music.play');
+    disc.classList.toggle('is-playing', playing);
+  };
+  play.addEventListener('click', () => {
+    if (!audio.paused) return audio.pause();
+    status.textContent = '';
+    void audio.play().catch(error => { if (error.name !== 'AbortError') status.textContent = t('cardStudio.packet.audioError'); });
+  }, { signal });
+  mute.addEventListener('click', () => {
+    audio.muted = !audio.muted;
+    mute.setAttribute('aria-pressed', String(audio.muted));
+    mute.textContent = t(audio.muted ? 'cardStudio.details.music.unmute' : 'cardStudio.details.music.mute');
+  }, { signal });
+  for (const type of ['playing', 'pause', 'ended']) audio.addEventListener(type, sync, { signal });
+  players.audio.push(audio);
+  const name = block.assetId ? null : track ? t(track.titleKey) : null;
+  return html('div', 'cs-music', disc,
+    name ? html('p', 'cs-music__track', name) : null,
+    block.text?.trim() ? html('p', 'cs-music__quote', block.text.trim()) : null,
+    html('div', 'cs-music__controls', play, mute), audio, status);
+}
+
+/**
+ * Cách soạn phần thông tin dưới thiệp chính: 'sections' (các phần có sẵn), 'pages' (tự thiết kế từng trang),
+ * null khi người gửi chưa chọn (thiệp vẫn hiện các phần có sẵn của mẫu).
+ */
+export function detailsMode(design) {
+  const layout = design?.details?.layout;
+  if (layout === 'pages') return 'pages';
+  return layout ? 'sections' : null;
+}
+
+// Hai nút mẫu đúng vị trí khách bấm để phản hồi; biểu mẫu thật chỉ có trên thiệp gửi theo tên khách.
+function rsvpSample() {
+  const sample = html('div', 'cs-detail__rsvp', html('div', 'rsvp-panel__choices',
+    html('span', 'btn btn--outline', t('rsvp.answer.declined')), html('span', 'btn', t('rsvp.answer.attending'))));
+  sample.setAttribute('aria-hidden', 'true');
+  return sample;
+}
+
+// Địa chỉ hiển thị và chuỗi tìm trên Google Maps của khối Địa điểm (hoặc khối Bản đồ của thiệp cũ).
+// Người gửi để trống thì dùng địa điểm của sự kiện.
+function placeOf(block, event) {
+  const own = (block.type === 'map' ? block.query : block.text)?.trim();
+  const address = own || event.place?.trim() || '';
+  return { address, query: own || event.mapQuery?.trim() || address };
+}
+
+/**
+ * Địa điểm: bản đồ Google nhúng theo địa chỉ người gửi nhập và nút "Xem đường đi" mở chỉ đường tới đúng địa chỉ đó.
+ * Studio, Xem trước và người nhận cùng thấy bản đồ thật (Studio giữ lại khung bản đồ khi vẽ lại, xem studio.js).
+ */
+function placeBody(block, event) {
+  const { address, query } = placeOf(block, event);
+  if (!query) return null;
+  const map = html('iframe', 'cs-detail__map');
+  map.src = mapsEmbed(query);
+  map.loading = 'lazy';
+  map.referrerPolicy = 'no-referrer-when-downgrade';
+  map.title = t('cardStudio.details.mapTitle', { place: address || query });
+  return html('div', 'cs-detail__place', address ? html('p', 'cs-detail__address', address) : null, map,
+    html('div', 'cs-detail__actions', link(t('cardStudio.details.directions'), mapsDirections(query), 'cs-detail__button is-primary')));
+}
+
 /**
  * Nội dung của từng khối. Trả null khi khối chưa có gì để hiện (trang người nhận bỏ qua khối đó;
  * Studio hiện gợi ý nhập liệu thay thế).
  */
-function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls }) {
+function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls, players, placeholders }) {
   const event = design.event ?? {};
   const at = eventInstant(event);
   switch (block.type) {
+    case 'family': {
+      const sides = (block.sides ?? []).filter(side => side.label.trim() || side.names.trim() || side.place.trim());
+      const partners = (block.partners ?? []).map(name => name.trim()).filter(Boolean);
+      const monogram = block.monogram?.trim();
+      if (!sides.length && !partners.length && !monogram && !block.text?.trim()) return null;
+      const people = [];
+      partners.forEach((name, index) => {
+        if (index) people.push(html('span', 'cs-family__and', t('cardStudio.details.partnersJoin')));
+        people.push(html('strong', 'cs-family__partner', name));
+      });
+      return html('div', 'cs-family',
+        monogram ? html('p', 'cs-family__monogram', monogram) : null,
+        sides.length ? html('div', 'cs-family__sides', ...sides.map(side => html('div', 'cs-family__side',
+          side.label.trim() ? html('p', 'cs-family__label', side.label.trim()) : null,
+          side.names.trim() ? html('p', 'cs-family__names', side.names.trim()) : null,
+          side.place.trim() ? html('p', 'cs-family__place', side.place.trim()) : null))) : null,
+        paragraph(block.text, 'cs-family__announce'),
+        people.length ? html('p', 'cs-family__partners', ...people) : null);
+    }
+    case 'music':
+      return musicPlayer(block, { assetUrl, signal, players });
+    case 'calendar':
+      if (!at) return null;
+      return html('div', 'cs-detail__calendar', monthCalendar(at), calendarActions(event, at, { signal, urls }));
     case 'invitation':
     case 'rules':
     case 'thanks':
@@ -105,17 +264,7 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
         html('strong', 'cs-detail__day', formatDate(at, { day: '2-digit' })),
         html('span', 'cs-detail__month', formatDate(at, { month: 'long', year: 'numeric' })),
         event.time ? html('span', 'cs-detail__hour', formatDate(at, { timeStyle: 'short' })) : null);
-      const file = html('a', 'cs-detail__button', t('cardStudio.details.downloadIcs'));
-      file.download = 'momevia-event.ics';
-      file.href = '#';
-      // Tạo tệp khi bấm để không giữ Blob URL lâu hơn cần thiết.
-      file.addEventListener('click', () => {
-        const url = calendarFile(event, at);
-        urls.push(url);
-        file.href = url;
-      }, { signal });
-      return html('div', 'cs-detail__save', date,
-        html('div', 'cs-detail__actions', link(t('cardStudio.details.googleCalendar'), googleCalendar(event, at)), file));
+      return html('div', 'cs-detail__save', date, calendarActions(event, at, { signal, urls }));
     }
     case 'countdown': {
       if (!at) return null;
@@ -130,24 +279,9 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       return html('ol', 'cs-detail__timeline', ...entries.map(entry =>
         html('li', '', html('span', 'cs-detail__time', entry.time), html('span', '', entry.text))));
     }
-    case 'location': {
-      const place = block.text?.trim() || event.place?.trim();
-      if (!place) return null;
-      return html('div', 'cs-detail__place', html('p', 'cs-detail__address', place),
-        link(t('cardStudio.details.openMaps'), mapsSearch(event.mapQuery?.trim() || place)));
-    }
-    case 'map': {
-      const query = block.query?.trim() || event.mapQuery?.trim() || event.place?.trim();
-      if (!query) return null;
-      const open = link(t('cardStudio.details.openMaps'), mapsSearch(query));
-      if (block.display !== 'embed') return html('div', 'cs-detail__map-card', html('p', 'cs-detail__address', query), open);
-      const frame = html('iframe', 'cs-detail__map');
-      frame.src = mapsEmbed(query);
-      frame.loading = 'lazy';
-      frame.referrerPolicy = 'no-referrer-when-downgrade';
-      frame.title = t('cardStudio.details.mapTitle', { place: query });
-      return html('div', 'cs-detail__map-embed', frame, open);
-    }
+    case 'location':
+    case 'map':
+      return placeBody(block, event);
     case 'dressCode': {
       const swatches = (block.colors ?? []).map(value => {
         const swatch = html('span', 'cs-detail__swatch');
@@ -176,7 +310,10 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       const mounted = mountRsvp?.(host);
       const reply = mountReply ? html('div', 'cs-detail__reply') : null;
       if (reply) mountReply(reply);
-      if (!mounted && !reply) return paragraph(block.text) ?? null;
+      if (!mounted && !reply) {
+        if (!placeholders) return paragraph(block.text) ?? null;
+        return html('div', '', paragraph(block.text), rsvpSample());
+      }
       return html('div', '', paragraph(block.text), mounted ? host : null, reply);
     }
     default:
@@ -184,58 +321,133 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
   }
 }
 
+/** Lời ký tên cuối thiệp (vd. "Thương mến, Daisy & Ben"). */
+function signatureLine(design) {
+  const value = design.details?.signature?.trim();
+  return value ? html('p', 'cs-details__signature', value) : null;
+}
+
+/** Chữ trên bìa thiệp mời (phong thư đang đóng): người gửi soạn, để trống thì lấy tên và ngày của sự kiện. */
+export function coverCopy(design) {
+  if (design?.mode !== 'invitation') return null;
+  const cover = design.details?.cover ?? {};
+  const at = eventInstant(design.event);
+  const title = cover.title?.trim() || design.event?.title?.trim() || '';
+  const date = cover.date?.trim() || (at ? formatDate(at, { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/[/.-]/g, ' · ') : '');
+  if (!title && !date && !cover.kicker?.trim()) return null;
+  return { kicker: cover.kicker?.trim() || t('cardStudio.cover.kicker'), title, date };
+}
+
 /**
- * Dựng vùng nội dung chi tiết. `placeholders` (Studio) hiện gợi ý cho khối chưa có dữ liệu thay vì ẩn đi.
+ * Trang người gửi tự tạo (trang trắng) của thiệp mời: các trang thiệp ngoài trang chính.
+ * Nối tiếp sau các khối nội dung chi tiết, người nhận lướt tới như các trang khác của thiệp.
+ */
+export function detailCustomPages(design) {
+  if (design?.mode !== 'invitation') return [];
+  return cardPages(design).filter(page => page.id !== 'main');
+}
+
+export const customPageId = id => 'page:' + id;
+export const customPageTitle = (page, index) => page.title?.trim() || t('cardStudio.details.page.untitled', { number: index + 1 });
+
+// Trang tự tạo: thiệp cùng hệ toạ độ 600 × 840, co theo bề rộng khung.
+function customPage(design, page, { assetUrl, text, observers }) {
+  const view = new CardView({ assetUrl, text, interactive: true });
+  const card = view.render({ ...design, card: pageCard(design, page.id) });
+  const frame = html('div', 'cs-detail-page__frame', card);
+  const fit = width => { if (width) frame.style.setProperty('--card-scale', String(width / CARD_SIZE.width)); };
+  if (globalThis.ResizeObserver) {
+    const observer = new ResizeObserver(([entry]) => fit(entry.contentRect.width));
+    observer.observe(frame);
+    observers.push(observer);
+  }
+  const node = html('section', 'cs-detail cs-detail-page', frame);
+  node.dataset.pageId = page.id;
+  return node;
+}
+/**
+ * Dựng vùng nội dung chi tiết: các khối xếp dọc nối tiếp nhau, sau cùng là các trang người gửi tự tạo.
+ * Người nhận thấy vùng này ngay dưới thiệp chính sau khi chạm vào thiệp; Studio hiện cùng thứ tự bên dưới thiệp đang soạn.
+ * `placeholders` (Studio) hiện gợi ý cho khối chưa có dữ liệu.
  * @returns {{ element: HTMLElement, dispose: () => void, empty: boolean }}
  */
-export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false } = {}) {
+export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false, text = element => element.props.text } = {}) {
   const design = document.cardStudio;
   const lifetime = new AbortController();
   const urls = [];
+  const observers = [];
+  const custom = detailCustomPages(design).map(entry => customPage(design, entry, { assetUrl, text, observers }));
   const element = html('section', 'cs-details');
   element.setAttribute('aria-label', t('cardStudio.details.label'));
   element.style.setProperty('--details-bg', design.background.color);
   element.style.setProperty('--details-soft', design.background.accent);
   element.style.setProperty('--details-paper', design.card.paper);
   element.style.setProperty('--details-accent', design.seal.color);
-  let rendered = 0;
+  const nodes = [];
+  const players = { audio: [] };
+  const event = design.event ?? {};
+  // Tự thiết kế từng trang: chỉ các trang người gửi tạo; các phần có sẵn được giữ lại nhưng không hiện.
+  const pagesMode = detailsMode(design) === 'pages';
+  const blocks = pagesMode ? [] : visibleDetailBlocks(design);
+  // Khối Địa điểm đã kèm bản đồ: khối Bản đồ của thiệp cũ không lặp lại cùng một bản đồ.
+  const located = blocks.some(block => block.type === 'location' && placeOf(block, event).query);
+  let chapter = 0;
   let replyMounted = false;
   let rsvpMounted = false;
-  for (const block of visibleDetailBlocks(design)) {
+  for (const block of blocks) {
+    if (block.type === 'map' && located) continue;
     const first = block.type === 'rsvp' && !rsvpMounted;
     const reply = first && !replyMounted ? mountReply : undefined;
     if (reply) replyMounted = true;
     if (first && mountRsvp) rsvpMounted = true;
-    const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, signal: lifetime.signal, urls });
+    const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, signal: lifetime.signal,
+      urls, players, placeholders });
     if (!body && !placeholders) continue;
-    const section = html('section', 'cs-detail cs-detail--' + block.type,
+    // Khối câu chuyện là các chương đánh số; chương nền đậm dùng màu con dấu.
+    const label = block.type === 'story'
+      ? html('p', 'cs-detail__chapter', t('cardStudio.details.chapter', { number: String(++chapter).padStart(2, '0') })) : null;
+    const node = html('section', 'cs-detail cs-detail--' + block.type, label,
       html('h2', 'cs-detail__title', block.title?.trim() || t(`cardStudio.details.block.${block.type}.title`)),
       body ?? html('p', 'cs-detail__placeholder', t(`cardStudio.details.block.${block.type}.empty`)));
-    section.dataset.blockId = block.id;
-    element.append(section);
-    rendered++;
+    if (block.type === 'story' && block.tone === 'accent') node.classList.add('is-accent');
+    node.dataset.blockId = block.id;
+    nodes.push(node);
   }
   // Có RSVP/lời hồi đáp nhưng người gửi đã ẩn hoặc xóa khối RSVP: vẫn thêm ở cuối để khách phản hồi được.
+  // Studio, chế độ tự thiết kế: xác nhận tham dự luôn được thêm ở cuối thiệp nên hiện mẫu ở đó.
+  if (placeholders && pagesMode && !mountRsvp && cardRsvpEnabled(design)) {
+    nodes.push(html('section', 'cs-detail cs-detail--rsvp', html('h2', 'cs-detail__title', t('cardStudio.details.block.rsvp.title')),
+      html('p', 'cs-detail__placeholder', t('cardStudio.details.mode.rsvpAuto')), rsvpSample()));
+  }
   if (mountRsvp && !rsvpMounted) {
     const host = html('div', 'cs-detail__rsvp');
     host.dataset.rsvpHost = '';
     mountRsvp(host);
-    element.append(html('section', 'cs-detail cs-detail--rsvp', html('h2', 'cs-detail__title', t('cardStudio.details.block.rsvp.title')), host));
-    rendered++;
+    nodes.push(html('section', 'cs-detail cs-detail--rsvp', html('h2', 'cs-detail__title', t('cardStudio.details.block.rsvp.title')), host));
   }
   if (mountReply && !replyMounted) {
     const reply = html('div', 'cs-detail__reply');
     mountReply(reply);
-    element.append(html('section', 'cs-detail cs-detail--reply', reply));
-    rendered++;
+    nodes.push(html('section', 'cs-detail cs-detail--reply', reply));
   }
+  // Trang tự thiết kế đứng trước phần xác nhận tham dự tự thêm ở cuối.
+  if (pagesMode) element.append(...custom, ...nodes);
+  else element.append(...nodes, ...custom);
+  const signature = signatureLine(design);
+  if (signature && (nodes.length || custom.length)) element.append(signature);
   updateCardCountdowns(element);
   const timer = element.querySelector('[data-countdown-at]') ? setInterval(() => updateCardCountdowns(element), 1000) : null;
   return {
     element,
-    empty: rendered === 0,
+    empty: nodes.length === 0 && custom.length === 0,
     dispose() {
+      for (const audio of players.audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
       lifetime.abort();
+      for (const observer of observers) observer.disconnect();
       clearInterval(timer);
       for (const url of urls) URL.revokeObjectURL(url);
       element.remove();

@@ -1,33 +1,34 @@
 import { message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_LIMITS, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
-import { renderDetails } from '../render/details.js';
-import { CardExperience } from '../render/experience.js';
+import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
+import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
+import { modeChoices } from './details-panel.js';
 import { icon } from './icons.js';
+import { itemSections, sectionPicker } from './section-picker.js';
 
-// Nhóm công cụ nào hiển thị thiệp phóng lớn; còn lại hiển thị phong thư (cùng bộ render với người nhận).
-const CARD_TABS = new Set(['card', 'card-fonts']);
-// Nhóm công cụ theo loại thiệp: "Nội dung chi tiết" (khối ở vùng cuộn dưới phong thư) chỉ có ở thiệp mời.
-// Vật phẩm tương tác (trong phong thư) và khối nội dung chi tiết là hai nhóm tách biệt.
+// Nhóm công cụ của thanh bên trái. Vật phẩm hiện trong phong thư đang mở.
 const GROUPS = {
-  envelope: ['envelope', 'liner', 'background', 'envelope-stickers'],
+  envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects'],
   card: ['card', 'card-fonts', 'card-stickers'],
-  items: ['items', 'card-item', 'sound', 'photos', 'video', 'stickers', 'gift'],
-  details: ['details', 'event'],
-  effects: ['effects'],
+  items: ['items', ...Object.values(itemSections), 'decor', 'item-order'],
+  details: ['details'],
   reply: ['reply'],
 };
+const LEGACY = { envelope: ['liner'] };
 const INVITATION_GROUPS = new Set(['details']);
+const INVITATION_TABS = new Set(['cover']);
+// Thiệp mời và thiệp chúc đều có hai phần: Phong thư và Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
+const STAGE_OF = { envelope: 'envelope', card: 'card', items: 'card', details: 'card' };
 const groupsFor = mode => Object.keys(GROUPS).filter(group => mode === 'invitation' || !INVITATION_GROUPS.has(group));
 const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
-const ITEM_TABS = { card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
-const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab));
+const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab) || LEGACY[group]?.includes(tab));
 const horizontalRail = '(max-width: 860px)';
 const caption = (tag, className, label) => {
   const node = html(tag, className);
@@ -50,7 +51,12 @@ export class CardStudio {
   #panelKey = '';
   #railButtons = [];
   #panelToggle;
-  #viewButtons = [];
+  // Ba tab của khung thiết kế và dải trang của Nội dung chi tiết (Mục lục, trang có sẵn của mẫu, trang tự tạo).
+  #stageButtons = [];
+  #pageStrip = null;
+  #pageAdd = null;
+  #pageShape = '';
+  #detailsPage = 'hub';
   #envelopeTools;
   #canvasHint;
   #experience;
@@ -75,6 +81,38 @@ export class CardStudio {
     this.#showTab('envelope');
     this.#shortcuts();
     this.#watchLocale();
+    // Thiệp mời chưa chọn cách soạn: hỏi ngay khi Studio đã gắn vào trang.
+    const offer = () => {
+      if (this.#signal.aborted) return;
+      if (!this.element.isConnected) return requestAnimationFrame(offer);
+      this.#offerDetailsMode();
+    };
+    queueMicrotask(offer);
+  }
+
+  #offerDetailsMode() {
+    const design = this.#document().cardStudio;
+    if (design.mode !== 'invitation' || detailsMode(design)) return;
+    const dialog = html('dialog', 'cs-start');
+    dialog.setAttribute('aria-labelledby', 'cs-start-title');
+    const title = html('h2', 'cs-start__title', t('cardStudio.details.mode.ask'));
+    title.id = 'cs-start-title';
+    // Focus vào câu hỏi trước, không để thẻ lựa chọn đầu tiên trông như đã được chọn sẵn.
+    title.tabIndex = -1;
+    title.autofocus = true;
+    const later = html('button', 'cs-start__later', t('cardStudio.details.mode.later'));
+    later.type = 'button';
+    later.addEventListener('click', () => dialog.close());
+    dialog.append(html('p', 'cs-start__kicker', t('cardStudio.details.mode.kicker')), title,
+      html('p', 'cs-start__lead', t('cardStudio.details.mode.askNote')),
+      modeChoices(mode => {
+        dialog.close();
+        this.#api.setDetailsMode(mode);
+      }), later);
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    this.#signal.addEventListener('abort', () => dialog.remove(), { once: true });
+    this.element.append(dialog);
+    dialog.showModal();
   }
 
   // Phím lưu gửi ngay thay đổi đang chờ. Hoàn tác văn bản trong ô nhập do trình duyệt xử lý.
@@ -88,8 +126,11 @@ export class CardStudio {
       const document = this.element.ownerDocument;
       const elementField = field && this.#selection && this.#panelBody.contains(field);
       // Chọn lớp có thể thay bảng thuộc tính và làm focus rơi về body.
-      if (this.#viewName() === 'card' && target instanceof Element &&
-          (this.element.contains(target) || (target === document.body && !document.querySelector('dialog[open], [aria-modal="true"]')))) {
+      if (!(target instanceof Element) || (!this.element.contains(target) && target !== document.body)) return;
+      const editingCard = this.#viewName() !== 'envelope';
+      if (!command && !editingCard) return;
+      if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
+      if (editingCard) {
         if (elementField && event.key === 'Escape') {
           event.preventDefault();
           this.#editor.element.focus({ preventScroll: true });
@@ -172,7 +213,8 @@ export class CardStudio {
         const elements = studio.#page(design).elements;
         const index = elements.findIndex(item => item.id === source.id);
         elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
-        declareImages(document, [...(copy.props.photoAssetIds ?? []), ...(copy.props.prizes ?? []).map(prize => prize.assetId).filter(Boolean)]);
+        declareImages(document, [copy.props.assetId, ...(copy.props.photoAssetIds ?? []),
+          ...(copy.props.prizes ?? []).map(prize => prize.assetId)].filter(Boolean));
       }, label);
       if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
     };
@@ -196,9 +238,9 @@ export class CardStudio {
       const old = design.items[key];
       const previous = [old?.assetId, old?.posterId].filter(Boolean);
       if (item) {
-        const { x, y, color, message, caption, frame, posterId, animate } = old ?? {};
-        const style = { record: { color, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
-        const settings = Object.fromEntries(Object.entries({ x, y, ...style }).filter(([, value]) => value !== undefined));
+        const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate } = old ?? {};
+        const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
+        const settings = Object.fromEntries(Object.entries({ x, y, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
         design.items[key] = { ...settings, ...item };
       } else if (key === 'card') design.items.card.enabled = false;
       else delete design.items[key];
@@ -213,17 +255,110 @@ export class CardStudio {
     const state = { stickerTheme: 'all', detailBlock: null };
     const detailLabel = t('cardStudio.details.history');
     const findBlock = (design, id) => design.details?.blocks.find(block => block.id === id);
-    const declareVideo = (document, assetId) => {
+    const declareMedia = (document, assetId, kind) => {
       if (document.schemaVersion < 3) document.schemaVersion = document.registryVersion = 3;
-      if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ assetId, kind: 'video' });
+      if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ assetId, kind });
     };
+    const decorLabel = t('cardStudio.packet.history');
     return {
       state,
-      // Nội dung chi tiết (chỉ thiệp mời): khối ở vùng cuộn dưới phong thư, không phải vật phẩm trong phong thư.
-      detailBlocks: () => studio.#document().cardStudio.details?.blocks ?? [],
-      seedDetails() {
-        update(design => { if (design.mode === 'invitation') design.details = createDetails(); }, detailLabel);
+      reportError: error => studio.#host.onError(error),
+      customPage: () => studio.#customPage(),
+      openDetailPage: id => studio.#openDetailPage(id),
+      // Cách soạn phần thông tin dưới thiệp chính; nội dung của cách kia vẫn giữ nguyên để quay lại.
+      setDetailsMode(mode) {
+        update(design => {
+          if (design.mode !== 'invitation') return;
+          design.details ??= createDetails();
+          design.details.layout = mode === 'pages' ? 'pages' : 'scroll';
+        }, t('cardStudio.details.mode.history'));
+        state.detailBlock = null;
+        studio.#detailsPage = 'hub';
+        studio.#renderPanel(true);
+        studio.#syncView();
       },
+      // Trang trí trong phong thư: thêm hình (xếp so le để không chồng lên nhau), đổi hiệu ứng, kéo vị trí, xoá.
+      addDecor(stickerId) {
+        update(design => {
+          const stickers = design.items.decor?.stickers ?? [];
+          if (stickers.length >= CARD_LIMITS.decor) throw new Error(t('cardStudio.decor.limit', { count: CARD_LIMITS.decor }));
+          const spot = stickers.length % 8;
+          const x = [-26, 26, -16, 16, -30, 30, 0, 0][spot];
+          const y = [-20, -20, 18, 18, 0, 0, -28, 24][spot];
+          design.items.decor = { kind: 'decor', stickers: [...stickers, { id: elementId(), stickerId, effect: 'shake', x, y }] };
+        }, decorLabel);
+      },
+      patchDecor(id, fields, options) {
+        update(design => {
+          const entry = design.items.decor?.stickers.find(item => item.id === id);
+          if (entry) Object.assign(entry, fields);
+        }, decorLabel, options);
+      },
+      removeDecor(id) {
+        update(design => {
+          const decor = design.items.decor;
+          if (!decor) return;
+          decor.stickers = decor.stickers.filter(item => item.id !== id);
+          if (!decor.stickers.length) delete design.items.decor;
+        }, decorLabel);
+      },
+      // Trang trắng của Nội dung chi tiết (thiệp mời): một trang thiệp không có phần tử, giấy theo bộ mẫu.
+      addDetailPage() {
+        const id = elementId();
+        pageUpdate(design => {
+          if (design.mode !== 'invitation') return;
+          if (design.pages.length >= CARD_LIMITS.pages) throw new Error(t('cardStudio.page.limit', { count: CARD_LIMITS.pages }));
+          const card = createCardDesign({ templateId: design.templateId, copy: t }).card;
+          card.elements = [];
+          design.pages.push({ id, title: '', card });
+        });
+        if (cardPages(studio.#document().cardStudio).some(page => page.id === id)) studio.#openDetailPage(id);
+      },
+      duplicateDetailPage(id) {
+        const copyId = elementId();
+        pageUpdate(design => {
+          const index = design.pages.findIndex(page => page.id === id);
+          if (index < 0 || id === 'main') return;
+          const copy = structuredClone(pageCard(design, id));
+          for (const element of copy.elements) element.id = elementId();
+          design.pages.splice(index + 1, 0, { id: copyId, title: design.pages[index].title, card: copy });
+        });
+        if (cardPages(studio.#document().cardStudio).some(page => page.id === copyId)) studio.#openDetailPage(copyId);
+      },
+      // Đổi chỗ với trang tự tạo liền kề (bỏ qua trang chính).
+      moveDetailPage(id, direction) {
+        pageUpdate(design => {
+          const custom = design.pages.filter(page => page.id !== 'main');
+          const index = custom.findIndex(page => page.id === id);
+          const other = custom[index + direction];
+          if (index < 0 || !other) return;
+          const from = design.pages.indexOf(custom[index]);
+          const to = design.pages.indexOf(other);
+          [design.pages[from], design.pages[to]] = [design.pages[to], design.pages[from]];
+        });
+      },
+      removeDetailPage(id) {
+        if (id === 'main') return;
+        pageUpdate((design, document) => {
+          const before = assetIds(document);
+          design.pages = design.pages.filter(page => page.id !== id);
+          if (design.items.card.pageId === id) delete design.items.card.pageId;
+          releaseUnusedAssets(document, before);
+        });
+        studio.#select(null);
+        studio.#detailsPage = 'hub';
+        studio.#showTab('details');
+      },
+      // Trường chung của vùng nội dung chi tiết: bìa, lời ký tên.
+      updateDetails(mutate, options) {
+        update(design => {
+          if (design.mode !== 'invitation') return;
+          design.details ??= { blocks: [] };
+          mutate(design.details);
+        }, detailLabel, options);
+      },
+      // Nội dung chi tiết (chỉ thiệp mời): khối nằm ngay dưới thiệp chính, không phải vật phẩm trong phong thư.
+      detailBlocks: () => studio.#document().cardStudio.details?.blocks ?? [],
       addDetailBlock(type) {
         const block = createDetailBlock(type);
         update(design => {
@@ -243,9 +378,11 @@ export class CardStudio {
         update(design => {
           const blocks = design.details?.blocks;
           const index = blocks?.findIndex(block => block.id === id) ?? -1;
+          if (index < 0) return;
           const target = index + delta;
-          if (index < 0 || target < 0 || target >= blocks.length) return;
-          blocks.splice(target, 0, ...blocks.splice(index, 1));
+          if (target < 0 || target >= blocks.length) return;
+          const [moved] = blocks.splice(index, 1);
+          blocks.splice(target, 0, moved);
         }, detailLabel);
       },
       removeDetailBlock(id) {
@@ -261,8 +398,8 @@ export class CardStudio {
       async uploadDetailMedia(id, files) {
         const block = findBlock(studio.#document().cardStudio, id);
         if (!block || !files.length) return;
-        const video = block.type === 'video';
-        const upload = video ? studio.#host.uploadVideo : studio.#host.upload;
+        const kind = { video: 'video', music: 'audio' }[block.type] ?? 'image';
+        const upload = { video: studio.#host.uploadVideo, audio: studio.#host.uploadAudio, image: studio.#host.upload }[kind];
         if (!upload) return studio.#host.onError(new Error(t('cardStudio.tf.videoUnavailable')));
         const key = 'detail:' + id;
         if (pendingItems.has(key)) return;
@@ -284,8 +421,8 @@ export class CardStudio {
             }
             const previous = target.assetId;
             target.assetId = ids[0];
-            if (video) declareVideo(document, ids[0]);
-            else declareImages(document, [ids[0]]);
+            if (kind === 'image') declareImages(document, [ids[0]]);
+            else declareMedia(document, ids[0], kind);
             if (previous) releaseUnusedAssets(document, [previous]);
           }, detailLabel);
         } catch (error) {
@@ -380,6 +517,10 @@ export class CardStudio {
       },
       patchItem(key, fields, options) {
         update(design => { if (design.items[key]) Object.assign(design.items[key], fields); }, t('cardStudio.packet.history'), options);
+      },
+      rotateItem(kind, rotation) {
+        const position = studio.#experience.positionAtAngle(kind, rotation);
+        this.patchItem(kind, { ...position, rotation }, { merge: 'item.rotation.' + kind });
       },
       async attachPoster(file) {
         const token = Symbol();
@@ -547,21 +688,25 @@ export class CardStudio {
         const model = newElement(kind, studio.#document().cardStudio);
         update(design => {
           const list = studio.#page(design).elements;
-          if (model.type === 'utility') {
+          if (studio.#customPage()) {
+            // Trang tự tạo: xếp phần tử mới ngay dưới nội dung đã có để không chồng lên nhau.
+            const bottom = list.reduce((lowest, item) => Math.max(lowest, item.y + item.height), 24);
+            model.y = Math.max(24, Math.min(bottom + 16, CARD_SIZE.height - 24 - model.height));
+          } else if (model.type === 'utility') {
             const spots = [325, 565, 85];
             model.y = spots.find(y => !list.some(item => item.type === 'utility' && Math.abs(item.y - y) < 100)) ?? model.y;
           }
           list.push(model);
         }, t('cardStudio.history.add'));
         studio.#select(model.id);
-        studio.#showTab(studio.#tab === 'card-fonts' ? 'card-fonts' : 'card');
+        studio.#showTab(studio.#customPage() ? 'details' : studio.#tab === 'card-fonts' ? 'card-fonts' : 'card');
       },
       addSticker(id, target) {
         const model = newSticker(id, target);
         update(design => { (target === 'envelope' ? design.envelope.stickers : studio.#page(design).elements).push(model); }, t('cardStudio.history.sticker'));
         if (target === 'card') {
           studio.#select(model.id);
-          studio.#showTab('card');
+          studio.#showTab(studio.#editTab());
         }
       },
       removeElement(id, reason) {
@@ -603,7 +748,11 @@ export class CardStudio {
           studio.#host.onError(error);
         }
       },
-      select: id => { studio.#select(id); studio.#showTab('card'); },
+      select: id => {
+        studio.#select(id);
+        studio.#showTab(studio.#editTab());
+        studio.#editor.element.focus({ preventScroll: true });
+      },
       selectedTextId: () => studio.#selection,
       selectFontTarget: id => studio.#select(id),
       showTab: tab => studio.#showTab(tab),
@@ -656,21 +805,48 @@ export class CardStudio {
     setAttr(button, 'aria-label', label);
     setAttr(button, 'title', label);
     button.addEventListener('click', () => {
-      if (tab === this.#tab) {
+      if (groupOf(this.#tab) === tab) {
         this.#setPanelCollapsed(!this.element.hasAttribute('data-panel-collapsed'));
         return;
       }
       if (tab !== 'card') this.#select(null);
-      this.#showTab(tab);
+      // Mở nhóm Chi tiết từ thanh bên: về danh sách khối, không mở lại trang tự tạo đang dở.
+      if (tab === 'details') this.#detailsPage = 'hub';
+      this.#showTab(GROUPS[tab][0]);
     }, { signal: this.#signal });
     this.#railButtons.push(button);
+    return button;
+  }
+
+  // Thanh biểu tượng thu gọn (icon + nhãn nhỏ) hoặc mở rộng (icon + tên một hàng); trình duyệt nhớ lựa chọn.
+  #railExpander() {
+    const key = 'momevia:studio:rail-expanded';
+    let expanded = false;
+    try { expanded = globalThis.localStorage.getItem(key) === 'true'; } catch { /* Bộ nhớ bị chặn: dùng mặc định. */ }
+    const label = caption('span', 'cs-rail__label', message('cardStudio.rail.expand'));
+    const button = html('button', 'cs-rail__expand', icon('chevrons', 18), label);
+    button.type = 'button';
+    const sync = () => {
+      this.element.toggleAttribute('data-rail-expanded', expanded);
+      button.setAttribute('aria-pressed', String(expanded));
+      const text = message(expanded ? 'cardStudio.rail.collapse' : 'cardStudio.rail.expand');
+      setText(label, message(expanded ? 'cardStudio.rail.collapseShort' : 'cardStudio.rail.expandShort'));
+      setAttr(button, 'aria-label', text);
+      setAttr(button, 'title', text);
+    };
+    button.addEventListener('click', () => {
+      expanded = !expanded;
+      try { globalThis.localStorage.setItem(key, String(expanded)); } catch { /* Chỉ giữ trong phiên. */ }
+      sync();
+    }, { signal: this.#signal });
+    sync();
     return button;
   }
 
   #body() {
     this.#rail = html('nav', 'cs-rail');
     setAttr(this.#rail, 'aria-label', message('cardStudio.rail.label'));
-    this.#rail.append(...groupsFor(this.#document().cardStudio.mode).map(tab => this.#railItem(tab)));
+    this.#rail.append(...groupsFor(this.#document().cardStudio.mode).map(tab => this.#railItem(tab)), this.#railExpander());
     this.#panelTitle = html('h2', 'cs-panel__title');
     this.#panelBody = html('div', 'cs-panel__body');
     this.#panelBody.id = 'card-studio-settings';
@@ -700,8 +876,15 @@ export class CardStudio {
       assetUrl: this.#host.assetUrl, labels: playerLabels(), signal: this.#signal,
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
-      onItem: kind => this.#showTab(ITEM_TABS[kind]),
-      onItemMove: (kind, position) => this.#api.patchItem(kind, position),
+      editItem: kind => {
+        if (kind !== 'decor' && groupOf(this.#tab) !== 'items') return false;
+        this.#showTab(kind === 'decor' ? kind : itemSections[kind]);
+        return true;
+      },
+      onItemMove: (kind, position) => (kind.startsWith('decor:')
+        ? this.#api.patchDecor(kind.slice('decor:'.length), position) : this.#api.patchItem(kind, position)),
+      onItemRemove: kind => (kind.startsWith('decor:')
+        ? this.#api.removeDecor(kind.slice('decor:'.length)) : this.#api.setItem(kind, null)),
     });
     this.#editor = new CardEditor({
       signal: this.#signal, assetUrl: this.#host.assetUrl,
@@ -709,6 +892,8 @@ export class CardStudio {
       placeholder: element => this.#api.placeholder(element),
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
       onSelect: id => this.#select(id, { fromCanvas: true }),
+      // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
+      onFit: scale => this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px'),
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
       onDelete: (id, reason) => this.#api.removeElement(id, reason),
       onDuplicate: id => this.#api.duplicate(id),
@@ -719,15 +904,20 @@ export class CardStudio {
         this.#panelBody.querySelector('textarea')?.focus();
       },
     });
-    // Thiệp mời: khung xem vùng nội dung chi tiết, dựng bằng cùng hàm với trang người nhận.
+    // Thiệp mời: nội dung chi tiết dựng bằng cùng hàm với trang người nhận, nằm ngay dưới thiệp chính trong khung cuộn.
     const details = html('div', 'cs-canvas__details');
     details.addEventListener('click', event => {
+      if (event.target.closest('a, button, video, iframe, input, select, textarea')) return;
+      // Nhấn vào trang tự tạo: mở trang đó để soạn như một tấm thiệp.
+      const page = event.target.closest('[data-page-id]');
+      if (page) return this.#openDetailPage(page.dataset.pageId);
       const section = event.target.closest('[data-block-id]');
-      if (!section || event.target.closest('a, button, video, iframe, input, select, textarea')) return;
+      if (!section) return;
       this.#api.state.detailBlock = section.dataset.blockId;
       this.#showTab('details');
     }, { signal: this.#signal });
-    this.#views = { envelope: holder, card: this.#editor.element, details };
+    const flow = html('div', 'cs-canvas__flow');
+    this.#views = { envelope: holder, card: this.#editor.element, details, flow };
   }
 
   #select(id, { fromCanvas = false } = {}) {
@@ -736,15 +926,47 @@ export class CardStudio {
     this.#editor.select(id);
     if (fromCanvas && id) {
       const selected = this.#page(this.#document().cardStudio).elements.find(item => item.id === id);
-      if (this.#tab !== 'card-fonts' || selected?.type !== 'text') this.#tab = 'card';
+      if (!this.#customPage() && (this.#tab !== 'card-fonts' || selected?.type !== 'text')) this.#tab = 'card';
       this.#setPanelCollapsed(false);
     }
     this.#renderPanel(true);
     this.#syncRail();
   }
 
+  // Trang tự tạo đang mở ở Nội dung chi tiết (mã trang), hoặc null.
+  #customPage() {
+    if (this.#tab !== 'details' || !this.#detailsPage.startsWith('page:')) return null;
+    const id = this.#detailsPage.slice('page:'.length);
+    return detailCustomPages(this.#document().cardStudio).some(page => page.id === id) ? id : null;
+  }
+
+  #editTab() {
+    return this.#customPage() ? 'details' : 'card';
+  }
+
+  #openDetailPage(id) {
+    this.#select(null);
+    this.#detailsPage = customPageId(id);
+    this.#showTab('details');
+  }
+
+  // Thiệp mời: Thiệp chính luôn là trang 'main'; trang tự tạo chỉ soạn trong Nội dung chi tiết.
+  #syncPage() {
+    if (this.#document().cardStudio.mode !== 'invitation') return;
+    const next = this.#customPage() ?? 'main';
+    if (next === this.#pageId) return;
+    this.#pageId = next;
+    this.#selection = null;
+    this.#editor.select(null);
+  }
+
   #showTab(tab, { keepPanel = false } = {}) {
+    if (tab === 'envelope' || tab === 'cover') {
+      this.#experience.reset();
+      this.#experience.envelope.rotateTo(0, 0);
+    } else this.#experience.closeItem();
     this.#tab = tab;
+    this.#syncPage();
     if (keepPanel) this.#syncRail();
     else this.#setPanelCollapsed(false);
     this.#renderPanel(true);
@@ -785,45 +1007,151 @@ export class CardStudio {
   }
 
   #detailsView = null;
+  #detailsSignature = null;
 
   #renderDetailsView(document) {
     const holder = this.#views.details;
-    const scroll = holder.scrollTop;
-    this.#detailsView?.dispose();
-    this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true });
+    const flow = this.#views.flow;
+    const scroll = flow.scrollTop;
+    const design = document.cardStudio;
     const active = this.#api.state.detailBlock;
+    // Chỉ vẽ lại khi nội dung chi tiết đổi: sửa phong thư hay thiệp chính không làm bản đồ Google tải lại.
+    const signature = JSON.stringify([globalThis.document.documentElement.lang, design.mode, design.details, design.event, design.pages,
+      design.card, document.bindings, document.personalization?.mode]);
+    if (signature === this.#detailsSignature && this.#detailsView && holder.isConnected) {
+      for (const node of this.#detailsView.element.querySelectorAll('[data-block-id]')) node.classList.toggle('is-selected', node.dataset.blockId === active);
+      return;
+    }
+    this.#detailsSignature = signature;
+    const previous = this.#detailsView;
+    this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true,
+      text: element => cardText(document, element) });
+    // Bản đồ cùng địa chỉ: đưa khung cũ sang chỗ mới. moveBefore (Chrome 133+) giữ nguyên trang đã tải;
+    // trình duyệt chưa hỗ trợ thì dùng khung mới (tải lại một lần).
+    if (previous) {
+      const frames = new Map([...previous.element.querySelectorAll('iframe.cs-detail__map')].map(frame => [frame.src, frame]));
+      for (const frame of this.#detailsView.element.querySelectorAll('iframe.cs-detail__map')) {
+        const old = frames.get(frame.src);
+        if (!old || typeof frame.parentNode.moveBefore !== 'function' || !old.isConnected) continue;
+        frames.delete(frame.src);
+        holder.append(this.#detailsView.element);
+        frame.parentNode.moveBefore(old, frame);
+        frame.remove();
+      }
+      previous.dispose();
+    }
     if (active) this.#detailsView.element.querySelector(`[data-block-id="${active}"]`)?.classList.add('is-selected');
-    holder.replaceChildren(this.#detailsView.empty
-      ? html('p', 'cs-canvas__details-empty', t('cardStudio.details.emptyView')) : this.#detailsView.element);
-    holder.scrollTop = scroll;
+    const mode = detailsMode(document.cardStudio);
+    // Chưa chọn cách soạn: hỏi ngay dưới thiệp chính, đúng chỗ nội dung sẽ hiện.
+    if (!mode) holder.replaceChildren(html('div', 'cs-canvas__mode', html('h2', '', t('cardStudio.details.mode.ask')),
+      html('p', '', t('cardStudio.details.mode.askNote')), modeChoices(this.#api.setDetailsMode)));
+    else holder.replaceChildren(this.#detailsView.empty
+      ? html('p', 'cs-canvas__details-empty', t(mode === 'pages' ? 'cardStudio.page.none' : 'cardStudio.details.emptyView'))
+      : this.#detailsView.element);
+    flow.scrollTop = scroll;
   }
 
+  // 'flow': thiệp chính của thiệp mời và nội dung chi tiết bên dưới, đúng thứ tự người nhận lướt xem.
+  // 'card': thiệp chúc hoặc trang tự tạo đang mở. 'envelope': phong thư và vật phẩm.
   #viewName() {
-    if (groupOf(this.#tab) === 'details') return 'details';
-    if (CARD_TABS.has(this.#tab)) return 'card';
-    if (this.#tab === 'card-stickers') return 'card';
-    return 'envelope';
+    const group = groupOf(this.#tab);
+    if (group !== 'card' && group !== 'details') return 'envelope';
+    if (this.#customPage()) return 'card';
+    return this.#document().cardStudio.mode === 'invitation' ? 'flow' : 'card';
   }
 
   #syncView() {
     const name = this.#viewName();
     const view = this.#views[name];
+    if (name === 'flow' && this.#editor.element.parentElement !== view) view.replaceChildren(this.#editor.element, this.#views.details);
     if (this.#canvasView.firstElementChild !== view) this.#canvasView.replaceChildren(view);
     this.element.dataset.view = name;
-    for (const button of this.#viewButtons) button.setAttribute('aria-pressed', String(button.dataset.canvasView === name));
+    this.element.toggleAttribute('data-custom-page', Boolean(this.#customPage()));
+    // Thiệp chính và nội dung chi tiết đặt trên cùng phông nền với phong thư, như người nhận thấy.
+    applyBackground(this.#canvasView, this.#document().cardStudio.background);
+    this.#syncStages();
     this.#envelopeTools.hidden = name !== 'envelope';
-    setText(this.#canvasHint, message({ card: 'cardStudio.canvas.cardHint', details: 'cardStudio.canvas.detailsHint' }[name] ?? 'cardStudio.canvas.envelopeHint'));
+    const hint = groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint'
+      : this.#customPage() ? 'cardStudio.canvas.pageHint'
+      : { card: 'cardStudio.canvas.cardHint', flow: 'cardStudio.canvas.flowHint' }[name] ?? 'cardStudio.canvas.envelopeHint';
+    setText(this.#canvasHint, message(hint));
     const document = this.#document();
-    if (name === 'details') {
-      this.#renderDetailsView(document);
-      const active = this.#api.state.detailBlock;
-      if (active) requestAnimationFrame(() => this.#views.details.querySelector(`[data-block-id="${active}"]`)?.scrollIntoView({ block: 'nearest' }));
-    } else if (name === 'card') {
+    if (name === 'card' || name === 'flow') {
       this.#editor.render(this.#pageDesign(document.cardStudio));
       requestAnimationFrame(() => this.#editor.fit());
-    } else {
+    }
+    if (name === 'flow') {
+      this.#renderDetailsView(document);
+      // Nhóm Chi tiết: cuộn tới khối đang soạn, hoặc tới đầu vùng chi tiết ngay dưới thiệp chính.
+      if (groupOf(this.#tab) === 'details') requestAnimationFrame(() => {
+        const active = this.#api.state.detailBlock;
+        const target = active ? this.#views.details.querySelector(`[data-block-id="${active}"]`) : null;
+        if (target) target.scrollIntoView({ block: 'nearest' });
+        else if (this.#views.flow.scrollTop < this.#views.details.offsetTop - this.#views.flow.clientHeight / 2)
+          this.#views.flow.scrollTo({ top: this.#views.details.offsetTop - 12 });
+      });
+    } else if (name === 'envelope') {
       this.#experience.render(document);
       if (OPEN_TABS.has(this.#tab) && !this.#experience.opened) void this.#openQuietly();
+    }
+  }
+
+  #stages() {
+    return ['envelope', 'card'];
+  }
+
+  #goToStage(stage) {
+    this.#select(null);
+    // Bấm Thiệp chính khi đang soạn trang tự tạo: quay về thiệp chính.
+    this.#detailsPage = 'hub';
+    this.#showTab(stage, { keepPanel: true });
+    if (this.#viewName() === 'flow') this.#views.flow.scrollTo({ top: 0 });
+  }
+
+  // Thiệp chính, rồi đến các trang người gửi tự tạo (nối tiếp sau nội dung chi tiết).
+  #detailPages() {
+    const design = this.#document().cardStudio;
+    return [{ id: 'main', label: message('cardStudio.page.main') },
+      ...detailCustomPages(design).map((page, index) => ({ id: customPageId(page.id), label: customPageTitle(page, index) }))];
+  }
+
+  // Đánh dấu tab đang mở; dải trang chỉ hiện ở Thiệp chính của thiệp mời và dựng lại khi danh sách trang đổi.
+  #syncStages() {
+    if (!this.#pageStrip) return;
+    const design = this.#document().cardStudio;
+    const active = STAGE_OF[groupOf(this.#tab)] ?? null;
+    for (const button of this.#stageButtons) {
+      if (button.dataset.stage === active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    // Dải trang chỉ có khi tự thiết kế từng trang (hoặc thiệp cũ đã có trang tự tạo).
+    const pagesMode = detailsMode(design) === 'pages';
+    this.#pageStrip.hidden = design.mode !== 'invitation' || !['flow', 'card'].includes(this.#viewName())
+      || (!pagesMode && !detailCustomPages(design).length);
+    if (this.#pageStrip.hidden) return;
+    this.#pageAdd.hidden = !pagesMode;
+    const pages = this.#detailPages();
+    const shape = JSON.stringify(pages.map(page => [page.id, typeof page.label === 'string' ? page.label : '']));
+    if (shape !== this.#pageShape) {
+      this.#pageShape = shape;
+      this.#pageStrip.replaceChildren(...pages.map(page => {
+        const button = html('button', 'cs-page-chip' + (page.id.startsWith('page:') ? ' is-custom' : ''), caption('span', '', page.label));
+        button.type = 'button';
+        button.dataset.page = page.id;
+        button.addEventListener('click', () => {
+          if (page.id === 'main') return this.#goToStage('card');
+          this.#select(null);
+          this.#detailsPage = page.id;
+          this.#showTab('details', { keepPanel: true });
+        }, { signal: this.#signal });
+        return button;
+      }), this.#pageAdd);
+    }
+    this.#pageAdd.disabled = cardPages(design).length >= CARD_LIMITS.pages;
+    const current = this.#customPage() ? this.#detailsPage : 'main';
+    for (const chip of this.#pageStrip.querySelectorAll('[data-page]')) {
+      if (chip.dataset.page === current) chip.setAttribute('aria-current', 'page');
+      else chip.removeAttribute('aria-current');
     }
   }
 
@@ -849,19 +1177,22 @@ export class CardStudio {
       button.addEventListener('click', onClick, { signal: this.#signal });
       return button;
     };
-    const views = this.#document().cardStudio.mode === 'invitation' ? ['envelope', 'card', 'details'] : ['envelope', 'card'];
-    this.#viewButtons = views.map(name => {
-      const button = tool(message(`cardStudio.tab.${name}`), name, () => {
-        if (this.#viewName() === name) return;
-        if (name === 'envelope') this.#select(null);
-        this.#showTab(name, { keepPanel: true });
-      }, 'cs-view-button');
-      button.dataset.canvasView = name;
+    this.#stageButtons = this.#stages().map(stage => {
+      const button = html('button', 'cs-stage-tab', icon(stage, 17), caption('span', '', message(`cardStudio.stage.${stage}`)));
+      button.type = 'button';
+      button.dataset.stage = stage;
+      button.addEventListener('click', () => this.#goToStage(stage), { signal: this.#signal });
       return button;
     });
-    const switcher = html('div', 'cs-view-switch', ...this.#viewButtons);
-    switcher.setAttribute('role', 'group');
-    setAttr(switcher, 'aria-label', message('cardStudio.canvas.view'));
+    const stageBar = html('nav', 'cs-stage-tabs', ...this.#stageButtons);
+    setAttr(stageBar, 'aria-label', message('cardStudio.stage.label'));
+    this.#pageAdd = html('button', 'cs-page-chip cs-page-chip--add', icon('plus', 15), caption('span', '', message('cardStudio.page.add')));
+    this.#pageAdd.type = 'button';
+    this.#pageAdd.addEventListener('click', () => this.#api.addDetailPage(), { signal: this.#signal });
+    this.#pageStrip = html('div', 'cs-page-strip');
+    this.#pageStrip.setAttribute('role', 'group');
+    setAttr(this.#pageStrip, 'aria-label', message('cardStudio.page.strip'));
+    this.#pageStrip.hidden = true;
     this.#envelopeTools = html('div', 'cs-envelope-tools',
       tool(message('cardStudio.canvas.open'), 'play', () => this.#playOpen(), 'is-primary'),
       tool(message('cardStudio.canvas.flip'), 'flip', () => {
@@ -874,15 +1205,16 @@ export class CardStudio {
     this.#envelopeTools.setAttribute('role', 'group');
     setAttr(this.#envelopeTools, 'aria-label', message('cardStudio.tab.envelope'));
     this.#canvasHint = html('p', 'cs-canvas__hint');
-    return html('div', 'cs-canvas__tools', switcher, this.#envelopeTools, this.#canvasHint);
+    return html('div', 'cs-canvas__tools', stageBar, this.#envelopeTools, this.#canvasHint, this.#pageStrip);
   }
 
   // Bảng trái: nhóm công cụ hiện tại, hoặc thuộc tính element đang chọn khi chỉnh thiệp chính.
   #renderPanel(force = false) {
     const design = this.#pageDesign(this.#document().cardStudio);
-    const model = this.#tab === 'card' && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;
+    const editing = this.#tab === 'card' || Boolean(this.#customPage());
+    const model = editing && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;
     const key = model ? `element:${model.id}:${model.type}:${model.props.binding ?? ''}:${Boolean(model.props.assetId)}`
-      : `${this.#tab}:${this.#pageId}`;
+      : `${this.#tab}:${this.#pageId}${this.#tab === 'details' ? `:${this.#detailsPage}` : ''}`;
     if (!force && key === this.#panelKey) {
       this.#panel?.set.update(design);
       return;
@@ -890,7 +1222,7 @@ export class CardStudio {
     this.#panelKey = key;
     if (model) {
       const built = elementPanel(model, this.#api);
-      const back = html('button', 'cs-panel__back', icon('back', 16), html('span', '', t('cardStudio.panel.backToCard')));
+      const back = html('button', 'cs-panel__back', icon('back', 16), html('span', '', t(this.#customPage() ? 'cardStudio.panel.backToPage' : 'cardStudio.panel.backToCard')));
       back.type = 'button';
       back.addEventListener('click', () => this.#select(null), { signal: this.#signal });
       this.#panelTitle.replaceChildren(back, html('span', 'cs-panel__name', built.title));
@@ -899,23 +1231,27 @@ export class CardStudio {
       this.#panelTitle.replaceChildren(html('span', 'cs-panel__name', t(`cardStudio.tf.group.${groupOf(this.#tab)}`)));
       this.#panel = buildPanel(this.#tab, this.#api);
     }
-    const tabs = GROUPS[groupOf(this.#tab)];
-    const controls = !model && tabs.length > 1 ? html('div', 'cs-subnav',
-      ...tabs.map(tab => {
-        const button = html('button', 'cs-subnav__button', t('cardStudio.tf.section.' + tab));
-        button.type = 'button';
-        button.dataset.subTab = tab;
-        button.setAttribute('aria-pressed', String(tab === this.#tab));
-        button.addEventListener('click', () => {
-          if (tab !== 'card-fonts') this.#select(null);
-          this.#showTab(tab);
-          this.#panelBody.querySelector('[data-sub-tab="' + tab + '"]')?.focus();
-        }, { signal: this.#signal });
-        return button;
-      })) : null;
+    const mode = this.#document().cardStudio.mode;
+    const tabs = GROUPS[groupOf(this.#tab)].filter(tab => mode === 'invitation' || !INVITATION_TABS.has(tab));
+    if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
+    const controls = !model && tabs.length > 1 ? sectionPicker({
+      label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
+      options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
+      current: this.#tab,
+      onSelect: tab => {
+        if (tab !== 'card-fonts') this.#select(null);
+        this.#showTab(tab);
+        this.#focusSection();
+      },
+    }) : null;
     this.#panelBody.replaceChildren(...[controls, ...this.#panel.nodes].filter(Boolean));
     this.#panelBody.scrollTop = 0;
     this.#panel.set.update(design);
+  }
+
+  #focusSection() {
+    const selector = globalThis.matchMedia(horizontalRail).matches ? '.cs-subnav__select' : '.cs-subnav__button[aria-pressed="true"]';
+    this.#panelBody.querySelector(selector)?.focus({ preventScroll: true });
   }
 
   focusBinding(key) {
@@ -932,14 +1268,23 @@ export class CardStudio {
     const design = document.cardStudio;
     this.element.dataset.mode = design.mode;
     if (!cardPages(design).some(page => page.id === this.#pageId)) this.#pageId = cardPages(design)[0].id;
+    // Hoàn tác làm mất trang tự tạo đang mở (hoặc làm nó xuất hiện lại): dựng lại khung theo trang hiện có.
+    const before = this.element.dataset.view;
+    this.#syncPage();
+    if (this.#viewName() !== before) {
+      this.#renderPanel(true);
+      this.#syncView();
+      return;
+    }
+    this.#syncStages();
     if (this.#selection && !this.#page(design).elements.some(item => item.id === this.#selection)) {
       this.#selection = null;
       this.#editor.select(null);
     }
     this.#renderPanel();
     const view = this.#viewName();
-    if (view === 'card') this.#editor.render(this.#pageDesign(design));
-    else if (view === 'details') this.#renderDetailsView(document);
-    else this.#experience.render(document);
+    if (view === 'card' || view === 'flow') this.#editor.render(this.#pageDesign(design));
+    if (view === 'flow') this.#renderDetailsView(document);
+    else if (view === 'envelope') this.#experience.render(document);
   }
 }

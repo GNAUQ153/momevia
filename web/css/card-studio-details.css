@@ -142,19 +142,22 @@
 }
 
 /* 2. Vùng nội dung chi tiết của thiệp mời (Studio, Xem trước, trang người nhận). */
+/* Cột chi tiết rộng bằng thiệp chính: lề ngoài cố định; lề và cỡ chữ bên trong tính theo cột (cqi), không theo cửa sổ trình duyệt,
+   nên Xem trước điện thoại hiện đúng như điện thoại thật. */
 .cs-details {
+  container-type: inline-size;
   display: grid;
   gap: 18px;
   width: min(760px, 100%);
   margin-inline: auto;
-  padding: clamp(18px, 4vw, 40px) clamp(14px, 4vw, 32px) clamp(28px, 6vw, 56px);
+  padding: 16px 12px 24px;
   color: #2b2230;
   font-family: var(--font-body);
 }
 .cs-detail {
   display: grid;
   gap: 12px;
-  padding: clamp(18px, 4vw, 30px);
+  padding: clamp(16px, 6cqi, 30px);
   border: 1px solid color-mix(in srgb, var(--details-accent) 22%, transparent);
   border-radius: 22px;
   background: var(--details-paper);
@@ -165,7 +168,7 @@
   margin: 0;
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.25rem, 1.05rem + .9vw, 1.625rem);
+  font-size: clamp(1.25rem, 1.05rem + 2cqi, 1.625rem);
   font-weight: 600;
   letter-spacing: -.01em;
 }
@@ -249,7 +252,7 @@
 .cs-detail__day {
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(3.5rem, 2.6rem + 4vw, 5.5rem);
+  font-size: clamp(3rem, 2.2rem + 8cqi, 5.5rem);
   font-weight: 600;
   line-height: 1;
 }
@@ -279,7 +282,8 @@
 .cs-detail__countdown {
   color: var(--details-accent);
   font-family: var(--font-serif);
-  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  font-size: clamp(1.25rem, 8cqi, 2.75rem);
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: center;
@@ -324,6 +328,23 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--details-accent) 8%, #ffffff);
 }
+/* Địa điểm: địa chỉ, bản đồ Google nhúng và nút "Xem đường đi" ở giữa. */
+.cs-detail--location .cs-detail__place,
+.cs-detail--map .cs-detail__place {
+  justify-items: center;
+  text-align: center;
+}
+.cs-detail__map--preview {
+  position: relative;
+  overflow: hidden;
+}
+.cs-detail__button.is-primary {
+  color: #ffffff;
+  background: var(--details-accent);
+}
+.cs-detail__button.is-primary:hover {
+  background: color-mix(in srgb, var(--details-accent) 82%, #000000);
+}
 .cs-detail__swatches {
   display: flex;
   flex-wrap: wrap;
@@ -336,6 +357,30 @@
   border-radius: 50%;
   background: var(--swatch);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 15%);
+}
+/* Hai nút xác nhận: Không thể tham dự (viền) và Xác nhận tham dự (nền màu con dấu). */
+.rsvp-panel__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.cs-detail__rsvp .rsvp-panel__choices .btn {
+  min-height: 48px;
+  border-color: var(--details-accent);
+  color: #ffffff;
+  background: var(--details-accent);
+}
+.cs-detail__rsvp .rsvp-panel__choices .btn--outline {
+  color: var(--details-accent);
+  background: transparent;
+}
+.rsvp-panel__choices .btn[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--details-accent, #5939d0) 32%, transparent);
+}
+@media (max-width: 420px) {
+  .rsvp-panel__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .cs-detail__rsvp .rsvp-panel,
 .cs-detail__reply .rsvp-panel {
@@ -353,24 +398,9 @@
   margin: 0 0 8px;
 }
 
-/* 3. Trang người nhận: thiệp chúc gói trong một màn; thiệp mời mở khoá cuộn để xem chi tiết. */
-body.is-playing-gift:has(.recipient-section--invitation) {
-  height: auto;
-  min-height: var(--recipient-viewport-height, 100dvh);
-}
-body.is-playing-gift .recipient-section--invitation {
-  display: block;
-}
-.recipient-details {
-  margin-top: 8px;
-  border-radius: 28px;
-  background: color-mix(in srgb, #ffffff 45%, transparent);
-}
-.recipient-details[hidden] {
-  display: none;
-}
+/* 3. Trang người nhận: thiệp gói trong một màn; nội dung chi tiết của thiệp mời cuộn ngay dưới thiệp chính khi chạm vào thiệp. */
 
-/* 4. Nút trong không gian phong thư: gợi ý cuộn xuống chi tiết (thiệp mời) và hồi âm (thiệp chúc). */
+/* 4. Nút trong không gian phong thư: mở thiệp tới phần chi tiết (thiệp mời) và hồi âm (thiệp chúc). */
 .cs-player__action {
   position: absolute;
   z-index: 6;
@@ -434,7 +464,6 @@ body.is-playing-gift .recipient-section--invitation {
 .cs-insert--gift {
   --item-left: 82%;
   --item-rise: 205%;
-  --item-angle: 6deg;
   z-index: 4;
   width: 28%;
   aspect-ratio: 1;
@@ -488,12 +517,28 @@ body.is-playing-gift .recipient-section--invitation {
   object-fit: cover;
 }
 
-/* 6. Studio: khung xem vùng chi tiết và bảng soạn khối. */
-.cs-canvas__details {
+/* 6. Studio: thiệp chính và vùng chi tiết bên dưới trong cùng khung cuộn, cùng bảng soạn khối. */
+.cs-canvas__flow {
   height: 100%;
+  min-height: 0;
   overflow-y: auto;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--cs-paper, #f6f3fa) 70%, #ffffff);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cs-canvas__flow > .cs-editor {
+  height: 100%;
+}
+.cs-canvas__details {
+  container-type: inline-size;
+  padding-bottom: 28px;
+}
+/* Nội dung chi tiết nằm trên phông nền của thiệp, cùng nền kính mờ như trang người nhận,
+   rộng đúng bằng thiệp chính (tối thiểu 320px để chữ không bị chật). */
+.cs-canvas__details > .cs-details {
+  width: min(max(var(--detail-column, 760px), 320px), 100%);
+  margin-top: 28px;
+  border-radius: 24px;
+  background: color-mix(in srgb, #ffffff 55%, transparent);
 }
 .cs-canvas__details .cs-detail {
   cursor: pointer;
@@ -537,9 +582,8 @@ body.is-playing-gift .recipient-section--invitation {
 .cs-detail-row__name {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  align-items: flex-start;
+  gap: 10px;
   min-width: 0;
   min-height: 40px;
   padding: 4px 0;
@@ -557,6 +601,7 @@ body.is-playing-gift .recipient-section--invitation {
   font-weight: 500;
 }
 .cs-detail-row__index {
+  flex: none;
   color: var(--color-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -650,20 +695,12 @@ body.is-playing-gift .recipient-section--invitation {
   background: rgb(255 255 255 / 90%);
 }
 
-/* 7. Xem trước: thiệp mời cuộn trong khung để xem chi tiết dưới phong thư. */
+/* 7. Xem trước: trình phát lấp đầy khung; nội dung chi tiết cuộn bên trong thiệp chính như trang người nhận. */
 .cs-preview__scroll {
   width: 100%;
   height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: inherit;
-}
-.cs-preview__frame[data-scroll="false"] .cs-preview__scroll {
   overflow: hidden;
-}
-.cs-preview__details:empty,
-.cs-preview__details[hidden] {
-  display: none;
+  border-radius: inherit;
 }
 
 @media (max-width: 720px) {
@@ -673,6 +710,9 @@ body.is-playing-gift .recipient-section--invitation {
   .cs-type-choice {
     min-height: 0;
   }
+}
+/* Cột chi tiết hẹp (điện thoại, thiệp nhỏ): nhãn nằm trên giá trị thay vì hai cột chật. */
+@container (max-width: 440px) {
   .cs-detail__row,
   .cs-detail__timeline li {
     grid-template-columns: minmax(0, 1fr);
@@ -686,4 +726,1527 @@ body.is-playing-gift .recipient-section--invitation {
     transition: none;
     animation: none;
   }
+}
+
+/* 8. Studio: thanh biểu tượng kèm bảng theo ngữ cảnh (Icon Rail with Contextual Side Panel).
+   Mặc định: icon + nhãn nhỏ xếp dọc; nút cuối thanh mở rộng thành icon + tên một hàng. */
+.cs-rail__expand {
+  display: none;
+}
+@media (width > 860px) {
+  /* Nút Gửi thiệp mỏng hơn trên máy tính; điện thoại giữ vùng chạm 44px. */
+  .cs-topbar .cs-top-button.is-primary {
+    min-height: 38px;
+    padding-inline: 16px;
+    box-shadow: 0 4px 12px rgb(89 57 208 / 20%);
+  }
+  .cs-studio__tools {
+    --cs-rail-width: 84px;
+  }
+  .cs-studio[data-rail-expanded] .cs-studio__tools {
+    --cs-rail-width: 184px;
+  }
+  .cs-rail {
+    gap: 6px;
+    padding: 10px 8px;
+  }
+  .cs-rail__item,
+  .cs-rail__expand {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 62px;
+    padding: 8px 4px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--cs-muted);
+    background: transparent;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .cs-rail__item .cs-rail__label,
+  .cs-rail__expand .cs-rail__label {
+    white-space: normal;
+  }
+  .cs-rail__item:hover,
+  .cs-rail__expand:hover {
+    color: var(--cs-ink);
+    background: #f0e9f7;
+  }
+  .cs-rail__item[aria-current="true"] {
+    border-color: transparent;
+    color: #4d2a9a;
+    background: #ece3fa;
+  }
+  .cs-rail__item[aria-current="true"]::before {
+    position: absolute;
+    inset-block: 14px;
+    inset-inline-start: -8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: #5939d0;
+    content: "";
+  }
+  .cs-rail__expand {
+    display: flex;
+    margin-top: auto;
+    border-top: 1px solid #e9e0ef;
+    border-radius: 0 0 14px 14px;
+  }
+  .cs-rail__expand svg {
+    transition: transform 180ms ease;
+  }
+  .cs-studio[data-rail-expanded] .cs-rail__expand svg {
+    transform: rotate(180deg);
+  }
+  .cs-studio[data-rail-expanded] :is(.cs-rail__item, .cs-rail__expand) {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 46px;
+    padding: 8px 12px;
+    font-size: 14px;
+    text-align: start;
+  }
+  .cs-studio[data-rail-expanded] :is(.cs-rail__item, .cs-rail__expand) .cs-rail__label {
+    white-space: nowrap;
+  }
+  .cs-studio[data-panel-collapsed] .cs-rail__expand {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-rail__expand svg {
+    transition: none;
+  }
+}
+
+/* 9. Băng chuyền bộ thiết kế ở trang chủ: một hàng xoay vòng, nút ‹ › ở hai đầu. */
+.design-carousel {
+  position: relative;
+}
+.design-carousel__viewport {
+  overflow: hidden;
+  margin: -12px -12px -28px;
+  padding: 12px 12px 28px;
+}
+.design-carousel__viewport:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: -4px;
+  border-radius: 24px;
+}
+.design-sets--carousel {
+  display: grid;
+  grid-auto-columns: calc((100% - 2 * 20px) / 3);
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  gap: 20px;
+  will-change: transform;
+}
+.design-sets--carousel .design-set {
+  height: 100%;
+}
+.design-carousel__button {
+  position: absolute;
+  top: 34%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--app-border, #e4dceb);
+  border-radius: 50%;
+  color: var(--app-text, #241b33);
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 14px 30px -16px rgb(30 20 50 / 55%);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.design-carousel__button--prev {
+  left: -26px;
+}
+.design-carousel__button--next {
+  right: -26px;
+}
+.design-carousel__button--prev svg {
+  transform: rotate(180deg);
+}
+.design-carousel__button:hover {
+  border-color: var(--app-accent, #5939d0);
+  color: var(--app-accent, #5939d0);
+  transform: translateY(-50%) scale(1.06);
+}
+.design-carousel__button:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+@media (max-width: 1024px) {
+  .design-sets--carousel {
+    grid-auto-columns: calc((100% - 20px) / 2);
+  }
+}
+@media (max-width: 1240px) {
+  .design-carousel__button--prev {
+    left: 8px;
+  }
+  .design-carousel__button--next {
+    right: 8px;
+  }
+}
+@media (max-width: 640px) {
+  .design-sets--carousel {
+    grid-auto-columns: 86%;
+  }
+  .design-carousel__button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .design-carousel__button {
+    transition: none;
+  }
+}
+
+/* 10. Trang Khám phá: 3 bộ mỗi hàng, tối đa 3 hàng mỗi trang. */
+.design-sets-page .design-sets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.design-pagination {
+  margin-top: 28px;
+}
+.design-pagination[hidden] {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .design-sets-page .design-sets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .design-sets-page .design-sets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 11. Bìa thiệp mời: chữ phía trên phong thư đang đóng, nút "Mở phong thư" bên dưới. */
+/* Bìa chỉ chiếm chỗ khi thư còn đóng; mở thư thì phong thư trở về cỡ lớn để vật phẩm đủ rõ. */
+.cs-experience[data-cover]:has(.cs-cover:not([hidden])) {
+  --env-width: min(500px, 82cqw, 56cqh);
+}
+.cs-cover {
+  position: absolute;
+  bottom: calc(50% - (var(--scene-top) - var(--scene-bottom)) / 2 + var(--env-width) / 3 + 18px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(92%, 640px);
+  color: var(--cover-accent, #7b2d3b);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cs-cover[hidden],
+.cs-cover__open[hidden] {
+  display: none;
+}
+.cs-cover__kicker {
+  margin: 0;
+  color: #6b5a52;
+  font-family: var(--font-serif);
+  font-size: clamp(10px, 1.6cqw, 12px);
+  letter-spacing: .32em;
+  text-transform: uppercase;
+}
+.cs-cover__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 6.4cqw, 54px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.cs-cover__date {
+  margin: 0;
+  color: #6b5a52;
+  font-family: var(--font-serif);
+  font-size: clamp(11px, 1.8cqw, 13px);
+  letter-spacing: .24em;
+}
+.cs-cover__open {
+  position: absolute;
+  top: min(calc(50% + (var(--scene-top) - var(--scene-bottom)) / 2 + var(--env-width) / 3 + 24px), calc(100% - 60px));
+  left: 50%;
+  z-index: 2;
+  min-height: 46px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cover-accent, #7b2d3b) 88%, #ffffff), var(--cover-accent, #7b2d3b));
+  box-shadow: 0 14px 26px -14px var(--cover-accent, #7b2d3b);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.cs-cover__open:hover {
+  transform: translateX(-50%) translateY(-2px);
+}
+.cs-cover__open:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 3px;
+}
+.cs-experience__hint.is-covered {
+  display: none;
+}
+.cs-canvas__envelope .cs-cover__open {
+  pointer-events: auto;
+}
+
+/* 12. Lời ký tên cuối nội dung chi tiết. */
+.cs-details__signature {
+  margin: 12px 0 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 1rem + 2cqi, 1.7rem);
+  font-style: italic;
+  text-align: center;
+  white-space: pre-line;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-cover__open {
+    transition: none;
+  }
+}
+
+/* 13. Khối gia đình hai bên và lịch tháng. */
+.cs-family {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.cs-family__monogram {
+  margin: 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 1.8rem + 4cqi, 3.4rem);
+  font-style: italic;
+  letter-spacing: -.06em;
+}
+.cs-family__sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+.cs-family__label {
+  margin: 0 0 6px;
+  color: #8a7462;
+  font-size: 12px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.cs-family__names {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: pre-line;
+}
+.cs-family__place {
+  margin: 4px 0 0;
+  color: #7a6f84;
+  font-size: 14px;
+}
+.cs-family__announce {
+  margin: 0;
+  color: #6b5a52;
+  font-size: 13px;
+  letter-spacing: .2em;
+  line-height: 1.8;
+  text-transform: uppercase;
+  white-space: pre-line;
+}
+.cs-family__partners {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.cs-family__partner {
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 1.4rem + 4cqi, 3rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.cs-family__and {
+  color: #8a7462;
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+.cs-detail__calendar {
+  display: grid;
+  gap: 14px;
+}
+.cs-calendar {
+  padding: 18px 14px 22px;
+  border: 1px solid color-mix(in srgb, var(--details-accent) 25%, transparent);
+  border-radius: 6px;
+  background: linear-gradient(170deg, #fffdf9, #f6efe6);
+}
+.cs-calendar__month {
+  margin: 0 0 14px;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem, 1rem + 2.4cqi, 1.9rem);
+  font-style: italic;
+  text-align: center;
+  text-transform: capitalize;
+}
+.cs-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 14px;
+  text-align: center;
+}
+.cs-calendar__weekday {
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--details-accent) 18%, transparent);
+  color: #7a6f84;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.cs-calendar__day {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 34px;
+  height: 32px;
+  font-family: var(--font-serif);
+  font-size: 14px;
+}
+.cs-calendar__day.is-event {
+  color: #ffffff;
+  background: var(--details-accent);
+  clip-path: path("M17 31C7 23 1 17 1 10.5A8 8 0 0 1 17 6.5A8 8 0 0 1 33 10.5C33 17 27 23 17 31Z");
+  font-weight: 700;
+}
+
+/* 14. Khung thiết kế: hai tab Phong thư · Thiệp chính, và dải trang (thiệp chính, trang tự tạo) của thiệp mời. */
+.cs-stage-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid #eae2f2;
+  border-radius: 14px;
+  background: #f6f1fb;
+  scrollbar-width: none;
+}
+.cs-stage-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #5e5367;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-stage-tab:hover {
+  background: #ffffff;
+}
+.cs-stage-tab[aria-current="page"] {
+  border-color: #e5dcf0;
+  color: #5631a4;
+  background: #ffffff;
+  box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
+}
+.cs-page-strip {
+  display: flex;
+  flex-basis: 100%;
+  gap: 6px;
+  padding: 2px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.cs-page-strip[hidden] {
+  display: none;
+}
+.cs-page-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #e6deed;
+  border-radius: 999px;
+  color: var(--cs-ink, #241b33);
+  background: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-page-chip.is-custom {
+  border-style: dashed;
+}
+.cs-page-chip:hover {
+  background: #f6f0fd;
+}
+.cs-page-chip[aria-current="page"] {
+  border-color: #5631a4;
+  border-style: solid;
+  color: #ffffff;
+  background: #5631a4;
+}
+.cs-page-chip--add {
+  border-color: #e0d4f2;
+  color: #542c9f;
+  background: #f0e8fb;
+}
+.cs-page-chip:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.cs-stage-tab:focus-visible,
+.cs-page-chip:focus-visible,
+.cs-format-bar__button:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 1px;
+}
+/* Màn hẹp: 3 tab chia đều bề ngang, bỏ biểu tượng để chữ không bị cắt. */
+@media (max-width: 560px) {
+  .cs-stage-tabs {
+    width: 100%;
+  }
+  .cs-stage-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 12.5px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+  .cs-stage-tab svg {
+    display: none;
+  }
+}
+.cs-detail-family__side,
+.cs-detail-family__partners {
+  display: grid;
+  gap: 8px;
+}
+
+/* 15. Khối Nhạc: đĩa than quay khi phát, nút Phát/Tạm dừng và Tắt tiếng. */
+.cs-vinyl {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #1d1013 0 2px, #2c171c 2px 4px),
+    #1d1013;
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 6%),
+    0 22px 34px -20px rgb(40 10 20 / 75%);
+}
+.cs-vinyl::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, transparent 0 12%, rgb(255 255 255 / 14%) 16%, transparent 22% 62%, rgb(255 255 255 / 10%) 66%, transparent 72%);
+  content: "";
+}
+.cs-vinyl__label {
+  display: grid;
+  place-items: center;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--details-accent) 55%, #f6e7c8), var(--details-accent));
+  box-shadow: 0 0 0 3px #f1e2c4;
+}
+.cs-vinyl__hole {
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f6efe6;
+}
+.cs-vinyl.is-playing,
+.is-playing > .cs-vinyl {
+  animation: cs-vinyl-spin 3.2s linear infinite;
+}
+@keyframes cs-vinyl-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.cs-music {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.cs-music__disc {
+  width: min(240px, 70%);
+}
+.cs-music__track {
+  margin: 0;
+  color: var(--details-accent);
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem, 1rem + 2.4cqi, 1.9rem);
+  font-style: italic;
+}
+.cs-music__quote {
+  margin: 0;
+  color: #6b5a52;
+  font-style: italic;
+  white-space: pre-line;
+}
+.cs-music__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 420px);
+}
+.cs-music__button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--details-accent);
+  border-radius: 999px;
+  color: var(--details-accent);
+  background: #fffdf9;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-music__button.is-primary {
+  color: #ffffff;
+  background: var(--details-accent);
+}
+.cs-music__button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--details-accent) 12%, #ffffff);
+}
+.cs-music__button:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+.cs-music__status:empty {
+  display: none;
+}
+
+/* 16. Chương câu chuyện: nhãn "Chương 01", ảnh lớn, chương nền đậm màu con dấu. */
+.cs-detail--story {
+  justify-items: center;
+  text-align: center;
+}
+.cs-detail__chapter {
+  margin: 0;
+  color: #8a7462;
+  font-size: 12px;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+}
+.cs-detail--story .cs-detail__title {
+  font-size: clamp(1.5rem, 1.1rem + 3.2cqi, 2.3rem);
+}
+.cs-detail--story .cs-detail__text {
+  text-align: left;
+}
+.cs-detail--story.is-accent {
+  color: #fbefe0;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--details-accent) 88%, #ffffff), color-mix(in srgb, var(--details-accent) 85%, #000000));
+}
+.cs-detail--story.is-accent .cs-detail__title {
+  color: #f6e2c2;
+}
+.cs-detail--story.is-accent .cs-detail__chapter {
+  color: #f1d9b8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-vinyl.is-playing,
+  .is-playing > .cs-vinyl {
+    animation: none;
+  }
+}
+
+/* 17. Thanh định dạng chữ: đậm, nghiêng, gạch chân, gạch ngang. */
+.cs-format-bar {
+  display: inline-flex;
+  gap: 4px;
+}
+.cs-format-bar__button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e6deed;
+  border-radius: 10px;
+  color: var(--cs-ink, #241b33);
+  background: #ffffff;
+  font: 700 17px/1 Georgia, serif;
+  cursor: pointer;
+}
+.cs-format-bar__button--italic {
+  font-style: italic;
+  font-weight: 500;
+}
+.cs-format-bar__button--underline {
+  text-decoration: underline;
+}
+.cs-format-bar__button--strike {
+  text-decoration: line-through;
+}
+.cs-format-bar__button[aria-pressed="true"] {
+  border-color: #5631a4;
+  color: #ffffff;
+  background: #5631a4;
+}
+.cs-field__hint.is-error {
+  color: #b3261e;
+}
+
+/* 18. Phần tử cố định trên trang: lịch cả tháng, ngày giờ, đếm ngược bốn ô, bản đồ nhúng hoặc nút. */
+.cs-utility__month {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 8px;
+}
+.cs-utility__month-name {
+  font-size: 24px;
+  text-transform: capitalize;
+}
+.cs-utility__month .cs-utility__calendar {
+  width: 92%;
+  gap: 4px;
+  font-size: 18px;
+}
+.cs-utility__calendar .is-event-day {
+  font-weight: 700;
+}
+.cs-utility--dateTime {
+  gap: 4px;
+}
+.cs-utility__weekday-name {
+  font-size: 20px;
+  text-transform: capitalize;
+}
+.cs-utility__clock {
+  font-size: 56px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.cs-utility__countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.cs-utility__cell {
+  display: grid;
+  gap: 4px;
+  padding: 10px 4px;
+  border-radius: 12px;
+  background: rgb(101 67 133 / 9%);
+}
+.cs-utility__count {
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.cs-utility__cell small {
+  color: #6b5a74;
+  font-size: 13px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.cs-utility--map-embed {
+  position: relative;
+  align-content: stretch;
+  justify-items: stretch;
+  padding: 0;
+}
+.cs-utility__map {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.cs-utility__map-art {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, transparent 46%, #f3d58b 46% 51%, transparent 51%),
+    linear-gradient(25deg, transparent 58%, #ffffff 58% 62%, transparent 62%),
+    repeating-linear-gradient(0deg, transparent 0 46px, rgb(255 255 255 / 70%) 46px 49px),
+    repeating-linear-gradient(90deg, transparent 0 58px, rgb(255 255 255 / 70%) 58px 61px),
+    #dce9d8;
+}
+.cs-utility__map-pin {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 46px;
+  height: 46px;
+  border-radius: 50% 50% 50% 0;
+  background: #d93a3a;
+  box-shadow: inset 0 0 0 12px #d93a3a, inset 0 0 0 23px #ffffff;
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+.cs-utility__map-address {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 94%);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.cs-utility--map-button {
+  gap: 14px;
+}
+.cs-utility--map-button .cs-utility__action {
+  text-decoration: none;
+}
+
+/* 19. Trang tự tạo: thiệp co theo bề rộng vùng chi tiết. */
+.cs-detail-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.cs-detail-page__frame {
+  position: relative;
+  width: min(100%, 520px);
+  margin-inline: auto;
+  aspect-ratio: 600 / 840;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 18px 40px -22px rgb(40 20 30 / 45%);
+}
+.cs-detail-page__frame > .cs-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(var(--card-scale, .5));
+  transform-origin: 0 0;
+}
+
+/* 20. Vật phẩm trong phong thư: ảnh không khung, đĩa than cố định, hình trang trí rung hoặc phát sáng khi chạm. */
+.cs-insert--photo {
+  --item-left: 76%;
+  --item-rise: 34%;
+  --item-angle: 5deg;
+  z-index: 4;
+  width: 44%;
+}
+.cs-insert--photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: 0 6px 14px rgb(49 37 48 / 32%);
+}
+.cs-viewer__photo--plain {
+  display: block;
+  width: auto;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.cs-viewer__photo--plain img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(92cqw, 960px);
+  max-height: 84cqh;
+  border-radius: 6px;
+  background: none;
+  box-shadow: 0 18px 44px rgb(49 37 48 / 30%);
+}
+.cs-viewer__vinyl {
+  width: clamp(150px, 34cqh, 260px);
+}
+.cs-viewer__disc {
+  width: 100%;
+}
+.cs-viewer__disc .cs-insert__label {
+  width: 36%;
+}
+.cs-insert--decor {
+  --item-left: 50%;
+  --item-rise: 200%;
+  --item-angle: 0deg;
+  z-index: 6;
+  width: 25%;
+  aspect-ratio: 1;
+}
+.cs-insert--decor .cs-insert__art {
+  width: 100%;
+  height: 100%;
+}
+.cs-insert--decor .cs-insert__art > * {
+  width: 100%;
+  height: 100%;
+}
+.cs-insert--decor.is-shake .cs-insert__art {
+  animation: cs-decor-shake 620ms ease;
+}
+.cs-insert--decor.is-glow .cs-insert__art {
+  animation: cs-decor-glow 1200ms ease;
+}
+@keyframes cs-decor-shake {
+  20%,
+  60% {
+    transform: rotate(-9deg);
+  }
+  40%,
+  80% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes cs-decor-glow {
+  40% {
+    filter: drop-shadow(0 0 10px #fff3b0) drop-shadow(0 0 22px #f6d56b) brightness(1.15);
+    transform: scale(1.08);
+  }
+}
+.cs-decor-row {
+  gap: 8px;
+  padding-left: 8px;
+}
+.cs-decor-row .cs-layer__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-decor-row__art {
+  display: block;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.cs-decor-row__art > * {
+  width: 100%;
+  height: 100%;
+}
+.cs-decor-row .cs-select {
+  flex: none;
+  width: 116px;
+  min-height: 36px;
+}
+
+/* 21. Hộp camera: chụp selfie hoặc quay video bằng camera trước. */
+.cs-camera {
+  width: min(560px, calc(100% - 24px));
+  padding: 18px;
+  border: 1px solid #e6deed;
+  border-radius: 20px;
+  color: var(--cs-ink, #241b33);
+  background: #fffdf9;
+  box-shadow: 0 40px 100px -30px rgb(20 14 36 / 60%);
+}
+.cs-camera::backdrop {
+  background: rgb(34 33 55 / 60%);
+}
+.cs-camera__title {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.cs-camera__stage {
+  display: grid;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #1d1724;
+  aspect-ratio: 4 / 3;
+}
+.cs-camera__stage > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cs-camera__stage > [hidden] {
+  display: none;
+}
+.cs-camera__live {
+  transform: scaleX(-1);
+}
+.cs-camera__status {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: #645a66;
+  font-size: 13px;
+}
+.cs-camera__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cs-camera__button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #e6deed;
+  border-radius: 11px;
+  color: var(--cs-ink, #241b33);
+  background: #ffffff;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cs-camera__button.is-primary {
+  border-color: #5631a4;
+  color: #ffffff;
+  background: #5631a4;
+}
+.cs-camera__button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.cs-camera__button[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-insert--decor.is-shake .cs-insert__art,
+  .cs-insert--decor.is-glow .cs-insert__art {
+    animation-duration: 1ms;
+  }
+}
+
+/* 22. Thiệp mời khi người nhận chạm vào thiệp chính: thiệp vừa màn hình, lướt xuống đọc nội dung chi tiết. */
+.cs-viewer__stage.is-scroll {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cs-viewer__stage.is-scroll > .cs-viewer__content {
+  height: 100%;
+  padding-bottom: 14px;
+}
+/* Bóng đổ gọn để không bị cắt ngang ở mép khung cuộn. */
+.cs-viewer__stage.is-scroll .cs-viewer__card {
+  box-shadow: 0 14px 28px -16px rgb(70 36 48 / 32%);
+}
+.cs-viewer__stage.is-scroll > .cs-details {
+  width: min(max(var(--detail-column, 760px), 320px), 100%);
+  margin-top: 28px;
+  border-radius: 24px;
+  background: color-mix(in srgb, #ffffff 55%, transparent);
+}
+.cs-viewer__more {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--cs-ink);
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 10px 24px -16px rgb(30 20 40 / 60%);
+  font: 600 .875rem/1 var(--font-body, sans-serif);
+  cursor: pointer;
+}
+.cs-viewer__more:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+.cs-viewer__more-arrow {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  animation: cs-viewer-more 1.6s ease-in-out infinite;
+}
+@keyframes cs-viewer-more {
+  50% {
+    transform: translateY(2px) rotate(45deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-viewer__more-arrow {
+    animation: none;
+  }
+}
+
+/* 23. Thiệp mời: chọn cách soạn phần thông tin dưới thiệp chính (phần có sẵn hoặc tự thiết kế từng trang). */
+.cs-mode-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.cs-mode-choice {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px;
+  border: 1.5px solid #e5dcf0;
+  border-radius: 16px;
+  color: #2b2230;
+  background: #ffffff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.cs-mode-choice:hover {
+  border-color: #b9a3e3;
+  box-shadow: 0 14px 30px -22px rgb(60 30 110 / 55%);
+  transform: translateY(-1px);
+}
+.cs-mode-choice[aria-pressed="true"] {
+  border-color: #5631a4;
+  box-shadow: 0 0 0 2px #5631a4 inset;
+}
+.cs-mode-choice:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+.cs-mode-choice__art {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  height: 84px;
+  margin-bottom: 4px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #f6f1fb;
+}
+.cs-mode-choice__bar {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px -3px rgb(60 30 110 / 40%);
+}
+.cs-mode-choice__bar:first-child {
+  width: 70%;
+  background: #d9c9f3;
+}
+.cs-mode-choice__art--pages {
+  grid-template-columns: repeat(2, 42px);
+  justify-content: center;
+  gap: 10px;
+}
+.cs-mode-choice__sheet {
+  display: block;
+  height: 58px;
+  border: 1.5px dashed #b9a3e3;
+  border-radius: 6px;
+  background: #ffffff;
+}
+.cs-mode-choice__title {
+  font-size: .9875rem;
+}
+.cs-mode-choice__text {
+  color: #5e5367;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.cs-mode-choice__hint {
+  color: #5631a4;
+  font-size: .75rem;
+  font-weight: 650;
+}
+/* Hộp thoại hỏi ngay khi mở thiệp mời mới. */
+.cs-start {
+  width: min(620px, calc(100vw - 32px));
+  padding: clamp(20px, 4vw, 32px);
+  border: 0;
+  border-radius: 22px;
+  color: #2b2230;
+  background: #fffdfb;
+  box-shadow: 0 30px 80px -30px rgb(30 15 60 / 60%);
+}
+.cs-start::backdrop {
+  background: rgb(26 16 44 / 45%);
+}
+.cs-start__kicker {
+  margin: 0 0 4px;
+  color: #5631a4;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.cs-start__title {
+  margin: 0;
+  outline: none;
+  font-family: var(--font-serif, serif);
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem);
+}
+.cs-start__lead {
+  margin: 8px 0 18px;
+  color: #5e5367;
+  font-size: .9375rem;
+}
+.cs-start__later {
+  display: block;
+  min-height: 40px;
+  margin: 14px auto 0;
+  padding: 0 14px;
+  border: 0;
+  color: #5e5367;
+  background: none;
+  font: inherit;
+  font-size: .875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Canvas: câu hỏi nằm ngay dưới thiệp chính, đúng chỗ nội dung sẽ hiện. */
+.cs-canvas__mode {
+  display: grid;
+  gap: 8px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 28px 16px 36px;
+  text-align: center;
+}
+.cs-canvas__mode h2 {
+  margin: 0;
+  font-family: var(--font-serif, serif);
+  font-size: 1.35rem;
+}
+.cs-canvas__mode p {
+  margin: 0 0 8px;
+  color: #5e5367;
+}
+.cs-canvas__mode .cs-mode-choice {
+  text-align: left;
+}
+.cs-event-section {
+  padding: 4px 12px;
+  border: 1px solid #ece4f3;
+  border-radius: 14px;
+  background: #fbf8fe;
+}
+
+/* 24. Bảng Chi tiết hai bước: (1) Thông tin sự kiện điền một lần, (2) các phần dưới thiệp chính kèm nhãn trạng thái. */
+.cs-step {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.cs-step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-event-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+}
+.cs-event-section > summary::-webkit-details-marker {
+  display: none;
+}
+.cs-event-section > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: auto 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: .6;
+  transform: rotate(45deg);
+}
+.cs-event-section[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.cs-event-section.is-filled .cs-step {
+  background: #2f7d57;
+}
+.cs-event-section__head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cs-event-section__meta {
+  overflow: hidden;
+  color: #6b5f74;
+  font-size: .78rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-detail-row__main {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.cs-detail-row__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.cs-detail-row__summary {
+  overflow: hidden;
+  color: #6b5f74;
+  font-size: .78rem;
+  font-weight: 450;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-detail-row__actions .cs-icon-button {
+  width: 30px;
+  height: 30px;
+}
+.cs-detail-status {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: .6875rem;
+  font-weight: 650;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.cs-detail-status.is-auto {
+  background: #e5f3ea;
+  color: #23613f;
+}
+.cs-detail-status.is-done {
+  background: #ecebfb;
+  color: #3f36a6;
+}
+.cs-detail-status.is-todo {
+  background: #fff1d6;
+  color: #855300;
+}
+.cs-detail-status.is-missing {
+  background: #fde7e4;
+  color: #a3362b;
+}
+.cs-detail-status.is-hidden {
+  background: #efedf2;
+  color: #625b6c;
+}
+.cs-detail-auto {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #d5eadf;
+  border-radius: 12px;
+  background: #f2f9f5;
+  color: #2d4a3b;
+  font-size: .85rem;
+}
+.cs-detail-auto__label {
+  color: #23613f;
+  font-size: .75rem;
+  font-weight: 650;
+}
+.cs-detail-auto__value {
+  color: #1f2a24;
+  font-weight: 650;
+}
+.cs-detail-auto__value.is-missing {
+  color: #a3362b;
+  font-weight: 500;
+}
+.cs-detail-override > summary {
+  min-height: 32px;
+  padding-block: 6px;
+  color: var(--color-primary-hover);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-detail-override[open] > summary {
+  margin-bottom: 6px;
+}
+.cs-detail-row__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cs-detail-row__line .cs-detail-row__summary {
+  flex: 1;
+  min-width: 0;
+}
+.cs-detail-editor__manage {
+  padding-top: 10px;
+  border-top: 1px dashed #e6dff0;
+}
+
+/* 25. Studio: bản đồ thật trong canvas (bấm vào khối để chọn, không kéo bản đồ), tóm tắt RSVP ở mục Phản hồi. */
+.cs-canvas__details .cs-detail__map {
+  pointer-events: none;
+}
+.cs-field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.cs-detail-auto__note {
+  color: #2d4a3b;
+  font-size: .8rem;
+  line-height: 1.5;
+}
+.cs-rsvp-summary {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e6dff0;
+  border-radius: 14px;
+  background: #ffffff;
+}
+.cs-rsvp-summary__state {
+  margin: 0;
+  padding-left: 18px;
+  position: relative;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.cs-rsvp-summary__state::before {
+  content: "";
+  position: absolute;
+  top: .45em;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9a92a3;
+}
+.cs-rsvp-summary__state[data-state="on"]::before {
+  background: #2f7d57;
+}
+.cs-rsvp-summary__state[data-state="needDate"]::before {
+  background: #c98a12;
+}
+.cs-rsvp-summary .cs-panel__note {
+  margin: 0;
+}
+
+/* 26. Vật phẩm › Sắp xếp: thứ tự lớp khi mở phong thư, dòng đầu nằm trên cùng. */
+.cs-item-order__row {
+  gap: 6px;
+}
+.cs-item-order__art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f6f1fa;
+  color: #5e5367;
+}
+.cs-item-order__art > svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+.cs-item-order__art > .cs-sticker,
+.cs-item-order__art > :not(svg) {
+  width: 100%;
+  height: 100%;
+}
+.cs-item-order .cs-layer__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cs-item-order__badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #efe8fb;
+  color: #5631a4;
+  font-size: 11px;
+  font-weight: 600;
+}
+.cs-item-order .cs-icon-button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.cs-item-order__row {
+  position: relative;
+  padding-left: 2px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-item-order__grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 36px;
+  color: #a399ad;
+  cursor: grab;
+  touch-action: none;
+}
+.cs-item-order__grip svg {
+  stroke-width: 3.4;
+}
+.cs-item-order__row:hover .cs-item-order__grip {
+  color: #5e5367;
+}
+.cs-item-order {
+  position: relative;
+}
+.cs-item-order.is-sorting {
+  cursor: grabbing;
+}
+.cs-item-order__row.is-dragging {
+  z-index: 2;
+  border-color: #c9b8ef;
+  box-shadow: 0 12px 24px -12px rgb(43 34 48 / 45%);
+  cursor: grabbing;
 }

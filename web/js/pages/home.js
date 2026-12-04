@@ -1,5 +1,5 @@
 import { attr, text } from "../core/i18n.js";
-import { cardTypeOptions, designSetsGrid } from './design-sets.js';
+import { designSetsCarousel } from './design-sets.js';
 import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
 import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
@@ -35,14 +35,6 @@ export function createHomeViews({ state, buttonLink }) {
         ${renderChristmasTree()}
       </div>
       </div>
-      <dialog class="home-create-dialog" aria-labelledby="home-create-title">
-        <div class="home-create-dialog__heading">
-          <h2 id="home-create-title">${text('designSets.choose.title')}</h2>
-          <button type="button" class="icon-button" data-home-create-close autofocus ${attr('aria-label', 'common.actions.close')}>${icon('close', 22)}</button>
-        </div>
-        ${cardTypeOptions()}
-        <a class="card-type-explore" href="/explore" data-link>${text('shell.nav.explore')} ${icon('arrow', 15)}</a>
-      </dialog>
     </div></section>`;
   }
 
@@ -177,7 +169,7 @@ export function createHomeViews({ state, buttonLink }) {
       <section class="mkt-section mkt-featured" aria-labelledby="mkt-featured-title" data-mkt-reveal><div class="container wrap">
         <div class="mkt-featured__heading"><h2 id="mkt-featured-title">${text("home.featured.title")}</h2>
         ${buttonLink("/explore", text("home.featured.all"), "mkt-secondary")}</div>
-        <div id="home-featured-gifts">${designSetsGrid()}</div>
+        <div id="home-featured-gifts">${designSetsCarousel()}</div>
       </div></section>
       ${renderHorizonYear()}
       ${journey()}

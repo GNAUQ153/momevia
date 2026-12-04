@@ -8,6 +8,7 @@ import { mountRegistration, validateRegistrationForm, setRegistrationPending } f
 import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
 import {mountFloatingCta} from '../ui/floating-cta.js';
+import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import {mountCoverLoading} from '../core/cover-loading.js';
 import {ensureFullStyles} from '../core/client-styles.js';
@@ -32,12 +33,14 @@ import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeConstruction } from '../features/marketing/home-construction.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTypePage, explorePage, mountDesignCarousel, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
 
 const floatingCta=mountFloatingCta();
+// Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
+mountCreateDialog(document);
 const main = document.getElementById("main");
 const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
@@ -240,6 +243,7 @@ function mountHome() {
   void mountHeroCard(main.querySelector('[data-hero-card]'), signal);
   // Khối nổi bật: các bộ thiết kế của Card Studio (kho mẫu Canvas đã gỡ), vẽ bằng cùng bộ render với Studio.
   void mountDesignSets(main.querySelector('#home-featured-gifts'), signal);
+  mountDesignCarousel(main.querySelector('#home-featured-gifts'), signal);
   construction.refresh({ catalogReady: true });
   loadIdentity().then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
@@ -456,7 +460,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       };
       const trackOpen = event => {
         if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host], [data-card-reply], [data-card-details], .cs-reply-dialog')) trackRecipientOpen(event, giftEndpoint, query);
+        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host], [data-card-reply], .cs-reply-dialog')) trackRecipientOpen(event, giftEndpoint, query);
       };
       main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
       main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
@@ -471,9 +475,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
       const card = Boolean(gift.documentSnapshot?.cardStudio);
       const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
       const replyEnabled = card && gift.documentSnapshot.cardStudio.event?.reply && gift.replyPermissions?.canSend;
-      // Thiệp mời: phong thư ở trên, nội dung chi tiết cuộn dọc bên dưới (RSVP và lời nhắn nằm trong đó).
+      // Thiệp mời: chạm vào thiệp chính, lướt xuống dưới thiệp để đọc nội dung chi tiết, RSVP và lời nhắn.
       // Thiệp chúc: chỉ không gian phong thư; lời hồi âm mở trong hộp thoại từ nút trên phong thư.
-      main.innerHTML = `<section class="section recipient-section${invitation ? ' recipient-section--invitation' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div>${invitation ? '<div class="recipient-details" data-card-details hidden></div>' : ''}</div></section>`;
+      main.innerHTML = `<section class="section recipient-section"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
       const host = document.getElementById("canvas-public-player");
       const [rsvpModule, replyModule] = await Promise.all([
         card && gift.rsvp ? import('../features/gifts/rsvp.js') : null,
@@ -498,9 +502,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
           onRsvp: gift.rsvp ? () => {
             const form = main.querySelector('[data-rsvp-host]');
             form?.scrollIntoView({ block: 'center' });
-            form?.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
+            form?.querySelector('button:not(:disabled), h2')?.focus({ preventScroll: true });
           } : undefined,
-          details: invitation ? { host: main.querySelector('[data-card-details]'), mountRsvp: mountRsvpHere, mountReply: mountReplyHere } : undefined,
+          details: invitation ? { mountRsvp: mountRsvpHere, mountReply: mountReplyHere } : undefined,
           reply: invitation ? undefined : mountReplyHere,
           assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
         })

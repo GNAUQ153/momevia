@@ -72,7 +72,7 @@ export async function runHomeBrowser(base) {
             await page.locator('.nav-explore__trigger').hover();
             await exploreMenu.waitFor();
             assert.deepEqual(await exploreMenu.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-              ['/explore', '/explore?type=greeting', '/explore?type=invitation', '/explore?style=birthday,graduation,meetup']);
+              ['/explore', '/explore?style=wedding,birthday,graduation,meetup,christmas', '/explore?style=vintage,y2k']);
             await exploreMenu.locator('a').nth(1).hover();
             assert.equal(await exploreMenu.isVisible(), true, 'Di chuột xuống menu không làm menu đóng');
             await page.mouse.move(10, 600);
@@ -80,17 +80,15 @@ export async function runHomeBrowser(base) {
             assert.equal(await page.locator('.nav-explore__trigger').getAttribute('aria-expanded'), 'false');
           }
           if (width !== 390 && width !== 1440) continue;
-          // Mỗi loại thiệp có một mẫu xem trước và một liên kết mở trang trống.
-          const choices = hero.locator('.home-create-dialog');
+          // Nút Hero mở popup chọn loại dùng chung với mọi nút tạo thiệp; mỗi loại dẫn tới trang trống.
+          const choices = page.locator('dialog.create-dialog');
           await primary.click();
           await choices.waitFor({ state: 'visible' });
-          for (const [mode, sample] of [['greeting', 'cherry-post'], ['invitation', 'editorial-noir']]) {
-            const option = choices.locator(`.card-type-option[data-mode="${mode}"]`);
-            await option.locator('.cs-env.is-open').waitFor();
-            assert.equal(await option.locator(`a[href="/design/new?selectedSet=${sample}"]`).count(), 1);
-            assert.equal(await option.locator(`a[href="/design/new?type=${mode}"]`).count(), 1);
+          for (const mode of ['greeting', 'invitation']) {
+            assert.equal(await choices.locator(`a.create-choice--${mode}[href="/design/new?type=${mode}"]`).count(), 1, mode);
           }
-          assert.equal(await choices.locator('[data-home-create-close]').evaluate(node => node === node.ownerDocument.activeElement), true);
+          assert.equal(await choices.locator('.design-set__art, .cs-env').count(), 0, 'Popup không hiện ảnh mẫu thiệp');
+          assert.equal(await choices.locator('.create-choice--greeting').evaluate(node => node === node.ownerDocument.activeElement), true);
           await page.keyboard.press('Escape');
           await choices.waitFor({ state: 'hidden' });
           assert.equal(await primary.evaluate(node => node === node.ownerDocument.activeElement), true);

@@ -1,3 +1,57 @@
+## Unreleased — Tương tác phong thư và bảng Vật phẩm (2026-12-04)
+
+- Trong Studio, bấm phong thư để mở và xem từng vật phẩm. Ở nhóm Vật phẩm, bấm một món trên canvas để chỉnh món đó.
+- Mỗi vật phẩm có thanh Góc xoay riêng. Khi hạ vật phẩm, mặt túi che phần đã lọt vào trong. Giới hạn kéo bám theo đường miệng túi ở vị trí hiện tại và chừa phần nhô ra để cầm lại. Khi triển khai, cập nhật cả giao diện và máy chủ để lưu được tọa độ và góc xoay.
+- Sau khi chọn hoặc kéo thả, vật phẩm tiếp tục nhận phím mũi tên. Giữ Shift để di chuyển bước lớn, nhấn Delete để gỡ và Ctrl/Cmd+Z để hoàn tác. Chọn lớp trên thiệp chính cũng đưa focus về canvas để dùng phím tắt.
+- Các bảng chỉnh sửa dùng chung bộ chọn mục có nhãn đầy đủ trên máy tính và danh sách chọn trên điện thoại. Sticker kèm theo có thư viện hình theo chủ đề như sticker dán trên thiệp và phong thư.
+
+## Unreleased — Hiệu ứng mở phong thư (2026-12-03)
+
+- Thiệp và vật phẩm đi lên từ sau miệng phong thư rồi xòe về vị trí người gửi đã sắp trong Studio.
+
+## Unreleased — Thiệp mời theo hành trình (đợt 2): nhạc đĩa than, chương câu chuyện, bộ thiệp cưới (2026-12-03)
+
+- Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.
+- Bố cục mục lục: huy hiệu cạnh khung đầu tiên là **đĩa than** dẫn tới trang **Nhạc** (quay theo nhạc). Studio có thêm bước **Nhạc** trên thanh các bước.
+- **Câu chuyện nhiều chương**: mỗi khối câu chuyện là một chương có nhãn "Chương 01, 02…", ảnh minh hoạ và lựa chọn **Nền chương** (giấy ngà hoặc nền đậm màu con dấu).
+- Bộ thiết kế mới **Ivory Romance** (thiệp cưới ngà và đỏ rượu, hoa dâm bụt, thiên nga, dấu sáp hoa) với bố cục nội dung gợi ý: lời mời, gia đình hai bên, thông tin, lịch trình, lịch ngày vui, địa điểm, bản đồ, nhạc, hai chương câu chuyện, xác nhận tham dự và lời cảm ơn.
+- Thêm dịp **Đám cưới** vào bộ lọc Khám phá và menu "Thiệp theo dịp".
+- Sửa: khối câu chuyện/video mới thêm có trường tệp rỗng (`""`) thay vì `null` khiến bản nháp không lưu được.
+- Mô hình dữ liệu dùng chung thay đổi (khối `music`, trường `tone`, bộ mẫu `ivory-romance`): **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
+
+## Unreleased — Thiệp mời theo hành trình: bìa, mục lục và trang con (đợt 1) (2026-12-03)
+
+- Studio của thiệp mời có thanh các bước theo đúng thứ tự khách xem: **Bìa → Phong thư → Thiệp → Mục lục → Thông tin · Câu chuyện · Phản hồi** (hoặc **Nội dung** khi chọn cuộn dọc). Chọn bước nào thì canvas hiện đúng màn hình đó và bảng bên trái hiện ô soạn của bước đó; bấm khung trên canvas cũng chuyển bước.
+- **Bìa**: dòng mở đầu, tiêu đề, dòng ngày phía trên phong thư đang đóng và nút **Mở phong thư**. Để trống thì dùng tên và ngày của sự kiện.
+- Người gửi chọn **cách trình bày sau khi mở thư**: *Mục lục + trang con* (khung trang trí nối chuỗi ngọc, mỗi khung mở một trang có nút quay lại) hoặc *Cuộn dọc*. Thiệp mời mới mặc định dùng mục lục; thiệp đã có giữ cuộn dọc. Tiêu đề và dòng gợi ý trên từng khung soạn được.
+- Khối mới: **Gia đình hai bên** (nhà trai/nhà gái, nơi ở, lời báo tin, tên hai người, chữ lồng) và **Lịch ngày vui** (lịch tháng, ngày sự kiện đánh dấu hình tim, thêm vào Google Calendar hoặc tải .ics). Lịch ngày vui có sẵn trong thiệp mời mới.
+- **Lời ký tên cuối thiệp** (ví dụ "Thương mến, Daisy & Ben") hiện cuối mục lục hoặc cuối vùng cuộn.
+- Mô hình dữ liệu dùng chung thay đổi (`details.layout`, `details.cover`, `details.sections`, `details.signature`, khối `family` và `calendar`): **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
+
+## Unreleased — Băng chuyền xoay vòng và một popup tạo thiệp chung (2026-12-03)
+
+- Băng chuyền trang chủ xoay vòng liên tục: bộ vừa trượt khỏi khung nối vào cuối hàng, không tua ngược về đầu. Bỏ nút tạm dừng; nút ‹ › nằm ở hai đầu hàng (mép thiệp đầu và thiệp cuối). Có thể vuốt ngang trên điện thoại hoặc dùng phím mũi tên khi băng chuyền đang được chọn. Băng chuyền vẫn dừng tự trượt khi rê chuột hoặc đang thao tác bên trong.
+- Mọi nút tạo thiệp (Tạo thiệp của bạn, nút tạo thiệp sau demo, Tạo thiệp ngay, Tạo thiết kế mới, Dùng bộ này) mở cùng một popup **Bạn muốn trao gửi điều gì?**. Popup dùng nền giấy theo mùa, tem thư, thẻ Lời chúc tông hồng và Thiệp mời tông xanh, không hiện ảnh mẫu. Hộp chọn loại có ảnh xem trước ở trang chủ đã bỏ.
+
+## Unreleased — Băng chuyền mẫu ở trang chủ, phân trang Khám phá (2026-12-03)
+
+- Trang chủ hiển thị tối đa 10 bộ thiết kế trên một hàng, tự trượt từ phải sang trái mỗi 4 giây; nút ‹ › để xem lại, nút tạm dừng/tiếp tục. Băng chuyền dừng khi rê chuột, khi đang thao tác bên trong, khi tab bị ẩn hoặc khi người dùng bật giảm chuyển động.
+- Trang Khám phá hiển thị 3 mẫu mỗi hàng (2 trên máy tính bảng, 1 trên điện thoại), tối đa 9 mẫu mỗi trang, có thanh phân trang (Trước/Tiếp và số trang). Trang hiện tại ghi vào URL (`?page=`); đổi bộ lọc thì quay về trang 1. Thanh phân trang chỉ hiện khi có hơn 9 mẫu.
+
+## Unreleased — Khám phá mẫu không lọc theo loại thiệp (2026-12-03)
+
+- Bỏ nhóm lọc "Loại thiệp" (Thiệp chúc / Thiệp mời) ở trang Khám phá và hai mục tương ứng trong menu "Khám phá mẫu": loại thiệp được chọn khi tạo thiết kế, bộ nào cũng dùng được cho cả hai. Liên kết cũ `?type=` được bỏ qua.
+- Menu "Khám phá mẫu" gồm Tất cả, Thiệp theo dịp (Sinh nhật, Tốt nghiệp, Gặp gỡ, Giáng sinh) và Theo phong cách (Vintage, Y2K). Giáng sinh chuyển sang nhóm Dịp tặng.
+- Thẻ bộ thiết kế hiện dịp/phong cách của bộ (ví dụ "Vintage · Gặp gỡ") thay cho nhãn loại thiệp.
+
+## Unreleased — Popup tạo thiệp, thanh biểu tượng Studio và giới hạn kéo vật phẩm (2026-12-03)
+
+- "Tạo thiệp ngay", "Tạo thiết kế mới" và "Dùng bộ này" mở popup **Bạn muốn trao gửi điều gì?** (Thiệp mời / Lời chúc) thay vì chuyển trang. Từ "Dùng bộ này", popup ghi tên bộ đã chọn; chọn xong vào thẳng Studio với đúng loại và bộ. Trang chọn loại vẫn dùng khi mở trực tiếp `/design/new`.
+- Mẫu xem trước trong hộp chọn ở trang chủ gắn sẵn loại thiệp (`&type=`).
+- Studio dùng thanh biểu tượng kèm bảng theo ngữ cảnh: mặc định icon + nhãn ngắn, mục đang chọn có nền và vạch màu; nút **Mở rộng/Thu gọn** ở cuối thanh chuyển sang icon + tên một hàng và được trình duyệt ghi nhớ.
+- Nút **Gửi thiệp** thấp hơn trên máy tính (38px); điện thoại giữ vùng chạm 44px.
+- Kéo thiệp chính hoặc vật phẩm (chuột và phím mũi tên) không còn tràn khỏi phong thư: giữ trong mép trái/phải và đáy phong thư, không vượt khỏi khung hiển thị.
+
 ## Unreleased — Xem mẫu khi chọn loại thiệp (2026-12-03)
 
 - Hộp thoại tạo thiệp trên trang chủ hiển thị mẫu cho từng loại cùng lựa chọn bắt đầu từ trang trống.

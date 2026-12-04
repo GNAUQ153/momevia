@@ -6,48 +6,30 @@ import { mountHomeChoices } from '../../web/js/features/marketing/home-choices.j
 
 function fixture() {
   const triggers = [new EventTarget(), new EventTarget()];
-  for (const trigger of triggers) {
-    trigger.isConnected = true;
-    trigger.focus = () => { trigger.focused = true; };
-  }
-  const closeButton = new EventTarget();
-  const dialog = Object.assign(new EventTarget(), {
-    open: false,
-    opens: 0,
-    showModal() { this.open = true; this.opens++; },
-    close() { this.open = false; this.dispatchEvent(new Event('close')); },
-    querySelector() { return closeButton; },
-    querySelectorAll() { return []; },
+  const opened = [];
+  const state = { closed: 0 };
+  const dispose = mountHomeChoices({ querySelectorAll: () => triggers }, {
+    open: source => opened.push(source),
+    close: () => { state.closed++; },
   });
-  const dispose = mountHomeChoices({ querySelector: () => dialog, querySelectorAll: () => triggers });
-  return { triggers, dialog, closeButton, dispose };
+  return { triggers, opened, state, dispose };
 }
 
-test('Hai CTA dùng chung dialog và trả focus về đúng nút mở', () => {
-  const { triggers, dialog, closeButton, dispose } = fixture();
+test('Hai CTA mở popup chọn loại dùng chung, ghi nhận đúng nút mở để trả focus', () => {
+  const { triggers, opened, dispose } = fixture();
   triggers[0].dispatchEvent(new Event('click'));
-  assert.equal(dialog.open, true);
-  closeButton.dispatchEvent(new Event('click'));
-  assert.equal(triggers[0].focused, true);
-  triggers[0].focused = false;
   triggers[1].dispatchEvent(new Event('click'));
-  // Một click khác khi dialog mở không được thay đổi opener.
-  triggers[0].dispatchEvent(new Event('click'));
-  assert.equal(dialog.opens, 2);
-  dialog.close();
-  assert.equal(triggers[1].focused, true);
-  assert.equal(triggers[0].focused, false);
+  assert.deepEqual(opened, triggers);
   dispose();
 });
 
-test('Dispose đóng dialog và tháo listener của cả hai CTA', () => {
-  const { triggers, dialog, dispose } = fixture();
+test('Dispose đóng popup và tháo listener của cả hai CTA', () => {
+  const { triggers, opened, state, dispose } = fixture();
   triggers[1].dispatchEvent(new Event('click'));
   dispose();
-  assert.equal(dialog.open, false);
+  assert.equal(state.closed, 1);
   triggers.forEach(trigger => trigger.dispatchEvent(new Event('click')));
-  assert.equal(dialog.opens, 1);
-  assert.equal(dialog.open, false);
+  assert.equal(opened.length, 1);
 });
 
 test('CTA chỉ nằm trong vùng kết quả ẩn ban đầu và dùng nhãn VI/EN', () => {

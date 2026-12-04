@@ -4,6 +4,7 @@ import { svg } from '../render/paint.js';
 const PATHS = Object.freeze({
   templates: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
   details: 'M6 3h12v18H6ZM9 7h6M9 11h6M9 15h4',
+  chevrons: 'M6 7l5 5-5 5M13 7l5 5-5 5',
   gift: 'M4 10h16v10H4ZM3 7h18v3H3ZM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0',
   'eye-off': 'M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3.3 3.9M6.6 6.6C3.9 8.3 2 12 2 12s4 6 10 6a9.6 9.6 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
   envelope: 'M3 7l9 6 9-6M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
@@ -37,6 +38,9 @@ const PATHS = Object.freeze({
   flip: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
   collapse: 'M6 9l6 6 6-6',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4ZM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  map: 'M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11ZM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 });
 
 export function icon(name, size = 20) {

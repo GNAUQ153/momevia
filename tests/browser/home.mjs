@@ -69,9 +69,11 @@ export async function runHomeBrowser(base) {
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
             const exploreToggle = compactMenu.locator('[data-nav-type="invitation"]');
             await exploreToggle.click();
-            assert.equal(await compactMenu.locator('[data-nav-panel="invitation"]:visible .nav-explore__occasions a').count(), 7);
+            await compactMenu.locator('[data-nav-panel="invitation"]').waitFor({ state: 'visible' });
+            assert.equal(await compactMenu.locator('[data-nav-panel="invitation"] .nav-explore__occasions a').count(), 7);
             await compactMenu.locator('[data-nav-type="greeting"]').click();
-            assert.equal(await compactMenu.locator('[data-nav-panel="greeting"]:visible .nav-explore__occasions a').count(), 7);
+            await compactMenu.locator('[data-nav-panel="greeting"]').waitFor({ state: 'visible' });
+            assert.equal(await compactMenu.locator('[data-nav-panel="greeting"] .nav-explore__occasions a').count(), 7);
             const greetingToggle = compactMenu.locator('[data-nav-type="greeting"]');
             await greetingToggle.press('Escape');
             assert.equal(await greetingToggle.getAttribute('aria-expanded'), 'false');
@@ -97,11 +99,13 @@ export async function runHomeBrowser(base) {
             await trigger.click();
             await exploreMenu.waitFor();
             assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
-            assert.equal(await exploreMenu.locator('[data-nav-panel="invitation"]:visible .nav-explore__occasions a').count(), 7);
+            await exploreMenu.locator('[data-nav-panel="invitation"]').waitFor({ state: 'visible' });
+            assert.equal(await exploreMenu.locator('[data-nav-panel="invitation"] .nav-explore__occasions a').count(), 7);
             await greeting.click();
             assert.equal(await greeting.getAttribute('aria-expanded'), 'true');
             assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
-            assert.equal(await exploreMenu.locator('[data-nav-panel="greeting"]:visible .nav-explore__occasions a').count(), 7);
+            await exploreMenu.locator('[data-nav-panel="greeting"]').waitFor({ state: 'visible' });
+            assert.equal(await exploreMenu.locator('[data-nav-panel="greeting"] .nav-explore__occasions a').count(), 7);
             assert.equal(await exploreMenu.locator('[data-nav-art="greeting"]').isVisible(), true);
             const [categories, sample] = await Promise.all([
               exploreMenu.locator('.nav-explore__categories').boundingBox(), exploreMenu.locator('figure').boundingBox(),

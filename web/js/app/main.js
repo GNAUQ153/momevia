@@ -31,6 +31,7 @@ import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
 import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
+import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { cardTypePage, explorePage, mountDesignCarousel, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
@@ -228,6 +229,7 @@ function mountHome() {
   const disposeChoices = mountHomeChoices(main);
   mountLetterDemo(main, { signal });
   mountOccasions(main, signal);
+  mountHorizon(main, { signal });
   mountPurposeShowcase(main, signal);
   const demoHost = main.querySelector('[data-hero-card]');
   const demo = mountHeroCard(demoHost, signal);

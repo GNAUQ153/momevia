@@ -582,27 +582,21 @@ html[data-festival-still="true"] .hz-ticker__track {
   }
 }
 
-/* 6. Lịch dịp trong năm: khối ghim + trượt ngang (desktop) hoặc vuốt ngang (di động). */
+/* 6. Lịch dịp trong năm: các thẻ đứng thẳng trên một dãy bậc. */
 .hz-year {
+  --year-gutter: max(var(--layout-gutter), calc((100vw - var(--layout-max)) / 2));
+  --frame-width: clamp(254px, 25vw, 316px);
+  --year-overlap: 44px;
+  --year-stride: calc(var(--frame-width) - var(--year-overlap));
+  --year-step-rise: 30px;
   position: relative;
   background: linear-gradient(180deg, var(--hz-paper), var(--hz-paper-deep));
 }
-.hz-year__sticky {
+.hz-year__body {
   display: flex;
   flex-direction: column;
-  gap: clamp(18px, 2.4vw, 30px);
-  padding-block: clamp(48px, 7vw, 96px) clamp(28px, 4vw, 48px);
-}
-.hz-year[data-hz-mode="pinned"] {
-  height: calc(100vh + var(--hz-distance, 0px));
-}
-.hz-year[data-hz-mode="pinned"] .hz-year__sticky {
-  position: sticky;
-  top: 0;
-  justify-content: center;
-  height: 100vh;
-  overflow: hidden;
-  padding-block: calc(var(--header-row) + 20px) 28px;
+  gap: clamp(14px, 2vw, 24px);
+  padding-block: clamp(40px, 5vw, 72px) clamp(24px, 4vw, 40px);
 }
 .hz-year__heading {
   display: flex;
@@ -652,16 +646,27 @@ html[data-festival-still="true"] .hz-ticker__track {
 .hz-year__button:first-child svg {
   transform: rotate(180deg);
 }
+.hz-year__autoplay[hidden] {
+  display: none;
+}
 .hz-year__button:hover {
   color: var(--hz-paper);
   background: var(--hz-ink);
 }
 .hz-year__viewport {
   overflow-x: auto;
+  overflow-anchor: none;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: max(var(--layout-gutter), calc((100vw - var(--layout-max)) / 2 + var(--layout-gutter)));
+  scroll-padding-inline-start: var(--year-gutter);
   scrollbar-width: none;
+}
+.hz-year__viewport:is([data-free-scroll], [data-dragging]) {
+  scroll-snap-type: none;
+}
+.hz-year__viewport[data-dragging] {
+  cursor: grabbing;
+  user-select: none;
 }
 .hz-year__viewport::-webkit-scrollbar {
   display: none;
@@ -670,133 +675,137 @@ html[data-festival-still="true"] .hz-ticker__track {
   outline: 2px solid var(--hz-accent);
   outline-offset: 4px;
 }
-.hz-year[data-hz-mode="pinned"] .hz-year__viewport {
-  overflow: visible;
-  scroll-snap-type: none;
-}
 .hz-year__track {
   display: flex;
-  gap: clamp(14px, 2vw, 26px);
+  isolation: isolate;
   width: max-content;
   margin: 0;
-  padding: 6px max(var(--layout-gutter), calc((100vw - var(--layout-max)) / 2 + var(--layout-gutter))) 18px;
+  padding: 22px var(--year-gutter) calc(40px + 4 * var(--year-step-rise));
   list-style: none;
-  will-change: transform;
 }
 .hz-frame {
   --frame-top: #efe8fb;
   --frame-low: #fde2c3;
   --frame-ink: #2a2233;
   --frame-orb: #ffc98a;
-  --frame-ridge: #e3b7c4;
+  position: relative;
+  z-index: var(--year-layer, auto);
+  display: flex;
+  flex: 0 0 var(--year-stride);
+  width: var(--year-stride);
+  scroll-snap-align: start;
+}
+.hz-frame__face {
+  display: grid;
+  flex: 0 0 var(--frame-width);
+  transform-origin: top left;
+}
+.hz-frame__surface {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: clamp(264px, 29vw, 372px);
-  min-height: clamp(340px, 50vh, 450px);
-  padding: 24px 24px 22px;
+  min-height: clamp(340px, 42vh, 382px);
+  padding: 14px 14px 14px calc(8px + var(--year-overlap));
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--frame-ink) 16%, transparent);
-  border-radius: 22px;
+  border-radius: 15px;
   color: var(--frame-ink);
-  background: linear-gradient(180deg, var(--frame-top), var(--frame-low));
+  background:
+    radial-gradient(ellipse at 66% 76%, color-mix(in srgb, var(--frame-orb) 30%, transparent), transparent 58%),
+    linear-gradient(155deg, var(--frame-top) 20%, var(--frame-low));
   box-shadow: 0 1px 0 #ffffff80 inset, 0 22px 40px -28px color-mix(in srgb, var(--frame-ink) 60%, transparent);
-  scroll-snap-align: start;
+}
+.hz-frame:has(:focus-visible) {
+  z-index: var(--year-front-layer);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hz-frame__surface {
+    transition: translate var(--ui-transition);
+  }
+  .hz-year__viewport:not([data-dragging]) .hz-frame:hover {
+    z-index: var(--year-front-layer);
+  }
+  .hz-year__viewport:not([data-dragging]) .hz-frame:hover .hz-frame__surface {
+    translate: 0 -14px;
+    box-shadow: 0 1px 0 #ffffff80 inset, 0 20px 34px -14px #271d2950;
+  }
 }
 .hz-frame[data-occasion="tet"] {
   --frame-top: #fde9c8;
   --frame-low: #f6b78a;
   --frame-ink: #3a1712;
   --frame-orb: #ffdc63;
-  --frame-ridge: #c9452f;
 }
 .hz-frame[data-occasion="valentine"] {
   --frame-top: #fde3ea;
   --frame-low: #f5b3c4;
   --frame-ink: #3a1426;
   --frame-orb: #fff0e6;
-  --frame-ridge: #c24e72;
 }
 .hz-frame[data-occasion="womensDay"] {
   --frame-top: #f1e6fa;
   --frame-low: #f8d6e3;
   --frame-ink: #33202f;
   --frame-orb: #ffd2b8;
-  --frame-ridge: #b77aa8;
 }
 .hz-frame[data-occasion="midAutumn"] {
   --frame-top: #121b42;
   --frame-low: #3f3156;
   --frame-ink: #fff7e4;
   --frame-orb: #ffe6a1;
-  --frame-ridge: #0b112b;
 }
 .hz-frame[data-occasion="vietnameseWomensDay"] {
   --frame-top: #fff0e6;
   --frame-low: #f7cdbb;
   --frame-ink: #3b1d18;
   --frame-orb: #ffb68f;
-  --frame-ridge: #c1604c;
 }
 .hz-frame[data-occasion="teachersDay"] {
   --frame-top: #e3ede4;
   --frame-low: #f6ebcf;
   --frame-ink: #1f2b22;
   --frame-orb: #ffe0a3;
-  --frame-ridge: #6f9273;
 }
 .hz-frame[data-occasion="christmas"] {
   --frame-top: #0e1a2e;
   --frame-low: #2c5150;
   --frame-ink: #fff8ec;
   --frame-orb: #f3ecd6;
-  --frame-ridge: #f4f1ea;
 }
 .hz-frame[data-occasion="newYear"] {
   --frame-top: #0f0f2a;
   --frame-low: #4f3163;
   --frame-ink: #fff9ee;
   --frame-orb: #f6c66b;
-  --frame-ridge: #1c1638;
 }
-.hz-frame__sky {
-  position: absolute;
-  z-index: -1;
-  inset: auto 0 0;
-  height: 46%;
+.hz-frame__art {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 106px;
+  margin-inline: -8px;
   pointer-events: none;
 }
-.hz-frame__sky::before {
+.hz-frame__art img {
   position: absolute;
-  right: 18%;
-  bottom: 22%;
-  width: 92px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, #ffffff, var(--frame-orb) 60%, transparent 72%);
-  box-shadow: 0 0 60px 12px color-mix(in srgb, var(--frame-orb) 45%, transparent);
-  content: "";
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 12px #251c2430);
 }
-.hz-frame__sky span {
-  position: absolute;
-  inset: auto 0 0;
-  height: 42%;
-  background: var(--frame-ridge);
-  clip-path: polygon(0 48%, 16% 30%, 34% 52%, 52% 22%, 70% 46%, 86% 30%, 100% 44%, 100% 100%, 0 100%);
-  opacity: .9;
+.hz-frame__art img:first-child:has(+ img) {
+  width: 75%;
+  height: 88%;
+  object-position: left center;
 }
-.hz-frame__index {
-  position: absolute;
-  top: 14px;
-  right: 18px;
-  color: color-mix(in srgb, var(--frame-ink) 28%, transparent);
-  font-family: var(--font-serif);
-  font-size: 3.25rem;
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1;
+.hz-frame__art img + img {
+  inset: auto 0 0 auto;
+  width: 51%;
+  height: 65%;
+  object-position: right bottom;
 }
 .hz-frame__date {
   display: flex;
@@ -856,20 +865,6 @@ html[data-festival-still="true"] .hz-ticker__track {
 .hz-frame__cta:focus-visible {
   outline: 2px solid var(--frame-ink);
   outline-offset: 3px;
-}
-.hz-year__progress {
-  height: 3px;
-  margin-inline: max(var(--layout-gutter), calc((100vw - var(--layout-max)) / 2 + var(--layout-gutter)));
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--hz-ink) 12%, transparent);
-}
-.hz-year__progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--hz-accent);
-  transform: scaleX(var(--hz-progress, 0));
-  transform-origin: left center;
 }
 
 /* 7. Trang phụ: bầu trời dịu, họa tiết theo mùa và đường chân trời mặt trời lặn. */
@@ -1032,6 +1027,11 @@ html[data-festival] body:not(.is-designing) .legal-hero p {
     flex-direction: column;
     align-items: flex-start;
   }
+  .hz-year {
+    --frame-width: clamp(246px, 66vw, 288px);
+    --year-overlap: 30px;
+    --year-step-rise: 18px;
+  }
   /* Trên di động, mặt trời/trăng nép ở góc phải để không nằm sau đoạn chữ. */
   .hz-sky__orb {
     top: 56px;
@@ -1042,6 +1042,11 @@ html[data-festival] body:not(.is-designing) .legal-hero p {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .hz-year {
+    --year-overlap: 0px;
+    --year-stride: calc(var(--frame-width) + 12px);
+    --year-step-rise: 0px;
+  }
   .hz-sky__orb {
     animation: none;
   }

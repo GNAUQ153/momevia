@@ -6767,10 +6767,11 @@
   "home.horizon.year.kicker": "Lịch của những lá thư",
   "home.horizon.year.title": "Một năm,",
   "home.horizon.year.emphasis": "tám lần để nói thương.",
-  "home.horizon.year.intro": "Cuộn để đi qua các dịp trong năm. Dịp gần nhất đứng đầu, kèm số ngày còn lại để bạn kịp chuẩn bị.",
+  "home.horizon.year.intro": "Xem các dịp trong năm và số ngày còn lại để chuẩn bị lời chúc.",
   "home.horizon.year.region": "Các dịp trong năm",
   "home.horizon.year.previous": "Dịp trước",
   "home.horizon.year.next": "Dịp tiếp theo",
+  "home.horizon.year.pause": "Tạm dừng tự chuyển dịp",
   "home.horizon.year.countdown": {
     "other": "Còn {count} ngày"
   },

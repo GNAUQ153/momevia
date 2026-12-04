@@ -16,6 +16,76 @@ export async function runFestivalBrowser(base) {
     assert.equal(await page.locator('.festival-lights').isVisible(), false);
     assert.match(await season.locator('[data-season-countdown]').innerText(), /19 ngày 15 giờ/);
     assert.equal(await season.getAttribute('data-season'), 'christmas');
+    // Lịch bắt đầu từ Giáng sinh và giữ các điều khiển khi tự chuyển.
+    const originals = page.locator('.hz-frame:not([aria-hidden])');
+    assert.equal(await originals.count(), 8);
+    assert.equal(await page.locator('.hz-year__progress').count(), 0);
+    assert.equal(await originals.first().getAttribute('data-occasion'), 'christmas');
+    assert.match(await originals.first().innerText(), /Còn 20 ngày/);
+    const carousel = page.locator('[data-hz-viewport]');
+    const rotation = page.locator('[data-hz-year-toggle]');
+    await carousel.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    const geometry = await carousel.evaluate(async viewport => {
+      const track = viewport.querySelector('[data-hz-track]');
+      const [first, second] = track.querySelectorAll('.hz-frame:not([aria-hidden])');
+      const nextFrame = () => new Promise(resolve => {
+        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
+      });
+      const [firstFace, secondFace] = [first.firstElementChild, second.firstElementChild];
+      const before = secondFace.getBoundingClientRect();
+      const left = firstFace.getBoundingClientRect();
+      const matrix = new globalThis.DOMMatrixReadOnly(globalThis.getComputedStyle(secondFace).transform);
+      viewport.style.scrollSnapType = 'none';
+      const initial = viewport.scrollLeft;
+      const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+      viewport.scrollLeft = initial + stride / 2;
+      await nextFrame();
+      const moving = secondFace.getBoundingClientRect();
+      viewport.scrollLeft = initial;
+      viewport.style.scrollSnapType = '';
+      await nextFrame();
+      return {
+        rise: left.top - before.top,
+        smallerOnRight: left.width > before.width,
+        layered: left.right > before.left && matrix.b > 0 && matrix.c === 0,
+        growsToLeft: moving.width > before.width && moving.top > before.top,
+      };
+    });
+    assert.ok(geometry.rise >= 29);
+    assert.ok(geometry.smallerOnRight && geometry.layered && geometry.growsToLeft);
+    const waitForIndex = index => page.waitForFunction(index => {
+      const viewport = globalThis.document.querySelector('[data-hz-viewport]');
+      const [first, second] = viewport.querySelector('[data-hz-track]').children;
+      const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+      return Math.abs(viewport.scrollLeft / stride - index) < .02;
+    }, index);
+    const initial = await carousel.evaluate(viewport => viewport.scrollLeft);
+    await page.waitForFunction(left => globalThis.document.querySelector('[data-hz-viewport]').scrollLeft > left + 70, initial);
+    const sampleTravel = () => carousel.evaluate(async viewport => {
+      const start = viewport.scrollLeft;
+      await new Promise(resolve => globalThis.setTimeout(resolve, 400));
+      return viewport.scrollLeft - start;
+    });
+    const normalTravel = await sampleTravel();
+    const face = await originals.nth(2).locator('.hz-frame__surface').boundingBox();
+    await page.mouse.move(face.x + face.width / 2, face.y + face.height / 2);
+    await page.waitForFunction(() => {
+      const lifted = globalThis.document.querySelector('.hz-frame:hover .hz-frame__surface');
+      return lifted && globalThis.getComputedStyle(lifted).translate === '0px -14px';
+    });
+    const hoverTravel = await sampleTravel();
+    assert.ok(normalTravel > 20 && hoverTravel > 0 && hoverTravel < normalTravel * .55);
+    await page.mouse.move(0, 0);
+    const next = page.locator('[data-hz-step="1"]');
+    await rotation.click();
+    assert.equal(await rotation.getAttribute('aria-pressed'), 'true');
+    await carousel.evaluate(viewport => {
+      const [first, second] = viewport.querySelector('[data-hz-track]').children;
+      viewport.scrollLeft = 15 * (second.getBoundingClientRect().left - first.getBoundingClientRect().left);
+    });
+    await next.click();
+    await waitForIndex(8);
     await season.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => globalThis.document.querySelectorAll('[data-season-campaign] .festival-particles i').length === 30);
     const tree = page.locator('[data-festival-tree]');
@@ -34,6 +104,7 @@ export async function runFestivalBrowser(base) {
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
     assert.equal(await page.locator('.festival-particles').count(), 0);
+    assert.equal(await rotation.isVisible(), false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'false');
 
@@ -46,6 +117,11 @@ export async function runFestivalBrowser(base) {
     await season.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => globalThis.document.querySelectorAll('[data-season-campaign] .festival-particles i').length === 12);
     assert.equal(await page.locator('.festival-sleigh').count(), 0);
+    await carousel.focus();
+    await carousel.press('ArrowLeft');
+    await waitForIndex(15);
+    await carousel.press('ArrowRight');
+    await waitForIndex(8);
     assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), 390);
     if (process.env.BROWSER_ARTIFACT_DIR) {
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'festival-home-390.png'), fullPage: true });

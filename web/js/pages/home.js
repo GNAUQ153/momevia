@@ -2,6 +2,7 @@ import { attr, text } from "../core/i18n.js";
 import { designSetsCarousel } from './design-sets.js';
 import { renderPurposeShowcase } from '../features/marketing/purpose-showcase.js';
 import { renderOccasions } from '../features/marketing/occasions.js';
+import { renderHorizonYear } from '../features/marketing/horizon.js';
 import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
 import { renderAdvent, renderChristmasTree } from '../features/marketing/season-campaign.js';
@@ -213,6 +214,7 @@ export function createHomeViews({ buttonLink }) {
   function home() {
     return `${hero()}
       ${renderOccasions()}
+      ${renderHorizonYear()}
       ${renderPurposeShowcase()}
       <section class="landing-section landing-collection" aria-labelledby="mkt-featured-title" data-mkt-reveal>
         <div class="container wrap">

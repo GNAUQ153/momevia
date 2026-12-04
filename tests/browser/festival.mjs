@@ -81,11 +81,11 @@ export async function runFestivalBrowser(base) {
     const face = await active.locator('.hz-frame__surface').boundingBox();
     await page.mouse.move(face.x + face.width / 2, face.y + face.height / 2);
     await page.waitForFunction(() => {
-      const card = document.querySelector('.hz-frame[data-year-preview]');
+      const card = globalThis.document.querySelector('.hz-frame[data-year-preview]');
       if (!card?.previousElementSibling || !card.nextElementSibling) return false;
       const bounds = frame => frame.querySelector('.hz-frame__surface').getBoundingClientRect();
       const selected = bounds(card);
-      return getComputedStyle(card.querySelector('.hz-frame__surface')).translate === '0px -42px' &&
+      return globalThis.getComputedStyle(card.querySelector('.hz-frame__surface')).translate === '0px -42px' &&
         bounds(card.previousElementSibling).right < selected.left &&
         selected.right < bounds(card.nextElementSibling).left;
     });
@@ -155,7 +155,7 @@ async function verifySeasonEnvelope(season) {
   const experience = season.locator('.landing-season__art .cs-experience');
   const envelope = experience.locator('.cs-env');
   await envelope.waitFor();
-  assert.equal(await experience.evaluate(node => getComputedStyle(node).backgroundImage), 'none');
+  assert.equal(await experience.evaluate(node => globalThis.getComputedStyle(node).backgroundImage), 'none');
   assert.equal(await envelope.evaluate(node => node.classList.contains('is-open')), false);
   await envelope.locator('.cs-env__seal').press('Enter');
   await envelope.locator('.cs-env__items.is-risen').waitFor();

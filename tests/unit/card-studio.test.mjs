@@ -394,7 +394,7 @@ test('Additional pages and enclosures validate and retain all referenced media i
   ] } };
   design.pages = [page, { id: 'main', title: '' }];
   design.items.card.pageId = page.id;
-  design.items.video = { kind: 'video', assetId: video, posterId: poster, x: 8, y: -5 };
+  design.items.video = { kind: 'video', assetId: video, posterId: poster, x: -65, y: 115, rotation: 37 };
   const document = documentWith(design);
   document.schemaVersion = document.registryVersion = 3;
   document.assets = [{ assetId: photo, kind: 'image' }, { assetId: poster, kind: 'image' }, { assetId: video, kind: 'video' }];
@@ -406,7 +406,9 @@ test('Additional pages and enclosures validate and retain all referenced media i
     bad => { bad.cardStudio.items.card.pageId = 'deleted'; },
     bad => { bad.cardStudio.items.video.assetId = photo; },
     bad => { bad.cardStudio.pages[0].card.elements.unshift(bad.cardStudio.card.elements[0]); },
-    bad => { bad.cardStudio.items.video.x = 36; },
+    bad => { bad.cardStudio.items.video.x = 101; },
+    bad => { bad.cardStudio.items.video.rotation = 181; },
+    bad => { bad.cardStudio.items.video.y = 201; },
   ]) {
     const bad = structuredClone(document);
     mutate(bad);

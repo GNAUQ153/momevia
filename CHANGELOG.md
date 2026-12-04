@@ -1,3 +1,14 @@
+## Unreleased — Tương tác phong thư và bảng Vật phẩm (2026-12-04)
+
+- Trong Studio, bấm phong thư để mở và xem từng vật phẩm. Ở nhóm Vật phẩm, bấm một món trên canvas để chỉnh món đó.
+- Mỗi vật phẩm có thanh Góc xoay riêng. Khi hạ vật phẩm, mặt túi che phần đã lọt vào trong. Giới hạn kéo bám theo đường miệng túi ở vị trí hiện tại và chừa phần nhô ra để cầm lại. Khi triển khai, cập nhật cả giao diện và máy chủ để lưu được tọa độ và góc xoay.
+- Sau khi chọn hoặc kéo thả, vật phẩm tiếp tục nhận phím mũi tên. Giữ Shift để di chuyển bước lớn, nhấn Delete để gỡ và Ctrl/Cmd+Z để hoàn tác. Chọn lớp trên thiệp chính cũng đưa focus về canvas để dùng phím tắt.
+- Các bảng chỉnh sửa dùng chung bộ chọn mục có nhãn đầy đủ trên máy tính và danh sách chọn trên điện thoại. Sticker kèm theo có thư viện hình theo chủ đề như sticker dán trên thiệp và phong thư.
+
+## Unreleased — Hiệu ứng mở phong thư (2026-12-03)
+
+- Thiệp và vật phẩm đi lên từ sau miệng phong thư rồi xòe về vị trí người gửi đã sắp trong Studio.
+
 ## Unreleased — Thiệp mời theo hành trình (đợt 2): nhạc đĩa than, chương câu chuyện, bộ thiệp cưới (2026-12-03)
 
 - Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.

@@ -464,7 +464,6 @@
 .cs-insert--gift {
   --item-left: 82%;
   --item-rise: 205%;
-  --item-angle: 6deg;
   z-index: 4;
   width: 28%;
   aspect-ratio: 1;

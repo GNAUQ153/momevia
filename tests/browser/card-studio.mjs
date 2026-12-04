@@ -4,14 +4,16 @@ import { readFile } from 'node:fs/promises';
 import jsQR from 'jsqr';
 import sharp from 'sharp';
 import { chromium } from 'playwright';
+import { cardTemplate } from '../../web/js/shared/card-studio/index.js';
 import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
-async function clickExposed(item, page) {
-  const point = await item.evaluate(node => {
+async function exposedPoint(item) {
+  const point = await item.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished));
     const box = node.getBoundingClientRect();
     for (const y of [0.4, 0.25, 0.15, 0.55, 0.65]) {
       for (const x of [0.5, 0.35, 0.65, 0.25, 0.75]) {
@@ -22,7 +24,44 @@ async function clickExposed(item, page) {
     return null;
   });
   assert(point, `Vật phẩm ${await item.getAttribute('data-item')} bấm được`);
-  await page.mouse.click(point.x, point.y);
+  return point;
+}
+
+async function clickExposed(item, page, { touch = false } = {}) {
+  const point = await exposedPoint(item);
+  if (touch) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+}
+
+async function checkStampEdge(studio, side) {
+  const stamp = studio.locator('.cs-env__items.is-risen [data-item="sticker"]');
+  if (side === 'bottom') {
+    const hits = await stamp.evaluate(node => {
+      const art = node.querySelector('.cs-sticker > g > path');
+      const matrix = new globalThis.DOMMatrix().multiply(art.getScreenCTM());
+      const box = art.getBBox();
+      const results = new Set();
+      for (const y of [.12, .3, .5, .7, .88]) for (const x of [.3, .5, .7]) {
+        const point = matrix.transformPoint({ x: box.x + x * box.width, y: box.y + y * box.height });
+        const hit = node.ownerDocument.elementFromPoint(point.x, point.y);
+        if (node.contains(hit)) results.add('stamp');
+        if (hit?.closest('.cs-env__pocket')) results.add('paper');
+      }
+      return [...results].sort();
+    });
+    assert.deepEqual(hits, ['paper', 'stamp'], 'Miệng túi che một phần tem và phần lộ ra vẫn nhận thao tác');
+    return;
+  }
+  const gap = await stamp.evaluate((node, edge) => {
+    const paper = node.querySelector('.cs-sticker > g > path');
+    const shape = paper.getBoundingClientRect();
+    const scale = paper.getScreenCTM();
+    const strokeRadius = Number(paper.getAttribute('stroke-width')) / 2;
+    const envelope = node.closest('.cs-env').getBoundingClientRect();
+    const rim = strokeRadius * Math.hypot(scale.a, scale.c);
+    return edge === 'right' ? envelope.right - shape.right - rim : shape.left - rim - envelope.left;
+  }, side);
+  assert(Math.abs(gap) < 2.5, `Stamped paper must meet the ${side} edge (gap ${gap}px)`);
 }
 
 async function assertInsertScale(items) {
@@ -33,6 +72,38 @@ async function assertInsertScale(items) {
   });
   assert(widths.card >= .50 && widths.record >= .46 && widths.photo >= .35,
     `Vật phẩm đủ lớn so với phong thư (${JSON.stringify(widths)})`);
+}
+
+async function openAndCheckPocket(player) {
+  const layer = player.locator('.cs-env__items');
+  const observed = layer.evaluate(items => new Promise(resolve => {
+    const observer = new globalThis.MutationObserver(() => {
+      if (!items.classList.contains('is-risen')) return;
+      observer.disconnect();
+      const envelope = items.closest('.cs-env');
+      const env = envelope.getBoundingClientRect();
+      const panels = [...envelope.querySelectorAll('.cs-env__pocket-paper')];
+      const view = panels[0].ownerSVGElement.viewBox.baseVal;
+      const behindPaper = (x, y) => panels.some(path => path.isPointInFill(new globalThis.DOMPoint(x * view.width, y * view.height)));
+      const starts = [...items.children].map(item => {
+        const animation = item.getAnimations()[0];
+        if (animation) animation.currentTime = 0;
+        const box = item.getBoundingClientRect();
+        // Hidden paper can extend below the pocket in layout, but must never be painted there.
+        const center = box.left + box.width / 2;
+        const leaksBelow = item.contains(item.ownerDocument.elementFromPoint(center, env.bottom + 4));
+        const x = (center - env.left) / env.width, y = (box.top - env.top) / env.height;
+        return { kind: item.dataset.item, x, behindLip: behindPaper(x, y) && !behindPaper(x, y - .12), leaksBelow };
+      });
+      resolve(starts);
+    });
+    observer.observe(items, { attributes: true, attributeFilter: ['class'] });
+  }));
+  const [starts] = await Promise.all([observed, player.locator('.cs-env').click()]);
+  assert(starts.length > 0);
+  for (const { kind, x, behindLip, leaksBelow } of starts) {
+    assert(Math.abs(x - .5) < .02 && behindLip && !leaksBelow, `${kind} must start behind the pocket mouth`);
+  }
 }
 
 // A short VP8 clip made from the same encoder used by the image fixtures.
@@ -125,7 +196,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       assert.equal(await page.locator('.cs-mode, .cs-template').count(), 0);
     };
     // Tạo thiết kế luôn hỏi loại thiệp (chúc/mời) trước; loại đã chọn được khoá cho bản nháp.
-    const setModes = { 'cherry-post': 'greeting', 'y2k-starlight': 'greeting', 'editorial-noir': 'invitation' };
+    async function checkDesignOpening() {
+      await page.locator('[data-editor-action="preview"]').click();
+      const preview = page.locator('dialog.cs-preview');
+      for (const device of ['desktop', 'phone']) {
+        await preview.locator(`.cs-preview__device[data-device="${device}"]`).click();
+        await openAndCheckPocket(preview);
+      }
+      await preview.locator('[data-editor-action="preview-close"]').click();
+    }
     // "Dùng bộ này" mở popup chọn loại thiệp (kèm tên bộ) thay vì chuyển trang.
     const chooseMode = async (mode, setName) => {
       const popup = page.locator('dialog.create-dialog[open]');
@@ -135,7 +214,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     };
     for (const id of templateIds) {
       await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
-      await chooseMode(setModes[id] ?? 'greeting', id === 'cherry-post' ? 'Cherry Post' : undefined);
+      const mode = cardTemplate(id).mode;
+      await chooseMode(mode, id === 'cherry-post' ? 'Cherry Post' : undefined);
       if (id === templateIds[0]) {
         await page.waitForURL('**/login');
         const form = page.locator('#email-login-form');
@@ -143,7 +223,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await form.locator('[name="password"]').fill(password);
         await form.locator('[type="submit"]').click();
       }
-      await waitForTemplate(id, setModes[id] ?? 'greeting');
+      await waitForTemplate(id, mode);
+      await checkDesignOpening();
       const draftPath = new URL(page.url()).pathname;
       await page.reload();
       await waitForTemplate(id);
@@ -157,6 +238,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await page.locator('.mkt-actions [data-home-create]').click();
       await page.locator(`dialog.create-dialog a[href="/design/new?type=${mode}"]`).click();
       await waitForTemplate(null, mode);
+      const unsealed = page.locator('.cs-studio .cs-env__open-surface');
+      await unsealed.press('Enter');
+      await page.locator('.cs-studio .cs-env__items.is-risen').waitFor();
+      await page.locator('.cs-studio').getByRole('button', { name: 'Đóng lại', exact: true }).click();
+      await checkDesignOpening();
       if (mode === 'invitation') {
         const editor = page.locator('.cs-studio');
         // Thiệp mời có nhóm Chi tiết; Phản hồi là nhóm riêng.
@@ -168,6 +254,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('[data-sub-tab="cover"]').click();
         await editor.locator('.cs-panel').getByLabel('Tiêu đề', { exact: true }).fill('Daisy & Ben');
         await editor.locator('.cs-canvas .cs-cover__title').getByText('Daisy & Ben').waitFor();
+        await editor.locator('.cs-canvas .cs-cover__open').click();
+        await editor.locator('.cs-env__items.is-risen').waitFor();
+        await clickExposed(editor.locator('.cs-insert--card'), editor.page());
+        await editor.locator('.cs-viewer:not([hidden]) .cs-viewer__card').waitFor();
+        await editor.page().keyboard.press('Escape');
         await editor.locator('.cs-stage-tab[data-stage="card"]').click();
         await editor.locator('.cs-stage-tab[data-stage="card"][aria-current="page"]').waitFor();
         // Thiệp chính và nội dung chi tiết chung một khung cuộn, đúng thứ tự khách lướt xem.
@@ -354,6 +445,120 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     const view = name => studio.locator(`.cs-stage-tab[data-stage="${name}"]`);
     assert.equal(await view('envelope').getAttribute('aria-current'), 'page');
+    await openPanel('items', 'stickers');
+    await studio.locator('.cs-env__items.is-risen').waitFor();
+    await panel.getByRole('button', { name: 'Tem trái tim', exact: true }).click();
+    const stamp = studio.locator('.cs-env__items.is-risen [data-item="sticker"]');
+    // Use the real keyboard target after a click, a drag and undo; locator.press would focus the stamp for us.
+    const stampPosition = () => stamp.evaluate(node => ['x', 'y'].map(axis => parseFloat(node.style.getPropertyValue('--item-shift-' + axis))));
+    const stampFocused = () => stamp.evaluate(node => node === node.ownerDocument.activeElement);
+    await clickExposed(stamp, page);
+    assert(await stampFocused());
+    const initialStamp = await stampPosition();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Shift+ArrowRight');
+    assert.deepEqual(await stampPosition(), [initialStamp[0] + 10, initialStamp[1] + 1]);
+    await page.keyboard.press('Control+z');
+    assert.deepEqual(await stampPosition(), [initialStamp[0], initialStamp[1] + 1]);
+    assert(await stampFocused());
+    await page.keyboard.press('Control+Shift+z');
+    assert.deepEqual(await stampPosition(), [initialStamp[0] + 10, initialStamp[1] + 1]);
+    await page.keyboard.press('Delete');
+    await stamp.waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+z');
+    assert.deepEqual(await stampPosition(), [initialStamp[0] + 10, initialStamp[1] + 1]);
+    const dragStampTo = async side => {
+      const start = await exposedPoint(stamp);
+      const envelope = await studio.locator('.cs-env').boundingBox();
+      const endX = side === 'bottom' ? start.x : side === 'left' ? envelope.x - 30 : envelope.x + envelope.width + 30;
+      const endY = side === 'bottom' ? envelope.y + envelope.height + 30 : start.y;
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(endX, endY, { steps: 8 });
+      await page.mouse.up();
+      await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
+      await checkStampEdge(studio, side);
+    };
+    const stampAngle = panel.getByRole('slider', { name: 'Góc xoay', exact: true });
+    assert.equal(await stampAngle.inputValue(), '-7');
+    await stampAngle.press('PageUp');
+    const rotation = Number(await stampAngle.inputValue());
+    assert(rotation > -7);
+    assert.equal(await stamp.evaluate(n => n.style.getPropertyValue('--item-angle')), rotation + 'deg');
+    for (const side of ['left', 'right', 'bottom']) await dragStampTo(side);
+    const bottomGrip = await exposedPoint(stamp);
+    const restingY = (await stampPosition())[1];
+    await page.mouse.move(bottomGrip.x, bottomGrip.y);
+    await page.mouse.down();
+    await page.mouse.move(bottomGrip.x, bottomGrip.y - 42, { steps: 6 });
+    const liftPercent = restingY - (await stampPosition())[1];
+    assert(liftPercent > 5, `Kéo phần tem lộ trên miệng túi để đưa tem lên lại (dịch ${liftPercent}%)`);
+    await page.mouse.up();
+    // Sau khi thả, khung có thể tự co lại theo vật phẩm. Kiểm tra vị trí lưu theo tỉ lệ phong thư.
+    assert((await stampPosition())[1] < restingY);
+    await dragStampTo('bottom');
+    assert(await stampFocused());
+    const beforeNudge = await stampPosition();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal((await stampPosition())[0], beforeNudge[0] - 1);
+    await page.keyboard.press('ArrowRight');
+    await checkStampEdge(studio, 'right');
+    await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    const placedStamp = (await read()).document.cardStudio.items.sticker;
+    assert(placedStamp.x > 35 && placedStamp.y > 0);
+    assert.equal(placedStamp.rotation, rotation);
+    await page.reload();
+    await openPanel('items', 'stickers');
+    assert.equal(Number(await stampAngle.inputValue()), rotation);
+    await checkStampEdge(studio, 'right');
+    await checkStampEdge(studio, 'bottom');
+    await action('preview').click();
+    const edgePreview = page.locator('dialog.cs-preview');
+    await edgePreview.locator('.cs-env').click();
+    await edgePreview.locator('.cs-env__items.is-settled').waitFor();
+    await checkStampEdge(edgePreview, 'bottom');
+    assert.equal(await edgePreview.locator('[data-item="sticker"]').evaluate(n => n.style.getPropertyValue('--item-angle')), rotation + 'deg');
+    await clickExposed(edgePreview.locator('[data-item="sticker"]'), page);
+    await edgePreview.locator('.cs-viewer__sticker').waitFor();
+    await edgePreview.locator('.cs-viewer__back').click();
+    await edgePreview.locator('[data-editor-action="preview-close"]').click();
+    await view('envelope').click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await studio.locator('.cs-env__seal').press('Space');
+    await studio.locator('.cs-env__items.is-settled').waitFor();
+    assert.equal(await page.evaluate(() => globalThis.document.activeElement.dataset.item), 'card');
+    await page.keyboard.press('Tab');
+    assert(await stampFocused());
+    await page.keyboard.press('Enter');
+    await studio.locator('.cs-viewer:not([hidden]) .cs-viewer__sticker').waitFor();
+    await page.keyboard.press('Escape');
+    assert(await stampFocused());
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openPanel('items', 'stickers');
+    await panel.locator('.cs-enclosed-sticker .cs-icon-button').click();
+    await view('envelope').click();
+    assert.equal(await studio.getAttribute('data-tab'), 'envelope');
+    assert.equal(await studio.locator('.cs-env.is-open').count(), 0);
+    const env = studio.locator('.cs-env');
+    const bounds = await env.boundingBox();
+    const grip = { x: bounds.x + bounds.width / 4, y: bounds.y + bounds.height * .7 };
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 60, grip.y - 18, { steps: 5 });
+    await page.mouse.up();
+    assert.notEqual(await env.evaluate(node => node.style.transform), 'rotateX(0deg) rotateY(0deg)');
+    assert.equal(await studio.locator('.cs-env.is-opening, .cs-env.is-open').count(), 0);
+    await studio.getByRole('button', { name: 'Chính diện', exact: true }).click();
+    await env.click();
+    const cardInsert = studio.locator('.cs-env__items.is-risen [data-item="card"]');
+    await cardInsert.waitFor();
+    await clickExposed(cardInsert, page);
+    await studio.locator('.cs-viewer:not([hidden]) .cs-viewer__card').waitFor();
+    await page.keyboard.press('Escape');
+    await openPanel('items');
+    await clickExposed(cardInsert, page);
+    assert.equal(await studio.getAttribute('data-tab'), 'card-item');
+    await view('envelope').click();
     await studio.getByRole('button', { name: 'Lật phong thư', exact: true }).press('Enter');
     assert.equal(await studio.locator('.cs-env-stage').getAttribute('data-side'), 'back');
     await studio.getByRole('button', { name: 'Chính diện', exact: true }).click();
@@ -385,8 +590,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const cardElements = studio.locator('.cs-editor .cs-el');
     const selectedElement = studio.locator('.cs-editor .cs-el.is-selected');
     const elementCount = await cardElements.count();
-    await panel.locator('summary').filter({ hasText: /^Các lớp$/ }).click();
-    await panel.locator('.cs-layer__name').first().press('Enter');
+    const layers = panel.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Các lớp$/ }) });
+    const firstLayer = layers.locator('.cs-layer__name').first();
+    await layers.locator('summary').click();
+    await firstLayer.press('Enter');
     const originalId = await selectedElement.getAttribute('data-element-id');
     await page.keyboard.press('Control+d');
     assert.equal(await cardElements.count(), elementCount + 1);
@@ -398,7 +605,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Delete');
     assert.equal(await cardElements.count(), elementCount);
 
-    await panel.locator('.cs-layer__name').first().press('Enter');
+    assert.equal(await layers.evaluate(node => node.open), true, 'Danh sách lớp vẫn mở sau khi xóa bản sao');
+    await firstLayer.press('Enter');
+    assert.equal(await selectedElement.getAttribute('data-element-id'), originalId);
     await page.keyboard.press('Control+c');
     await page.keyboard.press('Escape');
     assert.equal(await selectedElement.count(), 0);
@@ -449,6 +658,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } }).png().toBuffer();
     await panel.locator('input[type="file"]').setInputFiles({ name: 'studio-qa.png', mimeType: 'image/png', buffer: photo });
     await studio.locator('.cs-editor .cs-el--image img').first().waitFor();
+    const uploadedImage = studio.locator('.cs-editor .cs-el--image img').first();
+    const imageSource = await uploadedImage.getAttribute('src');
+    await studio.locator('.cs-editor .cs-el--image').filter({ has: page.locator('img') }).first().click();
+    await page.keyboard.press('Control+x');
+    await uploadedImage.waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+v');
+    assert.equal(await uploadedImage.getAttribute('src'), imageSource);
 
     // Sticker vẽ tay dán lên thiệp rồi kéo bằng chuột.
     await openPanel('card', 'card-stickers');
@@ -706,6 +922,17 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Màn nhỏ vẫn có Xem trước/Gửi, và thu gọn bảng để lấy thêm chỗ cho thiệp.
     for (const width of [390, 375, 320]) {
       await page.setViewportSize({ width, height: 740 });
+      await tab('items').click();
+      const picker = panel.getByRole('combobox', { name: 'Vật phẩm', exact: true });
+      await picker.selectOption('stickers');
+      await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).waitFor();
+      assert((await picker.boundingBox()).height >= 44);
+      assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+      const firstTile = await panel.locator('.cs-sticker-tile').first().boundingBox();
+      const panelBounds = await panel.boundingBox();
+      assert(firstTile.y + firstTile.height <= panelBounds.y + panelBounds.height, 'Hàng sticker đầu tiên nằm trọn trong bảng');
+      if (width === 390) await shot(page, 'studio-enclosed-sticker-mobile.png');
+      await tab('envelope').click();
       await tab('envelope').locator('.cs-rail__label').waitFor();
       const mobilePanelBox = await panel.boundingBox();
       const mobileRailBox = await rail.boundingBox();
@@ -788,6 +1015,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: wav });
     await panel.getByText('Đã kèm âm thanh của bạn.').waitFor();
     await panel.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill('Bài của tụi mình');
+    await openPanel('items', 'stickers');
+    await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).selectOption('all');
+    const pine = panel.getByRole('button', { name: 'Cây thông', exact: true });
+    await pine.click();
+    assert.equal(await pine.getAttribute('aria-pressed'), 'true');
+    await panel.locator('.cs-enclosed-sticker').getByText('Cây thông', { exact: true }).waitFor();
+    await panel.locator('.cs-subnav').scrollIntoViewIfNeeded();
+    await shot(page, 'studio-enclosed-sticker-desktop.png');
     // Trang trí: hình dán trong phong thư khi mở, chạm vào thì rung nhẹ hoặc phát sáng.
     await openPanel('items', 'decor');
     // Tìm hình dán không cần gõ dấu.
@@ -798,17 +1033,35 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.locator('.cs-decor-row select').selectOption('glow');
     await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
     const attachments = (await read()).document;
+    assert.equal(attachments.cardStudio.items.sticker.stickerId, 'pine');
     assert.deepEqual(attachments.cardStudio.items.decor.stickers.map(entry => [entry.stickerId, entry.effect]), [['pine', 'glow']]);
     assert.equal(attachments.cardStudio.items.record.title, 'Bài của tụi mình');
     assert(attachments.assets.some(asset => asset.kind === 'audio' && asset.assetId === attachments.cardStudio.items.record.assetId));
     assert(attachments.assets.some(asset => asset.kind === 'image' && asset.assetId === attachments.cardStudio.items.photo.assetId));
+    const phone = await browser.newContext({ storageState: await context.storageState(), hasTouch: true, viewport: { width: 390, height: 844 } });
+    try {
+      const touchPage = await phone.newPage();
+      await touchPage.goto(page.url());
+      const touchStudio = touchPage.locator('.cs-studio');
+      await touchStudio.locator('.cs-env').tap();
+      const touchRecord = touchStudio.locator('.cs-env__items.is-risen [data-item="record"]');
+      await touchRecord.waitFor();
+      await clickExposed(touchRecord, touchPage, { touch: true });
+      await touchStudio.locator('.cs-viewer:not([hidden]) audio').waitFor({ state: 'attached' });
+      await touchStudio.locator('.cs-viewer__back').tap();
+      await touchStudio.locator('.cs-viewer').waitFor({ state: 'hidden' });
+    } finally {
+      await phone.close();
+    }
     // Sắp xếp: danh sách đọc từ trên cùng xuống; đưa hình trang trí xuống dưới cùng, thứ tự được lưu và áp vào phong thư.
     await openPanel('items', 'item-order');
-    const orderRows = () => panel.locator('.cs-item-order__row .cs-layer__name').evaluateAll(nodes => nodes.map(node => node.firstChild.textContent));
-    assert.deepEqual(await orderRows(), ['Cây thông', 'Ảnh', 'Đĩa than', 'Thiệp chính']);
-    assert(await panel.getByRole('button', { name: 'Đưa Cây thông lên trước' }).isDisabled());
-    for (let step = 0; step < 3; step++) await panel.getByRole('button', { name: 'Đưa Cây thông ra sau' }).click();
-    assert.deepEqual(await orderRows(), ['Ảnh', 'Đĩa than', 'Thiệp chính', 'Cây thông']);
+    const orderRows = () => panel.locator('.cs-item-order__row').evaluateAll(rows =>
+      rows.map(row => row.dataset.itemKey.split(':')[0]));
+    assert.deepEqual(await orderRows(), ['decor', 'photo', 'record', 'sticker', 'card']);
+    const decorRow = panel.locator('.cs-item-order__row[data-item-key^="decor:"]');
+    assert(await decorRow.getByRole('button', { name: 'Đưa Cây thông lên trước' }).isDisabled());
+    for (let step = 0; step < 4; step++) await decorRow.getByRole('button', { name: 'Đưa Cây thông ra sau' }).click();
+    assert.deepEqual(await orderRows(), ['photo', 'record', 'sticker', 'card', 'decor']);
     assert.equal(await studio.locator('.cs-canvas__envelope [data-item^="decor:"]').evaluate(node => node.style.zIndex), '1');
     let layered;
     for (let attempt = 0; attempt < 40 && !layered; attempt++) {
@@ -817,21 +1070,25 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       else await page.waitForTimeout(250);
     }
     assert(layered, 'Thứ tự lớp chưa được lưu.');
-    assert.deepEqual([layered.card.layer, layered.record.layer, layered.photo.layer], [2, 3, 4]);
+    assert.deepEqual([layered.card.layer, layered.sticker.layer, layered.record.layer, layered.photo.layer], [2, 3, 4, 5]);
     // Kéo-thả bằng chuột: kéo dòng trên cùng (Ảnh) xuống cuối danh sách.
     const rowBox = index => panel.locator('.cs-item-order__row').nth(index).boundingBox();
-    const [top, bottom] = [await rowBox(0), await rowBox(3)];
+    const [top, bottom] = [await rowBox(0), await rowBox(4)];
     await page.mouse.move(top.x + 80, top.y + top.height / 2);
     await page.mouse.down();
     for (let step = 1; step <= 10; step++) await page.mouse.move(top.x + 80, top.y + top.height / 2 + (bottom.y + bottom.height - top.y) * step / 10);
     await page.mouse.up();
-    assert.deepEqual(await orderRows(), ['Đĩa than', 'Thiệp chính', 'Cây thông', 'Ảnh']);
+    assert.deepEqual(await orderRows(), ['record', 'sticker', 'card', 'decor', 'photo']);
     let dragged = false;
     for (let attempt = 0; attempt < 40 && !dragged; attempt++) {
       dragged = (await read()).document.cardStudio.items.photo.layer === 1;
       if (!dragged) await page.waitForTimeout(250);
     }
     assert(dragged, 'Thứ tự sau khi kéo-thả chưa được lưu.');
+    // Khôi phục thứ tự ban đầu trước ca người nhận chạm vào từng vật phẩm.
+    for (let step = 0; step < 5; step++) await action('undo').click();
+    assert.deepEqual(await orderRows(), ['decor', 'photo', 'record', 'sticker', 'card']);
+    await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
     await openPanel('envelope');
 
     // Studio mở lại được khi đóng trong lúc animation đang chạy.
@@ -845,16 +1102,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openExample.click();
     const studioInserts = studio.locator('.cs-env__items.is-risen');
     await studioInserts.locator('[data-item="photo"] img').waitFor();
-    assert.equal(await studioInserts.locator('.cs-item').count(), 4);
+    assert.equal(await studioInserts.locator('.cs-item').count(), 5);
     await assertInsertScale(studioInserts);
     await studioInserts.evaluate(async node => {
       await Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished));
     });
     const movablePhoto = studioInserts.locator('[data-item="photo"]');
-    const photoBox = await movablePhoto.boundingBox();
-    await page.mouse.move(photoBox.x + photoBox.width * .72, photoBox.y + photoBox.height * .25);
+    const photoGrip = await exposedPoint(movablePhoto);
+    await page.mouse.move(photoGrip.x, photoGrip.y);
     await page.mouse.down();
-    await page.mouse.move(photoBox.x + photoBox.width * .72 + 18, photoBox.y + photoBox.height * .25 - 10, { steps: 5 });
+    await page.mouse.move(photoGrip.x + 18, photoGrip.y - 10, { steps: 5 });
     await page.mouse.up();
     await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
     assert((await read()).document.cardStudio.items.photo.x > 0);
@@ -874,10 +1131,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await action('preview').click();
     const preview = page.getByRole('dialog').filter({ has: page.locator('.cs-player') });
     await preview.locator('.cs-env-stage').waitFor();
-    await preview.locator('.cs-env__seal').click();
+    await openAndCheckPocket(preview);
     await preview.locator('.cs-env.is-open').waitFor();
     await preview.locator('.cs-env__items.is-risen .cs-insert--record').waitFor();
-    assert.equal(await preview.locator('.cs-item').count(), 4);
+    assert.equal(await preview.locator('.cs-item').count(), 5);
     const cardButton = preview.locator('.cs-env__items.is-risen [data-item="card"]');
     // Đọc cùng một frame vì vật phẩm vẫn đang chuyển động khi lớp is-risen xuất hiện.
     const boxesMatch = await cardButton.evaluate(button => {

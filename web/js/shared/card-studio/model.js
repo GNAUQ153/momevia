@@ -28,6 +28,13 @@ export const CARD_LIMITS = Object.freeze({
 export const CARD_SIZE = Object.freeze({ width: 600, height: 840 });
 // Mặt trước phong thư (tỉ lệ 3:2) dùng cho sticker dán trên phong thư.
 export const ENVELOPE_SIZE = Object.freeze({ width: 600, height: 400 });
+// Offsets from each enclosure's own anchor, in percent of the insert layer.
+export const ITEM_OFFSET_LIMIT = Object.freeze({ x: 100, y: 200 });
+const ITEM_ANGLES = Object.freeze({ card: -2, record: -8, photo: 6, video: 2, sticker: -7, gift: 6 });
+
+export function itemRotation(items, kind) {
+  return items[kind]?.rotation ?? (kind === 'card' && Object.keys(items).length > 1 ? 6 : ITEM_ANGLES[kind]);
+}
 
 export const CARD_CHOICES = Object.freeze({
   mode: ['greeting', 'invitation'],
@@ -63,12 +70,12 @@ const OBJECT_KEYS = Object.freeze({
   background: ['kind', 'color', 'accent'],
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'elements'],
   page: ['id', 'title', 'card'],
-  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'layer'],
-  recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y', 'layer'],
-  photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y', 'layer'],
-  videoItem: ['kind', 'assetId', 'posterId', 'x', 'y', 'layer'],
-  stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y', 'layer'],
-  giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y', 'layer'],
+  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
+  recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
+  photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
+  videoItem: ['kind', 'assetId', 'posterId', 'x', 'y', 'rotation', 'layer'],
+  stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y', 'rotation', 'layer'],
+  giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
   decor: ['id', 'stickerId', 'effect', 'x', 'y', 'layer'],
   utility: ['kind', 'text', 'dateTime', 'photoAssetIds', 'display', 'link'],
@@ -469,7 +476,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     const itemPath = `${path}.items.${key}`;
     object(item, itemPath, OBJECT_KEYS[`${key}Item`], ['kind']);
     if (item.kind !== key) fail(`${itemPath}.kind`, 'không khớp tên vật phẩm.');
-    for (const axis of ['x', 'y']) optional(item, axis, offset => number(offset, itemPath + '.' + axis, -35, 35));
+    optional(item, 'rotation', angle => number(angle, itemPath + '.rotation', -180, 180));
+    for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(item, axis, offset => number(offset, itemPath + '.' + axis, -limit, limit));
     optional(item, 'layer', layer => itemLayer(layer, itemPath + '.layer'));
     if (key === 'card') {
       optional(item, 'pageId', id => { if (!pageIds.has(id)) fail(itemPath + '.pageId', 'Trang không tồn tại.'); });
@@ -509,7 +517,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
         ids.add(entry.id);
         if (!stickerIds.has(entry.stickerId)) fail(at + '.stickerId', 'Sticker không có trong thư viện.');
         choice(entry.effect, at + '.effect', CARD_CHOICES.decorEffect);
-        for (const axis of ['x', 'y']) optional(entry, axis, offset => number(offset, at + '.' + axis, -35, 35));
+        for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(entry, axis, offset => number(offset, at + '.' + axis, -limit, limit));
         optional(entry, 'layer', layer => itemLayer(layer, at + '.layer'));
       }
     } else {

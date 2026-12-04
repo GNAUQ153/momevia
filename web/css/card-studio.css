@@ -3445,7 +3445,7 @@ body.is-designing:has(.cs-workspace) {
   }
 
   .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-enclosed-sticker) {
-    grid-template-rows: min(47dvh, 400px) auto;
+    grid-template-rows: min(51dvh, 400px) auto;
   }
 
   .cs-panel__body .cs-section:has(> .cs-enclosed-sticker) {

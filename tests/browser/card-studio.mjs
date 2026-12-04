@@ -487,11 +487,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (const side of ['left', 'right', 'bottom']) await dragStampTo(side);
     const bottomGrip = await exposedPoint(stamp);
     const resting = await stamp.boundingBox();
+    const restingY = (await stampPosition())[1];
     await page.mouse.move(bottomGrip.x, bottomGrip.y);
     await page.mouse.down();
     await page.mouse.move(bottomGrip.x, bottomGrip.y - 42, { steps: 6 });
-    await page.mouse.up();
     assert((await stamp.boundingBox()).y < resting.y - 35, 'Kéo phần tem lộ trên miệng túi để đưa tem lên lại');
+    await page.mouse.up();
+    // Sau khi thả, khung có thể tự co lại theo vật phẩm. Kiểm tra vị trí lưu theo tỉ lệ phong thư.
+    assert((await stampPosition())[1] < restingY);
     await dragStampTo('bottom');
     assert(await stampFocused());
     const beforeNudge = await stampPosition();

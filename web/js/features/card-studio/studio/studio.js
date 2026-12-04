@@ -4,7 +4,7 @@ import { displayRecipient } from '../../../shared/recipient-naming.js';
 import { CARD_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
-import { CardExperience } from '../render/experience.js';
+import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
@@ -17,7 +17,7 @@ import { icon } from './icons.js';
 const GROUPS = {
   envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects'],
   card: ['card', 'card-fonts', 'card-stickers'],
-  items: ['sound', 'photos', 'video', 'decor'],
+  items: ['sound', 'photos', 'video', 'decor', 'item-order'],
   details: ['details'],
   reply: ['reply'],
 };
@@ -236,9 +236,9 @@ export class CardStudio {
       const old = design.items[key];
       const previous = [old?.assetId, old?.posterId].filter(Boolean);
       if (item) {
-        const { x, y, color, title, message, caption, frame, posterId, animate } = old ?? {};
+        const { x, y, layer, color, title, message, caption, frame, posterId, animate } = old ?? {};
         const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
-        const settings = Object.fromEntries(Object.entries({ x, y, ...style }).filter(([, value]) => value !== undefined));
+        const settings = Object.fromEntries(Object.entries({ x, y, layer, ...style }).filter(([, value]) => value !== undefined));
         design.items[key] = { ...settings, ...item };
       } else if (key === 'card') design.items.card.enabled = false;
       else delete design.items[key];
@@ -876,6 +876,8 @@ export class CardStudio {
       placeholder: element => this.#api.placeholder(element),
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
       onSelect: id => this.#select(id, { fromCanvas: true }),
+      // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
+      onFit: scale => this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px'),
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
       onDelete: (id, reason) => this.#api.removeElement(id, reason),
       onDuplicate: id => this.#api.duplicate(id),
@@ -1045,6 +1047,8 @@ export class CardStudio {
     if (this.#canvasView.firstElementChild !== view) this.#canvasView.replaceChildren(view);
     this.element.dataset.view = name;
     this.element.toggleAttribute('data-custom-page', Boolean(this.#customPage()));
+    // Thiệp chính và nội dung chi tiết đặt trên cùng phông nền với phong thư, như người nhận thấy.
+    applyBackground(this.#canvasView, this.#document().cardStudio.background);
     this.#syncStages();
     this.#envelopeTools.hidden = name !== 'envelope';
     const hint = this.#customPage() ? 'cardStudio.canvas.pageHint'
@@ -1211,7 +1215,7 @@ export class CardStudio {
     const mode = this.#document().cardStudio.mode;
     const tabs = GROUPS[groupOf(this.#tab)].filter(tab => mode === 'invitation' || !INVITATION_TABS.has(tab));
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
-    // Tab con xếp lưới cố định (tối đa 4 cột): không xuống dòng hay nhảy chỗ khi đổi tab hoặc khi bảng hiện thanh cuộn.
+    // Tab con xếp lưới cố định (tối đa 5 cột trên một hàng, nhiều hơn thì 3 cột): không nhảy chỗ khi đổi tab hoặc khi bảng hiện thanh cuộn.
     const controls = !model && tabs.length > 1 ? html('div', 'cs-subnav',
       ...tabs.map(tab => {
         const button = html('button', 'cs-subnav__button', t('cardStudio.tf.section.' + tab));
@@ -1225,7 +1229,8 @@ export class CardStudio {
         }, { signal: this.#signal });
         return button;
       })) : null;
-    controls?.style.setProperty('--subnav-columns', String(tabs.length === 4 ? 4 : Math.min(tabs.length, 3)));
+    controls?.style.setProperty('--subnav-columns', String(tabs.length <= 5 ? tabs.length : 3));
+    if (controls) controls.dataset.count = String(tabs.length);
     this.#panelBody.replaceChildren(...[controls, ...this.#panel.nodes].filter(Boolean));
     this.#panelBody.scrollTop = 0;
     this.#panel.set.update(design);

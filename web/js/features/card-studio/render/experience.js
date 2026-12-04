@@ -1,5 +1,5 @@
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_RECORD_SECONDS, CARD_SIZE, cardPages, pageCard } from '../../../shared/card-studio/index.js';
+import { CARD_RECORD_SECONDS, CARD_SIZE, cardPages, envelopeLayers, pageCard } from '../../../shared/card-studio/index.js';
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
@@ -78,6 +78,7 @@ export class CardExperience {
   #back;
   #stopAudio;
   #cardItem = null;
+  #cardObserver = null;
   #inserts = [];
   #lifecycle = new AbortController();
   #opening = null;
@@ -134,10 +135,17 @@ export class CardExperience {
     this.#scene = html('div', 'cs-experience__scene', this.#envelope.element);
     this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#ambience.button);
     host.append(this.element);
-    const observer = new ResizeObserver(() => this.#fitViewer());
+    const observer = new ResizeObserver(() => {
+      this.#fitViewer();
+      this.#fitScene();
+    });
     observer.observe(this.element);
+    // Phong thư đổi cỡ (bìa ẩn khi mở thư, khung Xem trước đổi máy tính/điện thoại, chừa chỗ phía trên):
+    // co lại nội dung thiệp theo khung mới, tránh dải trống hoặc mép bị cắt ở thiệp chính.
+    this.#cardObserver = new ResizeObserver(() => this.#scaleCard());
     signal.addEventListener('abort', () => {
       observer.disconnect();
+      this.#cardObserver.disconnect();
       this.reset();
       this.#flowerTextures = null;
       this.#sounds.dispose();
@@ -200,12 +208,40 @@ export class CardExperience {
       const content = card.render({ ...this.#design, card: pageCard(this.#design, this.#entryPage()) });
       this.#cardItem = itemButton('card', 'cs-insert--card', html('span', 'cs-item__card', content));
     }
+    this.#cardObserver.disconnect();
+    if (this.#cardItem) this.#cardObserver.observe(this.#cardItem);
     this.#inserts = [this.#cardItem, ...inserts].filter(Boolean);
     this.#envelope.items.classList.toggle('has-inserts', inserts.length > 0);
     this.#envelope.items.classList.toggle('has-card', Boolean(this.#cardItem));
+    // Thứ tự lớp do người gửi sắp xếp (mặc định: thiệp dưới cùng, hình trang trí trên cùng).
+    const layers = new Map(envelopeLayers(this.#design).map((entry, index) => [entry.key, index + 1]));
+    for (const node of this.#inserts) node.style.zIndex = String(layers.get(node.dataset.item) ?? 1);
     this.#envelope.items.replaceChildren(...this.#inserts);
     this.#envelope.items.classList.toggle('is-risen', revealed);
-    requestAnimationFrame(() => this.#scaleCard());
+    requestAnimationFrame(() => {
+      this.#scaleCard();
+      this.#fitScene();
+    });
+  }
+
+  // Chừa đủ chỗ phía trên phong thư cho vật phẩm nhô cao nhất (kể cả khi người gửi kéo thiệp lên),
+  // để Xem trước, trang người nhận và Studio không cắt mất mép trên hay bóng đổ của thiệp.
+  // Tính theo tỉ lệ bề rộng phong thư nên không đổi khi khung co giãn; CSS dùng nó để chọn cỡ phong thư vừa khung.
+  #fitScene() {
+    const width = this.#envelope.body.offsetWidth;
+    if (!width || !this.#inserts.length) return;
+    const items = this.#envelope.items;
+    let top = 0;
+    for (const node of this.#inserts) {
+      const style = getComputedStyle(node);
+      const rise = (Number.parseFloat(style.getPropertyValue('--item-rise')) || 0) / 100;
+      const angle = (Number.parseFloat(style.getPropertyValue('--item-angle')) || 0) * Math.PI / 180;
+      const tilt = Math.abs(Math.sin(angle)) * node.offsetWidth / 2;
+      top = Math.min(top, items.offsetTop + node.offsetTop - rise * node.offsetHeight - tilt);
+    }
+    // 0.41: chỗ cho nắp mở và thiệp ở vị trí mặc định; thêm 6% cho bóng đổ.
+    const lift = Math.min(1.1, Math.max(.41, -top / width + .06));
+    this.element.style.setProperty('--scene-lift', lift.toFixed(3));
   }
 
   #renderCover() {
@@ -631,6 +667,8 @@ export class CardExperience {
     const box = holder.parentElement.getBoundingClientRect();
     const scale = Math.min(box.width / CARD_SIZE.width, box.height / CARD_SIZE.height);
     holder.style.setProperty('--card-scale', String(Math.max(.1, scale)));
+    // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị.
+    this.#viewerCard.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * Math.max(.1, scale)) + 'px');
   }
 
   dispose() {

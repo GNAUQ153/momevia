@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, stickerById }
+import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, envelopeLayers,
+  setEnvelopeLayers, stickerById }
   from '../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
@@ -62,6 +63,8 @@ test('Dữ liệu sai bị chặn với đường dẫn trường rõ ràng (cli
     [design => { design.envelope.stickers.push({ ...design.card.elements[0], id: 'textonenv' }); }, /chỉ nhận sticker/],
     [design => { design.event = { date: '01/12/2026' }; }, /YYYY-MM-DD/],
     [design => { design.items.card.kind = 'photo'; }, /không khớp/],
+    [design => { design.items.card.layer = 1.5; }, /items\.card\.layer.*số nguyên/],
+    [design => { design.items.card.layer = 99; }, /items\.card\.layer/],
     [design => { design.card.elements = Array.from({ length: 41 }, (_, index) => ({ ...structuredClone(base.card.elements[0]), id: `e${index}` })); }, /tối đa 40/],
     [design => { design.card.elements.find(element => element.type === 'image').props.assetId = randomUUID(); }, /chưa được khai báo/],
   ];
@@ -409,6 +412,20 @@ test('Additional pages and enclosures validate and retain all referenced media i
     mutate(bad);
     assert.throws(() => validateDocument(bad));
   }
+});
+
+test('Thứ tự lớp vật phẩm: mặc định thiệp dưới cùng, sắp xếp lại được lưu bằng số lớp hợp lệ', () => {
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
+  design.items.record = { kind: 'record', trackId: 'music-wintery' };
+  design.items.decor = { kind: 'decor', stickers: [{ id: 'd1', stickerId: STICKERS[0].id, effect: 'shake' }] };
+  assert.deepEqual(envelopeLayers(design).map(entry => entry.key), ['card', 'record', 'decor:d1']);
+  setEnvelopeLayers(design, ['decor:d1', 'card', 'record']);
+  assert.deepEqual([design.items.decor.stickers[0].layer, design.items.card.layer, design.items.record.layer], [1, 2, 3]);
+  assert.deepEqual(envelopeLayers(design).map(entry => entry.key), ['decor:d1', 'card', 'record']);
+  assert.doesNotThrow(() => validateDocument(documentWith(design)));
+  // Thiệp chính đã tắt không nằm trong danh sách sắp xếp.
+  design.items.card.enabled = false;
+  assert.deepEqual(envelopeLayers(design).map(entry => entry.key), ['decor:d1', 'record']);
 });
 
 test('Thiệp mời dùng các phần có sẵn bật RSVP theo phần Xác nhận tham dự; tự thiết kế dùng công tắc riêng', () => {

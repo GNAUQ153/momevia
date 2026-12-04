@@ -7285,5 +7285,15 @@
   "cardStudio.rsvpSummary.note": "Guests can answer when the card is sent from a guest list or they confirm their name when opening it. Answers appear in the guest list after you send the card.",
   "cardStudio.rsvpSummary.open": "Open in Details",
   "cardStudio.details.rsvpPages": "Add the two Confirm attendance buttons at the end of the card",
-  "cardStudio.details.status.needDateTime": "Add a date and time in step 1 so guests can answer."
+  "cardStudio.details.status.needDateTime": "Add a date and time in step 1 so guests can answer.",
+  "cardStudio.tf.section.item-order": "Order",
+  "cardStudio.itemOrder.lead": "When the envelope opens, the top item covers the ones below it. Drag a row (or use the arrows) to bring an item forward or send it backward.",
+  "cardStudio.itemOrder.empty": "Add at least two items (main card, record, photo, video or decoration) to arrange their order.",
+  "cardStudio.itemOrder.top": "Top",
+  "cardStudio.itemOrder.bottom": "Bottom",
+  "cardStudio.itemOrder.forward": "Bring {name} forward",
+  "cardStudio.itemOrder.backward": "Send {name} backward",
+  "cardStudio.itemOrder.photo": "Photo",
+  "cardStudio.itemOrder.history": "Arrange items",
+  "cardStudio.itemOrder.drag": "Drag to reorder"
 }

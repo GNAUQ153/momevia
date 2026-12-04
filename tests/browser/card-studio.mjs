@@ -802,6 +802,36 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(attachments.cardStudio.items.record.title, 'Bài của tụi mình');
     assert(attachments.assets.some(asset => asset.kind === 'audio' && asset.assetId === attachments.cardStudio.items.record.assetId));
     assert(attachments.assets.some(asset => asset.kind === 'image' && asset.assetId === attachments.cardStudio.items.photo.assetId));
+    // Sắp xếp: danh sách đọc từ trên cùng xuống; đưa hình trang trí xuống dưới cùng, thứ tự được lưu và áp vào phong thư.
+    await openPanel('items', 'item-order');
+    const orderRows = () => panel.locator('.cs-item-order__row .cs-layer__name').evaluateAll(nodes => nodes.map(node => node.firstChild.textContent));
+    assert.deepEqual(await orderRows(), ['Cây thông', 'Ảnh', 'Đĩa than', 'Thiệp chính']);
+    assert(await panel.getByRole('button', { name: 'Đưa Cây thông lên trước' }).isDisabled());
+    for (let step = 0; step < 3; step++) await panel.getByRole('button', { name: 'Đưa Cây thông ra sau' }).click();
+    assert.deepEqual(await orderRows(), ['Ảnh', 'Đĩa than', 'Thiệp chính', 'Cây thông']);
+    assert.equal(await studio.locator('.cs-canvas__envelope [data-item^="decor:"]').evaluate(node => node.style.zIndex), '1');
+    let layered;
+    for (let attempt = 0; attempt < 40 && !layered; attempt++) {
+      const items = (await read()).document.cardStudio.items;
+      if (items.decor.stickers[0].layer === 1) layered = items;
+      else await page.waitForTimeout(250);
+    }
+    assert(layered, 'Thứ tự lớp chưa được lưu.');
+    assert.deepEqual([layered.card.layer, layered.record.layer, layered.photo.layer], [2, 3, 4]);
+    // Kéo-thả bằng chuột: kéo dòng trên cùng (Ảnh) xuống cuối danh sách.
+    const rowBox = index => panel.locator('.cs-item-order__row').nth(index).boundingBox();
+    const [top, bottom] = [await rowBox(0), await rowBox(3)];
+    await page.mouse.move(top.x + 80, top.y + top.height / 2);
+    await page.mouse.down();
+    for (let step = 1; step <= 10; step++) await page.mouse.move(top.x + 80, top.y + top.height / 2 + (bottom.y + bottom.height - top.y) * step / 10);
+    await page.mouse.up();
+    assert.deepEqual(await orderRows(), ['Đĩa than', 'Thiệp chính', 'Cây thông', 'Ảnh']);
+    let dragged = false;
+    for (let attempt = 0; attempt < 40 && !dragged; attempt++) {
+      dragged = (await read()).document.cardStudio.items.photo.layer === 1;
+      if (!dragged) await page.waitForTimeout(250);
+    }
+    assert(dragged, 'Thứ tự sau khi kéo-thả chưa được lưu.');
     await openPanel('envelope');
 
     // Studio mở lại được khi đóng trong lúc animation đang chạy.

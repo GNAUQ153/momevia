@@ -3,9 +3,13 @@ import { createCardDesign } from '../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
 
-function sampleDocument(templateId) {
+function sampleDocument(templateId, heroDemo) {
   const design = createCardDesign({ templateId, copy: key => t(key) });
-  if (templateId === 'christmas-classic') {
+  if (heroDemo) {
+    design.openEffect = { kind: 'none', intensity: 1, sound: false };
+    design.items.sticker = { kind: 'sticker', stickerId: 'daisy' };
+    design.items.photo = { kind: 'photo', assetId: 'sample-memory' };
+  } else if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
       sticker: { kind: 'sticker', stickerId: 'pine' },
       record: { kind: 'record', trackId: 'music-wintery' },
@@ -22,20 +26,21 @@ function sampleDocument(templateId) {
   };
 }
 
-function sampleExperience(host, templateId, signal) {
+function sampleExperience(host, templateId, signal, heroDemo = false) {
   const experience = new CardExperience(host, {
     assetUrl: id => id === 'sample-memory' ? '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png' : '',
     labels: playerLabels(), signal, text: cardText, initials: cardInitials,
+    modalViewer: heroDemo, closeLabel: heroDemo ? t('home.landing.closeEnvelope') : undefined, showHint: !heroDemo,
     recipient: current => current.bindings.recipientName.value,
   });
-  experience.render(sampleDocument(templateId));
+  experience.render(sampleDocument(templateId, heroDemo));
   return experience;
 }
 
 /** Trải nghiệm đầy đủ với nội dung mẫu (hero trang chủ): phong thư đóng, bấm để mở. */
 export function renderSetExperience(host, templateId, { signal } = {}) {
   host.classList.add('cs-player');
-  return sampleExperience(host, templateId, signal);
+  return sampleExperience(host, templateId, signal, true);
 }
 
 // Ảnh minh hoạ một bộ thiết kế: phong thư mở sẵn, thiệp chính nhô lên, dùng đúng bộ render của Studio và người nhận.

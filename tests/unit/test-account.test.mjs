@@ -16,6 +16,9 @@ const env = {
 test('Tài khoản mẫu mặc định tắt, kiểm tra cấu hình trước khi ghi dữ liệu', () => {
   assert.equal(testAccountConfig({}), null);
   assert.equal(testAccountConfig({ ...env, TEST_ACCOUNT_ENABLED: 'false' }), null);
+  assert.equal(testAccountConfig({
+    ...env, TEST_ACCOUNT_ENABLED: 'false', TEST_ACCOUNT_PASSWORD: 'A'.repeat(137) + '1',
+  }), null);
   const account = testAccountConfig(env);
   assert.equal(account.email, 'qa@example.test');
   assert.equal(account.role, 'sender');

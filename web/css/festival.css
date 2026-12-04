@@ -6,7 +6,7 @@ html[data-festival] {
   --festival-snow: #fff8ed;
   --festival-night: #101d2d;
 }
-html[data-festival="christmas"] body:not(.is-designing) {
+html[data-festival="christmas"] body:not(.is-designing, .is-home) {
   --color-primary: var(--festival-evergreen);
   --color-primary-hover: #0a3028;
   --color-focus: var(--festival-red);
@@ -14,17 +14,17 @@ html[data-festival="christmas"] body:not(.is-designing) {
   --app-accent: var(--festival-evergreen);
   --app-accent-hover: #0a3028;
 }
-html[data-festival="christmas"] :is(#site-header, #site-footer) {
+html[data-festival="christmas"] body:not(.is-home) :is(#site-header, #site-footer) {
   background-color: var(--festival-snow);
 }
-html[data-festival="christmas"] #announcement {
+html[data-festival="christmas"] body:not(.is-home) #announcement {
   background: var(--festival-evergreen);
   color: var(--festival-snow);
 }
 .festival-lights {
   display: none;
 }
-html[data-festival="christmas"] body:not(.is-designing) .festival-lights {
+html[data-festival="christmas"] body:not(.is-designing, .is-home) .festival-lights {
   position: absolute;
   inset: 0 0 auto;
   display: block;

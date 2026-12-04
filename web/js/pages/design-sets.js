@@ -309,7 +309,11 @@ export function mountDesignCarousel(root, signal) {
 export async function mountHeroCard(host, signal) {
   if (!host) return;
   const { renderSetExperience } = await import('../features/card-studio/preview.js');
-  if (!signal?.aborted) renderSetExperience(host, 'cherry-post', { signal });
+  if (signal?.aborted) return;
+  const experience = renderSetExperience(host, 'cherry-post', { signal });
+  // Chỉ bỏ nền của bản demo Hero để phong thư đứng trên nền chung của trang.
+  experience.element.style.background = 'none';
+  return experience;
 }
 
 /** Vẽ phong thư mở sẵn của từng bộ; tải lười bộ render để trang hiện ngay. */

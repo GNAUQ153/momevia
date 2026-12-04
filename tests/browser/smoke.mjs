@@ -15,7 +15,7 @@ export async function runBrowserSmoke(base) {
     page.on('response', response => { if (response.url().startsWith(base) && response.status() >= 400) failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
     await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
     await page.goto(base + '/');
-    await page.locator('#main .hero').waitFor();
+    await page.locator('#main .landing-hero').waitFor();
     await page.goto(base + '/register');
     const email = `browser-${randomUUID()}@example.test`;
     const password = 'BrowserRegression123';

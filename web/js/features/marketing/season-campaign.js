@@ -38,7 +38,7 @@ export function renderAdvent() {
 }
 
 export function mountSeasonCampaign(root, { signal } = {}) {
-  const hero = root?.querySelector('.moments-hero');
+  const hero = root?.querySelector('[data-season-campaign], .moments-hero');
   if (!hero || signal?.aborted) return () => {};
   const doc = hero.ownerDocument;
   const view = doc.defaultView;
@@ -79,7 +79,7 @@ export function mountSeasonCampaign(root, { signal } = {}) {
     for (const node of root.querySelectorAll('[data-season-copy]'))
       setText(node, message(`home.horizon.${campaign}.${node.dataset.seasonCopy}`));
     link.href = seasonCatalogUrl(campaign);
-    setText(title, message('moments.season.' + campaign));
+    if (!hero.hasAttribute('data-season-campaign')) setText(title, message('moments.season.' + campaign));
     const christmas = campaign === 'christmas';
     countdown.hidden = tree.hidden = advent.hidden = !christmas;
     if (christmas) {

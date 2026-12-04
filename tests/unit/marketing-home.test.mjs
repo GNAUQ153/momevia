@@ -33,11 +33,11 @@ test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML n
   assert.doesNotMatch(html, /href="\/pricing"/);
   assert.match(html, /id="how-it-works"/);
   assert.match(html, /aria-labelledby="mkt-experience-title"/);
-  assert.match(html, /mở quà bằng đường link hợp lệ mà không cần tài khoản/);
+  assert.match(html, /Người nhận mở trực tiếp trên trình duyệt/);
   assert.match(html, /<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">/);
   assert.match(html, /<details class="mkt-faq__item">/);
-  assert.match(html, /gói Creator Pro.*chưa mở bán/i);
-  assert.match(html, /đừng thanh toán lại/);
+  assert.match(html, /Dịp quen thuộc/);
+  assert.match(html, /data-open-home-demo/);
 });
 
 test('Không dựng số liệu hay đánh giá giả và không dùng emoji trong content', () => {

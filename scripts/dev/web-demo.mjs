@@ -81,7 +81,7 @@ const env = {
   PAYMENT_ENABLED: 'false', PAYMENT_LIVE_ENABLED: 'false',
   GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ZALO_APP_ID: '', ZALO_APP_SECRET: '',
   DEMO_AUTH_ENABLED: 'true', DEMO_TEMPLATE_CHECKOUT_ENABLED: 'true', DEMO_ADMIN_CODE: '',
-  TEST_ACCOUNT_ENABLED: 'true', TEST_ACCOUNT_ROLE: 'admin', TEST_ACCOUNT_NAME: accounts.admin.name,
+  TEST_ACCOUNT_ENABLED: prepared ? 'false' : 'true', TEST_ACCOUNT_ROLE: 'admin', TEST_ACCOUNT_NAME: accounts.admin.name,
   TEST_ACCOUNT_EMAIL: accounts.admin.email, TEST_ACCOUNT_PASSWORD: accounts.admin.password,
   CANVAS_EDIT_ENABLED: 'true', CANVAS_PUBLISH_ENABLED: 'true', CANVAS_READ_ENABLED: 'true', GIFT_TTL_DAYS: '365',
   ...storage.env,

@@ -73,10 +73,10 @@ try {
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   await page.goto(base);
-  await page.locator('.mkt-hero').waitFor();
+  await page.locator('.landing-hero').waitFor();
   const homeFile = path.join(fixture, 'web/js/pages/home.js');
   const original = fs.readFileSync(homeFile, 'utf8');
-  fs.writeFileSync(homeFile, original.replace('class="mkt-hero__intro"', 'class="mkt-hero__intro" data-demo-update="one"'));
+  fs.writeFileSync(homeFile, original.replace('class="landing-hero__intro"', 'class="landing-hero__intro" data-demo-update="one"'));
   await page.locator('[data-demo-update="one"]').waitFor();
   assert.equal((await fetch(base + '/js/pages/home.js')).headers.get('cache-control'), 'no-store');
 
@@ -84,7 +84,7 @@ try {
   // Hộp chọn loại thiệp đang mở: demo không được tải lại trang dưới tay người dùng.
   await page.locator('.mkt-actions [data-home-create]').click();
   await page.locator('dialog.create-dialog[open]').waitFor();
-  fs.writeFileSync(homeFile, original.replace('class="mkt-hero__intro"', 'class="mkt-hero__intro" data-demo-update="two"'));
+  fs.writeFileSync(homeFile, original.replace('class="landing-hero__intro"', 'class="landing-hero__intro" data-demo-update="two"'));
   await waitUntil(async () => (await (await fetch(base + '/js/pages/home.js')).text()).includes('data-demo-update="two"'), 'changed source served while preview open');
   await delay(1500);
   assert.equal(await page.locator('[data-demo-update="one"]').count(), 1);

@@ -29,8 +29,8 @@ import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountSeasonCampaign } from '../features/marketing/season-campaign.js';
-import { mountHorizon } from '../features/marketing/horizon.js';
-import { mountHomeConstruction } from '../features/marketing/home-construction.js';
+import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
+import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountLetterDemo } from '../features/marketing/letter-demo.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { cardTypePage, explorePage, mountDesignCarousel, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
@@ -223,28 +223,30 @@ function mountHome() {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   main.innerHTML = home();
-  const intro = main.querySelector(".mkt-hero__intro");
-  intro.addEventListener("pointerenter", event => {
-    if (event.pointerType !== "mouse") return;
-    const sheen = intro.getAnimations({ subtree: true }).find(animation => animation.animationName === "mkt-glass-sheen");
-    if (sheen?.playState !== "finished") return;
-    sheen.currentTime = sheen.effect.getTiming().delay;
-    sheen.play();
-  }, { signal });
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
   const disposeSeason = mountSeasonCampaign(main, { signal });
-  const disposeHorizon = mountHorizon(main, { signal });
-  // Landing mới luôn hiển thị sẵn nội dung; animation xây trang cũ chỉ dùng cho bố cục cũ.
-  const construction = main.querySelector('.moments-hero')
-    ? { refresh() {}, dispose() {} }
-    : mountHomeConstruction(main, { signal, catalogPending: true });
   const disposeChoices = mountHomeChoices(main);
   mountLetterDemo(main, { signal });
-  void mountHeroCard(main.querySelector('[data-hero-card]'), signal);
+  mountOccasions(main, signal);
+  mountPurposeShowcase(main, signal);
+  const demoHost = main.querySelector('[data-hero-card]');
+  const demo = mountHeroCard(demoHost, signal);
+  const openDemo = main.querySelector('[data-open-home-demo]');
+  openDemo.addEventListener('click', async () => {
+    try {
+      const experience = await demo;
+      if (!experience || signal.aborted) return;
+      const showcase = demoHost.closest('#home-demo');
+      showcase.focus({ preventScroll: true });
+      showcase.scrollIntoView({ block: 'nearest' });
+      await experience.open();
+    } catch {
+      if (!signal.aborted) navigate('/explore');
+    }
+  }, { signal });
   // Khối nổi bật: các bộ thiết kế của Card Studio (kho mẫu Canvas đã gỡ), vẽ bằng cùng bộ render với Studio.
   void mountDesignSets(main.querySelector('#home-featured-gifts'), signal);
   mountDesignCarousel(main.querySelector('#home-featured-gifts'), signal);
-  construction.refresh({ catalogReady: true });
   loadIdentity().then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
   }, () => {});
@@ -271,8 +273,6 @@ function mountHome() {
     lifetime.abort();
     disposeMarketingMotion();
     disposeSeason();
-    disposeHorizon();
-    construction.dispose();
     disposeChoices();
     removeLocaleListener();
     moment.__moment?.destroy?.();

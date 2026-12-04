@@ -1,41 +1,41 @@
 import { attr, text } from "../core/i18n.js";
 import { designSetsCarousel } from './design-sets.js';
+import { renderPurposeShowcase } from '../features/marketing/purpose-showcase.js';
+import { renderOccasions } from '../features/marketing/occasions.js';
 import { renderLetterDemo } from '../features/marketing/letter-demo.js';
 import { icon } from "../ui/icons.js";
-import { renderAdvent, renderChristmasTree, renderSeasonBanner } from '../features/marketing/season-campaign.js';
-import { activeSeason } from '../features/marketing/season-theme.js';
-import { renderHorizonSky, renderHorizonTicker, renderHorizonYear, seasonCopy } from '../features/marketing/horizon.js';
+import { renderAdvent, renderChristmasTree } from '../features/marketing/season-campaign.js';
+import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 
-export function createHomeViews({ state, buttonLink }) {
-  // Hero "Horizon": bầu trời và nội dung đổi theo dịp; giữ nguyên các hook của thiệp mẫu và lịch Advent.
-  function hero(season) {
-    return `<section class="hero hero--split mkt-hero open-me-hero moments-hero hz-hero" data-season="${season}" data-enter>
-      ${renderHorizonSky()}
-      <div class="container wrap">
-      ${renderSeasonBanner()}
-      <div class="hero-text mkt-hero__layout">
-      <div class="mkt-hero__intro">
-        <span class="open-me-intro-sheen" aria-hidden="true"></span>
-        <span class="mkt-hero__eyebrow">${icon("sparkles", 17)} ${seasonCopy(season, 'kicker')}</span>
-        <h1>${seasonCopy(season, 'title')}<br>${seasonCopy(season, 'emphasis', 'em')}</h1>
-        ${seasonCopy(season, 'lead', 'p', 'hero__lead')}
-        <div class="mkt-actions">
-          <button type="button" class="btn mkt-primary" data-home-create aria-haspopup="dialog">${text("home.openMe.create")}</button>
-          ${buttonLink("/explore", text("home.openMe.browse"), "mkt-secondary")}
+export function createHomeViews({ buttonLink }) {
+  function hero() {
+    return `<section class="landing-hero" aria-labelledby="home-title" data-enter>
+      <div class="container wrap landing-hero__layout">
+        <div class="landing-hero__intro">
+          <p class="landing-kicker">${text('home.landing.tagline')}</p>
+          <h1 id="home-title"><span>${text('home.landing.title')}</span> <span class="landing-hero__emphasis">${text('home.landing.emphasis')}</span></h1>
+          <p class="landing-lead">${text('home.landing.lead')}</p>
+          <div class="landing-actions" data-home-actions>
+            <button type="button" class="landing-button landing-button--primary" data-home-create aria-haspopup="dialog">${text('home.landing.create')} ${icon('arrow-up-right', 19)}</button>
+            <button type="button" class="landing-button landing-button--secondary" data-open-home-demo>${text('home.landing.open')} ${icon('mail', 19)}</button>
+          </div>
+          <ul class="landing-proof" role="list">
+            <li>${icon('check', 15)} ${text('home.landing.proofDesign')}</li>
+            <li>${icon('check', 15)} ${text('home.landing.proofEdit')}</li>
+            <li>${icon('check', 15)} ${text('home.landing.proofBrowser')}</li>
+          </ul>
+          <a class="landing-text-link" href="#how-it-works">${text('home.hero.how')} ${icon('chevron-down', 16)}</a>
         </div>
-        <ul class="mkt-hero__benefits">
-          <li>${icon("check-circle", 17)} ${text("home.hero.proof.design")}</li>
-          <li>${icon("check-circle", 17)} ${text("home.hero.proof.account")}</li>
-        </ul>
-        <a class="mkt-hero__scroll" href="#how-it-works">${text("home.hero.how")} ${icon("chevron-down", 17)}</a>
+        <div class="landing-hero__showcase" id="home-demo" tabindex="-1">
+          <span class="landing-hero__paper" aria-hidden="true">${icon('heart', 24)}</span>
+          <img class="landing-hero__butterfly" src="/assets/card-studio/reference-stickers/23-rosewater-butterfly.webp" alt="" width="105" height="105" decoding="async" />
+          <img class="landing-hero__sticker landing-hero__sticker--flower" src="/assets/card-studio/reference-stickers/12-ivory-frangipani.webp" alt="" width="88" height="88" decoding="async" />
+          <img class="landing-hero__sticker landing-hero__sticker--bow" src="/assets/card-studio/reference-stickers/39-ivory-satin-bow.webp" alt="" width="88" height="88" decoding="async" />
+          <img class="landing-hero__sticker landing-hero__sticker--heart" src="/assets/card-studio/reference-stickers/40-pink-metallic-heart.webp" alt="" width="88" height="88" decoding="async" />
+          <div class="home-hero-card" data-hero-card></div>
+        </div>
       </div>
-      <div class="mkt-hero__artwork open-me-hero__showcase">
-        <div class="home-hero-card" data-hero-card></div>
-        <span class="hz-postmark" aria-hidden="true">${seasonCopy(season, 'stamp')}</span>
-        ${renderChristmasTree()}
-      </div>
-      </div>
-    </div></section>`;
+    </section>`;
   }
 
   function steps() {
@@ -48,17 +48,15 @@ export function createHomeViews({ state, buttonLink }) {
       <div class="container wrap">
         <div class="mkt-how__body">
           <div class="mkt-how__intro">
-            <span class="hz-kicker">${text('home.steps.kicker')}</span>
             <h2 id="mkt-experience-title" class="mo-lt__type">${text('home.steps.heading')}</h2>
             <p>${text('home.steps.intro')}</p>
           </div>
-          ${renderLetterDemo(buttonLink)}
           <ol class="mkt-steps" role="list">${items.map(({ step, symbol }) => `<li>
             <span class="mkt-step-icon" aria-hidden="true">${icon(symbol, 19)}</span>
             <div><h3>${text(`home.steps.${step}.title`)}</h3><p>${text(`home.steps.${step}.body`)}</p></div>
           </li>`).join('')}</ol>
+          <p class="landing-how-note">${text('home.landing.shareNote')}</p>
         </div>
-        ${renderAdvent()}
       </div>
     </section>`;
   }
@@ -74,9 +72,10 @@ export function createHomeViews({ state, buttonLink }) {
     return `<section class="mkt-section mkt-journey" data-mkt-journey data-mkt-reveal aria-labelledby="mkt-journey-title">
       <div class="container wrap mkt-journey__layout">
         <div class="mkt-journey__heading">
-          <span class="mkt-journey__eyebrow">${text("home.journey.eyebrow")}</span>
-          <h2 id="mkt-journey-title">${text("home.journey.title")}</h2>
-          <p>${text("home.journey.intro")}</p>
+          <span class="mkt-journey__eyebrow">${text("home.landing.experienceKicker")}</span>
+          <h2 id="mkt-journey-title">${text("home.landing.experience")}</h2>
+          <p>${text("home.landing.experienceLead")}</p>
+          <a href="#home-demo" class="landing-text-link">${text("home.landing.experienceHint")} ${icon("arrow-up-right", 16)}</a>
         </div>
         <p id="mkt-journey-keyboard-hint" class="visually-hidden">${text("home.journey.keyboardHint")}</p>
         <div class="mkt-journey__steps" role="group" aria-describedby="mkt-journey-keyboard-hint" ${attr("aria-label", "home.journey.stepsLabel")}>
@@ -150,33 +149,87 @@ export function createHomeViews({ state, buttonLink }) {
   function faq() {
     return `<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">
       <div class="container wrap">
-      <span class="hz-kicker">${text("home.faq.badge")}</span>
       <h2 id="mkt-faq-title">${text("home.faq.title")}</h2>
-      <div class="mkt-faq__items">${["design", "account", "free", "payment"].map(key => `<details class="mkt-faq__item">
+      <div class="mkt-faq__items">${["design", "media", "share", "account", "guests", "reply", "free"].map(key => `<details class="mkt-faq__item">
         <summary>${text(`home.faq.${key}.question`)} ${icon("chevron-down", 20)}</summary>
         <p>${text(`home.faq.${key}.answer`)}</p>
       </details>`).join("")}</div>
-      <div class="mkt-faq__callout">
-        ${buttonLink("/explore", text("home.hero.cta"), "mkt-primary")}
-      </div>
     </div></section>`;
   }
 
-  function home() {
-    const season = activeSeason();
-    return `${hero(season)}
-      ${renderHorizonTicker(season)}
-      <section class="mkt-section mkt-featured" aria-labelledby="mkt-featured-title" data-mkt-reveal><div class="container wrap">
-        <div class="mkt-featured__heading"><h2 id="mkt-featured-title">${text("home.featured.title")}</h2>
-        ${buttonLink("/explore", text("home.featured.all"), "mkt-secondary")}</div>
-        <div id="home-featured-gifts">${designSetsCarousel()}</div>
-      </div></section>
-      ${renderHorizonYear()}
-      ${journey()}
-      ${steps()}
-      ${faq()}`;
+
+  function personalize() {
+    return `<section class="landing-section landing-personalize" aria-labelledby="home-personalize" data-mkt-reveal>
+      <div class="container wrap">
+        <div class="landing-heading">
+          <h2 id="home-personalize">${text('home.landing.personalize')}</h2>
+          <p>${text('home.landing.personalizeLead')}</p>
+        </div>
+        <ul class="landing-personalize__options" role="list">
+          <li>${icon('layers', 18)} ${text('home.landing.personalizeStyle')}</li>
+          <li>${icon('image', 18)} ${text('home.landing.personalizeContent')}</li>
+          <li>${icon('edit', 18)} ${text('home.landing.personalizeLayout')}</li>
+          <li>${icon('sparkles', 18)} ${text('home.landing.personalizeEffect')}</li>
+        </ul>
+        ${renderLetterDemo(buttonLink)}
+      </div>
+    </section>`;
   }
 
+  function seasonCollection() {
+    if (!CARD_TEMPLATES.some(template => template.themes.includes('christmas')) ||
+        Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format()) !== 12) return '';
+    return `<section class="landing-section landing-season" aria-labelledby="home-season" data-season-campaign data-mkt-reveal>
+      <div class="container wrap landing-season__layout">
+        <div class="landing-heading">
+          <p class="landing-kicker">${text('home.landing.seasonTag')}</p>
+          <h2 id="home-season">${text('home.landing.season')}</h2>
+          <p>${text('home.landing.seasonLead')}</p>
+          <a class="landing-button landing-button--secondary" href="/explore?style=christmas" data-link data-season-link>
+            <span data-season-title>${text('home.landing.seasonAction')}</span> ${icon('arrow-up-right', 17)}
+          </a>
+          <span class="festival-countdown" data-season-countdown hidden></span>
+        </div>
+        <div class="landing-season__advent">
+          ${renderChristmasTree()}
+          ${renderAdvent()}
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function closing() {
+    return `<section class="landing-section landing-closing" aria-labelledby="home-closing">
+      <div class="container wrap landing-heading">
+        <h2 id="home-closing">${text('home.landing.closing')}</h2>
+        <p>${text('home.landing.closingLead')}</p>
+        <button type="button" class="landing-button landing-button--primary" data-home-create aria-haspopup="dialog">
+          ${text('home.landing.closingAction')} ${icon('arrow-up-right', 19)}
+        </button>
+      </div>
+    </section>`;
+  }
+
+  function home() {
+    return `${hero()}
+      ${renderOccasions()}
+      ${renderPurposeShowcase()}
+      <section class="landing-section landing-collection" aria-labelledby="mkt-featured-title" data-mkt-reveal>
+        <div class="container wrap">
+          <div class="landing-heading landing-collection__heading">
+            <div><h2 id="mkt-featured-title">${text('home.landing.collection')}</h2><p>${text('home.landing.collectionLead')}</p></div>
+            <a class="landing-button landing-button--secondary" href="/explore" data-link>${text('home.landing.collectionAction')} ${icon('arrow-up-right', 17)}</a>
+          </div>
+          <div id="home-featured-gifts">${designSetsCarousel()}</div>
+        </div>
+      </section>
+      ${journey()}
+      ${personalize()}
+      ${steps()}
+      ${seasonCollection()}
+      ${faq()}
+      ${closing()}`;
+  }
 
   function aboutPage() {
     const values = [

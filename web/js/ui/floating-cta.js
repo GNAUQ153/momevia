@@ -101,7 +101,7 @@ export function mountFloatingCta() {
     const previousHidden = panel.hidden;
     if (dirty) refreshFooterTarget();
     const dialogOpen = Boolean(modal?.hasChildNodes() || main?.querySelector('dialog[open]'));
-    if (dirty) heroActions = home ? main?.querySelector('.mkt-hero .mkt-actions') : null;
+    if (dirty) heroActions = home ? main?.querySelector('[data-home-actions]') : null;
     if (dirty) catalogCreate = catalog ? main?.querySelector('[data-catalog-create-cta]') : null;
     const templateCreate = detail ? main?.querySelector('[data-template-create-cta]') : null;
     const createUrl = templateCreate?.getAttribute('href') || FLOATING_CREATE_URL;

@@ -350,7 +350,7 @@ export function detailCustomPages(design) {
 export const customPageId = id => 'page:' + id;
 export const customPageTitle = (page, index) => page.title?.trim() || t('cardStudio.details.page.untitled', { number: index + 1 });
 
-// Trang tự tạo: thiệp cùng hệ toạ độ 600 × 840, co theo bề rộng khung.
+// Trang A4 tự tạo: thiệp cùng hệ toạ độ 600 × 840 với thiệp chính, co theo bề rộng khung.
 function customPage(design, page, { assetUrl, text, observers }) {
   const view = new CardView({ assetUrl, text, interactive: true });
   const card = view.render({ ...design, card: pageCard(design, page.id) });
@@ -388,6 +388,8 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   const event = design.event ?? {};
   // Tự thiết kế từng trang: chỉ các trang người gửi tạo; các phần có sẵn được giữ lại nhưng không hiện.
   const pagesMode = detailsMode(design) === 'pages';
+  // Trang A4: các tờ giấy cùng bề rộng thiệp chính, xếp nối tiếp nhau (phần xác nhận tham dự cũng là một tờ).
+  element.classList.toggle('cs-details--pages', pagesMode);
   const blocks = pagesMode ? [] : visibleDetailBlocks(design);
   // Khối Địa điểm đã kèm bản đồ: khối Bản đồ của thiệp cũ không lặp lại cùng một bản đồ.
   const located = blocks.some(block => block.type === 'location' && placeOf(block, event).query);

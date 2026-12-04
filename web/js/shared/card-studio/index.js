@@ -4,6 +4,7 @@ import { CARD_TEMPLATE_IDS } from './templates.js';
 
 export * from './model.js';
 export { STICKERS, STICKER_IDS, STICKER_THEMES, stickerById } from './stickers.js';
+export { DETAIL_PAGE_TEMPLATES, detailPageElements } from './detail-pages.js';
 export { CARD_TEMPLATES, CARD_TEMPLATE_IDS, applyCardTemplate, cardTemplate, createCardDesign, templateCopyKey } from './templates.js';
 
 const stickerIds = new Set(STICKER_IDS);

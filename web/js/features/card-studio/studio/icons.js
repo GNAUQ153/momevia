@@ -38,6 +38,8 @@ const PATHS = Object.freeze({
   flip: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
   collapse: 'M6 9l6 6 6-6',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4ZM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  map: 'M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11ZM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
 });
 
 export function icon(name, size = 20) {

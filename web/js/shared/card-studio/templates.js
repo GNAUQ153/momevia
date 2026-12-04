@@ -94,7 +94,7 @@ export const CARD_TEMPLATES = Object.freeze([
         text(70, 760, 460, 44, { text: '', font: 'italic', size: 30, color: '#7b2d3b', align: 'center', binding: 'senderName' }),
       ] },
     // Bố cục nội dung gợi ý cho thiệp cưới: gia đình, lịch, nhạc và hai chương câu chuyện (chương sau nền đậm).
-    detailBlocks: ['invitation', 'family', 'eventInfo', 'schedule', 'calendar', 'location', 'map', 'music',
+    detailBlocks: ['invitation', 'family', 'eventInfo', 'schedule', 'calendar', 'location', 'music',
       'story', { type: 'story', tone: 'accent' }, 'rsvp', 'thanks'],
   },
   {

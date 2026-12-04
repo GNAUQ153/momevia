@@ -36,9 +36,8 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   const invitation = design.mode === 'invitation';
   const reply = Boolean(design.event?.reply);
   const schedule = ['self', 'list'].includes(document.personalization?.mode) ? cardRsvpSchedule(design) : null;
-  // Thiệp mời: nội dung chi tiết nằm dưới phong thư trong cùng khung cuộn, đúng như trang người nhận.
-  const detailsHost = invitation ? node('div', { class: 'cs-preview__details' }) : null;
-  const scroller = node('div', { class: 'cs-preview__scroll' }, host, detailsHost);
+  // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính khi chạm vào thiệp, đúng như trang người nhận.
+  const scroller = node('div', { class: 'cs-preview__scroll' }, host);
   const devices = node('div', { class: 'cs-preview__devices', role: 'group', 'aria-label': message('cardStudio.preview.device') },
     deviceButton('desktop', 'monitor', !compact),
     deviceButton('phone', 'smartphone', compact));
@@ -57,7 +56,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
       labelledButton(message('editor.preview.send'), 'preview-send', 'send', { class: 'cs-preview__send' }),
       iconButton(message('editor.preview.close'), 'preview-close', 'close', { class: 'cs-preview__close' }))),
   node('div', { class: 'cs-preview__stage' },
-    node('div', { class: 'cs-preview__frame', 'data-scroll': String(invitation) }, scroller)),
+    node('div', { class: 'cs-preview__frame' }, scroller)),
   node('p', { class: 'cs-preview__note' }, message(invitation ? 'cardStudio.preview.noteInvitation' : 'cardStudio.preview.note')));
   globalThis.document.body.append(dialog);
   dialogs.add(dialog);
@@ -76,9 +75,9 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
     onRsvp: schedule ? () => {
       const form = dialog.querySelector('[data-rsvp-host]');
       form?.scrollIntoView({ block: 'center' });
-      form?.querySelector('select:not(:disabled), h2')?.focus({ preventScroll: true });
+      form?.querySelector('button:not(:disabled), h2')?.focus({ preventScroll: true });
     } : undefined,
-    details: invitation ? { host: detailsHost, mountRsvp: mountRsvpPreview, mountReply: mountReplyPreview } : undefined,
+    details: invitation ? { mountRsvp: mountRsvpPreview, mountReply: mountReplyPreview } : undefined,
     reply: invitation ? undefined : mountReplyPreview,
   });
   const close = trapDialog(dialog, () => {

@@ -15,6 +15,8 @@ export const CARD_LIMITS = Object.freeze({
   pages: 8,
   elements: 40,
   envelopeStickers: 12,
+  decor: 8,
+  link: 500,
   text: 600,
   eventText: 300,
   eventLong: 1000,
@@ -44,8 +46,12 @@ export const CARD_CHOICES = Object.freeze({
   binding: ['none', 'recipientName', 'senderName', 'message'],
   frame: ['rect', 'arch', 'circle', 'polaroid', 'stamp'],
   shape: ['line', 'rect', 'ellipse', 'divider'],
-  item: ['card', 'record', 'photo', 'video', 'sticker', 'gift'],
+  item: ['card', 'record', 'photo', 'video', 'sticker', 'gift', 'decor'],
   utility: ['calendar', 'dateTime', 'map', 'countdown', 'schedule', 'album', 'rsvp'],
+  // Bản đồ: khung Google Maps nhúng hình vuông hoặc nút mở liên kết Google Maps.
+  mapDisplay: ['embed', 'button'],
+  // Trang trí trong phong thư: chạm vào thì rung nhẹ hoặc phát sáng.
+  decorEffect: ['shake', 'glow'],
 });
 
 const OBJECT_KEYS = Object.freeze({
@@ -58,15 +64,17 @@ const OBJECT_KEYS = Object.freeze({
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'elements'],
   page: ['id', 'title', 'card'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y'],
-  recordItem: ['kind', 'trackId', 'assetId', 'color', 'message', 'x', 'y'],
+  recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y'],
   photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y'],
   videoItem: ['kind', 'assetId', 'posterId', 'x', 'y'],
   stickerItem: ['kind', 'stickerId', 'animate', 'x', 'y'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'x', 'y'],
-  utility: ['kind', 'text', 'dateTime', 'photoAssetIds'],
+  decorItem: ['kind', 'stickers'],
+  decor: ['id', 'stickerId', 'effect', 'x', 'y'],
+  utility: ['kind', 'text', 'dateTime', 'photoAssetIds', 'display', 'link'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
-  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'letterSpacing', 'lineHeight', 'uppercase', 'binding'],
+  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding'],
   image: ['assetId', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
   sticker: ['sticker', 'color', 'accent', 'animate', 'photoAssetIds', 'loopCount'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
@@ -107,8 +115,10 @@ export const DETAIL_FIELDS = Object.freeze({
 });
 export const DETAIL_MAP_DISPLAY = Object.freeze(['link', 'embed']);
 export const DETAIL_STORY_TONES = Object.freeze(['paper', 'accent']);
-// Cách trình bày sau khi mở thư: cuộn dọc mọi khối, hoặc trang mục lục dẫn tới từng trang con.
-export const DETAIL_LAYOUTS = Object.freeze(['scroll', 'hub']);
+// Cách soạn phần thông tin dưới thiệp chính, người gửi chọn khi bắt đầu thiệp mời (chưa có giá trị = chưa chọn):
+// 'scroll' dùng các phần có sẵn (lịch trình, lịch, địa điểm…), 'pages' tự thiết kế từng trang trắng.
+// 'hub' là bố cục mục lục cũ, nay hiện như 'scroll'; vẫn hợp lệ để thiệp cũ mở lại được.
+export const DETAIL_LAYOUTS = Object.freeze(['scroll', 'hub', 'pages']);
 // Trang con của bố cục mục lục; mỗi loại khối thuộc đúng một trang.
 export const DETAIL_SECTIONS = Object.freeze({
   info: Object.freeze(['invitation', 'family', 'eventInfo', 'saveDate', 'calendar', 'countdown', 'schedule', 'location', 'map', 'dressCode', 'rules']),
@@ -117,8 +127,8 @@ export const DETAIL_SECTIONS = Object.freeze({
   rsvp: Object.freeze(['rsvp', 'thanks']),
 });
 export const detailSection = type => Object.keys(DETAIL_SECTIONS).find(section => DETAIL_SECTIONS[section].includes(type)) ?? 'info';
-// Bố cục gợi ý khi tạo thiệp mời mới.
-export const DEFAULT_DETAIL_BLOCKS = Object.freeze(['invitation', 'eventInfo', 'countdown', 'schedule', 'calendar', 'location', 'map', 'rsvp', 'thanks']);
+// Bố cục gợi ý khi tạo thiệp mời mới. Khối Địa điểm đã kèm bản đồ Google nên không thêm khối Bản đồ riêng.
+export const DEFAULT_DETAIL_BLOCKS = Object.freeze(['invitation', 'eventInfo', 'countdown', 'schedule', 'calendar', 'location', 'rsvp', 'thanks']);
 
 const EVENT_LIMITS = Object.freeze({ title: CARD_LIMITS.eventText, date: 10, time: 5, place: CARD_LIMITS.eventText,
   mapQuery: CARD_LIMITS.eventText, dressCode: CARD_LIMITS.eventText, schedule: CARD_LIMITS.eventLong, notes: CARD_LIMITS.eventLong });
@@ -161,6 +171,22 @@ function identifier(value, path) {
 }
 const optional = (value, key, check) => { if (Object.hasOwn(value, key)) check(value[key]); };
 
+// Liên kết bản đồ người gửi dán vào: chỉ https và tên miền Google Maps, để nút trên thiệp không dẫn đi nơi khác.
+export function isMapsLink(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  const host = url.hostname;
+  if (host === 'maps.app.goo.gl') return true;
+  if (host === 'goo.gl') return url.pathname.startsWith('/maps');
+  if (/^maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(host)) return true;
+  return /^(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(host) && url.pathname.startsWith('/maps');
+}
+
 function dateTimeStamp(value) {
   const at = Date.parse(value + '+07:00');
   const local = new Date(at + 7 * 3600000);
@@ -187,6 +213,8 @@ function validateElement(element, path, { stickerIds, assetIds }) {
     choice(props.align, `${at}.align`, CARD_CHOICES.align);
     optional(props, 'weight', value => number(value, `${at}.weight`, 300, 900));
     optional(props, 'italic', value => boolean(value, `${at}.italic`));
+    optional(props, 'underline', value => boolean(value, `${at}.underline`));
+    optional(props, 'strike', value => boolean(value, `${at}.strike`));
     optional(props, 'letterSpacing', value => number(value, `${at}.letterSpacing`, -5, 40));
     optional(props, 'lineHeight', value => number(value, `${at}.lineHeight`, .7, 3));
     optional(props, 'uppercase', value => boolean(value, `${at}.uppercase`));
@@ -252,6 +280,12 @@ function validateElement(element, path, { stickerIds, assetIds }) {
       if (props.kind !== 'album' || !Array.isArray(ids) || ids.length > CARD_LIMITS.printPhotos || new Set(ids).size !== ids.length)
         fail(at + '.photoAssetIds', 'Album nh\u1eadn t\u1ed1i \u0111a ba \u1ea3nh kh\u00e1c nhau.');
       for (const id of ids) if (!assetIds.has(id)) fail(at + '.photoAssetIds', '\u1ea2nh ch\u01b0a \u0111\u01b0\u1ee3c khai b\u00e1o.');
+    });
+    for (const key of ['display', 'link']) if (Object.hasOwn(props, key) && props.kind !== 'map') fail(`${at}.${key}`, 'chỉ dùng cho bản đồ.');
+    optional(props, 'display', value => choice(value, at + '.display', CARD_CHOICES.mapDisplay));
+    optional(props, 'link', value => {
+      text(value, at + '.link', CARD_LIMITS.link);
+      if (value && !isMapsLink(value)) fail(at + '.link', 'chỉ nhận liên kết Google Maps (https).');
     });
   } else {
     object(props, at, OBJECT_KEYS.shape, ['shape']);
@@ -439,6 +473,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       optional(item, 'intro', value => text(value, `${itemPath}.intro`, 400));
     } else if (key === 'record') {
       optional(item, 'color', value => color(value, itemPath + '.color'));
+      optional(item, 'title', value => text(value, itemPath + '.title', 100));
       optional(item, 'message', value => text(value, itemPath + '.message', 400));
       if (Object.hasOwn(item, 'trackId') === Object.hasOwn(item, 'assetId'))
         fail(itemPath, 'chỉ chọn một nguồn âm cho đĩa than.');
@@ -457,6 +492,20 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       optional(item, 'title', value => text(value, itemPath + '.title', 100));
       optional(item, 'message', value => text(value, itemPath + '.message', 600));
       optional(item, 'assetId', id => { if (!assetIds.has(id)) fail(itemPath + '.assetId', 'ảnh chưa được khai báo trong assets.'); });
+    } else if (key === 'decor') {
+      // Hình trang trí trong phong thư khi mở: mỗi hình có vị trí và hiệu ứng khi chạm riêng.
+      if (!Array.isArray(item.stickers) || item.stickers.length > CARD_LIMITS.decor) fail(itemPath + '.stickers', `tối đa ${CARD_LIMITS.decor} hình trang trí.`);
+      const ids = new Set();
+      for (const [index, entry] of item.stickers.entries()) {
+        const at = `${itemPath}.stickers.${index}`;
+        object(entry, at, OBJECT_KEYS.decor, ['id', 'stickerId', 'effect']);
+        identifier(entry.id, at + '.id');
+        if (ids.has(entry.id)) fail(at + '.id', 'trùng mã hình trang trí.');
+        ids.add(entry.id);
+        if (!stickerIds.has(entry.stickerId)) fail(at + '.stickerId', 'Sticker không có trong thư viện.');
+        choice(entry.effect, at + '.effect', CARD_CHOICES.decorEffect);
+        for (const axis of ['x', 'y']) optional(entry, axis, offset => number(offset, at + '.' + axis, -35, 35));
+      }
     } else {
       if (!stickerIds.has(item.stickerId)) fail(itemPath + '.stickerId', 'Sticker không có trong thư viện.');
       optional(item, 'animate', value => boolean(value, itemPath + '.animate'));
@@ -486,9 +535,17 @@ export function pageCard(design, id) {
   return cardPages(design).find(page => page.id === id)?.card ?? design.card;
 }
 
+/**
+ * Thiệp có nhận xác nhận tham dự không. Thiệp mời dùng các phần có sẵn: phần "Xác nhận tham dự" đang hiện là đủ
+ * (một chỗ bật/tắt duy nhất, không lệch với công tắc riêng). Tự thiết kế từng trang hoặc thiệp cũ: theo event.rsvp,
+ * chưa đặt thì theo ô RSVP trên thiệp.
+ */
 export function cardRsvpEnabled(design) {
-  return design.event?.rsvp ?? cardPages(design).some(page => pageCard(design, page.id).elements
+  const onCard = () => cardPages(design).some(page => pageCard(design, page.id).elements
     .some(element => !element.hidden && element.type === 'utility' && element.props.kind === 'rsvp'));
+  if (design.mode === 'invitation' && design.details && design.details.layout !== 'pages')
+    return design.details.blocks.some(block => block.type === 'rsvp' && !block.hidden) || onCard();
+  return design.event?.rsvp ?? onCard();
 }
 
 export function cardRsvpSchedule(design) {
@@ -518,9 +575,12 @@ export function createDetailBlock(type, newId = () => elementId()) {
     ...DETAIL_FIELDS[type].map(field => [field, structuredClone(Object.hasOwn(empty, field) ? empty[field] : '')])]);
 }
 
-/** Nội dung chi tiết mới; mỗi mục là loại khối hoặc { type, ...trường mặc định } (bộ mẫu dùng để gợi ý bố cục). */
+/**
+ * Nội dung chi tiết mới; mỗi mục là loại khối hoặc { type, ...trường mặc định } (bộ mẫu dùng để gợi ý bố cục).
+ * Chưa đặt cách soạn: Studio hỏi người gửi ngay khi mở thiệp mời.
+ */
 export function createDetails(newId = () => elementId(), types = DEFAULT_DETAIL_BLOCKS) {
-  return { layout: 'hub', blocks: types.map(entry => {
+  return { blocks: types.map(entry => {
     const { type, ...fields } = typeof entry === 'string' ? { type: entry } : entry;
     return { ...createDetailBlock(type, newId), ...structuredClone(fields) };
   }) };

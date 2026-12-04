@@ -1,7 +1,7 @@
 import { t } from '../../core/i18n.js';
 import { displayRecipient } from '../../shared/recipient-naming.js';
 import { visibleDetailBlocks } from '../../shared/card-studio/index.js';
-import { renderDetails } from './render/details.js';
+import { detailCustomPages, detailsMode, renderDetails } from './render/details.js';
 import { CardExperience } from './render/experience.js';
 
 // Nội dung chữ của element: chữ gắn binding lấy từ document.bindings (cá nhân hoá), còn lại lấy chữ của element.
@@ -36,6 +36,7 @@ export const playerLabels = () => ({
   pageNumber: number => t('cardStudio.tf.pageNumber', { number }),
   message: t('cardStudio.binding.message'),
   intro: t('cardStudio.packet.defaultIntro'),
+  more: t('cardStudio.viewer.more'),
   title: mode => t(`cardStudio.packet.${mode}`),
   read: mode => t(`cardStudio.packet.read.${mode}`),
   item: name => t('cardStudio.player.item', { name }),
@@ -75,7 +76,8 @@ function floatingAction(label, className) {
 
 /**
  * Trình phát Card Studio cho Xem trước và trang người nhận; cùng giao diện với mountPlayer của Canvas.
- * Thiệp mời: `details.host` nhận vùng nội dung chi tiết (cuộn dọc bên dưới phong thư), chỉ hiện sau khi mở thư.
+ * Thiệp mời: chạm vào thiệp chính là thấy nội dung thiệp, lướt xuống đọc tiếp nội dung chi tiết (lịch trình, lịch, địa điểm…)
+ * và hai nút xác nhận tham dự. `details` mang biểu mẫu RSVP và lời hồi đáp gắn vào vùng đó.
  * Thiệp chúc: không có vùng cuộn; `reply` mở biểu mẫu hồi âm trong hộp thoại từ nút trên phong thư.
  * @returns {{ reset: () => void, goToScene: () => void, updatePreviewCopy: (document: object) => void, sceneId: string, dispose: () => void }}
  */
@@ -84,17 +86,19 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
   root.dataset.mode = mode;
   const design = document.cardStudio;
   const invitation = design.mode === 'invitation';
-  const hasDetails = Boolean(invitation && details?.host &&
-    (visibleDetailBlocks(design).length || details.mountRsvp || details.mountReply));
+  const hasDetails = Boolean(invitation &&
+    ((detailsMode(design) !== 'pages' && visibleDetailBlocks(design).length) || detailCustomPages(design).length
+      || details?.mountRsvp || details?.mountReply));
   let detailsView = null;
   const cue = hasDetails ? floatingAction(t('cardStudio.details.cue'), 'cs-player__details-cue') : null;
   const replyButton = !invitation && reply ? floatingAction(t('cardStudio.reply.open'), 'cs-player__reply') : null;
   let replyDialog = null;
-  function showDetails() {
-    if (!hasDetails || detailsView) return;
-    detailsView = renderDetails(document, { assetUrl, mountRsvp: details.mountRsvp, mountReply: details.mountReply });
-    details.host.replaceChildren(detailsView.element);
-    details.host.hidden = false;
+  // Dựng một lần rồi giữ lại: biểu mẫu RSVP và nhạc giữ nguyên trạng thái mỗi lần mở lại thiệp.
+  function detailsElement() {
+    if (!hasDetails) return null;
+    detailsView ??= renderDetails(document, { assetUrl, mountRsvp: details?.mountRsvp, mountReply: details?.mountReply,
+      text: element => cardText(document, element) });
+    return detailsView.element;
   }
   const experience = new CardExperience(root, {
     assetUrl,
@@ -103,17 +107,13 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     text: cardText,
     initials: cardInitials,
     recipient: current => (current.bindings?.recipientName ? displayRecipient(current) : ''),
+    details: detailsElement,
     onOpen: () => {
-      showDetails();
       if (cue) cue.hidden = false;
       if (replyButton) replyButton.hidden = false;
     },
   });
-  if (hasDetails) details.host.hidden = true;
-  cue?.addEventListener('click', () => {
-    showDetails();
-    details.host.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  });
+  cue?.addEventListener('click', () => experience.openDetails(cue));
   replyButton?.addEventListener('click', () => {
     if (!replyDialog) {
       // Hộp thoại hồi âm nằm trong không gian phong thư; đóng lại là quay về đúng bố cục cũ.
@@ -151,7 +151,6 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     experience,
     dispose() {
       detailsView?.dispose();
-      if (hasDetails) details.host.replaceChildren();
       experience.dispose();
       root.classList.remove('cs-player');
     },

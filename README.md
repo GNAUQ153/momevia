@@ -100,12 +100,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `8ead7e0` - feat(studio): trang thông tin nối liền thiệp chính, tìm font ngay trong bảng chữ, Hộp quà chứa Random Gift với pháo giấy; ẩn Sticker và Trang trí khỏi Vật phẩm (2026-12-05)
 - `1720490` - Merge pull request #65 from GNAUQ153/fix/pr64-studio-browser-ci (2026-12-05)
 - `eae4130` - Merge pull request #64 from GNAUQ153:feat/admin-payment-monitoring (2026-12-05)
 - `ea3d354` - Merge pull request #63 from GNAUQ153/feat/admin-payment-monitoring (2026-12-05)
 - `15db863` - feat(studio): thanh bên tách Thiệp chính, Nội dung, Sticker, Hiệu ứng, Nhạc nền; nút quay lại tròn ở góc trên trái; phông nền thiệp phủ kín trang người nhận (2026-12-04)
 - `a3f0718` - Merge pull request #62 from GNAUQ153/redesign-ui (2026-12-04)
-- `e944247` - feat(studio): thiệp mời mở phong thư 3D, thiệp bật ra và phóng to; thông tin chi tiết là các trang A4 (trang trắng hoặc trang mẫu) nối liền sau thiệp chính (2026-12-04)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

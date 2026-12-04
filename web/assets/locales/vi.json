@@ -7268,5 +7268,15 @@
   "cardStudio.rsvpSummary.note": "Khách trả lời được khi thiệp gửi theo danh sách khách hoặc khách xác nhận tên lúc mở thiệp. Câu trả lời nằm trong danh sách khách sau khi gửi thiệp.",
   "cardStudio.rsvpSummary.open": "Mở trong mục Chi tiết",
   "cardStudio.details.rsvpPages": "Thêm hai nút Xác nhận tham dự ở cuối thiệp",
-  "cardStudio.details.status.needDateTime": "Thêm ngày và giờ ở bước 1 để khách trả lời được."
+  "cardStudio.details.status.needDateTime": "Thêm ngày và giờ ở bước 1 để khách trả lời được.",
+  "cardStudio.tf.section.item-order": "Thứ tự",
+  "cardStudio.itemOrder.lead": "Khi mở phong thư, vật phẩm ở trên cùng sẽ che vật phẩm bên dưới. Kéo thả từng dòng (hoặc bấm mũi tên) để đưa vật phẩm lên trước hoặc ra sau.",
+  "cardStudio.itemOrder.empty": "Thêm ít nhất hai vật phẩm (thiệp chính, đĩa than, ảnh, video hoặc hình trang trí) để sắp xếp thứ tự.",
+  "cardStudio.itemOrder.top": "Trên cùng",
+  "cardStudio.itemOrder.bottom": "Dưới cùng",
+  "cardStudio.itemOrder.forward": "Đưa {name} lên trước",
+  "cardStudio.itemOrder.backward": "Đưa {name} ra sau",
+  "cardStudio.itemOrder.photo": "Ảnh",
+  "cardStudio.itemOrder.history": "Sắp xếp vật phẩm",
+  "cardStudio.itemOrder.drag": "Kéo để sắp xếp"
 }

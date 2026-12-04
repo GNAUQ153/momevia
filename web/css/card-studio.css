@@ -1697,9 +1697,14 @@ button.cs-prize-spin {
 }
 
 .cs-experience {
-  --env-width: min(540px, 86cqw, 74cqh);
+  /* --scene-lift: chỗ phía trên phong thư (theo bề rộng phong thư) cho nắp mở và vật phẩm nhô cao nhất.
+     Trình phát đo và ghi đè khi người gửi kéo thiệp lên cao; phong thư nhỏ lại để cả cảnh vừa khung. */
+  --scene-lift: .41;
+  /* --scene-reserve: chỗ dưới đáy cho nút nổi (Xem chi tiết sự kiện) để nút không đè lên phong thư. */
+  --scene-reserve: 0px;
+  --env-width: min(540px, 86cqw, calc((100cqh - var(--scene-reserve)) / (var(--scene-lift) + .94)));
   /* Đệm trên chừa chỗ cho thiệp trồi lên khi mở thư; đệm dưới cho bóng đổ. */
-  --scene-top: calc(var(--env-width) * .41);
+  --scene-top: calc(var(--env-width) * var(--scene-lift));
   --scene-bottom: calc(var(--env-width) * .09);
   position: relative;
   display: grid;
@@ -1715,8 +1720,12 @@ button.cs-prize-spin {
   display: grid;
   place-items: center;
   width: 100%;
-  padding: var(--scene-top) 16px var(--scene-bottom);
+  padding: var(--scene-top) 16px calc(var(--scene-bottom) + var(--scene-reserve));
   transition: padding-top 520ms var(--ease);
+}
+
+.cs-experience:has(> .cs-player__action:not([hidden])) {
+  --scene-reserve: 56px;
 }
 
 /* Trình phát (xem trước, người nhận, trang chủ): thư còn đóng thì đặt phong thư chính giữa;
@@ -1908,7 +1917,7 @@ button.cs-prize-spin {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 16px;
-  padding: clamp(16px, 4vw, 40px);
+  padding: clamp(16px, 4cqi, 40px);
 }
 
 .cs-viewer[hidden] {

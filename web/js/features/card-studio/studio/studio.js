@@ -4,7 +4,7 @@ import { displayRecipient } from '../../../shared/recipient-naming.js';
 import { CARD_LIMITS, CARD_SIZE, DETAIL_LIMITS, cardPages, createCardDesign, createDetailBlock, createDetails, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
-import { CardExperience } from '../render/experience.js';
+import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { CardEditor } from './card-editor.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
@@ -17,7 +17,7 @@ import { itemSections, sectionPicker } from './section-picker.js';
 const GROUPS = {
   envelope: ['envelope', 'seal', 'envelope-stickers', 'background', 'cover', 'effects'],
   card: ['card', 'card-fonts', 'card-stickers'],
-  items: ['items', ...Object.values(itemSections), 'decor'],
+  items: ['items', ...Object.values(itemSections), 'decor', 'item-order'],
   details: ['details'],
   reply: ['reply'],
 };
@@ -238,9 +238,9 @@ export class CardStudio {
       const old = design.items[key];
       const previous = [old?.assetId, old?.posterId].filter(Boolean);
       if (item) {
-        const { x, y, rotation, color, title, message, caption, frame, posterId, animate } = old ?? {};
+        const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate } = old ?? {};
         const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
-        const settings = Object.fromEntries(Object.entries({ x, y, rotation, ...style }).filter(([, value]) => value !== undefined));
+        const settings = Object.fromEntries(Object.entries({ x, y, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
         design.items[key] = { ...settings, ...item };
       } else if (key === 'card') design.items.card.enabled = false;
       else delete design.items[key];
@@ -892,6 +892,8 @@ export class CardStudio {
       placeholder: element => this.#api.placeholder(element),
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
       onSelect: id => this.#select(id, { fromCanvas: true }),
+      // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
+      onFit: scale => this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px'),
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
       onDelete: (id, reason) => this.#api.removeElement(id, reason),
       onDuplicate: id => this.#api.duplicate(id),
@@ -1065,6 +1067,8 @@ export class CardStudio {
     if (this.#canvasView.firstElementChild !== view) this.#canvasView.replaceChildren(view);
     this.element.dataset.view = name;
     this.element.toggleAttribute('data-custom-page', Boolean(this.#customPage()));
+    // Thiệp chính và nội dung chi tiết đặt trên cùng phông nền với phong thư, như người nhận thấy.
+    applyBackground(this.#canvasView, this.#document().cardStudio.background);
     this.#syncStages();
     this.#envelopeTools.hidden = name !== 'envelope';
     const hint = groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint'

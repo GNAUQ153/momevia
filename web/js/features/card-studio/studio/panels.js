@@ -2,7 +2,7 @@ import { t } from '../../../core/i18n.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
-  elementId, isMapsLink, itemRotation, stickerById } from '../../../shared/card-studio/index.js';
+  elementId, envelopeLayers, isMapsLink, itemRotation, setEnvelopeLayers, stickerById } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { detailsMode } from '../render/details.js';
 import { effectIcon } from '../render/ambience.js';
@@ -809,6 +809,131 @@ function itemsPanel(api, set) {
     } }))];
 }
 
+// Sắp xếp: thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
+const ORDER_ICONS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
+
+function itemOrderName({ kind, item }) {
+  if (kind === 'decor') return t('cardStudio.sticker.' + item.stickerId);
+  return t({ card: 'cardStudio.item.card', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
+    video: 'cardStudio.tab.video', sticker: 'cardStudio.packet.sticker', gift: 'cardStudio.packet.gift' }[kind]);
+}
+
+// Kéo-thả trong danh sách: dòng đang kéo đi theo con trỏ, các dòng khác trượt nhường chỗ; thả ra mới lưu.
+// Chuột kéo được cả dòng; cảm ứng kéo bằng tay nắm để vẫn cuộn bảng được. Nút mũi tên giữ cho bàn phím.
+function sortableRows(list, onDrop) {
+  let drag = null;
+  const slide = mutate => {
+    const rows = [...list.children].filter(row => row !== drag.row);
+    const before = new Map(rows.map(row => [row, row.getBoundingClientRect().top]));
+    mutate();
+    for (const row of rows) {
+      const delta = before.get(row) - row.getBoundingClientRect().top;
+      if (delta && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        row.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    }
+  };
+  const finish = commit => {
+    if (!drag) return;
+    const { row, moved, order } = drag;
+    drag = null;
+    row.style.removeProperty('transform');
+    row.classList.remove('is-dragging');
+    list.classList.remove('is-sorting');
+    const next = [...list.children].map(node => node.dataset.itemKey);
+    if (moved && commit && next.join() !== order.join()) onDrop(next);
+    else if (moved) onDrop(null);
+  };
+  list.addEventListener('pointerdown', event => {
+    const row = event.target.closest('.cs-item-order__row');
+    if (!row || drag || event.button !== 0 || event.target.closest('button')) return;
+    if (event.pointerType !== 'mouse' && !event.target.closest('.cs-item-order__grip')) return;
+    event.preventDefault();
+    const box = row.getBoundingClientRect();
+    drag = { row, id: event.pointerId, startY: event.clientY, grab: event.clientY - box.top, moved: false,
+      order: [...list.children].map(node => node.dataset.itemKey) };
+    // Giữ con trỏ ở cả danh sách: dòng được chuyển chỗ trong DOM khi kéo sẽ làm mất capture nếu giữ ở dòng.
+    list.setPointerCapture(event.pointerId);
+  });
+  list.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.moved && Math.abs(event.clientY - drag.startY) < 4) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      drag.row.classList.add('is-dragging');
+      list.classList.add('is-sorting');
+    }
+    // So theo vị trí bố cục (offsetTop), không theo hình đang trượt, để thứ tự không nhảy qua lại.
+    const pointer = event.clientY - list.getBoundingClientRect().top;
+    const after = [...list.children].filter(row => row !== drag.row)
+      .find(row => pointer < row.offsetTop + row.offsetHeight / 2) ?? null;
+    if (after !== drag.row.nextElementSibling) slide(() => list.insertBefore(drag.row, after));
+    const top = pointer - drag.grab;
+    drag.row.style.transform = `translateY(${top - drag.row.offsetTop}px)`;
+  });
+  list.addEventListener('pointerup', event => { if (drag?.id === event.pointerId) finish(true); });
+  list.addEventListener('pointercancel', event => { if (drag?.id === event.pointerId) finish(false); });
+  list.addEventListener('lostpointercapture', () => finish(true));
+}
+
+function itemOrderPanel(api, set) {
+  const list = html('ol', 'cs-layer-list cs-item-order');
+  const empty = html('p', 'cs-panel__note', t('cardStudio.itemOrder.empty'));
+  let refocus = null;
+  // keys: thứ tự từ dưới cùng lên trên cùng.
+  const commit = keys => api.update(design => setEnvelopeLayers(design, keys), t('cardStudio.itemOrder.history'));
+  const move = (key, step) => {
+    const keys = envelopeLayers(api.design()).map(entry => entry.key);
+    const index = keys.indexOf(key);
+    const target = index + step;
+    if (index < 0 || target < 0 || target >= keys.length) return;
+    [keys[index], keys[target]] = [keys[target], keys[index]];
+    commit(keys);
+  };
+  const arrow = (name, label, onClick, disabled) => {
+    const node = iconButton(name, label, onClick);
+    node.disabled = disabled;
+    return node;
+  };
+  const render = design => {
+    // Danh sách hiển thị từ trên cùng xuống dưới cùng; "lên trước" = lên một lớp.
+    const layers = envelopeLayers(design).reverse();
+    empty.hidden = layers.length > 1;
+    list.hidden = layers.length < 2;
+    list.replaceChildren(...layers.map((entry, index) => {
+      const name = itemOrderName(entry);
+      const art = entry.kind === 'decor' ? renderSticker(entry.item.stickerId) : icon(ORDER_ICONS[entry.kind], 18);
+      const badge = index === 0 ? t('cardStudio.itemOrder.top') : index === layers.length - 1 ? t('cardStudio.itemOrder.bottom') : '';
+      const grip = html('span', 'cs-item-order__grip', icon('grip', 18));
+      grip.title = t('cardStudio.itemOrder.drag');
+      grip.setAttribute('aria-hidden', 'true');
+      const row = html('li', 'cs-layer cs-item-order__row', grip,
+        html('span', 'cs-item-order__art', art),
+        html('span', 'cs-layer__name', name, badge ? html('small', 'cs-item-order__badge', badge) : null),
+        arrow('up', t('cardStudio.itemOrder.forward', { name }), () => {
+          refocus = [entry.key, 'up'];
+          move(entry.key, 1);
+        }, index === 0),
+        arrow('down', t('cardStudio.itemOrder.backward', { name }), () => {
+          refocus = [entry.key, 'down'];
+          move(entry.key, -1);
+        }, index === layers.length - 1));
+      row.dataset.itemKey = entry.key;
+      return row;
+    }));
+    if (refocus) {
+      const [key, direction] = refocus;
+      refocus = null;
+      const buttons = [...list.querySelectorAll(`[data-item-key="${key}"] button`)];
+      // Đã lên trên cùng (hoặc xuống dưới cùng): chuyển focus sang nút còn bấm được.
+      (direction === 'up' ? [buttons[0], buttons[1]] : [buttons[1], buttons[0]]).find(button => button && !button.disabled)?.focus();
+    }
+  };
+  // Thả ra: lưu thứ tự mới; thả về chỗ cũ hoặc huỷ kéo thì dựng lại danh sách như trước.
+  sortableRows(list, keys => (keys ? commit([...keys].reverse()) : render(api.design())));
+  set.add({ node: list, update: render });
+  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.itemOrder.lead')), list, empty)];
+}
+
 function backgroundPanel(api, set) {
   const label = t('cardStudio.history.background');
   const write = key => value => api.update(design => { design.background[key] = value; }, label, { merge: `background.${key}` });
@@ -982,7 +1107,7 @@ const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner
   'card-fonts': cardFontsPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
-  'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel,
+  'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,
   background: backgroundPanel, effects: effectsPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */

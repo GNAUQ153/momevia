@@ -121,6 +121,7 @@ export class CardEditor {
     this.#surround.style.width = `${CARD_SIZE.width * this.#scale}px`;
     this.#surround.style.height = `${CARD_SIZE.height * this.#scale}px`;
     this.#controls?.update();
+    this.#options.onFit?.(this.#scale);
   }
 
   #model(id = this.#selection) {

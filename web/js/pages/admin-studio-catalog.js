@@ -49,18 +49,24 @@ function rowCommands(item) {
 const hasNewDraft = item => item.publishedRevision != null && item.revision !== item.publishedRevision &&
   JSON.stringify(item.draft) !== JSON.stringify(item.published);
 
-function catalogPrices(item) {
+function catalogPrices(item, editable = false) {
   if (!canPrice(item.kind)) return '';
   const draft = item.draft.priceVnd ?? null;
   const published = item.published?.priceVnd ?? null;
   const changed = item.publishedRevision != null && draft !== published;
+  if (editable) return `<form class="catalog-price-editor" data-catalog-price-form="${e(item.id)}">
+    <label><span>${label('priceDraft')} (VND)</span><input name="priceVnd" type="number" min="0" max="999999999" step="1"
+      inputmode="numeric" value="${draft ?? ''}" ${attr('placeholder', link('priceUnset'))}></label>
+    <button class="btn btn--outline" type="submit" disabled>${text('admin.studioResources.savePrice')}</button>
+    ${draft === 0 || changed ? `<small>${changed ? label('pricePublished') + ' · ' + catalogPrice(published) : catalogPrice(0)}</small>` : ''}
+    <div role="alert"></div></form>`;
   return `<dl class="catalog-entry-prices">
     <div><dt>${label(changed ? 'priceDraft' : 'price')}</dt><dd data-catalog-price-draft>${catalogPrice(draft)}</dd></div>
     ${changed ? `<div><dt>${label('pricePublished')}</dt><dd data-catalog-price-published>${catalogPrice(published)}</dd></div>` : ''}
   </dl>`;
 }
 
-function listMarkup(items, pagination, canWrite) {
+function listMarkup(items, pagination, canWrite, canPublish) {
   return `${items.length ? `<div class="catalog-entry-list">${items.map(item =>
     `<article class="catalog-entry-row" data-catalog-row="${e(item.id)}">
       <div class="admin-catalog-entry">
@@ -70,10 +76,10 @@ function listMarkup(items, pagination, canWrite) {
       <div class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
         <small>${label('revision')} ${item.revision}</small>
         ${hasNewDraft(item) ? `<small>${label('unpublishedEdits')}</small>` : ''}</div>
-      ${catalogPrices(item)}
+      ${catalogPrices(item, canWrite)}
       <div class="catalog-entry-actions">
         <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
-        ${canWrite ? rowCommands(item).map(action =>
+        ${canPublish ? rowCommands(item).map(action =>
           `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('') : ''}
       </div></article>`).join('')}</div>`
     : `<p role="status">${text('adminLibrary.empty')}</p>`}
@@ -326,7 +332,7 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
   filters.elements.q.value = (initial.get('q') || '').slice(0, 120);
   pricingFilter.open = Boolean(filters.elements.pricing.value);
 
-  async function load(page = 1) {
+  async function load(page = 1, pending = new Map()) {
     request?.abort();
     const active = request = new AbortController();
     list.setAttribute('aria-busy', 'true');
@@ -341,7 +347,14 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
       rows = new Map(result.items.map(item => [item.id, item]));
       creation.hidden = !canWrite;
       storage.innerHTML = canWrite ? '' : label('unavailable');
-      list.innerHTML = listMarkup(result.items, result.pagination, canWrite && reasons.length > 0);
+      list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0);
+      for (const form of list.querySelectorAll('[data-catalog-price-form]')) {
+        const edit = pending.get(form.dataset.catalogPriceForm);
+        if (edit && rows.get(form.dataset.catalogPriceForm)?.revision === edit.revision) {
+          form.elements.priceVnd.value = edit.value;
+          form.querySelector('button').disabled = false;
+        }
+      }
       const thumbnails = list.querySelectorAll('.admin-catalog-thumb');
       const withArt = result.items.filter(hasThumbnail);
       thumbnails.forEach((host, index) => itemThumbnail(host, withArt[index], active.signal));
@@ -494,6 +507,36 @@ export function mountAdminStudioCatalog(main, { api, initialKind = 'set' }) {
     }
   }, { signal: life.signal });
 
+  list.addEventListener('input', event => {
+    const form = event.target.closest('[data-catalog-price-form]');
+    if (form) form.querySelector('button').disabled = event.target.value === event.target.defaultValue;
+  }, { signal: life.signal });
+  list.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches('[data-catalog-price-form]')) return;
+    event.preventDefault();
+    const item = rows.get(form.dataset.catalogPriceForm);
+    if (!item || list.inert || !form.reportValidity()) return;
+    const raw = form.elements.priceVnd.value;
+    const pending = new Map();
+    for (const other of list.querySelectorAll('[data-catalog-price-form]')) {
+      if (other !== form && other.elements.priceVnd.value !== other.elements.priceVnd.defaultValue)
+        pending.set(other.dataset.catalogPriceForm, { revision: rows.get(other.dataset.catalogPriceForm).revision, value: other.elements.priceVnd.value });
+    }
+    const active = request;
+    list.inert = true;
+    try {
+      await api.post(itemPath(item.kind, item.id), { expectedRevision: item.revision, priceVnd: raw === '' ? null : Number(raw) }, { signal: life.signal });
+      if (active.signal.aborted) return;
+      notice.innerHTML = text('admin.studioResources.priceSaved', { name: localized(item.draft.name) });
+      await load(currentPage, pending);
+      list.inert = false;
+      list.querySelector(`[data-catalog-price-form="${CSS.escape(item.id)}"] input`)?.focus({ preventScroll: true });
+    } catch (error) {
+      if (!active.signal.aborted) form.querySelector('[role=alert]').innerHTML = failure(error) + (error.status === 409 ?
+        `<button type="button" class="btn btn--outline" data-catalog-page="${currentPage}">${text('common.actions.retry')}</button>` : '');
+    } finally { list.inert = false; }
+  }, { signal: life.signal });
   list.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (button?.dataset.catalogPage) return load(Number(button.dataset.catalogPage));

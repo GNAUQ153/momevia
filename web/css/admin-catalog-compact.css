@@ -123,6 +123,40 @@
   overflow-wrap: anywhere;
 }
 
+.catalog-price-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.2rem 0.35rem;
+  margin: 0;
+}
+
+.catalog-price-editor label {
+  display: grid;
+  gap: 0.12rem;
+  font-size: 0.78rem;
+}
+
+.admin-workspace .catalog-price-editor input[type='number'],
+.admin-workspace .catalog-price-editor .btn {
+  min-height: 34px;
+  padding: 0.25rem 0.45rem;
+}
+
+.catalog-price-editor :is(small, [role='alert']) {
+  grid-column: 1 / -1;
+}
+
+.catalog-price-editor [role='alert']:empty {
+  display: none;
+}
+
+@container (max-width: 31rem) {
+  .catalog-price-editor {
+    grid-column: 1 / -1;
+  }
+}
+
 .catalog-entry-actions {
   display: flex;
   justify-content: end;

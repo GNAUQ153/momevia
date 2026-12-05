@@ -1,0 +1,195 @@
+// Bảng điều khiển quản trị: số liệu chính, doanh thu Gói thiệp và thiệp gửi theo ngày (giờ Việt Nam), việc cần xử lý.
+// Mỗi biểu đồ một chuỗi, một trục; chạm/rê vào cột để xem số, bảng dữ liệu luôn có sẵn bên dưới.
+import { escapeHtml as e } from '../core/api.js';
+import { currentLocale, formatCurrency, moneyText, text, t } from '../core/i18n.js';
+import { localeTag } from '../shared/locale.js';
+import { icon } from '../ui/icons.js';
+import { catalogSummary, overviewMetric } from './admin-workspace.js';
+
+const PERIODS = [7, 30, 90];
+
+function number(value) {
+  return new Intl.NumberFormat(localeTag(currentLocale())).format(value ?? 0);
+}
+
+function shortDate(iso) {
+  return new Intl.DateTimeFormat(localeTag(currentLocale()), { day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'));
+}
+
+function kpi(label, value, hint, iconName, tone = '') {
+  return `<div class="admin-kpi${tone ? ' admin-kpi--' + tone : ''}">
+    <span class="admin-kpi__icon">${icon(iconName, 18)}</span>
+    <dt>${text(label)}</dt>
+    <dd><strong>${value}</strong>${hint ? `<small>${hint}</small>` : ''}</dd>
+  </div>`;
+}
+
+// Cột thẳng, bo 4px ở đầu dữ liệu, khe 2px giữa các cột; nhãn trục chỉ ở vài mốc để không chồng chữ.
+function barChart({ id, title, rows, key, format, color }) {
+  const max = Math.max(1, ...rows.map(row => row[key]));
+  const step = Math.max(1, Math.ceil(rows.length / 6));
+  const total = rows.reduce((sum, row) => sum + row[key], 0);
+  return `<figure class="admin-chart" data-chart="${id}" data-color="${color}" data-bars="${rows.length}">
+    <figcaption><span>${text(title)}</span><strong>${format(total)}</strong></figcaption>
+    <div class="admin-chart__plot" role="img" aria-label="${e(t(title))}">
+      <span class="admin-chart__grid admin-chart__grid--top" aria-hidden="true">${total ? `<small>${format(max)}</small>` : ''}</span>
+      <span class="admin-chart__grid admin-chart__grid--mid" aria-hidden="true"></span>
+      <div class="admin-chart__bars">
+        ${rows.map((row, index) => `<button type="button" class="admin-chart__bar" data-label="${e(shortDate(row.date))}" data-value="${e(format(row[key]))}"
+          data-ratio="${(row[key] / max).toFixed(4)}" aria-label="${e(shortDate(row.date))}: ${e(format(row[key]))}" tabindex="${index === rows.length - 1 ? 0 : -1}">
+          <span></span></button>`).join('')}
+      </div>
+      <div class="admin-chart__tooltip" role="status" hidden></div>
+    </div>
+    <div class="admin-chart__axis" aria-hidden="true">${rows.map((row, index) =>
+      `<span>${index % step === 0 || index === rows.length - 1 ? e(shortDate(row.date)) : ''}</span>`).join('')}</div>
+  </figure>`;
+}
+
+function seriesTable(rows) {
+  return `<details class="admin-chart-table"><summary>${text('admin.dashboard.table')}</summary>
+    <div class="admin-chart-table__scroll"><table><thead><tr><th scope="col">${text('admin.dashboard.date')}</th>
+      <th scope="col">${text('admin.dashboard.revenue')}</th><th scope="col">${text('admin.dashboard.orders')}</th>
+      <th scope="col">${text('admin.dashboard.gifts')}</th><th scope="col">${text('admin.dashboard.accounts')}</th></tr></thead>
+    <tbody>${[...rows].reverse().map(row => `<tr><th scope="row">${e(shortDate(row.date))}</th><td>${moneyText(row.revenueVnd + row.testRevenueVnd)}</td>
+      <td>${number(row.orders)}</td><td>${number(row.gifts)}</td><td>${number(row.accounts)}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+function planStatus(data) {
+  const state = data.active ? 'on' : data.enabled ? 'blocked' : 'off';
+  return `<a class="admin-plan-status admin-plan-status--${state}" href="/admin/card-plan" data-link>
+    ${icon(state === 'on' ? 'check-circle' : state === 'blocked' ? 'shield' : 'lock', 16)}
+    <span>${text('admin.dashboard.plan.' + state)}</span></a>`;
+}
+
+function attention(overview, data) {
+  const items = [
+    ['support', 'admin.workflow.support', overview?.queues?.support, '/admin/support?status=new', 'message-circle'],
+    ['privacy', 'admin.workflow.privacy', overview?.queues?.privacy, '/admin/privacy?status=new', 'lock'],
+    ['reports', 'admin.workflow.reports', overview?.queues?.reports, '/admin/reports?status=new', 'flag'],
+    ['pending', 'admin.dashboard.pendingOrders', data?.totals.pendingOrders, '/admin/plan-orders?status=pending', 'clock'],
+    ['review', 'admin.dashboard.reviewOrders', data?.totals.reviewOrders, '/admin/plan-orders?status=review', 'receipt'],
+  ];
+  return `<section class="admin-queue-summary admin-dashboard__panel"><h2>${text('admin.dashboard.attention')}</h2>
+    <ul>${items.map(([id, key, count, href, iconName]) => `<li><a href="${href}" data-link data-queue="${id}">
+      ${icon(iconName, 16)}<span>${text(key)}</span><strong${count > 0 ? ' class="is-due"' : ''}>${Number.isSafeInteger(count)
+        ? text('admin.workspace.metricCount', { count: { format: 'number', value: count } })
+        : text('admin.workspace.metricUnavailable')}</strong>${icon('chevron', 16)}</a></li>`).join('')}</ul>
+  </section>`;
+}
+
+function render(host, { overview, data, days, error }) {
+  const totals = data?.totals;
+  const testOnly = totals && !totals.revenueVnd && totals.testRevenueVnd;
+  const revenue = totals ? moneyText(totals.revenueVnd + totals.testRevenueVnd) : '–';
+  const rows = data?.series ?? [];
+  host.innerHTML = `<section class="admin-overview admin-dashboard">
+    <header class="admin-dashboard__head">
+      <div><h1>${text('admin.workspace.overview')}</h1><p>${text('admin.dashboard.lead')}</p></div>
+      <div class="admin-dashboard__tools">
+        ${data ? planStatus(data) : ''}
+        <div class="admin-segmented" role="group" aria-label="${e(t('admin.dashboard.period'))}">
+          ${PERIODS.map(value => `<button type="button" data-period="${value}" aria-pressed="${value === days}">${text('admin.dashboard.days', { count: value })}</button>`).join('')}
+        </div>
+      </div>
+    </header>
+    <dl class="admin-overview__metrics admin-kpis" aria-live="polite">
+      ${overviewMetric('admin.workspace.accountsTotal', overview ? overview.accounts : undefined)}
+      ${kpi('admin.dashboard.revenue', revenue, testOnly ? text('admin.dashboard.testRevenue') : text('admin.dashboard.inDays', { count: days }), 'receipt', 'accent')}
+      ${kpi('admin.dashboard.orders', totals ? number(totals.paidOrders) : '–', totals ? text('admin.dashboard.activePlans', { count: totals.activePlans }) : '', 'crown')}
+      ${kpi('admin.dashboard.gifts', totals ? number(totals.gifts) : '–', text('admin.dashboard.inDays', { count: days }), 'send')}
+      ${kpi('admin.dashboard.accounts', totals ? number(totals.accounts) : '–', text('admin.dashboard.inDays', { count: days }), 'users')}
+      ${kpi('admin.dashboard.recipients', totals ? `${number(totals.recipientsUsed)}/${number(totals.recipientsCapacity)}` : '–', text('admin.dashboard.recipientsHint'), 'mail')}
+    </dl>
+    ${error ? `<p role="alert" class="admin-dashboard__error">${text('admin.dashboard.unavailable')}</p>` : ''}
+    ${rows.length ? `<div class="admin-dashboard__charts">
+      ${barChart({ id: 'revenue', title: 'admin.dashboard.revenueChart', rows: rows.map(row => ({ ...row, value: row.revenueVnd + row.testRevenueVnd })), key: 'value', format: formatCurrency, color: '#6b3d8a' })}
+      ${barChart({ id: 'gifts', title: 'admin.dashboard.giftsChart', rows, key: 'gifts', format: number, color: '#c0508f' })}
+    </div>${seriesTable(rows)}` : ''}
+    <div class="admin-dashboard__grid">
+      ${attention(overview, data)}
+      <section class="admin-dashboard__panel"><h2>${text('admin.workspace.studio')}</h2>${catalogSummary(overview ? overview.catalog : undefined)}</section>
+    </div>
+  </section>`;
+  // CSP không cho thuộc tính style trong HTML: đặt biến CSS qua CSSOM.
+  for (const figure of host.querySelectorAll('.admin-chart[data-color]')) {
+    figure.style.setProperty('--chart-color', figure.dataset.color);
+    figure.style.setProperty('--bars', figure.dataset.bars);
+  }
+  for (const bar of host.querySelectorAll('.admin-chart__bar[data-ratio]')) bar.style.setProperty('--value', bar.dataset.ratio);
+}
+
+// Chú thích nổi theo cột: rê chuột, chạm hoặc dùng phím mũi tên trong một biểu đồ.
+function bindCharts(host, signal) {
+  const show = bar => {
+    const plot = bar.closest('.admin-chart__plot');
+    const tip = plot.querySelector('.admin-chart__tooltip');
+    tip.replaceChildren();
+    const value = document.createElement('strong');
+    value.textContent = bar.dataset.value;
+    const label = document.createElement('span');
+    label.textContent = bar.dataset.label;
+    tip.append(value, label);
+    tip.hidden = false;
+    const box = plot.getBoundingClientRect();
+    const rect = bar.getBoundingClientRect();
+    tip.style.left = `${Math.min(Math.max(rect.left - box.left + rect.width / 2, 48), box.width - 48)}px`;
+    for (const item of plot.querySelectorAll('.admin-chart__bar.is-active')) item.classList.remove('is-active');
+    bar.classList.add('is-active');
+  };
+  const hide = plot => {
+    plot.querySelector('.admin-chart__tooltip').hidden = true;
+    for (const item of plot.querySelectorAll('.admin-chart__bar.is-active')) item.classList.remove('is-active');
+  };
+  host.addEventListener('pointerover', event => {
+    const bar = event.target.closest('.admin-chart__bar');
+    if (bar) show(bar);
+  }, { signal });
+  host.addEventListener('pointerleave', event => {
+    if (event.target.classList?.contains('admin-chart__plot')) hide(event.target);
+  }, { signal, capture: true });
+  host.addEventListener('focusin', event => {
+    const bar = event.target.closest('.admin-chart__bar');
+    if (bar) show(bar);
+  }, { signal });
+  host.addEventListener('keydown', event => {
+    const bar = event.target.closest('.admin-chart__bar');
+    if (!bar || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const bars = [...bar.parentElement.children];
+    const index = bars.indexOf(bar);
+    const next = bars[event.key === 'Home' ? 0 : event.key === 'End' ? bars.length - 1
+      : Math.min(bars.length - 1, Math.max(0, index + (event.key === 'ArrowRight' ? 1 : -1)))];
+    bar.tabIndex = -1;
+    next.tabIndex = 0;
+    next.focus();
+  }, { signal });
+}
+
+export function mountAdminDashboard(host, { api }) {
+  const life = new AbortController();
+  let days = 30;
+  let overview;
+  let pending;
+  render(host, { days });
+  bindCharts(host, life.signal);
+  async function load() {
+    pending?.abort();
+    pending = new AbortController();
+    const signal = AbortSignal.any([life.signal, pending.signal]);
+    const [summary, dashboard] = await Promise.allSettled([
+      overview ? Promise.resolve(overview) : api.get('/auth/admin/overview', { signal }),
+      api.get(`/designs/admin/dashboard?days=${days}`, { signal }),
+    ]);
+    if (signal.aborted) return;
+    overview = summary.value ?? { accounts: null, support: null, queues: null, catalog: null };
+    render(host, { overview, data: dashboard.value ?? null, days, error: dashboard.status === 'rejected' });
+  }
+  host.addEventListener('click', event => {
+    const period = event.target.closest('[data-period]');
+    if (!period || Number(period.dataset.period) === days) return;
+    days = Number(period.dataset.period);
+    void load();
+  }, { signal: life.signal });
+  return { ready: load(), dispose: () => { pending?.abort(); life.abort(); } };
+}

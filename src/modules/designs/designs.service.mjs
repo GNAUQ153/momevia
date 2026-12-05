@@ -199,6 +199,9 @@ export class DesignsService {
     if (d.revision !== input.expectedRevision) throw canvasError(409, 'REVISION_CONFLICT', 'Thiết kế đã thay đổi. Tải lại để kiểm tra bản mới.');
     const result = await this.check(d);
     if (result.canPublish) this.analytics?.record('draft_completed', id, sourceCard(d));
+    // Gói thiệp: báo riêng khi bản nháp dùng tính năng khóa hoặc nhập danh sách mà chưa đủ lượt.
+    const plan = await this.cardPlans?.preflightBlockers(d) ?? [];
+    if (plan.length) return { ...result, canPublish: false, blockers: [...(result.blockers ?? []), ...plan] };
     return result;
   }
   requireProfile() {
@@ -212,24 +215,35 @@ export class DesignsService {
     const protection = password === undefined ? {} : {
       passwordHash: await hashGiftPassword(password, user.sub, request.idempotencyKey, this.config.jwtSecret),
     };
-    return this.publication.publish(user.sub, request, hash({ ...request, ...protection }), async context => {
-      const d = context.design;
-      if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
-      const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
-      if (actualHash !== input.expectedDocumentHash) throw canvasError(409, 'DOCUMENT_HASH_CONFLICT', 'Nội dung không khớp revision yêu cầu.');
-      const p = await this.check(d, context);
-      if (!p.canPublish) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
-      const document = publicDocument(d.document);
-      if (d.document.personalization?.mode && d.document.personalization.mode !== 'manual') document.bindings.recipientName.value = '';
-      const now = new Date().toISOString(); const versionId = randomUUID();
-      const gift = { id: randomUUID(), slug: randomId(24), userId: user.sub, title: d.title, templateTitle: d.title,
-        templateId: d.source.kind === 'template' ? d.source.templateId : null, templateVersionId: d.source.templateVersionId, sourceKind: d.source.kind, designVersionId: versionId,
-        theme: 'violet', recipientName: d.document.personalization && d.document.personalization.mode !== 'manual' ? '' : d.document.bindings.recipientName.value, senderName: d.document.bindings.senderName.value, message: d.document.bindings.message.value,
-        ...createRecipients(d.document.personalization, user.sub), imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
-        ...(document.invitation ? { eventClockIds: eventClockIds(d) } : {}),
-        documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(request.access), ...protection };
-      const version = { id: versionId, designId: d.id, revision: d.revision, schemaVersion: document.schemaVersion, runtimeVersion: runtimeVersionFor(document), documentHash: actualHash, document, createdAt: now };
-      return { gift, version, assetIds: gift.assetIds };
-    });
+    // Lượt giữ cho danh sách người nhận được trả lại nếu giao dịch xuất bản thất bại sau đó.
+    let planTerms = null;
+    try {
+      return await this.publication.publish(user.sub, request, hash({ ...request, ...protection }), context => this.buildPublication(user, input, context, protection, terms => { planTerms = terms; }));
+    } catch (error) {
+      await planTerms?.release?.().catch(() => {});
+      throw error;
+    }
+  }
+  async buildPublication(user, input, context, protection, setPlanTerms) {
+    const request = { access: input.access };
+    const d = context.design;
+    if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
+    const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
+    if (actualHash !== input.expectedDocumentHash) throw canvasError(409, 'DOCUMENT_HASH_CONFLICT', 'Nội dung không khớp revision yêu cầu.');
+    const p = await this.check(d, context);
+    if (!p.canPublish) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
+    const planTerms = await this.cardPlans?.publishTerms(d) ?? null;
+    setPlanTerms(planTerms);
+    const document = publicDocument(d.document);
+    if (d.document.personalization?.mode && d.document.personalization.mode !== 'manual') document.bindings.recipientName.value = '';
+    const now = new Date().toISOString(); const versionId = randomUUID();
+    const gift = { id: randomUUID(), slug: randomId(24), userId: user.sub, title: d.title, templateTitle: d.title,
+      templateId: d.source.kind === 'template' ? d.source.templateId : null, templateVersionId: d.source.templateVersionId, sourceKind: d.source.kind, designVersionId: versionId,
+      theme: 'violet', recipientName: d.document.personalization && d.document.personalization.mode !== 'manual' ? '' : d.document.bindings.recipientName.value, senderName: d.document.bindings.senderName.value, message: d.document.bindings.message.value,
+      ...createRecipients(d.document.personalization, user.sub), ...planTerms?.giftFields, imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
+      ...(document.invitation ? { eventClockIds: eventClockIds(d) } : {}),
+      documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(request.access), ...protection };
+    const version = { id: versionId, designId: d.id, revision: d.revision, schemaVersion: document.schemaVersion, runtimeVersion: runtimeVersionFor(document), documentHash: actualHash, document, createdAt: now };
+    return { gift, version, assetIds: gift.assetIds };
   }
 }

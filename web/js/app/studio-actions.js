@@ -89,6 +89,12 @@ export function createStudioActions({
       } finally { if (element.isConnected) element.disabled = false; }
       return;
     }],
+    [["card-plan-addon"], async (_action, element) => {
+      const { openCardPlanDialog } = await import('../features/card-plan/plan-dialog.js');
+      const request = (path, body) => (body === undefined ? api.get(path) : api.post(path, body));
+      const outcome = await openCardPlanDialog({ request, designId: element.dataset.designId, mode: 'addon', returnPath: '/studio' });
+      if (outcome === 'paid') await refreshStudio('gifts');
+    }],
     [["recipient-results"], async (action, element) => {
       openModal(`<div data-recipient-results-host data-gift-id="${e(giftId(element) || '')}"></div>`);
       const { mountRecipientResults } = await import("../features/gifts/recipient-results.js");

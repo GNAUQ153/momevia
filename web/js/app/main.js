@@ -56,6 +56,8 @@ let routeController = null,
   renderGeneration = 0,
   disposeInbox = null;
 let adminPaymentOrders = [];
+// Phím tắt và yêu cầu của khung quản trị; gỡ khi rời trang.
+const chromeDisposers = [];
 // Cursor chỉ tồn tại trong phiên Admin hiện tại; khi đổi bộ lọc phải làm lại từ trang đầu.
 let refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
 const refundQueueRequests = createLatestRequest();
@@ -153,6 +155,18 @@ const adminSections = [
     const { mountAdminFeatured } = await import('../pages/admin-featured.js');
     return mountAdminFeatured(host, options);
   } },
+  { href: '/admin/card-plan', labelKey: 'admin.cardPlan.title', iconName: 'crown', mount: async (host, options) => {
+    const { mountAdminCardPlan } = await import('../pages/admin-card-plan.js');
+    return mountAdminCardPlan(host, options);
+  } },
+  { href: '/admin/plan-orders', labelKey: 'admin.planOrders.title', iconName: 'receipt', mount: async (host, options) => {
+    const { mountAdminPlanOrders } = await import('../pages/admin-plan-orders.js');
+    return mountAdminPlanOrders(host, options);
+  } },
+  { href: '/admin/gifts', labelKey: 'admin.gifts.title', iconName: 'send', mount: async (host, options) => {
+    const { mountAdminGifts } = await import('../pages/admin-gifts.js');
+    return mountAdminGifts(host, options);
+  } },
   { href: '/admin/orders', labelKey: 'admin.orders.title', iconName: 'credit-card', mount: async (host, options) => {
     const { mountAdminOrders } = await import('../pages/admin-orders.js');
     return mountAdminOrders(host, options);
@@ -166,11 +180,11 @@ const adminSections = [
     return mountAdminAudit(host, options);
   } },
 ];
-let adminWorkspace, adminOverview, adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
+let adminWorkspace, mountAdminChrome, adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
   adminExceptionsCsv,exportFileName,downloadCsvFile,roleViewsLoad;
 function loadRoleViews(){
   return roleViewsLoad??=Promise.all([import('../pages/admin-payments.js'),import('../features/finance/export-csv.js'),import('../pages/admin-workspace.js')]).then(([payments,csv,workspace])=>{
-    ({ adminWorkspace, adminOverview } = workspace);
+    ({ adminWorkspace, mountAdminChrome } = workspace);
     ({adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews}=payments);
     ({adminExceptionsCsv,exportFileName,downloadCsvFile}=csv);
   }).catch(error=>{roleViewsLoad=null;throw error;});
@@ -320,6 +334,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     closeModal();
     routeController?.dispose?.();
     routeController = null;
+    for (const dispose of chromeDisposers.splice(0)) dispose();
     updatePageMetadata();
     updatePageType(isHome);
     document.body.classList.remove('is-designing', 'is-playing-gift');
@@ -563,6 +578,13 @@ async function render({ transition = false, resetScroll = false } = {}) {
         api, isCurrent: () => generation === renderGeneration && state.user === user,
       });
       await routeController.ready;
+    } else if (route === "studio" && id === "card-plan" && segments.length === 3) {
+      // Quay về từ payOS: trạng thái đơn luôn đọc từ máy chủ.
+      if (!requireLogin(location.pathname)) return;
+      const { mountCardPlanResult } = await import('../features/card-plan/plan-result.js');
+      if (generation !== renderGeneration) return;
+      routeController = mountCardPlanResult(main, { api, orderId: segments[2] });
+      await routeController.ready;
     } else if (route === "studio") {
       if (!state.user) {
         requireLogin("/studio");
@@ -597,14 +619,10 @@ async function render({ transition = false, resetScroll = false } = {}) {
         else {
           showPage(adminWorkspace(path, content, { enabled: adminSections }));
           adminContent = main.querySelector('.admin-workspace__content');
-          const toggle = main.querySelector('.admin-nav-toggle');
-          toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')));
-          toggle.closest('nav').addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
-            event.preventDefault();
-            toggle.setAttribute('aria-expanded', 'false');
-            if (toggle.getClientRects().length) toggle.focus();
-          });
+          // Khung quản trị sống cùng lượt hiển thị này: đổi trang thì gỡ phím tắt và yêu cầu đang chờ.
+          const chrome = new AbortController();
+          chromeDisposers.push(() => chrome.abort());
+          mountAdminChrome(main.querySelector('.admin-workspace'), { api, navigate, enabled: adminSections, signal: chrome.signal });
         }
       };
       if (state.user?.role !== "admin") {
@@ -655,10 +673,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
           await controller?.ready;
         }
       } else {
-        renderAdmin(adminOverview());
-        const overview = await api.get('/auth/admin/overview').catch(() => ({ accounts: null, support: null, queues: null, catalog: null }));
+        renderAdmin('');
+        const { mountAdminDashboard } = await import('../pages/admin-dashboard.js');
         if (generation !== renderGeneration) return;
-        renderAdmin(adminOverview(overview));
+        routeController = mountAdminDashboard(adminContent, { api });
+        await routeController.ready;
       }
     } else if (route === "about") {
       showPage(aboutPage());

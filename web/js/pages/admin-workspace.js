@@ -1,29 +1,44 @@
-import { attr, text } from '../core/i18n.js';
+import { attr, t, text } from '../core/i18n.js';
+import { escapeHtml as e } from '../core/api.js';
 import { icon } from '../ui/icons.js';
 
 const primaryRoutes = [
-  { href: '/admin', labelKey: 'admin.workspace.overview', iconName: 'layers' },
+  { href: '/admin', labelKey: 'admin.workspace.overview', iconName: 'bar-chart' },
   { href: '/admin/support', labelKey: 'admin.workspace.support', iconName: 'message-circle' },
-  { href: '/admin/payments', labelKey: 'shell.pages.adminPayments', iconName: 'credit-card' },
-  { href: '/admin/journey', labelKey: 'journey.title', iconName: 'gift' },
+  { href: '/admin/payments', labelKey: 'shell.pages.adminPayments', iconName: 'shield' },
+  { href: '/admin/journey', labelKey: 'journey.title', iconName: 'trending-up' },
 ];
 
+// Nhóm theo việc Admin hay làm: kinh doanh, người dùng, nội dung, hệ thống.
 const groups = [
+  ['admin.workspace.business', ['card-plan', 'plan-orders', 'orders', 'payments']],
   ['admin.workspace.people', ['accounts', 'support', 'privacy', 'reports']],
-  ['admin.workspace.studio', ['studio-catalog', 'studio-resources', 'featured']],
-  ['admin.workspace.activity', ['orders', 'payments', 'journey', 'operations', 'audit']],
+  ['admin.workspace.studio', ['gifts', 'studio-catalog', 'studio-resources', 'featured']],
+  ['admin.workspace.activity', ['journey', 'operations', 'audit']],
 ];
 
-export function adminWorkspace(path, content, { enabled = [] } = {}) {
+// Huy hiệu số việc chờ: lấy từ hàng đợi hỗ trợ của Tổng quan và đơn gói cần xem.
+const badges = { support: 'support', privacy: 'privacy', reports: 'reports', 'plan-orders': 'planOrders' };
+
+function adminRoutes(enabled) {
   const routes = new Map(primaryRoutes.map(route => [route.href, route]));
   for (const route of enabled) {
     if (/^\/admin(?:\/[a-z0-9-]+)+$/.test(route.href) && !routes.has(route.href)) routes.set(route.href, route);
   }
+  return routes;
+}
+
+export function adminWorkspace(path, content, { enabled = [] } = {}) {
+  const routes = adminRoutes(enabled);
   const pathname = path.replace(/\/+$/, '');
   const current = [...routes.keys()].filter(href => href === pathname ||
     (href !== '/admin' && pathname.startsWith(`${href}/`))).sort((a, b) => b.length - a.length)[0];
-  const link = ({ href, labelKey, iconName }) => `<li><a class="admin-workspace__link" href="${href}" data-link${href === current ? ' aria-current="page"' : ''}>
-    ${icon(iconName, 18)} <span>${text(labelKey)}</span></a></li>`;
+  const link = ({ href, labelKey, iconName }) => {
+    const id = href.split('/')[2];
+    const badge = badges[id] ? `<span class="admin-nav-badge" data-admin-badge="${badges[id]}" hidden></span>` : '';
+    return `<li><a class="admin-workspace__link" href="${href}" data-link${href === current ? ' aria-current="page"' : ''}>
+    ${icon(iconName, 18)} <span>${text(labelKey)}</span>${badge}</a></li>`;
+  };
   const sections = groups.map(([label, ids]) => {
     const links = ids.map(id => routes.get('/admin/' + id)).filter(Boolean);
     return links.length ? `<div class="admin-nav-group"><p>${text(label)}</p>
@@ -31,12 +46,109 @@ export function adminWorkspace(path, content, { enabled = [] } = {}) {
   });
   return `<div class="admin-workspace">
     <nav class="admin-workspace__nav" ${attr('aria-label', 'admin.workspace.navigation')}>
+      <div class="admin-nav-head">
+        <span class="admin-nav-head__mark">${icon('crown', 18)}</span>
+        <span class="admin-nav-head__title">${text('admin.workspace.brand')}</span>
+      </div>
+      <button class="admin-nav-search" type="button" data-admin-palette>
+        ${icon('search', 16)} <span>${text('admin.palette.open')}</span><kbd>Ctrl K</kbd></button>
       <button class="admin-nav-toggle" type="button" aria-expanded="false" aria-controls="admin-destinations">
         ${icon('layers', 18)} ${text('admin.workspace.navigation')} ${icon('chevron-down', 16)}</button>
       <div id="admin-destinations"><ul class="admin-workspace__links">${link(routes.get('/admin'))}</ul>${sections.join('')}</div>
     </nav>
     <div class="admin-workspace__content">${content}</div>
   </div>`;
+}
+
+/** Gắn hành vi cho khung quản trị: thu gọn trên điện thoại, huy hiệu việc chờ và bảng lệnh Ctrl+K. */
+export function mountAdminChrome(root, { api, navigate, enabled = [], signal }) {
+  const nav = root.querySelector('.admin-workspace__nav');
+  const toggle = nav.querySelector('.admin-nav-toggle');
+  toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')), { signal });
+  nav.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+    event.preventDefault();
+    toggle.setAttribute('aria-expanded', 'false');
+    if (toggle.getClientRects().length) toggle.focus();
+  }, { signal });
+  const routes = [...adminRoutes(enabled).values()];
+  const openPalette = () => openAdminPalette(routes, navigate);
+  nav.querySelector('[data-admin-palette]').addEventListener('click', openPalette, { signal });
+  globalThis.document.addEventListener('keydown', event => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || event.altKey) return;
+    if (!root.isConnected) return;
+    event.preventDefault();
+    openPalette();
+  }, { signal });
+  void refreshAdminBadges(root, api, signal);
+}
+
+export async function refreshAdminBadges(root, api, signal) {
+  const [overview, orders] = await Promise.allSettled([
+    api.get('/auth/admin/overview', { signal }),
+    api.get('/designs/admin/card-plan/orders?status=review', { signal }),
+  ]);
+  if (signal?.aborted) return;
+  const counts = { ...overview.value?.queues, planOrders: orders.value?.pagination?.total ?? 0 };
+  for (const badge of root.querySelectorAll('[data-admin-badge]')) {
+    const count = counts[badge.dataset.adminBadge];
+    badge.hidden = !(Number.isSafeInteger(count) && count > 0);
+    badge.textContent = count > 99 ? '99+' : String(count ?? '');
+    badge.title = t('admin.nav.pending', { count: count ?? 0 });
+  }
+}
+
+// Bảng lệnh: gõ để tìm trang quản trị, mũi tên chọn, Enter mở. Tìm không phân biệt dấu.
+const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+
+function openAdminPalette(routes, navigate) {
+  if (globalThis.document.querySelector('.admin-palette')) return;
+  const dialog = globalThis.document.createElement('dialog');
+  dialog.className = 'admin-palette';
+  dialog.setAttribute('aria-label', t('admin.palette.title'));
+  dialog.innerHTML = `<div class="admin-palette__field">${icon('search', 18)}
+      <input type="search" role="combobox" aria-expanded="true" aria-controls="admin-palette-list" aria-autocomplete="list"
+        ${attr('placeholder', 'admin.palette.placeholder')} ${attr('aria-label', 'admin.palette.placeholder')}>
+      <kbd>Esc</kbd></div>
+    <ul class="admin-palette__list" id="admin-palette-list" role="listbox"></ul>
+    <p class="admin-palette__hint">${text('admin.palette.hint')}</p>`;
+  const input = dialog.querySelector('input');
+  const list = dialog.querySelector('ul');
+  const entries = routes.map(route => ({ ...route, label: t(route.labelKey) }));
+  let matches = entries;
+  let active = 0;
+  const render = () => {
+    const query = fold(input.value.trim());
+    matches = entries.filter(entry => !query || fold(entry.label).includes(query) || entry.href.includes(query));
+    active = Math.min(active, Math.max(0, matches.length - 1));
+    list.innerHTML = matches.length ? matches.map((entry, index) => `<li role="option" id="admin-palette-${index}" data-href="${e(entry.href)}"
+      aria-selected="${index === active}">${icon(entry.iconName, 18)}<span>${e(entry.label)}</span><small>${e(entry.href)}</small></li>`).join('')
+      : `<li class="admin-palette__empty" role="presentation">${text('admin.palette.empty')}</li>`;
+    input.setAttribute('aria-activedescendant', matches.length ? `admin-palette-${active}` : '');
+  };
+  const go = href => {
+    dialog.close();
+    if (href) void navigate(href);
+  };
+  input.addEventListener('input', () => { active = 0; render(); });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      active = (active + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % Math.max(1, matches.length);
+      render();
+      list.children[active]?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      go(matches[active]?.href);
+    }
+  });
+  list.addEventListener('click', event => go(event.target.closest('[data-href]')?.dataset.href));
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => dialog.remove());
+  globalThis.document.body.append(dialog);
+  render();
+  dialog.showModal();
+  input.focus();
 }
 
 function overviewMetric(label, count) {
@@ -49,7 +161,7 @@ function overviewMetric(label, count) {
   </div>`;
 }
 
-function catalogSummary(catalog) {
+export function catalogSummary(catalog) {
   if (!catalog) return `<p role="status">${text(catalog === null ? 'admin.workspace.metricUnavailable' : 'admin.workspace.metricLoading')}</p>`;
   const columns = [
     ['total', 'admin.workspace.totalItems', ''], ['draft', 'admin.studioCatalog.status.draft', '&amp;status=draft'],
@@ -64,21 +176,15 @@ function catalogSummary(catalog) {
     </tr>`).join('')}</tbody></table></div>`;
 }
 
-export function adminOverview({ accounts, support, queues, catalog } = {}) {
+// Giữ cho mã cũ gọi trực tiếp: tổng quan tối giản khi bảng điều khiển chưa tải.
+export function adminOverview({ accounts, support } = {}) {
   return `<section class="admin-overview">
     <h1>${text('admin.workspace.overview')}</h1>
     <dl class="admin-overview__metrics" aria-live="polite">
       ${overviewMetric('admin.workspace.accountsTotal', accounts)}
       ${overviewMetric('admin.workspace.supportTotal', support)}
     </dl>
-    <section><h2>${text('admin.workspace.studio')}</h2>${catalogSummary(catalog)}</section>
-    <section class="admin-queue-summary"><h2>${text('admin.workspace.newRequests')}</h2>
-      <ul>${[['support','admin.workflow.support'], ['privacy','admin.workflow.privacy'], ['reports','admin.workflow.reports']].map(([id,key]) => {
-        const count = queues?.[id];
-        return `<li><a href="/admin/${id}?status=new" data-link><span>${text(key)}</span><strong>${Number.isSafeInteger(count)
-          ? text('admin.workspace.metricCount', { count: { format: 'number', value: count } })
-          : text(queues === undefined ? 'admin.workspace.metricLoading' : 'admin.workspace.metricUnavailable')}</strong>${icon('chevron', 16)}</a></li>`;
-      }).join('')}</ul>
-    </section>
   </section>`;
 }
+
+export { overviewMetric };

@@ -144,8 +144,19 @@ export class PaymentService {
     if (scope === null) throw localizedError(503, 'errors.payment.reviewEnvironment');
     const event = await this.provider(providerName).verifyWebhook(body);
     if (event.provider !== providerName) throw localizedError(400, 'errors.payment.providerMismatch');
+    // Đơn gói thiệp dùng dải mã riêng; mã không thuộc gói thì xử lý như đơn mẫu cũ.
+    if (providerName === 'payos' && this.cardPlans) {
+      const settled = await this.cardPlans.settleWebhook(event);
+      if (settled) return settled;
+    }
     // Phạm vi do cấu hình máy chủ quyết định; không tin trường isTest trong sự kiện.
-    return this.repository.settleVerified(event, scope);
+    try {
+      return await this.repository.settleVerified(event, scope);
+    } catch (error) {
+      // payOS gửi webhook thử (đã ký) khi lưu URL trong trang quản lý: xác nhận đã nhận để payOS chấp nhận URL.
+      if (providerName === 'payos' && error.status === 404) return { settled: false, reason: 'unknown-order' };
+      throw error;
+    }
   }
   async status(user, orderId) {
     const record = await this.repository.forUser(orderId, user.sub);

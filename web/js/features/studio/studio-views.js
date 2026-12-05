@@ -137,6 +137,14 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
       ? `<button type="button" data-action="recipient-results" data-id="${slug}">${text('recipient.results.button', { count: Number(gift.recipientCount || 0) })}</button>` : '';
     const recipient = ['list', 'self'].includes(gift.recipientMode) ? text('recipient.mode.' + gift.recipientMode)
       : gift.recipientName ? text('studio.gifts.recipientName', { name: gift.recipientName }) : text('studio.gifts.anonymousLabel');
+    // Gói thiệp: chip lượt người nhận và nút mua thêm khi thiệp nhận tên qua link chung hoặc danh sách.
+    const plan = gift.cardPlan;
+    const planChip = plan?.paid
+      ? `<span class="studio-row__plan is-paid">${icon('crown', 14)} ${text('studio.gifts.planUsage', { used: plan.used, capacity: plan.capacity })}</span>`
+      : plan && gift.recipientMode === 'self'
+        ? `<span class="studio-row__plan">${text('studio.gifts.planFree', { count: plan.confirmed ?? 0, limit: plan.freeLimit ?? 0 })}</span>` : '';
+    const planAction = active && plan?.active && ['self', 'list'].includes(gift.recipientMode)
+      ? `<button type="button" data-action="card-plan-addon" data-design-id="${e(plan.designId)}">${icon('crown', 16)} ${text(plan.paid ? 'studio.gifts.planMore' : 'studio.gifts.planBuy')}</button>` : '';
     const warning = active && gift.expiringSoon ? `<p class="studio-row__warning" role="status">${text('studio.gifts.expiringSoon')}</p>` : '';
     return `<article class="my-gift studio-row studio-row--gift" data-gift-id="${e(gift.id)}">
       ${art('gift')}
@@ -145,7 +153,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
           <h3 data-studio-item-title>${e(gift.templateTitle)}</h3>
           ${status ? `<span class="studio-row__status" data-gift-status="${status}">${text('studio.gifts.' + status)}</span>` : ''}
         </div>
-        <p data-studio-item-recipient>${recipient}</p>
+        <p data-studio-item-recipient>${recipient}${planChip}</p>
         <p>${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</p>
         ${warning}${ownerEventDetails(gift)}
       </div>
@@ -154,7 +162,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
           ${icon('message-circle', 17)} ${text('studio.gifts.replies', { count: Number(gift.replyCount) })}
           <span class="studio-row__unread" data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span>
         </button>
-        ${moreActions(linkActions + ownerGiftActions(gift) + results + renewal + regift + archive + revoke)}
+        ${moreActions(linkActions + ownerGiftActions(gift) + results + planAction + renewal + regift + archive + revoke)}
       </div>
     </article>`;
   }

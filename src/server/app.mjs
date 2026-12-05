@@ -30,6 +30,7 @@ import { createStudioCatalog, registerStudioCatalogRoutes } from '../modules/stu
 import { createStudioFeatured, registerStudioFeaturedRoutes } from '../modules/studio-featured/index.mjs';
 import { registerStudioResourceRoutes } from '../modules/studio-resources/index.mjs';
 import { isActiveAdmin } from '../modules/identity/account-policy.mjs';
+import { createCardPlanModule, registerCardPlanRoutes } from '../modules/card-plans/index.mjs';
 
 const prefixes = [
   ['/api/auth', 'identity'],
@@ -119,6 +120,18 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   if (process.env.SUPPORT_STORAGE !== 'mysql') adminAudit.addSource(() => modules.support.service.auditEvents());
   gifts.service.moderationBlocked = id => modules.support.moderation.blocked(id);
   if (process.env.GIFTS_STORAGE !== 'mysql') adminAudit.addSource(() => modules.support.moderation.auditEvents());
+  // Gói thiệp: cùng chế độ lưu trữ với Designs; xuất bản, xác nhận tên và webhook payOS đều kiểm qua đây.
+  const findDesign = async id => {
+    if (designs.profile.mode !== 'mysql') return designs.repository.read().designs[id] ?? null;
+    const [[row]] = await mysqlClient.execute('SELECT owner_id FROM designs WHERE id=?', [id]);
+    return row ? { ownerId: row.owner_id } : null;
+  };
+  const cardPlans = modules.cardPlans = createCardPlanModule({ mode: designs.profile.mode, mysqlClient, env: paymentEnv ?? process.env,
+    providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users,
+    designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation });
+  modules.cardPlans.close = () => cardPlans.service.close();
+  designs.service.cardPlans = gifts.service.cardPlans = checkout.paymentService.cardPlans = cardPlans.service;
+  registerCardPlanRoutes(designs.router, { ...cardPlans, resolveUser });
   identity.router.on('GET', '/admin/overview', async ({ req, res }) => {
     const actor = await resolveUser(req);
     requireAdminPermission(actor, 'operations');

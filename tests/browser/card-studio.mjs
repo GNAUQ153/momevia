@@ -299,7 +299,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-canvas__details .cs-detail--rsvp').getByText('Không thể tham dự', { exact: true }).waitFor();
         await editor.locator('.cs-rail__item[data-tab="reply"]').click();
         const settings = editor.locator('.cs-panel');
-        await settings.getByRole('switch', { name: 'Xác nhận tên khách khi mở thiệp' }).press('Space');
+        // Người nhận tự điền tên khi mở thiệp (bộ chọn ba cách điền tên thay cho công tắc cũ).
+        await settings.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
         // Phản hồi không lặp lại công tắc và ngày giờ RSVP: phần Xác nhận tham dự đang hiện là đã bật, chỉ thiếu ngày giờ.
         await settings.locator('.cs-rsvp-summary__state[data-state="needDate"]').waitFor();
         await settings.getByRole('button', { name: 'Mở trong mục Chi tiết', exact: true }).click();
@@ -1203,7 +1204,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Thiệp chúc: không có RSVP, ngày/giờ; lời hồi âm mở từ nút trên phong thư.
     await panel.getByRole('switch', { name: 'Cho phép khách gửi lời đáp' }).press('Space');
     assert.equal(await panel.getByLabel('Ngày', { exact: true }).count(), 0);
-    await panel.getByRole('switch', { name: 'Xác nhận tên khách khi mở thiệp' }).press('Space');
+    await panel.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
     await action('preview').click();
     const responsePreview = page.locator('.cs-preview');
     await responsePreview.locator('.cs-env').first().click();

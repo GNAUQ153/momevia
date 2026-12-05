@@ -2,6 +2,7 @@ import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
+import { mountAuthShowcase } from '../features/auth/showcase.js';
 import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../features/auth/field-error.js';
 import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
@@ -689,6 +690,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
       showPage(authPage(route, { oauthConsent: new URLSearchParams(location.search).get("oauth") === "consent" }));
       if (route === "register") mountRegistration(main);
       else mountAuthEntry(main);
+      const lifetime = new AbortController();
+      routeController = { dispose: () => lifetime.abort() };
+      void mountAuthShowcase(main, lifetime.signal).catch(() => {});
     } else if (route === "policies" && legalPages[id])
       showPage(legalPage(id));
     else showPage(errorPage(message("system.error.notFound")));

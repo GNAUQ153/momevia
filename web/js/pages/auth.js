@@ -1,5 +1,12 @@
-import { attr, text } from "../core/i18n.js";
+import { attr, t, text } from "../core/i18n.js";
 import { icon } from "../ui/icons.js";
+import { SHOWCASE_SETS } from "../features/auth/showcase.js";
+
+// Ba lợi ích ngắn cho mỗi trang, chỉ nêu tính năng Momevia đang có.
+const SHOWCASE_PERKS = {
+  login: [["pencil", "drafts"], ["message-circle", "replies"], ["layers", "space"]],
+  register: [["mail", "envelope"], ["calendar", "rsvp"], ["send", "link"]],
+};
 
 export function createAuthViews({ state, buttonLink }) {
   function authPage(mode = "login", { oauthConsent = false } = {}) {
@@ -70,16 +77,23 @@ export function createAuthViews({ state, buttonLink }) {
     </div>` : "";
     const story = registering ? "register" : "login";
     const showcase = `<aside class="auth-showcase" ${attr("aria-label", "auth.showcase.about")}>
-        <div class="auth-showcase__art" aria-hidden="true">
+        <p class="auth-showcase__eyebrow">${icon("sparkles", 14)} ${text("auth.showcase.eyebrow")}</p>
+        <div class="auth-showcase__art" data-auth-showcase aria-hidden="true">
           <div class="auth-showcase__halo auth-showcase__halo--outer"></div>
           <div class="auth-showcase__halo auth-showcase__halo--inner"></div>
-          <span class="auth-showcase__spark auth-showcase__spark--one">${icon("sparkles", 31)}</span>
-          <span class="auth-showcase__spark auth-showcase__spark--two">${icon("heart", 28)}</span>
-          <img src="/assets/brand/auth-${story}.svg" alt="" loading="eager" decoding="async" width="330" height="330"/>
+          <img class="auth-showcase__fallback" src="/assets/brand/auth-${story}.svg" alt="" loading="eager" decoding="async" width="330" height="330"/>
+          ${SHOWCASE_SETS.map((id, index) => `<div class="auth-showcase__card" data-auth-set="${id}" data-slot="${index}"></div>`).join("")}
+          <span class="auth-showcase__chip auth-showcase__chip--music">${icon("music", 15)} ${text("auth.showcase.chip.music")}</span>
+          <span class="auth-showcase__chip auth-showcase__chip--gift">${icon("gift", 15)} ${text("auth.showcase.chip.gift")}</span>
+        </div>
+        <div class="auth-showcase__picker">
+          <p class="auth-showcase__captions" aria-hidden="true">${SHOWCASE_SETS.map((id, index) => `<span class="auth-showcase__caption${index ? "" : " is-active"}" data-auth-caption>${text(`cardStudio.template.${id}.name`)}</span>`).join("")}</p>
+          <div class="auth-showcase__dots">${SHOWCASE_SETS.map((id, index) => `<button type="button" class="auth-showcase__dot" data-auth-dot="${index}" aria-pressed="${index ? "false" : "true"}" ${attr("aria-label", "auth.showcase.viewSet", { name: t(`cardStudio.template.${id}.name`) })}></button>`).join("")}</div>
         </div>
         <div class="auth-showcase__story">
           <h2>${text(`auth.showcase.${story}.lineOne`)}<br/><em>${text(`auth.showcase.${story}.lineTwo`)}</em></h2>
           <p>${text(`auth.showcase.${story}.description`)}</p>
+          <ul class="auth-showcase__perks">${SHOWCASE_PERKS[story].map(([name, key]) => `<li><span class="auth-showcase__perk-icon" aria-hidden="true">${icon(name, 16)}</span>${text(`auth.showcase.perk.${key}`)}</li>`).join("")}</ul>
           <a class="auth-showcase__explore" href="/explore" data-link>${text("shell.nav.explore")} ${icon("arrow", 16)}</a>
         </div>
       </aside>`;

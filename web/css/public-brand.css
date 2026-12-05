@@ -1,11 +1,34 @@
 /* Giao diện các trang công khai dùng chung sắc hồng tím của dấu MOMEVIA. */
-html[data-festival] body:not(.is-designing) :is(.about-hero, .design-sets-page, .legal-hero) {
+/* Bảng màu thương hiệu cho mọi trang ngoài Card Studio; mùa lễ chỉ còn dây đèn và họa tiết bông tuyết. */
+html[data-festival] body:not(.is-designing) {
+  --hz-paper: #fffbf7;
+  --hz-paper-deep: #f3e8f0;
+  --hz-ink: #2e203d;
+  --hz-ink-soft: #62536b;
+  --hz-accent: #4c2c69;
+  --hz-accent-hover: #873c69;
+  --hz-accent-2: #873c69;
+  --hz-soft-top: #f3e6f8;
+  --hz-soft-low: #fdf1f5;
+  --hz-night-top: #2b1d3d;
+  --hz-night-low: #5a3368;
+  --hz-orb: #f1c3e7;
+  --hz-orb-glow: #fff5fb;
+  --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg stroke='%23873c69' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M32 21v22M22.5 26.5l19 11M22.5 37.5l19-11'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+html[data-festival] body:not(.is-designing) :is(.about-hero, .design-sets-page, .legal-hero, .studio-space__hero) {
   background:
     radial-gradient(ellipse at 84% 12%, #eedcf7, transparent 61%),
     linear-gradient(165deg, #faf0fa, #fffbf6 580px);
 }
 
-html[data-festival] body:not(.is-designing) :is(.about-hero h1, .design-sets-page h1, .legal-hero h1) {
+/* Bỏ vầng "mặt trời lặn" ở góc dưới phần đầu trang: trên nền hồng tím nó thành vết màu loang. */
+html[data-festival] body:not(.is-designing) :is(.about-hero, .legal-hero, .studio-space__hero, .recipient-name-page, .recipient-closed)::after {
+  content: none;
+}
+
+html[data-festival] body:not(.is-designing) :is(.about-hero h1, .design-sets-page h1, .legal-hero h1, .studio-space__hero h1) {
   color: #342541;
 }
 
@@ -81,6 +104,125 @@ html[data-festival] body:not(.is-designing) .design-set {
 
 .auth-showcase__art {
   border-color: #eed4ef;
+}
+
+/* Đăng nhập/Đăng ký theo cùng nền tím hồng và header của các trang công khai (giao diện sáng). */
+@media not (prefers-color-scheme: dark) {
+  html[data-festival] body.is-auth-entry {
+    --auth-page: #faf0fa;
+    --auth-deep: #2b1d3d;
+    --auth-highlight: #f1c3e7;
+    --auth-paper: #fffcfd;
+    --auth-ink: #2e203d;
+    --auth-muted: #62536b;
+    --auth-link: #60358b;
+    --auth-focus: #6941a5;
+    --auth-border: #a28fae;
+    --auth-divider-line: #e7d8e9;
+  }
+
+  html[data-festival] body.is-auth-entry #site-header {
+    background: var(--site-header-surface);
+  }
+
+  html[data-festival] body:not(.is-designing) .auth-page {
+    --auth-action: var(--color-gradient-action);
+    background:
+      radial-gradient(ellipse at 84% 12%, #eedcf7, transparent 61%),
+      linear-gradient(165deg, #faf0fa, #fffbf6 580px);
+  }
+
+  /* Aside sáng hồng – oải hương như phần đầu Trang chủ; chữ tím mận để đủ tương phản. */
+  html[data-festival] body:not(.is-designing) .auth-showcase {
+    --auth-highlight: #873c69;
+    background:
+      radial-gradient(ellipse at 88% 4%, #f6cce1, transparent 55%),
+      radial-gradient(ellipse at 8% 96%, #e4d4fa, transparent 52%),
+      radial-gradient(circle at 50% 30%, #fffaf4cc, transparent 42%),
+      linear-gradient(150deg, #fffbf7, #fae6ef 52%, #eee3f8);
+    color: #2e203d;
+  }
+
+  html[data-festival] body:not(.is-designing) .auth-showcase::after {
+    height: 14%;
+    background: linear-gradient(180deg, #f1d3e7, #e8d6f6);
+    opacity: .75;
+  }
+
+  html[data-festival] .auth-showcase__halo {
+    border-color: #873c6926;
+  }
+
+  html[data-festival] .auth-showcase__halo--outer {
+    border-color: #873c6914;
+  }
+
+  html[data-festival] body:not(.is-designing) .auth-showcase__art::before {
+    background: radial-gradient(circle, #ffffffb3, transparent 64%);
+  }
+
+  html[data-festival] .auth-showcase__eyebrow {
+    border-color: #873c6933;
+    background: #ffffffa6;
+  }
+
+  html[data-festival] body:not(.is-designing) .auth-showcase__card[data-slot="0"] {
+    filter: drop-shadow(0 24px 26px #4c2c6940);
+  }
+
+  html[data-festival] body:not(.is-designing) .auth-showcase__card:not([data-slot="0"]) {
+    opacity: .72;
+    filter: saturate(.9);
+  }
+
+  html[data-festival] .auth-showcase__chip {
+    border-color: #873c6926;
+    background: #ffffff;
+    box-shadow: 0 12px 24px -14px #4c2c6973;
+  }
+
+  html[data-festival] .auth-showcase__captions {
+    color: #4c2c69;
+  }
+
+  html[data-festival] .auth-showcase__dot::before {
+    background: #4c2c6933;
+  }
+
+  html[data-festival] .auth-showcase__dot[aria-pressed="true"]::before {
+    background: linear-gradient(90deg, #4c2c69, #873c69);
+  }
+
+  html[data-festival] .auth-showcase__story {
+    border-top-color: #4c2c691f;
+  }
+
+  html[data-festival] body:not(.is-designing) .auth-showcase h2 {
+    color: #2e203d;
+  }
+
+  html[data-festival] .auth-page .auth-showcase__story > p {
+    color: #62536b;
+  }
+
+  html[data-festival] .auth-showcase__perks li {
+    color: #3d2c4d;
+  }
+
+  html[data-festival] .auth-showcase__perk-icon {
+    border-color: #873c6926;
+    background: #ffffffb3;
+  }
+
+  html[data-festival] .auth-showcase__explore {
+    border-color: transparent;
+    background: linear-gradient(135deg, #4c2c69, #873c69);
+    box-shadow: 0 12px 24px -14px #4c2c69b3;
+  }
+
+  html[data-festival] .auth-showcase__explore:hover {
+    background: linear-gradient(135deg, #3f2358, #74305a);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

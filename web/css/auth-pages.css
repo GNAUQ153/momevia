@@ -112,7 +112,7 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
   flex-direction: column;
   justify-content: flex-start;
   min-width: 0;
-  gap: 20px;
+  gap: 16px;
   padding: clamp(30px, 4.4vw, 64px);
   background: radial-gradient(ellipse at 60% 20%, #86558d, transparent 57%), linear-gradient(145deg, #33234a, var(--auth-deep));
 }
@@ -123,10 +123,11 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
   display: grid;
   place-items: center;
   align-self: center;
-  width: min(295px, 88%);
-  aspect-ratio: 1;
+  width: min(400px, 100%);
+  aspect-ratio: 4 / 3;
+  container-type: size;
   perspective: 800px;
-  pointer-events: none;
+  cursor: pointer;
 }
 
 .auth-showcase__art::before {
@@ -149,14 +150,14 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 
 .auth-showcase__halo {
   position: absolute;
-  width: 83%;
+  width: 62%;
   aspect-ratio: 1;
   border: 1px solid rgb(224 151 255 / 24%);
   border-radius: 50%;
 }
 
 .auth-showcase__halo--outer {
-  width: 112%;
+  width: 84%;
   border-color: rgb(224 151 255 / 12%);
 }
 
@@ -188,10 +189,10 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 
 .auth-showcase h2 {
   max-width: 440px;
-  margin: 0 0 17px;
+  margin: 0 0 14px;
   color: #fff7fe;
   font-family: var(--font-display);
-  font-size: clamp(32px, 3.1vw, 45px);
+  font-size: clamp(28px, 2.6vw, 38px);
   font-weight: 800;
   letter-spacing: -0.055em;
   line-height: 1.2;
@@ -233,6 +234,246 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 
 .auth-showcase__explore:hover {
   background: #fff9ff29;
+}
+
+/* Nhãn nhỏ phía trên sân khấu phong thư. */
+.auth-showcase__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #fff5ff33;
+  border-radius: 999px;
+  background: #fff9ff12;
+  color: var(--auth-highlight);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+/* Sân khấu: ba phong thư thật xếp hình quạt, phong thư phía trước đổi lượt. */
+.auth-showcase__art > .auth-showcase__fallback {
+  position: relative;
+  z-index: 2;
+  width: 62%;
+  height: auto;
+  filter: drop-shadow(0 24px 32px #12092194);
+  transition: opacity 400ms ease;
+}
+
+.auth-showcase__art.is-ready .auth-showcase__fallback {
+  position: absolute;
+  opacity: 0;
+}
+
+.auth-showcase__card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 760ms cubic-bezier(.2, .72, .28, 1),
+    opacity 520ms ease,
+    filter 520ms ease;
+}
+
+.auth-showcase__card .cs-experience {
+  --env-width: min(250px, 64cqw, 70cqh);
+}
+
+.auth-showcase__art.is-ready .auth-showcase__card[data-slot="0"] {
+  z-index: 3;
+  opacity: 1;
+  transform: none;
+  filter: drop-shadow(0 26px 30px #12092180);
+}
+
+.auth-showcase__art.is-ready .auth-showcase__card[data-slot="1"] {
+  z-index: 2;
+  opacity: .58;
+  transform: translate(25%, -4%) rotate(8deg) scale(.72);
+  filter: saturate(.8) brightness(.9);
+}
+
+.auth-showcase__art.is-ready .auth-showcase__card[data-slot="2"] {
+  z-index: 1;
+  opacity: .58;
+  transform: translate(-25%, -4%) rotate(-8deg) scale(.72);
+  filter: saturate(.8) brightness(.9);
+}
+
+/* Nhãn tính năng nổi quanh phong thư. */
+.auth-showcase__chip {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid #ffffff3d;
+  border-radius: 999px;
+  background: #fffcfde6;
+  box-shadow: 0 12px 24px -12px #12092199;
+  width: max-content;
+  max-width: 46%;
+  color: #4c2c69;
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.auth-showcase__chip svg {
+  color: #873c69;
+}
+
+.auth-showcase__chip--music {
+  top: 9%;
+  left: 0;
+}
+
+.auth-showcase__chip--gift {
+  right: 0;
+  bottom: 12%;
+}
+
+/* Tên mẫu đang ở phía trước và các chấm chọn mẫu. */
+.auth-showcase__picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(400px, 100%);
+  align-self: center;
+}
+
+.auth-showcase__captions {
+  display: grid;
+  margin: 0;
+  color: #fff7fe;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.auth-showcase__caption {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 360ms ease,
+    transform 360ms ease;
+}
+
+.auth-showcase__caption.is-active {
+  opacity: 1;
+  transform: none;
+}
+
+.auth-showcase__dots {
+  display: flex;
+  gap: 2px;
+}
+
+.auth-showcase__dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.auth-showcase__dot::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #fff5ff59;
+  content: "";
+  transition:
+    width 300ms ease,
+    background-color 300ms ease;
+}
+
+.auth-showcase__dot[aria-pressed="true"]::before {
+  width: 22px;
+  background: var(--auth-highlight);
+}
+
+.auth-showcase__dot:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--auth-highlight);
+  outline-offset: 1px;
+}
+
+/* Ba lợi ích ngắn dưới phần giới thiệu. */
+.auth-showcase__perks {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-showcase__perks li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #f4e9f8;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.auth-showcase__perk-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #fff5ff2e;
+  border-radius: 10px;
+  background: #fff9ff14;
+  color: var(--auth-highlight);
+}
+
+/* Nhãn bay vào một lần, lệch nhịp nhau, giống phong thư (không lặp vô hạn). */
+@media (min-width: 991px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .auth-showcase__chip--music {
+    animation: auth-chip-enter 640ms cubic-bezier(.2, .72, .28, 1) 500ms both;
+  }
+
+  .auth-showcase__chip--gift {
+    animation: auth-chip-enter 640ms cubic-bezier(.2, .72, .28, 1) 760ms both;
+  }
+}
+
+@keyframes auth-chip-enter {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-showcase__card,
+  .auth-showcase__caption,
+  .auth-showcase__dot::before {
+    transition: none;
+  }
 }
 
 /* Bề mặt sáng giúp nhãn, lỗi và hành động chính dễ nhận ra. */

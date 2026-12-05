@@ -1,0 +1,205 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  CARD_PLAN_DEFAULTS, cardPlanOrderAmount, cardPlanQuote, cardPlanUsage, validateCardPlanSettings,
+} from '../../web/js/shared/card-plan.js';
+import { createCardDesign, studioStickerRef } from '../../web/js/shared/card-studio/index.js';
+import { createDocument } from '../../web/js/shared/canvas/index.js';
+import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
+import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
+import { CardPlanService, JsonCardPlanStore } from '../../src/modules/card-plans/index.mjs';
+import { confirmRecipient } from '../../src/modules/gifts/recipients.mjs';
+
+const copy = key => key;
+const owner = { sub: '6f2b1d55-4d2a-4c55-9d38-0c5a9e7b3a11', role: 'sender' };
+const admin = { sub: '0d6c9a8e-2b0f-4a3b-8f41-1e2f3a4b5c6d', role: 'admin' };
+const settings = { ...CARD_PLAN_DEFAULTS, enabled: true };
+
+test('Giá gói: 19.000đ cho 20 người, mỗi 9.000đ thêm 10 người, làm tròn lên theo khối', () => {
+  assert.deepEqual(cardPlanQuote(settings, null, 0), { base: true, blocks: 0, amountVnd: 19000, recipients: 20 });
+  assert.deepEqual(cardPlanQuote(settings, null, 20), { base: true, blocks: 0, amountVnd: 19000, recipients: 20 });
+  assert.deepEqual(cardPlanQuote(settings, null, 21), { base: true, blocks: 1, amountVnd: 28000, recipients: 30 });
+  assert.deepEqual(cardPlanQuote(settings, null, 45), { base: true, blocks: 3, amountVnd: 46000, recipients: 50 });
+  // Đã có gói 20 lượt, dùng 18: cần thêm 5 thì mua một khối 10 lượt.
+  assert.deepEqual(cardPlanQuote(settings, { paid: true, capacity: 20, used: 18 }, 5), { base: false, blocks: 1, amountVnd: 9000, recipients: 10 });
+  // Đã đủ lượt vẫn báo giá một khối khi người gửi chủ động mua thêm.
+  assert.deepEqual(cardPlanQuote(settings, { paid: true, capacity: 30, used: 0 }, 0), { base: false, blocks: 1, amountVnd: 9000, recipients: 10 });
+  assert.throws(() => cardPlanOrderAmount(settings, { base: false, blocks: 0 }));
+  assert.throws(() => cardPlanOrderAmount(settings, { base: true, blocks: 101 }));
+});
+
+test('Cấu hình gói: chuẩn hóa danh sách khóa, từ chối giá và khóa lạ', () => {
+  const value = validateCardPlanSettings({ enabled: true, lockedStickers: ['heart', 'heart', 'bow'], lockedEffects: ['snow'] });
+  assert.deepEqual(value.lockedStickers, ['bow', 'heart']);
+  assert.equal(value.basePriceVnd, 19000);
+  for (const input of [{ basePriceVnd: 500 }, { lockedEffects: ['none'] }, { lockedStickers: ['Bad Id'] }, { extra: 1 }, { enabled: 'yes' }])
+    assert.throws(() => validateCardPlanSettings(input), /cardPlan.error.settings/, JSON.stringify(input));
+});
+
+function cardDocument(mutate = () => {}) {
+  const document = createDocument({ presetId: 'envelope-basic' });
+  document.cardStudio = createCardDesign({ mode: 'greeting', copy });
+  document.personalization = { version: 1, mode: 'manual' };
+  mutate(document);
+  return document;
+}
+
+test('Nhận diện tính năng khóa: sticker theo mã danh mục, hiệu ứng mở thư, nhạc nền và nhập danh sách', () => {
+  const locks = { ...settings, lockedStickers: ['ribbon-heart'], lockedEffects: ['snow'] };
+  assert.equal(cardPlanUsage(cardDocument(), locks).needsPlan, false);
+  const document = cardDocument(doc => {
+    doc.cardStudio.music = { trackId: 'music-happy' };
+    doc.cardStudio.openEffect.kind = 'snow';
+    doc.cardStudio.envelope.stickers.push({ id: 's1', type: 'sticker', x: 0, y: 0, width: 10, height: 10, rotation: 0,
+      props: { sticker: studioStickerRef('ribbon-heart', 3, { width: 64, height: 64, motion: 'none' }) } });
+  });
+  const usage = cardPlanUsage(document, locks);
+  assert.deepEqual([usage.stickers, usage.effects, usage.music, usage.lockedCount], [['ribbon-heart'], ['snow'], true, 3]);
+  assert.equal(cardPlanUsage(document, { ...locks, lockMusic: false, lockedEffects: [] }).lockedCount, 1);
+  const list = cardDocument(doc => { doc.personalization = { version: 1, mode: 'list', names: [{ row: 2, name: 'An' }, { row: 3, name: 'Bình' }] }; });
+  assert.deepEqual([cardPlanUsage(list, settings).needsPlan, cardPlanUsage(list, settings).listCount], [true, 2]);
+});
+
+function fixture(t, env = { NODE_ENV: 'test', CARD_PLAN_DEMO_PAYMENT: 'true' }, providers) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'momevia-card-plan-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repository = new JsonDesignRepository(path.join(root, 'canvas.json'));
+  const designs = new DesignsService({ repository, publication: repository,
+    config: { giftTtlDays: 365, baseUrl: 'http://fixture.test' }, flags: { read: true, edit: true, publish: true },
+    mediaRoot: path.join(root, 'assets'), profile: { mode: 'json', supported: true } });
+  const plans = new CardPlanService({ store: new JsonCardPlanStore(path.join(root, 'card-plans.json')), env, providers, designs,
+    findDesign: async id => repository.read().designs[id] ?? null });
+  designs.cardPlans = plans;
+  t.after(() => plans.close());
+  return { designs, plans };
+}
+
+async function draft(designs, mutate) {
+  const { design } = await designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', cardMode: 'greeting', mutationId: randomUUID() });
+  const document = structuredClone(design.document);
+  document.bindings.recipientName.value = 'Lan';
+  document.bindings.senderName.value = 'Minh';
+  document.bindings.message.value = 'Chúc mừng';
+  mutate(document);
+  await designs.save(owner, design.id, { expectedRevision: design.revision, mutationId: randomUUID(), title: 'Thiệp', document });
+  return designs.get(owner, design.id);
+}
+
+const publish = (designs, saved) => designs.publish(owner, { designId: saved.id, expectedRevision: saved.revision,
+  expectedDocumentHash: saved.documentHash, idempotencyKey: randomUUID(), access: { open: 'link', send: 'link', read: 'sender' } });
+
+test('Gói tắt hoặc chưa có cách thu tiền: mọi tính năng vẫn mở như trước', async t => {
+  const { designs, plans } = fixture(t, { NODE_ENV: 'test' });
+  await plans.saveSettings(admin, { settings: { ...settings }, expectedRevision: 0, reason: 'operational_correction' });
+  assert.equal((await plans.state()).active, false);
+  const saved = await draft(designs, doc => { doc.cardStudio.music = { trackId: 'music-happy' }; });
+  assert.equal((await designs.preflight(owner, saved.id, { expectedRevision: saved.revision })).canPublish, true);
+  const { gift } = await publish(designs, saved);
+  assert.equal(gift.cardPlan, undefined);
+});
+
+test('Nhạc nền bị khóa: chặn khi gửi, mua gói mô phỏng rồi gửi được và gắn gói vào thiệp', async t => {
+  const { designs, plans } = fixture(t);
+  await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });
+  await assert.rejects(plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' }), error => error.status === 409);
+  await assert.rejects(plans.saveSettings(owner, { settings, expectedRevision: 1, reason: 'operational_correction' }), error => error.status === 403);
+  const saved = await draft(designs, doc => { doc.cardStudio.music = { trackId: 'music-happy' }; });
+  const preflight = await designs.preflight(owner, saved.id, { expectedRevision: saved.revision });
+  assert.equal(preflight.canPublish, false);
+  assert.equal(preflight.blockers.at(-1).code, 'CARD_PLAN_REQUIRED');
+  assert.deepEqual(preflight.blockers.at(-1).quote, { base: true, blocks: 0, amountVnd: 19000, recipients: 20 });
+  await assert.rejects(publish(designs, saved), error => error.code === 'PUBLISH_BLOCKED' && error.details[0].code === 'CARD_PLAN_REQUIRED');
+
+  const key = randomUUID();
+  const order = await plans.createOrder(owner, saved.id, { idempotencyKey: key, blocks: 0 });
+  assert.deepEqual([order.status, order.amountVnd, order.recipients, order.testPayment], ['paid', 19000, 20, true]);
+  assert.equal((await plans.createOrder(owner, saved.id, { idempotencyKey: key, blocks: 0 })).id, order.id);
+  await assert.rejects(plans.createOrder(owner, saved.id, { idempotencyKey: key, blocks: 2 }), error => error.status === 409);
+  await assert.rejects(plans.createOrder({ ...owner, sub: admin.sub }, saved.id, { idempotencyKey: randomUUID(), blocks: 0 }));
+
+  const state = await plans.planState(owner, saved.id);
+  assert.deepEqual(state.plan, { paid: true, capacity: 20, used: 0, remaining: 20 });
+  assert.equal(state.quote.base, false);
+  const { gift } = await publish(designs, saved);
+  assert.deepEqual(gift.cardPlan, { designId: saved.id, freeLimit: 5 });
+});
+
+test('Nhập danh sách: cần gói, giữ đúng số lượt khi gửi và từ chối khi vượt sức chứa', async t => {
+  const { designs, plans } = fixture(t);
+  await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });
+  const names = count => Array.from({ length: count }, (_, index) => ({ row: index + 2, name: 'Khách ' + (index + 1) }));
+  const saved = await draft(designs, doc => { doc.personalization = { version: 1, mode: 'list', names: names(25) }; });
+  const blocked = await designs.preflight(owner, saved.id, { expectedRevision: saved.revision });
+  assert.equal(blocked.blockers.at(-1).code, 'CARD_PLAN_RECIPIENTS');
+  assert.deepEqual(blocked.blockers.at(-1).quote, { base: true, blocks: 1, amountVnd: 28000, recipients: 30 });
+  await plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 1 });
+  const { gift } = await publish(designs, saved);
+  assert.equal(gift.recipients.length, 25);
+  assert.deepEqual((await plans.planState(owner, saved.id)).plan, { paid: true, capacity: 30, used: 25, remaining: 5 });
+  // Gửi lại cùng danh sách 25 người thì chỉ còn 5 lượt: bị chặn, không trừ thêm lượt.
+  await assert.rejects(publish(designs, saved), error => error.code === 'PUBLISH_BLOCKED');
+  assert.equal((await plans.planState(owner, saved.id)).plan.used, 25);
+});
+
+test('Người nhận tự điền tên: miễn phí 5 lượt, có gói thì giữ lượt của gói và trả lại khi gửi lại cùng mã', async t => {
+  const { designs, plans } = fixture(t);
+  await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });
+  const saved = await draft(designs, doc => { doc.personalization = { version: 1, mode: 'self' }; });
+  const { gift } = await publish(designs, saved);
+  const token = () => randomUUID().replaceAll('-', '').padEnd(43, 'x').slice(0, 43);
+  for (let index = 0; index < 5; index++) {
+    const seat = await plans.seatFor(gift, 'unused');
+    confirmRecipient(gift, { token: token(), name: 'Người ' + index }, seat.limit);
+  }
+  const free = await plans.seatFor(gift, token());
+  assert.throws(() => confirmRecipient(gift, { token: token(), name: 'Người 6' }, free.limit), error => error.messageKey === 'recipient.error.planFull');
+
+  await plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 0 });
+  const seat = await plans.seatFor(gift, token());
+  assert.equal(seat.limit, 1000);
+  assert.equal((await plans.planState(owner, saved.id)).plan.used, 1);
+  await seat.release();
+  assert.equal((await plans.planState(owner, saved.id)).plan.used, 0);
+  assert.equal(await plans.seatFor(gift, gift.recipients[0].token), null);
+});
+
+test('payOS: tạo link, chỉ webhook khớp số tiền mới mở gói, gửi lại webhook không cộng lượt hai lần', async t => {
+  const env = { NODE_ENV: 'production', PAYMENT_ENABLED: 'true', CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql',
+    PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true', PAYOS_CLIENT_ID: 'client-id', PAYOS_API_KEY: 'api-key-1', PAYOS_CHECKSUM_KEY: 'checksum-1',
+    PUBLIC_BASE_URL: 'https://momevia.example' };
+  const created = [];
+  const providers = { payos: {
+    async create(input) { created.push(input); return { checkoutUrl: 'https://pay.payos.vn/web/' + input.code, providerPaymentId: 'link-' + input.code }; },
+    async queryStatus() { return { state: 'pending' }; },
+  } };
+  const { designs, plans } = fixture(t, env, providers);
+  assert.equal(plans.paymentMethod(), 'payos');
+  await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });
+  const saved = await draft(designs, doc => { doc.cardStudio.music = { trackId: 'music-happy' }; });
+  const order = await plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 0 });
+  assert.equal(order.status, 'pending');
+  assert.equal(order.checkoutUrl, 'https://pay.payos.vn/web/' + order.code);
+  assert.equal(created[0].returnUrl, `https://momevia.example/studio/card-plan/${order.id}`);
+  assert.equal(created[0].amount, 19000);
+  // Bấm thanh toán lần nữa trong 15 phút dùng lại link cũ.
+  assert.equal((await plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 0 })).id, order.id);
+
+  const event = { provider: 'payos', code: order.code, amount: 19000, currency: 'VND', reference: 'FT123456', providerPaymentId: 'link-' + order.code, success: true };
+  await assert.rejects(plans.settleWebhook({ ...event, amount: 1000 }), error => error.status === 400);
+  assert.equal(await plans.settleWebhook({ ...event, code: '123' }), null);
+  assert.deepEqual(await plans.settleWebhook(event), { settled: true, replay: false, orderId: order.id });
+  assert.deepEqual(await plans.settleWebhook(event), { settled: true, replay: true, orderId: order.id });
+  await assert.rejects(plans.settleWebhook({ ...event, reference: 'FT999' }), error => error.status === 409);
+  assert.deepEqual((await plans.planState(owner, saved.id)).plan, { paid: true, capacity: 20, used: 0, remaining: 20 });
+  assert.equal((await plans.orderStatus(owner, order.id)).order.status, 'paid');
+
+  const page = await plans.adminOrders(admin, new URLSearchParams('status=paid'));
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0].idempotencyKey, undefined);
+  const grant = await plans.grant(admin, { designId: saved.id, recipients: 10, reason: 'requested_by_user' });
+  assert.equal(grant.plan.capacity, 30);
+});

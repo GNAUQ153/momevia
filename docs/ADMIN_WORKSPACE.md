@@ -4,7 +4,10 @@
 
 | Màn | Đường dẫn | Thao tác |
 | --- | --- | --- |
-| Tổng quan | `/admin` | Xem tổng số tài khoản và yêu cầu. Từng số liệu có trạng thái tải riêng. |
+| Tổng quan | `/admin` | Bảng điều khiển theo giờ Việt Nam: số tài khoản, doanh thu Gói thiệp, đơn đã thanh toán, thiệp gửi, tài khoản mới và chỗ người nhận đã dùng/đã bán trong 7, 30 hoặc 90 ngày. Hai biểu đồ cột theo ngày (rê chuột, chạm hoặc dùng phím mũi tên để xem số) kèm bảng số liệu. Danh sách **Việc cần xử lý** mở thẳng hàng đợi đã lọc. |
+| Gói & tính năng khóa | `/admin/card-plan` | Bật/tắt thu phí, đặt giá gói và giá thêm người, số người tự điền miễn phí, khóa nhạc nền, chọn hiệu ứng và sticker thuộc gói, cấp gói thủ công. Xem [CARD_PLAN.md](CARD_PLAN.md). |
+| Đơn gói thiệp | `/admin/plan-orders` | Lọc theo trạng thái, tìm theo mã đơn/email/mã thiết kế, đối soát đơn payOS chưa thanh toán và xuất CSV. |
+| Thiệp đã gửi | `/admin/gifts` | Tìm thiệp theo tiêu đề, email, mã thiệp hoặc mã thiết kế; lọc đang mở/hết hạn/đã thu hồi/đã chặn; xem mức dùng gói; chặn hoặc mở lại link kèm lý do. |
 | Tài khoản và vai trò | `/admin/accounts` | Tìm tên/email, lọc role và trạng thái, mở hồ sơ, xem lịch sử role 90 ngày, đổi role, khóa/mở khóa hoặc thu hồi phiên. Chọn lý do khi xác nhận. |
 | Hỗ trợ | `/admin/support` | Lọc yêu cầu, mở chi tiết, nhận việc, phân công, lưu kết quả, đóng hoặc mở lại. Link cũ `/admin#admin-support` vẫn dẫn đến mục này. |
 | Quyền riêng tư | `/admin/privacy` | Theo dõi yêu cầu và kết quả xử lý. Người dùng theo dõi yêu cầu của chính mình tại Trung tâm quyền riêng tư. Việc đóng hồ sơ hoàn tất quy trình theo dõi. |
@@ -17,6 +20,11 @@
 | Hành trình sử dụng | `/admin/journey` | Xem báo cáo theo khoảng ngày và loại thiệp. Màn nêu rõ khi kho số liệu chưa cấu hình hoặc đang dừng thu thập. |
 | Sức khỏe vận hành | `/admin/operations` | Xem kết nối MySQL, kho dữ liệu đang dùng, tình trạng thu thập Journey và mẫu đo hệ thống gần nhất nếu đã bật. |
 | Nhật ký quản trị | `/admin/audit` | Tra theo người thao tác, hành động, đối tượng và khoảng ngày UTC. Bản ghi dùng mã lý do và trạng thái nghiệp vụ trước/sau. |
+
+## Điều hướng
+
+- Thanh bên chia bốn nhóm: **Kinh doanh**, **Tài khoản và yêu cầu**, **Nội dung và thiết kế**, **Giao dịch và vận hành**. Huy hiệu số cạnh Hỗ trợ, Quyền riêng tư, Báo cáo thiệp và Đơn gói thiệp cho biết việc đang chờ.
+- Nhấn **Ctrl K** (hoặc ⌘ K) ở bất kỳ trang quản trị nào, hoặc bấm ô **Tìm trang…**, để mở bảng lệnh. Gõ tên trang (không cần dấu), dùng ↑ ↓ để chọn, Enter để mở, Esc để đóng.
 
 ## Tra cứu và xử lý
 
@@ -51,6 +59,6 @@ Trong **Tài nguyên Card Studio**, lọc theo loại để so sánh các mẫu 
 
 ## Nâng cấp và QA
 
-Các migration `025`–`030` thêm nhật ký, trạng thái tài khoản, phiên bản danh mục, quy trình hỗ trợ, kiểm duyệt và lịch nổi bật. Chạy `npm run db:migrate` trên schema QA để đối chiếu trước khi dùng quy trình nâng cấp của môi trường triển khai. Lưu bản dump của schema và dữ liệu cùng kho media tương ứng để thử phục hồi. Fixture MySQL trong `tests/integration/admin-mysql-upgrade.mjs` hỗ trợ ba lượt `seed`, `verify`, `restore` với schema QA loopback được chỉ định rõ.
+Các migration `025`–`031` thêm nhật ký, trạng thái tài khoản, phiên bản danh mục, quy trình hỗ trợ, kiểm duyệt, lịch nổi bật và Gói thiệp (`031_card_plans`). Chạy `npm run db:migrate` trên schema QA để đối chiếu trước khi dùng quy trình nâng cấp của môi trường triển khai. Lưu bản dump của schema và dữ liệu cùng kho media tương ứng để thử phục hồi. Fixture MySQL trong `tests/integration/admin-mysql-upgrade.mjs` hỗ trợ ba lượt `seed`, `verify`, `restore` với schema QA loopback được chỉ định rõ.
 
 `node tests/integration/admin-workspace.mjs` mở backend và trình duyệt tại cổng QA độc lập. Có thể đặt `ADMIN_QA_PORT` để chọn cổng khác và `BROWSER_CHANNEL=msedge` để dùng Edge đã cài. `--baseline` chỉ chạy các luồng dữ liệu đối chiếu của tài khoản, thiệp chúc, thiệp mời/RSVP, sticker cũ và đơn lịch sử.

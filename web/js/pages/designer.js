@@ -34,7 +34,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   let hasDefinition = true;
   const dialogs = new Set();
   let disposed = false, design = null, store = null, session = null, unsubscribe = null;
-  let catalogSets = null, catalogStickers = null, catalogTopics = null, catalogResources = null;
+  let catalogSets = null, catalogStickers = null, catalogTopics = null, catalogResources = null, cardPlan = null;
   let studio = null, sendNotice = null, studioLifetime = null, assetPending = false, publishing = false, creating = false, closePreview = null;
 
   main.classList.add("editor-main");
@@ -166,6 +166,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogStickers,
       catalogTopics,
       catalogResources,
+      cardPlan,
       commit,
       upload: uploadPhoto,
       openStickerLibraryUpload: user?.role === 'admin' ? safe(openStickerLibraryUpload) : null,
@@ -360,6 +361,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision });
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
       if (!preflight.canPublish) {
+        if (await offerCardPlan(preflight.blockers)) return;
         sendNotice.show(preflight.blockers);
         return;
       }
@@ -391,6 +393,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       await navigate(`/success/${encodeURIComponent(result.gift.slug)}`);
     } catch (error) {
       if (error.code !== "PUBLISH_BLOCKED") throw error;
+      if (await offerCardPlan(error.details)) return;
       sendNotice.show(error.details);
     } finally {
       publishing = false;
@@ -399,6 +402,27 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         if (session?.status === "clean") renderSaveFeedback(describeSaveFeedback(session, message));
       }
     }
+  }
+
+  // Gói thiệp: thiệp dùng tính năng khóa hoặc danh sách người nhận thì mời mua gói thay vì báo lỗi.
+  // Thanh toán mô phỏng mở gói ngay nên gửi tiếp; payOS chuyển trang và quay lại qua /studio/card-plan/:orderId.
+  async function offerCardPlan(blockers) {
+    const plan = Array.isArray(blockers) && blockers.filter(blocker => /^CARD_PLAN_/.test(blocker.code));
+    if (!plan?.length) return false;
+    const others = blockers.filter(blocker => !plan.includes(blocker));
+    if (others.length) {
+      sendNotice.show(others);
+      return true;
+    }
+    sendNotice.clear();
+    const { openCardPlanDialog } = await import('../features/card-plan/plan-dialog.js');
+    const outcome = await openCardPlanDialog({ request, designId: design.id, signal, dialogs, returnPath: location.pathname });
+    if (outcome === 'paid' && !disposed) {
+      toast(message('cardPlan.unlocked'));
+      // Chạy sau khi lượt gửi hiện tại kết thúc (cờ publishing đã được trả).
+      setTimeout(() => void safe(publish)(), 0);
+    }
+    return true;
   }
 
   async function action(name, target) {
@@ -530,12 +554,20 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const ready = (async () => {
     if (!ownerId) throw new Error(t("editor.interface.notReady"));
     const library = (kind, key) => request('/designs/studio-catalog?kind=' + kind).then(result => result[key] ?? null, () => null);
-    [catalogSets, catalogStickers, catalogTopics, catalogResources] = await Promise.all([
+    [catalogSets, catalogStickers, catalogTopics, catalogResources, cardPlan] = await Promise.all([
       library('set', 'sets'), library('sticker', 'stickers'), library('topic', 'topics'), library('resource', 'resources'),
+      catalogPath ? null : request('/designs/card-plan/config').catch(() => null),
     ]);
     if (disposed) return;
-    if (id || catalogPath) await initialize(await loadDesign());
-    else {
+    if (id || catalogPath) {
+      await initialize(await loadDesign());
+      // Quay lại từ payOS sau khi gói đã mở: tiếp tục bước gửi thiệp.
+      if (id && store && new URLSearchParams(location.search).get('plan') === 'paid') {
+        history.replaceState(history.state, '', location.pathname);
+        toast(message('cardPlan.unlocked'));
+        setTimeout(() => void safe(publish)(), 0);
+      }
+    } else {
       if (!["greeting", "invitation"].includes(cardMode)) cardMode = await chooseCardMode();
       if (disposed || !cardMode) return;
       main.replaceChildren(node("section", { class: "editor-loading", role: "status" }, message("editor.loading")));

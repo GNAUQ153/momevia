@@ -1,0 +1,415 @@
+/* Gói thiệp: hộp thoại mua gói, trang kết quả thanh toán, nhãn "Gói" và chế độ người nhận trong Card Studio. */
+
+:root {
+  --plan-ink: #2f2140;
+  --plan-muted: #66597a;
+  --plan-accent: #6b3d8a;
+  --plan-accent-deep: #4e2a67;
+  --plan-pink: #c0508f;
+  --plan-soft: #f6effb;
+  --plan-line: #e6dcef;
+}
+
+/* 1. Hộp thoại mua gói */
+.card-plan-dialog {
+  width: min(100% - 2rem, 30rem);
+}
+
+.card-plan-dialog > form {
+  display: grid;
+  gap: 1rem;
+}
+
+.card-plan-dialog__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  align-items: start;
+}
+
+.card-plan-dialog__head h2 {
+  margin: 0 0 0.25rem;
+}
+
+.card-plan-dialog__head p {
+  margin: 0;
+  color: var(--plan-muted);
+  line-height: 1.5;
+}
+
+.card-plan-dialog__mark {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 14px;
+  background: linear-gradient(140deg, var(--plan-accent), var(--plan-pink));
+  color: #ffffff;
+}
+
+.card-plan-dialog__usage {
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--plan-line);
+  border-radius: 12px;
+  background: var(--plan-soft);
+}
+
+.card-plan-dialog__usage h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--plan-muted);
+}
+
+.card-plan-dialog :is(.card-plan-dialog__usage ul, .card-plan-dialog__benefits) {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-plan-dialog :is(.card-plan-dialog__usage li, .card-plan-dialog__benefits li) {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--plan-ink);
+}
+
+.card-plan-dialog :is(.card-plan-dialog__usage li, .card-plan-dialog__benefits li) > span {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--plan-accent);
+}
+
+.card-plan-dialog__benefits li > span {
+  background: #e5f4ec;
+  color: #167957;
+}
+
+.card-plan-dialog__stepper {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block-start: 0.25rem;
+  border-block-start: 1px solid var(--plan-line);
+}
+
+.card-plan-dialog__stepper-label {
+  font-weight: 650;
+}
+
+.card-plan-dialog__stepper-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--plan-line);
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.card-plan-dialog__step {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--plan-soft);
+  color: var(--plan-accent-deep);
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card-plan-dialog__step:hover:not(:disabled) {
+  background: #eadbf5;
+}
+
+.card-plan-dialog__step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.card-plan-dialog__count {
+  min-width: 6.5rem;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-plan-dialog__hint {
+  margin: -0.5rem 0 0;
+  color: var(--plan-muted);
+  font-size: 0.875rem;
+}
+
+.card-plan-dialog__lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem 1rem;
+  margin: 0;
+}
+
+.card-plan-dialog__lines dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-plan-dialog__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px dashed var(--plan-line);
+  font-weight: 650;
+}
+
+.card-plan-dialog__total-value {
+  color: var(--plan-accent-deep);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-plan-dialog__error {
+  margin: 0;
+  color: var(--color-error, #ba3053);
+}
+
+.card-plan-dialog__secure {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  margin: 0;
+  color: var(--plan-muted);
+  font-size: 0.8125rem;
+}
+
+.card-plan-dialog__pay {
+  min-width: 11rem;
+}
+
+/* 2. Trang kết quả thanh toán */
+.card-plan-result {
+  padding-block: clamp(2rem, 6vw, 4.5rem);
+}
+
+.card-plan-result__card {
+  display: grid;
+  justify-items: center;
+  gap: 0.875rem;
+  width: min(100%, 32rem);
+  margin-inline: auto;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid var(--plan-line);
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 18px 50px rgb(78 42 103 / 0.1);
+  text-align: center;
+}
+
+.card-plan-result__card h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.card-plan-result__card p {
+  margin: 0;
+  color: var(--plan-muted);
+  line-height: 1.55;
+}
+
+.card-plan-result__mark {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 999px;
+  background: var(--plan-soft);
+  color: var(--plan-accent);
+}
+
+.card-plan-result__card.is-paid .card-plan-result__mark {
+  background: #e5f4ec;
+  color: #167957;
+}
+
+.card-plan-result__card.is-cancelled .card-plan-result__mark {
+  background: #fce4ef;
+  color: #ba3053;
+}
+
+.card-plan-result__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0.25rem 0;
+}
+
+.card-plan-result__facts > div {
+  padding: 0.625rem;
+  border-radius: 12px;
+  background: var(--plan-soft);
+}
+
+.card-plan-result__facts dt {
+  color: var(--plan-muted);
+  font-size: 0.8125rem;
+}
+
+.card-plan-result__facts dd {
+  margin: 0.125rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-plan-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.card-plan-result__secondary {
+  align-self: center;
+  color: var(--plan-accent-deep);
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-plan-result__card[aria-busy='true'] .card-plan-result__spinner {
+    animation: card-plan-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes card-plan-pulse {
+  50% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+}
+
+/* 3. Card Studio: nhãn "Gói", ghi chú và chế độ người nhận */
+.cs-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px 1px 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--plan-accent), var(--plan-pink));
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.cs-sticker-tile.is-plan-locked {
+  position: relative;
+}
+
+.cs-sticker-tile.is-plan-locked .cs-plan-badge {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+}
+
+.cs-choice.is-plan-locked {
+  position: relative;
+}
+
+.cs-choice .cs-plan-badge {
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+
+.cs-plan-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--plan-soft);
+  color: var(--plan-accent-deep);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.cs-plan-note .icon {
+  flex: 0 0 auto;
+  margin-block-start: 1px;
+}
+
+.cs-recipient-mode {
+  display: grid;
+  gap: 8px;
+}
+
+.cs-recipient-tools {
+  flex-wrap: wrap;
+}
+
+.cs-recipient-sample {
+  text-decoration: none;
+}
+
+.cs-recipient-preview {
+  display: grid;
+  gap: 2px;
+  max-height: 11rem;
+  margin: 0;
+  padding: 8px 10px 8px 2rem;
+  overflow: auto;
+  border: 1px solid var(--cs-line, var(--plan-line));
+  border-radius: 10px;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.cs-recipient-preview:empty {
+  display: none;
+}
+
+.cs-recipient-preview__more {
+  list-style: none;
+  color: var(--plan-muted);
+}
+
+.cs-recipient-errors {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--color-error, #ba3053);
+  font-size: 12.5px;
+}
+
+.cs-recipient-errors:empty {
+  display: none;
+}
+
+/* 4. Studio: chip mức dùng gói trên thiệp đã gửi */
+.studio-row__plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1eef5;
+  color: var(--plan-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-row__plan.is-paid {
+  background: var(--plan-soft);
+  color: var(--plan-accent-deep);
+}

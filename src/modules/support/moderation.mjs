@@ -104,8 +104,16 @@ export function createModerationService({
       const state = await repository.state(id);
       return { ...publicState(state), giftStatus, history: await repository.history(id, state.revision) };
     },
-    async transition(actor, ticketId, data) {
-      const { id } = await target(actor, ticketId);
+    async state(id) { return await available() ? publicState(await repository.state(id)) : null; },
+    // Màn Thiệp đã gửi chặn hoặc khôi phục link trực tiếp, không gắn hồ sơ báo cáo.
+    async transitionGift(actor, giftId, data) {
+      requireAdminPermission(actor, 'moderation');
+      if (!lookupModerationGift || !await available()) throw unavailable();
+      if (typeof giftId !== 'string' || !/^[0-9a-f-]{36}$/i.test(giftId) || !await lookupModerationGift(giftId)) throw giftNotFound();
+      return this.transition(actor, null, data, giftId);
+    },
+    async transition(actor, ticketId, data, directGiftId) {
+      const { id } = directGiftId ? { id: directGiftId } : await target(actor, ticketId);
       if (!data || typeof data !== 'object' || Array.isArray(data)
         || Object.keys(data).some(key => !['action', 'expectedRevision', 'reason'].includes(key))
         || !['block', 'restore'].includes(data.action)

@@ -1,4 +1,5 @@
 import { currentLocale, t } from '../../../core/i18n.js';
+import { readRecipientFile } from '../../gifts/recipient-import.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
@@ -656,6 +657,7 @@ function attachControl(api, set, key, accept, label, current, extra = []) {
 function soundPanel(api, set) {
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.record.lead')),
+    api.planLocked('music') ? planNote(api, 'cardStudio.plan.musicNote') : null,
     set.add(choices({ label: t('cardStudio.packet.music'), options: api.resourceOptions('music', CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)])),
       read: design => design.items.record?.trackId,
       write: trackId => api.setItem('record', { kind: 'record', trackId }) })),
@@ -692,6 +694,7 @@ function musicPanel(api, set) {
   const tracks = api.resourceOptions('music', CARD_RECORD_TRACKS.map(id => [id, t(soundtrackById(id).titleKey)]));
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.music.lead')),
+    api.planLocked('music') ? planNote(api, 'cardStudio.plan.musicNote') : null,
     set.add(choices({ label: t('cardStudio.music.library'), options: tracks,
       read: design => design.music?.trackId, write: trackId => api.setMusicTrack(trackId) })),
     set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove), file, status), update(design) {
@@ -836,13 +839,18 @@ function stickerPicker(api, target, onPick, selected) {
       node.dataset.stickerRef = ref;
       if (selected) node.setAttribute('aria-pressed', String(selectedId === ref));
       node.title = name;
+      if (api.planLocked('sticker', id)) {
+        node.classList.add('is-plan-locked');
+        node.append(planBadge());
+      }
       node.addEventListener('click', () => onPick(ref));
       return node;
     }));
   }
   themeChoice.select.value = filters.includes(api.state.stickerTheme) ? api.state.stickerTheme : 'all';
   renderGrid(themeChoice.select.value);
-  const node = section(null, actions, html('div', 'cs-sticker-search', search, themeChoice.select), grid, empty);
+  const node = section(null, actions, api.cardPlan()?.settings.lockedStickers.length ? planNote(api, 'cardStudio.plan.stickersNote') : null,
+    html('div', 'cs-sticker-search', search, themeChoice.select), grid, empty);
   node.classList.add('cs-section--sticker-picker');
   return { node, update() {
     const previous = grid.querySelector('[aria-pressed="true"]');
@@ -1079,8 +1087,9 @@ function effectsPanel(api, set) {
   const write = key => value => api.update(design => { design.openEffect[key] = value; }, label, { merge: `effect.${key}` });
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.effects.lead')),
-    set.add(choices({ label: t('cardStudio.effects.kind'), columns: 3, options: api.resourceOptions('effect', option('effect', CARD_CHOICES.openEffect).map(([kind, name]) => [kind, name, effectIcon(kind)])),
-      read: design => design.openEffect.kind, write: write('kind') })),
+    api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
+    set.add(markPlanChoices(choices({ label: t('cardStudio.effects.kind'), columns: 3, options: api.resourceOptions('effect', option('effect', CARD_CHOICES.openEffect).map(([kind, name]) => [kind, name, effectIcon(kind)])),
+      read: design => design.openEffect.kind, write: write('kind') }), api, 'effect')),
     set.add(slider({ label: t('cardStudio.effects.intensity'), min: 1, max: 3, read: design => design.openEffect.intensity, write: write('intensity'),
       format: value => t(`cardStudio.effects.level.${value}`) })),
     set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('sound') })),
@@ -1110,6 +1119,86 @@ function giftPanel(api, set) {
       set.add({ node: clear, update(design) { clear.hidden = !gift(design)?.assetId; } }))];
 }
 
+// Gói thiệp: huy hiệu "Gói" trên lựa chọn bị khóa và ghi chú ngắn ở đầu mục. Người gửi vẫn thử được trong bản nháp.
+function planBadge() {
+  const badge = html('span', 'cs-plan-badge', icon('lock', 12), html('span', '', t('cardStudio.plan.badge')));
+  badge.title = t('cardStudio.plan.badgeHint');
+  return badge;
+}
+
+function markPlanChoices(control, api, kind) {
+  for (const choice of control.node.querySelectorAll('.cs-choice[data-value]')) {
+    if (!api.planLocked(kind, choice.dataset.value)) continue;
+    choice.classList.add('is-plan-locked');
+    choice.append(planBadge());
+  }
+  return control;
+}
+
+function planNote(api, key) {
+  const plan = api.cardPlan();
+  if (!plan) return null;
+  return html('p', 'cs-plan-note', icon('lock', 14), html('span', '', t(key, {
+    price: { format: 'currency', value: plan.settings.basePriceVnd }, count: plan.settings.baseRecipients,
+  })));
+}
+
+// Ba cách ghi tên người nhận. Danh sách đọc file XLSX/CSV ngay trên máy, chỉ gửi số dòng và tên lên máy chủ.
+function recipientModes(api, set) {
+  const mode = () => api.document().personalization?.mode ?? 'manual';
+  const file = html('input', '');
+  file.type = 'file';
+  file.hidden = true;
+  file.accept = '.xlsx,.csv';
+  const control = choices({ label: t('cardStudio.recipients.label'), columns: 3, read: mode,
+    options: ['manual', 'self', 'list'].map(value => [value, t('cardStudio.recipients.' + value)]),
+    write(value) {
+      if (value !== 'list') api.setRecipientMode(value);
+      else if (mode() !== 'list') file.click();
+    } });
+  if (api.cardPlan()) control.node.querySelector('.cs-choice[data-value="list"]')?.append(planBadge());
+  const hint = html('p', 'cs-panel__note cs-recipient-hint');
+  const errors = html('ul', 'cs-recipient-errors');
+  errors.setAttribute('role', 'alert');
+  const preview = html('ol', 'cs-recipient-preview');
+  const upload = button(t('cardStudio.recipients.upload'), () => file.click(), { icon: icon('upload', 16) });
+  const sample = html('a', 'cs-button cs-recipient-sample', t('cardStudio.recipients.sample'));
+  sample.href = '/assets/recipient-template.csv';
+  sample.download = 'momevia-nguoi-nhan.csv';
+  const tools = html('div', 'cs-button-row cs-recipient-tools', upload, sample);
+  file.addEventListener('change', async () => {
+    const chosen = file.files[0];
+    file.value = '';
+    if (!chosen) return;
+    errors.replaceChildren();
+    upload.disabled = true;
+    try {
+      const result = await readRecipientFile(chosen);
+      if (result.errors.length) {
+        errors.replaceChildren(...result.errors.slice(0, 5).map(item => html('li', '', t('cardStudio.recipients.rowError', { row: item.row, message: t(item.key) }))));
+        return;
+      }
+      api.setRecipientMode('list', result.names);
+    } catch (error) {
+      errors.replaceChildren(html('li', '', t(/^recipient\./.test(error.message) ? error.message : 'recipient.error.file')));
+    } finally { upload.disabled = false; }
+  });
+  return [file, set.add(control), set.add({ node: html('div', 'cs-recipient-mode', hint, tools, preview, errors), update() {
+    const current = mode();
+    const plan = api.cardPlan();
+    const names = current === 'list' ? api.document().personalization.names ?? [] : [];
+    tools.hidden = current !== 'list';
+    hint.textContent = current === 'list' ? t('cardStudio.recipients.listCount', { count: names.length })
+      : current === 'self' ? t(plan ? 'cardStudio.recipients.selfFree' : 'cardStudio.recipients.selfHint', { count: plan?.settings.freeSelfRecipients ?? 0 })
+        : t('cardStudio.recipients.manualHint');
+    if (current === 'list' && plan) hint.textContent += ' ' + t('cardStudio.recipients.listPlan', {
+      count: plan.settings.baseRecipients, price: { format: 'currency', value: plan.settings.basePriceVnd } });
+    preview.replaceChildren(...names.slice(0, 8).map(item => html('li', '', item.name)));
+    preview.hidden = !names.length;
+    if (names.length > 8) preview.append(html('li', 'cs-recipient-preview__more', t('cardStudio.recipients.more', { count: names.length - 8 })));
+  } })];
+}
+
 // Phản hồi theo loại thiệp: thiệp chúc nhận tên và lời nhắn; thiệp mời thêm xác nhận tham dự (RSVP).
 function replyPanel(api, set) {
   const update = (key, value) => api.update(design => { design.event = { ...design.event, [key]: value }; },
@@ -1117,9 +1206,8 @@ function replyPanel(api, set) {
   const reply = section(null, html('p', 'cs-panel__lead', t(api.design().mode === 'invitation' ? 'cardStudio.reply.leadInvitation' : 'cardStudio.reply.leadGreeting')),
     set.add(toggle({ label: t('cardStudio.tf.enableReply'), read: design => design.event?.reply,
       write: value => update('reply', value) })),
-    // Khách tự nhập tên khi mở thiệp: dùng được cho cả hai loại (RSVP của thiệp mời cũng cần tên này).
-    set.add(toggle({ label: t('cardStudio.tf.confirmRecipient'), read: () => api.document().personalization?.mode === 'self',
-      write: api.setSelfRecipient })));
+    // Cách ghi tên người nhận: điền trước, khách tự nhập khi mở thiệp (RSVP cũng dùng tên này) hoặc danh sách nhập từ file.
+    ...recipientModes(api, set));
   if (api.design().mode !== 'invitation') return [reply];
   return [reply, rsvpSummary(api, set)];
 }

@@ -611,6 +611,21 @@ export class CardStudio {
           if (document.personalization?.mode !== 'list') document.personalization = { version: 1, mode: enabled ? 'self' : 'manual' };
         }, t('cardStudio.history.event'));
       },
+      // Chế độ người nhận: điền tên trước, người nhận tự điền, hoặc danh sách đã nhập (thuộc Gói thiệp).
+      setRecipientMode(mode, names) {
+        update((design, document) => {
+          document.personalization = mode === 'list' ? { version: 1, mode, names } : { version: 1, mode };
+        }, t('cardStudio.history.event'));
+      },
+      // Gói thiệp: Admin chọn sticker/hiệu ứng bị khóa và khóa nhạc; người gửi vẫn thử được, chỉ trả phí khi gửi.
+      cardPlan: () => studio.#host.cardPlan?.active ? studio.#host.cardPlan : null,
+      planLocked(kind, id) {
+        const plan = studio.#host.cardPlan;
+        if (!plan?.active) return false;
+        if (kind === 'music') return plan.settings.lockMusic;
+        const list = kind === 'sticker' ? plan.settings.lockedStickers : plan.settings.lockedEffects;
+        return list.includes(id);
+      },
       updatePaper(key, value) {
         update(design => { studio.#page(design)[key] = value; }, t('cardStudio.history.card'), { merge: 'page.' + studio.#pageId + '.' + key });
       },

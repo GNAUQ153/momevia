@@ -26,7 +26,7 @@ export function receiptFor(gift, token, required = true) {
   if (!record && required) throw namingError('recipient.error.receipt', 403);
   return record || null;
 }
-export function confirmRecipient(gift, body) {
+export function confirmRecipient(gift, body, limit = 1000) {
   if (gift.recipientMode !== 'self' || !body || !/^[A-Za-z0-9_-]{43}$/.test(body.token || '') || !validRecipientName(body.name)) throw namingError('recipient.error.name');
   const name = body.name.trim().normalize('NFC');
   const previous = receiptFor(gift, body.token, false);
@@ -36,7 +36,8 @@ export function confirmRecipient(gift, body) {
   }
   // A shared link already issued stays usable when new link creation is off.
   if (process.env.RECIPIENT_CONFIRMATIONS_ENABLED === 'false') throw namingError('recipient.error.disabled', 503);
-  if ((gift.recipients?.length || 0) >= 1000) throw namingError('recipient.error.capacity', 409);
+  // Giới hạn miễn phí của gói thiệp nhỏ hơn 1.000; báo riêng để người nhận biết cần nhắc người gửi.
+  if ((gift.recipients?.length || 0) >= Math.min(limit, 1000)) throw namingError(limit < 1000 ? 'recipient.error.planFull' : 'recipient.error.capacity', 409);
   const record = { id: randomUUID(), token: body.token, name, source: 'self', createdAt: new Date().toISOString(), confirmedAt: new Date().toISOString() };
   (gift.recipients ||= []).push(record);
   return record;

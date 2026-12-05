@@ -61,6 +61,9 @@ export class GiftService {
       ...(Object.hasOwn(gift, 'passwordHash') ? { passwordProtected: true } : {}),
       ...renewalView(gift, this.config.giftRenewalDays),
       ...(gift.senderArchivedAt ? { senderArchivedAt: gift.senderArchivedAt } : {}),
+      // Thiệp gửi khi gói thiệp đang bật: Studio dùng mã bản thiết kế để mua thêm lượt người nhận.
+      ...(gift.cardPlan?.designId ? { cardPlan: { designId: gift.cardPlan.designId, freeLimit: gift.cardPlan.freeLimit,
+        confirmed: gift.recipientMode === 'self' ? gift.recipients?.length ?? 0 : null } } : {}),
       photoUrl: gift.imageFile ? `/api/gifts/gifts/${gift.slug}/photo` : null };
   }
   async ownGift(user, slug) {
@@ -82,12 +85,26 @@ export class GiftService {
   }
   async confirmName(slug, invite, body, grant) {
     const gift = await this.validatePublicSlug(slug, invite);
-    return this.mutateGift(gift, current => {
-      requireGiftPermission(current, invite);
-      requireGiftGrant(current, grant, this.config.jwtSecret);
-      const receipt = confirmRecipient(current, body);
-      return { id: receipt.id, name: receipt.name };
-    });
+    requireGiftPermission(gift, invite);
+    requireGiftGrant(gift, grant, this.config.jwtSecret);
+    // Gói thiệp: giữ một lượt trước khi ghi; trả lại nếu ghi thất bại hoặc đây là lần gửi lại cùng mã.
+    const seat = await this.cardPlans?.seatFor(gift, body?.token) ?? null;
+    let fresh = false;
+    try {
+      const result = await this.mutateGift(gift, current => {
+        requireGiftPermission(current, invite);
+        requireGiftGrant(current, grant, this.config.jwtSecret);
+        const before = current.recipients?.length ?? 0;
+        const receipt = confirmRecipient(current, body, seat?.limit);
+        fresh = (current.recipients?.length ?? 0) > before;
+        return { id: receipt.id, name: receipt.name };
+      });
+      if (!fresh) await seat?.release?.();
+      return result;
+    } catch (error) {
+      await seat?.release?.().catch(() => {});
+      throw error;
+    }
   }
   async recipientResults(user, slug) {
     const gift = await this.ownGift(user, slug);
@@ -228,7 +245,7 @@ export class GiftService {
   async studioPage(user, query) {
     if (this.giftsRepo.studioPage && this.canvas?.profile.mode !== 'json') {
       const result = await this.giftsRepo.studioPage(user.sub, query);
-      return { ...result, items: result.items.map(gift => this.ownerView(gift)) };
+      return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift))) };
     }
     const gifts = await this.senderGifts(user);
     gifts.sort((a, b) => Number(Boolean(a.senderArchivedAt)) - Number(Boolean(b.senderArchivedAt)) ||
@@ -239,7 +256,19 @@ export class GiftService {
       replies: gifts.reduce((sum, gift) => sum + (Number(gift.replyCount) || 0), 0),
       templates: new Set(gifts.map(gift => gift.templateId).filter(Boolean)).size,
     };
-    return { ...result, items: result.items.map(gift => this.ownerView(gift)), stats };
+    return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift))), stats };
+  }
+  // Gói thiệp của từng bản thiết kế: số lượt đã dùng / sức chứa để Studio hiện và mời mua thêm.
+  async withPlans(items) {
+    const ids = [...new Set(items.map(item => item.cardPlan?.designId).filter(Boolean))];
+    if (!ids.length || !this.cardPlans) return items;
+    const plans = new Map((await this.cardPlans.store.plansForDesigns(ids).catch(() => [])).map(plan => [plan.designId, plan]));
+    const active = (await this.cardPlans.state().catch(() => null))?.active ?? false;
+    return items.map(item => {
+      if (!item.cardPlan) return item;
+      const plan = plans.get(item.cardPlan.designId);
+      return { ...item, cardPlan: { ...item.cardPlan, active, paid: Boolean(plan?.capacity), capacity: plan?.capacity ?? 0, used: plan?.used ?? 0 } };
+    });
   }
   async photo(slug, invite, token, grant) {
     const gift = await this.validatePublicSlug(slug, invite);

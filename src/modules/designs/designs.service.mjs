@@ -183,13 +183,14 @@ export class DesignsService {
     const provenance=copy(current.provenance);
     delete provenance.slotMap;
     delete provenance.selectedCardTemplate;
+    delete provenance.publishedEdit;
     const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${repairDraftTitle(current.title).slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
     await this.assetsFor(user.sub, document);
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);
     return { ...result, design: designView(result.design) };
   }
-  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), delivery = false } = {}) {
-    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config, delivery });
+  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), delivery = false, existingPublication = false } = {}) {
+    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config, delivery, existingPublication });
   }
   assetPath(asset) {
     if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm|mp3|m4a)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');
@@ -232,6 +233,8 @@ export class DesignsService {
   async buildPublication(user, input, context, protection, delivery, setPlanTerms) {
     const request = { access: input.access };
     const d = context.design;
+    if (d.provenance?.publishedEdit)
+      throw canvasError(422, 'PUBLISHED_EDIT_DRAFT', 'Hãy cập nhật thiệp đã gửi hoặc tạo bản sao để xuất bản thiệp mới.');
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
     if (actualHash !== input.expectedDocumentHash) throw canvasError(409, 'DOCUMENT_HASH_CONFLICT', 'Nội dung không khớp revision yêu cầu.');
@@ -239,7 +242,7 @@ export class DesignsService {
     if (!p.canPublish) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
     const planDesign = delivery ? { ...d, document: { ...d.document, personalization: delivery.mode === 'roster'
       ? { version: 1, mode: 'list', names: delivery.rows } : { version: 1, mode: 'manual' } } } : d;
-    const planTerms = await this.cardPlans?.publishTerms(planDesign) ?? null;
+    const planTerms = await this.cardPlans?.publishTerms(planDesign, context.cardPlanTransaction) ?? null;
     setPlanTerms(planTerms);
     const document = publicDocument(d.document);
     if (delivery) document.personalization = { version: 1, mode: delivery.mode === 'roster' ? 'list' : 'manual' };

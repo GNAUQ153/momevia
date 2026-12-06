@@ -1,4 +1,5 @@
 import { localizedError } from '../../shared/http.mjs';
+import { PayOsBudget } from './payos-budget.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { createMomoProvider, createPayOsProvider, PaymentLinkOutcomeUnknown } from './providers.mjs';
 import { canonicalText } from '../../../web/js/shared/locale.js';
@@ -31,6 +32,7 @@ export class PaymentService {
     this.refundReview = new RefundReviewService({ repository: repository.refunds, env });
     // One lookup per buyer/order/30 seconds; limits provider API abuse in a single-process deployment.
     this.reconcileLimiter = reconcileLimiter || new RateLimiter({ limit: 1, windowMs: 30_000, maxKeys: 5000 });
+    this.payOsBudget = new PayOsBudget(repository.client, env);
     this.ownsReconcileLimiter = !reconcileLimiter;
     this.pendingLinks = new Map();
   }
@@ -129,10 +131,11 @@ export class PaymentService {
       cancelUrl: new URL(`/payment-result/${encodeURIComponent(intent.orderId)}`, base).href,
       ipnUrl: new URL(`/api/checkout/payments/webhooks/${method}`, base).href,
     };
-    return provider.create({
+    const issue = () => provider.create({
       code: intent.code, amount: intent.amount,
       description: `MOMEVIA ${intent.code}`, ...urls
     });
+    return method === 'payos' ? this.payOsBudget.run(issue) : issue();
   }
   async webhook(providerName, body) {
     // In-flight payment callbacks still need processing when new checkout creation is disabled.
@@ -248,10 +251,11 @@ export class PaymentService {
     };
     let result;
     try {
-      result = await adapter.queryStatus({
+      const inquire = () => adapter.queryStatus({
         code: intent.code, amount: intent.amount,
         providerPaymentId: intent.providerPaymentId
       });
+      result = intent.provider === 'payos' ? await this.payOsBudget.run(inquire) : await inquire();
     } catch (error) {
       await audit('provider_error');
       throw error;

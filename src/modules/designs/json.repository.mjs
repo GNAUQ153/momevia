@@ -146,13 +146,39 @@ export class JsonDesignRepository {
   async publish(ownerId, request, requestHash, build) {
     return this.change(async state => {
       const key = `${ownerId}:${request.idempotencyKey}`;
-      if (state.publications[key]) return this.replay(state.publications[key], requestHash);
+      if (state.publications[key]) {
+        const publication = state.publications[key];
+        const replay = this.replay(publication, requestHash);
+        return { ...replay, publishedRevision: publication.initialRevision ?? replay.publishedRevision };
+      }
       const design = this.owner(state, ownerId, request.designId);
       if (design.revision !== request.expectedRevision || design.documentHash !== request.expectedDocumentHash) throw canvasError(409, 'REVISION_CONFLICT', 'Thiết kế đã thay đổi. Xem lại trước khi xuất bản.');
       const { gift, version, assetIds } = await build({ design: clone(design), getAsset: async id => clone(state.assets[id] || null) });
       const result = { gift, publishedRevision: design.revision, replayed: false };
       state.versions[version.id] = clone(version);
       state.publications[key] = { ownerId, requestHash, assetIds, result: clone(result) };
+      return result;
+    });
+  }
+  async updatePublishedGift(ownerId, giftId, request, update) {
+    return this.change(async state => {
+      const publication = Object.values(state.publications).find(item => item.ownerId === ownerId && item.result.gift.id === giftId);
+      if (!publication) throw localizedError(404, 'errors.gift.notFound');
+      const gift = publication.result.gift;
+      const previousVersion = state.versions[gift.designVersionId];
+      const { version, ...result } = await update(gift, async () => {
+        const design = this.owner(state, ownerId, request.designId);
+        if (design.revision !== request.expectedRevision || design.documentHash !== request.expectedDocumentHash)
+          throw localizedError(409, 'gift.contentEdit.conflict');
+        return { design, getAsset: async id => clone(state.assets[id] ?? null) };
+      });
+      if (version) {
+        publication.initialRevision ??= publication.result.publishedRevision;
+        publication.initialDesignId ??= previousVersion.designId;
+        publication.result.publishedRevision = version.revision;
+        publication.assetIds = gift.assetIds;
+        state.versions[version.id] = version;
+      }
       return result;
     });
   }

@@ -150,7 +150,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.goto(base + '/template/polaroid');
     await page.waitForURL('**/explore');
     const sets = page.locator('.design-sets-results .design-set');
-    await sets.first().waitFor();
+    const waitForCatalog = () => sets.locator('.design-set__use[data-design-set-name]').first().waitFor({ state: 'attached' });
+    await waitForCatalog();
     assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
     const setIds = cards => cards.locator('.design-set__use').evaluateAll(links => links.map(link => new URL(link.href).searchParams.get('selectedSet')));
     const templateIds = await setIds(sets);
@@ -244,6 +245,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await page.locator(`[data-studio-draft-link][href="${draftPath}"]`).click();
       await waitForTemplate(id);
       await page.goto(base + '/explore');
+      await waitForCatalog();
     }
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
@@ -340,6 +342,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         // Hai nút xác nhận: bấm là gửi ngay lựa chọn.
         const rsvp = opened.locator('.cs-details .rsvp-panel');
         await rsvp.waitFor();
+        const guestName = rsvp.locator('[name="guestName"]');
+        assert(await guestName.evaluate(input => input.required && !input.checkValidity()));
+        await guestName.fill('Minh Anh');
         await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).click();
         await rsvp.getByText('Đã gửi phản hồi của bạn.').waitFor();
         assert.equal(await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -1249,6 +1254,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await responsePreview.locator('.cs-env').first().click();
     await responsePreview.locator('.cs-player__reply:not([hidden])').click();
     const response = responsePreview.locator('.cs-reply-dialog');
+    await response.locator('input[required]').fill('Minh Anh');
     await response.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Lời đáp xem trước');
     await response.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
     await response.getByText('Đã mô phỏng lời đáp.', { exact: false }).waitFor();

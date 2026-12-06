@@ -108,6 +108,19 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
     }
     sendJson(res, 200, { unlocked: true }, { 'set-cookie': giftSessionCookie(params.slug, req, config.baseUrl, grant) });
   });
+  router.on('POST', '/gifts/:slug/roster/open', async ({req,res,params,url}) => {
+    if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
+    const body = await parseJson(req, 2048);
+    const key = `${params.slug}:${clientIp(req)}`;
+    if (!unlockLimit.hasCapacity(key)) throw localizedError(429, 'gift.password.tooMany');
+    try {
+      const token = await service.openRoster(params.slug, url.searchParams.get('invite'), body);
+      sendJson(res, 200, { token }, { 'cache-control': 'private, no-store' });
+    } catch (error) {
+      if (error.messageKey === 'delivery.wrongCredentials') unlockLimit.consume(key);
+      throw error;
+    }
+  });
   router.on('GET', '/gifts/:slug', async ({req,res,params,url}) => {
     const gift = await service.publicGift(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req));
     sendJson(res, 200, { gift: withShareUrl(gift) });
@@ -126,7 +139,7 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 1024);
     const rsvp = await service.respondRsvp(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), body, readGiftGrant(req));
-    recordGiftResponse(service, req, params.slug, 'rsvp_sent', { token: url.searchParams.get('r'), at: rsvp.updatedAt });
+    recordGiftResponse(service, req, params.slug, 'rsvp_sent', { token: url.searchParams.get('r') || body?.token, at: rsvp.updatedAt });
     sendJson(res, 200, { rsvp });
   });
   router.on('POST', '/gifts/:slug/replies', async ({req,res,params,url}) => {

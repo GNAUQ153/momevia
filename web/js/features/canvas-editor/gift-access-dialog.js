@@ -2,8 +2,9 @@
 // Dữ liệu chọn chỉ là đầu vào của API; máy chủ vẫn phải kiểm tra quyền.
 import { giftLinkDescriptionKeys } from "../../shared/gift-permissions.js";
 import { validGiftPassword } from "../../shared/gift-password.js";
-import { t } from "../../core/i18n.js";
-import { node, select, trapDialog } from "./dom.js";
+import { setText, t } from "../../core/i18n.js";
+import { field, node, requiredMark, select, trapDialog } from "./dom.js";
+import { createGiftRosterEditor } from './gift-roster-editor.js';
 
 const options = {
   open: new Set(["link", "invite"]),
@@ -32,7 +33,7 @@ export function giftAccessDescriptions(access, passwordProtected = false) {
   return descriptions;
 }
 
-export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument }) {
+export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, deliveryDraft }) {
   // Khi route đã đóng, không mở modal hoặc giữ Promise chưa giải quyết.
   if (signal?.aborted) return Promise.resolve(null);
   const lifetime = new AbortController();
@@ -42,32 +43,45 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   const descriptions = node("div");
   const linkDetails = node("details", { class: "gift-access-details", hidden: true },
     node("summary", {}, message("editor.access.compareLinks")), descriptions);
-  const invitation = Boolean(designDocument?.invitation);
-  const attendance = invitation && ['self', 'list'].includes(designDocument?.personalization?.mode);
-  const protect = node('input', { type: 'checkbox', 'aria-controls': 'gift-password-field' });
-  const password = node('input', {
-    id: 'gift-password-field', type: 'password', autocomplete: 'new-password', required: '', spellcheck: 'false',
-    'aria-label': message('gift.password.setupLabel'), placeholder: message('gift.password.placeholder'), disabled: true, hidden: true,
+  const attendance = Boolean(designDocument?.invitation);
+  const roster = createGiftRosterEditor(deliveryDraft, lifetime.signal);
+  const modes = ['single', 'roster'].map(mode => {
+    const radio = node('input', { type: 'radio', name: 'delivery-mode', value: mode });
+    radio.checked = deliveryDraft.mode === mode;
+    return node('label', {}, radio, node('span', {}, message(`delivery.${mode}`)));
   });
+  const protect = node('input', { type: 'checkbox', 'aria-controls': 'gift-password-field' });
+  const protectionLabel = node('span');
+  const password = node('input', {
+    type: 'password', autocomplete: 'new-password', required: '', spellcheck: 'false',
+    placeholder: message('gift.password.placeholder'), disabled: true,
+  });
+  const passwordField = field(message('gift.password.label'), password);
+  passwordField.id = 'gift-password-field';
+  passwordField.hidden = true;
+  passwordField.firstElementChild.append(requiredMark());
   const form = node("form", {},
     node("h2", {}, message("editor.access.title")),
+    node('fieldset', { class: 'gift-delivery-mode' }, node('legend', { class: 'visually-hidden' }, message('delivery.title')),
+      node('div', {}, ...modes)),
+    roster.root,
     node("div", { class: "gift-access-permissions" },
       select(message("editor.access.open"), "open", "", [choose, link, invite]),
       select(message(attendance ? "recipient.publish.sendBoth" : "editor.access.send"), "send", "", [choose, link, invite,
         ["disabled", message(attendance ? "recipient.publish.disableBoth" : "editor.access.disabled")]]),
       select(message("editor.access.read"), "read", "", [choose, link, invite, ["sender", message("editor.access.sender")]])),
-    invitation && !attendance ? node("p", { class: "gift-access-note" }, message('recipient.publish.noRsvp')) : null,
     node("div", { class: "gift-access-password" },
-      node("label", { class: "gift-access-toggle" }, protect, message('gift.password.optional')), password),
+      node("label", { class: "gift-access-toggle" }, protect, protectionLabel), passwordField),
     linkDetails,
     node("div", { class: "gift-access-actions" },
-      node("button", { type: "button" }, message("editor.actions.back")),
+      node("button", { type: "button", 'data-access-back': '' }, message("editor.actions.back")),
       node("button", { type: "submit", class: "editor-primary" }, message("editor.access.publish"))),
   );
   const controls = [...form.querySelectorAll("select")];
   for (const control of controls) {
     const caption = control.closest('label').querySelector('span');
     caption.id = `gift-access-label-${control.dataset.editorField}`;
+    caption.append(requiredMark());
     control.setAttribute('aria-labelledby', caption.id);
     control.required = true;
   }
@@ -75,7 +89,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     password.value && !validGiftPassword(password.value) ? t('gift.password.length') : ''
   );
   protect.addEventListener('change', () => {
-    password.hidden = password.disabled = !protect.checked;
+    passwordField.hidden = password.disabled = !protect.checked;
     if (!protect.checked) password.value = '';
     validatePassword();
   }, { signal: lifetime.signal });
@@ -92,6 +106,16 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     class: "editor-preview-dialog gift-access-dialog",
     "aria-label": message("editor.access.title"),
   }, form);
+  const updateDelivery = () => {
+    roster.root.hidden = deliveryDraft.mode !== 'roster';
+    dialog.classList.toggle('gift-access-dialog--roster', !roster.root.hidden);
+    setText(protectionLabel, message(roster.root.hidden ? 'gift.password.optional' : 'delivery.commonPassword'));
+  };
+  for (const label of modes) {
+    const radio = label.querySelector('input');
+    radio.addEventListener('change', () => { deliveryDraft.mode = radio.value; updateDelivery(); }, { signal: lifetime.signal });
+  }
+  updateDelivery();
 
   return new Promise(resolve => {
     let result = null;
@@ -107,14 +131,17 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     const close = () => {
       if (!closed) closeDialog();
     };
-    form.querySelector('button[type="button"]').addEventListener("click", close, { signal: lifetime.signal });
+    form.querySelector('[data-access-back]').addEventListener("click", close, { signal: lifetime.signal });
     form.addEventListener("submit", event => {
       event.preventDefault();
       validatePassword();
       if (!password.reportValidity()) return;
       const access = selection();
       if (!isValidGiftAccess(access)) return;
-      result = { access, ...(protect.checked ? { password: password.value } : {}) };
+      const rows = deliveryDraft.mode === 'roster' ? roster.read() : null;
+      if (deliveryDraft.mode === 'roster' && !rows) return;
+      result = { access, delivery: { mode: deliveryDraft.mode, ...(rows ? { rows } : {}) },
+        ...(protect.checked ? { password: password.value } : {}) };
       password.value = '';
       close();
     }, { signal: lifetime.signal });

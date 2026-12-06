@@ -1,15 +1,15 @@
 import { message, setText, text } from '../../core/i18n.js';
+import { buttonMarkup, fieldMarkup, inputMarkup } from '../../ui/controls.js';
 
 export function openGiftPasswordGate(main, { unlock, signal }) {
   signal.throwIfAborted();
   main.innerHTML = `<section class="recipient-name-page"><div class="recipient-name-card">
     <form data-gift-password>
       <h1 tabindex="-1">${text('gift.password.required')}</h1>
-      <label class="field"><span>${text('gift.password.label')}</span>
-        <input type="password" name="giftPassword" required autocomplete="off" aria-describedby="gift-password-error">
-      </label>
+      ${fieldMarkup(text('gift.password.label'), inputMarkup({ type: 'password', name: 'giftPassword', required: true,
+        autocomplete: 'off', 'aria-describedby': 'gift-password-error' }))}
       <p id="gift-password-error" class="recipient-field-error" role="alert"></p>
-      <button class="btn btn--dark btn--wide" type="submit">${text('gift.password.open')}</button>
+      ${buttonMarkup({ class: 'btn btn--dark btn--wide', type: 'submit' }, text('gift.password.open'))}
     </form>
   </div></section>`;
   main.querySelector('h1').focus({ preventScroll: true });

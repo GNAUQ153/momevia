@@ -1,6 +1,7 @@
 import { attr, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { seasonDateEvent, upcomingOccasions } from './season-theme.js';
+import { occasionPhotoUrl } from '../../shared/card-studio/occasion-photos.js';
 
 // Giao diện "Horizon" của trang chủ: bầu trời theo mùa, dải chữ chạy và lịch dịp.
 // Chỉ dùng HTML/CSS và CSSOM; không tải thư viện chuyển động bên ngoài.
@@ -34,19 +35,6 @@ export function renderHorizonTicker(season) {
   </section>`;
 }
 
-const stickers = '/assets/card-studio/reference-stickers/';
-const occasionArt = {
-  christmas: ['/assets/card-studio/christmas-stickers/christmas-santa-with-tree.png'],
-  newYear: [stickers + 'sheet-87-lunar-firework.webp'],
-  tet: [stickers + 'sheet-88-yellow-blossom-branch.webp', stickers + 'sheet-88-red-lucky-envelopes.webp'],
-  valentine: [stickers + 'sheet-73-paper-heart-wax-seal.webp'],
-  womensDay: [stickers + 'sheet-77-pink-tulips-lilac-ribbon.webp'],
-  midAutumn: [stickers + '07-red-lantern.webp'],
-  vietnameseWomensDay: [stickers + 'sheet-77-cream-kraft-roses.webp'],
-  teachersDay: ['/assets/event-cards/natural-v4/element-3d-notebook-thumbnail-cf4a96dc5de4.webp',
-    stickers + 'sheet-77-small-kraft-sunflowers.webp'],
-};
-
 function occasionFrame(occasion) {
   const label = `${occasion.date.slice(8)}.${occasion.date.slice(5, 7)}`;
   const countdown = occasion.days
@@ -56,11 +44,12 @@ function occasionFrame(occasion) {
     <div class="hz-frame__face">
       <div class="hz-frame__surface">
         <p class="hz-frame__date"><time datetime="${occasion.date}">${label}</time><span>${countdown}</span></p>
+        <div class="hz-frame__art" aria-hidden="true">
+          <img src="${occasionPhotoUrl(occasion.id)}" alt="" width="640" height="320" loading="lazy" decoding="async" draggable="false">
+        </div>
         <h3>${text(`home.horizon.year.${occasion.id}.name`)}</h3>
         <p class="hz-frame__line">${text(`home.horizon.year.${occasion.id}.line`)}</p>
-        <div class="hz-frame__art" aria-hidden="true">${occasionArt[occasion.id].map(src =>
-          `<img src="${src}" alt="" loading="lazy" decoding="async" draggable="false">`).join('')}</div>
-        <a class="hz-frame__cta" href="/design/new?type=${occasion.type ?? 'greeting'}" data-link>${text('home.horizon.year.cta')} ${icon('arrow', 16)}</a>
+        <a class="hz-frame__cta" href="/design/new?selectedSet=${occasion.template}&amp;type=${occasion.type ?? 'greeting'}" data-link>${text('home.horizon.year.cta')} ${icon('arrow', 16)}</a>
       </div>
     </div>
   </li>`;
@@ -79,11 +68,6 @@ export function renderHorizonYear() {
           <span class="hz-kicker">${text('home.horizon.year.kicker')}</span>
           <h2 id="hz-year-title">${text('home.horizon.year.title')} <em>${text('home.horizon.year.emphasis')}</em></h2>
           <p>${text('home.horizon.year.intro')}</p>
-        </div>
-        <div class="hz-year__controls">
-          <button type="button" class="hz-year__button" data-hz-step="-1" ${attr('aria-label', 'home.horizon.year.previous')}>${icon('chevron', 20)}</button>
-          <button type="button" class="hz-year__button" data-hz-step="1" ${attr('aria-label', 'home.horizon.year.next')}>${icon('chevron', 20)}</button>
-          <button type="button" class="hz-year__button hz-year__autoplay" data-hz-year-toggle hidden aria-pressed="false" ${attr('aria-label', 'home.horizon.year.pause')}>${icon('pause', 18)}</button>
         </div>
       </div>
       <div class="hz-year__viewport" data-hz-viewport tabindex="0" role="region" ${attr('aria-label', 'home.horizon.year.region')}>
@@ -107,11 +91,13 @@ export function mountHorizon(root, { signal } = {}) {
   const options = { signal: lifetime.signal };
   const reduced = view.matchMedia('(prefers-reduced-motion: reduce)');
   const canPreview = view.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-  const rotationToggle = section.querySelector('[data-hz-year-toggle]');
+  const scaleRange = .24;
+  const spacingRange = .14;
   let cards;
   let faces;
   let count;
   let stride;
+  let depthSpan;
   let frame = 0;
   let rotationFrame = 0;
   let timer;
@@ -119,18 +105,20 @@ export function mountHorizon(root, { signal } = {}) {
   let visible = false;
   let hovered = false;
   let touching = false;
-  let paused = false;
   let previewCard;
   let drag;
 
   function paint() {
     frame = 0;
-    const position = viewport.scrollLeft / stride;
+    const scrollLeft = viewport.scrollLeft;
     faces.forEach((face, index) => {
-      const step = Math.min(4, Math.max(0, index - position));
-      const inset = Math.max(0, step - 1) * 9;
+      const distance = Math.max(0, index * stride - scrollLeft);
+      const depth = Math.min(1, distance / depthSpan);
+      // Thu nhẹ khoảng cách về phía xa để các thẻ nhỏ hơn vẫn nối thành một dải.
+      const inset = spacingRange * depth * (distance - depth * depthSpan / 2);
+      const drop = `calc(var(--year-depth-drop) * ${1 - depth})`;
       face.style.transform = reduced.matches ? '' :
-        `translate(${-inset}px, calc(var(--year-step-rise) * ${4 - step})) skewY(6deg) scale(${1 - step * .03})`;
+        `translate(${-inset}px, ${drop}) skewY(4deg) scale(${1 - depth * scaleRange})`;
     });
   }
   const schedule = () => { if (!frame) frame = view.requestAnimationFrame(paint); };
@@ -141,8 +129,8 @@ export function mountHorizon(root, { signal } = {}) {
     const index = stride ? Math.round(viewport.scrollLeft / stride) : count;
     const [first, second] = cards;
     stride = Math.max(1, second.getBoundingClientRect().left - first.getBoundingClientRect().left);
+    depthSpan = Math.max(1, viewport.clientWidth / (1 - spacingRange / 2));
     viewport.scrollTo({ left: index * stride, behavior: 'instant' });
-    rotationToggle.hidden = reduced.matches;
     if (reduced.matches) viewport.removeAttribute('data-free-scroll');
     schedule();
     restartRotation();
@@ -206,9 +194,8 @@ export function mountHorizon(root, { signal } = {}) {
 
   function restartRotation() {
     view.clearTimeout(timer);
-    if (!visible || paused || previewCard || touching || drag || reduced.matches ||
-        section.ownerDocument.hidden || viewport.matches(':focus-within') ||
-        section.querySelector('[data-hz-step]:focus-visible')) {
+    if (!visible || previewCard || touching || drag || reduced.matches ||
+        section.ownerDocument.hidden || viewport.matches(':focus-within')) {
       stopRotation();
       return;
     }
@@ -249,18 +236,6 @@ export function mountHorizon(root, { signal } = {}) {
     toggle.setAttribute('aria-pressed', String(paused));
     toggle.innerHTML = icon(paused ? 'play' : 'pause', 16);
     ticker.toggleAttribute('data-paused', paused);
-  }, options);
-  section.addEventListener('click', event => {
-    const button = event.target.closest('[data-hz-step]');
-    if (!button) return;
-    move(Number(button.dataset.hzStep), event.detail === 0);
-    restartRotation();
-  }, options);
-  rotationToggle.addEventListener('click', () => {
-    paused = !paused;
-    rotationToggle.setAttribute('aria-pressed', String(paused));
-    rotationToggle.innerHTML = icon(paused ? 'play' : 'pause', 18);
-    restartRotation();
   }, options);
   viewport.addEventListener('keydown', event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

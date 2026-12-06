@@ -14,30 +14,34 @@ export async function runFestivalBrowser(base) {
     const season = page.locator('[data-season-campaign]');
     await season.waitFor({ state: 'visible' });
     assert.equal(await page.locator('.festival-lights').isVisible(), false);
-    // Lịch bắt đầu từ Giáng sinh và giữ các điều khiển khi tự chuyển.
+    // Lịch bắt đầu từ Giáng sinh và tự chuyển ngang.
     const originals = page.locator('.hz-frame:not([aria-hidden])');
     assert.equal(await originals.count(), 8);
     assert.equal(await page.locator('.hz-year__progress').count(), 0);
     assert.equal(await originals.first().getAttribute('data-occasion'), 'christmas');
     assert.match(await originals.first().innerText(), /Còn 20 ngày/);
     const carousel = page.locator('[data-hz-viewport]');
-    const rotation = page.locator('[data-hz-year-toggle]');
-    // Tạm dừng tự chạy trước khi lịch hiện ra: tự chạy bắt đầu sau 1 giây và ghi đè vị trí cuộn mỗi khung hình,
-    // máy CI chậm sẽ đo trúng lúc đang trôi. Bấm bằng script để không cuộn trang trước khi dừng.
-    await rotation.evaluate(button => button.click());
-    assert.equal(await rotation.getAttribute('aria-pressed'), 'true');
-    assert.equal(await carousel.getAttribute('data-free-scroll'), null, 'lịch chưa tự chạy trước khi đo');
-    await carousel.scrollIntoViewIfNeeded();
+    const calendar = page.locator('[data-hz-year]');
+    assert.equal(await calendar.getByRole('button').count(), 0);
+    const photos = await originals.locator('.hz-frame__art img').evaluateAll(images => images.map(img => img.getAttribute('src')));
+    assert.equal(new Set(photos).size, 8);
+    assert.ok(photos.every(src => /^\/assets\/occasion-photos\/[a-z-]+\.webp$/.test(src)));
+    await carousel.focus();
     await page.mouse.move(0, 0);
+    assert.equal(await carousel.getAttribute('data-free-scroll'), null, 'đo bố cục khi đã lấy nét vùng cuộn');
     const geometry = await carousel.evaluate(async viewport => {
       const track = viewport.querySelector('[data-hz-track]');
-      const [first, second] = track.querySelectorAll('.hz-frame:not([aria-hidden])');
+      const [first, second, , fourth] = track.querySelectorAll('.hz-frame:not([aria-hidden])');
       const nextFrame = () => new Promise(resolve => {
         globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
       });
       const [firstFace, secondFace] = [first.firstElementChild, second.firstElementChild];
       const before = secondFace.getBoundingClientRect();
+      const beforeTop = before.top - track.getBoundingClientRect().top;
       const left = firstFace.getBoundingClientRect();
+      const right = fourth.firstElementChild.getBoundingClientRect();
+      const heading = viewport.parentElement.querySelector('.hz-year__heading');
+      const headingGap = left.top - heading.getBoundingClientRect().bottom;
       const matrix = new globalThis.DOMMatrixReadOnly(globalThis.getComputedStyle(secondFace).transform);
       viewport.style.scrollSnapType = 'none';
       const initial = viewport.scrollLeft;
@@ -47,17 +51,26 @@ export async function runFestivalBrowser(base) {
       // Sự kiện cuộn có thể tới trễ một khung hình: chờ tới khi thẻ được vẽ lại theo vị trí mới.
       for (let frame = 0; frame < 30 && secondFace.style.transform === resting; frame++) await nextFrame();
       const moving = secondFace.getBoundingClientRect();
+      const movingTop = moving.top - track.getBoundingClientRect().top;
       viewport.scrollLeft = initial;
       viewport.style.scrollSnapType = '';
       await nextFrame();
       return {
-        rise: left.top - before.top,
-        smallerOnRight: left.width > before.width,
-        layered: left.right > before.left && matrix.b > 0 && matrix.c === 0,
-        growsToLeft: moving.width > before.width && moving.top > before.top,
+        rise: left.top - right.top,
+        headingGap,
+        cardWidth: firstFace.offsetWidth,
+        cardHeight: firstFace.offsetHeight,
+        smallerOnRight: right.width <= left.width * .9 && before.width > right.width,
+        tilt: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
+        layered: left.right > before.left,
+        growsToLeft: moving.left < before.left && moving.width > before.width && movingTop > beforeTop,
       };
     });
-    assert.ok(geometry.rise >= 29);
+    assert.ok(geometry.rise >= 15, JSON.stringify(geometry));
+    assert.ok(geometry.headingGap >= 0 && geometry.headingGap <= 76, JSON.stringify(geometry));
+    assert.ok(geometry.cardWidth >= 315 && geometry.cardWidth <= 325, JSON.stringify(geometry));
+    assert.ok(Math.abs(geometry.cardHeight - geometry.cardWidth * 4 / 3) <= 2, JSON.stringify(geometry));
+    assert.ok(Math.abs(geometry.tilt - 4) <= .05, JSON.stringify(geometry));
     assert.ok(geometry.smallerOnRight && geometry.layered && geometry.growsToLeft, JSON.stringify(geometry));
     const waitForIndex = index => page.waitForFunction(index => {
       const viewport = globalThis.document.querySelector('[data-hz-viewport]');
@@ -65,9 +78,8 @@ export async function runFestivalBrowser(base) {
       const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
       return Math.abs(viewport.scrollLeft / stride - index) < .02;
     }, index);
-    // Đo xong: cho lịch tự chạy lại.
-    await rotation.evaluate(button => button.click());
-    assert.equal(await rotation.getAttribute('aria-pressed'), 'false');
+    await carousel.evaluate(viewport => viewport.blur());
+    await originals.first().locator('img').evaluate(img => img.decode());
     const initial = await carousel.evaluate(viewport => viewport.scrollLeft);
     await page.waitForFunction(left => globalThis.document.querySelector('[data-hz-viewport]').scrollLeft > left + 70, initial);
     const sampleTravel = () => carousel.evaluate(async viewport => {
@@ -85,7 +97,7 @@ export async function runFestivalBrowser(base) {
       if (!card?.previousElementSibling || !card.nextElementSibling) return false;
       const bounds = frame => frame.querySelector('.hz-frame__surface').getBoundingClientRect();
       const selected = bounds(card);
-      return globalThis.getComputedStyle(card.querySelector('.hz-frame__surface')).translate === '0px -42px' &&
+      return globalThis.getComputedStyle(card.querySelector('.hz-frame__surface')).translate === '0px -8px' &&
         bounds(card.previousElementSibling).right < selected.left &&
         selected.right < bounds(card.nextElementSibling).left;
     });
@@ -93,15 +105,6 @@ export async function runFestivalBrowser(base) {
     assert.ok(Math.abs(await sampleTravel()) < 1);
     await page.mouse.move(0, 0);
     assert.equal(await carousel.locator('[data-year-preview]').count(), 0);
-    const next = page.locator('[data-hz-step="1"]');
-    await rotation.click();
-    assert.equal(await rotation.getAttribute('aria-pressed'), 'true');
-    await carousel.evaluate(viewport => {
-      const [first, second] = viewport.querySelector('[data-hz-track]').children;
-      viewport.scrollLeft = 15 * (second.getBoundingClientRect().left - first.getBoundingClientRect().left);
-    });
-    await next.click();
-    await waitForIndex(8);
     await season.scrollIntoViewIfNeeded();
     await season.locator('.festival-particles i').first().waitFor({ state: 'attached' });
     assert.equal(await season.locator('.festival-particles i').count(), 30);
@@ -114,7 +117,9 @@ export async function runFestivalBrowser(base) {
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
     assert.equal(await page.locator('.festival-particles').count(), 0);
-    assert.equal(await rotation.isVisible(), false);
+    assert.equal(await calendar.getByRole('button').count(), 0);
+    await carousel.scrollIntoViewIfNeeded();
+    assert.equal(await carousel.getAttribute('data-free-scroll'), null);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'false');
 

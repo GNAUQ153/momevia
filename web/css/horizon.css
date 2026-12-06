@@ -552,18 +552,20 @@ html[data-festival-still="true"] .hz-ticker__track {
 /* 6. Lịch dịp trong năm: các thẻ đứng thẳng trên một dãy bậc. */
 .hz-year {
   --year-gutter: max(var(--layout-gutter), calc((100vw - var(--layout-max)) / 2));
-  --frame-width: clamp(254px, 25vw, 316px);
+  --frame-width: clamp(264px, 26vw, 320px);
   --year-overlap: 44px;
   --year-stride: calc(var(--frame-width) - var(--year-overlap));
-  --year-step-rise: 30px;
+  --year-depth-drop: clamp(32px, 3.4vw, 54px);
+  --year-tilt-room: 24px;
+  --year-leading-pad: 12px;
   position: relative;
   background: linear-gradient(152deg, #f0e4fa, #f8edf8 60%, #f7ddeb);
 }
 .hz-year__body {
   display: flex;
   flex-direction: column;
-  gap: clamp(14px, 2vw, 24px);
-  padding-block: clamp(40px, 5vw, 72px) clamp(24px, 4vw, 40px);
+  gap: 4px;
+  padding-block: clamp(26px, 3.8vw, 54px) clamp(12px, 1.8vw, 24px);
 }
 .hz-year__heading {
   display: flex;
@@ -582,43 +584,17 @@ html[data-festival-still="true"] .hz-ticker__track {
   text-transform: uppercase;
 }
 .hz-year h2 {
-  max-width: 18ch;
-  margin: 0 0 10px;
+  max-width: 28ch;
+  margin: 0 0 8px;
   color: var(--hz-ink);
   font-size: var(--type-h1);
   line-height: 1.08;
+  text-wrap: balance;
 }
 .hz-year__heading p {
   max-width: 52ch;
   margin: 0;
   color: var(--hz-ink-soft);
-}
-.hz-year__controls {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-}
-.hz-year__button {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid color-mix(in srgb, var(--hz-ink) 30%, transparent);
-  border-radius: 50%;
-  color: var(--hz-ink);
-  background: var(--hz-paper);
-  cursor: pointer;
-  transition: background var(--ui-transition), color var(--ui-transition);
-}
-.hz-year__button:first-child svg {
-  transform: rotate(180deg);
-}
-.hz-year__autoplay[hidden] {
-  display: none;
-}
-.hz-year__button:hover {
-  color: var(--hz-paper);
-  background: var(--hz-ink);
 }
 .hz-year__viewport {
   overflow-x: auto;
@@ -644,10 +620,11 @@ html[data-festival-still="true"] .hz-ticker__track {
 }
 .hz-year__track {
   display: flex;
+  align-items: flex-start;
   isolation: isolate;
   width: max-content;
   margin: 0;
-  padding: 22px var(--year-gutter) calc(40px + 4 * var(--year-step-rise));
+  padding: 8px var(--year-gutter) calc(12px + var(--year-tilt-room) + var(--year-depth-drop));
   list-style: none;
 }
 .hz-frame {
@@ -655,6 +632,9 @@ html[data-festival-still="true"] .hz-ticker__track {
   --frame-low: #fde2c3;
   --frame-ink: #2a2233;
   --frame-orb: #ffc98a;
+  --frame-foil: #906d83;
+  --frame-action: #542969;
+  --frame-action-ink: #fffaf5;
   position: relative;
   z-index: var(--year-layer, auto);
   display: flex;
@@ -668,29 +648,45 @@ html[data-festival-still="true"] .hz-ticker__track {
   transform-origin: top left;
 }
 .hz-frame__surface {
+  --frame-rule: color-mix(in srgb, var(--frame-foil) 44%, transparent);
+  --frame-fiber: color-mix(in srgb, var(--frame-ink) 8%, transparent);
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: clamp(340px, 42vh, 382px);
-  padding: 14px 14px 14px calc(8px + var(--year-overlap));
+  gap: 8px;
+  min-height: calc(var(--frame-width) * 4 / 3);
+  padding: 12px 14px 14px calc(var(--year-leading-pad) + var(--year-overlap));
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--frame-ink) 16%, transparent);
+  border: 1px solid var(--frame-rule);
   border-radius: 15px;
   color: var(--frame-ink);
   background:
-    radial-gradient(ellipse at 66% 76%, color-mix(in srgb, var(--frame-orb) 30%, transparent), transparent 58%),
-    linear-gradient(155deg, var(--frame-top) 20%, var(--frame-low));
+    linear-gradient(100deg, transparent, var(--frame-foil) 65%) top / 100% 3px no-repeat,
+    radial-gradient(circle at 2px 3px, var(--frame-fiber) .45px, transparent .85px) 0 0 / 7px 9px,
+    radial-gradient(ellipse at 18% 6%, color-mix(in srgb, var(--frame-orb) 40%, transparent), transparent 63%),
+    linear-gradient(145deg, var(--frame-top) 8%, var(--frame-low));
   box-shadow: 0 1px 0 #ffffff80 inset, 0 22px 40px -28px color-mix(in srgb, var(--frame-ink) 60%, transparent);
+}
+.hz-frame__surface::before {
+  position: absolute;
+  z-index: -1;
+  inset: 6px;
+  border: 1px solid var(--frame-rule);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 100% 0, transparent 28px, var(--frame-rule) 29px, transparent 30px 40px, var(--frame-rule) 41px, transparent 42px),
+    radial-gradient(circle at 0 100%, transparent 27px, var(--frame-rule) 28px, transparent 29px);
+  content: "";
+  pointer-events: none;
 }
 .hz-frame:has(:focus-visible) {
   z-index: var(--year-front-layer);
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .hz-year__track {
-    --year-preview-gap: calc(var(--year-overlap) + clamp(7px, .7vw, 14px));
-    padding-top: 62px;
+    --year-preview-gap: calc(var(--year-overlap) + 20px);
+    padding-top: 12px;
   }
 
   .hz-frame__face,
@@ -703,7 +699,7 @@ html[data-festival-still="true"] .hz-ticker__track {
   }
 
   .hz-frame[data-year-preview] .hz-frame__surface {
-    translate: 0 -42px;
+    translate: 0 -8px;
     box-shadow: 0 1px 0 #ffffff80 inset, 0 20px 34px -14px #271d2950;
   }
 
@@ -716,79 +712,83 @@ html[data-festival-still="true"] .hz-ticker__track {
   }
 }
 .hz-frame[data-occasion="tet"] {
-  --frame-top: #fde9c8;
-  --frame-low: #f6b78a;
-  --frame-ink: #3a1712;
-  --frame-orb: #ffdc63;
+  --frame-top: #fff0ce;
+  --frame-low: #ffbc62;
+  --frame-ink: #442219;
+  --frame-orb: #fff5b9;
+  --frame-foil: #c57131;
+  --frame-action: #8e2f21;
 }
 .hz-frame[data-occasion="valentine"] {
-  --frame-top: #fde3ea;
-  --frame-low: #f5b3c4;
-  --frame-ink: #3a1426;
-  --frame-orb: #fff0e6;
+  --frame-top: #fff1f6;
+  --frame-low: #f4a1bf;
+  --frame-ink: #4a1d30;
+  --frame-orb: #fff1df;
+  --frame-foil: #c9517c;
+  --frame-action: #9a2859;
 }
 .hz-frame[data-occasion="womensDay"] {
-  --frame-top: #f1e6fa;
-  --frame-low: #f8d6e3;
-  --frame-ink: #33202f;
-  --frame-orb: #ffd2b8;
+  --frame-top: #f9efff;
+  --frame-low: #cfaff5;
+  --frame-ink: #38264c;
+  --frame-orb: #fff3f8;
+  --frame-foil: #9c6acf;
+  --frame-action: #623697;
 }
 .hz-frame[data-occasion="midAutumn"] {
-  --frame-top: #121b42;
-  --frame-low: #3f3156;
-  --frame-ink: #fff7e4;
-  --frame-orb: #ffe6a1;
+  --frame-top: #251641;
+  --frame-low: #642b61;
+  --frame-ink: #fff4e6;
+  --frame-orb: #a3507e;
+  --frame-foil: #f7ad77;
+  --frame-action: #ffc17e;
+  --frame-action-ink: #45223a;
 }
 .hz-frame[data-occasion="vietnameseWomensDay"] {
-  --frame-top: #fff0e6;
-  --frame-low: #f7cdbb;
-  --frame-ink: #3b1d18;
-  --frame-orb: #ffb68f;
+  --frame-top: #fff3e5;
+  --frame-low: #f5ad91;
+  --frame-ink: #49261e;
+  --frame-orb: #ffe1be;
+  --frame-foil: #cf765a;
+  --frame-action: #903d30;
 }
 .hz-frame[data-occasion="teachersDay"] {
-  --frame-top: #e3ede4;
-  --frame-low: #f6ebcf;
-  --frame-ink: #1f2b22;
-  --frame-orb: #ffe0a3;
+  --frame-top: #f8f5db;
+  --frame-low: #c0d88f;
+  --frame-ink: #283923;
+  --frame-orb: #fff0bc;
+  --frame-foil: #899542;
+  --frame-action: #3e5b28;
 }
 .hz-frame[data-occasion="christmas"] {
-  --frame-top: #0e1a2e;
-  --frame-low: #2c5150;
+  --frame-top: #0c2e25;
+  --frame-low: #176652;
   --frame-ink: #fff8ec;
-  --frame-orb: #f3ecd6;
+  --frame-orb: #488b66;
+  --frame-foil: #f3cc81;
+  --frame-action: #f8d58e;
+  --frame-action-ink: #223f2e;
 }
 .hz-frame[data-occasion="newYear"] {
-  --frame-top: #0f0f2a;
-  --frame-low: #4f3163;
+  --frame-top: #131d42;
+  --frame-low: #3f4886;
   --frame-ink: #fff9ee;
-  --frame-orb: #f6c66b;
+  --frame-orb: #6458b3;
+  --frame-foil: #f2d18f;
+  --frame-action: #ffe2a3;
+  --frame-action-ink: #24264d;
 }
 .hz-frame__art {
-  position: relative;
-  display: grid;
-  flex: 1;
-  min-height: 106px;
-  margin-inline: -8px;
+  overflow: clip;
+  border-radius: 10px;
+  background: var(--frame-low);
+  box-shadow: 0 0 0 1px var(--frame-rule), 0 8px 18px -9px #20132170;
   pointer-events: none;
 }
 .hz-frame__art img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 12px 12px #251c2430);
-}
-.hz-frame__art img:first-child:has(+ img) {
-  width: 75%;
-  height: 88%;
-  object-position: left center;
-}
-.hz-frame__art img + img {
-  inset: auto 0 0 auto;
-  width: 51%;
-  height: 65%;
-  object-position: right bottom;
+  height: auto;
 }
 .hz-frame__date {
   display: flex;
@@ -803,15 +803,15 @@ html[data-festival-still="true"] .hz-ticker__track {
   text-transform: uppercase;
 }
 .hz-frame__date span {
-  padding: 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--frame-ink) 30%, transparent);
+  padding: 3px 8px;
+  border: 1px solid var(--frame-rule);
   border-radius: 999px;
+  background: color-mix(in srgb, var(--frame-action) 13%, transparent);
   letter-spacing: .02em;
   text-transform: none;
 }
 .hz-frame h3 {
-  max-width: 13ch;
-  margin: 8px 0 0;
+  margin: auto 0 0;
   font-family: var(--font-serif);
   font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
   font-weight: 600;
@@ -821,9 +821,9 @@ html[data-festival-still="true"] .hz-ticker__track {
 .hz-frame__line {
   max-width: 30ch;
   margin: 0;
-  color: color-mix(in srgb, var(--frame-ink) 84%, transparent);
+  color: color-mix(in srgb, var(--frame-ink) 90%, transparent);
   font-size: .9375rem;
-  line-height: 1.6;
+  line-height: 1.4;
 }
 .hz-frame__cta {
   display: inline-flex;
@@ -832,15 +832,19 @@ html[data-festival-still="true"] .hz-ticker__track {
   gap: 8px;
   min-height: 44px;
   margin-top: auto;
-  padding: 10px 16px;
+  padding: 7px 12px;
   border-radius: 999px;
-  color: #452456;
-  background: linear-gradient(145deg, #fff5f9, #eadbf6);
-  font-size: .875rem;
+  color: var(--frame-action-ink);
+  background: var(--frame-action);
+  font-size: .8125rem;
   font-weight: 700;
+  line-height: 1.35;
   text-decoration: none;
   box-shadow: 0 8px 18px -10px #00000066;
   transition: transform var(--ui-transition);
+}
+.hz-frame__cta svg {
+  flex: none;
 }
 .hz-frame__cta:hover {
   transform: translateY(-2px);
@@ -1011,9 +1015,11 @@ html[data-festival] body:not(.is-designing) .legal-hero p {
     align-items: flex-start;
   }
   .hz-year {
-    --frame-width: clamp(246px, 66vw, 288px);
+    --frame-width: clamp(246px, 70vw, 292px);
     --year-overlap: 30px;
-    --year-step-rise: 18px;
+    --year-depth-drop: 28px;
+    --year-tilt-room: 22px;
+    --year-leading-pad: 17px;
   }
   /* Trên di động, mặt trời/trăng nép ở góc phải để không nằm sau đoạn chữ. */
   .hz-sky__orb {
@@ -1027,8 +1033,9 @@ html[data-festival] body:not(.is-designing) .legal-hero p {
 @media (prefers-reduced-motion: reduce) {
   .hz-year {
     --year-overlap: 0px;
-    --year-stride: calc(var(--frame-width) + 12px);
-    --year-step-rise: 0px;
+    --year-stride: calc(var(--frame-width) + 8px);
+    --year-depth-drop: 0px;
+    --year-tilt-room: 0px;
   }
   .hz-sky__orb {
     animation: none;

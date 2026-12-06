@@ -1,3 +1,5 @@
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
@@ -453,6 +455,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       const search = new URLSearchParams(location.search);
       const invite = search.get("invite");
       let query = invite ? `?invite=${encodeURIComponent(invite)}` : "";
+      const shareQuery = query;
       routeController = { dispose: () => lifetime.abort() };
       const closed = error => {
         if (lifetime.signal.aborted || generation !== renderGeneration) return;
@@ -480,15 +483,17 @@ async function render({ transition = false, resetScroll = false } = {}) {
         });
       });
       let gateTools;
-      if (gift.recipientMode === 'self') {
+      if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster' || gift.deliveryMode === 'single') {
         gateTools = await import('../features/gifts/recipient-gate.js');
         let receipt = hasInitialReceipt ? initialReceipt : gateTools.recipientSession(id);
-        if (gift.nameRequired && receipt) {
+        if (!hasInitialReceipt && (gift.nameRequired || gift.deliveryMode === 'single') && receipt) {
           try { ({ gift } = await api.get(giftEndpoint + receiptQuery(receipt), { signal: lifetime.signal })); }
           catch (error) { if (error.status !== 403) throw error; receipt = ''; }
         }
         if (gift.nameRequired) {
-          receipt = await gateTools.openRecipientGate(main, { slug: id, endpoint: `${giftEndpoint}/recipient${query}`, api, signal: lifetime.signal });
+          const roster = gift.deliveryMode === 'roster' ? gift : null;
+          receipt = await gateTools.openRecipientGate(main, { slug: id,
+            endpoint: `${giftEndpoint}${roster ? '/roster/open' : '/recipient'}${shareQuery}`, api, signal: lifetime.signal, roster });
           query = receiptQuery(receipt);
           ({ gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal }));
         } else if (receipt && !hasInitialReceipt) query = receiptQuery(receipt);
@@ -531,16 +536,29 @@ async function render({ transition = false, resetScroll = false } = {}) {
         replyEnabled ? import('../features/gifts/card-reply.js') : null,
       ]);
       if (generation !== renderGeneration || lifetime.signal.aborted) return;
+      const single = gift.deliveryMode === 'single';
+      let responseToken = single ? new URLSearchParams(query).get('r') : null;
       const mountRsvpHere = rsvpModule ? container => {
         rsvpModule.mountRsvp(container, gift.rsvp, {
-          recipientName: gift.recipientName, eventAt: gift.rsvpEventAt ?? gift.invitation?.eventAt,
-          submit: async (status, note) => (await api.post(`${giftEndpoint}/rsvp${query}`, { status, ...(note ? { note } : {}) }, { signal: lifetime.signal })).rsvp,
+          recipientName: single ? gift.rsvpName : gift.recipientName, collectName: single,
+          eventAt: gift.rsvpEventAt ?? gift.invitation?.eventAt,
+          submit: async (status, note, name) => {
+            const payload = { status, ...(note ? { note } : {}) };
+            if (single) {
+              responseToken ||= gateTools.recipientSession(id) || gateTools.newRecipientToken();
+              gateTools.rememberRecipientToken(id, responseToken);
+              Object.assign(payload, { token: responseToken, name });
+            }
+            const { rsvp } = await api.post(`${giftEndpoint}/rsvp${query}`, payload, { signal: lifetime.signal });
+            if (single) query = receiptQuery(responseToken);
+            return rsvp;
+          },
           signal: lifetime.signal, onClosed: closed,
         });
         return true;
       } : undefined;
       const mountReplyHere = replyModule ? container => replyModule.mountCardReply(container, { gift, signal: lifetime.signal, closed,
-        send: payload => api.post(giftEndpoint + '/replies' + query, payload, { signal: lifetime.signal }),
+        send: payload => api.post(giftEndpoint + '/replies' + (single ? shareQuery : query), payload, { signal: lifetime.signal }),
       }) : undefined;
       // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
       const player = card
@@ -558,6 +576,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         : mountRetiredPlayer(host);
       routeController = { dispose: () => { lifetime.abort(); player.dispose(); } };
       if (gift.recipientMode === 'self') gateTools.addChangeRecipient(main, id, () => void render());
+      if (gift.deliveryMode === 'roster') gateTools.addChangeRecipient(main, id, () => void render(), { roster: true });
     } else if (route === "success" && id) {
       if (!requireLogin(location.pathname)) return;
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);
@@ -771,13 +790,15 @@ function openSupport(report, { withdrawal = false } = {}) {
     <p>${text(withdrawal ? 'privacyCenter.withdrawalNotice' : 'support.intro')}</p>
     <form id="support-form" class="support-form">
       ${report ? `<input type="hidden" name="reportKind" value="${e(report.kind)}"/><input type="hidden" name="reportId" value="${e(report.id)}"/><input type="hidden" name="invite" value="${e(report.kind === "gift" ? new URLSearchParams(location.search).get("invite") || "" : "")}"/>` : ''}
-      <label class="field"><span>${text('support.name')}</span><input name="name" required maxlength="60" value="${e(displayName)}" ${attr('placeholder', 'gift.reply.name')}/></label>
-      <label class="field"><span>${text('support.email')}</span><input type="email" name="email" required maxlength="254" value="${e(displayEmail)}" ${attr('placeholder', 'support.emailExample')}/></label>
-      ${withdrawal ? `<input type="hidden" name="topic" value="${withdrawalTopic}"/>` : report ? '<input type="hidden" name="topic" value="report"/>' : `<label class="field"><span>${text('support.topic.label')}</span><select name="topic" required>
+      ${fieldMarkup(text('support.name'), inputMarkup({ name: 'name', required: true, maxlength: 60, value: displayName, placeholder: message('gift.reply.name') }))}
+      ${fieldMarkup(text('support.email'), inputMarkup({ type: 'email', name: 'email', required: true, maxlength: 254,
+        value: displayEmail, placeholder: message('support.emailExample') }))}
+      ${withdrawal ? `<input type="hidden" name="topic" value="${withdrawalTopic}"/>` : report ? '<input type="hidden" name="topic" value="report"/>' : `<label class="field"><span>${text('support.topic.label')}</span>${selectMarkup({ name: 'topic', required: true }, `
         ${supportTopics.map(id => `<option value="${id}">${text(topicKey(id))}</option>`).join('')}
-      </select></label>`}
-      <label class="field"><span>${text('support.body')}</span><textarea name="message" required minlength="15" maxlength="2000" rows="4" ${attr('placeholder', withdrawal ? 'privacyCenter.withdrawalHint' : 'support.bodyHint')}></textarea></label>
-      <button type="submit" class="btn btn--dark btn--wide">${text('support.send')} ${icon("send", 17)}</button>
+      `)}</label>`}
+      ${fieldMarkup(text('support.body'), textareaMarkup({ name: 'message', required: true, minlength: 15, maxlength: 2000, rows: 4,
+        placeholder: message(withdrawal ? 'privacyCenter.withdrawalHint' : 'support.bodyHint') }))}
+      ${buttonMarkup({ type: 'submit', class: 'btn btn--dark btn--wide' }, `${text('support.send')} ${icon("send", 17)}`)}
     </form>
     <p class="support-note">${text('support.privacy')}</p>
   </div>`);
@@ -819,7 +840,9 @@ async function copyText(trigger) {
     const instruction = message("gift.share.manualCopy");
     let input = trigger.closest("[data-copy-container]")?.querySelector("[data-copy-value]");
     if (!input) {
-      openModal(`<h2>${text('gift.share.manualCopyTitle')}</h2><p>${text(instruction.key)}</p><label class="field"><span>${text('gift.share.manualCopyField')}</span><input data-copy-value readonly value="${e(value)}"/></label>`);
+      openModal(`<h2>${text('gift.share.manualCopyTitle')}</h2><p>${text(instruction.key)}</p>${
+        fieldMarkup(text('gift.share.manualCopyField'), inputMarkup({ 'data-copy-value': true, readonly: true, value }))
+      }`);
       input = modal.querySelector("[data-copy-value]");
     } else {
       input.closest("[data-copy-fallback]")?.removeAttribute("hidden");
@@ -1046,6 +1069,7 @@ document.addEventListener("submit", async (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented) return;
+  if (event.key === 'Escape' && event.target.closest?.(':is(.app-select:open)')) return;
   if (!modal.hasChildNodes()) {
     if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
     const account = document.getElementById('account-menu');

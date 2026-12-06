@@ -1,6 +1,6 @@
 // Gói thiệp: giá, sức chứa người nhận và các tính năng bị khóa.
 // Module dùng chung cho máy chủ, Card Studio và trang quản trị: không chạm DOM, mọi số tiền đều tính lại ở máy chủ.
-import { CARD_CHOICES } from './card-studio/model.js';
+import { CARD_CHOICES, cardOpeningEffects, cardBackgroundEffect } from './card-studio/model.js';
 import { cardStickerUses, studioStickerReference } from './card-studio/managed-stickers.js';
 import { stickerById } from './card-studio/stickers.js';
 

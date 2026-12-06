@@ -1,5 +1,6 @@
 import { attr, message, setText, t, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
+import { buttonMarkup, inputMarkup } from '../ui/controls.js';
 import { icon } from '../ui/icons.js';
 import { mountInbox } from '../features/gifts/inbox.js';
 import { trackGiftAction } from '../features/analytics/journey.js';
@@ -160,7 +161,10 @@ export function createStudioActions({
       if(generation!==getRenderGeneration()||!element.isConnected)return;
       const url = giftQrDataUrl(link);
       openModal(
-        `<div class="qr-modal" data-copy-container data-gift-id="${e(giftId(element) || '')}"><h2>${text('gift.qr.title')}</h2><p>${text('gift.qr.hint')}</p><img class="qr-image" src="${e(url)}" ${attr('alt', 'gift.qr.alt')}/><a class="btn btn--dark btn--wide" href="${e(url)}" download="momevia-qr.gif">${text('gift.qr.download')}</a><button class="btn btn--outline btn--wide" data-action="copy-link" data-value="${e(link)}">${icon("copy", 17)} ${text('studio.gifts.copy')}</button><label class="field" data-copy-fallback hidden><span>${text('gift.share.link')}</span><input data-copy-value readonly value="${e(link)}"/></label></div>`,
+        `<div class="qr-modal" data-copy-container data-gift-id="${e(giftId(element) || '')}"><h2>${text('gift.qr.title')}</h2><p>${text('gift.qr.hint')}</p><img class="qr-image" src="${e(url)}" ${attr('alt', 'gift.qr.alt')}/><a class="btn btn--dark btn--wide" href="${e(url)}" download="momevia-qr.gif">${text('gift.qr.download')}</a>
+          ${buttonMarkup({ class: 'btn btn--outline btn--wide', 'data-action': 'copy-link', 'data-value': link }, icon("copy", 17) + ' ' + text('studio.gifts.copy'))}
+          <label class="field" data-copy-fallback hidden><span>${text('gift.share.link')}</span>${inputMarkup({ 'data-copy-value': true, readonly: true, value: link })}</label>
+        </div>`,
       );
       return;
     }],

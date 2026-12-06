@@ -1,4 +1,5 @@
-import { attr, text } from "../core/i18n.js";
+import { attr, message, text } from "../core/i18n.js";
+import { buttonMarkup, inputMarkup } from "../ui/controls.js";
 import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { createStudioViews } from "../features/studio/studio-views.js";
@@ -23,16 +24,20 @@ export function createGiftViews({
   }
   function successPage(gift) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
-    const passwordNote = gift.passwordProtected ? `<p>${text('gift.password.share')}</p>` : '';
-    if (gift.recipientMode === 'list') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
-    const primaryInvited = gift.access?.open === "invite";
+    const passwordNote = gift.deliveryMode === 'roster' ? `<p>${text('delivery.shareRoster')}</p>`
+      : gift.passwordProtected ? `<p>${text('gift.password.share')}</p>` : '';
+    if (gift.recipientMode === 'list' && gift.deliveryMode !== 'roster') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
+    const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const shareLink = (url, invited, primary) => {
       const title = invited ? "gift.share.invite" : "gift.share.public";
       const share = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url }));
       const linkLabel = primary ? "gift.share.link" : title;
       return `<section class="share-option"><h2>${text(title)}</h2><p>${giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected).map(key => text(key)).join(' ')}</p>
-        <div class="share-link" data-copy-container><input ${primary ? 'id="share-link"' : ''} data-copy-value readonly value="${e(url)}" ${attr("aria-label", linkLabel)}/><button data-action="copy-link" data-value="${e(url)}">${icon("copy", 18)} ${text(invited ? "gift.share.copyInvite" : "gift.share.copyPublic")}</button></div>
+        <div class="share-link" data-copy-container>
+          ${inputMarkup({ id: primary ? 'share-link' : null, 'data-copy-value': true, readonly: true, value: url, 'aria-label': message(linkLabel) })}
+          ${buttonMarkup({ 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(invited ? "gift.share.copyInvite" : "gift.share.copyPublic"))}
+        </div>
         <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--dark") : ''}
         ${share ? `<button class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic")}</button>` : ''}
         <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button></div></section>`;
@@ -50,8 +55,9 @@ export function createGiftViews({
       </div>
       ${shareLink(primaryUrl, primaryInvited, true)}
       ${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div>
-      ${gift.inviteUrl ? shareLink(primaryInvited ? gift.url : gift.inviteUrl, !primaryInvited, false) : ''}
+      ${gift.inviteUrl && !gift.deliveryMode ? shareLink(primaryInvited ? gift.url : gift.inviteUrl, !primaryInvited, false) : ''}
       ${gift.inviteUrl ? `<div class="success-foot">${icon("lock", 15)} ${text("gift.share.inviteNotice")}</div>` : ''}
+      ${gift.deliveryMode === 'roster' ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
     </div></div></section>`;
   }
 

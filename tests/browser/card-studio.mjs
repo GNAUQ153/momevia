@@ -250,8 +250,17 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
       await page.locator('.landing-actions [data-home-create]').click();
-      await page.locator(`dialog.create-dialog a[href="/design/new?type=${mode}"]`).click();
+      // Tài khoản QA là Admin: popup hỏi loại mẫu và dẫn vào Studio mẫu (Xuất bản mẫu), không tạo thiệp để gửi.
+      const templatePopup = page.locator('dialog.create-dialog.create-dialog--template[open]');
+      await templatePopup.waitFor();
+      const templateHref = await templatePopup.locator(`.create-choice--${mode}`).getAttribute('href');
+      assert(templateHref.startsWith('/admin/studio-catalog/set/') && templateHref.endsWith(`/new?kind=set&type=${mode}`), templateHref);
+      await templatePopup.locator('[data-create-dialog-close]').click();
+      // Studio của người gửi vẫn mở được bằng đường dẫn trực tiếp.
+      await page.goto(base + `/design/new?type=${mode}`);
       await waitForTemplate(null, mode);
+      const items = page.locator('.cs-studio .cs-rail__item[data-tab="items"]');
+      assert.equal(await items.count(), mode === 'greeting' ? 1 : 0, `Vật phẩm trong Studio: ${mode}`);
       const unsealed = page.locator('.cs-studio .cs-env__open-surface');
       await unsealed.press('Enter');
       await page.locator('.cs-studio .cs-env__items.is-risen').waitFor();

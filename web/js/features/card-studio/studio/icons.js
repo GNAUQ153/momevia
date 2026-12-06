@@ -44,6 +44,14 @@ const PATHS = Object.freeze({
   map: 'M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11ZM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
   music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  // Thanh định dạng chữ: bớt, căn lề, giãn chữ, giãn dòng.
+  minus: 'M5 12h14',
+  check: 'M5 12.5 9.5 17 19 7.5',
+  'align-left': 'M4 6h16M4 10h10M4 14h16M4 18h10',
+  'align-center': 'M4 6h16M7 10h10M4 14h16M7 18h10',
+  'align-right': 'M4 6h16M10 10h10M4 14h16M10 18h10',
+  'letter-spacing': 'M7 4h10M12 4v9M4 18h16M4 18l2.5-2.5M4 18l2.5 2.5M20 18l-2.5-2.5M20 18l-2.5 2.5',
+  'line-height': 'M11 6h9M11 12h9M11 18h9M6 4v16M3.5 6.5 6 4l2.5 2.5M3.5 17.5 6 20l2.5-2.5',
 });
 
 export function icon(name, size = 20) {

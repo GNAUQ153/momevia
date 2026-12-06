@@ -3,28 +3,10 @@ import { displayRecipient } from '../../shared/recipient-naming.js';
 import { stickerById, studioStickerReference, visibleDetailBlocks } from '../../shared/card-studio/index.js';
 import { detailCustomPages, detailsMode, renderDetails } from './render/details.js';
 import { CardExperience } from './render/experience.js';
+import { cardText } from './card-text.js';
 
-// Nội dung chữ của element: chữ gắn binding lấy từ document.bindings (cá nhân hoá), còn lại lấy chữ của element.
-export function cardText(document, element) {
-  const binding = element.props.binding;
-  if (!binding || binding === 'none') return element.props.text;
-  const event = document.cardStudio?.event ?? {};
-  let value;
-  switch (binding) {
-    case 'recipientName': value = displayRecipient(document); break;
-    case 'eventDate': value = event.date?.split('-').reverse().join('/'); break;
-    case 'eventDay': value = event.date && String(Number(event.date.slice(-2))); break;
-    case 'eventMonth': {
-      const date = new Date(event.date + 'T12:00:00Z');
-      if (Number.isFinite(date.getTime())) value = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(date);
-      break;
-    }
-    case 'eventTime': value = event.time; break;
-    case 'eventAddress': value = event.mapQuery?.trim() || event.place; break;
-    default: value = document.bindings?.[binding]?.value;
-  }
-  return value ? value + (element.props.suffix ?? '') : '';
-}
+// Giữ đường import cũ cho các nơi đang dùng; bản thân hàm nằm ở card-text.js (nhẹ, không kéo theo bộ phát thiệp).
+export { cardText };
 
 export function cardInitials(document) {
   const name = displayRecipient(document).trim();

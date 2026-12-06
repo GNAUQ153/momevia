@@ -7,8 +7,10 @@ function localeControl() {
   const selected = localeSelection();
   const options = [['vi', 'common.preferences.vietnamese'], ['en', 'common.preferences.english']].map(([locale, label]) =>
     `<option value="${locale}" ${attr('aria-label', label)}${selected === locale ? ' selected' : ''}>${locale.toUpperCase()}</option>`).join('');
-  const select = selectMarkup({ class: 'app-select--compact', 'data-locale-select': true, 'aria-label': message('common.preferences.language') }, options);
-  return `<div class="locale-control">${select}<span class="locale-error" role="status" data-locale-error></span></div>`;
+  const select = selectMarkup({ class: 'app-select--compact', 'data-locale-select': true, 'aria-label': message('common.preferences.language'),
+    title: message('common.preferences.language') }, options);
+  // Biểu tượng quả địa cầu thay cho mũi tên: nhận ra ngay là nút đổi ngôn ngữ; vẫn là <select> gốc để dùng được bằng bàn phím.
+  return `<div class="locale-control locale-control--globe">${icon('globe', 18, 'locale-control__icon')}${select}<span class="locale-error" role="status" data-locale-error></span></div>`;
 }
 
 const EXPLORE_OCCASIONS = {
@@ -27,11 +29,12 @@ const EXPLORE_GROUPS = [
   { type: 'greeting', art: 'cherry-post', occasions: ['birthday', 'graduation', 'tet', 'womensDay', 'teachersDay', 'christmas', 'newYear'] },
 ];
 
-function exploreMenu(id) {
+// Trên thanh ngang (desktop) menu mở khi rê chuột nên không cần mũi tên; trong menu điện thoại vẫn giữ mũi tên mở rộng.
+function exploreMenu(id, { chevron = true } = {}) {
   return `<div class="nav-explore" data-nav-explore>
     <div class="nav-explore__types" role="group" ${attr('aria-label', 'shell.nav.explore')}>
       ${EXPLORE_GROUPS.map(({ type }) => `<button type="button" class="nav-explore__trigger" data-nav-type="${type}" aria-expanded="false" aria-controls="${id}">
-        ${text(`shell.nav.exploreMenu.${type}`)}${icon('chevron-down', 14)}
+        ${text(`shell.nav.exploreMenu.${type}`)}${chevron ? icon('chevron-down', 14) : ''}
       </button>`).join('')}
     </div>
     <div class="nav-explore__menu" id="${id}" inert>
@@ -70,7 +73,10 @@ function bindExploreMenus(root) {
     const triggers = [...wrapper.querySelectorAll('[data-nav-type]')];
     const menu = wrapper.querySelector('.nav-explore__menu');
     let activeTrigger;
+    let hoverOpened = false;
+    let closeTimer;
     const setOpen = trigger => {
+      clearTimeout(closeTimer);
       activeTrigger = trigger;
       const mode = trigger?.dataset.navType;
       menu.inert = !mode;
@@ -81,7 +87,31 @@ function bindExploreMenus(root) {
       for (const art of menu.querySelectorAll('[data-nav-art]')) art.hidden = art.dataset.navArt !== mode;
     };
     for (const trigger of triggers) {
-      trigger.addEventListener('click', () => setOpen(activeTrigger === trigger ? null : trigger), { signal });
+      // Bấm (bàn phím, cảm ứng) vẫn bật/tắt. Menu vừa mở do rê chuột thì cú bấm giữ nó mở thay vì đóng lại.
+      trigger.addEventListener('click', () => {
+        const close = activeTrigger === trigger && !hoverOpened;
+        hoverOpened = false;
+        setOpen(close ? null : trigger);
+      }, { signal });
+    }
+    // Thanh ngang trên máy có chuột: rê vào là mở, rời khỏi một chút mới đóng (để kịp di chuột xuống menu).
+    if (wrapper.closest('.nav-links')) {
+      for (const trigger of triggers) {
+        trigger.addEventListener('pointerenter', event => {
+          if (event.pointerType !== 'mouse' || activeTrigger === trigger) return clearTimeout(closeTimer);
+          hoverOpened = true;
+          setOpen(trigger);
+        }, { signal });
+      }
+      wrapper.addEventListener('pointerover', () => clearTimeout(closeTimer), { signal });
+      wrapper.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'mouse' || menu.inert) return;
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
+          // Đang dùng bàn phím trong menu thì không đóng ngang (focus sẽ bị mất theo menu).
+          if (!menu.contains(root.ownerDocument.activeElement)) setOpen(null);
+        }, 240);
+      }, { signal });
     }
     wrapper.addEventListener('focusout', event => {
       if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(null);
@@ -121,7 +151,7 @@ export function createLayout({ state, header, footer }) {
     const homeLink = activeLink("/", text("shell.nav.home"));
     const aboutLink = activeLink("/about", text("shell.nav.about"));
     const createLink = `<a class="nav-create" href="/design/new" data-link aria-haspopup="dialog">${icon('pencil', 16)} ${text('shell.nav.createTemplate')}</a>`;
-    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu'), aboutLink, createLink];
+    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu', { chevron: false }), aboutLink, createLink];
     const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink, createLink];
     const studioActive = location.pathname === "/studio";
     const nextHeaderKey = JSON.stringify([

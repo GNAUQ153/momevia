@@ -85,9 +85,13 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
       const id = e(draft.id);
       const actions = `<button type="button" data-action="duplicate-design" data-id="${id}">${icon('copy', 17)} ${text('studio.drafts.duplicate')}</button>`;
       const date = { format: 'date', value: trash ? draft.archivedAt : draft.updatedAt, options: draftTime };
+      // Bản nháp: khung thiệp tỉ lệ 5:7, studio-space.js vẽ thiệp đang thiết kế vào khi dòng hiện ra (bút chì là lúc chờ).
+      // Bấm vào ảnh cũng mở bản nháp như nút Tiếp tục, nên ẩn khỏi trình đọc màn hình và phím Tab để không lặp.
+      const media = trash ? art('trash')
+        : `<a class="studio-row__thumb" href="/design/${id}" data-link tabindex="-1" aria-hidden="true" data-draft-thumb="${id}" data-revision="${e(String(draft.revision))}">${icon('pencil', 22)}</a>`;
       return `<article class="my-gift studio-row studio-row--draft">
         <label class="studio-row__select"><input type="checkbox" data-draft-select value="${id}" ${attr('aria-label', 'studio.drafts.select', { title: draft.title })} /></label>
-        ${art(trash ? 'trash' : 'pencil')}
+        ${media}
         <div class="my-gift-detail">
           <h3 data-studio-item-title>${e(draft.title)}</h3>
           <p>${trash ? text('studio.trash.deletedAt', { date }) : text('studio.drafts.revision', { revision: Number(draft.revision), date })}</p>

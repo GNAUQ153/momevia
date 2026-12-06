@@ -33,3 +33,45 @@
     min-height: 44px;
   }
 }
+
+/* Nút đổi ngôn ngữ dạng viên thuốc: quả địa cầu bên trái, mã ngôn ngữ bên phải, không có mũi tên. */
+.locale-control--globe > .locale-control__icon {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-start: 11px;
+  color: #59467b;
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.locale-control--globe .app-select.app-select--compact {
+  min-width: 0;
+  padding-block: 6px;
+  padding-inline: 34px 13px;
+  border-radius: 999px;
+  color: #3d2b56;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  appearance: none;
+}
+
+@supports (appearance: base-select) {
+  .locale-control--globe .app-select.app-select--compact {
+    appearance: base-select;
+  }
+
+  .locale-control--globe .app-select::picker-icon {
+    display: none;
+  }
+}
+
+@media (hover: hover) {
+  .locale-control--globe:hover > .locale-control__icon {
+    color: var(--purple);
+  }
+
+  .locale-control--globe .app-select.app-select--compact:enabled:hover {
+    background: #faf5fd;
+  }
+}

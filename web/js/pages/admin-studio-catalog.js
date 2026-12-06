@@ -7,6 +7,7 @@ import { EnvelopeView } from '../features/card-studio/render/envelope.js';
 import { renderSticker } from '../features/card-studio/render/sticker.js';
 import { createCatalogCard } from '../shared/card-studio/index.js';
 import { openCatalogUpload } from './admin-resource-upload.js';
+import { openCreateDialog } from '../ui/create-dialog.js';
 
 const route = '/designs/admin/studio-catalog';
 const kinds = ['set', 'sticker', 'topic', 'resource'];
@@ -653,7 +654,8 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   creation.addEventListener('click', () => {
     const kind = kindValue();
     if (kind === 'set') {
-      navigate(editorUrl(crypto.randomUUID(), 'new'));
+      // Hỏi thiệp chúc hay thiệp mời trước (cùng popup với phía người dùng), rồi mở Studio mẫu đúng loại.
+      openCreateDialog(creation, null, { template: true });
       return;
     }
     if (uploadDestinations[kind]) {

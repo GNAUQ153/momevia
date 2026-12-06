@@ -1,158 +1,318 @@
-/* Popup "Bạn muốn trao gửi điều gì?" dùng chung cho mọi nút tạo thiệp: nền giấy theo mùa, tem thư,
-   thẻ thiệp chúc (tông hồng) và thiệp mời (tông xanh) có viền đầu màu. */
+/* Popup "Bạn muốn trao gửi điều gì?" dùng chung cho mọi nút tạo thiệp. Tông tím của thương hiệu (cố định,
+   không theo màu mùa lễ), hai thẻ có ô minh họa phong thư: rê chuột hoặc focus thì phong thư nhấc lên. */
 .create-dialog {
-  width: min(800px, calc(100% - 24px));
+  --cd-ink: #2b1d3a;
+  --cd-muted: #6b5f78;
+  --cd-brand: #633878;
+  --cd-brand-deep: #4e2b66;
+  --cd-action: linear-gradient(135deg, #754282, #4e2b66);
+  width: min(820px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
-  padding: clamp(18px, 3.4vw, 32px);
+  padding: clamp(18px, 3.4vw, 34px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid #e8d9c4;
+  border: 1px solid #eadbf0;
   border-radius: 28px;
-  color: #241b33;
+  color: var(--cd-ink);
   background:
-    radial-gradient(ellipse at top left, #f7d9d6, transparent 68%),
-    radial-gradient(ellipse at bottom right, #d7e5df, transparent 64%),
-    #fbf1df;
-  box-shadow: 0 40px 100px -30px rgb(20 14 36 / 60%);
+    radial-gradient(120% 80% at 0% 0%, #f5e6fb, transparent 55%),
+    radial-gradient(90% 70% at 100% 100%, #fdecf2, transparent 60%),
+    #fffbfd;
+  box-shadow: 0 40px 100px -30px rgb(36 18 52 / 62%);
   font-family: var(--font-body);
 }
+
 .create-dialog[open] {
-  animation: create-dialog-in 220ms ease both;
+  animation: create-dialog-in 260ms cubic-bezier(.2, .8, .2, 1) both;
 }
+
 .create-dialog::backdrop {
-  background: rgb(34 33 55 / 55%);
-  backdrop-filter: blur(3px);
+  background: rgb(36 22 48 / 55%);
+  backdrop-filter: blur(4px);
 }
+
 .create-dialog :is(a, button):focus-visible {
-  outline: 3px solid var(--color-focus, #5939d0);
+  outline: 3px solid var(--cd-brand);
   outline-offset: 4px;
 }
+
 .create-dialog__heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: url("/assets/card-studio/reference-stickers/sheet-73-rose-postage-stamp.webp") right 56px center / 40px auto no-repeat;
 }
+
 .create-dialog__heading h2 {
   margin: 0;
-  padding-right: 56px;
+  color: var(--cd-ink);
   font: 650 clamp(24px, 3.6vw, 34px)/1.15 "Fraunces", Georgia, serif;
   letter-spacing: -.02em;
 }
+
 .create-dialog__heading .icon-button {
+  display: grid;
   flex: none;
   width: 44px;
   height: 44px;
+  place-items: center;
+  border: 1px solid #eadbf0;
+  border-radius: 50%;
+  color: var(--cd-brand-deep);
+  background: rgb(255 255 255 / 72%);
+  transition: background-color 160ms ease, transform 160ms ease;
 }
+
+.create-dialog__heading .icon-button:hover {
+  background: #f3e7f8;
+  transform: rotate(90deg);
+}
+
 .create-dialog__lead {
-  margin: 8px 0 22px;
-  color: #645a66;
+  margin: 8px 0 24px;
+  color: var(--cd-muted);
 }
+
 .create-dialog__choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
+
 .create-choice {
-  --card-ink: #88344c;
-  --card-edge: #d8a5a9;
-  --card-paper: #fff5f2;
+  --card-ink: #8b3a68;
+  --card-soft: #fbecf3;
+  --card-edge: #efd6e3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  min-height: 236px;
-  padding: 22px;
+  padding: 12px 12px 20px;
   border: 1px solid var(--card-edge);
-  border-top: 4px solid var(--card-ink);
-  border-radius: 18px;
-  color: #241b33;
-  background: linear-gradient(var(--card-paper), #fffdf9 60%);
-  box-shadow: 0 9px 22px -15px #69404477;
+  border-radius: 22px;
+  color: var(--cd-ink);
+  background: #ffffff;
+  box-shadow: 0 10px 26px -20px rgb(78 43 102 / 45%);
   text-decoration: none;
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  animation: create-choice-in 360ms cubic-bezier(.2, .8, .2, 1) backwards;
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
 }
+
 .create-choice--invitation {
-  --card-ink: #345e58;
-  --card-edge: #a8c0b7;
-  --card-paper: #eff6ef;
+  --card-ink: #4e2b66;
+  --card-soft: #efe6f8;
+  --card-edge: #ddd0ec;
+  animation-delay: 70ms;
 }
-.create-choice:hover {
-  box-shadow: 0 22px 40px -24px #69404499;
-  transform: translateY(-3px);
+
+.create-choice:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--card-ink) 45%, var(--card-edge));
+  box-shadow: 0 26px 46px -28px rgb(78 43 102 / 55%);
+  transform: translateY(-4px);
 }
+
+/* Ô minh họa phong thư. */
+.create-choice__stage {
+  position: relative;
+  display: block;
+  align-self: stretch;
+  height: 164px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(70% 90% at 50% 100%, #ffffff, transparent 70%),
+    var(--card-soft);
+}
+
+.create-choice__art {
+  position: absolute;
+  inset-block-end: -6px;
+  inset-inline-start: 50%;
+  width: auto;
+  height: 158px;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  transition: transform 320ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.create-choice:is(:hover, :focus-visible) .create-choice__art {
+  transform: translateY(-8px) rotate(-2.5deg) scale(1.05);
+}
+
 .create-choice__icon {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
   display: grid;
+  width: 38px;
+  height: 38px;
   place-items: center;
-  width: 46px;
-  height: 46px;
   border-radius: 50%;
   color: var(--card-ink);
-  background: color-mix(in srgb, var(--card-ink) 12%, #ffffff);
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 6px 14px -10px rgb(43 29 58 / 60%);
 }
+
 .create-choice strong {
-  margin-top: 6px;
+  padding-inline: 10px;
   color: var(--card-ink);
   font: 650 clamp(22px, 2.4vw, 26px)/1.2 "Fraunces", Georgia, serif;
 }
+
 .create-choice__hint {
-  color: #645a66;
+  padding-inline: 10px;
+  color: var(--cd-muted);
   line-height: 1.6;
 }
+
 .create-choice__go {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 46px;
   margin-top: auto;
-  padding: 0 22px;
-  border-radius: 12px;
+  margin-inline: 10px;
+  padding: 0 20px;
+  border-radius: 999px;
   color: #ffffff;
-  background: #1d4a3c;
-  box-shadow: 0 10px 18px -12px #1d4a3c;
+  background: var(--cd-action);
+  box-shadow: 0 12px 22px -14px #45265f;
   font-weight: 700;
 }
+
 .create-choice__go svg {
   transition: transform 180ms ease;
 }
-.create-choice:hover .create-choice__go svg {
+
+.create-choice:is(:hover, :focus-visible) .create-choice__go svg {
   transform: translateX(4px);
 }
+
 .create-dialog__more {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  margin-top: 14px;
-  color: #241b33;
-  font-weight: 600;
+  margin-top: 16px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--cd-brand);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 160ms ease;
 }
+
+.create-dialog__more:hover {
+  background: #f3e7f8;
+}
+
+.create-dialog__more svg:last-child {
+  transition: transform 180ms ease;
+}
+
+.create-dialog__more:hover svg:last-child {
+  transform: translateX(3px);
+}
+
+/* Bản dành cho admin (tạo mẫu): nhãn nhỏ phía trên tiêu đề cho biết đang ở Studio mẫu. */
+.create-dialog__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  border: 1px solid #e3d2ee;
+  border-radius: 999px;
+  color: var(--cd-brand);
+  background: rgb(255 255 255 / 70%);
+  font-size: .8125rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+
 @keyframes create-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(.98);
+    transform: translateY(14px) scale(.97);
   }
 }
+
+@keyframes create-choice-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Điện thoại: thẻ nằm ngang, phong thư thu nhỏ bên trái, chữ và nút bên phải. */
 @media (max-width: 640px) {
   .create-dialog__choices {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
+
   .create-choice {
-    min-height: 0;
-    padding: 16px;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 14px;
+    row-gap: 4px;
+    padding: 10px 12px 10px 10px;
   }
-  .create-dialog__heading {
-    background-position: right 52px center;
-    background-size: 32px auto;
+
+  .create-choice__stage {
+    grid-row: 1 / span 3;
+    align-self: stretch;
+    height: auto;
+    min-height: 120px;
+    margin: 0;
+    border-radius: 14px;
+  }
+
+  .create-choice__art {
+    inset-block-end: 10px;
+    height: 100px;
+  }
+
+  .create-choice__icon {
+    display: none;
+  }
+
+  .create-choice :is(strong, .create-choice__hint) {
+    padding-inline: 0;
+  }
+
+  .create-choice strong {
+    margin-top: 2px;
+  }
+
+  .create-choice__hint {
+    font-size: .875rem;
+    line-height: 1.5;
+  }
+
+  .create-choice__go {
+    min-height: 44px;
+    margin: 6px 0 0;
+    padding: 0 16px;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .create-dialog[open],
   .create-choice,
-  .create-choice__go svg {
+  .create-choice__art,
+  .create-choice__go svg,
+  .create-dialog__heading .icon-button,
+  .create-dialog__more svg:last-child {
     transition: none;
     animation: none;
+  }
+
+  .create-choice:is(:hover, :focus-visible),
+  .create-choice:is(:hover, :focus-visible) .create-choice__art,
+  .create-dialog__heading .icon-button:hover {
+    transform: none;
   }
 }

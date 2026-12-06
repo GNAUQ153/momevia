@@ -176,8 +176,9 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
-  padding: 10px 12px;
+  /* Mỗi mục chỉ còn một dòng tên (đã bỏ dòng mô tả) nên thấp lại cho gọn. */
+  min-height: 50px;
+  padding: 6px 12px;
   border: 1px solid var(--app-border);
   border-radius: 14px;
   background: #ffffff;
@@ -237,12 +238,6 @@
 
 .studio-space__filter-label {
   font-weight: 700;
-}
-
-.studio-space__filter-hint {
-  color: var(--app-text-muted);
-  font-size: .75rem;
-  font-weight: 500;
 }
 
 .studio-space__count {
@@ -370,6 +365,64 @@
 .studio-row--order .studio-row__art {
   background: #f9efe2;
   color: #826032;
+}
+
+/* Bản nháp: thiệp đang thiết kế thu nhỏ (600x840 -> rộng 72px), bút chì là lúc chờ hoặc khi chưa vẽ được. */
+.studio-space__section .studio-row--draft {
+  align-items: center;
+}
+
+.studio-row__thumb {
+  /* Thiệp gốc rộng 600px: tỉ lệ = bề rộng khung / 600. */
+  --thumb-scale: 0.12;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(600px * var(--thumb-scale));
+  aspect-ratio: 5 / 7;
+  overflow: clip;
+  border-radius: 8px;
+  background: #f3eafa;
+  color: #653d98;
+  box-shadow: 0 0 0 1px #e7dcef;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.studio-row__thumb[data-state='loading'] > svg {
+  opacity: 0.45;
+}
+
+.studio-row__thumb[data-state='ready'] {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #e7dcef, 0 8px 16px -10px rgb(51 32 65 / 55%);
+}
+
+.studio-row__thumb:hover,
+.studio-row__thumb:focus-visible {
+  transform: translateY(-2px) rotate(-1.5deg);
+  box-shadow: 0 0 0 1px #d7c8e9, 0 12px 20px -10px rgb(51 32 65 / 55%);
+}
+
+.studio-row__card {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.studio-row__card > .cs-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(var(--thumb-scale));
+  transform-origin: top left;
+  animation: studio-thumb-in 0.24s ease both;
+}
+
+@keyframes studio-thumb-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .studio-space__section .my-gift-detail h3 {
@@ -920,10 +973,6 @@
     border-radius: 50%;
   }
 
-  .studio-space__filter-hint {
-    display: none;
-  }
-
   .studio-space__tools {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1150,6 +1199,10 @@
 @media (max-width: 760px) {
   .studio-space__section .studio-row--draft {
     grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .studio-row__thumb {
+    --thumb-scale: 0.09333;
   }
 
   .studio-bulk__delete {

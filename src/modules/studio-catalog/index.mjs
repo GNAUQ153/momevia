@@ -33,7 +33,8 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
   });
   const editor = prefix + '/set/:id/editor';
   router.on('GET', editor, async ({ req, res, params, url }) =>
-    sendJson(res, 200, await catalog.openSetEditor(await resolveUser(req), params.id, requestLocale(req), url.searchParams.get('new') === '1')));
+    sendJson(res, 200, await catalog.openSetEditor(await resolveUser(req), params.id, requestLocale(req), url.searchParams.get('new') === '1',
+      url.searchParams.get('type'))));
   router.on('POST', editor + '/save', async ({ req, res, params }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'content');
     sendJson(res, 200, await catalog.saveSetDesign(actor, params.id, await parseJson(req, 600000), requestLocale(req)));

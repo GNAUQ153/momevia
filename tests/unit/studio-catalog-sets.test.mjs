@@ -120,6 +120,12 @@ test('Direct authoring preserves sample text and owned image copies across revis
   await assert.rejects(catalog.openSetEditor(sender, id, 'vi', true), { status: 403 });
   const { design } = await catalog.openSetEditor(admin, id, 'vi', true);
   assert.equal(design.revision, 0);
+  assert.equal(design.document.cardStudio.mode, 'greeting');
+  // Loại thiệp chọn ở popup tạo mẫu: thiệp mời có sẵn phần chi tiết; giá trị lạ quay về thiệp chúc.
+  const invitation = (await catalog.openSetEditor(admin, randomUUID(), 'vi', true, 'invitation')).design.document.cardStudio;
+  assert.equal(invitation.mode, 'invitation');
+  assert(invitation.details);
+  assert.equal((await catalog.openSetEditor(admin, randomUUID(), 'vi', true, 'poster')).design.document.cardStudio.mode, 'greeting');
   await assert.rejects(catalog.detail(admin, 'set', id), { status: 404 });
   const bytes = await sharp({ create: { width: 12, height: 8, channels: 3, background: '#824846' } }).png().toBuffer();
   const image = await catalog.setAssets.upload('image', { mime: 'image/png', bytes });

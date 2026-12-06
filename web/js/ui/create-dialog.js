@@ -7,6 +7,8 @@ import { vi } from '../shared/locale.js';
 // thay vì chuyển sang trang chọn loại thiệp. Chọn xong đi thẳng vào Studio với đúng loại (và bộ thiết kế).
 // Cùng thứ tự với trang chọn loại thiệp: thiệp chúc (tông hồng) rồi thiệp mời (tông xanh).
 const MODES = ['greeting', 'invitation'];
+// Minh họa phong thư của từng loại (cùng ảnh với menu Thiệp chúc/Thiệp mời trên thanh điều hướng).
+const ART = { greeting: 'cherry-post', invitation: 'editorial-noir' };
 const SET_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 
 // Link vào Studio cần hỏi loại thiệp: /design/new (không có ?type) và "Dùng bộ này" (?selectedSet=).
@@ -25,11 +27,46 @@ export function createHref(mode, set) {
   return '/design/new?' + params;
 }
 
+// Admin tạo mẫu: vào Studio mẫu (mã mới) đúng loại thiệp; nút cuối là Xuất bản mẫu, không gửi thiệp.
+export function templateHref(mode, id = globalThis.crypto.randomUUID()) {
+  return '/admin/studio-catalog/set/' + encodeURIComponent(id) + '/new?' + new URLSearchParams({ kind: 'set', type: mode });
+}
+
+// Admin được hỏi tạo mẫu nào; người gửi được hỏi gửi thiệp nào. mountCreateDialog gắn cách nhận biết admin.
+let templateAudience = () => false;
+
+function templateMarkup() {
+  const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" data-mode="${mode}" href="${e(templateHref(mode))}" data-link>
+      ${stage(mode)}
+      <strong>${text(`home.openMe.${mode}`)}</strong>
+      <span class="create-choice__hint">${text(`admin.studioCatalog.createDialog.${mode}Hint`)}</span>
+      <span class="create-choice__go">${text('admin.studioCatalog.createDialog.start')} ${icon('arrow', 18)}</span>
+    </a>`).join('');
+  return `<div class="create-dialog__heading">
+      <div>
+        <span class="create-dialog__kicker">${icon('crown', 15)} ${text('admin.studioCatalog.createDialog.kicker')}</span>
+        <h2 id="create-dialog-title">${text('admin.studioCatalog.createDialog.title')}</h2>
+      </div>
+      <button type="button" class="icon-button" data-create-dialog-close ${attr('aria-label', 'common.actions.close')}>${icon('close', 22)}</button>
+    </div>
+    <p class="create-dialog__lead">${text('admin.studioCatalog.createDialog.lead')}</p>
+    <div class="create-dialog__choices">${choices}</div>
+    <a class="create-dialog__more" href="/admin/studio-catalog?kind=set" data-link>${icon('layers', 18)} ${text('admin.studioCatalog.createDialog.manage')} ${icon('arrow', 16)}</a>`;
+}
+
+// Ô minh họa: phong thư đang mở để thấy tấm thiệp bên trong; rê chuột/focus thì phong thư nhấc lên, nghiêng nhẹ.
+function stage(mode) {
+  return `<span class="create-choice__stage" aria-hidden="true">
+        <img class="create-choice__art" src="/assets/card-studio/occasion-art/${ART[mode]}-open.webp" alt="" width="550" height="510" decoding="async" />
+        <span class="create-choice__icon">${icon(mode === 'invitation' ? 'calendar' : 'heart', 20)}</span>
+      </span>`;
+}
+
 function markup(set, localizedName) {
   const nameKey = 'cardStudio.template.' + set + '.name';
   const name = localizedName || (Object.hasOwn(vi, nameKey) ? { format: 'message', key: nameKey } : set);
   const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" data-mode="${mode}" href="${e(createHref(mode, set))}" data-link>
-      <span class="create-choice__icon" aria-hidden="true">${icon(mode === 'invitation' ? 'calendar' : 'heart', 24)}</span>
+      ${stage(mode)}
       <strong>${text(`home.openMe.${mode}`)}</strong>
       <span class="create-choice__hint">${text(`home.openMe.${mode}Hint`)}</span>
       <span class="create-choice__go">${text(set ? 'designSets.use' : 'home.openMe.start')} ${icon('arrow', 18)}</span>
@@ -42,14 +79,17 @@ function markup(set, localizedName) {
     ? text('cardStudio.chooser.set', { set: name })
     : text('home.openMe.chooseHint')}</p>
     <div class="create-dialog__choices">${choices}</div>
-    ${set ? '' : `<a class="create-dialog__more" href="/explore" data-link>${text('home.openMe.blankExplore')} ${icon('arrow', 16)}</a>`}`;
+    ${set ? '' : `<a class="create-dialog__more" href="/explore" data-link>${icon('layers', 18)} ${text('home.openMe.blankExplore')} ${icon('arrow', 16)}</a>`}`;
 }
 
 let dialog = null;
 let opener = null;
 
-/** Mở popup chọn loại thiệp; mọi nút tạo thiệp (kể cả Hero trang chủ) dùng chung hộp này. */
-export function openCreateDialog(source = null, set = null) {
+/**
+ * Mở popup chọn loại thiệp; mọi nút tạo thiệp (kể cả Hero trang chủ) dùng chung hộp này.
+ * Admin (không kèm bộ thiết kế) thấy bản "Tạo mẫu thiệp mới" dẫn vào Studio mẫu.
+ */
+export function openCreateDialog(source = null, set = null, { template = !set && templateAudience() } = {}) {
   if (!dialog) {
     dialog = document.createElement('dialog');
     dialog.className = 'create-dialog';
@@ -65,7 +105,8 @@ export function openCreateDialog(source = null, set = null) {
   if (!dialog.isConnected) document.body.append(dialog);
   if (dialog.open) return;
   opener = source;
-  dialog.innerHTML = markup(set, source?.dataset?.designSetName);
+  dialog.classList.toggle('create-dialog--template', template);
+  dialog.innerHTML = template ? templateMarkup() : markup(set, source?.dataset?.designSetName);
   dialog.showModal();
   dialog.querySelector('.create-choice')?.focus();
 }
@@ -76,7 +117,8 @@ export function closeCreateDialog() {
 }
 
 /** Gắn một lần cho cả ứng dụng; bắt click ở pha capture để chạy trước bộ điều hướng data-link. */
-export function mountCreateDialog(root = document) {
+export function mountCreateDialog(root = document, { isAdmin = () => false } = {}) {
+  templateAudience = isAdmin;
   root.addEventListener('click', event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.('a[href]');

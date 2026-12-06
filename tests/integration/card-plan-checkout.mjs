@@ -513,7 +513,7 @@ try {
   await fullyReturned.goto(env.PUBLIC_BASE_URL + '/admin/plan-orders?q=' + expired.code);
   await fullyReturned.exposeFunction('adminQuery', url => first.adminOrders(admin, new URL(url, env.PUBLIC_BASE_URL).searchParams));
   await fullyReturned.addScriptTag({ content: await bundle('web/js/pages/admin-plan-orders.js') });
-  await fullyReturned.evaluate(() => globalThis.UI.mountAdminPlanOrders(document.querySelector('main'), { api: { get: globalThis.adminQuery } }).ready);
+  await fullyReturned.evaluate(() => globalThis.UI.mountAdminPlanOrders(globalThis.document.querySelector('main'), { api: { get: globalThis.adminQuery } }).ready);
   assert.equal(await fullyReturned.locator('[data-order]').count(), 1);
   assert.match(await fullyReturned.locator('.admin-status').innerText(), /Đã hoàn toàn bộ/);
   assert.equal(await fullyReturned.locator('[data-reconcile]').count(), 0);
@@ -569,7 +569,7 @@ async function checkStudioOpeningPrice(context, bundle, origin, service, db, own
   assert.deepEqual([retry.id, retry.checkoutUrl], [order.id, null]);
   await page.goto(origin + '/studio/card-plan/' + order.id);
   await page.addScriptTag({ content: await bundle('web/js/features/card-plan/plan-result.js') });
-  await page.evaluate(payload => globalThis.UI.mountCardPlanResult(document.querySelector('main'), {
+  await page.evaluate(payload => globalThis.UI.mountCardPlanResult(globalThis.document.querySelector('main'), {
     orderId: payload.order.id, api: { get: async () => payload },
   }).ready, review);
   assert.match(await page.locator('h1').innerText(), /đối soát/i);
@@ -622,7 +622,7 @@ async function checkFeeSwitchDuringCheckout(context, bundle, origin, buyerServic
   const page = await context.newPage();
   await page.goto(origin + '/studio/card-plan/' + order.id);
   await page.addScriptTag({ content: await bundle('web/js/features/card-plan/plan-result.js') });
-  await page.evaluate(payload => globalThis.UI.mountCardPlanResult(document.querySelector('main'), {
+  await page.evaluate(payload => globalThis.UI.mountCardPlanResult(globalThis.document.querySelector('main'), {
     orderId: payload.order.id, api: { get: async () => payload },
   }).ready, pending);
   assert.equal(await page.locator('[data-plan-result] h1').count(), 1);
@@ -672,7 +672,7 @@ async function checkAddonReturn(context, bundle, origin, service, owner, designI
   await page.exposeFunction('readOrder', id => service.orderStatus(owner, id));
   const action = async order => {
     await page.addScriptTag({ content: script });
-    await page.evaluate(id => globalThis.UI.mountCardPlanResult(document.querySelector('main'), {
+    await page.evaluate(id => globalThis.UI.mountCardPlanResult(globalThis.document.querySelector('main'), {
       orderId: id, api: { get: () => globalThis.readOrder(id) },
     }).ready, order.id);
     return page.locator('[data-plan-continue]').getAttribute('href');
@@ -715,11 +715,11 @@ async function checkLargeOrderExport(context, bundle, origin, service, setup, ow
   await page.goto(origin + '/admin/plan-orders?' + filter + '&page=99');
   await page.exposeFunction('readOrders', path => service.adminOrders(admin, new URL(path, origin).searchParams));
   await page.addScriptTag({ content: await bundle('web/js/pages/admin-plan-orders.js') });
-  await page.evaluate(() => globalThis.UI.mountAdminPlanOrders(document.querySelector('main'), { api: { get: globalThis.readOrders } }).ready);
+  await page.evaluate(() => globalThis.UI.mountAdminPlanOrders(globalThis.document.querySelector('main'), { api: { get: globalThis.readOrders } }).ready);
   assert.equal(await page.locator('[data-order]').count(), 7);
   assert.equal(new URL(page.url()).searchParams.get('page'), '51');
   await page.locator('[data-page="50"]').click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-order]').length === 20);
+  await page.waitForFunction(() => globalThis.document.querySelectorAll('[data-order]').length === 20);
   assert.equal(new URL(page.url()).searchParams.get('q'), '7100000');
   assert.equal(new URL(page.url()).searchParams.get('status'), 'paid');
   const downloadReady = page.waitForEvent('download');

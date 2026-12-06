@@ -95,14 +95,16 @@ export async function runHomeBrowser(base) {
             const trigger = page.locator('.nav-links [data-nav-type="invitation"]');
             const greeting = page.locator('.nav-links [data-nav-type="greeting"]');
             const exploreMenu = page.locator('#nav-explore-menu');
+            // Thanh ngang trên máy có chuột: rê vào là mở, không có mũi tên; bấm khi đang mở do rê chuột thì vẫn giữ mở.
+            assert.equal(await trigger.locator('svg').count(), 0);
             await trigger.hover();
-            assert.equal(await exploreMenu.isVisible(), false);
-            await trigger.click();
             await exploreMenu.waitFor();
+            assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+            await trigger.click();
             assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
             await exploreMenu.locator('[data-nav-panel="invitation"]').waitFor({ state: 'visible' });
             assert.equal(await exploreMenu.locator('[data-nav-panel="invitation"] .nav-explore__occasions a').count(), 7);
-            await greeting.click();
+            await greeting.hover();
             assert.equal(await greeting.getAttribute('aria-expanded'), 'true');
             assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
             await exploreMenu.locator('[data-nav-panel="greeting"]').waitFor({ state: 'visible' });
@@ -113,8 +115,16 @@ export async function runHomeBrowser(base) {
             ]);
             assert(categories.x + categories.width < sample.x, 'The sample sits beside the occasion list');
             await exploreMenu.locator('[data-nav-panel="greeting"] a').nth(1).hover();
+            assert.equal(await greeting.getAttribute('aria-expanded'), 'true');
+            // Rời chuột khỏi thanh và menu: menu tự đóng sau một nhịp ngắn.
             await page.mouse.move(10, 600);
-            assert.equal(await exploreMenu.isVisible(), true);
+            await exploreMenu.waitFor({ state: 'hidden' });
+            assert.equal(await greeting.getAttribute('aria-expanded'), 'false');
+            // Bàn phím: Enter mở, Tab vào mục đầu, Escape đóng và trả focus về nút.
+            await greeting.focus();
+            await page.keyboard.press('Enter');
+            // Chờ mục đầu hiện hẳn: với reduced motion, visibility kế thừa trễ một khung hình (.01ms trên mọi phần tử).
+            await exploreMenu.locator('[data-nav-panel="greeting"] a').first().waitFor();
             await page.keyboard.press('Tab');
             assert.equal(await exploreMenu.locator('[data-nav-panel="greeting"] a').first().evaluate(node => node === node.ownerDocument.activeElement), true);
             await page.keyboard.press('Escape');

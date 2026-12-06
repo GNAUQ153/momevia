@@ -637,6 +637,17 @@
     padding-block: max(0px, calc((var(--occasion-card-height) - var(--occasion-row-height)) / 2));
   }
 
+  .landing-occasion > span {
+    opacity: var(--occasion-label-opacity, .7);
+    scale: var(--occasion-label-scale, .87);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-occasion > span {
+      transition: opacity 190ms var(--ease), scale 190ms var(--ease);
+    }
+  }
+
   .landing-occasion__art {
     inset-block: 50% auto;
     display: grid;
@@ -681,6 +692,8 @@
   .landing-occasions__list li:has(.landing-occasion:hover),
   .landing-occasions__list:not(:has(.landing-occasion:hover)) li:has(.landing-occasion:focus-visible) {
     --art-opacity: 1;
+    --occasion-label-opacity: 1;
+    --occasion-label-scale: 1;
     --occasion-spread: 0;
     --occasion-spread-duration: 460ms;
     --occasion-fade: 290ms;

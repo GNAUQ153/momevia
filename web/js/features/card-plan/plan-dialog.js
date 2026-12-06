@@ -1,10 +1,9 @@
 // Hộp thoại Gói thiệp: cho người gửi thấy thiệp đang dùng gì thuộc gói, chọn số người nhận và thanh toán qua payOS.
 // Số tiền hiển thị chỉ để xem trước; máy chủ tính lại khi tạo đơn.
 import { formatCurrency, t } from '../../core/i18n.js';
-import { errorCopy } from '../../core/api.js';
 import { icon } from '../../ui/icons.js';
 import { node, trapDialog } from '../canvas-editor/dom.js';
-import { CARD_PLAN_LIMITS, cardPlanOrderAmount } from '../../shared/card-plan.js';
+import { CARD_PLAN_LIMITS, cardPlanOrderAmount, cardPlanQuote } from '../../shared/card-plan.js';
 
 const html = (markup) => {
   const template = document.createElement('template');
@@ -15,7 +14,7 @@ const html = (markup) => {
 // Tham số tiền cho t(): định dạng theo ngôn ngữ đang chọn, không chèn mã đánh dấu HTML vào chữ thuần.
 const money = value => ({ format: 'currency', value });
 
-export const pendingPublishKey = designId => `momevia:card-plan:publish:${designId}`;
+export const cardPlanReturnKey = orderId => `momevia:card-plan:return:${orderId}`;
 
 function lockedLines(usage) {
   const lines = [];
@@ -30,15 +29,42 @@ function lockedLines(usage) {
  * Mở hộp thoại mua gói cho một bản thiết kế.
  * @returns {Promise<'paid' | 'redirect' | null>} 'paid' khi gói đã mở ngay (thanh toán mô phỏng), 'redirect' khi chuyển sang payOS.
  */
-export async function openCardPlanDialog({ request, designId, signal, dialogs = new Set(), mode = 'publish', returnPath = null }) {
+export async function openCardPlanDialog(options) {
+  let previousBlocks;
+  for (;;) {
+    const result = await showQuote(options, previousBlocks);
+    if (typeof result !== 'number') return result;
+    previousBlocks = result;
+  }
+}
+
+async function showQuote({ request, designId, signal, dialogs = new Set(), mode = 'publish' }, previousBlocks) {
   if (signal?.aborted) return null;
-  const state = await request(`/designs/designs/${encodeURIComponent(designId)}/card-plan`);
-  if (signal?.aborted || !state.active || !state.quote) return null;
-  const config = await request('/designs/card-plan/config');
-  const settings = config.settings;
-  const quote = state.quote;
-  const minimum = mode === 'addon' ? Math.max(1, quote.blocks) : quote.blocks;
-  let blocks = minimum;
+  const timedSignal = parent => AbortSignal.any([...(parent ? [parent] : []), AbortSignal.timeout(12000)]);
+  const state = await request(`/designs/designs/${encodeURIComponent(designId)}/card-plan`, undefined, { signal: timedSignal(signal) });
+  if (signal?.aborted || !state.active) return null;
+  const settings = state.settings;
+  const quote = mode === 'addon' && !state.purchasePaused && state.payment
+    ? cardPlanQuote(settings, state.plan, 0) : state.quote;
+  if (state.purchasePaused || !quote) {
+    const title = t(state.purchasePaused ? 'cardPlan.dialog.paused' : 'cardPlan.dialog.quoteLimitTitle');
+    const hint = state.purchasePaused ? t('cardPlan.dialog.pausedHint')
+      : t('cardPlan.dialog.quoteLimitHint', { blocks: CARD_PLAN_LIMITS.maxBlocks, capacity: CARD_PLAN_LIMITS.maxRecipients });
+    const close = node('button', { type: 'button', class: 'btn btn--outline' }, t('cardPlan.dialog.later'));
+    const dialog = node('dialog', { class: 'editor-preview-dialog gift-access-dialog card-plan-dialog', 'aria-label': title },
+      node('h2', {}, title), node('p', {}, hint),
+      node('a', { href: '/studio' }, t('studio.plans.title')), close);
+    document.body.append(dialog);
+    dialogs.add(dialog);
+    return new Promise(resolve => {
+      const dismiss = trapDialog(dialog, () => { dialogs.delete(dialog); resolve(null); }, { signal });
+      close.addEventListener('click', dismiss, { once: true });
+    });
+  }
+  const minimum = quote.blocks;
+  const included = state.plan.paid ? state.plan.capacity : settings.baseRecipients;
+  const maximum = Math.min(CARD_PLAN_LIMITS.maxBlocks, Math.floor((CARD_PLAN_LIMITS.maxRecipients - included) / settings.addonRecipients));
+  let blocks = Math.max(minimum, Math.min(previousBlocks ?? minimum, maximum));
   const lifetime = new AbortController();
   const usage = lockedLines(state.usage);
   const paid = state.plan.paid;
@@ -49,6 +75,7 @@ export async function openCardPlanDialog({ request, designId, signal, dialogs = 
   const lines = node('dl', { class: 'card-plan-dialog__lines' });
   const total = node('strong', { class: 'card-plan-dialog__total-value' });
   const error = node('p', { class: 'card-plan-dialog__error', role: 'alert', hidden: true });
+  if (previousBlocks !== undefined) { error.hidden = false; error.textContent = t('cardPlan.error.quoteChanged'); }
   const pay = node('button', { type: 'submit', class: 'editor-primary card-plan-dialog__pay' });
   const benefits = paid ? [] : [
     t('cardPlan.dialog.benefit.features'), t('cardPlan.dialog.benefit.list'),
@@ -76,7 +103,7 @@ export async function openCardPlanDialog({ request, designId, signal, dialogs = 
     node('div', { class: 'card-plan-dialog__total' }, node('span', {}, t('cardPlan.dialog.total')), total),
     error,
     node('p', { class: 'card-plan-dialog__secure' }, html(`<span>${icon('shield', 14)}</span>`),
-      t(state.payment === 'demo' ? 'cardPlan.dialog.demo' : 'cardPlan.dialog.payos')),
+      t((state.simulated || state.payment === 'demo') ? 'cardPlan.dialog.demo' : 'cardPlan.dialog.payos')),
     node('div', { class: 'gift-access-actions card-plan-dialog__actions' },
       node('button', { type: 'button', 'data-plan-close': '' }, t('cardPlan.dialog.later')), pay));
 
@@ -86,12 +113,14 @@ export async function openCardPlanDialog({ request, designId, signal, dialogs = 
     count.value = t('cardPlan.dialog.people', { count: capacity });
     less.disabled = blocks <= minimum;
     more.disabled = blocks >= CARD_PLAN_LIMITS.maxBlocks || capacity + settings.addonRecipients > CARD_PLAN_LIMITS.maxRecipients;
+    pay.disabled = capacity > CARD_PLAN_LIMITS.maxRecipients;
+    if (pay.disabled) { error.hidden = false; error.textContent = t('cardPlan.dialog.purchaseLimit'); }
     const rows = [];
     if (!paid) rows.push([t('cardPlan.dialog.base', { count: settings.baseRecipients }), formatCurrency(settings.basePriceVnd)]);
     if (blocks) rows.push([t('cardPlan.dialog.addon', { count: blocks * settings.addonRecipients, blocks }), formatCurrency(blocks * settings.addonPriceVnd)]);
     lines.replaceChildren(...rows.flatMap(([label, value]) => [node('dt', {}, label), node('dd', {}, value)]));
     total.textContent = formatCurrency(amount.amountVnd);
-    pay.textContent = t(state.payment === 'demo' ? 'cardPlan.dialog.payDemo' : 'cardPlan.dialog.pay', { amount: money(amount.amountVnd) });
+    pay.textContent = t((state.simulated || state.payment === 'demo') ? 'cardPlan.dialog.payDemo' : 'cardPlan.dialog.pay', { amount: money(amount.amountVnd) });
   }
   less.addEventListener('click', () => { blocks = Math.max(minimum, blocks - 1); render(); }, { signal: lifetime.signal });
   more.addEventListener('click', () => { blocks += 1; render(); }, { signal: lifetime.signal });
@@ -115,25 +144,43 @@ export async function openCardPlanDialog({ request, designId, signal, dialogs = 
     const idempotencyKey = globalThis.crypto.randomUUID();
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      pay.disabled = true;
+      if (pay.disabled) return;
+      pay.disabled = less.disabled = more.disabled = true;
       error.hidden = true;
       try {
-        const { order } = await request(`/designs/designs/${encodeURIComponent(designId)}/card-plan/orders`, { idempotencyKey, blocks });
+        const { order } = await request(`/designs/designs/${encodeURIComponent(designId)}/card-plan/orders`, { idempotencyKey, blocks, expectedCapacity: state.plan.capacity, quoteRevision: state.revision }, { signal: timedSignal(lifetime.signal) });
+        if (closed) return;
         if (order.status === 'paid') {
           result = 'paid';
           closeDialog();
           return;
         }
-        if (!order.checkoutUrl) throw new Error(t('cardPlan.error.link'));
         try {
-          sessionStorage.setItem(pendingPublishKey(designId), JSON.stringify({ orderId: order.id, returnPath: returnPath ?? location.pathname, mode }));
+          sessionStorage.setItem(cardPlanReturnKey(order.id), mode);
         } catch { /* Không có sessionStorage: trang kết quả vẫn có nút quay lại thiệp. */ }
         result = 'redirect';
-        location.assign(order.checkoutUrl);
+        location.assign(order.checkoutUrl || `/studio/card-plan/${encodeURIComponent(order.id)}`);
       } catch (failure) {
-        error.textContent = errorCopy(failure);
+        if (closed) return;
+        if (failure.messageKey === 'cardPlan.error.paymentUnavailable') {
+          pay.disabled = less.disabled = more.disabled = true;
+          error.replaceChildren(t('cardPlan.dialog.pausedHint'), ' ', node('a', { href: '/studio' }, t('studio.plans.title')));
+          error.hidden = false;
+          return;
+        }
+        if (failure.messageKey === 'cardPlan.error.quoteChanged' || failure.messageKey === 'cardPlan.error.stale') {
+          result = blocks;
+          closeDialog();
+          return;
+        }
+        render();
+        const uncertain = !failure.status || failure.status >= 500;
+        error.textContent = uncertain ? t('cardPlan.dialog.retryOrder') : failure.message || t('cardPlan.error.link');
+        if (uncertain) less.disabled = more.disabled = true;
+        if (uncertain || failure.messageKey === 'cardPlan.error.openOrder') {
+          error.append(' ', node('a', { href: '/studio' }, t('studio.plans.title')));
+        }
         error.hidden = false;
-        pay.disabled = false;
       }
     }, { signal: lifetime.signal });
   });

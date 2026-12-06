@@ -631,6 +631,7 @@ export class CardStudio {
       canUploadDesignMedia: Boolean(studio.#host.canUploadDesignMedia),
       openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
       catalogTopics: studio.#host.catalogTopics,
+      publishedEdit: studio.#host.publishedEdit,
       resourceOptions,
       pageId: () => studio.#pageId,
       selectPage: id => studio.#selectPage(id),

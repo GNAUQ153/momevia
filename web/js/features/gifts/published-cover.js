@@ -121,6 +121,7 @@ export async function downloadPublishedCover(api, slug, isCurrent = () => true) 
   } catch { throw new Error(t('gift.cover.failed')); }
   if (!isCurrent()) return null;
   const status = await api.get(route + '/status');
+  if (status.contentRevision !== cover.contentRevision) throw new Error(t('gift.contentEdit.conflict'));
   if (status.eventVersion !== cover.eventVersion) throw new Error(t('gift.correction.conflict'));
   if (!isCurrent()) return null;
   const link = document.createElement('a');

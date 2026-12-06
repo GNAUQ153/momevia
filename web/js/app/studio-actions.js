@@ -24,6 +24,16 @@ export function createStudioActions({
     if (await copyText(control) && id) trackGiftAction('link_copied', id);
   };
   return [
+    [["edit-published-gift"], async (_action, element) => {
+      if (element.disabled) return;
+      element.disabled = true;
+      element.dataset.mutationId ||= crypto.randomUUID();
+      try {
+        const { design } = await api.post(`/gifts/gifts/mine/${encodeURIComponent(element.dataset.id)}/content-edit`,
+          { mutationId: element.dataset.mutationId });
+        if (element.isConnected) await navigate(`/design/${encodeURIComponent(design.id)}`);
+      } finally { if (element.isConnected) element.disabled = false; }
+    }],
     [["correct-event"], async (_action, element) => {
       const { gift } = await api.get('/gifts/gifts/mine/' + encodeURIComponent(element.dataset.id) + '/event');
       const { openEventCorrection } = await import('../features/gifts/event-correction.js');
@@ -90,10 +100,20 @@ export function createStudioActions({
       } finally { if (element.isConnected) element.disabled = false; }
       return;
     }],
+    [["studio-receipt"], async (_action, element) => {
+      if (element.disabled) return;
+      element.disabled = true;
+      try {
+        const { receipt } = await api.get('/checkout/payments/orders/' + encodeURIComponent(element.dataset.id) + '/receipt');
+        if (element.isConnected) openModal(`<h2>${text('payment.receipt.title', { receipt: receipt.receiptNo })}</h2>
+          <p>${e(receipt.templateTitle)}</p><p>${text('payment.receipt.amount', { amount: { format: 'currency', value: receipt.amountVnd } })}</p>
+          <p>${text('payment.receipt.reference', { reference: receipt.transactionReference })}</p>`);
+      } finally { if (element.isConnected) element.disabled = false; }
+    }],
     [["card-plan-addon"], async (_action, element) => {
       const { openCardPlanDialog } = await import('../features/card-plan/plan-dialog.js');
-      const request = (path, body) => (body === undefined ? api.get(path) : api.post(path, body));
-      const outcome = await openCardPlanDialog({ request, designId: element.dataset.designId, mode: 'addon', returnPath: '/studio' });
+      const request = (path, body, options) => (body === undefined ? api.get(path, options) : api.post(path, body, options));
+      const outcome = await openCardPlanDialog({ request, designId: element.dataset.designId, mode: 'addon' });
       if (outcome === 'paid') await refreshStudio('gifts');
     }],
     [["recipient-results"], async (action, element) => {

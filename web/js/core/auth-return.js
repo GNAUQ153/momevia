@@ -6,7 +6,8 @@ export function authDestination(path) {
   if (typeof path !== 'string' || !path.startsWith('/') || /^\/[/\\]/.test(path) || /[\\\u0000-\u0020]/.test(path)) return null;
   const url = new URL(path, location.origin);
   if (url.origin !== location.origin || url.pathname !== path.split(/[?#]/, 1)[0]) return null;
-  if (url.pathname === '/account-sessions') return url.search || url.hash ? null : path;
+  if (url.pathname === '/account-sessions' || /^\/studio\/card-plan\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(url.pathname))
+    return url.search || url.hash ? null : path;
   const allowed = /^(?:\/|\/(?:explore|studio|privacy-center)|\/(?:design|success)\/[a-z0-9_-]{1,128})$/i;
   if (!allowed.test(url.pathname)) return null;
 

@@ -6,6 +6,7 @@ export const studioSpaceFilters = Object.freeze([
   { id: 'all', key: 'studio.space.filter.all', symbol: 'layers' },
   { id: 'drafts', endpoint: 'drafts', key: 'studio.space.filter.drafts', symbol: 'pencil' },
   { id: 'gifts', endpoint: 'gifts', key: 'studio.space.filter.gifts', symbol: 'send' },
+  { id: 'plans', endpoint: 'card-plan-orders', key: 'studio.plans.title', symbol: 'credit-card' },
   { id: 'orders', endpoint: 'receipts', key: 'studio.space.filter.orders', symbol: 'credit-card' },
   { id: 'trash', endpoint: 'trash', key: 'studio.trash.title', symbol: 'trash' },
 ]);

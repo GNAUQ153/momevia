@@ -19,12 +19,15 @@ const fold = value => String(value).normalize('NFD').replace(/\p{M}/gu, '').repl
 
 function statusBanner(view) {
   const { settings } = view;
-  const state = !view.storage.available ? 'migration' : !view.payment ? 'payment' : settings.enabled ? 'on' : 'off';
+  const state = view.storage.migrationRequired || !view.storage.available ? 'migration' : !settings.enabled ? 'off' : !view.payment ? 'payment' : view.purchasePaused ? 'outage' : 'on';
   const webhook = new URL(view.webhookPath, location.origin).href;
   return `<div class="admin-plan-banner admin-plan-banner--${state}" role="status">
     <span class="admin-plan-banner__icon">${icon(state === 'on' ? 'check-circle' : state === 'off' ? 'lock' : 'shield', 20)}</span>
     <div><strong>${text('admin.cardPlan.state.' + state)}</strong>
       <p>${text('admin.cardPlan.stateHint.' + state, { migration: view.storage.migrationRequired ?? '' })}</p>
+      ${view.payment === 'payos' && settings.enabled && state !== 'migration' ? `<button type="button" class="btn btn--outline" data-change-purchases>
+        ${text(view.purchasePaused ? 'admin.cardPlan.resume' : 'admin.cardPlan.pause')}</button><span role="status" data-purchase-feedback></span>` : ''}
+      ${view.purchasePaused ? `<a class="btn btn--outline" data-link href="/admin/plan-orders">${text('admin.planOrders.title')}</a>` : ''}
       ${view.payment === 'payos' || state === 'payment' ? `<p class="admin-plan-banner__webhook">${text('admin.cardPlan.webhook')}
         <code>${e(webhook)}</code> <button type="button" class="btn btn--outline" data-copy="${e(webhook)}">${icon('copy', 15)} ${text('studio.gifts.copy')}</button></p>` : ''}
     </div>
@@ -36,7 +39,7 @@ function examples(settings) {
     .filter((value, index, list) => list.indexOf(value) === index && value <= 1000)
     .map(count => {
       const quote = cardPlanQuote(settings, null, count);
-      return `<li><span>${text('admin.cardPlan.exampleRecipients', { count })}</span><strong>${moneyText(quote.amountVnd)}</strong></li>`;
+      return `<li><span>${text('admin.cardPlan.exampleRecipients', { count })}</span><strong>${quote ? moneyText(quote.amountVnd) : text('cardPlan.dialog.quoteLimitTitle')}</strong></li>`;
     }).join('');
 }
 
@@ -229,6 +232,21 @@ export function mountAdminCardPlan(host, { api }) {
   }, { signal });
 
   host.addEventListener('click', async event => {
+    const purchaseButton = event.target.closest('[data-change-purchases]');
+    if (purchaseButton) {
+      if (purchaseButton.disabled) return;
+      purchaseButton.disabled = true;
+      try {
+        const response = await api.post('/designs/admin/card-plan/purchases',
+          { paused: !view.purchasePaused, expectedPauseId: view.pauseId }, { signal });
+        Object.assign(view, { purchasePaused: response.purchasePaused, pauseId: response.pauseId, payment: response.payment });
+        purchaseButton.closest('.admin-plan-banner').outerHTML = statusBanner(view);
+      } catch (error) {
+        if (!signal.aborted) host.querySelector('[data-purchase-feedback]').textContent = error.message;
+        purchaseButton.disabled = false;
+      }
+      return;
+    }
     const effect = event.target.closest('[data-lock-effect]');
     const sticker = event.target.closest('[data-lock-sticker]');
     const bulk = event.target.closest('[data-sticker-bulk]');
@@ -278,14 +296,23 @@ export function mountAdminCardPlan(host, { api }) {
     } else if (form.matches('[data-grant-form]')) {
       const feedback = form.querySelector('[data-grant-feedback]');
       if (!form.reportValidity()) return;
+      const button = form.querySelector('[type=submit]');
+      if (button.disabled) return;
+      button.disabled = true;
+      const signature = JSON.stringify([form.elements.designId.value, form.elements.recipients.value, form.elements.reason.value]);
+      if (form.dataset.signature !== signature) {
+        form.dataset.signature = signature;
+        form.dataset.requestKey = crypto.randomUUID();
+      }
       try {
         const result = await api.post('/designs/admin/card-plan/grants', { designId: form.elements.designId.value.trim().toLowerCase(),
-          recipients: Number(form.elements.recipients.value), reason: form.elements.reason.value }, { signal });
+          recipients: Number(form.elements.recipients.value), idempotencyKey: form.dataset.requestKey, reason: form.elements.reason.value }, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
         feedback.textContent = t('admin.cardPlan.granted', { capacity: result.plan.capacity });
+        delete form.dataset.signature;
         form.reset();
       } catch (error) {
-        feedback.textContent = error.translation || error.message;
-      }
+        feedback.textContent = error.message;
+      } finally { button.disabled = false; }
     }
   }, { signal });
 

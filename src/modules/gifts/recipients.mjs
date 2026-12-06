@@ -20,7 +20,8 @@ export function createRecipients(settings, ownerId) {
     ? settings.names.map(item => ({ id: randomUUID(), token: randomId(32), name: item.name.trim().normalize('NFC'), row: item.row, source: 'list', createdAt: new Date().toISOString() })) : [] };
 }
 export function receiptFor(gift, token, required = true) {
-  if (!['list', 'self'].includes(gift.recipientMode)) return null;
+  if (gift.deliveryMode === 'single' && !token) return null;
+  if (gift.deliveryMode !== 'single' && !['list', 'self'].includes(gift.recipientMode)) return null;
   const record = typeof token === 'string' && gift.recipients?.find(r => r.token.length === token.length
     && Buffer.byteLength(token) === Buffer.byteLength(r.token) && timingSafeEqual(Buffer.from(r.token), Buffer.from(token)));
   if (!record && required) throw namingError('recipient.error.receipt', 403);

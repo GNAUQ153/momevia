@@ -12,6 +12,7 @@ import { openGiftAccessDialog } from "../features/canvas-editor/gift-access-dial
 import { button, node, trapDialog } from "../features/canvas-editor/dom.js";
 import { trackDraftEdit } from "../features/analytics/journey.js";
 import { CardStudio } from "../features/card-studio/studio/studio.js";
+import { selectControl } from "../ui/select.js";
 import { openCardPreview } from "../features/card-studio/preview-dialog.js";
 import { createSendNotice } from "../features/card-studio/studio/send-notice.js";
 
@@ -146,8 +147,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     studioLifetime = new AbortController();
     const title = node("input", { class: "editor-title", "aria-label": message("editor.fields.title"), "data-editor-field": "title",
       title: message("cardStudio.top.rename"), value: store.get().title, maxlength: catalogPath ? 160 : 120 });
-    const mode = catalogPath && node('select', { 'data-set-mode': '', 'aria-label': message('catalog.cardType.label') },
-      ...['greeting', 'invitation'].map(value => node('option', { value }, message('shell.nav.exploreMenu.' + value))));
+    const mode = catalogPath && selectControl({ label: message('catalog.cardType.label'),
+      options: ['greeting', 'invitation'].map(value => [value, message('shell.nav.exploreMenu.' + value)]) });
+    if (mode) mode.dataset.setMode = '';
     sendNotice = createSendNotice({
       focusBinding: key => studio.focusBinding(key),
       restoreFocus: () => main.querySelector('[data-editor-action="publish"]')?.focus(),
@@ -169,6 +171,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       cardPlan,
       commit,
       upload: uploadPhoto,
+      canUploadDesignMedia: user?.role === 'admin',
       openStickerLibraryUpload: user?.role === 'admin' ? safe(openStickerLibraryUpload) : null,
       uploadAudio,
       uploadMusic,
@@ -327,8 +330,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   function openPreview() {
     if (assetPending) throw new Error(t("editor.preview.waitPhoto"));
     closePreview?.();
+    const document = structuredClone(store.get().document);
+    if (!catalogPath) document.personalization = { version: 1, mode: 'manual' };
     closePreview = openCardPreview({
-      document: structuredClone(store.get().document), assetUrl, signal, dialogs,
+      document, assetUrl, signal, dialogs,
       sendLabel: catalogPath ? publishLabel : undefined,
       onSend: () => void safe(publish)(),
       onClose: () => { closePreview = null; },
@@ -336,6 +341,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }
 
   // Xuất bản: lưu → kiểm tra trước → chọn quyền truy cập → tạo quà → trang thành công có link và QR.
+  let deliveryDraft;
   async function publish() {
     if (publishing) return;
     publishing = true;
@@ -358,7 +364,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         return;
       }
       markStatus("editor.status.checking", "saving");
-      const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision });
+      const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision, delivery: true });
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
       if (!preflight.canPublish) {
         if (await offerCardPlan(preflight.blockers)) return;
@@ -366,11 +372,15 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         return;
       }
       sendNotice.clear();
-      const options = await openGiftAccessDialog({ message, signal, dialogs, document: store.get().document });
+      const document = store.get().document;
+      const savedNames = document.personalization?.names ?? [];
+      deliveryDraft ??= { mode: savedNames.length ? 'roster' : 'single',
+        rows: savedNames.map(({ name }) => ({ name, displayName: '', password: '' })) };
+      const options = await openGiftAccessDialog({ message, signal, dialogs, document, deliveryDraft });
       if (!options || disposed) return;
       const { access, password } = options;
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
-      const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}${password ? ':locked' : ''}`;
+      const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}:${options.delivery.mode}${password ? ':locked' : ''}`;
       let intent;
       try { intent = sessionStorage.getItem(key); } catch { /* Không có sessionStorage. */ }
       intent ||= newId();
@@ -382,10 +392,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
           designId: design.id, expectedRevision: saved.revision, expectedDocumentHash: preflight.documentHash, idempotencyKey: intent, ...options,
         });
       } catch (error) {
-        if (!password || error.code !== 'IDEMPOTENCY_CONFLICT') throw error;
+        if (error.code !== 'IDEMPOTENCY_CONFLICT') throw error;
         // An earlier request already committed this intent. Offer an explicit new publish.
         try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
-        throw new Error(t('gift.password.publishConflict'));
+        throw new Error(t('delivery.publishConflict'));
       }
       try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
       publishing = false;

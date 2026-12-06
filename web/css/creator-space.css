@@ -421,19 +421,6 @@
   font-size: 0.875rem;
 }
 
-.creator-space .field input,
-.creator-space .field textarea {
-  min-height: 48px;
-  background: #fffdff;
-  font-size: 1rem;
-  transition: border-color var(--ui-control-ease), box-shadow var(--ui-control-ease);
-}
-
-.creator-space .field :is(input, textarea):focus {
-  border-color: var(--purple);
-  box-shadow: 0 0 0 4px rgb(97 54 223 / 8%);
-}
-
 .creator-form__next {
   display: flex;
   align-items: flex-start;
@@ -663,7 +650,7 @@
   font-size: 1rem;
 }
 
-.creator-space :is(a, button, input, textarea):focus-visible {
+.creator-space a:focus-visible {
   outline: 3px solid var(--ui-focus-ring);
   outline-offset: 4px;
 }

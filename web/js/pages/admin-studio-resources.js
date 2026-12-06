@@ -1,5 +1,7 @@
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, fieldMarkup as field, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { escapeHtml as e } from '../core/api.js';
-import { attr, currentLocale, priceText, t, text } from '../core/i18n.js';
+import { attr, currentLocale, message, priceText, t, text } from '../core/i18n.js';
 import { createCardDesign, CARD_CHOICES } from '../shared/card-studio/index.js';
 import { CARD_FONTS, CardView } from '../features/card-studio/render/card.js';
 import { applyBackground, CardExperience } from '../features/card-studio/render/experience.js';
@@ -20,9 +22,8 @@ const maxPrice = 999999999;
 const samplePhoto = '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png';
 const audioSrc = /^(?:\/assets\/music\/(?:[a-z0-9_-]+\/)*[a-z0-9._-]+\.(?:mp3|wav|ogg)|\/api\/designs\/sfx\/[a-z0-9_-]+\/[a-z0-9_-]+)$/i;
 
-const field = (label, input) => `<label class="field"><span>${label}</span>${input}</label>`;
-const formInput = (name, value = '', attributes = '') => `<input name="${name}" value="${e(value)}" ${attributes}>`;
-const formArea = (name, value = '') => `<textarea name="${name}" maxlength="1000" rows="2">${e(value)}</textarea>`;
+const formInput = (name, value = '', attributes) => inputMarkup({ name, value, ...attributes });
+const formArea = (name, value) => textareaMarkup({ name, maxlength: 1000, rows: 2 }, value);
 const selections = (values, label) => values.map(value => `<option value="${e(value)}">${label(value)}</option>`).join('');
 const button = (label, props = '', style = 'outline') => `<button class="btn btn--${style}" ${props}>${label}</button>`;
 const requestError = error => `<p role="alert">${error.messageKey ? text(error.messageKey) : e(error.message)}</p>`;
@@ -36,8 +37,8 @@ const catalogActions = item => [
 
 function commandForm(actions, reasons, inline = false) {
   return `<form class="admin-studio-resources__actions${inline ? ' admin-resource-inline-form' : ''}" data-resource-action${inline ? '="inline"' : ''}>
-    ${field(catalogCopy('reason'), `<select required name="reason"><option value="">${copy('commerce.chooseReason')}</option>
-      ${selections(reasons, value => text('admin.audit.reason.' + value))}</select>`)}
+    ${field(catalogCopy('reason'), selectMarkup({ required: true, name: 'reason' }, `<option value="">${copy('commerce.chooseReason')}</option>
+      ${selections(reasons, value => text('admin.audit.reason.' + value))}`))}
     ${actions.map(action => button(catalogCopy('action.' + action), `type="submit" value="${action}"`)).join('')}
     ${inline ? button(text('common.actions.close'), 'type="button" data-resource-inline-close') : ''}
   </form>`;
@@ -60,10 +61,10 @@ function rowPrice(item, writable) {
   if (!writable) return price(amount) + published;
   return `<form class="resource-price-editor" data-row-price="${e(item.id)}" data-revision="${item.revision}">
     <label><span class="visually-hidden">${copy('commerce.priceField')} · ${local(item.draft.name)}</span>
-      <input type="number" inputmode="numeric" name="priceVnd" min="0" max="${maxPrice}" step="1"
-        value="${amount ?? ''}" ${attr('placeholder', 'admin.studioResources.commerce.unset')} aria-describedby="resource-price-note">
+      ${inputMarkup({ type: 'number', inputmode: 'numeric', name: 'priceVnd', min: 0, max: maxPrice, step: 1,
+        value: amount ?? '', placeholder: message('admin.studioResources.commerce.unset'), 'aria-describedby': 'resource-price-note' })}
     </label>
-    <button type="submit" class="admin-resource-compare__command" disabled>${copy('savePrice')}</button>
+    ${buttonMarkup({ type: 'submit', class: 'admin-resource-compare__command', disabled: true }, copy('savePrice'))}
     ${amount === 0 ? `<small>${price(0)}</small>` : ''}${published}
     <div data-price-error role="alert"></div>
   </form>`;
@@ -140,17 +141,17 @@ function detailMarkup(item, writable, reasons) {
     <h3 id="resource-edit-fields">${copy('settings')}</h3>
     <form data-resource-edit>
       <fieldset${writable ? '' : ' disabled'}>
-        ${field(text('adminLibrary.nameVi'), formInput('nameVi', draft.name.vi, 'maxlength="160" required'))}
-        ${field(text('adminLibrary.nameEn'), formInput('nameEn', draft.name.en, 'maxlength="160" required'))}
+        ${field(text('adminLibrary.nameVi'), formInput('nameVi', draft.name.vi, { maxlength: 160, required: true }))}
+        ${field(text('adminLibrary.nameEn'), formInput('nameEn', draft.name.en, { maxlength: 160, required: true }))}
         ${field(catalogCopy('descriptionVi'), formArea('descriptionVi', draft.description.vi))}
         ${field(catalogCopy('descriptionEn'), formArea('descriptionEn', draft.description.en))}
-        ${field(catalogCopy('order'), formInput('order', draft.order, 'type="number" min="0" max="100000" required'))}
+        ${field(catalogCopy('order'), formInput('order', draft.order, { type: 'number', min: 0, max: 100000, required: true }))}
         ${field(copy('commerce.priceField'), formInput('priceVnd', draft.priceVnd ?? '',
-          `type="number" inputmode="numeric" min="0" max="${maxPrice}" step="1" aria-describedby="resource-price-description"`))}
+          { type: 'number', inputmode: 'numeric', min: 0, max: maxPrice, step: 1, 'aria-describedby': 'resource-price-description' }))}
         <small id="resource-price-description">${copy('commerce.priceHint')}</small>
-        ${field(catalogCopy('rightsAuthor'), formInput('author', rights.author, 'maxlength="160"'))}
-        ${field(catalogCopy('rightsLicense'), formInput('license', rights.license, 'maxlength="160"'))}
-        ${field(catalogCopy('rightsSource'), formInput('sourceUrl', rights.sourceUrl, 'type="url" maxlength="600"'))}
+        ${field(catalogCopy('rightsAuthor'), formInput('author', rights.author, { maxlength: 160 }))}
+        ${field(catalogCopy('rightsLicense'), formInput('license', rights.license, { maxlength: 160 }))}
+        ${field(catalogCopy('rightsSource'), formInput('sourceUrl', rights.sourceUrl, { type: 'url', maxlength: 600 }))}
       </fieldset>
       ${writable ? button(text('adminLibrary.save'), 'type="submit"', 'dark') : ''}
     </form>
@@ -329,13 +330,13 @@ export function mountAdminStudioResources(main, { api }) {
     <div data-resource-upload-panel hidden></div>
     <div data-resource-browse>
       <form class="admin-studio-resources__filters" data-resource-filter>
-        ${field(catalogCopy('resourceType'), `<select name="resourceType"><option value="">${copy('comparison.allTypes')}</option>
-          ${selections(resourceTypes, value => catalogCopy('resource.' + value))}</select>`)}
-        ${field(text('adminLibrary.filterStatus'), `<select name="status"><option value="">${text('admin.accounts.all')}</option>
-          ${selections(['published', 'draft', 'hidden'], value => catalogCopy('status.' + value))}</select>`)}
-        ${field(copy('commerce.price'), `<select name="pricing"><option value="">${text('admin.accounts.all')}</option>
-          ${selections(['unset', 'free', 'priced'], value => copy('commerce.pricing.' + value))}</select>`)}
-        ${field(text('adminLibrary.search'), formInput('q', '', 'type="search" maxlength="120"'))}
+        ${field(catalogCopy('resourceType'), selectMarkup({ name: 'resourceType' }, `<option value="">${copy('comparison.allTypes')}</option>
+          ${selections(resourceTypes, value => catalogCopy('resource.' + value))}`))}
+        ${field(text('adminLibrary.filterStatus'), selectMarkup({ name: 'status' }, `<option value="">${text('admin.accounts.all')}</option>
+          ${selections(['published', 'draft', 'hidden'], value => catalogCopy('status.' + value))}`))}
+        ${field(copy('commerce.price'), selectMarkup({ name: 'pricing' }, `<option value="">${text('admin.accounts.all')}</option>
+          ${selections(['unset', 'free', 'priced'], value => copy('commerce.pricing.' + value))}`))}
+        ${field(text('adminLibrary.search'), formInput('q', '', { type: 'search', maxlength: 120 }))}
         <div class="admin-resource-filters__actions">
           ${button(catalogCopy('search'), 'type="submit"', 'dark')}
           ${button(copy('commerce.reset'), 'type="reset"')}

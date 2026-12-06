@@ -75,14 +75,6 @@ body .icon-button {
 .editor-workspace .editor-stage-tools :is(button, select) {
   height: var(--ui-control-min-height);
 }
-body :is(.field, .auth-input, .editor-field, .creator-form, .library-admin__form)
-  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
-  min-width: 0;
-  max-width: 100%;
-  border-radius: var(--layout-radius-control);
-  font-size: max(1rem, 16px);
-  line-height: 1.45;
-}
 .studio-space .studio-space__search,
 .catalog-compact .search-field {
   min-width: 0;
@@ -90,13 +82,6 @@ body :is(.field, .auth-input, .editor-field, .creator-form, .library-admin__form
 }
 .auth-panel .auth-toggle-password {
   border-radius: var(--layout-radius-control);
-}
-body .site-header .locale-control select {
-  min-height: var(--ui-control-min-height);
-  border-radius: var(--layout-radius-control);
-  font-size: var(--header-button-type);
-  font-weight: 600;
-  line-height: 1.5;
 }
 .studio-space .studio-space__search input {
   font-size: max(1rem, 16px);
@@ -217,9 +202,6 @@ body :is(.studio-space__section, .creator-create, .creator-list,
 .editor-preview-heading > .locale-control {
   flex: 0 0 auto;
   margin: 0;
-}
-.editor-preview-heading .locale-control select {
-  border-radius: var(--layout-radius-control);
 }
 .editor-workspace :is(.editor-library, .editor-inspector, .editor-stage-scroll),
 .library-admin :is(.library-admin__list, .library-admin__form-body),

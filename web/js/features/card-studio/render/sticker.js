@@ -1,5 +1,5 @@
 import { stickerById, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
-import { svg, uid } from './paint.js';
+import { html, svg, uid } from './paint.js';
 import { printFrames } from './instant-print.js';
 
 const INK = '#2b1f24';
@@ -13,7 +13,7 @@ export function stickerFootprint(root) {
   return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
 }
 
-export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, loopCount, previewDefinition } = {}, assetUrl) {
+export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, videoAssetId, loopCount, previewDefinition, videoControls = true } = {}, assetUrl) {
   if (id === UPLOADED_STICKER) {
     const href = assetId && assetUrl?.(assetId);
     return href ? svg('svg', { viewBox: '0 0 100 100', class: 'cs-sticker', 'aria-hidden': 'true' },
@@ -25,13 +25,26 @@ export function renderSticker(id, { color, accent, animate, assetId, photoAssetI
     const { width, height, photoWindow } = sticker;
     const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'cs-sticker', 'aria-hidden': 'true', focusable: 'false' });
     const photo = photoWindow && photoAssetIds?.[0] && assetUrl?.(photoAssetIds[0]);
-    if (photo) {
-      const clip = uid('frame-opening');
+    const video = photoWindow && videoAssetId && assetUrl?.(videoAssetId);
+    if (photo || video) {
       const { x, y, width, height, path } = photoWindow;
-      art.append(svg('defs', {}, svg('clipPath', { id: clip }, svg('path', { d: path }))),
-        svg('image', { x, y, width, height, href: photo, 'clip-path': `url(#${clip})`, preserveAspectRatio: 'xMidYMid slice' }));
+      const clip = uid('frame-opening');
+      const attrs = { x, y, width, height, 'clip-path': `url(#${clip})` };
+      art.append(svg('defs', {}, svg('clipPath', { id: clip }, svg('path', { d: path }))));
+      if (video) {
+        const player = html('video', 'cs-sticker__video');
+        player.src = video;
+        player.preload = 'metadata';
+        player.playsInline = true;
+        player.controls = videoControls;
+        if (videoControls) art.removeAttribute('aria-hidden');
+        art.append(svg('foreignObject', attrs, player));
+      } else {
+        art.append(svg('image', { ...attrs, href: photo, preserveAspectRatio: 'xMidYMid slice' }));
+      }
     }
-    const image = svg('image', { width, height, href: sticker.src });
+    const image = svg('image', { width, height, href: sticker.src, opacity: sticker.opacity, transform: sticker.transform,
+      'pointer-events': video ? 'none' : null });
     if (sticker.motion && animate !== false) {
       art.dataset.motion = sticker.motion;
       art.style.setProperty('--cs-loops', String(loopCount ?? sticker.defaultLoops));

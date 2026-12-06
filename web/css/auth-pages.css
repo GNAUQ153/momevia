@@ -50,18 +50,6 @@ body.is-auth-entry .site-header .nav-actions > .locale-control {
   display: block;
 }
 
-body.is-auth-entry .site-header .nav-actions > .locale-control select {
-  min-width: 66px;
-  border: 1px solid var(--auth-border);
-  background: var(--auth-paper);
-  color: var(--auth-ink);
-}
-
-body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visible {
-  outline: 3px solid var(--auth-focus);
-  outline-offset: 2px;
-}
-
 .auth-page {
   --auth-action: var(--color-gradient-action);
   position: relative;
@@ -567,30 +555,20 @@ body.is-auth-entry .site-header .nav-actions > .locale-control select:focus-visi
 }
 
 .auth-panel .auth-input input {
-  display: block;
+  --ui-focus-ring: var(--auth-focus);
+  --input-height: 52px;
+  --input-padding: 11px 47px;
+  --input-border: var(--auth-border);
+  --input-ink: var(--auth-ink);
+  --input-type: 16px;
   width: 100%;
-  min-width: 0;
-  min-height: 52px;
-  padding: 11px 47px;
-  border: 1px solid var(--auth-border);
-  border-radius: 13px;
-  background: #fff;
-  color: var(--auth-ink);
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--input-type);
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .auth-panel .auth-input input::placeholder {
   color: var(--auth-muted);
   opacity: 1;
-}
-
-.auth-panel .auth-input input:focus-visible {
-  outline: 2px solid var(--auth-focus);
-  outline-offset: 2px;
-  border-color: var(--auth-focus);
 }
 
 .auth-panel .auth-field-icon {
@@ -1275,23 +1253,21 @@ body.is-auth .auth-panel.recovery-panel {
 }
 
 body.is-auth .auth-panel.recovery-panel :is(.field, .auth-input) input {
-  min-width: 0;
-  min-height: 44px;
-  border-color: var(--auth-border);
-  background: var(--recovery-input-surface);
-  color: var(--auth-ink);
-  font-size: 1rem;
+  --input-height: 44px;
+  --input-border: var(--auth-border);
+  --input-background: var(--recovery-input-surface);
+  --input-ink: var(--auth-ink);
+  --input-type: 1rem;
 }
 
-.recovery-panel :is(input, button, a):focus-visible,
-.privacy-password-form :is(input, button):focus-visible {
-  outline: 2px solid #6941a5;
-  outline-offset: 2px;
+.recovery-panel,
+.privacy-password-form {
+  --ui-focus-ring: var(--auth-focus, #6941a5);
 }
 
-body.is-auth .auth-panel.recovery-panel :is(.field, .auth-input) input:focus-visible {
-  border-color: var(--auth-focus);
-  outline-color: var(--auth-focus);
+.recovery-panel a:focus-visible {
+  outline: var(--control-focus-width) solid var(--ui-focus-ring);
+  outline-offset: var(--control-focus-offset);
 }
 
 body.is-auth .auth-panel.recovery-panel .auth-toggle-password {
@@ -1349,10 +1325,6 @@ body.is-auth .auth-panel.recovery-panel .auth-toggle-password {
   :is(.is-auth-entry, .recovery-panel, .privacy-password-form) .auth-field-error,
   .is-auth-entry .auth-required {
     color: #ffb4c6;
-  }
-
-  :is(.recovery-panel, .privacy-password-form) :is(input, button, a):focus-visible {
-    outline-color: var(--auth-focus);
   }
 
   .privacy-password-form {

@@ -1,4 +1,5 @@
 import { icon } from '../../ui/icons.js';
+import { buttonMarkup, inputMarkup } from '../../ui/controls.js';
 import { attr, message, onLocaleChange, setText, t, text } from '../../core/i18n.js';
 
 export const studioSpaceFilters = Object.freeze([
@@ -29,13 +30,14 @@ function toolsMarkup() {
     <label class="studio-space__search">
       <span class="visually-hidden">${text('studio.space.search.label')}</span>
       ${icon('search', 19)}
-      <input type="search" autocomplete="off" maxlength="100" ${attr('placeholder', 'studio.space.search.placeholder')} data-studio-search />
+      ${inputMarkup({ type: 'search', autocomplete: 'off', maxlength: 100,
+        placeholder: message('studio.space.search.placeholder'), 'data-studio-search': true })}
     </label>
   </div>
     <div class="studio-space__no-results" data-studio-empty hidden>
       ${icon('search', 24)}
       <div><strong>${text('studio.space.empty.title')}</strong><p>${text('studio.space.empty.body')}</p></div>
-      <button type="button" class="btn btn--outline" data-studio-reset>${text('studio.space.empty.clear')}</button>
+      ${buttonMarkup({ class: 'btn btn--outline', 'data-studio-reset': true }, text('studio.space.empty.clear'))}
     </div>`;
 }
 

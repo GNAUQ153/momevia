@@ -1,6 +1,9 @@
 import { html, svg } from './paint.js';
 import { petalTextures } from './flower-bloom.js';
 import { paperSurpriseArt } from './paper-surprises.js';
+import { butterflyIcon, isButterflyFlight } from './butterfly-flight.js';
+import { boxingGloveImage } from './boxing-glove.js';
+import { startPerchingButterflies } from './perching-butterflies.js';
 
 const EFFECTS = {
   snow: { palette: ['#f5fbff', '#d3e7ff', '#ffffff', '#becce8'], amount: 30, size: [4, 16], time: [12, 23], drift: 11, spin: 85, light: '#e8f5ff' },
@@ -20,6 +23,10 @@ function particleArt(kind) {
   const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
   const glint = 'M12 1Q13 10 23 12Q13 13 12 23Q11 14 1 12Q11 11 12 1Z';
   const art = {
+    'gilt-petal-burst': () => [
+      path('M9 2L11 8L17 10L11 12L9 18L7 12L1 10L7 8Z', { fill: '#c9a251' }),
+      path('M13 21Q12 13 22 12Q22 21 13 21Z', { fill: '#9b4f58' }),
+    ],
     none: () => [svg('circle', { cx: 12, cy: 12, r: 8, ...stroke }), path('M6 18 18 6', stroke)],
     snow: () => [0, 60, 120].map(angle => path('M12 2v20M9 4.5 12 7l3-2.5M9 19.5l3-2.5 3 2.5', { ...stroke, transform: `rotate(${angle} 12 12)` })),
     petals: () => [path('M20 2C11 2 4 4 4 12c0 5 3 8 7 9C17 19 23 12 20 2Z'),
@@ -42,7 +49,12 @@ function particleArt(kind) {
 }
 
 export function effectIcon(kind) {
-  const icon = html('span', 'cs-choice__effect', particleArt(kind));
+  if (kind === 'boxing-glove') {
+    const glove = boxingGloveImage();
+    glove.width = 23;
+    return html('span', 'cs-choice__effect', glove);
+  }
+  const icon = html('span', 'cs-choice__effect', isButterflyFlight(kind) ? butterflyIcon(kind) : particleArt(kind));
   icon.style.color = EFFECTS[kind === 'petals-spiral' ? 'petals' : kind]?.palette[0] ?? '#786e7e';
   return icon;
 }
@@ -54,6 +66,7 @@ function fallingParticle(kind, profile, index, count, intensity) {
   const duration = sample(profile.time) * (depth === 0 ? 1.2 : 1);
   const shift = sample([-profile.drift, profile.drift]);
   const node = html('span', 'cs-ambient__particle');
+  node.dataset.effect = kind;
   if (kind === 'petals') {
     const petal = html('img');
     petal.src = petalTextures[index % petalTextures.length];
@@ -81,6 +94,8 @@ function fallingParticle(kind, profile, index, count, intensity) {
 
 export class CardAmbience {
   #selection = '';
+  #butterflies;
+  #surface;
   element = html('div', 'cs-ambient');
   button;
 
@@ -97,25 +112,33 @@ export class CardAmbience {
     this.button.addEventListener('click', () => {
       const paused = this.element.classList.toggle('is-paused');
       this.button.setAttribute('aria-pressed', String(!paused));
+      this.#butterflies?.sync();
     }, { signal });
   }
 
-  render(effect) {
-    const { intensity } = effect;
-    const kind = effect.kind === 'petals-spiral' ? 'petals' : effect.kind;
-    const profile = EFFECTS[kind];
-    const selection = profile ? `${kind}:${intensity}` : '';
-    if (this.#selection === selection) return;
+  render({ kinds, intensity }) {
+    const perching = kinds.includes('butterfly-glide');
+    const selection = kinds.length ? `${kinds.join(' ')}:${intensity}` : '';
+    const surface = perching ? this.element.parentElement : null;
+    if (this.#selection === selection && surface === this.#surface) return;
+    this.#butterflies?.stop();
+    this.#butterflies = null;
+    this.#surface = surface;
     this.#selection = selection;
-    this.element.dataset.effect = profile ? kind : '';
-    this.element.style.setProperty('--ambient-light', profile?.light ?? 'transparent');
-    this.button.hidden = !profile;
-    const count = profile ? Math.round(profile.amount * (.51 + intensity * .20)) * (profile.layers ?? 1) : 0;
-    this.element.replaceChildren(...Array.from({ length: count }, (_, index) => fallingParticle(kind, profile, index, count, intensity)));
+    this.element.dataset.effect = kinds.join(' ');
+    this.element.style.setProperty('--ambient-light', kinds.map(kind => EFFECTS[kind]?.light).find(Boolean) ?? 'transparent');
+    this.button.hidden = !selection;
+    this.element.replaceChildren(...kinds.flatMap(kind => {
+      const profile = EFFECTS[kind];
+      if (!profile) return [];
+      const count = Math.max(1, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) / kinds.length));
+      return Array.from({ length: count }, (_, index) => fallingParticle(kind, profile, index, count, intensity));
+    }));
+    if (perching) this.#butterflies = startPerchingButterflies(this.element, intensity);
   }
 
   reset() {
-    this.render({ kind: 'none' });
+    this.render({ kinds: [], intensity: 1 });
     this.element.classList.remove('is-paused');
     this.button.setAttribute('aria-pressed', 'true');
   }

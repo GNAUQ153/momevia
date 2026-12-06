@@ -129,9 +129,6 @@ body:not(.is-auth-entry) .auth-panel .auth-social:hover:not(:disabled) {
 
 .catalog-style-select select,
 .search-input,
-.field input,
-.field textarea,
-.field select,
 .search-field,
 .search-field input,
 .studio-space__search input,
@@ -154,9 +151,6 @@ body:not(.is-auth-entry) .auth-panel .auth-social {
 }
 
 body:not(.is-auth-entry) .auth-panel .auth-input input:focus-visible,
-.field input:focus,
-.field textarea:focus,
-.field select:focus,
 .search-field:focus-within,
 .catalog-style-select select:focus-visible {
   border-color: var(--purple);

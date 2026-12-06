@@ -1,58 +1,90 @@
-import { RECIPIENT_LIMIT, validRecipientName } from '../../shared/recipient-naming.js';
+import { RECIPIENT_LIMIT } from '../../shared/recipient-naming.js';
+import { openingNameKey } from '../../shared/gift-delivery.js';
 
-export function parseRecipientCsv(input) {
-  const rows = []; let cells = [], cell = '', quoted = false, ended = false, line = 1, start = 1;
-  const source = input.replace(/^\ufeff/, '');
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i];
+const supportedExtensions = ['.xlsx', '.xls', '.xlsm', '.csv'];
+export const recipientFileAccept = supportedExtensions.join(',');
+
+export function parseRecipientCsv(text) {
+  const lines = [];
+  let row = [], cell = '', quoted = false, quoteClosed = false;
+  const source = text.replace(/^\ufeff/, '');
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
     if (quoted) {
-      if (c === '"' && source[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') { quoted = false; ended = true; }
-      else { cell += c; if (c === '\n') line++; }
-    } else if (c === '"' && !cell && !ended) quoted = true;
-    else if (c === ',') { cells.push(cell); cell = ''; ended = false; }
-    else if (c === '\n' || c === '\r') {
-      cells.push(cell); rows.push({ row: start, cells }); cells = []; cell = ''; ended = false;
-      if (c === '\r' && source[i + 1] === '\n') i++;
-      line++; start = line;
-    } else if (ended || c === '"') throw new Error('recipient.error.csv');
-    else cell += c;
-    if (rows.length > RECIPIENT_LIMIT + 1) throw new Error('recipient.error.rows');
+      if (char !== '"') cell += char;
+      else if (source[index + 1] === '"') { cell += char; index++; }
+      else { quoted = false; quoteClosed = true; }
+    } else if (char === '"' && !cell && !quoteClosed) {
+      quoted = true;
+    } else if (char === ',' || char === '\r' || char === '\n') {
+      row.push(cell);
+      cell = '';
+      quoteClosed = false;
+      if (char !== ',') {
+        lines.push(row);
+        if (lines.length > RECIPIENT_LIMIT + 1) throw new Error('recipient.error.rows');
+        row = [];
+        if (char === '\r' && source[index + 1] === '\n') index++;
+      }
+    } else if (quoteClosed || char === '"') throw new Error('recipient.error.csv');
+    else cell += char;
   }
   if (quoted) throw new Error('recipient.error.csv');
-  if (cell || cells.length || ended) rows.push({ row: start, cells: [...cells, cell] });
+  if (cell || row.length || quoteClosed) lines.push([...row, cell]);
+  return lines;
+}
+
+export function recipientRowsFromCells(cells) {
+  const value = cell => cell == null ? '' : String(cell).trim();
+  const headers = (cells[0] || []).map(cell => openingNameKey(value(cell)));
+  const columns = {
+    name: headers.findIndex(header => ['TEN MO THIEP', 'TEN NGUOI NHAN', 'OPENING NAME', 'RECIPIENT NAME'].includes(header)),
+    displayName: headers.findIndex(header => ['TEN HIEN THI', 'DISPLAY NAME'].includes(header)),
+  };
+  if (columns.name < 0) throw new Error('delivery.fileHeader');
+  const rows = cells.slice(1).map(row => ({ name: value(row[columns.name]), displayName: value(row[columns.displayName]), password: '' }))
+    .filter(row => row.name || row.displayName);
+  if (!rows.length || rows.length > RECIPIENT_LIMIT) throw new Error('recipient.error.rows');
   return rows;
 }
-export function recipientRowsPreview(rows) {
-  const column = rows[0]?.cells.findIndex(cell => typeof cell === 'string' && cell.trim() === 'Tên người nhận');
-  if (column === undefined || column < 0 || rows[0].cells.filter(c => c === 'Tên người nhận').length !== 1) throw new Error('recipient.error.header');
-  if (rows.length < 2 || rows.length > RECIPIENT_LIMIT + 1) throw new Error('recipient.error.rows');
-  const names = [], errors = [];
-  for (const item of rows.slice(1)) {
-    const name = item.cells[column];
-    if (!validRecipientName(name)) errors.push({ row: item.row, key: 'recipient.error.name' });
-    else names.push({ row: item.row, name: name.trim().normalize('NFC') });
-  }
-  return { names, errors };
+
+async function readLegacyWorkbook(bytes) {
+  const start = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 8));
+  const compoundFile = start.length === 8 && [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
+    .every((value, index) => start[index] === value);
+  const legacyBiff = start.length === 8 && start[0] === 0x09 && [0, 2, 4, 8].includes(start[1]);
+  if (!compoundFile && !legacyBiff) throw new Error('delivery.fileError');
+  const { read, utils } = await import('../../vendor/recipient-xls.mjs');
+  const workbook = read(bytes, { type: 'array', dense: true, sheets: 0,
+    sheetRows: RECIPIENT_LIMIT + 2, cellFormula: false, cellHTML: false });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet) throw new Error('delivery.fileError');
+  if (sheet['!fullref']) throw new Error('recipient.error.rows');
+  return utils.sheet_to_json(sheet, { header: 1, raw: true, blankrows: false });
 }
+
 export async function readRecipientFile(file) {
-  if (!file || file.size > 1024 * 1024 || !/\.(xlsx|csv)$/i.test(file.name)) throw new Error('recipient.error.file');
+  if (!file || file.size > 1024 * 1024 || !supportedExtensions.some(extension => file.name.toLowerCase().endsWith(extension)))
+    throw new Error('delivery.fileError');
   const bytes = await file.arrayBuffer();
   if (/\.csv$/i.test(file.name)) {
     let source;
-    try { source = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new Error('recipient.error.utf8'); }
-    return recipientRowsPreview(parseRecipientCsv(source));
+    try { source = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { throw new Error('recipient.error.utf8'); }
+    return recipientRowsFromCells(parseRecipientCsv(source));
   }
-  // Check central directory before decompression to bound ZIP expansion.
-  const data = new DataView(bytes); let total = 0, entries = 0;
-  for (let i = 0; i + 46 <= data.byteLength; i++) {
-    if (data.getUint32(i, true) !== 0x02014b50) continue;
-    entries++; total += data.getUint32(i + 24, true);
-    if (total > 8 * 1024 * 1024 || entries > 200) throw new Error('recipient.error.file');
-    i += 45 + data.getUint16(i + 28, true) + data.getUint16(i + 30, true) + data.getUint16(i + 32, true);
+  if (/\.xls$/i.test(file.name)) return recipientRowsFromCells(await readLegacyWorkbook(bytes));
+  // Limit ZIP expansion before loading the workbook.
+  const data = new DataView(bytes);
+  let total = 0, entries = 0;
+  for (let index = 0; index + 46 <= data.byteLength; index++) {
+    if (data.getUint32(index, true) !== 0x02014b50) continue;
+    entries++;
+    total += data.getUint32(index + 24, true);
+    if (total > 8 * 1024 * 1024 || entries > 200) throw new Error('delivery.fileError');
+    index += 45 + data.getUint16(index + 28, true) + data.getUint16(index + 30, true) + data.getUint16(index + 32, true);
   }
-  if (!entries) throw new Error('recipient.error.file');
+  if (!entries) throw new Error('delivery.fileError');
   const { default: readExcel } = await import('../../vendor/recipient-xlsx.mjs');
-  const rows = await readExcel(bytes, { trim: false });
-  return recipientRowsPreview(rows.map((cells, index) => ({ row: index + 1, cells })));
+  return recipientRowsFromCells(await readExcel(bytes, { trim: false }));
 }

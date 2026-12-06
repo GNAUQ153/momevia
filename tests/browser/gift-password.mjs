@@ -9,6 +9,7 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await page.goto(designUrl);
   await page.locator('.cs-studio [data-editor-action="publish"]').click();
   const passwordDialog = page.getByRole('dialog', { name: 'Quyền truy cập', exact: true });
+  await passwordDialog.locator('[name="delivery-mode"][value="single"]').check();
   const protection = passwordDialog.getByRole('checkbox', { name: 'Đặt mật khẩu' });
   assert.equal(await protection.isChecked(), false);
   await protection.check();
@@ -45,20 +46,20 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await enterPassword('sai!');
   await passwordForm.getByRole('alert').filter({ hasText: 'Mật khẩu chưa đúng.' }).waitFor();
   await enterPassword(giftPassword);
-  await gate.locator('[name=cardName]').fill('Mai');
-  await gate.getByRole('button', { name: 'Mở thiệp', exact: true }).click();
   await player.locator('.cs-env').waitFor();
+  assert.equal(await gate.count(), 0);
   await recipient.reload();
   await player.locator('.cs-env__seal').click();
   await player.locator('.cs-env.is-open').waitFor();
   const newTab = await recipient.context().newPage();
   await newTab.goto(protectedLink);
-  await newTab.locator('[data-recipient-gate]').waitFor();
+  await newTab.locator('.cs-player .cs-env').waitFor();
+  assert.equal(await newTab.locator('[data-recipient-gate]').count(), 0);
   await newTab.close();
   const fresh = await browser.newContext();
   const guest = await fresh.newPage();
   await guest.goto(protectedLink);
   await guest.locator('[data-gift-password]').waitFor();
   await fresh.close();
-  console.log('PASS Protected QR, wrong and correct password, name gate, reload, second tab and fresh browser session.');
+  console.log('PASS Protected QR, wrong and correct password, direct opening, reload, second tab and fresh browser session.');
 }

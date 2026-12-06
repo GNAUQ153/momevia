@@ -69,7 +69,7 @@ test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus r�
 test("Header có một bộ chọn ngôn ngữ dùng chung, kể cả khi mở Support", () => {
   const main = file("web/js/app/main.js");
   const layout = file("web/js/ui/layout.js");
-  assert.equal((layout.match(/localeControl\(\)/g) || []).length, 1);
+  assert.equal((layout.match(/\$\{localeControl\(\)\}/g) || []).length, 1);
   assert.match(layout, /<div class="nav-actions">\s*\$\{localeControl\(\)\}/);
   assert.doesNotMatch(main, /localeControl\(|showLocaleControl/);
   const form = main.slice(main.indexOf("function openSupport(report,"), main.indexOf("function setAccountMenu("));

@@ -57,17 +57,6 @@
   font-size: 12px;
   font-weight: 700;
 }
-.auth-form .field input {
-  min-height: 46px;
-  border: 1px solid #ded5e9;
-  border-radius: 10px;
-  background: #fff;
-  font-size: 13px;
-}
-.auth-form .field input:focus {
-  border-color: var(--purple);
-  outline: 2px solid #e8dfff;
-}
 .auth-password {
   position: relative;
 }

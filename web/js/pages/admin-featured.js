@@ -1,3 +1,5 @@
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, fieldMarkup, inputMarkup } from '../ui/controls.js';
 import { escapeHtml } from '../core/api.js';
 import { currentLocale, text } from '../core/i18n.js';
 
@@ -9,8 +11,8 @@ const reasonCodes = ['scheduled', 'operational_correction', 'policy_violation', 
 const copy = (key, params) => text('admin.featured.' + key, params);
 const label = value => escapeHtml(value?.[currentLocale()] ?? value?.vi ?? '');
 const options = (values, getLabel) => values.map(value => `<option value="${escapeHtml(value)}">${getLabel(value)}</option>`).join('');
-const select = (key, name, contents) => `<label class="field"><span>${copy(key)}</span><select name="${name}" required>${contents}</select></label>`;
-const dateInput = (key, name) => `<label class="field"><span>${copy(key)}</span><input type="datetime-local" name="${name}" required></label>`;
+const select = (key, name, contents) => fieldMarkup(copy(key), selectMarkup({ name, required: true }, contents));
+const dateInput = (key, name) => fieldMarkup(copy(key), inputMarkup({ type: 'datetime-local', name, required: true }));
 const dateLabel = (time, timeZone) => text('common.values.date', {
   date: { format: 'date', value: time, options: { dateStyle: 'medium', timeStyle: 'short', timeZone } },
 });
@@ -35,8 +37,8 @@ export function mountAdminFeatured(host, { api }) {
       <button type="button" class="btn btn--outline" data-featured-refresh>${text('admin.payments.refresh')}</button>
       <button type="button" class="btn btn--dark" data-featured-new disabled>${copy('new')}</button></div></header>
     <form data-featured-filter class="admin-filter-bar">
-      <label class="field"><span>${copy('filter')}</span><input name="q" type="search" maxlength="100"></label>
-      <button class="btn btn--outline" type="submit">${copy('apply')}</button>
+      ${fieldMarkup(copy('filter'), inputMarkup({ name: 'q', type: 'search', maxlength: 100 }))}
+      ${buttonMarkup({ class: 'btn btn--outline', type: 'submit' }, copy('apply'))}
     </form>
     <div data-featured-list aria-live="polite"></div>
     <p data-featured-set-notice></p>
@@ -50,7 +52,7 @@ export function mountAdminFeatured(host, { api }) {
         ${select('set', 'setId', '')}
         ${select('location', 'location', options(locations, value => copy('location.' + value)))}
         ${select('occasion', 'occasion', options(occasions, value => copy('occasion.' + value)))}
-        <label class="field"><span>${copy('position')}</span><input name="position" type="number" min="1" max="100" value="1" required></label>
+        ${fieldMarkup(copy('position'), inputMarkup({ name: 'position', type: 'number', min: 1, max: 100, value: 1, required: true }))}
         ${select('timeZone', 'timeZone', options(timeZones, value => escapeHtml(value)))}
         ${dateInput('starts', 'startsAt')}${dateInput('ends', 'endsAt')}
         ${select('reason', 'reason', `<option value="">${copy('chooseReason')}</option>${options(reasonCodes, value => text('admin.audit.reason.' + value))}`)}

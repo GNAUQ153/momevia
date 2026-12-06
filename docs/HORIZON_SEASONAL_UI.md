@@ -34,14 +34,12 @@ Xem trước một mùa trên máy phát triển: `http://localhost:4100/?season
 - `web/js/features/marketing/horizon.js` dựng các phần sau trên trang chủ:
   - bầu trời hero;
   - dải chữ chạy, có nút tạm dừng;
-  - **Lịch của những lá thư**: 8 dịp, dịp gần nhất đứng đầu, có số ngày còn lại và liên kết tới bộ thiết kế phù hợp.
-- Cách lịch dịp chuyển động:
-  - Desktop từ 960 px, cho phép chuyển động: khối được ghim, cuộn dọc đổi thành trượt ngang.
-  - Di động hoặc giảm chuyển động: cuộn ngang gốc có scroll-snap.
+  - **Lịch của những lá thư** gồm 8 dịp, sắp theo ngày gần nhất, có số ngày còn lại và liên kết viết thiệp cho mỗi dịp.
+- Lịch tự chạy ngang và hỗ trợ kéo hoặc vuốt qua các dịp. Mỗi thẻ có ảnh toàn khung theo chủ đề.
 - Nội dung hero và dải chữ (`home.horizon.<mùa>.*`) đổi khi sang mùa mới mà không cần dựng lại trang. Lịch dịp được tính lại khi sang ngày mới.
 
 ## Truy cập
 
 - Trang trí nằm trong `aria-hidden`. Bản sao thứ hai của dải chữ chạy ẩn khỏi trình đọc màn hình.
 - Dải chữ có nút tạm dừng và dừng hẳn khi hệ thống bật giảm chuyển động.
-- Ở chế độ ghim, khi focus vào một dịp, trang tự cuộn để dịp đó hiện trong khung nhìn.
+- Khi lấy nét vùng lịch, tự cuộn tạm dừng và có thể dùng phím mũi tên để chuyển thẻ. Tùy chọn giảm chuyển động của hệ thống tắt tự cuộn.

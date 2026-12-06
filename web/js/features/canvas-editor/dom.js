@@ -1,31 +1,13 @@
 import { icon } from "../../ui/icons.js";
-import { isMessage, setAttr, setText } from "../../core/i18n.js";
+import { createButton, createNode as node, createTextControl } from "../../ui/controls.js";
+import { selectControl } from "../../ui/select.js";
 
-export function node(tag, attrs = {}, ...children) {
-  const item = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (key === "class") item.className = value;
-    else if (key === "text") setText(item, value);
-    else if (key === "value") item.value = value;
-    else if (key === "checked" || key === "disabled" || key === "hidden")
-      item[key] = Boolean(value);
-    else if (value != null) setAttr(item, key, value);
-  }
-  for (const child of children) {
-    if (isMessage(child)) {
-      const label = document.createTextNode("");
-      setText(label, child);
-      item.append(label);
-    } else if (child != null) item.append(child);
-  }
-  return item;
-}
+export { node };
+
+export const requiredMark = () => node('span', { class: 'editor-required-mark', 'aria-hidden': 'true' }, ' *');
+
 export const button = (text, action, attrs = {}) =>
-  node(
-    "button",
-    { type: "button", "data-editor-action": action, ...attrs },
-    text,
-  );
+  createButton({ "data-editor-action": action, ...attrs }, text);
 export function iconButton(label, action, symbol, attrs = {}) {
   const { class: className = "", ...attributes } = attrs;
   const control = button("", action, {
@@ -48,7 +30,7 @@ export function field(label, input) {
 export function input(label, name, value, { type = "text", ...attrs } = {}) {
   return field(
     label,
-    node("input", {
+    createTextControl({
       type,
       "data-editor-field": name,
       value: value ?? "",
@@ -57,10 +39,8 @@ export function input(label, name, value, { type = "text", ...attrs } = {}) {
   );
 }
 export function select(label, name, value, options) {
-  const control = node("select", { "data-editor-field": name });
-  for (const [id, title] of options)
-    control.append(node("option", { value: id }, title));
-  control.value = value ?? "";
+  const control = selectControl({ value: value ?? "", options });
+  control.dataset.editorField = name;
   return field(label, control);
 }
 // Mỗi dialog có vòng đời riêng, không giữ listener đến hết vòng đời Editor.

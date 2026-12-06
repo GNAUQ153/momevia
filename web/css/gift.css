@@ -98,34 +98,8 @@
 .field sup {
   color: #bb6487;
 }
-.field input,
-.field textarea,
-.field select {
-  display: block;
-  width: 100%;
-  min-height: 47px;
-  padding: 12px 13px;
-  border: 1px solid #e4dce4;
-  border-radius: 10px;
-  background: white;
-  color: var(--ink);
-  font-size: 13px;
-  outline: none;
-  transition: border-color .2s ease, box-shadow .2s ease;
-}
-.field input:focus,
-.field textarea:focus,
-.field select:focus {
-  border-color: #a17dab;
-  box-shadow: 0 0 0 3px rgba(161,125,171,.11);
-}
-.field input::placeholder,
-.field textarea::placeholder {
-  color: #aaa2ac;
-}
 .field textarea {
   min-height: 122px;
-  resize: vertical;
 }
 .field small {
   color: #99909b;
@@ -331,14 +305,12 @@
   background: #fcf9fb;
 }
 .share-link input {
+  --input-padding: 10px;
+  --input-background: transparent;
+  --input-ink: var(--muted);
+  --input-type: .8125rem;
   flex: 1;
-  min-width: 0;
-  padding: 10px;
   border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  outline: none;
 }
 .share-link button {
   display: flex;

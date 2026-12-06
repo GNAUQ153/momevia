@@ -213,8 +213,7 @@
 }
 .auth-form .auth-input input {
   width: 100%;
-  padding-left: 43px;
-  padding-right: 14px;
+  --input-padding: 8px 14px 8px 43px;
 }
 .auth-form .auth-password input {
   padding-right: 50px;
@@ -256,26 +255,6 @@
 }
 .support-form .field {
   margin: 0;
-}
-.support-form input,
-.support-form textarea,
-.support-form select {
-  width: 100%;
-  min-height: 44px;
-  padding: 11px 13px;
-  border: 1px solid #ded5e9;
-  border-radius: 10px;
-  background: white;
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 13px;
-}
-.support-form textarea {
-  resize: vertical;
-}
-.support-form :is(input, textarea, select):focus {
-  outline: 2px solid #e8dfff;
-  border-color: var(--purple);
 }
 .support-form .btn {
   margin-top: 3px;
@@ -450,21 +429,6 @@
   font-size: 13px;
   font-weight: 700;
   min-width: 0;
-}
-.admin-payments__filters input, .admin-payments__filters select {
-  height: 46px;
-  width: 100%;
-  min-width: 0;
-  padding: 0 13px;
-  font: inherit;
-  border: 1px solid #d9d0ed;
-  background: #fff;
-  color: var(--ink);
-  border-radius: 12px;
-}
-.admin-payments__filters :is(input, select):focus-visible {
-  outline: 3px solid #bd9df7;
-  outline-offset: 2px;
 }
 .admin-payments__count {
   color: var(--muted);

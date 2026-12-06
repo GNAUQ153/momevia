@@ -5,18 +5,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, envelopeLayers,
+import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardBackgroundEffect, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, envelopeLayers,
   setEnvelopeLayers, stickerById }
   from '../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
 import { CARD_FONTS } from '../../web/js/features/card-studio/render/card.js';
+import { cardText } from '../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../web/js/shared/card-studio/random-gift.js';
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
 import { cleanGiftLayout } from '../../web/js/shared/canvas/clean-layout.js';
 import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
+import { designSummary, designView } from '../../src/modules/designs/design-views.mjs';
+import { occasions } from '../../web/js/features/marketing/season-theme.js';
 
 const read = file => JSON.parse(fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
 const vi = read('web/assets/locales/vi.json');
@@ -28,6 +31,37 @@ function documentWith(design) {
   document.cardStudio = design;
   return document;
 }
+
+test('Opening and background effects survive publication and retain the ambience of older cards', () => {
+  const design = createCardDesign();
+  for (const [kind, kinds] of [['petals-spiral', ['petals']], ['butterfly-glide', ['butterfly-glide']], ['boxing-glove', []]]) {
+    design.openEffect = { kind, intensity: 3, sound: false };
+    validateDocument(documentWith(design));
+    assert.deepEqual(cardBackgroundEffect(design), { kinds, intensity: 3 });
+  }
+  design.backgroundEffect = { kinds: ['snow', 'fireflies'], intensity: 1 };
+  const doc = documentWith(design);
+  validateDocument(doc);
+  const published = publicDocument(doc).cardStudio;
+  assert.deepEqual(published.openEffect, design.openEffect);
+  assert.deepEqual(published.backgroundEffect, design.backgroundEffect);
+  design.backgroundEffect.kinds = [];
+  assert.deepEqual(cardBackgroundEffect(design).kinds, []);
+  for (const kinds of [['snow', 'snow'], ['boxing-glove']]) {
+    design.backgroundEffect.kinds = kinds;
+    assert.throws(() => validateDocument(doc), /backgroundEffect.kinds/);
+  }
+});
+
+test('Multiple opening effects are preserved in published cards and validated', () => {
+  const design = createCardDesign();
+  design.openEffect = { kind: 'butterfly-flock', kinds: ['butterfly-flock', 'petals'], intensity: 2, sound: false };
+  const doc = documentWith(design);
+  validateDocument(doc);
+  assert.deepEqual(publicDocument(doc).cardStudio.openEffect.kinds, ['butterfly-flock', 'petals']);
+  design.openEffect.kinds = ['petals', 'petals'];
+  assert.throws(() => validateDocument(doc), /openEffect.kinds/);
+});
 
 test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc lập và có chữ VI/EN', () => {
   for (const template of CARD_TEMPLATES) {
@@ -43,8 +77,8 @@ test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc l�
       assert(en[`cardStudio.template.${template.id}.${key}`], `en ${template.id}.${key}`);
     }
   }
-  // Bản sắc riêng: không hai mẫu nào trùng màu phong thư/lót/dấu niêm hay hiệu ứng mở.
-  for (const key of ['envelope.color', 'liner.color', 'seal.color', 'openEffect.kind', 'background.kind']) {
+  // Các mẫu có thể dùng chung một hiệu ứng theo mùa, nhưng mỗi bộ có bảng màu riêng.
+  for (const key of ['envelope.color', 'liner.color', 'seal.color']) {
     const values = CARD_TEMPLATES.map(template => key.split('.').reduce((value, part) => value[part], template));
     assert.equal(new Set(values).size, CARD_TEMPLATES.length, key);
   }
@@ -247,6 +281,52 @@ test('Ảnh trượt ra giữ thứ tự ảnh riêng của thiệp và phong th
   assert.throws(() => validateDocument(doc), /photoAssetIds/);
 });
 
+test('Photo enclosures publish every print and blank media enclosures keep their original state', () => {
+  const design = createCardDesign({ copy });
+  const document = documentWith(design);
+  document.schemaVersion = document.registryVersion = 3;
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  document.assets = ids.map(assetId => ({ assetId, kind: 'image' }));
+  design.items.photo = { kind: 'photo', assetId: ids[0], photoAssetIds: ids, caption: 'One\nTwo\nThree' };
+  design.items.record = { kind: 'record', empty: true };
+  design.items.video = { kind: 'video', empty: true };
+  const published = publicDocument(document);
+  assert.deepEqual(published.assets, document.assets);
+  assert.deepEqual(published.cardStudio.items, design.items);
+  design.items.record.trackId = 'music-happy';
+  assert.throws(() => validateDocument(document), /items\.record/);
+  delete design.items.record.trackId;
+  design.items.photo.photoAssetIds = [ids[0], randomUUID()];
+  assert.throws(() => validateDocument(document), /items\.photo\.photoAssetIds/);
+});
+
+test('Event text layers follow the editable event and sender', () => {
+  const doc = documentWith(createCardDesign({ copy }));
+  const value = (binding, suffix) => cardText(doc, { props: { binding, suffix } });
+  doc.bindings.senderName.value = 'Mai';
+  doc.cardStudio.event = { date: '2026-11-07', time: '09:45', place: 'HUTECH' };
+  assert.equal(value('senderName', '’s Graduation'), 'Mai’s Graduation');
+  assert.equal(value('eventDate'), '07/11/2026');
+  assert.equal(value('eventTime'), '09:45');
+  assert.equal(value('eventAddress'), 'HUTECH');
+  Object.assign(doc.cardStudio.event, { date: '2027-02-14', mapQuery: 'Địa điểm mới' });
+  assert.equal(value('eventMonth'), 'February');
+  assert.equal(value('eventDay'), '14');
+  assert.equal(value('eventAddress'), 'Địa điểm mới');
+});
+
+test('A full vinyl track retains its music asset in the published card', () => {
+  const doc = documentWith(createCardDesign({ copy }));
+  const assetId = randomUUID();
+  doc.schemaVersion = doc.registryVersion = 3;
+  doc.assets = [{ assetId, kind: 'music' }];
+  doc.cardStudio.items.record = { kind: 'record', assetId, fullTrack: true };
+  validateDocument(doc);
+  assert.deepEqual(publicDocument(doc).assets, doc.assets);
+  doc.assets[0].kind = 'audio';
+  assert.throws(() => validateDocument(doc), /items\.record\.assetId/);
+});
+
 test('Ảnh kèm và ghi âm giữ đúng loại tài sản khi xuất bản', () => {
   const design = createCardDesign({ copy });
   const document = documentWith(design);
@@ -318,9 +398,9 @@ test('Cutout duplicates are hidden from the library and remain valid in saved ca
   assert.equal(stickerById(oldId), stickerById('cutout-14-sky-blue-blossom'));
 });
 
-test('62 họ font riêng biệt và hai kiểu Fraunces cũ đều dùng được trên thiệp công khai', () => {
-  assert.equal(letteringFonts.length, 62);
-  assert.equal(new Set(letteringFonts.map(([, name]) => name)).size, 62);
+test('64 họ font riêng biệt và hai kiểu Fraunces cũ đều dùng được trên thiệp công khai', () => {
+  assert.equal(letteringFonts.length, 64);
+  assert.equal(new Set(letteringFonts.map(([, name]) => name)).size, 64);
   const doc = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));
   const text = doc.cardStudio.card.elements.find(item => item.type === 'text');
   for (const [id, family] of [...letteringFonts, ['serif', 'Fraunces'], ['italic', 'Fraunces']]) {
@@ -366,6 +446,68 @@ function service(t) {
     mediaRoot: path.join(root, 'assets'), profile: { mode: 'json', supported: true } });
 }
 const owner = { sub: '6f2b1d55-4d2a-4c55-9d38-0c5a9e7b3a11', role: 'sender' };
+
+test('Studio resolves saved automatic titles in the editor and list and preserves personal titles', async t => {
+  const designs = service(t);
+  const key = 'cardStudio.template.valentine-post.name';
+  for (const [stored, expected] of [
+    [key + ' - 00:00 6 thg 12', 'Thư gửi người thương - 00:00 6 thg 12'],
+    [key + ' · Dec 6, 12:00 AM', 'A letter for you · Dec 6, 12:00 AM'],
+    [key + ' - my notes', key + ' - my notes'],
+    ['Gửi em - 00:00 6 thg 12', 'Gửi em - 00:00 6 thg 12'],
+  ]) {
+    const input = { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card',
+      cardTemplate: 'valentine-post', mutationId: randomUUID(), title: stored };
+    const { design } = await designs.create(owner, input);
+    assert.equal(design.title, expected);
+    const legacy = { ...design, title: stored };
+    assert.equal(designView(legacy).title, expected);
+    assert.equal(designSummary(legacy).title, expected);
+  }
+});
+
+test('Graduation drafts retain their enclosures, movement, localized message and invitation mode', async t => {
+  const designs = service(t);
+  const templates = CARD_TEMPLATES.filter(template => template.id.startsWith('grad-'));
+  assert.equal(templates.filter(template => template.mode === 'invitation').length, 2);
+  assert.equal(templates.filter(template => template.mode === 'greeting').length, 4);
+  for (const template of templates) {
+    for (const [locale, dictionary] of [['vi', vi], ['en', en]]) {
+      const { design } = await designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card',
+        cardTemplate: template.id, fromDesignSet: true, mutationId: randomUUID() }, { locale });
+      const card = publicDocument(design.document).cardStudio;
+      assert.ok(template.themes.includes('graduation'));
+      assert.equal(card.openEffect.kind, template.openEffect.kind);
+      assert.deepEqual(card.backgroundEffect, template.backgroundEffect);
+      assert.ok(card.items.record || card.items.sticker);
+      assert.equal(Boolean(card.event.rsvp), template.mode === 'invitation');
+      assert.ok(card.card.elements.some(element => element.props.animate));
+      assert.ok(dictionary[template.messageKey]);
+      assert.equal(design.document.bindings.message.value, dictionary[template.messageKey]);
+    }
+  }
+});
+
+test('Eight calendar occasions create distinct, editable drafts with their own greeting or invitation', async t => {
+  const designs = service(t);
+  assert.equal(new Set(occasions.map(item => item.template)).size, 8);
+  for (const occasion of occasions) {
+    const mode = occasion.type ?? 'greeting';
+    for (const [locale, messages] of [['vi', vi], ['en', en]]) {
+      const { design } = await designs.create(owner, { source: { kind: 'blank' }, presetId: 'envelope-basic',
+        editor: 'card', cardTemplate: occasion.template, fromDesignSet: true, mutationId: randomUUID() }, { locale });
+      const card = design.document.cardStudio;
+      assert.equal(card.mode, mode);
+      assert.equal(card.templateId, occasion.template);
+      assert.equal(Boolean(card.event.rsvp), mode === 'invitation');
+      const key = 'cardStudio.template.' + occasion.template;
+      assert.ok(messages[key + '.message']);
+      assert.equal(design.document.bindings.message.value, messages[key + '.message']);
+      assert.ok(card.card.elements.some(element => element.props.text === messages[key + '.headline']));
+      assert.ok(card.card.elements.some(element => element.props.binding === 'message'));
+    }
+  }
+});
 
 test('Server tạo bản nháp Card Studio, lưu thay đổi, không cho đổi loại trình thiết kế hay dùng ảnh của người khác', async t => {
   const designs = service(t);

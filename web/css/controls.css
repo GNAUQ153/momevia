@@ -1,0 +1,84 @@
+/* Standard form controls share states. Each layout can size a control through its custom properties. */
+.app-button,
+.btn,
+.cs-button,
+:where(.editor-primary, .editor-secondary, .share-link button) {
+  min-height: var(--button-height, var(--ui-control-min-height));
+  border-radius: var(--layout-radius-control);
+  font-family: inherit;
+}
+
+:is(.app-button, .btn, .cs-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--button-gap, var(--control-gap));
+  max-width: 100%;
+  font-size: var(--ui-control-type);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+:is(.app-button, .app-input)[hidden] {
+  display: none;
+}
+
+:where(button):disabled,
+.app-button:disabled,
+.btn:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+:where(input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="reset"], [type="submit"], [type="image"]), textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--input-height, var(--ui-control-min-height));
+  padding: var(--input-padding, 8px 12px);
+  border: 1px solid var(--input-border, var(--app-control-border));
+  border-radius: var(--input-radius, var(--radius-sm));
+  background: var(--input-background, #fff);
+  color: var(--input-ink, var(--cs-ink, var(--ink)));
+  font: inherit;
+  font-size: var(--input-type, .875rem);
+  line-height: 1.45;
+}
+
+.app-input,
+:where(.field, .editor-field, .cs-field, .auth-input, .admin-filter-bar, .admin-filter-grid) > :where(textarea, input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])),
+:where(.admin-filter-bar, .admin-filter-grid) > label > :where(textarea, input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) {
+  width: 100%;
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, textarea):disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+:where(input, textarea)[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+:where(button, .btn, input, textarea):focus-visible {
+  outline: var(--control-focus-width) solid var(--ui-focus-ring);
+  outline-offset: var(--control-focus-offset);
+}
+
+:where(input, textarea):focus-visible:not([aria-invalid="true"]) {
+  border-color: var(--ui-focus-ring);
+}
+
+@media (pointer: coarse) {
+  :where(input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="reset"], [type="submit"], [type="image"]), textarea) {
+    font-size: max(1rem, var(--input-type, .875rem));
+  }
+}

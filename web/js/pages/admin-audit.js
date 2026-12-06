@@ -1,5 +1,6 @@
 import { api as defaultApi, escapeHtml } from '../core/api.js';
 import { currentLocale, priceText, text } from '../core/i18n.js';
+import { buttonMarkup, fieldMarkup, inputMarkup } from '../ui/controls.js';
 
 const filters = [
   ['actorId', 'admin.audit.actor', 'text'], ['action', 'admin.audit.action', 'text'],
@@ -98,10 +99,11 @@ export function mountAdminAudit(host, { api = defaultApi } = {}) {
   host.innerHTML = `<section class="admin-module admin-module-ui">
     <h1>${text('admin.audit.title')}</h1>
     <form class="admin-filter-panel admin-filter-panel--audit">
-      <div class="admin-module__filters admin-filter-grid">${filters.map(([name, key, type]) => `<label class="field"><span>${text(key)}</span>
-        <input name="${name}" type="${type}" maxlength="100"${['action', 'targetType'].includes(name) ? ` list="admin-audit-${name}"` : ''}></label>`).join('')}</div>
+      <div class="admin-module__filters admin-filter-grid">${filters.map(([name, key, type]) => fieldMarkup(text(key), inputMarkup({
+        name, type, maxlength: 100, list: ['action', 'targetType'].includes(name) ? 'admin-audit-' + name : null
+      }))).join('')}</div>
       ${optionList('admin-audit-action', actionLabels)}${optionList('admin-audit-targetType', targetLabels)}
-      <div class="admin-module__toolbar"><button class="btn btn--dark" type="submit">${text('admin.audit.filter')}</button></div>
+      <div class="admin-module__toolbar">${buttonMarkup({ class: 'btn btn--dark', type: 'submit' }, text('admin.audit.filter'))}</div>
     </form>
     <div data-audit-results aria-live="polite"></div>
     <div class="admin-module__toolbar">

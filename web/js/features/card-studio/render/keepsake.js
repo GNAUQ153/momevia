@@ -1,0 +1,118 @@
+import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
+import { graduationPassSvg } from '../../../shared/canvas/drive-data.js';
+import { html } from './paint.js';
+
+function pull(button, activate) {
+  let start;
+  button.style.touchAction = 'none';
+  button.onpointerdown = e => { start = [e.clientX, e.clientY]; button.setPointerCapture(e.pointerId); };
+  button.onpointermove = e => {
+    if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 30) { start = null; activate(); }
+  };
+  button.onpointerup = button.onpointercancel = () => { start = null; };
+  button.onclick = activate;
+}
+
+function mountTicket(root, event) {
+  const ticket = root.querySelector('#ticket');
+  const name = root.querySelector('#guestName');
+  const guest = root.querySelector('#guest');
+  const defaultName = name.textContent;
+  const eventAt = event?.date && event?.time ? event.date + 'T' + event.time + ':00+07:00' : undefined;
+  const [when, where] = ticket.querySelectorAll('p');
+  if (eventAt) {
+    const end = when.textContent.match(/\s[–-]\s\d\d?:\d\d$/u)?.[0] || '';
+    when.textContent = event.date.split('-').reverse().join('.') + ' • ' + event.time + end;
+  }
+  if (event?.place) where.textContent = event.place;
+  pull(root.querySelector('#pull'), () => {
+    name.textContent = guest.value.trim() || defaultName;
+    ticket.classList.remove('hidden');
+    requestAnimationFrame(() => ticket.classList.add('out'));
+  });
+  pull(root.querySelector('#tear'), () => { root.querySelector('#stub').textContent = '✓ Ticket stub removed'; });
+  root.querySelector('#saveTicket').onclick = () => {
+    const svg = graduationPassSvg({ title: ticket.querySelector('small').textContent, name: name.textContent,
+      eventAt, timeZone: 'Asia/Ho_Chi_Minh', venue: where.textContent });
+    const link = html('a');
+    link.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    link.download = 'graduation-pass.svg';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+}
+
+function mountAlbum(root, props, assetUrl) {
+  const album = root.querySelector('#album');
+  root.querySelector('#albumBtn').onclick = () => { album.hidden = !album.hidden; };
+  const zoom = html('dialog');
+  const large = html('img');
+  Object.assign(large.style, { maxWidth: '80vw', maxHeight: '75vh', objectFit: 'contain' });
+  const close = html('button', 'link', '×');
+  close.setAttribute('aria-label', 'Đóng / Close');
+  zoom.append(large, close);
+  root.append(zoom);
+  close.onclick = () => zoom.close();
+  [...album.querySelectorAll('[data-photo]')].forEach((button, index) => {
+    const id = props.photoAssetIds?.[index];
+    button.hidden = !id;
+    if (!id) return;
+    const img = button.querySelector('img');
+    img.src = assetUrl(id);
+    button.onclick = () => { large.src = img.src; large.alt = img.alt; zoom.showModal(); };
+  });
+  const celebrate = root.querySelector('#celebrate');
+  celebrate.onclick = () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { celebrate.textContent = '🎓 ✦'; return; }
+    for (let i = 0; i < 12; i++) {
+      const cap = html('span', '', '🎓');
+      Object.assign(cap.style, { position: 'absolute', pointerEvents: 'none', left: (8 + Math.random() * 84) + '%', bottom: '8%' });
+      root.querySelector('section').append(cap);
+      const arc = cap.animate([{ transform: 'translateY(0) rotate(-12deg)', opacity: 0 },
+        { transform: 'translateY(-180px) rotate(28deg)', opacity: 1, offset: .55 },
+        { transform: 'translateY(-70px) rotate(60deg)', opacity: 0 }], { duration: 1000 + i * 45 });
+      void arc.finished.catch(() => {}).finally(() => cap.remove());
+    }
+  };
+}
+
+export function renderKeepsake(props, { interactive, assetUrl, event }) {
+  const block = keepsakeBlocks[props.kind];
+  const host = html('div', 'cs-keepsake');
+  host.inert = !interactive;
+  const root = host.attachShadow({ mode: 'open' });
+  const template = document.createElement('template');
+  template.innerHTML = block.markup;
+  const css = Object.assign(html('link'), { rel: 'stylesheet', href: '/css/card-openings/' + block.theme + '-keepsakes.css' });
+  root.append(css, template.content.cloneNode(true));
+  const values = props.text?.split('\n') || block.copy;
+  for (const span of root.querySelectorAll('[data-copy]')) span.textContent = values[span.dataset.copy] ?? block.copy[span.dataset.copy];
+  const get = id => root.querySelector('#' + id);
+  switch (props.kind) {
+    case 'grade-stamp':
+      get('grade').onclick = () => { get('report').classList.add('graded'); get('stamp').classList.remove('hidden'); };
+      break;
+    case 'ribbon-diploma':
+      pull(get('ribbon'), () => { get('ribbon').hidden = true; get('degree').classList.remove('hidden'); get('diploma').classList.add('open'); });
+      break;
+    case 'four-choice-quiz':
+      for (const answer of root.querySelectorAll('[data-q]')) answer.onclick = () => {
+        for (const other of root.querySelectorAll('[data-q]')) other.setAttribute('aria-pressed', String(other === answer));
+        get('result').textContent = answer.dataset.q === '3' ? 'A+! But your presence is enough ♡' : 'A+ for effort! Just bring yourself ♡';
+      };
+      break;
+    case 'peel-letter':
+      pull(get('tape'), () => { get('tape').hidden = get('secretHint').hidden = true; get('secret').classList.remove('hidden'); get('secret').classList.add('fold'); });
+      break;
+    case 'tear-ticket':
+      mountTicket(root, event);
+      break;
+    case 'university-diary':
+      get('diaryBtn').onclick = () => { get('diary').hidden = !get('diary').hidden; };
+      break;
+    case 'film-album':
+      mountAlbum(root, props, assetUrl);
+      break;
+  }
+  return host;
+}

@@ -149,22 +149,27 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Khám phá chỉ còn bộ thiết kế của Card Studio; link mẫu/tạo từ mẫu cũ quay về Khám phá/Studio.
     await page.goto(base + '/template/polaroid');
     await page.waitForURL('**/explore');
-    const sets = page.locator('.design-set');
-    await sets.first().waitFor();
+    const sets = page.locator('.design-sets-results .design-set');
+    const waitForCatalog = () => sets.locator('.design-set__use[data-design-set-name]').first().waitFor({ state: 'attached' });
+    await waitForCatalog();
     assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
-    const templateIds = await sets.locator('[data-design-set-art]').evaluateAll(nodes => nodes.map(node => node.dataset.designSetArt));
+    const setIds = cards => cards.locator('.design-set__use').evaluateAll(links => links.map(link => new URL(link.href).searchParams.get('selectedSet')));
+    const templateIds = await setIds(sets);
     assert(templateIds.length >= 3);
     // Bộ lọc bên trái (bám dưới header khi cuộn) theo dịp/phong cách, không theo loại thiệp:
-    // chọn Y2K chỉ còn Starlight Y2K, trạng thái ghi vào URL.
-    const visibleSets = () => page.locator('.design-sets-results .design-set:not([hidden])').evaluateAll(nodes => nodes.map(node => node.querySelector('[data-design-set-art]').dataset.designSetArt));
+    // The Y2K filter preserves only matching templates and tracks the filter in the URL.
+    const visibleSets = page.locator('.design-sets-results .design-set:not([hidden])');
+    const firstPageCount = await visibleSets.count();
+    const y2kIds = await setIds(sets.and(page.locator('[data-themes~="y2k"]')));
+    assert(y2kIds.includes('y2k-starlight') && y2kIds.length < templateIds.length);
     assert.equal(await page.locator('.design-sets-filters').evaluate(node => globalThis.getComputedStyle(node).position), 'sticky');
     assert.equal(await page.locator('.design-sets-filters input[name="mode"]').count(), 0, 'Không lọc theo loại thiệp');
     await page.locator('.design-filter', { hasText: 'Y2K' }).click();
-    await page.waitForFunction(() => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === 1);
-    assert.deepEqual(await visibleSets(), ['y2k-starlight']);
+    await page.waitForURL(url => url.searchParams.get('style') === 'y2k');
+    assert.deepEqual(await setIds(visibleSets), y2kIds.slice(0, 9));
     assert.equal(new URL(page.url()).searchParams.get('style'), 'y2k');
     await page.locator('[data-design-filters-reset]').click();
-    await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, templateIds.length);
+    await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, firstPageCount);
     assert.equal(new URL(page.url()).search, '');
     await page.locator('.design-set__art .cs-env.is-open').first().waitFor({ state: 'attached' });
     // Chế độ thiệp được chọn cùng bộ thiết kế trên trang Khám phá.
@@ -213,11 +218,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (setName) await popup.getByText(setName, { exact: false }).waitFor();
       await popup.locator(`.create-choice--${mode}`).click();
     };
-    for (const id of templateIds) {
-      await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
+    // Keep the draft round-trip on built-in fixture templates, not mutable catalog entries.
+    const fixtureIds = ['cherry-post', 'y2k-starlight', 'editorial-noir', 'ivory-romance', 'christmas-classic'];
+    for (const id of fixtureIds) {
+      const use = sets.locator(`a[href*="selectedSet=${id}"]`);
+      await use.waitFor({ state: 'attached' });
+      const position = (await setIds(sets)).indexOf(id);
+      assert(position >= 0, id);
+      if (position >= 9) await page.locator(`.pagination__number[data-page="${Math.floor(position / 9) + 1}"]`).click();
+      await use.click();
       const mode = cardTemplate(id).mode;
       await chooseMode(mode, id === 'cherry-post' ? 'Cherry Post' : undefined);
-      if (id === templateIds[0]) {
+      if (id === fixtureIds[0]) {
         await page.waitForURL('**/login');
         const form = page.locator('#email-login-form');
         await form.locator('[name="email"]').fill(email);
@@ -233,6 +245,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await page.locator(`[data-studio-draft-link][href="${draftPath}"]`).click();
       await waitForTemplate(id);
       await page.goto(base + '/explore');
+      await waitForCatalog();
     }
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
@@ -329,6 +342,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         // Hai nút xác nhận: bấm là gửi ngay lựa chọn.
         const rsvp = opened.locator('.cs-details .rsvp-panel');
         await rsvp.waitFor();
+        const guestName = rsvp.locator('[name="guestName"]');
+        assert(await guestName.evaluate(input => input.required && !input.checkValidity()));
+        await guestName.fill('Minh Anh');
         await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).click();
         await rsvp.getByText('Đã gửi phản hồi của bạn.').waitFor();
         assert.equal(await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -394,12 +410,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await draftPreview.locator('[data-device="phone"][aria-pressed="true"]').count(), 1);
     await draftPreview.locator('[data-editor-action="preview-send"]').click();
     const notice = studio.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
-    await notice.getByText('Còn 3 mục cần kiểm tra').waitFor();
+    await notice.getByText('Còn 2 mục cần kiểm tra').waitFor();
     await shot(page, 'studio-send-notice-desktop.png');
     await page.setViewportSize({ width: 320, height: 740 });
     const noticeBox = await notice.boundingBox();
     assert(noticeBox && noticeBox.x >= 0 && noticeBox.x + noticeBox.width <= 320 && noticeBox.height <= 120);
-    assert.equal(await notice.getByRole('button').count(), 4);
+    assert.equal(await notice.getByRole('button').count(), 3);
     await shot(page, 'studio-send-notice-mobile.png');
     await notice.getByRole('button', { name: 'Đóng', exact: true }).click();
     await notice.waitFor({ state: 'hidden' });
@@ -705,7 +721,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openPanel('stickers', 'card-stickers');
     const tiles = panel.locator('.cs-sticker-tile');
     const themeMenu = panel.getByRole('combobox', { name: 'Chủ đề', exact: true });
-    assert.equal(await tiles.count(), 524);
+    const catalogResponse = await page.request.get(base + '/api/designs/studio-catalog?kind=sticker');
+    assert.equal(catalogResponse.status(), 200);
+    const { stickers: catalogStickers } = await catalogResponse.json();
+    const cardStickers = catalogStickers.filter(item => item.placements.includes('card'));
+    const ids = items => items.map(item => item.id).sort();
+    const tileIds = () => tiles.evaluateAll(nodes => nodes.map(node => node.dataset.sticker).sort());
+    assert(cardStickers.length >= 600, 'The expanded card sticker catalog is loaded');
+    assert.deepEqual(await tileIds(), ids(cardStickers));
     assert.equal(await themeMenu.inputValue(), 'all');
     assert.equal(await themeMenu.locator('option[value="cutout-lunar-new-year"]').count(), 0);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
@@ -720,20 +743,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       image.src = node.getAttribute('href');
       await image.decode();
     })));
-    const stickerSets = [
-      ['cutout-butterflies', 7],
-      ['cutout-cats', 4],
-      ['cutout-party', 30],
-      ['cutout-romance', 10],
-      ['cutout-vietnam', 43],
-      ['graduation', 53],
-      ['birthday', 34],
-      ['cutout-blue', 12],
-      ['cutout-flowers', 41],
-    ];
-    for (const [theme, count] of stickerSets) {
+    const stickerThemes = ['cutout-butterflies', 'cutout-cats', 'cutout-party', 'cutout-romance',
+      'cutout-vietnam', 'graduation', 'birthday', 'cutout-blue', 'media-frames', 'cutout-flowers'];
+    for (const theme of stickerThemes) {
+      const expected = ids(cardStickers.filter(item => item.topics.includes(theme)));
+      assert(expected.length > 0, theme);
       await themeMenu.selectOption(theme);
-      assert.equal(await tiles.count(), count, theme);
+      assert.deepEqual(await tileIds(), expected, theme);
     }
     await tiles.getByText('Hoa hướng dương', { exact: true }).click();
     await studio.locator('.cs-editor .cs-el.is-selected image[href$="/08-sunflower.webp"]').waitFor();
@@ -772,17 +788,31 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await framePhoto.waitFor();
     const heartPhotoId = (await framePhoto.getAttribute('href')).split('/').at(-1);
     await openPanel('stickers', 'card-stickers');
+    await themeMenu.selectOption('media-frames');
+    await tiles.and(panel.locator('[data-sticker="camera-blue-portrait"]')).click();
+    const cameraFrame = studio.locator('.cs-editor .cs-el.is-selected .cs-sticker');
+    await cameraFrame.locator('image[href$="/camera-blue-portrait.webp"]').waitFor();
+    await panel.locator('[data-frame-upload="card"]').setInputFiles(frameFile);
+    await cameraFrame.locator('image[clip-path]').waitFor();
+    const cameraVideoInput = panel.locator('[data-frame-video-upload="card"]');
+    const frameVideoEnabled = await cameraVideoInput.count() === 1;
+    if (frameVideoEnabled) {
+      await cameraVideoInput.setInputFiles({ name: 'frame.webm', mimeType: 'video/webm', buffer: await localVideoFixture() });
+      await cameraFrame.locator('foreignObject[clip-path] video').waitFor({ state: 'attached' });
+      assert.equal(await cameraFrame.locator('image[clip-path]').count(), 0);
+    }
+    await openPanel('stickers', 'card-stickers');
     await themeMenu.selectOption('all');
     await openPanel('stickers', 'envelope-stickers');
     await tiles.getByText('Bưu thiếp', { exact: true }).click();
     await themeMenu.selectOption('animated');
-    assert.equal(await tiles.count(), 20);
-    const motions = await tiles.locator('[data-motion]').evaluateAll(nodes => nodes.map(node => node.dataset.motion));
-    assert.equal(new Set(motions).size, 20);
-    for (const name of motions) {
-      const tile = tiles.filter({ has: page.locator(`[data-motion="${name}"]`) });
+    const animatedEnvelope = catalogStickers.filter(item => item.placements.includes('envelope') && item.definition.animated);
+    assert(animatedEnvelope.length >= 60, 'The expanded animated envelope catalog is loaded');
+    assert.deepEqual(await tileIds(), ids(animatedEnvelope));
+    for (const item of animatedEnvelope) {
+      const tile = tiles.and(panel.locator(`[data-sticker="${item.id}"]`));
       await tile.hover();
-      assert(await tile.locator('.cs-sticker__moving').last().evaluate(node => node.getAnimations().length > 0), name);
+      assert(await tile.locator('.cs-sticker__moving').last().evaluate(node => node.getAnimations().length > 0), item.id);
     }
     await tiles.getByText('Bướm vỗ cánh', { exact: true }).click();
     const envelopeMotion = panel.locator('.cs-layer').filter({ hasText: 'Bướm vỗ cánh' }).locator('[aria-pressed]');
@@ -821,6 +851,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const loopMode = panel.getByRole('combobox', { name: 'Vòng lặp' });
     const loopCount = panel.getByRole('spinbutton', { name: 'Số lượt phát' });
     assert.equal(await loopMode.inputValue(), 'default');
+    if (await loopMode.evaluate(select => globalThis.getComputedStyle(select).appearance === 'base-select')) {
+      await loopMode.focus();
+      await page.keyboard.press('Space');
+      await panel.locator('.cs-loop-settings select:open').waitFor();
+      await page.keyboard.press('Escape');
+      assert(await loopMode.evaluate(select => select === select.ownerDocument.activeElement && !select.matches(':open')));
+    }
     await loopMode.selectOption('count');
     await loopCount.fill('5');
     await loopCount.press('Enter');
@@ -870,7 +907,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.deepEqual(secondAlbum, ['1']);
     await loopMode.selectOption('default');
     await openPanel('effects');
-    await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).click();
+    await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).check();
+    await panel.locator('[role="checkbox"][data-value="petals"]').check();
+    await panel.locator('[role="checkbox"][data-value="fireflies"]').check();
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
     const bloom = studio.locator('.cs-flower-bloom');
     await previewEffect.click();
@@ -881,11 +920,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         .some((channel, index) => index % 4 === 3 && channel > 0);
     });
     assert.equal(await bloom.evaluate(node => globalThis.getComputedStyle(node).pointerEvents), 'none');
-    const trailingPetal = studio.locator('.cs-ambient[data-effect="petals"] img').first();
+    const trailingPetal = studio.locator('.cs-ambient__particle[data-effect="petals"] img').first();
     await trailingPetal.waitFor();
     assert(await trailingPetal.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
     await bloom.waitFor({ state: 'detached' });
-    await panel.getByRole('radio', { name: 'Hoa xoáy ốc' }).click();
+    await panel.getByRole('radio', { name: 'Hoa xoáy ốc' }).check();
+    assert.equal(await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).getAttribute('aria-checked'), 'false');
     await previewEffect.click();
     await studio.locator('.cs-flower-bloom[data-effect="petals-spiral"]').waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -894,14 +934,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await studio.locator('.cs-env.is-open').waitFor();
     assert.equal(await bloom.count(), 0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains']) {
-      await panel.locator(`[data-value="${kind}"]`).click();
+    for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'cap-toss', 'wedding-rings', 'star-fountains']) {
+      const selectedEffect = panel.locator(`[role="radio"][data-value="${kind}"]`);
+      await selectedEffect.check();
       await panel.getByRole('button', { name: 'Xem thử' }).click();
       const particle = studio.locator(`.cs-paper-surprise[data-effect="${kind}"] svg`).first();
       await particle.waitFor();
       assert(await particle.evaluate(node => node.getAnimations()[0].effect.getKeyframes().length >= 3), kind);
       if (kind === 'fireflies') {
-        const ambience = studio.locator('.cs-ambient[data-effect=fireflies]');
+        const ambience = studio.locator('.cs-ambient[data-effect~=fireflies][data-effect~=petals]');
         const toggle = studio.locator('.cs-ambient-toggle');
         await ambience.locator('.cs-ambient__particle').first().waitFor();
         await toggle.click();
@@ -938,6 +979,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert(saved.document.cardStudio.envelope.stickers.some(element => element.props.sticker === 'postcard'));
     assert(saved.document.cardStudio.envelope.stickers.some(element => element.props.sticker === 'butterfly' && element.props.animate));
     assert.equal(saved.document.cardStudio.openEffect.kind, 'star-fountains');
+    assert(saved.document.cardStudio.backgroundEffect.kinds.includes('petals'));
+    assert(saved.document.cardStudio.backgroundEffect.kinds.includes('fireflies'));
 
     // Màn nhỏ vẫn có Xem trước/Gửi, và thu gọn bảng để lấy thêm chỗ cho thiệp.
     for (const width of [390, 375, 320]) {
@@ -1031,7 +1074,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.getByText('Đã kèm ảnh.', { exact: true }).waitFor();
     // Ảnh có thêm nút chụp selfie; không còn khung hay chú thích.
     await panel.getByRole('button', { name: 'Chụp selfie', exact: true }).waitFor();
-    assert.equal(await panel.getByRole('textbox', { name: 'Chú thích ảnh' }).count(), 0);
+    assert.equal(await panel.getByRole('textbox', { name: 'Chú thích cho từng ảnh (mỗi dòng một ảnh)', exact: true }).inputValue(), '');
     await openPanel('items', 'sound');
     await panel.locator('[data-value="music-wintery"]').click();
     await panel.locator('[data-value="music-wintery"][aria-checked="true"]').waitFor();
@@ -1210,6 +1253,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await responsePreview.locator('.cs-env').first().click();
     await responsePreview.locator('.cs-player__reply:not([hidden])').click();
     const response = responsePreview.locator('.cs-reply-dialog');
+    await response.locator('input[required]').fill('Minh Anh');
     await response.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Lời đáp xem trước');
     await response.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
     await response.getByText('Đã mô phỏng lời đáp.', { exact: false }).waitFor();
@@ -1229,6 +1273,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await panel.getByText('Đã kèm video.', { exact: true }).waitFor();
     }
     await action('publish').click();
+    const rosterDialog = page.locator('dialog.gift-access-dialog');
+    await rosterDialog.locator('[name="delivery-mode"][value="roster"]').check();
+    await rosterDialog.locator('[data-roster-add]').click();
+    await rosterDialog.locator('.gift-roster__row input[aria-required="true"]').fill('Minh Anh');
     await confirmGiftAccess(page);
     await page.waitForURL(/\/success\//);
     await page.locator('#site-header [data-locale-select]').waitFor();
@@ -1304,6 +1352,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const frameUrl = new URL(await frame.locator('image[clip-path]').getAttribute('href'), recipient.url());
     assert.equal(frameUrl.pathname.split('/').at(-1), heartPhotoId);
     assert.equal((await recipient.request.get(frameUrl.href)).status(), 200);
+    const mediaFrame = viewer.locator('svg.cs-sticker').filter({ has: recipient.locator('image[href$="/camera-blue-portrait.webp"]') });
+    if (frameVideoEnabled) {
+      const video = mediaFrame.locator('foreignObject[clip-path] video[controls]');
+      await video.waitFor();
+      await recipient.waitForFunction(() => globalThis.document.querySelector('.cs-viewer .cs-sticker__video')?.videoWidth === 32);
+    } else {
+      await mediaFrame.locator('image[clip-path]').waitFor();
+    }
     const publicUrls = await publicPrints.evaluateAll(nodes => nodes.map(node => new URL(node.getAttribute('href'), node.baseURI).href));
     assert.deepEqual(publicUrls.map(url => new URL(url).pathname.split('/').at(-1)), printOrder);
     for (const url of publicUrls) assert.equal((await recipient.request.get(url)).status(), 200);

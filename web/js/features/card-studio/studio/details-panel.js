@@ -1,9 +1,10 @@
 import { t } from '../../../core/i18n.js';
+import { createButton } from '../../../ui/controls.js';
 import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_PAGE_TEMPLATES, cardPages, cardRsvpEnabled } from '../../../shared/card-studio/index.js';
 import { customPageTitle, detailCustomPages, detailsMode } from '../render/details.js';
 import { html } from '../render/paint.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { ControlSet, button, choices, field, section, swatches, textInput, toggle } from './controls.js';
+import { ControlSet, button, choices, field, section, selectField, swatches, textInput, toggle } from './controls.js';
 import { icon } from './icons.js';
 
 // Bảng "Chi tiết" của thiệp mời: thông tin sự kiện điền một lần ở đầu, rồi nội dung bên dưới thiệp chính theo cách
@@ -118,11 +119,7 @@ function autoNote(set, block) {
 }
 
 function iconButton(name, label, onClick, { disabled = false } = {}) {
-  const node = html('button', 'cs-icon-button', icon(name, 16));
-  node.type = 'button';
-  node.setAttribute('aria-label', label);
-  node.title = label;
-  node.disabled = disabled;
+  const node = createButton({ class: 'cs-icon-button', 'aria-label': label, title: label, disabled }, icon(name, 16));
   node.addEventListener('click', event => {
     event.stopPropagation();
     onClick();
@@ -298,7 +295,7 @@ function photoList(api, set, block) {
         iconButton('trash', t('cardStudio.details.removePhoto', { number: index + 1 }), () => api.removeDetailMedia(block.id, id)));
     }));
   } });
-  return field(t('cardStudio.details.field.photos'), html('div', '', grid, add, input));
+  return field(t('cardStudio.details.field.photos'), html('div', '', grid, api.canUploadDesignMedia ? add : null, api.canUploadDesignMedia ? input : null));
 }
 
 function singleMedia(api, set, block) {
@@ -321,7 +318,7 @@ function singleMedia(api, set, block) {
       : (video ? 'cardStudio.tf.videoEmpty' : audio ? 'cardStudio.details.music.libraryInUse' : 'cardStudio.packet.noPhoto'));
   } });
   return field(t(video ? 'cardStudio.details.field.video' : audio ? 'cardStudio.details.field.audio' : 'cardStudio.details.field.image'),
-    html('div', '', html('div', 'cs-button-row', pick, remove), input, status));
+    html('div', '', html('div', 'cs-button-row', api.canUploadDesignMedia ? pick : null, remove), api.canUploadDesignMedia ? input : null, status));
 }
 
 function blockRow(api, set, block, index, total) {
@@ -376,14 +373,9 @@ function blockList(api, set) {
     }
     rows.update(next);
   } });
-  const type = html('select', 'cs-select', ...ADDABLE_BLOCKS.map(value => {
-    const node = html('option', '', blockName(value));
-    node.value = value;
-    return node;
-  }));
-  type.setAttribute('aria-label', t('cardStudio.details.addType'));
-  const add = button(t('cardStudio.details.add'), () => api.addDetailBlock(type.value), { icon: icon('plus', 16), className: 'is-primary' });
-  return [list, section(t('cardStudio.details.addTitle'), field(t('cardStudio.details.addType'), type), add)];
+  const type = selectField({ label: t('cardStudio.details.addType'), options: ADDABLE_BLOCKS.map(value => [value, blockName(value)]) });
+  const add = button(t('cardStudio.details.add'), () => api.addDetailBlock(type.select.value), { icon: icon('plus', 16), className: 'is-primary' });
+  return [list, section(t('cardStudio.details.addTitle'), type.node, add)];
 }
 
 // Thông tin sự kiện điền một lần: các phần Lịch, Đếm ngược, Địa điểm và xác nhận tham dự cùng dùng.

@@ -26,6 +26,8 @@ const generatedEdges = new Map([
   ['web/js/engines/particles/pixi-particle-engine.js -> web/js/vendor/pixi.mjs', 'web/js/vendor/pixi.mjs'],
   ['web/js/features/gifts/qr.js -> web/js/vendor/qrcode.js', 'web/js/vendor/qrcode.js'],
   ['web/js/features/gifts/recipient-import.js -> web/js/vendor/recipient-xlsx.mjs', 'web/js/vendor/recipient-xlsx.mjs'],
+  ['web/js/features/gifts/recipient-plan-import.js -> web/js/vendor/recipient-xlsx.mjs', 'web/js/vendor/recipient-xlsx.mjs'],
+  ['web/js/features/gifts/recipient-import.js -> web/js/vendor/recipient-xls.mjs', 'web/js/vendor/recipient-xls.mjs'],
 ]);
 
 export function assessRelativeTargets(edges, isFile, { built = false } = {}) {

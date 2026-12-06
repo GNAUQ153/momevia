@@ -83,6 +83,34 @@
 .cs-env__back {
   transform: rotateY(180deg) translateZ(3px);
 }
+.cs-env:is([data-artwork="burgundy"], [data-artwork="noel"]) {
+  aspect-ratio: 848 / 602;
+}
+.cs-env:is([data-artwork="burgundy"], [data-artwork="noel"]) :is(.cs-env__flap-out, .cs-env__pocket) > svg {
+  opacity: 0;
+}
+.cs-env__illustration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cs-env__illustration--flap {
+  height: auto;
+  visibility: hidden;
+}
+.cs-env:is(.is-opening, .is-open) .cs-env__illustration--closed {
+  visibility: hidden;
+}
+.cs-env:is(.is-opening, .is-open) .cs-env__illustration--flap {
+  visibility: visible;
+}
+.cs-env .cs-env__seal[data-kind="rose-relief"] {
+  width: 13%;
+  height: auto;
+  aspect-ratio: 237 / 296;
+}
 
 .cs-env__inside {
   transform: translateZ(-2px);
@@ -932,6 +960,17 @@ button.cs-prize-spin {
   transform-origin: 50% 80%;
 }
 
+.cs-sticker__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cs-sticker__video[controls] {
+  pointer-events: auto;
+}
+
 @keyframes cs-sway {
   0%,
   100% {
@@ -944,6 +983,452 @@ button.cs-prize-spin {
 }
 
 /* The paper outline and artwork turn around the same pivot on the SVG artboard. */
+.cs-sticker[data-motion="vinyl-deck"] {
+  --cs-sticker-motion: cs-keepsake-spin 3.6s linear var(--cs-loops);
+  --cs-sticker-pivot: 44px 49px;
+}
+
+.cs-sticker[data-motion="table-fan"] {
+  --cs-sticker-motion: cs-keepsake-spin 1.8s linear var(--cs-loops);
+  --cs-sticker-pivot: 50px 41px;
+}
+
+.cs-sticker[data-motion="meadow-mill"] {
+  --cs-sticker-motion: cs-keepsake-spin 5.6s linear var(--cs-loops);
+  --cs-sticker-pivot: 48px 42px;
+}
+
+.cs-sticker[data-motion="kitchen-clock"] {
+  --cs-sticker-motion: cs-keepsake-spin 8s linear var(--cs-loops);
+  --cs-sticker-pivot: 50px 50px;
+}
+
+.cs-sticker[data-motion="nursery-rocker"] {
+  --cs-sticker-motion: cs-keepsake-swing 2.4s linear var(--cs-loops);
+  --cs-sticker-pivot: 50px 78px;
+  --cs-arc: 7deg;
+}
+
+.cs-sticker[data-motion="harbour-sailboat"] {
+  --cs-sticker-motion: cs-keepsake-afloat 3.4s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 69px;
+}
+
+.cs-sticker[data-motion="little-jellyfish"] {
+  --cs-sticker-motion: cs-keepsake-lift 2.8s ease-in-out var(--cs-loops);
+  --cs-travel: -6px;
+}
+
+.cs-sticker[data-motion="cloud-balloon"] {
+  --cs-sticker-motion: cs-keepsake-lift 4s ease-in-out var(--cs-loops);
+  --cs-travel: -5px;
+}
+
+.cs-sticker[data-motion="garden-wren"] {
+  --cs-sticker-motion: cs-keepsake-tilt 1.7s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 58px 55px;
+  --cs-arc: -15deg;
+}
+
+.cs-sticker[data-motion="listening-bunny"] {
+  --cs-sticker-motion: cs-keepsake-tilt 2.1s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 57px 44px;
+  --cs-arc: 15deg;
+}
+
+.cs-sticker[data-motion="evening-firefly"] {
+  --cs-sticker-motion: cs-keepsake-glow 2.3s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="coast-light"] {
+  --cs-sticker-motion: cs-keepsake-glow 3.2s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="glass-wind-chime"] {
+  --cs-sticker-motion: cs-keepsake-swing 2.8s linear var(--cs-loops);
+  --cs-sticker-pivot: 50px 44px;
+  --cs-arc: 12deg;
+}
+
+.cs-sticker[data-motion="railway-signal"] {
+  --cs-sticker-motion: cs-keepsake-tilt 3.1s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 49px 39px;
+  --cs-arc: -32deg;
+}
+
+.cs-sticker[data-motion="cosmos-pot"] {
+  --cs-sticker-motion: cs-keepsake-swing 3s linear var(--cs-loops);
+  --cs-sticker-pivot: 49px 65px;
+  --cs-arc: 7deg;
+}
+
+.cs-sticker[data-motion="rubber-stamp"] {
+  --cs-sticker-motion: cs-keepsake-press 2s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="cinema-projector"] {
+  --cs-sticker-motion: cs-keepsake-spin 2.4s linear var(--cs-loops);
+  --cs-sticker-pivot: 33px 32px;
+}
+
+.cs-sticker[data-motion="pearl-oyster"] {
+  --cs-sticker-motion: cs-keepsake-open 3.6s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 60px;
+}
+
+.cs-sticker[data-motion="surprise-parcel"] {
+  --cs-sticker-motion: cs-keepsake-unbox 2.5s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 48px;
+}
+
+.cs-sticker[data-motion="dial-radio"] {
+  --cs-sticker-motion: cs-keepsake-tune 3s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="creek-waterwheel"] {
+  --cs-sticker-motion: cs-keepsake-spin 5s linear var(--cs-loops);
+  --cs-sticker-pivot: 59px 59px;
+}
+
+.cs-sticker[data-motion="ridge-cable-car"] {
+  --cs-sticker-motion: cs-cable-glide 4.8s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="hill-telescope"] {
+  --cs-sticker-motion: cs-keepsake-tilt 3.4s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 51px 53px;
+  --cs-arc: -16deg;
+}
+
+.cs-sticker[data-motion="reef-submarine"] {
+  --cs-sticker-motion: cs-fin-fold 1.35s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 22px 55px;
+  --cs-fold: .22;
+}
+
+.cs-sticker[data-motion="tidepool-crab"] {
+  --cs-sticker-motion: cs-keepsake-tilt 2s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 69px 54px;
+  --cs-arc: 16deg;
+}
+
+.cs-sticker[data-motion="pond-dragonfly"] {
+  --cs-sticker-motion: cs-fin-fold 1.15s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 51px;
+  --cs-fold: .45;
+}
+
+.cs-sticker[data-motion="lilypad-frog"] {
+  --cs-sticker-motion: cs-frog-hop 2.6s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="reef-turtle"] {
+  --cs-sticker-motion: cs-keepsake-tilt 2.4s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 38px 55px;
+  --cs-arc: -24deg;
+}
+
+.cs-sticker[data-motion="river-fly-reel"] {
+  --cs-sticker-motion: cs-keepsake-spin 2.5s linear var(--cs-loops);
+  --cs-sticker-pivot: 45px 61px;
+}
+
+.cs-sticker[data-motion="lake-kayak"] {
+  --cs-sticker-motion: cs-keepsake-swing 2.7s linear var(--cs-loops);
+  --cs-sticker-pivot: 50px 53px;
+  --cs-arc: 16deg;
+}
+
+.cs-sticker[data-motion="summit-pennant"] {
+  --cs-sticker-motion: cs-flag-fold 2.1s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 45px 17px;
+}
+
+.cs-sticker[data-motion="tripod-kettle"] {
+  --cs-sticker-motion: cs-keepsake-swing 3.1s linear var(--cs-loops);
+  --cs-sticker-pivot: 50px 19px;
+  --cs-arc: 8deg;
+}
+
+.cs-sticker[data-motion="embers-campfire"] {
+  --cs-sticker-motion: cs-fin-fold 1.45s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 69px;
+  --cs-fold: .79;
+}
+
+.cs-sticker[data-motion="ribbon-kite"] {
+  --cs-sticker-motion: cs-keepsake-swing 2.8s linear var(--cs-loops);
+  --cs-sticker-pivot: 48px 55px;
+  --cs-arc: 15deg;
+}
+
+.cs-sticker[data-motion="weather-radar"] {
+  --cs-sticker-motion: cs-keepsake-spin 4.2s linear var(--cs-loops);
+  --cs-sticker-pivot: 47px 48px;
+}
+
+.cs-sticker[data-motion="bubble-flask"] {
+  --cs-sticker-motion: cs-fizz 2.5s linear var(--cs-loops);
+}
+
+.cs-sticker[data-motion="meteor-night"] {
+  --cs-sticker-motion: cs-meteor-pass 3.4s ease-in-out var(--cs-loops);
+}
+
+.cs-sticker[data-motion="field-barometer"] {
+  --cs-sticker-motion: cs-keepsake-tilt 3.6s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 50px 54px;
+  --cs-arc: 44deg;
+}
+
+.cs-sticker[data-motion="woodland-woodpecker"] {
+  --cs-sticker-motion: cs-peck 1.8s ease-in-out var(--cs-loops);
+  --cs-sticker-pivot: 46px 49px;
+}
+
+.cs-sticker[data-motion="river-otter"] {
+  --cs-sticker-motion: cs-keepsake-lift 3.2s ease-in-out var(--cs-loops);
+  --cs-travel: 8px;
+}
+
+@keyframes cs-cable-glide {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  50% {
+    transform: translate(17px, -4.94px);
+  }
+}
+
+@keyframes cs-fin-fold {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  50% {
+    transform: scaleY(var(--cs-fold));
+  }
+}
+
+@keyframes cs-frog-hop {
+  0%,
+  12%,
+  86%,
+  100% {
+    transform: translateY(0);
+  }
+
+  44% {
+    transform: translateY(-15px);
+  }
+
+  73% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes cs-flag-fold {
+  0%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+  }
+
+  50% {
+    transform: scaleX(.78) skewY(-6deg);
+  }
+}
+
+@keyframes cs-fizz {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+
+  16% {
+    transform: translateY(-2.4px);
+    opacity: .95;
+  }
+
+  68% {
+    transform: translateY(-10.2px);
+    opacity: .95;
+  }
+
+  90% {
+    transform: translateY(-13.5px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes cs-meteor-pass {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+
+  44% {
+    transform: translate(-11px, 10px);
+    opacity: 1;
+  }
+
+  57% {
+    transform: translate(-14px, 13px);
+    opacity: .1;
+  }
+
+  73% {
+    transform: translate(5px, -5px);
+    opacity: .1;
+  }
+}
+
+@keyframes cs-peck {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  25%,
+  58% {
+    transform: rotate(-16deg);
+  }
+
+  40% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes cs-keepsake-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cs-keepsake-swing {
+  0%,
+  100% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(.33,.52,.67,1);
+  }
+
+  25% {
+    transform: rotate(var(--cs-arc));
+    animation-timing-function: ease-in-out;
+  }
+
+  75% {
+    transform: rotate(calc(-1 * var(--cs-arc)));
+    animation-timing-function: cubic-bezier(.33,0,.67,.48);
+  }
+}
+
+@keyframes cs-keepsake-tilt {
+  0%,
+  85%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  40%,
+  50% {
+    transform: rotate(var(--cs-arc));
+  }
+}
+
+@keyframes cs-keepsake-afloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-4px) rotate(-5deg);
+  }
+}
+
+@keyframes cs-keepsake-lift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(var(--cs-travel));
+  }
+}
+
+@keyframes cs-keepsake-glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  52% {
+    opacity: .28;
+  }
+}
+
+@keyframes cs-keepsake-press {
+  0%,
+  88%,
+  100% {
+    transform: translateY(0);
+  }
+
+  45%,
+  54% {
+    transform: translateY(10px);
+  }
+}
+
+@keyframes cs-keepsake-open {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  50% {
+    transform: scaleY(.48);
+  }
+}
+
+@keyframes cs-keepsake-unbox {
+  0%,
+  85%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  42% {
+    transform: translateY(-11px) rotate(-7deg);
+  }
+}
+
+@keyframes cs-keepsake-tune {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  52% {
+    transform: translateX(23px);
+  }
+}
+
 .cs-sticker[data-motion="pinwheel"] {
   --cs-sticker-motion: cs-pinwheel 7s cubic-bezier(.48,.03,.43,1) var(--cs-loops) forwards;
   /* SVG user coordinates of the brass pin, shared by the ink and paper cut. */
@@ -1661,17 +2146,6 @@ button.cs-prize-spin {
   padding: 8px 0;
 }
 
-.cs-loop-settings select {
-  min-height: 36px;
-  width: 100%;
-  padding: 4px 8px;
-  border: 1px solid var(--cs-line);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--cs-ink);
-  font: inherit;
-}
-
 .cs-loop-settings [hidden] {
   display: none;
 }
@@ -1711,6 +2185,10 @@ button.cs-prize-spin {
 
 .cs-photo--rect .cs-photo__window {
   border-radius: var(--radius, 0);
+}
+
+.cs-photo--rect .cs-photo__window:not(.is-empty) {
+  background: transparent;
 }
 
 .cs-photo--arch .cs-photo__window {
@@ -1852,10 +2330,126 @@ button.cs-prize-spin {
   pointer-events: none;
 }
 
-.cs-paper-surprise svg {
+.cs-gilt-burst i {
+  position: absolute;
+  background: linear-gradient(135deg, #fff5ce, #c9a251 55%, #f4dba0);
+}
+.cs-element-bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+.cs-element-bounds input {
+  box-sizing: border-box;
+  width: 100%;
+}
+.cs-keepsake {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.cs-experience[data-interactive-opening] > :is(.cs-experience__hint, .cs-experience__scene) {
+  display: none;
+}
+.cs-env__letter-decor {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  backface-visibility: hidden;
+  filter: drop-shadow(0 4px 4px #46301f33);
+  transition: opacity .45s;
+}
+.cs-viewer__album {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 22px;
+}
+.cs-viewer__album-print {
+  width: clamp(95px, 23vw, 170px);
+  aspect-ratio: 4/5;
+  padding: 5px;
+  border: 0;
+  background: #fff8ea;
+  color: #8f2448;
+  cursor: pointer;
+  box-shadow: 0 4px 13px #3a21352b;
+  font: italic 18px Georgia,serif;
+}
+.cs-viewer__album-print img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cs-viewer__album-print:nth-child(odd) {
+  transform: rotate(-3deg);
+}
+.cs-env__letter-decor.wine-letter-flower {
+  width: 20%;
+  left: -4%;
+  bottom: -7%;
+  transform: translateZ(15px) rotate(-15deg);
+}
+.cs-env__letter-decor.wedding-needlework-butterfly {
+  width: 17%;
+  right: -3%;
+  top: -8%;
+  transform: translateZ(15px) rotate(12deg);
+}
+.cs-env__letter-decor.gold-letter-star {
+  width: 8%;
+  right: 9%;
+  bottom: -11%;
+  transform: translateZ(15px);
+}
+.cs-env:is(.is-opening, .is-open) > .cs-env__letter-decor {
+  opacity: 0;
+}
+.cs-experience[data-gilt-letter] .cs-cover__title {
+  font-family: 'EB Garamond', serif;
+  font-weight: 400;
+  font-style: italic;
+  color: #6a2135;
+}
+.cs-experience[data-gilt-letter] .cs-cover__date {
+  font-family: 'EB Garamond', serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.cs-experience[data-interactive-opening] > .cs-cover {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: min(100%, 540px);
+  margin: auto;
+  height: auto;
+  padding: 0;
+  transform: none;
+  pointer-events: auto;
+}
+.cs-gilt-burst .star {
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+.cs-gilt-burst .dot {
+  border-radius: 50%;
+  box-shadow: 0 0 4px #d4ad62;
+}
+.cs-gilt-burst .petal {
+  border-radius: 90% 0 80% 10%;
+  background: linear-gradient(140deg, #f3e0cf, #9b4f58);
+}
+.cs-paper-surprise svg,
+.cs-paper-surprise > img {
   position: absolute;
   top: 0;
   left: 0;
+}
+
+.cs-paper-surprise[data-effect="butterfly-flock"],
+.cs-paper-surprise[data-effect="boxing-glove"] {
+  container-type: size;
 }
 
 .cs-ambient {
@@ -1889,6 +2483,23 @@ button.cs-prize-spin {
   animation: cs-ambient-drift linear infinite;
 }
 
+.cs-perching-butterfly,
+.cs-butterfly-perch {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.cs-butterfly-perch {
+  width: 0;
+  height: 0;
+}
+
+.cs-ambient.is-paused .cs-perching-butterfly {
+  visibility: hidden;
+}
+
 .cs-ambient__particle > svg,
 .cs-ambient__particle > img {
   display: block;
@@ -1896,9 +2507,9 @@ button.cs-prize-spin {
   height: auto;
 }
 
-.cs-ambient[data-effect="sparkles"] .cs-ambient__particle > svg,
-.cs-ambient[data-effect="fireflies"] .cs-ambient__particle > svg,
-.cs-ambient[data-effect="gold-dust"] .cs-ambient__particle > svg {
+.cs-ambient__particle[data-effect="sparkles"] > svg,
+.cs-ambient__particle[data-effect="fireflies"] > svg,
+.cs-ambient__particle[data-effect="gold-dust"] > svg {
   animation: cs-ambient-shimmer 2.7s ease-in-out infinite alternate;
   animation-delay: inherit;
 }
@@ -2446,10 +3057,9 @@ body.is-designing:has(.cs-workspace) {
   flex: 1 1 9rem;
 }
 
-.cs-set-fields select {
+.cs-set-fields .app-select {
+  width: auto;
   max-width: 100%;
-  color: var(--cs-ink);
-  font: inherit;
 }
 
 .cs-topbar__doc .editor-title:hover,
@@ -2813,23 +3423,8 @@ body.is-designing:has(.cs-workspace) {
   font-size: 12px;
 }
 
-.cs-field input:not([type="range"], [type="color"], [type="checkbox"]),
-.cs-field textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid var(--cs-line-strong);
-  border-radius: 10px;
-  background: #ffffff;
-  color: var(--cs-ink);
-  font-family: inherit;
-  font-size: 14px;
-}
-
 .cs-field textarea {
   min-height: 96px;
-  resize: vertical;
-  line-height: 1.5;
 }
 
 .cs-swatches {
@@ -2920,6 +3515,22 @@ body.is-designing:has(.cs-workspace) {
 .cs-choice[aria-checked="true"] {
   border-color: var(--cs-ink);
   box-shadow: inset 0 0 0 1px var(--cs-ink);
+}
+
+.cs-choice[role="checkbox"][aria-checked="true"] {
+  position: relative;
+  border-color: #7142a0;
+  background: #f2eafb;
+  box-shadow: inset 0 0 0 2px #7142a0;
+}
+
+.cs-choice[role="checkbox"][aria-checked="true"]::after {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  color: #7142a0;
+  font-size: 16px;
+  content: "✓";
 }
 
 .cs-choice__art {
@@ -3134,17 +3745,11 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
+  --button-gap: 6px;
   padding: 0 14px;
-  border: 1px solid var(--cs-line-strong);
-  border-radius: 999px;
+  border: 1px solid var(--app-control-border);
   background: #ffffff;
   color: var(--cs-ink);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .cs-button.is-primary {
@@ -4160,9 +4765,7 @@ body.is-designing:has(.cs-workspace) {
   margin-block: 12px 4px;
 }
 
-.cs-subnav__button,
-.cs-select {
-  min-height: 40px;
+.cs-subnav__button {
   padding: 6px 10px;
   border: 1px solid var(--cs-line);
   border-radius: 9px;
@@ -4170,9 +4773,6 @@ body.is-designing:has(.cs-workspace) {
   color: var(--cs-ink);
   font: inherit;
   font-size: .875rem;
-}
-
-.cs-subnav__button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4244,10 +4844,6 @@ body.is-designing:has(.cs-workspace) {
   background: #ffffff;
   box-shadow: 0 1px 3px rgb(43 34 48 / 10%);
   color: #5631a4;
-}
-
-.cs-select {
-  width: 100%;
 }
 
 .cs-settings-fold {
@@ -4498,37 +5094,18 @@ body.is-designing:has(.cs-workspace) {
 /* Thư viện hình dán: ô tìm kiếm cạnh bộ lọc chủ đề. */
 .cs-sticker-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
   gap: 8px;
   margin-bottom: 12px;
 }
 
 .cs-sticker-search__input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--cs-line-strong);
-  border-radius: 10px;
-  background: #ffffff;
-  color: var(--cs-ink);
-  font: inherit;
-  font-size: 14px;
-}
-
-.cs-sticker-search__theme {
-  width: auto;
-  max-width: 132px;
+  min-width: 0;
 }
 
 .cs-sticker-empty {
   margin: 8px 0 0;
   text-align: center;
-}
-
-.cs-button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
 }
 
 /* Tính năng sắp có (ví dụ video trên web thật). */

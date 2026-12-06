@@ -85,7 +85,7 @@ export function registerPublicationRoutes(router, { service, resolveUser, config
   router.on('POST', '/gifts/from-design', async ({ req, res }) => {
     const user = await resolveUser(req, config.jwtSecret);
     if (!writeLimit.consume(user.sub)) throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.');
-    const input = await parseJson(req, 4096);
+    const input = await parseJson(req, 1024 * 1024);
     const result = await service.publish(user, input);
     service.analytics?.published(input.designId, result.gift);
     sendJson(res, result.replayed ? 200 : 201, { ...result, gift: { ...giftSummary(result.gift), ...giftOwnerLinks(config.baseUrl, result.gift) } });

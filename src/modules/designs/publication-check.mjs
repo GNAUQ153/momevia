@@ -14,12 +14,12 @@ const preflightCopy = (path, code, messageKey, messageParams) => ({
 
 // Callback đọc dữ liệu có thể đến từ transaction xuất bản, không tự mở repository mới.
 // Kho mẫu, Creator và quyền mẫu trả phí đã gỡ: mọi bản nháp Card Studio đều được phép gửi khi đủ nội dung.
-export async function checkPublication(design, { getAsset, assetExists, config }) {
+export async function checkPublication(design, { getAsset, assetExists, config, delivery }) {
   if (design.source?.kind === 'template' || design.provenance?.purpose === 'creator')
     throw canvasError(410, 'LEGACY_DRAFT_RETIRED', 'Bản nháp từ kho mẫu cũ không còn gửi được. Hãy tạo thiết kế mới bằng Card Studio.');
   const blockers = []; const authorization = { status: 'allowed', reasonCodes: [] };
   const { document } = designView(design);
-  if (document.personalization?.mode !== 'manual' && document.personalization) {
+  if (!delivery && document.personalization?.mode !== 'manual' && document.personalization) {
     try { requireNamingEnabled(document.personalization, design.ownerId); } catch { blockers.push(preflightCopy('personalization', 'RECIPIENT_DISABLED', 'recipient.error.disabled')); }
     if (document.personalization.mode === 'list' && !document.personalization.names?.length) blockers.push(preflightCopy('personalization.names', 'RECIPIENT_LIST_REQUIRED', 'recipient.error.list'));
   }
@@ -63,7 +63,7 @@ export async function checkPublication(design, { getAsset, assetExists, config }
   const predictionStory = elements.some(e => e.type === 'interaction' && e.props.kind === PREDICTION_KIND && e.visible !== false && e.opacity !== 0);
   const visibleBindings = visibleBindingKeys(document);
   for (const [key, max] of [['recipientName', 60], ['senderName', 60], ['message', 1000]]) {
-    if (key === 'recipientName' && document.personalization && document.personalization.mode !== 'manual') continue;
+    if (key === 'recipientName' && (delivery || (document.personalization && document.personalization.mode !== 'manual'))) continue;
     // Tương tác dự đoán dùng hai kết thúc thay cho lời chúc chung không hiển thị.
     if (key === 'message' && predictionStory && !visibleBindings.has(key)) continue;
     const v = values[key]?.value;

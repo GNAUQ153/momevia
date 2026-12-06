@@ -1,3 +1,5 @@
+import { cardBackgroundEffect, cardOpeningEffects } from './model.js';
+
 function essential(type, token) {
   return (type === 'pattern' || type === 'effect') && token === 'none' ||
     type === 'font' && (token === 'serif' || token === 'italic');
@@ -41,6 +43,8 @@ export function cardResourceUses(design) {
   add('pattern', design.liner.pattern, 'liner');
   add('background', design.background.kind, 'background');
   add('effect', design.openEffect.kind, 'effect');
+  for (const kind of design.openEffect.kinds ?? cardOpeningEffects(design)) add('effect', kind, 'opening:' + kind);
+  for (const kind of cardBackgroundEffect(design).kinds) add('effect', kind, 'ambient:' + kind);
   add('frame', design.items.photo?.frame, 'photoFrame');
   add('music', design.items.record?.trackId, 'record');
   add('music', design.music?.trackId, 'backgroundMusic');

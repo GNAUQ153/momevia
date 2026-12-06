@@ -1,5 +1,7 @@
 import { message, setText, t } from '../../core/i18n.js';
+import { createButton, createTextControl } from '../../ui/controls.js';
 import { createReplyAuthorStore, replyScope } from './reply-author-store.js';
+import { validRecipientName } from '../../shared/recipient-naming.js';
 
 const audiences = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudienceRecipient', sender: 'gift.reply.senderAudienceRecipient' };
 
@@ -14,32 +16,35 @@ export function mountCardReply(host, { gift, send, closed, signal, preview = fal
     label.className = 'field';
     const caption = document.createElement('span');
     setText(caption, message(key));
-    const control = document.createElement(tag);
-    control.maxLength = max;
+    const control = createTextControl({ ownerDocument: document, multiline: tag === 'textarea', maxlength: max });
     label.append(caption, control);
     return { label, control };
   }
   const name = field('gift.reply.name', 'input', 50);
-  name.control.value = (gift.recipientName || '').slice(0, 50);
+  const nameRequired = gift.deliveryMode === 'single';
+  name.control.required = nameRequired;
+  name.control.value = nameRequired ? '' : (gift.recipientName || '').slice(0, 50);
   const body = field('gift.reply.body', 'textarea', 1000);
   body.control.required = true;
   const hint = document.createElement('p');
   const audience = audiences[gift.replyPermissions?.replyAudience];
   if (preview || audience) setText(hint, message(preview ? 'gift.reply.preview' : audience));
-  const sendButton = document.createElement('button');
-  sendButton.type = 'submit';
-  sendButton.className = 'btn btn--outline';
-  setText(sendButton, message('gift.reply.send'));
+  const sendButton = createButton({ ownerDocument: document, type: 'submit', class: 'btn btn--outline' }, message('gift.reply.send'));
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   form.append(heading, ...(preview || audience ? [hint] : []), name.label, body.label, sendButton, status);
   host.append(form);
-  const store = preview ? null : createReplyAuthorStore(replyScope(gift.id, gift.receiptId));
+  const store = preview ? null : createReplyAuthorStore(replyScope(gift.id, nameRequired ? undefined : gift.receiptId));
   let attempted;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (sendButton.disabled) return;
     const payload = { name: name.control.value.trim(), message: body.control.value.trim() };
+    if (nameRequired && !validRecipientName(payload.name)) {
+      setText(status, message('recipient.error.name'));
+      name.control.focus();
+      return;
+    }
     if (!payload.message) { status.textContent = t('gift.reply.enter'); return; }
     if (preview) {
       body.control.value = '';

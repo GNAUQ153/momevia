@@ -245,6 +245,10 @@ function waxSeal(color) {
 
 /** Dấu niêm sáp mang biểu tượng MOMEVIA. */
 export function renderSeal(seal, initials) {
+  if (seal.kind === 'rose-relief') {
+    return svg('svg', { viewBox: '0 0 237 296', 'aria-hidden': 'true' },
+      svg('image', { width: 237, height: 296, href: '/assets/card-studio/illustrated-envelopes/burgundy/seal.webp' }));
+  }
   if (seal.kind === 'none') return null;
   if (seal.kind === 'wax') return waxSeal(seal.color);
   const root = svg('svg', { viewBox: '0 0 100 100', class: 'cs-seal__art', 'aria-hidden': 'true' });
@@ -338,6 +342,17 @@ export class EnvelopeView {
     return { ...this.#rotation };
   }
 
+  get mouthBounds() {
+    const anchor = html('span');
+    anchor.style.position = 'absolute';
+    anchor.style.left = (100 * POCKET_MOUTH.x / W) + '%';
+    anchor.style.top = (100 * POCKET_MOUTH.y / H) + '%';
+    this.body.append(anchor);
+    const bounds = anchor.getBoundingClientRect();
+    anchor.remove();
+    return bounds;
+  }
+
   // Sample the same opaque pocket paths that cover and hit-test the inserts.
   pocketLipAt(localX) {
     const x = Math.max(1, Math.min(W - 1, Math.round(localX * W / this.body.clientWidth)));
@@ -378,8 +393,26 @@ export class EnvelopeView {
     this.#sealHolder.dataset.kind = design.seal.kind;
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
-    this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocketFace(design), stickers, this.#flap,
+    const pocket = pocketFace(design);
+    const artwork = design.envelope.artwork || 'none';
+    this.body.dataset.artwork = artwork;
+    if (artwork === 'burgundy' || artwork === 'noel') {
+      const directory = '/assets/card-studio/illustrated-envelopes/' + artwork + '/';
+      const extension = artwork === 'burgundy' ? '.webp' : '.png';
+      const image = (file, part) => Object.assign(html('img', 'cs-env__illustration cs-env__illustration--' + part),
+        { src: directory + file, alt: '', draggable: false });
+      pocket.append(image('pocket' + extension, 'pocket'));
+      const outside = this.#flap.querySelector('.cs-env__flap-out');
+      outside.prepend(image('closed.webp', 'closed'), image('flap' + extension, 'flap'));
+    }
+    this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocket, stickers, this.#flap,
       this.#sealHolder, ...edges(design.envelope.color));
+    if (design.envelope.opening === 'gilt-letter') {
+      for (const name of ['wine-letter-flower', 'wedding-needlework-butterfly', 'gold-letter-star']) {
+        this.body.append(Object.assign(html('img', 'cs-env__letter-decor ' + name),
+          { src: '/assets/card-studio/stationery-motifs/' + name + '.webp', alt: '', draggable: false }));
+      }
+    }
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();
@@ -449,7 +482,7 @@ export class EnvelopeView {
   #bind() {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap, video')) return;
       this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false };
       this.element.setPointerCapture(event.pointerId);
     }, { signal });
@@ -475,7 +508,7 @@ export class EnvelopeView {
     // Bàn phím: Enter/Space trên dấu niêm mở thư; mũi tên xoay.
     this.#sealHolder.addEventListener('click', event => { if (event.detail === 0) this.#options.onActivate?.(event); }, { signal });
     this.element.addEventListener('keydown', event => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.target.closest?.('video')) return;
       const step = { ArrowLeft: [0, -15], ArrowRight: [0, 15], ArrowUp: [8, 0], ArrowDown: [-8, 0] }[event.key];
       if (!step || this.#options.rotatable === false) return;
       event.preventDefault();

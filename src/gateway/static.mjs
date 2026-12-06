@@ -18,6 +18,7 @@ const mime = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.wav': 'audio/wav',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 export function staticFile(req, res, url, { cacheControl, preferSourceClient = false } = {}) {
   // Chỉ phục vụ tệp thật nằm trong web; không đọc thư mục hoặc symlink ra ngoài.

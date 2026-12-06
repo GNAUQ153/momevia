@@ -1,9 +1,11 @@
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_RECORD_SECONDS, CARD_SIZE, ITEM_OFFSET_LIMIT, cardPages, envelopeLayers, itemRotation, pageCard } from '../../../shared/card-studio/index.js';
+import { t } from '../../../core/i18n.js';
+import { CARD_RECORD_SECONDS, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardOpeningEffects, cardPages, envelopeLayers, itemRotation, pageCard } from '../../../shared/card-studio/index.js';
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { coverCopy } from './details.js';
+import { interactiveOpening } from './interactive-opening.js';
 import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
@@ -13,6 +15,9 @@ import { html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
 import { playPaperSurprise } from './paper-surprises.js';
+import { playGiltPetalBurst } from './gilt-petal-burst.js';
+import { playButterflies } from './butterfly-flight.js';
+import { boxingGloveImage, playBoxingGlove } from './boxing-glove.js';
 import { stickerFootprint } from './sticker.js';
 
 // Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
@@ -265,10 +270,14 @@ export class CardExperience {
     const focus = this.element.ownerDocument.activeElement;
     const focusedItem = this.#inserts.find(node => node.contains(focus))?.dataset.item;
     const focusedSeal = this.#envelope.body.contains(focus) && focus.matches('.cs-env__seal, .cs-env__open-surface');
-    if (this.#design?.openEffect.kind !== document.cardStudio.openEffect.kind) this.#flowerPlayback?.abort();
+    if (JSON.stringify(this.#design && cardOpeningEffects(this.#design)) !== JSON.stringify(cardOpeningEffects(document.cardStudio))) {
+      this.#flowerPlayback?.abort();
+      this.#effectPlayback?.abort();
+      if (cardOpeningEffects(document.cardStudio).includes('boxing-glove') && !reducedMotion()) boxingGloveImage();
+    }
     this.#document = document;
     this.#design = document.cardStudio;
-    if (isFlowerBloom(this.#design.openEffect.kind)) {
+    if (cardOpeningEffects(this.#design).some(isFlowerBloom)) {
       if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
     } else {
       this.#flowerTextures = null;
@@ -285,7 +294,7 @@ export class CardExperience {
     } else if (focusedSeal && !this.opened) {
       focus.focus({ preventScroll: true });
     }
-    if (this.#ambienceActive) this.#ambience.render(this.#design.openEffect);
+    if (this.#ambienceActive) this.#renderAmbience();
     if (this.#viewerKind === 'content') this.#showCard();
   }
 
@@ -314,7 +323,8 @@ export class CardExperience {
     const inserts = envelopeInserts(this.#design, this.#options.assetUrl, itemButton);
     this.#cardItem = null;
     if (this.#design.items.card.enabled) {
-      const card = new CardView({ assetUrl: this.#options.assetUrl, text: element => this.#options.text(this.#document, element) });
+      const card = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
+        text: element => this.#options.text(this.#document, element) });
       const content = card.render({ ...this.#design, card: pageCard(this.#design, this.#entryPage()) });
       this.#cardItem = itemButton('card', 'cs-insert--card', html('span', 'cs-item__card', content));
     }
@@ -356,7 +366,26 @@ export class CardExperience {
   }
 
   #renderCover() {
-    const copy = coverCopy(this.#design);
+    const design = this.#design;
+    this.element.toggleAttribute('data-gilt-letter', design.envelope.opening === 'gilt-letter');
+    const assetId = design.card.elements.find(item => item.type === 'image' && item.props.assetId)?.props.assetId;
+    const opener = this.#options.details && interactiveOpening(design.envelope.opening, design,
+      assetId && this.#options.assetUrl?.(assetId), trigger => {
+        this.#music.start();
+        this.#ambienceActive = true;
+        this.#options.onOpen?.();
+        this.openItem('card', trigger, { reveal: true });
+      });
+    this.element.toggleAttribute('data-interactive-opening', Boolean(opener));
+    if (opener) {
+      this.cover.replaceChildren(opener);
+      this.cover.hidden = !this.#viewer.hidden;
+      this.coverOpen.hidden = true;
+      this.element.removeAttribute('data-cover');
+      return;
+    }
+    const letter = design.envelope.opening === 'gilt-letter' && design.envelope.letter;
+    const copy = letter ? { kicker: letter.kicker, title: letter.title, date: letter.note } : coverCopy(design);
     this.element.toggleAttribute('data-cover', Boolean(copy));
     this.element.style.setProperty('--cover-accent', this.#design.seal.color);
     this.cover.replaceChildren(...(copy ? [
@@ -533,9 +562,11 @@ export class CardExperience {
     const compact = Boolean(this.#options.closeLabel);
     if (compact) this.element.setAttribute('data-stage-expanded', '');
     const sound = this.#design.openEffect.sound && !calm;
+    const openingEffects = [];
     // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
     // các trang A4 thông tin chi tiết nối liền bên dưới.
-    const reveal = !quiet && this.#design.mode === 'invitation' && Boolean(this.#options.details) && Boolean(this.#cardItem);
+    const revealCard = this.#design.mode === 'invitation' || this.#design.envelope.opening === 'gilt-letter';
+    const reveal = !quiet && revealCard && Boolean(this.#options.details) && Boolean(this.#cardItem);
     if (reveal && !calm) this.#leanBack();
     this.hint.hidden = true;
     this.cover.hidden = true;
@@ -548,18 +579,29 @@ export class CardExperience {
       await this.#envelope.open({
         reducedMotion: calm, compact,
         onFlapOpening: () => {
-          const { kind, intensity } = this.#design.openEffect;
-          if (calm || !isFlowerBloom(kind)) return;
+          if (calm) return;
+          const { intensity } = this.#design.openEffect;
+          this.#effectPlayback?.abort();
+          this.#effectPlayback = new AbortController();
           this.#flowerPlayback = new AbortController();
-          this.#flowerTextures ??= preloadFlowerTextures();
-          void playFlowerBloom(this.element, this.#envelope.body, this.#flowerTextures, {
-            kind, intensity, signal: this.#flowerPlayback.signal,
-          }).catch(() => { /* Artwork failure leaves the envelope and card usable. */ });
+          for (const kind of cardOpeningEffects(this.#design)) {
+            if (kind === 'butterfly-flock' || kind === 'boxing-glove') {
+              const play = kind === 'boxing-glove' ? playBoxingGlove : playButterflies;
+              openingEffects.push(play(this.element, this.#envelope, { kind, intensity }, this.#effectPlayback.signal));
+            } else if (kind === 'gilt-petal-burst') {
+              openingEffects.push(playGiltPetalBurst(this.element, this.#envelope.body, intensity, this.#effectPlayback.signal));
+            } else if (isFlowerBloom(kind)) {
+              this.#flowerTextures ??= preloadFlowerTextures();
+              void playFlowerBloom(this.element, this.#envelope.body, this.#flowerTextures, {
+                kind, intensity, signal: this.#flowerPlayback.signal,
+              }).catch(() => { /* Artwork failure leaves the envelope and card usable. */ });
+            }
+          }
         },
       });
       if (this.#opening !== opening) return;
       this.#ambienceActive = !quiet;
-      if (this.#ambienceActive) this.#ambience.render(this.#design.openEffect);
+      if (this.#ambienceActive) this.#renderAmbience();
       this.#envelope.items.classList.add('is-risen');
       this.#fitItems();
       for (const node of this.#inserts) node.tabIndex = 0;
@@ -575,10 +617,14 @@ export class CardExperience {
       this.#envelope.enableClose();
       if (quiet) return;
       this.#options.onOpen?.();
-      if (!calm && this.#design.openEffect.kind !== 'none' && this.#viewer.hidden && !isFlowerBloom(this.#design.openEffect.kind)) void this.#surprise();
+      const kinds = cardOpeningEffects(this.#design);
+      if (!calm && this.#viewer.hidden) for (const kind of kinds) {
+        if (!['butterfly-flock', 'boxing-glove', 'gilt-petal-burst'].includes(kind) && !isFlowerBloom(kind)) void this.#surprise(kind);
+      }
       if (reveal && this.#viewer.hidden) {
         // Để người nhận kịp thấy thiệp nằm trên phong thư (và hiệu ứng bất ngờ) rồi mới phóng to.
-        if (!calm) await new Promise(resolve => globalThis.setTimeout(resolve, this.#design.openEffect.kind === 'none' ? 260 : 700));
+        if (openingEffects.length) await Promise.all(openingEffects);
+        else if (!calm) await new Promise(resolve => globalThis.setTimeout(resolve, kinds.length ? 700 : 260));
         if (this.#opening !== opening || !this.#viewer.hidden) return;
         await this.#revealCard(calm);
         return;
@@ -671,18 +717,26 @@ export class CardExperience {
     }
   }
 
-  async #surprise() {
+  async #surprise(kind) {
     if (this.signal.aborted || reducedMotion()) return;
-    this.#effectPlayback?.abort();
-    this.#effectPlayback = new AbortController();
+    this.#effectPlayback ??= new AbortController();
     const signal = this.#effectPlayback.signal;
-    if (playPaperSurprise(this.element, this.#design, signal)) return;
-    const plan = surprisePlan(this.#design);
+    const design = { ...this.#design, openEffect: { ...this.#design.openEffect, kind } };
+    if (playPaperSurprise(this.element, design, signal)) return;
+    const plan = surprisePlan(design);
     if (!plan) return;
     try {
       const field = await (await particleEngine())?.mount(this.element);
       if (field && !signal.aborted) await field.play(plan, { signal });
     } catch { /* Không vẽ được hạt: trải nghiệm vẫn đầy đủ. */ }
+  }
+
+  #renderAmbience() {
+    const effect = cardBackgroundEffect(this.#design);
+    const inViewer = effect.kinds.includes('butterfly-glide') && !this.#viewer.hidden;
+    const parent = inViewer ? this.#viewer : this.element;
+    if (this.#ambience.element.parentNode !== parent) parent.append(this.#ambience.element);
+    this.#ambience.render(effect);
   }
 
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
@@ -712,6 +766,7 @@ export class CardExperience {
     this.#returnFocus = origin;
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
+    if (this.element.hasAttribute('data-interactive-opening')) this.cover.hidden = true;
     this.#viewer.append(this.#corner);
     this.#viewer.setAttribute('aria-label', origin?.getAttribute('aria-label') ?? this.#options.labels.card);
     this.#scene.inert = true;
@@ -719,6 +774,7 @@ export class CardExperience {
     if (modal) this.#viewer.showModal();
     else applyBackground(this.#viewer, this.#design.background);
     const controls = this.#showItem(kind);
+    if (this.#ambienceActive) this.#renderAmbience();
     (modal ? this.#back : controls ?? this.#back).focus({ preventScroll: true });
     if (!reveal && !this.#options.modalViewer && !reducedMotion()) this.#viewerCard.animate([{ opacity: 0, transform: 'scale(.94) translateY(16px)' }, { opacity: 1, transform: 'none' }],
       { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -747,6 +803,8 @@ export class CardExperience {
     this.#clock = null;
     if (this.#options.modalViewer) this.#viewer.close();
     this.#viewer.hidden = true;
+    if (this.element.hasAttribute('data-interactive-opening')) this.cover.hidden = false;
+    if (this.#ambienceActive) this.#renderAmbience();
     this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();
     this.#viewerCard.classList.remove('is-scroll');
@@ -790,6 +848,10 @@ export class CardExperience {
       return null;
     }
     if (kind === 'video') {
+      if (video.empty) {
+        this.#viewerCard.replaceChildren(html('div', 'cs-viewer__sheet', t('cardStudio.videoItem.noClip')));
+        return null;
+      }
       const player = html('video', 'cs-viewer__video');
       player.controls = true;
       player.playsInline = true;
@@ -800,6 +862,27 @@ export class CardExperience {
       return null;
     }
     if (kind === 'photo') {
+      if (photo.photoAssetIds?.length) {
+        const captions = (photo.caption || '').split('\n');
+        const album = html('div', 'cs-viewer__album');
+        photo.photoAssetIds.forEach((id, i) => {
+          const label = captions[i] || t('cardStudio.print.number', { number: i + 1 });
+          const image = memoryPhoto({ assetId: id }, this.#options.assetUrl, label);
+          const note = html('span', '', label);
+          const tile = html('button', 'cs-viewer__album-print', image, note);
+          tile.type = 'button';
+          note.hidden = true;
+          tile.setAttribute('aria-pressed', 'false');
+          tile.addEventListener('click', () => {
+            image.hidden = !image.hidden;
+            note.hidden = !image.hidden;
+            tile.setAttribute('aria-pressed', String(image.hidden));
+          });
+          album.append(tile);
+        });
+        this.#viewerCard.replaceChildren(album);
+        return null;
+      }
       // Ảnh không khung: chạm vào chỉ phóng to ảnh.
       const image = memoryPhoto(photo, this.#options.assetUrl, photo.caption || labels.photo);
       const frame = html('figure', 'cs-viewer__photo cs-viewer__photo--plain', image);
@@ -852,7 +935,7 @@ export class CardExperience {
     const track = record.trackId && soundtrackById(record.trackId);
     const audio = html('audio');
     audio.preload = 'none';
-    audio.src = track ? track.src : this.#options.assetUrl(record.assetId);
+    if (!record.empty) audio.src = track ? track.src : this.#options.assetUrl(record.assetId);
     const play = html('button', 'cs-viewer__primary', labels.audioPlay);
     play.type = 'button';
     const feedback = html('p', 'cs-viewer__audio-status');
@@ -866,6 +949,12 @@ export class CardExperience {
       track ? html('p', 'cs-viewer__audio-status', record.title?.trim() ? labels.track(track.titleKey) + ' · ' + track.artist : track.artist) : null,
       record.message ? html('p', 'cs-viewer__intro', record.message) : null, play, audio, feedback);
     this.#viewerCard.replaceChildren(player);
+    if (record.empty) {
+      audio.remove();
+      play.hidden = true;
+      feedback.textContent = t('cardStudio.packet.noAudio');
+      return null;
+    }
     const start = () => {
       feedback.textContent = '';
       void audio.play().catch(error => {
@@ -884,7 +973,7 @@ export class CardExperience {
     audio.addEventListener('pause', sync);
     audio.addEventListener('ended', sync);
     // Đoạn nhạc thư viện và âm cá nhân đều dừng sau tối đa 10 giây.
-    audio.addEventListener('timeupdate', () => {
+    if (!record.fullTrack) audio.addEventListener('timeupdate', () => {
       if (audio.currentTime < CARD_RECORD_SECONDS) return;
       audio.pause();
       audio.currentTime = 0;

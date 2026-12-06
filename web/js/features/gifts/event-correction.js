@@ -1,3 +1,5 @@
+import { selectMarkup } from '../../ui/select.js';
+import { buttonMarkup, fieldMarkup, inputMarkup } from '../../ui/controls.js';
 import { text, t } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../core/api.js';
 import { eventTimeFromLocal, localEventTime } from '../../shared/canvas/interactions.js';
@@ -14,11 +16,11 @@ export function openEventCorrection({ gift, api, openModal, modal, render }) {
     ${choices.map(layer => `<label class="field"><span><input type="checkbox" data-clock-id="${e(layer.id)}"> ${text('gift.correction.clockLayer', { sceneNumber: layer.sceneNumber, scene: layer.scene, layerNumber: layer.layerNumber, layer: layer.label })}</span></label>`).join('')}
     <label class="field"><span><input type="checkbox" data-no-clocks> ${text('gift.correction.noClocks')}</span></label></fieldset>` : '';
   openModal(`<h2>${text('gift.correction.edit')}</h2><form data-event-correction>
-    <label class="field"><span>${text('invitation.date')}</span><input required type="datetime-local" name="date" value="${e(localEventTime(invitation.eventAt, invitation.timeZone))}"></label>
-    <label class="field"><span>${text('invitation.zone')}</span><select name="zone">${zones.map(zone => `<option>${e(zone)}</option>`).join('')}</select></label>
-    <label class="field"><span>${text('invitation.venue')}</span><input required name="venue" maxlength="${INVITATION_VENUE_LIMIT}" value="${e(invitation.venue)}"></label>
+    ${fieldMarkup(text('invitation.date'), inputMarkup({ required: true, type: 'datetime-local', name: 'date', value: localEventTime(invitation.eventAt, invitation.timeZone) }))}
+    <label class="field"><span>${text('invitation.zone')}</span>${selectMarkup({ name: 'zone' }, zones.map(zone => `<option>${e(zone)}</option>`).join(''))}</label>
+    ${fieldMarkup(text('invitation.venue'), inputMarkup({ required: true, name: 'venue', maxlength: INVITATION_VENUE_LIMIT, value: invitation.venue }))}
     ${clockField}${gift.canConfirmClockLinks ? `<label class="field" data-verified-clocks><span><input type="checkbox" name="confirmClockLinks"> ${text('gift.correction.confirmClocks')}</span></label>` : ''}
-    <p role="status"></p><button type="submit" class="btn btn--dark">${text('gift.correction.save')}</button></form>`);
+    <p role="status"></p>${buttonMarkup({ type: 'submit', class: 'btn btn--dark' }, text('gift.correction.save'))}</form>`);
   const form = modal.querySelector('[data-event-correction]');
   const button = form.querySelector('[type=submit]');
   const status = form.querySelector('[role=status]');

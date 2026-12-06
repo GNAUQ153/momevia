@@ -1,4 +1,6 @@
 import { t } from '../../../core/i18n.js';
+import { selectControl } from '../../../ui/select.js';
+import { createButton, createTextControl } from '../../../ui/controls.js';
 import { html } from '../render/paint.js';
 
 // Bộ điều khiển của bảng chỉnh sửa. Mỗi control trả về { node, update(design) } để Studio cập nhật giá trị
@@ -86,45 +88,47 @@ export function swatches({ label, colors, read, write, custom, limit = 9 }) {
 }
 
 /**
- * Chip lựa chọn một giá trị (radio).
- * @param {{ label: string, options: [string, string, Node?][], read: Function, write: Function, columns?: number }} spec
+ * @param {{ label: string, options: [string, string, Node?][], read: Function, write: Function, columns?: number, multiple?: boolean, hint?: string }} spec
  */
-export function choices({ label, options, read, write, columns }) {
+export function choices({ label, options, read, write, columns, multiple = false, hint, summary = false }) {
   const group = html('div', 'cs-choices');
   if (columns) group.style.setProperty('--columns', String(columns));
-  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('role', multiple ? 'group' : 'radiogroup');
   group.setAttribute('aria-label', label);
   const buttons = options.map(([value, text, art]) => {
     const button = html('button', 'cs-choice');
     button.type = 'button';
     button.dataset.value = String(value);
-    button.setAttribute('role', 'radio');
+    button.setAttribute('role', multiple ? 'checkbox' : 'radio');
     if (art) button.append(art);
     button.append(html('span', 'cs-choice__label', text));
     button.addEventListener('click', () => write(value));
     return button;
   });
   group.append(...buttons);
+  const status = summary ? html('div', 'cs-field__hint') : null;
+  const node = field(label, group, hint);
+  if (status) node.append(status);
   return {
-    node: field(label, group),
+    node,
     update(design) {
-      const value = String(read(design));
-      for (const button of buttons) button.setAttribute('aria-checked', String(button.dataset.value === value));
+      const value = read(design);
+      for (const button of buttons) button.setAttribute('aria-checked', String(multiple ? value.includes(button.dataset.value) : button.dataset.value === String(value)));
+      if (status) status.textContent = value.length ? t('cardStudio.effects.selected', { names: options.filter(([kind]) => value.includes(kind)).map(([, name]) => name).join(', ') }) : t('cardStudio.effects.empty');
     },
   };
 }
 
-/** Menu thả xuống cho lựa chọn phụ (ít dùng), gọn hơn một hàng chip. */
-export function dropdown({ label, options, read, write }) {
-  const select = html('select', 'cs-select', ...options.map(([value, text]) => {
-    const node = html('option', '', text);
-    node.value = String(value);
-    return node;
-  }));
+export function selectField({ label, ...options }) {
+  const select = selectControl({ label, ...options });
   select.id = nextId();
-  select.addEventListener('change', () => write(select.value));
-  const node = field(label, select);
-  node.querySelector('.cs-field__label').replaceWith(Object.assign(html('label', 'cs-field__label', label), { htmlFor: select.id }));
+  const title = html('label', 'cs-field__label', label);
+  title.htmlFor = select.id;
+  return { select, node: html('div', 'cs-field', title, select) };
+}
+
+export function dropdown({ label, options, read, write }) {
+  const { select, node } = selectField({ label, options, onChange: write });
   return {
     node,
     update(design) {
@@ -153,12 +157,8 @@ export function slider({ label, min, max, step = 1, read, write, format = value 
 }
 
 export function textInput({ label, read, write, max, multiline = false, placeholder = '', type = 'text' }) {
-  const input = document.createElement(multiline ? 'textarea' : 'input');
-  if (!multiline) input.type = type;
-  input.id = nextId();
-  if (max) input.maxLength = max;
-  if (multiline) input.rows = 4;
-  input.placeholder = placeholder;
+  const input = createTextControl({ multiline, type: multiline ? null : type, id: nextId(), maxlength: max || null,
+    rows: multiline ? 4 : null, placeholder });
   input.addEventListener('input', () => write(input.value));
   const node = field(label, input);
   node.querySelector('.cs-field__label').replaceWith(Object.assign(html('label', 'cs-field__label', label), { htmlFor: input.id }));
@@ -187,10 +187,7 @@ export function toggle({ label, read, write }) {
 }
 
 export function button(label, onClick, { className = '', icon } = {}) {
-  const node = html('button', `cs-button ${className}`.trim());
-  node.type = 'button';
-  if (icon) node.append(icon);
-  node.append(html('span', '', label));
+  const node = createButton({ class: `cs-button ${className}`.trim() }, icon, html('span', '', label));
   node.addEventListener('click', onClick);
   return node;
 }

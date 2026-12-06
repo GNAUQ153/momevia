@@ -3,6 +3,8 @@ export const quickFontPresets = Object.freeze(['display', 'serif', 'italic', 'sa
 export const letteringFonts = Object.freeze([
   ['arial', 'Arial', '"Arimo", sans-serif'],
   ['times-new-roman', 'Times New Roman', '"Tinos", serif'],
+  ['georgia', 'Georgia', 'serif'],
+  ['comic-sans-ms', 'Comic Sans MS', '"Bradley Hand", cursive'],
   // Font không chân mặc định của thiết bị người xem (Windows: Arial, macOS/iOS: Helvetica, Android: Roboto).
   ['sans-serif', 'Sans-serif', 'sans-serif'],
   ['display', 'Fraunces', 'Georgia, serif'],

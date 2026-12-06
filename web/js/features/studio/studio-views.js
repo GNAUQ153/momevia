@@ -119,10 +119,10 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     const active = gift.status === 'active';
     const slug = e(gift.slug);
     const status = ['active', 'expired', 'revoked'].includes(gift.status) ? gift.status : '';
-    const url = gift.access?.open === 'invite' ? gift.inviteUrl : gift.url;
+    const url = gift.access?.open === 'invite' || (gift.deliveryMode && gift.inviteUrl) ? gift.inviteUrl : gift.url;
     const share = active
       ? `<a class="btn btn--dark" href="/success/${slug}" data-link>${icon('send', 17)} ${text('studio.gifts.share')}</a>` : '';
-    const linkActions = active && gift.recipientMode !== 'list'
+    const linkActions = active && (gift.recipientMode !== 'list' || gift.deliveryMode === 'roster')
       ? `<a href="${e(new URL(url).pathname + new URL(url).search)}" data-link>${text('studio.gifts.open')} ${icon('arrow-up-right', 16)}</a>
         <button type="button" data-action="copy-link" data-value="${e(url)}">${icon('copy', 17)} ${text('studio.gifts.copy')}</button>` : '';
     const revoke = active ? `<button type="button" class="studio-row__danger" data-action="revoke-gift" data-id="${slug}">${text('studio.gifts.revoke')}</button>` : '';
@@ -133,9 +133,10 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
       ? `<button type="button" data-action="renew-gift" data-id="${slug}" data-expiry="${e(gift.expiresAt)}" data-days="${gift.renewalDays}">${text('studio.gifts.renew', { days: gift.renewalDays })}</button>` : '';
     const regift = gift.canRegift
       ? `<button type="button" data-action="regift" data-id="${slug}">${text('studio.gifts.regift')}</button>` : '';
-    const results = gift.recipientMode && gift.recipientMode !== 'manual'
+    const results = (gift.recipientMode && gift.recipientMode !== 'manual') || (gift.deliveryMode === 'single' && gift.invitation)
       ? `<button type="button" data-action="recipient-results" data-id="${slug}">${text('recipient.results.button', { count: Number(gift.recipientCount || 0) })}</button>` : '';
-    const recipient = ['list', 'self'].includes(gift.recipientMode) ? text('recipient.mode.' + gift.recipientMode)
+    const recipient = gift.deliveryMode === 'roster' ? text('delivery.roster')
+      : ['list', 'self'].includes(gift.recipientMode) ? text('recipient.mode.' + gift.recipientMode)
       : gift.recipientName ? text('studio.gifts.recipientName', { name: gift.recipientName }) : text('studio.gifts.anonymousLabel');
     // Gói thiệp: chip lượt người nhận và nút mua thêm khi thiệp nhận tên qua link chung hoặc danh sách.
     const plan = gift.cardPlan;

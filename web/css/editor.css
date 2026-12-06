@@ -298,9 +298,6 @@ body.is-designing #main {
 .editor-field > span {
   font-weight: 600;
 }
-.editor-field input,
-.editor-field textarea,
-.editor-field select,
 .editor-stage-tools select {
   box-sizing: border-box;
   max-width: 100%;
@@ -315,7 +312,6 @@ body.is-designing #main {
   background: white;
 }
 .editor-field textarea {
-  resize: vertical;
   min-height: 80px;
 }
 .editor-field input[type="color"] {
@@ -1071,7 +1067,125 @@ body.is-designing #main:has(> .editor-start) {
 }
 .gift-access-dialog > form {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+}
+.editor-preview-dialog.gift-access-dialog--roster {
+  width: min(730px, calc(100vw - 24px));
+}
+.gift-access-dialog--roster > form {
+  max-width: none;
+}
+.gift-delivery-mode {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.gift-delivery-mode > div,
+.gift-roster__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.gift-delivery-mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--app-control-border);
+  border-radius: 8px;
+}
+.gift-delivery-mode label:has(:checked) {
+  border-color: var(--purple);
+}
+.gift-roster:not([hidden]),
+.gift-roster__rows {
+  display: grid;
+  gap: 6px;
+}
+.gift-roster__rows {
+  max-height: min(42dvh, 360px);
+  overflow: auto;
+  padding: 3px;
+}
+.gift-roster__grid:has(.gift-roster__rows:empty),
+.gift-roster__status:empty {
+  display: none;
+}
+.gift-roster__head,
+.gift-roster__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 70px;
+  gap: 8px;
+  align-items: end;
+}
+.gift-roster__head {
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gift-roster__row {
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+}
+.gift-roster__row.has-error {
+  border-color: #b42318;
+  background: #fff6f5;
+}
+.gift-roster__row .recipient-field-error {
+  grid-column: 1 / -1;
+}
+.gift-roster .editor-field,
+.gift-roster__help,
+.gift-roster__status,
+.gift-roster__row .recipient-field-error {
+  margin: 0;
+}
+.gift-roster__row input {
+  min-width: 0;
+}
+.gift-roster__tools a,
+.gift-roster__help,
+.gift-roster__status,
+.gift-roster__row .recipient-field-error {
+  font-size: 13px;
+}
+.gift-roster__status {
+  color: #a12246;
+  font-weight: 600;
+}
+.editor-required-mark {
+  color: #a12246;
+  font-weight: 700;
+}
+.gift-roster__row button {
+  padding-inline: 6px;
+}
+@media (min-width: 641px) {
+  .gift-roster__row .editor-field > span:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 640px) {
+  .gift-roster__head {
+    display: none;
+  }
+  .gift-roster__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 335px) {
+  .gift-roster__row {
+    grid-template-columns: 1fr;
+  }
 }
 .gift-access-dialog h2 {
   margin: 0 0 2px;
@@ -1090,6 +1204,11 @@ body.is-designing #main:has(> .editor-start) {
   align-items: center;
   margin: 0;
   font-size: 14px;
+}
+.gift-access-password > .editor-field:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  margin: 0;
 }
 .gift-access-password {
   border-top: 1px solid var(--line);
@@ -1110,7 +1229,6 @@ body.is-designing #main:has(> .editor-start) {
   margin: 0;
   accent-color: var(--purple);
 }
-.gift-access-permissions select,
 .gift-access-password input[type="password"] {
   box-sizing: border-box;
   width: 100%;
@@ -1122,98 +1240,6 @@ body.is-designing #main:has(> .editor-start) {
   background: white;
   color: var(--ink);
   font: 16px var(--font-body);
-}
-.gift-access-permissions .editor-field select {
-  padding-inline: 12px 9px;
-  border-color: #c6b9da;
-  border-radius: 10px;
-  cursor: pointer;
-}
-.gift-access-permissions select:invalid {
-  color: var(--muted);
-}
-.gift-access-permissions select:focus-visible {
-  outline: 2px solid var(--purple);
-  outline-offset: 2px;
-}
-@media (hover: hover) {
-  .gift-access-permissions .editor-field select:hover {
-    border-color: #9681b6;
-  }
-}
-@supports (appearance: base-select) {
-  .gift-access-permissions select,
-  .gift-access-permissions select::picker(select) {
-    appearance: base-select;
-  }
-  .gift-access-permissions .editor-field select {
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding-block: 6px;
-  }
-  .gift-access-permissions select::picker-icon {
-    content: "";
-    flex: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    background: var(--app-accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2359467b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7' d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center / 16px no-repeat;
-  }
-  .gift-access-permissions .editor-field select:open {
-    border-color: var(--purple);
-  }
-  .gift-access-permissions select:open::picker-icon {
-    rotate: 180deg;
-  }
-  .gift-access-permissions select::picker(select) {
-    min-inline-size: anchor-size(width);
-    max-inline-size: calc(100vw - 24px);
-    max-block-size: min(16rem, 55dvh);
-    overflow-y: auto;
-    margin-block: 4px;
-    padding: 4px;
-    border: 1px solid #c6b9da;
-    border-radius: 12px;
-    background: white;
-    box-shadow: 0 6px 20px rgb(43 25 69 / 14%);
-  }
-  .gift-access-permissions option {
-    min-height: 44px;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 7px;
-    color: var(--ink);
-    font: 15px/1.35 var(--font-body);
-    white-space: normal;
-  }
-  .gift-access-permissions option:checked {
-    background: var(--app-accent-soft);
-    color: var(--purple-deep);
-    font-weight: 600;
-  }
-  .gift-access-permissions option::checkmark {
-    order: 1;
-    margin-inline-start: auto;
-  }
-  .gift-access-permissions option:focus-visible {
-    outline: 2px solid var(--purple);
-    outline-offset: -2px;
-  }
-  @media (hover: hover) {
-    .gift-access-permissions option:hover {
-      background: #f5f2fa;
-    }
-  }
-  @media (forced-colors: active) {
-    .gift-access-permissions select::picker-icon {
-      content: "▾";
-      width: auto;
-      height: auto;
-      background: none;
-    }
-  }
 }
 .gift-access-details summary {
   display: list-item;

@@ -40,14 +40,13 @@ export async function runBrowserSmoke(base) {
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
     await action('preview').waitFor();
     assert.equal(await action('save').count(), 0);
-    // Thiếu tên và lời nhắn thì kiểm tra trước khi gửi chặn lại và nêu rõ việc cần làm.
+    // New delivery collects recipient details later; sender name and message block this draft.
     await action('publish').click();
     const notice = page.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
-    await notice.getByText('Còn 3 mục cần kiểm tra').waitFor();
+    await notice.getByText('Còn 2 mục cần kiểm tra').waitFor();
     await page.locator('.editor-error').waitFor({ state: 'hidden' });
     assert.equal(await notice.getByRole('heading').evaluate(node => node === node.ownerDocument.activeElement), true);
     for (const [key, label, value, remaining] of [
-      ['recipientName', 'Tên người nhận', 'Mai', 2],
       ['senderName', 'Tên người gửi', 'Browser QA', 1],
       ['message', 'Lời nhắn', 'Browser refactor regression', 0],
     ]) {

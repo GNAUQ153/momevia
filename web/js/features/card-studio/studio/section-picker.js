@@ -1,4 +1,5 @@
 import { html } from '../render/paint.js';
+import { selectControl } from '../../../ui/select.js';
 import { icon } from './icons.js';
 
 const sectionIcons = { card: 'content', 'card-item': 'card', 'card-paper': 'card', 'card-stickers': 'card', 'envelope-stickers': 'envelope',
@@ -10,12 +11,9 @@ export function sectionPicker({ label, options, current, onSelect }) {
   const group = html('div', 'cs-subnav');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', label);
-  const select = html('select', 'cs-select cs-subnav__select');
-  select.setAttribute('aria-label', label);
+  const select = selectControl({ label, options, value: current, onChange: onSelect });
+  select.classList.add('cs-subnav__select');
   for (const [id, name] of options) {
-    const option = html('option', '', name);
-    option.value = id;
-    select.append(option);
     const button = html('button', 'cs-subnav__button', icon(sectionIcons[id] ?? id, 18), html('span', '', name));
     button.type = 'button';
     button.dataset.subTab = id;
@@ -23,8 +21,6 @@ export function sectionPicker({ label, options, current, onSelect }) {
     button.addEventListener('click', () => onSelect(id));
     group.append(button);
   }
-  select.value = current;
-  select.addEventListener('change', () => onSelect(select.value));
   group.append(select);
   return group;
 }

@@ -20,7 +20,7 @@ export function setLayoutFromDraft(source, selectableStickers) {
       return [{ ...style, props: { ...props, assetId: null } }];
     }
     if (type !== 'sticker') return [];
-    const { sticker: originalSticker, photoAssetIds: _photos, ...props } = sourceProps;
+    const { sticker: originalSticker, photoAssetIds: _photos, videoAssetId: _video, ...props } = sourceProps;
     const sticker = visibleSticker(originalSticker);
     return sticker ? [{ ...style, props: { ...props, sticker } }] : [];
   });
@@ -31,6 +31,7 @@ export function setLayoutFromDraft(source, selectableStickers) {
     envelope: { ...draft.envelope, stickers: elements(draft.envelope.stickers) },
     liner: { ...draft.liner }, seal: { ...draft.seal, text: '' },
     openEffect: { ...draft.openEffect }, background: { ...draft.background },
+    ...(draft.backgroundEffect && { backgroundEffect: structuredClone(draft.backgroundEffect) }),
     card: card(draft.card),
     items: { card: { kind: 'card', enabled: true } },
     event: {},

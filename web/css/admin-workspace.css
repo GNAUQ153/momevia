@@ -90,22 +90,9 @@ body:has(.admin-workspace) .site-tools {
   overflow-wrap: anywhere;
 }
 
-.admin-workspace__content :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
-  width: 100%;
-  max-width: 100%;
-  min-height: 42px;
-  box-sizing: border-box;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #c8cec7;
-  border-radius: var(--radius-sm);
-  background-color: white;
-  color: var(--ink);
-  font: inherit;
-}
-
-.admin-workspace :is(a, button, summary, input, select, textarea):focus-visible {
-  outline: 2px solid #176349;
-  outline-offset: 2px;
+.admin-workspace :is(a, summary):focus-visible {
+  outline: var(--control-focus-width) solid var(--ui-focus-ring);
+  outline-offset: var(--control-focus-offset);
 }
 
 .admin-workspace__content #admin-support,
@@ -419,10 +406,6 @@ body:has(.admin-workspace) .site-tools {
 }
 
 @media (max-width: 760px) {
-  .admin-workspace .admin-workspace__content :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
-    font-size: max(16px, 1rem);
-  }
-
   .admin-workspace {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;

@@ -1329,9 +1329,6 @@ span.gift-comparison-range {
   overflow-wrap: anywhere;
   text-align: center;
 }
-.recipient-results select {
-  min-height: 44px;
-}
 .recipient-results .share-link {
   display: flex;
   flex-wrap: wrap;

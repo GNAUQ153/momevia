@@ -37,10 +37,14 @@ export function scopedReplyId(gift, receipt, intentId) {
   return replyId(receipt ? `${gift.id}:${receipt.id}` : gift.id, intentId);
 }
 
+export function replyRecipient(gift, token) {
+  return gift.deliveryMode === 'single' ? null : receiptFor(gift, token);
+}
+
 export function checkReplySubmissionScope(gift, invite, token, recipientId) {
   if (!gift) throw localizedError(404, 'errors.gift.notFound');
   requireGiftPermission(gift, invite, 'canSend');
-  if ((receiptFor(gift, token)?.id ?? null) !== (recipientId ?? null)) throw localizedError(403, 'recipient.error.receipt');
+  if ((replyRecipient(gift, token)?.id ?? null) !== (recipientId ?? null)) throw localizedError(403, 'recipient.error.receipt');
 }
 export function replyId(giftId, intentId) {
   if (intentId === undefined) return randomUUID();
@@ -72,7 +76,7 @@ export function authorMetadata(reply, canSend) {
 // Resolve the recipient-specific intent for recovery, including when the original POST response was lost.
 export function authoredReplyId(gift, invite, token, body) {
   requireGiftPermission(gift, invite);
-  const receipt = receiptFor(gift, token);
+  const receipt = replyRecipient(gift, token);
   if (typeof body.intentId !== 'string' || !uuid.test(body.intentId)) throw authorNotFound();
   return scopedReplyId(gift, receipt, body.intentId);
 }
@@ -80,7 +84,7 @@ export function authoredReplyId(gift, invite, token, body) {
 // The repository provides the current gift and original reply together inside its lock.
 export function authorOperation(gift, reply, invite, token, body, editing) {
   const permissions = requireGiftPermission(gift, invite, editing ? 'canSend' : 'canOpen');
-  const receipt = receiptFor(gift, token);
+  const receipt = replyRecipient(gift, token);
   const key = decodeEditKey(body.editKey);
   if (!reply || reply.giftId !== gift.id || (reply.recipientId ?? null) !== (receipt?.id ?? null)
     || !key || !matchingHash(reply.editKeyHash, keyHash(reply.id, key))) throw authorNotFound();

@@ -1,5 +1,6 @@
 import { checkedSettings, createRecipients, receiptFor, confirmRecipient, namingError } from './recipients.mjs';
-import { recipientText, recipientCsv } from '../../../web/js/shared/recipient-naming.js';
+import { RECIPIENT_LIMIT, recipientText, recipientCsv, validRecipientName } from '../../../web/js/shared/recipient-naming.js';
+import { rosterCandidate } from './delivery.mjs';
 import { giftOwnerLinks } from './links.mjs';
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
@@ -11,7 +12,7 @@ import { hash } from '../designs/document-hash.mjs';
 import { createGiftAccess, giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
 import { issueGiftGrant, matchesGiftPassword, requireGiftGrant } from './password.mjs';
 import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
-import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyView, scopedReplyId } from './replies.mjs';
+import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyRecipient, replyView, scopedReplyId } from './replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './rsvp.mjs';
 import { setGiftArchive } from './lifecycle.mjs';
 import { renewalView, renewGift } from './renewal.mjs';
@@ -58,7 +59,7 @@ export class GiftService {
       ...(invitation ? { invitation, eventVersion: eventVersion(gift),
         canCorrectEvent: process.env.GIFT_EVENT_CORRECTIONS_WRITE_ENABLED !== 'false' } : {}),
       access: gift.access, inviteToken: gift.inviteToken,
-      ...(Object.hasOwn(gift, 'passwordHash') ? { passwordProtected: true } : {}),
+      ...(Object.hasOwn(gift, 'passwordHash') || gift.rosterPasswordHash || gift.recipients?.some(row => row.privatePasswordHash) ? { passwordProtected: true } : {}),
       ...renewalView(gift, this.config.giftRenewalDays),
       ...(gift.senderArchivedAt ? { senderArchivedAt: gift.senderArchivedAt } : {}),
       // Thiệp gửi khi gói thiệp đang bật: Studio dùng mã bản thiết kế để mua thêm lượt người nhận.
@@ -106,21 +107,37 @@ export class GiftService {
       throw error;
     }
   }
+  async openRoster(slug, invite, body) {
+    const gift = await this.validatePublicSlug(slug, invite);
+    requireGiftPermission(gift, invite);
+    if (gift.deliveryMode !== 'roster') throw localizedError(404, 'errors.notFound');
+    const candidate = rosterCandidate(gift, body?.name, this.config.jwtSecret);
+    const expected = candidate?.privatePasswordHash ?? gift.rosterPasswordHash;
+    const checkedPassword = !expected || await matchesGiftPassword(body?.password, expected);
+    if (!candidate || !checkedPassword) throw namingError('delivery.wrongCredentials', 403);
+    if (candidate.confirmedAt) return candidate.token;
+    return this.mutateGift(gift, current => {
+      requireGiftPermission(current, invite);
+      const receipt = receiptFor(current, candidate.token);
+      receipt.confirmedAt ??= new Date().toISOString();
+      return receipt.token;
+    });
+  }
   async recipientResults(user, slug) {
     const gift = await this.ownGift(user, slug);
     const replies = await this.giftReplies(gift);
     const { url: publicUrl, inviteUrl } = giftOwnerLinks(this.config.baseUrl, gift);
     const hasRsvp = supportsRsvp(gift);
-    const recipients = (gift.recipients || []).map(({ token, rsvp, ...receipt }) => {
+    const recipients = (gift.recipients || []).map(({ token, rsvp, openingNameHash, openingExactNameHash, privatePasswordHash, ...receipt }) => {
       const link = new URL(inviteUrl || publicUrl);
-      if (receipt.source === 'list') link.searchParams.set('r', token);
+      if (receipt.source === 'list' && gift.deliveryMode !== 'roster') link.searchParams.set('r', token);
       return { ...receipt, ...(hasRsvp ? { rsvp: rsvpRecord({ rsvp }) } : {}), url: link.href, status: replies.some(r => r.recipientId === receipt.id) ? 'replied' : receipt.confirmedAt ? 'confirmed' : 'created' };
     });
-    if (!hasRsvp) return { recipients };
+    if (!hasRsvp) return { recipients, deliveryMode: gift.deliveryMode };
     const { eventAt, timeZone } = rsvpSchedule(gift);
     const now = Date.now();
     const accepting = giftStatus(gift, now) === 'active' && gift.access?.send !== 'disabled' && now < Date.parse(eventAt);
-    return { recipients, attendance: { eventAt, timeZone, accepting } };
+    return { recipients, deliveryMode: gift.deliveryMode, attendance: { eventAt, timeZone, accepting } };
   }
   async recipientRows(user, slug) { return (await this.recipientResults(user, slug)).recipients; }
   async recipientExport(user, slug) { return recipientCsv(await this.recipientRows(user, slug)); }
@@ -281,7 +298,7 @@ export class GiftService {
   async replies(slug, invite, token, grant) {
     const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite, 'canRead');
-    const receipt = receiptFor(gift, token);
+    const receipt = replyRecipient(gift, token);
     requireGiftGrant(gift, grant, this.config.jwtSecret);
     return (await this.giftReplies(gift)).filter(reply => !receipt || reply.recipientId === receipt.id).map(reply => replyView(reply));
   }
@@ -379,11 +396,15 @@ export class GiftService {
     const gift = await this.validatePublicSlug(slug, invite);
     const { canSend, canRead, replyAudience, repliesDisabled } = requireGiftPermission(gift, invite);
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
+    if (gift.deliveryMode === 'roster' && !token) {
+      return { slug, deliveryMode: 'roster', nameRequired: true,
+        passwordRequired: Boolean(gift.rosterPasswordHash || gift.recipients?.some(row => row.privatePasswordHash)) };
+    }
     const receipt = receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     requireGiftGrant(gift, grant, this.config.jwtSecret);
     if (gift.recipientMode === 'self' && !receipt) return { slug: gift.slug, recipientMode: 'self', nameRequired: true };
     const resolved = structuredClone(await this.eventReader(gift));
-    if (receipt) {
+    if (receipt && gift.deliveryMode !== 'single') {
       resolved.recipientName = receipt.name;
       if (resolved.documentSnapshot) {
         resolved.documentSnapshot.bindings.recipientName.value = receipt.name;
@@ -392,18 +413,37 @@ export class GiftService {
     }
     const view = publicGiftView(resolved);
     if (gift.recipientTextVersion === 1) view.message = recipientText(view.message, resolved.recipientName, true);
-    const ownCount = receipt ? (await this.giftReplies(gift)).filter(r => r.recipientId === receipt.id).length : view.replyCount;
+    const ownCount = receipt && gift.deliveryMode !== 'single'
+      ? (await this.giftReplies(gift)).filter(r => r.recipientId === receipt.id).length : view.replyCount;
     if (view.photoUrl && token) view.photoUrl += `?r=${encodeURIComponent(token)}`;
     if (view.photoUrl && gift.access?.open === 'invite') view.photoUrl += `${view.photoUrl.includes('?') ? '&' : '?'}invite=${encodeURIComponent(invite)}`;
     const rsvp = rsvpView(gift, receipt, canSend);
-    return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}), recipientCount: undefined, receiptId: receipt?.id, replyCount: canRead ? ownCount : undefined, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
+    return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}),
+      ...(gift.deliveryMode === 'single' && receipt ? { rsvpName: receipt.name } : {}),
+      recipientCount: undefined, receiptId: receipt?.id, replyCount: canRead ? ownCount : undefined, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
   }
   async respondRsvp(slug, invite, token, body, grant) {
     const gift = await this.validatePublicSlug(slug, invite);
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
     return this.mutateGift(gift, current => {
       requireGiftGrant(current, grant, this.config.jwtSecret);
-      return updateRsvp(current, invite, token, body, recipientId => {
+      let response = body;
+      if (current.deliveryMode === 'single') {
+        requireGiftPermission(current, invite, 'canSend');
+        if (!validRecipientName(body?.name) || !/^[A-Za-z0-9_-]{43}$/.test(body?.token || '') || (token && token !== body.token))
+          throw namingError('recipient.error.name');
+        const { name, token: responseToken, ...details } = body;
+        token = responseToken;
+        response = details;
+        let receipt = receiptFor(current, token, false);
+        if (!receipt) {
+          if ((current.recipients?.length || 0) >= RECIPIENT_LIMIT) throw namingError('recipient.error.capacity', 409);
+          receipt = { id: randomUUID(), token, source: 'self', createdAt: new Date().toISOString(), confirmedAt: new Date().toISOString() };
+          (current.recipients ||= []).push(receipt);
+        }
+        receipt.name = name.trim().normalize('NFC');
+      }
+      return updateRsvp(current, invite, token, response, recipientId => {
         if (!this.repliesLimit.consume(`rsvp:${slug}:${recipientId}`)) throw localizedError(429, 'errors.gift.replyLimit');
       });
     });
@@ -412,13 +452,14 @@ export class GiftService {
     const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite, 'canSend');
     requireGiftGrant(gift, grant, this.config.jwtSecret);
-    const receipt = receiptFor(gift, token);
+    const receipt = replyRecipient(gift, token);
     const key = `${slug}:${receipt?.id || ip}`;
     const acceptNew = () => {
       if (!this.repliesLimit.consume(key)) throw localizedError(429, 'errors.gift.replyLimit');
     };
     const id = scopedReplyId(gift, receipt, body.intentId);
     const message = sanitizeText(body.message, 1000);
+    if (gift.deliveryMode === 'single' && !validRecipientName(body.name)) throw namingError('recipient.error.name');
     const reply = {
       id, giftId: gift.id, ...replyProof(id, message, body.editKey, body.intentId),
       ...(receipt ? { recipientId: receipt.id, cardName: receipt.name } : {}),

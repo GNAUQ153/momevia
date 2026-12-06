@@ -1,0 +1,15 @@
+export const patternedFrames = [
+  ['pattern-peach-plaid', 254, 345, 18, 20, 218, 254, 'M21 20L236 21L233 274L18 272Z'],
+  ['pattern-cocoa-dots', 193, 252, 21, 26, 151, 163, 'M24 26L172 28L169 189L21 187Z'],
+  ['pattern-sky-gingham', 201, 303, 15, 23, 170, 223, 'M18 23L185 26L181 246L15 243Z'],
+  ['pattern-gray-dots', 236, 342, 24, 23, 187, 242, 'M24 23L211 24L211 265L24 263Z'],
+  ['pattern-cream-stars', 176, 209, 14, 12, 147, 151, 'M16 12L161 14L160 163L14 162Z'],
+  ['pattern-red-gingham', 210, 254, 16, 15, 178, 185, 'M17 15L194 17L193 200L16 197Z'],
+  ['pattern-blue-stars', 179, 275, 15, 22, 150, 202, 'M16 22L165 25L163 224L15 221Z'],
+  ['pattern-blue-hydrangea', 208, 324, 14, 28, 178, 237, 'M16 28L192 30L189 265L14 263Z'],
+  ['pattern-black-sketch-stars', 240, 355, 22, 22, 195, 256, 'M24 22L217 25L214 278L22 276Z'],
+  ['pattern-lilac-gingham', 192, 291, 15, 22, 161, 214, 'M16 22L176 22L175 236L15 235Z'],
+  ['pattern-black-bold-stars', 203, 267, 32, 33, 139, 199, 'M34 33L171 34L168 232L32 231Z'],
+  ['pattern-butter-plaid', 212, 145, 12, 11, 165, 123, 'M13 11L177 13L174 134L12 132Z'],
+  ['pattern-confetti-stars', 209, 156, 16, 16, 176, 125, 'M17 16L192 18L190 141L16 139Z'],
+];

@@ -63,7 +63,8 @@
     "pixi.js": "8.23.0",
     "qrcode-generator": "2.0.4",
     "read-excel-file": "6.0.3",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "acorn": "8.19.0",

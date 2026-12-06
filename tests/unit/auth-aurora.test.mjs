@@ -34,6 +34,6 @@ test('Nút xác thực giữ vị trí khi hover và dùng gradient thương hi�
 test('Nội dung tự xuống dòng, focus input hiện rõ và CSS không viết dồn', () => {
   assert.doesNotMatch(css, /white-space: nowrap;/);
   assert.match(rule('.auth-page .auth-lead'), /overflow-wrap: anywhere;/);
-  assert.match(rule('.auth-panel .auth-input input:focus-visible'), /outline: 2px solid var\(--auth-focus\);/);
+  assert.match(read('web/css/controls.css'), /:where\(button, \.btn, input, textarea\):focus-visible\s*\{[^}]*outline: var\(--control-focus-width\) solid var\(--ui-focus-ring\);/);
   assert.deepEqual(auditCssStyle(css, 'auth-pages.css').errors, []);
 });

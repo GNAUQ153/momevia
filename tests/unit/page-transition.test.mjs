@@ -30,12 +30,12 @@ function fixture(reduce = false) {
 }
 
 test('public navigation stays light and editor/player/checkout routes keep their own lifecycle', () => {
-  for (const path of ['/', '/explore', '/template/sample', '/creator', '/about', '/pricing', '/login', '/register', '/recover', '/verify-email', '/policies/privacy']) assert(canTransitionPage(path), path);
-  for (const path of ['/design/new', '/create/sample', '/g/123', '/admin', '/studio', '/payment-result', '/success/123', '/creator/extra', '/about-extra']) assert.equal(canTransitionPage(path), false, path);
+  for (const path of ['/', '/explore', '/template/sample', '/about', '/pricing', '/login', '/register', '/recover', '/verify-email', '/policies/privacy']) assert(canTransitionPage(path), path);
+  for (const path of ['/design/new', '/create/sample', '/g/123', '/admin', '/studio', '/payment-result', '/success/123', '/creator', '/about-extra']) assert.equal(canTransitionPage(path), false, path);
   assert(sameDocument('/#one', 'https://momevia.invalid/#two'));
   assert(sameDocument('/explore?q=gift', '/explore?q=gift#results'));
   assert.equal(sameDocument('/explore?q=a', '/explore?q=b'), false);
-  assert.equal(sameDocument('/about', '/creator'), false);
+  assert.equal(sameDocument('/about', '/explore'), false);
 });
 
 test('pending navigation leaves content visible and only animates when ready', async () => {

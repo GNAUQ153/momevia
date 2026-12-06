@@ -122,15 +122,13 @@
   margin-top: 32px;
 }
 
-.role-workspace--admin .admin-row,
-.role-workspace--creator .creator-list .my-gift {
+.role-workspace--admin .admin-row {
   min-width: 0;
   background: #fff;
   box-shadow: 0 6px 22px rgb(52 26 115 / 4%);
 }
 
-.role-workspace--admin .admin-row > div,
-.role-workspace--creator .creator-list .my-gift-detail {
+.role-workspace--admin .admin-row > div {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -141,10 +139,6 @@
 
 .role-workspace__navigation-wrap .role-workspace__links {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.role-workspace--creator .creator-list {
-  min-width: 0;
 }
 
 .role-workspace__list-head {

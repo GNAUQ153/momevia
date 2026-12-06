@@ -1,6 +1,6 @@
 // Only public pages share this motion; editors and gift players own their lifecycle.
 export function canTransitionPage(path) {
-  return /^\/(?:$|explore\/?$|template\/[^/]+\/?$|creator\/?$|pricing\/?$|about\/?$|policies\/[^/]+\/?$|login\/?$|register\/?$|recover\/?$|verify-email\/?$)/.test(path);
+  return /^\/(?:$|explore\/?$|template\/[^/]+\/?$|pricing\/?$|about\/?$|policies\/[^/]+\/?$|login\/?$|register\/?$|recover\/?$|verify-email\/?$)/.test(path);
 }
 
 export function sameDocument(from, to) {

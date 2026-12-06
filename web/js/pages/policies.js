@@ -14,7 +14,8 @@ export const legalPages = Object.fromEntries(Object.entries(sections).map(([id, 
   })),
 }]));
 
-export function legalPage(key) {
+// admin: ẩn khối Liên hệ hỗ trợ vì Admin là người tiếp nhận yêu cầu hỗ trợ.
+export function legalPage(key, { admin = false } = {}) {
   if (!Object.hasOwn(legalPages, key)) return '';
   const menu = Object.keys(legalPages).map(id => `
     <a href="/policies/${id}" data-link class="${id === key ? 'is-active' : ''}" ${id === key ? 'aria-current="page"' : ''}>${text(policyKey(id, 'title'))}</a>`).join('');
@@ -33,7 +34,7 @@ export function legalPage(key) {
       <p class="legal-draft"><strong>${text('policies.note')}</strong> ${text('policies.draft')}</p>
       ${key === 'general' || key === 'privacy' ? `<p class="legal-draft">${text('policies.registrationVersion', { version: registrationPolicyVersion })}</p>` : ''}
       ${renderedSections}
-      <div class="legal-help"><h2>${text('policies.help')}</h2><p>${text('policies.helpDescription')}</p><button class="btn btn--outline" type="button" data-action="support">${text('common.actions.support')}</button></div>
+      ${admin ? '' : `<div class="legal-help"><h2>${text('policies.help')}</h2><p>${text('policies.helpDescription')}</p><button class="btn btn--outline" type="button" data-action="support">${text('common.actions.support')}</button></div>`}
     </article>
   </div></section>`;
 }

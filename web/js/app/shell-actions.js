@@ -1,7 +1,6 @@
 import { message, t } from '../core/i18n.js';
 import { clearAuthReturn } from '../core/auth-return.js';
 import { icon } from '../ui/icons.js';
-import { scrollBehavior } from '../core/motion.js';
 
 // Nhóm hành động shell; nhận dependency từ Application Controller.
 export function createShellActions({
@@ -38,10 +37,6 @@ export function createShellActions({
     }],
     [["support"], async (action, element) => {
       return openSupport(undefined, { withdrawal: element.dataset.privacyWithdrawal === "true" });
-    }],
-    [["back-to-top"], async (action, element) => {
-      window.scrollTo({ top: 0, behavior: scrollBehavior() });
-      return;
     }],
     [["demo-mode"], async (action, element) => {
       const demo = document.getElementById("auth-demo");

@@ -11,17 +11,14 @@ Các đường dẫn dưới đây tương đối với `/api` trên cùng origi
 | POST | `/auth/demo` | Dev only | Đăng nhập demo; body: `name`, `deviceId` |
 | POST | `/auth/demo-admin` | Dev only | Admin demo; body: `code` |
 | POST | `/auth/logout` | Login optional | Xóa cookie |
-| POST | `/auth/creator` | Admin | Cấp Creator cho tài khoản đích, body `userId`; chặn tự nâng role |
 | GET | `/auth/admin/users` | Admin | Danh sách tài khoản công khai, không trả passwordHash |
-| POST | `/auth/admin/users/:id/role` | Admin | Đổi role tài khoản đích: `sender`, `creator` hoặc `admin` |
+| POST | `/auth/admin/users/:id/role` | Admin | Đổi role tài khoản đích: `sender` hoặc `admin` (role Creator đã gỡ, gửi `creator` trả 400) |
 | GET | `/auth/google` | Public | Chuyển hướng OAuth Google |
 | GET | `/auth/google/callback` | OAuth callback | Đổi authorization code |
 | GET | `/auth/zalo` | Public | Chuyển hướng OAuth Zalo v4 |
 | GET | `/auth/zalo/callback` | OAuth callback | Đổi code với PKCE |
 | GET | `/catalog/templates` | Public | Danh sách đã duyệt; query `q`,`style` |
 | GET | `/catalog/templates/:id` | Public | Chi tiết mẫu |
-| GET | `/catalog/creator/templates` | Creator | Mẫu của chính mình |
-| POST | `/catalog/creator/templates` | Creator | Gửi mẫu: `title`,`subtitle`,`theme`,`price` |
 | GET | `/catalog/admin/pending` | Admin | Mẫu chờ duyệt |
 | POST | `/catalog/admin/templates/:id/approve` | Admin | Duyệt mẫu |
 | POST | `/catalog/admin/templates/:id/reject` | Admin | Từ chối (body `reason`) |
@@ -41,7 +38,7 @@ Các đường dẫn dưới đây tương đối với `/api` trên cùng origi
 - Xác thực: login 20 lần/IP/15 phút và 10 lần/email/15 phút; register 10 lần/IP/10 phút; demo-admin 3 lần/IP/15 phút khi demo được bật; demo 20 lần/IP/10 phút. Tổng 300 lần thử/phút/process; tính mọi lần thử, không riêng lần sai. Trả `429` và `Retry-After` khi vượt giới hạn.
 - `POST /api/auth/logout` thu hồi phiên hiện tại tại Identity; token đã thu hồi không gọi được API cần đăng nhập ở service khác. Phiên khác trên cùng tài khoản vẫn còn hiệu lực. JWT cũ chưa được ghi nhận trong kho phiên yêu cầu đăng nhập lại.
 - `POST /internal/session` chỉ cho service dùng khóa nội bộ; Gateway chặn namespace này. Trả trạng thái phiên cùng role hiện tại từ Identity, không sử dụng role JWT cũ làm nguồn quyết định duy nhất.
-- Mỗi tài khoản có một role. Chỉ Admin được đổi role qua API quản trị hoặc cấp Creator. Khi còn duy nhất một Admin, cả hai đường trả 409 nếu thao tác làm mất Admin cuối. Khi còn Admin khác, Admin có thể tự hạ quyền. Request tiếp theo đọc role hiện hành. Đổi quyền tài khoản đích không cấp phiên của tài khoản đó.
+- Mỗi tài khoản có một role. Chỉ Admin được đổi role qua API quản trị. Khi còn duy nhất một Admin, thao tác trả 409 nếu thao tác làm mất Admin cuối. Khi còn Admin khác, Admin có thể tự hạ quyền. Request tiếp theo đọc role hiện hành. Đổi quyền tài khoản đích không cấp phiên của tài khoản đó.
 - `GET /api/auth/admin/role-history` trả cho Admin hiện hành các lần thay đổi thành công trong 90 ngày gần nhất, gồm ID người thao tác, ID tài khoản đích, role trước/sau và thời gian UTC. Gọi lại cùng role không tạo thêm nhật ký. Lịch sử hết hạn bị loại khỏi kết quả ngay tại mốc 90 ngày và được dọn khi Identity khởi động, sau đó mỗi giờ.
 - POST JSON yêu cầu `application/json`; riêng canvas image upload dùng binary `image/png|image/jpeg|image/webp` với giới hạn 2 MiB và `X-Mutation-Id`. Mọi POST giữ kiểm tra Origin nếu browser gửi Origin.
 - Trạng thái của đơn demo có tên `demo_paid` nhằm ngăn nhầm lẫn với một giao dịch thật.
@@ -75,14 +72,10 @@ Các path dưới đây tương đối với `/api`. Methods vẫn GET/POST; err
 
 Document/schema v1 và canonical hash giữ array order, sắp xếp object keys; `sha256:` digest UTF-8. `expectedDocumentHash` chỉ là điều kiện so khớp, không cấp quyền. Quy tắc data/source/budget và rollout tại [CANVAS_SENDER_GUIDE](CANVAS_SENDER_GUIDE.md).
 
-## Creator, Admin và quản lý quà
+## Admin và quản lý quà
 
 | Method | Endpoint | Quyền / mô tả |
 | --- | --- | --- |
-| GET/POST | `/catalog/creator/workspaces` | Creator; danh sách mẫu của mình hoặc tạo nháp với title, subtitle, mutationId |
-| POST | `/catalog/creator/workspaces/:id/duplicate` | Creator sở hữu; mutationId |
-| POST | `/catalog/creator/workspaces/:id/submit` | Creator sở hữu; expectedRevision, bindings, photoId, rights |
-| POST | `/catalog/creator/workspaces/:id/withdraw` | Chủ mẫu hoặc Admin; dừng lượt dùng mới |
 | GET | `/catalog/admin/version-queue` | Admin; danh sách phiên bản đang chờ |
 | GET/POST | `/catalog/admin/templates/:id/versions/:version` | Admin; mở bản cố định hoặc gửi action approve/revise, reason và rightsConfirmed |
 | GET | `/catalog/templates/:id/versions/:version` | Preview phiên bản đang được công khai |
@@ -93,4 +86,4 @@ Document/schema v1 và canonical hash giữ array order, sắp xếp object keys
 | GET | `/support/admin/requests` | Admin; xem trạng thái và người xử lý |
 | POST | `/support/admin/requests/:id/resolve` | Admin; action claim hoặc resolve cùng resolution; dùng được cho báo cáo **và** ticket hỗ trợ thông thường, người nhận xử lý mới được đóng |
 
-Quyền link mời được áp dụng cho quà, ảnh và hồi đáp. Creator/Admin xem ảnh demo theo phiên bản. Ảnh cá nhân của Sender dùng endpoint nháp riêng và chỉ xuất hiện trong quà được pin.
+Quyền link mời được áp dụng cho quà, ảnh và hồi đáp. Admin xem ảnh demo theo phiên bản. Ảnh cá nhân của Sender dùng endpoint nháp riêng và chỉ xuất hiện trong quà được pin.

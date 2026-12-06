@@ -533,7 +533,8 @@ try {
   });
   await check('Phase 2.7B: isolated refund simulation rolls back, reverses pinned creator sale once, and blocks consumed credit', async () => {
     const operator = uuid(), creator = uuid();
-    for (const [id, role] of [[operator, 'admin'], [creator, 'creator']]) {
+    // Tác giả mẫu cũ là tài khoản sender sau khi gỡ role Creator (migration 032).
+    for (const [id, role] of [[operator, 'admin'], [creator, 'sender']]) {
       await admin.execute(`INSERT INTO users(id,provider,provider_id,name,role,created_at,legacy_payload)
         VALUES (?,'demo',?,'QA',?,?,'{}')`, [id, id, role, date(now)]);
     }

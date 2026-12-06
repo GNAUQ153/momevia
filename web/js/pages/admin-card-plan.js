@@ -47,6 +47,15 @@ export function mountAdminCardPlan(host, { api }) {
   let draft = null;
   let stickers = [];
   let filter = { query: '', locked: false };
+  // Thanh Lưu dính đáy màn hình: báo chiều cao thật cho CSS để nút Lên đầu trang nằm trên thanh, không đè nút Lưu.
+  const root = document.documentElement;
+  const barObserver = globalThis.ResizeObserver ? new ResizeObserver(([entry]) => {
+    root.style.setProperty('--admin-savebar-height', Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? entry.target.offsetHeight) + 'px');
+  }) : null;
+  signal.addEventListener('abort', () => {
+    barObserver?.disconnect();
+    root.style.removeProperty('--admin-savebar-height');
+  });
 
   async function load() {
     host.innerHTML = `<section class="admin-module admin-card-plan"><h1>${text('admin.cardPlan.title')}</h1><p role="status">${text('system.loading')}</p></section>`;
@@ -133,6 +142,8 @@ export function mountAdminCardPlan(host, { api }) {
       </section>
     </section>`;
     renderStickers();
+    barObserver?.disconnect();
+    barObserver?.observe(host.querySelector('[data-savebar]'));
   }
 
   function renderStickers() {

@@ -43,7 +43,7 @@ test('JSON Admin audit persists only projected fields and pages merged sources',
   assert.equal((await audit.query({ page: 99 })).pagination.page, 2);
   await assert.rejects(audit.query({ from: '2026-02-29' }), { status: 400 });
   await assert.rejects(audit.record({ ...event(), reason: 'private-token' }), { status: 422 });
-  await assert.rejects(audit.record({ ...event(), actor: { ...actor, role: 'creator' } }), { status: 403 });
+  await assert.rejects(audit.record({ ...event(), actor: { ...actor, role: 'sender' } }), { status: 403 });
 });
 
 test('Audit and capability endpoints enforce role through the current session resolver', async t => {

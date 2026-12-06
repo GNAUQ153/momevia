@@ -145,6 +145,10 @@
   flex-direction: column;
   gap: 12px;
 }
+/* Không còn nút nào hiện (vd. Admin không có nút Liên hệ hỗ trợ): bỏ hẳn khung để không để lại dải trống. */
+.site-tools:not(:has(> :not([hidden]))) {
+  display: none;
+}
 .floating-tool {
   display: inline-grid;
   place-items: center;
@@ -162,6 +166,22 @@
   background: linear-gradient(145deg, #8453f5, #5b2dcf);
   border-color: transparent;
   color: white;
+}
+/* Lên đầu trang: nền trắng, viền tím nhạt để không tranh với nút hỗ trợ tím đậm bên dưới. */
+.floating-tool--top {
+  background: rgb(255 255 255 / 0.94);
+  backdrop-filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .floating-tool--top {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.22s ease, translate 0.22s ease, display 0.22s allow-discrete;
+  }
+  @starting-style {
+    .floating-tool--top {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
 }
 .floating-tool:hover {
   transform: translateY(-3px);

@@ -9,7 +9,7 @@ import { refundAdminPanel } from '../../web/js/pages/refund-review.js';
 
 const admin = { sub: '897d0107-e85b-45af-90ee-7124a5a4b489', role: 'admin' };
 const buyer = { sub: '0a4698da-2046-4cb3-9c24-7e1d7b942b21', role: 'sender' };
-const creator = { sub: 'c920e2cc-005e-4cd3-888f-254bd621ab91', role: 'creator' };
+const creator = { sub: 'c920e2cc-005e-4cd3-888f-254bd621ab91', role: 'sender' };
 
 class QueueStub {
   constructor() {

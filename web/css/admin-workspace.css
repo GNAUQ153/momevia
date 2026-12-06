@@ -13,13 +13,6 @@
   border-inline-end: 1px solid var(--ui-panel-border);
 }
 
-body:has(.admin-workspace) .site-tools {
-  position: static;
-  flex-direction: row;
-  justify-content: flex-end;
-  padding: 0.75rem max(1rem, calc((100vw - 90rem) / 2));
-}
-
 .admin-nav-toggle {
   display: none;
 }

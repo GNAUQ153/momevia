@@ -50,7 +50,7 @@ Trong **Tài nguyên Card Studio**, lọc theo loại để so sánh các mẫu 
 
 ## Quyền, dữ liệu và giới hạn
 
-- Role Admin hiện tại có quyền truy cập các mục nghiệp vụ trên. Sender, Creator và khách dùng các luồng hiện hành. Hệ thống kiểm tra quyền trên từng API và xác thực role đang lưu mỗi lần dùng phiên.
+- Role Admin hiện tại có quyền truy cập các mục nghiệp vụ trên. Sender và khách dùng các luồng hiện hành. Role Creator đã gỡ: migration `032_retire_creator_role` chuyển tài khoản Creator cũ về Sender. Hệ thống kiểm tra quyền trên từng API và xác thực role đang lưu mỗi lần dùng phiên.
 - Khóa tài khoản chấm dứt hiệu lực phiên đã mở. Mở khóa cho phép đăng nhập mới. Hai thao tác khóa hoặc hạ quyền đồng thời vẫn phải giữ một Admin hoạt động. Khóa, đổi role, thu hồi phiên và thao tác công bố yêu cầu lý do.
 - Yêu cầu quyền riêng tư là hồ sơ xử lý. Việc xóa dữ liệu thật cần được thực hiện theo quy trình riêng. Các màn lịch sử tài chính đọc đơn và quyền đã ghi, rồi nối sang quy trình rà soát hoàn tiền sẵn có.
 - Danh mục hỗ trợ các mã nền, hoa văn, khung, font, âm thanh và hiệu ứng mà Card Studio có thể dựng. Tệp âm thanh có mã nằm ngoài bộ dựng của Studio dùng để kiểm tra trong trang tài nguyên. Loại định nghĩa mới cần được hỗ trợ bởi renderer trước khi công bố.
@@ -59,6 +59,6 @@ Trong **Tài nguyên Card Studio**, lọc theo loại để so sánh các mẫu 
 
 ## Nâng cấp và QA
 
-Các migration `025`–`031` thêm nhật ký, trạng thái tài khoản, phiên bản danh mục, quy trình hỗ trợ, kiểm duyệt, lịch nổi bật và Gói thiệp (`031_card_plans`). Chạy `npm run db:migrate` trên schema QA để đối chiếu trước khi dùng quy trình nâng cấp của môi trường triển khai. Lưu bản dump của schema và dữ liệu cùng kho media tương ứng để thử phục hồi. Fixture MySQL trong `tests/integration/admin-mysql-upgrade.mjs` hỗ trợ ba lượt `seed`, `verify`, `restore` với schema QA loopback được chỉ định rõ.
+Các migration `025`–`032` thêm nhật ký, trạng thái tài khoản, phiên bản danh mục, quy trình hỗ trợ, kiểm duyệt, lịch nổi bật, Gói thiệp (`031_card_plans`) và gỡ role Creator (`032_retire_creator_role`). Chạy `npm run db:migrate` trên schema QA để đối chiếu trước khi dùng quy trình nâng cấp của môi trường triển khai. Lưu bản dump của schema và dữ liệu cùng kho media tương ứng để thử phục hồi. Fixture MySQL trong `tests/integration/admin-mysql-upgrade.mjs` hỗ trợ ba lượt `seed`, `verify`, `restore` với schema QA loopback được chỉ định rõ.
 
 `node tests/integration/admin-workspace.mjs` mở backend và trình duyệt tại cổng QA độc lập. Có thể đặt `ADMIN_QA_PORT` để chọn cổng khác và `BROWSER_CHANNEL=msedge` để dùng Edge đã cài. `--baseline` chỉ chạy các luồng dữ liệu đối chiếu của tài khoản, thiệp chúc, thiệp mời/RSVP, sticker cũ và đơn lịch sử.

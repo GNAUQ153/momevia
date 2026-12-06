@@ -96,15 +96,15 @@ async function retired(base, adminCode) {
   await call('/checkout/payments/create', { cookie, body: { templateId: 'sunny-wishes', method: 'payos' }, status: 404 });
   await call('/designs/designs', { cookie, body: { source: { kind: 'template', templateId: 'sunny-wishes' }, mutationId: randomUUID() }, status: 410 });
 
-  await call('/auth/creator', { cookie, body: {}, status: 403 });
+  // Role Creator đã gỡ: route nâng quyền cũ không còn, Admin cũng không gán được role này.
+  await call('/auth/creator', { cookie, body: {}, status: 404 });
   assert(adminCode, 'Cần DEMO_ADMIN_CODE riêng của fixture.');
   const admin = session((await call('/auth/demo-admin', { body: { code: adminCode } })).headers);
   const userId = (await call('/auth/me', { cookie })).data.user.id;
-  const role = await call(`/auth/admin/users/${encodeURIComponent(userId)}/role`, { cookie: admin, body: { role: 'creator' } });
-  assert.equal(role.headers.get('set-cookie'), null);
-  assert.equal(role.data.user.role, 'creator');
+  await call(`/auth/admin/users/${encodeURIComponent(userId)}/role`, { cookie: admin, body: { role: 'creator' }, status: 400 });
+  assert.equal((await call('/auth/me', { cookie })).data.user.role, 'sender');
   await call('/catalog/creator/templates', { cookie, body: { title: 'Mẫu cũ', subtitle: 'Không còn nhận.', theme: 'rose', price: 0 }, status: 404 });
-  console.log('PASS route kho mẫu, Yêu thích, Creator và mua mẫu đã gỡ; bản nháp từ mẫu bị từ chối');
+  console.log('PASS route kho mẫu, Yêu thích, role Creator và mua mẫu đã gỡ; bản nháp từ mẫu bị từ chối');
 }
 
 const suites = { auth, upgrade, retired, ui };

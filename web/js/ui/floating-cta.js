@@ -6,7 +6,7 @@ import { createCtaExitMotion } from './cta-exit-motion.js';
 export const FLOATING_CREATE_URL = '/design/new';
 export const FLOATING_EXPLORE_URL = '/explore';
 export const isEditingRoute = pathname => /^\/(?:design|create)\/[^/]+\/?$/.test(pathname) || /^\/admin\/library\/?$/.test(pathname);
-export const isTaskRoute = pathname => isEditingRoute(pathname) || /^\/(?:login|register|recover|verify-email|creator|studio|admin|g|success|payment-result)(?:\/|$)/.test(pathname);
+export const isTaskRoute = pathname => isEditingRoute(pathname) || /^\/(?:login|register|recover|verify-email|studio|admin|g|success|payment-result)(?:\/|$)/.test(pathname);
 
 // Preserve a small gap around actual controls and text.
 export const overlapsContent = (overlay, content, gap = 8) => overlay.width > 0 && overlay.height > 0 &&

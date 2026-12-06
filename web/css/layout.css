@@ -407,8 +407,7 @@ html.is-page-pending::after {
   margin-bottom: 40px;
 }
 .section-heading h2,
-.story-content h2,
-.creator-band h2 {
+.story-content h2 {
   margin: 10px 0 0;
   font-size: clamp(35px, 4vw, 52px);
   font-weight: 650;

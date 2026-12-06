@@ -32,7 +32,7 @@ test('Featured JSON changes use revisions and leave a safe audit entry', async (
     const featured = createStudioFeatured({ catalog, adminAudit, mode: 'json', filepath: path.join(root, 'placements.json'), now: () => Date.parse(at) });
     const actor = { sub: 'admin-id', role: 'admin' };
     const data = { ...base, location: 'explore', timeZone: 'Asia/Ho_Chi_Minh', expectedRevision: 0, setId: 'cherry-post', reason: 'scheduled' };
-    await assert.rejects(featured.save({ ...actor, role: 'creator' }, null, data), { status: 403 });
+    await assert.rejects(featured.save({ ...actor, role: 'sender' }, null, data), { status: 403 });
     await assert.rejects(featured.save(actor, null, { ...data, setId: 'hidden' }), { status: 422 });
     const row = await featured.save(actor, null, data);
     const writes = await Promise.allSettled([

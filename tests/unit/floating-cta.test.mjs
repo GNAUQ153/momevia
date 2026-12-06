@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {isEditingRoute,isTaskRoute,overlapsContent,visibleCtaRatio,FLOATING_CREATE_URL,FLOATING_EXPLORE_URL,mountFloatingCta} from '../../web/js/ui/floating-cta.js';
 
 test('floating actions stay on browsing pages and hide only for editing routes',()=>{
- for(const route of ['/','/explore','/template/a','/g/owned-gift','/studio','/creator','/admin','/login','/register','/policies/privacy'])assert.equal(isEditingRoute(route),false,route);
+ for(const route of ['/','/explore','/template/a','/g/owned-gift','/studio','/admin','/login','/register','/policies/privacy'])assert.equal(isEditingRoute(route),false,route);
  for(const route of ['/design/new','/design/a','/design/a/','/create/template-id','/admin/library','/admin/library/'])assert.equal(isEditingRoute(route),true,route);
 });
 test('floating destinations are fixed and contain no gift, recipient or invite context',()=>{
@@ -27,8 +27,6 @@ test('floating dock yields to keyboard focus without moving pointer targets',()=
   dock.sync('/about');handlers.get('pointerdown')({pointerType:'mouse'});handlers.get('focusin')({target:control});assert.equal(panel.hidden,false);
   handlers.get('pointercancel')({});handlers.get('focusin')({target:control});assert.equal(panel.hidden,true);
   dock.sync('/design/new');handlers.get('keydown')({key:'Tab'});handlers.get('focusin')({target:control});assert.deepEqual(scrolls,[]);
-  dock.sync('/creator');assert.equal(panel.hidden,true,'Creator uses its own creation journey');
-  dock.sync('/creator/');assert.equal(panel.hidden,true);
   dock.sync('/explore');assert.equal(panel.hidden,false,'Browsing pages retain the shared dock');
  }finally{globalThis.document=previousDocument;globalThis.ResizeObserver=previousObserver;globalThis.requestAnimationFrame=previousFrame;}
 });
@@ -49,7 +47,7 @@ test('floating dock hides at the footer and returns on scroll without overriding
   notifyFooter([{target:footer,isIntersecting:true}]);
   assert.equal(panel.hidden,true);assert.equal(hasDock,false);assert.equal(focused,true);assert.equal(footer.tabIndex,-1);
   notifyFooter([{target:footer,isIntersecting:false}]);assert.equal(panel.hidden,false);assert.equal(hasDock,true);
-  for(const route of ['/design/new','/admin/library','/creator']){
+  for(const route of ['/design/new','/admin/library']){
    dock.sync(route);notifyFooter([{target:footer,isIntersecting:true}]);notifyFooter([{target:footer,isIntersecting:false}]);
    assert.equal(panel.hidden,true,route);assert.equal(hasDock,false,route);
   }
@@ -59,7 +57,7 @@ test('floating dock hides at the footer and returns on scroll without overriding
 });
 
 test('promotional actions stay out of account, workspace, payment and recipient flows',()=>{
- for(const route of ['/login','/register','/recover','/verify-email','/studio','/creator','/admin','/admin/payments','/g/gift','/success/gift','/payment-result/order'])assert.equal(isTaskRoute(route),true,route);
+ for(const route of ['/login','/register','/recover','/verify-email','/studio','/admin','/admin/payments','/g/gift','/success/gift','/payment-result/order'])assert.equal(isTaskRoute(route),true,route);
  for(const route of ['/','/about','/pricing','/explore','/template/a','/favorites','/policies/privacy'])assert.equal(isTaskRoute(route),false,route);
 });
 

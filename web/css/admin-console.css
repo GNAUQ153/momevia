@@ -1059,6 +1059,11 @@
   color: var(--admin-muted);
 }
 
+/* Nâng nút Lên đầu trang lên trên thanh Lưu (cách đáy 0.75rem, chừa thêm 0.75rem). Chiều cao do admin-card-plan.js đo. */
+body:has(.admin-card-plan__savebar) .site-tools {
+  bottom: calc(var(--admin-savebar-height, 74px) + 1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
 .admin-card-plan__savebar {
   position: sticky;
   inset-block-end: 0.75rem;

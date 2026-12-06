@@ -12,8 +12,8 @@ import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
 import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
-import {mountCoverLoading} from '../core/cover-loading.js';
-import {ensureFullStyles} from '../core/client-styles.js';
+import { mountCoverLoading } from '../core/cover-loading.js';
+import { ensureFullStyles } from '../core/client-styles.js';
 import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
 import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
@@ -26,6 +26,7 @@ import { state } from "../core/state.js";
 import { createToast } from "../ui/feedback.js";
 import { focusDialog, trapDialogTab } from "../ui/dialog-focus.js";
 import { createModalIsolation, skipToMain } from '../ui/accessibility.js';
+import { mountBackToTop } from '../ui/back-to-top.js';
 import { createLayout } from "../ui/layout.js";
 import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
@@ -52,6 +53,7 @@ const modal = document.getElementById("modal-root");
 const toast = createToast(document.getElementById("toast-host"));
 const header = document.getElementById("site-header");
 const footer = document.getElementById("site-footer");
+mountBackToTop(document.querySelector('.floating-tool--top'), { main });
 const modalIsolation = createModalIsolation(() => [main, header, footer,
   document.querySelector('.site-tools')]);
 let routeController = null,
@@ -74,25 +76,25 @@ async function loadAdminRefundQueue({ filter = refundQueue.filter, index = refun
   if (feedback) setText(feedback, message('refund.queue.loading'));
   return refundQueueRequests.run(
     () => api.get(`/checkout/payments/admin/refund-queue?${query}`), {
-      onSuccess({ page }) {
-        if (!host.isConnected || location.pathname !== '/admin/payments' || state.user?.role !== 'admin') return;
-        if (!page || !Array.isArray(page.requests)) throw new Error('Invalid refund queue response');
-        const cursors = index === 0 ? [null] : [...refundQueue.cursors];
-        if (index > 0) cursors[index] = cursor;
-        refundQueue = { filter, cursors, index, nextCursor: page.nextCursor ?? null };
-        host.outerHTML = refundAdminPanel(page.requests, {
-          filter, nextCursor: refundQueue.nextCursor, hasPrev: index > 0,
-        });
-      },
-      onError() {
-        if (!host.isConnected) return;
-        if (feedback) setText(feedback, message('refund.queue.loadFailed'));
-        toast(message('refund.queue.loadFailed'), 'error');
-      },
-      onFinally() {
-        if (host.isConnected) host.removeAttribute('aria-busy');
-      },
+    onSuccess({ page }) {
+      if (!host.isConnected || location.pathname !== '/admin/payments' || state.user?.role !== 'admin') return;
+      if (!page || !Array.isArray(page.requests)) throw new Error('Invalid refund queue response');
+      const cursors = index === 0 ? [null] : [...refundQueue.cursors];
+      if (index > 0) cursors[index] = cursor;
+      refundQueue = { filter, cursors, index, nextCursor: page.nextCursor ?? null };
+      host.outerHTML = refundAdminPanel(page.requests, {
+        filter, nextCursor: refundQueue.nextCursor, hasPrev: index > 0,
+      });
     },
+    onError() {
+      if (!host.isConnected) return;
+      if (feedback) setText(feedback, message('refund.queue.loadFailed'));
+      toast(message('refund.queue.loadFailed'), 'error');
+    },
+    onFinally() {
+      if (host.isConnected) host.removeAttribute('aria-busy');
+    },
+  },
   );
 }
 
@@ -118,10 +120,12 @@ async function mountFeaturedDesignSets(host, location, signal) {
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });
 }
-let successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,studioTrash,mountStudioSpace,giftViewsLoad;
-function loadGiftViews(){return giftViewsLoad??=Promise.all([import('../pages/gifts.js'),import('../features/studio/studio-space.js')]).then(([gifts,studio])=>{
- ({successPage,renderReplies,dashboard,studioDrafts,studioGifts,studioOrders,studioTrash}=gifts.createGiftViews(viewContext));({mountStudioSpace}=studio);
-}).catch(error=>{giftViewsLoad=null;throw error;});}
+let successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioOrders, studioTrash, mountStudioSpace, giftViewsLoad;
+function loadGiftViews() {
+  return giftViewsLoad ??= Promise.all([import('../pages/gifts.js'), import('../features/studio/studio-space.js')]).then(([gifts, studio]) => {
+    ({ successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioOrders, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
+  }).catch(error => { giftViewsLoad = null; throw error; });
+}
 const adminWorkItems = category => async (host, options) => {
   const { mountAdminSupport } = await import('../pages/admin-support.js');
   if (!options.isCurrent()) return;
@@ -132,64 +136,84 @@ const adminSections = [
   { href: '/admin/support', labelKey: 'admin.workspace.support', iconName: 'message-circle', mount: adminWorkItems('support') },
   { href: '/admin/privacy', labelKey: 'admin.workflow.privacy', iconName: 'lock', mount: adminWorkItems('privacy') },
   { href: '/admin/reports', labelKey: 'admin.workflow.reports', iconName: 'flag', mount: adminWorkItems('reports') },
-  { href: '/admin/accounts', labelKey: 'admin.accounts.title', iconName: 'user', mount: async (host, { api, user, isCurrent }) => {
-    const { adminAccountsPage, mountAdminAccounts } = await import('../pages/admin-accounts.js');
-    if (!isCurrent()) return;
-    host.innerHTML = adminAccountsPage();
-    return mountAdminAccounts(host.querySelector('[data-admin-accounts]'), {
-      api, isCurrent, userId: user.id, async onIdentityChanged() {
-        const { user: latest } = await api.get('/auth/me');
-        if (!isCurrent()) return;
-        setUser(latest);
-        await render();
-      },
-    });
-  } },
-  { href: '/admin/studio-catalog', labelKey: 'admin.studioCatalog.title', iconName: 'layers', mount: async (host, options) => {
-    const { mountAdminStudioCatalog } = await import('../pages/admin-studio-catalog.js');
-    return mountAdminStudioCatalog(host, options);
-  } },
-  { href: '/admin/studio-resources', labelKey: 'admin.studioResources.title', iconName: 'image', mount: async (host, options) => {
-    const { mountAdminStudioResources } = await import('../pages/admin-studio-resources.js');
-    return mountAdminStudioResources(host, options);
-  } },
-  { href: '/admin/featured', labelKey: 'admin.featured.title', iconName: 'star', mount: async (host, options) => {
-    const { mountAdminFeatured } = await import('../pages/admin-featured.js');
-    return mountAdminFeatured(host, options);
-  } },
-  { href: '/admin/card-plan', labelKey: 'admin.cardPlan.title', iconName: 'crown', mount: async (host, options) => {
-    const { mountAdminCardPlan } = await import('../pages/admin-card-plan.js');
-    return mountAdminCardPlan(host, options);
-  } },
-  { href: '/admin/plan-orders', labelKey: 'admin.planOrders.title', iconName: 'receipt', mount: async (host, options) => {
-    const { mountAdminPlanOrders } = await import('../pages/admin-plan-orders.js');
-    return mountAdminPlanOrders(host, options);
-  } },
-  { href: '/admin/gifts', labelKey: 'admin.gifts.title', iconName: 'send', mount: async (host, options) => {
-    const { mountAdminGifts } = await import('../pages/admin-gifts.js');
-    return mountAdminGifts(host, options);
-  } },
-  { href: '/admin/orders', labelKey: 'admin.orders.title', iconName: 'credit-card', mount: async (host, options) => {
-    const { mountAdminOrders } = await import('../pages/admin-orders.js');
-    return mountAdminOrders(host, options);
-  } },
-  { href: '/admin/operations', labelKey: 'admin.operations.title', iconName: 'activity', mount: async (host, options) => {
-    const { mountAdminOperations } = await import('../pages/admin-operations.js');
-    return mountAdminOperations(host, options);
-  } },
-  { href: '/admin/audit', labelKey: 'admin.audit.title', iconName: 'shield', mount: async (host, options) => {
-    const { mountAdminAudit } = await import('../pages/admin-audit.js');
-    return mountAdminAudit(host, options);
-  } },
+  {
+    href: '/admin/accounts', labelKey: 'admin.accounts.title', iconName: 'user', mount: async (host, { api, user, isCurrent }) => {
+      const { adminAccountsPage, mountAdminAccounts } = await import('../pages/admin-accounts.js');
+      if (!isCurrent()) return;
+      host.innerHTML = adminAccountsPage();
+      return mountAdminAccounts(host.querySelector('[data-admin-accounts]'), {
+        api, isCurrent, userId: user.id, async onIdentityChanged() {
+          const { user: latest } = await api.get('/auth/me');
+          if (!isCurrent()) return;
+          setUser(latest);
+          await render();
+        },
+      });
+    }
+  },
+  {
+    href: '/admin/studio-catalog', labelKey: 'admin.studioCatalog.title', iconName: 'layers', mount: async (host, options) => {
+      const { mountAdminStudioCatalog } = await import('../pages/admin-studio-catalog.js');
+      return mountAdminStudioCatalog(host, options);
+    }
+  },
+  {
+    href: '/admin/studio-resources', labelKey: 'admin.studioResources.title', iconName: 'image', mount: async (host, options) => {
+      const { mountAdminStudioResources } = await import('../pages/admin-studio-resources.js');
+      return mountAdminStudioResources(host, options);
+    }
+  },
+  {
+    href: '/admin/featured', labelKey: 'admin.featured.title', iconName: 'star', mount: async (host, options) => {
+      const { mountAdminFeatured } = await import('../pages/admin-featured.js');
+      return mountAdminFeatured(host, options);
+    }
+  },
+  {
+    href: '/admin/card-plan', labelKey: 'admin.cardPlan.title', iconName: 'crown', mount: async (host, options) => {
+      const { mountAdminCardPlan } = await import('../pages/admin-card-plan.js');
+      return mountAdminCardPlan(host, options);
+    }
+  },
+  {
+    href: '/admin/plan-orders', labelKey: 'admin.planOrders.title', iconName: 'receipt', mount: async (host, options) => {
+      const { mountAdminPlanOrders } = await import('../pages/admin-plan-orders.js');
+      return mountAdminPlanOrders(host, options);
+    }
+  },
+  {
+    href: '/admin/gifts', labelKey: 'admin.gifts.title', iconName: 'send', mount: async (host, options) => {
+      const { mountAdminGifts } = await import('../pages/admin-gifts.js');
+      return mountAdminGifts(host, options);
+    }
+  },
+  {
+    href: '/admin/orders', labelKey: 'admin.orders.title', iconName: 'credit-card', mount: async (host, options) => {
+      const { mountAdminOrders } = await import('../pages/admin-orders.js');
+      return mountAdminOrders(host, options);
+    }
+  },
+  {
+    href: '/admin/operations', labelKey: 'admin.operations.title', iconName: 'activity', mount: async (host, options) => {
+      const { mountAdminOperations } = await import('../pages/admin-operations.js');
+      return mountAdminOperations(host, options);
+    }
+  },
+  {
+    href: '/admin/audit', labelKey: 'admin.audit.title', iconName: 'shield', mount: async (host, options) => {
+      const { mountAdminAudit } = await import('../pages/admin-audit.js');
+      return mountAdminAudit(host, options);
+    }
+  },
 ];
-let adminWorkspace, mountAdminChrome, adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews,
-  adminExceptionsCsv,exportFileName,downloadCsvFile,roleViewsLoad;
-function loadRoleViews(){
-  return roleViewsLoad??=Promise.all([import('../pages/admin-payments.js'),import('../features/finance/export-csv.js'),import('../pages/admin-workspace.js')]).then(([payments,csv,workspace])=>{
+let adminWorkspace, mountAdminChrome, adminPaymentsPage, paymentReviewRows, paymentAuditRows, filterPendingReviews,
+  adminExceptionsCsv, exportFileName, downloadCsvFile, roleViewsLoad;
+function loadRoleViews() {
+  return roleViewsLoad ??= Promise.all([import('../pages/admin-payments.js'), import('../features/finance/export-csv.js'), import('../pages/admin-workspace.js')]).then(([payments, csv, workspace]) => {
     ({ adminWorkspace, mountAdminChrome } = workspace);
-    ({adminPaymentsPage,paymentReviewRows,paymentAuditRows,filterPendingReviews}=payments);
-    ({adminExceptionsCsv,exportFileName,downloadCsvFile}=csv);
-  }).catch(error=>{roleViewsLoad=null;throw error;});
+    ({ adminPaymentsPage, paymentReviewRows, paymentAuditRows, filterPendingReviews } = payments);
+    ({ adminExceptionsCsv, exportFileName, downloadCsvFile } = csv);
+  }).catch(error => { roleViewsLoad = null; throw error; });
 }
 let authPage, recoveryPage, mountRecovery, authViewsLoad;
 function loadAuthViews() {
@@ -307,19 +331,21 @@ function mountHome() {
   mountOccasionCards(main, signal);
   mountHorizon(main, { signal });
   mountPurposeShowcase(main, signal);
-  void mountHeroCard(main.querySelector('[data-hero-card]'), signal).catch(() => {});
+  void mountHeroCard(main.querySelector('[data-hero-card]'), signal).catch(() => { });
   mountSeasonSnow(main.querySelector('.landing-season'), signal);
   const seasonEnvelope = main.querySelector('[data-season-envelope]');
-  void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => {});
+  void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => { });
   void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
   loadIdentity().then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
-  }, () => {});
-  return { dispose() {
-    lifetime.abort();
-    disposeMarketingMotion();
-    disposeChoices();
-  } };
+  }, () => { });
+  return {
+    dispose() {
+      lifetime.abort();
+      disposeMarketingMotion();
+      disposeChoices();
+    }
+  };
 }
 async function render({ transition = false, resetScroll = false } = {}) {
   const isHome = location.pathname === '/';
@@ -342,7 +368,6 @@ async function render({ transition = false, resetScroll = false } = {}) {
     document.body.classList.remove('is-designing', 'is-playing-gift');
     document.body.classList.toggle('is-home', isHome);
     document.body.classList.toggle('is-about', /^\/about\/?$/.test(location.pathname));
-    document.body.classList.toggle('is-creator', /^\/creator\/?$/.test(location.pathname));
     document.body.classList.toggle('is-auth', isAuth);
     document.body.classList.toggle("is-auth-entry", /^\/(login|register)\/?$/.test(location.pathname));
     document.documentElement.classList.toggle('m-enter', isHome);
@@ -383,11 +408,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
     }
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
-    if (!route || ['explore','template','create','design'].includes(route)) trackVisit();
-    await ensureFullStyles();if(generation!==renderGeneration)return;
-    if(route==='admin'){await loadRoleViews();if(generation!==renderGeneration)return;}
-    if(['studio','success'].includes(route)){await loadGiftViews();if(generation!==renderGeneration)return;}
-    if(['login','register','recover','verify-email'].includes(route)){await loadAuthViews();if(generation!==renderGeneration)return;}
+    if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
+    await ensureFullStyles(); if (generation !== renderGeneration) return;
+    if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
+    if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
+    if (['login', 'register', 'recover', 'verify-email'].includes(route)) { await loadAuthViews(); if (generation !== renderGeneration) return; }
     if (route && route !== "g") {
       const results = await loadPageData(route);
       if (generation !== renderGeneration) return;
@@ -609,7 +634,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         requireLogin("/studio");
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
-            await finishAuthentication(state.user, null, { defaultTarget: null })) return;
+          await finishAuthentication(state.user, null, { defaultTarget: null })) return;
         main.innerHTML = dashboard();
         routeController = mountStudioSpace(main, {
           get: (endpoint, options) => api.get(endpoint, options),
@@ -651,8 +676,10 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (generation !== renderGeneration) return;
         commitPage();
         document.body.classList.add('is-designing');
-        routeController = mountDesigner(main, { catalogSetId: segments[3], newCatalogSet: segments[4] === 'new',
-          user: state.user, api, navigate, toast, mountEditorHeader });
+        routeController = mountDesigner(main, {
+          catalogSetId: segments[3], newCatalogSet: segments[4] === 'new',
+          user: state.user, api, navigate, toast, mountEditorHeader
+        });
         await routeController.ready;
       } else if (segments.length > 2 || (id && !enabled && !['support', 'payments', 'journey'].includes(id))) {
         renderAdmin(errorPage(message('system.error.notFound')));
@@ -702,7 +729,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       showPage(aboutPage());
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
-      void mountDesignSets(main, lifetime.signal).catch(() => {});
+      void mountDesignSets(main, lifetime.signal).catch(() => { });
     }
     else if (route === "recover" || route === "verify-email") {
       const verify = route === "verify-email";
@@ -717,9 +744,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
       }
       if (generation !== renderGeneration) return;
       showPage(recoveryPage({ verify, pending, googleUnlinked: new URLSearchParams(location.search).get("google") === "unlinked" }));
-      routeController = mountRecovery(main, { verify, pending, account: state.user?.id, onComplete: async user => {
-        await finishAuthentication(user, message(verify ? "auth.verify.flash" : "auth.recovery.flash"));
-      } });
+      routeController = mountRecovery(main, {
+        verify, pending, account: state.user?.id, onComplete: async user => {
+          await finishAuthentication(user, message(verify ? "auth.verify.flash" : "auth.recovery.flash"));
+        }
+      });
       if (verify) focusAfterRender = main.querySelector(pending?.codeActive ? '[name="code"]' : 'h1');
     }
     else if (route === "login" || route === "register") {
@@ -730,9 +759,9 @@ async function render({ transition = false, resetScroll = false } = {}) {
       else mountAuthEntry(main);
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
-      void mountAuthShowcase(main, lifetime.signal).catch(() => {});
+      void mountAuthShowcase(main, lifetime.signal).catch(() => { });
     } else if (route === "policies" && legalPages[id])
-      showPage(legalPage(id));
+      showPage(legalPage(id, { admin: state.user?.role === 'admin' }));
     else showPage(errorPage(message("system.error.notFound")));
     const anchor = location.hash.slice(1);
     if (anchor)

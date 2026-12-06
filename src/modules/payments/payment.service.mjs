@@ -211,16 +211,6 @@ export class PaymentService {
     if (this.env.CHECKOUT_STORAGE !== 'mysql')
       throw localizedError(503, 'errors.payment.storage');
   }
-  requireCreator(user) {
-    if (!user?.sub || !['creator', 'admin'].includes(user.role))
-      throw localizedError(403, 'errors.forbidden');
-  }
-  async creatorStatement(user, limit) {
-    // Không nhận creatorId từ query hoặc body: chỉ đọc ledger của phiên đang đăng nhập.
-    this.requireCreator(user);
-    this.requireFinanceStorage();
-    return this.repository.creatorStatement(user.sub, this.reviewLimit(limit));
-  }
   async adminFinance(user) {
     this.requireAdmin(user);
     this.requireFinanceStorage();

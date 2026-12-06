@@ -13,7 +13,7 @@ import { CARD_TEMPLATE_IDS, STICKERS, STICKER_THEMES, stickerById } from '../../
 const admin = { sub: 'qa-admin', role: 'admin' };
 const anotherAdmin = { sub: 'qa-second-admin', role: 'admin' };
 const sender = { sub: 'qa-sender', role: 'sender' };
-const creator = { sub: 'qa-creator', role: 'creator' };
+const creator = { sub: 'qa-creator', role: 'sender' };
 const requested = 'operational_correction';
 
 async function fixture(t) {

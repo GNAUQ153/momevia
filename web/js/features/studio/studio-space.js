@@ -206,6 +206,31 @@ export function mountStudioSpace(root, { get, views }) {
     for (const box of boxes) box.closest('.studio-row')?.classList.toggle('is-selected', box.checked);
   }, { signal });
   search.addEventListener('input', () => changeQuery(), { signal });
+
+  // Menu "Thao tác khác" (bảng nổi): mỗi lần chỉ mở một menu; đóng khi bấm ra ngoài, khi chọn một mục
+  // hoặc nhấn Esc (focus về nút ba chấm); lật lên trên khi bảng bị cắt ở đáy màn hình.
+  const openMenus = () => [...results.querySelectorAll('.studio-row__more[open]')];
+  results.addEventListener('toggle', event => {
+    const menu = event.target;
+    if (!menu.matches?.('.studio-row__more') || !menu.open) return;
+    for (const other of openMenus()) if (other !== menu) other.open = false;
+    menu.classList.remove('is-up');
+    const panel = menu.querySelector('.studio-row__options').getBoundingClientRect();
+    const room = menu.getBoundingClientRect().top - (globalThis.document.getElementById('site-header')?.getBoundingClientRect().bottom ?? 0);
+    if (panel.bottom > globalThis.innerHeight - 8 && room > panel.height + 8) menu.classList.add('is-up');
+  }, { capture: true, signal });
+  globalThis.document.addEventListener('click', event => {
+    for (const menu of openMenus()) {
+      if (!menu.contains(event.target) || event.target.closest('.studio-row__options :is(a, button)')) menu.open = false;
+    }
+  }, { signal });
+  globalThis.document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    for (const menu of openMenus()) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  }, { signal });
   sidebar.addEventListener('click', event => {
     const button = event.target.closest('[data-studio-filter]');
     if (!button) return;

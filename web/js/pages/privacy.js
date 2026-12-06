@@ -30,7 +30,7 @@ export function privacyPage(user) {
       </section>` : ''}
       <section class="privacy-panel" aria-labelledby="privacy-support-title"><h2 id="privacy-support-title">${text('privacyCenter.requests')}</h2><p>${text('privacyCenter.requestsDescription')}</p>
         <button class="btn btn--outline" type="button" data-action="support" data-privacy-withdrawal="true">${text('privacyCenter.withdrawalTopic')}</button>
-        <button class="btn btn--outline" type="button" data-action="support">${text('common.actions.support')}</button>
+        ${user?.role === 'admin' ? '' : `<button class="btn btn--outline" type="button" data-action="support">${text('common.actions.support')}</button>`}
         <h3>${text('privacyCenter.requestHistory')}</h3>
         <p>${text('privacyCenter.historyNote')}</p>
         <div data-privacy-requests aria-live="polite"><p role="status">${text('privacyCenter.loading')}</p></div>

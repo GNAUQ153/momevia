@@ -15,8 +15,7 @@ body.is-auth-entry {
 
 /* Dùng chung header và bộ chọn VI/EN của website. */
 body.is-auth-entry #announcement,
-body.is-auth-entry #site-footer,
-body.is-auth-entry .floating-tool--top {
+body.is-auth-entry #site-footer {
   display: none;
 }
 

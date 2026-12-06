@@ -31,7 +31,6 @@ function refundView(row) {
 export class MySqlPaymentRepository {
   constructor(client = new MySqlClient(), { scopedCheckout = false, quotaEnabled = false } = {}) { this.client = client; this.scopedCheckout = scopedCheckout === true; this.quotaEnabled = quotaEnabled === true; this.finance = new FinanceReport(client); this.audit = new ReconciliationAudit(client); this.refunds = new RefundReviewRepository(client); }
 
-  async creatorStatement(creatorId, limit) { return this.finance.creatorStatement(creatorId, limit); }
   async adminFinance() { return this.finance.adminOverview(); }
   async adminFinanceExceptions(limit) { return this.audit.exceptions(limit); }
   reviewStorageConfigured() { return !(this.client instanceof MySqlClient) || Boolean(this.client.env.MYSQL_PASSWORD); }

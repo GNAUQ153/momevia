@@ -19,7 +19,7 @@ function setup(t) {
   const users = new JsonRepository(join(dir, 'users.json'));
   const repo = new JsonRepository(join(dir, 'sessions.json'));
   const alice = users.insert({ id: 'alice', role: 'sender', credentialVersion: 0 });
-  const bob = users.insert({ id: 'bob', role: 'creator', credentialVersion: 0 });
+  const bob = users.insert({ id: 'bob', role: 'sender', credentialVersion: 0 });
   const store = new SessionStore(repo, users, secret);
   return { users, repo, alice, bob, store };
 }

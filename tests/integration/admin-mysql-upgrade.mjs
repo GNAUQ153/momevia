@@ -47,9 +47,9 @@ async function apiJson(response, code) {
   return response.json();
 }
 
-async function login(actor, role) {
+async function login(actor, role, expected = role) {
   const { user } = await apiJson(await actor.post('/api/auth/login', { data: { email: email(role), password } }), 200);
-  assert.equal(user.role, role);
+  assert.equal(user.role, expected);
   return user;
 }
 
@@ -91,7 +91,8 @@ try {
       const { user } = await apiJson(await sender.post('/api/auth/register', { data: {
         email: email(role), password, confirmPassword: password, name: `QA ${role}`, consent: registrationConsent(true, true),
       } }), 201);
-      if (role === 'creator') await apiJson(await admin.post(`/api/auth/admin/users/${user.id}/role`, { data: { role } }), 200);
+      // Giả lập tài khoản Creator có sẵn trước migration 032 (API không còn gán được role này).
+      if (role === 'creator') await db.execute("UPDATE users SET role='creator' WHERE id=?", [user.id]);
     }
     const senderUser = await login(sender, 'sender');
     const creatorUser = await login(creator, 'creator');
@@ -107,8 +108,9 @@ try {
     console.log('PASS MySQL 8.4 baseline at migration 023 with durable gift, RSVP, draft, account and order fixtures');
   } else {
     const saved = JSON.parse(await readFile(manifest, 'utf8'));
-    for (const [actor, role] of [[sender, 'sender'], [creator, 'creator'], [admin, 'admin']])
-      assert.equal((await login(actor, role)).id, saved[role]);
+    // Migration 032 chuyển tài khoản Creator cũ về sender, giữ nguyên id và dữ liệu.
+    for (const [actor, role, expected] of [[sender, 'sender', 'sender'], [creator, 'creator', 'sender'], [admin, 'admin', 'admin']])
+      assert.equal((await login(actor, role, expected)).id, saved[role]);
     const gift = (await apiJson(await guest.get(`/api/gifts/gifts/${saved.greeting}`), 200)).gift;
     assert.equal(stamp(gift.documentSnapshot), saved.greetingSnapshot);
     const draft = (await apiJson(await sender.get(`/api/designs/designs/${saved.draft}`), 200)).design;

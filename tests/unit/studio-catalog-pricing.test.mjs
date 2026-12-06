@@ -9,7 +9,7 @@ import { createStudioCatalog, registerStudioCatalogRoutes } from '../../src/modu
 import { Router } from '../../src/shared/http.mjs';
 
 const admin = { sub: 'qa-catalog-admin', role: 'admin' };
-const creator = { sub: 'qa-catalog-creator', role: 'creator' };
+const creator = { sub: 'qa-catalog-creator', role: 'sender' };
 const reason = 'operational_correction';
 const command = expectedRevision => ({ expectedRevision, reason });
 const eligible = [

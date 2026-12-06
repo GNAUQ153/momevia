@@ -18,6 +18,8 @@
   max-height: calc(100dvh - var(--header-row, 72px) - 2rem);
   overflow: auto;
   scrollbar-width: thin;
+  /* Chừa sẵn chỗ thanh cuộn để bề ngang các mục không đổi khi danh sách dài ra. */
+  scrollbar-gutter: stable;
 }
 
 .admin-nav-head {
@@ -90,13 +92,51 @@
 .admin-workspace__link {
   position: relative;
   min-height: 40px;
-  padding-block: 0.45rem;
+  padding: 0.45rem 0.625rem 0.45rem 0.75rem;
+  color: #3b3048;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  overflow-wrap: normal;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.admin-workspace__link:hover,
+.admin-workspace__link > svg {
+  color: #7d6d92;
+  transition: color 0.15s ease;
+}
+
+/* Nhãn giữ sẵn bề rộng của chữ in đậm (bản sao ẩn qua ::after): chọn mục không làm chữ rớt dòng.
+   Tên quá dài vẫn xuống dòng cân đối thay vì bị cắt. */
+.admin-workspace__label {
+  display: inline-grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.admin-workspace__label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: 700;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.admin-workspace__link:hover {
+  background: #faf6fd;
+  color: var(--admin-accent-deep);
+}
+
 .admin-workspace__link[aria-current='page'] {
   background: var(--admin-soft);
   color: var(--admin-accent-deep);
+  font-weight: 700;
+}
+
+.admin-workspace__link:is(:hover, [aria-current='page']) > svg {
+  color: var(--admin-accent);
 }
 
 .admin-workspace__link[aria-current='page']::before {

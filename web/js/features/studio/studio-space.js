@@ -1,6 +1,7 @@
 import { icon } from '../../ui/icons.js';
 import { buttonMarkup, inputMarkup } from '../../ui/controls.js';
 import { attr, message, onLocaleChange, setText, t, text } from '../../core/i18n.js';
+import { mountDraftThumbnails } from './draft-thumbnails.js';
 
 export const studioSpaceFilters = Object.freeze([
   { id: 'all', key: 'studio.space.filter.all', symbol: 'layers' },
@@ -10,14 +11,14 @@ export const studioSpaceFilters = Object.freeze([
   { id: 'trash', endpoint: 'trash', key: 'studio.trash.title', symbol: 'trash' },
 ]);
 
-// Danh sách mục của Không gian (không phải bộ lọc): mỗi mục có tên, mô tả ngắn và số lượng.
+// Danh sách mục của Không gian (không phải bộ lọc): mỗi mục có biểu tượng, tên và số lượng.
 function filtersMarkup() {
   return `<aside class="studio-space__sidebar">
     <h2 class="studio-space__sidebar-title">${text('studio.space.nav.title')}</h2>
     <div class="studio-space__filters" role="group" ${attr('aria-label', 'studio.space.filter.label')}>
       ${studioSpaceFilters.map(({ id, key, symbol }) => `<button type="button" class="studio-space__filter" data-studio-filter="${id}" aria-pressed="${id === 'all'}">
         <span class="studio-space__filter-icon" aria-hidden="true">${icon(symbol, 20)}</span>
-        <span class="studio-space__filter-text"><span class="studio-space__filter-label">${text(key)}</span><span class="studio-space__filter-hint">${text(`studio.space.nav.${id}`)}</span></span>
+        <span class="studio-space__filter-text"><span class="studio-space__filter-label">${text(key)}</span></span>
         <span class="studio-space__count" data-studio-count hidden></span>
       </button>`).join('')}
     </div>
@@ -79,6 +80,7 @@ export function mountStudioSpace(root, { get, views }) {
   let query = '';
   let latestDraft;
   let searchTimer;
+  const showThumbnails = mountDraftThumbnails({ get, signal });
 
   function updateRecentDraft() {
     resume.hidden = !latestDraft;
@@ -137,7 +139,10 @@ export function mountStudioSpace(root, { get, views }) {
       const list = views[section.id](payload, { searching: Boolean(query) });
       section.data.innerHTML = list + paginationMarkup(section, payload.pagination);
       section.payload = payload;
-      if (section === drafts) latestDraft = payload.latestDraft;
+      if (section === drafts) {
+        latestDraft = payload.latestDraft;
+        showThumbnails(section.data);
+      }
       section.page = payload.pagination.page;
       section.status = 'ready';
     } catch {

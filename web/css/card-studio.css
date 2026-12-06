@@ -3614,10 +3614,70 @@ body.is-designing:has(.cs-workspace) {
   line-height: 1;
 }
 
-/* Chọn font trong bảng thuộc tính của chữ: ô tìm tên font ở trên, lưới chữ mẫu cuộn riêng để bảng không quá dài. */
-.cs-font-picker {
-  display: grid;
+/* Chọn font: nút thả xuống hiện tên font bằng chính font đó; danh sách có ô tìm mở ngay bên dưới (không che bảng). */
+.cs-font-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px 6px 14px;
+  border: 1px solid #e3dad3;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--cs-ink);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.cs-font-select__trigger:hover {
+  border-color: #cbb5e6;
+}
+
+.cs-font-select__trigger[aria-expanded="true"] {
+  border-color: #7142a0;
+  box-shadow: 0 0 0 3px rgb(113 66 160 / 14%);
+}
+
+.cs-font-select__trigger > svg {
+  flex: none;
+  color: #6f5a8c;
+  transition: rotate .15s ease;
+}
+
+.cs-font-select__trigger[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+
+.cs-font-select__trigger:focus-visible {
+  outline: 3px solid var(--cs-focus);
+  outline-offset: 1px;
+}
+
+.cs-font-sample.cs-font-select__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-font-select__pop {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid #e6deed;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 18px 38px -20px rgb(42 31 74 / 40%);
+}
+
+.cs-font-select__pop[hidden] {
+  display: none;
 }
 
 .cs-font-search {
@@ -3625,15 +3685,90 @@ body.is-designing:has(.cs-workspace) {
   box-sizing: border-box;
 }
 
-.cs-font-picker .cs-choices {
-  max-height: 340px;
+.cs-font-select__list {
+  position: relative;
+  max-height: 320px;
+  margin: 0;
+  padding: 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 2px;
+  list-style: none;
+  scrollbar-width: thin;
+  /* Không chuyển động max-height (kể cả khi giảm chuyển động đặt thời lượng .01ms cho mọi phần tử):
+     chiều cao phải đúng ngay để canh font đang dùng vào giữa danh sách. */
+  transition-property: none;
 }
 
-.cs-font-picker .cs-choice[hidden] {
+.cs-font-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--cs-ink);
+  cursor: pointer;
+}
+
+.cs-font-option[hidden] {
   display: none;
+}
+
+.cs-font-option.is-active {
+  background: #f4eefb;
+}
+
+.cs-font-option[aria-selected="true"] {
+  background: #ece2fb;
+  color: #45258a;
+}
+
+.cs-font-sample.cs-font-option__text {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.cs-font-option__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chữ mẫu có dấu tiếng Việt: hiện ở dòng đang trỏ hoặc đang chọn để kiểm tra font đủ dấu. */
+.cs-font-option__sample {
+  flex: none;
+  color: var(--cs-muted);
+  font-size: 15px;
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+
+.cs-font-option:is(.is-active, [aria-selected="true"]) .cs-font-option__sample {
+  opacity: .8;
+}
+
+.cs-font-option__check {
+  display: grid;
+  flex: none;
+  color: #5631a4;
+  visibility: hidden;
+}
+
+.cs-font-option[aria-selected="true"] .cs-font-option__check {
+  visibility: visible;
+}
+
+@media (max-width: 760px) {
+  .cs-font-select__list {
+    max-height: 260px;
+  }
 }
 
 /* Chữ mẫu đúng độ đậm mặc định trên thiệp, hiện dần khi font của dòng đó tải xong. */

@@ -36,8 +36,9 @@ export function adminWorkspace(path, content, { enabled = [] } = {}) {
   const link = ({ href, labelKey, iconName }) => {
     const id = href.split('/')[2];
     const badge = badges[id] ? `<span class="admin-nav-badge" data-admin-badge="${badges[id]}" hidden></span>` : '';
+    // data-label: bản sao in đậm ẩn giữ sẵn bề rộng, để mục đang chọn (in đậm) không đẩy chữ xuống dòng.
     return `<li><a class="admin-workspace__link" href="${href}" data-link${href === current ? ' aria-current="page"' : ''}>
-    ${icon(iconName, 18)} <span>${text(labelKey)}</span>${badge}</a></li>`;
+    ${icon(iconName, 18)} <span class="admin-workspace__label" ${attr('data-label', labelKey)}>${text(labelKey)}</span>${badge}</a></li>`;
   };
   const sections = groups.map(([label, ids]) => {
     const links = ids.map(id => routes.get('/admin/' + id)).filter(Boolean);
@@ -60,9 +61,26 @@ export function adminWorkspace(path, content, { enabled = [] } = {}) {
   </div>`;
 }
 
+// Vị trí cuộn của thanh điều hướng giữa các trang quản trị (khung được dựng lại mỗi lần đổi trang).
+let navScroll = 0;
+
+// Giữ vị trí cuộn cũ; nếu mục đang chọn bị khuất thì cuộn để nó nằm giữa thanh điều hướng.
+function restoreNavScroll(nav) {
+  nav.scrollTop = navScroll;
+  const current = nav.querySelector('.admin-workspace__link[aria-current="page"]');
+  if (!current || nav.scrollHeight <= nav.clientHeight) return;
+  const box = nav.getBoundingClientRect();
+  const item = current.getBoundingClientRect();
+  if (item.top < box.top + 8 || item.bottom > box.bottom - 8)
+    nav.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+  navScroll = nav.scrollTop;
+}
+
 /** Gắn hành vi cho khung quản trị: thu gọn trên điện thoại, huy hiệu việc chờ và bảng lệnh Ctrl+K. */
 export function mountAdminChrome(root, { api, navigate, enabled = [], signal }) {
   const nav = root.querySelector('.admin-workspace__nav');
+  restoreNavScroll(nav);
+  nav.addEventListener('scroll', () => { navScroll = nav.scrollTop; }, { passive: true, signal });
   const toggle = nav.querySelector('.admin-nav-toggle');
   toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')), { signal });
   nav.addEventListener('keydown', event => {

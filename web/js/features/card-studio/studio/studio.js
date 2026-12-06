@@ -15,6 +15,7 @@ import { remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './section-picker.js';
 import { GIFT_BOX_MODE, GIFT_BOX_PRIZES } from './random-gift-panel.js';
+import { textShortcut } from './text-toolbar.js';
 
 // Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
 // Nhóm 'card' là Nội dung (soạn chữ và phần tử trên thiệp); 'paper' là Thiệp chính (giấy, hoa văn, viền).
@@ -119,6 +120,8 @@ export class CardStudio {
       if (!command && !editingCard) return;
       if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
       if (editingCard) {
+        // Ctrl/⌘+B/I/U… định dạng đoạn chữ đang chọn, kể cả khi đang gõ trong ô của bảng thuộc tính.
+        if (command && (!field || elementField) && this.#formatText(event)) return;
         if (elementField && event.key === 'Escape') {
           if (field.matches(':is(select:open)')) return;
           event.preventDefault();
@@ -144,6 +147,17 @@ export class CardStudio {
       event.preventDefault();
       control.click();
     }, { signal: this.#signal });
+  }
+
+  // Phím tắt định dạng chữ (xem text-toolbar.js). Trả về true nếu đã xử lý.
+  #formatText(event) {
+    const model = this.#selection && this.#pageDesign(this.#document().cardStudio).card.elements.find(item => item.id === this.#selection);
+    if (model?.type !== 'text') return false;
+    const format = textShortcut(event, model.props);
+    if (!format) return false;
+    event.preventDefault();
+    this.#api.updateElement(model.id, item => Object.assign(item.props, format.patch), format.key, format.key === 'size');
+    return true;
   }
 
   #watchLocale() {

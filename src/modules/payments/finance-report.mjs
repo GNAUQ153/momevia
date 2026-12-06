@@ -24,35 +24,6 @@ function summarize(rows) {
 export class FinanceReport {
   constructor(client) { this.client = client; }
 
-  async creatorStatement(creatorId, limit) {
-    // Chỉ đọc ghi nhận sale sinh ra trong cùng giao dịch webhook đã xác thực.
-    const [totals] = await this.client.execute(`SELECT o.is_test, COUNT(*) AS order_count,
-      COALESCE(SUM(o.gross_vnd),0) AS gross_vnd,
-      COALESCE(SUM(o.platform_fee_vnd),0) AS platform_fee_vnd,
-      COALESCE(SUM(l.amount_vnd),0) AS creator_vnd
-      FROM creator_ledger l JOIN orders o ON o.id=l.order_id
-      JOIN payment_receipts r ON r.order_id=o.id
-      WHERE l.creator_id=? AND l.category='sale' AND o.status='paid'
-      GROUP BY o.is_test`, [creatorId]);
-    const [rows] = await this.client.execute(`SELECT l.order_id,o.template_id,o.gross_vnd,
-      o.platform_fee_vnd,l.amount_vnd,o.is_test,l.created_at
-      FROM creator_ledger l JOIN orders o ON o.id=l.order_id
-      JOIN payment_receipts r ON r.order_id=o.id
-      WHERE l.creator_id=? AND l.category='sale' AND o.status='paid'
-      ORDER BY l.created_at DESC,l.id DESC LIMIT ?`, [creatorId, limit]);
-    return {
-      currency: 'VND', scope: 'verified_paid_sales', canPayout: false,
-      summary: summarize(totals), limit,
-      recent: rows.map(row => ({
-        orderId: row.order_id, templateId: row.template_id,
-        grossVnd: toSafeVnd(row.gross_vnd),
-        platformFeeVnd: toSafeVnd(row.platform_fee_vnd),
-        creatorVnd: toSafeVnd(row.amount_vnd),
-        sandbox: Boolean(row.is_test), bookedAt: row.created_at,
-      })),
-    };
-  }
-
   async adminOverview() {
     const [totals] = await this.client.execute(`SELECT o.is_test, COUNT(*) AS order_count,
       COALESCE(SUM(o.gross_vnd),0) AS gross_vnd,

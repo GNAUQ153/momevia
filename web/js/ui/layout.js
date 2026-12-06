@@ -108,7 +108,8 @@ function bindExploreMenus(root) {
 export function createLayout({ state, header, footer }) {
   let headerKey;
   let disconnectExploreMenus;
-  let footerRendered = false;
+  // Footer vẽ lại khi vai trò đổi: Admin là người xử lý hỗ trợ nên không thấy nút Liên hệ hỗ trợ.
+  let footerKey;
 
   function activeLink(path, label) {
     const active = location.pathname === path;
@@ -153,10 +154,10 @@ export function createLayout({ state, header, footer }) {
       ${
         signedIn
           ? `<div class="account-menu" id="account-menu" hidden>
-        <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text(state.user.role === "creator" ? "common.roles.creator" : state.user.role === "admin" ? "common.roles.admin" : "common.roles.sender")}</span></div>
+        <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text(state.user.role === "admin" ? "common.roles.admin" : "common.roles.sender")}</span></div>
         <a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>
         <a href="/account-sessions" data-link>${icon("shield", 16)} ${text("shell.pages.accountSessions")}</a>
-        ${state.user.role === "admin" ? `<a href="/admin" data-link>${icon("shield", 16)} ${text("shell.nav.moderation")}</a><a href="/admin/payments" data-link>${icon("shield", 16)} ${text("shell.pages.adminPayments")}</a>` : ""}
+        ${state.user.role === "admin" ? `<a href="/admin" data-link>${icon("shield", 16)} ${text("shell.nav.moderation")}</a>` : ""}
         <a href="/privacy-center" data-link>${icon("shield", 16)} ${text("privacyCenter.title")}</a>
         <button type="button" data-action="logout">${icon("log-out", 16)} ${text("shell.nav.signOut")}</button>
       </div>`
@@ -166,26 +167,30 @@ export function createLayout({ state, header, footer }) {
         ${mobileLinks.join("")}
         ${signedIn ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>` : `<a href="/login" data-link>${text("shell.pages.login")}</a>`}
         ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
-        ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a><a href="/admin/payments" data-link>${text("shell.pages.adminPayments")}</a>` : ''}
+        ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a>` : ''}
       </nav>
     `;
       headerKey = nextHeaderKey;
       disconnectExploreMenus = bindExploreMenus(header);
     }
-    if (footerRendered) return;
+    const isAdmin = state.user?.role === 'admin';
+    // Nút tai nghe nổi ở góc màn hình cũng mở Liên hệ hỗ trợ: ẩn với Admin.
+    globalThis.document?.querySelector('.floating-tool--support')?.toggleAttribute('hidden', isAdmin);
+    const nextFooterKey = isAdmin ? 'admin' : 'user';
+    if (footerKey === nextFooterKey) return;
     footer.innerHTML = `
       <div class="container wrap">
       <div class="footer-grid">
         <div class="footer-about"><div class="footer-logo">momevia<span>.</span></div>
         <p>${text("shell.footer.pitch")}</p></div>
         <div class="footer-column"><h3>${text("shell.footer.discover")}</h3><a href="/explore" data-link>${text("shell.footer.library")}</a><a href="/design/new" data-link>${text("studio.space.hero.create")}</a></div>
-        <div class="footer-column"><h3>${text("shell.footer.information")}</h3><a href="/about" data-link>${text("shell.nav.about")}</a><button class="footer-contact" data-action="support">${text("common.actions.support")}</button></div>
+        <div class="footer-column"><h3>${text("shell.footer.information")}</h3><a href="/about" data-link>${text("shell.nav.about")}</a>${isAdmin ? "" : `<button class="footer-contact" data-action="support">${text("common.actions.support")}</button>`}</div>
         <div class="footer-column"><h3>${text("shell.footer.policies")}</h3><a href="/policies/general" data-link>${text("shell.footer.general")}</a><a href="/policies/payment" data-link>${text("shell.footer.payments")}</a><a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a><a href="/policies/content" data-link>${text("shell.footer.content")}</a></div>
       </div>
       <div class="footer-bottom"><span>${text("shell.footer.copyright")}</span></div>
       </div>
     `;
-    footerRendered = true;
+    footerKey = nextFooterKey;
   }
 
   function mountEditorHeader(brandSlot, signal) {

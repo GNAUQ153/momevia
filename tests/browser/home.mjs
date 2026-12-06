@@ -31,7 +31,8 @@ export async function runHomeBrowser(base) {
           const guide = page.locator('.landing-guide__journey');
           assert.equal(await guide.locator('li').count(), 3);
           assert.equal(await guide.getAttribute('data-guide-state'), 'choose');
-          assert.equal(await page.locator('.site-tools button').count(), 1);
+          // Đầu trang chỉ có nút hỗ trợ; nút Lên đầu trang ẩn cho đến khi cuộn xuống.
+          assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
           assert.equal(await page.locator('[data-floating-cta]').count(), 0);
           // Hero dùng đúng bộ render phong thư của Studio.
           await hero.locator('[data-hero-card] .cs-env').waitFor({ state: 'attached' }).catch(error => {

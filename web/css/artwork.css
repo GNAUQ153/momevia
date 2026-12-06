@@ -337,47 +337,6 @@
 .feature-list svg {
   color: #819e8e;
 }
-.creator-band {
-  overflow: hidden;
-  background: #4c3b68;
-  color: white;
-}
-.creator-band__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 60px;
-}
-.creator-band .eyebrow,
-.creator-hero .eyebrow {
-  color: #d2bbdd;
-}
-.creator-band h2 {
-  margin-top: 13px;
-}
-.creator-band h2 em {
-  color: #f0b9c3;
-}
-.creator-band p {
-  max-width: 490px;
-  margin: 19px 0 28px;
-  color: #e5ddeb;
-  font-size: 14px;
-  line-height: 1.9;
-}
-.creator-band__art {
-  display: grid;
-  place-items: center;
-  width: 260px;
-  height: 260px;
-  flex: none;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  color: #f2c2cb;
-  box-shadow:
-    0 0 0 48px rgba(255, 255, 255, 0.025),
-    0 0 0 96px rgba(255, 255, 255, 0.025);
-}
 @keyframes gentle-float {
   0%,
   100% {

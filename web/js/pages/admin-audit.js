@@ -53,6 +53,7 @@ function snapshotValue(field, value, targetType) {
   if (field === 'assigneeId' && value == null) return text('admin.workflow.unassigned');
   if (value == null) return text('common.values.noData');
   if (field === 'locked') return text(value ? 'admin.audit.value.yes' : 'admin.audit.value.no');
+  // 'creator' chỉ còn trong nhật ký cũ, trước khi gỡ role Creator.
   if (field === 'role' && ['sender', 'creator', 'admin'].includes(value)) return text('common.roles.' + value);
   if (field === 'moderationStatus' && ['active', 'blocked'].includes(value))
     return text(value === 'blocked' ? 'admin.workflow.moderation.blocked' : 'admin.workflow.moderation.active');

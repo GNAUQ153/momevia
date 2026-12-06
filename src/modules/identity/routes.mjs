@@ -178,17 +178,6 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     await service.issueSession(res, admin);
     sendJson(res, 200, { user: publicUser(admin) });
   });
-  // Compatibility route: không còn tự nâng quyền; Admin phải chỉ định userId.
-  router.on('POST', '/creator', async ({req, res}) => {
-    const session = await sessions.find(sessionToken(req));
-    if (!session) throw localizedError(401, 'errors.unauthorized');
-    await roles.requireAdmin(session.sub);
-    const body = await parseJson(req, 4096);
-    const updated = await roles.change(session.sub, body.userId, 'creator', { actor: session });
-    // Không cấp cookie của tài khoản đích cho Admin đang thực hiện thao tác.
-    sendJson(res, 200, { user: publicUser(updated) });
-  });
-
   router.on('GET', '/admin/role-history', async ({req, res}) => {
     const session = await sessions.find(sessionToken(req));
     if (!session) throw localizedError(401, 'errors.unauthorized');

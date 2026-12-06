@@ -1,6 +1,6 @@
 # Momevia - Interactive Digital Gift Platform
 
-**Momevia** là nền tảng web tạo và gửi quà tặng số tương tác. Người gửi (Sender) có thể chọn mẫu, tùy biến nội dung, phát hành và chia sẻ bằng liên kết/QR; người nhận xem và hồi đáp mà không cần tài khoản. Nhà sáng tạo (Creator) có thể thiết kế mẫu, gửi kiểm duyệt và quản lý phiên bản; Admin quản trị người dùng, nội dung và hỗ trợ.
+**Momevia** là nền tảng web tạo và gửi quà tặng số tương tác. Người gửi (Sender) có thể chọn mẫu, tùy biến nội dung, phát hành và chia sẻ bằng liên kết/QR; người nhận xem và hồi đáp mà không cần tài khoản. Admin quản trị người dùng, nội dung và hỗ trợ.
 
 > **Trạng thái:** MVP/Beta. Thanh toán live chưa được xác nhận sẵn sàng vận hành; không dùng giao dịch thật trước khi hoàn thành kiểm thử với merchant và đối soát.
 
@@ -23,11 +23,10 @@
 | Vai trò | Chức năng chính |
 | --- | --- |
 | **Sender** | Đăng nhập/đăng ký, khám phá mẫu, quản lý yêu thích, thiết kế/cá nhân hóa, lưu nháp, xuất bản và chia sẻ quà, xem phản hồi, thu hồi link/quà |
-| **Creator** | Thiết kế mẫu bằng Canvas, quản lý bản nháp và phiên bản, gửi Admin duyệt, sửa theo phản hồi và rút mẫu khỏi thư viện |
 | **Admin** | Quản lý vai trò, duyệt mẫu, tiếp nhận báo cáo vi phạm và ticket hỗ trợ |
 | **Recipient (khách)** | Xem quà qua link/QR và hồi đáp theo chính sách quyền của món quà |
 
-**Còn đang hoàn thiện:** vòng đời hủy/retry thanh toán an toàn, hoàn tiền/đối soát vận hành, định giá và chi trả Creator, tự động thu phí gói. Trang Pricing không đồng nghĩa đã có subscription thực tế.
+**Còn đang hoàn thiện:** vòng đời hủy/retry thanh toán an toàn, hoàn tiền/đối soát vận hành, tự động thu phí gói. Trang Pricing không đồng nghĩa đã có subscription thực tế.
 
 **Nhạc nền Canvas:** Thư viện 10 giai điệu nội bộ (6 bài theo sinh nhật, đám cưới, Giáng sinh, Tết dương lịch, Tết Nguyên đán, Valentine); Sender lọc theo dịp/cảm xúc, nghe thử và chỉnh âm lượng. Recipient chủ động bấm phát. Hướng dẫn tại [Music Occasion V4](docs/MUSIC_OCCASIONS_V4.md).
 
@@ -100,12 +99,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `295aa61` - feat(studio): làm lại thẻ Thiệp đã gửi (menu ba chấm dạng bảng nổi, dòng thông tin có icon, nhãn hồi đáp mới, gia hạn ngay trong cảnh báo), bỏ Tải ảnh bìa và Tặng người khác khỏi menu; gỡ role Creator (migration 032); dựng lại nút Lên đầu trang; ẩn Liên hệ hỗ trợ và mục Giám sát thanh toán trùng lặp cho Admin (2026-12-06)
 - `b0128e9` - Merge pull request #67 from GNAUQ153/feat/elements-effects-animation (2026-12-06)
 - `56d0c17` - feat(card-plan): Gói thiệp 19.000đ/20 người, +9.000đ mỗi 10 người qua payOS; Admin khóa sticker/hiệu ứng/nhạc nền, nhập danh sách người nhận; bảng điều khiển quản trị, Ctrl+K, huy hiệu việc chờ, trang Đơn gói và Thiệp đã gửi (2026-12-05)
 - `be07f4b` - feat(auth): aside sáng hồng – oải hương với phong thư thật xếp quạt, nhãn tính năng và lợi ích; đồng bộ tông tím hồng cho các trang tài khoản và bỏ vầng màu loang (2026-12-05)
 - `8ead7e0` - feat(studio): trang thông tin nối liền thiệp chính, tìm font ngay trong bảng chữ, Hộp quà chứa Random Gift với pháo giấy; ẩn Sticker và Trang trí khỏi Vật phẩm (2026-12-05)
 - `1720490` - Merge pull request #65 from GNAUQ153/fix/pr64-studio-browser-ci (2026-12-05)
-- `eae4130` - Merge pull request #64 from GNAUQ153:feat/admin-payment-monitoring (2026-12-05)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->
@@ -114,7 +113,7 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 - [Danh mục tài liệu](docs/README.md)
 - [Kiến trúc](docs/ARCHITECTURE.md) · [HTTP API](docs/ENDPOINTS.md)
-- [Hướng dẫn Creator/Sender](docs/CANVAS_SENDER_GUIDE.md) · [Demo nhiều vai trò](docs/DEMO_WEB.md)
+- [Hướng dẫn Sender](docs/CANVAS_SENDER_GUIDE.md) · [Demo nhiều vai trò](docs/DEMO_WEB.md)
 - [Vận hành, backup, MySQL và CI/CD](docs/OPERATIONS.md)
 - [Lịch sử chức năng và sửa lỗi](CHANGELOG.md)
 - [GitHub Actions](https://github.com/GNAUQ153/momevia/actions)

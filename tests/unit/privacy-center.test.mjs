@@ -111,7 +111,7 @@ test('Privacy return path stays local and account menu is signed-in only', () =>
   try {
     assert.equal(authDestination('/privacy-center'), '/privacy-center');
     for (const path of ['/privacy-center?userId=x', '//evil.example/privacy-center', '/privacy-center#foo']) assert.equal(authDestination(path), null);
-    for (const user of [null, { name: 'Test', role: 'sender' }, { name: 'Test', role: 'creator' }, { name: 'Test', role: 'admin' }]) {
+    for (const user of [null, { name: 'Test', role: 'sender' }, { name: 'Test', role: 'admin' }]) {
       const header = {}, footer = {};
       createLayout({ state: { user }, header, footer }).refreshNav();
       assert.equal((header.innerHTML.match(/href="\/privacy-center"/g) || []).length, user ? 2 : 0);

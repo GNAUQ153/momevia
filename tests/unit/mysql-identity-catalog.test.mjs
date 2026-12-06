@@ -28,9 +28,9 @@ test('MySQL users insert uses parameters, retrieves sensitive payload without le
   const repo = new MySqlUsersRepository(client);
   assert.equal((await repo.insert(user)).id, id);
   assert.equal((await repo.get(id)).testAccount.source, 'env');
-  const updated=await repo.update(id, {role:'creator'});
-  assert.equal(updated.role,'creator');
-  assert.equal((await repo.get(id)).role,'creator');
+  const updated=await repo.update(id, {role:'admin'});
+  assert.equal(updated.role,'admin');
+  assert.equal((await repo.get(id)).role,'admin');
   assert(calls[0].sql.includes('?'));
   assert(!calls[0].sql.includes(user.email));
 });
@@ -83,15 +83,15 @@ test('MySQL đổi role và ghi log cùng giao dịch, kiểm lại actor sau kh
   }};
   const roles = new MySqlRoleService(new MySqlUsersRepository(client));
   failAudit = true;
-  await assert.rejects(roles.change('a','b','creator'), /fixture audit failure/);
+  await assert.rejects(roles.change('a','b','sender'), /fixture audit failure/);
   assert.equal(rows[1].role,'admin');
   failAudit = false;
-  const results = await Promise.allSettled([roles.change('a','b','creator'),roles.change('b','a','sender')]);
-  assert.equal(results[0].value.role,'creator');
+  const results = await Promise.allSettled([roles.change('a','b','sender'),roles.change('b','a','sender')]);
+  assert.equal(results[0].value.role,'sender');
   assert.equal(results[1].reason.status,403);
-  assert.equal((await roles.change('a','b','creator')).role,'creator');
+  assert.equal((await roles.change('a','b','sender')).role,'sender');
   await assert.rejects(roles.change('b','b','admin'),{status:403});
   await assert.rejects(roles.change('a','a','sender'),{status:409});
-  assert.deepEqual(audits,[['a','b','admin','creator']]);
+  assert.deepEqual(audits,[['a','b','admin','sender']]);
 });
 

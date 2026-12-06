@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/css/auth.css" />
   <link rel="stylesheet" href="/css/about.css" />
   <link rel="stylesheet" href="/css/responsive.css?v=20261127-layout" />
-  <link rel="stylesheet" href="/css/upgrade.css?v=20261201-clear-brand" />
+  <link rel="stylesheet" href="/css/upgrade.css?v=20261206-top" />
   <link rel="stylesheet" href="/css/catalog-filters.css?v=20261129-sticky-filters" />
   <link rel="stylesheet" href="/css/auth-pages.css?v=20261205-showcase" />
   <link rel="stylesheet" href="/css/legal.css?v=20261202-password-change" />
@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="/css/template-library.css?v=20261129-filter-sidebar" />
   <link rel="stylesheet" href="/css/template-preview.css?v=20261127-preview" />
   <link rel="stylesheet" href="/css/ui-polish.css?v=20261127-type-scale" />
-  <link rel="stylesheet" href="/css/studio-space.css?v=20261129-studio-sidebar" />
+  <link rel="stylesheet" href="/css/studio-space.css?v=20261206-gift-row" />
   <!-- CSS marketing tách riêng theo thành phần và breakpoint. -->
   <link rel="stylesheet" href="/css/marketing.css?v=20261129-letter-demo" />
   <link rel="stylesheet" href="/css/marketing-mobile.css?v=20261127-type-scale-letter" />
@@ -86,7 +86,6 @@
   <!-- Menu laptop hẹp dùng chung giao diện VI/EN. -->
   <link rel="stylesheet" href="/css/header-compact.css?v=20261121" />
   <link rel="stylesheet" href="/css/sound-editor.css" />
-  <link rel="stylesheet" href="/css/creator-space.css?v=20261129-preview-modes" />
   <link rel="stylesheet" href="/css/editor-workspace.css" />
   <link rel="stylesheet" href="/css/recipient-layout.css?v=20261204-card-bleed" />
   <link rel="stylesheet" href="/css/open-me-website.css?v=20261130-catalog-hero-three" />
@@ -147,6 +146,13 @@
   <main id="main" tabindex="-1"></main>
   <footer class="site-footer closing" id="site-footer"></footer>
   <div class="site-tools" aria-label="Công cụ hỗ trợ" data-i18n-aria-label="shell.tools">
+    <!-- Lên đầu trang: biểu tượng ArrowUpward của Material UI (SVG gốc của Google, Apache 2.0). Hiện khi đã cuộn xuống. -->
+    <button type="button" class="floating-tool floating-tool--top" aria-label="Lên đầu trang" title="Lên đầu trang"
+      data-i18n-aria-label="shell.backToTop" data-i18n-title="shell.backToTop" hidden>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+        <path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" />
+      </svg>
+    </button>
     <button type="button" class="floating-tool floating-tool--support" data-action="support" aria-label="Liên hệ hỗ trợ"
       title="Liên hệ hỗ trợ" data-i18n-aria-label="common.actions.support" data-i18n-title="common.actions.support">
       <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"

@@ -32,7 +32,7 @@ function serviceFixture(overrides = {}) {
 test('Admin review requires current Admin role before querying the repository', async () => {
   const { service, calls } = serviceFixture();
   await assert.rejects(service.pendingReview(sender, 50), { status: 403 });
-  await assert.rejects(service.pendingReview({ ...admin, role: 'creator' }, 50), { status: 403 });
+  await assert.rejects(service.pendingReview({ ...admin, role: 'sender' }, 50), { status: 403 });
   await assert.rejects(service.reconciliationHistory(sender, '00000000-0000-4000-8000-000000000001'), { status: 403 });
   assert.deepEqual(calls, []);
   assert.deepEqual(await service.pendingReview(admin), []);

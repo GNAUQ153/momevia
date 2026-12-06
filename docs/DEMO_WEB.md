@@ -2,7 +2,7 @@
 
 ## Dùng chung thư viện Canvas giữa 4100 và 4110
 
-Cổng `4100` chạy cấu hình phát triển trong `.env`. Cổng `4110` chạy profile demo với tài khoản, mẫu Creator, nháp, quà và tệp của profile đó. Hai cổng có thể dùng cùng thư viện hệ thống qua MySQL. Với `DESIGNS_STORAGE=json` ở `4100`, đặt `CANVAS_LIBRARY_DATABASE` thành tên schema thư viện mà `4110` đang dùng. Tài khoản MySQL của `4100` cần quyền đọc schema này. Admin quản lý thư viện qua cổng sở hữu MySQL.
+Cổng `4100` chạy cấu hình phát triển trong `.env`. Cổng `4110` chạy profile demo với tài khoản, nháp, quà và tệp của profile đó. Hai cổng có thể dùng cùng thư viện hệ thống qua MySQL. Với `DESIGNS_STORAGE=json` ở `4100`, đặt `CANVAS_LIBRARY_DATABASE` thành tên schema thư viện mà `4110` đang dùng. Tài khoản MySQL của `4100` cần quyền đọc schema này. Admin quản lý thư viện qua cổng sở hữu MySQL.
 
 Catalog kiểm tra phiên bản thư viện chung khi tải danh sách và chi tiết mẫu. Bản phát triển tự nạp lại khi mã đang sử dụng thay đổi qua `npm run dev`. Khi triển khai mẫu hệ thống bổ sung, chạy cùng phiên bản mã ở cả hai cổng. Profile quản lý MySQL bổ sung các mẫu và thành phần Drive còn thiếu khi khởi động, đồng thời giữ trạng thái và các bản đã chỉnh trong Admin.
 
@@ -49,7 +49,6 @@ Có thể lặp lại `--allowed-origin` cho nhiều URL hoặc đặt `ALLOWED_
 
 | Vai trò | Email | Điểm vào |
 | --- | --- | --- |
-| Creator | `creator@momevia.test` | `/creator`. Nháp Một tuổi mới rực rỡ và V2 cần sửa |
 | Admin | `admin@momevia.test` | `/admin`. Điều ước lúc hoàng hôn chờ duyệt và báo cáo Support |
 | Sender | `sender@momevia.test` | `/studio`. Nháp sinh nhật, nháp mẫu có giá, quà có hồi đáp |
 | Người nhận | Mở link ở hồ sơ riêng | `gift`, `invite`, `privateInvite`, `revoked`, `expired` trong tệp trạng thái |

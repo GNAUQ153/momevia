@@ -104,14 +104,16 @@ async function exercise(t, mode) {
   const f = await setup(t, mode);
   const { admin, adminCookie, call, request, register, login } = f;
   const sender = await register('Nguyễn Người gửi', 'sender');
-  const creator = await register('Người tạo Mẫu', 'creator');
+  const member = await register('Người gửi thứ hai', 'member');
   const pending = await register('Pending Admin', 'pending');
   const second = await register('Second Admin', 'second');
-  assert.equal((await call(rolePath(creator.id), 200, adminCookie, { role: 'creator' })).body.user.role, 'creator');
+  // Role Creator đã gỡ: không còn gán được.
+  await call(rolePath(member.id), 400, adminCookie, { role: 'creator' });
+  await call(accountAction(member.id, 'role'), 400, adminCookie, { role: 'creator', reason: defaultReason });
   await f.app.service.users.update(pending.id, { emailVerificationRequired: true });
   await call(rolePath(pending.id), 200, adminCookie, { role: 'admin' });
   await call(accounts, 401);
-  for (const user of [sender, creator]) {
+  for (const user of [sender, member]) {
     await call(accounts, 403, user.cookie);
     await call(accountAction(admin.id, 'role'), 403, user.cookie, { role: 'sender', reason: defaultReason });
   }
@@ -137,7 +139,7 @@ async function exercise(t, mode) {
     if (older) {
       const row = (await call(accounts + '/' + older.id, 200, adminCookie)).body.account;
       assert.equal(row.status, 'active');
-      assert.equal(row.role, 'creator');
+      assert.equal(row.role, 'sender');
     }
   }
 
@@ -159,7 +161,7 @@ async function exercise(t, mode) {
   await login(sender.email, 403);
   assert.equal((await call('/me', 200, senderOld.cookie)).body.user, null);
   assert.equal((await call('/me', 200, sender.cookie)).body.user, null);
-  assert.equal((await call('/me', 200, creator.cookie)).body.user.role, 'creator');
+  assert.equal((await call('/me', 200, member.cookie)).body.user.role, 'sender');
   await call(accountAction(sender.id, 'status'), 200, adminCookie, { locked: false, reason: defaultReason });
   assert.equal((await call('/me', 200, senderOld.cookie)).body.user, null);
   const senderFresh = await login(sender.email);
@@ -174,7 +176,7 @@ async function exercise(t, mode) {
   // Confirm the same two active Admins cannot remove each other simultaneously.
   const secondSession = await login(second.email);
   const outcomes = await Promise.all([
-    request(accountAction(second.id, 'role'), adminCookie, { role: 'creator', reason: defaultReason }),
+    request(accountAction(second.id, 'role'), adminCookie, { role: 'sender', reason: defaultReason }),
     request(accountAction(admin.id, 'status'), secondSession.cookie, { locked: true, reason: 'security_review' }),
   ]);
   assert.equal(outcomes.filter(result => result.status === 200).length, 1);

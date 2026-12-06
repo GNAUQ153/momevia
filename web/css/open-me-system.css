@@ -23,8 +23,6 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 .legal-hero,
 .pricing-page,
 .catalog-section.catalog-compact,
-.creator-space,
-.creator-space .creator-hero,
 .studio-space__hero,
 .role-workspace__header {
   background: var(--cream);
@@ -70,8 +68,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 
 .is-home .btn.mkt-primary,
 body:not(.is-auth-entry) .auth-panel .auth-submit,
-.studio-space__hero-actions .btn--dark,
-.creator-space .btn--dark {
+.studio-space__hero-actions .btn--dark {
   background: var(--purple);
   border-color: var(--purple);
   color: var(--white);
@@ -105,7 +102,6 @@ body:not(.is-auth-entry) .auth-panel .auth-submit,
   border-color: var(--color-control-border);
   color: var(--color-primary);
 }
-
 
 .btn--dark:hover,
 .is-home .btn.mkt-primary:hover,

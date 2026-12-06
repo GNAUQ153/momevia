@@ -19,6 +19,7 @@ const priceVnd = value => value === null || (counter(value) && value <= 999_999_
 const nullableIdentifier = value => value === null || identifier(value);
 
 const fields = {
+  // Giữ 'creator' để đọc đúng nhật ký trước khi gỡ role Creator (migration 032).
   role: enumeration(new Set(['sender', 'creator', 'admin'])),
   status: enumeration(statuses),
   moderationStatus: enumeration(statuses),

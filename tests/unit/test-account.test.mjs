@@ -23,9 +23,11 @@ test('Tài khoản mẫu mặc định tắt, kiểm tra cấu hình trước kh
   assert.equal(account.email, 'qa@example.test');
   assert.equal(account.role, 'sender');
   assert.equal(account.name, 'Tài khoản kiểm thử');
-  for (const role of ['sender', 'creator', 'admin']) {
+  for (const role of ['sender', 'admin']) {
     assert.equal(testAccountConfig({ ...env, TEST_ACCOUNT_ROLE: role }).role, role);
   }
+  // Role Creator đã gỡ: giá trị cũ còn sót trong biến môi trường được hiểu là sender.
+  assert.equal(testAccountConfig({ ...env, TEST_ACCOUNT_ROLE: 'creator' }).role, 'sender');
   for (const patch of [
     { NODE_ENV: 'production' }, { TEST_ACCOUNT_EMAIL: '' }, { TEST_ACCOUNT_EMAIL: 'invalid' },
     { TEST_ACCOUNT_PASSWORD: '' }, { TEST_ACCOUNT_PASSWORD: 'onlyletters' },
@@ -41,10 +43,10 @@ test('Lưu tài khoản mẫu có hash, đăng nhập và khởi tạo lại kh�
     const filename = path.join(fixture, 'users.json');
     const repo = new JsonRepository(filename);
     const credentials = new CredentialsService(repo);
-    const account = testAccountConfig({ ...env, TEST_ACCOUNT_ROLE: 'creator' });
+    const account = testAccountConfig({ ...env, TEST_ACCOUNT_ROLE: 'admin' });
     const unrelated = await credentials.register({ name: 'Existing user', email: 'existing@example.test', password: 'ExistingPass123' });
     const user = await provisionTestAccount(credentials, account);
-    assert.equal(user.role, 'creator');
+    assert.equal(user.role, 'admin');
     assert.deepEqual(user.testAccount, { source: 'env' });
     assert.equal((await credentials.login(account)).id, user.id);
     const before = fs.readFileSync(filename, 'utf8');

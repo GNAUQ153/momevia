@@ -211,7 +211,8 @@ export async function runWorkspaceBrowser(base, cookie) {
         await assertResponsive(page);
         await assertWorkspaceLayout(page, width >= 861);
         if (width >= 861) {
-          const giftDetails = await giftSection.locator('.my-gift-detail').first().boundingBox();
+          // Phần thông tin của thẻ thiệp trải dưới tiêu đề (.my-gift-detail là display: contents nên đo dòng thông tin).
+          const giftDetails = await giftSection.locator('.studio-row__meta').first().boundingBox();
           assert(giftDetails.width >= 250, 'The sidebar leaves enough room for the card details');
           await assertStickyFilters(page);
           await page.setViewportSize({ width: 900, height: 900 });

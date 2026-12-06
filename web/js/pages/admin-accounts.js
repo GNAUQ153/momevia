@@ -4,7 +4,8 @@ import { attr, text } from '../core/i18n.js';
 import { escapeHtml } from '../core/api.js';
 
 const copy = (key, params) => text('admin.accounts.' + key, params);
-const roles = ['sender', 'creator', 'admin'];
+// Chỉ còn hai role; nhãn common.roles.creator vẫn giữ để đọc lịch sử đổi role trước khi gỡ Creator.
+const roles = ['sender', 'admin'];
 const statuses = ['active', 'pending_verification', 'locked'];
 const roleText = role => text('common.roles.' + role);
 const date = value => ({ format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } });

@@ -7,7 +7,7 @@ import { adminPaymentsPage, adminReconciliationPanel } from '../../web/js/pages/
 import { readFile } from 'node:fs/promises';
 
 const buyer = { sub: 'buyer-one', role: 'sender' };
-const creator = { sub: 'creator-one', role: 'creator' };
+const creator = { sub: 'creator-one', role: 'sender' };
 const admin = { sub: 'admin-one', role: 'admin' };
 
 function mockService() {

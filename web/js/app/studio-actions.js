@@ -117,17 +117,6 @@ export function createStudioActions({
       }));
       return;
     }],
-    [["regift"], async (action, element) => {
-      element.disabled = true;
-      try {
-        const mutationId = element.dataset.mutation || (element.dataset.mutation = crypto.randomUUID());
-        const { design } = await api.post(`/gifts/gifts/mine/${encodeURIComponent(element.dataset.id)}/regift`, { mutationId });
-        if (element.isConnected) navigate(`/design/${encodeURIComponent(design.id)}${design.source.kind === "template" ? "?mode=quick" : ""}`);
-      } finally {
-        if (element.isConnected) element.disabled = false;
-      }
-      return;
-    }],
     [["duplicate-design"], async (action, element) => {
       element.disabled = true;
       try {

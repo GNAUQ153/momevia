@@ -134,6 +134,7 @@ async function startFixture() {
   fs.writeFileSync(path.join(fixture, '.env'), [
     'TEST_ACCOUNT_ENABLED=true', 'TEST_ACCOUNT_NAME="Tài khoản mẫu QA"',
     'TEST_ACCOUNT_EMAIL=env-qa@example.test', 'TEST_ACCOUNT_PASSWORD=EnvFixturePass123',
+    // Giá trị cũ 'creator' còn sót trong .env phải được hiểu là sender sau khi gỡ role Creator.
     'TEST_ACCOUNT_ROLE=creator',
   ].join('\n'));
   const env = {
@@ -180,7 +181,7 @@ async function startFixture() {
     }
   });
   assert.equal(seededLogin.status, 200, 'Tài khoản từ .env phải đăng nhập được ngay sau khởi động');
-  assert.equal(seededLogin.data.user.role, legacy ? 'sender' : 'creator');
+  assert.equal(seededLogin.data.user.role, 'sender');
   assert(!('passwordHash' in seededLogin.data.user));
   assert(!('testAccount' in seededLogin.data.user));
   const loginBody = {
@@ -342,15 +343,16 @@ async function runLegacy({ base, env, ports, seededLogin }) {
 
   assert.equal((await request(base, '/api/auth/providers')).data.demo, false);
   assert.equal((await request(base, '/api/auth/demo-admin', { method: 'POST', body: { code: env.DEMO_ADMIN_CODE } })).status, 403);
-  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', cookie: creatorCookie, body: { userId: roleId } })).status, 403);
-  assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'creator' } })).status, 200);
+  // Role Creator đã gỡ: route nâng quyền cũ trả 404, Admin không gán được role này.
+  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', cookie: creatorCookie, body: { userId: roleId } })).status, 404);
+  assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'creator' } })).status, 400);
   assert.equal((await request(base, '/api/catalog/creator/templates', { cookie: creatorCookie })).status, 404);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: creatorCookie, body: { role: 'admin' } })).status, 403);
   const introspection = await request(`http://127.0.0.1:${ports[1]}`, '/internal/session', {
     method: 'POST', headers: internalHeaders, body: { token: creatorCookie.slice('session='.length) },
   });
   assert.equal(introspection.status, 200);
-  assert.equal(introspection.data.user.role, 'creator');
+  assert.equal(introspection.data.user.role, 'sender');
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'admin' } })).status, 200);
   assert.equal((await request(base, `/api/auth/admin/users/${admin.data.user.id}/role`, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'admin' } })).status, 403);
@@ -437,9 +439,10 @@ async function runMonolith({ base, env, backend }) {
   const cookie = registrations.find(result => result.status === 201).headers['set-cookie'][0].split(';')[0];
   console.log('PASS  Đăng ký đồng thời: một tài khoản, một phản hồi 409');
 
-  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', body: {} })).status, 401);
-  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', cookie, body: { role: 'admin' } })).status, 403,
-    'Sender must not promote its own role');
+  // Route nâng quyền Creator đã gỡ cùng role Creator.
+  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', body: {} })).status, 404);
+  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', cookie, body: { role: 'admin' } })).status, 404,
+    'Retired Creator route must not exist');
   assert.equal((await request(base, '/api/auth/me', { cookie })).data.user.role, 'sender');
 
   const roleAccount = { ...account, email: `roles-${randomUUID()}@example.test`, role: 'admin' };
@@ -459,17 +462,26 @@ async function runMonolith({ base, env, backend }) {
   const adminUsers = await request(base, '/api/auth/admin/users', { cookie: adminCookie });
   assert.equal(adminUsers.status, 200);
   assert(adminUsers.data.users.every(user => !('passwordHash' in user)));
-  const promoted = await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'creator' } });
+  assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'creator' } })).status, 400,
+    'Retired Creator role must be rejected');
+  const promoted = await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'admin' } });
   assert.equal(promoted.status, 200);
   assert.equal(promoted.data.user.id, roleId);
   assert.equal(promoted.headers['set-cookie'], undefined, 'Admin must not receive the target user session');
   assert.equal((await request(base, '/api/auth/me', { cookie: adminCookie })).data.user.id, adminId);
-  const creatorLogin = await request(base, '/api/auth/login', { method: 'POST', body: { email: roleAccount.email, password: roleAccount.password } });
-  assert.equal(creatorLogin.status, 200);
-  const creatorCookie = creatorLogin.headers['set-cookie'][0].split(';')[0];
+  const elevatedLogin = await request(base, '/api/auth/login', { method: 'POST', body: { email: roleAccount.email, password: roleAccount.password } });
+  assert.equal(elevatedLogin.status, 200);
+  const elevatedCookie = elevatedLogin.headers['set-cookie'][0].split(';')[0];
+  assert.equal((await request(base, '/api/auth/admin/users', { cookie: elevatedCookie })).status, 200);
+  assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
+  // Phiên cấp lúc còn quyền Admin phải mất quyền ngay khi bị hạ role.
+  assert.equal((await request(base, '/api/auth/admin/users', { cookie: elevatedCookie })).status, 403);
+  const memberLogin = await request(base, '/api/auth/login', { method: 'POST', body: { email: roleAccount.email, password: roleAccount.password } });
+  assert.equal(memberLogin.status, 200);
+  const memberCookie = memberLogin.headers['set-cookie'][0].split(';')[0];
   // BR06: kiểm tra cùng một session qua Identity, Catalog, Checkout và Support.
   // JSON fixture không có tài chính MySQL: 503 với đúng quyền, 403 với sai quyền.
-  const actors = [undefined, cookie, creatorCookie, adminCookie];
+  const actors = [undefined, cookie, memberCookie, adminCookie];
   const roleMatrix = [
     ['/api/support/admin/requests', [401, 403, 403, 200]],
     ['/api/checkout/admin/entitlements/summary', [401, 403, 403, 200]],
@@ -482,22 +494,19 @@ async function runMonolith({ base, env, backend }) {
       assert.equal(result.status, expected[index], `BR06 ${route}: actor ${index}`);
     }
   }
-  console.log('PASS  BR06 cross-module role matrix: Guest / Sender / Creator / Admin');
-  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', cookie: creatorCookie, body: { userId: roleId } })).status, 403);
-  assert.equal((await request(base, rolePath, { method: 'POST', cookie: creatorCookie, body: { role: 'admin' } })).status, 403);
+  console.log('PASS  BR06 cross-module role matrix: Guest / Sender / Sender thứ hai / Admin');
+  assert.equal((await request(base, rolePath, { method: 'POST', cookie: memberCookie, body: { role: 'admin' } })).status, 403);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'owner' } })).status, 400);
-  assert.equal((await request(base, '/api/auth/admin/users/missing/role', { method: 'POST', cookie: adminCookie, body: { role: 'creator' } })).status, 404);
+  assert.equal((await request(base, '/api/auth/admin/users/missing/role', { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 404);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
   // Route Creator, kho mẫu và mua mẫu đã gỡ hẳn: trả 404 cho mọi phiên.
   for (const route of ['/api/catalog/creator/templates', '/api/catalog/favorites', '/api/catalog/admin/pending', '/api/checkout/payments/creator/statement'])
-    assert.equal((await request(base, route, { cookie: creatorCookie })).status, 404, route);
-  assert.equal((await request(base, '/api/checkout/orders/demo-purchase', { method: 'POST', cookie: creatorCookie, body: { templateId: 'sunny-wishes' } })).status, 404);
-  assert.equal((await request(base, '/api/designs/designs', { method: 'POST', cookie: creatorCookie, body: { source: { kind: 'template', templateId: 'sunny-wishes' }, mutationId: randomUUID() } })).status, 410);
-  const compatibility = await request(base, '/api/auth/creator', { method: 'POST', cookie: adminCookie, body: { userId: roleId } });
-  assert.equal(compatibility.status, 200);
-  assert.equal(compatibility.headers['set-cookie'], undefined);
+    assert.equal((await request(base, route, { cookie: memberCookie })).status, 404, route);
+  assert.equal((await request(base, '/api/checkout/orders/demo-purchase', { method: 'POST', cookie: memberCookie, body: { templateId: 'sunny-wishes' } })).status, 404);
+  assert.equal((await request(base, '/api/designs/designs', { method: 'POST', cookie: memberCookie, body: { source: { kind: 'template', templateId: 'sunny-wishes' }, mutationId: randomUUID() } })).status, 410);
+  assert.equal((await request(base, '/api/auth/creator', { method: 'POST', cookie: adminCookie, body: { userId: roleId } })).status, 404);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
-  console.log('PASS  Only Admin changes roles; Sender/Creator cannot self-promote; demotion overrides old JWT claims');
+  console.log('PASS  Only Admin changes roles; Sender cannot self-promote; Creator role retired; demotion overrides old JWT claims');
 
   await checkGiftTransport(base, env, cookie, email);
 

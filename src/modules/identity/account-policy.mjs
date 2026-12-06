@@ -1,7 +1,8 @@
 import { localizedError } from '../../shared/http.mjs';
 import { needsEmailVerification } from './pending-verification.mjs';
 
-export const accountRoles = Object.freeze(['sender', 'creator', 'admin']);
+// Role Creator đã gỡ (migration 032 chuyển tài khoản creator về sender).
+export const accountRoles = Object.freeze(['sender', 'admin']);
 export const accountStates = Object.freeze(['active', 'pending_verification', 'locked']);
 export const accountLocked = user => Boolean(user?.accountLockedAt);
 export const credentialVersion = user => user.credentialVersion || 0;

@@ -21,8 +21,8 @@ test('Thu hồi bền vững một phiên; phiên khác còn hiệu lực và ro
   const restarted = new SessionStore(repo, users, secret);
   assert.equal(restarted.find(first),null);
   assert(restarted.find(second));
-  user.role='creator';
-  assert.equal(restarted.find(second).role,'creator');
+  user.role='admin';
+  assert.equal(restarted.find(second).role,'admin');
   assert.equal(restarted.find(signSession(user,secret)),null, 'Token chưa được cấp bởi Identity');
 });
 

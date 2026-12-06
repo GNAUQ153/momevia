@@ -10,7 +10,7 @@ import { privacyPage } from '../../web/js/pages/privacy.js';
 
 const secret = 'session-security-test-secret';
 const a = { id: 'a', name: 'A', role: 'sender' };
-const b = { id: 'b', name: 'B', role: 'creator' };
+const b = { id: 'b', name: 'B', role: 'sender' };
 const users = { get: id => [a, b].find(user => user.id === id) };
 const turn = () => new Promise(resolve => setImmediate(resolve));
 

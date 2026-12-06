@@ -50,8 +50,8 @@ async function register(client, email, name) {
   return user;
 }
 
-async function assertBoundaries({ guest, sender, creator, admin }) {
-  for (const [actor, code] of [[guest, 401], [sender, 403], [creator, 403], [admin, 200]]) {
+async function assertBoundaries({ guest, sender, member, admin }) {
+  for (const [actor, code] of [[guest, 401], [sender, 403], [member, 403], [admin, 200]]) {
     for (const url of [reviewPath, workflowPath, auditPath, '/api/designs/admin/journey', '/api/auth/admin/accounts',
       '/api/designs/admin/studio-catalog?kind=set', '/api/checkout/admin/orders', '/api/auth/admin/operations', '/api/designs/admin/studio-featured']) {
       const response = await actor.get(url);
@@ -217,15 +217,16 @@ try {
     clients.push(client);
     return client;
   }
-  const [guest, sender, creator, admin] = await Promise.all(Array.from({ length: 4 }, context));
+  const [guest, sender, member, admin] = await Promise.all(Array.from({ length: 4 }, context));
   await emailLogin(admin, adminEmail, 'admin');
-  const senderEmail = 'sender-workspace@example.test', creatorEmail = 'creator-workspace@example.test';
+  const senderEmail = 'sender-workspace@example.test', memberEmail = 'member-workspace@example.test';
   const members = await context();
   await register(members, senderEmail, 'QA Sender');
-  const registeredCreator = await register(members, creatorEmail, 'QA Creator');
-  await apiJson(await admin.post(`/api/auth/admin/users/${registeredCreator.id}/role`, { data: { role: 'creator' } }), 200);
+  const registeredMember = await register(members, memberEmail, 'QA Sender 2');
+  // Role Creator đã gỡ: Admin không gán được nữa.
+  await apiJson(await admin.post(`/api/auth/admin/users/${registeredMember.id}/role`, { data: { role: 'creator' } }), 400);
   const senderUser = await emailLogin(sender, senderEmail, 'sender');
-  await emailLogin(creator, creatorEmail, 'creator');
+  await emailLogin(member, memberEmail, 'sender');
   await captureAdminBaseline({ app, apiJson, guest, sender, senderId: senderUser.id });
   if (!process.argv.includes('--baseline')) {
     const { requests: empty } = await apiJson(await admin.get(reviewPath), 200);
@@ -233,17 +234,17 @@ try {
     const { ticket } = await apiJson(await sender.post('/api/support/requests', { data: {
       name: 'QA Sender', email: senderEmail, topic: 'Yêu cầu khác', message: ticketMessage,
     } }), 201);
-    await assertBoundaries({ guest, sender, creator, admin });
+    await assertBoundaries({ guest, sender, member, admin });
     await runGiftModerationQa({ admin, guest, sender, lockedGuest: await context(), apiJson });
     const { requests } = await apiJson(await admin.get(reviewPath), 200);
     assert(requests.some(item => item.code === ticket.code && item.message === ticketMessage));
-    console.log('PASS Admin API guards for signed-out, sender, creator and admin sessions, live support ticket and unconfigured Journey');
+    console.log('PASS Admin API guards for signed-out, sender, second sender and admin sessions, live support ticket and unconfigured Journey');
     browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
     await runStudioSetBrowserQa({ browser, base, admin, sender, guest, apiJson });
     await runStudioStickerBrowserQa({ browser, base, admin, sender, guest, apiJson });
     await checkResourceRowPricing({ browser, base, admin });
     await checkAdminViews(browser, ticket.code);
-    await checkDeniedViews(browser, [undefined, await sender.storageState(), await creator.storageState()]);
+    await checkDeniedViews(browser, [undefined, await sender.storageState(), await member.storageState()]);
     console.log('PASS Admin email login, account navigation, workspace routes, keyboard, mobile, VI/EN, missing route and load error');
   }
 } finally {

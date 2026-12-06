@@ -61,8 +61,9 @@ export function testAccountConfig(env) {
   catch { throw new Error('TEST_ACCOUNT_EMAIL phải là địa chỉ email hợp lệ.'); }
   try { validatePassword(env.TEST_ACCOUNT_PASSWORD); }
   catch { throw new Error('TEST_ACCOUNT_PASSWORD phải từ 8 đến 128 ký tự, gồm ít nhất một chữ hoa A–Z và một chữ số.'); }
-  const role = env.TEST_ACCOUNT_ROLE || 'sender';
-  if (!['sender', 'creator', 'admin'].includes(role)) throw new Error('TEST_ACCOUNT_ROLE phải là sender, creator hoặc admin.');
+  // Role Creator đã gỡ: giá trị cũ 'creator' còn sót trong biến môi trường được hiểu là sender để máy chủ vẫn khởi động.
+  const role = env.TEST_ACCOUNT_ROLE === 'creator' ? 'sender' : env.TEST_ACCOUNT_ROLE || 'sender';
+  if (!['sender', 'admin'].includes(role)) throw new Error('TEST_ACCOUNT_ROLE phải là sender hoặc admin.');
   return { name, email, password: env.TEST_ACCOUNT_PASSWORD, role };
 }
 

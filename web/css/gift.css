@@ -784,123 +784,11 @@
   align-items: center;
   gap: 10px;
 }
-.creator-hero {
-  overflow: hidden;
-  padding: 105px 0;
-  background: linear-gradient(125deg, #43239f, #6533de);
-  color: white;
-}
-.creator-hero__inner {
-  display: grid;
-  grid-template-columns: 1fr .8fr;
-  align-items: center;
-  gap: 60px;
-}
-.creator-hero h1 {
-  margin: 17px 0;
-  font-size: clamp(43px, 5.2vw, 65px);
-}
-.creator-hero h1 em {
-  color: #f1c1cb;
-}
-.creator-hero p {
-  max-width: 530px;
-  margin: 0 0 28px;
-  color: #e8deeb;
-  font-size: 14px;
-  line-height: 2;
-}
-.creator-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 330px;
-  height: 330px;
-  margin: auto;
-  border: 2px solid rgba(255,255,255,.21);
-  border-radius: 50%;
-  background: rgba(255,255,255,.045);
-  color: #f0c4cf;
-  box-shadow: 0 0 0 52px rgba(255,255,255,.035);
-}
-.creator-art > span {
-  position: absolute;
-  top: 8px;
-  right: 18px;
-  color: #f1bfd0;
-}
-.creator-perks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 33px;
-}
-.creator-perks span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #e8deeb;
-  font-size: 11px;
-}
-.creator-grid {
-  display: grid;
-  grid-template-columns: 1.2fr .8fr;
-  gap: 65px;
-}
-.creator-grid h2 {
-  margin: 12px 0;
-  font-size: 42px;
-}
 .section-intro {
   max-width: 525px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.9;
-}
-.creator-form {
-  margin-top: 30px;
-}
-.creator-form .btn {
-  margin-top: 12px;
-}
-.creator-list {
-  align-self: start;
-  padding: 25px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--cream);
-}
-.creator-list h3 {
-  font-size: 19px;
-}
-.creator-list h3 span {
-  color: var(--muted);
-  font-size: 13px;
-}
-.creator-list__row {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 13px 0;
-  border-top: 1px solid var(--line);
-}
-.creator-list__row > div:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
-.creator-list__row strong,
-.creator-list__row small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.creator-list__row strong {
-  font-size: 12px;
-}
-.creator-list__row small {
-  color: var(--muted);
-  font-size: 11px;
 }
 .mini-theme {
   display: grid;
@@ -944,14 +832,6 @@
 .status-pill--rejected {
   background: #f9e4e4;
   color: #ad535b;
-}
-.creator-empty {
-  color: var(--muted);
-  font-size: 12px;
-}
-.creator-benefits .step-card > svg {
-  margin-bottom: 24px;
-  color: #aa8aae;
 }
 .admin-title {
   margin-bottom: 23px;

@@ -11,9 +11,13 @@ export function createGiftViews({
   requireLogin,
   location = globalThis.location,
 }) {
-  function ownerGiftActions(gift) {
+  // menu: dùng trong menu "Thao tác khác" của Studio, chỉ giữ nút sửa sự kiện (không kiểu nút viền, có icon).
+  // Ảnh bìa PNG chỉ tải ở trang chia sẻ sau khi gửi thiệp.
+  function ownerGiftActions(gift, { menu = false } = {}) {
     if (gift.status !== 'active') return '';
-    const edit = gift.invitation && gift.canCorrectEvent !== false && Date.parse(gift.invitation.eventAt) > Date.now()
+    const canEdit = gift.invitation && gift.canCorrectEvent !== false && Date.parse(gift.invitation.eventAt) > Date.now();
+    if (menu) return canEdit ? `<button type="button" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '';
+    const edit = canEdit
       ? `<button type="button" class="btn btn--outline" data-action="correct-event" data-id="${e(gift.slug)}">${text('gift.correction.edit')}</button>` : '';
     return edit + `<button type="button" class="btn btn--outline" data-action="download-cover" data-id="${e(gift.slug)}">${text('gift.cover.download')}</button>`;
   }

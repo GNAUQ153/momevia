@@ -789,7 +789,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const heartPhotoId = (await framePhoto.getAttribute('href')).split('/').at(-1);
     await openPanel('stickers', 'card-stickers');
     await themeMenu.selectOption('media-frames');
-    await tiles.locator('[data-sticker="camera-blue-portrait"]').click();
+    await tiles.and(panel.locator('[data-sticker="camera-blue-portrait"]')).click();
     const cameraFrame = studio.locator('.cs-editor .cs-el.is-selected .cs-sticker');
     await cameraFrame.locator('image[href$="/camera-blue-portrait.webp"]').waitFor();
     await panel.locator('[data-frame-upload="card"]').setInputFiles(frameFile);

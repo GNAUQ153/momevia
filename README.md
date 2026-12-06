@@ -99,12 +99,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `3bc0547` - Merge branch 'fix/ui-mobile-occasion-selector' into main (2026-12-06)
 - `295aa61` - feat(studio): làm lại thẻ Thiệp đã gửi (menu ba chấm dạng bảng nổi, dòng thông tin có icon, nhãn hồi đáp mới, gia hạn ngay trong cảnh báo), bỏ Tải ảnh bìa và Tặng người khác khỏi menu; gỡ role Creator (migration 032); dựng lại nút Lên đầu trang; ẩn Liên hệ hỗ trợ và mục Giám sát thanh toán trùng lặp cho Admin (2026-12-06)
 - `b0128e9` - Merge pull request #67 from GNAUQ153/feat/elements-effects-animation (2026-12-06)
 - `56d0c17` - feat(card-plan): Gói thiệp 19.000đ/20 người, +9.000đ mỗi 10 người qua payOS; Admin khóa sticker/hiệu ứng/nhạc nền, nhập danh sách người nhận; bảng điều khiển quản trị, Ctrl+K, huy hiệu việc chờ, trang Đơn gói và Thiệp đã gửi (2026-12-05)
 - `be07f4b` - feat(auth): aside sáng hồng – oải hương với phong thư thật xếp quạt, nhãn tính năng và lợi ích; đồng bộ tông tím hồng cho các trang tài khoản và bỏ vầng màu loang (2026-12-05)
 - `8ead7e0` - feat(studio): trang thông tin nối liền thiệp chính, tìm font ngay trong bảng chữ, Hộp quà chứa Random Gift với pháo giấy; ẩn Sticker và Trang trí khỏi Vật phẩm (2026-12-05)
-- `1720490` - Merge pull request #65 from GNAUQ153/fix/pr64-studio-browser-ci (2026-12-05)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

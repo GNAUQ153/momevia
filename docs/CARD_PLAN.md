@@ -30,13 +30,15 @@ Có ba cách điền tên người nhận:
 
 ## Khi nào khóa có hiệu lực
 
-Khóa chỉ áp dụng khi **cả ba** điều kiện sau đều đúng. Nếu thiếu một điều kiện, mọi tính năng vẫn miễn phí như trước, và người gửi không bị chặn.
+Khi Admin bật **Thu phí Gói thiệp**, hệ thống kiểm tra sổ lượt của thiết kế mỗi lần gửi. Trong lúc payOS gián đoạn, người gửi vẫn có thể dùng lượt đã mua, gửi bằng tính năng miễn phí hoặc lưu bản nháp. Tính năng trả phí vẫn cần đủ quyền và đủ lượt.
 
-1. Admin đã bật **Thu phí Gói thiệp** và lưu.
-2. Cơ sở dữ liệu đã có migration `031_card_plans`. Chạy bằng `npm run db:migrate`.
-3. payOS đã được cấu hình trên máy chủ.
+Máy chủ tạm dừng mua gói và mua thêm lượt khi phát hiện thiếu cấu hình, lỗi tạo link hoặc lỗi kết nối, xác thực hay dịch vụ lúc hỏi trạng thái. Thời điểm phát hiện có thể trùng với yêu cầu tạo link đầu tiên gặp lỗi. Hệ thống giữ mã đơn của yêu cầu đó để khách và Admin theo dõi. Trạng thái tạm dừng lưu trong cơ sở dữ liệu và áp dụng cho các phiên ứng dụng cùng dùng kho.
 
-Banner ở đầu trang `/admin/card-plan` cho biết điều kiện nào còn thiếu.
+Trên `/admin/card-plan`, Admin xem nguyên nhân, kiểm tra payOS và chọn **Đã kiểm tra payOS · Mở lại mua mới** sau khi khôi phục cấu hình. Đơn cũ vẫn nhận webhook hợp lệ và có thể được đối soát trong **Đơn Gói thiệp**. Nếu thiếu khóa xác thực, khôi phục khóa trước khi hỏi lại cổng. Công tắc **Thu phí Gói thiệp** dành cho quyết định chủ động áp dụng hoặc bỏ tính phí.
+
+Trước khi phát hành bản này, áp dụng migration đến `038_card_plan_unpaid_closure` bằng `npm run db:migrate`. Khi thiếu bảng ngân sách payOS, migration 037 hoặc 038, hệ thống tạm dừng mua và Admin thấy phiên bản cần áp dụng. Quyền đã mua và webhook cho đơn cũ vẫn hoạt động.
+
+Tạo link và tra trạng thái của Gói thiệp và thanh toán mẫu dùng chung ngân sách theo `PAYOS_CLIENT_ID` trong MySQL. Mọi tiến trình dùng cùng cơ sở dữ liệu và cùng giá trị `PAYOS_MERCHANT_REQUESTS_PER_SECOND` (mặc định 32, cho phép 1–100). Chọn mức theo hạn mức của tài khoản và phần lưu lượng dành cho ứng dụng. Nếu chỉ đầy ngân sách nội bộ, người gửi tiếp tục thấy trạng thái đơn đã lưu. Khi payOS trả HTTP 429, hệ thống dùng `Retry-After` hoặc chờ 10 giây nếu thiếu thời hạn hợp lệ. Webhook vẫn xác nhận đơn trong lúc chờ.
 
 ## Cấu hình payOS (Railway)
 
@@ -49,6 +51,7 @@ PAYMENT_LIVE_ENABLED=true
 PAYOS_CLIENT_ID=...
 PAYOS_API_KEY=...
 PAYOS_CHECKSUM_KEY=...
+PAYOS_MERCHANT_REQUESTS_PER_SECOND=32
 PUBLIC_BASE_URL=https://momevia.io.vn
 CHECKOUT_STORAGE=mysql
 IDENTITY_STORAGE=mysql
@@ -59,20 +62,24 @@ Trong trang quản lý payOS, đặt Webhook URL là `https://momevia.io.vn/api/
 
 ## Luồng thanh toán
 
-1. Người gửi bấm **Gửi thiệp**. Nếu thiệp dùng mục thuộc gói, hộp **Mở khóa Gói thiệp** hiện danh sách mục đang dùng, số người nhận (nút −/+) và tổng tiền. Máy chủ tính lại số tiền khi tạo đơn.
+1. Người gửi bấm **Gửi thiệp**. Nếu thiệp dùng mục thuộc gói, hộp **Mở khóa Gói thiệp** hiện danh sách mục đang dùng, số người nhận (nút −/+) và tổng tiền. Giá và lượt thuộc cùng một phiên bản báo giá. Nếu Admin sửa cấu hình trước khi tạo đơn, hộp thoại hiện báo giá mới để người gửi xác nhận lại.
 2. Người gửi được chuyển sang payOS. Khi quay về `/studio/card-plan/<mã đơn>`, trang tự hỏi máy chủ trạng thái đơn. Máy chủ đối soát với payOS, nên trạng thái không phụ thuộc vào tham số trên URL.
 3. Khi đơn đã thanh toán, nút **Tiếp tục gửi thiệp** quay lại thiệp và gửi tiếp.
-4. Muốn thêm người nhận sau khi đã gửi, vào Studio › Thiệp đã gửi rồi chọn **Thêm người nhận**.
+4. Trong **Studio › Đơn Gói thiệp**, người gửi có thể tìm mã đơn và mở lại trang kết quả sau khi đóng tab hoặc mất mạng.
+5. Muốn thêm người nhận sau khi đã gửi, vào Studio › Thiệp đã gửi rồi chọn **Thêm người nhận**.
 
 Một số trường hợp đặc biệt:
 
 - Mỗi lần mở hộp thoại có một mã thao tác riêng, nên bấm thanh toán nhiều lần không tạo thêm đơn.
-- Trong 15 phút, link payOS còn hiệu lực sẽ được dùng lại.
-- Webhook đến muộn cho một đơn đã hủy vẫn được ghi nhận, nên không mất tiền của khách.
+- Hai tab mua cùng gói sẽ theo dõi cùng mã đơn ngay cả khi link chưa được lưu. Khi kết quả chưa rõ, giữ mã đơn và kiểm tra lại trên trang kết quả.
+- Khi payOS xác nhận link hết hạn hoặc đã hủy, số tiền nhận bằng 0 và danh sách giao dịch trống, hệ thống đóng đơn ở trạng thái `closed_unpaid`. Người gửi có thể mua lại bằng báo giá mới. Yêu cầu gửi lại với cùng mã thao tác vẫn trả về đơn ban đầu.
+- Khoản đến sau khi đơn đã đóng được lưu tham chiếu để Admin đối soát. Khoản này và khoản vượt trần xuất hiện trong số dư tiền đã nhận chờ xử lý trên bảng điều khiển. Hoàn một phần hoặc toàn bộ làm giảm số dư tương ứng. Lịch sử của người mua hiển thị số tiền đã hoàn.
+- Khách mở trang kết quả của đơn có tiền đã xác nhận, ghi lý do và gửi yêu cầu hoàn. Admin xét từng hồ sơ trong **Đơn Gói thiệp**. Nếu thực hiện hoàn qua merchant, đối chiếu mã giao dịch hoàn và số tiền trước khi ghi nhận vào hồ sơ. Admin chọn số lượt chưa dùng cần thu hồi. CSV ghi tiền thu gốc và tiền hoàn riêng.
 
 ## Việc của Admin
 
 - **Đơn gói thiệp** (`/admin/plan-orders`): lọc *Chờ thanh toán / Đã thanh toán / Cần xem lại / Đã hủy*. Nút **Đối soát** hỏi lại payOS cho đơn chưa thanh toán; mỗi đơn hỏi được một lần trong 8 giây. **Xuất CSV** xuất theo bộ lọc hiện tại, tối đa 1.000 dòng.
+- **Lịch sử đối soát** trên từng đơn payOS hiển thị nguồn yêu cầu, thời điểm và kết quả của các lần hỏi gần nhất. Khi kết nối lỗi, khách có thể tiếp tục theo dõi đơn cũ. Nếu merchant trả kết quả chưa rõ, Admin có thể tra cứu mã đơn và xem lại khi hết thời gian chờ.
 - **Cấp gói thủ công**: dùng khi hỗ trợ khách hoặc bù cho sự cố. Nhập mã thiết kế, số người và lý do. Lượt cấp được ghi vào nhật ký quản trị và không tính vào doanh thu.
 - **Thiệp đã gửi** (`/admin/gifts`): xem mức dùng gói của từng thiệp, chặn hoặc mở lại link kèm lý do.
 - Mọi lần lưu cài đặt cần chọn lý do và được ghi vào **Nhật ký quản trị**. Nếu hai Admin cùng sửa, người lưu sau được yêu cầu tải lại.
@@ -80,3 +87,5 @@ Một số trường hợp đặc biệt:
 ## Thử trên máy
 
 Chạy server ở chế độ không phải production và đặt `CARD_PLAN_DEMO_PAYMENT=true` để dùng thanh toán thử. Thanh toán thử mở khóa ngay, không trừ tiền thật và được gắn nhãn *thử* trong danh sách đơn. Biến này bị bỏ qua trong môi trường production và trên Railway.
+
+[Bảng đánh giá 30 tiêu chí thanh toán Gói thiệp](CARD_PLAN_QA.md)

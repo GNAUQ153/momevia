@@ -149,22 +149,26 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Khám phá chỉ còn bộ thiết kế của Card Studio; link mẫu/tạo từ mẫu cũ quay về Khám phá/Studio.
     await page.goto(base + '/template/polaroid');
     await page.waitForURL('**/explore');
-    const sets = page.locator('.design-set');
+    const sets = page.locator('.design-sets-results .design-set');
     await sets.first().waitFor();
     assert.equal(await page.locator('.template-card').count(), 0, 'Không còn thẻ mẫu Canvas');
-    const templateIds = await sets.locator('[data-design-set-art]').evaluateAll(nodes => nodes.map(node => node.dataset.designSetArt));
+    const setIds = cards => cards.locator('.design-set__use').evaluateAll(links => links.map(link => new URL(link.href).searchParams.get('selectedSet')));
+    const templateIds = await setIds(sets);
     assert(templateIds.length >= 3);
     // Bộ lọc bên trái (bám dưới header khi cuộn) theo dịp/phong cách, không theo loại thiệp:
-    // chọn Y2K chỉ còn Starlight Y2K, trạng thái ghi vào URL.
-    const visibleSets = () => page.locator('.design-sets-results .design-set:not([hidden])').evaluateAll(nodes => nodes.map(node => node.querySelector('[data-design-set-art]').dataset.designSetArt));
+    // The Y2K filter preserves only matching templates and tracks the filter in the URL.
+    const visibleSets = page.locator('.design-sets-results .design-set:not([hidden])');
+    const firstPageCount = await visibleSets.count();
+    const y2kIds = await setIds(sets.and(page.locator('[data-themes~="y2k"]')));
+    assert(y2kIds.includes('y2k-starlight') && y2kIds.length < templateIds.length);
     assert.equal(await page.locator('.design-sets-filters').evaluate(node => globalThis.getComputedStyle(node).position), 'sticky');
     assert.equal(await page.locator('.design-sets-filters input[name="mode"]').count(), 0, 'Không lọc theo loại thiệp');
     await page.locator('.design-filter', { hasText: 'Y2K' }).click();
-    await page.waitForFunction(() => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === 1);
-    assert.deepEqual(await visibleSets(), ['y2k-starlight']);
+    await page.waitForURL(url => url.searchParams.get('style') === 'y2k');
+    assert.deepEqual(await setIds(visibleSets), y2kIds.slice(0, 9));
     assert.equal(new URL(page.url()).searchParams.get('style'), 'y2k');
     await page.locator('[data-design-filters-reset]').click();
-    await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, templateIds.length);
+    await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, firstPageCount);
     assert.equal(new URL(page.url()).search, '');
     await page.locator('.design-set__art .cs-env.is-open').first().waitFor({ state: 'attached' });
     // Chế độ thiệp được chọn cùng bộ thiết kế trên trang Khám phá.
@@ -213,11 +217,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (setName) await popup.getByText(setName, { exact: false }).waitFor();
       await popup.locator(`.create-choice--${mode}`).click();
     };
-    for (const id of templateIds) {
-      await sets.filter({ has: page.locator(`[data-design-set-art="${id}"]`) }).locator('.design-set__use').click();
+    // Keep the draft round-trip on built-in fixture templates, not mutable catalog entries.
+    const fixtureIds = ['cherry-post', 'y2k-starlight', 'editorial-noir', 'ivory-romance', 'christmas-classic'];
+    for (const id of fixtureIds) {
+      const use = sets.locator(`a[href*="selectedSet=${id}"]`);
+      await use.waitFor({ state: 'attached' });
+      const position = (await setIds(sets)).indexOf(id);
+      assert(position >= 0, id);
+      if (position >= 9) await page.locator(`.pagination__number[data-page="${Math.floor(position / 9) + 1}"]`).click();
+      await use.click();
       const mode = cardTemplate(id).mode;
       await chooseMode(mode, id === 'cherry-post' ? 'Cherry Post' : undefined);
-      if (id === templateIds[0]) {
+      if (id === fixtureIds[0]) {
         await page.waitForURL('**/login');
         const form = page.locator('#email-login-form');
         await form.locator('[name="email"]').fill(email);
@@ -1257,6 +1268,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await panel.getByText('Đã kèm video.', { exact: true }).waitFor();
     }
     await action('publish').click();
+    const rosterDialog = page.locator('dialog.gift-access-dialog');
+    await rosterDialog.locator('[name="delivery-mode"][value="roster"]').check();
+    await rosterDialog.locator('[data-roster-add]').click();
+    await rosterDialog.locator('.gift-roster__row input[aria-required="true"]').fill('Minh Anh');
     await confirmGiftAccess(page);
     await page.waitForURL(/\/success\//);
     await page.locator('#site-header [data-locale-select]').waitFor();

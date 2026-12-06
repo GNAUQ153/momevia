@@ -78,7 +78,7 @@ test("Typography 16px và vùng thao tác >=44px, cân đối tại desktop và 
   const css = source("web/css/auth-pages.css");
   const input = css.match(/\.auth-panel \.auth-input input\s*\{([^}]*)\}/)?.[1] || "";
   const controls = source("web/css/controls.css");
-  assert.match(input, /--input-type:\s*1rem;/);
+  assert.match(input, /--input-type:\s*16px;/);
   assert.match(input, /--input-height:\s*52px;/);
   assert.match(controls, /font-size: var\(--input-type,/);
   assert.match(controls, /min-height: var\(--input-height,/);

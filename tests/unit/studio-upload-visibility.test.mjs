@@ -11,6 +11,7 @@ test('sticker uploads outside items are visible only to admins', () => {
     const makeApi = admin => ({
       canUploadDesignMedia: admin, openStickerLibraryUpload: admin ? () => {} : null,
       catalogStickers: [], catalogTopics: [], state: {},
+      cardPlan: () => null, planLocked: () => false,
       design: () => ({ items: {} }),
       resourceOptions: (_type, choices) => choices,
     });

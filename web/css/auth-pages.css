@@ -560,8 +560,9 @@ body.is-auth-entry .site-header .nav-actions > .locale-control {
   --input-padding: 11px 47px;
   --input-border: var(--auth-border);
   --input-ink: var(--auth-ink);
-  --input-type: 1rem;
+  --input-type: 16px;
   width: 100%;
+  font-size: var(--input-type);
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 

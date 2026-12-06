@@ -83,13 +83,34 @@
 .cs-env__back {
   transform: rotateY(180deg) translateZ(3px);
 }
-.cs-env:is([data-artwork="burgundy"], [data-artwork="noel"]) { aspect-ratio: 848 / 602; }
-.cs-env:is([data-artwork="burgundy"], [data-artwork="noel"]) :is(.cs-env__flap-out, .cs-env__pocket) > svg { opacity: 0; }
-.cs-env__illustration { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.cs-env__illustration--flap { height: auto; visibility: hidden; }
-.cs-env:is(.is-opening, .is-open) .cs-env__illustration--closed { visibility: hidden; }
-.cs-env:is(.is-opening, .is-open) .cs-env__illustration--flap { visibility: visible; }
-.cs-env .cs-env__seal[data-kind="rose-relief"] { width: 13%; height: auto; aspect-ratio: 237 / 296; }
+.cs-env:is([data-artwork="burgundy"], [data-artwork="noel"]) {
+  aspect-ratio: 848 / 602;
+}
+.cs-env:is([data-artwork="burgundy"], [data-artwork="noel"]) :is(.cs-env__flap-out, .cs-env__pocket) > svg {
+  opacity: 0;
+}
+.cs-env__illustration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cs-env__illustration--flap {
+  height: auto;
+  visibility: hidden;
+}
+.cs-env:is(.is-opening, .is-open) .cs-env__illustration--closed {
+  visibility: hidden;
+}
+.cs-env:is(.is-opening, .is-open) .cs-env__illustration--flap {
+  visibility: visible;
+}
+.cs-env .cs-env__seal[data-kind="rose-relief"] {
+  width: 13%;
+  height: auto;
+  aspect-ratio: 237 / 296;
+}
 
 .cs-env__inside {
   transform: translateZ(-2px);
@@ -2313,10 +2334,23 @@ button.cs-prize-spin {
   position: absolute;
   background: linear-gradient(135deg, #fff5ce, #c9a251 55%, #f4dba0);
 }
-.cs-element-bounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.cs-element-bounds input { box-sizing: border-box; width: 100%; }
-.cs-keepsake { display: block; height: 100%; width: 100%; }
-.cs-experience[data-interactive-opening] > :is(.cs-experience__hint, .cs-experience__scene) { display: none; }
+.cs-element-bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+.cs-element-bounds input {
+  box-sizing: border-box;
+  width: 100%;
+}
+.cs-keepsake {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.cs-experience[data-interactive-opening] > :is(.cs-experience__hint, .cs-experience__scene) {
+  display: none;
+}
 .cs-env__letter-decor {
   position: absolute;
   height: auto;
@@ -2325,23 +2359,87 @@ button.cs-prize-spin {
   filter: drop-shadow(0 4px 4px #46301f33);
   transition: opacity .45s;
 }
-.cs-viewer__album { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; padding: 22px; }
-.cs-viewer__album-print { width: clamp(95px, 23vw, 170px); aspect-ratio: 4/5; padding: 5px; border: 0; background: #fff8ea; color: #8f2448; cursor: pointer; box-shadow: 0 4px 13px #3a21352b; font: italic 18px Georgia,serif; }
-.cs-viewer__album-print img { width: 100%; height: 100%; object-fit: contain; }
-.cs-viewer__album-print:nth-child(odd) { transform: rotate(-3deg); }
-.cs-env__letter-decor.wine-letter-flower { width: 20%; left: -4%; bottom: -7%; transform: translateZ(15px) rotate(-15deg); }
-.cs-env__letter-decor.wedding-needlework-butterfly { width: 17%; right: -3%; top: -8%; transform: translateZ(15px) rotate(12deg); }
-.cs-env__letter-decor.gold-letter-star { width: 8%; right: 9%; bottom: -11%; transform: translateZ(15px); }
-.cs-env:is(.is-opening, .is-open) > .cs-env__letter-decor { opacity: 0; }
-.cs-experience[data-gilt-letter] .cs-cover__title { font-family: 'EB Garamond', serif; font-weight: 400; font-style: italic; color: #6a2135; }
-.cs-experience[data-gilt-letter] .cs-cover__date { font-family: 'EB Garamond', serif; text-transform: none; letter-spacing: normal; }
-.cs-experience[data-interactive-opening] > .cs-cover {
-  position: relative; inset: auto; display: block; width: min(100%, 540px); margin: auto;
-  height: auto; padding: 0; transform: none; pointer-events: auto;
+.cs-viewer__album {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 22px;
 }
-.cs-gilt-burst .star { clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
-.cs-gilt-burst .dot { border-radius: 50%; box-shadow: 0 0 4px #d4ad62; }
-.cs-gilt-burst .petal { border-radius: 90% 0 80% 10%; background: linear-gradient(140deg, #f3e0cf, #9b4f58); }
+.cs-viewer__album-print {
+  width: clamp(95px, 23vw, 170px);
+  aspect-ratio: 4/5;
+  padding: 5px;
+  border: 0;
+  background: #fff8ea;
+  color: #8f2448;
+  cursor: pointer;
+  box-shadow: 0 4px 13px #3a21352b;
+  font: italic 18px Georgia,serif;
+}
+.cs-viewer__album-print img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cs-viewer__album-print:nth-child(odd) {
+  transform: rotate(-3deg);
+}
+.cs-env__letter-decor.wine-letter-flower {
+  width: 20%;
+  left: -4%;
+  bottom: -7%;
+  transform: translateZ(15px) rotate(-15deg);
+}
+.cs-env__letter-decor.wedding-needlework-butterfly {
+  width: 17%;
+  right: -3%;
+  top: -8%;
+  transform: translateZ(15px) rotate(12deg);
+}
+.cs-env__letter-decor.gold-letter-star {
+  width: 8%;
+  right: 9%;
+  bottom: -11%;
+  transform: translateZ(15px);
+}
+.cs-env:is(.is-opening, .is-open) > .cs-env__letter-decor {
+  opacity: 0;
+}
+.cs-experience[data-gilt-letter] .cs-cover__title {
+  font-family: 'EB Garamond', serif;
+  font-weight: 400;
+  font-style: italic;
+  color: #6a2135;
+}
+.cs-experience[data-gilt-letter] .cs-cover__date {
+  font-family: 'EB Garamond', serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.cs-experience[data-interactive-opening] > .cs-cover {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: min(100%, 540px);
+  margin: auto;
+  height: auto;
+  padding: 0;
+  transform: none;
+  pointer-events: auto;
+}
+.cs-gilt-burst .star {
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+.cs-gilt-burst .dot {
+  border-radius: 50%;
+  box-shadow: 0 0 4px #d4ad62;
+}
+.cs-gilt-burst .petal {
+  border-radius: 90% 0 80% 10%;
+  background: linear-gradient(140deg, #f3e0cf, #9b4f58);
+}
 .cs-paper-surprise svg,
 .cs-paper-surprise > img {
   position: absolute;

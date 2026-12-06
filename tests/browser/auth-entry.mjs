@@ -57,9 +57,14 @@ export async function runAuthEntryBrowser(base) {
           assert.equal(nameBox.x, emailBox.x);
           assert(nameBox.y + nameBox.height < emailBox.y);
         }
-        // ui-system.css applies the shared 12px control radius to both forms.
+        // Both forms use the shared input radius from controls.css.
         for (const field of await panel.locator('.auth-input input').all()) {
-          assert.equal(await field.evaluate(node => globalThis.getComputedStyle(node).borderRadius), '12px');
+          const { actual, expected } = await field.evaluate(node => {
+            const style = globalThis.getComputedStyle(node);
+            return { actual: style.borderRadius, expected: style.getPropertyValue('--radius-sm').trim() };
+          });
+          assert.match(expected, /^[1-9][0-9]*px$/);
+          assert.equal(actual, expected);
           assert.equal(await field.evaluate(node => globalThis.getComputedStyle(node).fontSize), '16px');
           assert((await field.boundingBox()).height >= 44);
         }

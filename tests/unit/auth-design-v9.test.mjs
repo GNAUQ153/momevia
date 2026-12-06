@@ -83,7 +83,7 @@ test('Có breakpoint tablet/mobile và reduced motion, input 16px và nút mạn
   const css = src('web/css/auth-pages.css');
   for (const size of ['990px', '600px', '460px', '360px']) assert.ok(css.includes(`@media (max-width: ${size})`));
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(css, /\.auth-panel \.auth-input input\s*\{[^}]*--input-type: 1rem;/);
+  assert.match(css, /\.auth-panel \.auth-input input\s*\{[^}]*--input-type: 16px;/);
   assert.match(css, /\.auth-panel \.auth-submit\s*\{[^}]*min-height: 54px/s);
   assert.match(css, /\.auth-panel \.auth-social\s*\{[^}]*min-height: 52px/s);
 });

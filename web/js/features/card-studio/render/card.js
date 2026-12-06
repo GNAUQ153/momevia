@@ -1,4 +1,5 @@
 import { letteringFonts } from '../../../shared/card-studio/fonts.js';
+import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { html, paperLayers, svg } from './paint.js';
 import { renderUtility } from './utilities.js';
@@ -47,6 +48,8 @@ function paper(card) {
   root.append(defs, ...paperLayers(defs, shape, { color: card.paper, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34 }));
   const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
+  if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: 796, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
+    svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-width': .85 })));
   if (card.border === 'fine') root.append(line({ x: 22, y: 22, width: 556, height: 796, rx: 2, 'stroke-width': 1.4 }));
   if (card.border === 'double') root.append(line({ x: 18, y: 18, width: 564, height: 804, 'stroke-width': 2.6 }), line({ x: 27, y: 27, width: 546, height: 786, 'stroke-width': 1 }));
   if (card.border === 'scallop') root.append(svg('path', { d: scallop(CARD_SIZE, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-width': 2 }));
@@ -71,6 +74,7 @@ function shapeArt({ shape, fill = '#000000', stroke = '#000000', strokeWidth = 2
  */
 export class CardView {
   #options;
+  #event;
   element;
 
   /**
@@ -85,6 +89,7 @@ export class CardView {
   }
 
   render(design) {
+    this.#event = design.event;
     const card = design.card;
     const layer = html('div', 'cs-card__elements');
     for (const [index, model] of card.elements.entries()) {
@@ -122,6 +127,12 @@ export class CardView {
       const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
       const value = this.#options.text(model);
       const node = html('div', 'cs-el__text', value || this.#options.placeholder?.(model) || '');
+      const emphasis = props.emphasis;
+      const index = value && emphasis ? value.indexOf(emphasis) : -1;
+      if (index >= 0) {
+        const line = html('span', '', value.slice(0, index), html('em', '', emphasis), value.slice(index + emphasis.length));
+        node.replaceChildren(line);
+      }
       if (!value) node.classList.add('is-placeholder');
       Object.assign(node.style, {
         fontFamily: font.family, fontStyle: props.italic || font.style === 'italic' ? 'italic' : 'normal',
@@ -136,11 +147,11 @@ export class CardView {
     // Người nhận trúng quà trên thiệp: pháo giấy bung trong khung Random Gift.
     if (model.type === 'randomGift') return renderRandomGift(props, { ...this.#options, celebrate: Boolean(this.#options.interactive) });
     if (model.type === 'sticker') {
-      const art = renderSticker(props.sticker, props, this.#options.assetUrl);
+      const art = renderSticker(props.sticker, { ...props, videoControls: !this.#options.editing && !this.#options.thumbnail }, this.#options.assetUrl);
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');
       return art;
     }
-    if (model.type === 'utility') return renderUtility(props, this.#options);
+    if (model.type === 'utility') return renderUtility(props, { ...this.#options, event: this.#event });
     return shapeArt(props, model.width, model.height);
   }
 
@@ -152,12 +163,12 @@ export class CardView {
     if (props.frame === 'arch') frame.style.setProperty('--arch', `${model.width / 2}px`);
     if (props.frame === 'rect' && props.radius) frame.style.setProperty('--radius', `${props.radius}px`);
     const window = html('div', 'cs-photo__window');
-    if (props.assetId) {
+    if (props.assetId || props.occasionPhoto) {
       const image = document.createElement('img');
       image.alt = props.caption || '';
       image.decoding = 'async';
       image.draggable = false;
-      image.src = this.#options.assetUrl(props.assetId);
+      image.src = props.assetId ? this.#options.assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
       image.style.objectPosition = `${(props.focusX ?? .5) * 100}% ${(props.focusY ?? .5) * 100}%`;
       if ((props.zoom ?? 1) !== 1) image.style.transform = `scale(${props.zoom})`;
       window.append(image);

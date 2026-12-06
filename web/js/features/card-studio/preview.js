@@ -1,5 +1,5 @@
 import { t } from '../../core/i18n.js';
-import { createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
+import { cardTemplate, createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
 import { catalogSetAssetUrl } from '../../shared/card-studio/templates.js';
@@ -8,7 +8,10 @@ function sampleDocument(template, heroDemo) {
   const options = { copy: key => t(key) };
   const templateId = typeof template === 'string' ? template : template.id;
   const design = typeof template === 'string' ? createCardDesign({ templateId, ...options }) : createCatalogCard(template, options);
-  if (heroDemo) design.openEffect = { kind: 'none', intensity: 1, sound: false };
+  if (heroDemo) {
+    design.openEffect = { kind: 'none', intensity: 1, sound: false };
+    delete design.backgroundEffect;
+  }
   if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
   if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
@@ -25,7 +28,7 @@ function sampleDocument(template, heroDemo) {
     bindings: {
       recipientName: { value: t('cardStudio.sample.recipient') },
       senderName: { value: t('cardStudio.sample.sender') },
-      message: { value: t('cardStudio.sample.message') },
+      message: { value: t(cardTemplate(template?.definition?.templateId ?? templateId)?.messageKey ?? 'cardStudio.sample.message') },
     },
   };
 }

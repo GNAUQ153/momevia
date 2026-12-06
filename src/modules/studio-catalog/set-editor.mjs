@@ -1,5 +1,5 @@
 import { createDocument, validateDocument } from '../../../web/js/shared/canvas/index.js';
-import { cardStudioAssetIds, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
+import { cardStudioAssetIds, cardTemplate, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
 import { serverText } from '../../shared/locale.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { catalogError } from './validation.mjs';
@@ -16,6 +16,8 @@ export function setEditorView(item, locale) {
     document.assets = structuredClone(definition.assets);
     document.schemaVersion = document.registryVersion = 3;
   }
+  const messageKey = cardTemplate(definition?.templateId)?.messageKey;
+  if (messageKey) document.bindings.message.value = copy(messageKey);
   document.personalization = { version: 1, mode: definition?.personalization ?? 'manual' };
   return { id: 'catalog-set:' + item.id, title: name[locale], revision: item.revision,
     document, documentHash: hash(document) };

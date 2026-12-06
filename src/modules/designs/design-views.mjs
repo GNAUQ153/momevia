@@ -2,20 +2,36 @@ import { publicDocument } from '../../../web/js/shared/canvas/index.js';
 import { publicInvitation } from '../../../web/js/shared/canvas/invitation.js';
 import { giftStatus } from '../gifts/access.mjs';
 import { effectiveSnapshot, eventVersion } from '../gifts/event-corrections.mjs';
+import { serverText } from '../../shared/locale.mjs';
 
 const copy = value => structuredClone(value);
 
+// An older catalog stored the translation key as the set name in automatic draft titles.
+// Use the language of the saved timestamp and leave the sender's own titles alone.
+export function repairDraftTitle(title) {
+  if (!title?.startsWith('cardStudio.template.')) return title;
+  const match = /^(cardStudio\.template\.[a-z0-9_-]+\.name)( [·-] )(.+)$/.exec(title);
+  if (!match) return title;
+  const [, key, separator, time] = match;
+  const viTime = /^\d{1,2}:\d{2}\s+\d{1,2}\s+thg\s+\d{1,2}$/u;
+  const enTime = /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{1,2}:\d{2}\s[AP]M$/u;
+  if (viTime.test(time)) return serverText('vi', key) + separator + time;
+  if (enTime.test(time)) return serverText('en', key) + separator + time;
+  return title;
+}
+
 export function designView(d) {
   const document = copy(d.document);
-  return { id: d.id, title: d.title, source: copy(d.source), policy: copy(d.policy), purpose: d.provenance?.purpose, revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
+  return { id: d.id, title: repairDraftTitle(d.title), source: copy(d.source), policy: copy(d.policy), purpose: d.provenance?.purpose, revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
     ...(d.provenance?.startingLocale ? { startingLocale: d.provenance.startingLocale } : {}),
     ...(d.provenance?.selectedCardTemplate ? { selectedCardTemplate: d.provenance.selectedCardTemplate } : {}),
     createdAt: d.createdAt, updatedAt: d.updatedAt };
 }
-export const designSummary = d => ({ id: d.id, title: d.title, revision: d.revision, sourceKind: d.source.kind, updatedAt: d.updatedAt, createdAt: d.createdAt });
+export const designSummary = d => ({ id: d.id, title: repairDraftTitle(d.title), revision: d.revision, sourceKind: d.source.kind, updatedAt: d.updatedAt, createdAt: d.createdAt });
 export function giftSummary(gift) {
   return { id: gift.id, slug: gift.slug, title: gift.title || gift.templateTitle, templateId: gift.templateId, templateTitle: gift.title || gift.templateTitle,
     theme: gift.theme, recipientMode: gift.recipientMode || 'manual', recipientCount: gift.recipients?.length || 0, recipientName: gift.recipientName, senderName: gift.senderName, replyCount: gift.replyCount,
+    ...(gift.deliveryMode ? { deliveryMode: gift.deliveryMode } : {}),
     createdAt: gift.createdAt, expiresAt: gift.expiresAt, status: giftStatus(gift) };
 }
 export function publicGiftView(gift) {

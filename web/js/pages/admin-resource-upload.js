@@ -1,3 +1,5 @@
+import { selectMarkup } from '../ui/select.js';
+import { fieldMarkup as field, inputMarkup } from '../ui/controls.js';
 import { escapeHtml as e } from '../core/api.js';
 import { attr, currentLocale, t, text } from '../core/i18n.js';
 import { trapDialog } from '../features/canvas-editor/dom.js';
@@ -15,15 +17,14 @@ const mediaPath = (item, asset) => itemPath(item.kind, item.id) + '/' + (asset =
 const publicMedia = (item, asset) => path.replace('/admin/', '/') + '/' + (asset === 'audio' ? 'resource-audio' : publicRoute[item.kind]) +
   '/' + encodeURIComponent(item.id) + '/' + item.publishedRevision;
 const option = (value, label) => `<option value="${e(value)}">${label}</option>`;
-const field = (label, input) => `<label class="field"><span>${label}</span>${input}</label>`;
 
 function choiceField() {
   return `<fieldset data-upload-choose><legend>${copy('choose')}</legend>
     <div class="admin-resource-upload__lookup">
-      ${field(text('adminLibrary.search'), '<input name="find" type="search" maxlength="120">')}
+      ${field(text('adminLibrary.search'), inputMarkup({ name: 'find', type: 'search', maxlength: 120 }))}
       <button type="button" class="btn btn--outline" data-upload-find>${catalogCopy('search')}</button>
     </div>
-    ${field(copy('destination'), '<select name="itemId"></select>')}
+    ${field(copy('destination'), selectMarkup({ name: 'itemId' }))}
     <div class="admin-resource-upload__paging">
       <button type="button" class="btn btn--outline" data-upload-page="-1">${text('catalog.pagination.prev')}</button>
       <span data-upload-found role="status"></span>
@@ -40,29 +41,29 @@ function editorMarkup(destinations, newItem) {
       <button type="button" class="btn btn--outline" data-upload-dismiss>${text('common.actions.close')}</button>
     </div>
     <form data-resource-upload>
-      ${field(newItem ? text('admin.accounts.action') : copy('destinationType'), `<select name="destination">${destinations.map(type =>
-        `<option value="${type}">${copy(type)}</option>`).join('')}</select>`)}
+      ${field(newItem ? text('admin.accounts.action') : copy('destinationType'), selectMarkup({ name: 'destination' }, destinations.map(type =>
+        `<option value="${type}">${copy(type)}</option>`).join('')))}
       <div class="admin-resource-upload__columns">
         <div>
-          ${field(catalogCopy('resourceType'), `<select name="audioType">${['music', 'sfx'].map(type => option(type, catalogCopy('resource.' + type))).join('')}</select>`)}
+          ${field(catalogCopy('resourceType'), selectMarkup({ name: 'audioType' }, ['music', 'sfx'].map(type => option(type, catalogCopy('resource.' + type))).join('')))}
           ${choiceField()}
           <fieldset data-upload-create><legend>${copy('newDetails')}</legend>
-            ${newItem?.fields ?? `${field(catalogCopy('id'), '<input name="newId" maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}">')}
-            ${field(text('adminLibrary.nameVi'), '<input name="nameVi" maxlength="160">')}
-            ${field(text('adminLibrary.nameEn'), '<input name="nameEn" maxlength="160">')}`}
+            ${newItem?.fields ?? `${field(catalogCopy('id'), inputMarkup({ name: 'newId', maxlength: 80, pattern: '[a-z0-9][a-z0-9_\\-]{0,79}' }))}
+            ${field(text('adminLibrary.nameVi'), inputMarkup({ name: 'nameVi', maxlength: 160 }))}
+            ${field(text('adminLibrary.nameEn'), inputMarkup({ name: 'nameEn', maxlength: 160 }))}`}
           </fieldset>
-          ${field(catalogCopy('motion'), `<select name="motion">${['none','bob'].map(value => option(value, catalogCopy('motion.' + value))).join('')}</select>`)}
+          ${field(catalogCopy('motion'), selectMarkup({ name: 'motion' }, ['none','bob'].map(value => option(value, catalogCopy('motion.' + value))).join('')))}
         </div>
         <div>
-          ${destinations.includes('resource-new') ? field(copy('fileKind'), `<select name="newAsset"><option value="image">${copy('resource-existing')}</option><option value="audio">${copy('resource-audio')}</option></select>`) : ''}
+          ${destinations.includes('resource-new') ? field(copy('fileKind'), selectMarkup({ name: 'newAsset' }, `<option value="image">${copy('resource-existing')}</option><option value="audio">${copy('resource-audio')}</option>`)) : ''}
           ${field(`<span data-upload-file-label>${catalogCopy('file')}</span>`, '<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required>')}
           <p id="admin-resource-file-limit">${copy('fileLimit')}</p>
           <img class="admin-resource-upload__image" hidden data-upload-local ${attr('alt', 'admin.studioResources.upload.localPreview')}>
           <audio controls hidden preload="none" data-upload-local-audio ${attr('aria-label', 'admin.studioResources.upload.localAudio')}></audio>
           <fieldset data-upload-rights><legend>${copy('rights')}</legend>
-            ${field(catalogCopy('rightsAuthor'), '<input name="author" maxlength="160" required>')}
-            ${field(catalogCopy('rightsLicense'), '<input name="license" maxlength="160" required>')}
-            ${field(catalogCopy('rightsSource'), '<input name="sourceUrl" type="url" maxlength="600">')}
+            ${field(catalogCopy('rightsAuthor'), inputMarkup({ name: 'author', maxlength: 160, required: true }))}
+            ${field(catalogCopy('rightsLicense'), inputMarkup({ name: 'license', maxlength: 160, required: true }))}
+            ${field(catalogCopy('rightsSource'), inputMarkup({ name: 'sourceUrl', type: 'url', maxlength: 600 }))}
           </fieldset>
         </div>
       </div>
@@ -120,8 +121,8 @@ function resultMarkup(item, asset, stage, reasons) {
   const ready = stage === 'published';
   const button = stage === 'needsReload' ? `<button class="btn btn--outline" type="button" data-upload-reload>${copy('reloadSaved')}</button>` : '';
   const publish = stage === 'saved' && draft.definition && reasons.length ? `<form data-upload-publish>
-    ${field(catalogCopy('reason'), `<select name="reason" required><option value=""></option>
-      ${reasons.map(reason => option(reason, text('admin.audit.reason.' + reason))).join('')}</select>`)}
+    ${field(catalogCopy('reason'), selectMarkup({ name: 'reason', required: true }, `<option value=""></option>
+      ${reasons.map(reason => option(reason, text('admin.audit.reason.' + reason))).join('')}`))}
     <button class="btn btn--outline" type="submit">${catalogCopy('action.publish')}</button>
   </form>` : '';
   return `<div class="admin-resource-upload__result">

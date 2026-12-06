@@ -7,6 +7,27 @@ const path = (d, fill, stroke = 'none', width = 1.5) => svg('path', {
 });
 
 const surprises = {
+  'wedding-rings': {
+    count: 3, duration: 2350, stagger: 165, size: 40,
+    art: () => [
+      svg('circle', { cx: 8, cy: 13, r: 6, fill: 'none', stroke: '#b77c32', 'stroke-width': 2.5 }),
+      svg('circle', { cx: 15.5, cy: 11, r: 6, fill: 'none', stroke: '#e6ba76', 'stroke-width': 2.5 }),
+      path('M4 11Q5 8 8 8M12 8Q13 6 16 6', 'none', '#fff5cc', 1.25),
+    ],
+    flight: (lane, side) => [frame(.5 + (lane - .5) * .3, .62, side * 20, .48, 0),
+      frame(lane, .40, -side * 12, 1), frame(lane + side * .035, .28, side * 6, 1.1),
+      frame(lane + side * .07, .18, side * 24, .84, 0)],
+  },
+  'cap-toss': {
+    count: 5, duration: 1750, stagger: 87, size: 43,
+    art: () => [svg('image', { width: 24, height: 24, href: '/assets/envelope-studio/original-seven/graduation-cap/cap-hat-sticker.svg' })],
+    flight: (lane, side, index) => {
+      const peak = .09 + (index % 3) * .06;
+      return [frame(.5 + (lane - .5) * .35, .72, -side * 22, .5, 0),
+        frame(.5 + (lane - .5) * .8, peak + .12, side * 28, 1.05),
+        frame(lane, peak, side * 80, 1.15), frame(lane + side * .06, .62, side * 174, .75, 0)];
+    },
+  },
   'silk-ribbons': {
     count: 7, duration: 2550, stagger: 47, size: 26,
     art: color => [

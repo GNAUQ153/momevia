@@ -4,6 +4,7 @@ import { CARD_SIZE, cardPages, cardRsvpEnabled, pageCard, visibleDetailBlocks } 
 import { CardView } from './card.js';
 import { html } from './paint.js';
 import { updateCardCountdowns } from './utilities.js';
+import { calendarFile } from './calendar-file.js';
 
 // Vùng nội dung chi tiết của thiệp mời: các khối xếp dọc ngay bên dưới thiệp chính, người nhận lướt xuống để đọc.
 // Studio, Xem trước và trang người nhận dùng chung hàm này để không lệch cấu trúc khi xuất bản.
@@ -36,17 +37,6 @@ function link(label, href, className = 'cs-detail__button') {
 }
 
 // Tệp lịch .ics tạo ngay trên trình duyệt, không gửi dữ liệu đi đâu.
-function calendarFile(event, at) {
-  const stamp = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const escape = value => String(value ?? '').replace(/[\\;,]/g, match => '\\' + match).replace(/\n/g, '\\n');
-  const end = new Date(at.getTime() + 2 * 3600 * 1000);
-  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Momevia//Invitation//VI', 'BEGIN:VEVENT',
-    `UID:${stamp(at)}-${Math.random().toString(36).slice(2)}@momevia`, `DTSTAMP:${stamp(new Date())}`,
-    `DTSTART:${stamp(at)}`, `DTEND:${stamp(end)}`, `SUMMARY:${escape(event.title || t('cardStudio.details.block.saveDate.title'))}`,
-    ...(event.place ? [`LOCATION:${escape(event.place)}`] : []), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  return URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
-}
-
 // Nút thêm vào lịch (Google Calendar và tệp .ics) dùng chung cho khối "Lưu ngày" và "Lịch ngày vui".
 function calendarActions(event, at, { signal, urls }) {
   const file = html('a', 'cs-detail__button', t('cardStudio.details.downloadIcs'));

@@ -23,6 +23,7 @@ export class CardMusic {
   #source = '';
   #active = false;
   #muted = false;
+  #startMuted = false;
   #holders = new Set();
 
   constructor(labels, signal) {
@@ -46,6 +47,12 @@ export class CardMusic {
   /** Cập nhật nguồn nhạc khi dữ liệu thiệp đổi; đang phát thì chuyển sang bài mới. */
   render(design, assetUrl) {
     const source = musicSource(design, assetUrl);
+    const startMuted = Boolean(design?.music?.startMuted);
+    if (this.#startMuted !== startMuted) {
+      this.#startMuted = this.#muted = startMuted;
+      if (this.#muted) this.#audio?.pause();
+      this.#sync();
+    }
     if (source === this.#source) return;
     this.#source = source;
     this.#audio?.pause();
@@ -70,6 +77,7 @@ export class CardMusic {
 
   stop() {
     this.#active = false;
+    if (this.#startMuted) this.#muted = true;
     this.#holders.clear();
     if (this.#audio) {
       this.#audio.pause();

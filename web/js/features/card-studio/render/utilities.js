@@ -1,5 +1,8 @@
 import { t } from '../../../core/i18n.js';
 import { html } from './paint.js';
+import { calendarFile } from './calendar-file.js';
+import { renderKeepsake } from './keepsake.js';
+import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
 
 const timeZone = 'Asia/Ho_Chi_Minh';
 const locale = () => globalThis.document.documentElement.lang || 'vi';
@@ -91,14 +94,32 @@ function monthCalendar(dateTime) {
     html('div', 'cs-utility__calendar', ...weekdays, ...cells));
 }
 
-export function renderUtility(props, { assetUrl, interactive, onRsvp }) {
-  const { kind, text, dateTime } = props;
+export function renderUtility(props, { assetUrl, interactive, onRsvp, event }) {
+  if (Object.hasOwn(keepsakeBlocks, props.kind)) return renderKeepsake(props, { assetUrl, interactive, event });
+  const { kind, text } = props;
+  const dateTime = props.dateTime || (event?.date && event.time ? event.date + 'T' + event.time : '');
   const title = t('cardStudio.tf.utility.' + kind);
   const root = html('div', 'cs-utility cs-utility--' + kind);
   const label = html('strong', '', title);
   const date = dateTime ? new Date(dateTime + '+07:00') : null;
+  if (kind === 'save-date') {
+    const action = html(interactive && date ? 'a' : 'span', 'cs-utility__action', text || title);
+    if (interactive && date) {
+      action.href = '#';
+      action.download = 'momevia-event.ics';
+      action.addEventListener('click', () => {
+        const end = props.endTime ? new Date(dateTime.slice(0, 10) + 'T' + props.endTime + ':00+07:00') : null;
+        if (end && end < date) end.setUTCDate(end.getUTCDate() + 1);
+        const url = calendarFile({ ...event, place: event?.mapQuery || event?.place }, date, end);
+        action.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
+    root.append(action);
+    return root;
+  }
   if (kind === 'map') {
-    mapUtility(root, props, interactive);
+    mapUtility(root, { ...props, text: props.text?.trim() || event?.mapQuery || event?.place }, interactive);
     return root;
   }
   if (kind === 'countdown' && date) {

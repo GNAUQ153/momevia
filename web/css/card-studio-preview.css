@@ -213,6 +213,11 @@
 }
 
 /* Điện thoại thật: hộp thoại toàn màn hình, bỏ khung máy giả và nút chọn khung. */
+@media (min-width: 721px) and (max-width: 940px) {
+  .cs-preview__head { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
+  .cs-preview__heading { grid-column: 1 / -1; }
+  .cs-preview__devices { justify-self: start; }
+}
 @media (max-width: 720px) {
   .cs-preview {
     width: 100vw;

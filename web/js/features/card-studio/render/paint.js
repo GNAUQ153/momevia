@@ -37,6 +37,8 @@ export function luminance(hex) {
 }
 
 const PATTERN_TILES = Object.freeze({
+  'ruled-paper': (color, size) => [svg('path', { d: `M0 ${size - 1} H${size}`, stroke: color, opacity: .54, 'stroke-width': 1 })],
+  'birthday-liner': (_color, size) => [svg('image', { href: '/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg', width: size, height: size })],
   gingham: (color, size) => [
     svg('rect', { width: size, height: size / 2, fill: color, opacity: .32 }),
     svg('rect', { width: size / 2, height: size, fill: color, opacity: .32 }),
@@ -68,6 +70,7 @@ const PATTERN_TILES = Object.freeze({
 export function patternPaint(defs, kind, color, { size = 28, rotate = 0 } = {}) {
   const tile = PATTERN_TILES[kind];
   if (!tile) return null;
+  if (kind === 'birthday-liner') size = 100;
   const id = uid(`pattern-${kind}`);
   defs.append(svg('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse',
     patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...tile(color, size)));

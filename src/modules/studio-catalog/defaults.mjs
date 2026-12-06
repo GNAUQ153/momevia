@@ -34,7 +34,7 @@ export function studioCatalogDefaults() {
       mode: set.mode, topics: set.themes, definition: { type: 'builtin', templateId: set.id },
     })),
     ...STICKERS.map((sticker, order) => seed('sticker', sticker.id, order, {
-      name: copy('cardStudio.sticker.' + sticker.id), topics: sticker.themes, placements: CATALOG_PLACEMENTS,
+      name: copy('cardStudio.sticker.' + sticker.id), topics: sticker.themes, placements: sticker.placements ?? CATALOG_PLACEMENTS,
       definition: { type: 'builtin', stickerId: sticker.id, animated: Boolean(sticker.motion), thumbnail: sticker.src ?? null },
     })),
     ...topics.map((id, order) => seed('topic', id, order, {

@@ -3,6 +3,8 @@
 // Module dùng chung client/server: không chạm DOM, mọi giá trị đều được kiểm tra chặt trước khi lưu hoặc xuất bản.
 
 import { letteringFonts, quickFontPresets } from './fonts.js';
+import { occasionPhotoIds } from './occasion-photos.js';
+import { keepsakeBlocks } from './keepsake-blocks.js';
 import { stickerById } from './stickers.js';
 import { UPLOADED_STICKER } from './managed-stickers.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
@@ -44,52 +46,70 @@ export function itemRotation(items, kind) {
 export const CARD_CHOICES = Object.freeze({
   mode: ['greeting', 'invitation'],
   envelopeShape: ['classic', 'pointed', 'square', 'wallet'],
+  envelopeArtwork: ['none', 'burgundy', 'noel'],
+  openingInteraction: ['envelope', 'gilt-letter', 'calendar', 'snapshot', 'focus'],
   material: ['cotton', 'linen', 'kraft', 'pearl', 'vellum'],
   texture: ['none', 'fiber', 'linen', 'speckle', 'grain'],
-  pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti'],
-  sealKind: ['wax', 'ribbon', 'sticker', 'none'],
+  pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti', 'birthday-liner', 'ruled-paper'],
+  sealKind: ['wax', 'ribbon', 'sticker', 'rose-relief', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
-  openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'stars', 'gold-dust', 'bubbles', 'leaves'],
+  openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'cap-toss', 'wedding-rings', 'gilt-petal-burst', 'stars', 'gold-dust', 'bubbles', 'leaves', 'butterfly-flock', 'butterfly-glide', 'boxing-glove'],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
-  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop'],
+  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners'],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],
   font: [...new Set([...quickFontPresets, ...letteringFonts.map(([id]) => id)])],
   align: ['left', 'center', 'right'],
-  binding: ['none', 'recipientName', 'senderName', 'message'],
+  binding: ['none', 'recipientName', 'senderName', 'message', 'eventDate', 'eventMonth', 'eventDay', 'eventTime', 'eventAddress'],
   frame: ['rect', 'arch', 'circle', 'polaroid', 'stamp'],
   shape: ['line', 'rect', 'ellipse', 'divider'],
   item: ['card', 'record', 'photo', 'video', 'sticker', 'gift', 'decor'],
-  utility: ['calendar', 'dateTime', 'map', 'countdown', 'schedule', 'album', 'rsvp'],
+  utility: ['calendar', 'dateTime', 'save-date', 'map', 'countdown', 'schedule', 'album', 'rsvp', ...Object.keys(keepsakeBlocks)],
   // Bản đồ: khung Google Maps nhúng hình vuông hoặc nút mở liên kết Google Maps.
   mapDisplay: ['embed', 'button'],
   // Trang trí trong phong thư: chạm vào thì rung nhẹ hoặc phát sáng.
   decorEffect: ['shake', 'glow'],
 });
 
+// Earlier cards stored both the opening animation and its trailing particles in openEffect.
+const ambientOnly = ['stars', 'gold-dust', 'bubbles', 'leaves', 'butterfly-glide'];
+export const OPENING_EFFECTS = CARD_CHOICES.openEffect.filter(kind => !ambientOnly.includes(kind));
+export const AMBIENT_EFFECTS = ['confetti', 'petals', 'sparkles', 'snow', 'hearts', 'fireflies', ...ambientOnly];
+export const cardOpeningEffects = design => {
+  const kind = design.openEffect.kinds?.[0] ?? design.openEffect.kind;
+  return OPENING_EFFECTS.includes(kind) && kind !== 'none' ? [kind] : [];
+};
+
+export function cardBackgroundEffect(design) {
+  if (design.backgroundEffect) return design.backgroundEffect;
+  const { kind, intensity } = design.openEffect;
+  const ambient = kind === 'petals-spiral' ? 'petals' : kind;
+  return { kinds: AMBIENT_EFFECTS.includes(ambient) ? [ambient] : [], intensity };
+}
+
 const OBJECT_KEYS = Object.freeze({
-  design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details'],
-  music: ['trackId', 'assetId', 'title'],
-  envelope: ['shape', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers'],
+  design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'backgroundEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details'],
+  music: ['trackId', 'assetId', 'title', 'startMuted'],
+  envelope: ['shape', 'artwork', 'opening', 'letter', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers'],
   liner: ['color', 'pattern', 'patternColor'],
   seal: ['kind', 'color', 'mark', 'text'],
-  openEffect: ['kind', 'intensity', 'sound'],
+  openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent'],
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'elements'],
   page: ['id', 'title', 'card'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
-  recordItem: ['kind', 'trackId', 'assetId', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
-  photoItem: ['kind', 'assetId', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
-  videoItem: ['kind', 'assetId', 'posterId', 'x', 'y', 'rotation', 'layer'],
+  recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
+  photoItem: ['kind', 'assetId', 'photoAssetIds', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
+  videoItem: ['kind', 'assetId', 'empty', 'posterId', 'x', 'y', 'rotation', 'layer'],
   stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'x', 'y', 'rotation', 'layer'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'mode', 'prizes', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
   decor: ['id', 'stickerId', 'assetId', 'effect', 'x', 'y', 'layer'],
-  utility: ['kind', 'text', 'dateTime', 'photoAssetIds', 'display', 'link'],
+  utility: ['kind', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
-  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding'],
-  image: ['assetId', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
-  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'loopCount'],
+  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix'],
+  image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
+  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
 
@@ -240,7 +260,7 @@ function validateStickerSource(value, key, path, stickerIds, assetIds) {
   }
 }
 
-function validateElement(element, path, { stickerIds, assetIds }) {
+function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
   object(element, path, OBJECT_KEYS.element, ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'props']);
   identifier(element.id, `${path}.id`);
   choice(element.type, `${path}.type`, CARD_CHOICES.elementType);
@@ -260,6 +280,8 @@ function validateElement(element, path, { stickerIds, assetIds }) {
     choice(props.align, `${at}.align`, CARD_CHOICES.align);
     optional(props, 'weight', value => number(value, `${at}.weight`, 300, 900));
     optional(props, 'italic', value => boolean(value, `${at}.italic`));
+    optional(props, 'emphasis', value => text(value, at + '.emphasis', CARD_LIMITS.text));
+    optional(props, 'suffix', value => text(value, at + '.suffix', 80));
     optional(props, 'underline', value => boolean(value, `${at}.underline`));
     optional(props, 'strike', value => boolean(value, `${at}.strike`));
     optional(props, 'letterSpacing', value => number(value, `${at}.letterSpacing`, -5, 40));
@@ -273,6 +295,7 @@ function validateElement(element, path, { stickerIds, assetIds }) {
       if (!assetIds.has(props.assetId)) fail(`${at}.assetId`, 'ảnh chưa được khai báo trong assets.');
     }
     choice(props.frame, `${at}.frame`, CARD_CHOICES.frame);
+    optional(props, 'occasionPhoto', value => choice(value, `${at}.occasionPhoto`, occasionPhotoIds));
     for (const key of ['focusX', 'focusY']) optional(props, key, value => number(value, `${at}.${key}`, 0, 1));
     optional(props, 'zoom', value => number(value, `${at}.zoom`, 1, 4));
     optional(props, 'radius', value => number(value, `${at}.radius`, 0, 300));
@@ -288,6 +311,10 @@ function validateElement(element, path, { stickerIds, assetIds }) {
       if (!stickerById(props.sticker)?.motion || (value !== 'infinite' && !(Number.isSafeInteger(value) && value >= 1)))
         fail(`${at}.loopCount`, 'sticker động nhận số lượt nguyên dương hoặc infinite.');
     });
+    optional(props, 'videoAssetId', id => {
+      if (!stickerById(props.sticker)?.photoWindow || !videoIds?.has(id) || props.photoAssetIds?.length)
+        fail(at + '.videoAssetId', 'Cần video đã khai báo và khung trống.');
+    });
     optional(props, 'photoAssetIds', ids => {
       const field = `${at}.photoAssetIds`;
       const limit = props.sticker === 'instant-print' ? CARD_LIMITS.printPhotos : stickerById(props.sticker)?.photoWindow ? 1 : 0;
@@ -301,13 +328,17 @@ function validateElement(element, path, { stickerIds, assetIds }) {
   } else if (element.type === 'utility') {
     object(props, at, OBJECT_KEYS.utility, ['kind']);
     choice(props.kind, at + '.kind', CARD_CHOICES.utility);
+    optional(props, 'endTime', value => {
+      if (props.kind !== 'save-date' || typeof value !== 'string' || (value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)))
+        fail(at + '.endTime', 'Giờ kết thúc không hợp lệ.');
+    });
     optional(props, 'text', value => text(value, at + '.text', CARD_LIMITS.eventLong));
     optional(props, 'dateTime', value => {
       if (typeof value !== 'string' || (value && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || !Number.isFinite(dateTimeStamp(value)))))
         fail(at + '.dateTime', 'Ng\u00e0y gi\u1edd kh\u00f4ng h\u1ee3p l\u1ec7.');
     });
     optional(props, 'photoAssetIds', ids => {
-      if (props.kind !== 'album' || !Array.isArray(ids) || ids.length > CARD_LIMITS.printPhotos || new Set(ids).size !== ids.length)
+      if (!['album', 'film-album'].includes(props.kind) || !Array.isArray(ids) || ids.length > CARD_LIMITS.printPhotos || new Set(ids).size !== ids.length)
         fail(at + '.photoAssetIds', 'Album nh\u1eadn t\u1ed1i \u0111a ba \u1ea3nh kh\u00e1c nhau.');
       for (const id of ids) if (!assetIds.has(id)) fail(at + '.photoAssetIds', '\u1ea2nh ch\u01b0a \u0111\u01b0\u1ee3c khai b\u00e1o.');
     });
@@ -430,15 +461,22 @@ function validatePageCard(card, path, context, ids) {
  * @param {{ stickerIds: Set<string>, templateIds: Set<string>, assetIds?: Set<string>, path?: string }} context
  */
 export function validateCardDesign(value, { stickerIds, templateIds, assetIds = new Set(), audioIds = new Set(), videoIds = new Set(), musicIds = new Set(), path = 'cardStudio' }) {
-  object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => !['event', 'pages', 'details', 'music'].includes(key)));
+  object(value, path, OBJECT_KEYS.design, OBJECT_KEYS.design.filter(key => !['event', 'pages', 'details', 'music', 'backgroundEffect'].includes(key)));
   if (value.version !== CARD_STUDIO_VERSION) fail(`${path}.version`, `phải là ${CARD_STUDIO_VERSION}.`);
   choice(value.mode, `${path}.mode`, CARD_CHOICES.mode);
   if (value.templateId !== null && !templateIds.has(value.templateId)) fail(`${path}.templateId`, 'mẫu không tồn tại.');
-  const context = { stickerIds, assetIds };
+  const context = { stickerIds, assetIds, videoIds };
 
   const envelope = value.envelope;
-  object(envelope, `${path}.envelope`, OBJECT_KEYS.envelope);
+  object(envelope, `${path}.envelope`, OBJECT_KEYS.envelope, OBJECT_KEYS.envelope.filter(key => !['artwork', 'opening', 'letter'].includes(key)));
+  optional(envelope, 'letter', letter => {
+    const keys = ['kicker', 'title', 'note'];
+    object(letter, path + '.envelope.letter', keys, []);
+    for (const key of keys) optional(letter, key, value => text(value, path + '.envelope.letter.' + key, DETAIL_LIMITS.cover));
+  });
+  if (envelope.opening !== undefined) choice(envelope.opening, `${path}.envelope.opening`, CARD_CHOICES.openingInteraction);
   choice(envelope.shape, `${path}.envelope.shape`, CARD_CHOICES.envelopeShape);
+  if (envelope.artwork !== undefined) choice(envelope.artwork, `${path}.envelope.artwork`, CARD_CHOICES.envelopeArtwork);
   color(envelope.color, `${path}.envelope.color`);
   choice(envelope.material, `${path}.envelope.material`, CARD_CHOICES.material);
   choice(envelope.texture, `${path}.envelope.texture`, CARD_CHOICES.texture);
@@ -460,10 +498,25 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   choice(seal.mark, `${path}.seal.mark`, CARD_CHOICES.sealMark);
   text(seal.text, `${path}.seal.text`, CARD_LIMITS.initials);
 
-  object(value.openEffect, `${path}.openEffect`, OBJECT_KEYS.openEffect);
+  object(value.openEffect, `${path}.openEffect`, OBJECT_KEYS.openEffect, ['kind', 'intensity', 'sound']);
   choice(value.openEffect.kind, `${path}.openEffect.kind`, CARD_CHOICES.openEffect);
   number(value.openEffect.intensity, `${path}.openEffect.intensity`, 1, 3);
   boolean(value.openEffect.sound, `${path}.openEffect.sound`);
+  optional(value.openEffect, 'kinds', kinds => {
+    const at = path + '.openEffect.kinds';
+    if (!Array.isArray(kinds) || kinds.length > OPENING_EFFECTS.length - 1 || new Set(kinds).size !== kinds.length) fail(at, 'cần danh sách hiệu ứng không trùng nhau.');
+    for (const kind of kinds) choice(kind, at, OPENING_EFFECTS.filter(item => item !== 'none'));
+    if (value.openEffect.kind !== (kinds[0] ?? 'none')) fail(path + '.openEffect.kind', 'phải khớp với hiệu ứng đầu tiên.');
+  });
+  optional(value, 'backgroundEffect', effect => {
+    const at = path + '.backgroundEffect';
+    object(effect, at, ['kinds', 'intensity']);
+    if (!Array.isArray(effect.kinds) || effect.kinds.length > AMBIENT_EFFECTS.length || new Set(effect.kinds).size !== effect.kinds.length)
+      fail(at + '.kinds', 'cần danh sách hiệu ứng nền không trùng nhau.');
+    for (const kind of effect.kinds) choice(kind, at + '.kinds', AMBIENT_EFFECTS);
+    number(effect.intensity, at + '.intensity', 1, 3);
+    choice(value.openEffect.kind, path + '.openEffect.kind', OPENING_EFFECTS);
+  });
 
   object(value.background, `${path}.background`, OBJECT_KEYS.background);
   choice(value.background.kind, `${path}.background.kind`, CARD_CHOICES.background);
@@ -476,6 +529,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     optional(music, 'trackId', id => choice(id, `${path}.music.trackId`, CARD_RECORD_TRACKS));
     optional(music, 'assetId', id => { if (!musicIds.has(id)) fail(`${path}.music.assetId`, 'nhạc nền chưa được khai báo trong assets.'); });
     optional(music, 'title', title => text(title, `${path}.music.title`, CARD_MUSIC_LIMITS.title));
+    optional(music, 'startMuted', value => boolean(value, path + '.music.startMuted'));
   });
 
   const elementIds = new Set();
@@ -515,17 +569,27 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       optional(item, 'color', value => color(value, itemPath + '.color'));
       optional(item, 'title', value => text(value, itemPath + '.title', 100));
       optional(item, 'message', value => text(value, itemPath + '.message', 400));
-      if (Object.hasOwn(item, 'trackId') === Object.hasOwn(item, 'assetId'))
+      optional(item, 'empty', value => boolean(value, itemPath + '.empty'));
+      if ([Object.hasOwn(item, 'trackId'), Object.hasOwn(item, 'assetId'), item.empty].filter(Boolean).length !== 1)
         fail(itemPath, 'chỉ chọn một nguồn âm cho đĩa than.');
       optional(item, 'trackId', value => choice(value, `${itemPath}.trackId`, CARD_RECORD_TRACKS));
-      if (Object.hasOwn(item, 'assetId') && !audioIds.has(item.assetId))
+      optional(item, 'fullTrack', value => {
+        boolean(value, itemPath + '.fullTrack');
+        if (value && !musicIds.has(item.assetId)) fail(itemPath + '.assetId', 'bản nhạc chưa được khai báo.');
+      });
+      if (Object.hasOwn(item, 'assetId') && !(item.fullTrack ? musicIds : audioIds).has(item.assetId))
         fail(`${itemPath}.assetId`, 'âm thanh chưa được khai báo trong assets.');
     } else if (key === 'photo') {
       if (!assetIds.has(item.assetId)) fail(`${itemPath}.assetId`, 'ảnh chưa được khai báo trong assets.');
+      optional(item, 'photoAssetIds', ids => {
+        if (!Array.isArray(ids) || ids[0] !== item.assetId || ids.length > CARD_LIMITS.printPhotos ||
+            new Set(ids).size !== ids.length || ids.some(id => !assetIds.has(id))) fail(itemPath + '.photoAssetIds', 'Bộ ảnh không hợp lệ.');
+      });
       optional(item, 'caption', value => text(value, itemPath + '.caption', 120));
       optional(item, 'frame', value => choice(value, itemPath + '.frame', CARD_CHOICES.frame));
     } else if (key === 'video') {
-      if (!videoIds.has(item.assetId)) fail(itemPath + '.assetId', 'Video chưa được khai báo.');
+      optional(item, 'empty', value => boolean(value, itemPath + '.empty'));
+      if (item.empty ? Object.hasOwn(item, 'assetId') : !videoIds.has(item.assetId)) fail(itemPath + '.assetId', 'Video chưa được khai báo.');
       optional(item, 'posterId', id => { if (!assetIds.has(id)) fail(itemPath + '.posterId', 'Ảnh bìa chưa được khai báo.'); });
     } else if (key === 'gift') {
       for (const field of ['color', 'ribbon']) optional(item, field, value => color(value, `${itemPath}.${field}`));
@@ -629,8 +693,8 @@ export function cardRsvpSchedule(design) {
 export function cardStudioAssetIds(design) {
   if (!design) return [];
   const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...design.envelope.stickers];
-  const media = elements.flatMap(({ props }) => [props.assetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
-  const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId, ...(item.prizes ?? []).map(prize => prize.assetId)]);
+  const media = elements.flatMap(({ props }) => [props.assetId, props.videoAssetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
+  const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId, ...(item.photoAssetIds ?? []), ...(item.prizes ?? []).map(prize => prize.assetId)]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);
   const decor = (design.items.decor?.stickers ?? []).map(item => item.assetId);
   return [...new Set([...media, ...inserts, ...decor, ...details, design.music?.assetId].filter(Boolean))];
@@ -640,7 +704,7 @@ export function cardStudioAssetIds(design) {
 // Only rewrite references, since authored text may itself contain a UUID.
 export function remapCardMedia(object, mapping) {
   for (const [key, value] of Object.entries(object)) {
-    if ((key === 'assetId' || key === 'posterId') && mapping.has(value)) object[key] = mapping.get(value);
+    if ((key === 'assetId' || key === 'posterId' || key === 'videoAssetId') && mapping.has(value)) object[key] = mapping.get(value);
     else if (key === 'photoAssetIds' || key === 'assetIds') object[key] = value.map(id => mapping.get(id) ?? id);
     else if (value && typeof value === 'object') remapCardMedia(value, mapping);
   }

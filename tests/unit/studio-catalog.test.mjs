@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -8,7 +8,7 @@ import { Router } from '../../src/shared/http.mjs';
 import { createAdminAudit } from '../../src/modules/admin-audit/index.mjs';
 import { createStudioCatalog, registerStudioCatalogRoutes } from '../../src/modules/studio-catalog/index.mjs';
 import { resourceChoices } from '../../web/js/shared/card-studio/managed-resources.js';
-import { STICKERS, STICKER_THEMES, stickerById } from '../../web/js/shared/card-studio/index.js';
+import { CARD_TEMPLATE_IDS, STICKERS, STICKER_THEMES, stickerById } from '../../web/js/shared/card-studio/index.js';
 
 const admin = { sub: 'qa-admin', role: 'admin' };
 const anotherAdmin = { sub: 'qa-second-admin', role: 'admin' };
@@ -33,9 +33,9 @@ const change = expectedRevision => ({ expectedRevision, reason: requested });
 test('Built-in catalog preserves stable IDs and order, including retired aliases as read-only compatibility', async t => {
   const { catalog } = await fixture(t);
   const before = await catalog.publicList();
-  assert.equal(before.sets.length, 5);
+  assert.deepEqual(before.sets.map(set => set.id), CARD_TEMPLATE_IDS);
   assert.deepEqual(before.stickers.map(item => item.id), STICKERS.map(item => item.id));
-  assert.equal(before.stickers.filter(item => item.definition.animated).length, 20);
+  assert.equal(before.stickers.filter(item => item.definition.animated).length, 60);
   assert(STICKER_THEMES.every(id => before.topics.some(item => item.id === id)));
   assert(before.topics.some(item => item.id === 'wedding'));
   assert(before.resources.filter(item => item.resourceType === 'music').every(item => !Object.hasOwn(item, 'rights')));
@@ -46,6 +46,49 @@ test('Built-in catalog preserves stable IDs and order, including retired aliases
   assert((await catalog.seed()) > 720);
   assert.equal(await catalog.seed(), 0);
   assert.deepEqual(await catalog.publicList(), before);
+});
+
+test('repairs untranslated sticker names in saved catalog without overwriting custom names', async t => {
+  const { catalog, config } = await fixture(t);
+  await catalog.seed();
+  const state = JSON.parse(await readFile(config.filepath, 'utf8'));
+  const item = state.items.find(row => row.kind === 'sticker' && row.id === 'little-jellyfish');
+  const version = state.versions.find(row => row.kind === item.kind && row.id === item.id);
+  const key = 'cardStudio.sticker.' + item.id;
+  item.draft.name = { vi: key, en: 'Custom jellyfish' };
+  item.published.name = { vi: key, en: key };
+  version.content.name = { vi: key, en: key };
+  await writeFile(config.filepath, JSON.stringify(state));
+
+  const detail = (await catalog.detail(admin, 'sticker', item.id)).item;
+  assert.deepEqual(detail.draft.name, { vi: 'Sứa nhỏ bơi', en: 'Custom jellyfish' });
+  assert.deepEqual(detail.published.name, { vi: 'Sứa nhỏ bơi', en: 'Swimming jellyfish' });
+  assert.equal((await catalog.publicList({ kind: 'sticker' })).stickers.find(row => row.id === item.id).name.vi, 'Sứa nhỏ bơi');
+  assert.equal((await catalog.adminList(admin, { kind: 'sticker', q: 'Sứa nhỏ bơi' })).items[0].id, item.id);
+  assert.equal((await catalog.getPublishedVersion('sticker', item.id, 1)).name.vi, 'Sứa nhỏ bơi');
+  assert.equal((await catalog.history(admin, 'sticker', item.id, {})).items[0].content.name.vi, 'Sứa nhỏ bơi');
+  await catalog.command(admin, 'sticker', item.id, 'hide', change(1));
+  assert.deepEqual((await catalog.detail(admin, 'sticker', item.id)).item.draft.name, detail.draft.name);
+});
+
+test('saved set translation keys resolve in the catalog and editor while custom copy survives', async t => {
+  const { catalog, config } = await fixture(t);
+  await catalog.seed();
+  const state = JSON.parse(await readFile(config.filepath, 'utf8'));
+  const id = 'valentine-post';
+  const item = state.items.find(row => row.kind === 'set' && row.id === id);
+  const version = state.versions.find(row => row.kind === 'set' && row.id === id);
+  for (const content of [item.draft, item.published, version.content]) {
+    content.name = { vi: 'cardStudio.template.valentine-post.name', en: 'A custom Valentine' };
+    content.description = { vi: 'cardStudio.template.valentine-post.note', en: 'Custom note' };
+  }
+  await writeFile(config.filepath, JSON.stringify(state));
+  for (const entry of [(await catalog.publicList({ kind: 'set' })).sets.find(set => set.id === id),
+    await catalog.getPublishedVersion('set', id, 1), (await catalog.detail(admin, 'set', id)).item.draft]) {
+    assert.deepEqual(entry.name, { vi: 'Thư gửi người thương', en: 'A custom Valentine' });
+    assert.equal(entry.description.vi, 'Một xấp thư buộc dây và dấu tim trên nền hồng phấn.');
+    assert.equal(entry.description.en, 'Custom note');
+  }
 });
 
 test('JSON concurrency, immutable published versions and hidden item restore', async t => {
@@ -115,7 +158,7 @@ test('Public catalog works without a session and Admin routes guard before input
   const base = 'http://127.0.0.1:' + server.address().port;
   const publicCatalog = await fetch(base + '/studio-catalog?kind=set');
   assert.equal(publicCatalog.status, 200);
-  assert.equal((await publicCatalog.json()).sets.length, 5);
+  assert.deepEqual((await publicCatalog.json()).sets.map(set => set.id), CARD_TEMPLATE_IDS);
   const privateCatalog = base + '/admin/studio-catalog';
   assert.equal((await fetch(privateCatalog)).status, 401);
   for (const role of [sender, creator]) {

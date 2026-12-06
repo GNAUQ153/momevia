@@ -1,0 +1,222 @@
+* {
+  box-sizing: border-box;
+}
+:host {
+  margin: 0;
+  background: #cbdde5;
+  color: #242424;
+  font-family: Georgia,serif;
+}
+button,a {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+button:focus-visible,a:focus-visible {
+  outline: 3px solid #a51c30;
+  outline-offset: 5px;
+}
+section {
+  position: relative;
+  padding: 64px 25px;
+  text-align: center;
+}
+h1,h2,.hand {
+  font-family: 'Comic Sans MS','Bradley Hand',cursive;
+  font-weight: 700;
+  color: #b91f32;
+  line-height: 1.08;
+}
+h1 {
+  font-size: clamp(37px,10vw,66px);
+  margin: 12px 0;
+}
+h2 {
+  font-size: 38px;
+  margin: 12px 0 25px;
+}
+p {
+  line-height: 1.65;
+}
+small,.eyebrow {
+  font: bold 11px Arial;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.openbtn,.action {
+  border: 0;
+  background: #b91f32;
+  color: #fff9ed;
+  padding: 14px 23px;
+  border-radius: 30px;
+  text-decoration: none;
+  display: inline-block;
+  font-weight: bold;
+  margin: 8px;
+}
+.hint {
+  font-size: 14px;
+  color: #8c2636;
+}
+.tape {
+  display: block;
+  width: 95px;
+  height: 24px;
+  background: #e9a8b399;
+  transform: rotate(-8deg);
+  margin: 0 auto -10px;
+  position: relative;
+  z-index: 2;
+}
+.hidden {
+  display: none;
+}
+.fold {
+  animation: fold .65s both;
+}
+:host {
+  background: #d2dce0;
+}
+section {
+  padding: 65px 28px;
+}
+h2 {
+  font-size: clamp(30px,8vw,43px);
+}
+.report {
+  background: #fff9e9;
+  padding: 22px 15px;
+  box-shadow: 3px 6px 0 #0001;
+  transform: rotate(-2deg);
+  text-align: left;
+}
+.report div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #aaa;
+  padding: 14px 0;
+}
+.grade {
+  color: #b91f32;
+  font: bold italic 25px Georgia;
+  opacity: 0;
+}
+.graded .grade {
+  opacity: 1;
+  animation: ink .6s both;
+}
+.stamp {
+  display: inline-block;
+  border: 4px double #b91f32;
+  color: #b91f32;
+  padding: 7px;
+  font: bold 25px Georgia;
+  transform: rotate(-9deg);
+  margin: 20px 0;
+}
+.quiz button,.rsvp button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 2px solid transparent;
+  padding: 13px;
+  font-size: 19px;
+}
+.quiz button[aria-pressed=true],.rsvp button[aria-pressed=true] {
+  border: 2px solid #b91f32;
+  border-radius: 48%;
+  transform: rotate(-2deg);
+}
+.note {
+  background: #fff9e9;
+  padding: 25px;
+  box-shadow: 3px 5px 8px #0002;
+  transform: rotate(2deg);
+}
+.tapeButton {
+  background: #d7c8a58c;
+  border: 0;
+  padding: 10px 28px;
+  transform: rotate(-8deg);
+  touch-action: none;
+}
+.ticket {
+  background: #fff9e9;
+  border: 2px solid #b91f32;
+  padding: 22px 12px;
+  color: #b91f32;
+  transform: translateY(25px);
+  transition: transform .6s;
+}
+.ticket.out {
+  transform: translateY(-10px);
+}
+.stub {
+  border-top: 2px dashed #b91f32;
+  margin-top: 20px;
+  padding-top: 14px;
+}
+.ribbon {
+  touch-action: none;
+  background: none;
+  border: 0;
+  color: #b91f32;
+  font-size: 65px;
+  line-height: 1;
+}
+.diploma {
+  background: #fff9e9;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: inset 0 0 12px #bba78b;
+  max-height: 110px;
+  overflow: hidden;
+  transition: max-height .6s;
+}
+.diploma.unrolled {
+  max-height: 350px;
+}
+.paperclip {
+  position: absolute;
+  right: 38px;
+  top: 45px;
+  width: 18px;
+  height: 48px;
+  border: 3px solid #888;
+  border-radius: 12px;
+  transform: rotate(18deg);
+}
+.hint {
+  line-height: 1.5;
+}
+.pen {
+  display: inline-block;
+  width: 100px;
+  height: 8px;
+  background: #b91f32;
+  transform: rotate(-22deg);
+  border-radius: 3px;
+}
+.pen:after {
+  content: '';
+  display: block;
+  border-left: 14px solid #333;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  margin-left: 100px;
+}
+button:disabled {
+  opacity: .5;
+}
+.action {
+  font-size: 15px;
+}
+:host { display:block; width:100%; height:100%; overflow:auto; }
+section { padding:24px; text-align:center; }
+[hidden],.hidden {display:none!important}
+@media (prefers-reduced-motion:reduce) { *, *::after { transition:none!important; animation:none!important; } }

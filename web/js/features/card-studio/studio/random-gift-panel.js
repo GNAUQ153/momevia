@@ -1,4 +1,5 @@
 import { t } from '../../../core/i18n.js';
+import { createTextControl } from '../../../ui/controls.js';
 import { CARD_LIMITS, elementId } from '../../../shared/card-studio/model.js';
 import { addPrize, GIFT_MODES, prizeGroups, removePrize, setPrizeWeight } from '../../../shared/card-studio/random-gift.js';
 import { icon } from './icons.js';
@@ -29,6 +30,7 @@ export function giftBoxPrizes(api) {
 
 export function randomGiftPanel(target, api, set) {
   const id = target.id;
+  const canUpload = id === GIFT_BOX_PRIZES || api.canUploadDesignMedia;
   // Hộp quà cũ (chỉ có lời nhắn) chưa có danh sách quà: coi như danh sách rỗng.
   const read = design => {
     const props = target.read(design);
@@ -37,13 +39,12 @@ export function randomGiftPanel(target, api, set) {
   const edit = mutate => target.edit(props => mutate(props.prizes), 'prizes');
   const mode = choices({ label: label('mode'), options: GIFT_MODES.map(key => [key, label(key)]),
     read: design => read(design).mode, write: value => target.edit(props => { props.mode = value; }, 'mode') });
-  const input = html('input', 'cs-input');
-  input.maxLength = CARD_LIMITS.text;
-  input.placeholder = label('name');
-  input.setAttribute('aria-label', label('name'));
+  const input = createTextControl({ class: 'cs-input', maxlength: CARD_LIMITS.text,
+    placeholder: label('name'), 'aria-label': label('name') });
   const photo = html('input');
   Object.assign(photo, { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
   const pick = button(label('addPhoto'), () => photo.click(), { icon: icon('photos', 15) });
+  pick.hidden = !canUpload;
   const resetPhoto = button(t('cardStudio.photo.remove'), () => { photo.value = ''; showPhoto(); });
   function showPhoto() {
     pick.querySelector('span').textContent = photo.files[0]?.name ?? label('addPhoto');
@@ -98,6 +99,7 @@ export function randomGiftPanel(target, api, set) {
     const upload = html('button', 'cs-prize-photo', icon('photos', 19), image);
     upload.type = 'button';
     upload.onclick = () => file.click();
+    upload.hidden = !canUpload;
     const clear = button(t('cardStudio.photo.remove'), () => api.setPrizePhoto(id, key, null));
     const remove = html('button', 'cs-icon-button', icon('trash', 16));
     remove.type = 'button';

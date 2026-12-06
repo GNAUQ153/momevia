@@ -1,5 +1,6 @@
 import { sourceCard } from '../analytics/service.mjs';
 import { createRecipients } from '../gifts/recipients.mjs';
+import { giftDelivery, prepareDelivery } from '../gifts/delivery.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,10 +15,10 @@ import { hashGiftPassword } from '../gifts/password.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { CARD_CHOICES, CARD_TEMPLATE_IDS, catalogTemplateRef, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_TEMPLATE_IDS, cardTemplate, catalogTemplateRef, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
 
 import { hash } from './document-hash.mjs';
-import { designView, designSummary } from './design-views.mjs';
+import { designView, designSummary, repairDraftTitle } from './design-views.mjs';
 import { enforceEditPolicy } from './edit-policy.mjs';
 import { checkPublication } from './publication-check.mjs';
 
@@ -28,7 +29,7 @@ export { designView, designSummary, giftSummary, publicGiftView } from './design
 const copy = value => structuredClone(value);
 function title(value) {
   if (typeof value !== 'string' || !value.trim() || value.length > 120) throw canvasError(422, 'INVALID_TITLE', 'Tên thiết kế từ 1–120 ký tự.');
-  return value.trim();
+  return repairDraftTitle(value.trim());
 }
 
 export class DesignsService {
@@ -56,7 +57,7 @@ export class DesignsService {
     const { items, pagination } = this.repository.studioPage
       ? await this.repository.studioPage(user.sub, query, true)
       : pageStudioItems(await this.repository.list(user.sub, { limit: Number.MAX_SAFE_INTEGER, trash: true }), query, d => d.title);
-    return { items: items.map(({ id, title, archivedAt }) => ({ id, title, archivedAt })), pagination };
+    return { items: items.map(({ id, title, archivedAt }) => ({ id, title: repairDraftTitle(title), archivedAt })), pagination };
   }
   source(input) {
     if (input?.kind === 'template') throw canvasError(410, 'TEMPLATE_SOURCE_RETIRED', 'Kho mẫu đã ngừng. Hãy tạo thiết kế mới bằng Card Studio.');
@@ -90,6 +91,8 @@ export class DesignsService {
       const options = { mode: input.cardMode, copy: key => localize(key) };
       document.cardStudio = selected ? createCatalogCard(selected, options)
         : createCardDesign({ ...options, templateId: input.cardTemplate });
+      const messageKey = cardTemplate(selected ? selected.definition.templateId : input.cardTemplate)?.messageKey;
+      if (messageKey) document.bindings.message.value = localize(messageKey);
     }
     document.personalization = { version: 1, mode: document.invitation && document.elements.some(e => e.type === 'reply' && e.props.replyMode === 'attendance') ? 'self' : 'manual' };
     const now = new Date().toISOString();
@@ -180,13 +183,13 @@ export class DesignsService {
     const provenance=copy(current.provenance);
     delete provenance.slotMap;
     delete provenance.selectedCardTemplate;
-    const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${current.title.slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
+    const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${repairDraftTitle(current.title).slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
     await this.assetsFor(user.sub, document);
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);
     return { ...result, design: designView(result.design) };
   }
-  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id) } = {}) {
-    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config });
+  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), delivery = false } = {}) {
+    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config, delivery });
   }
   assetPath(asset) {
     if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm|mp3|m4a)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');
@@ -194,10 +197,10 @@ export class DesignsService {
   }
   assetExists(asset) { return fs.existsSync(this.assetPath(asset)); }
   async preflight(user, id, input) {
-    fields(input, ['expectedRevision']); revision(input.expectedRevision); const d = await this.get(user, id);
+    fields(input, ['expectedRevision', 'delivery']); revision(input.expectedRevision); const d = await this.get(user, id);
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     if (d.revision !== input.expectedRevision) throw canvasError(409, 'REVISION_CONFLICT', 'Thiết kế đã thay đổi. Tải lại để kiểm tra bản mới.');
-    const result = await this.check(d);
+    const result = await this.check(d, { delivery: input.delivery === true });
     if (result.canPublish) this.analytics?.record('draft_completed', id, sourceCard(d));
     // Gói thiệp: báo riêng khi bản nháp dùng tính năng khóa hoặc nhập danh sách mà chưa đủ lượt.
     const plan = await this.cardPlans?.preflightBlockers(d) ?? [];
@@ -209,38 +212,44 @@ export class DesignsService {
     if (!this.flags.publish) throw canvasError(503, 'CANVAS_PUBLISH_DISABLED', 'Xuất bản thiết kế đang tạm tắt.');
   }
   async publish(user, input) {
-    this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access', 'password']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision);
+    this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access', 'password', 'delivery']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision);
     if (!/^sha256:[a-f0-9]{64}$/.test(input.expectedDocumentHash || '')) throw canvasError(422, 'INVALID_HASH', 'Document hash không hợp lệ.');
-    const { password, ...request } = input;
+    const { password, delivery: deliveryInput, ...request } = input;
+    const delivery = await prepareDelivery(deliveryInput, user.sub, request.idempotencyKey, this.config.jwtSecret);
     const protection = password === undefined ? {} : {
-      passwordHash: await hashGiftPassword(password, user.sub, request.idempotencyKey, this.config.jwtSecret),
+      [delivery?.mode === 'roster' ? 'rosterPasswordHash' : 'passwordHash']:
+        await hashGiftPassword(password, user.sub, request.idempotencyKey, this.config.jwtSecret),
     };
     // Lượt giữ cho danh sách người nhận được trả lại nếu giao dịch xuất bản thất bại sau đó.
     let planTerms = null;
     try {
-      return await this.publication.publish(user.sub, request, hash({ ...request, ...protection }), context => this.buildPublication(user, input, context, protection, terms => { planTerms = terms; }));
+      return await this.publication.publish(user.sub, request, hash({ ...request, ...protection, ...(delivery ? { delivery } : {}) }), context => this.buildPublication(user, input, context, protection, delivery, terms => { planTerms = terms; }));
     } catch (error) {
       await planTerms?.release?.().catch(() => {});
       throw error;
     }
   }
-  async buildPublication(user, input, context, protection, setPlanTerms) {
+  async buildPublication(user, input, context, protection, delivery, setPlanTerms) {
     const request = { access: input.access };
     const d = context.design;
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
     if (actualHash !== input.expectedDocumentHash) throw canvasError(409, 'DOCUMENT_HASH_CONFLICT', 'Nội dung không khớp revision yêu cầu.');
-    const p = await this.check(d, context);
+    const p = await this.check(d, { ...context, delivery: Boolean(delivery) });
     if (!p.canPublish) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
-    const planTerms = await this.cardPlans?.publishTerms(d) ?? null;
+    const planDesign = delivery ? { ...d, document: { ...d.document, personalization: delivery.mode === 'roster'
+      ? { version: 1, mode: 'list', names: delivery.rows } : { version: 1, mode: 'manual' } } } : d;
+    const planTerms = await this.cardPlans?.publishTerms(planDesign) ?? null;
     setPlanTerms(planTerms);
     const document = publicDocument(d.document);
-    if (d.document.personalization?.mode && d.document.personalization.mode !== 'manual') document.bindings.recipientName.value = '';
+    if (delivery) document.personalization = { version: 1, mode: delivery.mode === 'roster' ? 'list' : 'manual' };
+    if (document.personalization?.mode && document.personalization.mode !== 'manual') document.bindings.recipientName.value = '';
     const now = new Date().toISOString(); const versionId = randomUUID();
-    const gift = { id: randomUUID(), slug: randomId(24), userId: user.sub, title: d.title, templateTitle: d.title,
+    const giftTitle = repairDraftTitle(d.title);
+    const gift = { id: randomUUID(), slug: randomId(24), userId: user.sub, title: giftTitle, templateTitle: giftTitle,
       templateId: d.source.kind === 'template' ? d.source.templateId : null, templateVersionId: d.source.templateVersionId, sourceKind: d.source.kind, designVersionId: versionId,
-      theme: 'violet', recipientName: d.document.personalization && d.document.personalization.mode !== 'manual' ? '' : d.document.bindings.recipientName.value, senderName: d.document.bindings.senderName.value, message: d.document.bindings.message.value,
-      ...createRecipients(d.document.personalization, user.sub), ...planTerms?.giftFields, imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
+      theme: 'violet', recipientName: document.bindings.recipientName.value, senderName: d.document.bindings.senderName.value, message: d.document.bindings.message.value,
+      ...(delivery ? giftDelivery(delivery, now) : createRecipients(d.document.personalization, user.sub)), ...planTerms?.giftFields, imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
       ...(document.invitation ? { eventClockIds: eventClockIds(d) } : {}),
       documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(request.access), ...protection };
     const version = { id: versionId, designId: d.id, revision: d.revision, schemaVersion: document.schemaVersion, runtimeVersion: runtimeVersionFor(document), documentHash: actualHash, document, createdAt: now };

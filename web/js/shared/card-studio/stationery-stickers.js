@@ -7,6 +7,8 @@ const sticker = (id, themes, color, accent, parts, motion, defaultLoops = 1) =>
 const moving = (...parts) => parts.map(part => ({ ...part, moving: true }));
 const joint = (name, ...parts) => parts.map(part => ({ ...part, moving: name }));
 
+export { paper, detail, circle, sticker, joint };
+
 export const stationeryStickers = [
   sticker('postcard', ['vintage', 'meetup'], '#f6e7ca', '#bd5560', [
     paper('M9 24L85 16L92 71L16 81Z'), detail('M51 29L56 69M63 48L80 46M64 54L81 52M66 60L78 59'),

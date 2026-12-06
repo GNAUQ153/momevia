@@ -1,5 +1,7 @@
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, fieldMarkup as field, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { errorCopy, escapeHtml as e } from '../core/api.js';
-import { attr, currentLocale, priceText, t, text } from '../core/i18n.js';
+import { attr, currentLocale, message, priceText, t, text } from '../core/i18n.js';
 import { renderSetPreview } from '../features/card-studio/preview.js';
 import { EnvelopeView } from '../features/card-studio/render/envelope.js';
 import { renderSticker } from '../features/card-studio/render/sticker.js';
@@ -20,18 +22,17 @@ const editDesign = item => `<a class="btn btn--outline" href="${editorUrl(item.i
 const localized = names => names?.[currentLocale()] ?? '';
 const option = (value, name, selected) => `<option value="${e(value)}"${value === selected ? ' selected' : ''}>${name}</option>`;
 const choiceOptions = (keys, group, selected) => keys.map(key => option(key, label(group + '.' + key), selected)).join('');
-const btn = (type, className, copy) => `<button class="btn ${className}" type="${type}">${copy}</button>`;
-const idRules = 'required maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}"';
+const btn = (type, className, copy) => buttonMarkup({ class: 'btn ' + className, type }, copy);
+const idRules = { required: true, maxlength: 80, pattern: '[a-z0-9][a-z0-9_\\-]{0,79}' };
 const rightsFields = rights => `
-  ${field(label('rightsAuthor'), input('rightsAuthor', rights?.author, 'maxlength="160"'))}
-  ${field(label('rightsLicense'), input('rightsLicense', rights?.license, 'maxlength="160"'))}
-  ${field(label('rightsSource'), input('rightsSource', rights?.sourceUrl, 'type="url" maxlength="600"'))}`;
+  ${field(label('rightsAuthor'), input('rightsAuthor', rights?.author, { maxlength: 160 }))}
+  ${field(label('rightsLicense'), input('rightsLicense', rights?.license, { maxlength: 160 }))}
+  ${field(label('rightsSource'), input('rightsSource', rights?.sourceUrl, { type: 'url', maxlength: 600 }))}`;
 const rightsFromForm = value => value.rightsAuthor || value.rightsLicense || value.rightsSource
   ? { author: value.rightsAuthor, license: value.rightsLicense, sourceUrl: value.rightsSource } : null;
 const imageField = () => field(label('file'), '<input type="file" name="file" accept="image/png,image/jpeg,image/webp" required>');
-const field = (labelCopy, input) => `<label class="field"><span>${labelCopy}</span>${input}</label>`;
-const input = (name, value = '', properties = '') => `<input name="${name}" value="${e(value)}" ${properties}>`;
-const textarea = (name, value = '') => `<textarea name="${name}" rows="2" maxlength="1000">${e(value)}</textarea>`;
+const input = (name, value = '', properties) => inputMarkup({ name, value, ...properties });
+const textarea = (name, value) => textareaMarkup({ name, rows: 2, maxlength: 1000 }, value);
 const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
 const canPrice = kind => kinds.includes(kind);
 const catalogPrice = value => value == null ? label('priceUnset') : priceText(value);
@@ -59,9 +60,11 @@ function catalogPrices(item, editable = false) {
   const published = item.published?.priceVnd ?? null;
   const changed = item.publishedRevision != null && draft !== published;
   if (editable) return `<form class="catalog-price-editor" data-catalog-price-form="${e(item.id)}">
-    <label><span class="catalog-mobile-price-label">${label('price')}</span><input ${attr('aria-label', link('priceFor'), {name: localized(item.draft.name)})} name="priceVnd" type="number" min="0" max="999999999" step="1"
-      inputmode="numeric" value="${draft ?? ''}" ${attr('placeholder', link('priceUnset'))}></label>
-    <button class="btn btn--outline" type="submit" disabled>${text('admin.studioResources.savePrice')}</button>
+    <label><span class="catalog-mobile-price-label">${label('price')}</span>${inputMarkup({
+      'aria-label': message(link('priceFor'), { name: localized(item.draft.name) }), name: 'priceVnd', type: 'number',
+      min: 0, max: 999999999, step: 1, inputmode: 'numeric', value: draft ?? '', placeholder: message(link('priceUnset'))
+    })}</label>
+    ${buttonMarkup({ class: 'btn btn--outline', type: 'submit', disabled: true }, text('admin.studioResources.savePrice'))}
     ${draft === 0 || changed ? `<small>${changed ? label('pricePublished') + ' · ' + catalogPrice(published) : catalogPrice(0)}</small>` : ''}
     <div role="alert"></div></form>`;
   return `<dl class="catalog-entry-prices">
@@ -141,31 +144,32 @@ function itemThumbnail(host, item, signal) {
 function metadataFields(kind, item, { inUploadForm = false } = {}) {
   const current = item?.draft ?? {};
   return `
-    ${!item ? field(label('id'), input('id', '', 'required maxlength="80" pattern="[a-z0-9][a-z0-9_\\-]{0,79}"')) : ''}
-    ${field(text('adminLibrary.nameVi'), input('nameVi', current.name?.vi, 'required maxlength="160"'))}
-    ${field(text('adminLibrary.nameEn'), input('nameEn', current.name?.en, 'required maxlength="160"'))}
+    ${!item ? field(label('id'), input('id', '', idRules)) : ''}
+    ${field(text('adminLibrary.nameVi'), input('nameVi', current.name?.vi, { required: true, maxlength: 160 }))}
+    ${field(text('adminLibrary.nameEn'), input('nameEn', current.name?.en, { required: true, maxlength: 160 }))}
     ${inUploadForm ? `<details><summary>${label('additionalDetails')}</summary>` : ''}
     ${field(label('descriptionVi'), textarea('descriptionVi', current.description?.vi))}
     ${field(label('descriptionEn'), textarea('descriptionEn', current.description?.en))}
-    ${field(label('order'), input('order', current.order ?? 1000, 'required type="number" min="0" max="100000"'))}
+    ${field(label('order'), input('order', current.order ?? 1000, { required: true, type: 'number', min: 0, max: 100000 }))}
     ${canPrice(kind) ? `<label class="field"><span>${label('price')}</span>
-      ${input('priceVnd', current.priceVnd, 'type="number" inputmode="numeric" min="0" max="999999999" step="1" aria-describedby="catalog-price-help"')}
+      ${input('priceVnd', current.priceVnd, { type: 'number', inputmode: 'numeric', min: 0, max: 999999999,
+        step: 1, 'aria-describedby': 'catalog-price-help' })}
       <small id="catalog-price-help">${label('priceHelp')}</small></label>` : ''}
-    ${kind !== 'topic' ? field(label('topics'), input('topics', current.topics?.join(', '), 'maxlength="500"')) : ''}
+    ${kind !== 'topic' ? field(label('topics'), input('topics', current.topics?.join(', '), { maxlength: 500 })) : ''}
     ${kind === 'set' ? field(text('catalog.cardType.label'),
-      `<select name="mode">${['greeting', 'invitation'].map(mode => option(mode, text('shell.nav.exploreMenu.' + mode), current.mode)).join('')}</select>`) : ''}
+      selectMarkup({ name: 'mode' }, ['greeting', 'invitation'].map(mode => option(mode, text('shell.nav.exploreMenu.' + mode), current.mode)).join(''))) : ''}
     ${kind === 'sticker' ? `<fieldset><legend>${label('placements')}</legend>${placements.map(place =>
       `<label><input type="checkbox" name="placements" value="${place}" ${(current.placements ?? placements).includes(place) ? 'checked' : ''}>${label('place.' + place)}</label>`).join(' ')}</fieldset>` : ''}
     ${inUploadForm ? '</details>' : ''}
-    ${kind === 'resource' ? field(label('resourceType'), `<select name="resourceType" ${item ? 'disabled' : ''}>
-      ${choiceOptions(resources, 'resource', current.resourceType)}</select>`) : ''}
+    ${kind === 'resource' ? field(label('resourceType'), selectMarkup({ name: 'resourceType', disabled: Boolean(item) }, `
+      ${choiceOptions(resources, 'resource', current.resourceType)}`)) : ''}
     ${!inUploadForm && (kind === 'resource' || kind === 'sticker') ? rightsFields(current.rights) : ''}`;
 }
 
 function setOperations(item) {
   return `${editDesign(item)}<details><summary>${label('importSet')}</summary>
       <form data-catalog-import class="admin-filter-bar">
-        ${field(label('sourceDraft'), input('draftId', '', 'required list="admin-catalog-drafts" maxlength="36"'))}
+        ${field(label('sourceDraft'), input('draftId', '', { required: true, list: 'admin-catalog-drafts', maxlength: 36 }))}
         <datalist id="admin-catalog-drafts"></datalist>
         ${btn('submit', 'btn--outline', label('importSet'))}
       </form></details>
@@ -184,7 +188,7 @@ function stickerOperations(item) {
   const motion = item.draft.definition?.motion ?? 'none';
   return `<details><summary>${label('uploadSticker')}</summary>
     <form data-catalog-sticker-media class="admin-filter-bar">${imageField()}${rightsFields(item.draft.rights)}
-      ${field(label('motion'), `<select name="motion">${choiceOptions(['none', 'bob'], 'motion', motion)}</select>`)}
+      ${field(label('motion'), selectMarkup({ name: 'motion' }, choiceOptions(['none', 'bob'], 'motion', motion)))}
       ${btn('submit', 'btn--outline', label('uploadSticker'))}
     </form>
   </details>`;
@@ -218,7 +222,7 @@ function editMarkup(kind, item, canWrite, reasons) {
     ${canWrite && item?.kind === 'set' ? setOperations(item) : ''}
     ${canWrite && item?.kind === 'sticker' ? stickerOperations(item) : ''}
     ${canWrite && commands.length ? `<form data-catalog-action class="admin-filter-bar">
-      ${field(label('reason'), `<select required name="reason"><option value=""></option>${choiceOptions(reasons, 'reason', '')}</select>`)}
+      ${field(label('reason'), selectMarkup({ required: true, name: 'reason' }, `<option value=""></option>${choiceOptions(reasons, 'reason', '')}`))}
       <div class="library-admin__inline-actions">${commands.map(action =>
         `<button class="btn btn--outline" type="submit" name="action" value="${action}">${label('action.' + action)}</button>`).join('')}</div>
     </form>` : ''}
@@ -287,15 +291,15 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     <div data-catalog-browse>
     <form data-catalog-filter class="admin-filter-bar">
       <label class="field catalog-kind-native"><span>${label('kind')}</span>
-        <select name="kind">${choiceOptions(kinds, 'kind', firstKind)}</select></label>
-      ${field(text('adminLibrary.filterStatus'), `<select name="status">${option('', text('admin.accounts.all'), '')}${choiceOptions(statuses, 'status')}</select>`)}
-      ${field(text('adminLibrary.search'), input('q', '', 'type="search" maxlength="120"'))}
+        ${selectMarkup({ name: 'kind' }, choiceOptions(kinds, 'kind', firstKind))}</label>
+      ${field(text('adminLibrary.filterStatus'), selectMarkup({ name: 'status' }, `${option('', text('admin.accounts.all'), '')}${choiceOptions(statuses, 'status')}`))}
+      ${field(text('adminLibrary.search'), input('q', '', { type: 'search', maxlength: 120 }))}
       <details class="catalog-pricing-filter">
         <summary>${label('pricingFilter')}</summary>
-        ${field(label('price'), `<select name="pricing">
+        ${field(label('price'), selectMarkup({ name: 'pricing' }, `
           ${option('', text('admin.accounts.all'), '')}${option('unset', label('priceUnset'))}
           ${option('free', text('common.price.free'))}${option('priced', label('pricePositive'))}
-        </select>`)}
+        `))}
       </details>
       ${btn('submit', 'btn--outline', label('search'))}
       <button class="btn btn--dark" type="button" data-catalog-new hidden>${label('new')}</button>
@@ -313,7 +317,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       <form data-catalog-command>
         <h2 id="catalog-command-title"></h2>
         <p data-catalog-command-item></p>
-        ${field(label('reason'), '<select name="reason" required></select>')}
+        ${field(label('reason'), selectMarkup({ name: 'reason', required: true }))}
         <div class="catalog-entry-actions">
           <button class="btn btn--outline" type="button" data-catalog-command-cancel>${text('common.actions.close')}</button>
           <button class="btn btn--dark" type="submit"></button>

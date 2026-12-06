@@ -32,7 +32,7 @@ const GROUPS = {
 };
 const LEGACY = { envelope: ['liner'] };
 // Thiệp chúc có Vật phẩm, thiệp mời có Chi tiết; các mục còn lại giống nhau.
-const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
+const HIDDEN_GROUPS = { greeting: new Set(['details']) };
 const INVITATION_TABS = new Set(['cover']);
 // Sticker kèm theo và Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
 // để người gửi vẫn sửa hoặc gỡ được.
@@ -120,6 +120,7 @@ export class CardStudio {
       if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
       if (editingCard) {
         if (elementField && event.key === 'Escape') {
+          if (field.matches(':is(select:open)')) return;
           event.preventDefault();
           this.#editor.element.focus({ preventScroll: true });
           return;
@@ -217,7 +218,7 @@ export class CardStudio {
     const photoCollection = (design, target, id) => {
       const item = target === 'card' ? find(design, id) : design.envelope.stickers.find(candidate => candidate.id === id);
       if (!item) return null;
-      return item.props.kind === 'album' || item.props.sticker === 'instant-print' || stickerById(item.props.sticker)?.photoWindow ? item : null;
+      return ['album', 'film-album'].includes(item.props.kind) || item.props.sticker === 'instant-print' || stickerById(item.props.sticker)?.photoWindow ? item : null;
     };
     function declareImages(document, ids) {
       for (const assetId of ids) {
@@ -231,7 +232,7 @@ export class CardStudio {
     }
     const writeItem = (key, item, mediaKind) => update((design, document) => {
       const old = design.items[key];
-      const previous = [old?.assetId, old?.posterId].filter(Boolean);
+      const previous = [old?.assetId, old?.posterId, ...(old?.photoAssetIds ?? [])].filter(Boolean);
       if (item) {
         const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate } = old ?? {};
         const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
@@ -242,8 +243,9 @@ export class CardStudio {
       if (mediaKind) {
         if (mediaKind !== 'image' && document.schemaVersion < 3)
           document.schemaVersion = document.registryVersion = 3;
-        if (!document.assets.some(asset => asset.assetId === item.assetId))
-          document.assets.push({ assetId: item.assetId, kind: mediaKind });
+        for (const id of item.photoAssetIds ?? [item.assetId]) {
+          if (!document.assets.some(asset => asset.assetId === id)) document.assets.push({ assetId: id, kind: mediaKind });
+        }
       }
       releaseUnusedAssets(document, previous);
     }, t('cardStudio.packet.history'));
@@ -540,16 +542,23 @@ export class CardStudio {
           if (pendingItems.get('poster') === token) pendingItems.delete('poster');
         }
       },
-      async attachItem(key, file) {
+      async attachItem(key, file, { fullTrack = false } = {}) {
+        const files = Array.isArray(file) ? file : [file];
+        if (files.length > (key === 'photo' ? CARD_LIMITS.printPhotos : 1)) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
+        if (!files.length) return;
         if (pendingItems.has(key)) return;
         const token = Symbol();
-        const kind = { record: 'audio', video: 'video', photo: 'image' }[key];
-        const upload = { audio: studio.#host.uploadAudio, video: studio.#host.uploadVideo, image: studio.#host.upload }[kind];
+        const kind = { record: fullTrack ? 'music' : 'audio', video: 'video', photo: 'image' }[key];
+        const upload = { audio: studio.#host.uploadAudio, music: studio.#host.uploadMusic, video: studio.#host.uploadVideo, image: studio.#host.upload }[kind];
         pendingItems.set(key, token);
         try {
-          const assetId = await upload(file);
+          const ids = [];
+          for (const input of files) {
+            if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
+            ids.push(await upload(input));
+          }
           if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-          writeItem(key, { kind: key, assetId }, kind);
+          writeItem(key, { kind: key, assetId: ids[0], ...(fullTrack ? { fullTrack: true } : {}), ...(ids.length > 1 ? { photoAssetIds: ids } : {}) }, kind);
         } catch (error) {
           studio.#host.onError(error);
         } finally {
@@ -561,7 +570,11 @@ export class CardStudio {
       async uploadPrints(target, id, files) {
         if (!files.length) return;
         const sticker = photoCollection(studio.#document().cardStudio, target, id);
-        if (!sticker || (stickerById(sticker.props.sticker)?.photoWindow && files.length !== 1)) return;
+        if (!sticker) return;
+        const frame = Boolean(stickerById(sticker.props.sticker)?.photoWindow);
+        const video = files[0].type.startsWith('video/') || /\.webm$/i.test(files[0].name);
+        if ((frame && files.length !== 1) || (video && (!frame || !studio.#host.uploadVideo))) return;
+        const upload = video ? studio.#host.uploadVideo : studio.#host.upload;
         if (files.length > CARD_LIMITS.printPhotos) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
         const key = `prints:${target}:${id}`;
         const token = Symbol();
@@ -570,14 +583,23 @@ export class CardStudio {
           const ids = [];
           for (const file of files) {
             if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-            ids.push(await studio.#host.upload(file));
+            ids.push(await upload(file));
           }
           if (studio.#signal.aborted || pendingItems.get(key) !== token || !photoCollection(studio.#document().cardStudio, target, id)) return;
           update((design, document) => {
             const camera = photoCollection(design, target, id);
-            const previous = camera.props.photoAssetIds ?? [];
-            camera.props.photoAssetIds = [...new Set(ids)];
-            declareImages(document, camera.props.photoAssetIds);
+            const previous = [...(camera.props.photoAssetIds ?? []), camera.props.videoAssetId].filter(Boolean);
+            if (video) {
+              delete camera.props.photoAssetIds;
+              camera.props.videoAssetId = ids[0];
+              if (document.schemaVersion < 3) document.schemaVersion = document.registryVersion = 3;
+              if (!document.assets.some(asset => asset.assetId === ids[0]))
+                document.assets.push({ assetId: ids[0], kind: 'video' });
+            } else {
+              delete camera.props.videoAssetId;
+              camera.props.photoAssetIds = [...new Set(ids)];
+              declareImages(document, camera.props.photoAssetIds);
+            }
             releaseUnusedAssets(document, previous);
           }, t('cardStudio.history.photo'));
         } catch (error) {
@@ -590,6 +612,11 @@ export class CardStudio {
         pendingItems.delete(`prints:${target}:${id}`);
         update((design, document) => {
           const camera = photoCollection(design, target, id);
+          if (!earlier && assetId && camera?.props.videoAssetId === assetId) {
+            delete camera.props.videoAssetId;
+            releaseUnusedAssets(document, [assetId]);
+            return;
+          }
           const ids = camera?.props.photoAssetIds ?? [];
           const index = ids.indexOf(assetId);
           if (index < 0) return;
@@ -601,6 +628,7 @@ export class CardStudio {
       catalogSets: studio.#host.catalogSets,
       get catalogStickers() { return studio.#host.catalogStickers; },
       uploadPhoto: file => studio.#host.upload(file),
+      canUploadDesignMedia: Boolean(studio.#host.canUploadDesignMedia),
       openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
       catalogTopics: studio.#host.catalogTopics,
       resourceOptions,

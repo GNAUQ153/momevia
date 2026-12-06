@@ -1,0 +1,104 @@
+* {
+  box-sizing: border-box;
+}
+:host {
+  margin: 0;
+  background: #e9cbd0;
+  color: #65243c;
+  font: 17px Georgia,serif;
+}
+button,input,textarea {
+  font: inherit;
+}
+button,a {
+  cursor: pointer;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+}
+button:focus-visible,a:focus-visible {
+  outline: 2px solid #a62630;
+  outline-offset: 5px;
+}
+section {
+  padding: 48px 25px;
+  text-align: center;
+  position: relative;
+}
+h1,h2,p {
+  margin: 0 0 18px;
+}
+h2 {
+  font: italic 38px Georgia,serif;
+  letter-spacing: -1.5px;
+}
+p {
+  line-height: 1.6;
+}
+.camera {
+  width: min(100%,350px);
+  position: relative;
+  margin: 25px auto;
+  display: block;
+  padding: 0;
+}
+.camera img {
+  width: 100%;
+  display: block;
+  border-radius: 15px;
+  box-shadow: 3px 7px 14px #503b3430;
+}
+.camera:active {
+  transform: scale(.97);
+}
+.torn {
+  background: #fff9ec;
+  padding: 25px 16px;
+  clip-path: polygon(0 2%,12% 0,24% 2%,40% 0,62% 2%,80% 0,100% 2%,99% 98%,80% 100%,60% 98%,40% 100%,20% 98%,0 100%);
+  margin: 20px 0;
+}
+.polaroid {
+  background: #fffdf5;
+  padding: 9px 9px 28px;
+  box-shadow: 2px 5px 10px #65412c30;
+  transform: rotate(-4deg);
+  width: 75%;
+  margin: 20px auto;
+  display: block;
+  position: relative;
+}
+.polaroid:nth-child(even) {
+  transform: rotate(4deg);
+}
+.polaroid img {
+  width: 100%;
+  display: block;
+}
+.polaroid:before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 32%;
+  width: 36%;
+  height: 18px;
+  background: repeating-linear-gradient(90deg,#e8a2b399 0 8px,#f7d8df99 8px 16px);
+  transform: rotate(5deg);
+}
+.link {
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  padding: 12px;
+}
+.star {
+  color: #b52d59;
+  font-size: 26px;
+  display: inline-block;
+  animation: sway 3s ease-in-out infinite alternate;
+}
+:host { display:block; width:100%; height:100%; overflow:auto; }
+section { padding:24px; text-align:center; }
+[hidden],.hidden {display:none!important}
+@media (prefers-reduced-motion:reduce) { *, *::after { transition:none!important; animation:none!important; } }

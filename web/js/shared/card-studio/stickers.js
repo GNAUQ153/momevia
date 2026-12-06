@@ -6,16 +6,20 @@
 import { managedSticker, UPLOADED_STICKER } from './managed-stickers.js';
 import { animatedStickers, stationeryStickers } from './stationery-stickers.js';
 import { vintageIllustrations } from './vintage-illustrations.js';
+import { stationeryMotifs } from './stationery-motifs.js';
 import { christmasIllustrations } from './christmas-illustrations.js';
 import { referenceStickerAliases, referenceStickers, referenceStickerThemes, retiredReferenceStickers } from './reference-stickers.js';
 import { styleIllustrations } from './style-illustrations.js';
+import { keepsakeStickers } from './keepsake-stickers.js';
+import { fieldNotesStickers } from './field-notes-stickers.js';
+import { mediaFrames } from './media-frames.js';
 
 const petals = (count, d, fill) => Array.from({ length: count }, (_, index) => ({ d, fill, transform: `rotate(${index * 360 / count} 50 50)` }));
 const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
 
 export const STICKER_THEMES = Object.freeze([...new Set([
   ...referenceStickerThemes, 'birthday', 'christmas', 'graduation', 'meetup', 'vintage', 'y2k',
-  'kawaii', 'pixel', 'doodle', 'clay', 'pop-art',
+  'kawaii', 'pixel', 'doodle', 'clay', 'pop-art', 'media-frames',
 ])]);
 
 export const STICKERS = Object.freeze([
@@ -157,9 +161,22 @@ export const STICKERS = Object.freeze([
   ...stationeryStickers,
   ...animatedStickers,
   ...vintageIllustrations,
+  ...stationeryMotifs,
+  ...[
+    ['gilt-corner', 347, 346, .43], ['gilt-corner-right', 347, 346, .43, 'translate(347 0) scale(-1 1)'],
+    ['gilt-corner-bottom', 347, 346, .43, 'translate(0 346) scale(1 -1)'],
+    ['gilt-corner-bottom-right', 347, 346, .43, 'translate(347 346) scale(-1 -1)'],
+    ['gilt-crest', 534, 243, 1], ['gilt-divider', 632, 88, .86],
+  ].map(([id, width, height, opacity, transform]) => ({
+    id, width, height, themes: ['vintage'], opacity, transform,
+    src: `/assets/card-studio/gilt-ornaments/${id.startsWith('gilt-corner') ? 'gilt-corner' : id}.png`,
+  })),
   ...christmasIllustrations,
   ...referenceStickers,
   ...styleIllustrations,
+  ...keepsakeStickers,
+  ...fieldNotesStickers,
+  ...mediaFrames,
 ]);
 
 const stickersById = new Map([...STICKERS, ...retiredReferenceStickers].map(sticker => [sticker.id, sticker]));

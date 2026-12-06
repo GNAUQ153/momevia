@@ -1743,10 +1743,9 @@
   width: 100%;
   height: 100%;
 }
-.cs-decor-row .cs-select {
+.cs-decor-row .app-select {
   flex: none;
   width: 116px;
-  min-height: 36px;
 }
 
 /* 21. Hộp camera: chụp selfie hoặc quay video bằng camera trước. */

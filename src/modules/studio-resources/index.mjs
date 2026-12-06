@@ -12,7 +12,7 @@ const resourcePaths = Object.freeze({
   frame: ['items.photo.frame', 'card.elements.*.props.frame', 'pages.*.card.elements.*.props.frame'],
   font: ['card.elements.*.props.font', 'pages.*.card.elements.*.props.font'],
   music: ['items.record.trackId', 'details.blocks.*.trackId'],
-  effect: ['openEffect.kind'],
+  effect: ['openEffect.kind', 'openEffect.kinds.*', 'backgroundEffect.kinds.*'],
 });
 const visualTokens = {
   background: CARD_CHOICES.background, pattern: CARD_CHOICES.pattern, font: CARD_CHOICES.font,

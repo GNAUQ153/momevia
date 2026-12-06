@@ -1,13 +1,12 @@
 import { CARD_STUDIO_VERSION, createDetails, elementId } from './model.js';
+import { yearTemplates } from './year-templates.js';
+import { graduationTemplates } from './graduation-templates.js';
+import { weddingTemplates } from './wedding-templates.js';
+import { text, image, shape, sticker } from './template-elements.js';
 
 // Bộ template hoàn chỉnh: mỗi mẫu là một hệ thống thiết kế đồng bộ (phong thư, lót, dấu niêm, thiệp chính,
 // phông nền, sticker, hiệu ứng) với bảng màu, typography và chuyển động riêng.
 // Chữ mẫu lấy qua copy(key) để server/client dịch theo ngôn ngữ; chữ gắn binding lấy từ document.bindings.
-
-const text = (x, y, width, height, props) => ({ type: 'text', x, y, width, height, rotation: 0, props });
-const sticker = (x, y, size, id, rotation = 0, extra = {}) => ({ type: 'sticker', x, y, width: size, height: size, rotation, props: { sticker: id, ...extra } });
-const image = (x, y, width, height, frame, frameColor) => ({ type: 'image', x, y, width, height, rotation: 0, props: { assetId: null, frame, frameColor, focusX: .5, focusY: .5, zoom: 1 } });
-const shape = (x, y, width, height, props, rotation = 0) => ({ type: 'shape', x, y, width, height, rotation, props });
 
 export const CARD_TEMPLATES = Object.freeze([
   {
@@ -116,6 +115,9 @@ export const CARD_TEMPLATES = Object.freeze([
         text(72, 720, 456, 55, { text: '', font: 'italic', size: 34, color: '#90192b', align: 'center', binding: 'senderName' }),
       ] },
   },
+  ...yearTemplates,
+  ...graduationTemplates,
+  ...weddingTemplates,
 ]);
 
 export const CARD_TEMPLATE_IDS = Object.freeze(CARD_TEMPLATES.map(template => template.id));
@@ -152,9 +154,10 @@ export function createCardDesign({ templateId = null, mode, copy = () => '', new
     liner: structuredClone(template.liner),
     seal: structuredClone(template.seal),
     openEffect: structuredClone(template.openEffect),
+    ...(template.backgroundEffect ? { backgroundEffect: structuredClone(template.backgroundEffect) } : {}),
     background: structuredClone(template.background),
     card: { ...structuredClone({ ...template.card, elements: undefined }), elements: withIds(template.card.elements(localized), newId) },
-    items: { card: { kind: 'card', enabled: true } },
+    items: { card: { kind: 'card', enabled: true }, ...structuredClone(template.items ?? {}) },
     // Thiệp mời mới nhận xác nhận tham dự ở cuối thiệp (người gửi tắt được trong mục Chi tiết).
     event: cardMode === 'invitation' ? { rsvp: true } : {},
     // Thiệp mời: thông tin chi tiết là các trang A4 nối sau thiệp chính (trang trắng hoặc trang mẫu).

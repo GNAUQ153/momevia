@@ -35,7 +35,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   const design = document.cardStudio;
   const invitation = design.mode === 'invitation';
   const reply = Boolean(design.event?.reply);
-  const schedule = ['self', 'list'].includes(document.personalization?.mode) ? cardRsvpSchedule(design) : null;
+  const schedule = cardRsvpSchedule(design);
   // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính khi chạm vào thiệp, đúng như trang người nhận.
   const scroller = node('div', { class: 'cs-preview__scroll' }, host);
   const devices = node('div', { class: 'cs-preview__devices', role: 'group', 'aria-label': message('cardStudio.preview.device') },
@@ -64,13 +64,13 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   // Biểu mẫu thử: không gửi gì lên server.
   const mountRsvpPreview = schedule ? container => {
     mountRsvp(container, { canRespond: true }, {
-      eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, recipientName,
+      eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, collectName: true,
       submit: async (status, note) => ({ status, note, canRespond: true }),
     });
     return true;
   } : undefined;
   const mountReplyPreview = reply
-    ? container => mountCardReply(container, { gift: { recipientName }, preview: true, signal: lifetime.signal }) : undefined;
+    ? container => mountCardReply(container, { gift: { recipientName, deliveryMode: 'single' }, preview: true, signal: lifetime.signal }) : undefined;
   const player = mountCardPlayer(host, { document, assetUrl, mode: 'preview',
     onRsvp: schedule ? () => {
       const form = dialog.querySelector('[data-rsvp-host]');

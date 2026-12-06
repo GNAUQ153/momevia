@@ -69,6 +69,33 @@ export function createStudioCatalog({
   const defaults = studioCatalogDefaults();
   const baseline = new Map(defaults.map(item => [catalogKey(item.kind, item.id), item]));
   const repository = mode === 'mysql' ? new MySqlStudioCatalog(mysqlClient) : new JsonStudioCatalog(filepath);
+  // Older seeds may contain untranslated keys. Replace only the exact missing
+  // translation, preserving administrator-provided names in either language.
+  function repairSeedCopy(item, content) {
+    const seed = baseline.get(catalogKey(item.kind, item.id));
+    if (!content || !seed) return content;
+    let keys;
+    if (item.kind === 'sticker') keys = { name: 'cardStudio.sticker.' + item.id };
+    else if (item.kind === 'set') keys = {
+      name: 'cardStudio.template.' + item.id + '.name', description: 'cardStudio.template.' + item.id + '.note',
+    };
+    else if (item.kind === 'resource' && seed.draft.resourceType === 'effect')
+      keys = { name: 'cardStudio.option.effect.' + seed.draft.definition.token };
+    else return content;
+    let result = content;
+    for (const [field, key] of Object.entries(keys)) {
+      for (const locale of ['vi', 'en']) {
+        const translated = seed.draft[field]?.[locale];
+        if (content[field]?.[locale] === key && translated && translated !== key) {
+          result = { ...result, [field]: { ...result[field], [locale]: translated } };
+        }
+      }
+    }
+    return result;
+  }
+  function repairSeedItem(item) {
+    return item && { ...item, draft: repairSeedCopy(item, item.draft), published: repairSeedCopy(item, item.published) };
+  }
   let available = mode === 'json';
   if (mode === 'json') adminAudit.addSource(() => repository.auditEvents());
   const storage = () => ({ mode, available, migrationRequired: available ? null : studioCatalogMigration });
@@ -80,14 +107,14 @@ export function createStudioCatalog({
   async function get(kind, id, connection) {
     const seed = baseline.get(catalogKey(kind, id));
     await ready(connection);
-    return (available ? await repository.item(kind, id, connection) : null) ?? seed ?? null;
+    return repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
   }
 
   async function all(kind) {
     await ready();
     const items = new Map((kind ? defaults.filter(item => item.kind === kind) : defaults)
       .map(item => [catalogKey(item.kind, item.id), item]));
-    if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), item);
+    if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), repairSeedItem(item));
     return [...items.values()];
   }
 
@@ -97,7 +124,7 @@ export function createStudioCatalog({
     return repository.transact(async tx => {
       const saved = await tx.item(kind, id);
       const seed = baseline.get(key);
-      const current = saved ?? seed;
+      const current = repairSeedItem(saved ?? seed);
       if ((current?.revision ?? 0) !== expectedRevision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
       const { patch, action, reason } = await change(current, tx);
       const updatedAt = new Date(now()).toISOString();
@@ -119,7 +146,7 @@ export function createStudioCatalog({
     requireCatalogRevision(revision);
     await ready();
     const saved = available ? await repository.version(kind, id, revision) : null;
-    if (saved) return ['published', 'seed'].includes(saved.action) ? saved.content : null;
+    if (saved) return ['published', 'seed'].includes(saved.action) ? repairSeedCopy({ kind, id }, saved.content) : null;
     return revision === 1 ? baseline.get(storageKey)?.published ?? null : null;
   }
 
@@ -223,7 +250,7 @@ export function createStudioCatalog({
       const saved = available ? await repository.versions(kind, id) : [];
       const seed = baseline.get(key);
       const versions = !saved.length && seed ? [seedVersion(seed)] : saved;
-      const items = versions.map(entry => ({ ...entry, content: adminContent(kind, entry.content) }));
+      const items = versions.map(entry => ({ ...entry, content: adminContent(kind, repairSeedCopy({ kind, id }, entry.content)) }));
       return pageStudioItems(items, { page: query.page, terms: [] });
     },
     async save(actor, kind, id, input, internal = {}) {

@@ -153,7 +153,8 @@ export function createStudioCatalog({
   return {
     ready,
     setAssets,
-    async openSetEditor(actor, id, locale, allowNew) {
+    // Mẫu mới mở theo loại admin chọn ở popup (như phía người dùng): Studio dựng sẵn thiệp chúc hoặc thiệp mời.
+    async openSetEditor(actor, id, locale, allowNew, mode = 'greeting') {
       requireAdminPermission(actor, 'content');
       if (!(await ready()).available) throw missingMigration();
       let item = await get('set', id);
@@ -161,7 +162,7 @@ export function createStudioCatalog({
         if (!allowNew) throw notFound();
         uuid(id, 'setId');
         const name = Object.fromEntries(['vi', 'en'].map(lang => [lang, serverText(lang, 'admin.studioCatalog.untitled')]));
-        item = { id, revision: 0, draft: { name, mode: 'greeting' } };
+        item = { id, revision: 0, draft: { name, mode: mode === 'invitation' ? 'invitation' : 'greeting' } };
       }
       return { design: setEditorView(item, locale), hasDefinition: Boolean(item.draft.definition) };
     },

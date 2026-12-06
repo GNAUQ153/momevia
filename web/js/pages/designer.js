@@ -29,8 +29,12 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const ownerId = user?.sub || user?.id;
   const catalogPath = catalogSetId && '/designs/admin/studio-catalog/set/' + encodeURIComponent(catalogSetId);
   const designPath = () => catalogPath ? catalogPath + '/editor' : '/designs/designs/' + encodeURIComponent(design?.id ?? id);
-  const loadDesign = () => request(designPath() + (newCatalogSet ? '?new=1' : ''));
-  const backPath = catalogPath ? '/admin/studio-catalog' + location.search : '/studio';
+  const newSetType = newCatalogSet && ['greeting', 'invitation'].includes(cardMode) ? cardMode : null;
+  const loadDesign = () => request(designPath() + (newCatalogSet ? '?new=1' + (newSetType ? '&type=' + newSetType : '') : ''));
+  // Quay lại danh mục giữ bộ lọc cũ, bỏ ?type= (chỉ dùng để dựng mẫu mới).
+  const listQuery = new URLSearchParams(location.search);
+  listQuery.delete('type');
+  const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : '/studio';
   const publishLabel = message(catalogPath ? 'admin.studioCatalog.publishTemplate' : 'cardStudio.top.publish');
   let hasDefinition = true;
   const dialogs = new Set();

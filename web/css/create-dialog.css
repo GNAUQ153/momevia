@@ -215,6 +215,22 @@
   transform: translateX(3px);
 }
 
+/* Bản dành cho admin (tạo mẫu): nhãn nhỏ phía trên tiêu đề cho biết đang ở Studio mẫu. */
+.create-dialog__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 4px 10px;
+  border: 1px solid #e3d2ee;
+  border-radius: 999px;
+  color: var(--cd-brand);
+  background: rgb(255 255 255 / 70%);
+  font-size: .8125rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+
 @keyframes create-dialog-in {
   from {
     opacity: 0;

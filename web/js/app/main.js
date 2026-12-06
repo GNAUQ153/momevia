@@ -44,7 +44,8 @@ import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
 
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
-mountCreateDialog(document);
+// Admin bấm Tạo mẫu/Tạo thiệp: popup hỏi loại rồi vào Studio mẫu (Xuất bản mẫu) thay vì tạo thiệp để gửi.
+mountCreateDialog(document, { isAdmin: () => state.user?.role === 'admin' });
 const main = document.getElementById("main");
 const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
@@ -678,6 +679,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
         document.body.classList.add('is-designing');
         routeController = mountDesigner(main, {
           catalogSetId: segments[3], newCatalogSet: segments[4] === 'new',
+          // Loại thiệp admin chọn ở popup tạo mẫu (?type=), chỉ dùng khi mẫu chưa tồn tại.
+          cardMode: new URLSearchParams(location.search).get('type'),
           user: state.user, api, navigate, toast, mountEditorHeader
         });
         await routeController.ready;

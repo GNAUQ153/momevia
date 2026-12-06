@@ -410,12 +410,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await draftPreview.locator('[data-device="phone"][aria-pressed="true"]').count(), 1);
     await draftPreview.locator('[data-editor-action="preview-send"]').click();
     const notice = studio.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
-    await notice.getByText('Còn 3 mục cần kiểm tra').waitFor();
+    await notice.getByText('Còn 2 mục cần kiểm tra').waitFor();
     await shot(page, 'studio-send-notice-desktop.png');
     await page.setViewportSize({ width: 320, height: 740 });
     const noticeBox = await notice.boundingBox();
     assert(noticeBox && noticeBox.x >= 0 && noticeBox.x + noticeBox.width <= 320 && noticeBox.height <= 120);
-    assert.equal(await notice.getByRole('button').count(), 4);
+    assert.equal(await notice.getByRole('button').count(), 3);
     await shot(page, 'studio-send-notice-mobile.png');
     await notice.getByRole('button', { name: 'Đóng', exact: true }).click();
     await notice.waitFor({ state: 'hidden' });

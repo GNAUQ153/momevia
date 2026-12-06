@@ -291,6 +291,8 @@ function bindingInput(key, api, multiline = key === 'message') {
     read: () => api.document().bindings[key].value,
     write: value => api.updateBinding(key, value) });
   control.input.dataset.cardBinding = key;
+  if (api.publishedEdit && key === 'recipientName' && (api.document().personalization?.mode ?? 'manual') !== 'manual')
+    control.input.readOnly = true;
   return control;
 }
 
@@ -1362,7 +1364,7 @@ function replyPanel(api, set) {
     set.add(toggle({ label: t('cardStudio.tf.enableReply'), read: design => design.event?.reply,
       write: value => update('reply', value) })),
     // Cách ghi tên người nhận: điền trước, khách tự nhập khi mở thiệp (RSVP cũng dùng tên này) hoặc danh sách nhập từ file.
-    ...recipientModes(api, set));
+    ...(api.publishedEdit ? [] : recipientModes(api, set)));
   if (api.design().mode !== 'invitation') return [reply];
   return [reply, rsvpSummary(api, set)];
 }

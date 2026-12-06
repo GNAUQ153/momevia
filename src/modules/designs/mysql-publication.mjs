@@ -87,7 +87,7 @@ export class MySqlPublicationUnitOfWork {
         if (args.length > 1 && args[0] !== ownerId) return null;
         return structuredClone(assetsById.get(assetId) || null);
       };
-      const result = await build({ design: structuredClone(design), hasLicense, getTemplate, getAsset,
+      const result = await build({ cardPlanTransaction: tx, design: structuredClone(design), hasLicense, getTemplate, getAsset,
         getCreditAuthority: this.quotaEnabled ? () => authority : null,
         checkout, catalog: { getTemplate }, assets: { getAsset } });
       const { gift, version } = result;
@@ -118,6 +118,31 @@ export class MySqlPublicationUnitOfWork {
       await tx.execute(`INSERT INTO gift_publication_requests(owner_id,idempotency_key,request_hash,design_id,design_revision,gift_id)
         VALUES (?,?,?,?,?,?)`, [ownerId, request.idempotencyKey, requestHash, design.id, design.revision, savedGift.id]);
       return { gift: savedGift, publishedRevision: design.revision, replayed: false };
+    });
+  }
+  async updatePublishedGift(ownerId, giftId, request, update) {
+    return canvasTransaction(this.client, async tx => {
+      await lockOwner(tx, ownerId);
+      const [rows] = await tx.execute('SELECT * FROM gifts WHERE id=? AND user_id=? FOR UPDATE', [giftId, ownerId]);
+      const gift = giftFromRow(rows[0]);
+      if (!gift) throw localizedError(404, 'errors.gift.notFound');
+      const { version, ...result } = await update(gift, async () => {
+        const design = await lockedDesign(tx, ownerId, request.designId);
+        sameRevision(design, request.expectedRevision, request.expectedDocumentHash);
+        const assets = await ensureAssets(tx, ownerId, design.document.assets.map(asset => asset.assetId));
+        const byId = new Map(assets.map(asset => [asset.id, asset]));
+        return { design, getAsset: async id => byId.get(id) };
+      }, tx);
+      if (version) {
+        await tx.execute(`INSERT INTO design_versions(id,design_id,revision,schema_version,runtime_version,document_hash,document,created_at)
+          VALUES (?,?,?,?,?,?,?,?)`, [version.id, version.designId, version.revision, version.schemaVersion, version.runtimeVersion,
+          version.documentHash, JSON.stringify(version.document), mysqlDate(version.createdAt)]);
+        await tx.execute('DELETE FROM gift_asset_refs WHERE gift_id=?', [gift.id]);
+        await insertGiftAssetRefs(tx, gift.id, [...gift.assetIds].sort());
+        await tx.execute(`UPDATE gifts SET design_version_id=?,recipient_name=?,sender_name=?,message=?,payload=? WHERE id=?`,
+          [version.id, gift.recipientName, gift.senderName, gift.message, JSON.stringify(gift), gift.id]);
+      }
+      return result;
     });
   }
   async publishedClockIds(gift, { includeDraft = true } = {}) {

@@ -2,8 +2,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
-import { createMomoProvider, parsePayOsInquiry } from '../../src/modules/payments/providers.mjs';
+import { PayOsBudget, payOsRetryDelay } from '../../src/modules/payments/payos-budget.mjs';
+import { createMomoProvider, createPayOsProvider, parsePayOsInquiry } from '../../src/modules/payments/providers.mjs';
 import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
+
+test('missing shared storage or an invalid merchant ceiling prevents provider dispatch', async () => {
+  let dispatched = false;
+  const send = () => { dispatched = true; };
+  await assert.rejects(new PayOsBudget(null, {}).run(send), { messageKey: 'errors.payment.storage' });
+  await assert.rejects(new PayOsBudget({}, { PAYOS_MERCHANT_REQUESTS_PER_SECOND: '0' }).run(send), { messageKey: 'errors.payment.payOsConfig' });
+  assert.equal(dispatched, false);
+});
+
+test('payOS 429 honors seconds and HTTP dates, falls back on missing headers and never retries within one permit', async () => {
+  const headers = new Headers({ 'retry-after': '7' });
+  assert.equal(payOsRetryDelay({ status: 429, headers }), 7000);
+  assert.equal(payOsRetryDelay({ status: 503, headers }), 0);
+  assert.equal(payOsRetryDelay({ status: 429 }), 10000);
+  headers.set('retry-after', 'invalid');
+  assert.equal(payOsRetryDelay({ status: 429, headers }), 10000);
+  const deadline = new Date(Date.now() + 25000).toUTCString();
+  headers.set('retry-after', deadline);
+  const before = Date.now(), wait = payOsRetryDelay({ status: 429, headers });
+  assert.ok(before + wait <= Date.parse(deadline) && Date.now() + wait >= Date.parse(deadline));
+  let calls = 0;
+  const provider = createPayOsProvider({ PAYOS_CLIENT_ID: 'qa-client', PAYOS_API_KEY: 'qa-api-key', PAYOS_CHECKSUM_KEY: 'qa-checksum' }, {
+    fetch: async () => { calls++; return new Response('{}', { status: 429, headers: { 'retry-after': '7' } }); },
+  });
+  await assert.rejects(provider.queryStatus({ code: '12345' }), { providerUnavailable: true, payOsRetryMs: 7000 });
+  await assert.rejects(provider.create({ code: '12345', amount: 19000, description: 'QA',
+    returnUrl: 'https://fixture.invalid/return', cancelUrl: 'https://fixture.invalid/cancel' }), { status: 429 });
+  assert.equal(calls, 2);
+});
 
 const env = { PAYMENT_ENV: 'sandbox', NODE_ENV: 'development' };
 const owner = { sub: 'buyer-1' };
@@ -96,6 +126,25 @@ test('payOS check never treats partial/cancelled as paid or accepts wrong link I
   assert.deepEqual(parsePayOsInquiry({...base, status:'PENDING',amountPaid:5000},params),{state:'pending'});
   for (const mutation of [{amountPaid:1000},{amount:24000},{orderCode:999},{id:'wrong'}])
     assert.throws(() => parsePayOsInquiry({...base,...mutation}, params),{status:502});
+});
+
+test('card-plan pending inquiry requires a consistent empty transaction list before offering the same link', () => {
+  const expected = { code: '1001', amount: 19000, providerPaymentId: 'link-a', reviewUncertain: true };
+  const pending = { id: 'link-a', orderCode: 1001, amount: 19000, status: 'PENDING', amountPaid: 0 };
+  for (const transactions of [undefined, null, [{ amount: 3000, reference: 'bank-qa' }]]) {
+    assert.equal(parsePayOsInquiry({ ...pending, transactions }, expected).state, 'terminal_review');
+  }
+  assert.equal(parsePayOsInquiry({ ...pending, transactions: [] }, expected).state, 'pending');
+});
+
+test('only a matched, closed payOS link with zero paid and an empty transaction list releases a card purchase', () => {
+  const expected = { code: '1001', amount: 19000, providerPaymentId: 'link-a', reviewUncertain: true };
+  const closed = { id: 'link-a', orderCode: 1001, amount: 19000, amountPaid: '0', transactions: [], status: 'EXPIRED' };
+  for (const status of ['EXPIRED', 'CANCELLED']) assert.equal(parsePayOsInquiry({ ...closed, status }, expected).state, 'closed_unpaid');
+  for (const change of [{ amountPaid: 1000 }, { amountPaid: null }, { transactions: undefined }, { transactions: [{ amount: 1 }] }])
+    assert.equal(parsePayOsInquiry({ ...closed, ...change }, expected).state, 'terminal_review');
+  assert.throws(() => parsePayOsInquiry({ ...closed, id: 'link-b' }, expected), { status: 502 });
+  assert.equal(parsePayOsInquiry(closed, { ...expected, reviewUncertain: false }).state, 'terminal_review');
 });
 
 test('MoMo signed query uses official request format and checks response correlation', async () => {

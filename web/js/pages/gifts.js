@@ -11,15 +11,20 @@ export function createGiftViews({
   requireLogin,
   location = globalThis.location,
 }) {
-  // menu: dùng trong menu "Thao tác khác" của Studio, chỉ giữ nút sửa sự kiện (không kiểu nút viền, có icon).
+  // menu: các thao tác chỉnh thiệp trong menu "Thao tác khác" của Studio.
   // Ảnh bìa PNG chỉ tải ở trang chia sẻ sau khi gửi thiệp.
   function ownerGiftActions(gift, { menu = false } = {}) {
     if (gift.status !== 'active') return '';
     const canEdit = gift.invitation && gift.canCorrectEvent !== false && Date.parse(gift.invitation.eventAt) > Date.now();
-    if (menu) return canEdit ? `<button type="button" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '';
+    const usage = gift.contentEdit;
+    const count = usage && { edited: usage.edited, limit: usage.available_edit };
+    const content = !usage ? '' : usage.edited >= usage.available_edit
+      ? `<p role="status">${text('gift.contentEdit.count', count)} · ${text('gift.contentEdit.limitReached')}</p>`
+      : `<button type="button"${menu ? '' : ' class="btn btn--outline"'} data-action="edit-published-gift" data-id="${e(gift.slug)}">${menu ? icon('pencil', 17) + ' ' : ''}${text('gift.contentEdit.open', count)}</button>`;
+    if (menu) return content + (canEdit ? `<button type="button" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '');
     const edit = canEdit
       ? `<button type="button" class="btn btn--outline" data-action="correct-event" data-id="${e(gift.slug)}">${text('gift.correction.edit')}</button>` : '';
-    return edit + `<button type="button" class="btn btn--outline" data-action="download-cover" data-id="${e(gift.slug)}">${text('gift.cover.download')}</button>`;
+    return content + edit + `<button type="button" class="btn btn--outline" data-action="download-cover" data-id="${e(gift.slug)}">${text('gift.cover.download')}</button>`;
   }
   function ownerEventDetails(gift) {
     if (!gift.invitation) return '';

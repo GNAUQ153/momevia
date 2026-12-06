@@ -27,15 +27,30 @@ export function registerCardPlanRoutes(router, { service, admin, resolveUser }) 
   router.on('GET', '/card-plan/orders/:id', async ({ req, res, params }) =>
     sendJson(res, 200, await service.orderStatus(await resolveUser(req), params.id)));
 
+  router.on('POST', '/card-plan/orders/:id/refund-case', async ({ req, res, params }) => {
+    const user = await resolveUser(req);
+    sendJson(res, 200, await service.refundCase(user, params.id, await parseJson(req, 4096)));
+  });
+  router.on('POST', '/admin/card-plan/orders/:id/refund-decision', async ({ req, res, params }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, await service.refundCase(actor, params.id, await parseJson(req, 4096), true));
+  });
+
   // Quản trị: cấu hình khóa/giá, đơn gói, cấp gói thủ công, bảng điều khiển và thiệp đã gửi.
   router.on('GET', '/admin/card-plan/settings', async ({ req, res }) =>
     sendJson(res, 200, await service.adminSettings(await resolveUser(req))));
+  router.on('POST', '/admin/card-plan/purchases', async ({ req, res }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, await service.changePurchases(actor, await parseJson(req, 1024)));
+  });
   router.on('POST', '/admin/card-plan/settings', async ({ req, res }) => {
     const actor = await resolveUser(req);
     sendJson(res, 200, await service.saveSettings(actor, await parseJson(req, 64_000)));
   });
   router.on('GET', '/admin/card-plan/orders', async ({ req, res, url }) =>
     sendJson(res, 200, await service.adminOrders(await resolveUser(req), url.searchParams)));
+  router.on('GET', '/admin/card-plan/orders/:id/inquiries', async ({ req, res, params }) =>
+    sendJson(res, 200, await service.inquiryHistory(await resolveUser(req), params.id), { 'cache-control': 'private, no-store' }));
   router.on('POST', '/admin/card-plan/orders/:id/reconcile', async ({ req, res, params }) =>
     sendJson(res, 200, await service.adminReconcile(await resolveUser(req), params.id)));
   router.on('POST', '/admin/card-plan/grants', async ({ req, res }) => {
@@ -46,9 +61,17 @@ export function registerCardPlanRoutes(router, { service, admin, resolveUser }) 
     sendJson(res, 200, await admin.dashboard(await resolveUser(req), url.searchParams)));
   router.on('GET', '/admin/gifts', async ({ req, res, url }) =>
     sendJson(res, 200, await admin.gifts(await resolveUser(req), url.searchParams)));
+  router.on('POST', '/admin/gifts/content-edit-settings', async ({ req, res }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, { editSettings: await admin.saveContentEditSettings(actor, await parseJson(req, 1024)) });
+  });
   router.on('POST', '/admin/gifts/:id/moderation', async ({ req, res, params }) => {
     const actor = await resolveUser(req);
     sendJson(res, 200, { moderation: await admin.moderateGift(actor, params.id, await parseJson(req, 2048)) });
+  });
+  router.on('POST', '/admin/gifts/:id/content-edit-limit', async ({ req, res, params }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, { contentEdit: await admin.changeContentEditLimit(actor, params.id, await parseJson(req, 1024)) });
   });
 }
 

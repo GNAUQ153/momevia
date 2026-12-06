@@ -33,7 +33,7 @@ const GROUPS = {
 };
 const LEGACY = { envelope: ['liner'] };
 // Thiệp chúc có Vật phẩm, thiệp mời có Chi tiết; các mục còn lại giống nhau.
-const HIDDEN_GROUPS = { greeting: new Set(['details']) };
+const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
 const INVITATION_TABS = new Set(['cover']);
 // Sticker kèm theo và Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
 // để người gửi vẫn sửa hoặc gỡ được.
@@ -645,6 +645,7 @@ export class CardStudio {
       canUploadDesignMedia: Boolean(studio.#host.canUploadDesignMedia),
       openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
       catalogTopics: studio.#host.catalogTopics,
+      publishedEdit: studio.#host.publishedEdit,
       resourceOptions,
       pageId: () => studio.#pageId,
       selectPage: id => studio.#selectPage(id),

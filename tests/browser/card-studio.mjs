@@ -259,6 +259,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       // Studio của người gửi vẫn mở được bằng đường dẫn trực tiếp.
       await page.goto(base + `/design/new?type=${mode}`);
       await waitForTemplate(null, mode);
+      const items = page.locator('.cs-studio .cs-rail__item[data-tab="items"]');
+      assert.equal(await items.count(), mode === 'greeting' ? 1 : 0, `Vật phẩm trong Studio: ${mode}`);
       const unsealed = page.locator('.cs-studio .cs-env__open-surface');
       await unsealed.press('Enter');
       await page.locator('.cs-studio .cs-env__items.is-risen').waitFor();

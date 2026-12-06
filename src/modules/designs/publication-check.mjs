@@ -14,7 +14,7 @@ const preflightCopy = (path, code, messageKey, messageParams) => ({
 
 // Callback đọc dữ liệu có thể đến từ transaction xuất bản, không tự mở repository mới.
 // Kho mẫu, Creator và quyền mẫu trả phí đã gỡ: mọi bản nháp Card Studio đều được phép gửi khi đủ nội dung.
-export async function checkPublication(design, { getAsset, assetExists, config, delivery }) {
+export async function checkPublication(design, { getAsset, assetExists, config, delivery, existingPublication }) {
   if (design.source?.kind === 'template' || design.provenance?.purpose === 'creator')
     throw canvasError(410, 'LEGACY_DRAFT_RETIRED', 'Bản nháp từ kho mẫu cũ không còn gửi được. Hãy tạo thiết kế mới bằng Card Studio.');
   const blockers = []; const authorization = { status: 'allowed', reasonCodes: [] };
@@ -38,7 +38,7 @@ export async function checkPublication(design, { getAsset, assetExists, config, 
       } else blockers.push(detail);
     }
   }
-  if (document.invitation) {
+  if (document.invitation && !existingPublication) {
     const now = Date.now();
     const eventIssue = invitationTimingIssue(document, now, now + config.giftTtlDays * 86400000);
     if (eventIssue) blockers.push(preflightCopy('invitation', 'INVITATION_TIME', `invitation.error.${eventIssue}`));

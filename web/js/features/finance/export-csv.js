@@ -29,6 +29,19 @@ export function csvCell(value) {
   return `"${guarded.replaceAll('"', '""')}"`;
 }
 
+export function cardPlanOrdersCsv(orders) {
+  const header = ['code', 'status', 'provider', 'base', 'blocks', 'recipients', 'amount_vnd', 'test', 'design_id', 'owner_id', 'created_at', 'paid_at', 'reference', 'refund_status', 'refund_vnd', 'revoked_seats', 'refund_reference'];
+  const lines = [header.map(csvCell).join(',')];
+  for (const order of orders) {
+    const refund = order.refundCase;
+    const row = [order.code, order.status, order.provider, order.base ? 1 : 0, order.blocks, order.recipients,
+      order.amountVnd, order.isTest ? 1 : 0, order.designId, order.ownerId, order.createdAt, order.paidAt ?? '',
+      order.reference ?? '', refund?.decision ?? '', refund?.amountVnd ?? 0, refund?.seats ?? 0, refund?.reference ?? ''];
+    lines.push(row.map(csvCell).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n');
+}
+
 function serialize(columns, records) {
   return `\uFEFF${[columns.join(','), ...records.map(row => row.map(csvCell).join(','))].join('\r\n')}\r\n`;
 }

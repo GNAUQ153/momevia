@@ -35,7 +35,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const listQuery = new URLSearchParams(location.search);
   listQuery.delete('type');
   const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : '/studio';
-  const publishLabel = message(catalogPath ? 'admin.studioCatalog.publishTemplate' : 'cardStudio.top.publish');
+  const publishLabel = () => message(catalogPath ? 'admin.studioCatalog.publishTemplate'
+    : design?.publishedEdit ? 'gift.contentEdit.apply' : 'cardStudio.top.publish');
+  const editCount = () => ({ edited: design.contentEdit.edited, limit: design.contentEdit.available_edit });
   let hasDefinition = true;
   const dialogs = new Set();
   let disposed = false, design = null, store = null, session = null, unsubscribe = null;
@@ -166,6 +168,12 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         button(message("editor.interface.viewServer"), "server-view"),
         button(message("editor.interface.useServer"), "server-reload")),
     ];
+    if (design.publishedEdit) {
+      const usage = design.contentEdit;
+      notices.push(node('p', { class: 'cs-plan-note', role: 'status' },
+        message('gift.contentEdit.count', editCount()), ' · ', message(usage.edited >= usage.available_edit
+          ? 'gift.contentEdit.limitReached' : 'gift.contentEdit.draftNotice')));
+    }
     studio = new CardStudio({
       getDocument: () => store.get().document,
       catalogSets,
@@ -173,6 +181,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogTopics,
       catalogResources,
       cardPlan,
+      publishedEdit: Boolean(design.publishedEdit),
       commit,
       upload: uploadPhoto,
       canUploadDesignMedia: user?.role === 'admin',
@@ -191,7 +200,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       mountEditorHeader,
       flushSave: safe(flushSave),
       backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : 'editor.actions.studio'),
-      publishLabel,
+      publishLabel: publishLabel(),
       saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : null,
     });
     main.replaceChildren(node("section", { class: "cs-workspace" }, studio.element));
@@ -219,6 +228,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     unsubscribe?.();
     session?.dispose();
     design = { ...loaded, localVideoAvailable };
+    if (design.publishedEdit) {
+      const { gift } = await request(`/gifts/gifts/mine/${encodeURIComponent(design.publishedEdit.slug)}`);
+      if (!gift.contentEdit) throw new Error(t('gift.contentEdit.unsupported'));
+      design.contentEdit = gift.contentEdit;
+    }
     hasDefinition = defined;
     if (!design.document.cardStudio) {
       store = null;
@@ -335,10 +349,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     if (assetPending) throw new Error(t("editor.preview.waitPhoto"));
     closePreview?.();
     const document = structuredClone(store.get().document);
-    if (!catalogPath) document.personalization = { version: 1, mode: 'manual' };
+    if (!catalogPath && !design.publishedEdit) document.personalization = { version: 1, mode: 'manual' };
     closePreview = openCardPreview({
       document, assetUrl, signal, dialogs,
-      sendLabel: catalogPath ? publishLabel : undefined,
+      sendLabel: catalogPath || design.publishedEdit ? publishLabel() : undefined,
       onSend: () => void safe(publish)(),
       onClose: () => { closePreview = null; },
     });
@@ -348,11 +362,27 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   let deliveryDraft;
   async function publish() {
     if (publishing) return;
+    if (design.publishedEdit && !globalThis.confirm(t('gift.contentEdit.confirm', editCount()))) return;
     publishing = true;
     const control = main.querySelector('[data-editor-action="publish"]');
     control.disabled = true;
     try {
       const saved = await flushSave();
+      if (design.publishedEdit) {
+        if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
+        markStatus('editor.status.publishing', 'saving');
+        sendNotice.clear();
+        main.inert = true;
+        try {
+          await request(`/gifts/gifts/mine/${encodeURIComponent(design.publishedEdit.slug)}/content-edit/apply`, {
+            designId: design.id, expectedRevision: saved.revision, expectedDocumentHash: saved.documentHash,
+          });
+        } finally { main.inert = false; }
+        publishing = false;
+        toast(message('gift.contentEdit.done'));
+        await navigate(`/success/${encodeURIComponent(design.publishedEdit.slug)}`);
+        return;
+      }
       if (catalogPath) {
         const { chooseSetPublishReason } = await import('../features/card-studio/studio/set-publication.js');
         const { auditReasonCodes } = await request('/auth/admin/capabilities');
@@ -407,7 +437,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       await navigate(`/success/${encodeURIComponent(result.gift.slug)}`);
     } catch (error) {
       if (error.code !== "PUBLISH_BLOCKED") throw error;
-      if (await offerCardPlan(error.details)) return;
+      if (!design.publishedEdit && await offerCardPlan(error.details)) return;
       sendNotice.show(error.details);
     } finally {
       publishing = false;
@@ -430,7 +460,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     }
     sendNotice.clear();
     const { openCardPlanDialog } = await import('../features/card-plan/plan-dialog.js');
-    const outcome = await openCardPlanDialog({ request, designId: design.id, signal, dialogs, returnPath: location.pathname });
+    const outcome = await openCardPlanDialog({ request, designId: design.id, signal, dialogs });
     if (outcome === 'paid' && !disposed) {
       toast(message('cardPlan.unlocked'));
       // Chạy sau khi lượt gửi hiện tại kết thúc (cờ publishing đã được trả).

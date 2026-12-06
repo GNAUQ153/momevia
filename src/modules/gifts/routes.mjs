@@ -18,7 +18,7 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
   });
   router.on('GET', '/gifts/mine/:slug', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
-    sendJson(res, 200, { gift: ownerShare(service.ownerView(await service.ownGift(user, params.slug))) });
+    sendJson(res, 200, { gift: ownerShare(await service.ownedGiftView(user, params.slug)) });
   });
   router.on('GET', '/gifts/mine/:slug/recipients', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
@@ -31,6 +31,14 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
   router.on('POST', '/gifts/mine/:slug/event', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);
     sendJson(res, 200, await service.correctInvitation(user, params.slug, await parseJson(req, 65536)));
+  });
+  router.on('POST', '/gifts/mine/:slug/content-edit', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, { design: await service.editPublished(user, params.slug, await parseJson(req, 4096)) });
+  });
+  router.on('POST', '/gifts/mine/:slug/content-edit/apply', async ({req,res,params}) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await service.editPublished(user, params.slug, await parseJson(req, 4096), true));
   });
   router.on('GET', '/gifts/mine/:slug/cover', async ({req,res,params}) => {
     const user = await resolveUser(req, config.jwtSecret);

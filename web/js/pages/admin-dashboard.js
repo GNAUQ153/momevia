@@ -49,9 +49,9 @@ function barChart({ id, title, rows, key, format, color }) {
 function seriesTable(rows) {
   return `<details class="admin-chart-table"><summary>${text('admin.dashboard.table')}</summary>
     <div class="admin-chart-table__scroll"><table><thead><tr><th scope="col">${text('admin.dashboard.date')}</th>
-      <th scope="col">${text('admin.dashboard.revenue')}</th><th scope="col">${text('admin.dashboard.orders')}</th>
+      <th scope="col">${text('admin.dashboard.revenue')}</th><th scope="col">${text('admin.dashboard.testRevenue')}</th><th scope="col">${text('admin.dashboard.orders')}</th>
       <th scope="col">${text('admin.dashboard.gifts')}</th><th scope="col">${text('admin.dashboard.accounts')}</th></tr></thead>
-    <tbody>${[...rows].reverse().map(row => `<tr><th scope="row">${e(shortDate(row.date))}</th><td>${moneyText(row.revenueVnd + row.testRevenueVnd)}</td>
+    <tbody>${[...rows].reverse().map(row => `<tr><th scope="row">${e(shortDate(row.date))}</th><td>${moneyText(row.revenueVnd)}</td><td>${moneyText(row.testRevenueVnd)}</td>
       <td>${number(row.orders)}</td><td>${number(row.gifts)}</td><td>${number(row.accounts)}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
@@ -80,8 +80,7 @@ function attention(overview, data) {
 
 function render(host, { overview, data, days, error }) {
   const totals = data?.totals;
-  const testOnly = totals && !totals.revenueVnd && totals.testRevenueVnd;
-  const revenue = totals ? moneyText(totals.revenueVnd + totals.testRevenueVnd) : '–';
+  const revenue = totals ? moneyText(totals.revenueVnd) : '–';
   const rows = data?.series ?? [];
   host.innerHTML = `<section class="admin-overview admin-dashboard">
     <header class="admin-dashboard__head">
@@ -95,7 +94,10 @@ function render(host, { overview, data, days, error }) {
     </header>
     <dl class="admin-overview__metrics admin-kpis" aria-live="polite">
       ${overviewMetric('admin.workspace.accountsTotal', overview ? overview.accounts : undefined)}
-      ${kpi('admin.dashboard.revenue', revenue, testOnly ? text('admin.dashboard.testRevenue') : text('admin.dashboard.inDays', { count: days }), 'receipt', 'accent')}
+      ${kpi('admin.dashboard.revenue', revenue, text('admin.dashboard.inDays', { count: days }), 'receipt', 'accent')}
+      ${totals?.testRevenueVnd ? kpi('admin.dashboard.testRevenue', moneyText(totals.testRevenueVnd), text('admin.dashboard.inDays', { count: days }), 'receipt') : ''}
+      ${totals?.refundedVnd ? kpi('cardPlan.case.amount', moneyText(totals.refundedVnd), text('admin.dashboard.inDays', { count: days }), 'receipt') : ''}
+      ${kpi('cardPlan.case.heldFunds', moneyText(totals?.pendingReviewVnd), text('cardPlan.case.heldFundsHint'), 'receipt')}
       ${kpi('admin.dashboard.orders', totals ? number(totals.paidOrders) : '–', totals ? text('admin.dashboard.activePlans', { count: totals.activePlans }) : '', 'crown')}
       ${kpi('admin.dashboard.gifts', totals ? number(totals.gifts) : '–', text('admin.dashboard.inDays', { count: days }), 'send')}
       ${kpi('admin.dashboard.accounts', totals ? number(totals.accounts) : '–', text('admin.dashboard.inDays', { count: days }), 'users')}
@@ -103,7 +105,7 @@ function render(host, { overview, data, days, error }) {
     </dl>
     ${error ? `<p role="alert" class="admin-dashboard__error">${text('admin.dashboard.unavailable')}</p>` : ''}
     ${rows.length ? `<div class="admin-dashboard__charts">
-      ${barChart({ id: 'revenue', title: 'admin.dashboard.revenueChart', rows: rows.map(row => ({ ...row, value: row.revenueVnd + row.testRevenueVnd })), key: 'value', format: formatCurrency, color: '#6b3d8a' })}
+      ${barChart({ id: 'revenue', title: 'admin.dashboard.revenueChart', rows, key: 'revenueVnd', format: formatCurrency, color: '#6b3d8a' })}
       ${barChart({ id: 'gifts', title: 'admin.dashboard.giftsChart', rows, key: 'gifts', format: number, color: '#c0508f' })}
     </div>${seriesTable(rows)}` : ''}
     <div class="admin-dashboard__grid">

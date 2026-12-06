@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
+import { payOsRetryDelay } from './payos-budget.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { paymentReference, providerInteger } from './settlement-evidence.mjs';
 
@@ -13,14 +14,16 @@ function equalHex(a, b) {
 }
 
 // A payment-link state is provider-owned evidence; never trust a browser redirect.
-export function parsePayOsInquiry(result, { code, amount, providerPaymentId }) {
+export function parsePayOsInquiry(result, { code, amount, providerPaymentId, reviewUncertain = false }) {
   if (String(result?.orderCode) !== String(code) || providerInteger(result?.amount) !== amount
     || (providerPaymentId && String(result?.id) !== String(providerPaymentId)))
     throw localizedError(502, 'errors.payment.payOsMismatch');
   const state = String(result.status || '').toUpperCase();
   if (state === 'PAID') {
-    if (providerInteger(result.amountPaid) !== amount || !paymentReference(result.id))
+    if (providerInteger(result.amountPaid) !== amount || !paymentReference(result.id)) {
+      if (reviewUncertain) return { state: 'terminal_review' };
       throw localizedError(502, 'errors.payment.payOsIncomplete');
+    }
     // Không dùng ID link làm mã giao dịch. Nhiều khoản chuyển cần đối soát riêng.
     const transactions = result.transactions;
     if (!Array.isArray(transactions) || transactions.length !== 1
@@ -31,8 +34,13 @@ export function parsePayOsInquiry(result, { code, amount, providerPaymentId }) {
       amount, currency: 'VND', reference: transactions[0].reference, providerPaymentId: result.id
     };
   }
-  if (['CANCELLED', 'EXPIRED'].includes(state)) return { state: 'terminal_review' };
-  return { state: 'pending' }; // Includes partial payments and unknown states.
+  const noPayments = providerInteger(result.amountPaid) === 0 && Array.isArray(result.transactions) && result.transactions.length === 0;
+  if (['CANCELLED', 'EXPIRED'].includes(state)) {
+    if (reviewUncertain && paymentReference(result.id) && noPayments) return { state: 'closed_unpaid' };
+    return { state: 'terminal_review' };
+  }
+  if (reviewUncertain && (state !== 'PENDING' || !noPayments)) return { state: 'terminal_review' };
+  return { state: 'pending' };
 }
 
 // Chuẩn hóa dữ liệu đã được SDK xác minh, không dùng ID link thay mã giao dịch.
@@ -47,7 +55,7 @@ export function parsePayOsWebhook(data, body) {
 }
 
 // PayOS SDK handles the provider-specific canonical signature format and webhook validation.
-export function createPayOsProvider(env = process.env) {
+export function createPayOsProvider(env = process.env, { fetch: request } = {}) {
   const { PAYOS_CLIENT_ID: clientId, PAYOS_API_KEY: apiKey, PAYOS_CHECKSUM_KEY: checksumKey } = env;
   if (![clientId, apiKey, checksumKey].every(x => typeof x === 'string' && x.length >= 8))
     throw localizedError(503, 'errors.payment.payOsConfig');
@@ -57,16 +65,16 @@ export function createPayOsProvider(env = process.env) {
       let PayOS;
       try { ({ PayOS } = await import('@payos/node')); }
       catch { throw localizedError(503, 'errors.payment.payOsPackage'); }
-      sdk = new PayOS({ clientId, apiKey, checksumKey });
+      sdk = new PayOS({ fetch: request, clientId, apiKey, checksumKey, maxRetries: 0, timeout: 6500, fetchOptions: { redirect: 'error' } });
     }
     return sdk;
   }
   return {
-    async create({ code, amount, description, returnUrl, cancelUrl }) {
+    async create({ code, amount, description, returnUrl, cancelUrl }, options) {
       const client = await instance();
       let result;
       try {
-        result = await client.paymentRequests.create({ orderCode: Number(code), amount, description, returnUrl, cancelUrl });
+        result = await client.paymentRequests.create({ orderCode: Number(code), amount, description, returnUrl, cancelUrl }, { ...options, timeout: 6500, maxRetries: 0 });
       } catch (error) {
         const { ConnectionError, ConnectionTimeoutError } = await import('@payos/node');
         if (error instanceof ConnectionError || error instanceof ConnectionTimeoutError)
@@ -80,11 +88,16 @@ export function createPayOsProvider(env = process.env) {
     },
     // Read-only provider inquiry. A redirect or an unchecked client parameter must
     // never grant a license. Only an authenticated provider inquiry can settle paid.
-    async queryStatus({ code, amount, providerPaymentId }) {
+    async queryStatus({ code, amount, providerPaymentId, reviewUncertain }) {
       let result;
-      try { result = await (await instance()).paymentRequests.get(Number(code)); }
-      catch { throw localizedError(503, 'errors.payment.payOsInquiry'); }
-      return parsePayOsInquiry(result, { code, amount, providerPaymentId });
+      try { result = await (await instance()).paymentRequests.get(Number(code), { timeout: 6500, maxRetries: 0 }); }
+      catch (error) {
+        const unavailable = localizedError(503, 'errors.payment.payOsInquiry');
+        unavailable.payOsRetryMs = payOsRetryDelay(error);
+        unavailable.providerUnavailable = !error.status || [401, 403, 408, 429].includes(error.status) || error.status >= 500;
+        throw unavailable;
+      }
+      return parsePayOsInquiry(result, { code, amount, providerPaymentId, reviewUncertain });
     },
     async verifyWebhook(body) {
       const data = await (await instance()).webhooks.verify(body);

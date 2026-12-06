@@ -1,6 +1,15 @@
 import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
-import { attr, localeControl, text } from "../core/i18n.js";
+import { attr, localeSelection, message, text } from "../core/i18n.js";
+import { selectMarkup } from "./select.js";
+
+function localeControl() {
+  const selected = localeSelection();
+  const options = [['vi', 'common.preferences.vietnamese'], ['en', 'common.preferences.english']].map(([locale, label]) =>
+    `<option value="${locale}" ${attr('aria-label', label)}${selected === locale ? ' selected' : ''}>${locale.toUpperCase()}</option>`).join('');
+  const select = selectMarkup({ class: 'app-select--compact', 'data-locale-select': true, 'aria-label': message('common.preferences.language') }, options);
+  return `<div class="locale-control">${select}<span class="locale-error" role="status" data-locale-error></span></div>`;
+}
 
 const EXPLORE_OCCASIONS = {
   wedding: ['wedding', 'heart', 'cardStudio.theme.wedding'],

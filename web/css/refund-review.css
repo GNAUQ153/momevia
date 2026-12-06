@@ -25,22 +25,6 @@
   gap: 0.4rem;
   font-weight: 600;
 }
-.refund-review select,
-.refund-review textarea {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--border, #dad8e0);
-  border-radius: 0.7rem;
-  padding: 0.75rem;
-  background: var(--surface, #fff);
-  color: inherit;
-  font: inherit;
-}
-.refund-review :is(select, textarea):focus-visible {
-  outline: 3px solid #9472d2;
-  outline-offset: 2px;
-}
 .refund-review__summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -121,14 +105,9 @@
   font-size: 0.875rem;
   line-height: 1.5;
 }
-.refund-review__queue-tools select,
 .refund-review__pagination .btn,
 .refund-review__actions .btn {
   min-height: var(--ui-control-min-height, 44px);
-}
-.refund-review :is(select, textarea, button):focus-visible {
-  outline: 3px solid var(--ui-focus-ring, #7247c8);
-  outline-offset: 3px;
 }
 .refund-review[aria-busy="true"] .refund-review__list {
   opacity: 0.65;

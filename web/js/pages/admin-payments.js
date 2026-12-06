@@ -1,4 +1,6 @@
-import { attr, moneyText, text } from "../core/i18n.js";
+import { selectMarkup } from '../ui/select.js';
+import { inputMarkup } from '../ui/controls.js';
+import { message, moneyText, text } from "../core/i18n.js";
 import { escapeHtml as e } from '../core/api.js';
 import { refundAdminPanel } from './refund-review.js';
 
@@ -126,11 +128,12 @@ export function adminPaymentsPage(orders = [], { error = null, finance = null, a
     <div class="admin-payments__summary"><strong>${error ? '-' : list.length}</strong><h2>${text("admin.payments.summary")}</h2></div>
     ${error ? `<p role="alert">${typeof error === 'string' ? e(error) : text(error.key, error.params)}</p>` : `<div class="admin-payments__filters admin-filter-bar">
       <label for="admin-payment-search">${text("admin.payments.search")}
-        <input id="admin-payment-search" type="search" autocomplete="off" ${attr("placeholder", "admin.payments.searchHint")} maxlength="100"/></label>
+        ${inputMarkup({ id: 'admin-payment-search', type: 'search', autocomplete: 'off',
+          placeholder: message('admin.payments.searchHint'), maxlength: 100 })}</label>
       <label for="admin-payment-provider">${text("admin.payments.method")}
-        <select id="admin-payment-provider"><option value="all">${text("admin.payments.filterAll")}</option><option value="momo">MoMo</option><option value="payos">payOS / VietQR</option></select></label>
+        ${selectMarkup({ id: 'admin-payment-provider' }, `<option value="all">${text("admin.payments.filterAll")}</option><option value="momo">MoMo</option><option value="payos">payOS / VietQR</option>`)}</label>
       <label for="admin-payment-outcome">${text("admin.payments.outcome")}
-        <select id="admin-payment-outcome"><option value="all">${text("admin.payments.filterAll")}</option><option value="needs-review">${text("admin.payments.checkNeeded")}</option><option value="pending">${text("admin.payments.stillWaiting")}</option></select></label>
+        ${selectMarkup({ id: 'admin-payment-outcome' }, `<option value="all">${text("admin.payments.filterAll")}</option><option value="needs-review">${text("admin.payments.checkNeeded")}</option><option value="pending">${text("admin.payments.stillWaiting")}</option>`)}</label>
     </div>
     <p class="admin-payments__count" id="admin-payment-result-count" role="status">${text('admin.payments.count', { visible: list.length, total: list.length })}</p>
     <div class="admin-payments__list" id="admin-payment-results">${paymentReviewRows(list)}</div>`}

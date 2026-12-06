@@ -1,0 +1,114 @@
+.app-select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 9px 8px 12px;
+  border: 1px solid var(--app-control-border);
+  border-radius: 10px;
+  background: white;
+  color: var(--cs-ink, var(--ink));
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.app-select--compact {
+  width: auto;
+  min-width: 64px;
+}
+
+.app-select:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+.app-select:invalid {
+  color: var(--muted);
+}
+
+.app-select:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .app-select:enabled:hover {
+    border-color: #9681b6;
+  }
+}
+@supports (appearance: base-select) {
+  .app-select,
+  .app-select::picker(select) {
+    appearance: base-select;
+  }
+  .app-select {
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .app-select::picker-icon {
+    content: "";
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--app-accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2359467b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7' d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center / 16px no-repeat;
+  }
+  .app-select:open {
+    border-color: var(--purple);
+  }
+  .app-select:open::picker-icon {
+    rotate: 180deg;
+  }
+  .app-select::picker(select) {
+    min-inline-size: anchor-size(width);
+    max-inline-size: calc(100vw - 24px);
+    max-block-size: min(16rem, 55dvh);
+    overflow-y: auto;
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid #c6b9da;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 6px 20px rgb(43 25 69 / 14%);
+  }
+  .app-select option {
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    color: var(--ink);
+    font: 15px/1.35 var(--font-body);
+    white-space: normal;
+  }
+  .app-select option:checked {
+    background: var(--app-accent-soft);
+    color: var(--purple-deep);
+    font-weight: 600;
+  }
+  .app-select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
+  .app-select option:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .app-select option:hover {
+      background: #f5f2fa;
+    }
+  }
+  @media (forced-colors: active) {
+    .app-select::picker-icon {
+      content: "▾";
+      width: auto;
+      height: auto;
+      background: none;
+    }
+  }
+}

@@ -1,4 +1,6 @@
-import { attr, priceText, text } from '../core/i18n.js';
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, textareaMarkup } from '../ui/controls.js';
+import { attr, message, priceText, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
 
 const allowedStatuses = new Set(['submitted', 'in_review', 'awaiting_provider', 'closed_declined']);
@@ -32,14 +34,15 @@ export function refundBuyerPanel(payment, request, available = true) {
   return `<section class="refund-review" ${attr('aria-label','refund.buyer.title')}>
     ${intro}<form id="refund-request-form" data-order-id="${e(payment.orderId || '')}">
       <label>${text('refund.buyer.reason')}
-        <select name="reasonCode" required>
+        ${selectMarkup({ name: 'reasonCode', required: true }, `
           ${Array.from(allowedReasons, key => `<option value="${key}">${text('refund.reason.' + key)}</option>`).join('')}
-        </select>
+        `)}
       </label>
       <label>${text('refund.buyer.detail')}
-        <textarea name="detail" minlength="10" maxlength="500" rows="3" required ${attr('placeholder','refund.buyer.detailHint')}></textarea>
+        ${textareaMarkup({ name: 'detail', minlength: 10, maxlength: 500, rows: 3, required: true,
+          placeholder: message('refund.buyer.detailHint') })}
       </label>
-      <button class="btn btn--outline" type="submit">${text('refund.buyer.submit')}</button>
+      ${buttonMarkup({ class: 'btn btn--outline', type: 'submit' }, text('refund.buyer.submit'))}
     </form></section>`;
 }
 
@@ -69,7 +72,7 @@ export function refundAdminPanel(requests, { filter = 'active', nextCursor = nul
   return `<section class="refund-review refund-review--admin">${intro}
     <div class="refund-review__queue-tools">
       <label for="admin-refund-filter">${text('refund.queue.filter')}
-        <select id="admin-refund-filter">${queueStates.map(value => `<option value="${value}" ${safeFilter === value ? 'selected' : ''}>${text('refund.queue.' + value)}</option>`).join('')}</select>
+        ${selectMarkup({ id: 'admin-refund-filter' }, queueStates.map(value => `<option value="${value}" ${safeFilter === value ? 'selected' : ''}>${text('refund.queue.' + value)}</option>`).join(''))}
       </label>
       <p role="status">${text('refund.queue.pageCount', { count: requests.length })}</p>
     </div>
@@ -86,10 +89,11 @@ export function refundAdminPanel(requests, { filter = 'active', nextCursor = nul
         ${assessmentPanel(item.assessment)}
         ${choices.length ? `<div class="refund-review__actions">
           <label>${text('refund.admin.next')}
-            <select data-refund-next>${choices.map(value => `<option value="${value}">${refundStatus(value)}</option>`).join('')}</select>
+            ${selectMarkup({ 'data-refund-next': true }, choices.map(value => `<option value="${value}">${refundStatus(value)}</option>`).join(''))}
           </label>
           <label>${text('refund.admin.note')}
-            <textarea data-refund-note rows="2" minlength="10" maxlength="500" ${attr('placeholder','refund.admin.noteHint')}></textarea>
+            ${textareaMarkup({ 'data-refund-note': true, rows: 2, minlength: 10, maxlength: 500,
+              placeholder: message('refund.admin.noteHint') })}
           </label>
           <button class="btn btn--outline" type="button" data-action="admin-refund-move" data-request-id="${e(item.id)}" data-expected-status="${status}">${text('refund.admin.update')}</button>
         </div>` : ''}

@@ -69,7 +69,7 @@ test("Form đủ label, toggle password và báo lỗi truy cập được", () 
     assert.match(html, /role="status" data-auth-progress/);
     assert.match(html, /data-action="toggle-password"/);
     assert.match(html, /aria-pressed="false"/);
-    assert.match(html, /class="btn btn--dark btn--wide auth-submit" type="submit"/);
+    assert.match(html, /class="app-button btn btn--dark btn--wide auth-submit" type="submit"/);
     assert.match(html, /href="\/policies\/privacy"/);
   }
 });
@@ -77,8 +77,11 @@ test("Form đủ label, toggle password và báo lỗi truy cập được", () 
 test("Typography 16px và vùng thao tác >=44px, cân đối tại desktop và mobile", () => {
   const css = source("web/css/auth-pages.css");
   const input = css.match(/\.auth-panel \.auth-input input\s*\{([^}]*)\}/)?.[1] || "";
-  assert.match(input, /font-size:\s*16px;/);
-  assert.match(input, /min-height:\s*52px;/);
+  const controls = source("web/css/controls.css");
+  assert.match(input, /--input-type:\s*1rem;/);
+  assert.match(input, /--input-height:\s*52px;/);
+  assert.match(controls, /font-size: var\(--input-type,/);
+  assert.match(controls, /min-height: var\(--input-height,/);
   assert.match(css, /\.auth-panel \.auth-toggle-password\s*\{[^}]*min-height:\s*44px;/);
   assert.match(css, /\.auth-panel \.auth-submit\s*\{[^}]*min-height:\s*54px;/);
   assert.match(css, /@media \(max-width:\s*990px\)\s*\{/);

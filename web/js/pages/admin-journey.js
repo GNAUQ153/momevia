@@ -1,3 +1,4 @@
+import { selectMarkup } from '../ui/select.js';
 import { escapeHtml } from '../core/api.js';
 import { currentLocale, onLocaleChange, text } from '../core/i18n.js';
 
@@ -47,12 +48,12 @@ export function mountAdminJourney(main, {api}) {
   main.innerHTML = `<section class="section role-workspace role-workspace--admin admin-module-ui admin-journey"><div class="container">
     <h1>${text('journey.title')}</h1>
     <p>${text('journey.source')}</p><div class="admin-filter-bar">
-      <label class="field"><span>${text('journey.period')}</span><select data-journey-days>
+      <label class="field"><span>${text('journey.period')}</span>${selectMarkup({ 'data-journey-days': true }, `
         ${[1,7,30].map(days=>`<option value="${days}"${days===30?' selected':''}>${text(days === 1 ? 'journey.lastDay' : 'journey.days',{count:days})}</option>`).join('')}
-      </select></label>
-      <label class="field"><span>${text('catalog.cardType.label')}</span><select data-journey-kind>
+      `)}</label>
+      <label class="field"><span>${text('catalog.cardType.label')}</span>${selectMarkup({ 'data-journey-kind': true }, `
         ${kinds.map(kind=>`<option value="${kind}">${text('catalog.cardType.'+kind)}</option>`).join('')}
-      </select></label>
+      `)}</label>
     </div><div data-journey-result aria-live="polite"></div>
     <div class="admin-module__toolbar"><a href="/admin" data-link>${text('shell.pages.admin')}</a></div>
   </div></section>`;

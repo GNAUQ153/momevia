@@ -12,7 +12,7 @@ test('Login/Register dùng chung bố cục, tiêu đề, trường nhập và k
   assert.match(rule('.auth-panel'), /justify-content: flex-start/);
   assert.match(rule('.auth-page .auth-switch'), /border: 1px solid/);
   assert.doesNotMatch(css, /\.auth-page--(?:login|register)\s+\.(?:auth-panel|auth-lead|auth-field-icon|auth-required|auth-switch)\b/);
-  assert.match(rule('.auth-panel .auth-input input'), /min-height: 52px/);
+  assert.match(rule('.auth-panel .auth-input input'), /--input-height: 52px/);
   assert.match(rule('.auth-panel .auth-social'), /min-height: 52px/);
   assert.match(rule('.auth-consent'), /min-height: 44px/);
 });
@@ -30,6 +30,6 @@ test('Cả hai trang dùng nhãn OAuth tương ứng hành động, không mở 
   assert.equal((register.match(/required data-auth-consent/g) || []).length, 2);
   assert.doesNotMatch(login, /data-auth-consent/);
   assert.equal((register.match(/data-auth-provider-url="\/api\/auth\/(?:google|zalo)" aria-describedby="auth-form-error"/g) || []).length, 2);
-  assert.match(register, /class="btn btn--dark btn--wide auth-submit" type="submit">/);
+  assert.match(register, /class="app-button btn btn--dark btn--wide auth-submit" type="submit">/);
   assert.match(login, /href="\/api\/auth\/google"/);
 });

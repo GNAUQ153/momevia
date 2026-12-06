@@ -74,7 +74,7 @@ test('CSS Auth tập trung vào form một cột, input 16px và điều khiển
   const css = file('web/css/auth-pages.css');
   assert.match(css, /\.auth-panel \.auth-form\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
   assert.doesNotMatch(css, /auth-page--register \.auth-form\s*\{[^}]*repeat\(2/);
-  assert.match(css, /\.auth-panel \.auth-input input\s*\{[^}]*font-size: 16px;/);
+  assert.match(css, /\.auth-panel \.auth-input input\s*\{[^}]*--input-type: 1rem;/);
   assert.match(css, /\.auth-panel \.auth-submit\s*\{[^}]*min-height: 54px;/);
   assert.match(css, /\.auth-panel \.auth-social\s*\{[^}]*min-height: 52px;/);
   assert.match(css, /@media \(max-width: 990px\)/);

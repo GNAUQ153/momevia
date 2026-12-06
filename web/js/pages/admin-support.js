@@ -1,3 +1,5 @@
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { escapeHtml as e } from '../core/api.js';
 import { text } from '../core/i18n.js';
 import { storedTopicText } from '../features/support/topics.js';
@@ -43,7 +45,7 @@ const state = value => statuses[value] ? text(statuses[value]) : e(value);
 const reasonOptions = Object.entries(reasons).map(([value, key]) => ({ value, key }));
 const ticketPath = id => '/support/admin/work-items/' + encodeURIComponent(id);
 const button = (key, attributes, type = 'button') => `<button type="${type}" class="btn btn--outline" ${attributes}>${text(key)}</button>`;
-const actionButton = (key, value) => button(key, `name="action" value="${value}"`, 'submit');
+const actionButton = (key, value) => buttonMarkup({ class: 'btn btn--outline', type: 'submit', name: 'action', value }, text(key));
 const assigneeName = (users, id) => users.find(item => item.id === id)?.name || id;
 const field = (key, value) => `<div><dt>${text(key)}</dt><dd>${value}</dd></div>`;
 const auditLink = (targetType, targetId) => `<a href="/admin/audit?targetType=${targetType}&amp;targetId=${encodeURIComponent(targetId)}" data-link>${text('admin.accounts.relatedAudit')}</a>`;
@@ -69,25 +71,25 @@ function listView(items, pagination, users) {
 }
 
 function reasonSelect() {
-  return `<label class="field"><span>${text('admin.workflow.reason')}</span><select name="reason" required>
+  return `<label class="field"><span>${text('admin.workflow.reason')}</span>${selectMarkup({ name: 'reason', required: true }, `
     <option value="">${text('admin.workflow.selectReason')}</option>
     ${reasonOptions.map(({ value, key }) => `<option value="${value}">${text(key)}</option>`).join('')}
-  </select></label>`;
+  `)}</label>`;
 }
 
 function ticketActions(ticket, user, users) {
   if (ticket.status === 'resolved') return `<form data-work-action class="admin-filter-bar">${reasonSelect()}${actionButton('admin.workflow.reopen', 'reopen')}</form>`;
   const otherAssignees = users.filter(item => item.id !== ticket.assignedTo);
   const assign = otherAssignees.length ? `<form data-work-action class="admin-filter-bar">
-    <label class="field"><span>${text('admin.workflow.assignee')}</span><select name="assigneeId" required>
+    <label class="field"><span>${text('admin.workflow.assignee')}</span>${selectMarkup({ name: 'assigneeId', required: true }, `
       ${otherAssignees.map(item => `<option value="${e(item.id)}">${e(item.name)}</option>`).join('')}
-    </select></label>${reasonSelect()}${actionButton('admin.workflow.assign', 'assign')}</form>` : '';
+    `)}</label>${reasonSelect()}${actionButton('admin.workflow.assign', 'assign')}</form>` : '';
   const claim = ticket.status === 'new'
     ? `<form data-work-action>${actionButton('admin.support.claim', 'claim')}</form>` : '';
   const owned = ticket.status === 'in_progress' && (user.id || user.sub) === ticket.assignedTo;
-  const process = owned ? `<form data-work-action><label class="field"><span>${text('admin.workflow.result')}</span>
-    <textarea name="resolution" rows="3" maxlength="500" required>${e(ticket.resolution || '')}</textarea>
-    </label><div class="admin-module__toolbar">${actionButton('admin.workflow.record', 'record')}${actionButton('admin.support.resolve', 'resolve')}</div></form>` : '';
+  const process = owned ? `<form data-work-action>
+    ${fieldMarkup(text('admin.workflow.result'), textareaMarkup({ name: 'resolution', rows: 3, maxlength: 500, required: true }, ticket.resolution))}
+    <div class="admin-module__toolbar">${actionButton('admin.workflow.record', 'record')}${actionButton('admin.support.resolve', 'resolve')}</div></form>` : '';
   return claim + process + assign;
 }
 
@@ -165,22 +167,23 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
     <h1 class="admin-title">${text(titles[category])}</h1>
     <form data-work-filter>
       <div class="admin-filter-bar">
-      <label class="field"><span>${text('admin.workflow.search')}</span><input name="q" type="search" maxlength="100"></label>
-      <label class="field"><span>${text('admin.workflow.status')}</span><select name="status">
+      ${fieldMarkup(text('admin.workflow.search'), inputMarkup({ name: 'q', type: 'search', maxlength: 100 }))}
+      <label class="field"><span>${text('admin.workflow.status')}</span>${selectMarkup({ name: 'status' }, `
         <option value="">${text('admin.workflow.all')}</option>
         ${Object.entries(statuses).map(([value, key]) => `<option value="${value}">${text(key)}</option>`).join('')}
-      </select></label>${button('admin.workflow.filter', '', 'submit')}
+      `)}</label>${button('admin.workflow.filter', '', 'submit')}
       </div>
       <details data-work-filter-extra>
         <summary>${text('admin.workflow.additionalFilters')}</summary>
         <div class="admin-filter-bar">
-          <label class="field"><span>${text('admin.workflow.assignee')}</span><select name="assignment">
+          <label class="field"><span>${text('admin.workflow.assignee')}</span>${selectMarkup({ name: 'assignment' }, `
             <option value="">${text('admin.accounts.all')}</option>
             <option value="unassigned">${text('admin.workflow.unassigned')}</option>
             <option value="me">${text('admin.workflow.assignedToMe')}</option>
-          </select></label>
-          <label class="field"><span>${text('admin.orders.from')}</span><input name="from" type="date" min="1000-01-01" max="9999-12-31"></label>
-          <label class="field"><span>${text('admin.orders.to')}</span><input name="to" type="date" min="1000-01-01" max="9999-12-31"></label>
+          `)}</label>
+          ${[['from', 'admin.orders.from'], ['to', 'admin.orders.to']].map(([name, key]) => fieldMarkup(text(key), inputMarkup({
+            name, type: 'date', min: '1000-01-01', max: '9999-12-31'
+          }))).join('')}
         </div>
       </details>
     </form>

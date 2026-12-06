@@ -12,6 +12,7 @@ let requestId = 0;
 let selectedLocale = locale;
 
 export const currentLocale = () => locale;
+export const localeSelection = () => selectedLocale;
 export const t = (key, params) => translate(dictionaries.get(locale), locale, key, params);
 export function captureTranslator() {
   const capturedLocale = locale, dictionary = dictionaries.get(locale);
@@ -148,13 +149,6 @@ export async function selectLocale(value, { persist = true } = {}) {
 export function onLocaleChange(callback) {
   listeners.add(callback);
   return () => listeners.delete(callback);
-}
-
-export function localeControl() {
-  return `<div class="locale-control"><select data-locale-select ${attr('aria-label', 'common.preferences.language')}>
-    <option value="vi" ${attr('aria-label', 'common.preferences.vietnamese')}${selectedLocale === 'vi' ? ' selected' : ''}>VI</option>
-    <option value="en" ${attr('aria-label', 'common.preferences.english')}${selectedLocale === 'en' ? ' selected' : ''}>EN</option>
-  </select><span class="locale-error" role="status" data-locale-error></span></div>`;
 }
 
 export function initializeLocale() {

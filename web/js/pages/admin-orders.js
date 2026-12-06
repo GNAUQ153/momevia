@@ -1,5 +1,6 @@
 import { escapeHtml as e } from '../core/api.js';
 import { currentLocale, moneyText, text } from '../core/i18n.js';
+import { buttonMarkup, fieldMarkup, inputMarkup } from '../ui/controls.js';
 
 const filters = [
   ['userId', 'admin.orders.account', 'text'], ['order', 'admin.orders.code', 'text'],
@@ -79,12 +80,12 @@ export function mountAdminOrders(host, { api }) {
   let pending, current = 1;
   host.innerHTML = `<section class="admin-module admin-module-ui">
     <h1>${text('admin.orders.title')}</h1>
-    <form class="admin-filter-panel"><div class="admin-module__filters admin-filter-grid">${filters.map(([name, key, type]) => `<label class="field">
-      <span>${text(key)}</span><input type="${type}" name="${name}" maxlength="128"${name === 'provider' ? ' list="admin-order-providers"' : ''}>
-    </label>`).join('')}</div>
+    <form class="admin-filter-panel"><div class="admin-module__filters admin-filter-grid">${filters.map(([name, key, type]) =>
+      fieldMarkup(text(key), inputMarkup({ type, name, maxlength: 128, list: name === 'provider' ? 'admin-order-providers' : null }))
+    ).join('')}</div>
     <datalist id="admin-order-providers"><option value="momo">MoMo</option><option value="payos">payOS</option>
       <option value="local_demo_only">${text('admin.orders.providerDemo')}</option></datalist>
-    <div class="admin-module__toolbar"><button type="submit" class="btn btn--dark">${text('admin.workflow.filter')}</button>
+    <div class="admin-module__toolbar">${buttonMarkup({ class: 'btn btn--dark', type: 'submit' }, text('admin.workflow.filter'))}
       <a href="/admin/payments" data-link>${text('shell.pages.adminPayments')}</a></div></form>
     <div data-orders-results aria-live="polite"></div>
     <div class="admin-module__toolbar">

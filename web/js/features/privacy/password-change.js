@@ -1,4 +1,5 @@
-import { attr, message, setText, text } from '../../core/i18n.js';
+import { message, setText, text } from '../../core/i18n.js';
+import { buttonMarkup, inputMarkup } from '../../ui/controls.js';
 import { icon } from '../../ui/icons.js';
 import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../auth/field-error.js';
 
@@ -11,8 +12,9 @@ export function mountPasswordChange(host, { api, isCurrent = () => true }) {
   const login = () => `<a class="btn btn--outline" href="/login">${text('shell.pages.login')}</a>`;
   const field = (name, autocomplete, key, toggle) => `<div class="auth-field">
     <label for="password-change-${name}">${text(key)}</label><div class="privacy-password-input">
-    <input id="password-change-${name}" type="password" name="${name}" autocomplete="${autocomplete}" maxlength="128" required>
-    <button type="button" class="btn btn--outline" data-action="toggle-password" aria-controls="password-change-${name}" ${attr('aria-label', toggle)} aria-pressed="false">${icon('eye', 19)}</button>
+    ${inputMarkup({ id: 'password-change-' + name, type: 'password', name, autocomplete, maxlength: 128, required: true })}
+    ${buttonMarkup({ class: 'btn btn--outline', 'data-action': 'toggle-password', 'aria-controls': 'password-change-' + name,
+      'aria-label': message(toggle), 'aria-pressed': 'false' }, icon('eye', 19))}
   </div></div>`;
   host.innerHTML = `<form class="privacy-password-form" id="privacy-password-form" data-password-form method="post" novalidate>
     ${field('currentPassword', 'current-password', 'passwordChange.current', 'auth.password.showCurrent')}
@@ -21,7 +23,7 @@ export function mountPasswordChange(host, { api, isCurrent = () => true }) {
     ${field('confirmPassword', 'new-password', 'passwordChange.confirm', 'auth.password.showConfirm')}
     <label class="privacy-password-confirm"><input type="checkbox" name="confirmLogout" required>${text('passwordChange.confirmLogout')}</label>
     <p data-password-error tabindex="-1" hidden></p>
-    <button type="submit" class="btn btn--outline">${text('passwordChange.action')}</button>
+    ${buttonMarkup({ type: 'submit', class: 'btn btn--outline' }, text('passwordChange.action'))}
   </form><p role="status" data-password-progress></p>`;
   const form = host.querySelector('[data-password-form]');
   const error = host.querySelector('[data-password-error]');

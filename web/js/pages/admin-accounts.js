@@ -1,3 +1,5 @@
+import { selectMarkup } from '../ui/select.js';
+import { buttonMarkup, inputMarkup } from '../ui/controls.js';
 import { attr, text } from '../core/i18n.js';
 import { escapeHtml } from '../core/api.js';
 
@@ -63,17 +65,17 @@ function accountDetail({ account, roleHistory, reasons }) {
       <a href="/admin/audit?targetType=account&amp;targetId=${encodedId}" data-link>${copy('relatedAudit')}</a>
     </div>
     <form class="admin-accounts__edit admin-filter-bar" data-account-edit>
-      <label><span>${copy('action')}</span><select name="action">
+      <label><span>${copy('action')}</span>${selectMarkup({ name: 'action' }, `
         <option value="role">${copy('changeRole')}</option>
         <option value="${action}">${copy(action)}</option>
         <option value="revoke-sessions">${copy('revoke')}</option>
-      </select></label>
-      <label data-account-role><span>${copy('role')}</span><select name="role">${options(roles, roleText, account.role)}</select></label>
-      <label><span>${copy('reason')}</span><select name="reason" required>
+      `)}</label>
+      <label data-account-role><span>${copy('role')}</span>${selectMarkup({ name: 'role' }, options(roles, roleText, account.role))}</label>
+      <label><span>${copy('reason')}</span>${selectMarkup({ name: 'reason', required: true }, `
         <option value="">${copy('chooseReason')}</option>
         ${options(reasons, value => text('admin.audit.reason.' + value))}
-      </select></label>
-      <button type="submit" class="btn btn--dark">${copy('save')}</button>
+      `)}</label>
+      ${buttonMarkup({ type: 'submit', class: 'btn btn--dark' }, copy('save'))}
       <p role="alert" data-account-action-error></p>
     </form>
     <h3>${copy('history')}</h3>
@@ -89,10 +91,10 @@ export function adminAccountsPage() {
   return `<section class="admin-accounts admin-module-ui" data-admin-accounts aria-labelledby="admin-accounts-title">
     <h1 id="admin-accounts-title">${copy('title')}</h1>
     <form class="admin-accounts__filters admin-filter-bar" data-account-filter>
-      <label><span>${copy('search')}</span><input type="search" name="q" maxlength="120" /></label>
-      <label><span>${copy('role')}</span><select name="role"><option value="">${copy('all')}</option>${options(roles, roleText)}</select></label>
-      <label><span>${copy('status')}</span><select name="status"><option value="">${copy('all')}</option>${options(statuses, copy)}</select></label>
-      <button type="submit" class="btn btn--dark">${copy('applyFilters')}</button>
+      <label><span>${copy('search')}</span>${inputMarkup({ type: 'search', name: 'q', maxlength: 120 })}</label>
+      <label><span>${copy('role')}</span>${selectMarkup({ name: 'role' }, `<option value="">${copy('all')}</option>${options(roles, roleText)}`)}</label>
+      <label><span>${copy('status')}</span>${selectMarkup({ name: 'status' }, `<option value="">${copy('all')}</option>${options(statuses, copy)}`)}</label>
+      ${buttonMarkup({ type: 'submit', class: 'btn btn--dark' }, copy('applyFilters'))}
     </form>
     <p class="admin-accounts__notice" role="status" data-account-notice></p>
     <div class="admin-accounts__grid">

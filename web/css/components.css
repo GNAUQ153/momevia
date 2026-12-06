@@ -1,14 +1,8 @@
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  min-height: var(--control-height);
+  --button-height: var(--control-height);
+  --button-gap: 11px;
   padding: 12px 21px;
   border: 1px solid transparent;
-  border-radius: var(--layout-radius-control);
-  font-size: var(--ui-control-type);
-  font-weight: 750;
   white-space: nowrap;
   transition:
     transform 0.2s var(--ease),

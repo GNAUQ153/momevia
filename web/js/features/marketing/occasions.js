@@ -29,8 +29,8 @@ export function renderOccasions() {
         <h2 id="home-occasions">${text('home.landing.occasions')}</h2>
         <p>${text('home.landing.occasionsLead')}</p>
       </div>
-      <ul class="landing-occasions__list" role="list">${occasions.map(({ id, filter, motifs }, index) => `<li class="landing-occasions__item landing-occasions__item--${id}" data-mkt-reveal>
-        <a class="landing-occasion" href="${occasionPath(filter)}" data-link>${text(`home.landing.occasion.${id}`)}</a>
+      <ul class="landing-occasions__list" role="list">${occasions.map(({ id, filter, motifs }, index) => `<li class="landing-occasions__item landing-occasions__item--${id}" data-occasion="${id}" data-mkt-reveal>
+        <a class="landing-occasion" href="${occasionPath(filter)}" data-link><span>${text(`home.landing.occasion.${id}`)}</span></a>
         <button type="button" class="landing-occasion__preview" aria-pressed="${index === 0}"
           ${attr('aria-label', 'home.landing.occasionPreview', { occasion: t(`home.landing.occasion.${id}`) })}>
           ${text(`home.landing.occasion.${id}`)}

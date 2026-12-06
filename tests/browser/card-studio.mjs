@@ -721,7 +721,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openPanel('stickers', 'card-stickers');
     const tiles = panel.locator('.cs-sticker-tile');
     const themeMenu = panel.getByRole('combobox', { name: 'Chủ đề', exact: true });
-    assert.equal(await tiles.count(), 621);
+    const catalogResponse = await page.request.get(base + '/api/designs/studio-catalog?kind=sticker');
+    assert.equal(catalogResponse.status(), 200);
+    const { stickers: catalogStickers } = await catalogResponse.json();
+    const cardStickers = catalogStickers.filter(item => item.placements.includes('card'));
+    const ids = items => items.map(item => item.id).sort();
+    const tileIds = () => tiles.evaluateAll(nodes => nodes.map(node => node.dataset.sticker).sort());
+    assert(cardStickers.length >= 600, 'The expanded card sticker catalog is loaded');
+    assert.deepEqual(await tileIds(), ids(cardStickers));
     assert.equal(await themeMenu.inputValue(), 'all');
     assert.equal(await themeMenu.locator('option[value="cutout-lunar-new-year"]').count(), 0);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
@@ -736,21 +743,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       image.src = node.getAttribute('href');
       await image.decode();
     })));
-    const stickerSets = [
-      ['cutout-butterflies', 7],
-      ['cutout-cats', 4],
-      ['cutout-party', 30],
-      ['cutout-romance', 10],
-      ['cutout-vietnam', 43],
-      ['graduation', 80],
-      ['birthday', 45],
-      ['cutout-blue', 12],
-      ['cutout-flowers', 41],
-      ['media-frames', 17],
-    ];
-    for (const [theme, count] of stickerSets) {
+    const stickerThemes = ['cutout-butterflies', 'cutout-cats', 'cutout-party', 'cutout-romance',
+      'cutout-vietnam', 'graduation', 'birthday', 'cutout-blue', 'media-frames', 'cutout-flowers'];
+    for (const theme of stickerThemes) {
+      const expected = ids(cardStickers.filter(item => item.topics.includes(theme)));
+      assert(expected.length > 0, theme);
       await themeMenu.selectOption(theme);
-      assert.equal(await tiles.count(), count, theme);
+      assert.deepEqual(await tileIds(), expected, theme);
     }
     await tiles.getByText('Hoa hướng dương', { exact: true }).click();
     await studio.locator('.cs-editor .cs-el.is-selected image[href$="/08-sunflower.webp"]').waitFor();
@@ -807,13 +806,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openPanel('stickers', 'envelope-stickers');
     await tiles.getByText('Bưu thiếp', { exact: true }).click();
     await themeMenu.selectOption('animated');
-    assert.equal(await tiles.count(), 60);
-    const motions = await tiles.locator('[data-motion]').evaluateAll(nodes => nodes.map(node => node.dataset.motion));
-    assert.equal(new Set(motions).size, 60);
-    for (const name of motions) {
-      const tile = tiles.filter({ has: page.locator(`[data-motion="${name}"]`) });
+    const animatedEnvelope = catalogStickers.filter(item => item.placements.includes('envelope') && item.definition.animated);
+    assert(animatedEnvelope.length >= 60, 'The expanded animated envelope catalog is loaded');
+    assert.deepEqual(await tileIds(), ids(animatedEnvelope));
+    for (const item of animatedEnvelope) {
+      const tile = tiles.and(panel.locator(`[data-sticker="${item.id}"]`));
       await tile.hover();
-      assert(await tile.locator('.cs-sticker__moving').last().evaluate(node => node.getAnimations().length > 0), name);
+      assert(await tile.locator('.cs-sticker__moving').last().evaluate(node => node.getAnimations().length > 0), item.id);
     }
     await tiles.getByText('Bướm vỗ cánh', { exact: true }).click();
     const envelopeMotion = panel.locator('.cs-layer').filter({ hasText: 'Bướm vỗ cánh' }).locator('[aria-pressed]');
@@ -1075,7 +1074,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.getByText('Đã kèm ảnh.', { exact: true }).waitFor();
     // Ảnh có thêm nút chụp selfie; không còn khung hay chú thích.
     await panel.getByRole('button', { name: 'Chụp selfie', exact: true }).waitFor();
-    assert.equal(await panel.getByRole('textbox', { name: 'Chú thích ảnh' }).count(), 0);
+    assert.equal(await panel.getByRole('textbox', { name: 'Chú thích cho từng ảnh (mỗi dòng một ảnh)', exact: true }).inputValue(), '');
     await openPanel('items', 'sound');
     await panel.locator('[data-value="music-wintery"]').click();
     await panel.locator('[data-value="music-wintery"][aria-checked="true"]').waitFor();

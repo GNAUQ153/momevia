@@ -10,6 +10,10 @@ const drafts = [
   { id: 'draft-noel', title: 'Lời chúc Giáng sinh', revision: 1, updatedAt: time },
 ];
 const more = { id: 'draft-wedding', title: 'Lời mời đám cưới cuối năm', revision: 2, updatedAt: time };
+const planOrder = {
+  id: '581ed727-c000-4f0a-900d-773fe2db0c89', code: '123456', status: 'paid',
+  amountVnd: 49000, refundVnd: 0, createdAt: time,
+};
 
 function gifts(base) {
   const active = {
@@ -36,11 +40,21 @@ async function routeWorkspace(page, base, { failFirst, empty }) {
   const receipts = Array.from({ length: 11 }, (_, index) => ({
     id: 'paid-order-' + (index + 1), templateTitle: 'Thiệp mời mùa đông ' + (index + 1), grossAmount: 49000,
   }));
-  const datasets = { drafts: allDrafts, gifts: allGifts, receipts, trash: [{ ...more, archivedAt: time }] };
+  const datasets = {
+    drafts: allDrafts, gifts: allGifts, 'card-plan-orders': [planOrder], receipts, trash: [{ ...more, archivedAt: time }],
+  };
+  const lastReceipt = receipts.at(-1);
+  await page.route(`**/api/checkout/payments/orders/${lastReceipt.id}/receipt`, route => route.fulfill({ json: {
+    receipt: {
+      receiptNo: 'QA-011', templateTitle: lastReceipt.templateTitle,
+      amountVnd: lastReceipt.grossAmount, transactionReference: 'TEST-011',
+    },
+  } }));
   let shouldFail = failFirst;
   await page.route('**/api/studio/**', route => {
     const url = new URL(route.request().url());
     const type = url.pathname.split('/').at(-1);
+    assert(Object.hasOwn(datasets, type), `Missing Workspace fixture for ${url.pathname}`);
     if (type === 'drafts' && shouldFail) {
       shouldFail = false;
       return route.fulfill({ status: 503, json: { error: 'Test fixture request failed' } });
@@ -197,14 +211,16 @@ export async function runWorkspaceBrowser(base, cookie) {
         const search = page.locator('[data-studio-search]');
         const filter = type => page.locator('[data-studio-filter="' + type + '"]');
         const giftSection = page.locator('#sender-gifts');
+        const planSection = page.locator('#sender-plans');
         const orderSection = page.locator('#sender-orders');
+        const receiptButton = id => orderSection.locator(`[data-action="studio-receipt"][data-id="paid-order-${id}"]`);
         const archive = giftSection.locator('.studio-archive');
-        await orderSection.locator('a[href="/payment-result/paid-order-1"]').waitFor();
-        assert.equal(await orderSection.locator('a[href="/payment-result/paid-order-11"]').count(), 0);
+        await receiptButton(1).waitFor();
+        assert.equal(await receiptButton(11).count(), 0);
         const visibleCounts = filter('gifts').locator('[data-studio-count]');
         await visibleCounts.waitFor();
         assert.equal(await visibleCounts.innerText(), '12');
-        assert.match(await summary.innerText(), /35/);
+        await summary.filter({ hasText: /\b36\b/ }).waitFor();
         for (const section of [draftSection, giftSection, orderSection]) {
           assert.equal(await section.locator('.my-gift').count(), 10);
         }
@@ -247,10 +263,20 @@ export async function runWorkspaceBrowser(base, cookie) {
         assert.equal(await draftSection.locator('[data-draft-select-all]').evaluate(node => node.indeterminate), true);
         await assertResponsive(page);
 
+        await filter('plans').click();
+        assert.equal(await filter('plans').locator('[data-studio-count]').innerText(), '1');
+        assert.equal(await planSection.locator(`a[href="/studio/card-plan/${planOrder.id}"]`).isVisible(), true);
+        assert.equal(await orderSection.isVisible(), false);
+
         await filter('orders').click();
         await orderSection.locator('[data-studio-page="2"]').click();
-        await orderSection.locator('a[href="/payment-result/paid-order-11"]').waitFor();
+        await receiptButton(11).click();
         assert.equal(await orderSection.locator('.my-gift').count(), 1);
+        const receipt = page.getByRole('dialog');
+        await receipt.getByRole('heading', { name: /QA-011/ }).waitFor();
+        await receipt.getByText('Thiệp mời mùa đông 11', { exact: true }).waitFor();
+        await receipt.locator('[data-action="close-modal"]').click();
+        await receipt.waitFor({ state: 'hidden' });
 
         await filter('gifts').click();
         assert.equal(await giftSection.locator('.my-gift').count(), 10);
@@ -262,9 +288,11 @@ export async function runWorkspaceBrowser(base, cookie) {
         await sent.waitFor();
         assert.equal(await sent.locator('[data-action="gift-inbox"]').isVisible(), true);
         assert.equal(await sent.locator('a[href="/success/sent-card"]').isVisible(), true);
+        assert.equal(await sent.locator('.studio-row__warning [data-action="renew-gift"]').isVisible(), true);
         await sent.locator('summary').click();
-        assert.equal(await sent.locator('[data-action="renew-gift"]').isVisible(), true);
-        assert.equal(await sent.locator('[data-action="copy-link"]').getAttribute('data-value'), base + '/g/sent-card?invite=test');
+        const copyLink = sent.locator('[data-action="copy-link"]');
+        assert.equal(await copyLink.isVisible(), true);
+        assert.equal(await copyLink.getAttribute('data-value'), base + '/g/sent-card?invite=test');
         await assertResponsive(page);
 
         await search.fill('bao tram');

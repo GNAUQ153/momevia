@@ -78,10 +78,8 @@ export async function runStudioSetBrowserQa({ browser, base, admin, sender, gues
     assert(!(await apiJson(await guest.get('/api/designs/studio-catalog?kind=set'), 200)).sets.some(set => set.id === id));
     await editor.reload();
     await editor.locator('[data-editor-action="preview"]').click();
-    await editor.locator('[data-editor-action="preview-send"]').click();
-    const publishDialog = editor.locator('.catalog-command-dialog[open]');
-    await publishDialog.locator('[name="reason"]').selectOption('scheduled');
-    const { item: firstRelease } = await post('/publish', publishDialog.locator('[type=submit]'));
+    // Xuất bản mẫu không hỏi lý do: bấm là xuất bản, nhật ký ghi "Theo lịch".
+    const { item: firstRelease } = await post('/publish', editor.locator('[data-editor-action="preview-send"]'));
     assert.equal(firstRelease.published.definition.bindings.message.value, sample);
     await senderPage.goto(base + '/explore');
     const authored = senderPage.locator('.design-set').filter({ hasText: title });

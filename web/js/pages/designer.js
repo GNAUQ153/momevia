@@ -389,13 +389,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         return;
       }
       if (catalogPath) {
-        const { chooseSetPublishReason } = await import('../features/card-studio/studio/set-publication.js');
-        const { auditReasonCodes } = await request('/auth/admin/capabilities');
-        const reason = await chooseSetPublishReason(store.get().title, auditReasonCodes, signal);
-        if (!reason || disposed) return;
         if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
+        markStatus('editor.status.publishing', 'saving');
         main.inert = true;
-        try { await request(catalogPath + '/publish', { expectedRevision: saved.revision, reason }); }
+        // Xuất bản mẫu là việc thường ngày của Admin: không hỏi lý do, nhật ký quản trị ghi "Theo lịch".
+        try { await request(catalogPath + '/publish', { expectedRevision: saved.revision, reason: 'scheduled' }); }
         finally { main.inert = false; }
         publishing = false;
         toast(message('admin.studioCatalog.templatePublished'));

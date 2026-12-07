@@ -172,10 +172,11 @@ export class CardExperience {
    *   signal?: AbortSignal, modalViewer?: boolean, closeLabel?: string, showHint?: boolean,
    *   text: (document: object, element: object) => string, initials: (document: object) => string,
    *   recipient: (document: object) => string, onOpen?: () => void, onItem?: (kind: string) => void,
-   *   editItem?: (kind: string) => boolean,
+   *   editItem?: (kind: string, options: { reveal: boolean }) => boolean, paintBackground?: boolean,
    *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void,
    *   details?: () => HTMLElement | null }} options
    * `details` (thiệp mời): vùng nội dung chi tiết đặt ngay dưới thiệp chính khi chạm vào thiệp, người nhận lướt xuống để đọc.
+   * `paintBackground: false` (Studio): không tự vẽ phông nền; khung chứa vẽ một lớp phủ kín, không co theo mức thu phóng.
    */
   constructor(host, options) {
     this.#options = options;
@@ -290,7 +291,7 @@ export class CardExperience {
     } else {
       this.#flowerTextures = null;
     }
-    applyBackground(this.element, this.#design.background);
+    if (this.#options.paintBackground !== false) applyBackground(this.element, this.#design.background);
     this.element.dataset.mode = this.#design.mode;
     this.#music.render(this.#design, this.#options.assetUrl);
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
@@ -771,7 +772,7 @@ export class CardExperience {
 
   openItem(kind, origin, { reveal = false } = {}) {
     this.#effectPlayback?.abort();
-    if (this.#options.editItem?.(kind)) return;
+    if (this.#options.editItem?.(kind, { reveal })) return;
     this.#returnFocus = origin;
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
@@ -781,7 +782,7 @@ export class CardExperience {
     this.#scene.inert = true;
     const modal = this.#options.modalViewer;
     if (modal) this.#viewer.showModal();
-    else applyBackground(this.#viewer, this.#design.background);
+    else if (this.#options.paintBackground !== false) applyBackground(this.#viewer, this.#design.background);
     const controls = this.#showItem(kind);
     if (this.#ambienceActive) this.#renderAmbience();
     (modal ? this.#back : controls ?? this.#back).focus({ preventScroll: true });

@@ -173,6 +173,11 @@ export function createLayout({ state, header, footer }) {
     const desktopLinks = [homeLink, exploreMenu('nav-explore-menu', { chevron: false }), aboutLink, createLink];
     const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink, createLink];
     const studioActive = location.pathname === "/studio";
+    // Admin: nút nổi bật trên header mở giao diện Quản trị (Không gian của tôi vẫn ở menu tài khoản: Món quà của tôi).
+    const adminActive = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+    const workspaceLink = state.user?.role === "admin"
+      ? `<a class="nav-studio ${adminActive ? "is-current" : ""}" href="/admin" data-link ${adminActive ? 'aria-current="page"' : ""}>${icon("shield", 17)} ${text("shell.nav.moderation")}</a>`
+      : `<a class="nav-studio ${studioActive ? "is-current" : ""}" href="/studio" data-link ${studioActive ? 'aria-current="page"' : ""}>${icon("layers", 17)} ${text("shell.nav.studio")}</a>`;
     const nextHeaderKey = JSON.stringify([
       location.pathname, state.user?.name, state.user?.role, signedIn,
     ]);
@@ -192,7 +197,7 @@ export function createLayout({ state, header, footer }) {
           ${
             signedIn
               ? `
-            <a class="nav-studio ${studioActive ? "is-current" : ""}" href="/studio" data-link ${studioActive ? 'aria-current="page"' : ""}>${icon("layers", 17)} ${text("shell.nav.studio")}</a>
+            ${workspaceLink}
             <button type="button" class="avatar-button" data-action="account-menu" aria-controls="account-menu" aria-expanded="false" ${attr("aria-label", "shell.nav.namedAccount", { name: state.user.name })} ${attr("title", "shell.nav.account")}>${e(state.user.name.charAt(0).toUpperCase())}</button>
           `
               : ""

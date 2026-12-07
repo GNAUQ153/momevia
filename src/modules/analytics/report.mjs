@@ -113,6 +113,9 @@ export function trafficReport(records, window) {
     visitors: visitors.size, visits: rows.length, newVisitors: fresh.size, returningVisitors: visitors.size - fresh.size,
     sources: group('source'), otherSources: group('detail', rows.filter(row => row.source === 'other' && row.detail)).slice(0, 10),
     devices: group('device'), landings: group('landing'),
+    // Người nhận mở thiệp được gửi: đến từ app nào (Zalo, Messenger…).
+    giftSources: group('source', rows.filter(row => row.landing === 'gift')),
+    giftVisitors: unique(rows.filter(row => row.landing === 'gift'), 'visitor').size,
     daily: days.map(day => ({ date: day, visitors: byDay.get(day)?.visitors ?? 0, visits: byDay.get(day)?.visits ?? 0 })),
   };
 }

@@ -285,10 +285,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-canvas .cs-cover__title').getByText('Daisy & Ben').waitFor();
         await editor.locator('.cs-canvas .cs-cover__open').click();
         await editor.locator('.cs-env__items.is-risen').waitFor();
+        // Chạm vào thiệp chính trên phong thư: sang tab Thiệp chính để soạn.
         await clickExposed(editor.locator('.cs-insert--card'), editor.page());
-        await editor.locator('.cs-viewer:not([hidden]) .cs-viewer__card').waitFor();
-        await editor.page().keyboard.press('Escape');
-        await editor.locator('.cs-stage-tab[data-stage="card"]').click();
         await editor.locator('.cs-stage-tab[data-stage="card"][aria-current="page"]').waitFor();
         // Thiệp chính và các trang A4 thông tin chi tiết chung một khung cuộn, đúng thứ tự khách lướt xem.
         await editor.locator('.cs-canvas__flow > .cs-editor').waitFor();
@@ -608,9 +606,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await env.click();
     const cardInsert = studio.locator('.cs-env__items.is-risen [data-item="card"]');
     await cardInsert.waitFor();
+    // Chạm vào thiệp chính: sang tab Thiệp chính (không mở khung xem như người nhận).
     await clickExposed(cardInsert, page);
-    await studio.locator('.cs-viewer:not([hidden]) .cs-viewer__card').waitFor();
-    await page.keyboard.press('Escape');
+    await studio.locator('.cs-stage-tab[data-stage="card"][aria-current="page"]').waitFor();
+    assert.equal(await studio.locator('.cs-viewer:not([hidden])').count(), 0);
     await openPanel('items');
     await clickExposed(cardInsert, page);
     assert.equal(await studio.getAttribute('data-tab'), 'card-item');

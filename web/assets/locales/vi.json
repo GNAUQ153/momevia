@@ -3391,7 +3391,7 @@
   "journey.payments": "Đơn thanh toán đã xác minh",
   "journey.ratios": "Tử số / mẫu số và tỷ lệ",
   "journey.traffic.title": "Lượt truy cập website",
-  "journey.traffic.lead": "Mỗi người được đếm một lần theo trình duyệt: cùng một người dùng cả điện thoại và máy tính thì tính là 2. Không tính lượt vào của Admin và trình duyệt tự động.",
+  "journey.traffic.lead": "Mỗi người được đếm một lần theo trình duyệt: cùng một người dùng cả điện thoại và máy tính thì tính là 2. Không tính lượt vào của Admin và trình duyệt tự động. Zalo, Messenger trên máy tính mở link bằng trình duyệt thường nên có thể bị tính là \"Vào thẳng\"; gắn ?utm_source=zalo vào link để biết chắc.",
   "journey.traffic.visitors": "Người truy cập",
   "journey.traffic.visits": "Lượt truy cập",
   "journey.traffic.new": "Khách mới",
@@ -3400,6 +3400,7 @@
   "journey.traffic.otherSources": "Trang web khác dẫn tới",
   "journey.traffic.devices": "Thiết bị",
   "journey.traffic.landings": "Trang vào đầu tiên",
+  "journey.traffic.giftSources": "Người nhận mở thiệp đến từ đâu",
   "journey.traffic.daily": "Theo ngày (giờ Việt Nam)",
   "journey.traffic.column.group": "Nhóm",
   "journey.traffic.column.visitors": "Người",
@@ -6254,6 +6255,7 @@
   "cardStudio.zoom.fillHint": "Phủ kín khung thiết kế",
   "cardStudio.zoom.slider": "Mức thu phóng",
   "cardStudio.zoom.choose": "Chọn mức thu phóng",
+  "cardStudio.zoom.panHint": "Giữ Ctrl rồi kéo chuột để di chuyển khung.",
   "cardStudio.selection.title": {
     "other": "Đã chọn {count} phần tử"
   },

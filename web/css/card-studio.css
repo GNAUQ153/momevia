@@ -4108,6 +4108,54 @@ body.is-designing:has(.cs-workspace) {
   display: none;
 }
 
+/* Gợi ý kéo khung: nhãn nổi góc dưới bên trái (đối diện thanh thu phóng), không chặn thao tác trên khung. */
+.cs-canvas__pan-hint {
+  position: absolute;
+  inset-block-end: 26px;
+  inset-inline-start: 22px;
+  z-index: 30;
+  max-width: calc(100% - 360px);
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid #e6deed;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 10px 24px -14px rgb(60 36 80 / 45%);
+  color: #5b4475;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+
+.cs-canvas__pan-hint[hidden] {
+  display: none;
+}
+
+/* Màn cảm ứng hoặc màn nhỏ: vuốt để cuộn khung, không cần gợi ý Ctrl. */
+@media (hover: none), (max-width: 860px) {
+  .cs-canvas__pan-hint {
+    display: none;
+  }
+}
+
+/* Kéo khung (Ctrl + kéo chuột hoặc chuột giữa): con trỏ bàn tay phủ cả phong thư, sticker và phần tử trên thiệp. */
+.cs-canvas__view[data-pan-ready],
+.cs-canvas__view[data-pan-ready] * {
+  cursor: grab !important;
+}
+
+.cs-canvas__view[data-panning],
+.cs-canvas__view[data-panning] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Studio: khung xem vật phẩm trong suốt, dùng chung phông nền của khung thiết kế; ẩn cảnh phong thư phía sau. */
+.cs-canvas__envelope .cs-experience:has(> .cs-viewer:not([hidden])) > :is(.cs-experience__scene, .cs-cover, .cs-cover__open) {
+  visibility: hidden;
+}
+
 /* Thu phóng khung thiết kế: phong thư phóng theo cả khung (khung cuộn được), thiệp chính phóng trong trình chỉnh thiệp. */
 .cs-canvas__view[data-zoomed] {
   overflow: auto;

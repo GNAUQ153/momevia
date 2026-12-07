@@ -3401,7 +3401,7 @@
   "journey.payments": "Verified payment orders",
   "journey.ratios": "Numerator / denominator and rate",
   "journey.traffic.title": "Website visits",
-  "journey.traffic.lead": "Each person is counted once per browser: someone using both a phone and a computer counts as 2. Admin visits and automated browsers are excluded.",
+  "journey.traffic.lead": "Each person is counted once per browser: someone using both a phone and a computer counts as 2. Admin visits and automated browsers are excluded. Zalo and Messenger on computers open links in a regular browser, so those visits may appear as \"Direct\"; add ?utm_source=zalo to the link to be sure.",
   "journey.traffic.visitors": "Visitors",
   "journey.traffic.visits": "Visits",
   "journey.traffic.new": "New visitors",
@@ -3410,6 +3410,7 @@
   "journey.traffic.otherSources": "Other referring sites",
   "journey.traffic.devices": "Devices",
   "journey.traffic.landings": "Landing pages",
+  "journey.traffic.giftSources": "Where recipients opened their cards",
   "journey.traffic.daily": "By day (Vietnam time)",
   "journey.traffic.column.group": "Group",
   "journey.traffic.column.visitors": "Visitors",
@@ -6264,6 +6265,7 @@
   "cardStudio.zoom.fillHint": "Fill the design area",
   "cardStudio.zoom.slider": "Zoom level",
   "cardStudio.zoom.choose": "Choose a zoom level",
+  "cardStudio.zoom.panHint": "Hold Ctrl and drag to move around.",
   "cardStudio.selection.title": {
     "one": "{count} element selected",
     "other": "{count} elements selected"

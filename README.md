@@ -98,12 +98,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `3785b0d` - feat(admin): Tổng quan thêm Người làm thiệp theo ngày (tạo, nhân bản hoặc lưu thiệp; migration 041) (2026-12-08)
 - `5a7a572` - feat(admin): Tổng quan thống kê theo ngày người gửi thiệp, người và lượt đăng nhập (migration 040); bỏ nhãn gợi ý kéo khung (2026-12-08)
 - `893e3b5` - feat(studio): Kéo khung thiết kế khi phóng to (Ctrl + kéo chuột hoặc chuột giữa), có gợi ý nổi (2026-12-08)
 - `f9cc2d8` - feat(studio): Phông nền phủ kín khung ở mọi mức thu phóng, chạm thiệp sang tab Thiệp chính; Admin: nút Quản trị trên header (2026-12-07)
 - `6cd05c5` - feat(admin): Xuất bản mẫu một chạm, không hỏi lý do (nhật ký ghi Theo lịch) (2026-12-07)
 - `a426114` - feat(analytics): nhận đúng Zalo/Messenger khi mở link trong app (ưu tiên trình duyệt nhúng, zarsrc, fbclid); bảng người nhận mở thiệp theo nguồn (2026-12-07)
-- `af4bc2d` - feat(admin): ẩn ô Giá và bộ lọc giá của mẫu, sticker, tài nguyên khi chưa bán lẻ; giữ nguyên giá đã lưu (2026-12-07)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

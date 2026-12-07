@@ -228,3 +228,39 @@ test('Import API checks current Admin and source-draft owner', async t => {
   assert.equal(good.status, 200);
   assert.equal((await good.json()).item.draft.definition.type, 'layout');
 });
+
+
+test('Template package HTTP round trip preserves the live revision and checks access', async t => {
+  const { catalog: source } = await fixture(t);
+  const { catalog: target, designs } = await fixture(t);
+  const id = 'editorial-noir';
+  const { design } = await source.openSetEditor(admin, id, 'vi', false);
+  const saved = await source.saveSetDesign(admin, id, {
+    title: 'Transfer QA', document: design.document, expectedRevision: design.revision, mutationId: randomUUID(),
+  });
+  await source.command(admin, 'set', id, 'publish', action(saved.savedRevision));
+  const router = new Router();
+  let actor = sender;
+  registerStudioCatalogRoutes(router, { catalog: target, designs, resolveUser: () => actor });
+  const server = router.listen(0);
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port + '/admin/studio-catalog/set/' + id + '/package';
+  const bundle = await source.exportPackage(admin, id);
+  const send = expectedRevision => fetch(base, { method: 'POST',
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision, bundle }) });
+  assert.equal((await send(1)).status, 403);
+  actor = admin;
+  assert.equal((await send(0)).status, 409);
+  const response = await send(1);
+  assert.equal(response.status, 200);
+  const { item } = await response.json();
+  assert.equal(item.draft.name.vi, 'Transfer QA');
+  assert.equal(item.publishedRevision, 1);
+  assert.equal((await send(2)).status, 409);
+  await target.command(admin, 'set', id, 'publish', action(item.revision));
+  const exported = await fetch(base);
+  assert.equal(exported.status, 200);
+  assert.match(exported.headers.get('content-disposition'), /editorial-noir/);
+  assert.deepEqual((await exported.json()).content.definition, bundle.content.definition);
+});

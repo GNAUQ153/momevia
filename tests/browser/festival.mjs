@@ -13,6 +13,9 @@ export async function runFestivalBrowser(base) {
     await page.goto(base);
     const season = page.locator('[data-season-campaign]');
     await season.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#home-guide').innerText(), 'Tạo thiệp mang dấu ấn của bạn');
+    assert.equal(await season.locator('.landing-kicker').innerText(), 'BỘ SƯU TẬP THÁNG 12');
+    assert.equal(await season.locator('#home-season').innerText(), 'Giáng sinh này, gửi một lời chúc riêng');
     assert.equal(await page.locator('.festival-lights').isVisible(), false);
     // Lịch bắt đầu từ Giáng sinh và tự chuyển ngang.
     const originals = page.locator('.hz-frame:not([aria-hidden])');
@@ -113,6 +116,9 @@ export async function runFestivalBrowser(base) {
     await verifySeasonEnvelope(season);
     await page.locator('.nav-actions [data-locale-select]').selectOption('en');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'en');
+    assert.equal(await page.locator('#home-guide').innerText(), 'Create a card in three steps');
+    assert.equal(await season.locator('.landing-kicker').innerText(), 'DECEMBER COLLECTION');
+    assert.equal(await season.locator('#home-season').innerText(), 'Christmas cards');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
@@ -165,6 +171,9 @@ async function verifySeasonEnvelope(season) {
   await envelope.locator('.cs-env__seal').press('Enter');
   await envelope.locator('.cs-env__items.is-risen').waitFor();
   const card = envelope.locator('[data-item="card"]');
+  const photo = card.locator('.cs-photo__window img');
+  assert.equal(await photo.getAttribute('src'), await season.locator('[data-season-envelope]').getAttribute('data-card-photo'));
+  await photo.evaluate(image => image.decode());
   await card.click();
   const viewer = experience.locator('dialog.cs-viewer[open]');
   await viewer.locator('.cs-viewer__card').waitFor();

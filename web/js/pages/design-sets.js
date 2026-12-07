@@ -331,7 +331,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
   if (!host) return;
   const { renderSetExperience } = await import('../features/card-studio/preview.js');
   if (signal?.aborted) return;
-  const experience = renderSetExperience(host, templateId, { signal });
+  const experience = renderSetExperience(host, templateId, { signal, cardPhoto: host.dataset.cardPhoto });
   // Chỉ bỏ nền của bản demo Hero để phong thư đứng trên nền chung của trang.
   experience.element.style.background = 'none';
   return experience;

@@ -5,13 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { JsonRepository } from '../../src/shared/storage.mjs';
+import { JsonSupportRepository } from '../../src/modules/support/json.repository.mjs';
 import { SupportService } from '../../src/modules/support/support.service.mjs';
 import { MySqlSupportRepository } from '../../src/modules/support/mysql.repository.mjs';
 import { registerRoutes } from '../../src/modules/support/routes.mjs';
 import { privacyRequestsView, mountPrivacyRequests } from '../../web/js/features/privacy/privacy-requests.js';
 import { privacyPage } from '../../web/js/pages/privacy.js';
 import { storedTopicText, topicForRequest } from '../../web/js/features/support/topics.js';
-import { withdrawalTopic } from '../../web/js/shared/privacy-requests.js';
+import { privacySupportTopic, privacyTopics, withdrawalTopic } from '../../web/js/shared/privacy-requests.js';
 
 const alice = { sub: 'alice', role: 'sender' }, bob = { sub: 'bob', role: 'sender' };
 const admin = { sub: 'admin', role: 'admin' };
@@ -49,6 +50,28 @@ test('Privacy history returns only session-owned withdrawal requests and safe fi
   assert.deepEqual(Object.keys(history[0]).sort(), ['code', 'createdAt', 'status']);
   assert.equal((await reopened.privacyRequests(admin)).length, 0);
   await assert.rejects(reopened.privacyRequests(null), { status: 401 });
+});
+
+test('Guest data requests enter the privacy queue and leave withdrawal history scoped to withdrawals', async t => {
+  const { file, service } = setup(t);
+  const request = { ...input, topic: topicForRequest('privacy'), message: 'Please review my request for access to personal data.' };
+  assert.equal(request.topic, privacySupportTopic);
+  assert.match(storedTopicText(request.topic), /Dữ liệu cá nhân/);
+  const guest = await service.create(request, null, 'ip');
+  await service.create(request, alice, 'ip');
+  await assert.rejects(service.create({ ...request, reportKind: 'gift' }, null, 'ip'), { status: 400 });
+  const reopened = new JsonSupportRepository(file);
+  assert.equal(reopened.all().find(ticket => ticket.code === guest.code).userId, null);
+  assert.deepEqual(reopened.overview().queues, { support: 0, privacy: 2, reports: 0 });
+  assert.deepEqual(await service.privacyRequests(alice), []);
+  let params;
+  const mysql = new MySqlSupportRepository({ execute: async (sql, values) => {
+    assert.match(sql, /BINARY topic IN \(\?, \?\)/);
+    params = values;
+    return [[{ total: 2, privacy: 2, reports: 0, support: 0 }]];
+  } });
+  assert.deepEqual(await mysql.overview(), reopened.overview());
+  assert.deepEqual(params, [...privacyTopics, ...privacyTopics, ...privacyTopics]);
 });
 
 test('Existing admin ticket workflow updates history without asserting that consent was withdrawn', async t => {

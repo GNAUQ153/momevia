@@ -36,7 +36,7 @@ export function createShellActions({
       return navigate("/register");
     }],
     [["support"], async (action, element) => {
-      return openSupport(undefined, { withdrawal: element.dataset.privacyWithdrawal === "true" });
+      return openSupport(undefined, { withdrawal: element.dataset.privacyWithdrawal === "true", topic: element.dataset.supportTopic });
     }],
     [["demo-mode"], async (action, element) => {
       const demo = document.getElementById("auth-demo");

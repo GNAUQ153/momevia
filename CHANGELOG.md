@@ -1,3 +1,9 @@
+## Unreleased - Chính sách Momevia (2026-12-07)
+
+- Rút gọn bốn trang chính sách tiếng Việt và tiếng Anh, thu gọn điều hướng trên điện thoại và hiển thị trạng thái thanh toán Gói thiệp theo cấu hình hiện hành.
+- Thêm chủ đề hỗ trợ về dữ liệu, bản quyền và thanh toán. Yêu cầu dữ liệu vào hàng đợi quyền riêng tư.
+- Cập nhật bản dự thảo đăng ký lên `2026-12-07.1` và lưu bản trước để đối chiếu xác nhận đã ghi nhận. Cập nhật máy chủ và giao diện đồng bộ.
+
 ## Unreleased - Kiểm thử CI của Không gian Studio (2026-12-07)
 
 - Cập nhật dữ liệu kiểm thử Playwright cho đơn gói thiệp, kiểm tra hộp thoại biên nhận và nút gia hạn trong cảnh báo thiệp sắp hết hạn.

@@ -2,7 +2,7 @@ import { localizedError } from '../../shared/http.mjs';
 import { sanitizeText } from '../../shared/security.mjs';
 import { studioQuery } from '../../shared/studio-page.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
-import { withdrawalTopic } from '../../../web/js/shared/privacy-requests.js';
+import { privacyTopics } from '../../../web/js/shared/privacy-requests.js';
 
 const categories = ['support', 'privacy', 'reports'];
 const states = ['new', 'in_progress', 'resolved'];
@@ -16,7 +16,7 @@ const workflowActions = {
 const requiredReasons = ['assign', 'reopen'];
 
 export function workCategory(ticket) {
-  if (ticket.topic === withdrawalTopic) return 'privacy';
+  if (privacyTopics.includes(ticket.topic)) return 'privacy';
   return ticket.reportKind ? 'reports' : 'support';
 }
 

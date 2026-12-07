@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { mountOccasionCards } from '../../web/js/features/marketing/occasion-cards.js';
 import { renderOccasions } from '../../web/js/features/marketing/occasions.js';
+import { cardTemplate } from '../../web/js/shared/card-studio/index.js';
 
 test('homepage occasion previews show eight card faces split evenly on each side', () => {
   const html = renderOccasions();
@@ -19,7 +20,7 @@ test('homepage occasion previews show eight card faces split evenly on each side
   }
 });
 
-test('each homepage occasion renders eight distinct card layouts with filled frames', { timeout: 5000 }, async t => {
+test('homepage occasions render eight distinct card layouts per group with unique frame images across groups', { timeout: 5000 }, async t => {
   const { window } = new JSDOM(renderOccasions());
   const controller = new window.AbortController();
   const previous = { document: globalThis.document, matchMedia: globalThis.matchMedia };
@@ -45,16 +46,25 @@ test('each homepage occasion renders eight distinct card layouts with filled fra
   }
   await ready;
 
+  const usedPhotos = new Set();
   for (const row of rows) {
     const { occasion } = row.dataset;
+    assert.equal(row.querySelector('.landing-occasion__art').hasAttribute('aria-hidden'), false);
     const groups = [...row.querySelectorAll('.landing-occasion__side')];
     assert.deepEqual(groups.map(group => group.children.length), [4, 4], occasion);
     const layouts = [...row.querySelectorAll('.occasion-card')].map(card => {
+      assert.ok(card.matches('a[data-link][aria-label]'), occasion);
+      const url = new URL(card.getAttribute('href'), 'http://localhost');
+      assert.equal(url.pathname, '/design/new');
+      assert.ok(cardTemplate(url.searchParams.get('selectedSet')), url.href);
+      assert.equal(card.firstElementChild.getAttribute('aria-hidden'), 'true');
       const frames = [...card.querySelectorAll('.cs-el--image')];
       assert.ok(frames.length, occasion);
       for (const frame of frames) {
         const src = frame.querySelector('img')?.getAttribute('src');
         assert.ok(src && existsSync(new URL('../../web' + src, import.meta.url)), src ?? occasion);
+        assert.ok(!usedPhotos.has(src), `${occasion} reuses ${src}`);
+        usedPhotos.add(src);
       }
       assert.equal(card.querySelectorAll('.cs-el--sticker:empty').length, 0, occasion);
       return frames.map(frame => {

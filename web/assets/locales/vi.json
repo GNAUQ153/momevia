@@ -6255,7 +6255,6 @@
   "cardStudio.zoom.fillHint": "Phủ kín khung thiết kế",
   "cardStudio.zoom.slider": "Mức thu phóng",
   "cardStudio.zoom.choose": "Chọn mức thu phóng",
-  "cardStudio.zoom.panHint": "Giữ Ctrl rồi kéo chuột để di chuyển khung.",
   "cardStudio.selection.title": {
     "other": "Đã chọn {count} phần tử"
   },
@@ -8537,10 +8536,21 @@
   },
   "admin.dashboard.gifts": "Thiệp đã gửi",
   "admin.dashboard.accounts": "Tài khoản mới",
+  "admin.dashboard.senders": "Người gửi thiệp",
+  "admin.dashboard.sendersHint": {
+    "other": "không trùng, trong {count} ngày"
+  },
+  "admin.dashboard.loginUsers": "Người đăng nhập",
+  "admin.dashboard.logins": "Lượt đăng nhập",
+  "admin.dashboard.loginsHint": {
+    "other": "{count} lượt, không tính Admin"
+  },
+  "admin.dashboard.loginsUnavailable": "Chưa có số liệu (cần chạy migration 040)",
   "admin.dashboard.recipients": "Chỗ người nhận",
   "admin.dashboard.recipientsHint": "đã dùng / đã bán",
   "admin.dashboard.revenueChart": "Doanh thu Gói thiệp theo ngày",
   "admin.dashboard.giftsChart": "Thiệp gửi theo ngày",
+  "admin.dashboard.loginsChart": "Người đăng nhập theo ngày",
   "admin.dashboard.table": "Xem bảng số liệu",
   "admin.dashboard.date": "Ngày",
   "admin.dashboard.unavailable": "Chưa tải được số liệu kinh doanh. Các phần khác vẫn dùng được.",

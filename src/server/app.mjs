@@ -127,7 +127,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     return row ? { ownerId: row.owner_id } : null;
   };
   const cardPlans = modules.cardPlans = createCardPlanModule({ mode: designs.profile.mode, mysqlClient, env: paymentEnv ?? process.env,
-    providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users, giftService: gifts.service,
+    providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users, logins: identity.logins, giftService: gifts.service,
     designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation });
   modules.cardPlans.close = () => cardPlans.service.close();
   designs.service.cardPlans = gifts.service.cardPlans = checkout.paymentService.cardPlans = cardPlans.service;

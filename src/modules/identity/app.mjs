@@ -9,6 +9,7 @@ import { RoleService } from './roles.service.mjs';
 import { AuthLimits } from './auth-limits.mjs';
 import { provisionTestAccount } from './test-account.service.mjs';
 import { MySqlSessionStore, MySqlRoleService } from './mysql.repositories.mjs';
+import { JsonLoginLog, MySqlLoginLog } from './login-log.mjs';
 import { RecoveryService, recoveryMailer } from './recovery.service.mjs';
 import { PasswordScreening } from './password-screening.mjs';
 import { createAdminAudit } from '../admin-audit/index.mjs';
@@ -17,10 +18,11 @@ export async function createApp(config = environment(), {
   sendRecoveryMail = recoveryMailer(config), recoveryNow, mysqlClient, adminAudit,
   fetchPasswordRange = config.passwordBreachLookup ? globalThis.fetch : null,
 } = {}) {
-  const { users: repo, sessions: sessionsRepo, client, mode } = createRepositories(mysqlClient);
+  const { users: repo, sessions: sessionsRepo, logins: loginsRepo, client, mode } = createRepositories(mysqlClient);
   if (mode === 'mysql') await repo.all(); // Fail fast if MySQL/migrations are unavailable.
   const sessions = mode === 'mysql' ? new MySqlSessionStore(client, repo, config.jwtSecret)
     : new SessionStore(sessionsRepo, repo, config.jwtSecret);
+  const logins = mode === 'mysql' ? new MySqlLoginLog(client) : new JsonLoginLog(loginsRepo, repo);
   const metrics = { recoveryDeliveryFailed: 0, emailVerified: 0, passwordScreeningDegraded: 0 };
   const credentials = new CredentialsService(repo, new PasswordScreening({ fetchRange: fetchPasswordRange, metrics }));
   await provisionTestAccount(credentials, config.testAccount);
@@ -28,12 +30,14 @@ export async function createApp(config = environment(), {
     audit: adminAudit?.storage().mode === 'mysql' ? adminAudit : createAdminAudit({ mode, mysqlClient: client }),
   }) : new RoleService(repo);
   const authLimits = new AuthLimits();
-  const service = new IdentityService({ users: repo, sessions, config });
+  const service = new IdentityService({ users: repo, sessions, config, logins });
   const recovery = new RecoveryService({ users: repo, credentials, secret: config.internalKey, sendMail: sendRecoveryMail, now: recoveryNow, metrics });
   const router = new Router();
   registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery });
   const prune = () => Promise.resolve().then(() => roles.pruneHistory()).catch(() => {
     console.error('Identity role history cleanup failed.');
+  }).then(() => logins.prune()).catch(() => {
+    console.error('Identity login log cleanup failed.');
   });
   function report() {
     if (!Object.values(metrics).some(Boolean)) return;
@@ -43,6 +47,6 @@ export async function createApp(config = environment(), {
   const cleanup = setInterval(() => { report(); void prune(); }, 60 * 60_000);
   cleanup.unref();
   void prune();
-  return { router, sessions, service, accountAuditEvents: () => roles.auditEvents?.() ?? [],
+  return { router, sessions, service, logins, accountAuditEvents: () => roles.auditEvents?.() ?? [],
     close: async () => { clearInterval(cleanup); report(); authLimits.close(); if (!mysqlClient) await client?.close(); } };
 }

@@ -25,10 +25,10 @@ function kpi(label, value, hint, iconName, tone = '') {
 }
 
 // Cột thẳng, bo 4px ở đầu dữ liệu, khe 2px giữa các cột; nhãn trục chỉ ở vài mốc để không chồng chữ.
-function barChart({ id, title, rows, key, format, color }) {
+// total: số ở tiêu đề; mặc định cộng các ngày (người đăng nhập thì truyền số người không trùng của cả khoảng).
+function barChart({ id, title, rows, key, format, color, total = rows.reduce((sum, row) => sum + row[key], 0) }) {
   const max = Math.max(1, ...rows.map(row => row[key]));
   const step = Math.max(1, Math.ceil(rows.length / 6));
-  const total = rows.reduce((sum, row) => sum + row[key], 0);
   return `<figure class="admin-chart" data-chart="${id}" data-color="${color}" data-bars="${rows.length}">
     <figcaption><span>${text(title)}</span><strong>${format(total)}</strong></figcaption>
     <div class="admin-chart__plot" role="img" aria-label="${e(t(title))}">
@@ -46,13 +46,18 @@ function barChart({ id, title, rows, key, format, color }) {
   </figure>`;
 }
 
-function seriesTable(rows) {
+// logins: false khi chưa có bảng lượt đăng nhập (chưa chạy migration): cột hiện "–".
+function seriesTable(rows, logins) {
+  const login = value => (logins ? number(value) : '–');
   return `<details class="admin-chart-table"><summary>${text('admin.dashboard.table')}</summary>
     <div class="admin-chart-table__scroll"><table><thead><tr><th scope="col">${text('admin.dashboard.date')}</th>
       <th scope="col">${text('admin.dashboard.revenue')}</th><th scope="col">${text('admin.dashboard.testRevenue')}</th><th scope="col">${text('admin.dashboard.orders')}</th>
-      <th scope="col">${text('admin.dashboard.gifts')}</th><th scope="col">${text('admin.dashboard.accounts')}</th></tr></thead>
+      <th scope="col">${text('admin.dashboard.gifts')}</th><th scope="col">${text('admin.dashboard.senders')}</th>
+      <th scope="col">${text('admin.dashboard.loginUsers')}</th><th scope="col">${text('admin.dashboard.logins')}</th>
+      <th scope="col">${text('admin.dashboard.accounts')}</th></tr></thead>
     <tbody>${[...rows].reverse().map(row => `<tr><th scope="row">${e(shortDate(row.date))}</th><td>${moneyText(row.revenueVnd)}</td><td>${moneyText(row.testRevenueVnd)}</td>
-      <td>${number(row.orders)}</td><td>${number(row.gifts)}</td><td>${number(row.accounts)}</td></tr>`).join('')}</tbody></table></div></details>`;
+      <td>${number(row.orders)}</td><td>${number(row.gifts)}</td><td>${number(row.senders)}</td>
+      <td>${login(row.loginUsers)}</td><td>${login(row.logins)}</td><td>${number(row.accounts)}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 function planStatus(data) {
@@ -80,6 +85,8 @@ function attention(overview, data) {
 
 function render(host, { overview, data, days, error }) {
   const totals = data?.totals;
+  // Lượt đăng nhập chỉ có từ khi chạy migration 040; trước đó máy chủ trả null.
+  const loginsReady = Number.isSafeInteger(totals?.loginUsers);
   const revenue = totals ? moneyText(totals.revenueVnd) : '–';
   const rows = data?.series ?? [];
   host.innerHTML = `<section class="admin-overview admin-dashboard">
@@ -100,6 +107,9 @@ function render(host, { overview, data, days, error }) {
       ${kpi('cardPlan.case.heldFunds', moneyText(totals?.pendingReviewVnd), text('cardPlan.case.heldFundsHint'), 'receipt')}
       ${kpi('admin.dashboard.orders', totals ? number(totals.paidOrders) : '–', totals ? text('admin.dashboard.activePlans', { count: totals.activePlans }) : '', 'crown')}
       ${kpi('admin.dashboard.gifts', totals ? number(totals.gifts) : '–', text('admin.dashboard.inDays', { count: days }), 'send')}
+      ${kpi('admin.dashboard.senders', totals ? number(totals.senders) : '–', text('admin.dashboard.sendersHint', { count: days }), 'users')}
+      ${kpi('admin.dashboard.loginUsers', loginsReady ? number(totals.loginUsers) : '–', loginsReady
+        ? text('admin.dashboard.loginsHint', { count: totals.logins }) : totals ? text('admin.dashboard.loginsUnavailable') : '', 'log-in')}
       ${kpi('admin.dashboard.accounts', totals ? number(totals.accounts) : '–', text('admin.dashboard.inDays', { count: days }), 'users')}
       ${kpi('admin.dashboard.recipients', totals ? `${number(totals.recipientsUsed)}/${number(totals.recipientsCapacity)}` : '–', text('admin.dashboard.recipientsHint'), 'mail')}
     </dl>
@@ -107,7 +117,9 @@ function render(host, { overview, data, days, error }) {
     ${rows.length ? `<div class="admin-dashboard__charts">
       ${barChart({ id: 'revenue', title: 'admin.dashboard.revenueChart', rows, key: 'revenueVnd', format: formatCurrency, color: '#6b3d8a' })}
       ${barChart({ id: 'gifts', title: 'admin.dashboard.giftsChart', rows, key: 'gifts', format: number, color: '#c0508f' })}
-    </div>${seriesTable(rows)}` : ''}
+      ${loginsReady ? barChart({ id: 'logins', title: 'admin.dashboard.loginsChart', rows, key: 'loginUsers', format: number, color: '#3d6f9e',
+        total: totals.loginUsers }) : ''}
+    </div>${seriesTable(rows, loginsReady)}` : ''}
     <div class="admin-dashboard__grid">
       ${attention(overview, data)}
       <section class="admin-dashboard__panel"><h2>${text('admin.workspace.studio')}</h2>${catalogSummary(overview ? overview.catalog : undefined)}</section>

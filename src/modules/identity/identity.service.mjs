@@ -7,7 +7,7 @@ import { registrationPolicyVersion } from '../../../web/js/shared/registration-c
 import { accountLocked } from './account-policy.mjs';
 
 export class IdentityService {
-  constructor({ users, sessions, config }) { this.users = users; this.sessions = sessions; this.config = config; }
+  constructor({ users, sessions, config, logins = null }) { Object.assign(this, { users, sessions, config, logins }); }
 
   async findOrCreate(provider, providerId, profile, consent = null) {
     let user = this.users.findByProvider
@@ -46,6 +46,8 @@ export class IdentityService {
   }
   async issueSession(res, user, cookies = []) {
     res.setHeader('set-cookie', [cookie('session', await this.sessions.create(user), 7 * 86400), ...cookies, clearPendingVerification()]);
+    // Thống kê lượt đăng nhập theo ngày cho Admin; tự bỏ qua lỗi, không chặn đăng nhập.
+    await this.logins?.record(user.id);
   }
   async findCurrent(req) {
     const session = await this.sessions.find(sessionToken(req));

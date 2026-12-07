@@ -11,5 +11,6 @@ export function createRepositories(mysqlClient) {
   }
   if (mode !== 'json') throw new Error(`IDENTITY_STORAGE không hợp lệ: ${mode}`);
   return { users: new JsonRepository(dataPath('identity', 'users.json')),
-    sessions: new JsonRepository(dataPath('identity', 'sessions.json')), mode };
+    sessions: new JsonRepository(dataPath('identity', 'sessions.json')),
+    logins: new JsonRepository(dataPath('identity', 'logins.json')), mode };
 }

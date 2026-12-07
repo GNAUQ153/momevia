@@ -6255,6 +6255,7 @@
   "cardStudio.zoom.fillHint": "Phủ kín khung thiết kế",
   "cardStudio.zoom.slider": "Mức thu phóng",
   "cardStudio.zoom.choose": "Chọn mức thu phóng",
+  "cardStudio.zoom.panHint": "Giữ Ctrl rồi kéo chuột để di chuyển khung.",
   "cardStudio.selection.title": {
     "other": "Đã chọn {count} phần tử"
   },

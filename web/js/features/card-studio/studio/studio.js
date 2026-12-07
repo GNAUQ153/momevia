@@ -99,6 +99,7 @@ export class CardStudio {
   #envelopeTools;
   #envStickers = null;
   #canvasHint;
+  #panHint;
   #zoom = 1;
   #zoomPending = null;
   #zoomControl = null;
@@ -1136,6 +1137,7 @@ export class CardStudio {
     const resize = new ResizeObserver(() => {
       this.#sizeEnvelope();
       this.#zoomControl?.refresh();
+      this.#syncPan();
     });
     resize.observe(this.#canvasView);
     this.#signal.addEventListener('abort', () => resize.disconnect(), { once: true });
@@ -1143,7 +1145,7 @@ export class CardStudio {
     this.#nudgeRegion = html('div', 'cs-plan-nudge-region');
     this.#nudgeRegion.setAttribute('role', 'status');
     this.#nudgeRegion.setAttribute('aria-live', 'polite');
-    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#nudgeRegion);
+    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#panHint, this.#nudgeRegion);
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
     canvas.addEventListener('keydown', event => this.#zoomShortcut(event), { signal: this.#signal });
     this.#createViews();
@@ -1434,7 +1436,10 @@ export class CardStudio {
     }
     this.#envStickers?.sync();
     // Mỗi phần có cỡ vừa khung riêng: cập nhật số phần trăm khi đổi giữa phong thư và thiệp.
-    requestAnimationFrame(() => this.#zoomControl?.refresh());
+    requestAnimationFrame(() => {
+      this.#zoomControl?.refresh();
+      this.#syncPan();
+    });
   }
 
   #stages() {
@@ -1577,7 +1582,87 @@ export class CardStudio {
       event.preventDefault();
       this.#setZoom(this.#zoom * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * .01), event);
     }, { signal: this.#signal, passive: false });
+    // Gợi ý kéo khung: nhãn nổi ở góc dưới bên trái, chỉ hiện khi khung đang phóng to quá cỡ khung (có chỗ để kéo).
+    // Nổi trên khung để không đẩy khung thiết kế (đổi cỡ khung sẽ làm đổi mức thu phóng đang hiển thị).
+    this.#panHint = caption('p', 'cs-canvas__pan-hint', message('cardStudio.zoom.panHint'));
+    this.#panHint.hidden = true;
+    this.#bindPan();
     return this.#zoomControl.element;
+  }
+
+  // Khung đang cuộn được (phóng to quá cỡ khung): mới có chỗ để kéo.
+  #pannable() {
+    const scroller = this.#zoomScroller();
+    return scroller.scrollWidth > scroller.clientWidth + 1 || scroller.scrollHeight > scroller.clientHeight + 1;
+  }
+
+  #syncPan() {
+    if (!this.#panHint) return;
+    const pannable = this.#pannable();
+    this.#panHint.hidden = !pannable;
+    if (!pannable) this.#canvasView.removeAttribute('data-pan-ready');
+  }
+
+  // Kéo khung khi đang phóng to: giữ Ctrl (⌘ trên Mac) rồi kéo chuột trái, hoặc kéo bằng chuột giữa.
+  // Lúc kéo khung không xoay phong thư, không chọn hay di chuyển phần tử trên thiệp.
+  #bindPan() {
+    const view = this.#canvasView;
+    const signal = this.#signal;
+    const ready = event => view.toggleAttribute('data-pan-ready',
+      Boolean(event.ctrlKey || event.metaKey) && !view.hasAttribute('data-panning') && this.#pannable());
+    view.addEventListener('pointermove', event => {
+      if (event.pointerType === 'mouse') ready(event);
+    }, { signal });
+    view.addEventListener('pointerleave', () => view.removeAttribute('data-pan-ready'), { signal });
+    // Nhấn hoặc nhả Ctrl khi chuột đang đứng yên trên khung: đổi con trỏ ngay.
+    for (const type of ['keydown', 'keyup']) globalThis.addEventListener(type, event => {
+      if (event.key !== 'Control' && event.key !== 'Meta') return;
+      if (view.matches(':hover')) ready(event);
+      else view.removeAttribute('data-pan-ready');
+    }, { signal });
+    globalThis.addEventListener('blur', () => view.removeAttribute('data-pan-ready'), { signal });
+    // Thả chuột sau khi kéo: không để cú bấm đó mở phong thư hay chọn phần tử.
+    let swallowClick = false;
+    view.addEventListener('click', event => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { signal, capture: true });
+    view.addEventListener('pointerdown', event => {
+      swallowClick = false;
+      const start = event.button === 1 || (event.button === 0 && (event.ctrlKey || event.metaKey));
+      if (!start || event.pointerType === 'touch' || !this.#pannable()) return;
+      // Chặn ở pha bắt sự kiện: phong thư, sticker và trình chỉnh thiệp không nhận cú nhấn này.
+      event.preventDefault();
+      event.stopPropagation();
+      const scroller = this.#zoomScroller();
+      const origin = { x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
+      const pointer = event.pointerId;
+      view.setPointerCapture(pointer);
+      view.setAttribute('data-panning', '');
+      view.removeAttribute('data-pan-ready');
+      const moves = new AbortController();
+      const move = next => {
+        if (next.pointerId !== pointer) return;
+        next.preventDefault();
+        scroller.scrollLeft = origin.left - (next.clientX - origin.x);
+        scroller.scrollTop = origin.top - (next.clientY - origin.y);
+      };
+      const end = last => {
+        if (last.pointerId !== pointer) return;
+        moves.abort();
+        if (view.hasPointerCapture(pointer)) view.releasePointerCapture(pointer);
+        view.removeAttribute('data-panning');
+        swallowClick = true;
+        ready(last);
+      };
+      const options = { signal: AbortSignal.any([signal, moves.signal]), capture: true };
+      view.addEventListener('pointermove', move, options);
+      view.addEventListener('pointerup', end, options);
+      view.addEventListener('pointercancel', end, options);
+      view.addEventListener('lostpointercapture', end, options);
+    }, { signal, capture: true });
   }
 
   // Phím tắt thu phóng khi đang ở khung thiết kế (không áp dụng lúc gõ chữ).
@@ -1653,6 +1738,7 @@ export class CardStudio {
     requestAnimationFrame(() => {
       restore();
       if (this.#zoomPending === ratio) this.#zoomPending = null;
+      this.#syncPan();
     });
     this.#zoomControl.refresh();
   }

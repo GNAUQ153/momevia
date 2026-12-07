@@ -6265,6 +6265,7 @@
   "cardStudio.zoom.fillHint": "Fill the design area",
   "cardStudio.zoom.slider": "Zoom level",
   "cardStudio.zoom.choose": "Choose a zoom level",
+  "cardStudio.zoom.panHint": "Hold Ctrl and drag to move around.",
   "cardStudio.selection.title": {
     "one": "{count} element selected",
     "other": "{count} elements selected"

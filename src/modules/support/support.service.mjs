@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { sanitizeText } from '../../shared/security.mjs';
-import { withdrawalTopic, withdrawalHistoryLimit } from '../../../web/js/shared/privacy-requests.js';
+import { privacyTopics, withdrawalTopic, withdrawalHistoryLimit } from '../../../web/js/shared/privacy-requests.js';
 import { checkedWorkflow, legacyWorkInput, requireWorkAccess, workCategory, workDetail, workQuery, workSummary, workUpdate } from './workflow.mjs';
 
 export class SupportService {
@@ -80,10 +80,8 @@ export class SupportService {
     const email = sanitizeText(data.email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw localizedError(400, 'errors.auth.invalidEmail');
     const topic = sanitizeText(data.topic, 80);
-    if (topic === withdrawalTopic) {
-      if (typeof user?.sub !== 'string' || !user.sub) throw localizedError(401, 'errors.unauthorized');
-      if (data.reportKind || data.reportId) throw localizedError(400, 'errors.validation');
-    }
+    if (topic === withdrawalTopic && (typeof user?.sub !== 'string' || !user.sub)) throw localizedError(401, 'errors.unauthorized');
+    if (privacyTopics.includes(topic) && (data.reportKind || data.reportId)) throw localizedError(400, 'errors.validation');
     const message = sanitizeText(data.message, 2000);
     if (message.length < 15) throw localizedError(400, 'errors.support.shortMessage');
     const ticket = {

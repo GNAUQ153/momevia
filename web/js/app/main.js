@@ -19,7 +19,7 @@ import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/aut
 import { scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
 import { icon } from "../ui/icons.js";
-import { legalPages, legalPage } from "../pages/policies.js";
+import { legalPages, legalPage, paymentAvailability } from "../pages/policies.js";
 import { supportTopics, topicForRequest, topicKey } from "../features/support/topics.js";
 import { withdrawalTopic } from "../shared/privacy-requests.js";
 import { state } from "../core/state.js";
@@ -766,9 +766,17 @@ async function render({ transition = false, resetScroll = false } = {}) {
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       void mountAuthShowcase(main, lifetime.signal).catch(() => { });
-    } else if (route === "policies" && legalPages[id])
+    } else if (route === "policies" && Object.hasOwn(legalPages, id)) {
       showPage(legalPage(id, { admin: state.user?.role === 'admin' }));
-    else showPage(errorPage(message("system.error.notFound")));
+      const paymentStatus = main.querySelector('[data-policy-payment]');
+      if (paymentStatus) {
+        const lifetime = new AbortController();
+        routeController = { dispose: () => lifetime.abort() };
+        void api.get('/designs/card-plan/config', { signal: lifetime.signal, cache: 'no-store' }).then(config => {
+          if (!lifetime.signal.aborted) setText(paymentStatus, message(`policies.payment.availability.${paymentAvailability(config)}`));
+        }).catch(() => { /* Keep the order-page guidance when status is unavailable. */ });
+      }
+    } else showPage(errorPage(message("system.error.notFound")));
     const anchor = location.hash.slice(1);
     if (anchor)
       requestAnimationFrame(() => {
@@ -815,7 +823,7 @@ function openModal(content) {
   modalIsolation.activate();
   focusDialog(modal.querySelector('.dialog'));
 }
-function openSupport(report, { withdrawal = false } = {}) {
+function openSupport(report, { withdrawal = false, topic } = {}) {
   if (withdrawal && !requireLogin("/privacy-center")) return;
   const displayName = state.user?.name || "";
   const displayEmail = state.user?.email || "";
@@ -829,7 +837,7 @@ function openSupport(report, { withdrawal = false } = {}) {
       ${fieldMarkup(text('support.email'), inputMarkup({ type: 'email', name: 'email', required: true, maxlength: 254,
         value: displayEmail, placeholder: message('support.emailExample') }))}
       ${withdrawal ? `<input type="hidden" name="topic" value="${withdrawalTopic}"/>` : report ? '<input type="hidden" name="topic" value="report"/>' : `<label class="field"><span>${text('support.topic.label')}</span>${selectMarkup({ name: 'topic', required: true }, `
-        ${supportTopics.map(id => `<option value="${id}">${text(topicKey(id))}</option>`).join('')}
+        ${supportTopics.map(id => `<option value="${id}"${id === topic ? ' selected' : ''}>${text(topicKey(id))}</option>`).join('')}
       `)}</label>`}
       ${fieldMarkup(text('support.body'), textareaMarkup({ name: 'message', required: true, minlength: 15, maxlength: 2000, rows: 4,
         placeholder: message(withdrawal ? 'privacyCenter.withdrawalHint' : 'support.bodyHint') }))}

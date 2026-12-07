@@ -13,6 +13,10 @@ const originalDigests = {
   vi: '80cbc61bedd8ae648b7ad5d21d79aca5efd35c28d73bc4125750fe8f9d4300ae',
   en: '10dc8d269f8b9a411d93f3d0c742619cda53ed98f1b90bfb7c6d3e2575e3a510',
 };
+const revisedDigests = {
+  vi: '9cb38c9fc84980cfde389b6ff66b3cdcdffa9333665d5e3ce7be941626843109',
+  en: '77b2ab3382b9420dc232f5f52ac99f6b3f94322a1c56d43ca1f0dfda68bb3000',
+};
 const validEvidence = () => registrationEvidence(registrationConsent(true, true), 'vi');
 
 test('Bản chụp chính sách cũ có digest cố định; nội dung hiện hành phải khớp bản chụp', () => {
@@ -20,8 +24,10 @@ test('Bản chụp chính sách cũ có digest cố định; nội dung hiện h
     assert.equal(policyDigest(version, locale), originalDigests[locale]);
     const snapshot = policySnapshot(registrationPolicyVersion);
     assert.equal(snapshot.version, registrationPolicyVersion);
+    assert.equal(snapshot.status, 'draft');
+    assert.equal(policyDigest(registrationPolicyVersion, locale), revisedDigests[locale]);
     const expectedKeys = Object.keys(dictionary).filter(key =>
-      /^policies\.(general|privacy)\./.test(key) ||
+      /^policies\.(general|privacy)\.(?:title$|description$|sections\.)/.test(key) ||
       ['auth.register.acceptTerms', 'auth.register.terms', 'auth.register.acceptPrivacy', 'shell.footer.privacy', 'policies.note', 'policies.draft'].includes(key));
     assert.deepEqual(Object.keys(snapshot.translations[locale]).sort(), expectedKeys.sort());
     for (const [key, value] of Object.entries(snapshot.translations[locale])) assert.equal(value, dictionary[key], key);
@@ -86,6 +92,9 @@ test('API chính sách chỉ đọc phiên bản đã đăng ký, không nhận 
   const result = await f.call('/policies/:version', {}, { version });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, policySnapshot(version));
+  const revised = await f.call('/policies/:version', {}, { version: registrationPolicyVersion });
+  assert.equal(revised.status, 200);
+  assert.deepEqual(revised.body, policySnapshot(registrationPolicyVersion));
   for (const unknown of ['../consent.mjs', '__proto__', 'missing']) {
     await assert.rejects(f.call('/policies/:version', {}, { version: unknown }), { status: 404, messageKey: 'errors.notFound' });
   }

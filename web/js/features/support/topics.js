@@ -1,10 +1,13 @@
 import { text } from '../../core/i18n.js';
 import { canonicalText } from '../../shared/locale.js';
-import { withdrawalTopic } from '../../shared/privacy-requests.js';
+import { privacySupportTopic, withdrawalTopic } from '../../shared/privacy-requests.js';
 
-export const supportTopics = ['account', 'gifts', 'catalog', 'bug', 'other'];
+export const supportTopics = ['account', 'gifts', 'catalog', 'payment', 'privacy', 'copyright', 'bug', 'other'];
 export const topicKey = id => `support.topic.${id}`;
-export const topicForRequest = id => [...supportTopics, 'report'].includes(id) ? canonicalText(topicKey(id)) : id;
+export const topicForRequest = id => {
+  if (id === 'privacy') return privacySupportTopic;
+  return [...supportTopics, 'report'].includes(id) ? canonicalText(topicKey(id)) : id;
+};
 const legacyTopics = {
   'Hướng dẫn sử dụng': 'support.topic.legacyGuide',
   'Yêu cầu khác': 'support.topic.legacyOther',

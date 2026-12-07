@@ -2,7 +2,7 @@ import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { localizedError } from '../../shared/http.mjs';
-import { withdrawalTopic } from '../../../web/js/shared/privacy-requests.js';
+import { privacyTopics } from '../../../web/js/shared/privacy-requests.js';
 
 const workColumns = `id, code, report_kind AS reportKind, name, topic, status, created_at AS createdAt,
   assigned_to AS assignedTo, workflow_version AS workflowRevision, workflow_updated_at AS updatedAt`;
@@ -11,16 +11,19 @@ const detailColumns = `${workColumns}, COALESCE(user_id, legacy_user_id) AS user
 const asWorkItem = row => ({ ...row, workflowRevision: Number(row.workflowRevision),
   createdAt: mysqlTimestampToIso(row.createdAt), updatedAt: row.updatedAt ? mysqlTimestampToIso(row.updatedAt) : null });
 const asEvent = row => typeof row.event === 'string' ? JSON.parse(row.event) : row.event;
+const privacyPlaceholders = privacyTopics.map(() => '?').join(', ');
+const isPrivacy = `BINARY topic IN (${privacyPlaceholders})`;
+const isNotPrivacy = `BINARY topic NOT IN (${privacyPlaceholders})`;
 
 export class MySqlSupportRepository {
   constructor(client = new MySqlClient()) { this.client = client; }
 
   async overview() {
     const [[row]] = await this.client.execute(`SELECT COUNT(*) AS total,
-      COUNT(CASE WHEN status='new' AND BINARY topic=? THEN 1 END) AS privacy,
-      COUNT(CASE WHEN status='new' AND BINARY topic<>? AND report_kind IS NOT NULL THEN 1 END) AS reports,
-      COUNT(CASE WHEN status='new' AND BINARY topic<>? AND report_kind IS NULL THEN 1 END) AS support
-      FROM support_requests`, [withdrawalTopic, withdrawalTopic, withdrawalTopic]);
+      COUNT(CASE WHEN status='new' AND ${isPrivacy} THEN 1 END) AS privacy,
+      COUNT(CASE WHEN status='new' AND ${isNotPrivacy} AND report_kind IS NOT NULL THEN 1 END) AS reports,
+      COUNT(CASE WHEN status='new' AND ${isNotPrivacy} AND report_kind IS NULL THEN 1 END) AS support
+      FROM support_requests`, [...privacyTopics, ...privacyTopics, ...privacyTopics]);
     return { total: Number(row.total), queues: { support: Number(row.support), privacy: Number(row.privacy), reports: Number(row.reports) } };
   }
 
@@ -46,12 +49,12 @@ export class MySqlSupportRepository {
   async workItems(query) {
     const { category, status, assignment, assignedTo, from, to } = query;
     const categoryClause = {
-      support: 'BINARY topic<>? AND report_kind IS NULL',
-      privacy: 'BINARY topic=?',
-      reports: 'BINARY topic<>? AND report_kind IS NOT NULL',
+      support: `${isNotPrivacy} AND report_kind IS NULL`,
+      privacy: isPrivacy,
+      reports: `${isNotPrivacy} AND report_kind IS NOT NULL`,
     }[category];
     const conditions = [categoryClause];
-    const values = [withdrawalTopic];
+    const values = [...privacyTopics];
     if (status) {
       conditions.push('status=?');
       values.push(status);

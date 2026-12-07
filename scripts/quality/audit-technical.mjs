@@ -13,6 +13,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const sourceEdges = new Map([
   ['web/js/features/gift-runtime/source-gift.js -> web/js/vendor/lottie-light.mjs', 'web/js/vendor/lottie-light.mjs'],
   ['src/modules/identity/policy-archive.mjs -> src/modules/identity/policy-archive/2026-11-28.1.json', 'src/modules/identity/policy-archive/2026-11-28.1.json'],
+  ['src/modules/identity/policy-archive.mjs -> src/modules/identity/policy-archive/2026-12-07.1.json', 'src/modules/identity/policy-archive/2026-12-07.1.json'],
   ['src/shared/locale.mjs -> web/assets/locales/en.json', 'web/assets/locales/en.json'],
   ['web/js/shared/locale.js -> web/assets/locales/vi.json', 'web/assets/locales/vi.json'],
   ['web/js/features/canvas-editor/library.js -> web/assets/canvas/vector-insertions-v1.json', 'web/assets/canvas/vector-insertions-v1.json'],

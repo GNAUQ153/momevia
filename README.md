@@ -98,12 +98,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `af4bc2d` - feat(admin): ẩn ô Giá và bộ lọc giá của mẫu, sticker, tài nguyên khi chưa bán lẻ; giữ nguyên giá đã lưu (2026-12-07)
 - `f1a9692` - Merge pull request #76 from GNAUQ153:feat/home-occasion-showcase (2026-12-07)
 - `6838393` - feat(analytics): thống kê lượt truy cập website (người, lượt, khách mới/quay lại, nguồn, thiết bị, trang vào, theo ngày) trong Admin; chính sách 2026-12-07.2 bổ sung mục thống kê (2026-12-07)
 - `a52854c` - fix(studio-catalog): báo rõ chủ đề/sticker/tài nguyên chặn xuất bản mẫu; bỏ chữ null trên bìa thiệp mời khi chưa có tên hoặc ngày sự kiện (2026-12-07)
 - `6501e41` - feat(studio): thanh thu phóng kiểu mới (thanh trượt, danh sách mức, Vừa/Đầy, phím tắt) và kéo, đổi cỡ, xoay sticker trên phong thư (2026-12-07)
 - `f30f325` - Merge pull request #74 from GNAUQ153/redesign-ui (2026-12-07)
-- `8afa3bd` - Merge pull request #73 from GNAUQ153:feat/home-occasion-showcase (2026-12-07)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

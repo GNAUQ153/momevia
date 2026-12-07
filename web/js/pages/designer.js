@@ -42,6 +42,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const dialogs = new Set();
   let disposed = false, design = null, store = null, session = null, unsubscribe = null;
   let catalogSets = null, catalogStickers = null, catalogTopics = null, catalogResources = null, cardPlan = null;
+  // Trạng thái Gói thiệp của thiết kế đang mở (đã mở gói chưa), tải một lần khi cần và làm mới sau khi thanh toán.
+  let planStatus = null;
   let studio = null, sendNotice = null, studioLifetime = null, assetPending = false, publishing = false, creating = false, closePreview = null;
 
   main.classList.add("editor-main");
@@ -181,6 +183,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogTopics,
       catalogResources,
       cardPlan,
+      planStatus: cardPlan?.active && !catalogPath
+        ? () => (planStatus ??= request(`/designs/designs/${encodeURIComponent(design.id)}/card-plan`).catch(() => { planStatus = null; return null; }))
+        : null,
       publishedEdit: Boolean(design.publishedEdit),
       commit,
       upload: uploadPhoto,
@@ -462,6 +467,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     const { openCardPlanDialog } = await import('../features/card-plan/plan-dialog.js');
     const outcome = await openCardPlanDialog({ request, designId: design.id, signal, dialogs });
     if (outcome === 'paid' && !disposed) {
+      planStatus = null;
       toast(message('cardPlan.unlocked'));
       // Chạy sau khi lượt gửi hiện tại kết thúc (cờ publishing đã được trả).
       setTimeout(() => void safe(publish)(), 0);
@@ -608,6 +614,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       // Quay lại từ payOS sau khi gói đã mở: tiếp tục bước gửi thiệp.
       if (id && store && new URLSearchParams(location.search).get('plan') === 'paid') {
         history.replaceState(history.state, '', location.pathname);
+        planStatus = null;
         toast(message('cardPlan.unlocked'));
         setTimeout(() => void safe(publish)(), 0);
       }

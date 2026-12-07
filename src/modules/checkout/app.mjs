@@ -20,7 +20,7 @@ export async function createApp(config = environment(), { catalog = retiredCatal
     quotaEnabled: repository.quotaEnabled === true,
     scopedCheckout: (paymentEnv ?? process.env).PAYMENT_SCOPED_CHECKOUT_ENABLED === 'true',
   });
-  const paymentService = new PaymentService({ repository: paymentRepository, catalog, checkout: service, providers: paymentProviders, ...(paymentEnv ? { env: paymentEnv } : {}) });
+  const paymentService = new PaymentService({ repository: paymentRepository, providers: paymentProviders, ...(paymentEnv ? { env: paymentEnv } : {}) });
   registerPaymentRoutes(router, { config, service: paymentService, resolveUser });
   return { router, service, paymentService, close: async () => { paymentService.close(); if (!mysqlClient) await paymentRepository.close(); } };
 }

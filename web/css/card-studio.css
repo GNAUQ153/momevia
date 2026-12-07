@@ -4075,6 +4075,8 @@ body.is-designing:has(.cs-workspace) {
 .cs-canvas__view {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   margin: 9px;
@@ -4092,6 +4094,93 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-canvas__envelope .cs-experience__hint {
   display: none;
+}
+
+/* Thu phóng khung thiết kế: phong thư phóng theo cả khung (khung cuộn được), thiệp chính phóng trong trình chỉnh thiệp. */
+.cs-canvas__view[data-zoomed] {
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cdbfd8 transparent;
+}
+
+.cs-canvas__view[data-zoomed] > .cs-canvas__envelope {
+  margin: auto;
+}
+
+/* Cỡ khung đổi ngay khi thu phóng (kể cả khi giảm chuyển động) để giữ đúng điểm đang nhìn. */
+.cs-canvas__envelope,
+.cs-editor__surround {
+  transition-property: none;
+}
+
+/* Đã phóng to: vuốt trên phong thư để lướt khung thay vì xoay phong thư (chuột vẫn kéo xoay được). */
+.cs-canvas__view[data-zoomed] .cs-canvas__envelope .cs-env-stage {
+  touch-action: pan-x pan-y;
+}
+
+.cs-canvas__view[data-zoomed] .cs-editor {
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cdbfd8 transparent;
+}
+
+.cs-zoom {
+  position: absolute;
+  inset-block-end: 20px;
+  inset-inline-end: 20px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #e6deed;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 10px 24px -12px rgb(60 36 80 / 45%);
+  backdrop-filter: blur(8px);
+}
+
+.cs-zoom__button,
+.cs-zoom__value {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cs-ink);
+  cursor: pointer;
+}
+
+.cs-zoom__value {
+  min-width: 54px;
+  padding-inline: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cs-zoom__button:hover:not(:disabled),
+.cs-zoom__value:hover {
+  background: #f3ecfb;
+  color: #542c9f;
+}
+
+.cs-zoom__button:disabled {
+  opacity: .38;
+  cursor: default;
+}
+
+.cs-zoom__button:focus-visible,
+.cs-zoom__value:focus-visible {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 1px;
 }
 
 .cs-editor {
@@ -4142,6 +4231,97 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-selection.is-locked {
   outline-style: dashed;
+}
+
+/* Chọn nhiều: khung chung bao cả vùng chọn, từng phần tử có viền mảnh riêng. */
+.cs-selection.is-multi {
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+.cs-editor[data-multi] .cs-el.is-selected {
+  outline: 1.5px dashed var(--cs-focus);
+  outline-offset: 2px;
+}
+
+/* Khung kéo chọn trên nền thiệp. */
+.cs-marquee {
+  position: absolute;
+  border: 1.5px solid var(--cs-focus);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-focus) 12%, transparent);
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.cs-marquee[hidden] {
+  display: none;
+}
+
+.cs-editor[data-multi-mode] .cs-el {
+  cursor: copy;
+}
+
+.cs-tool--multi[aria-pressed="true"] {
+  border-color: #cdb8ef;
+  background: #efe6fc;
+  color: #542c9f;
+}
+
+.cs-tool--multi[hidden] {
+  display: none;
+}
+
+/* Bảng khi chọn nhiều phần tử. */
+.cs-align-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cs-align-tools .cs-icon-button {
+  width: 100%;
+  height: 44px;
+  border: 1px solid #ece3ef;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--cs-ink);
+}
+
+.cs-align-tools .cs-icon-button:hover:not(:disabled) {
+  border-color: #d9c8f1;
+  background: #f6f0fd;
+  color: #542c9f;
+}
+
+.cs-align-tools .cs-icon-button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.cs-group-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid #e6dcf3;
+  border-radius: 12px;
+  background: #f8f4fd;
+  color: #4a3570;
+  font-size: 13px;
+}
+
+.cs-group-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+.cs-selection-tips {
+  margin-top: 10px;
 }
 
 /* Trên màn nhỏ, giữ canvas ở trên và cho bảng chỉnh sửa nhường chỗ khi cần. */
@@ -4407,6 +4587,30 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-canvas__view {
     margin: 5px 7px;
+  }
+
+  .cs-zoom {
+    inset-block-end: 12px;
+    inset-inline-end: 14px;
+  }
+
+  /* Màn nhỏ: nút Chọn nhiều nổi ở góc dưới bên trái khung thiết kế, không chiếm thêm một hàng công cụ. */
+  .cs-canvas .cs-tool--multi {
+    position: absolute;
+    inset-block-end: 12px;
+    inset-inline-start: 14px;
+    z-index: 30;
+    min-height: 46px;
+    padding-inline: 14px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 92%);
+    box-shadow: 0 10px 24px -12px rgb(60 36 80 / 45%);
+    backdrop-filter: blur(8px);
+  }
+
+  .cs-zoom__button,
+  .cs-zoom__value {
+    height: 40px;
   }
 }
 

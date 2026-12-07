@@ -9,7 +9,7 @@ import { interactiveOpening } from './interactive-opening.js';
 import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
-import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel } from './inserts.js';
+import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
 import { confettiBurst, renderRandomGift } from './random-gift.js';
 import { html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
@@ -65,6 +65,14 @@ export function surprisePlan(design) {
 
 // Phần trang kế tiếp ló lên dưới thiệp chính trong khung cuộn (px).
 const VIEWER_PEEK = 56;
+// Biểu tượng của mâm đĩa than: phát, tạm dừng, phát lại từ đầu.
+const PLAY_ICON = 'M8 5.6v12.8a1 1 0 0 0 1.5.86l10.3-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z';
+const PAUSE_ICON = 'M7 5h3.2v14H7zM13.8 5H17v14h-3.2z';
+const REPLAY_ICON = 'M12 5a7 7 0 1 1-6.62 4.7l1.9.64A5 5 0 1 0 12 7v3L7.5 6 12 2v3Z';
+const clock = seconds => {
+  const whole = Math.max(0, Math.floor(seconds));
+  return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+};
 const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /**
@@ -929,6 +937,7 @@ export class CardExperience {
     }, 360);
   }
 
+  // Mâm đĩa than: đĩa quay và cần đọc hạ xuống khi phát; tên bài, lời nhắn, thanh tiến trình kéo được và nút phát tròn.
   #showRecord() {
     const labels = this.#options.labels;
     const record = this.#design.items.record;
@@ -936,25 +945,59 @@ export class CardExperience {
     const audio = html('audio');
     audio.preload = 'none';
     if (!record.empty) audio.src = track ? track.src : this.#options.assetUrl(record.assetId);
-    const play = html('button', 'cs-viewer__primary', labels.audioPlay);
-    play.type = 'button';
-    const feedback = html('p', 'cs-viewer__audio-status');
+    const feedback = html('p', 'cs-viewer__audio-status cs-record__feedback');
     feedback.setAttribute('role', 'status');
-    // Giao diện đĩa than cố định: đĩa quay khi phát, tên bài (hoặc tiêu đề người gửi đặt) và lời nhắn.
     const disc = html('div', 'cs-viewer__vinyl', html('span', 'cs-vinyl cs-viewer__disc', vinylLabel(this.#design)));
-    disc.setAttribute('aria-hidden', 'true');
+    const deck = html('div', 'cs-record__deck', disc,
+      html('span', 'cs-record__arm', html('span', 'cs-record__head')), html('span', 'cs-record__light'));
+    deck.setAttribute('aria-hidden', 'true');
     const title = record.title?.trim() || (track ? labels.track(track.titleKey) : labels.voice);
-    const player = html('div', 'cs-viewer__sheet cs-viewer__record-player', disc,
-      html('h2', '', title),
-      track ? html('p', 'cs-viewer__audio-status', record.title?.trim() ? labels.track(track.titleKey) + ' · ' + track.artist : track.artist) : null,
-      record.message ? html('p', 'cs-viewer__intro', record.message) : null, play, audio, feedback);
+    const artist = track ? (record.title?.trim() ? labels.track(track.titleKey) + ' · ' + track.artist : track.artist) : null;
+    const state = html('p', 'cs-record__state', html('span', 'cs-record__bars', html('i'), html('i'), html('i'), html('i')),
+      html('span', '', ''));
+    const player = html('div', 'cs-viewer__sheet cs-viewer__record-player', deck, state, html('h2', '', title),
+      artist ? html('p', 'cs-record__artist', artist) : null,
+      record.message ? html('p', 'cs-viewer__intro cs-record__message', record.message) : null);
+    player.style.setProperty('--record-tint', vinylLabelColor(this.#design));
     this.#viewerCard.replaceChildren(player);
     if (record.empty) {
-      audio.remove();
-      play.hidden = true;
+      state.hidden = true;
       feedback.textContent = t('cardStudio.packet.noAudio');
+      player.append(feedback);
       return null;
     }
+    const iconPath = d => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, svg('path', { d }));
+    const button = (className, label, d) => {
+      const node = html('button', className, iconPath(d));
+      node.type = 'button';
+      node.setAttribute('aria-label', label);
+      node.title = label;
+      return node;
+    };
+    const play = button('cs-record__play', labels.audioPlay, PLAY_ICON);
+    const replay = button('cs-record__replay', t('cardStudio.packet.replay'), REPLAY_ICON);
+    const elapsed = html('span', 'cs-record__time', '0:00');
+    const total = html('span', 'cs-record__time', '–:––');
+    const seek = html('input', 'cs-record__seek');
+    Object.assign(seek, { type: 'range', min: '0', max: '1', step: '0.1', value: '0' });
+    seek.setAttribute('aria-label', t('cardStudio.packet.seek'));
+    player.append(html('div', 'cs-record__progress', elapsed, seek, total),
+      html('div', 'cs-record__controls', replay, play), audio, feedback);
+    // Đoạn nhạc thư viện và âm cá nhân đều dừng sau tối đa 10 giây.
+    const length = () => {
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      return record.fullTrack ? duration : Math.min(duration || CARD_RECORD_SECONDS, CARD_RECORD_SECONDS);
+    };
+    const progress = () => {
+      const end = length();
+      const at = Math.min(audio.currentTime, end || audio.currentTime);
+      seek.max = String(Math.max(end, .1));
+      if (!seek.matches(':active')) seek.value = String(at);
+      elapsed.textContent = clock(at);
+      total.textContent = end ? clock(end) : '–:––';
+      seek.setAttribute('aria-valuetext', clock(at) + ' / ' + (end ? clock(end) : '–:––'));
+      player.style.setProperty('--record-progress', end ? (at / end * 100).toFixed(2) + '%' : '0%');
+    };
     const start = () => {
       feedback.textContent = '';
       void audio.play().catch(error => {
@@ -965,14 +1008,27 @@ export class CardExperience {
       if (audio.paused) start();
       else audio.pause();
     });
+    replay.addEventListener('click', () => {
+      audio.currentTime = 0;
+      progress();
+      start();
+    });
+    seek.addEventListener('input', () => {
+      audio.currentTime = Number(seek.value);
+      progress();
+    });
     const sync = () => {
-      play.textContent = audio.paused ? labels.audioPlay : labels.audioPause;
-      disc.firstElementChild.classList.toggle('is-playing', !audio.paused);
+      const playing = !audio.paused;
+      const label = playing ? labels.audioPause : labels.audioPlay;
+      play.setAttribute('aria-label', label);
+      play.title = label;
+      play.firstElementChild.firstElementChild.setAttribute('d', playing ? PAUSE_ICON : PLAY_ICON);
+      player.classList.toggle('is-playing', playing);
+      disc.firstElementChild.classList.toggle('is-playing', playing);
+      state.lastElementChild.textContent = t(playing ? 'cardStudio.packet.nowPlaying' : 'cardStudio.packet.paused');
     };
-    audio.addEventListener('playing', sync);
-    audio.addEventListener('pause', sync);
-    audio.addEventListener('ended', sync);
-    // Đoạn nhạc thư viện và âm cá nhân đều dừng sau tối đa 10 giây.
+    for (const name of ['playing', 'pause', 'ended']) audio.addEventListener(name, sync);
+    for (const name of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked']) audio.addEventListener(name, progress);
     if (!record.fullTrack) audio.addEventListener('timeupdate', () => {
       if (audio.currentTime < CARD_RECORD_SECONDS) return;
       audio.pause();
@@ -983,6 +1039,8 @@ export class CardExperience {
       audio.removeAttribute('src');
       audio.load();
     };
+    sync();
+    progress();
     start();
     return play;
   }

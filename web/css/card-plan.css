@@ -413,3 +413,156 @@
   background: var(--plan-soft);
   color: var(--plan-accent-deep);
 }
+
+/* Thông báo Gói thiệp nổi ở đầu khung thiết kế khi người gửi chọn sticker, hiệu ứng hoặc nhạc thuộc gói.
+   Không che thanh công cụ, không lấy focus; tự ẩn sau 10 giây (tạm dừng khi rê chuột hoặc focus). */
+.cs-plan-nudge-region {
+  position: absolute;
+  inset-block-start: 66px;
+  inset-inline: 0;
+  z-index: 40;
+  display: grid;
+  justify-items: center;
+  padding-inline: 12px;
+  pointer-events: none;
+}
+
+.cs-plan-nudge {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  width: min(460px, 100%);
+  padding: 14px 44px 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--plan-accent) 22%, #ffffff);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--plan-pink) 10%, #ffffff), #ffffff 60%);
+  box-shadow: 0 18px 40px -18px rgb(60 30 80 / 45%), 0 2px 6px rgb(60 30 80 / 8%);
+  color: #2d2236;
+  pointer-events: auto;
+  animation: cs-plan-nudge-in 320ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.cs-plan-nudge.is-leaving {
+  animation: cs-plan-nudge-out 200ms ease-in both;
+}
+
+.cs-plan-nudge__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--plan-accent), var(--plan-pink));
+  color: #ffffff;
+  box-shadow: 0 6px 14px -6px rgb(107 61 138 / 70%);
+}
+
+.cs-plan-nudge__body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cs-plan-nudge__title {
+  margin: 0;
+  color: var(--plan-accent-deep);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cs-plan-nudge__text {
+  margin: 0;
+  color: #574a60;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cs-plan-nudge__actions {
+  display: flex;
+  grid-column: 2;
+  justify-content: flex-start;
+  margin-block-start: 6px;
+}
+
+.cs-plan-nudge__ok {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--plan-accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cs-plan-nudge__ok:hover {
+  background: var(--plan-accent-deep);
+}
+
+.cs-plan-nudge__close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7a6c84;
+  cursor: pointer;
+}
+
+.cs-plan-nudge__close:hover {
+  background: var(--plan-soft);
+  color: var(--plan-accent-deep);
+}
+
+.cs-plan-nudge__ok:focus-visible,
+.cs-plan-nudge__close:focus-visible {
+  outline: 2px solid var(--plan-accent);
+  outline-offset: 2px;
+}
+
+@keyframes cs-plan-nudge-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(.98);
+  }
+}
+
+@keyframes cs-plan-nudge-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (max-width: 860px) {
+  .cs-plan-nudge-region {
+    inset-block-start: 58px;
+    padding-inline: 8px;
+  }
+
+  .cs-plan-nudge {
+    padding: 12px 40px 10px 12px;
+  }
+
+  .cs-plan-nudge__icon {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-plan-nudge,
+  .cs-plan-nudge.is-leaving {
+    animation: none;
+  }
+}

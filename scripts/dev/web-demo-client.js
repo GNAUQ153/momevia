@@ -5,7 +5,7 @@ let checking = false;
 async function check() {
   // Editing/recipient routes require an intentional refresh. Never discard an
   // unsaved Canvas session, a form, an open preview or a hidden browser tab.
-  const safePage = ['/', '/explore', '/about', '/pricing', '/for-creators'].includes(location.pathname) || /^\/template\/[^/]+$/.test(location.pathname);
+  const safePage = ['/', '/explore', '/about'].includes(location.pathname) || /^\/template\/[^/]+$/.test(location.pathname);
   if (!revision || checking || !safePage || document.hidden || document.querySelector('dialog[open]') ||
     document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return;
   checking = true;

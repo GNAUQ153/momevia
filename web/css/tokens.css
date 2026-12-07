@@ -84,7 +84,7 @@
   --white: #ffffff;
   --success: var(--color-success);
   --error: var(--color-error);
-  /* Token điều khiển chung cho Canvas/Creator/Admin: một nguồn cấu hình. */
+  /* Token điều khiển chung cho Canvas/Admin: một nguồn cấu hình. */
   --ui-control-min-height: 44px;
   --ui-text-base: clamp(.9375rem, .9rem + .15vw, 1rem);
   --ui-text-small: clamp(.8125rem, .78rem + .12vw, .875rem);

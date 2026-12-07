@@ -6,8 +6,6 @@ const ISSUE_COLUMNS = Object.freeze({
   intent: 'intent_issue',
   receipt: 'receipt_issue',
   entitlement: 'entitlement_issue',
-  creatorSale: 'creator_sale_issue',
-  split: 'split_issue',
 });
 
 function safeMoney(value) {
@@ -44,25 +42,17 @@ export class ReconciliationAudit {
           THEN 1 ELSE 0 END AS intent_issue,
         CASE WHEN NOT COALESCE((${verifiedReceiptSql}), 0) THEN 1 ELSE 0 END AS receipt_issue,
         CASE WHEN e.order_id IS NULL OR e.revoked_at IS NOT NULL
-          THEN 1 ELSE 0 END AS entitlement_issue,
-        CASE WHEN t.creator_id IS NOT NULL AND o.creator_amount_vnd > 0
-          AND (l.id IS NULL OR l.creator_id <> t.creator_id OR l.amount_vnd <> o.creator_amount_vnd)
-          THEN 1 ELSE 0 END AS creator_sale_issue,
-        CASE WHEN o.gross_vnd <> o.platform_fee_vnd + o.creator_amount_vnd
-          THEN 1 ELSE 0 END AS split_issue
+          THEN 1 ELSE 0 END AS entitlement_issue
       FROM orders o
       LEFT JOIN payment_intents p ON p.order_id=o.id
       LEFT JOIN payment_receipts r ON r.order_id=o.id
       LEFT JOIN template_entitlements e ON e.order_id=o.id
-      LEFT JOIN templates t ON t.id=o.template_id
-      LEFT JOIN creator_ledger l ON l.id=o.id AND l.category='sale'
       WHERE o.status='paid' AND o.payment_provider IN ('momo','payos')
     )
     SELECT order_id,payment_provider,is_test,gross_vnd,created_at,
-      intent_issue,receipt_issue,entitlement_issue,creator_sale_issue,split_issue
+      intent_issue,receipt_issue,entitlement_issue
     FROM paid_orders
     WHERE intent_issue=1 OR receipt_issue=1 OR entitlement_issue=1
-      OR creator_sale_issue=1 OR split_issue=1
     ORDER BY created_at DESC, order_id DESC LIMIT ?`, [limit]);
     return {
       scope: 'internal_paid_order_exceptions',

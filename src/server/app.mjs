@@ -127,7 +127,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     return row ? { ownerId: row.owner_id } : null;
   };
   const cardPlans = modules.cardPlans = createCardPlanModule({ mode: designs.profile.mode, mysqlClient, env: paymentEnv ?? process.env,
-    providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users,
+    providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users, giftService: gifts.service,
     designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation });
   modules.cardPlans.close = () => cardPlans.service.close();
   designs.service.cardPlans = gifts.service.cardPlans = checkout.paymentService.cardPlans = cardPlans.service;
@@ -170,7 +170,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   modules.journey = { close: async () => { journeyRoutes.close(); await journey?.close(); } };
   journey?.start();
   modules.studio = { router: createStudioRouter({
-    designs: designs.service, gifts: gifts.service, checkout: checkout.service, resolveUser, config,
+    designs: designs.service, gifts: gifts.service, checkout: checkout.service, cardPlans: cardPlans.service, resolveUser, config,
   }) };
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
   gifts.router.on('GET', '/gifts/:slug/assets/:assetId', async ({ req, res, params, url }) => {

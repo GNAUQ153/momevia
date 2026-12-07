@@ -688,7 +688,7 @@
     transform: translateY(0) scale(1);
   }
 }
-/* Dashboard, Creator Studio, quản trị */
+/* Dashboard, quản trị */
 .page-banner--dashboard {
   background: #f6eff5;
 }

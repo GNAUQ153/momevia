@@ -40,7 +40,7 @@ export class MySqlGiftsRepository {
       if (!rows.length) throw localizedError(404, 'errors.gift.notFound');
       const gift = asGift(rows[0]);
       const previousExpiry = gift.expiresAt;
-      const result = update(gift);
+      const result = await update(gift, tx);
       // Hạn trong cột SQL là nguồn đọc chính; ghi cùng payload trong transaction.
       if (gift.expiresAt !== previousExpiry) {
         await tx.execute('UPDATE gifts SET expires_at=?,payload=? WHERE id=?', [mysqlDate(gift.expiresAt), JSON.stringify(gift), giftId]);

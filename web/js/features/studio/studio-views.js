@@ -61,6 +61,10 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
           </div>
           <div id="studio-gifts-section"></div>
         </section>
+        <section class="studio-space__section" id="sender-plans" aria-labelledby="sender-plans-heading">
+          <div class="dashboard-heading"><h2 id="sender-plans-heading">${text('studio.plans.title')}</h2></div>
+          <div id="studio-plans-section"></div>
+        </section>
         <section class="studio-space__section" id="sender-orders" aria-labelledby="sender-orders-heading">
           <div class="dashboard-heading"><h2 id="sender-orders-heading">${text('studio.orders.title')}</h2></div>
           <div id="studio-orders-section"></div>
@@ -199,6 +203,19 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     </details>` : '');
   }
 
+  function studioPlans({ items }) {
+    if (!items.length) return emptyState('credit-card', 'studio.plans.empty');
+    return `<div class="my-gifts">${items.map(order => `<article class="my-gift studio-row studio-row--order">
+      ${art('credit-card')}<div class="my-gift-detail">
+        <h3 data-studio-item-title>${text('cardPlan.result.code')} ${e(order.code)}</h3>
+        <p>${text('common.price.value', { amount: { format: 'currency', value: order.amountVnd } })}${order.refundVnd > 0 && order.refundVnd === order.amountVnd
+          ? '' : ' · ' + text('admin.planOrders.status.' + order.status)}</p>
+        ${order.refundVnd > 0 ? `<p>${text(order.refundVnd === order.amountVnd ? 'cardPlan.case.fullRefund' : 'cardPlan.case.partialRefund',
+          { amount: { format: 'currency', value: order.refundVnd } })}</p>` : ''}
+      </div><a class="btn btn--outline" href="/studio/card-plan/${encodeURIComponent(order.id)}" data-link>${text('studio.plans.view')}</a>
+    </article>`).join('')}</div>`;
+  }
+
   function studioOrders({ items }) {
     if (!items.length) return emptyState('credit-card', 'studio.orders.empty');
     return `<div class="my-gifts">${items.map(order => `<article class="my-gift studio-row studio-row--order">
@@ -207,9 +224,9 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         <h3 data-studio-item-title>${e(order.templateTitle)}</h3>
         <p>${text('common.price.value', { amount: { format: 'currency', value: order.grossAmount } })}</p>
       </div>
-      <a class="btn btn--outline" href="/payment-result/${e(order.id)}" data-link>${text('studio.orders.view')} ${icon('arrow-up-right', 16)}</a>
+      <button class="btn btn--outline" type="button" data-action="studio-receipt" data-id="${e(order.id)}">${text('studio.orders.view')}</button>
     </article>`).join('')}</div>`;
   }
 
-  return { dashboard, studioDrafts, studioGifts, studioOrders, studioTrash };
+  return { dashboard, studioDrafts, studioGifts, studioPlans, studioOrders, studioTrash };
 }

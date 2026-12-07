@@ -51,14 +51,11 @@ function assessmentPanel(assessment) {
   if (!assessment || typeof assessment !== 'object') return '';
   const entitlement = ['missing', 'mismatch', 'revoked', 'active', 'inactive'].includes(assessment.entitlement) ? assessment.entitlement : 'unknown';
   const credit = ['not_recorded', 'unused', 'consumed', 'unavailable'].includes(assessment.credit) ? assessment.credit : 'unknown';
-  const countLabel = value => Number.isSafeInteger(value) && value >= 0 ? String(value) : text('refund.assessment.unknown');
   return `<div class="refund-review__summary">
     <strong>${text('refund.assessment.title')}</strong><span>${text('refund.assessment.notice')}</span>
     <span>${text('refund.assessment.receipt')}</span><span>${text(assessment.receipt === 'consistent' ? 'refund.assessment.consistent' : 'refund.assessment.review')}</span>
     <span>${text('refund.assessment.entitlement')}</span><span>${text(`refund.assessment.entitlement.${entitlement}`)}</span>
     <span>${text('refund.assessment.credit')}</span><span>${text(`refund.assessment.credit.${credit}`)}</span>
-    <span>${text('refund.assessment.sales')}</span><span>${countLabel(assessment.creatorSaleEntries)}</span>
-    <span>${text('refund.assessment.refunds')}</span><span>${countLabel(assessment.creatorRefundEntries)}</span>
   </div>`;
 }
 

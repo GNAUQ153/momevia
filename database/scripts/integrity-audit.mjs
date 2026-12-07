@@ -12,9 +12,12 @@ const checks = [
     LEFT JOIN design_assets a ON a.id=r.asset_id
     WHERE g.id IS NULL OR a.id IS NULL OR g.user_id<>a.owner_id`],
   ['publication_owner', `FROM gift_publication_requests r LEFT JOIN gifts g ON g.id=r.gift_id
-    LEFT JOIN designs d ON d.id=r.design_id LEFT JOIN design_versions v ON v.id=g.design_version_id
-    WHERE g.id IS NULL OR d.id IS NULL OR v.id IS NULL OR r.owner_id<>g.user_id
-    OR r.owner_id<>d.owner_id OR v.design_id<>d.id OR v.revision<>r.design_revision`],
+    LEFT JOIN designs d ON d.id=r.design_id LEFT JOIN design_versions original ON original.design_id=d.id AND original.revision=r.design_revision
+    LEFT JOIN design_versions v ON v.id=g.design_version_id LEFT JOIN designs current_design ON current_design.id=v.design_id
+    WHERE g.id IS NULL OR d.id IS NULL OR original.id IS NULL OR v.id IS NULL OR r.owner_id<>g.user_id
+    OR r.owner_id<>d.owner_id OR r.owner_id<>current_design.owner_id OR (v.id<>original.id AND (
+      NOT (JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.contentEdits[last].designId')) <=> v.design_id) OR
+      NOT (JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.contentEdits[last].revision')) <=> CAST(v.revision AS CHAR))))`],
   ['checkout_context_owner', `FROM checkout_design_contexts c LEFT JOIN orders o ON o.id=c.order_id
     LEFT JOIN designs d ON d.id=c.design_id
     WHERE o.id IS NULL OR d.id IS NULL OR c.owner_id<>o.user_id OR c.owner_id<>d.owner_id

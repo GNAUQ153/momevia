@@ -7,6 +7,7 @@ import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { retiredCatalog } from '../../shared/retired-catalog.mjs';
 import { createCheckoutClient } from '../checkout/client.mjs';
 import { requireCreditSchema } from '../checkout/publication-credit.mjs';
+import { createGiftEditSettings } from './edit-settings.mjs';
 
 export async function createApp(config = environment(), { catalog = retiredCatalog, checkout = createCheckoutClient(config.internalKey), resolveUser, canvas, mysqlClient } = {}) {
   const { gifts: giftsRepo, replies: repliesRepo, media, client, mode } = createRepositories(mysqlClient);
@@ -17,7 +18,7 @@ export async function createApp(config = environment(), { catalog = retiredCatal
   const creationLimit = new RateLimiter({ limit: 10, windowMs: 600_000 });
   const unlockLimit = new RateLimiter({ limit: 10, windowMs: 60_000 });
   const service = new GiftService({ giftsRepo, repliesRepo, media, config, repliesLimit,
-    catalog, checkout, canvas });
+    catalog, checkout, canvas, editSettings: canvas ? createGiftEditSettings(client) : null });
   const router = new Router();
   registerRoutes(router, { config, creationLimit, globalReplies, unlockLimit, service, resolveUser });
   return { router, service, close: async () => {

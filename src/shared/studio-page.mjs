@@ -16,9 +16,9 @@ export function studioQuery(url) {
   return { page: Number(page), terms: folded(query).split(/\s+/).filter(Boolean) };
 }
 
-function pageInfo(total, requestedPage) {
-  const totalPages = Math.max(1, Math.ceil(total / STUDIO_PAGE_SIZE));
-  return { page: Math.min(requestedPage, totalPages), pageSize: STUDIO_PAGE_SIZE, total, totalPages };
+export function pageInfo(total, requestedPage, pageSize = STUDIO_PAGE_SIZE) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return { page: Math.min(requestedPage, totalPages), pageSize, total, totalPages };
 }
 
 export function pageStudioItems(items, { page, terms }, searchable) {
@@ -40,11 +40,11 @@ export function studioSearchSql(terms, expression) {
   };
 }
 
-export function sqlStudioPage(client, { page, select, aggregate = 'COUNT(*) AS total', scope, values, order }) {
+export function sqlStudioPage(client, { page, pageSize = STUDIO_PAGE_SIZE, select, aggregate = 'COUNT(*) AS total', scope, values, order }) {
   // Đọc tổng số và nội dung trang trong cùng transaction.
   return client.withTransaction(async tx => {
     const [[summary]] = await tx.execute(`SELECT ${aggregate} ${scope}`, values);
-    const pagination = pageInfo(Number(summary.total), page);
+    const pagination = pageInfo(Number(summary.total), page, pageSize);
     const offset = (pagination.page - 1) * pagination.pageSize;
     const [items] = pagination.total
       ? await tx.execute(`SELECT ${select} ${scope} ORDER BY ${order} LIMIT ? OFFSET ?`, [...values, pagination.pageSize, offset])

@@ -8,7 +8,6 @@ import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, envelopeLayers, itemRotation, setEnvelopeLayers, stickerById, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
-import { detailsMode } from '../render/details.js';
 import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
@@ -308,6 +307,8 @@ function bindingInput(key, api, multiline = key === 'message') {
     read: () => api.document().bindings[key].value,
     write: value => api.updateBinding(key, value) });
   control.input.dataset.cardBinding = key;
+  if (api.publishedEdit && key === 'recipientName' && (api.document().personalization?.mode ?? 'manual') !== 'manual')
+    control.input.readOnly = true;
   return control;
 }
 
@@ -412,7 +413,7 @@ function cardPanel(api, set) {
     legacyPages ? pageTools(api, set) : null,
     folded(t('cardStudio.sendNotice.details'),
       ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
-      ...recipientModes(api, set)),
+      ...(api.publishedEdit ? [] : recipientModes(api, set))),
     folded(t('cardStudio.card.add'),
       html('div', 'cs-button-row',
         button(t('cardStudio.tf.heading'), add('heading'), { icon: icon('plus', 16) }),
@@ -575,7 +576,52 @@ export function elementPanel(model, api) {
       button(t('cardStudio.element.duplicate'), () => api.duplicate(model.id), { icon: icon('copy', 16) }),
       button(t('cardStudio.element.delete'), () => api.removeElement(model.id), { icon: icon('trash', 16), className: 'is-danger' })),
     set.add(toggle({ label: t('cardStudio.element.lock'), read: design => at(design)?.locked, write: value => api.updateElement(model.id, item => { item.locked = value; }, 'lock', false) }))));
+  // Đang chỉnh riêng một phần tử trong nhóm: chọn lại cả nhóm hoặc bỏ nhóm ngay tại đây.
+  if (model.group) {
+    const members = () => api.design().card.elements.filter(item => item.group === model.group).map(item => item.id);
+    nodes.unshift(html('div', 'cs-group-note', icon('group', 18), html('span', '', t('cardStudio.selection.inGroup')),
+      html('div', 'cs-group-note__actions',
+        button(t('cardStudio.selection.selectGroup'), () => api.selectElements(members())),
+        button(t('cardStudio.selection.ungroup'), () => api.ungroupElements(members()), { icon: icon('ungroup', 16) }))));
+  }
   return { nodes, set, title: layerName(model) };
+}
+
+/**
+ * Bảng khi chọn từ hai phần tử trở lên: gom nhóm hoặc bỏ nhóm, căn theo cả vùng chọn, dàn đều, nhân bản và xoá.
+ * @param {object[]} models phần tử đang chọn (theo thứ tự lớp)
+ */
+export function selectionPanel(models, api) {
+  const set = new ControlSet();
+  const ids = models.map(model => model.id);
+  const grouped = Boolean(models[0].group) && models.every(model => model.group === models[0].group);
+  const locked = models.some(model => model.locked);
+  const tool = (name, key, onClick, disabled) => {
+    const node = iconButton(name, t(key), onClick);
+    node.disabled = disabled;
+    return node;
+  };
+  const edges = [['obj-left', 'left'], ['obj-center', 'center'], ['obj-right', 'right'], ['obj-top', 'top'], ['obj-middle', 'middle'], ['obj-bottom', 'bottom']];
+  const nodes = [
+    section(t('cardStudio.selection.group'),
+      html('p', 'cs-panel__note', t(grouped ? 'cardStudio.selection.groupedNote' : 'cardStudio.selection.groupNote')),
+      html('div', 'cs-button-row', grouped
+        ? button(t('cardStudio.selection.ungroup'), () => api.ungroupElements(ids), { icon: icon('ungroup', 16) })
+        : button(t('cardStudio.selection.groupAction'), () => api.groupElements(ids), { icon: icon('group', 16), className: 'is-primary' }))),
+    section(t('cardStudio.selection.align'),
+      locked ? html('p', 'cs-panel__note', t('cardStudio.selection.lockedNote')) : null,
+      html('div', 'cs-align-tools',
+        ...edges.map(([name, edge]) => tool(name, `cardStudio.selection.alignTo.${edge}`, () => api.alignElements(ids, edge), locked)),
+        tool('distribute-x', 'cardStudio.selection.distributeX', () => api.distributeElements(ids, 'x'), locked || models.length < 3),
+        tool('distribute-y', 'cardStudio.selection.distributeY', () => api.distributeElements(ids, 'y'), locked || models.length < 3))),
+    section(null,
+      html('div', 'cs-button-row',
+        button(t('cardStudio.element.duplicate'), () => api.duplicateElements(ids), { icon: icon('copy', 16) }),
+        button(t('cardStudio.element.delete'), () => api.removeElements(ids), { icon: icon('trash', 16), className: 'is-danger' }),
+        button(t('cardStudio.selection.clear'), () => api.clearSelection())),
+      html('p', 'cs-panel__note cs-selection-tips', t('cardStudio.selection.tips'))),
+  ];
+  return { nodes, set, title: t('cardStudio.selection.title', { count: models.length }) };
 }
 
 let fontPickerSequence = 0;
@@ -1017,7 +1063,10 @@ function stickerPicker(api, target, onPick, selected) {
         node.classList.add('is-plan-locked');
         node.append(planBadge());
       }
-      node.addEventListener('click', () => onPick(ref));
+      node.addEventListener('click', () => {
+        onPick(ref);
+        api.planNudge?.('sticker', id, name);
+      });
       return node;
     }));
   }
@@ -1322,6 +1371,11 @@ function markPlanChoices(control, api, kind) {
     if (!api.planLocked(kind, choice.dataset.value)) continue;
     choice.classList.add('is-plan-locked');
     choice.append(planBadge());
+    // Chỉ báo khi vừa chọn (không báo khi bỏ chọn một hiệu ứng nền).
+    choice.addEventListener('click', () => setTimeout(() => {
+      if (choice.getAttribute('aria-checked') === 'true')
+        api.planNudge?.(kind, choice.dataset.value, choice.querySelector('.cs-choice__label')?.textContent ?? '');
+    }));
   }
   return control;
 }

@@ -44,7 +44,8 @@ import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
 
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
-mountCreateDialog(document);
+// Admin bấm Tạo mẫu/Tạo thiệp: popup hỏi loại rồi vào Studio mẫu (Xuất bản mẫu) thay vì tạo thiệp để gửi.
+mountCreateDialog(document, { isAdmin: () => state.user?.role === 'admin' });
 const main = document.getElementById("main");
 const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
@@ -120,10 +121,10 @@ async function mountFeaturedDesignSets(host, location, signal) {
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });
 }
-let successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioOrders, studioTrash, mountStudioSpace, giftViewsLoad;
+let successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioOrders, studioTrash, mountStudioSpace, giftViewsLoad;
 function loadGiftViews() {
   return giftViewsLoad ??= Promise.all([import('../pages/gifts.js'), import('../features/studio/studio-space.js')]).then(([gifts, studio]) => {
-    ({ successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioOrders, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
+    ({ successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioOrders, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
   }).catch(error => { giftViewsLoad = null; throw error; });
 }
 const adminWorkItems = category => async (host, options) => {
@@ -622,7 +623,10 @@ async function render({ transition = false, resetScroll = false } = {}) {
       if (!requireLogin(location.pathname)) return;
       const { mountCardPlanResult } = await import('../features/card-plan/plan-result.js');
       if (generation !== renderGeneration) return;
-      routeController = mountCardPlanResult(main, { api, orderId: segments[2] });
+      routeController = mountCardPlanResult(main, { api, orderId: segments[2], signIn: () => {
+        setUser(null);
+        requireLogin(location.pathname);
+      } });
       await routeController.ready;
     } else if (route === "studio") {
       if (!state.user) {
@@ -633,7 +637,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
         main.innerHTML = dashboard();
         routeController = mountStudioSpace(main, {
           get: (endpoint, options) => api.get(endpoint, options),
-          views: { drafts: studioDrafts, gifts: studioGifts, orders: studioOrders, trash: studioTrash },
+          views: { drafts: studioDrafts, gifts: studioGifts, plans: studioPlans, orders: studioOrders, trash: studioTrash },
         });
         await routeController.ready;
         if (generation !== renderGeneration) return;
@@ -673,6 +677,8 @@ async function render({ transition = false, resetScroll = false } = {}) {
         document.body.classList.add('is-designing');
         routeController = mountDesigner(main, {
           catalogSetId: segments[3], newCatalogSet: segments[4] === 'new',
+          // Loại thiệp admin chọn ở popup tạo mẫu (?type=), chỉ dùng khi mẫu chưa tồn tại.
+          cardMode: new URLSearchParams(location.search).get('type'),
           user: state.user, api, navigate, toast, mountEditorHeader
         });
         await routeController.ready;

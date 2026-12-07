@@ -26,6 +26,16 @@ test('payOS thiếu bằng chứng giao dịch hoặc chuyển nhiều lần ph�
     assert.deepEqual(parsePayOsInquiry({ ...inquiry, status }, params), { state: 'terminal_review' });
 });
 
+test('Card plans keep partial, overpaid and unknown payOS outcomes under review', () => {
+  const strict = { ...params, reviewUncertain: true };
+  for (const [status, amountPaid] of [['PAID', 26000], ['PENDING', 10000], ['UNKNOWN', 0]]) {
+    assert.equal(parsePayOsInquiry({ ...inquiry, status, amountPaid }, strict).state, 'terminal_review');
+  }
+  const pending = { ...inquiry, status: 'PENDING', amountPaid: 0 };
+  assert.equal(parsePayOsInquiry(pending, strict).state, 'terminal_review');
+  assert.equal(parsePayOsInquiry({ ...pending, transactions: [] }, strict).state, 'pending');
+});
+
 test('payOS webhook thành công không được dùng ID link thay reference hoặc mặc định currency', () => {
   for (const change of [{ reference: undefined }, { paymentLinkId: '' }, { currency: undefined }, { currency: 'USD' }, { amount: true }])
     assert.throws(() => parsePayOsWebhook({ ...webhook, ...change }, envelope), { status: 400 });

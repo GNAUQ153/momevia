@@ -56,7 +56,7 @@ test('Truy vấn có parameter, chỉ paid PSP, không đọc PII; chỉ SELECT'
     return [[{
       order_id: 'order-1', payment_provider: 'payos', is_test: 0, gross_vnd: 59000,
       created_at: '2026-11-21T09:00:00Z', intent_issue: 1, receipt_issue: 0,
-      entitlement_issue: 1, creator_sale_issue: 0, split_issue: 0,
+      entitlement_issue: 1,
       user_id: 'sensitive', provider_reference: 'SECRET', buyer_email: 'x@example.org',
     }]];
   } });
@@ -67,7 +67,7 @@ test('Truy vấn có parameter, chỉ paid PSP, không đọc PII; chỉ SELECT'
   assert.match(seen[0].sql, /o\.payment_provider IN \('momo','payos'\)/);
   assert.match(seen[0].sql, /LEFT JOIN payment_receipts/);
   assert.match(seen[0].sql, /LEFT JOIN template_entitlements/);
-  assert.match(seen[0].sql, /LEFT JOIN creator_ledger/);
+  assert.doesNotMatch(seen[0].sql, /creator_ledger|creator_amount_vnd/);
   assert.match(seen[0].sql, /LIMIT \?/);
   assert.doesNotMatch(seen[0].sql, /\b(?:INSERT|UPDATE|DELETE|REPLACE)\b/i);
   assert.deepEqual(result.records[0].issues, ['intent', 'entitlement']);
@@ -87,7 +87,8 @@ test('Cờ đối soát đều ánh xạ theo whitelist; số tiền âm hoặc 
     entitlement_issue: 0, creator_sale_issue: 1, split_issue: 1,
     unknown_issue: 1,
   });
-  assert.deepEqual(record.issues, ['receipt', 'creatorSale', 'split']);
+  // Cờ doanh thu Creator đã gỡ cùng role Creator: không còn đưa ra API dù cột cũ còn trả về.
+  assert.deepEqual(record.issues, ['receipt']);
   assert.equal(record.sandbox, true);
   assert.equal(record.provider, 'momo');
   for (const amount of [-1, Number.MAX_SAFE_INTEGER + 1, 'Infinity']) {

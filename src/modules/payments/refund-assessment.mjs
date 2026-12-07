@@ -20,9 +20,7 @@ export async function refundAssessmentQuery(db) {
       WHEN e.user_id<>o.user_id OR e.template_id<>o.template_id THEN 'mismatch'
       WHEN e.revoked_at IS NOT NULL THEN 'revoked'
       WHEN ${activeEntitlementSql} THEN 'active' ELSE 'inactive' END AS entitlement_state,
-    ${credit} AS credit_state,
-    (SELECT COUNT(*) FROM creator_ledger l WHERE l.order_id=o.id AND l.category='sale') AS sale_entries,
-    (SELECT COUNT(*) FROM creator_ledger l WHERE l.order_id=o.id AND l.category='refund') AS refund_entries`,
+    ${credit} AS credit_state`,
     joins: `LEFT JOIN template_entitlements e ON e.order_id=o.id${hasCredits
       ? ' LEFT JOIN publication_credits c ON c.entitlement_id=e.id' : ''}`,
   };
@@ -31,20 +29,11 @@ export async function refundAssessmentQuery(db) {
 export const refundEntitlementStates = Object.freeze(['missing', 'mismatch', 'revoked', 'active', 'inactive', 'unknown']);
 export const refundCreditStates = Object.freeze(['not_recorded', 'unused', 'consumed', 'unavailable', 'unknown']);
 
-function count(value) {
-  if (typeof value !== 'number' && typeof value !== 'string') return null;
-  if (typeof value === 'string' && !/^\d+$/.test(value)) return null;
-  const n = Number(value);
-  return Number.isSafeInteger(n) && n >= 0 ? n : null;
-}
-
 // Không đưa mã giao dịch, ID thiệp, nội dung webhook hoặc thông tin người nhận vào API.
 export function refundAssessment(row) {
   return {
     receipt: row.receipt_consistent === 1 || row.receipt_consistent === '1' ? 'consistent' : 'review',
     entitlement: refundEntitlementStates.includes(row.entitlement_state) ? row.entitlement_state : 'unknown',
     credit: refundCreditStates.includes(row.credit_state) ? row.credit_state : 'unknown',
-    creatorSaleEntries: count(row.sale_entries),
-    creatorRefundEntries: count(row.refund_entries),
   };
 }

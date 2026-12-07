@@ -3,26 +3,36 @@ import { escapeHtml as e } from '../core/api.js';
 import { moneyText, text, t } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 
-const STATUSES = ['', 'pending', 'paid', 'review', 'cancelled'];
-const MAX_EXPORT_PAGES = 50;
+const STATUSES = ['', 'pending', 'paid', 'review', 'cancelled', 'closed_unpaid'];
 // Tham số ngày cho text(): để bộ dịch định dạng, tránh lồng HTML có mã đánh dấu vào chuỗi khác.
 const dateParam = value => ({ format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' } });
 const date = value => value ? text('common.values.date', { date: dateParam(value) }) : '–';
-const csvCell = value => {
-  const raw = String(value ?? '');
-  // Chặn công thức khi mở bằng Excel/Sheets.
-  const safe = /^[=+\-@\t\r]/.test(raw) ? "'" + raw : raw;
-  return /[",\n]/.test(safe) ? '"' + safe.replaceAll('"', '""') + '"' : safe;
-};
-
 function owner(item) {
   const label = item.ownerName || item.ownerEmail || item.ownerId;
   return `<a href="/admin/accounts?id=${encodeURIComponent(item.ownerId)}" data-link>${e(label)}</a>
     ${item.ownerEmail && item.ownerName ? `<small>${e(item.ownerEmail)}</small>` : ''}`;
 }
 
+function refundControls(item) {
+  const request = item.refundCase;
+  if (!request) return '';
+  const summary = `<p>${text('cardPlan.case.' + request.decision)} · ${e(request.reason)}</p>`;
+  if (request.decision !== 'requested') return summary + `<p>${e(request.note)} · ${moneyText(request.amountVnd)}</p>`;
+  return summary + `<details><summary>${text('cardPlan.case.decide')}</summary>
+    <form data-refund-decision="${e(item.id)}">
+      <label>${text('cardPlan.case.decide')}<select name="decision" required><option value=""></option>
+        <option value="declined">${text('cardPlan.case.declined')}</option><option value="refunded">${text('cardPlan.case.refunded')}</option></select></label>
+      <label>${text('cardPlan.case.amount')}<input name="amount" type="number" min="0" max="${item.amountVnd}" value="0" required></label>
+      <label>${text('cardPlan.case.seats')}<input name="seats" type="number" min="0" max="${item.recipients}" value="0" required></label>
+      <label>${text('cardPlan.case.reference')}<input name="reference" maxlength="100"></label>
+      <label>${text('cardPlan.case.note')}<textarea name="note" required minlength="5" maxlength="500"></textarea></label>
+      <button type="submit" class="btn btn--outline">${text('cardPlan.case.record')}</button>
+    </form></details>`;
+}
+
 function row(item) {
-  const reconcilable = item.provider === 'payos' && item.status !== 'paid';
+  const fullyRefunded = item.refundCase?.decision === 'refunded' && item.refundCase.amountVnd === item.amountVnd;
+  const reconcilable = item.provider === 'payos' && !fullyRefunded && !['paid','closed_unpaid'].includes(item.status);
   return `<tr data-order="${e(item.id)}">
     <th scope="row"><span class="admin-plan-orders__code">${e(item.code)}</span>
       <small>${text(item.base ? 'admin.planOrders.kind.base' : 'admin.planOrders.kind.addon')}${item.isTest ? ' · ' + text('admin.planOrders.test') : ''}</small></th>
@@ -31,10 +41,13 @@ function row(item) {
     <td class="is-number">+${item.recipients}</td>
     <td class="is-number">${moneyText(item.amountVnd)}</td>
     <td>${text('admin.planOrders.provider.' + item.provider)}</td>
-    <td><span class="admin-status admin-status--${e(item.status)}">${text('admin.planOrders.status.' + item.status)}</span></td>
+    <td><span class="admin-status admin-status--${e(item.status)}">${fullyRefunded && item.status === 'review'
+      ? text('cardPlan.case.fullRefund', { amount: { format: 'currency', value: item.amountVnd } })
+      : text('admin.planOrders.status.' + item.status)}</span></td>
     <td><time datetime="${e(item.createdAt)}">${date(item.createdAt)}</time>${item.paidAt ? `<small>${text('admin.planOrders.paidAt', { date: dateParam(item.paidAt) })}</small>` : ''}</td>
     <td>${reconcilable ? `<button type="button" class="btn btn--outline admin-plan-orders__action" data-reconcile="${e(item.id)}">
-      ${icon('refresh', 15)} ${text('admin.planOrders.reconcile')}</button>` : ''}</td>
+      ${icon('refresh', 15)} ${text('admin.planOrders.reconcile')}</button>` : ''}${item.provider === 'payos' ? `<details data-inquiry-history="${e(item.id)}">
+      <summary>${text('admin.planOrders.inquiries')}</summary><div role="status"></div></details>` : ''}${refundControls(item)}</td>
   </tr>`;
 }
 
@@ -100,6 +113,8 @@ export function mountAdminPlanOrders(host, { api }) {
         return;
       }
       const { page, totalPages, total } = data.pagination;
+      query.page = page;
+      syncUrl();
       list.innerHTML = data.items.length ? `<p class="admin-plan-orders__total">${text('admin.planOrders.total', { count: total })}</p>
         <div class="admin-table-scroll"><table class="admin-table admin-plan-orders__table">
           <thead><tr><th scope="col">${text('admin.planOrders.code')}</th><th scope="col">${text('admin.planOrders.owner')}</th>
@@ -120,26 +135,34 @@ export function mountAdminPlanOrders(host, { api }) {
     }
   }
 
+  host.addEventListener('toggle', async event => {
+    const detail = event.target;
+    if (!detail.open || !detail.matches('[data-inquiry-history]')) return;
+    const output = detail.querySelector('[role=status]');
+    output.textContent = t('system.loading');
+    try {
+      const { items } = await api.get('/designs/admin/card-plan/orders/' + encodeURIComponent(detail.dataset.inquiryHistory) + '/inquiries', { signal });
+      output.innerHTML = items.length ? '<ul>' + items.map(item => {
+        const key = ['error', 'started', 'deferred', 'backoff'].includes(item.outcome) ? 'cardPlan.inquiry.' : 'admin.planOrders.status.';
+        return `<li>${date(item.started_at)} · ${text('cardPlan.inquiry.' + item.source)} · ${text(key + item.outcome)}</li>`;
+      }).join('') + '</ul>' : text('admin.planOrders.noInquiries');
+    } catch (error) { if (!signal.aborted) output.textContent = error.message; }
+  }, { signal, capture: true });
+
   async function exportCsv(button) {
     button.disabled = true;
     feedback.textContent = t('admin.planOrders.exporting');
     try {
-      const rows = [];
-      for (let page = 1; page <= MAX_EXPORT_PAGES; page++) {
-        const data = await api.get(path(page), { signal });
-        rows.push(...data.items);
-        if (page >= data.pagination.totalPages) break;
-      }
-      const header = ['code', 'status', 'provider', 'base', 'blocks', 'recipients', 'amount_vnd', 'test', 'design_id', 'owner_email', 'created_at', 'paid_at', 'reference'];
-      const lines = [header, ...rows.map(item => [item.code, item.status, item.provider, item.base ? 1 : 0, item.blocks, item.recipients,
-        item.amountVnd, item.isTest ? 1 : 0, item.designId, item.ownerEmail ?? item.ownerId, item.createdAt, item.paidAt ?? '', item.reference ?? ''])];
-      const blob = new Blob(['﻿' + lines.map(line => line.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const { csv, count } = await api.get(path(1) + '&export=csv', { signal });
+      if (signal.aborted) return;
+      if (typeof csv !== 'string' || !Number.isSafeInteger(count) || count < 0) throw new Error(t('errors.unavailable'));
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
       link.download = `momevia-goi-thiep-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      feedback.textContent = t('admin.planOrders.exported', { count: rows.length });
+      feedback.textContent = t('admin.planOrders.exported', { count });
     } catch (error) {
       if (!signal.aborted) feedback.textContent = error.translation || error.message;
     } finally {
@@ -147,6 +170,23 @@ export function mountAdminPlanOrders(host, { api }) {
     }
   }
 
+  host.addEventListener('submit', async event => {
+    const form = event.target.closest('[data-refund-decision]');
+    if (!form) return;
+    event.preventDefault();
+    const button = form.querySelector('button');
+    if (button.disabled) return;
+    button.disabled = true;
+    const fields = form.elements;
+    try {
+      await api.post(`/designs/admin/card-plan/orders/${encodeURIComponent(form.dataset.refundDecision)}/refund-decision`, {
+        decision: fields.decision.value, amountVnd: fields.amount.valueAsNumber, revokeSeats: fields.seats.valueAsNumber,
+        reference: fields.reference.value.trim(), note: fields.note.value.trim(),
+      }, { signal });
+      await load();
+    } catch (error) { if (!signal.aborted) feedback.textContent = error.translation || error.message; }
+    finally { button.disabled = false; }
+  }, { signal });
   host.addEventListener('click', async event => {
     const status = event.target.closest('[data-status]');
     const page = event.target.closest('[data-page]');

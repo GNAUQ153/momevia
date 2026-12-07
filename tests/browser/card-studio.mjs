@@ -250,8 +250,17 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
       await page.locator('.landing-actions [data-home-create]').click();
-      await page.locator(`dialog.create-dialog a[href="/design/new?type=${mode}"]`).click();
+      // Tài khoản QA là Admin: popup hỏi loại mẫu và dẫn vào Studio mẫu (Xuất bản mẫu), không tạo thiệp để gửi.
+      const templatePopup = page.locator('dialog.create-dialog.create-dialog--template[open]');
+      await templatePopup.waitFor();
+      const templateHref = await templatePopup.locator(`.create-choice--${mode}`).getAttribute('href');
+      assert(templateHref.startsWith('/admin/studio-catalog/set/') && templateHref.endsWith(`/new?kind=set&type=${mode}`), templateHref);
+      await templatePopup.locator('[data-create-dialog-close]').click();
+      // Studio của người gửi vẫn mở được bằng đường dẫn trực tiếp.
+      await page.goto(base + `/design/new?type=${mode}`);
       await waitForTemplate(null, mode);
+      const items = page.locator('.cs-studio .cs-rail__item[data-tab="items"]');
+      assert.equal(await items.count(), mode === 'greeting' ? 1 : 0, `Vật phẩm trong Studio: ${mode}`);
       const unsealed = page.locator('.cs-studio .cs-env__open-surface');
       await unsealed.press('Enter');
       await page.locator('.cs-studio .cs-env__items.is-risen').waitFor();
@@ -659,6 +668,29 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+v');
     assert.equal(await cardElements.count(), elementCount + 1);
     await page.keyboard.press('Delete');
+
+    // Chọn nhiều: Ctrl+A chọn mọi phần tử, Ctrl+G gom nhóm (một bước hoàn tác), nhấn vào phần tử trong nhóm là chọn cả nhóm.
+    await page.keyboard.press('Control+a');
+    const panelName = panel.locator('.cs-panel__name');
+    await panelName.filter({ hasText: /^Đã chọn \d+ phần tử$/ }).waitFor();
+    const selectedCount = await selectedElement.count();
+    assert(selectedCount > 1, 'Ctrl+A chọn nhiều phần tử');
+    await page.keyboard.press('Control+g');
+    await panel.getByRole('button', { name: 'Bỏ nhóm', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await selectedElement.count(), 0);
+    await layers.locator('.cs-layer__name').first().press('Enter');
+    assert.equal(await selectedElement.count(), 1, 'Chọn từ bảng lớp vẫn chọn riêng một phần tử');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+a');
+    await panel.getByRole('button', { name: 'Gom nhóm', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    // Thu phóng khung thiết kế: phóng to, rồi bấm số phần trăm để về vừa khung.
+    const zoomValue = studio.locator('.cs-zoom__value');
+    await studio.getByRole('button', { name: 'Phóng to', exact: true }).click();
+    assert.equal(await zoomValue.textContent(), '125%');
+    await zoomValue.click();
+    assert.equal(await zoomValue.textContent(), '100%');
 
     const recipientText = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Tên người nhận' });
     await recipientText.click();

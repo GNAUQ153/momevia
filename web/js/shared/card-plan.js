@@ -117,8 +117,10 @@ export function cardPlanQuote(settings, plan, needed = 0) {
   const included = base ? settings.baseRecipients : 0;
   const missing = Math.max(0, needed - remaining - included);
   const blocks = Math.max(base ? 0 : 1, Math.ceil(missing / settings.addonRecipients));
-  if (blocks > CARD_PLAN_LIMITS.maxBlocks) throw new Error('cardPlan.error.order');
-  return { base, blocks, ...cardPlanOrderAmount(settings, { base, blocks }) };
+  if (blocks > CARD_PLAN_LIMITS.maxBlocks) return null;
+  const amount = cardPlanOrderAmount(settings, { base, blocks });
+  if ((paid ? plan.capacity : 0) + amount.recipients > CARD_PLAN_LIMITS.maxRecipients) return null;
+  return { base, blocks, ...amount };
 }
 
 /** Sức chứa hiển thị cho người gửi: số lượt đã dùng / tổng số lượt của gói. */

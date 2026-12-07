@@ -1,3 +1,7 @@
+## Unreleased - Kiểm thử CI của Không gian Studio (2026-12-07)
+
+- Cập nhật dữ liệu kiểm thử Playwright cho đơn gói thiệp, kiểm tra hộp thoại biên nhận và nút gia hạn trong cảnh báo thiệp sắp hết hạn.
+
 ## Unreleased - Tương tác phong thư và bảng Vật phẩm (2026-12-04)
 
 - Trong Studio, bấm phong thư để mở và xem từng vật phẩm. Ở nhóm Vật phẩm, bấm một món trên canvas để chỉnh món đó.

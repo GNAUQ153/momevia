@@ -47,6 +47,18 @@ const PATHS = Object.freeze({
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   // Thanh định dạng chữ: bớt, căn lề, giãn chữ, giãn dòng.
   minus: 'M5 12h14',
+  // Chọn nhiều, gom nhóm, bỏ nhóm, căn và dàn đều các phần tử trên thiệp.
+  'select-multi': 'M4 4h7v7H4ZM13 13h7v7h-7ZM15 4h5v5M4 15v5h5',
+  group: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 7h6v6H7ZM11 11h6v6h-6Z',
+  ungroup: 'M4 4h7v7H4ZM13 13h7v7h-7ZM15 4h5M4 15v5',
+  'obj-left': 'M4 3v18M8 7h12v4H8ZM8 14h7v4H8Z',
+  'obj-center': 'M12 3v18M5 7h14v4H5ZM8 14h8v4H8Z',
+  'obj-right': 'M20 3v18M4 7h12v4H4ZM9 14h7v4H9Z',
+  'obj-top': 'M3 4h18M7 8h4v12H7ZM14 8h4v7h-4Z',
+  'obj-middle': 'M3 12h18M7 5h4v14H7ZM14 8h4v8h-4Z',
+  'obj-bottom': 'M3 20h18M7 4h4v12H7ZM14 9h4v7h-4Z',
+  'distribute-x': 'M3 4v16M21 4v16M8 8h3v8H8ZM13 8h3v8h-3Z',
+  'distribute-y': 'M4 3h16M4 21h16M8 8h8v3H8ZM8 13h8v3H8Z',
   check: 'M5 12.5 9.5 17 19 7.5',
   question: 'M8.8 8a3.2 3.2 0 1 1 5.4 2.3c-1.5 1.1-2.2 1.7-2.2 3.2M12 18h.01',
   'align-left': 'M4 6h16M4 10h10M4 14h16M4 18h10',

@@ -1,9 +1,12 @@
 // Lưu cấu hình gói, sức chứa người nhận và đơn gói thiệp.
 // JSON chỉ dùng cho một tiến trình (phát triển, QA); MySQL khóa hàng đơn và hàng gói trong cùng giao dịch.
+import { CARD_PLAN_LIMITS } from '../../../web/js/shared/card-plan.js';
+import { refundCase } from './refund-case.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { replaceFileWithRetry } from '../../shared/atomic-file.mjs';
+import { pageInfo, pageStudioItems, sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
 
@@ -23,14 +26,37 @@ export function orderRow(row) {
     idempotencyKey: row.idempotency_key, base: Boolean(row.base_included), blocks: Number(row.addon_blocks),
     recipients: Number(row.recipients_added), amountVnd: Number(row.amount_vnd), provider: row.provider, isTest: Boolean(row.is_test),
     status: row.status, checkoutUrl: row.checkout_url ?? null, providerPaymentId: row.provider_payment_id ?? null,
-    reference: row.provider_reference ?? null, grantedBy: row.granted_by ?? null,
+    reference: row.provider_reference ?? null, grantedBy: row.granted_by ?? null, grantReason: row.grant_reason ?? null,
     createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), paidAt: iso(row.paid_at) };
 }
 
 const orderConflict = () => localizedError(409, 'cardPlan.error.orderState');
 const amountMismatch = () => localizedError(400, 'errors.payment.amountMismatch');
 
-// Áp một khoản đã xác minh lên đơn: đơn hủy vẫn nhận khoản đến muộn để không mất tiền của người mua.
+function validateQuote(plan, order, expectedCapacity) {
+  if (plan.capacity !== expectedCapacity || order.base !== (plan.capacity === 0)) throw localizedError(409, 'cardPlan.error.stale');
+  if (plan.capacity + order.recipients > CARD_PLAN_LIMITS.maxRecipients) throw localizedError(409, 'cardPlan.error.capacity');
+}
+
+// Fully refunded historical capacity exceptions no longer reserve seats.
+export function notFullyRefundedSql(orderTable) {
+  return `NOT EXISTS (SELECT 1 FROM card_plan_refund_cases f WHERE f.order_id=${orderTable}.id
+    AND f.decision='refunded' AND f.refund_vnd=${orderTable}.amount_vnd)`;
+}
+const openOrderSql = `status IN ('pending','review','cancelled') AND ${notFullyRefundedSql('card_plan_orders')}`;
+const unresolved = order => ['pending', 'review', 'cancelled'].includes(order.status);
+function matchOpenOrder(open, order) {
+  if (open.blocks !== order.blocks || open.base !== order.base || open.recipients !== order.recipients
+    || open.amountVnd !== order.amountVnd || open.provider !== order.provider || open.isTest !== order.isTest)
+    throw localizedError(409, 'cardPlan.error.openOrder');
+}
+
+function existingGrant(previous, order) {
+  if (previous.provider !== 'grant' || previous.grantedBy !== order.grantedBy || previous.designId !== order.designId ||
+    previous.recipients !== order.recipients || previous.grantReason !== order.grantReason) throw orderConflict();
+  return previous;
+}
+
 function settledOrder(order, event, now) {
   if (order.amountVnd !== event.amount) throw amountMismatch();
   if (order.provider !== event.provider) throw orderConflict();
@@ -70,12 +96,27 @@ export class JsonCardPlanStore {
     return run;
   }
   async available() { return true; }
+  async openPayOsOrder(planId) {
+    return Object.values(this.read().orders).find(order => order.planId === planId && order.provider === 'payos' && unresolved(order));
+  }
   async settings() { return clone(this.read().settings); }
   async saveSettings(payload, expectedRevision, actorId, now) {
     return this.change(state => {
       if ((state.settings?.revision ?? 0) !== expectedRevision) throw localizedError(409, 'cardPlan.error.stale');
-      state.settings = { payload, revision: expectedRevision + 1, updatedAt: now, updatedBy: actorId };
+      state.settings = { pauseId: state.settings?.pauseId ?? null, payload, revision: expectedRevision + 1, updatedAt: now, updatedBy: actorId };
       return state.settings;
+    });
+  }
+  async pauseIfOpen() {
+    return this.change(state => state.settings ? (state.settings.pauseId ??= randomUUID()) : null);
+  }
+  async setPurchasePause(pauseId, { expected, uncertainOrder, now } = {}) {
+    return this.change(state => {
+      if (expected !== undefined && (state.settings?.pauseId ?? null) !== expected) throw localizedError(409, 'cardPlan.error.stale');
+      if (state.settings) state.settings.pauseId = pauseId;
+      const order = state.orders[uncertainOrder];
+      if (order?.status === 'pending') Object.assign(order, { status: 'review', updatedAt: now });
+      return order ?? null;
     });
   }
   async planForDesign(designId) { return clone(this.read().plans[designId] ?? null); }
@@ -101,16 +142,26 @@ export class JsonCardPlanStore {
     });
   }
   async findOrderRequest(ownerId, key) {
-    return clone(Object.values(this.read().orders).find(order => order.ownerId === ownerId && order.idempotencyKey === key) ?? null);
+    const state = this.read();
+    return clone(state.orders[state.requests?.[ownerId + ':' + key]] ?? Object.values(state.orders)
+      .find(order => order.ownerId === ownerId && order.idempotencyKey === key) ?? null);
   }
-  async recentPending(designId, amountVnd, since) {
-    return clone(Object.values(this.read().orders).find(order => order.designId === designId && order.status === 'pending'
-      && order.amountVnd === amountVnd && order.provider === 'payos' && order.createdAt >= since) ?? null);
-  }
-  async insertOrder(order) {
+  async insertOrder(order, expectedCapacity, revision) {
     return this.change(state => {
-      const previous = Object.values(state.orders).find(item => item.ownerId === order.ownerId && item.idempotencyKey === order.idempotencyKey);
+      const orders = Object.values(state.orders);
+      const key = order.ownerId + ':' + order.idempotencyKey;
+      state.requests ??= {};
+      const previous = state.orders[state.requests[key]] ?? orders.find(item => item.ownerId === order.ownerId && item.idempotencyKey === order.idempotencyKey);
       if (previous) return previous;
+      if (order.provider === 'payos' && state.settings?.pauseId) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
+      if (state.settings?.revision !== revision) throw localizedError(409, 'cardPlan.error.quoteChanged');
+      validateQuote(state.plans[order.designId], order, expectedCapacity);
+      const open = orders.find(item => item.designId === order.designId && unresolved(item));
+      if (open) {
+        matchOpenOrder(open, order);
+        state.requests[key] = open.id;
+        return open;
+      }
       if (Object.values(state.orders).some(item => item.code === order.code)) throw Object.assign(new Error('duplicate code'), { code: 'ER_DUP_ENTRY' });
       state.orders[order.id] = order;
       return order;
@@ -121,7 +172,7 @@ export class JsonCardPlanStore {
   async setLink(id, link, now) {
     return this.change(state => {
       const order = state.orders[id];
-      if (!order || order.status !== 'pending') return null;
+      if (!order || order.status !== 'pending') return order ?? null;
       if (!order.checkoutUrl) Object.assign(order, { checkoutUrl: link.checkoutUrl, providerPaymentId: link.providerPaymentId, updatedAt: now });
       return order;
     });
@@ -129,7 +180,7 @@ export class JsonCardPlanStore {
   async setStatus(id, from, to, now) {
     return this.change(state => {
       const order = state.orders[id];
-      if (order?.status === from) Object.assign(order, { status: to, updatedAt: now });
+      if (order?.status === from && !order.reference) Object.assign(order, { status: to, updatedAt: now });
       return order ?? null;
     });
   }
@@ -139,6 +190,12 @@ export class JsonCardPlanStore {
       if (!order) return null;
       const next = settledOrder(order, event, now);
       if (!next) return { order, replay: true };
+      if (order.reference && order.reference !== event.reference) throw orderConflict();
+      if (order.status === 'review' && order.reference) return { order, replay: true };
+      if (order.status === 'closed_unpaid' || state.plans[order.designId].capacity + order.recipients > CARD_PLAN_LIMITS.maxRecipients) {
+        Object.assign(order, { status: 'review', reference: event.reference, updatedAt: now });
+        return { order, replay: false };
+      }
       state.orders[order.id] = next;
       const plan = Object.values(state.plans).find(item => item.id === order.planId);
       Object.assign(plan, { capacity: plan.capacity + order.recipients, paidVnd: plan.paidVnd + order.amountVnd, updatedAt: now });
@@ -148,16 +205,28 @@ export class JsonCardPlanStore {
   async grant(order, now) {
     return this.change(state => {
       const plan = Object.values(state.plans).find(item => item.id === order.planId);
+      const prior = Object.values(state.orders).find(item => item.ownerId === order.ownerId && item.idempotencyKey === order.idempotencyKey);
+      if (prior) return existingGrant(prior, order);
+      const reserved = Object.values(state.orders).filter(item => item.planId === plan.id && unresolved(item))
+        .reduce((sum, item) => sum + item.recipients, 0);
+      if (plan.capacity + reserved + order.recipients > CARD_PLAN_LIMITS.maxRecipients) throw localizedError(409, 'cardPlan.error.capacity');
       state.orders[order.id] = order;
       Object.assign(plan, { capacity: plan.capacity + order.recipients, updatedAt: now });
       return order;
     });
   }
-  async listOrders({ status, terms, page, pageSize }) {
+  async listOrders({ status, terms, page, pageSize, exportAll = false }) {
     let rows = Object.values(this.read().orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
     if (status) rows = rows.filter(row => row.status === status);
     if (terms.length) rows = rows.filter(row => terms.every(term => [row.id, row.code, row.designId, row.ownerId].some(value => value.includes(term))));
-    return { total: rows.length, items: rows.slice((page - 1) * pageSize, page * pageSize) };
+    const pagination = pageInfo(rows.length, page, pageSize);
+    const offset = (pagination.page - 1) * pageSize;
+    return { pagination, items: exportAll ? rows : rows.slice(offset, offset + pageSize) };
+  }
+  async ownerHistory(ownerId, query) {
+    const orders = Object.values(this.read().orders).filter(order => order.ownerId === ownerId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+    return pageStudioItems(orders, query, order => [order.code, order.designId].join(' '));
   }
   async allOrders() { return Object.values(this.read().orders); }
   async allPlans() { return Object.values(this.read().plans); }
@@ -166,16 +235,38 @@ export class JsonCardPlanStore {
 export class MySqlCardPlanStore {
   constructor(client) { this.client = client; this.ready = false; }
   mode = 'mysql';
+  onTransaction(tx) {
+    const store = new MySqlCardPlanStore(tx);
+    store.ready = this.ready;
+    return store;
+  }
   async available() {
     if (!this.ready) {
       const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', [CARD_PLAN_MIGRATION]);
-      this.ready = rows.length === 1;
+      if (rows.length) {
+        const [updated] = await this.client.execute("SELECT version FROM schema_migrations WHERE version='036_card_plan_purchase_pause'");
+        if (!updated.length) throw localizedError(503, 'cardPlan.error.migration');
+        this.ready = true;
+      }
     }
     return this.ready;
   }
+  async missingPurchaseMigration() {
+    const [[row]] = await this.client.execute(`SELECT
+      EXISTS(SELECT 1 FROM schema_migrations WHERE version='037_payos_merchant_budget') AND
+      EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='payos_merchant_budget') AS budget_ready,
+      EXISTS(SELECT 1 FROM schema_migrations WHERE version='038_card_plan_unpaid_closure') AS closure_ready`);
+    if (!row.budget_ready) return '037_payos_merchant_budget';
+    return row.closure_ready ? null : '038_card_plan_unpaid_closure';
+  }
+  async openPayOsOrder(planId) {
+    const [[row]] = await this.client.execute(`SELECT * FROM card_plan_orders WHERE plan_id=? AND provider='payos'
+      AND ${openOrderSql} ORDER BY created_at,id LIMIT 1`, [planId]);
+    return orderRow(row);
+  }
   async settings() {
-    const [[row]] = await this.client.execute('SELECT payload,revision,updated_at,updated_by FROM card_plan_settings WHERE id=1');
-    return row ? { payload: jsonValue(row.payload), revision: Number(row.revision), updatedAt: iso(row.updated_at), updatedBy: row.updated_by } : null;
+    const [[row]] = await this.client.execute('SELECT payload,revision,updated_at,updated_by,payos_pause_id FROM card_plan_settings WHERE id=1');
+    return row ? { pauseId: row.payos_pause_id, payload: jsonValue(row.payload), revision: Number(row.revision), updatedAt: iso(row.updated_at), updatedBy: row.updated_by } : null;
   }
   async saveSettings(payload, expectedRevision, actorId, now, record) {
     return this.client.withTransaction(async tx => {
@@ -187,6 +278,24 @@ export class MySqlCardPlanStore {
       [JSON.stringify(payload), revision, mysqlDate(now), actorId]);
       await record?.(tx);
       return { payload, revision, updatedAt: now, updatedBy: actorId };
+    });
+  }
+  async pauseIfOpen() {
+    await this.client.execute('UPDATE card_plan_settings SET payos_pause_id=? WHERE id=1 AND payos_pause_id IS NULL', [randomUUID()]);
+    const [[row]] = await this.client.execute('SELECT payos_pause_id FROM card_plan_settings WHERE id=1');
+    return row?.payos_pause_id ?? null;
+  }
+  async setPurchasePause(pauseId, { expected, uncertainOrder, now, record, checkResume } = {}) {
+    return this.client.withTransaction(async tx => {
+      const [[settings]] = await tx.execute('SELECT payos_pause_id FROM card_plan_settings WHERE id=1 FOR UPDATE');
+      if (expected !== undefined && (!settings || settings.payos_pause_id !== expected)) throw localizedError(409, 'cardPlan.error.stale');
+      await checkResume?.(tx);
+      await tx.execute('UPDATE card_plan_settings SET payos_pause_id=? WHERE id=1', [pauseId]);
+      await record?.(tx);
+      if (!uncertainOrder) return null;
+      await tx.execute("UPDATE card_plan_orders SET status='review',updated_at=? WHERE id=? AND status='pending'", [mysqlDate(now), uncertainOrder]);
+      const [[order]] = await tx.execute('SELECT * FROM card_plan_orders WHERE id=?', [uncertainOrder]);
+      return orderRow(order);
     });
   }
   async planForDesign(designId) {
@@ -213,29 +322,77 @@ export class MySqlCardPlanStore {
     await this.client.execute(`UPDATE card_plans SET recipients_used=recipients_used-?,updated_at=?
       WHERE design_id=? AND recipients_used>=?`, [count, mysqlDate(now), designId, count]);
   }
+  async ownerHistory(ownerId, { page, terms }) {
+    const search = studioSearchSql(terms, "CONCAT_WS(' ',code,design_id)");
+    const { items, pagination } = await sqlStudioPage(this.client, {
+      page, select: `id,code,status,amount_vnd AS amountVnd,created_at AS createdAt,
+        COALESCE((SELECT f.refund_vnd FROM card_plan_refund_cases f WHERE f.order_id=card_plan_orders.id AND f.decision='refunded'),0) AS refundVnd`,
+      scope: 'FROM card_plan_orders WHERE owner_id=?' + search.clause,
+      values: [ownerId, ...search.values], order: 'created_at DESC,id DESC',
+    });
+    return { items, pagination };
+  }
+  async beginInquiry(orderId, actor, source) {
+    return this.client.withTransaction(async tx => {
+      await tx.execute('SELECT id FROM card_plan_orders WHERE id=? FOR UPDATE', [orderId]);
+      const [[last]] = await tx.execute(`SELECT outcome, CEIL(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(3),
+        TIMESTAMPADD(SECOND, CASE WHEN outcome='started' THEN 60 WHEN outcome IN ('deferred','backoff') THEN 1 ELSE 8 END,
+          COALESCE(finished_at, started_at))) / 1000000) AS wait_seconds
+        FROM card_plan_inquiries WHERE order_id=? ORDER BY id DESC LIMIT 1`, [orderId]);
+      if (Number(last?.wait_seconds) > 0) return { waitSeconds: Number(last.wait_seconds), unavailable: ['error','backoff'].includes(last.outcome) };
+      const [result] = await tx.execute(`INSERT INTO card_plan_inquiries(order_id,actor_id,source,outcome,started_at)
+        VALUES (?,?,?,'started',UTC_TIMESTAMP(3))`, [orderId, actor, source]);
+      return { id: result.insertId };
+    });
+  }
+  async endInquiry(id, outcome) {
+    await this.client.execute('UPDATE card_plan_inquiries SET outcome=?,finished_at=UTC_TIMESTAMP(3) WHERE id=?', [outcome,id]);
+  }
+  async inquiries(orderId) {
+    const [rows] = await this.client.execute('SELECT actor_id,source,outcome,started_at,finished_at FROM card_plan_inquiries WHERE order_id=? ORDER BY id DESC LIMIT 50', [orderId]);
+    return rows.map(row => ({ ...row, started_at: iso(row.started_at), finished_at: iso(row.finished_at) }));
+  }
+  async caseFor(orderId) {
+    const [[row]] = await this.client.execute('SELECT decision,refund_vnd,revoked_seats,decision_note FROM card_plan_refund_cases WHERE order_id=?', [orderId]);
+    return row ?? null;
+  }
+  refundCase(orderId, actor, input, now, decide) {
+    return refundCase(this.client, orderId, actor, input, now, decide);
+  }
   async findOrderRequest(ownerId, key) {
-    const [[row]] = await this.client.execute('SELECT * FROM card_plan_orders WHERE owner_id=? AND idempotency_key=?', [ownerId, key]);
+    const [[row]] = await this.client.execute(`SELECT o.* FROM card_plan_requests r JOIN card_plan_orders o ON o.id=r.order_id
+      WHERE r.owner_id=? AND r.request_key=?`, [ownerId, key]);
     return orderRow(row);
   }
-  async recentPending(designId, amountVnd, since) {
-    const [[row]] = await this.client.execute(`SELECT * FROM card_plan_orders WHERE design_id=? AND status='pending' AND provider='payos'
-      AND amount_vnd=? AND created_at>=? ORDER BY created_at DESC LIMIT 1`, [designId, amountVnd, mysqlDate(since)]);
-    return orderRow(row);
-  }
-  async insertOrder(order) {
-    try {
-      await this.client.execute(`INSERT INTO card_plan_orders(id,code,plan_id,design_id,owner_id,idempotency_key,base_included,addon_blocks,
+  async insertOrder(order, expectedCapacity, revision, confirmSlot) {
+    return this.client.withTransaction(async tx => {
+      const [[plan]] = await tx.execute('SELECT * FROM card_plans WHERE id=? FOR UPDATE', [order.planId]);
+      const [[prior]] = await tx.execute(`SELECT o.* FROM card_plan_requests r JOIN card_plan_orders o ON o.id=r.order_id
+        WHERE r.owner_id=? AND r.request_key=?`, [order.ownerId, order.idempotencyKey]);
+      if (prior) return orderRow(prior);
+      const [[settings]] = await tx.execute('SELECT revision,payos_pause_id FROM card_plan_settings WHERE id=1 FOR SHARE');
+      if (order.provider === 'payos' && settings?.payos_pause_id) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
+      if (Number(settings?.revision) !== revision) throw localizedError(409, 'cardPlan.error.quoteChanged');
+      validateQuote(planRow(plan), order, expectedCapacity);
+      const [[row]] = await tx.execute(`SELECT * FROM card_plan_orders WHERE plan_id=? AND ${openOrderSql}
+        ORDER BY created_at,id LIMIT 1`, [order.planId]);
+      const remember = id => tx.execute('INSERT INTO card_plan_requests(owner_id,request_key,order_id) VALUES (?,?,?)',
+        [order.ownerId, order.idempotencyKey, id]);
+      if (row) {
+        const open = orderRow(row);
+        matchOpenOrder(open, order);
+        await remember(open.id);
+        return open;
+      }
+      await confirmSlot?.(tx);
+      await tx.execute(`INSERT INTO card_plan_orders(id,code,plan_id,design_id,owner_id,idempotency_key,base_included,addon_blocks,
         recipients_added,amount_vnd,provider,is_test,status,checkout_url,provider_payment_id,provider_reference,granted_by,created_at,updated_at,paid_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,NULL)`, [order.id, order.code, order.planId, order.designId, order.ownerId,
         order.idempotencyKey, order.base, order.blocks, order.recipients, order.amountVnd, order.provider, order.isTest, order.status,
         mysqlDate(order.createdAt), mysqlDate(order.updatedAt)]);
+      await remember(order.id);
       return order;
-    } catch (error) {
-      if (error.code !== 'ER_DUP_ENTRY') throw error;
-      const previous = await this.findOrderRequest(order.ownerId, order.idempotencyKey);
-      if (previous) return previous;
-      throw error;
-    }
+    });
   }
   async order(id) {
     const [[row]] = await this.client.execute('SELECT * FROM card_plan_orders WHERE id=?', [id]);
@@ -251,17 +408,27 @@ export class MySqlCardPlanStore {
     return this.order(id);
   }
   async setStatus(id, from, to, now) {
-    await this.client.execute('UPDATE card_plan_orders SET status=?,updated_at=? WHERE id=? AND status=?', [to, mysqlDate(now), id, from]);
+    await this.client.execute('UPDATE card_plan_orders SET status=?,updated_at=? WHERE id=? AND status=? AND provider_reference IS NULL', [to, mysqlDate(now), id, from]);
     return this.order(id);
   }
-  // Lock order: hàng đơn rồi hàng gói; giữ lượt chỉ khóa hàng gói nên không tạo vòng chờ.
+  // Creation, settlement, grants and refund decisions all lock the plan first.
   async settle(code, event, now) {
     return this.client.withTransaction(async tx => {
+      const [[scope]] = await tx.execute('SELECT plan_id FROM card_plan_orders WHERE code=?', [String(code)]);
+      if (!scope) return null;
+      const [[plan]] = await tx.execute('SELECT recipient_capacity FROM card_plans WHERE id=? FOR UPDATE', [scope.plan_id]);
       const [[row]] = await tx.execute('SELECT * FROM card_plan_orders WHERE code=? FOR UPDATE', [String(code)]);
       const order = orderRow(row);
       if (!order) return null;
       const next = settledOrder(order, event, now);
       if (!next) return { order, replay: true };
+      if (order.reference && order.reference !== event.reference) throw orderConflict();
+      if (order.status === 'review' && order.reference) return { order, replay: true };
+      if (order.status === 'closed_unpaid' || Number(plan.recipient_capacity) + order.recipients > CARD_PLAN_LIMITS.maxRecipients) {
+        await tx.execute("UPDATE card_plan_orders SET status='review',provider_reference=?,updated_at=? WHERE id=?",
+          [event.reference, mysqlDate(now), order.id]);
+        return { order: { ...order, status: 'review', reference: event.reference }, replay: false };
+      }
       await tx.execute(`UPDATE card_plan_orders SET status='paid',provider_reference=?,paid_at=?,updated_at=?,
         provider_payment_id=COALESCE(provider_payment_id,?) WHERE id=?`, [next.reference, mysqlDate(now), mysqlDate(now), event.providerPaymentId ?? null, order.id]);
       await tx.execute(`UPDATE card_plans SET recipient_capacity=recipient_capacity+?,paid_vnd=paid_vnd+?,updated_at=? WHERE id=?`,
@@ -271,28 +438,36 @@ export class MySqlCardPlanStore {
   }
   async grant(order, now, record) {
     return this.client.withTransaction(async tx => {
-      await tx.execute('SELECT id FROM card_plans WHERE id=? FOR UPDATE', [order.planId]);
+      const [[plan]] = await tx.execute('SELECT recipient_capacity FROM card_plans WHERE id=? FOR UPDATE', [order.planId]);
+      const [[prior]] = await tx.execute('SELECT * FROM card_plan_orders WHERE owner_id=? AND idempotency_key=?', [order.ownerId, order.idempotencyKey]);
+      if (prior) return existingGrant(orderRow(prior), order);
+      const [[holds]] = await tx.execute(`SELECT COALESCE(SUM(recipients_added),0) AS seats FROM card_plan_orders WHERE plan_id=? AND ${openOrderSql}`, [order.planId]);
+      if (Number(plan.recipient_capacity) + Number(holds.seats) + order.recipients > CARD_PLAN_LIMITS.maxRecipients)
+        throw localizedError(409, 'cardPlan.error.capacity');
       await tx.execute(`INSERT INTO card_plan_orders(id,code,plan_id,design_id,owner_id,idempotency_key,base_included,addon_blocks,
-        recipients_added,amount_vnd,provider,is_test,status,granted_by,created_at,updated_at,paid_at)
-        VALUES (?,?,?,?,?,?,?,?,?,0,'grant',0,'paid',?,?,?,?)`, [order.id, order.code, order.planId, order.designId, order.ownerId,
-        order.idempotencyKey, order.base, order.blocks, order.recipients, order.grantedBy, mysqlDate(now), mysqlDate(now), mysqlDate(now)]);
+        recipients_added,amount_vnd,provider,is_test,status,granted_by,grant_reason,created_at,updated_at,paid_at)
+        VALUES (?,?,?,?,?,?,?,?,?,0,'grant',0,'paid',?,?,?,?,?)`, [order.id, order.code, order.planId, order.designId, order.ownerId,
+        order.idempotencyKey, order.base, order.blocks, order.recipients, order.grantedBy, order.grantReason, mysqlDate(now), mysqlDate(now), mysqlDate(now)]);
       await tx.execute('UPDATE card_plans SET recipient_capacity=recipient_capacity+?,updated_at=? WHERE id=?', [order.recipients, mysqlDate(now), order.planId]);
       await record?.(tx);
       return order;
     });
   }
-  async listOrders({ status, terms, page, pageSize }) {
+  async listOrders({ status, terms, page, pageSize, exportAll = false }) {
     const where = ['1=1'];
     const values = [];
     if (status) { where.push('o.status=?'); values.push(status); }
+    if (status === 'review') where.push(notFullyRefundedSql('o'));
     for (const term of terms) {
       where.push(`CONCAT_WS(' ',o.id,o.code,o.design_id,o.owner_id,u.email,u.name) LIKE ? ESCAPE '!'`);
       values.push('%' + term.replace(/[!%_]/g, '!$&') + '%');
     }
-    const scope = `FROM card_plan_orders o LEFT JOIN users u ON u.id=o.owner_id WHERE ${where.join(' AND ')}`;
-    const [[count]] = await this.client.execute(`SELECT COUNT(*) AS total ${scope}`, values);
-    const [rows] = await this.client.execute(`SELECT o.*,u.email AS owner_email,u.name AS owner_name ${scope}
-      ORDER BY o.created_at DESC,o.id DESC LIMIT ? OFFSET ?`, [...values, pageSize, (page - 1) * pageSize]);
-    return { total: Number(count.total), items: rows.map(row => ({ ...orderRow(row), ownerEmail: row.owner_email, ownerName: row.owner_name })) };
+    const scope = `FROM card_plan_orders o LEFT JOIN card_plan_refund_cases c ON c.order_id=o.id LEFT JOIN users u ON u.id=o.owner_id WHERE ${where.join(' AND ')}`;
+    const select = 'o.*,c.reason AS refund_reason,c.decision,c.refund_vnd,c.revoked_seats,c.refund_reference,c.decision_note,u.email AS owner_email,u.name AS owner_name';
+    const order = 'o.created_at DESC,o.id DESC';
+    const result = exportAll
+      ? { items: (await this.client.execute(`SELECT ${select} ${scope} ORDER BY ${order}`, values))[0] }
+      : await sqlStudioPage(this.client, { page, pageSize, select, scope, values, order });
+    return { pagination: result.pagination, items: result.items.map(row => ({ ...orderRow(row), ownerEmail: row.owner_email, ownerName: row.owner_name, refundCase: row.decision ? { reason: row.refund_reason, decision: row.decision, amountVnd: row.refund_vnd, seats: row.revoked_seats, reference: row.refund_reference, note: row.decision_note } : null })) };
   }
 }

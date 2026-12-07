@@ -12,14 +12,16 @@ import { hash } from '../designs/document-hash.mjs';
 import { createGiftAccess, giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
 import { issueGiftGrant, matchesGiftPassword, requireGiftGrant } from './password.mjs';
 import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
+import { applyContentEdit, contentEditUsage, contentRevision, setContentEditLimit, startContentEdit, supportsContentEdit } from './published-edits.mjs';
 import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyRecipient, replyView, scopedReplyId } from './replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './rsvp.mjs';
 import { setGiftArchive } from './lifecycle.mjs';
 import { renewalView, renewGift } from './renewal.mjs';
+import { defaultGiftEditSettings } from './edit-settings.mjs';
 
 export class GiftService {
-  constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas }) {
-    Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas });
+  constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas, editSettings }) {
+    Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas, editSettings });
   }
   async validateSlug(slug) {
     if (!/^[A-Za-z0-9_-]{18,48}$/.test(slug)) throw localizedError(404, 'errors.gift.notFound');
@@ -53,9 +55,11 @@ export class GiftService {
     }
     return gift;
   }
-  ownerView(gift) {
+  ownerView(gift, systemLimit) {
     const invitation = effectiveInvitation(gift);
     return { ...giftSummary(gift), unreadCount: gift.unreadCount ?? 0, canRegift: Boolean(this.canvas?.flags.edit && (gift.templateId || gift.documentSnapshot)),
+      ...(this.canvas?.flags.edit && this.canvas.flags.publish && this.canvas.profile.supported && supportsContentEdit(gift)
+        ? { contentEdit: contentEditUsage(gift, systemLimit) } : {}),
       ...(invitation ? { invitation, eventVersion: eventVersion(gift),
         canCorrectEvent: process.env.GIFT_EVENT_CORRECTIONS_WRITE_ENABLED !== 'false' } : {}),
       access: gift.access, inviteToken: gift.inviteToken,
@@ -72,10 +76,32 @@ export class GiftService {
     if (gift.userId !== user.sub) throw localizedError(404, 'errors.gift.notFound');
     return gift;
   }
+  async contentEditSettings(connection) {
+    return this.editSettings?.get(connection) ?? defaultGiftEditSettings();
+  }
+  async ownedGiftView(user, slug) {
+    const gift = await this.ownGift(user, slug);
+    return this.ownerView(gift, (await this.contentEditSettings()).available_edit);
+  }
   async regift(user, slug, input) {
     if (!this.canvas) throw localizedError(503, 'errors.gift.layoutDisabled');
     if (!this.canvas.writeLimit.consume(user.sub)) throw localizedError(429, 'errors.rateLimit');
     return this.canvas.service.regift(user, await this.ownGift(user, slug), input);
+  }
+  async editPublished(user, slug, input, apply = false) {
+    if (!this.canvas) throw localizedError(503, 'errors.unavailable');
+    if (!this.canvas.writeLimit.consume(user.sub)) throw localizedError(429, 'errors.rateLimit');
+    const gift = await this.ownGift(user, slug);
+    if (await this.moderationBlocked?.(gift.id)) throw localizedError(410, 'errors.gift.moderated');
+    if (apply) return applyContentEdit(this.canvas.service, user, gift, input, await this.recoveredClockIds(gift),
+      connection => this.contentEditSettings(connection));
+    return startContentEdit(this.canvas.service, user, gift, input, (await this.contentEditSettings()).available_edit);
+  }
+  async changeContentEditLimit(giftId, input) {
+    const repository = this.canvas?.profile.mode === 'json' ? this.canvas.repository : this.giftsRepo;
+    if (!repository.mutateGift) throw localizedError(503, 'errors.unavailable');
+    const { available_edit } = await this.contentEditSettings();
+    return repository.mutateGift(giftId, gift => setContentEditLimit(gift, input, available_edit));
   }
   async mutateGift(gift, update) {
     if (gift.documentSnapshot && this.canvas?.profile.mode === 'json') return this.canvas.repository.mutateGift(gift.id, update);
@@ -88,6 +114,15 @@ export class GiftService {
     const gift = await this.validatePublicSlug(slug, invite);
     requireGiftPermission(gift, invite);
     requireGiftGrant(gift, grant, this.config.jwtSecret);
+    if (gift.cardPlan && this.cardPlans?.store.mode === 'mysql' && this.giftsRepo.client) {
+      return this.giftsRepo.mutateGift(gift.id, async (current, tx) => {
+        requireGiftPermission(current, invite);
+        requireGiftGrant(current, grant, this.config.jwtSecret);
+        const reservation = await this.cardPlans.seatFor(current, body?.token, tx);
+        const receipt = confirmRecipient(current, body, reservation?.limit);
+        return { id: receipt.id, name: receipt.name };
+      });
+    }
     // Gói thiệp: giữ một lượt trước khi ghi; trả lại nếu ghi thất bại hoặc đây là lần gửi lại cùng mã.
     const seat = await this.cardPlans?.seatFor(gift, body?.token) ?? null;
     let fresh = false;
@@ -192,14 +227,16 @@ export class GiftService {
     const view = publicGiftView(await this.eventReader(gift));
     const multiple = ['list', 'self'].includes(gift.recipientMode);
     if (multiple && view.documentSnapshot) view.documentSnapshot.bindings.recipientName.value = '';
-    return { id: gift.id, eventVersion: eventVersion(gift), recipientMode: view.recipientMode,
+    const revision = contentRevision(gift);
+    return { id: gift.id, eventVersion: eventVersion(gift), ...(revision ? { contentRevision: revision } : {}), recipientMode: view.recipientMode,
       ...(view.documentSnapshot ? { document: view.documentSnapshot } :
         { legacy: { recipientName: multiple ? '' : view.recipientName, senderName: view.senderName,
           theme: gift.theme, hasPhoto: Boolean(gift.imageFile) } }) };
   }
   async coverStatus(user, slug) {
     const gift = await this.activeCoverGift(user, slug);
-    return { eventVersion: eventVersion(gift) };
+    const revision = contentRevision(gift);
+    return { eventVersion: eventVersion(gift), ...(revision ? { contentRevision: revision } : {}) };
   }
   async coverPhoto(user, slug) {
     const gift = await this.activeCoverGift(user, slug);
@@ -256,13 +293,14 @@ export class GiftService {
     return this.giftsRepo.allForUser ? items : items.filter(gift => gift.documentSnapshot?.cardStudio);
   }
   async mine(user) {
-    const items = await this.senderGifts(user);
-    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(gift => this.ownerView(gift));
+    const [items, settings] = await Promise.all([this.senderGifts(user), this.contentEditSettings()]);
+    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(gift => this.ownerView(gift, settings.available_edit));
   }
   async studioPage(user, query) {
+    const { available_edit } = await this.contentEditSettings();
     if (this.giftsRepo.studioPage && this.canvas?.profile.mode !== 'json') {
       const result = await this.giftsRepo.studioPage(user.sub, query);
-      return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift))) };
+      return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift, available_edit))) };
     }
     const gifts = await this.senderGifts(user);
     gifts.sort((a, b) => Number(Boolean(a.senderArchivedAt)) - Number(Boolean(b.senderArchivedAt)) ||
@@ -273,14 +311,15 @@ export class GiftService {
       replies: gifts.reduce((sum, gift) => sum + (Number(gift.replyCount) || 0), 0),
       templates: new Set(gifts.map(gift => gift.templateId).filter(Boolean)).size,
     };
-    return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift))), stats };
+    return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift, available_edit))), stats };
   }
   // Gói thiệp của từng bản thiết kế: số lượt đã dùng / sức chứa để Studio hiện và mời mua thêm.
   async withPlans(items) {
     const ids = [...new Set(items.map(item => item.cardPlan?.designId).filter(Boolean))];
     if (!ids.length || !this.cardPlans) return items;
     const plans = new Map((await this.cardPlans.store.plansForDesigns(ids).catch(() => [])).map(plan => [plan.designId, plan]));
-    const active = (await this.cardPlans.state().catch(() => null))?.active ?? false;
+    const state = await this.cardPlans.state().catch(() => null);
+    const active = Boolean(state?.active && !state.purchasePaused);
     return items.map(item => {
       if (!item.cardPlan) return item;
       const plan = plans.get(item.cardPlan.designId);

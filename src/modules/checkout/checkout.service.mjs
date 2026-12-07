@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
-import { isPaidTemplatePrice } from '../../../web/js/shared/template-price.js';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { demoPurchaseAllowed } from './demo-policy.mjs';
 import { summarizePublications } from './publication-usage.mjs';
 import { legacyOrderActive, legacyOrderGroup, summarizeEntitlements } from './entitlement-policy.mjs';
 import { adminJsonOrders, adminOrderQuery } from './admin-orders.mjs';
@@ -20,28 +17,6 @@ export class CheckoutService {
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id.localeCompare(a.id));
     const result = pageStudioItems(paid, query, order => order.templateTitle);
     return { ...result, items: result.items.map(({ id, templateTitle, grossAmount }) => ({ id, templateTitle, grossAmount })) };
-  }
-  async purchase(user, templateId) {
-    if (!demoPurchaseAllowed(this.config, this.env))
-      throw localizedError(503, 'errors.payment.method');
-    const template = await this.catalog.getTemplate(templateId);
-    if (template.price === 0) return { free: true, templateId, status: 'free' };
-    if (!isPaidTemplatePrice(template.price)) throw localizedError(400, 'errors.payment.priceRange');
-    // Only local-demo purchases. Never accept a client-supplied paid status or grant real revenue.
-    if (this.repository.purchaseDemo) return this.repository.purchaseDemo({
-      userId: user.sub, templateId, templateTitle: template.title, grossAmount: template.price,
-    });
-    const previous = this.repository.all().find(order =>
-      order.userId === user.sub && order.templateId === templateId && legacyOrderActive(order));
-    if (previous) return previous;
-    const order = {
-      id: randomUUID(), userId: user.sub, templateId, templateTitle: template.title,
-      grossAmount: template.price, platformFee: Math.round(template.price * 0.2),
-      creatorAmount: template.price - Math.round(template.price * 0.2),
-      currency: 'VND', status: 'demo_paid', paymentProvider: 'local_demo_only',
-      createdAt: new Date().toISOString(),
-    };
-    return this.repository.insert(order);
   }
   // API chỉ trả quyền của người dùng hiện tại; không dùng lịch sử đơn hàng làm quyền trên MySQL.
   async accessFor(user, templateId) {

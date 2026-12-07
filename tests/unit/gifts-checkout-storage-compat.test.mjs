@@ -3,18 +3,14 @@ import assert from 'node:assert/strict';
 import { CheckoutService } from '../../src/modules/checkout/checkout.service.mjs';
 
 const user={sub:'user-test-1'};
-const template={id:'free', title:'Free card', theme:'rose', price:0};
-const paid={id:'paid',title:'Paid demo',theme:'sky',price:59000};
-const catalog={async getTemplate(id){ return id==='paid' ? paid : template; }};
 
-test('JSON Checkout preserves free templates and duplicate demo purchase idempotency', async () => {
-  const orders=[];
-  const repo={all:()=>orders,insert(item){orders.push(item);return item;}};
-  const service=new CheckoutService({repository:repo,config:{demoEnabled:true,demoTemplateCheckout:true},env:{NODE_ENV:"test"},catalog});
-  assert.equal((await service.purchase(user,'free')).status,'free');
-  const first=await service.purchase(user,'paid');
-  const second=await service.purchase(user,'paid');
-  assert.equal(first.id,second.id);
-  assert.equal((await service.orders(user)).length,1);
+// Mua mẫu đã gỡ: dịch vụ chỉ còn đọc lịch sử đơn cũ và quyền mẫu đã cấp.
+test('JSON Checkout vẫn đọc đơn mẫu cũ và quyền đã cấp, không còn hàm mua mẫu', async () => {
+  const orders=[{id:'o-1',userId:user.sub,templateId:'paid',status:'demo_paid',paymentProvider:'local_demo_only'},
+    {id:'o-2',userId:'other',templateId:'paid',status:'demo_paid',paymentProvider:'local_demo_only'}];
+  const service=new CheckoutService({repository:{all:()=>orders},config:{},env:{NODE_ENV:'test'},catalog:{}});
+  assert.equal(service.purchase,undefined);
+  assert.deepEqual((await service.orders(user)).map(order=>order.id),['o-1']);
   assert.equal(await service.hasLicense(user.sub,'paid'),true);
+  assert.equal(await service.hasLicense(user.sub,'free'),false);
 });

@@ -115,7 +115,7 @@ const OBJECT_KEYS = Object.freeze({
   decor: ['id', 'stickerId', 'assetId', 'effect', 'x', 'y', 'layer'],
   utility: ['kind', 'style', 'font', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
-  element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'props'],
+  element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
   sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount'],
@@ -278,6 +278,8 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
   number(element.rotation, `${path}.rotation`, -180, 180);
   optional(element, 'hidden', value => boolean(value, `${path}.hidden`));
   optional(element, 'locked', value => boolean(value, `${path}.locked`));
+  // Nhóm: các phần tử cùng mã nhóm được chọn và di chuyển cùng nhau trong Studio.
+  optional(element, 'group', value => identifier(value, `${path}.group`));
   const props = element.props;
   const at = `${path}.props`;
   if (element.type === 'text') {

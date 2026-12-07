@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import { catalogPricingVisible } from '../../../web/js/pages/admin-pricing.js';
 
 async function checkCatalogUploads(page, base) {
   await page.goto(base + '/admin/studio-catalog?kind=resource');
@@ -59,6 +60,16 @@ async function checkCatalogUploads(page, base) {
 
 export async function checkResourceRowPricing({ browser, base, admin }) {
   const page = await browser.newPage({ storageState: await admin.storageState(), viewport: { width: 1440, height: 900 } });
+  // Chưa bán lẻ: bảng tài nguyên không có cột Giá; chỉ kiểm tra tải tệp.
+  if (!catalogPricingVisible) {
+    try {
+      await page.goto(base + '/admin/studio-resources');
+      await page.locator('.admin-resource-compare__row').first().waitFor();
+      assert.equal(await page.locator('form[data-row-price], [name=priceVnd], [name=pricing]').count(), 0);
+      await checkCatalogUploads(page, base);
+    } finally { await page.close(); }
+    return;
+  }
   try {
     await page.goto(base + '/admin/studio-resources');
     const id = 'effect-none';

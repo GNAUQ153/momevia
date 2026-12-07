@@ -1,6 +1,7 @@
 import { attr, t, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
 import { icon } from '../ui/icons.js';
+import { catalogPricingVisible } from './admin-pricing.js';
 
 const primaryRoutes = [
   { href: '/admin', labelKey: 'admin.workspace.overview', iconName: 'bar-chart' },
@@ -184,7 +185,7 @@ export function catalogSummary(catalog) {
   const columns = [
     ['total', 'admin.workspace.totalItems', ''], ['draft', 'admin.studioCatalog.status.draft', '&amp;status=draft'],
     ['published', 'admin.studioCatalog.status.published', '&amp;status=published'], ['hidden', 'admin.studioCatalog.status.hidden', '&amp;status=hidden'],
-    ['unset', 'admin.studioCatalog.priceUnset', '&amp;pricing=unset'],
+    ...(catalogPricingVisible ? [['unset', 'admin.studioCatalog.priceUnset', '&amp;pricing=unset']] : []),
   ];
   return `<div class="admin-overview-catalog"><table><thead><tr><th scope="col">${text('admin.studioCatalog.kind')}</th>
     ${columns.map(([, key]) => `<th scope="col">${text(key)}</th>`).join('')}</tr></thead>

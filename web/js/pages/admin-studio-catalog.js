@@ -8,6 +8,7 @@ import { renderSticker } from '../features/card-studio/render/sticker.js';
 import { createCatalogCard } from '../shared/card-studio/index.js';
 import { openCatalogUpload } from './admin-resource-upload.js';
 import { openCreateDialog } from '../ui/create-dialog.js';
+import { catalogPricingVisible } from './admin-pricing.js';
 
 const route = '/designs/admin/studio-catalog';
 const kinds = ['set', 'sticker', 'topic', 'resource'];
@@ -35,7 +36,8 @@ const imageField = () => field(label('file'), '<input type="file" name="file" ac
 const input = (name, value = '', properties) => inputMarkup({ name, value, ...properties });
 const textarea = (name, value) => textareaMarkup({ name, rows: 2, maxlength: 1000 }, value);
 const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
-const canPrice = kind => kinds.includes(kind);
+// Ẩn mọi chỗ nhập/hiện giá khi chưa bán lẻ; không gửi trường giá nên giá đã lưu được giữ nguyên.
+const canPrice = kind => catalogPricingVisible && kinds.includes(kind);
 const catalogPrice = value => value == null ? label('priceUnset') : priceText(value);
 const hasThumbnail = item => (item.kind === 'set' || item.kind === 'sticker') && (item.draft.definition || item.draft.cover);
 
@@ -345,6 +347,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const detail = main.querySelector('[data-catalog-detail]');
   const creation = main.querySelector('[data-catalog-new]');
   const pricingFilter = main.querySelector('.catalog-pricing-filter');
+  pricingFilter.hidden = !catalogPricingVisible;
   const notice = main.querySelector('[data-catalog-notice]');
   const panel = main.querySelector('[role=tabpanel]');
   const tabs = [...main.querySelectorAll('[data-catalog-kind]')];

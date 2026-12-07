@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
+import { catalogPricingVisible } from '../../../web/js/pages/admin-pricing.js';
 
 export async function runStudioStickerBrowserQa({ browser, base, admin, sender, guest, apiJson }) {
   const id = 'qa-managed-moving-sticker';
@@ -26,7 +27,8 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     await upload.locator('[name=nameEn]').fill('QA Motion Sticker');
     await upload.locator('summary').filter({ hasText: 'Thông tin bổ sung' }).click();
     await upload.locator('[name=order]').fill('3');
-    await upload.locator('[name=priceVnd]').fill('20000');
+    // Ô Giá chỉ hiện khi mở bán lẻ (admin-pricing.js).
+    if (catalogPricingVisible) await upload.locator('[name=priceVnd]').fill('20000');
     const buffer = await sharp({ create: { width: 48, height: 48, channels: 4, background: '#ae372a' } }).png().toBuffer();
     await upload.locator('[name=file]').setInputFiles({ name: 'qa-sticker.png', mimeType: 'image/png', buffer });
     await upload.locator('[name=author]').fill('QA');
@@ -38,7 +40,7 @@ export async function runStudioStickerBrowserQa({ browser, base, admin, sender, 
     const { item: live } = await post('/publish', publish.locator('[type=submit]'));
     assert.equal(live.status, 'published');
     assert.equal(live.published.order, 3);
-    assert.equal(live.published.priceVnd, 20000);
+    assert.equal(live.published.priceVnd, catalogPricingVisible ? 20000 : null);
     await dialog.locator('[data-upload-result] a[target=_blank]').waitFor();
     await dialog.locator('[data-upload-dismiss]').click();
     await filter.locator('[name=q]').fill(id);

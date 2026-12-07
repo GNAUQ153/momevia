@@ -212,10 +212,25 @@ test('Admin report renders configured, stopped, empty, and filtered UTC periods'
   const html=journeySummary(report,'invitation');
   assert.match(html,/Chưa có mẫu số/);
   assert.match(html,/Đã dừng thu/);
-  assert.match(html,/UTC/);
+  assert.match(html,/giờ Việt Nam/);
   assert.match(html,/Giao dịch thử nghiệm/);
   await assert.rejects(analytics.report(null,null,'31'),RangeError);
   await assert.rejects(analytics.report(at(-5000),null,'1'),RangeError);
+});
+
+test('Xem một ngày: trọn ngày theo giờ Việt Nam, hôm nay tính đến lúc xem, ngày cũ nhất cắt ở mốc 30 ngày', async () => {
+  const {analytics} = fixture(false);
+  // now = 29/11/2026 15:00 giờ Việt Nam.
+  const yesterday = await analytics.report(null,null,null,'2026-11-28');
+  assert.deepEqual([yesterday.from,yesterday.to],['2026-11-27T17:00:00.000Z','2026-11-28T17:00:00.000Z']);
+  const today = await analytics.report(null,null,null,'2026-11-29');
+  assert.deepEqual([today.from,today.to],['2026-11-28T17:00:00.000Z',at(0)]);
+  // 30/10 giờ Việt Nam chỉ còn phần sau mốc giữ dữ liệu 30 ngày.
+  const oldest = await analytics.report(null,null,null,'2026-10-30');
+  assert.equal(oldest.from,at(-30*86400000+1000));
+  for (const bad of ['2026-10-29','2026-11-30','2026-02-30','29/11/2026','']) await assert.rejects(analytics.report(null,null,null,bad),RangeError,bad);
+  await assert.rejects(analytics.report(null,null,'7','2026-11-28'),RangeError);
+  await assert.rejects(analytics.report(at(-5000),null,null,'2026-11-28'),RangeError);
 });
 
 async function dispatch(router, method, path, body, reqHeaders) {

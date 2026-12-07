@@ -7,9 +7,14 @@ const recipientStages = ['publishedToInteractiveOpen', 'interactiveSessionToResp
 const actions = ['link_copied', 'share_opened', 'share_completed', 'image_downloaded'];
 const kinds = ['all', 'invitation', 'greeting', 'unspecified'];
 const metric = (label, value) => `<div class="finance-metric"><span>${label}</span><strong>${value}</strong></div>`;
-const utc = (value, locale) => new Intl.DateTimeFormat(locale, {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
+// Mốc báo cáo hiện theo giờ Việt Nam, cùng múi giờ với bảng theo ngày và ô Xem một ngày.
+const vnTime = (value, locale) => new Intl.DateTimeFormat(locale, {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
 }).format(new Date(value));
+const VN_OFFSET_MS = 7 * 3600000;
+const RETENTION_MS = 30 * 86400000;
+/** Ngày YYYY-MM-DD theo giờ Việt Nam. */
+export const vnDate = ms => new Date(ms + VN_OFFSET_MS).toISOString().slice(0, 10);
 
 const dayLabel = (date, locale) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
   .format(new Date(date + 'T00:00:00Z'));
@@ -64,7 +69,7 @@ export function journeySummary(report, kind = 'all') {
   const elapsed = data.draftToLinkTime;
   // Visit events are recorded before a card type is known.
   const activity = kind === 'all' ? ['visits', 'drafts', 'gifts', 'interactiveSessions'] : ['drafts', 'gifts', 'interactiveSessions'];
-  return `<p>${text('journey.window',{from:utc(report.from,locale),to:utc(report.to,locale)})}</p>
+  return `<p>${text('journey.window',{from:vnTime(report.from,locale),to:vnTime(report.to,locale)})}</p>
     ${!report.collectionEnabled ? `<p role="status">${text('journey.stopped')}</p>` : ''}
     ${report.droppedSinceStart ? `<p role="status">${text('journey.incomplete',{count:report.droppedSinceStart})}</p>` : ''}
     ${report.purgeFailedSinceStart ? `<p role="status">${text('journey.purge')}</p>` : ''}
@@ -94,7 +99,10 @@ export function mountAdminJourney(main, {api}) {
     <p>${text('journey.source')}</p><div class="admin-filter-bar">
       <label class="field"><span>${text('journey.period')}</span>${selectMarkup({ 'data-journey-days': true }, `
         ${[1,7,30].map(days=>`<option value="${days}"${days===30?' selected':''}>${text(days === 1 ? 'journey.lastDay' : 'journey.days',{count:days})}</option>`).join('')}
+        <option value="day">${text('journey.oneDay')}</option>
       `)}</label>
+      <label class="field" data-journey-day-field hidden><span>${text('journey.dayLabel')}</span>
+        <input type="date" data-journey-day required></label>
       <label class="field"><span>${text('catalog.cardType.label')}</span>${selectMarkup({ 'data-journey-kind': true }, `
         ${kinds.map(kind=>`<option value="${kind}">${text('catalog.cardType.'+kind)}</option>`).join('')}
       `)}</label>
@@ -102,6 +110,13 @@ export function mountAdminJourney(main, {api}) {
     <div class="admin-module__toolbar"><a href="/admin" data-link>${text('shell.pages.admin')}</a></div>
   </div></section>`;
   const days = main.querySelector('[data-journey-days]'), kind = main.querySelector('[data-journey-kind]');
+  const day = main.querySelector('[data-journey-day]'), dayField = main.querySelector('[data-journey-day-field]');
+  // Xem một ngày: chọn được hôm nay và các ngày còn dữ liệu (30 ngày, giờ Việt Nam).
+  const dayBounds = () => {
+    day.min = vnDate(Date.now() - RETENTION_MS + 60_000);
+    day.max = vnDate(Date.now());
+    if (!day.value || day.value < day.min || day.value > day.max) day.value = day.max;
+  };
   const result = main.querySelector('[data-journey-result]');
   const render = () => { if (report) result.innerHTML = journeySummary(report,kind.value); };
   async function load() {
@@ -111,7 +126,11 @@ export function mountAdminJourney(main, {api}) {
     result.innerHTML = `<p role="status">${text('system.loading')}</p>`;
     result.setAttribute('aria-busy','true');
     try {
-      const value = await api.get('/designs/admin/journey?days='+days.value,{signal:active.signal});
+      const single = days.value === 'day';
+      dayField.hidden = !single;
+      if (single) dayBounds();
+      const query = single ? 'day=' + encodeURIComponent(day.value) : 'days=' + days.value;
+      const value = await api.get('/designs/admin/journey?' + query, { signal: active.signal });
       if (active.signal.aborted) return;
       report = value;
       render();
@@ -124,6 +143,8 @@ export function mountAdminJourney(main, {api}) {
     }
   }
   days.addEventListener('change',load,{signal:life.signal});
+  // Ô ngày trống hoặc ngoài khoảng (gõ tay) thì chờ người xem sửa, không gửi yêu cầu sai.
+  day.addEventListener('change', () => { if (day.value && day.checkValidity()) load(); }, { signal: life.signal });
   kind.addEventListener('change',render,{signal:life.signal});
   const removeLocaleListener = onLocaleChange(render);
   return { ready: load(), dispose() { life.abort(); request?.abort(); removeLocaleListener(); } };

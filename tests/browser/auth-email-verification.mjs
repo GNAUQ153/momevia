@@ -86,7 +86,7 @@ export async function runAuthEmailBrowser({ base, mailCode, emailOf, oldPassword
       await loginEmail.waitFor();
       assert.equal(await loginEmail.getAttribute('autocomplete'), 'username');
       await assertReflow(page, '#email-login-form');
-      await page.locator('a[href="/register"]').click();
+      await page.locator('.auth-switch--signup').getByRole('link').click();
       const register = page.locator('#register-form');
       const signupPassword = register.locator('[name="password"]');
       await register.locator('[name="name"]').fill('Browser Auth QA');

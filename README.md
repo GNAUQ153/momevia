@@ -96,12 +96,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `d09c460` - Merge pull request #71 from GNAUQ153/redesign-ui (2026-12-07)
 - `af53973` - feat(studio): chọn nhiều phần tử và gom nhóm, thu phóng khung thiết kế, mâm đĩa than mới, thông báo Gói thiệp; dọn phần Creator còn sót ở trang Admin và luồng mua mẫu đã gỡ (2026-12-07)
 - `c09eb8b` - Merge pull request #70 from GNAUQ153/feat/home-occasion-showcase (2026-12-07)
 - `dec74ff` - Merge pull request #69 from GNAUQ153:fix/ui-mobile-occasion-selector (2026-12-07)
 - `3d037d6` - feat(admin): tạo mẫu hỏi thiệp chúc hay thiệp mời trước (popup dùng chung với người dùng, bản Studio mẫu), mở Studio mẫu đúng loại với nút Xuất bản mẫu; server dựng mẫu mới theo loại đã chọn (2026-12-06)
 - `52d4b20` - feat(ui): thanh định dạng chữ gọn + chọn font dạng menu thả xuống (Card Studio); dòng bản nháp hiện ảnh thu nhỏ thiệp đang thiết kế; menu Thiệp mời/Thiệp chúc mở khi rê chuột, bỏ mũi tên; nút ngôn ngữ dùng biểu tượng quả địa cầu; bỏ dòng mô tả ở thanh Mục của bạn; popup chọn loại thiệp tông tím thương hiệu có minh họa phong thư, bỏ tem; fix(admin): mục đang chọn trên thanh điều hướng quản trị không còn rớt chữ, giữ vị trí cuộn (2026-12-06)
-- `3bc0547` - Merge branch 'fix/ui-mobile-occasion-selector' into main (2026-12-06)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

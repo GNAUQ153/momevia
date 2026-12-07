@@ -43,6 +43,8 @@ export function trafficSummary(traffic) {
       ${traffic.otherSources.length ? trafficTable(text('journey.traffic.otherSources'), traffic.otherSources, traffic.visitors, escapeHtml, count, percent) : ''}
       ${trafficTable(text('journey.traffic.devices'), traffic.devices, traffic.visitors, label('device'), count, percent)}
       ${trafficTable(text('journey.traffic.landings'), traffic.landings, traffic.visitors, label('landing'), count, percent)}
+      ${traffic.giftSources?.length ? trafficTable(text('journey.traffic.giftSources'), traffic.giftSources,
+        traffic.giftVisitors, label('source'), count, percent) : ''}
     </div>
     <div class="admin-traffic__group admin-traffic__daily"><h3>${text('journey.traffic.daily')}</h3><div class="admin-table-scroll"><table class="admin-table admin-traffic__table">
       <thead><tr><th scope="col">${text('journey.traffic.column.date')}</th><th scope="col" class="is-number">${text('journey.traffic.column.visitors')}</th>

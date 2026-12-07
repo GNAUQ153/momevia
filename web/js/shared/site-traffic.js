@@ -30,10 +30,11 @@ const UTM_ALIASES = Object.freeze({
   ig: 'instagram', instagram: 'instagram', youtube: 'youtube', yt: 'youtube', threads: 'threads', x: 'x', twitter: 'x',
   google: 'google', bing: 'bing', coccoc: 'coccoc', email: 'email', mail: 'email', newsletter: 'email',
 });
-// Trình duyệt nhúng trong app thường không gửi trang giới thiệu: nhận ra qua chuỗi trình duyệt.
+// Mở link ngay trong app (Zalo, Messenger, Facebook…): nhận ra qua chuỗi trình duyệt nhúng của app.
+// Messenger cũng mang FBAV và đi qua trang chuyển hướng l.facebook.com, nên phải xét trước Facebook.
 const IN_APP = [
-  [/FB_IAB\/MESSENGER|\bMessenger/i, 'messenger'],
-  [/FBAN|FBAV|FB_IAB/i, 'facebook'],
+  [/FB_IAB\/MESSENGER|\bMessenger|Orca-Android/i, 'messenger'],
+  [/FBAN|FBAV|FB_IAB|FB4A/i, 'facebook'],
   [/Instagram/i, 'instagram'],
   [/Zalo/i, 'zalo'],
   [/musical_ly|BytedanceWebview|TikTok/i, 'tiktok'],
@@ -44,7 +45,10 @@ function hostOf(url) {
   try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; }
 }
 
-/** Nguồn của lượt vào: utm_source → trang giới thiệu → app nhúng → vào thẳng. */
+// Tham số app tự gắn vào link khi người dùng bấm: Zalo thêm zarsrc, Facebook/Messenger thêm fbclid.
+const CLICK_PARAMS = [['zarsrc', 'zalo'], ['fbclid', 'facebook']];
+
+/** Nguồn của lượt vào: utm_source → app đang mở link → tham số app gắn vào link → trang giới thiệu → vào thẳng. */
 export function trafficSource({ referrer = '', href = '', userAgent = '', ownHost = '' } = {}) {
   let utm = '';
   try { utm = new URL(href).searchParams.get('utm_source')?.trim().toLowerCase() ?? ''; } catch { /* Bỏ qua URL lỗi. */ }
@@ -56,6 +60,12 @@ export function trafficSource({ referrer = '', href = '', userAgent = '', ownHos
       .replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 100);
     return { source: 'other', detail: validTrafficDetail(detail) ? detail : null };
   }
+  const app = IN_APP.find(([pattern]) => pattern.test(userAgent));
+  if (app) return { source: app[1], detail: null };
+  let params = null;
+  try { params = new URL(href).searchParams; } catch { /* Bỏ qua URL lỗi. */ }
+  const clicked = CLICK_PARAMS.find(([name]) => params?.has(name));
+  if (clicked) return { source: clicked[1], detail: null };
   const host = hostOf(referrer);
   const own = ownHost.toLowerCase().replace(/^www\./, '');
   if (host && host !== own) {
@@ -65,8 +75,7 @@ export function trafficSource({ referrer = '', href = '', userAgent = '', ownHos
     if (match) return { source: match[1], detail: null };
     return { source: 'other', detail: validTrafficDetail(host) ? host : null };
   }
-  const app = IN_APP.find(([pattern]) => pattern.test(userAgent));
-  return { source: app ? app[1] : 'direct', detail: null };
+  return { source: 'direct', detail: null };
 }
 
 /** Điện thoại, máy tính bảng hay máy tính (iPad đời mới tự nhận là Mac, nhận ra qua màn cảm ứng). */

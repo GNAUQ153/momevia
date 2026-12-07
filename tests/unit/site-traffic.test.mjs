@@ -49,8 +49,20 @@ test('traffic source: utm, referring site, in-app browser, own site and direct',
   assert.deepEqual(source('', { userAgent: iphone + ' Zalo iOS' }), { source: 'zalo', detail: null });
   assert.deepEqual(source('', { userAgent: iphone + ' [FBAN/FBIOS;FBAV/450.0]' }), { source: 'facebook', detail: null });
   assert.deepEqual(source('', { userAgent: iphone + ' [FB_IAB/MESSENGER;FBAV/450.0]' }), { source: 'messenger', detail: null });
-  // utm_source người gửi tự gắn được ưu tiên hơn trang giới thiệu.
+  // Mở link trong app: nhận ra app dù trang giới thiệu là trang chuyển hướng của Facebook.
+  const android = 'Mozilla/5.0 (Linux; Android 14; SM-A556E) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36';
+  assert.deepEqual(source('https://l.facebook.com/', { userAgent: android + ' [FB_IAB/Orca-Android;FBAV/480.0]' }), { source: 'messenger', detail: null });
+  assert.deepEqual(source('https://l.facebook.com/', { userAgent: iphone + ' [FBAN/MessengerForiOS;FBAV/480.0]' }), { source: 'messenger', detail: null });
+  assert.deepEqual(source('https://l.facebook.com/', { userAgent: android + ' [FB_IAB/FB4A;FBAV/480.0]' }), { source: 'facebook', detail: null });
+  assert.deepEqual(source('', { userAgent: android + ' ZaloTheme/light ZaloLanguage/vn' }), { source: 'zalo', detail: null });
+  assert.deepEqual(source('https://l.messenger.com/'), { source: 'messenger', detail: null });
+  assert.deepEqual(source('https://chat.zalo.me/'), { source: 'zalo', detail: null });
+  // Tham số app tự gắn vào link (Zalo trên máy tính mở bằng trình duyệt thường, không có dấu hiệu khác).
+  assert.deepEqual(source('', { href: 'https://momevia.io.vn/g/abc?zarsrc=30' }), { source: 'zalo', detail: null });
+  assert.deepEqual(source('', { href: 'https://momevia.io.vn/g/abc?fbclid=IwAR0abc' }), { source: 'facebook', detail: null });
+  // utm_source người gửi tự gắn được ưu tiên hơn mọi dấu hiệu khác.
   assert.deepEqual(source('https://l.facebook.com/', { href: 'https://momevia.io.vn/?utm_source=Zalo' }), { source: 'zalo', detail: null });
+  assert.deepEqual(source('', { href: 'https://momevia.io.vn/?utm_source=zalo', userAgent: android + ' [FB_IAB/Orca-Android;FBAV/480.0]' }), { source: 'zalo', detail: null });
   assert.deepEqual(source('', { href: 'https://momevia.io.vn/?utm_source=Hội chợ 2026' }), { source: 'other', detail: 'hoi-cho-2026' });
 });
 
@@ -127,6 +139,11 @@ test('traffic report counts people, visits, new and returning visitors, groups a
   assert.ok(page.textContent.includes('Facebook'));
   assert.ok(page.textContent.includes('example.com'));
   assert.ok(page.textContent.includes('Mở thiệp được gửi'));
+  // Chỉ người A mở thiệp (từ Facebook): bảng riêng cho người nhận.
+  assert.deepEqual(traffic.giftSources, [{ key: 'facebook', visitors: 1, visits: 1 }]);
+  assert.equal(traffic.giftVisitors, 1);
+  const giftTable = [...page.querySelectorAll('.admin-traffic__group')].find(node => node.querySelector('h3').textContent === 'Người nhận mở thiệp đến từ đâu');
+  assert.match(giftTable.textContent, /Facebook\s*1\s*1\s*100%/);
 });
 
 test('missing visits table keeps the journey report and shows a migration hint', async () => {

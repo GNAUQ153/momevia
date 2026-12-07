@@ -100,7 +100,16 @@ export function createPayOsProvider(env = process.env, { fetch: request } = {}) 
       return parsePayOsInquiry(result, { code, amount, providerPaymentId, reviewUncertain });
     },
     async verifyWebhook(body) {
-      const data = await (await instance()).webhooks.verify(body);
+      const client = await instance();
+      let data;
+      try { data = await client.webhooks.verify(body); }
+      catch (error) {
+        // Sai chữ ký hoặc thiếu dữ liệu là yêu cầu không hợp lệ (400), không phải lỗi máy chủ.
+        const { WebhookError, InvalidSignatureError } = await import('@payos/node');
+        if (error instanceof WebhookError || error instanceof InvalidSignatureError)
+          throw localizedError(400, 'errors.payment.payOsWebhookSignature');
+        throw error;
+      }
       return parsePayOsWebhook(data, body);
     },
   };

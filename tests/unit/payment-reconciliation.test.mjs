@@ -35,6 +35,26 @@ test('payOS 429 honors seconds and HTTP dates, falls back on missing headers and
   assert.equal(calls, 2);
 });
 
+test('Webhook payOS sai chữ ký hoặc thiếu dữ liệu trả 400; webhook ký đúng vẫn được xác minh', async () => {
+  const keys = { PAYOS_CLIENT_ID: 'qa-client', PAYOS_API_KEY: 'qa-api-key', PAYOS_CHECKSUM_KEY: 'qa-checksum' };
+  const provider = createPayOsProvider(keys, { fetch: async () => { throw new Error('Không được gọi mạng'); } });
+  const data = { orderCode: 1001234567, amount: 19000, description: 'MOMEVIA 1001234567', accountNumber: '12345678',
+    reference: 'FT2612070001', transactionDateTime: '2026-12-07 15:30:00', currency: 'VND', paymentLinkId: 'link-qa-1',
+    code: '00', desc: 'success', counterAccountBankId: '', counterAccountBankName: '', counterAccountName: '',
+    counterAccountNumber: '', virtualAccountName: '', virtualAccountNumber: '' };
+  const { PayOS } = await import('@payos/node');
+  const sdk = new PayOS({ clientId: keys.PAYOS_CLIENT_ID, apiKey: keys.PAYOS_API_KEY, checksumKey: keys.PAYOS_CHECKSUM_KEY });
+  const signature = await sdk.crypto.createSignatureFromObj(data, keys.PAYOS_CHECKSUM_KEY);
+  const body = { code: '00', desc: 'success', success: true, data, signature };
+  const invalid = { status: 400, messageKey: 'errors.payment.payOsWebhookSignature' };
+  await assert.rejects(provider.verifyWebhook({ ...body, signature: 'invalid' }), invalid);
+  await assert.rejects(provider.verifyWebhook({ ...body, data: { ...data, amount: 1 } }), invalid);
+  await assert.rejects(provider.verifyWebhook({ ...body, signature: '' }), invalid);
+  await assert.rejects(provider.verifyWebhook({ code: '00', success: true, signature }), invalid);
+  const event = await provider.verifyWebhook(body);
+  assert.deepEqual([event.code, event.amount, event.success, event.reference], ['1001234567', 19000, true, 'FT2612070001']);
+});
+
 const env = { PAYMENT_ENV: 'sandbox', NODE_ENV: 'development' };
 const owner = { sub: 'buyer-1' };
 const sample = { id: 'intent-1', orderId: 'order-1', code: '1001234567', amount: 25000,

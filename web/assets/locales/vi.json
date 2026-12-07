@@ -2098,6 +2098,7 @@
   "errors.payment.payOsMismatch": "Thông tin đối soát payOS không khớp đơn hàng.",
   "errors.payment.payOsPackage": "Cần cài npm package @payos/node cho thanh toán payOS.",
   "errors.payment.payOsWebhook": "payOS webhook thiếu thông tin.",
+  "errors.payment.payOsWebhookSignature": "Thông báo payOS sai chữ ký hoặc thiếu dữ liệu.",
   "errors.payment.previousClosed": "Giao dịch trước đã kết thúc. Liên hệ hỗ trợ để đối soát trước khi thanh toán lại.",
   "errors.payment.priceRange": "Giá mẫu phải trong khoảng 1.000–500.000 VND cho thanh toán trực tuyến.",
   "errors.catalog.templatePrice": "Chọn 0 VND cho mẫu miễn phí, hoặc nhập số nguyên từ 1.000 đến 500.000 VND.",

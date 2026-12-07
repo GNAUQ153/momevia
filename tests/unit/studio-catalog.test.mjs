@@ -134,10 +134,14 @@ test('Only renderer-backed drafts can be published, references require selectabl
   await assert.rejects(catalog.save(admin, 'sticker', 'cutout-15-sky-blue-blossom', draft(0)),
     { status: 409, code: 'STUDIO_CATALOG_ID_RETIRED' });
   const updated = await catalog.save(admin, 'sticker', 'new-draft', {
-    ...draft(1), topics: ['new-topic'], rights: { author: 'QA', license: 'CC0', sourceUrl: 'https://example.test/license' },
+    ...draft(1), topics: ['new-topic', 'birthday', 'other-topic'], rights: { author: 'QA', license: 'CC0', sourceUrl: 'https://example.test/license' },
   }, { definition: { type: 'builtin', stickerId: 'daisy', animated: false, thumbnail: null } });
+  // Báo rõ đủ các chủ đề thiếu (bỏ qua chủ đề có sẵn) để Admin sửa một lần.
   await assert.rejects(catalog.command(admin, 'sticker', 'new-draft', 'publish', change(updated.revision)),
-    { status: 422, code: 'STUDIO_CATALOG_TOPIC_UNAVAILABLE' });
+    { status: 422, code: 'STUDIO_CATALOG_TOPIC_UNAVAILABLE', messageKey: 'errors.catalog.topicUnavailable',
+      messageParams: { items: 'new-topic, other-topic' } });
+  const other = await catalog.save(admin, 'topic', 'other-topic', draft(0));
+  await catalog.command(admin, 'topic', 'other-topic', 'publish', change(other.revision));
   const topic = await catalog.save(admin, 'topic', 'new-topic', draft(0));
   await catalog.command(admin, 'topic', 'new-topic', 'publish', change(topic.revision));
   const ready = await catalog.command(admin, 'sticker', 'new-draft', 'publish', change(updated.revision));

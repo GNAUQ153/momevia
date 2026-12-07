@@ -396,11 +396,12 @@ export class CardExperience {
     const copy = letter ? { kicker: letter.kicker, title: letter.title, date: letter.note } : coverCopy(design);
     this.element.toggleAttribute('data-cover', Boolean(copy));
     this.element.style.setProperty('--cover-accent', this.#design.seal.color);
+    // Bỏ phần trống: replaceChildren(null) sẽ in ra chữ "null" khi thiệp mời chưa có tên hoặc ngày sự kiện.
     this.cover.replaceChildren(...(copy ? [
       html('p', 'cs-cover__kicker', copy.kicker),
       copy.title ? html('h1', 'cs-cover__title', copy.title) : null,
       copy.date ? html('p', 'cs-cover__date', copy.date) : null,
-    ] : []));
+    ].filter(Boolean) : []));
     const closed = !this.opened && !this.#opening;
     this.cover.hidden = !copy || !closed;
     this.coverOpen.hidden = !copy || !closed;

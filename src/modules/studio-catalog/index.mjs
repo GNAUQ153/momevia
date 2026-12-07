@@ -6,6 +6,7 @@ import { requestLocale } from '../../shared/locale.mjs';
 import { imageBody } from '../designs/assets.service.mjs';
 import { audioBody } from '../designs/audio.service.mjs';
 import { musicBody } from '../designs/music.service.mjs';
+import { packageLimit } from './set-package.mjs';
 import { catalogError } from './validation.mjs';
 
 export { createStudioCatalog } from './service.mjs';
@@ -30,6 +31,16 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     const input = await parseJson(req, 4_000);
     const source = await designs.get(actor, input.draftId);
     sendJson(res, 200, { item: await catalog.importSet(actor, params.id, input.expectedRevision, source.document) });
+  });
+  const packageRoute = prefix + '/set/:id/package';
+  router.on('GET', packageRoute, async ({ req, res, params }) => {
+    const bundle = await catalog.exportPackage(await resolveUser(req), params.id);
+    sendJson(res, 200, bundle, { 'cache-control': 'private, no-store',
+      'content-disposition': 'attachment; filename="momevia-' + bundle.id + '.json"' });
+  });
+  router.on('POST', packageRoute, async ({ req, res, params }) => {
+    const actor = requireAdminPermission(await resolveUser(req), 'content');
+    sendJson(res, 200, { item: await catalog.importPackage(actor, params.id, await parseJson(req, packageLimit)) });
   });
   const editor = prefix + '/set/:id/editor';
   router.on('GET', editor, async ({ req, res, params, url }) =>

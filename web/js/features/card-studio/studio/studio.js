@@ -99,7 +99,6 @@ export class CardStudio {
   #envelopeTools;
   #envStickers = null;
   #canvasHint;
-  #panHint;
   #zoom = 1;
   #zoomPending = null;
   #zoomControl = null;
@@ -1145,7 +1144,7 @@ export class CardStudio {
     this.#nudgeRegion = html('div', 'cs-plan-nudge-region');
     this.#nudgeRegion.setAttribute('role', 'status');
     this.#nudgeRegion.setAttribute('aria-live', 'polite');
-    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#panHint, this.#nudgeRegion);
+    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#nudgeRegion);
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
     canvas.addEventListener('keydown', event => this.#zoomShortcut(event), { signal: this.#signal });
     this.#createViews();
@@ -1582,10 +1581,6 @@ export class CardStudio {
       event.preventDefault();
       this.#setZoom(this.#zoom * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * .01), event);
     }, { signal: this.#signal, passive: false });
-    // Gợi ý kéo khung: nhãn nổi ở góc dưới bên trái, chỉ hiện khi khung đang phóng to quá cỡ khung (có chỗ để kéo).
-    // Nổi trên khung để không đẩy khung thiết kế (đổi cỡ khung sẽ làm đổi mức thu phóng đang hiển thị).
-    this.#panHint = caption('p', 'cs-canvas__pan-hint', message('cardStudio.zoom.panHint'));
-    this.#panHint.hidden = true;
     this.#bindPan();
     return this.#zoomControl.element;
   }
@@ -1596,11 +1591,9 @@ export class CardStudio {
     return scroller.scrollWidth > scroller.clientWidth + 1 || scroller.scrollHeight > scroller.clientHeight + 1;
   }
 
+  // Về Vừa khung khi vẫn giữ Ctrl: bỏ con trỏ bàn tay vì không còn chỗ để kéo.
   #syncPan() {
-    if (!this.#panHint) return;
-    const pannable = this.#pannable();
-    this.#panHint.hidden = !pannable;
-    if (!pannable) this.#canvasView.removeAttribute('data-pan-ready');
+    if (this.#canvasView && !this.#pannable()) this.#canvasView.removeAttribute('data-pan-ready');
   }
 
   // Kéo khung khi đang phóng to: giữ Ctrl (⌘ trên Mac) rồi kéo chuột trái, hoặc kéo bằng chuột giữa.

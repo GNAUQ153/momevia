@@ -6265,7 +6265,6 @@
   "cardStudio.zoom.fillHint": "Fill the design area",
   "cardStudio.zoom.slider": "Zoom level",
   "cardStudio.zoom.choose": "Choose a zoom level",
-  "cardStudio.zoom.panHint": "Hold Ctrl and drag to move around.",
   "cardStudio.selection.title": {
     "one": "{count} element selected",
     "other": "{count} elements selected"
@@ -8567,10 +8566,23 @@
   },
   "admin.dashboard.gifts": "Cards sent",
   "admin.dashboard.accounts": "New accounts",
+  "admin.dashboard.senders": "Senders",
+  "admin.dashboard.sendersHint": {
+    "one": "unique, in {count} day",
+    "other": "unique, in {count} days"
+  },
+  "admin.dashboard.loginUsers": "People who signed in",
+  "admin.dashboard.logins": "Sign-ins",
+  "admin.dashboard.loginsHint": {
+    "one": "{count} sign-in, Admins excluded",
+    "other": "{count} sign-ins, Admins excluded"
+  },
+  "admin.dashboard.loginsUnavailable": "No data yet (run migration 040)",
   "admin.dashboard.recipients": "Recipient seats",
   "admin.dashboard.recipientsHint": "used / sold",
   "admin.dashboard.revenueChart": "Card plan revenue by day",
   "admin.dashboard.giftsChart": "Cards sent by day",
+  "admin.dashboard.loginsChart": "People signing in by day",
   "admin.dashboard.table": "Show data table",
   "admin.dashboard.date": "Date",
   "admin.dashboard.unavailable": "Business figures are unavailable. Everything else still works.",

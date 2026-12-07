@@ -11,6 +11,47 @@ const utc = (value, locale) => new Intl.DateTimeFormat(locale, {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
 }).format(new Date(value));
 
+const dayLabel = (date, locale) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
+  .format(new Date(date + 'T00:00:00Z'));
+
+/** Bảng nhóm (nguồn, thiết bị, trang vào): người, lượt và tỉ lệ người trên tổng số người. name trả về HTML đã an toàn. */
+function trafficTable(title, entries, total, name, count, percent) {
+  const head = key => `<th scope="col" class="is-number">${text('journey.traffic.column.' + key)}</th>`;
+  return `<div class="admin-traffic__group"><h3>${title}</h3><div class="admin-table-scroll"><table class="admin-table admin-traffic__table">
+    <thead><tr><th scope="col">${text('journey.traffic.column.group')}</th>${head('visitors')}${head('visits')}${head('share')}</tr></thead>
+    <tbody>${entries.map(entry => `<tr><th scope="row">${name(entry.key)}</th>
+      <td class="is-number">${count.format(entry.visitors)}</td><td class="is-number">${count.format(entry.visits)}</td>
+      <td class="is-number">${total ? percent.format(entry.visitors / total) : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+/** Lượt truy cập website: số người, số lượt, khách mới/quay lại, nguồn, thiết bị, trang vào đầu tiên và theo ngày. */
+export function trafficSummary(traffic) {
+  const heading = `<h2>${text('journey.traffic.title')}</h2><p>${text('journey.traffic.lead')}</p>`;
+  if (!traffic) return `<section class="finance-panel admin-data-panel admin-traffic">${heading}<p role="status">${text('journey.traffic.unavailable')}</p></section>`;
+  const locale = currentLocale();
+  const count = new Intl.NumberFormat(locale);
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+  const label = group => key => text(`journey.traffic.${group}.${key}`);
+  const metrics = ['visitors', 'visits', 'new', 'returning'].map(key => metric(text('journey.traffic.' + key),
+    count.format({ visitors: traffic.visitors, visits: traffic.visits, new: traffic.newVisitors, returning: traffic.returningVisitors }[key]))).join('');
+  if (!traffic.visits) return `<section class="finance-panel admin-data-panel admin-traffic">${heading}
+    <div class="admin-metric-grid">${metrics}</div><p role="status">${text('journey.traffic.empty')}</p></section>`;
+  const days = [...traffic.daily].reverse();
+  return `<section class="finance-panel admin-data-panel admin-traffic">${heading}<div class="admin-metric-grid">${metrics}</div>
+    <div class="admin-traffic__groups">
+      ${trafficTable(text('journey.traffic.sources'), traffic.sources, traffic.visitors, label('source'), count, percent)}
+      ${traffic.otherSources.length ? trafficTable(text('journey.traffic.otherSources'), traffic.otherSources, traffic.visitors, escapeHtml, count, percent) : ''}
+      ${trafficTable(text('journey.traffic.devices'), traffic.devices, traffic.visitors, label('device'), count, percent)}
+      ${trafficTable(text('journey.traffic.landings'), traffic.landings, traffic.visitors, label('landing'), count, percent)}
+    </div>
+    <div class="admin-traffic__group admin-traffic__daily"><h3>${text('journey.traffic.daily')}</h3><div class="admin-table-scroll"><table class="admin-table admin-traffic__table">
+      <thead><tr><th scope="col">${text('journey.traffic.column.date')}</th><th scope="col" class="is-number">${text('journey.traffic.column.visitors')}</th>
+        <th scope="col" class="is-number">${text('journey.traffic.column.visits')}</th></tr></thead>
+      <tbody>${days.map(day => `<tr><th scope="row">${escapeHtml(dayLabel(day.date, locale))}</th>
+        <td class="is-number">${count.format(day.visitors)}</td><td class="is-number">${count.format(day.visits)}</td></tr>`).join('')}</tbody>
+    </table></div></div></section>`;
+}
+
 export function journeySummary(report, kind = 'all') {
   if (!report.storageConfigured) return `<p role="status">${text('journey.unconfigured')}</p>`;
   const data = kind === 'all' ? report.overall : report.byCardType[kind];
@@ -25,6 +66,7 @@ export function journeySummary(report, kind = 'all') {
     ${!report.collectionEnabled ? `<p role="status">${text('journey.stopped')}</p>` : ''}
     ${report.droppedSinceStart ? `<p role="status">${text('journey.incomplete',{count:report.droppedSinceStart})}</p>` : ''}
     ${report.purgeFailedSinceStart ? `<p role="status">${text('journey.purge')}</p>` : ''}
+    ${Object.hasOwn(report, 'traffic') ? trafficSummary(report.traffic) : ''}
     <section class="finance-panel admin-data-panel"><h2>${text('journey.activity')}</h2><div class="admin-metric-grid">
       ${activity.map(key => metric(text('journey.activity.'+key), count.format(data[key]))).join('')}
     </div></section>

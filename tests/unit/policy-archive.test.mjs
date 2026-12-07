@@ -17,6 +17,11 @@ const revisedDigests = {
   vi: '9cb38c9fc84980cfde389b6ff66b3cdcdffa9333665d5e3ce7be941626843109',
   en: '77b2ab3382b9420dc232f5f52ac99f6b3f94322a1c56d43ca1f0dfda68bb3000',
 };
+// 2026-12-07.2: thêm mục 6 "Thống kê lượt truy cập"; bản 2026-12-07.1 vẫn giữ nguyên digest.
+const currentDigests = {
+  vi: '94bb19f11266eaf4576b54bbdb7c0ebae7ed6d48238ca0fdd38dfe5155f0ff97',
+  en: '0b7961b5f9a47f299e59e788491e81d0e1625230b7f1f9d0f672704ae791f920',
+};
 const validEvidence = () => registrationEvidence(registrationConsent(true, true), 'vi');
 
 test('Bản chụp chính sách cũ có digest cố định; nội dung hiện hành phải khớp bản chụp', () => {
@@ -25,7 +30,9 @@ test('Bản chụp chính sách cũ có digest cố định; nội dung hiện h
     const snapshot = policySnapshot(registrationPolicyVersion);
     assert.equal(snapshot.version, registrationPolicyVersion);
     assert.equal(snapshot.status, 'draft');
-    assert.equal(policyDigest(registrationPolicyVersion, locale), revisedDigests[locale]);
+    assert.equal(policyDigest('2026-12-07.1', locale), revisedDigests[locale]);
+    assert.equal(registrationPolicyVersion, '2026-12-07.2');
+    assert.equal(policyDigest(registrationPolicyVersion, locale), currentDigests[locale]);
     const expectedKeys = Object.keys(dictionary).filter(key =>
       /^policies\.(general|privacy)\.(?:title$|description$|sections\.)/.test(key) ||
       ['auth.register.acceptTerms', 'auth.register.terms', 'auth.register.acceptPrivacy', 'shell.footer.privacy', 'policies.note', 'policies.draft'].includes(key));

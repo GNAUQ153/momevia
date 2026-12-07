@@ -82,3 +82,37 @@ export function journeyReport(records, window) {
   }
   return { ...window, overall: aggregate(), byCardType: Object.fromEntries(cardTypes.map(type => [type, aggregate(type)])) };
 }
+
+// Ngày theo giờ Việt Nam (UTC+7, không đổi giờ theo mùa) để số theo ngày khớp với cảm nhận của người xem.
+const vnOffset = 7 * 3600000;
+const vnDay = iso => new Date(Date.parse(iso) + vnOffset).toISOString().slice(0, 10);
+
+/** Tổng hợp lượt truy cập website: số người (mã khách khác nhau), số lượt, khách mới/quay lại, nguồn, thiết bị, theo ngày. */
+export function trafficReport(records, window) {
+  const rows = records.filter(row => row.at >= window.from && row.at < window.to);
+  const visitors = unique(rows, 'visitor');
+  // Khách mới: lần đầu vào web nằm trong kỳ (có lượt chưa từng thấy mã khách trên trình duyệt).
+  const fresh = unique(rows.filter(row => !row.returning), 'visitor');
+  const group = (key, rowsOf = rows) => {
+    const groups = new Map();
+    for (const row of rowsOf) {
+      const name = row[key] ?? 'unknown';
+      if (!groups.has(name)) groups.set(name, { key: name, visitors: new Set(), visits: 0 });
+      const entry = groups.get(name);
+      entry.visitors.add(row.visitor);
+      entry.visits++;
+    }
+    return [...groups.values()].map(entry => ({ key: entry.key, visitors: entry.visitors.size, visits: entry.visits }))
+      .sort((a, b) => b.visitors - a.visitors || b.visits - a.visits || a.key.localeCompare(b.key));
+  };
+  const days = [];
+  for (let day = vnDay(window.from), last = vnDay(new Date(Date.parse(window.to) - 1).toISOString()); day <= last;
+    day = new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)) days.push(day);
+  const byDay = new Map(group('day', rows.map(row => ({ ...row, day: vnDay(row.at) }))).map(entry => [entry.key, entry]));
+  return {
+    visitors: visitors.size, visits: rows.length, newVisitors: fresh.size, returningVisitors: visitors.size - fresh.size,
+    sources: group('source'), otherSources: group('detail', rows.filter(row => row.source === 'other' && row.detail)).slice(0, 10),
+    devices: group('device'), landings: group('landing'),
+    daily: days.map(day => ({ date: day, visitors: byDay.get(day)?.visitors ?? 0, visits: byDay.get(day)?.visits ?? 0 })),
+  };
+}

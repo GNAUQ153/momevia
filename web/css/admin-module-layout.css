@@ -444,3 +444,36 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Lượt truy cập website: các bảng nhóm nhỏ xếp cạnh nhau trên màn rộng. */
+.admin-traffic .admin-metric-grid {
+  margin-block-end: 1rem;
+}
+
+.admin-traffic__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem var(--admin-layout-gap);
+  margin-block-end: 1rem;
+}
+
+.admin-traffic__group h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.admin-traffic .admin-traffic__table {
+  min-width: 0;
+}
+
+.admin-traffic .admin-traffic__table tbody th {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Bảng theo ngày dài tới 31 dòng: cuộn trong khung thay vì kéo dài cả trang. */
+.admin-traffic__daily > .admin-table-scroll {
+  max-height: 24rem;
+  overflow-y: auto;
+}

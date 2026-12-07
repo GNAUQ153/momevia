@@ -2,7 +2,7 @@ import { registrationPolicyVersion } from '../shared/registration-consent.js';
 import { attr, t, text } from '../core/i18n.js';
 
 // Draft policies. The section order is shared by both languages.
-const sections = { general: 5, payment: 5, privacy: 5, content: 4 };
+const sections = { general: 5, payment: 5, privacy: 6, content: 4 };
 const policyKey = (id, field) => `policies.${id}.${field}`;
 const supportByPage = {
   payment: { topic: 'payment', label: 'common.actions.support' },

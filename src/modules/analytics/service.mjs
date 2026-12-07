@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { cardStudioType } from '../../../web/js/shared/card-type.js';
-import { cardTypes, journeyReport, reportWindow, retention } from './report.mjs';
+import { cardTypes, journeyReport, reportWindow, retention, trafficReport } from './report.mjs';
 
 export const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 export const randomId = value => uuid(value) && value[14] === '4';
@@ -50,6 +50,13 @@ export class JourneyService {
     await this.repository.insert(row);
   }
   record(...args) { this.run(() => this.write(...args)); }
+  // Mỗi phiên một dòng: phiên và mã khách đều băm bằng khóa máy chủ, trình duyệt gửi lại cũng không nhân đôi.
+  async writeSiteVisit({ session, visitor, source, detail, device, landing, returning, at = this.now() }) {
+    if (!this.enabled || !uuid(session) || !uuid(visitor) || typeof this.repository.insertVisit !== 'function') return;
+    await this.repository.insertVisit({ key: this.alias('site-visit', session), visitor: this.alias('visitor', visitor),
+      source, detail: detail ?? null, device, landing, returning: Boolean(returning), at: new Date(at).toISOString() });
+  }
+  recordSiteVisit(visit) { this.run(() => this.writeSiteVisit(visit)); }
   published(draftId, gift) {
     this.record('gift_published', gift.id, sourceCard(gift), { related: draftId, at: gift.createdAt });
   }
@@ -75,7 +82,10 @@ export class JourneyService {
       from = new Date(now - Number(days)*86400000).toISOString();
     }
     const window = reportWindow(from, to, now);
-    return { ...journeyReport(await this.repository.read(window.from, window.to), window),
+    // Bảng lượt truy cập có thể chưa được tạo (chưa chạy migration 039): vẫn trả báo cáo hành trình.
+    const traffic = typeof this.repository.readVisits === 'function'
+      ? await this.repository.readVisits(window.from, window.to).then(rows => trafficReport(rows, window), () => null) : null;
+    return { ...journeyReport(await this.repository.read(window.from, window.to), window), traffic,
       storageConfigured: true, collectionEnabled: this.enabled, droppedSinceStart: this.dropped, purgeFailedSinceStart: Boolean(this.purgeFailed) };
   }
 }

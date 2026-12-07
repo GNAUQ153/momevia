@@ -1,4 +1,7 @@
+import { isBotAgent, trafficDevice, trafficLanding, trafficSource } from '../../shared/site-traffic.js';
+
 const storageKey = 'momevia:journey:session-v1';
+const visitorKey = 'momevia:journey:visitor-v1';
 const uuid = id => typeof id === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[48][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(id);
 const observed = new Set();
 let memorySession;
@@ -39,6 +42,31 @@ function postOnce(path, body, key) {
 }
 const sender = (type, id, extra) => postOnce('/designs/journey', id ? { type, id, ...extra } : { type }, type + (id || ''));
 export const trackVisit = () => sender('visit');
+
+// Mã khách ngẫu nhiên giữ trên trình duyệt để đếm số người (một người vào nhiều lần chỉ tính một).
+function visitor() {
+  try {
+    const known = localStorage.getItem(visitorKey);
+    if (uuid(known)) return { id: known, returning: true };
+    const id = crypto.randomUUID();
+    localStorage.setItem(visitorKey, id);
+    return { id, returning: false };
+  } catch { return null; }
+}
+
+/** Lượt vào website: mỗi phiên ghi một lần, kèm nguồn, thiết bị và trang vào đầu tiên. Không tính trang Admin. */
+export function trackSiteVisit(route) {
+  const landing = trafficLanding(route);
+  const agent = globalThis.navigator?.userAgent ?? '';
+  if (!landing || isBotAgent(agent)) return;
+  const person = visitor();
+  if (!person) return;
+  const { source, detail } = trafficSource({ referrer: globalThis.document?.referrer ?? '', href: globalThis.location?.href ?? '',
+    userAgent: agent, ownHost: globalThis.location?.hostname ?? '' });
+  postOnce('/designs/journey', { type: 'site_visit', visitor: person.id, source, detail,
+    device: trafficDevice({ userAgent: agent, maxTouchPoints: globalThis.navigator?.maxTouchPoints ?? 0 }),
+    landing, returning: person.returning }, 'site_visit');
+}
 export const trackDraftEdit = id => { if (uuid(id)) sender('edit_started', id); };
 export const trackTrialEdit = (id, card) => { if (uuid(id)) sender('trial_edited', id, { card }); };
 export const trackGiftAction = (type, id) => {

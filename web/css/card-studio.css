@@ -4147,21 +4147,21 @@ body.is-designing:has(.cs-workspace) {
   z-index: 30;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
   border: 1px solid #e6deed;
   border-radius: 999px;
-  background: rgb(255 255 255 / 92%);
+  background: rgb(255 255 255 / 94%);
   box-shadow: 0 10px 24px -12px rgb(60 36 80 / 45%);
   backdrop-filter: blur(8px);
 }
 
-.cs-zoom__button,
-.cs-zoom__value {
-  display: grid;
+/* Nút − và + chỉ dùng trên màn nhỏ, nơi thanh trượt khó kéo chính xác. */
+.cs-zoom__step {
+  display: none;
   place-items: center;
-  min-width: 38px;
-  height: 38px;
+  min-width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -4170,29 +4170,266 @@ body.is-designing:has(.cs-workspace) {
   cursor: pointer;
 }
 
-.cs-zoom__value {
-  min-width: 54px;
-  padding-inline: 6px;
-  font-size: 12.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.cs-zoom__button:hover:not(:disabled),
-.cs-zoom__value:hover {
+.cs-zoom__step:hover:not(:disabled) {
   background: #f3ecfb;
   color: #542c9f;
 }
 
-.cs-zoom__button:disabled {
+.cs-zoom__step:disabled {
   opacity: .38;
   cursor: default;
 }
 
-.cs-zoom__button:focus-visible,
+/* Thanh trượt: rãnh mảnh, phần đã kéo đậm hơn, núm tròn trắng có bóng. */
+.cs-zoom__slider {
+  --zoom-fill: 50%;
+  width: 132px;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.cs-zoom__slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8a7aa0 var(--zoom-fill), #ddd5e6 var(--zoom-fill));
+}
+
+.cs-zoom__slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #ddd5e6;
+}
+
+.cs-zoom__slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #8a7aa0;
+}
+
+.cs-zoom__slider::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 1px solid #d9d0e2;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(60 36 80 / 28%);
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform .15s ease;
+}
+
+.cs-zoom__slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #d9d0e2;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(60 36 80 / 28%);
+}
+
+.cs-zoom__slider:hover::-webkit-slider-thumb,
+.cs-zoom__slider:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+.cs-zoom__slider:focus-visible {
+  border-radius: 999px;
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 2px;
+}
+
+.cs-zoom__value {
+  display: grid;
+  place-items: center;
+  min-width: 58px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #f1edf5;
+  color: var(--cs-ink);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cs-zoom__value:hover,
+.cs-zoom__value[aria-expanded="true"] {
+  background: #e7def1;
+  color: #542c9f;
+}
+
+.cs-zoom__step:focus-visible,
 .cs-zoom__value:focus-visible {
   outline: 2px solid var(--cs-focus);
   outline-offset: 1px;
+}
+
+/* Danh sách mức thu phóng mở lên phía trên thanh, canh theo mép phải. */
+.cs-zoom__menu {
+  position: absolute;
+  inset-block-end: calc(100% + 10px);
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 176px;
+  max-height: min(480px, calc(100vh - 140px));
+  padding: 8px 0;
+  overflow-y: auto;
+  border: 1px solid #ebe4f1;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 40px -16px rgb(60 36 80 / 40%), 0 2px 8px rgb(60 36 80 / 8%);
+  animation: cs-zoom-menu-in .16s ease-out;
+}
+
+.cs-zoom__menu[hidden] {
+  display: none;
+}
+
+.cs-zoom__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  background: transparent;
+  color: var(--cs-ink);
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cs-zoom__option > svg {
+  visibility: hidden;
+  flex: none;
+  color: #542c9f;
+}
+
+.cs-zoom__option[aria-checked="true"] {
+  background: #f1edf5;
+  font-weight: 650;
+}
+
+.cs-zoom__option[aria-checked="true"] > svg {
+  visibility: visible;
+}
+
+.cs-zoom__option:hover,
+.cs-zoom__option:focus-visible {
+  background: #f3ecfb;
+  outline: none;
+}
+
+.cs-zoom__option:focus-visible {
+  box-shadow: inset 3px 0 0 var(--cs-focus);
+}
+
+.cs-zoom__separator {
+  height: 1px;
+  margin: 6px 0;
+  background: #ece6f1;
+}
+
+@keyframes cs-zoom-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-zoom__menu {
+    animation: none;
+  }
+}
+
+/* Phong thư có bề rộng tối đa: nhân theo mức thu phóng để phóng to được cả trên màn hình lớn. */
+.cs-canvas__envelope .cs-experience {
+  --env-width: min(calc(540px * var(--cs-zoom, 1)), 86cqw, calc((100cqh - var(--scene-reserve)) / (var(--scene-lift) + .94)));
+}
+
+.cs-canvas__envelope .cs-experience[data-cover]:has(.cs-cover:not([hidden])) {
+  --env-width: min(calc(500px * var(--cs-zoom, 1)), 82cqw, 56cqh);
+}
+
+/* Sticker trên phong thư: kéo để đổi chỗ, tay nắm góc để đổi cỡ, tay nắm tròn phía trên để xoay. */
+.cs-canvas__envelope[data-sticker-edit] .cs-env__sticker {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cs-canvas__envelope.is-sticker-dragging,
+.cs-canvas__envelope.is-sticker-dragging .cs-env__sticker {
+  cursor: grabbing;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-env__sticker:hover:not(.is-selected) {
+  outline: 1.5px dashed rgb(124 108 242 / 70%);
+  outline-offset: 2px;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-env__sticker:focus-visible {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 3px;
+}
+
+.cs-env__sticker.is-selected {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 2px;
+}
+
+.cs-env-handle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--cs-focus);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(40 20 60 / 30%);
+  touch-action: none;
+}
+
+/* Vùng chạm rộng hơn tay nắm để dễ bấm trên điện thoại, nhưng không phủ lên giữa sticker nhỏ. */
+.cs-env-handle::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.cs-env-handle--resize {
+  inset-block-end: -17px;
+  inset-inline-end: -17px;
+  cursor: nwse-resize;
+}
+
+.cs-env-handle--rotate {
+  inset-block-start: -34px;
+  inset-inline-start: calc(50% - 9px);
+  cursor: grab;
+}
+
+.cs-env-handle--rotate::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: calc(50% - 1px);
+  width: 2px;
+  height: 14px;
+  background: var(--cs-focus);
 }
 
 .cs-editor {
@@ -4601,9 +4838,56 @@ body.is-designing:has(.cs-workspace) {
     margin: 5px 7px;
   }
 
+  /* Màn nhỏ: bỏ thanh trượt, dùng nút − và + cỡ ngón tay quanh ô phần trăm. */
   .cs-zoom {
     inset-block-end: 12px;
     inset-inline-end: 14px;
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .cs-zoom__slider {
+    display: none;
+  }
+
+  .cs-zoom__step {
+    display: grid;
+  }
+
+  /* Khung thiết kế trên điện thoại thấp: danh sách mức xếp thành lưới gọn, không trùm lên thanh trên cùng. */
+  .cs-zoom__menu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    width: min(296px, calc(100vw - 28px));
+    min-width: 0;
+    padding: 8px;
+  }
+
+  .cs-zoom__option {
+    justify-content: center;
+    min-height: 42px;
+    padding: 0 4px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+
+  .cs-zoom__option > svg {
+    display: none;
+  }
+
+  .cs-zoom__option[aria-checked="true"] {
+    background: #e7def1;
+    color: #542c9f;
+  }
+
+  .cs-zoom__option[data-kind="fit"],
+  .cs-zoom__option[data-kind="fill"] {
+    grid-column: span 2;
+  }
+
+  .cs-zoom__separator {
+    grid-column: 1 / -1;
+    margin: 2px 0;
   }
 
   /* Màn nhỏ: nút Chọn nhiều nổi ở góc dưới bên trái khung thiết kế, không chiếm thêm một hàng công cụ. */
@@ -4620,7 +4904,6 @@ body.is-designing:has(.cs-workspace) {
     backdrop-filter: blur(8px);
   }
 
-  .cs-zoom__button,
   .cs-zoom__value {
     height: 40px;
   }

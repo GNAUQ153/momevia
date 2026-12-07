@@ -982,7 +982,7 @@ function decorPanel(api, set) {
     ...stickerLibrary(api, set, 'decor', (id, assetId) => api.addDecor(id, assetId))];
 }
 
-function stickerName(api, id) {
+export function stickerName(api, id) {
   const stableId = studioStickerReference(id)?.id ?? stickerById(id)?.id ?? id;
   const entry = api.catalogStickers?.find(item => item.id === stableId);
   if (entry) return entry.name[currentLocale()];

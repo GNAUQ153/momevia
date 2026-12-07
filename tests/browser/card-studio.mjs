@@ -275,6 +275,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
           ['envelope', 'card']);
         // Bìa (chữ trên phong thư đang đóng) thuộc nhóm Phong thư.
         await editor.locator('[data-sub-tab="cover"]').click();
+        // Bìa chỉ có dòng mở đầu (chưa có tên, ngày sự kiện): không được hiện chữ "null" ở chỗ trống.
+        const kicker = editor.locator('.cs-panel').getByLabel('Dòng mở đầu', { exact: true });
+        await kicker.fill('Thân mời');
+        await editor.locator('.cs-canvas .cs-cover__kicker').getByText('Thân mời').waitFor();
+        assert(!/null/.test(await editor.locator('.cs-canvas .cs-cover').first().textContent()), 'Bìa thiệp mời không hiện chữ null');
+        await kicker.fill('');
         await editor.locator('.cs-panel').getByLabel('Tiêu đề', { exact: true }).fill('Daisy & Ben');
         await editor.locator('.cs-canvas .cs-cover__title').getByText('Daisy & Ben').waitFor();
         await editor.locator('.cs-canvas .cs-cover__open').click();

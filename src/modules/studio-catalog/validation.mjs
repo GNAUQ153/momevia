@@ -13,10 +13,21 @@ const allowedKeys = keys => value => value && Object.getPrototypeOf(value) === O
 const text = (value, max, min = 0) => typeof value === 'string' && value.trim().length >= min &&
   value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
 
-export function catalogError(status, code) {
-  const key = ({ 400: 'errors.invalidText', 404: 'errors.notFound', 409: 'adminLibrary.conflict',
-    422: 'errors.validation', 503: 'errors.unavailable' })[status] || 'errors.server';
-  return Object.assign(localizedError(status, key), { code });
+// Lỗi chặn xuất bản có câu báo riêng để Admin biết phải sửa gì, không chỉ "Kiểm tra dữ liệu".
+const codeMessages = Object.freeze({
+  STUDIO_CATALOG_TOPIC_UNAVAILABLE: 'errors.catalog.topicUnavailable',
+  STUDIO_CATALOG_STICKER_UNAVAILABLE: 'errors.catalog.stickerUnavailable',
+  STUDIO_CATALOG_RESOURCE_UNAVAILABLE: 'errors.catalog.resourceUnavailable',
+  STUDIO_CATALOG_RENDERER_REQUIRED: 'errors.catalog.rendererRequired',
+  STUDIO_CATALOG_RIGHTS_REQUIRED: 'errors.catalog.rightsRequired',
+});
+
+/** @param {Record<string, string>} [params] Tham số cho câu báo riêng, ví dụ { items: 'leopard, wild' }. */
+export function catalogError(status, code, params) {
+  const specific = codeMessages[code];
+  const key = specific ?? (({ 400: 'errors.invalidText', 404: 'errors.notFound', 409: 'adminLibrary.conflict',
+    422: 'errors.validation', 503: 'errors.unavailable' })[status] || 'errors.server');
+  return Object.assign(localizedError(status, key, specific ? { items: '', ...params } : undefined), { code });
 }
 
 const assertValid = (ok, code = 'STUDIO_CATALOG_INVALID_CONTENT') => {

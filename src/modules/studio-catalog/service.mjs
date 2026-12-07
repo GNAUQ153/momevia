@@ -383,15 +383,15 @@ export function createStudioCatalog({
       for (const { key, ref, placement } of cardStickerUses(current)) {
         if (existing.has(key + ':' + ref)) continue;
         const id = studioStickerReference(ref)?.id ?? stickerById(ref)?.id;
-        if (!id) throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+        if (!id) throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE', { items: String(ref) });
         if (!seen.has(id)) seen.set(id, await get('sticker', id, connection));
         const row = seen.get(id);
         const variant = row?.published?.definition;
         if (!row?.visible || !row.published?.placements?.includes(placement) ||
             (variant?.type === 'image' && studioStickerRef(id, row.publishedRevision, variant) !== ref))
-          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE', { items: id });
         if (variant?.type !== 'image' && studioStickerReference(ref))
-          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE', { items: id });
       }
     },
     async requireSelectableResources(previous, current, connection) {
@@ -401,7 +401,7 @@ export function createStudioCatalog({
         if (!id || existing.get(key) === token) continue;
         if (!seen.has(id)) seen.set(id, await get('resource', id, connection));
         const resource = seen.get(id);
-        if (resource && !resource.visible) throw catalogError(422, 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE');
+        if (resource && !resource.visible) throw catalogError(422, 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE', { items: id });
       }
     },
     async command(actor, kind, id, command, input) {
@@ -416,10 +416,13 @@ export function createStudioCatalog({
             throw catalogError(422, 'STUDIO_CATALOG_RENDERER_REQUIRED');
           if (kind === 'sticker' && current.draft.definition?.type === 'image' && !current.draft.rights)
             throw catalogError(422, 'STUDIO_CATALOG_RIGHTS_REQUIRED');
+          // Gom đủ mọi chủ đề thiếu/ẩn để Admin sửa một lần.
+          const missing = [];
           for (const topicId of current.draft.topics) {
             const topic = await tx.item('topic', topicId) ?? baseline.get(catalogKey('topic', topicId));
-            if (!topic?.visible) throw catalogError(422, 'STUDIO_CATALOG_TOPIC_UNAVAILABLE');
+            if (!topic?.visible) missing.push(topicId);
           }
+          if (missing.length) throw catalogError(422, 'STUDIO_CATALOG_TOPIC_UNAVAILABLE', { items: missing.join(', ') });
           return { patch: { published: current.draft, publishedRevision: expectedRevision + 1, visible: true }, action: actions[command], reason };
         }
         if (current.publishedRevision == null || current.visible === (command === 'restore'))

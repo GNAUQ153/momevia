@@ -10,6 +10,7 @@ import { patternPaint, svg } from '../features/card-studio/render/paint.js';
 import { cardInitials, cardText, playerLabels } from '../features/card-studio/player.js';
 import { icon } from '../ui/icons.js';
 import { mountAdminResourceUpload, resourceMediaRights } from './admin-resource-upload.js';
+import { catalogPricingVisible as pricing } from './admin-pricing.js';
 
 const catalogPath = '/designs/admin/studio-catalog';
 const resourcePath = '/designs/admin/studio-resources';
@@ -71,12 +72,12 @@ function rowPrice(item, writable) {
 }
 
 function resourceList({ items, pagination }, selectedId, writable, canCommand) {
-  return `${items.length ? `<p class="resource-price-note" id="resource-price-note">${copy('inlinePriceHelp')}</p>
+  return `${items.length ? `${pricing ? `<p class="resource-price-note" id="resource-price-note">${copy('inlinePriceHelp')}</p>` : ''}
     <table class="admin-resource-compare resource-settings-table">
     <caption>${copy('comparison.caption')}</caption>
-    <colgroup><col class="col-preview"><col class="col-name"><col class="col-type"><col class="col-price"><col class="col-status"><col class="col-actions"></colgroup>
+    <colgroup><col class="col-preview"><col class="col-name"><col class="col-type">${pricing ? '<col class="col-price">' : ''}<col class="col-status"><col class="col-actions"></colgroup>
     <thead><tr><th scope="col">${copy('comparison.sample')}</th><th scope="col">${copy('nameColumn')}</th>
-      <th scope="col">${catalogCopy('resourceType')}</th><th scope="col">${copy('commerce.priceField')}</th>
+      <th scope="col">${catalogCopy('resourceType')}</th>${pricing ? `<th scope="col">${copy('commerce.priceField')}</th>` : ''}
       <th scope="col">${text('admin.accounts.status')}</th><th scope="col">${text('admin.accounts.action')}</th></tr></thead>
     <tbody>${items.map(item => {
       const actions = canCommand ? catalogActions(item) : [];
@@ -86,7 +87,7 @@ function resourceList({ items, pagination }, selectedId, writable, canCommand) {
         <td class="resource-preview-cell"><div class="admin-resource-compare__sample" data-resource-sample="${e(item.id)}"></div></td>
         <th scope="row" class="resource-name-cell"><strong>${local(item.draft.name)}</strong><small>${e(item.id)}</small></th>
         <td class="resource-type-cell"><span class="resource-mobile-label">${catalogCopy('resourceType')}</span>${catalogCopy('resource.' + item.draft.resourceType)}</td>
-        <td class="resource-price-cell"><span class="resource-mobile-label">${copy('commerce.priceField')}</span>${rowPrice(item,writable)}</td>
+        ${pricing ? `<td class="resource-price-cell"><span class="resource-mobile-label">${copy('commerce.priceField')}</span>${rowPrice(item,writable)}</td>` : ''}
         <td class="resource-state-cell"><span data-status="${e(item.status)}">${catalogCopy('status.' + item.status)}</span>
           <small>${catalogCopy('revision')} ${item.revision}</small></td>
         <td class="resource-action-cell"><div>
@@ -128,8 +129,8 @@ function detailMarkup(item, writable, reasons) {
       <div><dt>${catalogCopy('revision')}</dt><dd>${item.revision}</dd></div>
       <div><dt>${copy('publishedVersion')}</dt><dd>${item.publishedRevision ?? text('common.values.noData')}</dd></div>
       ${item.revision > 1 && item.updatedAt ? `<div><dt>${copy('lastChanged')}</dt><dd>${date(item.updatedAt)}</dd></div>` : ''}
-      <div><dt>${copy(pricingDiffers(item) ? 'commerce.draftPrice' : 'commerce.price')}</dt><dd>${price(draft.priceVnd)}</dd></div>
-      ${pricingDiffers(item) ? `<div><dt>${copy('commerce.publishedPrice')}</dt><dd>${price(item.published?.priceVnd)}</dd></div>` : ''}
+      ${pricing ? `<div><dt>${copy(pricingDiffers(item) ? 'commerce.draftPrice' : 'commerce.price')}</dt><dd>${price(draft.priceVnd)}</dd></div>` : ''}
+      ${pricing && pricingDiffers(item) ? `<div><dt>${copy('commerce.publishedPrice')}</dt><dd>${price(item.published?.priceVnd)}</dd></div>` : ''}
       ${draft.definition?.version ? `<div><dt>${copy('assetVersion')}</dt><dd>${e(draft.definition.version)}</dd></div>` : ''}
     </dl>
     <nav class="resource-detail-links" ${attr('aria-label', 'admin.studioResources.settings')}>
@@ -146,9 +147,9 @@ function detailMarkup(item, writable, reasons) {
         ${field(catalogCopy('descriptionVi'), formArea('descriptionVi', draft.description.vi))}
         ${field(catalogCopy('descriptionEn'), formArea('descriptionEn', draft.description.en))}
         ${field(catalogCopy('order'), formInput('order', draft.order, { type: 'number', min: 0, max: 100000, required: true }))}
-        ${field(copy('commerce.priceField'), formInput('priceVnd', draft.priceVnd ?? '',
+        ${pricing ? `${field(copy('commerce.priceField'), formInput('priceVnd', draft.priceVnd ?? '',
           { type: 'number', inputmode: 'numeric', min: 0, max: maxPrice, step: 1, 'aria-describedby': 'resource-price-description' }))}
-        <small id="resource-price-description">${copy('commerce.priceHint')}</small>
+        <small id="resource-price-description">${copy('commerce.priceHint')}</small>` : ''}
         ${field(catalogCopy('rightsAuthor'), formInput('author', rights.author, { maxlength: 160 }))}
         ${field(catalogCopy('rightsLicense'), formInput('license', rights.license, { maxlength: 160 }))}
         ${field(catalogCopy('rightsSource'), formInput('sourceUrl', rights.sourceUrl, { type: 'url', maxlength: 600 }))}
@@ -334,8 +335,8 @@ export function mountAdminStudioResources(main, { api }) {
           ${selections(resourceTypes, value => catalogCopy('resource.' + value))}`))}
         ${field(text('adminLibrary.filterStatus'), selectMarkup({ name: 'status' }, `<option value="">${text('admin.accounts.all')}</option>
           ${selections(['published', 'draft', 'hidden'], value => catalogCopy('status.' + value))}`))}
-        ${field(copy('commerce.price'), selectMarkup({ name: 'pricing' }, `<option value="">${text('admin.accounts.all')}</option>
-          ${selections(['unset', 'free', 'priced'], value => copy('commerce.pricing.' + value))}`))}
+        ${pricing ? field(copy('commerce.price'), selectMarkup({ name: 'pricing' }, `<option value="">${text('admin.accounts.all')}</option>
+          ${selections(['unset', 'free', 'priced'], value => copy('commerce.pricing.' + value))}`)) : ''}
         ${field(text('adminLibrary.search'), formInput('q', '', { type: 'search', maxlength: 120 }))}
         <div class="admin-resource-filters__actions">
           ${button(catalogCopy('search'), 'type="submit"', 'dark')}
@@ -476,7 +477,7 @@ export function mountAdminStudioResources(main, { api }) {
           if (!request.signal.aborted) history.innerHTML = `<ol>${items.map(version => `<li>
             ${catalogCopy('revision')} ${version.revision} · ${catalogCopy('event.' + version.action)}
             · ${version.action === 'seed' ? catalogCopy('builtIn') : date(version.at)}
-            ${version.content ? ` · ${copy('commerce.price')} · ${price(version.content.priceVnd)}` : ''}
+            ${pricing && version.content ? ` · ${copy('commerce.price')} · ${price(version.content.priceVnd)}` : ''}
           </li>`).join('')}</ol>${paged(pagination, 'data-resource-history-page')}`;
         } catch (error) {
           if (!request.signal.aborted) history.innerHTML = requestError(error) + retry(`data-resource-history-page="${page}"`);
@@ -659,7 +660,7 @@ export function mountAdminStudioResources(main, { api }) {
     const { id, revision } = item;
     const values = Object.fromEntries(new FormData(form));
     if (command && (!catalogActions(item).includes(action) || !reasons.includes(values.reason))) return;
-    const priceVnd = command || values.priceVnd === '' ? null : Number(values.priceVnd);
+    const priceVnd = command || !pricing || values.priceVnd === '' ? null : Number(values.priceVnd);
     if (priceVnd !== null && (!Number.isInteger(priceVnd) || priceVnd < 0 || priceVnd > maxPrice)) {
       detail.querySelector('[data-resource-notice]').innerHTML = `<p role="alert">${copy('commerce.invalidPrice')}</p>`;
       return;
@@ -668,7 +669,8 @@ export function mountAdminStudioResources(main, { api }) {
     const input = {
       expectedRevision: revision, name: { vi: values.nameVi, en: values.nameEn },
       description: { vi: values.descriptionVi, en: values.descriptionEn }, order: Number(values.order),
-      priceVnd,
+      // Ô Giá đang ẩn: không gửi trường giá để máy chủ giữ nguyên giá đã lưu.
+      ...(pricing ? { priceVnd } : {}),
       rights: Object.values(rights).some(Boolean) ? rights : null,
     };
     const request = activeDetail;

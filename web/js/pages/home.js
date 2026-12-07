@@ -5,6 +5,9 @@ import { renderOccasions } from '../features/marketing/occasions.js';
 import { renderHorizonYear } from '../features/marketing/horizon.js';
 import { icon } from "../ui/icons.js";
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
+import { occasionPhotoUrl } from '../shared/card-studio/occasion-photos.js';
+
+const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
 
 export function createHomeViews({ buttonLink }) {
   function hero() {
@@ -31,7 +34,7 @@ export function createHomeViews({ buttonLink }) {
           <img class="landing-hero__sticker landing-hero__sticker--flower" src="/assets/card-studio/reference-stickers/12-ivory-frangipani.webp" alt="" width="88" height="88" decoding="async" />
           <img class="landing-hero__sticker landing-hero__sticker--bow" src="/assets/card-studio/reference-stickers/39-ivory-satin-bow.webp" alt="" width="88" height="88" decoding="async" />
           <img class="landing-hero__sticker landing-hero__sticker--heart" src="/assets/card-studio/reference-stickers/40-pink-metallic-heart.webp" alt="" width="88" height="88" decoding="async" />
-          <div class="home-hero-card" data-hero-card></div>
+          <div class="home-hero-card" data-hero-card data-card-photo="${greetingDemoPhoto}"></div>
         </div>
       </div>
     </section>`;
@@ -59,7 +62,10 @@ export function createHomeViews({ buttonLink }) {
             </li>`).join('')}</ol>
             <figure class="landing-guide__art" aria-hidden="true">
               <img data-guide-art="choose" src="/assets/card-studio/occasion-art/y2k-starlight-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
-              <img data-guide-art="personalize" src="/assets/card-studio/occasion-art/cherry-post-open.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
+              <div class="landing-guide__preview" data-guide-art="personalize" data-card-photo="${greetingDemoPhoto}" inert>
+                <img src="/assets/card-studio/occasion-art/cherry-post-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
+                <div class="landing-guide__scene"></div>
+              </div>
               <img data-guide-art="send" src="/assets/card-studio/occasion-art/cherry-post-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
               <span class="landing-guide__send">${icon('send', 28)}</span>
             </figure>
@@ -104,7 +110,7 @@ export function createHomeViews({ buttonLink }) {
         </div>
         <div class="landing-season__preview">
           <div class="landing-season__stage">
-            <div class="landing-season__art" data-season-envelope="${template.id}"></div>
+            <div class="landing-season__art" data-season-envelope="${template.id}" data-card-photo="${occasionPhotoUrl('christmas')}"></div>
           </div>
         </div>
       </div>

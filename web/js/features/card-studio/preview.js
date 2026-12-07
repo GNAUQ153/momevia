@@ -4,7 +4,7 @@ import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
 import { catalogSetAssetUrl } from '../../shared/card-studio/templates.js';
 
-function sampleDocument(template, heroDemo) {
+function sampleDocument(template, heroDemo, cardPhoto) {
   const options = { copy: key => t(key) };
   const templateId = typeof template === 'string' ? template : template.id;
   const design = typeof template === 'string' ? createCardDesign({ templateId, ...options }) : createCatalogCard(template, options);
@@ -13,6 +13,11 @@ function sampleDocument(template, heroDemo) {
     delete design.backgroundEffect;
   }
   if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
+  if (cardPhoto) {
+    const frame = design.card.elements.find(element => element.type === 'image' && !element.hidden &&
+      !element.props.assetId && !element.props.occasionPhoto);
+    if (frame) frame.props.assetId = 'sample-card-photo';
+  }
   if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
       sticker: { kind: 'sticker', stickerId: 'pine' },
@@ -33,28 +38,31 @@ function sampleDocument(template, heroDemo) {
   };
 }
 
-function sampleExperience(host, templateId, signal, heroDemo = false, assetUrl) {
+function sampleExperience(host, templateId, signal, { heroDemo = false, assetUrl, cardPhoto } = {}) {
   const experience = new CardExperience(host, {
-    assetUrl: assetUrl ?? (id => id === 'sample-memory' ? '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png'
-      : templateId?.definition?.authored ? catalogSetAssetUrl(templateId, id) : ''),
+    assetUrl: assetUrl ?? (id => {
+      if (id === 'sample-card-photo') return cardPhoto ?? '';
+      if (id === 'sample-memory') return '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png';
+      return templateId?.definition?.authored ? catalogSetAssetUrl(templateId, id) : '';
+    }),
     labels: playerLabels(), signal, text: cardText, initials: cardInitials,
     modalViewer: heroDemo, closeLabel: heroDemo ? t('home.landing.closeEnvelope') : undefined, showHint: !heroDemo,
     recipient: current => current.bindings.recipientName.value,
   });
-  experience.render(sampleDocument(templateId, heroDemo));
+  experience.render(sampleDocument(templateId, heroDemo, cardPhoto));
   return experience;
 }
 
 /** Trải nghiệm đầy đủ với nội dung mẫu (hero trang chủ): phong thư đóng, bấm để mở. */
-export function renderSetExperience(host, templateId, { signal } = {}) {
+export function renderSetExperience(host, templateId, { signal, cardPhoto } = {}) {
   host.classList.add('cs-player');
-  return sampleExperience(host, templateId, signal, true);
+  return sampleExperience(host, templateId, signal, { heroDemo: true, cardPhoto });
 }
 
 // Ảnh minh hoạ một bộ thiết kế: phong thư mở sẵn, thiệp chính nhô lên, dùng đúng bộ render của Studio và người nhận.
 export function renderSetPreview(host, templateId, signal, assetUrl) {
   host.inert = true;
-  const experience = sampleExperience(host, templateId, signal, false, assetUrl);
+  const experience = sampleExperience(host, templateId, signal, { assetUrl });
   void experience.open({ quiet: true });
   return experience;
 }

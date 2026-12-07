@@ -137,6 +137,10 @@ export async function runHomeBrowser(base) {
           await personalize.click();
           assert.equal(await guide.getAttribute('data-guide-state'), 'personalize');
           assert.equal(await personalize.getAttribute('aria-pressed'), 'true');
+          const guidePreview = guide.locator('[data-guide-art="personalize"][data-preview-ready]');
+          const guidePhoto = guidePreview.locator('[data-item="card"] .cs-photo__window img');
+          assert.equal(await guidePhoto.getAttribute('src'), await guidePreview.getAttribute('data-card-photo'));
+          await guidePhoto.evaluate(image => image.decode());
           await guide.locator('[data-guide-step="send"]').press('Enter');
           assert.equal(await guide.getAttribute('data-guide-state'), 'send');
           // Nút Hero mở popup chọn loại dùng chung với mọi nút tạo thiệp; mỗi loại dẫn tới trang trống.
@@ -165,6 +169,9 @@ export async function runHomeBrowser(base) {
           assert(flapPaper.y >= intro.y + intro.height, 'The flap clears the intro in the open state');
           assert.equal(await hero.locator('.cs-flower-bloom, .cs-ambient__particle, .cs-experience canvas').count(), 0);
           const cardItem = envelope.locator('[data-item="card"]');
+          const cardPhoto = cardItem.locator('.cs-photo__window img');
+          assert.equal(await cardPhoto.getAttribute('src'), await scene.getAttribute('data-card-photo'));
+          await cardPhoto.evaluate(image => image.decode());
           await cardItem.click();
           const viewer = hero.locator('dialog.cs-viewer[open]');
           await viewer.locator('.cs-viewer__card').waitFor();
@@ -222,8 +229,61 @@ export async function runHomeBrowser(base) {
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     }
-    console.log('PASS Browser home VI/EN: seven viewports, Card Studio hero, December artwork, create choices, guide, legacy redirects.');
+    await verifyOccasionPointer(browser, base);
+    console.log('PASS Browser home VI/EN: seven viewports, clickable occasion previews, Card Studio hero, December artwork, create choices, guide, legacy redirects.');
   } finally { await browser.close(); }
+}
+
+async function verifyOccasionPointer(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await page.goto(base);
+    const row = page.locator('[data-occasions] [data-occasion="meetup"]');
+    const label = row.locator('.landing-occasion');
+    const art = row.locator('[data-card-preview="ready"]');
+    assert.equal(await label.locator('span').evaluate(node => Number(globalThis.getComputedStyle(node).scale)), .6525);
+    await label.hover();
+    await art.waitFor({ state: 'visible' });
+    const cards = art.getByRole('link');
+    assert.equal(await cards.count(), 8);
+    assert.equal(await label.locator('span').evaluate(node => node.style.getPropertyValue('--occasion-pointer-scale')), '');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await label.hover();
+    await label.locator('span').evaluate(node => {
+      if (!node.parentElement.matches(':hover')) throw new Error('Occasion label lost hover');
+    });
+    await page.waitForFunction(() => {
+      const labels = [...globalThis.document.querySelectorAll('[data-occasions] .landing-occasion > span')];
+      const scale = node => Number(node.style.getPropertyValue('--occasion-pointer-scale'));
+      return scale(labels[3]) >= 1.119 && scale(labels[3]) > scale(labels[2]) && scale(labels[2]) > scale(labels[0]);
+    });
+    for (const card of [cards.first(), cards.last()]) {
+      await label.hover();
+      const box = await card.boundingBox();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y, { steps: 24 });
+      assert.equal(await card.evaluate((node, point) => node.contains(node.ownerDocument.elementFromPoint(point.x, point.y)), { x, y }), true);
+      assert.equal(await art.isVisible(), true);
+      await page.waitForFunction(({ x, y }) => {
+        const hit = globalThis.document.elementFromPoint(x, y)?.closest('.occasion-card');
+        const cards = [...(hit?.closest('.landing-occasion__art').querySelectorAll('.occasion-card') ?? [])];
+        const scale = node => Number(node.style.getPropertyValue('--occasion-pointer-scale'));
+        return Boolean(hit && scale(hit) >= 1.099 && cards.every(node => scale(node) <= scale(hit)));
+      }, { x, y });
+    }
+    await page.mouse.down();
+    await page.mouse.up();
+    const choice = page.locator('dialog.create-dialog[open] .create-choice--greeting');
+    const templatePath = '/design/new?selectedSet=grad-yearbook&type=greeting';
+    assert.equal(await choice.getAttribute('href'), templatePath);
+    await choice.click();
+    await page.waitForURL(new URL('/login', base).href);
+    const destination = await page.evaluate(() => JSON.parse(sessionStorage.getItem('momevia:auth-return')).path);
+    assert.equal(destination, templatePath);
+  } finally {
+    await page.close();
+  }
 }
 
 function waitForHowHeading(page) {

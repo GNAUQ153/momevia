@@ -31,6 +31,13 @@ export function createStudioCatalogMedia(root) {
     return hash;
   }
   return {
+    async importCover(bytes, cover) {
+      const rights = rightsSource(cover.rights);
+      const info = await sharp(bytes).metadata().catch(() => null);
+      if (!rights || info?.format !== 'webp' || info.width > 1200 || info.height > 1200 || hashOf(bytes) !== cover.hash)
+        throw catalogError(422, 'STUDIO_CATALOG_INVALID_CONTENT');
+      return { hash: await store(bytes, '.webp'), width: info.width, height: info.height, rights };
+    },
     async image(data, license, size) {
       const rights = rightsSource(license);
       if (!rights) throw catalogError(422, 'STUDIO_CATALOG_RIGHTS_REQUIRED');

@@ -38,8 +38,9 @@ export function createSetAssets(root) {
   }
   return {
     read,
-    async upload(kind, input) {
-      const { bytes, ext, ...metadata } = await decode(kind, input);
+    async upload(kind, input, { preserveBytes = false } = {}) {
+      const { bytes: validated, ext, ...metadata } = await decode(kind, input);
+      const bytes = preserveBytes ? input.bytes : validated;
       const id = randomUUID();
       const meta = { ...metadata, id, mediaKind: kind, status: 'ready', bytes: bytes.length,
         storageKey: id + '.' + ext, contentHash: 'sha256:' + createHash('sha256').update(bytes).digest('hex') };

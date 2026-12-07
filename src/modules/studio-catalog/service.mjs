@@ -5,6 +5,7 @@ import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
+import { exportSetPackage, inspectSetPackage, storeSetPackage } from './set-package.mjs';
 import { setLayoutFromDraft } from './set-layout.mjs';
 import { authoredSetDefinition, setEditorView } from './set-editor.mjs';
 import { serverText } from '../../shared/locale.mjs';
@@ -274,6 +275,28 @@ export function createStudioCatalog({
         if (!current) throw notFound();
         return { patch: { draft: { ...current.draft, definition: { type: 'layout', document } } },
           action: 'updated', reason: null };
+      });
+    },
+    async exportPackage(actor, id) {
+      requireAdminPermission(actor, 'content');
+      const item = await get('set', id);
+      if (!item) throw notFound();
+      return exportSetPackage(item, setAssets, media);
+    },
+    async importPackage(actor, id, input) {
+      requireAdminPermission(actor, 'content');
+      const revision = requireCatalogRevision(input.expectedRevision);
+      const prepared = inspectSetPackage(id, input.bundle);
+      return mutate(actor, 'set', id, revision, async (current, tx) => {
+        if (current && hash(current.draft) !== hash(current.published))
+          throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
+        await this.requireSelectableStickers(null, prepared.definition.document, tx.connection);
+        await this.requireSelectableResources(null, prepared.definition.document, tx.connection);
+        const content = await storeSetPackage(prepared, setAssets, media);
+        const draft = draftContent('set', prepared.metadata, current?.draft, content);
+        return { patch: { draft, visible: current?.visible ?? false,
+          publishedRevision: current?.publishedRevision ?? null, published: current?.published ?? null },
+          action: current ? 'updated' : 'created', reason: null };
       });
     },
     async duplicateSet(actor, id, input) {

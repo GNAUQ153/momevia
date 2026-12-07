@@ -3,6 +3,8 @@ import { clickExposed } from './card-studio.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { CARD_TEMPLATE_IDS } from '../../web/js/shared/card-studio/index.js';
+import vi from '../../web/assets/locales/vi.json' with { type: 'json' };
+import en from '../../web/assets/locales/en.json' with { type: 'json' };
 
 // Trang chủ sau khi gỡ kho mẫu: Hero là phong thư Card Studio, mục nổi bật là các bộ thiết kế.
 const screens = [[1614, 1040], [1440, 900], [1024, 768], [820, 1180], [768, 1024], [390, 844], [320, 740]];
@@ -15,6 +17,12 @@ export async function runHomeBrowser(base) {
       const context = await browser.newContext({ reducedMotion: 'reduce', hasTouch: true });
       try {
         const page = await context.newPage();
+        const messages = language === 'vi' ? vi : en;
+        const headerAuth = page.locator('#site-header .nav-auth');
+        const authLinks = [
+          [messages['shell.pages.login'], '/login'],
+          [messages['shell.pages.register'], '/register'],
+        ];
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         if (language === 'en') await context.addInitScript(() => localStorage.setItem('momevia-locale', 'en'));
@@ -61,6 +69,13 @@ export async function runHomeBrowser(base) {
             assert.equal(await season.locator('[data-season-link]').getAttribute('href'), '/explore?style=christmas');
           }
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width, `${width}: no horizontal overflow`);
+          for (const [name, href] of authLinks) {
+            const link = headerAuth.getByRole('link', { name, exact: true });
+            assert.equal(await link.getAttribute('href'), href);
+            const bounds = await link.boundingBox();
+            assert(bounds && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= width,
+              `${language}, ${width}px: ${name} is visible in the header before opening the menu`);
+          }
           if (width === 1024) {
             const toggle = page.locator('#site-header [data-action="toggle-menu"]');
             const compactMenu = page.locator('#mobile-nav');
@@ -68,6 +83,9 @@ export async function runHomeBrowser(base) {
             await toggle.click();
             await compactMenu.waitFor({ state: 'visible' });
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+            for (const [name, href] of authLinks) {
+              assert.equal(await compactMenu.getByRole('link', { name, exact: true }).getAttribute('href'), href);
+            }
             const exploreToggle = compactMenu.locator('[data-nav-type="invitation"]');
             await exploreToggle.click();
             await compactMenu.locator('[data-nav-panel="invitation"]').waitFor({ state: 'visible' });
@@ -199,6 +217,13 @@ export async function runHomeBrowser(base) {
           if (process.env.BROWSER_ARTIFACT_DIR && width === 390) {
             await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `home-${language}-390.png`), fullPage: true });
           }
+        }
+        for (const [name, href] of authLinks) {
+          await page.goto(base);
+          await headerAuth.getByRole('link', { name, exact: true }).tap();
+          await page.waitForURL(new URL(href, base).href);
+          await page.locator('#auth-page-title').waitFor();
+          assert.equal(await headerAuth.isVisible(), false);
         }
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(base + '/#how-it-works');

@@ -182,7 +182,7 @@
 /* Six navigation entries need a compact-menu fallback on narrow laptops. */
 
 @media (min-width: 901px) and (max-width: 1020px) {
-  .nav-links, .login-trigger, .nav-studio {
+  .nav-links, .nav-studio {
     display: none !important;
   }
 

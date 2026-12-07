@@ -96,6 +96,8 @@ export async function runLocaleBrowser(base) {
     await input.fill('EnvFixturePass123');
     await page.locator('#email-login-form button[type="submit"]').click();
     const account = page.locator('[data-action="account-menu"]');
+    await account.waitFor();
+    assert.equal(await page.locator('#site-header .nav-auth').count(), 0);
     await account.focus();
     await page.keyboard.press('Enter');
     assert.equal(await account.getAttribute('aria-expanded'), 'true');

@@ -35,7 +35,7 @@ body.is-auth-entry .site-header .nav-inner {
 }
 
 body.is-auth-entry .site-header .nav-links,
-body.is-auth-entry .site-header .login-trigger,
+body.is-auth-entry .site-header .nav-auth,
 body.is-auth-entry .site-header .nav-toggle,
 body.is-auth-entry .site-header .mobile-nav {
   display: none !important;

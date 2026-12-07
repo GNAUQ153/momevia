@@ -33,7 +33,6 @@
     min-height: 71px;
   }
   .nav-links,
-  .login-trigger,
   .nav-studio {
     display: none !important;
   }

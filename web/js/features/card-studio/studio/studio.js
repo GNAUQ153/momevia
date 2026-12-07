@@ -12,7 +12,9 @@ import { resourceChoices } from '../../../shared/card-studio/managed-resources.j
 import { CardEditor } from './card-editor.js';
 import { elementBounds, unionBounds } from './selection-geometry.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
-import { buildPanel, elementPanel, newElement, newSticker, selectionPanel } from './panels.js';
+import { buildPanel, elementPanel, newElement, newSticker, selectionPanel, stickerName } from './panels.js';
+import { EnvelopeStickerEditor } from './envelope-stickers.js';
+import { ZOOM_MAX, ZOOM_MIN, ZoomControl, nextZoomPreset } from './zoom-control.js';
 import { icon } from './icons.js';
 import { remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
@@ -55,9 +57,10 @@ const CARD_TABS = new Set([...GROUPS.paper, ...GROUPS.card, ...GROUPS.details, '
 const stageOf = tab => (CARD_TABS.has(tab) || groupOf(tab) === 'items' ? 'card' : groupOf(tab) === 'reply' ? null : 'envelope');
 const horizontalRail = '(max-width: 860px)';
 // Các mức thu phóng của khung thiết kế, tính theo cỡ vừa khung (1).
-const ZOOM_STEPS = [.5, .75, 1, 1.25, 1.5, 2, 2.5, 3];
-const ZOOM_MIN = ZOOM_STEPS[0];
-const ZOOM_MAX = ZOOM_STEPS.at(-1);
+// Phong thư rộng 540px khi ở cỡ thật (mức 100%).
+const ENVELOPE_NATURAL_WIDTH = 540;
+// Giới hạn phóng so với vừa khung, để khung cuộn không quá lớn trên màn hình nhỏ.
+const ZOOM_RELATIVE_MAX = 8;
 const caption = (tag, className, label) => {
   const node = html(tag, className);
   setText(node, label);
@@ -94,10 +97,11 @@ export class CardStudio {
   #pageShape = '';
   #detailsPage = 'hub';
   #envelopeTools;
+  #envStickers = null;
   #canvasHint;
   #zoom = 1;
   #zoomPending = null;
-  #zoomControls = null;
+  #zoomControl = null;
   #experience;
   #editor;
   #api;
@@ -852,7 +856,13 @@ export class CardStudio {
         if (target === 'card') {
           studio.#select(model.id);
           studio.#showTab(studio.#editTab());
-        }
+        } else studio.#envStickers?.select(model.id);
+      },
+      patchEnvelopeSticker(id, patch, mode) {
+        update(design => {
+          const item = design.envelope.stickers.find(entry => entry.id === id);
+          if (item) Object.assign(item, patch);
+        }, t('cardStudio.history.sticker'), mode === 'nudge' ? { merge: `envelope.sticker.${id}.nudge` } : undefined);
       },
       removeEnvelopeSticker(id) {
         update((design, document) => {
@@ -1123,7 +1133,10 @@ export class CardStudio {
     setAttr(panel, 'aria-label', message('cardStudio.panel.label'));
     this.#canvasView = html('div', 'cs-canvas__view');
     // Khung thiết kế đổi cỡ (xoay máy, thu gọn bảng): phong thư đang phóng to đo lại theo khung mới.
-    const resize = new ResizeObserver(() => this.#sizeEnvelope());
+    const resize = new ResizeObserver(() => {
+      this.#sizeEnvelope();
+      this.#zoomControl?.refresh();
+    });
     resize.observe(this.#canvasView);
     this.#signal.addEventListener('abort', () => resize.disconnect(), { once: true });
     // Vùng thông báo luôn có sẵn (aria-live) để trình đọc màn hình đọc ngay khi thông báo Gói thiệp hiện ra.
@@ -1132,6 +1145,7 @@ export class CardStudio {
     this.#nudgeRegion.setAttribute('aria-live', 'polite');
     const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#nudgeRegion);
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
+    canvas.addEventListener('keydown', event => this.#zoomShortcut(event), { signal: this.#signal });
     this.#createViews();
     const tools = html('div', 'cs-studio__tools', this.#rail, panel);
     return html('div', 'cs-studio__body', tools, canvas);
@@ -1155,6 +1169,21 @@ export class CardStudio {
       onItemRemove: kind => (kind.startsWith('decor:')
         ? this.#api.removeDecor(kind.slice('decor:'.length)) : this.#api.setItem(kind, null)),
     });
+    // Sticker dán trên phong thư: kéo để đổi chỗ, kéo góc để đổi cỡ, kéo nút tròn để xoay.
+    // Chỉ bật ở mục Sticker > Trên phong thư; ở mục khác, chạm vào phong thư vẫn mở thư như người nhận.
+    this.#envStickers = new EnvelopeStickerEditor({
+      holder, signal: this.#signal, envelope: () => this.#experience.envelope,
+      models: () => this.#document().cardStudio.envelope.stickers.filter(model => !model.hidden),
+      enabled: () => this.#tab === 'envelope-stickers' && this.#viewName() === 'envelope',
+      flatten: () => {
+        if (this.#experience.opened) this.#experience.reset();
+        this.#experience.envelope.rotateTo(0, 0);
+      },
+      label: model => t('cardStudio.envelope.stickerLabel', { name: stickerName(this.#api, model.props.sticker) }),
+      onChange: (id, patch, mode) => this.#api.patchEnvelopeSticker(id, patch, mode),
+      onRemove: id => this.#api.removeEnvelopeSticker(id),
+      texts: { resize: t('cardStudio.envelope.stickerResize'), rotate: t('cardStudio.envelope.stickerRotate') },
+    });
     this.#editor = new CardEditor({
       signal: this.#signal, assetUrl: this.#host.assetUrl,
       text: element => cardText(this.#document(), element),
@@ -1162,7 +1191,10 @@ export class CardStudio {
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
       onSelect: (id, ids) => (ids.length > 1 ? this.#selectMany(ids, { fromCanvas: true }) : this.#select(id, { fromCanvas: true })),
       // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
-      onFit: scale => this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px'),
+      onFit: scale => {
+        this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px');
+        this.#zoomControl?.refresh();
+      },
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
       onMove: (changes, mode) => this.#api.moveElements(changes, mode),
       onDelete: (ids, reason) => this.#api.removeElements(ids, reason),
@@ -1248,7 +1280,8 @@ export class CardStudio {
   }
 
   #showTab(tab, { keepPanel = false } = {}) {
-    if (tab === 'envelope' || tab === 'cover') {
+    // Soạn sticker phong thư cũng cần phong thư đóng, quay mặt trước để kéo đúng chỗ.
+    if (tab === 'envelope' || tab === 'cover' || tab === 'envelope-stickers') {
       this.#experience.reset();
       this.#experience.envelope.rotateTo(0, 0);
     } else this.#experience.closeItem();
@@ -1367,6 +1400,7 @@ export class CardStudio {
     this.#multiButton.hidden = name === 'envelope';
     if (name === 'envelope') this.#setMultiMode(false);
     const hint = groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint'
+      : this.#tab === 'envelope-stickers' ? 'cardStudio.canvas.envelopeStickerHint'
       : this.#customPage() ? 'cardStudio.canvas.pageHint'
       : { card: 'cardStudio.canvas.cardHint', flow: 'cardStudio.canvas.flowHint' }[name] ?? 'cardStudio.canvas.envelopeHint';
     setText(this.#canvasHint, message(hint));
@@ -1390,6 +1424,9 @@ export class CardStudio {
       this.#experience.render(document);
       if (OPEN_TABS.has(this.#tab) && !this.#experience.opened) void this.#openQuietly();
     }
+    this.#envStickers?.sync();
+    // Mỗi phần có cỡ vừa khung riêng: cập nhật số phần trăm khi đổi giữa phong thư và thiệp.
+    requestAnimationFrame(() => this.#zoomControl?.refresh());
   }
 
   #stages() {
@@ -1511,39 +1548,55 @@ export class CardStudio {
     this.#editor.setMultiMode(on);
   }
 
-  // Nút thu phóng nổi ở góc khung thiết kế; Ctrl + lăn chuột (hoặc chụm hai ngón trên touchpad) cũng thu phóng.
+  // Thanh thu phóng nổi ở góc khung thiết kế. Ctrl + lăn chuột (chụm hai ngón trên touchpad) và Ctrl + / Ctrl − / Ctrl 0 cũng thu phóng.
   #buildZoom() {
-    const button = (iconName, key, onClick) => {
-      const node = html('button', 'cs-zoom__button', icon(iconName, 18));
-      node.type = 'button';
-      setAttr(node, 'aria-label', message(key));
-      setAttr(node, 'title', message(key));
-      node.addEventListener('click', onClick, { signal: this.#signal });
-      return node;
-    };
-    const step = direction => {
-      const index = ZOOM_STEPS.findIndex(value => (direction > 0 ? value > this.#zoom + .001 : value >= this.#zoom - .001));
-      const next = direction > 0 ? ZOOM_STEPS[index < 0 ? ZOOM_STEPS.length - 1 : index]
-        : ZOOM_STEPS[Math.max(0, (index < 0 ? ZOOM_STEPS.length : index) - 1)];
-      this.#setZoom(next);
-    };
-    const out = button('minus', 'cardStudio.zoom.out', () => step(-1));
-    const zoomIn = button('plus', 'cardStudio.zoom.in', () => step(1));
-    const fit = html('button', 'cs-zoom__value', '100%');
-    fit.type = 'button';
-    setAttr(fit, 'aria-label', message('cardStudio.zoom.fit'));
-    setAttr(fit, 'title', message('cardStudio.zoom.fit'));
-    fit.addEventListener('click', () => this.#setZoom(1), { signal: this.#signal });
-    this.#zoomControls = { out, zoomIn, fit };
-    const bar = html('div', 'cs-zoom', out, fit, zoomIn);
-    bar.setAttribute('role', 'group');
-    setAttr(bar, 'aria-label', message('cardStudio.zoom.label'));
+    this.#zoomControl = new ZoomControl({
+      signal: this.#signal,
+      read: () => {
+        const fit = this.#fitScale();
+        return { scale: fit ? this.#zoom * fit : this.#zoom, fit: Math.abs(this.#zoom - 1) < .002,
+          fill: Math.abs(this.#zoom - this.#fillZoom()) < .002 };
+      },
+      setScale: scale => {
+        const fit = this.#fitScale();
+        this.#setZoom(fit ? scale / fit : scale);
+      },
+      fit: () => this.#setZoom(1),
+      fill: () => this.#setZoom(this.#fillZoom()),
+    });
     this.#canvasView.addEventListener('wheel', event => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       this.#setZoom(this.#zoom * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * .01), event);
     }, { signal: this.#signal, passive: false });
-    return bar;
+    return this.#zoomControl.element;
+  }
+
+  // Phím tắt thu phóng khi đang ở khung thiết kế (không áp dụng lúc gõ chữ).
+  #zoomShortcut(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const fit = this.#fitScale();
+    const scale = fit ? this.#zoom * fit : this.#zoom;
+    const action = { '=': 1, '+': 1, '-': -1, '_': -1, '0': 0 }[event.key];
+    if (action === undefined) return;
+    event.preventDefault();
+    if (action === 0) this.#setZoom(1);
+    else this.#setZoom(fit ? nextZoomPreset(scale, action) / fit : this.#zoom * (action > 0 ? 1.25 : .8));
+  }
+
+  // Tỉ lệ khi vừa khung so với cỡ thật: thiệp theo trình chỉnh thiệp, phong thư theo bề rộng phong thư đang hiển thị.
+  #fitScale() {
+    if (this.#viewName() !== 'envelope') return this.#editor?.fitScale ?? 0;
+    const width = this.#experience?.envelope.body.offsetWidth;
+    return width ? width / this.#zoom / ENVELOPE_NATURAL_WIDTH : 0;
+  }
+
+  // Đầy khung: thiệp phủ kín khung theo cạnh còn lại; phong thư rộng gần hết bề ngang khung.
+  #fillZoom() {
+    if (this.#viewName() !== 'envelope') return this.#editor?.fillZoom ?? 1;
+    const width = this.#experience?.envelope.body.offsetWidth / this.#zoom;
+    return width ? Math.max(1, this.#canvasView.clientWidth * .86 / width) : 1;
   }
 
   // Phong thư phóng theo cỡ khung nhân mức thu phóng. Đặt bằng px: Chrome không dựng lại khung chứa container query
@@ -1554,6 +1607,8 @@ export class CardStudio {
     const zoomed = this.#zoom !== 1;
     holder.style.width = zoomed ? `${this.#canvasView.clientWidth * this.#zoom}px` : '';
     holder.style.height = zoomed ? `${this.#canvasView.clientHeight * this.#zoom}px` : '';
+    // Phong thư có bề rộng tối đa; nhân theo mức thu phóng để phóng to được cả trên màn hình lớn.
+    holder.style.setProperty('--cs-zoom', String(this.#zoom));
   }
 
   // Khung đang cuộn khi phóng to: thiệp chính (và trang tự tạo) cuộn trong trình chỉnh thiệp, phong thư cuộn cả khung.
@@ -1562,7 +1617,11 @@ export class CardStudio {
   }
 
   #setZoom(value, anchor = null) {
-    const zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 100) / 100;
+    // Giới hạn theo cỡ thật (10%–300%), luôn cho phép Vừa khung.
+    const fit = this.#fitScale();
+    const min = Math.min(1, fit ? ZOOM_MIN / fit : ZOOM_MIN);
+    const max = Math.max(1, Math.min(ZOOM_RELATIVE_MAX, fit ? ZOOM_MAX / fit : ZOOM_MAX));
+    const zoom = Math.round(Math.min(max, Math.max(min, value)) * 10000) / 10000;
     const scroller = this.#zoomScroller();
     // Giữ nguyên điểm đang nhìn (giữa khung, hoặc chỗ con trỏ khi thu phóng bằng lăn chuột).
     const box = scroller.getBoundingClientRect();
@@ -1587,10 +1646,7 @@ export class CardStudio {
       restore();
       if (this.#zoomPending === ratio) this.#zoomPending = null;
     });
-    const { out, zoomIn, fit } = this.#zoomControls;
-    fit.textContent = Math.round(zoom * 100) + '%';
-    out.disabled = zoom <= ZOOM_MIN;
-    zoomIn.disabled = zoom >= ZOOM_MAX;
+    this.#zoomControl.refresh();
   }
 
   #openQuietly() {
@@ -1786,6 +1842,9 @@ export class CardStudio {
       this.#renderDetailsView(document);
       if (!from && this.#tab === 'reply') this.#revealResponse();
     }
-    else if (view === 'envelope') this.#experience.render(document);
+    else if (view === 'envelope') {
+      this.#experience.render(document);
+      this.#envStickers?.sync();
+    }
   }
 }

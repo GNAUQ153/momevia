@@ -5,6 +5,7 @@ import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
+import { exportSetPackage, inspectSetPackage, storeSetPackage } from './set-package.mjs';
 import { setLayoutFromDraft } from './set-layout.mjs';
 import { authoredSetDefinition, setEditorView } from './set-editor.mjs';
 import { serverText } from '../../shared/locale.mjs';
@@ -276,6 +277,28 @@ export function createStudioCatalog({
           action: 'updated', reason: null };
       });
     },
+    async exportPackage(actor, id) {
+      requireAdminPermission(actor, 'content');
+      const item = await get('set', id);
+      if (!item) throw notFound();
+      return exportSetPackage(item, setAssets, media);
+    },
+    async importPackage(actor, id, input) {
+      requireAdminPermission(actor, 'content');
+      const revision = requireCatalogRevision(input.expectedRevision);
+      const prepared = inspectSetPackage(id, input.bundle);
+      return mutate(actor, 'set', id, revision, async (current, tx) => {
+        if (current && hash(current.draft) !== hash(current.published))
+          throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
+        await this.requireSelectableStickers(null, prepared.definition.document, tx.connection);
+        await this.requireSelectableResources(null, prepared.definition.document, tx.connection);
+        const content = await storeSetPackage(prepared, setAssets, media);
+        const draft = draftContent('set', prepared.metadata, current?.draft, content);
+        return { patch: { draft, visible: current?.visible ?? false,
+          publishedRevision: current?.publishedRevision ?? null, published: current?.published ?? null },
+          action: current ? 'updated' : 'created', reason: null };
+      });
+    },
     async duplicateSet(actor, id, input) {
       requireAdminPermission(actor, 'content');
       const source = await get('set', input.sourceId);
@@ -360,15 +383,15 @@ export function createStudioCatalog({
       for (const { key, ref, placement } of cardStickerUses(current)) {
         if (existing.has(key + ':' + ref)) continue;
         const id = studioStickerReference(ref)?.id ?? stickerById(ref)?.id;
-        if (!id) throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+        if (!id) throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE', { items: String(ref) });
         if (!seen.has(id)) seen.set(id, await get('sticker', id, connection));
         const row = seen.get(id);
         const variant = row?.published?.definition;
         if (!row?.visible || !row.published?.placements?.includes(placement) ||
             (variant?.type === 'image' && studioStickerRef(id, row.publishedRevision, variant) !== ref))
-          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE', { items: id });
         if (variant?.type !== 'image' && studioStickerReference(ref))
-          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE');
+          throw catalogError(422, 'STUDIO_CATALOG_STICKER_UNAVAILABLE', { items: id });
       }
     },
     async requireSelectableResources(previous, current, connection) {
@@ -378,7 +401,7 @@ export function createStudioCatalog({
         if (!id || existing.get(key) === token) continue;
         if (!seen.has(id)) seen.set(id, await get('resource', id, connection));
         const resource = seen.get(id);
-        if (resource && !resource.visible) throw catalogError(422, 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE');
+        if (resource && !resource.visible) throw catalogError(422, 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE', { items: id });
       }
     },
     async command(actor, kind, id, command, input) {
@@ -393,10 +416,13 @@ export function createStudioCatalog({
             throw catalogError(422, 'STUDIO_CATALOG_RENDERER_REQUIRED');
           if (kind === 'sticker' && current.draft.definition?.type === 'image' && !current.draft.rights)
             throw catalogError(422, 'STUDIO_CATALOG_RIGHTS_REQUIRED');
+          // Gom đủ mọi chủ đề thiếu/ẩn để Admin sửa một lần.
+          const missing = [];
           for (const topicId of current.draft.topics) {
             const topic = await tx.item('topic', topicId) ?? baseline.get(catalogKey('topic', topicId));
-            if (!topic?.visible) throw catalogError(422, 'STUDIO_CATALOG_TOPIC_UNAVAILABLE');
+            if (!topic?.visible) missing.push(topicId);
           }
+          if (missing.length) throw catalogError(422, 'STUDIO_CATALOG_TOPIC_UNAVAILABLE', { items: missing.join(', ') });
           return { patch: { published: current.draft, publishedRevision: expectedRevision + 1, visible: true }, action: actions[command], reason };
         }
         if (current.publishedRevision == null || current.visible === (command === 'restore'))

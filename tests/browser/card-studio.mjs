@@ -275,6 +275,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
           ['envelope', 'card']);
         // Bìa (chữ trên phong thư đang đóng) thuộc nhóm Phong thư.
         await editor.locator('[data-sub-tab="cover"]').click();
+        // Bìa chỉ có dòng mở đầu (chưa có tên, ngày sự kiện): không được hiện chữ "null" ở chỗ trống.
+        const kicker = editor.locator('.cs-panel').getByLabel('Dòng mở đầu', { exact: true });
+        await kicker.fill('Thân mời');
+        await editor.locator('.cs-canvas .cs-cover__kicker').getByText('Thân mời').waitFor();
+        assert(!/null/.test(await editor.locator('.cs-canvas .cs-cover').first().textContent()), 'Bìa thiệp mời không hiện chữ null');
+        await kicker.fill('');
         await editor.locator('.cs-panel').getByLabel('Tiêu đề', { exact: true }).fill('Daisy & Ben');
         await editor.locator('.cs-canvas .cs-cover__title').getByText('Daisy & Ben').waitFor();
         await editor.locator('.cs-canvas .cs-cover__open').click();
@@ -685,12 +691,20 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+a');
     await panel.getByRole('button', { name: 'Gom nhóm', exact: true }).waitFor();
     await page.keyboard.press('Escape');
-    // Thu phóng khung thiết kế: phóng to, rồi bấm số phần trăm để về vừa khung.
+    // Thu phóng khung thiết kế: chọn 200% trong danh sách mức, rồi về Vừa khung.
     const zoomValue = studio.locator('.cs-zoom__value');
-    await studio.getByRole('button', { name: 'Phóng to', exact: true }).click();
-    assert.equal(await zoomValue.textContent(), '125%');
+    const fitText = await zoomValue.textContent();
     await zoomValue.click();
-    assert.equal(await zoomValue.textContent(), '100%');
+    await studio.getByRole('menuitemradio', { name: '200%', exact: true }).click();
+    assert.equal(await zoomValue.textContent(), '200%');
+    assert.equal(await zoomValue.getAttribute('aria-expanded'), 'false');
+    await zoomValue.click();
+    await studio.getByRole('menuitemradio', { name: 'Vừa', exact: true }).click();
+    assert.equal(await zoomValue.textContent(), fitText);
+    await zoomValue.click();
+    assert.equal(await studio.getByRole('menuitemradio', { name: 'Vừa', exact: true }).getAttribute('aria-checked'), 'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await zoomValue.getAttribute('aria-expanded'), 'false');
 
     const recipientText = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Tên người nhận' });
     await recipientText.click();

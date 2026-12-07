@@ -168,7 +168,8 @@ function metadataFields(kind, item, { inUploadForm = false } = {}) {
 }
 
 function setOperations(item) {
-  return `${editDesign(item)}<details><summary>${label('importSet')}</summary>
+  return `${editDesign(item)}${item.published?.definition?.authored
+    ? `<a class="btn btn--outline" href="/api/designs/admin/studio-catalog/set/${encodeURIComponent(item.id)}/package" download>${label('exportPackage')}</a>` : ''}<details><summary>${label('importSet')}</summary>
       <form data-catalog-import class="admin-filter-bar">
         ${field(label('sourceDraft'), input('draftId', '', { required: true, list: 'admin-catalog-drafts', maxlength: 36 }))}
         <datalist id="admin-catalog-drafts"></datalist>
@@ -305,6 +306,13 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       ${btn('submit', 'btn--outline', label('search'))}
       <button class="btn btn--dark" type="button" data-catalog-new hidden>${label('new')}</button>
     </form>
+    <form data-catalog-package class="admin-filter-bar" hidden>
+      <label class="field"><span>${label('packageFile')}</span>
+        <input name="packageFile" type="file" accept=".json,application/json" required />
+      </label>
+      ${btn('submit', 'btn--outline', label('importPackage'))}
+      <p role="alert"></p>
+    </form>
     <p role="status" data-catalog-storage></p>
     <div aria-live="polite" data-catalog-notice></div>
     <div data-catalog-list aria-live="polite"></div>
@@ -332,6 +340,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const storage = main.querySelector('[data-catalog-storage]');
   const browse = main.querySelector('[data-catalog-browse]');
   const detailScreen = main.querySelector('[data-catalog-detail-screen]');
+  const transfer = main.querySelector('[data-catalog-package]');
   const back = main.querySelector('[data-catalog-back]');
   const detail = main.querySelector('[data-catalog-detail]');
   const creation = main.querySelector('[data-catalog-new]');
@@ -365,6 +374,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       const result = await api.get(route + '?' + params, { signal: active.signal });
       if (active.signal.aborted) return;
       canWrite = result.storage.available;
+      transfer.hidden = !canWrite || kindValue() !== 'set';
       currentPage = result.pagination.page;
       if (globalThis.location?.pathname === '/admin/studio-catalog') {
         const url = new URL(location.href);
@@ -614,6 +624,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       pricing: filters.elements.pricing.value, page: currentPage });
     const state = kindStates.get(kind);
     activeKind = kind;
+    transfer.hidden = !canWrite || kind !== 'set';
     creation.hidden = true;
     filters.elements.kind.value = kind;
     filters.elements.q.value = state?.q ?? '';
@@ -631,6 +642,42 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     list.innerHTML = `<p role="status">${text('system.loading')}</p>`;
     applyFilters(currentPage);
   }
+  transfer.addEventListener('submit', async event => {
+    event.preventDefault();
+    const file = transfer.elements.packageFile.files[0];
+    const submit = transfer.querySelector('button[type=submit]');
+    const output = transfer.querySelector('[role=alert]');
+    submit.disabled = true;
+    output.textContent = '';
+    try {
+      if (!file || file.size > 32 * 1024 * 1024) throw new Error(t(link('invalidPackage')));
+      let bundle;
+      try { bundle = JSON.parse(await file.text()); }
+      catch { throw new Error(t(link('invalidPackage'))); }
+      if (bundle?.format !== 'momevia-studio-set' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(bundle.id))
+        throw new Error(t(link('invalidPackage')));
+      const endpoint = itemPath('set', bundle.id);
+      const current = await api.get(endpoint, { signal: life.signal }).catch(error => {
+        if (error.status === 404) return null;
+        throw error;
+      });
+      if (current && !globalThis.confirm(t(link('confirmPackageUpdate')))) return;
+      const { item } = await api.post(endpoint + '/package', {
+        expectedRevision: current?.item.revision ?? 0, bundle,
+      }, { signal: life.signal });
+      transfer.reset();
+      output.textContent = t(link('packageImported'));
+      await load(1);
+      if (life.signal.aborted) return;
+      enterDetail(submit, item.id);
+      await show('set', item);
+      detail.querySelector('[data-catalog-detail-heading]')?.focus();
+    } catch (error) {
+      if (!life.signal.aborted) output.innerHTML = failure(error);
+    } finally {
+      submit.disabled = false;
+    }
+  }, { signal: life.signal });
   filters.addEventListener('submit', event => {
     event.preventDefault();
     applyFilters();

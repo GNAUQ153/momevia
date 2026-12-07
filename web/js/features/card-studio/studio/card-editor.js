@@ -27,6 +27,8 @@ export class CardEditor {
   #gesture = null;
   #scale = 1;
   #zoom = 1;
+  #base = 0;
+  #fill = 1;
   element;
 
   /**
@@ -157,6 +159,16 @@ export class CardEditor {
     }
   }
 
+  /** Tỉ lệ thiệp khi vừa khung so với cỡ thật (0 khi chưa đo được). */
+  get fitScale() {
+    return this.#base;
+  }
+
+  /** Mức thu phóng (so với vừa khung) để thiệp phủ kín khung theo cạnh còn lại. */
+  get fillZoom() {
+    return this.#fill;
+  }
+
   /** Thu phóng so với cỡ vừa khung (1 = vừa khung). Thiệp lớn hơn khung thì khung cuộn được. */
   setZoom(zoom) {
     this.#zoom = zoom;
@@ -167,7 +179,11 @@ export class CardEditor {
     const box = this.element.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const padding = Math.min(48, box.width * .06);
-    const base = Math.max(.1, Math.min((box.width - padding * 2) / CARD_SIZE.width, (box.height - padding * 2) / CARD_SIZE.height));
+    const across = (box.width - padding * 2) / CARD_SIZE.width;
+    const down = (box.height - padding * 2) / CARD_SIZE.height;
+    const base = Math.max(.1, Math.min(across, down));
+    this.#base = base;
+    this.#fill = Math.max(1, Math.max(across, down) / base);
     this.#scale = base * this.#zoom;
     const width = CARD_SIZE.width * this.#scale;
     const height = CARD_SIZE.height * this.#scale;

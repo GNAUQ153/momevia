@@ -1,12 +1,11 @@
 import { localizedError } from '../../shared/http.mjs';
 import { PayOsBudget } from './payos-budget.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
-import { createMomoProvider, createPayOsProvider, PaymentLinkOutcomeUnknown } from './providers.mjs';
+import { createMomoProvider, createPayOsProvider } from './providers.mjs';
 import { canonicalText } from '../../../web/js/shared/locale.js';
 import { RefundReviewService } from './refund-review.mjs';
 import { paymentReference } from './settlement-evidence.mjs';
 import { configuredPaymentScope, samePaymentScope } from './payment-scope.mjs';
-import { isPaidTemplatePrice } from '../../../web/js/shared/template-price.js';
 
 export function paymentMethods(env = process.env) {
   if (env.PAYMENT_ENABLED !== 'true' || env.CHECKOUT_STORAGE !== 'mysql'
@@ -27,14 +26,14 @@ export function paymentMethods(env = process.env) {
 }
 
 export class PaymentService {
-  constructor({ repository, catalog, checkout, env = process.env, providers = null, reconcileLimiter = null }) {
-    Object.assign(this, { repository, catalog, checkout, env, providers });
+  // Mua mẫu đã gỡ: dịch vụ chỉ còn tra cứu, đối soát, hoàn tiền và webhook cho đơn cũ (và chuyển webhook gói thiệp).
+  constructor({ repository, env = process.env, providers = null, reconcileLimiter = null }) {
+    Object.assign(this, { repository, env, providers });
     this.refundReview = new RefundReviewService({ repository: repository.refunds, env });
     // One lookup per buyer/order/30 seconds; limits provider API abuse in a single-process deployment.
     this.reconcileLimiter = reconcileLimiter || new RateLimiter({ limit: 1, windowMs: 30_000, maxKeys: 5000 });
     this.payOsBudget = new PayOsBudget(repository.client, env);
     this.ownsReconcileLimiter = !reconcileLimiter;
-    this.pendingLinks = new Map();
   }
   close() { if (this.ownsReconcileLimiter) this.reconcileLimiter.close(); }
   provider(name) {
@@ -44,99 +43,6 @@ export class PaymentService {
     return null;
   }
   methods() { return paymentMethods(this.env); }
-  requireReady(name) {
-    if (!this.methods().some(x => x.id === name)) throw localizedError(503, 'errors.payment.method');
-    if (this.env.NODE_ENV === 'production' && this.env.PAYMENT_ENV !== 'production')
-      throw localizedError(503, 'errors.payment.testDisabled');
-    const base = new URL(this.env.PUBLIC_BASE_URL || 'http://localhost:4100');
-    if (base.protocol !== 'https:' || !base.hostname.includes('.'))
-      throw localizedError(503, 'errors.payment.url');
-    return base;
-  }
-  // Chỉ mở mua thêm trong cấu hình QA đã có cả quota và khóa scope.
-  repurchaseAvailable() {
-    return this.repository.quotaEnabled === true && this.repository.scopedCheckout === true
-      && ['test', 'development'].includes(this.env.NODE_ENV)
-      && this.env.PAYMENT_LIVE_ENABLED !== 'true' && !Object.keys(this.env).some(key => key.startsWith('RAILWAY_'))
-      && configuredPaymentScope(this.env, 'momo') === true && this.methods().some(method => method.id === 'momo');
-  }
-  async repurchaseCandidate(user, templateId) {
-    if (!this.repurchaseAvailable()) throw localizedError(503, 'errors.payment.method');
-    return { previousOrderId: await this.repository.repurchaseCandidate(user.sub, templateId) };
-  }
-  async create(user, templateId, method, previousOrderId) {
-    if (previousOrderId !== undefined) {
-      if (!this.repurchaseAvailable() || method !== 'momo') throw localizedError(503, 'errors.payment.method');
-      if (typeof previousOrderId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(previousOrderId))
-        throw localizedError(400, 'errors.payment.invalidOrder');
-    }
-    const base = this.requireReady(method);
-    const template = await this.catalog.getTemplate(templateId);
-    const amount = template.price;
-    if (!isPaidTemplatePrice(amount))
-      throw localizedError(400, 'errors.payment.priceRange');
-    if (this.env.CHECKOUT_STORAGE !== 'mysql' || this.env.IDENTITY_STORAGE !== 'mysql' || this.env.CATALOG_STORAGE !== 'mysql')
-      throw localizedError(503, 'errors.payment.storage');
-    if (previousOrderId === undefined && this.checkout && await this.checkout.hasLicense(user.sub, templateId))
-      throw localizedError(409, 'errors.payment.alreadyLicensed');
-    // Mua lần đầu giữ khóa cũ; mua thêm dùng ID đơn đã tiêu hao làm khóa retry.
-    const intent = await this.repository.createPending({
-      userId: user.sub, templateId, title: template.title, amount, provider: method,
-      isTest: this.env.PAYMENT_ENV !== 'production',
-      ...(previousOrderId === undefined ? {} : { previousOrderId }),
-    });
-    // A stale/settled intent is not a new checkout; never return it as a successful create.
-    if (intent.status !== 'pending') throw localizedError(409, 'errors.payment.previousClosed');
-    // Check the provider BEFORE returning any cached checkout link.
-    if (intent.provider !== method) throw localizedError(409, 'errors.payment.otherMethod');
-    if (intent.checkoutUrl) return intent;
-    if (this.pendingLinks.has(intent.id)) return this.pendingLinks.get(intent.id);
-    const work = this.pendingLink(user, intent, base);
-    this.pendingLinks.set(intent.id, work);
-    try { return await work; } finally { this.pendingLinks.delete(intent.id); }
-  }
-  async pendingLink(user, intent, base) {
-    const readPending = async () => {
-      const latest = await this.repository.forUser(intent.orderId, user.sub);
-      if (!latest || latest.id !== intent.id || latest.status !== 'pending'
-        || latest.provider !== intent.provider || latest.isTest !== intent.isTest)
-        throw localizedError(409, 'errors.payment.previousClosed');
-      return latest;
-    };
-    const latest = await readPending();
-    if (latest.checkoutUrl) return latest;
-    const recover = async () => {
-      const record = await readPending();
-      return record.checkoutUrl ? record : { ...record, checkoutUrl: null, linkState: 'unconfirmed' };
-    };
-    let link;
-    try { link = await this.createLink(latest, base, latest.provider); }
-    catch (error) {
-      if (error instanceof PaymentLinkOutcomeUnknown) return recover();
-      throw error;
-    }
-    // Another process can win the write or settlement can close the order during provider I/O.
-    let saved;
-    try { saved = await this.repository.setLink(latest.id, link); }
-    catch { return recover(); }
-    if (saved) return { ...latest, ...link };
-    const winner = await readPending();
-    if (!winner.checkoutUrl) throw localizedError(409, 'errors.payment.previousClosed');
-    return winner;
-  }
-  async createLink(intent, base, method) {
-    const provider = this.provider(method);
-    const urls = {
-      returnUrl: new URL(`/payment-result/${encodeURIComponent(intent.orderId)}`, base).href,
-      cancelUrl: new URL(`/payment-result/${encodeURIComponent(intent.orderId)}`, base).href,
-      ipnUrl: new URL(`/api/checkout/payments/webhooks/${method}`, base).href,
-    };
-    const issue = () => provider.create({
-      code: intent.code, amount: intent.amount,
-      description: `MOMEVIA ${intent.code}`, ...urls
-    });
-    return method === 'payos' ? this.payOsBudget.run(issue) : issue();
-  }
   async webhook(providerName, body) {
     // In-flight payment callbacks still need processing when new checkout creation is disabled.
     // Disabling NEW live checkouts must not discard signed callbacks from payments

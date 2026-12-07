@@ -11,11 +11,8 @@ const env = {
   CHECKOUT_STORAGE:'mysql', IDENTITY_STORAGE:'mysql', CATALOG_STORAGE:'mysql',
   MOMO_PARTNER_CODE:'MOMOX', MOMO_ACCESS_KEY:'accesskey', MOMO_SECRET_KEY:'secretkey',
 };
-const buyer={sub:'user-123'};
-const providers={momo:{async create(){return {checkoutUrl:'https://test-payment.momo.vn/gateway/abc',qrPayload:'',providerPaymentId:'some-id'};}}};
-function fixture(repo, cfg=env, checkout={hasLicense:async()=>false}){
-  return new PaymentService({repository:repo, env:cfg, providers, checkout,
-    catalog:{getTemplate:async()=>({id:'template-1',title:'Mẫu sinh nhật',price:25000})}});
+function fixture(repo, cfg=env){
+  return new PaymentService({repository:repo, env:cfg, providers:{}});
 }
 
 test('disabled payments never expose online payment methods',()=>{
@@ -23,33 +20,11 @@ test('disabled payments never expose online payment methods',()=>{
   assert.deepEqual(paymentMethods({...env, NODE_ENV:'production'}),[]);
 });
 
-test('v1.1 enforces MySQL mode, HTTPS public callbacks and license ownership', async()=>{
+test('Mua mẫu đã gỡ: dịch vụ thanh toán chỉ liệt kê phương thức, không còn tạo đơn mua mẫu', ()=>{
   const svc=fixture({});
   assert.deepEqual(svc.methods(),[{id:'momo',label:'Ví MoMo'}]);
-  await assert.rejects(fixture({}, {...env,PUBLIC_BASE_URL:'http://localhost:4100'}).create(buyer,'template-1','momo'),{status:503});
-  await assert.rejects(fixture({}, {...env,CHECKOUT_STORAGE:'json'}).create(buyer,'template-1','momo'),{status:503});
-  await assert.rejects(fixture({},env,{hasLicense:async()=>true}).create(buyer,'template-1','momo'),{status:409});
-  await assert.rejects(fixture({},env).create(buyer,'template-1','payos'),{status:503});
-});
-
-test('create returns PENDING link without giving access before a verified webhook', async()=>{
-  let granted=false;
-  const calls=[];
-  const repo={
-    async createPending(q){calls.push(q);return {id:'intent',orderId:'ord',code:'1000012345',provider:q.provider,amount:q.amount,status:'pending'};},
-    async forUser(orderId, userId) {
-      assert.equal(userId, buyer.sub);
-      return {id:'intent',orderId,code:'1000012345',provider:'momo',amount:25000,status:'pending'};
-    },
-    async setLink(id,link){ calls.push({id,link}); return true; },
-  };
-  const result=await fixture(repo).create(buyer,'template-1','momo');
-  assert.equal(result.status,'pending');
-  assert.equal(result.orderId,'ord');
-  assert.equal(result.checkoutUrl,'https://test-payment.momo.vn/gateway/abc');
-  assert.equal(calls[0].userId,buyer.sub);
-  assert.equal(calls[0].amount,25000);
-  assert.equal(granted,false);
+  assert.equal(svc.create, undefined);
+  svc.close();
 });
 
 test('MoMo provider produces valid request signature and checks signed IPN; rejects forgery', async()=>{

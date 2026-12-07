@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { MySqlCheckoutRepository } from '../../src/modules/checkout/mysql.repository.mjs';
 import { MySqlGiftsRepository, MySqlRepliesRepository } from '../../src/modules/gifts/mysql.repositories.mjs';
-import { CheckoutService } from '../../src/modules/checkout/checkout.service.mjs';
 
 const userId = randomUUID();
 const templateId = 'demo_paid_template';
@@ -84,11 +83,6 @@ test('duplicate demo key cannot restore a revoked entitlement or return a false 
   assert.match(sql,/e\.revoked_at IS NULL/);
   assert.match(sql,/e\.order_id=o\.id/);
   assert.deepEqual(params,[userId,templateId]);
-});
-
-test('checkout service never grants paid rights when demo mode is disabled', async () => {
-  const service=new CheckoutService({repository:{},config:{demoEnabled:false},catalog:{getTemplate(){throw Error('unreachable');}}});
-  await assert.rejects(service.purchase({sub:userId},templateId),{status:503});
 });
 
 test('gift reply uses one SQL transaction and atomic increment, and rejects expired gifts', async () => {

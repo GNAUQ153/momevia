@@ -1,15 +1,18 @@
+import { mountRsvp } from '../../gifts/rsvp.js';
+import { mountCardReply } from '../../gifts/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardPages, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { resourceChoices } from '../../../shared/card-studio/managed-resources.js';
 import { CardEditor } from './card-editor.js';
+import { elementBounds, unionBounds } from './selection-geometry.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
-import { buildPanel, elementPanel, newElement, newSticker } from './panels.js';
+import { buildPanel, elementPanel, newElement, newSticker, selectionPanel } from './panels.js';
 import { icon } from './icons.js';
 import { remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
@@ -32,7 +35,7 @@ const GROUPS = {
   reply: ['reply'],
 };
 const LEGACY = { envelope: ['liner'] };
-// Thiệp chúc có Vật phẩm, thiệp mời có Chi tiết; các mục còn lại giống nhau.
+// Thiệp chúc: Phong thư, Thiệp chính, Vật phẩm, Phản hồi. Thiệp mời: Phong thư, Thiệp chính, Chi tiết, Phản hồi.
 const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
 const INVITATION_TABS = new Set(['cover']);
 // Sticker kèm theo và Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
@@ -51,6 +54,10 @@ const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(
 const CARD_TABS = new Set([...GROUPS.paper, ...GROUPS.card, ...GROUPS.details, 'card-stickers']);
 const stageOf = tab => (CARD_TABS.has(tab) || groupOf(tab) === 'items' ? 'card' : groupOf(tab) === 'reply' ? null : 'envelope');
 const horizontalRail = '(max-width: 860px)';
+// Các mức thu phóng của khung thiết kế, tính theo cỡ vừa khung (1).
+const ZOOM_STEPS = [.5, .75, 1, 1.25, 1.5, 2, 2.5, 3];
+const ZOOM_MIN = ZOOM_STEPS[0];
+const ZOOM_MAX = ZOOM_STEPS.at(-1);
 const caption = (tag, className, label) => {
   const node = html(tag, className);
   setText(node, label);
@@ -67,6 +74,14 @@ export class CardStudio {
   #signal;
   #tab;
   #selection = null;
+  // Chọn nhiều phần tử trên thiệp (từ 2 trở lên); khi chỉ chọn một thì dùng #selection.
+  #selectedIds = [];
+  #multiButton = null;
+  // Thông báo Gói thiệp khi người gửi chọn sticker, hiệu ứng hoặc nhạc thuộc gói.
+  #nudgeRegion = null;
+  #nudgeTimer = 0;
+  #nudgeMuted = new Set();
+  #nudgeShown = new Map();
   #pageId = 'main';
   #panel = null;
   #panelKey = '';
@@ -80,6 +95,9 @@ export class CardStudio {
   #detailsPage = 'hub';
   #envelopeTools;
   #canvasHint;
+  #zoom = 1;
+  #zoomPending = null;
+  #zoomControls = null;
   #experience;
   #editor;
   #api;
@@ -182,7 +200,7 @@ export class CardStudio {
   }
 
   #pageDesign(design) {
-    return { ...design, card: this.#page(design) };
+    return { ...design, card: pageViewCard(design, this.#pageId) };
   }
 
   #selectPage(id) {
@@ -216,18 +234,35 @@ export class CardStudio {
       design.pages ??= cardPages(design);
       mutate(design, document);
     }, t('cardStudio.tf.pages'), options);
-    const insertCopy = (source, label) => {
+    // Bản sao lệch 18px, đặt ngay trên bản gốc cuối cùng. Sao cả một nhóm thì bản sao thành nhóm mới,
+    // sao một phần tử lẻ trong nhóm thì bản sao vẫn ở trong nhóm đó.
+    const insertCopy = (sources, label) => {
+      const list = (Array.isArray(sources) ? sources : [sources]).filter(Boolean);
+      if (!list.length) return;
       const offset = value => Math.min(CARD_LIMITS.coordinate, value + 18);
-      const copy = { ...structuredClone(source), id: elementId(), x: offset(source.x), y: offset(source.y), locked: false };
+      const groups = new Map();
+      const copies = list.map(source => {
+        const copy = { ...structuredClone(source), id: elementId(), x: offset(source.x), y: offset(source.y), locked: false };
+        delete copy.node;
+        if (source.group && list.filter(item => item.group === source.group).length > 1) {
+          if (!groups.has(source.group)) groups.set(source.group, elementId());
+          copy.group = groups.get(source.group);
+        }
+        return copy;
+      });
       update((design, document) => {
         const elements = studio.#page(design).elements;
-        const index = elements.findIndex(item => item.id === source.id);
-        elements.splice(index < 0 ? elements.length : index + 1, 0, copy);
-        declareImages(document, [copy.props.assetId, ...(copy.props.photoAssetIds ?? []),
-          ...(copy.props.prizes ?? []).map(prize => prize.assetId)].filter(Boolean));
+        const index = Math.max(-1, ...list.map(source => elements.findIndex(item => item.id === source.id)));
+        elements.splice(index < 0 ? elements.length : index + 1, 0, ...copies);
+        declareImages(document, copies.flatMap(copy => [copy.props.assetId, ...(copy.props.photoAssetIds ?? []),
+          ...(copy.props.prizes ?? []).map(prize => prize.assetId)]).filter(Boolean));
       }, label);
-      if (find(studio.#document().cardStudio, copy.id)) studio.#select(copy.id);
+      const design = studio.#document().cardStudio;
+      const added = copies.map(copy => copy.id).filter(id => find(design, id));
+      if (added.length) studio.#selectMany(added);
     };
+    // Phần tử đang chọn (không khoá) trên trang đang mở, theo mã.
+    const movable = (design, ids) => studio.#page(design).elements.filter(item => ids.includes(item.id) && !item.locked);
     const pendingItems = new Map();
     const photoCollection = (design, target, id) => {
       const item = target === 'card' ? find(design, id) : design.envelope.stickers.find(candidate => candidate.id === id);
@@ -316,15 +351,13 @@ export class CardStudio {
           if (assetId) releaseUnusedAssets(document, [assetId]);
         }, decorLabel);
       },
-      // Trang A4 của phần Chi tiết (thiệp mời): trang trắng hoặc trang mẫu dựng sẵn, giấy theo bộ thiết kế đang dùng.
+      // Trang A4 của phần Chi tiết (thiệp mời): trang trắng hoặc trang mẫu dựng sẵn, giấy theo thiệp chính.
       addDetailPage(templateId = 'blank') {
         const id = elementId();
         pageUpdate(design => {
           if (design.mode !== 'invitation') return;
           if (design.pages.length >= CARD_LIMITS.pages) throw new Error(t('cardStudio.page.limit', { count: CARD_LIMITS.pages }));
-          const card = catalogTemplateRef(design.templateId) ? { ...design.card }
-            : createCardDesign({ templateId: design.templateId, copy: t }).card;
-          card.elements = detailPageElements(templateId, { design, copy: t });
+          const card = { ...design.card, elements: detailPageElements(templateId, { design, copy: t }) };
           for (const item of card.elements) {
             if (item.type === 'text') item.props.font = preferredResource('font', CARD_CHOICES.font, item.props.font);
           }
@@ -341,7 +374,7 @@ export class CardStudio {
           if (index < 0 || id === 'main') return;
           const copy = structuredClone(pageCard(design, id));
           for (const element of copy.elements) element.id = elementId();
-          design.pages.splice(index + 1, 0, { id: copyId, title: design.pages[index].title, card: copy });
+          design.pages.splice(index + 1, 0, { ...design.pages[index], id: copyId, card: copy });
         });
         if (cardPages(studio.#document().cardStudio).some(page => page.id === copyId)) studio.#openDetailPage(copyId);
       },
@@ -380,6 +413,7 @@ export class CardStudio {
       // Nội dung chi tiết (chỉ thiệp mời): khối nằm ngay dưới thiệp chính, không phải vật phẩm trong phong thư.
       detailBlocks: () => studio.#document().cardStudio.details?.blocks ?? [],
       addDetailBlock(type) {
+        if (type === 'music') void studio.#planNudge('music');
         const block = createDetailBlock(type);
         if (block.trackId) block.trackId = preferredResource('music', CARD_RECORD_TRACKS, block.trackId);
         update(design => {
@@ -525,6 +559,7 @@ export class CardStudio {
         }, t('cardStudio.packet.history'));
       },
       setItem(key, item) {
+        if (key === 'record' && item) void studio.#planNudge('music');
         pendingItems.delete(key);
         if (key === 'video' && !item) pendingItems.delete('poster');
         writeItem(key, item, key === 'sticker' && item?.assetId ? 'image' : undefined);
@@ -557,6 +592,7 @@ export class CardStudio {
         }
       },
       async attachItem(key, file, { fullTrack = false } = {}) {
+        if (key === 'record') void studio.#planNudge('music');
         const files = Array.isArray(file) ? file : [file];
         if (files.length > (key === 'photo' ? CARD_LIMITS.printPhotos : 1)) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
         if (!files.length) return;
@@ -662,6 +698,8 @@ export class CardStudio {
       },
       // Gói thiệp: Admin chọn sticker/hiệu ứng bị khóa và khóa nhạc; người gửi vẫn thử được, chỉ trả phí khi gửi.
       cardPlan: () => studio.#host.cardPlan?.active ? studio.#host.cardPlan : null,
+      // Người gửi vừa chọn một mục: nếu thuộc Gói thiệp thì báo nhẹ ngay trên khung thiết kế.
+      planNudge: (kind, id, name) => void studio.#planNudge(kind, id, name),
       planLocked(kind, id) {
         const plan = studio.#host.cardPlan;
         if (!plan?.active) return false;
@@ -759,6 +797,9 @@ export class CardStudio {
       text: element => cardText(studio.#document(), element),
       placeholder: element => t(`cardStudio.placeholder.${element.props.binding && element.props.binding !== 'none' ? element.props.binding : 'text'}`),
       selection: () => studio.#selection,
+      selected: () => [...studio.#selectedIds],
+      selectElements: ids => studio.#selectMany(ids),
+      clearSelection: () => studio.#select(null),
       update,
       updateBinding: (key, value) => studio.#safe(() => studio.#host.commit(next => { next.document.bindings[key].value = value; },
         t('cardStudio.history.text'), { merge: `binding.${key}` })),
@@ -821,20 +862,85 @@ export class CardStudio {
         }, t('cardStudio.history.sticker'));
       },
       removeElement(id, reason) {
+        this.removeElements([id], reason);
+      },
+      removeElements(ids, reason) {
         update((design, document) => {
           const previous = assetIds(document);
           const page = studio.#page(design);
-          page.elements = page.elements.filter(item => item.id !== id);
+          page.elements = page.elements.filter(item => !ids.includes(item.id));
           releaseUnusedAssets(document, previous);
         },
           t(reason === 'cut' ? 'cardStudio.history.cut' : 'cardStudio.history.delete'));
-        if (studio.#selection === id) studio.#select(null);
+        if (ids.includes(studio.#selection) || studio.#selectedIds.some(id => ids.includes(id))) studio.#select(null);
       },
       duplicate(id) {
-        const source = find(studio.#document().cardStudio, id);
-        if (source) insertCopy(source, t('cardStudio.history.duplicate'));
+        this.duplicateElements([id]);
       },
-      paste: source => insertCopy(source, t('cardStudio.history.paste')),
+      duplicateElements(ids) {
+        const design = studio.#document().cardStudio;
+        const sources = studio.#page(design).elements.filter(item => ids.includes(item.id));
+        if (sources.length) insertCopy(sources, t('cardStudio.history.duplicate'));
+      },
+      paste: sources => insertCopy(sources, t('cardStudio.history.paste')),
+      // Kéo hoặc nhích nhiều phần tử: một bước hoàn tác cho cả vùng chọn.
+      moveElements(changes, mode) {
+        update(design => {
+          for (const { id, x, y } of changes) {
+            const item = find(design, id);
+            if (item && !item.locked) Object.assign(item, { x, y });
+          }
+        }, t('cardStudio.history.element'), mode === 'nudge' ? { merge: `elements.${changes.map(change => change.id).join(',')}.nudge` } : undefined);
+      },
+      groupElements(ids) {
+        if (ids.length < 2) return;
+        const group = elementId();
+        update(design => {
+          for (const item of studio.#page(design).elements) if (ids.includes(item.id)) item.group = group;
+        }, t('cardStudio.history.group'));
+        studio.#selectMany(ids);
+      },
+      ungroupElements(ids) {
+        update(design => {
+          for (const item of studio.#page(design).elements) if (ids.includes(item.id)) delete item.group;
+        }, t('cardStudio.history.ungroup'));
+        studio.#selectMany(ids);
+      },
+      // Căn theo mép/tâm của cả vùng chọn (hộp bao đã tính góc xoay).
+      alignElements(ids, edge) {
+        update(design => {
+          const items = movable(design, ids);
+          if (items.length < 2) return;
+          const area = unionBounds(items);
+          for (const item of items) {
+            const box = elementBounds(item);
+            if (edge === 'left') item.x += area.x - box.x;
+            else if (edge === 'center') item.x += area.x + area.width / 2 - (box.x + box.width / 2);
+            else if (edge === 'right') item.x += area.x + area.width - (box.x + box.width);
+            else if (edge === 'top') item.y += area.y - box.y;
+            else if (edge === 'middle') item.y += area.y + area.height / 2 - (box.y + box.height / 2);
+            else if (edge === 'bottom') item.y += area.y + area.height - (box.y + box.height);
+            item.x = Math.round(item.x * 10) / 10;
+            item.y = Math.round(item.y * 10) / 10;
+          }
+        }, t('cardStudio.history.align'));
+      },
+      // Dàn đều khoảng cách giữa các phần tử theo chiều ngang hoặc dọc (từ 3 phần tử).
+      distributeElements(ids, axis) {
+        update(design => {
+          const items = movable(design, ids);
+          if (items.length < 3) return;
+          const [start, size] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
+          const boxes = items.map(item => ({ item, box: elementBounds(item) })).sort((a, b) => a.box[start] - b.box[start]);
+          const area = unionBounds(items);
+          const gap = (area[size] - boxes.reduce((sum, entry) => sum + entry.box[size], 0)) / (boxes.length - 1);
+          let cursor = area[start];
+          for (const { item, box } of boxes) {
+            item[start] = Math.round((item[start] + cursor - box[start]) * 10) / 10;
+            cursor += box[size] + gap;
+          }
+        }, t('cardStudio.history.align'));
+      },
       reorder(id, direction) {
         update(design => {
           const list = studio.#page(design).elements;
@@ -867,6 +973,7 @@ export class CardStudio {
       showTab: tab => studio.#showTab(tab),
       // Nhạc nền: một bài trong thư viện hoặc tệp người gửi tải từ máy; đổi nguồn thì bỏ khai báo tệp cũ.
       setMusicTrack(trackId) {
+        void studio.#planNudge('music');
         update((design, document) => {
           const previous = design.music?.assetId;
           design.music = { trackId };
@@ -875,6 +982,7 @@ export class CardStudio {
       },
       async uploadMusic(file) {
         if (pendingItems.has('music')) return;
+        void studio.#planNudge('music');
         const token = Symbol();
         pendingItems.set('music', token);
         studio.#renderPanel(true);
@@ -1014,7 +1122,15 @@ export class CardStudio {
     const panel = html('aside', 'cs-panel', html('div', 'cs-panel__head', this.#panelTitle, this.#panelToggle), this.#panelBody);
     setAttr(panel, 'aria-label', message('cardStudio.panel.label'));
     this.#canvasView = html('div', 'cs-canvas__view');
-    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView);
+    // Khung thiết kế đổi cỡ (xoay máy, thu gọn bảng): phong thư đang phóng to đo lại theo khung mới.
+    const resize = new ResizeObserver(() => this.#sizeEnvelope());
+    resize.observe(this.#canvasView);
+    this.#signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+    // Vùng thông báo luôn có sẵn (aria-live) để trình đọc màn hình đọc ngay khi thông báo Gói thiệp hiện ra.
+    this.#nudgeRegion = html('div', 'cs-plan-nudge-region');
+    this.#nudgeRegion.setAttribute('role', 'status');
+    this.#nudgeRegion.setAttribute('aria-live', 'polite');
+    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#nudgeRegion);
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
     this.#createViews();
     const tools = html('div', 'cs-studio__tools', this.#rail, panel);
@@ -1044,13 +1160,16 @@ export class CardStudio {
       text: element => cardText(this.#document(), element),
       placeholder: element => this.#api.placeholder(element),
       labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
-      onSelect: id => this.#select(id, { fromCanvas: true }),
+      onSelect: (id, ids) => (ids.length > 1 ? this.#selectMany(ids, { fromCanvas: true }) : this.#select(id, { fromCanvas: true })),
       // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
       onFit: scale => this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px'),
       onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
-      onDelete: (id, reason) => this.#api.removeElement(id, reason),
-      onDuplicate: id => this.#api.duplicate(id),
-      onPaste: source => this.#api.paste(source),
+      onMove: (changes, mode) => this.#api.moveElements(changes, mode),
+      onDelete: (ids, reason) => this.#api.removeElements(ids, reason),
+      onDuplicate: ids => this.#api.duplicateElements(ids),
+      onPaste: sources => this.#api.paste(sources),
+      onGroup: ids => this.#api.groupElements(ids),
+      onUngroup: ids => this.#api.ungroupElements(ids),
       onEditText: id => {
         this.#select(id);
         this.#setPanelCollapsed(false);
@@ -1074,10 +1193,25 @@ export class CardStudio {
   }
 
   #select(id, { fromCanvas = false } = {}) {
-    if (this.#selection === id) return;
+    if (this.#selection === id && this.#selectedIds.length < 2) return;
     this.#selection = id;
+    this.#selectedIds = id ? [id] : [];
     this.#editor.select(id);
     if (fromCanvas && id) {
+      if (!this.#customPage()) this.#tab = 'card';
+      this.#setPanelCollapsed(false);
+    }
+    this.#renderPanel(true);
+    this.#syncRail();
+  }
+
+  // Chọn nhiều phần tử: bảng trái chuyển sang Gom nhóm, Căn chỉnh và thao tác chung cho cả vùng chọn.
+  #selectMany(ids, { fromCanvas = false } = {}) {
+    if (ids.length < 2) return this.#select(ids[0] ?? null, { fromCanvas });
+    this.#selection = null;
+    this.#selectedIds = [...ids];
+    this.#editor.select(ids);
+    if (fromCanvas) {
       if (!this.#customPage()) this.#tab = 'card';
       this.#setPanelCollapsed(false);
     }
@@ -1109,6 +1243,7 @@ export class CardStudio {
     if (next === this.#pageId) return;
     this.#pageId = next;
     this.#selection = null;
+    this.#selectedIds = [];
     this.#editor.select(null);
   }
 
@@ -1169,15 +1304,22 @@ export class CardStudio {
     const active = this.#api.state.detailBlock;
     // Chỉ vẽ lại khi nội dung chi tiết đổi: sửa phong thư hay thiệp chính không làm bản đồ Google tải lại.
     const signature = JSON.stringify([globalThis.document.documentElement.lang, design.mode, design.details, design.event, design.pages,
-      design.card, document.bindings, document.personalization?.mode]);
+      design.card, design.replyCard, document.bindings, document.personalization?.mode]);
     if (signature === this.#detailsSignature && this.#detailsView && holder.isConnected) {
       for (const node of this.#detailsView.element.querySelectorAll('[data-block-id]')) node.classList.toggle('is-selected', node.dataset.blockId === active);
       return;
     }
     this.#detailsSignature = signature;
     const previous = this.#detailsView;
+    const invitation = design.mode === 'invitation';
+    const enabled = invitation ? cardRsvpEnabled(design) : design.event?.reply;
+    const mountResponse = enabled ? (host, signal) => {
+      const config = design.replyCard;
+      if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config });
+      else mountCardReply(host, { gift: { deliveryMode: 'single' }, preview: true, config, signal });
+    } : undefined;
     this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true,
-      text: element => cardText(document, element) });
+      responsePage: true, mountResponse, text: element => cardText(document, element) });
     // Bản đồ cùng địa chỉ: đưa khung cũ sang chỗ mới. moveBefore (Chrome 133+) giữ nguyên trang đã tải;
     // trình duyệt chưa hỗ trợ thì dùng khung mới (tải lại một lần).
     if (previous) {
@@ -1203,6 +1345,7 @@ export class CardStudio {
   // 'flow': thiệp chính của thiệp mời và nội dung chi tiết bên dưới, đúng thứ tự người nhận lướt xem.
   // 'card': thiệp chúc hoặc trang tự tạo đang mở. 'envelope': phong thư và vật phẩm.
   #viewName() {
+    if (this.#tab === 'reply') return 'flow';
     if (!CARD_TABS.has(this.#tab)) return 'envelope';
     if (this.#customPage()) return 'card';
     return this.#document().cardStudio.mode === 'invitation' ? 'flow' : 'card';
@@ -1221,6 +1364,8 @@ export class CardStudio {
     applyBackground(this.#canvasView, this.#document().cardStudio.background);
     this.#syncStages();
     this.#envelopeTools.hidden = name !== 'envelope';
+    this.#multiButton.hidden = name === 'envelope';
+    if (name === 'envelope') this.#setMultiMode(false);
     const hint = groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint'
       : this.#customPage() ? 'cardStudio.canvas.pageHint'
       : { card: 'cardStudio.canvas.cardHint', flow: 'cardStudio.canvas.flowHint' }[name] ?? 'cardStudio.canvas.envelopeHint';
@@ -1233,6 +1378,7 @@ export class CardStudio {
     if (name === 'flow') {
       this.#renderDetailsView(document);
       // Nhóm Chi tiết: cuộn tới khối đang soạn, hoặc tới đầu vùng chi tiết ngay dưới thiệp chính.
+      if (this.#tab === 'reply') this.#revealResponse();
       if (groupOf(this.#tab) === 'details') requestAnimationFrame(() => {
         const active = this.#api.state.detailBlock;
         const target = active ? this.#views.details.querySelector(`[data-block-id="${active}"]`) : null;
@@ -1305,6 +1451,148 @@ export class CardStudio {
     }
   }
 
+  // Thông báo Gói thiệp: hiện ngay trên khung thiết kế khi người gửi chọn mục thuộc gói, không chặn thao tác,
+  // không lấy focus. Người gửi vẫn dùng thử thoải mái; "Đã hiểu" thì không nhắc lại loại đó trong phiên này,
+  // và cùng một loại không nhắc lại trong 45 giây. Thiệp đã mở gói thì không báo.
+  async #planNudge(kind, id = null, name = '') {
+    const plan = this.#host.cardPlan;
+    if (!plan?.active || this.#nudgeMuted.has(kind) || !this.#api.planLocked(kind, id)) return;
+    if (Date.now() - (this.#nudgeShown.get(kind) ?? 0) < 45_000) return;
+    this.#nudgeShown.set(kind, Date.now());
+    const status = await this.#host.planStatus?.().catch(() => null);
+    if (status?.plan?.paid || this.#signal.aborted) return;
+    const settings = plan.settings;
+    const close = (mute = false) => {
+      clearTimeout(this.#nudgeTimer);
+      if (mute) this.#nudgeMuted.add(kind);
+      if (!card.isConnected) return;
+      card.classList.add('is-leaving');
+      const done = () => card.remove();
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) done();
+      else card.addEventListener('animationend', done, { once: true });
+    };
+    const ok = html('button', 'cs-plan-nudge__ok', t('cardStudio.plan.nudge.ok'));
+    ok.type = 'button';
+    ok.addEventListener('click', () => close(true));
+    const dismiss = html('button', 'cs-plan-nudge__close', icon('close', 16));
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', t('cardStudio.plan.nudge.close'));
+    dismiss.title = t('cardStudio.plan.nudge.close');
+    dismiss.addEventListener('click', () => close());
+    const title = name ? t(`cardStudio.plan.nudge.${kind}`, { name }) : t(`cardStudio.plan.nudge.${kind}Generic`);
+    const card = html('div', 'cs-plan-nudge',
+      html('span', 'cs-plan-nudge__icon', icon('lock', 18)),
+      html('div', 'cs-plan-nudge__body',
+        html('p', 'cs-plan-nudge__title', title),
+        html('p', 'cs-plan-nudge__text', t('cardStudio.plan.nudge.body', {
+          price: { format: 'currency', value: settings.basePriceVnd }, people: settings.baseRecipients }))),
+      html('div', 'cs-plan-nudge__actions', ok), dismiss);
+    card.dataset.kind = kind;
+    card.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      close();
+    });
+    // Tự ẩn sau 10 giây; tạm dừng khi người gửi đang rê chuột hoặc focus vào thông báo.
+    const schedule = () => {
+      clearTimeout(this.#nudgeTimer);
+      this.#nudgeTimer = setTimeout(() => close(), 10_000);
+    };
+    card.addEventListener('pointerenter', () => clearTimeout(this.#nudgeTimer));
+    card.addEventListener('pointerleave', schedule);
+    card.addEventListener('focusin', () => clearTimeout(this.#nudgeTimer));
+    card.addEventListener('focusout', schedule);
+    this.#nudgeRegion.replaceChildren(card);
+    schedule();
+  }
+
+  #setMultiMode(on) {
+    this.#multiButton?.setAttribute('aria-pressed', String(on));
+    this.#editor.setMultiMode(on);
+  }
+
+  // Nút thu phóng nổi ở góc khung thiết kế; Ctrl + lăn chuột (hoặc chụm hai ngón trên touchpad) cũng thu phóng.
+  #buildZoom() {
+    const button = (iconName, key, onClick) => {
+      const node = html('button', 'cs-zoom__button', icon(iconName, 18));
+      node.type = 'button';
+      setAttr(node, 'aria-label', message(key));
+      setAttr(node, 'title', message(key));
+      node.addEventListener('click', onClick, { signal: this.#signal });
+      return node;
+    };
+    const step = direction => {
+      const index = ZOOM_STEPS.findIndex(value => (direction > 0 ? value > this.#zoom + .001 : value >= this.#zoom - .001));
+      const next = direction > 0 ? ZOOM_STEPS[index < 0 ? ZOOM_STEPS.length - 1 : index]
+        : ZOOM_STEPS[Math.max(0, (index < 0 ? ZOOM_STEPS.length : index) - 1)];
+      this.#setZoom(next);
+    };
+    const out = button('minus', 'cardStudio.zoom.out', () => step(-1));
+    const zoomIn = button('plus', 'cardStudio.zoom.in', () => step(1));
+    const fit = html('button', 'cs-zoom__value', '100%');
+    fit.type = 'button';
+    setAttr(fit, 'aria-label', message('cardStudio.zoom.fit'));
+    setAttr(fit, 'title', message('cardStudio.zoom.fit'));
+    fit.addEventListener('click', () => this.#setZoom(1), { signal: this.#signal });
+    this.#zoomControls = { out, zoomIn, fit };
+    const bar = html('div', 'cs-zoom', out, fit, zoomIn);
+    bar.setAttribute('role', 'group');
+    setAttr(bar, 'aria-label', message('cardStudio.zoom.label'));
+    this.#canvasView.addEventListener('wheel', event => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      this.#setZoom(this.#zoom * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * .01), event);
+    }, { signal: this.#signal, passive: false });
+    return bar;
+  }
+
+  // Phong thư phóng theo cỡ khung nhân mức thu phóng. Đặt bằng px: Chrome không dựng lại khung chứa container query
+  // khi chỉ đổi phần trăm qua biến CSS.
+  #sizeEnvelope() {
+    const holder = this.#views?.envelope;
+    if (!holder) return;
+    const zoomed = this.#zoom !== 1;
+    holder.style.width = zoomed ? `${this.#canvasView.clientWidth * this.#zoom}px` : '';
+    holder.style.height = zoomed ? `${this.#canvasView.clientHeight * this.#zoom}px` : '';
+  }
+
+  // Khung đang cuộn khi phóng to: thiệp chính (và trang tự tạo) cuộn trong trình chỉnh thiệp, phong thư cuộn cả khung.
+  #zoomScroller() {
+    return this.#viewName() === 'envelope' ? this.#canvasView : this.#editor.element;
+  }
+
+  #setZoom(value, anchor = null) {
+    const zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 100) / 100;
+    const scroller = this.#zoomScroller();
+    // Giữ nguyên điểm đang nhìn (giữa khung, hoặc chỗ con trỏ khi thu phóng bằng lăn chuột).
+    const box = scroller.getBoundingClientRect();
+    const focus = anchor ? { x: anchor.clientX - box.left, y: anchor.clientY - box.top } : { x: box.width / 2, y: box.height / 2 };
+    // Bấm liên tiếp khi lần trước chưa cuộn xong: giữ điểm nhìn của lần trước.
+    const ratio = (!anchor && this.#zoomPending) || {
+      x: (scroller.scrollLeft + focus.x) / Math.max(1, scroller.scrollWidth),
+      y: (scroller.scrollTop + focus.y) / Math.max(1, scroller.scrollHeight),
+    };
+    this.#zoomPending = ratio;
+    this.#zoom = zoom;
+    this.#canvasView.toggleAttribute('data-zoomed', zoom !== 1);
+    this.#sizeEnvelope();
+    this.#editor.setZoom(zoom);
+    const restore = () => {
+      scroller.scrollLeft = ratio.x * scroller.scrollWidth - focus.x;
+      scroller.scrollTop = ratio.y * scroller.scrollHeight - focus.y;
+    };
+    restore();
+    // Phòng khi bố cục bên trong (phong thư co theo khung) còn đổi ở khung hình kế tiếp.
+    requestAnimationFrame(() => {
+      restore();
+      if (this.#zoomPending === ratio) this.#zoomPending = null;
+    });
+    const { out, zoomIn, fit } = this.#zoomControls;
+    fit.textContent = Math.round(zoom * 100) + '%';
+    out.disabled = zoom <= ZOOM_MIN;
+    zoomIn.disabled = zoom >= ZOOM_MAX;
+  }
+
   #openQuietly() {
     this.#experience.envelope.rotateTo(0, 0);
     void this.#experience.open({ quiet: true });
@@ -1365,7 +1653,13 @@ export class CardStudio {
     this.#envelopeTools.setAttribute('role', 'group');
     setAttr(this.#envelopeTools, 'aria-label', message('cardStudio.tab.envelope'));
     this.#canvasHint = html('p', 'cs-canvas__hint');
-    return html('div', 'cs-canvas__tools', stageBar, this.#envelopeTools, this.#canvasHint, this.#pageStrip);
+    // Chọn nhiều bằng chạm (màn cảm ứng không có phím Shift): bật thì mỗi lần chạm thêm/bớt một phần tử.
+    this.#multiButton = tool(message('cardStudio.selection.multi'), 'select-multi', () => {
+      const on = this.#multiButton.getAttribute('aria-pressed') !== 'true';
+      this.#setMultiMode(on);
+    }, 'cs-tool--multi');
+    this.#multiButton.setAttribute('aria-pressed', 'false');
+    return html('div', 'cs-canvas__tools', stageBar, this.#envelopeTools, this.#multiButton, this.#canvasHint, this.#pageStrip);
   }
 
   // Bảng trái: nhóm công cụ hiện tại, hoặc thuộc tính element đang chọn khi chỉnh thiệp chính.
@@ -1373,14 +1667,25 @@ export class CardStudio {
     const design = this.#pageDesign(this.#document().cardStudio);
     const editing = this.#tab === 'card' || Boolean(this.#customPage());
     const model = editing && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;
-    const key = model ? `element:${model.id}:${model.type}:${model.props.binding ?? ''}:${Boolean(model.props.assetId)}`
-      : `${this.#tab}:${this.#pageId}${this.#tab === 'details' ? `:${this.#detailsPage}` : ''}`;
+    const many = editing && this.#selectedIds.length > 1
+      ? design.card.elements.filter(item => this.#selectedIds.includes(item.id)) : [];
+    const grouped = many.length > 1 && Boolean(many[0].group) && many.every(item => item.group === many[0].group);
+    const key = many.length > 1 ? `selection:${many.map(item => item.id).join(',')}:${grouped}:${many.some(item => item.locked)}`
+      : model ? `element:${model.id}:${model.type}:${model.props.binding ?? ''}:${Boolean(model.props.assetId)}:${model.group ?? ''}`
+        : `${this.#tab}:${this.#pageId}${this.#tab === 'details' ? `:${this.#detailsPage}` : ''}`;
     if (!force && key === this.#panelKey) {
       this.#panel?.set.update(design);
       return;
     }
     this.#panelKey = key;
-    if (model) {
+    if (many.length > 1) {
+      const built = selectionPanel(many, this.#api);
+      const back = html('button', 'cs-panel__back', icon('back', 16), html('span', '', t(this.#customPage() ? 'cardStudio.panel.backToPage' : 'cardStudio.panel.backToCard')));
+      back.type = 'button';
+      back.addEventListener('click', () => this.#select(null), { signal: this.#signal });
+      this.#panelTitle.replaceChildren(back, html('span', 'cs-panel__name', built.title));
+      this.#panel = built;
+    } else if (model) {
       const built = elementPanel(model, this.#api);
       const back = html('button', 'cs-panel__back', icon('back', 16), html('span', '', t(this.#customPage() ? 'cardStudio.panel.backToPage' : 'cardStudio.panel.backToCard')));
       back.type = 'button';
@@ -1395,7 +1700,7 @@ export class CardStudio {
     const tabs = GROUPS[groupOf(this.#tab)].filter(tab => (mode === 'invitation' || !INVITATION_TABS.has(tab))
       && (!RETIRED_TABS[tab] || RETIRED_TABS[tab](this.#document().cardStudio)));
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
-    const controls = !model && tabs.length > 1 ? sectionPicker({
+    const controls = !model && many.length < 2 && tabs.length > 1 ? sectionPicker({
       label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
       options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
       current: this.#tab,
@@ -1431,6 +1736,16 @@ export class CardStudio {
   }
 
   /** Dữ liệu đổi (sửa, hoàn tác, khôi phục): cập nhật bảng và canvas, giữ nguyên ô đang gõ. */
+  #revealResponse() {
+    requestAnimationFrame(() => {
+      if (this.#tab !== 'reply') return;
+      const response = this.#views.details.querySelector('[data-response-page]');
+      if (!response) return;
+      const flow = this.#views.flow;
+      flow.scrollTop += response.getBoundingClientRect().top - flow.getBoundingClientRect().top;
+    });
+  }
+
   render() {
     const document = this.#document();
     const design = document.cardStudio;
@@ -1447,12 +1762,30 @@ export class CardStudio {
     this.#syncStages();
     if (this.#selection && !this.#page(design).elements.some(item => item.id === this.#selection)) {
       this.#selection = null;
+      this.#selectedIds = [];
       this.#editor.select(null);
+    }
+    if (this.#selectedIds.length > 1) {
+      const kept = this.#selectedIds.filter(id => this.#page(design).elements.some(item => item.id === id));
+      if (kept.length !== this.#selectedIds.length) {
+        if (kept.length > 1) {
+          this.#selectedIds = kept;
+          this.#editor.select(kept);
+        } else {
+          this.#selectedIds = [];
+          this.#selection = kept[0] ?? null;
+          this.#editor.select(this.#selection);
+        }
+      }
     }
     this.#renderPanel();
     const view = this.#viewName();
     if (view === 'card' || view === 'flow') this.#editor.render(this.#pageDesign(design));
-    if (view === 'flow') this.#renderDetailsView(document);
+    if (view === 'flow') {
+      const from = this.#views.details.querySelector('[data-response-page]');
+      this.#renderDetailsView(document);
+      if (!from && this.#tab === 'reply') this.#revealResponse();
+    }
     else if (view === 'envelope') this.#experience.render(document);
   }
 }

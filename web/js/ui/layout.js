@@ -56,12 +56,26 @@ function exploreMenu(id, { chevron = true } = {}) {
           </div>`).join('')}
         </div>
         <figure class="nav-explore__sample" aria-hidden="true">
-          ${EXPLORE_GROUPS.map(({ type, art }, index) => `<img data-nav-art="${type}" src="/assets/card-studio/occasion-art/${art}-open.webp" alt=""
+          ${EXPLORE_GROUPS.map(({ type, art }, index) => `<img data-nav-art="${type}" data-nav-template="${art}" src="/assets/card-studio/occasion-art/${art}-open.webp" alt=""
             width="550" height="510" loading="lazy" decoding="async" ${index ? 'hidden' : ''} />`).join('')}
         </figure>
       </div>
     </div>
   </div>`;
+}
+
+async function mountExploreArt(fallback, signal) {
+  const { loadAuthoredSet, renderSetPreview } = await import('../features/card-studio/preview.js');
+  const set = await loadAuthoredSet(fallback.dataset.navTemplate, signal);
+  if (!set || signal.aborted) return;
+
+  const scene = fallback.ownerDocument.createElement('div');
+  scene.className = 'nav-explore__scene';
+  scene.dataset.navArt = fallback.dataset.navArt;
+  scene.hidden = fallback.hidden;
+  fallback.replaceWith(scene);
+  const experience = renderSetPreview(scene, set, signal);
+  experience.element.style.background = 'none';
 }
 
 function bindExploreMenus(root) {
@@ -85,6 +99,11 @@ function bindExploreMenus(root) {
       if (!mode) return;
       for (const panel of menu.querySelectorAll('[data-nav-panel]')) panel.hidden = panel.dataset.navPanel !== mode;
       for (const art of menu.querySelectorAll('[data-nav-art]')) art.hidden = art.dataset.navArt !== mode;
+      const fallback = menu.querySelector(`[data-nav-art="${mode}"][data-nav-template]`);
+      if (fallback && !fallback.hasAttribute('data-nav-loading')) {
+        fallback.setAttribute('data-nav-loading', '');
+        void mountExploreArt(fallback, signal).catch(() => {}).finally(() => fallback.removeAttribute('data-nav-loading'));
+      }
     };
     for (const trigger of triggers) {
       // Bấm (bàn phím, cảm ứng) vẫn bật/tắt. Menu vừa mở do rê chuột thì cú bấm giữ nó mở thay vì đóng lại.

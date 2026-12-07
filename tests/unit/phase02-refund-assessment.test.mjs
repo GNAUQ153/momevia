@@ -19,7 +19,7 @@ test('Đối soát Admin dùng chung quy tắc biên nhận và entitlement; kh�
   assert(projection.includes(activeEntitlementSql));
   assert.match(projection, /o.user_id=r.requester_id/);
   assert.match(projection, /e.user_id<>o.user_id OR e.template_id<>o.template_id/);
-  assert.match(projection, /category='refund'/);
+  assert.doesNotMatch(projection, /creator_ledger/);
   assert.doesNotMatch(projection + joins, /\b(?:UPDATE|INSERT|DELETE)\b/);
 });
 
@@ -42,7 +42,7 @@ test('API đánh dấu sai lệch và không tiết lộ dữ liệu giao dịch
     entitlement_state: 'revoked', credit_state: 'consumed', sale_entries: '1', refund_entries: 0,
     gift_id: 'private-gift', provider_reference: 'private-reference', payload: 'private-payload' };
   const admin = publicRefundRow(row, { admin: true });
-  assert.deepEqual(admin.assessment, { receipt: 'review', entitlement: 'revoked', credit: 'consumed', creatorSaleEntries: 1, creatorRefundEntries: 0 });
+  assert.deepEqual(admin.assessment, { receipt: 'review', entitlement: 'revoked', credit: 'consumed' });
   assert.equal(admin.canRefund, false);
   assert.doesNotMatch(JSON.stringify(admin), /private-/);
   assert.equal(publicRefundRow(row).assessment, undefined);
@@ -50,13 +50,13 @@ test('API đánh dấu sai lệch và không tiết lộ dữ liệu giao dịch
 
 test('Dữ liệu đối soát lỗi không được diễn giải thành kết quả tốt hoặc số 0', () => {
   assert.deepEqual(refundAssessment({ receipt_consistent: true, entitlement_state: 'forged', credit_state: 'forged', sale_entries: null, refund_entries: '1e3' }), {
-    receipt: 'review', entitlement: 'unknown', credit: 'unknown', creatorSaleEntries: null, creatorRefundEntries: null,
+    receipt: 'review', entitlement: 'unknown', credit: 'unknown',
   });
 });
 
 test('Giao diện không dựng mã hoặc giá trị bất thường từ dữ liệu đối soát', () => {
   const html = refundAdminPanel([{ id: 'a', orderId: 'b', status: 'submitted', reasonCode: 'other', amountVnd: 59000,
-    assessment: { receipt: '<script>', entitlement: '<script>', credit: '<script>', creatorSaleEntries: '<script>', creatorRefundEntries: 0 } }]);
+    assessment: { receipt: '<script>', entitlement: '<script>', credit: '<script>' } }]);
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /refund-review__summary/);
   assert.doesNotMatch(html, /refund-execute|payout-execute/);

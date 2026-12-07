@@ -1,8 +1,14 @@
+import { api } from '../../core/api.js';
 import { t } from '../../core/i18n.js';
 import { cardTemplate, createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
 import { catalogSetAssetUrl } from '../../shared/card-studio/templates.js';
+
+export async function loadAuthoredSet(id, signal) {
+  const { sets } = await api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => ({}));
+  return sets?.find(set => set.id === id && set.definition?.authored);
+}
 
 function sampleDocument(template, heroDemo, cardPhoto) {
   const options = { copy: key => t(key) };
@@ -12,12 +18,12 @@ function sampleDocument(template, heroDemo, cardPhoto) {
     design.openEffect = { kind: 'none', intensity: 1, sound: false };
     delete design.backgroundEffect;
   }
-  if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
   if (cardPhoto) {
     const frame = design.card.elements.find(element => element.type === 'image' && !element.hidden &&
       !element.props.assetId && !element.props.occasionPhoto);
     if (frame) frame.props.assetId = 'sample-card-photo';
   }
+  if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
   if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
       sticker: { kind: 'sticker', stickerId: 'pine' },

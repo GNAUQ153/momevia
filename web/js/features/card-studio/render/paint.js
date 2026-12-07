@@ -36,6 +36,14 @@ export function luminance(hex) {
   return .2126 * r + .7152 * g + .0722 * b;
 }
 
+const leopardPrints = {
+  leopard: ['leopard', 4],
+  'leopard-bold': ['leopard-bold', 9],
+  'leopard-wine': ['leopard-wine', 4],
+};
+
+export const isLeopardPrint = kind => Object.hasOwn(leopardPrints, kind);
+
 const PATTERN_TILES = Object.freeze({
   'ruled-paper': (color, size) => [svg('path', { d: `M0 ${size - 1} H${size}`, stroke: color, opacity: .54, 'stroke-width': 1 })],
   'birthday-liner': (_color, size) => [svg('image', { href: '/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg', width: size, height: size })],
@@ -43,6 +51,23 @@ const PATTERN_TILES = Object.freeze({
     svg('rect', { width: size, height: size / 2, fill: color, opacity: .32 }),
     svg('rect', { width: size / 2, height: size, fill: color, opacity: .32 }),
   ],
+  'christmas-tartan': (pine, size) => {
+    const bands = [
+      [0, .30, pine, .88],
+      [.30, .12, '#747852', .74],
+      [.45, .11, '#faf0d4', .94],
+      [.59, .045, pine, .85],
+      [.71, .14, '#777d56', .72],
+      [.90, .04, '#f6ebcb', .92],
+    ];
+    const fields = bands.map(([start, breadth, fill, opacity]) => ({
+      x: start * size, width: breadth * size, height: size, fill, opacity,
+    }));
+    return fields.flatMap(band => [
+      svg('rect', band),
+      svg('rect', { ...band, x: 0, y: band.x, width: band.height, height: band.width }),
+    ]);
+  },
   stripe: (color, size) => [svg('rect', { width: size * .22, height: size, fill: color, opacity: .55 })],
   dots: (color, size) => [svg('circle', { cx: size / 4, cy: size / 4, r: size * .11, fill: color }),
     svg('circle', { cx: size * .75, cy: size * .75, r: size * .11, fill: color })],
@@ -67,13 +92,31 @@ const PATTERN_TILES = Object.freeze({
 });
 
 /** Hoa văn lặp: trả về fill url(#…) và tự thêm <pattern> vào defs; 'none' trả về null. */
+function leopardInk(defs, kind, asset, color, size) {
+  const id = uid('leopard-ink');
+  const highlight = mix(color, kind === 'leopard-wine' ? '#e4a8af' : '#edc395', .62);
+  const channel = (value, index) => Number.parseInt(value.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+  defs.append(svg('filter', { id, 'color-interpolation-filters': 'sRGB' },
+    svg('feColorMatrix', { type: 'saturate', values: 0 }),
+    svg('feComponentTransfer', {}, ...['R', 'G', 'B'].map((name, index) => {
+      const dark = channel(color, index);
+      const light = channel(highlight, index);
+      return svg('feFunc' + name, { type: 'table', tableValues: [dark, dark, light, light, light].join(' ') });
+    }))));
+  return svg('image', { href: '/assets/card-studio/patterns/' + asset + '.webp',
+    width: size, height: size, filter: 'url(#' + id + ')' });
+}
+
 export function patternPaint(defs, kind, color, { size = 28, rotate = 0 } = {}) {
+  const print = isLeopardPrint(kind) ? leopardPrints[kind] : null;
   const tile = PATTERN_TILES[kind];
-  if (!tile) return null;
+  if (!tile && !print) return null;
   if (kind === 'birthday-liner') size = 100;
+  if (print) size *= print[1];
+  const art = print ? [leopardInk(defs, kind, print[0], color, size)] : tile(color, size);
   const id = uid(`pattern-${kind}`);
   defs.append(svg('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse',
-    patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...tile(color, size)));
+    patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...art));
   return `url(#${id})`;
 }
 

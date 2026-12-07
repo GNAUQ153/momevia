@@ -39,7 +39,7 @@ export function checkLocales() {
   for (const topic of [...supportTopics, 'report']) verify(`support.topic.${topic}`, 'support form');
   for (const status of [...RSVP_STATUSES, 'unanswered']) verify(`rsvp.status.${status}`, 'RSVP');
   for (const type of CARD_TYPES) verify(`catalog.cardType.${type}`, 'card type');
-  for (const issue of ['structure', 'slots', 'zone', 'date', 'dateMismatch', 'venue', 'past', 'expiry', 'creator', 'source'])
+  for (const issue of ['structure', 'slots', 'zone', 'date', 'dateMismatch', 'venue', 'past', 'expiry', 'source'])
     verify(`invitation.error.${issue}`, 'invitation validation');
   for (const binding of ['recipientName', 'senderName', 'message']) verify(`catalog.personalization.${binding}`, 'personalization');
   for (const [id, policy] of Object.entries(legalPages)) {

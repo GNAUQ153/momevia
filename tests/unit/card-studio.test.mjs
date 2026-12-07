@@ -363,11 +363,12 @@ test('Đổi mẫu cập nhật cả hệ thống thiết kế, giữ ảnh, v�
 
 test('Cutout duplicates are hidden from the library and remain valid in saved cards', () => {
   const cutouts = STICKERS.filter(sticker => sticker.id.startsWith('cutout-'));
-  assert.equal(cutouts.length, 251);
+  assert.equal(cutouts.length, 260);
   const themes = STICKER_THEMES.filter(theme => cutouts.some(sticker => sticker.themes.includes(theme)));
   assert.deepEqual(Object.fromEntries(themes.map(theme => [
     theme, cutouts.filter(sticker => sticker.themes.includes(theme)).length,
   ])), {
+    'cutout-leopard': 9,
     'cutout-flowers': 41,
     'cutout-butterflies': 7,
     'cutout-cats': 4,

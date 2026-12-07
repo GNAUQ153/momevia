@@ -2,37 +2,48 @@ import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
 import { html } from '../render/paint.js';
+import { elementBounds, overlaps, unionBounds } from './selection-geometry.js';
 
 const round = value => Math.round(value * 10) / 10;
+const DRAG_SLOP = 4;
 
 /**
  * Thiệp chính phóng lớn để chỉnh chi tiết: chọn element, kéo/đổi cỡ/xoay bằng Transform Engine (Moveable),
  * nhích bằng phím mũi tên. Vẽ ngay khi kéo, chỉ ghi vào lịch sử một lần khi thả tay.
+ * Chọn nhiều: giữ Shift/Ctrl (hoặc bật Chọn nhiều trên màn cảm ứng) rồi nhấn từng phần tử, hoặc kéo khung trên nền thiệp.
+ * Phần tử cùng nhóm luôn được chọn cùng nhau; nhấn lại (không kéo) vào một phần tử trong vùng chọn để chỉnh riêng nó.
  */
 export class CardEditor {
   #options;
   #view;
   #surround;
   #outline;
+  #marquee;
   #controls = null;
   #design = null;
-  #selection = null;
+  #ids = [];
+  #multiMode = false;
   #clipboard = null;
   #gesture = null;
   #scale = 1;
+  #zoom = 1;
   element;
 
   /**
    * @param {{ signal: AbortSignal, assetUrl: Function, text: Function, placeholder: Function, labels: object,
-   *   onSelect: (id: string|null) => void, onChange: (id: string, box: object, label: string) => void,
-   *   onDelete: (id: string, reason?: string) => void, onDuplicate: (id: string) => void,
-   *   onPaste: (source: object) => void, onEditText: (id: string) => void }} options
+   *   onSelect: (id: string|null, ids: string[]) => void, onChange: (id: string, box: object, label: string) => void,
+   *   onMove: (changes: {id: string, x: number, y: number}[], label: string) => void,
+   *   onDelete: (ids: string[], reason?: string) => void, onDuplicate: (ids: string[]) => void,
+   *   onPaste: (sources: object[]) => void, onGroup: (ids: string[]) => void, onUngroup: (ids: string[]) => void,
+   *   onEditText: (id: string) => void, onFit?: (scale: number) => void }} options
    */
   constructor(options) {
     this.#options = options;
     this.#view = new CardView({ assetUrl: options.assetUrl, text: options.text, placeholder: options.placeholder, editing: true, labels: options.labels });
     this.#outline = html('div', 'cs-selection');
     this.#outline.hidden = true;
+    this.#marquee = html('div', 'cs-marquee');
+    this.#marquee.hidden = true;
     this.#surround = html('div', 'cs-editor__surround', this.#view.element);
     this.element = html('div', 'cs-editor', this.#surround);
     this.element.tabIndex = 0;
@@ -56,99 +67,175 @@ export class CardEditor {
     }).catch(() => { /* Không tải được tay cầm: vẫn chỉnh được bằng bảng và phím mũi tên. */ });
   }
 
+  /** Phần tử đang chọn khi chỉ chọn một; null khi chưa chọn hoặc đang chọn nhiều. */
   get selection() {
-    return this.#selection;
+    return this.#ids.length === 1 ? this.#ids[0] : null;
+  }
+
+  get selected() {
+    return [...this.#ids];
   }
 
   render(design) {
     this.#design = design;
     if (this.#gesture) return;
     this.#view.render(design);
-    this.#view.element.querySelector('.cs-card__elements').append(this.#outline);
-    if (this.#selection && !design.card.elements.some(element => element.id === this.#selection)) this.#selection = null;
+    this.#view.element.querySelector('.cs-card__elements').append(this.#outline, this.#marquee);
+    const ids = new Set(design.card.elements.map(element => element.id));
+    if (this.#ids.some(id => !ids.has(id))) this.#ids = this.#ids.filter(id => ids.has(id));
     this.#syncOutline();
     this.fit();
   }
 
-  select(id) {
-    this.#selection = id;
+  /** Chọn một phần tử (mã), nhiều phần tử (mảng mã) hoặc bỏ chọn (null). Không báo lại cho Studio. */
+  select(ids) {
+    this.#ids = Array.isArray(ids) ? [...new Set(ids)] : ids ? [ids] : [];
     this.#syncOutline();
+  }
+
+  /** Màn cảm ứng không có phím Shift: bật để mỗi lần chạm thêm/bớt phần tử khỏi vùng chọn. */
+  setMultiMode(on) {
+    this.#multiMode = Boolean(on);
+    this.element.toggleAttribute('data-multi-mode', this.#multiMode);
   }
 
   handleShortcut(event) {
     if (this.#gesture) return;
-    const model = this.#model();
+    const models = this.#models();
     if (event.ctrlKey || event.metaKey) {
-      if (!event.shiftKey) this.#handleCommand(event, model);
+      this.#handleCommand(event, models);
       return;
     }
-    if (!model) return;
+    if (!models.length) return;
     const step = event.shiftKey ? 10 : 1;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-    if (move && !model.locked) {
+    const locked = models.some(model => model.locked);
+    if (move && !locked) {
       event.preventDefault();
-      this.#options.onChange(model.id, { x: round(model.x + move[0]), y: round(model.y + move[1]) }, 'nudge');
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && !model.locked) {
+      if (models.length === 1) {
+        const [model] = models;
+        this.#options.onChange(model.id, { x: round(model.x + move[0]), y: round(model.y + move[1]) }, 'nudge');
+      } else {
+        this.#options.onMove(models.map(model => ({ id: model.id, x: round(model.x + move[0]), y: round(model.y + move[1]) })), 'nudge');
+      }
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && !locked) {
       event.preventDefault();
-      this.#options.onDelete(model.id);
+      this.#options.onDelete(models.map(model => model.id));
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      this.#options.onSelect(null);
+      this.#choose([]);
     }
   }
 
-  #handleCommand(event, model) {
+  #handleCommand(event, models) {
     const key = event.key.toLowerCase();
+    const ids = models.map(model => model.id);
+    const locked = models.some(model => model.locked);
+    if (event.shiftKey) {
+      if (key === 'g' && models.some(model => model.group)) {
+        event.preventDefault();
+        this.#options.onUngroup(ids);
+      }
+      return;
+    }
     if (key === 'v' && this.#clipboard) {
       event.preventDefault();
-      this.#options.onPaste(this.#clipboard);
-    } else if (key === 'd' && model) {
+      this.#options.onPaste(structuredClone(this.#clipboard));
+    } else if (key === 'a' && this.#design) {
       event.preventDefault();
-      this.#options.onDuplicate(model.id);
-    } else if (model && (key === 'c' || (key === 'x' && !model.locked))) {
+      this.#choose(this.#design.card.elements.filter(model => !model.locked && !model.hidden).map(model => model.id));
+    } else if (key === 'g' && models.length > 1) {
       event.preventDefault();
-      this.#clipboard = structuredClone(model);
-      if (key === 'x') this.#options.onDelete(model.id, 'cut');
+      this.#options.onGroup(ids);
+    } else if (key === 'd' && models.length) {
+      event.preventDefault();
+      this.#options.onDuplicate(ids);
+    } else if (models.length && (key === 'c' || (key === 'x' && !locked))) {
+      event.preventDefault();
+      this.#clipboard = structuredClone(models);
+      if (key === 'x') this.#options.onDelete(ids, 'cut');
     }
+  }
+
+  /** Thu phóng so với cỡ vừa khung (1 = vừa khung). Thiệp lớn hơn khung thì khung cuộn được. */
+  setZoom(zoom) {
+    this.#zoom = zoom;
+    this.fit();
   }
 
   fit() {
     const box = this.element.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const padding = Math.min(48, box.width * .06);
-    this.#scale = Math.max(.1, Math.min((box.width - padding * 2) / CARD_SIZE.width, (box.height - padding * 2) / CARD_SIZE.height));
+    const base = Math.max(.1, Math.min((box.width - padding * 2) / CARD_SIZE.width, (box.height - padding * 2) / CARD_SIZE.height));
+    this.#scale = base * this.#zoom;
+    const width = CARD_SIZE.width * this.#scale;
+    const height = CARD_SIZE.height * this.#scale;
     this.#view.element.style.transform = `scale(${this.#scale})`;
-    this.#surround.style.width = `${CARD_SIZE.width * this.#scale}px`;
-    this.#surround.style.height = `${CARD_SIZE.height * this.#scale}px`;
+    this.#surround.style.width = `${width}px`;
+    this.#surround.style.height = `${height}px`;
+    // Phóng to quá khung: neo về đầu và chừa lề để cuộn tới được cả bốn mép thiệp.
+    const wide = width + padding * 2 > box.width;
+    const tall = height + padding * 2 > box.height;
+    this.#surround.style.justifySelf = wide ? 'start' : '';
+    this.#surround.style.alignSelf = tall ? 'start' : '';
+    this.#surround.style.marginInline = wide ? `${padding}px` : '';
+    this.#surround.style.marginBlock = tall ? `${padding}px` : '';
     this.#controls?.update();
-    this.#options.onFit?.(this.#scale);
+    this.#options.onFit?.(base);
   }
 
-  #model(id = this.#selection) {
-    return this.#design?.card.elements.find(element => element.id === id) ?? null;
+  #models(ids = this.#ids) {
+    const elements = this.#design?.card.elements ?? [];
+    return ids.map(id => elements.find(element => element.id === id)).filter(Boolean);
+  }
+
+  // Phần tử cùng nhóm với id (kể cả chính nó), theo thứ tự lớp.
+  #members(id) {
+    const elements = this.#design?.card.elements ?? [];
+    const group = elements.find(element => element.id === id)?.group;
+    return group ? elements.filter(element => element.group === group).map(element => element.id) : [id];
+  }
+
+  // Đổi vùng chọn từ thao tác trên canvas và báo cho Studio.
+  #choose(ids) {
+    const next = [...new Set(ids)];
+    if (next.length === this.#ids.length && next.every((id, index) => id === this.#ids[index])) return;
+    this.select(next);
+    this.#options.onSelect(this.selection, this.selected);
   }
 
   #syncOutline() {
-    const model = this.#model();
-    this.#outline.hidden = !model;
-    if (model) {
-      this.#view.place(this.#outline, model);
-      this.#outline.classList.toggle('is-locked', Boolean(model.locked));
+    const models = this.#models();
+    const multi = models.length > 1;
+    this.#outline.hidden = !models.length;
+    this.element.toggleAttribute('data-multi', multi);
+    if (models.length) {
+      this.#view.place(this.#outline, multi ? { ...unionBounds(models), rotation: 0 } : models[0]);
+      this.#outline.classList.toggle('is-locked', models.some(model => model.locked));
+      this.#outline.classList.toggle('is-multi', multi);
     }
+    const selected = new Set(this.#ids);
     for (const node of this.#view.element.querySelectorAll('.cs-el'))
-      node.classList.toggle('is-selected', node.dataset.elementId === this.#selection);
+      node.classList.toggle('is-selected', selected.has(node.dataset.elementId));
     this.#syncControls();
   }
 
   #syncControls() {
     const controls = this.#controls;
     if (!controls || this.#gesture) return;
-    const model = this.#model();
-    if (!model || model.locked || model.hidden) {
+    const models = this.#models();
+    if (!models.length || models.some(model => model.locked || model.hidden)) {
       controls.setTarget(null);
       return;
     }
     const guides = [this.#view.element, ...this.#view.element.querySelectorAll('.cs-el:not(.is-selected):not(.is-hidden)')];
+    if (models.length > 1) {
+      // Nhiều phần tử: kéo cả vùng chọn; đổi cỡ và xoay làm riêng từng phần tử.
+      controls.setTarget(this.#outline, { guides, box: { ...unionBounds(models), rotation: 0 }, ratio: 'free' });
+      return;
+    }
+    const [model] = models;
     const keepsShape = model.type === 'sticker' || (model.type === 'image' && ['circle', 'polaroid', 'stamp'].includes(model.props.frame));
     controls.setTarget(this.#outline, {
       resizable: true, rotatable: true, guides,
@@ -159,9 +246,13 @@ export class CardEditor {
   }
 
   #start(mode) {
-    const model = this.#model();
-    if (!model) return false;
-    this.#gesture = { id: model.id, mode, box: null, node: this.#view.node(model.id) };
+    const models = this.#models();
+    if (!models.length) return false;
+    this.#gesture = {
+      mode, box: null,
+      start: models.length > 1 ? unionBounds(models) : null,
+      models: models.map(model => ({ ...model, node: this.#view.node(model.id) })),
+    };
     this.element.classList.add('is-transforming');
     return true;
   }
@@ -170,7 +261,11 @@ export class CardEditor {
     const gesture = this.#gesture;
     if (!gesture) return;
     gesture.box = box;
-    if (gesture.node) this.#view.place(gesture.node, box);
+    if (gesture.start) {
+      const dx = box.x - gesture.start.x;
+      const dy = box.y - gesture.start.y;
+      for (const model of gesture.models) if (model.node) this.#view.place(model.node, { ...model, x: model.x + dx, y: model.y + dy });
+    } else if (gesture.models[0].node) this.#view.place(gesture.models[0].node, box);
     this.#view.place(this.#outline, box);
   }
 
@@ -180,34 +275,103 @@ export class CardEditor {
     this.element.classList.remove('is-transforming');
     if (changed && gesture?.box) {
       const box = gesture.box;
-      this.#options.onChange(gesture.id, { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height),
-        rotation: Math.round(box.rotation * 10) / 10 }, gesture.mode);
+      if (gesture.start) {
+        const dx = box.x - gesture.start.x;
+        const dy = box.y - gesture.start.y;
+        this.#options.onMove(gesture.models.map(model => ({ id: model.id, x: round(model.x + dx), y: round(model.y + dy) })), gesture.mode);
+      } else {
+        this.#options.onChange(gesture.models[0].id, { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height),
+          rotation: Math.round(box.rotation * 10) / 10 }, gesture.mode);
+      }
     } else if (this.#design) this.render(this.#design);
+  }
+
+  // Toạ độ trên thiệp (600 × 840) của một điểm trên màn hình.
+  #cardPoint(event) {
+    const box = this.#view.element.getBoundingClientRect();
+    return { x: (event.clientX - box.left) / this.#scale, y: (event.clientY - box.top) / this.#scale };
+  }
+
+  // Kéo khung trên nền thiệp (chuột) để chọn mọi phần tử chạm khung; giữ Shift để thêm vào vùng chọn sẵn có.
+  #startMarquee(event, additive) {
+    const signal = this.#options.signal;
+    const origin = this.#cardPoint(event);
+    const start = { x: event.clientX, y: event.clientY };
+    const base = additive ? [...this.#ids] : [];
+    let hits = null;
+    const area = point => ({ x: Math.min(origin.x, point.x), y: Math.min(origin.y, point.y),
+      width: Math.abs(point.x - origin.x), height: Math.abs(point.y - origin.y) });
+    const move = moveEvent => {
+      if (!hits && Math.hypot(moveEvent.clientX - start.x, moveEvent.clientY - start.y) < DRAG_SLOP) return;
+      const rect = area(this.#cardPoint(moveEvent));
+      this.#marquee.hidden = false;
+      this.#view.place(this.#marquee, { ...rect, rotation: 0 });
+      const touched = (this.#design?.card.elements ?? []).filter(model => !model.locked && !model.hidden && overlaps(rect, elementBounds(model)));
+      hits = touched.flatMap(model => this.#members(model.id));
+      this.select([...base, ...hits]);
+    };
+    const finish = () => {
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', finish);
+      globalThis.removeEventListener('pointercancel', finish);
+      this.#marquee.hidden = true;
+      if (!hits) return;
+      // Báo lại vùng chọn cuối cùng (đã vẽ trong lúc kéo nhưng chưa báo Studio).
+      const ids = this.selected;
+      this.#ids = [];
+      this.#choose(ids);
+    };
+    globalThis.addEventListener('pointermove', move, { signal });
+    globalThis.addEventListener('pointerup', finish, { signal });
+    globalThis.addEventListener('pointercancel', finish, { signal });
   }
 
   #bind() {
     const signal = this.#options.signal;
-    let pending = null;
+    let pending = false;
+    let press = null;
     this.element.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
-      if (event.target.closest('button.cs-prize-spin')) { pending = null; return; }
+      pending = false;
+      press = null;
+      if (event.target.closest('button.cs-prize-spin')) return;
       if (event.target.closest('.moveable-control-box')) return;
-      const node = event.target.closest('.cs-el');
-      const id = node?.dataset.elementId ?? null;
-      if (id !== this.#selection) {
-        this.select(id);
-        this.#options.onSelect(id);
+      const id = event.target.closest('.cs-el')?.dataset.elementId ?? null;
+      const additive = event.shiftKey || event.ctrlKey || event.metaKey || this.#multiMode;
+      if (!id) {
+        if (!additive) this.#choose([]);
+        if (event.pointerType === 'mouse') this.#startMarquee(event, additive);
+        return;
       }
-      pending = id && !this.#model(id)?.locked ? id : null;
+      const models = this.#models();
+      // Đang chỉnh riêng một phần tử trong nhóm: nhấn phần tử khác cùng nhóm thì chuyển sang nó, không chọn lại cả nhóm.
+      const inside = models.length === 1 && models[0].group && this.#models([id])[0]?.group === models[0].group;
+      const members = inside ? [id] : this.#members(id);
+      if (additive) {
+        const all = members.every(member => this.#ids.includes(member));
+        this.#choose(all ? this.#ids.filter(member => !members.includes(member)) : [...this.#ids, ...members]);
+        return;
+      }
+      const wasSelected = this.#ids.includes(id);
+      if (!wasSelected) this.#choose(members);
+      press = { id, x: event.clientX, y: event.clientY, drill: wasSelected && this.#ids.length > 1 };
+      pending = this.#models().every(model => !model.locked && !model.hidden);
     }, { signal });
     // Moveable đọc sự kiện chuột/chạm: chuyển cú nhấn vừa chọn thành thao tác kéo ngay.
     const handOff = event => {
-      if (!pending || pending !== this.#selection) return;
-      pending = null;
+      if (!pending) return;
+      pending = false;
       this.#controls?.dragStart(event);
     };
     this.element.addEventListener('mousedown', handOff, { signal });
     this.element.addEventListener('touchstart', handOff, { signal, passive: true });
+    // Nhấn (không kéo) vào một phần tử trong vùng chọn nhiều: chỉ chọn riêng phần tử đó để chỉnh.
+    globalThis.addEventListener('pointerup', event => {
+      const at = press;
+      press = null;
+      if (!at?.drill || Math.hypot(event.clientX - at.x, event.clientY - at.y) > DRAG_SLOP) return;
+      this.#choose([at.id]);
+    }, { signal });
     this.element.addEventListener('dblclick', event => {
       const id = event.target.closest('.cs-el--text')?.dataset.elementId;
       if (id) this.#options.onEditText(id);

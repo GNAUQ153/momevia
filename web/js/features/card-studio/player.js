@@ -84,22 +84,25 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
   const design = document.cardStudio;
   const invitation = design.mode === 'invitation';
   const hasDetails = Boolean(invitation &&
-    ((detailsMode(design) !== 'pages' && visibleDetailBlocks(design).length) || detailCustomPages(design).length
+    ((detailsMode(design) !== 'pages' && visibleDetailBlocks(design).some(block => block.type !== 'rsvp')) || detailCustomPages(design).length
       || details?.mountRsvp || details?.mountReply));
   let detailsView = null;
   const cue = hasDetails ? floatingAction(t('cardStudio.details.cue'), 'cs-player__details-cue') : null;
-  const replyButton = !invitation && reply ? floatingAction(t('cardStudio.reply.open'), 'cs-player__reply') : null;
-  let replyDialog = null;
+
   // Dựng một lần rồi giữ lại: biểu mẫu RSVP và nhạc giữ nguyên trạng thái mỗi lần mở lại thiệp.
   function detailsElement() {
-    if (!hasDetails) return null;
+    if (!hasDetails && !reply) return null;
     detailsView ??= renderDetails(document, { assetUrl, mountRsvp: details?.mountRsvp, mountReply: details?.mountReply,
-      text: element => cardText(document, element) });
+      text: element => cardText(document, element), responsePage: true, mountResponse: reply });
     return detailsView.element;
   }
   const experience = new CardExperience(root, {
     assetUrl,
-    onRsvp,
+    onRsvp: reply && invitation ? () => {
+      const form = detailsView?.element.querySelector('[data-response-page]');
+      form?.scrollIntoView({ block: 'start' });
+      form?.querySelector('h2')?.focus({ preventScroll: true });
+    } : onRsvp,
     labels: playerLabels(),
     text: cardText,
     initials: cardInitials,
@@ -107,35 +110,16 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     details: detailsElement,
     onOpen: () => {
       if (cue) cue.hidden = false;
-      if (replyButton) replyButton.hidden = false;
     },
   });
   cue?.addEventListener('click', () => experience.openDetails(cue));
-  replyButton?.addEventListener('click', () => {
-    if (!replyDialog) {
-      // Hộp thoại hồi âm nằm trong không gian phong thư; đóng lại là quay về đúng bố cục cũ.
-      replyDialog = globalThis.document.createElement('dialog');
-      replyDialog.className = 'cs-reply-dialog';
-      const close = globalThis.document.createElement('button');
-      close.type = 'button';
-      close.className = 'cs-reply-dialog__close';
-      close.textContent = t('cardStudio.reply.close');
-      close.addEventListener('click', () => replyDialog.close());
-      const body = globalThis.document.createElement('div');
-      replyDialog.append(close, body);
-      experience.element.append(replyDialog);
-      reply(body);
-    }
-    replyDialog.showModal();
-  });
-  for (const node of [cue, replyButton]) if (node) experience.element.append(node);
+  if (cue) experience.element.append(cue);
   experience.render(document);
   let current = document;
   return {
     reset: () => {
       experience.reset();
-      replyDialog?.close();
-      for (const node of [cue, replyButton]) if (node) node.hidden = true;
+      if (cue) cue.hidden = true;
     },
     goToScene: () => {},
     updatePreviewCopy(localized) {

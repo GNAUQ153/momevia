@@ -71,18 +71,15 @@ export function adminFinancePanel(finance) {
     return `<article class="finance-panel__group"><h3>${text('finance.group.' + group)}</h3>
         <p>${Number.isSafeInteger(data?.orders) ? text('finance.orders', { count: data.orders }) : text('common.values.noData')}</p>
         <div class="finance-metric"><span>${text('finance.gross')}</span><strong>${moneyText(data?.grossVnd)}</strong></div>
-        <div class="finance-metric"><span>${text('finance.platform')}</span><strong>${moneyText(data?.platformFeeVnd)}</strong></div>
-        <div class="finance-metric"><span>${text('finance.creatorShare')}</span><strong>${moneyText(data?.creatorVnd)}</strong></div>
       </article>`;
   }).join('')}</div>
-    ${finance.missingSaleEntries ? `<p role="status">${text('finance.admin.missing', { count: finance.missingSaleEntries })}</p>` : ''}
     <p class="finance-panel__notice" role="note">${text('finance.disclaimer')}</p>
   </section>`;
 }
 
 
 // Danh sách đối soát ngoại lệ: chỉ hiển thị các cờ sai lệch đã xác định ở máy chủ.
-const auditIssueKeys = new Set(['intent', 'receipt', 'entitlement', 'creatorSale', 'split']);
+const auditIssueKeys = new Set(['intent', 'receipt', 'entitlement']);
 export function adminReconciliationPanel(audit) {
   const intro = `<div><h2 id="admin-payment-exceptions-title">${text('finance.audit.title')}</h2><p>${text('finance.audit.intro')}</p></div>`;
   if (!audit) return `<section id="admin-payment-exceptions" class="finance-audit" aria-labelledby="admin-payment-exceptions-title">

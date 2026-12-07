@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
-import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
 
 const previousOrderId = '00000000-0000-4000-8000-000000000001';
 const input = { userId: 'buyer', templateId: 'premium', title: 'QA', amount: 10000, provider: 'momo', isTest: true, previousOrderId };
@@ -83,47 +82,6 @@ test('Lỗi ghi khóa mua thêm rollback đơn và intent', async () => {
   const f = fixture({ fail: true });
   await assert.rejects(f.repo.createPending(input), /key failure/);
   assert.equal(f.committed(), false);
-});
-
-const env = { NODE_ENV: 'test', PAYMENT_ENV: 'sandbox', PAYMENT_ENABLED: 'true', PUBLIC_BASE_URL: 'https://qa.example.test',
-  CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql', MOMO_PARTNER_CODE: 'qa', MOMO_ACCESS_KEY: 'qa', MOMO_SECRET_KEY: 'qa' };
-const buyer = { sub: 'buyer' };
-function service(repo, override = {}) {
-  let calls = 0;
-  const s = new PaymentService({ repository: repo, env: { ...env, ...override }, checkout: { hasLicense: async () => true },
-    catalog: { getTemplate: async id => ({ id, price: 10000, title: 'QA' }) }, providers: { momo: { async create() {
-      calls++; await new Promise(resolve => setTimeout(resolve, 5)); return { checkoutUrl: 'https://test-payment.momo.vn/qa' };
-    } } } });
-  return { s, calls: () => calls };
-}
-
-test('Service chặn yêu cầu mua thêm ngoài QA và kiểm tra UUID, giữ nguyên mua lần đầu', async () => {
-  for (const override of [{ NODE_ENV: 'production' }, { PAYMENT_ENV: 'production' }, { RAILWAY_SERVICE_ID: 'qa' }, { PAYMENT_LIVE_ENABLED: 'true' }]) {
-    const { s } = service(qa, override);
-    try { await assert.rejects(s.create(buyer, 'premium', 'momo', previousOrderId), { status: 503 }); } finally { s.close(); }
-  }
-  const { s } = service(qa);
-  try {
-    await assert.rejects(s.create(buyer, 'premium', 'momo', 'bad'), { status: 400 });
-    await assert.rejects(s.create(buyer, 'premium', 'momo'), { status: 409 });
-  } finally { s.close(); }
-});
-
-test('Service dùng lại link trong hai yêu cầu đồng thời và không trả link đơn đã đóng', async () => {
-  const intent = { id: 'intent', orderId: 'new-order', status: 'pending', provider: 'momo', isTest: true, amount: 10000, code: '123' };
-  let latest = { ...intent };
-  const { s, calls } = service({ ...qa, async createPending(q) { assert.equal(q.previousOrderId, previousOrderId); return { ...intent }; },
-    async forUser(id, userId) { assert.equal(id, intent.orderId); assert.equal(userId, buyer.sub); return latest; },
-    async setLink(id, link) { latest = { ...latest, ...link }; return true; } });
-  try {
-    const [a,b] = await Promise.all([s.create(buyer, 'premium', 'momo', previousOrderId), s.create(buyer, 'premium', 'momo', previousOrderId)]);
-    assert.equal(a.checkoutUrl, b.checkoutUrl); assert.equal(calls(), 1);
-    assert.equal((await s.create(buyer, 'premium', 'momo', previousOrderId)).checkoutUrl, a.checkoutUrl);
-    assert.equal(calls(), 1);
-    latest = { ...latest, status: 'paid' };
-    await assert.rejects(s.create(buyer, 'premium', 'momo', previousOrderId), { status: 409 });
-    assert.equal(calls(), 1);
-  } finally { s.close(); }
 });
 
 test('Candidate chỉ đọc đúng chủ và mẫu, không đề xuất nếu còn quyền', async () => {

@@ -1,4 +1,4 @@
-/* Khu vực điều hành Admin/Creator: thành phần và token dùng chung. */
+/* Khu vực điều hành Admin: thành phần và token dùng chung. */
 .role-workspace {
   --role-card-border: var(--ui-panel-border);
   --role-focus-color: var(--ui-focus-ring);

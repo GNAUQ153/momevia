@@ -12,10 +12,8 @@ const sandbox = {
   MOMO_PARTNER_CODE: 'test-partner', MOMO_ACCESS_KEY: 'test-access', MOMO_SECRET_KEY: 'test-secret',
 };
 const buyer = { sub: 'buyer' };
-const catalog = { getTemplate: async () => ({ id: 'template', title: 'Gift', price: 25000 }) };
-
 function paymentService(repository, env = sandbox, providers = {}) {
-  return new PaymentService({ repository, env, providers, catalog, checkout: { hasLicense: async () => false } });
+  return new PaymentService({ repository, env, providers });
 }
 
 test('payment live is explicitly gated regardless of NODE_ENV and sandbox is disabled on production host', () => {
@@ -25,23 +23,6 @@ test('payment live is explicitly gated regardless of NODE_ENV and sandbox is dis
   assert.deepEqual(paymentMethods({ ...sandbox, PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true', NODE_ENV: 'production' }), [
     { id: 'momo', label: 'Ví MoMo' },
   ]);
-});
-
-test('payment create does not silently return a cached QR from a different provider', async () => {
-  let created = 0;
-  const repo = { async createPending() { created++; return {
-    id: 'p', orderId: 'o', code: '10012', status: 'pending', provider: 'payos',
-    amount: 25000, checkoutUrl: 'https://pay.payos.vn/previous',
-  }; } };
-  await assert.rejects(paymentService(repo).create(buyer, 'template', 'momo'), { status: 409 });
-  assert.equal(created, 1);
-});
-
-test('completed or failed intents never masquerade as freshly created pending checkouts', async () => {
-  for (const status of ['paid', 'failed', 'cancelled']) {
-    const repo = { createPending: async () => ({ status, provider: 'momo' }) };
-    await assert.rejects(paymentService(repo).create(buyer, 'template', 'momo'), { status: 409 });
-  }
 });
 
 test('owner gets an advisory for long-pending orders; no automatic cancellation or lock release', async () => {

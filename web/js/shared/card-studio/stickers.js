@@ -19,10 +19,28 @@ const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${
 
 export const STICKER_THEMES = Object.freeze([...new Set([
   ...referenceStickerThemes, 'birthday', 'christmas', 'graduation', 'meetup', 'vintage', 'y2k',
-  'kawaii', 'pixel', 'doodle', 'clay', 'pop-art', 'media-frames',
+  'geometry', 'kawaii', 'pixel', 'doodle', 'clay', 'pop-art', 'media-frames',
 ])]);
 
+const geometryStickers = [
+  ['square', 'M19 19H81V81H19Z'],
+  ['rounded-square', 'M27 16H73Q84 16 84 27V73Q84 84 73 84H27Q16 84 16 73V27Q16 16 27 16Z'],
+  ['circle', 'M50 14a36 36 0 1 0 0 72a36 36 0 1 0 0-72Z'],
+  ['oval', 'M50 24a40 26 0 1 0 0 52a40 26 0 1 0 0-52Z'],
+  ['triangle', 'M50 14L88 82H12Z'],
+  ['diamond', 'M50 10L88 50L50 90L12 50Z'],
+  ['hexagon', 'M29 16H71L91 50L71 84H29L9 50Z'],
+  ['star', 'M50 9L61 37L91 39L68 58L76 88L50 71L24 88L32 58L9 39L39 37Z'],
+].map(([id, d]) => ({
+  id: 'geometry-' + id,
+  themes: ['geometry'],
+  color: '#e5b0ca',
+  accent: '#754967',
+  parts: [{ d, fill: 'color', stroke: 'accent', width: 2.4 }],
+}));
+
 export const STICKERS = Object.freeze([
+  ...geometryStickers,
   { id: 'cherry', themes: ['vintage', 'meetup'], color: '#c8243f', accent: '#5f8f4e', parts: [
     { d: 'M48 18C44 34 37 46 31 58M48 18C54 33 61 43 68 54', fill: 'none', width: 3 },
     { d: 'M48 18C57 7 73 9 81 15C71 24 57 26 48 18Z', fill: 'accent' },

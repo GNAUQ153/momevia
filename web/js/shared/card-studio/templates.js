@@ -103,7 +103,7 @@ export const CARD_TEMPLATES = Object.freeze([
     seal: { kind: 'wax', color: '#9c2031', mark: 'star', text: '' },
     openEffect: { kind: 'snow', intensity: 1, sound: true },
     background: { kind: 'argyle', color: '#214737', accent: '#64917a' },
-    card: { paper: '#f8efda', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#43715a', border: 'double', borderColor: '#708463',
+    card: { paper: '#f8efda', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#43715a', border: 'christmas-plaid', borderColor: '#263e2c',
       elements: copy => [
         text(60, 92, 480, 84, { text: copy('kicker'), font: 'italic', size: 60, color: '#90192b', align: 'center' }),
         text(40, 176, 520, 84, { text: copy('headline'), font: 'display', size: 66, color: '#90192b', align: 'center', uppercase: true }),

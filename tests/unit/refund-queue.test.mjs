@@ -105,7 +105,7 @@ test('Phân trang all/closed cho ra dữ liệu đúng và không lộ thông ti
   assert.equal(page.requests.length, db.rows.filter(r => r.status === 'closed_declined').length);
   for (const row of page.requests) {
     assert.equal(row.canRefund, false);
-    assert.deepEqual(row.assessment, { receipt: 'consistent', entitlement: 'active', credit: 'unavailable', creatorSaleEntries: 1, creatorRefundEntries: 0 });
+    assert.deepEqual(row.assessment, { receipt: 'consistent', entitlement: 'active', credit: 'unavailable' });
     assert(!Object.keys(row).some(key => /webhook|bank|token|secret|raw/i.test(key)));
   }
 });

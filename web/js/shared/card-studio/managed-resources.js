@@ -1,4 +1,4 @@
-import { cardBackgroundEffect, cardOpeningEffects } from './model.js';
+import { cardBackgroundEffect, cardOpeningEffects, pageViewCard } from './model.js';
 
 function essential(type, token) {
   return (type === 'pattern' || type === 'effect') && token === 'none' ||
@@ -49,7 +49,7 @@ export function cardResourceUses(design) {
   add('music', design.items.record?.trackId, 'record');
   add('music', design.music?.trackId, 'backgroundMusic');
   card(design.card, 'main');
-  for (const page of design.pages ?? []) if (page.card) card(page.card, page.id);
+  for (const page of design.pages ?? []) if (page.card) card(pageViewCard(design, page.id), page.id);
   for (const block of design.details?.blocks ?? []) if (!block.assetId) add('music', block.trackId, 'music:' + block.id);
   return refs;
 }

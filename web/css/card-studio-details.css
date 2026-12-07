@@ -364,13 +364,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.cs-detail__rsvp .rsvp-panel__choices .btn {
+.cs-detail__rsvp .rsvp-panel:not(.reply-card) .rsvp-panel__choices .btn {
   min-height: 48px;
   border-color: var(--details-accent);
   color: #ffffff;
   background: var(--details-accent);
 }
-.cs-detail__rsvp .rsvp-panel__choices .btn--outline {
+.cs-detail__rsvp .rsvp-panel:not(.reply-card) .rsvp-panel__choices .btn--outline {
   color: var(--details-accent);
   background: transparent;
 }
@@ -400,8 +400,8 @@
   text-wrap: balance;
 }
 
-.cs-detail__rsvp .rsvp-panel,
-.cs-detail__reply .rsvp-panel {
+.cs-detail__rsvp .rsvp-panel:not(.reply-card),
+.cs-detail__reply .rsvp-panel:not(.reply-card) {
   margin: 0;
   padding: 0;
   border: 0;
@@ -457,6 +457,50 @@
   background: #fffdf9;
   box-shadow: 0 30px 80px -30px rgb(20 14 36 / 70%);
 }
+/* Phản hồi dùng giấy, màu chữ và kiểu chữ của thiệp chính. */
+.cs-response-theme {
+  --details-accent: var(--cs-response-accent);
+  --input-ink: var(--cs-response-ink);
+  --input-border: color-mix(in srgb, var(--cs-response-accent) 45%, transparent);
+  --input-background: color-mix(in srgb, var(--cs-response-paper) 86%, #fff);
+  border-color: color-mix(in srgb, var(--cs-response-accent) 30%, transparent);
+  background: var(--cs-response-paper);
+  color: var(--cs-response-ink);
+  font-family: var(--cs-response-body-font);
+}
+
+.cs-response-theme :is(h2, .cs-detail__title) {
+  color: var(--cs-response-accent);
+  font-family: var(--cs-response-heading-font);
+  font-style: var(--cs-response-heading-style, normal);
+}
+
+.cs-response-theme :is(input, textarea, select, button) {
+  font-family: inherit;
+}
+
+.cs-response-theme :is(.rsvp-panel, .cs-detail__rsvp, .cs-detail__reply) {
+  color: inherit;
+  font-family: inherit;
+}
+
+.cs-reply-dialog.cs-response-theme .rsvp-panel:not(.reply-card) {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cs-response-theme :is(.rsvp-panel .btn--outline, .cs-reply-dialog__close) {
+  border-color: var(--cs-response-accent);
+  background: transparent;
+  color: var(--cs-response-accent);
+}
+
+.cs-response-theme .rsvp-panel__choices .btn:not(.btn--outline) {
+  color: var(--cs-response-button-ink);
+}
+
 .cs-reply-dialog::backdrop {
   background: rgb(20 14 36 / 50%);
 }
@@ -1618,6 +1662,84 @@
 }
 
 /* 18. Phần tử cố định trên trang: lịch cả tháng, ngày giờ, đếm ngược bốn ô, bản đồ nhúng hoặc nút. */
+/* Kiểu dáng thành phần dùng chung cho Studio và thiệp đã gửi. */
+.cs-utility[data-utility-style] {
+  --cs-utility-ink: #493044;
+  --cs-utility-accent: #754b72;
+  border: 1px solid #dbcbce;
+  border-radius: 14px;
+  background: #fffaf2;
+  color: var(--cs-utility-ink);
+}
+
+.cs-utility[data-utility-style="editorial"] {
+  border: 4px double #ae8f68;
+  border-radius: 3px;
+  background: #fbf5e9;
+}
+
+.cs-utility[data-utility-style="ribbon"] {
+  --cs-utility-accent: #663760;
+  border-top: 8px solid #a46b91;
+  background: #f8eaf2;
+}
+
+.cs-utility[data-utility-style="minimal"] {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cs-utility[data-utility-style] .cs-utility__month-name {
+  margin-bottom: 3px;
+  font-family: var(--font-display);
+  font-size: 1.26em;
+  line-height: 1.12;
+}
+
+.cs-utility[data-utility-style] .is-event-day {
+  border-radius: 999px;
+  background: var(--cs-utility-accent);
+  color: #fff;
+}
+
+.cs-keepsake[data-utility-style="editorial"] {
+  outline: 4px double #ae8f68;
+  outline-offset: -4px;
+}
+
+.cs-keepsake[data-utility-style="ribbon"] {
+  border-radius: 12px;
+  background: #f8eaf2;
+  box-shadow: inset 0 8px #a46b91;
+}
+
+.cs-keepsake[data-utility-style="minimal"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.cs-utility.cs-utility--calendar {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cs-utility--calendar .cs-utility__month-name {
+  font-size: 1.24em;
+  font-weight: 750;
+}
+
+.cs-utility--calendar .cs-utility__calendar .is-event-day {
+  min-width: 1.55em;
+  justify-self: center;
+  padding-inline: .24em;
+  border-radius: 999px;
+  background: #542653;
+  color: #fff;
+  font-weight: 800;
+}
+
 .cs-utility__month {
   display: grid;
   width: 100%;
@@ -1674,48 +1796,21 @@
   text-transform: uppercase;
 }
 .cs-utility--map-embed {
-  position: relative;
+  grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
   justify-items: stretch;
+  gap: 0;
   padding: 0;
+  isolation: isolate;
 }
+
 .cs-utility__map {
   width: 100%;
   height: 100%;
+  min-height: 0;
   border: 0;
 }
-.cs-utility__map-art {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(115deg, transparent 46%, #f3d58b 46% 51%, transparent 51%),
-    linear-gradient(25deg, transparent 58%, #ffffff 58% 62%, transparent 62%),
-    repeating-linear-gradient(0deg, transparent 0 46px, rgb(255 255 255 / 70%) 46px 49px),
-    repeating-linear-gradient(90deg, transparent 0 58px, rgb(255 255 255 / 70%) 58px 61px),
-    #dce9d8;
-}
-.cs-utility__map-pin {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  width: 46px;
-  height: 46px;
-  border-radius: 50% 50% 50% 0;
-  background: #d93a3a;
-  box-shadow: inset 0 0 0 12px #d93a3a, inset 0 0 0 23px #ffffff;
-  transform: translate(-50%, -50%) rotate(-45deg);
-}
-.cs-utility__map-address {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 94%);
-  font-size: 18px;
-  overflow-wrap: anywhere;
-}
+
 .cs-utility--map-button {
   gap: 14px;
 }
@@ -2680,4 +2775,351 @@
   --item-rise: 115%;
   --item-angle: 10deg;
   width: 27%;
+}
+
+/* Thiệp hồi âm trên giấy, dùng màu chủ đề từ thiệp chính. */
+:where(.cs-response-theme, .cs-reply-dialog) .reply-card {
+  --reply-rule: color-mix(in srgb, var(--cs-response-accent, currentColor) 27%, transparent);
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(18px, 5vw, 42px);
+  border: 4px double var(--reply-rule);
+  border-radius: 2px;
+  background-color: var(--cs-response-paper, #fffaf3);
+  color: var(--cs-response-ink, inherit);
+  background-image: repeating-linear-gradient(115deg, transparent 0 2px, rgb(55 32 18 / 2%) 3px 4px);
+  box-shadow: inset 0 0 30px rgb(58 33 15 / 5%);
+}
+
+:where(.cs-response-theme, .cs-reply-dialog) .reply-card[data-reply-border="single"] {
+  border: 1px solid var(--reply-rule);
+}
+
+:where(.cs-response-theme, .cs-reply-dialog) .reply-card[data-reply-border="none"] {
+  border-color: transparent;
+}
+
+.reply-card[data-reply-pattern="lined"] {
+  background-image: repeating-linear-gradient(transparent 0 23px, var(--reply-rule) 24px);
+}
+
+.reply-card[data-reply-pattern="dots"] {
+  background-image: radial-gradient(var(--reply-rule) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+.reply-card[data-inherited-paper] {
+  --reply-rule: color-mix(in srgb, var(--cs-response-rule-color) 55%, transparent);
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.reply-card__paper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.reply-card__decoration {
+  position: absolute;
+  right: clamp(10px, 4%, 24px);
+  top: clamp(12px, 4%, 26px);
+  width: clamp(18px, 7%, 42px);
+  height: auto;
+  pointer-events: none;
+}
+
+.reply-card > h2 {
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  text-wrap: balance;
+}
+
+.reply-card__divider {
+  width: min(42%, 150px);
+  height: 8px;
+  justify-self: center;
+  background: linear-gradient(var(--reply-rule), var(--reply-rule)) center / 100% 1px no-repeat;
+}
+
+.reply-card__divider::after {
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin-inline: auto;
+  background: var(--cs-response-rule-color, currentColor);
+  transform: rotate(45deg);
+  content: "";
+}
+
+.reply-card > :is(h2, p),
+.reply-card [data-rsvp-feedback] {
+  margin: 0;
+  text-align: center;
+}
+
+.reply-card__ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--cs-response-accent, inherit);
+}
+
+.reply-card__ornament::before,
+.reply-card__ornament::after {
+  width: min(18%, 50px);
+  height: 1px;
+  background: currentColor;
+  opacity: .35;
+  content: "";
+}
+
+.reply-card > form {
+  display: grid;
+  gap: 12px;
+}
+
+.reply-card :is(input, textarea) {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--reply-rule);
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.reply-card textarea {
+  min-height: 96px;
+  padding-block: 0;
+  background-image: repeating-linear-gradient(transparent 0 27px, var(--reply-rule) 28px);
+  line-height: 28px;
+  resize: vertical;
+}
+
+:where(.cs-response-theme) .reply-card .rsvp-panel__choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+:where(.cs-response-theme) .reply-card .reply-card__choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 60px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 3px;
+  border: 1px solid var(--reply-rule);
+  border-radius: 6px;
+  font-size: clamp(.7rem, 2.7vw, .9rem);
+  overflow-wrap: anywhere;
+  background: transparent;
+  color: var(--cs-response-accent, inherit);
+  white-space: normal;
+}
+
+:where(.cs-response-theme) .reply-card .reply-card__choice[aria-pressed="true"],
+:where(.cs-response-theme) .reply-card .reply-card__submit {
+  border: 1px solid var(--cs-response-accent);
+  border-radius: 6px;
+  background: var(--cs-response-accent);
+  color: var(--cs-response-button-ink);
+}
+
+:where(.cs-response-theme) .reply-card__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 22px;
+}
+
+.cs-detail.cs-response-theme:has(.reply-card) {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.cs-detail--rsvp:has(.reply-card) > .cs-detail__title {
+  display: none;
+}
+
+.cs-reply-dialog.cs-response-theme {
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+
+.reply-card__sent {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  color: var(--cs-response-accent, inherit);
+  font-weight: 700;
+}
+
+.reply-card__sent svg {
+  animation: reply-card-seal 540ms ease both;
+}
+
+@keyframes reply-card-seal {
+  from {
+    transform: perspective(100px) rotateX(-85deg);
+    opacity: 0;
+  }
+  to {
+    transform: perspective(100px) rotateX(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reply-card__sent svg {
+    animation: none;
+  }
+}
+
+/* Trang hồi âm nối sau thiệp, cùng khổ giấy với trang chính. */
+.cs-detail--response.cs-response-theme {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  width: min(var(--detail-column, 520px), 100%);
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 600 / 840;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  margin-inline: auto;
+  overflow: hidden;
+  scroll-margin-top: 8px;
+}
+
+.cs-detail--response .reply-card {
+  --response-gap: clamp(5px, 2cqi, 12px);
+  align-content: safe center;
+  min-height: 0;
+  gap: var(--response-gap);
+  padding: max(12px, calc(var(--cs-response-frame-inset, 4.5%) + 5px));
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  font-size: clamp(.75rem, 3.35cqi, 1rem);
+  line-height: 1.35;
+}
+.cs-reply-dialog.cs-response-theme {
+  width: min(590px, calc(100% - 20px));
+  padding: 0;
+  border-radius: 6px;
+}
+
+.cs-reply-dialog.cs-response-theme .cs-reply-dialog__close {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 16px;
+  float: none;
+  width: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--cs-response-paper);
+  font-size: 1.5rem;
+}
+
+.cs-detail--response .reply-card > form {
+  gap: var(--response-gap);
+  margin: 0;
+}
+
+.cs-detail--response .reply-card > h2 {
+  font-size: clamp(1.25rem, 7.4cqi, 2.45rem);
+  line-height: 1.13;
+}
+
+.cs-detail--response .reply-card__ornament {
+  display: none;
+}
+
+.cs-detail--response .reply-card__divider {
+  height: 6px;
+}
+
+.cs-detail--response [role="status"]:empty {
+  display: none;
+}
+
+.cs-detail--response .reply-card .field {
+  min-width: 0;
+  margin: 0;
+  gap: 3px;
+}
+
+.cs-detail--response .reply-card .field > span {
+  font-size: inherit;
+  line-height: 1.3;
+}
+
+.cs-detail--response .reply-card :is(input, textarea) {
+  min-height: 30px;
+  padding: 3px 7px;
+  border: 1px solid var(--reply-rule);
+  font-size: 16px;
+  line-height: 1.2;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cs-response-paper) 72%, white);
+}
+
+.cs-detail--response .reply-card textarea {
+  height: clamp(38px, 11cqi, 64px);
+  resize: none;
+}
+
+.reply-card__attendance {
+  display: grid;
+  min-inline-size: 0;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reply-card__attendance legend {
+  margin-bottom: 7px;
+  padding: 0;
+  font-weight: 650;
+}
+
+.cs-detail--response .reply-card .rsvp-panel__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.cs-detail--response.cs-response-theme .reply-card .reply-card__choice {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-color: var(--reply-rule);
+  background: transparent;
+  color: var(--cs-response-control-ink);
+}
+
+.cs-detail--response.cs-response-theme .reply-card .reply-card__choice[aria-pressed="true"] {
+  border-color: var(--cs-response-accent);
+  background: var(--cs-response-accent);
+  color: var(--cs-response-button-ink);
+}
+
+.cs-detail--response .reply-card .reply-card__submit {
+  min-height: clamp(33px, 8.5cqi, 44px);
+  padding: 4px 16px;
+  font-size: inherit;
 }

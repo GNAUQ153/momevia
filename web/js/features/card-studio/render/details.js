@@ -1,7 +1,8 @@
 import { t } from '../../../core/i18n.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { CARD_SIZE, cardPages, cardRsvpEnabled, pageCard, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
-import { CardView } from './card.js';
+import { CARD_SIZE, cardPages, cardRsvpEnabled, pageViewCard, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
+import { applyCardResponseTheme, CardView } from './card.js';
+import { mountRsvp as mountRsvpSample } from '../../gifts/rsvp.js';
 import { html } from './paint.js';
 import { updateCardCountdowns } from './utilities.js';
 import { calendarFile } from './calendar-file.js';
@@ -146,11 +147,11 @@ export function detailsMode(design) {
   return layout ? 'sections' : null;
 }
 
-// Hai nút mẫu đúng vị trí khách bấm để phản hồi; biểu mẫu thật chỉ có trên thiệp gửi theo tên khách.
-function rsvpSample() {
-  const sample = html('div', 'cs-detail__rsvp', html('div', 'rsvp-panel__choices',
-    html('span', 'btn btn--outline', t('rsvp.answer.declined')), html('span', 'btn', t('rsvp.answer.attending'))));
-  sample.setAttribute('aria-hidden', 'true');
+// Studio hiển thị cùng mẫu hồi âm ở chế độ chỉ xem.
+function rsvpSample(config, signal) {
+  const sample = html('div', 'cs-detail__rsvp');
+  mountRsvpSample(sample, { canRespond: true }, { signal, collectName: true, config });
+  sample.inert = true;
   return sample;
 }
 
@@ -302,7 +303,7 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       if (reply) mountReply(reply);
       if (!mounted && !reply) {
         if (!placeholders) return paragraph(block.text) ?? null;
-        return html('div', '', paragraph(block.text), rsvpSample());
+        return html('div', '', paragraph(block.text), rsvpSample(design.replyCard, signal));
       }
       return html('div', '', paragraph(block.text), mounted ? host : null, reply);
     }
@@ -343,7 +344,7 @@ export const customPageTitle = (page, index) => page.title?.trim() || t('cardStu
 // Trang A4 tự tạo: thiệp cùng hệ toạ độ 600 × 840 với thiệp chính, co theo bề rộng khung.
 function customPage(design, page, { assetUrl, text, observers }) {
   const view = new CardView({ assetUrl, text, interactive: true });
-  const card = view.render({ ...design, card: pageCard(design, page.id) });
+  const card = view.render({ ...design, card: pageViewCard(design, page.id) });
   const frame = html('div', 'cs-detail-page__frame', card);
   const fit = width => { if (width) frame.style.setProperty('--card-scale', String(width / CARD_SIZE.width)); };
   if (globalThis.ResizeObserver) {
@@ -361,7 +362,7 @@ function customPage(design, page, { assetUrl, text, observers }) {
  * `placeholders` (Studio) hiện gợi ý cho khối chưa có dữ liệu.
  * @returns {{ element: HTMLElement, dispose: () => void, empty: boolean }}
  */
-export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false, text = element => element.props.text } = {}) {
+export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false, responsePage = false, mountResponse, text = element => element.props.text } = {}) {
   const design = document.cardStudio;
   const lifetime = new AbortController();
   const urls = [];
@@ -377,7 +378,7 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   const players = { audio: [] };
   const event = design.event ?? {};
   // Tự thiết kế từng trang: chỉ các trang người gửi tạo; các phần có sẵn được giữ lại nhưng không hiện.
-  const pagesMode = detailsMode(design) === 'pages';
+  const pagesMode = detailsMode(design) === 'pages' || design.mode === 'greeting';
   // Trang A4: các tờ giấy cùng bề rộng thiệp chính, xếp nối tiếp nhau (phần xác nhận tham dự cũng là một tờ).
   element.classList.toggle('cs-details--pages', pagesMode);
   const blocks = pagesMode ? [] : visibleDetailBlocks(design);
@@ -387,7 +388,7 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   let replyMounted = false;
   let rsvpMounted = false;
   for (const block of blocks) {
-    if (block.type === 'map' && located) continue;
+    if ((block.type === 'map' && located) || (block.type === 'rsvp' && (responsePage || !cardRsvpEnabled(design)))) continue;
     const first = block.type === 'rsvp' && !rsvpMounted;
     const reply = first && !replyMounted ? mountReply : undefined;
     if (reply) replyMounted = true;
@@ -407,9 +408,9 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   }
   // Có RSVP/lời hồi đáp nhưng người gửi đã ẩn hoặc xóa khối RSVP: vẫn thêm ở cuối để khách phản hồi được.
   // Studio, chế độ tự thiết kế: xác nhận tham dự luôn được thêm ở cuối thiệp nên hiện mẫu ở đó.
-  if (placeholders && pagesMode && !mountRsvp && cardRsvpEnabled(design)) {
+  if (!responsePage && placeholders && pagesMode && !mountRsvp && cardRsvpEnabled(design)) {
     nodes.push(html('section', 'cs-detail cs-detail--rsvp', html('h2', 'cs-detail__title', t('cardStudio.details.block.rsvp.title')),
-      html('p', 'cs-detail__placeholder', t('cardStudio.details.mode.rsvpAuto')), rsvpSample()));
+      html('p', 'cs-detail__placeholder', t('cardStudio.details.mode.rsvpAuto')), rsvpSample(design.replyCard, lifetime.signal)));
   }
   if (mountRsvp && !rsvpMounted) {
     const host = html('div', 'cs-detail__rsvp');
@@ -427,11 +428,23 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   else element.append(...nodes, ...custom);
   const signature = signatureLine(design);
   if (signature && (nodes.length || custom.length)) element.append(signature);
+  if (mountResponse) {
+    const invitation = design.mode === 'invitation';
+    const response = html('section', 'cs-detail cs-detail--response ' + (invitation ? 'cs-detail--rsvp' : 'cs-detail--reply'));
+    response.dataset.responsePage = '';
+    if (invitation) response.dataset.rsvpHost = '';
+    mountResponse(response, lifetime.signal);
+    response.inert = placeholders;
+    element.append(response);
+  }
+  for (const response of element.querySelectorAll('.cs-detail--rsvp, .cs-detail--reply')) {
+    applyCardResponseTheme(response, design.card, design.replyCard, lifetime.signal);
+  }
   updateCardCountdowns(element);
   const timer = element.querySelector('[data-countdown-at]') ? setInterval(() => updateCardCountdowns(element), 1000) : null;
   return {
     element,
-    empty: nodes.length === 0 && custom.length === 0,
+    empty: !mountResponse && nodes.length === 0 && custom.length === 0,
     dispose() {
       for (const audio of players.audio) {
         audio.pause();

@@ -98,12 +98,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `6838393` - feat(analytics): thống kê lượt truy cập website (người, lượt, khách mới/quay lại, nguồn, thiết bị, trang vào, theo ngày) trong Admin; chính sách 2026-12-07.2 bổ sung mục thống kê (2026-12-07)
 - `a52854c` - fix(studio-catalog): báo rõ chủ đề/sticker/tài nguyên chặn xuất bản mẫu; bỏ chữ null trên bìa thiệp mời khi chưa có tên hoặc ngày sự kiện (2026-12-07)
 - `6501e41` - feat(studio): thanh thu phóng kiểu mới (thanh trượt, danh sách mức, Vừa/Đầy, phím tắt) và kéo, đổi cỡ, xoay sticker trên phong thư (2026-12-07)
 - `f30f325` - Merge pull request #74 from GNAUQ153/redesign-ui (2026-12-07)
 - `8afa3bd` - Merge pull request #73 from GNAUQ153:feat/home-occasion-showcase (2026-12-07)
 - `9309cca` - fix(payments): webhook payOS sai chữ ký hoặc thiếu dữ liệu trả 400 thay vì 500 (2026-12-07)
-- `5ed7814` - Merge pull request #72 from GNAUQ153/redesign-ui (2026-12-07)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -61,7 +61,9 @@ export const CARD_CHOICES = Object.freeze({
   pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold', 'leopard-wine'],
   sealKind: ['wax', 'ribbon', 'sticker', 'rose-relief', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
-  openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'star-fountains', 'cap-toss', 'wedding-rings', 'gilt-petal-burst', 'stars', 'gold-dust', 'bubbles', 'leaves', 'butterfly-flock', 'butterfly-glide', 'boxing-glove'],
+  openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies',
+    'music-notes', 'star-fountains', 'cap-toss', 'wedding-rings', 'gilt-petal-burst', 'stars', 'gold-dust', 'bubbles', 'leaves',
+    'butterfly-flock', 'butterfly-glide', 'boxing-glove', 'gatefold', 'tear-strip', 'ink-reveal', 'paper-popup', 'leaf-shadows'],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', 'christmas-plaid', 'leopard-print'],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],
@@ -79,8 +81,8 @@ export const CARD_CHOICES = Object.freeze({
   decorEffect: ['shake', 'glow'],
 });
 
-// Earlier cards stored both the opening animation and its trailing particles in openEffect.
-const ambientOnly = ['stars', 'gold-dust', 'bubbles', 'leaves', 'butterfly-glide'];
+// These effects stay in the background. Older cards may also store them in openEffect.
+const ambientOnly = ['stars', 'gold-dust', 'bubbles', 'leaves', 'butterfly-glide', 'leaf-shadows'];
 export const OPENING_EFFECTS = CARD_CHOICES.openEffect.filter(kind => !ambientOnly.includes(kind));
 export const AMBIENT_EFFECTS = ['confetti', 'petals', 'sparkles', 'snow', 'hearts', 'fireflies', ...ambientOnly];
 export const cardOpeningEffects = design => {

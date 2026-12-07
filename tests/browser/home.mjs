@@ -65,7 +65,7 @@ export async function runHomeBrowser(base) {
           if (await season.count()) {
             await season.locator('.landing-season__art .cs-env:not(.is-open)').waitFor({ state: 'attached' });
             assert.equal(await season.locator('[data-festival-tree], [data-festival-advent], [data-season-countdown]').count(), 0);
-            assert.equal(await season.locator('[data-season-use]').getAttribute('href'), '/design/new?selectedSet=christmas-classic');
+            assert.equal(await season.locator('[data-season-use]').getAttribute('href'), '/design/new?selectedSet=christmas-snowglobe');
             assert.equal(await season.locator('[data-season-link]').getAttribute('href'), '/explore?style=christmas');
           }
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width, `${width}: no horizontal overflow`);
@@ -100,6 +100,11 @@ export async function runHomeBrowser(base) {
             await toggle.press('Escape');
             await compactMenu.waitFor({ state: 'hidden' });
             assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+            await toggle.click();
+            await compactMenu.getByRole('link', { name: messages['shell.nav.exploreMenu.greeting'], exact: true }).click();
+            await verifyCardTypeFilter(page, base, 'greeting');
+            await page.goBack();
+            await hero.waitFor();
           }
           if (width === 1440) {
             const selector = page.locator('.nav-actions [data-locale-select]');
@@ -113,15 +118,17 @@ export async function runHomeBrowser(base) {
             const trigger = page.locator('.nav-links [data-nav-type="invitation"]');
             const greeting = page.locator('.nav-links [data-nav-type="greeting"]');
             const exploreMenu = page.locator('#nav-explore-menu');
-            // Thanh ngang trên máy có chuột: rê vào là mở, không có mũi tên; bấm khi đang mở do rê chuột thì vẫn giữ mở.
+            const [invitationBox, greetingBox] = await Promise.all([trigger.boundingBox(), greeting.boundingBox()]);
+            assert(invitationBox && greetingBox && greetingBox.x - invitationBox.x - invitationBox.width >= 12,
+              'Desktop card-type links have visible spacing between their hit areas');
+            // Rê chuột vẫn mở menu theo dịp; tên loại thiệp là liên kết đến thư viện.
             assert.equal(await trigger.locator('svg').count(), 0);
             await trigger.hover();
             await exploreMenu.waitFor();
             assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
-            await trigger.click();
-            assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
             await exploreMenu.locator('[data-nav-panel="invitation"]').waitFor({ state: 'visible' });
             assert.equal(await exploreMenu.locator('[data-nav-panel="invitation"] .nav-explore__occasions a').count(), 7);
+            assert.equal(await exploreMenu.locator('[data-nav-panel] a').count(), 14);
             await greeting.hover();
             assert.equal(await greeting.getAttribute('aria-expanded'), 'true');
             assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
@@ -138,17 +145,22 @@ export async function runHomeBrowser(base) {
             await page.mouse.move(10, 600);
             await exploreMenu.waitFor({ state: 'hidden' });
             assert.equal(await greeting.getAttribute('aria-expanded'), 'false');
-            // Bàn phím: Enter mở, Tab vào mục đầu, Escape đóng và trả focus về nút.
+            // Bàn phím: mũi tên xuống vào menu theo dịp, Escape đóng và trả focus về liên kết.
             await greeting.focus();
-            await page.keyboard.press('Enter');
-            // Chờ mục đầu hiện hẳn: với reduced motion, visibility kế thừa trễ một khung hình (.01ms trên mọi phần tử).
-            await exploreMenu.locator('[data-nav-panel="greeting"] a').first().waitFor();
-            await page.keyboard.press('Tab');
-            assert.equal(await exploreMenu.locator('[data-nav-panel="greeting"] a').first().evaluate(node => node === node.ownerDocument.activeElement), true);
+            await page.keyboard.press('ArrowDown');
+            await exploreMenu.locator('[data-nav-panel="greeting"] a').first().and(page.locator(':focus')).waitFor();
             await page.keyboard.press('Escape');
             await exploreMenu.waitFor({ state: 'hidden' });
             assert.equal(await greeting.getAttribute('aria-expanded'), 'false');
             assert.equal(await greeting.evaluate(node => node === node.ownerDocument.activeElement), true);
+            await trigger.click();
+            await verifyCardTypeFilter(page, base, 'invitation');
+            await page.locator('.design-sets-filters [type="reset"]').click();
+            await page.waitForURL(new URL('/explore', base).href);
+            assert.equal(await page.locator('[name="cardType"]:checked').count(), 0);
+            assert.equal(await page.locator('.design-sets-results .design-set').count(), SET_COUNT);
+            await page.goBack();
+            await hero.waitFor();
           }
           if (width !== 390 && width !== 1440) continue;
           const personalize = guide.locator('[data-guide-step="personalize"]');
@@ -257,6 +269,14 @@ export async function runHomeBrowser(base) {
     await verifyOccasionPointer(browser, base);
     console.log('PASS Browser home VI/EN: seven viewports, clickable occasion previews, Card Studio hero, December artwork, create choices, guide, legacy redirects.');
   } finally { await browser.close(); }
+}
+
+async function verifyCardTypeFilter(page, base, type) {
+  await page.waitForURL(new URL(`/explore?cardType=${type}`, base).href);
+  await page.locator(`.design-sets-filters [name="cardType"][value="${type}"]:checked`).waitFor();
+  const results = page.locator('.design-sets-results .design-set:visible');
+  await results.first().waitFor();
+  assert.deepEqual(await results.evaluateAll(cards => [...new Set(cards.map(card => card.dataset.mode))]), [type]);
 }
 
 async function verifyOccasionPointer(browser, base) {

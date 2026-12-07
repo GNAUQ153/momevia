@@ -55,7 +55,5 @@ export function mountOccasions(root, signal) {
     section.querySelector('.landing-occasion__preview[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     preview.setAttribute('aria-pressed', 'true');
     if (browse) browse.href = preview.parentElement.querySelector('.landing-occasion').href;
-    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
-    preview.parentElement.querySelector('.landing-occasion__art').scrollIntoView({ behavior, block: 'nearest' });
   }, { signal });
 }

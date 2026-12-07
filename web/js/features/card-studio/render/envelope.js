@@ -39,6 +39,7 @@ const BODY = 'M8 0H592Q600 0 600 8V392Q600 400 592 400H8Q0 400 0 392V8Q0 0 8 0Z'
 const LINER_MARGIN = 18;
 const LINER_BLEED = 2;
 const LINER_WIDTH = W - LINER_MARGIN * 2;
+const LINER_BODY = `M${LINER_MARGIN} 0H${W - LINER_MARGIN}V${H - 18}q0 4 -4 4H${LINER_MARGIN + 4}q-4 0 -4 -4Z`;
 const PAPER_GRAIN = Object.freeze({
   none: ['.84', .025],
   fiber: ['.69 .91', .095],
@@ -133,15 +134,39 @@ function backFace(design, recipient) {
 function insideFace(design) {
   const { root, defs } = canvas();
   const { envelope, liner } = design;
-  const linerShape = svg('path', {
-    d: `M${LINER_MARGIN} 0H${W - LINER_MARGIN}V${H - 18}q0 4 -4 4H${LINER_MARGIN + 4}q-4 0 -4 -4Z`,
-  });
   root.append(
     ...surface(defs, svg('path', { d: BODY }), envelope,
       gradient(defs, [0, 0, .1, 1], [[0, darken(envelope.color, .17), .58], [1, darken(envelope.color, .33), .75]])),
-    ...surface(defs, linerShape, { ...liner, texture: 'fiber' },
+    ...surface(defs, svg('path', { d: LINER_BODY }), { ...liner, texture: 'fiber' },
       gradient(defs, [0, 0, 0, 1], [[0, darken(liner.color, .42), .15], [.20, liner.color, 0], [1, darken(liner.color, .48), .57]])));
-  return face('cs-env__inside', root);
+  root.setAttribute('class', 'cs-env__inside-folded');
+  return face('cs-env__inside', root, flatInside(design));
+}
+
+function flatInside({ envelope, liner }) {
+  const { root, defs } = canvas();
+  const flap = FLAPS[envelope.shape] ?? FLAPS.classic;
+  // Paint through one clip per surface, overlapping the outlines so no edge is sampled at the hinge.
+  function layer(body, paper, shade, { margin, flapScale, overlap }) {
+    const width = W - 2 * margin;
+    const id = uid('env-flat');
+    defs.append(svg('clipPath', { id },
+      svg('path', { d: body }),
+      svg('path', { d: flap.d, transform: `translate(${margin} 0) scale(${width / W} ${-flapScale})` }),
+      svg('rect', { x: margin, y: -LINER_BLEED, width, height: LINER_BLEED + overlap })));
+    const sheet = svg('rect', { x: margin, y: -H, width, height: 2 * H });
+    return svg('g', { 'clip-path': `url(#${id})` }, ...surface(defs, sheet, paper, shade));
+  }
+
+  const shellShade = gradient(defs, [0, 0, 0, 1], [[0, lighten(envelope.color, .23), .17],
+    [.5, darken(envelope.color, .17), .58], [1, darken(envelope.color, .33), .75]]);
+  const linerShade = gradient(defs, [0, 0, 0, 1], [[0, lighten(liner.color, .28), .26],
+    [.5, darken(liner.color, .42), .12], [.6, liner.color, 0], [1, darken(liner.color, .48), .57]]);
+  root.setAttribute('class', 'cs-env__inside-flat');
+  root.append(
+    layer(BODY, envelope, shellShade, { margin: 0, flapScale: 1, overlap: 8 }),
+    layer(LINER_BODY, { ...liner, texture: 'fiber' }, linerShade, { margin: LINER_MARGIN, flapScale: .9, overlap: LINER_BLEED }));
+  return root;
 }
 
 function pocketFace(design) {
@@ -309,10 +334,11 @@ export class EnvelopeView {
   #lipHeights = new Map();
 
   /**
-   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, closeLabel?: string, rotatable?: boolean, signal?: AbortSignal, label?: string }} options
+   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, closeLabel?: string, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
    */
   constructor(options = {}) {
     this.#options = options;
+    this.#opened = options.staticOpen ?? false;
     this.element = html('div', 'cs-env-stage');
     this.body = html('div', 'cs-env');
     // Bóng đổ trên mặt bàn: không xoay theo phong thư và không dùng filter trên phần tử 3D (filter ép phẳng các lớp giấy).
@@ -328,7 +354,7 @@ export class EnvelopeView {
       this.#closeFlap.setAttribute('aria-label', options.closeLabel);
     }
     this.element.append(this.body);
-    this.#bind();
+    if (!options.staticOpen) this.#bind();
   }
 
   get opened() {
@@ -455,10 +481,15 @@ export class EnvelopeView {
   async foldClosed(reducedMotion) {
     if (this.#closeFlap) this.#closeFlap.hidden = true;
     if (!reducedMotion) {
-      await this.#flap.animate([
-        { transform: 'translateZ(-3.5px) rotateX(180deg)' },
-        { transform: 'translateZ(3.5px) rotateX(0deg)' },
-      ], { duration: 480, easing: 'cubic-bezier(.4,.15,.25,1)', fill: 'forwards' }).finished;
+      this.body.classList.add('is-folding');
+      try {
+        await this.#flap.animate([
+          { transform: 'translateZ(-3.5px) rotateX(180deg)' },
+          { transform: 'translateZ(3.5px) rotateX(0deg)' },
+        ], { duration: 480, easing: 'cubic-bezier(.4,.15,.25,1)', fill: 'forwards' }).finished;
+      } finally {
+        this.body.classList.remove('is-folding');
+      }
     }
     this.close();
     this.#sealHolder.focus({ preventScroll: true });

@@ -169,17 +169,25 @@ async function verifySeasonEnvelope(season) {
   assert.equal(await experience.evaluate(node => globalThis.getComputedStyle(node).backgroundImage), 'none');
   assert.equal(await envelope.evaluate(node => node.classList.contains('is-open')), false);
   await envelope.locator('.cs-env__seal').press('Enter');
-  await envelope.locator('.cs-env__items.is-risen').waitFor();
+  await envelope.locator('.cs-env__items.is-settled').waitFor();
   const card = envelope.locator('[data-item="card"]');
   const photo = card.locator('.cs-photo__window img');
-  assert.equal(await photo.getAttribute('src'), await season.locator('[data-season-envelope]').getAttribute('data-card-photo'));
+  assert.equal(await photo.getAttribute('src'), '/assets/occasion-photos/christmas.webp');
   await photo.evaluate(image => image.decode());
-  await card.click();
   const viewer = experience.locator('dialog.cs-viewer[open]');
-  await viewer.locator('.cs-viewer__card').waitFor();
-  await viewer.locator('.cs-viewer__back').click();
-  await viewer.waitFor({ state: 'hidden' });
-  assert.equal(await card.evaluate(node => node === node.ownerDocument.activeElement), true);
+  for (const [kind, content] of [
+    ['card', '.cs-viewer__card'],
+    ['sticker', '.cs-viewer__sticker'],
+    ['record', '.cs-viewer__record-player'],
+    ['photo', '.cs-viewer__photo--plain img'],
+  ]) {
+    const item = envelope.locator(`[data-item="${kind}"]`);
+    await item.click();
+    await viewer.locator(content).waitFor();
+    await viewer.locator('.cs-viewer__back').click();
+    await viewer.waitFor({ state: 'hidden' });
+    assert.equal(await item.evaluate(node => node === node.ownerDocument.activeElement), true);
+  }
   const flap = envelope.locator('.cs-env__close-flap');
   await flap.click();
   await flap.waitFor({ state: 'hidden' });

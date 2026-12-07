@@ -29,13 +29,20 @@ const EXPLORE_GROUPS = [
   { type: 'greeting', art: 'cherry-post', occasions: ['birthday', 'graduation', 'tet', 'womensDay', 'teachersDay', 'christmas', 'newYear'] },
 ];
 
-// Trên thanh ngang (desktop) menu mở khi rê chuột nên không cần mũi tên; trong menu điện thoại vẫn giữ mũi tên mở rộng.
+// Tên loại thiệp mở thư viện. Menu theo dịp mở khi rê chuột hoặc qua mũi tên trên điện thoại.
 function exploreMenu(id, { chevron = true } = {}) {
   return `<div class="nav-explore" data-nav-explore>
     <div class="nav-explore__types" role="group" ${attr('aria-label', 'shell.nav.explore')}>
-      ${EXPLORE_GROUPS.map(({ type }) => `<button type="button" class="nav-explore__trigger" data-nav-type="${type}" aria-expanded="false" aria-controls="${id}">
-        ${text(`shell.nav.exploreMenu.${type}`)}${chevron ? icon('chevron-down', 14) : ''}
-      </button>`).join('')}
+      ${chevron ? `<span class="visually-hidden" id="${id}-occasion-label">${text('catalog.filters.occasion')}</span>` : ''}
+      ${EXPLORE_GROUPS.map(({ type }) => {
+        const disclosure = `data-nav-type="${type}" aria-expanded="false" aria-controls="${id}"`;
+        const link = `<a class="nav-explore__trigger" id="${id}-${type}-link" href="/explore?cardType=${type}" data-link ${chevron ? '' : disclosure}>
+          ${text(`shell.nav.exploreMenu.${type}`)}
+        </a>`;
+        return chevron ? `<div class="nav-explore__type">
+          ${link}<button type="button" class="nav-explore__trigger nav-explore__chevron" ${disclosure} aria-labelledby="${id}-${type}-link ${id}-occasion-label">${icon('chevron-down', 14)}</button>
+        </div>` : link;
+      }).join('')}
     </div>
     <div class="nav-explore__menu" id="${id}" inert>
       <div class="nav-explore__body">
@@ -49,10 +56,6 @@ function exploreMenu(id, { chevron = true } = {}) {
                 </a></li>`;
               }).join('')}
             </ul>
-            <div class="nav-explore__shortcuts">
-              <a href="/explore?cardType=${type}" data-link>${text('shell.nav.exploreMenu.all')}${icon('arrow', 15)}</a>
-              <a href="/explore?style=vintage,y2k&amp;cardType=${type}" data-link>${text('shell.nav.exploreMenu.style')}${icon('arrow', 15)}</a>
-            </div>
           </div>`).join('')}
         </div>
         <figure class="nav-explore__sample" aria-hidden="true">
@@ -87,7 +90,6 @@ function bindExploreMenus(root) {
     const triggers = [...wrapper.querySelectorAll('[data-nav-type]')];
     const menu = wrapper.querySelector('.nav-explore__menu');
     let activeTrigger;
-    let hoverOpened = false;
     let closeTimer;
     const setOpen = trigger => {
       clearTimeout(closeTimer);
@@ -95,7 +97,7 @@ function bindExploreMenus(root) {
       const mode = trigger?.dataset.navType;
       menu.inert = !mode;
       wrapper.toggleAttribute('data-open', Boolean(mode));
-      for (const button of triggers) button.setAttribute('aria-expanded', String(button === trigger));
+      for (const item of triggers) item.setAttribute('aria-expanded', String(item === trigger));
       if (!mode) return;
       for (const panel of menu.querySelectorAll('[data-nav-panel]')) panel.hidden = panel.dataset.navPanel !== mode;
       for (const art of menu.querySelectorAll('[data-nav-art]')) art.hidden = art.dataset.navArt !== mode;
@@ -105,20 +107,11 @@ function bindExploreMenus(root) {
         void mountExploreArt(fallback, signal).catch(() => {}).finally(() => fallback.removeAttribute('data-nav-loading'));
       }
     };
-    for (const trigger of triggers) {
-      // Bấm (bàn phím, cảm ứng) vẫn bật/tắt. Menu vừa mở do rê chuột thì cú bấm giữ nó mở thay vì đóng lại.
-      trigger.addEventListener('click', () => {
-        const close = activeTrigger === trigger && !hoverOpened;
-        hoverOpened = false;
-        setOpen(close ? null : trigger);
-      }, { signal });
-    }
     // Thanh ngang trên máy có chuột: rê vào là mở, rời khỏi một chút mới đóng (để kịp di chuột xuống menu).
     if (wrapper.closest('.nav-links')) {
       for (const trigger of triggers) {
         trigger.addEventListener('pointerenter', event => {
           if (event.pointerType !== 'mouse' || activeTrigger === trigger) return clearTimeout(closeTimer);
-          hoverOpened = true;
           setOpen(trigger);
         }, { signal });
       }
@@ -136,14 +129,28 @@ function bindExploreMenus(root) {
       if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(null);
     });
     wrapper.addEventListener('keydown', event => {
+      const trigger = event.target.closest('a[data-nav-type]');
+      if (event.key === 'ArrowDown' && trigger) {
+        event.preventDefault();
+        setOpen(trigger);
+        const first = menu.querySelector('[data-nav-panel]:not([hidden]) a');
+        // Lớp chuyển động có thể giữ menu ẩn đến khung hình tiếp theo.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!signal.aborted && activeTrigger === trigger && root.ownerDocument.activeElement === trigger) first?.focus();
+        }));
+        return;
+      }
       if (event.key !== 'Escape' || menu.inert) return;
       event.stopPropagation();
       activeTrigger?.focus({ preventScroll: true });
       setOpen(null);
     });
-    menu.addEventListener('click', event => {
-      if (event.target.closest('a')) {
-        activeTrigger?.focus({ preventScroll: true });
+    wrapper.addEventListener('click', event => {
+      const button = event.target.closest('button[data-nav-type]');
+      if (button) {
+        setOpen(activeTrigger === button ? null : button);
+      } else if (event.target.closest('a')) {
+        if (menu.contains(event.target)) activeTrigger?.focus({ preventScroll: true });
         setOpen(null);
       }
     });

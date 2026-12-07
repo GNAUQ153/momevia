@@ -116,6 +116,20 @@
   transform: translateZ(-2px);
 }
 
+.cs-env__inside > .cs-env__inside-flat,
+.cs-env.is-open:not(.is-folding) .cs-env__inside-folded {
+  display: none;
+}
+
+.cs-env.is-open:not(.is-folding) .cs-env__inside-flat {
+  display: block;
+}
+
+.cs-env.is-open:not(.is-folding) .cs-env__flap-in > svg {
+  /* The landing preview still uses the flap art as a click target. */
+  opacity: 0;
+}
+
 .cs-env__pocket {
   transform: translateZ(3px);
 }
@@ -176,7 +190,7 @@
   top: -3px;
 }
 
-.cs-env.is-open .cs-env__edge--top {
+.cs-env:is(.is-opening, .is-open) .cs-env__edge--top {
   visibility: hidden;
 }
 
@@ -395,6 +409,108 @@
 
 .cs-env__items.is-risen .cs-item:hover .cs-item__card {
   box-shadow: 0 7px 18px rgb(60 36 44 / 38%);
+}
+
+.cs-opening-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.cs-opening-fold {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  width: 50%;
+  border: 1px solid color-mix(in srgb, var(--opening-accent) 36%, var(--opening-paper));
+  box-shadow: 0 0 9px rgb(49 32 39 / 28%);
+  backface-visibility: hidden;
+}
+
+.cs-opening-fold::before {
+  position: absolute;
+  inset: 5% 9%;
+  border-block: 1px solid color-mix(in srgb, var(--opening-accent) 55%, var(--opening-paper));
+  content: '';
+}
+
+.cs-opening-fold--left {
+  inset-inline-start: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--opening-paper) 75%, color-mix(in srgb, var(--opening-paper) 82%, #30212a));
+}
+
+.cs-opening-fold--right {
+  inset-inline-end: 0;
+  transform-origin: right center;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--opening-paper) 94%, #30212a), var(--opening-paper) 33%);
+}
+
+.cs-env[data-tear-strip]:not(.is-opening, .is-open, [data-tearing])::after,
+.cs-opening-paper[data-paper-opening="tear-strip"] {
+  position: absolute;
+  inset: 32% 7% auto;
+  height: 11%;
+  content: '';
+  pointer-events: none;
+}
+
+.cs-env[data-tear-strip]::after,
+.cs-env > .cs-opening-paper[data-paper-opening="tear-strip"] {
+  transform: translateZ(7px);
+  backface-visibility: hidden;
+}
+
+.cs-env[data-tear-strip]::after,
+.cs-opening-tear__edge,
+.cs-opening-tear__tail {
+  border-block: 1px dashed color-mix(in srgb, var(--opening-accent) 65%, #28212a);
+  border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--opening-paper) 80%, var(--opening-accent)) 92%,
+    color-mix(in srgb, var(--opening-accent) 45%, var(--opening-paper)) 92%);
+  box-shadow: 0 1px 3px rgb(44 27 30 / 27%);
+}
+
+.cs-opening-tear__edge,
+.cs-opening-tear__tail {
+  position: absolute;
+  inset: 0;
+}
+
+.cs-opening-popup {
+  position: absolute;
+  inset: 11% 16% auto;
+  aspect-ratio: 1;
+  transform-origin: center 88%;
+  filter: drop-shadow(0 5px 5px rgb(55 31 39 / 30%));
+}
+
+.cs-opening-popup::before {
+  position: absolute;
+  inset: 57% 9% 0;
+  clip-path: polygon(50% 0, 100% 41%, 50% 100%, 0 41%);
+  background: linear-gradient(90deg, var(--opening-paper) 50%, color-mix(in srgb, var(--opening-paper) 70%, var(--opening-accent)) 50%);
+  content: '';
+}
+
+.cs-opening-popup::after {
+  position: absolute;
+  inset: 39% 44% auto;
+  aspect-ratio: 1;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: color-mix(in srgb, var(--opening-paper) 74%, #f2c272);
+  content: '';
+}
+
+.cs-opening-popup__petal {
+  position: absolute;
+  inset: 1% 37% 53%;
+  clip-path: polygon(50% 0, 100% 40%, 80% 78%, 50% 100%, 20% 78%, 0 40%);
+  transform: rotate(var(--petal-angle));
+  transform-origin: center bottom;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--opening-paper) 45%, var(--opening-accent)) 50%,
+    color-mix(in srgb, var(--opening-paper) 16%, var(--opening-accent)) 50%);
 }
 
 .cs-insert--sticker {
@@ -2483,6 +2599,50 @@ button.cs-prize-spin {
   animation: cs-ambient-drift linear infinite;
 }
 
+.cs-ambient__leaf-shadows {
+  position: absolute;
+  inset: 0;
+}
+
+.cs-ambient__leaf-branch {
+  --leaf-branch-angle: -6deg;
+  position: absolute;
+  inset: -3% auto auto -4%;
+  width: clamp(105px, min(31cqw, 42cqh), 330px);
+  aspect-ratio: 1;
+  color: #243324;
+  opacity: var(--leaf-shadow-opacity);
+  filter: blur(clamp(2px, .6cqw, 7px));
+  animation: cs-leaf-shadow-sway 13s ease-in-out -3s infinite alternate;
+}
+
+.cs-ambient__leaf-branch:last-child {
+  --leaf-branch-angle: 171deg;
+  inset: auto -5% -4% auto;
+  opacity: calc(var(--leaf-shadow-opacity) * .82);
+  animation-duration: 16s;
+  animation-delay: -9s;
+}
+
+.cs-ambient__leaf-branch::before {
+  position: absolute;
+  inset: 6% auto auto 2%;
+  width: 122%;
+  height: 3%;
+  clip-path: polygon(0 0, 100% 36%, 100% 64%, 0 100%);
+  transform: rotate(41deg);
+  transform-origin: left center;
+  background: currentcolor;
+  content: '';
+}
+
+.cs-ambient__leaf {
+  position: absolute;
+  border-radius: 75% 2% 75% 18% / 85% 3% 85% 15%;
+  transform-origin: left center;
+  background: currentcolor;
+}
+
 .cs-perching-butterfly,
 .cs-butterfly-perch {
   position: absolute;
@@ -2515,7 +2675,8 @@ button.cs-prize-spin {
 }
 
 .cs-ambient.is-paused .cs-ambient__particle,
-.cs-ambient.is-paused .cs-ambient__particle > svg {
+.cs-ambient.is-paused .cs-ambient__particle > svg,
+.cs-ambient.is-paused .cs-ambient__leaf-branch {
   animation-play-state: paused;
 }
 
@@ -2599,6 +2760,15 @@ button.cs-prize-spin {
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes cs-leaf-shadow-sway {
+  from {
+    transform: translate(-3%, -2%) rotate(calc(var(--leaf-branch-angle) - 5deg));
+  }
+  to {
+    transform: translate(5%, 4%) rotate(calc(var(--leaf-branch-angle) + 6deg));
   }
 }
 
@@ -5379,6 +5549,38 @@ body.is-designing:has(.cs-workspace) {
 
 .design-set__art .cs-experience {
   --env-width: min(300px, 80cqw, 74cqh);
+}
+
+.design-set-preview {
+  height: 100%;
+  overflow: hidden;
+}
+
+.design-set-preview__scene {
+  --env-width: min(66cqw, 67cqh);
+  position: relative;
+  height: 100%;
+}
+
+.design-set-preview__scene > .cs-env-stage {
+  position: absolute;
+  right: 7%;
+  bottom: 16%;
+}
+
+.design-set-preview__face {
+  position: absolute;
+  z-index: 1;
+  bottom: 10%;
+  left: 8%;
+  width: min(54cqw, 56cqh);
+  aspect-ratio: 5 / 7;
+  filter: drop-shadow(0 5px 5px rgb(52 32 39 / 24%));
+}
+
+.design-set-preview__face > .cs-card {
+  position: absolute;
+  inset: 0 auto auto 0;
 }
 
 .design-set__body {

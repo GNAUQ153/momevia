@@ -38,7 +38,7 @@ import { mountOccasionCards } from '../features/marketing/occasion-cards.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
 import { refundAdminPanel } from "../pages/refund-review.js";
 import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
@@ -436,6 +436,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
       showPage(explorePage());
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
+      mountDesignSetFilters(main, lifetime.signal);
       void mountFeaturedDesignSets(main, 'explore', lifetime.signal);
     }
     else if (route === "design" && id === "new" && segments.length === 2 &&

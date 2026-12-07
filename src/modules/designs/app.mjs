@@ -11,6 +11,8 @@ import { registerDesignRoutes } from './routes.mjs';
 import { MusicLibraryService } from './music-library.service.mjs';
 import { quotaQaEnabled } from '../../shared/feature-config.mjs';
 import { requireCreditSchema } from '../checkout/publication-credit.mjs';
+import { JsonStudioActivity, MySqlStudioActivity } from './studio-activity.mjs';
+import { JsonRepository } from '../../shared/storage.mjs';
 
 export function canvasProfile(env = process.env) {
   const mode = env.DESIGNS_STORAGE || 'json';
@@ -31,8 +33,15 @@ export async function createApp(config, dependencies) {
   service.musicLibrary = new MusicLibraryService(client);
   await service.musicLibrary.ready();
   const assets = new AssetsService(service); const router = new Router(); const writeLimit = new RateLimiter({ limit: 240, windowMs: 60_000 });
-  registerDesignRoutes(router, { service, assets, config, resolveUser: dependencies.resolveUser, writeLimit });
-  return { router, service, assets, repository, publication, profile, flags, writeLimit, close: async () => {
+  // Người làm thiệp mỗi ngày (trang Tổng quan của Admin); dọn bản ghi quá 90 ngày mỗi giờ.
+  const activity = client ? new MySqlStudioActivity(client) : new JsonStudioActivity(new JsonRepository(dataPath('designs', 'studio-days.json')));
+  const prune = () => activity.prune().catch(() => console.error('Designs studio activity cleanup failed.'));
+  const cleanup = setInterval(prune, 60 * 60_000);
+  cleanup.unref();
+  void prune();
+  registerDesignRoutes(router, { service, assets, config, resolveUser: dependencies.resolveUser, writeLimit, activity });
+  return { router, service, assets, repository, publication, profile, flags, writeLimit, activity, close: async () => {
+    clearInterval(cleanup);
     writeLimit.close();
     if (!mysqlClient) await client?.close();
   } };

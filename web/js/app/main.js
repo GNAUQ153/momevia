@@ -332,7 +332,11 @@ function mountHome() {
   mountOccasionCards(main, signal);
   mountHorizon(main, { signal });
   mountPurposeShowcase(main, signal);
-  void mountHeroCard(main.querySelector('[data-hero-card]'), signal).catch(() => { });
+  const heroEnvelope = main.querySelector('[data-hero-card]');
+  void api.get('/designs/studio-catalog?kind=set', { signal })
+    .catch(() => null)
+    .then(catalog => mountHeroCard(heroEnvelope, signal, catalog?.sets?.find(set => set.id === 'cherry-post') ?? 'cherry-post'))
+    .catch(() => { });
   mountSeasonSnow(main.querySelector('.landing-season'), signal);
   const seasonEnvelope = main.querySelector('[data-season-envelope]');
   void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => { });

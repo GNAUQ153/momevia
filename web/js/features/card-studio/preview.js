@@ -1,8 +1,14 @@
+import { api } from '../../core/api.js';
 import { t } from '../../core/i18n.js';
 import { cardTemplate, createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardExperience } from './render/experience.js';
 import { catalogSetAssetUrl } from '../../shared/card-studio/templates.js';
+
+export async function loadAuthoredSet(id, signal) {
+  const { sets } = await api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => ({}));
+  return sets?.find(set => set.id === id && set.definition?.authored);
+}
 
 function sampleDocument(template, heroDemo) {
   const options = { copy: key => t(key) };

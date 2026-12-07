@@ -874,14 +874,6 @@
   visibility: visible;
 }
 
-.landing-purpose--invite .landing-purpose__scene {
-  inset-inline-end: 43%;
-}
-
-.landing-purpose--greet .landing-purpose__scene {
-  inset-inline-end: 19%;
-}
-
 .landing-purpose__scene .cs-experience {
   --env-width: min(86cqw, 77cqh, 290px);
   overflow: visible;
@@ -891,114 +883,6 @@
   position: absolute;
   inset: auto 0 15px;
   padding: 0;
-}
-
-.landing-purpose--invite .cs-env__items .cs-insert--card {
-  --item-rise: 28%;
-  width: 53%;
-}
-
-.landing-purpose--greet .cs-env__items .cs-insert--card {
-  --item-left: 43%;
-  --item-rise: 49%;
-  --item-angle: -6deg;
-  width: 45%;
-}
-
-.landing-purpose--greet .cs-insert--record {
-  --item-left: 16%;
-  --item-rise: 112%;
-  width: 33%;
-}
-
-.landing-purpose--greet .cs-insert--print {
-  --item-left: 73%;
-  --item-rise: 115%;
-  --item-angle: 10deg;
-  width: 27%;
-}
-
-.landing-purpose--greet .cs-insert--video {
-  z-index: 2;
-  inset: 43% clamp(12px, 8%, 48px) auto auto;
-  width: clamp(73px, 23%, 125px);
-  border-width: 3px;
-  transform: rotate(-8deg);
-}
-
-.landing-purpose__details.cs-details {
-  position: absolute;
-  z-index: 1;
-  inset: 50% 4% auto auto;
-  display: grid;
-  align-content: center;
-  gap: 8px;
-  width: 42%;
-  margin: 0;
-  padding: clamp(8px, 1.3vw, 16px);
-  border: 1px solid var(--landing-line);
-  border-radius: 14px;
-  background: #fffaf5;
-  box-shadow: 0 15px 24px -17px rgb(69 38 84 / 45%);
-  translate: 0 -50%;
-}
-
-.landing-purpose__details .cs-detail {
-  min-width: 0;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.landing-purpose__details .cs-detail__title {
-  margin: 0 0 4px;
-  color: color-mix(in srgb, var(--details-accent), var(--landing-ink) 45%);
-  font-size: clamp(.8rem, 1.15vw, 1.05rem);
-  line-height: 1.16;
-}
-
-.landing-purpose__details :is(.cs-detail__event, .cs-detail__row) {
-  display: block;
-}
-
-.landing-purpose__details :is(.cs-detail__event-name, .cs-detail__row) {
-  margin: 0 0 3px;
-  font-size: clamp(.65rem, .9vw, .82rem);
-  line-height: 1.28;
-  overflow-wrap: anywhere;
-}
-
-.landing-purpose__details .cs-detail__row strong {
-  margin-inline-end: .35em;
-  font-size: inherit;
-}
-
-.landing-purpose__details .rsvp-panel {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.landing-purpose__details .rsvp-panel > :not(form),
-.landing-purpose__details .rsvp-panel form > :not(label:first-of-type, button),
-.landing-purpose__details .rsvp-panel label > span {
-  display: none;
-}
-
-.landing-purpose__details .rsvp-panel form {
-  gap: 4px;
-  margin: 0;
-}
-
-.landing-purpose__details .rsvp-panel :is(select, button) {
-  min-height: 0;
-  margin: 0;
-  padding: 3px 6px;
-  font-size: clamp(.56rem, .78vw, .7rem);
-  line-height: 1.25;
 }
 
 .landing-purpose__copy {
@@ -1037,67 +921,18 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .landing-purpose :is(.cs-insert, .cs-detail) {
-    transition: translate 320ms var(--landing-ease), rotate 320ms var(--landing-ease);
+  .landing-purpose .cs-insert {
+    transition: translate 320ms var(--landing-ease);
   }
 
   .landing-purpose:is(:hover, :focus-within) .cs-insert {
     translate: 0 -7px;
-  }
-
-  .landing-purpose:is(:hover, :focus-within) :is(.cs-insert--record, .cs-insert--print) {
-    rotate: 4deg;
-  }
-
-  .landing-purpose:is(:hover, :focus-within) .cs-insert--video {
-    translate: 4px -8px;
-    rotate: -3deg;
-  }
-
-  .landing-purpose:is(:hover, :focus-within) .cs-detail--eventInfo {
-    translate: 2px -4px;
-  }
-
-  .landing-purpose:is(:hover, :focus-within) .cs-detail--rsvp {
-    translate: -3px -3px;
   }
 }
 
 @media (max-width: 720px) {
   .landing-purpose-showcase .landing-purposes {
     gap: 24px;
-  }
-
-  .landing-purpose--invite .landing-purpose__art {
-    display: flex;
-    height: auto;
-    min-height: 356px;
-    flex-direction: column;
-    justify-content: end;
-  }
-
-  .landing-purpose--invite .landing-purpose__scene {
-    inset: 0 0 auto;
-    height: 198px;
-  }
-
-  .landing-purpose--invite .landing-purpose__fallback {
-    inset: 12px 0 auto;
-    height: 178px;
-    margin-inline: auto;
-  }
-
-  .landing-purpose__details.cs-details {
-    position: relative;
-    inset: auto;
-    width: auto;
-    align-self: stretch;
-    margin: 198px 12px 12px;
-    translate: none;
-  }
-
-  .landing-purpose__details :is(.cs-detail__event-name, .cs-detail__row) {
-    font-size: .76rem;
   }
 }
 

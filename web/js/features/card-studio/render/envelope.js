@@ -1,5 +1,5 @@
 import { ENVELOPE_SIZE } from '../../../shared/card-studio/index.js';
-import { darken, html, lighten, mix, paperLayers, svg, uid } from './paint.js';
+import { darken, html, lighten, mix, isLeopardPrint, paperLayers, svg, uid } from './paint.js';
 import { renderSticker } from './sticker.js';
 
 // Phong thư 3D: dựng bằng CSS 3D, mỗi mặt là một SVG (giấy, nếp gấp, bóng, chất liệu).
@@ -98,10 +98,14 @@ function paperGrain(defs, shape, texture) {
 
 function surface(defs, shape, paper, shade, baseClass) {
   const { color, pattern, patternColor, material, texture } = paper;
-  const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor, material, patternSize: 32 });
+  // Mực in lấy màu giấy bên dưới và chỉ nhận một phần ánh sáng của nếp gấp.
+  const printed = isLeopardPrint(pattern);
+  const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor,
+    material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
   if (baseClass) base.setAttribute('class', baseClass);
   const light = shape.cloneNode();
   light.setAttribute('fill', shade);
+  if (printed) light.setAttribute('opacity', '.25');
   return [base, ...layers, light, paperGrain(defs, shape, texture)];
 }
 
@@ -147,6 +151,7 @@ function pocketFace(design) {
   const light = lighten(color, .26);
   const dark = darken(color, .31);
   const shadow = darken(color, .69);
+  const inkShade = isLeopardPrint(envelope.pattern) ? .48 : 1;
   const bottomShadow = envelope.shape === 'square' || envelope.shape === 'wallet' ? 0 : .78;
   const paper = (d, axis, stops) =>
     surface(defs, svg('path', { d }), envelope, gradient(defs, axis, stops), 'cs-env__pocket-paper');
@@ -154,11 +159,11 @@ function pocketFace(design) {
     ...paper(POCKET.left, [0, 0, .85, .73], [[0, light, .28], [.28, color, 0], [1, dark, .42]]),
     ...paper(POCKET.right, [.1, 0, .9, 1], [[0, light, .13], [.50, color, 0], [1, dark, .48]]),
     svg('g', { 'clip-path': contactClip(defs, [POCKET.left, POCKET.right]) },
-      edgeLight(defs, LEFT_LIP + RIGHT_LIP, light, { width: 9, softness: 4.7, opacity: .22, offset: 4 }),
-      edgeLight(defs, FOLD, shadow, { width: 17, softness: 7, opacity: .31, offset: -5 })),
+      edgeLight(defs, LEFT_LIP + RIGHT_LIP, light, { width: 9, softness: 4.7, opacity: .22 * inkShade, offset: 4 }),
+      edgeLight(defs, FOLD, shadow, { width: 17, softness: 7, opacity: .31 * inkShade, offset: -5 })),
     ...paper(POCKET.bottom, [0, 0, 0, 1], [[0, light, .10], [.31, color, 0], [.82, color, 0], [1, dark, bottomShadow]]),
     svg('g', { 'clip-path': contactClip(defs, [POCKET.bottom]) },
-      edgeLight(defs, FOLD, light, { width: 12, softness: 5.3, opacity: .14, offset: 4 })));
+      edgeLight(defs, FOLD, light, { width: 12, softness: 5.3, opacity: .14 * inkShade, offset: 4 })));
   return face('cs-env__pocket', root);
 }
 

@@ -1,7 +1,9 @@
+import { mountRsvp } from '../../gifts/rsvp.js';
+import { mountCardReply } from '../../gifts/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardPages, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard, stickerById } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
@@ -182,7 +184,7 @@ export class CardStudio {
   }
 
   #pageDesign(design) {
-    return { ...design, card: this.#page(design) };
+    return { ...design, card: pageViewCard(design, this.#pageId) };
   }
 
   #selectPage(id) {
@@ -316,15 +318,13 @@ export class CardStudio {
           if (assetId) releaseUnusedAssets(document, [assetId]);
         }, decorLabel);
       },
-      // Trang A4 của phần Chi tiết (thiệp mời): trang trắng hoặc trang mẫu dựng sẵn, giấy theo bộ thiết kế đang dùng.
+      // Trang A4 của phần Chi tiết (thiệp mời): trang trắng hoặc trang mẫu dựng sẵn, giấy theo thiệp chính.
       addDetailPage(templateId = 'blank') {
         const id = elementId();
         pageUpdate(design => {
           if (design.mode !== 'invitation') return;
           if (design.pages.length >= CARD_LIMITS.pages) throw new Error(t('cardStudio.page.limit', { count: CARD_LIMITS.pages }));
-          const card = catalogTemplateRef(design.templateId) ? { ...design.card }
-            : createCardDesign({ templateId: design.templateId, copy: t }).card;
-          card.elements = detailPageElements(templateId, { design, copy: t });
+          const card = { ...design.card, elements: detailPageElements(templateId, { design, copy: t }) };
           for (const item of card.elements) {
             if (item.type === 'text') item.props.font = preferredResource('font', CARD_CHOICES.font, item.props.font);
           }
@@ -341,7 +341,7 @@ export class CardStudio {
           if (index < 0 || id === 'main') return;
           const copy = structuredClone(pageCard(design, id));
           for (const element of copy.elements) element.id = elementId();
-          design.pages.splice(index + 1, 0, { id: copyId, title: design.pages[index].title, card: copy });
+          design.pages.splice(index + 1, 0, { ...design.pages[index], id: copyId, card: copy });
         });
         if (cardPages(studio.#document().cardStudio).some(page => page.id === copyId)) studio.#openDetailPage(copyId);
       },
@@ -1168,15 +1168,22 @@ export class CardStudio {
     const active = this.#api.state.detailBlock;
     // Chỉ vẽ lại khi nội dung chi tiết đổi: sửa phong thư hay thiệp chính không làm bản đồ Google tải lại.
     const signature = JSON.stringify([globalThis.document.documentElement.lang, design.mode, design.details, design.event, design.pages,
-      design.card, document.bindings, document.personalization?.mode]);
+      design.card, design.replyCard, document.bindings, document.personalization?.mode]);
     if (signature === this.#detailsSignature && this.#detailsView && holder.isConnected) {
       for (const node of this.#detailsView.element.querySelectorAll('[data-block-id]')) node.classList.toggle('is-selected', node.dataset.blockId === active);
       return;
     }
     this.#detailsSignature = signature;
     const previous = this.#detailsView;
+    const invitation = design.mode === 'invitation';
+    const enabled = invitation ? cardRsvpEnabled(design) : design.event?.reply;
+    const mountResponse = enabled ? (host, signal) => {
+      const config = design.replyCard;
+      if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config });
+      else mountCardReply(host, { gift: { deliveryMode: 'single' }, preview: true, config, signal });
+    } : undefined;
     this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true,
-      text: element => cardText(document, element) });
+      responsePage: true, mountResponse, text: element => cardText(document, element) });
     // Bản đồ cùng địa chỉ: đưa khung cũ sang chỗ mới. moveBefore (Chrome 133+) giữ nguyên trang đã tải;
     // trình duyệt chưa hỗ trợ thì dùng khung mới (tải lại một lần).
     if (previous) {
@@ -1202,6 +1209,7 @@ export class CardStudio {
   // 'flow': thiệp chính của thiệp mời và nội dung chi tiết bên dưới, đúng thứ tự người nhận lướt xem.
   // 'card': thiệp chúc hoặc trang tự tạo đang mở. 'envelope': phong thư và vật phẩm.
   #viewName() {
+    if (this.#tab === 'reply') return 'flow';
     if (!CARD_TABS.has(this.#tab)) return 'envelope';
     if (this.#customPage()) return 'card';
     return this.#document().cardStudio.mode === 'invitation' ? 'flow' : 'card';
@@ -1232,6 +1240,7 @@ export class CardStudio {
     if (name === 'flow') {
       this.#renderDetailsView(document);
       // Nhóm Chi tiết: cuộn tới khối đang soạn, hoặc tới đầu vùng chi tiết ngay dưới thiệp chính.
+      if (this.#tab === 'reply') this.#revealResponse();
       if (groupOf(this.#tab) === 'details') requestAnimationFrame(() => {
         const active = this.#api.state.detailBlock;
         const target = active ? this.#views.details.querySelector(`[data-block-id="${active}"]`) : null;
@@ -1430,6 +1439,16 @@ export class CardStudio {
   }
 
   /** Dữ liệu đổi (sửa, hoàn tác, khôi phục): cập nhật bảng và canvas, giữ nguyên ô đang gõ. */
+  #revealResponse() {
+    requestAnimationFrame(() => {
+      if (this.#tab !== 'reply') return;
+      const response = this.#views.details.querySelector('[data-response-page]');
+      if (!response) return;
+      const flow = this.#views.flow;
+      flow.scrollTop += response.getBoundingClientRect().top - flow.getBoundingClientRect().top;
+    });
+  }
+
   render() {
     const document = this.#document();
     const design = document.cardStudio;
@@ -1451,7 +1470,11 @@ export class CardStudio {
     this.#renderPanel();
     const view = this.#viewName();
     if (view === 'card' || view === 'flow') this.#editor.render(this.#pageDesign(design));
-    if (view === 'flow') this.#renderDetailsView(document);
+    if (view === 'flow') {
+      const from = this.#views.details.querySelector('[data-response-page]');
+      this.#renderDetailsView(document);
+      if (!from && this.#tab === 'reply') this.#revealResponse();
+    }
     else if (view === 'envelope') this.#experience.render(document);
   }
 }

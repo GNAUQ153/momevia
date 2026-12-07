@@ -3,35 +3,60 @@ import { isRsvpStatus } from '../../shared/rsvp.js';
 import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../../ui/controls.js';
 import { validRecipientName } from '../../shared/recipient-naming.js';
 
+import { icon } from '../card-studio/studio/icons.js';
+import { decorateReplyCard, replyCopy, showReplySent } from './reply-card.js';
 import { escapeHtml } from '../../core/api.js';
 
 // Chỉ dùng mã nhận hiện có trong URL API; không lưu hoặc chia sẻ thông tin khách khác.
-// Biểu mẫu gồm tên khách mời (theo lượt nhận), lời nhắn ngắn và hai nút: Không thể tham dự, Xác nhận tham dự.
-// Bấm nút là gửi ngay lựa chọn đó; khách bấm nút còn lại để đổi ý trước giờ sự kiện.
-// Thứ tự hai nút trên thiệp; "Chưa quyết định" vẫn hợp lệ ở máy chủ cho phản hồi cũ nhưng không còn nút riêng.
-const CHOICES = Object.freeze(['declined', 'attending']);
+const CHOICES = Object.freeze(['attending', 'tentative', 'declined']);
+const SYMBOLS = { attending: 'check', tentative: 'question', declined: 'close' };
 
-export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, recipientName = '', collectName = false }) {
-  let state = initial, saving = false, timer;
+export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, recipientName = '', collectName = false, config }) {
+  let state = initial, saving = false, timer, selected = initial.status;
+  const copy = (key, fallback) => {
+    const custom = replyCopy(config, key, '');
+    return custom ? escapeHtml(custom) : fallback();
+  };
   const cutoff = Date.parse(eventAt);
   const closed = () => !state.canRespond || Date.now() >= cutoff;
   host.innerHTML = `<section class="rsvp-panel" aria-labelledby="rsvp-heading">
-    <h2 id="rsvp-heading" tabindex="-1">${text('rsvp.title')}</h2>
-    <p>${text('rsvp.hint')}</p>
+    <h2 id="rsvp-heading" tabindex="-1">${copy('title', () => text('gift.reply.title'))}</h2>
+    <p>${copy('intro', () => text('cardStudio.replyCard.inviteIntro'))}</p>
     <p data-rsvp-current role="status"></p>
     <form data-rsvp-form>
-      ${collectName ? fieldMarkup(text('gift.reply.name'), inputMarkup({ name: 'guestName', value: recipientName, maxlength: 60, autocomplete: 'name', required: true }))
+      ${collectName ? fieldMarkup(copy('name', () => text('gift.reply.name')), inputMarkup({ name: 'guestName', value: recipientName, maxlength: 60, autocomplete: 'name', required: true }))
         : recipientName ? `<p class="rsvp-panel__guest">${text('rsvp.guest')} <strong>${escapeHtml(recipientName)}</strong></p>` : ''}
-      ${fieldMarkup(text('rsvp.note'), textareaMarkup({ name: 'note', maxlength: 140, rows: 3 }))}
-      <div class="rsvp-panel__choices">
-        ${CHOICES.map(status => buttonMarkup({ class: status === 'attending' ? 'btn' : 'btn btn--outline',
-          type: 'submit', name: 'status', value: status, 'aria-pressed': 'false' }, text(`rsvp.answer.${status}`))).join('')}
-      </div>
+      <fieldset class="reply-card__attendance">
+        <legend>${text('cardStudio.replyCard.attendance')}</legend>
+        <div class="rsvp-panel__choices">
+        ${CHOICES.map(status => buttonMarkup({ class: 'btn reply-card__choice',
+          type: 'button', name: 'status', value: status, 'aria-pressed': 'false' }, copy(status, () => text(`rsvp.answer.${status}`)))).join('')}
+        </div>
+      </fieldset>
+      ${fieldMarkup(copy('note', () => text('rsvp.note')), textareaMarkup({ name: 'note', maxlength: 140, rows: 3 }))}
+      ${buttonMarkup({ class: 'btn reply-card__submit', type: 'submit' }, copy('send', () => text('cardStudio.replyCard.sendRsvp')))}
       <p data-rsvp-feedback role="status"></p>
     </form>
   </section>`;
   const form = host.querySelector('form');
   const choices = [...form.querySelectorAll('button[name="status"]')];
+  const sendButton = form.querySelector('button[type="submit"]');
+  decorateReplyCard(host.querySelector('.rsvp-panel'), config);
+  for (const choice of choices) {
+    if (host.closest('[data-response-page]')) {
+      const label = host.ownerDocument.createElement('span');
+      label.className = 'visually-hidden';
+      label.append(...choice.childNodes);
+      choice.append(label);
+    }
+    choice.prepend(icon(SYMBOLS[choice.value], 17));
+    choice.addEventListener('click', () => {
+      selected = choice.value;
+      feedback.classList.remove('reply-card__sent');
+      feedback.replaceChildren();
+      renderCurrent();
+    }, { signal });
+  }
   const note = form.elements.note;
   const name = form.elements.guestName;
   const current = host.querySelector('[data-rsvp-current]');
@@ -39,24 +64,30 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
   // Dùng key riêng để trạng thái luôn được dịch đúng khi đổi VI/EN.
   function messageStatus(status) { return isRsvpStatus(status) ? status : 'unanswered'; }
   function renderCurrent() {
-    setText(current, message(`rsvp.status.${messageStatus(state.status)}`));
+    const status = messageStatus(state.status);
+    current.hidden = status === 'unanswered';
+    setText(current, message(`rsvp.status.${status}`));
     note.disabled = saving || closed();
     if (name) name.disabled = note.disabled;
-    for (const choice of choices) choice.disabled = note.disabled;
+    sendButton.disabled = note.disabled || !isRsvpStatus(selected);
+    for (const choice of choices) {
+      choice.disabled = note.disabled;
+      choice.setAttribute('aria-pressed', String(choice.value === selected));
+    }
     if (closed()) {
       setText(feedback, message('rsvp.closed'));
     }
   }
   // Giữ form hiển thị khi đóng để người nhận biết vì sao không còn thao tác được.
   function refresh() {
-    for (const choice of choices) choice.setAttribute('aria-pressed', String(choice.value === state.status));
+    selected = state.status;
     if (typeof state.note === 'string' && document.activeElement !== note) note.value = state.note;
     renderCurrent();
   }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (closed()) return renderCurrent();
-    const status = event.submitter?.value;
+    const status = selected;
     if (saving || !isRsvpStatus(status)) return;
     if (name && !validRecipientName(name.value)) {
       setText(feedback, message('recipient.error.name'));
@@ -64,13 +95,14 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
       return;
     }
     saving = true;
-    for (const choice of choices) choice.disabled = true;
+    renderCurrent();
+    feedback.classList.remove('reply-card__sent');
     setText(feedback, message('rsvp.saving'));
     try {
       state = await submit(status, note.value.trim(), name?.value.trim());
       if (signal.aborted || !host.isConnected) return;
       refresh();
-      if (!closed()) setText(feedback, message('rsvp.saved'));
+      showReplySent(feedback);
     } catch (error) {
       if (signal.aborted || !host.isConnected) return;
       onClosed(error);

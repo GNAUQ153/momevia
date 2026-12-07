@@ -64,21 +64,15 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   // Biểu mẫu thử: không gửi gì lên server.
   const mountRsvpPreview = schedule ? container => {
     mountRsvp(container, { canRespond: true }, {
-      eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, collectName: true,
+      config: document.cardStudio.replyCard, eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, collectName: true,
       submit: async (status, note) => ({ status, note, canRespond: true }),
     });
     return true;
   } : undefined;
   const mountReplyPreview = reply
-    ? container => mountCardReply(container, { gift: { recipientName, deliveryMode: 'single' }, preview: true, signal: lifetime.signal }) : undefined;
+    ? container => mountCardReply(container, { gift: { recipientName, deliveryMode: 'single' }, preview: true, config: document.cardStudio.replyCard, signal: lifetime.signal }) : undefined;
   const player = mountCardPlayer(host, { document, assetUrl, mode: 'preview',
-    onRsvp: schedule ? () => {
-      const form = dialog.querySelector('[data-rsvp-host]');
-      form?.scrollIntoView({ block: 'center' });
-      form?.querySelector('button:not(:disabled), h2')?.focus({ preventScroll: true });
-    } : undefined,
-    details: invitation ? { mountRsvp: mountRsvpPreview, mountReply: mountReplyPreview } : undefined,
-    reply: invitation ? undefined : mountReplyPreview,
+    reply: invitation ? mountRsvpPreview : mountReplyPreview,
   });
   const close = trapDialog(dialog, () => {
     player.dispose();

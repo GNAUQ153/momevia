@@ -1,7 +1,7 @@
 import { letteringFonts } from '../../../shared/card-studio/fonts.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
-import { html, paperLayers, svg } from './paint.js';
+import { html, luminance, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
@@ -15,6 +15,69 @@ export const CARD_FONTS = Object.freeze({
   serif: families.display,
   italic: { ...families.display, style: 'italic' },
 });
+
+export function applyCardResponseTheme(node, card, config, signal) {
+  const text = card.elements.filter(element => element.type === 'text' && !element.hidden);
+  const heading = text.reduce((largest, element) => !largest || element.props.size > largest.props.size ? element : largest, null)?.props;
+  const body = text.find(element => element.props.binding === 'message')?.props ??
+    text.find(element => element.props !== heading && !CARD_FONTS[element.props.font]?.family.endsWith('cursive'))?.props;
+  const bodyInk = body?.color ?? heading?.color;
+  const accent = config?.accent ?? heading?.color ?? card.borderColor;
+  const headingFont = CARD_FONTS[config?.font ?? heading?.font] ?? CARD_FONTS.display;
+  const bodyFont = CARD_FONTS[config?.font ?? body?.font] ?? CARD_FONTS.sans;
+  const surface = {
+    ...card,
+    paper: config?.paper ?? card.paper,
+    border: config?.border === 'single' ? 'fine' : config?.border ?? card.border,
+    borderColor: config?.accent ?? card.borderColor,
+    pattern: config?.pattern === 'lined' ? 'ruled-paper' : config?.pattern ?? card.pattern,
+  };
+  node.classList.add('cs-response-theme');
+  for (const [name, value] of Object.entries({
+    paper: config?.paper ?? card.paper,
+    accent,
+    ink: config?.ink ?? bodyInk ?? accent,
+    'button-ink': luminance(accent) > .57 ? '#18121a' : '#ffffff',
+    'heading-font': headingFont.family,
+    'heading-style': heading?.italic && !config?.font ? 'italic' : headingFont.style,
+    'body-font': bodyFont.family,
+    'rule-color': surface.borderColor,
+    'control-ink': luminance(surface.paper) > .52 ? '#392c35' : '#fff7ee',
+    'frame-inset': (['christmas-plaid', 'leopard-print'].includes(surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
+  })) node.style.setProperty('--cs-response-' + name, value);
+  const accentSticker = card.elements.find(element => element.type === 'sticker' && !element.hidden &&
+    !element.props.assetId && !element.props.photoAssetIds?.length && !element.props.videoAssetId);
+  for (const panel of node.querySelectorAll('.reply-card')) {
+    panel.dataset.inheritedPaper = '';
+    const paperHost = panel.closest('.cs-detail--response') ?? panel;
+    panel.querySelector(':scope > .reply-card__decoration')?.remove();
+    const decoration = accentSticker && renderSticker(accentSticker.props.sticker, { ...accentSticker.props, animate: false });
+    if (decoration) {
+      decoration.classList.add('reply-card__decoration');
+      panel.append(decoration);
+    }
+    const renderPaper = height => {
+      const art = paper(surface, height);
+      art.classList.replace('cs-card__paper', 'reply-card__paper');
+      paperHost.querySelector(':scope > .reply-card__paper')?.remove();
+      paperHost.prepend(art);
+    };
+    const heightAt = (width, height) => Math.max(160, Math.round(CARD_SIZE.width * height / width));
+    let height = paperHost.offsetWidth ? heightAt(paperHost.offsetWidth, paperHost.offsetHeight) : CARD_SIZE.height;
+    renderPaper(height);
+    if (signal && globalThis.ResizeObserver) {
+      const observer = new ResizeObserver(() => {
+        if (!paperHost.offsetWidth) return;
+        const next = heightAt(paperHost.offsetWidth, paperHost.offsetHeight);
+        if (height === next) return;
+        height = next;
+        renderPaper(height);
+      });
+      observer.observe(paperHost);
+      signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+    }
+  }
+}
 
 // Mép giấy xé tay (deckle) và viền vỏ sò: sinh tất định từ kích thước, không ngẫu nhiên giữa các lần vẽ.
 function deckle({ width, height }) {
@@ -39,20 +102,37 @@ function scallop({ width, height }, inset, radius) {
   return d + 'Z';
 }
 
-function paper(card) {
-  const root = svg('svg', { class: 'cs-card__paper', viewBox: `0 0 ${CARD_SIZE.width} ${CARD_SIZE.height}`, 'aria-hidden': 'true' });
+function paper(card, height = CARD_SIZE.height) {
+  const { width } = CARD_SIZE;
+  const size = { width, height };
+  const root = svg('svg', { class: 'cs-card__paper', viewBox: ['0', '0', width, height].join(' '), 'aria-hidden': 'true' });
   const defs = svg('defs');
-  const shape = card.border === 'deckle'
-    ? svg('path', { d: deckle(CARD_SIZE) })
-    : svg('rect', { width: CARD_SIZE.width, height: CARD_SIZE.height, rx: 6 });
-  root.append(defs, ...paperLayers(defs, shape, { color: card.paper, pattern: card.pattern, patternColor: card.patternColor,
+  const outer = svg('rect', { width, height, rx: 6 });
+  let shape = outer;
+  root.append(defs);
+  if (card.border === 'christmas-plaid' || card.border === 'leopard-print') {
+    // Lớp giấy bo tròn phủ lên vải, chừa viền đều theo chiều rộng thiệp.
+    const inset = width * (card.borderThickness ?? 4) / 100;
+    const christmas = card.border === 'christmas-plaid';
+    const print = christmas
+      ? patternPaint(defs, 'christmas-tartan', card.borderColor, { size: 104, rotate: 45 })
+      : patternPaint(defs, 'leopard', card.borderColor, { size: 43 });
+    const cloth = outer.cloneNode();
+    cloth.setAttribute('fill', print);
+    const backing = outer.cloneNode();
+    backing.setAttribute('fill', christmas ? '#ddd2b3' : card.paper);
+    root.append(backing, cloth, textureOverlay(defs, 'linen', outer), textureOverlay(defs, 'grain', outer));
+    shape = svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
+  }
+  if (card.border === 'deckle') shape = svg('path', { d: deckle(size) });
+  root.append(...paperLayers(defs, shape, { color: card.paper, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34 }));
   const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
-  if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: 796, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
+  if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: height - 44, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
     svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-width': .85 })));
-  if (card.border === 'fine') root.append(line({ x: 22, y: 22, width: 556, height: 796, rx: 2, 'stroke-width': 1.4 }));
-  if (card.border === 'double') root.append(line({ x: 18, y: 18, width: 564, height: 804, 'stroke-width': 2.6 }), line({ x: 27, y: 27, width: 546, height: 786, 'stroke-width': 1 }));
-  if (card.border === 'scallop') root.append(svg('path', { d: scallop(CARD_SIZE, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-width': 2 }));
+  if (card.border === 'fine') root.append(line({ x: 22, y: 22, width: 556, height: height - 44, rx: 2, 'stroke-width': 1.4 }));
+  if (card.border === 'double') root.append(line({ x: 18, y: 18, width: 564, height: height - 36, 'stroke-width': 2.6 }), line({ x: 27, y: 27, width: 546, height: height - 54, 'stroke-width': 1 }));
+  if (card.border === 'scallop') root.append(svg('path', { d: scallop(size, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-width': 2 }));
   return root;
 }
 
@@ -151,7 +231,14 @@ export class CardView {
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');
       return art;
     }
-    if (model.type === 'utility') return renderUtility(props, { ...this.#options, event: this.#event });
+    if (model.type === 'utility') {
+      const utility = renderUtility(props, { ...this.#options, event: this.#event });
+      if (props.kind === 'calendar') {
+        const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
+        Object.assign(utility.style, { fontFamily: font.family, fontStyle: font.style, color: props.color ?? '' });
+      }
+      return utility;
+    }
     return shapeArt(props, model.width, model.height);
   }
 

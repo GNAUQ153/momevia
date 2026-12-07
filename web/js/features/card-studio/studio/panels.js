@@ -1,10 +1,12 @@
+import { REPLY_APPEARANCE, REPLY_COPY } from '../../../shared/card-studio/reply-card.js';
+import { googleMapsEmbedUrl } from '../../../shared/card-studio/map.js';
 import { currentLocale, t } from '../../../core/i18n.js';
 import { readRecipientFile } from '../../gifts/recipient-plan-import.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
-  elementId, envelopeLayers, isMapsLink, itemRotation, setEnvelopeLayers, stickerById, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
+  elementId, envelopeLayers, itemRotation, setEnvelopeLayers, stickerById, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { detailsMode } from '../render/details.js';
 import { effectIcon } from '../render/ambience.js';
@@ -242,7 +244,22 @@ function stickerList(api, set, target) {
           api.update(next => { const item = next.envelope.stickers.find(entry => entry.id === model.id); item.hidden = !item.hidden; }, t('cardStudio.history.sticker'))),
         iconButton('trash', t('cardStudio.layer.delete'), () => api.removeEnvelopeSticker(model.id)));
       row.classList.toggle('is-hidden', Boolean(model.hidden));
-      if (stickerById(model.props.sticker)?.photoWindow) {
+      const sticker = stickerById(model.props.sticker);
+      if (sticker?.themes.includes('geometry')) {
+        const colors = ['color', 'accent'].map(key => swatches({
+          label: t('cardStudio.sticker.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
+          read: design => design.envelope.stickers.find(item => item.id === model.id)?.props[key] ?? sticker[key],
+          write: value => api.update(design => {
+            const item = design.envelope.stickers.find(entry => entry.id === model.id);
+            if (item) item.props[key] = value;
+          }, t('cardStudio.history.sticker'), { merge: model.id + '.' + key }),
+        }));
+        for (const control of colors) control.update(design);
+        loopControls.push(...colors);
+        return html('li', 'cs-sticker-layer', html('div', row.className, ...row.children),
+          folded(t('cardStudio.sticker.color'), ...colors.map(control => control.node)));
+      }
+      if (sticker?.photoWindow) {
         const frame = framePhotoControl(api, model, target);
         frame.update(design);
         return html('li', 'cs-sticker-layer', html('div', row.className, ...Array.from(row.children)), frame.node);
@@ -394,7 +411,8 @@ function cardPanel(api, set) {
     ...imageUploadControls(api, 'cardStudio.photo.upload', assetId => api.addElement('image', assetId)),
     legacyPages ? pageTools(api, set) : null,
     folded(t('cardStudio.sendNotice.details'),
-      ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api)))),
+      ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
+      ...recipientModes(api, set)),
     folded(t('cardStudio.card.add'),
       html('div', 'cs-button-row',
         button(t('cardStudio.tf.heading'), add('heading'), { icon: icon('plus', 16) }),
@@ -410,6 +428,17 @@ function cardPanel(api, set) {
 // Thiệp chính: giấy, chất liệu, họa tiết và viền của tấm thiệp (nội dung trên thiệp soạn ở mục Nội dung).
 function cardPaperPanel(api, set) {
   const write = key => value => api.updatePaper(key, value);
+  const thickness = slider({
+    label: t('cardStudio.card.borderThickness'),
+    min: 2, max: 8, step: .5,
+    read: design => design.card.borderThickness ?? 4,
+    write: write('borderThickness'),
+    format: value => value + '%',
+  });
+  const borderThickness = set.add({ node: thickness.node, update(design) {
+    thickness.node.hidden = !['christmas-plaid', 'leopard-print'].includes(design.card.border);
+    thickness.update(design);
+  } });
   const template = cardTemplate(api.design().templateId);
   return [
     section(null,
@@ -422,6 +451,7 @@ function cardPaperPanel(api, set) {
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })),
       set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_CHOICES.cardBorder), read: design => design.card.border, write: write('border') })),
+      borderThickness,
       set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.borderColor, write: write('borderColor') }))),
   ];
@@ -443,6 +473,14 @@ export function elementPanel(model, api) {
   const read = (design, key) => design.card.elements.find(item => item.id === model.id)?.props[key];
   const prop = (key, merge = true) => value => api.updateElement(model.id, item => { item.props[key] = value; }, key, merge);
   const nodes = [];
+  if (model.type === 'utility' && model.props.kind !== 'calendar') {
+    nodes.push(section(null, set.add(choices({
+      label: t('cardStudio.utility.style'),
+      options: CARD_CHOICES.utilityStyle.map(value => [value, t('cardStudio.utility.style.' + value)]),
+      read: design => read(design, 'style') ?? 'paper',
+      write: prop('style', false),
+    }))));
+  }
   if (model.type === 'text') {
     const binding = model.props.binding && model.props.binding !== 'none' ? model.props.binding : null;
     const content = binding ? bindingInput(binding, api, true) : textInput({ label: t('cardStudio.text.content'), multiline: true,
@@ -649,7 +687,7 @@ function fontPicker(api, model, read) {
   }
   const choose = value => {
     if (value !== current(api.design())) api.updateElement(model.id, item => {
-      if (item.props.font === 'italic') item.props.italic = true;
+      if (item.type === 'text' && item.props.font === 'italic') item.props.italic = true;
       item.props.font = value;
     }, 'font', false);
     close();
@@ -708,6 +746,10 @@ function utilityEditor(api, set, model, read, prop) {
   const kind = model.props.kind;
   const controls = [];
   if (kind === 'calendar') {
+    const calendarFont = (design, key) => read(design, key) ?? 'sans';
+    controls.push(set.add(fontPicker(api, model, calendarFont)),
+      set.add(swatches({ label: t('cardStudio.text.color'), colors: palette(model.props.color), custom: t('cardStudio.color.custom'),
+        read: design => read(design, 'color') ?? '#3d2945', write: prop('color') })));
     controls.push(html('p', 'cs-panel__note', t('cardStudio.utility.calendarHint')),
       set.add(textInput({ label: t('cardStudio.utility.day'), type: 'date', read: design => (read(design, 'dateTime') ?? '').slice(0, 10),
         write: value => prop('dateTime', false)(value ? value + 'T' + ((read(api.design(), 'dateTime') ?? '').slice(11) || '00:00') : '') })),
@@ -721,31 +763,25 @@ function utilityEditor(api, set, model, read, prop) {
       set.add(textInput({ label: t(kind === 'countdown' ? 'cardStudio.utility.countdownLabel' : 'cardStudio.utility.note'), max: 300,
         read: design => read(design, 'text') ?? '', write: prop('text') })));
   } else {
-    const hint = html('p', 'cs-field__hint is-error', t('cardStudio.utility.linkInvalid'));
+    const hint = html('p', 'cs-field__hint is-error', t('cardStudio.utility.embedInvalid'));
     hint.hidden = true;
-    const link = textInput({ label: t('cardStudio.utility.link'), max: CARD_LIMITS.link, placeholder: 'https://maps.app.goo.gl/…',
+    const link = textInput({
+      label: t('cardStudio.utility.embedLink'),
+      max: 4096,
+      placeholder: 'https://www.google.com/maps/embed?pb=…',
       read: design => read(design, 'link') ?? '',
       write: value => {
-        const valid = !value.trim() || isMapsLink(value.trim());
-        hint.hidden = valid;
-        if (valid) prop('link')(value.trim());
-      } });
-    controls.push(
-      set.add(textInput({ label: t('cardStudio.utility.address'), max: 300, placeholder: t('cardStudio.event.mapHint'),
-        read: design => read(design, 'text') ?? '', write: prop('text') })),
-      set.add(choices({ label: t('cardStudio.utility.mapDisplay'), options: CARD_CHOICES.mapDisplay.map(value => [value, t('cardStudio.utility.display.' + value)]),
-        read: design => read(design, 'display') ?? 'button',
-        write: value => api.updateElement(model.id, item => {
-          item.props.display = value;
-          // Bản đồ nhúng là khung vuông; nút gọn lại theo chiều cao.
-          if (value === 'embed') item.height = item.width;
-          else item.height = Math.min(item.height, 200);
-        }, 'display', false) })),
-      set.add({ node: html('div', '', link.node, hint), update(design) {
-        link.node.parentElement.hidden = (read(design, 'display') ?? 'button') !== 'button';
-        link.update(design);
-      } }),
-      html('p', 'cs-panel__note', t('cardStudio.utility.mapNote')));
+        const entered = value.trim();
+        const embed = googleMapsEmbedUrl(entered);
+        hint.hidden = !entered || Boolean(embed && embed.length <= 4096);
+        if (!hint.hidden) return;
+        api.updateElement(model.id, item => {
+          item.props.link = embed ?? '';
+          item.props.display = 'embed';
+        }, 'map-link');
+      },
+    });
+    controls.push(html('p', 'cs-panel__note', t('cardStudio.utility.mapLinkHelp')), set.add(link), hint);
   }
   return section(t('cardStudio.tf.utility.' + kind), ...controls);
 }
@@ -1356,37 +1392,53 @@ function recipientModes(api, set) {
 
 // Phản hồi theo loại thiệp: thiệp chúc nhận tên và lời nhắn; thiệp mời thêm xác nhận tham dự (RSVP).
 function replyPanel(api, set) {
-  const update = (key, value) => api.update(design => { design.event = { ...design.event, [key]: value }; },
-    t('cardStudio.history.event'), { merge: 'event.' + key });
-  const reply = section(null, html('p', 'cs-panel__lead', t(api.design().mode === 'invitation' ? 'cardStudio.reply.leadInvitation' : 'cardStudio.reply.leadGreeting')),
-    set.add(toggle({ label: t('cardStudio.tf.enableReply'), read: design => design.event?.reply,
-      write: value => update('reply', value) })),
-    // Cách ghi tên người nhận: điền trước, khách tự nhập khi mở thiệp (RSVP cũng dùng tên này) hoặc danh sách nhập từ file.
-    ...recipientModes(api, set));
-  if (api.design().mode !== 'invitation') return [reply];
-  return [reply, rsvpSummary(api, set)];
-}
-
-/**
- * Thiệp mời: xác nhận tham dự chỉ bật/tắt ở mục Chi tiết (phần "Xác nhận tham dự", hoặc công tắc khi tự thiết kế);
- * ngày giờ lấy từ Thông tin sự kiện. Ở đây chỉ tóm tắt trạng thái và đường tắt tới đó, không lặp lại ô nhập.
- */
-function rsvpSummary(api, set) {
-  const state = html('p', 'cs-rsvp-summary__state');
-  const open = button(t('cardStudio.rsvpSummary.open'), () => {
-    const block = api.design().details?.blocks.find(item => item.type === 'rsvp');
-    if (block && detailsMode(api.design()) !== 'pages') api.state.detailBlock = block.id;
-    api.showTab('details');
-  }, { icon: icon('details', 16) });
-  set.add({ node: state, update(design) {
-    const enabled = cardRsvpEnabled(design);
-    const dated = Boolean(design.event?.date && design.event?.time);
-    const key = !enabled ? 'off' : dated ? 'on' : 'needDate';
-    state.dataset.state = key;
-    state.textContent = t('cardStudio.rsvpSummary.' + key);
-  } });
-  return section(t('cardStudio.tf.utility.rsvp'), html('div', 'cs-rsvp-summary', state,
-    html('p', 'cs-panel__note', t('cardStudio.rsvpSummary.note')), open));
+  const invitation = api.design().mode === 'invitation';
+  const enabled = design => invitation ? cardRsvpEnabled(design) : Boolean(design.event?.reply);
+  const reply = section(null, set.add(toggle({
+    label: t('cardStudio.replyCard.enable'),
+    read: enabled,
+    write: value => api.update(design => {
+      if (invitation) design.replyCard = { ...design.replyCard, enabled: value };
+      else design.event = { ...design.event, reply: value };
+    }, t('cardStudio.history.event')),
+  })));
+  const changeReply = key => value => api.update(design => {
+    design.replyCard ??= {};
+    if (value) design.replyCard[key] = value;
+    else delete design.replyCard[key];
+  }, t('cardStudio.history.event'), { merge: 'replyCard.' + key });
+  const fields = REPLY_COPY.filter(key => invitation || !['attending', 'declined', 'tentative'].includes(key));
+  const copy = folded(t('cardStudio.replyCard.copy'), ...fields.map(key => set.add(textInput({
+    label: t('cardStudio.replyCard.' + key), max: key === 'intro' ? 300 : 80, multiline: key === 'intro',
+    read: design => design.replyCard?.[key] ?? '', write: changeReply(key),
+  }))));
+  const appearance = folded(t('cardStudio.replyCard.appearance'),
+    set.add(dropdown({ label: t('cardStudio.text.font'),
+      options: [['', t('cardStudio.replyCard.inherit')], ...api.resourceOptions('font', letteringFonts.map(([id, label]) => [id, label]))],
+      read: design => design.replyCard?.font ?? '', write: changeReply('font') })),
+    ...['paper', 'ink', 'accent'].map(key => set.add(swatches({
+      label: t('cardStudio.replyCard.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
+      read: design => design.replyCard?.[key], write: changeReply(key),
+    }))),
+    ...Object.entries(REPLY_APPEARANCE).map(([key, values]) => set.add(dropdown({
+      label: t('cardStudio.replyCard.' + key),
+      options: [
+        ...(key === 'icon' ? [] : [['', t('cardStudio.replyCard.inherit')]]),
+        ...values.map(value => [value, t('cardStudio.replyCard.option.' + value)]),
+      ],
+      read: design => design.replyCard?.[key] ?? (key === 'icon' ? values[0] : ''), write: changeReply(key),
+    }))),
+    button(t('cardStudio.replyCard.inherit'), () => api.update(design => {
+      if (!design.replyCard) return;
+      for (const key of ['font', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)]) delete design.replyCard[key];
+    }, t('cardStudio.history.event'))));
+  const note = html('p', 'cs-panel__note', t('cardStudio.replyCard.dateRequired'));
+  const customization = html('div', '', copy, appearance);
+  return [reply, set.add({ node: note, update(design) {
+    note.hidden = !invitation || !enabled(design) || Boolean(design.event?.date && design.event?.time);
+  } }), set.add({ node: customization, update(design) {
+    customization.hidden = !enabled(design);
+  } })];
 }
 
 // Chữ mẫu chỉ gắn font khi dòng hiện ra trong bảng: mở tab Font chữ không tải cùng lúc cả 62 font (khoảng 2,8MB).
@@ -1416,8 +1468,6 @@ function lazyFontSample(node) {
 // Trang trắng của Nội dung chi tiết: giấy, chữ, hình dán và các phần tử cố định (lịch, ngày giờ, đếm ngược, bản đồ).
 function customPagePanel(api, set) {
   const id = api.pageId();
-  const template = cardTemplate(api.design().templateId);
-  const write = key => value => api.updatePaper(key, value);
   const add = kind => () => api.addElement(kind);
   const custom = design => cardPages(design).filter(page => page.id !== 'main');
   const title = textInput({ label: t('cardStudio.tf.pageTitle'), max: 80, placeholder: t('cardStudio.page.titleHint'),
@@ -1427,7 +1477,9 @@ function customPagePanel(api, set) {
   const duplicate = iconButton('copy', t('cardStudio.tf.duplicate'), () => api.duplicateDetailPage(id));
   const remove = iconButton('trash', t('cardStudio.page.remove'), () => api.removeDetailPage(id));
   const back = button(t('cardStudio.page.back'), () => api.showTab('card'), { icon: icon('back', 16) });
-  const utilities = ['calendar', 'dateTime', 'save-date', 'countdown', 'map', ...Object.keys(keepsakeBlocks)];
+  const utilities = ['calendar', 'dateTime', 'save-date', 'countdown', 'map'];
+  const utilityButtons = (kinds, symbol) => html('div', 'cs-button-row', ...kinds.map(kind =>
+    button(t('cardStudio.tf.utility.' + kind), add(kind), { icon: icon(kind === 'map' ? 'map' : symbol, 16) })));
   return [
     section(null, html('p', 'cs-panel__lead', t('cardStudio.page.lead')), back, set.add(title),
       set.add({ node: html('div', 'cs-button-row', up, down, duplicate, remove), update(design) {
@@ -1437,17 +1489,27 @@ function customPagePanel(api, set) {
         down.disabled = index >= pages.length - 1;
         duplicate.disabled = cardPages(design).length >= CARD_LIMITS.pages;
       } })),
-    section(t('cardStudio.page.paper'),
-      set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
-      set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
-      set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') }))),
+    html('p', 'cs-panel__note', t('cardStudio.page.paper')),
+    set.add(dropdown({
+      label: t('cardStudio.envelope.pattern'),
+      options: [['', t('cardStudio.replyCard.inherit')], ...api.resourceOptions('pattern',
+        CARD_CHOICES.pattern.map(value => [value, t('cardStudio.option.pattern.' + value)]))],
+      read: design => cardPages(design).find(page => page.id === id)?.patternOverride ?? '',
+      write: value => api.update(design => {
+        const page = cardPages(design).find(entry => entry.id === id);
+        if (!page) return;
+        if (value) page.patternOverride = value;
+        else delete page.patternOverride;
+      }, t('cardStudio.history.card')),
+    })),
     section(t('cardStudio.page.content'), html('p', 'cs-panel__note', t('cardStudio.page.contentHint')),
       html('div', 'cs-button-row',
         ...imageUploadControls(api, 'cardStudio.photo.upload', assetId => api.addElement('image', assetId)),
         button(t('cardStudio.tf.heading'), add('heading'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addText'), add('text'), { icon: icon('plus', 16) }))),
     section(t('cardStudio.page.elements'), html('p', 'cs-panel__note', t('cardStudio.page.elementsHint')),
-      html('div', 'cs-button-row', ...utilities.map(kind => button(t('cardStudio.tf.utility.' + kind), add(kind), { icon: icon(kind === 'map' ? 'map' : 'event', 16) })))),
+      utilityButtons(utilities, 'event'),
+      folded(t('cardStudio.utility.keepsakes'), utilityButtons(Object.keys(keepsakeBlocks), 'gift'))),
     section(t('cardStudio.page.stickers')),
     ...stickerLibrary(api, set, 'card'),
     folded(t('cardStudio.card.layers'), layerList(api, set)),

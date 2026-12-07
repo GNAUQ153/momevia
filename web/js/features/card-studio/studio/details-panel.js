@@ -1,6 +1,6 @@
 import { t } from '../../../core/i18n.js';
 import { createButton } from '../../../ui/controls.js';
-import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_PAGE_TEMPLATES, cardPages, cardRsvpEnabled } from '../../../shared/card-studio/index.js';
+import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_PAGE_TEMPLATES, cardPages } from '../../../shared/card-studio/index.js';
 import { customPageTitle, detailCustomPages, detailsMode } from '../render/details.js';
 import { html } from '../render/paint.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
@@ -470,12 +470,8 @@ export function detailsPanel(api, set) {
   const mode = detailsMode(design) ?? 'sections';
   const event = section(null, eventSection(api, set));
   if (mode === 'pages') {
-    // Trang A4 không có phần Xác nhận tham dự trong danh sách: công tắc này thêm hai nút ở cuối thiệp.
-    const rsvp = set.add(toggle({ label: t('cardStudio.details.rsvpPages'), read: cardRsvpEnabled,
-      write: value => api.update(next => { next.event = { ...(next.event ?? {}), rsvp: value }; }, t('cardStudio.history.event')) }));
     return [event, section(t('cardStudio.details.mode.pages.title'), html('p', 'cs-panel__lead', t('cardStudio.page.listLead')), pageList(api, set)),
       pageTemplates(api, set),
-      section(null, rsvp, html('p', 'cs-panel__note', t('cardStudio.rsvpSummary.note'))),
       section(null, signatureInput(api, set))];
   }
   const [list, add] = blockList(api, set);

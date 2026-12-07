@@ -3574,6 +3574,18 @@ body.is-designing:has(.cs-workspace) {
     repeating-linear-gradient(117deg, transparent 0 7px, rgb(100 145 122 / 46%) 7px 14px);
 }
 
+.cs-pattern--leopard {
+  background: #f4dfba url('/assets/card-studio/patterns/leopard.webp') center / 52px 52px repeat;
+}
+
+.cs-pattern--leopard-bold {
+  background: #f2d8ad url('/assets/card-studio/patterns/leopard-bold.webp') center / 105px 105px repeat;
+}
+
+.cs-pattern--leopard-wine {
+  background: #f6dfcd url('/assets/card-studio/patterns/leopard-wine.webp') center / 54px 54px repeat;
+}
+
 .cs-pattern--gingham {
   background-image: linear-gradient(90deg, rgb(200 36 63 / 28%) 50%, transparent 50%), linear-gradient(rgb(200 36 63 / 28%) 50%, transparent 50%);
   background-size: 10px 10px;

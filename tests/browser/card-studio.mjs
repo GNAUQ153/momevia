@@ -312,11 +312,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-canvas__details .cs-detail--rsvp').getByText('Không thể tham dự', { exact: true }).waitFor();
         await editor.locator('.cs-rail__item[data-tab="reply"]').click();
         const settings = editor.locator('.cs-panel');
+        await settings.getByText('Thêm thiệp phản hồi', { exact: true }).waitFor();
         // Người nhận tự điền tên khi mở thiệp (bộ chọn ba cách điền tên thay cho công tắc cũ).
+        await editor.locator('.cs-rail__item[data-tab="card"]').click();
+        await settings.getByText('Thông tin gửi thiệp', { exact: true }).click();
         await settings.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
         // Phản hồi không lặp lại công tắc và ngày giờ RSVP: phần Xác nhận tham dự đang hiện là đã bật, chỉ thiếu ngày giờ.
-        await settings.locator('.cs-rsvp-summary__state[data-state="needDate"]').waitFor();
-        await settings.getByRole('button', { name: 'Mở trong mục Chi tiết', exact: true }).click();
+        await editor.locator('.cs-rail__item[data-tab="details"]').click();
         const eventFold = settings.locator('.cs-event-section');
         await eventFold.getByLabel('Ngày', { exact: true }).fill(new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10));
         await eventFold.getByLabel('Giờ', { exact: true }).fill('18:30');
@@ -333,20 +335,23 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const viewerBox = await opened.locator('.cs-viewer__stage').evaluate(node => ({ bar: node.offsetWidth - node.clientWidth,
           scrollable: node.scrollHeight > node.clientHeight,
           card: node.querySelector('.cs-viewer__card').getBoundingClientRect().width,
-          page: node.querySelector('.cs-detail-page__frame').getBoundingClientRect().width,
-          rsvp: node.querySelector('.cs-details--pages > .cs-detail--rsvp').getBoundingClientRect().width }));
+          page: node.querySelector('.cs-detail-page__frame').getBoundingClientRect().width }));
         assert.equal(viewerBox.bar, 0, 'không hiện thanh cuộn');
         assert.ok(viewerBox.scrollable, 'lướt xuống được tới các trang A4');
-        assert.ok(Math.abs(viewerBox.card - viewerBox.page) <= 2 && Math.abs(viewerBox.card - viewerBox.rsvp) <= 2,
+        assert.ok(Math.abs(viewerBox.card - viewerBox.page) <= 2,
           `trang A4 và tờ xác nhận rộng bằng thiệp chính: ${JSON.stringify(viewerBox)}`);
-        // Hai nút xác nhận: bấm là gửi ngay lựa chọn.
-        const rsvp = opened.locator('.cs-details .rsvp-panel');
+        // Chọn một trong ba trạng thái, sau đó gửi thiệp hồi âm.
+        const rsvp = opened.locator('[data-response-page] .rsvp-panel');
+        assert.equal(await preview.locator('.cs-player__reply').count(), 0);
         await rsvp.waitFor();
+        assert.ok(Math.abs((await rsvp.boundingBox()).width - viewerBox.card) <= 2);
+        assert.equal(await rsvp.locator('button[name=status]').count(), 3);
         const guestName = rsvp.locator('[name="guestName"]');
         assert(await guestName.evaluate(input => input.required && !input.checkValidity()));
         await guestName.fill('Minh Anh');
         await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).click();
-        await rsvp.getByText('Đã gửi phản hồi của bạn.').waitFor();
+        await rsvp.getByRole('button', { name: 'Gửi xác nhận', exact: true }).click();
+        await rsvp.getByText('Lời hồi âm của bạn đã được gửi', { exact: true }).waitFor();
         assert.equal(await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).getAttribute('aria-pressed'), 'true');
         // Esc đóng thiệp trước, lần nữa đóng Xem trước.
         await page.keyboard.press('Escape');
@@ -1245,18 +1250,21 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.getByRole('combobox', { name: 'Thêm tiện ích' }).selectOption('rsvp');
     await panel.getByRole('button', { name: 'Cài đặt phản hồi' }).click();
     // Thiệp chúc: không có RSVP, ngày/giờ; lời hồi âm mở từ nút trên phong thư.
-    await panel.getByRole('switch', { name: 'Cho phép khách gửi lời đáp' }).press('Space');
+    await panel.getByRole('switch', { name: 'Thêm thiệp phản hồi' }).press('Space');
     assert.equal(await panel.getByLabel('Ngày', { exact: true }).count(), 0);
+    await openPanel('card');
+    await panel.getByText('Thông tin gửi thiệp', { exact: true }).click();
     await panel.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
     await action('preview').click();
     const responsePreview = page.locator('.cs-preview');
     await responsePreview.locator('.cs-env').first().click();
-    await responsePreview.locator('.cs-player__reply:not([hidden])').click();
-    const response = responsePreview.locator('.cs-reply-dialog');
+    await responsePreview.locator('.cs-env__items.is-risen').waitFor();
+    await clickExposed(responsePreview.locator('[data-item="card"]'), page);
+    const response = responsePreview.locator('.cs-viewer [data-response-page]');
     await response.locator('input[required]').fill('Minh Anh');
     await response.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Lời đáp xem trước');
     await response.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
-    await response.getByText('Đã mô phỏng lời đáp.', { exact: false }).waitFor();
+    await response.getByText('Lời hồi âm của bạn đã được gửi', { exact: true }).waitFor();
     // Hộp thoại hồi âm lồng trong Xem trước: Escape đóng lớp trong trước, lần nữa đóng Xem trước.
     await page.keyboard.press('Escape');
     await response.waitFor({ state: 'hidden' });
@@ -1373,19 +1381,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     if (cardMode === 'invitation') {
       // Nút trên thiệp chính cuộn xuống biểu mẫu ngay dưới thiệp, không đóng thiệp.
       await viewer.locator('.cs-viewer__card').getByRole('button', { name: 'Xác nhận tham dự', exact: true }).click();
-      const rsvp = viewer.locator('[data-rsvp-host]');
+      const rsvp = viewer.locator('[data-response-page] .rsvp-panel');
       await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).click();
-      await rsvp.getByText('Đã gửi phản hồi của bạn.').waitFor();
+      await rsvp.getByRole('button', { name: 'Gửi xác nhận', exact: true }).click();
+      await rsvp.getByText('Lời hồi âm của bạn đã được gửi', { exact: true }).waitFor();
     }
-    // Thiệp chúc: lời hồi âm mở trong hộp thoại từ nút trên phong thư, không nằm dưới phong thư.
+    // Thiệp chúc có trang hồi âm ở cuối thiệp khi bật Phản hồi.
     if (cardMode !== 'invitation') {
-      await viewer.locator('.cs-viewer__back').click();
-      await player.locator('.cs-player__reply:not([hidden])').click();
+      const reply = viewer.locator('[data-response-page]');
+      await reply.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Hẹn gặp tại buổi tiệc!');
+      await reply.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
+      await reply.locator('form.reply-card').getByText('Lời hồi âm của bạn đã được gửi', { exact: true }).waitFor();
     }
-    const reply = cardMode === 'invitation' ? recipient.locator('.cs-details') : recipient.locator('.cs-reply-dialog');
-    await reply.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Hẹn gặp tại buổi tiệc!');
-    await reply.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
-    await reply.getByText('Đã gửi lời đáp.').waitFor();
     // Máy tính: phông nền của thiệp phủ kín trang người nhận (không lộ nền web hai bên);
     // nút quay lại là nút tròn ở góc trên bên trái, không chiếm chỗ dưới thiệp.
     const wideContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });

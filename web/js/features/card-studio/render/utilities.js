@@ -1,4 +1,5 @@
 import { t } from '../../../core/i18n.js';
+import { googleMapsEmbedUrl } from '../../../shared/card-studio/map.js';
 import { html } from './paint.js';
 import { calendarFile } from './calendar-file.js';
 import { renderKeepsake } from './keepsake.js';
@@ -28,40 +29,36 @@ export function updateCardCountdowns(root, now = Date.now()) {
   }
 }
 
-const mapsSearch = query => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
-const mapsEmbed = query => 'https://www.google.com/maps?q=' + encodeURIComponent(query) + '&output=embed';
-
-// Bản đồ trên thiệp: khung nhúng vuông (người nhận) hoặc nút mở Google Maps.
-// Trong Studio không tải bản đồ thật (thiệp vẽ lại liên tục khi chỉnh); hiện hình bản đồ giả kèm địa chỉ.
-function mapUtility(root, { text, display, link }, interactive) {
-  const address = text?.trim() ?? '';
-  const href = link?.trim() || (address ? mapsSearch(address) : '');
-  if (display === 'embed') {
+function mapUtility(root, props, interactive) {
+  const directEmbed = googleMapsEmbedUrl(props.link);
+  // Giữ cách hiển thị bản đồ đã lưu từ trước khi có ô dán link nhúng.
+  const destination = props.pin ? props.pin.lat + ',' + props.pin.lng : props.text || props.venue;
+  const legacyEmbed = props.display === 'embed' && destination
+    ? 'https://www.google.com/maps?output=embed&q=' + encodeURIComponent(destination)
+    : '';
+  if (directEmbed || legacyEmbed) {
     root.classList.add('cs-utility--map-embed');
-    if (interactive && address) {
-      const frame = html('iframe', 'cs-utility__map');
-      frame.src = mapsEmbed(address);
-      frame.title = address;
-      frame.loading = 'lazy';
-      frame.referrerPolicy = 'no-referrer';
-      root.append(frame);
-    } else {
-      const art = html('span', 'cs-utility__map-art', html('span', 'cs-utility__map-pin'));
-      art.setAttribute('aria-hidden', 'true');
-      root.append(art, html('span', 'cs-utility__map-address', address || t('cardStudio.tf.utility.map')));
+    const frame = html('iframe', 'cs-utility__map');
+    frame.src = directEmbed || legacyEmbed;
+    frame.title = t('cardStudio.tf.utility.map');
+    frame.loading = 'lazy';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    if (!interactive) {
+      frame.tabIndex = -1;
+      frame.style.pointerEvents = 'none';
     }
+    root.append(frame);
     return;
   }
-  root.classList.add('cs-utility--map-button');
-  root.append(html('strong', '', address || t('cardStudio.tf.utility.map')));
-  const label = t('cardStudio.utility.openMaps');
-  if (interactive && href) {
-    const action = html('a', 'cs-utility__action', label);
+  const href = props.link || (destination && 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destination));
+  if (href && interactive) {
+    const action = html('a', 'cs-utility__action', t('cardStudio.utility.openMaps'));
     action.href = href;
     action.target = '_blank';
     action.rel = 'noopener noreferrer';
     root.append(action);
-  } else root.append(html('span', 'cs-utility__action', label));
+  } else root.append(html('span', '', destination || t('cardStudio.utility.mapEmpty')));
 }
 
 function countdownFrame(date, label) {
@@ -87,7 +84,9 @@ function monthCalendar(dateTime) {
   const start = (monthStart.getUTCDay() + 6) % 7;
   const cells = Array.from({ length: start + monthEnd.getUTCDate() }, (_, i) => {
     const value = i - start + 1;
-    return html('span', value === day ? 'is-event-day' : '', value > 0 ? String(value) : '');
+    const cell = html('span', value === day ? 'is-event-day' : '', value > 0 ? String(value) : '');
+    if (value === day) cell.setAttribute('aria-current', 'date');
+    return cell;
   });
   const heading = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(monthStart);
   return html('div', 'cs-utility__month', html('strong', 'cs-utility__month-name', heading),
@@ -95,11 +94,16 @@ function monthCalendar(dateTime) {
 }
 
 export function renderUtility(props, { assetUrl, interactive, onRsvp, event }) {
-  if (Object.hasOwn(keepsakeBlocks, props.kind)) return renderKeepsake(props, { assetUrl, interactive, event });
+  if (Object.hasOwn(keepsakeBlocks, props.kind)) {
+    const keepsake = renderKeepsake(props, { assetUrl, interactive, event });
+    keepsake.dataset.utilityStyle = props.style ?? 'paper';
+    return keepsake;
+  }
   const { kind, text } = props;
   const dateTime = props.dateTime || (event?.date && event.time ? event.date + 'T' + event.time : '');
   const title = t('cardStudio.tf.utility.' + kind);
   const root = html('div', 'cs-utility cs-utility--' + kind);
+  if (kind !== 'calendar') root.dataset.utilityStyle = props.style ?? 'paper';
   const label = html('strong', '', title);
   const date = dateTime ? new Date(dateTime + '+07:00') : null;
   if (kind === 'save-date') {

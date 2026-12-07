@@ -1,6 +1,6 @@
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { t } from '../../../core/i18n.js';
-import { CARD_RECORD_SECONDS, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardOpeningEffects, cardPages, envelopeLayers, itemRotation, pageCard } from '../../../shared/card-studio/index.js';
+import { CARD_RECORD_SECONDS, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardOpeningEffects, cardPages, envelopeLayers, itemRotation, pageViewCard } from '../../../shared/card-studio/index.js';
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
@@ -325,7 +325,7 @@ export class CardExperience {
     if (this.#design.items.card.enabled) {
       const card = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
         text: element => this.#options.text(this.#document, element) });
-      const content = card.render({ ...this.#design, card: pageCard(this.#design, this.#entryPage()) });
+      const content = card.render({ ...this.#design, card: pageViewCard(this.#design, this.#entryPage()) });
       this.#cardItem = itemButton('card', 'cs-insert--card', html('span', 'cs-item__card', content));
     }
     this.#cardObserver.disconnect();
@@ -994,7 +994,7 @@ export class CardExperience {
     if (index < 0) index = 0;
     this.#pageId = pages[index].id;
     // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính trong cùng khung cuộn.
-    const details = this.#design.mode === 'invitation' ? this.#options.details?.() ?? null : null;
+    const details = this.#design.mode === 'invitation' || index === pages.length - 1 ? this.#options.details?.() ?? null : null;
     const scroll = this.#viewerCard.scrollTop;
     const onRsvp = this.#options.onRsvp
       ? () => {
@@ -1004,7 +1004,7 @@ export class CardExperience {
       } : null;
     const card = new CardView({ assetUrl: this.#options.assetUrl, text: element => this.#options.text(this.#document, element),
       interactive: true, onRsvp });
-    const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: pageCard(this.#design, this.#pageId) }));
+    const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: pageViewCard(this.#design, this.#pageId) }));
     const art = html('div', 'cs-viewer__art', holder);
     const event = details ? null : this.#eventDetails();
     const navigation = pages.length > 1 ? html('nav', 'cs-page-nav') : null;

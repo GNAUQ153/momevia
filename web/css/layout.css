@@ -707,13 +707,31 @@ html.is-page-pending::after {
   background: radial-gradient(ellipse at 52% 48%, #fffaf9, #f1e3f6);
 }
 
-.nav-explore__sample img {
+.nav-explore__sample > img {
   width: min(100%, 278px);
   height: 210px;
   object-fit: contain;
 }
 
-.nav-explore__sample img[hidden] {
+.nav-explore__scene {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 278px);
+  height: 210px;
+}
+
+.nav-explore__scene .cs-experience {
+  --env-width: min(86cqw, 190px);
+  height: 100%;
+}
+
+.nav-explore__scene .cs-experience__scene {
+  position: absolute;
+  inset: auto 0 4px;
+  padding: 0;
+}
+
+.nav-explore__sample > [hidden] {
   display: none;
 }
 

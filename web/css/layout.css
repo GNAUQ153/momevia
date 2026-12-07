@@ -622,6 +622,11 @@ html.is-page-pending::after {
   transition: opacity 210ms var(--ease), transform 270ms var(--ease);
 }
 
+/* Focus can move to an occasion link as soon as the keyboard opens the menu. */
+.nav-links .nav-explore[data-open] .nav-explore__occasions a {
+  visibility: visible;
+}
+
 .nav-explore__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(275px, 36%);

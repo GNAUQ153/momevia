@@ -133,11 +133,7 @@ function bindExploreMenus(root) {
       if (event.key === 'ArrowDown' && trigger) {
         event.preventDefault();
         setOpen(trigger);
-        const first = menu.querySelector('[data-nav-panel]:not([hidden]) a');
-        // Lớp chuyển động có thể giữ menu ẩn đến khung hình tiếp theo.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (!signal.aborted && activeTrigger === trigger && root.ownerDocument.activeElement === trigger) first?.focus();
-        }));
+        menu.querySelector('[data-nav-panel]:not([hidden]) a')?.focus({ preventScroll: true });
         return;
       }
       if (event.key !== 'Escape' || menu.inert) return;

@@ -146,8 +146,7 @@ export async function runHomeBrowser(base) {
             await exploreMenu.waitFor({ state: 'hidden' });
             assert.equal(await greeting.getAttribute('aria-expanded'), 'false');
             // Bàn phím: mũi tên xuống vào menu theo dịp, Escape đóng và trả focus về liên kết.
-            await greeting.focus();
-            await page.keyboard.press('ArrowDown');
+            await greeting.press('ArrowDown');
             await exploreMenu.locator('[data-nav-panel="greeting"] a').first().and(page.locator(':focus')).waitFor();
             await page.keyboard.press('Escape');
             await exploreMenu.waitFor({ state: 'hidden' });

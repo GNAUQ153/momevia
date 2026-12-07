@@ -1155,9 +1155,17 @@ export class CardStudio {
     const holder = html('div', 'cs-canvas__envelope');
     this.#experience = new CardExperience(holder, {
       assetUrl: this.#host.assetUrl, labels: playerLabels(), signal: this.#signal,
+      // Phông nền vẽ ở khung thiết kế (phủ kín khung ở mọi mức thu phóng), không vẽ lại trong cảnh phong thư.
+      paintBackground: false,
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
-      editItem: kind => {
+      editItem: (kind, { reveal }) => {
+        // Chạm vào thiệp chính trên phong thư: sang phần Thiệp chính để soạn, tab phía trên đổi theo.
+        // Thiệp tự phóng to khi Mở thử (reveal) thì vẫn xem như người nhận.
+        if (kind === 'card' && !reveal && groupOf(this.#tab) !== 'items') {
+          this.#goToStage('card');
+          return true;
+        }
         // Thiệp mời không có nhóm Vật phẩm: chạm vào vật phẩm (thiệp cũ) thì mở xem như người nhận.
         if (this.#document().cardStudio.mode === 'invitation') return false;
         if (kind !== 'decor' && groupOf(this.#tab) !== 'items') return false;
@@ -1846,5 +1854,7 @@ export class CardStudio {
       this.#experience.render(document);
       this.#envStickers?.sync();
     }
+    // Đổi phông nền: khung thiết kế đổi ngay, không giữ màu cũ đến lần đổi tab sau.
+    applyBackground(this.#canvasView, design.background);
   }
 }

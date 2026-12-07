@@ -4108,6 +4108,11 @@ body.is-designing:has(.cs-workspace) {
   display: none;
 }
 
+/* Studio: khung xem vật phẩm trong suốt, dùng chung phông nền của khung thiết kế; ẩn cảnh phong thư phía sau. */
+.cs-canvas__envelope .cs-experience:has(> .cs-viewer:not([hidden])) > :is(.cs-experience__scene, .cs-cover, .cs-cover__open) {
+  visibility: hidden;
+}
+
 /* Thu phóng khung thiết kế: phong thư phóng theo cả khung (khung cuộn được), thiệp chính phóng trong trình chỉnh thiệp. */
 .cs-canvas__view[data-zoomed] {
   overflow: auto;

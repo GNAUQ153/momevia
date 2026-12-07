@@ -44,14 +44,14 @@ export const EXPLORE_PAGE_SIZE = 9;
 const themesOf = template => template.topics ?? template.themes;
 const themeLabel = (theme, topics) => topics?.get(theme)?.name
   ? localized(topics.get(theme).name) : text(`cardStudio.theme.${theme}`);
-const setArt = template => template.cover?.src
+const setArt = (template, useCover = true) => useCover && template.cover?.src
   ? `<div class="design-set__art" aria-hidden="true"><img class="design-set__cover" src="${e(template.cover.src)}" alt="" loading="lazy"></div>`
   : `<div class="design-set__art" data-design-set-art="${e(template.id)}" aria-hidden="true"></div>`;
 
-export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-sets', topics, featuredGroups) {
+export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-sets', topics, featuredGroups, { useCover = true } = {}) {
   return `<div class="${className}">${templates.map(template => `
     <article class="design-set" data-mode="${e(template.mode)}" data-themes="${e(themesOf(template).join(' '))}">
-      ${setArt(template)}
+      ${setArt(template, useCover)}
       <div class="design-set__body">
         <p class="design-set__mode">${[localized(featuredGroups?.[template.id]), ...themesOf(template).map(theme => themeLabel(theme, topics))].filter(Boolean).join(' · ')}</p>
         <h3 class="design-set__name">${setName(template)}</h3>
@@ -61,8 +61,7 @@ export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-s
     </article>`).join('')}</div>`;
 }
 
-// Bộ lọc của trang Khám phá: dịp và phong cách (chọn nhiều, khớp một là đủ). Không lọc theo loại thiệp:
-// bộ nào cũng dùng được cho thiệp chúc lẫn thiệp mời, loại thiệp được chọn ở bước tạo thiết kế.
+// Lọc theo loại thiệp và theo dịp/phong cách (chọn nhiều, khớp một là đủ).
 const MODES = ['greeting', 'invitation'];
 const THEMES = [...new Set(CARD_TEMPLATES.flatMap(template => template.themes))];
 // Chủ đề là dịp tặng (menu "Thiệp theo dịp" chọn sẵn nhóm này); còn lại là phong cách.
@@ -71,9 +70,9 @@ const STYLES = THEMES.filter(theme => !OCCASIONS.includes(theme));
 const themeOption = (theme, templates, topics) =>
   filterOption('checkbox', 'theme', theme, themeLabel(theme, topics), templates.filter(item => themesOf(item).includes(theme)).length);
 
-function filterOption(type, name, value, label, count, checked = false) {
+function filterOption(type, name, value, label, count) {
   return `<label class="design-filter">
-    <input type="${type}" name="${name}" value="${value}" ${checked ? 'checked' : ''} />
+    <input type="${type}" name="${name}" value="${value}" />
     <span class="design-filter__label">${label}</span>
     <span class="design-filter__count" aria-hidden="true">${count}</span>
   </label>`;
@@ -87,6 +86,11 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
   return `<aside class="design-sets-filters" aria-labelledby="design-sets-filters-title">
     <form class="design-sets-filters__panel" data-design-filters>
       <h2 id="design-sets-filters-title">${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
+      <fieldset>
+        <legend>${text('catalog.cardType.label')}</legend>
+        ${MODES.map(mode => filterOption('radio', 'cardType', mode, text(`shell.nav.exploreMenu.${mode}`),
+          templates.filter(template => template.mode === mode).length)).join('')}
+      </fieldset>
       <fieldset>
         <legend>${text('catalog.filters.occasion')}</legend>
         ${occasions.map(theme => themeOption(theme, templates, topics)).join('')}
@@ -111,7 +115,7 @@ export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) 
       ${filtersMarkup(templates, topics)}
       <div class="design-sets-results">
         <p class="design-sets-results__count" role="status" data-design-sets-count>${text('designSets.results', { count: templates.length })}</p>
-        ${designSetsGrid(templates, 'design-sets', topics, featuredGroups)}
+        ${designSetsGrid(templates, 'design-sets', topics, featuredGroups, { useCover: false })}
         <nav class="pagination design-pagination" data-design-pagination ${attr('aria-label', 'designSets.pagination.label')} hidden></nav>
         <div class="design-sets-results__empty" data-design-sets-empty hidden>
           <p>${text('designSets.empty')}</p>
@@ -124,7 +128,7 @@ export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) 
 
 /**
  * Lọc bộ thiết kế ngay trên trang (ẩn/hiện thẻ, không tải lại). Trạng thái lọc ghi vào URL
- * (?style=…) để chia sẻ hoặc quay lại đúng kết quả.
+ * (?cardType=…, ?style=…) để chia sẻ hoặc quay lại đúng kết quả.
  */
 export function mountDesignSetFilters(root, signal) {
   const form = root?.querySelector('[data-design-filters]');
@@ -136,14 +140,9 @@ export function mountDesignSetFilters(root, signal) {
   const pagination = root.querySelector('[data-design-pagination]');
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',');
-  const cardType = params.get('cardType');
-  if (MODES.includes(cardType)) {
-    for (const action of root.querySelectorAll('.design-set__use')) {
-      const url = new URL(action.href);
-      url.searchParams.set('type', cardType);
-      action.href = url.pathname + url.search;
-    }
-  }
+  const actions = root.querySelectorAll('.design-sets-results .design-set__use');
+  let appliedCardType;
+  for (const radio of form.querySelectorAll('input[name="cardType"]')) radio.checked = radio.value === params.get('cardType');
   for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
   let page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
 
@@ -174,8 +173,10 @@ export function mountDesignSetFilters(root, signal) {
   }
 
   function apply({ writeUrl = true } = {}) {
+    const cardType = form.querySelector('input[name="cardType"]:checked')?.value;
     const themes = [...form.querySelectorAll('input[name="theme"]:checked')].map(box => box.value);
-    const matching = cards.filter(card => !themes.length || themes.some(theme => card.dataset.themes.split(' ').includes(theme)));
+    const matching = cards.filter(card => (!cardType || card.dataset.mode === cardType) &&
+      (!themes.length || themes.some(theme => card.dataset.themes.split(' ').includes(theme))));
     const shown = matching.length;
     page = Math.min(page, Math.max(1, Math.ceil(shown / EXPLORE_PAGE_SIZE)));
     const start = (page - 1) * EXPLORE_PAGE_SIZE;
@@ -184,11 +185,22 @@ export function mountDesignSetFilters(root, signal) {
     renderPagination(shown);
     setText(count, message('designSets.results', { count: shown }));
     empty.hidden = shown > 0;
-    reset.hidden = !themes.length;
+    reset.hidden = !cardType && !themes.length;
+    if (cardType !== appliedCardType) {
+      for (const action of actions) {
+        const url = new URL(action.href);
+        if (cardType) url.searchParams.set('type', cardType);
+        else url.searchParams.delete('type');
+        action.href = url.pathname + url.search;
+      }
+      appliedCardType = cardType;
+    }
     if (!writeUrl) return;
     const next = new URLSearchParams(location.search);
     // Liên kết cũ có ?type= (lọc theo loại thiệp) không còn ý nghĩa: bỏ khỏi địa chỉ.
     next.delete('type');
+    if (cardType) next.set('cardType', cardType);
+    else next.delete('cardType');
     if (themes.length) next.set('style', themes.join(','));
     else next.delete('style');
     if (page > 1) next.set('page', String(page));
@@ -208,10 +220,14 @@ export function mountDesignSetFilters(root, signal) {
   }, { signal });
   // Sự kiện reset phát ra trước khi các ô trở về mặc định. Microtask có thể chạy ngay sau listener
   // (khi người dùng bấm nút), nên chờ hẳn một nhịp của event loop rồi mới áp dụng.
-  form.addEventListener('reset', () => setTimeout(() => { if (!signal?.aborted) { page = 1; apply(); } }), { signal });
+  form.addEventListener('reset', () => setTimeout(() => {
+    if (signal?.aborted || !root.contains(form)) return;
+    page = 1;
+    apply();
+  }), { signal });
   root.querySelector('[data-design-filters-clear]')?.addEventListener('click', () => {
     form.reset();
-    form.querySelector('input[name="theme"]')?.focus();
+    form.querySelector('input[name="cardType"]')?.focus();
   }, { signal });
   apply({ writeUrl: false });
 }
@@ -337,7 +353,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
   return experience;
 }
 
-/** Vẽ phong thư mở sẵn của từng bộ; tải lười bộ render để trang hiện ngay. */
+/** Tải bộ mẫu và ảnh xem trước sau khi trang đã hiện. */
 export async function mountDesignSets(root, signal, {
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
   loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
@@ -345,7 +361,7 @@ export async function mountDesignSets(root, signal, {
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
-  const [catalog, topicCatalog, { renderSetPreview }] = await Promise.all([
+  const [catalog, topicCatalog, { renderExploreSetPreview, renderSetPreview }] = await Promise.all([
     loadSets(active).catch(() => null),
     loadTopics(active).catch(() => null),
     import('../features/card-studio/preview.js'),
@@ -357,6 +373,7 @@ export async function mountDesignSets(root, signal, {
   const featured = [...new Set(featuredIds)].map(id => catalogById.get(id)).filter(Boolean);
   if (featuredOnly && !featured.length) return;
   const selected = featuredOnly ? featured : [...featured, ...sets.filter(set => !featured.includes(set))];
+  const isExplore = !featuredOnly && Boolean(root.querySelector('[data-design-filters]'));
   let rendering;
   const render = () => {
     rendering?.abort();
@@ -373,7 +390,7 @@ export async function mountDesignSets(root, signal, {
         </div>
       </section>`;
       mountDesignCarousel(root, lifetime);
-    } else if (root.querySelector('[data-design-filters]')) {
+    } else if (isExplore) {
       root.innerHTML = explorePage(selected, topics, featuredGroups);
       mountDesignSetFilters(root, lifetime);
     } else {
@@ -383,7 +400,12 @@ export async function mountDesignSets(root, signal, {
     for (const slot of root.querySelectorAll('[data-design-set-art]')) {
       const item = catalog && catalogById.get(slot.dataset.designSetArt);
       if (!item && !CARD_TEMPLATES.some(template => template.id === slot.dataset.designSetArt)) continue;
-      const experience = renderSetPreview(slot, item || slot.dataset.designSetArt, lifetime);
+      const template = item || slot.dataset.designSetArt;
+      if (isExplore) {
+        renderExploreSetPreview(slot, template, lifetime);
+        continue;
+      }
+      const experience = renderSetPreview(slot, template, lifetime);
       if (slot.hasAttribute('data-clear-background')) experience.element.style.background = 'none';
     }
   };

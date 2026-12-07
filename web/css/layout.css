@@ -572,6 +572,12 @@ html.is-page-pending::after {
   cursor: pointer;
 }
 
+.nav-links a.nav-explore__trigger {
+  padding: 0 10px;
+  color: var(--app-text);
+}
+
+.nav-links a.nav-explore__trigger:is(:hover, [aria-expanded="true"]),
 .nav-explore__trigger:is(:hover, [aria-expanded="true"]) {
   background: #efdef4;
   color: #502d6a;
@@ -616,6 +622,11 @@ html.is-page-pending::after {
   transition: opacity 210ms var(--ease), transform 270ms var(--ease);
 }
 
+/* Focus can move to an occasion link as soon as the keyboard opens the menu. */
+.nav-links .nav-explore[data-open] .nav-explore__occasions a {
+  visibility: visible;
+}
+
 .nav-explore__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(275px, 36%);
@@ -643,6 +654,10 @@ html.is-page-pending::after {
 .nav-explore__types {
   display: flex;
   gap: 4px;
+}
+
+.nav-links .nav-explore__types {
+  gap: 12px;
 }
 
 .mobile-nav .nav-explore__types {
@@ -675,24 +690,6 @@ html.is-page-pending::after {
 .nav-explore__occasions .icon {
   flex: none;
   color: var(--app-accent);
-}
-
-.nav-explore__shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin-top: 18px;
-  padding: 7px 0 0 10px;
-  border-top: 1px solid var(--app-border);
-}
-
-.site-header .nav-explore__shortcuts a {
-  display: inline-flex;
-  width: auto;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  font-size: .875rem;
 }
 
 .nav-explore__sample {
@@ -751,8 +748,19 @@ html.is-page-pending::after {
   }
 }
 
-.mobile-nav .nav-explore__trigger {
-  justify-content: space-between;
+.mobile-nav .nav-explore__type {
+  display: flex;
+}
+
+.mobile-nav .nav-explore__type a {
+  padding: 0 8px;
+}
+
+.mobile-nav .nav-explore__chevron {
+  width: 44px;
+  flex: none;
+  justify-content: center;
+  padding: 0;
 }
 
 .mobile-nav .nav-explore__menu[inert] {
@@ -773,10 +781,6 @@ html.is-page-pending::after {
   gap: 7px;
   padding: 7px 8px;
   font-size: .875rem;
-}
-
-.mobile-nav .nav-explore__shortcuts {
-  margin-top: 8px;
 }
 
 .mobile-nav .nav-explore__sample {

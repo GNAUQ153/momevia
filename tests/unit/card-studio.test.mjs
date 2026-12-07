@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardBackgroundEffect, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, envelopeLayers,
+import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardBackgroundEffect, cardOpeningEffects, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, envelopeLayers,
   setEnvelopeLayers, stickerById }
   from '../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
@@ -39,12 +39,15 @@ test('Opening and background effects survive publication and retain the ambience
     validateDocument(documentWith(design));
     assert.deepEqual(cardBackgroundEffect(design), { kinds, intensity: 3 });
   }
-  design.backgroundEffect = { kinds: ['snow', 'fireflies'], intensity: 1 };
+  design.backgroundEffect = { kinds: ['snow', 'fireflies', 'leaf-shadows'], intensity: 1 };
   const doc = documentWith(design);
   validateDocument(doc);
   const published = publicDocument(doc).cardStudio;
   assert.deepEqual(published.openEffect, design.openEffect);
   assert.deepEqual(published.backgroundEffect, design.backgroundEffect);
+  design.openEffect.kind = 'leaf-shadows';
+  assert.throws(() => validateDocument(doc), /openEffect.kind/);
+  design.openEffect.kind = 'boxing-glove';
   design.backgroundEffect.kinds = [];
   assert.deepEqual(cardBackgroundEffect(design).kinds, []);
   for (const kinds of [['snow', 'snow'], ['boxing-glove']]) {
@@ -61,6 +64,22 @@ test('Multiple opening effects are preserved in published cards and validated', 
   assert.deepEqual(publicDocument(doc).cardStudio.openEffect.kinds, ['butterfly-flock', 'petals']);
   design.openEffect.kinds = ['petals', 'petals'];
   assert.throws(() => validateDocument(doc), /openEffect.kinds/);
+});
+
+test('Paper opening effects keep their selection through publication and stay out of background effects', () => {
+  const design = createCardDesign();
+  const doc = documentWith(design);
+  for (const kind of ['gatefold', 'tear-strip', 'ink-reveal', 'paper-popup']) {
+    design.openEffect = { kind, intensity: 2, sound: false };
+    validateDocument(doc);
+    const published = publicDocument(doc).cardStudio;
+    assert.deepEqual(cardOpeningEffects(published), [kind]);
+    assert.deepEqual(cardBackgroundEffect(published).kinds, []);
+    for (const locale of [vi, en]) assert(locale[`cardStudio.option.effect.${kind}`]);
+    design.backgroundEffect = { kinds: [kind], intensity: 2 };
+    assert.throws(() => validateDocument(doc), /backgroundEffect.kinds/);
+    delete design.backgroundEffect;
+  }
 });
 
 test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc lập và có chữ VI/EN', () => {

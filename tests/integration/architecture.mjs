@@ -11,6 +11,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
+import { builtClientMatchesSource } from '../../src/gateway/client-source.mjs';
 import { runHttpSmoke } from '../smoke/http.mjs';
 import { runAuthBoundary } from './auth-boundary.mjs';
 import { checkGiftPasswords } from './gift-password.mjs';
@@ -126,6 +127,9 @@ async function startFixture() {
       recursive: true, filter: source => path.basename(source) !== 'data',
     });
   }
+  const fixtureWeb = path.join(fixture, 'web');
+  // Chỉ dùng bản build khớp với mã nguồn đã sao chép vào fixture.
+  if (!builtClientMatchesSource(fixtureWeb)) fs.rmSync(path.join(fixtureWeb, 'assets', 'app', 'index.html'), { force: true });
   const entry = legacy ? 'gateway.mjs' : 'dev.mjs';
   fs.copyFileSync(path.join(root, entry), path.join(fixture, entry));
   if (legacy) remapLegacyPorts(fixture, ports);
@@ -254,7 +258,7 @@ async function waitForHealth(base, routes, processes) {
 const sessionCookie = result => result.headers['set-cookie'][0].split(';')[0];
 const protectedRoutes = ['/api/gifts/gifts/mine', '/api/auth/sessions', '/api/checkout/orders', '/api/support/admin/requests'];
 
-async function checkGiftTransport(base, env, cookie, email, { cardGifts = true } = {}) {
+async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) {
   // Route nội bộ của các module còn lại phải bị chặn từ mạng công khai.
   const templateId = 'sunny-wishes';
   for (const route of ['/api/checkout/internal/license/a/b', '/api/checkout/internal', '/api/checkout/%69nternal/license/a/b']) {
@@ -286,23 +290,12 @@ async function checkGiftTransport(base, env, cookie, email, { cardGifts = true }
   assert.equal((await request(base, repliesRoute, { method: 'POST', body: { message: 'Vượt hạn mức' }, headers: { 'x-forwarded-for': '192.0.2.99' } })).status, 429);
   assert.equal((await request(base, repliesRoute, { method: 'POST', body: { message: 'Một người nhận khác' }, localAddress: '127.0.0.2' })).status, 201);
   console.log('PASS  Hạn mức reply tách IP thực và không bị vượt bằng header giả');
-
-  for (let i = 0; i < 6; i++) {
-    const result = await request(base, '/api/support/requests', {
-      method: 'POST',
-      localAddress: '127.0.0.3',
-      headers: { 'x-forwarded-for': `192.0.2.${i + 1}` },
-      body: { name: 'Khách kiểm thử', email, topic: 'Hỗ trợ', message: 'Nội dung hỗ trợ trong môi trường kiểm thử cô lập.' }
-    });
-    assert.equal(result.status, i < 5 ? 201 : 429);
-  }
-  console.log('PASS  Đổi X-Forwarded-For không vượt được hạn mức Support');
   return { templateId };
 }
 
 async function runLegacy({ base, env, ports, seededLogin }) {
   const senderCookie = sessionCookie(seededLogin);
-  const { templateId } = await checkGiftTransport(base, env, senderCookie, env.TEST_ACCOUNT_EMAIL, { cardGifts: false });
+  const { templateId } = await checkGiftTransport(base, env, senderCookie, { cardGifts: false });
   const checkoutService = `http://127.0.0.1:${ports[4]}`;
   const privateLicense = `/internal/license/a/${templateId}`;
   assert.equal((await request(checkoutService, privateLicense)).status, 403);
@@ -508,7 +501,7 @@ async function runMonolith({ base, env, backend }) {
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
   console.log('PASS  Only Admin changes roles; Sender cannot self-promote; Creator role retired; demotion overrides old JWT claims');
 
-  await checkGiftTransport(base, env, cookie, email);
+  await checkGiftTransport(base, env, cookie);
 
   await runHttpSmoke(base, { adminCode: env.DEMO_ADMIN_CODE });
 
@@ -529,12 +522,23 @@ async function runMonolith({ base, env, backend }) {
   assert.equal((await request(base, '/api/support/admin/requests', { cookie: adminCookie })).status, 403);
   console.log('PASS  Mất quyền Admin làm vô hiệu hóa quyền truy cập trên mọi module');
 
-  // Dùng tiến trình mới để ca này không chia sẻ bộ đếm với các ca xác thực trước.
+  // Dùng tiến trình mới để các ca kiểm tra hạn mức có bộ đếm riêng.
   const exited = once(backend, 'exit');
   backend.kill();
   await exited;
   const restarted = launch('dev.mjs', env);
   await waitForHealth(base, ['/api/auth/health'], [restarted]);
+  for (let i = 0; i < 6; i++) {
+    const result = await request(base, '/api/support/requests', {
+      method: 'POST',
+      localAddress: '127.0.0.3',
+      headers: { 'x-forwarded-for': `192.0.2.${i + 1}` },
+      body: { name: 'Khách kiểm thử', email, topic: 'Hỗ trợ', message: 'Nội dung hỗ trợ trong môi trường kiểm thử cô lập.' }
+    });
+    assert.equal(result.status, i < 5 ? 201 : 429);
+  }
+  console.log('PASS  Đổi X-Forwarded-For không vượt được hạn mức Support');
+
   const protectedIp = '127.0.0.4';
   for (let i = 0; i < 11; i++) {
     const attempt = await request(base, '/api/auth/login', {

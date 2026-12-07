@@ -59,9 +59,23 @@ test('missing or malformed previous metadata does not trigger deletion',t=>{
   }
   assert(fs.existsSync(path.join(root,'old.js')));
 });
-test('client cleanup does not follow linked directories or files',t=>{
-  const base=fixture(t),root=path.join(base,'output'),outside=path.join(base,'outside');fs.mkdirSync(root);fs.mkdirSync(outside);fs.writeFileSync(path.join(outside,'sentinel.txt'),'preserve');
-  fs.symlinkSync(outside,path.join(root,'linked'),process.platform==='win32'?'junction':'dir');fs.writeFileSync(path.join(root,'obsolete.js'),'remove');
-  assert.equal(pruneClientOutput(root,new Set(),new Set()),1);assert.equal(fs.readFileSync(path.join(outside,'sentinel.txt'),'utf8'),'preserve');
-  assert.throws(()=>pruneClientOutput(path.join(root,'linked'),new Set(),new Set()),/real directory/);
+test('client cleanup does not follow linked directories or files', t => {
+  const base = fixture(t);
+  const root = path.join(base, 'output');
+  const outside = path.join(base, 'outside');
+  const linked = path.join(root, 'linked');
+  fs.mkdirSync(root);
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'sentinel.txt'), 'preserve');
+  try {
+    fs.symlinkSync(outside, linked, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(error.code)) throw error;
+    t.skip('Windows denied permission to create a test junction');
+    return;
+  }
+  fs.writeFileSync(path.join(root, 'obsolete.js'), 'remove');
+  assert.equal(pruneClientOutput(root, new Set(), new Set()), 1);
+  assert.equal(fs.readFileSync(path.join(outside, 'sentinel.txt'), 'utf8'), 'preserve');
+  assert.throws(() => pruneClientOutput(linked, new Set(), new Set()), /real directory/);
 });

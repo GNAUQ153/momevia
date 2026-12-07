@@ -23,6 +23,10 @@ function particleArt(kind) {
   const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
   const glint = 'M12 1Q13 10 23 12Q13 13 12 23Q11 14 1 12Q11 11 12 1Z';
   const art = {
+    gatefold: () => [path('M3 5l5 2v12l-5 2zm18 0-5 2v12l5 2zM8 7h8m-8 12h8', stroke)],
+    'tear-strip': () => [path('M6 4h12v5l2 2-2 2v7H6v-7l-2-2 2-2Z', stroke), path('M7 11h10', { ...stroke, 'stroke-dasharray': '1 2' })],
+    'ink-reveal': () => [path('m6 15 8-9 4 4-8 9-5 1zm7-8 4 4M4 22h15', stroke)],
+    'paper-popup': () => [path('M2 17l10 4 10-4-10-3zm10 4V9m0 5L6 9l6-5 6 5z', stroke)],
     'gilt-petal-burst': () => [
       path('M9 2L11 8L17 10L11 12L9 18L7 12L1 10L7 8Z', { fill: '#c9a251' }),
       path('M13 21Q12 13 22 12Q22 21 13 21Z', { fill: '#9b4f58' }),
@@ -43,6 +47,8 @@ function particleArt(kind) {
       svg('circle', { cx: 12, cy: 12, r: 9, ...stroke }), path('M5.8 11q.8-3.9 4.1-5', { ...stroke, stroke: '#fffafa' })],
     leaves: () => [path('M21 2C12 4 4 3 3 12c-.2 3 2 6 5 7 8 1 13-7 13-17Z'),
       path('M4 22c3-7 7-11 12-15M9 14l-2-4m5 2 5-1', { ...stroke, stroke: '#fff0cf', opacity: .48 })],
+    'leaf-shadows': () => [path('M4 3c4 5 8 9 15 17', stroke),
+      path('M9 9C4 10 2 8 1 6c4-1 7 0 8 3Zm3 4c-2-4 0-7 3-9 2 4 0 7-3 9Zm4 4c-4 2-8 1-10-2 5-2 8-1 10 2Zm1 1c0-5 3-7 6-7 0 5-2 7-6 7Z')],
     confetti: () => [path('m3 6 16-3 2 13-15 5Z'), path('m5 7 12-2', { ...stroke, stroke: '#ffffff', opacity: .55 })],
   };
   return svg('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, ...(art[kind]?.() ?? paperSurpriseArt(kind, '#98734c') ?? art.none()));
@@ -55,7 +61,7 @@ export function effectIcon(kind) {
     return html('span', 'cs-choice__effect', glove);
   }
   const icon = html('span', 'cs-choice__effect', isButterflyFlight(kind) ? butterflyIcon(kind) : particleArt(kind));
-  icon.style.color = EFFECTS[kind === 'petals-spiral' ? 'petals' : kind]?.palette[0] ?? '#786e7e';
+  icon.style.color = kind === 'leaf-shadows' ? '#63765b' : EFFECTS[kind === 'petals-spiral' ? 'petals' : kind]?.palette[0] ?? '#786e7e';
   return icon;
 }
 
@@ -90,6 +96,25 @@ function fallingParticle(kind, profile, index, count, intensity) {
     '--particle-alpha': String(sample(depth === 3 ? [.56, .86] : [.30, .65]) * (.86 + intensity * .07)),
   })) node.style.setProperty(key, value);
   return node;
+}
+
+// Each silhouette is anchored to the diagonal stem at [x, y, length, width, angle].
+const leafShadowShapes = [
+  [16, 19, 32, 20, -38], [25, 27, 32, 22, 115], [34, 34, 35, 19, -52],
+  [44, 42, 36, 22, 82], [54, 53, 34, 24, -32], [64, 63, 35, 20, 94],
+  [73, 70, 29, 17, -21], [82, 78, 24, 16, 68], [89, 84, 24, 15, 26],
+];
+
+function leafShadows(intensity) {
+  const branch = html('span', 'cs-ambient__leaf-branch', ...leafShadowShapes.map(([x, y, length, width, angle]) => {
+    const leaf = html('span', 'cs-ambient__leaf');
+    Object.assign(leaf.style, { left: `${x}%`, top: `${y}%`, width: `${length}%`, height: `${width}%`,
+      transform: `translateY(-50%) rotate(${angle}deg)` });
+    return leaf;
+  }));
+  const layer = html('div', 'cs-ambient__leaf-shadows', branch, branch.cloneNode(true));
+  layer.style.setProperty('--leaf-shadow-opacity', String(.10 + intensity * .06));
+  return layer;
 }
 
 export class CardAmbience {
@@ -129,6 +154,7 @@ export class CardAmbience {
     this.element.style.setProperty('--ambient-light', kinds.map(kind => EFFECTS[kind]?.light).find(Boolean) ?? 'transparent');
     this.button.hidden = !selection;
     this.element.replaceChildren(...kinds.flatMap(kind => {
+      if (kind === 'leaf-shadows') return [leafShadows(intensity)];
       const profile = EFFECTS[kind];
       if (!profile) return [];
       const count = Math.max(1, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) / kinds.length));

@@ -121,7 +121,7 @@ test('canvas backup fails missing/corrupt media, invalid refs and corrupted back
   assert.throws(() => restoreCanvas({ source: f.backup, target: f.restored }), /checksum/); assert.equal(fs.existsSync(f.restored), false);
 });
 
-test('canvas backup requires offline explicit paths, never merges and rejects links/traversal members', async t => {
+test('canvas backup requires offline explicit paths, never merges and rejects traversal members', async t => {
   const f = await fixture(t);
   assert.throws(() => exportCanvas({ source: f.source, target: f.backup }), /offline/);
   assert.throws(() => exportCanvas({ target: f.backup, offline: true }), /explicit/);
@@ -132,8 +132,21 @@ test('canvas backup requires offline explicit paths, never merges and rejects li
   const manifestPath = path.join(f.backup, 'manifest.json'), manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   manifest.files[0].file = '../canvas.json'; fs.writeFileSync(manifestPath, JSON.stringify(manifest));
   assert.throws(() => verifyCanvas({ source: f.backup }), /member path/);
-  // Directory junctions are available without Windows symlink privileges.
-  const linked = path.join(f.root, 'linked-source'); fs.symlinkSync(f.source, linked, 'junction'); assert.throws(() => exportCanvas({ source: linked, target: path.join(f.root, 'linked-backup'), offline: true }), /links/);
+});
+
+test('canvas backup rejects a linked export source', t => {
+  const root = temp(t);
+  const source = path.join(root, 'source');
+  const linked = path.join(root, 'linked-source');
+  fs.mkdirSync(source);
+  try {
+    fs.symlinkSync(source, linked, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(error.code)) throw error;
+    t.skip('Windows denied permission to create a test junction');
+    return;
+  }
+  assert.throws(() => exportCanvas({ source: linked, target: path.join(root, 'linked-backup'), offline: true }), /links/);
 });
 
 test('canvas backup rejects foreign asset pins and extra aggregate collections instead of dropping data', async t => {

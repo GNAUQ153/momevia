@@ -1,8 +1,12 @@
 import { api } from '../../core/api.js';
 import { t } from '../../core/i18n.js';
 import { cardTemplate, createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
+import { occasionPhotoUrl } from '../../shared/card-studio/occasion-photos.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
-import { CardExperience } from './render/experience.js';
+import { CardView, fitCard } from './render/card.js';
+import { EnvelopeView } from './render/envelope.js';
+import { applyBackground, CardExperience } from './render/experience.js';
+import { html } from './render/paint.js';
 import { catalogSetAssetUrl } from '../../shared/card-studio/templates.js';
 
 export async function loadAuthoredSet(id, signal) {
@@ -24,7 +28,14 @@ function sampleDocument(template, heroDemo, cardPhoto) {
     if (frame) frame.props.assetId = 'sample-card-photo';
   }
   if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
-  if (templateId === 'christmas-classic') {
+  if (heroDemo && templateId === 'christmas-snowglobe') {
+    design.items.card.rotation = -3;
+    Object.assign(design.items, {
+      sticker: { kind: 'sticker', stickerId: 'christmas-holly-bells' },
+      record: { kind: 'record', trackId: 'music-wintery', color: '#c1a06b' },
+      photo: { kind: 'photo', assetId: 'sample-christmas-photo' },
+    });
+  } else if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
       sticker: { kind: 'sticker', stickerId: 'pine' },
       record: { kind: 'record', trackId: 'music-wintery' },
@@ -44,13 +55,18 @@ function sampleDocument(template, heroDemo, cardPhoto) {
   };
 }
 
+function sampleAssetUrl(template, cardPhoto) {
+  return id => {
+    if (id === 'sample-card-photo') return cardPhoto ?? '';
+    if (id === 'sample-christmas-photo') return occasionPhotoUrl('christmas');
+    if (id === 'sample-memory') return '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png';
+    return template?.definition?.authored ? catalogSetAssetUrl(template, id) : '';
+  };
+}
+
 function sampleExperience(host, templateId, signal, { heroDemo = false, assetUrl, cardPhoto } = {}) {
   const experience = new CardExperience(host, {
-    assetUrl: assetUrl ?? (id => {
-      if (id === 'sample-card-photo') return cardPhoto ?? '';
-      if (id === 'sample-memory') return '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png';
-      return templateId?.definition?.authored ? catalogSetAssetUrl(templateId, id) : '';
-    }),
+    assetUrl: assetUrl ?? sampleAssetUrl(templateId, cardPhoto),
     labels: playerLabels(), signal, text: cardText, initials: cardInitials,
     modalViewer: heroDemo, closeLabel: heroDemo ? t('home.landing.closeEnvelope') : undefined, showHint: !heroDemo,
     recipient: current => current.bindings.recipientName.value,
@@ -71,4 +87,32 @@ export function renderSetPreview(host, templateId, signal, assetUrl) {
   const experience = sampleExperience(host, templateId, signal, { assetUrl });
   void experience.open({ quiet: true });
   return experience;
+}
+
+/** Ảnh xem trước ở Khám phá: mặt thiệp chính nằm ngoài phong thư. */
+export function renderExploreSetPreview(host, template, signal) {
+  const sample = sampleDocument(template, false);
+  const design = sample.cardStudio;
+  const assetUrl = sampleAssetUrl(template);
+  const envelope = new EnvelopeView({ staticOpen: true });
+  envelope.render(design, { assetUrl });
+  const card = new CardView({ assetUrl, thumbnail: true, text: element => cardText(sample, element) }).render(design);
+  card.hidden = true;
+  const face = html('div', 'design-set-preview__face', card);
+  const scene = html('div', 'design-set-preview__scene', envelope.element, face);
+  const preview = html('div', 'design-set-preview', scene);
+  applyBackground(preview, design.background);
+  host.inert = true;
+  host.replaceChildren(preview);
+
+  const resize = new ResizeObserver(([{ contentRect }]) => {
+    if (!contentRect.width) return;
+    fitCard(card, contentRect);
+    card.hidden = false;
+  });
+  resize.observe(face);
+  signal.addEventListener('abort', () => {
+    resize.disconnect();
+    preview.remove();
+  }, { once: true });
 }

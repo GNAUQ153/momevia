@@ -230,11 +230,11 @@ html[data-festival] body:not(.is-designing) .design-set {
     animation: public-art-enter 460ms cubic-bezier(.2, .72, .28, 1) both;
   }
 
-  :is(.design-sets-page, .card-type-page) .design-set__art .cs-experience__scene {
+  :is(.design-sets-page, .card-type-page) .design-set__art :is(.cs-experience__scene, .design-set-preview__scene) {
     transition: translate 320ms cubic-bezier(.2, .72, .28, 1);
   }
 
-  :is(.design-set, .card-type-option):is(:hover, :focus-within) .design-set__art .cs-experience__scene {
+  :is(.design-set, .card-type-option):is(:hover, :focus-within) .design-set__art :is(.cs-experience__scene, .design-set-preview__scene) {
     translate: 0 -5px;
   }
 }

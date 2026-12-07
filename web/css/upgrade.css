@@ -61,7 +61,7 @@
 .mobile-nav a.is-active {
   background: var(--app-accent-soft);
 }
-.mobile-nav button:not(.explore-nav__toggle) {
+.mobile-nav button:not(.explore-nav__toggle, .nav-explore__chevron) {
   background: var(--purple);
   color: white;
   justify-content: center;

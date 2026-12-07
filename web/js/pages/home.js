@@ -4,8 +4,7 @@ import { renderPurposeShowcase } from '../features/marketing/purpose-showcase.js
 import { renderOccasions } from '../features/marketing/occasions.js';
 import { renderHorizonYear } from '../features/marketing/horizon.js';
 import { icon } from "../ui/icons.js";
-import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
-import { occasionPhotoUrl } from '../shared/card-studio/occasion-photos.js';
+import { cardTemplate } from '../shared/card-studio/index.js';
 
 const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
 
@@ -91,7 +90,7 @@ export function createHomeViews({ buttonLink }) {
 
 
   function seasonCollection() {
-    const template = CARD_TEMPLATES.find(candidate => candidate.themes.includes('christmas'));
+    const template = cardTemplate('christmas-snowglobe');
     if (!template ||
         Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format()) !== 12) return '';
     return `<section class="landing-section landing-season" aria-labelledby="home-season" data-season-campaign data-mkt-reveal>
@@ -110,7 +109,7 @@ export function createHomeViews({ buttonLink }) {
         </div>
         <div class="landing-season__preview">
           <div class="landing-season__stage">
-            <div class="landing-season__art" data-season-envelope="${template.id}" data-card-photo="${occasionPhotoUrl('christmas')}"></div>
+            <div class="landing-season__art" data-season-envelope="${template.id}"></div>
           </div>
         </div>
       </div>

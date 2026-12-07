@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, designSetsCarousel, designSetsGrid, explorePage } from '../../web/js/pages/design-sets.js';
+import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, cardTypeOptions, designSetsCarousel, designSetsGrid, explorePage } from '../../web/js/pages/design-sets.js';
 import { CARD_TEMPLATES } from '../../web/js/shared/card-studio/index.js';
 import { renderYearFrames } from '../../web/js/features/marketing/horizon.js';
 import { occasions } from '../../web/js/features/marketing/season-theme.js';
@@ -21,6 +21,17 @@ test('Khám phá và trang chủ chỉ giới thiệu các bộ thiết kế Car
   assert.equal((carousel.match(/data-carousel-step="(-1|1)"/g) || []).length, 2);
   assert.doesNotMatch(carousel, /data-carousel-toggle/);
   assert(CARD_TEMPLATES.length <= CAROUSEL_LIMIT || (carousel.match(/<article class="design-set"/g) || []).length === CAROUSEL_LIMIT);
+});
+
+test('Khám phá dựng mặt thiệp cả khi mẫu có ảnh bìa riêng', () => {
+  const [template] = CARD_TEMPLATES;
+  const templates = [{ ...template, cover: { src: '/cover.webp' } }];
+  const explore = explorePage(templates);
+  assert.ok(explore.includes(`data-design-set-art="${template.id}"`));
+  assert.doesNotMatch(explore, /design-set__cover/);
+  for (const render of [designSetsCarousel, cardTypeOptions]) {
+    assert.match(render(templates), /class="design-set__cover" src="\/cover\.webp"/);
+  }
 });
 
 test('Each calendar link opens its own editable design with the intended mode', () => {

@@ -188,7 +188,7 @@
   container-type: inline-size;
 }
 
-:is(.landing-hero__showcase, .landing-season__stage):has([data-stage-expanded]) {
+.landing-hero__showcase:has([data-stage-expanded]) {
   --stage-headroom: calc(var(--stage-envelope) * .43 + 10px);
 }
 
@@ -211,32 +211,26 @@
   transition: padding-top 340ms var(--landing-ease);
 }
 
-:is(.landing-hero, .landing-season) .cs-env__items.has-inserts .cs-insert--card {
+.landing-hero .cs-env__items.has-inserts .cs-insert--card {
   --item-left: 50%;
   --item-rise: 40%;
   --item-angle: -3deg;
   width: 50%;
 }
 
-:is(.landing-hero, .landing-season) .cs-insert--sticker {
+.landing-hero .cs-insert--sticker {
   --item-left: 17%;
   --item-rise: 230%;
   width: 23%;
 }
 
-:is(.landing-hero, .landing-season) .cs-insert--print {
+.landing-hero .cs-insert--print {
   --item-left: 81%;
   --item-rise: 112%;
   width: 29%;
 }
 
-.landing-season .cs-insert--record {
-  --item-left: 21%;
-  --item-rise: 70%;
-  width: 34%;
-}
-
-:is(.landing-hero, .landing-season) .cs-env__flap-in:has(.cs-env__close-flap:not([hidden])) > svg > :not(defs) {
+.landing-hero .cs-env__flap-in:has(.cs-env__close-flap:not([hidden])) > svg > :not(defs) {
   pointer-events: visiblePainted;
   cursor: pointer;
 }
@@ -706,15 +700,13 @@
   }
 
   .landing-occasions__list {
-    --occasion-card-gap: clamp(5px, 1.5vw, 16px);
-    --occasion-card-width: min(119px, calc((100vw - 2 * var(--layout-gutter) - 7 * var(--occasion-card-gap) - 16px) / 8));
-    padding-bottom: calc(var(--occasion-card-height) + 18px);
+    --occasion-card-gap: clamp(8px, 1.5vw, 14px);
+    --occasion-compact-label-width: clamp(min(8.75rem, 56%), 46%, 18rem);
+    --occasion-compact-label-gap: clamp(6px, 1.5vw, 16px);
   }
 
   .landing-occasions__list > li {
     position: static;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
   }
 
@@ -724,12 +716,12 @@
 
   .landing-occasion__preview {
     display: grid;
-    width: 100%;
+    width: var(--occasion-compact-label-width);
     min-height: 44px;
-    padding: 1px 10px;
+    padding: 4px 8px;
     place-items: center;
     border: 0;
-    border-radius: 8px;
+    border-radius: 999px;
     background: transparent;
     color: var(--landing-muted);
     font-family: var(--font-display);
@@ -738,12 +730,14 @@
     letter-spacing: -.02em;
     line-height: 1.15;
     text-wrap: balance;
+    overflow-wrap: anywhere;
     cursor: pointer;
   }
 
   .landing-occasion__preview[aria-pressed="true"] {
-    color: var(--occasion-ink);
-    font-size: clamp(1.65rem, 6vw, 3rem);
+    background: var(--landing-action);
+    color: #fff;
+    font-weight: 750;
   }
 
   .landing-occasions__browse {
@@ -762,10 +756,49 @@
   }
 
   .landing-occasion__art {
-    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--occasion-compact-label-width) minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--occasion-compact-label-gap);
+  }
+
+  .landing-occasion__side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    gap: var(--occasion-card-gap);
-    scroll-margin-block: 85px 18px;
+    container: occasion-preview / size;
+  }
+
+  .landing-occasion__side:last-child {
+    grid-column: 3;
+  }
+
+  .landing-occasion__side > * {
+    --occasion-side-card-count: 4;
+    --occasion-card-space: calc(100cqh - (var(--occasion-side-card-count) - 1) * var(--occasion-card-gap));
+    flex: none;
+    width: min(100%, 119px, calc(var(--occasion-card-space) * 5 / (7 * var(--occasion-side-card-count))));
+  }
+
+  @container occasion-preview (width < 9rem) {
+    .landing-occasion__side > * {
+      --occasion-side-card-count: 3;
+    }
+
+    .landing-occasion__side > :nth-child(n + 4) {
+      display: none;
+    }
+  }
+
+  @container occasion-preview (width < 6.5rem) {
+    .landing-occasion__side > * {
+      --occasion-side-card-count: 2;
+    }
+
+    .landing-occasion__side > :nth-child(n + 3) {
+      display: none;
+    }
   }
 
   .landing-occasions__list li:has(.landing-occasion__preview[aria-pressed="true"]) {
@@ -1134,14 +1167,15 @@
 
 .landing-season {
   --landing-ink: #fffaf4;
-  --landing-muted: #ffebe8;
-  --landing-action: #842036;
+  --landing-muted: #dce8eb;
+  --landing-action: #ffe3a5;
   position: relative;
   isolation: isolate;
+  padding-block: clamp(66px, 6vw, 90px) clamp(38px, 4vw, 58px);
   background:
-    radial-gradient(ellipse at 77% 43%, #3d7052, transparent 55%),
-    radial-gradient(ellipse at 6% 0%, #2e6145, transparent 55%),
-    linear-gradient(145deg, #102b21, #154431 60%, #0d2f26);
+    radial-gradient(ellipse at 77% 44%, #3b6370, transparent 53%),
+    radial-gradient(ellipse at 4% 0%, #254d49, transparent 56%),
+    linear-gradient(145deg, #112b2e, #193f44 58%, #112a35);
 }
 
 .landing-season__lights {
@@ -1196,7 +1230,7 @@
 }
 
 .landing-season .festival-particles {
-  z-index: 2;
+  z-index: 0;
   container-type: size;
 }
 
@@ -1249,6 +1283,86 @@
   min-width: 0;
   justify-items: center;
   margin: 0;
+}
+
+.landing-season__stage:has([data-stage-expanded]) {
+  --stage-headroom: calc(var(--stage-envelope) * .72 + 10px);
+}
+
+.landing-season__stage::before {
+  position: absolute;
+  inset: 4% 3%;
+  background: radial-gradient(ellipse, #c7edf326, transparent 70%);
+  pointer-events: none;
+  content: '';
+}
+
+.landing-season__art .cs-experience {
+  --cs-focus: #ffd993;
+}
+
+/* The preview fans the keepsakes beyond the sides of the envelope as it opens. */
+.landing-season__art .cs-env__items {
+  clip-path: inset(-200% -12% -4%);
+}
+
+.landing-season__art .cs-env__items.has-inserts .cs-insert--card {
+  --item-left: 48%;
+  --item-rise: 97%;
+  width: 49%;
+}
+
+.landing-season__art .cs-insert--sticker {
+  --item-left: 6%;
+  --item-rise: 360%;
+  width: 26%;
+}
+
+.landing-season__art .cs-insert--record {
+  --item-left: 91%;
+  --item-rise: 416%;
+  width: 27%;
+}
+
+.landing-season__art .cs-insert--photo {
+  --item-left: 94%;
+  --item-rise: 381%;
+  width: 29%;
+  aspect-ratio: 4 / 3;
+  padding: 1.1% 1.1% 2%;
+  border-radius: 3px;
+  background: #fff8e9;
+  box-shadow: 0 6px 14px rgb(17 42 53 / 33%);
+}
+
+.landing-season__art .cs-insert--photo img {
+  height: 100%;
+  border-radius: 1px;
+  box-shadow: none;
+  object-fit: cover;
+}
+
+.landing-season__art .cs-env__close-flap:not([hidden]) {
+  inset: 9% auto auto 79%;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+}
+
+.landing-season__art .cs-env__close-flap::before {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px solid #91aebf;
+  border-radius: 50%;
+  background: #eff6fa;
+  box-shadow: 0 2px 6px #29486233;
+  color: #294862;
+  font: 600 18px/1 var(--font-display);
+  content: '×';
 }
 
 .landing-season__actions .landing-text-link {

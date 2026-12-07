@@ -195,9 +195,13 @@ export function createLayout({ state, header, footer }) {
             <a class="nav-studio ${studioActive ? "is-current" : ""}" href="/studio" data-link ${studioActive ? 'aria-current="page"' : ""}>${icon("layers", 17)} ${text("shell.nav.studio")}</a>
             <button type="button" class="avatar-button" data-action="account-menu" aria-controls="account-menu" aria-expanded="false" ${attr("aria-label", "shell.nav.namedAccount", { name: state.user.name })} ${attr("title", "shell.nav.account")}>${e(state.user.name.charAt(0).toUpperCase())}</button>
           `
-              : `<a class="btn btn--dark login-trigger" href="/login" data-link>${text("shell.pages.login")}</a>`
+              : ""
           }
           <button type="button" class="icon-button nav-toggle" data-action="toggle-menu" ${attr("aria-label", "shell.nav.openMenu")} aria-expanded="false" aria-controls="mobile-nav">${icon("menu", 22)}</button>
+          ${signedIn ? "" : `<div class="nav-auth">
+            <a class="btn btn--dark login-trigger" href="/login" data-link>${text("shell.pages.login")}</a>
+            <a class="btn btn--outline" href="/register" data-link>${text("shell.pages.register")}</a>
+          </div>`}
         </div>
       </div>
       ${
@@ -214,7 +218,9 @@ export function createLayout({ state, header, footer }) {
       }
       <nav class="mobile-nav" id="mobile-nav" hidden ${attr("aria-label", "shell.nav.main")}>
         ${mobileLinks.join("")}
-        ${signedIn ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>` : `<a href="/login" data-link>${text("shell.pages.login")}</a>`}
+        ${signedIn
+          ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>`
+          : `<a href="/login" data-link>${text("shell.pages.login")}</a><a href="/register" data-link>${text("shell.pages.register")}</a>`}
         ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
         ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a>` : ''}
       </nav>

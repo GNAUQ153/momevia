@@ -9,7 +9,6 @@
   }
 
   .site-header .nav-links,
-  .site-header .login-trigger,
   .site-header .nav-studio {
     display: none !important;
   }
@@ -50,6 +49,40 @@
 
 }
 
+@media (max-width: 560px) {
+  .site-header:has(.nav-auth):has(> .mobile-nav:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    max-height: 100svh;
+  }
+
+  body:not(.is-auth-entry, .is-designing, .is-playing-gift) .site-header .nav-inner:has(.nav-auth) {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px 8px;
+    padding-block: 6px 10px;
+  }
+
+  .site-header .nav-inner:has(.nav-auth) > .brand {
+    justify-self: start;
+  }
+
+  body:not(.is-auth-entry, .is-designing, .is-playing-gift) .site-header .nav-actions:has(.nav-auth) {
+    display: contents;
+  }
+
+  .site-header .nav-auth {
+    grid-column: 1 / -1;
+  }
+
+  .site-header .nav-auth .btn {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
 @media (max-width: 360px) {
   .site-header .nav-inner {
     gap: 8px;
@@ -83,7 +116,7 @@ body:is(.is-designing, .is-playing-gift) #site-header .nav-inner {
   gap: 12px;
 }
 
-body:is(.is-designing, .is-playing-gift) #site-header :is(.nav-links, .nav-studio, .login-trigger, .avatar-button, .nav-toggle, .mobile-nav, .account-menu) {
+body:is(.is-designing, .is-playing-gift) #site-header :is(.nav-links, .nav-studio, .nav-auth, .avatar-button, .nav-toggle, .mobile-nav, .account-menu) {
   display: none !important;
 }
 

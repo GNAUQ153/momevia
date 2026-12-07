@@ -2,7 +2,7 @@ import { selectMarkup } from '../ui/select.js';
 import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
-import { trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
+import { trackSiteVisit, trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
 import { mountAuthShowcase } from '../features/auth/showcase.js';
 import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../features/auth/field-error.js';
@@ -414,6 +414,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
+    trackSiteVisit(route);
     await ensureFullStyles(); if (generation !== renderGeneration) return;
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }

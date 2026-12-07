@@ -4,6 +4,7 @@ import { requireGiftPermission } from '../gifts/access.mjs';
 import { readGiftGrant, requireGiftGrant } from '../gifts/password.mjs';
 import { receiptFor } from '../gifts/recipients.mjs';
 import { cardTypes } from './report.mjs';
+import { TRAFFIC_DEVICES, TRAFFIC_LANDINGS, TRAFFIC_SOURCES, validTrafficDetail } from '../../../web/js/shared/site-traffic.js';
 import { sourceCard, uuid, randomId } from './service.mjs';
 import { sessionFrom } from './hooks.mjs';
 
@@ -30,6 +31,15 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
     if (body.type === 'visit') {
       fields(body, ['type']);
       analytics.record('visit', session);
+    } else if (body.type === 'site_visit') {
+      fields(body, ['type', 'visitor', 'source', 'detail', 'device', 'landing', 'returning']);
+      const { visitor, source, detail, device, landing, returning } = body;
+      if (!randomId(visitor) || !TRAFFIC_SOURCES.includes(source) || !TRAFFIC_DEVICES.includes(device)
+        || !TRAFFIC_LANDINGS.includes(landing) || typeof returning !== 'boolean'
+        || (detail !== null && (source !== 'other' || !validTrafficDetail(detail)))) throw invalid();
+      // Lượt vào của Admin không tính vào số khách.
+      const actor = await resolveUser(req, undefined, false).catch(() => null);
+      if (actor?.role !== 'admin') analytics.recordSiteVisit({ session, visitor, source, detail, device, landing, returning });
     } else if (body.type === 'trial_edited') {
       fields(body, ['type','id','card']);
       if (!randomId(body.id) || !cardTypes.includes(body.card)) throw invalid();

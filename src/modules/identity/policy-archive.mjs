@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import initial from './policy-archive/2026-11-28.1.json' with { type: 'json' };
 import revised from './policy-archive/2026-12-07.1.json' with { type: 'json' };
+// Bổ sung mục 6 "Thống kê lượt truy cập" trong Bảo vệ dữ liệu cá nhân.
+import visitStatistics from './policy-archive/2026-12-07.2.json' with { type: 'json' };
 import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
 
 // Lưu bản chụp chính sách bất biến theo phiên bản; không lấy văn bản mới thay cho bản cũ.
-const versions = new Map([initial, revised].map(archive => [archive.version, archive]));
+const versions = new Map([initial, revised, visitStatistics].map(archive => [archive.version, archive]));
 
 export function policyDigest(version, locale) {
   const archive = versions.get(version);

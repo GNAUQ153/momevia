@@ -222,6 +222,12 @@ async function localVideoFixture() {
 
 // Card Studio (Envelope Studio bản nâng cấp), đầu cuối: tạo → chỉnh phong thư/thiệp/sticker → hoàn tác → lưu →
 // xem trước bằng cùng bộ render → xuất bản lấy link + QR → người nhận mở phong thư và xem thiệp chính.
+// Bảng bên trái nhớ mục gập/mở khi bỏ chọn phần tử: chỉ bấm tiêu đề khi mục đang gập.
+async function openFold(scope, name) {
+  const fold = scope.locator('details').filter({ has: scope.page().locator(':scope > summary', { hasText: new RegExp(`^${name}$`) }) });
+  if (!await fold.evaluate(node => node.open)) await fold.locator(':scope > summary').click();
+}
+
 export async function runCardStudioBrowser(base, { email = 'env-qa@example.test', password = 'EnvFixturePass123' } = {}) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   const shot = async (page, name) => {
@@ -438,7 +444,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await settings.getByText('Thêm thiệp phản hồi', { exact: true }).waitFor();
         // Người nhận tự điền tên khi mở thiệp (bộ chọn ba cách điền tên thay cho công tắc cũ).
         await editor.locator('.cs-rail__item[data-tab="card"]').click();
-        await settings.getByText('Thông tin gửi thiệp', { exact: true }).click();
+        await openFold(settings, 'Thông tin gửi thiệp');
         await settings.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
         // Phản hồi không lặp lại công tắc và ngày giờ RSVP: phần Xác nhận tham dự đang hiện là đã bật, chỉ thiếu ngày giờ.
         await editor.locator('.cs-rail__item[data-tab="details"]').click();
@@ -762,7 +768,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const elementCount = await cardElements.count();
     const layers = panel.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Các lớp$/ }) });
     const firstLayer = layers.locator('.cs-layer__name').first();
-    await layers.locator('summary').click();
+    await openFold(panel, 'Các lớp');
     await firstLayer.press('Enter');
     const originalId = await selectedElement.getAttribute('data-element-id');
     await page.keyboard.press('Control+d');
@@ -1473,7 +1479,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await openPanel('card');
     // Thiệp chúc là một tấm thiệp duy nhất: không có công cụ thêm trang.
     assert.equal(await panel.getByText('Thêm trang', { exact: true }).count(), 0);
-    await panel.getByText('Thêm vào thiệp', { exact: true }).click();
+    await openFold(panel, 'Thêm vào thiệp');
     await panel.getByRole('combobox', { name: 'Thêm tiện ích' }).selectOption('schedule');
     await panel.getByRole('textbox').fill('18:30 Đón khách');
     await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
@@ -1513,14 +1519,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Gửi bản thiệp (loại thiệp do bộ thiết kế quyết định), người nhận mở đủ vật phẩm bằng link + QR.
     await openPanel('card');
-    await panel.getByText('Thêm vào thiệp', { exact: true }).click();
+    await openFold(panel, 'Thêm vào thiệp');
     await panel.getByRole('combobox', { name: 'Thêm tiện ích' }).selectOption('rsvp');
     await panel.getByRole('button', { name: 'Cài đặt phản hồi' }).click();
     // Thiệp chúc: không có RSVP, ngày/giờ; lời hồi âm mở từ nút trên phong thư.
     await panel.getByRole('switch', { name: 'Thêm thiệp phản hồi' }).press('Space');
     assert.equal(await panel.getByLabel('Ngày', { exact: true }).count(), 0);
     await openPanel('card');
-    await panel.getByText('Thông tin gửi thiệp', { exact: true }).click();
+    await openFold(panel, 'Thông tin gửi thiệp');
     await panel.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
     await action('preview').click();
     const responsePreview = page.locator('.cs-preview');

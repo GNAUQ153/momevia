@@ -88,6 +88,8 @@ export class CardStudio {
   #pageId = 'main';
   #panel = null;
   #panelKey = '';
+  /** @type {{ key: string, open: boolean[], scroll: number } | null} Trạng thái bảng nhóm trước khi chọn phần tử. */
+  #panelMemory = null;
   #railButtons = [];
   #panelToggle;
   // Ba tab của khung thiết kế và dải trang của Nội dung chi tiết (Mục lục, trang có sẵn của mẫu, trang tự tạo).
@@ -1894,6 +1896,15 @@ export class CardStudio {
       this.#panel?.set.update(design);
       return;
     }
+    // Chọn một phần tử từ bảng nhóm (Thêm vào thiệp, Các lớp...): nhớ mục nào đang mở và vị trí cuộn,
+    // bỏ chọn thì bảng nhóm hiện lại đúng như trước thay vì gập hết về đầu.
+    const pickedElement = Boolean(model) || many.length > 1;
+    const leavingGroup = this.#panelKey && !/^(element|selection):/.test(this.#panelKey);
+    if (pickedElement && leavingGroup) {
+      const folds = [...this.#panelBody.querySelectorAll('details')];
+      this.#panelMemory = { key: this.#panelKey, open: folds.map(fold => fold.open), scroll: this.#panelBody.scrollTop };
+    } else if (!pickedElement && this.#panelMemory?.key !== key) this.#panelMemory = null;
+    const restore = !pickedElement ? this.#panelMemory : null;
     this.#panelKey = key;
     this.#effectPreview.hidden = this.#tab !== 'effects';
     if (many.length > 1) {
@@ -1931,6 +1942,12 @@ export class CardStudio {
     this.#panelBody.replaceChildren(...[controls, ...this.#panel.nodes].filter(Boolean));
     this.#panelBody.scrollTop = 0;
     this.#panel.set.update(design);
+    if (restore) {
+      this.#panelMemory = null;
+      const folds = [...this.#panelBody.querySelectorAll('details')];
+      if (folds.length === restore.open.length) folds.forEach((fold, index) => { fold.open = restore.open[index]; });
+      this.#panelBody.scrollTop = restore.scroll;
+    }
   }
 
   #focusSection() {

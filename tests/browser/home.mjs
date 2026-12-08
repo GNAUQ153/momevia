@@ -213,12 +213,28 @@ export async function runHomeBrowser(base) {
           const cardPhoto = cardItem.locator('.cs-photo__window img');
           assert.equal(await cardPhoto.getAttribute('src'), await scene.getAttribute('data-card-photo'));
           await cardPhoto.evaluate(image => image.decode());
+          const previewWidth = width === 390 ? 320 : width;
+          if (previewWidth !== width) await page.setViewportSize({ width: previewWidth, height });
           await cardItem.click();
           const viewer = hero.locator('dialog.cs-viewer[open]');
-          await viewer.locator('.cs-viewer__card').waitFor();
+          const previewCard = viewer.locator('.cs-viewer__card');
+          await previewCard.waitFor();
+          const [viewerBox, previewBox] = await previewCard.evaluate(card => new Promise(resolve => {
+            // The viewer's ResizeObserver fits the card before the next frame.
+            globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => {
+              resolve([card.closest('dialog'), card].map(node => node.getBoundingClientRect().toJSON()));
+            }));
+          }));
+          const topSpace = previewBox.y - viewerBox.y;
+          const bottomSpace = viewerBox.y + viewerBox.height - previewBox.y - previewBox.height;
+          assert(previewBox.x >= viewerBox.x && previewBox.x + previewBox.width <= viewerBox.x + viewerBox.width,
+            `${language}, ${previewWidth}px: the preview card fits the dialog width`);
+          assert(topSpace > 0 && bottomSpace > 0 && Math.abs(topSpace - bottomSpace) <= 2,
+            `${language}, ${previewWidth}px: the preview card fits and is vertically centered in the dialog`);
           await viewer.locator('.cs-viewer__back').click();
           await viewer.waitFor({ state: 'hidden' });
           assert.equal(await cardItem.evaluate(node => node === node.ownerDocument.activeElement), true);
+          if (previewWidth !== width) await page.setViewportSize({ width, height });
           await clickExposed(envelope.locator('[data-item="photo"]'), page);
           await viewer.locator('img').evaluate(image => image.decode());
           await page.keyboard.press('Escape');

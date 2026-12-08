@@ -15,7 +15,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  transform: scale(calc(100cqw / 600px));
+  /* Convert the preview width to a scale for the 600px CardView on browsers without CSS length division. */
+  transform: scale(tan(atan2(100cqw, 600px)));
   transform-origin: top left;
 }
 

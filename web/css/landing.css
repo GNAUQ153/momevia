@@ -261,8 +261,7 @@
   height: min(750px, calc(100dvh - 22px));
   max-width: none;
   max-height: none;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
   margin: auto;
   padding: clamp(12px, 3vw, 24px);
   overflow: hidden;
@@ -275,6 +274,10 @@
 
 :is(.landing-hero, .landing-season) dialog.cs-viewer:not([open]) {
   display: none;
+}
+
+:is(.landing-hero, .landing-season) dialog.cs-viewer > .cs-viewer__stage {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :is(.landing-hero, .landing-season) dialog.cs-viewer::backdrop {

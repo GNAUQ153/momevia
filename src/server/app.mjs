@@ -220,7 +220,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
       if (!['GET', 'HEAD'].includes(req.method)) {
         res.writeHead(405); return res.end();
       }
-      staticFile(req, res, url, staticOptions);
+      staticFile(req, res, url, { ...staticOptions, baseUrl: config.baseUrl });
     } catch (error) {
       sendError(res, error);
     }

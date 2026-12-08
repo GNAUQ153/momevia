@@ -6,6 +6,7 @@ import { giftOwnerView, giftShareUrl } from './links.mjs';
 import { giftSessionCookie, readGiftGrant } from './password.mjs';
 import { authorMetadata, readRequestIds, replyView } from './replies.mjs';
 import { recipientWorkbook } from './recipient-workbook.mjs';
+import { sendGiftSharePreview } from './share-preview.mjs';
 import { recordDraft, recordGiftResponse } from '../analytics/hooks.mjs';
 
 export function registerRoutes(router, { config, creationLimit, globalReplies, unlockLimit, service, resolveUser = currentUser }) {
@@ -133,6 +134,11 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
     const gift = await service.publicGift(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req));
     sendJson(res, 200, { gift: withShareUrl(gift) });
   });
+  async function sharePreview({ req, res, params }) {
+    return sendGiftSharePreview(req, res, await service.sharePreview(params.slug));
+  }
+  router.on('GET', '/gifts/:slug/share-preview.jpg', sharePreview);
+  router.on('HEAD', '/gifts/:slug/share-preview.jpg', sharePreview);
   router.on('GET', '/gifts/:slug/status', async ({req,res,params,url}) => {
     sendJson(res, 200, await service.publicStatus(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req)));
   });

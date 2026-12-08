@@ -27,7 +27,7 @@ for (const [oldUrl, currentUrl] of referenceStickerAssetAliases) {
   fs.copyFileSync(path.join(output, currentUrl), path.join(output, oldUrl));
 }
 fs.copyFileSync(builtIndex, path.join(output, 'index.html'));
-for (const name of ['.htaccess', 'api-relay.php', 'request-headers.php']) {
+for (const name of ['.htaccess', 'api-relay.php', 'request-headers.php', 'gift-share.php']) {
   fs.copyFileSync(path.join(root, 'deploy/hostinger', name), path.join(output, name));
 }
 console.log('Đã tạo dist/hostinger-public từ mã nguồn và cấu hình Hostinger có quản lý phiên bản.');

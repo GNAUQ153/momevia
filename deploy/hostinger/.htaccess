@@ -22,6 +22,9 @@ RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
 # IMPORTANT: API paths must never fall back to index.html.
 RewriteRule ^api(?:/|$) api-relay.php [QSA,L]
 
+# Share previews need Open Graph tags in the first HTML response.
+RewriteRule ^g/[A-Za-z0-9_-]{18,48}/?$ gift-share.php [L]
+
 # Serve real files (assets, JS, CSS, app bundles, fonts, music).
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]

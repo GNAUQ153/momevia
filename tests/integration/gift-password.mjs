@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
-export async function checkGiftPasswords(base, senderCookie, { request, createCardGift, photo }) {
+export async function checkGiftPasswords(base, senderCookie, { request, createCardGift, photo, publicPreview }) {
   const password = 'Mật🎁';
   const receipt = randomBytes(32).toString('base64url');
   const one = await createCardGift(base, senderCookie, { password, photo, personalization: { version: 1, mode: 'self' } });
@@ -28,6 +28,11 @@ export async function checkGiftPasswords(base, senderCookie, { request, createCa
   assert(header.includes('Path=' + root + ';') && header.includes('HttpOnly'));
   assert.doesNotMatch(header, /Max-Age|Expires/i);
   const cookie = header.split(';')[0];
+  const genericPreview = await call('/share-preview.jpg');
+  assert.equal(genericPreview.status, 200);
+  assert.equal(genericPreview.headers['content-type'], 'image/jpeg');
+  assert.notDeepEqual(genericPreview.bytes, publicPreview);
+  assert.deepEqual((await call('/share-preview.jpg', { cookie })).bytes, genericPreview.bytes);
   assert.equal((await call('', { cookie })).data.gift.nameRequired, true);
   assert.equal((await call('/recipient', post({ name: 'Mai', token: receipt }, cookie))).status, 200);
   const named = await call('?r=' + receipt, { cookie });
@@ -48,6 +53,12 @@ export async function checkGiftPasswords(base, senderCookie, { request, createCa
   const rows = await request(base, owner + '/recipients', { cookie: senderCookie });
   const personal = new URL(rows.data.recipients[0].url);
   const list = '/api/gifts/gifts/' + two.gift.slug;
+  const personalPreviewPage = (await request(base, personal.pathname + personal.search)).bytes.toString();
+  assert.match(personalPreviewPage, /property="og:image" content="https?:\/\/[^"\n]+\/share-preview\.jpg"/);
+  assert.doesNotMatch(personalPreviewPage, /property="og:url"/);
+  assert(!personalPreviewPage.includes(personal.searchParams.get('invite')));
+  assert(!personalPreviewPage.includes(personal.searchParams.get('r')));
+  assert.deepEqual((await request(base, list + '/share-preview.jpg')).bytes, genericPreview.bytes);
   const unlockList = params => request(base, list + '/unlock' + params, post({ password }));
   assert.equal((await unlockList('?invite=' + personal.searchParams.get('invite'))).status, 403);
   assert.equal((await unlockList('?r=' + personal.searchParams.get('r'))).status, 403);
@@ -61,5 +72,6 @@ export async function checkGiftPasswords(base, senderCookie, { request, createCa
   assert.equal((await request(base, owner + '/revoke', post({}, senderCookie))).status, 200);
   assert.equal((await request(base, list + personal.search, { cookie: listCookie })).status, 410);
   assert.equal((await unlockList(personal.search)).status, 410);
+  assert.equal((await request(base, list + '/share-preview.jpg')).status, 410);
   console.log('PASS  Mật khẩu riêng từng thiệp, phiên, link mời, danh sách, tự điền tên, ảnh, phản hồi và thu hồi');
 }

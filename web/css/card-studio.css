@@ -5589,29 +5589,41 @@ body.is-designing:has(.cs-workspace) {
   --env-width: min(300px, 80cqw, 74cqh);
 }
 
+.design-sets-results .design-set__art {
+  height: auto;
+  max-height: 300px;
+  aspect-ratio: 4 / 3;
+}
+
 .design-set-preview {
   height: 100%;
   overflow: hidden;
 }
 
 .design-set-preview__scene {
-  --env-width: min(66cqw, 67cqh);
-  position: relative;
+  --env-width: min(62cqw, 69cqh);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   height: 100%;
+  padding-block-end: 14cqh;
 }
 
 .design-set-preview__scene > .cs-env-stage {
-  position: absolute;
-  right: 7%;
-  bottom: 16%;
+  flex: none;
+  width: var(--env-width);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .design-set-preview__face {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  bottom: 10%;
-  left: 8%;
-  width: min(54cqw, 56cqh);
+  flex: none;
+  order: -1;
+  width: calc(var(--env-width) * .74);
+  /* Mép phải của thiệp trùng với vạch 1/3 tính từ mép trái của phong thư. */
+  margin-inline-end: calc(var(--env-width) / -3);
+  margin-block-end: 3cqh;
   aspect-ratio: 5 / 7;
   filter: drop-shadow(0 5px 5px rgb(52 32 39 / 24%));
 }
@@ -5666,15 +5678,17 @@ body.is-designing:has(.cs-workspace) {
 .design-sets-results .design-set__actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
-  max-width: 16rem;
 }
 
 .design-sets-results .design-set__actions .btn {
+  justify-content: center;
   min-height: 44px;
-  padding: 6px 3px;
+  padding: 8px clamp(6px, 2vw, 12px);
+  border-radius: 12px;
   font-size: .875rem;
+  font-weight: 700;
   line-height: 1.25;
+  text-align: center;
   white-space: normal;
 }
 

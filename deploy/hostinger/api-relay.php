@@ -71,7 +71,7 @@ curl_setopt_array($client, [
         }
         if (!str_contains($line, ':')) return $size;
         [$name, $value] = array_map('trim', explode(':', $line, 2));
-        $allowed = ['content-type','cache-control','set-cookie','location','retry-after',
+        $allowed = ['content-type','cache-control','set-cookie','location','retry-after','x-robots-tag',
             'content-disposition','content-range','accept-ranges','etag','last-modified'];
         if (in_array(strtolower($name), $allowed, true)) {
             // Multiple Set-Cookie headers are required for session + OAuth state.

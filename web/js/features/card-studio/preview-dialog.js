@@ -27,7 +27,7 @@ function deviceButton(device, symbol, pressed) {
  * Có hai khung hiển thị (máy tính, điện thoại) để người gửi thấy đúng cảm giác của người nhận.
  * @returns {() => void} đóng hộp thoại
  */
-export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose, sendLabel = message('editor.preview.send') }) {
+export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose, sendLabel = message('editor.preview.send'), catalogPreview }) {
   const view = globalThis.window;
   const compact = view?.matchMedia?.('(max-width: 720px)').matches ?? false;
   const host = node('div', { class: 'cs-preview__player' });
@@ -43,23 +43,27 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
     deviceButton('phone', 'smartphone', compact));
   const dialog = node('dialog', {
     class: 'cs-preview',
+    closedby: catalogPreview ? 'any' : undefined,
     'aria-labelledby': 'cs-preview-title',
     'data-device': compact ? 'phone' : 'desktop',
   },
   node('header', { class: 'cs-preview__head' },
     node('div', { class: 'cs-preview__heading' },
       node('p', { class: 'cs-preview__kicker' }, message('cardStudio.preview.kicker')),
-      node('h2', { id: 'cs-preview-title' }, message('editor.preview.title'))),
+      node('h2', { id: 'cs-preview-title' }, catalogPreview?.name ?? message('editor.preview.title'))),
     devices,
     node('div', { class: 'cs-preview__actions' },
       labelledButton(message('editor.preview.restart'), 'preview-reset', 'rotate-ccw', { class: 'cs-preview__restart' }),
-      labelledButton(sendLabel, 'preview-send', 'send', { class: 'cs-preview__send' }),
+      catalogPreview
+        ? labelledButton(message('designSets.use'), 'preview-use', 'arrow', { class: 'cs-preview__send' })
+        : labelledButton(sendLabel, 'preview-send', 'send', { class: 'cs-preview__send' }),
       iconButton(message('editor.preview.close'), 'preview-close', 'close', { class: 'cs-preview__close' }))),
   node('div', { class: 'cs-preview__stage' },
     node('div', { class: 'cs-preview__frame' }, scroller)),
-  node('p', { class: 'cs-preview__note' }, message(invitation ? 'cardStudio.preview.noteInvitation' : 'cardStudio.preview.note')));
+  node('p', { class: 'cs-preview__note' }, message(catalogPreview ? 'catalog.detail.previewNote'
+    : invitation ? 'cardStudio.preview.noteInvitation' : 'cardStudio.preview.note')));
   globalThis.document.body.append(dialog);
-  dialogs.add(dialog);
+  dialogs?.add(dialog);
   const recipientName = document.bindings?.recipientName?.value ?? '';
   // Biểu mẫu thử: không gửi gì lên server.
   const mountRsvpPreview = schedule ? container => {
@@ -76,7 +80,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   });
   const close = trapDialog(dialog, () => {
     player.dispose();
-    dialogs.delete(dialog);
+    dialogs?.delete(dialog);
     onClose?.();
   }, { signal, lifetime });
   dialog.addEventListener('click', event => {
@@ -94,9 +98,10 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
       // Phát lại để phong thư dựng lại đúng kích thước khung mới.
       player.reset();
     }
-    if (name === 'preview-send') {
+    if (name === 'preview-send' || name === 'preview-use') {
       close();
-      onSend?.();
+      if (catalogPreview) catalogPreview.onUse();
+      else onSend?.();
     }
   });
   return close;

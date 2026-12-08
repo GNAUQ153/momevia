@@ -40,6 +40,22 @@ function patternArt(kind) {
   return node;
 }
 
+// Hình minh hoạ nhỏ cho từng kiểu khung ảnh trong menu Kiểu khung: ô trời xanh, đồi cỏ theo đúng dáng khung.
+function frameArt(frame) {
+  const ink = { fill: 'none', stroke: '#2b2230', 'stroke-width': 2 };
+  const sky = '#bfe5fb';
+  const shape = {
+    rect: () => svg('rect', { x: 14, y: 6, width: 32, height: 32, rx: 2, ...ink, fill: sky }),
+    arch: () => svg('path', { d: 'M14 38V22a16 16 0 0 1 32 0v16Z', ...ink, fill: sky }),
+    circle: () => svg('circle', { cx: 30, cy: 22, r: 16, ...ink, fill: sky }),
+    polaroid: () => svg('g', {}, svg('rect', { x: 16, y: 3, width: 28, height: 38, rx: 1.5, ...ink, fill: '#ffffff' }),
+      svg('rect', { x: 19.5, y: 6.5, width: 21, height: 23, fill: sky })),
+    stamp: () => svg('g', {}, svg('rect', { x: 15, y: 4, width: 30, height: 36, ...ink, fill: '#ffffff', 'stroke-dasharray': '2.5 2' }),
+      svg('rect', { x: 19, y: 8, width: 22, height: 28, fill: sky })),
+  }[frame];
+  return svg('svg', { viewBox: '0 0 60 44', class: 'cs-choice__art cs-frame-art', 'aria-hidden': 'true', focusable: 'false' }, shape?.());
+}
+
 // Giấy: ba lựa chọn chính luôn hiện (kiểu dáng, màu, họa tiết); chất liệu và texture là hai menu thả xuống, lớp lót gập lại.
 function envelopePanel(api, set) {
   const label = t('cardStudio.history.envelope');
@@ -514,7 +530,8 @@ export function elementPanel(model, api) {
           item.props.assetId = null;
           delete item.props.occasionPhoto;
         }, 'photo', false)) : null), file,
-      set.add(choices({ label: t('cardStudio.photo.frame'), options: api.resourceOptions('frame', option('frame', CARD_CHOICES.frame)), read: design => read(design, 'frame'), write: prop('frame', false) })),
+      set.add(choiceMenu({ label: t('cardStudio.photo.frame'), read: design => read(design, 'frame'), write: prop('frame', false),
+        options: api.resourceOptions('frame', CARD_CHOICES.frame.map(value => [value, t(`cardStudio.option.frame.${value}`), frameArt(value)])) })),
       set.add(slider({ label: t('cardStudio.photo.focusX'), min: 0, max: 1, step: .01, read: design => read(design, 'focusX') ?? .5, write: prop('focusX'), format: value => `${Math.round(value * 100)}%` })),
       set.add(slider({ label: t('cardStudio.photo.focusY'), min: 0, max: 1, step: .01, read: design => read(design, 'focusY') ?? .5, write: prop('focusY'), format: value => `${Math.round(value * 100)}%` })),
       set.add(slider({ label: t('cardStudio.photo.zoom'), min: 1, max: 3, step: .05, read: design => read(design, 'zoom') ?? 1, write: prop('zoom'), format: value => `${value.toFixed(2)}×` })),

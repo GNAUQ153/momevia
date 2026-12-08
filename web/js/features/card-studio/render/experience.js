@@ -178,9 +178,10 @@ export class CardExperience {
    *   recipient: (document: object) => string, onOpen?: () => void, onItem?: (kind: string) => void,
    *   editItem?: (kind: string, options: { reveal: boolean }) => boolean, paintBackground?: boolean,
    *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void,
-   *   details?: () => HTMLElement | null }} options
+   *   details?: () => HTMLElement | null, photoPlaceholder?: boolean }} options
    * `details` (thiệp mời): vùng nội dung chi tiết đặt ngay dưới thiệp chính khi chạm vào thiệp, người nhận lướt xuống để đọc.
    * `paintBackground: false` (Studio): không tự vẽ phông nền; khung chứa vẽ một lớp phủ kín, không co theo mức thu phóng.
+   * `photoPlaceholder` (Studio): thiệp chính trong phong thư hiện ô ảnh trống bằng cảnh trời mây như khung thiết kế.
    */
   constructor(host, options) {
     this.#options = options;
@@ -353,7 +354,7 @@ export class CardExperience {
     this.#cardItem = null;
     if (this.#design.items.card.enabled) {
       const card = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
-        text: element => this.#options.text(this.#document, element) });
+        photoPlaceholder: Boolean(this.#options.photoPlaceholder), text: element => this.#options.text(this.#document, element) });
       const content = card.render({ ...this.#design, card: pageViewCard(this.#design, this.#entryPage()) });
       const edge = this.#options.closeOnEdge ? html('span', 'cs-item__close-edge') : null;
       this.#cardItem = itemButton('card', 'cs-insert--card', html('span', 'cs-item__card', content, edge));

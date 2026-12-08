@@ -1171,6 +1171,8 @@ export class CardStudio {
       closeOnEdge: true,
       // Phông nền vẽ ở khung thiết kế (phủ kín khung ở mọi mức thu phóng), không vẽ lại trong cảnh phong thư.
       paintBackground: false,
+      // Ô ảnh trống trên thiệp trong phong thư cũng hiện cảnh trời mây như ở khung Thiệp chính.
+      photoPlaceholder: true,
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
       editItem: (kind, { reveal }) => {
@@ -1211,7 +1213,7 @@ export class CardStudio {
       signal: this.#signal, assetUrl: this.#host.assetUrl,
       text: element => cardText(this.#document(), element),
       placeholder: element => this.#api.placeholder(element),
-      labels: { canvas: t('cardStudio.canvas.card'), addPhoto: t('cardStudio.photo.empty') },
+      labels: { canvas: t('cardStudio.canvas.card') },
       onSelect: (id, ids) => (ids.length > 1 ? this.#selectMany(ids, { fromCanvas: true }) : this.#select(id, { fromCanvas: true })),
       // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
       onFit: scale => {

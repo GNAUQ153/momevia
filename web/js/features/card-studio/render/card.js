@@ -3,7 +3,7 @@ import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { html, luminance, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
 import { renderUtility } from './utilities.js';
-import { renderSticker } from './sticker.js';
+import { framePlaceholder, renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
@@ -159,7 +159,10 @@ export class CardView {
 
   /**
    * @param {{ assetUrl: (id: string) => string, text: (element: object) => string,
-   *   placeholder?: (element: object) => string, editing?: boolean, labels?: Record<string, string> }} options
+   *   placeholder?: (element: object) => string, editing?: boolean, labels?: Record<string, string>,
+   *   photoPlaceholder?: boolean }} options
+   * `photoPlaceholder`: ô ảnh/khung ảnh trống hiện cảnh trời mây. Mặc định chỉ khi đang chỉnh trong Studio;
+   * bản thiệp thu nhỏ trong cảnh phong thư của Studio bật riêng để khớp với khung thiết kế.
    */
   constructor(options) {
     this.#options = options;
@@ -249,7 +252,7 @@ export class CardView {
     if (model.type === 'randomGift') return renderRandomGift(props, { ...this.#options, celebrate: Boolean(this.#options.interactive) });
     if (model.type === 'sticker') {
       const art = renderSticker(props.sticker, { ...props, videoControls: !this.#options.editing && !this.#options.thumbnail,
-        framePlaceholder: Boolean(this.#options.editing && !this.#options.thumbnail) }, this.#options.assetUrl);
+        framePlaceholder: this.#photoPlaceholder() }, this.#options.assetUrl);
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');
       return art;
     }
@@ -262,6 +265,10 @@ export class CardView {
       return utility;
     }
     return shapeArt(props, model.width, model.height);
+  }
+
+  #photoPlaceholder() {
+    return Boolean(this.#options.photoPlaceholder ?? (this.#options.editing && !this.#options.thumbnail));
   }
 
   // Ảnh luôn nằm gọn trong khung của mẫu (cắt theo khung, không tràn lên hoạ tiết xung quanh).
@@ -282,10 +289,16 @@ export class CardView {
       if ((props.zoom ?? 1) !== 1) image.style.transform = `scale(${props.zoom})`;
       window.append(image);
     } else {
-      // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt và gợi ý trong Studio.
+      // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt. Trong Studio hiện cảnh trời mây
+      // giống ô chờ của khung ảnh sticker để người dùng biết chỗ đặt ảnh.
       window.classList.add('is-empty');
-      const hint = this.#options.labels?.addPhoto;
-      if (this.#options.editing && hint) window.append(html('span', 'cs-photo__hint', hint));
+      if (this.#photoPlaceholder()) {
+        const box = { x: 0, y: 0, width: model.width, height: model.height };
+        const { gradient, scene } = framePlaceholder(box);
+        window.dataset.photoPlaceholder = '';
+        window.append(svg('svg', { class: 'cs-photo__placeholder', viewBox: `0 0 ${model.width} ${model.height}`,
+          preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true', focusable: 'false' }, svg('defs', {}, gradient), scene));
+      }
     }
     frame.append(window);
     if (props.frame === 'polaroid') frame.append(html('span', 'cs-photo__caption', props.caption || ''));

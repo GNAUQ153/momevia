@@ -2291,11 +2291,13 @@ button.cs-prize-spin {
   background: repeating-linear-gradient(135deg, rgb(0 0 0 / 3%) 0 10px, transparent 10px 20px), #efe7dc;
 }
 
-.cs-photo__hint {
-  color: #8a7a6c;
-  font-family: "Be Vietnam Pro", sans-serif;
-  font-size: 22px;
-  font-weight: 600;
+/* Ô chờ ảnh trong Studio: cảnh trời mây phủ kín ô, cắt theo bo góc/vòm/tròn của khung. */
+.cs-photo__placeholder {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .cs-photo--rect .cs-photo__window {

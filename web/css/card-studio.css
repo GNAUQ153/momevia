@@ -5331,11 +5331,21 @@ body.is-designing:has(.cs-workspace) {
 .design-sets-filters__panel {
   display: grid;
   gap: 18px;
-  padding: 20px;
+  padding: 14px 16px 18px;
   border: 1px solid var(--app-border);
   border-radius: 20px;
   background: #fffdf9;
   box-shadow: 0 18px 40px -30px rgb(42 31 74 / 45%);
+}
+
+.design-sets-filters__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--app-border);
 }
 
 .design-sets-filters h2 {
@@ -5347,8 +5357,6 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .design-sets-filters fieldset {
-  display: grid;
-  gap: 6px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -5358,45 +5366,92 @@ body.is-designing:has(.cs-workspace) {
 .design-sets-filters legend {
   margin-bottom: 8px;
   padding: 0;
-  color: var(--app-text-muted);
-  font-size: .75rem;
+  color: var(--app-text);
+  font-size: .875rem;
   font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+}
+
+.design-sets-filters__types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.design-sets-filters__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .design-filter {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: 12px;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 7px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
   color: var(--app-text);
-  font-size: var(--type-small);
+  background: var(--app-surface);
+  font-size: .8125rem;
+  line-height: 1.35;
   cursor: pointer;
-  transition: background var(--ui-transition), border-color var(--ui-transition);
 }
 
 .design-filter input {
-  flex: none;
-  width: 18px;
-  height: 18px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  accent-color: var(--app-accent);
+  opacity: 0;
   cursor: pointer;
 }
 
-.design-filter:hover {
-  background: var(--app-accent-soft);
+.design-filter--type {
+  display: grid;
+  grid-template-areas: "symbol count" "label label";
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 7px 3px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--app-surface-muted);
+  font-weight: 650;
+}
+
+.design-filter--type .icon {
+  grid-area: symbol;
+  align-self: center;
+}
+
+.design-filter--type .design-filter__label {
+  grid-area: label;
+}
+
+.design-filter--type .design-filter__count {
+  grid-area: count;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .design-filter:hover {
+    border-color: var(--app-accent);
+    background: var(--app-accent-soft);
+  }
 }
 
 .design-filter:has(input:checked) {
-  border-color: color-mix(in srgb, var(--app-accent) 40%, transparent);
-  color: var(--app-accent-hover);
-  background: var(--app-accent-soft);
-  font-weight: 650;
+  border-color: var(--app-accent-hover);
+  color: #ffffff;
+  background: var(--app-accent-hover);
+}
+
+.design-filter--topic:has(input:checked) .design-filter__label::before {
+  margin-inline-end: 4px;
+  content: "✓" / "";
 }
 
 .design-filter:has(input:focus-visible) {
@@ -5405,36 +5460,46 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .design-filter__label {
-  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .design-filter__count {
-  min-width: 24px;
-  padding: 2px 8px;
+  flex: none;
+  min-width: 18px;
+  padding: 1px 4px;
   border-radius: 999px;
   color: var(--app-text-muted);
   background: var(--app-surface-muted);
-  font-size: .75rem;
+  font-size: .6875rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
+.design-filter:has(input:checked) .design-filter__count {
+  color: inherit;
+  background: rgb(255 255 255 / 18%);
+}
+
 .design-sets-filters__reset {
-  justify-self: start;
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
   color: var(--app-accent-hover);
   background: transparent;
   font: inherit;
-  font-size: var(--type-small);
+  font-size: .8125rem;
   font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
 .design-sets-filters__reset[hidden],
+.design-filter[hidden],
+.design-sets-filters fieldset:not(:has(.design-filter:not([hidden]))),
 .design-sets-results__empty[hidden],
 .design-set[hidden] {
   display: none;
@@ -5463,7 +5528,7 @@ body.is-designing:has(.cs-workspace) {
   margin: 0;
 }
 
-/* Điện thoại và tablet dọc: bộ lọc thành các nút tròn phía trên danh sách. */
+/* Trên màn hình hẹp, các nhóm tự xuống dòng phía trên danh sách. */
 @media (max-width: 860px) {
   .design-sets-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -5477,24 +5542,12 @@ body.is-designing:has(.cs-workspace) {
     gap: 12px;
     padding: 14px;
   }
+}
 
-  .design-sets-filters fieldset {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-    margin-inline: -14px;
-    padding: 2px 14px 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .design-filter {
-    flex: none;
-    min-height: 40px;
-    padding: 6px 12px;
-    border-color: var(--app-border);
-    border-radius: 999px;
-    white-space: nowrap;
+@media (pointer: coarse) {
+  .design-filter,
+  .design-sets-filters__reset {
+    min-height: 44px;
   }
 }
 
@@ -5598,9 +5651,31 @@ body.is-designing:has(.cs-workspace) {
   line-height: 1.5;
 }
 
-.design-set__use {
-  justify-self: start;
+.design-set__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 6px;
+}
+
+.design-sets-results .design-set__body {
+  grid-template-rows: auto auto 1fr auto;
+  padding-inline: clamp(12px, 1.25vw, 20px);
+}
+
+.design-sets-results .design-set__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 16rem;
+}
+
+.design-sets-results .design-set__actions .btn {
+  min-height: 44px;
+  padding: 6px 3px;
+  font-size: .875rem;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .cs-retired {

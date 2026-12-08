@@ -1,4 +1,5 @@
 import { html } from './paint.js';
+import { CARD_PAPER_POPUP } from '../../../shared/card-studio/model.js';
 
 const paperEasing = 'cubic-bezier(.45,.05,.25,1)';
 
@@ -79,27 +80,52 @@ function inkReveal(target, card, intensity, delay, signal) {
   ], { delay, duration: 535 + intensity * 65, easing: 'linear' }]], signal, () => delete text.dataset.paperOpening);
 }
 
-function paperPopup(target, card, intensity, delay, signal) {
-  const petals = Array.from({ length: 6 }, (_, index) => {
-    const petal = html('span', 'cs-opening-popup__petal');
-    petal.style.setProperty('--petal-angle', `${index * 60}deg`);
-    return petal;
-  });
-  const flower = html('span', 'cs-opening-popup', ...petals);
-  const layer = paperLayer(target, 'paper-popup', card.paper, card.borderColor, flower);
-  return play([[flower, [
-    { transform: 'perspective(420px) rotateX(-89deg) scale(.72)', opacity: 0, easing: 'cubic-bezier(.24,.72,.3,1)' },
-    { transform: 'perspective(420px) rotateX(12deg) scale(1.07)', opacity: 1, offset: .38 },
-    { transform: 'perspective(420px) rotateX(0deg) scale(1)', opacity: 1, offset: .71 },
-    { transform: 'translateY(-20%) scale(.97)', opacity: 0 },
-  ], { delay, duration: 710 + intensity * 70, easing: 'linear' }]], signal, () => layer.remove());
-}
-
-const cardEffects = { gatefold, 'ink-reveal': inkReveal, 'paper-popup': paperPopup };
+const cardEffects = { gatefold, 'ink-reveal': inkReveal };
 export const isPaperOpening = kind => kind === 'tear-strip' || Object.hasOwn(cardEffects, kind);
 
 export function playCardOpening(target, card, { kind, intensity, delay = 0, signal }) {
   if (!target || signal.aborted || !isPaperOpening(kind)) return;
   if (kind === 'tear-strip') return playTearStrip(target, card.paper, card.borderColor, signal);
   return cardEffects[kind](target, card, intensity, delay, signal);
+}
+
+function cardBack(target, kind, paper) {
+  const back = html('span', 'cs-viewer__card-back');
+  back.setAttribute('aria-hidden', 'true');
+  back.style.backgroundColor = paper;
+  target.dataset.paperOpening = kind;
+  target.append(back);
+  return () => {
+    delete target.dataset.paperOpening;
+    back.remove();
+  };
+}
+
+export function playPocketPopup(insert, card, { mouth, top, intensity, compact, signal }) {
+  const target = insert.querySelector('.cs-item__card');
+  if (!target || signal.aborted) return;
+  const turn = 510 + intensity * 70;
+  const rise = compact ? 360 : 460;
+  const duration = rise + turn + (compact ? 240 : 300);
+  const x = mouth.x - insert.offsetLeft;
+  const center = y => `translate(calc(-50% + ${x}px), ${y - insert.offsetTop}px) rotate(0deg)`;
+  const lifted = center(top);
+  const cleanup = cardBack(target, CARD_PAPER_POPUP, card.paper);
+  const layer = insert.style.zIndex;
+  insert.style.zIndex = String(insert.parentElement.childElementCount + 1);
+  return play([
+    [insert, [
+      { transform: center(mouth.y), clipPath: 'inset(0 0 100% 0)', easing: 'cubic-bezier(.22,.8,.3,1)' },
+      { transform: lifted, clipPath: 'inset(-12%)', offset: rise / duration },
+      { transform: lifted, clipPath: 'inset(-12%)', offset: (rise + turn) / duration, easing: paperEasing },
+      { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))', clipPath: 'inset(-12%)' },
+    ], { duration }],
+    [target, [
+      { transform: 'perspective(1200px) rotateY(0deg)' },
+      { transform: 'perspective(1200px) rotateY(360deg)' },
+    ], { delay: rise, duration: turn, easing: paperEasing }],
+  ], signal, () => {
+    insert.style.zIndex = layer;
+    cleanup();
+  });
 }

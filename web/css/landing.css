@@ -1308,25 +1308,25 @@
 
 .landing-season__art .cs-env__items.has-inserts .cs-insert--card {
   --item-left: 48%;
-  --item-rise: 97%;
+  --item-rise: 84%;
   width: 49%;
 }
 
 .landing-season__art .cs-insert--sticker {
-  --item-left: 6%;
-  --item-rise: 360%;
-  width: 26%;
+  --item-left: 5%;
+  --item-rise: 187%;
+  width: 31%;
 }
 
 .landing-season__art .cs-insert--record {
   --item-left: 91%;
-  --item-rise: 416%;
+  --item-rise: 383%;
   width: 27%;
 }
 
 .landing-season__art .cs-insert--photo {
   --item-left: 94%;
-  --item-rise: 381%;
+  --item-rise: 340%;
   width: 29%;
   aspect-ratio: 4 / 3;
   padding: 1.1% 1.1% 2%;
@@ -1344,25 +1344,8 @@
 
 .landing-season__art .cs-env__close-flap:not([hidden]) {
   inset: 9% auto auto 79%;
-  display: grid;
   width: 44px;
-  height: 44px;
-  place-items: center;
   transform: translate(-50%, -50%);
-}
-
-.landing-season__art .cs-env__close-flap::before {
-  display: grid;
-  width: 27px;
-  height: 27px;
-  place-items: center;
-  border: 1px solid #91aebf;
-  border-radius: 50%;
-  background: #eff6fa;
-  box-shadow: 0 2px 6px #29486233;
-  color: #294862;
-  font: 600 18px/1 var(--font-display);
-  content: '×';
 }
 
 .landing-season__actions .landing-text-link {

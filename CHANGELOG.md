@@ -1,3 +1,8 @@
+## Unreleased - Mẫu Giáng sinh trên trang chủ (2026-12-08)
+
+- Dùng mẫu **Giáng sinh cổ điển** cho phong thư tương tác và nút **Dùng bộ này** trong bộ sưu tập tháng 12.
+- Tăng kích thước cây thông nơ đỏ từ thư viện sticker, đặt cây cạnh thiệp và hạ thiệp, đĩa nhạc cùng ảnh khi mở phong thư Giáng sinh cổ điển.
+
 ## Unreleased - Chính sách Momevia (2026-12-07)
 
 - Rút gọn bốn trang chính sách tiếng Việt và tiếng Anh, thu gọn điều hướng trên điện thoại và hiển thị trạng thái thanh toán Gói thiệp theo cấu hình hiện hành.

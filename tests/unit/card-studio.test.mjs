@@ -9,6 +9,7 @@ import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTempla
   setEnvelopeLayers, stickerById }
   from '../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
+import { occasionPhotoUrl } from '../../web/js/shared/card-studio/occasion-photos.js';
 import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
 import { CARD_FONTS } from '../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../web/js/features/card-studio/player.js';
@@ -66,10 +67,10 @@ test('Multiple opening effects are preserved in published cards and validated', 
   assert.throws(() => validateDocument(doc), /openEffect.kinds/);
 });
 
-test('Paper opening effects keep their selection through publication and stay out of background effects', () => {
+test('Paper and card entrance effects keep their selection through publication and stay out of background effects', () => {
   const design = createCardDesign();
   const doc = documentWith(design);
-  for (const kind of ['gatefold', 'tear-strip', 'ink-reveal', 'paper-popup']) {
+  for (const kind of ['gatefold', 'tear-strip', 'ink-reveal', 'paper-popup', 'rise-spin']) {
     design.openEffect = { kind, intensity: 2, sound: false };
     validateDocument(doc);
     const published = publicDocument(doc).cardStudio;
@@ -90,7 +91,13 @@ test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc l�
     assert(design.card.elements.length >= 6, `${template.id}: thiệp chính phải gồm nhiều element`);
     assert(new Set(design.card.elements.map(element => element.type)).size >= 3, `${template.id}: chữ, ảnh, sticker là element riêng`);
     assert(design.card.elements.some(element => element.props.binding === 'recipientName'));
-    assert(design.card.elements.some(element => element.type === 'image' && element.props.assetId === null), 'khung ảnh trống vẫn giữ trong bố cục');
+    const frames = design.card.elements.filter(element => element.type === 'image');
+    assert(frames.length > 0, `${template.id}: có khung ảnh`);
+    for (const { props } of frames) {
+      assert.equal(props.assetId, null, `${template.id}: ảnh mẫu không cần tài nguyên tải lên`);
+      const url = occasionPhotoUrl(props.occasionPhoto);
+      assert(url && fs.existsSync(new URL(`../../web${url}`, import.meta.url)), `${template.id}: ảnh mẫu có sẵn`);
+    }
     for (const key of ['name', 'note', 'kicker']) {
       assert(vi[`cardStudio.template.${template.id}.${key}`], `vi ${template.id}.${key}`);
       assert(en[`cardStudio.template.${template.id}.${key}`], `en ${template.id}.${key}`);

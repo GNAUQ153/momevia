@@ -90,7 +90,7 @@ export function createHomeViews({ buttonLink }) {
 
 
   function seasonCollection() {
-    const template = cardTemplate('christmas-snowglobe');
+    const template = cardTemplate('christmas-classic');
     if (!template ||
         Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format()) !== 12) return '';
     return `<section class="landing-section landing-season" aria-labelledby="home-season" data-season-campaign data-mkt-reveal>

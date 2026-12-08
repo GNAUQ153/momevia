@@ -37,8 +37,6 @@ export const ENVELOPE_POCKET_PATHS = Object.freeze(Object.values(POCKET));
 
 const BODY = 'M8 0H592Q600 0 600 8V392Q600 400 592 400H8Q0 400 0 392V8Q0 0 8 0Z';
 const LINER_MARGIN = 18;
-const LINER_BLEED = 2;
-const LINER_WIDTH = W - LINER_MARGIN * 2;
 const LINER_BODY = `M${LINER_MARGIN} 0H${W - LINER_MARGIN}V${H - 18}q0 4 -4 4H${LINER_MARGIN + 4}q-4 0 -4 -4Z`;
 const PAPER_GRAIN = Object.freeze({
   none: ['.84', .025],
@@ -130,46 +128,44 @@ function backFace(design, recipient) {
   return face('cs-env__back', root);
 }
 
-// Thành trong: lớp lót phủ gần kín, mép trên có bóng sâu như lòng phong thư thật.
 function insideFace(design) {
   const { root, defs } = canvas();
-  const { envelope, liner } = design;
-  root.append(
-    ...surface(defs, svg('path', { d: BODY }), envelope,
-      gradient(defs, [0, 0, .1, 1], [[0, darken(envelope.color, .17), .58], [1, darken(envelope.color, .33), .75]])),
-    ...surface(defs, svg('path', { d: LINER_BODY }), { ...liner, texture: 'fiber' },
-      gradient(defs, [0, 0, 0, 1], [[0, darken(liner.color, .42), .15], [.20, liner.color, 0], [1, darken(liner.color, .48), .57]])));
   root.setAttribute('class', 'cs-env__inside-folded');
-  return face('cs-env__inside', root, flatInside(design));
+  root.append(...insidePaper(defs, design, { body: true }));
+  const flat = canvas();
+  flat.root.setAttribute('class', 'cs-env__inside-flat');
+  flat.root.append(...insidePaper(flat.defs, design, { body: true, flap: true }));
+  return face('cs-env__inside', root, flat.root);
 }
 
-function flatInside({ envelope, liner }) {
-  const { root, defs } = canvas();
-  const flap = FLAPS[envelope.shape] ?? FLAPS.classic;
-  // Paint through one clip per surface, overlapping the outlines so no edge is sampled at the hinge.
-  function layer(body, paper, shade, { margin, flapScale, overlap }) {
+// Keep the pattern, grain and lighting in one coordinate system across the hinge,
+// including while the moving flap and the body are rendered on separate planes.
+function insidePaper(defs, { envelope, liner }, { body, flap }) {
+  const outline = (FLAPS[envelope.shape] ?? FLAPS.classic).d;
+  function layer(paper, bodyPath, margin, flapScale, stops) {
     const width = W - 2 * margin;
-    const id = uid('env-flat');
-    defs.append(svg('clipPath', { id },
-      svg('path', { d: body }),
-      svg('path', { d: flap.d, transform: `translate(${margin} 0) scale(${width / W} ${-flapScale})` }),
-      svg('rect', { x: margin, y: -LINER_BLEED, width, height: LINER_BLEED + overlap })));
+    const id = uid('env-paper');
+    const clip = svg('clipPath', { id });
+    if (body) clip.append(svg('path', { d: bodyPath }));
+    if (flap) {
+      clip.append(svg('path', { d: outline, transform: `translate(${margin} 0) scale(${width / W} ${-flapScale})` }));
+      // Overlap at the hinge so the two antialiased edges never meet on the same row.
+      clip.append(svg('rect', { x: margin, y: -2, width, height: 10 }));
+    }
+    defs.append(clip);
     const sheet = svg('rect', { x: margin, y: -H, width, height: 2 * H });
+    const shade = gradient(defs, [0, 0, 0, 1], stops);
     return svg('g', { 'clip-path': `url(#${id})` }, ...surface(defs, sheet, paper, shade));
   }
 
-  const shellShade = gradient(defs, [0, 0, 0, 1], [[0, lighten(envelope.color, .23), .17],
-    [.5, darken(envelope.color, .17), .58], [1, darken(envelope.color, .33), .75]]);
-  const linerShade = gradient(defs, [0, 0, 0, 1], [[0, lighten(liner.color, .28), .26],
-    [.5, darken(liner.color, .42), .12], [.6, liner.color, 0], [1, darken(liner.color, .48), .57]]);
-  root.setAttribute('class', 'cs-env__inside-flat');
-  root.append(
-    layer(BODY, envelope, shellShade, { margin: 0, flapScale: 1, overlap: 8 }),
-    layer(LINER_BODY, { ...liner, texture: 'fiber' }, linerShade, { margin: LINER_MARGIN, flapScale: .9, overlap: LINER_BLEED }));
-  return root;
+  return [
+    layer(envelope, BODY, 0, 1, [[0, lighten(envelope.color, .23), .17], [1, darken(envelope.color, .33), .66]]),
+    layer({ ...liner, texture: 'fiber' }, LINER_BODY, LINER_MARGIN, .9,
+      [[0, lighten(liner.color, .28), .20], [1, darken(liner.color, .40), .30]]),
+  ];
 }
 
-function pocketFace(design) {
+function pocketFace(design, closeOnEdge) {
   const { root, defs } = canvas();
   const envelope = design.envelope;
   const { color } = envelope;
@@ -189,6 +185,14 @@ function pocketFace(design) {
     ...paper(POCKET.bottom, [0, 0, 0, 1], [[0, light, .10], [.31, color, 0], [.82, color, 0], [1, dark, bottomShadow]]),
     svg('g', { 'clip-path': contactClip(defs, [POCKET.bottom]) },
       edgeLight(defs, FOLD, light, { width: 12, softness: 5.3, opacity: .14 * inkShade, offset: 4 })));
+  if (closeOnEdge) {
+    const rim = 32;
+    root.append(svg('path', {
+      d: `M0 0H${rim}V${H - rim}H${W - rim}V0H${W}V${H}H0Z`,
+      fill: 'transparent', class: 'cs-env__close-edge',
+      'clip-path': contactClip(defs, ENVELOPE_POCKET_PATHS),
+    }));
+  }
   return face('cs-env__pocket', root);
 }
 
@@ -222,21 +226,11 @@ function flapFaces(design, stickers, assetUrl) {
     ...surface(outer.defs, svg('path', { d: flap.d }), envelope, edgeShade));
 
   const inner = canvas();
-  const { liner } = design;
-  const linerClip = uid('env-liner');
-  inner.defs.append(svg('clipPath', { id: linerClip },
-    svg('path', { d: flap.d, transform: `translate(${LINER_MARGIN} 0) scale(${LINER_WIDTH / W} .9)` }),
-    svg('rect', { x: LINER_MARGIN, y: -LINER_BLEED, width: LINER_WIDTH, height: LINER_BLEED * 2 })));
-  // Draw on the same pattern grid as the body, continuing above the hinge in open coordinates.
-  const linerShape = svg('rect', { x: LINER_MARGIN, y: -H, width: LINER_WIDTH, height: H + LINER_BLEED });
-  const linerLight = gradient(inner.defs, [0, 0, 0, 1],
-    [[0, lighten(liner.color, .28), .26], [.79, liner.color, 0], [1, darken(liner.color, .42), .15]]);
   inner.root.append(
-    ...surface(inner.defs, svg('path', { d: flap.d }), envelope,
-      gradient(inner.defs, [0, 0, .42, 1], [[0, darken(color, .44), .50], [.28, color, 0], [1, lighten(color, .23), .17]])),
-    svg('g', { 'clip-path': `url(#${linerClip})` },
-      svg('g', { transform: `translate(${W} 0) scale(-1 -1)` },
-        ...surface(inner.defs, linerShape, { ...liner, texture: 'fiber' }, linerLight))));
+    // The home demo uses the flap outline as its click target after the paper settles.
+    svg('path', { d: flap.d, fill: 'transparent', class: 'cs-env__close-edge' }),
+    svg('g', { transform: `translate(${W} 0) scale(-1 -1)` },
+      ...insidePaper(inner.defs, design, { flap: true })));
   const node = html('div', 'cs-env__flap');
   node.append(face('cs-env__flap-out', outer.root, stickerLayer(stickers, assetUrl)), face('cs-env__flap-in', inner.root));
   return { node, seal: flap.seal };
@@ -316,6 +310,41 @@ function edges(color) {
   });
 }
 
+function landingImpact(width, intensity, timing) {
+  const layer = html('div', 'cs-env__impact');
+  layer.setAttribute('aria-hidden', 'true');
+  const ripples = [
+    { className: 'cs-env__impact-wave', lag: 0, opacity: .86, size: 1.33 },
+    { className: 'cs-env__impact-wave cs-env__impact-wave--echo', lag: 54, opacity: .52, size: 1.43 },
+  ].map(({ className, lag, opacity, size }) => {
+    const wave = html('span', className);
+    layer.append(wave);
+    return wave.animate([
+      { transform: 'scale(.99)', opacity: 0, easing: 'cubic-bezier(.22,.8,.3,1)' },
+      { transform: 'scale(1.09)', opacity, offset: .20 },
+      { transform: 'scale(1.22)', opacity: opacity * .65, offset: .58 },
+      { transform: `scale(${size})`, opacity: 0 },
+    ], { ...timing, delay: timing.delay + lag, duration: timing.duration - lag });
+  });
+  const dust = [
+    [23, 3, -6, -13], [5, 26, -15, -7], [2, 60, -17, 2], [10, 87, -14, 12], [30, 98, -4, 15],
+    [70, 98, 7, 14], [88, 86, 15, 8], [97, 61, 18, 2], [95, 25, 14, -6], [73, 2, 6, -12],
+  ].map(([x, y, dx, dy], index) => {
+    const mote = html('span', 'cs-env__impact-dust');
+    const size = 4 + index % 4;
+    Object.assign(mote.style, { left: `${x}%`, top: `${y}%`, width: `${size}px`, height: `${size}px` });
+    layer.append(mote);
+    const spread = width * (.65 + intensity * .15) / 100;
+    return mote.animate([
+      { transform: 'translate(0, 0) scale(.75)', opacity: 0, easing: 'cubic-bezier(.22,.8,.3,1)' },
+      { transform: `translate(${dx * spread * .46}px, ${dy * spread * .46}px) scale(1)`, opacity: .76, offset: .24 },
+      { opacity: .48, offset: .58 },
+      { transform: `translate(${dx * spread}px, ${dy * spread}px) scale(.88)`, opacity: 0 },
+    ], timing);
+  });
+  return { layer, animations: [...ripples, ...dust] };
+}
+
 /**
  * Phong thư tương tác. Đứng yên khi không có thao tác; kéo để xoay 360°, nhấn (không kéo) để kích hoạt.
  */
@@ -326,15 +355,20 @@ export class EnvelopeView {
   element;
   body;
   items;
+  #shadow;
   #flap = null;
+  #topEdge = null;
   #seal = null;
   #sealHolder;
   #closeFlap;
   #opened = false;
+  #openingMotion = null;
+  #foldMotion = null;
+  #presentation = null;
   #lipHeights = new Map();
 
   /**
-   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, closeLabel?: string, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
+   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
    */
   constructor(options = {}) {
     this.#options = options;
@@ -342,7 +376,8 @@ export class EnvelopeView {
     this.element = html('div', 'cs-env-stage');
     this.body = html('div', 'cs-env');
     // Bóng đổ trên mặt bàn: không xoay theo phong thư và không dùng filter trên phần tử 3D (filter ép phẳng các lớp giấy).
-    this.element.append(html('div', 'cs-env__shadow'));
+    this.#shadow = html('div', 'cs-env__shadow');
+    this.element.append(this.#shadow);
     this.items = html('div', 'cs-env__items');
     this.#sealHolder = html('button', 'cs-env__seal');
     this.#sealHolder.type = 'button';
@@ -424,9 +459,11 @@ export class EnvelopeView {
     this.#sealHolder.dataset.kind = design.seal.kind;
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
-    const pocket = pocketFace(design);
+    const pocket = pocketFace(design, this.#options.closeOnEdge);
+    const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
+    this.#topEdge = topEdge;
     this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocket, stickers, this.#flap,
-      this.#sealHolder, ...edges(design.envelope.color));
+      this.#sealHolder, ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();
@@ -436,43 +473,137 @@ export class EnvelopeView {
   // Mở: niêm bung, nắp lật lên (kéo theo lớp lót), rồi Experience đưa vật phẩm lên.
   async open({ reducedMotion = false, compact = false, onFlapOpening } = {}) {
     if (this.#opened) return;
+    this.#clearPresentation();
     this.#opened = true;
+    // The closed rim crosses the liner when seen in perspective. Remove its plane while the flap is open.
+    this.#topEdge?.remove();
     this.#sealHolder.tabIndex = -1;
     this.body.classList.add('is-opening');
     const timing = (normal, short) => reducedMotion ? 1 : compact ? short : normal;
     const seal = this.#sealHolder;
-    const steps = [];
-    // Giữ translateZ để dấu niêm luôn nằm trên nắp trong lúc bung.
-    if (this.#seal) steps.push(seal.animate([{ transform: 'translate(-50%, -50%) translateZ(6px) scale(1)', opacity: 1 },
-      { transform: 'translate(-50%, -50%) translateZ(6px) scale(1.12) rotate(-8deg)', opacity: 1, offset: .35 },
-      { transform: 'translate(-50%, -58%) translateZ(6px) scale(.6) rotate(14deg)', opacity: 0 }],
-    { duration: timing(420, 150), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }).finished);
-    await Promise.all(steps);
-    if (!this.#opened) return;
-    onFlapOpening?.();
-    await this.#flap.animate([{ transform: 'translateZ(3.5px) rotateX(0deg)' }, { transform: 'translateZ(-3.5px) rotateX(180deg)' }],
-      { duration: timing(950, 570), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished;
-    this.body.classList.add('is-open');
-    this.body.classList.remove('is-opening');
+    const opening = [];
+    this.#openingMotion = opening;
+    try {
+      // Giữ translateZ để dấu niêm luôn nằm trên nắp trong lúc bung.
+      if (this.#seal) opening.push(seal.animate([{ transform: 'translate(-50%, -50%) translateZ(6px) scale(1)', opacity: 1 },
+        { transform: 'translate(-50%, -50%) translateZ(6px) scale(1.12) rotate(-8deg)', opacity: 1, offset: .35 },
+        { transform: 'translate(-50%, -58%) translateZ(6px) scale(.6) rotate(14deg)', opacity: 0 }],
+      { duration: timing(420, 150), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }));
+      await Promise.all(opening.map(motion => motion.finished));
+      if (this.#openingMotion !== opening) return;
+      onFlapOpening?.();
+      if (this.#openingMotion !== opening) return;
+      const flap = this.#flap.animate([{ transform: 'translateZ(3.5px) rotateX(0deg)' }, { transform: 'translateZ(-3.5px) rotateX(180deg)' }],
+        { duration: timing(950, 570), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' });
+      opening.push(flap);
+      await flap.finished;
+      if (this.#openingMotion !== opening) return;
+      this.body.classList.add('is-open');
+      this.body.classList.remove('is-opening');
+      flap.cancel();
+    } catch (error) {
+      if (error.name !== 'AbortError' || this.#openingMotion === opening) throw error;
+    } finally {
+      if (this.#openingMotion === opening) this.#openingMotion = null;
+    }
+  }
+
+  async present({ travel, intensity, reducedMotion }) {
+    this.rotateTo(0, 0);
+    if (reducedMotion) {
+      this.element.dataset.envelopePose = 'resting';
+      return;
+    }
+
+    const rise = 520;
+    const turn = 1250 + intensity * 130;
+    const drop = 340;
+    const contact = rise + turn + drop;
+    const duration = contact + 470;
+    const depth = this.body.offsetWidth * .44;
+    const atTop = rise / duration;
+    const atTurn = (rise + turn) / duration;
+    const atContact = contact / duration;
+    const fall = 'cubic-bezier(.55,0,1,.45)';
+    const landed = 'translate3d(0, 0, 0) rotateY(360deg) scale(1)';
+    const raisedShadow = 'translate(8%, 11%) scale(1.06)';
+    const contactShadow = 'translate(2px, 3px)';
+    await this.#animatePresentation([
+      { transform: `translate3d(0, ${travel}px, ${depth}px) rotateY(0deg) scale(.82)`, easing: 'cubic-bezier(.22,.8,.3,1)' },
+      { transform: `translate3d(0, 0, ${depth}px) rotateY(0deg) scale(1)`, offset: atTop, easing: 'cubic-bezier(.45,.05,.25,1)' },
+      { transform: `translate3d(0, 0, ${depth}px) rotateY(360deg) scale(1)`, offset: atTurn, easing: fall },
+      { transform: landed, offset: atContact },
+      { transform: landed },
+    ], [
+      { transform: raisedShadow, opacity: 0 },
+      { transform: raisedShadow, opacity: .45, offset: atTop },
+      { transform: raisedShadow, opacity: .45, offset: atTurn, easing: fall },
+      { transform: contactShadow, opacity: .74, offset: atContact },
+      { transform: contactShadow, opacity: .74 },
+    ], { duration, contact, intensity });
+  }
+
+  async #animatePresentation(frames, shadowFrames, { duration, contact, intensity }) {
+    this.element.dataset.envelopePose = 'moving';
+    const timing = { duration, fill: 'both' };
+    const impact = landingImpact(this.body.offsetWidth, intensity, { duration: duration - contact, delay: contact, fill: 'both' });
+    this.body.before(impact.layer);
+    const animations = [this.body.animate(frames, timing), this.#shadow.animate(shadowFrames, timing), ...impact.animations];
+    this.#presentation = animations;
+    const preference = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
+    const reduce = event => {
+      if (event.matches && animations === this.#presentation) animations.forEach(animation => animation.finish());
+    };
+    preference.addEventListener('change', reduce);
+    try {
+      await Promise.all(animations.map(animation => animation.finished));
+    } finally {
+      preference.removeEventListener('change', reduce);
+      impact.layer.remove();
+    }
+    if (animations !== this.#presentation) return;
+    this.element.dataset.envelopePose = 'resting';
+    animations.forEach(animation => animation.cancel());
+    this.#presentation = null;
+  }
+
+  #clearPresentation() {
+    if (!this.element.hasAttribute('data-envelope-pose')) return;
+    this.#presentation?.forEach(animation => animation.cancel());
+    this.#presentation = null;
+    delete this.element.dataset.envelopePose;
   }
 
   enableClose() {
     if (this.#closeFlap) this.#closeFlap.hidden = false;
+    this.element.toggleAttribute('data-close-on-edge', Boolean(this.#options.closeOnEdge));
+  }
+
+  disableClose() {
+    if (this.#closeFlap) this.#closeFlap.hidden = true;
+    this.element.removeAttribute('data-close-on-edge');
   }
 
   // Nắp chỉ gập lại sau khi các vật phẩm đã thu vào trong.
   async foldClosed(reducedMotion) {
-    if (this.#closeFlap) this.#closeFlap.hidden = true;
+    this.disableClose();
     if (!reducedMotion) {
       this.body.classList.add('is-folding');
+      const flap = this.#flap.animate([
+        { transform: 'translateZ(-3.5px) rotateX(180deg)' },
+        { transform: 'translateZ(3.5px) rotateX(0deg)' },
+      ], { duration: 480, easing: 'cubic-bezier(.4,.15,.25,1)', fill: 'forwards' });
+      this.#foldMotion = flap;
       try {
-        await this.#flap.animate([
-          { transform: 'translateZ(-3.5px) rotateX(180deg)' },
-          { transform: 'translateZ(3.5px) rotateX(0deg)' },
-        ], { duration: 480, easing: 'cubic-bezier(.4,.15,.25,1)', fill: 'forwards' }).finished;
+        await flap.finished;
+        if (this.#foldMotion !== flap) return;
       } finally {
-        this.body.classList.remove('is-folding');
+        if (this.#foldMotion === flap) {
+          this.#foldMotion = null;
+          this.body.classList.remove('is-folding');
+        }
       }
+      flap.cancel();
     }
     this.close();
     this.#sealHolder.focus({ preventScroll: true });
@@ -481,13 +612,22 @@ export class EnvelopeView {
   // Đóng lại ngay (Studio dùng để quay về trạng thái ban đầu).
   close() {
     this.#opened = false;
-    if (this.#closeFlap) this.#closeFlap.hidden = true;
+    const opening = this.#openingMotion;
+    this.#openingMotion = null;
+    opening?.forEach(motion => motion.cancel());
+    const folding = this.#foldMotion;
+    this.#foldMotion = null;
+    folding?.cancel();
+    this.#clearPresentation();
+    if (this.#topEdge && !this.#topEdge.parentNode) this.body.append(this.#topEdge);
+    this.disableClose();
     this.#sealHolder.tabIndex = 0;
     for (const node of [this.#flap, this.#sealHolder]) for (const animation of node?.getAnimations() ?? []) animation.cancel();
-    this.body.classList.remove('is-open', 'is-opening');
+    this.body.classList.remove('is-open', 'is-opening', 'is-folding');
   }
 
   rotateTo(x, y) {
+    this.#clearPresentation();
     this.#rotation = { x: Math.max(-28, Math.min(28, x)), y: ((y % 360) + 360) % 360 };
     this.#apply();
   }
@@ -502,12 +642,13 @@ export class EnvelopeView {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap, video')) return;
-      this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false };
+      const close = this.element.hasAttribute('data-close-on-edge') && Boolean(event.target.closest?.('.cs-env__close-edge'));
+      this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false, close };
       this.element.setPointerCapture(event.pointerId);
     }, { signal });
     this.element.addEventListener('pointermove', event => {
       const drag = this.#drag;
-      if (!drag || drag.id !== event.pointerId || this.#options.rotatable === false) return;
+      if (!drag || drag.id !== event.pointerId || this.#options.rotatable === false || this.#presentation) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 6) return;
       drag.moved = true;
@@ -519,7 +660,13 @@ export class EnvelopeView {
       if (!drag || drag.id !== event.pointerId) return;
       this.#drag = null;
       this.element.classList.remove('is-dragging');
-      if (!drag.moved && event.type === 'pointerup') this.#options.onActivate?.(event);
+      if (drag.moved || event.type !== 'pointerup') return;
+      if (drag.close) {
+        const hit = this.element.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+        if (this.element.hasAttribute('data-close-on-edge') && this.element.contains(hit) && hit?.closest('.cs-env__close-edge')) {
+          this.#options.onClose?.();
+        }
+      } else this.#options.onActivate?.(event);
     };
     this.element.addEventListener('pointerup', end, { signal });
     this.element.addEventListener('pointercancel', end, { signal });
@@ -529,7 +676,7 @@ export class EnvelopeView {
     this.element.addEventListener('keydown', event => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.target.closest?.('video')) return;
       const step = { ArrowLeft: [0, -15], ArrowRight: [0, 15], ArrowUp: [8, 0], ArrowDown: [-8, 0] }[event.key];
-      if (!step || this.#options.rotatable === false) return;
+      if (!step || this.#options.rotatable === false || this.#presentation) return;
       event.preventDefault();
       this.rotateTo(this.#rotation.x + step[0], this.#rotation.y + step[1]);
     }, { signal });

@@ -9,6 +9,7 @@ import { cardTemplate } from '../../web/js/shared/card-studio/index.js';
 import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
+import { checkEnvelopePaper } from './envelope-paper.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
@@ -75,6 +76,94 @@ async function assertInsertScale(items) {
     `Vật phẩm đủ lớn so với phong thư (${JSON.stringify(widths)})`);
 }
 
+async function checkEnvelopeRiseSpin(player) {
+  const stage = player.locator('.cs-env-stage');
+  const moving = stage.and(player.locator('[data-envelope-pose="moving"]'));
+  await moving.waitFor();
+  const { states: [start, risen, turning, turned, dropping, landed], impact } = await moving.locator('.cs-env').evaluate(node => {
+    const animation = node.getAnimations().find(candidate => candidate.effect.getKeyframes().length === 5);
+    const [shadow] = node.parentElement.querySelector('.cs-env__shadow').getAnimations();
+    const wave = node.parentElement.querySelector('.cs-env__impact-wave');
+    const [ripple] = wave.getAnimations();
+    const impactAnimations = wave.parentElement.getAnimations({ subtree: true });
+    const { duration } = animation.effect.getTiming();
+    const [, rise, spin, contact] = animation.effect.getKeyframes();
+    const box = node.closest('.cs-experience').getBoundingClientRect();
+    animation.pause();
+    impactAnimations.forEach(track => track.pause());
+    const states = [0, rise.offset, rise.offset + (spin.offset - rise.offset) * .375, spin.offset,
+      (spin.offset + contact.offset) / 2, 1].map(progress => {
+      animation.currentTime = progress * duration;
+      const transform = new globalThis.DOMMatrix(globalThis.getComputedStyle(node).transform);
+      return { y: transform.m42, depth: transform.m43, face: transform.m11, tilt: transform.m22, top: node.getBoundingClientRect().top - box.bottom };
+    });
+    const timing = ripple.effect.getTiming();
+    ripple.currentTime = timing.delay - 1;
+    const beforeImpact = Number(globalThis.getComputedStyle(wave).opacity);
+    ripple.currentTime = timing.delay + timing.duration / 5;
+    const afterImpact = Number(globalThis.getComputedStyle(wave).opacity);
+    ripple.currentTime = timing.delay + timing.duration * .55;
+    const sustainedImpact = Number(globalThis.getComputedStyle(wave).opacity);
+    animation.finish();
+    shadow.finish();
+    impactAnimations.forEach(track => track.finish());
+    return { states, impact: { delay: timing.delay, contact: contact.offset * duration, beforeImpact, afterImpact, sustainedImpact } };
+  });
+  assert(start.top >= 0 && start.face < risen.face, 'Phong thư bắt đầu ngoài khung và lớn dần');
+  assert(Math.abs(risen.y) < 1 && risen.face > .99 && risen.tilt > .99);
+  assert(Math.abs(turning.y) < 1 && turning.face < -.95 && turning.tilt > .99);
+  assert(Math.abs(turned.y) < 1 && turned.face > .99 && turned.tilt > .99 && turned.depth > 0);
+  assert(dropping.depth > 0 && dropping.depth < turned.depth && dropping.tilt > .99);
+  assert(Math.abs(landed.y) < 1 && Math.abs(landed.depth) < 1 && landed.face > .99 && landed.tilt > .99,
+    `Phong thư chạm nền theo chiều sâu (${JSON.stringify(landed)})`);
+  assert(Math.abs(impact.delay - impact.contact) < 1 && impact.beforeImpact === 0 && impact.afterImpact > .6 && impact.sustainedImpact > .4,
+    'Gợn khí rõ sau khi phong thư chạm nền');
+  await stage.and(player.locator('[data-envelope-pose="resting"]')).waitFor();
+  assert.equal(await player.locator('.cs-env__impact').count(), 0);
+  assert.equal(await player.locator('.cs-env.is-open, .cs-viewer:not([hidden])').count(), 0);
+}
+
+async function checkPocketPopup(player) {
+  const art = player.locator('.cs-insert--card > [data-paper-opening="paper-popup"]');
+  await art.waitFor();
+  const frames = await art.evaluate(node => {
+    const insert = node.parentElement;
+    const [rise] = insert.getAnimations();
+    const [turn] = node.getAnimations();
+    const { delay, duration } = turn.effect.getTiming();
+    const bounds = node.closest('.cs-experience').getBoundingClientRect();
+    const pocket = [...node.closest('.cs-env').querySelectorAll('.cs-env__pocket-paper')];
+    rise.pause();
+    turn.pause();
+    const frames = [0, delay, delay + duration * .375, delay + duration].map(time => {
+      rise.currentTime = time;
+      turn.currentTime = time;
+      const card = node.getBoundingClientRect();
+      const style = globalThis.getComputedStyle(node);
+      const covered = [card.left + 4, card.right - 4].some(x => pocket.some(path => {
+        const inverse = new globalThis.DOMMatrix().multiply(path.getScreenCTM()).inverse();
+        return path.isPointInFill(inverse.transformPoint(new globalThis.DOMPoint(x, card.bottom - 3)));
+      }));
+      return {
+        y: new globalThis.DOMMatrix(globalThis.getComputedStyle(insert).transform).m42,
+        face: new globalThis.DOMMatrix(style.transform).m11,
+        clip: globalThis.getComputedStyle(insert).clipPath,
+        visible: !covered && card.top >= bounds.top - 2 && card.bottom <= bounds.bottom + 2,
+      };
+    });
+    turn.finish();
+    rise.finish();
+    return frames;
+  });
+  const [start, lifted, back, front] = frames;
+  assert.match(start.clip, /100%/);
+  assert(lifted.y < start.y && lifted.visible && lifted.face > .99);
+  assert(back.y === lifted.y && back.visible && back.face < -.95);
+  assert(front.y === lifted.y && front.visible && front.face > .99);
+  await art.waitFor({ state: 'detached' });
+  await player.locator('.cs-env__items.is-settled').waitFor();
+}
+
 async function openAndCheckPocket(player) {
   const layer = player.locator('.cs-env__items');
   const observed = layer.evaluate(items => new Promise(resolve => {
@@ -138,6 +227,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, name) });
   };
   try {
+    await checkEnvelopePaper(browser, base);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const errors = [];
@@ -226,6 +316,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const position = (await setIds(sets)).indexOf(id);
       assert(position >= 0, id);
       if (position >= 9) await page.locator(`.pagination__number[data-page="${Math.floor(position / 9) + 1}"]`).click();
+      const coverPhoto = page.locator(`[data-design-set-art="${id}"] .cs-photo__window img`);
+      assert(await coverPhoto.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
       await use.click();
       const mode = cardTemplate(id).mode;
       await chooseMode(mode, id === 'cherry-post' ? 'Cherry Post' : undefined);
@@ -746,10 +838,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Ảnh đã tải lên cũng xuất hiện trong bản in nằm trong phong thư.
     await studio.locator('.cs-editor .cs-el--image').first().click();
+    await panel.getByRole('button', { name: 'Thay ảnh', exact: true }).waitFor();
     const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } }).png().toBuffer();
     await panel.locator('input[type="file"]').setInputFiles({ name: 'studio-qa.png', mimeType: 'image/png', buffer: photo });
-    await studio.locator('.cs-editor .cs-el--image img').first().waitFor();
-    const uploadedImage = studio.locator('.cs-editor .cs-el--image img').first();
+    const uploadedImage = studio.locator('.cs-editor .cs-el--image img[src^="/api/"]').first();
+    await uploadedImage.waitFor();
     const imageSource = await uploadedImage.getAttribute('src');
     await studio.locator('.cs-editor .cs-el--image').filter({ has: page.locator('img') }).first().click();
     await page.keyboard.press('Control+x');
@@ -962,19 +1055,46 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.deepEqual(secondAlbum, ['1']);
     await loopMode.selectOption('default');
     await openPanel('effects');
-    // Hiệu ứng mở thiệp: chọn xong thì danh sách đóng lại, nút hiện tên hiệu ứng đã chọn.
-    await openMenu('Hiệu ứng mở thiệp');
-    await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).check();
-    const openingMenu = panel.locator('.cs-choice-menu').first();
-    assert.equal(await openingMenu.locator('.cs-choice-menu__list').isHidden(), true);
-    assert.equal(await openingMenu.locator('.cs-choice-menu__current .cs-choice__label').textContent(), 'Hoa bung thẳng');
-    // Hiệu ứng nền chọn được nhiều: danh sách vẫn mở sau mỗi lần chọn.
-    await openMenu('Hiệu ứng nền');
-    await panel.locator('[role="checkbox"][data-value="petals"]').check();
-    await panel.locator('[role="checkbox"][data-value="fireflies"]').check();
+    const playback = studio.locator('.cs-env:is(.is-opening, .is-open)');
+    await playback.waitFor();
+    await openPanel('envelope');
+    await playback.waitFor({ state: 'detached' });
+    await openPanel('effects');
+    await playback.waitFor();
+    const openingPicker = panel.locator('.cs-choice-menu').first();
+    const backgroundPicker = panel.locator('.cs-choice-menu').nth(1);
+    const openingTrigger = openingPicker.locator('.cs-choice-menu__trigger');
+    const openingList = openingPicker.locator('.cs-choice-menu__list');
+    const backgroundList = backgroundPicker.locator('.cs-choice-menu__list');
+    const shownOpening = openingPicker.locator('.cs-choice-menu__current .cs-choice__label');
+    const shownBackground = backgroundPicker.locator('.cs-choice-menu__current .cs-choice__label');
+    const chooseOpening = async kind => {
+      await openMenu('Hiệu ứng mở thiệp');
+      await openingPicker.locator(`[role="radio"][data-value="${kind}"]`).check();
+      assert(await openingList.isHidden());
+    };
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
+    assert(await openingList.isHidden());
+    assert(await backgroundList.isHidden());
+    assert(await previewEffect.isVisible());
+    await openingTrigger.press('ArrowDown');
+    const petals = openingPicker.locator('[role="radio"][data-value="petals"]');
+    await petals.press('Enter');
+    assert(await openingList.isHidden());
+    assert.equal(await openingTrigger.evaluate(node => node === node.ownerDocument.activeElement), true);
+    assert.equal(await shownOpening.textContent(), 'Hoa bung thẳng');
+    await openMenu('Hiệu ứng nền');
+    await backgroundPicker.locator('[role="checkbox"][data-value="petals"]').check();
+    await backgroundPicker.locator('[role="checkbox"][data-value="fireflies"]').check();
+    assert(await backgroundList.isVisible());
+    assert.match(await shownBackground.textContent(), /Cánh hoa rơi/);
+    assert.match(await shownBackground.textContent(), /Đom đóm/);
+    await chooseOpening('petals-spiral');
+    assert(await backgroundList.isHidden());
+    assert.equal(await petals.getAttribute('aria-checked'), 'false');
+    assert.match(await shownBackground.textContent(), /Đom đóm/);
+    await chooseOpening('petals');
     const bloom = studio.locator('.cs-flower-bloom');
-    await previewEffect.click();
     await bloom.waitFor();
     await page.waitForFunction(() => {
       const canvas = globalThis.document.querySelector('.cs-flower-bloom');
@@ -986,10 +1106,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await trailingPetal.waitFor();
     assert(await trailingPetal.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
     await bloom.waitFor({ state: 'detached' });
-    await openMenu('Hiệu ứng mở thiệp');
-    await panel.getByRole('radio', { name: 'Hoa xoáy ốc' }).check();
-    assert.equal(await panel.getByRole('radio', { name: 'Hoa bung thẳng', includeHidden: true }).getAttribute('aria-checked'), 'false');
-    await previewEffect.click();
+    await chooseOpening('petals-spiral');
+    assert.equal(await shownOpening.textContent(), 'Hoa xoáy ốc');
     await studio.locator('.cs-flower-bloom[data-effect="petals-spiral"]').waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await bloom.waitFor({ state: 'detached' });
@@ -997,11 +1115,51 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await studio.locator('.cs-env.is-open').waitFor();
     assert.equal(await bloom.count(), 0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await chooseOpening('rise-spin');
+    await checkEnvelopeRiseSpin(studio);
+    await studio.locator('.cs-ambient__particle[data-effect="petals"]').first().waitFor();
+    assert.equal(await openingTrigger.evaluate(node => node === node.ownerDocument.activeElement), true);
+    await openMenu('Hiệu ứng mở thiệp');
+    await openingPicker.locator('[role="radio"][data-value="rise-spin"]').click();
+    assert(await openingList.isHidden());
+    assert.equal(await studio.locator('.cs-env-stage[data-envelope-pose="resting"]').count(), 1);
+    await studio.locator('.cs-env__seal').click();
+    await studio.locator('.cs-env.is-open .cs-env__items.is-settled').waitFor();
+    const envelopeCard = studio.locator('.cs-env__items [data-item="card"]');
+    const cardViewer = studio.locator('.cs-viewer:not([hidden])');
+    const closeCanvas = studio.getByRole('button', { name: 'Đóng lại', exact: true });
+    await envelopeCard.press('Enter');
+    await cardViewer.locator('.cs-viewer__card').waitFor();
+    assert.equal(await studio.getAttribute('data-tab'), 'effects');
+    await cardViewer.locator('.cs-viewer__back').click();
+    await cardViewer.waitFor({ state: 'detached' });
+    await envelopeCard.press('Enter');
+    await cardViewer.waitFor();
+    await closeCanvas.click();
+    await cardViewer.waitFor({ state: 'detached' });
+    assert.equal(await studio.locator('.cs-env.is-open').count(), 0);
+    await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    assert.equal((await read()).document.cardStudio.openEffect.kind, 'rise-spin');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await previewEffect.click();
+    await studio.locator('.cs-env-stage[data-envelope-pose="resting"]').waitFor();
+    assert.equal(await studio.locator('.cs-env-stage[data-envelope-pose="moving"]').count(), 0);
+    assert.equal(await studio.locator('.cs-env__impact').count(), 0);
+    assert.equal(await studio.locator('.cs-env.is-open').count(), 0);
+    await openPanel('envelope');
+    await studio.locator('.cs-env__seal').click();
+    await studio.locator('.cs-env.is-open .cs-env__items.is-settled').waitFor();
+    await envelopeCard.press('Enter');
+    assert.notEqual(await studio.getAttribute('data-view'), 'envelope');
+    await closeCanvas.click();
+    assert.equal(await studio.getAttribute('data-view'), 'envelope');
+    assert.equal(await studio.locator('.cs-env.is-open').count(), 0);
+    await openPanel('effects');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await chooseOpening('paper-popup');
+    await checkPocketPopup(studio);
     for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'cap-toss', 'wedding-rings', 'star-fountains']) {
-      const selectedEffect = panel.locator(`[role="radio"][data-value="${kind}"]`);
-      await openMenu('Hiệu ứng mở thiệp');
-      await selectedEffect.check();
-      await panel.getByRole('button', { name: 'Xem thử' }).click();
+      await chooseOpening(kind);
       const particle = studio.locator(`.cs-paper-surprise[data-effect="${kind}"] svg`).first();
       await particle.waitFor();
       assert(await particle.evaluate(node => node.getAnimations()[0].effect.getKeyframes().length >= 3), kind);
@@ -1250,6 +1408,23 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await closeExample.click();
     await studio.locator('.cs-insert--record').waitFor({ state: 'hidden' });
     await openExample.click();
+    for (const selector of ['.cs-env__flap-in .cs-env__close-edge', '.cs-item__close-edge']) {
+      const openEdge = studio.locator(`.cs-env-stage[data-close-on-edge] ${selector}`);
+      await openEdge.waitFor();
+      const edgePoint = await openEdge.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        for (const y of [.02, .05, .3, .55, .7, .85]) for (const x of [.015, .985, .15, .85, .22, .78, .5]) {
+          const point = { x: Math.round(box.x + box.width * x), y: Math.round(box.y + box.height * y) };
+          if (node.ownerDocument.elementFromPoint(point.x, point.y) === node) return point;
+        }
+        return null;
+      });
+      assert(edgePoint, `Mép vẫn nhận thao tác bấm (${selector})`);
+      await page.mouse.click(edgePoint.x, edgePoint.y);
+      await studio.locator('.cs-env.is-open').waitFor({ state: 'detached' });
+      assert.equal(await studio.locator('.cs-env__flap').evaluate(node => new globalThis.DOMMatrix(globalThis.getComputedStyle(node).transform).m22), 1);
+      await openExample.click();
+    }
     const studioInserts = studio.locator('.cs-env__items.is-risen');
     await studioInserts.locator('[data-item="photo"] img').waitFor();
     assert.equal(await studioInserts.locator('.cs-item').count(), 5);

@@ -37,7 +37,8 @@
 /* Không dùng filter/opacity/overflow trên .cs-env: các thuộc tính đó ép phẳng 3D và làm nắp đè lên vật phẩm.
    Bóng đổ là một hình elip mềm trên mặt bàn, đứng yên khi phong thư xoay. */
 .cs-env,
-.cs-env__shadow {
+.cs-env__shadow,
+.cs-env__impact {
   grid-area: 1 / 1;
 }
 
@@ -53,8 +54,47 @@
   pointer-events: none;
 }
 
-.cs-env-stage:not(.is-dragging) .cs-env {
+.cs-env-stage:not(.is-dragging, [data-envelope-pose]) .cs-env {
   transition: transform .5s cubic-bezier(.2, .8, .2, 1);
+}
+
+.cs-env-stage[data-envelope-pose] .cs-env__shadow {
+  align-self: stretch;
+  width: var(--env-width, min(540px, 82vw));
+  height: auto;
+  margin: 0;
+  border-radius: 2%;
+  background: rgb(37 24 31 / 34%);
+  filter: blur(9px);
+  opacity: .74;
+  transform: translate(2px, 3px);
+}
+
+.cs-env__impact {
+  position: relative;
+  align-self: stretch;
+  width: var(--env-width, min(540px, 82vw));
+  pointer-events: none;
+}
+
+.cs-env__impact-wave {
+  position: absolute;
+  inset: 0 -3%;
+  border: 2px solid rgb(255 246 220 / 94%);
+  border-radius: 15% / 24%;
+  box-shadow: 0 0 0 1px rgb(84 55 34 / 22%), 0 0 8px rgb(74 48 31 / 24%);
+}
+
+.cs-env__impact-wave--echo {
+  border-width: 1px;
+  border-color: rgb(229 200 152 / 84%);
+}
+
+.cs-env__impact-dust {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 33% 31%, #f5dfb6, #b8915c);
+  box-shadow: 0 0 5px rgb(81 60 39 / 26%);
 }
 
 .cs-env-stage.is-dragging .cs-env {
@@ -115,6 +155,11 @@
   pointer-events: visiblePainted;
 }
 
+.cs-env-stage[data-close-on-edge] .cs-env__close-edge {
+  cursor: pointer;
+  pointer-events: fill;
+}
+
 .cs-env__stickers {
   position: absolute;
   inset: 0;
@@ -165,10 +210,6 @@
 
 .cs-env__edge--top {
   top: -3px;
-}
-
-.cs-env:is(.is-opening, .is-open) .cs-env__edge--top {
-  visibility: hidden;
 }
 
 .cs-env__edge--bottom {
@@ -384,6 +425,22 @@
   transform-origin: 0 0;
 }
 
+.cs-item__close-edge {
+  --cs-card-rim: clamp(5px, 2.6%, 10px);
+  --cs-card-inner: calc(100% - var(--cs-card-rim));
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--cs-card-rim) var(--cs-card-rim), var(--cs-card-rim) var(--cs-card-inner),
+    var(--cs-card-inner) var(--cs-card-inner), var(--cs-card-inner) var(--cs-card-rim), var(--cs-card-rim) var(--cs-card-rim));
+  pointer-events: none;
+}
+
+.cs-env-stage[data-close-on-edge] .cs-item__close-edge {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
 .cs-env__items.is-risen .cs-item:hover .cs-item__card {
   box-shadow: 0 7px 18px rgb(60 36 44 / 38%);
 }
@@ -453,41 +510,6 @@
 .cs-opening-tear__tail {
   position: absolute;
   inset: 0;
-}
-
-.cs-opening-popup {
-  position: absolute;
-  inset: 11% 16% auto;
-  aspect-ratio: 1;
-  transform-origin: center 88%;
-  filter: drop-shadow(0 5px 5px rgb(55 31 39 / 30%));
-}
-
-.cs-opening-popup::before {
-  position: absolute;
-  inset: 57% 9% 0;
-  clip-path: polygon(50% 0, 100% 41%, 50% 100%, 0 41%);
-  background: linear-gradient(90deg, var(--opening-paper) 50%, color-mix(in srgb, var(--opening-paper) 70%, var(--opening-accent)) 50%);
-  content: '';
-}
-
-.cs-opening-popup::after {
-  position: absolute;
-  inset: 39% 44% auto;
-  aspect-ratio: 1;
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-  background: color-mix(in srgb, var(--opening-paper) 74%, #f2c272);
-  content: '';
-}
-
-.cs-opening-popup__petal {
-  position: absolute;
-  inset: 1% 37% 53%;
-  clip-path: polygon(50% 0, 100% 40%, 80% 78%, 50% 100%, 20% 78%, 0 40%);
-  transform: rotate(var(--petal-angle));
-  transform-origin: center bottom;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--opening-paper) 45%, var(--opening-accent)) 50%,
-    color-mix(in srgb, var(--opening-paper) 16%, var(--opening-accent)) 50%);
 }
 
 .cs-insert--sticker {
@@ -2861,6 +2883,34 @@ button.cs-prize-spin {
   transform: scale(var(--card-scale, .5));
 }
 
+.cs-viewer:has(.cs-viewer__card[data-paper-opening="paper-popup"]) {
+  overflow: clip;
+}
+
+.cs-viewer__card[data-paper-opening="paper-popup"] {
+  z-index: 1;
+  transform-style: preserve-3d;
+}
+
+.cs-item__card[data-paper-opening="paper-popup"] {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+.cs-viewer__card[data-paper-opening="paper-popup"] > .cs-card,
+.cs-item__card[data-paper-opening="paper-popup"] > .cs-card,
+.cs-viewer__card-back {
+  backface-visibility: hidden;
+}
+
+.cs-viewer__card-back {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: rotateY(180deg);
+  pointer-events: none;
+}
+
 /* Nút quay lại phong thư: nút tròn ở góc trên bên trái, cùng kiểu với nút nhạc ở góc phải. */
 .cs-viewer__back {
   position: absolute;
@@ -3405,6 +3455,13 @@ body.is-designing:has(.cs-workspace) {
   border-bottom: 1px solid var(--cs-line);
 }
 
+.cs-panel__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
 .cs-panel__toggle {
   display: inline-grid;
   flex: none;
@@ -3651,6 +3708,21 @@ body.is-designing:has(.cs-workspace) {
 .cs-choice__effect > svg {
   width: 19px;
   height: 19px;
+}
+
+.cs-effects > .cs-section {
+  gap: 6px;
+  padding-block: 6px;
+}
+
+.cs-effects > .cs-plan-note {
+  margin-block-start: 10px;
+}
+
+.cs-effects .cs-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 28px;
 }
 
 .cs-choice__pattern {
@@ -4125,10 +4197,19 @@ body.is-designing:has(.cs-workspace) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 9px 12px;
   border-bottom: 1px solid var(--cs-line);
+}
+
+.cs-canvas__actions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.cs-canvas__actions:not(:has(> :not([hidden]))) {
+  display: none;
 }
 
 .cs-envelope-tools {
@@ -4813,6 +4894,10 @@ body.is-designing:has(.cs-workspace) {
     grid-template-rows: min(51dvh, 400px) auto;
   }
 
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-effects) {
+    grid-template-rows: min(46dvh, 328px) auto;
+  }
+
   .cs-panel__body .cs-section:has(> .cs-enclosed-sticker) {
     gap: 6px;
     padding-block: 4px 8px;
@@ -5024,6 +5109,10 @@ body.is-designing:has(.cs-workspace) {
     padding-inline: 8px;
   }
 
+  .cs-canvas:has(.cs-env-stage[data-envelope-pose]) > .cs-zoom {
+    visibility: hidden;
+  }
+
   .cs-topbar__brand .brand-name {
     display: none;
   }
@@ -5039,6 +5128,10 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-tool {
     padding-inline: 0;
+  }
+
+  .cs-tool--close {
+    padding-inline: 8px;
   }
 
   .cs-canvas__tools {

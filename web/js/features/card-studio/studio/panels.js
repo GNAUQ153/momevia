@@ -487,6 +487,7 @@ export function elementPanel(model, api) {
   } else if (model.type === 'randomGift') {
     nodes.push(...randomGiftPanel(elementPrizes(model.id, api), api, set));
   } else if (model.type === 'image') {
+    const hasPhoto = Boolean(model.props.assetId || model.props.occasionPhoto);
     const file = document.createElement('input');
     file.type = 'file';
     file.accept = 'image/png,image/jpeg,image/webp';
@@ -494,8 +495,11 @@ export function elementPanel(model, api) {
     file.addEventListener('change', () => { const [chosen] = file.files; file.value = ''; if (chosen) void api.replacePhoto(model.id, chosen); });
     nodes.push(section(t('cardStudio.photo.title'),
       html('p', 'cs-panel__note', t('cardStudio.photo.hint')),
-      html('div', 'cs-button-row', api.canUploadDesignMedia ? button(t(model.props.assetId ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload'), () => file.click(), { icon: icon('upload', 16), className: 'is-primary' }) : null,
-        model.props.assetId ? button(t('cardStudio.photo.remove'), () => api.updateElement(model.id, item => { item.props.assetId = null; }, 'photo', false)) : null), api.canUploadDesignMedia ? file : null,
+      html('div', 'cs-button-row', api.canUploadDesignMedia ? button(t(hasPhoto ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload'), () => file.click(), { icon: icon('upload', 16), className: 'is-primary' }) : null,
+        hasPhoto ? button(t('cardStudio.photo.remove'), () => api.updateElement(model.id, item => {
+          item.props.assetId = null;
+          delete item.props.occasionPhoto;
+        }, 'photo', false)) : null), api.canUploadDesignMedia ? file : null,
       set.add(choices({ label: t('cardStudio.photo.frame'), options: api.resourceOptions('frame', option('frame', CARD_CHOICES.frame)), read: design => read(design, 'frame'), write: prop('frame', false) })),
       set.add(slider({ label: t('cardStudio.photo.focusX'), min: 0, max: 1, step: .01, read: design => read(design, 'focusX') ?? .5, write: prop('focusX'), format: value => `${Math.round(value * 100)}%` })),
       set.add(slider({ label: t('cardStudio.photo.focusY'), min: 0, max: 1, step: .01, read: design => read(design, 'focusY') ?? .5, write: prop('focusY'), format: value => `${Math.round(value * 100)}%` })),
@@ -1321,17 +1325,20 @@ function effectsPanel(api, set) {
     [kind, ambient && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : name, effectIcon(kind)]));
   const intensity = (field, read) => set.add(slider({ label: t('cardStudio.effects.intensity'), min: 1, max: 3,
     read, write: write(field, 'intensity'), format: value => t(`cardStudio.effects.level.${value}`) }));
-  return [section(null,
+  const opening = design => cardOpeningEffects(design)[0] ?? 'none';
+  const selectOpening = write('openEffect', 'kind');
+  return [html('div', 'cs-effects',
     api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
-    set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
-      read: design => cardOpeningEffects(design)[0] ?? 'none', write: write('openEffect', 'kind') }), api, 'effect')),
-    intensity('openEffect', design => design.openEffect.intensity),
-    set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
     section(null,
-    set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.background'), multiple: true, placeholder: t('cardStudio.effects.empty'), options: options(AMBIENT_EFFECTS, true),
-      read: design => cardBackgroundEffect(design).kinds, write: write('backgroundEffect', 'kinds') }), api, 'effect')),
-    intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity),
-    button(t('cardStudio.effects.try'), () => api.playOpen(), { icon: icon('play', 16), className: 'is-primary' }))];
+      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
+        read: opening, write: value => { if (opening(api.design()) !== value) selectOpening(value); } }), api, 'effect')),
+      intensity('openEffect', design => design.openEffect.intensity),
+      set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
+    section(null,
+      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.background'), multiple: true,
+        placeholder: t('cardStudio.effects.empty'), options: options(AMBIENT_EFFECTS, true),
+        read: design => cardBackgroundEffect(design).kinds, write: write('backgroundEffect', 'kinds') }), api, 'effect')),
+      intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity)))];
 }
 
 // Hộp quà: người nhận chạm để mở nắp, bên trong là Random Gift (cùng cách soạn với Random Gift trên thiệp)

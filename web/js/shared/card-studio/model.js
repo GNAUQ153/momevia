@@ -51,6 +51,8 @@ export function itemRotation(items, kind) {
   return items[kind]?.rotation ?? (kind === 'card' && Object.keys(items).length > 1 ? 6 : ITEM_ANGLES[kind]);
 }
 
+export const CARD_RISE_SPIN = 'rise-spin';
+export const CARD_PAPER_POPUP = 'paper-popup';
 export const CARD_CHOICES = Object.freeze({
   mode: ['greeting', 'invitation'],
   envelopeShape: ['classic', 'pointed', 'square', 'wallet'],
@@ -63,7 +65,7 @@ export const CARD_CHOICES = Object.freeze({
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
   openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies',
     'music-notes', 'star-fountains', 'cap-toss', 'wedding-rings', 'gilt-petal-burst', 'stars', 'gold-dust', 'bubbles', 'leaves',
-    'butterfly-flock', 'butterfly-glide', 'boxing-glove', 'gatefold', 'tear-strip', 'ink-reveal', 'paper-popup', 'leaf-shadows'],
+    'butterfly-flock', 'butterfly-glide', 'boxing-glove', 'gatefold', 'tear-strip', 'ink-reveal', CARD_PAPER_POPUP, 'leaf-shadows', CARD_RISE_SPIN],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
   cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', 'christmas-plaid', 'leopard-print'],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],

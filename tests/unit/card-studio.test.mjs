@@ -35,7 +35,7 @@ function documentWith(design) {
 
 test('Opening and background effects survive publication and retain the ambience of older cards', () => {
   const design = createCardDesign();
-  for (const [kind, kinds] of [['petals-spiral', ['petals']], ['butterfly-glide', ['butterfly-glide']], ['boxing-glove', []]]) {
+  for (const [kind, kinds] of [['petals-spiral', ['petals']], ['butterfly-glide', ['butterfly-glide']], ['boxing-glove', []], ['jack-in-the-box', []]]) {
     design.openEffect = { kind, intensity: 3, sound: false };
     validateDocument(documentWith(design));
     assert.deepEqual(cardBackgroundEffect(design), { kinds, intensity: 3 });
@@ -389,12 +389,12 @@ test('Đổi mẫu cập nhật cả hệ thống thiết kế, giữ ảnh, v�
 
 test('Cutout duplicates are hidden from the library and remain valid in saved cards', () => {
   const cutouts = STICKERS.filter(sticker => sticker.id.startsWith('cutout-'));
-  assert.equal(cutouts.length, 260);
+  assert.equal(cutouts.length, 269);
   const themes = STICKER_THEMES.filter(theme => cutouts.some(sticker => sticker.themes.includes(theme)));
   assert.deepEqual(Object.fromEntries(themes.map(theme => [
     theme, cutouts.filter(sticker => sticker.themes.includes(theme)).length,
   ])), {
-    'cutout-leopard': 9,
+    'cutout-circus': 9, 'cutout-leopard': 9,
     'cutout-flowers': 41,
     'cutout-butterflies': 7,
     'cutout-cats': 4,

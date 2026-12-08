@@ -1,7 +1,7 @@
 import { letteringFonts } from '../../../shared/card-studio/fonts.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
-import { html, luminance, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
+import { html, luminance, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
@@ -43,7 +43,7 @@ export function applyCardResponseTheme(node, card, config, signal) {
     'body-font': bodyFont.family,
     'rule-color': surface.borderColor,
     'control-ink': luminance(surface.paper) > .52 ? '#392c35' : '#fff7ee',
-    'frame-inset': (['christmas-plaid', 'leopard-print'].includes(surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
+    'frame-inset': (['christmas-plaid', 'leopard-print', 'circus-print'].includes(surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
   })) node.style.setProperty('--cs-response-' + name, value);
   const accentSticker = card.elements.find(element => element.type === 'sticker' && !element.hidden &&
     !element.props.assetId && !element.props.photoAssetIds?.length && !element.props.videoAssetId);
@@ -110,13 +110,13 @@ function paper(card, height = CARD_SIZE.height) {
   const outer = svg('rect', { width, height, rx: 6 });
   let shape = outer;
   root.append(defs);
-  if (card.border === 'christmas-plaid' || card.border === 'leopard-print') {
+  if (['christmas-plaid', 'leopard-print', 'circus-print'].includes(card.border)) {
     // Lớp giấy bo tròn phủ lên vải, chừa viền đều theo chiều rộng thiệp.
     const inset = width * (card.borderThickness ?? 4) / 100;
     const christmas = card.border === 'christmas-plaid';
     const print = christmas
       ? patternPaint(defs, 'christmas-tartan', card.borderColor, { size: 104, rotate: 45 })
-      : patternPaint(defs, 'leopard', card.borderColor, { size: 43 });
+      : patternPaint(defs, card.border === 'circus-print' ? 'circus-diamonds' : 'leopard', card.borderColor, { size: 43 });
     const cloth = outer.cloneNode();
     cloth.setAttribute('fill', print);
     const backing = outer.cloneNode();
@@ -221,6 +221,27 @@ export class CardView {
         textTransform: props.uppercase ? 'uppercase' : 'none',
         textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
+      if (props.curve) {
+        const { width, height } = model;
+        const format = content => props.uppercase ? content.toLocaleUpperCase() : content;
+        const label = format(node.textContent.replace(/\s+/g, ' ').trim());
+        const highlight = format(emphasis?.trim() ?? '');
+        const at = highlight ? label.indexOf(highlight) : -1;
+        const inset = Math.min(width * .1, props.size * .22);
+        const bend = props.curve / 100 * Math.min(width * .40, height * .78);
+        const base = height * .56 + bend * .24;
+        const id = uid('curved-text');
+        const offsets = { left: ['0%', 'start'], center: ['50%', 'middle'], right: ['100%', 'end'] };
+        const [startOffset, anchor] = offsets[props.align] ?? offsets.center;
+        const track = svg('textPath', { href: '#' + id, startOffset });
+        if (at < 0) track.textContent = label;
+        else track.append(label.slice(0, at), svg('tspan', { 'font-style': 'italic' }, highlight), label.slice(at + highlight.length));
+        const text = svg('text', { fill: 'currentColor', 'text-anchor': anchor }, track);
+        const art = svg('svg', { class: 'cs-curved-text', viewBox: `0 0 ${width} ${height}` },
+          svg('defs', {}, svg('path', { id, d: `M${inset} ${base} Q${width / 2} ${base - bend} ${width - inset} ${base}` })),
+          text);
+        node.replaceChildren(art);
+      }
       return node;
     }
     if (model.type === 'image') return this.#photo(model);

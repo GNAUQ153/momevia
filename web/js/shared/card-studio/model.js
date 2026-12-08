@@ -60,14 +60,16 @@ export const CARD_CHOICES = Object.freeze({
   openingInteraction: ['envelope', 'gilt-letter', 'calendar', 'snapshot', 'focus'],
   material: ['cotton', 'linen', 'kraft', 'pearl', 'vellum'],
   texture: ['none', 'fiber', 'linen', 'speckle', 'grain'],
-  pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold', 'leopard-wine'],
+  pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold', 'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds'],
   sealKind: ['wax', 'ribbon', 'sticker', 'rose-relief', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
   openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies',
     'music-notes', 'star-fountains', 'cap-toss', 'wedding-rings', 'gilt-petal-burst', 'stars', 'gold-dust', 'bubbles', 'leaves',
-    'butterfly-flock', 'butterfly-glide', 'boxing-glove', 'gatefold', 'tear-strip', 'ink-reveal', CARD_PAPER_POPUP, 'leaf-shadows', CARD_RISE_SPIN],
-  background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle'],
-  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', 'christmas-plaid', 'leopard-print'],
+    'butterfly-flock', 'butterfly-glide', 'boxing-glove', 'jack-in-the-box', 'gatefold', 'tear-strip', 'ink-reveal', CARD_PAPER_POPUP, 'leaf-shadows', CARD_RISE_SPIN],
+  background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle', 'circus-sunburst',
+    'floral', 'stars', 'trellis', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold',
+    'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds'],
+  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', 'christmas-plaid', 'leopard-print', 'circus-print'],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],
   font: [...new Set([...quickFontPresets, ...letteringFonts.map(([id]) => id)])],
   align: ['left', 'center', 'right'],
@@ -108,21 +110,21 @@ const OBJECT_KEYS = Object.freeze({
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent'],
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'borderThickness', 'elements'],
-  page: ['id', 'title', 'card', 'patternOverride'],
+  page: ['id', 'title', 'card', 'patternOverride', 'borderOverride'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   photoItem: ['kind', 'assetId', 'photoAssetIds', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
   videoItem: ['kind', 'assetId', 'empty', 'posterId', 'x', 'y', 'rotation', 'layer'],
-  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'x', 'y', 'rotation', 'layer'],
+  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'flipX', 'x', 'y', 'rotation', 'layer'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'mode', 'prizes', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
   decor: ['id', 'stickerId', 'assetId', 'effect', 'x', 'y', 'layer'],
   utility: ['kind', 'style', 'font', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'props'],
-  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix'],
+  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
-  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount'],
+  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
 
@@ -299,6 +301,7 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     optional(props, 'suffix', value => text(value, at + '.suffix', 80));
     optional(props, 'underline', value => boolean(value, `${at}.underline`));
     optional(props, 'strike', value => boolean(value, `${at}.strike`));
+    optional(props, 'curve', value => number(value, at + '.curve', -100, 100));
     optional(props, 'letterSpacing', value => number(value, `${at}.letterSpacing`, -5, 40));
     optional(props, 'lineHeight', value => number(value, `${at}.lineHeight`, .7, 3));
     optional(props, 'uppercase', value => boolean(value, `${at}.uppercase`));
@@ -321,6 +324,7 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     validateStickerSource(props, 'sticker', at, stickerIds, assetIds);
     optional(props, 'color', value => color(value, `${at}.color`));
     optional(props, 'accent', value => color(value, `${at}.accent`));
+    optional(props, 'flipX', value => boolean(value, at + '.flipX'));
     optional(props, 'animate', value => boolean(value, `${at}.animate`));
     optional(props, 'loopCount', value => {
       if (!stickerById(props.sticker)?.motion || (value !== 'infinite' && !(Number.isSafeInteger(value) && value >= 1)))
@@ -580,6 +584,10 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       if (pageIds.has(page.id)) fail(at + '.id', 'Trùng mã trang.');
       pageIds.add(page.id);
       text(page.title, at + '.title', 80);
+      optional(page, 'borderOverride', border => {
+        if (page.id === 'main') fail(at + '.borderOverride', 'Use the main card border.');
+        choice(border, at + '.borderOverride', CARD_CHOICES.cardBorder);
+      });
       optional(page, 'patternOverride', pattern => {
         if (page.id === 'main') fail(at + '.patternOverride', 'chỉ dùng cho trang chi tiết thiệp mời.');
         choice(pattern, at + '.patternOverride', CARD_CHOICES.pattern);
@@ -654,6 +662,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       }
     } else {
       validateStickerSource(item, 'stickerId', itemPath, stickerIds, assetIds);
+      optional(item, 'flipX', value => boolean(value, itemPath + '.flipX'));
       optional(item, 'animate', value => boolean(value, itemPath + '.animate'));
     }
   }
@@ -695,8 +704,9 @@ export function pageCard(design, id) {
 export function pageViewCard(design, id) {
   const card = pageCard(design, id);
   if (design.mode !== 'invitation' || card === design.card) return card;
-  const override = cardPages(design).find(page => page.id === id)?.patternOverride;
-  return { ...design.card, pattern: override ?? design.card.pattern, elements: card.elements };
+  const page = cardPages(design).find(entry => entry.id === id);
+  return { ...design.card, pattern: page?.patternOverride ?? design.card.pattern,
+    border: page?.borderOverride ?? design.card.border, elements: card.elements };
 }
 
 /**

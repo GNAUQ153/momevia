@@ -2,6 +2,7 @@
 // nên không bao giờ mất tài nguyên khi xuất bản hoặc mở lại. Chỉ phát sau thao tác của người dùng.
 export class EnvelopeSounds {
   #context = null;
+  #jackBuffer = null;
 
   #audio() {
     const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -80,8 +81,40 @@ export class EnvelopeSounds {
     tone.stop(now + .18);
   }
 
+  prepareJack() {
+    const context = this.#audio();
+    if (!context || this.#jackBuffer) return;
+    this.#jackBuffer = fetch('/assets/card-studio/jack-laugh.mp3')
+      .then(response => {
+        if (!response.ok) throw new Error('Audio unavailable');
+        return response.arrayBuffer();
+      })
+      .then(bytes => context.decodeAudioData(bytes))
+      .catch(() => null);
+  }
+
+  jack(seconds) {
+    const context = this.#context;
+    let source;
+    let stopped = false;
+    void this.#jackBuffer?.then(buffer => {
+      if (stopped || !buffer || context?.state !== 'running') return;
+      source = context.createBufferSource();
+      const level = context.createGain();
+      level.gain.value = .65;
+      source.buffer = buffer;
+      source.connect(level).connect(context.destination);
+      source.start(0, 0, Math.min(buffer.duration, seconds));
+    });
+    return () => {
+      stopped = true;
+      source?.stop();
+    };
+  }
+
   dispose() {
     void this.#context?.close();
     this.#context = null;
+    this.#jackBuffer = null;
   }
 }

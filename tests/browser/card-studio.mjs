@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import vi from '../../web/assets/locales/vi.json' with { type: 'json' };
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -980,9 +981,19 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       assert(await tile.locator('.cs-sticker__moving').last().evaluate(node => node.getAnimations().length > 0), item.id);
     }
     await tiles.getByText('Bướm vỗ cánh', { exact: true }).click();
-    const envelopeMotion = panel.locator('.cs-layer').filter({ hasText: 'Bướm vỗ cánh' }).locator('[aria-pressed]');
+    const envelopeButterfly = panel.locator('.cs-layer').filter({ hasText: 'Bướm vỗ cánh' });
+    const envelopeMotion = envelopeButterfly.getByRole('button', {
+      name: vi['cardStudio.sticker.animate'], exact: true,
+    });
+    const envelopeFlip = envelopeButterfly.getByRole('button', {
+      name: vi['cardStudio.sticker.flipX'], exact: true,
+    });
     await envelopeMotion.click();
     assert.equal(await envelopeMotion.getAttribute('aria-pressed'), 'false');
+    await envelopeFlip.click();
+    assert.equal(await envelopeFlip.getAttribute('aria-pressed'), 'true');
+    assert.equal(await envelopeMotion.getAttribute('aria-pressed'), 'false');
+    await envelopeFlip.click();
     await envelopeMotion.click();
     const envelopeLoop = panel.locator('.cs-sticker-layer').filter({ hasText: 'Bướm vỗ cánh' }).getByRole('combobox', { name: 'Vòng lặp' });
     await envelopeLoop.selectOption('infinite');

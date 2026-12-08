@@ -68,6 +68,15 @@ const PATTERN_TILES = Object.freeze({
       svg('rect', { ...band, x: 0, y: band.x, width: band.height, height: band.width }),
     ]);
   },
+  'vertical-stripes': (color, size) => [svg('rect', { width: size * .5, height: size, fill: color })],
+  'circus-checker': (color, size) => [
+    svg('rect', { width: size / 2, height: size / 2, fill: color }),
+    svg('rect', { x: size / 2, y: size / 2, width: size / 2, height: size / 2, fill: color }),
+  ],
+  'circus-diamonds': (color, size) => [svg('path', { fill: color, d:
+    `M0 0 H${size / 4} L0 ${size / 2} Z M${size} 0 H${size * .75} L${size} ${size / 2} Z
+      M0 ${size} H${size / 4} L0 ${size / 2} Z M${size} ${size} H${size * .75} L${size} ${size / 2} Z
+      M${size / 2} 0 L${size * .75} ${size / 2} L${size / 2} ${size} L${size / 4} ${size / 2} Z` })],
   stripe: (color, size) => [svg('rect', { width: size * .22, height: size, fill: color, opacity: .55 })],
   dots: (color, size) => [svg('circle', { cx: size / 4, cy: size / 4, r: size * .11, fill: color }),
     svg('circle', { cx: size * .75, cy: size * .75, r: size * .11, fill: color })],
@@ -105,6 +114,23 @@ function leopardInk(defs, kind, asset, color, size) {
     }))));
   return svg('image', { href: '/assets/card-studio/patterns/' + asset + '.webp',
     width: size, height: size, filter: 'url(#' + id + ')' });
+}
+
+export function backgroundPattern(kind, color) {
+  if (isLeopardPrint(kind)) {
+    const [asset, scale] = leopardPrints[kind];
+    return { image: 'url(/assets/card-studio/patterns/' + asset + '.webp)', size: scale * 38 + 'px' };
+  }
+  if (kind === 'birthday-liner') {
+    return { image: 'url(/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg)', size: '100px' };
+  }
+  const size = 56;
+  const defs = svg('defs');
+  const fill = patternPaint(defs, kind, color, { size });
+  if (!fill) return null;
+  const tile = svg('svg', { xmlns: SVG_NS, width: size, height: size }, defs,
+    svg('rect', { width: size, height: size, fill }));
+  return { image: 'url("data:image/svg+xml,' + encodeURIComponent(tile.outerHTML) + '")', size: size + 'px' };
 }
 
 export function patternPaint(defs, kind, color, { size = 28, rotate = 0 } = {}) {

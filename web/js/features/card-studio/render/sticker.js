@@ -13,17 +13,18 @@ export function stickerFootprint(root) {
   return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
 }
 
-export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, videoAssetId, loopCount, previewDefinition, videoControls = true } = {}, assetUrl) {
+export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true } = {}, assetUrl) {
+  const stickerClass = flipX ? 'cs-sticker cs-sticker--flipped' : 'cs-sticker';
   if (id === UPLOADED_STICKER) {
     const href = assetId && assetUrl?.(assetId);
-    return href ? svg('svg', { viewBox: '0 0 100 100', class: 'cs-sticker', 'aria-hidden': 'true' },
+    return href ? svg('svg', { viewBox: '0 0 100 100', class: stickerClass, 'aria-hidden': 'true' },
       svg('image', { href, width: 100, height: 100 })) : null;
   }
   const sticker = previewDefinition ?? stickerById(id);
   if (!sticker) return null;
   if (sticker.src) {
     const { width, height, photoWindow } = sticker;
-    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'cs-sticker', 'aria-hidden': 'true', focusable: 'false' });
+    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: stickerClass, 'aria-hidden': 'true', focusable: 'false' });
     const photo = photoWindow && photoAssetIds?.[0] && assetUrl?.(photoAssetIds[0]);
     const video = photoWindow && videoAssetId && assetUrl?.(videoAssetId);
     if (photo || video) {
@@ -54,7 +55,7 @@ export function renderSticker(id, { color, accent, animate, assetId, photoAssetI
   }
   const tones = { color: color || sticker.color, accent: accent || sticker.accent, paper: PAPER, ink: INK };
   const tone = value => (value === 'none' ? 'none' : tones[value] ?? value);
-  const root = svg('svg', { viewBox: '-8 -8 116 116', class: 'cs-sticker', 'data-die-cut': '', 'aria-hidden': 'true', focusable: 'false' });
+  const root = svg('svg', { viewBox: '-8 -8 116 116', class: stickerClass, 'data-die-cut': '', 'aria-hidden': 'true', focusable: 'false' });
   const loops = loopCount ?? sticker.defaultLoops;
   if (sticker.motion && animate !== false) {
     root.dataset.motion = sticker.motion;

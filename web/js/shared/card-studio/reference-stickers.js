@@ -1,6 +1,8 @@
 const referenceStickerPath = name => '/assets/card-studio/reference-stickers/' + name + '.webp';
 
 const sourcesByTheme = {
+  'cutout-circus': ['circus-hat', 'circus-wig', 'circus-nose', 'circus-face',
+    'circus-confetti', 'circus-bunting', 'circus-fiesta', 'circus-painted-face', 'circus-emoji-face'],
   'cutout-leopard': ['leopard-star', 'leopard-tail', 'leopard-paw', 'leopard-black-paw', 'leopard-lace-star', 'leopard-kiss', 'leopard-paw-print', 'leopard-sharp-star', 'leopard-red-heels'],
   'cutout-flowers': [
     'sheet-77-kraft-tulips-horizontal',

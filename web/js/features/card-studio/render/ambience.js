@@ -2,6 +2,7 @@ import { html, svg } from './paint.js';
 import { petalTextures } from './flower-bloom.js';
 import { paperSurpriseArt } from './paper-surprises.js';
 import { butterflyIcon, isButterflyFlight } from './butterfly-flight.js';
+import { JACK_IN_THE_BOX, jackClownImage } from './jack-in-the-box.js';
 import { boxingGloveImage } from './boxing-glove.js';
 import { startPerchingButterflies } from './perching-butterflies.js';
 
@@ -56,10 +57,10 @@ function particleArt(kind) {
 }
 
 export function effectIcon(kind) {
-  if (kind === 'boxing-glove') {
-    const glove = boxingGloveImage();
-    glove.width = 23;
-    return html('span', 'cs-choice__effect', glove);
+  if (kind === JACK_IN_THE_BOX || kind === 'boxing-glove') {
+    const image = kind === JACK_IN_THE_BOX ? jackClownImage() : boxingGloveImage();
+    image.width = 23;
+    return html('span', 'cs-choice__effect', image);
   }
   const icon = html('span', 'cs-choice__effect', isButterflyFlight(kind) ? butterflyIcon(kind) : particleArt(kind));
   icon.style.color = kind === 'leaf-shadows' ? '#63765b' : EFFECTS[kind === 'petals-spiral' ? 'petals' : kind]?.palette[0] ?? '#786e7e';

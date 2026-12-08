@@ -12,7 +12,7 @@ import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
-import { ControlSet, button, choices, dropdown, field, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
+import { ControlSet, button, choiceMenu, choices, dropdown, field, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
 import { selectControl, setSelectOptions } from '../../../ui/select.js';
 import { createButton, createTextControl } from '../../../ui/controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
@@ -53,7 +53,7 @@ function envelopePanel(api, set) {
         read: design => design.envelope.shape, write: write('shape') })),
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
-      set.add(choices({ label: t('cardStudio.envelope.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.envelope.pattern, write: write('pattern') })),
       // Màu họa tiết chỉ có nghĩa khi đã chọn họa tiết.
       set.add({ node: patternColor.node, update(design) {
@@ -433,7 +433,7 @@ function cardPaperPanel(api, set) {
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
       set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
-      set.add(choices({ label: t('cardStudio.envelope.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })),
@@ -897,7 +897,7 @@ function musicPanel(api, set) {
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.music.lead')),
     api.planLocked('music') ? planNote(api, 'cardStudio.plan.musicNote') : null,
-    set.add(choices({ label: t('cardStudio.music.library'), options: tracks,
+    set.add(choiceMenu({ label: t('cardStudio.music.library'), options: tracks, placeholder: t('cardStudio.music.pick'),
       read: design => design.music?.trackId, write: trackId => api.setMusicTrack(trackId) })),
     set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove), file, status), update(design) {
       const music = design.music;
@@ -1323,12 +1323,12 @@ function effectsPanel(api, set) {
     read, write: write(field, 'intensity'), format: value => t(`cardStudio.effects.level.${value}`) }));
   return [section(null,
     api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
-    set.add(markPlanChoices(choices({ label: t('cardStudio.effects.opening'), columns: 3, options: options(OPENING_EFFECTS),
+    set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
       read: design => cardOpeningEffects(design)[0] ?? 'none', write: write('openEffect', 'kind') }), api, 'effect')),
     intensity('openEffect', design => design.openEffect.intensity),
     set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
     section(null,
-    set.add(markPlanChoices(choices({ label: t('cardStudio.effects.background'), columns: 3, multiple: true, summary: true, options: options(AMBIENT_EFFECTS, true),
+    set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.background'), multiple: true, placeholder: t('cardStudio.effects.empty'), options: options(AMBIENT_EFFECTS, true),
       read: design => cardBackgroundEffect(design).kinds, write: write('backgroundEffect', 'kinds') }), api, 'effect')),
     intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity),
     button(t('cardStudio.effects.try'), () => api.playOpen(), { icon: icon('play', 16), className: 'is-primary' }))];

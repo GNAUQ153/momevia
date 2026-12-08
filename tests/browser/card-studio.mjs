@@ -395,6 +395,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (await subTab(name).count() && await subTab(name).getAttribute('aria-pressed') !== 'true') await subTab(name).click();
     };
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
+    // Lựa chọn dạng thả xuống: mở danh sách theo tên ô (nếu đang đóng).
+    const openMenu = async label => {
+      const trigger = panel.locator('.cs-field').filter({ has: page.getByText(label, { exact: true }) }).locator('.cs-choice-menu__trigger');
+      if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+    };
     // Sticker kèm theo và Trang trí đã rời Vật phẩm, chỉ còn ở thiệp cũ: dựng sẵn qua API lưu bản nháp rồi tải lại Studio.
     const seedItems = async items => {
       await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
@@ -957,7 +962,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.deepEqual(secondAlbum, ['1']);
     await loopMode.selectOption('default');
     await openPanel('effects');
+    // Hiệu ứng mở thiệp: chọn xong thì danh sách đóng lại, nút hiện tên hiệu ứng đã chọn.
+    await openMenu('Hiệu ứng mở thiệp');
     await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).check();
+    const openingMenu = panel.locator('.cs-choice-menu').first();
+    assert.equal(await openingMenu.locator('.cs-choice-menu__list').isHidden(), true);
+    assert.equal(await openingMenu.locator('.cs-choice-menu__current .cs-choice__label').textContent(), 'Hoa bung thẳng');
+    // Hiệu ứng nền chọn được nhiều: danh sách vẫn mở sau mỗi lần chọn.
+    await openMenu('Hiệu ứng nền');
     await panel.locator('[role="checkbox"][data-value="petals"]').check();
     await panel.locator('[role="checkbox"][data-value="fireflies"]').check();
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
@@ -974,8 +986,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await trailingPetal.waitFor();
     assert(await trailingPetal.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }));
     await bloom.waitFor({ state: 'detached' });
+    await openMenu('Hiệu ứng mở thiệp');
     await panel.getByRole('radio', { name: 'Hoa xoáy ốc' }).check();
-    assert.equal(await panel.getByRole('radio', { name: 'Hoa bung thẳng' }).getAttribute('aria-checked'), 'false');
+    assert.equal(await panel.getByRole('radio', { name: 'Hoa bung thẳng', includeHidden: true }).getAttribute('aria-checked'), 'false');
     await previewEffect.click();
     await studio.locator('.cs-flower-bloom[data-effect="petals-spiral"]').waitFor();
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -986,6 +999,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'cap-toss', 'wedding-rings', 'star-fountains']) {
       const selectedEffect = panel.locator(`[role="radio"][data-value="${kind}"]`);
+      await openMenu('Hiệu ứng mở thiệp');
       await selectedEffect.check();
       await panel.getByRole('button', { name: 'Xem thử' }).click();
       const particle = studio.locator(`.cs-paper-surprise[data-effect="${kind}"] svg`).first();

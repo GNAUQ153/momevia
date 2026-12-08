@@ -271,7 +271,7 @@ function waxSeal(color) {
 export function renderSeal(seal, initials) {
   if (seal.kind === 'rose-relief') {
     return svg('svg', { viewBox: '0 0 237 296', 'aria-hidden': 'true' },
-      svg('image', { width: 237, height: 296, href: '/assets/card-studio/illustrated-envelopes/burgundy/seal.webp' }));
+      svg('image', { width: 237, height: 296, href: '/assets/card-studio/seals/rose-relief.webp' }));
   }
   if (seal.kind === 'none') return null;
   if (seal.kind === 'wax') return waxSeal(seal.color);
@@ -460,27 +460,10 @@ export class EnvelopeView {
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
     const pocket = pocketFace(design, this.#options.closeOnEdge);
-    const artwork = design.envelope.artwork || 'none';
-    this.body.dataset.artwork = artwork;
-    if (artwork === 'burgundy' || artwork === 'noel') {
-      const directory = '/assets/card-studio/illustrated-envelopes/' + artwork + '/';
-      const extension = artwork === 'burgundy' ? '.webp' : '.png';
-      const image = (file, part) => Object.assign(html('img', 'cs-env__illustration cs-env__illustration--' + part),
-        { src: directory + file, alt: '', draggable: false });
-      pocket.append(image('pocket' + extension, 'pocket'));
-      const outside = this.#flap.querySelector('.cs-env__flap-out');
-      outside.prepend(image('closed.webp', 'closed'), image('flap' + extension, 'flap'));
-    }
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
     this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocket, stickers, this.#flap,
       this.#sealHolder, ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
-    if (design.envelope.opening === 'gilt-letter') {
-      for (const name of ['wine-letter-flower', 'wedding-needlework-butterfly', 'gold-letter-star']) {
-        this.body.append(Object.assign(html('img', 'cs-env__letter-decor ' + name),
-          { src: '/assets/card-studio/stationery-motifs/' + name + '.webp', alt: '', draggable: false }));
-      }
-    }
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();

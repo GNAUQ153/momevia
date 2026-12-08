@@ -12,7 +12,7 @@ import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
-import { ControlSet, button, choices, dropdown, field, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
+import { ControlSet, button, choiceMenu, choices, dropdown, field, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
 import { selectControl, setSelectOptions } from '../../../ui/select.js';
 import { createButton, createTextControl } from '../../../ui/controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
@@ -45,29 +45,15 @@ function envelopePanel(api, set) {
   const label = t('cardStudio.history.envelope');
   const write = key => value => api.update(design => { design.envelope[key] = value; }, label, { merge: `envelope.${key}` });
   const template = cardTemplate(api.design().templateId);
-  const letterFields = ['kicker', 'title', 'note'].map(key => {
-    const control = textInput({ label: t(key === 'note' ? 'cardStudio.utility.note' : 'cardStudio.cover.field.' + key), max: 120,
-      read: design => design.envelope.letter?.[key] ?? '',
-      write: value => api.update(design => { (design.envelope.letter ??= {})[key] = value; }, label, { merge: 'envelope.letter.' + key }) });
-    return set.add({ node: control.node, update(design) {
-      control.node.hidden = design.envelope.opening !== 'gilt-letter';
-      control.update(design);
-    } });
-  });
   const patternColor = swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.envelope.patternColor), custom: t('cardStudio.color.custom'),
     read: design => design.envelope.patternColor, write: write('patternColor') });
   return [
     section(null,
       set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value)]),
         read: design => design.envelope.shape, write: write('shape') })),
-      set.add(dropdown({ label: t('cardStudio.envelope.artwork'), options: option('envelopeArtwork', CARD_CHOICES.envelopeArtwork),
-        read: design => design.envelope.artwork || 'none', write: write('artwork') })),
-      set.add(dropdown({ label: t('cardStudio.envelope.opening'), options: option('opening', CARD_CHOICES.openingInteraction),
-        read: design => design.envelope.opening || 'envelope', write: write('opening') })),
-      ...letterFields,
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
-      set.add(choices({ label: t('cardStudio.envelope.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.envelope.pattern, write: write('pattern') })),
       // Màu họa tiết chỉ có nghĩa khi đã chọn họa tiết.
       set.add({ node: patternColor.node, update(design) {
@@ -447,7 +433,7 @@ function cardPaperPanel(api, set) {
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
       set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
-      set.add(choices({ label: t('cardStudio.envelope.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })),
@@ -915,7 +901,7 @@ function musicPanel(api, set) {
   return [section(null,
     html('p', 'cs-panel__lead', t('cardStudio.music.lead')),
     api.planLocked('music') ? planNote(api, 'cardStudio.plan.musicNote') : null,
-    set.add(choices({ label: t('cardStudio.music.library'), options: tracks,
+    set.add(choiceMenu({ label: t('cardStudio.music.library'), options: tracks, placeholder: t('cardStudio.music.pick'),
       read: design => design.music?.trackId, write: trackId => api.setMusicTrack(trackId) })),
     set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove), file, status), update(design) {
       const music = design.music;
@@ -1157,34 +1143,27 @@ function videoPanel(api, set) {
     } }))];
 }
 
-function itemsPanel(api, set) {
-  const list = html('ul', 'cs-layer-list');
-  let signature;
-  return [section(null,
-    set.add({ node: list, update(design) {
-      const present = Object.keys(itemSections).filter(key => key === 'card' ? design.items.card.enabled : design.items[key]);
-      const next = present.join(',');
-      if (signature === next) return;
-      signature = next;
-      list.replaceChildren(...present.map(key => html('li', 'cs-layer',
-        button(t('cardStudio.tf.section.' + itemSections[key]), () => api.showTab(itemSections[key])),
-        iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem(key, null)))));
-    } }))];
-}
-
-// Sắp xếp: thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
+// Thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
 const ORDER_ICONS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
 
 function itemOrderName({ kind, item }) {
   if (kind === 'decor') return t('cardStudio.sticker.' + item.stickerId);
-  return t({ card: 'cardStudio.item.card', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
+  // Thẻ nội dung mang đúng tên ô chọn mục phía trên để người gửi nhận ra ngay.
+  return t({ card: 'cardStudio.tf.section.card-item', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
     video: 'cardStudio.tab.video', sticker: 'cardStudio.packet.sticker', gift: 'cardStudio.packet.gift' }[kind]);
 }
 
 // Kéo-thả trong danh sách: dòng đang kéo đi theo con trỏ, các dòng khác trượt nhường chỗ; thả ra mới lưu.
-// Chuột kéo được cả dòng; cảm ứng kéo bằng tay nắm để vẫn cuộn bảng được. Nút mũi tên giữ cho bàn phím.
+// Chuột kéo được cả dòng (kể cả tên vật phẩm); cảm ứng kéo bằng tay nắm để vẫn cuộn bảng được. Nút mũi tên giữ cho bàn phím.
 function sortableRows(list, onDrop) {
   let drag = null;
+  // Vừa kéo xong thì bỏ cú click đi kèm, để thả lên tên vật phẩm không mở bảng sửa.
+  let swallowClick = false;
+  list.addEventListener('click', event => {
+    if (!swallowClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   const slide = mutate => {
     const rows = [...list.children].filter(row => row !== drag.row);
     const before = new Map(rows.map(row => [row, row.getBoundingClientRect().top]));
@@ -1203,25 +1182,31 @@ function sortableRows(list, onDrop) {
     row.classList.remove('is-dragging');
     list.classList.remove('is-sorting');
     const next = [...list.children].map(node => node.dataset.itemKey);
+    if (moved) {
+      swallowClick = true;
+      setTimeout(() => { swallowClick = false; });
+    }
     if (moved && commit && next.join() !== order.join()) onDrop(next);
     else if (moved) onDrop(null);
   };
   list.addEventListener('pointerdown', event => {
     const row = event.target.closest('.cs-item-order__row');
-    if (!row || drag || event.button !== 0 || event.target.closest('button')) return;
+    if (!row || drag?.moved || event.button !== 0 || event.target.closest('.cs-icon-button')) return;
+    if (!list.classList.contains('is-sortable')) return;
     if (event.pointerType !== 'mouse' && !event.target.closest('.cs-item-order__grip')) return;
     event.preventDefault();
     const box = row.getBoundingClientRect();
     drag = { row, id: event.pointerId, startY: event.clientY, grab: event.clientY - box.top, moved: false,
       order: [...list.children].map(node => node.dataset.itemKey) };
-    // Giữ con trỏ ở cả danh sách: dòng được chuyển chỗ trong DOM khi kéo sẽ làm mất capture nếu giữ ở dòng.
-    list.setPointerCapture(event.pointerId);
   });
   list.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
     if (!drag.moved && Math.abs(event.clientY - drag.startY) < 4) return;
     if (!drag.moved) {
       drag.moved = true;
+      // Chỉ giữ con trỏ khi đã thật sự kéo, để một cú bấm thường vẫn tới nút tên vật phẩm.
+      // Giữ ở cả danh sách: dòng được chuyển chỗ trong DOM khi kéo sẽ làm mất capture nếu giữ ở dòng.
+      list.setPointerCapture(event.pointerId);
       drag.row.classList.add('is-dragging');
       list.classList.add('is-sorting');
     }
@@ -1238,8 +1223,11 @@ function sortableRows(list, onDrop) {
   list.addEventListener('lostpointercapture', () => finish(true));
 }
 
-function itemOrderPanel(api, set) {
+// Đang kèm: liệt kê vật phẩm trong phong thư và sắp thứ tự lớp ngay tại đây.
+// Bấm tên để mở bảng sửa vật phẩm; kéo thả hoặc bấm mũi tên để đổi lớp; thùng rác để bỏ vật phẩm.
+function itemsPanel(api, set) {
   const list = html('ol', 'cs-layer-list cs-item-order');
+  const lead = html('p', 'cs-panel__lead', t('cardStudio.itemOrder.lead'));
   const empty = html('p', 'cs-panel__note', t('cardStudio.itemOrder.empty'));
   let refocus = null;
   // keys: thứ tự từ dưới cùng lên trên cùng.
@@ -1254,39 +1242,49 @@ function itemOrderPanel(api, set) {
   };
   const arrow = (name, label, onClick, disabled) => {
     const node = iconButton(name, label, onClick);
+    node.classList.add('cs-item-order__move');
     node.disabled = disabled;
     return node;
   };
+  const remove = entry => (entry.kind === 'decor' ? api.removeDecor(entry.item.id) : api.setItem(entry.kind, null));
   const render = design => {
     // Danh sách hiển thị từ trên cùng xuống dưới cùng; "lên trước" = lên một lớp.
     const layers = envelopeLayers(design).reverse();
-    empty.hidden = layers.length > 1;
-    list.hidden = layers.length < 2;
+    const sortable = layers.length > 1;
+    empty.hidden = layers.length > 0;
+    lead.hidden = !sortable;
+    list.hidden = !layers.length;
+    list.classList.toggle('is-sortable', sortable);
     list.replaceChildren(...layers.map((entry, index) => {
       const name = itemOrderName(entry);
       const art = entry.kind === 'decor' ? renderSticker(entry.item.stickerId, entry.item, api.assetUrl) : icon(ORDER_ICONS[entry.kind], 18);
-      const badge = index === 0 ? t('cardStudio.itemOrder.top') : index === layers.length - 1 ? t('cardStudio.itemOrder.bottom') : '';
-      const grip = html('span', 'cs-item-order__grip', icon('grip', 18));
-      grip.title = t('cardStudio.itemOrder.drag');
-      grip.setAttribute('aria-hidden', 'true');
+      const badge = !sortable ? '' : index === 0 ? t('cardStudio.itemOrder.top') : index === layers.length - 1 ? t('cardStudio.itemOrder.bottom') : '';
+      const grip = sortable ? html('span', 'cs-item-order__grip', icon('grip', 18)) : null;
+      if (grip) {
+        grip.title = t('cardStudio.itemOrder.drag');
+        grip.setAttribute('aria-hidden', 'true');
+      }
+      const open = createButton({ class: 'cs-item-order__open' }, html('span', 'cs-layer__name', name),
+        badge ? html('small', 'cs-item-order__badge', badge) : null);
+      open.addEventListener('click', () => api.showTab(entry.kind === 'decor' ? 'decor' : itemSections[entry.kind]));
       const row = html('li', 'cs-layer cs-item-order__row', grip,
-        html('span', 'cs-item-order__art', art),
-        html('span', 'cs-layer__name', name, badge ? html('small', 'cs-item-order__badge', badge) : null),
-        arrow('up', t('cardStudio.itemOrder.forward', { name }), () => {
+        html('span', 'cs-item-order__art', art), open,
+        sortable ? arrow('up', t('cardStudio.itemOrder.forward', { name }), () => {
           refocus = [entry.key, 'up'];
           move(entry.key, 1);
-        }, index === 0),
-        arrow('down', t('cardStudio.itemOrder.backward', { name }), () => {
+        }, index === 0) : null,
+        sortable ? arrow('down', t('cardStudio.itemOrder.backward', { name }), () => {
           refocus = [entry.key, 'down'];
           move(entry.key, -1);
-        }, index === layers.length - 1));
+        }, index === layers.length - 1) : null,
+        iconButton('trash', t('cardStudio.itemOrder.remove', { name }), () => remove(entry)));
       row.dataset.itemKey = entry.key;
       return row;
     }));
     if (refocus) {
       const [key, direction] = refocus;
       refocus = null;
-      const buttons = [...list.querySelectorAll(`[data-item-key="${key}"] button`)];
+      const buttons = [...list.querySelectorAll(`[data-item-key="${key}"] .cs-item-order__move`)];
       // Đã lên trên cùng (hoặc xuống dưới cùng): chuyển focus sang nút còn bấm được.
       (direction === 'up' ? [buttons[0], buttons[1]] : [buttons[1], buttons[0]]).find(button => button && !button.disabled)?.focus();
     }
@@ -1294,7 +1292,7 @@ function itemOrderPanel(api, set) {
   // Thả ra: lưu thứ tự mới; thả về chỗ cũ hoặc huỷ kéo thì dựng lại danh sách như trước.
   sortableRows(list, keys => (keys ? commit([...keys].reverse()) : render(api.design())));
   set.add({ node: list, update: render });
-  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.itemOrder.lead')), list, empty)];
+  return [section(null, lead, list, empty)];
 }
 
 function backgroundPanel(api, set) {
@@ -1307,37 +1305,6 @@ function backgroundPanel(api, set) {
       read: design => design.background.kind, write: write('kind') })),
     set.add(swatches({ label: t('cardStudio.background.color'), colors: palette(template?.background.color), custom: t('cardStudio.color.custom'), read: design => design.background.color, write: write('color') })),
     set.add(swatches({ label: t('cardStudio.background.accent'), colors: palette(template?.background.accent), custom: t('cardStudio.color.custom'), read: design => design.background.accent, write: write('accent') })))];
-}
-
-function effectPicker(api, { label, options, read, write, multiple = false, nameFor }) {
-  const summary = html('summary', 'cs-effects__summary',
-    html('span', 'cs-field__label', label), icon('back', 16));
-  const picker = html('details', 'cs-effects__picker', summary);
-  picker.setAttribute('name', 'cs-effect-pickers');
-  const current = html('ul', 'cs-effects__selection');
-  current.setAttribute('role', 'list');
-  current.setAttribute('aria-label', label);
-  const empty = html('p', 'cs-effects__empty', t('cardStudio.effects.empty'));
-  const control = markPlanChoices(choices({ label, options, read, columns: 3, multiple, write(value) {
-    if (multiple || read(api.design()) !== value) write(value);
-  } }), api, 'effect');
-  const labels = new Map(options.map(([kind, name]) => [kind, name]));
-  picker.append(control.group);
-  let displayed = null;
-  return {
-    node: html('div', 'cs-effects__entry', picker, current, empty),
-    update(design) {
-      control.update(design);
-      const selection = read(design);
-      const kinds = multiple ? selection : selection === 'none' ? [] : [selection];
-      if (displayed?.length === kinds.length && kinds.every((kind, index) => kind === displayed[index])) return;
-      displayed = [...kinds];
-      current.hidden = kinds.length === 0;
-      empty.hidden = kinds.length > 0;
-      current.replaceChildren(...kinds.map(kind => html('li', 'cs-effects__chip',
-        effectIcon(kind), html('span', 'cs-effects__chip-label', labels.get(kind) ?? nameFor(kind)))));
-    },
-  };
 }
 
 function effectsPanel(api, set) {
@@ -1354,23 +1321,23 @@ function effectsPanel(api, set) {
       design.backgroundEffect.kinds = kinds.includes(value) ? kinds.filter(kind => kind !== value) : [...kinds, value];
     } else design[field][key] = value;
   }, label, key === 'intensity' ? { merge: field + '.intensity' } : {});
-  const picker = ({ label, kinds, read, write, multiple = false }) => {
-    const nameFor = kind => multiple && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : t(`cardStudio.option.effect.${kind}`);
-    const options = api.resourceOptions('effect', kinds.map(kind => [kind, nameFor(kind), effectIcon(kind)]));
-    return set.add(effectPicker(api, { label: t(label), options, read, write, multiple, nameFor }));
-  };
+  const options = (kinds, ambient = false) => api.resourceOptions('effect', option('effect', kinds).map(([kind, name]) =>
+    [kind, ambient && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : name, effectIcon(kind)]));
   const intensity = (field, read) => set.add(slider({ label: t('cardStudio.effects.intensity'), min: 1, max: 3,
     read, write: write(field, 'intensity'), format: value => t(`cardStudio.effects.level.${value}`) }));
+  const opening = design => cardOpeningEffects(design)[0] ?? 'none';
+  const selectOpening = write('openEffect', 'kind');
   return [html('div', 'cs-effects',
     api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
     section(null,
-      picker({ label: 'cardStudio.effects.opening', kinds: OPENING_EFFECTS,
-        read: design => cardOpeningEffects(design)[0] ?? 'none', write: write('openEffect', 'kind') }),
+      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
+        read: opening, write: value => { if (opening(api.design()) !== value) selectOpening(value); } }), api, 'effect')),
       intensity('openEffect', design => design.openEffect.intensity),
       set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
     section(null,
-      picker({ label: 'cardStudio.effects.background', kinds: AMBIENT_EFFECTS, multiple: true,
-        read: design => cardBackgroundEffect(design).kinds, write: write('backgroundEffect', 'kinds') }),
+      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.background'), multiple: true,
+        placeholder: t('cardStudio.effects.empty'), options: options(AMBIENT_EFFECTS, true),
+        read: design => cardBackgroundEffect(design).kinds, write: write('backgroundEffect', 'kinds') }), api, 'effect')),
       intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity)))];
 }
 
@@ -1613,7 +1580,7 @@ const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner
   'card-paper': cardPaperPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
-  'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel, 'item-order': itemOrderPanel,
+  'card-item': cardItemPanel, stickers: stickersPanel, video: videoPanel,
   background: backgroundPanel, effects: effectsPanel, music: musicPanel, reply: replyPanel, sound: soundPanel, photos: photoPanel });
 
 /** Bảng của một nhóm công cụ: { nodes, set }. */

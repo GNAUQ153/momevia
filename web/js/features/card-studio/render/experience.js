@@ -5,7 +5,6 @@ import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { coverCopy } from './details.js';
-import { interactiveOpening } from './interactive-opening.js';
 import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
@@ -14,7 +13,7 @@ import { confettiBurst, renderRandomGift } from './random-gift.js';
 import { html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
-import { isPaperOpening, playCardOpening, playCardRiseSpin, playPocketPopup, playTearStrip } from './paper-openings.js';
+import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './paper-openings.js';
 import { playPaperSurprise } from './paper-surprises.js';
 import { playGiltPetalBurst } from './gilt-petal-burst.js';
 import { playButterflies } from './butterfly-flight.js';
@@ -407,30 +406,7 @@ export class CardExperience {
 
   #renderCover() {
     const design = this.#design;
-    this.element.toggleAttribute('data-gilt-letter', design.envelope.opening === 'gilt-letter');
-    const assetId = design.card.elements.find(item => item.type === 'image' && item.props.assetId)?.props.assetId;
-    const opener = this.#options.details && interactiveOpening(design.envelope.opening, design,
-      assetId && this.#options.assetUrl?.(assetId), trigger => {
-        this.#music.start();
-        this.#ambienceActive = true;
-        this.#options.onOpen?.();
-        this.openItem('card', trigger, { reveal: true });
-        const [kind] = cardOpeningEffects(design);
-        if (reducedMotion() || !isPaperOpening(kind) || this.#viewerKind !== 'content') return;
-        this.#effectPlayback = new AbortController();
-        void playCardOpening(this.#viewerCard.querySelector('.cs-viewer__card'), pageViewCard(design, this.#entryPage()),
-          { kind, intensity: design.openEffect.intensity, signal: this.#effectPlayback.signal });
-      });
-    this.element.toggleAttribute('data-interactive-opening', Boolean(opener));
-    if (opener) {
-      this.cover.replaceChildren(opener);
-      this.cover.hidden = !this.#viewer.hidden;
-      this.coverOpen.hidden = true;
-      this.element.removeAttribute('data-cover');
-      return;
-    }
-    const letter = design.envelope.opening === 'gilt-letter' && design.envelope.letter;
-    const copy = letter ? { kicker: letter.kicker, title: letter.title, date: letter.note } : coverCopy(design);
+    const copy = coverCopy(design);
     this.element.toggleAttribute('data-cover', Boolean(copy));
     this.element.style.setProperty('--cover-accent', this.#design.seal.color);
     // Bỏ phần trống: replaceChildren(null) sẽ in ra chữ "null" khi thiệp mời chưa có tên hoặc ngày sự kiện.
@@ -615,7 +591,7 @@ export class CardExperience {
     const openingEffects = [];
     // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
     // các trang A4 thông tin chi tiết nối liền bên dưới.
-    const revealCard = this.#design.mode === 'invitation' || this.#design.envelope.opening === 'gilt-letter';
+    const revealCard = this.#design.mode === 'invitation';
     const reveal = !quiet && revealCard && Boolean(this.#options.details) && Boolean(this.#cardItem);
     this.hint.hidden = true;
     this.cover.hidden = true;
@@ -849,13 +825,12 @@ export class CardExperience {
     if (this.#design) this.#renderCover();
   }
 
-  openItem(kind, origin, { reveal = false, animateCard = true, focus = true } = {}) {
+  openItem(kind, origin, { reveal = false, focus = true } = {}) {
     this.#effectPlayback?.abort();
     if (this.#options.editItem?.(kind, { reveal })) return;
     this.#returnFocus = focus ? origin : null;
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
-    if (this.element.hasAttribute('data-interactive-opening')) this.cover.hidden = true;
     this.#viewer.append(this.#corner);
     this.#viewer.setAttribute('aria-label', origin?.getAttribute('aria-label') ?? this.#options.labels.card);
     this.#scene.inert = true;
@@ -867,15 +842,7 @@ export class CardExperience {
     if (this.#ambienceActive) this.#renderAmbience();
     if (focus) (modal ? this.#back : controls ?? this.#back).focus({ preventScroll: true });
     if (reducedMotion()) return;
-    const [openingKind] = cardOpeningEffects(this.#design);
-    const spinInViewer = openingKind === CARD_PAPER_POPUP && this.element.hasAttribute('data-interactive-opening');
-    if (kind === 'card' && spinInViewer) {
-      if (!animateCard) return;
-      this.#effectPlayback = new AbortController();
-      void playCardRiseSpin(this.#viewerCard.querySelector('.cs-viewer__card'), pageViewCard(this.#design, this.#pageId), {
-        travel: this.#viewer.clientHeight, intensity: this.#design.openEffect.intensity, signal: this.#effectPlayback.signal,
-      });
-    } else if (!reveal && !modal) {
+    if (!reveal && !modal) {
       this.#viewerCard.animate([{ opacity: 0, transform: 'scale(.94) translateY(16px)' }, { opacity: 1, transform: 'none' }],
         { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
@@ -885,7 +852,7 @@ export class CardExperience {
 
   /** Mở thiệp chính rồi cuộn tới vùng nội dung chi tiết bên dưới (nút "Xem chi tiết sự kiện" trên phong thư). */
   openDetails(origin) {
-    this.openItem('card', origin, { animateCard: false });
+    this.openItem('card', origin);
     const details = this.#viewerCard.querySelector('.cs-details');
     if (!details) return;
     details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -905,7 +872,6 @@ export class CardExperience {
     this.#clock = null;
     if (this.#options.modalViewer) this.#viewer.close();
     this.#viewer.hidden = true;
-    if (this.element.hasAttribute('data-interactive-opening')) this.cover.hidden = false;
     if (this.#ambienceActive) this.#renderAmbience();
     this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();

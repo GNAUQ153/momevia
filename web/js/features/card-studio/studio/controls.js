@@ -2,6 +2,7 @@ import { t } from '../../../core/i18n.js';
 import { selectControl } from '../../../ui/select.js';
 import { createButton, createTextControl } from '../../../ui/controls.js';
 import { html } from '../render/paint.js';
+import { icon } from './icons.js';
 
 // Bộ điều khiển của bảng chỉnh sửa. Mỗi control trả về { node, update(design) } để Studio cập nhật giá trị
 // mà không dựng lại bảng (giữ nguyên con trỏ khi đang gõ).
@@ -90,12 +91,9 @@ export function swatches({ label, colors, read, write, custom, limit = 9 }) {
 /**
  * @param {{ label: string, options: [string, string, Node?][], read: Function, write: Function, columns?: number, multiple?: boolean, hint?: string }} spec
  */
-export function choices({ label, options, read, write, columns, multiple = false, hint, summary = false }) {
-  const group = html('div', 'cs-choices');
-  if (columns) group.style.setProperty('--columns', String(columns));
-  group.setAttribute('role', multiple ? 'group' : 'radiogroup');
-  group.setAttribute('aria-label', label);
-  const buttons = options.map(([value, text, art]) => {
+// Mỗi lựa chọn là một nút radio (hoặc checkbox khi chọn nhiều) có hình minh họa và tên.
+function choiceButtons(options, multiple, write) {
+  return options.map(([value, text, art]) => {
     const button = html('button', 'cs-choice');
     button.type = 'button';
     button.dataset.value = String(value);
@@ -105,16 +103,112 @@ export function choices({ label, options, read, write, columns, multiple = false
     button.addEventListener('click', () => write(value));
     return button;
   });
+}
+
+export function choices({ label, options, read, write, columns, multiple = false, hint }) {
+  const group = html('div', 'cs-choices');
+  if (columns) group.style.setProperty('--columns', String(columns));
+  group.setAttribute('role', multiple ? 'group' : 'radiogroup');
+  group.setAttribute('aria-label', label);
+  const buttons = choiceButtons(options, multiple, write);
   group.append(...buttons);
-  const status = summary ? html('div', 'cs-field__hint') : null;
   const node = field(label, group, hint);
-  if (status) node.append(status);
   return {
-    node, group,
+    node,
     update(design) {
       const value = read(design);
       for (const button of buttons) button.setAttribute('aria-checked', String(multiple ? value.includes(button.dataset.value) : button.dataset.value === String(value)));
-      if (status) status.textContent = value.length ? t('cardStudio.effects.selected', { names: options.filter(([kind]) => value.includes(kind)).map(([, name]) => name).join(', ') }) : t('cardStudio.effects.empty');
+    },
+  };
+}
+
+// Lựa chọn dạng thả xuống: nút hiện lựa chọn hiện tại, bấm thì xổ danh sách ngay bên dưới. Danh sách đẩy nội dung
+// xuống chứ không đè lên, để không bị cắt trong bảng trượt trên điện thoại. Mỗi dòng vẫn là radio/checkbox có hình
+// minh họa như lưới lựa chọn, nên huy hiệu khóa của gói thiệp gắn được như cũ. Chọn một: chọn xong thì đóng lại;
+// chọn nhiều: danh sách mở cho tới khi bấm ra ngoài, bấm lại nút hoặc nhấn Esc.
+export function choiceMenu({ label, options, read, write, multiple = false, placeholder = '', hint }) {
+  const list = html('div', 'cs-choices cs-choice-menu__list');
+  list.id = nextId();
+  list.hidden = true;
+  list.setAttribute('role', multiple ? 'group' : 'radiogroup');
+  list.setAttribute('aria-label', label);
+  const title = html('span', 'cs-field__label', label);
+  title.id = nextId();
+  const current = html('span', 'cs-choice-menu__current');
+  current.id = nextId();
+  const chevron = html('span', 'cs-choice-menu__chevron', icon('chevron-down', 18));
+  const trigger = createButton({ class: 'cs-choice-menu__trigger', 'aria-expanded': 'false', 'aria-controls': list.id,
+    'aria-labelledby': title.id + ' ' + current.id }, current, chevron);
+  const wrap = html('div', 'cs-choice-menu', trigger, list);
+  // Đóng sau khi cú bấm bên ngoài đã xong (không đóng lúc nhấn chuột xuống): danh sách thu lại làm nội dung bên dưới
+  // dịch lên, đóng sớm sẽ khiến cú bấm vào nút bên dưới trượt khỏi nút.
+  const outside = event => {
+    if (!wrap.contains(event.target)) setOpen(false);
+  };
+  const setOpen = (open, refocus = false) => {
+    if (open === !list.hidden) return;
+    list.hidden = !open;
+    wrap.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+    const doc = wrap.ownerDocument;
+    if (open) {
+      doc.addEventListener('click', outside, true);
+      const checked = list.querySelector('.cs-choice[aria-checked="true"]');
+      (checked ?? list.querySelector('.cs-choice'))?.focus({ preventScroll: true });
+      if (checked) list.scrollTop = Math.max(0, checked.offsetTop - list.clientHeight / 2 + checked.offsetHeight / 2);
+    } else {
+      doc.removeEventListener('click', outside, true);
+      if (refocus) trigger.focus();
+    }
+  };
+  trigger.addEventListener('click', () => setOpen(list.hidden));
+  trigger.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown' || !list.hidden) return;
+    event.preventDefault();
+    setOpen(true);
+  });
+  // Phím mũi tên đi giữa các dòng, Home/End về đầu/cuối, Esc đóng và trả focus về nút.
+  list.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false, true);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = [...list.querySelectorAll('.cs-choice')];
+    const index = items.indexOf(event.target.closest('.cs-choice'));
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : Math.min(items.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)));
+    event.preventDefault();
+    items[next]?.focus();
+  });
+  const buttons = choiceButtons(options, multiple, value => {
+    write(value);
+    if (!multiple) setOpen(false, true);
+  });
+  list.append(...buttons);
+  const node = html('div', 'cs-field', title, wrap);
+  if (hint) node.append(html('span', 'cs-field__hint', hint));
+  // Hình minh họa của một lựa chọn (bỏ qua tên và huy hiệu khóa).
+  const artOf = button => {
+    const art = button.firstElementChild;
+    return art && !art.matches('.cs-choice__label, .cs-plan-badge') ? art.cloneNode(true) : null;
+  };
+  return {
+    node,
+    update(design) {
+      const value = read(design);
+      const chosen = (multiple ? value : [value]).map(String);
+      for (const button of buttons) button.setAttribute('aria-checked', String(chosen.includes(button.dataset.value)));
+      const selected = buttons.filter(button => button.getAttribute('aria-checked') === 'true');
+      const names = selected.map(button => button.querySelector('.cs-choice__label').textContent).join(', ');
+      const badge = selected.find(button => button.classList.contains('is-plan-locked'))?.querySelector('.cs-plan-badge');
+      current.replaceChildren(...(selected.length ? [
+        html('span', 'cs-choice-menu__arts', ...selected.slice(0, 3).map(artOf).filter(Boolean)),
+        html('span', 'cs-choice__label', names),
+        badge ? badge.cloneNode(true) : null,
+      ].filter(Boolean) : [html('span', 'cs-choice-menu__placeholder', placeholder)]));
     },
   };
 }

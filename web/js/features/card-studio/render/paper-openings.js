@@ -129,15 +129,3 @@ export function playPocketPopup(insert, card, { mouth, top, intensity, compact, 
     cleanup();
   });
 }
-
-export function playCardRiseSpin(target, card, { travel, intensity, signal }) {
-  if (!target || signal.aborted) return;
-  const rise = 420;
-  const duration = rise + 510 + intensity * 70;
-  const turn = 'perspective(1200px) rotateY';
-  return play([[target, [
-    { transform: `translateY(${travel}px) ${turn}(0deg)`, easing: 'cubic-bezier(.2,.8,.2,1)' },
-    { transform: `translateY(0px) ${turn}(0deg)`, offset: rise / duration, easing: paperEasing },
-    { transform: `translateY(0px) ${turn}(360deg)` },
-  ], { duration }]], signal, cardBack(target, CARD_PAPER_POPUP, card.paper));
-}

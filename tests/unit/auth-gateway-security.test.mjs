@@ -125,7 +125,8 @@ test('Gateway thật: OAuth state cookies, PKCE và callback sai bị từ chố
     const url = new URL(result.data.url);
     assert.ok(url.searchParams.get('state')); assert.ok(url.searchParams.get('code_challenge'));
     const denied = await f.call(`/${provider}/callback?state=invalid&code=fixture`, { cookie: sessionCookie(result) });
-    assert.equal(denied.status, 403); assert.equal(denied.headers['set-cookie'], undefined);
+    assert.equal(denied.status, 302); assert.equal(denied.headers['set-cookie'], undefined);
+    assert.equal(new URL(denied.headers.location).search, `?oauth=expired&provider=${provider}`);
     assert.equal(denied.headers['cache-control'], 'no-store');
   }
   assert.equal(f.users.all().length, 0);

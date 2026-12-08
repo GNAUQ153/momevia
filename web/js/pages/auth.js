@@ -91,7 +91,6 @@ export function createAuthViews({ state, buttonLink }) {
         <div class="auth-showcase__art" data-auth-showcase aria-hidden="true">
           <div class="auth-showcase__halo auth-showcase__halo--outer"></div>
           <div class="auth-showcase__halo auth-showcase__halo--inner"></div>
-          <img class="auth-showcase__fallback" src="/assets/brand/auth-${story}.svg" alt="" loading="eager" decoding="async" width="330" height="330"/>
           ${SHOWCASE_SETS.map((id, index) => `<div class="auth-showcase__card" data-auth-set="${id}" data-slot="${index}"></div>`).join("")}
           <span class="auth-showcase__chip auth-showcase__chip--music">${icon("music", 15)} ${text("auth.showcase.chip.music")}</span>
           <span class="auth-showcase__chip auth-showcase__chip--gift">${icon("gift", 15)} ${text("auth.showcase.chip.gift")}</span>

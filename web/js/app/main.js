@@ -872,7 +872,7 @@ function setMobileMenu(trigger, menu, open) {
   setAttr(trigger, "aria-label", message(open ? "shell.nav.closeMenu" : "shell.nav.openMenu"));
 }
 // Khi rời breakpoint menu thu gọn, đóng menu và chuyển focus về nav desktop.
-const desktopNavigation = window.matchMedia("(min-width: 1151px)");
+const desktopNavigation = window.matchMedia("(min-width: 1000px)");
 desktopNavigation.addEventListener("change", ({ matches }) => {
   if (!matches) return;
   const menu = document.getElementById("mobile-nav");

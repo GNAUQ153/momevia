@@ -9,8 +9,8 @@ const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'ut
 test('Register có thể gửi kiểm tra ngay cả khi chưa điền; hai checkbox vẫn bắt buộc', () => {
   const views = createAuthViews({ state: { user: null, providers: { google: true, zalo: true } }, buttonLink: () => '' });
   const login = views.authPage('login'), register = views.authPage('register');
-  assert.match(login, /auth-login\.svg/);
-  assert.match(register, /auth-register\.svg/);
+  // Ảnh dự phòng phong thư/hộp quà đã gỡ: aside chỉ dùng phong thư thật của Studio.
+  for (const page of [login, register]) assert.doesNotMatch(page, /auth-showcase__fallback|\/assets\/brand\/auth-/);
   assert.match(register, /id="register-form" class="auth-form" novalidate/);
   assert.match(register, /auth-submit" type="submit">/);
   assert.equal((register.match(/required data-auth-consent/g) || []).length, 2);
@@ -30,11 +30,8 @@ test('Validation đặt trước loading/API, controller login vẫn độc lậ
   assert.match(main, /if \(form.id === "register-form" && !validateRegistrationForm\(form\)\) return;\s*if \(submit\) submit.disabled = true;/);
   assert.match(main, /if \(form.id === "register-form"\) setRegistrationPending\(form, false\)/);
 });
-test('Artwork cục bộ và nội dung dịch riêng cho hai form', () => {
+test('Nội dung dịch riêng cho hai form', () => {
   for (const mode of ['login','register']) {
-    const svg = read(`web/assets/brand/auth-${mode}.svg`);
-    assert.match(svg, /<svg/);
-    assert.doesNotMatch(svg, /<script|<foreignObject|\bhref=/i);
     for (const locale of ['vi','en']) {
       const dictionary = JSON.parse(read(`web/assets/locales/${locale}.json`));
       for (const key of ['lineOne','lineTwo','description']) assert.ok(dictionary[`auth.showcase.${mode}.${key}`]);

@@ -241,20 +241,6 @@ body.is-auth-entry .site-header .nav-actions > .locale-control {
 }
 
 /* Sân khấu: ba phong thư thật xếp hình quạt, phong thư phía trước đổi lượt. */
-.auth-showcase__art > .auth-showcase__fallback {
-  position: relative;
-  z-index: 2;
-  width: 62%;
-  height: auto;
-  filter: drop-shadow(0 24px 32px #12092194);
-  transition: opacity 400ms ease;
-}
-
-.auth-showcase__art.is-ready .auth-showcase__fallback {
-  position: absolute;
-  opacity: 0;
-}
-
 .auth-showcase__card {
   position: absolute;
   inset: 0;

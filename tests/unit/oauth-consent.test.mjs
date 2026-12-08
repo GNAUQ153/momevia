@@ -119,3 +119,38 @@ test('Google recovery không tự tạo tài khoản hoặc ghi consent giả ch
     assert.deepEqual(f.issued, ['legacy']); assert.equal(f.rows[0].registrationConsent, undefined);
   } finally { globalThis.fetch = previous; }
 });
+
+test('Callback lỗi chuyển về /login kèm lý do cố định, không trả JSON thô và không cấp cookie', async () => {
+  const f = fixture(); const previous = globalThis.fetch; const log = console.error; const logged = [];
+  console.error = line => logged.push(String(line));
+  const timeout = () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); };
+  const offline = () => { throw new TypeError('fetch failed'); };
+  const brokenJson = async () => new Response('<html>', { status: 200 });
+  try {
+    for (const provider of ['google', 'zalo']) {
+      const expect = async (result, reason) => {
+        assert.equal(result.status, 302);
+        assert.equal(result.headers.location, `https://momevia.example/login?oauth=${reason}&provider=${provider}`);
+        assert.equal(result.headers['cache-control'], 'no-store');
+        assert.equal(result.headers['set-cookie'], undefined);
+        assert.equal(result.data, null);
+      };
+      const flow = () => f.start(provider, { consent: registrationConsent(true, true) });
+      await expect(await f.call(`/${provider}/callback?error=access_denied`), 'cancelled');
+      await expect(await f.call(`/${provider}/callback?state=wrong&code=x`), 'expired');
+      for (const [mock, reason] of [[timeout, 'timeout'], [offline, 'timeout'], [brokenJson, 'failed']]) {
+        globalThis.fetch = mock;
+        await expect(await f.callback(provider, await flow()), reason);
+      }
+      globalThis.fetch = f.mockFetch;
+      for (const [failure, reason] of [[new Error('db down'), 'server'], [Object.assign(new Error('locked'), { status: 403, messageKey: 'errors.auth.accountLocked' }), 'locked']]) {
+        const broken = fixture();
+        broken.service.users.findByProvider = async () => { throw failure; };
+        await expect(await broken.callback(provider, await broken.start(provider, { consent: registrationConsent(true, true) })), reason);
+      }
+    }
+    assert.equal(f.issued.length, 0);
+    assert.ok(logged.some(line => line === 'Momevia OAuth google callback: server (Error)'));
+    assert.ok(logged.every(line => !line.includes('db down') && !line.includes('fixture')));
+  } finally { globalThis.fetch = previous; console.error = log; }
+});

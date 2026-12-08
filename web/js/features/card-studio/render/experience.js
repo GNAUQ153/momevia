@@ -10,7 +10,7 @@ import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
 import { confettiBurst, renderRandomGift } from './random-gift.js';
-import { html, svg } from './paint.js';
+import { backgroundPattern, html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
 import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './paper-openings.js';
@@ -18,6 +18,7 @@ import { playPaperSurprise } from './paper-surprises.js';
 import { playGiltPetalBurst } from './gilt-petal-burst.js';
 import { playButterflies } from './butterfly-flight.js';
 import { boxingGloveImage, playBoxingGlove } from './boxing-glove.js';
+import { JACK_IN_THE_BOX, JACK_SECONDS, playJackInTheBox } from './jack-in-the-box.js';
 import { stickerFootprint } from './sticker.js';
 
 // Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
@@ -25,6 +26,7 @@ export function applyBackground(node, { kind, color, accent }) {
   const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
   const layers = {
     solid: 'none',
+    'circus-sunburst': `repeating-conic-gradient(from -5deg, ${accent} 0deg 10deg, transparent 10deg 20deg)`,
     argyle: [
       'radial-gradient(circle, #b99a48 0 4px, transparent 4.5px)',
       'repeating-linear-gradient(63deg, transparent 0 47px, rgb(211 179 86 / 34%) 47px 48px, transparent 48px 96px)',
@@ -40,8 +42,9 @@ export function applyBackground(node, { kind, color, accent }) {
   };
   const sizes = { gingham: '56px 56px', dots: '28px 28px', confetti: '46px 46px, 92px 92px', stripe: 'auto', paper: 'auto', solid: 'auto', argyle: '108px 212px, auto, auto, auto, auto' };
   node.style.backgroundColor = color;
-  node.style.backgroundImage = layers[kind] ?? 'none';
-  node.style.backgroundSize = sizes[kind] ?? 'auto';
+  const tile = Object.hasOwn(layers, kind) ? null : backgroundPattern(kind, accent);
+  node.style.backgroundImage = layers[kind] ?? tile?.image ?? 'none';
+  node.style.backgroundSize = sizes[kind] ?? tile?.size ?? 'auto';
 }
 
 // Hiệu ứng bất ngờ theo chủ đề (plan cho engine hạt PixiJS); cường độ 1..3 nhân số hạt.
@@ -575,6 +578,14 @@ export class CardExperience {
   async open({ quiet = false, previewEffect = false, silent = false, focus = true } = {}) {
     if (this.opened || this.#opening || this.#closing || !this.#design) return;
     // Nhạc nền bắt đầu ngay trong lần chạm mở thư (Safari chỉ cho phát âm thanh trong thao tác của người dùng).
+    const kinds = cardOpeningEffects(this.#design);
+    const jackSelected = kinds.includes(JACK_IN_THE_BOX);
+    const jack = jackSelected && !quiet && !reducedMotion();
+    const jackAudio = jack && !silent ? Symbol() : null;
+    if (jackAudio) {
+      this.#sounds.prepareJack();
+      this.#music.hold(jackAudio);
+    }
     if (!quiet && !silent) this.#music.start();
     const opening = Symbol();
     const document = this.element.ownerDocument;
@@ -583,7 +594,6 @@ export class CardExperience {
     let calm = quiet || reducedMotion();
     const compact = Boolean(this.#options.closeLabel);
     if (compact) this.element.setAttribute('data-stage-expanded', '');
-    const kinds = cardOpeningEffects(this.#design);
     const [openingKind] = kinds;
     const riseSpin = openingKind === CARD_RISE_SPIN;
     const paperPopup = openingKind === CARD_PAPER_POPUP;
@@ -614,7 +624,7 @@ export class CardExperience {
         }
         calm ||= reducedMotion();
       }
-      const sound = this.#design.openEffect.sound && !calm && !silent;
+      const sound = !jackSelected && this.#design.openEffect.sound && !calm && !silent;
       if (!calm && openingKind === 'tear-strip') {
         await playTearStrip(this.#envelope.body, this.#design.envelope.color, this.#design.seal.color, signal);
         if (this.#opening !== opening) return;
@@ -646,6 +656,13 @@ export class CardExperience {
         },
       });
       if (this.#opening !== opening) return;
+      if (!calm && signal && jack) {
+        await playJackInTheBox(this.element, this.#envelope, {
+          intensity, signal, onPop: jackAudio ? () => this.#sounds.jack(JACK_SECONDS) : undefined,
+        });
+        if (this.#opening !== opening || signal.aborted) return;
+        if (jackAudio) this.#music.release(jackAudio);
+      }
       this.#ambienceActive = !quiet;
       if (this.#ambienceActive) this.#renderAmbience();
       this.#envelope.items.classList.add('is-risen');
@@ -676,7 +693,7 @@ export class CardExperience {
       if (quiet) return;
       this.#options.onOpen?.();
       if (!calm && this.#viewer.hidden) for (const kind of kinds) {
-        if (!isPaperOpening(kind) && !['butterfly-flock', 'boxing-glove', 'gilt-petal-burst', CARD_RISE_SPIN, CARD_PAPER_POPUP].includes(kind) && !isFlowerBloom(kind)) void this.#surprise(kind);
+        if (!isPaperOpening(kind) && !['butterfly-flock', 'boxing-glove', 'gilt-petal-burst', JACK_IN_THE_BOX, CARD_RISE_SPIN, CARD_PAPER_POPUP].includes(kind) && !isFlowerBloom(kind)) void this.#surprise(kind);
       }
       if (reveal && this.#viewer.hidden) {
         // Để người nhận kịp thấy thiệp nằm trên phong thư (và hiệu ứng bất ngờ) rồi mới phóng to.
@@ -692,6 +709,7 @@ export class CardExperience {
     } catch (error) {
       if (error.name !== 'AbortError') throw error;
     } finally {
+      if (jackAudio) this.#music.release(jackAudio);
       if (this.#opening === opening) this.#opening = null;
     }
   }

@@ -208,7 +208,6 @@ export function createLayout({ state, header, footer }) {
           <button type="button" class="icon-button nav-toggle" data-action="toggle-menu" ${attr("aria-label", "shell.nav.openMenu")} aria-expanded="false" aria-controls="mobile-nav">${icon("menu", 22)}</button>
           ${signedIn ? "" : `<div class="nav-auth">
             <a class="btn btn--dark login-trigger" href="/login" data-link>${text("shell.pages.login")}</a>
-            <a class="btn btn--outline" href="/register" data-link>${text("shell.pages.register")}</a>
           </div>`}
         </div>
       </div>
@@ -227,7 +226,7 @@ export function createLayout({ state, header, footer }) {
         ${mobileLinks.join("")}
         ${signedIn
           ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>`
-          : `<a href="/login" data-link>${text("shell.pages.login")}</a><a href="/register" data-link>${text("shell.pages.register")}</a>`}
+          : ''}
         ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
         ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a>` : ''}
       </nav>

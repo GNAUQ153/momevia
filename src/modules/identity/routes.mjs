@@ -248,7 +248,34 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
       res.end();
     });
   }
-  router.on('GET', '/google/callback', async ({req, res, url}) => {
+  // Callback là điều hướng cả trang: lỗi phải đưa người dùng về trang đăng nhập kèm lý do,
+  // không được để trình duyệt hiện JSON thô. Lý do chỉ thuộc một tập cố định để không lộ chi tiết.
+  function oauthFailure(error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError' || (error instanceof TypeError && /fetch/i.test(error.message))) return 'timeout';
+    const key = String(error?.messageKey || '');
+    if (key === 'errors.auth.oauthSession') return 'expired';
+    if (key === 'errors.auth.accountLocked') return 'locked';
+    if (key.endsWith('Cancelled')) return 'cancelled';
+    if (key.startsWith('errors.auth.') || error instanceof SyntaxError) return 'failed';
+    return 'server';
+  }
+  function oauthCallback(provider, handler) {
+    return async context => {
+      try {
+        await handler(context);
+      } catch (error) {
+        const { res } = context;
+        if (res.headersSent) return res.end();
+        const reason = oauthFailure(error);
+        if (reason === 'server' || reason === 'timeout') console.error(`Momevia OAuth ${provider} callback: ${reason}${reason === 'server' ? ` (${error?.name || 'Error'})` : ''}`);
+        const query = new URLSearchParams({ oauth: reason, provider });
+        res.writeHead(302, { location: `${config.baseUrl}/login?${query}`, 'cache-control': 'no-store' });
+        res.end();
+      }
+    };
+  }
+  const providerTimeout = () => AbortSignal.timeout(12000);
+  router.on('GET', '/google/callback', oauthCallback('google', async ({req, res, url}) => {
     if (url.searchParams.has('error')) throw localizedError(401, 'errors.auth.googleCancelled');
     const context = service.consumeState(req, 'google', url.searchParams.get('state'));
     const code = url.searchParams.get('code');
@@ -257,19 +284,19 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ code, client_id: config.googleId, client_secret: config.googleSecret, redirect_uri: config.googleCallback, grant_type: 'authorization_code', code_verifier: context.verifier }),
-      signal: AbortSignal.timeout(10000),
+      signal: providerTimeout(),
     });
     const token = await response.json();
     if (!response.ok || !token.access_token) throw localizedError(401, 'errors.auth.googleFailed');
     const infoResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
       headers: { authorization: `Bearer ${token.access_token}` },
-      signal: AbortSignal.timeout(10000),
+      signal: providerTimeout(),
     });
     const info = await infoResponse.json();
     if (!infoResponse.ok || !info.sub) throw localizedError(401, 'errors.auth.googleProfile');
     await service.finishOAuth(res, 'google', { id: info.sub, name: info.name || info.email || 'Người dùng Google', email: info.email, avatar: info.picture }, context);
-  });
-  router.on('GET', '/zalo/callback', async ({req, res, url}) => {
+  }));
+  router.on('GET', '/zalo/callback', oauthCallback('zalo', async ({req, res, url}) => {
     if (url.searchParams.has('error')) throw localizedError(401, 'errors.auth.zaloCancelled');
     const context = service.consumeState(req, 'zalo', url.searchParams.get('state'));
     const code = url.searchParams.get('code');
@@ -278,17 +305,17 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', secret_key: config.zaloSecret },
       body: new URLSearchParams({ code, app_id: config.zaloId, grant_type: 'authorization_code', code_verifier: context.verifier }),
-      signal: AbortSignal.timeout(10000),
+      signal: providerTimeout(),
     });
     const token = await response.json();
     if (!response.ok || !token.access_token) throw localizedError(401, 'errors.auth.zaloFailed');
     const infoResponse = await fetch('https://graph.zalo.me/v2.0/me?fields=id,name,picture', {
       headers: { access_token: token.access_token },
-      signal: AbortSignal.timeout(10000),
+      signal: providerTimeout(),
     });
     const info = await infoResponse.json();
     if (!infoResponse.ok || !info.id || info.error) throw localizedError(401, 'errors.auth.zaloProfile');
     await service.finishOAuth(res, 'zalo', { id: info.id, name: info.name || 'Người dùng Zalo', avatar: info.picture?.data?.url }, context);
-  });
+  }));
 
 }

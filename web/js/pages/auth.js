@@ -9,9 +9,15 @@ const SHOWCASE_PERKS = {
   register: [["mail", "envelope"], ["calendar", "rsvp"], ["send", "link"]],
 };
 
+const OAUTH_FAILURES = new Set(["cancelled", "expired", "failed", "locked", "server", "timeout"]);
+
 export function createAuthViews({ state, buttonLink }) {
-  function authPage(mode = "login", { oauthConsent = false } = {}) {
+  function authPage(mode = "login", { oauthConsent = false, oauthError = null } = {}) {
     const registering = mode === "register";
+    // Lỗi từ callback Google/Zalo được máy chủ chuyển về đây; chỉ nhận lý do và nhà cung cấp trong danh sách cho phép.
+    const failureProvider = oauthError && { google: "Google", zalo: "Zalo" }[oauthError.provider];
+    const formNotice = registering && oauthConsent ? text("auth.providers.consentRequired")
+      : failureProvider && OAUTH_FAILURES.has(oauthError.reason) ? text(`auth.providers.failure.${oauthError.reason}`, { provider: failureProvider }) : "";
     if (state.user)
       return `<section class="auth-page"><div class="container auth-signed-in"><div class="auth-signed-in__icon">${icon("check-circle", 30)}</div><h1>${text("auth.signedIn.title")}</h1><p>${text("auth.signedIn.description")}</p>${buttonLink("/studio", text("auth.signedIn.studio"))}</div></section>`;
 
@@ -85,7 +91,6 @@ export function createAuthViews({ state, buttonLink }) {
         <div class="auth-showcase__art" data-auth-showcase aria-hidden="true">
           <div class="auth-showcase__halo auth-showcase__halo--outer"></div>
           <div class="auth-showcase__halo auth-showcase__halo--inner"></div>
-          <img class="auth-showcase__fallback" src="/assets/brand/auth-${story}.svg" alt="" loading="eager" decoding="async" width="330" height="330"/>
           ${SHOWCASE_SETS.map((id, index) => `<div class="auth-showcase__card" data-auth-set="${id}" data-slot="${index}"></div>`).join("")}
           <span class="auth-showcase__chip auth-showcase__chip--music">${icon("music", 15)} ${text("auth.showcase.chip.music")}</span>
           <span class="auth-showcase__chip auth-showcase__chip--gift">${icon("gift", 15)} ${text("auth.showcase.chip.gift")}</span>
@@ -121,7 +126,7 @@ export function createAuthViews({ state, buttonLink }) {
           ${passwordField("password", text("auth.fields.password"), registering ? "new-password" : "current-password")}
           ${registering ? passwordRules + passwordField("confirmPassword", text("auth.fields.confirmPassword"), "new-password") : `<p class="auth-recovery-link"><a href="/recover" data-link>${text("auth.recovery.link")}</a></p>`}
           ${agreements}
-          <p class="auth-inline-error"${registering && oauthConsent ? ' role="alert"' : " hidden"} id="auth-form-error" tabindex="-1">${registering && oauthConsent ? text("auth.providers.consentRequired") : ""}</p>
+          <p class="auth-inline-error"${formNotice ? ' role="alert"' : " hidden"} id="auth-form-error" tabindex="-1">${formNotice}</p>
           ${registering ? `<p class="auth-recovery-link" data-existing-account hidden><a href="/login" data-link>${text("shell.pages.login")}</a> · <a href="/recover" data-link>${text("auth.recovery.link")}</a></p>` : ''}
           ${buttonMarkup({ class: 'btn btn--dark btn--wide auth-submit', type: 'submit' }, `
             <span data-auth-submit-label>${text(registering ? "auth.register.submit" : "shell.pages.login")}</span>

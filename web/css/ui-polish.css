@@ -179,33 +179,6 @@
 
 }
 
-/* Six navigation entries need a compact-menu fallback on narrow laptops. */
-
-@media (min-width: 901px) and (max-width: 1020px) {
-  .nav-links, .nav-studio {
-    display: none !important;
-  }
-
-  .nav-toggle {
-    display: flex !important;
-  }
-
-  .mobile-nav:not([hidden]) {
-    display: block;
-    max-height: calc(100svh - 84px);
-    overflow: auto;
-    padding: 7px 22px 20px;
-    border-top: 1px solid var(--line);
-    background: #fff;
-  }
-
-  .mobile-nav a {
-    font-size: 14px;
-    font-weight: 700;
-  }
-
-}
-
 @media (max-width: 680px) {
   .pricing-page {
     padding-top: 24px;

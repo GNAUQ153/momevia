@@ -214,7 +214,7 @@ function stickerList(api, set, target) {
   let loopControls = [];
   set.add({ node: list, update(design) {
     const items = target === 'envelope' ? design.envelope.stickers : [];
-    const nextKey = JSON.stringify(items.map(item => [item.id, item.hidden, item.props.sticker, item.props.animate, item.props.photoAssetIds, item.props.videoAssetId]));
+    const nextKey = JSON.stringify(items.map(item => [item.id, item.hidden, item.props.sticker, item.props.animate, item.props.flipX, item.props.photoAssetIds, item.props.videoAssetId]));
     if (rowKey === nextKey) {
       for (const control of loopControls) control.update(design);
       return;
@@ -229,6 +229,15 @@ function stickerList(api, set, target) {
         iconButton('trash', t('cardStudio.layer.delete'), () => api.removeEnvelopeSticker(model.id)));
       row.classList.toggle('is-hidden', Boolean(model.hidden));
       const sticker = stickerById(model.props.sticker);
+      if (target === 'envelope') {
+        const flip = createButton({ class: 'cs-icon-button', title: t('cardStudio.sticker.flipX'),
+          'aria-label': t('cardStudio.sticker.flipX'), 'aria-pressed': String(Boolean(model.props.flipX)) }, '\u2194');
+        flip.addEventListener('click', () => api.update(next => {
+          const item = next.envelope.stickers.find(entry => entry.id === model.id);
+          if (item) item.props.flipX = !item.props.flipX;
+        }, t('cardStudio.history.sticker')));
+        row.insertBefore(flip, row.children[1]);
+      }
       if (sticker?.themes.includes('geometry')) {
         const colors = ['color', 'accent'].map(key => swatches({
           label: t('cardStudio.sticker.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
@@ -422,7 +431,7 @@ function cardPaperPanel(api, set) {
     format: value => value + '%',
   });
   const borderThickness = set.add({ node: thickness.node, update(design) {
-    thickness.node.hidden = !['christmas-plaid', 'leopard-print'].includes(design.card.border);
+    thickness.node.hidden = !['christmas-plaid', 'leopard-print', 'circus-print'].includes(design.card.border);
     thickness.update(design);
   } });
   const template = cardTemplate(api.design().templateId);
@@ -481,6 +490,8 @@ export function elementPanel(model, api) {
       set.add(textToolbar({ read, colors: palette(model.props.color),
         update: (patch, key, merge) => api.updateElement(model.id, item => Object.assign(item.props, patch), key, merge) })),
       set.add(fontPicker(api, model, read)),
+      set.add(slider({ label: t('cardStudio.text.curve'), min: -100, max: 100, step: 5,
+        read: design => read(design, 'curve') ?? 0, write: prop('curve') })),
       set.add(textInput({ label: t('cardStudio.text.emphasis'), max: CARD_LIMITS.text,
         read: design => read(design, 'emphasis') ?? '', write: prop('emphasis') }))));
   } else if (model.type === 'randomGift') {
@@ -507,6 +518,8 @@ export function elementPanel(model, api) {
       set.add(textInput({ label: t('cardStudio.photo.caption'), max: 240, read: design => read(design, 'caption') ?? '', write: prop('caption') }))));
   } else if (model.type === 'sticker') {
     const sticker = stickerById(model.props.sticker);
+    nodes.push(set.add(toggle({ label: t('cardStudio.sticker.flipX'), read: design => read(design, 'flipX') ?? false,
+      write: prop('flipX', false) })));
     if (!sticker?.src && model.props.sticker !== UPLOADED_STICKER) nodes.push(section(t('cardStudio.sticker.title'),
       set.add(swatches({ label: t('cardStudio.sticker.color'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'color') ?? STICKERS.find(item => item.id === model.props.sticker)?.color, write: prop('color') })),
       set.add(swatches({ label: t('cardStudio.sticker.accent'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'accent') ?? STICKERS.find(item => item.id === model.props.sticker)?.accent, write: prop('accent') })),
@@ -1091,7 +1104,9 @@ function stickersPanel(api, set) {
         : [html('span', '', t('cardStudio.packet.noSticker'))]));
     } }),
     itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
-      write: animate => api.patchItem('sticker', { animate }) }))),
+      write: animate => api.patchItem('sticker', { animate }) })),
+    itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.flipX'),
+      read: design => design.items.sticker?.flipX ?? false, write: flipX => api.patchItem('sticker', { flipX }) }))),
     set.add(stickerPicker(api, 'insert', (stickerId, assetId) => api.setItem('sticker', { kind: 'sticker', stickerId, ...(assetId ? { assetId } : {}) }), () => stickerIdOf(api.design())))];
 }
 
@@ -1558,6 +1573,17 @@ function customPagePanel(api, set) {
         if (!page) return;
         if (value) page.patternOverride = value;
         else delete page.patternOverride;
+      }, t('cardStudio.history.card')),
+    })),
+    set.add(dropdown({
+      label: t('cardStudio.card.border'),
+      options: [['', t('cardStudio.replyCard.inherit')], ...option('border', CARD_CHOICES.cardBorder)],
+      read: design => cardPages(design).find(page => page.id === id)?.borderOverride ?? '',
+      write: value => api.update(design => {
+        const page = cardPages(design).find(entry => entry.id === id);
+        if (!page) return;
+        if (value) page.borderOverride = value;
+        else delete page.borderOverride;
       }, t('cardStudio.history.card')),
     })),
     section(t('cardStudio.page.content'), html('p', 'cs-panel__note', t('cardStudio.page.contentHint')),

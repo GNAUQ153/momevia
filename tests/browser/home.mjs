@@ -19,10 +19,8 @@ export async function runHomeBrowser(base) {
         const page = await context.newPage();
         const messages = language === 'vi' ? vi : en;
         const headerAuth = page.locator('#site-header .nav-auth');
-        const authLinks = [
-          [messages['shell.pages.login'], '/login'],
-          [messages['shell.pages.register'], '/register'],
-        ];
+        // Header chỉ còn nút Đăng nhập; Đăng ký nằm trên trang đăng nhập.
+        const headerLinks = [[messages['shell.pages.login'], '/login']];
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         if (language === 'en') await context.addInitScript(() => localStorage.setItem('momevia-locale', 'en'));
@@ -69,23 +67,34 @@ export async function runHomeBrowser(base) {
             assert.equal(await season.locator('[data-season-link]').getAttribute('href'), '/explore?style=christmas');
           }
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width, `${width}: no horizontal overflow`);
-          for (const [name, href] of authLinks) {
+          assert.equal(await headerAuth.locator('a[href="/register"]').count(), 0, `${language}, ${width}px: header has no register button`);
+          for (const [name, href] of headerLinks) {
             const link = headerAuth.getByRole('link', { name, exact: true });
             assert.equal(await link.getAttribute('href'), href);
             const bounds = await link.boundingBox();
             assert(bounds && bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= width,
               `${language}, ${width}px: ${name} is visible in the header before opening the menu`);
+            if (width < 1000) {
+              // Tablet/mobile: header một hàng, nút Đăng nhập đứng trước nút menu ở cuối hàng.
+              const toggle = await page.locator('#site-header [data-action="toggle-menu"]').boundingBox();
+              assert(Math.abs((toggle.y + toggle.height / 2) - (bounds.y + bounds.height / 2)) <= 2 && toggle.x >= bounds.x + bounds.width,
+                `${language}, ${width}px: login sits on the header row before the menu button`);
+              assert(toggle.x + toggle.width <= width, `${language}, ${width}px: menu button stays on screen`);
+            } else {
+              // Từ 1000px: menu đầy đủ như desktop, không có nút menu.
+              assert.equal(await page.locator('#site-header .nav-links').isVisible(), true, `${language}, ${width}px: desktop links visible`);
+              assert.equal(await page.locator('#site-header [data-action="toggle-menu"]').isVisible(), false, `${language}, ${width}px: no menu button`);
+            }
           }
-          if (width === 1024) {
+          if (width === 820) {
             const toggle = page.locator('#site-header [data-action="toggle-menu"]');
             const compactMenu = page.locator('#mobile-nav');
-            assert.equal(await page.locator('#site-header .nav-links').isVisible(), false, 'desktop links collapse at 1024px');
+            assert.equal(await page.locator('#site-header .nav-links').isVisible(), false, 'desktop links collapse on tablet');
             await toggle.click();
             await compactMenu.waitFor({ state: 'visible' });
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-            for (const [name, href] of authLinks) {
-              assert.equal(await compactMenu.getByRole('link', { name, exact: true }).getAttribute('href'), href);
-            }
+            // Đăng nhập nằm trên header; menu không lặp lại Đăng nhập/Đăng ký.
+            assert.equal(await compactMenu.locator('a[href="/login"], a[href="/register"]').count(), 0);
             const exploreToggle = compactMenu.locator('[data-nav-type="invitation"]');
             await exploreToggle.click();
             await compactMenu.locator('[data-nav-panel="invitation"]').waitFor({ state: 'visible' });
@@ -154,6 +163,9 @@ export async function runHomeBrowser(base) {
             assert.equal(await greeting.evaluate(node => node === node.ownerDocument.activeElement), true);
             await trigger.click();
             await verifyCardTypeFilter(page, base, 'invitation');
+            // Chuột còn nằm trên liên kết vừa bấm nên menu theo dịp có thể mở lại; rời chuột để menu đóng.
+            await page.mouse.move(10, 600);
+            await exploreMenu.waitFor({ state: 'hidden' });
             await page.locator('.design-sets-filters [type="reset"]').click();
             await page.waitForURL(new URL('/explore', base).href);
             assert.equal(await page.locator('[name="cardType"]:checked').count(), 0);
@@ -229,7 +241,7 @@ export async function runHomeBrowser(base) {
             await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `home-${language}-390.png`), fullPage: true });
           }
         }
-        for (const [name, href] of authLinks) {
+        for (const [name, href] of headerLinks) {
           await page.goto(base);
           await headerAuth.getByRole('link', { name, exact: true }).tap();
           await page.waitForURL(new URL(href, base).href);

@@ -13,6 +13,7 @@ import { createStudioActions } from './studio-actions.js';
 import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import { mountCoverLoading } from '../core/cover-loading.js';
+import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
 import { ensureFullStyles } from '../core/client-styles.js';
 import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
 import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
@@ -761,7 +762,10 @@ async function render({ transition = false, resetScroll = false } = {}) {
     else if (route === "login" || route === "register") {
       if (state.user && await finishAuthentication(state.user, null, { defaultTarget: null })) return;
       if (generation !== renderGeneration) return;
-      showPage(authPage(route, { oauthConsent: new URLSearchParams(location.search).get("oauth") === "consent" }));
+      const authQuery = new URLSearchParams(location.search);
+      const oauthReason = authQuery.get("oauth");
+      showPage(authPage(route, { oauthConsent: oauthReason === "consent",
+        oauthError: oauthReason && oauthReason !== "consent" ? { reason: oauthReason, provider: authQuery.get("provider") } : null }));
       if (route === "register") mountRegistration(main);
       else mountAuthEntry(main);
       const lifetime = new AbortController();
@@ -786,6 +790,12 @@ async function render({ transition = false, resetScroll = false } = {}) {
   } catch (error) {
     if (generation !== renderGeneration || error.name === "AbortError") return;
     if (error.status === 410 && /^\/g\/[^/]+\/?$/.test(location.pathname)) showClosedGift(error);
+    else if (isModuleLoadError(error)) {
+      // Thiếu chunk JS: tự tải lại một lần để lấy bản mới; vẫn lỗi thì hiện nút tải lại (link thường, không qua router).
+      if (reloadAfterModuleError()) return;
+      showPage(errorPage(message("system.error.moduleLoad"),
+        `<a class="btn btn--dark" href="${e(location.pathname + location.search)}">${icon("rotate-ccw", 17)} ${text("system.error.reload")}</a>`));
+    }
     else showPage(errorPage(errorCopy(error, message("system.error.unknown"))));
   } finally {
     if (generation === renderGeneration && committed) {
@@ -862,7 +872,7 @@ function setMobileMenu(trigger, menu, open) {
   setAttr(trigger, "aria-label", message(open ? "shell.nav.closeMenu" : "shell.nav.openMenu"));
 }
 // Khi rời breakpoint menu thu gọn, đóng menu và chuyển focus về nav desktop.
-const desktopNavigation = window.matchMedia("(min-width: 1151px)");
+const desktopNavigation = window.matchMedia("(min-width: 1000px)");
 desktopNavigation.addEventListener("change", ({ matches }) => {
   if (!matches) return;
   const menu = document.getElementById("mobile-nav");

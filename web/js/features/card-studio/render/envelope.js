@@ -236,7 +236,7 @@ function flapFaces(design, stickers, assetUrl) {
   return { node, seal: flap.seal };
 }
 
-const SEAL_MARKS = Object.freeze({
+export const SEAL_MARKS = Object.freeze({
   heart: 'M50 64C38 56 31 49 33 42C35 35 45 34 50 41C55 34 65 35 67 42C69 49 62 56 50 64Z',
   star: 'M50 30L56 44L71 45L59 54L63 69L50 61L37 69L41 54L29 45L44 44Z',
   flower: 'M50 40a8 8 0 1 1 0 .1ZM50 60a8 8 0 1 1 0 .1ZM40 50a8 8 0 1 1 0 .1ZM60 50a8 8 0 1 1 0 .1Z',

@@ -431,6 +431,16 @@ export class GiftService {
     if (!await matchesGiftPassword(password, gift.passwordHash)) throw localizedError(403, 'gift.password.wrong');
     return issueGiftGrant(gift, this.config.jwtSecret);
   }
+  async sharePreview(slug) {
+    const gift = await this.validatePublicSlug(slug);
+    requireActiveGift(gift);
+    // Link previews are fetched without a recipient session. A gated gift gets
+    // the default envelope, including when the request comes from its owner.
+    if ((gift.access?.open ?? 'link') !== 'link' || Object.hasOwn(gift, 'passwordHash')
+      || gift.deliveryMode === 'roster' || ['self', 'list'].includes(gift.recipientMode)
+      || (gift.documentSnapshot && this.canvas && !this.canvas.flags.read)) return null;
+    return gift;
+  }
   async publicGift(slug, invite, token, grant) {
     const gift = await this.validatePublicSlug(slug, invite);
     const { canSend, canRead, replyAudience, repliesDisabled } = requireGiftPermission(gift, invite);

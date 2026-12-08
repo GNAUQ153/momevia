@@ -44,7 +44,7 @@ const leopardPrints = {
 
 export const isLeopardPrint = kind => Object.hasOwn(leopardPrints, kind);
 
-const PATTERN_TILES = Object.freeze({
+const patternTiles = svg => Object.freeze({
   'ruled-paper': (color, size) => [svg('path', { d: `M0 ${size - 1} H${size}`, stroke: color, opacity: .54, 'stroke-width': 1 })],
   'birthday-liner': (_color, size) => [svg('image', { href: '/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg', width: size, height: size })],
   gingham: (color, size) => [
@@ -101,8 +101,8 @@ const PATTERN_TILES = Object.freeze({
 });
 
 /** Hoa văn lặp: trả về fill url(#…) và tự thêm <pattern> vào defs; 'none' trả về null. */
-function leopardInk(defs, kind, asset, color, size) {
-  const id = uid('leopard-ink');
+function leopardInk(defs, kind, asset, color, size, svg, nextId) {
+  const id = nextId('leopard-ink');
   const highlight = mix(color, kind === 'leopard-wine' ? '#e4a8af' : '#edc395', .62);
   const channel = (value, index) => Number.parseInt(value.slice(1 + index * 2, 3 + index * 2), 16) / 255;
   defs.append(svg('filter', { id, 'color-interpolation-filters': 'sRGB' },
@@ -133,18 +133,23 @@ export function backgroundPattern(kind, color) {
   return { image: 'url("data:image/svg+xml,' + encodeURIComponent(tile.outerHTML) + '")', size: size + 'px' };
 }
 
-export function patternPaint(defs, kind, color, { size = 28, rotate = 0 } = {}) {
-  const print = isLeopardPrint(kind) ? leopardPrints[kind] : null;
-  const tile = PATTERN_TILES[kind];
-  if (!tile && !print) return null;
-  if (kind === 'birthday-liner') size = 100;
-  if (print) size *= print[1];
-  const art = print ? [leopardInk(defs, kind, print[0], color, size)] : tile(color, size);
-  const id = uid(`pattern-${kind}`);
-  defs.append(svg('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse',
-    patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...art));
-  return `url(#${id})`;
+export function createPatternPaint(svg, nextId) {
+  const tiles = patternTiles(svg);
+  return (defs, kind, color, { size = 28, rotate = 0 } = {}) => {
+    const print = isLeopardPrint(kind) ? leopardPrints[kind] : null;
+    const tile = Object.hasOwn(tiles, kind) ? tiles[kind] : null;
+    if (!tile && !print) return null;
+    if (kind === 'birthday-liner') size = 100;
+    if (print) size *= print[1];
+    const art = print ? [leopardInk(defs, kind, print[0], color, size, svg, nextId)] : tile(color, size);
+    const id = nextId(`pattern-${kind}`);
+    defs.append(svg('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse',
+      patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...art));
+    return `url(#${id})`;
+  };
 }
+
+export const patternPaint = createPatternPaint(svg, uid);
 
 // Bộ lọc chất liệu: nhiễu mịn để giấy có thớ thật mà không nhoè hay bẩn khi phóng lớn.
 // Độ đậm thấp và màu nâu ấm: thớ giấy thấy được khi nhìn gần nhưng không làm giấy xám/bẩn.

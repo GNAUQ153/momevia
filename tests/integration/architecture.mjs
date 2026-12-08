@@ -281,7 +281,26 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   assert.deepEqual(await sharp(loaded.bytes).raw().toBuffer(), await sharp(photo).raw().toBuffer());
   assert.equal((await sharp(loaded.bytes).metadata()).exif, undefined);
   console.log('PASS  Ảnh trong thiệp Card Studio đã gửi trả đúng bytes, không lộ EXIF');
-  await checkGiftPasswords(base, cookie, { request, createCardGift, photo });
+  const previewRoute = `/api/gifts/gifts/${slug}/share-preview.jpg`;
+  const crawler = { headers: { 'user-agent': 'facebookexternalhit/1.1' } };
+  const sharePage = await request(base, `/g/${slug}`, crawler);
+  assert.equal(sharePage.status, 200);
+  assert.equal(sharePage.headers['cache-control'], 'private, no-store');
+  assert.match(sharePage.headers['x-robots-tag'], /noindex/);
+  const previewUrl = sharePage.bytes.toString().match(/<meta property="og:image" content="([^"]+)"/)[1];
+  assert.equal(previewUrl, new URL(previewRoute, base).href);
+  assert.doesNotMatch((await request(base, '/', crawler)).bytes.toString(), /<meta property="og:image" content="https?:/);
+  const preview = await request(base, previewRoute, crawler);
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers['content-type'], 'image/jpeg');
+  const { width, height, format } = await sharp(preview.bytes).metadata();
+  assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: 'jpeg' });
+  const previewHead = await request(base, previewRoute, { ...crawler, method: 'HEAD' });
+  assert.equal(previewHead.status, 200);
+  assert.equal(previewHead.headers['content-type'], 'image/jpeg');
+  assert.equal(previewHead.bytes.length, 0);
+  console.log('PASS  Link preview Open Graph và ảnh JPEG 1200×630 qua HTTP, không cần JavaScript.');
+  await checkGiftPasswords(base, cookie, { request, createCardGift, photo, publicPreview: preview.bytes });
 
   const repliesRoute = `/api/gifts/gifts/${slug}/replies`;
   for (let i = 0; i < 3; i++) {

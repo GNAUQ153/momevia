@@ -37,7 +37,7 @@ export function createGatewayServer(config, routes = defaultRoutes) {
       if (!['GET', 'HEAD'].includes(req.method)) {
         res.writeHead(405); return res.end();
       }
-      staticFile(req, res, url);
+      staticFile(req, res, url, { baseUrl: config.baseUrl });
     } catch(error) {
       if (error.status) return sendError(res, error);
       res.writeHead(400); res.end('Invalid request');

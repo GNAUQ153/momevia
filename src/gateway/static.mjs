@@ -1,8 +1,10 @@
+import { Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from '../shared/paths.mjs';
 import { referenceStickerAssetAliases } from '../../web/js/shared/card-studio/reference-stickers.js';
+import { escapeHtml } from '../../web/js/shared/locale.js';
 
 const webRoot = path.join(projectRoot, 'web');
 const mime = {
@@ -20,7 +22,17 @@ const mime = {
   '.wav': 'audio/wav',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
-export function staticFile(req, res, url, { cacheControl, preferSourceClient = false } = {}) {
+
+function giftShareHtml(html, url, baseUrl, slug) {
+  const canonical = !url.searchParams.has('invite') && !url.searchParams.has('r');
+  const page = escapeHtml(new URL(`/g/${slug}`, baseUrl).href);
+  const image = escapeHtml(new URL(`/api/gifts/gifts/${slug}/share-preview.jpg`, baseUrl).href);
+  return html.replace(/<!-- gift-share-meta([\s\S]*?)gift-share-meta -->/, (_, meta) => meta
+    .replace('{{GIFT_URL_META}}', canonical ? `<meta property="og:url" content="${page}" />` : '')
+    .replace('{{GIFT_IMAGE_URL}}', image));
+}
+
+export function staticFile(req, res, url, { cacheControl, preferSourceClient = false, baseUrl } = {}) {
   // Chỉ phục vụ tệp thật nằm trong web; không đọc thư mục hoặc symlink ra ngoài.
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
@@ -73,7 +85,10 @@ export function staticFile(req, res, url, { cacheControl, preferSourceClient = f
     res.writeHead(200, headers);
     return res.end();
   }
-  const source = fs.createReadStream(brotli ? file + '.br' : file);
+  const slug = /^\/g\/([A-Za-z0-9_-]{18,48})\/?$/.exec(url.pathname)?.[1];
+  const source = slug && baseUrl
+    ? Readable.from([fs.promises.readFile(file, 'utf8').then(html => giftShareHtml(html, url, baseUrl, slug))])
+    : fs.createReadStream(brotli ? file + '.br' : file);
   source.on('error', () => {
     // Tránh sự kiện lỗi stream không được xử lý làm dừng tiến trình HTTP.
     if (res.headersSent) res.destroy();

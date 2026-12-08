@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `e4c278d` - Merge pull request #83 from GNAUQ153/feat/home-occasion-showcase (2026-12-08)
 - `3b5fa7b` - Merge pull request #82 from GNAUQ153:feat/home-occasion-showcase (2026-12-08)
 - `b2c2e58` - feat(studio): Nhạc có sẵn, Hiệu ứng mở thiệp, Hiệu ứng nền và Họa tiết chọn bằng danh sách thả xuống (giữ hình minh họa, huy hiệu khóa, chọn nhiều, phím mũi tên) (2026-12-08)
 - `97877a3` - refactor(studio): Gỡ Hình phong thư và Cách mở thiệp (phong thư vẽ sẵn, lá thư hoa ép, mở bằng lịch/máy ảnh/ống kính); chuyển hình ấn sáp hoa hồng sang thư mục seals (2026-12-08)
 - `9874687` - feat(studio): Vật phẩm gộp Thứ tự vào Đang kèm (bấm tên để sửa, kéo thả/mũi tên để đổi lớp, bỏ vật phẩm), thay ô Thứ tự bằng Sticker kèm theo (2026-12-08)
 - `e67df21` - chore(maintenance): Script xoá thiệp, bản nháp và phản hồi theo khoảng ngày (mặc định chạy thử) (2026-12-08)
-- `a522f95` - feat(admin): Lượt truy cập và hành trình thiệp có ô Xem một ngày (trọn ngày giờ Việt Nam), mốc báo cáo hiện theo giờ Việt Nam (2026-12-08)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

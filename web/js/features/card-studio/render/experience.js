@@ -5,7 +5,6 @@ import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience } from './ambience.js';
 import { CardView } from './card.js';
 import { coverCopy } from './details.js';
-import { interactiveOpening } from './interactive-opening.js';
 import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
@@ -381,30 +380,7 @@ export class CardExperience {
 
   #renderCover() {
     const design = this.#design;
-    this.element.toggleAttribute('data-gilt-letter', design.envelope.opening === 'gilt-letter');
-    const assetId = design.card.elements.find(item => item.type === 'image' && item.props.assetId)?.props.assetId;
-    const opener = this.#options.details && interactiveOpening(design.envelope.opening, design,
-      assetId && this.#options.assetUrl?.(assetId), trigger => {
-        this.#music.start();
-        this.#ambienceActive = true;
-        this.#options.onOpen?.();
-        this.openItem('card', trigger, { reveal: true });
-        const [kind] = cardOpeningEffects(design);
-        if (reducedMotion() || !isPaperOpening(kind) || this.#viewerKind !== 'content') return;
-        this.#effectPlayback = new AbortController();
-        void playCardOpening(this.#viewerCard.querySelector('.cs-viewer__card'), pageViewCard(design, this.#entryPage()),
-          { kind, intensity: design.openEffect.intensity, signal: this.#effectPlayback.signal });
-      });
-    this.element.toggleAttribute('data-interactive-opening', Boolean(opener));
-    if (opener) {
-      this.cover.replaceChildren(opener);
-      this.cover.hidden = !this.#viewer.hidden;
-      this.coverOpen.hidden = true;
-      this.element.removeAttribute('data-cover');
-      return;
-    }
-    const letter = design.envelope.opening === 'gilt-letter' && design.envelope.letter;
-    const copy = letter ? { kicker: letter.kicker, title: letter.title, date: letter.note } : coverCopy(design);
+    const copy = coverCopy(design);
     this.element.toggleAttribute('data-cover', Boolean(copy));
     this.element.style.setProperty('--cover-accent', this.#design.seal.color);
     // Bỏ phần trống: replaceChildren(null) sẽ in ra chữ "null" khi thiệp mời chưa có tên hoặc ngày sự kiện.
@@ -588,7 +564,7 @@ export class CardExperience {
     const openingEffects = [];
     // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
     // các trang A4 thông tin chi tiết nối liền bên dưới.
-    const revealCard = this.#design.mode === 'invitation' || this.#design.envelope.opening === 'gilt-letter';
+    const revealCard = this.#design.mode === 'invitation';
     const reveal = !quiet && revealCard && Boolean(this.#options.details) && Boolean(this.#cardItem);
     this.hint.hidden = true;
     this.cover.hidden = true;
@@ -798,7 +774,6 @@ export class CardExperience {
     this.#returnFocus = origin;
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
-    if (this.element.hasAttribute('data-interactive-opening')) this.cover.hidden = true;
     this.#viewer.append(this.#corner);
     this.#viewer.setAttribute('aria-label', origin?.getAttribute('aria-label') ?? this.#options.labels.card);
     this.#scene.inert = true;
@@ -836,7 +811,6 @@ export class CardExperience {
     this.#clock = null;
     if (this.#options.modalViewer) this.#viewer.close();
     this.#viewer.hidden = true;
-    if (this.element.hasAttribute('data-interactive-opening')) this.cover.hidden = false;
     if (this.#ambienceActive) this.#renderAmbience();
     this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();

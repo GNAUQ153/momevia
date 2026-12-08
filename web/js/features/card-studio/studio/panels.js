@@ -45,26 +45,12 @@ function envelopePanel(api, set) {
   const label = t('cardStudio.history.envelope');
   const write = key => value => api.update(design => { design.envelope[key] = value; }, label, { merge: `envelope.${key}` });
   const template = cardTemplate(api.design().templateId);
-  const letterFields = ['kicker', 'title', 'note'].map(key => {
-    const control = textInput({ label: t(key === 'note' ? 'cardStudio.utility.note' : 'cardStudio.cover.field.' + key), max: 120,
-      read: design => design.envelope.letter?.[key] ?? '',
-      write: value => api.update(design => { (design.envelope.letter ??= {})[key] = value; }, label, { merge: 'envelope.letter.' + key }) });
-    return set.add({ node: control.node, update(design) {
-      control.node.hidden = design.envelope.opening !== 'gilt-letter';
-      control.update(design);
-    } });
-  });
   const patternColor = swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.envelope.patternColor), custom: t('cardStudio.color.custom'),
     read: design => design.envelope.patternColor, write: write('patternColor') });
   return [
     section(null,
       set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value)]),
         read: design => design.envelope.shape, write: write('shape') })),
-      set.add(dropdown({ label: t('cardStudio.envelope.artwork'), options: option('envelopeArtwork', CARD_CHOICES.envelopeArtwork),
-        read: design => design.envelope.artwork || 'none', write: write('artwork') })),
-      set.add(dropdown({ label: t('cardStudio.envelope.opening'), options: option('opening', CARD_CHOICES.openingInteraction),
-        read: design => design.envelope.opening || 'envelope', write: write('opening') })),
-      ...letterFields,
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
       set.add(choices({ label: t('cardStudio.envelope.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),

@@ -1,5 +1,5 @@
 import { api, escapeHtml as e } from '../core/api.js';
-import { attr, currentLocale, message, onLocaleChange, setAttr, setText, text } from '../core/i18n.js';
+import { attr, currentLocale, message, onLocaleChange, setAttr, setText, t, text } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 
@@ -48,7 +48,7 @@ const setArt = (template, useCover = true) => useCover && template.cover?.src
   ? `<div class="design-set__art" aria-hidden="true"><img class="design-set__cover" src="${e(template.cover.src)}" alt="" loading="lazy"></div>`
   : `<div class="design-set__art" data-design-set-art="${e(template.id)}" aria-hidden="true"></div>`;
 
-export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-sets', topics, featuredGroups, { useCover = true } = {}) {
+export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-sets', topics, featuredGroups, { useCover = true, showPreview = false } = {}) {
   return `<div class="${className}">${templates.map(template => `
     <article class="design-set" data-mode="${e(template.mode)}" data-themes="${e(themesOf(template).join(' '))}">
       ${setArt(template, useCover)}
@@ -56,50 +56,70 @@ export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-s
         <p class="design-set__mode">${[localized(featuredGroups?.[template.id]), ...themesOf(template).map(theme => themeLabel(theme, topics))].filter(Boolean).join(' · ')}</p>
         <h3 class="design-set__name">${setName(template)}</h3>
         <p class="design-set__note">${template.description ? localized(template.description) : text(`cardStudio.template.${template.id}.note`)}</p>
-        <a class="btn btn--dark design-set__use" href="${designSetUrl(template.id)}" data-link${template.name ? ` data-design-set-name="${localized(template.name)}"` : ''}>${text('designSets.use')}</a>
+        <div class="design-set__actions">
+          <a class="btn btn--dark design-set__use" href="${designSetUrl(template.id)}" data-link${template.name ? ` data-design-set-name="${localized(template.name)}"` : ''}>${text('designSets.use')}</a>
+          ${showPreview ? `<button type="button" class="btn btn--outline" data-set-preview aria-haspopup="dialog" disabled
+            ${attr('aria-label', 'catalog.detail.previewLabel', { title: template.name?.[currentLocale()] ?? { format: 'message', key: `cardStudio.template.${template.id}.name` } })}>${text('catalog.detail.preview')}</button>` : ''}
+        </div>
       </div>
     </article>`).join('')}</div>`;
 }
 
 // Lọc theo loại thiệp và theo dịp/phong cách (chọn nhiều, khớp một là đủ).
 const MODES = ['greeting', 'invitation'];
-const THEMES = [...new Set(CARD_TEMPLATES.flatMap(template => template.themes))];
 // Chủ đề là dịp tặng (menu "Thiệp theo dịp" chọn sẵn nhóm này); còn lại là phong cách.
-const OCCASIONS = ['wedding', 'birthday', 'graduation', 'meetup', 'christmas'].filter(theme => THEMES.includes(theme));
-const STYLES = THEMES.filter(theme => !OCCASIONS.includes(theme));
-const themeOption = (theme, templates, topics) =>
-  filterOption('checkbox', 'theme', theme, themeLabel(theme, topics), templates.filter(item => themesOf(item).includes(theme)).length);
+const OCCASIONS = ['wedding', 'birthday', 'graduation', 'meetup', 'christmas'];
+const FILTER_LABELS = new Map([
+  ['meetup', 'designSets.filters.meetup'], ['graduation', 'designSets.filters.graduation'],
+  ['vintage', 'designSets.filters.vintage'], ['y2k', 'designSets.filters.y2k'],
+  ['cutout-vietnam', 'designSets.filters.vietnam'], ['cutout-flowers', 'designSets.filters.floral'],
+]);
+
+function themeOption(theme, templates, topics) {
+  const copy = FILTER_LABELS.get(theme);
+  const catalogName = topics?.get(theme)?.name?.[currentLocale()];
+  const label = copy && (!catalogName || catalogName === t(`cardStudio.theme.${theme}`))
+    ? text(copy) : themeLabel(theme, topics);
+  return filterOption('checkbox', 'theme', theme, label, templates.filter(item => themesOf(item).includes(theme)).length);
+}
 
 function filterOption(type, name, value, label, count) {
-  return `<label class="design-filter">
-    <input type="${type}" name="${name}" value="${value}" />
+  const isType = type === 'radio';
+  return `<label class="design-filter ${isType ? 'design-filter--type' : 'design-filter--topic'}">
+    <input type="${type}" name="${name}" value="${e(value)}" />
     <span class="design-filter__label">${label}</span>
     <span class="design-filter__count" aria-hidden="true">${count}</span>
+    ${isType ? icon(value === 'invitation' ? 'calendar' : 'heart', 18) : ''}
   </label>`;
 }
 
 function filtersMarkup(templates = CARD_TEMPLATES, topics) {
-  const themes = [...new Set(templates.flatMap(themesOf))].filter(id => !topics || topics.has(id));
+  const availableTopics = topics ?? new Set(CARD_TEMPLATES.flatMap(themesOf));
+  const themes = [...new Set(templates.flatMap(themesOf))].filter(id => availableTopics.has(id));
   const byOccasion = value => topics?.get(value)?.definition?.occasion ?? OCCASIONS.includes(value);
-  const occasions = topics ? themes.filter(byOccasion) : OCCASIONS;
-  const styles = topics ? themes.filter(value => !byOccasion(value)) : STYLES;
+  const occasions = themes.filter(byOccasion);
+  const styles = themes.filter(value => !byOccasion(value));
   return `<aside class="design-sets-filters" aria-labelledby="design-sets-filters-title">
     <form class="design-sets-filters__panel" data-design-filters>
-      <h2 id="design-sets-filters-title">${icon('filter', 19)} ${text('catalog.filters.group')}</h2>
+      <div class="design-sets-filters__header">
+        <h2 id="design-sets-filters-title">${icon('sliders', 18)} ${text('designSets.filters.title')}</h2>
+        <button type="reset" class="design-sets-filters__reset" data-design-filters-reset hidden>${text('catalog.filters.reset')}</button>
+      </div>
       <fieldset>
         <legend>${text('catalog.cardType.label')}</legend>
-        ${MODES.map(mode => filterOption('radio', 'cardType', mode, text(`shell.nav.exploreMenu.${mode}`),
-          templates.filter(template => template.mode === mode).length)).join('')}
+        <div class="design-sets-filters__types">
+          ${MODES.map(mode => filterOption('radio', 'cardType', mode, text(`catalog.cardType.${mode}`),
+            templates.filter(template => template.mode === mode).length)).join('')}
+        </div>
       </fieldset>
       <fieldset>
-        <legend>${text('catalog.filters.occasion')}</legend>
-        ${occasions.map(theme => themeOption(theme, templates, topics)).join('')}
+        <legend>${text('designSets.filters.occasion')}</legend>
+        <div class="design-sets-filters__topics">${occasions.map(theme => themeOption(theme, templates, topics)).join('')}</div>
       </fieldset>
       <fieldset>
-        <legend>${text('catalog.filters.style')}</legend>
-        ${styles.map(theme => themeOption(theme, templates, topics)).join('')}
+        <legend>${text('designSets.filters.style')}</legend>
+        <div class="design-sets-filters__topics">${styles.map(theme => themeOption(theme, templates, topics)).join('')}</div>
       </fieldset>
-      <button type="reset" class="design-sets-filters__reset" data-design-filters-reset hidden>${text('catalog.filters.clear')}</button>
     </form>
   </aside>`;
 }
@@ -115,7 +135,7 @@ export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) 
       ${filtersMarkup(templates, topics)}
       <div class="design-sets-results">
         <p class="design-sets-results__count" role="status" data-design-sets-count>${text('designSets.results', { count: templates.length })}</p>
-        ${designSetsGrid(templates, 'design-sets', topics, featuredGroups, { useCover: false })}
+        ${designSetsGrid(templates, 'design-sets', topics, featuredGroups, { useCover: false, showPreview: true })}
         <nav class="pagination design-pagination" data-design-pagination ${attr('aria-label', 'designSets.pagination.label')} hidden></nav>
         <div class="design-sets-results__empty" data-design-sets-empty hidden>
           <p>${text('designSets.empty')}</p>
@@ -141,9 +161,11 @@ export function mountDesignSetFilters(root, signal) {
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',');
   const actions = root.querySelectorAll('.design-sets-results .design-set__use');
+  const radios = [...form.querySelectorAll('input[name="cardType"]')];
+  const boxes = [...form.querySelectorAll('input[name="theme"]')];
   let appliedCardType;
-  for (const radio of form.querySelectorAll('input[name="cardType"]')) radio.checked = radio.value === params.get('cardType');
-  for (const box of form.querySelectorAll('input[name="theme"]')) box.checked = styles.includes(box.value);
+  for (const radio of radios) radio.checked = radio.value === params.get('cardType');
+  for (const box of boxes) box.checked = styles.includes(box.value);
   let page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
 
   // Phân trang 3 × 3: chỉ hiện các bộ khớp bộ lọc thuộc trang hiện tại.
@@ -173,10 +195,14 @@ export function mountDesignSetFilters(root, signal) {
   }
 
   function apply({ writeUrl = true } = {}) {
-    const cardType = form.querySelector('input[name="cardType"]:checked')?.value;
-    const themes = [...form.querySelectorAll('input[name="theme"]:checked')].map(box => box.value);
-    const matching = cards.filter(card => (!cardType || card.dataset.mode === cardType) &&
-      (!themes.length || themes.some(theme => card.dataset.themes.split(' ').includes(theme))));
+    const cardType = radios.find(radio => radio.checked)?.value;
+    const themes = boxes.filter(box => box.checked).map(box => box.value);
+    const matchesType = card => !cardType || card.dataset.mode === cardType;
+    const matchingThemes = cards.filter(card => !themes.length || card.dataset.themes.split(' ').some(theme => themes.includes(theme)));
+    const matching = matchingThemes.filter(matchesType);
+    for (const radio of radios) {
+      radio.parentElement.querySelector('.design-filter__count').textContent = matchingThemes.filter(card => card.dataset.mode === radio.value).length;
+    }
     const shown = matching.length;
     page = Math.min(page, Math.max(1, Math.ceil(shown / EXPLORE_PAGE_SIZE)));
     const start = (page - 1) * EXPLORE_PAGE_SIZE;
@@ -186,6 +212,17 @@ export function mountDesignSetFilters(root, signal) {
     setText(count, message('designSets.results', { count: shown }));
     empty.hidden = shown > 0;
     reset.hidden = !cardType && !themes.length;
+    const topicCounts = new Map();
+    for (const card of cards.filter(matchesType)) {
+      for (const theme of card.dataset.themes.split(' ')) topicCounts.set(theme, (topicCounts.get(theme) ?? 0) + 1);
+    }
+    for (const box of boxes) {
+      const total = topicCounts.get(box.value) ?? 0;
+      const option = box.parentElement;
+      option.querySelector('.design-filter__count').textContent = total;
+      option.hidden = total === 0 && !box.checked;
+      if (option.hidden && box === document.activeElement) form.querySelector('input[name="cardType"]:checked')?.focus();
+    }
     if (cardType !== appliedCardType) {
       for (const action of actions) {
         const url = new URL(action.href);
@@ -361,10 +398,12 @@ export async function mountDesignSets(root, signal, {
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
-  const [catalog, topicCatalog, { renderExploreSetPreview, renderSetPreview }] = await Promise.all([
+  const isExplore = !featuredOnly && Boolean(root.querySelector('[data-design-filters]'));
+  const [catalog, topicCatalog, { renderExploreSetPreview, renderSetPreview, setPreviewSample }, previewDialog] = await Promise.all([
     loadSets(active).catch(() => null),
     loadTopics(active).catch(() => null),
     import('../features/card-studio/preview.js'),
+    isExplore ? import('../features/card-studio/preview-dialog.js') : null,
   ]);
   if (signal?.aborted) return;
   const sets = catalog?.sets ?? CARD_TEMPLATES;
@@ -373,7 +412,6 @@ export async function mountDesignSets(root, signal, {
   const featured = [...new Set(featuredIds)].map(id => catalogById.get(id)).filter(Boolean);
   if (featuredOnly && !featured.length) return;
   const selected = featuredOnly ? featured : [...featured, ...sets.filter(set => !featured.includes(set))];
-  const isExplore = !featuredOnly && Boolean(root.querySelector('[data-design-filters]'));
   let rendering;
   const render = () => {
     rendering?.abort();
@@ -403,6 +441,16 @@ export async function mountDesignSets(root, signal, {
       const template = item || slot.dataset.designSetArt;
       if (isExplore) {
         renderExploreSetPreview(slot, template, lifetime);
+        const card = slot.closest('.design-set');
+        const trigger = card.querySelector('[data-set-preview]');
+        trigger.disabled = false;
+        trigger.addEventListener('click', () => previewDialog.openCardPreview({
+          ...setPreviewSample(template), signal: lifetime,
+          catalogPreview: {
+            name: card.querySelector('.design-set__name').textContent,
+            onUse: () => card.querySelector('.design-set__use').click(),
+          },
+        }), { signal: lifetime });
         continue;
       }
       const experience = renderSetPreview(slot, template, lifetime);

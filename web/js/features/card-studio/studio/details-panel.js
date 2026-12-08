@@ -295,12 +295,13 @@ function photoList(api, set, block) {
         iconButton('trash', t('cardStudio.details.removePhoto', { number: index + 1 }), () => api.removeDetailMedia(block.id, id)));
     }));
   } });
-  return field(t('cardStudio.details.field.photos'), html('div', '', grid, api.canUploadDesignMedia ? add : null, api.canUploadDesignMedia ? input : null));
+  return field(t('cardStudio.details.field.photos'), html('div', '', grid, add, input));
 }
 
 function singleMedia(api, set, block) {
   const video = block.type === 'video';
   const audio = block.type === 'music';
+  const canUpload = (!video && !audio) || api.canUploadDesignMedia;
   if (video && !api.canUploadVideo) return html('p', 'cs-panel__note', t('cardStudio.tf.videoUnavailable'));
   const accept = video ? 'video/webm,.webm' : audio ? 'audio/*,.mp3,.wav,.m4a,.ogg' : 'image/png,image/jpeg,image/webp';
   const input = fileInput(accept, false, files => void api.uploadDetailMedia(block.id, files));
@@ -318,7 +319,7 @@ function singleMedia(api, set, block) {
       : (video ? 'cardStudio.tf.videoEmpty' : audio ? 'cardStudio.details.music.libraryInUse' : 'cardStudio.packet.noPhoto'));
   } });
   return field(t(video ? 'cardStudio.details.field.video' : audio ? 'cardStudio.details.field.audio' : 'cardStudio.details.field.image'),
-    html('div', '', html('div', 'cs-button-row', api.canUploadDesignMedia ? pick : null, remove), api.canUploadDesignMedia ? input : null, status));
+    html('div', '', html('div', 'cs-button-row', canUpload ? pick : null, remove), canUpload ? input : null, status));
 }
 
 function blockRow(api, set, block, index, total) {

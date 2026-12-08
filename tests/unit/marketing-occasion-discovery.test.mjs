@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
 import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, cardTypeOptions, designSetsCarousel, designSetsGrid, explorePage } from '../../web/js/pages/design-sets.js';
 import { CARD_TEMPLATES } from '../../web/js/shared/card-studio/index.js';
 import { renderYearFrames } from '../../web/js/features/marketing/horizon.js';
@@ -32,6 +33,18 @@ test('Khám phá dựng mặt thiệp cả khi mẫu có ảnh bìa riêng', () 
   for (const render of [designSetsCarousel, cardTypeOptions]) {
     assert.match(render(templates), /class="design-set__cover" src="\/cover\.webp"/);
   }
+});
+
+test('Bộ lọc giải thích tên phong cách mặc định và hiển thị tên do quản trị viên đặt', () => {
+  const template = { ...CARD_TEMPLATES[0], topics: ['vintage', 'y2k'] };
+  const topics = new Map([
+    ['vintage', { name: { vi: 'Vintage' }, definition: { occasion: false } }],
+    ['y2k', { name: { vi: 'Sắc tím ánh bạc' }, definition: { occasion: false } }],
+  ]);
+  const form = JSDOM.fragment(explorePage([template], topics)).querySelector('[data-design-filters]');
+  const label = value => form.querySelector(`input[value="${value}"]`).nextElementSibling.textContent;
+  assert.equal(label('vintage'), 'Hoài cổ (Vintage)');
+  assert.equal(label('y2k'), 'Sắc tím ánh bạc');
 });
 
 test('Each calendar link opens its own editable design with the intended mode', () => {

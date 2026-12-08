@@ -119,7 +119,7 @@ function printPhotoControl(api, model, target) {
   });
   const list = html('ol', 'cs-print-photos');
   let current;
-  return { node: section(t(model.props.kind === 'album' ? 'cardStudio.tf.utility.album' : 'cardStudio.print.title'), api.canUploadDesignMedia ? pick : null, api.canUploadDesignMedia ? input : null, list), update(design) {
+  return { node: section(t(model.props.kind === 'album' ? 'cardStudio.tf.utility.album' : 'cardStudio.print.title'), pick, input, list), update(design) {
     const elements = target === 'card' ? design.card.elements : design.envelope.stickers;
     const ids = elements.find(item => item.id === model.id)?.props.photoAssetIds ?? [];
     if (current === ids.join(',')) return;
@@ -138,7 +138,6 @@ function printPhotoControl(api, model, target) {
 }
 
 function framePhotoControl(api, model, target) {
-  const canUploadPhoto = api.canUploadDesignMedia || stickerById(model.props.sticker)?.themes.includes('media-frames');
   const input = html('input');
   input.type = 'file';
   input.accept = 'image/png,image/jpeg,image/webp';
@@ -159,7 +158,7 @@ function framePhotoControl(api, model, target) {
     if (file) void api.uploadPrints(target, model.id, [file]);
   });
   return { node: section(t('cardStudio.frame.title'), clear,
-    ...(canUploadPhoto ? [pick, input] : []), ...(api.canUploadVideo ? [pickVideo, video] : [])), update(design) {
+    pick, input, ...(api.canUploadVideo ? [pickVideo, video] : [])), update(design) {
     const items = target === 'card' ? design.card.elements : design.envelope.stickers;
     const props = items.find(item => item.id === model.id)?.props;
     currentMedia = props?.videoAssetId ?? props?.photoAssetIds?.[0];
@@ -495,11 +494,11 @@ export function elementPanel(model, api) {
     file.addEventListener('change', () => { const [chosen] = file.files; file.value = ''; if (chosen) void api.replacePhoto(model.id, chosen); });
     nodes.push(section(t('cardStudio.photo.title'),
       html('p', 'cs-panel__note', t('cardStudio.photo.hint')),
-      html('div', 'cs-button-row', api.canUploadDesignMedia ? button(t(hasPhoto ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload'), () => file.click(), { icon: icon('upload', 16), className: 'is-primary' }) : null,
+      html('div', 'cs-button-row', button(t(hasPhoto ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload'), () => file.click(), { icon: icon('upload', 16), className: 'is-primary' }),
         hasPhoto ? button(t('cardStudio.photo.remove'), () => api.updateElement(model.id, item => {
           item.props.assetId = null;
           delete item.props.occasionPhoto;
-        }, 'photo', false)) : null), api.canUploadDesignMedia ? file : null,
+        }, 'photo', false)) : null), file,
       set.add(choices({ label: t('cardStudio.photo.frame'), options: api.resourceOptions('frame', option('frame', CARD_CHOICES.frame)), read: design => read(design, 'frame'), write: prop('frame', false) })),
       set.add(slider({ label: t('cardStudio.photo.focusX'), min: 0, max: 1, step: .01, read: design => read(design, 'focusX') ?? .5, write: prop('focusX'), format: value => `${Math.round(value * 100)}%` })),
       set.add(slider({ label: t('cardStudio.photo.focusY'), min: 0, max: 1, step: .01, read: design => read(design, 'focusY') ?? .5, write: prop('focusY'), format: value => `${Math.round(value * 100)}%` })),
@@ -982,7 +981,7 @@ export function stickerName(api, id) {
 // So khớp không phân biệt dấu: "hoa" tìm được "Hoa cúc", "tim" tìm được "Tem trái tim".
 const searchable = value => value.normalize('NFD').replace(/[\u0300-\u036f]/gu, '').replace(/đ/gu, 'd').replace(/Đ/gu, 'D').toLocaleLowerCase('vi');
 
-function imageUploadControls(api, label, apply, allowed = api.canUploadDesignMedia) {
+function imageUploadControls(api, label, apply, allowed = true) {
   if (!allowed) return [];
   const file = document.createElement('input');
   file.type = 'file';

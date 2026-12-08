@@ -258,6 +258,23 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.waitForURL(url => url.searchParams.get('style') === 'y2k');
     assert.deepEqual(await setIds(visibleSets), y2kIds.slice(0, 9));
     assert.equal(new URL(page.url()).searchParams.get('style'), 'y2k');
+    const invitationFilter = page.locator('.design-filter:has([value="invitation"])');
+    const y2kInvitations = sets.and(page.locator('[data-mode="invitation"][data-themes~="y2k"]'));
+    assert.equal(Number(await invitationFilter.locator('.design-filter__count').innerText()), await y2kInvitations.count());
+    const sample = visibleSets.first();
+    const previewButton = sample.locator('[data-set-preview]');
+    const filteredUrl = page.url();
+    await previewButton.click();
+    const samplePreview = page.getByRole('dialog', { name: await sample.locator('h3').textContent(), exact: true });
+    await samplePreview.locator('.cs-env').waitFor();
+    await page.keyboard.press('Escape');
+    await samplePreview.waitFor({ state: 'detached' });
+    assert.equal(page.url(), filteredUrl);
+    assert(await previewButton.evaluate(button => button === button.ownerDocument.activeElement));
+    await invitationFilter.click();
+    const topicOptions = page.locator('.design-filter--topic');
+    assert(await topicOptions.evaluateAll(options => options.every(option =>
+      option.hidden === (!option.querySelector('input').checked && Number(option.querySelector('.design-filter__count').textContent) === 0))));
     await page.locator('[data-design-filters-reset]').click();
     await page.waitForFunction(n => globalThis.document.querySelectorAll('.design-sets-results .design-set:not([hidden])').length === n, firstPageCount);
     assert.equal(new URL(page.url()).search, '');

@@ -30,7 +30,6 @@ export function giftBoxPrizes(api) {
 
 export function randomGiftPanel(target, api, set) {
   const id = target.id;
-  const canUpload = id === GIFT_BOX_PRIZES || api.canUploadDesignMedia;
   // Hộp quà cũ (chỉ có lời nhắn) chưa có danh sách quà: coi như danh sách rỗng.
   const read = design => {
     const props = target.read(design);
@@ -44,7 +43,6 @@ export function randomGiftPanel(target, api, set) {
   const photo = html('input');
   Object.assign(photo, { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
   const pick = button(label('addPhoto'), () => photo.click(), { icon: icon('photos', 15) });
-  pick.hidden = !canUpload;
   const resetPhoto = button(t('cardStudio.photo.remove'), () => { photo.value = ''; showPhoto(); });
   function showPhoto() {
     pick.querySelector('span').textContent = photo.files[0]?.name ?? label('addPhoto');
@@ -99,7 +97,6 @@ export function randomGiftPanel(target, api, set) {
     const upload = html('button', 'cs-prize-photo', icon('photos', 19), image);
     upload.type = 'button';
     upload.onclick = () => file.click();
-    upload.hidden = !canUpload;
     const clear = button(t('cardStudio.photo.remove'), () => api.setPrizePhoto(id, key, null));
     const remove = html('button', 'cs-icon-button', icon('trash', 16));
     remove.type = 'button';

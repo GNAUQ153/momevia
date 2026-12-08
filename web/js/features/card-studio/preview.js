@@ -88,11 +88,14 @@ export function renderSetPreview(host, templateId, signal, assetUrl) {
   return experience;
 }
 
+export function setPreviewSample(template) {
+  return { document: sampleDocument(template, false), assetUrl: sampleAssetUrl(template) };
+}
+
 /** Ảnh xem trước ở Khám phá: mặt thiệp chính nằm ngoài phong thư. */
 export function renderExploreSetPreview(host, template, signal) {
-  const sample = sampleDocument(template, false);
+  const { document: sample, assetUrl } = setPreviewSample(template);
   const design = sample.cardStudio;
-  const assetUrl = sampleAssetUrl(template);
   const envelope = new EnvelopeView({ staticOpen: true });
   envelope.render(design, { assetUrl });
   const card = new CardView({ assetUrl, thumbnail: true, text: element => cardText(sample, element) }).render(design);

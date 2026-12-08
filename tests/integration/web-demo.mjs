@@ -17,8 +17,10 @@ await once(reserved, 'listening');
 const port = reserved.address().port;
 await new Promise(resolve => reserved.close(resolve));
 const base = `http://127.0.0.1:${port}`;
+const builtClient = path.join(root, 'web', 'assets', 'app');
 for (const entry of ['src', 'web', 'scripts/dev', 'package.json', 'dev.mjs']) {
-  fs.cpSync(path.join(root, entry), path.join(fixture, entry), { recursive: true });
+  // This fixture edits live source; a built index would serve the compiled client instead.
+  fs.cpSync(path.join(root, entry), path.join(fixture, entry), { recursive: true, filter: source => source !== builtClient });
 }
 fs.symlinkSync(path.join(root, 'node_modules'), path.join(fixture, 'node_modules'), 'junction');
 let child, ended, browser, logs = '';
@@ -82,7 +84,7 @@ try {
 
   // Open previews and editing routes keep their live state until safe refresh.
   // Hộp chọn loại thiệp đang mở: demo không được tải lại trang dưới tay người dùng.
-  await page.locator('.mkt-actions [data-home-create]').click();
+  await page.locator('.landing-hero [data-home-create]').click();
   await page.locator('dialog.create-dialog[open]').waitFor();
   fs.writeFileSync(homeFile, original.replace('class="landing-hero__intro"', 'class="landing-hero__intro" data-demo-update="two"'));
   await waitUntil(async () => (await (await fetch(base + '/js/pages/home.js')).text()).includes('data-demo-update="two"'), 'changed source served while preview open');
@@ -97,7 +99,22 @@ try {
   await page.goto(state.senderDraft);
   // Card Studio: chọn lời nhắn trên thiệp rồi sửa ở bảng trái.
   await page.locator('.cs-rail__item[data-tab="card"]').click();
-  await page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Edited draft must survive' }).click();
+  const messageLayer = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Edited draft must survive' });
+  const settings = page.locator('.cs-panel__body');
+  const folds = ['Thông tin gửi thiệp', 'Thêm vào thiệp', 'Các lớp'].map(label =>
+    settings.locator('summary').filter({ hasText: label }));
+  for (const fold of folds) await fold.click();
+  const scrollBefore = await settings.evaluate(node => {
+    node.scrollTop = 120;
+    return node.scrollTop;
+  });
+  assert(scrollBefore > 0, 'Bảng công cụ cuộn được khi các mục được mở');
+  await messageLayer.click();
+  await page.locator('.cs-panel__back').click();
+  for (const fold of folds) assert.equal(await fold.evaluate(node => node.closest('details').open), true);
+  assert.equal(await settings.evaluate(node => node.scrollTop), scrollBefore, 'Quay lại khôi phục vị trí cuộn');
+
+  await messageLayer.click();
   const unsavedField = page.locator('.cs-panel textarea');
   await unsavedField.waitFor();
   // Model an edit whose save has not reached the server yet.

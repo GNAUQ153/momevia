@@ -64,7 +64,7 @@ function envelopePanel(api, set) {
       html('div', 'cs-field-pair',
         set.add(dropdown({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.envelope.material, write: write('material') })),
         set.add(dropdown({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.envelope.texture, write: write('texture') }))),
-      folded(t('cardStudio.tf.section.liner'), ...linerPanel(api, set))),
+      folded('cardStudio.tf.section.liner', ...linerPanel(api, set))),
   ];
 }
 
@@ -250,7 +250,7 @@ function stickerList(api, set, target) {
         for (const control of colors) control.update(design);
         loopControls.push(...colors);
         return html('li', 'cs-sticker-layer', html('div', row.className, ...row.children),
-          folded(t('cardStudio.sticker.color'), ...colors.map(control => control.node)));
+          folded('cardStudio.sticker.color', ...colors.map(control => control.node)));
       }
       if (sticker?.photoWindow) {
         const frame = framePhotoControl(api, model, target);
@@ -306,8 +306,10 @@ function bindingInput(key, api, multiline = key === 'message') {
   return control;
 }
 
-function folded(label, ...children) {
-  return html('details', 'cs-settings-fold', html('summary', '', label), ...children);
+function folded(labelKey, ...children) {
+  const node = html('details', 'cs-settings-fold', html('summary', '', t(labelKey)), ...children);
+  node.dataset.panelFold = labelKey;
+  return node;
 }
 
 function pageTools(api, set) {
@@ -327,7 +329,7 @@ function pageTools(api, set) {
   const addBlank = button(t('cardStudio.tf.addBlank'), () => api.addPage('blank'));
   let signature;
   return set.add({ node: section(null, list.node, title.node, html('div', 'cs-button-row', up, down, duplicate, remove),
-    folded(t('cardStudio.tf.addPage'), template.node, html('div', 'cs-button-row', addTemplate, addBlank))), update(design) {
+    folded('cardStudio.tf.addPage', template.node, html('div', 'cs-button-row', addTemplate, addBlank))), update(design) {
     const pages = cardPages(design);
     const value = JSON.stringify(pages.map(({ id, title }) => [id, title]));
     if (value !== signature) {
@@ -392,7 +394,7 @@ function layerList(api, set) {
 function cardPanel(api, set) {
   const layers = layerList(api, set);
   const add = (kind) => () => api.addElement(kind);
-  const layersFold = folded(t('cardStudio.card.layers'), layers);
+  const layersFold = folded('cardStudio.card.layers', layers);
   layersFold.open = Boolean(api.state.layersOpen);
   layersFold.addEventListener('toggle', () => { api.state.layersOpen = layersFold.open; });
   const addUtility = selectField({ label: t('cardStudio.tf.utility'), options: [['', t('cardStudio.tf.choose')], ...CARD_CHOICES.utility.map(kind =>
@@ -405,10 +407,10 @@ function cardPanel(api, set) {
     section(null, html('p', 'cs-panel__lead', t(invitation ? 'cardStudio.card.leadInvitation' : 'cardStudio.card.leadGreeting'))),
     ...imageUploadControls(api, 'cardStudio.photo.upload', assetId => api.addElement('image', assetId)),
     legacyPages ? pageTools(api, set) : null,
-    folded(t('cardStudio.sendNotice.details'),
+    folded('cardStudio.sendNotice.details',
       ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
       ...(api.publishedEdit ? [] : recipientModes(api, set))),
-    folded(t('cardStudio.card.add'),
+    folded('cardStudio.card.add',
       html('div', 'cs-button-row',
         button(t('cardStudio.tf.heading'), add('heading'), { icon: icon('plus', 16) }),
         button(t('cardStudio.card.addText'), add('text'), { icon: icon('plus', 16) }),
@@ -568,7 +570,7 @@ export function elementPanel(model, api) {
       if (element && document.activeElement !== input) input.value = String(element[key]);
     } });
   });
-  nodes.push(folded(t('cardStudio.element.arrange'),
+  nodes.push(folded('cardStudio.element.arrange',
     html('div', 'cs-element-bounds', ...bounds),
     set.add(slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180, read: design => at(design)?.rotation ?? 0,
       write: value => api.updateElement(model.id, item => { item.rotation = value; }, 'rotation'), format: value => `${Math.round(value)}°` })),
@@ -1481,11 +1483,11 @@ function replyPanel(api, set) {
     else delete design.replyCard[key];
   }, t('cardStudio.history.event'), { merge: 'replyCard.' + key });
   const fields = REPLY_COPY.filter(key => invitation || !['attending', 'declined', 'tentative'].includes(key));
-  const copy = folded(t('cardStudio.replyCard.copy'), ...fields.map(key => set.add(textInput({
+  const copy = folded('cardStudio.replyCard.copy', ...fields.map(key => set.add(textInput({
     label: t('cardStudio.replyCard.' + key), max: key === 'intro' ? 300 : 80, multiline: key === 'intro',
     read: design => design.replyCard?.[key] ?? '', write: changeReply(key),
   }))));
-  const appearance = folded(t('cardStudio.replyCard.appearance'),
+  const appearance = folded('cardStudio.replyCard.appearance',
     set.add(dropdown({ label: t('cardStudio.text.font'),
       options: [['', t('cardStudio.replyCard.inherit')], ...api.resourceOptions('font', letteringFonts.map(([id, label]) => [id, label]))],
       read: design => design.replyCard?.font ?? '', write: changeReply('font') })),
@@ -1593,10 +1595,10 @@ function customPagePanel(api, set) {
         button(t('cardStudio.card.addText'), add('text'), { icon: icon('plus', 16) }))),
     section(t('cardStudio.page.elements'), html('p', 'cs-panel__note', t('cardStudio.page.elementsHint')),
       utilityButtons(utilities, 'event'),
-      folded(t('cardStudio.utility.keepsakes'), utilityButtons(Object.keys(keepsakeBlocks), 'gift'))),
+      folded('cardStudio.utility.keepsakes', utilityButtons(Object.keys(keepsakeBlocks), 'gift'))),
     section(t('cardStudio.page.stickers')),
     ...stickerLibrary(api, set, 'card'),
-    folded(t('cardStudio.card.layers'), layerList(api, set)),
+    folded('cardStudio.card.layers', layerList(api, set)),
   ];
 }
 

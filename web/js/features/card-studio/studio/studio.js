@@ -88,6 +88,7 @@ export class CardStudio {
   #pageId = 'main';
   #panel = null;
   #panelKey = '';
+  #panelBackState = null;
   #railButtons = [];
   #panelToggle;
   // Ba tab của khung thiết kế và dải trang của Nội dung chi tiết (Mục lục, trang có sẵn của mẫu, trang tự tạo).
@@ -1872,24 +1873,27 @@ export class CardStudio {
     const many = editing && this.#selectedIds.length > 1
       ? design.card.elements.filter(item => this.#selectedIds.includes(item.id)) : [];
     const grouped = many.length > 1 && Boolean(many[0].group) && many.every(item => item.group === many[0].group);
+    const parentKey = `${this.#tab}:${this.#pageId}${this.#tab === 'details' ? `:${this.#detailsPage}` : ''}`;
     const key = many.length > 1 ? `selection:${many.map(item => item.id).join(',')}:${grouped}:${many.some(item => item.locked)}`
       : model ? `element:${model.id}:${model.type}:${model.props.binding ?? ''}:${Boolean(model.props.assetId || model.props.occasionPhoto)}:${model.group ?? ''}`
-        : `${this.#tab}:${this.#pageId}${this.#tab === 'details' ? `:${this.#detailsPage}` : ''}`;
+        : parentKey;
     if (!force && key === this.#panelKey) {
       this.#panel?.set.update(design);
       return;
     }
+    const showingProperties = key !== parentKey;
+    if (showingProperties && this.#panelKey === parentKey) {
+      this.#panelBackState = {
+        key: parentKey,
+        scrollTop: this.#panelBody.scrollTop,
+        folds: new Map(Array.from(this.#panelBody.querySelectorAll('details[data-panel-fold]'),
+          fold => [fold.dataset.panelFold, fold.open])),
+      };
+    }
     this.#panelKey = key;
     this.#effectPreview.hidden = this.#tab !== 'effects';
-    if (many.length > 1) {
-      const built = selectionPanel(many, this.#api);
-      const back = html('button', 'cs-panel__back', icon('back', 16), html('span', '', t(this.#customPage() ? 'cardStudio.panel.backToPage' : 'cardStudio.panel.backToCard')));
-      back.type = 'button';
-      back.addEventListener('click', () => this.#select(null), { signal: this.#signal });
-      this.#panelTitle.replaceChildren(back, html('span', 'cs-panel__name', built.title));
-      this.#panel = built;
-    } else if (model) {
-      const built = elementPanel(model, this.#api);
+    if (showingProperties) {
+      const built = many.length > 1 ? selectionPanel(many, this.#api) : elementPanel(model, this.#api);
       const back = html('button', 'cs-panel__back', icon('back', 16), html('span', '', t(this.#customPage() ? 'cardStudio.panel.backToPage' : 'cardStudio.panel.backToCard')));
       back.type = 'button';
       back.addEventListener('click', () => this.#select(null), { signal: this.#signal });
@@ -1903,7 +1907,7 @@ export class CardStudio {
     const tabs = GROUPS[groupOf(this.#tab)].filter(tab => (mode === 'invitation' || !INVITATION_TABS.has(tab))
       && (!RETIRED_TABS[tab] || RETIRED_TABS[tab](this.#document().cardStudio)));
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
-    const controls = !model && many.length < 2 && tabs.length > 1 ? sectionPicker({
+    const controls = !showingProperties && tabs.length > 1 ? sectionPicker({
       label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
       options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
       current: this.#tab,
@@ -1914,8 +1918,20 @@ export class CardStudio {
       },
     }) : null;
     this.#panelBody.replaceChildren(...[controls, ...this.#panel.nodes].filter(Boolean));
-    this.#panelBody.scrollTop = 0;
     this.#panel.set.update(design);
+    let scrollTop = 0;
+    if (!showingProperties) {
+      const backState = this.#panelBackState;
+      this.#panelBackState = null;
+      if (backState?.key === parentKey) {
+        for (const fold of this.#panelBody.querySelectorAll('details[data-panel-fold]')) {
+          const open = backState.folds.get(fold.dataset.panelFold);
+          if (open !== undefined) fold.open = open;
+        }
+        scrollTop = backState.scrollTop;
+      }
+    }
+    this.#panelBody.scrollTop = scrollTop;
   }
 
   #focusSection() {

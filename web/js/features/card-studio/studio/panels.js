@@ -157,7 +157,9 @@ function framePhotoControl(api, model, target) {
     field.value = '';
     if (file) void api.uploadPrints(target, model.id, [file]);
   });
-  return { node: section(t('cardStudio.frame.title'), clear,
+  // Thiệp chính nhận ảnh thả thẳng vào khung, nhấp đúp và Backspace; phong thư chỉ dùng các nút bên dưới.
+  const hint = target === 'card' ? html('p', 'cs-field__hint', t('cardStudio.frame.hint')) : null;
+  return { node: section(t('cardStudio.frame.title'), hint, clear,
     pick, input, ...(api.canUploadVideo ? [pickVideo, video] : [])), update(design) {
     const items = target === 'card' ? design.card.elements : design.envelope.stickers;
     const props = items.find(item => item.id === model.id)?.props;
@@ -1337,8 +1339,11 @@ function effectsPanel(api, set) {
   }, label, key === 'intensity' ? { merge: field + '.intensity' } : {});
   const options = (kinds, ambient = false) => api.resourceOptions('effect', option('effect', kinds).map(([kind, name]) =>
     [kind, ambient && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : name, effectIcon(kind)]));
-  const intensity = (field, read) => set.add(slider({ label: t('cardStudio.effects.intensity'), min: 1, max: 3,
-    read, write: write(field, 'intensity'), format: value => t(`cardStudio.effects.level.${value}`) }));
+  // Cường độ lưu trong khoảng [1, 3] (thiệp cũ: 1, 2, 3); thanh kéo hiện liên tục 0–100%.
+  const toPercent = value => Math.round((value - 1) * 50);
+  const intensity = (field, read) => set.add(slider({ label: t('cardStudio.effects.intensity'), min: 0, max: 100,
+    read: design => toPercent(read(design)), write: percent => write(field, 'intensity')(1 + percent / 50),
+    format: percent => `${percent}%` }));
   const opening = design => cardOpeningEffects(design)[0] ?? 'none';
   const selectOpening = write('openEffect', 'kind');
   return [html('div', 'cs-effects',

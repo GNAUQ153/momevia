@@ -1228,6 +1228,21 @@ export class CardStudio {
         this.#setPanelCollapsed(false);
         this.#panelBody.querySelector('textarea')?.focus();
       },
+      // Khung ảnh: thả file vào khung, nhấp đúp để chọn ảnh, Backspace/Delete gỡ ảnh để khung trở về ô chờ.
+      onDropFiles: (id, files) => {
+        const video = file => Boolean(this.#host.uploadVideo) && (file.type === 'video/webm' || /\.webm$/i.test(file.name));
+        const file = files.find(item => /^image\/(png|jpeg|webp)$/.test(item.type) || video(item));
+        if (!file) return this.#host.onError(new Error(t('cardStudio.frame.dropUnsupported')));
+        this.#select(id);
+        void this.#api.uploadPrints('card', id, [file]);
+      },
+      onClearFrame: (id, assetId) => this.#api.editPrint('card', id, assetId, false),
+      onPickFrame: id => {
+        this.#select(id);
+        this.#setPanelCollapsed(false);
+        // Chờ bảng bên vẽ lại xong mới mở hộp chọn ảnh (cú nhấn của người dùng vẫn còn hiệu lực vài giây).
+        requestAnimationFrame(() => this.#panelBody.querySelector('[data-frame-upload="card"]')?.click());
+      },
     });
     // Thiệp mời: nội dung chi tiết dựng bằng cùng hàm với trang người nhận, nằm ngay dưới thiệp chính trong khung cuộn.
     const details = html('div', 'cs-canvas__details');

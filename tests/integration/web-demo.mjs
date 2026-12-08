@@ -123,7 +123,9 @@ try {
   await unsavedField.press('Tab');
   const backendFile = path.join(fixture, 'src/server/app.mjs');
   const backend = fs.readFileSync(backendFile, 'utf8');
-  fs.writeFileSync(backendFile, backend.replace('staticFile(req, res, url, staticOptions);', "res.setHeader('x-demo-test', 'restarted'); staticFile(req, res, url, staticOptions);"));
+  const staticResponse = '      staticFile(req, res, url, ';
+  assert(backend.includes(staticResponse), 'Backend fixture contains the static-response handler');
+  fs.writeFileSync(backendFile, backend.replace(staticResponse, "      res.setHeader('x-demo-test', 'restarted');\n" + staticResponse));
   await waitUntil(async () => {
     try { return (await fetch(base)).headers.get('x-demo-test') === 'restarted'; } catch { return false; }
   }, 'backend source restarted');

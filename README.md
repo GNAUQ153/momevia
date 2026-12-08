@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `2642d09` - Merge pull request #84 from GNAUQ153/redesign-ui (2026-12-08)
 - `78b9241` - feat(header,auth): Dưới 1000px nút Đăng nhập dạng viên thuốc trước nút menu, từ 1000px menu đầy đủ như desktop, menu không lặp Đăng nhập/Đăng ký; gỡ ảnh dự phòng phong thư/hộp quà ở trang Đăng nhập, Đăng ký (2026-12-08)
 - `27c8467` - feat(header): Header chỉ hiện nút Đăng nhập khi chưa đăng nhập; Đăng ký vẫn có trong menu và trang đăng nhập (2026-12-08)
 - `a25bf26` - fix(web): Bù AbortSignal.any/timeout cho trình duyệt cũ; đăng nhập Google/Zalo lỗi thì về trang đăng nhập kèm lý do; tự tải lại trang một lần khi không tải được chunk JS (2026-12-08)
 - `e4c278d` - Merge pull request #83 from GNAUQ153/feat/home-occasion-showcase (2026-12-08)
 - `3b5fa7b` - Merge pull request #82 from GNAUQ153:feat/home-occasion-showcase (2026-12-08)
-- `b2c2e58` - feat(studio): Nhạc có sẵn, Hiệu ứng mở thiệp, Hiệu ứng nền và Họa tiết chọn bằng danh sách thả xuống (giữ hình minh họa, huy hiệu khóa, chọn nhiều, phím mũi tên) (2026-12-08)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

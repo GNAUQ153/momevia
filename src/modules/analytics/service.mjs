@@ -75,11 +75,24 @@ export class JourneyService {
     clearInterval(this.timer);
     await Promise.allSettled([...this.pending, this.sweeping]);
   }
-  async report(from, to, days = null) {
+  /**
+   * days: 1/7/30 ngày gần nhất (tính lùi từ lúc xem). day: trọn một ngày YYYY-MM-DD theo giờ Việt Nam (00:00–24:00);
+   * hôm nay thì tính đến lúc xem, ngày cũ nhất thì bắt đầu từ mốc còn giữ dữ liệu (30 ngày).
+   */
+  async report(from, to, days = null, day = null) {
     const now = this.now();
+    if (days !== null && day !== null) throw new RangeError('Invalid reporting period.');
     if (days !== null) {
       if (from !== null || to !== null || !['1', '7', '30'].includes(days)) throw new RangeError('Invalid reporting period.');
       from = new Date(now - Number(days)*86400000).toISOString();
+    }
+    if (day !== null) {
+      const start = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(day + 'T00:00:00+07:00') : NaN;
+      const oldest = now - retention + 1000;
+      if (from !== null || to !== null || !Number.isFinite(start) || new Date(start + 7 * 3600000).toISOString().slice(0, 10) !== day
+        || start + 86400000 <= oldest || start >= now) throw new RangeError('Invalid reporting day.');
+      from = new Date(Math.max(start, oldest)).toISOString();
+      to = new Date(Math.min(start + 86400000, now)).toISOString();
     }
     const window = reportWindow(from, to, now);
     // Bảng lượt truy cập có thể chưa được tạo (chưa chạy migration 039): vẫn trả báo cáo hành trình.

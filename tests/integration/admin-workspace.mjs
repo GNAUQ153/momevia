@@ -101,9 +101,12 @@ async function checkAdminViews(browser, ticketCode) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await browserLogin(page);
+  // Admin vào Quản trị bằng nút nổi bật trên header; menu tài khoản không lặp lại mục này.
   const account = page.locator('[aria-controls=account-menu]');
   await account.press('Enter');
-  await page.locator('#account-menu').getByRole('link').and(page.locator('a[href="/admin"]')).click();
+  assert.equal(await page.locator('#account-menu a[href="/admin"]').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.locator('.site-header .nav-admin[href="/admin"]').click();
   let nav = await assertNavigation(page, '/admin', 'vi');
   await page.getByRole('heading', { level: 1, name: 'Tổng quan quản trị' }).waitFor();
   await page.locator('.admin-overview__metric-value').first().getByText('3', { exact: true }).waitFor();

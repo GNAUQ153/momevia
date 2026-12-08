@@ -32,14 +32,18 @@ export async function runStudioSetBrowserQa({ browser, base, admin, sender, gues
     await editor.locator('[data-editor-action="studio"]').click();
     await rows.first().waitFor();
     assert.deepEqual(await rowIds(), ['cherry-post']);
+    // Mẫu mới: popup hỏi thiệp chúc hay thiệp mời trước, rồi mở Studio mẫu đúng loại.
+    const newTemplate = async () => {
+      await editor.locator('[data-catalog-new]').click();
+      await editor.locator('dialog.create-dialog--template[open] .create-choice--greeting').click();
+      await editor.locator('.cs-studio').waitFor();
+    };
     await editor.goto(base + '/admin/studio-catalog');
-    await editor.locator('[data-catalog-new]').click();
-    await editor.locator('.cs-studio').waitFor();
+    await newTemplate();
     await editor.locator('[data-editor-action="studio"]').click();
     await rows.first().waitFor();
     assert.deepEqual(await rowIds(), originalIds);
-    await editor.locator('[data-catalog-new]').click();
-    await editor.locator('.cs-studio').waitFor();
+    await newTemplate();
     const id = new URL(editor.url()).pathname.split('/').at(-2);
     const endpoint = '/api/designs/admin/studio-catalog/set/' + id;
     const post = (suffix, trigger) => Promise.all([editor.waitForResponse(response =>
@@ -94,6 +98,8 @@ export async function runStudioSetBrowserQa({ browser, base, admin, sender, gues
     const copiedAsset = personal.design.document.assets[0].assetId;
     assert.notEqual(sourceAsset, copiedAsset);
     assert.equal((await sender.get('/api/designs/designs/' + personal.design.id + '/assets/' + copiedAsset)).status(), 200);
+    // Danh mục có phân trang: tìm theo tên để thấy mẫu vừa xuất bản.
+    await editor.goto(base + '/admin/studio-catalog?kind=set&q=' + encodeURIComponent(title));
     await editor.locator('[data-catalog-item="' + id + '"]').click();
     const importForm = editor.locator('[data-catalog-import]');
     const panel = form => editor.locator('details').filter({ has: form }).locator('summary');

@@ -14,7 +14,7 @@ export function streamAsset(res, file) {
   return streamPrivateAsset(res, file);
 }
 // Trình Canvas cũ, kho mẫu và thư viện mẫu/nhạc của Admin đã gỡ; Card Studio chỉ cần bản nháp, ảnh, kiểm tra và xuất bản.
-export function registerDesignRoutes(router, { service, assets, resolveUser, config, writeLimit }) {
+export function registerDesignRoutes(router, { service, assets, resolveUser, config, writeLimit, activity = null }) {
   const audio=new AudioAssetsService(service),video=new LocalVideoAssetsService(service),music=new MusicAssetsService(service);
   const user = req => resolveUser(req, config.jwtSecret);
   const writeUser = async req => { const actor = await user(req); if (!writeLimit.consume(actor.sub)) throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.'); return actor; };
@@ -44,8 +44,11 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     const designs = await service.list(await user(req), offset, limit);
     sendJson(res, 200, { designs, nextOffset: designs.length === limit ? offset + limit : null });
   });
-  const created = (req, res, result, input) => {
+  // Tạo, nhân bản hoặc lưu thiệp: ghi tài khoản là người làm thiệp hôm nay (không chờ, không chặn khi lỗi).
+  const working = actor => void activity?.record(actor);
+  const created = (req, res, result, input, actor) => {
     recordDraft(service, req, result, input);
+    working(actor);
     sendJson(res, 201, { ...result, localVideoAvailable: localVideoAvailable(req) });
   };
   router.on('POST', '/designs', async ({ req, res }) => {
@@ -56,11 +59,19 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     if (input?.source?.kind === 'template') throw canvasError(410, 'TEMPLATE_SOURCE_RETIRED', 'Kho mẫu đã ngừng. Hãy tạo thiết kế mới bằng Card Studio.');
     if (input?.purpose !== undefined) throw canvasError(410, 'CREATOR_RETIRED', 'Creator đã ngừng hoạt động.');
     if (input?.editor !== undefined && input.editor !== 'card') throw canvasError(422, 'INVALID_EDITOR', 'Chỉ còn trình thiết kế Card Studio.');
-    created(req, res, await service.create(actor, input, { locale: requestLocale(req) }), input);
+    created(req, res, await service.create(actor, input, { locale: requestLocale(req) }), input, actor);
   });
   router.on('GET', '/designs/:id', async ({ req, res, params }) => sendJson(res, 200, { design: designView(await service.get(await user(req), params.id)), localVideoAvailable: localVideoAvailable(req) }));
-  router.on('POST', '/designs/:id/save', async ({ req, res, params }) => sendJson(res, 200, await service.save(await writeUser(req), params.id, await parseJson(req, 600000))));
-  router.on('POST', '/designs/:id/duplicate', async ({ req, res, params }) => created(req,res,await service.duplicate(await writeUser(req), params.id, await parseJson(req, 4096))));
+  router.on('POST', '/designs/:id/save', async ({ req, res, params }) => {
+    const actor = await writeUser(req);
+    const result = await service.save(actor, params.id, await parseJson(req, 600000));
+    working(actor);
+    sendJson(res, 200, result);
+  });
+  router.on('POST', '/designs/:id/duplicate', async ({ req, res, params }) => {
+    const actor = await writeUser(req);
+    created(req, res, await service.duplicate(actor, params.id, await parseJson(req, 4096)), undefined, actor);
+  });
   router.on('POST', '/designs/:id/archive', async ({ req, res, params }) => {
     service.requireEdit(); const actor = await writeUser(req); await service.get(actor, params.id);
     await service.repository.archive(actor.sub, params.id); sendJson(res, 200, { archived: true });

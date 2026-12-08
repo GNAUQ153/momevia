@@ -38,7 +38,7 @@ function pageQuery(query) {
   return { page, terms: folded(text).split(/\s+/).filter(Boolean), status, mode, edits };
 }
 
-export function createCardPlanAdmin({ service, store, mysqlClient, env = process.env, designsRepository, users, logins, moderation, giftService, now = Date.now }) {
+export function createCardPlanAdmin({ service, store, mysqlClient, env = process.env, designsRepository, users, logins, studioDays, moderation, giftService, now = Date.now }) {
   const mysql = key => env[key] === 'mysql';
 
   async function jsonGifts() {
@@ -62,7 +62,7 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
   async function series(days) {
     const { list, since } = dayRange(days, now());
     const rows = new Map(list.map(date => [date, { date, revenueVnd: 0, testRevenueVnd: 0, refundedVnd: 0, orders: 0, gifts: 0, senders: 0,
-      accounts: 0, logins: 0, loginUsers: 0 }]));
+      accounts: 0, logins: 0, loginUsers: 0, creators: 0 }]));
     const add = (date, key, value) => { const row = rows.get(date); if (row) row[key] += value; };
     // Đếm người không trùng theo ngày và cả khoảng.
     const people = key => {
@@ -116,7 +116,12 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       add(vnDay(login.at), 'logins', 1);
       loginUsers.add(vnDay(login.at), login.userId);
     }
-    return { rows: [...rows.values()], senders: senders.finish(), loginUsers: loginRows ? loginUsers.finish() : null };
+    // Người làm thiệp: tài khoản đã tạo, nhân bản hoặc lưu thiệp trong ngày; null khi chưa có bảng (chưa chạy migration).
+    const studioRows = studioDays ? await studioDays.since(list[0]).catch(() => null) : null;
+    const creators = people('creators');
+    for (const row of studioRows ?? []) creators.add(row.day, row.userId);
+    return { rows: [...rows.values()], senders: senders.finish(), loginUsers: loginRows ? loginUsers.finish() : null,
+      creators: studioRows ? creators.finish() : null };
   }
 
   async function totals() {
@@ -236,11 +241,12 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       requireAdminPermission(actor, 'operations');
       const days = Number(query.get('days') || 30);
       if (![7, 30, 90].includes(days)) throw localizedError(400, 'errors.validation');
-      const [{ rows, senders, loginUsers }, counts, state] = await Promise.all([series(days), totals(), service.state()]);
+      const [{ rows, senders, loginUsers, creators }, counts, state] = await Promise.all([series(days), totals(), service.state()]);
       const sum = key => rows.reduce((total, row) => total + row[key], 0);
       return { days, timeZone: 'Asia/Ho_Chi_Minh', series: rows, payment: state.payment, active: state.active && !state.purchasePaused, enabled: state.settings.enabled,
         totals: { ...counts, revenueVnd: sum('revenueVnd'), testRevenueVnd: sum('testRevenueVnd'), refundedVnd: sum('refundedVnd'), paidOrders: sum('orders'),
-          gifts: sum('gifts'), senders, accounts: sum('accounts'), logins: loginUsers === null ? null : sum('logins'), loginUsers } };
+          gifts: sum('gifts'), senders, accounts: sum('accounts'), logins: loginUsers === null ? null : sum('logins'), loginUsers,
+          creators } };
     },
     async gifts(actor, query) {
       requireAdminPermission(actor, 'moderation');

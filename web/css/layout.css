@@ -316,6 +316,47 @@ html.is-page-pending::after {
   font-weight: 600;
   line-height: 1.5;
 }
+
+/* Admin: nút Quản trị là nút chính trên header (nền tím, chữ trắng), dễ thấy hơn các liên kết khác. */
+.site-header .nav-studio.nav-admin {
+  padding: 0 18px 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--purple);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--purple) 80%, transparent);
+  color: #ffffff;
+  font-weight: 700;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.site-header .nav-studio.nav-admin:is(:hover, :focus-visible) {
+  background: var(--purple-deep);
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--purple) 90%, transparent);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* Đang ở khu Quản trị: thêm viền sáng để biết mình đang ở đây. */
+.site-header .nav-studio.nav-admin.is-current {
+  background: var(--purple-deep);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--purple) 22%, transparent);
+  color: #ffffff;
+}
+
+.site-header .nav-studio.nav-admin:focus-visible {
+  outline: 2px solid var(--purple-deep);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header .nav-studio.nav-admin {
+    transition: none;
+  }
+
+  .site-header .nav-studio.nav-admin:is(:hover, :focus-visible) {
+    transform: none;
+  }
+}
 .avatar-button {
   width: 44px;
   height: 44px;

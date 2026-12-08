@@ -80,7 +80,8 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
   designs.router.on('GET', '/admin/journey', async ({ req, res, url }) => {
     if ((await resolveUser(req)).role !== 'admin') throw localizedError(403, 'errors.forbidden');
     if (!analytics) return sendJson(res, 200, { storageConfigured: false, collectionEnabled: false });
-    try { sendJson(res, 200, await analytics.report(url.searchParams.get('from'), url.searchParams.get('to'), url.searchParams.get('days'))); }
+    try { sendJson(res, 200, await analytics.report(url.searchParams.get('from'), url.searchParams.get('to'), url.searchParams.get('days'),
+      url.searchParams.get('day'))); }
     catch (error) {
       if (error instanceof RangeError) throw invalid();
       throw localizedError(503, 'errors.unavailable');

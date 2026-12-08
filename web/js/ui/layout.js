@@ -176,10 +176,10 @@ export function createLayout({ state, header, footer }) {
     const desktopLinks = [homeLink, exploreMenu('nav-explore-menu', { chevron: false }), aboutLink, createLink];
     const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink, createLink];
     const studioActive = location.pathname === "/studio";
-    // Admin: nút nổi bật trên header mở giao diện Quản trị (Không gian của tôi vẫn ở menu tài khoản: Món quà của tôi).
+    // Admin: nút nổi bật trên header mở giao diện Quản trị (menu tài khoản không lặp lại mục này; Món quà của tôi vẫn ở đó).
     const adminActive = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
     const workspaceLink = state.user?.role === "admin"
-      ? `<a class="nav-studio ${adminActive ? "is-current" : ""}" href="/admin" data-link ${adminActive ? 'aria-current="page"' : ""}>${icon("shield", 17)} ${text("shell.nav.moderation")}</a>`
+      ? `<a class="nav-studio nav-admin ${adminActive ? "is-current" : ""}" href="/admin" data-link ${adminActive ? 'aria-current="page"' : ""}>${icon("shield", 17)} ${text("shell.nav.moderation")}</a>`
       : `<a class="nav-studio ${studioActive ? "is-current" : ""}" href="/studio" data-link ${studioActive ? 'aria-current="page"' : ""}>${icon("layers", 17)} ${text("shell.nav.studio")}</a>`;
     const nextHeaderKey = JSON.stringify([
       location.pathname, state.user?.name, state.user?.role, signedIn,
@@ -218,7 +218,6 @@ export function createLayout({ state, header, footer }) {
         <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text(state.user.role === "admin" ? "common.roles.admin" : "common.roles.sender")}</span></div>
         <a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>
         <a href="/account-sessions" data-link>${icon("shield", 16)} ${text("shell.pages.accountSessions")}</a>
-        ${state.user.role === "admin" ? `<a href="/admin" data-link>${icon("shield", 16)} ${text("shell.nav.moderation")}</a>` : ""}
         <a href="/privacy-center" data-link>${icon("shield", 16)} ${text("privacyCenter.title")}</a>
         <button type="button" data-action="logout">${icon("log-out", 16)} ${text("shell.nav.signOut")}</button>
       </div>`

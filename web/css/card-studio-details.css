@@ -2715,6 +2715,41 @@
   font-size: 14px;
   font-weight: 600;
 }
+/* Tên vật phẩm là nút mở bảng sửa, chiếm phần còn lại của dòng. */
+.cs-item-order__open {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--cs-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.cs-item-order.is-sortable .cs-item-order__open {
+  cursor: inherit;
+}
+.cs-item-order__open:hover .cs-layer__name,
+.cs-item-order__open:focus-visible .cs-layer__name {
+  color: #5631a4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cs-item-order__open .cs-layer__name {
+  flex: 0 1 auto;
+  padding: 0;
+}
+.cs-item-order:not(.is-sortable) .cs-item-order__row {
+  padding-left: 8px;
+  cursor: default;
+}
 .cs-item-order__badge {
   padding: 1px 8px;
   border-radius: 999px;

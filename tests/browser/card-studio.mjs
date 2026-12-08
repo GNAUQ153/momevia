@@ -494,11 +494,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     const view = name => studio.locator(`.cs-stage-tab[data-stage="${name}"]`);
     assert.equal(await view('envelope').getAttribute('aria-current'), 'page');
-    // Thiệp mới không có Sticker kèm theo trong Vật phẩm.
+    // Vật phẩm: thứ tự lớp nằm ngay trong Đang kèm, Sticker kèm theo đứng cuối danh sách mục; Trang trí chỉ còn ở thiệp cũ.
     await openPanel('items');
-    assert.equal(await subTab('stickers').count(), 0);
+    assert.deepEqual(await studio.locator('.cs-subnav__button').evaluateAll(nodes => nodes.map(node => node.dataset.subTab)),
+      ['items', 'card-item', 'sound', 'photos', 'video', 'gift', 'stickers']);
     assert.equal(await subTab('decor').count(), 0);
-    await seedItems({ sticker: { kind: 'sticker', stickerId: 'cake' } });
     await openPanel('items', 'stickers');
     await studio.locator('.cs-env__items.is-risen').waitFor();
     await panel.getByRole('button', { name: 'Tem trái tim', exact: true }).click();
@@ -1185,7 +1185,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await phone.close();
     }
     // Sắp xếp: danh sách đọc từ trên cùng xuống; đưa hình trang trí xuống dưới cùng, thứ tự được lưu và áp vào phong thư.
-    await openPanel('items', 'item-order');
+    await openPanel('items', 'items');
     const orderRows = () => panel.locator('.cs-item-order__row').evaluateAll(rows =>
       rows.map(row => row.dataset.itemKey.split(':')[0]));
     assert.deepEqual(await orderRows(), ['decor', 'photo', 'record', 'sticker', 'card']);
@@ -1210,6 +1210,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (let step = 1; step <= 10; step++) await page.mouse.move(top.x + 80, top.y + top.height / 2 + (bottom.y + bottom.height - top.y) * step / 10);
     await page.mouse.up();
     assert.deepEqual(await orderRows(), ['record', 'sticker', 'card', 'decor', 'photo']);
+    // Kéo bắt đầu trên tên vật phẩm: thả ra không mở bảng sửa.
+    assert.equal(await studio.getAttribute('data-tab'), 'items');
     let dragged = false;
     for (let attempt = 0; attempt < 40 && !dragged; attempt++) {
       dragged = (await read()).document.cardStudio.items.photo.layer === 1;
@@ -1220,6 +1222,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (let step = 0; step < 5; step++) await action('undo').click();
     assert.deepEqual(await orderRows(), ['decor', 'photo', 'record', 'sticker', 'card']);
     await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    // Bấm tên vật phẩm trong Đang kèm: mở bảng sửa vật phẩm đó.
+    await panel.locator('.cs-item-order__row[data-item-key="photo"] .cs-item-order__open').click();
+    assert.equal(await studio.getAttribute('data-tab'), 'photos');
     await openPanel('envelope');
 
     // Studio mở lại được khi đóng trong lúc animation đang chạy.

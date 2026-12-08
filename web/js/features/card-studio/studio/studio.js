@@ -32,7 +32,8 @@ const GROUPS = {
   stickers: ['card-stickers', 'envelope-stickers'],
   effects: ['effects'],
   music: ['music'],
-  items: ['items', ...Object.values(itemSections), 'decor', 'item-order'],
+  // Đang kèm vừa liệt kê vừa sắp thứ tự lớp; Sticker kèm theo đứng cuối danh sách mục.
+  items: ['items', ...Object.values(itemSections).filter(tab => tab !== 'stickers'), 'stickers', 'decor'],
   details: ['details'],
   reply: ['reply'],
 };
@@ -40,10 +41,9 @@ const LEGACY = { envelope: ['liner'] };
 // Thiệp chúc: Phong thư, Thiệp chính, Vật phẩm, Phản hồi. Thiệp mời: Phong thư, Thiệp chính, Chi tiết, Phản hồi.
 const HIDDEN_GROUPS = { greeting: new Set(['details']), invitation: new Set(['items']) };
 const INVITATION_TABS = new Set(['cover']);
-// Sticker kèm theo và Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
+// Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
 // để người gửi vẫn sửa hoặc gỡ được.
 const RETIRED_TABS = {
-  stickers: design => Boolean(design.items.sticker),
   decor: design => Boolean(design.items.decor?.stickers?.length),
 };
 // Biểu tượng riêng cho mục thanh bên khi khác tên nhóm.

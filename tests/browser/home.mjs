@@ -19,10 +19,9 @@ export async function runHomeBrowser(base) {
         const page = await context.newPage();
         const messages = language === 'vi' ? vi : en;
         const headerAuth = page.locator('#site-header .nav-auth');
-        const authLinks = [
-          [messages['shell.pages.login'], '/login'],
-          [messages['shell.pages.register'], '/register'],
-        ];
+        // Header chỉ còn nút Đăng nhập; Đăng ký nằm trong menu và trên trang đăng nhập.
+        const headerLinks = [[messages['shell.pages.login'], '/login']];
+        const authLinks = [...headerLinks, [messages['shell.pages.register'], '/register']];
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         if (language === 'en') await context.addInitScript(() => localStorage.setItem('momevia-locale', 'en'));
@@ -69,7 +68,8 @@ export async function runHomeBrowser(base) {
             assert.equal(await season.locator('[data-season-link]').getAttribute('href'), '/explore?style=christmas');
           }
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width, `${width}: no horizontal overflow`);
-          for (const [name, href] of authLinks) {
+          assert.equal(await headerAuth.locator('a[href="/register"]').count(), 0, `${language}, ${width}px: header has no register button`);
+          for (const [name, href] of headerLinks) {
             const link = headerAuth.getByRole('link', { name, exact: true });
             assert.equal(await link.getAttribute('href'), href);
             const bounds = await link.boundingBox();
@@ -229,7 +229,7 @@ export async function runHomeBrowser(base) {
             await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `home-${language}-390.png`), fullPage: true });
           }
         }
-        for (const [name, href] of authLinks) {
+        for (const [name, href] of headerLinks) {
           await page.goto(base);
           await headerAuth.getByRole('link', { name, exact: true }).tap();
           await page.waitForURL(new URL(href, base).href);

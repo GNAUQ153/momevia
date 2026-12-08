@@ -24,9 +24,10 @@ function particleArt(kind) {
   const glint = 'M12 1Q13 10 23 12Q13 13 12 23Q11 14 1 12Q11 11 12 1Z';
   const art = {
     gatefold: () => [path('M3 5l5 2v12l-5 2zm18 0-5 2v12l5 2zM8 7h8m-8 12h8', stroke)],
+    'rise-spin': () => [path('M7 9h12v10H7zm0 0 6 5 6-5M4 16V5m-3 3 3-3 3 3m10-5c4 1 5 3 4 5m-2-1 2 1 2-2', stroke)],
     'tear-strip': () => [path('M6 4h12v5l2 2-2 2v7H6v-7l-2-2 2-2Z', stroke), path('M7 11h10', { ...stroke, 'stroke-dasharray': '1 2' })],
     'ink-reveal': () => [path('m6 15 8-9 4 4-8 9-5 1zm7-8 4 4M4 22h15', stroke)],
-    'paper-popup': () => [path('M2 17l10 4 10-4-10-3zm10 4V9m0 5L6 9l6-5 6 5z', stroke)],
+    'paper-popup': () => [path('M3 12v9h18v-9l-3-2m-12 0-3 2 9 6 9-6M6 14V3h12v11M9 7h6m-6 3h6', stroke)],
     'gilt-petal-burst': () => [
       path('M9 2L11 8L17 10L11 12L9 18L7 12L1 10L7 8Z', { fill: '#c9a251' }),
       path('M13 21Q12 13 22 12Q22 21 13 21Z', { fill: '#9b4f58' }),

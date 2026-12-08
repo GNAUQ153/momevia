@@ -171,9 +171,14 @@ async function verifySeasonEnvelope(season) {
   await envelope.locator('.cs-env__seal').press('Enter');
   await envelope.locator('.cs-env__items.is-settled').waitFor();
   const card = envelope.locator('[data-item="card"]');
+  const language = await season.page().locator('html').getAttribute('lang');
+  assert.equal(await card.getByText(language === 'vi' ? 'Giáng sinh' : 'Christmas', { exact: true }).count(), 1);
   const photo = card.locator('.cs-photo__window img');
   assert.equal(await photo.getAttribute('src'), '/assets/occasion-photos/christmas.webp');
   await photo.evaluate(image => image.decode());
+  assert.equal(await envelope.locator('[data-item="photo"] img').getAttribute('src'), '/assets/occasion-photos/christmas.webp');
+  assert.equal(await envelope.locator('[data-item="sticker"] svg image').getAttribute('href'),
+    '/assets/card-studio/christmas-stickers/christmas-ribbon-tree.png');
   const viewer = experience.locator('dialog.cs-viewer[open]');
   for (const [kind, content] of [
     ['card', '.cs-viewer__card'],

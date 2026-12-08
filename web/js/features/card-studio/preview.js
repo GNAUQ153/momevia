@@ -23,8 +23,7 @@ function sampleDocument(template, heroDemo, cardPhoto) {
     delete design.backgroundEffect;
   }
   if (cardPhoto) {
-    const frame = design.card.elements.find(element => element.type === 'image' && !element.hidden &&
-      !element.props.assetId && !element.props.occasionPhoto);
+    const frame = design.card.elements.find(element => element.type === 'image' && !element.hidden && !element.props.assetId);
     if (frame) frame.props.assetId = 'sample-card-photo';
   }
   if (template?.definition?.authored) return { cardStudio: design, bindings: structuredClone(template.definition.bindings) };
@@ -37,9 +36,9 @@ function sampleDocument(template, heroDemo, cardPhoto) {
     });
   } else if (templateId === 'christmas-classic') {
     Object.assign(design.items, {
-      sticker: { kind: 'sticker', stickerId: 'pine' },
+      sticker: { kind: 'sticker', stickerId: 'christmas-ribbon-tree' },
       record: { kind: 'record', trackId: 'music-wintery' },
-      photo: { kind: 'photo', assetId: 'sample-memory' },
+      photo: { kind: 'photo', assetId: heroDemo ? 'sample-christmas-photo' : 'sample-memory' },
     });
   } else if (heroDemo) {
     design.items.sticker = { kind: 'sticker', stickerId: 'daisy' };

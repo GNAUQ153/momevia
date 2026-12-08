@@ -110,7 +110,7 @@ export function choices({ label, options, read, write, columns, multiple = false
   const node = field(label, group, hint);
   if (status) node.append(status);
   return {
-    node,
+    node, group,
     update(design) {
       const value = read(design);
       for (const button of buttons) button.setAttribute('aria-checked', String(multiple ? value.includes(button.dataset.value) : button.dataset.value === String(value)));

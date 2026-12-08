@@ -13,7 +13,31 @@ export function stickerFootprint(root) {
   return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
 }
 
-export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true } = {}, assetUrl) {
+// Ô chờ ảnh của khung trống (chỉ trong Studio): trời xanh, mây trắng, hai lớp đồi, cắt theo đúng hình ô ảnh.
+function framePlaceholder({ x, y, width: w, height: h }, clip) {
+  const sky = uid('frame-sky');
+  const r = Math.min(w, h) * .1;
+  const cx = x + w * .52;
+  const cy = y + h * .3;
+  const hill = (top, left, mid, right) =>
+    `M${x} ${y + h * top}C${x + w * .22} ${y + h * left} ${x + w * .5} ${y + h * mid} ${x + w * .7} ${y + h * (mid + .06)}` +
+    `S${x + w * .92} ${y + h * right} ${x + w} ${y + h * (right - .02)}V${y + h}H${x}Z`;
+  const gradient = svg('linearGradient', { id: sky, x1: 0, y1: 0, x2: 0, y2: 1 },
+    svg('stop', { offset: 0, 'stop-color': '#bfe5fb' }), svg('stop', { offset: 1, 'stop-color': '#effaff' }));
+  const scene = svg('g', { class: 'cs-frame-placeholder', 'clip-path': `url(#${clip})`, 'data-frame-placeholder': '' },
+    svg('rect', { x, y, width: w, height: h, fill: `url(#${sky})` }),
+    svg('g', { fill: '#ffffff' },
+      svg('circle', { cx: cx - r * 1.05, cy: cy + r * .3, r: r * .78 }),
+      svg('circle', { cx, cy: cy - r * .05, r: r * 1.08 }),
+      svg('circle', { cx: cx + r * 1.15, cy: cy + r * .38, r: r * .68 }),
+      svg('rect', { x: cx - r * 1.85, y: cy + r * .35, width: r * 3.75, height: r * .92, rx: r * .46 })),
+    svg('path', { d: hill(.72, .64, .66, .7), fill: '#c9df88' }),
+    svg('path', { d: hill(.84, .75, .74, .82), fill: '#8fa51c' }));
+  return { gradient, scene };
+}
+
+export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true,
+  framePlaceholder: emptyFrame = false } = {}, assetUrl) {
   const stickerClass = flipX ? 'cs-sticker cs-sticker--flipped' : 'cs-sticker';
   if (id === UPLOADED_STICKER) {
     const href = assetId && assetUrl?.(assetId);
@@ -27,7 +51,13 @@ export function renderSticker(id, { color, accent, animate, assetId, photoAssetI
     const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: stickerClass, 'aria-hidden': 'true', focusable: 'false' });
     const photo = photoWindow && photoAssetIds?.[0] && assetUrl?.(photoAssetIds[0]);
     const video = photoWindow && videoAssetId && assetUrl?.(videoAssetId);
-    if (photo || video) {
+    // Studio nhận ảnh thả vào khung có ô ảnh; ô trống hiện cảnh minh họa để người dùng biết chỗ đặt ảnh.
+    if (photoWindow) art.dataset.photoFrame = '';
+    if (photoWindow && !photo && !video && emptyFrame) {
+      const clip = uid('frame-opening');
+      const { gradient, scene } = framePlaceholder(photoWindow, clip);
+      art.append(svg('defs', {}, gradient, svg('clipPath', { id: clip }, svg('path', { d: photoWindow.path }))), scene);
+    } else if (photo || video) {
       const { x, y, width, height, path } = photoWindow;
       const clip = uid('frame-opening');
       const attrs = { x, y, width, height, 'clip-path': `url(#${clip})` };

@@ -3286,3 +3286,18 @@
 .cs-choice-menu .cs-choice .cs-plan-badge {
   margin-inline-start: 0;
 }
+
+/* 28. Khung ảnh trên thiệp chính: ô chờ minh họa khi trống, tô sáng khung khi kéo ảnh từ máy thả vào. */
+.cs-editor .cs-el--sticker .cs-frame-placeholder {
+  transition: filter 160ms ease;
+}
+
+.cs-editor .cs-el--sticker.is-frame-drop {
+  outline: 3px dashed var(--cs-accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.cs-editor .cs-el--sticker.is-frame-drop .cs-frame-placeholder {
+  filter: brightness(1.08) saturate(1.15);
+}

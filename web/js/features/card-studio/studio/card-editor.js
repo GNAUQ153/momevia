@@ -6,6 +6,7 @@ import { elementBounds, overlaps, unionBounds } from './selection-geometry.js';
 
 const round = value => Math.round(value * 10) / 10;
 const DRAG_SLOP = 4;
+const DOUBLE_TAP_MS = 450;
 
 /**
  * Thiệp chính phóng lớn để chỉnh chi tiết: chọn element, kéo/đổi cỡ/xoay bằng Transform Engine (Moveable),
@@ -37,7 +38,9 @@ export class CardEditor {
    *   onMove: (changes: {id: string, x: number, y: number}[], label: string) => void,
    *   onDelete: (ids: string[], reason?: string) => void, onDuplicate: (ids: string[]) => void,
    *   onPaste: (sources: object[]) => void, onGroup: (ids: string[]) => void, onUngroup: (ids: string[]) => void,
-   *   onEditText: (id: string) => void, onFit?: (scale: number) => void }} options
+   *   onEditText: (id: string) => void, onFit?: (scale: number) => void,
+   *   onDropFiles?: (id: string, files: File[]) => void, onClearFrame?: (id: string, assetId: string) => void,
+   *   onPickFrame?: (id: string) => void }} options
    */
   constructor(options) {
     this.#options = options;
@@ -122,7 +125,10 @@ export class CardEditor {
       }
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !locked) {
       event.preventDefault();
-      this.#options.onDelete(models.map(model => model.id));
+      // Khung ảnh đang có ảnh/video: lần nhấn đầu chỉ gỡ ảnh để khung trở về ô chờ; nhấn lần nữa mới xoá khung.
+      const media = models.length === 1 && this.#frameMedia(models[0]);
+      if (media && this.#options.onClearFrame) this.#options.onClearFrame(models[0].id, media);
+      else this.#options.onDelete(models.map(model => model.id));
     } else if (event.key === 'Escape') {
       event.preventDefault();
       this.#choose([]);
@@ -199,6 +205,27 @@ export class CardEditor {
     this.#surround.style.marginBlock = tall ? `${padding}px` : '';
     this.#controls?.update();
     this.#options.onFit?.(base);
+  }
+
+  // Sticker khung có ô ảnh (đánh dấu data-photo-frame khi vẽ) thì mới nhận ảnh thả vào.
+  #isFrame(id) {
+    return Boolean(this.#view.node(id)?.querySelector('[data-photo-frame]'));
+  }
+
+  #frameMedia(model) {
+    if (model.type !== 'sticker' || !this.#isFrame(model.id)) return null;
+    return model.props.videoAssetId ?? model.props.photoAssetIds?.[0] ?? null;
+  }
+
+  // Khung nằm dưới con trỏ (bỏ qua khung chọn và tay cầm phủ lên trên), chưa khoá và đang hiện.
+  #frameAt(event) {
+    for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
+      const element = node.closest?.('.cs-el--sticker');
+      if (!element || !this.element.contains(element)) continue;
+      const [model] = this.#models([element.dataset.elementId]);
+      return model && !model.locked && !model.hidden && this.#isFrame(model.id) ? element : null;
+    }
+    return null;
   }
 
   #models(ids = this.#ids) {
@@ -382,15 +409,54 @@ export class CardEditor {
     this.element.addEventListener('mousedown', handOff, { signal });
     this.element.addEventListener('touchstart', handOff, { signal, passive: true });
     // Nhấn (không kéo) vào một phần tử trong vùng chọn nhiều: chỉ chọn riêng phần tử đó để chỉnh.
+    // Nhấn hai lần liền (không kéo) vào khung ảnh: mở hộp chọn ảnh. Moveable nuốt click/dblclick
+    // của phần tử đang chọn nên tự đếm nhịp nhấn ở pointerup (vẫn là thao tác người dùng để mở hộp chọn file).
+    let lastTap = null;
     globalThis.addEventListener('pointerup', event => {
       const at = press;
       press = null;
-      if (!at?.drill || Math.hypot(event.clientX - at.x, event.clientY - at.y) > DRAG_SLOP) return;
-      this.#choose([at.id]);
+      if (!at || Math.hypot(event.clientX - at.x, event.clientY - at.y) > DRAG_SLOP) return;
+      if (at.drill) {
+        lastTap = null;
+        this.#choose([at.id]);
+        return;
+      }
+      if (this.#frameAt(event)?.dataset.elementId !== at.id) return;
+      if (lastTap?.id === at.id && event.timeStamp - lastTap.time < DOUBLE_TAP_MS) {
+        lastTap = null;
+        this.#options.onPickFrame?.(at.id);
+      } else lastTap = { id: at.id, time: event.timeStamp };
     }, { signal });
     this.element.addEventListener('dblclick', event => {
       const id = event.target.closest('.cs-el--text')?.dataset.elementId;
       if (id) this.#options.onEditText(id);
+    }, { signal });
+    // Kéo file ảnh từ máy thả vào khung: tô sáng khung đang trỏ tới, thả ra thì tải ảnh vào đúng khung đó.
+    // Luôn chặn mặc định khi kéo file trong khung thiết kế để trình duyệt không mở file và rời trang.
+    let target = null;
+    const mark = node => {
+      if (target === node) return;
+      target?.classList.remove('is-frame-drop');
+      target = node;
+      target?.classList.add('is-frame-drop');
+    };
+    const carriesFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files');
+    this.element.addEventListener('dragover', event => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      const frame = this.#frameAt(event);
+      event.dataTransfer.dropEffect = frame ? 'copy' : 'none';
+      mark(frame);
+    }, { signal });
+    this.element.addEventListener('dragleave', event => {
+      if (!this.element.contains(event.relatedTarget)) mark(null);
+    }, { signal });
+    this.element.addEventListener('drop', event => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      const frame = this.#frameAt(event);
+      mark(null);
+      if (frame) this.#options.onDropFiles?.(frame.dataset.elementId, [...event.dataTransfer.files]);
     }, { signal });
   }
 }

@@ -13,8 +13,9 @@ export function stickerFootprint(root) {
   return { box: root.getBBox(), matrix: root.getCTM(), rim: root.hasAttribute('data-die-cut') ? CUT_STROKE_WIDTH / 2 : 0 };
 }
 
-// Ô chờ ảnh của khung trống (chỉ trong Studio): trời xanh, mây trắng, hai lớp đồi, cắt theo đúng hình ô ảnh.
-function framePlaceholder({ x, y, width: w, height: h }, clip) {
+// Ô chờ ảnh (chỉ trong Studio): trời xanh, mây trắng, hai lớp đồi; có clip thì cắt theo đúng hình ô ảnh.
+// Dùng chung cho khung ảnh sticker và phần tử Khung ảnh trên thiệp.
+export function framePlaceholder({ x, y, width: w, height: h }, clip = null) {
   const sky = uid('frame-sky');
   const r = Math.min(w, h) * .1;
   const cx = x + w * .52;
@@ -24,7 +25,7 @@ function framePlaceholder({ x, y, width: w, height: h }, clip) {
     `S${x + w * .92} ${y + h * right} ${x + w} ${y + h * (right - .02)}V${y + h}H${x}Z`;
   const gradient = svg('linearGradient', { id: sky, x1: 0, y1: 0, x2: 0, y2: 1 },
     svg('stop', { offset: 0, 'stop-color': '#bfe5fb' }), svg('stop', { offset: 1, 'stop-color': '#effaff' }));
-  const scene = svg('g', { class: 'cs-frame-placeholder', 'clip-path': `url(#${clip})`, 'data-frame-placeholder': '' },
+  const scene = svg('g', { class: 'cs-frame-placeholder', 'clip-path': clip ? `url(#${clip})` : null, 'data-frame-placeholder': '' },
     svg('rect', { x, y, width: w, height: h, fill: `url(#${sky})` }),
     svg('g', { fill: '#ffffff' },
       svg('circle', { cx: cx - r * 1.05, cy: cy + r * .3, r: r * .78 }),

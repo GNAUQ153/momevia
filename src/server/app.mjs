@@ -10,7 +10,8 @@ import https from 'node:https';
 import { loadTlsOptions } from '../shared/tls.mjs';
 import { environment } from '../shared/config.mjs';
 import { HttpError, sendError, sendJson, serverTimeouts, localizedError } from '../shared/http.mjs';
-import { isInternalRoute } from '../shared/proxy.mjs';
+import { attestStagingDatabase } from './staging-check.mjs';
+import { acceptRelayIp, isInternalRoute } from '../shared/proxy.mjs';
 import { requireRequestOrigin } from '../shared/request-origin.mjs';
 import { sessionToken } from '../shared/security.mjs';
 import { staticFile } from '../gateway/static.mjs';
@@ -198,6 +199,9 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
       if (matching) {
         const [prefix, name] = matching;
         classify?.(name);
+        if (url.pathname === '/api/designs/health' && req.headers['x-momevia-staging-check']) {
+          await attestStagingDatabase(req, res, mysqlClient);
+        }
         const pathname = url.pathname.slice(prefix.length) || '/';
         // Từ chối public API nội bộ, kể cả khi người gọi biết khóa service cũ.
         if (isInternalRoute(pathname)) {
@@ -209,6 +213,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
         }
         if (req.method === 'POST') requireRequestOrigin(req, config);
         // Không tin header do trình duyệt/client tự khai khi server nhận trực tiếp.
+        acceptRelayIp(req);
         for (const name of ['x-forwarded-for', 'x-real-ip', 'forwarded', 'x-service-key']) {
           delete req.headers[name];
         }

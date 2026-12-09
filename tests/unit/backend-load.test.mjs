@@ -6,6 +6,7 @@ import { loadConfig, runBackendLoad, summarizeLoad } from '../../scripts/quality
 import { sendBuiltinThumbnail } from '../../src/shared/asset-response.mjs';
 
 const confirm = { MOMEVIA_LOAD_LOCAL_QA: 'true' };
+const mediaPath = '/api/designs/studio-catalog/sticker-media/qa/1';
 const sampleImage = Buffer.from('sample-webp-fixture');
 async function withServer(handler, work) {
   const server = http.createServer(handler);
@@ -19,8 +20,11 @@ async function withServer(handler, work) {
   }
 }
 function normal(req, res) {
-  if (req.url.includes('/thumbnail?')) return sendBuiltinThumbnail(req, res, sampleImage);
-  res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+  if (req.url === mediaPath) return sendBuiltinThumbnail(req, res, sampleImage);
+  const type = { '/': 'text/html', '/favicon.svg': 'image/svg+xml', '/api/gifts/health': 'application/json',
+    '/api/designs/studio-catalog?kind=set': 'application/json' }[req.url];
+  assert.ok(type, 'fixture must match a supported route');
+  res.writeHead(200, { 'content-type': type });
   res.end('{}');
 }
 
@@ -44,7 +48,7 @@ test('Percentile nearest rank chỉ dùng mẫu thành công; không giấu lỗ
   assert.equal(summarizeLoad([samples.at(-1)], 100).latencyMs.p95, null);
 });
 
-test('HTTP thật: 5 kịch bản, VI/EN, 304 không có body, concurrency giới hạn', async () => {
+test('HTTP thật: 7 kịch bản, VI/EN, 304 không có body, concurrency giới hạn', async () => {
   let active = 0, peak = 0, total = 0;
   const locales = new Set();
   await withServer((req, res) => {
@@ -56,15 +60,15 @@ test('HTTP thật: 5 kịch bản, VI/EN, 304 không có body, concurrency giớ
     peak = Math.max(peak, ++active);
     setTimeout(() => { active--; normal(req, res); }, 10);
   }, async config => {
-    const report = await runBackendLoad(config);
+    const report = await runBackendLoad({ ...config, mediaPath });
     assert.equal(report.ok, true);
-    assert.equal(report.scenarios.length, 5);
-    assert.equal(total, 21);
+    assert.equal(report.scenarios.length, 7);
+    assert.equal(total, 29);
     assert.equal(peak, 2);
     assert.deepEqual([...locales].sort(), ['en', 'vi']);
-    assert.equal(report.scenarios[3].bodyBytes, 4 * sampleImage.length);
-    assert.equal(report.scenarios[4].bodyBytes, 0);
-    assert.deepEqual(report.scenarios[4].status, { 304: 4 });
+    assert.equal(report.scenarios[5].bodyBytes, 4 * sampleImage.length);
+    assert.equal(report.scenarios[6].bodyBytes, 0);
+    assert.deepEqual(report.scenarios[6].status, { 304: 4 });
     assert.ok(!JSON.stringify(report).includes(sampleImage.toString()));
   });
 });
@@ -110,11 +114,11 @@ test('Giới hạn dung lượng response không giữ buffer lớn', async () =
 
 test('Thiếu ETag hợp lệ không báo PASS hoặc phát request 304', async () => {
   await withServer((req, res) => {
-    if (!req.url.includes('/thumbnail?')) return normal(req, res);
+    if (req.url !== mediaPath) return normal(req, res);
     res.writeHead(200, { 'content-type': 'image/webp' });
     res.end(sampleImage);
   }, async config => {
-    const report = await runBackendLoad(config);
+    const report = await runBackendLoad({ ...config, mediaPath });
     assert.equal(report.ok, false);
     assert.equal(report.scenarios.at(-1).skipped, 'invalid_etag_preflight');
   });

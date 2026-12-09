@@ -10,6 +10,7 @@ import { cardTemplate } from '../../web/js/shared/card-studio/index.js';
 import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
+import { checkRecipientSwitch } from './recipient-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
@@ -1574,6 +1575,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await rosterDialog.locator('[name="delivery-mode"][value="roster"]').check();
     await rosterDialog.locator('[data-roster-add]').click();
     await rosterDialog.locator('.gift-roster__row input[aria-required="true"]').fill('Minh Anh');
+    await rosterDialog.locator('[data-roster-add]').click();
+    await rosterDialog.locator('.gift-roster__row input[aria-required="true"]').last().fill('Lan Anh');
     await confirmGiftAccess(page);
     await page.waitForURL(/\/success\//);
     await page.locator('#site-header [data-locale-select]').waitFor();
@@ -1686,11 +1689,24 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // nút quay lại là nút tròn ở góc trên bên trái, không chiếm chỗ dưới thiệp.
     const wideContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const wide = await wideContext.newPage();
+    // Backend cũ bỏ qua view, dùng hợp đồng status cũ cho cả hai lần đọc.
+    const rosterPath = '/api/gifts/gifts/' + new URL(link).pathname.split('/').pop();
+    const legacyStatuses = [];
+    await wide.route(url => url.pathname === rosterPath + '/status' && url.searchParams.get('view') === 'reader-v1', async route => {
+      const url = new URL(route.request().url());
+      url.searchParams.delete('view');
+      const response = await route.fetch({ url: url.href });
+      legacyStatuses.push(response.status());
+      await route.fulfill({ response });
+    });
     await wide.goto(link);
     await wide.locator('[data-recipient-gate] [name=cardName]').fill('Minh Anh');
+    const firstReceipt = wide.waitForResponse(response => new URL(response.url()).pathname === rosterPath + '/roster/open');
     await wide.locator('[data-recipient-gate]').getByRole('button', { name: 'Mở thiệp', exact: true }).click();
+    const { token: firstToken } = await (await firstReceipt).json();
     const widePlayer = wide.locator('.cs-player');
     await widePlayer.locator('.cs-env-stage').waitFor();
+    assert.deepEqual(legacyStatuses, [403, 200]);
     const wideBox = await widePlayer.boundingBox();
     const wideViewport = await wide.evaluate(() => ({ width: globalThis.document.documentElement.clientWidth, height: globalThis.innerHeight }));
     assert(wideBox.x <= 1 && wideBox.x + wideBox.width >= wideViewport.width - 1, `Phông nền phủ kín bề ngang: ${JSON.stringify(wideBox)}`);
@@ -1706,6 +1722,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(wide, 'card-studio-recipient-1440.png');
     await widePlayer.locator('.cs-viewer__back').click();
     await widePlayer.locator('.cs-viewer').waitFor({ state: 'hidden' });
+    await checkRecipientSwitch(wide, link, firstToken, 'Lan Anh');
     await wideContext.close();
     await checkGiftPasswordBrowser(browser, page, recipient, base + '/design/' + designId);
     assert.deepEqual(recipientErrors, []);

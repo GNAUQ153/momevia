@@ -6,6 +6,8 @@ import { JourneyService } from '../../src/modules/analytics/service.mjs';
 import { registerJourneyRoutes } from '../../src/modules/analytics/routes.mjs';
 import { createGiftAccess } from '../../src/modules/gifts/access.mjs';
 import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
+import { issueGiftGrant } from '../../src/modules/gifts/password.mjs';
+import { createDocument } from '../../web/js/shared/canvas/index.js';
 import { registerRoutes } from '../../src/modules/gifts/routes.mjs';
 import { HttpError, Router } from '../../src/shared/http.mjs';
 
@@ -61,6 +63,65 @@ function fixture(t, gifts) {
 const view = gift => '/gifts/' + gift.slug;
 const studio = gift => '/gifts/mine/' + gift.slug;
 const reply = () => ({ intentId: randomUUID(), name: 'QA-A', message: 'QA-T' });
+
+test('A warm reader skips rendering until RSVP, credentials, source data or the viewing deadline changes', async t => {
+  const start = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const person = { id: randomUUID(), token: token(), name: 'QA' };
+  const gift = makeGift({ recipients:[person], recipientMode:'list', passwordHash:'fixture',
+    eventCorrections:[{version:1,event:{eventAt:new Date(start+1000).toISOString()}}] });
+  const secret = token();
+  const service = new GiftService({ config:{jwtSecret:secret}, giftsRepo:{all:()=>[gift]}, repliesRepo:{all:()=>[]} });
+  const grant = issueGiftGrant(gift,secret);
+  const render = t.mock.method(service,'renderPublicGift');
+  const read = (tag, cookie=grant, receipt=person.token) => service.revalidateReader(gift.slug,null,receipt,cookie,tag,'vi');
+  const first = await read();
+  assert.equal(first.gift.rsvp.canRespond,true);
+  assert.deepEqual(await read(first.etag),{etag:first.etag});
+  assert.equal(render.mock.callCount(),1);
+  await assert.rejects(read(first.etag,'invalid'),{status:403});
+  await assert.rejects(read(first.etag,grant,'invalid'),{status:403});
+  t.mock.timers.tick(1001);
+  const closed = await read(first.etag);
+  assert.equal(closed.gift.rsvp.canRespond,false);
+  assert.notEqual(closed.etag,first.etag);
+  person.rsvp = {status:'attending',partySize:2};
+  const changed = await read(closed.etag);
+  assert.equal(changed.gift.rsvp.partySize,2);
+  gift.expiresAt = new Date(start+2000).toISOString();
+  const renewed = await read(changed.etag);
+  t.mock.timers.tick(1000);
+  await assert.rejects(read(renewed.etag),{status:410});
+});
+
+test('Opening a multi-recipient gift counts only visible replies and keeps its source snapshot untouched', async () => {
+  const recipients = ['An', 'Minh'].map(name => ({ id: randomUUID(), token: token(), name }));
+  const gift = makeGift({ recipients, recipientMode: 'list', documentSnapshot: createDocument(),
+    ...createGiftAccess({ open: 'link', send: 'link', read: 'link' }) });
+  const scopes = [];
+  const service = new GiftService({
+    giftsRepo: { getBySlug: async (_slug, options) => { assert.equal(options.includeInboxCounts, false); return gift; } },
+    repliesRepo: { countForRecipient: async (id, recipientId) => {
+      assert.equal(id, gift.id);
+      scopes.push(recipientId);
+      return recipientId === recipients[0].id ? 2 : 0;
+    } }, config: {},
+  });
+  for (const [i, person] of recipients.entries()) {
+    const view = await service.publicGift(gift.slug, null, person.token);
+    assert.equal(view.replyCount, i === 0 ? 2 : 0);
+    assert.equal(view.documentSnapshot.bindings.recipientName.value, person.name);
+  }
+  assert.equal(gift.documentSnapshot.bindings.recipientName.value, '');
+  gift.access.read = 'sender';
+  const hidden = await service.publicGift(gift.slug, null, recipients[0].token);
+  assert.equal(Object.hasOwn(hidden, 'replyCount'), false);
+  await service.publicStatus(gift.slug, null, recipients[0].token);
+  await assert.rejects(service.publicGift(gift.slug, null, 'invalid'), { status: 403 });
+  gift.revokedAt = new Date().toISOString();
+  await assert.rejects(service.publicStatus(gift.slug, null, recipients[0].token), { status: 410 });
+  assert.deepEqual(scopes, recipients.map(person => person.id));
+});
 
 test('existing public replies and newer sender-only replies preserve each card’s permissions and exact inbox counts', async t => {
   const old = makeGift();

@@ -11,6 +11,8 @@ import { recordDraft, recordGiftResponse } from '../analytics/hooks.mjs';
 
 export function registerRoutes(router, { config, creationLimit, globalReplies, unlockLimit, service, resolveUser = currentUser }) {
   const withShareUrl = gift => ({ ...gift, url: giftShareUrl(config.baseUrl, gift.slug) });
+  const readerView = async (req, slug, url) => withShareUrl(await service.publicGift(
+    slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req)));
   const ownerShare = gift => giftOwnerView(config.baseUrl, gift);
   router.on('GET', '/health', ({res}) => sendJson(res, 200, {name:'gifts', ok:true}));
   router.on('GET', '/gifts/mine', async ({req,res}) => {
@@ -131,8 +133,7 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
     }
   });
   router.on('GET', '/gifts/:slug', async ({req,res,params,url}) => {
-    const gift = await service.publicGift(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req));
-    sendJson(res, 200, { gift: withShareUrl(gift) });
+    sendJson(res, 200, { gift: await readerView(req, params.slug, url) });
   });
   async function sharePreview({ req, res, params }) {
     return sendGiftSharePreview(req, res, await service.sharePreview(params.slug));
@@ -140,6 +141,17 @@ export function registerRoutes(router, { config, creationLimit, globalReplies, u
   router.on('GET', '/gifts/:slug/share-preview.jpg', sharePreview);
   router.on('HEAD', '/gifts/:slug/share-preview.jpg', sharePreview);
   router.on('GET', '/gifts/:slug/status', async ({req,res,params,url}) => {
+    if (url.searchParams.get('view') === 'reader-v1') {
+      const { gift, etag } = await service.revalidateReader(params.slug, url.searchParams.get('invite'),
+        url.searchParams.get('r'), readGiftGrant(req), req.headers['if-none-match'], req.headers['x-momevia-locale']);
+      if (!etag) return sendJson(res, 200, { gift: withShareUrl(gift) });
+      const headers = { etag, vary: 'Cookie, X-Momevia-Locale', 'cache-control': 'private, no-cache, must-revalidate' };
+      if (!gift) {
+        res.writeHead(304, headers);
+        return res.end();
+      }
+      return sendJson(res, 200, { gift: withShareUrl(gift) }, headers);
+    }
     sendJson(res, 200, await service.publicStatus(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req)));
   });
   router.on('GET', '/gifts/:slug/photo', async ({req,res,params,url}) => {

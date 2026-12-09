@@ -1,14 +1,12 @@
 <?php
 /**
- * Momevia - tạm chuyển tiếp /api/* từ Hostinger Premium sang Railway.
- * LƯU Ý: Hạ tầng PHP relay không nên xem là giải pháp production lâu dài:
- * mọi request có thể cùng IP egress của Hostinger => giới hạn đăng nhập theo IP.
- * Không nhúng API key/secret bên frontend hoặc file này.
+ * Forward same-origin /api requests to the upstream configured outside public_html.
  */
 declare(strict_types=1);
 
-const MOMEVIA_UPSTREAM = 'https://momevia-production.up.railway.app';
+require_once __DIR__ . '/relay-config.php';
 const MOMEVIA_MAX_BODY = 5 * 1024 * 1024;
+header('Cache-Control: private, no-store');
 
 $uri = $_SERVER['REQUEST_URI'] ?? '';
 $path = parse_url($uri, PHP_URL_PATH);
@@ -30,9 +28,18 @@ if (!function_exists('curl_init')) {
     exit;
 }
 
-$upstream = MOMEVIA_UPSTREAM . $uri;
+$config = momeviaRelayConfig();
+if (!$config) { http_response_code(503); exit; }
+$upstream = $config['upstream'] . $uri;
 require_once __DIR__ . '/request-headers.php';
 $headers = momeviaRequestHeaders($_SERVER);
+array_push($headers, ...momeviaRelayProof($_SERVER, $config, time()));
+$probe = $_SERVER['HTTP_X_MOMEVIA_STAGING_CHECK'] ?? '';
+if ($config['environment'] === 'staging' && $path === '/api/designs/health' &&
+    is_string($probe) && preg_match('/^[0-9a-f-]{36}$/D', $probe)) {
+    $headers[] = 'X-Momevia-Staging-Check: ' . $probe;
+    header('X-Momevia-Staging-Upstream: ' . $config['upstream']);
+}
 
 $requestBody = '';
 if ($method === 'POST') {
@@ -50,8 +57,9 @@ if ($method === 'POST') {
     }
 }
 
-header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
+$reader = $method === 'GET' && preg_match('~^/api/gifts/gifts/[A-Za-z0-9_-]{18,48}/status$~D', $path)
+    && ($_GET['view'] ?? '') === 'reader-v1';
 $client = curl_init($upstream);
 curl_setopt_array($client, [
     CURLOPT_CUSTOMREQUEST => $method,
@@ -63,7 +71,7 @@ curl_setopt_array($client, [
     CURLOPT_SSL_VERIFYHOST => 2,
     CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
     CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
-    CURLOPT_HEADERFUNCTION => static function ($handle, string $line): int {
+    CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use ($config, $path, $reader): int {
         $size = strlen($line);
         if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $match)) {
             http_response_code((int) $match[1]);
@@ -71,8 +79,16 @@ curl_setopt_array($client, [
         }
         if (!str_contains($line, ':')) return $size;
         [$name, $value] = array_map('trim', explode(':', $line, 2));
-        $allowed = ['content-type','cache-control','set-cookie','location','retry-after','x-robots-tag',
+        if ($reader && strtolower($name) === 'cache-control' && $value === 'private, no-cache, must-revalidate') {
+            header('Cache-Control: private, no-cache, must-revalidate');
+        }
+        $allowed = ['content-type','set-cookie','location','retry-after','x-robots-tag',
             'content-disposition','content-range','accept-ranges','etag','last-modified'];
+        if ($reader) $allowed[] = 'vary';
+        if ($config['environment'] === 'staging' && $path === '/api/designs/health') {
+            $allowed[] = 'x-momevia-staging-id';
+            $allowed[] = 'x-momevia-staging-db';
+        }
         if (in_array(strtolower($name), $allowed, true)) {
             // Multiple Set-Cookie headers are required for session + OAuth state.
             header($name . ': ' . $value, strtolower($name) !== 'set-cookie');
@@ -94,6 +110,7 @@ $success = curl_exec($client);
 $errorNumber = curl_errno($client);
 curl_close($client);
 if ($success === false && !headers_sent()) {
+    header('Cache-Control: private, no-store');
     header('Content-Type: application/json; charset=utf-8');
     http_response_code(502);
     echo '{"error":"Backend connection failed"}';

@@ -177,6 +177,22 @@ test('Shared roster gates the snapshot with the selected recipient password and 
   assert.doesNotMatch(JSON.stringify(data), /privatePasswordHash|opening(?:Exact)?NameHash/);
 });
 
+test('A shared card published with replies off opens without an invitation and exposes no reply actions', async t => {
+  const { request, publication } = await fixture(t);
+  const result = await request('/gifts/from-design', {
+    ...await publication(), access: { open: 'link', send: 'disabled', read: 'sender' }, delivery: { mode: 'single' },
+  });
+  assert.equal(result.status, 201);
+  const gift = result.data.gift;
+  assert.equal(new URL(gift.url).search, '');
+  assert.equal(gift.inviteUrl, undefined);
+  const route = '/gifts/' + gift.slug;
+  const opened = await request(route);
+  assert.equal(opened.status, 200);
+  assert.deepEqual(opened.data.gift.replyPermissions, { canSend: false, canRead: false, replyAudience: 'sender', repliesDisabled: true });
+  assert.equal((await request(route + '/replies')).status, 403);
+});
+
 test('Guests with different accents open their own cards and an ambiguous unaccented name opens neither', async t => {
   const { request, publication } = await fixture(t);
   const input = await publication();

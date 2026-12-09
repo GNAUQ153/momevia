@@ -4661,8 +4661,8 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-selection {
   position: absolute;
-  outline: 1.5px solid var(--cs-focus);
-  outline-offset: 2px;
+  outline: var(--cs-selection-stroke, 1px) dashed #74568d;
+  outline-offset: 0;
   pointer-events: none;
   z-index: 999;
 }
@@ -4672,7 +4672,56 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-selection.is-locked {
-  outline-style: dashed;
+  outline-color: #726a78;
+  outline-style: dotted;
+}
+
+/* The proxy draws one frame. Moveable keeps the edge hit zones and rotation stem. */
+.cs-editor .editor-transform-controls .moveable-line.moveable-direction {
+  background: transparent;
+}
+
+.cs-editor .editor-transform-controls {
+  --moveable-color: #74568d;
+}
+
+.cs-editor .editor-transform-controls .moveable-control {
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border: 0;
+  background: transparent;
+}
+
+.cs-editor .editor-transform-controls .moveable-control::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--moveable-color);
+  border-radius: 2px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cs-editor .editor-transform-controls .moveable-rotation-control::after {
+  border-radius: 50%;
+}
+
+.cs-editor .editor-transform-controls .moveable-rotation .moveable-rotation-control {
+  border: 0;
+  background: transparent;
+}
+
+@media (pointer: coarse) {
+  .cs-editor .editor-transform-controls .moveable-control {
+    width: 26px;
+    height: 26px;
+    margin: -13px;
+  }
 }
 
 /* Chọn nhiều: khung chung bao cả vùng chọn, từng phần tử có viền mảnh riêng. */
@@ -5821,6 +5870,206 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-settings-fold > :not(summary) {
   margin-block: 6px 10px;
+}
+
+.cs-content-panel > .cs-settings-fold {
+  padding-block: 2px;
+}
+
+.cs-content-panel .cs-settings-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  list-style: none;
+}
+
+.cs-content-panel .cs-settings-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cs-content-panel .cs-settings-fold > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.cs-content-panel .cs-settings-fold[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.cs-content-panel .cs-section {
+  gap: 10px;
+}
+
+.cs-insert-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  background: var(--cs-line);
+}
+
+.cs-insert-tools .cs-button {
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cs-paper, white);
+  font-size: .875rem;
+  text-align: start;
+}
+
+.cs-insert-tools .cs-button > svg,
+.cs-content-layers .cs-layer > svg {
+  flex: none;
+  color: var(--cs-muted);
+}
+
+.cs-insert-tools .cs-button:focus-visible {
+  outline-offset: -3px;
+}
+
+.cs-insert-media {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.cs-insert-media .cs-field__label {
+  display: none;
+}
+
+.cs-insert-media .cs-button,
+.cs-insert-media select {
+  min-height: 44px;
+}
+
+.cs-content-layers {
+  gap: 0;
+}
+
+.cs-content-layers .cs-layer {
+  gap: 6px;
+  padding: 0 2px;
+  border: 0;
+  border-block-end: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.cs-content-layers .cs-layer:last-child {
+  border: 0;
+}
+
+.cs-content-layers .cs-layer__name {
+  min-height: 40px;
+  font-weight: 500;
+}
+
+.cs-selection-more::before,
+.cs-selection-menu {
+  box-sizing: border-box;
+  border: 1px solid #d8cfe6;
+  background: #fff;
+  color: #382b45;
+  box-shadow: 0 3px 12px rgb(43 29 58 / 16%);
+}
+
+.cs-selection-more {
+  position: absolute;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #533763;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cs-selection-more::before {
+  content: "";
+  position: absolute;
+  width: 21px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.cs-selection-more svg {
+  position: relative;
+  stroke-width: 3.2;
+}
+
+.cs-selection-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  min-width: 168px;
+  max-height: calc(100dvh - 12px);
+  overflow-y: auto;
+  border-radius: 12px;
+}
+
+.cs-selection-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cs-selection-menu button:last-child {
+  border-top: 1px solid #eee8f1;
+  color: #a2243b;
+}
+
+.cs-selection-menu button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .cs-insert-tools .cs-button:hover,
+  .cs-selection-menu button:enabled:hover {
+    background: #f4effa;
+  }
+}
+
+@media (pointer: coarse) {
+  .cs-insert-tools .cs-button {
+    font-size: .8125rem;
+    padding-inline: 8px;
+  }
+
+  .cs-content-layers :is(.cs-layer__name, .cs-icon-button) {
+    min-height: 44px;
+  }
+
+  .cs-content-layers .cs-icon-button {
+    min-width: 44px;
+  }
 }
 
 .cs-rail__item {

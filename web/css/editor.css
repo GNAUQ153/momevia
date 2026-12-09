@@ -1210,6 +1210,9 @@ body.is-designing #main:has(> .editor-start) {
   gap: 4px;
   margin: 0;
 }
+.gift-access-permissions .editor-field {
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.5fr);
+}
 .gift-access-password {
   border-top: 1px solid var(--line);
   padding-top: 10px;
@@ -1241,19 +1244,9 @@ body.is-designing #main:has(> .editor-start) {
   color: var(--ink);
   font: 16px var(--font-body);
 }
-.gift-access-details summary {
-  display: list-item;
-  cursor: pointer;
-  color: var(--purple-deep);
-  font-weight: 600;
-}
-.gift-access-details,
 .gift-access-dialog > form > .gift-access-note {
   margin: 0;
   font-size: 13px;
-}
-.gift-access-details p {
-  margin: 6px 0 0;
 }
 .gift-access-actions {
   display: flex;
@@ -1263,8 +1256,13 @@ body.is-designing #main:has(> .editor-start) {
 .gift-access-dialog .gift-access-actions button {
   min-height: 44px;
 }
+@media (max-width: 480px) {
+  .gift-access-permissions .editor-field {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
 @media (max-width: 359px) {
-  .gift-access-permissions .editor-field,
   .gift-access-password {
     grid-template-columns: 1fr;
     gap: 4px;

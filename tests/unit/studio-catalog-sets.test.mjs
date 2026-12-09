@@ -114,6 +114,27 @@ test('Cover needs rights and bytes, stays private until a published version and 
   assert.deepEqual(await catalog.publicSetCover('ivory-romance', 3), draftMedia);
 });
 
+test('Admin starters can be saved, reopened and published with the pictured photo and editable text', async t => {
+  const { catalog } = await fixture(t);
+  for (const [mode, photo] of [['greeting', 'meetupPicnic'], ['invitation', 'meetupDinner']]) {
+    const id = randomUUID();
+    const { design } = await catalog.openSetEditor(admin, id, 'vi', true, mode);
+    const layout = design.document.cardStudio;
+    assert.equal(layout.templateId, null);
+    assert.equal(layout.mode, mode);
+    assert(layout.card.elements.some(el => el.props.occasionPhoto === photo));
+    assert(layout.card.elements.some(el => el.props.binding === 'message'));
+    assert.notEqual(layout.openEffect.kind, 'none');
+    design.document.bindings.message.value = 'Hẹn gặp bạn!';
+    await catalog.saveSetDesign(admin, id, { title: 'QA', document: design.document, mutationId: randomUUID(), expectedRevision: 0 });
+    const reopened = await catalog.openSetEditor(admin, id, 'vi', false);
+    assert.equal(reopened.design.document.bindings.message.value, 'Hẹn gặp bạn!');
+    assert.deepEqual(reopened.design.document.cardStudio.card.elements, layout.card.elements);
+    await catalog.command(admin, 'set', id, 'publish', action(1));
+    assert.equal((await catalog.getPublished('set', id)).definition.document.mode, mode);
+  }
+});
+
 test('Direct authoring preserves sample text and owned image copies across revisions and concurrent edits', async t => {
   const { catalog, designs } = await fixture(t);
   const id = randomUUID();

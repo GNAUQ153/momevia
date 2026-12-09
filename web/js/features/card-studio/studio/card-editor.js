@@ -3,10 +3,25 @@ import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
 import { html } from '../render/paint.js';
 import { elementBounds, overlaps, unionBounds } from './selection-geometry.js';
+import { containUtility } from '../../../shared/card-studio/utility-layout.js';
+import { selectionActions } from './selection-actions.js';
 
 const round = value => Math.round(value * 10) / 10;
 const DRAG_SLOP = 4;
 const DOUBLE_TAP_MS = 450;
+
+function movableUtilityBounds(models) {
+  const utilities = models.filter(el => el.type === 'utility');
+  return utilities.length ? unionBounds(utilities) : null;
+}
+
+function limitMove(bounds, dx, dy) {
+  if (!bounds) return [dx, dy];
+  return [
+    Math.max(-bounds.x, Math.min(dx, CARD_SIZE.width - bounds.x - bounds.width)),
+    Math.max(-bounds.y, Math.min(dy, CARD_SIZE.height - bounds.y - bounds.height)),
+  ];
+}
 
 /**
  * Thiệp chính phóng lớn để chỉnh chi tiết: chọn element, kéo/đổi cỡ/xoay bằng Transform Engine (Moveable),
@@ -19,6 +34,7 @@ export class CardEditor {
   #view;
   #surround;
   #outline;
+  #actions;
   #marquee;
   #controls = null;
   #design = null;
@@ -53,6 +69,7 @@ export class CardEditor {
     this.element = html('div', 'cs-editor', this.#surround);
     this.element.tabIndex = 0;
     this.element.setAttribute('aria-label', options.labels.canvas);
+    this.#actions = selectionActions(this.element, this.#outline, options, () => this.#models(), () => this.#design.card.elements);
     this.#bind();
     const resize = new ResizeObserver(() => this.fit());
     resize.observe(this.element);
@@ -94,6 +111,7 @@ export class CardEditor {
 
   /** Chọn một phần tử (mã), nhiều phần tử (mảng mã) hoặc bỏ chọn (null). Không báo lại cho Studio. */
   select(ids) {
+    this.#actions.dismiss();
     this.#ids = Array.isArray(ids) ? [...new Set(ids)] : ids ? [ids] : [];
     this.#syncOutline();
   }
@@ -121,7 +139,8 @@ export class CardEditor {
         const [model] = models;
         this.#options.onChange(model.id, { x: round(model.x + move[0]), y: round(model.y + move[1]) }, 'nudge');
       } else {
-        this.#options.onMove(models.map(model => ({ id: model.id, x: round(model.x + move[0]), y: round(model.y + move[1]) })), 'nudge');
+        const [dx, dy] = limitMove(movableUtilityBounds(models), ...move);
+        this.#options.onMove(models.map(model => ({ id: model.id, x: round(model.x + dx), y: round(model.y + dy) })), 'nudge');
       }
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !locked) {
       event.preventDefault();
@@ -191,6 +210,7 @@ export class CardEditor {
     this.#base = base;
     this.#fill = Math.max(1, Math.max(across, down) / base);
     this.#scale = base * this.#zoom;
+    this.#outline.style.setProperty('--cs-selection-stroke', (1 / this.#scale) + 'px');
     const width = CARD_SIZE.width * this.#scale;
     const height = CARD_SIZE.height * this.#scale;
     this.#view.element.style.transform = `scale(${this.#scale})`;
@@ -204,6 +224,7 @@ export class CardEditor {
     this.#surround.style.marginInline = wide ? `${padding}px` : '';
     this.#surround.style.marginBlock = tall ? `${padding}px` : '';
     this.#controls?.update();
+    this.#actions.refresh();
     this.#options.onFit?.(base);
   }
 
@@ -262,6 +283,7 @@ export class CardEditor {
     for (const node of this.#view.element.querySelectorAll('.cs-el'))
       node.classList.toggle('is-selected', selected.has(node.dataset.elementId));
     this.#syncControls();
+    this.#actions.refresh();
   }
 
   #syncControls() {
@@ -294,15 +316,23 @@ export class CardEditor {
     this.#gesture = {
       mode, box: null,
       start: models.length > 1 ? unionBounds(models) : null,
+      utilityBounds: models.length > 1 ? movableUtilityBounds(models) : null,
       models: models.map(model => ({ ...model, node: this.#view.node(model.id) })),
     };
     this.element.classList.add('is-transforming');
+    this.#actions.refresh();
     return true;
   }
 
   #paint(box) {
     const gesture = this.#gesture;
     if (!gesture) return;
+    if (gesture.utilityBounds) {
+      const [dx, dy] = limitMove(gesture.utilityBounds, box.x - gesture.start.x, box.y - gesture.start.y);
+      box = { ...box, x: gesture.start.x + dx, y: gesture.start.y + dy };
+    } else if (!gesture.start && gesture.models[0].type === 'utility') {
+      box = containUtility({ ...box, type: 'utility' });
+    }
     gesture.box = box;
     if (gesture.start) {
       const dx = box.x - gesture.start.x;
@@ -316,6 +346,7 @@ export class CardEditor {
     const gesture = this.#gesture;
     this.#gesture = null;
     this.element.classList.remove('is-transforming');
+    this.#actions.refresh();
     if (changed && gesture?.box) {
       const box = gesture.box;
       if (gesture.start) {
@@ -377,7 +408,7 @@ export class CardEditor {
       if (event.button !== 0) return;
       pending = false;
       press = null;
-      if (event.target.closest('button.cs-prize-spin')) return;
+      if (event.target.closest('button.cs-prize-spin, .cs-selection-more, .cs-selection-menu')) return;
       if (event.target.closest('.moveable-control-box')) return;
       const id = event.target.closest('.cs-el')?.dataset.elementId ?? null;
       const additive = event.shiftKey || event.ctrlKey || event.metaKey || this.#multiMode;

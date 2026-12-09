@@ -3,14 +3,22 @@ import { cardStudioAssetIds, cardTemplate, createCardDesign, createCatalogCard }
 import { serverText } from '../../shared/locale.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { catalogError } from './validation.mjs';
+import { adminStarterTemplates } from '../../../web/js/shared/card-studio/admin-starters.js';
 
 export function setEditorView(item, locale) {
   const { definition, mode, name } = item.draft;
   const copy = key => serverText(locale, key);
   const document = createDocument({ presetId: 'envelope-basic', localize: copy });
+  const starter = item.revision === 0 && !definition ? adminStarterTemplates[mode] : null;
   document.cardStudio = definition
     ? createCatalogCard({ ...item.draft, id: item.id, revision: item.revision }, { copy })
-    : createCardDesign({ mode, copy });
+    : createCardDesign({ mode, templateId: starter, copy });
+  if (starter) {
+    document.cardStudio.templateId = null;
+    document.bindings.recipientName.value = copy('cardStudio.sample.recipient');
+    document.bindings.senderName.value = copy('cardStudio.sample.sender');
+    document.bindings.message.value = copy(mode === 'invitation' ? 'admin.studioCatalog.createDialog.invitationMessage' : 'cardStudio.sample.message');
+  }
   if (definition?.authored) {
     document.bindings = structuredClone(definition.bindings);
     document.assets = structuredClone(definition.assets);

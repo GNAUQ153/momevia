@@ -83,6 +83,73 @@ export async function checkEnvelopePaper(browser, base) {
       };
     });
     assert.deepEqual(closed, { logicalOpen: false, visualOpen: false, front: 1, flatLiner: 'none' });
+    const sealOpacity = await page.evaluate(async () => {
+      const { view, design } = globalThis.paperFixture;
+      design.seal.kind = 'wax';
+      view.render(design);
+      const seal = view.body.querySelector('.cs-env__seal');
+      const opacity = () => globalThis.getComputedStyle(seal).opacity;
+      const states = [opacity()];
+      for (let cycle = 0; cycle < 2; cycle++) {
+        await view.open({ reducedMotion: true });
+        states.push(opacity());
+        // Studio removes this stage while editing the card, then resets it before reattaching.
+        view.element.remove();
+        view.close();
+        globalThis.document.body.append(view.element);
+        states.push(opacity());
+      }
+      return states;
+    });
+    assert.deepEqual(sealOpacity, ['1', '0', '1', '0', '1'], 'The seal returns on every trip back from the card');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const fade = await page.evaluate(async () => {
+      const { view } = globalThis.paperFixture;
+      const seal = view.body.querySelector('.cs-env__seal');
+      await view.open({ reducedMotion: true });
+      view.element.remove();
+      view.close({ animateSeal: true });
+      globalThis.document.body.append(view.element);
+      const [arrival] = seal.getAnimations();
+      await arrival.ready;
+      arrival.currentTime = arrival.effect.getTiming().duration / 2;
+      const halfway = Number(globalThis.getComputedStyle(seal).opacity);
+      const opening = view.open({ reducedMotion: true });
+      const departure = seal.getAnimations()[0];
+      const resumedAt = Number(departure.effect.getKeyframes()[0].opacity);
+      await opening;
+      await view.foldClosed(false);
+      const [settling] = seal.getAnimations();
+      await settling.finished;
+      return { halfway, resumedAt, end: globalThis.getComputedStyle(seal).opacity, active: seal.getAnimations().length };
+    });
+    assert(fade.halfway > 0 && fade.halfway < 1);
+    assert(Math.abs(fade.halfway - fade.resumedAt) < .02, 'Reopening continues from the visible opacity');
+    assert.equal(fade.end, '1');
+    assert.equal(fade.active, 0);
+    const interrupted = await page.evaluate(async () => {
+      const { view } = globalThis.paperFixture;
+      const seal = view.body.querySelector('.cs-env__seal');
+      const opening = view.open();
+      const [departure] = seal.getAnimations();
+      departure.pause();
+      departure.currentTime = departure.effect.getTiming().duration * .7;
+      const before = Number(globalThis.getComputedStyle(seal).opacity);
+      view.close({ animateSeal: true });
+      const [arrival] = seal.getAnimations();
+      const after = Number(arrival.effect.getKeyframes()[0].opacity);
+      await Promise.all([opening, arrival.finished]);
+      return { before, after };
+    });
+    assert(interrupted.before > 0 && interrupted.before < 1);
+    assert.equal(interrupted.before, interrupted.after);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await page.evaluate(async () => {
+      const { view } = globalThis.paperFixture;
+      await view.open({ reducedMotion: true });
+      view.close({ animateSeal: true });
+      return view.body.querySelector('.cs-env__seal').getAnimations().length;
+    }), 0);
   } finally {
     await page.close();
   }

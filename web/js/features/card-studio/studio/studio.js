@@ -11,6 +11,7 @@ import { html } from '../render/paint.js';
 import { resourceChoices } from '../../../shared/card-studio/managed-resources.js';
 import { CardEditor } from './card-editor.js';
 import { elementBounds, unionBounds } from './selection-geometry.js';
+import { containUtility, placeNewUtility } from '../../../shared/card-studio/utility-layout.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker, selectionPanel, stickerName } from './panels.js';
 import { EnvelopeStickerEditor } from './envelope-stickers.js';
@@ -210,7 +211,8 @@ export class CardStudio {
   }
 
   #pageDesign(design) {
-    return { ...design, card: pageViewCard(design, this.#pageId) };
+    const card = pageViewCard(design, this.#pageId);
+    return { ...design, card: { ...card, elements: card.elements.map(containUtility) } };
   }
 
   #selectPage(id) {
@@ -236,7 +238,13 @@ export class CardStudio {
       return options.some(([value]) => value === preferred) ? preferred : options[0]?.[0] ?? null;
     };
     const update = (mutate, label, options) => studio.#safe(() =>
-      studio.#host.commit(next => mutate(next.document.cardStudio, next.document), label, options));
+      studio.#host.commit(next => {
+        const design = next.document.cardStudio;
+        const page = studio.#page(design);
+        page.elements = page.elements.map(containUtility);
+        mutate(design, next.document);
+        page.elements = page.elements.map(containUtility);
+      }, label, options));
     const find = (design, id) => cardPages(design).flatMap(page => pageCard(design, page.id).elements).find(item => item.id === id);
     // Nơi chứa danh sách quà: phần tử Random Gift trên thiệp, hoặc Hộp quà trong phong thư.
     const prizeHost = (design, id) => (id === GIFT_BOX_PRIZES ? design.items.gift ?? null : find(design, id)?.props ?? null);
@@ -824,7 +832,19 @@ export class CardStudio {
       },
         t('cardStudio.history.element'), merge ? { merge: `element.${id}.${key}` } : undefined),
       addElement(kind, assetId) {
-        const model = newElement(kind, studio.#document().cardStudio);
+        const current = studio.#document().cardStudio;
+        const model = newElement(kind, current);
+        let extraPage;
+        if (model.type === 'utility') {
+          const elements = studio.#page(current).elements;
+          if (studio.#customPage()) model.y = Math.max(24, ...elements.map(el => el.y + el.height + 16));
+          const position = placeNewUtility(model, elements);
+          if (position) Object.assign(model, position);
+          else if (current.mode === 'invitation' && detailsMode(current) === 'pages' && cardPages(current).length < CARD_LIMITS.pages) {
+            extraPage = elementId();
+            model.y = 24;
+          } else return studio.#host.onError(new Error(t('cardStudio.utility.pageFull')));
+        }
         if (model.type === 'text') model.props.font = preferredResource('font', CARD_CHOICES.font, model.props.font);
         if (model.type === 'image') model.props.frame = preferredResource('frame', CARD_CHOICES.frame, model.props.frame);
         if ((model.type === 'text' && !model.props.font) || (model.type === 'image' && !model.props.frame)) {
@@ -832,21 +852,27 @@ export class CardStudio {
           return;
         }
         update((design, document) => {
+          if (extraPage) {
+            design.pages ??= cardPages(design);
+            design.pages.push({ id: extraPage, title: t('cardStudio.tf.utility.' + kind), card: { ...design.card, elements: [model] } });
+            return;
+          }
           const list = studio.#page(design).elements;
           if (assetId) {
             model.props.assetId = assetId;
             declareImages(document, [assetId]);
           }
-          if (studio.#customPage()) {
+          if (studio.#customPage() && model.type !== 'utility') {
             // Trang tự tạo: xếp phần tử mới ngay dưới nội dung đã có để không chồng lên nhau.
             const bottom = list.reduce((lowest, item) => Math.max(lowest, item.y + item.height), 24);
             model.y = Math.max(24, Math.min(bottom + 16, CARD_SIZE.height - 24 - model.height));
-          } else if (model.type === 'utility') {
-            const spots = [325, 565, 85];
-            model.y = spots.find(y => !list.some(item => item.type === 'utility' && Math.abs(item.y - y) < 100)) ?? model.y;
           }
           list.push(model);
         }, t('cardStudio.history.add'));
+        if (extraPage) {
+          if (!cardPages(studio.#document().cardStudio).some(page => page.id === extraPage)) return;
+          studio.#openDetailPage(extraPage);
+        }
         studio.#select(model.id);
         studio.#showTab(studio.#customPage() ? 'details' : 'card');
       },
@@ -958,13 +984,25 @@ export class CardStudio {
         }, t('cardStudio.history.align'));
       },
       reorder(id, direction) {
+        this.reorderLayers([id], direction);
+      },
+      reorderLayers(ids, direction) {
         update(design => {
           const list = studio.#page(design).elements;
-          const index = list.findIndex(item => item.id === id);
-          const target = index + direction;
-          if (index < 0 || target < 0 || target >= list.length) return;
-          [list[index], list[target]] = [list[target], list[index]];
+          const selected = new Set(ids);
+          const start = direction > 0 ? list.length - 2 : 1;
+          for (let i = start; i >= 0 && i < list.length; i -= direction) {
+            const next = i + direction;
+            if (selected.has(list[i].id) && !selected.has(list[next].id)) {
+              [list[i], list[next]] = [list[next], list[i]];
+            }
+          }
         }, t('cardStudio.history.order'));
+      },
+      setLayerFlag(ids, key, value) {
+        update(design => {
+          for (const item of studio.#page(design).elements) if (ids.includes(item.id)) item[key] = value;
+        }, t('cardStudio.history.element'));
       },
       async replacePhoto(id, file) {
         try {
@@ -1224,6 +1262,8 @@ export class CardStudio {
       onMove: (changes, mode) => this.#api.moveElements(changes, mode),
       onDelete: (ids, reason) => this.#api.removeElements(ids, reason),
       onDuplicate: ids => this.#api.duplicateElements(ids),
+      onReorder: (ids, direction) => this.#api.reorderLayers(ids, direction),
+      onLayerFlag: (ids, key, value) => this.#api.setLayerFlag(ids, key, value),
       onPaste: sources => this.#api.paste(sources),
       onGroup: ids => this.#api.groupElements(ids),
       onUngroup: ids => this.#api.ungroupElements(ids),
@@ -1327,7 +1367,7 @@ export class CardStudio {
     }
     // Soạn sticker phong thư cũng cần phong thư đóng, quay mặt trước để kéo đúng chỗ.
     if (leavingEffects || tab === 'envelope' || tab === 'cover' || tab === 'envelope-stickers') {
-      this.#experience.reset({ restoreFocus: !leavingEffects });
+      this.#experience.reset({ restoreFocus: !leavingEffects, animateSeal: tab === 'envelope' });
       this.#experience.envelope.rotateTo(0, 0);
     } else this.#experience.closeItem();
     this.#tab = tab;
@@ -1869,7 +1909,7 @@ export class CardStudio {
     setAttr(this.#envelopeTools, 'aria-label', message('cardStudio.tab.envelope'));
     this.#closeTool = tool(message('cardStudio.canvas.close'), 'close', () => {
       this.#cancelEffectPreview();
-      if (this.#viewName() === 'envelope') this.#experience.reset({ restoreFocus: false });
+      if (this.#viewName() === 'envelope') this.#experience.reset({ restoreFocus: false, animateSeal: true });
       else this.#goToStage('envelope');
     }, 'cs-tool--close');
     this.#canvasHint = html('p', 'cs-canvas__hint');
@@ -1887,6 +1927,7 @@ export class CardStudio {
   #renderPanel(force = false) {
     const design = this.#pageDesign(this.#document().cardStudio);
     const editing = this.#tab === 'card' || Boolean(this.#customPage());
+    this.#panelBody.classList.toggle('cs-content-panel', editing);
     const model = editing && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;
     const many = editing && this.#selectedIds.length > 1
       ? design.card.elements.filter(item => this.#selectedIds.includes(item.id)) : [];

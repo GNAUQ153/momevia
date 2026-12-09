@@ -38,14 +38,16 @@ export function createGiftViews({
     if (gift.recipientMode === 'list' && gift.deliveryMode !== 'roster') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
     const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
+    const sharedLink = !gift.inviteUrl;
     const shareLink = (url, invited, primary) => {
-      const title = invited ? "gift.share.invite" : "gift.share.public";
+      const title = sharedLink ? "gift.share.sharedLink" : invited ? "gift.share.invite" : "gift.share.public";
+      const copyLabel = sharedLink ? "gift.share.copyShared" : invited ? "gift.share.copyInvite" : "gift.share.copyPublic";
       const share = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url }));
       const linkLabel = primary ? "gift.share.link" : title;
       return `<section class="share-option"><h2>${text(title)}</h2><p>${giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected).map(key => text(key)).join(' ')}</p>
         <div class="share-link" data-copy-container>
           ${inputMarkup({ id: primary ? 'share-link' : null, 'data-copy-value': true, readonly: true, value: url, 'aria-label': message(linkLabel) })}
-          ${buttonMarkup({ 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(invited ? "gift.share.copyInvite" : "gift.share.copyPublic"))}
+          ${buttonMarkup({ 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(copyLabel))}
         </div>
         <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--dark") : ''}
         ${share ? `<button class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic")}</button>` : ''}
@@ -57,10 +59,10 @@ export function createGiftViews({
       <div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
         <ol>
           <li><span aria-hidden="true">01</span><strong>${text('gift.share.guide.preview')}</strong></li>
-          <li><span aria-hidden="true">02</span><strong>${text('gift.share.guide.copy')}</strong></li>
+          <li><span aria-hidden="true">02</span><strong>${text(sharedLink ? 'gift.share.copyShared' : 'gift.share.guide.copy')}</strong></li>
           <li><span aria-hidden="true">03</span><strong>${text('gift.share.guide.send')}</strong></li>
         </ol>
-        <p>${text('gift.share.guide.hint')}</p>
+        ${sharedLink ? '' : `<p>${text('gift.share.guide.hint')}</p>`}
       </div>
       ${shareLink(primaryUrl, primaryInvited, true)}
       ${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div>

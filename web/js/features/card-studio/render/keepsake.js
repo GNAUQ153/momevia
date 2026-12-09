@@ -1,16 +1,55 @@
 import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
 import { graduationPassSvg } from '../../../shared/canvas/drive-data.js';
 import { html } from './paint.js';
+import { t } from '../../../core/i18n.js';
+
+// Measure the two local axes once: card zoom and layer rotation both affect screen pixels.
+function screenToPullSpace(button) {
+  const origin = button.getBoundingClientRect();
+  button.style.translate = '32px 0';
+  const x = button.getBoundingClientRect();
+  button.style.translate = '0 32px';
+  const y = button.getBoundingClientRect();
+  button.style.translate = '';
+  return new DOMMatrix([(x.left - origin.left) / 32, (x.top - origin.top) / 32,
+    (y.left - origin.left) / 32, (y.top - origin.top) / 32, 0, 0]).inverse();
+}
 
 function pull(button, activate) {
-  let start;
+  let drag = null;
+  let skipClick = false;
   button.style.touchAction = 'none';
-  button.onpointerdown = e => { start = [e.clientX, e.clientY]; button.setPointerCapture(e.pointerId); };
-  button.onpointermove = e => {
-    if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 30) { start = null; activate(); }
+  button.style.cursor = 'grab';
+  button.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    skipClick = false;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, inverse: screenToPullSpace(button), moved: false };
+    button.setPointerCapture(event.pointerId);
+    button.style.cursor = 'grabbing';
   };
-  button.onpointerup = button.onpointercancel = () => { start = null; };
-  button.onclick = activate;
+  button.onpointermove = event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) >= 5) drag.moved = true;
+    const point = drag.inverse.transformPoint({ x: dx, y: dy });
+    button.style.translate = `${point.x}px ${point.y}px`;
+  };
+  const end = event => {
+    if (drag?.id !== event.pointerId) return;
+    const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
+    const tapped = !drag.moved && distance < 5;
+    const completed = event.type === 'pointerup' && (tapped || distance >= 30);
+    // Touch capture can deliver pointerup without a click. Handle the release once.
+    skipClick = true;
+    drag = null;
+    button.style.translate = '';
+    button.style.cursor = 'grab';
+    if (completed) activate();
+  };
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = end;
+  button.onclick = event => {
+    if (!skipClick || event.detail === 0) activate();
+  };
 }
 
 function mountTicket(root, event) {
@@ -30,7 +69,7 @@ function mountTicket(root, event) {
     ticket.classList.remove('hidden');
     requestAnimationFrame(() => ticket.classList.add('out'));
   });
-  pull(root.querySelector('#tear'), () => { root.querySelector('#stub').textContent = '✓ Ticket stub removed'; });
+  pull(root.querySelector('#tear'), () => { root.querySelector('#stub').textContent = t('drive.ticketTorn'); });
   root.querySelector('#saveTicket').onclick = () => {
     const svg = graduationPassSvg({ title: ticket.querySelector('small').textContent, name: name.textContent,
       eventAt, timeZone: 'Asia/Ho_Chi_Minh', venue: where.textContent });
@@ -42,14 +81,36 @@ function mountTicket(root, event) {
   };
 }
 
-function mountAlbum(root, props, assetUrl) {
+function mountAlbum(root, props, assetUrl, editing) {
   const album = root.querySelector('#album');
-  root.querySelector('#albumBtn').onclick = () => { album.hidden = !album.hidden; };
+  const camera = root.querySelector('#albumBtn');
+  const intro = root.querySelector('[data-copy="1"]').parentElement;
+  const hasPhotos = Boolean(props.photoAssetIds?.length);
+  camera.hidden = !hasPhotos;
+  camera.setAttribute('aria-controls', album.id);
+  camera.setAttribute('aria-expanded', 'false');
+  const closeLabel = html('span', 'album-close', t('cardStudio.album.close'));
+  camera.append(closeLabel);
+  camera.onclick = () => {
+    album.hidden = !album.hidden;
+    intro.hidden = !album.hidden;
+    camera.dataset.used = '';
+    camera.setAttribute('aria-expanded', String(!album.hidden));
+  };
+  if (!hasPhotos) {
+    intro.textContent = t(editing ? 'cardStudio.album.addPhotos' : 'gift.interactions.albumEmptyRecipient');
+    // The cap toss is still available even if the sender hasn't attached photos.
+    album.after(root.querySelector('#celebrate').parentElement);
+  }
+  const caption = root.querySelector('[data-copy="2"]');
+  if (caption.textContent === keepsakeBlocks['film-album'].copy[2]) caption.parentElement.hidden = true;
   const zoom = html('dialog');
+  zoom.className = 'film-preview';
+  zoom.setAttribute('aria-label', t('cardStudio.tf.utility.album'));
   const large = html('img');
   Object.assign(large.style, { maxWidth: '80vw', maxHeight: '75vh', objectFit: 'contain' });
   const close = html('button', 'link', '×');
-  close.setAttribute('aria-label', 'Đóng / Close');
+  close.setAttribute('aria-label', t('common.actions.close'));
   zoom.append(large, close);
   root.append(zoom);
   close.onclick = () => zoom.close();
@@ -59,6 +120,7 @@ function mountAlbum(root, props, assetUrl) {
     if (!id) return;
     const img = button.querySelector('img');
     img.src = assetUrl(id);
+    img.alt = t('cardStudio.print.number', { number: index + 1 });
     button.onclick = () => { large.src = img.src; large.alt = img.alt; zoom.showModal(); };
   });
   const celebrate = root.querySelector('#celebrate');
@@ -76,7 +138,7 @@ function mountAlbum(root, props, assetUrl) {
   };
 }
 
-export function renderKeepsake(props, { interactive, assetUrl, event }) {
+export function renderKeepsake(props, { interactive, editing, assetUrl, event }) {
   const block = keepsakeBlocks[props.kind];
   const host = html('div', 'cs-keepsake');
   host.inert = !interactive;
@@ -93,12 +155,12 @@ export function renderKeepsake(props, { interactive, assetUrl, event }) {
       get('grade').onclick = () => { get('report').classList.add('graded'); get('stamp').classList.remove('hidden'); };
       break;
     case 'ribbon-diploma':
-      pull(get('ribbon'), () => { get('ribbon').hidden = true; get('degree').classList.remove('hidden'); get('diploma').classList.add('open'); });
+      pull(get('ribbon'), () => { get('ribbon').hidden = true; get('degree').classList.remove('hidden'); get('diploma').classList.add('unrolled'); });
       break;
     case 'four-choice-quiz':
       for (const answer of root.querySelectorAll('[data-q]')) answer.onclick = () => {
         for (const other of root.querySelectorAll('[data-q]')) other.setAttribute('aria-pressed', String(other === answer));
-        get('result').textContent = answer.dataset.q === '3' ? 'A+! But your presence is enough ♡' : 'A+ for effort! Just bring yourself ♡';
+        get('result').textContent = t(answer.dataset.q === '3' ? 'cardStudio.quiz.all' : 'cardStudio.quiz.other');
       };
       break;
     case 'peel-letter':
@@ -111,7 +173,7 @@ export function renderKeepsake(props, { interactive, assetUrl, event }) {
       get('diaryBtn').onclick = () => { get('diary').hidden = !get('diary').hidden; };
       break;
     case 'film-album':
-      mountAlbum(root, props, assetUrl);
+      mountAlbum(root, props, assetUrl, editing);
       break;
   }
   return host;

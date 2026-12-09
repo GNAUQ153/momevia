@@ -53,6 +53,29 @@ p {
 .camera:active {
   transform: scale(.97);
 }
+.camera .album-close,
+.camera[aria-expanded="true"] img {
+  display: none;
+}
+.camera[aria-expanded="true"] {
+  width: auto;
+  min-height: 44px;
+  margin: 0 auto 8px;
+}
+.camera[aria-expanded="true"] .album-close {
+  display: inline;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #album:not([hidden]), .camera[data-used][aria-expanded="false"] img, .film-preview[open] {
+    animation: film-appear 180ms ease-out;
+  }
+  @keyframes film-appear {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
 .torn {
   background: #fff9ec;
   padding: 25px 16px;

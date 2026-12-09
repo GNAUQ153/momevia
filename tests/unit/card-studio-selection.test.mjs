@@ -2,11 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCardDesign, validateCardStudio } from '../../web/js/shared/card-studio/index.js';
 import { elementBounds, overlaps, unionBounds } from '../../web/js/features/card-studio/studio/selection-geometry.js';
+import { containUtility, placeNewUtility } from '../../web/js/shared/card-studio/utility-layout.js';
 
 let sequence = 0;
 const newId = () => 's' + String(++sequence).padStart(4, '0');
 const text = (extra = {}) => ({ id: newId(), type: 'text', x: 40, y: 40, width: 200, height: 80, rotation: 0,
   props: { text: 'Chào', font: 'serif', size: 32, color: '#2b2230', align: 'center' }, ...extra });
+
+test('Utility placement keeps rotated and legacy layers reachable without moving unrelated artwork', () => {
+  for (const rotation of [0, 7, 45, 90, -134]) {
+    for (const [width, height] of [[556, 680], [4, 2000], [1600, 500]]) {
+      const saved = { type: 'utility', x: -647, y: 1800, rotation, width, height };
+      const fitted = containUtility(saved);
+      const box = elementBounds(fitted);
+      assert(fitted.width >= 4 && fitted.height >= 4);
+      assert(box.x >= -1e-8 && box.y >= -1e-8);
+      assert(box.x + box.width <= 600 + 1e-8 && box.y + box.height <= 840 + 1e-8);
+      assert.equal(saved.x, -647);
+    }
+  }
+  const art = text({ x: -120 });
+  assert.equal(containUtility(art), art);
+});
+
+test('Adding a second keepsake chooses a separate usable rectangle or reports a full page', () => {
+  const first = { type: 'utility', x: 22, y: 80, width: 556, height: 360, rotation: 0 };
+  const next = placeNewUtility(first, [first]);
+  assert.equal(next.width, first.width);
+  assert.equal(next.height, first.height);
+  assert(!overlaps(first, next));
+  const full = { ...first, x: 0, y: 0, width: 600, height: 840 };
+  assert.equal(placeNewUtility(first, [full]), undefined);
+  assert.deepEqual(placeNewUtility(first, [{ ...full, hidden: true }]), placeNewUtility(first, []));
+});
 
 test('Phần tử trên thiệp có thể mang mã nhóm; mã nhóm sai định dạng bị từ chối', () => {
   const design = createCardDesign({ templateId: 'cherry-post', newId });

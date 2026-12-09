@@ -231,6 +231,116 @@
   letter-spacing: .01em;
 }
 
+.create-dialog--template .create-choice--greeting {
+  --card-ink: #82344b;
+  --card-edge: #e8c3be;
+}
+
+.create-dialog--template .create-choice--invitation {
+  --card-ink: #223b50;
+  --card-edge: #bed0cd;
+}
+
+.create-dialog--template .create-choice__go {
+  background: var(--card-ink);
+}
+
+.create-dialog--template .create-choice:focus-visible:not(:hover) {
+  transform: none;
+}
+
+.template-still {
+  isolation: isolate;
+  height: 196px;
+  background:
+    linear-gradient(112deg, #fff4ce55, transparent 58%, #913c4a36),
+    repeating-linear-gradient(90deg, #cd667740 0 9px, transparent 9px 18px),
+    repeating-linear-gradient(0deg, #cb627345 0 9px, transparent 9px 18px),
+    #f8d6c5;
+}
+
+.create-choice--invitation .template-still {
+  background: radial-gradient(ellipse at 66% 34%, #53716f, #28494f 54%, #152b38);
+}
+
+.create-choice--invitation .template-still::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid #d3b77b99;
+  border-radius: 55% 55% 7px 7px;
+}
+
+.template-still img {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.template-still__photo {
+  top: 9%;
+  left: 8%;
+  width: 42%;
+  height: 77%;
+  object-fit: cover;
+  border: 5px solid #fff9e8;
+  border-bottom-width: 15px;
+  box-shadow: 0 5px 12px #542e3440;
+  transform: rotate(-12deg);
+}
+
+.template-still__envelope {
+  right: 2%;
+  bottom: 2%;
+  width: 59%;
+  height: 92%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 4px #38233750);
+  transform: rotate(5deg);
+}
+
+.template-still__motif {
+  left: 4%;
+  bottom: 1%;
+  width: 20%;
+  height: 34%;
+  object-fit: contain;
+  filter: drop-shadow(1px 3px 2px #43273555);
+  transform: rotate(-17deg);
+}
+
+.create-choice--invitation .template-still__photo {
+  top: 12%;
+  left: 49%;
+  width: 42%;
+  height: 76%;
+  border-color: #efddbc;
+  transform: rotate(9deg);
+}
+
+.create-choice--invitation .template-still__envelope {
+  right: 39%;
+  bottom: 1%;
+  transform: rotate(-6deg);
+}
+
+.create-choice--invitation .template-still__motif {
+  inset: 5% 4% auto auto;
+  width: 14%;
+  height: 28%;
+  transform: rotate(8deg);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .template-still__envelope {
+    transition: translate 250ms ease-out;
+  }
+
+  .create-choice:is(:hover, :focus-visible) .template-still__envelope {
+    translate: 0 -4px;
+  }
+}
+
 @keyframes create-dialog-in {
   from {
     opacity: 0;
@@ -273,6 +383,30 @@
   .create-choice__art {
     inset-block-end: 10px;
     height: 100px;
+  }
+
+  .create-dialog--template .create-choice {
+    grid-template-columns: minmax(84px, 35%) minmax(0, 1fr);
+  }
+
+  .template-still .template-still__photo {
+    top: 7%;
+    left: 11%;
+    width: 69%;
+    height: 54%;
+    border-width: 3px 3px 8px;
+  }
+
+  .template-still .template-still__envelope {
+    right: 2%;
+    bottom: 2%;
+    width: 86%;
+    height: 65%;
+  }
+
+  .template-still .template-still__motif {
+    width: 28%;
+    height: 23%;
   }
 
   .create-choice__icon {

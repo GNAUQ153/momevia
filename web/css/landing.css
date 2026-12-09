@@ -415,7 +415,7 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  row-gap: 4px;
+  row-gap: clamp(10px, 1.2vw, 18px);
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -650,13 +650,17 @@
     }
   }
 
+  /* Mỗi bên rộng tối đa vừa 4 thẻ phóng to cộng khe thẻ, nên thẻ không giãn quá xa nhau trên màn rộng.
+     Khe giữa thẻ và cột chữ chừa thêm phần thẻ phóng to tràn ra, để thẻ không che tên dịp liền trên/dưới. */
   .landing-occasion__art {
+    --occasion-side-max: calc(4 * 1.3 * var(--occasion-card-width) + 1.5 * var(--occasion-card-gap));
     inset-block: 50% auto;
     display: grid;
     height: var(--occasion-preview-height);
-    grid-template-columns: minmax(0, 1fr) var(--occasion-preview-label-width, calc(var(--occasion-label-width) * 1.12)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--occasion-side-max)) var(--occasion-preview-label-width, calc(var(--occasion-label-width) * 1.12)) minmax(0, var(--occasion-side-max));
+    justify-content: center;
     translate: 0 -50%;
-    column-gap: 12px;
+    column-gap: calc(4px + .15 * var(--occasion-card-width));
     padding-inline: max(20px, 1vw);
     visibility: var(--occasion-art-visibility, hidden);
     transition: opacity 190ms var(--landing-ease), visibility 0s linear var(--occasion-visibility-delay, 190ms);
@@ -703,13 +707,14 @@
   }
 
   .landing-occasions__list {
-    --occasion-card-gap: clamp(8px, 1.5vw, 14px);
-    --occasion-compact-label-width: clamp(min(8.75rem, 56%), 46%, 18rem);
-    --occasion-compact-label-gap: clamp(6px, 1.5vw, 16px);
+    --occasion-card-gap: clamp(9px, 2.4vw, 20px);
+    --occasion-compact-label-width: clamp(min(8.5rem, 50%), 40%, 18rem);
+    --occasion-compact-label-gap: clamp(12px, 3vw, 20px);
+    /* Thẻ cao hơn một hàng chữ: chừa chỗ để hàng đầu/cuối không đè lên đoạn giới thiệu và link bên dưới. */
+    padding-block: clamp(14px, 4.5vw, 40px);
   }
 
   .landing-occasions__list > li {
-    position: static;
     min-height: 0;
   }
 
@@ -727,20 +732,26 @@
     border-radius: 999px;
     background: transparent;
     color: var(--landing-muted);
+    opacity: .7;
     font-family: var(--font-display);
-    font-size: clamp(1.25rem, 5.1vw, 2.55rem);
+    /* Nhỏ hơn mức cũ 1.25px ở mọi bề rộng màn hình. */
+    font-size: clamp(calc(1.25rem - 1.25px), calc(5.1vw - 1.25px), calc(2.55rem - 1.25px));
     font-weight: 560;
     letter-spacing: -.02em;
     line-height: 1.15;
     text-wrap: balance;
     overflow-wrap: anywhere;
     cursor: pointer;
+    transition: color 190ms var(--ease), opacity 190ms var(--ease), scale 220ms var(--landing-ease);
   }
 
+  /* Giống desktop: dịp đang chọn chỉ đổi sang màu nhấn, không có nền viên thuốc. */
   .landing-occasion__preview[aria-pressed="true"] {
-    background: var(--landing-action);
-    color: #fff;
-    font-weight: 750;
+    color: var(--occasion-accent);
+    opacity: 1;
+    font-weight: 700;
+    /* Dịp đang chọn theo vị trí lướt to hơn một chút; dùng scale để hàng không đổi cao, danh sách không bị giật. */
+    scale: 1.15;
   }
 
   .landing-occasions__browse {
@@ -758,48 +769,60 @@
     text-underline-offset: .2em;
   }
 
+  /* Giống desktop: thẻ mẫu xếp ngang hai bên chữ đang chọn, cùng hàng với chữ. Mỗi bên hiện nhiều thẻ nhất
+     còn đủ rộng (tablet 4, mobile 2); bên trái giữ các thẻ sát chữ, bên phải cũng vậy. */
   .landing-occasion__art {
+    inset-block: 50% auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--occasion-compact-label-width) minmax(0, 1fr);
-    align-items: stretch;
+    align-items: center;
     gap: var(--occasion-compact-label-gap);
+    translate: 0 -50%;
   }
 
   .landing-occasion__side {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    container: occasion-preview / size;
+    justify-content: flex-end;
+    gap: var(--occasion-card-gap);
+    container: occasion-preview / inline-size;
   }
 
   .landing-occasion__side:last-child {
     grid-column: 3;
+    justify-content: flex-start;
   }
 
   .landing-occasion__side > * {
     --occasion-side-card-count: 4;
-    --occasion-card-space: calc(100cqh - (var(--occasion-side-card-count) - 1) * var(--occasion-card-gap));
     flex: none;
-    width: min(100%, 119px, calc(var(--occasion-card-space) * 5 / (7 * var(--occasion-side-card-count))));
+    width: min(96px, calc((100cqw - (var(--occasion-side-card-count) - 1) * var(--occasion-card-gap)) / var(--occasion-side-card-count)));
   }
 
-  @container occasion-preview (width < 9rem) {
+  /* Thẻ sát chữ to hơn một chút, như hiệu ứng phóng to quanh chữ ở desktop. */
+  .landing-occasion__side:first-child > :last-child,
+  .landing-occasion__side:last-child > :first-child {
+    scale: 1.12;
+  }
+
+  @container occasion-preview (width < 15rem) {
     .landing-occasion__side > * {
       --occasion-side-card-count: 3;
     }
 
-    .landing-occasion__side > :nth-child(n + 4) {
+    .landing-occasion__side:first-child > :nth-last-child(n + 4),
+    .landing-occasion__side:last-child > :nth-child(n + 4) {
       display: none;
     }
   }
 
-  @container occasion-preview (width < 6.5rem) {
+  @container occasion-preview (width < 9rem) {
     .landing-occasion__side > * {
       --occasion-side-card-count: 2;
     }
 
-    .landing-occasion__side > :nth-child(n + 3) {
+    .landing-occasion__side:first-child > :nth-last-child(n + 3),
+    .landing-occasion__side:last-child > :nth-child(n + 3) {
       display: none;
     }
   }
@@ -835,6 +858,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .landing-occasion,
+  .landing-occasion__preview,
   .landing-occasion__art {
     transition: none;
   }

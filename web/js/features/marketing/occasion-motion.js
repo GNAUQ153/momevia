@@ -19,8 +19,10 @@ function fitCards(side, pointerX, targets) {
   const gaps = measured.length - 1;
   if (!desiredWidth || availableWidth <= 5 * gaps) return;
   const fit = Math.min(1, (availableWidth - 5 * gaps) / desiredWidth);
-  const gap = (availableWidth - desiredWidth * fit) / gaps;
-  let left = 0;
+  // Thẻ xa chuột thu nhỏ lại: giữ khe vừa phải và dồn thẻ về phía chữ, thay vì giãn khe ra cho kín cả bên.
+  const gap = Math.min((availableWidth - desiredWidth * fit) / gaps, measured[0].baseWidth * .12);
+  const used = desiredWidth * fit + gap * gaps;
+  let left = side.matches(':first-child') ? availableWidth - used : 0;
   for (const { card, baseWidth, scale } of measured) {
     const fittedScale = scale * fit;
     const width = baseWidth * fittedScale;
@@ -104,12 +106,13 @@ export function mountOccasionMotion(list, compact, signal) {
   reduced.addEventListener('change', clear, { signal });
   signal.addEventListener('abort', clear, { once: true });
   if (view.ResizeObserver) {
+    // Thẻ cao hơn một hàng nên chồng lên chữ của dịp liền trên/dưới: cột chữ lấy theo dịp có tên dài nhất,
+    // không theo dịp đang chọn, để thẻ không che tên dịp bên cạnh.
+    const widths = new Map();
     const labels = new view.ResizeObserver(entries => {
-      for (const { target, contentRect } of entries) {
-        if (!contentRect.width) continue;
-        const width = Math.ceil(contentRect.width * labelMaxScale);
-        target.closest('[data-occasion]').style.setProperty('--occasion-preview-label-width', `${width}px`);
-      }
+      for (const { target, contentRect } of entries) widths.set(target, contentRect.width);
+      const widest = Math.max(0, ...widths.values());
+      if (widest) list.style.setProperty('--occasion-preview-label-width', `${Math.ceil(widest * labelMaxScale)}px`);
       refresh();
     });
     for (const { label } of rows) labels.observe(label);

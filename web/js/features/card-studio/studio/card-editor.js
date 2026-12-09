@@ -55,8 +55,10 @@ export class CardEditor {
    *   onDelete: (ids: string[], reason?: string) => void, onDuplicate: (ids: string[]) => void,
    *   onPaste: (sources: object[]) => void, onGroup: (ids: string[]) => void, onUngroup: (ids: string[]) => void,
    *   onEditText: (id: string) => void, onFit?: (scale: number) => void,
-   *   onDropFiles?: (id: string, files: File[]) => void, onClearFrame?: (id: string, assetId: string) => void,
+   *   onDropFiles?: (id: string, files: File[], type: string) => void,
+   *   onClearFrame?: (id: string, assetId: string, type: string) => void,
    *   onPickFrame?: (id: string) => void }} options
+   * Khung nhận ảnh gồm phần tử Khung ảnh (type 'image') và sticker khung có ô ảnh (type 'sticker').
    */
   constructor(options) {
     this.#options = options;
@@ -146,7 +148,7 @@ export class CardEditor {
       event.preventDefault();
       // Khung ảnh đang có ảnh/video: lần nhấn đầu chỉ gỡ ảnh để khung trở về ô chờ; nhấn lần nữa mới xoá khung.
       const media = models.length === 1 && this.#frameMedia(models[0]);
-      if (media && this.#options.onClearFrame) this.#options.onClearFrame(models[0].id, media);
+      if (media && this.#options.onClearFrame) this.#options.onClearFrame(models[0].id, media, models[0].type);
       else this.#options.onDelete(models.map(model => model.id));
     } else if (event.key === 'Escape') {
       event.preventDefault();
@@ -228,20 +230,24 @@ export class CardEditor {
     this.#options.onFit?.(base);
   }
 
-  // Sticker khung có ô ảnh (đánh dấu data-photo-frame khi vẽ) thì mới nhận ảnh thả vào.
+  // Nhận ảnh thả vào: phần tử Khung ảnh, hoặc sticker khung có ô ảnh (đánh dấu data-photo-frame khi vẽ).
   #isFrame(id) {
-    return Boolean(this.#view.node(id)?.querySelector('[data-photo-frame]'));
+    const [model] = this.#models([id]);
+    if (model?.type === 'image') return true;
+    return model?.type === 'sticker' && Boolean(this.#view.node(id)?.querySelector('[data-photo-frame]'));
   }
 
+  // Ảnh/video đang nằm trong khung (null khi khung trống hoặc không phải khung).
   #frameMedia(model) {
-    if (model.type !== 'sticker' || !this.#isFrame(model.id)) return null;
+    if (!this.#isFrame(model.id)) return null;
+    if (model.type === 'image') return model.props.assetId ?? model.props.occasionPhoto ?? null;
     return model.props.videoAssetId ?? model.props.photoAssetIds?.[0] ?? null;
   }
 
   // Khung nằm dưới con trỏ (bỏ qua khung chọn và tay cầm phủ lên trên), chưa khoá và đang hiện.
   #frameAt(event) {
     for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
-      const element = node.closest?.('.cs-el--sticker');
+      const element = node.closest?.('.cs-el--sticker, .cs-el--image');
       if (!element || !this.element.contains(element)) continue;
       const [model] = this.#models([element.dataset.elementId]);
       return model && !model.locked && !model.hidden && this.#isFrame(model.id) ? element : null;
@@ -487,7 +493,9 @@ export class CardEditor {
       event.preventDefault();
       const frame = this.#frameAt(event);
       mark(null);
-      if (frame) this.#options.onDropFiles?.(frame.dataset.elementId, [...event.dataTransfer.files]);
+      if (!frame) return;
+      const [model] = this.#models([frame.dataset.elementId]);
+      this.#options.onDropFiles?.(frame.dataset.elementId, [...event.dataTransfer.files], model.type);
     }, { signal });
   }
 }

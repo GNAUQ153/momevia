@@ -1686,11 +1686,22 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // nút quay lại là nút tròn ở góc trên bên trái, không chiếm chỗ dưới thiệp.
     const wideContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const wide = await wideContext.newPage();
+    // Backend cũ bỏ qua view, dùng hợp đồng status cũ cho cả hai lần đọc.
+    const rosterStatus = '/api/gifts/gifts/' + new URL(link).pathname.split('/').pop() + '/status';
+    const legacyStatuses = [];
+    await wide.route(url => url.pathname === rosterStatus && url.searchParams.get('view') === 'reader-v1', async route => {
+      const url = new URL(route.request().url());
+      url.searchParams.delete('view');
+      const response = await route.fetch({ url: url.href });
+      legacyStatuses.push(response.status());
+      await route.fulfill({ response });
+    });
     await wide.goto(link);
     await wide.locator('[data-recipient-gate] [name=cardName]').fill('Minh Anh');
     await wide.locator('[data-recipient-gate]').getByRole('button', { name: 'Mở thiệp', exact: true }).click();
     const widePlayer = wide.locator('.cs-player');
     await widePlayer.locator('.cs-env-stage').waitFor();
+    assert.deepEqual(legacyStatuses, [403, 200]);
     const wideBox = await widePlayer.boundingBox();
     const wideViewport = await wide.evaluate(() => ({ width: globalThis.document.documentElement.clientWidth, height: globalThis.innerHeight }));
     assert(wideBox.x <= 1 && wideBox.x + wideBox.width >= wideViewport.width - 1, `Phông nền phủ kín bề ngang: ${JSON.stringify(wideBox)}`);

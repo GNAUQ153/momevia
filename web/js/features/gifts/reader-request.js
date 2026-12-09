@@ -8,9 +8,13 @@ export function readRecipientSession(slug) {
 export async function requestReader(api, endpoint, query, signal) {
   const params = new URLSearchParams(query);
   params.set('view', 'reader-v1');
-  const result = await api.get(`${endpoint}/status?${params}`, { signal, cache: 'no-cache' });
-  if (result.gift) return result;
-  // Older backends return a lightweight status even when the view parameter is present.
-  if (result.status === 'active') return api.get(endpoint + query, { signal });
-  throw new Error('Invalid gift status response');
+  try {
+    const result = await api.get(`${endpoint}/status?${params}`, { signal, cache: 'no-cache' });
+    if (result.gift) return result;
+    if (result.status !== 'active') throw new Error('Invalid gift status response');
+  } catch (error) {
+    // Backend cũ yêu cầu mã ở /status dù endpoint chi tiết có thể trả form nhập tên.
+    if (params.has('r') || error.status !== 403 || error.messageKey !== 'recipient.error.receipt') throw error;
+  }
+  return api.get(endpoint + query, { signal });
 }

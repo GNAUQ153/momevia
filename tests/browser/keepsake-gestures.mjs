@@ -21,11 +21,11 @@ test('Keepsake handles follow a touch on a scaled, rotated card and open once on
   for (const [kind, selector, result] of [
     ['peel-letter', '#tape', '#secret'], ['ribbon-diploma', '#ribbon', '#degree'], ['tear-ticket', '#pull', '#ticket'],
   ]) {
-    const mount = () => page.evaluate(kind => document.querySelector('main').replaceChildren(
-      window.keepsakes.renderKeepsake({ kind }, { interactive: true })), kind);
+    const mount = () => page.evaluate(kind => globalThis.document.querySelector('main').replaceChildren(
+      globalThis.keepsakes.renderKeepsake({ kind }, { interactive: true })), kind);
     await mount();
     const handle = page.locator(selector);
-    await page.waitForFunction(() => document.querySelector('.cs-keepsake').shadowRoot.querySelector('link').sheet);
+    await page.waitForFunction(() => globalThis.document.querySelector('.cs-keepsake').shadowRoot.querySelector('link').sheet);
     const initial = await handle.boundingBox();
     const x = initial.x + initial.width / 2, y = initial.y + initial.height / 2;
     await touch('touchStart', x, y);

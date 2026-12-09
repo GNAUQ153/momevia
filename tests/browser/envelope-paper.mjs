@@ -88,7 +88,7 @@ export async function checkEnvelopePaper(browser, base) {
       design.seal.kind = 'wax';
       view.render(design);
       const seal = view.body.querySelector('.cs-env__seal');
-      const opacity = () => getComputedStyle(seal).opacity;
+      const opacity = () => globalThis.getComputedStyle(seal).opacity;
       const states = [opacity()];
       for (let cycle = 0; cycle < 2; cycle++) {
         await view.open({ reducedMotion: true });
@@ -96,7 +96,7 @@ export async function checkEnvelopePaper(browser, base) {
         // Studio removes this stage while editing the card, then resets it before reattaching.
         view.element.remove();
         view.close();
-        document.body.append(view.element);
+        globalThis.document.body.append(view.element);
         states.push(opacity());
       }
       return states;
@@ -109,11 +109,11 @@ export async function checkEnvelopePaper(browser, base) {
       await view.open({ reducedMotion: true });
       view.element.remove();
       view.close({ animateSeal: true });
-      document.body.append(view.element);
+      globalThis.document.body.append(view.element);
       const [arrival] = seal.getAnimations();
       await arrival.ready;
       arrival.currentTime = arrival.effect.getTiming().duration / 2;
-      const halfway = Number(getComputedStyle(seal).opacity);
+      const halfway = Number(globalThis.getComputedStyle(seal).opacity);
       const opening = view.open({ reducedMotion: true });
       const departure = seal.getAnimations()[0];
       const resumedAt = Number(departure.effect.getKeyframes()[0].opacity);
@@ -121,7 +121,7 @@ export async function checkEnvelopePaper(browser, base) {
       await view.foldClosed(false);
       const [settling] = seal.getAnimations();
       await settling.finished;
-      return { halfway, resumedAt, end: getComputedStyle(seal).opacity, active: seal.getAnimations().length };
+      return { halfway, resumedAt, end: globalThis.getComputedStyle(seal).opacity, active: seal.getAnimations().length };
     });
     assert(fade.halfway > 0 && fade.halfway < 1);
     assert(Math.abs(fade.halfway - fade.resumedAt) < .02, 'Reopening continues from the visible opacity');
@@ -134,7 +134,7 @@ export async function checkEnvelopePaper(browser, base) {
       const [departure] = seal.getAnimations();
       departure.pause();
       departure.currentTime = departure.effect.getTiming().duration * .7;
-      const before = Number(getComputedStyle(seal).opacity);
+      const before = Number(globalThis.getComputedStyle(seal).opacity);
       view.close({ animateSeal: true });
       const [arrival] = seal.getAnimations();
       const after = Number(arrival.effect.getKeyframes()[0].opacity);

@@ -93,9 +93,9 @@ function monthCalendar(dateTime) {
     html('div', 'cs-utility__calendar', ...weekdays, ...cells));
 }
 
-export function renderUtility(props, { assetUrl, interactive, onRsvp, event }) {
+export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, event }) {
   if (Object.hasOwn(keepsakeBlocks, props.kind)) {
-    const keepsake = renderKeepsake(props, { assetUrl, interactive, event });
+    const keepsake = renderKeepsake(props, { assetUrl, interactive, editing, event });
     keepsake.dataset.utilityStyle = props.style ?? 'paper';
     return keepsake;
   }

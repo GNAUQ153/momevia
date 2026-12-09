@@ -1,5 +1,6 @@
 import { letteringFonts } from '../../../shared/card-studio/fonts.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
+import { containUtility } from '../../../shared/card-studio/utility-layout.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { html, luminance, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
 import { renderUtility } from './utilities.js';
@@ -192,7 +193,7 @@ export class CardView {
     node.dataset.elementId = model.id;
     if (model.hidden) node.classList.add('is-hidden');
     node.style.zIndex = String(index + 1);
-    this.place(node, model);
+    this.place(node, containUtility(model));
     const content = this.#content(model);
     if (content) node.append(content);
     return node;

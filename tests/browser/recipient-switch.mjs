@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkRosterSwitch(page, shareLink, firstToken, nextName) {
+export async function checkRecipientSwitch(page, shareLink, firstToken, nextName, { confirmChange = false } = {}) {
   const shared = new URL(shareLink);
   if (!shared.searchParams.has('invite')) shared.searchParams.set('invite', 'qa-invite');
   shared.hash = 'qa-recipient';
@@ -10,6 +10,13 @@ export async function checkRosterSwitch(page, shareLink, firstToken, nextName) {
   const switchButton = page.locator('.recipient-shell .recipient-change-name');
   await switchButton.waitFor();
   const historyLength = await page.evaluate(() => globalThis.history.length);
+  if (confirmChange) {
+    page.once('dialog', dialog => dialog.dismiss());
+    await switchButton.click();
+    assert.equal(page.url(), personal.href);
+    assert.equal(await switchButton.isVisible(), true);
+    page.once('dialog', dialog => dialog.accept());
+  }
   await switchButton.click();
 
   const form = page.locator('[data-recipient-gate]');

@@ -48,6 +48,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: |
           npm run test:browser
+          node tests/integration/reader-revalidation.mjs --built
           node tests/integration/auth-email-verification.mjs --browser
       - name: HTTP architecture regression on the other matrix entries
         if: matrix.os != 'ubuntu-latest' || matrix.node != '24'

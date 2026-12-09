@@ -5,6 +5,7 @@ declare(strict_types=1);
 function momeviaRelayConfig(): array {
     $file = dirname(__DIR__) . '/momevia-relay-private.php';
     $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    if (str_ends_with($host, ':443')) $host = substr($host, 0, -4);
     // Chỉ giữ tuyến cũ khi cả thư mục triển khai và tên miền đều đúng production.
     if (!file_exists($file) && !is_link($file) && $host === 'momevia.io.vn' &&
         str_ends_with(str_replace(DIRECTORY_SEPARATOR, '/', __DIR__), '/domains/momevia.io.vn/public_html')) {

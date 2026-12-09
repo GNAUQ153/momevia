@@ -6,6 +6,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createDocument } from '../../web/js/shared/canvas/index.js';
+import { createCardDesign } from '../../web/js/shared/card-studio/index.js';
+import { checkRecipientSwitch } from '../browser/recipient-switch.mjs';
 
 // Isolate all data, secrets and DB bindings from the checkout. No request interception:
 // Playwright routing would disable the actual browser HTTP cache we need to verify.
@@ -20,7 +22,9 @@ try {
   Object.assign(process.env, { NODE_ENV:'test', MOMEVIA_DATA_DIR:directory, JWT_SECRET:randomUUID(), INTERNAL_SERVICE_KEY:randomUUID(),
     PUBLIC_BASE_URL:'http://127.0.0.1', PAYMENT_ENABLED:'false', PAYMENT_LIVE_ENABLED:'false' });
   const { createHttpApp } = await import('../../src/server/app.mjs');
-  app = await createHttpApp(undefined,{ staticOptions:{preferSourceClient:!process.argv.includes('--built')} });
+  const { environment } = await import('../../src/shared/config.mjs');
+  const config = environment();
+  app = await createHttpApp(config,{ staticOptions:{preferSourceClient:!process.argv.includes('--built')} });
   const repo = app.modules.gifts.service.giftsRepo;
   const people = ['An','Minh'].map(name => ({id:randomUUID(),name,token:randomUUID()}));
   const gift = { id:randomUUID(), slug:randomUUID(), userId:'qa', recipientName:'Guest', senderName:'Sender',
@@ -35,6 +39,7 @@ try {
   });
   await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
+  config.allowedOrigins.push(origin);
   browser = await chromium.launch({channel:browserChannel, args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
   const context=await browser.newContext();
   let page=await context.newPage();
@@ -73,6 +78,28 @@ try {
   await open(()=>page.reload(),403);
   repo.update(gift.id,{revokedAt:new Date().toISOString()});
   await open(()=>page.reload(),410);
+  const selfGift = {
+    ...gift, id: randomUUID(), slug: randomUUID(), recipientMode: 'self', recipients: [],
+    documentSnapshot: { ...createDocument(), cardStudio: createCardDesign() },
+    access: { open: 'invite', read: 'sender', send: 'invite' }, inviteToken: randomUUID(),
+  };
+  await app.modules.designs.repository.change(state => {
+    state.publications[selfGift.id] = { ownerId: selfGift.userId, result: { gift: selfGift } };
+  });
+  const shared = new URL('/g/' + selfGift.slug, origin);
+  shared.searchParams.set('invite', selfGift.inviteToken);
+  await page.goto(shared.href);
+  const form = page.locator('[data-recipient-gate]');
+  await form.locator('[name=cardName]').fill('An');
+  const registration = page.waitForResponse(res => res.request().method() === 'POST' &&
+    new URL(res.url()).pathname === '/api/gifts/gifts/' + selfGift.slug + '/recipient');
+  await form.locator('[type=submit]').click();
+  const registered = await registration;
+  assert.equal(registered.status(), 200, await registered.text());
+  const { token } = registered.request().postDataJSON();
+  await page.locator('#canvas-public-player .cs-env-stage').waitFor();
+  await checkRecipientSwitch(page, shared.href, token, 'Lan Anh', { confirmChange: true });
+  console.log('PASS Đổi người nhận trên link cá nhân của thiệp tự nhập tên');
   console.log('PASS Chromium and monolith: 200 first open, 304 reload, 200 edit, separate recipients, 304 new tab, 403 lost permission, 410 revoked');
 } finally {
   await browser?.close();

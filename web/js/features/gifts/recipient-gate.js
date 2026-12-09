@@ -64,6 +64,6 @@ export function addChangeRecipient(main, slug, reload, { roster = false } = {}) 
     forgetSelfReplyContext(slug);
     reload();
   });
-  main.querySelector(roster ? '.recipient-shell' : '.recipient-preferences')?.append(button);
+  main.querySelector('.recipient-shell')?.append(button);
   return button;
 }

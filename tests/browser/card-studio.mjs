@@ -10,7 +10,7 @@ import { cardTemplate } from '../../web/js/shared/card-studio/index.js';
 import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
-import { checkRosterSwitch } from './roster-switch.mjs';
+import { checkRecipientSwitch } from './recipient-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
@@ -1722,7 +1722,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(wide, 'card-studio-recipient-1440.png');
     await widePlayer.locator('.cs-viewer__back').click();
     await widePlayer.locator('.cs-viewer').waitFor({ state: 'hidden' });
-    await checkRosterSwitch(wide, link, firstToken, 'Lan Anh');
+    await checkRecipientSwitch(wide, link, firstToken, 'Lan Anh');
     await wideContext.close();
     await checkGiftPasswordBrowser(browser, page, recipient, base + '/design/' + designId);
     assert.deepEqual(recipientErrors, []);

@@ -16,7 +16,7 @@ for i in 1 2 3 4 5; do
   sleep 1
 done
 request() { curl -sS --max-time 5 -H 'Host: front.test' "$@"; }
-code=$(request -D /tmp/header -o /dev/null -w '%{http_code}' 'http://127.0.0.1:9000/api/auth/google?recover=1')
+code=$(curl -sS --max-time 5 -H 'Host: front.test:443' -D /tmp/header -o /dev/null -w '%{http_code}' 'http://127.0.0.1:9000/api/auth/google?recover=1')
 test "$code" = 302
 test "$(grep -ic '^Set-Cookie:' /tmp/header)" = 2
 grep -iq '^Location: https://accounts.example.test/authorize' /tmp/header

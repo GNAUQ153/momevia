@@ -363,6 +363,7 @@ export class EnvelopeView {
   #closeFlap;
   #opened = false;
   #openingMotion = null;
+  #sealReturn = null;
   #foldMotion = null;
   #presentation = null;
   #lipHeights = new Map();
@@ -473,6 +474,12 @@ export class EnvelopeView {
   // Mở: niêm bung, nắp lật lên (kéo theo lớp lót), rồi Experience đưa vật phẩm lên.
   async open({ reducedMotion = false, compact = false, onFlapOpening } = {}) {
     if (this.#opened) return;
+    const seal = this.#sealHolder;
+    const returning = this.#sealReturn?.playState === 'running' ? getComputedStyle(seal) : null;
+    const closedTransform = 'translate(-50%, -50%) translateZ(6px) scale(1)';
+    const startPose = { opacity: returning?.opacity ?? 1, transform: returning?.transform ?? closedTransform };
+    this.#sealReturn?.cancel();
+    this.#sealReturn = null;
     this.#clearPresentation();
     this.#opened = true;
     // The closed rim crosses the liner when seen in perspective. Remove its plane while the flap is open.
@@ -480,13 +487,12 @@ export class EnvelopeView {
     this.#sealHolder.tabIndex = -1;
     this.body.classList.add('is-opening');
     const timing = (normal, short) => reducedMotion ? 1 : compact ? short : normal;
-    const seal = this.#sealHolder;
     const opening = [];
     this.#openingMotion = opening;
     try {
       // Giữ translateZ để dấu niêm luôn nằm trên nắp trong lúc bung.
-      if (this.#seal) opening.push(seal.animate([{ transform: 'translate(-50%, -50%) translateZ(6px) scale(1)', opacity: 1 },
-        { transform: 'translate(-50%, -50%) translateZ(6px) scale(1.12) rotate(-8deg)', opacity: 1, offset: .35 },
+      if (this.#seal) opening.push(seal.animate([startPose,
+        { transform: 'translate(-50%, -50%) translateZ(6px) scale(1.12) rotate(-8deg)', opacity: startPose.opacity, offset: .35 },
         { transform: 'translate(-50%, -58%) translateZ(6px) scale(.6) rotate(14deg)', opacity: 0 }],
       { duration: timing(420, 150), easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' }));
       await Promise.all(opening.map(motion => motion.finished));
@@ -500,7 +506,9 @@ export class EnvelopeView {
       if (this.#openingMotion !== opening) return;
       this.body.classList.add('is-open');
       this.body.classList.remove('is-opening');
-      flap.cancel();
+      // CSS now owns the open state. Finished fill effects cannot be found by
+      // getAnimations() when Studio detaches the envelope to show the card.
+      for (const motion of opening) motion.cancel();
     } catch (error) {
       if (error.name !== 'AbortError' || this.#openingMotion === opening) throw error;
     } finally {
@@ -605,12 +613,18 @@ export class EnvelopeView {
       }
       flap.cancel();
     }
-    this.close();
+    this.close({ animateSeal: !reducedMotion });
     this.#sealHolder.focus({ preventScroll: true });
   }
 
   // Đóng lại ngay (Studio dùng để quay về trạng thái ban đầu).
-  close() {
+  close({ animateSeal = false } = {}) {
+    const reseal = animateSeal && this.#seal && this.#opened && !globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let startPose = { opacity: 0, transform: 'translate(-50%, -50%) translateZ(6px) scale(.97)' };
+    if (reseal && this.#openingMotion && this.#sealHolder.isConnected) {
+      const visible = getComputedStyle(this.#sealHolder);
+      if (Number(visible.opacity) > 0) startPose = { opacity: visible.opacity, transform: visible.transform };
+    }
     this.#opened = false;
     const opening = this.#openingMotion;
     this.#openingMotion = null;
@@ -622,8 +636,13 @@ export class EnvelopeView {
     if (this.#topEdge && !this.#topEdge.parentNode) this.body.append(this.#topEdge);
     this.disableClose();
     this.#sealHolder.tabIndex = 0;
-    for (const node of [this.#flap, this.#sealHolder]) for (const animation of node?.getAnimations() ?? []) animation.cancel();
     this.body.classList.remove('is-open', 'is-opening', 'is-folding');
+    if (reseal) {
+      // Keep the mark centered on the seam as it settles. The closed CSS pose owns the final frame.
+      this.#sealReturn = this.#sealHolder.animate([startPose,
+        { opacity: 1, transform: 'translate(-50%, -50%) translateZ(6px)' }],
+        { duration: 220, easing: 'ease-out' });
+    }
   }
 
   rotateTo(x, y) {

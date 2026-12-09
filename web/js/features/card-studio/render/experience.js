@@ -821,7 +821,7 @@ export class CardExperience {
   }
 
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
-  reset({ restoreFocus = true } = {}) {
+  reset({ restoreFocus = true, animateSeal = false } = {}) {
     this.#effectPlayback?.abort();
     this.#flowerPlayback?.abort();
     this.#flowerPlayback = null;
@@ -834,7 +834,7 @@ export class CardExperience {
     this.#music.stop();
     this.#lean?.cancel();
     this.#lean = null;
-    this.#envelope.close();
+    this.#envelope.close({ animateSeal });
     this.#envelope.items.inert = false;
     this.element.removeAttribute('data-stage-expanded');
     this.#envelope.items.classList.remove('is-risen', 'is-settled');

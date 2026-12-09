@@ -518,9 +518,12 @@ export function elementPanel(model, api) {
     file.type = 'file';
     file.accept = 'image/png,image/jpeg,image/webp';
     file.hidden = true;
+    file.dataset.photoUpload = '';
     file.addEventListener('change', () => { const [chosen] = file.files; file.value = ''; if (chosen) void api.replacePhoto(model.id, chosen); });
     nodes.push(section(t('cardStudio.photo.title'),
       html('p', 'cs-panel__note', t('cardStudio.photo.hint')),
+      // Khung ảnh trên thiệp nhận ảnh kéo thả, nhấp đúp và Backspace giống khung ảnh sticker.
+      html('p', 'cs-field__hint', t('cardStudio.frame.hint')),
       html('div', 'cs-button-row', button(t(hasPhoto ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload'), () => file.click(), { icon: icon('upload', 16), className: 'is-primary' }),
         hasPhoto ? button(t('cardStudio.photo.remove'), () => api.updateElement(model.id, item => {
           item.props.assetId = null;

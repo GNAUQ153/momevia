@@ -185,7 +185,8 @@ export function mountOccasionCards(root, signal) {
     }
     void render(row);
   };
-  for (const type of ['pointerover', 'click']) section.addEventListener(type, activate, { signal });
+  // occasionselect: dịp được chọn tự động khi lướt trang trên mobile/tablet.
+  for (const type of ['pointerover', 'click', 'occasionselect']) section.addEventListener(type, activate, { signal });
   section.addEventListener('focusin', event => {
     const row = event.target.closest('[data-occasion]');
     if (row && !compact.matches && event.target.matches(':focus-visible')) row.setAttribute('data-occasion-focus', '');

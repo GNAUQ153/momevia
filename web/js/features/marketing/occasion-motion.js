@@ -17,12 +17,13 @@ function fitCards(side, pointerX, targets) {
   });
   const desiredWidth = measured.reduce((total, card) => total + card.baseWidth * card.scale, 0);
   const gaps = measured.length - 1;
-  if (!desiredWidth || availableWidth <= 5 * gaps) return;
-  const fit = Math.min(1, (availableWidth - 5 * gaps) / desiredWidth);
-  // Thẻ xa chuột thu nhỏ lại: giữ khe vừa phải và dồn thẻ về phía chữ, thay vì giãn khe ra cho kín cả bên.
-  const gap = Math.min((availableWidth - desiredWidth * fit) / gaps, measured[0].baseWidth * .12);
-  const used = desiredWidth * fit + gap * gaps;
-  let left = side.matches(':first-child') ? availableWidth - used : 0;
+  // Khe mong muốn giữa hai thẻ; thẻ được co (hoặc to thêm tối đa 15% ở bên xa chuột) để khe gần mức này,
+  // các thẻ vẫn trải kín từ mép này sang mép kia nên thẻ dưới chuột không bị chạy khỏi chuột.
+  const targetGap = Math.max(5, measured[0].baseWidth * .12);
+  if (!desiredWidth || availableWidth <= targetGap * gaps) return;
+  const fit = Math.min(1.15, (availableWidth - targetGap * gaps) / desiredWidth);
+  const gap = (availableWidth - desiredWidth * fit) / gaps;
+  let left = 0;
   for (const { card, baseWidth, scale } of measured) {
     const fittedScale = scale * fit;
     const width = baseWidth * fittedScale;

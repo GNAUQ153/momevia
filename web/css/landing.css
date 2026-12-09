@@ -650,10 +650,10 @@
     }
   }
 
-  /* Mỗi bên rộng tối đa vừa 4 thẻ phóng to cộng khe thẻ, nên thẻ không giãn quá xa nhau trên màn rộng.
+  /* Mỗi bên rộng tối đa vừa 4 thẻ cỡ khi rê chuột lên chữ cộng khe thẻ, nên thẻ không giãn quá xa nhau trên màn rộng.
      Khe giữa thẻ và cột chữ chừa thêm phần thẻ phóng to tràn ra, để thẻ không che tên dịp liền trên/dưới. */
   .landing-occasion__art {
-    --occasion-side-max: calc(4 * 1.3 * var(--occasion-card-width) + 1.5 * var(--occasion-card-gap));
+    --occasion-side-max: calc(4.3 * var(--occasion-card-width) + 1.5 * var(--occasion-card-gap));
     inset-block: 50% auto;
     display: grid;
     height: var(--occasion-preview-height);

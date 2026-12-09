@@ -1,10 +1,21 @@
 <?php
 declare(strict_types=1);
 
-// Installed next to public_html, never included in the public release.
+// File riêng nằm cạnh public_html và được ưu tiên khi đã cài.
 function momeviaRelayConfig(): array {
     $file = dirname(__DIR__) . '/momevia-relay-private.php';
-    $config = is_readable($file) ? require $file : null;
+    $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    // Chỉ giữ tuyến cũ khi cả thư mục triển khai và tên miền đều đúng production.
+    if (!file_exists($file) && !is_link($file) && $host === 'momevia.io.vn' &&
+        str_ends_with(str_replace(DIRECTORY_SEPARATOR, '/', __DIR__), '/domains/momevia.io.vn/public_html')) {
+        return ['environment' => 'production', 'public_origin' => 'https://momevia.io.vn',
+            'upstream' => 'https://momevia-production.up.railway.app'];
+    }
+    try {
+        $config = is_file($file) && is_readable($file) ? require $file : null;
+    } catch (ParseError $error) {
+        return [];
+    }
     if (!is_array($config)) return [];
     foreach (['public_origin', 'upstream'] as $name) {
         if (!is_string($config[$name] ?? null) ||
@@ -16,7 +27,6 @@ function momeviaRelayConfig(): array {
         if ($stagingHost !== ($config['environment'] === 'staging')) return [];
     }
     // A copied production file must not turn a staging vhost into a production relay.
-    $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
     if ($host !== parse_url($config['public_origin'], PHP_URL_HOST)) return [];
     return $config;
 }

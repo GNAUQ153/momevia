@@ -19,7 +19,13 @@ return [
 ];
 ```
 
-Hai origin phải là HTTPS, không port, đường dẫn hoặc dấu gạch cuối. Chọn vhost staging và upstream có nhãn `staging` trong hostname. Relay kiểm tra Host trùng origin được cấu hình. Thiếu cấu hình định tuyến trả 503 trước khi chuyển tiếp. Với production đã được phê duyệt riêng, hai giá trị tương ứng là `https://momevia.io.vn` và `https://momevia-production.up.railway.app`, environment là `production`. Cấu hình này cũng quyết định URL chia sẻ và ảnh Open Graph của thiệp.
+Hai origin phải là HTTPS, không port, đường dẫn hoặc dấu gạch cuối. Chọn vhost staging và upstream có nhãn `staging` trong hostname. Relay kiểm tra Host trùng origin được cấu hình. Với production, đặt `public_origin` là `https://momevia.io.vn`, `upstream` là `https://momevia-production.up.railway.app` và `environment` là `production`.
+
+### Thứ tự triển khai Hostinger
+
+1. Lưu bộ webroot đang chạy để có thể khôi phục. Cài cấu hình riêng cạnh `public_html` và kiểm tra cú pháp bằng `php -l momevia-relay-private.php`. Đối chiếu hai hostname với vhost và Railway của đúng môi trường.
+2. Cập nhật backend, sau đó thay cả bộ webroot từ `npm run build:hostinger`, gồm PHP, `.htaccess` và tài nguyên frontend. Nếu chưa có file riêng, chỉ tên miền chính xác `momevia.io.vn` tại thư mục thực kết thúc bằng `/domains/momevia.io.vn/public_html` được dùng upstream production cũ, với ký IP tắt. Staging và webroot bố trí khác cần file riêng. File riêng sai cấu hình trả 503.
+3. Qua domain công khai, kiểm tra bằng GET rằng `/api/designs/health` trả JSON đúng môi trường và `/g/<slug-QA>` mở được thiệp. Với thiệp QA công khai, kiểm tra GET reader lần đầu trả 200 kèm ETag, rồi gửi lại ETag trong `If-None-Match` và kiểm tra 304. Nếu lỗi, khôi phục bộ webroot và cấu hình của cùng môi trường.
 
 **Nguồn IP.** Theo Hostinger, tầng hosting thường phục hồi IP khách vào PHP `REMOTE_ADDR`. Cấu hình thực tế của vhost Momevia chưa được xác nhận. Trên đúng vhost staging, dùng hai mạng có IP công cộng đã biết, so khớp kết quả tại PHP với hai IP đó qua kênh quản trị riêng, kể cả khi truy cập origin trực tiếp nếu origin cho phép. Không thêm endpoint chẩn đoán công khai. Chỉ bật `verified-remote-addr` sau khi đối chiếu thành công. Nếu PHP thấy IP edge, xin Hostinger xác nhận các peer trực tiếp và quy tắc edge **ghi đè** X-Real-IP. Khi đã xác minh, đặt `ip_source = verified-proxy` và `trusted_peers` là mảng địa chỉ peer chính xác do nhà cung cấp xác nhận. Có proxy thứ hai trước CDN thì phải xác minh được IP cuối cùng trước khi bật. Nếu nguồn chưa rõ, bỏ trống `ip_source`. [Tài liệu Hostinger về IP khách](https://www.hostinger.com/support/hostinger-cdn-visitor-ip-addresses-in-logs-and-analytics/)
 
@@ -59,7 +65,7 @@ p95 tính trên thời gian request HTTP hoàn tất nhận body với status v�
 | Hành trình | Request/lượt hoàn tất | p95 tối đa | Nấc VU dự kiến | Kết quả staging |
 |---|---:|---:|---|---|
 | Trang và bundle | 2: GET /, GET một file JS/CSS | 1.000 ms | 1, 2, 5, 10 | Chưa đo |
-| Mở và đọc thiệp | 2: GET /g/slug, nghỉ 2 s, GET nội dung, đọc 5 s | 1.000 ms | 1, 2, 5, 10 | Chưa đo |
+| Mở và đọc thiệp | 3 GET gồm trang thiệp, reader-v1 lần đầu (200) sau 2 s, rồi reader-v1 kèm ETag (304) sau 5 s. Xem riêng độ trễ trong `reader.open` và `reader.revalidate`. | 1.000 ms | 1, 2, 5, 10 | Chưa đo |
 | Gửi phản hồi | 2: GET nội dung, nghỉ 3 s, POST một reply QA | 1.500 ms | 1, 2, 5, 10 | Chưa đo |
 | Đăng nhập | 1: POST login, kiểm user và cookie | 1.500 ms | 1, 2, 5, 10 | Chưa đo |
 

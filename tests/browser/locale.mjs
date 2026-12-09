@@ -185,7 +185,8 @@ export async function runLocaleBrowser(base) {
     const menu = mobilePage.getByRole('button', { name: 'Open menu' });
     assert.equal(await menu.getAttribute('aria-expanded'), 'false');
     assert.equal(await menu.evaluate(element => element === element.ownerDocument.activeElement), true);
-    await mobilePage.route('**/api/gifts/gifts/locale-recipient', route => route.fulfill({
+    await mobilePage.route(url => url.pathname === '/api/gifts/gifts/locale-recipient/status' &&
+      url.searchParams.get('view') === 'reader-v1', route => route.fulfill({
       json: { gift: { recipientMode: 'self', nameRequired: true } },
     }));
     await mobilePage.goto(base + '/g/locale-recipient');

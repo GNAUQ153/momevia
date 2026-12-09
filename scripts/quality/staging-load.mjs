@@ -82,13 +82,13 @@ export async function runStage(c, journey, vus, { transport = request, pause = d
   const samples = [], startedAt = new Date().toISOString(), start = performance.now();
   const path = '/api/gifts/gifts/' + c.slug;
   let stopped = false, attempts = 0, completed = 0, inFlight = 0, clientPeak = 0;
-  async function hit(route, expected, validate, body) {
+  async function hit(route, expected, validate, body, headers) {
     if (stopped) return false;
     const begin = performance.now();
     clientPeak = Math.max(clientPeak, ++inFlight);
     let status = null, error = null, bytes = 0;
     try {
-      const result = await transport(c.front,route,body);
+      const result = await transport(c.front,route,body,headers);
       status = result.status;
       bytes = Buffer.byteLength(result.body);
       if (status === 429) {
@@ -99,10 +99,11 @@ export async function runStage(c, journey, vus, { transport = request, pause = d
     } catch (e) {
       error = e.name === 'TimeoutError' || e.name === 'AbortError' ? 'timeout' : 'transport_or_payload';
     } finally { inFlight--; }
-    samples.push({ status, bytes, error, elapsedMs: performance.now()-begin });
+    samples.push({ route, expected, status, bytes, error, elapsedMs: performance.now()-begin });
     if (error) stopped = true;
     return !error;
   }
+  const readerPath = path + '/status?view=reader-v1';
   await Promise.all(Array.from({length:vus},async (_,i) => {
     for (let n=0; n<5 && !stopped; n++) {
       attempts++;
@@ -114,8 +115,17 @@ export async function runStage(c, journey, vus, { transport = request, pause = d
           /(?:css|javascript)/.test(r.headers.get('content-type')) && r.body.length > 0);
         if (ok && journey === 'read') {
           await pause(2000);
-          ok = await hit(path,200,r=>isGift(r.body,c));
-          if (ok) await pause(5000);
+          let etag;
+          ok = await hit(readerPath, 200, response => {
+            etag = response.headers.get('etag');
+            return Boolean(etag) && isGift(response.body, c);
+          });
+          if (ok) {
+            await pause(5000);
+            ok = await hit(readerPath, 304, response =>
+              response.body === '' && response.headers.get('etag') === etag,
+            undefined, { 'if-none-match': etag });
+          }
         }
       } else if (journey === 'reply') {
         ok = await hit(path,200,r=>isGift(r.body,c));
@@ -133,7 +143,15 @@ export async function runStage(c, journey, vus, { transport = request, pause = d
       if (!stopped && n<4) await pause(2000);
     }
   }));
-  const result = summarizeLoad(samples,performance.now()-start);
+  const elapsed = performance.now()-start;
+  const result = summarizeLoad(samples,elapsed);
+  const reader = {};
+  if (journey === 'read') {
+    for (const [name, expected] of [['open', 200], ['revalidate', 304]]) {
+      const group = samples.filter(sample => sample.route === readerPath && sample.expected === expected);
+      reader[name] = summarizeLoad(group, elapsed);
+    }
+  }
   const endedAt = new Date().toISOString();
   await pause(30_000);
   let recoveryProbePassed = true;
@@ -142,9 +160,9 @@ export async function runStage(c, journey, vus, { transport = request, pause = d
     requestsPerAttemptedJourney:result.requests/attempts, policy429:result.errors.policy_429 ?? 0,
     unclassified429:result.errors.unclassified_429 ?? 0, timeouts:result.errors.timeout ?? 0,
     serverErrors:Object.entries(result.status).reduce((n,[status,count])=>n+(Number(status)>=500 ? count : 0),0),
-    journeysCompleted:completed, clientPeakInFlight:clientPeak, ...result,
+    journeysCompleted:completed, clientPeakInFlight:clientPeak, ...result, ...(journey === 'read' && { reader }),
     httpPassed:recoveryProbePassed && completed === vus*5 && !result.failed && result.latencyMs.p95 <= budgets[journey],
-    p95BudgetMs:budgets[journey], expectedRequestsPerCompletedJourney:journey === 'login' ? 1 : 2 };
+    p95BudgetMs:budgets[journey], expectedRequestsPerCompletedJourney:{ login:1, static:2, reply:2, read:3 }[journey] };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {

@@ -75,6 +75,10 @@ test('All journeys count completed requests, classify policy vs edge failures an
       if(fail==='timeout')throw new DOMException('QA','TimeoutError');
       if(fail){status=fail==='server'?503:429;payload=JSON.stringify({messageKey:fail});}
       else {headers.set('set-cookie','session=qa');payload=JSON.stringify({user:{email:body.email}});}
+    } else if(path === '/api/gifts/gifts/'+c.slug+'/status?view=reader-v1'){
+      if (fail !== 'missing-etag') headers.set('etag', '"qa-reader"');
+      if (h?.['if-none-match'] === '"qa-reader"' && fail !== 'ignored-etag') status = 304;
+      else payload = JSON.stringify({gift:sample});
     } else if(path.endsWith('/replies')){status=201;payload='{"reply":{"id":"qa"}}';}
     else if(path.startsWith('/api/'))payload=JSON.stringify({gift:sample});
     else if(path===c.asset){headers.set('content-type','text/javascript');payload='void 0;';}
@@ -85,8 +89,19 @@ test('All journeys count completed requests, classify policy vs edge failures an
   for(const journey of ['static','read','reply','login']){
     const result=await runStage(config,journey,1,options);
     assert.equal(result.httpPassed,true);assert.equal(result.journeysCompleted,5);
-    assert.equal(result.requests,journey==='login'?5:10);
+    assert.equal(result.requests,{login:5, static:10, reply:10, read:15}[journey]);
+    if (journey === 'read') {
+      assert.deepEqual(result.reader.open.status, {200:5});
+      assert.deepEqual(result.reader.revalidate.status, {304:5});
+      assert.equal(result.reader.revalidate.bodyBytes, 0);
+    }
     assert.equal(result.recoveryProbePassed,true);
+  }
+  for (const kind of ['missing-etag', 'ignored-etag']) {
+    fail = kind;
+    const result = await runStage(config, 'read', 1, options);
+    assert.equal(result.httpPassed, false);
+    assert.equal(result.journeysCompleted, 0);
   }
   for(const [kind,field] of [['errors.auth.attempts','policy429'],['edge','unclassified429'],['server','serverErrors'],['timeout','timeouts']]){
     fail=kind;

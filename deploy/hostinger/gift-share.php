@@ -17,17 +17,15 @@ if ($method !== 'GET' && $method !== 'HEAD') {
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow, noarchive');
-if ($method === 'HEAD') exit;
-
+require_once __DIR__ . '/relay-config.php';
+$config = momeviaRelayConfig();
+if (!$config) { http_response_code(503); exit; }
 $html = file_get_contents(__DIR__ . '/index.html');
 if ($html === false) {
     http_response_code(500);
     exit;
 }
-
-require_once __DIR__ . '/relay-config.php';
-$config = momeviaRelayConfig();
-if (!$config) { http_response_code(503); exit; }
+if ($method === 'HEAD') exit;
 $publicOrigin = $config['public_origin'];
 $slug = $matches[1];
 $canonical = isset($_GET['invite']) || isset($_GET['r']) ? '' :

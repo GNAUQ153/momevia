@@ -18,23 +18,31 @@ import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './
 import { setGiftArchive } from './lifecycle.mjs';
 import { renewalView, renewGift } from './renewal.mjs';
 import { defaultGiftEditSettings } from './edit-settings.mjs';
+import { digest, readerRevision, ReaderValidators } from './reader-validator.mjs';
+import { matchesEntityTag } from '../../shared/asset-response.mjs';
 
 export class GiftService {
   constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas, editSettings }) {
     Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas, editSettings });
+    this.readerValidators = new ReaderValidators();
   }
-  async validateSlug(slug) {
+  async validateSlug(slug, { includeInboxCounts = true, withReaderRevision = false } = {}) {
     if (!/^[A-Za-z0-9_-]{18,48}$/.test(slug)) throw localizedError(404, 'errors.gift.notFound');
     let gift = this.giftsRepo.getBySlug
-      ? await this.giftsRepo.getBySlug(slug)
+      ? await this.giftsRepo.getBySlug(slug, { includeInboxCounts, withReaderRevision })
       : this.giftsRepo.all().find(item => item.slug === slug);
     if (gift && !this.giftsRepo.getBySlug) {
-      const rows = this.repliesRepo.all().filter(reply => reply.giftId === gift.id);
-      gift = { ...gift, replyCount: rows.length, unreadCount: rows.filter(reply => reply.readStatus === 'unread').length };
+      if (includeInboxCounts) {
+        const rows = this.repliesRepo.all().filter(reply => reply.giftId === gift.id);
+        gift = { ...gift, replyCount: rows.length, unreadCount: rows.filter(reply => reply.readStatus === 'unread').length };
+      } else {
+        // The legacy JSON store derives its total from replies only when a reader may see it.
+        gift = { ...gift, replyCount: undefined };
+      }
     }
     if (!gift && this.canvas?.profile.mode === 'json') {
       gift = await this.canvas.repository.findBySlug(slug);
-      if (gift) gift.unreadCount = (await this.canvas.repository.repliesForGift(gift.id)).filter(reply => reply.readStatus === 'unread').length;
+      if (gift && includeInboxCounts) gift.unreadCount = (await this.canvas.repository.repliesForGift(gift.id)).filter(reply => reply.readStatus === 'unread').length;
     }
     if (!gift) throw localizedError(404, 'errors.gift.notFound');
     return gift;
@@ -47,8 +55,8 @@ export class GiftService {
   async hasModerationTarget(giftId) {
     return Boolean(await this.moderationTarget(giftId));
   }
-  async validatePublicSlug(slug, invite) {
-    const gift = await this.validateSlug(slug);
+  async validatePublicSlug(slug, invite, options) {
+    const gift = await this.validateSlug(slug, options);
     if (giftStatus(gift) === 'active' && await this.moderationBlocked?.(gift.id)) {
       requireGiftPermission(gift, invite);
       throw Object.assign(localizedError(410, 'errors.gift.moderated'), { code: 'GIFT_MODERATED' });
@@ -177,7 +185,7 @@ export class GiftService {
   async recipientRows(user, slug) { return (await this.recipientResults(user, slug)).recipients; }
   async recipientExport(user, slug) { return recipientCsv(await this.recipientRows(user, slug)); }
   async publicStatus(slug, invite, token, grant) {
-    const gift = await this.validatePublicSlug(slug, invite);
+    const gift = await this.validatePublicSlug(slug, invite, { includeInboxCounts: false });
     requireGiftPermission(gift, invite);
     receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     requireGiftGrant(gift, grant, this.config.jwtSecret);
@@ -442,7 +450,55 @@ export class GiftService {
     return gift;
   }
   async publicGift(slug, invite, token, grant) {
-    const gift = await this.validatePublicSlug(slug, invite);
+    const gift = await this.validatePublicSlug(slug, invite, { includeInboxCounts: false });
+    return this.renderPublicGift(gift, invite, token, grant);
+  }
+  async revalidateReader(slug, invite, token, grant, tag, locale) {
+    const scope = digest([this.config.baseUrl, slug, invite, token, grant, locale]);
+    const hint = this.readerValidators.current(scope, tag);
+    const options = { includeInboxCounts: false, withReaderRevision: true };
+    let gift;
+    if (hint && !(hint.canvas && this.canvas && !this.canvas.flags.read)) {
+      if (this.giftsRepo.readerState && !hint.clockEvidence) {
+        const state = await this.giftsRepo.readerState(slug, hint.recipientId);
+        // Matching revision covers all persisted permission, password and roster inputs.
+        // Scope binds the exact credentials validated on the 200. Moderation is a separate table.
+        if (state && state.revision === hint.revision && state.ownCount === hint.checkedCount &&
+            !await this.moderationBlocked?.(state.id) && Date.now() < hint.until) return { etag: hint.etag };
+      } else {
+        gift = await this.validatePublicSlug(slug, invite, options);
+        if ((gift[readerRevision] ?? digest(gift)) === hint.revision) {
+          const count = hint.checkCount ? await this.visibleReplyCount(gift, hint.recipientId) : undefined;
+          const clocksMatch = !hint.clockEvidence ||
+            digest((await this.eventReader(gift)).eventClockIds ?? null) === hint.clockEvidence;
+          if (count === hint.checkedCount && clocksMatch && Date.now() < hint.until) return { etag: hint.etag };
+        }
+      }
+    }
+    gift ??= await this.validatePublicSlug(slug, invite, options);
+    const evidence = {};
+    const view = await this.renderPublicGift(gift, invite, token, grant, evidence);
+    if (view.nameRequired) return { gift: view };
+    const etag = '"' + digest([scope, view]) + '"';
+    const recipientId = view.replyPermissions.canRead && gift.deliveryMode !== 'single' ? view.receiptId : undefined;
+    const checkCount = view.replyPermissions.canRead &&
+      (Boolean(recipientId) || gift.replyCount === undefined);
+    let until = Date.parse(gift.expiresAt);
+    if (Object.hasOwn(gift, 'passwordHash')) until = Math.min(until, Number(grant.split('.')[0]));
+    if (view.rsvp?.canRespond) until = Math.min(until, Date.parse(view.rsvpEventAt));
+    this.readerValidators.remember(scope, { etag, until, revision: gift[readerRevision] ?? digest(gift),
+      canvas: Boolean(gift.documentSnapshot), recipientId, checkedCount: checkCount ? view.replyCount : undefined,
+      checkCount, clockEvidence: evidence.clockEvidence });
+    return matchesEntityTag(tag, etag) ? { etag } : { gift: view, etag };
+  }
+  async visibleReplyCount(gift, recipientId) {
+    if (recipientId && this.repliesRepo.countForRecipient) return this.repliesRepo.countForRecipient(gift.id, recipientId);
+    if (!recipientId && gift.replyCount !== undefined) return gift.replyCount;
+    const rows = await this.giftReplies(gift);
+    return recipientId ? rows.filter(reply => reply.recipientId === recipientId).length : rows.length;
+  }
+  async renderPublicGift(gift, invite, token, grant, evidence) {
+    const { slug } = gift;
     const { canSend, canRead, replyAudience, repliesDisabled } = requireGiftPermission(gift, invite);
     if (gift.documentSnapshot && this.canvas && !this.canvas.flags.read) throw localizedError(503, 'errors.gift.canvasReadDisabled');
     if (gift.deliveryMode === 'roster' && !token) {
@@ -452,24 +508,32 @@ export class GiftService {
     const receipt = receiptFor(gift, token, gift.recipientMode === 'list' || Boolean(token));
     requireGiftGrant(gift, grant, this.config.jwtSecret);
     if (gift.recipientMode === 'self' && !receipt) return { slug: gift.slug, recipientMode: 'self', nameRequired: true };
-    const resolved = structuredClone(await this.eventReader(gift));
+    const resolved = { ...await this.eventReader(gift) };
+    // Historical invitations may recover clock IDs from an external design version.
+    if (evidence && unresolvedCorrectedSchedule(gift)) evidence.clockEvidence = digest(resolved.eventClockIds ?? null);
     if (receipt && gift.deliveryMode !== 'single') {
       resolved.recipientName = receipt.name;
       if (resolved.documentSnapshot) {
-        resolved.documentSnapshot.bindings.recipientName.value = receipt.name;
-        resolved.documentSnapshot.personalization = { version: 1, mode: gift.recipientMode, resolved: true };
+        const doc = resolved.documentSnapshot;
+        resolved.documentSnapshot = { ...doc,
+          bindings: { ...doc.bindings, recipientName: { ...doc.bindings.recipientName, value: receipt.name } },
+          personalization: { version: 1, mode: gift.recipientMode, resolved: true },
+        };
       }
     }
     const view = publicGiftView(resolved);
     if (gift.recipientTextVersion === 1) view.message = recipientText(view.message, resolved.recipientName, true);
-    const ownCount = receipt && gift.deliveryMode !== 'single'
-      ? (await this.giftReplies(gift)).filter(r => r.recipientId === receipt.id).length : view.replyCount;
+    if (!canRead) {
+      delete view.replyCount;
+    } else {
+      view.replyCount = await this.visibleReplyCount(gift, gift.deliveryMode === 'single' ? undefined : receipt?.id);
+    }
     if (view.photoUrl && token) view.photoUrl += `?r=${encodeURIComponent(token)}`;
     if (view.photoUrl && gift.access?.open === 'invite') view.photoUrl += `${view.photoUrl.includes('?') ? '&' : '?'}invite=${encodeURIComponent(invite)}`;
     const rsvp = rsvpView(gift, receipt, canSend);
     return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}),
       ...(gift.deliveryMode === 'single' && receipt ? { rsvpName: receipt.name } : {}),
-      recipientCount: undefined, receiptId: receipt?.id, replyCount: canRead ? ownCount : undefined, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
+      recipientCount: undefined, receiptId: receipt?.id, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
   }
   async respondRsvp(slug, invite, token, body, grant) {
     const gift = await this.validatePublicSlug(slug, invite);

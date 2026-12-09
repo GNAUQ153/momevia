@@ -3,6 +3,7 @@ import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/co
 import { createActionDispatcher } from './action-dispatcher.js';
 import { createFinanceActions } from './finance-actions.js';
 import { trackSiteVisit, trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
+import { readRecipientSession, requestReader } from '../features/gifts/reader-request.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
 import { mountAuthShowcase } from '../features/auth/showcase.js';
 import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../features/auth/field-error.js';
@@ -502,8 +503,24 @@ async function render({ transition = false, resetScroll = false } = {}) {
         params.set('r', token);
         return '?' + params;
       };
-      if (hasInitialReceipt) query = receiptQuery(initialReceipt);
-      const loadGift = () => api.get(giftEndpoint + query, { signal: lifetime.signal });
+      let receipt = hasInitialReceipt ? initialReceipt : readRecipientSession(id).token;
+      let retryWithoutSavedReceipt = !hasInitialReceipt && Boolean(receipt);
+      if (hasInitialReceipt || receipt) query = receiptQuery(receipt);
+      const loadGift = async () => {
+        try {
+          const result = await requestReader(api, giftEndpoint, query, lifetime.signal);
+          retryWithoutSavedReceipt = false;
+          return result;
+        }
+        catch (error) {
+          if (!retryWithoutSavedReceipt || error.messageKey !== 'recipient.error.receipt') throw error;
+          // Discard a stale implicit receipt for this request. Explicit recipient links stay authoritative.
+          receipt = '';
+          retryWithoutSavedReceipt = false;
+          query = shareQuery;
+          return requestReader(api, giftEndpoint, query, lifetime.signal);
+        }
+      };
       let { gift } = await loadGift().catch(async error => {
         if (error.code !== 'GIFT_PASSWORD_REQUIRED') throw error;
         const { openGiftPasswordGate } = await import('../features/gifts/password-gate.js');
@@ -518,18 +535,13 @@ async function render({ transition = false, resetScroll = false } = {}) {
       let gateTools;
       if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster' || gift.deliveryMode === 'single') {
         gateTools = await import('../features/gifts/recipient-gate.js');
-        let receipt = hasInitialReceipt ? initialReceipt : gateTools.recipientSession(id);
-        if (!hasInitialReceipt && (gift.nameRequired || gift.deliveryMode === 'single') && receipt) {
-          try { ({ gift } = await api.get(giftEndpoint + receiptQuery(receipt), { signal: lifetime.signal })); }
-          catch (error) { if (error.status !== 403) throw error; receipt = ''; }
-        }
         if (gift.nameRequired) {
           const roster = gift.deliveryMode === 'roster' ? gift : null;
           receipt = await gateTools.openRecipientGate(main, { slug: id,
             endpoint: `${giftEndpoint}${roster ? '/roster/open' : '/recipient'}${shareQuery}`, api, signal: lifetime.signal, roster });
           query = receiptQuery(receipt);
-          ({ gift } = await api.get(giftEndpoint + query, { signal: lifetime.signal }));
-        } else if (receipt && !hasInitialReceipt) query = receiptQuery(receipt);
+          ({ gift } = await loadGift());
+        }
       }
       if (generation !== renderGeneration) return;
       let checking = false;

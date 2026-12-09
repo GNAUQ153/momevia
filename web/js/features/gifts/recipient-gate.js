@@ -2,9 +2,7 @@ import { message, setText, text, t } from '../../core/i18n.js';
 import { buttonMarkup, fieldMarkup, inputMarkup } from '../../ui/controls.js';
 import { validRecipientName } from '../../shared/recipient-naming.js';
 import { forgetSelfReplyContext, readSelfReplyContext } from './reply-author-store.js';
-
-const keyFor = slug => `momevia:recipient:${slug}`;
-function read(slug) { try { return JSON.parse(sessionStorage.getItem(keyFor(slug))) || {}; } catch { return {}; } }
+import { recipientSessionKey as keyFor, readRecipientSession as read } from './reader-request.js';
 function save(slug, value) { sessionStorage.setItem(keyFor(slug), JSON.stringify(value)); }
 export function recipientSession(slug) { return read(slug).token || ''; }
 export function rememberRecipientToken(slug, token) {

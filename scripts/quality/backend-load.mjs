@@ -1,13 +1,12 @@
 import http from 'node:http';
 import { performance } from 'node:perf_hooks';
 
-const thumbnail = '/api/designs/library/templates/birthday-radiance/thumbnail?width=320&locale=vi';
 const scenarios = Object.freeze([
-  { name: 'health', path: '/api/catalog/health', type: 'application/json' },
-  { name: 'catalog-vi', path: '/api/catalog/templates', locale: 'vi', type: 'application/json' },
-  { name: 'catalog-en', path: '/api/catalog/templates', locale: 'en', type: 'application/json' },
-  { name: 'thumbnail-200', path: thumbnail, type: 'image/webp' },
-  { name: 'thumbnail-304', path: thumbnail, type: 'image/webp', conditional: true },
+  { name: 'health', path: '/api/gifts/health', type: 'application/json' },
+  { name: 'studio-vi', path: '/api/designs/studio-catalog?kind=set', locale: 'vi', type: 'application/json' },
+  { name: 'studio-en', path: '/api/designs/studio-catalog?kind=set', locale: 'en', type: 'application/json' },
+  { name: 'home', path: '/', type: 'text/html' },
+  { name: 'favicon', path: '/favicon.svg', type: 'image/svg+xml' },
 ]);
 const maxBodyBytes = 8 * 1024 * 1024;
 
@@ -20,7 +19,10 @@ function boundedInteger(value, name, min, max) {
 export function loadConfig(env) {
   // Chỉ cho phép chạy có xác nhận trên loopback, không nhận URL hoặc credential.
   if (env.MOMEVIA_LOAD_LOCAL_QA !== 'true') throw new Error('Cần xác nhận MOMEVIA_LOAD_LOCAL_QA=true (chỉ dùng Local/QA cô lập).');
+  const mediaPath = env.MOMEVIA_LOAD_MEDIA_PATH;
+  if (mediaPath && !/^\/api\/designs\/studio-catalog\/(?:sticker-media|set-covers|resource-previews)\/[a-zA-Z0-9_-]{1,100}\/[1-9][0-9]{0,8}$/.test(mediaPath)) throw new Error('Invalid local Studio media path');
   return Object.freeze({
+    ...(mediaPath && { mediaPath }),
     port: boundedInteger(env.MOMEVIA_LOAD_PORT ?? '4116', 'MOMEVIA_LOAD_PORT', 1024, 65535),
     requests: boundedInteger(env.MOMEVIA_LOAD_REQUESTS ?? '20', 'MOMEVIA_LOAD_REQUESTS', 1, 100),
     concurrency: boundedInteger(env.MOMEVIA_LOAD_CONCURRENCY ?? '2', 'MOMEVIA_LOAD_CONCURRENCY', 1, 10),
@@ -93,18 +95,22 @@ export function summarizeLoad(samples, elapsedMs) {
 export async function runBackendLoad(config) {
   // Kiểm tra lại cả khi được gọi trực tiếp từ module khác.
   const safe = loadConfig({ MOMEVIA_LOAD_LOCAL_QA: 'true', MOMEVIA_LOAD_PORT: config.port,
-    MOMEVIA_LOAD_REQUESTS: config.requests, MOMEVIA_LOAD_CONCURRENCY: config.concurrency, MOMEVIA_LOAD_TIMEOUT_MS: config.timeoutMs });
+    MOMEVIA_LOAD_MEDIA_PATH: config.mediaPath, MOMEVIA_LOAD_REQUESTS: config.requests, MOMEVIA_LOAD_CONCURRENCY: config.concurrency, MOMEVIA_LOAD_TIMEOUT_MS: config.timeoutMs });
   const agent = new http.Agent({ keepAlive: true, maxSockets: safe.concurrency });
   const report = { kind: 'local-backend-load', schemaVersion: 1, generatedAt: new Date().toISOString(), config: safe, scenarios: [] };
+  const workload = safe.mediaPath ? [...scenarios,
+    { name: 'thumbnail-200', path: safe.mediaPath, type: 'image/webp' },
+    { name: 'thumbnail-304', path: safe.mediaPath, type: 'image/webp', conditional: true },
+  ] : scenarios;
   try {
-    for (const scenario of scenarios) {
+    for (const scenario of workload) {
       let etag;
       if (scenario.conditional) {
         const seed = await requestOne(safe, scenario, agent);
         // Không in ETag hoặc body; preflight không tính vào mẫu đo 304.
         if (seed.error || !/^"[a-f0-9]{64}"$/.test(seed.etag ?? '')) {
           report.scenarios.push({ name: scenario.name, skipped: 'invalid_etag_preflight' });
-          continue;
+          break;
         }
         etag = seed.etag;
       }
@@ -127,6 +133,6 @@ export async function runBackendLoad(config) {
   } finally {
     agent.destroy();
   }
-  report.ok = report.scenarios.length === scenarios.length && report.scenarios.every(item => item.failed === 0);
+  report.ok = report.scenarios.length === workload.length && report.scenarios.every(item => item.failed === 0);
   return report;
 }

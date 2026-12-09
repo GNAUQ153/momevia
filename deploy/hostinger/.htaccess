@@ -51,7 +51,6 @@ RewriteRule ^ index.html [L]
   <FilesMatch "\.(html)$">
     Header always set Cache-Control "no-store"
   </FilesMatch>
-  <FilesMatch "^api-relay\.php$">
-    Header always set Cache-Control "private, no-store"
-  </FilesMatch>
+  # api-relay.php sets private, no-store by default and permits authenticated
+  # browser revalidation only for the recipient reader representation.
 </IfModule>

@@ -1,9 +1,15 @@
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { localizedError } from '../../shared/http.mjs';
+import { readerRevision } from './reader-validator.mjs';
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../infrastructure/mysql/datetime.mjs';
 import { checkReplyReplay, checkReplySubmissionScope } from './replies.mjs';
 import { readPublicationAuthority, consumePublicationCredit, creditRecipientAllowed } from '../checkout/publication-credit.mjs';
+
+// Includes access settings, the snapshot and roster (payload), plus every authoritative
+// column that asGift overlays. Compute on read so existing rows and all writers participate.
+const readerRevisionSql = `SHA2(JSON_ARRAY(g.id,g.slug,g.user_id,g.template_id,g.recipient_name,
+  g.sender_name,g.message,g.image_file,g.reply_count,g.created_at,g.expires_at,g.design_version_id,SHA2(g.payload,256)),256)`;
 
 function asGift(row) {
   if (!row) return null;
@@ -48,10 +54,21 @@ export class MySqlGiftsRepository {
       return result;
     });
   }
-  async getBySlug(slug) {
-    const [rows] = await this.client.execute(`SELECT g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count
-      FROM gifts g WHERE g.slug=? LIMIT 1`, [slug]);
-    return asGift(rows[0]);
+  async getBySlug(slug, { includeInboxCounts = true, withReaderRevision = false } = {}) {
+    const select = includeInboxCounts
+      ? "g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count"
+      : 'g.*';
+    const stamp = withReaderRevision ? ', ' + readerRevisionSql + ' AS reader_revision' : '';
+    const [rows] = await this.client.execute(`SELECT ${select}${stamp} FROM gifts g WHERE g.slug=? LIMIT 1`, [slug]);
+    const gift = asGift(rows[0]);
+    if (gift && withReaderRevision) gift[readerRevision] = rows[0].reader_revision;
+    return gift;
+  }
+  async readerState(slug, recipientId) {
+    const count = recipientId ? ', (SELECT COUNT(*) FROM gift_replies WHERE gift_id=g.id AND recipient_id=?) AS own_count' : '';
+    const [[row]] = await this.client.execute(`SELECT g.id, ${readerRevisionSql} AS revision${count}
+      FROM gifts g WHERE g.slug=? LIMIT 1`, recipientId ? [recipientId,slug] : [slug]);
+    return row && { id: row.id, revision: row.revision, ownCount: recipientId ? Number(row.own_count) : undefined };
   }
   // Không gian của tôi chỉ liệt kê thiệp Card Studio; quà cũ (từ mẫu/Canvas cũ) đã gỡ.
   async allForUser(userId) {
@@ -160,6 +177,11 @@ export class MySqlGiftsRepository {
 
 export class MySqlRepliesRepository {
   constructor(client) { this.client = client; }
+  async countForRecipient(giftId, recipientId) {
+    const [[row]] = await this.client.execute(
+      'SELECT COUNT(*) AS count FROM gift_replies WHERE gift_id=? AND recipient_id=?', [giftId, recipientId]);
+    return Number(row.count);
+  }
   async allForGift(giftId) {
     const [rows] = await this.client.execute(`SELECT id,gift_id,name,message,created_at,read_status,recipient_id,card_name
       FROM gift_replies WHERE gift_id=? ORDER BY created_at, id`, [giftId]);

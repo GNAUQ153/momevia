@@ -39,6 +39,8 @@
     "cert:local": "node scripts/dev/certificate-local.mjs",
     "test:https": "node tests/integration/https.mjs",
     "perf:marketing": "node scripts/quality/measure-marketing.mjs",
+    "test:relay:local": "node tests/integration/relay-local.mjs",
+    "perf:staging": "node scripts/quality/staging-load.mjs",
     "perf:backend": "node scripts/quality/measure-backend.mjs",
     "perf:marketing:compare": "node scripts/quality/compare-marketing.mjs",
     "perf:marketing:gate": "node scripts/quality/marketing-gate.mjs",

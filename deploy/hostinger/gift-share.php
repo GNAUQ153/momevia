@@ -25,7 +25,10 @@ if ($html === false) {
     exit;
 }
 
-$publicOrigin = 'https://momevia.io.vn';
+require_once __DIR__ . '/relay-config.php';
+$config = momeviaRelayConfig();
+if (!$config) { http_response_code(503); exit; }
+$publicOrigin = $config['public_origin'];
 $slug = $matches[1];
 $canonical = isset($_GET['invite']) || isset($_GET['r']) ? '' :
     '<meta property="og:url" content="' . $publicOrigin . '/g/' . $slug . '" />';

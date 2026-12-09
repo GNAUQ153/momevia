@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `b9a1cb0` - Merge pull request #88 from GNAUQ153/feat/studio-card-improvements-20261209 (2026-12-09)
 - `38d94ca` - chore(assets): Gỡ ảnh không dùng của thư viện canvas cũ (originals-v2, correspondence-v1 trừ ảnh postcard ở trang chủ) và khai báo media tương ứng (2026-12-09)
 - `4e1dac7` - feat(card-studio): Khung ảnh trống trong Studio (cả thiệp trong phong thư) hiện cảnh trời mây giống khung ảnh sticker; Kiểu khung chuyển sang menu thả xuống có hình minh hoạ (2026-12-09)
 - `c08784f` - Merge pull request #86 from GNAUQ153:feat/home-occasion-showcase (2026-12-09)
 - `12ded70` - feat(card-studio): Bỏ chọn phần tử thì bảng bên trái hiện lại đúng các mục đang mở và vị trí cuộn như trước khi chọn (Thêm vào thiệp, Các lớp...) (2026-12-09)
 - `2d0f236` - feat(card-studio): Khung ảnh trống hiện cảnh trời mây trong Studio, kéo thả ảnh từ máy vào khung, nhấp đúp mở chọn ảnh, Backspace gỡ ảnh trước rồi mới xoá khung; thanh Cường độ hiệu ứng kéo liền 0-100% (2026-12-08)
-- `2642d09` - Merge pull request #84 from GNAUQ153/redesign-ui (2026-12-08)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

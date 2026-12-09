@@ -615,8 +615,14 @@ async function render({ transition = false, resetScroll = false } = {}) {
         })
         : mountRetiredPlayer(host);
       routeController = { dispose: () => { lifetime.abort(); player.dispose(); } };
-      if (gift.recipientMode === 'self') gateTools.addChangeRecipient(main, id, () => void render());
-      if (gift.deliveryMode === 'roster') gateTools.addChangeRecipient(main, id, () => void render(), { roster: true });
+      if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster') {
+        gateTools.addChangeRecipient(main, id, () => {
+          if (!hasInitialReceipt) return void render();
+          const url = new URL(location.href);
+          url.searchParams.delete('r');
+          navigate(url, { replace: true });
+        }, { roster: gift.deliveryMode === 'roster' });
+      }
     } else if (route === "success" && id) {
       if (!requireLogin(location.pathname)) return;
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);

@@ -10,6 +10,7 @@ import { cardTemplate } from '../../web/js/shared/card-studio/index.js';
 import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
+import { checkRosterSwitch } from './roster-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
@@ -1574,6 +1575,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await rosterDialog.locator('[name="delivery-mode"][value="roster"]').check();
     await rosterDialog.locator('[data-roster-add]').click();
     await rosterDialog.locator('.gift-roster__row input[aria-required="true"]').fill('Minh Anh');
+    await rosterDialog.locator('[data-roster-add]').click();
+    await rosterDialog.locator('.gift-roster__row input[aria-required="true"]').last().fill('Lan Anh');
     await confirmGiftAccess(page);
     await page.waitForURL(/\/success\//);
     await page.locator('#site-header [data-locale-select]').waitFor();
@@ -1687,9 +1690,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const wideContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const wide = await wideContext.newPage();
     // Backend cũ bỏ qua view, dùng hợp đồng status cũ cho cả hai lần đọc.
-    const rosterStatus = '/api/gifts/gifts/' + new URL(link).pathname.split('/').pop() + '/status';
+    const rosterPath = '/api/gifts/gifts/' + new URL(link).pathname.split('/').pop();
     const legacyStatuses = [];
-    await wide.route(url => url.pathname === rosterStatus && url.searchParams.get('view') === 'reader-v1', async route => {
+    await wide.route(url => url.pathname === rosterPath + '/status' && url.searchParams.get('view') === 'reader-v1', async route => {
       const url = new URL(route.request().url());
       url.searchParams.delete('view');
       const response = await route.fetch({ url: url.href });
@@ -1698,7 +1701,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     });
     await wide.goto(link);
     await wide.locator('[data-recipient-gate] [name=cardName]').fill('Minh Anh');
+    const firstReceipt = wide.waitForResponse(response => new URL(response.url()).pathname === rosterPath + '/roster/open');
     await wide.locator('[data-recipient-gate]').getByRole('button', { name: 'Mở thiệp', exact: true }).click();
+    const { token: firstToken } = await (await firstReceipt).json();
     const widePlayer = wide.locator('.cs-player');
     await widePlayer.locator('.cs-env-stage').waitFor();
     assert.deepEqual(legacyStatuses, [403, 200]);
@@ -1717,6 +1722,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(wide, 'card-studio-recipient-1440.png');
     await widePlayer.locator('.cs-viewer__back').click();
     await widePlayer.locator('.cs-viewer').waitFor({ state: 'hidden' });
+    await checkRosterSwitch(wide, link, firstToken, 'Lan Anh');
     await wideContext.close();
     await checkGiftPasswordBrowser(browser, page, recipient, base + '/design/' + designId);
     assert.deepEqual(recipientErrors, []);

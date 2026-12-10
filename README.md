@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `1b846f6` - feat(card-plan): đợt sale giá gói theo lịch, thống kê admin và hộp xác nhận khi lưu (2026-12-11)
 - `626a486` - feat(card-studio): enhance RSVP functionality and update utility rendering (2026-12-10)
 - `6ccf18c` - Merge pull request #89 from GNAUQ153:feat/gift-reader-relay-performance (2026-12-10)
 - `d6ddb36` - fix(home): thẻ mẫu desktop trải kín hai bên với khe cố định để thẻ dưới chuột không chạy khỏi chuột, sửa CI verifyOccasionPointer (2026-12-09)
 - `e0f8aa1` - feat: Khung ảnh thường nhận ảnh kéo thả, nhấp đúp mở chọn ảnh, Backspace gỡ ảnh trước rồi mới xoá khung; trang chủ: mobile/tablet xếp thẻ mẫu ngang hai bên dịp như desktop, bỏ nền viên thuốc, dịp đang chọn theo vị trí lướt to hơn, chữ dịp nhỏ lại 1.25px, giãn khoảng cách các dịp; desktop thẻ mẫu không che tên dịp bên cạnh và xếp sát nhau hơn (2026-12-09)
 - `b9a1cb0` - Merge pull request #88 from GNAUQ153/feat/studio-card-improvements-20261209 (2026-12-09)
-- `38d94ca` - chore(assets): Gỡ ảnh không dùng của thư viện canvas cũ (originals-v2, correspondence-v1 trừ ảnh postcard ở trang chủ) và khai báo media tương ứng (2026-12-09)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

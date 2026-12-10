@@ -434,7 +434,24 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-panel').getByLabel('Ngày', { exact: true }).fill('2027-12-24');
         await editor.locator('.cs-editor .cs-utility__calendar .is-event-day').getByText('24', { exact: true }).waitFor();
         await editor.locator('.cs-panel .cs-panel__back').click();
-        // Về thiệp chính: hai trang A4 nối ngay dưới thiệp, cùng bề rộng với thiệp chính, vùng cuộn không có thanh cuộn.
+        await editor.locator('.cs-page-chip--add').click();
+        await templates.locator('[data-template="rsvp"]').click();
+        const rsvpPage = editor.locator('.cs-canvas__view > .cs-editor');
+        const rsvpUtility = rsvpPage.locator('.cs-utility--rsvp');
+        await rsvpUtility.click();
+        const rsvpLabel = 'Bạn sẽ đến chứ?';
+        const rsvpInput = details.getByLabel('Chữ', { exact: true });
+        await rsvpInput.fill(rsvpLabel);
+        await rsvpUtility.getByText(rsvpLabel, { exact: true }).waitFor();
+        await rsvpPage.locator('.cs-el--text').getByText('Xác nhận tham dự', { exact: true }).waitFor();
+        const rsvpPageKey = await editor.locator('.cs-page-chip.is-custom[aria-current="page"]').getAttribute('data-page');
+        await editor.locator('.editor-save-status[data-tone="saved"]').waitFor();
+        await page.reload();
+        await openedDesign();
+        await editor.locator('.cs-stage-tab[data-stage="card"]').click();
+        await editor.locator(`.cs-page-chip[data-page="${rsvpPageKey}"]`).click();
+        await rsvpUtility.getByText(rsvpLabel, { exact: true }).waitFor();
+        // Về thiệp chính: các trang A4 nối ngay dưới thiệp, cùng bề rộng với thiệp chính, vùng cuộn không có thanh cuộn.
         await editor.locator('.cs-page-chip[data-page="main"]').click();
         await editor.locator('.cs-canvas__flow .cs-canvas__details .cs-detail-page').nth(1).waitFor();
         assert.equal(await editor.locator('.cs-canvas__flow').evaluate(node => node.offsetWidth - node.clientWidth), 0, 'khung cuộn không hiện thanh cuộn');
@@ -461,6 +478,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const opened = preview.locator('.cs-viewer:not([hidden])');
         await opened.locator('.cs-viewer__card').waitFor();
         await opened.locator('.cs-viewer__stage > .cs-details--pages .cs-detail-page').nth(1).waitFor({ state: 'attached' });
+        await opened.locator('.cs-detail-page .cs-utility--rsvp').getByRole('button', { name: rsvpLabel, exact: true }).waitFor();
         await preview.locator('.cs-viewer:not([hidden]):not(.is-revealing)').waitFor();
         const viewerBox = await opened.locator('.cs-viewer__stage').evaluate(node => ({ bar: node.offsetWidth - node.clientWidth,
           scrollable: node.scrollHeight > node.clientHeight,

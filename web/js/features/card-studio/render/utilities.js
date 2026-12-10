@@ -104,7 +104,7 @@ export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, e
   const title = t('cardStudio.tf.utility.' + kind);
   const root = html('div', 'cs-utility cs-utility--' + kind);
   if (kind !== 'calendar') root.dataset.utilityStyle = props.style ?? 'paper';
-  const label = html('strong', '', title);
+  const label = kind === 'rsvp' ? text || title : title;
   const date = dateTime ? new Date(dateTime + '+07:00') : null;
   if (kind === 'save-date') {
     const action = html(interactive && date ? 'a' : 'span', 'cs-utility__action', text || title);
@@ -145,12 +145,12 @@ export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, e
     return root;
   }
   if (kind === 'rsvp' && interactive) {
-    const action = html('button', 'cs-utility__action', text || title);
+    const action = html('button', 'cs-utility__action', label);
     action.type = 'button';
     action.disabled = !onRsvp;
     action.addEventListener('click', () => onRsvp?.());
     root.append(action);
-  } else root.append(label);
+  } else root.append(html('strong', '', label));
   if (kind === 'album' && props.photoAssetIds?.length) {
     root.append(html('div', 'cs-utility__album', ...props.photoAssetIds.map(id => {
       const image = html('img');

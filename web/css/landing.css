@@ -59,6 +59,82 @@
   text-transform: uppercase;
 }
 
+/* Dải đợt sale đầu trang chủ: badge % giảm, tên đợt, giá sale kèm giá gốc gạch, thời gian còn lại. */
+.landing-sale-host[hidden] {
+  display: none;
+}
+
+.landing-sale {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--plan-sale, #c2334f) 30%, white);
+  border-radius: 999px;
+  background: var(--plan-sale-soft, #fff0f3);
+  color: var(--landing-ink);
+  font-size: .9rem;
+  line-height: 1.35;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgb(194 51 79 / 12%);
+  transition: box-shadow 160ms var(--ease), translate 160ms var(--ease);
+}
+
+.landing-sale:hover {
+  box-shadow: 0 8px 22px rgb(194 51 79 / 20%);
+  translate: 0 -1px;
+}
+
+.landing-sale:focus-visible {
+  outline: 2px solid var(--landing-action);
+  outline-offset: 3px;
+}
+
+.landing-sale__badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--plan-sale, #c2334f);
+  color: #fff;
+  font-size: .8rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.landing-sale__name {
+  font-weight: 700;
+}
+
+.landing-sale__lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.landing-sale__time {
+  color: var(--plan-sale, #c2334f);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.landing-sale__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--landing-action);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-sale {
+    transition: none;
+  }
+}
+
 .landing-hero h1,
 .landing-heading h2,
 .landing-purpose h3 {

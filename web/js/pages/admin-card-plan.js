@@ -1,12 +1,13 @@
 // Gói & tính năng khóa: Admin đặt giá gói, bật thu phí, chọn sticker/hiệu ứng bị khóa, khóa nhạc và cấp gói thủ công.
-// Máy chủ kiểm lại mọi giá trị và ghi nhật ký quản trị kèm lý do.
+// Máy chủ kiểm lại mọi giá trị và ghi nhật ký quản trị; lý do được gửi tự động theo loại thao tác, Admin chỉ cần xác nhận.
 import { escapeHtml as e } from '../core/api.js';
 import { moneyText, text, t, currentLocale } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_PLAN_EFFECTS, cardPlanQuote } from '../shared/card-plan.js';
 import { STICKERS } from '../shared/card-studio/stickers.js';
+import { createSalePanel } from './admin-card-plan-sales.js';
+import { confirmDialog } from '../ui/confirm-dialog.js';
 
-const reasonCodes = ['operational_correction', 'scheduled', 'requested_by_user', 'other'];
 const priceFields = [
   ['basePriceVnd', 'admin.cardPlan.basePrice', 1000, 10_000_000, 1000],
   ['baseRecipients', 'admin.cardPlan.baseRecipients', 1, 1000, 1],
@@ -15,6 +16,7 @@ const priceFields = [
   ['freeSelfRecipients', 'admin.cardPlan.freeSelf', 0, 100, 1],
 ];
 const money = value => ({ format: 'currency', value });
+const plainMoney = value => t('common.price.value', { amount: money(value) });
 const fold = value => String(value).normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
 function statusBanner(view) {
@@ -34,6 +36,30 @@ function statusBanner(view) {
   </div>`;
 }
 
+// Tóm tắt những gì đổi so với bản đã lưu để hiện trong hộp xác nhận.
+function settingChanges(before, after) {
+  const rows = [];
+  const flag = (key, on, off) => {
+    if (before[key] !== after[key]) rows.push([t('admin.cardPlan.' + key), t(before[key] ? on : off), t(after[key] ? on : off)]);
+  };
+  flag('enabled', 'admin.confirm.on', 'admin.confirm.off');
+  for (const [key, label] of priceFields) {
+    if (before[key] === after[key]) continue;
+    const show = key.endsWith('PriceVnd') ? plainMoney : value => t('admin.cardPlan.exampleRecipients', { count: value });
+    rows.push([t(label).replace(/\s*\(VND\)$/, ''), show(before[key]), show(after[key])]);
+  }
+  flag('lockMusic', 'admin.confirm.locked', 'admin.confirm.unlocked');
+  for (const [key, label] of [['lockedEffects', 'admin.cardPlan.effects'], ['lockedStickers', 'admin.cardPlan.stickers']]) {
+    const was = new Set(before[key]);
+    const now = new Set(after[key]);
+    const added = [...now].filter(id => !was.has(id)).length;
+    const removed = [...was].filter(id => !now.has(id)).length;
+    if (added || removed) rows.push([t(label), t('admin.confirm.lockedCount', { count: was.size }),
+      t('admin.confirm.lockedCount', { count: now.size }) + ` (+${added} / −${removed})`]);
+  }
+  return rows;
+}
+
 function examples(settings) {
   return [settings.baseRecipients, settings.baseRecipients + settings.addonRecipients, 50, 100]
     .filter((value, index, list) => list.indexOf(value) === index && value <= 1000)
@@ -50,6 +76,7 @@ export function mountAdminCardPlan(host, { api }) {
   let draft = null;
   let stickers = [];
   let filter = { query: '', locked: false };
+  let salePanel = null;
   // Thanh Lưu dính đáy màn hình: báo chiều cao thật cho CSS để nút Lên đầu trang nằm trên thanh, không đè nút Lưu.
   const root = document.documentElement;
   const barObserver = globalThis.ResizeObserver ? new ResizeObserver(([entry]) => {
@@ -69,19 +96,28 @@ export function mountAdminCardPlan(host, { api }) {
     if (signal.aborted) return;
     view = settings;
     draft = structuredClone(settings.settings);
+    salePanel = createSalePanel({ api, signal, addonRecipients: settings.settings.addonRecipients, onRevision });
+    void salePanel.load();
     stickers = catalog.stickers
       ? catalog.stickers.map(item => ({ id: item.id, ref: item.definition.ref ?? item.id, name: item.name[currentLocale()] ?? item.id }))
       : STICKERS.map(item => ({ id: item.id, ref: item.id, name: t('cardStudio.sticker.' + item.id) }));
     render();
   }
 
-  function dirty() { return JSON.stringify(draft) !== JSON.stringify(view.settings); }
+  // Danh sách đợt sale đổi qua khu riêng, không tính là thay đổi chưa lưu của form giá.
+  function dirty() { return JSON.stringify({ ...draft, sales: [] }) !== JSON.stringify({ ...view.settings, sales: [] }); }
+  function onRevision(revision) {
+    view.revision = revision;
+    const label = host.querySelector('[data-dirty]');
+    if (label && !dirty()) label.textContent = t('admin.cardPlan.saved', { revision });
+  }
 
   function render() {
     const locked = new Set(draft.lockedStickers);
     host.innerHTML = `<section class="admin-module admin-card-plan">
       <header class="admin-card-plan__head"><div><h1>${text('admin.cardPlan.title')}</h1><p>${text('admin.cardPlan.lead')}</p></div></header>
       ${statusBanner(view)}
+      <div data-sales-host></div>
       <form class="admin-card-plan__form" data-plan-form>
         <section class="admin-card-plan__panel">
           <label class="admin-switch"><input type="checkbox" name="enabled"${draft.enabled ? ' checked' : ''}>
@@ -123,9 +159,6 @@ export function mountAdminCardPlan(host, { api }) {
         </section>
         <div class="admin-card-plan__savebar" data-savebar>
           <span data-dirty>${text(dirty() ? 'admin.cardPlan.unsaved' : 'admin.cardPlan.saved', { revision: view.revision })}</span>
-          <label class="field"><span class="visually-hidden">${text('admin.audit.reason')}</span>
-            <select name="reason" required><option value="">${text('admin.cardPlan.chooseReason')}</option>
-            ${reasonCodes.map(code => `<option value="${code}">${text('admin.audit.reason.' + code)}</option>`).join('')}</select></label>
           <button type="button" class="btn btn--outline" data-plan-reset${dirty() ? '' : ' disabled'}>${text('admin.cardPlan.reset')}</button>
           <button type="submit" class="btn btn--dark"${dirty() ? '' : ' disabled'}>${text('admin.cardPlan.save')}</button>
           <p class="admin-card-plan__feedback" role="status" data-plan-feedback></p>
@@ -135,16 +168,15 @@ export function mountAdminCardPlan(host, { api }) {
         <h2>${icon('crown', 18)} ${text('admin.cardPlan.grant')}</h2>
         <p>${text('admin.cardPlan.grantHint')}</p>
         <form data-grant-form class="admin-card-plan__grant-form">
-          <label class="field"><span>${text('admin.cardPlan.designId')}</span><input name="designId" required pattern="[0-9a-fA-F-]{36}" maxlength="36"></label>
+          <label class="field"><span>${text('admin.cardPlan.designId')}</span><input name="designId" required pattern="[0-9a-fA-F\\-]{36}" maxlength="36"></label>
           <label class="field"><span>${text('admin.cardPlan.grantRecipients')}</span><input name="recipients" type="number" min="1" max="1000" value="20" required></label>
-          <label class="field"><span>${text('admin.audit.reason')}</span><select name="reason" required><option value="">${text('admin.cardPlan.chooseReason')}</option>
-            ${['requested_by_user', 'operational_correction', 'other'].map(code => `<option value="${code}">${text('admin.audit.reason.' + code)}</option>`).join('')}</select></label>
           <button type="submit" class="btn btn--dark">${text('admin.cardPlan.grantSubmit')}</button>
           <p role="status" data-grant-feedback></p>
         </form>
       </section>
     </section>`;
     renderStickers();
+    salePanel?.attach(host.querySelector('[data-sales-host]'));
     barObserver?.disconnect();
     barObserver?.observe(host.querySelector('[data-savebar]'));
   }
@@ -280,13 +312,24 @@ export function mountAdminCardPlan(host, { api }) {
       const feedback = form.querySelector('[data-plan-feedback]');
       if (!form.reportValidity()) return;
       const button = form.querySelector('[type=submit]');
+      if (button.disabled) return;
       button.disabled = true;
+      const rows = settingChanges(view.settings, draft);
+      const confirmed = await confirmDialog({ title: t('admin.confirm.settingsTitle'), lead: t('admin.confirm.settingsLead'), rows,
+        note: t(draft.enabled ? 'admin.confirm.settingsNoteOn' : 'admin.confirm.settingsNoteOff'), confirmLabel: t('admin.cardPlan.save') });
+      if (!confirmed || signal.aborted) {
+        button.disabled = !dirty();
+        return;
+      }
       feedback.textContent = t('admin.cardPlan.saving');
       try {
         const saved = await api.post('/designs/admin/card-plan/settings', {
-          settings: draft, expectedRevision: view.revision, reason: form.elements.reason.value }, { signal });
+          settings: draft, expectedRevision: view.revision, reason: 'operational_correction' }, { signal });
         view = saved;
         draft = structuredClone(saved.settings);
+        // Giá thường đổi thì khu đợt sale tải lại để so sánh đúng giá gốc mới.
+        salePanel = createSalePanel({ api, signal, addonRecipients: saved.settings.addonRecipients, onRevision });
+        void salePanel.load();
         render();
         host.querySelector('[data-plan-feedback]').textContent = t('admin.cardPlan.savedNow');
       } catch (error) {
@@ -299,14 +342,23 @@ export function mountAdminCardPlan(host, { api }) {
       const button = form.querySelector('[type=submit]');
       if (button.disabled) return;
       button.disabled = true;
-      const signature = JSON.stringify([form.elements.designId.value, form.elements.recipients.value, form.elements.reason.value]);
+      const designId = form.elements.designId.value.trim().toLowerCase();
+      const recipients = Number(form.elements.recipients.value);
+      const confirmed = await confirmDialog({ title: t('admin.confirm.grantTitle'), iconName: 'crown',
+        rows: [[t('admin.cardPlan.designId'), designId], [t('admin.cardPlan.grantRecipients'), t('admin.cardPlan.exampleRecipients', { count: recipients })]],
+        note: t('admin.confirm.grantNote'), confirmLabel: t('admin.cardPlan.grantSubmit') });
+      if (!confirmed || signal.aborted) {
+        button.disabled = false;
+        return;
+      }
+      const signature = JSON.stringify([designId, recipients]);
       if (form.dataset.signature !== signature) {
         form.dataset.signature = signature;
         form.dataset.requestKey = crypto.randomUUID();
       }
       try {
-        const result = await api.post('/designs/admin/card-plan/grants', { designId: form.elements.designId.value.trim().toLowerCase(),
-          recipients: Number(form.elements.recipients.value), idempotencyKey: form.dataset.requestKey, reason: form.elements.reason.value }, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
+        const result = await api.post('/designs/admin/card-plan/grants', { designId,
+          recipients, idempotencyKey: form.dataset.requestKey, reason: 'requested_by_user' }, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
         feedback.textContent = t('admin.cardPlan.granted', { capacity: result.plan.capacity });
         delete form.dataset.signature;
         form.reset();

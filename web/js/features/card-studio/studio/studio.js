@@ -22,6 +22,7 @@ import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './section-picker.js';
 import { GIFT_BOX_MODE, GIFT_BOX_PRIZES } from './random-gift-panel.js';
 import { textShortcut } from './text-toolbar.js';
+import { saleRibbon } from '../../card-plan/sale.js';
 
 // Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
 // Nhóm 'card' là Nội dung (soạn chữ và phần tử trên thiệp); 'paper' là Thiệp chính (giấy, hoa văn, viền).
@@ -1620,7 +1621,9 @@ export class CardStudio {
       html('div', 'cs-plan-nudge__body',
         html('p', 'cs-plan-nudge__title', title),
         html('p', 'cs-plan-nudge__text', t('cardStudio.plan.nudge.body', {
-          price: { format: 'currency', value: settings.basePriceVnd }, people: settings.baseRecipients }))),
+          price: { format: 'currency', value: settings.basePriceVnd }, people: settings.baseRecipients })),
+        // Đợt sale còn hiệu lực: nhắc % giảm và thời gian còn lại.
+        plan.sale && Date.parse(plan.sale.endsAt) > Date.now() ? saleRibbon(plan.sale) : null),
       html('div', 'cs-plan-nudge__actions', ok), dismiss);
     card.dataset.kind = kind;
     card.addEventListener('keydown', event => {

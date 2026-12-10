@@ -13,14 +13,24 @@ import { paymentReference } from '../payments/settlement-evidence.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { RECIPIENT_LIMIT } from '../../../web/js/shared/recipient-naming.js';
 import { cardPlanOrdersCsv } from '../../../web/js/features/finance/export-csv.js';
+import { saleStats, saleStatus } from './sale-stats.mjs';
 import {
-  CARD_PLAN_DEFAULTS, CARD_PLAN_LIMITS, cardPlanOrderAmount, cardPlanQuote, cardPlanUsage, cardPlanView, validateCardPlanSettings,
+  CARD_PLAN_DEFAULTS, CARD_PLAN_LIMITS, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, cardPlanView,
+  cardPlanSaleName, validateCardPlanSettings,
 } from '../../../web/js/shared/card-plan.js';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const statuses = ['pending', 'paid', 'cancelled', 'review', 'closed_unpaid'];
+const saleActions = ['create', 'update', 'end', 'delete'];
+const saleFields = ['name', 'basePriceVnd', 'addonPriceVnd', 'startsAt', 'endsAt'];
 const invalid = () => localizedError(422, 'errors.validation');
+// Mốc giờ do Admin gửi: chuẩn hóa về ISO UTC để so sánh chuỗi đúng thứ tự thời gian.
+const saleInstant = value => {
+  const time = typeof value === 'string' && value.length <= 40 ? Date.parse(value) : NaN;
+  if (!Number.isFinite(time)) throw localizedError(422, 'cardPlan.error.sale');
+  return new Date(time).toISOString();
+};
 
 function requireFields(input, allowed) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !allowed.includes(key))) throw invalid();
@@ -96,9 +106,18 @@ export class CardPlanService {
     const purchasePaused = active && (!payment || (payment === 'payos' && Boolean(pauseId || migrationRequired)));
     return { settings, revision, updatedAt, payment, storage, active, pauseId, purchasePaused, migrationRequired };
   }
+  /** Giá đang áp dụng (giá sale khi trong đợt) và thông tin đợt sale cho người mua. */
+  pricing(settings) { return cardPlanPricing(settings, this.now()); }
+  /** Cấu hình gửi cho người mua: đã thay giá sale, không kèm danh sách đợt sale. */
+  buyerSettings(settings) {
+    const { sales: _sales, ...rest } = settings;
+    return rest;
+  }
   async publicConfig() {
-    const { settings, payment, active, purchasePaused } = await this.state();
-    return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, settings: {
+    const { settings: stored, payment, active, purchasePaused } = await this.state();
+    const { settings, sale } = this.pricing(stored);
+    return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null,
+      sale: active ? sale : null, settings: {
       basePriceVnd: settings.basePriceVnd, baseRecipients: settings.baseRecipients, addonPriceVnd: settings.addonPriceVnd,
       addonRecipients: settings.addonRecipients, freeSelfRecipients: settings.freeSelfRecipients,
       lockMusic: settings.lockMusic, lockedStickers: settings.lockedStickers, lockedEffects: settings.lockedEffects,
@@ -114,11 +133,13 @@ export class CardPlanService {
   }
   async planState(user, designId) {
     const design = await this.ownedCardDesign(user, designId);
-    const { settings, active, payment, revision, purchasePaused } = await this.state();
+    const { settings: stored, active, payment, revision, purchasePaused } = await this.state();
+    const { settings, sale } = this.pricing(stored);
     const plan = await this.planFor(design.id);
     const usage = cardPlanUsage(design.document, settings);
     const view = cardPlanView(plan);
-    return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, plan: view, usage, settings, revision,
+    return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, plan: view, usage,
+      settings: this.buyerSettings(settings), sale: active ? sale : null, revision,
       quote: active && !purchasePaused ? cardPlanQuote(settings, view, usage.mode === 'list' ? usage.listCount : 0) : null };
   }
   async planFor(designId, store = this.store) {
@@ -127,10 +148,13 @@ export class CardPlanService {
     return plan && { ...plan, paid: plan.capacity > 0 };
   }
   async createOrder(user, designId, input) {
-    requireFields(input, ['idempotencyKey', 'blocks', 'expectedCapacity', 'quoteRevision']);
+    requireFields(input, ['idempotencyKey', 'blocks', 'expectedCapacity', 'quoteRevision', 'expectedAmountVnd']);
+    if (input.expectedAmountVnd !== undefined && !Number.isSafeInteger(input.expectedAmountVnd)) throw invalid();
     if (typeof input.idempotencyKey !== 'string' || !uuidPattern.test(input.idempotencyKey)) throw invalid();
     const design = await this.ownedCardDesign(user, designId);
-    const { settings, active, payment, revision, purchasePaused, storage } = await this.state();
+    const { settings: stored, active, payment, revision, purchasePaused, storage } = await this.state();
+    // Giá tính tại lúc tạo đơn: đợt sale bắt đầu hoặc kết thúc giữa chừng thì người mua phải xem lại giá mới.
+    const { settings } = this.pricing(stored);
     if (!storage) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
     const previous = await this.store.findOrderRequest(user.sub, input.idempotencyKey);
     if (previous) {
@@ -147,6 +171,7 @@ export class CardPlanService {
     try { amount = cardPlanOrderAmount(settings, { base: plan.capacity === 0, blocks: input.blocks }); }
     catch { throw localizedError(422, 'cardPlan.error.order'); }
     if (plan.capacity + amount.recipients > CARD_PLAN_LIMITS.maxRecipients) throw localizedError(422, 'cardPlan.error.capacity');
+    if (input.expectedAmountVnd !== undefined && input.expectedAmountVnd !== amount.amountVnd) throw localizedError(409, 'cardPlan.error.quoteChanged');
     if (payment === 'payos') {
       const open = await this.store.openPayOsOrder(plan.id);
       if (open && !open.reference && (open.providerPaymentId || open.status !== 'pending')) {
@@ -295,7 +320,8 @@ export class CardPlanService {
     return list;
   }
   async preflightBlockers(design) {
-    const { settings, active, purchasePaused } = await this.state();
+    const { settings: stored, active, purchasePaused } = await this.state();
+    const { settings } = this.pricing(stored);
     if (!active || !design.document?.cardStudio) return [];
     return this.blockers(cardPlanUsage(design.document, settings), await this.planFor(design.id), settings, purchasePaused);
   }
@@ -313,7 +339,8 @@ export class CardPlanService {
   /** Gọi trong lúc xuất bản: chặn khi thiếu gói, giữ lượt cho danh sách và gắn gói vào thiệp. */
   async publishTerms(design, tx) {
     const store = tx && this.store.onTransaction ? this.store.onTransaction(tx) : this.store;
-    const { settings, active, purchasePaused } = await this.state(store);
+    const { settings: stored, active, purchasePaused } = await this.state(store);
+    const { settings } = this.pricing(stored);
     if (!active || !design.document?.cardStudio) return null;
     const usage = cardPlanUsage(design.document, settings);
     const plan = await this.planFor(design.id, store);
@@ -380,9 +407,12 @@ export class CardPlanService {
     const reason = requireAdminAuditReason(input.reason);
     if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) throw invalid();
     if (!(await this.store.available())) throw localizedError(503, 'cardPlan.error.migration');
-    let settings;
-    try { settings = validateCardPlanSettings(input.settings); } catch { throw localizedError(422, 'cardPlan.error.settings'); }
     const before = await this.settingsRecord();
+    let settings;
+    // Đợt sale đổi qua API riêng; lưu giá/khóa luôn giữ nguyên danh sách sale đang có.
+    if (!input.settings || typeof input.settings !== 'object' || Array.isArray(input.settings)) throw localizedError(422, 'cardPlan.error.settings');
+    try { settings = validateCardPlanSettings({ ...input.settings, sales: before.settings.sales }); }
+    catch { throw localizedError(422, 'cardPlan.error.settings'); }
     const event = { actor, action: 'card_plan.settings_updated', targetType: 'card_plan', targetId: 'settings', reason,
       before: { status: before.settings.enabled ? 'enabled' : 'disabled', revision: before.revision, priceVnd: before.settings.basePriceVnd },
       after: { status: settings.enabled ? 'enabled' : 'disabled', revision: input.expectedRevision + 1, priceVnd: settings.basePriceVnd } };
@@ -438,6 +468,98 @@ export class CardPlanService {
     const updated = await this.inquire(order, actor, 'admin');
     return { order: await this.currentOrderView(updated.order) };
   }
+  // ---- Đợt sale ---------------------------------------------------------------
+  async adminSales(actor) {
+    requireAdminPermission(actor, 'finance');
+    const { settings, revision } = await this.settingsRecord();
+    const now = this.timestamp();
+    const available = await this.store.available();
+    const sales = [...settings.sales].sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+    const views = [];
+    for (const sale of sales) {
+      const status = saleStatus(sale, now);
+      let stats = null;
+      if (available && status !== 'scheduled' && this.store.ordersBetween) {
+        const end = status === 'ended' ? sale.endsAt : now;
+        const from = new Date(2 * Date.parse(sale.startsAt) - Date.parse(end)).toISOString();
+        stats = saleStats(sale, await this.store.ordersBetween(from, end), now);
+      }
+      views.push({ ...sale, status, stats });
+    }
+    const { sale } = this.pricing(settings);
+    return { now, revision, regular: { basePriceVnd: settings.basePriceVnd, addonPriceVnd: settings.addonPriceVnd },
+      enabled: settings.enabled, activeSaleId: sale?.id ?? null, sales: views, limits: { maxDays: CARD_PLAN_LIMITS.maxSaleDays, maxName: CARD_PLAN_LIMITS.maxSaleName } };
+  }
+  async changeSale(actor, input) {
+    requireAdminPermission(actor, 'finance');
+    requireFields(input, ['action', 'id', 'sale', 'expectedRevision', 'reason']);
+    const reason = requireAdminAuditReason(input.reason);
+    if (!saleActions.includes(input.action) || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) throw invalid();
+    if (!(await this.store.available())) throw localizedError(503, 'cardPlan.error.migration');
+    const { settings, revision } = await this.settingsRecord();
+    if (revision !== input.expectedRevision) throw localizedError(409, 'cardPlan.error.stale');
+    const now = this.timestamp();
+    const sales = [...settings.sales];
+    const index = input.action === 'create' ? -1 : sales.findIndex(sale => sale.id === input.id);
+    if (input.action !== 'create' && index < 0) throw localizedError(404, 'errors.notFound');
+    const current = sales[index];
+    const status = current ? saleStatus(current, now) : null;
+    const fields = () => requireFields(input.sale, saleFields);
+    let next;
+    if (input.action === 'create' || (input.action === 'update' && status === 'scheduled')) {
+      const value = fields();
+      if (saleFields.some(key => value[key] === undefined)) throw invalid();
+      // Giờ bắt đầu đã qua thì đợt bắt đầu ngay; giá sale phải thấp hơn giá thường ở ít nhất một mức.
+      const requestedStart = saleInstant(value.startsAt);
+      const startsAt = requestedStart < now ? now : requestedStart;
+      const endsAt = saleInstant(value.endsAt);
+      if (!Number.isSafeInteger(value.basePriceVnd) || !Number.isSafeInteger(value.addonPriceVnd) ||
+        value.basePriceVnd > settings.basePriceVnd || value.addonPriceVnd > settings.addonPriceVnd ||
+        (value.basePriceVnd === settings.basePriceVnd && value.addonPriceVnd === settings.addonPriceVnd))
+        throw localizedError(422, 'cardPlan.error.salePrice');
+      if (endsAt <= now) throw localizedError(422, 'cardPlan.error.sale');
+      next = { id: current?.id ?? randomUUID(), name: value.name, basePriceVnd: value.basePriceVnd, addonPriceVnd: value.addonPriceVnd,
+        listBasePriceVnd: settings.basePriceVnd, listAddonPriceVnd: settings.addonPriceVnd, startsAt, endsAt, createdAt: current?.createdAt ?? now };
+    } else if (input.action === 'update' && status === 'active') {
+      // Đợt đang chạy chỉ đổi tên và giờ kết thúc; đổi giá giữa đợt sẽ làm sai thống kê và lời hứa với người mua.
+      const value = fields();
+      if (['basePriceVnd', 'addonPriceVnd'].some(key => value[key] !== undefined && value[key] !== current[key]) ||
+        (value.startsAt !== undefined && saleInstant(value.startsAt) !== current.startsAt)) throw localizedError(409, 'cardPlan.error.saleLocked');
+      const endsAt = saleInstant(value.endsAt);
+      if (endsAt <= now) throw localizedError(422, 'cardPlan.error.sale');
+      next = { ...current, name: value.name ?? current.name, endsAt };
+    } else if (input.action === 'end' && status === 'active') {
+      // Kết thúc ngay khi đợt vừa bắt đầu chưa tới một giây: coi như huỷ đợt để không có khung giờ rỗng.
+      if (Date.parse(now) - Date.parse(current.startsAt) < 1000) input = { ...input, action: 'delete' };
+      else next = { ...current, endsAt: now };
+    } else if (!(input.action === 'delete' && status === 'scheduled')) {
+      throw localizedError(409, 'cardPlan.error.saleLocked');
+    }
+    try { if (next) next.name = cardPlanSaleName(next.name); } catch { throw localizedError(422, 'cardPlan.error.sale'); }
+    if (input.action === 'delete') sales.splice(index, 1);
+    else if (index < 0) sales.push(next);
+    else sales[index] = next;
+    // Giữ tối đa 50 đợt: bỏ bớt đợt đã kết thúc cũ nhất.
+    while (sales.length > CARD_PLAN_LIMITS.maxSales) {
+      const oldest = sales.filter(sale => saleStatus(sale, now) === 'ended').sort((a, b) => a.endsAt.localeCompare(b.endsAt))[0];
+      if (!oldest) throw localizedError(422, 'cardPlan.error.sale');
+      sales.splice(sales.indexOf(oldest), 1);
+    }
+    let saved;
+    try { saved = validateCardPlanSettings({ ...settings, sales }); }
+    catch (error) { throw localizedError(422, error.message === 'cardPlan.error.saleOverlap' ? 'cardPlan.error.saleOverlap' : 'cardPlan.error.sale'); }
+    const target = next ?? current;
+    const event = { actor, action: `card_plan.sale_${input.action === 'create' ? 'created' : input.action === 'update' ? 'updated' : input.action === 'end' ? 'ended' : 'deleted'}`,
+      targetType: 'card_plan', targetId: 'sale:' + target.id, reason,
+      before: current ? { status: status === 'active' ? 'active' : 'draft', priceVnd: current.basePriceVnd } : null,
+      after: input.action === 'delete' ? { status: 'cancelled' } : { status: input.action === 'end' ? 'closed' : 'active', priceVnd: target.basePriceVnd } };
+    const record = this.store.mode === 'mysql' && this.adminAudit?.storage().mode === 'mysql'
+      ? tx => this.adminAudit.record(event, { connection: tx }) : null;
+    await this.store.saveSettings(saved, revision, actor.sub, now, record);
+    if (!record) await this.adminAudit?.record(event).catch(() => {});
+    return this.adminSales(actor);
+  }
+
   async grant(actor, input) {
     requireAdminPermission(actor, 'finance');
     requireFields(input, ['designId', 'recipients', 'reason', 'idempotencyKey']);

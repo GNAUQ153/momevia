@@ -47,6 +47,12 @@ export function registerCardPlanRoutes(router, { service, admin, resolveUser }) 
     const actor = await resolveUser(req);
     sendJson(res, 200, await service.saveSettings(actor, await parseJson(req, 64_000)));
   });
+  router.on('GET', '/admin/card-plan/sales', async ({ req, res }) =>
+    sendJson(res, 200, await service.adminSales(await resolveUser(req)), { 'cache-control': 'private, no-store' }));
+  router.on('POST', '/admin/card-plan/sales', async ({ req, res }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, await service.changeSale(actor, await parseJson(req, 4096)));
+  });
   router.on('GET', '/admin/card-plan/orders', async ({ req, res, url }) =>
     sendJson(res, 200, await service.adminOrders(await resolveUser(req), url.searchParams)));
   router.on('GET', '/admin/card-plan/orders/:id/inquiries', async ({ req, res, params }) =>

@@ -230,6 +230,11 @@ export class JsonCardPlanStore {
   }
   async allOrders() { return Object.values(this.read().orders); }
   async allPlans() { return Object.values(this.read().plans); }
+  // Đơn tạo trong [from, to): dùng cho thống kê đợt sale; JSON không có hồ sơ hoàn tiền.
+  async ordersBetween(from, to) {
+    return Object.values(this.read().orders).filter(order => order.provider !== 'grant' && order.createdAt >= from && order.createdAt < to)
+      .map(order => ({ ...order, refundVnd: 0 }));
+  }
 }
 
 export class MySqlCardPlanStore {
@@ -452,6 +457,13 @@ export class MySqlCardPlanStore {
       await record?.(tx);
       return order;
     });
+  }
+  // Đơn tạo trong [from, to) kèm số tiền đã hoàn: dùng cho thống kê đợt sale.
+  async ordersBetween(from, to) {
+    const [rows] = await this.client.execute(`SELECT o.*,COALESCE(c.refund_vnd,0) AS refund_total FROM card_plan_orders o
+      LEFT JOIN card_plan_refund_cases c ON c.order_id=o.id AND c.decision='refunded'
+      WHERE o.provider<>'grant' AND o.created_at>=? AND o.created_at<? ORDER BY o.created_at LIMIT 20000`, [mysqlDate(from), mysqlDate(to)]);
+    return rows.map(row => ({ ...orderRow(row), refundVnd: Number(row.refund_total) }));
   }
   async listOrders({ status, terms, page, pageSize, exportAll = false }) {
     const where = ['1=1'];

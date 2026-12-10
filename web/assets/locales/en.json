@@ -8249,6 +8249,8 @@
   "home.faq.reply.question": "Can I receive replies?",
   "home.faq.reply.answer": "If replies are enabled, recipients can send a message. For invitations that support RSVPs, guests can confirm their attendance.",
   "home.landing.tagline": "ONLINE CARDS",
+  "home.sale.lead": "Card plan now only",
+  "home.sale.action": "Browse designs",
   "home.landing.title": "Familiar occasions.",
   "home.landing.emphasis": "Endless ways to make them yours.",
   "home.landing.lead": "Create an online card from a ready-made design. Bring your message, photos, music and video together, then share it all with one link.",
@@ -8422,6 +8424,10 @@
   "cardPlan.error.linkUnknown": "payOS has not responded yet. Wait a moment and try again; the same order will be reused.",
   "cardPlan.error.migration": "The database is missing a required card plan migration.",
   "cardPlan.error.settings": "The card plan settings are not valid. Check prices and recipient counts.",
+  "cardPlan.error.sale": "The sale is not valid. Check its name, prices, start and end time (up to 92 days).",
+  "cardPlan.error.saleOverlap": "This sale overlaps another sale. Only one sale can run at a time.",
+  "cardPlan.error.salePrice": "Sale prices cannot be higher than regular prices and must be lower in at least one tier.",
+  "cardPlan.error.saleLocked": "This sale can no longer be changed. A running sale can only change its name and end time; ended sales stay as they are for reporting.",
   "cardPlan.error.stale": "Someone else just changed this. Reload and try again.",
   "cardPlan.blocker.locked": {
     "one": "This card uses {count} card plan feature.",
@@ -8538,6 +8544,21 @@
   "cardPlan.inquiry.admin": "Admin",
   "cardPlan.dialog.retryOrder": "No response yet. Check your order in Studio or retry with the same selection.",
   "cardPlan.dialog.purchaseLimit": "The selected number of seats exceeds the card limit.",
+  "cardPlan.sale.badge": "{percent}% off",
+  "cardPlan.sale.endsIn": "Ends in {time}",
+  "cardPlan.sale.days": {
+    "one": "{count} day",
+    "other": "{count} days"
+  },
+  "cardPlan.sale.hours": {
+    "one": "{count} hour",
+    "other": "{count} hours"
+  },
+  "cardPlan.sale.minutes": {
+    "one": "{count} minute",
+    "other": "{count} minutes"
+  },
+  "cardPlan.sale.was": "Regular price {price}",
   "cardPlan.result.recovery": "The payment status is unavailable. Check this order again when connected. If you already paid, do not pay again.",
   "cardPlan.result.errorTitle": "Could not load the order",
   "cardStudio.plan.badge": "Plan",
@@ -8696,6 +8717,94 @@
     "one": "Granted. The card now has {capacity} recipient seat.",
     "other": "Granted. The card now has {capacity} recipient seats."
   },
+  "admin.confirm.cancel": "Go back",
+  "admin.confirm.on": "On",
+  "admin.confirm.off": "Off",
+  "admin.confirm.locked": "Locked",
+  "admin.confirm.unlocked": "Unlocked",
+  "admin.confirm.lockedCount": {
+    "one": "{count} locked",
+    "other": "{count} locked"
+  },
+  "admin.confirm.settingsTitle": "Save card plan settings?",
+  "admin.confirm.settingsLead": "Review your changes before saving.",
+  "admin.confirm.settingsNoteOn": "Applies to new orders right away. Plans already bought keep their recipients.",
+  "admin.confirm.settingsNoteOff": "Charging is off, so senders are not asked to buy a plan.",
+  "admin.confirm.grantTitle": "Grant a plan to this card?",
+  "admin.confirm.grantNote": "Granted recipients don't count as revenue and are recorded in the admin log.",
+  "admin.confirm.saleCreateTitle": "Create this sale?",
+  "admin.confirm.saleUpdateTitle": "Save changes to this sale?",
+  "admin.confirm.salePlan": "Plan price",
+  "admin.confirm.saleAddon": {
+    "one": "Add {count} recipient",
+    "other": "Add {count} recipients"
+  },
+  "admin.confirm.saleNow": "As soon as you save",
+  "admin.confirm.saleNote": "During the sale, buyers see the regular price struck through, the discount and the time left.",
+  "admin.confirm.saleEndTitle": "End this sale?",
+  "admin.confirm.saleDeleteTitle": "Delete this sale?",
+  "admin.cardPlan.sales": "Sales",
+  "admin.cardPlan.salesLead": "Schedule sale prices for a time window. During a sale, buyers see the struck-through regular price, the discount and the time left on the home page, the plan dialog and Studio. The server always charges the price at the moment the order is created.",
+  "admin.cardPlan.saleDisabled": "Card plan payments are off: buyers only see a sale while payments are on.",
+  "admin.cardPlan.saleNew": "Create a sale",
+  "admin.cardPlan.saleEdit": "Edit sale",
+  "admin.cardPlan.saleName": "Sale name (shown to buyers)",
+  "admin.cardPlan.saleNamePlaceholder": "For example: Christmas sale",
+  "admin.cardPlan.saleBase": "Plan price during the sale (regular {price})",
+  "admin.cardPlan.saleAddon": {
+    "one": "Price per {count} extra recipient on sale (regular {price})",
+    "other": "Price per {count} extra recipients on sale (regular {price})"
+  },
+  "admin.cardPlan.saleStart": "Starts",
+  "admin.cardPlan.saleEnd": "Ends",
+  "admin.cardPlan.saleStartHint": "Leave the start empty or pick a past time to start the sale as soon as you save. Times use your device's time zone.",
+  "admin.cardPlan.saleLockedHint": "A running sale can only change its name and end time. To change prices, end this sale and create a new one.",
+  "admin.cardPlan.salePreview": {
+    "one": "Buyers see: plan {price} instead of {list} ({percent}% off), each {count} extra recipient {addon} instead of {addonList}.",
+    "other": "Buyers see: plan {price} instead of {list} ({percent}% off), each {count} extra recipients {addon} instead of {addonList}."
+  },
+  "admin.cardPlan.saleSubmit": "Save sale",
+  "admin.cardPlan.saleCancel": "Cancel editing",
+  "admin.cardPlan.saleSaved": "Sale saved.",
+  "admin.cardPlan.saleEmpty": "No sales yet.",
+  "admin.cardPlan.saleStatus.scheduled": "Scheduled",
+  "admin.cardPlan.saleStatus.active": "Running",
+  "admin.cardPlan.saleStatus.ended": "Ended",
+  "admin.cardPlan.saleRange": "{from} → {to}",
+  "admin.cardPlan.salePrices": {
+    "one": "Plan {price} (regular {list}, {percent}% off) · {count} extra recipient {addon} (regular {addonList})",
+    "other": "Plan {price} (regular {list}, {percent}% off) · {count} extra recipients {addon} (regular {addonList})"
+  },
+  "admin.cardPlan.saleEditAction": "Edit",
+  "admin.cardPlan.saleExtend": "Rename / change end",
+  "admin.cardPlan.saleEndNow": "End now",
+  "admin.cardPlan.saleEndConfirm": "End “{name}” now? Prices go back to regular.",
+  "admin.cardPlan.saleDelete": "Delete",
+  "admin.cardPlan.saleDeleteConfirm": "Delete “{name}”? It has not started, so it has no data.",
+  "admin.cardPlan.stats.revenue": "Net revenue",
+  "admin.cardPlan.stats.refunded": "After {amount} in refunds",
+  "admin.cardPlan.stats.paid": "Paid orders",
+  "admin.cardPlan.stats.paidHint": {
+    "one": "Out of {orders} order created · {rate}% paid",
+    "other": "Out of {orders} orders created · {rate}% paid"
+  },
+  "admin.cardPlan.stats.buyers": "Buyers",
+  "admin.cardPlan.stats.recipients": {
+    "one": "{count} recipient seat sold",
+    "other": "{count} recipient seats sold"
+  },
+  "admin.cardPlan.stats.discount": "Discount given",
+  "admin.cardPlan.stats.average": "Average order",
+  "admin.cardPlan.stats.compare": {
+    "one": "Same length of time just before the sale: {paid} paid order, {revenue} revenue. Change: {paidChange} orders, {revenueChange} revenue.",
+    "other": "Same length of time just before the sale: {paid} paid orders, {revenue} revenue. Change: {paidChange} orders, {revenueChange} revenue."
+  },
+  "admin.cardPlan.stats.daily": "By day (Vietnam time)",
+  "admin.cardPlan.stats.day": "Day",
+  "admin.cardPlan.stats.orders": "Orders created",
+  "admin.cardPlan.stats.none": "No orders during this sale yet.",
+  "admin.cardPlan.stats.scheduled": "Statistics appear once the sale starts.",
+  "admin.cardPlan.stats.note": "Counts real-money orders created during the sale; excludes test orders and manual grants. Discount is measured against regular prices when the sale was created.",
   "admin.planOrders.title": "Plan orders",
   "admin.planOrders.lead": "Track card plan payments, reconcile with payOS and export the data.",
   "admin.planOrders.export": "Export CSV",

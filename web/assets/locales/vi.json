@@ -8233,6 +8233,8 @@
   "home.faq.reply.question": "Tôi có thể nhận phản hồi từ người nhận không?",
   "home.faq.reply.answer": "Nếu bật phản hồi, người nhận có thể gửi lời nhắn. Với thiệp có phần xác nhận tham dự, khách có thể trả lời ngay trên thiệp.",
   "home.landing.tagline": "THIỆP TRỰC TUYẾN",
+  "home.sale.lead": "Gói thiệp chỉ còn",
+  "home.sale.action": "Chọn mẫu ngay",
   "home.landing.title": "Dịp quen thuộc.",
   "home.landing.emphasis": "Cách thể hiện không giới hạn.",
   "home.landing.lead": "Chọn mẫu thiệp, thêm lời nhắn, ảnh, nhạc hoặc video rồi gửi bằng một liên kết.",
@@ -8406,6 +8408,10 @@
   "cardPlan.error.linkUnknown": "payOS chưa phản hồi. Đợi một chút rồi thử lại, đơn cũ sẽ được dùng lại.",
   "cardPlan.error.migration": "Cơ sở dữ liệu chưa đủ phiên bản cho thao tác này. Vui lòng kiểm tra migration Gói thiệp.",
   "cardPlan.error.settings": "Cài đặt Gói thiệp chưa hợp lệ. Kiểm tra giá và số người.",
+  "cardPlan.error.sale": "Đợt sale chưa hợp lệ. Kiểm tra tên, giá và giờ bắt đầu, kết thúc (tối đa 92 ngày).",
+  "cardPlan.error.saleOverlap": "Đợt sale này trùng giờ với một đợt khác. Mỗi thời điểm chỉ có một đợt sale.",
+  "cardPlan.error.salePrice": "Giá sale phải không cao hơn giá thường và thấp hơn ở ít nhất một mức.",
+  "cardPlan.error.saleLocked": "Đợt sale này không đổi được nữa. Đợt đang chạy chỉ đổi tên và giờ kết thúc; đợt đã kết thúc giữ nguyên để thống kê.",
   "cardPlan.error.stale": "Cài đặt vừa được người khác thay đổi. Tải lại rồi thử lại.",
   "cardPlan.blocker.locked": {
     "other": "Thiệp đang dùng {count} tính năng thuộc Gói thiệp."
@@ -8511,6 +8517,18 @@
   "cardPlan.inquiry.admin": "Quản trị",
   "cardPlan.dialog.retryOrder": "Chưa nhận được phản hồi. Hãy kiểm tra đơn trong Studio hoặc thử lại cùng lựa chọn.",
   "cardPlan.dialog.purchaseLimit": "Số lượt đã chọn vượt giới hạn của thiệp.",
+  "cardPlan.sale.badge": "Giảm {percent}%",
+  "cardPlan.sale.endsIn": "Còn {time}",
+  "cardPlan.sale.days": {
+    "other": "{count} ngày"
+  },
+  "cardPlan.sale.hours": {
+    "other": "{count} giờ"
+  },
+  "cardPlan.sale.minutes": {
+    "other": "{count} phút"
+  },
+  "cardPlan.sale.was": "Giá gốc {price}",
   "cardPlan.result.recovery": "Chưa kiểm tra được thanh toán. Hãy kiểm tra lại đơn này khi có kết nối. Nếu đã chuyển tiền, đừng thanh toán thêm.",
   "cardPlan.result.errorTitle": "Không tải được đơn",
   "cardStudio.plan.badge": "Gói",
@@ -8657,6 +8675,86 @@
   "admin.cardPlan.granted": {
     "other": "Đã cấp. Thiệp hiện có {capacity} chỗ người nhận."
   },
+  "admin.confirm.cancel": "Xem lại",
+  "admin.confirm.on": "Bật",
+  "admin.confirm.off": "Tắt",
+  "admin.confirm.locked": "Khóa",
+  "admin.confirm.unlocked": "Mở",
+  "admin.confirm.lockedCount": {
+    "other": "{count} mục khóa"
+  },
+  "admin.confirm.settingsTitle": "Lưu cài đặt Gói thiệp?",
+  "admin.confirm.settingsLead": "Xem lại các thay đổi trước khi lưu.",
+  "admin.confirm.settingsNoteOn": "Áp dụng ngay cho đơn mới. Gói đã mua giữ nguyên số người nhận.",
+  "admin.confirm.settingsNoteOff": "Thu phí đang tắt nên người gửi chưa bị mời mua gói.",
+  "admin.confirm.grantTitle": "Cấp gói cho thiệp này?",
+  "admin.confirm.grantNote": "Lượt cấp không tính vào doanh thu và được ghi vào nhật ký quản trị.",
+  "admin.confirm.saleCreateTitle": "Tạo đợt sale này?",
+  "admin.confirm.saleUpdateTitle": "Lưu thay đổi đợt sale?",
+  "admin.confirm.salePlan": "Giá gói",
+  "admin.confirm.saleAddon": {
+    "other": "Thêm {count} người"
+  },
+  "admin.confirm.saleNow": "Ngay khi lưu",
+  "admin.confirm.saleNote": "Trong đợt, người mua thấy giá gốc bị gạch, phần trăm giảm và thời gian còn lại.",
+  "admin.confirm.saleEndTitle": "Kết thúc đợt sale?",
+  "admin.confirm.saleDeleteTitle": "Xoá đợt sale?",
+  "admin.cardPlan.sales": "Đợt sale",
+  "admin.cardPlan.salesLead": "Đặt giá sale theo khung giờ. Trong đợt, người mua thấy giá gốc bị gạch, phần trăm giảm và thời gian còn lại ở trang chủ, hộp thoại mua gói và Studio. Máy chủ luôn tính tiền theo giá tại lúc tạo đơn.",
+  "admin.cardPlan.saleDisabled": "Gói thiệp đang tắt thu phí: người mua chỉ thấy đợt sale khi bật thu phí.",
+  "admin.cardPlan.saleNew": "Tạo đợt sale",
+  "admin.cardPlan.saleEdit": "Sửa đợt sale",
+  "admin.cardPlan.saleName": "Tên đợt (người mua sẽ thấy)",
+  "admin.cardPlan.saleNamePlaceholder": "Ví dụ: Sale Giáng sinh",
+  "admin.cardPlan.saleBase": "Giá gói khi sale (giá thường {price})",
+  "admin.cardPlan.saleAddon": {
+    "other": "Giá thêm {count} người khi sale (giá thường {price})"
+  },
+  "admin.cardPlan.saleStart": "Bắt đầu",
+  "admin.cardPlan.saleEnd": "Kết thúc",
+  "admin.cardPlan.saleStartHint": "Bỏ trống giờ bắt đầu hoặc chọn giờ đã qua thì đợt bắt đầu ngay khi lưu. Giờ theo máy của bạn.",
+  "admin.cardPlan.saleLockedHint": "Đợt đang chạy chỉ đổi được tên và giờ kết thúc. Muốn đổi giá, hãy kết thúc đợt này rồi tạo đợt mới.",
+  "admin.cardPlan.salePreview": {
+    "other": "Người mua thấy: gói {price} thay vì {list} (giảm {percent}%), mỗi lần thêm {count} người {addon} thay vì {addonList}."
+  },
+  "admin.cardPlan.saleSubmit": "Lưu đợt sale",
+  "admin.cardPlan.saleCancel": "Huỷ sửa",
+  "admin.cardPlan.saleSaved": "Đã lưu đợt sale.",
+  "admin.cardPlan.saleEmpty": "Chưa có đợt sale nào.",
+  "admin.cardPlan.saleStatus.scheduled": "Sắp diễn ra",
+  "admin.cardPlan.saleStatus.active": "Đang chạy",
+  "admin.cardPlan.saleStatus.ended": "Đã kết thúc",
+  "admin.cardPlan.saleRange": "{from} → {to}",
+  "admin.cardPlan.salePrices": {
+    "other": "Gói {price} (gốc {list}, giảm {percent}%) · thêm {count} người {addon} (gốc {addonList})"
+  },
+  "admin.cardPlan.saleEditAction": "Sửa",
+  "admin.cardPlan.saleExtend": "Đổi tên / giờ kết thúc",
+  "admin.cardPlan.saleEndNow": "Kết thúc ngay",
+  "admin.cardPlan.saleEndConfirm": "Kết thúc đợt “{name}” ngay bây giờ? Giá sẽ về lại giá thường.",
+  "admin.cardPlan.saleDelete": "Xoá",
+  "admin.cardPlan.saleDeleteConfirm": "Xoá đợt “{name}”? Đợt này chưa bắt đầu nên không có số liệu.",
+  "admin.cardPlan.stats.revenue": "Doanh thu thực",
+  "admin.cardPlan.stats.refunded": "Đã trừ {amount} hoàn tiền",
+  "admin.cardPlan.stats.paid": "Đơn đã thanh toán",
+  "admin.cardPlan.stats.paidHint": {
+    "other": "Trên {orders} đơn tạo · {rate}% thanh toán"
+  },
+  "admin.cardPlan.stats.buyers": "Người mua",
+  "admin.cardPlan.stats.recipients": {
+    "other": "{count} lượt người nhận đã bán"
+  },
+  "admin.cardPlan.stats.discount": "Tiền đã giảm cho khách",
+  "admin.cardPlan.stats.average": "Trung bình mỗi đơn",
+  "admin.cardPlan.stats.compare": {
+    "other": "Cùng khoảng thời gian ngay trước đợt: {paid} đơn đã thanh toán, doanh thu {revenue}. Thay đổi: {paidChange} số đơn, {revenueChange} doanh thu."
+  },
+  "admin.cardPlan.stats.daily": "Theo ngày (giờ Việt Nam)",
+  "admin.cardPlan.stats.day": "Ngày",
+  "admin.cardPlan.stats.orders": "Đơn tạo",
+  "admin.cardPlan.stats.none": "Chưa có đơn nào trong đợt.",
+  "admin.cardPlan.stats.scheduled": "Thống kê sẽ có khi đợt bắt đầu.",
+  "admin.cardPlan.stats.note": "Chỉ tính đơn tiền thật tạo trong đợt; không tính đơn thử và gói cấp thủ công. Tiền đã giảm so với giá thường lúc tạo đợt.",
   "admin.planOrders.title": "Đơn gói thiệp",
   "admin.planOrders.lead": "Theo dõi thanh toán Gói thiệp, đối soát với payOS và xuất dữ liệu.",
   "admin.planOrders.export": "Xuất CSV",

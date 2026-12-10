@@ -13,6 +13,7 @@ export function createHomeViews({ buttonLink }) {
     return `<section class="landing-hero" aria-labelledby="home-title" data-enter>
       <div class="container wrap landing-hero__layout">
         <div class="landing-hero__intro">
+          <div class="landing-sale-host" data-home-sale hidden></div>
           <p class="landing-kicker">${text('home.landing.tagline')}</p>
           <h1 id="home-title"><span>${text('home.landing.title')}</span> <span class="landing-hero__emphasis">${text('home.landing.emphasis')}</span></h1>
           <p class="landing-lead">${text('home.landing.lead')}</p>

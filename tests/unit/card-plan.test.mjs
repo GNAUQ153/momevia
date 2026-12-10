@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
-  CARD_PLAN_DEFAULTS, cardPlanOrderAmount, cardPlanQuote, cardPlanUsage, validateCardPlanSettings,
+  CARD_PLAN_DEFAULTS, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, validateCardPlanSettings,
 } from '../../web/js/shared/card-plan.js';
+import { saleStats } from '../../src/modules/card-plans/sale-stats.mjs';
 import { createCardDesign, studioStickerRef } from '../../web/js/shared/card-studio/index.js';
 import { createDocument } from '../../web/js/shared/canvas/index.js';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
@@ -65,7 +66,7 @@ test('Nhận diện tính năng khóa: sticker theo mã danh mục, hiệu ứng
   assert.deepEqual([cardPlanUsage(list, settings).needsPlan, cardPlanUsage(list, settings).listCount], [true, 2]);
 });
 
-function fixture(t, env = { NODE_ENV: 'test', CARD_PLAN_DEMO_PAYMENT: 'true' }, providers) {
+function fixture(t, env = { NODE_ENV: 'test', CARD_PLAN_DEMO_PAYMENT: 'true' }, providers, now) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'momevia-card-plan-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const repository = new JsonDesignRepository(path.join(root, 'canvas.json'));
@@ -74,7 +75,7 @@ function fixture(t, env = { NODE_ENV: 'test', CARD_PLAN_DEMO_PAYMENT: 'true' }, 
     mediaRoot: path.join(root, 'assets'), profile: { mode: 'json', supported: true } });
   const plans = new CardPlanService({ store: new JsonCardPlanStore(path.join(root, 'card-plans.json')), env, providers, designs,
     payOsBudget: { run: work => work(), backoff: async () => {} },
-    findDesign: async id => repository.read().designs[id] ?? null });
+    findDesign: async id => repository.read().designs[id] ?? null, ...(now && { now }) });
   designs.cardPlans = plans;
   t.after(() => plans.close());
   return { designs, plans };
@@ -320,4 +321,99 @@ test('Local payOS is opt-in, sandbox-only and reconciles the original simulated 
   assert.equal((await second.queryStatus({ ...order, amount: 38000 })).state, 'terminal_review');
   assert.equal((await second.queryStatus({ ...order, code: '99999999999' })).state, 'terminal_review');
   assert.equal((await second.queryStatus({ ...order, providerPaymentId: null })).state, 'terminal_review');
+});
+
+const saleRecord = (overrides = {}) => ({ id: '0b6f3b6e-1c2d-4e5f-8a9b-0c1d2e3f4a5b', name: 'Sale Noel', basePriceVnd: 9000, addonPriceVnd: 5000,
+  listBasePriceVnd: 19000, listAddonPriceVnd: 9000, startsAt: '2026-12-10T00:00:00.000Z', endsAt: '2026-12-20T00:00:00.000Z',
+  createdAt: '2026-12-09T00:00:00.000Z', ...overrides });
+
+test('Đợt sale: giá sale chỉ áp dụng trong khung giờ, không cao hơn giá thường và không chồng giờ', () => {
+  const value = validateCardPlanSettings({ ...settings, sales: [saleRecord()] });
+  const during = cardPlanPricing(value, Date.parse('2026-12-15T00:00:00Z'));
+  assert.equal(during.settings.basePriceVnd, 9000);
+  assert.equal(during.settings.addonPriceVnd, 5000);
+  assert.equal(during.sale.percent, 53);
+  assert.equal(during.sale.listBasePriceVnd, 19000);
+  assert.deepEqual(cardPlanQuote(during.settings, null, 21), { base: true, blocks: 1, amountVnd: 14000, recipients: 30 });
+  // Ngoài khung giờ (kể cả đúng lúc kết thúc) dùng giá thường.
+  for (const at of ['2026-12-09T23:59:59Z', '2026-12-20T00:00:00Z']) {
+    const outside = cardPlanPricing(value, Date.parse(at));
+    assert.equal(outside.sale, null);
+    assert.equal(outside.settings.basePriceVnd, 19000);
+  }
+  // Giá thường hạ thấp hơn giá sale: người mua trả mức thấp hơn.
+  assert.equal(cardPlanPricing({ ...value, basePriceVnd: 8000 }, Date.parse('2026-12-15T00:00:00Z')).settings.basePriceVnd, 8000);
+  const second = saleRecord({ id: '1b6f3b6e-1c2d-4e5f-8a9b-0c1d2e3f4a5b', startsAt: '2026-12-19T00:00:00.000Z', endsAt: '2026-12-25T00:00:00.000Z' });
+  assert.throws(() => validateCardPlanSettings({ ...settings, sales: [saleRecord(), second] }), /saleOverlap/);
+  for (const bad of [{ endsAt: '2026-12-09T00:00:00.000Z' }, { endsAt: '2027-04-01T00:00:00.000Z' }, { name: '<b>' }, { name: '' },
+    { basePriceVnd: 500 }, { startsAt: 'ngày mai' }, { extra: 1 }]) {
+    assert.throws(() => validateCardPlanSettings({ ...settings, sales: [saleRecord(bad)] }), /cardPlan\.error/, JSON.stringify(bad));
+  }
+});
+
+test('Thống kê đợt sale: doanh thu thực, tiền đã giảm, tỉ lệ thanh toán và so sánh trước đợt', () => {
+  const order = (createdAt, status, base, blocks, amountVnd, ownerId, extra = {}) => ({ createdAt, status, base, blocks, amountVnd, ownerId,
+    recipients: (base ? 20 : 0) + blocks * 10, provider: 'payos', isTest: false, refundVnd: 0, ...extra });
+  const stats = saleStats(saleRecord(), [
+    order('2026-12-09T12:00:00.000Z', 'paid', true, 0, 19000, 'a'),
+    order('2026-12-10T01:00:00.000Z', 'paid', true, 0, 9000, 'b'),
+    order('2026-12-10T18:00:00.000Z', 'paid', true, 1, 14000, 'c', { refundVnd: 14000 }),
+    order('2026-12-11T02:00:00.000Z', 'pending', true, 0, 9000, 'd'),
+    order('2026-12-11T03:00:00.000Z', 'paid', true, 0, 9000, 'e', { isTest: true }),
+  ], '2026-12-12T00:00:00.000Z');
+  assert.equal(stats.status, 'active');
+  assert.deepEqual([stats.total.orders, stats.total.paid, stats.total.buyers], [3, 2, 2]);
+  assert.deepEqual([stats.total.grossVnd, stats.total.refundedVnd, stats.total.revenueVnd, stats.total.discountVnd], [23000, 14000, 9000, 24000]);
+  assert.equal(stats.total.conversion, 66.7);
+  assert.deepEqual([stats.previous.paid, stats.previous.revenueVnd], [1, 19000]);
+  // 18:00 UTC ngày 10 là ngày 11 theo giờ Việt Nam.
+  assert.deepEqual(stats.daily.map(day => [day.day, day.orders]), [['2026-12-10', 1], ['2026-12-11', 2]]);
+});
+
+test('Admin lên lịch, kết thúc sale; đơn tính theo giá lúc tạo và báo đổi giá khi sale vừa bắt đầu', async t => {
+  let clock = Date.parse('2026-12-10T03:00:00Z');
+  const { designs, plans } = fixture(t, undefined, undefined, () => clock);
+  await plans.saveSettings(admin, { settings: { ...settings }, expectedRevision: 0, reason: 'operational_correction' });
+  const saved = await draft(designs, doc => { doc.cardStudio.music = { trackId: 'music-happy' }; });
+  const before = await plans.planState(owner, saved.id);
+  assert.equal(before.sale, null);
+  assert.equal(before.quote.amountVnd, 19000);
+  let view = await plans.changeSale(admin, { action: 'create', reason: 'scheduled', expectedRevision: 1,
+    sale: { name: 'Sale Noel', basePriceVnd: 9000, addonPriceVnd: 5000, startsAt: '2026-12-10T04:00:00Z', endsAt: '2026-12-20T00:00:00Z' } });
+  assert.equal(view.sales[0].status, 'scheduled');
+  await assert.rejects(plans.changeSale(admin, { action: 'create', reason: 'scheduled', expectedRevision: view.revision,
+    sale: { name: 'Trùng', basePriceVnd: 9000, addonPriceVnd: 5000, startsAt: '2026-12-15T00:00:00Z', endsAt: '2026-12-25T00:00:00Z' } }),
+  { status: 422, messageKey: 'cardPlan.error.saleOverlap' });
+  await assert.rejects(plans.changeSale(admin, { action: 'create', reason: 'scheduled', expectedRevision: view.revision,
+    sale: { name: 'Cao hơn', basePriceVnd: 20000, addonPriceVnd: 5000, startsAt: '2026-12-21T00:00:00Z', endsAt: '2026-12-25T00:00:00Z' } }),
+  { status: 422, messageKey: 'cardPlan.error.salePrice' });
+  // Lưu giá/khóa không làm mất đợt sale.
+  await plans.saveSettings(admin, { settings: { ...settings, sales: [] }, expectedRevision: view.revision, reason: 'operational_correction' });
+  assert.equal((await plans.adminSales(admin)).sales.length, 1);
+  // Người mua mở báo giá trước giờ sale, sale bắt đầu rồi mới bấm thanh toán: phải xem lại giá.
+  const offer = await plans.planState(owner, saved.id);
+  clock = Date.parse('2026-12-10T05:00:00Z');
+  await assert.rejects(plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 0, quoteRevision: offer.revision,
+    expectedAmountVnd: offer.quote.amountVnd }), { status: 409, messageKey: 'cardPlan.error.quoteChanged' });
+  const during = await plans.planState(owner, saved.id);
+  assert.equal(during.sale.percent, 53);
+  assert.equal(during.quote.amountVnd, 9000);
+  assert.equal(during.settings.sales, undefined);
+  assert.equal((await plans.publicConfig()).sale.basePriceVnd, 9000);
+  const order = await plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 0, quoteRevision: during.revision,
+    expectedAmountVnd: 9000 });
+  assert.deepEqual([order.status, order.amountVnd], ['paid', 9000]);
+  view = await plans.adminSales(admin);
+  assert.equal(view.sales[0].status, 'active');
+  assert.equal(view.sales[0].stats.total.discountVnd, 0, 'Đơn thử (demo) không tính vào thống kê tiền thật');
+  await assert.rejects(plans.changeSale(admin, { action: 'update', id: view.sales[0].id, reason: 'scheduled', expectedRevision: view.revision,
+    sale: { basePriceVnd: 5000, endsAt: '2026-12-21T00:00:00Z' } }), { status: 409, messageKey: 'cardPlan.error.saleLocked' });
+  await assert.rejects(plans.changeSale(admin, { action: 'delete', id: view.sales[0].id, reason: 'scheduled', expectedRevision: view.revision }),
+    { status: 409, messageKey: 'cardPlan.error.saleLocked' });
+  view = await plans.changeSale(admin, { action: 'end', id: view.sales[0].id, reason: 'scheduled', expectedRevision: view.revision });
+  assert.equal(view.sales[0].status, 'ended');
+  assert.equal((await plans.publicConfig()).sale, null);
+  assert.equal((await plans.publicConfig()).settings.basePriceVnd, 19000);
+  await assert.rejects(plans.changeSale({ ...owner }, { action: 'end', id: view.sales[0].id, reason: 'scheduled', expectedRevision: view.revision }),
+    error => error.status === 403);
 });

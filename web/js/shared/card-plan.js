@@ -14,6 +14,8 @@ export const CARD_PLAN_DEFAULTS = Object.freeze({
   lockMusic: true,
   lockedStickers: Object.freeze([]),
   lockedEffects: Object.freeze([]),
+  // Các đợt sale do Admin lên lịch; giá sale tự áp dụng trong khung giờ của đợt.
+  sales: Object.freeze([]),
 });
 
 export const CARD_PLAN_LIMITS = Object.freeze({
@@ -23,6 +25,9 @@ export const CARD_PLAN_LIMITS = Object.freeze({
   maxFreeSelf: 100,
   maxBlocks: 100,
   maxLocked: 500,
+  maxSales: 50,
+  maxSaleName: 60,
+  maxSaleDays: 92,
 });
 
 // Hiệu ứng mở thiệp có thể khóa: mọi lựa chọn trừ "không hiệu ứng".
@@ -44,6 +49,53 @@ function idList(value, allowed) {
   return ids.sort();
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const saleKeys = ['id', 'name', 'basePriceVnd', 'addonPriceVnd', 'listBasePriceVnd', 'listAddonPriceVnd', 'startsAt', 'endsAt', 'createdAt'];
+
+function instant(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) throw new Error('cardPlan.error.sale');
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) throw new Error('cardPlan.error.sale');
+  return new Date(time).toISOString();
+}
+
+/** Tên đợt sale hiển thị cho người mua: chữ thường, không ký tự điều khiển, tối đa 60 ký tự. */
+export function cardPlanSaleName(value) {
+  const name = typeof value === 'string' ? value.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+  if (!name || [...name].length > CARD_PLAN_LIMITS.maxSaleName || /[\p{Cc}\p{Cf}<>]/u.test(name)) throw new Error('cardPlan.error.sale');
+  return name;
+}
+
+/** Kiểm tra một đợt sale: giá nằm trong giới hạn, giờ kết thúc sau giờ bắt đầu và không dài quá 92 ngày. */
+export function validateCardPlanSale(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !saleKeys.includes(key)))
+    throw new Error('cardPlan.error.sale');
+  if (typeof input.id !== 'string' || !uuidPattern.test(input.id)) throw new Error('cardPlan.error.sale');
+  const price = value => {
+    try { return wholeNumber(value, CARD_PLAN_LIMITS.minPrice, CARD_PLAN_LIMITS.maxPrice); }
+    catch { throw new Error('cardPlan.error.sale'); }
+  };
+  const sale = {
+    id: input.id, name: cardPlanSaleName(input.name),
+    basePriceVnd: price(input.basePriceVnd), addonPriceVnd: price(input.addonPriceVnd),
+    listBasePriceVnd: price(input.listBasePriceVnd), listAddonPriceVnd: price(input.listAddonPriceVnd),
+    startsAt: instant(input.startsAt), endsAt: instant(input.endsAt), createdAt: instant(input.createdAt),
+  };
+  const length = Date.parse(sale.endsAt) - Date.parse(sale.startsAt);
+  if (length <= 0 || length > CARD_PLAN_LIMITS.maxSaleDays * 86_400_000) throw new Error('cardPlan.error.sale');
+  return sale;
+}
+
+function saleList(value) {
+  if (!Array.isArray(value) || value.length > CARD_PLAN_LIMITS.maxSales) throw new Error('cardPlan.error.settings');
+  const sales = value.map(validateCardPlanSale).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
+  // Hai đợt không được chồng giờ: tại mỗi thời điểm chỉ có tối đa một giá sale.
+  for (let index = 1; index < sales.length; index++) {
+    if (sales[index].id === sales[index - 1].id || sales[index].startsAt < sales[index - 1].endsAt) throw new Error('cardPlan.error.saleOverlap');
+  }
+  return sales;
+}
+
 /** Kiểm tra và chuẩn hóa cấu hình gói do Admin gửi lên; thiếu khóa thì lấy mặc định. */
 export function validateCardPlanSettings(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !settingKeys.includes(key)))
@@ -60,7 +112,31 @@ export function validateCardPlanSettings(input) {
     lockMusic: value.lockMusic,
     lockedStickers: idList(value.lockedStickers),
     lockedEffects: idList(value.lockedEffects, CARD_PLAN_EFFECTS),
+    sales: saleList(value.sales),
   };
+}
+
+/** Đợt sale đang diễn ra tại thời điểm `now` (mili giây), hoặc null. */
+export function cardPlanActiveSale(settings, now = Date.now()) {
+  const at = new Date(now).toISOString();
+  return (settings?.sales ?? []).find(sale => sale.startsAt <= at && at < sale.endsAt) ?? null;
+}
+
+/**
+ * Giá đang áp dụng: trong đợt sale thì dùng giá sale (không bao giờ cao hơn giá thường), ngoài đợt dùng giá thường.
+ * Trả `settings` đã thay giá để mọi chỗ tính tiền dùng chung, kèm `sale` là thông tin hiển thị cho người mua.
+ */
+export function cardPlanPricing(settings, now = Date.now()) {
+  const active = cardPlanActiveSale(settings, now);
+  const basePriceVnd = active ? Math.min(active.basePriceVnd, settings.basePriceVnd) : settings.basePriceVnd;
+  const addonPriceVnd = active ? Math.min(active.addonPriceVnd, settings.addonPriceVnd) : settings.addonPriceVnd;
+  const discounted = active && (basePriceVnd < settings.basePriceVnd || addonPriceVnd < settings.addonPriceVnd);
+  const sale = discounted ? {
+    id: active.id, name: active.name, startsAt: active.startsAt, endsAt: active.endsAt,
+    basePriceVnd, addonPriceVnd, listBasePriceVnd: settings.basePriceVnd, listAddonPriceVnd: settings.addonPriceVnd,
+    percent: Math.max(1, Math.round((1 - basePriceVnd / settings.basePriceVnd) * 100)),
+  } : null;
+  return { settings: { ...settings, basePriceVnd, addonPriceVnd }, sale };
 }
 
 /** Mã ổn định của sticker: sticker thư viện dùng mã danh mục, sticker dựng sẵn dùng mã gốc. */

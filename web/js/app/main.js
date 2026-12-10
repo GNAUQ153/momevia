@@ -38,6 +38,7 @@ import { mountSeasonSnow } from '../features/marketing/season-campaign.js';
 import { mountHomeGuide } from '../features/marketing/guide.js';
 import { mountOccasionCards } from '../features/marketing/occasion-cards.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
+import { mountHomeSale } from '../features/marketing/home-sale.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
@@ -331,6 +332,7 @@ function mountHome() {
   const disposeChoices = mountHomeChoices(main);
   mountHomeGuide(main, signal);
   mountOccasions(main, signal);
+  void mountHomeSale(main, api, signal);
   mountOccasionCards(main, signal);
   mountHorizon(main, { signal });
   mountPurposeShowcase(main, signal);

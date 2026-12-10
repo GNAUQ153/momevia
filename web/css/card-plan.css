@@ -566,3 +566,70 @@
     animation: none;
   }
 }
+
+/* Đợt sale: nhãn % giảm, giá gốc bị gạch và thời gian còn lại (hộp thoại mua gói, lời nhắc Studio, trang chủ). */
+:root {
+  --plan-sale: #c2334f;
+  --plan-sale-soft: #fff0f3;
+}
+
+.plan-sale-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.35em;
+}
+
+.plan-sale-price__now {
+  font-weight: 750;
+}
+
+.plan-sale-price__was {
+  color: var(--plan-muted);
+  font-size: 0.8em;
+  font-weight: 500;
+  text-decoration-thickness: 1px;
+}
+
+.plan-sale-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--plan-sale) 28%, white);
+  border-radius: 0.75rem;
+  background: var(--plan-sale-soft);
+  color: var(--plan-ink);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.plan-sale-ribbon__badge {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--plan-sale);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.plan-sale-ribbon__name {
+  font-weight: 650;
+}
+
+.plan-sale-ribbon__time {
+  margin-inline-start: auto;
+  color: var(--plan-sale);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cs-plan-nudge .plan-sale-ribbon {
+  margin-block-start: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.82rem;
+}

@@ -3,7 +3,7 @@ import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { CARD_SIZE, cardPages, cardRsvpEnabled, pageViewCard, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
 import { applyCardResponseTheme, CardView } from './card.js';
 import { mountRsvp as mountRsvpSample } from '../../gifts/rsvp.js';
-import { html } from './paint.js';
+import { cssGradient, html } from './paint.js';
 import { updateCardCountdowns } from './utilities.js';
 import { calendarFile } from './calendar-file.js';
 
@@ -372,7 +372,8 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   element.setAttribute('aria-label', t('cardStudio.details.label'));
   element.style.setProperty('--details-bg', design.background.color);
   element.style.setProperty('--details-soft', design.background.accent);
-  element.style.setProperty('--details-paper', design.card.paper);
+  const { paper, gradient } = design.card;
+  element.style.setProperty('--details-paper', gradient ? cssGradient(paper, gradient) : paper);
   element.style.setProperty('--details-accent', design.seal.color);
   const nodes = [];
   const players = { audio: [] };

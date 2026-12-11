@@ -37,13 +37,32 @@ export function framePlaceholder({ x, y, width: w, height: h }, clip = null) {
   return { gradient, scene };
 }
 
-export function renderSticker(id, { color, accent, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true,
+function tintSticker(root, artwork, tint) {
+  if (!tint) return;
+  const id = uid('sticker-tint');
+  // Giữ trong suốt và dùng độ sáng gốc để giữ vân, bóng và chi tiết ảnh.
+  const channels = ['R', 'G', 'B'].map((channel, index) => {
+    const tone = parseInt(tint.slice(index * 2 + 1, index * 2 + 3), 16) / 255;
+    return svg('feFunc' + channel, { type: 'table', tableValues: [tone * .12, tone, .88 + .12 * tone].join(' ') });
+  });
+  const filter = svg('filter', { id, 'color-interpolation-filters': 'sRGB' },
+    svg('feColorMatrix', { type: 'saturate', values: 0 }), svg('feComponentTransfer', {}, ...channels));
+  const defs = root.querySelector(':scope > defs') ?? svg('defs', {});
+  defs.append(filter);
+  if (!defs.parentNode) root.prepend(defs);
+  artwork.setAttribute('filter', 'url(#' + id + ')');
+}
+
+export function renderSticker(id, { color, accent, tint, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true,
   framePlaceholder: emptyFrame = false } = {}, assetUrl) {
   const stickerClass = flipX ? 'cs-sticker cs-sticker--flipped' : 'cs-sticker';
   if (id === UPLOADED_STICKER) {
     const href = assetId && assetUrl?.(assetId);
-    return href ? svg('svg', { viewBox: '0 0 100 100', class: stickerClass, 'aria-hidden': 'true' },
-      svg('image', { href, width: 100, height: 100 })) : null;
+    if (!href) return null;
+    const image = svg('image', { href, width: 100, height: 100 });
+    const root = svg('svg', { viewBox: '0 0 100 100', class: stickerClass, 'aria-hidden': 'true' }, image);
+    tintSticker(root, image, tint);
+    return root;
   }
   const sticker = previewDefinition ?? stickerById(id);
   if (!sticker) return null;
@@ -77,6 +96,7 @@ export function renderSticker(id, { color, accent, animate, assetId, photoAssetI
     }
     const image = svg('image', { width, height, href: sticker.src, opacity: sticker.opacity, transform: sticker.transform,
       'pointer-events': video ? 'none' : null });
+    tintSticker(art, image, tint);
     if (sticker.motion && animate !== false) {
       art.dataset.motion = sticker.motion;
       art.style.setProperty('--cs-loops', String(loopCount ?? sticker.defaultLoops));
@@ -133,5 +153,6 @@ export function renderSticker(id, { color, accent, animate, assetId, photoAssetI
   }
   if (sticker.motion === 'turn') root.append(svg('g', { class: 'cs-sticker__moving', 'data-part': 'glass-case' }, cut, art));
   else root.append(cut, art);
+  tintSticker(root, art, tint);
   return root;
 }

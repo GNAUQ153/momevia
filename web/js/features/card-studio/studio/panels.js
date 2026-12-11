@@ -6,7 +6,7 @@ import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fo
 import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
-  elementId, envelopeLayers, itemRotation, setEnvelopeLayers, stickerById, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
+  elementId, envelopeLayers, itemRotation, setEnvelopeLayers, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
 import { effectIcon } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
@@ -57,6 +57,31 @@ function frameArt(frame) {
 }
 
 // Giấy: ba lựa chọn chính luôn hiện (kiểu dáng, màu, họa tiết); chất liệu và texture là hai menu thả xuống, lớp lót gập lại.
+function gradientControls(read, write) {
+  const defaults = { end: '#e2c9f4', angle: 135 };
+  let gradient = defaults;
+  const toggleGradient = toggle({ label: t('cardStudio.gradient.enabled'), read,
+    write: enabled => write(enabled ? gradient : null) });
+  const endColor = swatches({ label: t('cardStudio.gradient.end'), colors: palette(defaults.end),
+    custom: t('cardStudio.color.custom'), read: design => read(design)?.end ?? defaults.end,
+    write: end => write({ ...gradient, end }) });
+  const angle = slider({ label: t('cardStudio.gradient.angle'), min: 0, max: 360,
+    read: design => read(design)?.angle ?? defaults.angle, format: value => value + '\u00b0',
+    write: angle => write({ ...gradient, angle }) });
+  const settings = html('div', 'cs-gradient-controls', endColor.node, angle.node);
+  return {
+    node: html('div', 'cs-gradient-controls', toggleGradient.node, settings),
+    update(design) {
+      const value = read(design);
+      if (value) gradient = value;
+      settings.hidden = !value;
+      toggleGradient.update(design);
+      endColor.update(design);
+      angle.update(design);
+    },
+  };
+}
+
 function envelopePanel(api, set) {
   const label = t('cardStudio.history.envelope');
   const write = key => value => api.update(design => { design.envelope[key] = value; }, label, { merge: `envelope.${key}` });
@@ -69,6 +94,7 @@ function envelopePanel(api, set) {
         read: design => design.envelope.shape, write: write('shape') })),
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
+      set.add(gradientControls(design => design.envelope.gradient, write('gradient'))),
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.envelope.pattern, write: write('pattern') })),
       // Màu họa tiết chỉ có nghĩa khi đã chọn họa tiết.
@@ -111,6 +137,7 @@ function linerPanel(api, set) {
   return [section(null,
     html('p', 'cs-panel__note', t('cardStudio.liner.lead')),
     set.add(swatches({ label: t('cardStudio.liner.color'), colors: palette(template?.liner.color), custom: t('cardStudio.color.custom'), read: design => design.liner.color, write: write('color') })),
+    set.add(gradientControls(design => design.liner.gradient, write('gradient'))),
     set.add(choices({ label: t('cardStudio.liner.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
       read: design => design.liner.pattern, write: write('pattern') })),
     set.add(swatches({ label: t('cardStudio.liner.patternColor'), colors: palette(template?.liner.patternColor), custom: t('cardStudio.color.custom'),
@@ -226,6 +253,19 @@ function loopControl(api, model, target) {
   } };
 }
 
+function stickerTintControl(read, write) {
+  const color = swatches({ label: t('cardStudio.sticker.tint'), colors: palette(),
+    custom: t('cardStudio.color.custom'), read, write });
+  const reset = button(t('cardStudio.sticker.tintReset'), () => write(null));
+  return {
+    node: html('div', 'cs-sticker-tint', color.node, reset),
+    update(design) {
+      color.update(design);
+      reset.disabled = !read(design);
+    },
+  };
+}
+
 function stickerList(api, set, target) {
   const list = html('ul', 'cs-layer-list');
   let rowKey;
@@ -256,6 +296,15 @@ function stickerList(api, set, target) {
         }, t('cardStudio.history.sticker')));
         row.insertBefore(flip, row.children[1]);
       }
+      const settings = [];
+      const tint = stickerTintControl(design => design.envelope.stickers.find(item => item.id === model.id)?.props.tint,
+        value => api.update(design => {
+          const item = design.envelope.stickers.find(entry => entry.id === model.id);
+          if (item) item.props.tint = value;
+        }, t('cardStudio.history.sticker'), { merge: model.id + '.tint' }));
+      tint.update(design);
+      loopControls.push(tint);
+      settings.push(folded('cardStudio.sticker.tint', tint.node));
       if (sticker?.themes.includes('geometry')) {
         const colors = ['color', 'accent'].map(key => swatches({
           label: t('cardStudio.sticker.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
@@ -267,15 +316,14 @@ function stickerList(api, set, target) {
         }));
         for (const control of colors) control.update(design);
         loopControls.push(...colors);
-        return html('li', 'cs-sticker-layer', html('div', row.className, ...row.children),
-          folded('cardStudio.sticker.color', ...colors.map(control => control.node)));
+        settings.push(folded('cardStudio.sticker.color', ...colors.map(control => control.node)));
       }
       if (sticker?.photoWindow) {
         const frame = framePhotoControl(api, model, target);
         frame.update(design);
-        return html('li', 'cs-sticker-layer', html('div', row.className, ...Array.from(row.children)), frame.node);
+        settings.push(frame.node);
       }
-      if (stickerById(model.props.sticker)?.motion) {
+      if (sticker?.motion) {
         const motion = iconButton('play', t('cardStudio.sticker.animate'), () =>
           api.update(next => {
             const item = next.envelope.stickers.find(entry => entry.id === model.id);
@@ -286,16 +334,16 @@ function stickerList(api, set, target) {
         const control = loopControl(api, model, target);
         loopControls.push(control);
         control.update(design);
-        const wrapper = html('li', 'cs-sticker-layer', html('div', row.className, ...Array.from(row.children)), control.node);
+        settings.push(control.node);
         if (model.props.sticker === 'instant-print') {
-          wrapper.classList.add('cs-camera-layer');
           const photos = printPhotoControl(api, model, target);
           photos.update(design);
-          wrapper.append(photos.node);
+          settings.push(photos.node);
         }
-        return wrapper;
       }
-      return row;
+      const wrapper = html('li', 'cs-sticker-layer', html('div', row.className, ...row.children), ...settings);
+      wrapper.classList.toggle('cs-camera-layer', model.props.sticker === 'instant-print');
+      return wrapper;
     }));
     if (!items.length) list.append(html('li', 'cs-layer cs-layer--empty', t('cardStudio.envelope.noStickers')));
   } });
@@ -462,6 +510,7 @@ function cardPaperPanel(api, set) {
     section(null,
       html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
+      set.add(gradientControls(design => design.card.gradient, write('gradient'))),
       set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
       set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
@@ -545,6 +594,7 @@ export function elementPanel(model, api) {
       set.add(swatches({ label: t('cardStudio.sticker.color'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'color') ?? STICKERS.find(item => item.id === model.props.sticker)?.color, write: prop('color') })),
       set.add(swatches({ label: t('cardStudio.sticker.accent'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'accent') ?? STICKERS.find(item => item.id === model.props.sticker)?.accent, write: prop('accent') })),
       set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) }))));
+    nodes.push(set.add(stickerTintControl(design => read(design, 'tint'), prop('tint'))));
     if (stickerById(model.props.sticker)?.motion) nodes.push(set.add(loopControl(api, model, 'card')));
     if (model.props.sticker === 'instant-print') nodes.push(set.add(printPhotoControl(api, model, 'card')));
     if (sticker?.photoWindow) nodes.push(set.add(framePhotoControl(api, model, 'card')));
@@ -994,18 +1044,39 @@ function photoPanel(api, set) {
 function decorPanel(api, set) {
   const list = html('ul', 'cs-layer-list');
   let signature;
+  let tintControls = [];
   set.add({ node: list, update(design) {
     const entries = design.items.decor?.stickers ?? [];
     const next = JSON.stringify(entries.map(entry => [entry.id, entry.stickerId, entry.effect]));
-    if (next === signature) return;
+    if (next === signature) {
+      for (const control of tintControls) control.update(design);
+      return;
+    }
+    tintControls = [];
     signature = next;
     list.replaceChildren(...entries.map(entry => {
       const name = stickerName(api, entry.stickerId);
       const effect = selectControl({ label: t('cardStudio.decor.effectFor', { name }), value: entry.effect,
         options: CARD_CHOICES.decorEffect.map(value => [value, t('cardStudio.decor.effect.' + value)]),
         onChange: effect => api.patchDecor(entry.id, { effect }) });
-      return html('li', 'cs-layer cs-decor-row', html('span', 'cs-decor-row__art', renderSticker(entry.stickerId, entry, api.assetUrl)),
-        html('span', 'cs-layer__name', name), effect, iconButton('trash', t('cardStudio.decor.remove', { name }), () => api.removeDecor(entry.id)));
+      const find = design => design.items.decor?.stickers.find(item => item.id === entry.id);
+      const tint = stickerTintControl(design => find(design)?.tint,
+        value => api.patchDecor(entry.id, { tint: value }, { merge: entry.id + '.tint' }));
+      const art = html('span', 'cs-decor-row__art');
+      let previousTint;
+      const control = { update(design) {
+        const item = find(design);
+        tint.update(design);
+        if (art.hasChildNodes() && previousTint === item.tint) return;
+        previousTint = item.tint;
+        art.replaceChildren(...[renderSticker(item.stickerId, item, api.assetUrl)].filter(Boolean));
+      } };
+      control.update(design);
+      tintControls.push(control);
+      return html('li', 'cs-sticker-layer',
+        html('div', 'cs-layer cs-decor-row', art, html('span', 'cs-layer__name', name), effect,
+          iconButton('trash', t('cardStudio.decor.remove', { name }), () => api.removeDecor(entry.id))),
+        folded('cardStudio.sticker.tint', tint.node));
     }));
     if (!entries.length) list.append(html('li', 'cs-layer cs-layer--empty', t('cardStudio.decor.empty')));
   } });
@@ -1126,12 +1197,21 @@ function stickersPanel(api, set) {
   return [section(t('cardStudio.packet.sticker'),
     set.add({ node: current, update(design) {
       const id = stickerIdOf(design);
-      const key = design.items.sticker?.assetId ?? id;
+      const key = JSON.stringify([id, design.items.sticker?.assetId, design.items.sticker?.tint]);
       if (key === previous) return;
       previous = key;
       current.replaceChildren(...(id ? [renderSticker(id, design.items.sticker, api.assetUrl), html('span', '', stickerName(api, id)), remove].filter(Boolean)
         : [html('span', '', t('cardStudio.packet.noSticker'))]));
     } }),
+    itemSetting(set, 'sticker', stickerTintControl(design => design.items.sticker?.tint,
+      value => api.patchItem('sticker', { tint: value }, { merge: 'sticker.tint' }))),
+    itemSetting(set, 'sticker', slider({ label: t('cardStudio.packet.stickerSize'),
+      min: STICKER_ITEM_LIMITS.minSize, max: STICKER_ITEM_LIMITS.maxSize,
+      read: design => design.items.sticker?.size ?? 100, format: size => size + '%',
+      write: size => api.patchItem('sticker', { size }, { merge: 'sticker.size' }) })),
+    itemSetting(set, 'sticker', textInput({ label: t('cardStudio.packet.stickerNote'),
+      max: STICKER_ITEM_LIMITS.note, multiline: true, read: design => design.items.sticker?.note ?? '',
+      write: note => api.patchItem('sticker', { note }, { merge: 'sticker.note' }) })),
     itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
       write: animate => api.patchItem('sticker', { animate }) })),
     itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.flipX'),
@@ -1347,6 +1427,7 @@ function backgroundPanel(api, set) {
     set.add(choices({ label: t('cardStudio.background.kind'), columns: 3, options: api.resourceOptions('background', CARD_CHOICES.background.map(value => [value, t(`cardStudio.option.background.${value}`), patternArt(value)])),
       read: design => design.background.kind, write: write('kind') })),
     set.add(swatches({ label: t('cardStudio.background.color'), colors: palette(template?.background.color), custom: t('cardStudio.color.custom'), read: design => design.background.color, write: write('color') })),
+    set.add(gradientControls(design => design.background.gradient, write('gradient'))),
     set.add(swatches({ label: t('cardStudio.background.accent'), colors: palette(template?.background.accent), custom: t('cardStudio.color.custom'), read: design => design.background.accent, write: write('accent') })))];
 }
 

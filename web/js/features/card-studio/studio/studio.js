@@ -301,8 +301,8 @@ export class CardStudio {
       const old = design.items[key];
       const previous = [old?.assetId, old?.posterId, ...(old?.photoAssetIds ?? [])].filter(Boolean);
       if (item) {
-        const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate } = old ?? {};
-        const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate } }[key];
+        const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate, tint, size, note } = old ?? {};
+        const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate, tint, size, note } }[key];
         const settings = Object.fromEntries(Object.entries({ x, y, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
         design.items[key] = { ...settings, ...item };
       } else if (key === 'card') design.items.card.enabled = false;
@@ -726,7 +726,11 @@ export class CardStudio {
         return list.includes(id);
       },
       updatePaper(key, value) {
-        update(design => { studio.#page(design)[key] = value; }, t('cardStudio.history.card'), { merge: 'page.' + studio.#pageId + '.' + key });
+        update(design => {
+          const sharedColor = design.mode === 'invitation' && ['paper', 'gradient'].includes(key);
+          const card = sharedColor ? design.card : studio.#page(design);
+          card[key] = value;
+        }, t('cardStudio.history.card'), { merge: 'page.' + studio.#pageId + '.' + key });
       },
       async addPage(kind, templateId) {
         const id = elementId();

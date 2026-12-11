@@ -2,10 +2,11 @@ import { letteringFonts } from '../../../shared/card-studio/fonts.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
 import { containUtility } from '../../../shared/card-studio/utility-layout.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
-import { html, luminance, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
+import { html, luminance, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
+import { curvedText } from './curved-text.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -29,6 +30,7 @@ export function applyCardResponseTheme(node, card, config, signal) {
   const surface = {
     ...card,
     paper: config?.paper ?? card.paper,
+    gradient: config?.paper ? null : card.gradient,
     border: config?.border === 'single' ? 'fine' : config?.border ?? card.border,
     borderColor: config?.accent ?? card.borderColor,
     pattern: config?.pattern === 'lined' ? 'ruled-paper' : config?.pattern ?? card.pattern,
@@ -126,7 +128,7 @@ function paper(card, height = CARD_SIZE.height) {
     shape = svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
   }
   if (card.border === 'deckle') shape = svg('path', { d: deckle(size) });
-  root.append(...paperLayers(defs, shape, { color: card.paper, pattern: card.pattern, patternColor: card.patternColor,
+  root.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34 }));
   const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
   if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: height - 44, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
@@ -176,9 +178,19 @@ export class CardView {
     this.#event = design.event;
     const card = design.card;
     const layer = html('div', 'cs-card__elements');
+    if (card.border === 'deckle') {
+      layer.style.setProperty('--cs-sticker-clip', 'path("' + deckle(CARD_SIZE) + '")');
+    }
     for (const [index, model] of card.elements.entries()) {
       if (model.hidden && !this.#options.editing) continue;
-      layer.append(this.renderElement(model, index));
+      const element = this.renderElement(model, index);
+      if (model.type !== 'sticker') {
+        layer.append(element);
+        continue;
+      }
+      const clip = html('div', 'cs-card__sticker-clip', element);
+      clip.style.zIndex = element.style.zIndex;
+      layer.append(clip);
     }
     this.element.replaceChildren(paper(card), layer);
     return this.element;
@@ -225,27 +237,7 @@ export class CardView {
         textTransform: props.uppercase ? 'uppercase' : 'none',
         textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
-      if (props.curve) {
-        const { width, height } = model;
-        const format = content => props.uppercase ? content.toLocaleUpperCase() : content;
-        const label = format(node.textContent.replace(/\s+/g, ' ').trim());
-        const highlight = format(emphasis?.trim() ?? '');
-        const at = highlight ? label.indexOf(highlight) : -1;
-        const inset = Math.min(width * .1, props.size * .22);
-        const bend = props.curve / 100 * Math.min(width * .40, height * .78);
-        const base = height * .56 + bend * .24;
-        const id = uid('curved-text');
-        const offsets = { left: ['0%', 'start'], center: ['50%', 'middle'], right: ['100%', 'end'] };
-        const [startOffset, anchor] = offsets[props.align] ?? offsets.center;
-        const track = svg('textPath', { href: '#' + id, startOffset });
-        if (at < 0) track.textContent = label;
-        else track.append(label.slice(0, at), svg('tspan', { 'font-style': 'italic' }, highlight), label.slice(at + highlight.length));
-        const text = svg('text', { fill: 'currentColor', 'text-anchor': anchor }, track);
-        const art = svg('svg', { class: 'cs-curved-text', viewBox: `0 0 ${width} ${height}` },
-          svg('defs', {}, svg('path', { id, d: `M${inset} ${base} Q${width / 2} ${base - bend} ${width - inset} ${base}` })),
-          text);
-        node.replaceChildren(art);
-      }
+      if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
       return node;
     }
     if (model.type === 'image') return this.#photo(model);
@@ -285,9 +277,19 @@ export class CardView {
       image.alt = props.caption || '';
       image.decoding = 'async';
       image.draggable = false;
+      const focusX = props.focusX ?? .5;
+      const focusY = props.focusY ?? .5;
+      image.style.setProperty('--photo-focus-x', (focusX * 100) + '%');
+      image.style.setProperty('--photo-focus-y', (focusY * 100) + '%');
+      image.style.setProperty('--photo-zoom', String(props.zoom ?? 1));
+      // Tạo nhẹ phần dư để dịch ngang cả với ảnh có cùng tỉ lệ khung.
+      image.style.setProperty('--photo-pan-width', (100 + 16 * Math.abs(focusX - .5)) + 'cqw');
+      const setAspect = () => {
+        if (image.naturalHeight) image.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
+      };
+      image.addEventListener('load', setAspect, { once: true });
       image.src = props.assetId ? this.#options.assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
-      image.style.objectPosition = `${(props.focusX ?? .5) * 100}% ${(props.focusY ?? .5) * 100}%`;
-      if ((props.zoom ?? 1) !== 1) image.style.transform = `scale(${props.zoom})`;
+      if (image.complete) setAspect();
       window.append(image);
     } else {
       // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt. Trong Studio hiện cảnh trời mây

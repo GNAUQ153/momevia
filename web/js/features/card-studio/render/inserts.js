@@ -39,8 +39,16 @@ export function giftBox(gift) {
 export function envelopeInserts(design, assetUrl, itemButton) {
   const { decor, gift, photo, record, sticker, video } = design.items;
   const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
+  const stickerButton = sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker, assetUrl)));
+  if (stickerButton) {
+    const scale = (sticker.size ?? 100) / 100;
+    const rise = design.items.card.enabled ? 192 : 172;
+    stickerButton.style.width = (38 * scale) + '%';
+    // Giữ tâm sticker tại cùng một vị trí khi thay đổi kích thước.
+    stickerButton.style.setProperty('--item-rise', ((rise + 50) / scale - 50) + '%');
+  }
   return [
-    sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker, assetUrl))),
+    stickerButton,
     record && itemButton('record', 'cs-insert--record', vinylLabel(design)),
     // Ảnh hiện đơn giản, không khung.
     photo && itemButton('photo', 'cs-insert--photo', memoryPhoto(photo, assetUrl, '')),

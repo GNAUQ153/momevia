@@ -10,7 +10,7 @@ import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
 import { confettiBurst, renderRandomGift } from './random-gift.js';
-import { backgroundPattern, html, svg } from './paint.js';
+import { backgroundPattern, cssGradient, html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
 import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './paper-openings.js';
@@ -22,7 +22,7 @@ import { JACK_IN_THE_BOX, JACK_SECONDS, playJackInTheBox } from './jack-in-the-b
 import { stickerFootprint } from './sticker.js';
 
 // Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
-export function applyBackground(node, { kind, color, accent }) {
+export function applyBackground(node, { kind, color, accent, gradient }) {
   const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
   const layers = {
     solid: 'none',
@@ -43,8 +43,11 @@ export function applyBackground(node, { kind, color, accent }) {
   const sizes = { gingham: '56px 56px', dots: '28px 28px', confetti: '46px 46px, 92px 92px', stripe: 'auto', paper: 'auto', solid: 'auto', argyle: '108px 212px, auto, auto, auto, auto' };
   node.style.backgroundColor = color;
   const tile = Object.hasOwn(layers, kind) ? null : backgroundPattern(kind, accent);
-  node.style.backgroundImage = layers[kind] ?? tile?.image ?? 'none';
-  node.style.backgroundSize = sizes[kind] ?? tile?.size ?? 'auto';
+  const pattern = layers[kind] ?? tile?.image ?? 'none';
+  const size = sizes[kind] ?? tile?.size ?? 'auto';
+  const base = gradient ? cssGradient(color, gradient) : null;
+  node.style.backgroundImage = base ? (pattern === 'none' ? base : pattern + ', ' + base) : pattern;
+  node.style.backgroundSize = base && pattern !== 'none' ? size + ', auto' : size;
 }
 
 // Hiệu ứng bất ngờ theo chủ đề (plan cho engine hạt PixiJS); cường độ 1..3 nhân số hạt.
@@ -458,7 +461,7 @@ export class CardExperience {
       const place = kind.startsWith('decor:')
         ? this.#design.items.decor?.stickers.find(entry => entry.id === kind.slice('decor:'.length))
         : this.#design.items[kind];
-      if (!place || (!place.x && !place.y && place.rotation === undefined)) continue;
+      if (!place || (!place.x && !place.y && place.rotation === undefined && !(kind === 'sticker' && place.size > 100))) continue;
       const bounds = this.#moveBounds(node);
       if (bounds) this.#positionItem(node, this.#containItem(place.x ?? 0, place.y ?? 0, bounds));
     }
@@ -976,8 +979,10 @@ export class CardExperience {
       image.addEventListener('error', () => frame.replaceChildren(html('p', '', labels.imageError)), { once: true });
       this.#viewerCard.replaceChildren(frame);
     } else {
+      const note = sticker.note?.trim();
       this.#viewerCard.replaceChildren(html('div', 'cs-viewer__sheet cs-viewer__sticker',
-        enclosureSticker(sticker, this.#options.assetUrl), html('h2', '', labels.stickerName(sticker.stickerId))));
+        enclosureSticker(sticker, this.#options.assetUrl), html('h2', '', labels.stickerName(sticker.stickerId)),
+        note ? html('p', 'cs-viewer__intro', note) : null));
     }
     return null;
   }

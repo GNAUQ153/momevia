@@ -153,6 +153,30 @@ test('Ảnh của Card Studio được khai báo, giữ trong bản công khai v
   assert(published.assets.some(asset => asset.assetId === assetId));
 });
 
+test('Surface gradients stay optional and survive publication', () => {
+  const design = createCardDesign();
+  const surfaces = ['envelope', 'liner', 'card', 'background'];
+  assert.doesNotThrow(() => publicDocument(documentWith(design)));
+  for (const surface of surfaces) design[surface].gradient = { end: '#be87d2', angle: 115 };
+  const published = publicDocument(documentWith(design)).cardStudio;
+  for (const surface of surfaces) assert.deepEqual(published[surface].gradient, design[surface].gradient);
+  design.card.gradient = null;
+  assert.doesNotThrow(() => validateDocument(documentWith(design)));
+  design.liner.gradient.angle = 361;
+  assert.throws(() => validateDocument(documentWith(design)), /liner.gradient.angle/);
+});
+
+test('Enclosed sticker size and recipient note survive publication and are validated', () => {
+  const design = createCardDesign();
+  const sticker = { kind: 'sticker', stickerId: 'daisy', size: 135, note: 'Mot loi nhan\nva dong thu hai.' };
+  design.items.sticker = sticker;
+  assert.deepEqual(publicDocument(documentWith(design)).cardStudio.items.sticker, sticker);
+  assert.throws(() => validateDocument(documentWith({ ...design, items: { ...design.items, sticker: { ...sticker, size: 151 } } })),
+    /items\.sticker\.size/);
+  assert.throws(() => validateDocument(documentWith({ ...design, items: { ...design.items, sticker: { ...sticker, note: 'x'.repeat(401) } } })),
+    /items\.sticker\.note/);
+});
+
 test('Uploaded stickers reference design images in all four placements and stay out of regift copies', () => {
   const card = createCardDesign({ templateId: 'cherry-post', copy });
   const document = documentWith(card);
@@ -165,7 +189,18 @@ test('Uploaded stickers reference design images in all four placements and stay 
   card.items.decor = { kind: 'decor', stickers: [{ id: 'ornament-1', effect: 'shake', stickerId: 'uploaded-image', assetId: ids[3] }] };
   document.assets = ids.map(assetId => ({ assetId, kind: 'image' }));
   assert.deepEqual(new Set(assetIds(validateDocument(document))), new Set(ids));
-  assert.deepEqual(publicDocument(document).assets, document.assets);
+  const placements = [element.props, card.envelope.stickers.at(-1).props, card.items.sticker, card.items.decor.stickers[0]];
+  for (const placement of placements) placement.tint = '#2255aa';
+  const published = publicDocument(document);
+  assert.deepEqual(published.assets, document.assets);
+  const snapshot = published.cardStudio;
+  assert.deepEqual([snapshot.card.elements.find(item => item.id === element.id).props,
+    snapshot.envelope.stickers.at(-1).props, snapshot.items.sticker, snapshot.items.decor.stickers[0]], placements);
+  for (const placement of placements) placement.tint = null;
+  assert.doesNotThrow(() => publicDocument(document));
+  card.items.sticker.tint = 'invalid';
+  assert.throws(() => validateDocument(document), /items.sticker.tint/);
+  card.items.sticker.tint = null;
   assert.deepEqual(cleanGiftLayout(document).assets, []);
   document.assets.pop();
   assert.throws(() => validateDocument(document), /assetId/);
@@ -389,11 +424,13 @@ test('Đổi mẫu cập nhật cả hệ thống thiết kế, giữ ảnh, v�
 
 test('Cutout duplicates are hidden from the library and remain valid in saved cards', () => {
   const cutouts = STICKERS.filter(sticker => sticker.id.startsWith('cutout-'));
-  assert.equal(cutouts.length, 269);
+  assert.equal(cutouts.length, 303);
   const themes = STICKER_THEMES.filter(theme => cutouts.some(sticker => sticker.themes.includes(theme)));
   assert.deepEqual(Object.fromEntries(themes.map(theme => [
     theme, cutouts.filter(sticker => sticker.themes.includes(theme)).length,
   ])), {
+    christmas: 23,
+    'cutout-wedding-frames': 3, 'cutout-mid-autumn': 8,
     'cutout-circus': 9, 'cutout-leopard': 9,
     'cutout-flowers': 41,
     'cutout-butterflies': 7,

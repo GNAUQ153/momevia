@@ -95,12 +95,12 @@ function paperGrain(defs, shape, texture) {
   return layer;
 }
 
-function surface(defs, shape, paper, shade, baseClass) {
+function surface(defs, shape, paper, shade, baseClass, bounds = ENVELOPE_SIZE) {
   const { color, pattern, patternColor, material, texture } = paper;
   // Mực in lấy màu giấy bên dưới và chỉ nhận một phần ánh sáng của nếp gấp.
   const printed = isLeopardPrint(pattern);
   const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor,
-    material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
+    gradient: paper.gradient, bounds, material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
   if (baseClass) base.setAttribute('class', baseClass);
   const light = shape.cloneNode();
   light.setAttribute('fill', shade);
@@ -155,7 +155,7 @@ function insidePaper(defs, { envelope, liner }, { body, flap }) {
     defs.append(clip);
     const sheet = svg('rect', { x: margin, y: -H, width, height: 2 * H });
     const shade = gradient(defs, [0, 0, 0, 1], stops);
-    return svg('g', { 'clip-path': `url(#${id})` }, ...surface(defs, sheet, paper, shade));
+    return svg('g', { 'clip-path': `url(#${id})` }, ...surface(defs, sheet, paper, shade, null, { y: -H, width: W, height: 2 * H }));
   }
 
   return [

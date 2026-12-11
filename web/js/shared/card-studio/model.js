@@ -46,6 +46,7 @@ export const CARD_SIZE = Object.freeze({ width: 600, height: 840 });
 export const ENVELOPE_SIZE = Object.freeze({ width: 600, height: 400 });
 // Offsets from each enclosure's own anchor, in percent of the insert layer.
 export const ITEM_OFFSET_LIMIT = Object.freeze({ x: 100, y: 200 });
+export const STICKER_ITEM_LIMITS = Object.freeze({ minSize: 50, maxSize: 150, note: 400 });
 const ITEM_ANGLES = Object.freeze({ card: -2, record: -8, photo: 6, video: 2, sticker: -7, gift: 6 });
 
 export function itemRotation(items, kind) {
@@ -105,27 +106,27 @@ export function cardBackgroundEffect(design) {
 const OBJECT_KEYS = Object.freeze({
   design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'backgroundEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details', 'replyCard'],
   music: ['trackId', 'assetId', 'title', 'startMuted'],
-  envelope: ['shape', 'artwork', 'opening', 'letter', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers'],
-  liner: ['color', 'pattern', 'patternColor'],
+  envelope: ['shape', 'artwork', 'opening', 'letter', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers', 'gradient'],
+  liner: ['color', 'pattern', 'patternColor', 'gradient'],
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
-  background: ['kind', 'color', 'accent'],
-  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'borderThickness', 'elements', 'ink'],
+  background: ['kind', 'color', 'accent', 'gradient'],
+  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient'],
   page: ['id', 'title', 'card', 'patternOverride', 'borderOverride'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   photoItem: ['kind', 'assetId', 'photoAssetIds', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
   videoItem: ['kind', 'assetId', 'empty', 'posterId', 'x', 'y', 'rotation', 'layer'],
-  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'flipX', 'x', 'y', 'rotation', 'layer'],
+  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'flipX', 'tint', 'size', 'note', 'x', 'y', 'rotation', 'layer'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'mode', 'prizes', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
-  decor: ['id', 'stickerId', 'assetId', 'effect', 'x', 'y', 'layer'],
+  decor: ['id', 'stickerId', 'assetId', 'effect', 'tint', 'x', 'y', 'layer'],
   utility: ['kind', 'style', 'font', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
-  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX'],
+  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
 
@@ -325,6 +326,7 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     validateStickerSource(props, 'sticker', at, stickerIds, assetIds);
     optional(props, 'color', value => color(value, `${at}.color`));
     optional(props, 'accent', value => color(value, `${at}.accent`));
+    optional(props, 'tint', value => { if (value !== null) color(value, at + '.tint'); });
     optional(props, 'flipX', value => boolean(value, at + '.flipX'));
     optional(props, 'animate', value => boolean(value, `${at}.animate`));
     optional(props, 'loopCount', value => {
@@ -504,8 +506,19 @@ function validateInk(ink, path) {
   }
 }
 
+function validateGradient(paper, path) {
+  optional(paper, 'gradient', value => {
+    if (value === null) return;
+    const at = path + '.gradient';
+    object(value, at, ['end', 'angle']);
+    color(value.end, at + '.end');
+    number(value.angle, at + '.angle', 0, 360);
+  });
+}
+
 function validatePageCard(card, path, context, ids) {
-  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => key !== 'borderThickness' && key !== 'ink'));
+  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'ink', 'gradient'].includes(key)));
+  validateGradient(card, path);
   color(card.paper, `${path}.paper`);
   choice(card.material, `${path}.material`, CARD_CHOICES.material);
   choice(card.texture, `${path}.texture`, CARD_CHOICES.texture);
@@ -531,7 +544,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   const context = { stickerIds, assetIds, videoIds };
 
   const envelope = value.envelope;
-  object(envelope, `${path}.envelope`, OBJECT_KEYS.envelope, OBJECT_KEYS.envelope.filter(key => !['artwork', 'opening', 'letter'].includes(key)));
+  object(envelope, `${path}.envelope`, OBJECT_KEYS.envelope, OBJECT_KEYS.envelope.filter(key => !['artwork', 'opening', 'letter', 'gradient'].includes(key)));
+  validateGradient(envelope, path + '.envelope');
   optional(envelope, 'letter', letter => {
     const keys = ['kicker', 'title', 'note'];
     object(letter, path + '.envelope.letter', keys, []);
@@ -549,7 +563,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   for (const [index, sticker] of envelope.stickers.entries())
     if (sticker.type !== 'sticker') fail(`${path}.envelope.stickers.${index}.type`, 'phong thư chỉ nhận sticker.');
 
-  object(value.liner, `${path}.liner`, OBJECT_KEYS.liner);
+  object(value.liner, `${path}.liner`, OBJECT_KEYS.liner, OBJECT_KEYS.liner.filter(key => key !== 'gradient'));
+  validateGradient(value.liner, path + '.liner');
   color(value.liner.color, `${path}.liner.color`);
   choice(value.liner.pattern, `${path}.liner.pattern`, CARD_CHOICES.pattern);
   color(value.liner.patternColor, `${path}.liner.patternColor`);
@@ -581,7 +596,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     choice(value.openEffect.kind, path + '.openEffect.kind', OPENING_EFFECTS);
   });
 
-  object(value.background, `${path}.background`, OBJECT_KEYS.background);
+  object(value.background, `${path}.background`, OBJECT_KEYS.background, OBJECT_KEYS.background.filter(key => key !== 'gradient'));
+  validateGradient(value.background, path + '.background');
   choice(value.background.kind, `${path}.background.kind`, CARD_CHOICES.background);
   color(value.background.color, `${path}.background.color`);
   color(value.background.accent, `${path}.background.accent`);
@@ -681,13 +697,17 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
         ids.add(entry.id);
         validateStickerSource(entry, 'stickerId', at, stickerIds, assetIds);
         choice(entry.effect, at + '.effect', CARD_CHOICES.decorEffect);
+        optional(entry, 'tint', value => { if (value !== null) color(value, at + '.tint'); });
         for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(entry, axis, offset => number(offset, at + '.' + axis, -limit, limit));
         optional(entry, 'layer', layer => itemLayer(layer, at + '.layer'));
       }
     } else {
       validateStickerSource(item, 'stickerId', itemPath, stickerIds, assetIds);
       optional(item, 'flipX', value => boolean(value, itemPath + '.flipX'));
+      optional(item, 'tint', value => { if (value !== null) color(value, itemPath + '.tint'); });
       optional(item, 'animate', value => boolean(value, itemPath + '.animate'));
+      optional(item, 'size', value => number(value, itemPath + '.size', STICKER_ITEM_LIMITS.minSize, STICKER_ITEM_LIMITS.maxSize));
+      optional(item, 'note', value => text(value, itemPath + '.note', STICKER_ITEM_LIMITS.note));
     }
   }
 

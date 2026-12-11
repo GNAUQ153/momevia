@@ -514,9 +514,7 @@
 
 .cs-insert--sticker {
   --item-left: 24%;
-  --item-rise: 192%;
   z-index: 2;
-  width: 38%;
   aspect-ratio: 1;
 }
 
@@ -576,10 +574,6 @@
   border-radius: 2%;
   background: #fff8e9;
   box-shadow: 0 5px 12px rgb(49 37 48 / 30%);
-}
-
-.cs-env__items:not(.has-card) .cs-insert--sticker {
-  --item-rise: 172%;
 }
 
 .cs-env__items > .cs-item:only-child {
@@ -645,6 +639,26 @@
   pointer-events: all;
   touch-action: none;
   cursor: crosshair;
+}
+
+.cs-gradient-controls {
+  display: grid;
+  gap: 12px;
+}
+
+.cs-gradient-controls[hidden] {
+  display: none;
+}
+
+.cs-card__sticker-clip {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--cs-sticker-clip, inset(0 round 6px));
+  pointer-events: none;
+}
+
+.cs-editor .cs-card__sticker-clip > .cs-el {
+  pointer-events: auto;
 }
 
 .cs-el {
@@ -2295,15 +2309,20 @@ button.cs-prize-spin {
 .cs-photo__window {
   position: absolute;
   inset: 0;
+  container-type: size;
   overflow: hidden;
   background: #ece4da;
 }
 
 .cs-photo__window img {
+  position: absolute;
+  top: var(--photo-focus-y);
+  left: var(--photo-focus-x);
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  width: max(var(--photo-pan-width), calc(var(--photo-zoom) * max(100cqw, 100cqh * var(--photo-ratio, 0))));
+  max-width: none;
+  height: auto;
+  transform: translate(calc(-1 * var(--photo-focus-x)), calc(-1 * var(--photo-focus-y)));
 }
 
 .cs-photo__window.is-empty {

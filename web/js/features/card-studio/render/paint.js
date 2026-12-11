@@ -196,6 +196,23 @@ export function materialOverlay(defs, material, shape) {
   return null;
 }
 
+export function cssGradient(color, { end, angle }) {
+  return 'linear-gradient(' + angle + 'deg, ' + color + ', ' + end + ')';
+}
+
+function svgGradient(defs, color, { end, angle }, { x = 0, y = 0, width, height }) {
+  const radians = angle * Math.PI / 180;
+  const dx = Math.sin(radians);
+  const dy = -Math.cos(radians);
+  const span = (Math.abs(dx) * width + Math.abs(dy) * height) / 2;
+  const cx = x + width / 2, cy = y + height / 2;
+  const id = uid('paper-gradient');
+  defs.append(svg('linearGradient', { id, gradientUnits: 'userSpaceOnUse',
+    x1: cx - dx * span, y1: cy - dy * span, x2: cx + dx * span, y2: cy + dy * span },
+  svg('stop', { offset: 0, 'stop-color': color }), svg('stop', { offset: 1, 'stop-color': end })));
+  return 'url(#' + id + ')';
+}
+
 function paint(shape, fill, opacity = 1) {
   const overlay = shape.cloneNode();
   overlay.setAttribute('fill', fill);
@@ -205,9 +222,10 @@ function paint(shape, fill, opacity = 1) {
 }
 
 /** Tô một hình: màu nền + hoa văn + chất liệu + texture, theo thứ tự từ dưới lên. */
-export function paperLayers(defs, shape, { color, pattern = 'none', patternColor = '#ffffff', material = 'cotton', texture = 'none', patternSize }) {
+export function paperLayers(defs, shape, { color, gradient, bounds, pattern = 'none', patternColor = '#ffffff',
+  material = 'cotton', texture = 'none', patternSize }) {
   const base = shape.cloneNode();
-  base.setAttribute('fill', color);
+  base.setAttribute('fill', gradient ? svgGradient(defs, color, gradient, bounds) : color);
   const layers = [base];
   const fill = patternPaint(defs, pattern, patternColor, { size: patternSize });
   if (fill) layers.push(paint(shape, fill));

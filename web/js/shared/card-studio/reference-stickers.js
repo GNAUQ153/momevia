@@ -1,6 +1,17 @@
 const referenceStickerPath = name => '/assets/card-studio/reference-stickers/' + name + '.webp';
 
 const sourcesByTheme = {
+  christmas: [
+    'noel-ice-tree', 'noel-antler', 'noel-santa-beard', 'noel-santa-hat-fur',
+    'noel-fir-sprig', 'noel-red-tartan', 'noel-gingerbread-red', 'noel-gold-star',
+    'noel-baubles-gold', 'noel-baubles-bronze', 'noel-fir-corner', 'noel-lit-garland',
+    'noel-snowman-blue', 'noel-jingle-bells', 'noel-snowy-pinecones', 'noel-holly',
+    'noel-bells-bow', 'noel-santa-hat-painted', 'noel-snowman-red', 'noel-gingerbread-blue',
+    'noel-ice-reindeer', 'noel-snow-globe', 'noel-tree-blue-bow',
+  ],
+  'cutout-wedding-frames': ['vintage-gold-frame', 'lotus-corner-frame', 'ivory-lace-corner'],
+  'cutout-mid-autumn': ['lotus-blossom', 'mooncakes', 'star-lantern-painted', 'star-lantern-ribbons',
+    'golden-rice-stalks', 'watercolor-rice-stalks', 'mid-autumn-procession', 'lion-dance'],
   'cutout-circus': ['circus-hat', 'circus-wig', 'circus-nose', 'circus-face',
     'circus-confetti', 'circus-bunting', 'circus-fiesta', 'circus-painted-face', 'circus-emoji-face'],
   'cutout-leopard': ['leopard-star', 'leopard-tail', 'leopard-paw', 'leopard-black-paw', 'leopard-lace-star', 'leopard-kiss', 'leopard-paw-print', 'leopard-sharp-star', 'leopard-red-heels'],

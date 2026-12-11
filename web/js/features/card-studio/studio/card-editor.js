@@ -5,6 +5,7 @@ import { html } from '../render/paint.js';
 import { elementBounds, overlaps, unionBounds } from './selection-geometry.js';
 import { containUtility } from '../../../shared/card-studio/utility-layout.js';
 import { selectionActions } from './selection-actions.js';
+import { InkEditor } from './ink-editor.js';
 
 const round = value => Math.round(value * 10) / 10;
 const DRAG_SLOP = 4;
@@ -32,6 +33,7 @@ function limitMove(bounds, dx, dy) {
 export class CardEditor {
   #options;
   #view;
+  #ink;
   #surround;
   #outline;
   #actions;
@@ -63,6 +65,7 @@ export class CardEditor {
   constructor(options) {
     this.#options = options;
     this.#view = new CardView({ assetUrl: options.assetUrl, text: options.text, placeholder: options.placeholder, editing: true, labels: options.labels });
+    this.#ink = new InkEditor(this.#view.element, { signal: options.signal, onChange: options.onInkChange, onLimit: options.onInkLimit });
     this.#outline = html('div', 'cs-selection');
     this.#outline.hidden = true;
     this.#marquee = html('div', 'cs-marquee');
@@ -103,12 +106,18 @@ export class CardEditor {
   render(design) {
     this.#design = design;
     if (this.#gesture) return;
+    this.#ink.cancel();
     this.#view.render(design);
+    this.#ink.render(design.card.ink ?? []);
     this.#view.element.querySelector('.cs-card__elements').append(this.#outline, this.#marquee);
     const ids = new Set(design.card.elements.map(element => element.id));
     if (this.#ids.some(id => !ids.has(id))) this.#ids = this.#ids.filter(id => ids.has(id));
     this.#syncOutline();
     this.fit();
+  }
+
+  setInkMode(settings) {
+    this.#ink.setMode(settings);
   }
 
   /** Chọn một phần tử (mã), nhiều phần tử (mảng mã) hoặc bỏ chọn (null). Không báo lại cho Studio. */
@@ -414,6 +423,7 @@ export class CardEditor {
       if (event.button !== 0) return;
       pending = false;
       press = null;
+      if (event.target.closest('.cs-card__ink-input')) return;
       if (event.target.closest('button.cs-prize-spin, .cs-selection-more, .cs-selection-menu')) return;
       if (event.target.closest('.moveable-control-box')) return;
       const id = event.target.closest('.cs-el')?.dataset.elementId ?? null;

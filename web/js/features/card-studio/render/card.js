@@ -6,6 +6,7 @@ import { html, luminance, paperLayers, patternPaint, svg, textureOverlay, uid } 
 import { renderUtility } from './utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
+import { inkLayer, inkPath } from './ink.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -181,6 +182,11 @@ export class CardView {
       layer.append(this.renderElement(model, index));
     }
     this.element.replaceChildren(paper(card), layer);
+    if (card.ink?.length) {
+      const ink = inkLayer('cs-card__ink');
+      ink.append(...card.ink.map(inkPath));
+      this.element.append(ink);
+    }
     return this.element;
   }
 

@@ -645,6 +645,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       ['items', 'card-item', 'sound', 'photos', 'video', 'gift', 'stickers']);
     assert.equal(await subTab('decor').count(), 0);
     await openPanel('items', 'stickers');
+    await panel.locator('[data-sticker-category="vintage"]').click();
     await studio.locator('.cs-env__items.is-risen').waitFor();
     await panel.getByRole('button', { name: 'Tem trái tim', exact: true }).click();
     const stamp = studio.locator('.cs-env__items.is-risen [data-item="sticker"]');

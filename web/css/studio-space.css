@@ -148,6 +148,132 @@
   container: studio-results / inline-size;
 }
 
+.explore-drafts {
+  margin-bottom: clamp(22px, 3vw, 36px);
+}
+
+.explore-drafts > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+
+.explore-drafts h2 {
+  margin: 0;
+  color: var(--mode-text, #30203f);
+  font: 700 clamp(18px, 2vw, 22px)/1.35 var(--font-display, sans-serif);
+  letter-spacing: -.025em;
+}
+
+.explore-drafts > header a,
+.explore-draft__detail > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mode-link, #663a9b);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.explore-drafts__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.explore-draft {
+  display: flex;
+  align-items: flex-start;
+  padding: 6px;
+  border: 1px solid var(--mode-line, #e8dbef);
+  border-radius: 18px;
+  background: var(--mode-panel, #fff);
+  box-shadow: 0 5px 16px #48206508;
+}
+
+.explore-draft__link {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 8px;
+  border-radius: 12px;
+  color: var(--mode-text, #30203f);
+  text-decoration: none;
+}
+
+.explore-draft__link .studio-row__thumb {
+  --thumb-scale: .1;
+}
+
+.explore-draft__detail {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.explore-draft__detail strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.explore-draft__detail time {
+  margin-bottom: 6px;
+  color: var(--mode-muted, #74677d);
+  font-size: 12px;
+}
+
+.explore-draft__link:hover .explore-draft__detail > span,
+.explore-drafts > header a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.explore-draft button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mode-muted, #786988);
+}
+
+.explore-draft button:hover {
+  background: #ffedf0;
+  color: #a12c45;
+}
+
+@media (max-width: 960px) {
+  .explore-drafts__list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  }
+}
+
+@media (max-width: 660px) {
+  .explore-drafts__list:has(> :nth-child(2)) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(92%, 330px);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding-block: 3px 8px;
+  }
+
+  .explore-draft {
+    scroll-snap-align: start;
+  }
+}
 /* Danh sách mục của Không gian (điều hướng, không phải bộ lọc): tên, mô tả ngắn, số lượng.
    Mục đang chọn có vạch màu bên trái và nền nhạt; icon đổi sang nền màu nhấn. */
 .studio-space__sidebar {

@@ -83,6 +83,7 @@ async function mountFeaturedDesignSets(host, location, signal) {
   if (signal.aborted || (location === 'home' && !placements.length)) return;
   return mountDesignSets(host, signal, {
     featuredOnly: location === 'home',
+    showDrafts: location === 'explore' && Boolean(state.user),
     featuredIds: placements.map(row => row.setId),
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });

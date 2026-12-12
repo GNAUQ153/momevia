@@ -1,5 +1,8 @@
 {
   "journey.activity.cardStarts": "Card starts",
+  "studio.explore.title": "Cards in progress",
+  "studio.explore.editedAt": "Edited {time}",
+  "studio.explore.all": "View all",
   "admin.studioCatalog.nameColumn": "Name / ID",
   "admin.studioCatalog.priceFor": "Price (VND) for {name}",
   "admin.studioResources.lastChanged": "Last updated",

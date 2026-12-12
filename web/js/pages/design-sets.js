@@ -65,7 +65,7 @@ export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-s
     </article>`).join('')}</div>`;
 }
 
-// Lọc theo loại thiệp và theo dịp/phong cách (chọn nhiều, khớp một là đủ).
+// Mẫu phải khớp loại thiệp và tất cả dịp, phong cách đã chọn.
 const MODES = ['greeting', 'invitation'];
 // Chủ đề là dịp tặng (menu "Thiệp theo dịp" chọn sẵn nhóm này); còn lại là phong cách.
 const OCCASIONS = ['wedding', 'birthday', 'graduation', 'meetup', 'christmas'];
@@ -154,6 +154,7 @@ export function mountDesignSetFilters(root, signal) {
   const form = root?.querySelector('[data-design-filters]');
   if (!form) return;
   const cards = [...root.querySelectorAll('.design-sets-results .design-set')];
+  const cardThemes = new Map(cards.map(card => [card, new Set(card.dataset.themes.split(' '))]));
   const count = root.querySelector('[data-design-sets-count]');
   const empty = root.querySelector('[data-design-sets-empty]');
   const reset = form.querySelector('[data-design-filters-reset]');
@@ -197,9 +198,8 @@ export function mountDesignSetFilters(root, signal) {
   function apply({ writeUrl = true } = {}) {
     const cardType = radios.find(radio => radio.checked)?.value;
     const themes = boxes.filter(box => box.checked).map(box => box.value);
-    const matchesType = card => !cardType || card.dataset.mode === cardType;
-    const matchingThemes = cards.filter(card => !themes.length || card.dataset.themes.split(' ').some(theme => themes.includes(theme)));
-    const matching = matchingThemes.filter(matchesType);
+    const matchingThemes = cards.filter(card => themes.every(theme => cardThemes.get(card).has(theme)));
+    const matching = matchingThemes.filter(card => !cardType || card.dataset.mode === cardType);
     for (const radio of radios) {
       radio.parentElement.querySelector('.design-filter__count').textContent = matchingThemes.filter(card => card.dataset.mode === radio.value).length;
     }
@@ -213,8 +213,8 @@ export function mountDesignSetFilters(root, signal) {
     empty.hidden = shown > 0;
     reset.hidden = !cardType && !themes.length;
     const topicCounts = new Map();
-    for (const card of cards.filter(matchesType)) {
-      for (const theme of card.dataset.themes.split(' ')) topicCounts.set(theme, (topicCounts.get(theme) ?? 0) + 1);
+    for (const card of matching) {
+      for (const theme of cardThemes.get(card)) topicCounts.set(theme, (topicCounts.get(theme) ?? 0) + 1);
     }
     for (const box of boxes) {
       const total = topicCounts.get(box.value) ?? 0;
@@ -394,7 +394,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
 export async function mountDesignSets(root, signal, {
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
   loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
-  featuredIds = [], featuredGroups, featuredOnly = false,
+  featuredIds = [], featuredGroups, featuredOnly = false, showDrafts = false,
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
@@ -431,6 +431,12 @@ export async function mountDesignSets(root, signal, {
     } else if (isExplore) {
       root.innerHTML = explorePage(selected, topics, featuredGroups);
       mountDesignSetFilters(root, lifetime);
+      if (showDrafts) {
+        const layout = root.querySelector('.design-sets-layout');
+        void import('../features/studio/explore-drafts.js')
+          .then(({ mountExploreDrafts }) => mountExploreDrafts(layout, lifetime))
+          .catch(() => { /* The template catalogue remains usable if Studio is unavailable. */ });
+      }
     } else {
       const types = root.querySelector('.card-type-options');
       if (types) types.outerHTML = cardTypeOptions(sets);

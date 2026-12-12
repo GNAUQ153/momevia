@@ -1,5 +1,8 @@
 {
   "journey.activity.cardStarts": "Lượt tạo thiệp",
+  "studio.explore.title": "Thiệp đang chỉnh sửa",
+  "studio.explore.editedAt": "Đã sửa {time}",
+  "studio.explore.all": "Xem tất cả",
   "admin.studioCatalog.nameColumn": "Tên / mã",
   "admin.studioCatalog.priceFor": "Giá (VND) của {name}",
   "admin.studioResources.lastChanged": "Cập nhật gần nhất",

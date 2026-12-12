@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, cardTypeOptions, designSetsCarousel, designSetsGrid, explorePage } from '../../web/js/pages/design-sets.js';
+import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, cardTypeOptions, designSetsCarousel, designSetsGrid, explorePage, mountDesignSetFilters } from '../../web/js/pages/design-sets.js';
 import { CARD_TEMPLATES } from '../../web/js/shared/card-studio/index.js';
 import { renderYearFrames } from '../../web/js/features/marketing/horizon.js';
 import { occasions } from '../../web/js/features/marketing/season-theme.js';
@@ -45,6 +45,47 @@ test('Bộ lọc giải thích tên phong cách mặc định và hiển thị t
   const label = value => form.querySelector(`input[value="${value}"]`).nextElementSibling.textContent;
   assert.equal(label('vintage'), 'Hoài cổ (Vintage)');
   assert.equal(label('y2k'), 'Sắc tím ánh bạc');
+});
+
+test('Khám phá lọc theo tất cả lựa chọn và chỉ hiện chủ đề còn mẫu phù hợp', t => {
+  const templates = [
+    { id: 'grad', mode: 'invitation', topics: ['graduation'] },
+    { id: 'grad-meetup', mode: 'invitation', topics: ['graduation', 'meetup'] },
+    { id: 'ticket', mode: 'invitation', topics: ['meetup', 'y2k'] },
+    { id: 'congrats', mode: 'greeting', topics: ['graduation', 'y2k'] },
+  ];
+  const { window } = new JSDOM(explorePage(templates), {
+    url: 'https://momevia.example/explore?cardType=invitation&style=graduation%2Cy2k',
+  });
+  const { document, location, history } = window;
+  const previous = { document: globalThis.document, location: globalThis.location, history: globalThis.history };
+  Object.assign(globalThis, { document, location, history });
+  t.after(() => {
+    window.close();
+    Object.assign(globalThis, previous);
+  });
+  mountDesignSetFilters(document);
+  const input = value => document.querySelector(`[data-design-filters] input[value="${value}"]`);
+  const count = value => Number(input(value).parentElement.querySelector('.design-filter__count').textContent);
+  const visible = () => [...document.querySelectorAll('.design-set:not([hidden]) [data-design-set-art]')]
+    .map(node => node.dataset.designSetArt);
+
+  assert.deepEqual(visible(), []);
+  assert.equal(document.querySelector('[data-design-sets-empty]').hidden, false);
+  assert.equal(count('greeting'), 1);
+  assert.equal(input('y2k').parentElement.hidden, false);
+  input('y2k').click();
+  assert.deepEqual(visible(), ['grad', 'grad-meetup']);
+  assert.equal(input('y2k').parentElement.hidden, true);
+  assert.equal(count('meetup'), 1);
+  input('meetup').click();
+  assert.deepEqual(visible(), ['grad-meetup']);
+  input('graduation').click();
+  assert.equal(input('y2k').parentElement.hidden, false);
+  assert.equal(count('y2k'), 1);
+  input('y2k').click();
+  assert.deepEqual(visible(), ['ticket']);
+  assert.equal(new URL(location.href).searchParams.get('style'), 'meetup,y2k');
 });
 
 test('Each calendar link opens its own editable design with the intended mode', () => {

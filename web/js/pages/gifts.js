@@ -39,6 +39,17 @@ export function createGiftViews({
     const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const sharedLink = !gift.inviteUrl;
+    const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
+    const regular = new URL(gift.url);
+    const socialNote = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
+    const social = (gift.access?.open ?? 'link') === 'link' && !regular.search && !regular.hash
+      ? `<div class="success-buttons social-launch">
+          ${gift.inviteUrl ? `<p class="social-link-note">${text(socialNote)}</p>` : ''}
+          <a class="btn btn--outline social-facebook" target="_blank" rel="noopener noreferrer"
+            href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(gift.url)}">${text('social.facebook')}</a>
+          <button type="button" class="btn btn--outline" data-action="social-share" data-id="${e(gift.slug)}" data-value="${e(gift.url)}"${limited ? ' data-protected' : ''}>
+            ${icon('sliders', 18)} ${text('social.launch')}</button>
+        </div>` : '';
     const shareLink = (url, invited, primary) => {
       const title = sharedLink ? "gift.share.sharedLink" : invited ? "gift.share.invite" : "gift.share.public";
       const copyLabel = sharedLink ? "gift.share.copyShared" : invited ? "gift.share.copyInvite" : "gift.share.copyPublic";
@@ -68,6 +79,7 @@ export function createGiftViews({
       ${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div>
       ${gift.inviteUrl && !gift.deliveryMode ? shareLink(primaryInvited ? gift.url : gift.inviteUrl, !primaryInvited, false) : ''}
       ${gift.inviteUrl ? `<div class="success-foot">${icon("lock", 15)} ${text("gift.share.inviteNotice")}</div>` : ''}
+      ${social}
       ${gift.deliveryMode === 'roster' ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
     </div></div></section>`;
   }

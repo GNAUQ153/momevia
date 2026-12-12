@@ -62,7 +62,7 @@ const modalIsolation = createModalIsolation(() => [main, header, footer,
   document.querySelector('.site-tools')]);
 let routeController = null,
   renderGeneration = 0,
-  disposeInbox = null;
+  disposeModal = null;
 // Phím tắt và yêu cầu của khung quản trị; gỡ khi rời trang.
 const chromeDisposers = [];
 let historyIndex = 0,
@@ -773,8 +773,8 @@ function setUser(user) {
 }
 let modalReturnFocus = null;
 function closeModal() {
-  disposeInbox?.();
-  disposeInbox = null;
+  disposeModal?.();
+  disposeModal = null;
   const wasOpen = modal.hasChildNodes();
   modal.replaceChildren();
   document.body.classList.remove("no-scroll");
@@ -783,8 +783,8 @@ function closeModal() {
   modalReturnFocus = null;
 }
 function openModal(content) {
-  disposeInbox?.();
-  disposeInbox = null;
+  disposeModal?.();
+  disposeModal = null;
   if (!modal.hasChildNodes()) modalReturnFocus = document.activeElement;
   modal.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1" ${attr("aria-label", "shell.dialog")}><button type="button" class="icon-button dialog-close" data-action="close-modal" ${attr("aria-label", "common.actions.close")}>${icon("close", 21)}</button>${content}</div></div>`;
   const heading = modal.querySelector('.dialog h2');
@@ -891,7 +891,7 @@ const handleAction = createActionDispatcher(
     openModal,
     modal,
     getRenderGeneration: () => renderGeneration,
-    setDisposeInbox: dispose => { disposeInbox = dispose; },
+    setDisposeModal: dispose => { disposeModal = dispose; },
     renderReplies: (...args) => renderReplies(...args),
     refreshStudio: (...types) => routeController?.refresh?.(...types) ?? render(),
     copyText,

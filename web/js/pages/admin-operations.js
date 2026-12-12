@@ -83,7 +83,6 @@ export function mountAdminOperations(host, { api }) {
     <div class="admin-module__toolbar">
       <button class="btn btn--outline" type="button" data-operations-refresh>${text('admin.payments.refresh')}</button>
       <a href="/admin/journey" data-link>${text('journey.title')}</a>
-      <a href="/admin/orders" data-link>${text('admin.orders.title')}</a>
     </div></div>
     <div data-operations-results aria-live="polite"></div>
   </section>`;

@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import en from '../../web/assets/locales/en.json' with { type: 'json' };
 import { translate, vi } from '../../web/js/shared/locale.js';
 import { legalPages } from '../../web/js/pages/policies.js';
-import { reviewStates } from '../../web/js/pages/admin-payments.js';
 import { CARD_TYPES } from '../../web/js/shared/card-type.js';
 import { RSVP_STATUSES } from '../../web/js/shared/rsvp.js';
 import { supportTopics } from '../../web/js/features/support/topics.js';
@@ -35,7 +34,6 @@ export function checkLocales() {
     verify(`editor.status.${status}`, 'save session');
   for (const status of ['active', 'expired', 'revoked']) verify(`studio.gifts.${status}`, 'gift card');
   for (const provider of ['momo', 'payos']) verify(`payment.methods.${provider}`, 'checkout');
-  for (const status of reviewStates) verify(`admin.payments.state.${status}`, 'payment review');
   for (const topic of [...supportTopics, 'report']) verify(`support.topic.${topic}`, 'support form');
   for (const status of [...RSVP_STATUSES, 'unanswered']) verify(`rsvp.status.${status}`, 'RSVP');
   for (const type of CARD_TYPES) verify(`catalog.cardType.${type}`, 'card type');
@@ -66,8 +64,8 @@ export function checkLocales() {
   const shell = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   for (const [, key] of shell.matchAll(/\bdata-i18n(?:-[a-z-]+)?="([^"]+)"/g)) verify(key, 'web/index.html');
   const localizedViews = [
-    'pages/admin-payments.js', 'pages/admin.js', 'pages/auth.js', 'pages/design-sets.js',
-    'pages/home.js', 'pages/policies.js', 'pages/refund-review.js', 'pages/system.js', 'ui/layout.js',
+    'pages/admin.js', 'pages/auth.js', 'pages/design-sets.js',
+    'pages/home.js', 'pages/policies.js', 'pages/system.js', 'ui/layout.js',
   ];
   const brands = new Set(['momevia', 'Momevia', 'MoMo', 'payOS / VietQR']);
   const literal = /<(?:h[1-6]|p|button|a|label|span|summary|strong|small|option)\b[^>]*>\s*([^<${>]+?)\s*<\/|\b(?:aria-label|title|placeholder|alt)="([^"${}]+)"/g;

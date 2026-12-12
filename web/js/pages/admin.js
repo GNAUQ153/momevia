@@ -13,7 +13,6 @@ export function createAdminViews() {
         introKey: 'role.admin.intro',
         links: [
           { href: '#admin-support', labelKey: 'role.admin.supportLink', iconName: 'message-circle' },
-          { href: '/admin/payments', labelKey: 'admin.moderation.payments', iconName: 'shield' },
           { href: '/admin/journey', labelKey: 'journey.title', iconName: 'layers' },
         ],
       })}

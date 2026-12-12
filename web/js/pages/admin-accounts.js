@@ -62,7 +62,6 @@ function accountDetail({ account, roleHistory, reasons }) {
       ${account.lockedAt ? `<div><dt>${copy('lockedAt')}</dt><dd>${text('common.values.date', { date: date(account.lockedAt) })}</dd></div>` : ''}
     </dl>
     <div class="admin-module__toolbar">
-      <a href="/admin/orders?userId=${encodedId}" data-link>${copy('relatedOrders')}</a>
       <a href="/admin/audit?targetType=account&amp;targetId=${encodedId}" data-link>${copy('relatedAudit')}</a>
     </div>
     <form class="admin-accounts__edit admin-filter-bar" data-account-edit>

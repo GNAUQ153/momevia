@@ -6,13 +6,12 @@ import { catalogPricingVisible } from './admin-pricing.js';
 const primaryRoutes = [
   { href: '/admin', labelKey: 'admin.workspace.overview', iconName: 'bar-chart' },
   { href: '/admin/support', labelKey: 'admin.workspace.support', iconName: 'message-circle' },
-  { href: '/admin/payments', labelKey: 'shell.pages.adminPayments', iconName: 'shield' },
   { href: '/admin/journey', labelKey: 'journey.title', iconName: 'trending-up' },
 ];
 
 // Nhóm theo việc Admin hay làm: kinh doanh, người dùng, nội dung, hệ thống.
 const groups = [
-  ['admin.workspace.business', ['card-plan', 'plan-orders', 'orders', 'payments']],
+  ['admin.workspace.business', ['card-plan', 'plan-orders']],
   ['admin.workspace.people', ['accounts', 'support', 'privacy', 'reports']],
   ['admin.workspace.studio', ['gifts', 'studio-catalog', 'studio-resources', 'featured']],
   ['admin.workspace.activity', ['journey', 'operations', 'audit']],

@@ -1,30 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import {
-  adminExceptionsCsv,
-  csvCell,
-  exportFileName,
-} from '../../web/js/features/finance/export-csv.js';
-import { adminReconciliationPanel } from '../../web/js/pages/admin-payments.js';
+import { cardPlanOrdersCsv, csvCell } from '../../web/js/features/finance/export-csv.js';
 
-const audit = (records = []) => ({ scope: 'internal_paid_order_exceptions', records, scanLimit: 100 });
-const anomaly = {
-  orderId: '8ec9e214-4994-4808-b028-8d8033250000',
-  provider: 'payos', sandbox: true, amountVnd: 59000,
-  createdAt: '2026-11-21T07:11:00Z', issues: ['receipt', 'entitlement'],
-};
-
-test('Admin CSV chỉ gồm trường tài chính whitelist, tách sandbox và mã lỗi', () => {
-  const csv = adminExceptionsCsv(audit([{ ...anomaly, email: 'private@example.org', token: 'secret-token' }]));
-  assert.match(csv, /^\uFEFForder_id,provider,environment,amount_vnd,created_at_utc,issue_codes\r\n/);
-  assert.match(csv, /"payos","sandbox","59000","2026-11-21T07:11:00.000Z","receipt\|entitlement"/);
-  assert(!csv.includes('private@example.org'));
-  assert(!csv.includes('secret-token'));
-  assert.equal(csv.trim().split('\r\n').length, 2);
-});
-
-test('CSV quote mọi ô và vô hiệu hóa công thức Excel ở trường ID không tin cậy', () => {
+test('CSV quote mọi ô và vô hiệu hóa công thức Excel ở trường không tin cậy', () => {
   for (const payload of [
     '=HYPERLINK("https://evil.invalid")',
     '   =1+1',
@@ -39,32 +17,15 @@ test('CSV quote mọi ô và vô hiệu hóa công thức Excel ở trường ID
   }
   assert.equal(csvCell('value,"test"'), '"value,""test"""');
   assert.equal(csvCell("\n=1+2"), "\"\' =1+2\"");
-  const exported = adminExceptionsCsv(audit([{ ...anomaly, orderId: '=HYPERLINK("https://evil.invalid")', issues: ['receipt', '=BAD()'] }]));
-  assert.match(exported, /"'=HYPERLINK\(""https:\/\/evil.invalid""\)"/);
-  assert(!exported.includes('BAD()'));
 });
 
-test('Không xuất dữ liệu sai scope, số tiền âm, float hoặc record vượt giới hạn', () => {
-  assert.throws(() => adminExceptionsCsv({ ...audit([anomaly]), scope: 'something_else' }), TypeError);
-  assert.throws(() => adminExceptionsCsv(audit([{ ...anomaly, amountVnd: -1 }])), TypeError);
-  assert.throws(() => adminExceptionsCsv(audit([{ ...anomaly, amountVnd: 3.14 }])), TypeError);
-  assert.throws(() => adminExceptionsCsv(audit([{ ...anomaly, amountVnd: Number.MAX_SAFE_INTEGER + 1 }])), TypeError);
-  assert.throws(() => adminExceptionsCsv(audit(Array(101).fill(anomaly))), TypeError);
-});
-
-test('UI chỉ hiển thị nút xuất khi có dữ liệu, không hiện khi lỗi hoặc rỗng', () => {
-  assert.doesNotMatch(adminReconciliationPanel(null), /admin-finance-export/);
-  assert.doesNotMatch(adminReconciliationPanel(audit()), /admin-finance-export/);
-  assert.match(adminReconciliationPanel(audit([anomaly])), /data-action="admin-finance-export"/);
-});
-
-test('Tên CSV cố định, không nhận path injection; luồng frontend sử dụng endpoint role-scoped', async () => {
-  assert.equal(exportFileName('admin-exceptions', new Date('2026-11-21T00:00:00Z')), 'momevia-admin-exceptions-2026-11-21.csv');
-  // Báo cáo doanh thu Creator đã gỡ cùng role Creator.
-  assert.throws(() => exportFileName('creator-sales', new Date()), TypeError);
-  assert.throws(() => exportFileName('../../private', new Date()), TypeError);
-  const app = await readFile(new URL('../../web/js/app/finance-actions.js', import.meta.url), 'utf8');
-  assert.match(app, /state\.user\?\.role !== 'admin'/);
-  assert.match(app, /'\/checkout\/payments\/admin\/finance\/exceptions\?limit=100'/);
-  assert(!/exportFileName\('admin-exceptions',\s*element\.dataset/.test(app));
+test('CSV đơn Gói thiệp có BOM, đủ cột và chặn công thức ở mã tham chiếu', () => {
+  const csv = cardPlanOrdersCsv([{ code: 'MV1', status: 'paid', provider: 'payos', base: true, blocks: 1, recipients: 30,
+    amountVnd: 14000, isTest: false, designId: 'd', ownerId: 'o', createdAt: '2026-12-10T00:00:00.000Z', paidAt: null,
+    reference: '=HYPERLINK("x")', refundCase: { decision: 'refunded', amountVnd: 14000, seats: 30, reference: 'R1' } }]);
+  const [head, row] = csv.slice(1).split('\r\n');
+  assert(csv.startsWith('﻿'));
+  assert.equal(head.split(',').length, 17);
+  assert.match(row, /^"MV1","paid","payos","1","1","30","14000","0","d","o"/);
+  assert.match(row, /"'=HYPERLINK\(""x""\)","refunded","14000","30","R1"$/);
 });

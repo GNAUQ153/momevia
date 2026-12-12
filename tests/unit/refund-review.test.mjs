@@ -5,7 +5,6 @@ import {
   RefundReviewRepository, RefundReviewService, publicRefundRow,
   validRefundRequest, validRefundTransition,
 } from '../../src/modules/payments/refund-review.mjs';
-import { refundBuyerPanel, refundAdminPanel, refundHistoryPanel } from '../../web/js/pages/refund-review.js';
 
 const buyer = { sub: '0a4698da-2046-4cb3-9c24-7e1d7b942b21', role: 'sender' };
 const admin = { sub: '897d0107-e85b-45af-90ee-7124a5a4b489', role: 'admin' };
@@ -185,19 +184,7 @@ test('API Admin trả metadata whitelist, không lộ payload ngân hàng', asyn
   ['id','orderId','status','reasonCode','detail','provider','sandbox','amountVnd','createdAt','updatedAt','canRefund'].sort());
 });
 
-test('Giao diện escape mô tả/ghi chú người dùng, trạng thái không gọi là hoàn tiền thành công', () => {
-  const unsafe = '<img src=x onerror=alert(1)>';
-  assert.doesNotMatch(refundAdminPanel([{ id: orderId, orderId, status: 'submitted', reasonCode: 'other', detail: unsafe,
-    amountVnd: 59000, sandbox: false }]), /<img src=x/);
-  assert.match(refundAdminPanel([{ id: orderId, orderId, status: 'submitted', reasonCode: 'other', detail: unsafe,
-    amountVnd: 59000, sandbox: false }]), /&lt;img/);
-  assert.doesNotMatch(refundHistoryPanel([{ toStatus: 'in_review', note: unsafe, createdAt: '2026-11-21' }]), /<img src=x/);
-  assert.match(refundBuyerPanel({ status: 'paid', orderId }, null), /id="refund-request-form"/);
-  assert.doesNotMatch(refundBuyerPanel({ status: 'pending', orderId }, null), /id="refund-request-form"/);
-  assert.doesNotMatch(refundBuyerPanel({ status: 'paid', orderId }, null, false), /id="refund-request-form"/);
-});
-
-test('Migration, routes và front-end có đầy đủ luồng và không thêm trạng thái thanh toán thủ công', async () => {
+test('Migration và routes có đầy đủ luồng và không thêm trạng thái thanh toán thủ công', async () => {
   const migration = await readFile(new URL('../../database/migrations/010_refund_review.sql', import.meta.url), 'utf8');
   const dbVerify = await readFile(new URL('../../database/scripts/mysql-verify.mjs', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../../src/modules/payments/routes.mjs', import.meta.url), 'utf8');
@@ -207,8 +194,6 @@ test('Migration, routes và front-end có đầy đủ luồng và không thêm 
   assert.match(dbVerify, /'refund_review_requests', 'refund_review_events'/);
   assert.match(routes, /'POST', '\/payments\/orders\/:orderId\/refund-request'/);
   assert.match(routes, /'POST', '\/payments\/admin\/refund-requests\/:requestId\/transition'/);
-  const adminView = await readFile(new URL('../../web/js/pages/admin-payments.js', import.meta.url), 'utf8');
-  assert.match(adminView, /refundAdminPanel\(refunds, refundPage\)/);
   assert.doesNotMatch(routes, /refund-execute|refund-provider|payout-execute/);
 });
 

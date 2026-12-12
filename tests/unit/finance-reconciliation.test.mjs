@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
 import { ReconciliationAudit, sanitizeAuditRow } from '../../src/modules/payments/reconciliation-audit.mjs';
 import { registerPaymentRoutes } from '../../src/modules/payments/routes.mjs';
-import { adminPaymentsPage, adminReconciliationPanel } from '../../web/js/pages/admin-payments.js';
 import { readFile } from 'node:fs/promises';
 
 const buyer = { sub: 'buyer-one', role: 'sender' };
@@ -114,27 +113,6 @@ test('Route Admin kiểm tra quyền từ phiên; bỏ qua role hoặc creatorId
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.audit.records, []);
   assert.equal(res.body.audit.scanLimit, 15);
-});
-
-test('UI Admin chỉ hiện trạng thái dữ liệu chưa tải; không đánh lừa bằng số 0', () => {
-  const unavailable = adminReconciliationPanel(null);
-  assert.match(unavailable, /Chưa truy vấn được/);
-  assert.doesNotMatch(unavailable, /Không phát hiện sai lệch/);
-  const empty = adminReconciliationPanel({ records: [], scanLimit: 50 });
-  assert.match(empty, /Không phát hiện sai lệch/);
-  const page = adminPaymentsPage([], { audit: null });
-  assert.match(page, /Chưa truy vấn được/);
-});
-
-test('UI danh sách không chèn HTML không tin cậy và không có thao tác chi trả/hoàn tiền', () => {
-  const audit = adminReconciliationPanel({ scanLimit: 10, records: [{
-    orderId: '12345<svg/onload=alert(1)>', provider: '<iframe>', sandbox: true,
-    amountVnd: 39000, createdAt: '2026-11-21T00:00:00Z', issues: ['receipt', '<script>'],
-  }] });
-  assert.doesNotMatch(audit, /<svg|<iframe|<script>/);
-  assert.match(audit, /Giao dịch thử nghiệm/);
-  assert.match(audit, /Thiếu biên nhận/);
-  assert.doesNotMatch(audit, /data-action="(?:refund|pay|payout|mark-paid)"/);
 });
 
 test('Hai từ điển có cùng khóa và cùng bộ tham số nội suy', async () => {

@@ -165,18 +165,6 @@
   display: none;
 }
 
-.admin-module-ui .admin-record--payment {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) max-content;
-}
-
-.admin-module-ui .admin-record--payment .payment-review-card__meta {
-  margin: 0;
-}
-
-.admin-module-ui .admin-record--payment [data-payment-audit] {
-  grid-column: 1 / -1;
-}
-
 .admin-record__primary {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -356,20 +344,6 @@
   font-size: 1.075rem;
 }
 
-.admin-module-ui .admin-payments__summary h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 650;
-}
-
-.admin-module-ui .admin-payments__heading {
-  margin-block-start: 0;
-}
-
-.admin-module-ui .admin-payments__filters {
-  padding: 0;
-}
-
 .admin-module-ui [data-work-detail] .admin-module__toolbar {
   margin-block: 0.5rem;
 }
@@ -392,10 +366,6 @@
   }
 
   .admin-schedule-actions {
-    grid-column: 1 / -1;
-  }
-
-  .admin-module-ui .admin-record--payment > :is(.payment-review-card__main, .payment-review-card__meta) {
     grid-column: 1 / -1;
   }
 

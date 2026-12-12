@@ -35,16 +35,6 @@
   border-block-end: 0;
 }
 
-.admin-payments #admin-payment-exceptions,
-.admin-payments #admin-payment-refunds {
-  scroll-margin-block-start: calc(var(--header-row, 72px) + 1rem);
-}
-
-.admin-payments .finance-audit__top strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 480px) {
   .admin-ops-breakdown__table {
     font-size: 0.78rem;

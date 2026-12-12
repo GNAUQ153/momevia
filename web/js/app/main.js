@@ -1,7 +1,6 @@
 import { selectMarkup } from '../ui/select.js';
 import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { createActionDispatcher } from './action-dispatcher.js';
-import { createFinanceActions } from './finance-actions.js';
 import { trackSiteVisit, trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
 import { readRecipientSession, requestReader } from '../features/gifts/reader-request.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
@@ -42,8 +41,6 @@ import { mountHomeSale } from '../features/marketing/home-sale.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
-import { refundAdminPanel } from "../pages/refund-review.js";
-import { createLatestRequest } from "../features/refund/latest-request.js";
 import { createSystemViews } from "../pages/system.js";
 
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
@@ -63,45 +60,8 @@ const modalIsolation = createModalIsolation(() => [main, header, footer,
 let routeController = null,
   renderGeneration = 0,
   disposeInbox = null;
-let adminPaymentOrders = [];
 // Phím tắt và yêu cầu của khung quản trị; gỡ khi rời trang.
 const chromeDisposers = [];
-// Cursor chỉ tồn tại trong phiên Admin hiện tại; khi đổi bộ lọc phải làm lại từ trang đầu.
-let refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
-const refundQueueRequests = createLatestRequest();
-async function loadAdminRefundQueue({ filter = refundQueue.filter, index = refundQueue.index, cursor = null } = {}) {
-  if (state.user?.role !== 'admin' || location.pathname !== '/admin/payments') return false;
-  const host = document.querySelector('.refund-review--admin');
-  if (!host) return false;
-  const feedback = host.querySelector('[data-refund-queue-feedback]');
-  const query = new URLSearchParams({ filter, limit: '20' });
-  if (cursor) query.set('cursor', cursor);
-  host.setAttribute('aria-busy', 'true');
-  if (feedback) setText(feedback, message('refund.queue.loading'));
-  return refundQueueRequests.run(
-    () => api.get(`/checkout/payments/admin/refund-queue?${query}`), {
-    onSuccess({ page }) {
-      if (!host.isConnected || location.pathname !== '/admin/payments' || state.user?.role !== 'admin') return;
-      if (!page || !Array.isArray(page.requests)) throw new Error('Invalid refund queue response');
-      const cursors = index === 0 ? [null] : [...refundQueue.cursors];
-      if (index > 0) cursors[index] = cursor;
-      refundQueue = { filter, cursors, index, nextCursor: page.nextCursor ?? null };
-      host.outerHTML = refundAdminPanel(page.requests, {
-        filter, nextCursor: refundQueue.nextCursor, hasPrev: index > 0,
-      });
-    },
-    onError() {
-      if (!host.isConnected) return;
-      if (feedback) setText(feedback, message('refund.queue.loadFailed'));
-      toast(message('refund.queue.loadFailed'), 'error');
-    },
-    onFinally() {
-      if (host.isConnected) host.removeAttribute('aria-busy');
-    },
-  },
-  );
-}
-
 let historyIndex = 0,
   activeUrl = location.pathname + location.search + location.hash,
   restoringHistory = false;
@@ -192,12 +152,6 @@ const adminSections = [
     }
   },
   {
-    href: '/admin/orders', labelKey: 'admin.orders.title', iconName: 'credit-card', mount: async (host, options) => {
-      const { mountAdminOrders } = await import('../pages/admin-orders.js');
-      return mountAdminOrders(host, options);
-    }
-  },
-  {
     href: '/admin/operations', labelKey: 'admin.operations.title', iconName: 'activity', mount: async (host, options) => {
       const { mountAdminOperations } = await import('../pages/admin-operations.js');
       return mountAdminOperations(host, options);
@@ -210,13 +164,10 @@ const adminSections = [
     }
   },
 ];
-let adminWorkspace, mountAdminChrome, adminPaymentsPage, paymentReviewRows, paymentAuditRows, filterPendingReviews,
-  adminExceptionsCsv, exportFileName, downloadCsvFile, roleViewsLoad;
+let adminWorkspace, mountAdminChrome, roleViewsLoad;
 function loadRoleViews() {
-  return roleViewsLoad ??= Promise.all([import('../pages/admin-payments.js'), import('../features/finance/export-csv.js'), import('../pages/admin-workspace.js')]).then(([payments, csv, workspace]) => {
+  return roleViewsLoad ??= import('../pages/admin-workspace.js').then(workspace => {
     ({ adminWorkspace, mountAdminChrome } = workspace);
-    ({ adminPaymentsPage, paymentReviewRows, paymentAuditRows, filterPendingReviews } = payments);
-    ({ adminExceptionsCsv, exportFileName, downloadCsvFile } = csv);
   }).catch(error => { roleViewsLoad = null; throw error; });
 }
 let authPage, recoveryPage, mountRecovery, authViewsLoad;
@@ -239,7 +190,7 @@ function updatePageMetadata() {
     success: "success", recover: "recover", "verify-email": "verify",
     admin: "admin",
   };
-  const key = route === "admin" && id === "payments" ? "adminPayments" : Object.hasOwn(routes, route) ? routes[route] : null;
+  const key = Object.hasOwn(routes, route) ? routes[route] : null;
   const adminTitle = route === 'admin' && (adminSections.find(section => section.href === `/admin/${id}`)?.labelKey
     || { support: 'admin.workspace.support', journey: 'journey.title' }[id]);
   const page = adminTitle ? t(adminTitle) : key ? t(`shell.pages.${key}`) : route === "policies" ? legalPages[id]?.title : null;
@@ -717,27 +668,6 @@ async function render({ transition = false, resetScroll = false } = {}) {
         renderAdmin('');
         routeController = mountAdminJourney(main.querySelector('.admin-workspace__content'), { api });
         await routeController.ready;
-      } else if (id === "payments") {
-        refundQueue = { filter: 'active', cursors: [null], index: 0, nextCursor: null };
-        renderAdmin(loadingPage());
-        const lifetime = new AbortController();
-        routeController = { dispose: () => lifetime.abort() };
-        const [review, finance, audit, refunds] = await Promise.allSettled([
-          api.get("/checkout/payments/admin/review?limit=100", { signal: lifetime.signal }),
-          api.get("/checkout/payments/admin/finance", { signal: lifetime.signal }),
-          api.get("/checkout/payments/admin/finance/exceptions?limit=50", { signal: lifetime.signal }),
-          api.get("/checkout/payments/admin/refund-queue?filter=active&limit=20", { signal: lifetime.signal }),
-        ]);
-        if (generation !== renderGeneration || lifetime.signal.aborted) return;
-        adminPaymentOrders = review.value?.orders ?? [];
-        refundQueue.nextCursor = refunds.value?.page?.nextCursor ?? null;
-        renderAdmin(adminPaymentsPage(adminPaymentOrders, {
-          error: review.status === 'rejected' ? message('admin.payments.loadError') : null,
-          storageConfigured: review.reason?.code !== 'PAYMENT_REVIEW_STORAGE_UNCONFIGURED',
-          finance: finance.value?.finance ?? null, audit: audit.value?.audit ?? null,
-          refunds: refunds.value?.page?.requests ?? null,
-          refundPage: { filter: 'active', nextCursor: refundQueue.nextCursor },
-        }));
       } else if (enabled) {
         renderAdmin('');
         const controller = await enabled.mount(adminContent, { api, navigate, user: state.user, isCurrent: () => generation === renderGeneration });
@@ -928,19 +858,6 @@ async function copyText(trigger) {
 }
 // Đọc trạng thái thay đổi và view lazy-load tại thời điểm hành động, không chụp giá trị lúc khởi tạo.
 const handleAction = createActionDispatcher(
-  createFinanceActions({
-    state,
-    api,
-    toast,
-    render,
-    openModal,
-    getRefundQueue: () => refundQueue,
-    loadAdminRefundQueue,
-    adminExceptionsCsv: (...args) => adminExceptionsCsv(...args),
-    exportFileName: (...args) => exportFileName(...args),
-    downloadCsvFile: (...args) => downloadCsvFile(...args),
-    paymentAuditRows: (...args) => paymentAuditRows(...args),
-  }),
   createShellActions({
     api,
     toast,
@@ -1004,39 +921,9 @@ document.addEventListener("click", async (event) => {
     navigate(url.pathname + url.search + url.hash);
   }
 });
-function updateAdminPaymentList() {
-  if (location.pathname !== "/admin/payments") return;
-  const host = document.getElementById("admin-payment-results");
-  if (!host) return;
-  const filters = {
-    search: document.getElementById("admin-payment-search")?.value || "",
-    provider: document.getElementById("admin-payment-provider")?.value || "all",
-    outcome: document.getElementById("admin-payment-outcome")?.value || "all",
-  };
-  host.innerHTML = paymentReviewRows(adminPaymentOrders, filters);
-  const count = document.getElementById("admin-payment-result-count");
-  if (count) setText(count, message('admin.payments.count', { visible: filterPendingReviews(adminPaymentOrders, filters).length, total: adminPaymentOrders.length }));
-}
 document.addEventListener("input", (event) => {
-  if (event.target.id === "admin-payment-search") updateAdminPaymentList();
   if (event.target.dataset?.authApiInvalid && event.target.form?.matches('#register-form, #email-login-form'))
     clearAuthFieldError(event.target.form);
-});
-document.addEventListener("change", async (event) => {
-  if (event.target.id === 'admin-refund-filter') {
-    const filter = event.target.value;
-    event.target.disabled = true;
-    try {
-      await loadAdminRefundQueue({ filter, index: 0 });
-    } catch (error) {
-      toast(errorCopy(error, message('refund.queue.loadFailed')), 'error');
-    } finally { if (event.target.isConnected) event.target.disabled = false; }
-    return;
-  }
-  if (["admin-payment-provider", "admin-payment-outcome"].includes(event.target.id)) {
-    updateAdminPaymentList();
-    return;
-  }
 });
 document.addEventListener("submit", async (event) => {
   const form = event.target;

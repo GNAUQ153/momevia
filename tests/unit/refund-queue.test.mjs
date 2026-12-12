@@ -5,7 +5,6 @@ import {
   RefundReviewRepository, RefundReviewService, readRefundQueueCursor,
   writeRefundQueueCursor, refundQueueFilters,
 } from '../../src/modules/payments/refund-review.mjs';
-import { refundAdminPanel } from '../../web/js/pages/refund-review.js';
 
 const admin = { sub: '897d0107-e85b-45af-90ee-7124a5a4b489', role: 'admin' };
 const buyer = { sub: '0a4698da-2046-4cb3-9c24-7e1d7b942b21', role: 'sender' };
@@ -110,24 +109,9 @@ test('Phân trang all/closed cho ra dữ liệu đúng và không lộ thông ti
   }
 });
 
-test('UI bộ lọc VI/EN, phân trang và nội dung nguy hiểm được escape', () => {
-  const html = refundAdminPanel([{ id: 'a', orderId: 'b', status: 'submitted', reasonCode: 'other',
-    detail: '<img src=x onerror=alert(1)>', amountVnd: 59000 }],
-  { filter: 'active', nextCursor: 'safeCursor', hasPrev: true });
-  assert.match(html, /admin-refund-filter/);
-  assert.match(html, /data-action="admin-refund-next"/);
-  assert.match(html, /data-action="admin-refund-prev"/);
-  assert.doesNotMatch(html, /<img src=x/);
-  assert.match(html, /&lt;img/);
-});
-
 test('Route mới chỉ gọi service đã xác thực; không mở endpoint thay đổi dòng tiền', async () => {
   const source = await readFile(new URL('../../src/modules/payments/routes.mjs', import.meta.url), 'utf8');
-  const ui = await readFile(new URL('../../web/js/app/main.js', import.meta.url), 'utf8');
   assert.match(source, /'GET', '\/payments\/admin\/refund-queue'/);
   assert.match(source, /service\.refundReview\.adminQueue\(admin/);
-  assert.match(ui, /admin\/refund-queue\?filter=active&limit=20/);
-  const actions = await readFile(new URL('../../web/js/app/finance-actions.js', import.meta.url), 'utf8');
-  assert.match(actions, /admin-refund-next/);
   assert.doesNotMatch(source, /refund-execute|payout-execute/);
 });

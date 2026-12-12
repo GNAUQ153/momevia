@@ -1,12 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { refundAssessmentQuery, refundAssessment, refundEntitlementStates, refundCreditStates } from '../../src/modules/payments/refund-assessment.mjs';
+import { refundAssessmentQuery, refundAssessment } from '../../src/modules/payments/refund-assessment.mjs';
 import { publicRefundRow } from '../../src/modules/payments/refund-review.mjs';
 import { verifiedReceiptSql } from '../../src/modules/payments/receipt-policy.mjs';
 import { activeEntitlementSql } from '../../src/modules/checkout/entitlement-policy.mjs';
-import { refundAdminPanel } from '../../web/js/pages/refund-review.js';
-import vi from '../../web/assets/locales/vi.json' with { type: 'json' };
-import en from '../../web/assets/locales/en.json' with { type: 'json' };
 
 const db = (available) => ({ execute: async sql => {
   assert.match(sql, /FROM schema_migrations WHERE version='018_publication_credits'/);
@@ -52,16 +49,4 @@ test('Dữ liệu đối soát lỗi không được diễn giải thành kết 
   assert.deepEqual(refundAssessment({ receipt_consistent: true, entitlement_state: 'forged', credit_state: 'forged', sale_entries: null, refund_entries: '1e3' }), {
     receipt: 'review', entitlement: 'unknown', credit: 'unknown',
   });
-});
-
-test('Giao diện không dựng mã hoặc giá trị bất thường từ dữ liệu đối soát', () => {
-  const html = refundAdminPanel([{ id: 'a', orderId: 'b', status: 'submitted', reasonCode: 'other', amountVnd: 59000,
-    assessment: { receipt: '<script>', entitlement: '<script>', credit: '<script>' } }]);
-  assert.doesNotMatch(html, /<script>/);
-  assert.match(html, /refund-review__summary/);
-  assert.doesNotMatch(html, /refund-execute|payout-execute/);
-  for (const lang of [vi, en]) {
-    for (const state of refundEntitlementStates) assert(lang[`refund.assessment.entitlement.${state}`]);
-    for (const state of refundCreditStates) assert(lang[`refund.assessment.credit.${state}`]);
-  }
 });

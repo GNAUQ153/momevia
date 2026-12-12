@@ -20,8 +20,8 @@ const ticketMessage = 'Yêu cầu QA kiểm tra bộ lọc và hiển thị hàn
 const reviewPath = '/api/support/admin/requests';
 const workflowPath = '/api/support/admin/work-items';
 const auditPath = '/api/auth/admin/audit';
-const adminPaths = ['/admin', '/admin/support', '/admin/payments', '/admin/journey', '/admin/accounts', '/admin/studio-catalog',
-  '/admin/studio-resources', '/admin/privacy', '/admin/reports', '/admin/featured', '/admin/orders', '/admin/operations', '/admin/audit'];
+const adminPaths = ['/admin', '/admin/support', '/admin/journey', '/admin/accounts', '/admin/studio-catalog',
+  '/admin/studio-resources', '/admin/privacy', '/admin/reports', '/admin/featured', '/admin/operations', '/admin/audit'];
 
 async function screenshot(page, file) {
   const directory = process.env.ADMIN_QA_EVIDENCE_DIR;
@@ -134,11 +134,7 @@ async function checkAdminViews(browser, ticketCode) {
   await nav.getByRole('link').and(nav.locator('a[href="/admin/journey"]')).press('Enter');
   nav = await assertNavigation(page, '/admin/journey', 'vi');
   await page.getByText('Chưa cấu hình nơi lưu số liệu hành trình.', { exact: true }).waitFor();
-  await nav.getByRole('link').and(nav.locator('a[href="/admin/payments"]')).press('Enter');
-  await assertNavigation(page, '/admin/payments', 'vi');
-  await page.getByRole('heading', { level: 1, name: 'Giám sát thanh toán' }).waitFor();
-  await page.getByText('Chưa cấu hình cơ sở dữ liệu thanh toán.', { exact: true }).waitFor();
-  for (const [path, visible] of [['/admin/orders', 'Đơn mẫu lịch sử QA'], ['/admin/operations', 'Sức khỏe vận hành'],
+  for (const [path, visible] of [['/admin/operations', 'Sức khỏe vận hành'],
     ['/admin/studio-resources', 'Tài nguyên Card Studio']]) {
     await page.locator(`nav.admin-workspace__nav a[href="${path}"]`).press('Enter');
     await assertNavigation(page, path, 'vi');

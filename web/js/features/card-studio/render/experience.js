@@ -10,7 +10,7 @@ import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
 import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
 import { confettiBurst, renderRandomGift } from './random-gift.js';
-import { backgroundPattern, cssGradient, html, svg } from './paint.js';
+import { applyBackground, html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
 import { updateCardCountdowns } from './utilities.js';
 import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './paper-openings.js';
@@ -21,34 +21,7 @@ import { boxingGloveImage, playBoxingGlove } from './boxing-glove.js';
 import { JACK_IN_THE_BOX, JACK_SECONDS, playJackInTheBox } from './jack-in-the-box.js';
 import { stickerFootprint } from './sticker.js';
 
-// Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
-export function applyBackground(node, { kind, color, accent, gradient }) {
-  const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
-  const layers = {
-    solid: 'none',
-    'circus-sunburst': `repeating-conic-gradient(from -5deg, ${accent} 0deg 10deg, transparent 10deg 20deg)`,
-    argyle: [
-      'radial-gradient(circle, #b99a48 0 4px, transparent 4.5px)',
-      'repeating-linear-gradient(63deg, transparent 0 47px, rgb(211 179 86 / 34%) 47px 48px, transparent 48px 96px)',
-      'repeating-linear-gradient(117deg, transparent 0 47px, rgb(211 179 86 / 24%) 47px 48px, transparent 48px 96px)',
-      `repeating-linear-gradient(63deg, transparent 0 48px, ${soft} 48px 96px)`,
-      `repeating-linear-gradient(117deg, transparent 0 48px, ${soft} 48px 96px)`,
-    ].join(', '),
-    gingham: `linear-gradient(90deg, ${soft} 50%, transparent 50%), linear-gradient(${soft} 50%, transparent 50%)`,
-    stripe: `repeating-linear-gradient(90deg, ${accent} 0 16px, transparent 16px 44px)`,
-    dots: `radial-gradient(${accent} 18%, transparent 19%)`,
-    confetti: `radial-gradient(${accent} 12%, transparent 13%), linear-gradient(60deg, transparent 46%, ${soft} 47% 53%, transparent 54%)`,
-    paper: `radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 55%), transparent 60%), radial-gradient(ellipse at 80% 90%, ${soft}, transparent 55%)`,
-  };
-  const sizes = { gingham: '56px 56px', dots: '28px 28px', confetti: '46px 46px, 92px 92px', stripe: 'auto', paper: 'auto', solid: 'auto', argyle: '108px 212px, auto, auto, auto, auto' };
-  node.style.backgroundColor = color;
-  const tile = Object.hasOwn(layers, kind) ? null : backgroundPattern(kind, accent);
-  const pattern = layers[kind] ?? tile?.image ?? 'none';
-  const size = sizes[kind] ?? tile?.size ?? 'auto';
-  const base = gradient ? cssGradient(color, gradient) : null;
-  node.style.backgroundImage = base ? (pattern === 'none' ? base : pattern + ', ' + base) : pattern;
-  node.style.backgroundSize = base && pattern !== 'none' ? size + ', auto' : size;
-}
+export { applyBackground };
 
 // Hiệu ứng bất ngờ theo chủ đề (plan cho engine hạt PixiJS); cường độ 1..3 nhân số hạt.
 export function surprisePlan(design) {

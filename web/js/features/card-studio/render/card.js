@@ -2,6 +2,7 @@ import { letteringFonts } from '../../../shared/card-studio/fonts.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
 import { containUtility } from '../../../shared/card-studio/utility-layout.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
+import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
 import { html, luminance, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
@@ -47,7 +48,7 @@ export function applyCardResponseTheme(node, card, config, signal) {
     'body-font': bodyFont.family,
     'rule-color': surface.borderColor,
     'control-ink': luminance(surface.paper) > .52 ? '#392c35' : '#fff7ee',
-    'frame-inset': (['christmas-plaid', 'leopard-print', 'circus-print'].includes(surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
+    'frame-inset': (Object.hasOwn(PRINTED_BORDERS, surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
   })) node.style.setProperty('--cs-response-' + name, value);
   const accentSticker = card.elements.find(element => element.type === 'sticker' && !element.hidden &&
     !element.props.assetId && !element.props.photoAssetIds?.length && !element.props.videoAssetId);
@@ -114,13 +115,13 @@ function paper(card, height = CARD_SIZE.height) {
   const outer = svg('rect', { width, height, rx: 6 });
   let shape = outer;
   root.append(defs);
-  if (['christmas-plaid', 'leopard-print', 'circus-print'].includes(card.border)) {
+  if (Object.hasOwn(PRINTED_BORDERS, card.border)) {
     // Lớp giấy bo tròn phủ lên vải, chừa viền đều theo chiều rộng thiệp.
     const inset = width * (card.borderThickness ?? 4) / 100;
     const christmas = card.border === 'christmas-plaid';
-    const print = christmas
-      ? patternPaint(defs, 'christmas-tartan', card.borderColor, { size: 104, rotate: 45 })
-      : patternPaint(defs, card.border === 'circus-print' ? 'circus-diamonds' : 'leopard', card.borderColor, { size: 43 });
+    const kind = PRINTED_BORDERS[card.border];
+    const print = patternPaint(defs, kind, card.borderColor, christmas
+      ? { size: 104, rotate: 45 } : { size: Object.hasOwn(ANIMAL_SKINS, kind) ? 22 : 43, bounds: size });
     const cloth = outer.cloneNode();
     cloth.setAttribute('fill', print);
     const backing = outer.cloneNode();
@@ -130,7 +131,8 @@ function paper(card, height = CARD_SIZE.height) {
   }
   if (card.border === 'deckle') shape = svg('path', { d: deckle(size) });
   root.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
-    material: card.material, texture: card.texture, patternSize: 34 }));
+    material: card.material, texture: card.texture, patternSize: 34,
+    patternOpacity: Object.hasOwn(ANIMAL_SKINS, card.pattern) ? (card.skinOpacity ?? DEFAULT_SKIN_OPACITY) / 100 : 1 }));
   const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
   if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: height - 44, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
     svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-width': .85 })));

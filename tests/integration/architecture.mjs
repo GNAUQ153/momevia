@@ -162,7 +162,7 @@ async function startFixture() {
     for (const service of ['identity', 'gifts', 'support'])
       launch(`services/${service}/server.mjs`, env);
   }
-  const backend = launch(entry, env);
+  let backend = launch(entry, env);
   const health = ['/api/auth/health', '/api/gifts/health', '/api/support/health'];
   await waitForHealth(base, health, children);
   assert.equal(children.length, legacy ? 4 : 1, 'Fixture phải khởi động đúng số process của topology.');
@@ -241,8 +241,19 @@ async function startFixture() {
     await runWorkspaceBrowser(base, browserCookie);
     const { runBrowserSmoke } = await import('../browser/smoke.mjs');
     await runBrowserSmoke(base);
+    // Browser và HTTP cùng đăng ký trên loopback. Giữ dữ liệu fixture nhưng tách hạn mức theo tiến trình.
+    if (!legacy) backend = await restartMonolith(backend, base, env);
   }
   return { base, env, ports, seededLogin, backend };
+}
+
+async function restartMonolith(backend, base, env) {
+  const exited = once(backend, 'exit');
+  assert(backend.kill(), 'Không dừng được backend fixture.');
+  await exited;
+  const restarted = launch('dev.mjs', env);
+  await waitForHealth(base, ['/api/auth/health', '/api/gifts/health', '/api/support/health'], [restarted]);
+  return restarted;
 }
 
 async function waitForHealth(base, routes, processes) {
@@ -532,11 +543,7 @@ async function runMonolith({ base, env, backend }) {
   console.log('PASS  Mất quyền Admin làm vô hiệu hóa quyền truy cập trên mọi module');
 
   // Dùng tiến trình mới để các ca kiểm tra hạn mức có bộ đếm riêng.
-  const exited = once(backend, 'exit');
-  backend.kill();
-  await exited;
-  const restarted = launch('dev.mjs', env);
-  await waitForHealth(base, ['/api/auth/health'], [restarted]);
+  await restartMonolith(backend, base, env);
   for (let i = 0; i < 6; i++) {
     const result = await request(base, '/api/support/requests', {
       method: 'POST',

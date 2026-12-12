@@ -18,7 +18,7 @@ Backend modular monolith với 7 module nghiệp vụ, service/repository và My
 
 ## Ma trận nghiệp vụ và điều kiện release
 
-Đối chiếu `PHASE02_BUSINESS_REGRESSION.md` (BR01–BR12); audit tĩnh không chạy các ca này. CI hiện có kiểm thử unit, HTTP, browser, MySQL fixture và gói release. Ghi SHA, run ID và kết quả trước khi nghiệm thu bản triển khai.
+Audit tĩnh không chạy kiểm thử nghiệp vụ. CI hiện có kiểm thử unit, HTTP, browser, MySQL fixture và gói release. Ghi SHA, run ID và kết quả trước khi nghiệm thu bản triển khai.
 
 | Vai trò | Phạm vi đã có kiểm thử | Chưa được chứng minh bởi audit này |
 | --- | --- | --- |

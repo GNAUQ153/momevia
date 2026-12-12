@@ -8,6 +8,7 @@ Mỗi tỷ lệ trả về số đạt, mẫu số và thương số từ 0 đ�
 
 | Chỉ số | Mẫu số | Tử số hoặc giá trị |
 | --- | --- | --- |
+| Lượt tạo thiệp | Mã thiệp riêng biệt có sự kiện `card_started` trong kỳ | Khi khách đăng nhập để lưu, máy chủ dùng lại mã lượt tạo ban đầu. Thử lại cùng mã chỉ tính một lần. |
 | Truy cập → chỉnh (Tổng) | Mã phiên riêng biệt có sự kiện `visit` trong kỳ, gồm cả phiên ghé rồi rời | Trong các phiên đó, số phiên có ít nhất một `trial_edited` hoặc `edit_started` trong cùng kỳ |
 | Trial → nháp | Mã trial đã sửa | Trial có máy chủ xác nhận tạo nháp từ cùng mã mutation sau đăng nhập |
 | Nháp → chỉnh/lưu/hoàn thành | Nháp Sender mới | Sửa nội dung, lưu thành công, hoặc vượt kiểm tra nội dung khi yêu cầu preflight. Thiếu riêng quyền Premium vẫn đủ tiêu chí nội dung |
@@ -32,6 +33,8 @@ Lượt ghé được ghi trước khi biết khách sẽ chọn loại thiệp 
 Các chỉ số như **nháp → chỉnh** vẫn dùng mẫu số của chính loại đang lọc. Trường `visits` trong nhóm đếm các mã phiên ghé riêng biệt theo nhãn lúc ghi. Lượt ghé chung mang nhãn `unspecified`. Báo cáo giữ nhãn đã ghi kể cả khi khách chỉnh nhiều loại thiệp trong một phiên.
 
 ## Nguồn và chống trùng
+
+Endpoint thống kê chờ kết quả ghi cho sự kiện hợp lệ. Khi thu thập tắt, endpoint trả header `X-Momevia-Journey: disabled` và trình duyệt dừng gửi trong trang hiện tại. Nếu bị giới hạn (429), hàng đợi đầy hoặc ghi lỗi (503), trình duyệt thử lại tối đa hai lần theo `Retry-After`, giữ nguyên mã sự kiện và phiên. Mỗi tiến trình giới hạn 600 yêu cầu mỗi phút và tối đa 60 theo phiên. Đóng trang sớm có thể làm mất lần thử lại. Số lần ghi lỗi hoặc bị bỏ trong báo cáo có thể gồm cả lần gửi được khôi phục sau đó. Không dùng số này để cộng bù lượt tạo thiệp.
 
 Một phiên chỉ được tính một lần khi sửa cùng một nháp hoặc bản dùng thử. Hai phiên chỉnh cùng một nháp có thể đóng góp hai lượt vào tỷ lệ truy cập → chỉnh. Mẫu số của tỷ lệ nháp → chỉnh vẫn tính một nháp. Với dữ liệu cũ, báo cáo chỉ tính được các phiên chỉnh mà hệ thống đã ghi lại.
 

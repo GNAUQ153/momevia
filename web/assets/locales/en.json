@@ -1,4 +1,5 @@
 {
+  "journey.activity.cardStarts": "Card starts",
   "admin.studioCatalog.nameColumn": "Name / ID",
   "admin.studioCatalog.priceFor": "Price (VND) for {name}",
   "admin.studioResources.lastChanged": "Last updated",

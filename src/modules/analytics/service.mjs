@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { cardStudioType } from '../../../web/js/shared/card-type.js';
 import { cardTypes, journeyReport, reportWindow, retention, trafficReport } from './report.mjs';
 
@@ -10,7 +11,7 @@ export function sourceCard(object) {
 }
 
 const subjects = {
-  visit: 'session', trial_edited: 'trial', draft_created: 'draft', edit_started: 'draft',
+  visit: 'session', card_started: 'trial', trial_edited: 'trial', draft_created: 'draft', edit_started: 'draft',
   draft_saved: 'draft', draft_completed: 'draft', gift_published: 'gift',
   interactive_open: 'gift', reply_sent: 'gift', rsvp_sent: 'gift',
   link_copied: 'gift', share_opened: 'gift', share_completed: 'gift', image_downloaded: 'gift',
@@ -26,20 +27,33 @@ export class JourneyService {
     this.dropped = 0;
   }
   run(work) {
-    // Product requests never await analytics or log the request that failed.
-    if (!this.enabled) return;
-    if (this.pending.size >= 128) { this.dropped++; return; }
-    const job = Promise.resolve().then(work).catch(() => { this.dropped++; }).finally(() => this.pending.delete(job));
+    // Only the analytics endpoint awaits the outcome. Product hooks stay non-blocking.
+    if (!this.enabled) return false;
+    if (this.pending.size >= 128) { this.dropped++; return false; }
+    const job = Promise.resolve().then(work).then(result => result !== false)
+      .catch(() => { this.dropped++; return false; }).finally(() => this.pending.delete(job));
     this.pending.add(job);
+    return job;
+  }
+  async persist(method, row) {
+    // Retry a transient storage failure once, using the exact same hashed key and timestamp.
+    try { await this.repository[method](row); }
+    catch (error) {
+      if (!['ECONNRESET', 'ETIMEDOUT', 'PROTOCOL_CONNECTION_LOST', 'ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(error?.code)) throw error;
+      await wait(100);
+      if (!this.enabled) return false;
+      await this.repository[method](row);
+    }
+    return true;
   }
   alias(domain, value) {
     return createHmac('sha256', this.secret).update('mvp-journey-v1:' + domain + ':' + value.toLowerCase()).digest('hex');
   }
   async write(type, id, card = 'unspecified', { related = null, session = null, operation = null, at = this.now() } = {}) {
-    if (!this.enabled || !Object.hasOwn(subjects, type) || !uuid(id) || !cardTypes.includes(card)) return;
-    if (perSession.has(type) && !uuid(session)) return;
+    if (!this.enabled || !Object.hasOwn(subjects, type) || !uuid(id) || !cardTypes.includes(card)) return false;
+    if (perSession.has(type) && !uuid(session)) return false;
     const timestamp = new Date(at).getTime();
-    if (!Number.isFinite(timestamp) || timestamp < this.now() - retention || timestamp > this.now()) return;
+    if (!Number.isFinite(timestamp) || timestamp < this.now() - retention || timestamp > this.now()) return false;
     const subject = this.alias(subjects[type], id);
     const sessionKey = uuid(session) ? this.alias('session', session) : null;
     const relation = type === 'draft_created' ? 'trial' : type === 'gift_published' ? 'draft' : null;
@@ -47,16 +61,16 @@ export class JourneyService {
     const row = { type, card, subject, session: sessionKey,
       related: relation && uuid(related) ? this.alias(relation, related) : null, at: new Date(timestamp).toISOString(),
       key: this.alias(type, subject + occurrence) };
-    await this.repository.insert(row);
+    return this.persist('insert', row);
   }
-  record(...args) { this.run(() => this.write(...args)); }
+  record(...args) { return this.run(() => this.write(...args)); }
   // Mỗi phiên một dòng: phiên và mã khách đều băm bằng khóa máy chủ, trình duyệt gửi lại cũng không nhân đôi.
   async writeSiteVisit({ session, visitor, source, detail, device, landing, returning, at = this.now() }) {
-    if (!this.enabled || !uuid(session) || !uuid(visitor) || typeof this.repository.insertVisit !== 'function') return;
-    await this.repository.insertVisit({ key: this.alias('site-visit', session), visitor: this.alias('visitor', visitor),
+    if (!this.enabled || !uuid(session) || !uuid(visitor) || typeof this.repository.insertVisit !== 'function') return false;
+    return this.persist('insertVisit', { key: this.alias('site-visit', session), visitor: this.alias('visitor', visitor),
       source, detail: detail ?? null, device, landing, returning: Boolean(returning), at: new Date(at).toISOString() });
   }
-  recordSiteVisit(visit) { this.run(() => this.writeSiteVisit(visit)); }
+  recordSiteVisit(visit) { return this.run(() => this.writeSiteVisit(visit)); }
   published(draftId, gift) {
     this.record('gift_published', gift.id, sourceCard(gift), { related: draftId, at: gift.createdAt });
   }

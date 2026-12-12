@@ -68,14 +68,15 @@ export function journeySummary(report, kind = 'all') {
   const rate = value => value.denominator ? `${count.format(value.numerator)} / ${count.format(value.denominator)} · ${percent.format(value.rate)}` : text('journey.noSample');
   const elapsed = data.draftToLinkTime;
   // Visit events are recorded before a card type is known.
-  const activity = kind === 'all' ? ['visits', 'drafts', 'gifts', 'interactiveSessions'] : ['drafts', 'gifts', 'interactiveSessions'];
+  const activity = ['cardStarts', 'drafts', 'gifts', 'interactiveSessions'];
+  if (kind === 'all') activity.unshift('visits');
   return `<p>${text('journey.window',{from:vnTime(report.from,locale),to:vnTime(report.to,locale)})}</p>
     ${!report.collectionEnabled ? `<p role="status">${text('journey.stopped')}</p>` : ''}
     ${report.droppedSinceStart ? `<p role="status">${text('journey.incomplete',{count:report.droppedSinceStart})}</p>` : ''}
     ${report.purgeFailedSinceStart ? `<p role="status">${text('journey.purge')}</p>` : ''}
     ${Object.hasOwn(report, 'traffic') ? trafficSummary(report.traffic) : ''}
     <section class="finance-panel admin-data-panel"><h2>${text('journey.activity')}</h2><div class="admin-metric-grid">
-      ${activity.map(key => metric(text('journey.activity.'+key), count.format(data[key]))).join('')}
+      ${activity.map(key => metric(text('journey.activity.'+key), data[key] == null ? '—' : count.format(data[key]))).join('')}
     </div></section>
     <section class="finance-panel admin-data-panel"><h2>${text('journey.senderStages')}</h2><p>${text('journey.ratios')}</p><div class="admin-metric-grid">
       ${metric(text('journey.visitToEdit'), kind === 'all' ? rate(data.visitToEdit) : text('journey.visitToEditOverallOnly'))}

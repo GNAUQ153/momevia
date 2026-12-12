@@ -1,4 +1,5 @@
 {
+  "journey.activity.cardStarts": "Lượt tạo thiệp",
   "admin.studioCatalog.nameColumn": "Tên / mã",
   "admin.studioCatalog.priceFor": "Giá (VND) của {name}",
   "admin.studioResources.lastChanged": "Cập nhật gần nhất",

@@ -15,22 +15,41 @@ function fields(body, names) {
 }
 
 export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }) {
-  const limiter = new RateLimiter({ limit: 600, windowMs: 60000, maxKeys: 1 });
-  function accept(req) {
-    if (!analytics?.enabled) return false;
+  const total = new RateLimiter({ limit: 600, windowMs: 60000, maxKeys: 1 });
+  const sessions = new RateLimiter({ limit: 60, windowMs: 60000 });
+  function accept(req, res) {
+    if (!analytics?.enabled) {
+      res.setHeader('x-momevia-journey', 'disabled');
+      return false;
+    }
     if (req.headers['sec-fetch-site'] !== 'same-origin' || !req.headers.origin) return false;
-    if (!limiter.consume('total')) throw localizedError(429, 'errors.rateLimit');
-    if (!randomId(sessionFrom(req))) throw invalid();
+    const id = sessionFrom(req);
+    const key = randomId(id) ? id.toLowerCase() : 'invalid';
+    // A throttled session must not consume the shared quota on retries.
+    const retry = Math.max(total.retryAfterSeconds('total'), sessions.retryAfterSeconds(key));
+    if (retry) {
+      res.setHeader('Retry-After', String(retry));
+      throw localizedError(429, 'errors.rateLimit');
+    }
+    total.consume('total');
+    sessions.consume(key);
+    if (key === 'invalid') throw invalid();
     return true;
   }
-  const done = res => sendJson(res, 200, {});
+  async function done(res, observation) {
+    if (await observation === false) {
+      res.setHeader('Retry-After', '1');
+      throw localizedError(503, 'errors.unavailable');
+    }
+    sendJson(res, 200, {});
+  }
   designs.router.on('POST', '/journey', async ({ req, res }) => {
-    if (!accept(req)) return done(res);
+    if (!accept(req, res)) return done(res);
     const body = await parseJson(req, 512);
     const session = sessionFrom(req);
     if (body.type === 'visit') {
       fields(body, ['type']);
-      analytics.record('visit', session);
+      return done(res, analytics.record('visit', session));
     } else if (body.type === 'site_visit') {
       fields(body, ['type', 'visitor', 'source', 'detail', 'device', 'landing', 'returning']);
       const { visitor, source, detail, device, landing, returning } = body;
@@ -39,28 +58,29 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
         || (detail !== null && (source !== 'other' || !validTrafficDetail(detail)))) throw invalid();
       // Lượt vào của Admin không tính vào số khách.
       const actor = await resolveUser(req, undefined, false).catch(() => null);
-      if (actor?.role !== 'admin') analytics.recordSiteVisit({ session, visitor, source, detail, device, landing, returning });
-    } else if (body.type === 'trial_edited') {
+      if (actor?.role !== 'admin') return done(res, analytics.recordSiteVisit({ session, visitor, source, detail, device, landing, returning }));
+    } else if (body.type === 'trial_edited' || body.type === 'card_started') {
       fields(body, ['type','id','card']);
       if (!randomId(body.id) || !cardTypes.includes(body.card)) throw invalid();
-      analytics.record(body.type, body.id, body.card, { session });
+      if (body.type === 'card_started' && body.card === 'unspecified') throw invalid();
+      return done(res, analytics.record(body.type, body.id, body.card, { session }));
     } else {
       fields(body, ['type','id']);
       if (!uuid(body.id) || !(actions.includes(body.type) || body.type === 'edit_started')) throw invalid();
       const actor = await resolveUser(req);
       if (body.type === 'edit_started') {
         const design = await designs.service.get(actor, body.id);
-        if (design.provenance?.purpose !== 'creator') analytics.record(body.type, design.id, sourceCard(design), { session });
+        if (design.provenance?.purpose !== 'creator') return done(res, analytics.record(body.type, design.id, sourceCard(design), { session }));
       } else {
         const gift = await gifts.service.giftsRepo.get(body.id);
         if (!gift || gift.userId !== actor.sub) throw localizedError(404, 'errors.gift.notFound');
-        analytics.record(body.type, gift.id, sourceCard(gift));
+        return done(res, analytics.record(body.type, gift.id, sourceCard(gift)));
       }
     }
-    done(res);
+    return done(res);
   });
   gifts.router.on('POST', '/gifts/:slug/interactive-open', async ({ req, res, params, url }) => {
-    if (!accept(req)) return done(res);
+    if (!accept(req, res)) return done(res);
     const at = analytics.now();
     fields(await parseJson(req, 128), []);
     const invite = url.searchParams.get('invite');
@@ -73,9 +93,9 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
     requireGiftGrant(gift, readGiftGrant(req), gifts.service.config?.jwtSecret);
     const actor = await resolveUser(req, undefined, false);
     if (actor?.sub !== gift.userId && (gift.recipientMode !== 'self' || receipt)) {
-      analytics.record('interactive_open', gift.id, sourceCard(gift), { session: sessionFrom(req), at });
+      return done(res, analytics.record('interactive_open', gift.id, sourceCard(gift), { session: sessionFrom(req), at }));
     }
-    done(res);
+    return done(res);
   });
   designs.router.on('GET', '/admin/journey', async ({ req, res, url }) => {
     if ((await resolveUser(req)).role !== 'admin') throw localizedError(403, 'errors.forbidden');
@@ -87,5 +107,5 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
       throw localizedError(503, 'errors.unavailable');
     }
   });
-  return { close: () => limiter.close() };
+  return { close() { sessions.close(); total.close(); } };
 }

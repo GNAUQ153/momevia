@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `9e259b5` - chore(admin): gỡ trang Đơn hàng lịch sử và Giám sát thanh toán của chợ mẫu cũ (2026-12-12)
 - `b62b339` - chore(assets): gỡ ảnh event-cards, biến thể bìa/thu nhỏ và mẫu CSV không còn dùng (2026-12-12)
 - `2c53f92` - Merge pull request #91 from GNAUQ153/feat/card-studio-ink-and-stickers (2026-12-12)
 - `3c8e597` - Merge pull request #90 from GNAUQ153/redesign-ui (2026-12-11)
 - `1b846f6` - feat(card-plan): đợt sale giá gói theo lịch, thống kê admin và hộp xác nhận khi lưu (2026-12-11)
 - `626a486` - feat(card-studio): enhance RSVP functionality and update utility rendering (2026-12-10)
-- `6ccf18c` - Merge pull request #89 from GNAUQ153:feat/gift-reader-relay-performance (2026-12-10)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

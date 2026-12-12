@@ -256,6 +256,10 @@ try {
     await assert.rejects(admin.execute(`INSERT INTO gifts(id,slug,user_id,template_id,recipient_name,sender_name,message,reply_count,created_at,expires_at,payload,source_kind)
       VALUES (?,?,?,NULL,'Mai','An','invalid',0,?,?,'{}','blank')`,[uuid(),uuid(),owner,date(now),date(later)]),{code:'ER_CHECK_CONSTRAINT_VIOLATED'});
   });
+  // Hoàn tất chuỗi migration 013–019 trước 020; Auth acceptance kiểm tra đủ lịch sử schema.
+  for (const name of ['013_canvas_library', '014_canvas_audio', '015_music_library', '016_recipient_naming',
+    '017_payment_scope_keys', '018_publication_credits', '019_publication_repurchases'])
+    await admin.query(await fs.readFile(new URL(`../../database/migrations/${name}.sql`, import.meta.url), 'utf8'));
   await check('Auth V5.2B: migration 020 through latest, legacy session preservation and exact schema metadata', async () => {
     const secret = 'isolated-auth-session-fixture-secret';
     const users = new MySqlUsersRepository(db);

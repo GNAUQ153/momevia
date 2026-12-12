@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
-import { sessionToken, cookie } from '../../shared/security.mjs';
+import { sessionToken, sessionTtlSeconds, cookie } from '../../shared/security.mjs';
 import { oauthStateCookie, readOAuthState } from './oauth-state.mjs';
 import { clearPendingVerification } from './pending-verification.mjs';
 import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
@@ -45,7 +45,7 @@ export class IdentityService {
     return this.users.get(user.id);
   }
   async issueSession(res, user, cookies = []) {
-    res.setHeader('set-cookie', [cookie('session', await this.sessions.create(user), 7 * 86400), ...cookies, clearPendingVerification()]);
+    res.setHeader('set-cookie', [cookie('session', await this.sessions.create(user), sessionTtlSeconds), ...cookies, clearPendingVerification()]);
     // Thống kê lượt đăng nhập theo ngày cho Admin; tự bỏ qua lỗi, không chặn đăng nhập.
     await this.logins?.record(user.id);
   }

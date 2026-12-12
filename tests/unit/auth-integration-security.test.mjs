@@ -101,6 +101,69 @@ test('HTTP: OTP thật trong fixture, reset một lần và loại phiên creden
   assert.equal((await f.call('/sessions', 200, { cookie: recovered.cookie })).data.sessions.length, 1);
 });
 
+test('Gia hạn cookie của đúng trình duyệt đang hoạt động, giữ nguyên phiên khác và quyền thu hồi', async t => {
+  const f = await fixture(t);
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const a = await f.register('active@example.test');
+  const b = await f.login('active@example.test');
+  const body = { expectedUserId: a.data.user.id };
+  const renew = (cookie, status = 200) => f.call('/sessions/renew', status, { cookie, body });
+  const path = '/sessions/renew';
+  const claims = cookie => verifySession(cookie.slice('session='.length), secret);
+  const first = claims(a.cookie);
+  const other = f.sessions.repository.get(claims(b.cookie).jti);
+  assert.equal((await renew(a.cookie)).cookie, undefined);
+  now += 3600_000;
+  assert.equal((await renew(undefined, 401)).cookie, undefined);
+  await f.call(path, 401, { cookie: a.cookie, body: { expectedUserId: 'another-user' } });
+  const [fresh, concurrent] = await Promise.all([renew(a.cookie), renew(a.cookie)]);
+  assert.equal(fresh.cookie, concurrent.cookie);
+  assert.match(fresh.headers.get('set-cookie'), /HttpOnly; SameSite=Lax; Max-Age=604800/);
+  assert.deepEqual(fresh.data, { renewAfterSeconds: 3600 });
+  assert.deepEqual(claims(fresh.cookie), { ...first, exp: first.exp + 3600 });
+  assert.equal((await renew(fresh.cookie)).cookie, undefined);
+  assert.deepEqual(f.sessions.repository.get(other.id), other);
+  assert.equal(f.sessions.repository.all().length, 2);
+  now = first.exp * 1000;
+  await renew(a.cookie, 401);
+  await renew(b.cookie, 401);
+  assert.equal((await f.call('/me', 200, { cookie: fresh.cookie })).data.user.id, a.data.user.id);
+  await f.call('/logout', 200, { cookie: fresh.cookie, body: {} });
+  assert.equal((await renew(fresh.cookie, 401)).cookie, undefined);
+});
+
+test('MySQL: chỉ gia hạn đúng hàng phiên đang hoạt động, dưới khóa tài khoản và phiên', async () => {
+  const user = { id: 'sender', role: 'sender', credentialVersion: 3 };
+  const token = signSession(user, secret, 60), claims = verifySession(token, secret);
+  let version = 3, active = true, writes = 0;
+  const client = { withTransaction: fn => fn({ async execute(sql, args) {
+    if (sql.startsWith('SELECT * FROM users')) {
+      assert.match(sql, /FOR UPDATE/);
+      return [[{ id: user.id, role: user.role, created_at: '2026-12-01 00:00:00.000', legacy_payload: { credentialVersion: version } }]];
+    }
+    assert.match(sql, /id=\? AND user_id=\? AND expires_at > UTC_TIMESTAMP/);
+    assert.deepEqual(args.slice(-2), [claims.jti, user.id]);
+    if (sql.startsWith('SELECT expires_at')) {
+      assert.match(sql, /FOR UPDATE/);
+      return [active ? [{ expires_at: new Date(claims.exp * 1000) }] : []];
+    }
+    assert.match(sql, /^UPDATE sessions SET expires_at=/);
+    writes++;
+    return [{ affectedRows: 1 }];
+  } }) };
+  const sessions = new MySqlSessionStore(client, {}, secret);
+  const next = await sessions.renew(token, user.id);
+  assert.equal(verifySession(next.token, secret).jti, claims.jti);
+  assert(next.exp > claims.exp);
+  version++;
+  assert.equal(await sessions.renew(token, user.id), null);
+  version--; active = false;
+  assert.equal(await sessions.renew(token, user.id), null);
+  assert.equal(writes, 1);
+});
+
 test('MySQL: xác thực dưới khóa user/session, không ghi khi session đã bị thu hồi', async () => {
   const user = { id: 'alice', role: 'sender', credentialVersion: 1 };
   const token = signSession(user, secret), claims = verifySession(token, secret);

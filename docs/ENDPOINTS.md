@@ -6,6 +6,7 @@ Các đường dẫn dưới đây tương đối với `/api` trên cùng origi
 | --- | --- | --- | --- |
 | GET | `/auth/providers` | Public | Trạng thái cấu hình OAuth |
 | GET | `/auth/me` | Public | Người dùng hiện tại hoặc null |
+| POST | `/auth/sessions/renew` | Cookie phiên còn hạn | Khi người dùng thao tác trên tab đang hiển thị, gửi `{ expectedUserId }` để kiểm tra tài khoản. Chỉ gia hạn phiên của cookie hiện tại lên 7 ngày, tối đa mỗi giờ một lần. Trả `renewAfterSeconds` và cập nhật cookie HttpOnly khi cần. |
 | POST | `/auth/register` | Public | Đăng ký email: `name`,`email`,`password`,`confirmPassword`; 201 + session |
 | POST | `/auth/login` | Public | Đăng nhập email: `email`,`password`; 200 + session |
 | POST | `/auth/demo` | Dev only | Đăng nhập demo; body: `name`, `deviceId` |

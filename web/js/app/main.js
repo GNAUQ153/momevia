@@ -12,6 +12,7 @@ import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
 import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
+import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
 import { ensureFullStyles } from '../core/client-styles.js';
@@ -756,7 +757,15 @@ async function render({ transition = false, resetScroll = false } = {}) {
     }
   }
 }
+let sessionActivity;
 function setUser(user) {
+  if (state.user?.id !== user?.id) {
+    sessionActivity?.abort();
+    if (user?.id) {
+      sessionActivity = new AbortController();
+      trackSessionActivity(document, api, user.id, sessionActivity.signal);
+    }
+  }
   state.user = user;
 }
 let modalReturnFocus = null;

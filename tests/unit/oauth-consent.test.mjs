@@ -11,8 +11,9 @@ const config = { baseUrl: 'https://momevia.example', jwtSecret: 'fixture-only-oa
   googleId: 'google-fixture', googleSecret: 'google-fixture-secret', googleCallback: 'https://momevia.example/api/auth/google/callback',
   zaloId: 'zalo-fixture', zaloSecret: 'zalo-fixture-secret', zaloCallback: 'https://momevia.example/api/auth/zalo/callback' };
 function fixture() {
-  const rows = [], issued = [], exchanges = [];
+  const rows = [], issued = [], exchanges = [], profiles = {};
   const users = { findByProvider: async (provider, id) => rows.find(row => row.provider === provider && row.providerId === id),
+    findByEmail: async email => rows.find(row => row.provider === 'email' && row.email === email),
     insert: async user => { rows.push(user); return user; }, update: async (id, patch) => Object.assign(rows.find(row => row.id === id), patch) };
   const service = new IdentityService({ users, sessions: { create: async user => { issued.push(user.id); return 'fixture-session'; } }, config });
   const router = new Router();
@@ -38,11 +39,14 @@ function fixture() {
       exchanges.push({ host, verifier: options.body.get('code_verifier') });
       return Response.json({ access_token: options.body.get('code') });
     }
-    if (host === 'openidconnect.googleapis.com') return Response.json({ sub: options.headers.authorization.slice(7), name: 'Test Google' });
+    if (host === 'openidconnect.googleapis.com') {
+      const sub = options.headers.authorization.slice(7);
+      return Response.json({ sub, name: 'Test Google', ...profiles[sub] });
+    }
     if (host === 'graph.zalo.me') return Response.json({ id: options.headers.access_token, name: 'Test Zalo' });
     throw new Error('Unexpected fetch');
   };
-  return { rows, issued, exchanges, service, call, start, callback, mockFetch };
+  return { rows, issued, exchanges, profiles, service, call, start, callback, mockFetch };
 }
 
 for (const provider of ['google', 'zalo']) {
@@ -65,7 +69,7 @@ for (const provider of ['google', 'zalo']) {
       assert.equal(denied.status, 302);
       assert.match(denied.headers.location, /\/register\?oauth=consent$/);
       assert.equal(f.rows.length, 0); assert.equal(f.issued.length, 0);
-      assert.match(denied.headers['set-cookie'], /Max-Age=0/);
+      assert.match(denied.headers['set-cookie'].join('\n'), new RegExp(`oauth_${provider}=; [^\\n]*Max-Age=0`));
       const register = await f.start(provider, { consent: { ...registrationConsent(true, true), acceptedAt: 'fake', source: 'fake' }, role: 'admin' });
       assert.equal(register.result.status, 200);
       const opened = await f.callback(provider, register);
@@ -153,4 +157,87 @@ test('Callback lỗi chuyển về /login kèm lý do cố định, không trả
     assert.ok(logged.some(line => line === 'Momevia OAuth google callback: server (Error)'));
     assert.ok(logged.every(line => !line.includes('db down') && !line.includes('fixture')));
   } finally { globalThis.fetch = previous; console.error = log; }
+});
+
+const cookieNamed = (result, name) => [result.headers['set-cookie']].flat().find(value => value?.startsWith(`${name}=`));
+
+for (const provider of ['google', 'zalo']) {
+  test(`${provider}: đăng nhập tài khoản mới giữ hồ sơ tạm, chỉ cần xác nhận chính sách là tạo xong`, async () => {
+    const f = fixture(); const previous = globalThis.fetch; globalThis.fetch = f.mockFetch;
+    try {
+      const denied = await f.callback(provider, await f.start(provider));
+      assert.match(denied.headers.location, /\/register\?oauth=consent$/);
+      const pendingCookie = cookieNamed(denied, 'oauth_pending');
+      assert.match(pendingCookie, /HttpOnly; SameSite=Lax; Max-Age=600/);
+      const cookie = pendingCookie.split(';')[0];
+      const shown = await f.call('/oauth/pending', { cookie });
+      assert.deepEqual(shown.data.pending, { provider, name: `Test ${provider === 'google' ? 'Google' : 'Zalo'}`, email: null, avatar: null });
+      assert.equal(f.rows.length, 0); assert.equal(f.issued.length, 0);
+      for (const consent of [undefined, registrationConsent(true, false)])
+        assert.equal((await f.call('/oauth/complete', { body: { consent }, cookie })).status, 400);
+      assert.equal((await f.call('/oauth/complete', { body: { consent: { ...registrationConsent(true, true), version: 'old' } }, cookie })).status, 409);
+      assert.equal(f.rows.length, 0);
+      const done = await f.call('/oauth/complete', { body: { consent: registrationConsent(true, true) }, cookie });
+      assert.equal(done.status, 200); assert.equal(done.data.user.name, f.rows[0].name);
+      assert.equal(f.rows.length, 1); assert.equal(f.issued.length, 1);
+      assert.equal(f.rows[0].providerId, 'person-1'); assert.equal(f.rows[0].role, 'sender');
+      assert.equal(f.rows[0].registrationConsent.source, `${provider}-registration`);
+      assert.match(f.rows[0].registrationConsent.policyDigest, /^[a-f0-9]{64}$/);
+      assert.match(cookieNamed(done, 'oauth_pending'), /Max-Age=0/);
+      const saved = structuredClone(f.rows[0].registrationConsent);
+      // Gửi lại cùng cookie (bấm hai lần) chỉ đăng nhập tài khoản vừa tạo, không tạo thêm hay ghi đè bằng chứng.
+      assert.equal((await f.call('/oauth/complete', { body: { consent: registrationConsent(true, true) }, cookie })).status, 200);
+      assert.equal(f.rows.length, 1); assert.deepEqual(f.rows[0].registrationConsent, saved);
+      // Lần sau bấm "Đăng nhập bằng Google/Zalo" vào thẳng studio.
+      const again = await f.callback(provider, await f.start(provider));
+      assert.match(again.headers.location, /\/studio\?login=success$/);
+      assert.equal(f.issued.length, 3);
+    } finally { globalThis.fetch = previous; }
+  });
+}
+
+test('Hồ sơ tạm: thiếu, bị sửa hoặc hết hạn thì không tạo tài khoản; huỷ sẽ xoá cookie', async () => {
+  const f = fixture(); const previous = globalThis.fetch; globalThis.fetch = f.mockFetch;
+  try {
+    assert.equal((await f.call('/oauth/pending')).data.pending, null);
+    const missing = await f.call('/oauth/complete', { body: { consent: registrationConsent(true, true) } });
+    assert.equal(missing.status, 403);
+    const cookie = cookieNamed(await f.callback('google', await f.start('google')), 'oauth_pending').split(';')[0];
+    const [payload, mac] = cookie.slice('oauth_pending='.length).split('.');
+    const altered = { ...JSON.parse(Buffer.from(payload, 'base64url').toString()), id: 'someone-else' };
+    const tampered = `oauth_pending=${Buffer.from(JSON.stringify(altered)).toString('base64url')}.${mac}`;
+    assert.equal((await f.call('/oauth/pending', { cookie: tampered })).data.pending, null);
+    assert.equal((await f.call('/oauth/complete', { body: { consent: registrationConsent(true, true) }, cookie: tampered })).status, 403);
+    const realNow = Date.now;
+    try { Date.now = () => realNow() + 601_000;
+      assert.equal((await f.call('/oauth/complete', { body: { consent: registrationConsent(true, true) }, cookie })).status, 403);
+    } finally { Date.now = realNow; }
+    const cleared = await f.call('/oauth/pending/clear', { body: {}, cookie });
+    assert.equal(cleared.status, 200); assert.match(cleared.headers['set-cookie'], /^oauth_pending=; .*Max-Age=0/);
+    assert.equal(f.rows.length, 0); assert.equal(f.issued.length, 0);
+  } finally { globalThis.fetch = previous; }
+});
+
+test('Google: email đã xác minh trùng tài khoản mật khẩu được đưa về đăng nhập, không tạo tài khoản thứ hai', async () => {
+  const f = fixture(); const previous = globalThis.fetch; globalThis.fetch = f.mockFetch;
+  try {
+    f.rows.push({ id: 'password-user', provider: 'email', providerId: 'an@example.com', email: 'an@example.com', role: 'sender' });
+    f.profiles['person-1'] = { email: 'An@Example.com', email_verified: true };
+    for (const flow of [await f.start('google'), await f.start('google', { consent: registrationConsent(true, true) })]) {
+      const result = await f.callback('google', flow);
+      assert.equal(result.headers.location, 'https://momevia.example/login?oauth=password&provider=google');
+      assert.equal(cookieNamed(result, 'oauth_pending').includes('Max-Age=0'), true);
+    }
+    assert.equal(f.rows.length, 1); assert.equal(f.issued.length, 0);
+    // Email chưa được Google xác minh thì không suy ra là cùng người: vẫn đi bước đăng ký bình thường.
+    f.profiles['person-1'] = { email: 'an@example.com', email_verified: false };
+    const unverified = await f.callback('google', await f.start('google'));
+    assert.match(unverified.headers.location, /\/register\?oauth=consent$/);
+    // Tài khoản Google đã liên kết từ trước vẫn đăng nhập bình thường dù trùng email.
+    f.rows.push({ id: 'google-user', provider: 'google', providerId: 'person-1', name: 'Google', email: 'an@example.com', role: 'sender' });
+    f.profiles['person-1'] = { email: 'an@example.com', email_verified: true };
+    const linked = await f.callback('google', await f.start('google'));
+    assert.match(linked.headers.location, /\/studio\?login=success$/);
+    assert.deepEqual(f.issued, ['google-user']);
+  } finally { globalThis.fetch = previous; }
 });

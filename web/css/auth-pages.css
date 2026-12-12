@@ -726,6 +726,68 @@ body.is-auth-entry #site-footer {
   border-radius: 7px;
 }
 
+/* Bước xác nhận chính sách khi đăng ký bằng Google/Zalo: tài khoản đã chọn và một nút tạo tài khoản. */
+.auth-oauth-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--auth-divider-line);
+  border-radius: 14px;
+  background: var(--auth-paper);
+}
+
+.auth-oauth-identity .auth-provider-logo {
+  width: 32px;
+  height: 32px;
+}
+
+.auth-oauth-identity__copy {
+  min-width: 0;
+}
+
+.auth-oauth-identity__name,
+.auth-oauth-identity__email {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.auth-oauth-identity__name {
+  color: var(--auth-ink);
+  font-weight: 750;
+}
+
+.auth-oauth-identity__email {
+  color: var(--auth-muted);
+  font-size: .875rem;
+}
+
+.auth-oauth-pending__note {
+  margin: 0;
+  color: var(--auth-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.auth-panel .auth-oauth-pending__other {
+  justify-self: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--auth-link);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.auth-panel .auth-oauth-pending__other:focus-visible {
+  outline: 3px solid var(--auth-focus);
+  outline-offset: 3px;
+}
+
 .auth-page .auth-provider-note {
   margin: 0;
   color: var(--auth-muted);

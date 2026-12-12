@@ -234,9 +234,51 @@ export async function runAuthEntryBrowser(base) {
       assert.deepEqual(start.body, { consent: { terms: true, privacy: true, version: registrationPolicyVersion } });
     }
     assert.equal(legacyGoogleGets, 0);
+    // Đăng nhập Google với tài khoản chưa có: chỉ hiện tài khoản đã chọn và hai ô đồng ý, không có form mật khẩu.
+    const completes = []; let cleared = 0;
+    await page.route('**/api/auth/oauth/pending', route => route.fulfill({ json: { pending: cleared ? null
+      : { provider: 'google', name: 'Lan <b>Anh</b>', email: 'lan@example.com', avatar: null } } }));
+    await page.route('**/api/auth/oauth/complete', async route => {
+      completes.push(route.request().postDataJSON());
+      await route.fulfill({ status: 403, json: { messageKey: 'errors.auth.oauthPendingExpired' } });
+    });
+    await page.route('**/api/auth/oauth/pending/clear', async route => { cleared++; await route.fulfill({ json: { ok: true } }); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base + '/register?oauth=consent');
+    const finish = page.locator('#oauth-complete-form');
+    await finish.waitFor();
+    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Finish signing up', 'Bước trước đã chuyển giao diện sang tiếng Anh');
+    assert.equal(await finish.locator('.auth-oauth-identity__name').textContent(), 'Lan <b>Anh</b>');
+    assert.equal(await finish.locator('.auth-oauth-identity__email').textContent(), 'lan@example.com');
+    assert.equal(await page.locator('input[type="password"], #register-form, [data-auth-provider-url]').count(), 0);
+    assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), 390);
+    const finishError = finish.locator('#auth-form-error');
+    assert.equal(await finishError.isHidden(), true, 'Không hiện hộp đỏ khi người dùng chưa làm gì');
+    await finish.locator('[type="submit"]').click();
+    await finishError.waitFor();
+    assert.match(await finishError.textContent(), /Terms of use/);
+    assert.equal(await finish.locator('#auth-terms').evaluate(node => node === node.ownerDocument.activeElement), true);
+    assert.equal(completes.length, 0);
+    await finish.locator('#auth-terms').check();
+    await finish.locator('#auth-privacy').check();
+    await finishError.waitFor({ state: 'hidden' });
+    await finish.locator('[type="submit"]').click();
+    await finishError.waitFor();
+    assert.match(await finishError.textContent(), /expired/);
+    assert.deepEqual(completes, [{ consent: { terms: true, privacy: true, version: registrationPolicyVersion } }]);
+    assert.equal(await finish.locator('[type="submit"]').isEnabled(), true);
+    await finish.locator('[data-oauth-other]').click();
+    await page.locator('#register-form').waitFor();
+    assert.equal(cleared, 1);
+    assert.equal(new URL(page.url()).search, '');
+    // Email Google trùng tài khoản mật khẩu: trang đăng nhập nêu rõ cách vào tài khoản cũ.
+    await page.goto(base + '/login?oauth=password&provider=google');
+    const passwordNotice = page.locator('#email-login-form #auth-form-error');
+    await passwordNotice.waitFor();
+    assert.match(await passwordNotice.textContent(), /Google.*password/);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
-  console.log('PASS auth entry: responsive seasonal layout, placeholders, consent, OAuth gating, password controls, locale, pending and retry.');
+  console.log('PASS auth entry: responsive seasonal layout, placeholders, consent, OAuth gating, OAuth finish step, password controls, locale, pending and retry.');
 }

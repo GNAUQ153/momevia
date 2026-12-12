@@ -8,6 +8,7 @@ import { mountAuthShowcase } from '../features/auth/showcase.js';
 import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../features/auth/field-error.js';
 import { registrationConsent } from '../shared/registration-consent.js';
 import { mountRegistration, validateRegistrationForm, setRegistrationPending } from '../features/auth/registration.js';
+import { mountOAuthPending } from '../features/auth/oauth-pending.js';
 import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
 import { mountCreateDialog } from '../ui/create-dialog.js';
@@ -738,9 +739,17 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (generation !== renderGeneration) return;
       const authQuery = new URLSearchParams(location.search);
       const oauthReason = authQuery.get("oauth");
-      showPage(authPage(route, { oauthConsent: oauthReason === "consent",
+      // Google/Zalo vừa xác thực một tài khoản chưa có trên Momevia: lấy hồ sơ tạm để chỉ hỏi phần đồng ý.
+      const oauthPending = route === "register" && oauthReason === "consent"
+        ? (await api.get("/auth/oauth/pending").catch(() => null))?.pending || null : null;
+      if (generation !== renderGeneration) return;
+      showPage(authPage(route, { oauthConsent: oauthReason === "consent" && !oauthPending, oauthPending,
         oauthError: oauthReason && oauthReason !== "consent" ? { reason: oauthReason, provider: authQuery.get("provider") } : null }));
-      if (route === "register") mountRegistration(main);
+      if (oauthPending) mountOAuthPending(main, {
+        onComplete: user => finishAuthentication(user, message("auth.register.done")),
+        onCancel: () => navigate("/register", { replace: true }),
+      });
+      else if (route === "register") mountRegistration(main);
       else mountAuthEntry(main);
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };

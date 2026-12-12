@@ -41,6 +41,21 @@ function patternArt(kind) {
   return node;
 }
 
+// Mẫu giấy nhỏ minh họa chất liệu hoặc texture trong menu thả xuống.
+function paperArt(group, value) {
+  const node = html('span', `cs-choice__paper cs-paper--${group}-${value}`);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+// Chất liệu và texture: hai menu thả xuống có mẫu giấy nhỏ, thay cho hai lưới nút chiếm nhiều chỗ.
+function paperMenus(set, read, write) {
+  const menu = group => choiceMenu({ label: t(`cardStudio.envelope.${group}`),
+    options: CARD_CHOICES[group].map(value => [value, t(`cardStudio.option.${group}.${value}`), paperArt(group, value)]),
+    read: design => read(design)[group], write: write(group) });
+  return [set.add(menu('material')), set.add(menu('texture'))];
+}
+
 // Hình minh hoạ nhỏ cho từng kiểu khung ảnh trong menu Kiểu khung: ô trời xanh, đồi cỏ theo đúng dáng khung.
 function frameArt(frame) {
   const ink = { fill: 'none', stroke: '#2b2230', 'stroke-width': 2 };
@@ -104,9 +119,7 @@ function envelopePanel(api, set) {
         patternColor.update(design);
       } })),
     section(null,
-      html('div', 'cs-field-pair',
-        set.add(dropdown({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.envelope.material, write: write('material') })),
-        set.add(dropdown({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.envelope.texture, write: write('texture') }))),
+      ...paperMenus(set, design => design.envelope, write),
       folded('cardStudio.tf.section.liner', ...linerPanel(api, set))),
   ];
 }
@@ -517,8 +530,7 @@ function cardPaperPanel(api, set) {
       html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(gradientControls(design => design.card.gradient, write('gradient'))),
-      set.add(choices({ label: t('cardStudio.envelope.material'), options: option('material', CARD_CHOICES.material), read: design => design.card.material, write: write('material') })),
-      set.add(choices({ label: t('cardStudio.envelope.texture'), options: option('texture', CARD_CHOICES.texture), read: design => design.card.texture, write: write('texture') })),
+      ...paperMenus(set, design => design.card, write),
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
       set.add({ node: opacity.node, update(design) {
@@ -1652,9 +1664,12 @@ function giftPanel(api, set) {
       set.add({ node: clear, update(design) { clear.hidden = !gift(design)?.assetId; } }))];
 }
 
-// Gói thiệp: huy hiệu "Gói" trên lựa chọn bị khóa và ghi chú ngắn ở đầu mục. Người gửi vẫn thử được trong bản nháp.
+// Gói thiệp: huy hiệu "Gói" mang logo Momevia trên lựa chọn bị khóa và ghi chú ngắn ở đầu mục.
+// Người gửi vẫn thử được trong bản nháp.
 function planBadge() {
-  const badge = html('span', 'cs-plan-badge', icon('lock', 12), html('span', '', t('cardStudio.plan.badge')));
+  const mark = document.createElement('img');
+  Object.assign(mark, { className: 'cs-plan-badge__mark', src: '/assets/momevia-mark.webp', alt: '', width: 22, height: 10, decoding: 'async' });
+  const badge = html('span', 'cs-plan-badge', mark, html('span', '', t('cardStudio.plan.badge')));
   badge.title = t('cardStudio.plan.badgeHint');
   return badge;
 }

@@ -188,7 +188,8 @@ export function choiceMenu({ label, options, read, write, multiple = false, plac
     if (!multiple) setOpen(false, true);
   });
   list.append(...buttons);
-  const node = html('div', 'cs-field', title, wrap);
+  // cs-field--menu: nhãn đứng yên cạnh nút khi danh sách xổ ra (xem mục Hiệu ứng).
+  const node = html('div', 'cs-field cs-field--menu', title, wrap);
   if (hint) node.append(html('span', 'cs-field__hint', hint));
   // Hình minh họa của một lựa chọn (bỏ qua tên và huy hiệu khóa).
   const artOf = button => {

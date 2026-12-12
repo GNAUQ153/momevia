@@ -9,6 +9,7 @@ import { occasionPhotoIds } from './occasion-photos.js';
 import { keepsakeBlocks } from './keepsake-blocks.js';
 import { stickerById } from './stickers.js';
 import { UPLOADED_STICKER } from './managed-stickers.js';
+import { INK_LIMITS, INK_TOOLS } from './ink.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
 
 export const CARD_STUDIO_VERSION = 1;
@@ -110,7 +111,7 @@ const OBJECT_KEYS = Object.freeze({
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent', 'gradient'],
-  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'borderThickness', 'elements', 'gradient'],
+  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient'],
   page: ['id', 'title', 'card', 'patternOverride', 'borderOverride'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
@@ -483,6 +484,28 @@ function validateDetails(details, path, { assetIds, videoIds, audioIds }) {
   });
 }
 
+function validateInk(ink, path) {
+  if (!Array.isArray(ink) || ink.length > INK_LIMITS.strokes) fail(path, 'số nét vẽ vượt giới hạn.');
+  let remaining = INK_LIMITS.points;
+  for (const [index, stroke] of ink.entries()) {
+    const at = `${path}.${index}`;
+    object(stroke, at, ['tool', 'color', 'width', 'opacity', 'points']);
+    if (typeof stroke.tool !== 'string' || !Object.hasOwn(INK_TOOLS, stroke.tool)) fail(`${at}.tool`, 'loại bút không hợp lệ.');
+    color(stroke.color, `${at}.color`);
+    number(stroke.width, `${at}.width`, 1, INK_LIMITS.width);
+    number(stroke.opacity, `${at}.opacity`, 5, 100);
+    const points = stroke.points;
+    if (!Array.isArray(points) || !points.length || points.length % 2 || points.length > remaining * 2) {
+      fail(`${at}.points`, 'cần các cặp tọa độ và số điểm trong giới hạn.');
+    }
+    remaining -= points.length / 2;
+    for (let i = 0; i < points.length; i += 2) {
+      number(points[i], `${at}.points.${i}`, 0, CARD_SIZE.width);
+      number(points[i + 1], `${at}.points.${i + 1}`, 0, CARD_SIZE.height);
+    }
+  }
+}
+
 function validateGradient(paper, path) {
   optional(paper, 'gradient', value => {
     if (value === null) return;
@@ -494,7 +517,7 @@ function validateGradient(paper, path) {
 }
 
 function validatePageCard(card, path, context, ids) {
-  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'gradient'].includes(key)));
+  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'ink', 'gradient'].includes(key)));
   validateGradient(card, path);
   color(card.paper, `${path}.paper`);
   choice(card.material, `${path}.material`, CARD_CHOICES.material);
@@ -504,6 +527,7 @@ function validatePageCard(card, path, context, ids) {
   choice(card.border, `${path}.border`, CARD_CHOICES.cardBorder);
   color(card.borderColor, `${path}.borderColor`);
   optional(card, 'borderThickness', value => number(value, `${path}.borderThickness`, 2, 8));
+  optional(card, 'ink', value => validateInk(value, `${path}.ink`));
   validateElements(card.elements, `${path}.elements`, CARD_LIMITS.elements, context, ids);
 }
 
@@ -725,8 +749,11 @@ export function pageViewCard(design, id) {
   const card = pageCard(design, id);
   if (design.mode !== 'invitation' || card === design.card) return card;
   const page = cardPages(design).find(entry => entry.id === id);
-  return { ...design.card, pattern: page?.patternOverride ?? design.card.pattern,
+  const view = { ...design.card, pattern: page?.patternOverride ?? design.card.pattern,
     border: page?.borderOverride ?? design.card.border, elements: card.elements };
+  if (card.ink) view.ink = card.ink;
+  else delete view.ink;
+  return view;
 }
 
 /**

@@ -430,6 +430,11 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-page-chip.is-custom[aria-current="page"]').getByText('Trang 2', { exact: false }).waitFor();
         await editor.locator('.cs-canvas__view > .cs-editor').waitFor();
         assert.equal(await editor.locator('.cs-editor .cs-el').count(), 0);
+        const keepsakes = details.locator('details[data-panel-fold="cardStudio.utility.keepsakes"]');
+        assert.equal(await keepsakes.evaluate(node => node.parentElement.closest('.cs-section') === null), true);
+        await keepsakes.locator('summary').click();
+        await keepsakes.getByRole('button').first().waitFor();
+        await keepsakes.locator('summary').click();
         await editor.locator('.cs-panel').getByRole('button', { name: 'Lịch', exact: true }).click();
         await editor.locator('.cs-panel').getByLabel('Ngày', { exact: true }).fill('2027-12-24');
         await editor.locator('.cs-editor .cs-utility__calendar .is-event-day').getByText('24', { exact: true }).waitFor();
@@ -549,12 +554,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     };
 
     // Thanh biểu tượng và bảng công cụ mở cạnh canvas lúc vào Studio.
-    assert.equal(await page.locator('.cs-rail__item').count(), 8);
+    assert.equal(await page.locator('.cs-rail__item').count(), 9);
     assert.equal(await page.locator('.cs-env.is-open').count(), 0);
     const panelBox = await page.locator('.cs-panel').boundingBox();
     const canvasBox = await page.locator('.cs-canvas').boundingBox();
     assert(panelBox.x < canvasBox.x, 'Bảng chỉnh sửa luôn ở bên trái canvas');
-    assert.deepEqual(await studio.locator('.cs-rail__item .cs-rail__label').allTextContents(), ['Phong thư', 'Thiệp chính', 'Nội dung', 'Sticker', 'Hiệu ứng', 'Nhạc nền', 'Vật phẩm', 'Phản hồi']);
+    assert.deepEqual(await studio.locator('.cs-rail__item .cs-rail__label').allTextContents(), ['Phong thư', 'Thiệp chính', 'Nội dung', 'Vẽ', 'Sticker', 'Hiệu ứng', 'Nhạc nền', 'Vật phẩm', 'Phản hồi']);
     const toolbar = studio.locator('.cs-topbar');
     assert.equal(await action('save').count(), 0);
     assert.equal(await toolbar.locator('[data-locale-select]').count(), 0);
@@ -640,6 +645,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       ['items', 'card-item', 'sound', 'photos', 'video', 'gift', 'stickers']);
     assert.equal(await subTab('decor').count(), 0);
     await openPanel('items', 'stickers');
+    await panel.locator('[data-sticker-category="vintage"]').click();
     await studio.locator('.cs-env__items.is-risen').waitFor();
     await panel.getByRole('button', { name: 'Tem trái tim', exact: true }).click();
     const stamp = studio.locator('.cs-env__items.is-risen [data-item="sticker"]');
@@ -911,6 +917,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Sticker vẽ tay dán lên thiệp rồi kéo bằng chuột.
     await openPanel('stickers', 'card-stickers');
+    await panel.locator('[data-sticker-category="birthday"]').click();
     await panel.getByRole('button', { name: 'Bánh kem', exact: true }).click();
     const sticker = page.locator('.cs-editor .cs-el--sticker.is-selected');
     await sticker.waitFor();
@@ -935,6 +942,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const ids = items => items.map(item => item.id).sort();
     const tileIds = () => tiles.evaluateAll(nodes => nodes.map(node => node.dataset.sticker).sort());
     assert(cardStickers.length >= 600, 'The expanded card sticker catalog is loaded');
+    const stickerBack = panel.getByRole('button', { name: 'Về các chủ đề', exact: true });
+    await stickerBack.click();
+    await panel.locator('[data-recent-sticker="cake"]').waitFor();
+    assert.equal(await themeMenu.count(), 0);
+    const geometry = panel.getByRole('button', { name: 'Hình cơ bản', exact: true });
+    const categoryArt = await geometry.locator('.cs-sticker').boundingBox();
+    assert(categoryArt.width >= 60 && categoryArt.height >= 60, 'Category artwork is readable at desktop width');
+    await geometry.press('Enter');
+    assert.deepEqual(await tileIds(), ids(cardStickers.filter(item => item.topics.includes('geometry'))));
+    await stickerBack.click();
+    assert(await geometry.evaluate(node => node === node.ownerDocument.activeElement));
+    await panel.getByRole('button', { name: 'Tất cả', exact: true }).click();
     assert.deepEqual(await tileIds(), ids(cardStickers));
     assert.equal(await themeMenu.inputValue(), 'all');
     assert.equal(await themeMenu.locator('option[value="cutout-lunar-new-year"]').count(), 0);
@@ -1279,12 +1298,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await tab('stickers').click();
       const picker = panel.getByRole('combobox', { name: 'Sticker', exact: true });
       await picker.selectOption('card-stickers');
-      await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).waitFor();
+      if (await stickerBack.isVisible()) await stickerBack.click();
       assert((await picker.boundingBox()).height >= 44);
       assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
       const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
       assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
-      const stickerGeometry = await panel.locator('.cs-sticker-grid').evaluate(async grid => {
+      const stickerGeometry = await panel.locator('.cs-sticker-categories').evaluate(async grid => {
         await grid.ownerDocument.fonts.ready;
         const body = grid.closest('.cs-panel__body');
         const { top, bottom } = body.getBoundingClientRect();
@@ -1389,7 +1408,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (let attempt = 0; attempt < 40 && (await read()).document.cardStudio.items.record?.title !== 'Bài của tụi mình'; attempt++) await page.waitForTimeout(250);
     await seedItems({ sticker: { kind: 'sticker', stickerId: 'cake' }, decor: { kind: 'decor', stickers: [{ id: 'decorpine1', stickerId: 'pine', effect: 'shake' }] } });
     await openPanel('items', 'stickers');
-    await panel.getByRole('combobox', { name: 'Chủ đề', exact: true }).selectOption('all');
+    await panel.getByRole('button', { name: 'Tất cả', exact: true }).click();
     const pine = panel.getByRole('button', { name: 'Cây thông', exact: true });
     await pine.click();
     assert.equal(await pine.getAttribute('aria-pressed'), 'true');

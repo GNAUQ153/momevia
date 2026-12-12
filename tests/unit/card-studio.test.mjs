@@ -11,6 +11,7 @@ import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTempla
 import { retiredReferenceStickers } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { occasionPhotoUrl } from '../../web/js/shared/card-studio/occasion-photos.js';
 import { letteringFonts } from '../../web/js/shared/card-studio/fonts.js';
+import { pageViewCard } from '../../web/js/shared/card-studio/model.js';
 import { CARD_FONTS } from '../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../web/js/shared/card-studio/random-gift.js';
@@ -32,6 +33,29 @@ function documentWith(design) {
   document.cardStudio = design;
   return document;
 }
+
+test('Handwritten ink is validated, published and kept on its own invitation page', () => {
+  const design = createCardDesign({ mode: 'invitation' });
+  const doc = documentWith(design);
+  const pen = { tool: 'pen', color: '#292037', width: 3, opacity: 100, points: [0, 840, 600, 0] };
+  const marker = { tool: 'marker', color: '#f9ce54', width: 19, opacity: 38, points: [120, 200, 200, 290] };
+  const gradient = { end: '#be87d2', angle: 115 };
+  const page = { id: 'note', title: 'Handwritten note', card: { ...design.card, elements: [], ink: [marker] } };
+  design.card.gradient = gradient;
+  design.card.ink = [pen];
+  design.pages = [{ id: 'main', title: '' }, page];
+  validateDocument(doc);
+  const published = publicDocument(doc).cardStudio;
+  assert.deepEqual(pageViewCard(published, 'main').ink, [pen]);
+  assert.deepEqual(pageViewCard(published, 'note').ink, [marker]);
+  assert.deepEqual(pageViewCard(published, 'note').gradient, gradient);
+  delete page.card.ink;
+  assert.equal(pageViewCard(design, 'note').ink, undefined);
+  for (const changes of [{ tool: 'eraser' }, { color: 'url(#x)' }, { opacity: 110 }, { points: [25] }, { points: [601, 0] }]) {
+    design.card.ink = [{ ...pen, ...changes }];
+    assert.throws(() => validateDocument(doc), /cardStudio\.card\.ink\.0/);
+  }
+});
 
 test('Opening and background effects survive publication and retain the ambience of older cards', () => {
   const design = createCardDesign();

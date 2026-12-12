@@ -73,15 +73,10 @@ export class JsonDesignRepository {
     this.owner(state, ownerId, record.result?.design?.id);
     return this.replay(record, requestHash);
   }
-  async create(ownerId, mutationId, requestHash, record, assets = [], precondition) {
+  async create(ownerId, mutationId, requestHash, record, assets = []) {
     return this.change(state => {
       const key = `${ownerId}:${mutationId}`;
       if (state.creates[key]) return this.replayCreate(state, ownerId, state.creates[key], requestHash);
-      if (precondition?.id) {
-        const source = this.owner(state, ownerId, precondition.id);
-        if (source.archivedAt || source.revision !== precondition.expectedRevision || source.documentHash !== precondition.expectedDocumentHash) throw canvasError(409,'REVISION_CONFLICT','Bản gốc đã đổi. Xem lại trước khi tạo bản mới.');
-        for (const ref of record.document.assets) if (!assets.some(a=>a.id===ref.assetId) && (state.assets[ref.assetId]?.ownerId !== ownerId || state.assets[ref.assetId]?.status !== 'ready')) throw canvasError(422,'ASSET_NOT_READY','Ảnh không còn khả dụng.');
-      }
       const result = { design: record, replayed: false };
       for (const asset of assets) state.assets[asset.id] = clone(asset);
       state.designs[record.id] = clone(record); state.creates[key] = { requestHash, result: clone(result) };

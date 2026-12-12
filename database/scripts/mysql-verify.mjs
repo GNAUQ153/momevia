@@ -1,8 +1,7 @@
 import { loadEnvironment } from '../../src/shared/config.mjs';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 
-// Bảng ứng dụng đang dùng. Bảng của chợ mẫu/thanh toán mẫu cũ không còn bắt buộc
-// (dọn ở migration riêng sau khi sao lưu).
+// Bảng ứng dụng đang dùng. Bảng của chợ mẫu/thanh toán mẫu cũ đã xoá ở migration 042.
 const requiredTables = [
   'users', 'sessions', 'support_requests', 'gifts', 'gift_replies', 'gift_publication_requests',
   'designs', 'design_versions', 'design_assets', 'design_asset_refs', 'gift_asset_refs',

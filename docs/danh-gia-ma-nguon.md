@@ -150,7 +150,7 @@ File liên quan:
 
 1. `npm run build:hostinger`, upload `dist/hostinger-public` theo quy trình hiện có.
 2. Deploy backend lên Railway như bình thường.
-3. Nếu production dùng thư viện mẫu trên MySQL (`canvas_library_items`), bản lưu trong DB **được ưu tiên hơn code mới**. Khi đó chạy `node scripts/build/originals-update.mjs` để tạo 16 đề xuất trong `dist/originals-update/`, export thư viện hiện tại, đối chiếu revision rồi mới áp dụng bằng `database/scripts/canvas-library.mjs --put`. Không sửa `expectedRevision` để ép ghi.
+3. Thư viện mẫu trên MySQL (`canvas_library_items`) đã bị xoá ở migration 042; thiết kế mới đi qua kho Studio.
 4. Quà đã phát hành giữ nguyên bản cũ; chỉ thiệp tạo mới dùng thiết kế mới.
 
 ## 10. Thứ tự ưu tiên đề xuất

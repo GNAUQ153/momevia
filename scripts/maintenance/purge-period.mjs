@@ -8,9 +8,7 @@
 // và thứ tự khoá ngoại đã được kiểm chứng, nhưng dữ liệu không đổi và không tệp nào bị xoá.
 //
 // Được GIỮ LẠI (in ra số lượng):
-// - Thiệp đã tiêu một lượt xuất bản trả phí (publication_credits): chứng từ thanh toán.
-// - Bản nháp còn thiệp gửi NGOÀI khoảng ngày, có ngữ cảnh thanh toán mẫu (checkout_design_contexts)
-//   hoặc có đơn gói thiệp thật (card_plan_orders.is_test = 0).
+// - Bản nháp còn thiệp gửi NGOÀI khoảng ngày hoặc có đơn gói thiệp thật (card_plan_orders.is_test = 0).
 // - Bản nháp có ảnh/nhạc mà thiết kế hay thiệp khác còn dùng: chỉ xoá nội dung (giống "Xoá vĩnh viễn" trong
 //   Thùng rác), giữ dòng định danh để ảnh dùng chung không vỡ.
 // Gói thiệp và đơn thử (is_test = 1, demo, grant) của bản nháp bị xoá được xoá theo.
@@ -71,17 +69,14 @@ const sum = rows => rows.reduce((total, row) => total + Number(row.n), 0);
 
 async function purge(tx) {
   const has = {};
-  for (const name of ['publication_credits', 'gift_publication_requests', 'gift_moderation', 'card_plans', 'card_plan_orders',
-    'card_plan_requests', 'card_plan_refund_cases', 'card_plan_inquiries', 'checkout_design_contexts'])
+  for (const name of ['gift_publication_requests', 'gift_moderation', 'card_plans', 'card_plan_orders',
+    'card_plan_requests', 'card_plan_refund_cases', 'card_plan_inquiries'])
     has[name] = await tableExists(tx, name);
   const report = {};
 
-  // 1. Thiệp gửi trong khoảng ngày, trừ thiệp đã tiêu lượt xuất bản trả phí.
-  const PAID_GIFT = has.publication_credits ? 'EXISTS (SELECT 1 FROM publication_credits c WHERE c.gift_id=g.id)' : 'FALSE';
-  const gifts = (await select(tx, `SELECT g.id FROM gifts g WHERE g.created_at>=? AND g.created_at<? AND NOT (${PAID_GIFT}) FOR UPDATE`, WINDOW))
+  // 1. Thiệp gửi trong khoảng ngày.
+  const gifts = (await select(tx, 'SELECT g.id FROM gifts g WHERE g.created_at>=? AND g.created_at<? FOR UPDATE', WINDOW))
     .map(row => row.id);
-  report.giftsKeptPaid = sum(await select(tx,
-    `SELECT COUNT(*) AS n FROM gifts g WHERE g.created_at>=? AND g.created_at<? AND (${PAID_GIFT})`, WINDOW));
   report.repliesOutsideWindow = sum((await chunked(tx,
     'SELECT COUNT(*) AS n FROM gift_replies WHERE gift_id IN (:ids) AND created_at>=?', gifts, [WINDOW[1]])).rows);
   const giftChildren = ['gift_replies', 'gift_asset_refs'];
@@ -95,7 +90,6 @@ async function purge(tx) {
   //    Thiệp trong khoảng ngày đã xoá ở bước 1, nên "còn thiệp" nghĩa là thiệp gửi ngoài khoảng ngày.
   const keep = ['EXISTS (SELECT 1 FROM design_versions v JOIN gifts g ON g.design_version_id=v.id WHERE v.design_id=d.id)'];
   if (has.gift_publication_requests) keep.push('EXISTS (SELECT 1 FROM gift_publication_requests q WHERE q.design_id=d.id)');
-  if (has.checkout_design_contexts) keep.push('EXISTS (SELECT 1 FROM checkout_design_contexts c WHERE c.design_id=d.id)');
   if (has.card_plan_orders) keep.push('EXISTS (SELECT 1 FROM card_plan_orders o WHERE o.design_id=d.id AND o.is_test=0)');
   const KEEP = keep.join(' OR ');
   const candidates = (await select(tx,
@@ -181,7 +175,6 @@ function print(report) {
     `  tham chiếu ảnh của thiệp:     ${report.gift_asset_refs}`,
     `  yêu cầu xuất bản:             ${report.gift_publication_requests ?? 0}`,
     `  hồ sơ kiểm duyệt:             ${report.gift_moderation ?? 0}`,
-    `Thiệp GIỮ (đã tiêu lượt trả phí): ${report.giftsKeptPaid}`,
     '',
     `Bản nháp/thiệp đang làm sẽ xoá hẳn: ${report.designs}  (của tài khoản admin: ${report.designsAdmin})`,
     `  phiên bản: ${report.design_versions}, ảnh/nhạc: ${report.design_assets}, lịch sử thao tác: ${report.design_mutations}`,

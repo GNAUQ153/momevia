@@ -4,8 +4,8 @@
 //   node scripts/maintenance/purge-legacy-drafts.mjs --confirm  # thực hiện trong một transaction
 //
 // Bản nháp cũ chưa từng xuất bản và không có thanh toán: XOÁ HẲN (kèm phiên bản, ảnh, lịch sử thao tác).
-// Bản nháp cũ đã xuất bản hoặc có ngữ cảnh thanh toán: chỉ LƯU TRỮ (archived_at), vì quà đã gửi và chứng từ
-// thanh toán là dữ liệu cần giữ. Bản nháp lưu trữ không hiện trong Studio và không mở được.
+// Bản nháp cũ đã xuất bản: chỉ LƯU TRỮ (archived_at), vì quà đã gửi là dữ liệu cần giữ.
+// Bản nháp lưu trữ không hiện trong Studio và không mở được.
 // Ảnh của bản nháp bị xoá chỉ bị gỡ khỏi cơ sở dữ liệu; tệp trong thư mục media không bị đụng tới.
 import { parseArgs } from 'node:util';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
@@ -14,8 +14,7 @@ const { values } = parseArgs({ options: { confirm: { type: 'boolean', default: f
 
 const LEGACY = "NOT JSON_CONTAINS_PATH(d.document,'one','$.cardStudio') AND NOT JSON_CONTAINS_PATH(d.provenance,'one','$.purged')";
 const PUBLISHED = `EXISTS (SELECT 1 FROM design_versions v JOIN gifts g ON g.design_version_id=v.id WHERE v.design_id=d.id)
-  OR EXISTS (SELECT 1 FROM gift_publication_requests p WHERE p.design_id=d.id)
-  OR EXISTS (SELECT 1 FROM checkout_design_contexts c WHERE c.design_id=d.id)`;
+  OR EXISTS (SELECT 1 FROM gift_publication_requests p WHERE p.design_id=d.id)`;
 
 async function plan(connection) {
   const [[removable]] = await connection.execute(`SELECT COUNT(*) AS n FROM designs d WHERE ${LEGACY} AND NOT (${PUBLISHED})`);
@@ -29,7 +28,7 @@ try {
   const connection = await pool.getConnection();
   try {
     const counts = await plan(connection);
-    console.log(`Bản nháp cũ sẽ xoá hẳn: ${counts.remove}; sẽ lưu trữ (đã xuất bản/có thanh toán): ${counts.archive}.`);
+    console.log(`Bản nháp cũ sẽ xoá hẳn: ${counts.remove}; sẽ lưu trữ (đã xuất bản): ${counts.archive}.`);
     if (!values.confirm) {
       console.log('Chạy thử: chưa thay đổi dữ liệu. Thêm --confirm để thực hiện.');
     } else {

@@ -113,12 +113,11 @@ if (process.argv.includes('--mysql')) {
   try {
     const [[identity]] = await client.execute('SELECT DATABASE() AS db');
     assert.equal(identity.db, MYSQL_DATABASE);
+    // Quà legacy giữ template_id làm dấu vết; từ migration 042 không còn bảng templates để tham chiếu.
     const templateId = 'qa-moderation-' + randomUUID();
     await client.withTransaction(async tx => {
       await tx.execute(`INSERT INTO users(id,provider,provider_id,name,created_at,legacy_payload)
         VALUES (?,'local-admin',?,'QA Owner',UTC_TIMESTAMP(3),'{}')`, [owner.sub, owner.sub]);
-      await tx.execute(`INSERT INTO templates(id,title,style,theme,status,created_at,payload)
-        VALUES (?,'QA template','qa','qa','published',UTC_TIMESTAMP(3),'{}')`, [templateId]);
       await tx.execute(`INSERT INTO gifts(id,slug,user_id,template_id,recipient_name,sender_name,message,created_at,expires_at,payload)
         VALUES (?,?,?,?,'QA Recipient','QA Owner','QA private',UTC_TIMESTAMP(3) - INTERVAL 1 DAY,UTC_TIMESTAMP(3) + INTERVAL 1 DAY,'{}')`,
       [giftId, gift.slug, owner.sub, templateId]);

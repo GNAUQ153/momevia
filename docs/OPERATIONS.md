@@ -52,6 +52,8 @@ npm run db:verify
 
 `npm run db:verify` kiểm tra bắt buộc đến `005`. Dùng `SELECT version, applied_at FROM schema_migrations ORDER BY version` để đối chiếu mọi phiên bản. Sau `008`, kiểm tra `gift_replies.read_status` và index `gift_replies_unread_idx`. Khi Catalog khởi động, ứng dụng bổ sung hai mẫu hệ thống mới còn thiếu theo ID và bảo toàn bản ghi đã có. Dữ liệu từ kho JSON chuyển sang MySQL qua các lệnh import ở trên.
 
+**Migration `042_drop_legacy_marketplace`.** Xoá 22 bảng của chợ mẫu và thanh toán mẫu cũ, gồm cả `templates`, `canvas_library_*` và `json_storage_imports` còn dữ liệu nhưng không còn được đọc. Khoá ngoại `designs_template_fk`/`gifts_template_fk` được gỡ; cột `template_id` vẫn giữ. Trước khi chạy, sao lưu DB, rồi chạy báo cáo chỉ đọc `node scripts/maintenance/legacy-tables-report.mjs`. Báo cáo này in số dòng sẽ mất, các khoá ngoại liên quan, và thoát mã 1 nếu không chạy được. Migration tự dừng trước khi xoá nếu bảng đơn hàng/thanh toán cũ còn dòng (`legacy_order_tables_must_be_empty`) hoặc có khoá ngoại lạ trỏ vào (`legacy_tables_must_be_unreferenced`). Khi đó xoá dòng `042_drop_legacy_marketplace` trong `schema_migration_pending` sau khi đã xử lý nguyên nhân.
+
 ### Phục hồi một thiệp đã gửi
 
 1. Ghi lại profile của tiến trình tạo quà, schema thực sự, SHA ứng dụng, danh sách migration, thư mục dữ liệu và đường dẫn kho media. Một tiến trình có thể dùng schema khác để đọc thư viện Canvas. Ghi lại cả nguồn thư viện trong trường hợp đó.

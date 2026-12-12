@@ -48,7 +48,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const client=new MySqlClient();
   try{
    [assets]=await client.execute('SELECT id,storage_key AS storageKey FROM design_assets');snapshots=[];
-   for(const [table,column]of [['designs','document'],['design_versions','document'],['gifts','payload'],['templates','payload']]){
+   for(const [table,column]of [['designs','document'],['design_versions','document'],['gifts','payload']]){
     const [rows]=await client.execute(`SELECT ${column} value FROM ${table}`);for(const r of rows)snapshots.push(typeof r.value==='string'?JSON.parse(r.value):r.value);
    }
   }finally{await client.close();}

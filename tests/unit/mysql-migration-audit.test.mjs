@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auditRepository, migrationHash, inspectMigrations, assessSchema, readSchemaMetadata } from '../../database/scripts/migration-audit.mjs';
+import { auditRepository, migrationHash, inspectMigrations, assessSchema, readSchemaMetadata, liveTables } from '../../database/scripts/migration-audit.mjs';
 
 const repository = await auditRepository();
 const { migrations } = repository;
 const state = (count = migrations.length) => ({
   applied: migrations.slice(0, count).map(record => record.version),
   pending: [],
-  tables: migrations.slice(0, count).flatMap(record => record.createdTables).map(name => ({ name, engine: 'InnoDB' })),
+  tables: [...liveTables(migrations.slice(0, count))].map(name => ({ name, engine: 'InnoDB' })),
 });
 
 test('Migration trong repo khớp checksum và đúng thứ tự', () => {
@@ -15,6 +15,30 @@ test('Migration trong repo khớp checksum và đúng thứ tự', () => {
   assert.ok(migrations.length >= 19);
   assert.equal(repository.pinnedCount >= 19, true);
   assert.ok(migrations.flatMap(record => record.createdTables).includes('publication_repurchases'));
+  // 042 xoá bảng chợ mẫu cũ; Gói thiệp vẫn còn.
+  const live = liveTables(migrations);
+  for (const table of ['orders', 'templates', 'payment_intents', 'canvas_library_items']) assert.equal(live.has(table), false, table);
+  for (const table of ['designs', 'gifts', 'card_plan_orders', 'payos_merchant_budget']) assert.equal(live.has(table), true, table);
+  assert.equal(repository.tableCount, live.size);
+});
+
+test('DROP TABLE IF EXISTS được theo dõi; xoá sai quy ước bị chặn', () => {
+  const create = "CREATE TABLE IF NOT EXISTS a (id INT);\nCREATE TABLE IF NOT EXISTS b (id INT);\nINSERT IGNORE INTO schema_migrations(version) VALUES ('001_initial');\n";
+  const baseline = [{ version: '001_initial', sha256: migrationHash(create) }];
+  const migration = (body, version = '002_drop') => ({ name: `${version}.sql`, sql: `${body}\nINSERT IGNORE INTO schema_migrations(version) VALUES ('${version}');` });
+  const valid = inspectMigrations([{ name: '001_initial.sql', sql: create }, migration(
+    'CREATE TEMPORARY TABLE guard (n INT);\nDROP TEMPORARY TABLE guard;\nDROP TABLE IF EXISTS\n  b,\n  a;')], baseline);
+  assert.deepEqual(valid.issues, []);
+  assert.deepEqual(valid.migrations[1].droppedTables, ['b', 'a']);
+  assert.equal(valid.tableCount, 0);
+  const issues = body => inspectMigrations([{ name: '001_initial.sql', sql: create }, migration(body)], baseline).issues;
+  assert.ok(issues('DROP TABLE a;').some(issue => issue.includes('DDL')));
+  assert.ok(issues('DROP TABLE IF EXISTS c;').some(issue => issue.includes('chưa được migration trước tạo')));
+  // Tạo lại bảng đã xoá ở migration sau là hợp lệ; trạng thái schema tính theo đúng thứ tự.
+  const recreated = inspectMigrations([{ name: '001_initial.sql', sql: create }, migration('DROP TABLE IF EXISTS a;'),
+    migration('CREATE TABLE IF NOT EXISTS a (id BIGINT);', '003_recreate')], baseline);
+  assert.deepEqual(recreated.issues, []);
+  assert.deepEqual([...liveTables(recreated.migrations)].sort(), ['a', 'b']);
 });
 
 test('Checksum giống nhau giữa LF và CRLF, phát hiện sửa nội dung', () => {
@@ -43,6 +67,10 @@ test('Schema 016 hợp lệ nhưng còn migration 017–019', () => {
 
 test('Schema mới nhất và schema rỗng được phân biệt', () => {
   assert.equal(assessSchema(migrations, state()).status, 'latest');
+  // Bảng đã bị migration xoá mà vẫn còn trên DB là bảng ngoài lịch sử.
+  const stale = state();
+  stale.tables.push({ name: 'orders', engine: 'InnoDB' });
+  assert.deepEqual(assessSchema(migrations, stale).unexpectedTables, ['orders']);
   assert.equal(assessSchema(migrations, state(0)).status, 'pending_migrations');
 });
 

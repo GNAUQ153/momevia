@@ -18,6 +18,7 @@ export function createShellActions({
   clearRouteController,
   setUser,
 }) {
+  let loggingOut = false;
   return [
     [['toggle-color-mode'], toggleColorMode],
     [["report-content"], async (action, element) => {
@@ -71,17 +72,25 @@ export function createShellActions({
       setMobileMenu(element, menu, menu.hidden);
       return;
     }],
-    [["logout"], async (action, element) => {
+    [["logout"], async function logout() {
+      if (loggingOut) return;
       const routeController = getRouteController();
-      if (routeController?.beforeLeave && !routeController.beforeLeave()) return;
-      routeController?.dispose?.();
-      clearRouteController();
-      await api.post("/auth/logout");
-      clearAuthReturn();
-      setUser(null);
-      toast(message("auth.logout.done"));
-      navigate("/");
-      return;
+      if (routeController?.beforeLeave && !routeController.beforeLeave(logout)) return;
+      loggingOut = true;
+      try {
+        await api.post("/auth/logout");
+        // Nếu yêu cầu thất bại, trang hiện tại vẫn phải nhận thao tác và giữ bản tạm.
+        if (getRouteController() === routeController) {
+          routeController?.dispose?.({ leaveConfirmed: true });
+          clearRouteController();
+        }
+        clearAuthReturn();
+        setUser(null);
+        toast(message("auth.logout.done"));
+        navigate("/");
+      } finally {
+        loggingOut = false;
+      }
     }],
   ];
 }

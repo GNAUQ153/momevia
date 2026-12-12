@@ -117,6 +117,28 @@ test('Tab có chỉnh sửa cục bộ giữ nguyên nội dung, không âm th�
   reopenedA.session.dispose();
 });
 
+test('Xác nhận bỏ thay đổi chỉ xóa bản tạm của tab hiện tại, kể cả khi phản hồi lưu về trễ', async () => {
+  const context = crossTabStorage();
+  const gate = deferred();
+  const a = sessionFor(context, { actor: 'actor-aaaaaaaa', request: async (...args) => {
+    await gate.promise;
+    return request(...args);
+  } });
+  const b = sessionFor(context, { actor: 'actor-bbbbbbbb' });
+  a.store.update(value => { value.title = 'Đang lưu'; });
+  const saving = a.session.save();
+  a.store.update(value => { value.title = 'Bỏ sửa đổi này'; });
+  b.store.update(value => { value.title = 'Giữ bản ở tab khác'; });
+  a.session.dispose({ discard: true });
+  gate.resolve();
+  await saving;
+  a.session.dispose();
+  assert.equal(a.session.readRecovery(), null);
+  assert.equal(b.session.readRecovery().value.title, 'Giữ bản ở tab khác');
+  assert.equal(b.session.status, 'dirty');
+  b.session.dispose();
+});
+
 test('ACK đến trễ không được xóa thông báo xung đột có revision mới hơn', async () => {
   const context = crossTabStorage();
   const wait = deferred();
@@ -141,6 +163,31 @@ test('ACK đến trễ không được xóa thông báo xung đột có revision
   third.dispose();
   a.session.dispose();
   b.session.dispose();
+});
+
+test('Mất mạng khi tab khác đã lưu không xóa cảnh báo xung đột hoặc gửi lại thay đổi cũ', async () => {
+  const context = crossTabStorage();
+  const wait = deferred();
+  let writes = 0;
+  const a = sessionFor(context, { actor: 'actor-aaaaaaaa', request: async () => {
+    writes++;
+    await wait.promise;
+    throw Object.assign(Error('offline'), { status: 0 });
+  } });
+  const b = sessionFor(context, { actor: 'actor-bbbbbbbb' });
+  try {
+    a.store.update(value => { value.title = 'Bản A'; });
+    const saving = a.session.save();
+    b.store.update(value => { value.title = 'Bản B'; });
+    await b.session.save();
+    assert.equal(a.session.status, 'conflict');
+    wait.resolve();
+    await assert.rejects(saving);
+    assert.equal(a.session.status, 'conflict');
+    await assert.rejects(a.session.save());
+    assert.equal(writes, 1);
+    assert.equal(a.session.readRecovery().value.title, 'Bản A');
+  } finally { a.session.dispose(); b.session.dispose(); }
 });
 
 test('Thông báo sai schema, tab tự gửi, khác owner hoặc revision cũ đều được bỏ qua', () => {

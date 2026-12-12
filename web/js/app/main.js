@@ -67,7 +67,8 @@ let routeController = null,
 const chromeDisposers = [];
 let historyIndex = 0,
   activeUrl = location.pathname + location.search + location.hash,
-  restoringHistory = false;
+  restoringHistory = false,
+  resumeHistory = null;
 history.replaceState(
   { ...history.state, momeviaIndex: historyIndex },
   "",
@@ -234,21 +235,21 @@ function loadAppFonts() {
 function buttonLink(path, label, style = "btn--dark", trailing = true) {
   return `<a class="btn ${style}" href="${path}" data-link>${label} ${trailing ? icon("arrow-up-right", 17) : ""}</a>`;
 }
-function navigate(path, { replace = false } = {}) {
+function navigate(path, { replace = false, guest } = {}) {
   const target = new URL(path, location.origin);
-  if (routeController?.beforeLeave && !routeController.beforeLeave())
+  const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
+  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest }), target.pathname))
     return false;
   const previousPath = location.pathname;
-  const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
-  if (replace) history.replaceState({ momeviaIndex: historyIndex }, "", path);
-  else history.pushState({ momeviaIndex: ++historyIndex }, "", path);
+  if (replace) history.replaceState({ momeviaIndex: historyIndex, ...(guest && { guest }) }, "", path);
+  else history.pushState({ momeviaIndex: ++historyIndex, ...(guest && { guest }) }, "", path);
   activeUrl = location.pathname + location.search + location.hash;
   closeNavigationMenus();
   if (withinPage) {
     scrollToPageAnchor();
     return;
   }
-  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true });
+  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true });
 }
 function closeNavigationMenus() {
   setAccountMenu(false);
@@ -311,7 +312,7 @@ function mountHome() {
     }
   };
 }
-async function render({ transition = false, resetScroll = false } = {}) {
+async function render({ transition = false, resetScroll = false, leaveConfirmed = false } = {}) {
   const isHome = location.pathname === '/';
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
@@ -324,7 +325,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     if (committed || generation !== renderGeneration) return;
     committed = true;
     closeModal();
-    routeController?.dispose?.();
+    routeController?.dispose?.({ leaveConfirmed });
     routeController = null;
     for (const dispose of chromeDisposers.splice(0)) dispose();
     updatePageMetadata();
@@ -1064,10 +1065,21 @@ document.addEventListener("keydown", (event) => {
 window.addEventListener("popstate", (event) => {
   if (restoringHistory) {
     restoringHistory = false;
+    const resume = resumeHistory;
+    resumeHistory = null;
+    resume?.();
     return;
   }
   const targetIndex = event.state?.momeviaIndex;
-  if (routeController?.beforeLeave && !routeController.beforeLeave()) {
+  const delta = targetIndex - historyIndex;
+  const destination = location.pathname + location.search + location.hash;
+  const withinPage = sameDocument(activeUrl, destination);
+  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => {
+    // Lưu có thể hoàn tất trước khi trình duyệt đưa lịch sử về vị trí của trình sửa.
+    if (restoringHistory) resumeHistory = () => history.go(delta);
+    else if (Number.isInteger(delta) && delta) history.go(delta);
+    else navigate(destination);
+  }, location.pathname)) {
     if (Number.isInteger(targetIndex) && targetIndex !== historyIndex) {
       restoringHistory = true;
       history.go(historyIndex - targetIndex);
@@ -1078,8 +1090,8 @@ window.addEventListener("popstate", (event) => {
   historyIndex = Number.isInteger(targetIndex) ? targetIndex : historyIndex;
   activeUrl = location.pathname + location.search + location.hash;
   closeNavigationMenus();
-  if (sameDocument(previous.href, location.href)) return;
-  render({ transition: canTransitionPage(previous.pathname) && canTransitionPage(location.pathname) });
+  if (withinPage) return;
+  render({ transition: canTransitionPage(previous.pathname) && canTransitionPage(location.pathname), leaveConfirmed: true });
 });
 function loadOnce(load) {
   let pending;

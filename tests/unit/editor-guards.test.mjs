@@ -28,6 +28,6 @@ test('Ctrl/Cmd+Z, Shift+Z và Ctrl+Y xử lý thống nhất, không chặn Alt/
 test('Designer sử dụng cùng guard cho trước khi đóng tab và rời route', () => {
   const source = fs.readFileSync(new URL('../../web/js/pages/designer.js', import.meta.url), 'utf8');
   assert.match(source, /addEventListener\("beforeunload", event => \{[\s\S]*?if \(!hasUnsaved\(\)\) return;/);
-  assert.match(source, /function beforeLeave\(\) \{[\s\S]*?!hasUnsaved\(\)/);
+  assert.match(source, /function beforeLeave\(resume\) \{[\s\S]*?!hasUnsaved\(\)/);
   assert.match(source, /function hasUnsaved\(\) \{[\s\S]*?hasPendingEditorWork/);
 });

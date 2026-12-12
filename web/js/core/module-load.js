@@ -11,9 +11,10 @@ export function isModuleLoadError(error) {
 }
 
 // Tải lại trang tối đa một lần mỗi phút để lấy bản mới nhất; trả false nếu vừa thử (tránh vòng lặp).
-export function reloadAfterModuleError({ storage = globalThis.sessionStorage, now = Date.now(),
+export function reloadAfterModuleError({ storage, now = Date.now(),
   reload = () => globalThis.location.reload() } = {}) {
   try {
+    if (storage === undefined) storage = globalThis.sessionStorage;
     const last = Number(storage.getItem(RELOAD_KEY));
     if (last && now - last >= 0 && now - last < RELOAD_WINDOW) return false;
     storage.setItem(RELOAD_KEY, String(now));

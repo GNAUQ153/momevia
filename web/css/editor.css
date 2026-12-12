@@ -739,7 +739,7 @@ body.is-designing #main {
   margin: 10px 0;
 }
 .editor-session-actions[hidden],
-.editor-session-actions button[hidden] {
+.editor-session-actions [hidden] {
   display: none;
 }
 .editor-document-comparison {

@@ -1,6 +1,9 @@
 import { isRecoveryEnvelope } from "./recovery-guards.js";
+import { browserStorage, createRecoveryBackup } from './recovery-storage.js';
 import { createTabRevisionSync } from "./tab-sync.js";
 import { t } from "../../core/i18n.js";
+
+const networkRetryDelays = [5000, 15000, 30000];
 
 // Every pending request is retained verbatim until acknowledged, including a lost ACK.
 export function createSaveSession({
@@ -9,8 +12,9 @@ export function createSaveSession({
   request,
   savePath = `/designs/designs/${encodeURIComponent(design.id)}/save`,
   userId,
-  storage = globalThis.localStorage,
-  recoveryStorage = globalThis.sessionStorage ?? (globalThis.window ? null : storage),
+  storage = browserStorage('localStorage'),
+  recoveryStorage = globalThis.window ? browserStorage('sessionStorage') : storage,
+  backup = createRecoveryBackup(userId, design.id),
   onStatus = () => {},
   debounceMs = 900,
   makeId = () => globalThis.crypto.randomUUID(),
@@ -27,6 +31,8 @@ export function createSaveSession({
     pending = null,
     flight = null;
   let recoveryPersisted = false, lastSavedAt = null;
+  let recoveryVersion = 0, recoveryUnavailable = false;
+  let networkRetries = 0;
   // sessionStorage được cô lập theo tab; tránh tab B xóa nháp chưa lưu của tab A.
   const key = `momevia:canvas:recovery:v2:${userId}:${design.id}`;
   const legacyKey = `momevia:canvas:recovery:v1:${userId}:${design.id}`;
@@ -47,30 +53,41 @@ export function createSaveSession({
       latestOtherRevision = Math.max(latestOtherRevision, nextRevision);
       // Không tạo recovery giả cho tab đang sạch.
       if (dirty() || pending || flight) recovery();
+      clearTimeout(timer);
       setStatus('conflict', otherTabConflict());
     },
   });
   function recovery() {
-    // Không tuyên bố "đã lưu bản cục bộ" khi trình duyệt từ chối sessionStorage.
+    const version = ++recoveryVersion;
+    const item = {
+      designId: design.id, ownerId: userId, revision, schemaVersion: 1,
+      value: store.get(), pending, savedAt: Date.now(),
+    };
     recoveryPersisted = false;
     try {
-      if (typeof recoveryStorage?.setItem !== 'function') return;
-      recoveryStorage.setItem(
-        key,
-        JSON.stringify({
-          designId: design.id,
-          ownerId: userId,
-          revision,
-          schemaVersion: 1,
-          value: store.get(),
-          pending,
-          savedAt: Date.now(),
-        }),
-      );
+      recoveryStorage.setItem(key, JSON.stringify(item));
       recoveryPersisted = true;
+      recoveryUnavailable = false;
+      backup.clear();
     } catch {
-      /* Storage blocked/full: do not claim local backup is present. */
+      // Không đợi IndexedDB để gửi lên máy chủ. Phản hồi cũ không được hồi sinh bản đã bỏ.
+      backup.write(item).catch(() => false).then(stored => {
+        if (disposed || version !== recoveryVersion) return;
+        recoveryPersisted = stored;
+        recoveryUnavailable = !stored;
+        if (stored) {
+          try { recoveryStorage?.removeItem(key); } catch { /* Bản cũ có thể chỉ đọc. */ }
+        }
+        setStatus(status);
+      });
     }
+  }
+  function clearTabRecovery() {
+    recoveryVersion++;
+    recoveryPersisted = false;
+    recoveryUnavailable = false;
+    try { recoveryStorage?.removeItem(key); } catch { /* Trình duyệt chặn bộ nhớ. */ }
+    backup.clear();
   }
   function setStatus(next, error) {
     if (disposed) return;
@@ -82,6 +99,7 @@ export function createSaveSession({
       documentHash,
       error,
       recoveryPersisted,
+      recoveryUnavailable,
       lastSavedAt,
     });
   }
@@ -101,6 +119,12 @@ export function createSaveSession({
       timer = setTimeout(() => save().catch(() => {}), debounceMs);
   }
   const unsubscribe = store.subscribe(() => {
+    if (!pending && !flight && !dirty()) {
+      clearTimeout(timer);
+      clearTabRecovery();
+      setStatus(status === 'conflict' ? 'conflict' : 'clean');
+      return;
+    }
     recovery();
     /* phase62b: preserve offline/conflict state */
     if (["conflict", "session-expired", "offline", "error"].includes(status)) {
@@ -113,7 +137,13 @@ export function createSaveSession({
   });
   async function write(force) {
     if (disposed) throw new Error("Editor đã đóng.");
-    if (["conflict", "session-expired"].includes(status))
+    if (status === 'session-expired') {
+      const { user } = await request('/auth/me');
+      if (disposed || !userId || !user) throw new Error(t('editor.status.session-expired'));
+      if (user.id !== userId) throw new Error(t('trial.otherPending'));
+    }
+    // Tab khác có thể vừa lưu trong lúc kiểm tra lại tài khoản.
+    if (status === "conflict")
       throw new Error(t(`editor.status.${status}`));
     while (pending || dirty() || force) {
       force = false;
@@ -151,12 +181,12 @@ export function createSaveSession({
         lastSavedAt = Date.now();
         saved = snapshot;
         pending = null;
+        networkRetries = 0;
         tabSync.announce(revision);
         if (dirty()) recovery();
         else {
+          clearTabRecovery();
           try {
-            recoveryStorage?.removeItem(key);
-            recoveryPersisted = false;
             // Chỉ dọn bản cache V1 cũ sau khi máy chủ đã ACK đầy đủ.
             storage?.removeItem(legacyKey);
           } catch {
@@ -165,17 +195,29 @@ export function createSaveSession({
         }
       } catch (error) {
         if (disposed) throw error;
+        clearTimeout(timer);
         recovery();
+        if (latestOtherRevision > revision) {
+          const conflict = otherTabConflict();
+          setStatus('conflict', conflict);
+          throw conflict;
+        }
         setStatus(
-          error.status === 409
-            ? "conflict"
-            : error.status === 401
-              ? "session-expired"
+          error.status === 401 || error.messageKey === 'trial.otherPending'
+            ? "session-expired"
+            : error.status === 409
+              ? "conflict"
               : error.status === 0 || !isOnline()
                 ? "offline"
                 : "error",
           error,
         );
+        // Lỗi gửi đơn lẻ có thể không phát sự kiện online. Thử lại chính mutation đang chờ.
+        if (status === 'offline' && error.status === 0 && isOnline() && networkRetries < networkRetryDelays.length) {
+          timer = setTimeout(() => {
+            if (!disposed && status === 'offline' && isOnline()) save().catch(() => {});
+          }, networkRetryDelays[networkRetries++]);
+        }
         throw error;
       }
     }
@@ -233,6 +275,12 @@ export function createSaveSession({
       return dirty() || Boolean(pending) || Boolean(flight);
     },
     readRecovery,
+    async loadRecovery() {
+      const local = readRecovery();
+      const fallback = await backup.read().catch(() => null);
+      if (!isRecoveryEnvelope(fallback, { userId, designId: design.id })) return local;
+      return local?.savedAt > fallback.savedAt ? local : fallback;
+    },
     restore(item) {
       if (!isRecoveryEnvelope(item, { userId, designId: design.id }))
         throw new Error("Dữ liệu phục hồi không hợp lệ hoặc không thuộc tài khoản này.");
@@ -248,6 +296,7 @@ export function createSaveSession({
       store.replace(item.value);
       // Không giữ reference mutable từ localStorage hay caller trong phiên lưu.
       pending = item.pending ? structuredClone(item.pending) : null;
+      networkRetries = 0;
       recovery();
       if (latestOtherRevision > revision) {
         setStatus('conflict', otherTabConflict());
@@ -257,18 +306,16 @@ export function createSaveSession({
       schedule();
     },
     clearRecovery() {
-      try { recoveryStorage?.removeItem(key); recoveryPersisted = false; } catch { /* Optional cache. */ }
+      clearTabRecovery();
       try { storage?.removeItem(legacyKey); } catch { /* Optional cache. */ }
     },
-    dispose() {
-      recoveryIfDirty();
+    dispose({ discard = false } = {}) {
+      if (disposed) return;
       disposed = true;
       clearTimeout(timer);
       tabSync.dispose();
       unsubscribe();
+      if (discard) clearTabRecovery();
     },
   };
-  function recoveryIfDirty() {
-    if (dirty() || pending) recovery();
-  }
 }

@@ -1,6 +1,7 @@
 import { currentLocale, message, setAttr, setText, t } from "../core/i18n.js";
 import { localeTag } from "../shared/locale.js";
 import { errorCopy } from "../core/api.js";
+import { onSessionReady } from '../core/session-activity.js';
 import { validateDocument } from "../shared/canvas/index.js";
 import { CARD_MUSIC_LIMITS, createDetails } from "../shared/card-studio/model.js";
 import { createEditorStore } from "../features/canvas-editor/store.js";
@@ -45,11 +46,15 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   // Trạng thái Gói thiệp của thiết kế đang mở (đã mở gói chưa), tải một lần khi cần và làm mới sau khi thanh toán.
   let planStatus = null;
   let studio = null, sendNotice = null, studioLifetime = null, assetPending = false, publishing = false, creating = false, closePreview = null;
+  let leaveWait = null;
 
   main.classList.add("editor-main");
   main.replaceChildren(node("section", { class: "editor-loading", role: "status" }, message("editor.loading")));
 
   async function request(path, body, extra = {}) {
+    if (ownerId && body && path.startsWith('/designs/designs/') && path.endsWith('/save')) {
+      body = { ...body, expectedOwnerId: ownerId };
+    }
     const result = await api.request(path, {
       method: body === undefined ? "GET" : "POST",
       signal,
@@ -96,12 +101,16 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const markStatus = (key, tone) => renderSaveFeedback({ label: message(key), tone });
 
   function saveStatus(info) {
+    if (leaveWait && (leaveWait.sequence !== store.sequence || !['clean', 'saving'].includes(info.status))) cancelLeaveWait();
     renderSaveFeedback(describeSaveFeedback(info, message));
+    if (leaveWait && info.status === 'saving') showLeaveWait();
     if (info.status === "clean") clearError();
     const actions = main.querySelector(".editor-session-actions");
     if (!actions) return;
     actions.hidden = !["conflict", "offline", "error", "session-expired"].includes(info.status);
-    actions.querySelector('[data-editor-action="retry-save"]').hidden = ["conflict", "session-expired"].includes(info.status);
+    actions.querySelector('[data-backup-warning]').hidden = !info.recoveryUnavailable || !session?.dirty;
+    actions.querySelector('[data-login-again]').hidden = info.status !== "session-expired";
+    actions.querySelector('[data-editor-action="retry-save"]').hidden = info.status === "conflict";
     actions.querySelector('[data-editor-action="server-view"]').hidden = info.status !== "conflict";
     actions.querySelector('[data-editor-action="server-reload"]').hidden = info.status !== "conflict";
     if (info.error) {
@@ -166,6 +175,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       node("div", { class: "editor-error", role: "alert", hidden: true }),
       sendNotice.element,
       node("div", { class: "editor-session-actions", hidden: true },
+        node('span', { 'data-backup-warning': '', role: 'status', hidden: true }, message('editor.saveFeedback.noLocalCopy')),
+        node('a', { class: 'app-button', href: '/login', target: '_blank', rel: 'noopener', 'data-login-again': '', hidden: true },
+          message('editor.interface.loginAgain')),
         button(message("editor.interface.retrySave"), "retry-save"),
         button(message("editor.interface.viewServer"), "server-view"),
         button(message("editor.interface.useServer"), "server-reload")),
@@ -246,20 +258,23 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     }
     store = createEditorStore(design);
     session = createSaveSession({ design, store, request, savePath: designPath() + '/save', userId: ownerId, onStatus: saveStatus });
+    const current = session;
+    const recovery = await current.loadRecovery();
+    if (disposed || current !== session) return;
     shell();
     unsubscribe = store.subscribe(render);
-    const recovery = session.readRecovery();
     if (recovery && JSON.stringify(recovery.value) !== JSON.stringify(store.get())) {
       if (globalThis.confirm(t("editor.interface.savingRecoveryConfirm"))) {
         try {
           validateDocument(recovery.value.document);
+          if (recovery.pending) validateDocument(recovery.pending.document);
           session.restore(recovery);
           render();
         } catch (error) {
           warn(error);
         }
       } else session.clearRecovery();
-    }
+    } else if (recovery) session.clearRecovery();
     if (!session.dirty) renderSaveFeedback(describeSaveFeedback(session, message));
   }
 
@@ -288,7 +303,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const title = pending?.title || draftTitle(cardSet);
       try { sessionStorage.setItem(cacheKey, JSON.stringify({ mutationId, title })); } catch { /* Không có sessionStorage. */ }
       const result = await request("/designs/designs", {
-        source: { kind: "blank" }, presetId: "envelope-basic", mutationId, title, editor: "card",
+        source: { kind: "blank" }, presetId: "envelope-basic", mutationId, title, editor: "card", expectedOwnerId: ownerId,
         cardMode, ...(cardSet ? { cardTemplate: cardSet, fromDesignSet: true } : {}),
       });
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }
@@ -328,6 +343,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
 
   async function uploadAsset(endpoint, type, prepare, status, headers = {}) {
     if (assetPending) throw new Error(t("cardStudio.packet.uploadPending"));
+    cancelLeaveWait();
     assetPending = true;
     markStatus(status, "pending");
     try {
@@ -367,6 +383,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   let deliveryDraft;
   async function publish() {
     if (publishing) return;
+    cancelLeaveWait();
     if (design.publishedEdit && !globalThis.confirm(t('gift.contentEdit.confirm', editCount()))) return;
     publishing = true;
     const control = main.querySelector('[data-editor-action="publish"]');
@@ -474,13 +491,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }
 
   async function action(name, target) {
-    if (name === "studio") {
-      if (catalogPath && session?.dirty) {
-        try { await flushSave(); }
-        catch (error) { warn(error); } // Navigation still offers the existing unsaved-changes choice.
-      }
-      return navigate(backPath);
-    }
+    if (name === "studio") return navigate(backPath);
     if (name === "load-retry") {
       target.disabled = true;
       try {
@@ -558,16 +569,64 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   function hasUnsaved() {
     return hasPendingEditorWork({ sessionDirty: session?.dirty, assetPending, publishing });
   }
-  function beforeLeave() {
-    return !hasUnsaved() || globalThis.confirm(t("editor.interface.leaveDraft"));
+  function cancelLeaveWait() {
+    if (!leaveWait) return;
+    clearTimeout(leaveWait.timer);
+    leaveWait = null;
+  }
+  function showLeaveWait() {
+    if (leaveWait.slow) markStatus('editor.interface.saveSlow', 'warning');
+    else markStatus('editor.interface.waitForSave', 'saving');
+  }
+  function beforeLeave(resume) {
+    if (!hasUnsaved()) return true;
+    if (leaveWait && !leaveWait.slow) return false;
+    if (leaveWait || !resume || assetPending || publishing || globalThis.navigator.onLine === false ||
+        !['dirty', 'saving'].includes(session?.status)) {
+      cancelLeaveWait();
+      return globalThis.confirm(t('editor.interface.leaveDraft'));
+    }
+    // Chỉ chờ khi người dùng chủ động rời trang. Sửa tiếp sẽ hủy ý định rời, không hủy lưu.
+    const wait = { sequence: store.sequence, slow: false };
+    leaveWait = wait;
+    const saving = flushSave();
+    showLeaveWait();
+    wait.timer = setTimeout(() => {
+      if (leaveWait !== wait) return;
+      wait.slow = true;
+      showLeaveWait();
+    }, 10_000);
+    saving.then(() => {
+      if (leaveWait !== wait) return;
+      cancelLeaveWait();
+      if (!disposed && !hasUnsaved() && session.status === 'clean') return resume();
+    }, error => {
+      if (leaveWait === wait) cancelLeaveWait();
+      if (!disposed && session?.status === 'saving') warn(error);
+    }).catch(error => toast(errorCopy(error), 'error'));
+    return false;
   }
   globalThis.addEventListener("beforeunload", event => {
     if (!hasUnsaved()) return;
+    if (leaveWait) {
+      cancelLeaveWait();
+      renderSaveFeedback(describeSaveFeedback(session, message));
+    }
+    // Trình duyệt có thể hủy lần đóng này. Không xóa dữ liệu hay ghi nhớ đã hỏi.
     event.preventDefault();
-    event.returnValue = "";
+    event.returnValue = true;
   }, { signal });
+  function resumeAfterLogin() {
+    if (!globalThis.document.hidden && session?.status === 'session-expired' && !assetPending) {
+      session.save().catch(() => { /* Giữ cảnh báo và bản cục bộ nếu chưa đăng nhập lại. */ });
+    }
+  }
+  globalThis.addEventListener('focus', resumeAfterLogin, { signal });
+  globalThis.document.addEventListener('visibilitychange', resumeAfterLogin, { signal });
+  if (ownerId) onSessionReady(resumeAfterLogin, signal);
   globalThis.addEventListener("online", () => {
-    if (session && !["conflict", "session-expired"].includes(session.status)) session.save().catch(warn);
+    if (session?.status === 'session-expired') return resumeAfterLogin();
+    if (session && session.status !== 'conflict') session.save().catch(warn);
   }, { signal });
 
   // Bước đầu khi tạo thiết kế: chọn Thiệp chúc hoặc Thiệp mời. Loại thiệp quyết định nhóm công cụ của Studio,
@@ -638,12 +697,13 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     get design() {
       return store ? { ...design, ...store.get(), revision: session.revision, documentHash: session.documentHash } : null;
     },
-    dispose() {
+    dispose({ leaveConfirmed = false } = {}) {
       if (disposed) return;
       disposed = true;
+      cancelLeaveWait();
       lifecycle.abort();
       studioLifetime?.abort();
-      session?.dispose();
+      session?.dispose({ discard: leaveConfirmed && session.dirty });
       unsubscribe?.();
       closePreview?.();
       for (const dialog of dialogs) {

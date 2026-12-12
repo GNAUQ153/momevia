@@ -16,7 +16,7 @@ import { requireRequestOrigin } from '../shared/request-origin.mjs';
 import { sessionToken } from '../shared/security.mjs';
 import { staticFile } from '../gateway/static.mjs';
 import { createApp as identityApp } from '../modules/identity/app.mjs';
-import { createApp as checkoutApp } from '../modules/checkout/app.mjs';
+import { PAYOS_WEBHOOK_PREFIX, createPayOsWebhookApp } from '../modules/payments/payos-webhook.mjs';
 import { createApp as giftsApp } from '../modules/gifts/app.mjs';
 import { createApp as supportApp } from '../modules/support/app.mjs';
 import { createApp as designsApp } from '../modules/designs/app.mjs';
@@ -35,7 +35,7 @@ import { createCardPlanModule, registerCardPlanRoutes } from '../modules/card-pl
 
 const prefixes = [
   ['/api/auth', 'identity'],
-  ['/api/checkout', 'checkout'],
+  [PAYOS_WEBHOOK_PREFIX, 'payments'],
   ['/api/gifts', 'gifts'],
   ['/api/support', 'support'],
   ['/api/designs', 'designs'],
@@ -84,12 +84,6 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     return user;
   };
   registerAdminAuditRoutes(identity.router, { audit: adminAudit, resolveUser });
-  // Kho mẫu, Creator và thư viện mẫu đã gỡ: luồng cũ còn tra mẫu nhận lỗi 410.
-  const checkout = modules.checkout = await checkoutApp(config, {
-    resolveUser, mysqlClient,
-    paymentProviders, paymentEnv,
-    catalog: retiredCatalog,
-  });
   const designs = modules.designs = await designsApp(config, { resolveUser, mysqlClient });
   const studioCatalog = createStudioCatalog({ mode: designs.profile.mode, mysqlClient, adminAudit });
   if ((await studioCatalog.ready()).available) await studioCatalog.seed();
@@ -101,8 +95,8 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   const gifts = modules.gifts = await giftsApp(config, {
     resolveUser, mysqlClient,
     canvas: designs,
+    // Kho mẫu, Creator và mua mẫu đã gỡ: luồng cũ còn tra mẫu nhận lỗi 410.
     catalog: retiredCatalog,
-    checkout: { hasLicense: async (userId, templateId) => checkout.service.hasLicense(userId, templateId) },
   });
   const findActiveAdmin = (id, connection) => {
     if (process.env.IDENTITY_STORAGE !== 'mysql') return isActiveAdmin(identity.service.users.get(id));
@@ -131,7 +125,10 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users, logins: identity.logins, studioDays: designs.activity, giftService: gifts.service,
     designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation });
   modules.cardPlans.close = () => cardPlans.service.close();
-  designs.service.cardPlans = gifts.service.cardPlans = checkout.paymentService.cardPlans = cardPlans.service;
+  designs.service.cardPlans = gifts.service.cardPlans = cardPlans.service;
+  // payOS chỉ còn phục vụ Gói thiệp: webhook đã ký được giao thẳng cho dịch vụ gói.
+  modules.payments = createPayOsWebhookApp({ settle: event => cardPlans.service.settleWebhook(event),
+    env: paymentEnv ?? process.env, provider: paymentProviders?.payos });
   registerCardPlanRoutes(designs.router, { ...cardPlans, resolveUser });
   identity.router.on('GET', '/admin/overview', async ({ req, res }) => {
     const actor = await resolveUser(req);
@@ -152,14 +149,13 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   const journey = process.env.MVP_JOURNEY_STORAGE === 'mysql'
     ? new JourneyService({ repository: new JourneyRepository(mysqlClient), secret: config.jwtSecret,
       enabled: process.env.MVP_JOURNEY_ENABLED === 'true' && designs.profile.supported && designs.profile.mode === 'mysql' }) : null;
-  designs.service.analytics = gifts.service.analytics = checkout.paymentService.repository.analytics = journey;
+  designs.service.analytics = gifts.service.analytics = journey;
   const journeyRoutes = registerJourneyRoutes({ analytics: journey, designs, gifts, resolveUser });
   identity.router.on('GET', '/admin/operations', async ({ req, res }) => {
     requireAdminPermission(await resolveUser(req), 'operations');
-    const storage = Object.fromEntries(['identity', 'support', 'designs', 'gifts', 'checkout'].map(name =>
+    const storage = Object.fromEntries(['identity', 'support', 'designs', 'gifts'].map(name =>
       [name, process.env[`${name.toUpperCase()}_STORAGE`] === 'mysql' ? 'mysql' : 'json']));
-    const configured = Object.values(storage).includes('mysql') || process.env.MVP_JOURNEY_STORAGE === 'mysql'
-      || checkout.paymentService.repository.reviewStorageConfigured();
+    const configured = Object.values(storage).includes('mysql') || process.env.MVP_JOURNEY_STORAGE === 'mysql';
     const mysql = configured ? await mysqlClient.execute('SELECT 1').then(() => 'ready', () => 'error') : 'unconfigured';
     const report = latestPerformance();
     sendJson(res, 200, {
@@ -171,7 +167,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   modules.journey = { close: async () => { journeyRoutes.close(); await journey?.close(); } };
   journey?.start();
   modules.studio = { router: createStudioRouter({
-    designs: designs.service, gifts: gifts.service, checkout: checkout.service, cardPlans: cardPlans.service, resolveUser, config,
+    designs: designs.service, gifts: gifts.service, cardPlans: cardPlans.service, resolveUser, config,
   }) };
   registerPublicationRoutes(gifts.router, { service: designs.service, resolveUser, config, writeLimit: designs.writeLimit });
   gifts.router.on('GET', '/gifts/:slug/assets/:assetId', async ({ req, res, params, url }) => {

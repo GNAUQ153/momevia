@@ -8,11 +8,10 @@ import { canvasProfile } from '../../src/modules/designs/app.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
 import { revision } from '../../src/modules/designs/errors.mjs';
 
-test('canvas profile rejects mixed publication stores; free MySQL does not require SQL checkout', () => {
+test('canvas profile rejects mixed publication stores', () => {
   assert.equal(canvasProfile({}).supported, true);
   assert.equal(canvasProfile({ GIFTS_STORAGE: 'mysql' }).supported, false);
-  const profile = canvasProfile({ DESIGNS_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql', GIFTS_STORAGE: 'mysql' });
-  assert.equal(profile.supported, true); assert.equal(profile.checkoutMode, 'json');
+  assert.equal(canvasProfile({ DESIGNS_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', GIFTS_STORAGE: 'mysql' }).supported, true);
 });
 test('revision API range matches the MySQL unsigned INT column', () => {
   assert.equal(revision(0xFFFFFFFF), 0xFFFFFFFF);

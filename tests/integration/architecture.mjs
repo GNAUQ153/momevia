@@ -145,10 +145,10 @@ async function startFixture() {
     ...process.env, NODE_ENV: 'test', PORT: String(port), PUBLIC_BASE_URL: base,
     AUTH_REQUIRE_EMAIL_VERIFICATION: 'false', RECOVERY_MAIL_URL: '', RECOVERY_MAIL_TOKEN: '',
     ALLOWED_ORIGINS: 'https://qa-4110.asse.devtunnels.ms',
-    IDENTITY_STORAGE: 'json', CATALOG_STORAGE: 'json', CHECKOUT_STORAGE: 'json', GIFTS_STORAGE: 'json', SUPPORT_STORAGE: 'json', DESIGNS_STORAGE: 'json',
+    IDENTITY_STORAGE: 'json', GIFTS_STORAGE: 'json', SUPPORT_STORAGE: 'json', DESIGNS_STORAGE: 'json',
     PAYMENT_ENABLED: 'false', PAYMENT_LIVE_ENABLED: 'false', CANVAS_READ_ENABLED: 'true', CANVAS_EDIT_ENABLED: 'true', CANVAS_PUBLISH_ENABLED: 'true',
     JWT_SECRET: randomBytes(32).toString('hex'), INTERNAL_SERVICE_KEY: randomBytes(32).toString('hex'),
-    DEMO_AUTH_ENABLED: 'true', DEMO_TEMPLATE_CHECKOUT_ENABLED: 'true', DEMO_ADMIN_CODE: randomBytes(24).toString('hex'), GIFT_TTL_DAYS: '365'
+    DEMO_AUTH_ENABLED: 'true', DEMO_ADMIN_CODE: randomBytes(24).toString('hex'), GIFT_TTL_DAYS: '365'
   };
   for (const key of Object.keys(env).filter(key => key.startsWith('TEST_ACCOUNT_'))) delete env[key];
   if (legacy) {
@@ -159,13 +159,13 @@ async function startFixture() {
   }
   await releasePorts();
   if (legacy) {
-    for (const service of ['identity', 'checkout', 'gifts', 'support'])
+    for (const service of ['identity', 'gifts', 'support'])
       launch(`services/${service}/server.mjs`, env);
   }
   const backend = launch(entry, env);
-  const health = ['/api/auth/health', '/api/checkout/health', '/api/gifts/health', '/api/support/health'];
+  const health = ['/api/auth/health', '/api/gifts/health', '/api/support/health'];
   await waitForHealth(base, health, children);
-  assert.equal(children.length, legacy ? 5 : 1, 'Fixture phải khởi động đúng số process của topology.');
+  assert.equal(children.length, legacy ? 4 : 1, 'Fixture phải khởi động đúng số process của topology.');
   const moveableModule = await request(base, '/js/vendor/moveable.mjs', { method: 'HEAD' });
   assert.equal(moveableModule.status, 200);
   assert.match(moveableModule.headers['content-type'], /^text\/javascript\b/, 'Moveable ESM must be served as JavaScript.');
@@ -256,18 +256,17 @@ async function waitForHealth(base, routes, processes) {
 }
 
 const sessionCookie = result => result.headers['set-cookie'][0].split(';')[0];
-const protectedRoutes = ['/api/gifts/gifts/mine', '/api/auth/sessions', '/api/checkout/orders', '/api/support/admin/requests'];
+const protectedRoutes = ['/api/gifts/gifts/mine', '/api/auth/sessions', '/api/support/admin/requests'];
 
 async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) {
   // Route nội bộ của các module còn lại phải bị chặn từ mạng công khai.
-  const templateId = 'sunny-wishes';
-  for (const route of ['/api/checkout/internal/license/a/b', '/api/checkout/internal', '/api/checkout/%69nternal/license/a/b']) {
+  for (const route of ['/api/gifts/internal/license/a/b', '/api/support/internal', '/api/auth/%69nternal/license/a/b']) {
     const result = await request(base, route, { headers: { 'x-service-key': env.INTERNAL_SERVICE_KEY } });
     assert.equal(result.status, 403, route);
   }
   console.log('PASS  Public API không lộ endpoint /internal');
   // Topology nhiều service cũ không có module designs nên không tạo được thiệp Card Studio.
-  if (!cardGifts) return { templateId };
+  if (!cardGifts) return;
   // Kho mẫu đã gỡ hẳn khỏi API.
   assert.equal((await request(base, '/api/catalog/templates')).status, 404);
 
@@ -309,17 +308,16 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   assert.equal((await request(base, repliesRoute, { method: 'POST', body: { message: 'Vượt hạn mức' }, headers: { 'x-forwarded-for': '192.0.2.99' } })).status, 429);
   assert.equal((await request(base, repliesRoute, { method: 'POST', body: { message: 'Một người nhận khác' }, localAddress: '127.0.0.2' })).status, 201);
   console.log('PASS  Hạn mức reply tách IP thực và không bị vượt bằng header giả');
-  return { templateId };
 }
 
 async function runLegacy({ base, env, ports, seededLogin }) {
   const senderCookie = sessionCookie(seededLogin);
-  const { templateId } = await checkGiftTransport(base, env, senderCookie, { cardGifts: false });
-  const checkoutService = `http://127.0.0.1:${ports[4]}`;
-  const privateLicense = `/internal/license/a/${templateId}`;
-  assert.equal((await request(checkoutService, privateLicense)).status, 403);
+  await checkGiftTransport(base, env, senderCookie, { cardGifts: false });
+  const identityService = `http://127.0.0.1:${ports[1]}`;
+  const privateSession = { method: 'POST', body: { token: 'missing' } };
+  assert.equal((await request(identityService, '/internal/session', privateSession)).status, 403);
   const internalHeaders = { 'x-service-key': env.INTERNAL_SERVICE_KEY };
-  assert.equal((await request(checkoutService, privateLicense, { headers: internalHeaders })).status, 200);
+  assert.equal((await request(identityService, '/internal/session', { ...privateSession, headers: internalHeaders })).status, 200);
   console.log('PASS  Gateway chặn truy cập qua mạng công khai, service yêu cầu khóa nội bộ');
 
   const actor = await request(base, '/api/auth/register', {
@@ -337,7 +335,6 @@ async function runLegacy({ base, env, ports, seededLogin }) {
   assert.equal(admin.status, 200);
   const adminCookie = sessionCookie(admin);
 
-  assert.equal((await request(base, '/api/checkout/orders', { cookie: senderCookie })).status, 200);
   assert.equal((await request(base, '/api/auth/logout', { method: 'POST', cookie: senderCookie })).status, 200);
   assert.equal((await request(base, '/api/auth/me', { cookie: senderCookie })).data.user, null);
   for (const route of protectedRoutes)
@@ -394,16 +391,13 @@ async function checkStudioPages(base, cookie, otherCookie, ownerId) {
       expiresAt: '2030-01-01T00:00:00.000Z', access: { open: 'invite' }, inviteToken: 'test-token',
       ...(index === 0 ? { senderArchivedAt: row.createdAt } : {}),
     }))],
-    ['checkout', 'orders.json', rows.map((row, index) => ({
-      ...row, templateTitle: 'Biên nhận Studio', status: index === 12 ? 'pending' : 'paid', grossAmount: 49000,
-    }))],
   ]) {
     const store = path.join(fixture, 'services', directory, 'data', filename);
     const prior = JSON.parse(fs.readFileSync(store, 'utf8'));
     fs.writeFileSync(store, JSON.stringify([...prior, ...items]));
   }
 
-  for (const section of ['drafts', 'gifts', 'receipts']) {
+  for (const section of ['drafts', 'gifts']) {
     const endpoint = '/api/studio/' + section;
     assert.equal((await request(base, endpoint)).status, 401);
     assert.equal((await request(base, endpoint + '?page=0', { cookie })).status, 400);
@@ -427,7 +421,6 @@ async function checkStudioPages(base, cookie, otherCookie, ownerId) {
       assert.equal(next.data.items.at(-1).recipientName, 'Bảo Trâm');
       assert.match(next.data.items.at(-1).inviteUrl, /\?invite=test-token$/);
     }
-    if (section === 'receipts') assert(next.data.items.every(item => !Object.hasOwn(item, 'userId')));
   }
   const found = await request(base, '/api/studio/gifts?q=bao+tram', { cookie });
   assert.equal(found.data.pagination.total, 1);
@@ -491,14 +484,10 @@ async function runMonolith({ base, env, backend }) {
   const memberLogin = await request(base, '/api/auth/login', { method: 'POST', body: { email: roleAccount.email, password: roleAccount.password } });
   assert.equal(memberLogin.status, 200);
   const memberCookie = memberLogin.headers['set-cookie'][0].split(';')[0];
-  // BR06: kiểm tra cùng một session qua Identity, Catalog, Checkout và Support.
-  // JSON fixture không có tài chính MySQL: 503 với đúng quyền, 403 với sai quyền.
+  // BR06: kiểm tra cùng một session qua Identity và Support.
   const actors = [undefined, cookie, memberCookie, adminCookie];
   const roleMatrix = [
     ['/api/support/admin/requests', [401, 403, 403, 200]],
-    ['/api/checkout/admin/entitlements/summary', [401, 403, 403, 200]],
-    ['/api/checkout/payments/admin/finance', [401, 403, 403, 503]],
-    ['/api/checkout/payments/admin/refund-queue', [401, 403, 403, 503]],
   ];
   for (const [route, expected] of roleMatrix) {
     for (const [index, session] of actors.entries()) {
@@ -512,7 +501,8 @@ async function runMonolith({ base, env, backend }) {
   assert.equal((await request(base, '/api/auth/admin/users/missing/role', { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 404);
   assert.equal((await request(base, rolePath, { method: 'POST', cookie: adminCookie, body: { role: 'sender' } })).status, 200);
   // Route Creator, kho mẫu và mua mẫu đã gỡ hẳn: trả 404 cho mọi phiên.
-  for (const route of ['/api/catalog/creator/templates', '/api/catalog/favorites', '/api/catalog/admin/pending', '/api/checkout/payments/creator/statement'])
+  for (const route of ['/api/catalog/creator/templates', '/api/catalog/favorites', '/api/catalog/admin/pending', '/api/checkout/payments/creator/statement',
+    '/api/checkout/orders', '/api/checkout/payments/admin/finance', '/api/checkout/payments/webhooks/payos', '/api/studio/receipts'])
     assert.equal((await request(base, route, { cookie: memberCookie })).status, 404, route);
   assert.equal((await request(base, '/api/checkout/orders/demo-purchase', { method: 'POST', cookie: memberCookie, body: { templateId: 'sunny-wishes' } })).status, 404);
   assert.equal((await request(base, '/api/designs/designs', { method: 'POST', cookie: memberCookie, body: { source: { kind: 'template', templateId: 'sunny-wishes' }, mutationId: randomUUID() } })).status, 410);

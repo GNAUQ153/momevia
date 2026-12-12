@@ -4,7 +4,6 @@ import { readerRevision } from './reader-validator.mjs';
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../infrastructure/mysql/datetime.mjs';
 import { checkReplyReplay, checkReplySubmissionScope } from './replies.mjs';
-import { readPublicationAuthority, consumePublicationCredit, creditRecipientAllowed } from '../checkout/publication-credit.mjs';
 
 // Includes access settings, the snapshot and roster (payload), plus every authoritative
 // column that asGift overlays. Compute on read so existing rows and all writers participate.
@@ -35,7 +34,7 @@ async function lockedReplyGift(tx, giftId) {
 }
 
 export class MySqlGiftsRepository {
-  constructor(client = new MySqlClient(), { quotaEnabled = false } = {}) { this.client = client; this.quotaEnabled = quotaEnabled === true; }
+  constructor(client = new MySqlClient()) { this.client = client; }
   async get(id) {
     const [rows] = await this.client.execute('SELECT * FROM gifts WHERE id=? LIMIT 1', [id]);
     return asGift(rows[0]);
@@ -94,33 +93,13 @@ export class MySqlGiftsRepository {
     };
   }
   async insert(gift) {
-    const persist = async db => {
-      await db.execute(`INSERT INTO gifts
-        (id, slug, user_id, template_id, recipient_name, sender_name, message,
-         image_file, reply_count, created_at, expires_at, payload)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [gift.id, gift.slug, gift.userId, gift.templateId, gift.recipientName, gift.senderName,
-        gift.message, gift.imageFile, 0, mysqlDate(gift.createdAt), mysqlDate(gift.expiresAt), JSON.stringify(gift)]);
-      return gift;
-    };
-    if (!this.quotaEnabled) return persist(this.client);
-    return this.client.withTransaction(async tx => {
-      // Cùng thứ tự khóa với Canvas; GiftService xử lý replay và dọn ảnh thừa sau lỗi.
-      const [owners] = await tx.execute('SELECT id FROM users WHERE id=? FOR UPDATE', [gift.userId]);
-      if (!owners.length) throw localizedError(403, 'errors.forbidden');
-      const [existing] = await tx.execute('SELECT id FROM gifts WHERE id=? FOR UPDATE', [gift.id]);
-      if (existing.length) throw localizedError(409, 'errors.payment.previousClosed');
-      const [templates] = await tx.execute('SELECT price_vnd,status FROM templates WHERE id=? FOR UPDATE', [gift.templateId]);
-      if (!templates.length || templates[0].status !== 'published') throw localizedError(404, 'errors.gift.notFound');
-      const authority = Number(templates[0].price_vnd) > 0
-        ? await readPublicationAuthority(tx, gift.userId, gift.templateId, { lock: true }) : null;
-      if (authority && !authority.allowed) throw localizedError(402, 'errors.gift.licenseRequired');
-      if (authority?.creditId && !creditRecipientAllowed(gift.templateId, false, gift.recipientMode, gift.recipients?.length))
-        throw localizedError(422, 'errors.payment.primaryRecipient');
-      await persist(tx);
-      if (authority) await consumePublicationCredit(tx, authority, gift.id);
-      return gift;
-    });
+    await this.client.execute(`INSERT INTO gifts
+      (id, slug, user_id, template_id, recipient_name, sender_name, message,
+       image_file, reply_count, created_at, expires_at, payload)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [gift.id, gift.slug, gift.userId, gift.templateId, gift.recipientName, gift.senderName,
+      gift.message, gift.imageFile, 0, mysqlDate(gift.createdAt), mysqlDate(gift.expiresAt), JSON.stringify(gift)]);
+    return gift;
   }
   async revoke(ownerId, giftId, revokedAt) {
     return this.client.withTransaction(async tx => {

@@ -12,7 +12,7 @@ export function demoStorage(directory) {
       !value.host || !value.user || !value.password || !Number.isSafeInteger(value.port) || value.port < 1 || value.port > 65535)
     throw new Error('Cấu hình MySQL của profile demo không hợp lệ.');
   return { mode: 'mysql', env: {
-    IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql', CHECKOUT_STORAGE: 'mysql',
+    IDENTITY_STORAGE: 'mysql',
     GIFTS_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql', SUPPORT_STORAGE: 'mysql',
     MYSQL_DATABASE: value.database, MYSQL_HOST: value.host, MYSQL_PORT: String(value.port),
     MYSQL_USER: value.user, MYSQL_PASSWORD: value.password,

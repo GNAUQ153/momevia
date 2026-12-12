@@ -3,7 +3,7 @@ import { validateSecrets } from './config.mjs';
 import { parseAllowedOrigins } from './request-origin.mjs';
 import { authProductionIssues } from './auth-production.mjs';
 
-const storageKeys = ['IDENTITY_STORAGE', 'CATALOG_STORAGE', 'CHECKOUT_STORAGE', 'GIFTS_STORAGE', 'DESIGNS_STORAGE', 'SUPPORT_STORAGE'];
+const storageKeys = ['IDENTITY_STORAGE', 'GIFTS_STORAGE', 'DESIGNS_STORAGE', 'SUPPORT_STORAGE'];
 
 // Chỉ kiểm tra cấu hình, không kết nối hoặc sửa dữ liệu MySQL.
 export function productionIssues(env = process.env) {
@@ -20,7 +20,7 @@ export function productionIssues(env = process.env) {
       issues.push('ALLOWED_ORIGINS production chỉ được dùng HTTPS.');
   } catch (error) { issues.push(error.message); }
   for (const key of storageKeys) if (env[key] !== 'mysql') issues.push(`${key} phải là mysql sau khi đã kiểm tra/import dữ liệu.`);
-  for (const key of ['DEMO_AUTH_ENABLED', 'DEMO_TEMPLATE_CHECKOUT_ENABLED', 'TEST_ACCOUNT_ENABLED'])
+  for (const key of ['DEMO_AUTH_ENABLED', 'TEST_ACCOUNT_ENABLED'])
     if (env[key] === 'true') issues.push(`${key} không được bật trên production.`);
   for (const key of ['MYSQL_HOST', 'MYSQL_DATABASE', 'MYSQL_USER', 'MYSQL_PASSWORD'])
     if (!env[key]?.trim()) issues.push(`${key} chưa cấu hình.`);

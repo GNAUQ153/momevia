@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { PayOS } from '@payos/node';
-import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
+import { PayOsWebhook } from '../../src/modules/payments/payos-webhook.mjs';
 import mysql from 'mysql2/promise';
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
@@ -55,7 +55,7 @@ try {
     },
   };
   const env = { NODE_ENV: 'production', PAYMENT_ENV: 'production', PAYMENT_ENABLED: 'true', PAYMENT_LIVE_ENABLED: 'true',
-    PUBLIC_BASE_URL: 'https://fixture.invalid', CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql',
+    PUBLIC_BASE_URL: 'https://fixture.invalid', IDENTITY_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql',
     PAYOS_CLIENT_ID: 'fixture-client', PAYOS_API_KEY: 'fixture-api', PAYOS_CHECKSUM_KEY: 'fixture-checksum' };
   for (let i = 0; i < 2; i++) {
     const client = new MySqlClient({ env: { MYSQL_DATABASE: database, MYSQL_USER: options.user, MYSQL_PASSWORD: options.password,
@@ -174,15 +174,8 @@ try {
   const data = { orderCode: Number(order.code), amount: 19000, reference: 'bank-1', paymentLinkId: 'link',
     currency: 'VND', description: 'QA', accountNumber: '000', transactionDateTime: '2026-12-06 10:00:00', code: '00', desc: 'OK' };
   const body = { success: true, code: '00', data, signature: await sdk.crypto.createSignatureFromObj(data, env.PAYOS_CHECKSUM_KEY) };
-  const receivers = services.map(cardPlans => {
-    const service = new PaymentService({ repository: {}, env });
-    service.cardPlans = cardPlans;
-    return service;
-  });
-  let responses;
-  try {
-    responses = await Promise.all([...receivers.map(receiver => receiver.webhook('payos', body)), second.reconcile(storedOrder)]);
-  } finally { receivers.forEach(receiver => receiver.close()); }
+  const receivers = services.map(cardPlans => new PayOsWebhook({ env, settle: verified => cardPlans.settleWebhook(verified) }));
+  const responses = await Promise.all([...receivers.map(receiver => receiver.handle(body)), second.reconcile(storedOrder)]);
   assert.equal(responses[2].status, 'paid');
   assert.equal((await first.planFor(designId)).capacity, 20);
   assert.equal((await first.planFor(designId)).paidVnd, 19000);

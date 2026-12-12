@@ -53,9 +53,8 @@ PAYOS_API_KEY=...
 PAYOS_CHECKSUM_KEY=...
 PAYOS_MERCHANT_REQUESTS_PER_SECOND=32
 PUBLIC_BASE_URL=https://momevia.io.vn
-CHECKOUT_STORAGE=mysql
 IDENTITY_STORAGE=mysql
-CATALOG_STORAGE=mysql
+DESIGNS_STORAGE=mysql
 ```
 
 Trong trang quản lý payOS, đặt Webhook URL là `https://momevia.io.vn/api/checkout/payments/webhooks/payos`. Trang `/admin/card-plan` cũng hiển thị địa chỉ này, kèm nút sao chép.

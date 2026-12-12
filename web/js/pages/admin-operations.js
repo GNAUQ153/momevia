@@ -2,14 +2,14 @@ import { currentLocale, onLocaleChange, text } from '../core/i18n.js';
 
 const components = {
   identity: 'admin.operations.identity', support: 'admin.operations.support', designs: 'admin.operations.designs',
-  gifts: 'admin.operations.gifts', checkout: 'admin.operations.checkout',
+  gifts: 'admin.operations.gifts',
 };
 const stores = { json: 'admin.operations.json', mysql: 'admin.operations.mysql', disabled: 'admin.operations.disabled' };
 const states = {
   ready: 'admin.operations.ready', unconfigured: 'admin.operations.unconfigured', error: 'admin.operations.error',
   disabled: 'admin.operations.disabled', warming: 'admin.operations.warming',
 };
-const httpGroups = { ...components, static: 'admin.operations.static', other: 'admin.operations.other' };
+const httpGroups = { ...components, payments: 'admin.operations.payments', static: 'admin.operations.static', other: 'admin.operations.other' };
 const dbGroups = { query: 'admin.operations.dbQuery', transaction: 'admin.operations.dbTransaction' };
 const stat = (key, value) => `<div class="finance-metric"><span>${text(key)}</span><strong>${value}</strong></div>`;
 const status = value => text(states[value] || 'common.values.noData');

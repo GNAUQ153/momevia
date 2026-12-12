@@ -9,7 +9,7 @@ const element = (dataset = {}) => ({ dataset, isConnected: true, disabled: false
 test('Các action hiện hữu có đúng một handler', () => {
   const expected = `report-content claim-report resolve-report login register support demo-mode toggle-password close-modal account-menu toggle-menu logout correct-event download-cover archive-design revoke-gift delete-selected-drafts renew-gift archive-gift restore-gift-list recipient-results gift-inbox duplicate-design copy-link share-gift qr`.split(' ');
   const groups = [createShellActions({}), createStudioActions({})];
-  expected.push('restore-design', 'purge-design', 'purge-selected-drafts', 'card-plan-addon', 'edit-published-gift', 'studio-receipt');
+  expected.push('restore-design', 'purge-design', 'purge-selected-drafts', 'card-plan-addon', 'edit-published-gift');
   assert.deepEqual(groups.flatMap(group => group.flatMap(([names]) => names)).sort(), expected.sort());
   assert.doesNotThrow(() => createActionDispatcher(...groups));
 });

@@ -9,7 +9,6 @@ const targets = [
   ['asset-owner', 'design_assets', ['owner_id', 'id']],
   ['design-references', 'design_asset_refs', ['design_id', 'asset_id']],
   ['gift-references', 'gift_asset_refs', ['gift_id', 'asset_id']],
-  ['checkout-context', 'checkout_design_contexts', ['owner_id', 'order_id', 'created_at', 'context_id']],
 ];
 
 export function assessIndexPrefixes(rows) {

@@ -22,8 +22,8 @@ import { digest, readerRevision, ReaderValidators } from './reader-validator.mjs
 import { matchesEntityTag } from '../../shared/asset-response.mjs';
 
 export class GiftService {
-  constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas, editSettings }) {
-    Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, catalog, checkout, canvas, editSettings });
+  constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, canvas, editSettings }) {
+    Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, catalog, canvas, editSettings });
     this.readerValidators = new ReaderValidators();
   }
   async validateSlug(slug, { includeInboxCounts = true, withReaderRevision = false } = {}) {
@@ -385,10 +385,8 @@ export class GiftService {
     const templateId = sanitizeText(input.templateId, 100);
     const template = await this.catalog.getTemplate(templateId);
     if (template.versionId) throw localizedError(409, 'errors.gift.versionRequired');
-    if (template.price > 0) {
-      const licensed = await this.checkout.hasLicense(user.sub, templateId);
-      if (!licensed) throw localizedError(402, 'errors.gift.licenseRequired');
-    }
+    // Mua mẫu đã gỡ: không còn cách nhận quyền dùng mẫu trả phí.
+    if (template.price > 0) throw localizedError(402, 'errors.gift.licenseRequired');
     const recipients = createRecipients(settings, user.sub);
     const recipientName = settings && settings.mode !== 'manual' ? '' : sanitizeText(input.recipientName, 60);
     const senderName = sanitizeText(input.senderName, 60);

@@ -7,9 +7,9 @@ import { canvasError } from '../designs/errors.mjs';
 import { createLocalPayOs } from './local-payos.mjs';
 import { PayOsBudget } from '../payments/payos-budget.mjs';
 import { createPayOsProvider } from '../payments/providers.mjs';
-import { paymentMethods } from '../payments/payment.service.mjs';
-import { configuredPaymentScope } from '../payments/payment-scope.mjs';
+import { hasPayOsCredentials, payOsCheckoutEnabled, payOsPaymentScope } from '../payments/payment-scope.mjs';
 import { paymentReference } from '../payments/settlement-evidence.mjs';
+import { PAYOS_WEBHOOK_PATH } from '../payments/payos-webhook.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { RECIPIENT_LIMIT } from '../../../web/js/shared/recipient-naming.js';
 import { cardPlanOrdersCsv } from '../../../web/js/features/finance/export-csv.js';
@@ -37,16 +37,11 @@ function requireFields(input, allowed) {
   return input;
 }
 
-function hasPayOsCredentials(env) {
-  return [env.PAYOS_CLIENT_ID, env.PAYOS_API_KEY, env.PAYOS_CHECKSUM_KEY]
-    .every(value => typeof value === 'string' && value.trim().length >= 8);
-}
-
 /** Cách thu tiền đang dùng được: payOS thật, hoặc thanh toán mô phỏng chỉ trên máy phát triển. */
 export function cardPlanPaymentMethod(env = process.env) {
-  if (paymentMethods(env).some(method => method.id === 'payos')) {
+  if (payOsCheckoutEnabled(env)) {
     const url = URL.canParse(env.PUBLIC_BASE_URL) ? new URL(env.PUBLIC_BASE_URL) : null;
-    return url?.protocol === 'https:' && url.hostname.includes('.') && hasPayOsCredentials(env) ? 'payos' : null;
+    return url?.protocol === 'https:' && url.hostname.includes('.') ? 'payos' : null;
   }
   if (env.CARD_PLAN_DEMO_PAYMENT === 'true' && env.NODE_ENV !== 'production' && env.PAYMENT_ENV !== 'production'
     && !Object.keys(env).some(key => key.startsWith('RAILWAY_'))) return 'demo';
@@ -269,7 +264,7 @@ export class CardPlanService {
   }
   async reconcile(order) {
     if (order.provider !== 'payos' || !['pending', 'cancelled', 'review'].includes(order.status)) return order;
-    const scope = this.localPayOs ? true : configuredPaymentScope(this.env, 'payos');
+    const scope = this.localPayOs ? true : payOsPaymentScope(this.env);
     if (scope !== order.isTest) throw localizedError(503, 'errors.payment.reviewEnvironment');
     if (!this.localPayOs && !hasPayOsCredentials(this.env)) {
       await this.state();
@@ -298,7 +293,7 @@ export class CardPlanService {
     if (!(await this.store.available())) return null;
     const order = await this.store.orderByCode(event.code);
     if (!order) return null;
-    const scope = configuredPaymentScope(this.env, 'payos');
+    const scope = payOsPaymentScope(this.env);
     if (scope === null || scope !== order.isTest) throw localizedError(409, 'errors.payment.reviewEnvironment');
     if (event.success !== true) return { settled: false, reason: 'not-paid' };
     if (event.currency !== 'VND' || !paymentReference(event.reference)) throw localizedError(400, 'errors.payment.invalidTransaction');
@@ -381,7 +376,7 @@ export class CardPlanService {
     const { settings, revision, updatedAt, payment, purchasePaused, pauseId, storage, migrationRequired } = await this.state();
     return { settings, revision, updatedAt, payment, purchasePaused, pauseId,
       storage: { available: storage, migrationRequired: storage ? migrationRequired ?? null : '036_card_plan_purchase_pause' },
-      webhookPath: '/api/checkout/payments/webhooks/payos' };
+      webhookPath: PAYOS_WEBHOOK_PATH };
   }
   async changePurchases(actor, input) {
     requireAdminPermission(actor, 'finance');

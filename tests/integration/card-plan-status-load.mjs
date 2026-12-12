@@ -12,7 +12,8 @@ import { PayOS } from '@payos/node';
 import mysql from 'mysql2/promise';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { CardPlanService, MySqlCardPlanStore, registerCardPlanRoutes } from '../../src/modules/card-plans/index.mjs';
-import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
+import { PayOsBudget } from '../../src/modules/payments/payos-budget.mjs';
+import { PayOsWebhook } from '../../src/modules/payments/payos-webhook.mjs';
 import { createPayOsProvider, parsePayOsInquiry } from '../../src/modules/payments/providers.mjs';
 import { Router, localizedError } from '../../src/shared/http.mjs';
 import { signSession, sessionToken, verifySession } from '../../src/shared/security.mjs';
@@ -35,7 +36,7 @@ assert.ok(port > 1024 && port !== 3306 && port <= 65535);
 const options = { host: '127.0.0.1', port, database, user: process.env.CARD_PLAN_QA_USER, password: process.env.CARD_PLAN_QA_PASSWORD };
 const env = { NODE_ENV: 'production', PAYMENT_ENABLED: 'true', PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true',
   PAYOS_CLIENT_ID: 'qa-client', PAYOS_API_KEY: 'qa-api-key', PAYOS_CHECKSUM_KEY: 'qa-checksum',
-  PUBLIC_BASE_URL: 'https://fixture.invalid', CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql' };
+  PUBLIC_BASE_URL: 'https://fixture.invalid', IDENTITY_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql' };
 const sdk = new PayOS({ clientId: env.PAYOS_CLIENT_ID, apiKey: env.PAYOS_API_KEY, checksumKey: env.PAYOS_CHECKSUM_KEY });
 const observer = await mysql.createConnection({ ...options, multipleStatements: true });
 const sessionSecret = randomUUID(), orders = [], byCode = new Map(), apps = [], callbackTasks = [];
@@ -51,7 +52,7 @@ function callbacks(line) {
   if (line.sent) return;
   line.sent = true;
   callbackTasks.push(Promise.all(apps.map(async app => {
-    const receipt = await app.payments.webhook('payos', line.body);
+    const receipt = await app.webhook.handle(line.body);
     assert.ok(receipt.settled && receipt.orderId === line.id);
     if (receipt.replay) duplicateCallbacks++;
   })).catch(error => failure('webhook', error)));
@@ -105,8 +106,7 @@ async function setup() {
         assert.equal(designs.get(id), user.sub);
         return { id, document: { cardStudio: {} } };
       } } });
-    const payments = new PaymentService({ env, repository: {} });
-    payments.cardPlans = service;
+    const webhook = new PayOsWebhook({ env, settle: event => service.settleWebhook(event) });
     const router = new Router();
     registerCardPlanRoutes(router, { service, resolveUser(req) {
       const user = verifySession(sessionToken(req), sessionSecret);
@@ -115,7 +115,7 @@ async function setup() {
     } });
     const server = router.listen(0);
     await once(server, 'listening');
-    apps.push({ service, db, payments, server, url: 'http://127.0.0.1:' + server.address().port });
+    apps.push({ service, db, webhook, server, url: 'http://127.0.0.1:' + server.address().port });
   }
   await observer.execute('INSERT INTO users VALUES (?)', [admin.sub]);
   await apps[0].service.saveSettings(admin, { settings: { ...CARD_PLAN_DEFAULTS, enabled: true }, expectedRevision: 0, reason: 'operational_correction' });
@@ -261,43 +261,43 @@ async function audit(seconds) {
   for (const key of ['stuck','mismatches','duplicateCredits','badInquiryRows','inquiryCountMismatches','below8s','overlapOrders','confirmationsOver15s'])
     assert.equal(report[key], 0, key);
 }
-async function probeLegacyCheckout() {
+// Một tiến trình khác gọi payOS qua cùng trần merchant (bảng payos_merchant_budget).
+const merchantCall = (db, environment, create) => new PayOsBudget(db, environment).run(() =>
+  create({ code: '1000000001', amount: 19000, description: 'QA', returnUrl: env.PUBLIC_BASE_URL, cancelUrl: env.PUBLIC_BASE_URL }));
+
+async function probeBlockedMerchant() {
   const db = newClient();
-  const legacy = new PaymentService({ env, providers: { payos }, repository: { client: db } });
   try {
-    const oldOrder = { orderId: randomUUID(), provider: 'payos', code: '1000000001', amount: 19000 };
-    await assert.rejects(legacy.createLink(oldOrder, new URL(env.PUBLIC_BASE_URL), 'payos'), { merchantBlocked: true });
+    await assert.rejects(merchantCall(db, env, input => payos.create(input)), { merchantBlocked: true });
     assert.equal(creates, 0);
-  } finally { legacy.close(); await db.close(); }
+  } finally { await db.close(); }
 }
 
 async function mixedTraffic() {
   const linkTimes = [];
-  const legacy = new PaymentService({ env, repository: { client: apps[1].db }, providers: { payos: {
-    async create() { linkTimes.push(now()); return { checkoutUrl: 'https://fixture.invalid/link' }; },
-  } } });
   const before = calls.length;
-  try {
-    const reads = orders.slice(0, 32).map(line => readStatus(line, apps[0]));
-    const creates = Array.from({ length: 32 }, () => legacy.createLink(
-      { orderId: randomUUID(), code: '1000000001', amount: 19000 }, new URL(env.PUBLIC_BASE_URL), 'payos'));
-    await Promise.all([...reads, ...creates]);
-    const outgoing = [...calls.slice(before), ...linkTimes].sort((a, b) => a - b);
-    assert.equal(outgoing.length, 64);
-    const peak = peakInOneSecond(outgoing);
-    assert.ok(peak <= 32);
-    return peak;
-  } finally { legacy.close(); }
+  const reads = orders.slice(0, 32).map(line => readStatus(line, apps[0]));
+  const creates = Array.from({ length: 32 }, () => merchantCall(apps[1].db, env, async () => {
+    linkTimes.push(now());
+    return { checkoutUrl: 'https://fixture.invalid/link' };
+  }));
+  await Promise.all([...reads, ...creates]);
+  const outgoing = [...calls.slice(before), ...linkTimes].sort((a, b) => a - b);
+  assert.equal(outgoing.length, 64);
+  const peak = peakInOneSecond(outgoing);
+  assert.ok(peak <= 32);
+  return peak;
 }
 
 async function localSaturation() {
   const low = { ...env, PAYOS_MERCHANT_REQUESTS_PER_SECOND: '1' };
   const service = new CardPlanService({ env: low, store: apps[0].service.store, designs: apps[0].service.designs, providers: { payos } });
   const entered = Promise.withResolvers(), finish = Promise.withResolvers();
-  const legacy = new PaymentService({ env: low, repository: { client: apps[1].db }, providers: { payos: {
-    async create() { entered.resolve(); await finish.promise; return { checkoutUrl: 'https://fixture.invalid/link' }; },
-  } } });
-  const issuing = legacy.createLink({ orderId: randomUUID(), code: '1000000002', amount: 19000 }, new URL(env.PUBLIC_BASE_URL), 'payos');
+  const issuing = merchantCall(apps[1].db, low, async () => {
+    entered.resolve();
+    await finish.promise;
+    return { checkoutUrl: 'https://fixture.invalid/link' };
+  });
   try {
     await Promise.race([entered.promise, issuing]);
     const line = orders.at(-1), owner = { sub: line.owner, role: 'sender' }, before = calls.length;
@@ -312,7 +312,7 @@ async function localSaturation() {
     assert.ok(!(await service.store.findOrderRequest(owner.sub, retryKey)));
     assert.equal((await service.adminSettings(admin)).purchasePaused, false);
     assert.equal((await service.inquiryHistory(admin, line.id)).items[0].outcome, 'deferred');
-  } finally { finish.resolve(); await issuing; service.close(); legacy.close(); }
+  } finally { finish.resolve(); await issuing; service.close(); }
 }
 
 async function runQuotaProbe() {
@@ -385,7 +385,7 @@ async function runQuotaProbe() {
 try {
   if (process.argv[2] !== 'quota-peer') await setup();
   if (process.argv[2] === 'quota-peer') {
-    await probeLegacyCheckout();
+    await probeBlockedMerchant();
   } else if (quotaProbe) {
     await runQuotaProbe();
   } else {
@@ -395,7 +395,6 @@ try {
 } finally {
   for (const app of apps) {
     app.service.close();
-    app.payments.close();
     app.server.closeAllConnections();
     await new Promise(resolve => app.server.close(resolve));
     await app.db.close();

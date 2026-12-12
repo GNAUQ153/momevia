@@ -67,10 +67,10 @@ try {
   await mkdir(fixture, { recursive: true });
   Object.assign(process.env, {
     NODE_ENV: 'test', MOMEVIA_DATA_DIR: path.join(fixture, 'files'), PUBLIC_BASE_URL: base, ALLOWED_ORIGINS: '',
-    HTTPS_CERT_FILE: '', HTTPS_KEY_FILE: '', IDENTITY_STORAGE: 'mysql', SUPPORT_STORAGE: 'mysql', CHECKOUT_STORAGE: 'mysql',
+    HTTPS_CERT_FILE: '', HTTPS_KEY_FILE: '', IDENTITY_STORAGE: 'mysql', SUPPORT_STORAGE: 'mysql',
     DESIGNS_STORAGE: 'mysql', GIFTS_STORAGE: 'mysql', MVP_JOURNEY_STORAGE: '', MOMEVIA_PERF_INTERVAL_MS: '0',
     CANVAS_READ_ENABLED: 'true', CANVAS_EDIT_ENABLED: 'true', CANVAS_PUBLISH_ENABLED: 'true',
-    CANVAS_LIBRARY_READ_MYSQL: 'false', PUBLICATION_QUOTA_QA_ENABLED: 'false', RECIPIENT_NAMING_ENABLED: 'true', RECIPIENT_NAMING_OWNER_IDS: '',
+    CANVAS_LIBRARY_READ_MYSQL: 'false', RECIPIENT_NAMING_ENABLED: 'true', RECIPIENT_NAMING_OWNER_IDS: '',
     AUTH_REQUIRE_EMAIL_VERIFICATION: 'false', PASSWORD_BREACH_LOOKUP: 'false', DEMO_AUTH_ENABLED: 'false',
     RECOVERY_MAIL_URL: '', RECOVERY_MAIL_TOKEN: '', PAYMENT_ENABLED: 'false', PAYMENT_LIVE_ENABLED: 'false',
     GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ZALO_APP_ID: '', ZALO_APP_SECRET: '',
@@ -96,16 +96,13 @@ try {
     }
     const senderUser = await login(sender, 'sender');
     const creatorUser = await login(creator, 'creator');
-    await db.execute(`INSERT INTO templates(id,title,style,theme,price_vnd,status,created_at,payload)
-      VALUES ('qa-retired-template','QA legacy template','classic','lavender',10000,'published',UTC_TIMESTAMP(3),'{}')`);
-    const seedOrder = order => app.modules.checkout.service.repository.purchaseDemo(order);
-    const seeded = await captureAdminBaseline({ app, apiJson, guest, sender, senderId: senderUser.id, seedOrder });
+    const seeded = await captureAdminBaseline({ apiJson, guest, sender });
     const publicGreeting = (await apiJson(await guest.get(`/api/gifts/gifts/${seeded.greetingGift.slug}`), 200)).gift;
     await writeFile(manifest, JSON.stringify({ sender: senderUser.id, creator: creatorUser.id, admin: adminUser.id,
       greeting: seeded.greetingGift.slug, greetingSnapshot: stamp(publicGreeting.documentSnapshot),
-      invite: seeded.invitationGift.slug, draft: seeded.legacyDraft.id, draftSnapshot: stamp(seeded.legacyDraft.document),
-      order: seeded.historicalOrder.id }, null, 2) + '\n', { flag: 'wx' });
-    console.log('PASS MySQL 8.4 baseline at migration 023 with durable gift, RSVP, draft, account and order fixtures');
+      invite: seeded.invitationGift.slug, draft: seeded.legacyDraft.id, draftSnapshot: stamp(seeded.legacyDraft.document) },
+    null, 2) + '\n', { flag: 'wx' });
+    console.log('PASS MySQL 8.4 baseline at migration 023 with durable gift, RSVP, draft and account fixtures');
   } else {
     const saved = JSON.parse(await readFile(manifest, 'utf8'));
     // Migration 032 chuyển tài khoản Creator cũ về sender, giữ nguyên id và dữ liệu.
@@ -118,10 +115,7 @@ try {
     const { recipients } = await apiJson(await sender.get(`/api/gifts/gifts/mine/${saved.invite}/recipients`), 200);
     const invitation = (await apiJson(await guest.get(`/api/gifts/gifts/${saved.invite}${new URL(recipients[0].url).search}`), 200)).gift;
     assert.equal(invitation.rsvp.status, 'attending');
-    const { orders } = await apiJson(await sender.get('/api/checkout/orders'), 200);
-    assert(orders.some(order => order.id === saved.order && order.status === 'demo_paid'));
-    assert.equal(await app.modules.checkout.service.hasLicense(saved.sender, 'qa-retired-template'), true);
-    console.log(`PASS persisted MySQL fixture on ${schema.version}: exact snapshots, role logins, RSVP, order and entitlement`);
+    console.log(`PASS persisted MySQL fixture on ${schema.version}: exact snapshots, role logins and RSVP`);
   }
 } finally {
   await Promise.allSettled(clients.map(item => item.dispose()));

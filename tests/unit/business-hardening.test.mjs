@@ -1,56 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PaymentService, paymentMethods } from '../../src/modules/payments/payment.service.mjs';
 import { MySqlSupportRepository } from '../../src/modules/support/mysql.repository.mjs';
 import { SupportService } from '../../src/modules/support/support.service.mjs';
 import { createAdminViews } from '../../web/js/pages/admin.js';
-
-const sandbox = {
-  PAYMENT_ENABLED: 'true', PAYMENT_ENV: 'sandbox', PAYMENT_LIVE_ENABLED: 'false',
-  CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql',
-  PUBLIC_BASE_URL: 'https://momevia.test.example',
-  MOMO_PARTNER_CODE: 'test-partner', MOMO_ACCESS_KEY: 'test-access', MOMO_SECRET_KEY: 'test-secret',
-};
-const buyer = { sub: 'buyer' };
-function paymentService(repository, env = sandbox, providers = {}) {
-  return new PaymentService({ repository, env, providers });
-}
-
-test('payment live is explicitly gated regardless of NODE_ENV and sandbox is disabled on production host', () => {
-  assert.deepEqual(paymentMethods({ ...sandbox, PAYMENT_ENV: 'production', NODE_ENV: 'development' }), []);
-  assert.deepEqual(paymentMethods({ ...sandbox, NODE_ENV: 'production' }), []);
-  assert.deepEqual(paymentMethods({ ...sandbox, PAYMENT_ENV: 'unexpected' }), []);
-  assert.deepEqual(paymentMethods({ ...sandbox, PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true', NODE_ENV: 'production' }), [
-    { id: 'momo', label: 'Ví MoMo' },
-  ]);
-});
-
-test('owner gets an advisory for long-pending orders; no automatic cancellation or lock release', async () => {
-  const old = new Date(Date.now() - 45 * 60_000).toISOString();
-  let write = false;
-  const repo = { async forUser() { return {
-    orderId: 'order-42', createdAt: old, status: 'pending', amount: 25000,
-    provider: 'momo', checkoutUrl: 'https://test-payment.momo.vn/checkout', isTest: true,
-  }; }, async releaseKey() { write = true; } };
-  const service = paymentService(repo);
-  const status = await service.status(buyer, 'order-42');
-  assert.equal(status.needsReview, true);
-  assert.match(status.notice, /không thanh toán lại/);
-  assert.equal(status.pendingSince, old);
-  assert.equal(write, false);
-});
-
-test('signed production webhooks may settle in-flight orders when new live payments have been disabled', async () => {
-  const verified = { provider: 'momo', code: 'a', amount: 25000, reference: 'ref', success: true };
-  let accepted = false;
-  const service = paymentService({ async settleVerified(value, scope) { accepted = value === verified && scope === false; return { settled: true }; } },
-    { ...sandbox, PAYMENT_ENV: 'production', NODE_ENV: 'production', PAYMENT_LIVE_ENABLED: 'false' },
-    { momo: { async verifyWebhook() { return verified; } } });
-  assert.deepEqual(await service.webhook('momo', {}), { settled: true });
-  assert.equal(accepted, true);
-  await assert.rejects(paymentService({}, { ...sandbox, NODE_ENV: 'production' },
-    { momo: { async verifyWebhook() { return verified; } } }).webhook('momo', {}), { status: 503 });
-});
 
 function supportFixture() {
   const rows = [

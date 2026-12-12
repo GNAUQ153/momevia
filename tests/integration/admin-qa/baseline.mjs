@@ -34,7 +34,7 @@ async function publish(sender, apiJson, draft) {
   return gift;
 }
 
-export async function captureAdminBaseline({ app, apiJson, guest, sender, senderId, seedOrder }) {
+export async function captureAdminBaseline({ apiJson, guest, sender }) {
   const greeting = await cardDraft(sender, apiJson, { template: 'cherry-post', mode: 'greeting' });
   const greetingGift = await publish(sender, apiJson, await saveDraft(sender, apiJson, greeting));
   const greetingPath = `/api/gifts/gifts/${greetingGift.slug}`;
@@ -66,16 +66,6 @@ export async function captureAdminBaseline({ app, apiJson, guest, sender, sender
   const afterRsvp = await apiJson(await guest.get(invitationPath + recipientUrl.search), 200);
   assert.equal(afterRsvp.gift.rsvp.status, 'attending');
 
-  let historicalOrder = {
-    id: randomUUID(), userId: senderId, templateId: 'qa-retired-template', templateTitle: 'Đơn mẫu lịch sử QA',
-    currency: 'VND', status: 'demo_paid', paymentProvider: 'local_demo_only', grossAmount: 10_000,
-    platformFee: 2_000, creatorAmount: 8_000, createdAt: '2026-11-01T00:00:00.000Z',
-  };
-  if (seedOrder) historicalOrder = await seedOrder(historicalOrder);
-  else app.modules.checkout.service.repository.insert(historicalOrder);
-  const { orders } = await apiJson(await sender.get('/api/checkout/orders'), 200);
-  assert(orders.some(order => order.id === historicalOrder.id && order.status === 'demo_paid'));
-
-  console.log('PASS pre-upgrade fixture for sent greeting, legacy sticker draft, invitation with recorded RSVP and historical order');
-  return { greetingGift, legacyDraft, invitationGift, historicalOrder };
+  console.log('PASS pre-upgrade fixture for sent greeting, legacy sticker draft and invitation with recorded RSVP');
+  return { greetingGift, legacyDraft, invitationGift };
 }

@@ -17,7 +17,7 @@ function design() {
 function service(record, extra = {}) {
   return new DesignsService({ repository: { get: async () => record },
     config: { giftTtlDays: 365 },
-    profile: { supported: true, mode: 'mysql', checkoutMode: 'mysql' }, flags: { edit: true, publish: true }, ...extra });
+    profile: { supported: true, mode: 'mysql' }, flags: { edit: true, publish: true }, ...extra });
 }
 
 test('giữ nguyên các export cũ và fingerprint canonical', () => {

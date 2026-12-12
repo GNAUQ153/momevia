@@ -110,7 +110,7 @@ export class JsonDesignRepository {
   async purge(ownerId, id) {
     return this.change(state => {
       const draft = trashedDraft(state, ownerId, id);
-      // Publications, checkout contexts and consumed create keys retain their original identity.
+      // Publications and consumed create keys retain their original identity.
       state.designs[id] = { id, ownerId, source: draft.source, revision: draft.revision, archivedAt: draft.archivedAt, purged: true };
       // Keep the mutation key consumed, but erase its copy of the editable document.
       for (const request of Object.values(state.creates))
@@ -134,15 +134,6 @@ export class JsonDesignRepository {
     });
   }
   async getAsset(ownerId, id) { const asset = this.read().assets[id]; return asset?.ownerId === ownerId ? clone(asset) : null; }
-  async attachContext(ownerId, orderId, mutationId, requestHash, context) {
-    return this.change(state => {
-      const previous = Object.values(state.contexts).find(c => c.ownerId === ownerId && c.orderId === orderId && c.mutationId === mutationId);
-      if (previous) { if (previous.requestHash !== requestHash) throw canvasError(409, 'IDEMPOTENCY_CONFLICT', 'Context đã dùng cho nội dung khác.'); return { ...previous, replayed: true }; }
-      const record = { ...context, ownerId, orderId, mutationId, requestHash }; state.contexts[context.contextId] = record; return { ...record, replayed: false };
-    });
-  }
-  async listContexts(ownerId, orderId) { return Object.values(this.read().contexts).filter(c => c.ownerId === ownerId && c.orderId === orderId); }
-  async getContext(ownerId, orderId, id) { const c = this.read().contexts[id]; return c?.ownerId === ownerId && c.orderId === orderId ? c : null; }
   async publish(ownerId, request, requestHash, build) {
     return this.change(async state => {
       const key = `${ownerId}:${request.idempotencyKey}`;

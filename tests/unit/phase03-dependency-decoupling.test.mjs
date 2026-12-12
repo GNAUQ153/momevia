@@ -11,9 +11,6 @@ import { HttpError } from '../../src/shared/http.mjs';
 import { runAudit } from '../../scripts/quality/audit-architecture.mjs';
 
 const configUrl = new URL('../../src/shared/config.mjs', import.meta.url).href;
-const qa = { NODE_ENV: 'test', PAYMENT_ENV: 'sandbox', PUBLICATION_QUOTA_QA_ENABLED: 'true',
-  MYSQL_HOST: '127.0.0.1', MYSQL_DATABASE: 'momevia_canvas_qa_config', CANVAS_QA_MYSQL_ISOLATED: 'true',
-  IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql', CHECKOUT_STORAGE: 'mysql', GIFTS_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql' };
 const account = { TEST_ACCOUNT_ENABLED: 'true', TEST_ACCOUNT_EMAIL: ' QA@Example.test ', TEST_ACCOUNT_PASSWORD: 'Abc12345' };
 
 // Giữ hợp đồng lỗi HTTP của service khi chuyển validation về shared.
@@ -49,22 +46,21 @@ test('Tài khoản test vẫn dùng chung policy; thông báo độ dài khớp 
   assert.throws(() => testAccountConfig({ ...account, NODE_ENV: 'production' }), /production/);
 });
 
-test('Khởi tạo cấu hình trong tiến trình cô lập: mặc định tắt và production từ chối QA', () => {
+test('Khởi tạo cấu hình trong tiến trình cô lập: mặc định tắt và production từ chối cấu hình thử nghiệm', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'momevia-decoupling-'));
   const env = { NODE_ENV: 'production', JWT_SECRET: 'a'.repeat(64), INTERNAL_SERVICE_KEY: 'b'.repeat(64) };
-  const code = `import { environment } from ${JSON.stringify(configUrl)}; const c = environment(); console.log(JSON.stringify({demoEnabled:c.demoEnabled, demoTemplateCheckout:c.demoTemplateCheckout, giftRenewalDays:c.giftRenewalDays, testAccount:c.testAccount}));`;
+  const code = `import { environment } from ${JSON.stringify(configUrl)}; const c = environment(); console.log(JSON.stringify({demoEnabled:c.demoEnabled, giftRenewalDays:c.giftRenewalDays, testAccount:c.testAccount}));`;
   const run = override => spawnSync(process.execPath, ['--input-type=module', '-e', code], {
     cwd, env: { ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), ...env, ...override }, encoding: 'utf8', timeout: 10000,
   });
   try {
-    const result = run({ DEMO_AUTH_ENABLED: 'true', DEMO_TEMPLATE_CHECKOUT_ENABLED: 'true' });
+    const result = run({ DEMO_AUTH_ENABLED: 'true' });
     assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(JSON.parse(result.stdout), { demoEnabled: false, demoTemplateCheckout: false, giftRenewalDays: 0, testAccount: null });
-    const isolated = run({ ...qa, GIFT_RENEWAL_DAYS: '7' });
+    assert.deepEqual(JSON.parse(result.stdout), { demoEnabled: false, giftRenewalDays: 0, testAccount: null });
+    const isolated = run({ NODE_ENV: 'test', GIFT_RENEWAL_DAYS: '7' });
     assert.equal(isolated.status, 0, isolated.stderr);
     assert.equal(JSON.parse(isolated.stdout).giftRenewalDays, 7);
-    for (const [override, message] of [[{ ...qa, NODE_ENV: 'production' }, /PUBLICATION_QUOTA_QA_ENABLED/],
-      [{ ...qa, RAILWAY_SERVICE_ID: 'qa' }, /PUBLICATION_QUOTA_QA_ENABLED/], [{ GIFT_RENEWAL_DAYS: '31' }, /GIFT_RENEWAL_DAYS/],
+    for (const [override, message] of [[{ GIFT_RENEWAL_DAYS: '31' }, /GIFT_RENEWAL_DAYS/],
       [account, /TEST_ACCOUNT_ENABLED/], [{ JWT_SECRET: '' }, /JWT_SECRET/]]) {
       const rejected = run(override);
       assert.notEqual(rejected.status, 0);

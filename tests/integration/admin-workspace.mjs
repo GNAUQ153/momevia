@@ -53,7 +53,7 @@ async function register(client, email, name) {
 async function assertBoundaries({ guest, sender, member, admin }) {
   for (const [actor, code] of [[guest, 401], [sender, 403], [member, 403], [admin, 200]]) {
     for (const url of [reviewPath, workflowPath, auditPath, '/api/designs/admin/journey', '/api/auth/admin/accounts',
-      '/api/designs/admin/studio-catalog?kind=set', '/api/checkout/admin/orders', '/api/auth/admin/operations', '/api/designs/admin/studio-featured']) {
+      '/api/designs/admin/studio-catalog?kind=set', '/api/auth/admin/operations', '/api/designs/admin/studio-featured']) {
       const response = await actor.get(url);
       assert.equal(response.status(), code, url);
       assert.match(response.headers()['cache-control'], /no-store/);
@@ -197,10 +197,10 @@ try {
   Object.assign(process.env, {
     NODE_ENV: 'test', MOMEVIA_DATA_DIR: directory, PUBLIC_BASE_URL: base, ALLOWED_ORIGINS: '',
     HTTPS_CERT_FILE: '', HTTPS_KEY_FILE: '', IDENTITY_STORAGE: 'json', SUPPORT_STORAGE: 'json',
-    CHECKOUT_STORAGE: 'json', DESIGNS_STORAGE: 'json', GIFTS_STORAGE: 'json',
+    DESIGNS_STORAGE: 'json', GIFTS_STORAGE: 'json',
     CANVAS_READ_ENABLED: 'true', CANVAS_EDIT_ENABLED: 'true', CANVAS_PUBLISH_ENABLED: 'true',
     RECIPIENT_NAMING_ENABLED: 'true', RECIPIENT_NAMING_OWNER_IDS: '', MOMEVIA_PERF_INTERVAL_MS: '0',
-    MVP_JOURNEY_STORAGE: '', MVP_JOURNEY_ENABLED: 'false', PUBLICATION_QUOTA_QA_ENABLED: 'false',
+    MVP_JOURNEY_STORAGE: '', MVP_JOURNEY_ENABLED: 'false',
     AUTH_REQUIRE_EMAIL_VERIFICATION: 'false', PASSWORD_BREACH_LOOKUP: 'false', DEMO_AUTH_ENABLED: 'false',
     RECOVERY_MAIL_URL: '', RECOVERY_MAIL_TOKEN: '', PAYMENT_ENABLED: 'false', PAYMENT_LIVE_ENABLED: 'false',
     GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ZALO_APP_ID: '', ZALO_APP_SECRET: '',
@@ -224,9 +224,9 @@ try {
   const registeredMember = await register(members, memberEmail, 'QA Sender 2');
   // Role Creator đã gỡ: Admin không gán được nữa.
   await apiJson(await admin.post(`/api/auth/admin/users/${registeredMember.id}/role`, { data: { role: 'creator' } }), 400);
-  const senderUser = await emailLogin(sender, senderEmail, 'sender');
+  await emailLogin(sender, senderEmail, 'sender');
   await emailLogin(member, memberEmail, 'sender');
-  await captureAdminBaseline({ app, apiJson, guest, sender, senderId: senderUser.id });
+  await captureAdminBaseline({ apiJson, guest, sender });
   if (!process.argv.includes('--baseline')) {
     const { requests: empty } = await apiJson(await admin.get(reviewPath), 200);
     assert.deepEqual(empty, []);

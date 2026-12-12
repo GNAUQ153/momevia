@@ -33,7 +33,6 @@ export function checkLocales() {
   for (const status of ['clean', 'dirty', 'saving', 'offline', 'conflict', 'session-expired', 'error', 'asset-pending', 'publishing'])
     verify(`editor.status.${status}`, 'save session');
   for (const status of ['active', 'expired', 'revoked']) verify(`studio.gifts.${status}`, 'gift card');
-  for (const provider of ['momo', 'payos']) verify(`payment.methods.${provider}`, 'checkout');
   for (const topic of [...supportTopics, 'report']) verify(`support.topic.${topic}`, 'support form');
   for (const status of [...RSVP_STATUSES, 'unanswered']) verify(`rsvp.status.${status}`, 'RSVP');
   for (const type of CARD_TYPES) verify(`catalog.cardType.${type}`, 'card type');

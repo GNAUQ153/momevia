@@ -7,7 +7,7 @@ import { PayOS } from '@payos/node';
 import mysql from 'mysql2/promise';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { CardPlanService, MySqlCardPlanStore } from '../../src/modules/card-plans/index.mjs';
-import { PaymentService } from '../../src/modules/payments/payment.service.mjs';
+import { PayOsWebhook } from '../../src/modules/payments/payos-webhook.mjs';
 import { parsePayOsInquiry } from '../../src/modules/payments/providers.mjs';
 import { CARD_PLAN_DEFAULTS } from '../../web/js/shared/card-plan.js';
 
@@ -22,7 +22,7 @@ const dbEnv = { MYSQL_DATABASE: database, MYSQL_PORT: port, MYSQL_USER: options.
   MYSQL_PASSWORD: options.password, MYSQL_HOST: options.host };
 const env = { PAYMENT_ENABLED: 'true', PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true', NODE_ENV: 'production',
   PUBLIC_BASE_URL: 'https://fixture.invalid', PAYOS_CLIENT_ID: 'qa-client', PAYOS_API_KEY: 'qa-api-key',
-  PAYOS_CHECKSUM_KEY: 'qa-checksum', CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql' };
+  PAYOS_CHECKSUM_KEY: 'qa-checksum', IDENTITY_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql' };
 const mysqlObserver = await mysql.createConnection({ ...options, multipleStatements: true });
 const client = new MySqlClient({ env: dbEnv, createPool: ['before', 'after'].includes(phase) ? faultPool : undefined });
 const secondClient = new MySqlClient({ env: dbEnv });
@@ -67,8 +67,7 @@ function plans(db) {
     designs: { get: async (_user, id) => ({ id, document: { cardStudio: {} } }) } });
 }
 const service = plans(client), peer = plans(secondClient);
-const payments = new PaymentService({ env, repository: {} });
-payments.cardPlans = service;
+const payments = new PayOsWebhook({ env, settle: event => service.settleWebhook(event) });
 const sdk = new PayOS({ clientId: env.PAYOS_CLIENT_ID, apiKey: env.PAYOS_API_KEY, checksumKey: env.PAYOS_CHECKSUM_KEY });
 async function signed(line) {
   const data = { code: '00', desc: 'OK', orderCode: Number(line.code), amount: line.amount, currency: 'VND',
@@ -152,7 +151,7 @@ async function prepare() {
 }
 async function disconnectAtCommit() {
   const line = fixture.orders[phase], body = await signed(line);
-  await assert.rejects(payments.webhook('payos', body), error =>
+  await assert.rejects(payments.handle(body), error =>
     faultReached && ['PROTOCOL_CONNECTION_LOST', 'ECONNRESET', 'EPIPE', 'ERR_STREAM_DESTROYED'].includes(error.code));
   verify(await snapshot(mysqlObserver, line), line, phase === 'after');
   const boundary = phase === 'before' ? 'COMMIT never sent' : 'COMMIT durable, reply never received';
@@ -196,7 +195,7 @@ async function recover() {
     verify(initial, line, true);
     if (line.originalPaidAt) assert.equal(initial.paidAt, line.originalPaidAt);
     const body = await signed(line);
-    const [a, b] = await Promise.all([payments.webhook('payos', body), payments.webhook('payos', body), peer.adminReconcile(fixture.admin, line.id)]);
+    const [a, b] = await Promise.all([payments.handle(body), payments.handle(body), peer.adminReconcile(fixture.admin, line.id)]);
     assert.ok(a.replay && b.replay);
     assert.deepEqual(await snapshot(mysqlObserver, line), initial);
     assert.equal((await peer.orderStatus(fixture.owner, line.id)).order.code, line.code);
@@ -220,7 +219,6 @@ try {
 } finally {
   service.close();
   peer.close();
-  payments.close();
   await Promise.all([client.close(), secondClient.close(), mysqlObserver.end()]);
   clearTimeout(watchdog);
 }

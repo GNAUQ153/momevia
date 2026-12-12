@@ -65,10 +65,6 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
           <div class="dashboard-heading"><h2 id="sender-plans-heading">${text('studio.plans.title')}</h2></div>
           <div id="studio-plans-section"></div>
         </section>
-        <section class="studio-space__section" id="sender-orders" aria-labelledby="sender-orders-heading">
-          <div class="dashboard-heading"><h2 id="sender-orders-heading">${text('studio.orders.title')}</h2></div>
-          <div id="studio-orders-section"></div>
-        </section>
         <section class="studio-space__section" id="sender-trash" aria-labelledby="sender-trash-heading" hidden>
           <div class="dashboard-heading"><h2 id="sender-trash-heading">${text('studio.trash.title')}</h2></div>
           <div id="studio-trash-section"></div>
@@ -216,17 +212,6 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     </article>`).join('')}</div>`;
   }
 
-  function studioOrders({ items }) {
-    if (!items.length) return emptyState('credit-card', 'studio.orders.empty');
-    return `<div class="my-gifts">${items.map(order => `<article class="my-gift studio-row studio-row--order">
-      ${art('credit-card')}
-      <div class="my-gift-detail">
-        <h3 data-studio-item-title>${e(order.templateTitle)}</h3>
-        <p>${text('common.price.value', { amount: { format: 'currency', value: order.grossAmount } })}</p>
-      </div>
-      <button class="btn btn--outline" type="button" data-action="studio-receipt" data-id="${e(order.id)}">${text('studio.orders.view')}</button>
-    </article>`).join('')}</div>`;
-  }
 
-  return { dashboard, studioDrafts, studioGifts, studioPlans, studioOrders, studioTrash };
+  return { dashboard, studioDrafts, studioGifts, studioPlans, studioTrash };
 }

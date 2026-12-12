@@ -30,7 +30,7 @@ export async function startSfxFixture({sql=false,externalSql=false,port=0,label=
  const docker=(args)=>execFileSync('docker',args,{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe']}).trim();
  let container,connection,app,externalDatabase;
  try{
-  Object.assign(process.env,{NODE_ENV:'test',IDENTITY_STORAGE:sql?'mysql':'json',CATALOG_STORAGE:sql?'mysql':'json',GIFTS_STORAGE:sql?'mysql':'json',CHECKOUT_STORAGE:sql?'mysql':'json',SUPPORT_STORAGE:sql?'mysql':'json',DESIGNS_STORAGE:sql?'mysql':'json',PAYMENT_ENABLED:'false',PAYMENT_LIVE_ENABLED:'false',TEST_ACCOUNT_ENABLED:'false',CANVAS_READ_ENABLED:'true',CANVAS_EDIT_ENABLED:'true',CANVAS_PUBLISH_ENABLED:'true',SFX_CREATE_ENABLED:'true'});
+  Object.assign(process.env,{NODE_ENV:'test',IDENTITY_STORAGE:sql?'mysql':'json',GIFTS_STORAGE:sql?'mysql':'json',SUPPORT_STORAGE:sql?'mysql':'json',DESIGNS_STORAGE:sql?'mysql':'json',PAYMENT_ENABLED:'false',PAYMENT_LIVE_ENABLED:'false',TEST_ACCOUNT_ENABLED:'false',CANVAS_READ_ENABLED:'true',CANVAS_EDIT_ENABLED:'true',CANVAS_PUBLISH_ENABLED:'true',SFX_CREATE_ENABLED:'true'});
   if(sql&&externalSql){
    const config=resolveMysqlConfig(previousEnv);
    if(!['127.0.0.1','localhost','::1'].includes(config.host))throw new Error('External QA only permits an existing local MySQL server.');

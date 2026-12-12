@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeEmail, validatePassword } from './credential-policy.mjs';
 import { parseAllowedOrigins } from './request-origin.mjs';
-import { quotaQaEnabled, giftRenewalDays } from './feature-config.mjs';
+import { giftRenewalDays } from './feature-config.mjs';
 
 // Tải biến môi trường từ tệp .env ở thư mục gốc mà không cần thư viện ngoài.
 export function loadEnvironment() {
@@ -23,7 +23,6 @@ export function loadEnvironment() {
 export function environment() {
   loadEnvironment();
   validateSecrets(process.env);
-  quotaQaEnabled(process.env);
   const demoEnabled = process.env.DEMO_AUTH_ENABLED === 'true' && process.env.NODE_ENV !== 'production';
   return {
     baseUrl: process.env.PUBLIC_BASE_URL || 'http://localhost:4100',
@@ -33,7 +32,6 @@ export function environment() {
     jwtSecret: process.env.JWT_SECRET,
     internalKey: process.env.INTERNAL_SERVICE_KEY,
     demoEnabled,
-    demoTemplateCheckout: demoEnabled && process.env.DEMO_TEMPLATE_CHECKOUT_ENABLED === 'true',
     adminCode: process.env.DEMO_ADMIN_CODE || '',
     testAccount: testAccountConfig(process.env),
     giftTtlDays: Math.max(1, Number(process.env.GIFT_TTL_DAYS || 365)),

@@ -162,7 +162,7 @@ try {
   assert.match(binding,/^127\.0\.0\.1:\d+$/);
   const env = { NODE_ENV:'test', MYSQL_HOST:'127.0.0.1', MYSQL_PORT:binding.split(':')[1], MYSQL_DATABASE:'momevia_qa',
     MYSQL_USER:'root', MYSQL_PASSWORD:password, MOMEVIA_DATA_DIR:directory, JWT_SECRET:randomUUID(), INTERNAL_SERVICE_KEY:randomUUID(),
-    IDENTITY_STORAGE:'mysql', GIFTS_STORAGE:'mysql', DESIGNS_STORAGE:'mysql', CHECKOUT_STORAGE:'mysql', SUPPORT_STORAGE:'mysql',
+    IDENTITY_STORAGE:'mysql', GIFTS_STORAGE:'mysql', DESIGNS_STORAGE:'mysql', SUPPORT_STORAGE:'mysql',
     PAYMENT_ENABLED:'false',PAYMENT_LIVE_ENABLED:'false', PUBLIC_BASE_URL:'http://127.0.0.1' };
   // No workstation DB credentials, mail, payments or .env from the checkout.
   for(const k of Object.keys(process.env)) if(!/^(PATH|HOME|USERPROFILE|TEMP|TMP|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|APPDATA|LOCALAPPDATA)$/i.test(k)) delete process.env[k];

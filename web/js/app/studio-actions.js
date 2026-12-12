@@ -100,16 +100,6 @@ export function createStudioActions({
       } finally { if (element.isConnected) element.disabled = false; }
       return;
     }],
-    [["studio-receipt"], async (_action, element) => {
-      if (element.disabled) return;
-      element.disabled = true;
-      try {
-        const { receipt } = await api.get('/checkout/payments/orders/' + encodeURIComponent(element.dataset.id) + '/receipt');
-        if (element.isConnected) openModal(`<h2>${text('payment.receipt.title', { receipt: receipt.receiptNo })}</h2>
-          <p>${e(receipt.templateTitle)}</p><p>${text('payment.receipt.amount', { amount: { format: 'currency', value: receipt.amountVnd } })}</p>
-          <p>${text('payment.receipt.reference', { reference: receipt.transactionReference })}</p>`);
-      } finally { if (element.isConnected) element.disabled = false; }
-    }],
     [["card-plan-addon"], async (_action, element) => {
       const { openCardPlanDialog } = await import('../features/card-plan/plan-dialog.js');
       const request = (path, body, options) => (body === undefined ? api.get(path, options) : api.post(path, body, options));

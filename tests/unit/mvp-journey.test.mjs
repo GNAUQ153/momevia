@@ -6,7 +6,6 @@ import { JourneyService } from '../../src/modules/analytics/service.mjs';
 import { reportWindow, retention } from '../../src/modules/analytics/report.mjs';
 import { registerJourneyRoutes } from '../../src/modules/analytics/routes.mjs';
 import { recordDraft, recordGiftResponse } from '../../src/modules/analytics/hooks.mjs';
-import { MySqlPaymentRepository } from '../../src/modules/payments/mysql.repository.mjs';
 import { Router } from '../../src/shared/http.mjs';
 import { trackDraftEdit, trackGiftAction, trackRecipientOpen } from '../../web/js/features/analytics/journey.js';
 import { journeySummary } from '../../web/js/pages/admin-journey.js';
@@ -313,37 +312,4 @@ test('real route handlers accept only authorized, classified events, and only Ad
     assert.equal(output.status,200);
     assert.doesNotMatch(JSON.stringify(output.result),/private-token|sample|subject_key/);
   } finally { routes.close(); }
-});
-
-test('settlement hook rechecks receipt after commit, rejects mismatched amounts, ignores demo, separates real and sandbox and survives lost ACK', async () => {
-  const {analytics, rows} = fixture();
-  const event = {provider:'momo',code:'42',reference:'verified-fixture',amount:25000,currency:'VND',success:true};
-  for (const isTest of [0,1]) {
-    const id=random(); let paid=false;
-    const client={
-      async withTransaction(fn) {
-        const result=await fn({execute:async sql=>sql.includes('FROM payment_intents p JOIN orders o') ?
-          [[{id:random(),order_id:id,template_id:'garden-tea',is_test:isTest,amount_vnd:25000,status:paid?'paid':'pending',
-             order_status:paid?'paid':'pending_payment',provider_reference:paid?event.reference:null}]] : [{affectedRows:1}]});
-        paid=true;
-        return result;
-      },
-      async execute(sql,params) {
-        assert.ok(paid); assert.deepEqual(params,[id]); assert.match(sql,/payment_receipts/);
-        assert.match(sql,/r\.provider_reference=BINARY p\.provider_reference/);
-        return [[{is_test:isTest,template_id:'garden-tea',paid_at:at(-2000).replace('T',' ').replace('Z','')}]];
-      },
-    };
-    const repo=new MySqlPaymentRepository(client); repo.analytics=analytics;
-    assert.equal((await repo.settleVerified({...event,success:false},Boolean(isTest))).settled,false);
-    await assert.rejects(repo.settleVerified({...event,amount:24999},Boolean(isTest)),{status:400});
-    assert.equal((await repo.settleVerified(event,Boolean(isTest))).replay,false);
-    assert.equal((await repo.settleVerified(event,Boolean(isTest))).replay,true);
-  }
-  await analytics.close();
-  assert.equal(rows.size,2);
-  const result=await analytics.report(at(-4000),at(0));
-  // Đơn cũ mua theo mẫu không còn suy ra loại thiệp từ mã mẫu.
-  assert.deepEqual(result.byCardType.unspecified.verifiedSettlements,{sandbox:1,production:1});
-  assert.equal(analytics.dropped,0);
 });

@@ -41,35 +41,12 @@ test('giữ tương thích export mapping và transaction của repository cũ',
   assert.equal(mapping.designFromRow(row).createdAt, time);
 });
 
-test('truy vấn tài sản và checkout context luôn ràng buộc chủ tài khoản', async () => {
+test('truy vấn tài sản luôn ràng buộc chủ tài khoản', async () => {
   const f = fixture([
     [/WHERE id=\? AND owner_id=\? LIMIT 1/, ['asset', 'other'], []],
-    [/JOIN orders o ON o.id=c.order_id AND o.user_id=c.owner_id\s+WHERE c.owner_id=\? AND c.order_id=\? ORDER BY/, ['other', 'order'], []],
-    [/JOIN orders o ON o.id=c.order_id AND o.user_id=c.owner_id\s+WHERE c.owner_id=\? AND c.order_id=\? AND c.context_id=\?/, ['other', 'order', 'context'], []],
   ]);
   assert.equal(await f.repo.getAsset('other', 'asset'), null);
-  assert.deepEqual(await f.repo.listContexts('other', 'order'), []);
-  assert.equal(await f.repo.getContext('other', 'order', 'context'), null);
   f.verify(0);
-});
-
-test('ghi checkout context giữ thứ tự khóa và dùng cùng transaction', async () => {
-  const f = fixture([lockOwner, lockDesign,
-    [/SELECT \* FROM checkout_design_contexts.*FOR UPDATE/, ['owner', 'order', 'mutation'], []],
-    [/SELECT id,user_id,template_id FROM orders WHERE id=\? AND user_id=\? FOR UPDATE/, ['order', 'owner'], [{ template_id: 'template' }]],
-    [/INSERT INTO checkout_design_contexts/, ['context','owner','order','design',1,'old','template','version','mutation','request'], { affectedRows: 1 }],
-  ]);
-  assert.deepEqual(await f.repo.attachContext('owner', 'order', 'mutation', 'request', context), { ...context, replayed: false });
-  f.verify(1);
-});
-
-test('checkout context từ chối đơn không thuộc chủ thiết kế trước khi ghi', async () => {
-  const f = fixture([lockOwner, lockDesign,
-    [/SELECT \* FROM checkout_design_contexts.*FOR UPDATE/, ['owner', 'order', 'mutation'], []],
-    [/SELECT id,user_id,template_id FROM orders WHERE id=\? AND user_id=\? FOR UPDATE/, ['order', 'owner'], []],
-  ]);
-  await assert.rejects(f.repo.attachContext('owner', 'order', 'mutation', 'request', context), { code: 'ORDER_NOT_FOUND', status: 404 });
-  f.verify(1);
 });
 
 test('tài sản vượt quota bị chặn trước callback prepare và INSERT', async () => {

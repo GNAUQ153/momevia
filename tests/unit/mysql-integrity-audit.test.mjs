@@ -14,7 +14,7 @@ test('Integrity audit dùng một SELECT, không trả bản ghi cá nhân', asy
   const result = await auditIntegrity({ async execute(sql, params) {
     calls++;
     assert.match(sql, /^SELECT /);
-    assert.equal(sql.split('UNION ALL').length, 11);
+    assert.equal(sql.split('UNION ALL').length, integrityCheckIds.length);
     assert.equal(params, undefined);
     assert.doesNotMatch(sql, /\b(INSERT|UPDATE|DELETE|ALTER|DROP|FOR UPDATE)\b/i);
     return [rows.reverse()];
@@ -28,11 +28,11 @@ test('Integrity audit dùng một SELECT, không trả bản ghi cá nhân', asy
 test('Báo bất thường theo invariant và giữ COUNT chính xác', async () => {
   const rows = answers();
   rows[0].violations = '9007199254740993';
-  rows[5].violations = '2';
+  rows[2].violations = '2';
   const result = await readIntegrityCounts(client(rows));
   assert.equal(result.status, 'review_required');
   assert.equal(result.checks[0].violations, '9007199254740993');
-  assert.deepEqual(result.failedChecks, ['entitlement_order', 'payment_scope_key']);
+  assert.deepEqual(result.failedChecks, ['design_asset_owner', 'publication_owner']);
 });
 
 test('Không truy vấn dữ liệu nghiệp vụ nếu schema chưa hợp lệ', async () => {

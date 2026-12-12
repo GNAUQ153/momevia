@@ -1,8 +1,5 @@
 import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { mysqlDate } from '../../infrastructure/mysql/datetime.mjs';
-import { CheckoutService } from '../checkout/checkout.service.mjs';
-import { activeEntitlementSql } from '../checkout/entitlement-policy.mjs';
-import { readPublicationAuthority, consumePublicationCredit } from '../checkout/publication-credit.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { requireActiveGift } from '../gifts/access.mjs';
 import { verifiedClockIds } from './published-event-clocks.mjs';
@@ -22,14 +19,10 @@ function giftFromRow(row) {
 // One injected MySqlClient provides exactly one connection for the whole
 // boundary. The build callback may only validate/project in memory and use the
 // supplied tx facades: no provider, media decode or outside repository calls.
-// Lock order: owner -> publication key -> design -> template -> entitlements
-// (including joined order) -> assets sorted by ID. Revoke UPDATE takes the same
-// entitlement lock: whichever operation obtains it first determines authority.
+// Lock order: owner -> publication key -> design -> assets sorted by ID.
+// Bản nháp từ kho mẫu cũ bị checkPublication chặn (410), nên không còn khóa mẫu/quyền mẫu.
 export class MySqlPublicationUnitOfWork {
-  constructor(client = new MySqlClient(), { quotaEnabled = false } = {}) { this.client = client; this.quotaEnabled = quotaEnabled === true; }
-  creditAuthority(ownerId, templateId) {
-    return readPublicationAuthority(this.client, ownerId, templateId);
-  }
+  constructor(client = new MySqlClient()) { this.client = client; }
   async publish(ownerId, request, requestHash, build) {
     return canvasTransaction(this.client, async tx => {
       await lockOwner(tx, ownerId);
@@ -44,52 +37,14 @@ export class MySqlPublicationUnitOfWork {
       }
       const design = await lockedDesign(tx, ownerId, request.designId);
       sameRevision(design, request.expectedRevision, request.expectedDocumentHash);
-      // The template and entitlement are loaded once and locked before assets.
-      let template = null;
-      let licensed = true;
-      let authority = null;
-      if (design.source.kind === 'template') {
-        const [templates] = await tx.execute('SELECT * FROM templates WHERE id=? FOR UPDATE', [design.source.templateId]);
-        const row = templates[0];
-        if (row) template = { ...(jsonValue(row.payload) || {}), id: row.id, creatorId: row.creator_id || 'system',
-          title: row.title, style: row.style, theme: row.theme, price: Number(row.price_vnd), status: row.status, createdAt: iso(row.created_at) };
-        if (this.quotaEnabled) {
-          // Mẫu Creator dùng giá của phiên bản đã ghim, giống preflight; không dùng giá hiện tại để bỏ qua quota.
-          if (!template) throw canvasError(404, 'TEMPLATE_NOT_FOUND', 'Mẫu chưa được phát hành.');
-          const price = design.provenance?.adapter === 'creator-v1' ? design.provenance.price : template.price;
-          if (!Number.isSafeInteger(price) || price < 0)
-            throw localizedError(503, 'errors.unavailable');
-          if (price > 0) {
-            authority = await readPublicationAuthority(tx, ownerId, design.source.templateId, { lock: true });
-            licensed = authority.allowed;
-            if (!licensed) throw localizedError(402, 'errors.gift.licenseRequired');
-          }
-        } else {
-          const [rights] = await tx.execute(`SELECT e.id FROM template_entitlements e
-            INNER JOIN orders o ON o.id=e.order_id
-            WHERE e.user_id=? AND e.template_id=? AND ${activeEntitlementSql} FOR UPDATE`, [ownerId, design.source.templateId]);
-          licensed = rights.length > 0;
-        }
-      }
       const lockedAssets = await ensureAssets(tx, ownerId, (design.document.assets || []).map(a => a.assetId));
       const assetsById = new Map(lockedAssets.map(a => [a.id, a]));
-      const checkout = new CheckoutService({ repository: {
-        hasLicense: async (userId, templateId) => userId === ownerId && templateId === design.source.templateId && licensed,
-      } });
-      const hasLicense = (userId, templateId) => checkout.hasLicense(userId, templateId);
-      const getTemplate = async templateId => {
-        if (!template || templateId !== design.source.templateId || template.status !== 'published')
-          throw canvasError(404, 'TEMPLATE_NOT_FOUND', 'Mẫu chưa được phát hành.');
-        return structuredClone(template);
-      };
       const getAsset = async (...args) => {
         const assetId = args.length > 1 ? args[1] : args[0];
         if (args.length > 1 && args[0] !== ownerId) return null;
         return structuredClone(assetsById.get(assetId) || null);
       };
-      const result = await build({ cardPlanTransaction: tx, design: structuredClone(design), hasLicense, getTemplate, getAsset,
-        getCreditAuthority: this.quotaEnabled ? () => authority : null,
-        checkout, catalog: { getTemplate }, assets: { getAsset } });
+      const result = await build({ cardPlanTransaction: tx, design: structuredClone(design), getAsset });
       const { gift, version } = result;
       const assetIds = [...new Set(result.assetIds || [])].sort();
       if (assetIds.some(id => !assetsById.has(id))) throw canvasError(422, 'ASSET_NOT_READY', 'Ảnh xuất bản chưa được khóa và xác thực.');
@@ -113,7 +68,6 @@ export class MySqlPublicationUnitOfWork {
         VALUES (?,?,?,?,?,?,?,NULL,0,?,?,?,?,?)`, [savedGift.id, savedGift.slug, ownerId, savedGift.templateId || null,
         savedGift.recipientName, savedGift.senderName, savedGift.message, mysqlDate(savedGift.createdAt),
         mysqlDate(savedGift.expiresAt), JSON.stringify(savedGift), design.source.kind, versionId]);
-      if (authority) await consumePublicationCredit(tx, authority, savedGift.id);
       await insertGiftAssetRefs(tx, savedGift.id, assetIds);
       await tx.execute(`INSERT INTO gift_publication_requests(owner_id,idempotency_key,request_hash,design_id,design_revision,gift_id)
         VALUES (?,?,?,?,?,?)`, [ownerId, request.idempotencyKey, requestHash, design.id, design.revision, savedGift.id]);

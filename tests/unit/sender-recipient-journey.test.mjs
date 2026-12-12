@@ -34,7 +34,7 @@ test('Sender Studio has accessible content sections and a dedicated recent-draft
     state: { user: { name: 'Tester' }, favorites: new Set() },
     buttonLink: (url, label) => `<a href="${url}">${label}</a>`,
   }).dashboard();
-  for (const section of ['sender-drafts', 'sender-gifts', 'sender-orders']) {
+  for (const section of ['sender-drafts', 'sender-gifts', 'sender-plans']) {
     assert.match(studio, new RegExp(`id="${section}" aria-labelledby="${section}-heading"`));
   }
   assert.match(studio, /data-studio-next-title/);

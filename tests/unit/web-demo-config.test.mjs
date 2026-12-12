@@ -13,7 +13,7 @@ test('a migrated demo keeps its MySQL database across launcher restarts', t => {
   const file = path.join(root, 'storage.json'); fs.writeFileSync(file, JSON.stringify(config));
   const result = demoStorage(root);
   assert.equal(result.mode, 'mysql'); assert.equal(result.env.MYSQL_DATABASE, config.database);
-  for (const name of ['IDENTITY', 'CATALOG', 'CHECKOUT', 'GIFTS', 'DESIGNS', 'SUPPORT']) assert.equal(result.env[name + '_STORAGE'], 'mysql');
+  for (const name of ['IDENTITY', 'GIFTS', 'DESIGNS', 'SUPPORT']) assert.equal(result.env[name + '_STORAGE'], 'mysql');
   assert.deepEqual(demoStorage(root), result);
   fs.writeFileSync(file, JSON.stringify({ ...config, database: '../bad' })); assert.throws(() => demoStorage(root));
 });

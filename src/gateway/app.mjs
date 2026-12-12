@@ -7,7 +7,6 @@ import { staticFile } from './static.mjs';
 
 const defaultRoutes = [
   ['/api/auth', 4101],
-  ['/api/checkout', 4104],
   ['/api/gifts', 4103],
   ['/api/support', 4105],
 ];

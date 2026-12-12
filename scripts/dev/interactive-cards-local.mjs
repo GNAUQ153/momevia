@@ -12,7 +12,7 @@ fs.mkdirSync(directory, { recursive: true });
 for (const item of ['src','web']) fs.cpSync(path.join(root,item),path.join(directory,item),{recursive:true});
 fs.copyFileSync(path.join(root,'package.json'),path.join(directory,'package.json'));
 if (!fs.existsSync(path.join(directory,'node_modules'))) fs.symlinkSync(path.join(root,'node_modules'),path.join(directory,'node_modules'),'junction');
-Object.assign(process.env, { NODE_ENV:'test', IDENTITY_STORAGE:'json', CATALOG_STORAGE:'json', GIFTS_STORAGE:'json', CHECKOUT_STORAGE:'json', SUPPORT_STORAGE:'json', DESIGNS_STORAGE:'json', PAYMENT_ENABLED:'false', PAYMENT_LIVE_ENABLED:'false', CANVAS_READ_ENABLED:'true', CANVAS_EDIT_ENABLED:'true', CANVAS_PUBLISH_ENABLED:'true', TEST_ACCOUNT_ENABLED:'false' });
+Object.assign(process.env, { NODE_ENV:'test', IDENTITY_STORAGE:'json', GIFTS_STORAGE:'json', SUPPORT_STORAGE:'json', DESIGNS_STORAGE:'json', PAYMENT_ENABLED:'false', PAYMENT_LIVE_ENABLED:'false', CANVAS_READ_ENABLED:'true', CANVAS_EDIT_ENABLED:'true', CANVAS_PUBLISH_ENABLED:'true', TEST_ACCOUNT_ENABLED:'false' });
 process.chdir(directory);
 const { createHttpApp } = await import(pathToFileURL(path.join(directory,'src/server/app.mjs')));
 const base = `http://127.0.0.1:${phase === 'baseline' ? 4118 : 4119}`;

@@ -1,17 +1,10 @@
-import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
+// payOS là nhà cung cấp thanh toán duy nhất (Gói thiệp). Chỉ tin bằng chứng đã xác minh từ payOS.
 import { payOsRetryDelay } from './payos-budget.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { paymentReference, providerInteger } from './settlement-evidence.mjs';
 
-const hmac = (key, content) => createHmac('sha256', key).update(content).digest('hex');
 // The provider may have received a create request despite the missing response.
 export class PaymentLinkOutcomeUnknown extends Error {}
-function equalHex(a, b) {
-  if (typeof a !== 'string' || !/^[a-f0-9]{64}$/i.test(a)) return false;
-  const left = Buffer.from(a, 'hex');
-  const right = Buffer.from(b, 'hex');
-  return left.length === right.length && timingSafeEqual(left, right);
-}
 
 // A payment-link state is provider-owned evidence; never trust a browser redirect.
 export function parsePayOsInquiry(result, { code, amount, providerPaymentId, reviewUncertain = false }) {
@@ -87,7 +80,7 @@ export function createPayOsProvider(env = process.env, { fetch: request } = {}) 
       return { checkoutUrl: url.href, qrPayload: result.qrCode || '', providerPaymentId: result.paymentLinkId };
     },
     // Read-only provider inquiry. A redirect or an unchecked client parameter must
-    // never grant a license. Only an authenticated provider inquiry can settle paid.
+    // never mark an order paid. Only an authenticated provider inquiry can settle paid.
     async queryStatus({ code, amount, providerPaymentId, reviewUncertain }) {
       let result;
       try { result = await (await instance()).paymentRequests.get(Number(code), { timeout: 6500, maxRetries: 0 }); }
@@ -111,97 +104,6 @@ export function createPayOsProvider(env = process.env, { fetch: request } = {}) 
         throw error;
       }
       return parsePayOsWebhook(data, body);
-    },
-  };
-}
-
-// MoMo v2 captureWallet API, merchant must configure partner credentials and a PUBLIC HTTPS IPN URL.
-export function createMomoProvider(env = process.env, http = fetch) {
-  const { MOMO_PARTNER_CODE: partnerCode, MOMO_ACCESS_KEY: accessKey, MOMO_SECRET_KEY: secretKey } = env;
-  if (![partnerCode, accessKey, secretKey].every(x => typeof x === 'string' && x.length >= 4))
-    throw localizedError(503, 'errors.payment.momoConfig');
-  const production = env.PAYMENT_ENV === 'production';
-  const endpoint = production ? 'https://payment.momo.vn/v2/gateway/api/create'
-    : 'https://test-payment.momo.vn/v2/gateway/api/create';
-  return {
-    async create({ code, amount, description, returnUrl, ipnUrl }) {
-      const requestId = code;
-      const data = {
-        partnerCode, accessKey, requestId, amount, orderId: code, orderInfo: description,
-        redirectUrl: returnUrl, ipnUrl, requestType: 'captureWallet', extraData: '', lang: 'vi',
-      };
-      const raw = `accessKey=${accessKey}&amount=${amount}&extraData=&ipnUrl=${ipnUrl}` +
-        `&orderId=${code}&orderInfo=${description}&partnerCode=${partnerCode}` +
-        `&redirectUrl=${returnUrl}&requestId=${requestId}&requestType=captureWallet`;
-      let response, result;
-      try {
-        response = await http(endpoint, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ...data, signature: hmac(secretKey, raw) }),
-          signal: AbortSignal.timeout(30_000),
-        });
-        result = await response.json();
-      } catch (error) {
-        if (error instanceof TypeError || ['AbortError', 'TimeoutError'].includes(error.name))
-          throw new PaymentLinkOutcomeUnknown();
-        throw localizedError(502, 'errors.payment.momoCreate');
-      }
-      if (!response.ok || result.resultCode !== 0 || !result.payUrl) throw localizedError(502, 'errors.payment.momoCreate');
-      const url = new URL(result.payUrl);
-      if (url.protocol !== 'https:' || !/(^|\.)momo\.vn$/.test(url.hostname)) throw new Error('MoMo URL không hợp lệ.');
-      return { checkoutUrl: url.href, qrPayload: result.qrCodeUrl || '', providerPaymentId: String(result.requestId || code) };
-    },
-    async queryStatus({ code, amount }) {
-      const requestId = `${code}-${randomUUID()}`;
-      const signature = hmac(secretKey, `accessKey=${accessKey}&orderId=${code}&partnerCode=${partnerCode}&requestId=${requestId}`);
-      const endpoint = production ? 'https://payment.momo.vn/v2/gateway/api/query'
-        : 'https://test-payment.momo.vn/v2/gateway/api/query';
-      let result;
-      try {
-        const response = await http(endpoint, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ partnerCode, requestId, orderId: code, signature, lang: 'vi' }),
-          signal: AbortSignal.timeout(35_000),
-        });
-        if (!response.ok) throw Error('MoMo HTTP error');
-        result = await response.json();
-      } catch { throw localizedError(503, 'errors.payment.momoInquiry'); }
-      // The authenticated HTTPS inquiry must match ALL identity and monetary fields.
-      if (result?.partnerCode !== partnerCode || String(result?.orderId) !== String(code)
-        || result?.requestId !== requestId || providerInteger(result?.amount) !== amount)
-        throw localizedError(502, 'errors.payment.momoMismatch');
-      const resultCode = providerInteger(result.resultCode);
-      if (resultCode === null) throw localizedError(502, 'errors.payment.momoMismatch');
-      if (resultCode === 0) {
-        const reference = typeof result.transId === 'string' || Number.isSafeInteger(result.transId) ? String(result.transId) : '';
-        if (!/^[0-9]{1,30}$/.test(reference) || /^0+$/.test(reference))
-          throw localizedError(502, 'errors.payment.momoReference');
-        return {
-          state: 'paid', provider: 'momo', code: String(code),
-          amount, currency: 'VND', reference
-        };
-      }
-      // 9000 is authorization, NOT proof of capture in a two-step flow.
-      if ([1000, 7000, 7002, 9000].includes(resultCode)) return { state: 'pending' };
-      if ([1001, 1002, 1003, 1004, 1005, 1006, 1007, 1017, 1026].includes(resultCode))
-        return { state: 'terminal_review' }; // Do not unlock on a query alone.
-      return { state: 'pending' };
-    },
-    async verifyWebhook(body) {
-      if (body.partnerCode !== partnerCode || !body.signature) throw localizedError(400, 'errors.payment.momoIpn');
-      const fields = ['accessKey', 'amount', 'extraData', 'message', 'orderId', 'orderInfo', 'orderType', 'partnerCode',
-        'payType', 'requestId', 'responseTime', 'resultCode', 'transId'];
-      const values = { ...body, accessKey };
-      if (fields.some(k => values[k] === undefined || values[k] === null)) throw localizedError(400, 'errors.payment.momoIpnFields');
-      const payload = fields.map(k => `${k}=${values[k]}`).join('&');
-      if (!equalHex(hmac(secretKey, payload), body.signature)) throw localizedError(400, 'errors.payment.momoIpnSignature');
-      const resultCode = providerInteger(body.resultCode);
-      const amount = providerInteger(body.amount);
-      const reference = typeof body.transId === 'string' || Number.isSafeInteger(body.transId) ? String(body.transId) : '';
-      if (resultCode === null || amount === null || (resultCode === 0
-        && (!/^[0-9]{1,30}$/.test(reference) || /^0+$/.test(reference) || String(body.requestId) !== String(body.orderId))))
-        throw localizedError(400, 'errors.payment.momoIpnFields');
-      return { code: String(body.orderId), amount, reference, currency: 'VND', provider: 'momo', success: resultCode === 0 };
     },
   };
 }

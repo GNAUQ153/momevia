@@ -204,7 +204,7 @@ test('Người nhận tự điền tên: miễn phí 5 lượt, có gói thì gi
 });
 
 test('payOS: tạo link, chỉ webhook khớp số tiền mới mở gói, gửi lại webhook không cộng lượt hai lần', async t => {
-  const env = { NODE_ENV: 'production', PAYMENT_ENABLED: 'true', CHECKOUT_STORAGE: 'mysql', IDENTITY_STORAGE: 'mysql', CATALOG_STORAGE: 'mysql',
+  const env = { NODE_ENV: 'production', PAYMENT_ENABLED: 'true', IDENTITY_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql',
     PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true', PAYOS_CLIENT_ID: 'client-id', PAYOS_API_KEY: 'api-key-1', PAYOS_CHECKSUM_KEY: 'checksum-1',
     PUBLIC_BASE_URL: 'https://momevia.example' };
   const created = [];

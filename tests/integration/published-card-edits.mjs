@@ -24,7 +24,7 @@ const { request, register } = fixture;
 async function startJsonFixture() {
   const root = await mkdtemp(join(tmpdir(), 'momevia-published-edits-'));
   const env = { MOMEVIA_DATA_DIR: root, IDENTITY_STORAGE: 'json', GIFTS_STORAGE: 'json', DESIGNS_STORAGE: 'json',
-    SUPPORT_STORAGE: 'json', CHECKOUT_STORAGE: 'json', CANVAS_READ_ENABLED: 'true', CANVAS_EDIT_ENABLED: 'true', CANVAS_PUBLISH_ENABLED: 'true' };
+    SUPPORT_STORAGE: 'json', CANVAS_READ_ENABLED: 'true', CANVAS_EDIT_ENABLED: 'true', CANVAS_PUBLISH_ENABLED: 'true' };
   Object.assign(process.env, env);
   const config = { baseUrl: 'http://127.0.0.1', jwtSecret: randomUUID(), internalKey: randomUUID(), giftTtlDays: 365, demoEnabled: true, adminCode };
   let app;

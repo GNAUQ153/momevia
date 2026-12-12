@@ -4,7 +4,6 @@ import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { jsonValue, iso, designFromRow } from "./mysql-row-mapping.mjs";
 import { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets, insertDesignAssetRefs } from "./mysql-transaction.mjs";
 import * as assetsModule from "./mysql-assets.mjs";
-import * as contexts from "./mysql-contexts.mjs";
 
 // Giữ export cũ cho script import database, test và consumer hiện hữu.
 export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping.mjs";
@@ -49,7 +48,6 @@ export class MySqlDesignsRepository {
       'SELECT design_id,asset_id FROM design_asset_refs LIMIT 0',
       'SELECT gift_id,asset_id FROM gift_asset_refs LIMIT 0',
       'SELECT owner_id,idempotency_key,request_hash,gift_id FROM gift_publication_requests LIMIT 0',
-      'SELECT context_id,owner_id,order_id,design_id,mutation_id,request_hash FROM checkout_design_contexts LIMIT 0',
       'SELECT source_kind,design_version_id,template_id FROM gifts LIMIT 0',
     ]) await this.client.execute(sql);
   }
@@ -241,15 +239,6 @@ export class MySqlDesignsRepository {
   }
   async getAsset(ownerId, assetId) {
     return assetsModule.getAsset(this.client, ownerId, assetId);
-  }
-  async attachContext(ownerId, orderId, mutationId, requestHash, context) {
-    return contexts.attachContext(this.client, ownerId, orderId, mutationId, requestHash, context);
-  }
-  async listContexts(ownerId, orderId) {
-    return contexts.listContexts(this.client, ownerId, orderId);
-  }
-  async getContext(ownerId, orderId, contextId) {
-    return contexts.getContext(this.client, ownerId, orderId, contextId);
   }
   async close() {
     await this.client.close();

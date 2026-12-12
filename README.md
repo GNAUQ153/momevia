@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `54138cd` - chore: gỡ key restyle không dùng và tài liệu của hệ thống mua mẫu cũ (2026-12-12)
 - `52e5da5` - feat(db): migration 042 xoá 22 bảng chợ mẫu cũ, báo cáo chỉ đọc trước khi chạy (2026-12-12)
 - `aa15e08` - test(canvas-mysql): chạy lại migration 013–019 sau khi gỡ các ca test mua mẫu cũ (2026-12-12)
 - `72c827d` - refactor(payments): gỡ backend mua mẫu cũ, tách webhook payOS cho Gói thiệp (2026-12-12)
 - `9e259b5` - chore(admin): gỡ trang Đơn hàng lịch sử và Giám sát thanh toán của chợ mẫu cũ (2026-12-12)
 - `b62b339` - chore(assets): gỡ ảnh event-cards, biến thể bìa/thu nhỏ và mẫu CSV không còn dùng (2026-12-12)
-- `2c53f92` - Merge pull request #91 from GNAUQ153/feat/card-studio-ink-and-stickers (2026-12-12)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

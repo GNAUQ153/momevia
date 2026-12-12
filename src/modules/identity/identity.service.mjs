@@ -3,6 +3,7 @@ import { localizedError } from '../../shared/http.mjs';
 import { sessionToken, cookie } from '../../shared/security.mjs';
 import { oauthStateCookie, readOAuthState } from './oauth-state.mjs';
 import { clearPendingVerification } from './pending-verification.mjs';
+import { clearPendingOAuth, pendingOAuthCookie } from './oauth-pending.mjs';
 import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
 import { accountLocked } from './account-policy.mjs';
 
@@ -59,20 +60,45 @@ export class IdentityService {
   consumeState(req, provider, state) {
     return readOAuthState(this.config.jwtSecret, req, provider, state);
   }
+  // Tài khoản email + mật khẩu có cùng email đã được Google xác minh (Zalo không trả email).
+  async passwordAccountFor(profile) {
+    if (profile.emailVerified !== true || typeof profile.email !== 'string') return null;
+    const email = profile.email.trim().toLowerCase();
+    if (!email) return null;
+    if (this.users.findByEmail) return this.users.findByEmail(email);
+    const all = await this.users.all?.() || [];
+    return all.find(user => user.provider === 'email' && String(user.email || '').toLowerCase() === email) || null;
+  }
+  redirect(res, path, cookies) {
+    res.setHeader('set-cookie', cookies);
+    res.writeHead(302, { location: `${this.config.baseUrl}${path}`, 'cache-control': 'no-store' });
+    res.end();
+  }
   async finishOAuth(res, provider, profile, { recovery = false, consent = null } = {}) {
     const existing = this.users.findByProvider ? await this.users.findByProvider(provider, String(profile.id))
       : this.users.all().find(item => item.provider === provider && item.providerId === String(profile.id));
-    if (!existing && (recovery || !consent || consent.version !== registrationPolicyVersion)) {
-      // Không tạo tài khoản hay cấp session cho người dùng mới chưa xác nhận chính sách.
-      res.setHeader('set-cookie', cookie(`oauth_${provider}`, '', 0));
-      const path = recovery ? '/recover?google=unlinked' : '/register?oauth=consent';
-      res.writeHead(302, { location: `${this.config.baseUrl}${path}`, 'cache-control': 'no-store' });
-      res.end();
-      return;
+    const clearState = cookie(`oauth_${provider}`, '', 0);
+    if (!existing && recovery) return this.redirect(res, '/recover?google=unlinked', [clearState]);
+    if (!existing && await this.passwordAccountFor(profile)) {
+      // Email này đã đăng ký bằng mật khẩu: hướng dẫn đăng nhập thay vì tạo tài khoản thứ hai.
+      return this.redirect(res, `/login?${new URLSearchParams({ oauth: 'password', provider })}`, [clearState, clearPendingOAuth()]);
+    }
+    if (!existing && (!consent || consent.version !== registrationPolicyVersion)) {
+      // Chưa tạo tài khoản hay cấp session; giữ hồ sơ tạm để trang Đăng ký chỉ còn bước xác nhận chính sách.
+      return this.redirect(res, '/register?oauth=consent',
+        [clearState, pendingOAuthCookie(this.config.jwtSecret, provider, profile)]);
     }
     const user = recovery ? existing : await this.findOrCreate(provider, profile.id, profile, consent);
-    await this.issueSession(res, user, [cookie(`oauth_${provider}`, '', 0)]);
+    await this.issueSession(res, user, [clearState, clearPendingOAuth()]);
     res.writeHead(302, { location: `${this.config.baseUrl}/studio?login=success`, 'cache-control': 'no-store' });
     res.end();
+  }
+  // Hoàn tất đăng ký từ hồ sơ tạm sau khi người dùng xác nhận chính sách trên trang Đăng ký.
+  async completePendingOAuth(res, pending, consent) {
+    const label = pending.provider === 'zalo' ? 'Zalo' : 'Google';
+    const user = await this.findOrCreate(pending.provider, pending.id,
+      { name: pending.name || `Người dùng ${label}`, email: pending.email, avatar: pending.avatar }, consent);
+    await this.issueSession(res, user, [clearPendingOAuth()]);
+    return user;
   }
 }

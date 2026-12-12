@@ -9,6 +9,7 @@ import { consentReceipt, policySnapshot } from './policy-archive.mjs';
 import { consentHistory, confirmPolicy } from './consent-history.mjs';
 import { clearPendingVerification, maskedEmail, needsEmailVerification, pendingVerification, readPendingVerification } from './pending-verification.mjs';
 import { accountLocked } from './account-policy.mjs';
+import { clearPendingOAuth, readPendingOAuth } from './oauth-pending.mjs';
 import { registerAdminAccountRoutes } from './admin-accounts.mjs';
 
 export function registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery }) {
@@ -248,6 +249,24 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
       res.end();
     });
   }
+  // Người dùng mới đến từ Google/Zalo: trang Đăng ký chỉ hiện tên, email và hai ô đồng ý.
+  router.on('GET', '/oauth/pending', ({ req, res }) => {
+    const pending = readPendingOAuth(config.jwtSecret, req);
+    sendJson(res, 200, { pending: pending && { provider: pending.provider, name: pending.name, email: pending.email, avatar: pending.avatar } });
+  });
+  router.on('POST', '/oauth/complete', async ({ req, res }) => {
+    authLimits.consume('register', req, res);
+    const body = await parseJson(req, 4096);
+    const pending = readPendingOAuth(config.jwtSecret, req);
+    if (!pending) throw localizedError(403, 'errors.auth.oauthPendingExpired');
+    const consent = { ...registrationEvidence(body.consent, requestLocale(req)), source: `${pending.provider}-registration` };
+    const user = await service.completePendingOAuth(res, pending, consent);
+    sendJson(res, 200, { user: publicUser(user) });
+  });
+  router.on('POST', '/oauth/pending/clear', ({ res }) => {
+    res.setHeader('set-cookie', clearPendingOAuth());
+    sendJson(res, 200, { ok: true });
+  });
   // Callback là điều hướng cả trang: lỗi phải đưa người dùng về trang đăng nhập kèm lý do,
   // không được để trình duyệt hiện JSON thô. Lý do chỉ thuộc một tập cố định để không lộ chi tiết.
   function oauthFailure(error) {
@@ -294,7 +313,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     });
     const info = await infoResponse.json();
     if (!infoResponse.ok || !info.sub) throw localizedError(401, 'errors.auth.googleProfile');
-    await service.finishOAuth(res, 'google', { id: info.sub, name: info.name || info.email || 'Người dùng Google', email: info.email, avatar: info.picture }, context);
+    await service.finishOAuth(res, 'google', { id: info.sub, name: info.name || info.email || 'Người dùng Google', email: info.email, emailVerified: info.email_verified === true, avatar: info.picture }, context);
   }));
   router.on('GET', '/zalo/callback', oauthCallback('zalo', async ({req, res, url}) => {
     if (url.searchParams.has('error')) throw localizedError(401, 'errors.auth.zaloCancelled');

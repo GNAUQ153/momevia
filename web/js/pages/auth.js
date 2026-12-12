@@ -2,6 +2,7 @@ import { attr, message, t, text } from "../core/i18n.js";
 import { buttonMarkup, fieldMarkup, inputMarkup } from "../ui/controls.js";
 import { icon } from "../ui/icons.js";
 import { SHOWCASE_SETS } from "../features/auth/showcase.js";
+import { escapeHtml } from "../shared/locale.js";
 
 // Ba lợi ích ngắn cho mỗi trang, chỉ nêu tính năng Momevia đang có.
 const SHOWCASE_PERKS = {
@@ -9,11 +10,13 @@ const SHOWCASE_PERKS = {
   register: [["mail", "envelope"], ["calendar", "rsvp"], ["send", "link"]],
 };
 
-const OAUTH_FAILURES = new Set(["cancelled", "expired", "failed", "locked", "server", "timeout"]);
+const OAUTH_FAILURES = new Set(["cancelled", "expired", "failed", "locked", "password", "server", "timeout"]);
 
 export function createAuthViews({ state, buttonLink }) {
-  function authPage(mode = "login", { oauthConsent = false, oauthError = null } = {}) {
+  function authPage(mode = "login", { oauthConsent = false, oauthError = null, oauthPending = null } = {}) {
     const registering = mode === "register";
+    // Người dùng mới vừa chọn Google/Zalo: chỉ còn bước xác nhận chính sách, không hiện form mật khẩu.
+    const pendingLabel = registering && { google: "Google", zalo: "Zalo" }[oauthPending?.provider];
     // Lỗi từ callback Google/Zalo được máy chủ chuyển về đây; chỉ nhận lý do và nhà cung cấp trong danh sách cho phép.
     const failureProvider = oauthError && { google: "Google", zalo: "Zalo" }[oauthError.provider];
     const formNotice = registering && oauthConsent ? text("auth.providers.consentRequired")
@@ -110,8 +113,26 @@ export function createAuthViews({ state, buttonLink }) {
       ${showcase}
       <div class="auth-panel">
         <div class="auth-panel__top"><a href="/" data-link class="auth-back">${icon("arrow-left", 17)} ${text("shell.nav.home")}</a></div>
-        <div class="auth-panel__intro"><h1 id="auth-page-title">${registering ? text("auth.register.title") : text("auth.login.title")}</h1>
-          <p class="auth-lead">${registering ? text("auth.register.lead") : text("auth.login.lead")}</p></div>
+        <div class="auth-panel__intro"><h1 id="auth-page-title">${pendingLabel ? text("auth.oauthPending.title") : registering ? text("auth.register.title") : text("auth.login.title")}</h1>
+          <p class="auth-lead">${pendingLabel ? text("auth.oauthPending.lead", { provider: pendingLabel }) : registering ? text("auth.register.lead") : text("auth.login.lead")}</p></div>
+        ${pendingLabel ? `<form id="oauth-complete-form" class="auth-form auth-oauth-pending" novalidate ${attr("aria-label", "auth.oauthPending.form", { provider: pendingLabel })}>
+          <div class="auth-oauth-identity">
+            ${providerLogo(oauthPending.provider)}
+            <div class="auth-oauth-identity__copy">
+              <p class="auth-oauth-identity__name">${escapeHtml(oauthPending.name || pendingLabel)}</p>
+              ${oauthPending.email ? `<p class="auth-oauth-identity__email">${escapeHtml(oauthPending.email)}</p>` : ""}
+            </div>
+          </div>
+          <p class="auth-oauth-pending__note">${text("auth.oauthPending.note", { provider: pendingLabel })}</p>
+          ${agreements}
+          <p class="auth-inline-error" hidden id="auth-form-error" tabindex="-1"></p>
+          ${buttonMarkup({ class: 'btn btn--dark btn--wide auth-submit', type: 'submit' }, `
+            <span data-auth-submit-label>${text("auth.oauthPending.submit", { provider: pendingLabel })}</span>
+            <span class="auth-submit__spinner" aria-hidden="true"></span>
+          `)}
+          ${buttonMarkup({ class: 'auth-oauth-pending__other', type: 'button', 'data-oauth-other': '' }, text("auth.oauthPending.other"))}
+        </form>
+        <p class="visually-hidden" role="status" data-auth-progress></p>` : `
         <form id="${registering ? "register-form" : "email-login-form"}" class="auth-form"${registering ? " novalidate" : ""} ${attr("aria-label", registering ? "auth.register.form" : "auth.login.form")}>
           ${registering
         ? `<label class="auth-field"><span class="auth-field__label">${text("auth.fields.fullName")} <span class="auth-required" aria-hidden="true">*</span></span>
@@ -135,6 +156,7 @@ export function createAuthViews({ state, buttonLink }) {
         </form>
         <p class="visually-hidden" role="status" data-auth-progress></p>
         ${socialSection}
+        `}
         ${registering ? `<p class="auth-switch">${text("auth.register.haveAccount")} <a href="/login" data-link>${text("shell.pages.login")}</a></p>` : `<p class="auth-switch auth-switch--signup">${text("auth.login.noAccount")} <a href="/register" data-link>${text("auth.register.switch")}</a></p>`}
         ${registering ? "" : `<p class="auth-policy-note">${text("auth.policies.prefix")} <a href="/policies/general" data-link>${text("auth.policies.general")}</a> ${text("auth.policies.conjunction")} <a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a>.</p>`}
       </div>

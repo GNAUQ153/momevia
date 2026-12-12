@@ -359,9 +359,13 @@ async function verifyOccasionPointer(browser, base) {
     const templatePath = '/design/new?selectedSet=grad-yearbook&type=greeting';
     assert.equal(await choice.getAttribute('href'), templatePath);
     await choice.click();
+    await page.waitForURL(new URL(templatePath, base).href);
+    await page.locator('[data-editor-action="save-draft"]').click();
+    await page.locator('[data-guest-choice="login"]').click();
     await page.waitForURL(new URL('/login', base).href);
     const destination = await page.evaluate(() => JSON.parse(sessionStorage.getItem('momevia:auth-return')).path);
-    assert.equal(destination, templatePath);
+    assert.equal(new URL(destination, base).searchParams.get('selectedSet'), 'grad-yearbook');
+    assert.equal(new URL(destination, base).searchParams.get('type'), 'greeting');
   } finally {
     await page.close();
   }

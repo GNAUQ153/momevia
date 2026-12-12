@@ -12,6 +12,7 @@ import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
 import { checkRecipientSwitch } from './recipient-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
+import { checkGuestCard } from './guest-card.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
@@ -241,6 +242,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
   };
   try {
     await checkEnvelopePaper(browser, base);
+    const guestContext = await browser.newContext({ viewport: { width: 1400, height: 900 }, reducedMotion: 'reduce' });
+    try { await checkGuestCard(await guestContext.newPage(), base); } finally { await guestContext.close(); }
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const errors = [];
@@ -352,6 +355,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const mode = cardTemplate(id).mode;
       await chooseMode(mode, id === 'cherry-post' ? 'Cherry Post' : undefined);
       if (id === fixtureIds[0]) {
+        await page.locator('[data-editor-action="save-draft"]').click();
+        await page.locator('[data-guest-choice="login"]').click();
         await page.waitForURL('**/login');
         const form = page.locator('#email-login-form');
         await form.locator('[name="email"]').fill(email);

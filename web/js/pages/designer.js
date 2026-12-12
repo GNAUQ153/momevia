@@ -24,10 +24,12 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, authenticateGuest } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
+  const isGuest = !ownerId && !id && !catalogSetId;
+  let guest = null;
   const catalogPath = catalogSetId && '/designs/admin/studio-catalog/set/' + encodeURIComponent(catalogSetId);
   const designPath = () => catalogPath ? catalogPath + '/editor' : '/designs/designs/' + encodeURIComponent(design?.id ?? id);
   const newSetType = newCatalogSet && ['greeting', 'invitation'].includes(cardMode) ? cardMode : null;
@@ -35,7 +37,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   // Quay lại danh mục giữ bộ lọc cũ, bỏ ?type= (chỉ dùng để dựng mẫu mới).
   const listQuery = new URLSearchParams(location.search);
   listQuery.delete('type');
-  const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : '/studio';
+  const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : isGuest ? '/explore' : '/studio';
   const publishLabel = () => message(catalogPath ? 'admin.studioCatalog.publishTemplate'
     : design?.publishedEdit ? 'gift.contentEdit.apply' : 'cardStudio.top.publish');
   const editCount = () => ({ edited: design.contentEdit.edited, limit: design.contentEdit.available_edit });
@@ -125,11 +127,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     const next = structuredClone(store.get());
     mutate(next);
     validateDocument(next.document);
-    if (store.replace(next, label, options) && !catalogPath) trackDraftEdit(design.id);
+    if (store.replace(next, label, options) && !catalogPath && !isGuest) trackDraftEdit(design.id);
     clearError();
   }
 
-  const assetUrl = assetId => '/api' + designPath() + '/assets/' + encodeURIComponent(assetId);
+  const assetUrl = assetId => guest ? guest.assetUrl(assetId) : '/api' + designPath() + '/assets/' + encodeURIComponent(assetId);
   const statusNode = () => node("div", { class: "editor-save-group" },
     node("span", { class: "editor-save-status", "data-tone": "saved", role: "status", "aria-live": "polite" }));
 
@@ -195,7 +197,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogTopics,
       catalogResources,
       cardPlan,
-      planStatus: cardPlan?.active && !catalogPath
+      planStatus: cardPlan?.active && !catalogPath && !isGuest
         ? () => (planStatus ??= request(`/designs/designs/${encodeURIComponent(design.id)}/card-plan`).catch(() => { planStatus = null; return null; }))
         : null,
       publishedEdit: Boolean(design.publishedEdit),
@@ -216,9 +218,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       notices,
       mountEditorHeader,
       flushSave: safe(flushSave),
-      backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : 'editor.actions.studio'),
+      backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : isGuest ? 'guestDraft.back' : 'editor.actions.studio'),
       publishLabel: publishLabel(),
-      saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : null,
+      saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : isGuest ? message('guestDraft.save') : null,
     });
     main.replaceChildren(node("section", { class: "cs-workspace" }, studio.element));
     render();
@@ -294,6 +296,37 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     if (creating) return;
     creating = true;
     try {
+      if (isGuest || guestIntent) {
+        const { openGuestDraft, guestSession, claimLocalDraft, removeGuestDraft } = await import('../features/card-studio/guest-session.js');
+        if (disposed) return;
+        if (isGuest) {
+          design = await openGuestDraft({ intent: guestIntent, cardMode, cardSet, catalogSets, title: draftTitle(cardSet), signal });
+          store = createEditorStore(design);
+          guest = await guestSession({ draft: design, store, signal, markStatus, authenticate: authenticateGuest, warn });
+          if (disposed) return;
+          shell();
+          unsubscribe = store.subscribe(render);
+          guest.feedback();
+          return;
+        }
+        const result = await claimLocalDraft({ intent: guestIntent, ownerId, cardMode, cardSet, request, signal });
+        if (disposed) return;
+        if (guestIntent.action === 'leave') {
+          await removeGuestDraft(guestIntent.id, ownerId).catch(() => {});
+          if (disposed) return;
+          toast(message('guestDraft.done'));
+          navigate(guestIntent.returnTo || '/explore', { replace: true });
+          return;
+        }
+        history.replaceState({ momeviaIndex: history.state?.momeviaIndex }, '', '/design/' + encodeURIComponent(result.design.id));
+        onRouteReplace?.();
+        await initialize(result);
+        void removeGuestDraft(guestIntent.id, ownerId).catch(() => {});
+        if (disposed) return;
+        toast(message('guestDraft.done'));
+        if (guestIntent.action === 'publish') await safe(publish)();
+        return;
+      }
       const kind = `${cardSet ?? "blank"}:${cardMode}`;
       const cacheKey = `momevia:card:create:${ownerId}:${kind}`;
       // Mã tạo và tên được giữ cùng nhau: tải lại giữa chừng vẫn gửi đúng yêu cầu cũ, không sinh bản nháp trùng.
@@ -349,6 +382,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     try {
       if (newCatalogSet && session.revision === 0) await session.save({ force: true });
       const body = await prepare();
+      if (guest) return await guest.addAsset(endpoint, type, body, headers);
       const result = await request(designPath() + '/' + endpoint, undefined, {
         method: "POST", headers: { "content-type": type, "x-mutation-id": newId(), ...headers }, body,
       });
@@ -356,12 +390,16 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       return result.asset.id;
     } finally {
       assetPending = false;
-      if (!disposed) renderSaveFeedback(describeSaveFeedback(session, message));
+      if (!disposed) {
+        if (guest) guest.feedback();
+        else renderSaveFeedback(describeSaveFeedback(session, message));
+      }
     }
   }
 
   async function flushSave(options) {
     if (assetPending) throw new Error(t("editor.save.waitPhoto"));
+    if (guest) return guest.prompt('save');
     if (!session) throw new Error(t("editor.save.notReady"));
     return session.save(options ?? { force: !hasDefinition && session.revision === design.revision });
   }
@@ -384,6 +422,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   async function publish() {
     if (publishing) return;
     cancelLeaveWait();
+    if (guest) {
+      if (assetPending) throw new Error(t('editor.save.waitPhoto'));
+      return guest.prompt('publish');
+    }
     if (design.publishedEdit && !globalThis.confirm(t('gift.contentEdit.confirm', editCount()))) return;
     publishing = true;
     const control = main.querySelector('[data-editor-action="publish"]');
@@ -567,7 +609,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }), { signal });
 
   function hasUnsaved() {
-    return hasPendingEditorWork({ sessionDirty: session?.dirty, assetPending, publishing });
+    return hasPendingEditorWork({ sessionDirty: guest ? guest.dirty : session?.dirty, assetPending, publishing });
   }
   function cancelLeaveWait() {
     if (!leaveWait) return;
@@ -604,6 +646,14 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       if (leaveWait === wait) cancelLeaveWait();
       if (!disposed && session?.status === 'saving') warn(error);
     }).catch(error => toast(errorCopy(error), 'error'));
+    return false;
+  }
+  function beforeGuestLeave(resume = () => navigate(backPath), returnTo) {
+    if (!hasUnsaved()) return true;
+    if (guest) {
+      if (assetPending) warn(new Error(t('editor.save.waitPhoto')));
+      else void guest.prompt('leave', resume, returnTo);
+    }
     return false;
   }
   globalThis.addEventListener("beforeunload", event => {
@@ -659,7 +709,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   }
 
   const ready = (async () => {
-    if (!ownerId) throw new Error(t("editor.interface.notReady"));
+    if (!ownerId && !isGuest) throw new Error(t("editor.interface.notReady"));
     const library = (kind, key) => request('/designs/studio-catalog?kind=' + kind).then(result => result[key] ?? null, () => null);
     [catalogSets, catalogStickers, catalogTopics, catalogResources, cardPlan] = await Promise.all([
       library('set', 'sets'), library('sticker', 'stickers'), library('topic', 'topics'), library('resource', 'resources'),
@@ -683,7 +733,12 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     }
   })().catch(error => {
     warn(error);
-    if (!disposed && !store)
+    if (!disposed && !store && guestIntent?.action && ownerId) {
+      main.replaceChildren(node('section', { class: 'editor-load-failed' },
+        node('p', { role: 'alert' }, errorCopy(error)),
+        button(message('editor.interface.loadingRetry'), 'load-retry', { class: 'btn btn--dark' }),
+        button(message('editor.actions.studio'), 'studio', { class: 'btn btn--outline' })));
+    } else if (!disposed && !store)
       main.append(node("p", { class: "editor-load-failed", role: "alert" }, error.message),
         button(message("editor.interface.loadingRetry"), "load-retry"));
   });
@@ -692,10 +747,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     ready,
     flushSave,
     hasUnsaved,
-    beforeLeave,
-    canLeave: beforeLeave,
+    beforeLeave: isGuest ? beforeGuestLeave : beforeLeave,
+    canLeave: isGuest ? beforeGuestLeave : beforeLeave,
     get design() {
-      return store ? { ...design, ...store.get(), revision: session.revision, documentHash: session.documentHash } : null;
+      return store ? { ...design, ...store.get(), revision: session?.revision ?? 0, documentHash: session?.documentHash } : null;
     },
     dispose({ leaveConfirmed = false } = {}) {
       if (disposed) return;

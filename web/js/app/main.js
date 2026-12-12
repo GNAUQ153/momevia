@@ -17,7 +17,7 @@ import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
 import { ensureFullStyles } from '../core/client-styles.js';
 import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
-import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
+import { cancelGuestReturn, clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
 import { icon } from "../ui/icons.js";
@@ -277,7 +277,7 @@ async function finishAuthentication(user, notice, { defaultTarget = "/studio" } 
   const generation = renderGeneration;
   if (generation !== renderGeneration || state.user !== user) return true;
   if (notice) toast(notice);
-  navigate(intent?.path || defaultTarget, { replace: true });
+  navigate(intent?.path || defaultTarget, { replace: true, guest: intent?.guest });
   return true;
 }
 function mountHome() {
@@ -373,6 +373,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     }
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
+    if (!isAuth && !(route === 'studio' && new URLSearchParams(location.search).get('login') === 'success')) cancelGuestReturn();
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
     await ensureFullStyles(); if (generation !== renderGeneration) return;
@@ -412,8 +413,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       segments.length === 2
     ) {
       const search = new URLSearchParams(location.search);
-      if (!state.user) {
+      if (!state.user && id !== "new") {
         requireLogin(location.pathname + location.search);
+        return;
+      }
+      // Back to an old guest entry after login must not claim it again.
+      if (state.user && id === 'new' && history.state?.guest && !history.state.guest.action) {
+        navigate('/studio', { replace: true });
         return;
       }
       const { mountDesigner } = await import("../pages/designer.js");
@@ -423,6 +429,11 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        guestIntent: id === "new" ? history.state?.guest : null,
+        authenticateGuest: (path, intent, entry) => {
+          rememberAuthReturn(path, intent);
+          navigate(entry === 'register' ? '/register' : '/login');
+        },
         // Loại thiệp chỉ lấy từ ?type=; thiếu thì Studio hỏi người dùng trước khi tạo.
         cardMode: search.get("type"),
         user: state.user,
@@ -618,7 +629,15 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
         main.innerHTML = dashboard();
+        const studioUser = state.user;
         routeController = mountStudioSpace(main, {
+          ownerId: studioUser.sub || studioUser.id,
+          recoverDraft: ({ id, cardMode, cardSet }) => {
+            if (state.user !== studioUser) return;
+            const params = new URLSearchParams({ type: cardMode });
+            if (cardSet) params.set('selectedSet', cardSet);
+            navigate('/design/new?' + params, { guest: { id, action: 'recover' } });
+          },
           get: (endpoint, options) => api.get(endpoint, options),
           views: { drafts: studioDrafts, gifts: studioGifts, plans: studioPlans, trash: studioTrash },
         });

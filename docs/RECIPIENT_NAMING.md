@@ -40,7 +40,7 @@ Migration `016_recipient_naming.sql` thêm hai cột nullable và index `(gift_i
 - File tối đa 1 MiB, tối đa 1.000 người/file; tên 1–60 ký tự, có dấu/câu, không chứa xuống dòng/ký tự điều khiển. Tối đa 1.000 lượt tự khai/thiệp.
 - Bộ đọc Excel chỉ tải khi chọn file XLSX. Kiểm tra ZIP trước giải nén: tối đa 8 MiB nội dung khai báo và 200 mục. CSV được giải mã UTF-8 nghiêm ngặt. Lỗi cuối file chặn xác nhận; không tạo lô một phần.
 - Chỉ gửi `row`/`name` của danh sách vào document; không gửi workbook hoặc cột ngoài yêu cầu. Máy chủ kiểm tra lại. Document vẫn chịu giới hạn 256 KiB; endpoint lưu nháp 600.000 byte, xuất bản 4.096 byte, xác nhận tên 2.048 byte.
-- Mẫu nhập: [recipient-template.csv](../web/assets/recipient-template.csv).
+- Mẫu nhập: [recipient-template.xlsx](../web/assets/recipient-template.xlsx) (hộp gửi thiệp theo danh sách) và [recipient-plan-template.csv](../web/assets/recipient-plan-template.csv) (nhập danh sách trong Gói thiệp).
 - Xuất chính là XLSX với ô kiểu chữ: giữ nguyên `=`, `+`, `-`, `@`, tiếng Việt, dấu câu, thứ tự, mã lượt và toàn bộ link/mã mời. API CSV UTF-8 dự phòng thêm dấu nháy đầu tên giống công thức để Excel không thực thi chúng.
 - Đã mở bản xuất 100 người bằng Microsoft Excel: đủ 101 dòng gồm tiêu đề, 100 URL khác nhau, giữ hai tên trùng; ô `=SUM(1,2)` có `HasFormula=false`. Bài kiểm riêng giữ nguyên URL hơn 4.500 ký tự qua XLSX/CSV.
 

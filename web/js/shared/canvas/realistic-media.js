@@ -144,25 +144,6 @@ export const REALISTIC_MEDIA={
     },
     "sourceHash": "f5f6e77bf56b0f86637f34772f2afb6d7c2a96d55adc21fea0b45fbbb25c7abe",
     "prompt": "Use case: photorealistic-natural. ONE original tactile paper keepsake photograph for Momevia 'Bản đồ ngày ra trường'. A beautifully folded blank pale blue-grey paper map, with three broad panels and subtle natural creases, on a genuine transparent alpha canvas. A small realistic brushed brass compass lies partly over the upper-right edge. The map paper itself is entirely BLANK: no roads, paths, lines, route markers, writing, grid, numbers or typography, because the app adds the editable route and three milestones separately. It must look like real premium matte paper, visible subtle fibers, physically believable folds, soft self-shadows from upper-left window light. Landscape 10:7 canvas, map centered fills about 75% width and 72% height with clear full margins, near frontal shallow angle so editable route graphics can sit on its front plane. Palette paper #E6EFF1, deep blue #375B6A, restrained brass gold #E9BA63. No opaque backdrop, no tabletop/checkerboard, no external floor shadow, no hands, people, graduation cap, letters, names, place coordinates, logos, watermark, cartoon, vector, or toy CGI. Original lifelike object photography, not a complete card or UI mockup."
-  },
-  "event-candle-flame-c6c0cf38674b": {
-    "file": "realistic-v3/candle-flame-c6c0cf38674b.webp",
-    "sha256": "c6c0cf38674bc0300c78c9052ae6488d46312923da6bca3fdde39b45ead7b378",
-    "width": 160,
-    "height": 320,
-    "bytes": 7652,
-    "version": 3,
-    "quality": 86,
-    "role": "distributable-decoration",
-    "source": "Original photorealistic artwork generated for Momevia with the built-in image generator on 2026-11-22; not a photograph of an actual venue/person",
-    "rights": "Created specifically for Momevia; distributable with gifts",
-    "crop": "contain",
-    "focalPoint": {
-      "x": 0.5,
-      "y": 0.5
-    },
-    "sourceHash": "34fc1d8aa291064593401d552e42c3c35134398b3bf1d415961726e731918b51",
-    "prompt": "Use case: photorealistic-natural. Create ONE isolated tiny realistic candle flame overlay asset for Momevia. A single slender teardrop flame with bright warm white-yellow core, amber outer edge, a delicate slightly blue base and very restrained transparent warm glow. No candle wax, no wick, no candle holder, no particles, no smoke, no second flame. The bottom point of the flame is the registration point. Centered vertical flame fills 70% height of a portrait 1:2 canvas with transparent margins. Genuine transparent alpha background (not black, white or checkerboard). Physically realistic macro flame photography, natural soft falloff suitable to be composited over an unlit candle in an interactive card, not an icon/vector/emoji or illustration. No text, symbols, numbers, logos or watermark."
   }
 };
 export const REALISTIC_MEDIA_IDS={
@@ -172,6 +153,5 @@ export const REALISTIC_MEDIA_IDS={
   "cap-untasselled": "event-cap-untasselled-9560aaee062c",
   "porch": "event-porch-8bd7199b4353",
   "film-box": "event-film-box-21a90d4bb329",
-  "journey-map": "event-journey-map-e9c3007de33b",
-  "candle-flame": "event-candle-flame-c6c0cf38674b"
+  "journey-map": "event-journey-map-e9c3007de33b"
 };

@@ -41,16 +41,14 @@ Sáu MP3 mới trong `web/assets/music/` được tạo từ thuật toán, hòa
 
 Thư viện mẫu mới bổ sung ảnh và đồ họa có nguồn bên ngoài; ghi chú không dùng ảnh stock ở phần MVP ban đầu không áp dụng cho nhóm tài nguyên này.
 
-- 38 ảnh vật thể, hoa lá, giấy/vải và biến thể được tạo riêng bằng công cụ tạo ảnh tích hợp. Bộ prompt và mã ảnh bất biến: web/assets/event-cards/natural-v4/manifest.json. Đây là hình tạo bằng AI, không phải ảnh chụp hiện vật đã được xác thực.
-- 8 PNG từ Vijay Verma / 3Dicons (CC0), commit 8884d59e68a7bae0e0e2163af5b6c2ad992c01c8; 6 PNG thiên nhiên từ Kitbitz / CaptExcellent/kits-library-assets (CC0), commit c67532ddf21cef61827de203344282cc9c2cecae; 2 hình Openclipart (Almeidah và johnny_automatic, CC0); 2 hình SVG Repo được đánh dấu CC0 trên trang từng mục.
+- 11 ảnh vật thể, hoa lá, giấy/vải (kèm bản bìa và ảnh thu nhỏ) được tạo riêng bằng công cụ tạo ảnh tích hợp. Bộ prompt và mã ảnh bất biến: web/assets/event-cards/natural-v4/manifest.json. Đây là hình tạo bằng AI, không phải ảnh chụp hiện vật đã được xác thực.
+- 5 PNG từ Vijay Verma / 3Dicons (CC0), commit 8884d59e68a7bae0e0e2163af5b6c2ad992c01c8.
+- Ngày 12/12/2026 đã gỡ các ảnh không còn dùng của bộ này (gồm ảnh Kitbitz, Openclipart, SVG Repo và bộ refined-v1). Hình cành thông của Openclipart vẫn dùng dưới dạng path trong mã nguồn nên giữ tệp Openclipart-SVGRepo-CC0.txt.
 - 2 bộ path tĩnh của Canvix (MIT, Copyright (c) 2026 Ashiq Hussain Mir), commit e931b2bf588a5c06e16668ce552c26e575080d61. Chỉ chuyển tọa độ path sang hệ 100 đơn vị; không chạy hàm hay phụ thuộc của repo. Thông báo MIT đầy đủ được giữ trong mã nguồn, phần legal comments của bundle và tệp Canvix-MIT.txt.
 - Uiverse Galaxy: tham khảo chuyển động lật thẻ của Javierrocadev, commit adbd2adde0a299a3956ea288fb444ec01891ca41. Viết lại thành recipe khai báo hữu hạn của Momevia; giữ thông báo MIT, không dùng tên thương hiệu hay bố cục mặt thẻ.
 
 Các tệp giấy phép đi cùng ở web/assets/event-cards/natural-v4/licenses/. Nguồn, tác giả, phiên bản và các biến đổi của tài nguyên đang dùng nằm trong `web/js/shared/canvas/natural-media.js` và manifest tại `web/assets/event-cards/natural-v4/`. Không sao chép asset Canva, Envato, Freepik, Doory hoặc Grida vào thư viện mới. Không chạy lệnh, ứng dụng hay mã tải từ các trang/repo tham khảo.
 
-## Refined library graphics · 27/11/2026
-
-`web/assets/event-cards/refined-v1/cloud-source.svg` là hình mây vector do Momevia vẽ, có khoảng trong suốt an toàn. Bóng được đặt bằng hiệu ứng Canvas riêng. `vintage-source.svg` giữ toàn bộ đường gốc của johnny_automatic từ The Purple Parasol (1905), bổ sung vùng bao và viền sáng. Openclipart phát hành theo CC0-1.0. Nguồn SVG và hash của các rendition được ghi trong manifest cùng thư mục. [Tác phẩm gốc](https://openclipart.org/detail/8903/branch-with-flower) · [Quyền sửa và sử dụng](https://openclipart.org/share).
 ### CSS 3D box face placement
 
 The face-placement technique used by the scoped Canvas gift volume references [KILLERTIAN/3D-Box-Animation](https://github.com/KILLERTIAN/3D-Box-Animation), MIT License, Copyright (c) 2022 Om Sharma. The full MIT notice is retained in `web/js/features/gift-runtime/gift-volume.js`. Global resets, body styling and continuous cube rotations from that example are not imported.

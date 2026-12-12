@@ -11,6 +11,7 @@ import { stickerById } from './stickers.js';
 import { UPLOADED_STICKER } from './managed-stickers.js';
 import { INK_LIMITS, INK_TOOLS } from './ink.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
+import { ANIMAL_SKINS, PRINTED_BORDERS } from './paper-prints.js';
 
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;
@@ -62,7 +63,7 @@ export const CARD_CHOICES = Object.freeze({
   openingInteraction: ['envelope', 'gilt-letter', 'calendar', 'snapshot', 'focus'],
   material: ['cotton', 'linen', 'kraft', 'pearl', 'vellum'],
   texture: ['none', 'fiber', 'linen', 'speckle', 'grain'],
-  pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold', 'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds'],
+  pattern: ['none', 'gingham', 'stripe', 'dots', 'floral', 'stars', 'trellis', 'confetti', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold', 'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds', ...Object.keys(ANIMAL_SKINS)],
   sealKind: ['wax', 'ribbon', 'sticker', 'rose-relief', 'none'],
   sealMark: ['initials', 'heart', 'star', 'flower', 'bow'],
   openEffect: ['none', 'confetti', 'petals', 'petals-spiral', 'sparkles', 'snow', 'hearts', 'silk-ribbons', 'soap-bubbles', 'fireflies',
@@ -70,8 +71,8 @@ export const CARD_CHOICES = Object.freeze({
     'butterfly-flock', 'butterfly-glide', 'boxing-glove', 'jack-in-the-box', 'gatefold', 'tear-strip', 'ink-reveal', CARD_PAPER_POPUP, 'leaf-shadows', CARD_RISE_SPIN],
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle', 'circus-sunburst',
     'floral', 'stars', 'trellis', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold',
-    'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds'],
-  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', 'christmas-plaid', 'leopard-print', 'circus-print'],
+    'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds', ...Object.keys(ANIMAL_SKINS)],
+  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', ...Object.keys(PRINTED_BORDERS)],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],
   font: [...new Set([...quickFontPresets, ...letteringFonts.map(([id]) => id)])],
   align: ['left', 'center', 'right'],
@@ -111,7 +112,7 @@ const OBJECT_KEYS = Object.freeze({
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent', 'gradient'],
-  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient'],
+  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'skinOpacity', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient'],
   page: ['id', 'title', 'card', 'patternOverride', 'borderOverride'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
@@ -517,7 +518,7 @@ function validateGradient(paper, path) {
 }
 
 function validatePageCard(card, path, context, ids) {
-  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'ink', 'gradient'].includes(key)));
+  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'skinOpacity', 'ink', 'gradient'].includes(key)));
   validateGradient(card, path);
   color(card.paper, `${path}.paper`);
   choice(card.material, `${path}.material`, CARD_CHOICES.material);
@@ -527,6 +528,7 @@ function validatePageCard(card, path, context, ids) {
   choice(card.border, `${path}.border`, CARD_CHOICES.cardBorder);
   color(card.borderColor, `${path}.borderColor`);
   optional(card, 'borderThickness', value => number(value, `${path}.borderThickness`, 2, 8));
+  optional(card, 'skinOpacity', value => number(value, `${path}.skinOpacity`, 0, 100));
   optional(card, 'ink', value => validateInk(value, `${path}.ink`));
   validateElements(card.elements, `${path}.elements`, CARD_LIMITS.elements, context, ids);
 }

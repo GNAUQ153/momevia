@@ -1,5 +1,6 @@
 import { ENVELOPE_SIZE } from '../../../shared/card-studio/index.js';
-import { darken, html, lighten, mix, isLeopardPrint, paperLayers, svg, uid } from './paint.js';
+import { darken, html, lighten, mix, isAnimalPrint, paperLayers, svg, uid } from './paint.js';
+import { ANIMAL_SKINS } from '../../../shared/card-studio/paper-prints.js';
 import { renderSticker } from './sticker.js';
 
 // Phong thư 3D: dựng bằng CSS 3D, mỗi mặt là một SVG (giấy, nếp gấp, bóng, chất liệu).
@@ -98,7 +99,7 @@ function paperGrain(defs, shape, texture) {
 function surface(defs, shape, paper, shade, baseClass, bounds = ENVELOPE_SIZE) {
   const { color, pattern, patternColor, material, texture } = paper;
   // Mực in lấy màu giấy bên dưới và chỉ nhận một phần ánh sáng của nếp gấp.
-  const printed = isLeopardPrint(pattern);
+  const printed = isAnimalPrint(pattern);
   const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor,
     gradient: paper.gradient, bounds, material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
   if (baseClass) base.setAttribute('class', baseClass);
@@ -122,6 +123,12 @@ function backFace(design, recipient) {
     ...surface(defs, svg('path', { d: BODY }), envelope,
       gradient(defs, [0, 0, .68, 1], [[0, lighten(color, .24), .28], [.53, color, 0], [1, darken(color, .30), .48]])));
   const ink = mix(envelope.color, '#1d1720', .78);
+  if (Object.hasOwn(ANIMAL_SKINS, envelope.pattern)) {
+    // Keep the address legible over the darkest scales and spots.
+    root.append(
+      svg('rect', { x: 66, y: 110, width: 468, height: 180, rx: 8, fill: mix(color, '#fff9ed', .90) }),
+      svg('rect', { x: 73, y: 117, width: 454, height: 166, rx: 4, fill: 'none', stroke: ink, 'stroke-opacity': .33 }));
+  }
   root.append(
     svg('text', { x: 300, y: 196, 'text-anchor': 'middle', class: 'cs-env__address', fill: ink }, recipient),
     svg('path', { d: 'M170 230H430M200 262H400', stroke: ink, 'stroke-opacity': .3, 'stroke-width': 1.2, fill: 'none' }));
@@ -172,7 +179,7 @@ function pocketFace(design, closeOnEdge) {
   const light = lighten(color, .26);
   const dark = darken(color, .31);
   const shadow = darken(color, .69);
-  const inkShade = isLeopardPrint(envelope.pattern) ? .48 : 1;
+  const inkShade = isAnimalPrint(envelope.pattern) ? .48 : 1;
   const bottomShadow = envelope.shape === 'square' || envelope.shape === 'wallet' ? 0 : .78;
   const paper = (d, axis, stops) =>
     surface(defs, svg('path', { d }), envelope, gradient(defs, axis, stops), 'cs-env__pocket-paper');

@@ -1,0 +1,469 @@
+/* Nút chung được chuyển sang thanh Studio khi trình soạn thảo mở. */
+.color-mode-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--app-control-border);
+  border-radius: 50%;
+  background: #fff;
+  color: #4c2c69;
+}
+
+.color-mode-toggle:hover {
+  background: #f5eafa;
+  border-color: currentColor;
+}
+
+.color-mode-toggle[aria-pressed="true"] .mode-moon,
+.color-mode-toggle[aria-pressed="false"] .mode-sun {
+  display: none;
+}
+
+.cs-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 1000px) and (max-width: 1150px) {
+  .site-header .nav-inner {
+    gap: 12px;
+  }
+
+  .site-header .nav-links {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 460px) {
+  .site-header .brand-name {
+    display: none;
+  }
+
+  .site-header .nav-actions {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-header .nav-inner:has(.nav-auth) {
+    width: calc(100% - 16px);
+    gap: 4px;
+  }
+
+  .site-header .nav-inner:has(.nav-auth) .nav-actions {
+    gap: 3px;
+  }
+
+  .site-header .nav-auth .login-trigger {
+    padding-inline: 9px;
+  }
+}
+
+/* Màu giao diện chỉ cấp cho khung và công cụ. Giữ hệ màu của tài liệu, ảnh, mã QR và trình phát. */
+html[data-color-mode="dark"] {
+  --mode-page: #181124;
+  --mode-panel: #241c31;
+  --mode-raised: #322640;
+  --mode-active: #493159;
+  --mode-text: #fff6fe;
+  --mode-muted: #d1c2db;
+  --mode-line: #554461;
+  --mode-edge: #897398;
+  --mode-link: #e1baff;
+  --mode-pink: #ffafd9;
+  --mode-action: #74438f;
+  --mode-glow: radial-gradient(ellipse at 85% 0%, #392441, transparent 68%), var(--mode-page);
+}
+
+html:root[data-color-mode="dark"] body:not(.is-designing):not(.is-playing-gift) {
+  background: var(--mode-page);
+}
+
+html[data-color-mode="dark"] body:not(.is-designing, .is-playing-gift) #main {
+  background-color: var(--mode-page);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.site-header, .site-footer, .legal-body, .studio-space__hero, .studio-space__main, .design-sets-page, .admin-workspace, .dialog, .create-dialog) {
+  --ink: var(--mode-text);
+  --ink-deep: var(--mode-text);
+  --muted: var(--mode-muted);
+  --muted-light: var(--mode-muted);
+  --line: var(--mode-line);
+  --app-text: var(--mode-text);
+  --app-text-muted: var(--mode-muted);
+  --app-text-subtle: var(--mode-muted);
+  --app-surface: var(--mode-panel);
+  --app-surface-muted: var(--mode-raised);
+  --app-border: var(--mode-line);
+  --app-control-border: var(--mode-edge);
+  --app-accent-soft: var(--mode-active);
+  --color-ink: var(--mode-text);
+  --color-muted: var(--mode-muted);
+  --color-border: var(--mode-line);
+  --color-control-border: var(--mode-edge);
+  --input-ink: var(--mode-text);
+  --input-background: var(--mode-raised);
+  --brand-text: var(--mode-text);
+  --brand-text-muted: var(--mode-muted);
+  --brand-outline: var(--mode-line);
+  --brand-focus: var(--mode-link);
+  --ui-focus-ring: var(--mode-link);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] body #announcement {
+  background: #100c19;
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] body .site-header#site-header {
+  --site-header-surface: linear-gradient(105deg, #21192e, #2e2039 58%, #271b35);
+  background: var(--site-header-surface);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] body .site-header#site-header .brand-period,
+html[data-color-mode="dark"] #site-footer .footer-logo span,
+html[data-color-mode="dark"] .cs-topbar .brand-period {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #site-header :is(.nav-links > a, .nav-explore__trigger, .nav-toggle, .brand-name, .account-menu, .mobile-nav, .nav-studio:not(.nav-admin)) {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] body #site-header :is(a[aria-current="page"], .nav-explore__occasions .icon, .nav-links > a:hover, .nav-explore__menu a:hover):not(.nav-admin) {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] body #site-header .nav-links .is-active::after {
+  background: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #site-header :is(.mobile-nav, .account-menu, .nav-explore__menu, .explore-nav__panel),
+html[data-color-mode="dark"] body .site-footer#site-footer {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] #site-header :is(.nav-create, .avatar-button, .locale-control select, .nav-explore__trigger:hover, .nav-explore__trigger[aria-expanded="true"], .account-menu a:hover, .account-menu button:hover),
+html[data-color-mode="dark"] .color-mode-toggle {
+  background: var(--mode-raised);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #site-header :is(.locale-control__icon, .nav-create:hover),
+html[data-color-mode="dark"] .color-mode-toggle:hover {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .color-mode-toggle {
+  color: #ffda90;
+}
+
+html[data-color-mode="dark"] .color-mode-toggle:hover {
+  background: var(--mode-active);
+}
+
+html[data-color-mode="dark"] #site-header .nav-toggle[aria-expanded="true"],
+html[data-color-mode="dark"] #site-header :is(.nav-toggle, .nav-explore__menu a, .mobile-nav a, .mobile-nav button):is(:hover, :focus-visible) {
+  background: var(--mode-active);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.admin-workspace, .dialog, .studio-space__main, .cs-studio__tools, .site-header) .app-select {
+  color-scheme: dark;
+  --app-accent-soft: #dfc9f2;
+  background-color: var(--mode-raised);
+  color: var(--mode-text);
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] :is(.admin-workspace, .dialog, .studio-space__main, .cs-studio__tools, .site-header) .app-select::picker(select) {
+  background: var(--mode-panel);
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] :is(.admin-workspace, .dialog, .studio-space__main, .cs-studio__tools, .site-header) .app-select option {
+  color: var(--mode-text);
+  background: var(--mode-panel);
+}
+
+html[data-color-mode="dark"] :is(.admin-workspace, .dialog, .studio-space__main, .cs-studio__tools, .site-header) .app-select option:is(:checked, :hover, :focus-visible) {
+  background: var(--mode-active);
+  color: var(--mode-text);
+  outline-color: var(--mode-link);
+}
+
+/* Trang chủ và các trang giới thiệu. */
+html[data-color-mode="dark"] body:is(.is-home, .is-about) {
+  --landing-ink: var(--mode-text);
+  --landing-muted: var(--mode-muted);
+  --landing-cream: var(--mode-page);
+  --landing-mist: var(--mode-panel);
+  --landing-rose: #44263f;
+  --landing-lavender: #302044;
+  --landing-line: var(--mode-line);
+  --landing-accent: var(--mode-pink);
+  --mkt-ink: var(--mode-text);
+  --mkt-muted: var(--mode-muted);
+  --mkt-line: var(--mode-line);
+}
+
+html[data-color-mode="dark"] body:not(.is-designing) :is(.landing-hero, .landing-purpose-showcase, .about-hero, .legal-hero, .studio-space__hero, .design-sets-page, .auth-page),
+html[data-color-mode="dark"] #main:has(.card-type-page) {
+  background: var(--mode-glow);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] body:not(.is-designing) :is(.about-hero, .legal-hero, .studio-space__hero, .design-sets-page, .card-type-page) h1,
+html[data-color-mode="dark"] #main :is(.landing-heading h2, .mkt-faq h2, .about-value h2, .about-story h2, .card-type-option h3, .design-set__name, .design-sets-filters h2) {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-kicker, .landing-hero__emphasis, .landing-proof .icon, .landing-text-link, .about-hero h1 em, .studio-space__greeting, .studio-space__verify, .design-set__mode, .design-sets-page__kicker, .design-sets-filters__reset, .card-type-explore, .card-type-option h2, .card-type-actions a + a) {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-space__lead, .studio-row__meta, .studio-space__result, .mkt-faq__item p) {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-occasions, .mkt-faq, .legal-body, .studio-space__main, .section--white, .section--cream) {
+  background: var(--mode-page);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-next, .studio-row, .studio-space__sidebar, .studio-space__search, .studio-space__no-results, .studio-row__options, .success-card) {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .landing-button--secondary, .design-filter:not(:has(input:checked)):hover) {
+  background: var(--mode-raised);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-button--primary, .landing-guide__step[aria-pressed="true"] .landing-guide__icon, .design-filter:has(input:checked)) {
+  background: var(--mode-action);
+  color: white;
+}
+
+html[data-color-mode="dark"] #main .design-filter:has(input:checked) {
+  border-color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-guide__journey, .about-cta, .legal-draft, .studio-space__section, .admin-dashboard__error) {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.empty-state, .card-plan-result__card, .admin-chart, .admin-queue-summary) {
+  --plan-muted: var(--mode-muted);
+  --plan-accent: var(--mode-link);
+  --plan-soft: var(--mode-raised);
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.empty-state p, .empty-state h2, .success-card h1, .success-card p, .privacy-facts dt, .privacy-note) {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] #main .auth-panel .auth-submit:not(:disabled) {
+  background: linear-gradient(135deg, #73418e, #8d3d70);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-occasion, .legal-body h2, .about-cta h2, .dashboard-heading h2, .studio-row__title, .studio-space__filter, .studio-space__filter-label) {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.landing-occasion:hover, .section-heading h2 em, .about-story h2 em, .about-cta h2 em, .studio-next__link, .legal-body a:not(.btn)) {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] #main :is(.section-heading p, .about-cta p, .studio-next__copy p, .studio-space__sidebar-title, .legal-sidebar a) {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] #main :is(.legal-sidebar a.is-active, .legal-sidebar a:hover, .studio-space__filter[aria-pressed="true"], .studio-space__filter:hover, .eyebrow) {
+  color: var(--mode-link);
+  background: var(--mode-active);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-space__search input, .studio-row__card, .studio-space__filter:not([aria-pressed="true"]):not(:hover)) {
+  color: var(--mode-text);
+  background: var(--mode-panel);
+}
+
+html[data-color-mode="dark"] #main .landing-season :is(.landing-kicker, .landing-text-link) {
+  color: #ffe3a5;
+}
+
+html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn--outline, .pagination button:not([aria-current="page"])) {
+  background: var(--mode-raised);
+  color: var(--mode-link);
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn--outline, .pagination button):hover {
+  background: var(--mode-active);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.dialog, .create-dialog, .create-choice, .admin-palette) {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.create-dialog__heading h2, .create-choice strong, .create-dialog__more, .dialog h2) {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.create-dialog__lead, .create-choice__hint, .dialog p) {
+  color: var(--mode-muted);
+}
+
+/* Chỉ đổi khung công cụ Studio. Không đặt biến màu lên .cs-studio hoặc .cs-canvas__view. */
+html[data-color-mode="dark"] .cs-studio__body {
+  background: var(--mode-page);
+}
+
+html[data-color-mode="dark"] :is(.cs-topbar, .cs-studio__tools, .cs-canvas__tools, .cs-zoom) {
+  --cs-ink: var(--mode-text);
+  --cs-muted: var(--mode-muted);
+  --cs-line: var(--mode-line);
+  --cs-line-strong: var(--mode-edge);
+  --cs-paper: var(--mode-panel);
+  --cs-accent: var(--mode-pink);
+  --cs-accent-soft: var(--mode-active);
+  --cs-focus: var(--mode-link);
+  --input-background: var(--mode-raised);
+  --input-border: var(--mode-edge);
+  color: var(--mode-text);
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] .cs-studio :is(.cs-canvas, .cs-panel, .cs-rail, .cs-stage-tabs, .cs-zoom__menu) {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] .cs-topbar :is(.brand-name, .editor-title, .editor-save-status),
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__lead, .cs-rail__heading, .cs-panel__title, .cs-section h3),
+html[data-color-mode="dark"] .cs-canvas__tools .cs-stage-tab {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-topbar :is(.cs-top-button:not(.is-primary), .editor-title:hover, .editor-title:focus),
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__back, .cs-panel__toggle, .cs-button:not(.is-primary), .cs-choice, .cs-layer, .cs-icon-button, .cs-sticker-category, .cs-field select, .cs-font-search, .cs-font-option, .cs-subnav__button, .cs-choice-menu__trigger, .cs-choice-menu__list, .cs-font-select__trigger, .cs-font-select__list),
+html[data-color-mode="dark"] .cs-canvas__tools .cs-tool,
+html[data-color-mode="dark"] .cs-zoom :is(.cs-zoom__step, .cs-zoom__value, .cs-zoom__option) {
+  background-color: var(--mode-raised);
+  color: var(--mode-text);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-rail__summary, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], .is-active),
+html[data-color-mode="dark"] .cs-canvas__tools :is(.cs-stage-tab[aria-current="page"], .cs-stage-tab:hover, .cs-tool.is-primary, .cs-tool:hover),
+html[data-color-mode="dark"] .cs-topbar .cs-top-button:not(.is-primary):hover {
+  background: var(--mode-active);
+  border-color: var(--mode-link);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-button.is-primary {
+  background: var(--mode-action);
+  color: white;
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-ink-slider__value, .cs-ambient-options__clear) {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-swatch--more {
+  background: var(--mode-raised);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-toggle__track {
+  background: #786b84;
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-toggle input:checked + .cs-toggle__track {
+  background: #a14786;
+  outline: 1px solid var(--mode-pink);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-button.is-danger,
+html[data-color-mode="dark"] .cs-studio__tools .cs-choice[aria-checked="true"]::after {
+  color: #ffb5ca;
+}
+
+/* Chỉ thanh điều khiển và nền ngoài khung xem trước. */
+html[data-color-mode="dark"] .cs-preview {
+  --preview-paper: var(--mode-panel);
+  --preview-line: var(--mode-line);
+  --preview-muted: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-preview__head {
+  --preview-ink: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-preview__kicker {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] :is(.cs-preview__stage, .cs-preview__devices, .cs-preview__close, .cs-preview__restart) {
+  background: var(--mode-raised);
+}
+
+html[data-color-mode="dark"] :is(.cs-preview__device[aria-pressed="true"], .cs-preview__close:hover, .cs-preview__restart:hover) {
+  background: var(--mode-action);
+}
+
+/* Không gian quản trị. */
+html[data-color-mode="dark"] .admin-workspace {
+  --surface: var(--mode-panel);
+  --admin-ink: var(--mode-text);
+  --admin-accent: var(--mode-link);
+  --admin-accent-deep: var(--mode-text);
+  --admin-soft: var(--mode-raised);
+  --admin-line: var(--mode-line);
+  --admin-muted: var(--mode-muted);
+  --admin-surface: var(--mode-panel);
+  background: var(--mode-page);
+}
+
+html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__nav, .admin-card-plan__panel, .admin-overview__metric, .admin-kpi, .admin-panel, .finance-panel, .admin-filter-bar, .admin-table, .admin-card, .admin-dashboard__panel, .admin-detail-panel, .admin-module, .admin-workspace__content, .admin-segmented) {
+  background: var(--mode-panel);
+  color: var(--mode-text);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link, .admin-nav-group > p, .admin-module > h1, .admin-dashboard__head h1, .admin-kpi dd, .admin-overview__metric dd, .field > span, .admin-gifts__settings-title) {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link:hover, .admin-workspace__link[aria-current="page"], .admin-segmented button, th, kbd) {
+  background: var(--mode-raised);
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .admin-workspace .admin-segmented button[aria-pressed="true"] {
+  color: var(--mode-text);
+  background: var(--mode-action);
+}

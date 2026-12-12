@@ -20,6 +20,20 @@ export function dataUrl(blob) {
   });
 }
 
+export async function decoded(source) {
+  const image = new Image();
+  // SVG decode can finish before its embedded fonts load. Drawing at that point
+  // can permanently omit text from the first PNG in a fresh browser session.
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('IMAGE_UNAVAILABLE'));
+    image.src = source;
+  });
+  await image.decode();
+  if (!image.naturalWidth || !image.naturalHeight) throw new Error('IMAGE_UNAVAILABLE');
+  return image;
+}
+
 export async function embedCoverFonts(svg) {
   const xml = new DOMParser().parseFromString(svg, 'image/svg+xml');
   const samples = new Map();
@@ -31,11 +45,16 @@ export async function embedCoverFonts(svg) {
     const descriptor = `${text.getAttribute('font-style') || 'normal'} ${text.getAttribute('font-weight') || '400'} 16px "${font}"`;
     samples.set(descriptor, (samples.get(descriptor) || '') + text.textContent);
   }
+  await inlineFonts(xml, samples);
+  return new XMLSerializer().serializeToString(xml);
+}
+
+export async function inlineFonts(xml, samples, { systemFonts = false } = {}) {
   const used = new Set();
   for (const [descriptor, chars] of samples) {
     if (!chars.trim()) continue;
     const faces = await document.fonts.load(descriptor, 'A' + chars);
-    if (!faces.length || faces.some(face => face.status !== 'loaded')) throw new Error('FONT_UNAVAILABLE');
+    if ((!systemFonts && !faces.length) || faces.some(face => face.status !== 'loaded')) throw new Error('FONT_UNAVAILABLE');
     for (const face of faces) used.add(face);
   }
   const rules = [];
@@ -58,5 +77,4 @@ export async function embedCoverFonts(svg) {
   const style = xml.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = css.join('\n');
   xml.documentElement.prepend(style);
-  return new XMLSerializer().serializeToString(xml);
 }

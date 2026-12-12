@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { escapeHtml } from '../../../web/js/shared/locale.js';
 import { ENVELOPE_POCKET_PATHS, FLAPS, SEAL_MARKS } from '../../../web/js/features/card-studio/render/envelope.js';
 import { createPatternPaint, darken, lighten } from '../../../web/js/features/card-studio/render/paint.js';
+import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/paper-prints.js';
 
 const defaultPalette = { paper: '#e7a6bc', background: '#f9e8ef', seal: '#b54d76' };
 const legacyPalettes = {
@@ -11,6 +12,7 @@ const legacyPalettes = {
   navy: ['#627093', '#e7eaf4'], sky: ['#91b6d7', '#eaf5ff'],
 };
 const builtInArt = new Map([
+  ...Object.keys(ANIMAL_SKINS).map(skinAsset),
   '/assets/momevia-mark.webp', '/assets/card-studio/seals/rose-relief.webp',
   '/assets/card-studio/patterns/leopard.webp', '/assets/card-studio/patterns/leopard-bold.webp',
   '/assets/card-studio/patterns/leopard-wine.webp', '/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg',
@@ -70,8 +72,8 @@ function envelopeSvg(gift) {
   const defs = { append: entry => rules.push(entry) };
   let id = 0;
   const paint = createPatternPaint(svg, prefix => `${prefix}-${++id}`);
-  const paperPattern = paint(defs, envelope?.pattern, color(envelope?.patternColor, '#ffffff'), { size: 32 });
-  const backgroundPattern = paint(defs, design?.background?.kind, color(design?.background?.accent, '#ffffff'), { size: 56 });
+  const paperPattern = paint(defs, envelope?.pattern, color(envelope?.patternColor, '#ffffff'), { size: 32, bounds: { width: 600, height: 400 } });
+  const backgroundPattern = paint(defs, design?.background?.kind, color(design?.background?.accent, '#ffffff'), { size: 56, bounds: { width: 1200, height: 630 } });
   const pattern = (fill, attrs) => fill ? svg(attrs.d ? 'path' : 'rect', { ...attrs, fill }) : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">

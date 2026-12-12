@@ -56,12 +56,16 @@ try {
   }
   // Read the policy from ordinary HTTP responses; distinct synthetic emails avoid the email quota.
   let attempt=0;
+  const firstAttempt=Date.now();
   async function login(proof,expected,alternateOrigin=origin) {
     const response=await fetch(origin+'/api/auth/login',{method:'POST',redirect:'error',
       headers:{origin:alternateOrigin,'content-type':'application/json','x-momevia-relay':proof},
       body:JSON.stringify({email:'local'+(++attempt)+'@example.test',password:'QA-only-invalid'})});
     assert.equal(response.status,expected);
-    if(expected===429)assert.equal(response.headers.get('retry-after'),'900');
+    if(expected===429){
+      const seconds=Number(response.headers.get('retry-after'));
+      assert(Number.isInteger(seconds)&&seconds<=900&&seconds>=900-Math.floor((Date.now()-firstAttempt)/1000));
+    }
     await response.arrayBuffer();
   }
   await login(proofs.a,403,'https://foreign.invalid');

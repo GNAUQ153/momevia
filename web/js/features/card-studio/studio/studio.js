@@ -1091,6 +1091,7 @@ export class CardStudio {
       refreshPanel: () => studio.#renderPanel(true),
       syncView: () => studio.#syncView(),
       playOpen: () => studio.#playOpen(),
+      previewOpening: () => studio.#playOpen({ previewEffect: true, silent: true, focus: false }),
     };
   }
 
@@ -1188,7 +1189,10 @@ export class CardStudio {
     this.#effectPreview = html('button', 'cs-tool is-primary', icon('play', 16), caption('span', '', message('cardStudio.effects.try')));
     this.#effectPreview.type = 'button';
     this.#effectPreview.hidden = true;
-    this.#effectPreview.addEventListener('click', () => this.#playOpen({ previewEffect: true }), { signal: this.#signal });
+    this.#effectPreview.addEventListener('click', () => {
+      if (globalThis.matchMedia(horizontalRail).matches) this.#setPanelCollapsed(true);
+      this.#playOpen({ previewEffect: true, focus: false });
+    }, { signal: this.#signal });
     this.#panelToggle = html('button', 'cs-panel__toggle', icon('collapse', 18));
     this.#panelToggle.type = 'button';
     this.#panelToggle.setAttribute('aria-controls', this.#panelBody.id);
@@ -1868,17 +1872,22 @@ export class CardStudio {
     }
     const design = document.cardStudio;
     const opening = cardOpeningEffects(design);
-    const background = cardBackgroundEffect(design).kinds;
-    const selection = JSON.stringify([opening, background]);
-    const changed = selection !== this.#effectPreviewSelection;
+    const background = cardBackgroundEffect(design);
+    const previous = this.#effectPreviewSelection;
+    const selection = { kind: opening[0], settings: JSON.stringify([background, design.openEffect.intensity, design.openEffect.sound]) };
+    this.#effectPreviewSelection = selection;
+    const changed = !previous || previous.kind !== selection.kind;
+    if (!changed && previous.settings !== selection.settings) {
+      this.#experience.updateEffects(document);
+      return;
+    }
     if (changed) {
-      this.#effectPreviewSelection = selection;
       this.#cancelEffectPreview();
       // Close the previous run before render replaces its flap and card elements.
       this.#experience.reset({ restoreFocus: false });
     }
     this.#experience.render(document);
-    if (changed && (opening.length || background.length)) {
+    if (changed && (opening.length || background.kinds.length)) {
       this.#effectPreviewFrame = requestAnimationFrame(() => {
         this.#effectPreviewFrame = null;
         if (this.#tab === 'effects' && !this.#signal.aborted) {
@@ -1966,7 +1975,8 @@ export class CardStudio {
 
   // Bảng trái: nhóm công cụ hiện tại, hoặc thuộc tính element đang chọn khi chỉnh thiệp chính.
   #renderPanel(force = false) {
-    const design = this.#pageDesign(this.#document().cardStudio);
+    const raw = this.#document().cardStudio;
+    const design = this.#tab === 'effects' ? raw : this.#pageDesign(raw);
     const editing = this.#tab === 'card' || (this.#tab === 'details' && Boolean(this.#customPage()));
     this.#panelBody.classList.toggle('cs-content-panel', editing);
     const model = editing && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;

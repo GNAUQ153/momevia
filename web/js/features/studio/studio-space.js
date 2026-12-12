@@ -55,7 +55,28 @@ function paginationMarkup(section, { page, totalPages }) {
   </nav>`;
 }
 
-export function mountStudioSpace(root, { get, views }) {
+async function showPendingDrafts(results, ownerId, recoverDraft, signal) {
+  if (!ownerId || !recoverDraft) return;
+  const { findOwnedGuestDrafts } = await import('../card-studio/guest-storage.js');
+  const drafts = await findOwnedGuestDrafts(ownerId);
+  if (signal.aborted || !drafts.length) return;
+  const notice = document.createElement('section');
+  notice.className = 'studio-pending-drafts';
+  notice.innerHTML = `<strong>${text('guestDraft.awaitingSync')}</strong>`;
+  for (const draft of drafts) {
+    if (!['greeting', 'invitation'].includes(draft.cardMode)) continue;
+    const type = { format: 'message', key: 'cardStudio.mode.' + draft.cardMode };
+    const date = { format: 'date', value: draft.savedAt, options: { dateStyle: 'short', timeStyle: 'short' } };
+    const row = document.createElement('div');
+    row.innerHTML = `<span>${text('guestDraft.syncItem', { type, date })}</span>
+      ${buttonMarkup({ class: 'btn btn--outline', 'data-guest-recover': true }, text('guestDraft.retrySave'))}`;
+    row.querySelector('button').addEventListener('click', () => recoverDraft(draft), { signal });
+    notice.append(row);
+  }
+  if (notice.childElementCount > 1) results.prepend(notice);
+}
+
+export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
   const content = root.querySelector('.studio-space__content');
   const results = content.querySelector('.studio-space__results');
   content.insertAdjacentHTML('afterbegin', filtersMarkup());
@@ -81,6 +102,8 @@ export function mountStudioSpace(root, { get, views }) {
   let latestDraft;
   let searchTimer;
   const showThumbnails = mountDraftThumbnails({ get, signal });
+  // Studio remains usable if temporary storage is unavailable.
+  void showPendingDrafts(results, ownerId, recoverDraft, signal).catch(() => {});
 
   function updateRecentDraft() {
     resume.hidden = !latestDraft;

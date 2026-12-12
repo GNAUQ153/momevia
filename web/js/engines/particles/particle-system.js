@@ -4,11 +4,11 @@
 // Plan (dữ liệu, không chứa hàm):
 // { duration: ms tối đa, emitters: [{
 //     delay, stagger: ms; count; origin: { x, y } và spread: { x, y } theo tỉ lệ 0..1 của cảnh;
-//     shape: 'confetti'|'petal'|'star'|'glow'|'spark'; colors: ['#rrggbb'];
+//     shape: một trong PARTICLE_SHAPES; colors: ['#rrggbb'];
 //     speed: [px/s]; angle: [độ, 0 = sang phải, 90 = xuống]; gravity: px/s²; drag: hệ số cản mỗi giây;
 //     spin: [độ/s]; size: [px]; life: [ms]; sway: px lắc ngang; twinkle: nhấp nháy }] }
 
-export const PARTICLE_SHAPES = Object.freeze(['confetti', 'petal', 'star', 'glow', 'spark']);
+export const PARTICLE_SHAPES = Object.freeze(['confetti', 'petal', 'star', 'glow', 'spark', 'heart', 'snowflake']);
 const MAX_PARTICLES = 600;
 const FADE_IN = .12;
 const FADE_OUT = .35;
@@ -55,7 +55,7 @@ export function spawnParticles(plan, { width, height }, random = createRandom())
         vy: Math.sin(angle) * speed,
         gravity: emitter.gravity ?? 0,
         drag: emitter.drag ?? 0,
-        rotation: random() * Math.PI * 2,
+        rotation: emitter.shape === 'heart' ? radians(between(random, [-14, 14])) : random() * Math.PI * 2,
         spin: radians(between(random, emitter.spin)) * (random() < .5 ? -1 : 1),
         size: Math.max(1, between(random, emitter.size ?? [6, 6])),
         life: Math.max(1, between(random, emitter.life ?? [1000, 1000])),

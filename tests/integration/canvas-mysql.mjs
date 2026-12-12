@@ -287,6 +287,32 @@ try {
     assert.equal(await sessions.find(legacyToken), null);
     assert.ok(await sessions.find(fresh));
   });
+  await check('Session renewal across two connections preserves the idle device and respects revocation', async () => {
+    const secret = uuid();
+    const users = new MySqlUsersRepository(db);
+    const sessions = new MySqlSessionStore(db, users, secret);
+    const second = new MySqlSessionStore(db2, new MySqlUsersRepository(db2), secret);
+    const user = await users.get(owner);
+    const device = await sessions.create(user);
+    const expiring = signSession(user, secret, 120);
+    const claims = verifySession(expiring, secret);
+    await admin.execute('INSERT INTO sessions(id,user_id,expires_at,credential_version,issued_at) VALUES (?,?,?,?,?)',
+      [claims.jti, owner, date(new Date(claims.exp * 1000).toISOString()), claims.cv, date(now)]);
+    const before = await sessions.listActive(device);
+    const [a, b] = await Promise.all([sessions.renew(expiring, owner), second.renew(expiring, owner)]);
+    assert.ok(a.token && a.exp > claims.exp);
+    assert.equal(a.token, b.token);
+    assert.equal((await second.find(a.token)).jti, claims.jti);
+    const after = await second.listActive(device);
+    assert.deepEqual(after.sessions.find(s => s.current), before.sessions.find(s => s.current));
+    assert.equal(after.sessions.length, before.sessions.length);
+    assert.equal((await sessions.renew(a.token, owner)).token, null);
+    assert.equal(await sessions.renew(a.token, other), null);
+    await second.revokeOthers(device);
+    assert.equal(await sessions.renew(a.token, owner), null);
+    assert.equal(await sessions.find(expiring), null);
+    assert.ok(await sessions.find(device));
+  });
   await check('Auth V5.2B: two MySQL connections, scoped revocation and concurrent credential change', async () => {
     const secret = 'isolated-auth-concurrent-fixture-secret';
     const users = new MySqlUsersRepository(db), users2 = new MySqlUsersRepository(db2);

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createAuthViews } from "../../web/js/pages/auth.js";
+import { createLayout } from "../../web/js/ui/layout.js";
+import { JSDOM } from "jsdom";
 
 const project = new URL("../../", import.meta.url);
 const file = name => readFileSync(new URL(name, project), "utf8");
@@ -68,9 +70,18 @@ test("CSS không còn ẩn liên kết .auth-switch và có vùng bấm/focus r�
 
 test("Header có một bộ chọn ngôn ngữ dùng chung, kể cả khi mở Support", () => {
   const main = file("web/js/app/main.js");
-  const layout = file("web/js/ui/layout.js");
-  assert.equal((layout.match(/\$\{localeControl\(\)\}/g) || []).length, 1);
-  assert.match(layout, /<div class="nav-actions">\s*\$\{localeControl\(\)\}/);
+  const previous = globalThis.location;
+  try {
+    for (const path of ['/login', '/register']) {
+      globalThis.location = new URL(path, 'https://momevia.example');
+      const header = {};
+      createLayout({ state: { user: null }, header, footer: {} }).refreshNav();
+      const dom = JSDOM.fragment(header.innerHTML);
+      const controls = dom.querySelectorAll('[data-locale-select]');
+      assert.equal(controls.length, 1);
+      assert(controls[0].closest('.nav-actions'));
+    }
+  } finally { globalThis.location = previous; }
   assert.doesNotMatch(main, /localeControl\(|showLocaleControl/);
   const form = main.slice(main.indexOf("function openSupport(report,"), main.indexOf("function setAccountMenu("));
   assert.match(form, /<form id="support-form"/);

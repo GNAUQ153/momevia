@@ -7,7 +7,7 @@ import { reportWindow, retention } from '../../src/modules/analytics/report.mjs'
 import { registerJourneyRoutes } from '../../src/modules/analytics/routes.mjs';
 import { recordDraft, recordGiftResponse } from '../../src/modules/analytics/hooks.mjs';
 import { Router } from '../../src/shared/http.mjs';
-import { trackDraftEdit, trackGiftAction, trackRecipientOpen } from '../../web/js/features/analytics/journey.js';
+import { trackCardStart, trackDraftEdit, trackGiftAction, trackRecipientOpen, trialHeaders } from '../../web/js/features/analytics/journey.js';
 import { journeySummary } from '../../web/js/pages/admin-journey.js';
 import { JSDOM } from 'jsdom';
 
@@ -129,6 +129,64 @@ test('claim links a validated trial id independently of its account save key and
   assert.equal(drafts.filter(row=>row.related===null).length,1);
 });
 
+test('Card Studio counts one start across reload, authentication and retry, with a separate save acknowledgement', async t => {
+  const { analytics, rows } = fixture();
+  const designs = { router: new Router() }, gifts = { router: new Router() };
+  const routes = registerJourneyRoutes({ analytics, designs, gifts, resolveUser: async () => assert.fail('guest event') });
+  t.after(() => routes.close());
+  const first = random(), second = random();
+  const start = { type: 'card_started', id: first, card: 'greeting' };
+  const observe = body => dispatch(designs.router, 'POST', '/journey', body, headers(random()));
+  for (const body of [{ ...start, id: 'invalid' }, { ...start, card: 'unspecified' }, { ...start, title: 'private' }]) {
+    assert.equal((await observe(body)).status, 400);
+  }
+  analytics.now = () => now - 6000;
+  for (const body of [start, start, { ...start, id: second }, { ...start, type: 'trial_edited' }]) {
+    assert.equal((await observe(body)).status, 200);
+  }
+  await analytics.close();
+  analytics.now = () => now;
+  const before = (await analytics.report(at(-10000), at(0))).overall;
+  assert.equal(before.cardStarts, 2);
+  assert.equal(before.drafts, 0);
+  assert.deepEqual(before.trialToDraft, ratio(0, 1));
+
+  const makeDesign = mode => ({ id: random(), document: { cardStudio: { mode } }, createdAt: at(-2000) });
+  const claim = makeDesign('greeting'), signedIn = makeDesign('invitation');
+  for (let i = 0; i < 2; i++) {
+    const req = { headers: { ...headers(random()), ...trialHeaders(first) } };
+    recordDraft({ analytics }, req, { design: claim }, { editor: 'card', mutationId: first });
+    recordDraft({ analytics }, { headers: headers(random()) }, { design: signedIn }, { editor: 'card', mutationId: second });
+  }
+  await analytics.close();
+  const report = await analytics.report(at(-10000), at(0));
+  assert.equal(displayedMetric(report, 'all', 'Lượt tạo thiệp'), '3');
+  assert.equal(report.byCardType.greeting.cardStarts, 2);
+  assert.equal(report.byCardType.invitation.cardStarts, 1);
+  assert.equal(report.overall.drafts, 2);
+  assert.deepEqual(report.overall.trialToDraft, ratio(1, 1));
+  assert.deepEqual(report.overall.draftToSave, ratio(0, 2));
+  assert.equal((await analytics.report(at(-3000), at(0))).overall.cardStarts, 1);
+  assert.equal([...rows.values()].filter(row => row.type === 'card_started').length, 3);
+  assert.ok(!JSON.stringify([...rows.values()]).includes(first));
+  await analytics.write('draft_saved', claim.id, 'greeting', { at: at(-1000) });
+  assert.deepEqual((await analytics.report(at(-10000), at(0))).overall.draftToSave, ratio(1, 2));
+});
+
+test('guest start transmits a UUID and card type once, separately from first edit', t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    calls.push({ path, body: JSON.parse(options.body) });
+    return { ok: true };
+  });
+  const id = random();
+  trackCardStart('invalid', 'greeting');
+  trackCardStart(id, 'private');
+  trackCardStart(id, 'greeting');
+  trackCardStart(id, 'greeting');
+  assert.deepEqual(calls, [{ path: '/api/designs/journey', body: { type: 'card_started', id, card: 'greeting' } }]);
+});
+
 test('browser emits only trusted keyboard/click interactions and approved action names', async t => {
   const calls=[];
   t.mock.method(globalThis,'fetch',async (path,options)=>{ calls.push({path,options}); return {ok:true}; });
@@ -236,10 +294,110 @@ async function dispatch(router, method, path, body, reqHeaders) {
   const req = Readable.from(body === null ? [] : [Buffer.from(JSON.stringify(body))]);
   Object.assign(req,{method,url:path,headers:{'content-type':'application/json',...reqHeaders}});
   let status, result;
-  const res={setHeader(){},writeHead(code){status=code;},end(bytes){result=JSON.parse(bytes);}};
+  const responseHeaders = {};
+  const res={setHeader(name, value){responseHeaders[name.toLowerCase()] = value;},writeHead(code){status=code;},end(bytes){result=JSON.parse(bytes);}};
   await router.handle(req,res);
-  return {status,result};
+  return {status,result,responseHeaders};
 }
+
+function observationFixture(t) {
+  const fixtureData = fixture();
+  const designs = { router: new Router() }, gifts = { router: new Router() };
+  const routes = registerJourneyRoutes({ analytics: fixtureData.analytics, designs, gifts, resolveUser: async () => null });
+  t.after(() => routes.close());
+  return { ...fixtureData, visit: session => dispatch(designs.router, 'POST', '/journey', { type: 'visit' }, headers(session)) };
+}
+
+test('Journey throttles one session and the overall window with a live Retry-After', async t => {
+  let time = now;
+  t.mock.method(Date, 'now', () => time);
+  const { visit } = observationFixture(t);
+  const session = random();
+  for (let i = 0; i < 60; i++) assert.equal((await visit(session)).status, 200);
+  time += 17123;
+  const limited = await visit(session.toUpperCase());
+  assert.equal(limited.status, 429);
+  assert.equal(limited.responseHeaders['retry-after'], '43');
+  assert.equal(limited.result.messageKey, 'errors.rateLimit');
+  time = now + 60000;
+  for (let i = 0; i < 600; i++) assert.equal((await visit(random())).status, 200);
+  time += 50000;
+  const exhausted = await visit(random());
+  assert.equal(exhausted.status, 429);
+  assert.equal(exhausted.responseHeaders['retry-after'], '10');
+  time += 10000;
+  assert.equal((await visit(random())).status, 200);
+});
+
+test('Journey responds to saturation and write failures without losing a retried acknowledgement or exposing data', async t => {
+  const { analytics, repository, visit, rows } = observationFixture(t);
+  const session = random();
+  const blocked = Promise.withResolvers();
+  for (let n = 0; n < 128; n++) analytics.run(() => blocked.promise);
+  const busy = await visit(session);
+  assert.equal(busy.status, 503);
+  assert.equal(busy.responseHeaders['retry-after'], '1');
+  blocked.resolve();
+  await analytics.close();
+  const insert = repository.insert;
+  repository.insert = async row => {
+    await insert(row);
+    throw new Error('sensitive failure');
+  };
+  const failed = await visit(session);
+  assert.equal(failed.status, 503);
+  assert.doesNotMatch(JSON.stringify(failed), /sensitive failure/);
+  repository.insert = insert;
+  assert.equal((await visit(session)).status, 200);
+  assert.equal(rows.size, 1);
+  assert.equal(analytics.dropped, 2);
+  analytics.enabled = false;
+  assert.equal((await visit(random())).responseHeaders['x-momevia-journey'], 'disabled');
+  assert.equal(rows.size, 1);
+});
+
+test('background product event retries one transient database error with the original key and time', async () => {
+  const { analytics, repository } = fixture();
+  const writes = [];
+  repository.insert = async row => {
+    writes.push(row);
+    if (writes.length === 1) throw Object.assign(new Error(), { code: 'ECONNRESET' });
+  };
+  analytics.record('draft_saved', random(), 'greeting');
+  await analytics.close();
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], writes[0]);
+  assert.equal(analytics.dropped, 0);
+});
+
+test('browser keeps the same event and session through bounded retries, then honors disabled collection', async t => {
+  const { trackVisit, trackCardStart } = await import('../../web/js/features/analytics/journey.js?retry');
+  const calls = [], timers = [];
+  t.mock.method(globalThis, 'setTimeout', (fn, ms) => timers.push({ fn, ms }));
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    calls.push({ path, options });
+    if (calls.length === 1) return new Response(null, { status: 429, headers: { 'Retry-After': '8' } });
+    if (calls.length === 2) throw new Error('network');
+    if (calls.length === 3) return new Response(null, { status: 503 });
+    return new Response(null, { headers: { 'x-momevia-journey': 'disabled' } });
+  });
+  trackVisit();
+  await Promise.resolve();
+  assert.ok(timers[0].ms >= 8000 && timers[0].ms < 8250);
+  timers.shift().fn();
+  await Promise.resolve();
+  timers.shift().fn();
+  await Promise.resolve();
+  assert.equal(timers.length, 0);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0], calls[1]);
+  assert.deepEqual(calls[1], calls[2]);
+  trackVisit();
+  trackCardStart(random(), 'greeting');
+  await Promise.resolve();
+  trackCardStart(random(), 'invitation');
+  assert.equal(calls.length, 4);
+});
 
 const sessionA = random(), sessionB = random(), trialA = random(), draftB = random();
 const visit = (session, time = -8000) => ['visit', session, undefined, { at: at(time) }];

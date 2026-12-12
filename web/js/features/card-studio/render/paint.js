@@ -2,6 +2,8 @@
 // Mọi texture được tạo bằng bộ lọc SVG (feTurbulence) ngay trong trang: không phụ thuộc ảnh ngoài,
 // nên Studio, Xem trước và bản gửi người nhận không bao giờ mất texture.
 
+import { ANIMAL_SKINS, skinAsset } from '../../../shared/card-studio/paper-prints.js';
+
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 let sequence = 0;
 
@@ -42,7 +44,9 @@ const leopardPrints = {
   'leopard-wine': ['leopard-wine', 4],
 };
 
-export const isLeopardPrint = kind => Object.hasOwn(leopardPrints, kind);
+const isLeopardPrint = kind => Object.hasOwn(leopardPrints, kind);
+export const isAnimalPrint = kind => isLeopardPrint(kind) || Object.hasOwn(ANIMAL_SKINS, kind);
+const inkPercent = 55;
 
 const patternTiles = svg => Object.freeze({
   'ruled-paper': (color, size) => [svg('path', { d: `M0 ${size - 1} H${size}`, stroke: color, opacity: .54, 'stroke-width': 1 })],
@@ -116,7 +120,43 @@ function leopardInk(defs, kind, asset, color, size, svg, nextId) {
     width: size, height: size, filter: 'url(#' + id + ')' });
 }
 
+// Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
+export function applyBackground(node, { kind, color, accent, gradient }) {
+  const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
+  const layers = {
+    solid: 'none',
+    'circus-sunburst': `repeating-conic-gradient(from -5deg, ${accent} 0deg 10deg, transparent 10deg 20deg)`,
+    argyle: [
+      'radial-gradient(circle, #b99a48 0 4px, transparent 4.5px)',
+      'repeating-linear-gradient(63deg, transparent 0 47px, rgb(211 179 86 / 34%) 47px 48px, transparent 48px 96px)',
+      'repeating-linear-gradient(117deg, transparent 0 47px, rgb(211 179 86 / 24%) 47px 48px, transparent 48px 96px)',
+      `repeating-linear-gradient(63deg, transparent 0 48px, ${soft} 48px 96px)`,
+      `repeating-linear-gradient(117deg, transparent 0 48px, ${soft} 48px 96px)`,
+    ].join(', '),
+    gingham: `linear-gradient(90deg, ${soft} 50%, transparent 50%), linear-gradient(${soft} 50%, transparent 50%)`,
+    stripe: `repeating-linear-gradient(90deg, ${accent} 0 16px, transparent 16px 44px)`,
+    dots: `radial-gradient(${accent} 18%, transparent 19%)`,
+    confetti: `radial-gradient(${accent} 12%, transparent 13%), linear-gradient(60deg, transparent 46%, ${soft} 47% 53%, transparent 54%)`,
+    paper: `radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 55%), transparent 60%), radial-gradient(ellipse at 80% 90%, ${soft}, transparent 55%)`,
+  };
+  const sizes = { gingham: '56px 56px', dots: '28px 28px', confetti: '46px 46px, 92px 92px', stripe: 'auto', paper: 'auto', solid: 'auto', argyle: '108px 212px, auto, auto, auto, auto' };
+  node.style.backgroundColor = color;
+  const tile = Object.hasOwn(layers, kind) ? null : backgroundPattern(kind, accent);
+  const pattern = layers[kind] ?? tile?.image ?? 'none';
+  const size = sizes[kind] ?? tile?.size ?? 'auto';
+  const base = gradient ? cssGradient(color, gradient) : null;
+  node.style.backgroundImage = base ? (pattern === 'none' ? base : pattern + ', ' + base) : pattern;
+  node.style.backgroundSize = base && pattern !== 'none' ? size + ', auto' : size;
+  node.style.backgroundPosition = tile?.position ?? '';
+}
+
 export function backgroundPattern(kind, color) {
+  if (Object.hasOwn(ANIMAL_SKINS, kind)) {
+    const ink = `color-mix(in srgb, ${color} ${inkPercent}%, transparent)`;
+    const scale = ANIMAL_SKINS[kind];
+    const size = scale ? scale * 38 + 'px' : 'cover';
+    return { image: `url(${skinAsset(kind)}), linear-gradient(${ink}, ${ink})`, size: size + ', auto', position: scale ? null : 'center' };
+  }
   if (isLeopardPrint(kind)) {
     const [asset, scale] = leopardPrints[kind];
     return { image: 'url(/assets/card-studio/patterns/' + asset + '.webp)', size: scale * 38 + 'px' };
@@ -135,15 +175,22 @@ export function backgroundPattern(kind, color) {
 
 export function createPatternPaint(svg, nextId) {
   const tiles = patternTiles(svg);
-  return (defs, kind, color, { size = 28, rotate = 0 } = {}) => {
+  return (defs, kind, color, { size = 28, rotate = 0, bounds } = {}) => {
     const print = isLeopardPrint(kind) ? leopardPrints[kind] : null;
     const tile = Object.hasOwn(tiles, kind) ? tiles[kind] : null;
-    if (!tile && !print) return null;
+    const skin = Object.hasOwn(ANIMAL_SKINS, kind);
+    if (!tile && !print && !skin) return null;
     if (kind === 'birthday-liner') size = 100;
     if (print) size *= print[1];
-    const art = print ? [leopardInk(defs, kind, print[0], color, size, svg, nextId)] : tile(color, size);
+    if (skin && ANIMAL_SKINS[kind]) size *= ANIMAL_SKINS[kind];
+    const sheet = skin && !ANIMAL_SKINS[kind] ? bounds : null;
+    const { width, height, y } = sheet ?? { width: size, height: size };
+    const art = skin ? [
+      svg('rect', { width, height, fill: color, opacity: inkPercent / 100 }),
+      svg('image', { href: skinAsset(kind), width, height, preserveAspectRatio: 'xMidYMid slice' }),
+    ] : print ? [leopardInk(defs, kind, print[0], color, size, svg, nextId)] : tile(color, size);
     const id = nextId(`pattern-${kind}`);
-    defs.append(svg('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse',
+    defs.append(svg('pattern', { id, width, height, y, patternUnits: 'userSpaceOnUse',
       patternTransform: rotate || kind === 'stripe' ? `rotate(${rotate || 45})` : null }, ...art));
     return `url(#${id})`;
   };
@@ -223,12 +270,12 @@ function paint(shape, fill, opacity = 1) {
 
 /** Tô một hình: màu nền + hoa văn + chất liệu + texture, theo thứ tự từ dưới lên. */
 export function paperLayers(defs, shape, { color, gradient, bounds, pattern = 'none', patternColor = '#ffffff',
-  material = 'cotton', texture = 'none', patternSize }) {
+  material = 'cotton', texture = 'none', patternSize, patternOpacity = 1 }) {
   const base = shape.cloneNode();
   base.setAttribute('fill', gradient ? svgGradient(defs, color, gradient, bounds) : color);
   const layers = [base];
-  const fill = patternPaint(defs, pattern, patternColor, { size: patternSize });
-  if (fill) layers.push(paint(shape, fill));
+  const fill = patternPaint(defs, pattern, patternColor, { size: patternSize, bounds });
+  if (fill) layers.push(paint(shape, fill, patternOpacity));
   const sheen = materialOverlay(defs, material, shape);
   if (sheen) layers.push(sheen);
   const grain = textureOverlay(defs, texture, shape);

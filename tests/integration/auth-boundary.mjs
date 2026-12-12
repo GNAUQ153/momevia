@@ -18,6 +18,7 @@ export async function runAuthBoundary(base, request, cookie) {
   await get('/consent/history');
   const writes = [
     ['/logout', {}],
+    ['/sessions/renew', { expectedUserId: before.user.id }],
     ['/sessions/revoke-others', { confirm: true }],
     ['/sessions/revoke', { confirm: true, ref: 'a'.repeat(64) }],
     ['/password/change', { currentPassword: 'FixtureOnly123', password: 'NewFixture123', confirmPassword: 'NewFixture123', confirmLogout: true }],

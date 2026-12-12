@@ -20,8 +20,18 @@ export function authDestination(path) {
   return path;
 }
 
-export function rememberAuthReturn(path) {
+// Only an explicit guest save/send may attach a local draft. Never accept an ID from a URL.
+function guestIntent(path, guest) {
+  if (path?.split('?')[0] !== '/design/new' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(guest?.id)
+    || !['save', 'publish', 'leave'].includes(guest.action)) return {};
+  const intent = { id: guest.id, action: guest.action };
+  if (guest.action === 'leave') intent.returnTo = ['/', '/explore', '/studio'].includes(guest.returnTo) ? guest.returnTo : '/explore';
+  return { guest: intent };
+}
+
+export function rememberAuthReturn(path, guest) {
   memory = { path: authDestination(path) || '/studio' };
+  Object.assign(memory, guestIntent(memory.path, guest));
   try { sessionStorage.setItem(key, JSON.stringify(memory)); } catch { /* In-memory fallback for the current page. */ }
 }
 
@@ -30,12 +40,22 @@ export function clearAuthReturn() {
   try { sessionStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
 }
 
-export function takeAuthReturn() {
+function readAuthReturn() {
   let saved = memory;
   if (!saved) {
     try { saved = JSON.parse(sessionStorage.getItem(key)); } catch { /* Optional storage. */ }
   }
+  return saved;
+}
+
+// Back or Explore cancels a guest handoff. A later, unrelated sign-in must not upload it.
+export function cancelGuestReturn() {
+  if (readAuthReturn()?.guest) clearAuthReturn();
+}
+
+export function takeAuthReturn() {
+  const saved = readAuthReturn();
   clearAuthReturn();
   const path = authDestination(saved?.path);
-  return path ? { path } : null;
+  return path ? { path, ...guestIntent(path, saved?.guest) } : null;
 }

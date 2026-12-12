@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createRandom, colorNumber, particleAlpha, PARTICLE_SHAPES, spawnParticles, stepParticles } from '../../web/js/engines/particles/particle-system.js';
 import { PixiParticleField } from '../../web/js/engines/particles/pixi-field.js';
 import { particleGpuSupported } from '../../web/js/engines/particles/pixi-particle-engine.js';
+import { surprisePlan } from '../../web/js/features/card-studio/render/experience.js';
+import { effectPalette } from '../../web/js/features/card-studio/render/ambience.js';
+import { luminance } from '../../web/js/features/card-studio/render/paint.js';
 import { HEAVY_PARTICLE_IDS, particlePlan } from '../../web/js/features/gift-runtime/particle-plans.js';
 import { particlesOr, playHeavyParticles, useParticleEngine } from '../../web/js/features/gift-runtime/heavy-particles.js';
 
@@ -41,7 +44,32 @@ test('Hạt sinh theo plan có hạt giống, giới hạn số lượng và b�
   assert.equal(colorNumber('nope'), 0xFFFFFF);
   assert.equal(spawnParticles({ emitters: [{ ...burst.emitters[0], shape: 'skull' }] }, size).length, 0);
   assert.equal(spawnParticles({ emitters: [{ ...burst.emitters[0], count: 5000 }] }, size).length, 600);
-  assert.deepEqual(PARTICLE_SHAPES, ['confetti', 'petal', 'star', 'glow', 'spark']);
+  assert.deepEqual(PARTICLE_SHAPES, ['confetti', 'petal', 'star', 'glow', 'spark', 'heart', 'snowflake']);
+});
+
+test('Hiệu ứng mở thiệp dùng đúng hình, đúng hướng và không cắt lượt hạt cuối', () => {
+  const design = { seal: {}, liner: {}, background: {} };
+  for (const [kind, shape] of Object.entries({ confetti: 'confetti', sparkles: 'star', hearts: 'heart', snow: 'snowflake' })) {
+    for (const intensity of [1, 2, 3]) {
+      const plan = surprisePlan({ ...design, openEffect: { kind, intensity } });
+      const particles = spawnParticles(plan, size, createRandom(42));
+      assert.equal(particles.length, plan.emitters[0].count);
+      assert(particles.every(p => p.shape === shape && p.life - p.age <= plan.duration));
+      if (kind === 'hearts') assert(particles.every(p => p.vy < 0 && Math.abs(p.rotation) + Math.abs(p.spin) * p.life / 1000 < Math.PI / 4));
+      if (kind === 'snow') assert(particles.every(p => p.vy > 0 && p.y < size.height * .15));
+    }
+  }
+});
+
+test('Hạt trên giấy sáng dùng màu đậm hơn và nền tối giữ bảng màu sáng ban đầu', () => {
+  const paper = { color: '#fbf5ea' };
+  for (const kind of ['hearts', 'sparkles', 'snow', 'fireflies', 'bubbles', 'gold-dust', 'stars', 'confetti']) {
+    const light = effectPalette(kind, paper);
+    const dark = effectPalette(kind, { color: '#161326' });
+    assert.deepEqual(dark, effectPalette(kind));
+    assert(light.every((color, index) => luminance(color) < luminance(dark[index])), kind);
+    assert.deepEqual(effectPalette(kind, { color: '#ffffff', gradient: { end: '#fff4ee' } }), light);
+  }
 });
 
 test('Hạt chịu trọng lực, lực cản, chờ delay rồi mờ dần và tắt hẳn', () => {
@@ -127,7 +155,7 @@ test('Không có WebGL hoặc bật tiết kiệm dữ liệu thì không tải 
 // PixiJS giả: đủ API mà PixiParticleField dùng.
 function fakePixi() {
   const log = { renders: 0, destroyed: [], textures: 0, containers: [] };
-  class Graphics { constructor() { for (const name of ['rect', 'moveTo', 'bezierCurveTo', 'poly', 'circle', 'fill']) this[name] = () => this; } destroy() {} }
+  class Graphics { constructor() { for (const name of ['rect', 'moveTo', 'lineTo', 'stroke', 'bezierCurveTo', 'poly', 'circle', 'fill']) this[name] = () => this; } destroy() {} }
   class Container { children = []; addChild(child) { this.children.push(child); } destroy() { log.destroyed.push('scene'); } }
   class Particle { constructor(options) { Object.assign(this, options); } }
   class ParticleContainer {

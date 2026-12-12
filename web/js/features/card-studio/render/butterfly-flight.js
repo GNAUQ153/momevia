@@ -82,8 +82,8 @@ export async function playButterflies(host, envelope, { kind, intensity }, signa
   if (!bounds.width || !bounds.height) { layer.remove(); return; }
   const point = envelope.mouthBounds;
   const originX = point.left - bounds.left, originY = point.top - bounds.top;
-  const count = Math.round(70 + 65 * (intensity - 1));
   const unit = Math.min(bounds.width, bounds.height);
+  const count = Math.round(70 + 65 * (intensity - 1));
   const first = Math.floor(Math.random() * butterflyVarieties.length);
   const exits = exitPoints(count);
   const animations = [];
@@ -92,13 +92,13 @@ export async function playButterflies(host, envelope, { kind, intensity }, signa
   motion.addEventListener('change', cancel, { once: true });
   try {
     for (let index = 0; index < count; index++) {
-      const size = butterflySize(Math.max(30, Math.min(80, unit * sample(.085, .18))));
+      const size = butterflySize(Math.max(20, Math.min(60, unit * sample(.045, .085))));
       const image = butterflyImage('butterfly-flight', butterflyVarieties[(first + index) % butterflyVarieties.length], size);
       layer.append(image);
-      const { frames, duration } = flightFrames(originX + unit * sample(-.024, .024), originY, bounds, exits[index], size);
+      const { frames, duration } = flightFrames(originX + unit * sample(-.105, .105), originY, bounds, exits[index], size);
       animations.push(image.animate(frames, {
         duration,
-        delay: 240 + (index / count) * 780 + sample(0, 90),
+        delay: 240 + (index / count) * 1050 + sample(0, 70),
         fill: 'both',
       }));
     }

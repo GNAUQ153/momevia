@@ -191,7 +191,7 @@ function showPreview(host, content, signal, playAudio) {
     applyBackground(container('admin-studio-resources__swatch'), { kind: token, color: '#f9edea', accent: '#ad81ab' });
   } else if (resourceType === 'pattern' && CARD_CHOICES.pattern.includes(token)) {
     const defs = svg('defs');
-    const paint = patternPaint(defs, token, '#95668f');
+    const paint = patternPaint(defs, token, '#95668f', { bounds: { width: 240, height: 120 } });
     container('admin-studio-resources__swatch').append(svg('svg', { viewBox: '0 0 240 120', 'aria-hidden': 'true' },
       defs, svg('rect', { width: 240, height: 120, fill: '#f9edea' }), paint && svg('rect', { width: 240, height: 120, fill: paint })));
   } else if (resourceType === 'frame' && CARD_CHOICES.frame.includes(token)) {

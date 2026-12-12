@@ -13,11 +13,12 @@ import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
 import { mountCreateDialog } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
+import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
 import { ensureFullStyles } from '../core/client-styles.js';
 import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
-import { clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
+import { cancelGuestReturn, clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
 import { icon } from "../ui/icons.js";
@@ -33,6 +34,7 @@ import { createLayout } from "../ui/layout.js";
 import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
+import { mountColorMode } from '../core/color-mode.js';
 import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
 import { mountSeasonSnow } from '../features/marketing/season-campaign.js';
 import { mountHomeGuide } from '../features/marketing/guide.js';
@@ -50,6 +52,7 @@ mountCreateDialog(document, { isAdmin: () => state.user?.role === 'admin' });
 const main = document.getElementById("main");
 const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
+mountColorMode();
 mountSeasonTheme(document);
 const modal = document.getElementById("modal-root");
 const toast = createToast(document.getElementById("toast-host"));
@@ -60,12 +63,13 @@ const modalIsolation = createModalIsolation(() => [main, header, footer,
   document.querySelector('.site-tools')]);
 let routeController = null,
   renderGeneration = 0,
-  disposeInbox = null;
+  disposeModal = null;
 // Phím tắt và yêu cầu của khung quản trị; gỡ khi rời trang.
 const chromeDisposers = [];
 let historyIndex = 0,
   activeUrl = location.pathname + location.search + location.hash,
-  restoringHistory = false;
+  restoringHistory = false,
+  resumeHistory = null;
 history.replaceState(
   { ...history.state, momeviaIndex: historyIndex },
   "",
@@ -81,6 +85,7 @@ async function mountFeaturedDesignSets(host, location, signal) {
   if (signal.aborted || (location === 'home' && !placements.length)) return;
   return mountDesignSets(host, signal, {
     featuredOnly: location === 'home',
+    showDrafts: location === 'explore' && Boolean(state.user),
     featuredIds: placements.map(row => row.setId),
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });
@@ -231,21 +236,21 @@ function loadAppFonts() {
 function buttonLink(path, label, style = "btn--dark", trailing = true) {
   return `<a class="btn ${style}" href="${path}" data-link>${label} ${trailing ? icon("arrow-up-right", 17) : ""}</a>`;
 }
-function navigate(path, { replace = false } = {}) {
+function navigate(path, { replace = false, guest } = {}) {
   const target = new URL(path, location.origin);
-  if (routeController?.beforeLeave && !routeController.beforeLeave())
+  const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
+  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest }), target.pathname))
     return false;
   const previousPath = location.pathname;
-  const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
-  if (replace) history.replaceState({ momeviaIndex: historyIndex }, "", path);
-  else history.pushState({ momeviaIndex: ++historyIndex }, "", path);
+  if (replace) history.replaceState({ momeviaIndex: historyIndex, ...(guest && { guest }) }, "", path);
+  else history.pushState({ momeviaIndex: ++historyIndex, ...(guest && { guest }) }, "", path);
   activeUrl = location.pathname + location.search + location.hash;
   closeNavigationMenus();
   if (withinPage) {
     scrollToPageAnchor();
     return;
   }
-  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true });
+  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true });
 }
 function closeNavigationMenus() {
   setAccountMenu(false);
@@ -273,7 +278,7 @@ async function finishAuthentication(user, notice, { defaultTarget = "/studio" } 
   const generation = renderGeneration;
   if (generation !== renderGeneration || state.user !== user) return true;
   if (notice) toast(notice);
-  navigate(intent?.path || defaultTarget, { replace: true });
+  navigate(intent?.path || defaultTarget, { replace: true, guest: intent?.guest });
   return true;
 }
 function mountHome() {
@@ -308,7 +313,7 @@ function mountHome() {
     }
   };
 }
-async function render({ transition = false, resetScroll = false } = {}) {
+async function render({ transition = false, resetScroll = false, leaveConfirmed = false } = {}) {
   const isHome = location.pathname === '/';
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
@@ -321,7 +326,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     if (committed || generation !== renderGeneration) return;
     committed = true;
     closeModal();
-    routeController?.dispose?.();
+    routeController?.dispose?.({ leaveConfirmed });
     routeController = null;
     for (const dispose of chromeDisposers.splice(0)) dispose();
     updatePageMetadata();
@@ -369,6 +374,7 @@ async function render({ transition = false, resetScroll = false } = {}) {
     }
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
+    if (!isAuth && !(route === 'studio' && new URLSearchParams(location.search).get('login') === 'success')) cancelGuestReturn();
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
     await ensureFullStyles(); if (generation !== renderGeneration) return;
@@ -408,8 +414,13 @@ async function render({ transition = false, resetScroll = false } = {}) {
       segments.length === 2
     ) {
       const search = new URLSearchParams(location.search);
-      if (!state.user) {
+      if (!state.user && id !== "new") {
         requireLogin(location.pathname + location.search);
+        return;
+      }
+      // Back to an old guest entry after login must not claim it again.
+      if (state.user && id === 'new' && history.state?.guest && !history.state.guest.action) {
+        navigate('/studio', { replace: true });
         return;
       }
       const { mountDesigner } = await import("../pages/designer.js");
@@ -419,6 +430,11 @@ async function render({ transition = false, resetScroll = false } = {}) {
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        guestIntent: id === "new" ? history.state?.guest : null,
+        authenticateGuest: (path, intent, entry) => {
+          rememberAuthReturn(path, intent);
+          navigate(entry === 'register' ? '/register' : '/login');
+        },
         // Loại thiệp chỉ lấy từ ?type=; thiếu thì Studio hỏi người dùng trước khi tạo.
         cardMode: search.get("type"),
         user: state.user,
@@ -614,7 +630,15 @@ async function render({ transition = false, resetScroll = false } = {}) {
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
         main.innerHTML = dashboard();
+        const studioUser = state.user;
         routeController = mountStudioSpace(main, {
+          ownerId: studioUser.sub || studioUser.id,
+          recoverDraft: ({ id, cardMode, cardSet }) => {
+            if (state.user !== studioUser) return;
+            const params = new URLSearchParams({ type: cardMode });
+            if (cardSet) params.set('selectedSet', cardSet);
+            navigate('/design/new?' + params, { guest: { id, action: 'recover' } });
+          },
           get: (endpoint, options) => api.get(endpoint, options),
           views: { drafts: studioDrafts, gifts: studioGifts, plans: studioPlans, trash: studioTrash },
         });
@@ -765,13 +789,21 @@ async function render({ transition = false, resetScroll = false } = {}) {
     }
   }
 }
+let sessionActivity;
 function setUser(user) {
+  if (state.user?.id !== user?.id) {
+    sessionActivity?.abort();
+    if (user?.id) {
+      sessionActivity = new AbortController();
+      trackSessionActivity(document, api, user.id, sessionActivity.signal);
+    }
+  }
   state.user = user;
 }
 let modalReturnFocus = null;
 function closeModal() {
-  disposeInbox?.();
-  disposeInbox = null;
+  disposeModal?.();
+  disposeModal = null;
   const wasOpen = modal.hasChildNodes();
   modal.replaceChildren();
   document.body.classList.remove("no-scroll");
@@ -780,8 +812,8 @@ function closeModal() {
   modalReturnFocus = null;
 }
 function openModal(content) {
-  disposeInbox?.();
-  disposeInbox = null;
+  disposeModal?.();
+  disposeModal = null;
   if (!modal.hasChildNodes()) modalReturnFocus = document.activeElement;
   modal.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1" ${attr("aria-label", "shell.dialog")}><button type="button" class="icon-button dialog-close" data-action="close-modal" ${attr("aria-label", "common.actions.close")}>${icon("close", 21)}</button>${content}</div></div>`;
   const heading = modal.querySelector('.dialog h2');
@@ -888,7 +920,7 @@ const handleAction = createActionDispatcher(
     openModal,
     modal,
     getRenderGeneration: () => renderGeneration,
-    setDisposeInbox: dispose => { disposeInbox = dispose; },
+    setDisposeModal: dispose => { disposeModal = dispose; },
     renderReplies: (...args) => renderReplies(...args),
     refreshStudio: (...types) => routeController?.refresh?.(...types) ?? render(),
     copyText,
@@ -1061,10 +1093,21 @@ document.addEventListener("keydown", (event) => {
 window.addEventListener("popstate", (event) => {
   if (restoringHistory) {
     restoringHistory = false;
+    const resume = resumeHistory;
+    resumeHistory = null;
+    resume?.();
     return;
   }
   const targetIndex = event.state?.momeviaIndex;
-  if (routeController?.beforeLeave && !routeController.beforeLeave()) {
+  const delta = targetIndex - historyIndex;
+  const destination = location.pathname + location.search + location.hash;
+  const withinPage = sameDocument(activeUrl, destination);
+  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => {
+    // Lưu có thể hoàn tất trước khi trình duyệt đưa lịch sử về vị trí của trình sửa.
+    if (restoringHistory) resumeHistory = () => history.go(delta);
+    else if (Number.isInteger(delta) && delta) history.go(delta);
+    else navigate(destination);
+  }, location.pathname)) {
     if (Number.isInteger(targetIndex) && targetIndex !== historyIndex) {
       restoringHistory = true;
       history.go(historyIndex - targetIndex);
@@ -1075,8 +1118,8 @@ window.addEventListener("popstate", (event) => {
   historyIndex = Number.isInteger(targetIndex) ? targetIndex : historyIndex;
   activeUrl = location.pathname + location.search + location.hash;
   closeNavigationMenus();
-  if (sameDocument(previous.href, location.href)) return;
-  render({ transition: canTransitionPage(previous.pathname) && canTransitionPage(location.pathname) });
+  if (withinPage) return;
+  render({ transition: canTransitionPage(previous.pathname) && canTransitionPage(location.pathname), leaveConfirmed: true });
 });
 function loadOnce(load) {
   let pending;

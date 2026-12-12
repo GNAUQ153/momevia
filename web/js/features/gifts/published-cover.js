@@ -5,23 +5,9 @@ import { previewSvg } from '../../shared/canvas/cover-svg.js';
 import { eventMediaUrl } from '../../shared/canvas/event-media.js';
 import { photoSlots } from '../../shared/canvas/interactions.js';
 import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
-import { dataUrl, embedCoverFonts } from './cover-fonts.js';
+import { dataUrl, decoded, embedCoverFonts } from './cover-fonts.js';
 
 const multiple = mode => mode === 'self' || mode === 'list';
-
-async function decoded(source) {
-  const image = new Image();
-  // SVG decode can finish before its embedded fonts load. Drawing at that point
-  // can permanently omit text from the first PNG in a fresh browser session.
-  await new Promise((resolve, reject) => {
-    image.onload = resolve;
-    image.onerror = () => reject(new Error('IMAGE_UNAVAILABLE'));
-    image.src = source;
-  });
-  await image.decode();
-  if (!image.naturalWidth || !image.naturalHeight) throw new Error('IMAGE_UNAVAILABLE');
-  return image;
-}
 
 async function coverImage(url) {
   const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
@@ -99,22 +85,32 @@ async function legacyCover(cover, endpoint) {
   return { svg, width: 700, height: 590, background: '#fffdfa' };
 }
 
+export async function publishedPicture(cover, endpoint) {
+  if (cover.document?.cardStudio) {
+    const { studioCover } = await import('./studio-art.js');
+    return studioCover(cover.document, endpoint);
+  }
+  const picture = await (cover.document ? canvasCover : legacyCover)(cover, endpoint);
+  const svg = await embedCoverFonts(picture.svg);
+  const image = await decoded('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+  return { ...picture, image };
+}
+
 export async function downloadPublishedCover(api, slug, isCurrent = () => true) {
   const route = '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
   const { cover } = await api.get(route);
   let png;
   try {
-    const picture = await (cover.document ? canvasCover : legacyCover)(cover, '/api' + route);
-    const svg = await embedCoverFonts(picture.svg);
-    const image = await decoded('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    const picture = await publishedPicture(cover, '/api' + route);
+    const { image } = picture;
     const canvas = document.createElement('canvas');
     canvas.width = picture.width * 2;
     canvas.height = picture.height * 2;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = picture.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
+    const w = image.width * scale, h = image.height * scale;
     ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
     png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!png || png.type !== 'image/png') throw new Error('PNG_UNAVAILABLE');

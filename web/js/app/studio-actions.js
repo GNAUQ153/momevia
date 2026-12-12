@@ -14,7 +14,7 @@ export function createStudioActions({
   openModal,
   modal,
   getRenderGeneration,
-  setDisposeInbox,
+  setDisposeModal,
   renderReplies,
   copyText,
 }) {
@@ -118,7 +118,7 @@ export function createStudioActions({
       if (!element.isConnected) return;
       openModal(`<h2>${text('gift.inbox.title')}</h2><label class="inbox-filter"><input type="checkbox"/> ${text('gift.inbox.unread')}</label>
         <p class="inbox-status" role="status"></p><div class="reply-list"></div>`);
-      setDisposeInbox(mountInbox(modal.querySelector(".dialog"), {
+      setDisposeModal(mountInbox(modal.querySelector(".dialog"), {
         replies, renderReplies,
         markRead: ids => api.post(endpoint + "/read", { ids }),
         onUnreadCount: count => {
@@ -142,6 +142,17 @@ export function createStudioActions({
     }],
     [["copy-link"], async (action, element) => {
       return copyGiftLink(element);
+    }],
+    [['social-share'], async (_action, element) => {
+      if (element.disabled) return;
+      element.disabled = true;
+      try {
+        const { openSocialShare } = await import('../features/gifts/social-share.js');
+        if (element.isConnected) setDisposeModal(openSocialShare({
+          openModal, modal, api, slug: element.dataset.id, id: giftId(element),
+          url: element.dataset.value, limited: element.hasAttribute('data-protected'),
+        }));
+      } finally { element.disabled = false; }
     }],
     [["share-gift"], async (action, element) => {
       try {

@@ -69,12 +69,11 @@ test('Form sáng và phần minh họa đậm màu dùng chung thẻ hai cột',
   assert.deepEqual(auditCssStyle(css, 'auth-pages.css').errors, []);
 });
 
-test('Header auth tối giản nhưng giữ locale chung, không thêm locale trong form', () => {
+test('Đăng nhập và đăng ký dùng chung header và bộ chọn ngôn ngữ của trang chủ', () => {
   const script = src('web/js/app/main.js');
   const css = src('web/css/auth-pages.css');
   assert.match(script, /classList\.toggle\("is-auth-entry",\s*\/\^\\\/\(login\|register\)/);
-  assert.match(css, /body\.is-auth-entry \.site-header \.nav-links/);
-  assert.match(css, /body\.is-auth-entry \.site-header \.nav-actions > \.locale-control/);
+  assert.doesNotMatch(css, /body\.is-auth-entry\s+(?:[.#]site-header|#announcement)/);
   assert.match(css, /body\.is-auth-entry #site-footer/);
   assert.doesNotMatch(src('web/js/pages/auth.js'), /localeControl\(/);
 });

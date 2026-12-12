@@ -1,7 +1,20 @@
-import { signSession, verifySession } from '../../shared/security.mjs';
+import { signSession, signSessionUntil, sessionTtlSeconds, verifySession } from '../../shared/security.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
 import { assertSessionCandidate, sessionMatchesUser } from './account-policy.mjs';
+
+const renewalInterval = 3600;
+
+// Giữ nguyên mã phiên để các tab cùng trình duyệt dùng chung và thu hồi được ngay.
+export function sessionRenewal(user, claims, storedExp, secret) {
+  const now = Math.floor(Date.now() / 1000);
+  if (!sessionMatchesUser(user, claims) || claims.exp <= now || !(storedExp > now)) return null;
+  const next = now + sessionTtlSeconds;
+  const exp = next - storedExp >= renewalInterval ? next : storedExp;
+  // Hai tab có thể đồng thời gửi cookie cũ. Chỉ ghi một lần, trả cùng hạn cho cả hai.
+  const token = exp > claims.exp ? signSessionUntil(user, secret, claims.jti, exp) : null;
+  return { token, exp, renewAfterSeconds: exp - next + renewalInterval };
+}
 
 // Identity sở hữu phiên; các service khác xác minh qua endpoint nội bộ.
 export class SessionStore {
@@ -26,6 +39,18 @@ export class SessionStore {
     const user = this.users.get(claims.sub);
     return sessionMatchesUser(user, claims)
       ? { ...claims, role: user.role, name: user.name } : null;
+  }
+  renew(token, expectedUserId) {
+    const claims = verifySession(token, this.secret);
+    if (!claims || claims.sub !== expectedUserId) return null;
+    const rows = this.repository.all();
+    const current = rows.find(row => row.id === claims.jti && row.userId === claims.sub);
+    if (!current) return null;
+    const result = sessionRenewal(this.users.get(claims.sub), claims, current.exp, this.secret);
+    if (result && result.exp > current.exp) {
+      this.repository.write(rows.map(row => row === current ? { ...row, exp: result.exp } : row));
+    }
+    return result;
   }
   // JSON chỉ phục vụ một tiến trình: không await giữa kiểm tra phiên và mutate.
   mutateAuthenticated(token, update) {

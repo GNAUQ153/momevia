@@ -17,6 +17,23 @@ function drawShape(Pixi, shape) {
       .bezierCurveTo(-half * .7, half * .7, -half * .9, -half * .55, 0, -half)
       .fill({ color: 0xFFFFFF });
   }
+  if (shape === 'heart') {
+    art.moveTo(0, -8)
+      .bezierCurveTo(-7, -19, -17, -13, -16, -4)
+      .bezierCurveTo(-15, 4, -6, 10, 0, 15)
+      .bezierCurveTo(6, 10, 15, 4, 16, -4)
+      .bezierCurveTo(17, -13, 7, -19, 0, -8)
+      .fill({ color: 0xFFFFFF });
+  }
+  if (shape === 'snowflake') {
+    for (let arm = 0; arm < 6; arm++) {
+      const angle = arm * Math.PI / 3;
+      const x = Math.sin(angle), y = Math.cos(angle);
+      art.moveTo(0, 0).lineTo(15 * x, 15 * y)
+        .moveTo(12 * x - 4 * y, 12 * y + 4 * x).lineTo(8 * x, 8 * y).lineTo(12 * x + 4 * y, 12 * y - 4 * x);
+    }
+    art.stroke({ color: 0xFFFFFF, width: 2.4, cap: 'round', join: 'round' });
+  }
   if (shape === 'star') {
     const points = [];
     for (let index = 0; index < 8; index++) {

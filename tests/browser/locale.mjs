@@ -171,9 +171,10 @@ export async function runLocaleBrowser(base) {
     await mobilePage.goto(login);
     await mobilePage.locator('#site-header .nav-actions [data-locale-select]').selectOption('en');
     await mobilePage.getByRole('heading', { name: 'Welcome back!' }).waitFor();
-    // Auth V9 keeps a visible locale control and intentionally has no menu.
-    // Exercise the shared compact menu on a route that still exposes it.
-    assert.equal(await mobilePage.locator('#site-header [data-action="toggle-menu"]').isVisible(),false);
+    await mobilePage.locator('#site-header [data-action="toggle-menu"]').click();
+    await mobilePage.locator('#mobile-nav').waitFor({ state: 'visible' });
+    await mobilePage.keyboard.press('Escape');
+    await mobilePage.locator('#mobile-nav').waitFor({ state: 'hidden' });
     await mobilePage.goto(base+'/explore');
     await mobilePage.locator('.design-sets-page .design-set').first().waitFor();
     await mobilePage.getByRole('button', { name: 'Mở menu' }).click();

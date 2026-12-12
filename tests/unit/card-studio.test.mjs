@@ -18,6 +18,8 @@ import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '.
 import { assetIds, createDocument, publicDocument, validateDocument } from '../../web/js/shared/canvas/index.js';
 import { cleanGiftLayout } from '../../web/js/shared/canvas/clean-layout.js';
 import { rsvpView, supportsRsvp } from '../../src/modules/gifts/rsvp.mjs';
+import { sendGiftSharePreview } from '../../src/modules/gifts/share-preview.mjs';
+import { studioCatalogDefaults } from '../../src/modules/studio-catalog/defaults.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { designSummary, designView } from '../../src/modules/designs/design-views.mjs';
@@ -33,6 +35,44 @@ function documentWith(design) {
   document.cardStudio = design;
   return document;
 }
+
+test('Animal prints survive publication on paper, liners, frames and backgrounds and render in share images', async () => {
+  const catalog = studioCatalogDefaults();
+  const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
+  async function shareImage(documentSnapshot) {
+    let bytes;
+    await sendGiftSharePreview({ method: 'GET' }, {
+      writeHead(status) { assert.equal(status, 200); },
+      end(image) { bytes = image; },
+    }, { documentSnapshot });
+    return bytes;
+  }
+  const plain = await shareImage(documentWith(design));
+  for (const token of ['leopard-gold', 'crocodile', 'snakeskin', 'leopard-fur', 'crocodile-cognac', 'python-pearl', 'leather-grain']) {
+    for (const type of ['pattern', 'background']) {
+      const entry = catalog.find(item => item.kind === 'resource' && item.id === type + '-' + token);
+      assert.equal(entry.published.definition.token, token);
+    }
+    design.envelope.pattern = design.card.pattern = design.liner.pattern = token;
+    design.background.kind = token;
+    design.card.border = token + '-print';
+    design.card.borderThickness = 6;
+    design.card.skinOpacity = 41;
+    const doc = documentWith(design);
+    validateDocument(doc);
+    const published = publicDocument(doc);
+    for (const field of ['envelope', 'card', 'liner']) assert.equal(published.cardStudio[field].pattern, token);
+    assert.equal(published.cardStudio.background.kind, token);
+    assert.equal(published.cardStudio.card.border, token + '-print');
+    assert.equal(published.cardStudio.card.borderThickness, 6);
+    assert.equal(published.cardStudio.card.skinOpacity, 41);
+    const image = await shareImage(published);
+    assert.equal((await sharp(image).metadata()).format, 'jpeg');
+    assert(!image.equals(plain), token);
+  }
+  design.card.skinOpacity = 101;
+  assert.throws(() => validateDocument(documentWith(design)), /skinOpacity/);
+});
 
 test('Handwritten ink is validated, published and kept on its own invitation page', () => {
   const design = createCardDesign({ mode: 'invitation' });

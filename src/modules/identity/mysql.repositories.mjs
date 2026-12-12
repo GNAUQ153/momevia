@@ -2,6 +2,7 @@ import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { validateRoleChange, requireRemainingAdmin } from './roles.service.mjs';
 import { signSession, verifySession } from '../../shared/security.mjs';
+import { sessionRenewal } from './sessions.service.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
 import { accountView, assertSessionCandidate, isActiveAdmin, sessionMatchesUser } from './account-policy.mjs';
 import { accountAuditInput, accountMutation, requireAccount, requireIdentityAdmin } from './admin-accounts.mjs';
@@ -106,6 +107,25 @@ export class MySqlSessionStore {
     const user = await this.users.get(claims.sub);
     return sessionMatchesUser(user, claims)
       ? { ...claims, role: user.role, name: user.name } : null;
+  }
+  async renew(token, expectedUserId) {
+    const claims = verifySession(token, this.secret);
+    if (!claims || claims.sub !== expectedUserId) return null;
+    return this.client.withTransaction(async tx => {
+      const [users] = await tx.execute('SELECT * FROM users WHERE id = ? FOR UPDATE', [claims.sub]);
+      const [rows] = await tx.execute(`SELECT expires_at FROM sessions
+        WHERE id=? AND user_id=? AND expires_at > UTC_TIMESTAMP(3) FOR UPDATE`, [claims.jti, claims.sub]);
+      if (!rows.length) return null;
+      const storedExp = Math.floor(Date.parse(fromMysqlDate(rows[0].expires_at)) / 1000);
+      const result = sessionRenewal(userFromRow(users[0]), claims, storedExp, this.secret);
+      if (result && result.exp > storedExp) {
+        const [update] = await tx.execute(`UPDATE sessions SET expires_at=?
+          WHERE id=? AND user_id=? AND expires_at > UTC_TIMESTAMP(3)`,
+        [mysqlDate(result.exp * 1000), claims.jti, claims.sub]);
+        if (update.affectedRows !== 1) return null;
+      }
+      return result;
+    });
   }
   async mutateAuthenticated(token, update) {
     const claims = verifySession(token, this.secret);

@@ -1,5 +1,5 @@
 import { parseJson, sendJson, requireInternal, localizedError } from '../../shared/http.mjs';
-import { sessionToken, cookie, randomId, sanitizeText } from '../../shared/security.mjs';
+import { sessionToken, parseCookies, cookie, randomId, sanitizeText } from '../../shared/security.mjs';
 import { createHash } from 'node:crypto';
 import { publicUser } from './credentials.service.mjs';
 import { requestLocale } from '../../shared/locale.mjs';
@@ -70,6 +70,19 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     sendJson(res, 200, snapshot);
   });
   registerSessionInventoryRoute(router, sessions);
+  router.on('POST', '/sessions/renew', async ({ req, res }) => {
+    authLimits.consume('renew', req, res);
+    const body = await parseJson(req, 512);
+    if (typeof body?.expectedUserId !== 'string') throw localizedError(400, 'errors.validation');
+    const token = parseCookies(req.headers.cookie || '').session;
+    const renewal = await sessions.renew(token, body.expectedUserId);
+    if (!renewal) throw localizedError(401, 'errors.unauthorized');
+    if (renewal.token) {
+      const remaining = renewal.exp - Math.floor(Date.now() / 1000);
+      res.setHeader('set-cookie', cookie('session', renewal.token, remaining));
+    }
+    sendJson(res, 200, { renewAfterSeconds: renewal.renewAfterSeconds });
+  });
   registerSessionRevocationRoute(router, sessions, authLimits);
   // Đăng ký/đăng nhập bằng email. Mật khẩu được băm với scrypt + salt riêng.
   router.on('POST', '/register', async ({req, res}) => {

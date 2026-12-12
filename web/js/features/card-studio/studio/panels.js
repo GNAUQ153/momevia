@@ -1,4 +1,5 @@
 import { REPLY_APPEARANCE, REPLY_COPY } from '../../../shared/card-studio/reply-card.js';
+import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
 import { googleMapsEmbedUrl } from '../../../shared/card-studio/map.js';
 import { currentLocale, t } from '../../../core/i18n.js';
 import { readRecipientFile } from '../../gifts/recipient-plan-import.js';
@@ -6,9 +7,9 @@ import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fo
 import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
-  elementId, envelopeLayers, itemRotation, setEnvelopeLayers, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
+  elementId, envelopeLayers, itemRotation, pageViewCard, setEnvelopeLayers, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
 import { CARD_FONTS } from '../render/card.js';
-import { effectIcon } from '../render/ambience.js';
+import { effectThumbnail } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
@@ -507,6 +508,11 @@ function cardPanel(api, set) {
 // Thiệp chính: giấy, chất liệu, họa tiết và viền của tấm thiệp (nội dung trên thiệp soạn ở mục Nội dung).
 function cardPaperPanel(api, set) {
   const write = key => value => api.updatePaper(key, value);
+  const opacity = slider({
+    label: t('cardStudio.card.skinOpacity'), min: 0, max: 100, step: 1,
+    read: design => design.card.skinOpacity ?? DEFAULT_SKIN_OPACITY,
+    write: write('skinOpacity'), format: value => value + '%',
+  });
   const thickness = slider({
     label: t('cardStudio.card.borderThickness'),
     min: 2, max: 8, step: .5,
@@ -515,7 +521,7 @@ function cardPaperPanel(api, set) {
     format: value => value + '%',
   });
   const borderThickness = set.add({ node: thickness.node, update(design) {
-    thickness.node.hidden = !['christmas-plaid', 'leopard-print', 'circus-print'].includes(design.card.border);
+    thickness.node.hidden = !Object.hasOwn(PRINTED_BORDERS, design.card.border);
     thickness.update(design);
   } });
   const template = cardTemplate(api.design().templateId);
@@ -527,6 +533,10 @@ function cardPaperPanel(api, set) {
       ...paperMenus(set, design => design.card, write),
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
+      set.add({ node: opacity.node, update(design) {
+        opacity.node.hidden = !Object.hasOwn(ANIMAL_SKINS, design.card.pattern);
+        opacity.update(design);
+      } }),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })),
       set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_CHOICES.cardBorder), read: design => design.card.border, write: write('border') })),
@@ -1575,25 +1585,59 @@ function effectsPanel(api, set) {
     } else design[field][key] = value;
   }, label, key === 'intensity' ? { merge: field + '.intensity' } : {});
   const options = (kinds, ambient = false) => api.resourceOptions('effect', option('effect', kinds).map(([kind, name]) =>
-    [kind, ambient && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : name, effectIcon(kind)]));
+    [kind, ambient && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : name, effectThumbnail(kind, ambient)]));
   // Cường độ lưu trong khoảng [1, 3] (thiệp cũ: 1, 2, 3); thanh kéo hiện liên tục 0–100%.
   const toPercent = value => Math.round((value - 1) * 50);
-  const intensity = (field, read) => set.add(slider({ label: t('cardStudio.effects.intensity'), min: 0, max: 100,
-    read: design => toPercent(read(design)), write: percent => write(field, 'intensity')(1 + percent / 50),
-    format: percent => `${percent}%` }));
   const opening = design => cardOpeningEffects(design)[0] ?? 'none';
+  const intensity = (field, read) => {
+    const format = percent => percent ? `${percent}%` : t('cardStudio.effects.lightest');
+    const control = slider({ label: t('cardStudio.effects.intensity'), min: 0, max: 100,
+      read: design => toPercent(read(design)), write: percent => write(field, 'intensity')(1 + percent / 50), format });
+    const input = control.node.querySelector('input');
+    const isOpening = field === 'openEffect';
+    if (isOpening) input.addEventListener('change', api.previewOpening);
+    return set.add({ node: control.node, update(design) {
+      control.update(design);
+      control.node.hidden = isOpening && ['none', 'tear-strip'].includes(opening(design));
+      input.setAttribute('aria-valuetext', format(toPercent(read(design))));
+    } });
+  };
+  const entryPage = design => design.mode === 'invitation' ? 'main' : design.items.card.pageId ?? cardPages(design)[0].id;
+  const addText = createButton({ class: 'cs-effect-help__action' }, t('cardStudio.effects.addText'));
+  addText.addEventListener('click', () => api.selectPage(entryPage(api.design())));
+  const help = html('div', 'cs-effect-help', html('span', '', t('cardStudio.effects.inkHint')), addText);
+  const riseHint = html('div', 'cs-effect-help', t('cardStudio.effects.riseHint'));
   const selectOpening = write('openEffect', 'kind');
+  const background = markPlanChoices(choices({ label: t('cardStudio.effects.background'), multiple: true, columns: 2,
+    options: options(AMBIENT_EFFECTS, true), read: design => cardBackgroundEffect(design).kinds,
+    write: write('backgroundEffect', 'kinds') }), api, 'effect');
+  background.node.classList.add('cs-ambient-options');
+  const count = html('span', 'cs-ambient-options__count');
+  const clear = createButton({ class: 'cs-ambient-options__clear' }, t('cardStudio.effects.clear'));
+  clear.addEventListener('click', () => api.update(design => {
+    design.backgroundEffect = { ...cardBackgroundEffect(design), kinds: [] };
+  }, label));
+  const heading = background.node.querySelector('.cs-field__label');
+  heading.append(count);
+  heading.after(set.add({ node: clear, update(design) {
+    const total = cardBackgroundEffect(design).kinds.length;
+    count.textContent = String(total);
+    clear.disabled = !total;
+  } }));
   return [html('div', 'cs-effects',
     api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
     section(null,
       set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
         read: opening, write: value => { if (opening(api.design()) !== value) selectOpening(value); } }), api, 'effect')),
+      set.add({ node: help, update(design) {
+        help.hidden = opening(design) !== 'ink-reveal' || pageViewCard(design, entryPage(design)).elements
+          .some(item => item.type === 'text' && !item.hidden && api.text(item)?.trim());
+      } }),
+      set.add({ node: riseHint, update(design) { riseHint.hidden = opening(design) !== 'rise-spin'; } }),
       intensity('openEffect', design => design.openEffect.intensity),
       set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
     section(null,
-      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.background'), multiple: true,
-        placeholder: t('cardStudio.effects.empty'), options: options(AMBIENT_EFFECTS, true),
-        read: design => cardBackgroundEffect(design).kinds, write: write('backgroundEffect', 'kinds') }), api, 'effect')),
+      set.add(background),
       intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity)))];
 }
 

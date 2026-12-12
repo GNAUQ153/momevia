@@ -57,10 +57,11 @@ function gatefold(target, card, intensity, delay, signal) {
   const right = html('span', 'cs-opening-fold cs-opening-fold--right');
   const layer = paperLayer(target, 'gatefold', card.paper, card.borderColor, left, right);
   return play([[left, -1], [right, 1]].map(([panel, direction], index) => [panel, [
-    { transform: 'perspective(520px) rotateY(0deg)', opacity: 1 },
-    { transform: `perspective(520px) rotateY(${direction * 74}deg)`, opacity: 1, offset: .78 },
-    { transform: `perspective(520px) rotateY(${direction * 105}deg)`, opacity: 0 },
-  ], { delay: delay + index * 65, duration: 480 + intensity * 55, easing: paperEasing }]), signal, () => layer.remove());
+    { transform: 'perspective(520px) rotateY(0deg)', opacity: 1, boxShadow: '0 0 4px #34243240' },
+    { transform: `perspective(520px) rotateY(${direction * 58}deg)`, opacity: 1, offset: .6,
+      boxShadow: `${-direction * 16}px 4px 20px #34243255` },
+    { transform: `perspective(520px) rotateY(${direction * 100}deg)`, opacity: 0, boxShadow: '0 0 0 transparent' },
+  ], { delay: delay + index * 65, duration: 620 + intensity * 80, easing: paperEasing }]), signal, () => layer.remove());
 }
 
 function inkReveal(target, card, intensity, delay, signal) {
@@ -74,10 +75,11 @@ function inkReveal(target, card, intensity, delay, signal) {
   if (!text) return;
   text.dataset.paperOpening = 'ink-reveal';
   return play([[text, [
-    { clipPath: 'inset(-5% 100% -5% -5%)', opacity: 0 },
-    { clipPath: 'inset(-5% 88% -5% -5%)', opacity: 1, offset: .12 },
-    { clipPath: 'inset(-5%)', opacity: 1 },
-  ], { delay, duration: 535 + intensity * 65, easing: 'linear' }]], signal, () => delete text.dataset.paperOpening);
+    { maskSize: '0% 0%, 0% 0%, 0% 0%', opacity: 0, filter: 'blur(2px)' },
+    { maskSize: '57% 135%, 20% 50%, 0% 0%', opacity: .86, filter: 'blur(1px)', offset: .32 },
+    { maskSize: '94% 220%, 90% 180%, 46% 100%', opacity: 1, filter: 'blur(.4px)', offset: .69 },
+    { maskSize: '170% 300%, 160% 270%, 170% 300%', opacity: 1, filter: 'blur(0)' },
+  ], { delay, duration: 800 + intensity * 115, easing: 'ease-in-out' }]], signal, () => delete text.dataset.paperOpening);
 }
 
 const cardEffects = { gatefold, 'ink-reveal': inkReveal };
@@ -89,43 +91,43 @@ export function playCardOpening(target, card, { kind, intensity, delay = 0, sign
   return cardEffects[kind](target, card, intensity, delay, signal);
 }
 
-function cardBack(target, kind, paper) {
-  const back = html('span', 'cs-viewer__card-back');
-  back.setAttribute('aria-hidden', 'true');
-  back.style.backgroundColor = paper;
-  target.dataset.paperOpening = kind;
-  target.append(back);
-  return () => {
-    delete target.dataset.paperOpening;
-    back.remove();
-  };
-}
-
 export function playPocketPopup(insert, card, { mouth, top, intensity, compact, signal }) {
   const target = insert.querySelector('.cs-item__card');
   if (!target || signal.aborted) return;
-  const turn = 510 + intensity * 70;
+  const unfold = 720 + intensity * 80;
   const rise = compact ? 360 : 460;
-  const duration = rise + turn + (compact ? 240 : 300);
+  const duration = rise + unfold + (compact ? 240 : 300);
   const x = mouth.x - insert.offsetLeft;
   const center = y => `translate(calc(-50% + ${x}px), ${y - insert.offsetTop}px) rotate(0deg)`;
   const lifted = center(top);
-  const cleanup = cardBack(target, CARD_PAPER_POPUP, card.paper);
+  // The printed face and its folded foot share one hinge at the bottom edge.
+  const foot = html('span', 'cs-popup-foot');
+  foot.setAttribute('aria-hidden', 'true');
+  foot.style.backgroundColor = card.paper;
+  target.dataset.paperOpening = CARD_PAPER_POPUP;
+  target.append(foot);
   const layer = insert.style.zIndex;
   insert.style.zIndex = String(insert.parentElement.childElementCount + 1);
   return play([
     [insert, [
-      { transform: center(mouth.y), clipPath: 'inset(0 0 100% 0)', easing: 'cubic-bezier(.22,.8,.3,1)' },
+      { transform: center(mouth.y - insert.offsetHeight * .5), clipPath: 'inset(0 0 100% 0)', easing: 'cubic-bezier(.22,.8,.3,1)' },
       { transform: lifted, clipPath: 'inset(-12%)', offset: rise / duration },
-      { transform: lifted, clipPath: 'inset(-12%)', offset: (rise + turn) / duration, easing: paperEasing },
+      { transform: lifted, clipPath: 'inset(-12%)', offset: (rise + unfold) / duration, easing: paperEasing },
       { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))', clipPath: 'inset(-12%)' },
     ], { duration }],
     [target, [
-      { transform: 'perspective(1200px) rotateY(0deg)' },
-      { transform: 'perspective(1200px) rotateY(360deg)' },
-    ], { delay: rise, duration: turn, easing: paperEasing }],
+      { transform: 'perspective(1100px) rotateX(57deg)', easing: 'cubic-bezier(.2,.6,.34,1)' },
+      { transform: `perspective(1100px) rotateX(${-2 * intensity}deg)`, offset: .62, easing: 'ease-in-out' },
+      { transform: 'perspective(1100px) rotateX(0deg)' },
+    ], { delay: rise, duration: unfold }],
+    [foot, [
+      { transform: 'rotateX(0deg)', opacity: 1 },
+      { transform: 'rotateX(-111deg)', opacity: 1, offset: .62 },
+      { transform: 'rotateX(-90deg)', opacity: 0 },
+    ], { delay: rise, duration: unfold, easing: 'ease-in-out' }],
   ], signal, () => {
     insert.style.zIndex = layer;
-    cleanup();
+    foot.remove();
+    delete target.dataset.paperOpening;
   });
 }

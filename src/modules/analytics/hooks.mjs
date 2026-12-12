@@ -7,12 +7,17 @@ export function recordDraft(service, req, result, input) {
   const design = result.design;
   if (design?.purpose === 'creator') return;
   const sourceTrial = input?.trialId ?? input?.mutationId;
-  const trial = input?.trialBindings && randomId(sourceTrial) && req.headers['x-momevia-journey-trial'] === sourceTrial
+  const cardStudio = input?.editor === 'card';
+  const trial = (input?.trialBindings || cardStudio) && randomId(sourceTrial) && req.headers['x-momevia-journey-trial'] === sourceTrial
     ? sourceTrial : null;
-  service.analytics?.record('draft_created', design.id, sourceCard(design), {
-    session: sessionFrom(req), related: trial, at: design.createdAt,
-  });
-  if (trial) service.analytics?.record('draft_saved', design.id, sourceCard(design), { at: design.createdAt });
+  const card = sourceCard(design);
+  const options = { session: sessionFrom(req), at: design.createdAt };
+  service.analytics?.record('draft_created', design.id, card, { ...options, related: trial });
+  // Cùng mã với lượt khách bắt đầu trên trình duyệt. Khóa sự kiện không đổi khi tải lại,
+  // đổi phiên hoặc đăng nhập. Ghi lại ở bước tạo nháp đề phòng mất lượt gửi ban đầu.
+  if (cardStudio) service.analytics?.record('card_started', trial || design.id, card, options);
+  // Chỉ luồng cũ lưu nội dung ngay khi tạo. Studio lưu sau khi đồng bộ tệp thành công.
+  if (trial && input.trialBindings) service.analytics?.record('draft_saved', design.id, card, { at: design.createdAt });
 }
 
 export function recordGiftResponse(service, req, slug, type, { id, token, at } = {}) {

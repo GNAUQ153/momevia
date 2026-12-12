@@ -57,7 +57,8 @@ export function journeyReport(records, window) {
       .filter(ms => ms >= 0).sort((a,b) => a-b);
     const middle = Math.floor(timings.length / 2);
     return {
-      visits: visits.size, drafts: drafts.size, gifts: gifts.size, interactiveSessions: openedPairs.size,
+      visits: visits.size, cardStarts: unique(of('card_started')).size,
+      drafts: drafts.size, gifts: gifts.size, interactiveSessions: openedPairs.size,
       visitToEdit: kind
         ? { scope: 'overall_only', numerator: null, denominator: null, rate: null }
         : ratio(sizeWhere(visits, id => editingSessions.has(id)), visits.size),

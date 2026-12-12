@@ -17,7 +17,22 @@ export class ApiError extends Error {
 }
 
 export function errorCopy(error, fallback) {
+  if (error.status === 429 && error.retryAfterSeconds > 0)
+    return message('errors.rateLimitWait', { count: error.retryAfterSeconds });
   return error.translation || error.message || fallback;
+}
+
+function retryAfterSeconds(header) {
+  const value = header?.trim();
+  if (!value) return;
+  if (/^\d+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds * 1000) ? seconds : undefined;
+  }
+  // Date.parse also accepts decimal numbers as dates. Only allow an HTTP date here.
+  if (!/^[A-Za-z]{3,9}[, ]/.test(value)) return;
+  const until = Date.parse(value);
+  if (Number.isFinite(until)) return Math.max(0, Math.ceil((until - Date.now()) / 1000));
 }
 
 function fromResponse(status, data) {
@@ -63,7 +78,11 @@ export const api = {
       throw new ApiError(0, t("errors.network"), {}, message("errors.network"));
     }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw fromResponse(response.status, data || {});
+    if (!response.ok) {
+      const error = fromResponse(response.status, data || {});
+      if (response.status === 429) error.retryAfterSeconds = retryAfterSeconds(response.headers?.get?.('retry-after'));
+      throw error;
+    }
     return data;
   },
 };

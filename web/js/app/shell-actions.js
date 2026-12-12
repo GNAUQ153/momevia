@@ -1,5 +1,6 @@
 import { message, t } from '../core/i18n.js';
 import { clearAuthReturn } from '../core/auth-return.js';
+import { toggleColorMode } from '../core/color-mode.js';
 import { icon } from '../ui/icons.js';
 
 // Nhóm hành động shell; nhận dependency từ Application Controller.
@@ -18,6 +19,7 @@ export function createShellActions({
   setUser,
 }) {
   return [
+    [['toggle-color-mode'], toggleColorMode],
     [["report-content"], async (action, element) => {
       return openSupport({ kind: element.dataset.kind, id: element.dataset.id });
     }],

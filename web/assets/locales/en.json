@@ -2771,6 +2771,8 @@
   "shell.nav.createTemplate": "Create a design",
   "shell.nav.home": "Home",
   "shell.nav.homeLabel": "Momevia - Home",
+  "shell.nav.darkMode": "Dark mode",
+  "shell.nav.colorMode": "Toggle light/dark mode",
   "shell.nav.how": "How it works",
   "shell.nav.main": "Main navigation",
   "shell.nav.moderation": "Admin",

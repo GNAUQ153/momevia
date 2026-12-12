@@ -14,17 +14,17 @@ html[data-festival="christmas"] body:not(.is-designing, .is-home, .is-about) {
   --app-accent: var(--festival-evergreen);
   --app-accent-hover: #0a3028;
 }
-html[data-festival="christmas"] body:not(.is-home) :is(#site-header, #site-footer) {
+html[data-festival="christmas"] body:not(.is-home, .is-auth-entry) :is(#site-header, #site-footer) {
   background-color: var(--festival-snow);
 }
-html[data-festival="christmas"] body:not(.is-home) #announcement {
+html[data-festival="christmas"] body:not(.is-home, .is-auth-entry) #announcement {
   background: var(--festival-evergreen);
   color: var(--festival-snow);
 }
 .festival-lights {
   display: none;
 }
-html[data-festival="christmas"] body:not(.is-designing, .is-home) .festival-lights {
+html[data-festival="christmas"] body:not(.is-designing, .is-home, .is-auth-entry) .festival-lights {
   position: absolute;
   inset: 0 0 auto;
   display: block;

@@ -2,6 +2,7 @@ import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { attr, localeSelection, message, text } from "../core/i18n.js";
 import { selectMarkup } from "./select.js";
+import { isDarkMode } from '../core/color-mode.js';
 
 function localeControl() {
   const selected = localeSelection();
@@ -196,6 +197,10 @@ export function createLayout({ state, header, footer }) {
         </a>
         <nav class="nav-links" ${attr("aria-label", "shell.nav.main")}>${desktopLinks.join("")}</nav>
         <div class="nav-actions">
+          <button type="button" class="color-mode-toggle" data-action="toggle-color-mode" aria-pressed="${isDarkMode()}"
+            ${attr('aria-label', 'shell.nav.darkMode')} ${attr('title', 'shell.nav.colorMode')}>
+            ${icon('moon', 19, 'mode-moon')}${icon('sun', 19, 'mode-sun')}
+          </button>
           ${localeControl()}
           ${
             signedIn
@@ -258,10 +263,12 @@ export function createLayout({ state, header, footer }) {
     const nav = header.querySelector('.nav-inner');
     const identity = nav.querySelectorAll(':scope > :is(.skip-link, .brand)');
     const wasHidden = header.hidden;
-    brandSlot.append(...identity);
+    const themeButton = nav.querySelector('.color-mode-toggle');
+    brandSlot.append(...identity, themeButton);
     header.hidden = true;
     signal.addEventListener('abort', () => {
       nav.prepend(...identity);
+      nav.querySelector('.nav-actions').prepend(themeButton);
       header.hidden = wasHidden;
     }, { once: true });
   }

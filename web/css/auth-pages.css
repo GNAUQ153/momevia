@@ -13,40 +13,14 @@ body.is-auth-entry {
   background: var(--auth-page);
 }
 
-/* Dùng chung header và bộ chọn VI/EN của website. */
-body.is-auth-entry #announcement,
 body.is-auth-entry #site-footer {
   display: none;
 }
 
-body.is-auth-entry .site-header {
-  position: relative;
-  top: auto;
-  border-bottom: 1px solid var(--auth-divider-line);
-  background: var(--auth-paper);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-body.is-auth-entry .site-header .nav-inner {
-  min-height: 72px;
-  max-width: 1240px;
-  gap: 18px;
-}
-
-body.is-auth-entry .site-header .nav-links,
-body.is-auth-entry .site-header .nav-auth,
-body.is-auth-entry .site-header .nav-toggle,
-body.is-auth-entry .site-header .mobile-nav {
-  display: none !important;
-}
-
-body.is-auth-entry .site-header .brand-name {
-  color: var(--auth-ink);
-}
-
-body.is-auth-entry .site-header .nav-actions > .locale-control {
-  display: block;
+@media (width > 1280px) {
+  body.is-auth-entry #main {
+    display: grid;
+  }
 }
 
 .auth-page {
@@ -54,7 +28,6 @@ body.is-auth-entry .site-header .nav-actions > .locale-control {
   position: relative;
   isolation: isolate;
   width: 100%;
-  min-height: calc(100svh - 72px);
   padding: clamp(24px, 4vw, 56px) 0;
   overflow: clip;
   background: radial-gradient(ellipse at 88% 9%, #fff8f0, transparent 42%), radial-gradient(ellipse at 8% 75%, #decef4, transparent 48%), var(--auth-page);
@@ -902,12 +875,7 @@ body.is-auth-entry .site-header .nav-actions > .locale-control {
 }
 
 @media (max-width: 600px) {
-  body.is-auth-entry .site-header .nav-inner {
-    min-height: 64px;
-  }
-
   .auth-page {
-    min-height: calc(100svh - 64px);
     padding: 18px 0 35px;
   }
 
@@ -1264,64 +1232,63 @@ body.is-auth .auth-panel.recovery-panel .auth-toggle-password {
   scroll-margin-block: 6rem 2rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  html:root body.is-auth-entry,
-  body.is-auth .auth-panel.recovery-panel,
-  .privacy-password-form {
-    color-scheme: dark;
-    --auth-page: #181124;
-    --auth-paper: #211832;
-    --auth-ink: #fff7ff;
-    --auth-muted: #dfd0ea;
-    --auth-link: #ebcaff;
-    --auth-border: #b7a8c4;
-    --auth-focus: #d8b5ff;
-    --auth-divider-line: #5f506e;
-  }
+html[data-color-mode="dark"] body.is-auth-entry .auth-page,
+html[data-color-mode="dark"] body.is-auth .auth-panel.recovery-panel,
+html[data-color-mode="dark"] .privacy-password-form {
+  color-scheme: dark;
+}
 
-  body.is-auth-entry .auth-page {
-    background: radial-gradient(ellipse at 78% 12%, #382247, transparent 55%), var(--auth-page);
-  }
+html[data-color-mode="dark"] body.is-auth-entry,
+html[data-color-mode="dark"] body.is-auth .auth-panel.recovery-panel,
+html[data-color-mode="dark"] .privacy-password-form {
+  --auth-page: #181124;
+  --auth-paper: #211832;
+  --auth-ink: #fff7ff;
+  --auth-muted: #dfd0ea;
+  --auth-link: #ebcaff;
+  --auth-border: #b7a8c4;
+  --auth-focus: #d8b5ff;
+  --auth-divider-line: #5f506e;
+}
 
-  html:root body.is-auth-entry {
-    background: var(--auth-page);
-  }
+html[data-color-mode="dark"] body.is-auth-entry .auth-page {
+  background: radial-gradient(ellipse at 78% 12%, #382247, transparent 55%), var(--auth-page);
+}
 
-  html:root body.is-auth-entry #site-header {
-    background: var(--auth-paper);
-  }
+html[data-color-mode="dark"] body.is-auth-entry {
+  background: var(--auth-page);
+}
 
-  .is-auth-entry .auth-panel :is(.auth-input input, .auth-social, .auth-consent input),
-  .privacy-password-form .privacy-password-input input {
-    color: var(--auth-ink);
-    background: #312742;
-  }
+html[data-color-mode="dark"] .is-auth-entry .auth-panel :is(.auth-input input, .auth-social, .auth-consent input),
+html[data-color-mode="dark"] .privacy-password-form .privacy-password-input input {
+  color: var(--auth-ink);
+  background: #312742;
+}
 
-  body.is-auth .auth-panel.recovery-panel {
-    --recovery-input-surface: #312742;
-  }
+html[data-color-mode="dark"] body.is-auth .auth-panel.recovery-panel {
+  --recovery-input-surface: #312742;
+}
 
-  :is(.recovery-panel, .privacy-password-form) .btn--outline {
-    border-color: #b7a8c4;
-    color: #fff7ff;
-    background: #312742;
-  }
+html[data-color-mode="dark"] :is(.recovery-panel, .privacy-password-form) .btn--outline {
+  border-color: #b7a8c4;
+  color: #fff7ff;
+  background: #312742;
+}
 
-  :is(.is-auth-entry, .recovery-panel, .privacy-password-form) .auth-field-error,
-  .is-auth-entry .auth-required {
-    color: #ffb4c6;
-  }
+html[data-color-mode="dark"] :is(.is-auth-entry, .recovery-panel, .privacy-password-form) .auth-field-error,
+html[data-color-mode="dark"] .is-auth-entry .auth-required {
+  color: #ffb4c6;
+}
 
-  .privacy-password-form {
-    padding: .75rem;
-    color: var(--auth-ink);
-    background: var(--auth-paper);
-    border-radius: .75rem;
-  }
+html[data-color-mode="dark"] .privacy-password-form {
+  padding: .75rem;
+  color: var(--auth-ink);
+  background: var(--auth-paper);
+  border-radius: .75rem;
+}
 
-  .privacy-password-form [data-password-error] {
-    color: #ffb4c6;
-  }
+html[data-color-mode="dark"] .privacy-password-form [data-password-error] {
+  color: #ffb4c6;
 }
 
 .auth-consent .auth-field-error {

@@ -2761,6 +2761,8 @@
   "shell.nav.createTemplate": "Tạo mẫu",
   "shell.nav.home": "Trang chủ",
   "shell.nav.homeLabel": "Momevia - Trang chủ",
+  "shell.nav.darkMode": "Chế độ tối",
+  "shell.nav.colorMode": "Đổi chế độ sáng/tối",
   "shell.nav.how": "Cách hoạt động",
   "shell.nav.main": "Điều hướng chính",
   "shell.nav.moderation": "Quản trị",

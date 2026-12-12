@@ -234,7 +234,13 @@ export async function runHomeBrowser(base) {
           await viewer.locator('.cs-viewer__back').click();
           await viewer.waitFor({ state: 'hidden' });
           assert.equal(await cardItem.evaluate(node => node === node.ownerDocument.activeElement), true);
-          if (previewWidth !== width) await page.setViewportSize({ width, height });
+          if (previewWidth !== width) {
+            await page.setViewportSize({ width, height });
+            // Đợi ResizeObserver căn lại phong thư trước khi đo tọa độ ảnh trên màn hình.
+            await envelope.evaluate(() => new Promise(resolve => {
+              globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => resolve()));
+            }));
+          }
           await clickExposed(envelope.locator('[data-item="photo"]'), page);
           await viewer.locator('img').evaluate(image => image.decode());
           await page.keyboard.press('Escape');
@@ -262,7 +268,10 @@ export async function runHomeBrowser(base) {
           await headerAuth.getByRole('link', { name, exact: true }).tap();
           await page.waitForURL(new URL(href, base).href);
           await page.locator('#auth-page-title').waitFor();
-          assert.equal(await headerAuth.isVisible(), false);
+          // Đăng nhập và đăng ký dùng chung thanh điều hướng với trang chủ.
+          assert.equal(await headerAuth.isVisible(), true);
+          assert.equal(await headerAuth.getByRole('link', { name, exact: true }).count(), 1);
+          assert.equal(await page.locator('#email-login-form').count(), 1);
         }
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(base + '/#how-it-works');

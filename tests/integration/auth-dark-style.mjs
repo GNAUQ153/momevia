@@ -8,7 +8,7 @@ const outputRoot = path.join(process.cwd(), 'local/auth-qa');
 fs.mkdirSync(outputRoot, { recursive: true });
 const output = fs.mkdtempSync(path.join(outputRoot, 'dark-'));
 const fixture = await startSfxFixture({ label: 'auth-dark' });
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
 const results = [];
 try {
   for (const locale of ['vi', 'en']) {
@@ -16,21 +16,37 @@ try {
     await context.addInitScript(locale => localStorage.setItem('momevia-locale', locale), locale);
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    const headerStyles = () => page.locator('#site-header').evaluate(header => ({
+      background: globalThis.getComputedStyle(header).backgroundImage,
+      logo: globalThis.getComputedStyle(header.querySelector('.brand-name')).color,
+      announcement: globalThis.getComputedStyle(globalThis.document.querySelector('#announcement')).backgroundColor,
+      lights: globalThis.getComputedStyle(header.querySelector('.festival-lights')).display,
+    }));
+    await page.goto(fixture.base);
+    await page.locator('#site-header .brand').waitFor();
+    const homeHeader = await headerStyles();
     for (const route of ['login', 'register']) for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 960 });
       await page.goto(`${fixture.base}/${route}`);
       await page.locator('.auth-submit').waitFor();
       await page.evaluate(() => globalThis.document.fonts.ready);
-      await page.waitForFunction(() =>
-        globalThis.getComputedStyle(globalThis.document.body).backgroundColor === 'rgb(24, 17, 36)' &&
-        globalThis.getComputedStyle(globalThis.document.querySelector('.site-header')).backgroundColor === 'rgb(33, 24, 50)');
+      assert.deepEqual(await headerStyles(), homeHeader);
+      assert(await page.locator('#announcement').isVisible());
+      assert(await page.locator('#site-header .login-trigger').isVisible());
+      assert.equal(await page.locator('#site-header .nav-links').isVisible(), width >= 1000);
+      assert.equal(await page.locator('#site-header .nav-toggle').isVisible(), width < 1000);
+      const modeButton = page.locator('#site-header .color-mode-toggle');
+      assert(await modeButton.isVisible());
+      assert.equal(await modeButton.getAttribute('aria-pressed'), 'true');
+      const lastButton = page.locator(width < 1000 ? '.nav-toggle' : '.nav-auth .login-trigger').first();
+      const bounds = await lastButton.boundingBox();
+      assert(bounds.x + bounds.width <= width + 1, `Header overflow at ${width}px (${locale})`);
       const styles = await page.evaluate(() => {
         const css = selector => globalThis.getComputedStyle(globalThis.document.querySelector(selector));
         return {
           classes: globalThis.document.body.className,
           body: css('body').backgroundColor,
           page: css('.auth-page').backgroundImage,
-          header: css('.site-header').backgroundColor,
           panel: css('.auth-panel').backgroundColor,
           title: css('.auth-panel h1').color,
           input: css('.auth-input input').backgroundColor,
@@ -40,7 +56,6 @@ try {
         };
       });
       assert.equal(styles.body, 'rgb(24, 17, 36)', JSON.stringify(styles));
-      assert.equal(styles.header, 'rgb(33, 24, 50)');
       assert.match(styles.page, /radial-gradient/);
       assert.equal(styles.panel, 'rgb(33, 24, 50)');
       assert.equal(styles.title, 'rgb(255, 247, 255)');
@@ -71,14 +86,55 @@ try {
     await page.locator('.nav-actions [data-locale-select]').selectOption(locale === 'vi' ? 'en' : 'vi');
     assert.equal(await email.inputValue(), 'auth-dark@example.test');
     assert.equal(await page.locator('.auth-panel h1').evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(255, 247, 255)');
-    // Browsing keeps the paper palette; recovery controls use the dark panel.
+    const mode = page.locator('[data-action="toggle-color-mode"]');
+    assert.equal(await mode.getAttribute('aria-pressed'), 'true');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.locator('.color-mode-toggle[aria-pressed="false"]').waitFor();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.locator('.color-mode-toggle[aria-pressed="true"]').waitFor();
+    await mode.press('Enter');
+    assert.equal(await email.inputValue(), 'auth-dark@example.test');
+    assert.equal(await mode.getAttribute('aria-pressed'), 'false');
+    await page.reload();
+    await page.locator('.auth-submit').waitFor();
+    assert.equal(await mode.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.auth-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(255, 252, 253)');
+    await mode.click();
     for (const route of ['/explore', '/recover', '/verify-email']) {
       await page.goto(fixture.base + route);
-      await page.locator('main h1').waitFor();
-      assert.equal(await page.locator('body').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(250, 248, 242)');
+      await page.locator('main :is(h1, .empty-state)').first().waitFor();
+      assert.equal(await mode.getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('body').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(24, 17, 36)');
       if (await page.locator('.recovery-panel').count()) {
         assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(33, 24, 50)');
       }
+    }
+    await page.goto(fixture.base + '/design/new?type=greeting&selectedSet=cherry-post');
+    await page.locator('.cs-stage-tab[data-stage="card"]').click();
+    const card = page.locator('.cs-editor .cs-card').first();
+    await card.waitFor();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    const snapshot = () => card.screenshot({ animations: 'disabled' });
+    const darkCard = await snapshot();
+    await page.locator('.cs-topbar .color-mode-toggle').click();
+    assert.equal(await mode.getAttribute('aria-pressed'), 'false');
+    assert((await snapshot()).equals(darkCard), 'Switching the interface palette must preserve the rendered card');
+    await page.locator('.cs-rail__item[data-tab="stickers"]').click();
+    await page.locator('[data-sticker-category="animated"]').click();
+    for (const tab of ['card-stickers', 'envelope-stickers']) {
+      const target = page.locator(`[data-sub-tab="${tab}"]`);
+      if (await target.getAttribute('aria-pressed') !== 'true') await target.click();
+      const name = page.locator('.cs-sticker-tile__name').first();
+      await name.waitFor();
+      const colors = () => name.evaluate(node => [
+        globalThis.getComputedStyle(node).color,
+        globalThis.getComputedStyle(node.parentElement).backgroundColor,
+      ]);
+      const lightColors = await colors();
+      assert.deepEqual(lightColors, ['rgb(43, 34, 48)', 'rgb(255, 255, 255)']);
+      await mode.click();
+      assert.deepEqual(await colors(), lightColors, 'Sticker names stay dark on white thumbnails');
+      await mode.click();
     }
     assert.deepEqual(errors, []);
     await context.close();

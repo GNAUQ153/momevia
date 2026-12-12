@@ -961,7 +961,7 @@ html[data-festival] body:not(.is-designing) :is(.section--cream, .legal-body) {
   background: transparent;
 }
 
-/* Đăng nhập/Đăng ký: nửa trái là bầu trời đêm của mùa, nửa phải là giấy. */
+/* Đăng nhập/Đăng ký: nền theo mùa, biểu mẫu dùng bảng màu sáng/tối riêng. */
 html[data-festival] body:not(.is-designing) .auth-page {
   background: linear-gradient(180deg, var(--hz-soft-top), var(--hz-soft-low) 70%, var(--hz-paper));
 }
@@ -988,9 +988,6 @@ html[data-festival] body:not(.is-designing) .auth-showcase::after {
   clip-path: polygon(0 52%, 14% 30%, 30% 56%, 48% 24%, 64% 50%, 82% 28%, 100% 46%, 100% 100%, 0 100%);
   content: "";
   pointer-events: none;
-}
-html[data-festival] body:not(.is-designing) .auth-panel h1 {
-  color: var(--hz-ink);
 }
 
 /* Không gian của tôi và các trang tài khoản: hero dịu, nhấn màu mùa. */

@@ -2112,6 +2112,10 @@
   "errors.payment.reviewMismatch": "The returned transaction does not match the payment records.",
   "errors.payment.storage": "Payments need an available MySQL store.",
   "errors.rateLimit": "Too many requests. Please try again shortly.",
+  "errors.rateLimitWait": {
+    "one": "Too many requests. Please try again in {count} second.",
+    "other": "Too many requests. Please try again in {count} seconds."
+  },
   "errors.recoveryDisabled": "Account recovery email is temporarily unavailable. Contact support for help.",
   "errors.requestFailed": "The request failed.",
   "errors.server": "The server encountered an error. Please try again.",

@@ -1,7 +1,7 @@
 import { recordDraft } from '../analytics/hooks.mjs';
 import {LocalVideoAssetsService,localVideoAvailable,localVideoBody,requireLocalVideo} from './local-video.service.mjs';
 import { streamPrivateAsset } from '../../shared/asset-response.mjs';
-import { parseJson, sendJson } from '../../shared/http.mjs';
+import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
 import { canvasError, uuid } from './errors.mjs';
 import { designView, giftSummary } from './design-views.mjs';
 import { imageBody } from './assets.service.mjs';
@@ -13,11 +13,30 @@ import { MusicAssetsService, musicBody } from './music.service.mjs';
 export function streamAsset(res, file) {
   return streamPrivateAsset(res, file);
 }
+
+function requireWriteCapacity(writeLimit, key, res) {
+  if (writeLimit.consume(key)) return;
+  res.setHeader('retry-after', String(writeLimit.retryAfterSeconds(key)));
+  throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.');
+}
+
+// Tài khoản trong cookie có thể đổi từ tab khác khi người dùng đang soạn.
+// Chỉ so khớp, không dùng ID phía trình duyệt để cấp quyền hoặc tính hash của thao tác.
+function checkDraftOwner(input, actor) {
+  if (!input || !Object.hasOwn(input, 'expectedOwnerId')) return;
+  if (input.expectedOwnerId !== actor.sub) throw localizedError(409, 'trial.otherPending');
+  delete input.expectedOwnerId;
+}
+
 // Trình Canvas cũ, kho mẫu và thư viện mẫu/nhạc của Admin đã gỡ; Card Studio chỉ cần bản nháp, ảnh, kiểm tra và xuất bản.
 export function registerDesignRoutes(router, { service, assets, resolveUser, config, writeLimit, activity = null }) {
   const audio=new AudioAssetsService(service),video=new LocalVideoAssetsService(service),music=new MusicAssetsService(service);
   const user = req => resolveUser(req, config.jwtSecret);
-  const writeUser = async req => { const actor = await user(req); if (!writeLimit.consume(actor.sub)) throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.'); return actor; };
+  const writeUser = async (req, res) => {
+    const actor = await user(req);
+    requireWriteCapacity(writeLimit, actor.sub, res);
+    return actor;
+  };
   router.on('GET', '/health', ({ res }) => sendJson(res, 200, { name: 'designs', ok: true, profile: service.profile, capabilities: service.flags }));
   router.on('GET', '/sfx', async ({res})=>{
     const curated=new Map((await service.musicLibrary.list()).items.map(row=>[row.key,row]));
@@ -28,14 +47,14 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     }),createEnabled:service.flags.sfxCreate!==false});
   });
   router.on('GET', '/sfx/:version/:id', async ({res,params})=>streamAsset(res,librarySound(params.version,params.id)));
-  router.on('POST','/designs/:id/video',async({req,res,params})=>{requireLocalVideo(req);const actor=await writeUser(req);await service.get(actor,params.id);sendJson(res,201,{asset:await video.upload(actor,params.id,req.headers['x-mutation-id'],await localVideoBody(req))});});
+  router.on('POST','/designs/:id/video',async({req,res,params})=>{requireLocalVideo(req);const actor=await writeUser(req, res);await service.get(actor,params.id);sendJson(res,201,{asset:await video.upload(actor,params.id,req.headers['x-mutation-id'],await localVideoBody(req))});});
   router.on('POST','/designs/:id/audio',async ({req,res,params})=>{
-    const actor=await writeUser(req);await service.get(actor,params.id);
+    const actor=await writeUser(req, res);await service.get(actor,params.id);
     sendJson(res,201,{asset:await audio.upload(actor,params.id,req.headers['x-mutation-id'],await audioBody(req))});
   });
   // Nhạc nền Card Studio: tệp mp3/m4a/wav nguyên bản người gửi chọn từ máy.
   router.on('POST','/designs/:id/music',async ({req,res,params})=>{
-    const actor=await writeUser(req);await service.get(actor,params.id);
+    const actor=await writeUser(req, res);await service.get(actor,params.id);
     sendJson(res,201,{asset:await music.upload(actor,params.id,req.headers['x-mutation-id'],await musicBody(req))});
   });
   router.on('GET', '/designs', async ({ req, res, url }) => {
@@ -52,8 +71,9 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     sendJson(res, 201, { ...result, localVideoAvailable: localVideoAvailable(req) });
   };
   router.on('POST', '/designs', async ({ req, res }) => {
-    const actor = await writeUser(req);
+    const actor = await writeUser(req, res);
     const input = await parseJson(req, 16384);
+    if (input?.editor === 'card') checkDraftOwner(input, actor);
     // Kho mẫu, Creator và Envelope Studio cũ đã gỡ: API chỉ tạo bản nháp trống hoặc Card Studio.
     // Tầng service vẫn đọc được bản nháp và quà cũ để giữ dữ liệu và chứng từ.
     if (input?.source?.kind === 'template') throw canvasError(410, 'TEMPLATE_SOURCE_RETIRED', 'Kho mẫu đã ngừng. Hãy tạo thiết kế mới bằng Card Studio.');
@@ -63,22 +83,24 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
   });
   router.on('GET', '/designs/:id', async ({ req, res, params }) => sendJson(res, 200, { design: designView(await service.get(await user(req), params.id)), localVideoAvailable: localVideoAvailable(req) }));
   router.on('POST', '/designs/:id/save', async ({ req, res, params }) => {
-    const actor = await writeUser(req);
-    const result = await service.save(actor, params.id, await parseJson(req, 600000));
+    const actor = await writeUser(req, res);
+    const input = await parseJson(req, 600000);
+    checkDraftOwner(input, actor);
+    const result = await service.save(actor, params.id, input);
     working(actor);
     sendJson(res, 200, result);
   });
   router.on('POST', '/designs/:id/duplicate', async ({ req, res, params }) => {
-    const actor = await writeUser(req);
+    const actor = await writeUser(req, res);
     created(req, res, await service.duplicate(actor, params.id, await parseJson(req, 4096)), undefined, actor);
   });
   router.on('POST', '/designs/:id/archive', async ({ req, res, params }) => {
-    service.requireEdit(); const actor = await writeUser(req); await service.get(actor, params.id);
+    service.requireEdit(); const actor = await writeUser(req, res); await service.get(actor, params.id);
     await service.repository.archive(actor.sub, params.id); sendJson(res, 200, { archived: true });
   });
   for (const action of ['restore', 'purge']) {
     router.on('POST', '/designs/:id/' + action, async ({ req, res, params }) => {
-      const actor = await writeUser(req);
+      const actor = await writeUser(req, res);
       service.requireEdit();
       await service.repository[action](actor.sub, uuid(params.id, 'designId'));
       sendJson(res, 200, { ok: true });
@@ -86,7 +108,7 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
   }
   router.on('POST', '/designs/:id/preflight', async ({ req, res, params }) => sendJson(res, 200, await service.preflight(await user(req), params.id, await parseJson(req, 4096))));
   router.on('POST', '/designs/:id/assets', async ({ req, res, params }) => {
-    const actor = await writeUser(req); await service.get(actor, params.id);
+    const actor = await writeUser(req, res); await service.get(actor, params.id);
     const image = await imageBody(req);
     sendJson(res, 201, { asset: await assets.upload(actor, params.id, req.headers['x-mutation-id'], image, { prizePhoto: req.headers['x-prize-photo'] === '1' }) });
   });
@@ -95,7 +117,7 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
 export function registerPublicationRoutes(router, { service, resolveUser, config, writeLimit }) {
   router.on('POST', '/gifts/from-design', async ({ req, res }) => {
     const user = await resolveUser(req, config.jwtSecret);
-    if (!writeLimit.consume(user.sub)) throw canvasError(429, 'CANVAS_RATE_LIMIT', 'Bạn thao tác quá nhanh. Thử lại sau.');
+    requireWriteCapacity(writeLimit, user.sub, res);
     const input = await parseJson(req, 1024 * 1024);
     const result = await service.publish(user, input);
     service.analytics?.published(input.designId, result.gift);

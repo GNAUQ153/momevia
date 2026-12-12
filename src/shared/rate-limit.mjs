@@ -29,8 +29,13 @@ export class RateLimiter {
   }
 
   hasCapacity(key) {
+    return this.retryAfterSeconds(key) === 0;
+  }
+
+  retryAfterSeconds(key) {
     const bucket = this.buckets.get(this.bucketFor(key));
-    return !bucket || bucket.length < this.limit || this.now() - bucket[0] >= this.windowMs;
+    if (!bucket || bucket.length < this.limit) return 0;
+    return Math.max(0, Math.ceil((this.windowMs - (this.now() - bucket[0])) / 1000));
   }
 
   bucketFor(key) {

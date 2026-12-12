@@ -2105,6 +2105,9 @@
   "errors.payment.reviewMismatch": "Giao dịch trả về không khớp dữ liệu thanh toán.",
   "errors.payment.storage": "Thanh toán cần kho dữ liệu MySQL đang hoạt động.",
   "errors.rateLimit": "Bạn thao tác quá nhanh. Thử lại sau.",
+  "errors.rateLimitWait": {
+    "other": "Bạn thao tác quá nhanh. Vui lòng thử lại sau {count} giây."
+  },
   "errors.recoveryDisabled": "Email khôi phục đang tạm tắt. Vui lòng liên hệ hỗ trợ.",
   "errors.requestFailed": "Yêu cầu không thành công.",
   "errors.server": "Máy chủ gặp lỗi. Vui lòng thử lại.",

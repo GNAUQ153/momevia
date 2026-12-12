@@ -131,15 +131,18 @@ async function checkPocketPopup(player) {
   const frames = await art.evaluate(node => {
     const insert = node.parentElement;
     const [rise] = insert.getAnimations();
-    const [turn] = node.getAnimations();
-    const { delay, duration } = turn.effect.getTiming();
+    const [unfold] = node.getAnimations();
+    const foot = node.querySelector('.cs-popup-foot');
+    const [hinge] = foot.getAnimations();
+    const { delay, duration } = unfold.effect.getTiming();
     const bounds = node.closest('.cs-experience').getBoundingClientRect();
     const pocket = [...node.closest('.cs-env').querySelectorAll('.cs-env__pocket-paper')];
     rise.pause();
-    turn.pause();
-    const frames = [0, delay, delay + duration * .375, delay + duration].map(time => {
+    unfold.pause();
+    hinge.pause();
+    const frames = [0, delay, delay + duration * .62, delay + duration].map(time => {
       rise.currentTime = time;
-      turn.currentTime = time;
+      unfold.currentTime = hinge.currentTime = time;
       const card = node.getBoundingClientRect();
       const style = globalThis.getComputedStyle(node);
       const covered = [card.left + 4, card.right - 4].some(x => pocket.some(path => {
@@ -148,19 +151,21 @@ async function checkPocketPopup(player) {
       }));
       return {
         y: new globalThis.DOMMatrix(globalThis.getComputedStyle(insert).transform).m42,
-        face: new globalThis.DOMMatrix(style.transform).m11,
+        face: new globalThis.DOMMatrix(style.transform).m22,
+        foot: new globalThis.DOMMatrix(globalThis.getComputedStyle(foot).transform).m22,
         clip: globalThis.getComputedStyle(insert).clipPath,
         visible: !covered && card.top >= bounds.top - 2 && card.bottom <= bounds.bottom + 2,
       };
     });
-    turn.finish();
+    hinge.finish();
+    unfold.finish();
     rise.finish();
     return frames;
   });
-  const [start, lifted, back, front] = frames;
+  const [start, lifted, standing, front] = frames;
   assert.match(start.clip, /100%/);
-  assert(lifted.y < start.y && lifted.visible && lifted.face > .99);
-  assert(back.y === lifted.y && back.visible && back.face < -.95);
+  assert(lifted.y < start.y && lifted.visible && lifted.face > 0 && lifted.face < .65);
+  assert(standing.y === lifted.y && standing.visible && standing.face > .99 && standing.foot < 0);
   assert(front.y === lifted.y && front.visible && front.face > .99);
   await art.waitFor({ state: 'detached' });
   await player.locator('.cs-env__items.is-settled').waitFor();
@@ -1149,13 +1154,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await playback.waitFor({ state: 'detached' });
     await openPanel('effects');
     await playback.waitFor();
-    const openingPicker = panel.locator('.cs-choice-menu').first();
-    const backgroundPicker = panel.locator('.cs-choice-menu').nth(1);
+    const openingPicker = panel.locator('.cs-choice-menu');
+    const backgroundPicker = panel.getByRole('group', { name: 'Hiệu ứng nền', exact: true });
+    const fallingPetals = backgroundPicker.getByRole('checkbox', { name: /Cánh hoa rơi/ });
+    const fireflies = backgroundPicker.getByRole('checkbox', { name: /Đom đóm/ });
+    const clearBackground = panel.getByRole('button', { name: 'Bỏ chọn tất cả' });
     const openingTrigger = openingPicker.locator('.cs-choice-menu__trigger');
     const openingList = openingPicker.locator('.cs-choice-menu__list');
-    const backgroundList = backgroundPicker.locator('.cs-choice-menu__list');
     const shownOpening = openingPicker.locator('.cs-choice-menu__current .cs-choice__label');
-    const shownBackground = backgroundPicker.locator('.cs-choice-menu__current .cs-choice__label');
     const chooseOpening = async kind => {
       await openMenu('Hiệu ứng mở thiệp');
       await openingPicker.locator(`[role="radio"][data-value="${kind}"]`).check();
@@ -1163,24 +1169,61 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     };
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
     assert(await openingList.isHidden());
-    assert(await backgroundList.isHidden());
+    assert(await backgroundPicker.isVisible());
+    const backgroundOptions = backgroundPicker.getByRole('checkbox');
+    assert(await backgroundOptions.evaluateAll(items => items.every(item =>
+      item.querySelector('.cs-effect-thumbnail > :is(svg, img)') && !item.querySelector(':scope > svg'))));
     assert(await previewEffect.isVisible());
+    const effectRows = () => panel.locator('.cs-effects .cs-field').evaluateAll(rows =>
+      rows.map(row => row.getBoundingClientRect().toJSON()));
+    const closedRows = await effectRows();
     await openingTrigger.press('ArrowDown');
+    assert.deepEqual(await effectRows(), closedRows);
     const petals = openingPicker.locator('[role="radio"][data-value="petals"]');
+    const thumbnail = option => option.locator('.cs-effect-thumbnail').evaluate(node => node.outerHTML);
+    for (const kind of ['confetti', 'sparkles', 'snow', 'hearts']) {
+      const selector = `[data-value="${kind}"]`;
+      assert.equal(await thumbnail(openingList.locator(selector)), await thumbnail(backgroundPicker.locator(selector)));
+    }
     await petals.press('Enter');
     assert(await openingList.isHidden());
     assert.equal(await openingTrigger.evaluate(node => node === node.ownerDocument.activeElement), true);
     assert.equal(await shownOpening.textContent(), 'Hoa bung thẳng');
-    await openMenu('Hiệu ứng nền');
-    await backgroundPicker.locator('[role="checkbox"][data-value="petals"]').check();
-    await backgroundPicker.locator('[role="checkbox"][data-value="fireflies"]').check();
-    assert(await backgroundList.isVisible());
-    assert.match(await shownBackground.textContent(), /Cánh hoa rơi/);
-    assert.match(await shownBackground.textContent(), /Đom đóm/);
+    assert.equal(await thumbnail(openingTrigger), await thumbnail(petals));
+    assert.notEqual(await thumbnail(openingTrigger), await thumbnail(fallingPetals));
+    assert.notEqual(await thumbnail(openingList.locator('[data-value="fireflies"]')), await thumbnail(fireflies));
+    const beforeBackground = await effectRows();
+    await fallingPetals.check();
+    await fireflies.check();
+    assert.deepEqual(await effectRows(), beforeBackground);
+    await fallingPetals.uncheck();
+    assert(await fireflies.isChecked());
+    const checkmark = item => item.evaluate(node => globalThis.getComputedStyle(node, '::after').content);
+    assert.equal(await checkmark(fallingPetals), 'none');
+    assert.match(await checkmark(fireflies), /✓/);
+    await clearBackground.click();
+    assert.equal(await backgroundPicker.getByRole('checkbox', { checked: true }).count(), 0);
+    assert.equal(await shownOpening.textContent(), 'Hoa bung thẳng');
+    await fallingPetals.check();
+    const firstPetal = await studio.locator('.cs-ambient__particle[data-effect="petals"]').first().elementHandle();
+    const petalCount = () => studio.locator('.cs-ambient__particle[data-effect="petals"]').count();
+    const singleCount = await petalCount();
+    const shadows = backgroundPicker.locator('[data-value="leaf-shadows"]');
+    await shadows.check();
+    await fireflies.check();
+    assert.equal(await petalCount(), singleCount);
+    await shadows.uncheck();
+    assert(await firstPetal.evaluate(node => node.isConnected), 'Adding a background must keep the current animation running');
+    await firstPetal.dispose();
+    await studio.locator('.cs-ambient-toggle').click();
+    await clearBackground.click();
+    await fallingPetals.check();
+    assert.equal(await studio.locator('.cs-ambient-toggle').getAttribute('aria-pressed'), 'true');
+    await fireflies.check();
     await chooseOpening('petals-spiral');
-    assert(await backgroundList.isHidden());
     assert.equal(await petals.getAttribute('aria-checked'), 'false');
-    assert.match(await shownBackground.textContent(), /Đom đóm/);
+    assert(await fallingPetals.isChecked());
+    assert(await fireflies.isChecked());
     await chooseOpening('petals');
     const bloom = studio.locator('.cs-flower-bloom');
     await bloom.waitFor();
@@ -1251,6 +1294,19 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const particle = studio.locator(`.cs-paper-surprise[data-effect="${kind}"] svg`).first();
       await particle.waitFor();
       assert(await particle.evaluate(node => node.getAnimations()[0].effect.getKeyframes().length >= 3), kind);
+      if (kind === 'wedding-rings') {
+        assert.equal(await studio.locator('.cs-paper-surprise[data-effect="wedding-rings"] > svg').count(), 1);
+        assert.equal(await particle.locator('circle').count(), 2);
+      }
+      if (kind === 'star-fountains') {
+        const jets = await particle.evaluate(node => [...node.parentElement.children].slice(0, 2).map(star => {
+          const effect = star.getAnimations()[0].effect;
+          return [effect.getTiming().delay, effect.getKeyframes().length];
+        }));
+        assert.equal(jets.length, 2);
+        assert.deepEqual(jets[0], jets[1]);
+        assert(jets[0][1] > 10);
+      }
       if (kind === 'fireflies') {
         const ambience = studio.locator('.cs-ambient[data-effect~=fireflies][data-effect~=petals]');
         const toggle = studio.locator('.cs-ambient-toggle');

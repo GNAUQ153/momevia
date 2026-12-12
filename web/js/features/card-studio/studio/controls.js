@@ -122,14 +122,11 @@ export function choices({ label, options, read, write, columns, multiple = false
   };
 }
 
-// Lựa chọn dạng thả xuống: nút hiện lựa chọn hiện tại, bấm thì xổ danh sách ngay bên dưới. Danh sách đẩy nội dung
-// xuống chứ không đè lên, để không bị cắt trong bảng trượt trên điện thoại. Mỗi dòng vẫn là radio/checkbox có hình
-// minh họa như lưới lựa chọn, nên huy hiệu khóa của gói thiệp gắn được như cũ. Chọn một: chọn xong thì đóng lại;
-// chọn nhiều: danh sách mở cho tới khi bấm ra ngoài, bấm lại nút hoặc nhấn Esc.
+// Danh sách nổi ngoài vùng cuộn của bảng để giữ nguyên vị trí các hàng, kể cả trên điện thoại.
 export function choiceMenu({ label, options, read, write, multiple = false, placeholder = '', hint }) {
   const list = html('div', 'cs-choices cs-choice-menu__list');
   list.id = nextId();
-  list.hidden = true;
+  list.popover = 'auto';
   list.setAttribute('role', multiple ? 'group' : 'radiogroup');
   list.setAttribute('aria-label', label);
   const title = html('span', 'cs-field__label', label);
@@ -139,40 +136,63 @@ export function choiceMenu({ label, options, read, write, multiple = false, plac
   const chevron = html('span', 'cs-choice-menu__chevron', icon('chevron-down', 18));
   const trigger = createButton({ class: 'cs-choice-menu__trigger', 'aria-expanded': 'false', 'aria-controls': list.id,
     'aria-labelledby': title.id + ' ' + current.id }, current, chevron);
+  trigger.popoverTargetElement = list;
   const wrap = html('div', 'cs-choice-menu', trigger, list);
-  // Đóng sau khi cú bấm bên ngoài đã xong (không đóng lúc nhấn chuột xuống): danh sách thu lại làm nội dung bên dưới
-  // dịch lên, đóng sớm sẽ khiến cú bấm vào nút bên dưới trượt khỏi nút.
-  const outside = event => {
-    if (!wrap.contains(event.target)) setOpen(false);
-  };
-  const setOpen = (open, refocus = false) => {
-    if (open === !list.hidden) return;
-    list.hidden = !open;
+  function dismiss() {
+    if (list.matches(':popover-open')) list.hidePopover();
+  }
+  function closeAndFocus() {
+    dismiss();
+    trigger.focus({ preventScroll: true });
+  }
+  list.addEventListener('beforetoggle', event => {
+    const open = event.newState === 'open';
     wrap.classList.toggle('is-open', open);
     trigger.setAttribute('aria-expanded', String(open));
-    const doc = wrap.ownerDocument;
+    const panel = wrap.closest('.cs-panel__body');
     if (open) {
-      doc.addEventListener('click', outside, true);
-      const checked = list.querySelector('.cs-choice[aria-checked="true"]');
-      (checked ?? list.querySelector('.cs-choice'))?.focus({ preventScroll: true });
-      if (checked) list.scrollTop = Math.max(0, checked.offsetTop - list.clientHeight / 2 + checked.offsetHeight / 2);
+      globalThis.addEventListener('resize', dismiss);
+      panel?.addEventListener('scroll', dismiss);
     } else {
-      doc.removeEventListener('click', outside, true);
-      if (refocus) trigger.focus();
+      globalThis.removeEventListener('resize', dismiss);
+      panel?.removeEventListener('scroll', dismiss);
     }
-  };
-  trigger.addEventListener('click', () => setOpen(list.hidden));
-  trigger.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowDown' || !list.hidden) return;
+  });
+  function openMenu() {
+    const box = trigger.getBoundingClientRect();
+    const gap = 6;
+    const below = innerHeight - box.bottom - 2 * gap;
+    const above = box.top - 2 * gap;
+    list.style.width = Math.min(box.right - gap, Math.max(220, box.width)) + 'px';
+    list.style.right = (innerWidth - box.right) + 'px';
+    list.style.removeProperty('max-height');
+    list.showPopover();
+    const height = list.offsetHeight;
+    const up = below < height && above > below;
+    list.style.top = up ? 'auto' : (box.bottom + gap) + 'px';
+    list.style.bottom = up ? (innerHeight - box.top + gap) + 'px' : 'auto';
+    const room = up ? above : below;
+    if (height > room) list.style.maxHeight = room + 'px';
+    const checked = list.querySelector('.cs-choice[aria-checked="true"]');
+    (checked ?? list.querySelector('.cs-choice'))?.focus({ preventScroll: true });
+    list.scrollTop = checked ? checked.offsetTop - (list.clientHeight - checked.offsetHeight) / 2 : 0;
+  }
+  trigger.addEventListener('click', event => {
     event.preventDefault();
-    setOpen(true);
+    if (list.matches(':popover-open')) dismiss();
+    else openMenu();
+  });
+  trigger.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown' || list.matches(':popover-open')) return;
+    event.preventDefault();
+    openMenu();
   });
   // Phím mũi tên đi giữa các dòng, Home/End về đầu/cuối, Esc đóng và trả focus về nút.
   list.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false, true);
+      closeAndFocus();
       return;
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -185,7 +205,7 @@ export function choiceMenu({ label, options, read, write, multiple = false, plac
   });
   const buttons = choiceButtons(options, multiple, value => {
     write(value);
-    if (!multiple) setOpen(false, true);
+    if (!multiple) closeAndFocus();
   });
   list.append(...buttons);
   const node = html('div', 'cs-field', title, wrap);

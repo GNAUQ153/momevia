@@ -1,4 +1,5 @@
-import { html, svg } from './paint.js';
+import { html, luminance, svg } from './paint.js';
+import { spawnParticles, stepParticles } from '../../../engines/particles/particle-system.js';
 import { petalTextures } from './flower-bloom.js';
 import { paperSurpriseArt } from './paper-surprises.js';
 import { butterflyIcon, isButterflyFlight } from './butterfly-flight.js';
@@ -11,7 +12,7 @@ const EFFECTS = {
   petals: { palette: ['#eea4b1'], amount: 7, layers: 4, size: [13, 27], time: [15, 26], drift: 14, spin: 185 },
   stars: { palette: ['#ffe5a6', '#f5cb77', '#fff1c7', '#e4c8ff'], amount: 23, size: [5, 16], time: [10, 19], drift: 12, spin: 140, light: '#ffe1a0' },
   sparkles: { palette: ['#fff2c5', '#fff9ec', '#e5d8ff', '#ffcde8'], amount: 25, size: [6, 21], time: [9, 16], drift: 14, spin: 40, light: '#fff0ce' },
-  hearts: { palette: ['#e9769f', '#ff9eb9', '#ffc8d9', '#ffe4ef'], amount: 20, size: [6, 16], time: [11, 20], drift: 13, spin: 85, rising: true },
+  hearts: { palette: ['#e9769f', '#ff9eb9', '#ffc8d9', '#ffe4ef'], amount: 20, size: [6, 16], time: [11, 20], drift: 13, spin: 22, rising: true },
   fireflies: { palette: ['#e4ee91', '#f8e694', '#fffcbd', '#c9e898'], amount: 26, size: [8, 21], time: [12, 23], drift: 21, spin: 20, rising: true, light: '#e4ea8f' },
   'gold-dust': { palette: ['#b97832', '#f3c471', '#ffe5a0', '#fff3ce'], amount: 34, size: [3, 10], time: [10, 19], drift: 23, spin: 95, light: '#ebc273' },
   bubbles: { palette: ['#b9e9f2', '#ffe3ff', '#dedaff', '#fff7e5'], amount: 20, size: [8, 24], time: [13, 23], drift: 16, spin: 40, rising: true },
@@ -19,7 +20,25 @@ const EFFECTS = {
   confetti: { palette: ['#ed9eaf', '#eac871', '#9fcabc', '#baa6e5', '#9ac9ef'], amount: 26, size: [5, 12], time: [8, 15], drift: 18, spin: 310 },
 };
 
-function particleArt(kind) {
+// Keep the luminous pastels on dark cards. Light paper needs more pigment,
+// especially for thin strokes and particles with a translucent centre.
+const lightPaperColors = {
+  hearts: ['#e83769', '#f0517a', '#cf3061', '#ef6590'],
+  sparkles: ['#d78308', '#e7a325', '#9067d8', '#eb648d'],
+  snow: ['#357ebd', '#5f7fbe', '#2983ad', '#579ec1'],
+  fireflies: ['#a8b819', '#e5990d', '#e1ae08', '#86a72d'],
+  bubbles: ['#2486b2', '#b65d9e', '#7269c7', '#24899e'],
+  'gold-dust': ['#a65910', '#cb7706', '#da9616', '#bf7409'],
+  stars: ['#de920f', '#dc7843', '#efae26', '#9764d0'],
+  confetti: ['#ec6383', '#d89413', '#359c8e', '#9460cc', '#4c9ce1'],
+};
+
+export function effectPalette(kind, background, fallback = EFFECTS[kind]?.palette) {
+  const light = background?.color && (luminance(background.color) + luminance(background.gradient?.end ?? background.color)) / 2 > .62;
+  return (light && lightPaperColors[kind]) || fallback;
+}
+
+function particleArt(kind, index = 0) {
   const path = (d, attrs) => svg('path', { d, ...attrs });
   const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
   const glint = 'M12 1Q13 10 23 12Q13 13 12 23Q11 14 1 12Q11 11 12 1Z';
@@ -44,7 +63,10 @@ function particleArt(kind) {
     hearts: () => [path('M12 21 4 13C-3 6 7 1 12 7c5-6 15-1 8 6Z')],
     fireflies: () => [svg('circle', { cx: 12, cy: 12, r: 11, opacity: .12 }), svg('circle', { cx: 12, cy: 12, r: 8, opacity: .17 }),
       svg('circle', { cx: 12, cy: 12, r: 5, opacity: .32 }), svg('circle', { cx: 12, cy: 12, r: 2.4, fill: '#fffbd5' })],
-    'gold-dust': () => [path(glint), svg('circle', { cx: 12, cy: 12, r: 4, fill: '#fff4ce' })],
+    'gold-dust': () => index % 4 === 0 ? [path(glint)] : [
+      svg('circle', { cx: 12, cy: 12, r: 9, opacity: .23 }),
+      svg('circle', { cx: 12, cy: 12, r: 6 }),
+    ],
     bubbles: () => [svg('circle', { cx: 12, cy: 12, r: 9, fill: 'currentColor', opacity: .17 }),
       svg('circle', { cx: 12, cy: 12, r: 9, ...stroke }), path('M5.8 11q.8-3.9 4.1-5', { ...stroke, stroke: '#fffafa' })],
     leaves: () => [path('M21 2C12 4 4 3 3 12c-.2 3 2 6 5 7 8 1 13-7 13-17Z'),
@@ -56,20 +78,118 @@ function particleArt(kind) {
   return svg('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, ...(art[kind]?.() ?? paperSurpriseArt(kind, '#98734c') ?? art.none()));
 }
 
-export function effectIcon(kind) {
+function effectArt(kind) {
   if (kind === JACK_IN_THE_BOX || kind === 'boxing-glove') {
     const image = kind === JACK_IN_THE_BOX ? jackClownImage() : boxingGloveImage();
     image.width = 23;
-    return html('span', 'cs-choice__effect', image);
+    return image;
   }
-  const icon = html('span', 'cs-choice__effect', isButterflyFlight(kind) ? butterflyIcon(kind) : particleArt(kind));
+  return isButterflyFlight(kind) ? butterflyIcon(kind) : particleArt(kind);
+}
+
+export function effectIcon(kind) {
+  const icon = html('span', 'cs-choice__effect', effectArt(kind));
   icon.style.color = kind === 'leaf-shadows' ? '#63765b' : EFFECTS[kind === 'petals-spiral' ? 'petals' : kind]?.palette[0] ?? '#786e7e';
   return icon;
 }
 
-const sample = ([low, high]) => low + Math.random() * (high - low);
+// Static samples use the same shapes and palette as the effect. Each particle
+// is placed by its centre, size and rotation on a 40 × 32 thumbnail.
+const effectSamples = {
+  confetti: ['#55436f', '#322d51', [[10, 10, 10, -20], [28, 22, 9, 38], [18, 24, 6], [31, 7, 7, 25], [21, 13, 8, 48], [6, 23, 5]]],
+  petals: ['#fff1ec', '#efc0d3', [[12, 18, 18, -16], [28, 9, 12, 58], [29, 25, 8, 105], [7, 5, 6, 65]]],
+  sparkles: ['#9575bc', '#463169', [[17, 17, 25], [30, 8, 12], [31, 24, 7], [6, 6, 5]]],
+  snow: ['#82bee1', '#385890', [[15, 15, 23], [31, 23, 12], [32, 6, 7], [5, 27, 5]]],
+  hearts: ['#fff2f6', '#fad5e0', [[15, 18, 21, -12], [30, 9, 13, 14], [30, 24, 8]]],
+  fireflies: ['#395b52', '#192a42', [[15, 18, 23], [30, 8, 14], [32, 25, 10], [6, 5, 7]]],
+  stars: ['#524c86', '#202241', [[15, 17, 22, -12], [30, 9, 12, 18], [31, 24, 7], [6, 5, 4]]],
+  'gold-dust': ['#956438', '#412537', [[8, 21, 8], [17, 13, 14], [28, 19, 8], [32, 6, 7], [21, 26, 6], [6, 6, 4], [35, 26, 4]]],
+  bubbles: ['#7fb7c8', '#705c9d', [[15, 18, 25], [30, 9, 15], [31, 24, 9]]],
+  leaves: ['#fff2ca', '#f5c9a3', [[14, 17, 23, -12], [29, 10, 15, 55], [30, 25, 10, 115]]],
+  'butterfly-glide': ['#ffefd3', '#e8c8e5'],
+  'butterfly-flock': ['#dff4ff', '#cdc7f5'],
+  'petals-spiral': ['#ffeae8', '#efc0d3'],
+  'wedding-rings': ['#fff1d2', '#fad8cb'],
+  'soap-bubbles': ['#dcf4ff', '#c2c9f1'],
+  'leaf-shadows': ['#f1f0db', '#becfba', [[20, 16, 31], [33, 7, 13, 12]]],
+};
 
-function fallingParticle(kind, profile, index, count, intensity) {
+export function effectThumbnail(kind, ambient = false) {
+  const [start, end, particles] = effectSamples[kind] ?? [];
+  const tile = html('span', 'cs-effect-thumbnail');
+  tile.setAttribute('aria-hidden', 'true');
+  if (start) tile.style.background = `linear-gradient(145deg, ${start}, ${end})`;
+  if (!ambient && (kind === 'petals' || kind === 'petals-spiral')) {
+    const bloom = (x, y, radius, fill) => svg('g', { transform: `translate(${x} ${y})` },
+      ...Array.from({ length: 8 }, (_, i) => svg('ellipse', { cy: -radius * .55, rx: radius * .24, ry: radius * .5,
+        fill, transform: `rotate(${45 * i})` })),
+      svg('circle', { r: radius * .34, fill: '#ffce47', stroke: '#b86b17', 'stroke-width': .6 }));
+    const spiral = kind === 'petals-spiral';
+    tile.append(svg('svg', { viewBox: '0 0 40 32', width: 40, height: 32 },
+      spiral ? svg('path', { d: 'M6 27C38 26 43 3 22 4S4 24 20 18', stroke: '#a34e91', 'stroke-width': 2, fill: 'none' }) : null,
+      bloom(spiral ? 21 : 13, 15, 10, '#d23c68'), bloom(30, 22, 7, '#8562bc'), bloom(spiral ? 8 : 27, 7, 5, '#ee9228')));
+    return tile;
+  }
+  if (!ambient && kind === 'fireflies') {
+    tile.append(svg('svg', { viewBox: '0 0 24 24', width: 30, height: 30 }, ...paperSurpriseArt(kind)));
+    return tile;
+  }
+  if (!particles) {
+    tile.append(effectArt(kind));
+    return tile;
+  }
+  const palette = EFFECTS[kind]?.palette ?? ['#506843'];
+  const art = svg('svg', { viewBox: '0 0 40 32', width: 40, height: 32 });
+  particles.forEach(([x, y, size, angle = 0], index) => {
+    const shape = particleArt(kind, index);
+    shape.setAttribute('width', size);
+    shape.setAttribute('height', size);
+    shape.style.color = palette[index % palette.length];
+    art.append(svg('g', { transform: `translate(${x} ${y}) rotate(${angle}) translate(${-size / 2} ${-size / 2})` }, shape));
+  });
+  tile.append(art);
+  return tile;
+}
+
+// WebGL can be unavailable on low-power devices. Sample the same simulation
+// into keyframes so the browser can interpolate the SVGs without a JS frame loop.
+export function playParticleFallback(host, kind, plan, signal) {
+  const layer = html('div', 'cs-paper-surprise cs-particle-burst');
+  layer.dataset.effect = kind;
+  layer.setAttribute('aria-hidden', 'true');
+  const states = spawnParticles(plan, { width: host.clientWidth, height: host.clientHeight });
+  const animations = states.map(particle => {
+    const node = particleArt(kind);
+    node.style.color = '#' + particle.color.toString(16).padStart(6, '0');
+    node.setAttribute('width', particle.size);
+    node.setAttribute('height', particle.size);
+    layer.append(node);
+    const delay = -particle.age;
+    particle.age = 0;
+    const steps = Math.ceil(particle.life / 50);
+    const single = [particle];
+    const frames = [];
+    for (let i = 0; i <= steps; i++) {
+      if (i) stepParticles(single, particle.life / steps);
+      frames.push({ opacity: particle.alpha,
+        transform: `translate(${particle.x}px,${particle.y}px) translate(-50%,-50%) rotate(${particle.rotation}rad)` });
+    }
+    return node.animate(frames, { duration: particle.life, delay, fill: 'both' });
+  });
+  host.append(layer);
+  const stop = () => {
+    signal.removeEventListener('abort', stop);
+    animations.forEach(animation => animation.cancel());
+    layer.remove();
+  };
+  signal.addEventListener('abort', stop, { once: true });
+  void Promise.allSettled(animations.map(animation => animation.finished)).then(stop);
+}
+
+const sample = ([low, high]) => low + Math.random() * (high - low);
+const minimumSize = { 'gold-dust': 9, fireflies: 16, snow: 14, bubbles: 14, sparkles: 12 };
+
+function fallingParticle(kind, profile, index) {
   const depth = index % 4;
   const duration = sample(profile.time) * (depth === 0 ? 1.2 : 1);
   const shift = sample([-profile.drift, profile.drift]);
@@ -81,12 +201,14 @@ function fallingParticle(kind, profile, index, count, intensity) {
     petal.alt = '';
     petal.decoding = 'async';
     node.append(petal);
-  } else node.append(particleArt(kind));
+  } else node.append(particleArt(kind, index));
   const travel = profile.rising ? ['108cqh', '-9cqh'] : ['-9cqh', '108cqh'];
-  const width = sample(profile.size) * (depth === 0 ? .65 : depth === 3 ? 1.15 : .88);
-  node.style.color = profile.palette[index % profile.palette.length];
-  node.style.left = `${(index + Math.random()) / count * 100}%`;
-  node.style.width = `${width}px`;
+  const width = sample(profile.size) * (depth === 0 ? .75 : depth === 3 ? 1.15 : .95);
+  const minimum = minimumSize[kind] ?? 10;
+  // A low-discrepancy sequence keeps the remaining particles spread out when density falls.
+  node.style.left = `${((index * .618034 + .31 + Math.random() * .08) % 1) * 100}%`;
+  if (kind === 'sparkles' || kind === 'fireflies') node.style.top = `${sample([5, 94])}%`;
+  node.style.width = `${Math.max(minimum, width)}px`;
   node.style.animationDuration = `${duration}s`;
   node.style.animationDelay = `-${sample([0, duration])}s`;
   for (const [key, value] of Object.entries({
@@ -95,7 +217,7 @@ function fallingParticle(kind, profile, index, count, intensity) {
     '--particle-slide': `${shift}cqw`,
     '--particle-sway': `${sample([-3.5, 3.5])}cqw`,
     '--particle-turn': `${sample([-profile.spin, profile.spin])}deg`,
-    '--particle-alpha': String(sample(depth === 3 ? [.56, .86] : [.30, .65]) * (.86 + intensity * .07)),
+    '--particle-alpha': String(sample(depth === 3 ? [.78, .96] : [.62, .84])),
   })) node.style.setProperty(key, value);
   return node;
 }
@@ -107,21 +229,21 @@ const leafShadowShapes = [
   [73, 70, 29, 17, -21], [82, 78, 24, 16, 68], [89, 84, 24, 15, 26],
 ];
 
-function leafShadows(intensity) {
+function leafShadows() {
   const branch = html('span', 'cs-ambient__leaf-branch', ...leafShadowShapes.map(([x, y, length, width, angle]) => {
     const leaf = html('span', 'cs-ambient__leaf');
     Object.assign(leaf.style, { left: `${x}%`, top: `${y}%`, width: `${length}%`, height: `${width}%`,
       transform: `translateY(-50%) rotate(${angle}deg)` });
     return leaf;
   }));
-  const layer = html('div', 'cs-ambient__leaf-shadows', branch, branch.cloneNode(true));
-  layer.style.setProperty('--leaf-shadow-opacity', String(.10 + intensity * .06));
-  return layer;
+  return html('div', 'cs-ambient__leaf-shadows', branch, branch.cloneNode(true));
 }
 
 export class CardAmbience {
   #selection = '';
   #butterflies;
+  #butterflyDensity;
+  #particles = new Map();
   #surface;
   element = html('div', 'cs-ambient');
   button;
@@ -143,26 +265,48 @@ export class CardAmbience {
     }, { signal });
   }
 
-  render({ kinds, intensity }) {
+  render({ kinds, intensity }, background) {
     const perching = kinds.includes('butterfly-glide');
-    const selection = kinds.length ? `${kinds.join(' ')}:${intensity}` : '';
+    const selection = kinds.length ? [kinds.join(' '), intensity, background?.color, background?.gradient?.end].join(':') : '';
     const surface = perching ? this.element.parentElement : null;
     if (this.#selection === selection && surface === this.#surface) return;
-    this.#butterflies?.stop();
-    this.#butterflies = null;
+    const density = Math.round(intensity);
+    if (surface !== this.#surface || density !== this.#butterflyDensity) {
+      this.#butterflies?.stop();
+      this.#butterflies = perching ? startPerchingButterflies(this.element, density) : null;
+      this.#butterflyDensity = density;
+    }
     this.#surface = surface;
     this.#selection = selection;
     this.element.dataset.effect = kinds.join(' ');
     this.element.style.setProperty('--ambient-light', kinds.map(kind => EFFECTS[kind]?.light).find(Boolean) ?? 'transparent');
     this.button.hidden = !selection;
-    this.element.replaceChildren(...kinds.flatMap(kind => {
-      if (kind === 'leaf-shadows') return [leafShadows(intensity)];
+    this.element.style.setProperty('--leaf-shadow-opacity', String(.10 + intensity * .06));
+    this.element.style.setProperty('--ambient-strength', String(.86 + intensity * .07));
+    for (const [kind, nodes] of this.#particles) {
+      if (kinds.includes(kind)) continue;
+      nodes.forEach(node => node.remove());
+      this.#particles.delete(kind);
+    }
+    // Shadows and perching butterflies have their own renderers. Keep full density
+    // for three particle types, then share a bounded budget across larger mixes.
+    const layers = kinds.filter(kind => EFFECTS[kind]).length;
+    const share = layers > 3 ? 3 / layers : 1;
+    for (const kind of kinds) {
       const profile = EFFECTS[kind];
-      if (!profile) return [];
-      const count = Math.max(1, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) / kinds.length));
-      return Array.from({ length: count }, (_, index) => fallingParticle(kind, profile, index, count, intensity));
-    }));
-    if (perching) this.#butterflies = startPerchingButterflies(this.element, intensity);
+      if (!profile && kind !== 'leaf-shadows') continue;
+      const nodes = this.#particles.get(kind) ?? [];
+      const count = profile ? Math.max(6, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) * share)) : 1;
+      while (nodes.length > count) nodes.pop().remove();
+      while (nodes.length < count) {
+        const node = profile ? fallingParticle(kind, profile, nodes.length) : leafShadows();
+        this.element.append(node);
+        nodes.push(node);
+      }
+      const palette = effectPalette(kind, background);
+      if (palette) nodes.forEach((node, i) => { node.style.color = palette[i % palette.length]; });
+      this.#particles.set(kind, nodes);
+    }
   }
 
   reset() {

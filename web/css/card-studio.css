@@ -462,6 +462,13 @@
   backface-visibility: hidden;
 }
 
+.cs-el__text[data-paper-opening="ink-reveal"] {
+  mask-image: radial-gradient(ellipse, black 42%, transparent 70%),
+    radial-gradient(ellipse, black 35%, transparent 68%), radial-gradient(ellipse, black 44%, transparent 70%);
+  mask-position: 12% 45%, 51% 64%, 86% 42%;
+  mask-repeat: no-repeat;
+}
+
 .cs-opening-fold::before {
   position: absolute;
   inset: 5% 9%;
@@ -2487,6 +2494,22 @@ button.cs-prize-spin {
   pointer-events: none;
 }
 
+/* Let the last wave finish over the invitation without obscuring its text. */
+.cs-viewer:not([hidden]) ~ :is(.cs-paper-surprise, .gift-particle-field) {
+  z-index: 21;
+  mask-image: radial-gradient(ellipse at center, rgb(0 0 0 / 18%) 10%, black 78%);
+  animation: cs-burst-recede .65s ease-out both;
+}
+
+@keyframes cs-burst-recede {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: .65;
+  }
+}
+
 .cs-gilt-burst i {
   position: absolute;
   background: linear-gradient(135deg, #fff5ce, #c9a251 55%, #f4dba0);
@@ -2533,6 +2556,7 @@ button.cs-prize-spin {
   transform: rotate(-3deg);
 }
 .cs-gilt-burst .star {
+  background: radial-gradient(#fff3ad 5%, #e7b02b 26%, #a36313 70%);
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
 }
 .cs-gilt-burst .dot {
@@ -2583,7 +2607,13 @@ button.cs-prize-spin {
   position: absolute;
   top: 0;
   display: block;
-  animation: cs-ambient-drift linear infinite;
+  animation: cs-ambient-drift linear infinite, cs-ambient-sway ease-in-out infinite;
+}
+
+.cs-ambient__particle:is([data-effect="fireflies"], [data-effect="sparkles"]) {
+  animation-name: cs-ambient-hover;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
 }
 
 .cs-ambient__leaf-shadows {
@@ -2652,6 +2682,14 @@ button.cs-prize-spin {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.cs-ambient__particle:is([data-effect="bubbles"], [data-effect="snow"]) > svg [stroke="currentColor"] {
+  stroke-width: 2.1;
+}
+
+.cs-ambient__particle[data-effect="fireflies"] > svg circle:nth-child(3) {
+  opacity: .85;
 }
 
 .cs-ambient__particle[data-effect="sparkles"] > svg,
@@ -2725,15 +2763,8 @@ button.cs-prize-spin {
     opacity: 0;
     transform: translate3d(0, var(--particle-start), 0) rotate(0deg);
   }
-  20% {
-    opacity: var(--particle-alpha);
-  }
-  50% {
-    opacity: var(--particle-alpha);
-    transform: translate3d(calc(var(--particle-slide) * .45 + var(--particle-sway)), 50cqh, 0) rotate(calc(var(--particle-turn) * .45));
-  }
-  84% {
-    opacity: var(--particle-alpha);
+  20%, 84% {
+    opacity: calc(var(--particle-alpha) * var(--ambient-strength));
   }
   100% {
     opacity: 0;
@@ -2741,9 +2772,31 @@ button.cs-prize-spin {
   }
 }
 
+@keyframes cs-ambient-sway {
+  0%, 100% {
+    translate: 0;
+  }
+  50% {
+    translate: var(--particle-sway);
+  }
+}
+
+@keyframes cs-ambient-hover {
+  0%, 100% {
+    opacity: calc(var(--particle-alpha) * var(--ambient-strength));
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(var(--particle-sway), -4cqh, 0);
+  }
+  68% {
+    transform: translate3d(calc(var(--particle-slide) * .45), 3cqh, 0);
+  }
+}
+
 @keyframes cs-ambient-shimmer {
   from {
-    opacity: .47;
+    opacity: .65;
   }
   to {
     opacity: 1;
@@ -2925,31 +2978,20 @@ button.cs-prize-spin {
   transform: scale(var(--card-scale, .5));
 }
 
-.cs-viewer:has(.cs-viewer__card[data-paper-opening="paper-popup"]) {
-  overflow: clip;
-}
-
-.cs-viewer__card[data-paper-opening="paper-popup"] {
-  z-index: 1;
-  transform-style: preserve-3d;
-}
-
 .cs-item__card[data-paper-opening="paper-popup"] {
   overflow: visible;
   transform-style: preserve-3d;
+  transform-origin: center bottom;
 }
 
-.cs-viewer__card[data-paper-opening="paper-popup"] > .cs-card,
-.cs-item__card[data-paper-opening="paper-popup"] > .cs-card,
-.cs-viewer__card-back {
-  backface-visibility: hidden;
-}
-
-.cs-viewer__card-back {
+.cs-popup-foot {
   position: absolute;
-  inset: 0;
+  inset: 66% 0 0;
+  transform-origin: center bottom;
+  background-image: linear-gradient(to top, rgb(54 28 40 / 24%), transparent 40%, rgb(255 255 255 / 25%));
+  border: 1px solid rgb(54 28 40 / 14%);
+  box-shadow: 0 4px 12px rgb(54 28 40 / 25%);
   border-radius: inherit;
-  transform: rotateY(180deg);
   pointer-events: none;
 }
 
@@ -3761,10 +3803,141 @@ body.is-designing:has(.cs-workspace) {
   margin-block-start: 10px;
 }
 
+.cs-effects .cs-field[hidden],
+.cs-effect-help[hidden] {
+  display: none;
+}
+
+.cs-effect-help {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--cs-ink) 5%, transparent);
+  border-radius: 9px;
+}
+
+.cs-effect-help__action {
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  display: block;
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 600;
+}
+
 .cs-effects .cs-field {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   min-height: 28px;
+}
+
+.cs-ambient-options__count {
+  display: inline-block;
+  min-width: 22px;
+  margin-inline-start: 6px;
+  padding: 2px 5px;
+  border-radius: 10px;
+  background: #f2eafb;
+  color: #5631a4;
+  font-size: 12px;
+  text-align: center;
+}
+
+.cs-ambient-options__clear {
+  justify-self: end;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #5631a4;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cs-ambient-options__clear:disabled {
+  visibility: hidden;
+}
+
+.cs-ambient-options__clear:hover {
+  text-decoration: underline;
+}
+
+.cs-ambient-options .cs-choices {
+  grid-column: 1 / -1;
+  gap: 4px 6px;
+}
+
+.cs-effects .cs-choices .cs-choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px 6px;
+  border-color: transparent;
+  border-radius: 9px;
+  background: transparent;
+}
+
+.cs-effects .cs-choices .cs-choice__label {
+  font-size: 13px;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.cs-effect-thumbnail {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 32px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(145deg, #f6ecf8, #e1d6f4);
+  color: #61488b;
+}
+
+.cs-effect-thumbnail > svg:not([width]),
+.cs-effect-thumbnail > img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.cs-effects .cs-choices .cs-choice[role][aria-checked="true"] {
+  position: relative;
+  border-color: #bda6e9;
+  background: #f2eafb;
+  color: #5631a4;
+  box-shadow: none;
+}
+
+.cs-effects .cs-choices .cs-choice[role][aria-checked="true"]::after {
+  position: absolute;
+  top: calc(50% - 21px);
+  right: auto;
+  left: 2px;
+  margin: 0;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  background: #7142a0;
+  color: #ffffff;
+  font: 700 11px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.cs-effects .cs-choices .cs-choice .cs-plan-badge {
+  margin-inline-start: auto;
+}
+
+@media (hover: hover) {
+  .cs-effects .cs-choices .cs-choice:hover {
+    border-color: #c9b8ef;
+  }
 }
 
 .cs-choice__pattern {
@@ -4354,13 +4527,15 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-sticker-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
+  align-items: center;
   gap: 4px;
   padding: 10px 6px;
   border: 1px solid var(--cs-line);
   border-radius: 12px;
   background: #ffffff;
-  color: var(--cs-ink);
+  color: #2b2230;
   font-size: .8125rem;
   font-weight: 600;
 }
@@ -4375,10 +4550,13 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-sticker-tile__name {
+  display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Thanh điều khiển và sân khấu dùng chung cho hai góc xem trong Studio. */
@@ -5152,7 +5330,23 @@ body.is-designing:has(.cs-workspace) {
   }
 
   .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-effects) {
-    grid-template-rows: min(46dvh, 328px) auto;
+    grid-template-rows: min(42dvh, 350px) auto;
+  }
+
+  .cs-studio[data-tab="effects"] .cs-zoom {
+    display: none;
+  }
+
+  .cs-panel__body:has(.cs-effects) {
+    padding-bottom: 6px;
+  }
+
+  .cs-ambient-options .cs-choices {
+    row-gap: 2px;
+  }
+
+  .cs-ambient-options .cs-choice {
+    min-height: 44px;
   }
 
   .cs-panel__body .cs-section:has(> .cs-enclosed-sticker) {
@@ -6032,6 +6226,7 @@ body.is-designing:has(.cs-workspace) {
 .cs-sticker-tile[aria-pressed="true"] {
   border-color: var(--cs-accent);
   background: var(--cs-accent-soft);
+  color: var(--cs-ink);
 }
 
 .cs-subnav__button:hover {
@@ -6745,6 +6940,11 @@ body.is-designing:has(.cs-workspace) {
   width: 100%;
   min-width: 0;
   padding-inline-start: 36px;
+}
+
+.cs-sticker-search__input::placeholder {
+  color: var(--cs-muted);
+  opacity: 1;
 }
 
 .cs-sticker-picker__toolbar,

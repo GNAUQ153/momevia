@@ -2,7 +2,7 @@ import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { t } from '../../../core/i18n.js';
 import { CARD_PAPER_POPUP, CARD_RECORD_SECONDS, CARD_RISE_SPIN, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardOpeningEffects, cardPages, envelopeLayers, itemRotation, pageViewCard } from '../../../shared/card-studio/index.js';
 import { particleEngine } from '../../../engines/index.js';
-import { CardAmbience } from './ambience.js';
+import { CardAmbience, effectPalette, playParticleFallback } from './ambience.js';
 import { CardView } from './card.js';
 import { coverCopy } from './details.js';
 import { EnvelopeView } from './envelope.js';
@@ -28,18 +28,24 @@ export function surprisePlan(design) {
   const { kind, intensity } = design.openEffect;
   const palette = [design.seal.color, design.liner.patternColor, design.background.accent, '#f6d56b', design.liner.color];
   const many = count => Math.round(count * (.6 + intensity * .4));
-  const spread = { x: .9, y: .05 };
+  const spread = { x: .94, y: .16 };
   const plans = {
-    confetti: { duration: 3400, emitters: [{ count: many(70), origin: { x: .5, y: .38 }, spread: { x: .2, y: .05 }, shape: 'confetti', colors: palette,
+    confetti: { emitters: [{ count: many(70), origin: { x: .5, y: .54 }, spread: { x: .2, y: .05 }, shape: 'confetti', colors: palette,
       speed: [260, 520], angle: [200, 340], gravity: 520, drag: 1.4, spin: [180, 600], size: [7, 12], life: [2200, 3200], sway: 8 }] },
-    sparkles: { duration: 3600, emitters: [{ count: many(36), origin: { x: .5, y: .45 }, spread: { x: .7, y: .6 }, stagger: 30, shape: 'star', colors: ['#f6d56b', '#ffffff', design.background.accent],
-      speed: [10, 40], angle: [0, 360], gravity: -6, drag: .4, spin: [30, 90], size: [8, 16], life: [1400, 2600], twinkle: true }] },
-    snow: { duration: 6000, emitters: [{ count: many(44), origin: { x: .5, y: -.04 }, spread, stagger: 50, shape: 'glow', colors: ['#ffffff', '#e8f1ff'],
-      speed: [24, 60], angle: [80, 100], gravity: 12, drag: .2, size: [8, 14], life: [4200, 5800], sway: 14 }] },
-    hearts: { duration: 4200, emitters: [{ count: many(26), origin: { x: .5, y: .62 }, spread: { x: .4, y: .05 }, stagger: 60, shape: 'petal', colors: [design.seal.color, '#f29bb0', '#ffd1dc'],
-      speed: [60, 120], angle: [250, 290], gravity: -20, drag: .5, spin: [10, 40], size: [12, 18], life: [2400, 3600], sway: 12 }] },
+    sparkles: { emitters: [{ count: many(36), origin: { x: .5, y: .45 }, spread: { x: .7, y: .6 }, stagger: 30, shape: 'star', colors: ['#f6d56b', '#ffffff', design.background.accent],
+      speed: [10, 40], angle: [0, 360], gravity: -6, drag: .4, spin: [30, 90], size: [12, 21], life: [1400, 2600], twinkle: true }] },
+    snow: { emitters: [{ count: many(44), origin: { x: .5, y: .06 }, spread, stagger: 32, shape: 'snowflake', colors: ['#ffffff', '#c4dcff', '#f4faff'],
+      speed: [64, 112], angle: [80, 100], gravity: 12, drag: .14, spin: [10, 40], size: [12, 24], life: [4200, 5800], sway: 14 }] },
+    hearts: { emitters: [{ count: many(26), origin: { x: .5, y: .58 }, spread: { x: .4, y: .05 }, stagger: 48, shape: 'heart', colors: ['#ed5786', '#f29bb0', '#c63865'],
+      speed: [80, 148], angle: [246, 294], gravity: -20, drag: .4, spin: [2, 6], size: [14, 25], life: [2400, 3600], sway: 12 }] },
   };
-  return plans[kind] ?? null;
+  const plan = plans[kind];
+  if (!plan) return null;
+  const emitter = plan.emitters[0];
+  emitter.colors = effectPalette(kind, design.background, emitter.colors);
+  // Let the final staggered particle finish fading, even at maximum intensity.
+  plan.duration = Math.max(...plan.emitters.map(e => (e.count - 1) * (e.stagger ?? 0) + e.life[1]));
+  return plan;
 }
 
 // Phần trang kế tiếp ló lên dưới thiệp chính trong khung cuộn (px).
@@ -380,7 +386,7 @@ export class CardExperience {
     const center = items.offsetLeft + mouth.x;
     const half = card.offsetWidth / 2;
     const edge = Math.min(this.#envelope.pocketLipAt(center - half), this.#envelope.pocketLipAt(center + half));
-    // Leave room for the near edge to grow under perspective during the turn.
+    // Leave room for the foot to unfold above the pocket.
     return edge - items.offsetTop - card.offsetHeight - body.clientWidth * .045;
   }
 
@@ -558,7 +564,7 @@ export class CardExperience {
     const kinds = cardOpeningEffects(this.#design);
     const jackSelected = kinds.includes(JACK_IN_THE_BOX);
     const jack = jackSelected && !quiet && !reducedMotion();
-    const jackAudio = jack && !silent ? Symbol() : null;
+    const jackAudio = jack && this.#design.openEffect.sound && !silent ? Symbol() : null;
     if (jackAudio) {
       this.#sounds.prepareJack();
       this.#music.hold(jackAudio);
@@ -646,6 +652,8 @@ export class CardExperience {
       this.#fitItems();
       for (const node of this.#inserts) node.tabIndex = 0;
       if (!calm) {
+        // Start the burst as the card emerges, before the invitation zooms in.
+        if (openingKind) void this.#surprise(openingKind);
         // Start just behind the V of the front pocket and fan out to the saved layout.
         const mouth = this.#envelope.insertOrigin;
         const animations = this.#inserts.map((node, index) => {
@@ -669,9 +677,6 @@ export class CardExperience {
       this.#envelope.enableClose();
       if (quiet) return;
       this.#options.onOpen?.();
-      if (!calm && this.#viewer.hidden) for (const kind of kinds) {
-        if (!isPaperOpening(kind) && !['butterfly-flock', 'boxing-glove', 'gilt-petal-burst', JACK_IN_THE_BOX, CARD_RISE_SPIN, CARD_PAPER_POPUP].includes(kind) && !isFlowerBloom(kind)) void this.#surprise(kind);
-      }
       if (reveal && this.#viewer.hidden) {
         // Để người nhận kịp thấy thiệp nằm trên phong thư (và hiệu ứng bất ngờ) rồi mới phóng to.
         if (openingEffects.length) await Promise.all(openingEffects);
@@ -774,18 +779,31 @@ export class CardExperience {
     }
   }
 
+  // Studio can change the ambient layers while the flap and inserts are moving.
+  // Keep their animated nodes attached instead of rebuilding the envelope.
+  updateEffects(document) {
+    this.#document = document;
+    this.#design = document.cardStudio;
+    this.#ambienceActive = true;
+    this.#renderAmbience();
+  }
+
   async #surprise(kind) {
-    if (this.signal.aborted || reducedMotion()) return;
-    this.#effectPlayback ??= new AbortController();
-    const signal = this.#effectPlayback.signal;
+    const playback = this.#effectPlayback;
+    const signal = playback?.signal;
+    if (!signal || signal.aborted || reducedMotion()) return;
     const design = { ...this.#design, openEffect: { ...this.#design.openEffect, kind } };
     if (playPaperSurprise(this.element, design, signal)) return;
     const plan = surprisePlan(design);
     if (!plan) return;
+    const motion = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
+    const stop = () => playback.abort();
+    motion.addEventListener('change', stop, { signal });
     try {
       const field = await (await particleEngine())?.mount(this.element);
-      if (field && !signal.aborted) await field.play(plan, { signal });
-    } catch { /* Không vẽ được hạt: trải nghiệm vẫn đầy đủ. */ }
+      if (field && !field.disposed && !signal.aborted) return await field.play(plan, { signal });
+    } catch { /* Use the same particle motion without WebGL. */ }
+    if (!signal.aborted && !motion.matches) playParticleFallback(this.element, kind, plan, signal);
   }
 
   #renderAmbience() {
@@ -793,7 +811,8 @@ export class CardExperience {
     const inViewer = effect.kinds.includes('butterfly-glide') && !this.#viewer.hidden;
     const parent = inViewer ? this.#viewer : this.element;
     if (this.#ambience.element.parentNode !== parent) parent.append(this.#ambience.element);
-    this.#ambience.render(effect);
+    if (!effect.kinds.length) this.#ambience.reset();
+    else this.#ambience.render(effect, this.#design.background);
   }
 
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
@@ -821,7 +840,8 @@ export class CardExperience {
   }
 
   openItem(kind, origin, { reveal = false, focus = true } = {}) {
-    this.#effectPlayback?.abort();
+    // Automatic zoom shares the opening timeline. Manual navigation still cancels it.
+    if (!reveal) this.#effectPlayback?.abort();
     if (this.#options.editItem?.(kind, { reveal })) return;
     this.#returnFocus = focus ? origin : null;
     this.#viewerKind = kind;

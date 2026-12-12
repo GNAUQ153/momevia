@@ -225,7 +225,7 @@ export async function playFlowerBloom(host, envelope, textures, { kind, intensit
   }
   const playbackDuration = spiral ? spiralFilledAt + spiralSpillDelay + spiralSpillDuration : duration;
   const maxPixelRatio = Math.min(globalThis.devicePixelRatio || 1, spiral ? 2 : compact ? 1.10 : 1.35);
-  const pixelBudget = spiral ? 2200000 : 460000;
+  const pixelBudget = 2200000;
   const started = performance.now();
   let frame;
   const stop = () => {

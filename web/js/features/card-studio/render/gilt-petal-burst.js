@@ -8,28 +8,37 @@ export async function playGiltPetalBurst(host, envelope, intensity, signal) {
   host.append(layer);
   const stage = layer.getBoundingClientRect();
   const origin = envelope.getBoundingClientRect();
+  if (!stage.width || !stage.height) { layer.remove(); return; }
+  const mouthX = (origin.left - stage.left + origin.width * .5) * layer.clientWidth / stage.width;
+  const mouthY = (origin.top - stage.top + origin.height * .48) * layer.clientHeight / stage.height;
+  const reach = Math.min(layer.clientWidth * .48, layer.clientHeight * .56, 380);
   const animations = [];
   const stop = () => animations.forEach(animation => animation.cancel());
   signal.addEventListener('abort', stop, { once: true });
   motion.addEventListener('change', stop);
   try {
-    for (let i = 0; i < 35 * intensity; i++) {
-      const particle = html('i', i % 8 === 0 ? 'petal' : i % 3 === 0 ? 'dot' : 'star');
-      const size = 3 + Math.random() * 10;
-      const angle = Math.random() * Math.PI * 2;
-      const distance = 55 + Math.random() * Math.min(stage.width * .62, 300);
-      const dx = Math.cos(angle) * distance;
-      const dy = Math.sin(angle) * distance - 65;
+    for (let i = 0; i < 18 + 16 * intensity; i++) {
+      const kind = i % 4 === 0 ? 'petal' : i % 3 === 0 ? 'dot' : 'star';
+      const particle = html('i', kind);
+      const size = (kind === 'petal' ? 22 : kind === 'dot' ? 5 : 15) * (.68 + Math.random() * .7);
+      const dx = (Math.random() * 2 - 1) * reach;
+      const lift = reach * (.3 + Math.random() * .64);
+      const spin = (Math.random() - .5) * 440;
       Object.assign(particle.style, {
-        left: `${origin.left - stage.left + origin.width * (.28 + Math.random() * .44)}px`,
-        top: `${origin.top - stage.top + origin.height * .25}px`, width: `${size}px`, height: `${size}px`,
+        left: `${mouthX + reach * (Math.random() - .5) * .3}px`,
+        top: `${mouthY}px`, width: `${size}px`, height: `${size}px`,
       });
       layer.append(particle);
-      animations.push(particle.animate([
-        { transform: 'translate(0,0) scale(.3)', opacity: 0 },
-        { opacity: 1, offset: .13 }, { opacity: .85, offset: .75 },
-        { transform: `translate(${dx}px,${dy}px) rotate(${Math.random() * 360}deg) scale(.25)`, opacity: 0 },
-      ], { duration: 900 + Math.random() * 750, delay: Math.random() * 240, easing: 'ease', fill: 'both' }));
+      const frames = Array.from({ length: 25 }, (_, step) => {
+        const t = step / 24;
+        const x = dx * t * (2 - t);
+        const y = -4 * lift * t * (1 - t) + reach * .24 * t * t;
+        const scale = .35 + .65 * Math.min(1, t * 5);
+        return { transform: `translate(${x}px,${y}px) rotate(${spin * t}deg) scale(${scale})`, opacity: Math.min(1, t * 7, (1 - t) * 3) };
+      });
+      animations.push(particle.animate(frames, {
+        duration: 1450 + Math.random() * 620, delay: 260 + Math.random() * 230, fill: 'both',
+      }));
     }
     await Promise.allSettled(animations.map(animation => animation.finished));
   } finally {

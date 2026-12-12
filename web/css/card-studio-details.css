@@ -3159,10 +3159,9 @@
   font-size: inherit;
 }
 
-/* 27. Lựa chọn dạng thả xuống (họa tiết, hiệu ứng, nhạc có sẵn): nút hiện lựa chọn hiện tại, danh sách xổ ngay bên dưới. */
+/* 27. Lựa chọn dạng thả xuống (họa tiết, hiệu ứng, nhạc có sẵn). */
 .cs-choice-menu {
-  display: grid;
-  gap: 6px;
+  min-width: 0;
 }
 .cs-choice-menu__trigger {
   display: flex;
@@ -3229,8 +3228,10 @@
 }
 .cs-choice-menu__list {
   --columns: 1;
-  position: relative;
+  position: fixed;
+  inset: auto;
   gap: 2px;
+  margin: 0;
   max-height: 320px;
   overflow-y: auto;
   padding: 6px;
@@ -3240,7 +3241,7 @@
   box-shadow: 0 14px 28px -18px rgb(43 34 48 / 45%);
   overscroll-behavior: contain;
 }
-.cs-choice-menu__list[hidden] {
+.cs-choice-menu__list:not(:popover-open) {
   display: none;
 }
 .cs-choice-menu__list .cs-choice {

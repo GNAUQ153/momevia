@@ -31,7 +31,7 @@ export async function playJackInTheBox(host, envelope, { intensity, signal, onPo
   layer.setAttribute('aria-hidden', 'true');
   layer.style.visibility = 'hidden';
   layer.append(spring, clown);
-  const scoped = Boolean(host.closest('dialog[open]'));
+  const scoped = Boolean(host.closest('dialog[open], .cs-studio'));
   if (scoped) layer.classList.add('cs-jack-surprise--scoped');
   (scoped ? host : document.body).append(layer);
 

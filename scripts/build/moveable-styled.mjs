@@ -34,7 +34,7 @@ export default function styled(css) {
     inject(element) {
       const doc = element?.ownerDocument || globalThis.document;
       const View = doc?.defaultView;
-      if (!doc || !View?.CSSStyleSheet || !('adoptedStyleSheets' in doc)) return { destroy() {} };
+      if (!doc || !View?.CSSStyleSheet || !('adoptedStyleSheets' in doc)) return { destroy() { } };
       let sheets = registry.get(doc);
       if (!sheets) registry.set(doc, sheets = new Map());
       let entry = sheets.get(className);

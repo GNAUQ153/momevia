@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 function bundle(filename, contents) {
-  return build({ absWorkingDir: root, stdin: { contents, resolveDir: root },
-    outfile: path.join(root, 'web/js/vendor', filename), bundle: true, minify: true, format: 'esm', target: 'es2022', legalComments: 'eof' });
+  return build({
+    absWorkingDir: root, stdin: { contents, resolveDir: root },
+    outfile: path.join(root, 'web/js/vendor', filename), bundle: true, minify: true, format: 'esm', target: 'es2022', legalComments: 'eof'
+  });
 }
 
 await Promise.all([

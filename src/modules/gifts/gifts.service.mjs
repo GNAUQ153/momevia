@@ -442,10 +442,14 @@ export class GiftService {
     requireActiveGift(gift);
     // Link previews are fetched without a recipient session. A gated gift gets
     // the default envelope, including when the request comes from its owner.
-    if ((gift.access?.open ?? 'link') !== 'link' || Object.hasOwn(gift, 'passwordHash')
-      || gift.deliveryMode === 'roster' || ['self', 'list'].includes(gift.recipientMode)
-      || (gift.documentSnapshot && this.canvas && !this.canvas.flags.read)) return null;
-    return gift;
+    return this.openToLink(gift) ? gift : null;
+  }
+  // Thiệp mở được chỉ bằng link thường (không mật khẩu, không mã mời, không danh sách người nhận):
+  // dùng chung cho ảnh xem trước link và nút người nhận chia sẻ thiệp lên story.
+  openToLink(gift) {
+    return (gift.access?.open ?? 'link') === 'link' && !Object.hasOwn(gift, 'passwordHash')
+      && gift.deliveryMode !== 'roster' && !['self', 'list'].includes(gift.recipientMode)
+      && !(gift.documentSnapshot && this.canvas && !this.canvas.flags.read);
   }
   async publicGift(slug, invite, token, grant) {
     const gift = await this.validatePublicSlug(slug, invite, { includeInboxCounts: false });
@@ -531,7 +535,8 @@ export class GiftService {
     const rsvp = rsvpView(gift, receipt, canSend);
     return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}),
       ...(gift.deliveryMode === 'single' && receipt ? { rsvpName: receipt.name } : {}),
-      recipientCount: undefined, receiptId: receipt?.id, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
+      recipientCount: undefined, receiptId: receipt?.id, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled },
+      shareable: giftStatus(gift, Date.now()) === 'active' && this.openToLink(gift) };
   }
   async respondRsvp(slug, invite, token, body, grant) {
     const gift = await this.validatePublicSlug(slug, invite);

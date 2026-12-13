@@ -19,9 +19,9 @@ function picker(group) {
     '</div></fieldset>';
 }
 
-function markup() {
-  return `<div class="social-panel">
-    <h2>${text('social.heading')}</h2>
+function markup(recipient) {
+  return `<div class="social-panel${recipient ? ' social-panel--recipient' : ''}">
+    <h2>${text(recipient ? 'social.recipientHeading' : 'social.heading')}</h2>
     <div class="social-stage" aria-busy="true">
       <canvas hidden ${attr('aria-label', 'social.preview')}></canvas>
       <video hidden playsinline controls ${attr('aria-label', 'social.preview')}></video>
@@ -38,6 +38,7 @@ function markup() {
         <p class="social-note">${text('social.privacy')}</p>
       </details>
       <p class="social-limited" hidden>${text('social.limited')}</p>
+      ${recipient ? `<p class="social-story-hint">${text('social.storyHint')}</p>` : ''}
       <div class="social-actions">
         <button type="button" data-copy-image class="btn btn--outline" hidden>${icon('copy', 16)}${text('social.copyImage')}</button>
         <button type="button" data-save class="btn btn--dark" disabled>${icon('download', 16)}${text('social.download')}</button>
@@ -61,12 +62,18 @@ function canCopyImage(file) {
     (!ClipboardItem.supports || ClipboardItem.supports(file.type));
 }
 
-export function openSocialShare({ openModal, modal, api, slug, id, url, limited }) {
+// recipient: người nhận chia sẻ thiệp đang xem ({ document, statusQuery }). Dùng API công khai của thiệp
+// thay cho API chủ thiệp, không ghi thống kê của người gửi và chép sẵn link để dán vào story.
+export function openSocialShare({ openModal, modal, api, slug, id, url, limited, recipient }) {
   const link = new URL(url);
   if (link.search || link.hash || !['https:', 'http:'].includes(link.protocol)) throw new Error('INVALID_SHARE_URL');
-  const route = '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
-  const preview = '/api/gifts/gifts/' + encodeURIComponent(slug) + '/share-preview.jpg';
-  openModal(markup());
+  const publicRoute = '/gifts/gifts/' + encodeURIComponent(slug);
+  const route = recipient ? publicRoute : '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
+  const statusRoute = recipient ? publicRoute + '/status' + (recipient.statusQuery || '') : route + '/status';
+  const preview = '/api' + publicRoute + '/share-preview.jpg';
+  const track = recipient ? () => {} : trackGiftAction;
+  if (recipient) limited = false;
+  openModal(markup(Boolean(recipient)));
   const root = modal.querySelector('.social-panel');
   const get = selector => root.querySelector(selector);
   const canvas = get('canvas'), video = get('video'), send = get('[data-send]'), save = get('[data-save]');
@@ -147,9 +154,16 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited 
     help.textContent = '';
   }
   async function initialize() {
-    const result = limited ? await api.get(route + '/status', { signal }) : await api.get(route, { signal });
-    signal.throwIfAborted();
-    cover = limited ? { ...result, limited, preview } : result.cover;
+    if (recipient) {
+      // Người nhận đã có bản thiệp công khai; chỉ cần mốc phiên bản để phát hiện thiệp bị thu hồi hoặc sửa sự kiện.
+      const status = await api.get(statusRoute, { signal });
+      signal.throwIfAborted();
+      cover = { eventVersion: status.eventVersion, recipientMode: 'manual', document: structuredClone(recipient.document) };
+    } else {
+      const result = limited ? await api.get(statusRoute, { signal }) : await api.get(route, { signal });
+      signal.throwIfAborted();
+      cover = limited ? { ...result, limited, preview } : result.cover;
+    }
     load = createSocialArt(cover, '/api' + route, url, signal);
     controls();
   }
@@ -157,7 +171,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited 
   async function valid(token) {
     if (!current(token)) return false;
     try {
-      const version = await api.get(route + '/status', { signal, cache: 'no-store' });
+      const version = await api.get(statusRoute, { signal, cache: 'no-store' });
       if (!current(token)) return false;
       if (version.contentRevision === cover.contentRevision && version.eventVersion === cover.eventVersion) return true;
       fail('stale');
@@ -271,7 +285,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited 
     anchor.download = checked.name;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
-    if (checked.type === 'image/png') trackGiftAction('image_downloaded', id);
+    if (checked.type === 'image/png') track('image_downloaded', id);
   });
   copyImage.onclick = () => withFile(async (checked, token) => {
     if (!canCopyImage(checked)) return;
@@ -285,20 +299,25 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && file) void withFile();
   }, { signal });
-  send.onclick = () => withFile(async (checked, token) => {
+  send.onclick = () => {
+    // Instagram không nhận link kèm ảnh: chép link ngay trong cú chạm để người nhận dán vào nhãn dán Liên kết.
+    if (recipient) navigator.clipboard?.writeText(url).then(() => { recipient.copied = true; }, () => {});
+    return withFile(async (checked, token) => {
     try {
       // A slow status check can outlive the browser's transient user activation.
       if (navigator.userActivation?.isActive === false) {
         help.textContent = t('social.failed');
         return;
       }
-      trackGiftAction('share_opened', id);
+      track('share_opened', id);
       await navigator.share({ files: [checked] });
-      trackGiftAction('share_completed', id);
+      track('share_completed', id);
+      if (recipient?.copied && current(token)) help.textContent = t('social.linkCopied');
     } catch (error) {
       if (current(token) && error.name !== 'AbortError') help.textContent = t('social.failed');
     }
-  });
+    });
+  };
   void update();
   return () => { controller.abort(); releaseMedia(); };
 }

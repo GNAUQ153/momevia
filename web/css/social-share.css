@@ -306,3 +306,48 @@
     gap: 2px;
   }
 }
+/* Nút người nhận chia sẻ thiệp lên story: nổi giữa cạnh dưới, đè lên phông nền của thiệp. */
+.recipient-share {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 20;
+  transform: translateX(-50%);
+  animation: recipient-share-in .4s ease-out both;
+}
+.recipient-share--flow {
+  position: static;
+  display: flex;
+  justify-content: center;
+  padding-block: 16px max(24px, env(safe-area-inset-bottom));
+  transform: none;
+  animation: none;
+}
+.recipient-share[hidden] {
+  display: none;
+}
+.recipient-share__button {
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mode-panel, #fff) 92%, transparent);
+  box-shadow: 0 6px 20px rgba(64, 37, 87, .18);
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+.social-story-hint {
+  font-size: 13px;
+  color: var(--muted, #6b6177);
+}
+@keyframes recipient-share-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recipient-share {
+    animation: none;
+  }
+}

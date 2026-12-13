@@ -249,7 +249,7 @@ try {
     navigator.share = undefined;
     Object.defineProperty(navigator, 'clipboard', { value: { write: async ([item]) => {
       globalThis.copied = await item.getType('image/png');
-    } } });
+    }, writeText: async value => { globalThis.copiedText = value; } } });
     globalThis.document.querySelector('[data-action="social-share"]').setAttribute('data-protected', '');
   });
   await click('[data-action="social-share"]');
@@ -271,6 +271,39 @@ try {
   for (const selector of ['[data-send]', '[data-format="card"]', '[data-format="video"]', '[data-toggle="name"]']) {
     assert.equal(await panel.locator(selector).isVisible(), false);
   }
+  await page.evaluate(() => globalThis.dispose());
+  // Người nhận chia sẻ lên story: dùng API công khai của thiệp, ẩn tên/lời chúc và chép sẵn link thiệp.
+  await page.evaluate(async () => {
+    const { openSocialShare } = await import('/js/features/gifts/social-share.js');
+    const { createCardDesign } = await import('/js/shared/card-studio/index.js');
+    const { t } = await import('/js/core/i18n.js');
+    const modal = globalThis.document.querySelector('#modal-root');
+    globalThis.paths = [];
+    globalThis.sent = null;
+    navigator.canShare = () => true;
+    navigator.share = async payload => { globalThis.sent = payload.files[0].type; };
+    const dispose = openSocialShare({
+      openModal(body) { modal.innerHTML = '<div class="modal-backdrop"><div class="dialog">' + body + '</div></div>'; }, modal,
+      api: { get: async path => { globalThis.paths.push(path); return { status: 'active', eventVersion: 0 }; } },
+      slug: 'demo', id: 'demo', url: 'https://example.test/g/demo',
+      recipient: { statusQuery: '?r=receipt', document: { cardStudio: createCardDesign({ templateId: 'cherry-post', copy: t }),
+        bindings: { recipientName: { value: 'Ngọc Ánh' }, senderName: { value: 'Minh' }, message: { value: 'Lời chúc riêng tư' } } } },
+    });
+    globalThis.dispose = () => { dispose(); modal.replaceChildren(); };
+  });
+  await ready();
+  assert.equal(await panel.locator('h2').innerText(), 'Chia sẻ thiệp lên story');
+  assert.equal(await panel.locator('.social-story-hint').isVisible(), true);
+  assert.equal(await panel.locator('[data-layout="story"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator('[data-toggle="name"]').isChecked(), false);
+  await verifyQr(await download(), 1920);
+  await click('[data-send]');
+  assert.equal(await page.evaluate(() => globalThis.sent), 'image/png');
+  assert.equal(await page.evaluate(() => globalThis.copiedText), regular);
+  await page.waitForFunction(() => /Liên kết/.test(globalThis.document.querySelector('.social-help').textContent));
+  const paths = await page.evaluate(() => globalThis.paths);
+  assert(paths.length > 0 && paths.every(path => path === '/gifts/gifts/demo/status?r=receipt'), JSON.stringify(paths));
+  await shot('recipient');
   await page.evaluate(() => globalThis.dispose());
   assert.deepEqual(errors, []);
   console.log('PASS social sharing, QR decode, video playback and version guard');

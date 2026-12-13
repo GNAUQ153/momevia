@@ -585,6 +585,31 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         })
         : mountRetiredPlayer(host);
       routeController = { dispose: () => { lifetime.abort(); player.dispose(); } };
+      // Người nhận chia sẻ thiệp lên story: chỉ với thiệp mở bằng link thường (server xác nhận qua cờ shareable).
+      if (card && gift.shareable && gift.url) {
+        const bar = document.createElement('div');
+        // Thiệp mời cuộn để đọc chi tiết và RSVP: đặt nút ở cuối trang thay vì nổi đè lên nút RSVP.
+        bar.className = 'recipient-share' + (invitation ? ' recipient-share--flow' : '');
+        // Chỉ hiện sau lần chạm đầu vào thiệp, để lời nhắc mở phong thư vẫn là điểm chú ý đầu tiên.
+        bar.hidden = true;
+        const reveal = () => { bar.hidden = false; };
+        host.addEventListener('click', reveal, { once: true, signal: lifetime.signal });
+        host.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) reveal(); }, { signal: lifetime.signal });
+        bar.innerHTML = `<button type="button" class="btn btn--outline recipient-share__button">${icon('send', 18)}<span>${text('social.recipientLaunch')}</span></button>`;
+        host.after(bar);
+        const button = bar.querySelector('button');
+        button.addEventListener('click', async () => {
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            const { openSocialShare } = await import('../features/gifts/social-share.js');
+            if (!button.isConnected || lifetime.signal.aborted) return;
+            const dispose = openSocialShare({ openModal, modal, api, slug: id, id: gift.id, url: gift.url,
+              recipient: { document: gift.documentSnapshot, statusQuery: query } });
+            disposeModal = dispose;
+          } finally { button.disabled = false; }
+        }, { signal: lifetime.signal });
+      }
       if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster') {
         gateTools.addChangeRecipient(main, id, () => {
           if (!hasInitialReceipt) return void render();

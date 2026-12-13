@@ -32,6 +32,8 @@ export async function buildClientBundles(){
  html=html.replace('src="/js/app.js"',`src="${url(entry)}" data-app-build="${sourceRevision}"`).replace('</head>',[...preloads].map(file=>`<link rel="modulepreload" href="${url(file)}" />`).join('\n')+'\n</head>');
  const metadata={...js.metafile,outputs:{...js.metafile.outputs,...css.metafile.outputs,...catalogCss.metafile.outputs}};
  fs.writeFileSync(path.join(outdir,'metafile.json'),JSON.stringify(metadata,null,2)+'\n');
+ // Chunk rỗng (0 byte) bị bỏ sót khi tải/giải nén trên Hostinger, gây 404 khi import: ghi module rỗng hợp lệ thay thế
+ for(const file of Object.keys(js.metafile.outputs).filter(f=>f.endsWith('.js')))if(fs.statSync(path.resolve(root,file)).size===0)fs.writeFileSync(path.resolve(root,file),'export{};\n');
  for(const file of [...Object.keys(js.metafile.outputs),...Object.keys(css.metafile.outputs),...Object.keys(catalogCss.metafile.outputs)].filter(f=>/\.(js|css)$/.test(f)))fs.writeFileSync(path.resolve(root,file)+'.br',brotliCompressSync(fs.readFileSync(path.resolve(root,file)),{params:{[constants.BROTLI_PARAM_QUALITY]:11}}));
  const qrLicense=['LICENSE','LICENSE.txt','LICENSE.md'].map(file=>path.join(root,'node_modules/qrcode-generator',file)).find(file=>fs.existsSync(file));
  if(qrLicense)fs.copyFileSync(qrLicense,path.join(outdir,'QRCODE_LICENSE.txt'));

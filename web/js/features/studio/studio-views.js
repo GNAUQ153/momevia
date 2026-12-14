@@ -31,7 +31,6 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
       <div class="studio-space__intro">
         <p class="studio-space__greeting">${text('studio.space.welcome', { name: state.user.name })}</p>
         <h1>${text('shell.pages.studio')}</h1>
-        <p class="studio-space__lead">${text('studio.workspaceHint')}</p>
         <div class="studio-space__hero-actions">
           <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
           <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text('studio.space.hero.explore')}</a>
@@ -90,6 +89,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         ${media}
         <div class="my-gift-detail">
           <h3 data-studio-item-title>${e(draft.title)}</h3>
+          ${trash ? '' : `<small hidden data-published-edit>${text('studio.drafts.publishedEdit')}</small>`}
           <p>${trash ? text('studio.trash.deletedAt', { date }) : text('studio.drafts.revision', { revision: Number(draft.revision), date })}</p>
         </div>
         <div class="my-gift-actions">
@@ -141,9 +141,15 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     // Thiệp sắp hết hạn: nút Gia hạn nằm ngay trong dòng cảnh báo thay vì giấu trong menu.
     const expiring = active && gift.expiringSoon;
     const renewal = canRenew && !expiring ? renewButton() : '';
-    const results = (gift.recipientMode && gift.recipientMode !== 'manual') || (gift.deliveryMode === 'single' && gift.invitation)
+    const results = !gift.hasAttendance && ((gift.recipientMode && gift.recipientMode !== 'manual') || (gift.deliveryMode === 'single' && gift.invitation))
       ? `<button type="button" data-action="recipient-results" data-id="${slug}">${icon('users', 17)} ${text('recipient.results.button', { count: Number(gift.recipientCount || 0) })}</button>` : '';
-    const recipient = gift.deliveryMode === 'roster' ? text('delivery.roster')
+    const attendance = gift.hasAttendance ? `<button type="button" class="btn btn--outline" data-action="recipient-results" data-id="${slug}">${icon('users', 17)} ${text('recipient.results.attendance', { count: Number(gift.attendanceCount || 0) })}</button>` : '';
+    const prioritizeAttendance = gift.hasAttendance && !gift.replyCount && !gift.unreadCount;
+    const inbox = `<button type="button"${prioritizeAttendance ? '' : ' class="btn btn--outline studio-row__inbox"'} data-action="gift-inbox" data-id="${slug}">
+      ${icon('message-circle', 17)} ${text('studio.gifts.replies', { count: Number(gift.replyCount || 0) })}
+      <span class="studio-row__unread" data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span>
+    </button>`;
+    const recipient = gift.deliveryMode === 'roster' ? text('recipient.results.button', { count: Number(gift.recipientCount || 0) })
       : ['list', 'self'].includes(gift.recipientMode) ? text('recipient.mode.' + gift.recipientMode)
       : gift.recipientName ? text('studio.gifts.recipientName', { name: gift.recipientName }) : text('studio.gifts.anonymousLabel');
     // Gói thiệp: chip lượt người nhận và nút mua thêm khi thiệp nhận tên qua link chung hoặc danh sách.
@@ -167,16 +173,14 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         <ul class="studio-row__meta">
           <li data-studio-item-recipient>${icon(gift.deliveryMode === 'roster' || ['list', 'self'].includes(gift.recipientMode) ? 'users' : 'user', 16)}<span>${recipient}</span></li>
           <li>${icon('calendar', 16)}<span>${text('studio.gifts.expiry', { date: { format: 'date', value: gift.expiresAt } })}</span></li>
+          ${attendance && !prioritizeAttendance ? `<li>${attendance}</li>` : ''}
           ${planChip ? `<li>${planChip}</li>` : ''}
         </ul>
         ${gift.invitation ? `<div class="studio-row__event">${icon('clock', 16)}${ownerEventDetails(gift)}</div>` : ''}${warning}
       </div>
       <div class="my-gift-actions">${share}
-        <button type="button" class="btn btn--outline studio-row__inbox" data-action="gift-inbox" data-id="${slug}">
-          ${icon('message-circle', 17)} ${text('studio.gifts.replies', { count: Number(gift.replyCount) })}
-          <span class="studio-row__unread" data-unread-count>${gift.unreadCount ? text('studio.gifts.unread', { count: Number(gift.unreadCount) }) : ''}</span>
-        </button>
-        ${moreActions(linkActions, ownerGiftActions(gift, { menu: true }) + results + planAction + renewal, archive, revoke)}
+        ${prioritizeAttendance ? attendance : inbox}
+        ${moreActions(linkActions, ownerGiftActions(gift, { menu: true }) + results + (prioritizeAttendance ? inbox : '') + planAction + renewal, archive, revoke)}
       </div>
     </article>`;
   }

@@ -124,7 +124,7 @@ const OBJECT_KEYS = Object.freeze({
   decor: ['id', 'stickerId', 'assetId', 'effect', 'tint', 'x', 'y', 'layer'],
   utility: ['kind', 'style', 'font', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
-  element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'props'],
+  element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
   sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
@@ -290,6 +290,11 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
   // Nhóm: các phần tử cùng mã nhóm được chọn và di chuyển cùng nhau trong Studio.
   optional(element, 'group', value => identifier(value, `${path}.group`));
   const props = element.props;
+  optional(element, 'followEvent', value => {
+    boolean(value, path + '.followEvent');
+    if (element.type !== 'text' && !(element.type === 'utility' && ['calendar', 'countdown', 'dateTime', 'map'].includes(props?.kind)))
+      fail(path + '.followEvent', 'Chỉ áp dụng cho địa điểm, bản đồ và thời gian sự kiện.');
+  });
   const at = `${path}.props`;
   if (element.type === 'text') {
     object(props, at, OBJECT_KEYS.text, ['text', 'font', 'size', 'color', 'align']);

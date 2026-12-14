@@ -231,7 +231,7 @@ html[data-color-mode="dark"] #main :is(.landing-kicker, .landing-hero__emphasis,
   color: var(--mode-pink);
 }
 
-html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-space__lead, .studio-row__meta, .studio-space__result, .mkt-faq__item p) {
+html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-row__meta, .studio-space__result, .mkt-faq__item p) {
   color: var(--mode-muted);
 }
 
@@ -365,6 +365,21 @@ html[data-color-mode="dark"] :is(.dialog, .create-dialog, .create-choice, .admin
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #modal-root .modal-backdrop {
+  background: rgb(9 5 17 / 72%);
+}
+
+html[data-color-mode="dark"] #modal-root .modal-backdrop > .dialog {
+  border: 1px solid var(--mode-edge);
+  box-shadow: 0 20px 56px rgb(0 0 0 / 44%);
+}
+
+html[data-color-mode="dark"] .recipient-results .recipient-totals {
+  background: var(--mode-raised);
+  border: 1px solid var(--mode-edge);
+  padding-inline: 8px;
 }
 
 html[data-color-mode="dark"] :is(.create-dialog__heading h2, .create-choice strong, .create-dialog__more, .dialog h2) {

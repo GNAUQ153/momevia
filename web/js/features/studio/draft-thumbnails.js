@@ -22,7 +22,9 @@ function loadDocument(get, id, revision) {
   const key = id + ':' + revision;
   if (!documents.has(key)) {
     if (documents.size >= CACHE_LIMIT) documents.delete(documents.keys().next().value);
-    documents.set(key, get('/designs/designs/' + encodeURIComponent(id)).then(result => result?.design?.document ?? null)
+    documents.set(key, get('/designs/designs/' + encodeURIComponent(id)).then(result => ({
+      document: result?.design?.document, publishedEdit: Boolean(result?.design?.publishedEdit),
+    }))
       .catch(error => {
         documents.delete(key);
         throw error;
@@ -40,10 +42,12 @@ function entryCard(design, { cardPages, pageCard }) {
 async function paint(thumb, get, signal) {
   thumb.dataset.state = 'loading';
   try {
-    const [[{ CardView }, model, { cardText }], document] = await Promise.all([
+    const [[{ CardView }, model, { cardText }], { document, publishedEdit }] = await Promise.all([
       loadModules(), loadDocument(get, thumb.dataset.draftThumb, thumb.dataset.revision),
     ]);
     if (signal.aborted || !thumb.isConnected) return;
+    const editLabel = thumb.closest('.studio-row')?.querySelector('[data-published-edit]');
+    if (editLabel) editLabel.hidden = !publishedEdit;
     const design = document?.cardStudio;
     if (!design?.card || design.items?.card?.enabled === false) {
       thumb.dataset.state = 'none';

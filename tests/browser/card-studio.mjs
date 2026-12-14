@@ -485,6 +485,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const eventFold = settings.locator('.cs-event-section');
         await eventFold.getByLabel('Ngày', { exact: true }).fill(new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10));
         await eventFold.getByLabel('Giờ', { exact: true }).fill('18:30');
+        assert.equal(await eventFold.locator('.cs-event-section__meta').isVisible(), false, 'Không lặp lại thông tin khi đang nhập');
+        await eventFold.locator('summary').click();
         await eventFold.locator('.cs-event-section__meta').getByText('18:30', { exact: false }).waitFor();
         await editor.locator('[data-editor-action="preview"]').click();
         const preview = page.locator('.cs-preview');
@@ -592,6 +594,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert(noticeBox && noticeBox.x >= 0 && noticeBox.x + noticeBox.width <= 320 && noticeBox.height <= 120);
     assert.equal(await notice.getByRole('button').count(), 3);
     await shot(page, 'studio-send-notice-mobile.png');
+    for (const [width, height] of [[320, 568], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      const view = await studio.locator('.cs-canvas__view').boundingBox();
+      assert(view?.height >= 90, `Canvas remains visible with validation open at ${width} × ${height}`);
+      const tabs = await studio.locator('.cs-stage-tabs').boundingBox();
+      const zoom = await studio.locator('.cs-zoom').boundingBox();
+      assert(!zoom || zoom.y >= tabs.y + tabs.height, 'Zoom controls must not cover the stage tabs');
+    }
+    await page.setViewportSize({ width: 320, height: 740 });
     await notice.getByRole('button', { name: 'Đóng', exact: true }).click();
     await notice.waitFor({ state: 'hidden' });
     assert.equal(await action('publish').evaluate(node => node === node.ownerDocument.activeElement), true);
@@ -887,6 +898,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const cardArea = studio.locator('.cs-canvas');
     await savedStatus.waitFor();
     const canvasTop = (await cardArea.boundingBox()).y;
+    const longName = 'Nguyễn Hoàng Phương Thảo – Bé Mây của cả nhà 💗';
+    await recipientField.fill(longName);
+    const nameBox = page.locator('.cs-editor .cs-el__text').filter({ hasText: longName });
+    await nameBox.waitFor();
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await page.waitForFunction(box => {
+      const line = box.firstElementChild;
+      return line && line.offsetHeight <= box.clientHeight && line.scrollWidth <= box.clientWidth;
+    }, await nameBox.elementHandle());
+    assert.equal(await recipientField.inputValue(), longName, 'Thu chữ trong khung, không cắt tên đã nhập');
     await recipientField.fill('Minh Anh');
     assert.equal(await saveStatus.getAttribute('data-tone'), 'pending');
     assert.equal((await cardArea.boundingBox()).y, canvasTop);
@@ -910,6 +931,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (const [placeholder, value] of [['Lời nhắn của bạn', 'Chúc bạn một tuổi mới rực rỡ.'], ['Tên người gửi', 'Khôi']]) {
       await page.locator('.cs-panel__back').click();
       await page.locator('.cs-editor .cs-el--text').filter({ hasText: placeholder }).click();
+      if (placeholder === 'Lời nhắn của bạn') {
+        const letter = 'Chúc bạn tuổi mới nhiều niềm vui. Hẹn gặp vào thứ Bảy ở quán cũ nhé! 🌿\n\n'.repeat(11).trim();
+        await page.locator('.cs-panel textarea').fill(letter);
+        const box = studio.locator('.cs-editor .cs-el__message[data-fitted]').first();
+        await box.waitFor();
+        assert.equal(await box.textContent(), letter);
+        assert(await box.evaluate(node => node.firstElementChild.offsetHeight <= node.clientHeight &&
+          node.firstElementChild.scrollWidth <= node.clientWidth));
+      }
       await page.locator('.cs-panel textarea').fill(value);
     }
 
@@ -1411,7 +1441,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const titleBox = await draftTitle.boundingBox();
       const saveState = await studio.locator('.editor-save-status').boundingBox();
       assert(titleBox && titleBox.width >= 96 && saveState && saveState.y >= titleBox.y + titleBox.height);
-      assert(saveState.x + saveState.width < (await action('preview').boundingBox()).x);
+      const previewBox = await action('preview').boundingBox();
+      assert(saveState.y + saveState.height <= previewBox.y || saveState.x + saveState.width < previewBox.x,
+        'Trạng thái lưu nằm trên hoặc bên trái nút Xem trước');
       await toggle.click();
       assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
       await settings.waitFor({ state: 'hidden' });

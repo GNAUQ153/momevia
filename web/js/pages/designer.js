@@ -16,6 +16,7 @@ import { CardStudio } from "../features/card-studio/studio/studio.js";
 import { selectControl } from "../ui/select.js";
 import { openCardPreview } from "../features/card-studio/preview-dialog.js";
 import { createSendNotice } from "../features/card-studio/studio/send-notice.js";
+import { emptyMainCard } from "../features/card-studio/studio/sending.js";
 
 const newId = () => globalThis.crypto.randomUUID();
 
@@ -42,6 +43,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     : design?.publishedEdit ? 'gift.contentEdit.apply' : 'cardStudio.top.publish');
   const editCount = () => ({ edited: design.contentEdit.edited, limit: design.contentEdit.available_edit });
   let hasDefinition = true;
+  let publishedReply;
   const dialogs = new Set();
   let disposed = false, design = null, store = null, session = null, unsubscribe = null;
   let catalogSets = null, catalogStickers = null, catalogTopics = null, catalogResources = null, cardPlan = null;
@@ -201,6 +203,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         ? () => (planStatus ??= request(`/designs/designs/${encodeURIComponent(design.id)}/card-plan`).catch(() => { planStatus = null; return null; }))
         : null,
       publishedEdit: Boolean(design.publishedEdit),
+      publishedReply,
+      catalogEditor: Boolean(catalogPath),
       commit,
       upload: uploadPhoto,
       canUploadDesignMedia: user?.role === 'admin',
@@ -251,6 +255,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const { gift } = await request(`/gifts/gifts/mine/${encodeURIComponent(design.publishedEdit.slug)}`);
       if (!gift.contentEdit) throw new Error(t('gift.contentEdit.unsupported'));
       design.contentEdit = gift.contentEdit;
+      // Cập nhật nội dung không thay được quyền địa chỉ đã chia sẻ.
+      publishedReply = gift.access?.send === 'disabled' ? false
+        : gift.deliveryMode && design.document.cardStudio?.mode === 'greeting' ? true : undefined;
     }
     hasDefinition = defined;
     if (!design.document.cardStudio) {
@@ -409,6 +416,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     closePreview?.();
     const document = structuredClone(store.get().document);
     if (!catalogPath && !design.publishedEdit) document.personalization = { version: 1, mode: 'manual' };
+    if (publishedReply != null) {
+      const card = document.cardStudio;
+      if (card.mode === 'invitation') card.replyCard = { ...card.replyCard, enabled: publishedReply };
+      else card.event = { ...card.event, reply: publishedReply };
+    }
     closePreview = openCardPreview({
       document, assetUrl, signal, dialogs,
       sendLabel: catalogPath || design.publishedEdit ? publishLabel() : undefined,
@@ -419,6 +431,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
 
   // Xuất bản: lưu → kiểm tra trước → chọn quyền truy cập → tạo quà → trang thành công có link và QR.
   let deliveryDraft;
+  const confirmCard = document => !emptyMainCard(document) || globalThis.confirm(t('editor.access.emptyCard'));
   async function publish() {
     if (publishing) return;
     cancelLeaveWait();
@@ -426,7 +439,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       if (assetPending) throw new Error(t('editor.save.waitPhoto'));
       return guest.prompt('publish');
     }
-    if (design.publishedEdit && !globalThis.confirm(t('gift.contentEdit.confirm', editCount()))) return;
+    if (design.publishedEdit && (!confirmCard(store.get().document) || !globalThis.confirm(t('gift.contentEdit.confirm', editCount())))) return;
     publishing = true;
     const control = main.querySelector('[data-editor-action="publish"]');
     control.disabled = true;
@@ -469,6 +482,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       }
       sendNotice.clear();
       const document = store.get().document;
+      if (!confirmCard(document)) return;
       const savedNames = document.personalization?.names ?? [];
       deliveryDraft ??= { mode: savedNames.length ? 'roster' : 'single',
         rows: savedNames.map(({ name }) => ({ name, displayName: '', password: '' })) };
@@ -496,7 +510,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
       publishing = false;
       toast(message("editor.publish.done"));
-      await navigate(`/success/${encodeURIComponent(result.gift.slug)}`);
+      // Keep names in this page transition only. Never pass passwords or persist names in history.
+      const openingNames = options.delivery.rows?.map(row => row.name.trim().normalize('NFC'));
+      await navigate(`/success/${encodeURIComponent(result.gift.slug)}`, { openingNames });
     } catch (error) {
       if (error.code !== "PUBLISH_BLOCKED") throw error;
       if (!design.publishedEdit && await offerCardPlan(error.details)) return;

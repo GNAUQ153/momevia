@@ -1,4 +1,6 @@
 import { mountRsvp } from '../../gifts/rsvp.js';
+import { editDetailElement } from '../../../shared/card-studio/detail-pages.js';
+import { addBlankCardText } from './sending.js';
 import { mountCardReply } from '../../gifts/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
@@ -125,7 +127,7 @@ export class CardStudio {
    *   upload: (file: File) => Promise<string>, uploadAudio: (file: File) => Promise<string>, assetUrl: (id: string) => string, onError: (error: Error) => void,
    *   signal: AbortSignal, title: HTMLElement, status: HTMLElement, notices: HTMLElement[],
    *   mountEditorHeader: (brand: HTMLElement, signal: AbortSignal) => void, flushSave: () => Promise<void>,
-   *   backLabel: object, publishLabel: object }} host
+   *   backLabel: object, publishLabel: object, catalogEditor?: boolean, publishedReply?: boolean }} host
    */
   constructor(host) {
     this.#host = host;
@@ -711,6 +713,7 @@ export class CardStudio {
       openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
       catalogTopics: studio.#host.catalogTopics,
       publishedEdit: studio.#host.publishedEdit,
+      publishedReply: studio.#host.publishedReply,
       resourceOptions,
       pageId: () => studio.#pageId,
       selectPage: id => studio.#selectPage(id),
@@ -837,14 +840,17 @@ export class CardStudio {
       selectElements: ids => studio.#selectMany(ids),
       clearSelection: () => studio.#select(null),
       update,
-      updateBinding: (key, value) => studio.#safe(() => studio.#host.commit(next => { next.document.bindings[key].value = value; },
-        t('cardStudio.history.text'), { merge: `binding.${key}` })),
+      updateBinding: (key, value) => studio.#safe(() => studio.#host.commit(next => {
+        next.document.bindings[key].value = value;
+        if (value.trim() && !studio.#host.catalogEditor && studio.#pageId === 'main')
+          addBlankCardText(next.document.cardStudio, font => preferredResource('font', CARD_CHOICES.font, font));
+      }, t('cardStudio.history.text'), { merge: `binding.${key}` })),
       updateElement: (id, mutate, key, merge = true) => update((design, document) => {
         const item = find(design, id);
         if (!item) return;
         const previous = item.props.assetId;
         const prizePhotos = item.props.prizes?.map(prize => prize.assetId).filter(Boolean);
-        mutate(item);
+        editDetailElement(item, mutate);
         if (prizePhotos?.length) releaseUnusedAssets(document, prizePhotos);
         if (previous && previous !== item.props.assetId) releaseUnusedAssets(document, [previous]);
       },
@@ -1469,7 +1475,7 @@ export class CardStudio {
     this.#detailsSignature = signature;
     const previous = this.#detailsView;
     const invitation = design.mode === 'invitation';
-    const enabled = invitation ? cardRsvpEnabled(design) : design.event?.reply;
+    const enabled = this.#host.publishedReply ?? (invitation ? cardRsvpEnabled(design) : design.event?.reply);
     const mountResponse = enabled ? (host, signal) => {
       const config = design.replyCard;
       if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config });

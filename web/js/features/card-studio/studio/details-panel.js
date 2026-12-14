@@ -1,4 +1,5 @@
 import { t } from '../../../core/i18n.js';
+import { setCardEventField } from '../../../shared/card-studio/detail-pages.js';
 import { createButton } from '../../../ui/controls.js';
 import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_LIMITS, DETAIL_PAGE_TEMPLATES, cardPages } from '../../../shared/card-studio/index.js';
 import { customPageTitle, detailCustomPages, detailsMode } from '../render/details.js';
@@ -382,7 +383,7 @@ function blockList(api, set) {
 // Thông tin sự kiện điền một lần: các phần Lịch, Đếm ngược, Địa điểm và xác nhận tham dự cùng dùng.
 function eventSection(api, set) {
   const label = t('cardStudio.history.event');
-  const write = key => value => api.update(design => { design.event = { ...(design.event ?? {}), [key]: value }; }, label, { merge: `event.${key}` });
+  const write = key => value => api.update(design => setCardEventField(design, key, value, t), label, { merge: `event.${key}` });
   const input = (key, options = {}) => set.add(textInput({ label: t(`cardStudio.event.${key}`), read: design => design.event?.[key] ?? '', write: write(key), ...options }));
   const event = api.design().event ?? {};
   // Khung gập lại vẫn cho thấy đã điền gì: tên · ngày giờ · địa điểm.
@@ -432,7 +433,7 @@ function pageTemplates(api, set) {
     const full = cardPages(design).length >= CARD_LIMITS.pages;
     for (const choice of choices) choice.disabled = full;
   } });
-  return section(t('cardStudio.page.templatesTitle'), html('p', 'cs-panel__note', t('cardStudio.page.templatesLead')), grid);
+  return section(t('cardStudio.page.templatesTitle'), grid);
 }
 
 // Trang A4 theo thứ tự khách lướt xem; nhấn tên trang để mở soạn như một tấm thiệp.
@@ -471,7 +472,7 @@ export function detailsPanel(api, set) {
   const mode = detailsMode(design) ?? 'sections';
   const event = section(null, eventSection(api, set));
   if (mode === 'pages') {
-    return [event, section(t('cardStudio.details.mode.pages.title'), html('p', 'cs-panel__lead', t('cardStudio.page.listLead')), pageList(api, set)),
+    return [event, section(t('cardStudio.details.mode.pages.title'), pageList(api, set)),
       pageTemplates(api, set),
       section(null, signatureInput(api, set))];
   }

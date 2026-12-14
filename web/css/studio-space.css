@@ -30,13 +30,6 @@
   text-wrap: balance;
 }
 
-.studio-space__lead {
-  max-width: 54ch;
-  margin: var(--space-3) 0 0;
-  color: var(--muted);
-  line-height: var(--type-line-body);
-}
-
 .studio-space__hero-actions {
   display: flex;
   flex-wrap: wrap;

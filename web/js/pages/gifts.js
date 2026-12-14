@@ -46,7 +46,6 @@ export function createGiftViews({
       href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(gift.url)}">${text('social.facebook')}${icon('external-link', 16)}</a>`;
     const story = `<section class="social-launch" aria-labelledby="social-launch-title">
       <h2 id="social-launch-title">${text('social.launch')}</h2>
-      <p>${text('social.launchHint')}</p>
       <div class="social-launch-actions">
         ${video ? launch('video', 'dark', 'play', 'social.launchVideo') : ''}
         ${launch('envelope', video ? 'outline' : 'dark', 'image', 'social.launchImage')}
@@ -57,7 +56,7 @@ export function createGiftViews({
   }
   function successPage(gift) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
-    const passwordNote = gift.deliveryMode === 'roster' ? `<p>${text('delivery.shareRoster')}</p>`
+    const passwordNote = gift.deliveryMode === 'roster' ? `<p>${text(gift.passwordProtected ? 'delivery.shareRosterProtected' : 'delivery.shareRoster')}</p>`
       : gift.passwordProtected ? `<p>${text('gift.password.share')}</p>` : '';
     if (gift.recipientMode === 'list' && gift.deliveryMode !== 'roster') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
     const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
@@ -69,7 +68,9 @@ export function createGiftViews({
       const copyLabel = sharedLink ? "gift.share.copyShared" : invited ? "gift.share.copyInvite" : "gift.share.copyPublic";
       const share = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url }));
       const linkLabel = primary ? "gift.share.link" : title;
-      return `<section class="share-option"><h2>${text(title)}</h2><p>${giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected).map(key => text(key)).join(' ')}</p>
+      const rights = giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected, gift)
+        .filter(key => key !== 'gift.share.rights.open' && !(passwordNote && key === 'gift.password.openWithPassword'));
+      return `<section class="share-option"><h2>${text(title)}</h2><p>${rights.map(key => text(key)).join(' ')}</p>
         <div class="share-link" data-copy-container>
           ${inputMarkup({ id: primary ? 'share-link' : null, 'data-copy-value': true, readonly: true, value: url, 'aria-label': message(linkLabel) })}
           ${buttonMarkup({ class: primary ? 'share-copy-primary' : '', 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(copyLabel))}
@@ -82,14 +83,14 @@ export function createGiftViews({
     return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
       <h1>${text("gift.share.ready")}</h1>
       ${passwordNote}
-      <div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
+      ${sharedLink ? '' : `<div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
         <ol>
           <li><span aria-hidden="true">01</span><strong>${text('gift.share.guide.preview')}</strong></li>
-          <li><span aria-hidden="true">02</span><strong>${text(sharedLink ? 'gift.share.copyShared' : 'gift.share.guide.copy')}</strong></li>
+          <li><span aria-hidden="true">02</span><strong>${text('gift.share.guide.copy')}</strong></li>
           <li><span aria-hidden="true">03</span><strong>${text('gift.share.guide.send')}</strong></li>
         </ol>
-        ${sharedLink ? '' : `<p>${text('gift.share.guide.hint')}</p>`}
-      </div>
+        <p>${text('gift.share.guide.hint')}</p>
+      </div>`}
       ${shareLink(primaryUrl, primaryInvited, true)}
       ${ownerEventDetails(gift)}
       ${gift.inviteUrl && !gift.deliveryMode ? shareLink(primaryInvited ? gift.url : gift.inviteUrl, !primaryInvited, false) : ''}
@@ -97,7 +98,7 @@ export function createGiftViews({
       ${story}
       ${primaryInvited && gift.deliveryMode ? facebook : ''}
       <div class="success-buttons">${ownerGiftActions(gift)}</div>
-      ${gift.deliveryMode === 'roster' ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
+      ${gift.deliveryMode === 'roster' || (gift.deliveryMode === 'single' && gift.hasAttendance) ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
     </div></div></section>`;
   }
 

@@ -3,7 +3,7 @@ import { icon } from '../../ui/icons.js';
 import { trackGiftAction } from '../analytics/journey.js';
 import { createSocialArt } from './social-art.js';
 import { renderPoster } from './social-poster.js';
-import { recordOpening, videoFormat } from './social-video.js';
+import { recordOpening, validStoryDuration, videoFormat } from './social-video.js';
 
 const choices = {
   format: { envelope: 'mail', card: 'image', video: 'play' },
@@ -198,8 +198,10 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       const timeout = setTimeout(() => resolve(false), 10000);
       const finish = ok => { clearTimeout(timeout); resolve(ok); };
       signal.addEventListener('abort', () => finish(false), { once: true });
-      video.addEventListener('loadedmetadata', () => finish(video.videoWidth > 0 && video.videoHeight > 0),
-        { once: true, signal });
+      video.addEventListener('loadedmetadata', () => {
+        if (!video.videoWidth || !video.videoHeight) finish(false);
+        else finish(validStoryDuration(video.duration) ? true : 'duration');
+      }, { once: true, signal });
       video.addEventListener('error', () => {
         finish(false);
         if (current(token)) fail('videoError');
@@ -207,12 +209,18 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       video.src = playback;
     });
   }
-  async function ready(result, token) {
+  async function ready(result, token, canRetry = false) {
     if (!current(token)) return;
     const isVideo = state.format === 'video';
-    if (isVideo && !await loadVideo(result, token)) {
-      if (current(token)) fail('videoError');
-      return;
+    if (isVideo) {
+      const loaded = await loadVideo(result, token);
+      if (!current(token)) return;
+      if (loaded === 'duration' && canRetry) {
+        releaseMedia();
+        if (await valid(token)) return makeVideo(token, false);
+        return;
+      }
+      if (loaded !== true) return fail('videoError');
     }
     if (!await valid(token)) return;
     file = result;
@@ -293,7 +301,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
   });
   retry.onclick = () => update(state.format === 'video');
   get('[data-reload]').onclick = () => location.reload();
-  async function makeVideo(token) {
+  async function makeVideo(token, canRetry = true) {
     if (!current(token)) return;
     prepare.hidden = true;
     recording = new AbortController();
@@ -303,7 +311,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       const result = await recordOpening(canvas, art, { ...state }, recording.signal, value => {
         if (current(token)) progress.value = value;
       });
-      await ready(result, token);
+      await ready(result, token, canRetry);
     } catch {
       if (current(token)) fail('videoError');
     }

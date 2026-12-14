@@ -1105,6 +1105,73 @@ button.cs-prize-spin {
   opacity: .42;
 }
 
+.cs-el__message[data-fitted] {
+  overflow: clip;
+}
+
+.cs-viewer__read {
+  display: none;
+  position: absolute;
+  inset-block-start: -52px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #e6deed;
+  border-radius: 24px;
+  background: #fffafa;
+  color: #493b4c;
+  box-shadow: 0 3px 14px #3826481a;
+  cursor: pointer;
+}
+
+.cs-viewer__art:has(.cs-el__message[data-fitted]) > .cs-viewer__read {
+  display: block;
+}
+
+.cs-viewer:has(> .cs-viewer__stage:not(.is-scroll) .cs-viewer__art .cs-el__message[data-fitted]) {
+  padding-block-start: 64px;
+}
+
+.cs-viewer__stage.is-scroll .cs-viewer__read {
+  position: static;
+  order: -1;
+  margin-bottom: 8px;
+  transform: none;
+}
+
+.cs-message-reader {
+  width: min(480px, 94vw);
+  max-height: 85dvh;
+  padding: 0 22px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--cs-paper, #fffaf4);
+  color: var(--cs-ink, #292132);
+  font: 17px/1.65 system-ui, sans-serif;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.cs-message-reader::backdrop {
+  background: #24162d99;
+}
+
+.cs-message-reader__body {
+  max-height: calc(85dvh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cs-message-reader .cs-tool {
+  display: flex;
+  margin: 8px 0 0 auto;
+  padding-inline: 14px;
+}
+
 .cs-sticker {
   display: block;
   width: 100%;
@@ -6002,9 +6069,21 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .design-sets-results__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
   margin: 0 0 14px;
   color: var(--app-text-muted);
   font-size: var(--type-small);
+}
+
+.design-sets-results__count a:not([hidden]) {
+  padding-block: 8px;
+  color: var(--app-accent-hover);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .design-sets-results__empty {
@@ -6749,13 +6828,181 @@ body.is-designing:has(.cs-workspace) {
   }
 }
 
+/* Keep the active layer clear of floating controls on a phone. */
+@media (max-width: 560px), (max-width: 860px) and (max-height: 500px) {
+  .cs-studio .cs-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "start start history" "brand actions actions";
+    gap: 2px 6px;
+    padding: 4px 8px;
+  }
+
+  .cs-topbar__actions {
+    justify-content: flex-end;
+  }
+
+  .cs-topbar__doc .editor-save-status {
+    font-size: 10px;
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-canvas .cs-tool--multi {
+    inset-inline-start: 8px;
+    inset-block-end: 8px;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .cs-canvas .cs-tool--multi span,
+  .cs-canvas .cs-tool--close span {
+    display: none;
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-zoom {
+    flex-direction: column-reverse;
+    inset-inline-end: 8px;
+    inset-block-end: 8px;
+    padding: 2px;
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-zoom__value {
+    min-width: 44px;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-zoom__menu {
+    inset-block-end: 0;
+    width: min(296px, calc(100vw - 16px));
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-canvas {
+    container: studio-canvas / size;
+  }
+
+  @container studio-canvas (height < 210px) {
+    .cs-zoom__step {
+      display: none;
+    }
+  }
+
+  @container studio-canvas (height < 300px) {
+    .cs-canvas__envelope .cs-cover {
+      bottom: auto;
+      top: 4px;
+      gap: 0;
+    }
+
+    .cs-canvas__envelope .cs-cover__kicker {
+      display: none;
+    }
+
+    .cs-canvas__envelope .cs-cover__title {
+      font-size: 16px;
+    }
+
+    .cs-canvas__envelope .cs-cover__open {
+      top: auto;
+      bottom: 3px;
+      min-height: 36px;
+      padding-inline: 14px;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    .cs-canvas__envelope .cs-experience[data-cover]:has(.cs-cover:not([hidden])) {
+      --scene-top: var(--scene-bottom);
+      --env-width: min(calc(500px * var(--cs-zoom, 1)), 82cqw, 44cqh);
+    }
+  }
+
+  .cs-canvas__tools:has(.cs-envelope-tools:not([hidden])) .cs-stage-tabs {
+    width: auto;
+    flex: 1;
+    max-width: 250px;
+  }
+
+  .cs-studio .cs-canvas__tools {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .cs-canvas__tools .cs-envelope-tools .cs-tool,
+  .cs-canvas__tools .cs-tool--close {
+    padding-inline: 0;
+  }
+
+  .cs-canvas__tools .cs-envelope-tools .cs-tool span {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 740px) {
+  .cs-studio .cs-send-notice {
+    margin: 2px 6px;
+    padding: 2px 4px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    max-height: 22dvh;
+    overflow: auto;
+  }
+
+  .cs-send-notice .cs-send-notice__head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cs-send-notice .cs-send-notice__list {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+  }
+
+  .cs-send-notice .cs-send-notice__action {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Sticker and effects pickers keep their own taller rows. */
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__tools {
+    grid-template-rows: min(29dvh, 200px) auto;
+  }
+}
+
+@media (max-width: 560px) and (max-height: 650px) {
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-section--sticker-picker) {
+    grid-template-rows: 40dvh auto;
+  }
+
+  .cs-canvas__tools:has(.cs-page-strip:not([hidden])) .cs-stage-tabs {
+    width: 108px;
+  }
+
+  .cs-canvas__tools .cs-page-strip {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
-  .cs-studio[data-tab="draw"]:not([data-panel-collapsed]) .cs-studio__body {
-    grid-template-columns: minmax(0, 1fr) 320px;
+  .cs-studio .cs-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand start history actions";
+  }
+
+  .cs-topbar__brand .brand-name {
+    display: none;
+  }
+
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__body {
+    grid-template-columns: minmax(0, 1fr) min(42vw, 320px);
     grid-template-rows: minmax(0, 1fr);
   }
 
-  .cs-studio[data-tab="draw"]:not([data-panel-collapsed]) .cs-studio__tools {
+  .cs-studio[data-tab]:not([data-panel-collapsed]) .cs-studio__body > .cs-studio__tools {
     grid-row: 1;
     grid-column: 2;
     grid-template-rows: minmax(0, 1fr) auto;

@@ -8,6 +8,54 @@ import { CARD_LIMITS, CARD_SIZE, elementId } from './model.js';
 export const DETAIL_PAGE_TEMPLATES = Object.freeze(['blank', 'invitation', 'schedule', 'location', 'date', 'album', 'rsvp']);
 
 const clip = (value, max = CARD_LIMITS.text) => String(value ?? '').slice(0, max);
+const eventTime = event => event.date ? `${event.date}T${event.time || '00:00'}` : '';
+const eventMap = event => clip(event.mapQuery?.trim() || event.place?.trim(), CARD_LIMITS.eventLong);
+const linked = element => ({ ...element, followEvent: true });
+
+// Bản nháp A4 cũ chưa đánh dấu liên kết. Chỉ nhận lại các ô mẫu còn nguyên vị trí và giá trị ban đầu.
+function legacyField(item, previous, copy) {
+  const { props, type, y } = item;
+  if (type === 'text') {
+    if (y !== 690 && y !== 220) return false;
+    const placeholder = y === 690 ? copy('cardStudio.pageTemplate.invitation.place') : copy('cardStudio.pageTemplate.location.place');
+    return props.text === (previous.place?.trim() || placeholder);
+  }
+  if (type !== 'utility') return false;
+  if (props.kind === 'map') return y === 316 && props.display === 'embed' && props.text === eventMap(previous);
+  return y === ({ dateTime: 446, calendar: 224, countdown: 590 })[props.kind] && props.dateTime === eventTime(previous);
+}
+
+// Ghi thông tin và các ô điền tự động cùng một bước Hoàn tác. Mỗi ô sửa tay tách riêng khỏi sự kiện.
+export function setCardEventField(design, key, value, copy) {
+  const previous = design.event ?? {};
+  const event = design.event = { ...previous, [key]: value };
+  if (design.mode !== 'invitation' || !['date', 'time', 'place', 'mapQuery'].includes(key)) return;
+  for (const { card } of design.pages ?? []) {
+    if (!card) continue;
+    const legacy = card.elements[2]?.props.shape === 'divider' && card.elements[2].y === 184;
+    for (const item of card.elements) {
+      if (!(item.followEvent ?? (legacy && legacyField(item, previous, copy)))) continue;
+      const { props } = item;
+      item.followEvent = true;
+      if (item.type === 'text') {
+        if (key === 'place') props.text = event.place.trim();
+      } else if (props.kind === 'map') {
+        if (key === 'mapQuery' || key === 'place') props.text = eventMap(event);
+      } else if (key === 'date' || key === 'time') props.dateTime = eventTime(event);
+    }
+  }
+}
+
+export function editDetailElement(item, mutate) {
+  const { text, dateTime, binding, link, pin } = item.props;
+  mutate(item);
+  if (!item.followEvent) return;
+  const next = item.props;
+  const changed = item.type === 'text' ? text !== next.text || binding !== next.binding
+    : next.kind === 'map' ? text !== next.text || link !== next.link || pin !== next.pin
+      : dateTime !== next.dateTime;
+  if (changed) item.followEvent = false;
+}
 
 /**
  * Phần tử của một trang mẫu. `copy(key)` trả chữ mẫu theo ngôn ngữ (khoá cardStudio.pageTemplate.<mẫu>.<trường>).
@@ -32,26 +80,26 @@ export function detailPageElements(templateId, { design, copy, newId = () => ele
     text(say('title'), { y: 100, height: 76, size: 46, font: 'display', lineHeight: 1.15 }),
     { id: newId(), type: 'shape', x: 220, y: 184, width: 160, height: 16, rotation: 0, props: { shape: 'divider', stroke: accent, strokeWidth: 2 } },
   ];
-  const when = event.date ? `${event.date}T${event.time || '00:00'}` : '';
+  const when = eventTime(event);
   const place = event.place?.trim() ?? '';
   const pages = {
     invitation: () => [
       text(event.notes?.trim() || say('text'), { y: 224, height: 200, size: 24, lineHeight: 1.55 }),
-      utility('dateTime', { y: 446, width: 400, height: 220, dateTime: when }),
-      text(place || say('place'), { y: 690, height: 90, size: 22, font: 'italic' }),
+      linked(utility('dateTime', { y: 446, width: 400, height: 220, dateTime: when })),
+      linked(text(place || say('place'), { y: 690, height: 90, size: 22, font: 'italic' })),
     ],
     schedule: () => [
       utility('schedule', { y: 230, width: 460, height: 400, text: clip(event.schedule?.trim() || say('text'), CARD_LIMITS.eventLong) }),
       text(event.dressCode?.trim() ? `${say('dress')}: ${event.dressCode.trim()}` : say('note'), { y: 660, height: 110, size: 20, font: 'italic' }),
     ],
     location: () => [
-      text(place || say('place'), { y: 220, height: 80, size: 24 }),
-      utility('map', { y: 316, width: 420, height: 420, display: 'embed', text: clip(event.mapQuery?.trim() || place, CARD_LIMITS.eventLong) }),
+      linked(text(place || say('place'), { y: 220, height: 80, size: 24 })),
+      linked(utility('map', { y: 316, width: 420, height: 420, display: 'embed', text: eventMap(event) })),
       text(say('note'), { y: 752, height: 50, size: 18, font: 'italic' }),
     ],
     date: () => [
-      utility('calendar', { y: 224, width: 440, height: 340, dateTime: when }),
-      utility('countdown', { y: 590, width: 460, height: 210, dateTime: when, text: clip(say('countdown'), CARD_LIMITS.eventLong) }),
+      linked(utility('calendar', { y: 224, width: 440, height: 340, dateTime: when })),
+      linked(utility('countdown', { y: 590, width: 460, height: 210, dateTime: when, text: clip(say('countdown'), CARD_LIMITS.eventLong) })),
     ],
     album: () => [
       text(say('text'), { y: 220, height: 70, size: 22, font: 'italic' }),

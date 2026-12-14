@@ -236,7 +236,7 @@ function loadAppFonts() {
 function buttonLink(path, label, style = "btn--dark", trailing = true) {
   return `<a class="btn ${style}" href="${path}" data-link>${label} ${trailing ? icon("arrow-up-right", 17) : ""}</a>`;
 }
-function navigate(path, { replace = false, guest } = {}) {
+function navigate(path, { replace = false, guest, openingNames } = {}) {
   const target = new URL(path, location.origin);
   const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
   if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest }), target.pathname))
@@ -250,7 +250,7 @@ function navigate(path, { replace = false, guest } = {}) {
     scrollToPageAnchor();
     return;
   }
-  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true });
+  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true, openingNames });
 }
 function closeNavigationMenus() {
   setAccountMenu(false);
@@ -313,7 +313,7 @@ function mountHome() {
     }
   };
 }
-async function render({ transition = false, resetScroll = false, leaveConfirmed = false } = {}) {
+async function render({ transition = false, resetScroll = false, leaveConfirmed = false, openingNames } = {}) {
   const isHome = location.pathname === '/';
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
@@ -540,14 +540,17 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
       const card = Boolean(gift.documentSnapshot?.cardStudio);
       const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
-      const replyEnabled = card && !invitation && gift.documentSnapshot.cardStudio.event?.reply && gift.replyPermissions?.canSend;
+      // Gửi qua hộp thoại quyền truy cập: lựa chọn lúc xuất bản quyết định có hiện biểu mẫu.
+      // Thiệp cũ không dùng hộp thoại này giữ thiết lập trong bản thiết kế.
+      const replyEnabled = card && !invitation && gift.replyPermissions?.canSend &&
+        (gift.deliveryMode || gift.documentSnapshot.cardStudio.event?.reply);
       // Thiệp mời: chạm vào thiệp chính, lướt xuống dưới thiệp để đọc nội dung chi tiết, RSVP và lời nhắn.
       // Thiệp chúc: chỉ không gian phong thư; lời hồi âm mở trong hộp thoại từ nút trên phong thư.
       // Thiệp Card Studio: lớp riêng để phông nền của thiệp phủ kín trang (CSS trong recipient-layout.css).
       main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
       const host = document.getElementById("canvas-public-player");
       const [rsvpModule, replyModule] = await Promise.all([
-        invitation && gift.rsvp && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
+        invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
         replyEnabled ? import('../features/gifts/card-reply.js') : null,
       ]);
       if (generation !== renderGeneration || lifetime.signal.aborted) return;
@@ -623,10 +626,11 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);
       if (generation !== renderGeneration) return;
       main.innerHTML = successPage(result.gift);
-      if (result.gift.recipientMode === 'list' && result.gift.status === 'active') {
+      const resultsHost = main.querySelector('[data-recipient-results-host]');
+      if (resultsHost) {
         const { mountRecipientResults } = await import('../features/gifts/recipient-results.js');
         if (generation !== renderGeneration) return;
-        await mountRecipientResults(main.querySelector('[data-recipient-results-host]'), result.gift.slug);
+        await mountRecipientResults(resultsHost, result.gift.slug, openingNames);
       }
     } else if (route === "account-sessions" && !id) {
       if (!requireLogin("/account-sessions")) return;

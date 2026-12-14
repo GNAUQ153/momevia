@@ -96,7 +96,7 @@ html[data-color-mode="dark"] #main .success-section::before {
 .social-launch::before {
   content: "";
   grid-column: 2;
-  grid-row: 1 / 4;
+  grid-row: 1 / 3;
   width: 100%;
   aspect-ratio: 7 / 6;
   background: url("/assets/brand/story-envelope.svg") center / contain no-repeat;
@@ -165,7 +165,9 @@ html[data-color-mode="dark"] #main .success-section::before {
     padding: 16px 12px;
   }
   .social-launch::before {
-    grid-row: 1 / 3;
+    grid-row: 1;
+    max-width: 56px;
+    justify-self: end;
   }
   .social-launch h2 {
     font-size: 18px;
@@ -540,6 +542,20 @@ html[data-color-mode="dark"] #main .success-section::before {
   box-shadow: 0 6px 20px rgba(64, 37, 87, .18);
   backdrop-filter: blur(6px);
   white-space: nowrap;
+}
+
+.recipient-share:not(.recipient-share--flow) {
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .recipient-share:not(.recipient-share--flow) {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    transform: none;
+    animation: none;
+  }
 }
 .social-story-hint {
   font-size: 13px;

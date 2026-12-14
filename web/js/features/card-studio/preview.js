@@ -14,8 +14,8 @@ export async function loadAuthoredSet(id, signal) {
   return sets?.find(set => set.id === id && set.definition?.authored);
 }
 
-function sampleDocument(template, heroDemo, cardPhoto) {
-  const options = { copy: key => t(key) };
+function sampleDocument(template, heroDemo, cardPhoto, mode) {
+  const options = { mode, copy: key => t(key) };
   const templateId = typeof template === 'string' ? template : template.id;
   const design = typeof template === 'string' ? createCardDesign({ templateId, ...options }) : createCatalogCard(template, options);
   if (heroDemo) {
@@ -88,8 +88,8 @@ export function renderSetPreview(host, templateId, signal, assetUrl) {
   return experience;
 }
 
-export function setPreviewSample(template) {
-  return { document: sampleDocument(template, false), assetUrl: sampleAssetUrl(template) };
+export function setPreviewSample(template, mode) {
+  return { document: sampleDocument(template, false, undefined, mode), assetUrl: sampleAssetUrl(template) };
 }
 
 /** Ảnh xem trước ở Khám phá: mặt thiệp chính nằm ngoài phong thư. */

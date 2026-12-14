@@ -97,12 +97,12 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các commit gần nhất trên `main`:**
 
+- `4478ec2` - feat(gifts): hộp thư thiệp ẩn danh để bạn bè gửi thiệp không lộ tên (2026-12-14)
 - `dd2607a` - Merge pull request #94 from GNAUQ153/feat/share-story-ui (2026-12-14)
 - `4c23b95` - feat(gifts): người nhận chia sẻ thiệp lên story Facebook, Instagram, Zalo (2026-12-14)
 - `30650f8` - docs: dọn tài liệu về Creator và kho mẫu cũ đã gỡ (2026-12-14)
 - `bd769be` - style(scripts): định dạng lại script build và asset (2026-12-13)
 - `1894627` - fix(build): không sinh chunk JS rỗng để tránh 404 trên Hostinger (2026-12-13)
-- `cb8df5f` - Merge pull request #93 from GNAUQ153/feat/card-studio-and-sharing (2026-12-13)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

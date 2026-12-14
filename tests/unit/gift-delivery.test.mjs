@@ -7,6 +7,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { setImmediate as waitForTurn } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
+import { unzipSync, strFromU8 } from 'fflate';
+import { recipientWorkbook } from '../../src/modules/gifts/recipient-workbook.mjs';
+import { exportRows, mountRecipientResults } from '../../web/js/features/gifts/recipient-results.js';
+import { createGiftViews } from '../../web/js/pages/gifts.js';
+import { api } from '../../web/js/core/api.js';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { JsonDesignRepository } from '../../src/modules/designs/json.repository.mjs';
 import { registerPublicationRoutes } from '../../src/modules/designs/routes.mjs';
@@ -171,10 +176,25 @@ test('Shared roster gates the snapshot with the selected recipient password and 
   assert.equal(second.status, 200);
   const fallback = await request(route + '?r=' + second.data.token);
   assert.equal(fallback.data.gift.recipientName, 'Trần Minh');
+  for (const [receipt, status] of [[first, 'declined'], [second, 'tentative']]) {
+    assert.equal((await request(route + '/rsvp?r=' + receipt.data.token, { status })).status, 200);
+  }
   const { data } = await request('/gifts/mine/' + slug + '/recipients');
   assert.equal(new Set(data.recipients.map(row => row.url)).size, 1);
   assert(data.recipients.every(row => !new URL(row.url).searchParams.has('r')));
   assert.doesNotMatch(JSON.stringify(data), /privatePasswordHash|opening(?:Exact)?NameHash/);
+  assert.deepEqual(data.recipients.map(row => row.status), ['replied', 'replied']);
+  assert.deepEqual(data.recipients.map(row => row.openingName), [null, 'Trần Minh']);
+  const sheet = rows => strFromU8(unzipSync(recipientWorkbook(rows))['xl/worksheets/sheet1.xml']);
+  const immediate = sheet(exportRows(data.recipients, delivery.rows.map(row => row.name)));
+  assert.match(immediate, /Tên mở thiệp.*Tên hiển thị.*Đặng Khanh.*Chị Khanh.*Trần Minh/);
+  assert.doesNotMatch(immediate, /private!|shared!|danh sách gốc/);
+  const reopened = sheet(data.recipients);
+  assert.match(reopened, /Chị Khanh.*danh sách gốc/);
+  assert.doesNotMatch(reopened, /Đặng Khanh/);
+  const escaped = sheet(exportRows(data.recipients.toReversed(), ['=1+1', '<Trần & Minh>']));
+  assert.match(escaped, /&lt;Trần &amp; Minh&gt;.*=1\+1/);
+  assert.doesNotMatch(escaped, /<f>/);
 });
 
 test('A shared card published with replies off opens without an invitation and exposes no reply actions', async t => {
@@ -240,8 +260,19 @@ test('A single invitation opens without a name and collects it at feedback and a
   assert.equal((await request(route + '/replies', { name: 'Minh', message: 'Thank you!' })).status, 201);
   const token = randomBytes(32).toString('base64url');
   assert.equal((await request(route + '/rsvp', { token, status: 'attending' })).status, 422);
-  const attendance = await request(route + '/rsvp', { token, name: 'Minh', status: 'attending' });
+  const attendance = await request(route + '/rsvp', { token, name: 'Minh', status: 'attending', note: 'Đi cùng mẹ' });
   assert.equal(attendance.status, 200, JSON.stringify(attendance.data));
+  const ownerRoute = '/gifts/mine/' + result.data.gift.slug;
+  const { data: { gift } } = await request(ownerRoute);
+  assert.equal(gift.hasAttendance, true);
+  assert.equal(gift.attendanceCount, 1);
+  const views = createGiftViews({ state: {}, buttonLink: () => '' });
+  assert.match(views.studioGifts({ items: [gift] }), /data-action="recipient-results"/);
+  assert.match(views.successPage(gift), /data-recipient-results-host/);
+  const results = (await request(ownerRoute + '/recipients')).data;
+  assert.equal(results.recipients[0].rsvp.note, 'Đi cùng mẹ');
+  assert.equal(results.recipients[0].status, 'replied');
+  assert(!JSON.stringify(results).includes(token));
   const reopened = await request(route + '?r=' + token);
   assert.equal(reopened.data.gift.rsvpName, 'Minh');
   assert.equal(reopened.data.gift.recipientName, '');
@@ -253,4 +284,74 @@ test('A single invitation opens without a name and collects it at feedback and a
   const namedCard = await request('/gifts/' + named.data.gift.slug);
   assert.equal(namedCard.data.gift.recipientName, 'Quý khách');
   assert.equal(namedCard.data.gift.nameRequired, undefined);
+});
+
+test('Attendance workbooks append the reply without changing original roster columns', () => {
+  const rows = [
+    { name: 'Bé Hà', openingName: 'Hà', row: 2, rsvp: { status: 'attending', partySize: 2, note: '=1+2 & <3' } },
+    { name: 'Nam', openingName: null, row: 3, rsvp: null },
+  ];
+  const sheet = strFromU8(unzipSync(recipientWorkbook(rows))['xl/worksheets/sheet1.xml']);
+  assert.match(sheet, /autoFilter ref="A1:I3"/);
+  assert.match(sheet, /G2".*?Sẽ tham dự.*?H2".*?>2<.*?I2" t="inlineStr".*?=1\+2 &amp; &lt;3/);
+  assert.match(sheet, /G3".*?Chưa phản hồi/);
+  assert.doesNotMatch(sheet, /<f>/);
+});
+
+test('The response filter includes attendance decisions and shows an empty state for no matches', async t => {
+  const { window } = new JSDOM('<div id="host"></div>');
+  t.after(() => window.close());
+  t.mock.method(api, 'get', async () => ({ deliveryMode: 'single', recipients: [
+    { name: 'An', source: 'self', status: 'replied', rsvp: { status: 'declined', note: 'Đi công tác' } },
+    { name: 'Bình', source: 'self', status: 'replied', rsvp: { status: 'tentative' } },
+  ] }));
+  const host = window.document.getElementById('host');
+  await mountRecipientResults(host, 'test');
+  const select = host.querySelector('select');
+  const download = host.querySelector('a[download]');
+  assert.equal(download.getAttribute('href'), '/api/gifts/gifts/mine/test/recipients.xlsx');
+  select.value = 'replied';
+  select.dispatchEvent(new window.Event('change'));
+  assert.equal(host.querySelectorAll('.recipient-result').length, 2);
+  assert.match(host.textContent, /Đi công tác/);
+  const list = host.querySelector('[data-recipient-results]');
+  assert.doesNotMatch(list.textContent, /Đã phản hồi|Xác nhận tham dự:/);
+  assert.deepEqual([...list.querySelectorAll('[data-decision]')].map(el => el.dataset.decision), ['declined', 'tentative']);
+  assert.deepEqual([...host.querySelectorAll('.recipient-totals dd')].map(el => el.textContent), ['0', '1', '1', '0']);
+  select.value = 'confirmed';
+  select.dispatchEvent(new window.Event('change'));
+  assert.equal(host.querySelectorAll('.recipient-result').length, 0);
+  assert.equal(download.hasAttribute('href'), false);
+  assert.equal(download.getAttribute('aria-disabled'), 'true');
+  assert.match(download.textContent, /\(0\)/);
+  assert.ok(host.querySelector('[data-recipient-results] [role="status"]'));
+  select.value = 'all';
+  select.dispatchEvent(new window.Event('change'));
+  assert.equal(download.getAttribute('aria-disabled'), 'false');
+  assert.match(download.textContent, /\(2\)/);
+});
+
+test('Roster results keep Excel advice contextual and distinguish guests sharing a display name', async t => {
+  const { window } = new JSDOM('<div id="host"></div>');
+  t.after(() => window.close());
+  const recipients = ['An', 'An', 'Hương'].map((name, i) => ({
+    name, row: i + 2, source: 'list', status: 'replied', openingName: null,
+  }));
+  t.mock.method(api, 'get', async () => ({ deliveryMode: 'roster', recipients }));
+  const host = window.document.getElementById('host');
+  await mountRecipientResults(host, 'demo', ['An 1', 'An 2', 'Huong']);
+  assert.equal(host.querySelector('.recipient-results__note').hidden, false, 'Warn before leaving the first export');
+  await mountRecipientResults(host, 'demo');
+  const note = host.querySelector('.recipient-results__note');
+  assert.equal(note.hidden, true);
+  const filter = host.querySelector('select');
+  filter.value = 'replied';
+  filter.dispatchEvent(new window.Event('change'));
+  assert.equal(host.querySelectorAll('.recipient-result small').length, 2);
+  assert.equal(host.querySelectorAll('.recipient-result__status').length, 0);
+  const download = host.querySelector('a[download]');
+  download.addEventListener('click', event => event.preventDefault());
+  download.click();
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, /danh sách gốc/);
 });

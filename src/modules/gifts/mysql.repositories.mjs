@@ -77,12 +77,25 @@ export class MySqlGiftsRepository {
   }
   async studioPage(userId, { page, terms }) {
     const title = "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(g.payload, '$.title')), ''), JSON_UNQUOTE(JSON_EXTRACT(g.payload, '$.templateTitle')))";
-    const search = studioSearchSql(terms, `CONCAT_WS(' ', ${title}, g.recipient_name)`);
+    const fields = `${title}, g.recipient_name`;
+    const search = studioSearchSql(terms, `CONCAT_WS(' ', ${fields})`);
+    if (terms.length) {
+      // Match all terms against the title and one display name. EXISTS keeps pagination per gift.
+      const guest = studioSearchSql(terms, `CONCAT_WS(' ', ${fields}, guest.display_name)`);
+      search.clause = ` AND ((TRUE ${search.clause}) OR EXISTS (
+        SELECT 1 FROM JSON_TABLE(g.payload, '$.recipients[*]'
+          COLUMNS(display_name VARCHAR(255) PATH '$.name')) AS guest
+        WHERE guest.display_name IS NOT NULL ${guest.clause}))`;
+      search.values.push(...guest.values);
+    }
     const archived = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(g.payload, '$.senderArchivedAt')), '') NOT IN ('', 'null')";
+    // Like usedTemplate(), normalize catalog-set:<id>:<revision> to the stable set id.
+    const setId = "CONVERT(JSON_VALUE(g.payload, '$.documentSnapshot.cardStudio.templateId') USING ascii) COLLATE ascii_bin";
+    const usedTemplate = `COALESCE(SUBSTRING_INDEX(SUBSTRING_INDEX(${setId}, ':', 2), ':', -1), g.template_id)`;
     const { items, pagination, summary } = await sqlStudioPage(this.client, {
       page,
       select: "g.*, (SELECT COUNT(*) FROM gift_replies r WHERE r.gift_id=g.id AND r.read_status='unread') AS unread_count",
-      aggregate: terms.length ? undefined : "COUNT(*) AS total, SUM(g.reply_count) AS replies, COUNT(DISTINCT NULLIF(g.template_id, '')) AS templates",
+      aggregate: terms.length ? undefined : `COUNT(*) AS total, SUM(g.reply_count) AS replies, COUNT(DISTINCT NULLIF(${usedTemplate}, '')) AS templates`,
       scope: "FROM gifts g WHERE g.user_id=? AND EXISTS (SELECT 1 FROM design_versions v WHERE v.id=g.design_version_id AND JSON_CONTAINS_PATH(v.document,'one','$.cardStudio'))" + search.clause,
       values: [userId, ...search.values],
       order: `(${archived}), g.created_at DESC, g.id DESC`,

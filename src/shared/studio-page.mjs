@@ -23,8 +23,11 @@ export function pageInfo(total, requestedPage, pageSize = STUDIO_PAGE_SIZE) {
 
 export function pageStudioItems(items, { page, terms }, searchable) {
   const matches = terms.length ? items.filter(item => {
-    const value = folded(searchable(item));
-    return terms.every(term => value.includes(term));
+    const values = searchable(item);
+    return (Array.isArray(values) ? values : [values]).some(value => {
+      const normalized = folded(value);
+      return terms.every(term => normalized.includes(term));
+    });
   }) : items;
   const pagination = pageInfo(matches.length, page);
   const offset = (pagination.page - 1) * pagination.pageSize;

@@ -11,7 +11,7 @@ function bundle(filename, contents) {
 }
 
 await Promise.all([
-  bundle('recipient-xlsx.mjs', "export { default } from 'read-excel-file';"),
+  bundle('recipient-xlsx.mjs', "export { default } from 'read-excel-file'; export { zipSync } from 'fflate';"),
   bundle('recipient-xls.mjs', `
     import { set_cptable } from 'xlsx';
     import * as codepages from 'xlsx/dist/cpexcel.full.mjs';

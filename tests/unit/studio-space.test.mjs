@@ -1,6 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageStudioItems, sqlStudioPage, studioQuery, studioSearchSql } from '../../src/shared/studio-page.mjs';
+import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
+
+test('Studio matches a single roster display name per gift, without exposing opening keys', async () => {
+  const service = new GiftService({ giftsRepo: {}, config: { giftRenewalDays: 30 } });
+  service.senderGifts = async () => [{
+    id: 'demo', title: 'Mùa hè', createdAt: '2026-12-14', recipientName: '',
+    recipients: [{ name: 'Bé Hà', openingNameHash: 'private' }, { name: 'Bé Hà' }, { name: 'Nam' }],
+  }];
+  const find = async q => (await service.studioPage({ sub: 'sender' },
+    studioQuery(new URL('http://localhost/?q=' + encodeURIComponent(q))))).pagination.total;
+  for (const q of ['Bé Hà', 'be ha', 'mua he be ha']) assert.equal(await find(q), 1);
+  for (const q of ['private', 'Hà Nam']) assert.equal(await find(q), 0);
+});
+
+test('Mẫu đã sử dụng đếm bộ thiết kế khác nhau trên mọi trang, bỏ qua thiệp trắng', async () => {
+  const service = new GiftService({ giftsRepo: {}, config: { giftRenewalDays: 30 } });
+  const keys = [null, 'cherry-post', ...Array(10).fill('cherry-post'), 'catalog-set:spring:1', 'catalog-set:spring:2'];
+  service.senderGifts = async () => keys.map((templateId, i) => ({
+    id: String(i), createdAt: '2026-01-01', templateId: null, documentSnapshot: { cardStudio: { templateId } },
+  }));
+  const result = await service.studioPage({ sub: 'sender' }, { terms: [], page: 1 });
+  assert.equal(result.items.length, 10);
+  assert.deepEqual(result.stats, { gifts: keys.length, replies: 0, templates: 2 });
+});
 
 test('Studio chặn số trang sai, luôn trả tối đa 10 mục và quay về trang cuối hợp lệ', () => {
   const url = query => new URL('https://example.test/api/studio/drafts?' + query);

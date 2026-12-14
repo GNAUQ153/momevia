@@ -46,6 +46,11 @@ export class DesignsService {
     uuid(id, 'designId'); return owned(await this.repository.get(user.sub, id));
   }
   async list(user, offset = 0, limit = 50) { return (await this.repository.list(user.sub, { offset, limit })).map(designSummary); }
+  /** Thiệp của người dùng trong `ids` chưa xuất bản lần nào và chưa vào thùng rác: [{ id, title }]. */
+  async unpublished(user, ids) {
+    const valid = [...new Set(ids)].filter(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
+    return valid.length ? this.repository.unpublished(user.sub, valid) : [];
+  }
   async studioPage(user, query) {
     if (!this.repository.studioPage) {
       const drafts = await this.list(user, 0, Number.MAX_SAFE_INTEGER);

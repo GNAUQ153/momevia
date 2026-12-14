@@ -8641,6 +8641,14 @@
   "cardPlan.dialog.pay": "Pay {amount}",
   "cardPlan.dialog.payDemo": "Unlock in test mode ({amount})",
   "cardPlan.dialog.later": "Later",
+  "cardPlan.dialog.spareTitle": "You already have a Card Plan on another card",
+  "cardPlan.dialog.spareLead": "Each plan only applies to the card it was bought for. Open the card below to send it at no extra cost, or buy a new plan for this card.",
+  "cardPlan.dialog.spareRemaining": {
+    "one": "{count} recipient left",
+    "other": "{count} recipients left"
+  },
+  "cardPlan.dialog.spareUntitled": "Untitled card",
+  "cardPlan.dialog.spareNewTab": "opens in a new tab",
   "cardPlan.dialog.quoteLimitTitle": "This number of seats exceeds the purchase limit",
   "cardPlan.dialog.quoteLimitHint": "Each order allows up to {blocks} additional blocks and each card allows up to {capacity} seats. Check the remaining seats and the number of people on the list.",
   "cardPlan.result.paidTitle": "Card plan unlocked",

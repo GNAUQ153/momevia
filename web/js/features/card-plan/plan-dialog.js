@@ -80,6 +80,15 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   const error = node('p', { class: 'card-plan-dialog__error', role: 'alert', hidden: true });
   if (previousBlocks !== undefined) { error.hidden = false; error.textContent = t('cardPlan.error.quoteChanged'); }
   const pay = node('button', { type: 'submit', class: 'editor-primary card-plan-dialog__pay' });
+  // Gói tính theo từng thiệp: nếu đã trả gói ở thiệp khác mà chưa gửi, nhắc mở thiệp đó (thẻ mới, giữ nguyên bản đang sửa).
+  const spare = !paid && state.spare?.length ? node('section', { class: 'card-plan-dialog__spare', role: 'note' },
+    node('h3', {}, t('cardPlan.dialog.spareTitle')),
+    node('p', {}, t('cardPlan.dialog.spareLead')),
+    node('ul', {}, ...state.spare.map(item => node('li', {},
+      node('a', { href: `/design/${encodeURIComponent(item.designId)}`, target: '_blank', rel: 'noopener' },
+        item.title || t('cardPlan.dialog.spareUntitled'),
+        node('span', { class: 'visually-hidden' }, ` (${t('cardPlan.dialog.spareNewTab')})`)),
+      node('span', {}, t('cardPlan.dialog.spareRemaining', { count: item.remaining })))))) : null;
   const benefits = paid ? [] : [
     t('cardPlan.dialog.benefit.features'), t('cardPlan.dialog.benefit.list'),
     t('cardPlan.dialog.benefit.recipients', { count: settings.baseRecipients }),
@@ -93,6 +102,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
           ? t('cardPlan.dialog.addonLead', { used: state.plan.used, capacity: state.plan.capacity })
           : t('cardPlan.dialog.lead', { price: money(settings.basePriceVnd), count: settings.baseRecipients })))),
     sale ? saleRibbon(sale, 'card-plan-dialog__sale') : null,
+    spare,
     usage.length ? node('section', { class: 'card-plan-dialog__usage' },
       node('h3', {}, t('cardPlan.dialog.usageTitle')),
       node('ul', {}, ...usage.map(line => node('li', {}, html(`<span>${icon('lock', 14)}</span>`), line)))) : null,

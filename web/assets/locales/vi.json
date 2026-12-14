@@ -8612,6 +8612,13 @@
   "cardPlan.dialog.pay": "Thanh toán {amount}",
   "cardPlan.dialog.payDemo": "Mở khóa thử ({amount})",
   "cardPlan.dialog.later": "Để sau",
+  "cardPlan.dialog.spareTitle": "Bạn đã có Gói thiệp ở thiệp khác",
+  "cardPlan.dialog.spareLead": "Mỗi gói chỉ dùng cho đúng thiệp đã mua. Mở thiệp dưới đây để gửi mà không phải trả thêm, hoặc mua gói mới cho thiệp này.",
+  "cardPlan.dialog.spareRemaining": {
+    "other": "Còn {count} người nhận"
+  },
+  "cardPlan.dialog.spareUntitled": "Thiệp chưa đặt tên",
+  "cardPlan.dialog.spareNewTab": "mở trong thẻ mới",
   "cardPlan.dialog.quoteLimitTitle": "Số lượt vượt giới hạn mua",
   "cardPlan.dialog.quoteLimitHint": "Mỗi đơn mua được tối đa {blocks} khối bổ sung và mỗi thiệp có tối đa {capacity} lượt. Hãy kiểm tra số lượt còn lại và số người trong danh sách.",
   "cardPlan.result.paidTitle": "Đã mở khóa Gói thiệp",

@@ -119,6 +119,28 @@ test('Thiếu payOS dừng mua mới, vẫn áp quyền gói và cho gửi bằn
   assert.equal(gift.cardPlan, undefined);
 });
 
+test('Gói theo từng thiệp: bảng mua của thiệp khác nhắc gói đã trả mà chưa gửi, ẩn khi thiệp đó đã gửi hoặc bị xoá', async t => {
+  const { designs, plans } = fixture(t);
+  await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });
+  const music = doc => { doc.cardStudio.music = { trackId: 'music-happy' }; };
+  const bought = await draft(designs, music);
+  const other = await draft(designs, music);
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, []);
+  await plans.createOrder(owner, bought.id, { quoteRevision: 1, idempotencyKey: randomUUID(), blocks: 0 });
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, [{ designId: bought.id, title: 'Thiệp', remaining: 20 }]);
+  // Thiệp đã có gói không cần nhắc; tài khoản khác không thấy gói của người này.
+  assert.deepEqual((await plans.planState(owner, bought.id)).spare, []);
+  assert.deepEqual(await plans.sparePlans({ ...owner, sub: admin.sub }, other.id), []);
+  // Thiệp vào thùng rác: không gợi ý mở nữa; khôi phục thì gợi ý lại.
+  await designs.repository.archive(owner.sub, bought.id);
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, []);
+  await designs.repository.restore(owner.sub, bought.id);
+  assert.equal((await plans.planState(owner, other.id)).spare.length, 1);
+  // Đã gửi thiệp có gói: gói đã được dùng, không nhắc nữa.
+  await publish(designs, await designs.get(owner, bought.id));
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, []);
+});
+
 test('Nhạc nền bị khóa: chặn khi gửi, mua gói mô phỏng rồi gửi được và gắn gói vào thiệp', async t => {
   const { designs, plans } = fixture(t);
   await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });

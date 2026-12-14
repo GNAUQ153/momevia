@@ -128,7 +128,8 @@ export function renderPoster(canvas, art, options, time = 0) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = 'italic 52px Lora, Georgia, serif';
-  const title = art.name ? t('social.for', { name: art.name }) : t('social.title');
+  // Ảnh story của hộp thư ẩn danh truyền tiêu đề và lời nhắc quét mã riêng.
+  const title = art.title ?? (art.name ? t('social.for', { name: art.name }) : t('social.title'));
   ctx.fillText(title, 540, inset + 43, 840);
   if (art.picture) {
     const scale = Math.min(880 / art.picture.width, available / art.picture.height);
@@ -138,7 +139,7 @@ export function renderPoster(canvas, art, options, time = 0) {
   // Draw last, outside the animated layers, so the code stays still and unobscured.
   drawQr(ctx, art.qr, height - inset - 114 - qrSide / 2, qrSide);
   ctx.font = '600 36px "Be Vietnam Pro", sans-serif';
-  ctx.fillText(t('social.scan'), 540, height - inset - 68);
+  ctx.fillText(art.scan ?? t('social.scan'), 540, height - inset - 68, 960);
   ctx.font = 'italic 30px Georgia, serif';
   ctx.fillText('Momevia', 540, height - inset - 17);
 }

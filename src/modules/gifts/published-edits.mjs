@@ -92,10 +92,12 @@ export async function applyContentEdit(service, actor, gift, body, recoveredCloc
       throw localizedError(422, 'gift.contentEdit.eventLocked');
     if (design.document.assets.some(asset => asset.kind === 'video')) requireLocalVideo();
     const check = await service.check(design, { getAsset, delivery: current.deliveryMode === 'single' || (current.recipientMode ?? 'manual') !== 'manual',
-      existingPublication: true });
+      existingPublication: true, anonymous: current.anonymous === true });
     const blockers = [...check.blockers, ...(terms?.(design.document, original) ?? [])];
     if (blockers.length) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiệp chưa đủ điều kiện cập nhật.', blockers);
     const document = publicDocument(design.document);
+    // Thiệp gửi ẩn danh giữ nguyên bí danh khi sửa nội dung, không lộ tên trong bản nháp.
+    if (current.anonymous === true) document.bindings.senderName = { ...document.bindings.senderName, value: current.senderName };
     if (design.title === (current.title || current.templateTitle) && hash(document) === hash(publicDocument(original)))
       throw localizedError(422, 'gift.contentEdit.noChanges');
     // The JSON profile can yield during validation. Check again immediately before the atomic write.

@@ -34,6 +34,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         <div class="studio-space__hero-actions">
           <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
           <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text('studio.space.hero.explore')}</a>
+          <a class="btn btn--outline" href="/studio/inbox" data-link>${icon('inbox', 18)} ${text('inbox.studio.title')}</a>
         </div>
       </div>
       <aside class="studio-next" aria-labelledby="studio-next-title">

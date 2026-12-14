@@ -6,6 +6,8 @@ import { GiftService } from './gifts.service.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { retiredCatalog } from '../../shared/retired-catalog.mjs';
 import { createGiftEditSettings } from './edit-settings.mjs';
+import { createCardInbox, registerInboxRoutes } from './card-inbox.mjs';
+import { currentUser } from '../../shared/security.mjs';
 
 export async function createApp(config = environment(), { catalog = retiredCatalog, resolveUser, canvas, mysqlClient } = {}) {
   const { gifts: giftsRepo, replies: repliesRepo, media, client, mode } = createRepositories(mysqlClient);
@@ -18,8 +20,11 @@ export async function createApp(config = environment(), { catalog = retiredCatal
     catalog, canvas, editSettings: canvas ? createGiftEditSettings(client) : null });
   const router = new Router();
   registerRoutes(router, { config, creationLimit, globalReplies, unlockLimit, service, resolveUser });
-  return { router, service, close: async () => {
+  const inbox = createCardInbox({ gifts: service, config, mode, client });
+  registerInboxRoutes(router, { inbox, resolveUser: resolveUser ?? currentUser, config });
+  return { router, service, inbox, close: async () => {
     [repliesLimit, globalReplies, creationLimit, unlockLimit].forEach(limiter => limiter.close());
+    inbox.close();
     if (!mysqlClient) await client?.close();
   } };
 }

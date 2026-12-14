@@ -473,7 +473,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         return;
       }
       markStatus("editor.status.checking", "saving");
-      const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision, delivery: true });
+      // Thiệp viết từ link hộp thư ẩn danh: không bắt buộc tên người gửi vì có thể gửi ẩn danh.
+      const { inboxTarget, clearInboxTarget } = await import('../features/inbox/inbox-target.js');
+      const inbox = inboxTarget();
+      const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision, delivery: true, ...(inbox ? { anonymous: true } : {}) });
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
       if (!preflight.canPublish) {
         if (await offerCardPlan(preflight.blockers)) return;
@@ -486,11 +489,12 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const savedNames = document.personalization?.names ?? [];
       deliveryDraft ??= { mode: savedNames.length ? 'roster' : 'single',
         rows: savedNames.map(({ name }) => ({ name, displayName: '', password: '' })) };
-      const options = await openGiftAccessDialog({ message, signal, dialogs, document, deliveryDraft });
-      if (!options || disposed) return;
+      const chosen = await openGiftAccessDialog({ message, signal, dialogs, document, deliveryDraft, inbox });
+      if (!chosen || disposed) return;
+      const { inbox: toInbox, ...options } = chosen;
       const { access, password } = options;
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
-      const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}:${options.delivery.mode}${password ? ':locked' : ''}`;
+      const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}:${options.delivery.mode}${password ? ':locked' : ''}${options.anonymous ? ':anonymous' : ''}`;
       let intent;
       try { intent = sessionStorage.getItem(key); } catch { /* Không có sessionStorage. */ }
       intent ||= newId();
@@ -509,6 +513,18 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       }
       try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
       publishing = false;
+      if (toInbox && inbox) {
+        // Thiệp đã xuất bản; gửi vào hộp thư là bước riêng. Lỗi ở bước này vẫn giữ thiệp và báo cho người gửi.
+        try {
+          await request(`/gifts/inboxes/${encodeURIComponent(inbox.code)}/cards`, { slug: result.gift.slug });
+          clearInboxTarget();
+          toast(message('inbox.sent', { name: inbox.displayName }));
+        } catch (error) {
+          toast(errorCopy(error, t('inbox.error.unavailable')), 'error');
+        }
+        await navigate(`/success/${encodeURIComponent(result.gift.slug)}`);
+        return;
+      }
       toast(message("editor.publish.done"));
       // Keep names in this page transition only. Never pass passwords or persist names in history.
       const openingNames = options.delivery.rows?.map(row => row.name.trim().normalize('NFC'));

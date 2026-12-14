@@ -78,7 +78,7 @@ function request(base, pathname, { method = 'GET', body, raw, cookie, headers = 
 }
 
 // Quà mới chỉ tạo qua Card Studio: bản nháp → (ảnh) → lưu → kiểm tra → xuất bản.
-async function createCardGift(base, cookie, { access = { open: 'link', send: 'link', read: 'link' }, copy = {}, photo, password, personalization } = {}) {
+async function createCardGift(base, cookie, { access = { open: 'link', send: 'link', read: 'link' }, copy = {}, photo, password, personalization, anonymous } = {}) {
   const created = await request(base, '/api/designs/designs', {
     method: 'POST', cookie, body: {
       source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', cardTemplate: 'cherry-post',
@@ -112,11 +112,65 @@ async function createCardGift(base, cookie, { access = { open: 'link', send: 'li
   const published = await request(base, '/api/gifts/gifts/from-design', {
     method: 'POST', cookie, body: {
       designId: design.id, expectedRevision: current.revision, expectedDocumentHash: preflight.data.documentHash,
-      idempotencyKey: randomUUID(), access, password,
+      idempotencyKey: randomUUID(), access, password, anonymous,
     }
   });
   assert.equal(published.status, 201);
   return { gift: published.data.gift, assetId };
+}
+
+// Hộp thư thiệp ẩn danh: chủ hộp thư không thấy danh tính người gửi; chặn, đóng hộp thư và giới hạn quyền có hiệu lực.
+async function checkCardInbox(base, ownerCookie, senderCookie) {
+  assert.deepEqual((await request(base, '/api/gifts/inbox', { cookie: ownerCookie })).data, { available: true, inbox: null, items: [], unread: 0 });
+  const created = await request(base, '/api/gifts/inbox', { method: 'POST', cookie: ownerCookie, body: { displayName: '  Mai   Anh ' } });
+  assert.equal(created.status, 200);
+  const { code, url } = created.data.inbox;
+  assert.match(code, /^[a-z0-9]{10}$/);
+  assert.equal(new URL(url).pathname, '/to/' + code);
+  assert.equal((await request(base, '/api/gifts/inbox', { method: 'POST', cookie: ownerCookie, body: { displayName: 'Khác' } })).data.inbox.code, code,
+    'Mỗi tài khoản chỉ có một hộp thư');
+  assert.deepEqual((await request(base, `/api/gifts/inboxes/${code}`)).data, { displayName: 'Khác', open: true });
+  assert.equal((await request(base, '/api/gifts/inboxes/khongtonta1')).status, 404);
+
+  const secret = 'Tên Thật Bí Mật';
+  const { gift } = await createCardGift(base, senderCookie, { anonymous: true, copy: { senderName: secret, recipientName: 'Mai' } });
+  const publicGift = await request(base, `/api/gifts/gifts/${gift.slug}`);
+  assert.equal(publicGift.data.gift.senderName, 'Một người giấu tên');
+  assert.equal(publicGift.data.gift.documentSnapshot.bindings.senderName.value, 'Một người giấu tên');
+  assert(!JSON.stringify(publicGift.data).includes(secret), 'Thiệp ẩn danh không được lộ tên người gửi');
+
+  const deliver = (slug, cookie = senderCookie) => request(base, `/api/gifts/inboxes/${code}/cards`, { method: 'POST', cookie: cookie ?? undefined, body: { slug } });
+  assert.equal((await deliver(gift.slug, null)).status, 401);
+  assert.equal((await deliver(gift.slug)).status, 201);
+  assert.equal((await deliver(gift.slug)).status, 409);
+  const { gift: ownGift } = await createCardGift(base, ownerCookie);
+  assert.equal((await deliver(ownGift.slug, ownerCookie)).status, 422, 'Không gửi vào hộp thư của chính mình');
+  assert.equal((await deliver(ownGift.slug)).status, 404, 'Chỉ gửi được thiệp của chính mình');
+  const { gift: locked } = await createCardGift(base, senderCookie, { password: 'mat-khau-qa' });
+  assert.equal((await deliver(locked.slug)).status, 422, 'Thiệp có mật khẩu không vào hộp thư');
+
+  let inbox = (await request(base, '/api/gifts/inbox', { cookie: ownerCookie })).data;
+  assert.equal(inbox.unread, 1);
+  assert.deepEqual(Object.keys(inbox.items[0]).sort(), ['anonymous', 'createdAt', 'id', 'senderLabel', 'slug', 'unread', 'url']);
+  assert.equal(inbox.items[0].senderLabel, 'Một người giấu tên');
+  assert.equal(inbox.items[0].anonymous, true);
+  assert(!JSON.stringify(inbox).includes(secret));
+  const item = inbox.items[0].id;
+  assert.equal((await request(base, `/api/gifts/inbox/items/${item}/read`, { method: 'POST', cookie: senderCookie, body: {} })).status, 404,
+    'Chỉ chủ hộp thư thao tác được thiệp');
+  assert.equal((await request(base, `/api/gifts/inbox/items/${item}/read`, { method: 'POST', cookie: ownerCookie, body: {} })).status, 200);
+  assert.equal((await request(base, '/api/gifts/inbox', { cookie: ownerCookie })).data.unread, 0);
+
+  assert.equal((await request(base, `/api/gifts/inbox/items/${item}/block`, { method: 'POST', cookie: ownerCookie, body: {} })).status, 200);
+  inbox = (await request(base, '/api/gifts/inbox', { cookie: ownerCookie })).data;
+  assert.equal(inbox.items.length, 0, 'Chặn người gửi ẩn các thiệp của họ');
+  const { gift: second } = await createCardGift(base, senderCookie, { anonymous: true });
+  assert.equal((await deliver(second.slug)).status, 403);
+
+  assert.equal((await request(base, '/api/gifts/inbox', { method: 'POST', cookie: ownerCookie, body: { enabled: false } })).data.inbox.enabled, false);
+  assert.deepEqual((await request(base, `/api/gifts/inboxes/${code}`)).data, { displayName: 'Khác', open: false });
+  assert.equal((await deliver(second.slug)).status, 410);
+  console.log('PASS  Hộp thư ẩn danh: bí danh thay tên người gửi, gửi một lần, chặn và đóng hộp thư có hiệu lực');
 }
 
 async function startFixture() {
@@ -212,6 +266,18 @@ async function startFixture() {
   await runAuthBoundary(base, request, sessionCookie(seededLogin));
   console.log('PASS  Auth boundary: blocked writes do not change session, private responses are no-store');
   if (process.argv.includes('--browser')) {
+    const { runCardInboxBrowser } = await import('../browser/card-inbox.mjs');
+    const inboxSender = await request(base, '/api/auth/register', { method: 'POST', localAddress: '127.0.0.1', body: {
+      email: 'inbox-sender-qa@example.test', password: 'InboxSenderPass123', confirmPassword: 'InboxSenderPass123',
+      name: 'Tên Thật Người Gửi', consent: registrationConsent(true, true),
+    } });
+    assert.equal(inboxSender.status, 201);
+    const browserSession = cookie => {
+      const [name, ...value] = cookie.split('=');
+      return { name, value: value.join('='), url: base };
+    };
+    await runCardInboxBrowser(base, browserSession(sessionCookie(seededLogin)),
+      browserSession(inboxSender.headers['set-cookie'][0].split(';')[0]), { screenshots: process.env.INBOX_SCREENSHOTS });
     const { runAuthEntryBrowser } = await import('../browser/auth-entry.mjs');
     await runAuthEntryBrowser(base);
     const { runParticlesBrowser } = await import('../browser/particles.mjs');
@@ -532,6 +598,7 @@ async function runMonolith({ base, env, backend }) {
   assert.equal((await request(base, `${extraRoute}/replies`)).data.replies.length, 3);
   assert.equal((await request(base, extraRoute)).data.gift.replyCount, 3);
   console.log('PASS  Concurrent replies persist on a Card Studio gift');
+  await checkCardInbox(base, cookie, roleCookie);
 
   assert.equal((await request(base, '/api/auth/logout', { method: 'POST', cookie })).status, 200);
   assert.equal((await request(base, '/api/auth/me', { cookie })).data.user, null);

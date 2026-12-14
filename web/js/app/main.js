@@ -191,7 +191,7 @@ function updatePageMetadata() {
   const routes = {
     explore: "catalog",
     login: "login", register: "register",
-    studio: "studio", "privacy-center": "privacyCenter", about: "about", create: "design", design: "design", g: "gift",
+    studio: "studio", to: "inbox", "privacy-center": "privacyCenter", about: "about", create: "design", design: "design", g: "gift",
     "account-sessions": "accountSessions",
     success: "success", recover: "recover", "verify-email": "verify",
     admin: "admin",
@@ -641,6 +641,19 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountSessionInventory(main.querySelector('[data-session-inventory]'), {
         api, isCurrent: () => generation === renderGeneration && state.user === user,
       });
+      await routeController.ready;
+    } else if (route === "to" && id && segments.length === 2) {
+      // Hộp thư thiệp ẩn danh: bạn bè mở link từ story để viết thiệp gửi chủ hộp thư.
+      const { mountInboxLanding } = await import('../features/inbox/inbox-landing.js');
+      if (generation !== renderGeneration) return;
+      routeController = mountInboxLanding(main, { api, code: id, user: () => state.user, requireLogin, navigate });
+      await routeController.ready;
+    } else if (route === "studio" && id === "inbox" && segments.length === 2) {
+      if (!requireLogin(location.pathname)) return;
+      const { mountInboxStudio } = await import('../features/inbox/inbox-studio.js');
+      if (generation !== renderGeneration) return;
+      routeController = mountInboxStudio(main, { api, user: () => state.user, toast, openModal, modal,
+        setDisposeModal: dispose => { disposeModal = dispose; } });
       await routeController.ready;
     } else if (route === "studio" && id === "card-plan" && segments.length === 3) {
       // Quay về từ payOS: trạng thái đơn luôn đọc từ máy chủ.

@@ -19,7 +19,8 @@ export function replyChoices(design) {
   return { send: enabled == null ? '' : enabled ? 'link' : 'disabled' };
 }
 
-export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, deliveryDraft }) {
+// inbox: hộp thư ẩn danh đích ({ displayName }) khi người gửi đi từ /to/:code; null khi gửi thiệp thường.
+export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, deliveryDraft, inbox = null }) {
   // Khi route đã đóng, không mở modal hoặc giữ Promise chưa giải quyết.
   if (signal?.aborted) return Promise.resolve(null);
   const lifetime = new AbortController();
@@ -51,11 +52,25 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     placeholder: message('gift.password.placeholder'), disabled: true,
   });
   const passwordField = field(message('gift.password.label'), password);
+  // Gửi ẩn danh: máy chủ thay tên người gửi trên thiệp bằng bí danh. Thiệp chưa có tên thì luôn ẩn danh.
+  const signer = designDocument?.bindings?.senderName?.value?.trim();
+  const anonymous = node('input', { type: 'checkbox', checked: Boolean(inbox) || !signer, disabled: !signer });
+  const deliver = node('input', { type: 'checkbox', checked: Boolean(inbox) });
+  const inboxBlock = inbox ? node('div', { class: 'gift-access-inbox' },
+    node('label', { class: 'gift-access-toggle' }, deliver, node('span', {}, message('inbox.dialog.deliver', { name: inbox.displayName }))),
+    node('p', { class: 'gift-access-note' }, message('inbox.dialog.note'))) : null;
+  const anonymousBlock = node('div', { class: 'gift-access-anonymous' },
+    node('label', { class: 'gift-access-toggle' }, anonymous, node('span', {}, message('inbox.dialog.anonymous'))),
+    node('p', { class: 'gift-access-note' }, signer
+      ? message('inbox.dialog.anonymousHint', { signer: { format: 'message', key: 'inbox.anonymousSigner' } })
+      : message('inbox.dialog.needName')));
   passwordField.id = 'gift-password-field';
   passwordField.hidden = true;
   passwordField.firstElementChild.append(requiredMark());
   const form = node("form", {},
     node("h2", {}, message("editor.access.title")),
+    inboxBlock,
+    anonymousBlock,
     node('fieldset', { class: 'gift-delivery-mode' }, node('legend', { class: 'visually-hidden' }, message('delivery.title')),
       node('div', {}, ...modes)),
     roster.root,
@@ -102,7 +117,19 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     class: "editor-preview-dialog gift-access-dialog",
     "aria-label": message("editor.access.title"),
   }, form);
+  const modeField = form.querySelector('.gift-delivery-mode');
+  const passwordBlock = form.querySelector('.gift-access-password');
   const updateDelivery = () => {
+    // Hộp thư mở thiệp bằng link thường: không chọn danh sách người nhận hay mật khẩu.
+    const toInbox = deliver.checked;
+    if (toInbox) {
+      deliveryDraft.mode = 'single';
+      for (const label of modes) label.querySelector('input').checked = label.querySelector('input').value === 'single';
+      protect.checked = false;
+      passwordField.hidden = password.disabled = true;
+      password.value = '';
+    }
+    modeField.hidden = passwordBlock.hidden = toInbox;
     roster.root.hidden = deliveryDraft.mode !== 'roster';
     rosterNote.hidden = roster.root.hidden;
     dialog.classList.toggle('gift-access-dialog--roster', !roster.root.hidden);
@@ -112,6 +139,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     const radio = label.querySelector('input');
     radio.addEventListener('change', () => { deliveryDraft.mode = radio.value; updateDelivery(); }, { signal: lifetime.signal });
   }
+  deliver.addEventListener('change', updateDelivery, { signal: lifetime.signal });
   updateDelivery();
 
   return new Promise(resolve => {
@@ -137,7 +165,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       const rows = deliveryDraft.mode === 'roster' ? roster.read() : null;
       if (deliveryDraft.mode === 'roster' && !rows) return;
       result = { access, delivery: { mode: deliveryDraft.mode, ...(rows ? { rows } : {}) },
-        ...(protect.checked ? { password: password.value } : {}) };
+        ...(protect.checked ? { password: password.value } : {}), anonymous: anonymous.checked, inbox: deliver.checked };
       password.value = '';
       close();
     }, { signal: lifetime.signal });

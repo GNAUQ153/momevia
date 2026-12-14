@@ -3794,6 +3794,10 @@ body.is-designing:has(.cs-workspace) {
   height: 19px;
 }
 
+.cs-effects {
+  container: effects / inline-size;
+}
+
 .cs-effects > .cs-section {
   gap: 6px;
   padding-block: 6px;
@@ -3949,6 +3953,58 @@ body.is-designing:has(.cs-workspace) {
   display: flex;
   align-items: center;
   min-height: 48px;
+}
+
+/* Chiều rộng bảng công cụ thay đổi độc lập với chiều rộng màn hình. */
+@container effects (max-width: 450px) {
+  .cs-effects .cs-field--menu {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .cs-effects .cs-field--menu > .cs-field__label {
+    min-height: 0;
+  }
+
+  .cs-effects .cs-ambient-options .cs-choice {
+    --effect-art-width: clamp(30px, 12cqi, 40px);
+    column-gap: 6px;
+  }
+
+  .cs-ambient-options .cs-effect-thumbnail {
+    width: var(--effect-art-width);
+  }
+
+  .cs-ambient-options .cs-effect-thumbnail > svg[width] {
+    max-width: 100%;
+  }
+
+  .cs-effects .cs-ambient-options .cs-choice.is-plan-locked {
+    display: grid;
+    grid-template-columns: var(--effect-art-width) minmax(0, 1fr);
+    justify-items: start;
+    row-gap: 3px;
+  }
+
+  .cs-ambient-options .is-plan-locked .cs-effect-thumbnail {
+    grid-row: 1 / 3;
+  }
+
+  .cs-effects .cs-ambient-options .cs-choice .cs-plan-badge {
+    grid-column: 2;
+    margin-inline-start: 0;
+  }
+}
+
+@container effects (max-width: 250px) {
+  .cs-ambient-options .cs-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cs-effects .cs-choice-menu__current .cs-choice__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .cs-choice__pattern {

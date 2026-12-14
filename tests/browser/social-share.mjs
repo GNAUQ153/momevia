@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import jsQR from 'jsqr';
+import { assertTextContrast } from './text-contrast.mjs';
 import { staticFile } from '../../src/gateway/static.mjs';
 import { sendGiftSharePreview } from '../../src/modules/gifts/share-preview.mjs';
 
@@ -58,10 +59,17 @@ try {
       modal, openModal(body) { modal.innerHTML = '<div class="modal-backdrop"><div class="dialog"><button class="dialog-close icon-button">×</button>' + body + '</div></div>'; },
       setDisposeModal(fn) { globalThis.dispose = () => { fn(); modal.replaceChildren(); }; },
     }));
-    const view = createGiftViews({ buttonLink: () => '' });
-    globalThis.document.querySelector('#main').innerHTML = view.successPage({ id: 'demo', slug: 'demo', status: 'active',
-      url: 'https://example.test/g/demo', inviteUrl: 'https://example.test/g/demo?invite=secret', access: { open: 'link' } });
-    globalThis.document.querySelector('[data-action="social-share"]').onclick = event => dispatch('social-share', event.currentTarget);
+    const view = createGiftViews({ buttonLink: (url, label, style) => '<a class="btn ' + style + '" href="' + url + '">' + label + '</a>' });
+    const main = globalThis.document.querySelector('#main');
+    globalThis.renderGift = overrides => {
+      main.innerHTML = view.successPage({ id: 'demo', slug: 'demo', status: 'active', hasCardStudio: true,
+        contentEdit: { edited: 0, available_edit: 1 }, url: 'https://example.test/g/demo',
+        inviteUrl: 'https://example.test/g/demo?invite=secret', access: { open: 'link' }, ...overrides });
+      for (const button of main.querySelectorAll('[data-action="social-share"]')) {
+        button.onclick = event => dispatch('social-share', event.currentTarget);
+      }
+    };
+    globalThis.renderGift();
   });
   const click = selector => page.locator(selector).click();
   const panel = page.locator('.social-panel');
@@ -98,8 +106,95 @@ try {
     assert.equal(await panel.locator('[data-prepare]').isVisible(), false, await panel.innerText());
     assert.equal(await panel.locator('[data-retry]').isVisible(), false, await panel.innerText());
   }
-  await click('[data-action="social-share"]');
+  const launchImage = '[data-share-format="envelope"]';
+  const launchVideo = '[data-share-format="video"]';
+  const launch = page.locator('.social-launch');
+  async function checkPrimary(group, selector) {
+    const primary = group.locator('.btn--dark:visible');
+    assert.equal(await primary.count(), 1);
+    assert(await primary.evaluate((button, selector) => button.matches(selector), selector));
+    await assertTextContrast(primary, { checkFill: true });
+    await assertTextContrast(group.locator('.btn--outline:visible, .btn--text:visible, .social-facebook:visible'));
+  }
+  const card = page.locator('.success-card');
+  await page.evaluate(() => globalThis.renderGift({ deliveryMode: 'single', access: { open: 'link', send: 'invite' } }));
+  assert.equal(await card.locator('.share-option .social-facebook').count(), 0, 'Do not offer Facebook on an invitation URL');
+  const publicShare = new URL(await card.locator('.social-facebook').getAttribute('href'));
+  assert.equal(publicShare.searchParams.get('u'), regular);
+  assert.doesNotMatch(publicShare.href, /secret/);
+  for (const overrides of [{ hasCardStudio: false }, { passwordProtected: true }, { recipientMode: 'self' }, { deliveryMode: 'roster' }]) {
+    await page.evaluate(value => globalThis.renderGift(value), overrides);
+    assert.equal(await launch.locator(launchVideo).count(), 0);
+    assert.equal(await launch.locator(launchImage).count(), 1);
+    assert.doesNotMatch(await launch.innerText(), /video/i);
+  }
+  await page.evaluate(() => {
+    globalThis.savedRecorder = globalThis.MediaRecorder;
+    globalThis.MediaRecorder = undefined;
+    globalThis.renderGift();
+  });
+  assert.equal(await launch.locator(launchVideo).count(), 0);
+  assert.equal(await launch.locator(launchImage).count(), 1);
+  await checkPrimary(card, launchImage);
+  await click(launchImage);
   await ready();
+  assert.equal(await panel.locator('[data-format="video"]').count(), 0);
+  await page.evaluate(() => {
+    globalThis.dispose();
+    globalThis.MediaRecorder = globalThis.savedRecorder;
+    globalThis.document.documentElement.dataset.colorMode = 'light';
+    globalThis.renderGift({ inviteUrl: null });
+  });
+  assert.equal(await launch.locator(launchVideo).innerText(), 'Tạo video 6 giây');
+  async function checkHeading(heading) {
+    const font = await heading.evaluate(el => {
+      const style = globalThis.getComputedStyle(el);
+      return [style.fontFamily, style.letterSpacing];
+    });
+    assert.match(font[0], /^["']?Be Vietnam Pro/);
+    assert.equal(font[1], 'normal');
+  }
+  await checkHeading(launch.locator('h2'));
+  await checkPrimary(card, launchVideo);
+  assert.equal(await launch.locator('.social-facebook').count(), 0);
+  assert.equal(await card.locator('.share-option .social-facebook').count(), 1);
+  await assertTextContrast(card.locator('.share-copy-primary'), { checkFill: true });
+  assert.notEqual(await launch.evaluate(el => globalThis.getComputedStyle(el).backgroundColor),
+    await card.locator('.share-link').evaluate(el => globalThis.getComputedStyle(el).backgroundColor));
+  for (const width of [1250, 320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await launch.scrollIntoViewIfNeeded();
+    assert.equal(await launch.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+    await shot('launch-' + width);
+  }
+  await page.setViewportSize({ width: 1250, height: 850 });
+  const wallPattern = () => page.locator('.success-section').evaluate(section => {
+    const style = globalThis.getComputedStyle(section, '::before');
+    return [style.backgroundImage, style.backgroundSize, style.backgroundPosition, style.maskImage];
+  });
+  await page.evaluate(() => { globalThis.document.documentElement.dataset.festival = 'christmas'; });
+  const lightPattern = await wallPattern();
+  assert.notEqual(lightPattern[0], 'none');
+  await page.evaluate(() => {
+    globalThis.document.documentElement.dataset.colorMode = 'dark';
+    globalThis.renderGift();
+  });
+  assert.deepEqual(await wallPattern(), lightPattern, 'Both themes must use the same seasonal wall pattern');
+  assert.doesNotMatch(await launch.innerHTML(), /secret/);
+  await checkPrimary(card, launchVideo);
+  await assertTextContrast(card.locator('.share-copy-primary'), { checkFill: true });
+  await assertTextContrast(launch.locator('h2, p'));
+  await assertTextContrast(card.locator('.sender-share-guide strong, .share-link button, .share-option p'));
+  await launch.scrollIntoViewIfNeeded();
+  await shot('launch-dark');
+  await click(launchImage);
+  await ready();
+  await checkHeading(panel.locator('h2'));
+  await checkPrimary(panel, '[data-send]');
+  assert.equal(await panel.locator('[data-format]:visible, [data-layout]:visible').count(), 0);
+  assert.equal(await panel.locator('[data-save]').innerText(), 'Tải ảnh');
+  await shot('image-preview');
+  await click('.social-custom summary');
   const switchState = await panel.evaluate(root => {
     const card = root.querySelector('[data-format="card"]');
     const before = card.getBoundingClientRect().top;
@@ -109,7 +204,7 @@ try {
   assert.deepEqual(switchState, { shift: 0, blank: false });
   assert.equal(await panel.locator('[data-format]').count(), 3);
   assert.equal(await panel.locator('[data-platform]').count(), 0);
-  assert.equal(await panel.locator('.social-custom').evaluate(el => el.open), false);
+  assert.equal(await panel.locator('.social-custom').evaluate(el => el.open), true);
   await ready();
   await click('[data-format="envelope"]');
   await ready();
@@ -128,9 +223,9 @@ try {
   assert.equal(await panel.locator('[data-format][aria-pressed="true"]').getAttribute('data-format'), 'card');
   assert.equal(await panel.locator('[data-send]').isVisible(), false);
   assert.equal(await panel.locator('[data-copy-image]').isVisible(), true);
+  await checkPrimary(panel, '[data-save]');
   await shot('desktop');
   await page.evaluate(() => { navigator.canShare = () => true; });
-  await click('.social-custom summary');
   const expandedTop = (await panel.locator('[data-format="card"]').boundingBox()).y;
   await click('[data-format="video"]');
   await panel.locator('[data-prepare]:enabled:visible').waitFor();
@@ -157,6 +252,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await ready();
   await shot('mobile');
+  await click('.social-custom summary');
   const firstRect = await panel.locator('[data-format="card"]').boundingBox();
   await click('[data-format="video"]');
   await panel.locator('[data-prepare]:enabled:visible').waitFor();
@@ -185,15 +281,35 @@ try {
   await click('[data-format="card"]');
   await ready();
   assert.equal(await panel.locator('video').isVisible(), false);
-  await click('[data-format="video"]');
+  await page.evaluate(() => globalThis.dispose());
+  await click(launchVideo);
+  await panel.locator('.social-recording').filter({ hasText: /Đang tạo video/ }).waitFor();
+  await page.waitForFunction(() => globalThis.document.querySelector('.social-recording progress').value > 0);
+  assert.equal(await panel.locator('[data-format="video"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator('[data-layout="story"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator('[data-save]').isVisible(), false);
+  assert.equal(await panel.locator('[data-prepare]').isVisible(), false);
+  await shot('video-preview');
+  await ready();
+  assert.equal(await panel.locator('.social-recording').isVisible(), false);
+  assert.equal(await panel.locator('video').isVisible(), true);
+  await checkPrimary(panel, '[data-send]');
+  assert.equal(await panel.locator('.social-custom').evaluate(el => el.open), false);
   await click('.social-custom summary');
   await click('[data-toggle="music"]');
   await click('.social-custom summary');
   await click('[data-prepare]');
   await shot('recording');
   await ready();
+  assert.equal(await panel.locator('[data-save]').innerText(), 'Tải video');
+  assert.equal(await panel.locator('[data-send]').innerText(), 'Chia sẻ video');
+  assert.match(await panel.locator('.social-help').innerText(), /sẵn sàng/);
+  await page.waitForFunction(() => globalThis.document.querySelector('.social-panel video').readyState >= 2);
+  await shot('video-ready');
   await panel.locator('video').evaluate(video => video.play());
   await page.waitForFunction(() => globalThis.document.querySelector('.social-panel video').currentTime > .2);
+  const duration = await panel.locator('video').evaluate(video => video.duration);
+  assert.ok(duration >= 5.5 && duration < 7, 'Unexpected video duration ' + duration);
   for (const time of [.25, 2.5, 5.5]) {
     const frame = await panel.locator('video').evaluate(async (video, second) => {
       video.pause();
@@ -211,12 +327,14 @@ try {
   }
   await click('[data-send]');
   assert.match(await page.evaluate(() => globalThis.sent), /^video\/(webm|mp4)$/);
-  if (process.env.BROWSER_ARTIFACT_DIR) {
-    const pending = page.waitForEvent('download');
-    await click('[data-save]');
-    const clip = await pending;
-    await clip.saveAs(process.env.BROWSER_ARTIFACT_DIR + '/social-' + clip.suggestedFilename());
-  }
+  const pendingClip = page.waitForEvent('download');
+  await click('[data-save]');
+  const clip = await pendingClip;
+  assert.match(clip.suggestedFilename(), /^momevia\.(mp4|webm)$/);
+  assert.equal(await clip.failure(), null);
+  assert.match(await panel.locator('.social-help').innerText(), /tệp vừa tải/);
+  if (process.env.BROWSER_ARTIFACT_DIR) await clip.saveAs(process.env.BROWSER_ARTIFACT_DIR + '/social-' + clip.suggestedFilename());
+  await click('.social-custom summary');
   await click('[data-format="card"]');
   await ready();
   assert.equal(await panel.locator('video').getAttribute('src'), null);
@@ -230,8 +348,26 @@ try {
   assert.equal(await panel.locator('[data-reload]').isVisible(), true);
   await shot('stale');
   await page.evaluate(() => { globalThis.dispose(); globalThis.version = 1; });
-  await click('[data-action="social-share"]');
+  // Simulate a browser returning a non-empty but unreadable recording.
+  await page.evaluate(() => {
+    const createUrl = URL.createObjectURL;
+    URL.createObjectURL = blob => {
+      if (!blob.type.startsWith('video/')) return createUrl(blob);
+      URL.createObjectURL = createUrl;
+      return createUrl(new Blob(['invalid'], { type: blob.type }));
+    };
+  });
+  await click(launchVideo);
+  await panel.locator('[data-retry]').waitFor({ timeout: 20000 });
+  assert.equal(await panel.locator('[data-save], [data-send]').filter({ visible: true }).count(), 0);
+  assert.match(await panel.locator('.social-status').innerText(), /Chưa tạo được video/);
+  await click('.social-custom summary');
+  await click('[data-format="envelope"]');
   await ready();
+  await page.evaluate(() => globalThis.dispose());
+  await click(launchImage);
+  await ready();
+  await click('.social-custom summary');
   await click('[data-format="video"]');
   await panel.locator('[data-prepare]:enabled:visible').waitFor();
   await page.evaluate(() => { globalThis.version++; });
@@ -239,7 +375,7 @@ try {
   await panel.locator('[data-reload]').waitFor();
   assert.equal(await panel.locator('canvas').isVisible(), false);
   await page.evaluate(() => { globalThis.dispose(); globalThis.version = 1; });
-  await click('[data-action="social-share"]');
+  await click(launchImage);
   await ready();
   await page.evaluate(() => { globalThis.version++; });
   await click('[data-save]');
@@ -250,11 +386,12 @@ try {
     Object.defineProperty(navigator, 'clipboard', { value: { write: async ([item]) => {
       globalThis.copied = await item.getType('image/png');
     }, writeText: async value => { globalThis.copiedText = value; } } });
-    globalThis.document.querySelector('[data-action="social-share"]').setAttribute('data-protected', '');
+    globalThis.renderGift({ passwordProtected: true });
   });
-  await click('[data-action="social-share"]');
+  const priorReads = await page.evaluate(() => globalThis.coverReads);
+  await click(launchImage);
   await ready();
-  assert.equal(await page.evaluate(() => globalThis.coverReads), 3);
+  assert.equal(await page.evaluate(() => globalThis.coverReads), priorReads);
   await click('[data-copy-image]');
   const copied = await page.evaluate(async () => {
     const reader = new globalThis.FileReader();

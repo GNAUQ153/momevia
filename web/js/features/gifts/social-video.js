@@ -1,16 +1,9 @@
 import { withWebmDuration } from '../card-studio/studio/webm-duration.js';
 import { renderPoster } from './social-poster.js';
+import { videoFormats } from './video-formats.js';
 
 const seconds = 6;
-function formats(audio) {
-  if (!globalThis.HTMLCanvasElement?.prototype.captureStream || !globalThis.MediaRecorder?.isTypeSupported) return [];
-  return [
-    'video/mp4;codecs=avc1.42E028' + (audio ? ',mp4a.40.2' : ''),
-    'video/webm;codecs=vp8' + (audio ? ',opus' : ''),
-    'video/webm',
-  ].filter(type => MediaRecorder.isTypeSupported(type));
-}
-export const videoFormat = audio => formats(audio)[0];
+export const videoFormat = audio => videoFormats(audio)[0];
 
 // A short original music-box phrase, recorded straight into the file, never the microphone.
 function chimes(audio, output) {
@@ -29,13 +22,13 @@ function chimes(audio, output) {
   }
 }
 
-export async function recordOpening(canvas, art, options, signal) {
+export async function recordOpening(canvas, art, options, signal, onProgress) {
   // Some browsers advertise H.264 but reject the actual resolution or audio encoder.
-  const types = formats(options.music);
+  const types = videoFormats(options.music);
   let failure;
   for (const mimeType of types) {
     signal.throwIfAborted();
-    try { return await encode(canvas, art, options, signal, mimeType); }
+    try { return await encode(canvas, art, options, signal, mimeType, onProgress); }
     catch (error) {
       if (error?.message === 'RECORD_TIMEOUT') throw error;
       failure = error;
@@ -44,7 +37,7 @@ export async function recordOpening(canvas, art, options, signal) {
   throw failure || new Error('NO_RECORDER');
 }
 
-async function encode(canvas, art, options, signal, mimeType) {
+async function encode(canvas, art, options, signal, mimeType, onProgress) {
   renderPoster(canvas, art, options, 0);
   const stream = canvas.captureStream(25);
   let audio, frame, recorder, timeout;
@@ -65,10 +58,16 @@ async function encode(canvas, art, options, signal, mimeType) {
       recorder.onstop = resolve;
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
       const start = performance.now();
+      let lastPercent = -1;
       const paint = () => {
         if (signal.aborted) return;
         const time = (performance.now() - start) / 1000;
         renderPoster(canvas, art, options, time);
+        const percent = Math.min(100, Math.floor(time / seconds * 100));
+        if (percent !== lastPercent) {
+          onProgress?.(percent / 100);
+          lastPercent = percent;
+        }
         if (time < seconds) frame = requestAnimationFrame(paint);
         else recorder.stop();
       };

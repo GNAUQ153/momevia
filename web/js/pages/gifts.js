@@ -4,6 +4,7 @@ import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { createStudioViews } from "../features/studio/studio-views.js";
 import { giftLinkDescriptionKeys } from "../shared/gift-permissions.js";
+import { videoFormats } from "../features/gifts/video-formats.js";
 
 export function createGiftViews({
   state,
@@ -20,16 +21,39 @@ export function createGiftViews({
     const count = usage && { edited: usage.edited, limit: usage.available_edit };
     const content = !usage ? '' : usage.edited >= usage.available_edit
       ? `<p role="status">${text('gift.contentEdit.count', count)} · ${text('gift.contentEdit.limitReached')}</p>`
-      : `<button type="button"${menu ? '' : ' class="btn btn--outline"'} data-action="edit-published-gift" data-id="${e(gift.slug)}">${menu ? icon('pencil', 17) + ' ' : ''}${text('gift.contentEdit.open', count)}</button>`;
+      : `<button type="button"${menu ? '' : ' class="btn btn--text"'} data-action="edit-published-gift" data-id="${e(gift.slug)}">${icon('pencil', 17)} ${text('gift.contentEdit.open', count)}</button>`;
     if (menu) return content + (canEdit ? `<button type="button" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '');
     const edit = canEdit
-      ? `<button type="button" class="btn btn--outline" data-action="correct-event" data-id="${e(gift.slug)}">${text('gift.correction.edit')}</button>` : '';
-    return content + edit + `<button type="button" class="btn btn--outline" data-action="download-cover" data-id="${e(gift.slug)}">${text('gift.cover.download')}</button>`;
+      ? `<button type="button" class="btn btn--text" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '';
+    return content + edit + `<button type="button" class="btn btn--text" data-action="download-cover" data-id="${e(gift.slug)}">${icon('download', 17)} ${text('gift.cover.download')}</button>`;
   }
   function ownerEventDetails(gift) {
     if (!gift.invitation) return '';
     const { eventAt, timeZone, venue } = gift.invitation;
     return `<p>${text('gift.interactions.eventDate', { date: { format: 'date', value: eventAt, options: { timeZone, dateStyle: 'medium', timeStyle: 'short' } }, zone: timeZone })} · ${e(venue)}</p>`;
+  }
+  function socialActions(gift) {
+    const regular = new URL(gift.url);
+    if ((gift.access?.open ?? 'link') !== 'link' || regular.search || regular.hash) return { story: '', facebook: '' };
+    const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
+    const video = !limited && gift.hasCardStudio && videoFormats().length > 0;
+    const note = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
+    const launch = (format, style, symbol, label) =>
+      `<button type="button" class="btn btn--${style}" data-action="social-share" data-id="${e(gift.slug)}"
+        data-value="${e(gift.url)}" data-share-format="${format}" aria-haspopup="dialog"${limited ? ' data-protected' : ''}>
+        ${icon(symbol, 19)} ${text(label)}</button>`;
+    const facebook = `<a class="social-facebook" target="_blank" rel="noopener noreferrer"
+      href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(gift.url)}">${text('social.facebook')}${icon('external-link', 16)}</a>`;
+    const story = `<section class="social-launch" aria-labelledby="social-launch-title">
+      <h2 id="social-launch-title">${text('social.launch')}</h2>
+      <p>${text('social.launchHint')}</p>
+      <div class="social-launch-actions">
+        ${video ? launch('video', 'dark', 'play', 'social.launchVideo') : ''}
+        ${launch('envelope', video ? 'outline' : 'dark', 'image', 'social.launchImage')}
+      </div>
+      ${gift.inviteUrl ? `<p class="social-link-note">${text(note)}</p>` : ''}
+    </section>`;
+    return { story, facebook };
   }
   function successPage(gift) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
@@ -39,17 +63,7 @@ export function createGiftViews({
     const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const sharedLink = !gift.inviteUrl;
-    const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
-    const regular = new URL(gift.url);
-    const socialNote = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
-    const social = (gift.access?.open ?? 'link') === 'link' && !regular.search && !regular.hash
-      ? `<div class="success-buttons social-launch">
-          ${gift.inviteUrl ? `<p class="social-link-note">${text(socialNote)}</p>` : ''}
-          <a class="btn btn--outline social-facebook" target="_blank" rel="noopener noreferrer"
-            href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(gift.url)}">${text('social.facebook')}</a>
-          <button type="button" class="btn btn--outline" data-action="social-share" data-id="${e(gift.slug)}" data-value="${e(gift.url)}"${limited ? ' data-protected' : ''}>
-            ${icon('sliders', 18)} ${text('social.launch')}</button>
-        </div>` : '';
+    const { story, facebook } = socialActions(gift);
     const shareLink = (url, invited, primary) => {
       const title = sharedLink ? "gift.share.sharedLink" : invited ? "gift.share.invite" : "gift.share.public";
       const copyLabel = sharedLink ? "gift.share.copyShared" : invited ? "gift.share.copyInvite" : "gift.share.copyPublic";
@@ -58,11 +72,12 @@ export function createGiftViews({
       return `<section class="share-option"><h2>${text(title)}</h2><p>${giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected).map(key => text(key)).join(' ')}</p>
         <div class="share-link" data-copy-container>
           ${inputMarkup({ id: primary ? 'share-link' : null, 'data-copy-value': true, readonly: true, value: url, 'aria-label': message(linkLabel) })}
-          ${buttonMarkup({ 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(copyLabel))}
+          ${buttonMarkup({ class: primary ? 'share-copy-primary' : '', 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(copyLabel))}
         </div>
-        <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--dark") : ''}
+        <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--outline") : ''}
         ${share ? `<button class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic")}</button>` : ''}
-        <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button></div></section>`;
+        <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button>
+        ${invited ? '' : facebook}</div></section>`;
     };
     return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
       <h1>${text("gift.share.ready")}</h1>
@@ -76,10 +91,12 @@ export function createGiftViews({
         ${sharedLink ? '' : `<p>${text('gift.share.guide.hint')}</p>`}
       </div>
       ${shareLink(primaryUrl, primaryInvited, true)}
-      ${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div>
+      ${ownerEventDetails(gift)}
       ${gift.inviteUrl && !gift.deliveryMode ? shareLink(primaryInvited ? gift.url : gift.inviteUrl, !primaryInvited, false) : ''}
       ${gift.inviteUrl ? `<div class="success-foot">${icon("lock", 15)} ${text("gift.share.inviteNotice")}</div>` : ''}
-      ${social}
+      ${story}
+      ${primaryInvited && gift.deliveryMode ? facebook : ''}
+      <div class="success-buttons">${ownerGiftActions(gift)}</div>
       ${gift.deliveryMode === 'roster' ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
     </div></div></section>`;
   }

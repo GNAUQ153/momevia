@@ -239,7 +239,7 @@ html[data-color-mode="dark"] #main :is(.landing-occasions, .mkt-faq, .legal-body
   background: var(--mode-page);
 }
 
-html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-next, .studio-row, .studio-space__sidebar, .studio-space__search, .studio-space__no-results, .studio-row__options, .success-card) {
+html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-next, .studio-row, .studio-space__sidebar, .studio-space__search, .studio-row__options, .success-card) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
@@ -275,7 +275,7 @@ html[data-color-mode="dark"] #main :is(.empty-state, .card-plan-result__card, .a
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] #main :is(.empty-state p, .empty-state h2, .success-card h1, .success-card p, .privacy-facts dt, .privacy-note) {
+html[data-color-mode="dark"] #main :is(.empty-state p, .empty-state h2, .success-card p, .success-foot, .session-inventory-list dt, .privacy-facts dt, .privacy-note) {
   color: var(--mode-muted);
 }
 
@@ -304,6 +304,46 @@ html[data-color-mode="dark"] #main :is(.legal-sidebar a.is-active, .legal-sideba
 html[data-color-mode="dark"] #main :is(.studio-space__search input, .studio-row__card, .studio-space__filter:not([aria-pressed="true"]):not(:hover)) {
   color: var(--mode-text);
   background: var(--mode-panel);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-empty, .studio-space__no-results, .studio-gift-stats > div),
+html[data-color-mode="dark"] .dialog .reply-item > div:last-child {
+  background: var(--mode-raised);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main .studio-gift-stats dt,
+html[data-color-mode="dark"] .dialog .reply-item span {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-gift-stats dd, .studio-row__options .icon, .studio-archive > summary, .studio-row__meta > li > .icon) {
+  color: var(--mode-link);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-empty .studio-row__art, .studio-space__filter[aria-pressed="false"] .studio-space__filter-icon, .studio-row__more summary) {
+  background: var(--mode-panel);
+  color: var(--mode-link);
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-row__options :is(a, button):hover, .studio-row__more[open] summary, .studio-row__more summary:hover, .studio-archive > summary:hover, .studio-row__delete:hover) {
+  background: var(--mode-active);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-row__delete, .studio-row__options .studio-row__danger, .studio-row__options .studio-row__danger > .icon) {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main .studio-row__divider {
+  background: var(--mode-line);
+}
+
+html[data-color-mode="dark"] #main .studio-row.is-selected {
+  background: var(--mode-raised);
+  border-color: var(--mode-link);
 }
 
 html[data-color-mode="dark"] #main .landing-season :is(.landing-kicker, .landing-text-link) {
@@ -335,9 +375,97 @@ html[data-color-mode="dark"] :is(.create-dialog__lead, .create-choice__hint, .di
   color: var(--mode-muted);
 }
 
+/* Dải giảm giá dùng cùng bảng màu trên trang chủ và trong Gói thiệp. */
+html[data-color-mode="dark"] :is(.landing-sale, .plan-sale-ribbon) {
+  --plan-muted: var(--mode-muted);
+  background: #43243b;
+  border-color: #9f5475;
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.landing-sale__time, .plan-sale-ribbon__time) {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] .landing-sale__action {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .landing-sale:focus-visible {
+  outline-color: var(--mode-link);
+}
+
 /* Chỉ đổi khung công cụ Studio. Không đặt biến màu lên .cs-studio hoặc .cs-canvas__view. */
+html[data-color-mode="dark"] .cs-workspace,
 html[data-color-mode="dark"] .cs-studio__body {
   background: var(--mode-page);
+}
+
+html[data-color-mode="dark"] .cs-send-notice {
+  --cs-focus: #ffce83;
+  background: #38291f;
+  border-color: #89603b;
+  color: #fff0d9;
+}
+
+html[data-color-mode="dark"] .cs-send-notice__count {
+  color: #efd1a9;
+}
+
+html[data-color-mode="dark"] .cs-send-notice__icon,
+html[data-color-mode="dark"] .cs-send-notice__action {
+  background: #503821;
+  border-color: #ac7a45;
+  color: #ffda9f;
+}
+
+html[data-color-mode="dark"] .cs-send-notice :is(button:hover, button:focus-visible) {
+  background: #694724;
+  border-color: #ffce83;
+  color: #fff8ec;
+}
+
+html[data-color-mode="dark"] :is(.cs-plan-note, .cs-plan-nudge, .card-plan-dialog) {
+  --plan-ink: var(--mode-text);
+  --plan-muted: var(--mode-muted);
+  --plan-accent-deep: var(--mode-link);
+  --plan-soft: var(--mode-raised);
+  --plan-line: var(--mode-line);
+}
+
+html[data-color-mode="dark"] :is(.cs-plan-nudge, .card-plan-dialog) {
+  background: var(--mode-panel);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.cs-plan-nudge__text, .cs-plan-nudge__close) {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-plan-nudge__ok:hover {
+  background: var(--mode-action);
+}
+
+html[data-color-mode="dark"] .card-plan-dialog__stepper-control,
+html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step, [data-plan-close]) {
+  background: var(--mode-raised);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step, [data-plan-close]):hover:not(:disabled) {
+  background: var(--mode-active);
+}
+
+html[data-color-mode="dark"] .card-plan-dialog__error {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-plan-badge, .cs-ambient-options__count, .cs-choice-menu__chevron) {
+  background: var(--mode-active);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
 }
 
 html[data-color-mode="dark"] :is(.cs-topbar, .cs-studio__tools, .cs-canvas__tools, .cs-zoom) {
@@ -376,6 +504,7 @@ html[data-color-mode="dark"] .cs-zoom :is(.cs-zoom__step, .cs-zoom__value, .cs-z
   border-color: var(--mode-line);
 }
 
+html[data-color-mode="dark"] .cs-studio__tools .cs-effects .cs-choice[role][aria-checked="true"],
 html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-rail__summary, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], .is-active),
 html[data-color-mode="dark"] .cs-canvas__tools :is(.cs-stage-tab[aria-current="page"], .cs-stage-tab:hover, .cs-tool.is-primary, .cs-tool:hover),
 html[data-color-mode="dark"] .cs-topbar .cs-top-button:not(.is-primary):hover {

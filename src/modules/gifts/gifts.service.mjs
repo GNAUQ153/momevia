@@ -89,7 +89,8 @@ export class GiftService {
   }
   async ownedGiftView(user, slug) {
     const gift = await this.ownGift(user, slug);
-    return this.ownerView(gift, (await this.contentEditSettings()).available_edit);
+    return { ...this.ownerView(gift, (await this.contentEditSettings()).available_edit),
+      hasCardStudio: Boolean(gift.documentSnapshot?.cardStudio) };
   }
   async regift(user, slug, input) {
     if (!this.canvas) throw localizedError(503, 'errors.gift.layoutDisabled');

@@ -13,6 +13,7 @@ import { checkGiftPasswordBrowser } from './gift-password.mjs';
 import { checkRecipientSwitch } from './recipient-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
 import { checkGuestCard } from './guest-card.mjs';
+import { checkPlanAppearance } from './card-plan-appearance.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
 
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
@@ -530,6 +531,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await page.locator('.cs-rail__item[data-tab="details"]').count(), 0);
     await page.reload();
     await waitForTemplate(null, 'greeting');
+    await checkPlanAppearance(context, base, page.url());
     // Phần còn lại chạy trên một bản nháp Starlight Y2K (bộ thiết kế chọn từ trang Khám phá).
     await page.goto(base + '/explore');
     await sets.filter({ has: page.locator('[data-design-set-art="y2k-starlight"]') }).locator('.design-set__use').click();

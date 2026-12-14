@@ -12,7 +12,7 @@ export function renderSeasonBanner(date = new Date()) {
   const season = activeSeason(date);
   return `<div class="moments-season">
     <div class="festival-banner-copy">
-      <a href="${seasonCatalogUrl(season)}" data-link data-season-link class="moments-season__link">${icon('sparkles', 18)}<span data-season-title>${text('moments.season.' + season)}</span></a>
+      <a href="${seasonCatalogUrl(season, date)}" data-link data-season-link class="moments-season__link">${icon('sparkles', 18)}<span data-season-title>${text('moments.season.' + season)}</span></a>
       <span class="festival-countdown" data-season-countdown ${season === 'christmas' ? '' : 'hidden'}></span>
     </div>
   </div>`;
@@ -79,7 +79,7 @@ export function mountSeasonCampaign(root, { signal } = {}) {
     for (const node of root.querySelectorAll('[data-season-copy]'))
       setText(node, message(`home.horizon.${campaign}.${node.dataset.seasonCopy}`));
     if (!hero.hasAttribute('data-season-campaign')) {
-      link.href = seasonCatalogUrl(campaign);
+      link.href = seasonCatalogUrl(campaign, now);
       setText(title, message('moments.season.' + campaign));
     }
     const christmas = campaign === 'christmas';

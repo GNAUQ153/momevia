@@ -1,70 +1,60 @@
+/* Chế độ sáng dùng token chung của web (nền, thẻ kem, nút mận) để trang Chia sẻ đồng bộ với các trang khác;
+   chế độ tối dùng bảng màu --mode-* của color-mode.css. */
 .success-section,
-.dialog:has(.social-panel),
-#main:has(.success-section) ~ .site-tools {
-  --share-paper: var(--mode-panel, #f1eff3);
-  --share-text: var(--mode-text, #332e40);
-  --share-muted: var(--mode-muted, #595365);
-  --share-line: var(--mode-line, #cec9d7);
-  --share-edge: var(--mode-edge, #847a93);
-  --share-field: var(--mode-page, #e6e3ec);
-  --share-soft: var(--mode-active, #dbd1ef);
-  --share-accent: var(--mode-link, #6035a0);
+.dialog:has(.social-panel) {
+  --share-paper: var(--mode-panel, var(--app-surface));
+  --share-text: var(--mode-text, var(--app-text));
+  --share-muted: var(--mode-muted, var(--app-text-muted));
+  --share-line: var(--mode-line, var(--line));
+  --share-edge: var(--mode-edge, var(--line));
+  --share-field: var(--mode-page, var(--app-surface));
+  --share-soft: var(--mode-active, var(--app-accent-soft));
+  --share-accent: var(--mode-link, var(--purple));
   --share-on-accent: var(--mode-page, #fff);
 }
-#main .success-section {
-  background: #dedce5;
-}
+/* Chế độ tối: cùng nền với các trang phụ khác (color-mode.css). */
 html[data-color-mode="dark"] #main .success-section {
-  background: #443f52;
+  background: var(--mode-glow);
 }
 /* Keep the seasonal artwork and its placement from horizon.css in both modes. */
 html[data-color-mode="dark"] #main .success-section::before {
   filter: grayscale(1) invert(1);
 }
-#main:has(.success-section) ~ .site-tools .floating-tool {
-  background: var(--share-paper);
-  border-color: var(--share-edge);
-  color: var(--share-muted);
-  box-shadow: 0 3px 12px rgb(32 24 47 / 10%);
-}
-#main .success-section .success-card {
+html[data-color-mode="dark"] #main .success-section .success-card {
   background: var(--share-paper);
   border-color: var(--share-line);
   color: var(--share-text);
   outline: none;
   box-shadow: 0 10px 32px rgb(32 24 47 / 7%);
 }
-#main .success-card h1 {
+html[data-color-mode="dark"] #main .success-card h1 {
   color: var(--share-text);
-  font-family: var(--font-body);
-  font-weight: 700;
-  letter-spacing: -.025em;
 }
 /* The primary action can change as soon as the browser reports file sharing support. */
 #modal-root .social-actions .btn {
   transition: none;
   transform: none;
 }
-:is(#main .success-card, #modal-root .social-panel) .btn--dark,
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--dark,
 #main .share-option .share-copy-primary {
   background: var(--share-accent);
   border-color: transparent;
   color: var(--share-on-accent);
   box-shadow: none;
 }
-:is(#main .success-card, #modal-root .social-panel) .btn--outline {
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--outline {
   background: transparent;
   border-color: var(--share-edge);
   color: var(--share-text);
   box-shadow: none;
 }
-:is(#main .success-card, #modal-root .social-panel) .btn--outline:hover:not(:disabled),
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--outline:hover:not(:disabled),
 #main .share-option .share-link button:not(.share-copy-primary):hover {
   background: var(--share-soft);
   border-color: var(--share-accent);
   color: var(--share-accent);
 }
-:is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled),
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled),
 #main .share-option .share-copy-primary:hover {
   background: color-mix(in srgb, var(--share-accent) 86%, var(--share-text));
   color: var(--share-on-accent);
@@ -90,7 +80,7 @@ html[data-color-mode="dark"] #main .success-section::before {
   padding: 20px 22px;
   border: 1px solid var(--mode-line, #c8b3e5);
   border-radius: 18px;
-  background: var(--mode-raised, #e9dff8);
+  background: var(--mode-raised, var(--app-accent-soft));
   text-align: start;
 }
 .social-launch::before {

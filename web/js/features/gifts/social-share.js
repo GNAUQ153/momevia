@@ -1,9 +1,9 @@
-import { attr, text, t } from '../../core/i18n.js';
+import { attr, message, setText, text, t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { trackGiftAction } from '../analytics/journey.js';
 import { createSocialArt } from './social-art.js';
 import { renderPoster } from './social-poster.js';
-import { recordOpening, videoFormat } from './social-video.js';
+import { recordOpening, validStoryDuration, videoFormat } from './social-video.js';
 
 const choices = {
   format: { envelope: 'mail', card: 'image', video: 'play' },
@@ -13,25 +13,26 @@ const choices = {
 
 function picker(group) {
   return `<fieldset class="social-${group}"><legend>${text('social.' + group)}</legend><div>` +
-    Object.entries(choices[group]).map(([key, label]) =>
+    Object.entries(choices[group]).filter(([key]) => key !== 'video' || videoFormat(false)).map(([key, label]) =>
       `<button type="button" data-${group}="${key}" aria-pressed="false">${group === 'format' ? icon(label, 20) : ''}
         <span>${text('social.' + key)}</span>${group === 'layout' ? `<small>${label}</small>` : ''}</button>`).join('') +
     '</div></fieldset>';
 }
 
 function markup(recipient) {
+  const pickers = picker('format') + picker('layout');
   return `<div class="social-panel${recipient ? ' social-panel--recipient' : ''}">
     <h2>${text(recipient ? 'social.recipientHeading' : 'social.heading')}</h2>
     <div class="social-stage" aria-busy="true">
       <canvas hidden ${attr('aria-label', 'social.preview')}></canvas>
-      <video hidden playsinline controls ${attr('aria-label', 'social.preview')}></video>
+      <video hidden playsinline controls preload="metadata" ${attr('aria-label', 'social.preview')}></video>
       <span class="social-status" role="status">${text('social.wait')}</span>
     </div>
     <div class="social-tools">
-      ${picker('format')}
-      ${picker('layout')}
+      ${recipient ? pickers : ''}
       <details class="social-custom">
         <summary>${icon('sliders', 18)}${text('social.options')}${icon('chevron-down', 16)}</summary>
+        ${recipient ? '' : pickers}
         ${picker('theme')}
         <div class="social-checks">${['name', 'message', 'motion', 'music'].map(key =>
           `<label><input type="checkbox" data-toggle="${key}">${text('social.' + key)}</label>`).join('')}</div>
@@ -40,11 +41,15 @@ function markup(recipient) {
       <p class="social-limited" hidden>${text('social.limited')}</p>
       ${recipient ? `<p class="social-story-hint">${text('social.storyHint')}</p>` : ''}
       <div class="social-actions">
+        <div class="social-recording" hidden>
+          <span role="status">${text('social.recording')}</span>
+          <progress aria-hidden="true" value="0"></progress>
+        </div>
         <button type="button" data-copy-image class="btn btn--outline" hidden>${icon('copy', 16)}${text('social.copyImage')}</button>
-        <button type="button" data-save class="btn btn--dark" disabled>${icon('download', 16)}${text('social.download')}</button>
-        <button type="button" data-send class="btn btn--dark" hidden>${icon('send', 16)}${text('social.send')}</button>
+        <button type="button" data-save class="btn btn--dark" hidden>${icon('download', 16)}<span></span></button>
+        <button type="button" data-send class="btn btn--dark" hidden>${icon('send', 16)}<span></span></button>
         <button type="button" data-prepare class="btn btn--dark" hidden>${icon('play', 16)}${text('social.prepare')}</button>
-        <button type="button" data-retry class="btn btn--outline" hidden>${text('social.retry')}</button>
+        <button type="button" data-retry class="btn btn--dark" hidden>${text('social.retry')}</button>
         <button type="button" data-reload class="btn btn--dark" hidden>${text('system.error.reload')}</button>
       </div>
       <p class="social-help" role="status"></p>
@@ -64,7 +69,7 @@ function canCopyImage(file) {
 
 // recipient: người nhận chia sẻ thiệp đang xem ({ document, statusQuery }). Dùng API công khai của thiệp
 // thay cho API chủ thiệp, không ghi thống kê của người gửi và chép sẵn link để dán vào story.
-export function openSocialShare({ openModal, modal, api, slug, id, url, limited, recipient }) {
+export function openSocialShare({ openModal, modal, api, slug, id, url, limited, recipient, initialFormat }) {
   const link = new URL(url);
   if (link.search || link.hash || !['https:', 'http:'].includes(link.protocol)) throw new Error('INVALID_SHARE_URL');
   const publicRoute = '/gifts/gifts/' + encodeURIComponent(slug);
@@ -79,9 +84,11 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
   const canvas = get('canvas'), video = get('video'), send = get('[data-send]'), save = get('[data-save]');
   const prepare = get('[data-prepare]'), status = get('.social-status'), retry = get('[data-retry]');
   const stage = get('.social-stage'), copyImage = get('[data-copy-image]'), help = get('.social-help');
+  const progress = get('.social-recording progress');
   const controller = new AbortController();
   const { signal } = controller;
   const state = { format: 'envelope', layout: 'story', theme: 'rose', name: false, message: false, motion: true, music: false };
+  if (!limited && initialFormat === 'video' && videoFormat(false)) state.format = 'video';
   let cover, load, initializing, art, file, generation = 0, recording, playback;
   const current = token => !signal.aborted && token === generation;
 
@@ -98,8 +105,9 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     file = null;
   }
   function report(key) {
-    status.hidden = !key;
-    status.textContent = key ? t('social.' + key) : '';
+    progress.parentElement.hidden = key !== 'recording';
+    status.hidden = !key || key === 'recording';
+    status.textContent = status.hidden ? '' : t('social.' + key);
   }
   function busy(value) {
     stage.setAttribute('aria-busy', String(value));
@@ -164,6 +172,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       signal.throwIfAborted();
       cover = limited ? { ...result, limited, preview } : result.cover;
     }
+    if (!cover.document?.cardStudio) state.format = 'envelope';
     load = createSocialArt(cover, '/api' + route, url, signal);
     controls();
   }
@@ -180,25 +189,59 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     }
     return false;
   }
-  async function ready(result, token) {
+  // A non-empty MediaRecorder file can still be unreadable. Check the same
+  // media element used for preview before enabling either export action.
+  function loadVideo(result, token) {
+    const signal = recording.signal;
+    playback = URL.createObjectURL(result);
+    return new Promise(resolve => {
+      const timeout = setTimeout(() => resolve(false), 10000);
+      const finish = ok => { clearTimeout(timeout); resolve(ok); };
+      signal.addEventListener('abort', () => finish(false), { once: true });
+      video.addEventListener('loadedmetadata', () => {
+        if (!video.videoWidth || !video.videoHeight) finish(false);
+        else finish(validStoryDuration(video.duration) ? true : 'duration');
+      }, { once: true, signal });
+      video.addEventListener('error', () => {
+        finish(false);
+        if (current(token)) fail('videoError');
+      }, { once: true, signal });
+      video.src = playback;
+    });
+  }
+  async function ready(result, token, canRetry = false) {
+    if (!current(token)) return;
+    const isVideo = state.format === 'video';
+    if (isVideo) {
+      const loaded = await loadVideo(result, token);
+      if (!current(token)) return;
+      if (loaded === 'duration' && canRetry) {
+        releaseMedia();
+        if (await valid(token)) return makeVideo(token, false);
+        return;
+      }
+      if (loaded !== true) return fail('videoError');
+    }
     if (!await valid(token)) return;
     file = result;
-    if (state.format === 'video') {
-      playback = URL.createObjectURL(file);
-      video.src = playback;
+    if (isVideo) {
       video.hidden = false;
       canvas.hidden = true;
     }
     report('');
+    setText(save.querySelector('span'), message(isVideo ? 'social.downloadVideo' : 'social.download'));
+    setText(send.querySelector('span'), message(isVideo && !recipient ? 'social.sendVideo' : 'social.send'));
     save.hidden = false;
     prepare.hidden = true;
     send.hidden = !canSend(file);
+    if (isVideo) help.textContent = t(send.hidden ? 'social.videoSaveHint' : 'social.videoReady');
+    else if (!recipient) help.textContent = t(send.hidden ? 'social.imageSaveHint' : 'social.imageReady');
     copyImage.hidden = !send.hidden || !canCopyImage(file);
     save.classList.toggle('btn--dark', send.hidden);
     save.classList.toggle('btn--outline', !send.hidden);
     busy(false);
   }
-  async function update() {
+  async function update(createVideo = false) {
     if (signal.aborted) return;
     const token = ++generation;
     releaseMedia();
@@ -210,13 +253,13 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     video.hidden = true;
     if (art) canvas.hidden = false;
     report(art ? '' : 'wait');
-    const options = { ...state };
     try {
       if (!load) {
         initializing ??= initialize().finally(() => { initializing = null; });
         await initializing;
         if (!current(token)) return;
       }
+      const options = { ...state };
       const [loaded] = await Promise.all([
         load(options), document.fonts.load('italic 52px Lora'), document.fonts.load('600 36px "Be Vietnam Pro"'),
       ]);
@@ -231,6 +274,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
         save.hidden = send.hidden = copyImage.hidden = true;
         prepare.hidden = !videoFormat(options.music);
         if (prepare.hidden) report('unavailable');
+        else if (createVideo) return makeVideo(token);
         busy(false);
         return;
       }
@@ -255,19 +299,27 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     const key = event.target.dataset.toggle;
     if (key) { state[key] = event.target.checked; void update(); }
   });
-  retry.onclick = update;
+  retry.onclick = () => update(state.format === 'video');
   get('[data-reload]').onclick = () => location.reload();
+  async function makeVideo(token, canRetry = true) {
+    if (!current(token)) return;
+    prepare.hidden = true;
+    recording = new AbortController();
+    progress.value = 0;
+    report('recording');
+    try {
+      const result = await recordOpening(canvas, art, { ...state }, recording.signal, value => {
+        if (current(token)) progress.value = value;
+      });
+      await ready(result, token, canRetry);
+    } catch {
+      if (current(token)) fail('videoError');
+    }
+  }
   prepare.onclick = async () => {
     const token = generation;
     busy(true);
-    if (!await valid(token)) return;
-    recording = new AbortController();
-    report('recording');
-    try {
-      await ready(await recordOpening(canvas, art, { ...state }, recording.signal), token);
-    } catch {
-      if (current(token)) { report('error'); busy(false); }
-    }
+    if (await valid(token)) await makeVideo(token);
   };
   // Recheck at the point of use, including when another window changed the
   // publication without this tab ever becoming hidden.
@@ -285,6 +337,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     anchor.download = checked.name;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
+    if (!recipient) help.textContent = t('social.afterDownload');
     if (checked.type === 'image/png') track('image_downloaded', id);
   });
   copyImage.onclick = () => withFile(async (checked, token) => {
@@ -318,6 +371,8 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     }
     });
   };
-  void update();
+  // The sender explicitly chose video on the success page. Later edits wait for
+  // the create button so changing several options doesn't start several recordings.
+  void update(state.format === 'video');
   return () => { controller.abort(); releaseMedia(); };
 }

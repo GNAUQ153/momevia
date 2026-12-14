@@ -11,6 +11,11 @@ export const nameProof = (name, secret) => createHmac('sha256', secret)
 const exactNameProof = (name, secret) => createHmac('sha256', secret)
   .update('momevia:opening-name:exact:v1:').update(exactOpeningNameKey(name)).digest('base64url');
 
+// Never guess a different opening name from a display name in the sender's export.
+export function matchesDisplayName(row, secret) {
+  return Boolean(row.openingExactNameHash) && row.openingExactNameHash === exactNameProof(row.name, secret);
+}
+
 export async function prepareDelivery(input, owner, intent, secret) {
   if (input === undefined) return null;
   if (input?.mode === 'single' && Object.keys(input).length === 1) return { mode: 'single' };

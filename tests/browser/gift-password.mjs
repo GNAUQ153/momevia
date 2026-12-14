@@ -25,6 +25,10 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await passwordInput.fill(giftPassword);
   const send = passwordDialog.getByRole('combobox', { name: /^Gửi hồi đáp/ });
   const read = passwordDialog.getByRole('combobox', { name: 'Đọc hồi đáp', exact: true });
+  // The saved draft has its reply card on. The final permissions can override that preference.
+  assert.equal(await send.inputValue(), 'link');
+  assert.equal(await read.isVisible(), true);
+  await send.selectOption('disabled');
   assert.equal(await read.isVisible(), false);
   await send.selectOption('link');
   await read.selectOption('link');

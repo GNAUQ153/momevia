@@ -2522,6 +2522,9 @@
   gap: 2px;
   min-width: 0;
 }
+.cs-event-section[open] .cs-event-section__meta {
+  display: none;
+}
 .cs-event-section__meta {
   overflow: hidden;
   color: #6b5f74;

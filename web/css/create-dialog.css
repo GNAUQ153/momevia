@@ -433,6 +433,20 @@
   }
 }
 
+@media (max-width: 379px) {
+  .create-dialog .create-choice {
+    grid-template-columns: 30% minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .create-choice__go {
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .create-dialog[open],
   .create-choice,

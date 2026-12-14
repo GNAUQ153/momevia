@@ -104,6 +104,8 @@
 }
 
 .landing-sale__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 700;
 }
 
@@ -111,6 +113,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: center;
   gap: 4px;
 }
 
@@ -127,6 +130,13 @@
   color: var(--landing-action);
   font-weight: 700;
   white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .landing-sale {
+    border-radius: 18px;
+    padding-block: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -79,9 +79,10 @@ export function upcomingOccasions(date = new Date()) {
   }).filter(Boolean).sort((first, second) => first.days - second.days);
 }
 
-// Kho mẫu theo dịp đã gỡ: mọi chiến dịch mùa lễ dẫn tới trang bộ thiết kế của Card Studio.
-export function seasonCatalogUrl() {
-  return '/explore';
+export function seasonCatalogUrl(season, date = new Date()) {
+  // Hai đợt dùng chung giao diện mùa nhưng có bộ thiệp theo ngày riêng.
+  const id = season === 'womensDay' && vietnamDay(date).slice(5, 7) === '10' ? 'vietnameseWomensDay' : season;
+  return occasions.some(occasion => occasion.id === id) ? '/explore?style=' + id : '/explore';
 }
 
 export function christmasCountdown(date) {

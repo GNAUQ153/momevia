@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 144" fill="none">
+  <defs>
+    <linearGradient id="twilight" x2=".85" y2="1">
+      <stop stop-color="#7951bb"/>
+      <stop offset=".55" stop-color="#ae78ce"/>
+      <stop offset="1" stop-color="#f4a494"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fffdf5"/>
+      <stop offset="1" stop-color="#ffdfca"/>
+    </linearGradient>
+    <path id="spark" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"/>
+  </defs>
+  <g transform="rotate(-13 69 76)">
+    <rect x="34" y="23" width="71" height="108" rx="11" fill="#cca3e6" stroke="#fff6ff" stroke-width="3"/>
+    <path d="M43 32h48" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(10 94 71)">
+    <rect x="56" y="11" width="77" height="120" rx="12" fill="url(#twilight)" stroke="#fffaff" stroke-width="3"/>
+    <path d="M65 21h18m5 0h16m5 0h15" stroke="white" stroke-opacity=".86" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="94" cy="75" r="34" fill="#ffd9cc" opacity=".16"/>
+    <path d="m67 67 24-21q3-3 6 0l24 21v32H67Z" fill="#bf607c"/>
+    <rect x="74" y="47" width="40" height="44" rx="3" fill="url(#paper)"/>
+    <path d="M94 69c-17-11-6-19 0-12 6-7 17 1 0 12Z" fill="#d85279"/>
+    <path d="m67 67 27 18 27-18v30q0 3-3 3H70q-3 0-3-3Z" fill="#ffa998"/>
+    <path d="m67 98 24-20q3-2 6 0l24 20q0 2-3 2H70q-3 0-3-2Z" fill="#ffd3b8"/>
+    <path d="M85 121h18" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <g fill="#fff6dd">
+      <use href="#spark" transform="translate(78 37) scale(.62)"/>
+      <use href="#spark" transform="translate(114 42) scale(.8)"/>
+      <circle cx="67" cy="53" r="1.6"/><circle cx="101" cy="32" r="1.3"/>
+      <circle cx="122" cy="56" r="1.1"/><circle cx="71" cy="111" r="1.3"/>
+    </g>
+  </g>
+  <use href="#spark" x="26" y="34" fill="#a572cc"/>
+  <use href="#spark" x="145" y="92" fill="#df8f61"/>
+  <use href="#spark" transform="translate(154 80) scale(.45)" fill="#c185cb"/>
+</svg>

@@ -1351,9 +1351,6 @@ body.is-designing #main:has(> .editor-start) {
   gap: 4px;
   margin: 0;
 }
-.gift-access-permissions .editor-field {
-  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.5fr);
-}
 .gift-access-password {
   border-top: 1px solid var(--line);
   padding-top: 10px;

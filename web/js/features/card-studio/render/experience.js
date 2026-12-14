@@ -239,7 +239,7 @@ export class CardExperience {
       this.#fitScene();
     });
     observer.observe(this.element);
-    if (options.modalViewer) observer.observe(this.#viewer);
+    observer.observe(this.#viewer);
     // Phong thư đổi cỡ (bìa ẩn khi mở thư, khung Xem trước đổi máy tính/điện thoại, chừa chỗ phía trên):
     // co lại nội dung thiệp theo khung mới, tránh dải trống hoặc mép bị cắt ở thiệp chính.
     this.#cardObserver = new ResizeObserver(() => this.#scaleCard());
@@ -1141,6 +1141,28 @@ export class CardExperience {
       interactive: true, onRsvp });
     const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: pageViewCard(this.#design, this.#pageId) }));
     const art = html('div', 'cs-viewer__art', holder);
+    // Preserve the original paragraphs at reading size even in a tiny template slot.
+    const messages = [...holder.querySelectorAll('.cs-el__message')];
+    if (messages.length) {
+      const label = t('cardStudio.player.readMessage');
+      const read = html('button', 'cs-viewer__read', label);
+      read.type = 'button';
+      read.addEventListener('click', () => {
+        const close = html('button', 'cs-tool', t('cardStudio.reply.close'));
+        close.type = 'button';
+        const values = new Set(messages.map(node => node.textContent));
+        const body = html('div', 'cs-message-reader__body', ...[...values].map(value => html('p', '', value)));
+        body.tabIndex = 0;
+        const dialog = html('dialog', 'cs-message-reader', close, body);
+        dialog.setAttribute('aria-label', label);
+        dialog.addEventListener('keydown', event => event.stopPropagation());
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        close.onclick = () => dialog.close();
+        art.append(dialog);
+        dialog.showModal();
+      });
+      art.append(read);
+    }
     const event = details ? null : this.#eventDetails();
     const navigation = pages.length > 1 ? html('nav', 'cs-page-nav') : null;
     if (navigation) {

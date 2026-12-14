@@ -15,15 +15,15 @@ function localeControl() {
 }
 
 const EXPLORE_OCCASIONS = {
-  wedding: ['wedding', 'heart', 'cardStudio.theme.wedding'],
-  birthday: ['birthday', 'gift', 'cardStudio.theme.birthday'],
-  graduation: ['graduation', 'star', 'cardStudio.theme.graduation'],
-  meetup: ['meetup', 'calendar', 'cardStudio.theme.meetup'],
-  christmas: ['christmas', 'sparkles', 'cardStudio.theme.christmas'],
-  tet: ['vintage', 'star', 'home.horizon.year.tet.name'],
-  womensDay: ['wedding,vintage', 'heart', 'home.horizon.year.womensDay.name'],
-  teachersDay: ['vintage', 'layers', 'home.horizon.year.teachersDay.name'],
-  newYear: ['y2k,meetup', 'sparkles', 'home.horizon.year.newYear.name'],
+  wedding: ['heart', 'cardStudio.theme.wedding'],
+  birthday: ['gift', 'cardStudio.theme.birthday'],
+  graduation: ['star', 'cardStudio.theme.graduation'],
+  meetup: ['calendar', 'cardStudio.theme.meetup'],
+  christmas: ['sparkles', 'cardStudio.theme.christmas'],
+  tet: ['star', 'home.horizon.year.tet.name'],
+  womensDay: ['heart', 'home.horizon.year.womensDay.name'],
+  teachersDay: ['layers', 'home.horizon.year.teachersDay.name'],
+  newYear: ['sparkles', 'home.horizon.year.newYear.name'],
 };
 const EXPLORE_GROUPS = [
   { type: 'invitation', art: 'editorial-noir', occasions: ['wedding', 'birthday', 'graduation', 'meetup', 'tet', 'christmas', 'newYear'] },
@@ -51,8 +51,8 @@ function exploreMenu(id, { chevron = true } = {}) {
           ${EXPLORE_GROUPS.map(({ type, occasions }, index) => `<div data-nav-panel="${type}" id="${id}-${type}" ${index ? 'hidden' : ''}>
             <ul class="nav-explore__occasions" role="list">
               ${occasions.map(occasion => {
-                const [style, symbol, label] = EXPLORE_OCCASIONS[occasion];
-                return `<li><a href="/explore?style=${style}&amp;cardType=${type}" data-link>
+                const [symbol, label] = EXPLORE_OCCASIONS[occasion];
+                return `<li><a href="/explore?style=${occasion}&amp;cardType=${type}" data-link>
                   ${icon(symbol, 19)}<span>${text(label)}</span>
                 </a></li>`;
               }).join('')}

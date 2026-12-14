@@ -1,25 +1,43 @@
 // Hộp thoại quyền xem/gửi/đọc quà, tách khỏi vòng đời lưu Canvas Designer.
 // Dữ liệu chọn chỉ là đầu vào của API; máy chủ vẫn phải kiểm tra quyền.
 import { validGiftPassword } from "../../shared/gift-password.js";
+import { cardRsvpEnabled, cardRsvpSchedule } from '../../shared/card-studio/model.js';
 import { setText, t } from "../../core/i18n.js";
 import { field, node, requiredMark, select, trapDialog } from "./dom.js";
 import { createGiftRosterEditor } from './gift-roster-editor.js';
+
+export function replyChoices(design) {
+  if (design?.items?.card?.enabled === false) return { send: 'disabled', reason: 'editor.access.noCard' };
+  if (design?.mode === 'invitation') {
+    if (!cardRsvpEnabled(design)) return { send: 'disabled', reason: 'editor.access.noRsvp' };
+    const schedule = cardRsvpSchedule(design);
+    if (!schedule) return { send: 'disabled', reason: 'cardStudio.replyCard.dateRequired' };
+    if (Date.parse(schedule.eventAt) <= Date.now()) return { send: 'disabled', reason: 'rsvp.closed' };
+    return { send: design.replyCard?.enabled ? 'link' : '' };
+  }
+  const enabled = design?.event?.reply;
+  return { send: enabled == null ? '' : enabled ? 'link' : 'disabled' };
+}
 
 export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, deliveryDraft }) {
   // Khi route đã đóng, không mở modal hoặc giữ Promise chưa giải quyết.
   if (signal?.aborted) return Promise.resolve(null);
   const lifetime = new AbortController();
   const choose = ["", message("editor.access.choose")];
-  const attendance = Boolean(designDocument?.invitation);
-  const sendField = select(message(attendance ? "recipient.publish.sendBoth" : "editor.access.send"), "send", "", [
+  const design = designDocument?.cardStudio;
+  const attendance = design?.mode === 'invitation' || Boolean(designDocument?.invitation);
+  const choices = replyChoices(design);
+  const sendField = select(message(attendance ? "editor.access.attendance" : "editor.access.send"), "send", choices.send, [
     choose, ["link", message("editor.access.enabled")],
-    ["disabled", message(attendance ? "recipient.publish.disableBoth" : "editor.access.disabled")],
+    ["disabled", message(attendance ? "editor.access.noAttendance" : "editor.access.disabled")],
   ]);
   const readField = select(message("editor.access.read"), "read", "", [
     choose, ["sender", message("editor.access.sender")], ["link", message("editor.access.anyReader")],
   ]);
   const send = sendField.querySelector("select");
   const read = readField.querySelector("select");
+  const replyNote = node('p', { class: 'gift-access-note', role: 'status' });
+  const rosterNote = node('p', { class: 'gift-access-note' }, message('editor.access.sharedLink'));
   const roster = createGiftRosterEditor(deliveryDraft, lifetime.signal);
   const modes = ['single', 'roster'].map(mode => {
     const radio = node('input', { type: 'radio', name: 'delivery-mode', value: mode });
@@ -41,8 +59,9 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     node('fieldset', { class: 'gift-delivery-mode' }, node('legend', { class: 'visually-hidden' }, message('delivery.title')),
       node('div', {}, ...modes)),
     roster.root,
-    node("p", { class: "gift-access-note" }, message("editor.access.sharedLink")),
+    rosterNote,
     node("div", { class: "gift-access-permissions" }, sendField, readField),
+    replyNote,
     node("div", { class: "gift-access-password" },
       node("label", { class: "gift-access-toggle" }, protect, protectionLabel), passwordField),
     node("div", { class: "gift-access-actions" },
@@ -58,11 +77,15 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     control.options[0].disabled = true;
     control.required = true;
   }
+  send.disabled = Boolean(choices.reason);
   const updateRead = () => {
-    const enabled = send.value === "link";
+    const enabled = !attendance && send.value === "link";
     readField.hidden = !enabled;
     read.disabled = !enabled;
     read.required = enabled;
+    const hint = choices.reason ?? (attendance && send.value === 'link' ? 'editor.access.privateRsvp' : null);
+    replyNote.hidden = !hint;
+    if (hint) setText(replyNote, message(hint));
   };
   send.addEventListener("change", updateRead, { signal: lifetime.signal });
   updateRead();
@@ -81,6 +104,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   }, form);
   const updateDelivery = () => {
     roster.root.hidden = deliveryDraft.mode !== 'roster';
+    rosterNote.hidden = roster.root.hidden;
     dialog.classList.toggle('gift-access-dialog--roster', !roster.root.hidden);
     setText(protectionLabel, message(roster.root.hidden ? 'gift.password.optional' : 'delivery.commonPassword'));
   };
@@ -109,7 +133,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       event.preventDefault();
       validatePassword();
       if (!form.reportValidity()) return;
-      const access = { open: "link", send: send.value, read: send.value === "disabled" ? "sender" : read.value };
+      const access = { open: "link", send: send.value, read: read.disabled ? "sender" : read.value };
       const rows = deliveryDraft.mode === 'roster' ? roster.read() : null;
       if (deliveryDraft.mode === 'roster' && !rows) return;
       result = { access, delivery: { mode: deliveryDraft.mode, ...(rows ? { rows } : {}) },

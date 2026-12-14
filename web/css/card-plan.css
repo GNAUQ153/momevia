@@ -630,6 +630,8 @@
 }
 
 .plan-sale-ribbon__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 650;
 }
 

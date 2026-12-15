@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { HttpError } from '../../shared/http.mjs';
+import { HttpError, localizedError } from '../../shared/http.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
 const maxPixels = 16_000_000;
@@ -14,7 +14,8 @@ export async function decodePhoto(raw) {
   const match = raw.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
   if (!match) throw new HttpError(400, 'Chỉ hỗ trợ ảnh PNG, JPG hoặc WebP.');
   const input = Buffer.from(match[2], 'base64');
-  if (input.length < 16 || input.length > maxBytes) throw new HttpError(413, 'Ảnh phải nhỏ hơn 2 MB.');
+  if (input.length < 16) throw localizedError(400, 'editor.upload.unreadable');
+  if (input.length > maxBytes) throw new HttpError(413, 'Ảnh phải nhỏ hơn 2 MB.');
   if (processing >= 2) throw new HttpError(503, 'Xử lý ảnh đang bận. Vui lòng thử lại.');
   processing++;
   try {

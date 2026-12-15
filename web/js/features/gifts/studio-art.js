@@ -35,7 +35,11 @@ export async function raster(layer, height, signal) {
       const path = node.getAttribute(attr);
       if (!path) return;
       node.setAttribute(attr, await embed(path));
-      if (attr === 'src') await node.decode();
+      if (attr !== 'src') return;
+      // Safari vẽ <img decoding="async"> trong ảnh SVG sau khi ảnh SVG đã báo sẵn sàng, nên lần vẽ
+      // lên canvas bị thiếu ảnh (ví dụ ảnh trong khung vòm của thiệp). Ép giải mã đồng bộ khi chụp.
+      node.decoding = 'sync';
+      await node.decode();
     }));
     const samples = new Map();
     const styles = [];
@@ -56,10 +60,15 @@ export async function raster(layer, height, signal) {
       }
       node.style.cssText = css;
     }));
+    // Phóng gấp đôi bằng CSS transform bên trong foreignObject: Safari/WebKit không co giãn nội dung HTML
+    // theo viewBox, nếu dùng viewBox thì lớp chỉ phủ 1/4 ảnh (phong thư nhỏ một nửa và lệch trái).
     const xml = new DOMParser().parseFromString(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${2 * height}" viewBox="0 0 600 ${height}"><foreignObject width="600" height="${height}"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${2 * height}"><foreignObject width="1200" height="${2 * height}"/></svg>`,
       'image/svg+xml');
-    xml.documentElement.firstChild.append(layer);
+    const scaled = document.createElement('div');
+    Object.assign(scaled.style, { width: '600px', height: height + 'px', transform: 'scale(2)', transformOrigin: '0 0' });
+    scaled.append(layer);
+    xml.documentElement.firstChild.append(scaled);
     await inlineFonts(xml, samples, { systemFonts: true });
     signal.throwIfAborted();
     const svg = new XMLSerializer().serializeToString(xml);

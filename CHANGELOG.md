@@ -1,3 +1,9 @@
+## Unreleased - Sửa ảnh chia sẻ thiệp lệch trên iPhone (2026-12-15)
+
+- **Ảnh/video chia sẻ thiệp trên iPhone (Safari)** không còn bị phong thư nhỏ một nửa và lệch sang trái: các lớp phong thư và thiệp được phóng to bằng CSS bên trong ảnh SVG, thay vì `viewBox` mà Safari bỏ qua.
+- Ảnh trong khung của thiệp (ví dụ ảnh dã ngoại trong khung vòm) hiện đủ trong ảnh chia sẻ và ảnh bìa tải về trên Safari: ảnh được giải mã đồng bộ trước khi chụp.
+- Triển khai: chỉ cần đưa giao diện lên Hostinger.
+
 ## Unreleased - Đơn Gói thiệp hết hạn sau 5 phút (2026-12-15)
 
 - Link thanh toán payOS của mỗi đơn Gói thiệp chỉ có hiệu lực **5 phút**. Hộp thoại mua gói ghi rõ thời hạn, trang chờ thanh toán hiện giờ hết hạn.

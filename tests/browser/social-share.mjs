@@ -191,9 +191,26 @@ try {
   await ready();
   await checkHeading(panel.locator('h2'));
   await checkPrimary(panel, '[data-send]');
-  assert.equal(await panel.locator('[data-format]:visible, [data-layout]:visible').count(), 0);
+  const options = panel.locator('.social-custom');
+  const summary = options.locator('summary');
+  const fit = async (width, height, open) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(expected => globalThis.document.querySelector('.social-custom').open === expected, open);
+  };
+  assert.equal(await panel.locator('[data-format]:visible, [data-layout]:visible').count(), 6);
   assert.equal(await panel.locator('[data-save]').innerText(), 'Tải ảnh');
+  await panel.locator('[data-format="card"]').focus();
+  await fit(390, 860, false);
+  assert.equal(await summary.evaluate(node => node.ownerDocument.activeElement === node), true);
+  await fit(994, 681, true);
+  assert(await panel.evaluate(root => {
+    const dialog = root.closest('.dialog');
+    return dialog.scrollHeight <= dialog.clientHeight + 1;
+  }));
   await shot('image-preview');
+  await summary.press('Enter');
+  await fit(390, 860, false);
+  await fit(1250, 850, false);
   await click('.social-custom summary');
   const switchState = await panel.evaluate(root => {
     const card = root.querySelector('[data-format="card"]');
@@ -289,12 +306,20 @@ try {
   assert.equal(await panel.locator('[data-layout="story"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await panel.locator('[data-save]').isVisible(), false);
   assert.equal(await panel.locator('[data-prepare]').isVisible(), false);
+  assert.equal(await options.evaluate(el => el.open), false);
+  await fit(994, 681, true);
   await shot('video-preview');
   await ready();
   assert.equal(await panel.locator('.social-recording').isVisible(), false);
   assert.equal(await panel.locator('video').isVisible(), true);
   await checkPrimary(panel, '[data-send]');
-  assert.equal(await panel.locator('.social-custom').evaluate(el => el.open), false);
+  assert.equal(await options.evaluate(el => el.open), true);
+  assert(await panel.evaluate(root => {
+    const dialog = root.closest('.dialog');
+    return dialog.scrollHeight <= dialog.clientHeight + 1;
+  }));
+  await shot('video-expanded');
+  await fit(390, 844, false);
   await click('.social-custom summary');
   await click('[data-toggle="music"]');
   await click('.social-custom summary');
@@ -361,6 +386,8 @@ try {
   await panel.locator('[data-retry]').waitFor({ timeout: 20000 });
   assert.equal(await panel.locator('[data-save], [data-send]').filter({ visible: true }).count(), 0);
   assert.match(await panel.locator('.social-status').innerText(), /Chưa tạo được video/);
+  await panel.locator('canvas:visible').waitFor();
+  assert.equal(await panel.locator('video').isVisible(), false);
   await click('.social-custom summary');
   await click('[data-format="envelope"]');
   await ready();

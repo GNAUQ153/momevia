@@ -183,14 +183,14 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 }
 #modal-root .modal-backdrop .dialog:has(.social-panel) {
   width: min(100%, 842px);
-  padding: 28px;
+  padding: 20px 28px;
   background: var(--share-paper);
   color: var(--share-text);
 }
 .social-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 20px 30px;
+  gap: 12px 30px;
 }
 .social-panel [hidden] {
   display: none;
@@ -204,7 +204,7 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   display: grid;
   place-items: center;
   min-width: 0;
-  height: clamp(360px, 56dvh, 472px);
+  height: clamp(196px, 100dvh - 126px, 512px);
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   align-self: center;
   padding: 16px;
@@ -234,6 +234,11 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 .social-stage[aria-busy="true"] canvas {
   opacity: .78;
 }
+/* Keep the QR code at the bottom of the poster clear when an export fails. */
+.social-stage canvas:not([hidden]) ~ .social-status {
+  top: 12px;
+  bottom: auto;
+}
 #modal-root .modal-backdrop .dialog:has(.social-panel--stale) {
   width: min(100%, 440px);
 }
@@ -260,7 +265,7 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 15px 2px;
+  padding: 9px 2px;
   font-size: 14px;
   min-height: 44px;
   font-weight: 600;
@@ -276,12 +281,6 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 .social-custom[open] summary .icon:last-child {
   transform: rotate(180deg);
 }
-.social-custom[open] {
-  padding-bottom: 10px;
-}
-.social-tools .social-custom fieldset {
-  margin-bottom: 12px;
-}
 .social-tools {
   align-self: center;
   min-width: 0;
@@ -289,12 +288,12 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 }
 .social-tools fieldset {
   min-width: 0;
-  margin: 0 0 17px;
+  margin: 0 0 8px;
   padding: 0;
   border: none;
 }
 .social-tools legend {
-  padding: 0 0 8px;
+  padding: 0 0 5px;
   font-size: 14px;
   font-weight: 700;
 }
@@ -318,10 +317,6 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-}
-.social-tools .social-format button {
-  flex-direction: column;
-  min-height: 72px;
 }
 .social-tools fieldset button:hover {
   border-color: var(--share-accent);
@@ -350,18 +345,14 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  gap: 8px 10px;
-}
-/* Keep room for both rows when video adds motion and audio controls. */
-.social-tools:has(.social-format:not([hidden])) .social-checks {
-  min-height: 76px;
+  gap: 2px 10px;
 }
 .social-actions {
   display: flex;
   flex-wrap: wrap;
   align-content: center;
   min-height: 48px;
-  margin-top: 16px;
+  margin-top: 10px;
   gap: 8px;
 }
 .social-recording {
@@ -389,7 +380,7 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   accent-color: var(--share-accent);
 }
 .social-tools p {
-  margin: 10px 0;
+  margin: 6px 0;
   font-size: 12px;
   line-height: 1.55;
   color: var(--share-muted);
@@ -403,7 +394,7 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 }
 .social-tools .social-help {
   font-size: 14px;
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   line-height: 1.55;
 }
 .social-panel:not(.social-panel--recipient, .social-panel--stale) .social-help {
@@ -422,6 +413,25 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 .social-layout small {
   font-size: 11px;
   font-weight: 500;
+}
+@media (min-width: 761px) {
+  /* Anchor the pickers while video-only controls and progress appear below. */
+  .social-tools:has(.social-custom[open]:not([hidden])) {
+    align-self: start;
+  }
+}
+@media (min-width: 761px) and (max-height: 639px) {
+  .social-stage {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .social-actions {
+    position: sticky;
+    bottom: -20px;
+    padding-block: 8px;
+    background: var(--share-paper);
+  }
 }
 @media (max-width: 760px) {
   #modal-root .modal-backdrop:has(.social-panel) {
@@ -447,9 +457,6 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   .social-panel:has(.social-custom[open]:not([hidden])) .social-stage {
     height: clamp(148px, 100dvh - 598px, 310px);
   }
-  .social-custom[open] {
-    padding-bottom: 0;
-  }
   .social-custom summary {
     padding-block: 11px;
   }
@@ -464,18 +471,12 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
     flex-shrink: 0;
     margin: 0;
   }
-  .social-tools fieldset,
-  .social-tools .social-custom fieldset {
-    margin-bottom: 8px;
-  }
-  .social-tools legend {
-    padding-bottom: 5px;
-  }
   .social-tools fieldset button {
     flex-wrap: wrap;
     font-size: 12px;
   }
   .social-tools .social-format button {
+    flex-direction: column;
     min-height: 64px;
   }
   .social-actions {

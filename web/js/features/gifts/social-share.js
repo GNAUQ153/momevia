@@ -87,6 +87,17 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
   const progress = get('.social-recording progress');
   const controller = new AbortController();
   const { signal } = controller;
+  // Follow the two-column layout until the user chooses how to view this dialog.
+  const custom = get('.social-custom');
+  const summary = custom.querySelector('summary');
+  const roomy = window.matchMedia('(min-width: 761px) and (min-height: 640px)');
+  function fitOptions() {
+    if (!roomy.matches && custom.contains(document.activeElement)) summary.focus({ preventScroll: true });
+    custom.open = roomy.matches;
+  }
+  fitOptions();
+  roomy.addEventListener('change', fitOptions, { signal });
+  summary.addEventListener('click', () => roomy.removeEventListener('change', fitOptions), { once: true, signal });
   const state = { format: 'envelope', layout: 'story', theme: 'rose', name: false, message: false, motion: true, music: false };
   if (!limited && initialFormat === 'video' && videoFormat(false)) state.format = 'video';
   let cover, load, initializing, art, file, generation = 0, recording, playback;
@@ -120,6 +131,15 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     canvas.hidden = video.hidden = save.hidden = send.hidden = prepare.hidden = copyImage.hidden = true;
     retry.hidden = key === 'stale';
     help.textContent = '';
+    if (key === 'videoError' && art) {
+      // Restore only the static preview after checking that the publication is still available.
+      const token = generation;
+      void valid(token).then(ok => {
+        if (!ok || !current(token)) return;
+        renderPoster(canvas, art, state, 2.7);
+        canvas.hidden = false;
+      });
+    }
     if (key === 'stale') {
       // A revoked or superseded publication cannot be restored by changing format.
       controller.abort();
@@ -129,7 +149,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
         fieldset.disabled = true;
         fieldset.hidden = true;
       }
-      get('.social-custom').hidden = true;
+      custom.hidden = true;
       get('.social-limited').hidden = true;
       root.classList.add('social-panel--stale');
       get('[data-reload]').hidden = false;

@@ -116,7 +116,7 @@ html[data-festival]:not([data-color-mode="dark"]) body.is-auth-entry {
   --auth-muted: #62536b;
   --auth-link: #60358b;
   --auth-focus: #6941a5;
-  --auth-border: #a28fae;
+  --auth-border: var(--color-control-border);
   --auth-divider-line: #e7d8e9;
 }
 

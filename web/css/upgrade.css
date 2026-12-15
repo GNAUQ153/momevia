@@ -274,6 +274,7 @@
   line-height: 1.6;
 }
 .support-form {
+  --app-control-border: var(--color-control-border);
   display: grid;
   gap: 13px;
   margin-top: 20px;

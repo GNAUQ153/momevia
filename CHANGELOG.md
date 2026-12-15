@@ -1,3 +1,8 @@
+## Unreleased - Độ tương phản của giao diện sáng và tối (2026-12-13)
+
+- Làm rõ nhãn hỗ trợ, viền nhập liệu, điều kiện mật khẩu, trạng thái trống trong Studio, thời gian phiên đăng nhập và liên kết chân trang.
+- Đồng bộ màu thanh trình duyệt, dấu trang đang mở và các trạng thái thu phí, giá, lưu cài đặt, số liệu biểu đồ trong quản trị. Giữ nguyên màu thiết kế thiệp. Không cần chuyển đổi dữ liệu.
+
 ## Unreleased - Mẫu Giáng sinh trên trang chủ (2026-12-08)
 
 - Dùng mẫu **Giáng sinh cổ điển** cho phong thư tương tác và nút **Dùng bộ này** trong bộ sưu tập tháng 12.

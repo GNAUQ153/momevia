@@ -477,6 +477,7 @@ html.is-page-pending::after {
   gap: 25px;
 }
 .site-footer {
+  --muted: #4d425e;
   padding-top: clamp(32px, 4vw, 56px);
   background:
     radial-gradient(ellipse at 24% 4%, #fff9ff 0%, transparent 55%),
@@ -530,8 +531,10 @@ html.is-page-pending::after {
     min-height: 44px;
   }
 }
-.footer-column :is(a, button):hover {
-  color: var(--purple);
+.footer-column :is(a, button):is(:hover, :focus-visible) {
+  color: var(--mode-link, var(--purple));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .footer-bottom {
   display: flex;

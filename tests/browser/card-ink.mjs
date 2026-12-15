@@ -12,9 +12,30 @@ export async function checkInkDrawing(browser, base) {
   const ink = () => paths.evaluateAll(elements => elements.map(el => el.getAttribute('d')));
   const tool = id => studio.locator('.cs-ink-panel [data-value="' + id + '"]').click();
   const action = id => studio.locator('[data-editor-action="' + id + '"]').click();
+  // Switching tools resizes the panel before ResizeObserver fits the paper.
+  // Measure the paper and zoom together, after three identical frames.
+  async function settledLayout() {
+    await surface.waitFor();
+    return studio.evaluate(async root => {
+      const doc = root.ownerDocument;
+      await doc.fonts.ready;
+      const paper = root.querySelector('.cs-editor .cs-card__ink-input');
+      const zoom = root.querySelector('.cs-zoom');
+      let previous, stable = 0;
+      for (let frame = 0; frame < 90; frame++) {
+        await new Promise(resolve => doc.defaultView.requestAnimationFrame(resolve));
+        const { x, y, width, height, bottom } = paper.getBoundingClientRect();
+        const top = zoom.getBoundingClientRect().top;
+        const current = [x, y, width, height, top].join(',');
+        stable = current === previous ? stable + 1 : 0;
+        if (stable >= 2 && width > 0 && height > 0) return { x, y, width, height, bottom, top };
+        previous = current;
+      }
+      throw new Error('Drawing surface did not settle');
+    });
+  }
   async function drag(points) {
-    await surface.click({ trial: true });
-    const box = await surface.boundingBox();
+    const box = await settledLayout();
     const move = ([x, y]) => page.mouse.move(box.x + box.width * x, box.y + box.height * y);
     await move(points[0]);
     await page.mouse.down();
@@ -63,14 +84,8 @@ export async function checkInkDrawing(browser, base) {
     assert.equal(await sample.getAttribute('stroke-width'), '40');
     assert.equal(await sample.getAttribute('opacity'), '0.05');
     const zoom = studio.locator('.cs-zoom');
-    // The preview changes the panel height. CardEditor fits the paper in ResizeObserver.
-    await page.waitForFunction(() => {
-      const paper = globalThis.document.querySelector('.cs-editor .cs-card__ink-input');
-      const controls = globalThis.document.querySelector('.cs-studio .cs-zoom');
-      return paper && controls && controls.getBoundingClientRect().top >= paper.getBoundingClientRect().bottom;
-    }, undefined, { timeout: 3000 });
-    const area = await surface.boundingBox();
-    assert((await zoom.boundingBox()).y >= area.y + area.height);
+    const area = await settledLayout();
+    assert(area.top >= area.bottom, 'Zoom overlaps drawing paper: ' + JSON.stringify(area));
     await zoom.locator('.cs-zoom__value').click();
     await zoom.getByText('100%', { exact: true }).click();
     const editor = studio.locator('.cs-editor');

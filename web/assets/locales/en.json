@@ -7918,6 +7918,7 @@
   "cardStudio.ink.settings": "Width and opacity",
   "cardStudio.ink.opacity": "Opacity",
   "cardStudio.ink.color": "Ink colour",
+  "cardStudio.ink.reset": "Reset width and opacity",
   "cardStudio.ink.hint": "Drag on the card to draw or write by hand",
   "cardStudio.ink.eraseHint": "Tap or drag across a stroke to erase it.",
   "cardStudio.ink.history.draw": "Draw stroke",

@@ -6607,32 +6607,35 @@ body.is-designing:has(.cs-workspace) {
   font-size: .875rem;
 }
 
+/* Bảng Vẽ: ba nhóm có tiêu đề (Dụng cụ, Màu nét vẽ, Độ dày và độ đậm) kèm nét mẫu xem trước. */
 .cs-studio[data-tab="draw"] .cs-studio__tools {
-  --cs-panel-width: 284px;
-}
-
-.cs-studio[data-tab="draw"] .cs-panel__head {
-  padding: 4px 12px;
-}
-
-.cs-studio[data-tab="draw"] .cs-panel__body {
-  padding: 0 12px;
+  --cs-panel-width: 344px;
 }
 
 .cs-ink-panel {
-  gap: 6px;
-  padding-block: 8px 4px;
+  gap: 18px;
+  padding-block: 14px 8px;
 }
 
+.cs-ink-heading {
+  color: var(--cs-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* Cột rộng theo tên dụng cụ để "Dạ quang", "Bút mực" luôn một dòng. */
 .cs-ink-panel .cs-choices {
-  gap: 4px;
+  grid-template-columns: repeat(var(--columns, 5), minmax(max-content, 1fr));
+  gap: 5px;
 }
 
 .cs-ink-panel .cs-choice {
-  min-height: 44px;
-  gap: 2px;
-  padding: 4px 2px;
-  border-radius: 9px;
+  min-height: 60px;
+  gap: 5px;
+  padding: 9px 2px 7px;
+  border-radius: 12px;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -6645,19 +6648,29 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-ink-panel .cs-choice__label {
   font-size: 11px;
+  white-space: nowrap;
+}
+
+.cs-ink-panel__options {
+  display: grid;
+  gap: 18px;
+}
+
+.cs-ink-panel__options[hidden] {
+  display: none;
 }
 
 .cs-ink-panel .cs-swatches {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   justify-items: center;
-  gap: 4px;
-  padding: 6px 2px;
+  gap: 6px;
+  padding: 2px;
 }
 
 .cs-ink-panel .cs-swatch {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   touch-action: manipulation;
 }
 
@@ -6671,11 +6684,16 @@ body.is-designing:has(.cs-workspace) {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 36px;
-  padding: 4px 6px;
+  min-height: 44px;
+  padding: 6px 2px;
   border-block-start: 1px solid var(--cs-line);
-  font-size: .8125rem;
+  color: var(--cs-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
   list-style: none;
+  cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -6683,6 +6701,11 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-ink-settings > summary::-webkit-details-marker {
   display: none;
+}
+
+.cs-ink-settings__chevron {
+  display: inline-grid;
+  transition: transform 160ms ease;
 }
 
 .cs-ink-settings[open] .cs-ink-settings__chevron {
@@ -6693,10 +6716,41 @@ body.is-designing:has(.cs-workspace) {
   display: none;
 }
 
+.cs-ink-stroke {
+  display: grid;
+  gap: 14px;
+  padding-block: 6px 4px;
+}
+
+/* Nét mẫu trên nền giấy chấm bi; mực sáng chuyển sang nền tối để vẫn nhìn rõ. */
+.cs-ink-preview {
+  display: grid;
+  place-items: center;
+  height: 76px;
+  border: 1px solid var(--cs-line);
+  border-radius: 12px;
+  background-color: #fffdf8;
+  background-image: radial-gradient(#e9e0d2 1px, transparent 1px);
+  background-size: 12px 12px;
+  overflow: hidden;
+}
+
+.cs-ink-preview.is-light-ink {
+  border-color: #3b3146;
+  background-color: #3b3146;
+  background-image: radial-gradient(rgb(255 255 255 / 10%) 1px, transparent 1px);
+}
+
+.cs-ink-preview__art {
+  width: 100%;
+  max-width: 260px;
+  height: 64px;
+}
+
 .cs-ink-sliders {
   display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .cs-ink-slider__label {
@@ -6717,6 +6771,57 @@ body.is-designing:has(.cs-workspace) {
   margin: 0;
   min-height: 24px;
   accent-color: var(--cs-accent, #6246a8);
+}
+
+.cs-ink-reset {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--cs-line-strong);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #5631a4;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cs-ink-reset:hover:not(:disabled) {
+  border-color: #cbb9ec;
+  background: #f5effb;
+}
+
+.cs-ink-reset:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.cs-ink-erase-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--cs-line-strong);
+  border-radius: 12px;
+  background: #faf6fd;
+}
+
+.cs-ink-erase-hint[hidden] {
+  display: none;
+}
+
+.cs-ink-erase-hint > svg {
+  flex: none;
+  color: #5631a4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-ink-settings__chevron {
+    transition: none;
+  }
 }
 
 @media (max-width: 860px) {
@@ -6759,7 +6864,28 @@ body.is-designing:has(.cs-workspace) {
   }
 
   .cs-ink-panel {
-    padding-block-start: 0;
+    gap: 6px;
+    padding-block: 0 4px;
+  }
+
+  .cs-ink-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cs-ink-panel .cs-choices {
+    gap: 4px;
+  }
+
+  .cs-ink-panel .cs-choice {
+    min-height: 44px;
+    gap: 2px;
+    padding: 4px 2px;
+    border-radius: 9px;
   }
 
   .cs-ink-panel .cs-choice__label {
@@ -6768,6 +6894,33 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-ink-panel__options {
     position: relative;
+    display: block;
+  }
+
+  .cs-ink-panel .cs-swatch {
+    width: 24px;
+    height: 24px;
+  }
+
+  .cs-ink-stroke {
+    gap: 8px;
+  }
+
+  .cs-ink-preview {
+    height: 52px;
+  }
+
+  .cs-ink-preview__art {
+    height: 48px;
+  }
+
+  .cs-ink-sliders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Bảng dưới đáy màn hình thấp: đổi dụng cụ là về mặc định, nên bỏ nút đặt lại cho đủ chỗ. */
+  .cs-ink-reset {
+    display: none;
   }
 
   .cs-ink-panel__options > .cs-field {

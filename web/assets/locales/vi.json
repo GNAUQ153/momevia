@@ -7902,6 +7902,7 @@
   "cardStudio.ink.settings": "Độ dày và độ đậm",
   "cardStudio.ink.opacity": "Độ đậm",
   "cardStudio.ink.color": "Màu nét vẽ",
+  "cardStudio.ink.reset": "Đặt lại độ dày và độ đậm",
   "cardStudio.ink.hint": "Kéo trực tiếp trên thiệp để vẽ hoặc viết tay",
   "cardStudio.ink.eraseHint": "Chạm hoặc quét qua nét vẽ để xóa cả nét.",
   "cardStudio.ink.history.draw": "Vẽ nét",

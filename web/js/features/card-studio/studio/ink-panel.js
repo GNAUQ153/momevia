@@ -9,6 +9,17 @@ const tools = [...Object.keys(INK_TOOLS), 'eraser'];
 const colors = ['#292037', '#5941a0', '#ca425d', '#225ba0', '#247358', '#f9ce54', '#ffffff'];
 const desktop = '(width > 860px)';
 
+export function inkSettings() {
+  return { tool: 'pen', color: colors[0], ...INK_TOOLS.pen, pens: {}, eraseMode: 'part', eraseSize: 24 };
+}
+
+export function selectInkTool(settings, tool) {
+  if (settings.tool === tool) return;
+  if (settings.tool !== 'eraser') settings.pens[settings.tool] = { width: settings.width, opacity: settings.opacity };
+  settings.tool = tool;
+  if (tool !== 'eraser') Object.assign(settings, settings.pens[tool] ?? INK_TOOLS[tool]);
+}
+
 // Đường lượn mẫu cho ô xem trước, toạ độ theo viewBox 220 × 64 (1 đơn vị = 1 px nét trên thiệp ở 100%).
 const sample = Array.from({ length: 25 }, (_, i) => {
   const x = 26 + i * 7;
@@ -32,7 +43,7 @@ function slider(label, field, settings, min, max, unit, onInput) {
   input.addEventListener('input', () => {
     settings[field] = input.valueAsNumber;
     update();
-    onInput();
+    onInput?.();
   });
   return { node: html('div', 'cs-field cs-ink-slider', html('div', 'cs-ink-slider__label', title, value), input), update };
 }
@@ -82,17 +93,23 @@ export function inkPanel(settings) {
   summary.title = settingsLabel;
   const details = html('details', 'cs-settings-fold cs-ink-settings',
     summary, html('div', 'cs-ink-stroke', preview.node, sliders, reset));
-  // Máy tính đủ chỗ nên mở sẵn độ dày, độ đậm; điện thoại giữ gọn, bấm nút mới mở.
   details.open = globalThis.matchMedia?.(desktop).matches ?? false;
   const options = html('div', 'cs-ink-panel__options', set.add(palette), details);
   const eraseHint = html('p', 'cs-panel__note cs-ink-erase-hint', icon('eraser', 18), html('span', '', t('cardStudio.ink.eraseHint')));
+  const mode = choices({
+    label: t('cardStudio.ink.tool.eraser'), columns: 2,
+    options: [['part', t('cardStudio.ink.erasePart')], ['stroke', t('cardStudio.ink.eraseStroke')]],
+    read: () => settings.eraseMode, write(value) { settings.eraseMode = value; set.update(); },
+  });
+  mode.node.firstElementChild.classList.add('visually-hidden');
+  const eraser = html('div', 'cs-ink-eraser', set.add(mode),
+    set.add(slider(t('cardStudio.ink.eraseSize'), 'eraseSize', settings, 6, 80, ' px')), eraseHint);
   const toolPicker = choices({ label: t('cardStudio.ink.tool'), columns: tools.length,
     options: tools.map(tool => [tool, t(`cardStudio.ink.tool.${tool}`), icon(tool === 'pen' ? 'draw' : tool, 19)]),
     read: () => settings.tool,
     write(tool) {
       if (settings.tool === tool) return;
-      settings.tool = tool;
-      Object.assign(settings, INK_TOOLS[tool]);
+      selectInkTool(settings, tool);
       set.update();
     },
   });
@@ -100,9 +117,9 @@ export function inkPanel(settings) {
   set.add({ node: toolPicker.node, update() {
     toolPicker.update();
     options.hidden = settings.tool === 'eraser';
-    eraseHint.hidden = !options.hidden;
-    refresh();
+    eraser.hidden = !options.hidden;
+    if (!options.hidden) refresh();
   } });
-  const panel = html('section', 'cs-section cs-ink-panel', toolPicker.node, options, eraseHint);
+  const panel = html('section', 'cs-section cs-ink-panel', toolPicker.node, options, eraser);
   return { set, nodes: [panel] };
 }

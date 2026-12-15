@@ -1043,6 +1043,28 @@ body.is-designing #main:has(> .editor-start) {
   background: #221a3977;
   backdrop-filter: blur(3px);
 }
+.editor-preview-dialog.cs-event-review {
+  width: min(94vw, 480px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cs-event-review > h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+.cs-event-review > ul {
+  font-weight: 600;
+  padding-inline-start: 1.4rem;
+}
+.cs-event-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cs-event-review__actions button {
+  min-height: 44px;
+  flex: auto;
+}
 .editor-preview-dialog > form {
   max-width: 540px;
   margin-inline: auto;

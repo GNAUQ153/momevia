@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageStudioItems, sqlStudioPage, studioQuery, studioSearchSql } from '../../src/shared/studio-page.mjs';
 import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
+import { studioSpaceFilters } from '../../web/js/features/studio/studio-space.js';
+import { translateUi, vi } from '../../web/js/shared/locale.js';
+import en from '../../web/assets/locales/en.json' with { type: 'json' };
+
+test('Trạng thái chờ và lỗi của từng mục Studio có bản dịch tiếng Việt và tiếng Anh', () => {
+  for (const [locale, dictionary] of Object.entries({ vi, en })) {
+    for (const { id, endpoint } of studioSpaceFilters) {
+      if (!endpoint) continue;
+      const key = 'studio.sections.' + id;
+      assert.ok(dictionary[key], locale + ': ' + key);
+      for (const status of ['studio.loading', 'studio.loadFailed']) {
+        const copy = translateUi(dictionary, locale, status, { section: { format: 'message', key } });
+        assert.ok(copy.includes(dictionary[key]), copy);
+        assert.doesNotMatch(copy, /studio\.sections\./);
+      }
+    }
+  }
+});
 
 test('Studio matches a single roster display name per gift, without exposing opening keys', async () => {
   const service = new GiftService({ giftsRepo: {}, config: { giftRenewalDays: 30 } });

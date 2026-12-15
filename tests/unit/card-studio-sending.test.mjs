@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createCardDesign, detailPageElements, validateCardStudio } from '../../web/js/shared/card-studio/index.js';
 import { editDetailElement, setCardEventField } from '../../web/js/shared/card-studio/detail-pages.js';
 import { cardText } from '../../web/js/features/card-studio/card-text.js';
-import { addBlankCardText, emptyMainCard } from '../../web/js/features/card-studio/studio/sending.js';
+import { addBlankCardText, emptyMainCard, invitationReviewFields } from '../../web/js/features/card-studio/studio/sending.js';
 import { replyChoices } from '../../web/js/features/canvas-editor/gift-access-dialog.js';
 import { giftLinkDescriptionKeys } from '../../web/js/shared/gift-permissions.js';
 
@@ -17,6 +17,33 @@ function invitation() {
   }
   return design;
 }
+
+test('Review warns about unplaced event values without modifying a draft or requiring a particular layout', () => {
+  const cardStudio = invitation();
+  const document = { cardStudio };
+  cardStudio.card.elements = [];
+  cardStudio.details = { layout: 'pages', blocks: [], signature: 'Hẹn gặp nhé' };
+  const pages = cardStudio.pages.splice(1);
+  for (const [key, value] of Object.entries({ date: '2027-12-26', time: '18:30', place: 'Nhà Thỏ', mapQuery: 'Số 5, Mai' }))
+    setCardEventField(cardStudio, key, value, copy);
+  const before = structuredClone(cardStudio);
+  assert.deepEqual(invitationReviewFields(document), ['cardStudio.event.time', 'cardStudio.event.place',
+    'cardStudio.event.mapQuery', 'cardStudio.details.signature']);
+  assert.deepEqual(cardStudio, before);
+  cardStudio.details.layout = 'sections';
+  assert.deepEqual(invitationReviewFields(document), []);
+  cardStudio.details.layout = 'pages';
+  cardStudio.pages.push(...pages);
+  for (const field of ['date', 'time', 'place', 'mapQuery']) setCardEventField(cardStudio, field, cardStudio.event[field], copy);
+  assert.deepEqual(invitationReviewFields(document), []);
+  pages[0].card.elements[4].hidden = true;
+  assert.deepEqual(invitationReviewFields(document), ['cardStudio.event.time']);
+  cardStudio.card.elements = [{ type: 'text', props: { binding: 'eventTime' } }];
+  assert.deepEqual(invitationReviewFields(document), []);
+  cardStudio.card.elements = [];
+  cardStudio.mode = 'greeting';
+  assert.deepEqual(invitationReviewFields(document), []);
+});
 
 test('Event fields sync to A4 pages created before or after entering the date, including older drafts', () => {
   const draft = invitation();

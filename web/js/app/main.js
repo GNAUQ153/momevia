@@ -542,16 +542,16 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
       // Gửi qua hộp thoại quyền truy cập: lựa chọn lúc xuất bản quyết định có hiện biểu mẫu.
       // Thiệp cũ không dùng hộp thoại này giữ thiết lập trong bản thiết kế.
-      const replyEnabled = card && !invitation && gift.replyPermissions?.canSend &&
-        (gift.deliveryMode || gift.documentSnapshot.cardStudio.event?.reply);
-      // Thiệp mời: chạm vào thiệp chính, lướt xuống dưới thiệp để đọc nội dung chi tiết, RSVP và lời nhắn.
-      // Thiệp chúc: chỉ không gian phong thư; lời hồi âm mở trong hộp thoại từ nút trên phong thư.
+      const replyEnabled = card && !invitation &&
+        (gift.deliveryMode || gift.recipientMode === 'self' || gift.documentSnapshot.cardStudio.event?.reply);
+      const canSend = replyEnabled && gift.replyPermissions?.canSend;
+      const canRead = replyEnabled && gift.replyPermissions?.canRead;
       // Thiệp Card Studio: lớp riêng để phông nền của thiệp phủ kín trang (CSS trong recipient-layout.css).
       main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
       const host = document.getElementById("canvas-public-player");
       const [rsvpModule, replyModule] = await Promise.all([
         invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
-        replyEnabled ? import('../features/gifts/card-reply.js') : null,
+        canSend || canRead ? import('../features/gifts/card-reply.js') : null,
       ]);
       if (generation !== renderGeneration || lifetime.signal.aborted) return;
       const single = gift.deliveryMode === 'single';
@@ -576,14 +576,24 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         });
         return true;
       } : undefined;
-      const mountReplyHere = replyModule ? container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
-        send: payload => api.post(giftEndpoint + '/replies' + (single ? shareQuery : query), payload, { signal: lifetime.signal }),
+      // Giữ nguyên phạm vi link mời và mã từng người nhận khi đọc cũng như khi gửi.
+      const replyEndpoint = giftEndpoint + '/replies' + (single ? shareQuery : query);
+      let reloadReplies;
+      const mountReplyHere = canSend ? container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
+        send: payload => api.post(replyEndpoint, payload, { signal: lifetime.signal }),
+        onSent: () => reloadReplies?.(),
       }) : undefined;
+      const mountReplyList = canRead ? container => {
+        reloadReplies = replyModule.mountReaderReplies(container, { signal: lifetime.signal, closed,
+          load: () => api.get(replyEndpoint, { signal: lifetime.signal, cache: 'no-store' }),
+        });
+      } : undefined;
       // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
       const player = card
         ? mountCardPlayer(host, {
           document: gift.documentSnapshot, mode: "public",
           reply: invitation ? mountRsvpHere : mountReplyHere,
+          replyList: mountReplyList,
           assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
         })
         : mountRetiredPlayer(host);

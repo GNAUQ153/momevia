@@ -72,6 +72,7 @@ export class CardEditor {
     this.#marquee.hidden = true;
     this.#surround = html('div', 'cs-editor__surround', this.#view.element);
     this.element = html('div', 'cs-editor', this.#surround);
+    this.#ink.bindPan(this.element, options.signal);
     this.element.tabIndex = 0;
     this.element.setAttribute('aria-label', options.labels.canvas);
     this.#actions = selectionActions(this.element, this.#outline, options, () => this.#models(), () => this.#design.card.elements);
@@ -117,6 +118,7 @@ export class CardEditor {
   }
 
   setInkMode(settings) {
+    this.element.toggleAttribute('data-ink-active', Boolean(settings));
     this.#ink.setMode(settings);
   }
 

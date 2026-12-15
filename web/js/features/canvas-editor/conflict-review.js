@@ -69,9 +69,9 @@ function comparisonRow(category) {
   return node("li", { class: `conflict-review__row ${category.changed ? "is-different" : "is-equal"}` },
     node("span", { class: "conflict-review__row-name" }, message(`editor.conflict.field.${category.key}`)),
     node("span", { class: "conflict-review__row-values" },
-      node("span", { title: "Local" }, category.local),
+      node("span", { title: message("editor.conflict.local") }, category.local),
       node("span", { "aria-hidden": "true" }, "→"),
-      node("span", { title: "Server" }, category.remote)),
+      node("span", { title: message("editor.conflict.server") }, category.remote)),
     node("span", { class: "conflict-review__row-status" },
       message(category.changed ? "editor.conflict.different" : "editor.conflict.same")),
   );
@@ -84,7 +84,8 @@ export function renderCanvasConflictReview({ local, remote, localRevision }) {
   const textList = node("div", { class: "conflict-review__text-list" });
   for (const field of summary.bindings) {
     textList.append(node("div", { class: `conflict-review__field ${field.changed ? "is-different" : "is-equal"}` },
-      node("h4", {}, field.key),
+      node("h4", {}, ["recipientName", "senderName", "message"].includes(field.key)
+        ? message(`editor.binding.${field.key}`) : field.key),
       node("div", { class: "conflict-review__values" },
         node("p", {}, node("strong", {}, message("editor.conflict.local")),
           node("span", {}, field.local || message("editor.conflict.empty"))),

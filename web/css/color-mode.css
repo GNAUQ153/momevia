@@ -403,7 +403,8 @@ html[data-color-mode="dark"] :is(.landing-sale__time, .plan-sale-ribbon__time) {
 }
 
 html[data-color-mode="dark"] .landing-sale__action {
-  color: var(--mode-link);
+  background: #ffcee6;
+  color: #47203e;
 }
 
 html[data-color-mode="dark"] .landing-sale:focus-visible {

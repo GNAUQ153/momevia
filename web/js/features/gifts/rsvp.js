@@ -43,12 +43,6 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
   const sendButton = form.querySelector('button[type="submit"]');
   decorateReplyCard(host.querySelector('.rsvp-panel'), config);
   for (const choice of choices) {
-    if (host.closest('[data-response-page]')) {
-      const label = host.ownerDocument.createElement('span');
-      label.className = 'visually-hidden';
-      label.append(...choice.childNodes);
-      choice.append(label);
-    }
     choice.prepend(icon(SYMBOLS[choice.value], 17));
     choice.addEventListener('click', () => {
       selected = choice.value;
@@ -66,7 +60,11 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
   function renderCurrent() {
     const status = messageStatus(state.status);
     current.hidden = status === 'unanswered';
-    setText(current, message(`rsvp.status.${status}`));
+    if (!current.hidden) {
+      const saved = { format: 'message', key: `rsvp.status.${status}` };
+      setText(current, selected === state.status ? message('rsvp.savedStatus', { saved })
+        : message('rsvp.changing', { saved, choice: { format: 'message', key: `rsvp.status.${selected}` } }));
+    }
     note.disabled = saving || closed();
     if (name) name.disabled = note.disabled;
     sendButton.disabled = note.disabled || !isRsvpStatus(selected);

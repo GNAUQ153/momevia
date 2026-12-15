@@ -2895,6 +2895,13 @@ button.cs-prize-spin {
   padding: clamp(16px, 4cqi, 40px);
 }
 
+/* Nút quay lại rộng 44px, cách mép trên 12px. Giữ trống cả hai góc khi đọc trên màn hình hẹp. */
+@container (max-width: 640px) {
+  .cs-viewer:not(dialog):has(> .cs-viewer__stage .cs-viewer__card) {
+    padding-block-start: 62px;
+  }
+}
+
 .cs-viewer[hidden] {
   display: none;
 }
@@ -7915,4 +7922,152 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-sticker--flipped {
   scale: -1 1;
+}
+
+.design-sets-filters__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.design-sets-filters__toggle {
+  display: none;
+}
+
+.design-sets-filters__more {
+  display: grid;
+  gap: inherit;
+}
+
+@media (max-width: 860px) {
+  .design-sets-filters__title,
+  .design-sets-filters__panel:has([aria-expanded="false"]) .design-sets-filters__more,
+  .design-sets-filters__panel > fieldset > legend,
+  .design-filter--type .icon {
+    display: none;
+  }
+
+  .design-sets-filters__toggle {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: .9375rem;
+    cursor: pointer;
+  }
+
+  .design-sets-filters__toggle[aria-expanded="true"] svg:last-child {
+    transform: rotate(180deg);
+  }
+
+  .design-sets-filters__panel {
+    gap: 8px;
+    padding: 4px 12px 12px;
+  }
+
+  .design-sets-filters__header {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .design-filter--type {
+    grid-template: "label count" auto / 1fr auto;
+    align-items: center;
+    padding: 6px 8px;
+  }
+
+  .design-sets-filters__topics,
+  .design-sets-results .design-set__body {
+    padding-inline-end: 52px;
+  }
+
+  .design-sets-filters__toggle {
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .design-sets-filters__toggle svg,
+  .design-sets-filters__reset {
+    flex-shrink: 0;
+  }
+
+  .design-sets-page__header .design-sets-page__lead {
+    display: none;
+  }
+}
+
+.cs-guide-button {
+  display: none;
+}
+
+.cs-studio[data-tab="envelope"] .cs-guide-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--cs-line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cs-guide-button svg {
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+@media (max-width: 365px) {
+  .cs-guide-button span {
+    display: none;
+  }
+}
+
+.editor-preview-dialog.cs-step-dialog {
+  width: min(440px, calc(100vw - 24px));
+  padding: 20px;
+  border-radius: 20px;
+}
+
+.cs-step-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 1.3rem;
+}
+
+.cs-step-dialog button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cs-step-dialog button span {
+  font-size: .9rem;
+  line-height: 1.4;
+}
+
+.cs-step-dialog button:is(:hover, :focus-visible) {
+  border-color: var(--app-accent);
+}
+
+.cs-step-dialog [data-step="retry"] {
+  background: var(--app-accent);
+  color: #fff;
+  text-align: center;
 }

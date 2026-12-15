@@ -3142,9 +3142,18 @@
 }
 
 .cs-detail--response.cs-response-theme .reply-card .reply-card__choice {
-  width: 36px;
-  min-height: 36px;
-  padding: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  padding: 6px 3px;
+  gap: 3px;
+  font-size: clamp(.75rem, 3.4cqi, .95rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
   justify-content: center;
   border-color: var(--reply-rule);
   background: transparent;
@@ -3354,4 +3363,19 @@
 
 .cs-editor .cs-el.is-frame-drop .cs-frame-placeholder {
   filter: brightness(1.08) saturate(1.15);
+}
+
+.cs-utility--map-embed:has(.cs-utility__address) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.cs-utility__address {
+  padding: 7px 12px;
+  background: #fff;
+  color: #292037;
+  font: 600 21px/1.25 var(--app-font, sans-serif);
+  text-align: center;
+  overflow-wrap: anywhere;
+  max-height: 3.2em;
+  overflow: auto;
 }

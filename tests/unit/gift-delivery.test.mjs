@@ -355,3 +355,20 @@ test('Roster results keep Excel advice contextual and distinguish guests sharing
   assert.equal(note.hidden, false);
   assert.match(note.textContent, /danh sách gốc/);
 });
+
+test('Lưu cả danh sách ở đầu trang chỉ khả dụng khi còn đủ tên mở thiệp', async t => {
+  const { window } = new JSDOM('<section class="success-card"><div data-roster-save hidden></div><div id="result"></div></section>');
+  t.after(() => window.close());
+  const recipients = ['Chị Lan', 'Em Lan'].map((name, i) => ({
+    name, row: i + 2, source: 'list', status: 'created', openingName: null,
+  }));
+  t.mock.method(api, 'get', async () => ({ deliveryMode: 'roster', recipients }));
+  const host = window.document.querySelector('#result');
+  const save = window.document.querySelector('[data-roster-save]');
+  await mountRecipientResults(host, 'demo', ['Lan', 'Lan2']);
+  assert.equal(save.hidden, false);
+  assert.match(save.querySelector('button').textContent, /Excel \(2\)/);
+  assert.ok(!save.textContent.includes('Lan2'));
+  await mountRecipientResults(host, 'demo');
+  assert.equal(save.hidden, true);
+});

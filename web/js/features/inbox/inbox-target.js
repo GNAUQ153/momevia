@@ -1,21 +1,34 @@
-// Hộp thư đích khi người gửi đi từ /to/:code sang Card Studio. Lưu trong phiên trình duyệt để
-// bước gửi thiệp biết gửi vào đâu; quá 6 giờ thì bỏ để không gửi nhầm vào hộp thư cũ.
-const key = 'momevia:inbox-target';
+// Chỉ giữ đích của chính bản nháp đã tạo từ link hộp thư trong phiên của người gửi.
 const lifetime = 6 * 3600_000;
-const codePattern = /^[a-z0-9]{8,16}$/;
+const storeKey = (ownerId, designId) => `momevia:inbox-target:${ownerId}:${designId}`;
+const valid = value => typeof value?.code === 'string' && /^[a-z0-9]{8,16}$/.test(value.code)
+  && typeof value.displayName === 'string';
 
-export function rememberInboxTarget({ code, displayName }) {
-  try { sessionStorage.setItem(key, JSON.stringify({ code, displayName, at: Date.now() })); } catch { /* Không có sessionStorage. */ }
-}
-
-export function inboxTarget(now = Date.now()) {
+export function rememberInboxTarget(ownerId, designId, target) {
+  if (!ownerId || !designId || !valid(target)) return null;
+  const value = { code: target.code, displayName: target.displayName, at: Date.now() };
   try {
-    const value = JSON.parse(sessionStorage.getItem(key) || 'null');
-    if (value && codePattern.test(value.code) && typeof value.displayName === 'string' && now - value.at < lifetime) return value;
-  } catch { /* Dữ liệu hỏng hoặc không có sessionStorage. */ }
-  return null;
+    sessionStorage.setItem(storeKey(ownerId, designId), JSON.stringify(value));
+  } catch { /* Nếu bộ nhớ bị tắt, chỉ giữ đích trên màn hình đang mở. */ }
+  return value;
 }
 
-export function clearInboxTarget() {
-  try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
+export function currentInboxTarget(value, now = Date.now()) {
+  return valid(value) && Number.isFinite(value.at) && value.at <= now && now - value.at < lifetime ? value : null;
+}
+
+export function inboxTarget(ownerId, designId) {
+  if (!ownerId || !designId) return null;
+  try {
+    const key = storeKey(ownerId, designId);
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const value = currentInboxTarget(JSON.parse(raw));
+    if (!value) sessionStorage.removeItem(key);
+    return value;
+  } catch { return null; }
+}
+
+export function clearInboxTarget(ownerId, designId) {
+  try { sessionStorage.removeItem(storeKey(ownerId, designId)); } catch { /* Bộ nhớ bị tắt. */ }
 }

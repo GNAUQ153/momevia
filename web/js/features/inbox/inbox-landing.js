@@ -2,7 +2,6 @@
 import { errorCopy } from '../../core/api.js';
 import { message, setText, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
-import { rememberInboxTarget } from './inbox-target.js';
 
 export function mountInboxLanding(main, { api, code, user, requireLogin, navigate }) {
   const lifetime = new AbortController();
@@ -38,8 +37,7 @@ export function mountInboxLanding(main, { api, code, user, requireLogin, navigat
     card.querySelector('.inbox-landing__write')?.addEventListener('click', () => {
       // Người gửi phải đăng nhập: chặn và báo cáo vi phạm mới có hiệu lực.
       if (!requireLogin('/to/' + code)) return;
-      rememberInboxTarget({ code, displayName: inbox.displayName });
-      navigate('/design/new?type=greeting');
+      navigate('/design/new?type=greeting', { inboxIntent: { code, displayName: inbox.displayName, ownerId: user().sub || user().id } });
     }, { signal: lifetime.signal });
   })();
   return { ready, dispose: () => lifetime.abort() };

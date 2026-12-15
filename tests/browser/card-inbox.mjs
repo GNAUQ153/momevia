@@ -57,6 +57,27 @@ export async function runCardInboxBrowser(base, ownerCookie, senderCookie, { scr
     await sender.waitForURL(/\/design\//);
     const studio = sender.locator('.cs-studio');
     await studio.locator('.cs-env').first().waitFor();
+    // Bỏ dở thiệp từ hộp thư rồi tạo thiệp thường trên cùng tab.
+    const firstDraft = sender.url();
+    await studio.locator('[data-editor-action="studio"]').click();
+    await sender.waitForURL('**/studio');
+    await sender.getByText('Tạo thiết kế mới', { exact: true }).first().click();
+    await sender.getByText('Bắt đầu thiết kế', { exact: true }).first().click();
+    await studio.locator('.cs-env').first().waitFor();
+    assert.notEqual(sender.url(), firstDraft);
+    await studio.locator('[data-editor-action="guide"]').click();
+    await sender.locator('[data-step="content"]').click();
+    await studio.locator('[data-card-binding="recipientName"]').fill('Lan');
+    await studio.locator('[data-card-binding="senderName"]').fill('Bảo');
+    await studio.locator('[data-card-binding="message"]').fill('Chúc Lan vui vẻ!');
+    await studio.locator('[data-editor-action="publish"]').click();
+    const ordinary = sender.locator('dialog.gift-access-dialog');
+    await ordinary.waitFor();
+    assert.equal(await ordinary.locator('.gift-access-inbox').count(), 0);
+    assert.equal(await ordinary.getByRole('checkbox', { name: 'Gửi ẩn danh' }).isChecked(), false);
+    await ordinary.locator('[data-access-back]').click();
+    await sender.goto(firstDraft);
+    await studio.locator('.cs-env').first().waitFor();
     // Thiệp trống còn thiếu Lời nhắn; tên người gửi không bắt buộc vì gửi ẩn danh.
     await studio.locator('[data-editor-action="publish"]').click();
     const missing = sender.locator('.cs-studio').getByRole('button', { name: 'Lời nhắn', exact: true });
@@ -78,7 +99,8 @@ export async function runCardInboxBrowser(base, ownerCookie, senderCookie, { scr
     await dialog.getByRole('button', { name: 'Xuất bản và lấy link' }).click();
     await sender.waitForURL(/\/success\//);
     await sender.getByText('Đã gửi thiệp vào hộp thư của Ánh QA.', { exact: true }).waitFor();
-    assert.equal(await sender.evaluate(() => globalThis.sessionStorage.getItem('momevia:inbox-target')), null,
+    assert.equal(await sender.evaluate(id => Object.keys(globalThis.sessionStorage)
+      .some(key => key.startsWith('momevia:inbox-target:') && key.endsWith(':' + id)), firstDraft.split('/').at(-1)), false,
       'Đã gửi xong thì quên hộp thư đích');
 
     // Chủ hộp thư thấy thiệp mới, người gửi được giấu tên.

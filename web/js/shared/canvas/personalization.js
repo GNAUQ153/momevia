@@ -24,8 +24,8 @@ export function lockedVisibleNames(document, editableBindings) {
   return identityBindings.filter(key => visible.has(key) && !editableBindings.includes(key));
 }
 
-// Creator-template permissions prove which bindings could have been entered
-// by a Sender. Values in locked bindings came from the template version.
+// Xoá giá trị có sẵn của các ô cá nhân hoá, trừ những ô trong editableBindings
+// (người gửi tự nhập), để bố cục sạch không mang chữ mẫu.
 export function clearTemplateBindingDefaults(document, editableBindings = []) {
   let changed = false;
   for (const [key, binding] of Object.entries(document.bindings)) {

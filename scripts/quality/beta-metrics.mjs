@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const eventFields = {
-  template_approved: ['template', 'version', 'actor'],
   draft_created: ['draft', 'template', 'version', 'actor', 'selectedAt'],
   gift_published: ['draft', 'gift'],
   gift_opened: ['gift', 'channel'],
@@ -49,19 +48,11 @@ export function betaMetrics(records, { from, to }) {
     (gifts.get(open.gift)?.timestamp ?? Infinity) <= open.timestamp), 'gift');
   const opened = cohortGifts.filter(gift => opens.has(gift.gift));
   const replies = firstBy(filter('reply_sent').filter(reply => (opens.get(reply.gift)?.timestamp ?? Infinity) <= reply.timestamp), 'gift');
-  const approved = firstBy(filter('template_approved'), 'version');
-  const cohortTemplates = new Set([...approved.values()].filter(during).map(version => version.template));
-  const usedTemplates = new Set([...drafts.values()].filter(draft => {
-    const version = approved.get(draft.version);
-    return version?.template === draft.template && cohortTemplates.has(draft.template)
-      && version.timestamp >= start && version.timestamp <= draft.timestamp && draft.actor !== version.actor;
-  }).map(draft => draft.template));
   return {
     draftToPublished: ratio(publishedDrafts.length, cohortDrafts.length),
     selectionToLink: { count: durations.length, medianMs: median },
     publishedToInteractiveOpen: ratio(opened.length, cohortGifts.length),
     openedToReply: ratio(opened.filter(gift => replies.has(gift.gift)).length, opened.length),
-    creatorTemplatesUsed: ratio(usedTemplates.size, cohortTemplates.size),
   };
 }
 

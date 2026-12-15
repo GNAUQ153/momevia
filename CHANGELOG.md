@@ -1,3 +1,151 @@
+## Unreleased - Lịch sử thay đổi của lagis (16/11–15/12/2026)
+
+Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến `857fbcb9`. Các mục dưới đây nhóm 289 commit theo ngày, gồm cả sửa lỗi, tài liệu và kiểm thử. 138 commit merge được tính riêng để tránh ghi lặp tính năng của các tác giả khác. Mã cuối mỗi mục dẫn tới các commit tiêu biểu. Ngày ghi nhận là ngày commit, không xác nhận thời điểm triển khai.
+
+### Tháng 12/2026
+
+#### 15/12 · Vẽ trên thiệp và kiểm tra trước khi gửi
+
+- Thêm gôm từng phần và gôm cả nét. Khi phóng to, có thể di chuyển giấy bằng hai ngón hoặc giữ Ctrl và kéo. Đợi bố cục ổn định trước khi đo khung vẽ và mức thu phóng.
+- Cảnh báo khi thiệp mời có ngày giờ hoặc địa điểm mà khách có thể chưa thấy. Làm rõ ai đọc được lời đáp, thêm nút xem thêm và phân biệt ảnh không đọc được với ảnh quá dung lượng.
+- Cải thiện tùy chỉnh và khôi phục bản xem trước Story khi gặp lỗi. (`887641d9`, `237806fc`, `669e4d1a`, `9f30bf20`)
+
+#### 14/12 · Danh sách người nhận và chia sẻ
+
+- Cải thiện tìm kiếm, nhập và xuất bảng người nhận, cách hiển thị kết quả gửi và lựa chọn bộ thiết kế theo dịp.
+- Điều chỉnh thao tác sửa, đọc và chia sẻ thiệp. Cải thiện độ tương phản trong Studio và giao diện chia sẻ Story. (`68300f84`, `a71d31a3`, `16657f77`, `e3c652b2`)
+
+#### 13/12 · Soạn trước khi đăng nhập và khôi phục bản nháp
+
+- Cho phép khách soạn thiệp rồi chuyển bản nháp vào tài khoản khi đăng nhập. Kiểm tra chủ bản nháp, chờ lưu khi rời trang, khôi phục nội dung và xử lý xung đột giữa các tab. (`c7d87842`, `f0486946`, `96d49ad7`)
+- Thêm ảnh, video và nội dung chia sẻ lên mạng xã hội. Bổ sung họa tiết da, viền in, thanh chỉnh độ đậm, hiệu ứng mở thiệp và hạt nền. Cho phép kết hợp bộ lọc và nhận biết thiệp đang sửa. (`b9c3dab6`, `3623c20b`, `14ab6353`, `4d36e913`)
+- Gia hạn phiên theo hoạt động trên từng trình duyệt, trả đúng thời gian chờ khi vượt hạn mức và thử gửi lại sự kiện tạo thiệp bị gián đoạn. Đồng bộ màn hình đăng nhập, điều hướng và chế độ sáng tối. Tách hạn mức đăng ký của hai nhóm kiểm thử. (`20c44b71`, `46f7132a`, `ad77cdda`, `53ff617b`)
+
+#### 11/12 · Vẽ tay và sticker
+
+- Thêm công cụ vẽ trong Card Studio, cải thiện cách duyệt sticker và kiểm tra thao tác mở danh mục trước khi chọn dấu trái tim. Cập nhật câu giới thiệu trên trang chủ. (`b688ac15`, `20ee6270`, `542d4b1b`)
+
+#### 10/12 · Đổi người nhận và xác nhận tham dự
+
+- Xóa liên kết của người nhận trước khi đổi tên, khôi phục chuyển sang chế độ tự nhập tên và mở bước chọn tên từ danh sách trên máy chủ phiên bản cũ.
+- Cải thiện xác nhận tham dự (RSVP), giữ tuyến chuyển tiếp trên môi trường thật, hỗ trợ cổng HTTPS mặc định và kiểm tra lại dữ liệu khi đọc thiệp. (`b1d5e2cb`, `d9596a37`, `25e1e5c3`, `626a4864`, `4a0d3bdc`)
+
+#### 09/12 · Xem trước liên kết và chỉnh sửa mẫu
+
+- Thêm bản xem trước khi chia sẻ liên kết thiệp, đơn giản hóa quyền truy cập và tối ưu quá trình đọc thiệp qua máy chủ chuyển tiếp. (`89d97d16`, `2649fe54`, `c10c6a8d`)
+- Cho phép chỉnh sửa thiết kế khởi đầu, giữ trạng thái bảng công cụ khi chuyển trang và hiện lại con dấu khi đóng phong thư. Cập nhật kiểm thử Studio và khởi động lại máy chủ demo. (`bdbab8ed`, `45769f8a`, `bf6ce7ce`, `cca59b39`)
+
+#### 08/12 · Ảnh trong mẫu và bản xem trước
+
+- Khôi phục quyền tải ảnh của người tạo thiệp, thêm ảnh mặc định cho mẫu, bản xem trước thiết kế và bộ lọc Khám phá. Điều chỉnh phong thư Giáng sinh, xem trước hiệu ứng và điều hướng theo dịp bằng phím mũi tên. (`758d58d0`, `5e7bd851`, `44c37217`, `77cf9f0f`)
+
+#### 07/12 · Gói thiệp và chỉnh sửa sau xuất bản
+
+- Mở rộng yêu cầu mua gói, quản lý đơn, tạm dừng mua, đóng đơn chưa thanh toán và thiết lập chỉnh sửa thiệp đã xuất bản. Các thay đổi dữ liệu tương ứng nằm trong migration `033`–`038`. (`3f0c379a`, `51bd159f`)
+- Cập nhật hướng dẫn gói, chính sách và hỗ trợ quyền riêng tư. Bổ sung liên kết đăng nhập trên thanh điều hướng thu gọn, cải thiện xem mẫu theo dịp và kiểm thử xác minh email. (`59388d96`, `1a9cfbff`, `a44a7903`, `01d9ddd8`)
+
+#### 06/12 · Gửi theo danh sách và khám phá theo mùa
+
+- Thêm các cách gửi thiệp và nhập danh sách người nhận. Mở rộng mẫu, tài nguyên và hiệu ứng, điều chỉnh bộ chọn dịp trên điện thoại và thống nhất các trường biểu mẫu. (`76697a92`, `d2977839`, `c3c6d031`, `cc48f055`)
+- Cập nhật kiểm thử gửi thiệp, xem trước theo người nhận, quản lý phương tiện, sticker, khung máy ảnh và chú thích ảnh. (`e7d17851`, `8863312f`, `524c3c63`)
+
+#### 05/12 · Quản trị và thư viện Card Studio
+
+- Bổ sung không gian quản trị tài khoản, nhật ký thao tác, danh mục Studio, yêu cầu hỗ trợ, kiểm duyệt thiệp và nội dung nổi bật. Sau khi tích hợp, các migration tương ứng trên `main` là `025`–`030`. (`05ac2f1c`)
+- Cho phép tạo mẫu, tải tài nguyên lên danh mục, sửa giá nháp tại từng dòng và đặt giá theo chủ đề. Sửa lỗi hàng sticker bị khuất trên điện thoại và thêm kiểm thử tải lên. (`0d7b4e39`, `3d8dc348`, `c21ea251`, `ab3f633f`)
+
+#### 04/12 · Vị trí vật phẩm trong phong thư
+
+- Lưu vị trí và góc xoay từng món, điều chỉnh cách mở phong thư, giữ danh sách lớp khi sửa bằng bàn phím. Kiểm tra thứ tự chồng lớp và kéo sticker sau khi lưu. Thêm chuyển động cho lịch theo dịp. (`578f2000`, `4be23328`, `2516741f`, `35d50ff2`)
+
+#### 03/12 · Tạo thiệp và kiểm soát truy cập
+
+- Bắt đầu bằng phong thư trắng hoặc xem mẫu khi chọn loại thiệp. Thêm quà ngẫu nhiên có thể cấu hình, mật khẩu mở thiệp và tùy chọn truy cập khi chia sẻ. (`0294f065`, `5c54ad63`, `d217300e`, `4ea63160`, `da3feb2f`)
+- Bổ sung phông tiếng Việt, hiệu ứng hoa xoắn và bung tỏa, khung ảnh trái tim cùng ba đợt sticker gồm 36 mẫu cổ điển, 44 mẫu Giáng sinh và 131 mẫu thuộc sáu bộ minh họa. (`75047bf7`, `9ec3ffcb`, `e92faccb`, `4bdebe2e`, `d794ff45`)
+
+#### 02/12 · Xác minh tài khoản và thùng rác
+
+- Chặn mật khẩu có rủi ro, xác minh email trước phiên đầu, cải thiện trợ năng biểu mẫu và đưa kiểm thử trình duyệt cùng MySQL vào CI. (`a8dd7c0b`, `78a650c0`, `781cb4c2`)
+- Thêm thùng rác cho bản nháp, hiển thị bộ thiết kế đã chọn, ổn định trạng thái lưu, mở rộng phím tắt, sticker và hiệu ứng tương tác. (`40e3550f`, `5f75b936`, `790d9436`, `29d5e355`, `d104593e`)
+
+#### 01/12 · Bảy mẫu giấy viết thư
+
+- Tích hợp bảy mẫu có thể chỉnh sửa cùng ảnh bìa, kiểm tra tài nguyên và danh mục MySQL. Chỉnh phong thư cho màn hình ngang thấp và giữ thiệp cuộn hoạt động khi thiếu bộ giấy viết thư. (`5abf578b`, `47f4d561`, `407aa455`, `6e43825d`)
+
+### Tháng 11/2026
+
+#### 30/11 · Sửa lời đáp và dùng thử trên điện thoại
+
+- Cho phép người nhận mở lại và sửa lời đáp trong 24 giờ trên cùng trình duyệt. Giữ phân trang lời đáp, xử lý liên kết đã đóng và điều chỉnh vùng đọc, nút mở thiệp, các bước tương tác trên điện thoại. Thêm migration `023`. (`957f313e`, `dc395643`, `47ccf58c`, `141db83a`)
+- Mở lối dùng thử từ Khám phá, giữ bản nháp, quyền xuất bản và bằng chứng thanh toán. Chuyển tiếp thông tin hành trình qua Hostinger, tính tỷ lệ từ lượt ghé đến chỉnh sửa trên toàn bộ loại thiệp và đợi phông tải xong trước khi xuất bìa. (`357f4932`, `abaa5252`, `8a01acd9`, `cf37774a`, `fcc61dfe`)
+
+#### 29/11 · Hành trình tạo, gửi và quản lý thiệp
+
+- Hoàn thiện luồng MVP cục bộ, giữ thay đổi của khách qua bước đăng nhập, bảo vệ tài khoản quản trị cuối cùng, ghi nhận xuất bản, RSVP và giao dịch đã xác minh. Thêm xuất ảnh bìa và migration `021`–`022`. (`cd1e538b`, `0ce5ce61`, `d9dbf069`, `7e8781fc`, `f614ea10`)
+- Dùng chung thư viện Canvas giữa các cấu hình lưu trữ, đồng bộ danh mục MySQL, khôi phục xem mẫu sau khi dựng lại giao diện và dùng mã cảnh ổn định khi điều hướng. Thêm thiệp mời một trang có sticker ló ra khỏi phong bì. (`5f25b452`, `f50573c5`, `19f7a8b3`, `8a459896`, `acc58418`)
+
+#### 28/11 · Tương tác giấy và thiệp Garden Tea
+
+- Thêm thiệp mời Garden Tea và video cục bộ trong Canvas. Điều chỉnh sáu mẫu nhiều lớp, nắp phong bì, bằng cuộn, hộp quà, máy ảnh, mũ và lịch theo chuyển động đã thiết kế. (`35fe1c6a`, `5fa4cabd`, `dcd564e6`, `7b9b8a82`, `684fe202`)
+- Căn trang thiệp theo màn hình, thống nhất kích thước điều khiển, tạo lại ảnh bìa theo ngôn ngữ và cập nhật kiểm thử kích thước hiển thị bằng Playwright. (`6e835719`, `f590cbc9`, `799f6afa`, `92d04e06`)
+
+#### 27/11 · Nhóm lớp và chuyển động trang chủ
+
+- Giữ các khối Canvas nhiều lớp cùng nhóm, sửa lỗi phát hiện khi rà soát mẫu và cho các con trỏ trên trang chủ tiếp nối thao tác theo vùng đang hiển thị. (`a83b0c55`, `33f53e32`, `a2b177b1`)
+
+#### 26/11 · Không gian làm việc và giao diện điện thoại
+
+- Thống nhất màu sắc, tinh gọn bảng Canvas, danh sách nháp, thiệp và biên nhận. Khôi phục ô tự nhập tên, chuyển động mẫu và băng chuyền nổi bật. Bổ sung bố cục Club Christmas và Tết ở trạng thái chưa xuất bản. (`5eb96671`, `d92ad237`, `27cd5d5b`, `b916eca2`, `5b7ebb58`, `6c01c8e4`)
+
+#### 25/11 · Thư viện chuyển động và màn hình đọc thiệp
+
+- Tinh chỉnh 56 biểu tượng, hỗ trợ chuyển động phối hợp nhiều bộ phận theo phiên bản và kiểm tra hồi quy khi cập nhật thư viện. (`41c1583f`, `6351da2f`, `aa12a5bb`, `c95abd55`)
+- Tối ưu tải ảnh danh mục và bố cục Creator, điều hướng trang công khai, nút tạo thiệp, bảng cảnh và màn hình người nhận. Dọn tài nguyên kiểm thử, bản dựng và tài liệu cũ. (`df924d89`, `74170c93`, `425347b2`, `7ba42982`, `2e4b0fa7`)
+
+#### 24/11 · Đặt tên người nhận và 50 vật thể động
+
+- Thêm cách đặt tên người nhận và gửi qua liên kết chung với migration `016`. Giữ nút tạo thiệp và khám phá trong tầm thao tác khi cuộn. (`bace7d3c`, `199382ab`)
+- Tách các lớp chuyển động độc lập theo phiên bản, thêm 50 vật thể và nâng cấp mẫu trái tim. Ghi nhận kiểm thử trình duyệt, sao lưu và cập nhật MySQL cục bộ. (`d5f22c40`, `9b250ca7`, `07c48609`, `03e92bc8`)
+
+#### 23/11 · Nhạc, hình ảnh và 21 hành trình thiệp
+
+- Bổ sung 50 hiệu ứng âm thanh và 50 bản nhạc có giấy phép, quản lý thư viện nhạc với migration `015` và thống nhất bảng chọn âm thanh với Canvas. (`ecdb733f`, `7cb9d0e3`, `335fdfda`)
+- Làm lại 21 hành trình thiệp và các phiên bản bìa. Giữ ảnh riêng trong bản nháp, trì hoãn tải dữ liệu xem trước, đồng bộ hình ảnh giữa các trình hiển thị, thêm chuyển động liên tục và phím tắt. (`b15141bd`, `2b56bce5`, `707f6e3a`, `81d7cfe6`)
+
+#### 22/11 · Thư viện Canvas trên MySQL và âm thanh riêng
+
+- Nhập thư viện JSON vào MySQL, thêm giao diện Admin xem và sửa tài nguyên, hỗ trợ HTTPS trực tiếp và lưu cấu hình demo. Các migration `011`–`014` bao gồm dữ liệu thư viện và âm thanh. (`cdd886c9`, `5ccb0f91`, `5526c4d2`, `f8715292`, `1c75ea9a`)
+- Thêm thiệp dự đoán lựa chọn, mẫu ảnh có chuyển động chỉnh sửa được và 40 hiệu ứng âm thanh gốc. Cho phép chọn, cắt âm thanh cục bộ và phát khi người nhận đồng ý. (`55583f2c`, `7b684e15`, `0f4e2635`, `f45a1d85`, `8793a5db`)
+
+#### 21/11 · Thiệp sự kiện và băng chuyền trang chủ
+
+- Ưu tiên ba mẫu song ngữ cho sinh nhật, đám cưới và tốt nghiệp. Thêm câu chuyện ảnh nhiều trang, hiệu ứng lặp độc lập theo cảnh, băng chuyền theo cung tròn và thanh tiến trình có thể bấm. (`a7f80bd8`, `26b1085f`, `155a6425`, `6826fefa`, `0c42aff7`)
+- Kiểm tra số cảnh theo danh mục, đồng bộ danh sách địa chỉ truy cập được phép với các tên máy cục bộ và ghi nhận kiểm thử bản phát hành. (`0f465e53`, `dde2429b`, `24f074bf`)
+
+#### 20/11 · Tiếng Việt và tiếng Anh
+
+- Dùng chung lựa chọn ngôn ngữ cho giao diện, mẫu tích hợp, tạo nháp, lỗi API và khôi phục tài khoản. Giữ bản xem trước đúng ngôn ngữ, khôi phục điều hướng Sender và chuyển phím bấm tới đúng cảnh tương tác khi xem thử. (`399816b2`, `bc1cc5ed`, `f6c88af4`, `a10b660a`, `ce053495`)
+
+#### 19/11 · Canvas V2
+
+- Hỗ trợ tài liệu V2 trong trình đọc thiệp và kiểm tra bản sao lưu. Mở rộng Canvas Designer lên 100 thành phần và 24 hiệu ứng, sửa kiểu nội dung JavaScript khi phục vụ mô-đun Fabric Studio. (`7c92d6dc`, `1fc34028`, `f87ee996`, `f123dfa0`)
+
+#### 18/11 · Sender, Creator và khôi phục tài khoản
+
+- Bổ sung xét duyệt Creator, gửi thiệp, web demo, tạo lại thiệp để tặng và đánh dấu lời đáp chưa đọc. Điều chỉnh Studio trên điện thoại và thêm khôi phục tài khoản có xác minh. (`660c0582`, `0eef66c0`, `e298aca3`, `62756268`, `8873d13e`)
+- Tự động hóa chạy migration MySQL, bổ sung dữ liệu báo cáo hỗ trợ và trạng thái đọc lời đáp (`007`–`008`). Hợp nhất kiểm thử trùng lặp, cập nhật hướng dẫn phát hành và thêm kế hoạch kinh doanh ban đầu. (`0da54405`, `e84d3481`, `cced889b`, `e34d12c4`)
+
+#### 17/11 · Canvas cho người gửi
+
+- Lập kế hoạch và bổ sung Canvas, mẫu thiệp tương tác cùng migration `006`. Cho phép cấu hình tài khoản kiểm thử qua biến môi trường. (`1d540466`, `239d0dd4`, `a0bfe368`)
+
+#### 16/11 · Phân quyền, tệp tải lên và phát hành
+
+- Giới hạn yêu cầu tại gateway, kiểm soát thay đổi vai trò quản trị và thu hồi phiên. Kiểm tra tệp tải lên, giới hạn xử lý ảnh và tạo mã QR cho thiệp riêng ngay tại máy. (`acaa7518`, `e24a716c`, `63354848`, `b0736d6f`)
+- Tổ chức lại mô-đun, giao diện và công cụ phát triển. Tách môi trường CI và kiểm tra gói phát hành. (`a5ce7090`, `0f53d330`)
+
+---
+
 ## Unreleased - Mẫu Giáng sinh trên trang chủ (2026-12-08)
 
 - Dùng mẫu **Giáng sinh cổ điển** cho phong thư tương tác và nút **Dùng bộ này** trong bộ sưu tập tháng 12.

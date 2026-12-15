@@ -1,3 +1,46 @@
+## Unreleased - Hộp thư ẩn danh, nhắc gói đã mua và bảng Vẽ mới (2026-12-14 → 2026-12-15)
+
+- **Hộp thư thiệp ẩn danh**: mỗi người tạo một hộp thư có link riêng (trang `/to/…`); bạn bè đã đăng nhập gửi thiệp mở bằng link thường vào, có thể giấu tên. Chủ hộp thư xem thiệp trong Studio, đánh dấu đã đọc, ẩn thiệp, chặn người gửi hoặc tạm đóng hộp thư. Cần migration `043_card_inboxes` (đã chạy trên production 15/12).
+- **Hộp thoại mua Gói thiệp** nhắc các thiệp khác đã trả gói nhưng chưa gửi lần nào (tối đa 3 thiệp, kèm số người nhận còn lại và link mở trong thẻ mới), vì gói tính theo từng thiệp. Đầu hộp thoại dùng logo Momevia thay cho icon vương miện.
+- **Bảng Vẽ trong Studio** chia ba nhóm có tiêu đề (Dụng cụ, Màu nét vẽ, Độ dày và độ đậm), thêm ô nét mẫu xem trước theo dụng cụ, màu, độ dày, độ đậm và nút **Đặt lại độ dày và độ đậm**. Trên máy tính, độ dày và độ đậm mở sẵn. Nhãn "Thiệp chính" ở thanh biểu tượng nằm một dòng.
+- **Người nhận chia sẻ thiệp lên story** Facebook, Instagram, Zalo. Trang "Món quà đã sẵn sàng" và hộp chia sẻ dùng màu sáng/tối giống các trang khác.
+- Công cụ vẽ chính xác hơn trên điện thoại và máy tính, có thanh công cụ vẽ riêng trên điện thoại. Xem trước story chỉnh được và khôi phục được khi lỗi.
+- Gửi cho danh sách người nhận: cải thiện giao thiệp, tìm kiếm và xuất danh sách kết quả.
+- Ảnh quà tặng bị hỏng báo lỗi riêng, không còn báo nhầm là ảnh quá dung lượng. Thay đổi ở máy chủ: **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
+- Dọn dẹp: gỡ nút nổi "Tạo thiệp ngay" (floating CTA, đã ngừng dùng từ 04/12), hai bản HTML tham khảo cũ trong `reference/` (giữ bản V28) và chỉ số mẫu Creator trong công cụ đo beta.
+
+## Unreleased - Chia sẻ mạng xã hội, soạn thiệp trước khi đăng nhập (2026-12-13)
+
+- Tạo ảnh, video và nội dung để chia sẻ thiệp lên mạng xã hội.
+- Khách soạn thiệp được trước khi đăng nhập; đăng nhập xong, bản nháp chuyển vào tài khoản.
+- Đăng nhập Google/Zalo lần đầu chỉ cần xác nhận chính sách, không phải chọn lại tài khoản. Phiên đăng nhập gia hạn theo thao tác trên từng trình duyệt.
+- Trang Khám phá lọc theo nhiều tiêu chí và hiện các thiệp đang chỉnh sửa.
+- Studio: thêm họa tiết da, viền in và tùy chỉnh độ đậm; cải tiến hiệu ứng mở thiệp và hạt nền. Chất liệu và Texture chọn bằng menu thả xuống có mẫu giấy; nhãn Gói mang logo Momevia.
+- Trình soạn chờ lưu xong khi rời trang, khôi phục bản nháp và xử lý xung đột khi mở cùng thiệp ở nhiều tab.
+- Ghi nhận lượt tạo thiệp (số "Người làm thiệp" ở trang tổng quan Admin, cần migration 041) và gửi lại sự kiện bị gián đoạn. API báo đúng thời gian chờ khi vượt giới hạn.
+- Giao diện đăng nhập, thanh điều hướng và chế độ sáng/tối đồng bộ với nhau.
+- Bản build không còn sinh tệp JS rỗng gây lỗi 404 trên Hostinger.
+
+## Unreleased - Sale Gói thiệp, Vẽ tay và dọn chợ mẫu cũ (2026-12-11 → 2026-12-12)
+
+- **Sale Gói thiệp theo lịch**: Admin đặt đợt giảm giá có ngày bắt đầu và kết thúc; hộp thoại mua gói hiện mức giảm và số ngày còn lại. Trang Admin có thống kê gói và hộp xác nhận khi lưu cấu hình.
+- Studio thêm mục **Vẽ** (bút mực, bút chì, cọ vẽ, dạ quang, gôm) và duyệt sticker theo nhóm dễ hơn.
+- Gỡ phần máy chủ mua mẫu cũ (đơn mẫu, quyền mẫu, biên nhận, hoàn tiền, đối soát, MoMo). Webhook payOS tách riêng cho Gói thiệp, giữ nguyên URL đã đăng ký. Gỡ trang Admin "Đơn hàng lịch sử" và "Giám sát thanh toán".
+- Migration `042_drop_legacy_marketplace` xoá 22 bảng của chợ mẫu cũ (đã chạy trên production 12/12, có bản sao lưu trước khi xoá).
+- Gỡ ảnh event-cards, biến thể bìa/thu nhỏ và mẫu CSV không còn dùng.
+
+## Unreleased - Ảnh mẫu, khung ảnh kéo thả và chia sẻ link (2026-12-08 → 2026-12-10)
+
+- Mẫu thiệp có ảnh mặc định; thêm các thiệp khởi đầu sửa được. Trang Khám phá có ảnh xem trước bộ thiết kế và bộ lọc gọn hơn.
+- Link thiệp hiện ảnh xem trước khi dán vào mạng xã hội hoặc tin nhắn. Quyền của link chia sẻ được đơn giản hoá.
+- **Khung ảnh**: kéo thả ảnh từ máy vào khung, nhấp đúp để chọn ảnh, Backspace gỡ ảnh trước rồi mới xoá khung. Khung trống hiện cảnh trời mây; Kiểu khung chọn bằng menu có hình minh hoạ.
+- **Vật phẩm**: gộp Thứ tự vào Đang kèm (bấm tên để sửa, kéo thả hoặc phím mũi tên để đổi lớp). Gỡ Hình phong thư và Cách mở thiệp cũ. Nhạc có sẵn, Hiệu ứng mở thiệp, Hiệu ứng nền và Họa tiết chọn bằng menu thả xuống.
+- Bỏ chọn phần tử thì bảng bên trái trở về đúng mục và vị trí cuộn trước đó.
+- Thiệp mời: cải tiến phần xác nhận tham dự (RSVP). Mở thiệp nhanh hơn qua relay; sửa cổng nhập tên và chuyển người nhận trên thiệp gửi cho nhiều người.
+- Header chỉ hiện nút Đăng nhập khi chưa đăng nhập; dưới 1000px nút Đăng nhập dạng viên thuốc đặt trước nút menu.
+- Trình duyệt cũ: bù `AbortSignal.any/timeout`. Đăng nhập Google/Zalo lỗi thì về trang đăng nhập kèm lý do. Tự tải lại trang một lần khi không tải được tệp JS.
+- Trang chủ trên điện thoại và máy tính bảng xếp thẻ mẫu ngang hai bên tên dịp như trên máy tính.
+
 ## Unreleased - Lịch sử thay đổi của lagis (16/11–15/12/2026)
 
 Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến `857fbcb9`. Các mục dưới đây nhóm 289 commit theo ngày, gồm cả sửa lỗi, tài liệu và kiểm thử. 138 commit merge được tính riêng để tránh ghi lặp tính năng của các tác giả khác. Mã cuối mỗi mục dẫn tới các commit tiêu biểu. Ngày ghi nhận là ngày commit, không xác nhận thời điểm triển khai.

@@ -1,5 +1,11 @@
 > **Đã phát hành đến ngày 15/12/2026** · Nhánh `main`, commit `fde6ece9`. Ngày trong từng mục là ngày ghi nhận thay đổi. Các ghi chú về kiểm thử và triển khai phản ánh trạng thái tại thời điểm đó.
 
+## Chưa phát hành · Chia sẻ Story và độ tương phản (15/12/2026)
+
+- Người gửi có thể đăng nhanh Story 9:16 với mã QR của link thường. Nếu trình duyệt không hỗ trợ chia sẻ tệp, người gửi có thể tải ảnh hoặc video để đăng. Sửa lỗi lệch lớp khi xuất ảnh thiệp trên WebKit.
+- Làm rõ nhãn hỗ trợ, viền nhập liệu, điều kiện mật khẩu, trạng thái trống trong Studio, thời gian phiên đăng nhập và liên kết chân trang.
+- Đồng bộ màu thanh trình duyệt, dấu trang đang mở và các trạng thái thu phí, giá, lưu cài đặt, số liệu biểu đồ trong quản trị. Giữ nguyên màu thiết kế thiệp. Không cần chuyển đổi dữ liệu.
+
 ## Chưa phát hành · Flash Sale Gói thiệp (15/12/2026)
 
 - Trang chủ, Khám phá, Studio và hộp mua cập nhật khi sale bắt đầu hoặc kết thúc. Ưu đãi mua thêm ghi đúng mức giảm và số người. Hiệu ứng nền cùng tên với hiệu ứng mở trả phí không còn gắn nhãn Gói.

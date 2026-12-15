@@ -13,11 +13,22 @@ function luminance(hex) {
     .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
-function contrast(foreground, background) {
-  const a = luminance(palette[foreground]);
-  const b = luminance(palette[background]);
+function contrast(foreground, background, colors = palette) {
+  const a = luminance(colors[foreground]);
+  const b = luminance(colors[background]);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
+
+test('Chữ, trạng thái và viền điều khiển đủ tương phản trên các nền tối', () => {
+  const dark = Object.fromEntries([...read('web/css/color-mode.css').matchAll(/^\s*--mode-([\w-]+): (#[\da-f]{6});$/gmi)]
+    .map(([, name, value]) => [name, value]));
+  for (const bg of ['page', 'panel', 'raised']) {
+    for (const fg of ['text', 'muted', 'link', 'pink', 'success', 'warning', 'error', 'edge']) {
+      const ratio = contrast(fg, bg, dark);
+      assert(ratio >= (fg === 'edge' ? 3 : 4.5), `${fg}/${bg}: ${ratio.toFixed(2)}`);
+    }
+  }
+});
 
 test('Chữ thường và màu CTA đạt 4.5:1 trên các nền đục đã chọn', () => {
   const pairs = [

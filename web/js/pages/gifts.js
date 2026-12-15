@@ -38,8 +38,8 @@ export function createGiftViews({
     const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
     const video = !limited && gift.hasCardStudio && videoFormats().length > 0;
     const note = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
-    const launch = (format, style, symbol, label) =>
-      `<button type="button" class="btn btn--${style}" data-action="social-share" data-id="${e(gift.slug)}"
+    const launch = (format, style, symbol, label, action = 'social-share') =>
+      `<button type="button" class="btn btn--${style}" data-action="${action}" data-id="${e(gift.slug)}"
         data-value="${e(gift.url)}" data-share-format="${format}" aria-haspopup="dialog"${limited ? ' data-protected' : ''}>
         ${icon(symbol, 19)} ${text(label)}</button>`;
     const facebook = `<a class="social-facebook" target="_blank" rel="noopener noreferrer"
@@ -49,6 +49,7 @@ export function createGiftViews({
       <div class="social-launch-actions">
         ${video ? launch('video', 'dark', 'play', 'social.launchVideo') : ''}
         ${launch('envelope', video ? 'outline' : 'dark', 'image', 'social.launchImage')}
+        ${launch('story', 'outline', 'send', 'social.postStory', 'story-share')}
       </div>
       ${gift.inviteUrl ? `<p class="social-link-note">${text(note)}</p>` : ''}
     </section>`;

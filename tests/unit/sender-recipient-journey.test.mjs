@@ -55,7 +55,7 @@ test('Sender share screen renders a three-step guide and preserves invitation-fi
   assert.match(html, /gift\.share\.guide\.hint/);
   assert.match(html, /id="share-link" data-copy-value readonly value="http:\/\/127\.0\.0\.1:4100\/g\/gift-private\?invite=test-token"/);
   assert.match(html, /gift\.share\.inviteNotice/);
-  assert.doesNotMatch(html, /data-action="social-share"/);
+  assert.doesNotMatch(html, /data-action="(?:social|story)-share"/);
   assert.doesNotMatch(html, /facebook\.com\/sharer/);
 });
 
@@ -63,6 +63,9 @@ test('Social posts only use a regular, active link and hide restricted artwork',
   const gift = { id: 'demo', slug: 'demo', url: 'https://example.test/g/demo', status: 'active',
     access: { open: 'link', send: 'invite' }, deliveryMode: 'single', inviteUrl: 'https://example.test/g/demo?invite=private' };
   const button = changes => views().successPage({ ...gift, ...changes }).match(/data-action="social-share"[^>]+/)?.[0];
+  const story = changes => views().successPage({ ...gift, ...changes }).match(/data-action="story-share"[^>]+/)?.[0];
+  assert.match(story({}), /data-id="demo"\s+data-value="https:\/\/example.test\/g\/demo" data-share-format="story"/);
+  assert.doesNotMatch(story({}), /private|data-protected/);
   assert.match(views().successPage(gift), /social\.inviteReplies/);
   assert.match(views().successPage({ ...gift, access: { open: 'link', read: 'invite', send: 'link' } }), /social\.regularLink/);
   assert.doesNotMatch(views().successPage({ ...gift, inviteUrl: null }), /social-link-note/);
@@ -70,8 +73,10 @@ test('Social posts only use a regular, active link and hide restricted artwork',
   assert.doesNotMatch(button({}), /private|data-protected/);
   for (const settings of [{ passwordProtected: true }, { recipientMode: 'self' }, { deliveryMode: 'roster', recipientMode: 'list' }]) {
     assert.match(button(settings), /data-protected/);
+    assert.match(story(settings), /data-protected/);
   }
   for (const settings of [{ status: 'expired' }, { status: 'revoked' }, { recipientMode: 'list' }, { url: gift.url + '?r=private' }]) {
     assert.equal(button(settings), undefined);
+    assert.equal(story(settings), undefined);
   }
 });

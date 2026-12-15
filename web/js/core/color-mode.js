@@ -7,6 +7,7 @@ export function isDarkMode() {
 
 function applyMode(mode) {
   document.documentElement.dataset.colorMode = mode;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#181124' : '#fff8f7');
   document.querySelector('[data-action="toggle-color-mode"]')?.setAttribute('aria-pressed', String(mode === 'dark'));
 }
 

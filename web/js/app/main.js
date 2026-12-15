@@ -642,6 +642,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);
       if (generation !== renderGeneration) return;
       main.innerHTML = successPage(result.gift, history.state?.inboxDelivery);
+      const story = main.querySelector('[data-action="story-share"]');
+      if (story && navigator.share && navigator.canShare) {
+        const lifetime = new AbortController();
+        routeController = { dispose: () => lifetime.abort() };
+        void import('../features/gifts/social-share.js')
+          .then(({ prepareStory }) => prepareStory(story, api, lifetime.signal))
+          .catch(() => {}); // The button can still render on demand.
+      }
       const resultsHost = main.querySelector('[data-recipient-results-host]');
       if (resultsHost) {
         const { mountRecipientResults } = await import('../features/gifts/recipient-results.js');

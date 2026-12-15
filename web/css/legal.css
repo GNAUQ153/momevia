@@ -23,7 +23,7 @@
   margin: 12px 0 0;
 }
 .session-inventory-list dt {
-  color: #685979;
+  color: var(--mode-muted, #685979);
   font-size: 14px;
 }
 .session-inventory-list dd {

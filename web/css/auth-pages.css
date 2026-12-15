@@ -1035,10 +1035,10 @@ body.is-auth-entry #site-footer {
   visibility: hidden;
 }
 .auth-password-rules [data-met="true"] {
-  color: #1d664a;
+  color: var(--mode-success, #1d664a);
 }
 .auth-panel .auth-input input[aria-invalid="true"] {
-  border-color: #a02542;
+  border-color: var(--mode-error, #a02542);
 }
 .auth-submit__spinner {
   display: none;
@@ -1339,7 +1339,7 @@ html[data-color-mode="dark"] :is(.recovery-panel, .privacy-password-form) .btn--
 
 html[data-color-mode="dark"] :is(.is-auth-entry, .recovery-panel, .privacy-password-form) .auth-field-error,
 html[data-color-mode="dark"] .is-auth-entry .auth-required {
-  color: #ffb4c6;
+  color: var(--mode-error);
 }
 
 html[data-color-mode="dark"] .privacy-password-form {
@@ -1350,7 +1350,7 @@ html[data-color-mode="dark"] .privacy-password-form {
 }
 
 html[data-color-mode="dark"] .privacy-password-form [data-password-error] {
-  color: #ffb4c6;
+  color: var(--mode-error);
 }
 
 .auth-consent .auth-field-error {
@@ -1358,6 +1358,11 @@ html[data-color-mode="dark"] .privacy-password-form [data-password-error] {
 }
 
 .auth-consent input[aria-invalid="true"] {
-  outline: 2px solid #a02542;
+  outline: 2px solid var(--mode-error, #a02542);
   outline-offset: 2px;
+}
+
+.auth-consent input[aria-invalid="true"]:focus-visible {
+  border-color: var(--mode-error, #a02542);
+  outline-color: var(--auth-focus);
 }

@@ -1,15 +1,21 @@
-## Unreleased - Hộp thư ẩn danh, nhắc gói đã mua và bảng Vẽ mới (2026-12-14 → 2026-12-15)
+> **Đã phát hành đến ngày 15/12/2026** · Nhánh `main`, commit `fde6ece9`. Ngày trong từng mục là ngày ghi nhận thay đổi. Các ghi chú về kiểm thử và triển khai phản ánh trạng thái tại thời điểm đó.
+
+## Released - Hộp thư ẩn danh, nhắc gói đã mua và bảng Vẽ mới (2026-12-14 → 2026-12-15)
 
 - **Hộp thư thiệp ẩn danh**: mỗi người tạo một hộp thư có link riêng (trang `/to/…`); bạn bè đã đăng nhập gửi thiệp mở bằng link thường vào, có thể giấu tên. Chủ hộp thư xem thiệp trong Studio, đánh dấu đã đọc, ẩn thiệp, chặn người gửi hoặc tạm đóng hộp thư. Cần migration `043_card_inboxes` (đã chạy trên production 15/12).
 - **Hộp thoại mua Gói thiệp** nhắc các thiệp khác đã trả gói nhưng chưa gửi lần nào (tối đa 3 thiệp, kèm số người nhận còn lại và link mở trong thẻ mới), vì gói tính theo từng thiệp. Đầu hộp thoại dùng logo Momevia thay cho icon vương miện.
 - **Bảng Vẽ trong Studio** chia ba nhóm có tiêu đề (Dụng cụ, Màu nét vẽ, Độ dày và độ đậm), thêm ô nét mẫu xem trước theo dụng cụ, màu, độ dày, độ đậm và nút **Đặt lại độ dày và độ đậm**. Trên máy tính, độ dày và độ đậm mở sẵn. Nhãn "Thiệp chính" ở thanh biểu tượng nằm một dòng.
 - **Người nhận chia sẻ thiệp lên story** Facebook, Instagram, Zalo. Trang "Món quà đã sẵn sàng" và hộp chia sẻ dùng màu sáng/tối giống các trang khác.
 - Công cụ vẽ chính xác hơn trên điện thoại và máy tính, có thanh công cụ vẽ riêng trên điện thoại. Xem trước story chỉnh được và khôi phục được khi lỗi.
+- Khi phóng to giấy vẽ, dùng hai ngón hoặc giữ Ctrl và kéo để di chuyển. Gôm có hai chế độ xóa từng phần và xóa cả nét. Studio đo lại khung vẽ sau khi bố cục ổn định.
+- Trước khi gửi thiệp mời, Studio nhắc nếu ngày giờ hoặc địa điểm đã nhập có thể chưa hiện trên thiệp. Người gửi có thể quay lại **Chi tiết** để bổ sung trang hoặc tiếp tục gửi.
+- Người nhận thấy ai có thể đọc lời đáp của mình và có thể bấm **Xem thêm lời đáp**.
 - Gửi cho danh sách người nhận: cải thiện giao thiệp, tìm kiếm và xuất danh sách kết quả.
+- Bảng kết quả phân biệt khách trùng tên hiển thị và lọc theo xác nhận tham dự. Khi xuất Excel, lời đáp được thêm sau các cột gốc của danh sách.
 - Ảnh quà tặng bị hỏng báo lỗi riêng, không còn báo nhầm là ảnh quá dung lượng. Thay đổi ở máy chủ: **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
 - Dọn dẹp: gỡ nút nổi "Tạo thiệp ngay" (floating CTA, đã ngừng dùng từ 04/12), hai bản HTML tham khảo cũ trong `reference/` (giữ bản V28) và chỉ số mẫu Creator trong công cụ đo beta.
 
-## Unreleased - Chia sẻ mạng xã hội, soạn thiệp trước khi đăng nhập (2026-12-13)
+## Released - Chia sẻ mạng xã hội, soạn thiệp trước khi đăng nhập (2026-12-13)
 
 - Tạo ảnh, video và nội dung để chia sẻ thiệp lên mạng xã hội.
 - Khách soạn thiệp được trước khi đăng nhập; đăng nhập xong, bản nháp chuyển vào tài khoản.
@@ -17,11 +23,12 @@
 - Trang Khám phá lọc theo nhiều tiêu chí và hiện các thiệp đang chỉnh sửa.
 - Studio: thêm họa tiết da, viền in và tùy chỉnh độ đậm; cải tiến hiệu ứng mở thiệp và hạt nền. Chất liệu và Texture chọn bằng menu thả xuống có mẫu giấy; nhãn Gói mang logo Momevia.
 - Trình soạn chờ lưu xong khi rời trang, khôi phục bản nháp và xử lý xung đột khi mở cùng thiệp ở nhiều tab.
+- Kiểm tra quyền sở hữu bản nháp khi lưu. Tách hạn mức đăng ký của kiểm thử trình duyệt và kiểm thử HTTP để hai nhóm không ảnh hưởng nhau.
 - Ghi nhận lượt tạo thiệp (số "Người làm thiệp" ở trang tổng quan Admin, cần migration 041) và gửi lại sự kiện bị gián đoạn. API báo đúng thời gian chờ khi vượt giới hạn.
 - Giao diện đăng nhập, thanh điều hướng và chế độ sáng/tối đồng bộ với nhau.
 - Bản build không còn sinh tệp JS rỗng gây lỗi 404 trên Hostinger.
 
-## Unreleased - Sale Gói thiệp, Vẽ tay và dọn chợ mẫu cũ (2026-12-11 → 2026-12-12)
+## Released - Sale Gói thiệp, Vẽ tay và dọn chợ mẫu cũ (2026-12-11 → 2026-12-12)
 
 - **Sale Gói thiệp theo lịch**: Admin đặt đợt giảm giá có ngày bắt đầu và kết thúc; hộp thoại mua gói hiện mức giảm và số ngày còn lại. Trang Admin có thống kê gói và hộp xác nhận khi lưu cấu hình.
 - Studio thêm mục **Vẽ** (bút mực, bút chì, cọ vẽ, dạ quang, gôm) và duyệt sticker theo nhóm dễ hơn.
@@ -29,7 +36,7 @@
 - Migration `042_drop_legacy_marketplace` xoá 22 bảng của chợ mẫu cũ (đã chạy trên production 12/12, có bản sao lưu trước khi xoá).
 - Gỡ ảnh event-cards, biến thể bìa/thu nhỏ và mẫu CSV không còn dùng.
 
-## Unreleased - Ảnh mẫu, khung ảnh kéo thả và chia sẻ link (2026-12-08 → 2026-12-10)
+## Released - Ảnh mẫu, khung ảnh kéo thả và chia sẻ link (2026-12-08 → 2026-12-10)
 
 - Mẫu thiệp có ảnh mặc định; thêm các thiệp khởi đầu sửa được. Trang Khám phá có ảnh xem trước bộ thiết kế và bộ lọc gọn hơn.
 - Link thiệp hiện ảnh xem trước khi dán vào mạng xã hội hoặc tin nhắn. Quyền của link chia sẻ được đơn giản hoá.
@@ -37,185 +44,68 @@
 - **Vật phẩm**: gộp Thứ tự vào Đang kèm (bấm tên để sửa, kéo thả hoặc phím mũi tên để đổi lớp). Gỡ Hình phong thư và Cách mở thiệp cũ. Nhạc có sẵn, Hiệu ứng mở thiệp, Hiệu ứng nền và Họa tiết chọn bằng menu thả xuống.
 - Bỏ chọn phần tử thì bảng bên trái trở về đúng mục và vị trí cuộn trước đó.
 - Thiệp mời: cải tiến phần xác nhận tham dự (RSVP). Mở thiệp nhanh hơn qua relay; sửa cổng nhập tên và chuyển người nhận trên thiệp gửi cho nhiều người.
+- Khi đổi tên người nhận, xóa liên kết cũ trước khi mở thiệp mới. Khôi phục lựa chọn tự nhập tên và hỗ trợ cổng HTTPS mặc định của relay.
+- Giữ bảng công cụ đang mở khi chuyển trang trong Studio. Con dấu hiện lại khi đóng phong thư.
 - Header chỉ hiện nút Đăng nhập khi chưa đăng nhập; dưới 1000px nút Đăng nhập dạng viên thuốc đặt trước nút menu.
 - Trình duyệt cũ: bù `AbortSignal.any/timeout`. Đăng nhập Google/Zalo lỗi thì về trang đăng nhập kèm lý do. Tự tải lại trang một lần khi không tải được tệp JS.
 - Trang chủ trên điện thoại và máy tính bảng xếp thẻ mẫu ngang hai bên tên dịp như trên máy tính.
 
-## Unreleased - Lịch sử thay đổi của lagis (16/11–15/12/2026)
+## Released - Mẫu Giáng sinh trên trang chủ (2026-12-08)
 
-Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến `857fbcb9`. Các mục dưới đây nhóm 289 commit theo ngày, gồm cả sửa lỗi, tài liệu và kiểm thử. 138 commit merge được tính riêng để tránh ghi lặp tính năng của các tác giả khác. Mã cuối mỗi mục dẫn tới các commit tiêu biểu. Ngày ghi nhận là ngày commit, không xác nhận thời điểm triển khai.
-
-### Tháng 12/2026
-
-#### 15/12 · Vẽ trên thiệp và kiểm tra trước khi gửi
-
-- Thêm gôm từng phần và gôm cả nét. Khi phóng to, có thể di chuyển giấy bằng hai ngón hoặc giữ Ctrl và kéo. Đợi bố cục ổn định trước khi đo khung vẽ và mức thu phóng.
-- Cảnh báo khi thiệp mời có ngày giờ hoặc địa điểm mà khách có thể chưa thấy. Làm rõ ai đọc được lời đáp, thêm nút xem thêm và phân biệt ảnh không đọc được với ảnh quá dung lượng.
-- Cải thiện tùy chỉnh và khôi phục bản xem trước Story khi gặp lỗi. (`887641d9`, `237806fc`, `669e4d1a`, `9f30bf20`)
-
-#### 14/12 · Danh sách người nhận và chia sẻ
-
-- Cải thiện tìm kiếm, nhập và xuất bảng người nhận, cách hiển thị kết quả gửi và lựa chọn bộ thiết kế theo dịp.
-- Điều chỉnh thao tác sửa, đọc và chia sẻ thiệp. Cải thiện độ tương phản trong Studio và giao diện chia sẻ Story. (`68300f84`, `a71d31a3`, `16657f77`, `e3c652b2`)
-
-#### 13/12 · Soạn trước khi đăng nhập và khôi phục bản nháp
-
-- Cho phép khách soạn thiệp rồi chuyển bản nháp vào tài khoản khi đăng nhập. Kiểm tra chủ bản nháp, chờ lưu khi rời trang, khôi phục nội dung và xử lý xung đột giữa các tab. (`c7d87842`, `f0486946`, `96d49ad7`)
-- Thêm ảnh, video và nội dung chia sẻ lên mạng xã hội. Bổ sung họa tiết da, viền in, thanh chỉnh độ đậm, hiệu ứng mở thiệp và hạt nền. Cho phép kết hợp bộ lọc và nhận biết thiệp đang sửa. (`b9c3dab6`, `3623c20b`, `14ab6353`, `4d36e913`)
-- Gia hạn phiên theo hoạt động trên từng trình duyệt, trả đúng thời gian chờ khi vượt hạn mức và thử gửi lại sự kiện tạo thiệp bị gián đoạn. Đồng bộ màn hình đăng nhập, điều hướng và chế độ sáng tối. Tách hạn mức đăng ký của hai nhóm kiểm thử. (`20c44b71`, `46f7132a`, `ad77cdda`, `53ff617b`)
-
-#### 11/12 · Vẽ tay và sticker
-
-- Thêm công cụ vẽ trong Card Studio, cải thiện cách duyệt sticker và kiểm tra thao tác mở danh mục trước khi chọn dấu trái tim. Cập nhật câu giới thiệu trên trang chủ. (`b688ac15`, `20ee6270`, `542d4b1b`)
-
-#### 10/12 · Đổi người nhận và xác nhận tham dự
-
-- Xóa liên kết của người nhận trước khi đổi tên, khôi phục chuyển sang chế độ tự nhập tên và mở bước chọn tên từ danh sách trên máy chủ phiên bản cũ.
-- Cải thiện xác nhận tham dự (RSVP), giữ tuyến chuyển tiếp trên môi trường thật, hỗ trợ cổng HTTPS mặc định và kiểm tra lại dữ liệu khi đọc thiệp. (`b1d5e2cb`, `d9596a37`, `25e1e5c3`, `626a4864`, `4a0d3bdc`)
-
-#### 09/12 · Xem trước liên kết và chỉnh sửa mẫu
-
-- Thêm bản xem trước khi chia sẻ liên kết thiệp, đơn giản hóa quyền truy cập và tối ưu quá trình đọc thiệp qua máy chủ chuyển tiếp. (`89d97d16`, `2649fe54`, `c10c6a8d`)
-- Cho phép chỉnh sửa thiết kế khởi đầu, giữ trạng thái bảng công cụ khi chuyển trang và hiện lại con dấu khi đóng phong thư. Cập nhật kiểm thử Studio và khởi động lại máy chủ demo. (`bdbab8ed`, `45769f8a`, `bf6ce7ce`, `cca59b39`)
-
-#### 08/12 · Ảnh trong mẫu và bản xem trước
-
-- Khôi phục quyền tải ảnh của người tạo thiệp, thêm ảnh mặc định cho mẫu, bản xem trước thiết kế và bộ lọc Khám phá. Điều chỉnh phong thư Giáng sinh, xem trước hiệu ứng và điều hướng theo dịp bằng phím mũi tên. (`758d58d0`, `5e7bd851`, `44c37217`, `77cf9f0f`)
-
-#### 07/12 · Gói thiệp và chỉnh sửa sau xuất bản
-
-- Mở rộng yêu cầu mua gói, quản lý đơn, tạm dừng mua, đóng đơn chưa thanh toán và thiết lập chỉnh sửa thiệp đã xuất bản. Các thay đổi dữ liệu tương ứng nằm trong migration `033`–`038`. (`3f0c379a`, `51bd159f`)
-- Cập nhật hướng dẫn gói, chính sách và hỗ trợ quyền riêng tư. Bổ sung liên kết đăng nhập trên thanh điều hướng thu gọn, cải thiện xem mẫu theo dịp và kiểm thử xác minh email. (`59388d96`, `1a9cfbff`, `a44a7903`, `01d9ddd8`)
-
-#### 06/12 · Gửi theo danh sách và khám phá theo mùa
-
-- Thêm các cách gửi thiệp và nhập danh sách người nhận. Mở rộng mẫu, tài nguyên và hiệu ứng, điều chỉnh bộ chọn dịp trên điện thoại và thống nhất các trường biểu mẫu. (`76697a92`, `d2977839`, `c3c6d031`, `cc48f055`)
-- Cập nhật kiểm thử gửi thiệp, xem trước theo người nhận, quản lý phương tiện, sticker, khung máy ảnh và chú thích ảnh. (`e7d17851`, `8863312f`, `524c3c63`)
-
-#### 05/12 · Quản trị và thư viện Card Studio
-
-- Bổ sung không gian quản trị tài khoản, nhật ký thao tác, danh mục Studio, yêu cầu hỗ trợ, kiểm duyệt thiệp và nội dung nổi bật. Sau khi tích hợp, các migration tương ứng trên `main` là `025`–`030`. (`05ac2f1c`)
-- Cho phép tạo mẫu, tải tài nguyên lên danh mục, sửa giá nháp tại từng dòng và đặt giá theo chủ đề. Sửa lỗi hàng sticker bị khuất trên điện thoại và thêm kiểm thử tải lên. (`0d7b4e39`, `3d8dc348`, `c21ea251`, `ab3f633f`)
-
-#### 04/12 · Vị trí vật phẩm trong phong thư
-
-- Lưu vị trí và góc xoay từng món, điều chỉnh cách mở phong thư, giữ danh sách lớp khi sửa bằng bàn phím. Kiểm tra thứ tự chồng lớp và kéo sticker sau khi lưu. Thêm chuyển động cho lịch theo dịp. (`578f2000`, `4be23328`, `2516741f`, `35d50ff2`)
-
-#### 03/12 · Tạo thiệp và kiểm soát truy cập
-
-- Bắt đầu bằng phong thư trắng hoặc xem mẫu khi chọn loại thiệp. Thêm quà ngẫu nhiên có thể cấu hình, mật khẩu mở thiệp và tùy chọn truy cập khi chia sẻ. (`0294f065`, `5c54ad63`, `d217300e`, `4ea63160`, `da3feb2f`)
-- Bổ sung phông tiếng Việt, hiệu ứng hoa xoắn và bung tỏa, khung ảnh trái tim cùng ba đợt sticker gồm 36 mẫu cổ điển, 44 mẫu Giáng sinh và 131 mẫu thuộc sáu bộ minh họa. (`75047bf7`, `9ec3ffcb`, `e92faccb`, `4bdebe2e`, `d794ff45`)
-
-#### 02/12 · Xác minh tài khoản và thùng rác
-
-- Chặn mật khẩu có rủi ro, xác minh email trước phiên đầu, cải thiện trợ năng biểu mẫu và đưa kiểm thử trình duyệt cùng MySQL vào CI. (`a8dd7c0b`, `78a650c0`, `781cb4c2`)
-- Thêm thùng rác cho bản nháp, hiển thị bộ thiết kế đã chọn, ổn định trạng thái lưu, mở rộng phím tắt, sticker và hiệu ứng tương tác. (`40e3550f`, `5f75b936`, `790d9436`, `29d5e355`, `d104593e`)
-
-#### 01/12 · Bảy mẫu giấy viết thư
-
-- Tích hợp bảy mẫu có thể chỉnh sửa cùng ảnh bìa, kiểm tra tài nguyên và danh mục MySQL. Chỉnh phong thư cho màn hình ngang thấp và giữ thiệp cuộn hoạt động khi thiếu bộ giấy viết thư. (`5abf578b`, `47f4d561`, `407aa455`, `6e43825d`)
-
-### Tháng 11/2026
-
-#### 30/11 · Sửa lời đáp và dùng thử trên điện thoại
-
-- Cho phép người nhận mở lại và sửa lời đáp trong 24 giờ trên cùng trình duyệt. Giữ phân trang lời đáp, xử lý liên kết đã đóng và điều chỉnh vùng đọc, nút mở thiệp, các bước tương tác trên điện thoại. Thêm migration `023`. (`957f313e`, `dc395643`, `47ccf58c`, `141db83a`)
-- Mở lối dùng thử từ Khám phá, giữ bản nháp, quyền xuất bản và bằng chứng thanh toán. Chuyển tiếp thông tin hành trình qua Hostinger, tính tỷ lệ từ lượt ghé đến chỉnh sửa trên toàn bộ loại thiệp và đợi phông tải xong trước khi xuất bìa. (`357f4932`, `abaa5252`, `8a01acd9`, `cf37774a`, `fcc61dfe`)
-
-#### 29/11 · Hành trình tạo, gửi và quản lý thiệp
-
-- Hoàn thiện luồng MVP cục bộ, giữ thay đổi của khách qua bước đăng nhập, bảo vệ tài khoản quản trị cuối cùng, ghi nhận xuất bản, RSVP và giao dịch đã xác minh. Thêm xuất ảnh bìa và migration `021`–`022`. (`cd1e538b`, `0ce5ce61`, `d9dbf069`, `7e8781fc`, `f614ea10`)
-- Dùng chung thư viện Canvas giữa các cấu hình lưu trữ, đồng bộ danh mục MySQL, khôi phục xem mẫu sau khi dựng lại giao diện và dùng mã cảnh ổn định khi điều hướng. Thêm thiệp mời một trang có sticker ló ra khỏi phong bì. (`5f25b452`, `f50573c5`, `19f7a8b3`, `8a459896`, `acc58418`)
-
-#### 28/11 · Tương tác giấy và thiệp Garden Tea
-
-- Thêm thiệp mời Garden Tea và video cục bộ trong Canvas. Điều chỉnh sáu mẫu nhiều lớp, nắp phong bì, bằng cuộn, hộp quà, máy ảnh, mũ và lịch theo chuyển động đã thiết kế. (`35fe1c6a`, `5fa4cabd`, `dcd564e6`, `7b9b8a82`, `684fe202`)
-- Căn trang thiệp theo màn hình, thống nhất kích thước điều khiển, tạo lại ảnh bìa theo ngôn ngữ và cập nhật kiểm thử kích thước hiển thị bằng Playwright. (`6e835719`, `f590cbc9`, `799f6afa`, `92d04e06`)
-
-#### 27/11 · Nhóm lớp và chuyển động trang chủ
-
-- Giữ các khối Canvas nhiều lớp cùng nhóm, sửa lỗi phát hiện khi rà soát mẫu và cho các con trỏ trên trang chủ tiếp nối thao tác theo vùng đang hiển thị. (`a83b0c55`, `33f53e32`, `a2b177b1`)
-
-#### 26/11 · Không gian làm việc và giao diện điện thoại
-
-- Thống nhất màu sắc, tinh gọn bảng Canvas, danh sách nháp, thiệp và biên nhận. Khôi phục ô tự nhập tên, chuyển động mẫu và băng chuyền nổi bật. Bổ sung bố cục Club Christmas và Tết ở trạng thái chưa xuất bản. (`5eb96671`, `d92ad237`, `27cd5d5b`, `b916eca2`, `5b7ebb58`, `6c01c8e4`)
-
-#### 25/11 · Thư viện chuyển động và màn hình đọc thiệp
-
-- Tinh chỉnh 56 biểu tượng, hỗ trợ chuyển động phối hợp nhiều bộ phận theo phiên bản và kiểm tra hồi quy khi cập nhật thư viện. (`41c1583f`, `6351da2f`, `aa12a5bb`, `c95abd55`)
-- Tối ưu tải ảnh danh mục và bố cục Creator, điều hướng trang công khai, nút tạo thiệp, bảng cảnh và màn hình người nhận. Dọn tài nguyên kiểm thử, bản dựng và tài liệu cũ. (`df924d89`, `74170c93`, `425347b2`, `7ba42982`, `2e4b0fa7`)
-
-#### 24/11 · Đặt tên người nhận và 50 vật thể động
-
-- Thêm cách đặt tên người nhận và gửi qua liên kết chung với migration `016`. Giữ nút tạo thiệp và khám phá trong tầm thao tác khi cuộn. (`bace7d3c`, `199382ab`)
-- Tách các lớp chuyển động độc lập theo phiên bản, thêm 50 vật thể và nâng cấp mẫu trái tim. Ghi nhận kiểm thử trình duyệt, sao lưu và cập nhật MySQL cục bộ. (`d5f22c40`, `9b250ca7`, `07c48609`, `03e92bc8`)
-
-#### 23/11 · Nhạc, hình ảnh và 21 hành trình thiệp
-
-- Bổ sung 50 hiệu ứng âm thanh và 50 bản nhạc có giấy phép, quản lý thư viện nhạc với migration `015` và thống nhất bảng chọn âm thanh với Canvas. (`ecdb733f`, `7cb9d0e3`, `335fdfda`)
-- Làm lại 21 hành trình thiệp và các phiên bản bìa. Giữ ảnh riêng trong bản nháp, trì hoãn tải dữ liệu xem trước, đồng bộ hình ảnh giữa các trình hiển thị, thêm chuyển động liên tục và phím tắt. (`b15141bd`, `2b56bce5`, `707f6e3a`, `81d7cfe6`)
-
-#### 22/11 · Thư viện Canvas trên MySQL và âm thanh riêng
-
-- Nhập thư viện JSON vào MySQL, thêm giao diện Admin xem và sửa tài nguyên, hỗ trợ HTTPS trực tiếp và lưu cấu hình demo. Các migration `011`–`014` bao gồm dữ liệu thư viện và âm thanh. (`cdd886c9`, `5ccb0f91`, `5526c4d2`, `f8715292`, `1c75ea9a`)
-- Thêm thiệp dự đoán lựa chọn, mẫu ảnh có chuyển động chỉnh sửa được và 40 hiệu ứng âm thanh gốc. Cho phép chọn, cắt âm thanh cục bộ và phát khi người nhận đồng ý. (`55583f2c`, `7b684e15`, `0f4e2635`, `f45a1d85`, `8793a5db`)
-
-#### 21/11 · Thiệp sự kiện và băng chuyền trang chủ
-
-- Ưu tiên ba mẫu song ngữ cho sinh nhật, đám cưới và tốt nghiệp. Thêm câu chuyện ảnh nhiều trang, hiệu ứng lặp độc lập theo cảnh, băng chuyền theo cung tròn và thanh tiến trình có thể bấm. (`a7f80bd8`, `26b1085f`, `155a6425`, `6826fefa`, `0c42aff7`)
-- Kiểm tra số cảnh theo danh mục, đồng bộ danh sách địa chỉ truy cập được phép với các tên máy cục bộ và ghi nhận kiểm thử bản phát hành. (`0f465e53`, `dde2429b`, `24f074bf`)
-
-#### 20/11 · Tiếng Việt và tiếng Anh
-
-- Dùng chung lựa chọn ngôn ngữ cho giao diện, mẫu tích hợp, tạo nháp, lỗi API và khôi phục tài khoản. Giữ bản xem trước đúng ngôn ngữ, khôi phục điều hướng Sender và chuyển phím bấm tới đúng cảnh tương tác khi xem thử. (`399816b2`, `bc1cc5ed`, `f6c88af4`, `a10b660a`, `ce053495`)
-
-#### 19/11 · Canvas V2
-
-- Hỗ trợ tài liệu V2 trong trình đọc thiệp và kiểm tra bản sao lưu. Mở rộng Canvas Designer lên 100 thành phần và 24 hiệu ứng, sửa kiểu nội dung JavaScript khi phục vụ mô-đun Fabric Studio. (`7c92d6dc`, `1fc34028`, `f87ee996`, `f123dfa0`)
-
-#### 18/11 · Sender, Creator và khôi phục tài khoản
-
-- Bổ sung xét duyệt Creator, gửi thiệp, web demo, tạo lại thiệp để tặng và đánh dấu lời đáp chưa đọc. Điều chỉnh Studio trên điện thoại và thêm khôi phục tài khoản có xác minh. (`660c0582`, `0eef66c0`, `e298aca3`, `62756268`, `8873d13e`)
-- Tự động hóa chạy migration MySQL, bổ sung dữ liệu báo cáo hỗ trợ và trạng thái đọc lời đáp (`007`–`008`). Hợp nhất kiểm thử trùng lặp, cập nhật hướng dẫn phát hành và thêm kế hoạch kinh doanh ban đầu. (`0da54405`, `e84d3481`, `cced889b`, `e34d12c4`)
-
-#### 17/11 · Canvas cho người gửi
-
-- Lập kế hoạch và bổ sung Canvas, mẫu thiệp tương tác cùng migration `006`. Cho phép cấu hình tài khoản kiểm thử qua biến môi trường. (`1d540466`, `239d0dd4`, `a0bfe368`)
-
-#### 16/11 · Phân quyền, tệp tải lên và phát hành
-
-- Giới hạn yêu cầu tại gateway, kiểm soát thay đổi vai trò quản trị và thu hồi phiên. Kiểm tra tệp tải lên, giới hạn xử lý ảnh và tạo mã QR cho thiệp riêng ngay tại máy. (`acaa7518`, `e24a716c`, `63354848`, `b0736d6f`)
-- Tổ chức lại mô-đun, giao diện và công cụ phát triển. Tách môi trường CI và kiểm tra gói phát hành. (`a5ce7090`, `0f53d330`)
-
----
-
-## Unreleased - Mẫu Giáng sinh trên trang chủ (2026-12-08)
-
+- Người tạo thiệp có thể thêm hoặc thay ảnh trên thiệp của mình mà không cần quyền quản lý thư viện. Khi dùng bàn phím, nhấn mũi tên xuống để chuyển đến liên kết theo dịp.
 - Dùng mẫu **Giáng sinh cổ điển** cho phong thư tương tác và nút **Dùng bộ này** trong bộ sưu tập tháng 12.
 - Tăng kích thước cây thông nơ đỏ từ thư viện sticker, đặt cây cạnh thiệp và hạ thiệp, đĩa nhạc cùng ảnh khi mở phong thư Giáng sinh cổ điển.
 
-## Unreleased - Chính sách Momevia (2026-12-07)
+## Released - Gói thiệp và chỉnh sửa thiệp đã xuất bản (2026-12-07)
+
+- Người gửi quản lý đơn Gói thiệp và chỉnh sửa thiệp đã xuất bản trong Không gian Studio. Cập nhật hướng dẫn mua gói và quản lý thiệp.
+- Bổ sung thao tác quản lý đơn, tạm dừng mua gói, giới hạn ngân sách payOS và đóng đơn chưa thanh toán. Các migration `033`–`038` lưu yêu cầu mua gói, thao tác xử lý và thiết lập chỉnh sửa thiệp.
+
+## Released - Chính sách Momevia (2026-12-07)
 
 - Rút gọn bốn trang chính sách tiếng Việt và tiếng Anh, thu gọn điều hướng trên điện thoại và hiển thị trạng thái thanh toán Gói thiệp theo cấu hình hiện hành.
 - Thêm chủ đề hỗ trợ về dữ liệu, bản quyền và thanh toán. Yêu cầu dữ liệu vào hàng đợi quyền riêng tư.
 - Cập nhật bản dự thảo đăng ký lên `2026-12-07.1` và lưu bản trước để đối chiếu xác nhận đã ghi nhận. Cập nhật máy chủ và giao diện đồng bộ.
 
-## Unreleased - Kiểm thử CI của Không gian Studio (2026-12-07)
+## Released - Kiểm thử CI của Không gian Studio (2026-12-07)
 
 - Cập nhật dữ liệu kiểm thử Playwright cho đơn gói thiệp, kiểm tra hộp thoại biên nhận và nút gia hạn trong cảnh báo thiệp sắp hết hạn.
 
-## Unreleased - Tương tác phong thư và bảng Vật phẩm (2026-12-04)
+## Released - Gửi thiệp theo danh sách người nhận (2026-12-06)
 
+- Nhập danh sách từ tệp hoặc gõ thêm tên trực tiếp. Khi nhập thêm, Studio giữ các dòng đã có và đánh dấu những tên trùng để người gửi sửa.
+- Với liên kết chung, khách chọn tên và nhập mật khẩu nếu có. Hệ thống phân biệt tên khác dấu và yêu cầu xác định lại khi tên không dấu khớp với nhiều người.
+- Thiệp mời gửi riêng có thể mở ngay và hỏi tên khi khách phản hồi hoặc xác nhận tham dự.
+
+## Released - Khám phá theo mùa và thư viện mẫu (2026-12-06)
+
+- Điều chỉnh bộ chọn dịp trên điện thoại, bổ sung mẫu thiệp, sticker và hiệu ứng. Thống nhất cách hiển thị các trường nhập liệu.
+- Bổ sung kiểm thử xem trước theo người nhận, chọn khung máy ảnh, chú thích ảnh và quản lý tài nguyên trong Admin.
+
+## Released - Không gian quản trị và danh mục Card Studio (2026-12-05)
+
+- Admin quản lý tài khoản, quyền, phiên đăng nhập, yêu cầu hỗ trợ và báo cáo liên kết thiệp. Các thao tác quản trị có nhật ký để tra cứu.
+- Cho phép tạo mẫu, tải tài nguyên lên thư viện, chọn nội dung nổi bật, sửa giá nháp ngay tại từng dòng và đặt giá theo chủ đề. Các migration tương ứng trên main là `025`–`030`.
+- Trên điện thoại, các hàng sticker trong bảng Vật phẩm có đủ chỗ để hiển thị và cuộn chọn.
+
+## Released - Tương tác phong thư và bảng Vật phẩm (2026-12-04)
+
+- Giữ danh sách lớp mở khi chỉnh bằng bàn phím. Kiểm tra thứ tự hiển thị khi phong thư có cả sticker và vật trang trí.
 - Trong Studio, bấm phong thư để mở và xem từng vật phẩm. Ở nhóm Vật phẩm, bấm một món trên canvas để chỉnh món đó.
 - Mỗi vật phẩm có thanh Góc xoay riêng. Khi hạ vật phẩm, mặt túi che phần đã lọt vào trong. Giới hạn kéo bám theo đường miệng túi ở vị trí hiện tại và chừa phần nhô ra để cầm lại. Khi triển khai, cập nhật cả giao diện và máy chủ để lưu được tọa độ và góc xoay.
 - Sau khi chọn hoặc kéo thả, vật phẩm tiếp tục nhận phím mũi tên. Giữ Shift để di chuyển bước lớn, nhấn Delete để gỡ và Ctrl/Cmd+Z để hoàn tác. Chọn lớp trên thiệp chính cũng đưa focus về canvas để dùng phím tắt.
 - Các bảng chỉnh sửa dùng chung bộ chọn mục có nhãn đầy đủ trên máy tính và danh sách chọn trên điện thoại. Sticker kèm theo có thư viện hình theo chủ đề như sticker dán trên thiệp và phong thư.
 
-## Unreleased - Hiệu ứng mở phong thư (2026-12-03)
+## Released - Quà ngẫu nhiên và hiệu ứng hoa trong Card Studio (2026-12-03)
+
+- Thêm **Random Gift** vào thiệp, nhập tên và ảnh từng món rồi chọn vòng quay có kim, dải quà chạy ngang hoặc ảnh đổi nhanh. Các lượt có cùng tên và ảnh được cộng dồn.
+- Thêm hiệu ứng hoa xoắn và hoa bung tỏa.
+
+## Released - Hiệu ứng mở phong thư (2026-12-03)
 
 - Thiệp và vật phẩm đi lên từ sau miệng phong thư rồi xòe về vị trí người gửi đã sắp trong Studio.
 
-## Unreleased - Thiệp mời theo hành trình (đợt 2): nhạc đĩa than, chương câu chuyện, bộ thiệp cưới (2026-12-03)
+## Released - Thiệp mời theo hành trình (đợt 2): nhạc đĩa than, chương câu chuyện, bộ thiệp cưới (2026-12-03)
 
 - Khối **Bài hát của chúng mình**: chọn bài có sẵn hoặc tải tệp âm thanh, thêm lời đề tặng. Khách thấy đĩa than quay khi phát, có nút **Phát nhạc/Tạm dừng** và **Tắt tiếng**; nhạc tiếp tục khi chuyển giữa các trang con và dừng khi rời thiệp.
 - Bố cục mục lục: huy hiệu cạnh khung đầu tiên là **đĩa than** dẫn tới trang **Nhạc** (quay theo nhạc). Studio có thêm bước **Nhạc** trên thanh các bước.
@@ -225,7 +115,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Sửa: khối câu chuyện/video mới thêm có trường tệp rỗng (`""`) thay vì `null` khiến bản nháp không lưu được.
 - Mô hình dữ liệu dùng chung thay đổi (khối `music`, trường `tone`, bộ mẫu `ivory-romance`): **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
 
-## Unreleased - Thiệp mời theo hành trình: bìa, mục lục và trang con (đợt 1) (2026-12-03)
+## Released - Thiệp mời theo hành trình: bìa, mục lục và trang con (đợt 1) (2026-12-03)
 
 - Studio của thiệp mời có thanh các bước theo đúng thứ tự khách xem: **Bìa → Phong thư → Thiệp → Mục lục → Thông tin · Câu chuyện · Phản hồi** (hoặc **Nội dung** khi chọn cuộn dọc). Chọn bước nào thì canvas hiện đúng màn hình đó và bảng bên trái hiện ô soạn của bước đó; bấm khung trên canvas cũng chuyển bước.
 - **Bìa**: dòng mở đầu, tiêu đề, dòng ngày phía trên phong thư đang đóng và nút **Mở phong thư**. Để trống thì dùng tên và ngày của sự kiện.
@@ -234,23 +124,23 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - **Lời ký tên cuối thiệp** (ví dụ "Thương mến, Daisy & Ben") hiện cuối mục lục hoặc cuối vùng cuộn.
 - Mô hình dữ liệu dùng chung thay đổi (`details.layout`, `details.cover`, `details.sections`, `details.signature`, khối `family` và `calendar`): **cần deploy Railway** trước khi đưa giao diện lên Hostinger.
 
-## Unreleased - Băng chuyền xoay vòng và một popup tạo thiệp chung (2026-12-03)
+## Released - Băng chuyền xoay vòng và một popup tạo thiệp chung (2026-12-03)
 
 - Băng chuyền trang chủ xoay vòng liên tục: bộ vừa trượt khỏi khung nối vào cuối hàng, không tua ngược về đầu. Bỏ nút tạm dừng; nút ‹ › nằm ở hai đầu hàng (mép thiệp đầu và thiệp cuối). Có thể vuốt ngang trên điện thoại hoặc dùng phím mũi tên khi băng chuyền đang được chọn. Băng chuyền vẫn dừng tự trượt khi rê chuột hoặc đang thao tác bên trong.
 - Mọi nút tạo thiệp (Tạo thiệp của bạn, nút tạo thiệp sau demo, Tạo thiệp ngay, Tạo thiết kế mới, Dùng bộ này) mở cùng một popup **Bạn muốn trao gửi điều gì?**. Popup dùng nền giấy theo mùa, tem thư, thẻ Lời chúc tông hồng và Thiệp mời tông xanh, không hiện ảnh mẫu. Hộp chọn loại có ảnh xem trước ở trang chủ đã bỏ.
 
-## Unreleased - Băng chuyền mẫu ở trang chủ, phân trang Khám phá (2026-12-03)
+## Released - Băng chuyền mẫu ở trang chủ, phân trang Khám phá (2026-12-03)
 
 - Trang chủ hiển thị tối đa 10 bộ thiết kế trên một hàng, tự trượt từ phải sang trái mỗi 4 giây; nút ‹ › để xem lại, nút tạm dừng/tiếp tục. Băng chuyền dừng khi rê chuột, khi đang thao tác bên trong, khi tab bị ẩn hoặc khi người dùng bật giảm chuyển động.
 - Trang Khám phá hiển thị 3 mẫu mỗi hàng (2 trên máy tính bảng, 1 trên điện thoại), tối đa 9 mẫu mỗi trang, có thanh phân trang (Trước/Tiếp và số trang). Trang hiện tại ghi vào URL (`?page=`); đổi bộ lọc thì quay về trang 1. Thanh phân trang chỉ hiện khi có hơn 9 mẫu.
 
-## Unreleased - Khám phá mẫu không lọc theo loại thiệp (2026-12-03)
+## Released - Khám phá mẫu không lọc theo loại thiệp (2026-12-03)
 
 - Bỏ nhóm lọc "Loại thiệp" (Thiệp chúc / Thiệp mời) ở trang Khám phá và hai mục tương ứng trong menu "Khám phá mẫu": loại thiệp được chọn khi tạo thiết kế, bộ nào cũng dùng được cho cả hai. Liên kết cũ `?type=` được bỏ qua.
 - Menu "Khám phá mẫu" gồm Tất cả, Thiệp theo dịp (Sinh nhật, Tốt nghiệp, Gặp gỡ, Giáng sinh) và Theo phong cách (Vintage, Y2K). Giáng sinh chuyển sang nhóm Dịp tặng.
 - Thẻ bộ thiết kế hiện dịp/phong cách của bộ (ví dụ "Vintage · Gặp gỡ") thay cho nhãn loại thiệp.
 
-## Unreleased - Popup tạo thiệp, thanh biểu tượng Studio và giới hạn kéo vật phẩm (2026-12-03)
+## Released - Popup tạo thiệp, thanh biểu tượng Studio và giới hạn kéo vật phẩm (2026-12-03)
 
 - "Tạo thiệp ngay", "Tạo thiết kế mới" và "Dùng bộ này" mở popup **Bạn muốn trao gửi điều gì?** (Thiệp mời / Lời chúc) thay vì chuyển trang. Từ "Dùng bộ này", popup ghi tên bộ đã chọn; chọn xong vào thẳng Studio với đúng loại và bộ. Trang chọn loại vẫn dùng khi mở trực tiếp `/design/new`.
 - Mẫu xem trước trong hộp chọn ở trang chủ gắn sẵn loại thiệp (`&type=`).
@@ -258,19 +148,19 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Nút **Gửi thiệp** thấp hơn trên máy tính (38px); điện thoại giữ vùng chạm 44px.
 - Kéo thiệp chính hoặc vật phẩm (chuột và phím mũi tên) không còn tràn khỏi phong thư: giữ trong mép trái/phải và đáy phong thư, không vượt khỏi khung hiển thị.
 
-## Unreleased - Xem mẫu khi chọn loại thiệp (2026-12-03)
+## Released - Xem mẫu khi chọn loại thiệp (2026-12-03)
 
 - Hộp thoại tạo thiệp trên trang chủ hiển thị mẫu cho từng loại cùng lựa chọn bắt đầu từ trang trống.
 
-## Unreleased - Thu gọn bộ lọc chủ đề sticker (2026-12-03)
+## Released - Thu gọn bộ lọc chủ đề sticker (2026-12-03)
 
 - Trong thư viện sticker của thiệp và phong thư, các chủ đề nằm trong một danh sách thả xuống để hàng sticker đầu tiên hiển thị ngay dưới bộ lọc.
 
-## Unreleased - 60 họ phông chữ tiếng Việt trong Card Studio (2026-12-03)
+## Released - 60 họ phông chữ tiếng Việt trong Card Studio (2026-12-03)
 
 - Bảng Font chữ có 60 họ phông, gồm 21 kiểu viết tay. Arial và Times New Roman dùng phông trên thiết bị, với Arimo và Tinos dự phòng.
 
-## Unreleased - Thiệp chúc và Thiệp mời trong Card Studio (2026-12-03)
+## Released - Thiệp chúc và Thiệp mời trong Card Studio (2026-12-03)
 
 - Tạo thiết kế luôn hỏi loại thiệp: Thiệp chúc hoặc Thiệp mời, kể cả khi đến từ "Dùng bộ này". Loại thiệp được khoá theo lựa chọn ban đầu. Máy chủ nhận `cardMode` cùng bộ thiết kế.
 - Studio hiện nhóm công cụ theo loại thiệp. Thiệp mời có thêm nhóm **Chi tiết** (danh sách khối + thông tin sự kiện) và khung xem Chi tiết trên canvas; thiệp chúc không có. Phản hồi là nhóm riêng.
@@ -282,70 +172,70 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Xem trước dùng cùng trình phát với trang người nhận: thiệp mời cuộn được trong khung xem trước, thiệp chúc không.
 - Mô hình dùng chung thêm `details` và `items.gift`, kiểm tra chặt (khối lạ, trường lạ, ảnh/video chưa khai báo, vượt giới hạn, dữ liệu chi tiết trên thiệp chúc). Cần deploy lại Railway.
 
-## Unreleased - Ghép Thùng rác vào danh sách "Mục của bạn" (2026-12-03)
+## Released - Ghép Thùng rác vào danh sách "Mục của bạn" (2026-12-03)
 
 - Mục "Thùng rác" có dòng mô tả "Bản nháp đã xóa" như các mục khác.
 - Số tổng của "Tất cả" không tính Thùng rác, khớp với danh sách mà "Tất cả" hiển thị.
 
-## Unreleased - Mật khẩu mở thiệp (2026-12-03)
+## Released - Mật khẩu mở thiệp (2026-12-03)
 
 - Khi xuất bản, người gửi có thể đặt mật khẩu từ 4 đến 64 ký tự. Người nhận nhập mật khẩu để mở thiệp từ link hoặc mã QR. Trình duyệt ghi nhớ riêng từng thiệp trong phiên.
 - Hộp thoại xuất bản dùng nhãn ngắn cho ba quyền và đặt ô mật khẩu cùng hàng với lựa chọn bật. Khi dùng link mời, người gửi có thể mở phần so sánh quyền của từng link.
 
-## Unreleased - Sáu bộ sticker mới trong Card Studio (2026-12-03)
+## Released - Sáu bộ sticker mới trong Card Studio (2026-12-03)
 
 - Thêm 131 sticker PNG cho thiệp và phong thư. Bộ ánh bạc nằm trong Y2K. Năm bộ lọc mới gồm Kawaii, Pixel art, Doodle, Đất sét pastel và Pop art.
 - Các mẫu giữ nguyên cụm mèo và sushi, cụm bạc ở mép ảnh và hai chùm móc khóa. Nét doodle có nền trong suốt cả bên trong hình.
 
-## Unreleased - Sticker Giáng sinh trong Card Studio (2026-12-03)
+## Released - Sticker Giáng sinh trong Card Studio (2026-12-03)
 
 - Thêm 44 sticker vào cả hai bộ lọc Giáng sinh và Vintage. Chồng thư Bắc Cực, xe chở thông, chuông đôi buộc nơ và các cụm trang trí giữ nguyên bố cục trong ảnh gốc.
 - Dây cờ Merry Christmas và áp phích Santa Claus hiển thị đúng chiều đọc khi chèn. Khung oval giữ nguyên bức tranh xe trượt tuyết.
 
-## Unreleased - Sticker cổ điển trong Card Studio (2026-12-03)
+## Released - Sticker cổ điển trong Card Studio (2026-12-03)
 
 - Thư viện Vintage bổ sung 36 sticker từ bốn ảnh gốc. Các cụm như chồng thư buộc nơ, đôi thiên nga và bình hoa hồng có thể di chuyển nguyên cụm trên thiệp hoặc phong thư.
 - Khung tim vàng có thể để trong suốt hoặc lồng một ảnh. Người gửi có thể thay ảnh hoặc chuyển lại sang khung trong suốt.
 
-## Unreleased - Tạo thiệp từ phong thư trắng (2026-12-03)
+## Released - Tạo thiệp từ phong thư trắng (2026-12-03)
 
 - Chọn **Thiệp mời**, **Lời chúc**, **Tự thiết kế từ trang trống** hoặc **Tạo thiệp ngay** sẽ mở tab **Phong thư** với phong thư trắng trên nền giấy kem nhạt. Người gửi có thể đổi nền ở mục **Phông nền** hoặc chuyển sang **Thiệp chính** để thêm chữ, ảnh hoặc sticker.
 - Nút **Dùng bộ này** trên thẻ bộ thiết kế mở Studio với mẫu đã chọn.
 
-## Unreleased - CTA nổi xếp dọc, menu Khám phá mẫu và nút hỗ trợ trên mọi trang (2026-12-02)
+## Released - CTA nổi xếp dọc, menu Khám phá mẫu và nút hỗ trợ trên mọi trang (2026-12-02)
 
 - Hai CTA nổi "Tạo thiệp ngay" và "Khám phá mẫu ngay" xếp dọc trong một khung. Mỗi nút có icon, tiêu đề, dòng mô tả ngắn và mũi tên nhích khi rê chuột. Màu và nhịp sáng khi xuất hiện theo màu nhấn của mùa; màn nhỏ ẩn dòng mô tả.
 - Menu "Bộ thiết kế" đổi tên thành "Khám phá mẫu". Rê chuột (hoặc focus bàn phím) mở danh mục Tất cả, Thiệp chúc, Thiệp mời, Thiệp theo dịp, mỗi mục có icon và mô tả. Có khoảng đệm để di chuột xuống không bị đóng; menu đóng khi rời chuột hoặc nhấn Escape. Chạm tay đi thẳng tới trang Khám phá; menu điện thoại liệt kê danh mục con.
 - Trang Khám phá tách bộ lọc thành "Dịp tặng" (Sinh nhật, Tốt nghiệp, Gặp gỡ) và "Phong cách" (Vintage, Y2K). "Thiệp theo dịp" mở sẵn nhóm dịp tặng.
 - Nút Liên hệ hỗ trợ và Lên đầu trang có trên mọi trang, kể cả trang chủ, khôi phục tài khoản và xác minh email. Ngoại lệ là Studio (soạn thiệp) và màn mở thiệp của người nhận. Hai nút không còn tự ẩn khi chạm footer hay đè lên nội dung; chỉ nhường khi có hộp thoại hoặc bàn phím ảo. Nút Lên đầu trang chỉ hiện sau khi đã cuộn xuống.
 
-## Unreleased - Danh sách mục trong Không gian của tôi (2026-12-02)
+## Released - Danh sách mục trong Không gian của tôi (2026-12-02)
 
 - Khối "Bộ lọc" ở Không gian của tôi đổi thành danh sách điều hướng "Mục của bạn". Mỗi mục có icon, tên, mô tả ngắn ("Thiệp đang soạn dở", "Link và lời hồi đáp", "Đã thanh toán") và số lượng.
 - Mục đang chọn có vạch màu bên trái, nền nhạt, icon và số lượng nền màu nhấn (theo mùa), thay cho ô tô đặc. Mục "Tất cả" hiện tổng số mục.
 - Trên desktop danh sách vẫn bám dưới header khi cuộn. Trên điện thoại các mục thành một hàng nút tròn vuốt ngang, ẩn dòng mô tả.
 
-## Unreleased - Thùng rác trong Không gian của tôi (2026-12-02)
+## Released - Thùng rác trong Không gian của tôi (2026-12-02)
 
 - Nút **Xóa** chuyển một hoặc nhiều bản nháp vào **Thùng rác**. Mục này cũng hiển thị các bản nháp Card Studio đã xóa trước đây.
 - Người gửi có thể tìm và khôi phục bản nháp hoặc xác nhận xóa vĩnh viễn các mục đã chọn. Thiệp đã gửi tiếp tục sử dụng bản đã xuất bản.
 - Thùng rác có bộ lọc, tìm kiếm, phân trang và thao tác chọn nhiều trong Không gian của tôi.
 
-## Unreleased - Trang Khám phá hai cột có bộ lọc (2026-12-02)
+## Released - Trang Khám phá hai cột có bộ lọc (2026-12-02)
 
 - Trang Khám phá chia hai cột: bộ lọc bên trái bám ngay dưới header khi cuộn, các bộ thiết kế bên phải.
 - Lọc theo loại thiệp (Tất cả, Thiệp chúc mừng, Thiệp mời) và phong cách/dịp (Vintage, Gặp gỡ, Y2K, Sinh nhật, Tốt nghiệp). Mỗi lựa chọn có số bộ tương ứng, dòng kết quả đếm số bộ phù hợp, có trạng thái trống và nút "Xóa bộ lọc".
 - Lựa chọn lọc ghi vào URL (`?type=invitation&style=y2k`) để chia sẻ hoặc tải lại đúng kết quả.
 - Trên điện thoại, bộ lọc nằm trên danh sách, mỗi nhóm là một hàng nút tròn vuốt ngang.
 
-## Unreleased - Gọn thanh công cụ Card Studio (2026-12-02)
+## Released - Gọn thanh công cụ Card Studio (2026-12-02)
 
 - Bỏ nút chuyển "Thiệp chúc / Thiệp mời" trên thanh trên cùng. Loại thiệp do bộ thiết kế quyết định lúc tạo (Editorial Noir là thiệp mời, các bộ khác là thiệp chúc).
 - Bỏ mục "Bộ thiết kế" trên thanh biểu tượng cùng bảng chọn bộ. Bộ thiết kế được chọn ở trang Khám phá hoặc hộp "Bạn muốn trao gửi điều gì?" trên trang chủ.
 - Studio mở thẳng vào bảng Phong thư; thanh biểu tượng còn 11 nhóm. Dọn CSS và code không còn dùng (`.cs-mode`, `.cs-template`, `templatesPanel`).
 - Test trình duyệt Card Studio kiểm tra bộ thiết kế và loại thiệp qua bản nháp đã lưu.
 
-## Unreleased - Đặt tên và xóa bản nháp trong Không gian của tôi (2026-12-02)
+## Released - Đặt tên và xóa bản nháp trong Không gian của tôi (2026-12-02)
 
 - Bản nháp mới được đặt tên theo bộ thiết kế và giờ tạo (ví dụ "Starlight Y2K - 21:40 2 thg 12"), thay vì cùng mang tên "Món quà của tôi". Tên được giữ cùng mã tạo để tải lại giữa chừng không sinh bản nháp trùng.
 - Ô tên thiệp trên thanh Studio có gạch chân đứt nét, icon bút chì và chú thích "Bấm để đổi tên thiệp".
@@ -353,7 +243,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Nút "Xóa" nằm ngay trên từng bản nháp, có hộp xác nhận. Thêm thanh chọn nhiều (chọn tất cả trên trang, đếm số đã chọn, "Xóa bản nháp đã chọn").
 - Xóa dùng endpoint lưu trữ sẵn có: bản nháp biến mất khỏi Không gian của tôi và không mở lại được; thiệp đã gửi vẫn hoạt động. Không cần cập nhật backend.
 
-## Unreleased - Hộp Xem trước của Card Studio và chữ thương hiệu (2026-12-02)
+## Released - Hộp Xem trước của Card Studio và chữ thương hiệu (2026-12-02)
 
 - Hộp "Xem trước món quà" được thiết kế lại:
   - thanh tiêu đề có nhãn "Góc nhìn người nhận";
@@ -366,7 +256,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Chữ "momevia." ở header, thanh trên cùng của Studio và footer dùng chung font Fraunces nghiêng.
 - Thêm icon Lucide `monitor`, `smartphone`, `rotate-ccw`.
 
-## Unreleased - Giao diện Horizon theo mùa (2026-12-02)
+## Released - Giao diện Horizon theo mùa (2026-12-02)
 
 - Các trang công khai và trang tài khoản (trừ Card Studio) dùng lớp giao diện mới `web/css/horizon.css`: tiêu đề Fraunces, tem và dấu bưu điện vintage, nền giấy kem, header và footer có đường chân trời. Màu nhấn, nút và họa tiết đổi theo dịp.
 - Thêm các mùa Ngày phụ nữ (8/3, 20/10), Trung thu (theo âm lịch), Nhà giáo 20/11 và Tết 2028–2029, bên cạnh Giáng sinh, Năm mới, Tết và Valentine.
@@ -380,17 +270,21 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Gỡ liên kết "Xem bảng giá" còn sót ở phần Hỏi đáp trên trang chủ.
 - Xem trước từng mùa trên máy phát triển bằng `?seasonPreview=<mùa>`. Chi tiết trong `docs/HORIZON_SEASONAL_UI.md`.
 
-## Unreleased - Ổn định trạng thái lưu trong Studio (2026-12-02)
+## Released - Phím tắt và hiệu ứng tương tác trong Card Studio (2026-12-02)
+
+- Bổ sung phím tắt cho thành phần đang chọn trên thiệp, mở rộng bộ sticker và hiệu ứng tương tác.
+
+## Released - Ổn định trạng thái lưu trong Studio (2026-12-02)
 
 - Giữ thanh chỉnh sửa ổn định khi trạng thái lưu thay đổi và đưa thông tin bản nháp vào mô tả trạng thái.
 - Hỗ trợ phím tắt nhân bản, di chuyển, xóa, sao chép, cắt và dán thành phần trên thiệp chính.
 
-## Unreleased - Hiển thị bộ thiết kế đã chọn (2026-12-02)
+## Released - Hiển thị bộ thiết kế đã chọn (2026-12-02)
 
 - Khi chọn “Dùng bộ này”, Studio chỉ hiển thị bộ đã chọn, kể cả sau khi tải lại hoặc mở lại bản nháp.
 - Tạo thiệp trống và chọn loại thiệp ở trang chủ tiếp tục hiển thị đầy đủ các bộ thiết kế.
 
-## Unreleased - Xác minh email lần đầu và khôi phục tài khoản (2026-12-02)
+## Released - Xác minh email lần đầu và khôi phục tài khoản (2026-12-02)
 
 - Khi bật chính sách, tài khoản email đăng ký mới xác minh trước khi nhận phiên. Tài khoản cũ và OAuth giữ luồng đăng nhập hiện tại.
 - Mã xác minh và đặt lại mật khẩu có vòng đời riêng. Danh sách cục bộ và HIBP kiểm tra mật khẩu mới ở ba luồng. JSON và MySQL dùng các trường mở rộng hiện có.
@@ -398,13 +292,13 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - CI chạy hành trình Auth có hộp thư giả trên Chromium và kiểm tra các thao tác ghi trên MySQL 8.4 tách biệt.
 - Chính sách xác minh mặc định tắt. Bật sau khi nhận thành công cả hai loại thư qua relay staging.
 
-## Unreleased - Đồng bộ PR #42 với Card Studio trên main (2026-12-02)
+## Released - Đồng bộ PR #42 với Card Studio trên main (2026-12-02)
 
 - Giữ Card Studio là trình thiết kế duy nhất và giữ việc gỡ kho mẫu, trình Canvas, trình phát quà cũ cùng các API/test tương ứng trên `main`.
 - Không khôi phục bảy mẫu stationery, ảnh bìa catalog hay các module hỗ trợ luồng đã gỡ.
 - Giữ bộ đồ họa gốc của PR tại `web/assets/envelope-studio/original-seven/` cùng `manifest.json` để đối chiếu SHA-256. Đây là tài nguyên nguồn, chưa tích hợp thành bộ thiết kế Card Studio.
 
-## Unreleased - Xoá kho mẫu dựng sẵn và quà cũ (2026-12-01)
+## Released - Xoá kho mẫu dựng sẵn và quà cũ (2026-12-01)
 
 - **Thiệp đã gửi:** Không gian của tôi chỉ liệt kê thiệp Card Studio. Thêm `scripts/maintenance/purge-legacy-gifts.mjs`:
   - xoá hẳn quà cũ (từ mẫu/Canvas cũ) ở mọi trạng thái, kèm hồi đáp;
@@ -433,7 +327,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
   - gỡ giao diện sửa lời đáp gắn với trang quà cũ (`recipient-replies.js`, `reply-author-dialog.js`). Khi Card Studio có phần "Phản hồi" có thể lấy lại từ commit `957f313`;
   - gỡ phần chỉnh thử mẫu, giá mẫu của Creator và mua mẫu (`mvp-commerce`).
 
-## Unreleased - Gỡ route backend của kho mẫu, Creator và mua mẫu (2026-12-01)
+## Released - Gỡ route backend của kho mẫu, Creator và mua mẫu (2026-12-01)
 
 - **Gỡ route API.** Các route sau không còn tồn tại:
   - kho mẫu công khai, Yêu thích;
@@ -452,7 +346,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
   - Auth gate bỏ `recovery-center`;
   - kiểm tra kiến trúc tạo quà qua Card Studio.
 
-## Unreleased - Gỡ kho mẫu, Creator, Bảng giá và mua mẫu (2026-12-01)
+## Released - Gỡ kho mẫu, Creator, Bảng giá và mua mẫu (2026-12-01)
 
 - **Đã gỡ khỏi giao diện:**
   - Yêu thích, Creator, Bảng giá và mua mẫu theo từng thiệp;
@@ -466,7 +360,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - **Mã nguồn.** Xoá 93 module frontend không còn dùng: trình Canvas, kho mẫu, Creator, Bảng giá, trình phát quà cũ, Hero xoay mẫu. Xoá các test đơn vị, trình duyệt và tích hợp chỉ phục vụ những phần này. `scripts/quality` giờ kiểm tra chuỗi giao diện của Card Studio.
 - **Giữ lại:** đối soát thanh toán, hoàn tiền và hỗ trợ của Admin cho đơn cũ. Route API cũ ở backend đã gỡ ở mục ngay phía trên.
 
-## Unreleased - Card Studio là trình thiết kế duy nhất (2026-12-01)
+## Released - Card Studio là trình thiết kế duy nhất (2026-12-01)
 
 - **Trang Khám phá** chỉ còn các bộ thiết kế của Card Studio (Cherry Post, Starlight Y2K, Editorial Noir). Mỗi bộ được vẽ bằng chính phong thư 3D của Studio; "Dùng bộ này" mở Studio với bộ đó. Khối nổi bật ở trang chủ cũng dùng các bộ này.
 - **Gỡ khỏi người dùng:**
@@ -479,7 +373,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
   - Bản nháp cũ chưa xuất bản hay thanh toán: xoá hẳn.
   - Bản nháp đã xuất bản hoặc có thanh toán: chỉ lưu trữ, để giữ chứng từ.
 
-## Unreleased - Card Studio (Envelope Studio bản nâng cấp), giai đoạn 1 (2026-12-01)
+## Released - Card Studio (Envelope Studio bản nâng cấp), giai đoạn 1 (2026-12-01)
 
 - `/design/new` mở **Card Studio**, gồm:
   - thanh trên: loại thiệp (chúc mừng / thiệp mời), hoàn tác, làm lại, lưu, xem trước, gửi thiệp;
@@ -498,7 +392,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - **Responsive.** Trên điện thoại: canvas ở trên, bảng chỉnh sửa ở dưới, thanh công cụ cuộn ngang; phong thư co theo khung chứa.
 - Có đủ chuỗi tiếng Việt và tiếng Anh. Tài liệu: `docs/CARD_STUDIO.md`.
 
-## Unreleased - Trình thiết kế theo bố cục Studio, thiệp trong phong thư (2026-12-01)
+## Released - Trình thiết kế theo bố cục Studio, thiệp trong phong thư (2026-12-01)
 
 - **Bố cục.** Trình thiết kế dùng bố cục của Envelope Studio:
   - thanh trên trắng, nút dạng viên;
@@ -515,14 +409,14 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - **Bỏ nền 3D của bàn.** Nền bàn chỉ còn CSS, không tạo WebGL context. Màn chào 3D được thay bằng phong thư.
 - **Đa ngôn ngữ.** Có đủ chuỗi tiếng Việt và tiếng Anh cho phần mới.
 
-## Unreleased - Mọi điểm gọi đi qua engine, giai đoạn 5 (2026-12-01)
+## Released - Mọi điểm gọi đi qua engine, giai đoạn 5 (2026-12-01)
 
 - `gift-runtime/index.js` chạy hiệu ứng qua `motionEngine()`. Trang người nhận, trình thiết kế và người gửi giờ dùng cùng một Animation Engine, kể cả engine hạt PixiJS.
 - Mở thiệp 3D, phong thư người gửi, xem trước phong thư trong trình thiết kế và phong thư 3D trang chủ dùng `SceneEngine` thay cho import thẳng `three-card.js`. Thời gian chờ tải 1250 ms của màn mở thiệp được giữ nguyên nhờ `SceneEngine.preloadCard()`.
 - Trang chủ tải composition root của engine theo kiểu import động, cùng lúc với mô hình 3D, nên không nặng thêm ở lần tải đầu.
 - `tests/unit/engines.test.mjs` không còn ngoại lệ `pending`: mọi thư viện engine chỉ được gọi qua `web/js/engines/index.js`.
 
-## Unreleased - Hạt nặng bằng PixiJS, giai đoạn 4 (2026-12-01)
+## Released - Hạt nặng bằng PixiJS, giai đoạn 4 (2026-12-01)
 
 - Thêm hợp đồng `ParticleEngine` (`web/js/engines/particles`), mặc định PixiJS 8.23.0 (MIT). Gói PixiJS (~400 KB) chỉ tải ở lần phát hạt đầu tiên, và chỉ khi máy có WebGL thật.
 - Pháo hoa, pháo giấy, cánh hoa rơi, sao trôi và đom đóm vẽ bằng GPU: nhiều hạt hơn, có trọng lực, lực cản, lắc và nhấp nháy; hạt không khí vẫn chỉ bay ở hai mép thiệp. Bong bóng, bướm, hoa giữ bản DOM.
@@ -531,7 +425,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Giữ nguyên CSP `script-src 'self'` nhờ bản vá `pixi.js/unsafe-eval`; build kiểm tra gói không có `<style>` nội tuyến hay Worker.
 - `MotionEngine` có thêm `playCelebrations`. `gift-runtime/index.js` (đang sửa dở) vẫn gọi thẳng `effects.js`/`celebrations.js` và sẽ được chuyển sau.
 
-## Unreleased - HTML Studio bằng Moveable, giai đoạn 3 (2026-12-01)
+## Released - HTML Studio bằng Moveable, giai đoạn 3 (2026-12-01)
 
 - Vùng thiết kế chính dùng Moveable (MIT, 0.53.0) qua hợp đồng mới `TransformEngine` (`web/js/engines/transform`). Moveable chỉ tải khi mở trình thiết kế.
 - Thêm 8 tay cầm đổi cỡ (cảm ứng: 4 góc, 24px) và tay cầm xoay ngay trên thiệp; Shift xoay theo bước 15°. Ảnh giữ tỉ lệ, Shift để đổi tự do; nhóm luôn co giãn đều.
@@ -540,7 +434,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - CSS của Moveable nạp bằng constructable stylesheet thay cho thẻ `<style>` nội tuyến, giữ nguyên CSP `style-src 'self'`.
 - Bỏ tay cầm và phép tính kéo tự viết (`gestureLayout`, `snapLayout`, `logicalPoint`, `dragGroupCorner`). Một thao tác vẫn là một bước Hoàn tác; giấy thư tự chảy giữ đúng toạ độ lưu.
 
-## Unreleased - Design Engine Konva, bước 2.3: thay hẳn Fabric (2026-12-01)
+## Released - Design Engine Konva, bước 2.3: thay hẳn Fabric (2026-12-01)
 
 - Konva là Design Engine mặc định. Fabric.js đã được gỡ: studio, chữ hoa đầu đoạn, phím tắt, surface và engine cũ, script build `fabric-vendor.mjs`, gói `fabric`. Bản build không còn `web/js/vendor/fabric.mjs` (khoảng 299 KB).
 - Konva có thêm:
@@ -557,7 +451,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
   - trình duyệt `konva-studio.mjs`: Konva là mặc định; trang thư có lời nhắn dài làm giấy giãn, mở rồi Áp dụng không đổi lớp nào; sửa chữ hoa đầu đoạn chỉ đổi nội dung;
   - bỏ 3 bản kiểm tra thủ công gắn với nội bộ Fabric.
 
-## Unreleased - Design Engine Konva, bước 2.2 (2026-12-01)
+## Released - Design Engine Konva, bước 2.2 (2026-12-01)
 
 - Thêm `DesignSurface`, giao diện trung lập giữa các bảng của chế độ thiết kế nâng cao và engine vẽ. Bảng thuộc tính số, bảng kiểu và thanh chỉnh nhanh giờ dùng chung cho Konva (`KonvaSurface`) và Fabric (`FabricSurface`, tạm thời).
 - Konva có thêm:
@@ -570,7 +464,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Test: `tests/unit/design-surface.test.mjs` (surface, lịch sử hoàn tác). Test trình duyệt Konva kiểm tra thêm bảng số, bảng kiểu, nhân bản/xóa/hoàn tác và bản nháp đã lưu có lớp nhân bản.
 - Test trình duyệt Konva tự đăng ký tài khoản riêng, và test giao diện bàn dùng chung một phiên cho hai trang. Nhờ vậy `test:browser` không vượt hạn mức 10 lần đăng nhập/15 phút của tài khoản dùng chung `env-qa`; hạn mức của sản phẩm giữ nguyên.
 
-## Unreleased - Design Engine Konva, bước 2.1 (2026-12-01)
+## Released - Design Engine Konva, bước 2.1 (2026-12-01)
 
 - Thêm Konva 10.12.0 (MIT), đóng gói cục bộ thành `web/js/vendor/konva.mjs` (khoảng 199 KB, Fabric khoảng 299 KB) và chỉ tải khi mở chế độ thiết kế nâng cao.
 - `KonvaDesignEngine` chạy song song Fabric, chưa phải mặc định. Bật thử bằng `localStorage.setItem('momevia:engine:design', 'konva')`.
@@ -583,7 +477,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Test: `tests/unit/konva-geometry.test.mjs`, thêm ranh giới import Konva trong `tests/unit/engines.test.mjs`. Test trình duyệt `tests/browser/konva-studio.mjs`: chọn lớp, dịch 30px, sửa chữ tiếng Việt, Áp dụng, kiểm tra bản nháp đã lưu và các lớp khác không đổi.
 - Các tính năng Konva còn thiếu so với Fabric được liệt kê trong `docs/ENGINE_ARCHITECTURE.md`.
 
-## Unreleased - Kiến trúc engine, giai đoạn 1 (2026-11-30)
+## Released - Kiến trúc engine, giai đoạn 1 (2026-11-30)
 
 - Thêm `web/js/engines/` để thay engine theo từng chức năng mà không sửa phần còn lại của ứng dụng:
   - lớp trừu tượng `DesignEngine`, `MotionEngine`, `SceneEngine`;
@@ -594,7 +488,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - `tests/unit/engines.test.mjs` kiểm tra hợp đồng, sổ đăng ký và **ranh giới kiến trúc**: chỉ engine được import trực tiếp Fabric studio, `effects.js`, `three-card.js`, `desk-scene.js`.
 - Tài liệu cho team: `docs/ENGINE_ARCHITECTURE.md`, gồm hợp đồng, cách thêm engine, lộ trình 5 giai đoạn và lý do không dùng GSAP.
 
-## Unreleased - Phong thư Envelope Studio trong Three.js và thư viện Canvas (2026-11-30)
+## Released - Phong thư Envelope Studio trong Three.js và thư viện Canvas (2026-11-30)
 
 - Đường vẽ phong thư của `reference/MOMEVIA_Birthday_V28.html` (mặt sau, nắp, lót, ba túi, dấu sáp) và 5 bộ màu nằm chung trong `web/js/shared/canvas/studio-envelope.js`. Thêm class `SvgPath` đọc và biến đổi đường SVG.
 - **Three.js:** thêm mô hình mở thiệp 3D "Phong thư Studio" (`letter`, class `StudioEnvelopeModel`).
@@ -610,7 +504,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Không tách ảnh nhúng base64 trong file reference vì chưa rõ nguồn gốc; chỉ dùng đường vẽ và bảng màu.
 - Cập nhật số lượng thư viện trong test: 326 lên 334 phần tử, 605 lên 613 định nghĩa. Thêm unit test và test trình duyệt cho mô hình 3D và việc chèn thẻ thư viện.
 
-## Unreleased - Bộ đồ họa thư tay có giấy phép rõ ràng (2026-11-30)
+## Released - Bộ đồ họa thư tay có giấy phép rõ ràng (2026-11-30)
 
 - Thêm `web/assets/stationery-kit/` gồm 23 tài nguyên được phép dùng thương mại:
   - 16 sticker 3D từ Microsoft Fluent Emoji (MIT): thư tình, phong thư, nơ, hộp quà, hoa, bánh, pháo giấy, bóng bay, hòm thư…
@@ -626,7 +520,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - `.gitattributes` giữ nguyên byte của thư mục này để checksum khớp trên Windows và Linux.
 - Chưa gắn vào Canvas Editor; bước tiếp theo sẽ đưa sticker, dấu sáp, nơ, khung và font vào thư viện thiết kế.
 
-## Unreleased - Năm mẫu thiệp phong cách Envelope Studio (2026-11-30)
+## Released - Năm mẫu thiệp phong cách Envelope Studio (2026-11-30)
 
 - Thêm năm mẫu Canvas sửa được, dựng lại theo năm bộ trong `reference/MOMEVIA_Birthday_V28.html`. Màu phong thư, giấy và mực lấy đúng bộ gốc.
   - Lá thư Cherry (thiệp chúc);
@@ -639,7 +533,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Đủ chữ tiếng Việt và tiếng Anh. Catalog có thêm tông `rose` và `cream` cho bảng màu giấy.
 - Cập nhật số lượng mẫu trong test (59 lên 64 mẫu, 600 lên 605 định nghĩa thư viện). Thêm test kiểm tra màu đúng bộ gốc, luồng cảnh, khung viền nằm dưới chữ và xuất bản VI/EN.
 
-## Unreleased - Giao diện "Bàn làm thiệp ấm" cho Canvas Editor (2026-11-30)
+## Released - Giao diện "Bàn làm thiệp ấm" cho Canvas Editor (2026-11-30)
 
 - Canvas Editor đổi sang chất liệu giấy kem: thanh trên, bảng công cụ, ô nhập và dải cảnh dạng bưu thiếp, có băng dính giấy đánh dấu cảnh đang mở. Nút Xuất bản là con dấu tím có biểu tượng phong bì.
 - Sân khấu là mặt bàn. Nền Three.js có phong bì, tem, giấy thư trôi nhẹ quanh mép bàn và đổi góc nhìn theo chuột. Tấm thiệp có bóng đổ như giấy thật, nghiêng nhẹ về phía con trỏ khi con trỏ ở ngoài thiệp và nằm phẳng khi chỉnh hoặc đang chọn phần tử.
@@ -658,218 +552,220 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Test `three-opening` chỉ đếm lần tải Three.js trên trang xem mẫu, vì hero trang chủ đã chủ động tải trước.
 - Thêm unit test và test trình duyệt cho giao diện mới.
 
-## Unreleased - Xem 3D trực tiếp trong Canvas Editor (2026-11-30)
+## Released - Xem 3D trực tiếp trong Canvas Editor (2026-11-30)
 
 - Thanh công cụ sân khấu có nút "Xem 3D". Khung 3D in cảnh đang sửa lên mô hình mở thiệp (Three.js) và in lại sau mỗi chỉnh sửa, kể cả khi đổi cảnh, hoàn tác hoặc làm lại.
 - Kéo ngang để xoay, gập hoặc mở thiệp ngay trong khung. Góc xoay chỉ để xem, không ghi vào bản nháp. Mô hình, bảng màu và bề mặt theo thiết lập "Mở thiệp 3D" của bản nháp.
 - Desktop: khung nổi ở góc phải và canvas 2D tự căn sang chỗ trống. Màn hình nhỏ: khung 3D thay chỗ canvas, đóng lại để quay về 2D.
 - Three.js chỉ tải khi mở khung; đóng khung, chuyển chế độ nhanh hoặc rời trang đều giải phóng WebGL. Thiết bị không có WebGL vẫn thiết kế bình thường.
 - Thêm unit test và test trình duyệt cho khung 3D trực tiếp.
-## Unreleased - Tích hợp bảy mẫu stationery (2026-12-01)
+## Released - Tích hợp bảy mẫu stationery (2026-12-01)
 
 - Giữ bảy mẫu stationery khi cập nhật từ `main`, gồm quyền sửa lời đáp và biên nhận sau hoàn tiền.
 - Ảnh bìa catalog và mùa lễ dùng đúng kích thước chung; lời chúc Graduation Pink có độ tương phản tối thiểu 4,5:1 trên nền giấy.
 - Thiệp dùng bố cục cuộn vẫn mở được trình xem trước và trang nhận khi không có phong bì stationery.
 - Phong bì stationery và các nút thao tác nằm trọn trong khung xem trên màn hình ngang thấp, không tạo vùng cuộn bên trong.
 
-## Unreleased - Sửa lời đáp trên cùng trình duyệt (2026-11-30)
+## Released - Sửa lời đáp trên cùng trình duyệt (2026-11-30)
 
 - Người nhận có thể mở lại thiệp, xem lời đáp đã gửi từ trình duyệt này và sửa nội dung trong 24 giờ tính từ lần gửi đầu. Khi thiệp còn hiệu lực, họ vẫn xem được lời của mình sau hạn sửa.
 - Trình duyệt lưu mã riêng cho từng lời đáp. Máy chủ đối chiếu bằng mã băm. Khi chuyển sang máy khác hoặc xóa dữ liệu trang, người nhận cần dùng lại trình duyệt còn lưu mã để sửa. Quyền đọc chung vẫn do Sender chọn.
 - Migration `023_reply_author_edits` lưu bằng chứng tác giả và phiên bản của lời đáp mới trên MySQL. Lời đáp cũ chỉ có thể được xem theo quyền của thiệp.
 
-## Unreleased - Dùng thử, quyền xuất bản và giao dịch (2026-11-30)
+## Released - Dùng thử, quyền xuất bản và giao dịch (2026-11-30)
 
 - Khám phá và trang chi tiết kiểm tra khả năng dùng thử của mẫu. Khách có thể sửa ba trường của Confetti trên cùng cảnh, đăng nhập và lưu lại vào đúng tài khoản sau khi mất phản hồi.
 - Creator có thể điều chỉnh giá cũ ngoài khoảng thanh toán. Giá miễn phí là 0 đồng, giá trả phí từ 1.000 đến 500.000 đồng. Trong môi trường thử, một lượt xuất bản áp dụng cho một thiệp chúc đến một người nhận chính hoặc một sự kiện có nhiều khách.
 - Người mua có thể theo dõi đơn đang chờ khi mất phản hồi tạo liên kết thanh toán và xem lại biên nhận gốc sau hoàn tiền mô phỏng. Hộp viết lời đáp thông báo cho người nhận biết ai được đọc.
+- Tính tỷ lệ từ lượt ghé đến chỉnh sửa trên toàn bộ loại thiệp. Khi xuất ảnh bìa, đợi phông chữ tải xong để giữ đúng kiểu chữ.
 - Báo cáo Admin tính riêng từng phiên đã chỉnh cùng một nháp. Nhật ký lỗi HTTP và relay chỉ ghi thông tin chẩn đoán kỹ thuật.
 
-## Unreleased - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
+## Released - Kiểm thử nâng cấp MySQL và hồi đáp trên điện thoại (2026-11-30)
 
 - Bộ kiểm thử MySQL áp dụng các migration mới sau bước nâng cấp phiên đăng nhập, rồi kiểm tra đầy đủ schema hiện tại và việc giữ nguyên phiên cũ.
 - Kiểm thử trình duyệt mở màn viết hồi đáp trên điện thoại trước khi nhập và gửi, rồi quay về thiệp để kiểm tra lời đáp đã lưu, kể cả hành trình Creator và giữ nguyên ô nhập, nội dung đang soạn khi đổi ngôn ngữ.
 
-## Unreleased - Envelope Studio bị chặn trên Hostinger (2026-11-30)
+## Released - Envelope Studio bị chặn trên Hostinger (2026-11-30)
 
 - `.htaccess` của Hostinger cho phép `/assets/envelope-studio/index.html` chạy trong iframe cùng origin (`SAMEORIGIN`), giống gateway Node. Mọi trang khác vẫn gửi `X-Frame-Options: DENY`.
 - Thêm test kiểm tra hai môi trường cùng giữ ngoại lệ này.
 
-## Unreleased - Tìm kiếm và phân trang Không gian của tôi (2026-11-29)
+## Released - Tìm kiếm và phân trang Không gian của tôi (2026-11-29)
 
 - Không gian của tôi có ô tìm kiếm theo tên thiệp, bản nháp hoặc người nhận, tìm được cả khi gõ không dấu. Bản nháp, thiệp đã gửi và biên nhận chia trang 10 mục.
 - API mới `/api/studio/drafts`, `/api/studio/gifts` và `/api/studio/receipts` yêu cầu đăng nhập, lọc và phân trang ngay trong MySQL. Từ khóa được truyền dạng tham số.
 - `api-relay.php` trên Hostinger chuyển tiếp thêm đường dẫn `/api/studio`.
 - Link chia sẻ trong `/api/studio/gifts` đọc `baseUrl` khi xử lý request, giống các API thiệp khác, nên không bị sai địa chỉ khi cấu hình thay đổi sau lúc khởi động.
 
-## Unreleased - Tạo, gửi và quản lý thiệp MVP (2026-11-29)
+## Released - Tạo, gửi và quản lý thiệp MVP (2026-11-29)
 
 - Khách có thể chỉnh nội dung Sunny Wishes và Confetti trước khi đăng nhập, rồi nhận lại nháp trong tài khoản đã chọn.
 - Chủ quà có thể đính chính lịch và địa điểm trên cùng liên kết, giữ các phản hồi RSVP và tải ảnh bìa PNG từ quà đã phát hành. Với thiệp cũ thiếu thông tin liên kết đồng hồ, chủ quà chọn đồng hồ đi theo lịch mới.
+- Dùng mã cảnh ổn định khi điều hướng giữa các cảnh tương tác. Đồng bộ thư viện Canvas giữa các cấu hình lưu trữ và khôi phục bản xem trước sau khi dựng lại giao diện.
 - Identity bảo vệ Admin cuối cùng và ghi lịch sử đổi quyền trong 90 ngày. Admin có báo cáo tổng hợp hành trình tạo và nhận thiệp với thời hạn lưu sự kiện 30 ngày.
 
-## Unreleased - Hero phong bì, menu Khám phá và màn bắt đầu thiết kế (2026-11-29)
+## Released - Hero phong bì, menu Khám phá và màn bắt đầu thiết kế (2026-11-29)
 
 - Hero trang chủ là phong bì: chạm để mở và xem lá thư mẫu, kéo ngang để xoay hoặc đổi phong bì. Chạm vào lá thư để mở Preview.
 - Menu Khám phá ở header có lối tắt theo dịp, tất cả mẫu và tự thiết kế thiệp.
 - Màn bắt đầu thiết kế giải thích từng cách bắt đầu. Preview trong Creator có chế độ Thiết kế/Người nhận và danh sách lớp trong thiệp.
 - Cập nhật hai test kiểm tra test trình duyệt Hero theo bố cục phong bì.
 
-## Unreleased - PR #35 CI regression compatibility (2026-11-29)
+## Released - PR #35 CI regression compatibility (2026-11-29)
 
 - Verify the complete curated MySQL catalog by template ID instead of the obsolete 22-card count.
 - Include the popup-card insertion in the 326-element browser regression while retaining the original 100-element check.
 - Select synthetic interaction scenes by ID in both preview and every public keyboard/touch navigation step so newly added blocks cannot shift regression targets.
 - Sample the running cap-turn animation at a fixed timeline position instead of a timing-sensitive 480ms pose.
 
-## Unreleased - PR #35 merge compatibility (2026-11-29)
+## Released - PR #35 merge compatibility (2026-11-29)
 
 - Preserve restored interactive and correspondence templates alongside the current stationery upgrades, 3D opening flow and sender controls.
 - Keep client build revision checks, Three.js licensing, localized copy and screen-fit previews together after merging main.
 
-## Unreleased - Thư mẫu tương tác và hành trình trang chủ (2026-11-29)
+## Released - Thư mẫu tương tác và hành trình trang chủ (2026-11-29)
 
 - Mục "Cách hoạt động" có thư mẫu cho chọn màu và nhập lời chúc, xem trước ngay trên trang. Các bước dùng biểu tượng thay cho số thứ tự.
 - Hành trình trang chủ thêm thanh tiến độ, phong bì và nơ hộp quà. Phần điều hướng bước gọn hơn.
 - Mũi tên dãy mẫu thiệp dùng biểu tượng Material Icons (Apache 2.0), giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
 
-## Unreleased - FAQ trang chủ và bộ lọc Catalog dạng thanh bên (2026-11-29)
+## Released - FAQ trang chủ và bộ lọc Catalog dạng thanh bên (2026-11-29)
 
 - FAQ trở thành một mục riêng ở cuối trang chủ, không còn nằm trong footer. Footer giống nhau trên mọi trang.
 - Hero tự chuyển mẫu bằng một đồng hồ ẩn, bỏ hàng nút chọn mẫu bên dưới.
 - Bộ lọc Catalog chia thành các nhóm thu gọn được trong thanh bên, có nút ẩn hoặc hiện bộ lọc.
 
-## Unreleased - Sửa deploy Railway thiếu Lottie (2026-11-29)
+## Released - Sửa deploy Railway thiếu Lottie (2026-11-29)
 
 - Railway bỏ sót `web/js/vendor/lottie-light.mjs` khi upload vì `.gitignore` chặn cả thư mục vendor, làm build production lỗi. Giờ chỉ chặn file vendor do build sinh ra.
 - Thêm test báo lỗi khi có file đã commit mà vẫn bị `.gitignore` chặn.
 
-## Unreleased - Thông số kiểu chữ header (2026-11-29)
+## Released - Thông số kiểu chữ header (2026-11-29)
 
 - Điều hướng desktop dùng Be Vietnam Pro 15 px, độ đậm 500 và 600 khi đang chọn. Hàng header cao tối thiểu 72 px.
 - Nút và bộ chọn VI/EN dùng 14 px. Mục trong menu tài khoản dùng 15 px và giữ vùng chạm tối thiểu 44 px.
 
-## Unreleased - Gọn điều khiển trang chủ (2026-11-29)
+## Released - Gọn điều khiển trang chủ (2026-11-29)
 
 - Bỏ nút tắt hiệu ứng lễ và nút tạm dừng chuyển mẫu. Hiệu ứng lễ và tự chuyển tuân theo tùy chọn giảm chuyển động của thiết bị.
 
-## Unreleased - Header và dãy mẫu thiệp trang chủ (2026-11-29)
+## Released - Header và dãy mẫu thiệp trang chủ (2026-11-29)
 
 - Đồng nhất cỡ chữ điều hướng, tăng độ rõ của tên và vai trò trong menu tài khoản.
 - Thay hàng nút theo dịp bằng hai mũi tên chuyển mẫu và giữ cơ chế tự chạy của dãy thiệp.
 
-## Unreleased - Dùng chung bộ đổi ngôn ngữ ở header (2026-11-29)
+## Released - Dùng chung bộ đổi ngôn ngữ ở header (2026-11-29)
 
 - Một bộ chọn VI/EN cho toàn website trên desktop và điện thoại. Canvas Editor và trình xem thiệp Canvas dùng header gọn.
 - Gỡ các bộ chọn lặp trong menu, cửa sổ xem trước, trình chỉnh thiệp và hộp thoại.
 
-## Unreleased - Chỉnh cảnh mở 3D trong Canvas Editor (2026-11-29)
+## Released - Chỉnh cảnh mở 3D trong Canvas Editor (2026-11-29)
 
 - Chọn mô hình, bảng màu, bề mặt, góc xoay và hạt sáng ngay trong editor. Cho kéo xoay, xem thử và hoàn tác cài đặt.
 - Lưu tùy chọn cùng bản nháp và dùng lại trong link nhận. Bề mặt thiệp 3D lấy nội dung từ cảnh được mở.
 
-## Unreleased - Mở thiệp bằng Three.js (2026-11-29)
+## Released - Mở thiệp bằng Three.js (2026-11-29)
 
 - Thêm bốn mô hình mở thiệp cho 14 Originals theo dịp, sử dụng minh họa của từng mẫu trong cảnh 3D.
 - Dùng chung hiệu ứng trong bản xem trước và link nhận. Phong thư 3D dùng màu giấy, loại nắp, dấu niêm và nền do người gửi chọn.
 - Tải Three.js theo thao tác mở thiệp. Hỗ trợ giảm chuyển động và mở theo giao diện tiêu chuẩn trên thiết bị thiếu WebGL2.
 
-## Unreleased - Bàn viết thiệp dành cho Sender (2026-11-29)
+## Released - Bàn viết thiệp dành cho Sender (2026-11-29)
 
 - Thêm ba bước Lời nhắn, Gói thiệp và Xem và gửi cho luồng tạo nhanh từ mẫu.
 - Cho xem trực tiếp phong thư, dấu niêm, chất giấy và nền. Phong thư dùng tên người nhận và lưu trong cùng bản nháp.
 - Người nhận có thể mở phong thư hoặc xem thiệp ngay. Bản xem trước dùng cùng cách trình bày với link đã gửi.
 
-## Unreleased - Thiệp minh họa Momevia Originals (2026-11-29)
+## Released - Thiệp minh họa Momevia Originals (2026-11-29)
 
 - Thiết kế lại 14 mẫu Giáng sinh, Sinh nhật, Tốt nghiệp và Đám cưới bằng minh họa vector riêng, gồm bìa, bản thu nhỏ, giấy mời và khung ảnh.
 - Bổ sung chuyển động lật thiệp và lời dẫn VI/EN. Giữ mã mẫu, luồng tương tác, RSVP và hồi đáp.
 - Cập nhật định nghĩa hệ thống có nội dung trùng bản cũ trong thư viện MySQL và lưu lịch sử revision.
 
-## Unreleased - Phong bì lớn và sticker ló đầu (2026-11-29)
+## Released - Phong bì lớn và sticker ló đầu (2026-11-29)
 
 - Làm gọn hai thiệp một trang, đưa phong bì lên làm trọng tâm. Bốn sticker giấy cắt thay nhãn ngoài, phần dưới nằm sau mép phong bì. Tên và nội dung hiện khi mở popup.
 
-## Unreleased - Phong bì giấy gấp cho hai mẫu một trang (2026-11-29)
+## Released - Phong bì giấy gấp cho hai mẫu một trang (2026-11-29)
 
 - Giữ nguyên mặt trước khi nắp mở. Bốn hình minh họa ngắn gọn nhô lên từ bên trong, mỗi hình mở một nội dung riêng.
 - Canvas cho đổi kiểu phong bì, màu nhấn, hình từng ngăn và nhịp mở. Giao diện thấp thu cụm hình theo không gian còn lại, popup giữ nguyên cụm ký tự khi chia trang.
 
-## Unreleased - Đồng bộ giao diện và khôi phục bản xem thử (2026-11-29)
+## Released - Đồng bộ giao diện và khôi phục bản xem thử (2026-11-29)
 
 - Tải lại đúng mẫu đang chọn khi tab cũ không tải được tài nguyên của trình xem và máy chủ đã phục vụ bản dựng mới. Lỗi dữ liệu mẫu tiếp tục thử lại như trước.
 - Bản dev chuyển sang bản dựng tương thích khi build hoàn tất. Gói Hostinger trả 404 đúng cho tệp giao diện bị thiếu.
 - Toàn bộ bản xem thử hiển thị vừa màn hình, kể cả mẫu có bố cục đã lưu ở chế độ đọc cuộn.
 - Bản dùng kho JSON có thể đọc chung một thư viện Canvas MySQL. Cấu hình này giữ riêng tài khoản, nháp và quà của từng môi trường.
 
-## Unreleased - Vừa màn hình và thiệp popup một trang (2026-11-29)
+## Released - Vừa màn hình và thiệp popup một trang (2026-11-29)
 
 - Thêm chế độ Vừa màn hình, giữ bố cục trong khung và phân trang phần chữ dài. Mẫu hệ thống mới bắt đầu với lựa chọn này.
 - Thêm phần tử Phong bì bốn ngăn trong Canvas. Popup có hỗ trợ bàn phím, chia trang, giảm chuyển động và quà bật mí.
 - Thêm hai mẫu miễn phí Dạ tiệc sau rèm và Bưu tiệc hoa giấy.
 
-## Unreleased - Khôi phục ba mẫu có sẵn (2026-11-29)
+## Released - Khôi phục ba mẫu có sẵn (2026-11-29)
 
 - Thêm các bố cục còn thiếu của Lời mời bên hiên, Cuộn phim ngày ấy và Bản đồ ngày ra trường cho kho Canvas đã có dữ liệu. Ba mẫu miễn phí xuất hiện lại trong danh mục, theo trạng thái Catalog và Canvas hiện có.
 - Giữ cỡ chữ trên điện thoại, để nút điều hướng ở chân thiệp và dùng chuyển cảnh giấy. Cuộn phim có hiệu ứng chuyển ảnh, ảnh vẫn là trường tùy chọn.
 
-## Unreleased - Rà soát thư viện và thêm hai mẫu (2026-11-29)
+## Released - Rà soát thư viện và thêm hai mẫu (2026-11-29)
 
 - Thêm hai mẫu Canvas miễn phí Mật mã đom đóm và Bưu kiện gửi ngày mai, với bìa gốc, hiệu ứng mở và hồi đáp.
 - Áp dụng cách đọc giữ cỡ chữ cho 47 mẫu hệ thống đã đo trên màn hình hẹp. Những mẫu cũ chưa có chuyển động mở hoặc chuyển trang được bổ sung hiệu ứng chọn được trong Canvas.
 - Cải thiện bản xem thử của mẫu Creator và vùng bấm ngày trên lịch. Các bản đã phát hành tiếp tục dùng trạng thái bố cục đã lưu.
 
-## Unreleased - Năm mẫu thiệp tương tác miễn phí (2026-11-29)
+## Released - Năm mẫu thiệp tương tác miễn phí (2026-11-29)
 
 - Thêm Hồ sơ đêm tốt nghiệp, Ga hẹn bạn cũ, Bưu thiếp hai mùa, Vườn ép trong thư và Vé vào mây cho thư viện. Nội dung Việt–Anh và các lớp Canvas có thể chỉnh sửa.
 - Dùng ảnh minh họa gốc cho bìa, phong bì có nếp gấp vật lý và hoạt ảnh hộp quà có sẵn. Ba mẫu mời đặt đường dẫn RSVP ngay trong thông tin cuộc hẹn.
 - Thêm các mẫu mới vào kho có sẵn theo ID ổn định và giữ các phiên bản Admin đã lưu. Giá mặc định của năm mẫu là 0 đồng.
 
-## Unreleased - Giải conflict PR #34 (2026-11-29)
+## Released - Giải conflict PR #34 (2026-11-29)
 
 - Hợp 45 mẫu hiện có với năm mẫu Drive mới, giữ Garden Tea nâng cấp và reader/Canvas có phiên bản; danh mục quảng bá 16 Originals cùng sáu mẫu Drive/Garden Tea.
 - Giữ auth/consent, hiệu ứng Signature/Christmas, fit một trang, thư viện và hồi quy từ main; bảo toàn giá, source, quyền và snapshot. Video/dữ liệu QA vẫn local.
 - Giải conflict bằng merge main vào nhánh PR, không merge PR vào main hoặc deploy.
 - Đồng bộ kiểm MySQL HTTP/API với danh mục 16 Originals cộng sáu mẫu Drive/Garden Tea; giữ vòng tạo đủ 50 ID và toàn bộ kiểm giá/quyền/receipt/media.
 
-## Unreleased - Giấy gấp, Polaroid, vé cào và vé xé (2026-11-28)
+## Released - Giấy gấp, Polaroid, vé cào và vé xé (2026-11-28)
 
 - Thêm kiểu Canvas tactile-v2 có độ sâu 0–16: thư có nếp mở, Polaroid xếp lớp/đổi thẻ, foil cào và cuống vé lật/xé. Chữ/ảnh/màu vẫn chỉnh được; chữ dài đọc đủ, chú thích album có dialog riêng, vé SVG không cắt mất trường dài.
 - Tích hợp đúng các cảnh đang dùng bốn loại thành phần trong sáu mẫu; giữ reader của nháp/quà cũ. Nhịp hữu hạn, reset/rapid, reduced/off và hủy khi rời theo cơ chế chung.
 - Thêm scope rollout 10 hàng có baseline/CAS/rollback; scope Drive 19 hàng cũ giữ nguyên. QA, video và dữ liệu thử chỉ ở local; chưa merge/deploy.
 
-## Unreleased - Máy ảnh, mũ và lịch có chiều sâu (2026-11-28)
+## Released - Máy ảnh, mũ và lịch có chiều sâu (2026-11-28)
 
 - Thêm lựa chọn Canvas dimensional-v2 cho ba card: máy ảnh có thân/ống kính nổi và feed ảnh theo nhịp; mũ xoay lộ mặt dưới, tua lệch pha và hạ dưới vùng tiêu đề; lịch có lớp giấy/khoen, sticker hai mặt và marker ngày thật.
 - Chỉnh được độ sâu/nhịp, depth 0 và motion-off/reduced. Zoom chỉ bật sau lượt in hiện hành; reset/in lại nhanh không nhận callback cũ. Các bản minh họa và style không dùng enum giữ nguyên.
 - Rà sáu mẫu, kiểm geometry/media/date/serialization và reader cũ; video/dữ liệu QA giữ local, chưa merge/deploy.
 
-## Unreleased - Nắp phong bì có bản lề và bằng cuộn giấy (2026-11-28)
+## Released - Nắp phong bì có bản lề và bằng cuộn giấy (2026-11-28)
 
 - Thêm lựa chọn Canvas physical-v2: phong bì có mặt cắt, nắp hai mặt/cạnh xoay quanh nếp gấp; thư nằm sau túi rồi trượt ra. Giữ reader minh họa/relief đã lưu.
 - Bằng dùng trụ và vòng giấy, bỏ cảm giác chốt gỗ; nơ rời trước, cuộn lăn khi giấy trải. Chữ vẫn sửa được, nội dung dài đọc đủ, vùng nút cố định.
 - Kiểm lưu/nhân bản/0/tắt, 3D giữa nhịp, reset/replay, reduced/off/abort và tương thích snapshot. Video/dữ liệu QA chỉ local, chưa merge/deploy.
 
-## Unreleased - Chiều sâu giấy và nhịp mở phong bì/bằng (2026-11-28)
+## Released - Chiều sâu giấy và nhịp mở phong bì/bằng (2026-11-28)
 
 - Thêm tùy chọn Canvas cho chiều sâu giấy 0–16 ở phong bì Source và bằng Studio: gradient mặt/cuộn, bóng mép và phối cảnh nhẹ; giữ chữ thật và vùng bấm cố định.
 - Dấu sáp hoặc nơ rời trước, giấy mở sau rồi hạ ổn định để đọc. Có bật/tắt, depth 0, reset/replay và reduced/off; hủy lead/tail khi rời cảnh. Tài liệu cũ thiếu thuộc tính giữ nguyên kiểu đã lưu.
 - Giữ nguồn/giấy phép, ID, dữ liệu và quyền. Thêm kiểm tương thích, serialize, SVG và browser; video và dữ liệu QA chỉ lưu local. Chưa merge/deploy.
 
-## Unreleased - Phong bì, bằng, mũ và ảnh in rõ hơn (2026-11-28)
+## Released - Phong bì, bằng, mũ và ảnh in rõ hơn (2026-11-28)
 
 - Thêm kiểu Canvas có phiên bản cho phong bì mở bằng nguồn vector/timeline đồng bộ, giấy cuộn/tháo nơ và mũ có tua bay rồi hạ còn hiện. Chữ, màu, ảnh và nhịp sửa được; giữ reader của nháp/quà cũ.
 - Camera giữ thân/khe native, cho xem lớn ảnh đã in bằng chạm hoặc bàn phím; Escape trả focus, rời cảnh đóng ảnh. Tái sử dụng dialog album và kiểm hồi quy.
 - Rà 54 cảnh của sáu mẫu, làm rõ chấm chương trình trên nền tối và giảm độ đậm đường kẻ. Thêm kiểm vị trí nút, reset, off/reduced, cleanup và chữ dài; lưu nguồn/giấy phép và kiểm hash. Video/dữ liệu QA chỉ ở local, chưa merge/deploy.
 
-## Unreleased - Hộp nguồn đồng bộ và vật thể chuyển động mềm hơn (2026-11-28)
+## Released - Hộp nguồn đồng bộ và vật thể chuyển động mềm hơn (2026-11-28)
 
 - Thay hộp mới bằng trọn bộ vector/timeline Gift Box Opening của Goodeisgn; bìa xuất từ cùng animation, màu chỉnh được, chiều sâu 2.5D nhẹ có thể chỉnh/tắt. Đóng gói player SVG light local theo giấy phép, chỉ tải khi tương tác; có fallback và hủy khi rời cảnh. Giữ reader hộp v4 cũ.
 - Thêm kiểu crafted cho các khối Drive trong Canvas: máy ảnh có khe in gắn thân và ảnh trượt trong vùng cố định; lịch có gáy/mép giấy; bằng cuộn, mũ, dấu, băng keo và cuống vé có phản hồi phù hợp vật liệu. Giữ ảnh cá nhân, dữ liệu sự kiện, RSVP/reply và các ID/quyền.
 - Rà sáu mẫu, thêm kiểm geometry/chạm đôi/độ nổi/giảm chuyển động/hủy player và bảo toàn snapshot. Các kiểu mới chỉ dùng khi tạo/chọn rõ ràng; video và dữ liệu QA giữ local.
 - Sửa nhóm thông/thẻ Santa bằng nhánh vector CC0, thẻ có lỗ và dây; tách lá/quả khỏi chữ. Giữ nhóm và bản sao độc lập, tối ưu contour để không vượt budget. Chỉ thông đung đưa, giấy/chữ không dịch theo.
 
-## Unreleased - Vật thể Canvas và hộp có chiều sâu (2026-11-28)
+## Released - Vật thể Canvas và hộp có chiều sâu (2026-11-28)
 
 - Rà lại sáu mẫu và dùng tài nguyên sẵn có trong Canvas cho phong bì giấy, dấu sáp, nơ satin, camera và mũ/bằng. Những thành phần giấy/lịch/vé phù hợp dạng phẳng được giữ đúng vai trò.
 - Thêm biến thể hộp có các mặt ngoài, lòng hộp, đáy, hai mặt nắp và bản lề 3D; thiệp nằm sau thành hộp khi đóng và trượt lên sau khi nắp mở. Loại phương án cắt ảnh hộp đóng gây dải trắng xuyên thân. Biến thể ảnh thử cũ chỉ mở ảnh/thư, không tiếp tục tách nắp giả.
@@ -877,14 +773,14 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Tham chiếu hình trong vật thể đi qua cùng validator, clone, public projection, owner/invite/revoke và snapshot pins; không thêm kiểu lưu trữ hay URL ảnh tùy ý. Kiểu v1/v2 và các ID/giá/quyền cũ giữ nguyên.
 - Thêm hồi quy so sánh ảnh để phát hiện thiệp lộ qua thành hộp lúc đóng và xác nhận thiệp xuất hiện sau khi mở. Video và dữ liệu QA tiếp tục chỉ lưu local.
 
-## Unreleased - Trang thiệp vừa màn hình và màu rõ hơn (2026-11-28)
+## Released - Trang thiệp vừa màn hình và màu rõ hơn (2026-11-28)
 
 - Sửa player Canvas dùng chung theo cả chiều rộng/cao và chiều cao thực của thanh điều khiển, áp dụng cho mẫu cũ, mới và tài liệu tạo sau này. Nội dung được đo/co thực, footer nằm trong viewport; bỏ thanh cuộn nội dung cảnh, không cắt phần tràn.
 - Thêm phần đọc tiếp cho lời nhắn dài, giữ đầy đủ chữ/khoảng trắng/dấu và trạng thái tương tác; không sửa scene/binding/snapshot đã lưu. Đổi ngôn ngữ và chuyển phần dừng typewriter cũ.
 - Sáu mẫu mới tạo có nền đậm xen vùng đọc sáng, màu nhấn rõ hơn, sticker Canvas có thể sửa/xóa và chuyển động giới hạn. Thu gọn khoảng trống ở thông tin sự kiện và tăng tương phản của nút chữ trên nền tối.
 - Thêm hồi quy trình duyệt cho mọi cảnh của thư viện và Canvas tùy biến dọc/ngang, kiểm cả tràn viewport và mất chữ. Video/dữ liệu QA tiếp tục chỉ lưu local.
 
-## Unreleased - Video local và hoàn thiện tương tác Drive (2026-11-28)
+## Released - Video local và hoàn thiện tương tác Drive (2026-11-28)
 
 - Thêm khối video WebM chọn được trong Canvas khi bật QA local JSON: tải/thay/gỡ, nhân bản, lưu và mở lại; tệp bất biến có chủ sở hữu, snapshot pins, invite/revoke và đọc Range để tua. Không lưu video vào Git, public assets, MySQL hoặc profile production.
 - Thêm biến thể mềm opt-in cho chín tương tác Drive, hộp quà/phong bì, thư gấp, album, vé cào và RSVP; chỉnh được bo góc, nhịp chuyển động, màu chữ/nhấn/chi tiết. Bản đã lưu kiểu cũ giữ nguyên.
@@ -892,157 +788,157 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Phối các sắc độ theo từng cảnh, dùng lại chuyển trang T07/T08, E02, giấy cotton, bóng giấy và chuyển động ảnh đã có trong thư viện; chuyển động dừng theo vòng đời cảnh và chế độ giảm chuyển động.
 - Các mẫu mới tạo có video tùy chọn, bỏ trống thì thu gọn. Các quà QA bản trước được giữ để đối chiếu; không push, merge, deploy hoặc sửa cơ sở dữ liệu phục vụ.
 
-## Unreleased - Bộ sáu thiệp Drive, local QA (2026-11-28)
+## Released - Bộ sáu thiệp Drive, local QA (2026-11-28)
 
 - Thêm Secret Santa, Midnight Soirée, Graduation Countdown, Graduation Mixtape và The Last Chapter V2 bằng tài liệu Canvas VI/EN; nâng Garden Tea với âm thanh tùy chọn, giữ ID hiện có.
 - Thêm 13 mục Canvas tái dùng: lịch bóc ngày theo múi giờ, máy ảnh thay ảnh, lấy nét, học bạ, bằng tháo nơ, quiz bốn đáp án/câu hỏi độc lập, thư bóc, vé SVG, tung mũ, hai kiểu mở thiệp, đĩa theo nhạc và cụm nhánh thông. Tìm thư viện được bằng ID, tên VI/EN và từ khóa.
 - RSVP có kiểu giấy tùy chọn; lời hồi đáp có kiểu gấp sau khi máy chủ xác nhận. Preview mô phỏng, gửi lỗi giữ chữ; các biểu mẫu Canvas chủ động thay thế biểu mẫu ngoài để tránh trùng. Kiểu cũ vẫn là mặc định.
 - Nhạc chỉ phát sau thao tác, đĩa (kể cả khi chèn độc lập) chỉ quay lúc thực phát, dừng âm thanh khi rời cảnh của các mẫu thuộc phạm vi; tôn trọng tắt/giảm chuyển động, có đường chạm và bàn phím thay cử chỉ.
 - Có gói thư viện theo ID/fingerprint/revision, retry và rollback; kiểm JSON và MySQL QA cô lập, giữ Admin edits, nháp và snapshot. Giá 0 của năm ID mới chỉ là fixture local; chưa push, merge, deploy hoặc ghi DB phục vụ. Video tùy chọn còn thiếu hợp đồng asset/quyền và chưa hoàn thành.
-## Unreleased - PR #33 browser CI compatibility (2026-11-28)
+## Released - PR #33 browser CI compatibility (2026-11-28)
 
 - Align the Auth browser regression with the shared 12px control radius while retaining responsive layout, validation, consent and OAuth checks.
 - Run card viewport regressions with Playwright Chromium by default, honoring BROWSER_CHANNEL when explicitly selected.
 
-## Unreleased - PR #33 merge compatibility (2026-11-28)
+## Released - PR #33 merge compatibility (2026-11-28)
 
 - Preserve Garden Tea and responsive Canvas playback alongside the current Auth, festival UI and 16 Originals.
 - Regenerate localized covers from the merged documents and fit the new layered Originals to Catalog and seasonal cover viewports.
 - Keep the 16-item public library while verifying all 45 templates through direct links.
 
-## Unreleased - Auth V5.2B Acceptance & Schema Verification (2026-11-28)
+## Released - Auth V5.2B Acceptance & Schema Verification (2026-11-28)
 
 - Bổ sung audit metadata chỉ đọc cho migration 020; pin checksum migration và chặn nghiệm thu nếu cấu trúc session không khớp.
 - Mở rộng MySQL QA hiện có để kiểm tra phiên legacy, thu hồi từng phiên và đổi mật khẩu cạnh tranh qua hai kết nối; ghi rõ điều kiện nghiệm thu Auth.
 
-## Unreleased - Auth V5.2A Production Preflight (2026-11-28)
+## Released - Auth V5.2A Production Preflight (2026-11-28)
 
 - Kiểm tra cặp credential OAuth/email relay và callback cùng public origin; thêm chế độ nghiệm thu đầy đủ --auth-ready, không in secret.
 - Giữ cookie Secure với HTTPS không phân biệt hoa/thường; chuyển tiếp Sec-Fetch-Site qua Hostinger PHP relay.
 - Bổ sung kiểm thử và runbook triển khai; không đổi database, không tự bật strict hoặc gọi provider.
 
-## Unreleased - Auth V5.1B.2 Technical Audit Fix (2026-11-28)
+## Released - Auth V5.1B.2 Technical Audit Fix (2026-11-28)
 
 - Đăng ký chính xác cạnh import JSON bản lưu chính sách 2026-11-28.1 trong Technical Audit; giữ kiểm tra tồn tại và từ chối cạnh chưa rà soát.
 - Thêm kiểm thử hồi quy, không đổi snapshot, digest, runtime hoặc migration.
 
-## Unreleased - Auth V5.1B.1 Browser Regression Fix (2026-11-28)
+## Released - Auth V5.1B.1 Browser Regression Fix (2026-11-28)
 
 - Đồng bộ kiểm thử trình duyệt với bán kính input 13px, validation theo từng trường và nút đăng ký chỉ khóa trong lúc gửi.
 - Kiểm tra consent theo phiên bản khi đăng ký email/OAuth, từ chối redirect ngoài provider và thử lại; không thay đổi giao diện hoặc runtime.
 
-## Unreleased - Auth V5.1B (2026-11-28)
+## Released - Auth V5.1B (2026-11-28)
 
 - Tách factory Gateway để kiểm thử HTTP trên cổng loopback; giữ nguyên tuyến production/legacy và cấu hình khởi động.
 - Nghiệm thu Origin, cookie, cache và các thao tác ghi Auth qua Gateway; dùng chung kịch bản với kiểm thử hai topology hiện có.
 - Thêm lệnh test:auth; lỗi upstream 502 không được cache. Không thêm dependency hoặc migration.
 
-## Unreleased - Auth V5.1A Integration & Security (2026-11-28)
+## Released - Auth V5.1A Integration & Security (2026-11-28)
 
 - Kiểm tra session trong cùng thao tác ghi credential; khóa user và session theo thứ tự chung với thu hồi phiên.
 - Thêm nghiệm thu HTTP Identity bằng JSON cô lập, kiểm thử transaction MySQL mô phỏng; form đổi mật khẩu không fallback sang GET.
 - Không thêm migration, dependency hoặc thay đổi nghiệp vụ consent.
 
-## Unreleased - Auth V4D.3B (2026-11-28)
+## Released - Auth V4D.3B (2026-11-28)
 
 - Thu hồi riêng từng phiên đã xác minh từ danh sách tài khoản, có xác nhận và làm mới dữ liệu.
 - Tham chiếu HMAC ràng buộc với phiên yêu cầu, không trả JWT/JTI; kiểm tra chủ sở hữu, credential version và khóa MySQL.
 - Giữ phiên hiện tại, chức năng thu hồi mọi phiên khác và migration 020; không thêm schema hoặc dependency.
 
-## Unreleased - Auth V4D.3A (2026-11-28)
+## Released - Auth V4D.3A (2026-11-28)
 
 - Thêm danh sách phiên đăng nhập đã xác minh theo credential version; phiên cũ chưa có metadata không được suy đoán.
 - Thêm migration 020, API chỉ đọc, trang tài khoản VI/EN; không trả JWT/JTI, IP hoặc thiết bị.
 
-## Unreleased - Auth V4D.2B (2026-11-28)
+## Released - Auth V4D.2B (2026-11-28)
 
 - Đổi mật khẩu local từ Privacy Center, kiểm tra mật khẩu hiện tại và xác nhận đăng xuất mọi phiên.
 - Kiểm tra lại phiên, hash và credential version trước khi cập nhật; xóa challenge cũ và không cấp JWT mới.
 - Bổ sung kiểm thử hồi quy và nội dung VI/EN.
 
-## Unreleased - Auth V4D.2A (2026-11-28)
+## Released - Auth V4D.2A (2026-11-28)
 
 - Xác thực OTP trước khi chạy scrypt; kiểm tra lại challenge, thời hạn và phiên bản credential trong mutate trước khi ghi mật khẩu.
 - Từ chối challenge hoặc password hash sai cấu trúc, giữ giới hạn lượt thử và luồng xác minh email.
 - Bổ sung kiểm thử hồi quy đồng thời, mã hết hạn và lỗi băm mật khẩu.
 
-## Unreleased - Auth V4D.1 (2026-11-28)
+## Released - Auth V4D.1 (2026-11-28)
 
 - Thêm thao tác đăng xuất các phiên khác từ Privacy Center, xác nhận rõ ràng, giữ phiên hiện tại.
 - Kiểm tra session phía server, giới hạn tần suất và khóa hàng MySQL; không trả token hoặc định danh phiên về client.
 
-## Unreleased - Auth V4C.3B (2026-11-28)
+## Released - Auth V4C.3B (2026-11-28)
 
 - Bổ sung lịch sử xác nhận chính sách và xác nhận tự nguyện theo phiên bản, ngôn ngữ và digest; giữ nguyên bằng chứng đăng ký.
 - Dùng thao tác mutate có transaction trên MySQL để chống ghi trùng; không tự thực thi thu hồi hoặc bắt buộc xác nhận lại để đăng nhập.
 - Hiển thị cảnh báo dự thảo, lịch sử cá nhân và trạng thái phiên bản trong Privacy Center, hỗ trợ VI/EN.
 
-## Unreleased - Auth V4C.3A (2026-11-28)
+## Released - Auth V4C.3A (2026-11-28)
 
 - Tiếp nhận yêu cầu thu hồi qua Support Ticket gắn với session; hiển thị lịch sử và tiến độ xử lý riêng của tài khoản.
 - Không tự thu hồi consent, xóa tài khoản hoặc thiệp; giữ nguyên bằng chứng đăng ký.
 
-## Unreleased - Auth V4C.2 (2026-11-28)
+## Released - Auth V4C.2 (2026-11-28)
 
 - Thêm trang quyền riêng tư trong menu tài khoản, đọc bằng chứng consent của session hiện tại và bản lưu chính sách đúng ngôn ngữ.
 - Phân biệt lỗi tải, thiếu bằng chứng và trạng thái đối chiếu digest; không tự xác nhận hoặc thu hồi consent.
 - Hỗ trợ VI/EN, responsive và hủy request khi rời trang.
 
-## Unreleased - Auth V4C.1 (2026-11-28)
+## Released - Auth V4C.1 (2026-11-28)
 
 - Lưu bản chụp chính sách đăng ký VI/EN theo phiên bản và SHA-256 cùng bằng chứng đồng ý mới.
 - Bổ sung API đọc bằng chứng của chính tài khoản và đọc nội dung chính sách theo phiên bản; không tự gán consent cũ.
 - Hiển thị phiên bản trên trang chính sách, giữ cảnh báo dự thảo; bổ sung kiểm thử hồi quy.
 
-## Unreleased - Auth V4B (2026-11-28)
+## Released - Auth V4B (2026-11-28)
 
 - Xác thực consent phía server trước khi bắt đầu OAuth đăng ký Google/Zalo; lưu bằng chứng cùng tài khoản mới.
 - Cookie state/PKCE có chữ ký, thời hạn server và ràng buộc provider; Google bổ sung PKCE S256.
 - Giữ đăng nhập và khôi phục tài khoản đã liên kết; chuyển người dùng OAuth mới đến đăng ký nếu chưa đồng ý.
 - Giữ nhãn provider ngắn và giao diện VI/EN; không thêm migration hoặc dependency.
 
-## Unreleased - Auth Provider Labels (2026-11-28)
+## Released - Auth Provider Labels (2026-11-28)
 
 - Rút gọn nhãn nút OAuth thành Google và Zalo trên cả Login/Register; giữ nguyên nhãn trợ năng, trạng thái và luồng xác thực.
 
-## Unreleased - Auth Password UX (2026-11-28)
+## Released - Auth Password UX (2026-11-28)
 
 - Rút gọn checklist mật khẩu: tối thiểu 8 ký tự, ít nhất một chữ hoa A–Z và một chữ số; giữ giới hạn kỹ thuật 128 ký tự.
 - Đồng bộ kiểm tra mật khẩu mới ở client/server và đặt lại mật khẩu; không áp quy tắc mới cho đăng nhập tài khoản cũ.
 - Bỏ thông báo tổng quát khi form đăng ký có lỗi tại từng trường; giữ thông báo lỗi API và cơ chế khóa gửi lặp.
 
-## Unreleased - Auth Experience V3 (2026-11-28)
+## Released - Auth Experience V3 (2026-11-28)
 
 - Aside đăng nhập và đăng ký dùng artwork vector và nội dung VI/EN riêng.
 - Form đăng ký luôn cho phép nhấn gửi khi chưa xử lý API; kiểm tra từng trường, hai checkbox và khóa gửi lặp trong thời gian chờ.
 - Giữ nguyên API và luồng đăng nhập; chưa thay đổi lưu bằng chứng consent phía server.
 
-## Unreleased - Auth V4A (2026-11-28)
+## Released - Auth V4A (2026-11-28)
 
 - Kiểm tra consent và phiên bản chính sách tại API đăng ký email; lưu bằng chứng cùng bản ghi tài khoản, không trả qua API công khai.
 - Cập nhật client và fixture kiểm thử; giữ nguyên đăng nhập và OAuth hiện tại. Không tự ghi nhận đồng ý cho tài khoản cũ.
 - Cần triển khai frontend/backend đồng bộ; OAuth consent xử lý trong giai đoạn riêng.
 
-## Unreleased - Đồng bộ Auth UI trên source hiện tại (2026-11-28)
+## Released - Đồng bộ Auth UI trên source hiện tại (2026-11-28)
 
 - Thống nhất bố cục, typography, input, icon, OAuth và khối chuyển trang Login/Register; giữ màu theo mùa và artwork hiện tại.
 - Giữ nguyên hai checkbox đồng ý, trạng thái provider và nghiệp vụ xác thực; phân biệt nút chưa đủ điều kiện và đang gửi yêu cầu.
 - Bổ sung kiểm thử hồi quy giao diện và cache version mới.
 
-## Unreleased - Giao diện xác thực (2026-11-28)
+## Released - Giao diện xác thực (2026-11-28)
 
 - Làm lại bố cục đăng nhập và đăng ký với form sáng, vùng bấm dễ thao tác và bảng màu Giáng sinh theo lịch chung.
 - Hiển thị yêu cầu mật khẩu khi nhập, đưa focus về ô xác nhận khi không khớp và phản hồi trạng thái gửi form bằng VI/EN.
 - Dùng chung bố cục hai cột trên desktop cho đăng nhập và đăng ký. Giữ form đăng ký một cột, ô nhập bo tròn, hai ô xác nhận điều khoản và quyền riêng tư, cùng Google/Zalo theo cấu hình xác thực. Cập nhật gợi ý email và mật khẩu ở cả hai ngôn ngữ.
 
-## Unreleased - Giao diện mùa lễ (2026-11-28)
+## Released - Giao diện mùa lễ (2026-11-28)
 
 - Thêm theme theo lịch, tuyết nhiều lớp, đèn header, đếm ngược và lối vào kho thiệp Giáng sinh.
 - Thêm cây thông tương tác, lịch Advent 24 ô và xe trượt tuyết trên desktop.
 - Mở hộp 3D và nhạc bật theo yêu cầu trên thiệp Giáng sinh. Giữ quyền truy cập, dữ liệu thiệp và bản nháp.
 - Tải hiệu ứng khi cần, giảm mật độ trên điện thoại, lưu lựa chọn tắt hiệu ứng và hỗ trợ reduced motion.
 
-## Unreleased - Fabric Studio trên Hostinger và số cảnh Catalog (2026-11-28)
+## Released - Fabric Studio trên Hostinger và số cảnh Catalog (2026-11-28)
 
 - Hostinger trả .mjs là text/plain; kèm nosniff, trình duyệt chặn Fabric Studio và bộ đọc Excel danh sách người nhận. Thêm AddType text/javascript .mjs vào .htaccess.
 - Catalog tính số cảnh và hiệu ứng của 16 Originals theo thiết kế hiện tại, không dùng giá trị cũ còn lưu trong MySQL (mẫu có nhánh hiển thị 6 cảnh).
@@ -1050,13 +946,13 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Thêm test cho kiểu MIME .mjs trên Hostinger và số cảnh Catalog.
 - Đưa railpack.json vào gói phát hành để test trong bản đóng gói tìm thấy cấu hình font.
 
-## Unreleased - Sửa font ảnh bìa trên Railway (2026-11-28)
+## Released - Sửa font ảnh bìa trên Railway (2026-11-28)
 
 - Thêm railpack.json cài fontconfig và fonts-dejavu-core khi deploy: ảnh bìa Catalog do server vẽ bằng sharp không còn hiện chữ thành ô vuông.
 - Giữ các gói hệ thống mặc định của Railpack bằng mục "..." trong deploy.aptPackages, chỉ thêm hai gói font.
 - Thêm test giữ cấu hình font; đã tái hiện lỗi và xác nhận cách sửa trong container node:24-bookworm-slim.
 
-## Unreleased - 16 thiệp kể chuyện theo góc nhìn người nhận (2026-11-28)
+## Released - 16 thiệp kể chuyện theo góc nhìn người nhận (2026-11-28)
 
 - Dựng lại 16 Originals: mỗi mẫu có bìa tối với một trong sáu cơ chế mở 3D (hộp quà, dấu sáp, cửa đôi, máy ảnh in ảnh, bóc lịch, ống kính), tương tác riêng và lời kết gắn với câu chuyện.
 - Ba mẫu có hai nhánh do người nhận chọn; thiệp mời có vé sự kiện và đồng hồ đếm ngược tự lấy ngày giờ của thiệp mời.
@@ -1066,19 +962,19 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Dữ liệu demo lấy mẫu trả phí qua link trực tiếp khi Thư viện không còn mẫu trả phí (sửa CI demo:web --prepare).
 - Lưu ý: cả 16 mẫu hiện miễn phí; cần quyết định mẫu Premium. Thư viện MySQL production cần áp dụng đề xuất originals-update để thấy thiết kế mới.
 
-## Unreleased - Rà thư viện và chốt WIP (2026-11-28)
+## Released - Rà thư viện và chốt WIP (2026-11-28)
 
 - Đồng bộ token/UI và xử lý nhãn nút Studio EN ở 391–700 px theo kích thước nội dung; giữ bố cục cột trên màn hình nhỏ.
 - Đưa fit một trang và đọc lời nhắn dài theo phần vào viewer dùng chung của 45 mẫu; giữ source/ID/dữ liệu và 16 mẫu mới từ main.
 - Rà 45 mẫu, 1.393 unit tests, Canvas browser, UI regression và Garden Tea MySQL QA cô lập; sửa fixture thư viện còn thiếu Garden Tea.
 - Sinh lại bìa VI/EN từ tài liệu hiện hành; video, dữ liệu và bằng chứng QA chỉ giữ local.
 
-## Unreleased - Khắc phục browser CI (2026-11-28)
+## Released - Khắc phục browser CI (2026-11-28)
 
 - Thu gọn khoảng cách giữa bộ mẫu và phần hành trình trên desktop, giữ kiểm tra giới hạn khoảng trắng hiện có.
 - Đồng bộ kỳ vọng Catalog/MySQL với bộ 16 Originals và kiểm tra carousel quay vòng đủ 16 mẫu.
 
-## Unreleased - UI theo mùa và bộ 16 thiệp (2026-11-27)
+## Released - UI theo mùa và bộ 16 thiệp (2026-11-27)
 
 - Làm lại hero, chữ, màu và chuyển động CSS 3D; dùng cùng bố cục VI/EN.
 - Thêm chiến dịch Giáng sinh, năm mới, đoàn viên, có tắt hiệu ứng và hỗ trợ giảm chuyển động/tiết kiệm dữ liệu.
@@ -1087,123 +983,123 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Bổ sung nguồn cấu hình và build Hostinger, đề xuất cập nhật thư viện có revision, cùng báo cáo kỹ thuật/nghiệp vụ.
 - Chưa triển khai lên Hostinger/Railway hoặc áp dụng cập nhật MySQL.
 
-## Unreleased - Signature S5B (2026-11-27)
+## Released - Signature S5B (2026-11-27)
 
 - Thêm sáu hiệu ứng mở thiệp riêng trên layer Signature, sử dụng nút chạm/bàn phím và lifecycle motion hiện có.
 - Giữ rotation, opacity và artwork của Sender; nhận diện qua kind để hoạt động khi nhân bản.
 - Bổ sung nhãn VI/EN, giảm chuyển động và hủy animation khi rời cảnh; tiếp tục giữ Catalog QA riêng.
 
-## Unreleased - Signature S5A Local Review (2026-11-27)
+## Released - Signature S5A Local Review (2026-11-27)
 
 - Cho phép xem và tạo nháp sáu mẫu Signature trong Catalog profile demo JSON riêng qua `--signature`; giữ production mặc định tắt.
 - Nạp ảnh cover từ Canvas renderer theo quyền đọc Catalog, bổ sung metadata VI/EN và slot sự kiện cho Sender.
 - Không chèn mẫu vào seed thương mại hoặc MySQL; chưa khôi phục animation đặc trưng.
 
-## Unreleased - Signature S4 (2026-11-27)
+## Released - Signature S4 (2026-11-27)
 
 - Tạo sáu Canvas template nghiệm thu nội bộ VI/EN với artwork Signature riêng, bốn cảnh và slot sự kiện, ảnh tùy chọn.
 - Bổ sung factory và công cụ xuất JSON/SVG local; chưa kích hoạt Catalog hoặc MySQL seed, chưa triển khai opening riêng.
 - Không thêm dependency, migration hoặc ảnh cá nhân.
 
-## Unreleased - Signature S3 (2026-11-27)
+## Released - Signature S3 (2026-11-27)
 
 - Cho phép đổi màu vector Signature chỉ có nét viền, giữ màu cố định và đường nét khi áp dụng Fabric.
 - Giới hạn Inspector của vector Signature ở các thuộc tính có tác dụng; giữ điều khiển hình học và ảnh hiện tại.
 - Cho phép sắp xếp ô ảnh tùy chọn chưa tải ảnh trong Fabric Studio, không thay đổi quyền Creator hoặc cho phép xuất ảnh placeholder.
 - Bổ sung kiểm thử hồi quy theo 6 concept; không thêm dependency hoặc migration.
 
-## Unreleased - Signature S2 (2026-11-27)
+## Released - Signature S2 (2026-11-27)
 
 - Đăng ký sáu cụm artwork Signature vào thư viện Elements, hỗ trợ chèn 34 layer độc lập và tìm kiếm VI/EN.
 - Bổ sung các mục thiếu trong MySQL theo giao dịch, giữ nguyên chỉnh sửa và trạng thái Admin; không tạo template công khai hoặc migration mới.
 - Cập nhật kiểm thử số lượng Elements, giữ nguyên 293 mục cũ.
 
-## Unreleased - Momevia Originals 16 (2026-11-27)
+## Released - Momevia Originals 16 (2026-11-27)
 
 - Thêm 16 mẫu Canvas gốc VI/EN, 4 scene tương tác, artwork SVG và khung ảnh cá nhân hóa; giữ nguyên 28 mẫu cũ.
 - Thêm dữ liệu thư viện thiếu theo giao dịch, không ghi đè bản sửa Admin; giá mẫu mới mặc định 0 VND để nghiệm thu.
 - Bổ sung đếm ngược, bản đồ và lịch sự kiện theo thông tin công khai đã xác thực; tạm dừng nhạc khi phát bản ghi cá nhân.
 - Không thêm dependency hoặc migration.
 
-## Unreleased - Phase 4.6A Auth Aurora (2026-11-27)
+## Released - Phase 4.6A Auth Aurora (2026-11-27)
 
 - Làm mới bố cục Login/Register tối với artwork 3D tách khỏi nội dung, nút dùng gradient thương hiệu và typography tự xuống dòng.
 - Giới hạn animation giới thiệu một lần trên desktop, giữ vùng bấm ổn định, focus rõ ràng và hỗ trợ reduced motion.
 - Giữ nguyên OAuth, biểu mẫu, bản dịch VI/EN, tài khoản, phân quyền và dữ liệu; không thêm dependency.
 
-## Unreleased - Phase 4.5H Catalog Acceptance (2026-11-27)
+## Released - Phase 4.5H Catalog Acceptance (2026-11-27)
 
 - Bổ sung kiểm thử liên kết renderer, giá mẫu, phân trang, quyền yêu thích Guest/Customer và phiên bản Creator bằng fixture.
 - Nghiệm thu Catalog trên sáu cấu hình VI/EN bằng Browser E2E, đối chiếu giá API, bộ lọc, Preview, focus và điều hướng Back; lưu ảnh khi có thư mục artifact.
 - Không thay đổi runtime, dữ liệu, dependency hoặc migration.
 
-## Unreleased - Phase 4.5G Catalog Cover Loading (2026-11-27)
+## Released - Phase 4.5G Catalog Cover Loading (2026-11-27)
 
 - Trì hoãn ảnh bộ sưu tập theo mùa và ảnh Creator trong lưới danh mục/yêu thích bằng bộ tải ảnh theo viewport hiện có.
 - Giữ nguyên URL, kích thước ảnh, giá, bản dịch, ảnh Hero và ảnh trang chi tiết; không thêm cache dữ liệu người dùng hoặc dependency.
 - Bổ sung kiểm thử markup, chuyển trạng thái tải ảnh và tái sử dụng ảnh khi lọc.
 
-## Unreleased - Phase 4.5F.1 Preview Price Marker (2026-11-27)
+## Released - Phase 4.5F.1 Preview Price Marker (2026-11-27)
 
 - Đổi marker giá Preview để tránh trùng tiền tố với nút mở Preview; giữ nguyên giá và luồng tạo thiệp.
 - Bổ sung kiểm thử hồi quy marker, không nới lỏng các kiểm thử Hero hiện có.
 
-## Unreleased - Phase 4.5F Catalog Price Discovery (2026-11-27)
+## Released - Phase 4.5F Catalog Price Discovery (2026-11-27)
 
 - Phân loại giá mẫu theo số nguyên VND hợp lệ; không coi giá thiếu, rỗng hoặc sai kiểu là miễn phí.
 - Hiển thị giá và nhãn trả phí rõ ràng; đồng bộ giá trong Preview khi Hero đổi mẫu, giải thích phạm vi giá và quyền xuất bản bằng VI/EN.
 - Giữ tuyến tạo thiệp, quyền sử dụng, thanh toán, dữ liệu và phân trang; không thêm dependency hoặc migration.
 
-## Unreleased - Phase 4.5E Seasonal Collections (2026-11-27)
+## Released - Phase 4.5E Seasonal Collections (2026-11-27)
 
 - Ưu tiên chiến dịch đang diễn ra, mùa sắp tới, sau đó các mùa đã qua; dữ liệu lịch thiếu không làm lỗi danh mục.
 - Hiển thị nhãn theo mùa, tên dịp, giá thật và số mẫu; đồng bộ VI/EN, token, responsive, focus và reduced motion.
 - Giữ danh sách chính, bộ lọc, quyền sử dụng mẫu và dữ liệu seed; không thêm dependency hoặc migration.
 
-## Unreleased - Phase 4.5D Template Preview Experience (2026-11-27)
+## Released - Phase 4.5D Template Preview Experience (2026-11-27)
 
 - Chuẩn hóa giao diện xem thử theo token, ưu tiên CTA dùng mẫu, trạng thái tải/lỗi rõ ràng và bố cục responsive.
 - Giữ ghi chú mô phỏng trong suốt phiên xem; đặt lại trạng thái tải và vị trí cuộn khi mở lại, giữ cơ chế hủy request và dispose player.
 - Giữ URL tạo thiệp, phiên bản mẫu, quyền truy cập và runtime hiện có; không thêm dependency hoặc migration.
 
-## Unreleased - Phase 4.5C Catalog Card Motion (2026-11-27)
+## Released - Phase 4.5C Catalog Card Motion (2026-11-27)
 
 - Hiệu ứng nghiêng CSS 3D chỉ trên artwork khi dùng chuột, giữ nguyên vị trí nút yêu thích, vùng xem mẫu và metadata.
 - Nhãn xem mẫu luôn hiện; tăng vùng chạm yêu thích, giữ focus và tắt chuyển động trên thiết bị cảm ứng hoặc khi giảm chuyển động.
 - Đăng ký CSS trong cả gói đầy đủ và gói Catalog; bổ sung kiểm thử hợp đồng và hồi quy trình duyệt. Không thêm dependency hoặc migration.
 
-## Unreleased - Phase 4.5B Catalog Active Filters (2026-11-27)
+## Released - Phase 4.5B Catalog Active Filters (2026-11-27)
 
 - Hiển thị điều kiện đang áp dụng, xóa từng chip và giữ các điều kiện còn lại; đồng bộ control, URL, focus và phân trang.
 - Dùng nhãn VI/EN và token giao diện hiện có, escape dữ liệu; giữ API, giá, quyền và thuật toán lọc.
 - Bổ sung sáu kiểm thử hồi quy, không thêm dependency hoặc migration.
 
-## Unreleased - Phase 4.5A Catalog Layout (2026-11-27)
+## Released - Phase 4.5A Catalog Layout (2026-11-27)
 
 - Làm mới bố cục Catalog bằng token màu, spacing, radius và elevation hiện có.
 - Chuẩn hóa lưới ba, hai và một cột; giữ focus, reduced motion và giao diện VI/EN.
 - Giữ renderer, bộ lọc, phân trang, artwork, giá và quyền sử dụng mẫu. Không thêm dependency hoặc migration.
 - Bổ sung năm kiểm thử hợp đồng CSS và cập nhật phiên bản stylesheet.
 
-## Unreleased - Phase 4.4H.2 Marketing Performance Gate (2026-11-27)
+## Released - Phase 4.4H.2 Marketing Performance Gate (2026-11-27)
 
 - Bổ sung nghiệm thu báo cáo local-lab v2 theo ngân sách p75, kiểm tra đủ dữ liệu VI/EN và viewport.
 - Phát hiện lỗi JavaScript, tràn ngang và cảnh báo suy giảm so với baseline; không thay đổi runtime hoặc database.
 - Bổ sung 13 Unit Test; chưa đo INP và không suy diễn kết quả production từ lab.
 
-## Unreleased - Phase 4.4H.1 Landing Performance (2026-11-27)
+## Released - Phase 4.4H.1 Landing Performance (2026-11-27)
 
 - Tạm ẩn Floating CTA khi nhập liệu trên thiết bị cảm ứng.
 - Hạn chế đo DOM khi không cần kiểm tra va chạm.
 - Bảo toàn Home Construction, Hero Carousel và reduced motion.
 
-## Unreleased - Phase 4.4G.2 Carousel Accessibility (2026-11-27)
+## Released - Phase 4.4G.2 Carousel Accessibility (2026-11-27)
 
 - Thêm điều khiển tạm dừng và tiếp tục Hero Carousel trên desktop; giữ chọn mẫu thủ công trên mobile và hỗ trợ bàn phím, VI/EN, reduced motion.
 - CTA nổi nhường chỗ cho CTA sau khi mở quà và trong hiệu ứng dựng trang chủ. Giữ cơ chế animation, phân quyền và nghiệp vụ hiện có.
 - Cập nhật kiểm thử Hero Carousel và CTA; không thêm dependency hoặc migration.
 
-## Unreleased - Đồng bộ UI và responsive Momevia (2026-11-27)
+## Released - Đồng bộ UI và responsive Momevia (2026-11-27)
 
 - Dùng chung bo góc điều khiển 12 px, khối nội dung 20 px, khoảng cách lưới và thang chữ co giãn cho các màn công khai, Studio, Creator, Admin, form và hộp thoại. Gói CSS rút gọn của Catalog cũng nhận quy chuẩn này.
 - Trình xem mẫu và thiệp đã chia sẻ dùng chung cách co giãn chữ theo vai trò; khung thiệp tính cả không gian điều khiển phía ngoài. Nút Canvas có thuộc tính bo góc có thể sửa và được kiểm tra/lưu cùng tài liệu.
@@ -1213,7 +1109,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Thay dải nút chọn cảnh trong xem trước bằng bộ chọn gọn, giữ focus khi dùng bàn phím và đổi ngôn ngữ. Hộp thoại đo phần tiêu đề thực tế để hạn chế cuộn ngoài; thao tác vừa khung Canvas chừa dung sai cho viền và làm đều hàng nút ở màn hình nhỏ.
 - Các thay đổi và kiểm thử ở local; không đổi API nghiệp vụ, quyền, giá hoặc dữ liệu thiệp đã phát hành.
 
-## Unreleased - Garden Tea local (2026-11-27)
+## Released - Garden Tea local (2026-11-27)
 
 - Thêm mẫu Trà chiều vườn xuân với hai cánh cửa và nhóm hoa lá có thể chỉnh sửa, ảnh tùy chọn, lời mời, lịch hẹn, chương trình, trang phục, vé cào, RSVP và lời kết.
 - RSVP lưu trạng thái, tổng số người và lời nhắn theo từng lượt nhận; người gửi xem được thông tin này. Sự kiện đã qua vẫn xem được, nhưng không cập nhật RSVP mới. Đếm ngược dùng cùng dữ liệu ngày giờ với sự kiện.
@@ -1226,279 +1122,279 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Có bản dựng và vùng dữ liệu kiểm thử local riêng; chưa triển khai lên môi trường vận hành.
 
 
-## Unreleased - Kiểm định thiết kế Canvas và thư viện thiệp (2026-11-27)
+## Released - Kiểm định thiết kế Canvas và thư viện thiệp (2026-11-27)
 
 - Sửa bản xuất PNG trong Fabric Studio để giữ chú thích, mặt nạ ảnh, chữ cái mở đoạn và thứ tự các lớp hình. Hoàn tác, làm lại và nhân bản giữ đúng nội dung và kiểu dáng đã chỉnh.
 - Cho nền giấy giãn theo lời chúc dài, chỉnh khoảng cách và độ tương phản trên thiệp. Bìa Catalog, bìa theo mùa và ảnh thu nhỏ tiếng Việt, tiếng Anh dùng cùng phiên bản thư viện.
 - Cập nhật hình minh họa, biểu tượng, nhãn thư viện và bộ chọn màu nét để chi tiết dễ nhìn trên cả nền sáng lẫn nền tối.
 
-## Unreleased - Nhóm khối trên canvas (2026-11-27)
+## Released - Nhóm khối trên canvas (2026-11-27)
 
 - Khi thêm một khối nhiều lớp từ thư viện, người gửi có thể di chuyển, xoay, đổi kích thước hoặc nhân bản cả khối và vẫn chỉnh được từng ảnh, đoạn chữ. Các lớp rời trong nháp cũ có thể nhóm lại bằng thao tác chọn nhiều lớp.
 
 
-## Unreleased - Phase 4.4F CTA Conversion (2026-11-27)
+## Released - Phase 4.4F CTA Conversion (2026-11-27)
 
 - Bổ sung CTA tạo thiệp sau khi mở quà mẫu, dùng chung hộp thoại chọn loại thiệp với Hero; chuyển replay thành hành động phụ, giữ focus, giao diện VI/EN và reduced motion. Không phát sinh giao dịch hoặc dữ liệu nghiệp vụ.
 
-## Unreleased - Phase 4.4E Interactive Product Showcase (2026-11-27)
+## Released - Phase 4.4E Interactive Product Showcase (2026-11-27)
 
 - Bổ sung mở/đóng quà mẫu tại bước Open của Interactive Journey, đồng bộ trạng thái ARIA và VI/EN; không gọi API, giữ chức năng vuốt và reduced motion.
 
-## Unreleased - Phase 4.4D Interactive Bento (2026-11-27)
+## Released - Phase 4.4D Interactive Bento (2026-11-27)
 
 - Chuyển nhóm điều khiển hành trình thành Bento hai cột trên desktop, làm nổi bật bước tạo thiệp; giữ rail vuốt trên mobile, cảnh 3D, nội dung VI/EN và nghiệp vụ hiện có. Bổ sung liên kết ARIA, hướng dẫn bàn phím và kiểm thử bố cục.
 
-## Unreleased - Phase 4.4C Scroll Reveal (2026-11-27)
+## Released - Phase 4.4C Scroll Reveal (2026-11-27)
 
 - Thay reveal ẩn toàn section bằng hiệu ứng tiêu đề và chi tiết theo viewport, giới hạn stagger trên desktop; giữ nội dung luôn đọc được, bỏ chuyển động khi tab ẩn hoặc chế độ tĩnh, không dịch chuyển bố cục và CTA.
 
-## Unreleased - Phase 4.4B Hero Mesh (2026-11-27)
+## Released - Phase 4.4B Hero Mesh (2026-11-27)
 
 - Bổ sung nền mesh gradient sau thiệp Hero, một lượt chuyển động 4,4 giây trên desktop; dùng chung vòng đời ambient, giữ nền tĩnh trên mobile và reduced motion, không thay đổi bố cục hoặc nghiệp vụ.
 
-## Unreleased - Phase 4.4A.1 Featured Spacing Hotfix (2026-11-27)
+## Released - Phase 4.4A.1 Featured Spacing Hotfix (2026-11-27)
 
 - Dùng token khoảng đệm 24px cho mục mẫu thiệp từ 681px, đồng nhất VI/EN và giữ ngưỡng kiểm thử khoảng cách Hero–Featured hiện tại.
 
-## Unreleased - Phase 4.4A Hero Visual Depth (2026-11-27)
+## Released - Phase 4.4A Hero Visual Depth (2026-11-27)
 
 - Làm mới sân khấu thiệp với phong bì CSS 3D, ánh sáng và màu nhận diện; giới hạn lớp trang trí trên màn hình hẹp, tôn trọng reduced motion và giữ preview, CTA, VI/EN, Canvas cùng nghiệp vụ hiện tại.
 
-## Unreleased - Phase 4.3E.1 Accessibility Hotfix (2026-11-27)
+## Released - Phase 4.3E.1 Accessibility Hotfix (2026-11-27)
 
 - Phối hợp khóa inert giữa modal và animation CTA; giữ khóa còn hiệu lực khi animation dừng hoặc hoàn tất. Bổ sung regression, không bỏ assertion browser smoke.
 
-## Unreleased - Phase 4.3E Accessibility (2026-11-27)
+## Released - Phase 4.3E Accessibility (2026-11-27)
 
 - Củng cố skip link, focus và cô lập vùng nền modal, tắt cuộn mượt khi giảm chuyển động; bổ sung regression VI/EN, giữ nguyên nghiệp vụ và Canvas.
 
-## Unreleased - Phase 4.3D Typography Scale (2026-11-27)
+## Released - Phase 4.3D Typography Scale (2026-11-27)
 
 - Chuẩn hóa cỡ chữ responsive cho Hero, Catalog và Pricing bằng token rem/clamp, đồng bộ cascade và chiều cao dòng; giữ typography Canvas, Auth và Workspace.
 
-## Unreleased - Phase 4.3C Card & Feedback (2026-11-27)
+## Released - Phase 4.3C Card & Feedback (2026-11-27)
 
 - Đồng bộ thẻ mẫu, nhãn giá và trạng thái rỗng Catalog; tách điều khiển focus hộp thoại app shell và thông báo toast, giữ binding VI/EN, hỗ trợ reduced motion và bảo toàn nghiệp vụ giá, Canvas, database.
 
-## Unreleased - Phase 4.3B.1 Browser Test Hotfix (2026-11-27)
+## Released - Phase 4.3B.1 Browser Test Hotfix (2026-11-27)
 
 - Sửa kiểm thử focus của ô tìm kiếm Catalog bằng ownerDocument của phần tử để tương thích ESLint no-undef trong Node.js, giữ nguyên điều kiện kiểm thử và hành vi ứng dụng.
 
-## Unreleased - Phase 4.3B Interactive Controls (2026-11-27)
+## Released - Phase 4.3B Interactive Controls (2026-11-27)
 
 - Chuẩn hóa nút marketing, trường tìm kiếm và bộ lọc danh mục bằng token chung; bổ sung nút xóa riêng từ khóa có nhãn VI/EN, giữ bộ lọc và focus. Giữ nguyên Auth, Canvas, thanh toán và database.
 
-## Unreleased - Phase 4.3A Layout Foundation (2026-11-27)
+## Released - Phase 4.3A Layout Foundation (2026-11-27)
 
 - Chuẩn hóa thang khoảng cách, container responsive, độ bo góc và bóng đổ marketing; giữ breakpoint, hình học Canvas và bố cục Auth hiện tại. Đồng bộ Hero, carousel, hành trình và hộp thoại tạo thiệp qua token chung.
 
-## Unreleased - Phase 4.2 Hệ màu nhận diện (2026-11-27)
+## Released - Phase 4.2 Hệ màu nhận diện (2026-11-27)
 
 - Chuẩn hóa token màu thương hiệu, trạng thái, gradient và CTA marketing; tăng tương phản viền điều khiển và khoảng cách dòng tiêu đề. Giữ màu Auth, Workspace và Canvas cũ. Bổ sung kiểm thử tương phản và nghiệm thu VI/EN.
 
-## Unreleased - Phase 4.1.1 Bảo toàn giấy phép font (2026-11-26)
+## Released - Phase 4.1.1 Bảo toàn giấy phép font (2026-11-26)
 
 - Giữ nguyên byte ba giấy phép OFL mới, miễn kiểm tra khoảng trắng cuối dòng riêng ba file license; cập nhật tài liệu nguồn font self-hosted. Không đổi font, CSS, nghiệp vụ hoặc database.
 
-## Unreleased - Phase 4.1 Typography (2026-11-26)
+## Released - Phase 4.1 Typography (2026-11-26)
 
 - Đổi token nhận diện sang Bricolage Grotesque, Be Vietnam Pro và Fraunces; giữ bộ font nội dung Canvas cũ, sửa phân cấp tiêu đề marketing. Thêm công cụ tải WOFF2 và OFL thủ công, xác minh checksum trước build; không tải font từ bên ngoài khi chạy website.
 
-## Unreleased - Phase 3.8 Nghiệm thu kỹ thuật (2026-11-26)
+## Released - Phase 3.8 Nghiệm thu kỹ thuật (2026-11-26)
 
 - Tổng hợp audit kiến trúc, CSS, font, migration và nợ kỹ thuật; chặn import tương đối chưa rà soát, yêu cầu vendor đã build trong Quality Gate. Phân biệt nghiệm thu source và production readiness; không đổi runtime, dữ liệu hoặc giao diện.
 
-## Unreleased - Phase 3.7C Chuẩn hóa CSS và kiểm kê tài nguyên (2026-11-26)
+## Released - Phase 3.7C Chuẩn hóa CSS và kiểm kê tài nguyên (2026-11-26)
 
 - Mở rộng kiểm tra toàn bộ stylesheet nguồn, bao gồm @font-face; tách các rule viết dồn dòng và giữ nguyên thứ tự cascade. Thêm audit tài nguyên chỉ đọc, thống kê dung lượng, bản sao byte và kiểm tra manifest font; không xóa tài nguyên hoặc đổi dependency.
 
-## Unreleased - Phase 3.7B Chuẩn hóa thời gian MySQL (2026-11-26)
+## Released - Phase 3.7B Chuẩn hóa thời gian MySQL (2026-11-26)
 
 - Gom chuyển đổi thời gian UTC vào tầng Infrastructure, giảm phụ thuộc Repository vào Identity; giữ export tương thích, hành vi null và lỗi hiện tại. Không đổi SQL, schema, API hoặc giao diện.
 
-## Unreleased - Tách và hợp con trỏ dựng trang chủ (2026-11-27)
+## Released - Tách và hợp con trỏ dựng trang chủ (2026-11-27)
 
 - Các con trỏ ảo tách ra từ vị trí chuột khi bắt đầu dựng trang; sau khi hết phần tử và nội dung đang tải, trang cuộn lên đầu rồi các con trỏ hội tụ về vị trí chuột hiện tại.
 - Giữ cơ chế chia việc cho 15 con trỏ, hủy hiệu ứng theo vòng đời trang và tùy chọn giảm chuyển động; kiểm thử hội tụ khi chuột di chuyển và hủy giữa chừng.
 
-## Unreleased - Hiệu ứng con trỏ dựng trang chủ (2026-11-26)
+## Released - Hiệu ứng con trỏ dựng trang chủ (2026-11-26)
 
 - Thêm 15 con trỏ dựng từng phần tử trên trang chủ, nhận việc từ hàng đợi chung theo vùng hiển thị và cập nhật khi đổi kích thước cửa sổ hoặc tải xong danh mục.
 - Giữ chuyển động liên tục giữa các phần tử và khu vực; tự cuộn để mở thêm nội dung rồi quay lại đầu trang khi hoàn tất. Tạm dừng vòng quay thiệp và carousel trong lượt dựng.
 - Hỗ trợ giảm chuyển động, tiết kiệm dữ liệu và dọn animation khi rời trang; bổ sung kiểm thử phân việc, phụ thuộc khung cha, nhiều khu vực cùng hiển thị, resize và hủy route.
 
 
-## Unreleased - Khôi phục giao diện Auth tối từ d36c664 (2026-11-26)
+## Released - Khôi phục giao diện Auth tối từ d36c664 (2026-11-26)
 
 - Khôi phục nguyên stylesheet Auth tại `d36c664` cho nền tím–mận có lưới, thẻ kính, chữ sáng và nút gradient hồng–tím của Login/Register, gồm logo Zalo nội bộ đã có.
 - Giới hạn lớp màu sáng dùng chung để không ghi đè Auth; giữ nền sáng cho các trang khác và recovery. Đổi phiên bản URL CSS để tránh cache cũ.
 - Bổ sung kiểm tra Chrome trên 24 màn VI/EN từ 320–1920 px, xác nhận màu sau cascade, responsive, toggle mật khẩu, ngôn ngữ, đăng ký và đăng nhập email. Không đổi logic xác thực, OAuth, mật khẩu hoặc dữ liệu.
 
-## Unreleased - Tiếp tục bàn giao UI/UX B1a, B2 và XLSX (2026-11-26)
+## Released - Tiếp tục bàn giao UI/UX B1a, B2 và XLSX (2026-11-26)
 
 - Trang chia sẻ ghi rõ nút sao chép link mời/link thường theo VI/EN; giữ thứ tự theo quyền mở, URL, chia sẻ, QR và mô tả quyền.
 - Chi tiết mẫu trên mobile theo thứ tự tên, giá, bìa, hành động; desktop giữ hai cột. Gom toolbar preview, giữ phát lại, dùng mẫu, đóng và ngôn ngữ; nút nổi nhường chỗ khi CTA trong nội dung còn nhìn thấy.
 - Nút tải danh sách XLSX giới hạn theo vùng chứa và xuống dòng ở màn nhỏ. Bổ sung kiểm tra Chrome VI/EN, chữ lớn, đúng phiên bản, retry, focus và quay lại bộ lọc; không đổi API, giá, dữ liệu hoặc dependency.
 
-## Unreleased - Phase 3.7A Rà soát mã dư thừa (2026-11-26)
+## Released - Phase 3.7A Rà soát mã dư thừa (2026-11-26)
 
 - Bổ sung audit AST chỉ đọc cho export và module chưa thấy consumer; phân biệt test/tool, giữ module tương thích, thu hẹp hai hằng nội bộ. Không xóa tính năng, đổi API HTTP hoặc schema.
 
-## Unreleased - Phase 3.6E Đo tải Backend local (2026-11-26)
+## Released - Phase 3.6E Đo tải Backend local (2026-11-26)
 
 - Bổ sung benchmark GET loopback opt-in cho Catalog VI/EN và thumbnail 200/304, giới hạn tải, timeout, báo cáo tổng hợp và quy trình đánh giá chi phí Railway. Không đổi runtime, dữ liệu hoặc schema.
 
-## Unreleased - Phase 3.6D Tối ưu tải ảnh Frontend (2026-11-26)
+## Released - Phase 3.6D Tối ưu tải ảnh Frontend (2026-11-26)
 
 - Chặn callback lazy loading cũ và giữ ưu tiên tải ảnh Carousel; không preload dự đoán Catalog khi bật tiết kiệm dữ liệu. Giữ giao diện, bản dịch, font, API và schema hiện tại.
 
-## Unreleased - Phase 3.6C Cache và luồng tài nguyên (2026-11-26)
+## Released - Phase 3.6C Cache và luồng tài nguyên (2026-11-26)
 
 - Bổ sung ETag/HTTP 304 cho thumbnail mẫu tĩnh công khai, luôn xác thực lại; giữ no-store cho cover động và tài nguyên riêng tư. Dùng pipeline để đóng file stream khi client ngắt kết nối, không đổi quyền truy cập hoặc schema.
 
-## Unreleased - Phase 3.6B Giới hạn tài nguyên thumbnail (2026-11-26)
+## Released - Phase 3.6B Giới hạn tài nguyên thumbnail (2026-11-26)
 
 - Giới hạn render thumbnail đồng thời, tách tác vụ đang xử lý khỏi LRU, giới hạn số tác vụ và dung lượng input/cache; từ chối quá tải rõ ràng và giải phóng slot khi lỗi. Giữ định dạng ảnh và schema.
 
-## Unreleased - Phase 3.6A Giám sát hiệu năng Backend (2026-11-26)
+## Released - Phase 3.6A Giám sát hiệu năng Backend (2026-11-26)
 
 - Bổ sung log hiệu năng tổng hợp opt-in theo cửa sổ, histogram cố định cho HTTP và MySQL, CPU/RAM và event loop; không ghi URL, SQL hoặc dữ liệu khách hàng. Không thay đổi schema hay API.
 
-## Unreleased - Phase 3.5D Kiểm tra toàn vẹn dữ liệu (2026-11-26)
+## Released - Phase 3.5D Kiểm tra toàn vẹn dữ liệu (2026-11-26)
 
 - Bổ sung audit 11 invariant liên bảng chỉ đọc theo opt-in, trả số lượng bất thường và không xuất ID khách hàng; kiểm thử rollback và phát hiện sai chủ/quyền, sai bằng chứng biên nhận. Không đổi schema hoặc dữ liệu.
 
-## Unreleased - Phase 3.5C Quản lý kết nối MySQL (2026-11-26)
+## Released - Phase 3.5C Quản lý kết nối MySQL (2026-11-26)
 
 - Dùng chung MySqlClient tại Composition Root, giữ client riêng cho service độc lập; đóng pool một lần sau khi dừng module, kể cả startup lỗi. Chờ thao tác SQL đang chạy, hủy kết nối nếu rollback lỗi và chặn transaction đã kết thúc. Không thay đổi migration hoặc cấu hình kết nối.
 
-## Unreleased - Phase 3.5B Tối ưu truy vấn và audit index (2026-11-26)
+## Released - Phase 3.5B Tối ưu truy vấn và audit index (2026-11-26)
 
 - Gom INSERT liên kết tài sản Canvas thành batch tối đa 100 dòng, giữ transaction và quyền sở hữu; bổ sung kiểm tra prefix index MySQL chỉ đọc và kiểm thử rollback. Không thay đổi migration.
 
-## Unreleased - Phase 3.5A Sửa đóng gói release (2026-11-26)
+## Released - Phase 3.5A Sửa đóng gói release (2026-11-26)
 
 - Đưa migration baseline vào allowlist release và kiểm thử nội dung, checksum manifest; tiếp tục loại dữ liệu xuất riêng tư. Không thay đổi SQL hoặc schema.
 
-## Unreleased - Phase 3.5A Kiểm tra schema và migration (2026-11-26)
+## Released - Phase 3.5A Kiểm tra schema và migration (2026-11-26)
 
 - Bổ sung audit migration offline, checksum lịch sử và kiểm tra metadata MySQL chỉ đọc theo prefix đã áp dụng. Không thay đổi migration, schema hoặc dữ liệu.
 
-## Unreleased - Phase 3.4E Hồi quy kiến trúc Frontend (2026-11-26)
+## Released - Phase 3.4E Hồi quy kiến trúc Frontend (2026-11-26)
 
 - Bổ sung kiểm thử vòng đời Featured Carousel sau PR #29, bao gồm focus, visibility, tiết kiệm dữ liệu, dispose và mount lại.
 - Không tải trước ảnh ngoài cửa sổ khi carousel dừng; chặn observer trễ và cleanup lặp. Giữ API, schema, giá, giao diện và dependency hiện tại.
 
-## Unreleased - Phase 3.4D Vòng đời Canvas Editor (2026-11-26)
+## Released - Phase 3.4D Vòng đời Canvas Editor (2026-11-26)
 
 - Cô lập listener theo dialog; giải phóng khi đóng, Escape hoặc hủy route, không giữ callback cũ. Chặn mở Fabric/Sound Editor muộn; hủy fetch âm thanh khi đóng.
 - Dọn Clipboard, cache và Stage an toàn, giữ luồng lưu nháp và recovery. Bổ sung tám ca hồi quy; không đổi API, schema, CSS hoặc dependency.
 
-## Unreleased - Phase 3.4C Tách xử lý sự kiện và Clipboard Canvas (2026-11-25)
+## Released - Phase 3.4C Tách xử lý sự kiện và Clipboard Canvas (2026-11-25)
 
 - Tách keyboard handler, helper selection và clipboard action theo từng lần mount; giữ Store, commit, history, session, Fabric và API hiện có.
 - Chặn phím đổi thứ tự layer rơi vào nhánh xóa khi bị khóa; xóa selection cũ khi chuyển cảnh trực tiếp hoặc khởi tạo lại. Mở rộng audit i18n và thêm kiểm thử hồi quy; không đổi CSS, schema hay dependency.
 
-## Unreleased - Phase 3.4B Tách panel Canvas Designer (2026-11-25)
+## Released - Phase 3.4B Tách panel Canvas Designer (2026-11-25)
 
 - Tách Inspector và bảng tài sản khỏi Designer; dùng getter lấy document, quyền, selection và clipboard hiện hành, giữ commit và event handler tại controller.
 - Giữ cấu trúc control, focus, cache thumbnail và cơ chế khóa mẫu; mở rộng kiểm tra i18n sang hai file mới và bổ sung kiểm thử panel. Không đổi API, schema, CSS hoặc dependency.
 
-## Unreleased - Phase 3.4A Điều phối hành động frontend (2026-11-25)
+## Released - Phase 3.4A Điều phối hành động frontend (2026-11-25)
 
 - Tách 56 action thành năm nhóm chuyên biệt, giữ listener và trạng thái hiện hành tại Application Controller; bổ sung dispatcher chống đăng ký trùng.
 - Giữ API, guard bất đồng bộ và lazy loading; mở rộng kiểm tra i18n và thêm tám ca hồi quy. Không thay đổi UI, schema hay dependency.
 
-## Unreleased - Phase 3.3 Chuẩn hóa Designs Repository (2026-11-25)
+## Released - Phase 3.3 Chuẩn hóa Designs Repository (2026-11-25)
 
 - Tách mapping SQL, helper transaction, tài sản và checkout context khỏi MySqlDesignsRepository; giữ class, export cũ, SQL và phạm vi transaction.
 - JSON Repository chờ callback validation bất đồng bộ trước khi lưu, đồng nhất với MySQL; bổ sung kiểm thử contract và MySQL QA. Không đổi API, schema, dependency hoặc giao diện.
 
-## Unreleased - Phase 3.2B Tách trách nhiệm thiết kế (2026-11-25)
+## Released - Phase 3.2B Tách trách nhiệm thiết kế (2026-11-25)
 
 - Tách hash, projection, chính sách khóa chỉnh sửa và preflight khỏi DesignsService; giữ constructor, method, export và callback transaction cũ.
 - Bổ sung sáu ca hồi quy về quyền xuất bản, tài sản, projection và khóa mẫu; không đổi API, schema, GUI hoặc chính sách production.
 
-## Unreleased - Phase 3.2A Tách phụ thuộc cấu hình (2026-11-25)
+## Released - Phase 3.2A Tách phụ thuộc cấu hình (2026-11-25)
 
 - Đưa policy cấu hình quota, gia hạn và validation thông tin đăng nhập về shared, giữ method và đường import cũ; sửa thông báo mật khẩu tài khoản test cho khớp giới hạn hiện hành.
 - Loại bỏ vòng import tĩnh và ba cạnh phụ thuộc ngược đã ghi nhận; thu hẹp architecture baseline về rỗng, bổ sung sáu ca kiểm thử. Không đổi API, schema, frontend hoặc chính sách production.
 
-## Unreleased - Phase 3.1 Kiểm tra kiến trúc (2026-11-25)
+## Released - Phase 3.1 Kiểm tra kiến trúc (2026-11-25)
 
 - Bổ sung audit AST, baseline cạnh phụ thuộc hiện hữu và quality gate chống phát sinh vòng import tĩnh/phụ thuộc ngược.
 - Ghi nhận hotspot OOP, frontend, repository và pool MySQL; bổ sung sáu ca kiểm thử, không thay đổi runtime hoặc GUI.
 
-## Unreleased - Phase 2.8 Nghiệm thu hồi quy nghiệp vụ (2026-11-25)
+## Released - Phase 2.8 Nghiệm thu hồi quy nghiệp vụ (2026-11-25)
 
 - Bổ sung năm ca liên kết service/repository JSON: duyệt mẫu, Free, Premium, RSVP/gia hạn/lưu trữ, hạ quyền Creator. Tất cả fixture dùng thư mục tạm và không gọi nhà cung cấp thanh toán.
 - Bổ sung ma trận quyền Guest/Sender/Creator/Admin trên HTTP fixture hiện có; kiểm tra từ chối sai role trước khi xử lý báo cáo tài chính MySQL.
 - Tài liệu nghiệm thu phân biệt kết quả CI, QA mô phỏng và điều kiện release production. Không thay đổi nghiệp vụ, schema, cấu hình triển khai hoặc GUI.
 
-## Unreleased - Phase 2.7B Mô phỏng nhất quán hoàn tiền (2026-11-25)
+## Released - Phase 2.7B Mô phỏng nhất quán hoàn tiền (2026-11-25)
 
 - Bổ sung module nội bộ chỉ dành cho MySQL QA cô lập; mặc định tắt, không đăng ký API hoàn tiền hoặc gọi provider.
 - Mô phỏng hoàn toàn phần cho đơn Sandbox có credit chưa tiêu hao, đối soát giao dịch gốc và đảo đúng bút toán Creator trong cùng transaction; giữ biên nhận gốc, khóa checkout và hồ sơ chờ provider.
 - Bổ sung kiểm thử replay, rollback, dữ liệu sai, credit đã dùng và cạnh tranh hai kết nối. Không migration hoặc thay đổi production.
 
-## Unreleased - Phase 2.7A Rà soát hoàn tiền (2026-11-25)
+## Released - Phase 2.7A Rà soát hoàn tiền (2026-11-25)
 
 - Dùng chung chính sách biên nhận với yêu cầu hoàn tiền; từ chối hồ sơ mới khi đơn và bằng chứng nội bộ không nhất quán.
 - Admin xem dữ liệu đối soát quyền, credit và số bút toán Creator; chưa có migration 018 thì báo chưa có dữ liệu credit. Không trả thêm dữ liệu giao dịch cho Buyer.
 - Không thực hiện hoàn tiền, sửa ledger, thu hồi quyền hoặc kích hoạt quota; bổ sung unit và MySQL QA regression, VI/EN.
 
-## Unreleased - Bộ bố cục thiệp Open Me (2026-11-26)
+## Released - Bộ bố cục thiệp Open Me (2026-11-26)
 
 - Thêm ba tài liệu canvas VI/EN chỉnh sửa được với ID ổn định: club-22-invitation, cozy-christmas-invitation, tet-phong-thu; sinh bìa qua pipeline hiện hữu.
 - Giữ binding, ngày/nơi hẹn, tương tác bàn phím, hồi đáp và nhạc chủ động. Nhận đúng slot sự kiện và focus RSVP của bố cục mới.
 - Không thêm sản phẩm vào Catalog/seed, không gán giá, không migration hoặc cập nhật đè nháp/quà cũ. Đã loại đăng ký dữ liệu thử/cờ QA khỏi luồng sản phẩm.
 
-## Unreleased - Điều khiển tên người nhận canvas (2026-11-26)
+## Released - Điều khiển tên người nhận canvas (2026-11-26)
 
 - Thêm vị trí gắn bộ chọn ngôn ngữ/đổi tên cho quà canvas ở chế độ người nhận tự điền tên.
 - Giữ giao diện nhập tên và hồi đáp theo mã nhận riêng; kiểm thử đi qua hành động thật của thiệp, không dùng thanh cảnh của preview.
 
-## Unreleased - Bố cục trình sửa canvas (2026-11-26)
+## Released - Bố cục trình sửa canvas (2026-11-26)
 
 - Tách rail công cụ/thư viện khối, tên cảnh hiện hành, canvas/thuộc tính và thumbnail cảnh; giữ hành động chính trên mobile.
 - Giữ vị trí cuộn lớp khi chọn/đổi tên; quick mode không lộ công cụ layout. Hướng dẫn RSVP theo cấu hình sự kiện, không đổi quyền/lưu/Fabric.
 
-## Unreleased - Không gian quản lý thiệp (2026-11-26)
+## Released - Không gian quản lý thiệp (2026-11-26)
 
 - Gom phần giới thiệu Studio, giữ liên kết đến đúng mục nháp/quà/biên nhận và bộ lọc hiện có.
 - Thẻ quà đã gửi dùng bố cục riêng để nhiều hành động không ép cột tên/nội dung quá hẹp. Không đổi API hay dữ liệu.
 
-## Unreleased - Khám phá và mẫu nổi bật chuyển động (2026-11-26)
+## Released - Khám phá và mẫu nổi bật chuyển động (2026-11-26)
 
 - Hero xoay vòng năm mẫu, mẫu tiếp theo hé sau; giữ hai tab nổi, góc 5° và khung gọn. Tạo thiệp chọn đúng loại và preview giữ nguồn/phiên bản.
 - Mẫu nổi bật chọn tối đa 15 bản ghi Catalog, trượt trái từng thẻ mỗi 5 giây; giữ giá, yêu thích, Tab và vòng đời. Thu gọn bộ lọc và sửa wrap/focus toolbar preview ở cỡ chữ lớn.
 
-## Unreleased - Đồng bộ hệ màu giao diện (2026-11-26)
+## Released - Đồng bộ hệ màu giao diện (2026-11-26)
 
 - Dùng token chung cho nền giấy, bảng trắng, chữ, nút, trạng thái chọn và focus trên website, tài khoản và các vai trò.
 - Giữ màu của canvas/thiệp và các animation; bổ sung stylesheet vào bundle đầy đủ và Catalog. Bỏ qua profile/đầu ra đánh giá giao diện cục bộ trong Git.
 
-## Unreleased - Bố cục trải nghiệm và CTA responsive (2026-11-25)
+## Released - Bố cục trải nghiệm và CTA responsive (2026-11-25)
 
 - Gom tiêu đề, các bước và nút khám phá của phần trải nghiệm trang chủ vào cùng bố cục; xếp dọc trên tablet/điện thoại và giữ bước đang chọn trong thanh cuộn ngang.
 - CTA nổi chuyển từ hàng ngang sang hai nút xếp dọc ở màn hình tối đa 600 px; giữ cỡ chữ, icon và vùng chạm trên điện thoại, căn cụm công cụ phía trên CTA.
 - CTA trang Bảng giá hiện ổn định sau phần giới thiệu; giữ logic ẩn ở footer, hiện lại khi cuộn lên và nhường chỗ cho hộp thoại. Bổ sung kiểm thử hồi quy điều kiện hiển thị.
 
 
-## Unreleased - Phase 2.6B Bằng chứng thanh toán (2026-11-25)
+## Released - Phase 2.6B Bằng chứng thanh toán (2026-11-25)
 
 - Chuẩn hóa reference của payOS giữa inquiry và webhook; kiểm tra ID link, không tự xác nhận khoản chuyển nhiều lần.
 - Chặn dữ liệu MoMo bị ép kiểu thành thành công; replay khác reference bị từ chối trước khi ghi. Hỗ trợ đối soát đơn bị mất ACK tạo link.
 - Không migration, không mở khóa checkout hoặc kích hoạt quota production; thêm unit và MySQL QA regression.
 
-## Unreleased - Phase 2.6A Đối soát biên nhận (2026-11-25)
+## Released - Phase 2.6A Đối soát biên nhận (2026-11-25)
 
 - Kiểm tra biên nhận khớp đơn đã thanh toán, intent, nhà cung cấp, số tiền và mã tham chiếu; dùng chung điều kiện với báo cáo ngoại lệ Admin.
 - Hiển thị mã đơn, ngày xác nhận UTC, nhãn thử nghiệm và lưu ý không phải hóa đơn VAT; giữ giao diện VI/EN và nút in hiện tại.
 - Không migration, không sửa dữ liệu lịch sử hoặc thay đổi chính sách thanh toán; bổ sung kiểm thử unit, MySQL QA và browser.
 
-## Unreleased - Sửa kiểm thử trình duyệt CI của PR #28 (2026-11-25)
+## Released - Sửa kiểm thử trình duyệt CI của PR #28 (2026-11-25)
 
 - Giữ nhãn và bộ chọn bộ lọc trên cùng hàng ở màn hình hẹp để thẻ mẫu đầu tiên vẫn xuất hiện trong màn hình 390 px ở cả VI/EN.
 - Khôi phục vùng chạm tối thiểu 44 px cho Undo/Redo của Editor trên màn hình nhỏ.
@@ -1506,104 +1402,104 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Kiểm thử nhận quà Canvas dùng nút trong thiệp, xác minh không có thanh chuyển cảnh/CTA bên ngoài và giữ kiểm tra điều hướng, tải dữ liệu, hồi đáp độc lập với Auth/Catalog.
 
 
-## Unreleased - Phase 2.5B Cảnh báo hết hạn và gia hạn (2026-11-25)
+## Released - Phase 2.5B Cảnh báo hết hạn và gia hạn (2026-11-25)
 
 - Cảnh báo Sender khi thiệp còn tối đa 7 ngày; gia hạn một lần theo cấu hình 0–30 ngày, mặc định tắt.
 - Kiểm tra chủ thiệp, trạng thái và hạn hiện tại trong thao tác ghi; giữ link, RSVP và quyền truy cập. MySQL cập nhật cột thời hạn cùng payload.
 - Không mở lại thiệp đã đóng, không thay đổi giá hoặc quyền Premium, không migration.
 
-## Unreleased - Phase 2.5A Vòng đời và kho thiệp (2026-11-25)
+## Released - Phase 2.5A Vòng đời và kho thiệp (2026-11-25)
 
 - Sender có thể lưu trữ/đưa về danh sách thiệp hết hạn hoặc thu hồi, giữ nội dung, lời đáp, RSVP và trạng thái đóng.
 - Backend từ chối thời hạn không hợp lệ; kiểm tra lại thu hồi khi đọc tài nguyên Canvas MySQL. Kiểm tra chủ thiệp và trạng thái trong thao tác ghi.
 - Không migration, không tự gia hạn hoặc hoàn lượt; chưa thay đổi điều khoản Free/Premium. Thêm kiểm thử JSON, MySQL và giao diện VI/EN.
 
-## Unreleased - Gộp tài liệu frontend hiện hành (2026-11-25)
+## Released - Gộp tài liệu frontend hiện hành (2026-11-25)
 
 - Thay 25 ghi chú UI/kiểm kê theo phase hoặc phiên bản cũ bằng một hướng dẫn bảo trì frontend, liên kết với Canvas, API, icon và vận hành hiện hành.
 - Giữ các hợp đồng về tài liệu Canvas, snapshot, media bất biến, quyền, CAS, thao tác lớp và khả năng tiếp cận; lịch sử chi tiết tiếp tục nằm trong Git.
 
-## Unreleased - Dọn đầu ra build web không còn dùng (2026-11-25)
+## Released - Dọn đầu ra build web không còn dùng (2026-11-25)
 
 - Build ghi đủ manifest JS/CSS và dọn tệp sinh ra không thuộc bản hiện tại hoặc bản liền trước, gồm các bản nén; giữ nguyên URL còn được tham chiếu.
 - Bỏ qua dọn khi manifest cũ thiếu/hỏng; không đi theo liên kết thư mục/tệp và kiểm đường dẫn trước khi xóa. Bổ sung kiểm thử bảo toàn đầu ra và giới hạn phạm vi dọn.
 
-## Unreleased - Loại tài nguyên QA và dữ liệu công cụ đã cũ (2026-11-25)
+## Released - Loại tài nguyên QA và dữ liệu công cụ đã cũ (2026-11-25)
 
 - Bỏ 64 tệp minh chứng trong tài nguyên web, gói xuất 50 icon không còn được đọc và script chèn changelog một lần đã hoàn tất.
 - Chặn thư mục tài nguyên QA trong Git và gói nguồn; giữ media sản phẩm, fixture hồi quy, dữ liệu và các gói nâng cấp còn được dùng.
 
-## Unreleased - Kiểm thử chuyển động có thể chạy lại (2026-11-25)
+## Released - Kiểm thử chuyển động có thể chạy lại (2026-11-25)
 
 - Giữ kiểm thử hợp đồng, tương thích bản cũ, tài nguyên ảnh và xung đột gói cập nhật cho 56 icon.
 - Thêm lệnh kiểm hình học trên renderer thật bằng Chrome/Chromium hoặc WebKit; tự mở cổng trống, không dùng DB/tài khoản/phiên QA đã lưu và không sinh minh chứng vào repo. Bổ sung hướng dẫn bảo trì ngắn thay các báo cáo theo đợt.
 
-## Unreleased - Gói cập nhật thư viện 56 icon có kiểm phiên bản (2026-11-25)
+## Released - Gói cập nhật thư viện 56 icon có kiểm phiên bản (2026-11-25)
 
 - Tạo gói cập nhật cho đúng 56 ID hiện hữu, giữ trạng thái và thứ tự thư viện; yêu cầu revision và fingerprint của dữ liệu trước sửa.
 - Bộ áp dụng kiểm toàn bộ ID, số lượng, phụ thuộc và xung đột; giữ cơ chế chạy lại và hoàn tác theo lịch sử. Không kèm gói dữ liệu hoặc cấu hình chỉ dành cho một máy cục bộ.
 
-## Unreleased - Chỉnh chuyển động 56 icon Studio (2026-11-25)
+## Released - Chỉnh chuyển động 56 icon Studio (2026-11-25)
 
 - Dựng lại hoặc tinh chỉnh 50 vector và 6 mẫu ảnh theo điểm gắn, vùng che, lớp trước/sau và nhịp vật liệu; giữ ID, khả năng chọn một vật thể và hai dòng điều khiển của vector.
 - Đổi nhãn mặt dây chuyền, bồ câu và sao, giữ từ khóa cũ; tim mới mặc định tắt xoay, quà/giấy chạy một lượt và tia cát kết thúc cùng lượng cát.
 
-## Unreleased - Cấu trúc icon chuyển động có phiên bản (2026-11-25)
+## Released - Cấu trúc icon chuyển động có phiên bản (2026-11-25)
 
 - Thêm tư thế đường nét đồng cấu, vùng che theo biên, tư thế nghỉ và lớp ảnh nội bộ đã duyệt; giữ bộ đọc cấu hình cũ và các giới hạn dữ liệu hiện hành.
 - Ngòi đi theo chính chiều dài đường mực; dựng hình, ảnh bìa và chế độ giảm chuyển động dùng cùng cấu trúc bộ phận. Bổ sung cách cập nhật đường nét cho trình duyệt chưa hỗ trợ nội suy trực tiếp, có dừng và giải phóng theo cảnh.
 
-## Unreleased - Dọn repo và tách tệp phát sinh (2026-11-25)
+## Released - Dọn repo và tách tệp phát sinh (2026-11-25)
 
 - Loại các gallery/mẫu thử, ảnh/video, báo cáo và script QA theo đợt; giữ tài nguyên sản phẩm, giấy phép và fixture hồi quy đang dùng.
 - Chặn thư mục bằng chứng phát sinh trong Git và gói nguồn, chuyển báo cáo dựng artwork vào local; cập nhật liên kết tài liệu và bỏ mục đóng gói trùng.
 
-## Unreleased - Thiệp nhận quà sát mép trên điện thoại (2026-11-25)
+## Released - Thiệp nhận quà sát mép trên điện thoại (2026-11-25)
 
 - Điện thoại và màn hình dọc dùng toàn bộ chiều rộng, bỏ khoảng đệm và góc bo tạo viền trắng. Nền thiệp kéo hết chiều cao màn hình khi nội dung ngắn, đổi theo màu cảnh đang mở.
 - Chỉ căn giữa/giới hạn chiều cao trên màn hình rộng từ 1025 px và tỷ lệ ngang/dọc từ 3:2; điện thoại xoay ngang vẫn ưu tiên sát mép. Giữ đúng tỷ lệ nội dung, cuộn dọc và responsive của chữ/form, không cắt thiệp hoặc sửa snapshot.
 
-## Unreleased - Link nhận quà không hiển thị điều hướng cảnh (2026-11-25)
+## Released - Link nhận quà không hiển thị điều hướng cảnh (2026-11-25)
 
 - Không dựng thanh tiến trình, các nút chọn cảnh và nhãn số cảnh trên link nhận quà; người nhận chuyển cảnh bằng các tương tác nằm trong thiệp.
 - Bỏ bộ chọn ngôn ngữ, thông báo chuyển tiếp, nút báo cáo và khối gợi ý/tạo quà nằm ngoài thiệp ở trang Canvas nhận quà. Giữ tương tác trong thiệp, âm thanh/chuyển động khi có cấu hình và RSVP của thiệp mời.
 - Giữ điều hướng cảnh trong chế độ xem thử, các hiệu ứng chuyển cảnh, phản hồi lỗi cần thiết và luồng hồi đáp hiện có.
 
-## Unreleased - Ô cảnh nhỏ gọn và bố cục link nhận quà (2026-11-25)
+## Released - Ô cảnh nhỏ gọn và bố cục link nhận quà (2026-11-25)
 
 - Giảm ô cảnh xuống khoảng 128 × 64 px, thumbnail nhỏ hơn, tên tối đa hai dòng và có tooltip; giữ nút ba chấm trong ô và vùng chạm 44 px trên màn hình nhỏ.
 - Canvas gửi qua link vốn co giãn theo chiều rộng, chữ tối thiểu 16 px và tự nới chiều cao khi nội dung dài. Bổ sung khung nhận quà theo tỷ lệ thiệp, chiều cao màn hình và giới hạn tác giả; giảm khoảng đệm đầu trang để nút mở không bị đẩy quá xa trên máy tính.
 - Giữ cuộn dọc, thứ tự lớp, nội dung/snapshot và quyền mở/hồi đáp; preview và Editor không thay đổi tỷ lệ thiết kế. Không thay đổi dữ liệu thiệp hoặc cơ chế gửi link.
 
-## Unreleased - Menu cảnh gọn và chuyển cảnh trong Editor (2026-11-25)
+## Released - Menu cảnh gọn và chuyển cảnh trong Editor (2026-11-25)
 
 - Đặt nút ba chấm dọc bên trong từng ô cảnh; menu mở nổi phía trên/cạnh nút, không kéo dài dải cảnh hoặc làm vùng thiệp co lại. Đóng khi bấm ngoài, Escape, cuộn hay đổi kích thước màn hình.
 - Chọn cảnh khác trong Editor có hiệu ứng hiện nhẹ 180 ms; không chạy lại khi chỉ chọn/chỉnh một lớp, không thay đổi mức thu phóng, hủy đúng khi đổi nhanh hoặc yêu cầu giảm chuyển động. Xem thử/nhận quà tiếp tục dùng hiệu ứng từng cảnh đã cấu hình.
 
-## Unreleased - Không gian chỉnh sửa thích ứng màn hình (2026-11-25)
+## Released - Không gian chỉnh sửa thích ứng màn hình (2026-11-25)
 
 - Gọn thanh thao tác: giữ Lưu/Xem trước/Xuất bản, chuyển chế độ và các công cụ mở rộng vào menu Công cụ; bỏ tiêu đề/hướng dẫn lặp quanh Canvas và chỉ hiện mô tả lưu khi cần chú ý.
 - Bố cục chỉnh sửa vừa chiều cao màn hình, các bảng cuộn riêng, thiệp tự vừa khung; dưới 1024 px dùng các bảng mở theo mục, có khóa focus và đóng bằng Escape. Cá nhân hóa nhanh vẫn giữ bảng nhập nội dung.
 - Thu gọn phần hiệu ứng và hướng dẫn biến tên, bỏ mô tả nhạc/hiệu ứng thừa; giữ thông tin lỗi, giới hạn tải ảnh, quyền chỉnh sửa, nhập danh sách và trạng thái lưu. Không thay đổi dữ liệu thiệp, API hay quyền.
 
-## Unreleased - CTA ở chi tiết mẫu (2026-11-25)
+## Released - CTA ở chi tiết mẫu (2026-11-25)
 
 - Trang chi tiết mẫu dùng một popup “Tạo thiệp ngay” màu tím, không khung nền, cùng nhịp đập/gợn sóng và chuyển động vào/ra của thư viện.
 - Popup dùng đúng mẫu, chế độ nhanh và phiên bản đang xem; ẩn trong lúc tải/lỗi, khi footer xuất hiện hoặc mở xem thử, hiện lại khi rời footer/đóng xem thử. Rời trang chi tiết trả lại đích tạo thiệp mới.
 
-## Unreleased - Menu và chuyển trang nhẹ (2026-11-25)
+## Released - Menu và chuyển trang nhẹ (2026-11-25)
 
 - Bỏ mục “Cách hoạt động” ở menu desktop và menu thu gọn; giữ phần hướng dẫn trong trang chủ.
 - Khi đi giữa các trang công khai, giữ nội dung hiện tại trong lúc tải và chỉ đổi bố cục/cuộn khi trang mới sẵn sàng, kèm hiệu ứng hiện nhẹ 220 ms và thanh báo tải nhỏ nếu phải chờ.
 - Hủy hiệu ứng cũ khi chuyển nhanh, tôn trọng tùy chọn giảm chuyển động; liên kết cùng trang không dựng lại toàn bộ nội dung, giữ cảnh báo rời trình chỉnh sửa và vị trí quay lại thư viện.
 
-## Unreleased - CTA tạo thiệp trong thư viện (2026-11-25)
+## Released - CTA tạo thiệp trong thư viện (2026-11-25)
 
 - Thêm nút “Tạo thiệp ngay” ở đầu thư viện, dẫn đến trình tạo thiệp. Popup chỉ hiện khi nút đầu trang bị khuất từ 50% trở lên, tính cả phần bị header cố định che; cuộn lên thì ẩn popup.
 - Thư viện dùng một CTA nổi tạo thiệp, giữ hiệu ứng vào/ra, nhịp chậm và điều kiện ẩn tại footer/modal. Đổi nhãn “Tạo mẫu ngay” thành “Tạo thiệp ngay”, đồng bộ VI/EN.
 - CTA nổi là nút tím chữ trắng, không có khung nền bên ngoài, kèm nhịp đập và vòng sóng tím chậm; nền thư viện trung tính và từng thẻ mẫu có viền riêng, chữ/giá rõ hơn.
 
-## Unreleased - Chuyển động CTA từ banner xuống cụm nổi (2026-11-25)
+## Released - Chuyển động CTA từ banner xuống cụm nổi (2026-11-25)
 
 - Thêm nhịp đập và vòng sóng lan ngắn cho hai CTA, giữ vùng bấm cố định; khi cần ẩn, cả cụm trượt phải rồi mới biến mất. Hủy đúng chuyển động khi cuộn ngược nhanh và hỗ trợ reduced motion.
 - Khi hiện lại, CTA trượt từ mép phải vào; đảo chiều liên tục dùng vị trí hiện tại để không giật. Lần rời banner đầu tiên vẫn dùng chuyển động từ banner.
@@ -1612,51 +1508,51 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Giữ đích và chức năng các nút hiện có; trang khác tiếp tục tránh che nội dung, trang chủ chỉ ẩn ở footer thật/modal, không thêm khoảng đệm hoặc dịch chuyển bố cục trang.
 - Tạm ngăn tương tác trong lúc nút đang di chuyển, bỏ hiệu ứng khi người dùng yêu cầu giảm chuyển động; hủy sạch chuyển động khi đổi trang hoặc ẩn cụm nút.
 
-## Unreleased - Creator, bố cục trang và ảnh thư viện (2026-11-25)
+## Released - Creator, bố cục trang và ảnh thư viện (2026-11-25)
 
 - Đồng bộ trang Creator với màu/font Momevia, thêm hướng dẫn tạo mẫu, trạng thái bộ sưu tập và phản hồi thao tác; giữ nội dung form khi chuyển khu vực và quay về Creator sau đăng nhập.
 - Bỏ khoảng đệm thừa dưới trang; nút nổi nhường chỗ cho nội dung, footer, modal và các luồng tài khoản/quản lý/thiết kế/nhận quà. Chỉ giữ chiều cao dự phòng khi nội dung đang tải.
 - Thêm ảnh bìa WebP theo kích thước và mật độ màn hình, giữ lazy loading khi cuộn, tái sử dụng ảnh khi lọc/phân trang và đổi đúng VI/EN. Ảnh nhúng WebP được chuẩn hóa trong bộ nhớ trước khi dựng; ảnh SVG gốc và nội dung quà được giữ nguyên.
 - Rà soát 22 trang/luồng tại 130 vị trí; kiểm 28 ảnh bìa và bổ sung kiểm thử tải ảnh, cache, focus và trạng thái mẫu. Phép đo thư viện 1440/390 px đạt 0 lỗi, 0 cảnh báo; ảnh tải trên mobile giảm khoảng 96%. Không có migration hoặc thay đổi dữ liệu người dùng; chưa kiểm tra thiết bị vật lý/Safari.
 
-## Unreleased - Phase 2.4B4 Mua thêm lượt xuất bản QA (2026-11-24)
+## Released - Phase 2.4B4 Mua thêm lượt xuất bản QA (2026-11-24)
 
 - Migration 019 lưu liên kết đơn đã tiêu hao với intent mua tiếp; khóa chủ tài khoản, giữ khóa cũ và chống tạo đơn mới khi retry.
 - Checkout Canvas/Legacy lấy đề xuất mua thêm từ backend, đồng bộ VI/EN, chỉ mở trên MySQL QA với quota, khóa scope và MoMo Sandbox.
 - Giữ quyền lịch sử, dữ liệu thiệp, Motion Stack và Floating CTA; chưa kích hoạt trên production, chưa hỗ trợ mua lại demo hay giải phóng đơn pending.
 
-## Unreleased - Phase 2.4B3 Quota xuất bản QA (2026-11-24)
+## Released - Phase 2.4B3 Quota xuất bản QA (2026-11-24)
 
 - Migration 018 tạo credit theo entitlement, cấp và tiêu hao cùng transaction ở MySQL Canvas/Legacy.
 - Chỉ bật trên profile MySQL QA cô lập; bảo toàn quyền cũ không có credit, không backfill hoặc thay đổi production.
 - Chưa mở mua thêm lượt, chưa kích hoạt quota production; bổ sung test cạnh tranh, retry và rollback.
 
-## Unreleased - Phase 2.4B2 Khóa checkout theo môi trường (2026-11-24)
+## Released - Phase 2.4B2 Khóa checkout theo môi trường (2026-11-24)
 
 - Thêm khóa checkout theo user/mẫu/sandbox-live, giữ khóa cũ và truy vấn lại đơn cũ đúng scope.
 - Migration 017 bổ sung bảng, không sửa dữ liệu cũ; chỉ bật chính sách sau nghiệm thu và kiểm tra production.
 - Không thay đổi entitlement lịch sử, giá hoặc hạn mức xuất bản.
 
-## Unreleased - Phase 2.4B1 Ranh giới xác nhận thanh toán (2026-11-24)
+## Released - Phase 2.4B1 Ranh giới xác nhận thanh toán (2026-11-24)
 
 - Ghim scope sandbox/live do server xác định vào webhook và đối soát; kiểm tra đơn trong transaction trước ghi dữ liệu hoặc replay.
 - Chỉ trả đường dẫn thanh toán pending đúng scope; giữ lịch sử đơn, quyền cũ và khóa checkout.
 - Chưa đổi schema hoặc tiêu hao lượt Premium; ghi rõ điều kiện migration và chính sách quyền lịch sử trước khi triển khai quota.
 
-## Unreleased - Hai CTA nổi tạo mới và khám phá mẫu (2026-11-24)
+## Released - Hai CTA nổi tạo mới và khám phá mẫu (2026-11-24)
 
 - Giữ nút ổn định trong lúc bấm chuột/touch để form gửi ngay ở lần bấm đầu; focus bằng bàn phím hoặc sau thao tác bấm vẫn đưa control ra khỏi dock khi cần.
 - Thêm ô nổi góc dưới phải với “Tạo mẫu ngay” mở Studio và “Khám phá mẫu ngay” mở thư viện. Luôn hiện khi duyệt trang, ẩn ngay trong các route editor và hiện lại khi rời đi; không tự lấy focus hoặc chuyển thông tin riêng của quà vào đích.
 - Trên điện thoại dùng hai nút cạnh nhau, có safe-area, vùng chạm tối thiểu 44 px, khoảng cuối trang và tránh che control đang focus. Giữ màu/font Momevia; CSS có trong cả bundle đầy đủ và bundle catalog; đủ VI/EN và reduced motion.
 - Bấm thật hai đích, đăng nhập/quay lại tạo mới, canvas thật, năm kích cỡ 320–1440 px và nhận quà/mở hộp/hồi đáp ẩn danh trên MySQL chính đạt. Build/check và 769 unit tests đạt; ảnh và bằng chứng tại `docs/FLOATING_CREATION_CTA.md`.
 
-## Unreleased - Đưa 50 element động vào MySQL cục bộ (2026-11-24)
+## Released - Đưa 50 element động vào MySQL cục bộ (2026-11-24)
 
 - Cập nhật đúng thư viện `momevia_dev` đang phục vụ Studio 4100: 50 ID mới và tim; API có 293 element / 56 mục Chuyển động. Dùng gói baseline thật với revision/fingerprint, nối thứ tự mới và giữ các hàng thư viện khác.
 - Sao lưu SQL đầy đủ và 14 media, khôi phục thử 36 bảng trên schema riêng và so hash dữ liệu trước khi áp dụng. Lệnh live mới có xác nhận target cụ thể, kiểm checksum, dry-run/áp dụng/rollback; giữ nguyên guard của các lệnh QA cũ. Chạy lại ghi 0, rollback chỉ xem trước.
 - Kiểm đủ 50 mẫu qua Studio, lưu/reload, preview và link quà trên DB chính bằng tài khoản tổng hợp riêng; giữ hash tất cả hàng nghiệp vụ đã có. SQL, tài khoản và cookie giữ trong thư mục private/local được gitignore.
 
-## Unreleased - 50 vật thể động và chuyển động nhiều dòng (2026-11-24)
+## Released - 50 vật thể động và chuyển động nhiều dòng (2026-11-24)
 
 - Thêm đúng 50 thiết kế vector nội bộ, năm nhóm × mười ID; tìm VI có dấu/không dấu và EN trong Thêm → Chuyển động, thumbnail tĩnh, phát thử riêng và chỉnh màu trong cùng mục.
 - Canvas 4 giữ danh sách chuyển động có ID, tối đa ba dòng chính kể cả emphasis cũ; lớp vị trí/vùng bấm tách khỏi chuyển động, xuất hiện và phản hồi. Studio giữ pha từng dòng, hỗ trợ bật/tắt, tham số, phát thử/xóa, lịch sử, lưu/clone và snapshot.
@@ -1664,143 +1560,143 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Gói riêng 51 mục có preview, revision/fingerprint, gián đoạn/chạy tiếp, chạy lại và rollback; chỉ cho phép CLI ghi MySQL QA loopback có opt-in. Seed DB mới và gói cập nhật dùng chung định nghĩa.
 - Đối chiếu SHA nguồn QA với toàn bộ thay đổi từ baseline, kể cả file đã stage/commit và các contract giữ nguyên. Kiểm 50/50 Studio/preview/player, API MySQL và Admin; đo ma trận tim, kết hợp góc/opacity, reduced motion, thao tác di động, frame pacing và chi phí mở lạnh. Build/check, 767 unit và Canvas browser regression đạt; phạm vi và giới hạn thiết bị/trình duyệt được ghi trong `docs/ANIMATED_ELEMENTS_50.md`. Chưa phát hành ra môi trường người dùng thật.
 
-## Unreleased - Phase 2.4A Đối soát xuất bản (2026-11-24)
+## Released - Phase 2.4A Đối soát xuất bản (2026-11-24)
 
 - API chỉ đọc số thiệp đã lưu theo mẫu và chủ thiệp trên MySQL, tách legacy và Canvas; không suy ra số lượt còn lại.
 - Chặn trả lại checkout sandbox/live khác môi trường, giữ nguyên khóa giao dịch để đối soát.
 - Không tiêu hao entitlement, không thay đổi dữ liệu hoặc schema; bổ sung kiểm thử trước khi áp dụng hạn mức.
 
-## Unreleased - Phase 2.3B Vòng đời quyền sử dụng (2026-11-24)
+## Released - Phase 2.3B Vòng đời quyền sử dụng (2026-11-24)
 
 - Thống kê quyền live, sandbox, demo và chưa xác định; phân biệt active, revoked và inactive, với API chỉ đọc theo chủ quyền hoặc Admin.
 - Dùng chung điều kiện entitlement cho kiểm tra quyền và transaction xuất bản; không cấp lại đơn demo đã thu hồi khi retry.
 - Không đổi quyền lịch sử, schema, giá hoặc khóa thanh toán; cần đối soát trước khi áp dụng chính sách loại quyền thử nghiệm trong production.
 
-## Unreleased - Phase 2.3A Quyền sử dụng mẫu (2026-11-24)
+## Released - Phase 2.3A Quyền sử dụng mẫu (2026-11-24)
 
 - Tách fixture browser cho phản hồi methods rỗng/không cấp demo khỏi quyền demo được bật rõ ràng để kiểm tra cấp license về sau trong cùng luồng.
 - Chỉ cấp giao dịch demo mới khi cả hai cờ demo bật, production và thanh toán đều tắt.
 - API kiểm tra quyền mẫu theo người dùng đã xác thực; form legacy không suy quyền từ trạng thái đơn hàng và không quảng cáo mua thử khi chưa bật.
 - Không đổi quyền đã mua, giá, số lượt xuất bản, dữ liệu thiệp hay schema MySQL. Tách kiểm soát quyền demo lịch sử và lượt xuất bản sang bước riêng.
 
-## Unreleased - Phase 2.2 RSVP (2026-11-24)
+## Released - Phase 2.2 RSVP (2026-11-24)
 
 - Thêm xác nhận tham dự cho thiệp mời có thông tin sự kiện và mã nhận riêng hoặc tự điền tên.
 - Lưu một trạng thái theo lượt nhận, kiểm tra quyền và hạn sự kiện phía server; chủ thiệp xem thống kê riêng.
 - Không đổi schema MySQL, không mở RSVP trên thiệp cũ hoặc link chung không định danh.
 
-## Unreleased - Phase 2.1B Thông tin sự kiện (2026-11-24)
+## Released - Phase 2.1B Thông tin sự kiện (2026-11-24)
 
 - Bổ sung nhập ngày giờ, múi giờ và địa điểm có cấu trúc cho thiệp mời hỗ trợ; không ép chuyển đổi nháp/thiệp cũ.
 - Kiểm tra ngày giờ, vùng nội dung, thời hạn và chiếu dữ liệu công khai riêng, giữ tương thích trình xem cũ.
 - Bảo toàn dữ liệu khi nhân bản nháp và loại thông tin sự kiện riêng khi tặng lại; RSVP sẽ triển khai sau.
 
-## Unreleased - Phase 2.1A Phân loại thiệp (2026-11-24)
+## Released - Phase 2.1A Phân loại thiệp (2026-11-24)
 
 - Phân biệt loại thiệp và dịp sử dụng; API và danh mục VI/EN có bộ lọc loại thiệp, giữ tương thích với API cũ.
 - Mẫu Creator chưa xác định giữ trạng thái chưa phân loại; không đổi giá, quyền, dữ liệu thiệp hoặc snapshot đã phát hành.
 - Bổ sung kiểm thử phân loại và lọc; nhập thông tin sự kiện và RSVP triển khai ở các bản tiếp theo.
 
-## Unreleased - Phase 1 Security & Production Stability (2026-11-24)
+## Released - Phase 1 Security & Production Stability (2026-11-24)
 
 - Bổ sung preflight production và startup strict opt-in; giữ nguyên dữ liệu, secret và storage hiện có.
 - Mặc định bảo vệ lời đáp thiệp mới, giữ quyền thiệp cũ; kiểm tra Origin, JSON MIME, URL và bảo vệ cache/index của trang thiệp Node.
 - Xử lý lỗi stream ảnh, cấu hình giới hạn pool MySQL; bổ sung test và hướng dẫn Hostinger/Railway tại `docs/PHASE01_SECURITY.md`.
 - 20 test mục tiêu đạt; bộ unit rộng chưa hoàn tất do dependency thiếu. Chưa nghiệm thu production.
 
-## Unreleased - Sửa hồi quy CI PR #26 (2026-11-24)
+## Released - Sửa hồi quy CI PR #26 (2026-11-24)
 
 - Cập nhật dữ liệu kỳ vọng của test vòng đời 28 mẫu theo cấu hình người nhận mặc định của nháp Sender mới; giữ so sánh đầy đủ document, ảnh riêng, lưu/tải lại và snapshot xuất bản.
 - Giữ các ca tương thích template cũ và kiểm tra retry mất ACK độc lập với phần đánh dấu cá nhân hóa mới.
 
-## Unreleased - Đổi dấu phân cách giao diện sang gạch ngang (2026-11-24)
+## Released - Đổi dấu phân cách giao diện sang gạch ngang (2026-11-24)
 
 - Thay dấu chấm nổi phân cách bằng `-` trong giao diện VI/EN, Studio, quyền/trạng thái, thư viện, âm thanh và các lựa chọn tương tác. Nhãn lấy từ phiên bản thư viện cũ cũng hiển thị theo quy tắc mới.
 - Định dạng mẫu câu trước khi ghép tham số; giữ nguyên tên, lời nhắn, nội dung thiệp đã lưu, dữ liệu thư viện gốc, gói cập nhật có hash và các hạt chấm trang trí. Không thay ký tự `*` trong mã/công thức.
 - Build/check, 757 unit tests và trình duyệt cho thiệp tương tác/lượt nhận đạt; đối chiếu 245 mẫu câu VI/EN, tên chứa dấu chấm vẫn được bảo toàn.
 
-## Unreleased - Ba cách ghi tên người nhận (2026-11-24)
+## Released - Ba cách ghi tên người nhận (2026-11-24)
 
 - Lưu chế độ thủ công/danh sách/tự điền theo nháp; nhập XLSX/CSV có xem trước và lỗi dòng gốc; xuất bản một nội dung cho các link cá nhân hoặc một link chung.
 - Thêm biến `{người nhận}`, ô xác nhận tên, khôi phục lượt khi thử lại, quyền theo lượt và kết quả trong Studio. Bảo toàn snapshot cũ, quyền Creator và số chưa đọc.
 - Xuất bảng XLSX an toàn với tên giống công thức, link/QR và danh sách chỉ dành cho chủ. Migration 016 tương thích dữ liệu cũ; cờ bật theo chủ và dừng writer riêng với reader.
 - Build/check, 757 unit, JSON/MySQL + browser và bộ Canvas regression đạt. Có ảnh, số đo trước/sau, backup/migration cục bộ và hướng quay lui tại `docs/RECIPIENT_NAMING.md`.
 
-## Unreleased - Sửa browser regression của CI PR #25 (2026-11-23)
+## Released - Sửa browser regression của CI PR #25 (2026-11-23)
 
 - Cập nhật kiểm tra bìa Hero VI/EN theo biến thể `-catalog.svg` đang dùng, giữ kiểm tra chính xác template và thư mục ngôn ngữ.
 - Ca bìa lỗi chặn đúng URL catalog và xác minh yêu cầu đã bị chặn trước khi kiểm tra giữ bìa/player hiện tại.
 
-## Unreleased - Chốt xác minh chuyển động và bàn phím trên bản chạy (2026-11-23)
+## Released - Chốt xác minh chuyển động và bàn phím trên bản chạy (2026-11-23)
 
 - Xác minh 6 mục vòng lặp vô hạn revision 2 trên DB đang dùng; bảo toàn 34 bảng nghiệp vụ và 11 ảnh hiện có. Bổ sung ảnh bìa DB VI/EN đúng biến thể.
 - Kiểm phím nhanh liên tiếp trong Fabric; giữ vai trò giấy hồi đáp khi sao chép, nguồn/quyền, media và lớp khóa. Build/check và 754 unit đạt; bộ kiểm kéo-thả, vòng lặp, bàn phím, lưu/tải lại và hồi quy Canvas đạt.
 - Ghi nhận tổng 12 commit, backup riêng ngoài Git và bản chạy tại 4100.
 
-## Unreleased - Chuyển động trực tiếp và phím tắt Canvas (2026-11-23)
+## Released - Chuyển động trực tiếp và phím tắt Canvas (2026-11-23)
 
 - Sáu element Chuyển động mặc định lặp vô hạn bằng dữ liệu keyframe; kéo-thả hoặc chèn là chạy ngay trong Studio. Tạm dừng lúc kéo, nhập chữ hoặc ẩn trang; tôn trọng giảm chuyển động, không ghi lại document theo từng khung hình.
 - Có điều khiển lặp và nâng cấp rõ ràng cho element cũ; giữ nguyên snapshot quà đã phát. Gói riêng cập nhật sáu mục theo revision, giữ nguyên gói Natural v2 đã áp dụng.
 - Bổ sung Delete/Backspace, Ctrl/Cmd X/C/V/D/A, di chuyển bằng mũi tên/Shift, undo/redo và lưu; có nút sao chép/cắt/dán. Không chiếm phím khi đang nhập chữ, không sửa lớp khóa hoặc vượt quyền Creator.
 - Fabric nhận bàn phím trên vùng vẽ, hỗ trợ nhân bản/cắt/sao chép/dán/xóa/chọn nhiều và undo/redo tạm; chỉ chuyển thành document khi Áp dụng. Giữ ảnh riêng, artwork, binding, nguồn và policy.
 
-## Unreleased - Giữ đúng biến thể bìa từ DB khi đổi ngôn ngữ (2026-11-23)
+## Released - Giữ đúng biến thể bìa từ DB khi đổi ngôn ngữ (2026-11-23)
 
 - Gắn variant vào URL ảnh trước khi tạo thuộc tính dịch, giữ metadata i18n hợp lệ. Danh mục lấy đúng khung ngang và kệ mùa lấy đúng khung mùa từ cùng phiên bản DB.
 - Kiểm hồi quy cả nguồn revision công khai và snapshot thư viện; thêm lượt kiểm chỉ đọc URL ảnh VI/EN và ảnh 4100 sau tải đầy đủ.
 
-## Unreleased - Bằng chứng bản chạy 4100 đầy đủ (2026-11-23)
+## Released - Bằng chứng bản chạy 4100 đầy đủ (2026-11-23)
 
 - Lưu kiểm tra chỉ đọc 21 mẫu từ DB thật, VI/EN, bìa và ba cảnh; ảnh danh mục được chụp sau khi các thẻ và ảnh tải đầy đủ. Không tạo hay sửa bản ghi người dùng.
 
-## Unreleased - Áp dụng mẫu vào DB đang dùng và kiểm 4100 (2026-11-23)
+## Released - Áp dụng mẫu vào DB đang dùng và kiểm 4100 (2026-11-23)
 
 - Cập nhật 87 mục thư viện trong momevia_dev theo snapshot/revision đã rà; backup đủ 36 bảng và 4 ảnh trước ghi. Giữ thứ tự thật, 34 bảng nghiệp vụ và byte ảnh cũ; chạy lại ghi thêm 0 mục.
 - Kiểm 21 mẫu từ DB thật, VI/EN và ba cảnh bằng bàn phím trên 4100. Lưu ảnh và báo cáo; unit bổ sung đạt 746/746.
 - Quy định LF cả SVG EN để build không tạo thay đổi giả trên Windows; giữ bí mật và backup riêng ngoài Git.
 
-## Unreleased - Mẫu quà tự nhiên · 8/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 8/8 (2026-11-23)
 
 - Lưu bằng chứng trực quan, sổ nguồn và kết quả áp dụng trên DB đang dùng; không đưa backup riêng hoặc bí mật vào Git.
 
-## Unreleased - Mẫu quà tự nhiên · 7/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 7/8 (2026-11-23)
 
 - Bổ sung kiểm hồi quy cho 21 mẫu, 243 element, ảnh tùy chọn, quyền, DB và tải trang.
 
-## Unreleased - Mẫu quà tự nhiên · 6/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 6/8 (2026-11-23)
 
 - Thêm gói cập nhật theo revision, backup toàn DB, đối chiếu nội dung Admin và bảo toàn thứ tự thật.
 
-## Unreleased - Mẫu quà tự nhiên · 5/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 5/8 (2026-11-23)
 
 - Giữ ảnh người gửi, nguồn/quyền qua initializer/restyle; chỉ tải dữ liệu preview khi mở.
 
-## Unreleased - Mẫu quà tự nhiên · 4/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 4/8 (2026-11-23)
 
 - Giữ artwork/effect, ảnh contain, tọa độ lẻ và kiểu hồi đáp trong Studio/Fabric/trình nhận.
 
-## Unreleased - Mẫu quà tự nhiên · 3/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 3/8 (2026-11-23)
 
 - Thêm bộ lọc element và đưa ảnh thư viện qua upload riêng của chủ nháp, kiểm hash và chống lặp.
 
-## Unreleased - Mẫu quà tự nhiên · 2/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 2/8 (2026-11-23)
 
 - Dựng lại 21 mẫu ba cảnh và bìa danh mục/theo mùa từ cùng document.
 
-## Unreleased - Mẫu quà tự nhiên · 1/8 (2026-11-23)
+## Released - Mẫu quà tự nhiên · 1/8 (2026-11-23)
 
 - Bổ sung ảnh, hoa lá, chất liệu và đồ họa có nguồn/giấy phép; giữ tệp hash cũ.
 
-## Unreleased - Bỏ nút tạm dừng chuyển mẫu ở trang chủ (2026-11-23)
+## Released - Bỏ nút tạm dừng chuyển mẫu ở trang chủ (2026-11-23)
 
 - Chỉ bỏ nút Tạm dừng/Tiếp tục dưới hình mẫu; giữ nguyên hiệu ứng, tự chuyển mẫu và ba nút chọn mẫu. Cập nhật kiểm thử theo giao diện này.
 
-## Unreleased - Chuyển tiếp cuộn ở biên các cột thư viện (2026-11-23)
+## Released - Chuyển tiếp cuộn ở biên các cột thư viện (2026-11-23)
 
 - Cả danh sách, biểu mẫu và xem trước của Thư viện canvas/Âm thanh cho phép cuộn tiếp toàn trang khi cột đã đến đầu hoặc cuối. Khi cột còn khoảng cuộn, trang và các cột khác đứng yên.
 - Kiểm bằng wheel hai hướng trên cả sáu vùng cuộn trong MySQL QA; xác minh thêm ba vùng Âm thanh trên ứng dụng local 4100, không sửa metadata Admin.
 
-## Unreleased - Đồng bộ riêng giao diện Âm thanh (2026-11-23)
+## Released - Đồng bộ riêng giao diện Âm thanh (2026-11-23)
 
 - Dùng cùng bố cục và thành phần ba cột như các tab Canvas khác: danh sách, thông tin mục và nghe thử; thanh Lưu/Tắt hoặc Bật/Bỏ thay đổi/Nghe thử theo cùng phương pháp thao tác.
 - Bỏ mã nội bộ, phiên bản và mã băm khỏi phần hiển thị âm thanh. API, bằng chứng nguồn, quyền Admin, revision và media giữ nguyên.
@@ -1808,7 +1704,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Nghe thử dùng bộ phát hiện có, bổ sung âm lượng và tiến độ xem thử; mở tab vẫn im lặng và chọn sẵn thông tin bài đầu tiên.
 - Bỏ danh sách dịch vụ tham khảo khỏi giao diện nghe thử; chỉ giữ nguồn và giấy phép của mục đang chọn. Hai bộ lọc Loại âm thanh/Trạng thái nằm cùng hàng, giữ kích thước chạm trên mobile.
 
-## Unreleased - Cuộn và bố cục thư viện Admin (2026-11-23)
+## Released - Cuộn và bố cục thư viện Admin (2026-11-23)
 
 - Giữ các nút danh sách Canvas/Âm thanh khi chỉ đổi lựa chọn; các cột desktop cuộn độc lập và giữ bản nháp, bộ lọc, vị trí cuộn khi đổi tab.
 - Giữ nhóm thông tin mở, tiêu điểm và vị trí con trỏ qua cập nhật/lưu Ctrl+S; khóa ô âm thanh trong lúc chờ phản hồi lưu để không mất chỉnh sửa mới.
@@ -1816,7 +1712,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Sửa cùng nguyên nhân dựng lại nút trong danh sách lớp Studio; ca browser kiểm trực tiếp DOM và cuộn với hơn 30 lớp.
 - Ca kiểm tra panel dùng schema MySQL QA riêng có thư viện hợp lệ, kiểm API trước UI; giữ nguyên các assertion. Kiểm JSON cũ tiếp tục chạy riêng. Không chạy migration trên DB vận hành để phục vụ ca này.
 
-## Unreleased - SFX và nhạc nguồn tác giả (2026-11-23)
+## Released - SFX và nhạc nguồn tác giả (2026-11-23)
 
 - Bộ chọn SFX dùng 50 tệp v2 nhập từ tác giả bên ngoài, có bản thu vật thật/thiên nhiên, hiệu ứng giao diện và nhạc hiệu; giữ nguyên âm v1 đã ghim trong quà cũ.
 - Thêm 50 bản nhạc theo chủ đề: 44 CC0 từ Alex McCulloch / Pro Sensory và Emma_MA, 6 bản Hàn từ Korea Copyright Commission với ghi công, có cả nhạc có lời; bộ chọn mới không dùng các vòng nhạc tự tổng hợp. Mười ID nhạc cũ vẫn đọc/phát được để không đổi quà đã gửi.
@@ -1826,61 +1722,61 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Hiện nguồn nhạc trong Studio và player; hiển thị đúng phút/giây cho bản dài, bảo toàn lựa chọn cũ khi mở nháp, sửa tràn ngang thanh nhạc/credit trên mobile.
 - Kiểm chứng và danh mục được gom tại `docs/SYSTEM_CONTENT_INVENTORY_20261122.md`; raw downloads và công cụ QA nằm trong `local/`, không đóng gói. Chưa nghe duyệt bởi người hoặc kiểm trên thiết bị di động thật.
 
-## Unreleased - Canvas Mobile History V16 (2026-11-23)
+## Released - Canvas Mobile History V16 (2026-11-23)
 
 - Đặt hai nút Hoàn tác/Làm lại bên cạnh vùng Canvas khi chỉnh bố cục trên mobile (320–800px), vùng chạm 48px; không làm chật header. Desktop và chế độ điền nhanh giữ nguyên bố cục.
 - Đồng bộ trạng thái disabled của toàn bộ nút Undo/Redo từ cùng Canvas store, tránh tình trạng nút mobile không phản ánh lịch sử thực.
 - Bổ sung nhãn VI/EN ngắn gọn, focus-visible rõ ràng và regression test cho responsive, touch target và trạng thái history.
 - Không thay đổi cấu trúc tài liệu, API lưu nháp, phân quyền, thanh toán, nhạc hoặc hệ thống undo/redo hiện tại.
 
-## Unreleased - V15: Canvas mobile bottom sheet và keyboard accessibility (2026-11-23)
+## Released - V15: Canvas mobile bottom sheet và keyboard accessibility (2026-11-23)
 
 - Nâng cấp các bảng Thêm, Lớp, Thuộc tính và Cảnh trên mobile thành bottom sheet có nền che, chạm nền để đóng, tránh chạm nhầm vùng Canvas phía sau.
 - Chuẩn hóa vòng focus bằng Tab/Shift+Tab; khi mở ưu tiên nút Đóng, khi đóng trả focus về nút đã mở, đóng khi đổi breakpoint và hoàn nguyên `inert` nếu rời Designer.
 - Trong lúc sheet mở, chặn shortcut Undo/Redo/chỉnh lớp đi xuyên xuống Canvas; Escape đóng sheet trước thay vì huỷ thao tác nền.
 - Tách logic điều hướng focus sang `mobile-sheet.js`, thêm 10 unit regression test và mở rộng browser regression ở 320/390/768px. Không thay đổi API, dữ liệu thiệp, thanh toán hoặc OAuth.
 
-## Unreleased - V14.1: Khắc phục browser regression Preview (2026-11-23)
+## Released - V14.1: Khắc phục browser regression Preview (2026-11-23)
 
 - Sửa thứ tự thao tác trong `tests/browser/home.mjs`: mở hộp thoại Preview trước, đợi hiển thị rồi mới đọc CTA “Dùng mẫu”; tránh Playwright chờ 30 giây vì dialog chưa mở.
 - Thêm unit guard kiểm tra thứ tự `Enter → dialog visible → CTA href` để hạn chế tái diễn lỗi trong CI. Giữ nguyên code ứng dụng, API, Canvas và dữ liệu người dùng.
 
-## Unreleased - V14: Xem trước và tạo thiệp liền mạch (2026-11-23)
+## Released - V14: Xem trước và tạo thiệp liền mạch (2026-11-23)
 
 - Bổ sung CTA “Dùng mẫu” ngay trong hộp thoại xem trước thiệp ở trang chủ và trang chi tiết, giảm thao tác đóng modal rồi tìm lại nút tạo.
 - Đồng bộ URL tạo nhanh trong `template-create-url.js`, giữ `versionId` của mẫu Creator, mã hóa ID và đồng bộ lại CTA mỗi khi hero đổi slide.
 - Cải thiện kích thước thao tác và responsive của toolbar xem trước; bổ sung unit test và browser regression cho ba slide. Không đổi API, dữ liệu Canvas, Auth/Zalo hay hệ thống thanh toán.
 
-## Unreleased - Marketing Occasion Discovery V13 (2026-11-23)
+## Released - Marketing Occasion Discovery V13 (2026-11-23)
 
 - Bổ sung bộ liên kết **Khám phá theo dịp** trên trang chủ, lấy số mẫu từ Catalog thật, ưu tiên dịp đang diễn ra và mở đúng bộ lọc `/explore?occasion=...` mà không thêm API hoặc migration.
 - Tối đa 6 chip có tên và nhãn trợ năng VI/EN, vùng bấm từ 46px và cuộn ngang nội bộ trên mobile; không hiển thị số liệu giả lúc tải/lỗi và không dùng emoji.
 - Tách logic chọn dịp ra module thuần, bổ sung 7 unit test và browser regression cho đường dẫn qua Explore trên nhiều kích thước màn hình. Giữ nguyên Auth, Canvas, SFX, Payment, Creator/Admin và các hiệu ứng 3D hiện hữu.
 
-## Unreleased - Marketing Performance V12: Data Saver & Motion (2026-11-23)
+## Released - Marketing Performance V12: Data Saver & Motion (2026-11-23)
 
 - Marketing Hero tạm dừng slideshow/teaser và chuyển nhãn điều khiển sang “Tiếp tục trình chiếu” khi trình duyệt bật `saveData` hoặc `prefers-reduced-data`; vẫn cho phép người dùng chủ động phát, nhưng không bỏ qua `prefers-reduced-motion`.
 - Ngừng tilt/ánh sáng 3D và hủy animation frame khi bật tiết kiệm dữ liệu. Reveal chuyển sang hiển thị ngay, tránh nội dung bị ẩn sau khi tắt motion.
 - Gom kiểm tra ưu tiên chuyển động vào `marketing/motion-preferences.js`, bổ sung test bật/tắt trong phiên và bảo toàn listener lifecycle. Không thay đổi Canvas, API, tài chính, OAuth, giao diện VI/EN hoặc nguồn ảnh/nhạc.
 
-## Unreleased - Sửa logo Zalo Social Login (2026-11-23)
+## Released - Sửa logo Zalo Social Login (2026-11-23)
 
 - Thay biểu tượng Zalo giả (chữ Z) trên `/login` bằng SVG Zalo nhận diện bong bóng thoại và chữ “Zalo” được lưu nội bộ tại `web/assets/brand/zalo.svg`.
 - Giữ nguyên Google, phân quyền OAuth đã cấu hình/chưa cấu hình, trang Đăng ký không có social login; bổ sung CSS và regression test, tài liệu nguồn logo.
 
-## Unreleased - Sửa release smoke-test thiếu bundle Interactive Cards (2026-11-22)
+## Released - Sửa release smoke-test thiếu bundle Interactive Cards (2026-11-22)
 
 - Đóng gói duy nhất `database/updates/interactive-cards-20261122-v1.json` theo allowlist để bài test library rollout chạy được trong bản release độc lập; không đóng gói toàn bộ thư mục updates hoặc dữ liệu vận hành.
 - Bổ sung regression test xác minh bundle có trong release manifest và từ chối đưa tệp update ngoài allowlist vào bản phát hành. Không thay đổi UI, Auth V10, database schema, dữ liệu hay logic rollout.
 
-## Unreleased - Auth Experience V10: tinh chỉnh social login, copy và mật khẩu (2026-11-22)
+## Released - Auth Experience V10: tinh chỉnh social login, copy và mật khẩu (2026-11-22)
 
 - Rút gọn phần mô tả ở `/login` để hiển thị gọn hơn trên desktop; giữ cấu trúc dark split layout và CTA chính của Momevia.
 - Chỉ giữ Google/Zalo ở trang đăng nhập; bỏ hẳn khối social ở trang đăng ký để người dùng tập trung tạo tài khoản bằng email.
 - Thay ký hiệu chữ cái tạm bằng inline SVG gần với nhận diện Google và Zalo, tinh gọn lại khu social login để bớt nặng giao diện.
 - Giảm yêu cầu mật khẩu tối thiểu từ 10 xuống 8 ký tự ở UI, i18n, recovery flow và kiểm tra phía server; cập nhật regression test + cache-bust CSS V10. Không đổi API OAuth, session, database hay phân quyền.
 
-## Unreleased - Auth Experience V9: bố cục tối hai cột theo ảnh tham khảo (2026-11-22)
+## Released - Auth Experience V9: bố cục tối hai cột theo ảnh tham khảo (2026-11-22)
 
 - Khi hợp nhất PR #22, cập nhật browser regression cho header/footer Auth V9: kiểm tra hai link điều khoản ngay trong form, đổi VI/EN ở header và kiểm tra menu mobile trên trang danh mục.
 - Thiết kế lại `/login` và `/register` theo bố cục tham chiếu: nền tối tím–mận có lưới mờ, thẻ giới thiệu bên trái, form glass-card bên phải; giữ nhận diện Momevia, font Plus Jakarta Sans/Inter/Lora và chuyển động nhẹ có tùy chọn reduced motion.
@@ -1888,25 +1784,25 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Chuyển Google/Zalo xuống sau form như bố cục tham khảo, giữ nguyên OAuth allowlist và trạng thái vô hiệu hóa khi backend chưa cấu hình; giữ link Đăng ký ngay, quên mật khẩu, điều khoản và form hỗ trợ.
 - Tạo regression test V9 về layout, i18n, OAuth, responsiveness, reduced motion và cache CSS; cập nhật bài test V8 theo thứ tự UI mới. Không thay đổi API, database, mật khẩu, session hoặc quyền truy cập.
 
-## Unreleased - Sửa hồi quy catalog trong CI PR #22 (2026-11-22)
+## Released - Sửa hồi quy catalog trong CI PR #22 (2026-11-22)
 
 - Giữ DOM thiệp và ảnh bìa đã tải khi bộ lọc trả cùng nội dung, tránh thay ảnh khi chỉ đổi chữ hoa/thường của từ khóa. Bìa, bản dịch và nội dung thay đổi vẫn được cập nhật.
 - Kiểm tra trình duyệt đợi bìa thực sự tải rồi xác minh cả thiệp và ảnh được giữ nguyên qua lần lọc tương đương.
 - Ca lỗi/retry catalog loại bootstrap công khai khỏi HTML fixture để đi qua API thật; vẫn xác minh yêu cầu 503 và tải lại thành công.
 
-## Unreleased - Auth Experience V8: cải thiện form và khôi phục Google/Zalo (2026-11-22)
+## Released - Auth Experience V8: cải thiện form và khôi phục Google/Zalo (2026-11-22)
 
 - Thiết kế lại Login/Register theo layout sáng, tập trung vào form một cột trên desktop và mobile, input 16px, nút 52–54px, khoảng cách/typography đồng bộ, giữ hình 3D hiện có và hỗ trợ reduced motion.
 - Đưa hai lựa chọn Google/Zalo lên trước form email ở cả hai trang. Chỉ tạo liên kết `/api/auth/{provider}` khi backend xác nhận phương thức đã cấu hình; nếu chưa, hiển thị rõ trạng thái vô hiệu hóa thay vì ẩn hoàn toàn.
 - Thêm nhãn VI/EN cho trạng thái OAuth và bộ chia email, loại bỏ logo phụ thuộc vào nguồn ảnh ngoài và các selector `.auth-page` legacy trùng trong `gift.css`; giữ CTA Đăng ký/Đăng nhập ngay, quên mật khẩu và quy trình xác thực phía server.
 - Cập nhật regression test V7 theo contract V8 và thêm kiểm thử OAuth, accessibility, responsive và i18n. Không sửa cookie/session, database, Canvas, Payment hoặc Support API.
 
-## Unreleased - Hợp nhất Canvas/SFX và main cho PR #21 (2026-11-22)
+## Released - Hợp nhất Canvas/SFX và main cho PR #21 (2026-11-22)
 
 - Giữ nhạc nền, SFX và dữ liệu Canvas v3 trong cùng thiết kế/quà; giữ Inspector đã tách module, bản dịch VI/EN và CSS thiệp sau khi hợp nhất hai nhánh.
 - Bổ sung hồi quy cho snapshot có cả nhạc nền và âm tương tác, quyền khóa mẫu Creator, cùng các nút phát/âm lượng độc lập trên trình duyệt.
 
-## Unreleased - Âm thanh Canvas local (2026-11-22)
+## Released - Âm thanh Canvas local (2026-11-22)
 
 - Thêm nút âm thanh, âm khi nhấn độc lập với điều hướng, thư viện 40 WAV gốc CC0 có phiên bản/hồ sơ nguồn/hash và bộ chọn VI/EN.
 - Thêm tải nguồn/tỉa trên thiết bị, waveform, mốc nhập giây, volume, xuất đoạn PCM16 mono 44,1 kHz, undo/autosave và replay upload an toàn.
@@ -1914,7 +1810,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Player preview/public chung mở im lặng, bật âm chủ động, một voice, chuẩn bị âm sau opt-in và hủy yêu cầu cũ. Các quà đã gửi còn đọc/phát khi tạm tắt tạo SFX mới.
 - Bằng chứng, 40 âm, giới hạn trình duyệt/thiết bị và cách chạy tại `docs/SFX_LOCAL_HANDOFF_20261122.md`. Chỉ local, chưa push/deploy.
 
-## Unreleased - Tối ưu tải thiệp local (2026-11-22)
+## Released - Tối ưu tải thiệp local (2026-11-22)
 
 - Đóng gói ESM/CSS có hash, tải phần chỉnh sửa/QR/Creator/Admin theo nhu cầu, dùng metadata Catalog công khai trong HTML và tải bìa đúng viewport.
 - Preview đọc riêng tài liệu VI/EN của một mẫu từ server, giữ nguồn DB, definition đã ghim và cùng player; từ chối mẫu chưa công khai.
@@ -1922,7 +1818,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Sửa CSS modal/toast dùng chung và thông báo lỗi tải style có bản dịch. Kiểm thử 567 unit, Chrome đầy đủ, 96 tổ hợp, 56 ca đồng nhất CSS và 21 ca MySQL fixture.
 - Ngưỡng LCP chốt theo yêu cầu là dưới 2,6 giây. Số đo, giới hạn lab và bằng chứng tại `docs/INTERACTIVE_CARDS_LCP.md`; chỉ local, không push/deploy.
 
-## Unreleased - Thiệp tương tác G0–G5 local (2026-11-22)
+## Released - Thiệp tương tác G0–G5 local (2026-11-22)
 
 - Cải tiến Hai phong bì, Birthday Radiance và Proud of You cho thiết kế mới; thêm Lời mời bên hiên, Cuộn phim ngày ấy và Bản đồ ngày ra trường với nội dung VI/EN, artwork nguyên bản, album tùy chọn và điều hướng đọc được khi giảm chuyển động.
 - Thêm tám recipe ghim phiên bản và chín cụm element trong thư viện hiện hữu; giữ một player cho Studio/preview/public, 10 loại element và các snapshot cũ.
@@ -1932,101 +1828,101 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Giảm tải tệp tĩnh bằng gzip, trì hoãn module thử đổi mẫu, ổn định vị trí footer khi tải và sửa reflow/vùng chạm. Album tùy chọn reset crop đúng ô khi thay ảnh, giữ quy ước ảnh/album cũ và policy Creator.
 - Bàn giao local và bằng chứng tại `docs/INTERACTIVE_CARDS_G0_G5.md`. Giá ba mẫu mới là fixture 0đ, chờ quyết định sản phẩm. LCP lab còn vượt 2,5 giây; thử năm người và thiết bị thật chưa chạy. Không deploy/push/ghi production.
 
-## Unreleased - Auth Experience V7: thống nhất bố cục Login/Register (2026-11-22)
+## Released - Auth Experience V7: thống nhất bố cục Login/Register (2026-11-22)
 
 - Thiết kế lại Login/Register bằng layout hai cột thoáng trên desktop và form một cột khi tablet/mobile: font nhập liệu 16px, nhãn 14px, nút 54px, focus rõ, có thương hiệu Momevia trên mobile và ảnh 3D hiện có chuyển động nhẹ (tôn trọng reduced-motion).
 - Giữ CTA “Đăng ký ngay”, liên kết “Đăng nhập ngay” và Quên mật khẩu. Chỉ hiển thị Google/Zalo khi thực sự được cấu hình; không đặt nút OAuth vô hiệu gây nhầm lẫn.
 - Tập trung toàn bộ CSS Auth tại `auth-pages.css`, loại bỏ lớp override Auth tại `ui-polish.css`, chuẩn hóa CSS còn lại để tránh viết dồn dòng; đưa hai stylesheet vào quality gate, bổ sung kiểm thử layout, accessibility, provider và VI/EN.
 - Không sửa session, xử lý mật khẩu, database, Canvas, Music Library, payment hoặc support workflow.
 
-## Unreleased - Auth Signup CTA & Support Locale UX (2026-11-22)
+## Released - Auth Signup CTA & Support Locale UX (2026-11-22)
 
 - Khôi phục liên kết “Đăng ký ngay” trên trang đăng nhập: sửa selector CSS ẩn nhầm link và đặt CTA đăng ký ngay dưới form, vẫn giữ liên kết quên mật khẩu và đăng nhập ở trang đăng ký.
 - Bỏ bộ chuyển ngôn ngữ riêng trong form hỗ trợ và thông báo gửi yêu cầu thành công; nội dung vẫn dùng ngôn ngữ VI/EN của hệ thống, những hộp thoại khác không đổi.
 - Bổ sung kiểm thử hồi quy markup/CSS, hành vi modal và chuyển ngôn ngữ; không sửa API, dữ liệu đăng ký hay phân quyền.
 
-## Unreleased - Visual System & CSS Quality V5 (2026-11-22)
+## Released - Visual System & CSS Quality V5 (2026-11-22)
 
 - Chuẩn hóa 7 stylesheet trọng điểm (Admin Library, Template Preview, Gift Runtime, Canvas Editor, Recovery, Conflict Review và Upgrade): một khai báo CSS mỗi dòng, giữ thứ tự selector/media/keyframe và nội dung thiết kế hiện có.
 - Cải thiện mức đọc ở mobile: nút Preview 14px, badge/trạng thái Admin 13px, tab Admin 14px, nút Recovery tối thiểu 44px và thanh lưu tính safe-area; không tạo thêm lớp CSS override.
 - Thêm `scripts/quality/check-css-style.mjs` vào `npm run check` và 7 unit test kiểm tra mã viết dồn, thuộc tính lặp trong cùng rule, parser với string/comment, breakpoint có chủ ý và mobile typography.
 - Không sửa cấu trúc Canvas, API, MySQL, payment, nhạc theo dịp, bản dịch VI/EN, font hay 3D marketing. Kiểm toán CSS theo từng nhóm để tránh hồi quy diện rộng.
 
-## Unreleased - Music Occasion V4: nhạc theo sự kiện và lọc song ngữ (2026-11-22)
+## Released - Music Occasion V4: nhạc theo sự kiện và lọc song ngữ (2026-11-22)
 
 - Bổ sung 6 bản nhạc nội bộ (sinh nhật, đám cưới, Giáng sinh, Tết dương lịch, Tết Nguyên đán, Valentine); lưu script tổng hợp sóng để tái tạo và ghi nguồn gốc tài nguyên.
 - Sender lọc thư viện nhạc theo dịp, cảm xúc và từ khóa; hiển thị nhãn VI/EN cùng layout, bổ sung CSS music-occasion rõ ràng, hỗ trợ bàn phím, reduced-motion và hiệu ứng chiều sâu nhẹ.
 - Giữ 4 bài nhạc cũ, cơ chế nghe thử/chỉnh âm lượng/Undo/Redo và Recipient opt-in; Canvas vẫn chỉ lưu `{ id, volume }`, không sửa schema, API, quyền Creator hoặc database.
 - Thêm unit test cho audio asset, bộ lọc, i18n, giới hạn ID/URL và bản sao Canvas; cập nhật hướng dẫn kiểm thử và đánh giá source mới.
 
-## Unreleased - Sửa ESLint Canvas Inspector sau refactor (2026-11-22)
+## Released - Sửa ESLint Canvas Inspector sau refactor (2026-11-22)
 
 - Xóa biến `layout` không sử dụng trong `renderInspector()` của `designer.js` sau khi tách Inspector; giữ nguyên `props` và các kiểm tra chức năng.
 - Không thay đổi schema Canvas, API, phân quyền hoặc dữ liệu thiệp.
-## Unreleased - Tách trường thuộc tính và khóa UI Canvas Inspector (2026-11-22)
+## Released - Tách trường thuộc tính và khóa UI Canvas Inspector (2026-11-22)
 
 - Tách dựng trường hình/sticker, tọa độ/kích thước/opacity và nút Layer khỏi `designer.js` sang `canvas-editor/inspector-fields.js` để dễ kiểm thử và bảo trì.
 - Giữ nguyên `data-editor-field`, `data-editor-action`, giới hạn giá trị, VI/EN và trạng thái mở Geometry; tách quyết định khóa UI của mẫu Creator thành hàm thuần, mặc định từ chối thao tác không được cấp quyền.
 - Thêm 9 unit test cho field theo loại, cảnh báo ngoài artboard, khóa quyền, thao tác Layer và tích hợp Designer. Không đổi Canvas JSON, API, thanh toán, nhạc nền hoặc quyền kiểm tra phía server.
 
-## Unreleased - Tách Scene/Layer Panel khỏi Canvas Designer (2026-11-22)
+## Released - Tách Scene/Layer Panel khỏi Canvas Designer (2026-11-22)
 
 - Tách dựng danh sách Scene/Layers và cache thumbnail sang `features/canvas-editor/scene-layer-panel.js`, giảm trách nhiệm DOM trong `designer.js`.
 - Tạo danh sách Layer từ một chỉ mục theo ID, giữ thứ tự xếp chồng, trạng thái chọn, khóa/ẩn và nhãn hỗ trợ truy cập; bỏ qua ID đã mất thay vì gây lỗi giao diện khi mở nháp cũ.
 - Giữ nguyên menu thao tác Scene, focus sau đổi tên/sắp xếp, logic khóa mẫu Creator và cache thumbnail được xóa khi chuyển thiết kế.
 - Bổ sung 9 unit test cho Scene/Layers; không sửa schema Canvas, dữ liệu người dùng, nhạc nền, API, MySQL, thanh toán, font hoặc VI/EN.
 
-## Unreleased - Tách modal xem trước và quyền chia sẻ Canvas Designer (2026-11-22)
+## Released - Tách modal xem trước và quyền chia sẻ Canvas Designer (2026-11-22)
 
 - Chuyển hộp thoại xem trước thiệp sang `canvas-editor/preview-dialog.js`, giữ nguyên Player/Preview và thao tác sửa, bắt đầu lại, gửi thiệp; giải phóng Player khi đóng hoặc chuyển trang.
 - Tách lựa chọn quyền mở/gửi/đọc quà sang `canvas-editor/gift-access-dialog.js`, bổ sung kiểm tra tổ hợp lựa chọn, mô tả quyền bằng VI/EN thực sự (không chèn dấu phẩy vào giữa các câu) và đóng an toàn khi huỷ hoặc rời Editor. Không thay đổi kiểm tra phân quyền ở backend.
 - Bổ sung kiểm thử thuần cho lựa chọn quyền, bản tóm tắt link và liên kết module; giữ nguyên Canvas JSON, nhạc nền, API, giao diện VI/EN và dữ liệu người dùng.
 
-## Unreleased - Music Library 3.1: tìm kiếm và tách giao diện Editor (2026-11-22)
+## Released - Music Library 3.1: tìm kiếm và tách giao diện Editor (2026-11-22)
 
 - Tách UI thẻ nhạc, bộ lọc, trạng thái chọn và âm lượng khỏi `designer.js` vào `features/canvas-editor/music-panel.js` để giảm phạm vi thay đổi khi nâng cấp Canvas.
 - Sender tìm nhạc theo tên/mô tả ở VI và EN, không phân biệt dấu trong tiếng Việt, kết hợp bộ lọc cảm xúc; thông báo số kết quả hoặc trạng thái rỗng cho trình đọc màn hình.
 - Giữ nguyên danh mục bốn bài, thao tác chọn, nghe thử, Undo/Redo, schema `{ id, volume }`, Recipient Player, quyền truy cập và API. Bổ sung kiểm thử i18n/metadata, xác minh CSS dễ đọc và tương thích với file cũ.
 
-## Unreleased - Music Library 3.0: chọn giai điệu theo cảm xúc (2026-11-22)
+## Released - Music Library 3.0: chọn giai điệu theo cảm xúc (2026-11-22)
 
 - Thêm hai giai điệu gốc tổng hợp `dreamy-night` và `little-celebration`, có script tái tạo và hồ sơ nguồn gốc, không dùng tài nguyên âm thanh bên thứ ba.
 - Sender chọn nhạc qua thẻ với bộ lọc cảm xúc Êm dịu/Tươi vui; giữ dropdown cũ, Undo/Redo, nghe thử, âm lượng và kiểm tra ID tại server. Hỗ trợ VI/EN, focus, aria-pressed, mobile và reduced motion.
 - Canvas vẫn chỉ lưu `soundtrack: { id, volume }`; Recipient không autoplay, không thay đổi API, MySQL hoặc quyền truy cập. Thêm test thư viện, audio, schema và metadata song ngữ.
 
-## Unreleased - Đồng bộ trạng thái phát nhạc khi thiết bị hoặc tab thay đổi (2026-11-22)
+## Released - Đồng bộ trạng thái phát nhạc khi thiết bị hoặc tab thay đổi (2026-11-22)
 
 - Bộ phát nhạc cập nhật đúng nút Phát/Tạm dừng nếu audio lỗi sau khi `play()` thành công, bị dừng bằng media controls hoặc phát hết bất thường; không tự bật lại khi Promise phát đến muộn.
 - Sender nghe thử trong Designer tự dừng khi tab bị ẩn; các sự kiện audio được gỡ khi huỷ trình phát, giữ nguyên chỉ phát nhạc khi người dùng chủ động chọn.
 - Thêm test cho lỗi âm thanh muộn, sự kiện tạm dừng bên ngoài, retry, đóng Player và tích hợp listener theo vòng đời Editor. Không sửa schema Canvas, bản nhạc, API hoặc snapshot quà.
 
-## Unreleased - Âm lượng nhạc nền Canvas và trải nghiệm người nhận (2026-11-22)
+## Released - Âm lượng nhạc nền Canvas và trải nghiệm người nhận (2026-11-22)
 
 - Sender chỉnh âm lượng nhạc nền từ 0–100%, có số phần trăm và nghe thử ngay khi kéo; mỗi lần thả thanh tạo một mốc Undo/Redo và bảo toàn giá trị khi đổi nhạc.
 - Recipient tự chỉnh âm lượng khi mở thiệp mà không sửa bản snapshot công khai, không yêu cầu API và không autoplay; kiểm tra đầu vào trước khi cập nhật HTMLAudioElement.
 - Thêm nhãn VI/EN, responsive/focus và bài test cho giới hạn âm lượng, schema công khai, không phát tự động và nhãn giao diện. Giữ nguyên các SVG thuộc PR của Lộc và toàn bộ nghiệp vụ hiện có.
 
-## Unreleased - Nhạc nền Canvas theo lựa chọn người dùng (2026-11-22)
+## Released - Nhạc nền Canvas theo lựa chọn người dùng (2026-11-22)
 
 - Sender có thể chọn 2 giai điệu nội bộ hoặc không dùng nhạc, nghe thử trong Designer và lưu lựa chọn vào Canvas V2; bản V1 cũ không bị sửa tự động.
 - Recipient có nút Phát/Tạm dừng nhạc, không autoplay; xử lý trường hợp trình duyệt chặn âm thanh, dọn playback khi ẩn tab/đổi trang.
 - Server chỉ nhận ID nhạc allowlist, không nhận URL ngoài; snapshot công khai giữ lựa chọn, tặng lại từ bố cục không sao chép nhạc cũ, policy Creator vẫn khóa các thành phần còn lại.
 - Thêm MP3 tổng hợp gốc, giao diện VI/EN, `music-controls.css`, MIME audio/mpeg, kiểm thử schema/playback/HTTP và tài liệu đánh giá source mới.
 
-## Unreleased - Sửa hồi quy CI Canvas và MySQL của PR #19 (2026-11-22)
+## Released - Sửa hồi quy CI Canvas và MySQL của PR #19 (2026-11-22)
 
 - Chỉ tải thư viện chỉnh sửa khi mở các trang ngoài `/g/...`; người nhận mở quà trực tiếp không phụ thuộc API thư viện hoặc tải module editor. Điều hướng từ quà sang thư viện vẫn tải cấu hình Canvas.
 - Kiểm tra catalog MySQL đối chiếu đầy đủ ID với seed hiện tại, thay cho số lượng 24 đã cũ; giữ kiểm tra tạo nháp, quyền xuất bản và dữ liệu catalog không bị thay đổi.
 - Giữ nguyên các assertion về request của player công khai, module được tải và khả năng xem quà khi catalog hoặc xác thực gặp lỗi.
 
-## Unreleased - Khôi phục ảnh bìa mẫu từ DB (2026-11-22)
+## Released - Khôi phục ảnh bìa mẫu từ DB (2026-11-22)
 
 - Dùng chung nguồn ảnh gốc đã kiểm hash và phông chữ nhúng cho ảnh bìa DB và ảnh bìa xuất tĩnh; khôi phục bánh sinh nhật, hai phong bì, mũ/bằng tốt nghiệp trên trang chủ và chi tiết mẫu.
 - Giữ độ dày nét vector khi dựng từ cấu hình đã lưu trong thư viện, theo đúng cách dựng primitive ban đầu.
 - Thêm kiểm tra ảnh bìa thực tế (ảnh nhúng, điểm ảnh và đối chiếu bản gốc VI/EN), hiệu ứng xem thử và toàn bộ tài liệu khi tạo/lưu/tải lại/xuất bản ba mẫu sự kiện.
 - Không thay đổi định nghĩa mẫu, thiết kế hoặc quà đã lưu trong DB.
 
-## Unreleased - Rà soát luồng Admin đến canvas (2026-11-22)
+## Released - Rà soát luồng Admin đến canvas (2026-11-22)
 
 - Sửa thứ tự danh sách lớp theo thứ tự xếp chồng của cảnh, giữ đúng lớp đang chọn khi sắp xếp; giới hạn lại lựa chọn cảnh/lớp khi chuyển giữa VI/EN có số cảnh khác nhau.
 - Giữ nguyên thứ tự biến đổi khi sửa từng thông số keyframe; bỏ mục mới chưa lưu trở về mục đã có, không báo nhầm đã lưu.
@@ -2034,170 +1930,175 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Xem thử mục đã tắt cùng các phụ thuộc trong bản tạm chỉ đọc; thao tác bật/lưu thật vẫn kiểm tra đầy đủ trạng thái phụ thuộc.
 - Bổ sung kiểm tra trình duyệt cho mất ACK lúc tạo/sửa, chuỗi bật/tắt, VI/EN khác số cảnh, sắp xếp lớp, phiên bản canvas cũ/mới và tạo bề mặt/hạt bằng Admin.
 
-## Unreleased - Ngắt tunnel, HTTPS bằng chứng chỉ (2026-11-21)
+## Released - Ngắt tunnel, HTTPS bằng chứng chỉ (2026-11-21)
 
 - Ngắt Cloudflare theo yêu cầu; đổi `demo:https` sang chứng chỉ localhost trực tiếp trên 4110, không tạo kết nối Internet. Giữ profile/kho dữ liệu và cổng 4100.
 - Server hỗ trợ `HTTPS_CERT_FILE` / `HTTPS_KEY_FILE`, kiểm tra cặp PEM trước khi mở kho dữ liệu, không hạ xuống HTTP khi sai cấu hình. Thêm kiểm thử handshake, cookie, origin và quà HTTPS.
 - Chuẩn bị Caddyfile Let's Encrypt và service chạy trên VPS; chưa cấp chứng chỉ tên miền thật hay triển khai máy chủ khi chưa có thông tin đích. Chứng chỉ tự ký chỉ để thử và không được cài vào kho tin cậy.
 
-## Unreleased - Quản lý thư viện trong Admin (2026-11-22)
+## Released - Quản lý thư viện trong Admin (2026-11-22)
 
 - Thêm `/admin/library` và đường dẫn trong trang Admin/menu tài khoản: tìm/lọc, thêm/sửa/nhân bản, bật/tắt Element, Hiệu ứng, Chuyển động và Bố cục bằng biểu mẫu VI/EN.
 - Trình chỉnh thành phần/cảnh, bảng mốc chuyển động, cấu hình bề mặt/hạt, chọn đối tượng áp dụng và bản xem thử trực tiếp dùng chung canvas runtime.
 - Xem thử chỉ đọc, giữ bản đang nhập khi lỗi mạng/xung đột phiên bản, bảo vệ thay đổi chưa lưu; kiểm tra quyền Admin ở cả giao diện lẫn API.
 - Thêm kiểm tra cho 266 bản xem thử và hành trình Admin qua MySQL đến designer, gồm phụ thuộc, hai ngôn ngữ, retry, xung đột và bốn kích thước màn hình.
 
-## Unreleased - Thư viện canvas quản lý từ MySQL (2026-11-22)
+## Released - Thư viện canvas quản lý từ MySQL (2026-11-22)
 
 - Lưu đầy đủ 172 element/cụm, 33 effect, 33 animation, 3 starter, 25 mẫu thiệp, 111 vector và 10 mô tả primitive trong thư viện có revision.
 - Editor tải danh mục từ DB; hỗ trợ thêm mới cụm element, vector, preset, keyframe, bề mặt và hạt bằng dữ liệu, không đăng ký ID trong frontend.
 - Cấu hình và đường nét được giữ kèm tài liệu; sửa/tắt thư viện không đổi nháp hoặc quà đã lưu. Có API Admin với kiểm tra revision/lịch sử và CLI quản lý tại máy.
 - Kiểm thử MySQL thật qua SQL-only additions, Admin/CAS, editor, xuất bản, tải lại, đổi/tắt định nghĩa và giảm chuyển động; giữ các kiểm tra cũ của 172 element và 33 effect.
 
-## Unreleased - Chuyển canvas JSON sang MySQL (2026-11-21)
+## Released - Chuyển canvas JSON sang MySQL (2026-11-21)
 
 - Thêm importer canvas offline vào DB rỗng, sao lưu dữ liệu/ảnh, transaction và đối chiếu đọc lại; giữ nguồn gốc và ánh xạ phiên bản trùng trong DB.
 - Giữ chính xác tọa độ/hình ảnh và hash bằng chuỗi JSON có kiểm tra JSON_VALID; yêu cầu migration 012 khi chạy canvas trên MySQL.
 - Profile demo giữ cấu hình MySQL qua restart; backup hỗ trợ các asset Creator dùng chung tệp đã xác minh hash.
 - Bổ sung kiểm tra thực trên MySQL cho 172 mẫu element, 33 effect, 18 tổ hợp hiệu ứng lặp, snapshot quà, ảnh/crop, restart và lưu/tải lại bằng trình duyệt.
 
-## Unreleased - HTTPS cho demo hiện có (2026-11-21)
+## Released - HTTPS cho demo hiện có (2026-11-21)
 
 - Thêm `npm run demo:https`, dùng lại backend 4110 và tự nhận diện profile demo cũ, giữ khóa phiên/tài khoản/nháp/quà. Link và QR lấy đúng địa chỉ HTTPS; origin kiểm tra chính xác, cookie có Secure.
 - Thêm `--public-base-url` và `--profile` cho web demo; tải cloudflared chính thức có kiểm SHA-256. Khởi động lặp lại giữ URL đang chạy; dừng không xóa dữ liệu.
 - Chuẩn bị quà Minh–An trên 4110/HTTPS và dừng bản thử 4116. Kiểm tra trình duyệt qua HTTPS, QR, hai nhánh và hồi quy launcher.
 
-## Unreleased - Tớ đoán cậu sẽ chọn… (2026-11-21)
+## Released - Tớ đoán cậu sẽ chọn… (2026-11-21)
 
 - Thêm mẫu sinh nhật miễn phí, biểu mẫu cá nhân hóa với dự đoán A/B ổn định và hai lời kết, lưu nháp dở và kiểm tra trước khi gửi.
 - Thẻ Canvas V2 cùng cảnh chỉ dựng kết quả sau lựa chọn; dùng chung cho preview/link thật, có Chơi lại, khóa chạm liên tiếp, trợ năng, giảm chuyển động và VI/EN. Snapshot giữ dự đoán khi sửa nháp; tặng lại xóa câu chuyện cũ.
 - Bổ sung unit và browser qua thư viện đến xuất bản, đủ bốn nhánh. Bàn giao demo Minh–An cổng 4116 và kịch bản quay trong `docs/TO_DOAN_CAU_SE_CHON_BAN_DAU.md`; chưa triển khai production hoặc kiểm thử điện thoại vật lý/MySQL thật.
 
-## Unreleased - Marketing Journey mobile swipe & readable steps (2026-11-22)
+## Released - Marketing Journey mobile swipe & readable steps (2026-11-22)
 
 - Trải nghiệm Create → Share → Open → Reply → Keep trên mobile: năm nút chuyển sang danh sách cuộn ngang với cỡ chữ 13px thay vì ép chữ 11px vào một hàng; không gây tràn ngang trang.
 - Vuốt ngang trên artwork đổi bước khi vượt ngưỡng 48px và rõ ràng theo phương ngang; không chiếm cuộn dọc, không xử lý đa chạm và không tự quay vòng ở đầu/cuối hành trình.
 - Đảm bảo chỉ một nút được Tab tới trong nhóm; vẫn hỗ trợ Arrow, Home, End. Thêm hướng dẫn thao tác song ngữ VI/EN.
 - Bổ sung kiểm thử unit và browser cho vuốt, phím, responsive. Không thay đổi API, Canvas, database, thanh toán hoặc nội dung thiệp.
 
-## Unreleased - Sửa bố cục chỉ báo Hero mobile (2026-11-22)
+## Released - Sửa bố cục chỉ báo Hero mobile (2026-11-22)
 
 - Điều chỉnh hàng grid của `.mkt-hero__artwork` bảo toàn chiều cao tối thiểu, tránh chỉ báo chọn thiệp lấn lên khung artwork khi không gian mobile bị giới hạn.
 - Browser regression tiếp tục bắt buộc điều khiển nằm dưới khung; bổ sung số đo và `gridTemplateRows` vào lỗi để hỗ trợ chẩn đoán CI.
 - Thêm kiểm thử cấu trúc CSS và assertion. Không thay đổi animation, chức năng Marketing Lab, API hoặc dữ liệu người dùng.
 
-## Unreleased - Marketing lab đo lặp và so sánh before/after (2026-11-22)
+## Released - Marketing lab đo lặp và so sánh before/after (2026-11-22)
 
 - Nâng `npm run perf:marketing` từ một lượt sang ba lượt cho từng tổ hợp viewport/VI/EN, có thể cấu hình 1–5 lượt bằng `MOMEVIA_PERF_RUNS`.
 - Ghi báo cáo v2 gồm mẫu gốc, median/p75, số lỗi JavaScript và số lượt tràn ngang; không biến LCP/FCP thiếu thành 0.
 - Thêm thẻ báo cáo `MOMEVIA_PERF_TAG` và lệnh `npm run perf:marketing:compare` để đối chiếu trước/sau cùng cấu hình, không gửi dữ liệu người dùng hoặc số liệu ra ngoài.
 - Bổ sung unit test thống kê, xử lý dữ liệu thiếu và so sánh; không thay đổi frontend production/API/Canvas/database/payment. Các số đo vẫn là lab, không thay thế Core Web Vitals thực tế.
 
-## Unreleased - Fix browser test for desktop navigation breakpoint (2026-11-22)
+## Released - Fix browser test for desktop navigation breakpoint (2026-11-22)
 
 - Sua race condition trong `tests/browser/home.mjs`: sau khi doi viewport tu 1024px sang 1200px, Playwright cho menu `hidden` trong DOM va `aria-expanded=false`, khong chi cho CSS an menu.
 - Giu nguyen assertion va timeout 5 giay: neu listener `matchMedia` khong dong menu, bai kiem thu van fail. Khong thay doi giao dien, JavaScript production, API, Canvas hoac thanh toan.
 - CI run 44931895318 da PASS build, check, npm audit, 509 unit tests; browser regression fail tai dong 67. Can chay lai CI tren GitHub.
 
-## Unreleased - Marketing ambient visibility & local performance lab (2026-11-22)
+## Released - Marketing ambient visibility & local performance lab (2026-11-22)
 
 - Đồng bộ hai quầng sáng CSS với trạng thái Hero: dừng khi người dùng pause, preview mở, hero ngoài viewport hoặc tab ẩn; tiếp tục khi tương tác trở lại. Không sửa mẫu thiệp hoặc logic chuyển cảnh.
 - Bổ sung `npm run perf:marketing` để đo TTFB, FCP, LCP, CLS, long task và tràn ngang tại máy local ở ba viewport, hai ngôn ngữ; lưu JSON vào `dist/reports`, không gửi analytics ra ngoài.
 - Thêm unit test và browser regression cho trạng thái animation, số liệu thiếu, overflow; ghi rõ kết quả lab không thay thế Core Web Vitals người dùng thật. Cần xác minh Playwright/CI trên main.
 
-## Unreleased - Marketing pointer performance (2026-11-22)
+## Released - Marketing pointer performance (2026-11-22)
 
 - Gom nhiều sự kiện `pointermove` của khung 3D thành tối đa một lần tính toán theo `requestAnimationFrame`; chỉ lấy tọa độ chuột cuối cùng và đo `getBoundingClientRect()` trong frame thay vì từng sự kiện.
 - Khi rời khung, ẩn tab, giảm chuyển động hoặc tháo module, hủy frame chờ và bỏ qua callback đến trễ. Giữ nguyên độ nghiêng 3D, font và VI/EN.
 - Tách `latest-frame.js` dễ kiểm thử, bổ sung unit test, tài liệu hiệu năng và cơ chế hợp nhất an toàn. Chưa có số đo FPS/Core Web Vitals trên thiết bị thực tế.
 
-## Unreleased - Điều khiển chuyển mẫu Hero dành cho accessibility (2026-11-22)
+## Released - Điều khiển chuyển mẫu Hero dành cho accessibility (2026-11-22)
 
 - Bổ sung nút Tạm dừng/Tiếp tục dễ chạm cho vòng thiệp 3D ở trang chủ; dừng đồng thời progress, thiệp hé và các note nổi, giữ nguyên mẫu và khả năng chọn/xem thử thủ công.
 - Nút đổi nhãn VI/EN theo ngôn ngữ đang chọn và giữ trạng thái khi người dùng chuyển ngôn ngữ. Khi hệ điều hành bật giảm chuyển động, autoplay đã tắt nên ẩn điều khiển không cần thiết.
 - Bổ sung unit test và browser regression; không sửa API, lưu trữ, quyền truy cập, JSON Canvas hoặc giao dịch. Cần xác minh build/CI sau khi áp dụng.
 
-## Unreleased - Header responsive dễ đọc trên laptop (2026-11-21)
+## Released - Thiệp sinh nhật, đám cưới và tốt nghiệp (2026-11-21)
+
+- Ưu tiên ba mẫu thiệp ảnh song ngữ trên trang chủ và trong thư viện. Thêm câu chuyện ảnh nhiều trang và cho phép hiệu ứng chúc mừng lặp độc lập theo từng cảnh.
+- Đồng bộ thanh tiến trình với vòng xoay mẫu. Người xem có thể bấm vào thanh để chuyển thẳng tới thiệp muốn xem.
+
+## Released - Header responsive dễ đọc trên laptop (2026-11-21)
 
 - Ở 901–1150px, chuyển các link dài của header sang menu thu gọn có chữ 15px thay cho ép liên kết 12px; giữ viewport không tràn ngang, gồm trường hợp 1024px.
 - Bổ sung navigation landmark có nhãn i18n, focus-visible và 48px vùng chạm; có chuyển động mở ngắn, tắt khi người dùng chọn giảm chuyển động.
 - Tự đóng menu khi cửa sổ trở lại desktop rộng, bảo toàn trạng thái `aria-expanded` và focus hợp lệ.
 - Bổ sung browser regression cho hai ngôn ngữ, mở/đóng bằng Escape, typography và resize. Không chỉnh API, dữ liệu quà, Canvas, thanh toán.
 
-## Unreleased - Fix brand navigation overflow (2026-11-21)
+## Released - Fix brand navigation overflow (2026-11-21)
 
 - Sửa xung đột độ ưu tiên CSS của menu laptop 901–1150px: giữ cỡ chữ responsive 12px thay vì bị `brand-system.css` đặt lại thành 14px.
 - Giữ nguyên bài kiểm thử `tests/browser/home.mjs` yêu cầu không tràn ngang ở viewport 1024px. Không ẩn overflow của trang và không thay đổi Canvas, API, dữ liệu hay logic thanh toán.
 - Build và browser regression trên GitHub CI/CD cần được xác nhận sau khi áp dụng.
 
-## Unreleased - Brand typography, responsive UI và đánh giá bảo mật (2026-11-21)
+## Released - Brand typography, responsive UI và đánh giá bảo mật (2026-11-21)
 
 - Chuẩn hóa font hệ thống theo Plus Jakarta Sans (display), Inter (body, navigation), Lora (serif); tải stylesheet Inter/Plus Jakarta Sans ở `web/index.html` cho cả trang chủ và các route, thay vì chỉ nạp trễ ở các route khác. Lora dùng `@font-face` từ tài nguyên có sẵn trong project.
 - Thêm `web/css/brand-system.css`: typography dễ đọc, màu tương phản, thẻ điều hành, CTA người nhận, focus và chuyển động 3D nhẹ chỉ trên thiết bị hỗ trợ hover. Tôn trọng `prefers-reduced-motion` và không áp dụng quy tắc mới lên nội dung thiệp Canvas do người dùng tự thiết kế.
 - Bổ sung unit test kiểm tra font, CSP cho nguồn font, cấu trúc CSS và bảo toàn giao diện song ngữ. Không thay đổi API, dữ liệu, thanh toán, role hoặc schema Canvas.
 - Đánh giá source/kiến trúc/bảo mật được ghi trong tài liệu `docs/CODE_REVIEW_20261121.md`. Kiểm thử sản phẩm, Core Web Vitals và browser thực tế vẫn phải chạy ở môi trường có đủ dependency.
 
-## Unreleased - Tích hợp main vào mẫu sự kiện (2026-11-21)
+## Released - Tích hợp main vào mẫu sự kiện (2026-11-21)
 
 - Giữ đầy đủ nhật ký của cả hai nhánh khi giải quyết conflict PR #17.
 - Cập nhật browser regression Creator theo bố cục mẫu sự kiện đứng trước; kiểm tra đúng ba mẫu đầu, vị trí bộ sưu tập mùa lễ phía sau và khả năng cuộn tới/mở bộ sưu tập trên mobile.
 
-## Unreleased - Hai note lệch nhịp nhẹ (2026-11-21)
+## Released - Hai note lệch nhịp nhẹ (2026-11-21)
 
 - Note bên phải bắt đầu mỗi nhịp muộn hơn bên trái khoảng 300ms, vẫn dịch/nghiêng nhẹ và kết thúc cùng vị trí trong chu kỳ 5 giây để không giật khi lặp.
 - Giữ lớp nổi phía trước, một phần trong/ngoài viền, chọn mẫu và pause/reduced motion.
 - Build, check và browser trang chủ VI/EN ở 7 kích thước đạt; kiểm tra vị trí thực của hai note ở cùng mốc thời gian xác nhận lệch nhịp, vẫn nhỏ và giữ chu kỳ 5 giây.
 
-## Unreleased - Làm mềm chuyển động hai note (2026-11-21)
+## Released - Làm mềm chuyển động hai note (2026-11-21)
 
 - Bỏ nhịp nhích nhanh ban đầu: note trôi về trong 2 giây, nghỉ nhẹ rồi trôi ra trong 2 giây cuối. Giảm biên độ còn 1–3px và tối đa 0,6 độ.
 - Giữ chu kỳ 5 giây, lớp nổi phía trước, vị trí vắt qua viền và các cơ chế chọn mẫu/pause/reduced motion.
 - Build, check và browser trang chủ VI/EN ở 7 kích thước đạt; kiểm tra chuyển động note, lớp phía trước, pause/resume và giảm chuyển động.
 
-## Unreleased - Note chuyển động theo nhịp thiệp (2026-11-21)
+## Released - Note chuyển động theo nhịp thiệp (2026-11-21)
 
 - Hai note nghiêng tối đa 1 độ và dịch nhẹ 2–4px theo đồng hồ 5 giây của thiệp, dừng/tiếp tục cùng preview và hỗ trợ giảm chuyển động.
 - Giữ note vắt qua viền và nổi phía trước thiệp chính theo lựa chọn cuối; không thay đổi vị trí nghỉ, lớp cắt thiệp hoặc thanh chọn mẫu.
 - Build, check, 459 unit tests và test:browser đạt; browser kiểm chứng độ dịch nhỏ, chu kỳ chung 5 giây, pause/resume, lớp hiển thị phía trước và chế độ giảm chuyển động.
 
-## Unreleased - Giữ note ngoài khung, chỉ cắt thiệp (2026-11-21)
+## Released - Giữ note ngoài khung, chỉ cắt thiệp (2026-11-21)
 
 - Tách lớp cắt viền dành riêng cho các thiệp; hai note trở lại vị trí vắt qua mép khung. Trên điện thoại chỉ nhô nhẹ để chữ vẫn nằm trong màn hình.
 - Thêm nhòe nhẹ 1–2px vào lúc hé/chuyển thiệp, về nét hoàn toàn khi dừng; giữ chu kỳ 5 giây, hai giây hé mẫu và xoay 1,2 giây. Giảm chuyển động không dùng nhòe.
 - Build, check, 459 unit tests và test:browser đạt; có kiểm tra hai note vắt qua viền, lớp cắt riêng, mức nhòe và trở về nét. Đã rà ảnh desktop/320px trong `local/hero-templates/floating-notes-*.png`.
 
-## Unreleased - Hé thiệp trong hai giây cuối (2026-11-21)
+## Released - Hé thiệp trong hai giây cuối (2026-11-21)
 
 - Giữ chu kỳ mỗi mẫu đúng 5 giây; từ giây thứ 3, mẫu tiếp theo hé dần ở phía sau bên phải theo cùng đồng hồ với thanh tiến trình.
 - Chuyển xoay chậm lại thành 1,2 giây với nhịp ease-in-out, tiếp nối ngay vị trí đang hé thay vì quay về điểm xuất phát. Giữ chọn mẫu bằng thanh, pause/resume khi xem preview và giảm chuyển động.
 - Cắt toàn bộ thiệp, bóng và họa tiết vượt viền bo góc của khung; đưa hai nhãn nổi vào trong viền để giữ nội dung dễ đọc.
 - Đã kiểm tra nhịp 3+2 giây, nối tiếp góc đang hé, xoay 1,2 giây, VI/EN, chọn mẫu và pause/resume bằng browser; build, check, 459 unit tests và test:browser đạt. Rà thêm khung cắt viền ở 7 kích thước 320–1614px; ảnh soát ở `local/hero-templates/peek-clipped-*.png`.
 
-## Unreleased - Chuyển thiệp theo cung tròn (2026-11-21)
+## Released - Chuyển thiệp theo cung tròn (2026-11-21)
 
 - Giữ nguyên khung xem ở trang chủ: thiệp cũ xoay ra bên trái, thiệp mới đi theo cung tròn từ góc phải phía dưới lên vị trí hiện tại. Cả viền giấy và bóng thiệp chuyển cùng ảnh trong 600ms, chỉ dùng transform/opacity.
 - Giữ tiến trình 5 giây, chọn mẫu bằng thanh, preview đúng mẫu, giảm chuyển động và khả năng ngắt chuyển cảnh khi chọn liên tiếp.
 - Build, check, 459 unit tests và test:browser đều đạt; browser xác nhận hướng xoay, vị trí thiệp mới phía trước khi lặp cuối → đầu và đường đi trên khung điện thoại. Ảnh soát giữa/cuối chuyển động nằm trong `local/hero-templates/`.
 
-## Unreleased - Tiến trình chuyển mẫu ở trang chủ (2026-11-21)
+## Released - Tiến trình chuyển mẫu ở trang chủ (2026-11-21)
 
 - Thanh đang chọn chạy từ trái sang phải trong 5 giây; chính thao tác hoàn tất tiến trình kích hoạt mẫu kế tiếp, không dùng hai bộ đếm riêng.
 - Bấm thanh bất kỳ để chọn mẫu và đếm lại từ đầu; dừng/tiếp tục cùng tiến trình khi mở preview, ẩn tab hoặc rời vùng hiển thị. Chế độ giảm chuyển động vẫn cho chọn mẫu thủ công.
 - Kiểm chứng build, check, 459 unit tests và bộ test:browser; có kiểm tra tiến trình chạy thật trên khung điện thoại, nửa thanh, tự chuyển đủ vòng, chọn lại thanh và tiếp tục sau preview/rời màn hình.
 
-## Unreleased - Thanh chọn mẫu và demo cập nhật theo file (2026-11-21)
+## Released - Thanh chọn mẫu và demo cập nhật theo file (2026-11-21)
 
 - Đưa ba vạch chọn mẫu ra dưới khung thiệp, bỏ nút tạm dừng; bìa tự chuyển kể cả khi đang rê chuột hoặc giữ focus. Giữ preview đúng mẫu và hỗ trợ giảm chuyển động.
 - Demo lấy mã mới mỗi lần khởi động và mặc định theo dõi file; tự tải lại trang giới thiệu/thư viện khi an toàn và khởi động lại backend thử khi mã backend đổi. Giữ tài khoản, phiên, ảnh, nháp và quà demo; không tự tải lại trang đang chỉnh thiệp.
 - Đã kiểm chứng build, check, 459 unit tests, test:templates, test:browser và test:demo:browser. Kịch bản demo dùng dữ liệu cô lập, xác nhận cập nhật trình duyệt, giữ preview/Canvas đang mở và giữ snapshot/nháp sau restart.
 
-## Unreleased - Ba mẫu thiệp luân phiên ở trang chủ (2026-11-21)
+## Released - Ba mẫu thiệp luân phiên ở trang chủ (2026-11-21)
 
 - Khung xem thử đầu trang luân phiên thiệp cưới, sinh nhật và tốt nghiệp mỗi 5 giây; chuyển bìa bằng opacity/transform, giữ nguyên kích thước khung.
 - Thêm nút chọn mẫu, dừng/tiếp tục và nhãn VI/EN; mở preview đúng mẫu đang hiển thị. Dừng tự động khi đang xem preview, rê chuột, dùng bàn phím, rời vùng hiển thị hoặc ẩn tab; tôn trọng giảm chuyển động.
 - Kiểm chứng build, check, 455 unit tests, test:templates và test:browser trên dữ liệu cô lập; kiểm tra trang chủ VI/EN ở 7 kích thước 320–1614px. Kiểm tra chuyển ảnh, chọn mẫu, preview, pause/resume và ảnh lỗi bằng Chrome; chưa đo trên điện thoại thật.
 
-## Unreleased - Recipient Image Loading & Resilience (2026-11-21)
+## Released - Recipient Image Loading & Resilience (2026-11-21)
 
 - Tách vòng đời tải ảnh của Canvas Player vào `image-state.js`, gắn listener trước `src` để bắt cả lỗi ảnh từ cache; không thay đổi allowlist URL hoặc API.
 - Có trạng thái loading/ready/error và placeholder dịch VI/EN; `AbortSignal` ngăn phản hồi ảnh thuộc cảnh đã rời đi làm thay đổi DOM.
@@ -2205,7 +2106,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Bổ sung 5 unit test cho ảnh cache, lỗi sớm, ưu tiên tải, abort và DOM đã tháo; tài liệu `docs/RECIPIENT_IMAGE_RESILIENCE.md`.
 - Không thay đổi dữ liệu Canvas, quyền truy cập, thanh toán hay metadata của quà; phải kiểm thử browser/mobile và CI trên môi trường triển khai.
 
-## Unreleased - Recipient Canvas Player Navigation & Mobile UX (2026-11-21)
+## Released - Recipient Canvas Player Navigation & Mobile UX (2026-11-21)
 
 - Sửa browser regression Canvas: xác minh focus qua `node.ownerDocument.activeElement` trong callback Playwright, không tham chiếu biến DOM toàn cục từ Node.js.
 
@@ -2216,7 +2117,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Thêm unit test cho điều hướng, bàn phím, tên cảnh, i18n và browser regression cho tiến trình cảnh trong `canvas-expanded.mjs`.
 - Không thay đổi Canvas JSON, quyền truy cập, nội dung người dùng, hiệu ứng 3D hiện có, thanh toán hoặc API. CI/browser thực tế cần xác minh sau khi áp dụng.
 
-## Unreleased - Sender Sharing & Recipient Journey UX (2026-11-21)
+## Released - Sender Sharing & Recipient Journey UX (2026-11-21)
 
 - Dashboard Sender có điều hướng nhanh tới bản nháp, quà và đơn hàng, tái sử dụng `roleQuickLinks` và ngữ nghĩa khu vực thống nhất với Admin/Creator.
 - Trang chia sẻ của Sender có hướng dẫn 3 bước, nhấn mạnh liên kết lời mời khi quà giới hạn truy cập; vẫn dùng quyền và URL từ API hiện có.
@@ -2224,14 +2125,14 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Bổ sung nhãn VI/EN, giao diện responsive, hiệu ứng nhẹ có `prefers-reduced-motion` và kiểm thử cho luồng mở quà.
 - Không thay đổi API, database, thanh toán; Canvas public player mới không bị sửa trong đợt này.
 
-## Unreleased - Creator review feedback visibility & CI regression (2026-11-21)
+## Released - Creator review feedback visibility & CI regression (2026-11-21)
 
 - Hiển thị phản hồi yêu cầu sửa mẫu của Admin ở khu vực thông báo độc lập trên trang Creator, liên kết tới danh sách mẫu; chỉ lấy phiên bản mới nhất để tránh hiển thị yêu cầu đã xử lý.
 - Giữ nguyên thông tin gốc và escape an toàn lý do duyệt; tái sử dụng khóa VI/EN có sẵn, không làm thay đổi trạng thái mẫu hoặc API.
 - Cập nhật Canvas/MySQL browser regression để kiểm tra lý do sửa mẫu thực sự hiển thị, thay vì chỉ tồn tại trong DOM; thêm unit test về phiên bản và XSS.
 - Không sửa dữ liệu, Canvas JSON, thanh toán hoặc migration; CI trên GitHub cần được xác nhận sau khi áp dụng.
 
-## Unreleased - Role Workspace Navigation & Dashboard Accessibility (2026-11-21)
+## Released - Role Workspace Navigation & Dashboard Accessibility (2026-11-21)
 
 - Thêm module dùng chung `role-workspace.js` cho điều hướng nhanh và số lượng bản ghi đã tải của Admin/Creator; không hiển thị số lượng tải được như tổng toàn hệ thống.
 - Cải thiện trang Admin: phân chia rõ khu kiểm duyệt và yêu cầu hỗ trợ, liên kết nhanh sang giám sát thanh toán, tiêu đề có `aria-labelledby` và trạng thái tải thiếu minh bạch.
@@ -2239,55 +2140,65 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Thêm `role-workspace.css` theo token chung, giao diện responsive, focus-visible, vùng bấm 44px và hỗ trợ reduced motion; UI VI/EN dùng cùng layout.
 - Thêm 14 khóa từ điển và 8 bài kiểm thử UI, phân quyền, đường dẫn nội bộ và dữ liệu không đầy đủ. Không thay đổi API, migration, Canvas JSON, thanh toán hoặc Refund Review.
 
-## Unreleased - Global Shell UX & Refund Queue Resilience (2026-11-21)
+## Released - Global Shell UX & Refund Queue Resilience (2026-11-21)
 
 - Sửa hai chuỗi tiếng Việt cố định trong giao diện App Shell: thông báo đối soát thanh toán và alt ảnh xem trước; chuyển VI/EN ngay tại trang bằng hệ thống i18n.
 - Bổ sung cơ chế yêu cầu chỉ đọc mới nhất cho hàng đợi Refund Admin, chống phản hồi API cũ ghi đè bộ lọc mới; hiển thị trạng thái tải/lỗi không xóa danh sách đang xem.
 - Chuẩn hóa nhãn trạng thái, vùng bấm 44px, focus-visible và reduced motion cho Refund Queue; mở rộng `npm run i18n:audit` và kiểm tra chặn chuỗi tiếng Việt hardcode trong `app/main.js`.
 - Thêm kiểm thử unit và tài liệu `docs/GLOBAL_SHELL_UX_I18N.md`. Không thay đổi database, API, quyền, giao dịch hoặc dữ liệu Canvas.
 
-## Unreleased - Designer History i18n & Fabric UI Tokens (2026-11-21)
+## Released - Designer History i18n & Fabric UI Tokens (2026-11-21)
 
 - Chuẩn hóa 28 khóa VI/EN cho nhãn và lịch sử thao tác Canvas Designer; tên thành phần trong thông báo thêm element lấy từ từ điển nhưng không sửa dữ liệu mẫu đã lưu.
 - Thêm `npm run i18n:audit` để lập danh sách ứng viên chuỗi tiếng Việt trên các trang và Canvas; `npm run check` chặn chuỗi UI tiếng Việt mới trong `designer.js` ngoài sáu giá trị nguồn được giải thích.
 - Chuẩn hóa token focus, biên panel, thời gian tương tác và vùng bấm tối thiểu 44px cho Fabric Quickbar, Inspector và Style Properties; giữ `prefers-reduced-motion`.
 - Thêm 5 bài kiểm thử chuyên biệt và `docs/I18N_AUDIT.md` nêu rõ phần đã kiểm chứng và giới hạn. Không đổi Canvas schema, dữ liệu người dùng, API, database, thanh toán hay quà đã phát hành.
 
-## Unreleased - Fabric Quickbar & Style Properties i18n (2026-11-21)
+## Released - Fabric Quickbar & Style Properties i18n (2026-11-21)
 
 - Chuyển nhãn nút, tooltip, `aria-label`, trạng thái và thông báo lỗi của Quickbar/Style Properties sang VI/EN theo cùng giao diện, đổi ngôn ngữ ngay trong Fabric Studio.
 - Giữ nguyên ID action/field, tên lớp do người dùng tạo, giới hạn geometry, quyền chỉnh sửa và thao tác Áp dụng/Hủy; không thay đổi database, thanh toán hay định dạng Canvas.
 - Củng cố responsive cho nhãn tiếng Anh dài, bổ sung kiểm thử khóa dịch, thao tác và trạng thái panel; ghi chú phạm vi kiểm tra vẫn cần browser CI.
 
-## Unreleased - Fabric Inspector i18n và quy trình CHANGELOG (2026-11-21)
+## Released - Fabric Inspector i18n và quy trình CHANGELOG (2026-11-21)
 
 - Chuyển nhãn, thông báo và lỗi hiển thị của bảng thuộc tính Fabric Studio sang hệ thống VI/EN dùng chung; đổi ngôn ngữ ngay trong dialog mà không sửa bản nháp, geometry hoặc Undo/Redo.
 - Giữ nguyên tên lớp và nội dung do người dùng nhập, escape an toàn qua DOM `textContent`; cải thiện nhãn dài trên điện thoại.
 - Thêm `npm run changelog:check` để phát hiện commit có sửa source nhưng quên đưa `CHANGELOG.md` vào staging; quy trình áp dụng chung khi phát triển song song trên `main`.
 - Bổ sung unit test cho bản dịch Fabric Inspector, kiểm soát lỗi UI và quy tắc changelog; không thay đổi API, database hay thanh toán.
 
-## Unreleased - Tổng hợp các đợt phát triển đã tích hợp (2026-11-21)
+## Released - Tổng hợp các đợt phát triển đã tích hợp (2026-11-21)
 
 - Bổ sung quản lý doanh thu Creator/Admin, đối soát ngoại lệ, xuất CSV theo quyền và kiểm soát công thức khi mở CSV.
 - Bổ sung Refund Review: hồ sơ yêu cầu, lịch sử xử lý Admin, kiểm tra gửi lại khác nội dung và hàng đợi có lọc/phân trang; không tự hoàn tiền hoặc chi trả Creator.
 - Nâng cấp hành trình marketing và bản dịch Canvas Designer/Recovery Center, bao gồm thư viện 172 phần tử; tách module hiển thị và tìm kiếm thư viện.
 - Cập nhật kiểm thử trình duyệt cho Journey 3D, Fabric image load và route mock Refund; các bản cập nhật trước đã có lần CI/CD PASS trên `main`.
 
-## Unreleased - Phase 6.3b: Read-only Conflict Review (2026-11-20)
+## Released - Tiếng Việt và tiếng Anh trên web (2026-11-20)
+
+- Dùng chung lựa chọn ngôn ngữ cho trang chủ, mẫu có sẵn, tạo bản nháp, thông báo lỗi API và khôi phục tài khoản. Giữ đúng ngôn ngữ khi xem trước thiệp.
+- Khôi phục điều hướng của người gửi và chuyển thao tác bàn phím đến đúng cảnh tương tác khi xem thử.
+
+## Released - Phase 6.3b: Read-only Conflict Review (2026-11-20)
 
 - So sánh song song bản Canvas đang mở và bản được tải từ máy chủ ở chế độ chỉ đọc: phiên bản, tên, cảnh, layer, ảnh, bindings và thiết lập khác.
 - Nhận biết thay đổi nội dung layer ngay cả khi tổng số layer không đổi; khu vực cá nhân hóa chỉ hiển thị tối đa 8 mục để không tràn giao diện.
 - Tiếp tục dùng API GET, quyền owner, CAS và hộp xác nhận tải bản máy chủ hiện có; không thêm chức năng merge hoặc ghi đè mới.
 - UI responsive, bàn phím/ARIA, từ điển tiếng Việt/tiếng Anh và unit tests; không chỉnh sửa session.js hoặc repository.
 
-## Unreleased - Phase 6.1a: Designer Modularity & Release Safety
+## Released - Phase 6.1a: Designer Modularity & Release Safety
 
 - Tách cấu hình thanh công cụ, tiện ích hiển thị/zoom và bộ chọn ảnh từ `designer.js` thành module độc lập `designer-helpers.js`, không thay đổi API hoặc state.
 - Củng cố chính sách loại trừ source/release cho chứng chỉ, private key, file credentials, cấu hình riêng và bản sao dữ liệu; giữ migration SQL cùng license hợp lệ.
 - Bổ sung kiểm thử hồi quy hành vi UI và release-safety; verifier từ chối thư mục `node_modules`/`data` lạ trong gói, kể cả thư mục rỗng. Không thay đổi API hoặc quyền nghiệp vụ.
 - Đây là đợt 6.1a; chưa refactor toàn bộ file Designer, chưa tuyên bố đạt pentest/production.
 
-## Unreleased - Phase 6.0b: Contextual Style Properties (2026-11-19)
+## Released - Canvas V2 và trình đọc thiệp (2026-11-19)
+
+- Mở rộng Canvas Designer lên 100 thành phần và 24 hiệu ứng. Trình đọc thiệp hỗ trợ tài liệu V2 và công cụ sao lưu kiểm tra dữ liệu V2 trước khi khôi phục.
+- Phục vụ mô-đun Fabric Studio với kiểu nội dung JavaScript để trình duyệt tải đúng.
+
+## Released - Phase 6.0b: Contextual Style Properties (2026-11-19)
 
 - Bổ sung panel kiểu dáng theo loại đối tượng trong Fabric Studio và Inline Canvas.
 - Văn bản: màu chữ, font token, cỡ chữ, căn lề, giãn dòng; hình khối: màu nền/viền, độ dày viền, bo góc; ảnh: opacity.
@@ -2295,25 +2206,25 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Mobile: panel thu gọn, nút tối thiểu 44px, CSS tách module, không emoji, không thay đổi API/DB.
 - Bốn file local modified từ source gửi ngày 19/11 chỉ khác định dạng; cung cấp công cụ hoàn nguyên riêng có checksum, không tự động ghi đè.
 
-## Unreleased - Phase 6.0a: Contextual Canvas Quickbar
+## Released - Phase 6.0a: Contextual Canvas Quickbar
 
 - Thêm công cụ chỉnh nhanh theo lớp đang chọn: di chuyển, xoay 15°, căn giữa ngang/dọc.
 - Phím mũi tên 1px, Shift + mũi tên 10px; không can thiệp khi nhập nội dung.
 - Giữ quyền lớp, chính sách Creator, document Momevia, khả năng Hủy/Áp dụng và giao diện mobile.
 - Không chỉnh sửa các file main.js, api.js, library.js, session.js đang modified ngoài phạm vi.
-## Unreleased - Phase 5.9: Fabric Contextual Inspector
+## Released - Phase 5.9: Fabric Contextual Inspector
 
 - Chọn layer Fabric và chỉnh X/Y, chiều rộng, chiều cao, góc xoay; căn giữa ngang/dọc.
 - Inspector chỉ đổi đối tượng tạm, không sửa bản nháp trước khi chọn Áp dụng.
 - Giữ khóa lớp, quyền Creator, kiểm soát dữ liệu và cơ chế Undo/Redo hiện tại.
 - Không thay đổi API, schema, source ảnh hoặc 4 module có chỉnh sửa local ngoài phạm vi.
-## Unreleased - Phase 5.8: Inline Fabric Workspace
+## Released - Phase 5.8: Inline Fabric Workspace
 
 - Chỉnh sửa trực tiếp trong Canvas Designer bằng Fabric.js, vẫn giữ Fabric modal cũ.
 - Chọn layer, kéo, xoay, resize, sắp thứ tự, căn chỉnh; Áp dụng/Hủy theo document gốc.
 - Chặn thay đổi chéo khi session đang mở; kiểm tra revision và quyền Creator trước khi ghi.
 - Giữ schema Momevia, Undo/Redo, không lưu Fabric JSON; CSS và kiểm thử tách module.
-## Unreleased - Phase 5.5: Expanded Elements & Canvas Discovery (2026-11-19)
+## Released - Phase 5.5: Expanded Elements & Canvas Discovery (2026-11-19)
 
 - Thêm 48 hình vector nội bộ thuộc sáu chủ đề; Canvas Library tăng từ 124 lên 172 elements, bảo toàn 100 mục gốc và 24 hình Phase 5.4.
 - Bộ lọc Tất cả / Theo dịp / Mới thêm / Vừa dùng, tìm kiếm không dấu, thống kê kết quả và thông báo khi không tìm thấy hình.
@@ -2321,31 +2232,31 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Tối ưu Canvas library trên desktop/mobile bằng CSS độc lập, focus-visible và prefers-reduced-motion; không thêm dependency, không sử dụng emoji.
 - Cập nhật test API/UI và kiểm thử schema, quyền Creator, preview SVG, Undo/Redo, giữ tương thích thiệp V1/V2.
 
-## Unreleased - Canvas 100: Crop Quick Focus (Phase 5.3 integration)
+## Released - Canvas 100: Crop Quick Focus (Phase 5.3 integration)
 
 - Giữ nguyên 100 Elements, 24 hiệu ứng và schema V1/V2 sau khi hợp nhất cập nhật Canvas mới.
 - Bổ sung bảng chín vị trí trọng tâm trong crop Inspector cho ảnh thường và ảnh nằm trong khối tương tác; không lưu lại ảnh gốc.
 - Bảo toàn quyền chỉnh sửa Creator, Undo/Redo, autosave; nút crop có tên truy cập và điều khiển bàn phím.
 
-## Unreleased - Fabric Precision Align (Phase 5.2)
+## Released - Fabric Precision Align (Phase 5.2)
 
 - Chọn nhiều layer bằng checkbox, căn trái/giữa/phải/trên/dưới và chia đều khoảng cách.
 - Chỉ tịnh tiến bounding box Fabric, bảo toàn góc xoay, hành động và quyền Creator.
 - CSS độc lập, ARIA và unit tests; không migration hoặc thư viện mới.
 
-## Unreleased - Fabric Workspace (Phase 5.1)
+## Released - Fabric Workspace (Phase 5.1)
 
 - Thêm Layer Panel trên Fabric Studio, đổi thứ tự/ẩn hiện có lưu, khóa thao tác tạm và snap tâm/biên.
 - Giữ nguyên schema v1, quyền Creator và renderer người nhận; kiểm tra patch hợp lệ bằng unit tests.
 - CSS riêng cho workspace, hỗ trợ mobile, ARIA và prefers-reduced-motion.
 
-## Unreleased - Fabric Studio nâng cao (Phase 5 beta)
+## Released - Fabric Studio nâng cao (Phase 5 beta)
 
 - Tích hợp Fabric.js (MIT) dưới dạng công cụ thiết kế nâng cao tùy chọn: di chuyển, xoay, thay kích thước và căn chỉnh lớp chữ/hình/ảnh.
 - Mọi thay đổi được chuyển về Canvas schema gốc và đi qua kiểm tra quyền sửa cùng cơ chế Undo/Redo/autosave; không ảnh hưởng trình phát quà.
 - Tách CSS, giữ vendor JavaScript cục bộ và kèm license trong release; bổ sung kiểm thử adapter.
 
-## Unreleased - Phase 4: Viral Templates & Recipient Conversion (2026-11-19)
+## Released - Phase 4: Viral Templates & Recipient Conversion (2026-11-19)
 
 - Thêm 10 mẫu vector Momevia Originals miễn phí trong đợt marketing (4 mùa lễ 2026–2027, 6 mẫu cảm xúc), thành 24 mẫu tích hợp. Mỗi mẫu có 3 cảnh Canvas, tùy chỉnh tên người nhận/người gửi/lời nhắn; không dùng emoji hoặc ảnh stock.
 - Chèn các ID mẫu còn thiếu vào Catalog JSON/MySQL, không ghi đè mẫu đã tồn tại hoặc snapshot quà đã gửi. Không yêu cầu migration mới.
@@ -2353,7 +2264,12 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Gắn CTA “Tạo thiệp của riêng bạn”, “Khám phá thêm mẫu” và “Tạo bằng Momevia” trên cả Legacy Gift và Canvas Gift. Link không mang invite token.
 - Tách CSS thành seasonal-catalog.css và recipient-viral.css, thêm SVG preview và regression tests.
 
-## Unreleased - Marketing UI & Payment Status (2026-11-18)
+## Released - Tặng lại thiệp và theo dõi lời đáp (2026-11-18)
+
+- Khi tặng lại, người gửi bắt đầu với nội dung mới. Hộp thư phân biệt lời đáp đã đọc và chưa đọc. Giữ các nút thao tác bên trong thẻ thiệp trên điện thoại.
+- Bổ sung lệnh chạy migration MySQL tự động. Migration `007` lưu báo cáo hỗ trợ và `008` lưu trạng thái đọc lời đáp.
+
+## Released - Marketing UI & Payment Status (2026-11-18)
 
 - Nâng cấp trang chủ phục vụ marketing: lợi ích thật, mô tả tương tác, FAQ và CTA rõ ràng.
 - Tách CSS mới theo thành phần, breakpoint và màn hình thanh toán; SVG Lucide (ISC/MIT), không dùng emoji.
@@ -2361,28 +2277,32 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Bổ sung kiểm thử nội dung, chống tràn mobile, giảm chuyển động và tài liệu giấy phép open source.
 - Chưa mở API hủy/retry/refund tự động; yêu cầu kiểm thử merchant sandbox và quy trình đối soát tiền chuyển muộn.
 
-## Unreleased - Identity Recovery & Admin Payment Operations (2026-11-18)
+## Released - Identity Recovery & Admin Payment Operations (2026-11-18)
 
 - Cho phép tài khoản email chưa xác minh yêu cầu đặt lại mật khẩu bằng mã 8 chữ số gửi đến chính hộp thư đăng ký; khi xác nhận hợp lệ, xác minh email, thay mật khẩu và vô hiệu hóa phiên cũ qua `credentialVersion`.
 - Giữ mã một lần, hạn 15 phút, giới hạn thử nhập sai, giới hạn gửi lại và thông báo yêu cầu reset không tiết lộ sự tồn tại tài khoản.
 - Thêm màn hình `/admin/payments` cho Admin để xem tối đa 100 đơn pending trên 30 phút, lọc/tìm mã đơn, xem nhật ký đối soát. Dùng các API read-only của Phase 2A; không thêm endpoint hủy/hoàn tiền/tự đánh dấu đã thanh toán.
 - Bổ sung các unit test và mở rộng recovery integration journey cho tài khoản chưa xác minh; không yêu cầu migration mới.
 
-## Unreleased - Payment Lifecycle Phase 2: Admin reconciliation review (2026-11-18)
+## Released - Payment Lifecycle Phase 2: Admin reconciliation review (2026-11-18)
 
 - Thêm migration `009_payment_reconciliation_audit` để lưu metadata lần truy vấn provider (không lưu token/chữ ký/response body).
 - Admin có API **chỉ đọc** để xem giao dịch chờ trên 30 phút và lịch sử đối soát; không có API tự đánh dấu paid hoặc mở khóa retry.
 - Ghi nhận kết quả đối soát pending/paid/terminal/invalid/provider error; tăng regression tests xác thực quyền Admin và truy vấn có giới hạn.
 - Chưa bật cancellation/retry tự động hoặc hoàn tiền. Phải kiểm thử MySQL thực tế và sandbox trước triển khai thanh toán thật.
 
-## Unreleased - Payment reconciliation phase 1 (2026-11-18)
+## Released - Payment reconciliation phase 1 (2026-11-18)
 
 - Bổ sung server-side payment status inquiry cho MoMo và payOS; không tin return URL.
 - Chỉ chuyển `paid` khi provider xác nhận đúng mã, số tiền và môi trường; tái sử dụng transaction cấp quyền/biên nhận hiện có.
 - Giao diện payment-result có nút đối soát và giới hạn truy vấn; không tự mở khóa pending hoặc cho retry khi chưa có quy trình kiểm tra giao dịch muộn.
 - Thêm regression tests và tài liệu `docs/PAYMENT_RECONCILIATION_20261118.md`.
 
-# Unreleased - Sender, Creator và web demo
+## Released - Canvas cho người gửi và tài khoản kiểm thử (2026-11-17)
+
+- Người gửi có thể bắt đầu từ Canvas hoặc mẫu thiệp tương tác. Bổ sung cấu hình tài khoản kiểm thử qua biến môi trường.
+
+# Released - Sender, Creator và web demo
 
 - Thiết kế 12 built-in template theo chủ đề riêng, thumbnail SVG và preview tương tác; khung polaroid nhận ảnh ready, giữ crop khi thay ảnh/nhân bản. Khởi tạo layout mới qua CAS khi client mới hơn cached server; giữ draft/gift/quyền và giá cũ.
 
@@ -2448,7 +2368,7 @@ Phạm vi tổng hợp là 427 commit có tác giả `lagis` trên `main` đến
 - Đổi `test:architecture` sang fixture một process; giữ bài test topology cũ riêng.
 - Chưa thay JSON Storage, chưa tích hợp thanh toán thật/worker.
 
-## Chưa phát hành - Sửa lỗi sau đối chiếu kiến trúc (16/11/2026)
+## Released - Sửa lỗi sau đối chiếu kiến trúc (16/11/2026)
 
 - Chuyển nguyên bản ba tài liệu lịch sử về local, gỡ khỏi cây Git hiện hành; cập nhật ignore cho output/cache và đồng bộ chính sách loại trừ khi đóng gói/xác minh release.
 - Tổ chức mã backend trong `src/modules`, tách app/route/service/repository/client; tách Gateway khỏi bootstrap và phần dùng chung. Giữ entrypoint cũ, cổng/API và vị trí dữ liệu local.

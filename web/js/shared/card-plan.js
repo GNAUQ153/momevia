@@ -18,6 +18,9 @@ export const CARD_PLAN_DEFAULTS = Object.freeze({
   sales: Object.freeze([]),
 });
 
+// Link thanh toán payOS của mỗi đơn có hiệu lực trong số phút này; quá hạn, máy chủ đóng đơn chưa thanh toán.
+export const CARD_PLAN_PAYMENT_MINUTES = 5;
+
 export const CARD_PLAN_LIMITS = Object.freeze({
   minPrice: 1000,
   maxPrice: 10_000_000,

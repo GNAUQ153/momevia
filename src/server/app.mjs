@@ -125,6 +125,8 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
     providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users, logins: identity.logins, studioDays: designs.activity, giftService: gifts.service,
     designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation });
   modules.cardPlans.close = () => cardPlans.service.close();
+  // Đơn payOS quá hạn thanh toán (5 phút) được đối soát và đóng tự động mỗi phút.
+  if (cardPlans.service.paymentMethod() === 'payos') cardPlans.service.startExpirySweep();
   designs.service.cardPlans = gifts.service.cardPlans = cardPlans.service;
   // payOS chỉ còn phục vụ Gói thiệp: webhook đã ký được giao thẳng cho dịch vụ gói.
   modules.payments = createPayOsWebhookApp({ settle: event => cardPlans.service.settleWebhook(event),

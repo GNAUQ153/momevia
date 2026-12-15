@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Link thanh toán payOS của mỗi đơn Gói thiệp chỉ có hiệu lực **5 phút**. Hộp thoại mua gói ghi rõ thời hạn, trang chờ thanh toán hiện giờ hết hạn.
-- Quá 5 phút mà chưa trả, máy chủ tự hỏi payOS (mỗi phút một lượt), hủy link còn mở và chuyển đơn sang **Đã đóng đơn chưa thanh toán**, nên danh sách "Chờ thanh toán" không còn đơn treo. Đơn chỉ bị đóng khi payOS xác nhận chưa nhận đồng nào; nếu tiền đã về mà lỡ webhook thì đơn được mở gói như bình thường. Nhật ký đối soát ghi nguồn "Hệ thống tự kiểm tra".
-- Lượt dọn đơn chạy nền không tạm dừng bán gói khi payOS chậm nhất thời; lượt sau sẽ hỏi lại.
-- Triển khai: **cần deploy Railway** rồi chạy migration `044_card_plan_system_inquiry` (trước khi chạy migration, máy chủ chưa tự dọn đơn); sau đó đưa giao diện lên Hostinger.
+- **Ảnh/video chia sẻ thiệp trên iPhone (Safari)** không còn bị phong thư nhỏ một nửa và lệch sang trái: các lớp phong thư và thiệp được phóng to bằng CSS bên trong ảnh SVG, thay vì `viewBox` mà Safari bỏ qua.
+- Ảnh trong khung của thiệp (ví dụ ảnh dã ngoại trong khung vòm) hiện đủ trong ảnh chia sẻ và ảnh bìa tải về trên Safari: ảnh được giải mã đồng bộ trước khi chụp.
+- Triển khai: chỉ cần đưa giao diện lên Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `6b9eefa` - Merge pull request #98 from GNAUQ153/feat/momevia-flash-sale-wip-20261215 (2026-12-16)
+- `c9acc7d` - fix(gifts): ảnh chia sẻ thiệp không còn lệch và thiếu ảnh trên Safari iPhone (2026-12-15)
 - `02e2f67` - feat(card-plan): link thanh toán hết hạn sau 5 phút, máy chủ tự đóng đơn chưa thanh toán (2026-12-15)
 - `a9b6305` - Implement feature X to enhance user experience and optimize performance (2026-12-15)
 - `fde6ece` - docs(changelog): ghi bù thay đổi 08–15/12 và bắt PR sửa code phải ghi CHANGELOG (2026-12-15)
 - `e110b47` - docs(changelog): update changelog with December 2026 changes and improvements (2026-12-15)
-- `097b418` - chore: gỡ chỉ số mẫu Creator khỏi công cụ đo beta và sửa ghi chú cũ (2026-12-15)
-- `d5c40de` - Merge pull request #95 from GNAUQ153/feat/studio-drawing-and-gift-ux (2026-12-15)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

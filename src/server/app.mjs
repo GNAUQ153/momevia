@@ -151,7 +151,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   const journey = process.env.MVP_JOURNEY_STORAGE === 'mysql'
     ? new JourneyService({ repository: new JourneyRepository(mysqlClient), secret: config.jwtSecret,
       enabled: process.env.MVP_JOURNEY_ENABLED === 'true' && designs.profile.supported && designs.profile.mode === 'mysql' }) : null;
-  designs.service.analytics = gifts.service.analytics = journey;
+  designs.service.analytics = gifts.service.analytics = cardPlans.service.analytics = journey;
   const journeyRoutes = registerJourneyRoutes({ analytics: journey, designs, gifts, resolveUser });
   identity.router.on('GET', '/admin/operations', async ({ req, res }) => {
     requireAdminPermission(await resolveUser(req), 'operations');

@@ -29,7 +29,7 @@ export function replyChoices(design) {
 }
 
 // inbox: hộp thư ẩn danh đích ({ displayName }) khi người gửi đi từ /to/:code; null khi gửi thiệp thường.
-export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, deliveryDraft, inbox = null }) {
+export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, assetUrl, deliveryDraft, inbox = null }) {
   // Khi route đã đóng, không mở modal hoặc giữ Promise chưa giải quyết.
   if (signal?.aborted) return Promise.resolve(null);
   const lifetime = new AbortController();
@@ -50,7 +50,6 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   const rosterNote = node('p', { class: 'gift-access-note' }, message('editor.access.sharedLink'));
   const selfNote = node('p', { class: 'gift-access-note' }, message('editor.access.selfName'));
   const reviewNote = node('p', { class: 'gift-access-note' }, message('editor.access.reviewNames'));
-  const roster = createGiftRosterEditor(deliveryDraft, lifetime.signal);
   const modes = ['single', 'roster'].map(mode => {
     const radio = node('input', { type: 'radio', name: 'delivery-mode', value: mode });
     radio.checked = deliveryDraft.mode === mode;
@@ -66,6 +65,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   // Gửi ẩn danh: máy chủ thay tên người gửi trên thiệp bằng bí danh. Thiệp chưa có tên thì luôn ẩn danh.
   const signer = designDocument?.bindings?.senderName?.value?.trim();
   const anonymous = node('input', { type: 'checkbox', checked: Boolean(inbox) || !signer, disabled: !signer });
+  const roster = createGiftRosterEditor(deliveryDraft, lifetime.signal, designDocument, assetUrl, anonymous);
   const deliver = node('input', { type: 'checkbox', checked: Boolean(inbox) });
   const inboxBlock = inbox ? node('div', { class: 'gift-access-inbox' },
     node('label', { class: 'gift-access-toggle' }, deliver, node('span', {}, message('inbox.dialog.deliver', { name: inbox.displayName }))),
@@ -104,6 +104,10 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     control.options[0].hidden = true;
     control.options[0].disabled = true;
     control.required = true;
+    control.addEventListener('invalid', () => {
+      control.setCustomValidity(t('editor.access.requiredChoice'));
+    }, { signal: lifetime.signal });
+    control.addEventListener('change', () => control.setCustomValidity(''), { signal: lifetime.signal });
   }
   send.disabled = Boolean(choices.reason);
   const updateRead = () => {
@@ -147,6 +151,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     }
     modeField.hidden = passwordBlock.hidden = toInbox;
     roster.root.hidden = deliveryDraft.mode !== 'roster';
+    roster.preview?.update();
     rosterNote.hidden = roster.root.hidden;
     selfNote.hidden = !selfEntry();
     const scoped = !selfNote.hidden || !roster.root.hidden;
@@ -180,13 +185,28 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       if (!closed) closeDialog();
     };
     form.querySelector('[data-access-back]').addEventListener("click", close, { signal: lifetime.signal });
-    form.addEventListener("submit", event => {
+    let reviewing = false;
+    form.addEventListener("submit", async event => {
       event.preventDefault();
       validatePassword();
-      if (!form.reportValidity()) return;
-      const access = { open: "link", send: send.value, read: read.disabled ? "sender" : read.value };
-      const rows = deliveryDraft.mode === 'roster' ? roster.read() : null;
+      if (reviewing || !form.reportValidity()) return;
+      let rows = deliveryDraft.mode === 'roster' ? roster.read() : null;
       if (deliveryDraft.mode === 'roster' && !rows) return;
+      if (rows && roster.preview) {
+        reviewing = true;
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+          if (!await roster.preview.confirm() || closed) return;
+        } finally {
+          submit.disabled = reviewing = false;
+        }
+        if (deliveryDraft.mode !== 'roster' || !form.reportValidity()) return;
+        // Mật khẩu có thể đã được sửa trong lúc kiểm tra bố cục.
+        rows = roster.read();
+        if (!rows) return;
+      }
+      const access = { open: "link", send: send.value, read: read.disabled ? "sender" : read.value };
       // Không truyền delivery để máy chủ dùng chế độ self của bản nháp. Single luôn ép tên thủ công.
       const delivery = { mode: deliveryDraft.mode, ...(rows ? { rows } : {}) };
       result = { access, ...(selfEntry() ? {} : { delivery }),

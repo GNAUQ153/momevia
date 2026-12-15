@@ -22,7 +22,7 @@ export const CARD_FONTS = Object.freeze({
 
 // Measure in the unscaled card, so bound text wraps identically in the editor,
 // the envelope thumbnail and the opened card. Keep the authored size intact.
-function fitText(box) {
+export function fitText(box) {
   const line = box.firstElementChild;
   if (!line || !box.isConnected || !box.clientWidth || !box.clientHeight) return;
   const max = parseFloat(box.style.fontSize);

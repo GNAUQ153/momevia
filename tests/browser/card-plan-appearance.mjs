@@ -30,19 +30,24 @@ export async function checkPlanAppearance(context, base, draftUrl) {
     assert(await notice.evaluate(el => globalThis.getComputedStyle(el).backgroundColor !== 'rgb(255, 248, 236)'));
     await notice.locator('.cs-send-notice__close').click();
     await page.locator('.cs-rail__item[data-tab="effects"]').click();
-    const locked = page.locator('.cs-ambient-options .is-plan-locked');
-    await locked.first().waitFor();
+    assert.equal(await page.locator('.cs-ambient-options .is-plan-locked').count(), 0);
+    const locked = page.locator('.cs-choice[role=radio].is-plan-locked');
+    await locked.first().waitFor({ state: 'attached' });
     await page.evaluate(() => globalThis.document.fonts.ready);
     assert.equal(await locked.count(), 2);
     for (const width of [1024, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
-      await page.waitForFunction(() => [...globalThis.document.querySelectorAll('.cs-ambient-options .is-plan-locked')].every(button => {
+      const trigger = page.locator('.cs-effects .cs-choice-menu__trigger');
+      await trigger.click();
+      await locked.first().waitFor();
+      await page.waitForFunction(() => [...globalThis.document.querySelectorAll('.cs-choice[role=radio].is-plan-locked')].every(button => {
         const label = button.querySelector('.cs-choice__label');
         const badge = button.querySelector('.cs-plan-badge');
         const a = label.getBoundingClientRect(), b = badge.getBoundingClientRect();
         return a.width > 40 && a.height <= 2 * parseFloat(globalThis.getComputedStyle(label).lineHeight) + 1 &&
           (a.right <= b.left || a.bottom <= b.top) && button.scrollWidth <= button.clientWidth + 1;
       }), undefined, { timeout: 3000 });
+      await page.keyboard.press('Escape');
     }
   } finally {
     await page.close();

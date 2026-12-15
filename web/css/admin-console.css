@@ -439,7 +439,7 @@
 }
 
 .admin-chart figcaption strong {
-  color: #2f2140;
+  color: var(--admin-ink, #2f2140);
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
@@ -471,8 +471,8 @@
   inset-inline-end: 0;
   padding-inline-start: 0.25rem;
   background: var(--admin-surface);
-  color: #8a7d9c;
-  font-size: 0.6875rem;
+  color: var(--admin-muted);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -549,8 +549,8 @@
   display: grid;
   grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
   margin-block-start: 0.375rem;
-  color: #8a7d9c;
-  font-size: 0.6875rem;
+  color: var(--admin-muted);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -962,7 +962,7 @@
   gap: 0.125rem;
   padding: 0.5rem 0.625rem;
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--admin-surface);
   font-size: 0.8125rem;
 }
 
@@ -991,8 +991,8 @@
 .admin-lock-sticker {
   position: relative;
   border: 1px solid var(--admin-line);
-  background: #ffffff;
-  color: #2f2140;
+  background: var(--admin-surface);
+  color: var(--admin-ink, #2f2140);
   font: inherit;
   cursor: pointer;
 }
@@ -1010,7 +1010,7 @@
 
 .admin-lock-chip svg {
   flex: 0 0 auto;
-  color: #c9bcd6;
+  color: var(--admin-muted);
 }
 
 .admin-lock-sticker {
@@ -1051,7 +1051,7 @@
   height: 1.25rem;
   border-radius: 999px;
   background: var(--admin-accent);
-  color: #ffffff;
+  color: var(--admin-surface);
 }
 
 .admin-lock-chip:hover,
@@ -1745,7 +1745,7 @@ body:has(.admin-card-plan__savebar) .site-tools {
 
 .admin-sale-form__preview {
   margin: 0;
-  color: #9b2742;
+  color: var(--admin-accent);
   font-weight: 650;
 }
 
@@ -1809,7 +1809,7 @@ body:has(.admin-card-plan__savebar) .site-tools {
 }
 
 .admin-sale--ended .admin-sale__status {
-  background: #eeeaf2;
+  background: var(--mode-raised, #eeeaf2);
   color: var(--admin-muted);
 }
 
@@ -2025,4 +2025,43 @@ body:has(.admin-card-plan__savebar) .site-tools {
   .confirm-dialog[open] {
     animation: none;
   }
+}
+
+.admin-sales,
+.admin-sale-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-sale-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 24px;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.admin-sale-shortcuts .admin-sale-form__actions {
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+.admin-sale-shortcuts .field,
+.admin-sale-shortcuts input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-sale-form [data-sale-banner] {
+  text-align: center;
+}
+
+.admin-sale-form,
+.admin-sale,
+[data-sale-feedback] {
+  scroll-margin-block: 92px calc(var(--admin-savebar-height, 80px) + 20px);
+}
+
+.admin-sale__head h3 {
+  overflow-wrap: anywhere;
 }

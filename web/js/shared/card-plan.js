@@ -137,9 +137,23 @@ export function cardPlanPricing(settings, now = Date.now()) {
   const sale = discounted ? {
     id: active.id, name: active.name, startsAt: active.startsAt, endsAt: active.endsAt,
     basePriceVnd, addonPriceVnd, listBasePriceVnd: settings.basePriceVnd, listAddonPriceVnd: settings.addonPriceVnd,
-    percent: Math.max(1, Math.round((1 - basePriceVnd / settings.basePriceVnd) * 100)),
+    percent: basePriceVnd < settings.basePriceVnd ? discountPercent(basePriceVnd, settings.basePriceVnd)
+      : discountPercent(addonPriceVnd, settings.addonPriceVnd),
   } : null;
   return { settings: { ...settings, basePriceVnd, addonPriceVnd }, sale };
+}
+
+export function discountPercent(price, list) {
+  return list > price ? Math.round(100 * (list - price) / list) : 0;
+}
+
+// A paid card only benefits from extra recipients, even when the base price also drops.
+export function saleOffer(sale, paid = false) {
+  if (!sale) return null;
+  const addon = paid || sale.basePriceVnd >= sale.listBasePriceVnd;
+  const price = addon ? sale.addonPriceVnd : sale.basePriceVnd;
+  const list = addon ? sale.listAddonPriceVnd : sale.listBasePriceVnd;
+  return list > price ? { addon, price, list, percent: discountPercent(price, list) } : null;
 }
 
 /** Mã ổn định của sticker: sticker thư viện dùng mã danh mục, sticker dựng sẵn dùng mã gốc. */

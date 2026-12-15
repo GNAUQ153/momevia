@@ -70,6 +70,11 @@ try {
       }
       const password = page.locator('input[name="password"]');
       await password.fill('AuthDarkFixture123');
+      if (route === 'register') {
+        const met = page.locator('.auth-password-rules [data-met="true"]');
+        assert.equal(await met.count(), 3);
+        assert.equal(await met.first().evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(137, 231, 187)');
+      }
       const toggle = page.locator('[data-action="toggle-password"]').first();
       await toggle.focus(); await page.keyboard.press('Enter');
       assert.equal(await password.getAttribute('type'), 'text');
@@ -87,11 +92,14 @@ try {
     assert.equal(await email.inputValue(), 'auth-dark@example.test');
     assert.equal(await page.locator('.auth-panel h1').evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(255, 247, 255)');
     const mode = page.locator('[data-action="toggle-color-mode"]');
+    const themeColor = page.locator('meta[name="theme-color"]');
     assert.equal(await mode.getAttribute('aria-pressed'), 'true');
     await page.emulateMedia({ colorScheme: 'light' });
     await page.locator('.color-mode-toggle[aria-pressed="false"]').waitFor();
+    assert.equal(await themeColor.getAttribute('content'), '#fff8f7');
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.locator('.color-mode-toggle[aria-pressed="true"]').waitFor();
+    assert.equal(await themeColor.getAttribute('content'), '#181124');
     await mode.press('Enter');
     assert.equal(await email.inputValue(), 'auth-dark@example.test');
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
@@ -99,7 +107,14 @@ try {
     await page.locator('.auth-submit').waitFor();
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('.auth-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(255, 252, 253)');
+    assert.equal(await email.evaluate(n => globalThis.getComputedStyle(n).borderColor), 'rgb(128, 109, 157)');
     await mode.click();
+    await page.locator('.floating-tool--support').click();
+    const support = page.locator('#support-form');
+    await support.waitFor();
+    assert.equal(await support.locator('.field > span').first().evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(209, 194, 219)');
+    await page.keyboard.press('Escape');
+    await support.waitFor({ state: 'hidden' });
     for (const route of ['/explore', '/recover', '/verify-email']) {
       await page.goto(fixture.base + route);
       await page.locator('main :is(h1, .empty-state)').first().waitFor();

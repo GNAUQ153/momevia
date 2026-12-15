@@ -57,6 +57,7 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
   const document = host.ownerDocument;
   const form = document.createElement('form');
   form.className = 'rsvp-panel';
+
   const heading = document.createElement('h2');
   setText(heading, replyCopy(config, 'title', message('gift.reply.title')));
   function field(key, option, tag, max) {
@@ -83,6 +84,14 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
   const sendButton = createButton({ ownerDocument: document, type: 'submit', class: 'btn reply-card__submit' }, replyCopy(config, 'send', message('gift.reply.send')));
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
+  form.addEventListener('invalid', event => {
+    if (!event.target.validity.valueMissing) return;
+    event.preventDefault();
+    if (name.control.validity.valueMissing && event.target !== name.control) return;
+    status.classList.remove('reply-card__sent');
+    setText(status, message(event.target === name.control ? 'gift.reply.enterName' : 'gift.reply.enter'));
+    event.target.focus();
+  }, { capture: true, signal });
   form.append(heading, ...(intro ? [hint] : []), ...(privacy ? [privacy] : []), name.label, body.label, sendButton, status);
   decorateReplyCard(form, config);
   host.append(form);
@@ -98,7 +107,7 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
       name.control.focus();
       return;
     }
-    if (!payload.message) { status.textContent = t('gift.reply.enter'); return; }
+    if (!payload.message) { setText(status, message('gift.reply.enter')); body.control.focus(); return; }
     if (preview) {
       body.control.value = '';
       showReplySent(status);

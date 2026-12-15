@@ -5,6 +5,8 @@ import { icon } from '../../ui/icons.js';
 import { node, trapDialog } from '../canvas-editor/dom.js';
 import { CARD_PLAN_LIMITS, CARD_PLAN_PAYMENT_MINUTES, cardPlanOrderAmount, cardPlanQuote } from '../../shared/card-plan.js';
 import { saleRibbon, salePrice } from './sale.js';
+import { watchPlan } from './sale-watch.js';
+import { trackSale } from '../analytics/journey.js';
 
 const html = (markup) => {
   const template = document.createElement('template');
@@ -71,6 +73,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   const paid = state.plan.paid;
   // Đợt sale: giá trong `settings` đã là giá sale; giá gốc lấy từ `sale` để gạch đi.
   const sale = state.sale ?? null;
+  const ribbon = saleRibbon(sale, 'card-plan-dialog__sale', paid, state.serverNow);
 
   const count = node('output', { class: 'card-plan-dialog__count', 'aria-live': 'polite' });
   const less = node('button', { type: 'button', class: 'card-plan-dialog__step', 'aria-label': t('cardPlan.dialog.less') }, '−');
@@ -93,7 +96,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
     t('cardPlan.dialog.benefit.features'), t('cardPlan.dialog.benefit.list'),
     t('cardPlan.dialog.benefit.recipients', { count: settings.baseRecipients }),
   ];
-  const form = node('form', {},
+  const content = node('div', { class: 'card-plan-dialog__content' },
     node('header', { class: 'card-plan-dialog__head' },
       html('<span class="card-plan-dialog__mark"><img src="/assets/momevia-mark.webp" alt="" width="36" height="17" decoding="async" /></span>'),
       node('div', {},
@@ -101,7 +104,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
         node('p', {}, paid
           ? t('cardPlan.dialog.addonLead', { used: state.plan.used, capacity: state.plan.capacity })
           : t('cardPlan.dialog.lead', { price: money(settings.basePriceVnd), count: settings.baseRecipients })))),
-    sale ? saleRibbon(sale, 'card-plan-dialog__sale') : null,
+    ribbon,
     spare,
     usage.length ? node('section', { class: 'card-plan-dialog__usage' },
       node('h3', {}, t('cardPlan.dialog.usageTitle')),
@@ -115,10 +118,10 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
       price: money(settings.addonPriceVnd), count: settings.addonRecipients })),
     lines,
     node('div', { class: 'card-plan-dialog__total' }, node('span', {}, t('cardPlan.dialog.total')), total),
-    error,
     node('p', { class: 'card-plan-dialog__secure' }, html(`<span>${icon('shield', 14)}</span>`),
       (state.simulated || state.payment === 'demo') ? t('cardPlan.dialog.demo')
-        : `${t('cardPlan.dialog.payos')} ${t('cardPlan.dialog.window', { minutes: CARD_PLAN_PAYMENT_MINUTES })}`),
+        : `${t('cardPlan.dialog.payos')} ${t('cardPlan.dialog.window', { minutes: CARD_PLAN_PAYMENT_MINUTES })}`));
+  const form = node('form', {}, content, error,
     node('div', { class: 'gift-access-actions card-plan-dialog__actions' },
       node('button', { type: 'button', 'data-plan-close': '' }, t('cardPlan.dialog.later')), pay));
 
@@ -160,9 +163,37 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
     form.querySelector('[data-plan-close]').addEventListener('click', () => closeDialog(), { signal: lifetime.signal });
     // Một mã thao tác cho mỗi lần mở hộp thoại: bấm lại không tạo thêm đơn.
     const idempotencyKey = globalThis.crypto.randomUUID();
+    let submitting = false;
+    const requote = () => {
+      if (closed || submitting) return;
+      result = blocks;
+      closeDialog();
+    };
+    if (ribbon) trackSale('sale_quote', sale.id);
+    if (previousBlocks !== undefined) content.scrollTop = content.scrollHeight;
+    watchPlan({
+      signal: lifetime.signal, initial: state,
+      read: options => request('/designs/card-plan/config', undefined, options),
+      onExpire: requote,
+      onChange(next) {
+        if (closed || submitting) return;
+        const sameQuote = next.active && !next.purchasePaused && next.payment === state.payment &&
+          ['basePriceVnd', 'addonPriceVnd', 'baseRecipients', 'addonRecipients'].every(key => next.settings[key] === settings[key]);
+        // A deadline edit does not change the selected capacity or amount.
+        if (sameQuote && sale && next.sale?.id === sale.id &&
+            JSON.stringify(next.settings.lockedEffects) === JSON.stringify(settings.lockedEffects) &&
+            JSON.stringify(next.settings.lockedStickers) === JSON.stringify(settings.lockedStickers) &&
+            next.settings.lockMusic === settings.lockMusic) {
+          state.revision = next.revision;
+          const updated = saleRibbon(next.sale, 'card-plan-dialog__sale', paid, next.serverNow);
+          if (updated) form.querySelector('.card-plan-dialog__sale')?.replaceWith(updated);
+        } else requote();
+      },
+    });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (pay.disabled) return;
+      submitting = true;
       pay.disabled = less.disabled = more.disabled = true;
       error.hidden = true;
       try {
@@ -195,6 +226,8 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
         render();
         const uncertain = !failure.status || failure.status >= 500;
         error.textContent = uncertain ? t('cardPlan.dialog.retryOrder') : failure.message || t('cardPlan.error.link');
+        // An uncertain payment must keep its original idempotency key and amount.
+        submitting = uncertain;
         if (uncertain) less.disabled = more.disabled = true;
         if (uncertain || failure.messageKey === 'cardPlan.error.openOrder') {
           error.append(' ', node('a', { href: '/studio' }, t('studio.plans.title')));

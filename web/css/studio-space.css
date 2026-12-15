@@ -1018,10 +1018,10 @@
   align-items: center;
   gap: var(--space-3);
   padding: clamp(12px, 2vw, 20px);
-  border: 1px dashed #d9cbe9;
+  border: 1px dashed var(--mode-edge, #d9cbe9);
   border-radius: var(--layout-radius-card-inner);
-  background: #fcf9fe;
-  color: #543689;
+  background: var(--mode-raised, #fcf9fe);
+  color: var(--mode-text, #543689);
 }
 
 .studio-empty > div,

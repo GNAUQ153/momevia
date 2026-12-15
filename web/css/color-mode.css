@@ -75,6 +75,9 @@ html[data-color-mode="dark"] {
   --mode-edge: #897398;
   --mode-link: #e1baff;
   --mode-pink: #ffafd9;
+  --mode-success: #89e7bb;
+  --mode-warning: #ffda90;
+  --mode-error: #ffb4c6;
   --mode-action: #74438f;
   --mode-glow: radial-gradient(ellipse at 85% 0%, #392441, transparent 68%), var(--mode-page);
 }
@@ -141,7 +144,7 @@ html[data-color-mode="dark"] body #site-header :is(a[aria-current="page"], .nav-
   color: var(--mode-link);
 }
 
-html[data-color-mode="dark"] body #site-header .nav-links .is-active::after {
+html[data-color-mode="dark"] body:not(.is-designing) #site-header .nav-links .is-active::after {
   background: var(--mode-pink);
 }
 
@@ -183,6 +186,7 @@ html[data-color-mode="dark"] :is(.admin-workspace, .dialog, .studio-space__main,
   background-color: var(--mode-raised);
   color: var(--mode-text);
   border-color: var(--mode-edge);
+  outline-color: var(--mode-link);
 }
 
 html[data-color-mode="dark"] :is(.admin-workspace, .dialog, .studio-space__main, .cs-studio__tools, .site-header) .app-select::picker(select) {
@@ -390,6 +394,14 @@ html[data-color-mode="dark"] :is(.create-dialog__lead, .create-choice__hint, .di
   color: var(--mode-muted);
 }
 
+html[data-color-mode="dark"] #modal-root .support-modal .eyebrow {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .support-modal .field > span {
+  color: var(--mode-muted);
+}
+
 /* Dải giảm giá dùng cùng bảng màu trên trang chủ và trong Gói thiệp. */
 html[data-color-mode="dark"] :is(.landing-sale, .plan-sale-ribbon) {
   --plan-muted: var(--mode-muted);
@@ -403,7 +415,8 @@ html[data-color-mode="dark"] :is(.landing-sale__time, .plan-sale-ribbon__time) {
 }
 
 html[data-color-mode="dark"] .landing-sale__action {
-  color: var(--mode-link);
+  background: #ffcee6;
+  color: #47203e;
 }
 
 html[data-color-mode="dark"] .landing-sale:focus-visible {
@@ -632,4 +645,33 @@ html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link:hover, 
 html[data-color-mode="dark"] .admin-workspace .admin-segmented button[aria-pressed="true"] {
   color: var(--mode-text);
   background: var(--mode-action);
+}
+
+html[data-color-mode="dark"] :is(.admin-plan-banner, .admin-plan-status, .admin-card-plan__savebar) {
+  background: var(--mode-raised);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] :is(.admin-plan-banner--on, .admin-plan-status--on) {
+  background: #19362f;
+  color: var(--mode-success);
+}
+
+html[data-color-mode="dark"] :is(.admin-plan-banner--payment, .admin-plan-banner--outage, .admin-plan-banner--migration, .admin-plan-status--blocked) {
+  background: #412d22;
+  color: var(--mode-warning);
+}
+
+html[data-color-mode="dark"] .admin-plan-banner__webhook code {
+  background: var(--mode-panel);
+}
+
+html[data-color-mode="dark"] .admin-plan-banner__webhook .btn.is-done {
+  border-color: var(--mode-success);
+  color: var(--mode-success);
+}
+
+html[data-color-mode="dark"] .admin-card-plan__savebar.is-dirty {
+  border-color: var(--mode-pink);
 }

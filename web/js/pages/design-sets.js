@@ -120,7 +120,12 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
   return `<aside class="design-sets-filters" aria-labelledby="design-sets-filters-title">
     <form class="design-sets-filters__panel" data-design-filters>
       <div class="design-sets-filters__header">
-        <h2 id="design-sets-filters-title">${icon('sliders', 18)} ${text('designSets.filters.title')}</h2>
+        <h2 id="design-sets-filters-title">
+          <span class="design-sets-filters__title">${icon('sliders', 18)} ${text('designSets.filters.title')}</span>
+          <button type="button" class="design-sets-filters__toggle" aria-expanded="false" aria-controls="design-topics">
+            ${icon('sliders', 18)} <span></span> ${icon('chevron-down', 16)}
+          </button>
+        </h2>
         <button type="reset" class="design-sets-filters__reset" data-design-filters-reset hidden>${text('catalog.filters.reset')}</button>
       </div>
       <fieldset>
@@ -130,6 +135,7 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
             templates.filter(template => template.mode === mode).length)).join('')}
         </div>
       </fieldset>
+      <div id="design-topics" class="design-sets-filters__more">
       <fieldset>
         <legend>${text('designSets.filters.occasion')}</legend>
         <div class="design-sets-filters__topics">${occasions.map(theme => themeOption(theme, templates, topics)).join('')}</div>
@@ -138,6 +144,7 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
         <legend>${text('designSets.filters.style')}</legend>
         <div class="design-sets-filters__topics">${styles.map(theme => themeOption(theme, templates, topics)).join('')}</div>
       </fieldset>
+      </div>
     </form>
   </aside>`;
 }
@@ -181,6 +188,10 @@ export function mountDesignSetFilters(root, signal) {
   const blank = root.querySelector('[data-design-blank]');
   const empty = root.querySelector('[data-design-sets-empty]');
   const reset = form.querySelector('[data-design-filters-reset]');
+  const toggle = form.querySelector('.design-sets-filters__toggle');
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  }, { signal });
   const pagination = root.querySelector('[data-design-pagination]');
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',');
@@ -220,7 +231,11 @@ export function mountDesignSetFilters(root, signal) {
 
   function apply({ writeUrl = true } = {}) {
     const cardType = radios.find(radio => radio.checked)?.value;
-    const themes = boxes.filter(box => box.checked).map(box => box.value);
+    const selected = boxes.filter(box => box.checked);
+    const themes = selected.map(box => box.value);
+    const toggleLabel = toggle.querySelector('span');
+    if (selected.length) setText(toggleLabel, selected.map(box => box.parentElement.querySelector('.design-filter__label').textContent.trim()).join(' · '));
+    else setText(toggleLabel, message('designSets.filters.mobile'));
     const matchingThemes = cards.filter(card => themes.every(theme => cardThemes.get(card).has(theme)));
     // Studio có thể dùng cùng một bố cục cho cả hai loại thiệp. Ưu tiên mẫu
     // đúng loại, chỉ gợi ý đổi loại khi lọc đúng một dịp và chưa có mẫu riêng.

@@ -236,21 +236,24 @@ function loadAppFonts() {
 function buttonLink(path, label, style = "btn--dark", trailing = true) {
   return `<a class="btn ${style}" href="${path}" data-link>${label} ${trailing ? icon("arrow-up-right", 17) : ""}</a>`;
 }
-function navigate(path, { replace = false, guest, openingNames } = {}) {
+function navigate(path, { replace = false, guest, openingNames, inboxDelivery, inboxIntent } = {}) {
   const target = new URL(path, location.origin);
   const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
-  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest }), target.pathname))
+  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest, openingNames, inboxDelivery, inboxIntent }), target.pathname))
     return false;
   const previousPath = location.pathname;
-  if (replace) history.replaceState({ momeviaIndex: historyIndex, ...(guest && { guest }) }, "", path);
-  else history.pushState({ momeviaIndex: ++historyIndex, ...(guest && { guest }) }, "", path);
+  // Chỉ giữ kết quả giao trên lượt điều hướng này. Không ghi tên, mã hộp thư hoặc danh sách khách.
+  const entry = { momeviaIndex: replace ? historyIndex : ++historyIndex, ...(guest && { guest }),
+    ...(inboxDelivery && { inboxDelivery }) };
+  if (replace) history.replaceState(entry, "", path);
+  else history.pushState(entry, "", path);
   activeUrl = location.pathname + location.search + location.hash;
   closeNavigationMenus();
   if (withinPage) {
     scrollToPageAnchor();
     return;
   }
-  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true, openingNames });
+  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true, openingNames, inboxIntent });
 }
 function closeNavigationMenus() {
   setAccountMenu(false);
@@ -313,7 +316,7 @@ function mountHome() {
     }
   };
 }
-async function render({ transition = false, resetScroll = false, leaveConfirmed = false, openingNames } = {}) {
+async function render({ transition = false, resetScroll = false, leaveConfirmed = false, openingNames, inboxIntent } = {}) {
   const isHome = location.pathname === '/';
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
@@ -395,11 +398,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     else if (route === "explore") {
       // Khám phá chỉ còn các bộ thiết kế của Card Studio; kho mẫu Canvas đã gỡ.
       // Gắn routeController sau showPage: commitPage huỷ controller cũ, nếu gắn trước thì bản xem trước bị huỷ ngay.
-      showPage(explorePage());
+      showPage('<div class="landing-sale-host sale-inset" data-home-sale hidden></div><div data-explore-root>' + explorePage() + '</div>');
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
-      mountDesignSetFilters(main, lifetime.signal);
-      void mountFeaturedDesignSets(main, 'explore', lifetime.signal);
+      const explore = main.querySelector('[data-explore-root]');
+      mountDesignSetFilters(explore, lifetime.signal);
+      mountHomeSale(main, api, lifetime.signal, 'explore');
+      void mountFeaturedDesignSets(explore, 'explore', lifetime.signal);
     }
     else if (route === "design" && id === "new" && segments.length === 2 &&
       !["type", "set", "selectedSet"].some(key => new URLSearchParams(location.search).get(key))) {
@@ -430,6 +435,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        inboxIntent: id === 'new' && state.user ? inboxIntent : null,
         guestIntent: id === "new" ? history.state?.guest : null,
         authenticateGuest: (path, intent, entry) => {
           rememberAuthReturn(path, intent);
@@ -635,7 +641,15 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (!requireLogin(location.pathname)) return;
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);
       if (generation !== renderGeneration) return;
-      main.innerHTML = successPage(result.gift);
+      main.innerHTML = successPage(result.gift, history.state?.inboxDelivery);
+      const story = main.querySelector('[data-action="story-share"]');
+      if (story && navigator.share && navigator.canShare) {
+        const lifetime = new AbortController();
+        routeController = { dispose: () => lifetime.abort() };
+        void import('../features/gifts/social-share.js')
+          .then(({ prepareStory }) => prepareStory(story, api, lifetime.signal))
+          .catch(() => {}); // The button can still render on demand.
+      }
       const resultsHost = main.querySelector('[data-recipient-results-host]');
       if (resultsHost) {
         const { mountRecipientResults } = await import('../features/gifts/recipient-results.js');
@@ -681,7 +695,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
-        main.innerHTML = dashboard();
+        main.innerHTML = '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' + dashboard();
+        const saleLife = new AbortController();
+        chromeDisposers.push(() => saleLife.abort());
+        mountHomeSale(main, api, saleLife.signal, 'studio');
         const studioUser = state.user;
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,

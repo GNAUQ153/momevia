@@ -49,6 +49,12 @@ function mapUtility(root, props, interactive) {
       frame.style.pointerEvents = 'none';
     }
     root.append(frame);
+    const address = props.text?.trim() || props.venue?.trim();
+    if (address) {
+      const caption = html('span', 'cs-utility__address', address);
+      caption.title = address;
+      root.append(caption);
+    }
     return;
   }
   const href = props.link || (destination && 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destination));

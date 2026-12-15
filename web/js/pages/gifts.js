@@ -38,8 +38,8 @@ export function createGiftViews({
     const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
     const video = !limited && gift.hasCardStudio && videoFormats().length > 0;
     const note = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
-    const launch = (format, style, symbol, label) =>
-      `<button type="button" class="btn btn--${style}" data-action="social-share" data-id="${e(gift.slug)}"
+    const launch = (format, style, symbol, label, action = 'social-share') =>
+      `<button type="button" class="btn btn--${style}" data-action="${action}" data-id="${e(gift.slug)}"
         data-value="${e(gift.url)}" data-share-format="${format}" aria-haspopup="dialog"${limited ? ' data-protected' : ''}>
         ${icon(symbol, 19)} ${text(label)}</button>`;
     const facebook = `<a class="social-facebook" target="_blank" rel="noopener noreferrer"
@@ -49,16 +49,21 @@ export function createGiftViews({
       <div class="social-launch-actions">
         ${video ? launch('video', 'dark', 'play', 'social.launchVideo') : ''}
         ${launch('envelope', video ? 'outline' : 'dark', 'image', 'social.launchImage')}
+        ${launch('story', 'outline', 'send', 'social.postStory', 'story-share')}
       </div>
       ${gift.inviteUrl ? `<p class="social-link-note">${text(note)}</p>` : ''}
     </section>`;
     return { story, facebook };
   }
-  function successPage(gift) {
+  function successPage(gift, inboxDelivery) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
     const passwordNote = gift.deliveryMode === 'roster' ? `<p>${text(gift.passwordProtected ? 'delivery.shareRosterProtected' : 'delivery.shareRoster')}</p>`
       : gift.passwordProtected ? `<p>${text('gift.password.share')}</p>` : '';
     if (gift.recipientMode === 'list' && gift.deliveryMode !== 'roster') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
+    const deliveryTitle = inboxDelivery === 'sent' ? 'inbox.delivery.sent'
+      : inboxDelivery === 'rejected' ? 'inbox.delivery.rejected'
+        : inboxDelivery === 'unknown' ? 'inbox.delivery.unknown' : 'gift.share.ready';
+    const warning = inboxDelivery === 'rejected' || inboxDelivery === 'unknown';
     const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const sharedLink = !gift.inviteUrl;
@@ -82,10 +87,12 @@ export function createGiftViews({
         <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button>
         ${invited ? '' : facebook}</div></section>`;
     };
-    return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
-      <h1>${text("gift.share.ready")}</h1>
+    return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon(warning ? "mail" : "check", 35)}</span>
+      <h1>${text(deliveryTitle)}</h1>
+      ${warning ? `<p role="status">${text('inbox.delivery.linkOnly')}</p>` : ''}
       ${gift.recipientMode === 'self' ? `<p>${text('editor.access.selfName')}</p>` : ''}
       ${passwordNote}
+      ${gift.deliveryMode === 'roster' ? '<div data-roster-save hidden></div>' : ''}
       ${sharedLink ? '' : `<div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
         <ol>
           <li><span aria-hidden="true">01</span><strong>${text('gift.share.guide.preview')}</strong></li>

@@ -1613,9 +1613,9 @@ function effectsPanel(api, set) {
   const help = html('div', 'cs-effect-help', html('span', '', t('cardStudio.effects.inkHint')), addText);
   const riseHint = html('div', 'cs-effect-help', t('cardStudio.effects.riseHint'));
   const selectOpening = write('openEffect', 'kind');
-  const background = markPlanChoices(choices({ label: t('cardStudio.effects.background'), multiple: true, columns: 2,
+  const background = choices({ label: t('cardStudio.effects.background'), multiple: true, columns: 2,
     options: options(AMBIENT_EFFECTS, true), read: design => cardBackgroundEffect(design).kinds,
-    write: write('backgroundEffect', 'kinds') }), api, 'effect');
+    write: write('backgroundEffect', 'kinds') });
   background.node.classList.add('cs-ambient-options');
   const count = html('span', 'cs-ambient-options__count');
   const clear = createButton({ class: 'cs-ambient-options__clear' }, t('cardStudio.effects.clear'));
@@ -1684,7 +1684,7 @@ function markPlanChoices(control, api, kind) {
     if (!api.planLocked(kind, choice.dataset.value)) continue;
     choice.classList.add('is-plan-locked');
     choice.append(planBadge());
-    // Chỉ báo khi vừa chọn (không báo khi bỏ chọn một hiệu ứng nền).
+    // Chỉ báo khi vừa chọn.
     choice.addEventListener('click', () => setTimeout(() => {
       if (choice.getAttribute('aria-checked') === 'true')
         api.planNudge?.(kind, choice.dataset.value, choice.querySelector('.cs-choice__label')?.textContent ?? '');

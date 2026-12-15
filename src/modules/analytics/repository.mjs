@@ -18,6 +18,13 @@ export class JourneyRepository {
     await this.client.execute('DELETE FROM mvp_site_visits WHERE occurred_at < ?', [mysqlDate(cutoff)])
       .catch(error => { if (error?.code !== 'ER_NO_SUCH_TABLE') throw error; });
   }
+  async saleTraffic(keys, cutoff) {
+    const [rows] = await this.client.execute(`SELECT subject_key AS subject,
+      SUM(event_type='sale_seen') AS seen, SUM(event_type='sale_clicked') AS clicked, SUM(event_type='sale_quote') AS quotes
+      FROM mvp_journey_events WHERE occurred_at >= ? AND event_type IN ('sale_seen','sale_clicked','sale_quote')
+      AND subject_key IN (${keys.map(() => '?').join(',')}) GROUP BY subject_key`, [mysqlDate(cutoff), ...keys]);
+    return rows;
+  }
   async readVisits(from, to) {
     const [rows] = await this.client.execute(`SELECT visitor_key AS visitor, source, source_detail AS detail, device, landing,
       is_returning AS isReturning, occurred_at AS at FROM mvp_site_visits WHERE occurred_at >= ? AND occurred_at < ? LIMIT 200001`,

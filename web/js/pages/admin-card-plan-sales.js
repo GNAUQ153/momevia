@@ -3,6 +3,9 @@
 import { escapeHtml as e } from '../core/api.js';
 import { currentLocale, moneyText, text, t } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
+import { notifyPlanChange } from '../features/card-plan/sale-watch.js';
+import { saleBanner } from '../features/marketing/home-sale.js';
+import { discountPercent as percent } from '../shared/card-plan.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 
 const money = value => ({ format: 'currency', value });
@@ -20,9 +23,6 @@ function fromLocalInput(value) {
 }
 function when(iso) {
   return new Intl.DateTimeFormat(currentLocale() === 'en' ? 'en-GB' : 'vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
-}
-function percent(sale, regular) {
-  return Math.max(0, Math.round((1 - sale / regular) * 100));
 }
 function change(now, before) {
   // Trước sale chưa có số liệu thì không tính được phần trăm thay đổi.
@@ -45,6 +45,10 @@ function statsView(sale) {
     tile(text('admin.cardPlan.stats.discount'), moneyText(total.discountVnd)),
     tile(text('admin.cardPlan.stats.average'), moneyText(total.averageVnd)),
   ].join('');
+  const traffic = sale.traffic;
+  const capture = traffic ? `<p class="admin-sale__note">${text('admin.sale.analytics', {
+    ...traffic, rate: traffic.seen ? Math.round(traffic.clicked / traffic.seen * 100) + '%' : '—',
+  })}</p>` : '';
   const compare = previous ? `<p class="admin-sale__compare">${icon('trending-up', 16)} ${text('admin.cardPlan.stats.compare', {
     paid: previous.paid, revenue: money(previous.revenueVnd),
     paidChange: change(total.paid, previous.paid), revenueChange: change(total.revenueVnd, previous.revenueVnd) })}</p>` : '';
@@ -57,7 +61,7 @@ function statsView(sale) {
         <th scope="col">${text('admin.cardPlan.stats.discount')}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`
     : `<p class="admin-sale__empty">${text('admin.cardPlan.stats.none')}</p>`;
-  return `<div class="admin-sale__tiles">${tiles}</div>${compare}${table}<p class="admin-sale__note">${text('admin.cardPlan.stats.note')}</p>`;
+  return `<div class="admin-sale__tiles">${tiles}</div>${capture}${compare}${table}<p class="admin-sale__note">${text('admin.cardPlan.stats.note')}</p>`;
 }
 
 function saleCard(sale, addonRecipients) {
@@ -82,20 +86,53 @@ function saleCard(sale, addonRecipients) {
 }
 
 /** Gắn khu đợt sale vào trang; `attach` gọi lại sau mỗi lần trang vẽ lại để giữ dữ liệu đã tải. */
-export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
+export function createSalePanel({ api, signal, settings, onRevision }) {
+  let { addonRecipients, baseRecipients } = settings;
+  let draft = null;
+  let boundary, loading = 0;
+  signal.addEventListener('abort', () => clearTimeout(boundary), { once: true });
   let host = null;
   let view = null;
   let editing = null;
   let feedback = '';
   let error = null;
 
-  async function load() {
+  function schedule() {
+    clearTimeout(boundary);
+    const next = view.sales.flatMap(sale => [sale.startsAt, sale.endsAt]).filter(at => at > view.now).sort()[0];
+    if (next) boundary = setTimeout(() => void load(null, true),
+      Math.min(2_147_000_000, Math.max(50, Date.parse(next) - Date.parse(view.now))));
+  }
+
+  async function load(updated, automatic = false) {
+    const token = ++loading;
+    if (updated) {
+      clearTimeout(boundary);
+      ({ addonRecipients, baseRecipients } = updated);
+      view = null;
+    }
     try {
-      view = await api.get('/designs/admin/card-plan/sales', { signal, cache: 'no-store' });
+      const next = await api.get('/designs/admin/card-plan/sales', { signal, cache: 'no-store' });
+      if (signal.aborted || token !== loading) return;
+      if (automatic && view.revision !== next.revision) {
+        host.querySelector('[data-sale-feedback]').textContent = t('admin.cardPlan.conflict');
+        return;
+      }
+      view = next;
+      if (editing && !view.sales.some(item => item.id === editing && item.status !== 'ended')) {
+        editing = null;
+        draft = null;
+      }
+      schedule();
       error = null;
     } catch (failure) {
-      if (signal.aborted) return;
-      error = failure.translation || failure.message;
+      if (signal.aborted || token !== loading) return;
+      error = failure.message;
+      if (automatic) {
+        boundary = setTimeout(() => void load(null, true), 5000);
+        return;
+      }
+      view = null;
     }
     render();
   }
@@ -105,7 +142,7 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
     const active = sale?.status === 'active';
     const regular = view.regular;
     const start = sale ? localInput(sale.startsAt) : '';
-    const end = sale ? localInput(sale.endsAt) : localInput(new Date(Date.now() + 7 * 86_400_000).toISOString());
+    const end = sale ? localInput(sale.endsAt) : localInput(new Date(Date.now() + 3 * 3_600_000).toISOString());
     const base = sale?.basePriceVnd ?? Math.max(1000, Math.round(regular.basePriceVnd / 2000) * 1000);
     const addon = sale?.addonPriceVnd ?? Math.max(1000, Math.round(regular.addonPriceVnd / 2000) * 1000);
     return `<form class="admin-sale-form" data-sale-form>
@@ -124,7 +161,16 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
           <input name="endsAt" type="datetime-local" required value="${end}"></label>
       </div>
       ${active ? '' : `<p class="admin-sale-form__hint">${text('admin.cardPlan.saleStartHint')}</p>`}
+      <div class="admin-sale-shortcuts">
+        ${active ? '' : `<label class="field"><span>${text('admin.sale.discount')}</span>
+          <input type="number" name="discount" min="0" max="99" step="1" placeholder="%" inputmode="numeric"></label>`}
+        <div><span>${text('admin.sale.duration')}</span>
+          <div class="admin-sale-form__actions">${[1, 3, 6, 24].map(hours =>
+            `<button type="button" class="btn btn--outline" data-sale-hours="${hours}">${text('cardPlan.sale.hours', { count: hours })}</button>`).join('')}</div>
+        </div>
+      </div>
       <p class="admin-sale-form__preview" data-sale-preview></p>
+      <div data-sale-banner></div>
       <div class="admin-sale-form__actions">
         ${sale ? `<button type="button" class="btn btn--outline" data-sale-cancel>${text('admin.cardPlan.saleCancel')}</button>` : ''}
         <button type="submit" class="btn btn--dark">${text('admin.cardPlan.saleSubmit')}</button>
@@ -138,9 +184,18 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
     if (!target) return;
     const base = Number(form.elements.basePriceVnd.value);
     const addon = Number(form.elements.addonPriceVnd.value);
+    const banner = form.querySelector('[data-sale-banner]');
+    banner.replaceChildren();
+    if (base > 0 && addon > 0 && base <= view.regular.basePriceVnd && addon <= view.regular.addonPriceVnd) {
+      const link = saleBanner({ name: form.elements.name.value.trim() || form.elements.name.placeholder,
+        basePriceVnd: base, addonPriceVnd: addon,
+        listBasePriceVnd: view.regular.basePriceVnd, listAddonPriceVnd: view.regular.addonPriceVnd },
+      { baseRecipients, addonRecipients }, 'preview');
+      if (link) banner.append(link);
+    }
     target.textContent = Number.isSafeInteger(base) && Number.isSafeInteger(addon) && base > 0
       ? t('admin.cardPlan.salePreview', { price: money(base), list: money(view.regular.basePriceVnd),
-        percent: percent(base, view.regular.basePriceVnd), count: addonRecipients, addon: money(addon), addonList: money(view.regular.addonPriceVnd) }) : '';
+        percent: percent(base, view.regular.basePriceVnd), extra: percent(addon, view.regular.addonPriceVnd), count: addonRecipients, addon: money(addon), addonList: money(view.regular.addonPriceVnd) }) : '';
   }
 
   function render() {
@@ -150,15 +205,22 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
         <p role="${error ? 'alert' : 'status'}">${error ? e(error) : text('system.loading')}</p></section>`;
       return;
     }
-    const sales = view.sales.map(sale => saleCard(sale, addonRecipients)).join('');
+    const active = view.sales.find(sale => sale.status === 'active');
+    const sales = view.sales.filter(sale => sale !== active).map(sale => saleCard(sale, addonRecipients)).join('');
     host.innerHTML = `<section class="admin-card-plan__panel admin-sales" aria-labelledby="admin-sales-title">
       <h2 id="admin-sales-title">${icon('sparkles', 18)} ${text('admin.cardPlan.sales')}</h2>
       <p>${text('admin.cardPlan.salesLead')}</p>
       ${view.enabled ? '' : `<p class="admin-sale-form__hint">${text('admin.cardPlan.saleDisabled')}</p>`}
+      ${active ? saleCard(active, addonRecipients) : ''}
       ${formView()}
       <p class="admin-card-plan__feedback" role="status" data-sale-feedback>${e(feedback)}</p>
-      <div class="admin-sales__list">${sales || `<p class="admin-sale__empty">${text('admin.cardPlan.saleEmpty')}</p>`}</div>
+      <div class="admin-sales__list">${sales || (active ? '' : `<p class="admin-sale__empty">${text('admin.cardPlan.saleEmpty')}</p>`)}</div>
     </section>`;
+    const form = host.querySelector('[data-sale-form]');
+    if (draft) for (const [key, value] of Object.entries(draft)) {
+      const input = form.elements.namedItem(key);
+      if (input && !input.disabled) input.value = value;
+    }
     preview();
   }
 
@@ -167,16 +229,33 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
     if (button) button.disabled = true;
     status.textContent = t('admin.cardPlan.saving');
     try {
-      view = await api.post('/designs/admin/card-plan/sales', { ...body, expectedRevision: view.revision }, { signal });
-      editing = null;
+      const saved = await api.post('/designs/admin/card-plan/sales', { ...body, expectedRevision: view.revision }, { signal });
+      if (signal.aborted) return;
+      view = saved;
+      loading++;
+      if (body.sale || editing === body.id) {
+        editing = null;
+        draft = null;
+      }
+      schedule();
+      notifyPlanChange();
       feedback = t('admin.cardPlan.saleSaved');
       // Đổi đợt sale tăng số phiên bản cấu hình: báo cho form giá để lần lưu sau không bị coi là xung đột.
       onRevision?.(view.revision);
       render();
+      host.querySelector('.admin-sale--active, [data-sale-feedback]')?.scrollIntoView({ block: 'nearest' });
     } catch (failure) {
       if (signal.aborted) return;
       status.textContent = failure.status === 409 && failure.messageKey === 'cardPlan.error.stale'
-        ? t('admin.cardPlan.conflict') : (failure.translation || failure.message);
+        ? t('admin.cardPlan.conflict') : failure.message;
+      if (failure.messageKey === 'cardPlan.error.saleOverlap' && body.sale) {
+        const start = body.sale.startsAt ?? view.sales.find(item => item.id === body.id)?.startsAt;
+        const conflict = view.sales.find(item => item.id !== body.id && item.startsAt < body.sale.endsAt && item.endsAt > start);
+        if (conflict) status.textContent = t('admin.sale.overlap', { name: conflict.name,
+          start: when(conflict.startsAt), end: when(conflict.endsAt) });
+      }
+      feedback = status.textContent;
+      status.scrollIntoView({ block: 'nearest' });
       if (button) button.disabled = false;
     }
   }
@@ -189,29 +268,51 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
       [t('admin.confirm.salePlan'), plainMoney(regular.basePriceVnd), `${plainMoney(value.basePriceVnd)} (−${percent(value.basePriceVnd, regular.basePriceVnd)}%)`],
       [t('admin.confirm.saleAddon', { count: addonRecipients }), plainMoney(regular.addonPriceVnd),
         `${plainMoney(value.addonPriceVnd)} (−${percent(value.addonPriceVnd, regular.addonPriceVnd)}%)`],
-      [t('admin.cardPlan.saleStart'), value.startsAt && Date.parse(value.startsAt) > Date.now() + 60_000 ? when(value.startsAt) : t('admin.confirm.saleNow')]);
+      [t('admin.cardPlan.saleStart'), value.startsAt && Date.parse(value.startsAt) > Date.now() ? when(value.startsAt) : t('admin.confirm.saleNow')]);
     rows.push(sale && sale.endsAt !== value.endsAt ? [t('admin.cardPlan.saleEnd'), when(sale.endsAt), when(value.endsAt)]
       : [t('admin.cardPlan.saleEnd'), when(value.endsAt)]);
     return rows;
   }
 
   return {
+    dirty: () => Boolean(draft),
     attach(element) {
       host = element;
-      if (!host || host.dataset.saleBound) return render();
+      if (!host || host.hasAttribute('data-sale-bound')) return render();
       host.dataset.saleBound = '';
       host.addEventListener('input', event => {
-        if (event.target.closest('[data-sale-form]')) preview();
+        const form = event.target.closest('[data-sale-form]');
+        if (!form) return;
+        const discount = form.elements.discount;
+        if (discount && event.target === discount && discount.value && discount.validity.valid) {
+          const price = view.regular.basePriceVnd * (1 - discount.valueAsNumber / 100);
+          form.elements.basePriceVnd.value = Math.max(1000, Math.round(price / 1000) * 1000);
+        } else if (event.target === form.elements.basePriceVnd && discount) discount.value = '';
+        draft = Object.fromEntries(new FormData(form));
+        feedback = '';
+        host.querySelector('[data-sale-feedback]').textContent = '';
+        preview();
       }, { signal });
       host.addEventListener('click', event => {
+        const duration = event.target.closest('[data-sale-hours]');
+        if (duration) {
+          const fields = duration.form.elements;
+          const start = Math.max(Date.now(), Date.parse(fields.startsAt.value) || 0);
+          fields.endsAt.value = localInput(new Date(start + Number(duration.dataset.saleHours) * 3600000).toISOString());
+          fields.endsAt.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
         const edit = event.target.closest('[data-sale-edit]');
         const end = event.target.closest('[data-sale-end]');
         const remove = event.target.closest('[data-sale-delete]');
         if (event.target.closest('[data-sale-cancel]')) {
           editing = null;
+          draft = null;
           feedback = '';
           render();
         } else if (edit) {
+          if (draft && !globalThis.confirm(t('admin.sale.discard'))) return;
+          draft = null;
           editing = edit.dataset.saleEdit;
           feedback = '';
           render();
@@ -238,6 +339,18 @@ export function createSalePanel({ api, signal, addonRecipients, onRevision }) {
           // Bỏ trống giờ bắt đầu: đợt bắt đầu ngay khi lưu.
           startsAt: fromLocalInput(form.elements.startsAt.value) || new Date().toISOString(),
         });
+        const start = sale?.status === 'active' ? Date.parse(sale.startsAt) : Math.max(Date.now(), Date.parse(value.startsAt));
+        const end = Date.parse(value.endsAt);
+        const invalid = end <= Math.max(start, Date.now()) ? 'admin.sale.invalidEnd'
+          : end - start > view.limits.maxDays * 86400000
+            ? 'admin.sale.tooLong' : null;
+        if (invalid) {
+          const status = host.querySelector('[data-sale-feedback]');
+          feedback = t(invalid, { days: view.limits.maxDays });
+          status.textContent = feedback;
+          status.scrollIntoView({ block: 'nearest' });
+          return;
+        }
         const button = form.querySelector('[type=submit]');
         if (button.disabled) return;
         button.disabled = true;

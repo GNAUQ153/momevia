@@ -1,3 +1,4 @@
+import { freePhotoSlot } from '../render/card-layout.js';
 import { mountRsvp } from '../../gifts/rsvp.js';
 import { editDetailElement } from '../../../shared/card-studio/detail-pages.js';
 import { addBlankCardText } from './sending.js';
@@ -861,6 +862,9 @@ export class CardStudio {
       addElement(kind, assetId) {
         const current = studio.#document().cardStudio;
         const model = newElement(kind, current);
+        if (kind === 'image' && !studio.#customPage()) {
+          Object.assign(model, freePhotoSlot(studio.#editor.element.querySelector('.cs-card')));
+        }
         let extraPage;
         if (model.type === 'utility') {
           const elements = studio.#page(current).elements;
@@ -1212,7 +1216,14 @@ export class CardStudio {
         this.#rail.querySelector('[aria-current="true"]')?.focus();
       }
     }, { signal: this.#signal });
-    const actions = html('div', 'cs-panel__actions', this.#effectPreview, this.#panelToggle);
+    const guide = this.#host.catalogEditor ? null : html('button', 'cs-guide-button',
+      icon('question', 16), caption('span', '', message('editor.guide.open')));
+    if (guide) {
+      guide.type = 'button';
+      guide.dataset.editorAction = 'guide';
+      setAttr(guide, 'aria-label', message('editor.guide.open'));
+    }
+    const actions = html('div', 'cs-panel__actions', guide, this.#effectPreview, this.#panelToggle);
     const head = html('div', 'cs-panel__head', this.#panelTitle, actions);
     bindPanelDrag(head, this.element, collapsed => this.#setPanelCollapsed(collapsed), this.#signal);
     const panel = html('aside', 'cs-panel', head, this.#panelBody);
@@ -1648,6 +1659,18 @@ export class CardStudio {
     }
   }
 
+  refreshPlan() {
+    if (this.#signal.aborted) return;
+    this.#nudgeRegion?.replaceChildren();
+    this.#nudgeShown.clear();
+    if (this.#tab === 'card') this.#renderPanel();
+    if (this.#panelBody && ['effects', 'stickers', 'envelope-stickers', 'card-stickers', 'music'].includes(this.#tab)) {
+      const top = this.#panelBody.scrollTop;
+      this.#renderPanel(true);
+      this.#panelBody.scrollTop = top;
+    }
+  }
+
   // Thông báo Gói thiệp: hiện ngay trên khung thiết kế khi người gửi chọn mục thuộc gói, không chặn thao tác,
   // không lấy focus. Người gửi vẫn dùng thử thoải mái; "Đã hiểu" thì không nhắc lại loại đó trong phiên này,
   // và cùng một loại không nhắc lại trong 45 giây. Thiệp đã mở gói thì không báo.
@@ -1657,7 +1680,7 @@ export class CardStudio {
     if (Date.now() - (this.#nudgeShown.get(kind) ?? 0) < 45_000) return;
     this.#nudgeShown.set(kind, Date.now());
     const status = await this.#host.planStatus?.().catch(() => null);
-    if (status?.plan?.paid || this.#signal.aborted) return;
+    if (status?.plan?.paid || this.#signal.aborted || plan !== this.#host.cardPlan || plan.purchasePaused) return;
     const settings = plan.settings;
     const close = (mute = false) => {
       clearTimeout(this.#nudgeTimer);
@@ -2097,13 +2120,13 @@ export class CardStudio {
     this.#renderPanel(true);
   }
 
-  focusEventDetails() {
+  focusEventDetails(expand = false) {
     this.#select(null);
     this.#detailsPage = 'hub';
     this.#showTab('details');
     const fold = this.#panelBody.querySelector('.cs-event-section');
     if (fold) {
-      fold.open = false;
+      fold.open = expand;
       fold.querySelector('summary')?.focus();
     }
   }

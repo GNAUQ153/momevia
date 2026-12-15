@@ -1776,3 +1776,21 @@ html:has(.gift-runtime-mode-public[data-screen-fit]) {
   clip-path: polygon(0 0, 50% 37%, 100% 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
+
+.success-card [data-roster-save]:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  gap: 12px;
+}
+
+.success-card [data-roster-save] p {
+  margin: 0;
+  flex: 1 1 230px;
+  font-size: .9375rem;
+  text-align: start;
+}

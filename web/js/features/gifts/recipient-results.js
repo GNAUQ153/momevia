@@ -34,6 +34,15 @@ function mountExport(host, recipients, openingNames) {
     setText(notice, message('recipient.results.saveNames'));
     notice.classList.add('is-important');
   }
+  // Nút đầu trang luôn tải đủ danh sách, dù bảng phía dưới đang lọc.
+  const save = host.closest('.success-card')?.querySelector('[data-roster-save]');
+  if (save) save.hidden = !restore;
+  if (save && restore) {
+    save.innerHTML = `<p>${text('recipient.results.saveNames')}</p>
+      ${buttonMarkup({ class: 'btn btn--dark' }, icon('download', 17) + text('recipient.results.saveAll', { count: recipients.length }))}`;
+    save.querySelector('button').addEventListener('click', () => download(recipients));
+    notice.hidden = true;
+  }
   let visible = recipients;
   anchor.addEventListener('click', async event => {
     if (!visible.length) { event.preventDefault(); return; }
@@ -41,7 +50,10 @@ function mountExport(host, recipients, openingNames) {
     // Normal full downloads still use the server. A filtered file must match the displayed snapshot.
     if (!restore && visible === recipients) return;
     event.preventDefault();
-    const rows = restore ? exportRows(visible, openingNames) : visible;
+    await download(visible);
+  });
+  async function download(selection) {
+    const rows = restore ? exportRows(selection, openingNames) : selection;
     try {
       const { zipSync } = await loadRecipientXlsx();
       if (!host.isConnected) return;
@@ -59,7 +71,7 @@ function mountExport(host, recipients, openingNames) {
       setText(notice, message('recipient.results.exportFailed'));
       notice.hidden = false;
     }
-  });
+  }
   return rows => {
     visible = rows;
     if (rows.length && !restore && rows === recipients) anchor.setAttribute('href', path);

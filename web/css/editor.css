@@ -1782,3 +1782,42 @@ body.is-designing #main:has(> .editor-start) {
   height: 100%;
   border: 0;
 }
+
+.gift-roster-preview summary {
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.gift-roster-preview__frame {
+  width: min(100%, 274px);
+  aspect-ratio: 5 / 7;
+  position: relative;
+  overflow: hidden;
+  margin: 12px auto;
+  box-shadow: 0 3px 16px rgb(42 31 74 / 16%);
+}
+
+.gift-roster-preview__frame > .cs-card {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+.gift-roster-scan__probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  contain: strict;
+}
+
+.gift-roster-scan {
+  font-size: .875rem;
+}
+
+.gift-roster-scan button {
+  white-space: normal;
+  text-align: start;
+}

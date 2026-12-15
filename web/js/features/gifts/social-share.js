@@ -3,7 +3,10 @@ import { icon } from '../../ui/icons.js';
 import { trackGiftAction } from '../analytics/journey.js';
 import { createSocialArt } from './social-art.js';
 import { renderPoster } from './social-poster.js';
+import { loadPoster, posterFile, shareSource, storyDefaults, takeStory } from './story-image.js';
 import { recordOpening, validStoryDuration, videoFormat } from './social-video.js';
+
+export { prepareStory } from './story-image.js';
 
 const choices = {
   format: { envelope: 'mail', card: 'image', video: 'play' },
@@ -19,20 +22,36 @@ function picker(group) {
     '</div></fieldset>';
 }
 
-function markup(recipient) {
-  const pickers = picker('format') + picker('layout');
-  return `<div class="social-panel${recipient ? ' social-panel--recipient' : ''}">
-    <h2>${text(recipient ? 'social.recipientHeading' : 'social.heading')}</h2>
+function storyDestinations() {
+  return `<div class="story-destinations">
+    <p class="story-hint"></p>
+    <button type="button" data-facebook-story hidden disabled>
+      ${text('social.saveFacebook')} ${icon('external-link', 15)}</button>
+    <a hidden href="https://www.facebook.com/stories/create/" target="_blank" rel="noopener noreferrer">
+      ${text('social.storyFacebook')} ${icon('external-link', 15)}</a>
+    <details>
+      <summary>${text('social.storyGuide')}</summary>
+      <p>${text('social.storyInstagram')}</p>
+      <p>${text('social.storyZalo')}</p>
+      <p>${text('social.storyTikTok')}</p>
+    </details>
+  </div>`;
+}
+
+function markup(recipient, story) {
+  const pickers = picker('format') + (story ? '' : picker('layout'));
+  return `<div class="social-panel${recipient ? ' social-panel--recipient' : story ? ' social-panel--story' : ''}">
+    <h2>${text(recipient ? 'social.recipientHeading' : story ? 'social.storyHeading' : 'social.heading')}</h2>
     <div class="social-stage" aria-busy="true">
       <canvas hidden ${attr('aria-label', 'social.preview')}></canvas>
       <video hidden playsinline controls preload="metadata" ${attr('aria-label', 'social.preview')}></video>
       <span class="social-status" role="status">${text('social.wait')}</span>
     </div>
     <div class="social-tools">
-      ${recipient ? pickers : ''}
+      ${recipient || story ? pickers : ''}
       <details class="social-custom">
         <summary>${icon('sliders', 18)}${text('social.options')}${icon('chevron-down', 16)}</summary>
-        ${recipient ? '' : pickers}
+        ${recipient || story ? '' : pickers}
         ${picker('theme')}
         <div class="social-checks">${['name', 'message', 'motion', 'music'].map(key =>
           `<label><input type="checkbox" data-toggle="${key}">${text('social.' + key)}</label>`).join('')}</div>
@@ -40,6 +59,7 @@ function markup(recipient) {
       </details>
       <p class="social-limited" hidden>${text('social.limited')}</p>
       ${recipient ? `<p class="social-story-hint">${text('social.storyHint')}</p>` : ''}
+      ${story ? storyDestinations() : ''}
       <div class="social-actions">
         <div class="social-recording" hidden>
           <span role="status">${text('social.recording')}</span>
@@ -69,21 +89,21 @@ function canCopyImage(file) {
 
 // recipient: người nhận chia sẻ thiệp đang xem ({ document, statusQuery }). Dùng API công khai của thiệp
 // thay cho API chủ thiệp, không ghi thống kê của người gửi và chép sẵn link để dán vào story.
-export function openSocialShare({ openModal, modal, api, slug, id, url, limited, recipient, initialFormat }) {
-  const link = new URL(url);
-  if (link.search || link.hash || !['https:', 'http:'].includes(link.protocol)) throw new Error('INVALID_SHARE_URL');
-  const publicRoute = '/gifts/gifts/' + encodeURIComponent(slug);
-  const route = recipient ? publicRoute : '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
-  const statusRoute = recipient ? publicRoute + '/status' + (recipient.statusQuery || '') : route + '/status';
-  const preview = '/api' + publicRoute + '/share-preview.jpg';
+export function openSocialShare({ openModal, modal, api, slug, id, url, limited, recipient, initialFormat, trigger, story = false }) {
+  const source = shareSource(slug, url, limited, recipient);
+  const { route, statusRoute } = source;
+  let prepared = story && takeStory(trigger, source);
   const track = recipient ? () => {} : trackGiftAction;
   if (recipient) limited = false;
-  openModal(markup(Boolean(recipient)));
+  openModal(markup(Boolean(recipient), story));
   const root = modal.querySelector('.social-panel');
   const get = selector => root.querySelector(selector);
   const canvas = get('canvas'), video = get('video'), send = get('[data-send]'), save = get('[data-save]');
   const prepare = get('[data-prepare]'), status = get('.social-status'), retry = get('[data-retry]');
   const stage = get('.social-stage'), copyImage = get('[data-copy-image]'), help = get('.social-help');
+  const destinations = get('.story-destinations');
+  const facebook = get('[data-facebook-story]');
+  const creator = get('.story-destinations a');
   const progress = get('.social-recording progress');
   const controller = new AbortController();
   const { signal } = controller;
@@ -98,7 +118,13 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
   fitOptions();
   roomy.addEventListener('change', fitOptions, { signal });
   summary.addEventListener('click', () => roomy.removeEventListener('change', fitOptions), { once: true, signal });
-  const state = { format: 'envelope', layout: 'story', theme: 'rose', name: false, message: false, motion: true, music: false };
+  // Only the original Story click may open the share sheet automatically.
+  // Editing the preview, switching tabs or retrying should never trigger it.
+  let openOnReady = story;
+  const cancelQuickShare = () => { openOnReady = false; };
+  root.addEventListener('click', cancelQuickShare, { once: true, signal });
+  document.addEventListener('visibilitychange', cancelQuickShare, { once: true, signal });
+  const state = { ...storyDefaults };
   if (!limited && initialFormat === 'video' && videoFormat(false)) state.format = 'video';
   let cover, load, initializing, art, file, generation = 0, recording, playback;
   const current = token => !signal.aborted && token === generation;
@@ -123,6 +149,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
   function busy(value) {
     stage.setAttribute('aria-busy', String(value));
     save.disabled = send.disabled = copyImage.disabled = prepare.disabled = value;
+    if (facebook) facebook.disabled = value || !file;
   }
   function fail(key) {
     generation++;
@@ -130,6 +157,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     busy(false);
     canvas.hidden = video.hidden = save.hidden = send.hidden = prepare.hidden = copyImage.hidden = true;
     retry.hidden = key === 'stale';
+    if (destinations) destinations.hidden = true;
     help.textContent = '';
     if (key === 'videoError' && art) {
       // Restore only the static preview after checking that the publication is still available.
@@ -179,22 +207,24 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       input.checked = state[input.dataset.toggle];
     }
     get('.social-note').hidden = !show.name && !hasBinding('message');
+    if (destinations) {
+      destinations.hidden = false;
+      facebook.hidden = true;
+      creator.hidden = true;
+      get('.story-hint').textContent = format === 'video' ? t('social.storyVideo') : '';
+    }
     help.textContent = '';
   }
   async function initialize() {
-    if (recipient) {
-      // Người nhận đã có bản thiệp công khai; chỉ cần mốc phiên bản để phát hiện thiệp bị thu hồi hoặc sửa sự kiện.
-      const status = await api.get(statusRoute, { signal });
-      signal.throwIfAborted();
-      cover = { eventVersion: status.eventVersion, recipientMode: 'manual', document: structuredClone(recipient.document) };
-    } else {
-      const result = limited ? await api.get(statusRoute, { signal }) : await api.get(route, { signal });
-      signal.throwIfAborted();
-      cover = limited ? { ...result, limited, preview } : result.cover;
-    }
+    const initial = prepared && await prepared;
+    prepared = null;
+    signal.throwIfAborted();
+    cover = initial?.cover ?? await source.read(api, signal);
+    signal.throwIfAborted();
     if (!cover.document?.cardStudio) state.format = 'envelope';
     load = createSocialArt(cover, '/api' + route, url, signal);
     controls();
+    return initial;
   }
   const failureKey = error => [401, 403, 404, 410].includes(error.status) ? 'stale' : 'error';
   async function valid(token) {
@@ -229,7 +259,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       video.src = playback;
     });
   }
-  async function ready(result, token, canRetry = false) {
+  async function ready(result, token, { canRetry = false, preparedCanvas } = {}) {
     if (!current(token)) return;
     const isVideo = state.format === 'video';
     if (isVideo) {
@@ -242,7 +272,14 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       }
       if (loaded !== true) return fail('videoError');
     }
-    if (!await valid(token)) return;
+    if (!await valid(token) || !current(token)) return;
+    if (preparedCanvas) {
+      canvas.width = preparedCanvas.width;
+      canvas.height = preparedCanvas.height;
+      canvas.getContext('2d').drawImage(preparedCanvas, 0, 0);
+      preparedCanvas.width = 0;
+      canvas.hidden = false;
+    }
     file = result;
     if (isVideo) {
       video.hidden = false;
@@ -250,16 +287,27 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     }
     report('');
     setText(save.querySelector('span'), message(isVideo ? 'social.downloadVideo' : 'social.download'));
-    setText(send.querySelector('span'), message(isVideo && !recipient ? 'social.sendVideo' : 'social.send'));
+    setText(send.querySelector('span'), message(story ? 'social.chooseApp' : isVideo && !recipient ? 'social.sendVideo' : 'social.send'));
     save.hidden = false;
     prepare.hidden = true;
     send.hidden = !canSend(file);
-    if (isVideo) help.textContent = t(send.hidden ? 'social.videoSaveHint' : 'social.videoReady');
-    else if (!recipient) help.textContent = t(send.hidden ? 'social.imageSaveHint' : 'social.imageReady');
-    copyImage.hidden = !send.hidden || !canCopyImage(file);
+    if (isVideo && !story) help.textContent = t(send.hidden ? 'social.videoSaveHint' : 'social.videoReady');
+    else if (!recipient && !story) help.textContent = t(send.hidden ? 'social.imageSaveHint' : 'social.imageReady');
+    copyImage.hidden = story || !send.hidden || !canCopyImage(file);
     save.classList.toggle('btn--dark', send.hidden);
     save.classList.toggle('btn--outline', !send.hidden);
+    if (destinations) {
+      destinations.hidden = false;
+      // The Facebook web link opens a blank composer. Only offer it as a
+      // fallback when the system cannot hand this file to another app.
+      facebook.hidden = !send.hidden;
+      get('.story-hint').textContent = t(send.hidden ? 'social.storySave' : 'social.storyShare');
+    }
     busy(false);
+    if (openOnReady && token === 1 && !send.hidden && !document.hidden) {
+      openOnReady = false;
+      await shareFile(file, token);
+    }
   }
   async function update(createVideo = false) {
     if (signal.aborted) return;
@@ -272,17 +320,16 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     // Never let a late render enable actions for an obsolete file.
     video.hidden = true;
     if (art) canvas.hidden = false;
-    report(art ? '' : 'wait');
+    report(canvas.hidden ? 'wait' : '');
     try {
       if (!load) {
         initializing ??= initialize().finally(() => { initializing = null; });
-        await initializing;
+        const initial = await initializing;
         if (!current(token)) return;
+        if (initial && token === 1) return await ready(initial.file, token, { preparedCanvas: initial.canvas });
       }
       const options = { ...state };
-      const [loaded] = await Promise.all([
-        load(options), document.fonts.load('italic 52px Lora'), document.fonts.load('600 36px "Be Vietnam Pro"'),
-      ]);
+      const loaded = await loadPoster(load, options);
       if (!current(token)) return;
       art = loaded;
       const isVideo = options.format === 'video';
@@ -298,9 +345,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
         busy(false);
         return;
       }
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('NO_PNG');
-      await ready(new File([blob], 'momevia-' + options.format + '.png', { type: 'image/png' }), token);
+      await ready(await posterFile(canvas, options.format), token);
     } catch (error) {
       if (current(token)) fail(failureKey(error));
     }
@@ -331,7 +376,7 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
       const result = await recordOpening(canvas, art, { ...state }, recording.signal, value => {
         if (current(token)) progress.value = value;
       });
-      await ready(result, token, canRetry);
+      await ready(result, token, { canRetry });
     } catch {
       if (current(token)) fail('videoError');
     }
@@ -351,14 +396,26 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
     busy(false);
     return action?.(file, token);
   }
-  save.onclick = () => withFile(checked => {
+  function downloadFile(checked) {
     const anchor = document.createElement('a');
     anchor.href = URL.createObjectURL(checked);
     anchor.download = checked.name;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
-    if (!recipient) help.textContent = t('social.afterDownload');
+    if (!recipient && !story) help.textContent = t('social.afterDownload');
     if (checked.type === 'image/png') track('image_downloaded', id);
+    if (destinations) {
+      facebook.hidden = true;
+      creator.hidden = false;
+      get('.story-hint').textContent = t('social.storySaved');
+    }
+  }
+  save.onclick = () => withFile(downloadFile);
+  // Facebook's web composer does not accept a local file via URL. Leave a
+  // regular link available if a browser blocks the new tab or opens a login.
+  if (facebook) facebook.onclick = () => withFile(checked => {
+    downloadFile(checked);
+    creator.click();
   });
   copyImage.onclick = () => withFile(async (checked, token) => {
     if (!canCopyImage(checked)) return;
@@ -372,24 +429,30 @@ export function openSocialShare({ openModal, modal, api, slug, id, url, limited,
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && file) void withFile();
   }, { signal });
-  send.onclick = () => {
-    // Instagram không nhận link kèm ảnh: chép link ngay trong cú chạm để người nhận dán vào nhãn dán Liên kết.
-    if (recipient) navigator.clipboard?.writeText(url).then(() => { recipient.copied = true; }, () => {});
-    return withFile(async (checked, token) => {
+  async function shareFile(checked, token) {
+    if (!current(token) || document.hidden || !root.isConnected) return;
+    help.textContent = '';
     try {
       // A slow status check can outlive the browser's transient user activation.
       if (navigator.userActivation?.isActive === false) {
-        help.textContent = t('social.failed');
+        help.textContent = t(story ? 'social.storyRetry' : 'social.failed');
         return;
       }
+      // A file-only payload keeps the destination from choosing a link preview.
+      const sharing = navigator.share({ files: [checked] });
       track('share_opened', id);
-      await navigator.share({ files: [checked] });
+      await sharing;
       track('share_completed', id);
       if (recipient?.copied && current(token)) help.textContent = t('social.linkCopied');
     } catch (error) {
-      if (current(token) && error.name !== 'AbortError') help.textContent = t('social.failed');
+      if (!current(token) || error.name === 'AbortError') return;
+      help.textContent = t(story && error.name === 'NotAllowedError' ? 'social.storyRetry' : 'social.failed');
     }
-    });
+  }
+  send.onclick = () => {
+    // Instagram không nhận link kèm ảnh: chép link ngay trong cú chạm để người nhận dán vào nhãn dán Liên kết.
+    if (recipient) navigator.clipboard?.writeText(url).then(() => { recipient.copied = true; }, () => {});
+    return withFile(shareFile);
   };
   // The sender explicitly chose video on the success page. Later edits wait for
   // the create button so changing several options doesn't start several recordings.

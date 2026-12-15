@@ -50,6 +50,15 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
     if (body.type === 'visit') {
       fields(body, ['type']);
       return done(res, analytics.record('visit', session));
+    } else if (['sale_seen', 'sale_clicked', 'sale_quote'].includes(body.type)) {
+      fields(body, ['type', 'id']);
+      if (!randomId(body.id)) throw invalid();
+      const actor = await resolveUser(req, undefined, false).catch(() => null);
+      if (actor?.role !== 'admin') {
+        const config = await designs.service.cardPlans.publicConfig();
+        if (!config.purchasePaused && config.sale?.id === body.id)
+          return done(res, analytics.record(body.type, body.id, 'unspecified', { session }));
+      }
     } else if (body.type === 'site_visit') {
       fields(body, ['type', 'visitor', 'source', 'detail', 'device', 'landing', 'returning']);
       const { visitor, source, detail, device, landing, returning } = body;

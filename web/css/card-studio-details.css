@@ -839,7 +839,7 @@
     box-shadow: 0 4px 12px rgb(89 57 208 / 20%);
   }
   .cs-studio__tools {
-    --cs-rail-width: 84px;
+    --cs-rail-width: 88px;
   }
   .cs-studio[data-rail-expanded] .cs-studio__tools {
     --cs-rail-width: 184px;
@@ -857,7 +857,7 @@
     justify-content: center;
     gap: 5px;
     min-height: 62px;
-    padding: 8px 4px;
+    padding: 8px 2px;
     border: 1px solid transparent;
     border-radius: 14px;
     color: var(--cs-muted);
@@ -869,9 +869,10 @@
     cursor: pointer;
     transition: background 160ms ease, color 160ms ease;
   }
+  /* Nhãn luôn một dòng (kể cả "Thiệp chính"). */
   .cs-rail__item .cs-rail__label,
   .cs-rail__expand .cs-rail__label {
-    white-space: normal;
+    white-space: nowrap;
   }
   .cs-rail__item:hover,
   .cs-rail__expand:hover {

@@ -18,10 +18,6 @@
   pointer-events: none;
 }
 
-.is-home-constructing .floating-cta {
-  visibility: hidden;
-}
-
 .home-construction {
   position: fixed;
   inset: 0;

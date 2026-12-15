@@ -473,6 +473,11 @@ html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step
   background: var(--mode-active);
 }
 
+html[data-color-mode="dark"] .card-plan-dialog__mark {
+  background: var(--mode-raised);
+  box-shadow: none;
+}
+
 html[data-color-mode="dark"] .card-plan-dialog__error {
   color: var(--mode-pink);
 }
@@ -535,6 +540,23 @@ html[data-color-mode="dark"] .cs-studio__tools .cs-button.is-primary {
 
 html[data-color-mode="dark"] .cs-studio__tools :is(.cs-ink-slider__value, .cs-ambient-options__clear) {
   color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-ink-reset, .cs-ink-erase-hint) {
+  border-color: var(--mode-line);
+  background: var(--mode-raised);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-ink-reset, .cs-ink-erase-hint > svg) {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-ink-reset:hover:not(:disabled) {
+  background: var(--mode-active);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-ink-preview:not(.is-light-ink) {
+  border-color: var(--mode-line);
 }
 
 html[data-color-mode="dark"] .cs-studio__tools .cs-swatch--more {

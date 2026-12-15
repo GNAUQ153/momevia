@@ -95,7 +95,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   ];
   const form = node('form', {},
     node('header', { class: 'card-plan-dialog__head' },
-      html(`<span class="card-plan-dialog__mark">${icon('crown', 22)}</span>`),
+      html('<span class="card-plan-dialog__mark"><img src="/assets/momevia-mark.webp" alt="" width="36" height="17" decoding="async" /></span>'),
       node('div', {},
         node('h2', {}, t(paid ? 'cardPlan.dialog.addonTitle' : 'cardPlan.dialog.title')),
         node('p', {}, paid

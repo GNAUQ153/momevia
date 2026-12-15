@@ -13,6 +13,7 @@ export async function checkInkDrawing(browser, base) {
   const tool = id => studio.locator('.cs-ink-panel [data-value="' + id + '"]').click();
   const action = id => studio.locator('[data-editor-action="' + id + '"]').click();
   async function drag(points) {
+    await surface.click({ trial: true });
     const box = await surface.boundingBox();
     const move = ([x, y]) => page.mouse.move(box.x + box.width * x, box.y + box.height * y);
     await move(points[0]);
@@ -30,6 +31,10 @@ export async function checkInkDrawing(browser, base) {
     assert.equal(original.length, 1);
     await tool('eraser');
     assert(await studio.locator('.cs-ink-eraser [data-value="part"]').isChecked());
+    const eraserSize = studio.locator('.cs-ink-eraser input');
+    await eraserSize.press('ArrowRight');
+    assert.equal(await eraserSize.inputValue(), '25');
+    await eraserSize.press('ArrowLeft');
     await drag([[.4, .2], [.4, .48], [.6, .48], [.6, .2]]);
     const cut = await ink();
     assert.equal(cut.length, 3);
@@ -54,7 +59,16 @@ export async function checkInkDrawing(browser, base) {
     await tool('eraser');
     await tool('marker');
     assert.deepEqual(await sliders.evaluateAll(items => items.map(el => el.value)), ['40', '5']);
+    const sample = studio.locator('.cs-ink-preview path');
+    assert.equal(await sample.getAttribute('stroke-width'), '40');
+    assert.equal(await sample.getAttribute('opacity'), '0.05');
     const zoom = studio.locator('.cs-zoom');
+    // The preview changes the panel height. CardEditor fits the paper in ResizeObserver.
+    await page.waitForFunction(() => {
+      const paper = globalThis.document.querySelector('.cs-editor .cs-card__ink-input');
+      const controls = globalThis.document.querySelector('.cs-studio .cs-zoom');
+      return paper && controls && controls.getBoundingClientRect().top >= paper.getBoundingClientRect().bottom;
+    }, undefined, { timeout: 3000 });
     const area = await surface.boundingBox();
     assert((await zoom.boundingBox()).y >= area.y + area.height);
     await zoom.locator('.cs-zoom__value').click();

@@ -1,3 +1,10 @@
+## Unreleased - Đơn Gói thiệp hết hạn sau 5 phút (2026-12-15)
+
+- Link thanh toán payOS của mỗi đơn Gói thiệp chỉ có hiệu lực **5 phút**. Hộp thoại mua gói ghi rõ thời hạn, trang chờ thanh toán hiện giờ hết hạn.
+- Quá 5 phút mà chưa trả, máy chủ tự hỏi payOS (mỗi phút một lượt), hủy link còn mở và chuyển đơn sang **Đã đóng đơn chưa thanh toán**, nên danh sách "Chờ thanh toán" không còn đơn treo. Đơn chỉ bị đóng khi payOS xác nhận chưa nhận đồng nào; nếu tiền đã về mà lỡ webhook thì đơn được mở gói như bình thường. Nhật ký đối soát ghi nguồn "Hệ thống tự kiểm tra".
+- Lượt dọn đơn chạy nền không tạm dừng bán gói khi payOS chậm nhất thời; lượt sau sẽ hỏi lại.
+- Triển khai: **cần deploy Railway** rồi chạy migration `044_card_plan_system_inquiry` (trước khi chạy migration, máy chủ chưa tự dọn đơn); sau đó đưa giao diện lên Hostinger.
+
 > **Đã phát hành đến ngày 15/12/2026** · Nhánh `main`, commit `fde6ece9`. Ngày trong từng mục là ngày ghi nhận thay đổi. Các ghi chú về kiểm thử và triển khai phản ánh trạng thái tại thời điểm đó.
 
 ## Chưa phát hành · Chia sẻ Story và độ tương phản (15/12/2026)

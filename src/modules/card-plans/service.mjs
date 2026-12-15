@@ -15,13 +15,17 @@ import { RECIPIENT_LIMIT } from '../../../web/js/shared/recipient-naming.js';
 import { cardPlanOrdersCsv } from '../../../web/js/features/finance/export-csv.js';
 import { saleStats, saleStatus } from './sale-stats.mjs';
 import {
-  CARD_PLAN_DEFAULTS, CARD_PLAN_LIMITS, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, cardPlanView,
+  CARD_PLAN_DEFAULTS, CARD_PLAN_LIMITS, CARD_PLAN_PAYMENT_MINUTES, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, cardPlanView,
   cardPlanSaleName, validateCardPlanSettings,
 } from '../../../web/js/shared/card-plan.js';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const statuses = ['pending', 'paid', 'cancelled', 'review', 'closed_unpaid'];
+const PAYMENT_WINDOW_MS = CARD_PLAN_PAYMENT_MINUTES * 60_000;
+// Lượt hỏi payOS do máy chủ tự chạy (dọn đơn quá hạn) ghi vào nhật ký đối soát với mã người thao tác cố định này.
+export const CARD_PLAN_SYSTEM_ACTOR = Object.freeze({ sub: '00000000-0000-4000-8000-000000000000' });
+const paymentDeadline = order => Date.parse(order.createdAt) + PAYMENT_WINDOW_MS;
 const saleActions = ['create', 'update', 'end', 'delete'];
 const saleFields = ['name', 'basePriceVnd', 'addonPriceVnd', 'startsAt', 'endsAt'];
 const invalid = () => localizedError(422, 'errors.validation');
@@ -51,7 +55,8 @@ export function cardPlanPaymentMethod(env = process.env) {
 export function ownerOrderView(order, allowCheckout = true) {
   return order && { id: order.id, code: order.code, designId: order.designId, status: order.status, amountVnd: order.amountVnd,
     recipients: order.recipients, base: order.base, blocks: order.blocks, provider: order.provider, testPayment: order.isTest || undefined,
-    checkoutUrl: allowCheckout && order.status === 'pending' ? order.checkoutUrl : null, createdAt: order.createdAt, paidAt: order.paidAt };
+    checkoutUrl: allowCheckout && order.status === 'pending' ? order.checkoutUrl : null, createdAt: order.createdAt, paidAt: order.paidAt,
+    ...(order.provider === 'payos' && order.status === 'pending' && order.createdAt && { expiresAt: new Date(paymentDeadline(order)).toISOString() }) };
 }
 
 export class CardPlanService {
@@ -61,19 +66,55 @@ export class CardPlanService {
     this.payOsBudget = payOsBudget ?? new PayOsBudget(store.client, this.localPayOs ? { ...env, PAYOS_CLIENT_ID: 'local-card-plan-simulator' } : env);
     this.reconcileLimiter = new RateLimiter({ limit: 1, windowMs: 8_000, maxKeys: 5000 });
   }
-  close() { this.reconcileLimiter.close(); }
+  close() {
+    clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
+    this.reconcileLimiter.close();
+  }
+  paymentExpired(order) { return order.provider === 'payos' && this.now() >= paymentDeadline(order); }
   timestamp() { return new Date(this.now()).toISOString(); }
   paymentMethod() { return this.localPayOs ? 'payos' : cardPlanPaymentMethod(this.env); }
   ownerView(order, allowCheckout = true) {
     return ownerOrderView(order, allowCheckout && !this.localPayOs);
   }
   async currentOrderView(order, allowCheckout = true) {
-    if (!allowCheckout || order.status !== 'pending' || !order.checkoutUrl) return this.ownerView(order, false);
+    if (!allowCheckout || order.status !== 'pending' || !order.checkoutUrl || this.paymentExpired(order)) return this.ownerView(order, false);
     const { active, purchasePaused } = await this.state();
     return this.ownerView(order, active && !purchasePaused);
   }
   provider() {
     return this.localPayOs ?? this.providers?.payos ?? createPayOsProvider(this.env);
+  }
+
+  // Dọn đơn payOS quá hạn thanh toán: hỏi payOS (hủy link còn mở) để đơn không nằm mãi ở "Chờ thanh toán".
+  // Chỉ đóng khi payOS xác nhận chưa nhận đồng nào; đơn đã trả thì mở gói như khi nhận webhook.
+  async sweepExpiredOrders(limit = 20) {
+    const idle = { checked: 0, closed: 0 };
+    if (this.paymentMethod() !== 'payos' || !this.store.expiredPendingOrders || !(await this.store.available())) return idle;
+    if (this.store.systemInquiryReady && !(await this.store.systemInquiryReady())) return idle;
+    const scope = this.localPayOs ? true : payOsPaymentScope(this.env);
+    if (scope === null) return idle;
+    const orders = await this.store.expiredPendingOrders(new Date(this.now() - PAYMENT_WINDOW_MS).toISOString(), scope, limit);
+    let closed = 0;
+    for (const order of orders) {
+      try {
+        const { order: latest } = await this.inquire(order, CARD_PLAN_SYSTEM_ACTOR, 'system');
+        if (latest?.status === 'closed_unpaid') closed++;
+      } catch { /* payOS chưa trả lời: lượt sau hỏi lại */ }
+    }
+    return { checked: orders.length, closed };
+  }
+  startExpirySweep(intervalMs = 60_000) {
+    if (this.sweepTimer) return;
+    let running = false;
+    this.sweepTimer = setInterval(async () => {
+      if (running) return;
+      running = true;
+      try { await this.sweepExpiredOrders(); }
+      catch { /* Lỗi cơ sở dữ liệu nhất thời: lượt sau chạy lại */ }
+      finally { running = false; }
+    }, intervalMs);
+    this.sweepTimer.unref?.();
   }
 
   // ---- Cấu hình -------------------------------------------------------------
@@ -192,6 +233,8 @@ export class CardPlanService {
         const checked = await this.inquire(open, user, 'buyer');
         if (checked.unavailable) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
         if (checked.order.status === 'paid') throw localizedError(409, 'cardPlan.error.stale');
+        // Đơn cũ đã quá hạn nhưng lượt hỏi payOS vừa chạy cách đây vài giây: chờ đóng xong rồi mới tạo đơn mới.
+        if (checked.order.status === 'pending' && this.paymentExpired(checked.order)) throw localizedError(409, 'cardPlan.error.previousClosing');
       }
     }
     const issue = confirmSlot => this.issueOrder({ design, user, input, plan, expectedCapacity, now, amount, payment }, confirmSlot);
@@ -228,7 +271,7 @@ export class CardPlanService {
     let link;
     try {
       link = await this.provider().create({ code: order.code, amount: order.amountVnd, description: `MOMEVIA ${order.code}`,
-        returnUrl: result, cancelUrl: result }, { timeout: 8500, maxRetries: 0 });
+        returnUrl: result, cancelUrl: result, expiredAt: Math.floor(paymentDeadline(order) / 1000) }, { timeout: 8500, maxRetries: 0 });
     } catch (error) {
       await this.payOsBudget.backoff(error);
       // The provider may have accepted the request. Keep this order for inquiry and late webhooks.
@@ -269,7 +312,7 @@ export class CardPlanService {
       return { order, unavailable: attempt.unavailable };
     }
     let updated;
-    try { updated = await this.reconcile(order); }
+    try { updated = await this.reconcile(order, { background: source === 'system' }); }
     catch (error) {
       let outcome = 'error';
       if (error.merchantDeferred) outcome = error.merchantBlocked ? 'backoff' : 'deferred';
@@ -281,7 +324,7 @@ export class CardPlanService {
     await this.store.endInquiry?.(attempt.id, updated.status);
     return { order: updated };
   }
-  async reconcile(order) {
+  async reconcile(order, { background = false } = {}) {
     if (order.provider !== 'payos' || !['pending', 'cancelled', 'review'].includes(order.status)) return order;
     const scope = this.localPayOs ? true : payOsPaymentScope(this.env);
     if (scope !== order.isTest) throw localizedError(503, 'errors.payment.reviewEnvironment');
@@ -289,14 +332,21 @@ export class CardPlanService {
       await this.state();
       throw localizedError(503, 'errors.payment.payOsConfig');
     }
-    let result;
-    try {
-      result = await this.payOsBudget.run(() => this.provider().queryStatus({ code: order.code, amount: order.amountVnd, providerPaymentId: order.providerPaymentId, reviewUncertain: true }));
-    } catch (error) {
-      if (error.merchantBlocked) await this.store.pauseIfOpen();
-      else if (error.providerUnavailable || !error.messageKey) await this.store.setPurchasePause(randomUUID());
-      throw error;
-    }
+    const provider = this.provider();
+    const request = { code: order.code, amount: order.amountVnd, providerPaymentId: order.providerPaymentId, reviewUncertain: true };
+    const ask = async call => {
+      try { return await this.payOsBudget.run(call); }
+      catch (error) {
+        if (error.merchantBlocked) await this.store.pauseIfOpen();
+        // Lượt dọn đơn chạy nền không tạm dừng bán gói chỉ vì payOS chậm nhất thời; lượt sau sẽ hỏi lại.
+        else if (!background && (error.providerUnavailable || !error.messageKey)) await this.store.setPurchasePause(randomUUID());
+        throw error;
+      }
+    };
+    let result = await ask(() => provider.queryStatus(request));
+    // Quá hạn thanh toán mà payOS vẫn để link mở (đơn tạo trước khi có hạn link): hủy link rồi dùng trạng thái payOS trả về.
+    if (result.state === 'pending' && order.status === 'pending' && this.paymentExpired(order) && typeof provider.cancel === 'function')
+      result = await ask(() => provider.cancel(request));
     if (result.state === 'paid') {
       if (result.provider !== 'payos' || result.currency !== 'VND' || !paymentReference(result.providerPaymentId) || result.amount !== order.amountVnd || result.code !== order.code || !paymentReference(result.reference)) throw localizedError(502, 'errors.payment.reviewMismatch');
       return (await this.store.settle(order.code, { ...result, provider: 'payos' }, this.timestamp())).order;

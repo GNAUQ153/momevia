@@ -3,9 +3,11 @@ import { escapeHtml as e } from '../../core/api.js';
 import { text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { cardPlanReturnKey } from './plan-dialog.js';
+import { CARD_PLAN_PAYMENT_MINUTES } from '../../shared/card-plan.js';
 
 const POLL_MS = 3000;
-const MAX_POLLS = 60;
+// Theo dõi quá hạn link thanh toán thêm 30 giây để trang tự chuyển sang "đã đóng" khi đơn hết hạn.
+const MAX_POLLS = Math.ceil((CARD_PLAN_PAYMENT_MINUTES * 60 + 30) * 1000 / POLL_MS);
 
 function returnsToStudio(order) {
   try {
@@ -37,7 +39,7 @@ function view(order, plan, polls) {
   }
   if (order.status === 'closed_unpaid') {
     return `<div class="card-plan-result__card"><h1>${text('admin.planOrders.status.closed_unpaid')}</h1>
-      <p>${text('cardPlan.result.closedLead')}</p><p>${text('cardPlan.result.code')} <strong>${e(order.code)}</strong></p>
+      <p>${text('cardPlan.result.closedLead', { minutes: CARD_PLAN_PAYMENT_MINUTES })}</p><p>${text('cardPlan.result.code')} <strong>${e(order.code)}</strong></p>
       <a class="btn btn--dark" href="${back}" data-link>${text('cardPlan.result.back')}</a></div>`;
   }
   if (['review', 'cancelled'].includes(order.status)) {
@@ -55,6 +57,7 @@ function view(order, plan, polls) {
     <span class="card-plan-result__mark card-plan-result__spinner">${icon('clock', 30)}</span>
     <h1>${text('cardPlan.result.pendingTitle')}</h1>
     <p>${text(late ? 'cardPlan.result.pendingLate' : 'cardPlan.result.pendingLead', { amount: { format: 'currency', value: order.amountVnd } })}</p>
+    ${order.expiresAt ? `<p>${text('cardPlan.result.expiresAt', { time: { format: 'date', value: order.expiresAt, options: { hour: '2-digit', minute: '2-digit' } } })}</p>` : ''}
     <p>${text('cardPlan.result.code')} <strong>${e(order.code)}</strong></p>
     <div class="card-plan-result__actions">
       ${!late && order.checkoutUrl ? `<a class="btn btn--dark" href="${e(order.checkoutUrl)}" rel="noopener">${text('cardPlan.result.reopen')}</a>` : ''}

@@ -3,7 +3,7 @@
 import { t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { node, trapDialog } from '../canvas-editor/dom.js';
-import { CARD_PLAN_LIMITS, cardPlanOrderAmount, cardPlanQuote } from '../../shared/card-plan.js';
+import { CARD_PLAN_LIMITS, CARD_PLAN_PAYMENT_MINUTES, cardPlanOrderAmount, cardPlanQuote } from '../../shared/card-plan.js';
 import { saleRibbon, salePrice } from './sale.js';
 import { watchPlan } from './sale-watch.js';
 import { trackSale } from '../analytics/journey.js';
@@ -119,7 +119,8 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
     lines,
     node('div', { class: 'card-plan-dialog__total' }, node('span', {}, t('cardPlan.dialog.total')), total),
     node('p', { class: 'card-plan-dialog__secure' }, html(`<span>${icon('shield', 14)}</span>`),
-      t((state.simulated || state.payment === 'demo') ? 'cardPlan.dialog.demo' : 'cardPlan.dialog.payos')));
+      (state.simulated || state.payment === 'demo') ? t('cardPlan.dialog.demo')
+        : `${t('cardPlan.dialog.payos')} ${t('cardPlan.dialog.window', { minutes: CARD_PLAN_PAYMENT_MINUTES })}`));
   const form = node('form', {}, content, error,
     node('div', { class: 'gift-access-actions card-plan-dialog__actions' },
       node('button', { type: 'button', 'data-plan-close': '' }, t('cardPlan.dialog.later')), pay));

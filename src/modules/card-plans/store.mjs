@@ -172,6 +172,12 @@ export class JsonCardPlanStore {
     });
   }
   async order(id) { return clone(this.read().orders[id] ?? null); }
+  // Đơn payOS còn "Chờ thanh toán" tạo trước mốc `before` (đã quá hạn link), cũ nhất trước.
+  async expiredPendingOrders(before, isTest, limit) {
+    return clone(Object.values(this.read().orders).filter(order => order.provider === 'payos' && order.status === 'pending'
+      && !order.reference && order.isTest === isTest && order.createdAt < before)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, limit));
+  }
   async orderByCode(code) { return clone(Object.values(this.read().orders).find(order => order.code === String(code)) ?? null); }
   async setLink(id, link, now) {
     return this.change(state => {
@@ -412,6 +418,18 @@ export class MySqlCardPlanStore {
   async order(id) {
     const [[row]] = await this.client.execute('SELECT * FROM card_plan_orders WHERE id=?', [id]);
     return orderRow(row);
+  }
+  // Đơn payOS còn "Chờ thanh toán" tạo trước mốc `before` (đã quá hạn link), cũ nhất trước.
+  async expiredPendingOrders(before, isTest, limit) {
+    const [rows] = await this.client.execute(`SELECT * FROM card_plan_orders WHERE provider='payos' AND status='pending'
+      AND provider_reference IS NULL AND is_test=? AND created_at<? ORDER BY created_at,id LIMIT ${Number(limit)}`,
+    [isTest ? 1 : 0, mysqlDate(before)]);
+    return rows.map(orderRow);
+  }
+  // Nhật ký đối soát nhận nguồn "system" sau migration 044.
+  async systemInquiryReady() {
+    const [rows] = await this.client.execute("SELECT version FROM schema_migrations WHERE version='044_card_plan_system_inquiry'");
+    return rows.length > 0;
   }
   async orderByCode(code) {
     const [[row]] = await this.client.execute('SELECT * FROM card_plan_orders WHERE code=?', [String(code)]);

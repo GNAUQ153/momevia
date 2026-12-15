@@ -63,11 +63,12 @@ export function createPayOsProvider(env = process.env, { fetch: request } = {}) 
     return sdk;
   }
   return {
-    async create({ code, amount, description, returnUrl, cancelUrl }, options) {
+    async create({ code, amount, description, returnUrl, cancelUrl, expiredAt }, options) {
       const client = await instance();
       let result;
       try {
-        result = await client.paymentRequests.create({ orderCode: Number(code), amount, description, returnUrl, cancelUrl }, { ...options, timeout: 6500, maxRetries: 0 });
+        result = await client.paymentRequests.create({ orderCode: Number(code), amount, description, returnUrl, cancelUrl,
+          ...(Number.isSafeInteger(expiredAt) && { expiredAt }) }, { ...options, timeout: 6500, maxRetries: 0 });
       } catch (error) {
         const { ConnectionError, ConnectionTimeoutError } = await import('@payos/node');
         if (error instanceof ConnectionError || error instanceof ConnectionTimeoutError)
@@ -91,6 +92,18 @@ export function createPayOsProvider(env = process.env, { fetch: request } = {}) 
         throw unavailable;
       }
       return parsePayOsInquiry(result, { code, amount, providerPaymentId, reviewUncertain });
+    },
+    // Hủy link đã quá hạn mà payOS vẫn để mở. payOS từ chối hủy link đã thanh toán, nên không thể làm mất khoản đã trả.
+    async cancel({ code, amount, providerPaymentId }) {
+      let result;
+      try { result = await (await instance()).paymentRequests.cancel(Number(code), 'Hết hạn thanh toán', { timeout: 6500, maxRetries: 0 }); }
+      catch (error) {
+        const unavailable = localizedError(503, 'errors.payment.payOsInquiry');
+        unavailable.payOsRetryMs = payOsRetryDelay(error);
+        unavailable.providerUnavailable = !error.status || [401, 403, 408, 429].includes(error.status) || error.status >= 500;
+        throw unavailable;
+      }
+      return parsePayOsInquiry(result, { code, amount, providerPaymentId, reviewUncertain: true });
     },
     async verifyWebhook(body) {
       const client = await instance();

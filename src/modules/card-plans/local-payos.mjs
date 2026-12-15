@@ -43,5 +43,11 @@ export function createLocalPayOs(env, now = Date.now) {
       return parsePayOsInquiry({ orderCode: code, id: providerPaymentId, amount, amountPaid: paid ? amount : 0,
         status: paid ? 'PAID' : 'PENDING', transactions: paid ? [{ amount, reference: 'local-test-' + code }] : [] }, order);
     },
+    async cancel(order) {
+      const current = await this.queryStatus(order);
+      if (current.state !== 'pending') return current;
+      return parsePayOsInquiry({ orderCode: order.code, id: order.providerPaymentId, amount: order.amount, amountPaid: 0,
+        status: 'CANCELLED', transactions: [] }, { ...order, reviewUncertain: true });
+    },
   };
 }

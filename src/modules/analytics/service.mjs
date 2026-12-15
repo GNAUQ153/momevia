@@ -11,13 +11,14 @@ export function sourceCard(object) {
 }
 
 const subjects = {
+  sale_seen: 'sale', sale_clicked: 'sale', sale_quote: 'sale',
   visit: 'session', card_started: 'trial', trial_edited: 'trial', draft_created: 'draft', edit_started: 'draft',
   draft_saved: 'draft', draft_completed: 'draft', gift_published: 'gift',
   interactive_open: 'gift', reply_sent: 'gift', rsvp_sent: 'gift',
   link_copied: 'gift', share_opened: 'gift', share_completed: 'gift', image_downloaded: 'gift',
   paid_sandbox: 'order', paid_production: 'order',
 };
-const perSession = new Set(['interactive_open', 'reply_sent', 'rsvp_sent']);
+const perSession = new Set(['sale_seen', 'sale_clicked', 'sale_quote', 'interactive_open', 'reply_sent', 'rsvp_sent']);
 const sessionEventKeys = new Set([...perSession, 'trial_edited', 'edit_started']);
 
 export class JourneyService {
@@ -62,6 +63,15 @@ export class JourneyService {
       related: relation && uuid(related) ? this.alias(relation, related) : null, at: new Date(timestamp).toISOString(),
       key: this.alias(type, subject + occurrence) };
     return this.persist('insert', row);
+  }
+  async saleTraffic(ids) {
+    if (!this.enabled || !ids.length) return null;
+    const keys = ids.map(id => this.alias('sale', id));
+    const rows = await this.repository.saleTraffic(keys, this.now() - retention);
+    return new Map(ids.map((id, index) => {
+      const found = rows.find(row => row.subject === keys[index]);
+      return [id, { seen: Number(found?.seen ?? 0), clicked: Number(found?.clicked ?? 0), quotes: Number(found?.quotes ?? 0) }];
+    }));
   }
   record(...args) { return this.run(() => this.write(...args)); }
   // Mỗi phiên một dòng: phiên và mã khách đều băm bằng khóa máy chủ, trình duyệt gửi lại cũng không nhân đôi.

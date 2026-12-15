@@ -2026,3 +2026,42 @@ body:has(.admin-card-plan__savebar) .site-tools {
     animation: none;
   }
 }
+
+.admin-sales,
+.admin-sale-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-sale-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 24px;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.admin-sale-shortcuts .admin-sale-form__actions {
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+.admin-sale-shortcuts .field,
+.admin-sale-shortcuts input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-sale-form [data-sale-banner] {
+  text-align: center;
+}
+
+.admin-sale-form,
+.admin-sale,
+[data-sale-feedback] {
+  scroll-margin-block: 92px calc(var(--admin-savebar-height, 80px) + 20px);
+}
+
+.admin-sale__head h3 {
+  overflow-wrap: anywhere;
+}

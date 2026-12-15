@@ -5,7 +5,7 @@
 | Màn | Đường dẫn | Thao tác |
 | --- | --- | --- |
 | Tổng quan | `/admin` | Bảng điều khiển theo giờ Việt Nam: số tài khoản, doanh thu Gói thiệp, đơn đã thanh toán, thiệp gửi, tài khoản mới và chỗ người nhận đã dùng/đã bán trong 7, 30 hoặc 90 ngày. Hai biểu đồ cột theo ngày (rê chuột, chạm hoặc dùng phím mũi tên để xem số) kèm bảng số liệu. Danh sách **Việc cần xử lý** mở thẳng hàng đợi đã lọc. |
-| Gói & tính năng khóa | `/admin/card-plan` | Bật/tắt thu phí, đặt giá gói và giá thêm người, số người tự điền miễn phí, khóa nhạc nền, chọn hiệu ứng và sticker thuộc gói, cấp gói thủ công. Xem [CARD_PLAN.md](CARD_PLAN.md). |
+| Gói thiệp & Flash Sale | `/admin/card-plan` | Bật/tắt thu phí, đặt giá gói và giá thêm người, số người tự điền miễn phí, khóa nhạc nền, chọn hiệu ứng và sticker thuộc gói, cấp gói thủ công. Xem [CARD_PLAN.md](CARD_PLAN.md). |
 | Đơn gói thiệp | `/admin/plan-orders` | Lọc theo trạng thái, tìm theo mã đơn/email/mã thiết kế, đối soát đơn payOS chưa thanh toán và xuất CSV. |
 | Thiệp đã gửi | `/admin/gifts` | Tìm thiệp theo tiêu đề, email, mã thiệp hoặc mã thiết kế; lọc đang mở/hết hạn/đã thu hồi/đã chặn; xem mức dùng gói; chặn hoặc mở lại link kèm lý do. |
 | Tài khoản và vai trò | `/admin/accounts` | Tìm tên/email, lọc role và trạng thái, mở hồ sơ, xem lịch sử role 90 ngày, đổi role, khóa/mở khóa hoặc thu hồi phiên. Chọn lý do khi xác nhận. |

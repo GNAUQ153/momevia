@@ -62,6 +62,9 @@ function postOnce(path, body, key) {
 }
 const sender = (type, id, extra) => postOnce('/designs/journey', id ? { type, id, ...extra } : { type }, type + (id || ''));
 export const trackVisit = () => sender('visit');
+export const trackSale = (type, id) => {
+  if (uuid(id) && ['sale_seen', 'sale_clicked', 'sale_quote'].includes(type)) sender(type, id);
+};
 
 // Mã khách ngẫu nhiên giữ trên trình duyệt để đếm số người (một người vào nhiều lần chỉ tính một).
 function visitor() {

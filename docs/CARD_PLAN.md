@@ -13,10 +13,20 @@ Gói thiệp là khoản trả một lần cho **một thiệp** (một bản th
 
 Ví dụ: 30 người là 28.000đ, 50 người là 46.000đ, 100 người là 91.000đ.
 
+## Flash Sale
+
+Trong **Quản trị → Kinh doanh → Gói thiệp & Flash Sale**, bật thu phí và kiểm tra kênh thanh toán trước khi chạy. Nhập tên, giá gói và giá thêm người. Có thể nhập tỷ lệ giảm giá gói để tính giá gần nhất theo bước 1.000đ. Xem lại số tiền và tỷ lệ thực tế trước khi lưu. Nếu chỉ giảm giá mua thêm, giữ nguyên giá gói.
+
+Giờ nhập theo máy Admin. Để trống thời điểm bắt đầu để chạy ngay. Mặc định giờ kết thúc cách lúc mở biểu mẫu khoảng 3 giờ. Các nút 1, 3, 6 và 24 giờ tính từ giờ bắt đầu đã chọn hoặc thời điểm hiện tại nếu đợt đã chạy. Mỗi đợt dài tối đa 92 ngày. Hai đợt không được trùng giờ. Khi đợt đã bắt đầu, chỉ đổi tên, đổi giờ kết thúc hoặc kết thúc ngay.
+
+Trang chủ, Khám phá và Studio hiển thị giá, số người và số tiền tiết kiệm. Hệ thống hẹn giờ theo mốc máy chủ và kiểm tra lại thay đổi ngoài lịch khoảng 15–17 giây một lần khi trang đang hiển thị. Giá được kiểm tra lại lúc tạo đơn. Khi giá đổi, người mua cần xác nhận lại.
+
+Khi thống kê hành trình được bật trên MySQL, thẻ sale hiển thị số phiên thấy ít nhất một nửa banner, nhấn banner và mở báo giá ưu đãi trong 30 ngày gần nhất. Mỗi loại tương tác chỉ được tính một lần mỗi phiên cho từng đợt. Tỷ lệ nhấn banner và tỷ lệ thanh toán đơn là hai chỉ số riêng. Số liệu doanh thu loại đơn thử và cấp thủ công.
+
 ## Tính năng bị khóa
 
 - **Sticker**: Admin chọn từng sticker trong `/admin/card-plan`.
-- **Hiệu ứng mở thiệp**: Admin chọn từng hiệu ứng.
+- **Hiệu ứng mở thiệp** do Admin chọn. Hiệu ứng nền cùng tên vẫn miễn phí.
 - **Nhạc nền**: một công tắc. Công tắc này gồm nhạc nền, đĩa nhạc và khối nhạc trong trang chi tiết.
 - **Nhập danh sách người nhận** (Excel/CSV): luôn cần gói.
 

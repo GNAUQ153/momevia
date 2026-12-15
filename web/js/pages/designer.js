@@ -9,9 +9,12 @@ import { createSaveSession } from "../features/canvas-editor/session.js";
 import { renderCanvasConflictReview } from "../features/canvas-editor/conflict-review.js";
 import { describeSaveFeedback } from "../features/canvas-editor/save-feedback.js";
 import { hasPendingEditorWork } from "../features/canvas-editor/editor-guards.js";
+import { studioGuide, withNetworkRetry } from '../features/canvas-editor/studio-dialogs.js';
+import { clearInboxTarget, currentInboxTarget, inboxTarget, rememberInboxTarget } from '../features/inbox/inbox-target.js';
 import { deliveryDraftFor, openGiftAccessDialog } from "../features/canvas-editor/gift-access-dialog.js";
 import { button, node, trapDialog } from "../features/canvas-editor/dom.js";
 import { trackDraftEdit } from "../features/analytics/journey.js";
+import { watchPlan } from '../features/card-plan/sale-watch.js';
 import { CardStudio } from "../features/card-studio/studio/studio.js";
 import { selectControl } from "../ui/select.js";
 import { openCardPreview } from "../features/card-studio/preview-dialog.js";
@@ -25,12 +28,14 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, authenticateGuest } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, inboxIntent, authenticateGuest } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
   const isGuest = !ownerId && !id && !catalogSetId;
+  if (!ownerId || inboxIntent?.ownerId !== ownerId) inboxIntent = null;
   let guest = null;
+  let draftInbox = id && !catalogSetId ? inboxTarget(ownerId, id) : null;
   const catalogPath = catalogSetId && '/designs/admin/studio-catalog/set/' + encodeURIComponent(catalogSetId);
   const designPath = () => catalogPath ? catalogPath + '/editor' : '/designs/designs/' + encodeURIComponent(design?.id ?? id);
   const newSetType = newCatalogSet && ['greeting', 'invitation'].includes(cardMode) ? cardMode : null;
@@ -212,8 +217,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogStickers,
       catalogTopics,
       catalogResources,
-      cardPlan,
-      planStatus: cardPlan?.active && !catalogPath && !isGuest
+      get cardPlan() { return cardPlan; },
+      planStatus: !catalogPath && !isGuest
         ? () => (planStatus ??= request(`/designs/designs/${encodeURIComponent(design.id)}/card-plan`).catch(() => { planStatus = null; return null; }))
         : null,
       publishedEdit: Boolean(design.publishedEdit),
@@ -348,7 +353,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         if (guestIntent.action === 'publish') await safe(publish)();
         return;
       }
-      const kind = `${cardSet ?? "blank"}:${cardMode}`;
+      const kind = `${cardSet ?? "blank"}:${cardMode}` + (inboxIntent ? `:inbox:${inboxIntent.code}` : '');
       const cacheKey = `momevia:card:create:${ownerId}:${kind}`;
       // Mã tạo và tên được giữ cùng nhau: tải lại giữa chừng vẫn gửi đúng yêu cầu cũ, không sinh bản nháp trùng.
       let pending;
@@ -361,6 +366,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         cardMode, ...(cardSet ? { cardTemplate: cardSet, fromDesignSet: true } : {}),
       });
       try { sessionStorage.removeItem(cacheKey); } catch { /* Không có sessionStorage. */ }
+      if (inboxIntent) draftInbox = rememberInboxTarget(ownerId, result.design.id, inboxIntent);
       history.replaceState(history.state, "", `/design/${encodeURIComponent(result.design.id)}`);
       onRouteReplace?.();
       await initialize(result);
@@ -411,9 +417,12 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       if (newCatalogSet && session.revision === 0) await session.save({ force: true });
       const body = await prepare();
       if (guest) return await guest.addAsset(endpoint, type, body, headers);
-      const result = await request(designPath() + '/' + endpoint, undefined, {
-        method: "POST", headers: { "content-type": type, "x-mutation-id": newId(), ...headers }, body,
+      const mutationId = newId();
+      const upload = () => request(designPath() + '/' + endpoint, undefined, {
+        method: "POST", headers: { "content-type": type, "x-mutation-id": mutationId, ...headers }, body,
       });
+      const result = endpoint === 'assets' && !catalogPath
+        ? await withNetworkRetry(upload, 'photo', { dialogs, signal }) : await upload();
       if (result.asset.status !== "ready") throw new Error(t("editor.upload.notReady"));
       return result.asset.id;
     } finally {
@@ -521,9 +530,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       }
       markStatus("editor.status.checking", "saving");
       // Thiệp viết từ link hộp thư ẩn danh: không bắt buộc tên người gửi vì có thể gửi ẩn danh.
-      const { inboxTarget, clearInboxTarget } = await import('../features/inbox/inbox-target.js');
-      const inbox = inboxTarget();
-      const preflight = await request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`, { expectedRevision: saved.revision, delivery: true, ...(inbox ? { anonymous: true } : {}) });
+      const inbox = currentInboxTarget(draftInbox);
+      const preflight = await withNetworkRetry(() => request(`/designs/designs/${encodeURIComponent(design.id)}/preflight`,
+        { expectedRevision: saved.revision, delivery: true, ...(inbox ? { anonymous: true } : {}) }), 'check', { dialogs, signal });
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
       if (!preflight.canPublish) {
         if (await offerCardPlan(preflight.blockers)) return;
@@ -534,9 +543,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const document = store.get().document;
       if (!confirmCard(document)) return;
       deliveryDraft = deliveryDraftFor(document.personalization, deliveryDraft);
-      const chosen = await openGiftAccessDialog({ message, signal, dialogs, document, deliveryDraft, inbox });
+      const chosen = await openGiftAccessDialog({ message, signal, dialogs, document, assetUrl, deliveryDraft, inbox });
       if (!chosen || disposed) return;
       const { inbox: toInbox, ...options } = chosen;
+      if (toInbox && !currentInboxTarget(inbox)) throw new Error(t('inbox.delivery.expired'));
       const { access, password } = options;
       if (session.dirty || session.revision !== saved.revision) throw new Error(t("editor.preflight.changed"));
       const key = `momevia:card:publish:${ownerId}:${design.id}:${saved.revision}:${preflight.documentHash}:${[access.open, access.send, access.read].join("-")}:${options.delivery?.mode ?? 'self'}${password ? ':locked' : ''}${options.anonymous ? ':anonymous' : ''}`;
@@ -547,9 +557,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       markStatus("editor.status.publishing", "saving");
       let result;
       try {
-        result = await request("/gifts/gifts/from-design", {
+        result = await withNetworkRetry(() => request("/gifts/gifts/from-design", {
           designId: design.id, expectedRevision: saved.revision, expectedDocumentHash: preflight.documentHash, idempotencyKey: intent, ...options,
-        });
+        }), 'publish', { dialogs, signal });
       } catch (error) {
         if (error.code !== 'IDEMPOTENCY_CONFLICT') throw error;
         // An earlier request already committed this intent. Offer an explicit new publish.
@@ -558,16 +568,21 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       }
       try { sessionStorage.removeItem(key); } catch { /* Không có sessionStorage. */ }
       publishing = false;
+      if (draftInbox) {
+        clearInboxTarget(ownerId, design.id);
+        draftInbox = null;
+      }
       if (toInbox && inbox) {
+        let inboxDelivery = 'sent';
         // Thiệp đã xuất bản; gửi vào hộp thư là bước riêng. Lỗi ở bước này vẫn giữ thiệp và báo cho người gửi.
         try {
           await request(`/gifts/inboxes/${encodeURIComponent(inbox.code)}/cards`, { slug: result.gift.slug });
-          clearInboxTarget();
           toast(message('inbox.sent', { name: inbox.displayName }));
         } catch (error) {
+          inboxDelivery = error.status >= 400 && error.status < 500 ? 'rejected' : 'unknown';
           toast(errorCopy(error, t('inbox.error.unavailable')), 'error');
         }
-        await navigate(`/success/${encodeURIComponent(result.gift.slug)}`);
+        await navigate(`/success/${encodeURIComponent(result.gift.slug)}`, { inboxDelivery });
         return;
       }
       toast(message("editor.publish.done"));
@@ -631,6 +646,14 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         openCatalogUpload({ api, signal, destinations: ['set-existing'], item, getReasons: () => [],
           onCommitted: (previous, next) => session.acceptMetadataRevision(previous, next) });
       } finally { target.disabled = false; }
+      return;
+    }
+    if (name === 'guide') {
+      const step = await studioGuide({ dialogs, signal }, store.get().document.cardStudio.mode === 'invitation');
+      if (disposed) return;
+      if (step === 'content') studio.focusBinding('recipientName');
+      if (step === 'event') studio.focusEventDetails(true);
+      if (step === 'preview') openPreview();
       return;
     }
     if (name === "undo") return store.undo();
@@ -793,6 +816,23 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogPath ? null : request('/designs/card-plan/config').catch(() => null),
     ]);
     if (disposed) return;
+    if (!catalogPath) {
+      const updatePlan = next => {
+        cardPlan = next;
+        planStatus = null;
+        studio?.refreshPlan();
+      };
+      watchPlan({ signal, initial: cardPlan,
+        read: options => request('/designs/card-plan/config', undefined, options),
+        onChange: updatePlan,
+        onExpire() {
+          if (!cardPlan?.sale) return;
+          const { listBasePriceVnd, listAddonPriceVnd } = cardPlan.sale;
+          updatePlan({ ...cardPlan, sale: null, settings: { ...cardPlan.settings,
+            basePriceVnd: listBasePriceVnd, addonPriceVnd: listAddonPriceVnd } });
+        },
+      });
+    }
     if (id || catalogPath) {
       await initialize(await loadDesign());
       // Quay lại từ payOS sau khi gói đã mở: tiếp tục bước gửi thiệp.

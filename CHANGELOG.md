@@ -1,5 +1,20 @@
 > **Đã phát hành đến ngày 15/12/2026** · Nhánh `main`, commit `fde6ece9`. Ngày trong từng mục là ngày ghi nhận thay đổi. Các ghi chú về kiểm thử và triển khai phản ánh trạng thái tại thời điểm đó.
 
+## Chưa phát hành · Flash Sale Gói thiệp (15/12/2026)
+
+- Trang chủ, Khám phá, Studio và hộp mua cập nhật khi sale bắt đầu hoặc kết thúc. Ưu đãi mua thêm ghi đúng mức giảm và số người. Hiệu ứng nền cùng tên với hiệu ứng mở trả phí không còn gắn nhãn Gói.
+- Admin có thể tìm Flash Sale, chọn nhanh thời lượng, nhập phần trăm, xem trước banner và nhận cảnh báo lịch trùng. Khi bật thống kê hành trình, mỗi đợt có số phiên thấy, nhấn và mở báo giá.
+
+## Chưa phát hành · Trải nghiệm tạo và nhận thiệp (15/12/2026)
+
+- Hộp thư nhận chỉ gắn với tài khoản và bản nháp tạo từ đúng link. Bỏ dở để tạo thiệp mới sẽ không chọn sẵn hộp thư cũ.
+- Studio có hướng dẫn thao tác từ bảng Phong thư và kiểm tra ảnh che chữ trên mặt thiệp theo danh sách tên. Khi kết nối gián đoạn, có thể thử tải ảnh hoặc xuất bản lại với cùng mã yêu cầu.
+- Chừa khoảng trống phía trên thiệp ở màn hình hẹp để nút quay lại không che dòng đầu.
+
+- Sau khi đăng nhập hoặc đăng ký từ link hộp thư, người gửi quay lại đúng hộp thư. Trang kết quả phân biệt đã giao, chưa giao và chưa xác nhận được việc giao.
+- Studio tìm chỗ trống cho ảnh mới. Người gửi theo danh sách có thể xem thử từng tên trên mặt thiệp, kiểm tra cảnh báo ảnh che chữ và lưu Excel ngay khi xuất bản.
+- Thu gọn bộ lọc dịp và phong cách trên điện thoại. Hiện địa chỉ dưới bản đồ, nhãn lựa chọn tham dự và phân biệt phản hồi đã gửi với lựa chọn đang sửa. Dịch tên trường khi so sánh bản nháp và lời nhắc nhập liệu.
+
 ## Released - Hộp thư ẩn danh, nhắc gói đã mua và bảng Vẽ mới (2026-12-14 → 2026-12-15)
 
 - **Hộp thư thiệp ẩn danh**: mỗi người tạo một hộp thư có link riêng (trang `/to/…`); bạn bè đã đăng nhập gửi thiệp mở bằng link thường vào, có thể giấu tên. Chủ hộp thư xem thiệp trong Studio, đánh dấu đã đọc, ẩn thiệp, chặn người gửi hoặc tạm đóng hộp thư. Cần migration `043_card_inboxes` (đã chạy trên production 15/12).

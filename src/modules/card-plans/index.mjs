@@ -17,7 +17,7 @@ export function createCardPlans({ mode, mysqlClient, env = process.env, provider
 
 export function registerCardPlanRoutes(router, { service, admin, resolveUser }) {
   // Người gửi: cấu hình công khai, trạng thái gói của bản nháp, tạo đơn và theo dõi đơn.
-  router.on('GET', '/card-plan/config', async ({ res }) => sendJson(res, 200, await service.publicConfig()));
+  router.on('GET', '/card-plan/config', async ({ res }) => sendJson(res, 200, await service.publicConfig(), { 'cache-control': 'no-store' }));
   router.on('GET', '/designs/:id/card-plan', async ({ req, res, params }) =>
     sendJson(res, 200, await service.planState(await resolveUser(req), params.id)));
   router.on('POST', '/designs/:id/card-plan/orders', async ({ req, res, params }) => {

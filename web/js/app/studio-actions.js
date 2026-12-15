@@ -143,14 +143,14 @@ export function createStudioActions({
     [["copy-link"], async (action, element) => {
       return copyGiftLink(element);
     }],
-    [['social-share'], async (_action, element) => {
+    [['social-share', 'story-share'], async (action, element) => {
       if (element.disabled) return;
       element.disabled = true;
       try {
         const { openSocialShare } = await import('../features/gifts/social-share.js');
         if (element.isConnected) setDisposeModal(openSocialShare({
-          openModal, modal, api, slug: element.dataset.id, id: giftId(element),
-          url: element.dataset.value, limited: element.hasAttribute('data-protected'),
+          openModal, modal, api, trigger: element, slug: element.dataset.id, id: giftId(element),
+          url: element.dataset.value, limited: element.hasAttribute('data-protected'), story: action === 'story-share',
         }));
       } finally { element.disabled = false; }
     }],

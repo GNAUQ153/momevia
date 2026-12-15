@@ -56,10 +56,16 @@ export async function raster(layer, height, signal) {
       }
       node.style.cssText = css;
     }));
+    // WebKit paints positioned HTML at its CSS size inside a scaled SVG
+    // viewBox. Scale the HTML itself so every layer fills the 2x surface.
     const xml = new DOMParser().parseFromString(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${2 * height}" viewBox="0 0 600 ${height}"><foreignObject width="600" height="${height}"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${2 * height}"><foreignObject width="1200" height="${2 * height}"/></svg>`,
       'image/svg+xml');
-    xml.documentElement.firstChild.append(layer);
+    const wrapper = document.createElement('div');
+    wrapper.style.transformOrigin = '0 0';
+    wrapper.style.transform = 'scale(2)';
+    wrapper.append(layer);
+    xml.documentElement.firstChild.append(wrapper);
     await inlineFonts(xml, samples, { systemFonts: true });
     signal.throwIfAborted();
     const svg = new XMLSerializer().serializeToString(xml);

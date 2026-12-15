@@ -42,12 +42,15 @@ export function createGiftViews({
     const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
     const regular = new URL(gift.url);
     const socialNote = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
+    const socialTarget = `data-id="${e(gift.slug)}" data-value="${e(gift.url)}"${limited ? ' data-protected' : ''}`;
     const social = (gift.access?.open ?? 'link') === 'link' && !regular.search && !regular.hash
       ? `<div class="success-buttons social-launch">
           ${gift.inviteUrl ? `<p class="social-link-note">${text(socialNote)}</p>` : ''}
+          <button type="button" class="btn btn--dark" data-action="story-share" ${socialTarget}>
+            ${icon('send', 18)} ${text('social.postStory')}</button>
           <a class="btn btn--outline social-facebook" target="_blank" rel="noopener noreferrer"
             href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(gift.url)}">${text('social.facebook')}</a>
-          <button type="button" class="btn btn--outline" data-action="social-share" data-id="${e(gift.slug)}" data-value="${e(gift.url)}"${limited ? ' data-protected' : ''}>
+          <button type="button" class="btn btn--outline" data-action="social-share" ${socialTarget}>
             ${icon('sliders', 18)} ${text('social.launch')}</button>
         </div>` : '';
     const shareLink = (url, invited, primary) => {

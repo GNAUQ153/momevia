@@ -108,10 +108,17 @@ export class CardPlanService {
     const { sales: _sales, ...rest } = settings;
     return rest;
   }
+  // Only disclose the next transition, never the schedule or future prices.
+  saleClock(stored, active, now) {
+    const serverNow = new Date(now).toISOString();
+    const next = active && stored.sales.find(item => item.endsAt > serverNow);
+    return { serverNow, nextChangeAt: next ? (next.startsAt > serverNow ? next.startsAt : next.endsAt) : null };
+  }
   async publicConfig() {
-    const { settings: stored, payment, active, purchasePaused } = await this.state();
-    const { settings, sale } = this.pricing(stored);
-    return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null,
+    const { settings: stored, payment, active, purchasePaused, revision } = await this.state();
+    const now = this.now();
+    const { settings, sale } = cardPlanPricing(stored, now);
+    return { ...this.saleClock(stored, active, now), revision, active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null,
       sale: active ? sale : null, settings: {
       basePriceVnd: settings.basePriceVnd, baseRecipients: settings.baseRecipients, addonPriceVnd: settings.addonPriceVnd,
       addonRecipients: settings.addonRecipients, freeSelfRecipients: settings.freeSelfRecipients,
@@ -129,13 +136,25 @@ export class CardPlanService {
   async planState(user, designId) {
     const design = await this.ownedCardDesign(user, designId);
     const { settings: stored, active, payment, revision, purchasePaused } = await this.state();
-    const { settings, sale } = this.pricing(stored);
     const plan = await this.planFor(design.id);
+    const now = this.now();
+    const { settings, sale } = cardPlanPricing(stored, now);
     const usage = cardPlanUsage(design.document, settings);
     const view = cardPlanView(plan);
+    // Gợi ý thôi: lỗi khi tìm gói ở thiệp khác không được chặn việc mua gói cho thiệp này.
+    const spare = active && !view.paid ? await this.sparePlans(user, design.id).catch(() => []) : [];
     return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, plan: view, usage,
-      settings: this.buyerSettings(settings), sale: active ? sale : null, revision,
+      ...this.saleClock(stored, active, now), spare, settings: this.buyerSettings(settings), sale: active ? sale : null, revision,
       quote: active && !purchasePaused ? cardPlanQuote(settings, view, usage.mode === 'list' ? usage.listCount : 0) : null };
+  }
+  /** Gói đã trả ở thiệp khác của cùng người dùng, thiệp đó chưa gửi lần nào: nhắc mở thiệp đó thay vì mua thêm. */
+  async sparePlans(user, designId) {
+    if (!this.designs?.unpublished || !this.store.paidPlansForOwner) return [];
+    const plans = (await this.store.paidPlansForOwner(user.sub)).filter(plan => plan.designId !== designId);
+    if (!plans.length) return [];
+    const designs = new Map((await this.designs.unpublished(user, plans.map(plan => plan.designId))).map(design => [design.id, design]));
+    return plans.filter(plan => designs.has(plan.designId)).slice(0, 3)
+      .map(plan => ({ designId: plan.designId, title: designs.get(plan.designId).title, remaining: plan.capacity - plan.used }));
   }
   async planFor(designId, store = this.store) {
     if (!(await store.available())) return null;
@@ -471,6 +490,7 @@ export class CardPlanService {
     const available = await this.store.available();
     const sales = [...settings.sales].sort((a, b) => b.startsAt.localeCompare(a.startsAt));
     const views = [];
+    const traffic = await this.analytics?.saleTraffic(sales.filter(item => item.startsAt <= now).map(item => item.id)).catch(() => null);
     for (const sale of sales) {
       const status = saleStatus(sale, now);
       let stats = null;
@@ -479,7 +499,7 @@ export class CardPlanService {
         const from = new Date(2 * Date.parse(sale.startsAt) - Date.parse(end)).toISOString();
         stats = saleStats(sale, await this.store.ordersBetween(from, end), now);
       }
-      views.push({ ...sale, status, stats });
+      views.push({ ...sale, status, stats, traffic: traffic?.get(sale.id) ?? null });
     }
     const { sale } = this.pricing(settings);
     return { now, revision, regular: { basePriceVnd: settings.basePriceVnd, addonPriceVnd: settings.addonPriceVnd },

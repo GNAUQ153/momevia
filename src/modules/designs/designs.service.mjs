@@ -22,6 +22,10 @@ import { designView, designSummary, repairDraftTitle } from './design-views.mjs'
 import { enforceEditPolicy } from './edit-policy.mjs';
 import { checkPublication } from './publication-check.mjs';
 
+function anonymousFlag(value) {
+  if (value !== undefined && typeof value !== 'boolean') throw canvasError(422, 'INVALID_ANONYMOUS', 'Tuỳ chọn ẩn danh không hợp lệ.');
+}
+
 // Giữ contract import cũ cho các module và bài kiểm thử hiện hữu.
 export { hash } from './document-hash.mjs';
 export { designView, designSummary, giftSummary, publicGiftView } from './design-views.mjs';
@@ -42,6 +46,11 @@ export class DesignsService {
     uuid(id, 'designId'); return owned(await this.repository.get(user.sub, id));
   }
   async list(user, offset = 0, limit = 50) { return (await this.repository.list(user.sub, { offset, limit })).map(designSummary); }
+  /** Thiệp của người dùng trong `ids` chưa xuất bản lần nào và chưa vào thùng rác: [{ id, title }]. */
+  async unpublished(user, ids) {
+    const valid = [...new Set(ids)].filter(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
+    return valid.length ? this.repository.unpublished(user.sub, valid) : [];
+  }
   async studioPage(user, query) {
     if (!this.repository.studioPage) {
       const drafts = await this.list(user, 0, Number.MAX_SAFE_INTEGER);
@@ -189,8 +198,8 @@ export class DesignsService {
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);
     return { ...result, design: designView(result.design) };
   }
-  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), delivery = false, existingPublication = false } = {}) {
-    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config, delivery, existingPublication });
+  async check(design, { getAsset = id => this.repository.getAsset(design.ownerId, id), delivery = false, existingPublication = false, anonymous = false } = {}) {
+    return checkPublication(design, { getAsset, assetExists: asset => this.assetExists(asset), config: this.config, delivery, existingPublication, anonymous });
   }
   assetPath(asset) {
     if (!/^[\da-f-]{36}\.(png|jpg|webp|wav|webm|mp3|m4a)$/.test(asset.storageKey)) throw canvasError(404, 'ASSET_NOT_FOUND', 'Không tìm thấy tài sản.');
@@ -198,10 +207,10 @@ export class DesignsService {
   }
   assetExists(asset) { return fs.existsSync(this.assetPath(asset)); }
   async preflight(user, id, input) {
-    fields(input, ['expectedRevision', 'delivery']); revision(input.expectedRevision); const d = await this.get(user, id);
+    fields(input, ['expectedRevision', 'delivery', 'anonymous']); revision(input.expectedRevision); anonymousFlag(input.anonymous); const d = await this.get(user, id);
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     if (d.revision !== input.expectedRevision) throw canvasError(409, 'REVISION_CONFLICT', 'Thiết kế đã thay đổi. Tải lại để kiểm tra bản mới.');
-    const result = await this.check(d, { delivery: input.delivery === true });
+    const result = await this.check(d, { delivery: input.delivery === true, anonymous: input.anonymous === true });
     if (result.canPublish) this.analytics?.record('draft_completed', id, sourceCard(d));
     // Gói thiệp: báo riêng khi bản nháp dùng tính năng khóa hoặc nhập danh sách mà chưa đủ lượt.
     const plan = await this.cardPlans?.preflightBlockers(d) ?? [];
@@ -212,8 +221,8 @@ export class DesignsService {
     if (!this.profile.supported) throw canvasError(503, 'CANVAS_PROFILE_UNSUPPORTED', 'Cấu hình storage canvas chưa đồng nhất; xuất bản đang bị chặn.');
     if (!this.flags.publish) throw canvasError(503, 'CANVAS_PUBLISH_DISABLED', 'Xuất bản thiết kế đang tạm tắt.');
   }
-  async publish(user, input) {
-    this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access', 'password', 'delivery']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision);
+  async publish(user, input, { locale } = {}) {
+    this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access', 'password', 'delivery', 'anonymous']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision); anonymousFlag(input.anonymous);
     if (!/^sha256:[a-f0-9]{64}$/.test(input.expectedDocumentHash || '')) throw canvasError(422, 'INVALID_HASH', 'Document hash không hợp lệ.');
     const { password, delivery: deliveryInput, ...request } = input;
     const delivery = await prepareDelivery(deliveryInput, user.sub, request.idempotencyKey, this.config.jwtSecret);
@@ -224,21 +233,22 @@ export class DesignsService {
     // Lượt giữ cho danh sách người nhận được trả lại nếu giao dịch xuất bản thất bại sau đó.
     let planTerms = null;
     try {
-      return await this.publication.publish(user.sub, request, hash({ ...request, ...protection, ...(delivery ? { delivery } : {}) }), context => this.buildPublication(user, input, context, protection, delivery, terms => { planTerms = terms; }));
+      return await this.publication.publish(user.sub, request, hash({ ...request, ...protection, ...(delivery ? { delivery } : {}) }), context => this.buildPublication(user, input, context, protection, delivery, terms => { planTerms = terms; }, locale));
     } catch (error) {
       await planTerms?.release?.().catch(() => {});
       throw error;
     }
   }
-  async buildPublication(user, input, context, protection, delivery, setPlanTerms) {
+  async buildPublication(user, input, context, protection, delivery, setPlanTerms, locale) {
     const request = { access: input.access };
+    const anonymous = input.anonymous === true;
     const d = context.design;
     if (d.provenance?.publishedEdit)
       throw canvasError(422, 'PUBLISHED_EDIT_DRAFT', 'Hãy cập nhật thiệp đã gửi hoặc tạo bản sao để xuất bản thiệp mới.');
     if(d.document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     const actualHash = hash(validateDocument(d.document, { mode: 'draft' }));
     if (actualHash !== input.expectedDocumentHash) throw canvasError(409, 'DOCUMENT_HASH_CONFLICT', 'Nội dung không khớp revision yêu cầu.');
-    const p = await this.check(d, { ...context, delivery: Boolean(delivery) });
+    const p = await this.check(d, { ...context, delivery: Boolean(delivery), anonymous });
     if (!p.canPublish) throw canvasError(422, 'PUBLISH_BLOCKED', 'Thiết kế chưa đủ điều kiện xuất bản.', p.blockers);
     const planDesign = delivery ? { ...d, document: { ...d.document, personalization: delivery.mode === 'roster'
       ? { version: 1, mode: 'list', names: delivery.rows } : { version: 1, mode: 'manual' } } } : d;
@@ -255,6 +265,13 @@ export class DesignsService {
       ...(delivery ? giftDelivery(delivery, now) : createRecipients(d.document.personalization, user.sub)), ...planTerms?.giftFields, imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
       ...(document.invitation ? { eventClockIds: eventClockIds(d) } : {}),
       documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(request.access), ...protection };
+    if (anonymous) {
+      // Gửi ẩn danh: thiệp đã gửi chỉ mang bí danh thay cho tên người gửi. Bản lưu phiên bản thiết kế giữ nguyên bản nháp.
+      const signer = serverText(locale ?? 'vi', 'inbox.anonymousSigner');
+      const snapshot = structuredClone(document);
+      snapshot.bindings.senderName = { ...snapshot.bindings.senderName, value: signer };
+      Object.assign(gift, { senderName: signer, anonymous: true, documentSnapshot: snapshot });
+    }
     const version = { id: versionId, designId: d.id, revision: d.revision, schemaVersion: document.schemaVersion, runtimeVersion: runtimeVersionFor(document), documentHash: actualHash, document, createdAt: now };
     return { gift, version, assetIds: gift.assetIds };
   }

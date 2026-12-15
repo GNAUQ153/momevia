@@ -18,15 +18,7 @@ Các đường dẫn dưới đây tương đối với `/api` trên cùng origi
 | GET | `/auth/google/callback` | OAuth callback | Đổi authorization code |
 | GET | `/auth/zalo` | Public | Chuyển hướng OAuth Zalo v4 |
 | GET | `/auth/zalo/callback` | OAuth callback | Đổi code với PKCE |
-| GET | `/catalog/templates` | Public | Danh sách đã duyệt; query `q`,`style` |
-| GET | `/catalog/templates/:id` | Public | Chi tiết mẫu |
-| GET | `/catalog/admin/pending` | Admin | Mẫu chờ duyệt |
-| POST | `/catalog/admin/templates/:id/approve` | Admin | Duyệt mẫu |
-| POST | `/catalog/admin/templates/:id/reject` | Admin | Từ chối (body `reason`) |
-| GET | `/checkout/orders` | Login | Danh sách đơn demo của bản thân |
-| POST | `/checkout/orders/demo-purchase` | Dev login | Mua mẫu demo; body `templateId` |
 | GET | `/gifts/gifts/mine` | Login | Món quà của bản thân |
-| POST | `/gifts/gifts` | Login | Tạo quà: `templateId`,`recipientName`,`senderName`,`message`,`photoDataUrl?` |
 | GET | `/gifts/gifts/:slug` | Public with secret slug | Xem quà |
 | GET | `/gifts/gifts/:slug/photo` | Public with secret slug | Ảnh của quà |
 | GET | `/gifts/gifts/:slug/replies` | Public with secret slug | Danh sách hồi đáp |
@@ -42,7 +34,6 @@ Các đường dẫn dưới đây tương đối với `/api` trên cùng origi
 - Mỗi tài khoản có một role. Chỉ Admin được đổi role qua API quản trị. Khi còn duy nhất một Admin, thao tác trả 409 nếu thao tác làm mất Admin cuối. Khi còn Admin khác, Admin có thể tự hạ quyền. Request tiếp theo đọc role hiện hành. Đổi quyền tài khoản đích không cấp phiên của tài khoản đó.
 - `GET /api/auth/admin/role-history` trả cho Admin hiện hành các lần thay đổi thành công trong 90 ngày gần nhất, gồm ID người thao tác, ID tài khoản đích, role trước/sau và thời gian UTC. Gọi lại cùng role không tạo thêm nhật ký. Lịch sử hết hạn bị loại khỏi kết quả ngay tại mốc 90 ngày và được dọn khi Identity khởi động, sau đó mỗi giờ.
 - POST JSON yêu cầu `application/json`; riêng canvas image upload dùng binary `image/png|image/jpeg|image/webp` với giới hạn 2 MiB và `X-Mutation-Id`. Mọi POST giữ kiểm tra Origin nếu browser gửi Origin.
-- Trạng thái của đơn demo có tên `demo_paid` nhằm ngăn nhầm lẫn với một giao dịch thật.
 
 ## Canvas Sender và payment v1.1
 
@@ -62,14 +53,7 @@ Các path dưới đây tương đối với `/api`. Methods vẫn GET/POST; err
 | POST | `/designs/designs/:id/preflight` | Owner; expectedRevision; allowed/needs_template_license/denied hoặc unavailable503, node blockers/hash; không charge/publish |
 | POST | `/gifts/gifts/from-design` | Owner; designId/expectedRevision/expectedDocumentHash/idempotencyKey và access.open/send/read; 201 mới/200 replay, request khác cùng key trả 409 |
 | GET | `/gifts/gifts/:slug/assets/:assetId` | Public gift pin + TTL; không login; không phải endpoint owner library |
-| POST | `/checkout/payments/orders/:orderId/design-contexts` | Owner order/design; designId/expectedRevision/expectedDocumentHash/mutationId |
-| GET | `/checkout/payments/orders/:orderId/design-contexts` | Owner list metadata, offset pagination; một order nhiều context |
-| GET | `/checkout/payments/orders/:orderId/design-contexts/:contextId` | Owner context verified, resumePath nội bộ/currentRevision/changed |
-| GET | `/checkout/payments/methods` | Public provider availability; profile demo có thể trả demoPurchaseAvailable |
-| POST | `/checkout/payments/create` | Login, templateId/method; amount server; provider có điều kiện cấu hình |
-| GET | `/checkout/payments/orders/:orderId` | Owner status server, thêm `pendingSince`/`needsReview`/`notice` cho giao dịch chờ lâu; không tự hủy giao dịch hoặc bỏ khóa |
-| GET | `/checkout/payments/orders/:orderId/receipt` | Owner paid receipt; lỗi receipt không đổi paid status |
-| POST | `/checkout/payments/webhooks/payos` hoặc `/momo` | Provider signature, giữ settlement/receipt foundation |
+| POST | `/checkout/payments/webhooks/payos` | Chữ ký payOS; chỉ còn phục vụ Gói thiệp (giữ URL cũ đã đăng ký với payOS) |
 
 Document/schema v1 và canonical hash giữ array order, sắp xếp object keys; `sha256:` digest UTF-8. `expectedDocumentHash` chỉ là điều kiện so khớp, không cấp quyền. Quy tắc data/source/budget và rollout tại [CANVAS_SENDER_GUIDE](CANVAS_SENDER_GUIDE.md).
 
@@ -77,9 +61,6 @@ Document/schema v1 và canonical hash giữ array order, sắp xếp object keys
 
 | Method | Endpoint | Quyền / mô tả |
 | --- | --- | --- |
-| GET | `/catalog/admin/version-queue` | Admin; danh sách phiên bản đang chờ |
-| GET/POST | `/catalog/admin/templates/:id/versions/:version` | Admin; mở bản cố định hoặc gửi action approve/revise, reason và rightsConfirmed |
-| GET | `/catalog/templates/:id/versions/:version` | Preview phiên bản đang được công khai |
 | GET | `/gifts/gifts/:slug/status` | Người có quyền mở quà; 410 khi hết hạn hoặc thu hồi |
 | GET | `/gifts/gifts/mine/:slug` và `/replies` | Chủ quà; link và hộp thư |
 | POST | `/gifts/gifts/mine/:slug/revoke` | Chủ quà; thu hồi link, gọi lặp ổn định |

@@ -64,7 +64,8 @@ test('Social posts only use a regular, active link and hide restricted artwork',
     access: { open: 'link', send: 'invite' }, deliveryMode: 'single', inviteUrl: 'https://example.test/g/demo?invite=private' };
   const button = changes => views().successPage({ ...gift, ...changes }).match(/data-action="social-share"[^>]+/)?.[0];
   const story = changes => views().successPage({ ...gift, ...changes }).match(/data-action="story-share"[^>]+/)?.[0];
-  assert.equal(story({}), button({}).replace('social-share', 'story-share'));
+  assert.match(story({}), /data-id="demo"\s+data-value="https:\/\/example.test\/g\/demo" data-share-format="story"/);
+  assert.doesNotMatch(story({}), /private|data-protected/);
   assert.match(views().successPage(gift), /social\.inviteReplies/);
   assert.match(views().successPage({ ...gift, access: { open: 'link', read: 'invite', send: 'link' } }), /social\.regularLink/);
   assert.doesNotMatch(views().successPage({ ...gift, inviteUrl: null }), /social-link-note/);

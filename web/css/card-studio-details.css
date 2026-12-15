@@ -839,7 +839,7 @@
     box-shadow: 0 4px 12px rgb(89 57 208 / 20%);
   }
   .cs-studio__tools {
-    --cs-rail-width: 84px;
+    --cs-rail-width: 88px;
   }
   .cs-studio[data-rail-expanded] .cs-studio__tools {
     --cs-rail-width: 184px;
@@ -857,7 +857,7 @@
     justify-content: center;
     gap: 5px;
     min-height: 62px;
-    padding: 8px 4px;
+    padding: 8px 2px;
     border: 1px solid transparent;
     border-radius: 14px;
     color: var(--cs-muted);
@@ -869,9 +869,10 @@
     cursor: pointer;
     transition: background 160ms ease, color 160ms ease;
   }
+  /* Nhãn luôn một dòng (kể cả "Thiệp chính"). */
   .cs-rail__item .cs-rail__label,
   .cs-rail__expand .cs-rail__label {
-    white-space: normal;
+    white-space: nowrap;
   }
   .cs-rail__item:hover,
   .cs-rail__expand:hover {
@@ -2522,6 +2523,9 @@
   gap: 2px;
   min-width: 0;
 }
+.cs-event-section[open] .cs-event-section__meta {
+  display: none;
+}
 .cs-event-section__meta {
   overflow: hidden;
   color: #6b5f74;
@@ -3138,9 +3142,18 @@
 }
 
 .cs-detail--response.cs-response-theme .reply-card .reply-card__choice {
-  width: 36px;
-  min-height: 36px;
-  padding: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  padding: 6px 3px;
+  gap: 3px;
+  font-size: clamp(.75rem, 3.4cqi, .95rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
   justify-content: center;
   border-color: var(--reply-rule);
   background: transparent;
@@ -3350,4 +3363,19 @@
 
 .cs-editor .cs-el.is-frame-drop .cs-frame-placeholder {
   filter: brightness(1.08) saturate(1.15);
+}
+
+.cs-utility--map-embed:has(.cs-utility__address) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.cs-utility__address {
+  padding: 7px 12px;
+  background: #fff;
+  color: #292037;
+  font: 600 21px/1.25 var(--app-font, sans-serif);
+  text-align: center;
+  overflow-wrap: anywhere;
+  max-height: 3.2em;
+  overflow: auto;
 }

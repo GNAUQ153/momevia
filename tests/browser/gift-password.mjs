@@ -7,6 +7,13 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   // Publish the same saved design with a password, then open its QR in a guest session.
   const originalLink = await page.locator('#share-link').inputValue();
   await page.goto(designUrl);
+  // The previous draft uses self entry. This fixture tests password-only access with a fixed recipient.
+  await page.locator('.cs-rail__item[data-tab="card"]').click();
+  const panel = page.locator('.cs-panel');
+  const manual = panel.getByRole('radio', { name: 'Một người', exact: true });
+  if (!await manual.isVisible()) await panel.getByText('Thông tin gửi thiệp', { exact: true }).click();
+  await manual.click();
+  await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
   await page.locator('.cs-studio [data-editor-action="publish"]').click();
   const passwordDialog = page.getByRole('dialog', { name: 'Quyền truy cập', exact: true });
   await passwordDialog.locator('[name="delivery-mode"][value="single"]').check();
@@ -25,6 +32,10 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await passwordInput.fill(giftPassword);
   const send = passwordDialog.getByRole('combobox', { name: /^Gửi hồi đáp/ });
   const read = passwordDialog.getByRole('combobox', { name: 'Đọc hồi đáp', exact: true });
+  // The saved draft has its reply card on. The final permissions can override that preference.
+  assert.equal(await send.inputValue(), 'link');
+  assert.equal(await read.isVisible(), true);
+  await send.selectOption('disabled');
   assert.equal(await read.isVisible(), false);
   await send.selectOption('link');
   await read.selectOption('link');

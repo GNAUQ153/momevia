@@ -5,7 +5,10 @@ import { JSDOM } from 'jsdom';
 import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, cardTypeOptions, designSetsCarousel, designSetsGrid, explorePage, mountDesignSetFilters } from '../../web/js/pages/design-sets.js';
 import { CARD_TEMPLATES } from '../../web/js/shared/card-studio/index.js';
 import { renderYearFrames } from '../../web/js/features/marketing/horizon.js';
-import { occasions } from '../../web/js/features/marketing/season-theme.js';
+import { occasions, seasonCatalogUrl } from '../../web/js/features/marketing/season-theme.js';
+import { createLayout } from '../../web/js/ui/layout.js';
+import { createGuestDesign } from '../../web/js/features/card-studio/guest-design.js';
+import { setPreviewSample } from '../../web/js/features/card-studio/preview.js';
 
 test('Khám phá và trang chủ chỉ giới thiệu các bộ thiết kế Card Studio; mỗi bộ mở Studio với bộ đó', () => {
   for (const [html, templates] of [[designSetsGrid(), CARD_TEMPLATES], [explorePage(), CARD_TEMPLATES],
@@ -54,17 +57,8 @@ test('Khám phá lọc theo tất cả lựa chọn và chỉ hiện chủ đề
     { id: 'ticket', mode: 'invitation', topics: ['meetup', 'y2k'] },
     { id: 'congrats', mode: 'greeting', topics: ['graduation', 'y2k'] },
   ];
-  const { window } = new JSDOM(explorePage(templates), {
-    url: 'https://momevia.example/explore?cardType=invitation&style=graduation%2Cy2k',
-  });
-  const { document, location, history } = window;
-  const previous = { document: globalThis.document, location: globalThis.location, history: globalThis.history };
-  Object.assign(globalThis, { document, location, history });
-  t.after(() => {
-    window.close();
-    Object.assign(globalThis, previous);
-  });
-  mountDesignSetFilters(document);
+  const { root: document, open, location } = discovery(t, templates);
+  open('/explore?cardType=invitation&style=graduation%2Cy2k');
   const input = value => document.querySelector(`[data-design-filters] input[value="${value}"]`);
   const count = value => Number(input(value).parentElement.querySelector('.design-filter__count').textContent);
   const visible = () => [...document.querySelectorAll('.design-set:not([hidden]) [data-design-set-art]')]
@@ -93,5 +87,101 @@ test('Each calendar link opens its own editable design with the intended mode', 
   for (const occasion of occasions) {
     assert.ok(html.includes(`href="/design/new?selectedSet=${occasion.template}&amp;type=${occasion.type ?? 'greeting'}"`));
   }
+});
+
+function discovery(t, sets = CARD_TEMPLATES, topics) {
+  const { window } = new JSDOM('<main></main>', { url: 'https://momevia.example/' });
+  const { document, location, history } = window;
+  const previous = { document: globalThis.document, location: globalThis.location, history: globalThis.history };
+  Object.assign(globalThis, { document, location, history });
+  t.after(() => {
+    window.close();
+    Object.assign(globalThis, previous);
+  });
+  const root = document.querySelector('main');
+  const open = href => {
+    history.replaceState(null, '', href);
+    root.innerHTML = explorePage(sets, topics);
+    mountDesignSetFilters(root);
+  };
+  const links = () => [...root.querySelectorAll('.design-set:not([hidden]) .design-set__use')]
+    .map(link => new URL(link.href).searchParams);
+  return { root, open, links, location };
+}
+
+test('Desktop and mobile occasion links open the right sets and keep the chosen mode through preview and creation', t => {
+  const { root, open, links, location } = discovery(t);
+  const header = {};
+  createLayout({ state: { user: null }, header, footer: {} }).refreshNav();
+  const nav = JSDOM.fragment(header.innerHTML);
+  const urls = id => [...nav.querySelectorAll('#' + id + ' [data-nav-panel] a')].map(link => link.getAttribute('href'));
+  const desktop = urls('nav-explore-menu');
+  assert.equal(desktop.length, 14);
+  assert.deepEqual(urls('mobile-explore-menu'), desktop);
+  const expected = {
+    birthday: ['y2k-starlight'], tet: ['tet-homecoming'], womensDay: ['march-bouquet'],
+    teachersDay: ['teachers-keepsake'], newYear: ['new-year-ticket'], christmas: ['christmas-classic', 'christmas-snowglobe'],
+  };
+  const seen = new Set();
+  for (const href of desktop) {
+    open(href);
+    const params = new URLSearchParams(location.search);
+    const type = params.get('cardType'), style = params.get('style');
+    const ids = links().map(link => link.get('selectedSet'));
+    assert(ids.length > 0, href);
+    if (expected[style]) assert.deepEqual(ids, expected[style]);
+    seen.add(style);
+    for (const link of links()) {
+      const cardSet = link.get('selectedSet');
+      assert.equal(link.get('type'), type);
+      const draft = createGuestDesign({ id: crypto.randomUUID(), title: 'Test', cardMode: link.get('type'), cardSet });
+      assert.equal(draft.document.cardStudio.mode, type);
+      assert.equal(setPreviewSample(cardSet, type).document.cardStudio.mode, type);
+      if (CARD_TEMPLATES.find(item => item.id === cardSet).mode !== type) {
+        assert.match(root.querySelector('[data-design-sets-count]').textContent, /cùng dịp/);
+        assert.equal(root.querySelector('[data-design-blank]:not([hidden])').getAttribute('href'), '/design/new?type=' + type);
+      }
+    }
+  }
+  for (const key of Object.keys(expected)) assert(seen.has(key), key);
+  open('/explore?style=birthday&cardType=invitation');
+  const adapted = mode => root.querySelector('input[value="' + mode + '"]').parentElement.querySelector('.design-filter__adapt');
+  assert.equal(adapted('invitation').hidden, false);
+  assert.equal(adapted('greeting').hidden, true);
+  root.querySelector('input[value="y2k"]').click();
+  assert.equal(links()[0].get('type'), 'invitation');
+  root.querySelector('input[value="greeting"]').click();
+  assert.equal(links()[0].get('type'), 'greeting');
+  assert(root.querySelector('[data-design-blank]').hidden);
+});
+
+test('Public catalog takes precedence, including removed sets, new native designs and custom topic labels', t => {
+  const item = (id, mode, topics) => ({ id, mode, topics, name: { vi: id }, description: { vi: id } });
+  const sets = [item('custom', 'invitation', ['birthday']), item('y2k-starlight', 'greeting', ['birthday']),
+    item('custom-tet', 'greeting', ['tet']), item('custom-classic', 'greeting', ['vintage'])];
+  const topics = new Map([['tet', { name: { vi: 'Tết sum vầy' } }], ['birthday', {}], ['vintage', {}]]);
+  const { root, open, links } = discovery(t, sets, topics);
+  open('/explore?style=birthday&cardType=invitation');
+  assert.deepEqual(links().map(link => link.get('selectedSet')), ['custom']);
+  open('/explore?style=tet&cardType=greeting');
+  assert.deepEqual(links().map(link => link.get('selectedSet')), ['custom-tet']);
+  assert.equal(root.querySelector('input[value="tet"]').nextElementSibling.textContent, 'Tết sum vầy');
+  open('/explore?style=vintage&cardType=greeting');
+  assert.deepEqual(links().map(link => link.get('selectedSet')), ['custom-classic']);
+  open('/explore?style=teachersDay&cardType=greeting');
+  assert.deepEqual(links(), []);
+  assert.equal(root.querySelector('[data-design-blank]:not([hidden])').getAttribute('href'), '/design/new?type=greeting');
+});
+
+test('Seasonal campaigns find the calendar set, including distinct March and October greetings', t => {
+  const { open, links, location } = discovery(t);
+  for (const { id, template } of occasions) {
+    const season = id === 'vietnameseWomensDay' ? 'womensDay' : id;
+    const date = new Date(id === 'vietnameseWomensDay' ? '2026-10-19' : '2026-03-08');
+    open(seasonCatalogUrl(season, date));
+    assert.equal(new URLSearchParams(location.search).get('style'), id);
+    assert(links().some(link => link.get('selectedSet') === template));
+  }
+  assert.equal(seasonCatalogUrl('everyday'), '/explore');
 });
 

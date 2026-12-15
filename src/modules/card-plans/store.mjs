@@ -120,6 +120,10 @@ export class JsonCardPlanStore {
     });
   }
   async planForDesign(designId) { return clone(this.read().plans[designId] ?? null); }
+  async paidPlansForOwner(ownerId, limit = 20) {
+    return clone(Object.values(this.read().plans).filter(plan => plan.ownerId === ownerId && plan.capacity > 0 && plan.used === 0)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit));
+  }
   async plansForDesigns(ids) {
     const plans = this.read().plans;
     return ids.map(id => plans[id]).filter(Boolean).map(clone);
@@ -306,6 +310,12 @@ export class MySqlCardPlanStore {
   async planForDesign(designId) {
     const [[row]] = await this.client.execute('SELECT * FROM card_plans WHERE design_id=?', [designId]);
     return planRow(row);
+  }
+  // Gói đã trả nhưng chưa giữ lượt nào; dùng chỉ mục (owner_id, updated_at).
+  async paidPlansForOwner(ownerId, limit = 20) {
+    const [rows] = await this.client.execute(`SELECT * FROM card_plans WHERE owner_id=? AND recipient_capacity>0 AND recipients_used=0
+      ORDER BY updated_at DESC LIMIT ${Number(limit)}`, [ownerId]);
+    return rows.map(planRow);
   }
   async plansForDesigns(ids) {
     if (!ids.length) return [];

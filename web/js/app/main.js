@@ -191,7 +191,7 @@ function updatePageMetadata() {
   const routes = {
     explore: "catalog",
     login: "login", register: "register",
-    studio: "studio", "privacy-center": "privacyCenter", about: "about", create: "design", design: "design", g: "gift",
+    studio: "studio", to: "inbox", "privacy-center": "privacyCenter", about: "about", create: "design", design: "design", g: "gift",
     "account-sessions": "accountSessions",
     success: "success", recover: "recover", "verify-email": "verify",
     admin: "admin",
@@ -236,21 +236,24 @@ function loadAppFonts() {
 function buttonLink(path, label, style = "btn--dark", trailing = true) {
   return `<a class="btn ${style}" href="${path}" data-link>${label} ${trailing ? icon("arrow-up-right", 17) : ""}</a>`;
 }
-function navigate(path, { replace = false, guest } = {}) {
+function navigate(path, { replace = false, guest, openingNames, inboxDelivery, inboxIntent } = {}) {
   const target = new URL(path, location.origin);
   const withinPage = sameDocument(activeUrl, target.href) && location.hash !== target.hash;
-  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest }), target.pathname))
+  if (!withinPage && routeController?.beforeLeave && !routeController.beforeLeave(() => navigate(path, { replace, guest, openingNames, inboxDelivery, inboxIntent }), target.pathname))
     return false;
   const previousPath = location.pathname;
-  if (replace) history.replaceState({ momeviaIndex: historyIndex, ...(guest && { guest }) }, "", path);
-  else history.pushState({ momeviaIndex: ++historyIndex, ...(guest && { guest }) }, "", path);
+  // Chỉ giữ kết quả giao trên lượt điều hướng này. Không ghi tên, mã hộp thư hoặc danh sách khách.
+  const entry = { momeviaIndex: replace ? historyIndex : ++historyIndex, ...(guest && { guest }),
+    ...(inboxDelivery && { inboxDelivery }) };
+  if (replace) history.replaceState(entry, "", path);
+  else history.pushState(entry, "", path);
   activeUrl = location.pathname + location.search + location.hash;
   closeNavigationMenus();
   if (withinPage) {
     scrollToPageAnchor();
     return;
   }
-  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true });
+  render({ transition: canTransitionPage(previousPath) && canTransitionPage(target.pathname), resetScroll: true, leaveConfirmed: true, openingNames, inboxIntent });
 }
 function closeNavigationMenus() {
   setAccountMenu(false);
@@ -313,7 +316,7 @@ function mountHome() {
     }
   };
 }
-async function render({ transition = false, resetScroll = false, leaveConfirmed = false } = {}) {
+async function render({ transition = false, resetScroll = false, leaveConfirmed = false, openingNames, inboxIntent } = {}) {
   const isHome = location.pathname === '/';
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
@@ -395,11 +398,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     else if (route === "explore") {
       // Khám phá chỉ còn các bộ thiết kế của Card Studio; kho mẫu Canvas đã gỡ.
       // Gắn routeController sau showPage: commitPage huỷ controller cũ, nếu gắn trước thì bản xem trước bị huỷ ngay.
-      showPage(explorePage());
+      showPage('<div class="landing-sale-host sale-inset" data-home-sale hidden></div><div data-explore-root>' + explorePage() + '</div>');
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
-      mountDesignSetFilters(main, lifetime.signal);
-      void mountFeaturedDesignSets(main, 'explore', lifetime.signal);
+      const explore = main.querySelector('[data-explore-root]');
+      mountDesignSetFilters(explore, lifetime.signal);
+      mountHomeSale(main, api, lifetime.signal, 'explore');
+      void mountFeaturedDesignSets(explore, 'explore', lifetime.signal);
     }
     else if (route === "design" && id === "new" && segments.length === 2 &&
       !["type", "set", "selectedSet"].some(key => new URLSearchParams(location.search).get(key))) {
@@ -430,6 +435,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        inboxIntent: id === 'new' && state.user ? inboxIntent : null,
         guestIntent: id === "new" ? history.state?.guest : null,
         authenticateGuest: (path, intent, entry) => {
           rememberAuthReturn(path, intent);
@@ -540,15 +546,18 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
       const card = Boolean(gift.documentSnapshot?.cardStudio);
       const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
-      const replyEnabled = card && !invitation && gift.documentSnapshot.cardStudio.event?.reply && gift.replyPermissions?.canSend;
-      // Thiệp mời: chạm vào thiệp chính, lướt xuống dưới thiệp để đọc nội dung chi tiết, RSVP và lời nhắn.
-      // Thiệp chúc: chỉ không gian phong thư; lời hồi âm mở trong hộp thoại từ nút trên phong thư.
+      // Gửi qua hộp thoại quyền truy cập: lựa chọn lúc xuất bản quyết định có hiện biểu mẫu.
+      // Thiệp cũ không dùng hộp thoại này giữ thiết lập trong bản thiết kế.
+      const replyEnabled = card && !invitation &&
+        (gift.deliveryMode || gift.recipientMode === 'self' || gift.documentSnapshot.cardStudio.event?.reply);
+      const canSend = replyEnabled && gift.replyPermissions?.canSend;
+      const canRead = replyEnabled && gift.replyPermissions?.canRead;
       // Thiệp Card Studio: lớp riêng để phông nền của thiệp phủ kín trang (CSS trong recipient-layout.css).
       main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
       const host = document.getElementById("canvas-public-player");
       const [rsvpModule, replyModule] = await Promise.all([
-        invitation && gift.rsvp && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
-        replyEnabled ? import('../features/gifts/card-reply.js') : null,
+        invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
+        canSend || canRead ? import('../features/gifts/card-reply.js') : null,
       ]);
       if (generation !== renderGeneration || lifetime.signal.aborted) return;
       const single = gift.deliveryMode === 'single';
@@ -573,18 +582,53 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         });
         return true;
       } : undefined;
-      const mountReplyHere = replyModule ? container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
-        send: payload => api.post(giftEndpoint + '/replies' + (single ? shareQuery : query), payload, { signal: lifetime.signal }),
+      // Giữ nguyên phạm vi link mời và mã từng người nhận khi đọc cũng như khi gửi.
+      const replyEndpoint = giftEndpoint + '/replies' + (single ? shareQuery : query);
+      let reloadReplies;
+      const mountReplyHere = canSend ? container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
+        send: payload => api.post(replyEndpoint, payload, { signal: lifetime.signal }),
+        onSent: () => reloadReplies?.(),
       }) : undefined;
+      const mountReplyList = canRead ? container => {
+        reloadReplies = replyModule.mountReaderReplies(container, { signal: lifetime.signal, closed,
+          load: () => api.get(replyEndpoint, { signal: lifetime.signal, cache: 'no-store' }),
+        });
+      } : undefined;
       // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
       const player = card
         ? mountCardPlayer(host, {
           document: gift.documentSnapshot, mode: "public",
           reply: invitation ? mountRsvpHere : mountReplyHere,
+          replyList: mountReplyList,
           assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
         })
         : mountRetiredPlayer(host);
       routeController = { dispose: () => { lifetime.abort(); player.dispose(); } };
+      // Người nhận chia sẻ thiệp lên story: chỉ với thiệp mở bằng link thường (server xác nhận qua cờ shareable).
+      if (card && gift.shareable && gift.url) {
+        const bar = document.createElement('div');
+        // Thiệp mời cuộn để đọc chi tiết và RSVP: đặt nút ở cuối trang thay vì nổi đè lên nút RSVP.
+        bar.className = 'recipient-share' + (invitation ? ' recipient-share--flow' : '');
+        // Chỉ hiện sau lần chạm đầu vào thiệp, để lời nhắc mở phong thư vẫn là điểm chú ý đầu tiên.
+        bar.hidden = true;
+        const reveal = () => { bar.hidden = false; };
+        host.addEventListener('click', reveal, { once: true, signal: lifetime.signal });
+        host.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) reveal(); }, { signal: lifetime.signal });
+        bar.innerHTML = `<button type="button" class="btn btn--outline recipient-share__button">${icon('send', 18)}<span>${text('social.recipientLaunch')}</span></button>`;
+        host.after(bar);
+        const button = bar.querySelector('button');
+        button.addEventListener('click', async () => {
+          if (button.disabled) return;
+          button.disabled = true;
+          try {
+            const { openSocialShare } = await import('../features/gifts/social-share.js');
+            if (!button.isConnected || lifetime.signal.aborted) return;
+            const dispose = openSocialShare({ openModal, modal, api, slug: id, id: gift.id, url: gift.url,
+              recipient: { document: gift.documentSnapshot, statusQuery: query } });
+            disposeModal = dispose;
+          } finally { button.disabled = false; }
+        }, { signal: lifetime.signal });
+      }
       if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster') {
         gateTools.addChangeRecipient(main, id, () => {
           if (!hasInitialReceipt) return void render();
@@ -597,7 +641,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (!requireLogin(location.pathname)) return;
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);
       if (generation !== renderGeneration) return;
-      main.innerHTML = successPage(result.gift);
+      main.innerHTML = successPage(result.gift, history.state?.inboxDelivery);
       const story = main.querySelector('[data-action="story-share"]');
       if (story && navigator.share && navigator.canShare) {
         const lifetime = new AbortController();
@@ -606,10 +650,11 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           .then(({ prepareStory }) => prepareStory(story, api, lifetime.signal))
           .catch(() => {}); // The button can still render on demand.
       }
-      if (result.gift.recipientMode === 'list' && result.gift.status === 'active') {
+      const resultsHost = main.querySelector('[data-recipient-results-host]');
+      if (resultsHost) {
         const { mountRecipientResults } = await import('../features/gifts/recipient-results.js');
         if (generation !== renderGeneration) return;
-        await mountRecipientResults(main.querySelector('[data-recipient-results-host]'), result.gift.slug);
+        await mountRecipientResults(resultsHost, result.gift.slug, openingNames);
       }
     } else if (route === "account-sessions" && !id) {
       if (!requireLogin("/account-sessions")) return;
@@ -620,6 +665,19 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountSessionInventory(main.querySelector('[data-session-inventory]'), {
         api, isCurrent: () => generation === renderGeneration && state.user === user,
       });
+      await routeController.ready;
+    } else if (route === "to" && id && segments.length === 2) {
+      // Hộp thư thiệp ẩn danh: bạn bè mở link từ story để viết thiệp gửi chủ hộp thư.
+      const { mountInboxLanding } = await import('../features/inbox/inbox-landing.js');
+      if (generation !== renderGeneration) return;
+      routeController = mountInboxLanding(main, { api, code: id, user: () => state.user, requireLogin, navigate });
+      await routeController.ready;
+    } else if (route === "studio" && id === "inbox" && segments.length === 2) {
+      if (!requireLogin(location.pathname)) return;
+      const { mountInboxStudio } = await import('../features/inbox/inbox-studio.js');
+      if (generation !== renderGeneration) return;
+      routeController = mountInboxStudio(main, { api, user: () => state.user, toast, openModal, modal,
+        setDisposeModal: dispose => { disposeModal = dispose; } });
       await routeController.ready;
     } else if (route === "studio" && id === "card-plan" && segments.length === 3) {
       // Quay về từ payOS: trạng thái đơn luôn đọc từ máy chủ.
@@ -637,7 +695,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
-        main.innerHTML = dashboard();
+        main.innerHTML = '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' + dashboard();
+        const saleLife = new AbortController();
+        chromeDisposers.push(() => saleLife.abort());
+        mountHomeSale(main, api, saleLife.signal, 'studio');
         const studioUser = state.user;
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,

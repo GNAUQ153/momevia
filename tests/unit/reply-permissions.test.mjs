@@ -157,3 +157,18 @@ test('existing public replies and newer sender-only replies preserve each card�
   assert.equal((await call(inbox, 200, { actor: sender })).replies.length, 1);
 });
 
+test('Người nhận chỉ thấy cờ chia sẻ story với thiệp mở bằng link thường', async t => {
+  const open = makeGift(createGiftAccess());
+  const invited = makeGift({ ...createGiftAccess({ open: 'invite', send: 'link', read: 'sender' }), inviteTokenHash: 'fixture' });
+  const listed = makeGift({ recipients: [], recipientMode: 'self' });
+  const { call } = fixture(t, [open, invited, listed]);
+  assert.equal((await call(view(open), 200)).gift.shareable, true);
+  const self = await call(view(listed), 200);
+  assert.equal(self.gift.shareable, undefined, 'Thiệp người nhận tự điền tên chưa có bản xem để chia sẻ');
+  const service = new GiftService({ giftsRepo: { all: () => [] }, repliesRepo: { all: () => [] }, config: {} });
+  assert.equal(service.openToLink(open), true);
+  assert.equal(service.openToLink(invited), false);
+  assert.equal(service.openToLink({ ...open, passwordHash: 'x' }), false);
+  assert.equal(service.openToLink({ ...open, deliveryMode: 'roster' }), false);
+  assert.equal(service.openToLink({ ...open, recipientMode: 'list' }), false);
+});

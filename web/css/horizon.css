@@ -319,21 +319,6 @@ html[data-festival] body:not(.is-designing) #site-footer h3 {
   text-transform: uppercase;
 }
 
-/* Nút nổi "Tạo thiệp ngay" theo màu mùa. */
-html[data-festival] body:not(.is-designing) .floating-cta {
-  --cta-frame-background: var(--hz-paper);
-}
-html[data-festival] body:not(.is-designing) .floating-cta__create {
-  background: linear-gradient(115deg, var(--hz-accent), var(--hz-accent-hover));
-}
-html[data-festival] body:not(.is-designing) .floating-cta__create:hover {
-  background: var(--hz-accent-hover);
-}
-html[data-festival] body:not(.is-designing) .floating-cta__explore {
-  border-color: color-mix(in srgb, var(--hz-accent) 26%, #ffffff);
-  color: var(--hz-accent-hover);
-  background: color-mix(in srgb, var(--hz-accent) 8%, #ffffff);
-}
 
 /* 4. Trang chủ: hero đường chân trời. */
 html[data-festival] body.is-home .hz-hero[data-season] {

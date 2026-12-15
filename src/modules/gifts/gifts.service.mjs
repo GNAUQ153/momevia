@@ -1,6 +1,6 @@
 import { checkedSettings, createRecipients, receiptFor, confirmRecipient, namingError } from './recipients.mjs';
 import { RECIPIENT_LIMIT, recipientText, recipientCsv, validRecipientName } from '../../../web/js/shared/recipient-naming.js';
-import { rosterCandidate } from './delivery.mjs';
+import { rosterCandidate, matchesDisplayName } from './delivery.mjs';
 import { giftOwnerLinks } from './links.mjs';
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
@@ -15,11 +15,20 @@ import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, un
 import { applyContentEdit, contentEditUsage, contentRevision, setContentEditLimit, startContentEdit, supportsContentEdit } from './published-edits.mjs';
 import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyRecipient, replyView, scopedReplyId } from './replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './rsvp.mjs';
+import { isRsvpStatus } from '../../../web/js/shared/rsvp.js';
 import { setGiftArchive } from './lifecycle.mjs';
 import { renewalView, renewGift } from './renewal.mjs';
 import { defaultGiftEditSettings } from './edit-settings.mjs';
 import { digest, readerRevision, ReaderValidators } from './reader-validator.mjs';
 import { matchesEntityTag } from '../../shared/asset-response.mjs';
+import { catalogTemplateRef } from '../../../web/js/shared/card-studio/templates.js';
+
+// Card Studio starts from a blank source even for a selected design set.
+// Count a set once across published revisions, never count a blank card.
+function usedTemplate(gift) {
+  const key = gift.documentSnapshot?.cardStudio?.templateId;
+  return catalogTemplateRef(key)?.id ?? key ?? gift.templateId;
+}
 
 export class GiftService {
   constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, canvas, editSettings }) {
@@ -65,7 +74,10 @@ export class GiftService {
   }
   ownerView(gift, systemLimit) {
     const invitation = effectiveInvitation(gift);
+    const cardInvitation = gift.documentSnapshot?.cardStudio?.mode === 'invitation';
     return { ...giftSummary(gift), unreadCount: gift.unreadCount ?? 0, canRegift: Boolean(this.canvas?.flags.edit && (gift.templateId || gift.documentSnapshot)),
+      ...(cardInvitation ? { hasAttendance: supportsRsvp(gift), attendanceEventAt: rsvpSchedule(gift)?.eventAt,
+        attendanceCount: gift.recipients?.filter(row => isRsvpStatus(row.rsvp?.status)).length ?? 0 } : {}),
       ...(this.canvas?.flags.edit && this.canvas.flags.publish && this.canvas.profile.supported && supportsContentEdit(gift)
         ? { contentEdit: contentEditUsage(gift, systemLimit) } : {}),
       ...(invitation ? { invitation, eventVersion: eventVersion(gift),
@@ -89,7 +101,8 @@ export class GiftService {
   }
   async ownedGiftView(user, slug) {
     const gift = await this.ownGift(user, slug);
-    return this.ownerView(gift, (await this.contentEditSettings()).available_edit);
+    return { ...this.ownerView(gift, (await this.contentEditSettings()).available_edit),
+      hasCardStudio: Boolean(gift.documentSnapshot?.cardStudio) };
   }
   async regift(user, slug, input) {
     if (!this.canvas) throw localizedError(503, 'errors.gift.layoutDisabled');
@@ -171,10 +184,15 @@ export class GiftService {
     const replies = await this.giftReplies(gift);
     const { url: publicUrl, inviteUrl } = giftOwnerLinks(this.config.baseUrl, gift);
     const hasRsvp = supportsRsvp(gift);
-    const recipients = (gift.recipients || []).map(({ token, rsvp, openingNameHash, openingExactNameHash, privatePasswordHash, ...receipt }) => {
+    const replied = new Set(replies.map(reply => reply.recipientId));
+    const recipients = (gift.recipients || []).map(row => {
+      const { token, rsvp, openingNameHash, openingExactNameHash, privatePasswordHash, ...receipt } = row;
       const link = new URL(inviteUrl || publicUrl);
       if (receipt.source === 'list' && gift.deliveryMode !== 'roster') link.searchParams.set('r', token);
-      return { ...receipt, ...(hasRsvp ? { rsvp: rsvpRecord({ rsvp }) } : {}), url: link.href, status: replies.some(r => r.recipientId === receipt.id) ? 'replied' : receipt.confirmedAt ? 'confirmed' : 'created' };
+      const responded = replied.has(receipt.id) || (hasRsvp && isRsvpStatus(rsvp?.status));
+      return { ...receipt, ...(hasRsvp ? { rsvp: rsvpRecord(row) } : {}),
+        ...(gift.deliveryMode === 'roster' ? { openingName: matchesDisplayName(row, this.config.jwtSecret) ? row.name : null } : {}),
+        url: link.href, status: responded ? 'replied' : receipt.confirmedAt ? 'confirmed' : 'created' };
     });
     if (!hasRsvp) return { recipients, deliveryMode: gift.deliveryMode };
     const { eventAt, timeZone } = rsvpSchedule(gift);
@@ -313,11 +331,14 @@ export class GiftService {
     const gifts = await this.senderGifts(user);
     gifts.sort((a, b) => Number(Boolean(a.senderArchivedAt)) - Number(Boolean(b.senderArchivedAt)) ||
       b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-    const result = pageStudioItems(gifts, query, gift => [gift.title || gift.templateTitle, gift.recipientName].join(' '));
+    const result = pageStudioItems(gifts, query, gift => {
+      const title = [gift.title || gift.templateTitle, gift.recipientName].join(' ');
+      return [title, ...(gift.recipients || []).map(row => title + ' ' + row.name)];
+    });
     const stats = query.terms.length ? null : {
       gifts: gifts.length,
       replies: gifts.reduce((sum, gift) => sum + (Number(gift.replyCount) || 0), 0),
-      templates: new Set(gifts.map(gift => gift.templateId).filter(Boolean)).size,
+      templates: new Set(gifts.map(usedTemplate).filter(Boolean)).size,
     };
     return { ...result, items: await this.withPlans(result.items.map(gift => this.ownerView(gift, available_edit))), stats };
   }
@@ -442,10 +463,14 @@ export class GiftService {
     requireActiveGift(gift);
     // Link previews are fetched without a recipient session. A gated gift gets
     // the default envelope, including when the request comes from its owner.
-    if ((gift.access?.open ?? 'link') !== 'link' || Object.hasOwn(gift, 'passwordHash')
-      || gift.deliveryMode === 'roster' || ['self', 'list'].includes(gift.recipientMode)
-      || (gift.documentSnapshot && this.canvas && !this.canvas.flags.read)) return null;
-    return gift;
+    return this.openToLink(gift) ? gift : null;
+  }
+  // Thiệp mở được chỉ bằng link thường (không mật khẩu, không mã mời, không danh sách người nhận):
+  // dùng chung cho ảnh xem trước link và nút người nhận chia sẻ thiệp lên story.
+  openToLink(gift) {
+    return (gift.access?.open ?? 'link') === 'link' && !Object.hasOwn(gift, 'passwordHash')
+      && gift.deliveryMode !== 'roster' && !['self', 'list'].includes(gift.recipientMode)
+      && !(gift.documentSnapshot && this.canvas && !this.canvas.flags.read);
   }
   async publicGift(slug, invite, token, grant) {
     const gift = await this.validatePublicSlug(slug, invite, { includeInboxCounts: false });
@@ -531,7 +556,8 @@ export class GiftService {
     const rsvp = rsvpView(gift, receipt, canSend);
     return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}),
       ...(gift.deliveryMode === 'single' && receipt ? { rsvpName: receipt.name } : {}),
-      recipientCount: undefined, receiptId: receipt?.id, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled } };
+      recipientCount: undefined, receiptId: receipt?.id, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled },
+      shareable: giftStatus(gift, Date.now()) === 'active' && this.openToLink(gift) };
   }
   async respondRsvp(slug, invite, token, body, grant) {
     const gift = await this.validatePublicSlug(slug, invite);

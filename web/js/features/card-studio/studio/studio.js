@@ -1,4 +1,7 @@
+import { freePhotoSlot } from '../render/card-layout.js';
 import { mountRsvp } from '../../gifts/rsvp.js';
+import { editDetailElement } from '../../../shared/card-studio/detail-pages.js';
+import { addBlankCardText } from './sending.js';
 import { mountCardReply } from '../../gifts/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
@@ -10,14 +13,15 @@ import { CardExperience, applyBackground } from '../render/experience.js';
 import { html } from '../render/paint.js';
 import { resourceChoices } from '../../../shared/card-studio/managed-resources.js';
 import { CardEditor } from './card-editor.js';
-import { INK_TOOLS } from '../../../shared/card-studio/ink.js';
-import { inkPanel } from './ink-panel.js';
+import { INK_LIMITS } from '../../../shared/card-studio/ink.js';
+import { inkPanel, inkSettings } from './ink-panel.js';
 import { elementBounds, unionBounds } from './selection-geometry.js';
 import { containUtility, placeNewUtility } from '../../../shared/card-studio/utility-layout.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker, selectionPanel, stickerName } from './panels.js';
 import { EnvelopeStickerEditor } from './envelope-stickers.js';
 import { ZOOM_MAX, ZOOM_MIN, ZoomControl, nextZoomPreset } from './zoom-control.js';
+import { bindPanelDrag, railPager } from './mobile-tools.js';
 import { icon } from './icons.js';
 import { remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
@@ -115,7 +119,9 @@ export class CardStudio {
   #cardOpenedFromEnvelope = false;
   #closeTool;
   #editor;
-  #inkSettings = { tool: 'pen', color: '#292037', ...INK_TOOLS.pen };
+  #inkSettings = inkSettings();
+  #inkCount;
+  #clearInk;
   #api;
   #views;
   element;
@@ -125,7 +131,7 @@ export class CardStudio {
    *   upload: (file: File) => Promise<string>, uploadAudio: (file: File) => Promise<string>, assetUrl: (id: string) => string, onError: (error: Error) => void,
    *   signal: AbortSignal, title: HTMLElement, status: HTMLElement, notices: HTMLElement[],
    *   mountEditorHeader: (brand: HTMLElement, signal: AbortSignal) => void, flushSave: () => Promise<void>,
-   *   backLabel: object, publishLabel: object }} host
+   *   backLabel: object, publishLabel: object, catalogEditor?: boolean, publishedReply?: boolean }} host
    */
   constructor(host) {
     this.#host = host;
@@ -711,6 +717,7 @@ export class CardStudio {
       openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
       catalogTopics: studio.#host.catalogTopics,
       publishedEdit: studio.#host.publishedEdit,
+      publishedReply: studio.#host.publishedReply,
       resourceOptions,
       pageId: () => studio.#pageId,
       selectPage: id => studio.#selectPage(id),
@@ -837,14 +844,17 @@ export class CardStudio {
       selectElements: ids => studio.#selectMany(ids),
       clearSelection: () => studio.#select(null),
       update,
-      updateBinding: (key, value) => studio.#safe(() => studio.#host.commit(next => { next.document.bindings[key].value = value; },
-        t('cardStudio.history.text'), { merge: `binding.${key}` })),
+      updateBinding: (key, value) => studio.#safe(() => studio.#host.commit(next => {
+        next.document.bindings[key].value = value;
+        if (value.trim() && !studio.#host.catalogEditor && studio.#pageId === 'main')
+          addBlankCardText(next.document.cardStudio, font => preferredResource('font', CARD_CHOICES.font, font));
+      }, t('cardStudio.history.text'), { merge: `binding.${key}` })),
       updateElement: (id, mutate, key, merge = true) => update((design, document) => {
         const item = find(design, id);
         if (!item) return;
         const previous = item.props.assetId;
         const prizePhotos = item.props.prizes?.map(prize => prize.assetId).filter(Boolean);
-        mutate(item);
+        editDetailElement(item, mutate);
         if (prizePhotos?.length) releaseUnusedAssets(document, prizePhotos);
         if (previous && previous !== item.props.assetId) releaseUnusedAssets(document, [previous]);
       },
@@ -852,6 +862,9 @@ export class CardStudio {
       addElement(kind, assetId) {
         const current = studio.#document().cardStudio;
         const model = newElement(kind, current);
+        if (kind === 'image' && !studio.#customPage()) {
+          Object.assign(model, freePhotoSlot(studio.#editor.element.querySelector('.cs-card')));
+        }
         let extraPage;
         if (model.type === 'utility') {
           const elements = studio.#page(current).elements;
@@ -1203,8 +1216,17 @@ export class CardStudio {
         this.#rail.querySelector('[aria-current="true"]')?.focus();
       }
     }, { signal: this.#signal });
-    const actions = html('div', 'cs-panel__actions', this.#effectPreview, this.#panelToggle);
-    const panel = html('aside', 'cs-panel', html('div', 'cs-panel__head', this.#panelTitle, actions), this.#panelBody);
+    const guide = this.#host.catalogEditor ? null : html('button', 'cs-guide-button',
+      icon('question', 16), caption('span', '', message('editor.guide.open')));
+    if (guide) {
+      guide.type = 'button';
+      guide.dataset.editorAction = 'guide';
+      setAttr(guide, 'aria-label', message('editor.guide.open'));
+    }
+    const actions = html('div', 'cs-panel__actions', guide, this.#effectPreview, this.#panelToggle);
+    const head = html('div', 'cs-panel__head', this.#panelTitle, actions);
+    bindPanelDrag(head, this.element, collapsed => this.#setPanelCollapsed(collapsed), this.#signal);
+    const panel = html('aside', 'cs-panel', head, this.#panelBody);
     setAttr(panel, 'aria-label', message('cardStudio.panel.label'));
     this.#canvasView = html('div', 'cs-canvas__view');
     // Khung thiết kế đổi cỡ (xoay máy, thu gọn bảng): phong thư đang phóng to đo lại theo khung mới.
@@ -1219,12 +1241,30 @@ export class CardStudio {
     this.#nudgeRegion = html('div', 'cs-plan-nudge-region');
     this.#nudgeRegion.setAttribute('role', 'status');
     this.#nudgeRegion.setAttribute('aria-live', 'polite');
-    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, this.#buildZoom(), this.#nudgeRegion);
+    this.#inkCount = html('span', 'cs-ink-count');
+    this.#clearInk = html('button', 'cs-ink-clear', icon('trash', 16), caption('span', '', message('cardStudio.ink.clear')));
+    this.#clearInk.type = 'button';
+    this.#clearInk.addEventListener('click', () => {
+      if (globalThis.confirm(t('cardStudio.ink.confirmClear'))) this.#changeInk([], 'erase');
+    }, { signal: this.#signal });
+    const inkInfo = html('div', 'cs-ink-info', this.#inkCount, this.#clearInk);
+    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, inkInfo, this.#buildZoom(), this.#nudgeRegion);
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
     canvas.addEventListener('keydown', event => this.#zoomShortcut(event), { signal: this.#signal });
     this.#createViews();
-    const tools = html('div', 'cs-studio__tools', this.#rail, panel);
+    const size = new ResizeObserver(() => this.#zoomControl.refresh());
+    size.observe(this.#experience.envelope.body);
+    this.#signal.addEventListener('abort', () => size.disconnect(), { once: true });
+    const tools = html('div', 'cs-studio__tools', this.#rail, railPager(this.#rail, this.#signal), panel);
     return html('div', 'cs-studio__body', tools, canvas);
+  }
+
+  #changeInk(ink, action) {
+    this.#safe(() => this.#host.commit(next => {
+      const page = this.#page(next.document.cardStudio);
+      if (ink.length) page.ink = ink;
+      else delete page.ink;
+    }, t(`cardStudio.ink.history.${action}`)));
   }
 
   #createViews() {
@@ -1277,12 +1317,8 @@ export class CardStudio {
       text: element => cardText(this.#document(), element),
       placeholder: element => this.#api.placeholder(element),
       labels: { canvas: t('cardStudio.canvas.card') },
-      onInkChange: (ink, action) => this.#safe(() => this.#host.commit(next => {
-        const page = this.#page(next.document.cardStudio);
-        if (ink.length) page.ink = ink;
-        else delete page.ink;
-      }, t(`cardStudio.ink.history.${action}`))),
-      onInkLimit: () => this.#host.onError(new Error(t('cardStudio.ink.limit'))),
+      onInkChange: (ink, action) => this.#changeInk(ink, action),
+      onInkLimit: reason => this.#host.onError(new Error(t(reason === 'split' ? 'cardStudio.ink.splitLimit' : 'cardStudio.ink.limit'))),
       onSelect: (id, ids) => (ids.length > 1 ? this.#selectMany(ids, { fromCanvas: true }) : this.#select(id, { fromCanvas: true })),
       // Thiệp mời: nội dung chi tiết bên dưới rộng đúng bằng thiệp chính đang hiển thị, như người nhận thấy.
       onFit: scale => {
@@ -1418,6 +1454,7 @@ export class CardStudio {
   }
 
   #setPanelCollapsed(collapsed) {
+    this.element.removeAttribute('data-panel-tall');
     this.element.toggleAttribute('data-panel-collapsed', collapsed);
     this.#panelToggle.setAttribute('aria-expanded', String(!collapsed));
     const label = message(collapsed ? 'cardStudio.panel.expand' : 'cardStudio.panel.collapse');
@@ -1442,8 +1479,8 @@ export class CardStudio {
     const control = item.getBoundingClientRect();
     const rail = this.#rail.getBoundingClientRect();
     if (globalThis.matchMedia(horizontalRail).matches) {
-      if (control.left < rail.left) this.#rail.scrollLeft += control.left - rail.left - 8;
-      else if (control.right > rail.right) this.#rail.scrollLeft += control.right - rail.right + 8;
+      if (control.left < rail.left - 1) this.#rail.scrollLeft += control.left - rail.left;
+      else if (control.right > rail.right + 1) this.#rail.scrollLeft += control.right - rail.right;
     } else {
       if (control.top < rail.top) this.#rail.scrollTop += control.top - rail.top - 8;
       else if (control.bottom > rail.bottom) this.#rail.scrollTop += control.bottom - rail.bottom + 8;
@@ -1469,7 +1506,7 @@ export class CardStudio {
     this.#detailsSignature = signature;
     const previous = this.#detailsView;
     const invitation = design.mode === 'invitation';
-    const enabled = invitation ? cardRsvpEnabled(design) : design.event?.reply;
+    const enabled = this.#host.publishedReply ?? (invitation ? cardRsvpEnabled(design) : design.event?.reply);
     const mountResponse = enabled ? (host, signal) => {
       const config = design.replyCard;
       if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config });
@@ -1622,6 +1659,18 @@ export class CardStudio {
     }
   }
 
+  refreshPlan() {
+    if (this.#signal.aborted) return;
+    this.#nudgeRegion?.replaceChildren();
+    this.#nudgeShown.clear();
+    if (this.#tab === 'card') this.#renderPanel();
+    if (this.#panelBody && ['effects', 'stickers', 'envelope-stickers', 'card-stickers', 'music'].includes(this.#tab)) {
+      const top = this.#panelBody.scrollTop;
+      this.#renderPanel(true);
+      this.#panelBody.scrollTop = top;
+    }
+  }
+
   // Thông báo Gói thiệp: hiện ngay trên khung thiết kế khi người gửi chọn mục thuộc gói, không chặn thao tác,
   // không lấy focus. Người gửi vẫn dùng thử thoải mái; "Đã hiểu" thì không nhắc lại loại đó trong phiên này,
   // và cùng một loại không nhắc lại trong 45 giây. Thiệp đã mở gói thì không báo.
@@ -1631,7 +1680,7 @@ export class CardStudio {
     if (Date.now() - (this.#nudgeShown.get(kind) ?? 0) < 45_000) return;
     this.#nudgeShown.set(kind, Date.now());
     const status = await this.#host.planStatus?.().catch(() => null);
-    if (status?.plan?.paid || this.#signal.aborted) return;
+    if (status?.plan?.paid || this.#signal.aborted || plan !== this.#host.cardPlan || plan.purchasePaused) return;
     const settings = plan.settings;
     const close = (mute = false) => {
       clearTimeout(this.#nudgeTimer);
@@ -1947,14 +1996,17 @@ export class CardStudio {
     this.#pageStrip.setAttribute('role', 'group');
     setAttr(this.#pageStrip, 'aria-label', message('cardStudio.page.strip'));
     this.#pageStrip.hidden = true;
+    const flip = tool(message('cardStudio.canvas.flip'), 'flip', () => {
+      const envelope = this.#experience.envelope;
+      const side = envelope.element.dataset.side;
+      envelope.rotateTo(0, side === 'back' ? 0 : 180);
+    }, '', true);
+    const front = tool(message('cardStudio.canvas.front'), 'rotate', () => this.#experience.envelope.rotateTo(0, 0), '', true);
+    flip.append(caption('span', 'cs-tool__mobile-label', message('cardStudio.canvas.turn')));
+    front.append(caption('span', 'cs-tool__mobile-label', message('cardStudio.canvas.resetView')));
     this.#envelopeTools = html('div', 'cs-envelope-tools',
       tool(message('cardStudio.canvas.open'), 'play', () => this.#playOpen(), 'is-primary'),
-      tool(message('cardStudio.canvas.flip'), 'flip', () => {
-        const envelope = this.#experience.envelope;
-        const side = envelope.element.dataset.side;
-        envelope.rotateTo(0, side === 'back' ? 0 : 180);
-      }, '', true),
-      tool(message('cardStudio.canvas.front'), 'rotate', () => this.#experience.envelope.rotateTo(0, 0), '', true));
+      html('div', 'cs-envelope-angle', flip, front));
     this.#envelopeTools.setAttribute('role', 'group');
     setAttr(this.#envelopeTools, 'aria-label', message('cardStudio.tab.envelope'));
     this.#closeTool = tool(message('cardStudio.canvas.close'), 'close', () => {
@@ -1977,6 +2029,14 @@ export class CardStudio {
   #renderPanel(force = false) {
     const raw = this.#document().cardStudio;
     const design = this.#tab === 'effects' ? raw : this.#pageDesign(raw);
+    if (this.#tab === 'draw') {
+      const strokes = design.card.ink ?? [];
+      this.#clearInk.disabled = !strokes.length;
+      setText(this.#inkCount, message('cardStudio.ink.usage', {
+        strokes: strokes.length, maxStrokes: INK_LIMITS.strokes,
+        points: strokes.reduce((n, stroke) => n + stroke.points.length / 2, 0), maxPoints: INK_LIMITS.points,
+      }));
+    }
     const editing = this.#tab === 'card' || (this.#tab === 'details' && Boolean(this.#customPage()));
     this.#panelBody.classList.toggle('cs-content-panel', editing);
     const model = editing && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;
@@ -2012,6 +2072,9 @@ export class CardStudio {
       this.#panel = built;
     } else {
       this.#panelTitle.replaceChildren(html('span', 'cs-panel__name', t(`cardStudio.tf.group.${groupOf(this.#tab)}`)));
+      if (groupOf(this.#tab) === 'envelope') {
+        this.#panelTitle.append(caption('span', 'cs-panel__mobile-title', message('cardStudio.panel.envelope')));
+      }
       this.#panel = this.#tab === 'draw' ? inkPanel(this.#inkSettings) : buildPanel(this.#tab, this.#api);
     }
     const mode = this.#document().cardStudio.mode;
@@ -2055,6 +2118,17 @@ export class CardStudio {
     this.#api.state.stickerTheme = 'browse';
     this.#api.state.stickerQuery = '';
     this.#renderPanel(true);
+  }
+
+  focusEventDetails(expand = false) {
+    this.#select(null);
+    this.#detailsPage = 'hub';
+    this.#showTab('details');
+    const fold = this.#panelBody.querySelector('.cs-event-section');
+    if (fold) {
+      fold.open = expand;
+      fold.querySelector('summary')?.focus();
+    }
   }
 
   focusBinding(key) {

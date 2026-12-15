@@ -471,3 +471,27 @@ test('real route handlers accept only authorized, classified events, and only Ad
     assert.doesNotMatch(JSON.stringify(output.result),/private-token|sample|subject_key/);
   } finally { routes.close(); }
 });
+
+test('Sale engagement counts once per session and active campaign and excludes Admin', async t => {
+  const { analytics, rows, repository } = fixture();
+  const id = random(), session = random();
+  const designs = { router: new Router(), service: { cardPlans: { publicConfig: async () => ({ sale: { id } }) } } };
+  let actor = null;
+  const routes = registerJourneyRoutes({ analytics, designs, gifts: { router: new Router() }, resolveUser: async () => actor });
+  t.after(() => routes.close());
+  const send = (type, saleId = id, visitor = session) => dispatch(designs.router, 'POST', '/journey', { type, id: saleId }, headers(visitor));
+  await send('sale_seen', random());
+  actor = { role: 'admin' };
+  await send('sale_clicked');
+  assert.equal(rows.size, 0);
+  actor = null;
+  for (const type of ['sale_seen', 'sale_seen', 'sale_clicked', 'sale_quote']) assert.equal((await send(type)).status, 200);
+  await send('sale_seen', id, random());
+  assert.equal(rows.size, 4);
+  repository.saleTraffic = async ([key], cutoff) => {
+    assert.equal(cutoff, now - retention);
+    assert([...rows.values()].every(row => row.subject === key && row.session !== session));
+    return [{ subject: key, seen: '2', clicked: '1', quotes: '1' }];
+  };
+  assert.deepEqual((await analytics.saleTraffic([id])).get(id), { seen: 2, clicked: 1, quotes: 1 });
+});

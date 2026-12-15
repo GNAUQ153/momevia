@@ -2,6 +2,7 @@ import { api, escapeHtml as e } from '../core/api.js';
 import { attr, currentLocale, message, onLocaleChange, setAttr, setText, t, text } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
+import { occasions as calendar } from '../features/marketing/season-theme.js';
 
 // Trang Khám phá: chỉ còn các bộ thiết kế của Card Studio (Envelope Studio bản nâng cấp).
 // Mỗi bộ được vẽ bằng đúng bộ render của Studio, bấm vào là mở Studio với bộ đó.
@@ -42,8 +43,22 @@ export const CAROUSEL_LIMIT = 10;
 export const EXPLORE_PAGE_SIZE = 9;
 
 const themesOf = template => template.topics ?? template.themes;
-const themeLabel = (theme, topics) => topics?.get(theme)?.name
-  ? localized(topics.get(theme).name) : text(`cardStudio.theme.${theme}`);
+// Kho đã xuất bản có thể chỉ gắn phong cách cho mẫu lịch. Bổ sung dịp khi tìm
+// trong chính các bộ được trả về, không thêm lại mẫu quản trị viên đã ẩn.
+const calendarBySet = new Map(calendar.map(({ template, id }) => [template, id]));
+const calendarIds = new Set(calendarBySet.values());
+
+function withCalendarOccasion(template) {
+  const id = calendarBySet.get(template.definition?.templateId ?? template.id);
+  const themes = themesOf(template);
+  return id && !themes.includes(id) ? { ...template, topics: [id, ...themes] } : template;
+}
+
+function themeLabel(theme, topics) {
+  if (topics?.get(theme)?.name) return localized(topics.get(theme).name);
+  return calendarIds.has(theme) && theme !== 'christmas'
+    ? text(`home.horizon.year.${theme}.name`) : text(`cardStudio.theme.${theme}`);
+}
 const setArt = (template, useCover = true) => useCover && template.cover?.src
   ? `<div class="design-set__art" aria-hidden="true"><img class="design-set__cover" src="${e(template.cover.src)}" alt="" loading="lazy"></div>`
   : `<div class="design-set__art" data-design-set-art="${e(template.id)}" aria-hidden="true"></div>`;
@@ -68,7 +83,7 @@ export function designSetsGrid(templates = CARD_TEMPLATES, className = 'design-s
 // Mẫu phải khớp loại thiệp và tất cả dịp, phong cách đã chọn.
 const MODES = ['greeting', 'invitation'];
 // Chủ đề là dịp tặng (menu "Thiệp theo dịp" chọn sẵn nhóm này); còn lại là phong cách.
-const OCCASIONS = ['wedding', 'birthday', 'graduation', 'meetup', 'christmas'];
+const OCCASIONS = new Set(['wedding', 'birthday', 'graduation', 'meetup', ...calendarIds]);
 const FILTER_LABELS = new Map([
   ['meetup', 'designSets.filters.meetup'], ['graduation', 'designSets.filters.graduation'],
   ['vintage', 'designSets.filters.vintage'], ['y2k', 'designSets.filters.y2k'],
@@ -89,20 +104,28 @@ function filterOption(type, name, value, label, count) {
     <input type="${type}" name="${name}" value="${e(value)}" />
     <span class="design-filter__label">${label}</span>
     <span class="design-filter__count" aria-hidden="true">${count}</span>
+    ${isType ? `<small class="design-filter__adapt" hidden>${text('designSets.filters.adaptable')}</small>` : ''}
     ${isType ? icon(value === 'invitation' ? 'calendar' : 'heart', 18) : ''}
   </label>`;
 }
 
 function filtersMarkup(templates = CARD_TEMPLATES, topics) {
   const availableTopics = topics ?? new Set(CARD_TEMPLATES.flatMap(themesOf));
-  const themes = [...new Set(templates.flatMap(themesOf))].filter(id => availableTopics.has(id));
-  const byOccasion = value => topics?.get(value)?.definition?.occasion ?? OCCASIONS.includes(value);
+  // Giữ bộ lọc đã chọn trong URL kể cả khi dịp đó vừa hết mẫu công khai.
+  const themes = [...new Set([...templates.flatMap(themesOf), ...OCCASIONS])]
+    .filter(id => availableTopics.has(id) || OCCASIONS.has(id));
+  const byOccasion = value => topics?.get(value)?.definition?.occasion ?? OCCASIONS.has(value);
   const occasions = themes.filter(byOccasion);
   const styles = themes.filter(value => !byOccasion(value));
   return `<aside class="design-sets-filters" aria-labelledby="design-sets-filters-title">
     <form class="design-sets-filters__panel" data-design-filters>
       <div class="design-sets-filters__header">
-        <h2 id="design-sets-filters-title">${icon('sliders', 18)} ${text('designSets.filters.title')}</h2>
+        <h2 id="design-sets-filters-title">
+          <span class="design-sets-filters__title">${icon('sliders', 18)} ${text('designSets.filters.title')}</span>
+          <button type="button" class="design-sets-filters__toggle" aria-expanded="false" aria-controls="design-topics">
+            ${icon('sliders', 18)} <span></span> ${icon('chevron-down', 16)}
+          </button>
+        </h2>
         <button type="reset" class="design-sets-filters__reset" data-design-filters-reset hidden>${text('catalog.filters.reset')}</button>
       </div>
       <fieldset>
@@ -112,6 +135,7 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
             templates.filter(template => template.mode === mode).length)).join('')}
         </div>
       </fieldset>
+      <div id="design-topics" class="design-sets-filters__more">
       <fieldset>
         <legend>${text('designSets.filters.occasion')}</legend>
         <div class="design-sets-filters__topics">${occasions.map(theme => themeOption(theme, templates, topics)).join('')}</div>
@@ -120,11 +144,13 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
         <legend>${text('designSets.filters.style')}</legend>
         <div class="design-sets-filters__topics">${styles.map(theme => themeOption(theme, templates, topics)).join('')}</div>
       </fieldset>
+      </div>
     </form>
   </aside>`;
 }
 
 export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) {
+  const discoverable = templates.map(withCalendarOccasion);
   return `<section class="design-sets-page"><div class="container wrap">
     <header class="design-sets-page__header">
       <p class="design-sets-page__kicker">${text('designSets.kicker')}</p>
@@ -132,15 +158,18 @@ export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) 
       <p class="design-sets-page__lead">${text('designSets.lead')}</p>
     </header>
     <div class="design-sets-layout">
-      ${filtersMarkup(templates, topics)}
+      ${filtersMarkup(discoverable, topics)}
       <div class="design-sets-results">
-        <p class="design-sets-results__count" role="status" data-design-sets-count>${text('designSets.results', { count: templates.length })}</p>
-        ${designSetsGrid(templates, 'design-sets', topics, featuredGroups, { useCover: false, showPreview: true })}
-        <nav class="pagination design-pagination" data-design-pagination ${attr('aria-label', 'designSets.pagination.label')} hidden></nav>
+        <p class="design-sets-results__count">
+          <span role="status" data-design-sets-count>${text('designSets.results', { count: templates.length })}</span>
+          <a href="/design/new" data-design-blank data-link hidden>${text('home.openMe.blank')}</a>
+        </p>
         <div class="design-sets-results__empty" data-design-sets-empty hidden>
           <p>${text('designSets.empty')}</p>
           <button type="button" class="btn btn--outline" data-design-filters-clear>${text('catalog.filters.clear')}</button>
         </div>
+        ${designSetsGrid(discoverable, 'design-sets', topics, featuredGroups, { useCover: false, showPreview: true })}
+        <nav class="pagination design-pagination" data-design-pagination ${attr('aria-label', 'designSets.pagination.label')} hidden></nav>
       </div>
     </div>
   </div></section>`;
@@ -156,8 +185,13 @@ export function mountDesignSetFilters(root, signal) {
   const cards = [...root.querySelectorAll('.design-sets-results .design-set')];
   const cardThemes = new Map(cards.map(card => [card, new Set(card.dataset.themes.split(' '))]));
   const count = root.querySelector('[data-design-sets-count]');
+  const blank = root.querySelector('[data-design-blank]');
   const empty = root.querySelector('[data-design-sets-empty]');
   const reset = form.querySelector('[data-design-filters-reset]');
+  const toggle = form.querySelector('.design-sets-filters__toggle');
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  }, { signal });
   const pagination = root.querySelector('[data-design-pagination]');
   const params = new URLSearchParams(location.search);
   const styles = (params.get('style') ?? '').split(',');
@@ -197,11 +231,24 @@ export function mountDesignSetFilters(root, signal) {
 
   function apply({ writeUrl = true } = {}) {
     const cardType = radios.find(radio => radio.checked)?.value;
-    const themes = boxes.filter(box => box.checked).map(box => box.value);
+    const selected = boxes.filter(box => box.checked);
+    const themes = selected.map(box => box.value);
+    const toggleLabel = toggle.querySelector('span');
+    if (selected.length) setText(toggleLabel, selected.map(box => box.parentElement.querySelector('.design-filter__label').textContent.trim()).join(' · '));
+    else setText(toggleLabel, message('designSets.filters.mobile'));
     const matchingThemes = cards.filter(card => themes.every(theme => cardThemes.get(card).has(theme)));
-    const matching = matchingThemes.filter(card => !cardType || card.dataset.mode === cardType);
+    // Studio có thể dùng cùng một bố cục cho cả hai loại thiệp. Ưu tiên mẫu
+    // đúng loại, chỉ gợi ý đổi loại khi lọc đúng một dịp và chưa có mẫu riêng.
+    const occasions = themes.filter(theme => OCCASIONS.has(theme));
+    const canAdapt = mode => occasions.length === 1 &&
+      !cards.some(card => card.dataset.mode === mode && cardThemes.get(card).has(occasions[0]));
+    const adapt = cardType && matchingThemes.length > 0 && canAdapt(cardType);
+    const matching = !cardType || adapt ? matchingThemes : matchingThemes.filter(card => card.dataset.mode === cardType);
     for (const radio of radios) {
-      radio.parentElement.querySelector('.design-filter__count').textContent = matchingThemes.filter(card => card.dataset.mode === radio.value).length;
+      const adapted = canAdapt(radio.value);
+      const total = adapted ? matchingThemes.length : matchingThemes.filter(card => card.dataset.mode === radio.value).length;
+      radio.parentElement.querySelector('.design-filter__count').textContent = total;
+      radio.parentElement.querySelector('.design-filter__adapt').hidden = !adapted || !total;
     }
     const shown = matching.length;
     page = Math.min(page, Math.max(1, Math.ceil(shown / EXPLORE_PAGE_SIZE)));
@@ -209,8 +256,12 @@ export function mountDesignSetFilters(root, signal) {
     const onPage = new Set(matching.slice(start, start + EXPLORE_PAGE_SIZE));
     for (const card of cards) card.hidden = !onPage.has(card);
     renderPagination(shown);
-    setText(count, message('designSets.results', { count: shown }));
+    setText(count, adapt
+      ? message(cardType === 'invitation' ? 'designSets.adapt.invitation' : 'designSets.adapt.greeting', { count: shown })
+      : message('designSets.results', { count: shown }));
     empty.hidden = shown > 0;
+    blank.hidden = !adapt && shown > 0;
+    blank.href = cardType ? '/design/new?type=' + cardType : '/design/new';
     reset.hidden = !cardType && !themes.length;
     const topicCounts = new Map();
     for (const card of matching) {
@@ -449,12 +500,13 @@ export async function mountDesignSets(root, signal, {
         renderExploreSetPreview(slot, template, lifetime);
         const card = slot.closest('.design-set');
         const trigger = card.querySelector('[data-set-preview]');
+        const use = card.querySelector('.design-set__use');
         trigger.disabled = false;
         trigger.addEventListener('click', () => previewDialog.openCardPreview({
-          ...setPreviewSample(template), signal: lifetime,
+          ...setPreviewSample(template, new URL(use.href).searchParams.get('type') ?? undefined), signal: lifetime,
           catalogPreview: {
             name: card.querySelector('.design-set__name').textContent,
-            onUse: () => card.querySelector('.design-set__use').click(),
+            onUse: () => use.click(),
           },
         }), { signal: lifetime });
         continue;

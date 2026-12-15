@@ -274,10 +274,7 @@
     padding: 35px 0 80px;
   }
   .success-card {
-    padding: 40px 19px;
-  }
-  .success-card h1 {
-    font-size: 38px;
+    padding: 28px 19px 16px;
   }
   .share-link button {
     padding-inline: 8px;

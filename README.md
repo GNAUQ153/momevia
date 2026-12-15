@@ -85,6 +85,8 @@ Các bài browser/Canvas/MySQL chuyên sâu và quy trình release có tại [do
 
 Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README Sync** sẽ cập nhật mục bên dưới dựa trên phiên bản `package.json`, các chức năng được ghi trong `CHANGELOG.md` và những commit gần nhất. Các phần tên dự án, tech stack, vai trò và hướng dẫn localhost **được giữ nguyên**. Nếu thay đổi công nghệ hay quy trình chạy, developer phải chỉnh mục tương ứng và ghi `CHANGELOG.md` cùng commit.
 
+PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`, `deploy/`) phải thêm ít nhất một mục `- …` vào đầu `CHANGELOG.md`, nếu không workflow **Momevia CHANGELOG** sẽ báo đỏ. Thay đổi thật sự không cần ghi (ví dụ chỉ đổi định dạng code) thì gắn nhãn `skip-changelog` cho PR.
+
 <!-- MOMEVIA-AUTO-START -->
 ### Phiên bản và cập nhật gần đây
 
@@ -92,17 +94,16 @@ Sau khi workflow **Momevia CI/CD** thành công, GitHub Actions **Momevia README
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Dùng mẫu **Giáng sinh cổ điển** cho phong thư tương tác và nút **Dùng bộ này** trong bộ sưu tập tháng 12.
-- Tăng kích thước cây thông nơ đỏ từ thư viện sticker, đặt cây cạnh thiệp và hạ thiệp, đĩa nhạc cùng ảnh khi mở phong thư Giáng sinh cổ điển.
+- Chưa có mục `Unreleased` trong `CHANGELOG.md`.
 
 **Các commit gần nhất trên `main`:**
 
-- `65add93` - feat(studio): Chất liệu và Texture dạng menu thả xuống có mẫu giấy, nhãn menu đứng yên khi mở danh sách, nhãn Gói mang logo Momevia (2026-12-13)
-- `ad35808` - feat(auth): đăng nhập Google/Zalo lần đầu chỉ cần xác nhận chính sách, không phải chọn lại tài khoản (2026-12-13)
-- `54138cd` - chore: gỡ key restyle không dùng và tài liệu của hệ thống mua mẫu cũ (2026-12-12)
-- `52e5da5` - feat(db): migration 042 xoá 22 bảng chợ mẫu cũ, báo cáo chỉ đọc trước khi chạy (2026-12-12)
-- `aa15e08` - test(canvas-mysql): chạy lại migration 013–019 sau khi gỡ các ca test mua mẫu cũ (2026-12-12)
-- `72c827d` - refactor(payments): gỡ backend mua mẫu cũ, tách webhook payOS cho Gói thiệp (2026-12-12)
+- `a9b6305` - Implement feature X to enhance user experience and optimize performance (2026-12-15)
+- `fde6ece` - docs(changelog): ghi bù thay đổi 08–15/12 và bắt PR sửa code phải ghi CHANGELOG (2026-12-15)
+- `e110b47` - docs(changelog): update changelog with December 2026 changes and improvements (2026-12-15)
+- `097b418` - chore: gỡ chỉ số mẫu Creator khỏi công cụ đo beta và sửa ghi chú cũ (2026-12-15)
+- `d5c40de` - Merge pull request #95 from GNAUQ153/feat/studio-drawing-and-gift-ux (2026-12-15)
+- `e4c2817` - feat(card-studio): nâng cấp bảng Vẽ và giữ nhãn thanh biểu tượng một dòng (2026-12-15)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

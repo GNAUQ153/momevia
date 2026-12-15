@@ -33,7 +33,7 @@ npm run demo:web -- --port 4112
 
 Mặc định script theo dõi `web`, `src`, `dev.mjs`, `package.json` và hai helper `web-demo-client.js`, `web-demo-server.mjs`. Lưu HTML/CSS/JS/ảnh sẽ cập nhật bản demo; sửa backend sẽ tự khởi động lại backend thử. Tài khoản, phiên, ảnh tải lên, nháp, quà và các URL đã tạo không bị sao lại hay seed lại. File nguồn bị xóa cũng được gỡ khỏi bản mã demo. Nếu sửa chính launcher `web-demo.mjs`, cấu hình `web-demo-config.mjs` hoặc bộ đồng bộ `web-demo-sync.mjs`, hãy dừng rồi chạy lại lệnh demo.
 
-Trang chủ, thư viện, chi tiết mẫu, bảng giá và giới thiệu tự tải lại sau cập nhật. Khi đang nhập vào ô hoặc mở preview, việc tải lại đợi tới lúc bạn rời ô/đóng preview. Các trang chỉnh thiệp, đăng nhập, quản trị và quà người nhận **không tự tải lại**; hãy lưu công việc rồi tải lại bằng trình duyệt. Tài nguyên demo dùng `no-store` để tránh giữ mã/ảnh cũ. Ứng dụng thông thường giữ chính sách cache hiện có.
+Trang chủ, thư viện thiết kế và giới thiệu tự tải lại sau cập nhật. Khi đang nhập vào ô hoặc mở preview, việc tải lại đợi tới lúc bạn rời ô/đóng preview. Các trang chỉnh thiệp, đăng nhập, quản trị và quà người nhận **không tự tải lại**; hãy lưu công việc rồi tải lại bằng trình duyệt. Tài nguyên demo dùng `no-store` để tránh giữ mã/ảnh cũ. Ứng dụng thông thường giữ chính sách cache hiện có.
 
 Để tắt theo dõi file, dùng `npm run demo:web -- --no-watch`. Lần khởi động sau vẫn cập nhật mã mới. Chế độ `--prepare` chỉ chuẩn bị/kiểm tra rồi dừng, không theo dõi file. Thay đổi dependency trong `package.json` cần cài dependency trước; script không tự chạy cài đặt.
 
@@ -49,13 +49,13 @@ Có thể lặp lại `--allowed-origin` cho nhiều URL hoặc đặt `ALLOWED_
 
 | Vai trò | Email | Điểm vào |
 | --- | --- | --- |
-| Admin | `admin@momevia.test` | `/admin`. Điều ước lúc hoàng hôn chờ duyệt và báo cáo Support |
-| Sender | `sender@momevia.test` | `/studio`. Nháp sinh nhật, nháp mẫu có giá, quà có hồi đáp |
+| Admin | `admin@momevia.test` | `/admin`. Báo cáo Support đang xử lý |
+| Sender | `sender@momevia.test` | `/studio`. Nháp và thiệp Card Studio, quà có hồi đáp |
 | Người nhận | Mở link ở hồ sơ riêng | `gift`, `invite`, `privateInvite`, `revoked`, `expired` trong tệp trạng thái |
 
-Mỗi vai trò có thể dùng một hồ sơ trình duyệt riêng. Với nháp có giá, chọn **Xem như người nhận → Gửi → Cấp quyền dùng thử**. Quyền được cấp qua đơn `demo_paid`. Sau khi trở về cùng nháp, bấm gửi lại để chọn quyền và xuất bản.
+Mỗi vai trò có thể dùng một hồ sơ trình duyệt riêng.
 
-CI dùng `npm run demo:web -- --port 4111 --prepare` để khởi tạo, xác minh các trạng thái bằng API rồi dừng. Các file sinh ra nằm trong thư mục được Git bỏ qua. [Kịch bản beta và ghi tay](SENDER_CREATOR_BETA.md)
+CI dùng `npm run demo:web -- --port 4111 --prepare` để khởi tạo, xác minh các trạng thái bằng API rồi dừng. Các file sinh ra nằm trong thư mục được Git bỏ qua.
 
 ## HTTPS bằng chứng chỉ, không dùng tunnel
 

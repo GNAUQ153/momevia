@@ -20,6 +20,50 @@ export const CARD_FONTS = Object.freeze({
   italic: { ...families.display, style: 'italic' },
 });
 
+// Measure in the unscaled card, so bound text wraps identically in the editor,
+// the envelope thumbnail and the opened card. Keep the authored size intact.
+export function fitText(box) {
+  const line = box.firstElementChild;
+  if (!line || !box.isConnected || !box.clientWidth || !box.clientHeight) return;
+  const max = parseFloat(box.style.fontSize);
+  const apply = size => {
+    line.style.fontSize = size + 'px';
+    line.style.letterSpacing = (parseFloat(box.style.letterSpacing) * size / max) + 'px';
+  };
+  line.style.lineHeight = '';
+  box.removeAttribute('data-fitted');
+  apply(max);
+  const fits = () => line.offsetHeight <= box.clientHeight && line.scrollWidth <= box.clientWidth;
+  if (fits()) return;
+  // Leave room for Vietnamese accents when a large display face wraps to multiple lines.
+  line.style.lineHeight = String(Math.max(1.12, parseFloat(box.style.lineHeight)));
+  let low = 1, high = Math.ceil(max);
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    apply(mid);
+    if (fits()) low = mid;
+    else high = mid;
+  }
+  apply(low);
+  box.dataset.fitted = String(low);
+}
+
+let textObserver;
+function watchText(box) {
+  if (!globalThis.ResizeObserver) return;
+  const line = html('span', '', ...box.childNodes);
+  line.style.flex = 'none';
+  box.append(line);
+  // Only observe the fixed box. A change to its child must not trigger a resize loop.
+  textObserver ??= new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      fitText(target);
+      if (document.fonts?.status === 'loading') document.fonts.ready.then(() => fitText(target));
+    }
+  });
+  textObserver.observe(box);
+}
+
 export function applyCardResponseTheme(node, card, config, signal) {
   const text = card.elements.filter(element => element.type === 'text' && !element.hidden);
   const heading = text.reduce((largest, element) => !largest || element.props.size > largest.props.size ? element : largest, null)?.props;
@@ -246,6 +290,10 @@ export class CardView {
         textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
       if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
+      else if (value && ['recipientName', 'senderName', 'message'].includes(props.binding)) {
+        if (props.binding === 'message') node.classList.add('cs-el__message');
+        watchText(node);
+      }
       return node;
     }
     if (model.type === 'image') return this.#photo(model);

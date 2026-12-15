@@ -1,16 +1,11 @@
 import { withWebmDuration } from '../card-studio/studio/webm-duration.js';
 import { renderPoster } from './social-poster.js';
+import { videoFormats } from './video-formats.js';
 
 const seconds = 6;
-function formats(audio) {
-  if (!globalThis.HTMLCanvasElement?.prototype.captureStream || !globalThis.MediaRecorder?.isTypeSupported) return [];
-  return [
-    'video/mp4;codecs=avc1.42E028' + (audio ? ',mp4a.40.2' : ''),
-    'video/webm;codecs=vp8' + (audio ? ',opus' : ''),
-    'video/webm',
-  ].filter(type => MediaRecorder.isTypeSupported(type));
-}
-export const videoFormat = audio => formats(audio)[0];
+// Some encoders drop the first or final frames. Never offer a truncated preview as a finished story.
+export const validStoryDuration = duration => Number.isFinite(duration) && Math.abs(duration - seconds) <= .5;
+export const videoFormat = audio => videoFormats(audio)[0];
 
 // A short original music-box phrase, recorded straight into the file, never the microphone.
 function chimes(audio, output) {
@@ -29,13 +24,13 @@ function chimes(audio, output) {
   }
 }
 
-export async function recordOpening(canvas, art, options, signal) {
+export async function recordOpening(canvas, art, options, signal, onProgress) {
   // Some browsers advertise H.264 but reject the actual resolution or audio encoder.
-  const types = formats(options.music);
+  const types = videoFormats(options.music);
   let failure;
   for (const mimeType of types) {
     signal.throwIfAborted();
-    try { return await encode(canvas, art, options, signal, mimeType); }
+    try { return await encode(canvas, art, options, signal, mimeType, onProgress); }
     catch (error) {
       if (error?.message === 'RECORD_TIMEOUT') throw error;
       failure = error;
@@ -44,7 +39,7 @@ export async function recordOpening(canvas, art, options, signal) {
   throw failure || new Error('NO_RECORDER');
 }
 
-async function encode(canvas, art, options, signal, mimeType) {
+async function encode(canvas, art, options, signal, mimeType, onProgress) {
   renderPoster(canvas, art, options, 0);
   const stream = canvas.captureStream(25);
   let audio, frame, recorder, timeout;
@@ -54,6 +49,7 @@ async function encode(canvas, art, options, signal, mimeType) {
       await audio.resume();
       const destination = audio.createMediaStreamDestination();
       stream.addTrack(destination.stream.getAudioTracks()[0]);
+      // MediaRecorder may wait for the first audio sample before firing start.
       chimes(audio, destination);
     }
     signal.throwIfAborted();
@@ -64,11 +60,31 @@ async function encode(canvas, art, options, signal, mimeType) {
       recorder.onerror = event => reject(event.error);
       recorder.onstop = resolve;
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      const start = performance.now();
+      // Encoder startup may take seconds on the first capture. Keep the first frame
+      // flowing until the recorder actually starts, then run the animation clock.
+      const requested = performance.now();
+      let start, lastFrame = -1;
+      recorder.onstart = () => {
+        if (signal.aborted || recorder.state !== 'recording') return;
+        // Count a short first frame, but exclude long encoder initialization delays.
+        start = Math.max(requested, performance.now() - 200);
+      };
+      let lastPercent = -1;
       const paint = () => {
         if (signal.aborted) return;
-        const time = (performance.now() - start) / 1000;
+        const time = start == null ? 0 : (performance.now() - start) / 1000;
+        const index = Math.floor(time * 25);
+        if (start != null && index === lastFrame) {
+          frame = requestAnimationFrame(paint);
+          return;
+        }
+        lastFrame = index;
         renderPoster(canvas, art, options, time);
+        const percent = Math.min(100, Math.floor(time / seconds * 100));
+        if (percent !== lastPercent) {
+          onProgress?.(percent / 100);
+          lastPercent = percent;
+        }
         if (time < seconds) frame = requestAnimationFrame(paint);
         else recorder.stop();
       };

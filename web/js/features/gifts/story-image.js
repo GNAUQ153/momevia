@@ -5,16 +5,24 @@ export const storyDefaults = Object.freeze({
   format: 'envelope', layout: 'story', theme: 'rose', name: false, message: false, motion: true, music: false,
 });
 
-export function shareSource(slug, url, limited) {
+export function shareSource(slug, url, limited, recipient) {
   const link = new URL(url);
   if (link.search || link.hash || !['https:', 'http:'].includes(link.protocol)) throw new Error('INVALID_SHARE_URL');
-  const route = '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
-  const preview = '/api/gifts/gifts/' + encodeURIComponent(slug) + '/share-preview.jpg';
+  const publicRoute = '/gifts/gifts/' + encodeURIComponent(slug);
+  const route = recipient ? publicRoute : '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
+  const statusRoute = recipient ? publicRoute + '/status' + (recipient.statusQuery || '') : route + '/status';
+  const preview = '/api' + publicRoute + '/share-preview.jpg';
   return {
-    route, url, limited,
+    route, statusRoute, url, limited,
     async read(api, signal) {
+      if (recipient) {
+        // Người nhận đã có bản thiệp công khai; chỉ cần mốc phiên bản để phát hiện thiệp bị thu hồi hoặc sửa sự kiện.
+        const status = await api.get(statusRoute, { signal });
+        signal.throwIfAborted();
+        return { eventVersion: status.eventVersion, recipientMode: 'manual', document: structuredClone(recipient.document) };
+      }
       // Protected cards may only use the public preview, even for speculative loads.
-      const result = await api.get(limited ? route + '/status' : route, { signal, cache: 'no-store' });
+      const result = await api.get(limited ? statusRoute : route, { signal, cache: 'no-store' });
       signal.throwIfAborted();
       return limited ? { ...result, limited, preview } : result.cover;
     },

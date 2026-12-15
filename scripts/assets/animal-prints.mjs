@@ -57,8 +57,10 @@ function crocodile(u, v) {
   const pore = exp(-((a - seed + .4) ** 2 + (b + .52) ** 2) * 230);
   const grain = noise(u, v, 64) * .05 + noise(v, u, 130) * .035;
   const gloss = exp(-((b + .72 + .12 * a) ** 2) * 53) * .17;
-  return { pigment: .09 + ridge * (.40 + seed * .14 + grain + gloss) - pore * .2,
-    height: ridge * (.72 + .26 * d + grain - .15 * pore) * (edge ? .80 : 1.65) };
+  return {
+    pigment: .09 + ridge * (.40 + seed * .14 + grain + gloss) - pore * .2,
+    height: ridge * (.72 + .26 * d + grain - .15 * pore) * (edge ? .80 : 1.65)
+  };
 }
 
 // Staggered, overlapping scales with a lighter rim and a repeating diamond stripe.
@@ -74,8 +76,10 @@ function snake(u, v) {
   const dy = abs(fract(row / 12) - .5);
   const stripe = abs(dx + dy - .48 + .12 * (seed - .5));
   const pigment = (stripe < .105 ? .06 : stripe < .18 ? .97 : .62) + (seed - .5) * .24;
-  return { pigment: pigment * (.83 + .17 * b) + .25 * smooth((b - .8) * 6),
-    height: (.65 + .35 * b - .25 * abs(a)) * smooth((1 - b) * 10) };
+  return {
+    pigment: pigment * (.83 + .17 * b) + .25 * smooth((b - .8) * 6),
+    height: (.65 + .35 * b - .25 * abs(a)) * smooth((1 - b) * 10)
+  };
 }
 
 async function build(name, sample, low, mid, high) {

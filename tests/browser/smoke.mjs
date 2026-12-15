@@ -81,6 +81,13 @@ export async function runBrowserSmoke(base) {
     await page.keyboard.press('Escape');
     await qrDialog.waitFor({ state: 'detached' });
     await assertBackgroundInert(page, false);
+    // No reply card was added while editing. Allowing replies at publish must still give a new guest the form.
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await guest.goto(await page.locator('#share-link').inputValue());
+    await guest.getByRole('button', { name: 'Chạm vào phong thư để mở' }).press('Enter');
+    await guest.locator('.cs-player .cs-env__items.is-risen [data-item="card"]').press('Enter');
+    await guest.locator('.cs-player [data-response-page]').getByRole('button', { name: 'Gửi lời đáp' }).waitFor();
+    await guest.close();
     await page.request.post(base + '/api/auth/logout');
     await page.goto(base + '/login');
     await page.locator('#email-login-form input[name="email"]').fill(email);
@@ -97,9 +104,5 @@ import { confirmGiftAccess } from './gift-access.mjs';
 async function assertBackgroundInert(page, expected) {
   for (const selector of ['#main', '#site-header', '#site-footer', '.site-tools']) {
     assert.equal(await page.locator(selector).evaluate(node => node.inert), expected, selector);
-  }
-  const floatingCta = page.locator('[data-floating-cta]');
-  if (await floatingCta.count()) {
-    assert.equal(await floatingCta.evaluate(node => node.inert), expected, '[data-floating-cta]');
   }
 }

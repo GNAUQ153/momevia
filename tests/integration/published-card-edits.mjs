@@ -113,6 +113,7 @@ try {
 
   const { successPage } = createGiftViews({ state: {}, buttonLink: () => '' });
   const initial = (await api(ownerPath)).gift;
+  assert.equal(initial.hasCardStudio, true);
   assert.deepEqual(initial.contentEdit, { edited: 0, available_edit: 1 });
   assert.match(successPage(initial), /Chỉnh sửa thiệp \(0\/1\)/);
   await api(limitPath, { available_edit: 2 }, sender, 403);

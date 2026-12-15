@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
-  CARD_PLAN_DEFAULTS, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, validateCardPlanSettings,
+  CARD_PLAN_DEFAULTS, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, saleOffer, validateCardPlanSettings,
 } from '../../web/js/shared/card-plan.js';
 import { saleStats } from '../../src/modules/card-plans/sale-stats.mjs';
 import { createCardDesign, studioStickerRef } from '../../web/js/shared/card-studio/index.js';
@@ -117,6 +117,28 @@ test('Thiếu payOS dừng mua mới, vẫn áp quyền gói và cho gửi bằn
   await plans.saveSettings(admin, { settings: { ...settings, enabled: false }, expectedRevision: 1, reason: 'operational_correction' });
   const { gift } = await publish(designs, saved);
   assert.equal(gift.cardPlan, undefined);
+});
+
+test('Gói theo từng thiệp: bảng mua của thiệp khác nhắc gói đã trả mà chưa gửi, ẩn khi thiệp đó đã gửi hoặc bị xoá', async t => {
+  const { designs, plans } = fixture(t);
+  await plans.saveSettings(admin, { settings, expectedRevision: 0, reason: 'operational_correction' });
+  const music = doc => { doc.cardStudio.music = { trackId: 'music-happy' }; };
+  const bought = await draft(designs, music);
+  const other = await draft(designs, music);
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, []);
+  await plans.createOrder(owner, bought.id, { quoteRevision: 1, idempotencyKey: randomUUID(), blocks: 0 });
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, [{ designId: bought.id, title: 'Thiệp', remaining: 20 }]);
+  // Thiệp đã có gói không cần nhắc; tài khoản khác không thấy gói của người này.
+  assert.deepEqual((await plans.planState(owner, bought.id)).spare, []);
+  assert.deepEqual(await plans.sparePlans({ ...owner, sub: admin.sub }, other.id), []);
+  // Thiệp vào thùng rác: không gợi ý mở nữa; khôi phục thì gợi ý lại.
+  await designs.repository.archive(owner.sub, bought.id);
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, []);
+  await designs.repository.restore(owner.sub, bought.id);
+  assert.equal((await plans.planState(owner, other.id)).spare.length, 1);
+  // Đã gửi thiệp có gói: gói đã được dùng, không nhắc nữa.
+  await publish(designs, await designs.get(owner, bought.id));
+  assert.deepEqual((await plans.planState(owner, other.id)).spare, []);
 });
 
 test('Nhạc nền bị khóa: chặn khi gửi, mua gói mô phỏng rồi gửi được và gắn gói vào thiệp', async t => {
@@ -327,6 +349,27 @@ const saleRecord = (overrides = {}) => ({ id: '0b6f3b6e-1c2d-4e5f-8a9b-0c1d2e3f4
   listBasePriceVnd: 19000, listAddonPriceVnd: 9000, startsAt: '2026-12-10T00:00:00.000Z', endsAt: '2026-12-20T00:00:00.000Z',
   createdAt: '2026-12-09T00:00:00.000Z', ...overrides });
 
+test('Flash Sale chỉ giảm phí thêm không quảng cáo giảm giá gói và thẻ đã mua chỉ hiện ưu đãi mua thêm', () => {
+  const sale = cardPlanPricing({ ...settings, sales: [saleRecord({ basePriceVnd: 19000, addonPriceVnd: 4000 })] },
+    Date.parse('2026-12-15T00:00:00Z')).sale;
+  assert.equal(sale.percent, 56);
+  assert.deepEqual(saleOffer(sale), { addon: true, price: 4000, list: 9000, percent: 56 });
+  assert.equal(saleOffer(saleRecord(), true).percent, 44);
+  assert.equal(saleOffer(saleRecord({ addonPriceVnd: 9000 }), true), null);
+  assert.equal(saleOffer(saleRecord()).percent, 53);
+  assert.equal(saleOffer(saleRecord({ basePriceVnd: 999000, listBasePriceVnd: 1000000 })).percent, 0);
+});
+
+test('Hiệu ứng nền trùng tên với hiệu ứng mở không thuộc phạm vi khóa', () => {
+  const { cardStudio } = cardDocument();
+  cardStudio.openEffect.kind = 'none';
+  cardStudio.backgroundEffect = { kinds: ['fireflies'] };
+  const limits = { ...settings, lockedEffects: ['fireflies'] };
+  assert.equal(cardPlanUsage({ cardStudio }, limits).needsPlan, false);
+  cardStudio.openEffect.kind = 'fireflies';
+  assert.equal(cardPlanUsage({ cardStudio }, limits).needsPlan, true);
+});
+
 test('Đợt sale: giá sale chỉ áp dụng trong khung giờ, không cao hơn giá thường và không chồng giờ', () => {
   const value = validateCardPlanSettings({ ...settings, sales: [saleRecord()] });
   const during = cardPlanPricing(value, Date.parse('2026-12-15T00:00:00Z'));
@@ -381,6 +424,11 @@ test('Admin lên lịch, kết thúc sale; đơn tính theo giá lúc tạo và 
   let view = await plans.changeSale(admin, { action: 'create', reason: 'scheduled', expectedRevision: 1,
     sale: { name: 'Sale Noel', basePriceVnd: 9000, addonPriceVnd: 5000, startsAt: '2026-12-10T04:00:00Z', endsAt: '2026-12-20T00:00:00Z' } });
   assert.equal(view.sales[0].status, 'scheduled');
+  const upcoming = await plans.publicConfig();
+  assert.equal(upcoming.serverNow, new Date(clock).toISOString());
+  assert.equal(upcoming.nextChangeAt, view.sales[0].startsAt);
+  assert.equal(upcoming.sale, null);
+  assert.equal(upcoming.settings.sales, undefined);
   await assert.rejects(plans.changeSale(admin, { action: 'create', reason: 'scheduled', expectedRevision: view.revision,
     sale: { name: 'Trùng', basePriceVnd: 9000, addonPriceVnd: 5000, startsAt: '2026-12-15T00:00:00Z', endsAt: '2026-12-25T00:00:00Z' } }),
   { status: 422, messageKey: 'cardPlan.error.saleOverlap' });
@@ -398,6 +446,8 @@ test('Admin lên lịch, kết thúc sale; đơn tính theo giá lúc tạo và 
   const during = await plans.planState(owner, saved.id);
   assert.equal(during.sale.percent, 53);
   assert.equal(during.quote.amountVnd, 9000);
+  assert.equal(during.nextChangeAt, during.sale.endsAt);
+  assert.equal((await plans.publicConfig()).nextChangeAt, during.sale.endsAt);
   assert.equal(during.settings.sales, undefined);
   assert.equal((await plans.publicConfig()).sale.basePriceVnd, 9000);
   const order = await plans.createOrder(owner, saved.id, { idempotencyKey: randomUUID(), blocks: 0, quoteRevision: during.revision,

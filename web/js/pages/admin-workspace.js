@@ -137,7 +137,8 @@ function openAdminPalette(routes, navigate) {
   let active = 0;
   const render = () => {
     const query = fold(input.value.trim());
-    matches = entries.filter(entry => !query || fold(entry.label).includes(query) || entry.href.includes(query));
+    matches = entries.filter(entry => !query || fold(entry.label).includes(query) || entry.href.includes(query) ||
+      (entry.href === '/admin/card-plan' && 'flash sale flashsale khuyen mai giam gia promotion discount'.includes(query)));
     active = Math.min(active, Math.max(0, matches.length - 1));
     list.innerHTML = matches.length ? matches.map((entry, index) => `<li role="option" id="admin-palette-${index}" data-href="${e(entry.href)}"
       aria-selected="${index === active}">${icon(entry.iconName, 18)}<span>${e(entry.label)}</span><small>${e(entry.href)}</small></li>`).join('')

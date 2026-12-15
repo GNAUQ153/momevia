@@ -2,12 +2,12 @@
 // never takes connection details from .env/MYSQL_* or alters the app's data.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { randomUUID, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { MySqlDesignsRepository } from '../../src/modules/designs/mysql.repository.mjs';
 import { MySqlPublicationUnitOfWork } from '../../src/modules/designs/mysql-publication.mjs';
-import { MySqlGiftsRepository } from '../../src/modules/gifts/mysql.repositories.mjs';
+import { MySqlGiftsRepository, MySqlRepliesRepository } from '../../src/modules/gifts/mysql.repositories.mjs';
 import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { auditRepository, assessSchema, readSchemaMetadata } from '../../database/scripts/migration-audit.mjs';
@@ -363,6 +363,8 @@ try {
     const published = await designs.publish(actor, request);
     assert.equal((await designs.publish(actor, request)).gift.id, published.gift.id);
     const reader = new GiftService({ giftsRepo: new MySqlGiftsRepository(db2), config, canvas: { flags, profile } });
+    const { stats } = await reader.giftsRepo.studioPage(owner, { page: 1, terms: [] });
+    assert.equal(stats.templates, 1, 'Count the published Card Studio set with a blank design source');
     const { slug } = published.gift;
     await assert.rejects(reader.publicGift(slug), { code: 'GIFT_PASSWORD_REQUIRED' });
     const grant = await reader.unlock(slug, null, null, request.password);
@@ -373,6 +375,33 @@ try {
     assert(!JSON.stringify(row.payload).includes(request.password));
     await admin.execute('UPDATE gifts SET expires_at=UTC_TIMESTAMP(3) WHERE slug=?', [slug]);
     await assert.rejects(reader.publicGift(slug, null, null, grant), { status: 410, code: 'GIFT_EXPIRED' });
+  });
+  await check('Card Studio: single-link attendance is visible to the MySQL owner without a text reply', async () => {
+    const config = { jwtSecret: uuid(), giftTtlDays: 365, baseUrl: 'http://fixture.test' };
+    const flags = { read: true, edit: true, publish: true };
+    const profile = { mode: 'mysql', supported: true };
+    const actor = { sub: owner, role: 'sender' };
+    const designs = new DesignsService({ repository: repo, publication: uow, config, flags, profile });
+    const { design: draft } = await designs.create(actor, { editor: 'card', source: { kind: 'blank' },
+      presetId: 'envelope-basic', cardMode: 'invitation', mutationId: uuid() });
+    draft.document.bindings.senderName.value = 'Thư';
+    draft.document.bindings.message.value = 'Hẹn gặp bạn';
+    draft.document.cardStudio.event = { date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), time: '18:00', rsvp: true };
+    await designs.save(actor, draft.id, { expectedRevision: draft.revision, mutationId: uuid(), document: draft.document, title: draft.title });
+    const published = await designs.publish(actor, { ...publishRequest(await designs.get(actor, draft.id)),
+      delivery: { mode: 'single' }, access: { open: 'link', send: 'link', read: 'sender' } });
+    const { slug } = published.gift;
+    const service = new GiftService({ giftsRepo: new MySqlGiftsRepository(db2), repliesRepo: new MySqlRepliesRepository(db2),
+      config, canvas: { flags, profile }, repliesLimit: { consume: () => true } });
+    await service.respondRsvp(slug, null, null, { token: randomBytes(32).toString('base64url'), name: 'An', status: 'tentative', note: 'Chờ lịch' });
+    const gift = (await service.studioPage(actor, { page: 1, terms: [] })).items.find(row => row.slug === slug);
+    assert.equal(gift.hasAttendance, true);
+    assert.equal(gift.attendanceCount, 1);
+    assert.equal(gift.replyCount, 0);
+    const { recipients } = await service.recipientResults(actor, slug);
+    assert.equal(recipients[0].status, 'replied');
+    assert.equal(recipients[0].rsvp.note, 'Chờ lịch');
+    await assert.rejects(service.recipientResults({ sub: other }, slug), { status: 404 });
   });
   console.log(`RESULT PASS ${count} isolated MySQL integration cases; mocks are not included.`);
 } finally {

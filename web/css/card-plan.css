@@ -17,7 +17,26 @@
 
 .card-plan-dialog > form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  max-height: calc(94dvh - 2 * clamp(16px, 3vw, 24px));
+  gap: .75rem;
+}
+
+.card-plan-dialog__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 1rem;
+  padding: 2px;
+}
+
+.card-plan-dialog__actions {
+  grid-row: 3;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--plan-line);
+  padding-top: .6rem;
 }
 
 .card-plan-dialog__head {
@@ -42,9 +61,17 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
+  border: 1px solid var(--plan-line);
   border-radius: 14px;
-  background: linear-gradient(140deg, var(--plan-accent), var(--plan-pink));
-  color: #ffffff;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgb(107 61 138 / 0.12);
+}
+
+/* Logo Momevia thay cho icon vương miện: chữ "m" hồng nằm trên ô trắng. */
+.card-plan-dialog__mark img {
+  display: block;
+  width: 2.25rem;
+  height: auto;
 }
 
 .card-plan-dialog__usage {
@@ -58,6 +85,56 @@
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
   color: var(--plan-muted);
+}
+
+.card-plan-dialog__spare {
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--plan-accent);
+  border-radius: 12px;
+  background: var(--plan-soft);
+}
+
+.card-plan-dialog__spare h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--plan-ink);
+}
+
+.card-plan-dialog__spare p {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--plan-muted);
+}
+
+.card-plan-dialog .card-plan-dialog__spare ul {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-plan-dialog .card-plan-dialog__spare li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.card-plan-dialog__spare a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--plan-accent-deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-plan-dialog__spare li > span {
+  color: var(--plan-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .card-plan-dialog :is(.card-plan-dialog__usage ul, .card-plan-dialog__benefits) {
@@ -166,6 +243,8 @@
 .card-plan-dialog__total {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   align-items: baseline;
   padding-block-start: 0.75rem;
   border-block-start: 1px dashed var(--plan-line);
@@ -174,7 +253,8 @@
 
 .card-plan-dialog__total-value {
   color: var(--plan-accent-deep);
-  font-size: 1.5rem;
+  margin-inline-start: auto;
+  font-size: clamp(1.1rem, 5.5vw, 1.5rem);
   font-variant-numeric: tabular-nums;
 }
 
@@ -630,6 +710,8 @@
 }
 
 .plan-sale-ribbon__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 650;
 }
 
@@ -644,4 +726,19 @@
   margin-block-start: 0.5rem;
   padding: 0.4rem 0.6rem;
   font-size: 0.82rem;
+}
+
+.plan-sale-ribbon__time {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .card-plan-dialog__content {
+    gap: .7rem;
+  }
+
+  .card-plan-dialog .card-plan-dialog__actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 }

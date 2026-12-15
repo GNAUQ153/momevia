@@ -5,6 +5,7 @@ import { moneyText, text, t, currentLocale } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_PLAN_EFFECTS, cardPlanQuote } from '../shared/card-plan.js';
 import { STICKERS } from '../shared/card-studio/stickers.js';
+import { notifyPlanChange } from '../features/card-plan/sale-watch.js';
 import { createSalePanel } from './admin-card-plan-sales.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 
@@ -96,7 +97,7 @@ export function mountAdminCardPlan(host, { api }) {
     if (signal.aborted) return;
     view = settings;
     draft = structuredClone(settings.settings);
-    salePanel = createSalePanel({ api, signal, addonRecipients: settings.settings.addonRecipients, onRevision });
+    salePanel = createSalePanel({ api, signal, settings: settings.settings, onRevision });
     void salePanel.load();
     stickers = catalog.stickers
       ? catalog.stickers.map(item => ({ id: item.id, ref: item.definition.ref ?? item.id, name: item.name[currentLocale()] ?? item.id }))
@@ -271,6 +272,7 @@ export function mountAdminCardPlan(host, { api }) {
       try {
         const response = await api.post('/designs/admin/card-plan/purchases',
           { paused: !view.purchasePaused, expectedPauseId: view.pauseId }, { signal });
+        notifyPlanChange();
         Object.assign(view, { purchasePaused: response.purchasePaused, pauseId: response.pauseId, payment: response.payment });
         purchaseButton.closest('.admin-plan-banner').outerHTML = statusBanner(view);
       } catch (error) {
@@ -328,12 +330,12 @@ export function mountAdminCardPlan(host, { api }) {
         view = saved;
         draft = structuredClone(saved.settings);
         // Giá thường đổi thì khu đợt sale tải lại để so sánh đúng giá gốc mới.
-        salePanel = createSalePanel({ api, signal, addonRecipients: saved.settings.addonRecipients, onRevision });
-        void salePanel.load();
+        notifyPlanChange();
+        void salePanel.load(saved.settings);
         render();
         host.querySelector('[data-plan-feedback]').textContent = t('admin.cardPlan.savedNow');
       } catch (error) {
-        feedback.textContent = error.status === 409 ? t('admin.cardPlan.conflict') : (error.translation || error.message);
+        feedback.textContent = error.status === 409 ? t('admin.cardPlan.conflict') : error.message;
         button.disabled = false;
       }
     } else if (form.matches('[data-grant-form]')) {
@@ -368,7 +370,10 @@ export function mountAdminCardPlan(host, { api }) {
     }
   }, { signal });
 
-  return { ready: load().catch(error => {
-    if (!signal.aborted) host.innerHTML = `<section class="admin-module"><h1>${text('admin.cardPlan.title')}</h1><p role="alert">${e(error.translation || error.message)}</p></section>`;
+  globalThis.addEventListener('beforeunload', event => {
+    if (salePanel?.dirty()) { event.preventDefault(); event.returnValue = true; }
+  }, { signal });
+  return { beforeLeave: () => !salePanel?.dirty() || globalThis.confirm(t('admin.sale.discard')), ready: load().catch(error => {
+    if (!signal.aborted) host.innerHTML = `<section class="admin-module"><h1>${text('admin.cardPlan.title')}</h1><p role="alert">${e(error.message)}</p></section>`;
   }), dispose: () => life.abort() };
 }

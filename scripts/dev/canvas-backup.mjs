@@ -155,9 +155,9 @@ function validateAggregate(state, records) {
         managedFile.test(asset.storageKey || ""),
       "invalid asset identity/storage key.",
     );
-    // Creator-template copies receive a new asset ID but intentionally retain
-    // the pinned storageKey. Validate actual bytes/hash and owner references
-    // below rather than assuming that every storageKey starts with this ID.
+    // Bản sao tài sản có thể mang ID mới nhưng cố ý giữ storageKey cũ, nên
+    // kiểm tra byte, hash và chủ sở hữu bên dưới thay vì giả định mọi
+    // storageKey đều bắt đầu bằng ID này.
     const file = records.get(`assets/${asset.storageKey}`);
     check(file, `missing asset bytes for ${id}.`);
     check(

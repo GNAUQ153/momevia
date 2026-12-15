@@ -27,7 +27,7 @@ node scripts/dev/canvas-backup.mjs verify --source <backup-dir>
 node scripts/dev/canvas-backup.mjs restore --source <backup-dir> --target <new-data-dir>
 ```
 
-Sao lưu phối hợp Identity, Catalog, Checkout, Gifts legacy, Support và các ảnh tương ứng. `database/scripts/canvas-backup.mjs` diễn tập trên MySQL QA và xác minh schema, container, checksum và file ảnh. [Kịch bản khôi phục](SENDER_CREATOR_BETA.md#khôi-phục-và-vận-hành)
+Sao lưu phối hợp Identity, Designs, Gifts, Support và các ảnh tương ứng. `database/scripts/canvas-backup.mjs` diễn tập trên MySQL QA và xác minh schema, container, checksum và file ảnh.
 
 ### Nâng schema MySQL từ terminal
 
@@ -82,7 +82,7 @@ Dùng `npm run package` và `npm run verify:package` để kiểm bản dựng t
 
 ## Thanh toán và beta
 
-Demo cấp quyền bằng đơn `demo_paid`. Merchant cần profile MySQL, xác thực webhook, HTTPS, thử sandbox và đối soát. `PAYMENT_ENABLED` và `PAYMENT_LIVE_ENABLED` mặc định tắt. Server xác nhận trạng thái trước khi cấp quyền. [Kịch bản beta](SENDER_CREATOR_BETA.md)
+payOS chỉ còn dùng cho Gói thiệp. Merchant cần profile MySQL, xác thực webhook, HTTPS, thử sandbox và đối soát. `PAYMENT_ENABLED` và `PAYMENT_LIVE_ENABLED` mặc định tắt. Server xác nhận trạng thái trước khi mở khóa gói. [Gói thiệp](CARD_PLAN.md)
 
 ## Khôi phục tài khoản
 

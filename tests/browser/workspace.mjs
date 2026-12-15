@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
+import { assertTextContrast } from './text-contrast.mjs';
 
 const time = '2026-11-24T14:30:00.000Z';
 const expiresAt = '2027-01-15T00:00:00.000Z';
@@ -168,7 +169,8 @@ export async function runWorkspaceBrowser(base, cookie) {
   try {
     await checkDraftTrash(browser, base, cookie);
     for (const [language, width] of [['vi', 1440], ['en', 390], ['vi', 320]]) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce',
+        colorScheme: width === 390 ? 'light' : 'dark' });
       try {
         await context.addCookies([cookie]);
         await context.addInitScript(locale => globalThis.localStorage.setItem('momevia-locale', locale), language);
@@ -189,7 +191,16 @@ export async function runWorkspaceBrowser(base, cookie) {
           await draftSection.getByRole('button').click();
         }
         if (empty) {
-          await draftSection.locator('.studio-empty').waitFor();
+          await Promise.all(['drafts', 'gifts', 'plans'].map(section =>
+            page.locator(`#sender-${section} .studio-empty`).waitFor()));
+          const hints = page.locator('.studio-empty p:visible');
+          assert.equal(await hints.count(), 2);
+          for (const colorScheme of ['dark', 'light']) {
+            await page.emulateMedia({ colorScheme });
+            await page.locator(`html[data-color-mode="${colorScheme}"]`).waitFor();
+            await assertTextContrast(hints);
+            await assertTextContrast(page.locator('.studio-empty strong:visible'));
+          }
           assert.equal(await latest.isVisible(), false);
           await assertResponsive(page);
           continue;
@@ -246,6 +257,7 @@ export async function runWorkspaceBrowser(base, cookie) {
         const bulkDelete = draftSection.locator('[data-action="delete-selected-drafts"]');
         assert.equal(await bulkDelete.isDisabled(), true);
         await draftSection.locator('[data-draft-select-all]').check();
+        await assertTextContrast(draftSection.locator('.studio-row__delete'));
         assert.equal(await bulkDelete.isDisabled(), false);
         assert.equal(await draftSection.locator('[data-draft-select]:checked').count(), 2);
         await draftSection.locator('[data-draft-select]').first().uncheck();
@@ -262,6 +274,7 @@ export async function runWorkspaceBrowser(base, cookie) {
         assert.equal(await giftSection.locator('.my-gift').count(), 10);
         await giftSection.locator('[data-studio-page="2"]').click();
         await archive.waitFor();
+        await assertTextContrast(archive.locator('summary').first());
         assert.equal(await giftSection.locator('.my-gift').count(), 2);
         await giftSection.locator('[data-studio-page="1"]').click();
         const sent = giftSection.locator('.studio-row--gift').filter({ has: page.locator('[data-action=gift-inbox][data-id=sent-card]') });
@@ -272,8 +285,21 @@ export async function runWorkspaceBrowser(base, cookie) {
         await sent.locator('summary').click();
         const copyLink = sent.locator('[data-action="copy-link"]');
         assert.equal(await copyLink.isVisible(), true);
+        await assertTextContrast(sent.locator('.studio-row__danger'));
+        await copyLink.hover();
+        await copyLink.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+        await assertTextContrast(copyLink);
         assert.equal(await copyLink.getAttribute('data-value'), base + '/g/sent-card?invite=test');
         await assertResponsive(page);
+
+        await page.route('**/api/gifts/gifts/mine/sent-card/replies', route => route.fulfill({
+          json: { replies: [{ id: 'sample', name: 'Mai', message: 'Chúc mừng!', createdAt: time }] },
+        }));
+        await sent.locator('[data-action="gift-inbox"]').click();
+        const reply = page.locator('.dialog .reply-item');
+        await reply.waitFor();
+        await assertTextContrast(reply.locator('strong, span, p, .reply-avatar'));
+        await page.locator('.dialog-close').click();
 
         await search.fill('bao tram');
         const found = giftSection.getByRole('heading', { name: 'Lễ tốt nghiệp' });
@@ -283,6 +309,7 @@ export async function runWorkspaceBrowser(base, cookie) {
         await search.fill('no-such-item');
         const emptyResults = page.locator('[data-studio-empty]');
         await emptyResults.waitFor();
+        await assertTextContrast(emptyResults.locator('p'));
         await emptyResults.locator('[data-studio-reset]').click();
         assert.equal(await search.inputValue(), '');
         assert.equal(await filter('all').getAttribute('aria-pressed'), 'true');

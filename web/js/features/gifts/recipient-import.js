@@ -3,6 +3,7 @@ import { openingNameKey } from '../../shared/gift-delivery.js';
 
 const supportedExtensions = ['.xlsx', '.xls', '.xlsm', '.csv'];
 export const recipientFileAccept = supportedExtensions.join(',');
+export const loadRecipientXlsx = () => import('../../vendor/recipient-xlsx.mjs');
 
 export function parseRecipientCsv(text) {
   const lines = [];
@@ -85,6 +86,6 @@ export async function readRecipientFile(file) {
     index += 45 + data.getUint16(index + 28, true) + data.getUint16(index + 30, true) + data.getUint16(index + 32, true);
   }
   if (!entries) throw new Error('delivery.fileError');
-  const { default: readExcel } = await import('../../vendor/recipient-xlsx.mjs');
+  const { default: readExcel } = await loadRecipientXlsx();
   return recipientRowsFromCells(await readExcel(bytes, { trim: false }));
 }

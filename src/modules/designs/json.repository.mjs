@@ -63,6 +63,13 @@ export class JsonDesignRepository {
       .filter(d => d.ownerId === ownerId && Boolean(d.archivedAt) === trash && senderCard(d))
       .sort((a, b) => b[order].localeCompare(a[order]) || b.id.localeCompare(a.id)).slice(offset, offset + limit);
   }
+  async unpublished(ownerId, ids) {
+    const state = this.read();
+    const published = new Set(Object.values(state.versions).map(version => version.designId));
+    return ids.map(id => state.designs[id])
+      .filter(d => d?.ownerId === ownerId && !d.archivedAt && !published.has(d.id))
+      .map(d => ({ id: d.id, title: d.title }));
+  }
   async get(ownerId, id) { const d = this.read().designs[id]; return d?.ownerId === ownerId && !d.archivedAt ? clone(d) : null; }
   async findCreate(ownerId, mutationId, requestHash) {
     const state = this.read();

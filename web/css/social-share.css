@@ -1,26 +1,196 @@
-.success-card .social-launch {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid var(--mode-line, #e7dfeb);
+/* Chế độ sáng dùng token chung của web (nền, thẻ kem, nút mận) để trang Chia sẻ đồng bộ với các trang khác;
+   chế độ tối dùng bảng màu --mode-* của color-mode.css. */
+.success-section,
+.dialog:has(.social-panel) {
+  --share-paper: var(--mode-panel, var(--app-surface));
+  --share-text: var(--mode-text, var(--app-text));
+  --share-muted: var(--mode-muted, var(--app-text-muted));
+  --share-line: var(--mode-line, var(--line));
+  --share-edge: var(--mode-edge, var(--line));
+  --share-field: var(--mode-page, var(--app-surface));
+  --share-soft: var(--mode-active, var(--app-accent-soft));
+  --share-accent: var(--mode-link, var(--purple));
+  --share-on-accent: var(--mode-page, #fff);
 }
-.success-card .social-link-note {
-  flex-basis: 100%;
+/* Chế độ tối: cùng nền với các trang phụ khác (color-mode.css). */
+html[data-color-mode="dark"] #main .success-section {
+  background: var(--mode-glow);
+}
+/* Keep the seasonal artwork and its placement from horizon.css in both modes. */
+html[data-color-mode="dark"] #main .success-section::before {
+  filter: grayscale(1) invert(1);
+}
+html[data-color-mode="dark"] #main .success-section .success-card {
+  background: var(--share-paper);
+  border-color: var(--share-line);
+  color: var(--share-text);
+  outline: none;
+  box-shadow: 0 10px 32px rgb(32 24 47 / 7%);
+}
+html[data-color-mode="dark"] #main .success-card h1 {
+  color: var(--share-text);
+}
+/* The primary action can change as soon as the browser reports file sharing support. */
+#modal-root .social-actions .btn {
+  transition: none;
+  transform: none;
+}
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--dark,
+#main .share-option .share-copy-primary {
+  background: var(--share-accent);
+  border-color: transparent;
+  color: var(--share-on-accent);
+  box-shadow: none;
+}
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--outline {
+  background: transparent;
+  border-color: var(--share-edge);
+  color: var(--share-text);
+  box-shadow: none;
+}
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--outline:hover:not(:disabled),
+#main .share-option .share-link button:not(.share-copy-primary):hover {
+  background: var(--share-soft);
+  border-color: var(--share-accent);
+  color: var(--share-accent);
+}
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled),
+#main .share-option .share-copy-primary:hover {
+  background: color-mix(in srgb, var(--share-accent) 86%, var(--share-text));
+  color: var(--share-on-accent);
+}
+:is(#main .success-card, #modal-root .social-panel) :is(button, a, input, summary):focus-visible {
+  outline: 3px solid var(--share-accent);
+  outline-offset: 3px;
+}
+.social-launch,
+.social-panel,
+.social-launch .btn,
+.social-panel button,
+.social-panel .btn {
+  font-family: var(--font-body);
+  letter-spacing: normal;
+}
+.success-card .social-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(30%, 156px);
+  align-items: center;
+  column-gap: 12px;
+  margin-top: 20px;
+  padding: 20px 22px;
+  border: 1px solid var(--mode-line, #c8b3e5);
+  border-radius: 18px;
+  background: var(--mode-raised, var(--app-accent-soft));
+  text-align: start;
+}
+.social-launch::before {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 100%;
+  aspect-ratio: 7 / 6;
+  background: url("/assets/brand/story-envelope.svg") center / contain no-repeat;
+  filter: drop-shadow(0 5px 6px rgb(67 32 103 / 14%));
+  pointer-events: none;
+}
+.social-launch h2,
+.social-panel h2 {
+  font: 700 clamp(20px, 3vw, 22px)/1.4 var(--font-body);
+  letter-spacing: normal;
+}
+.social-launch h2 {
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+.social-launch p {
   margin: 0;
-  color: var(--mode-muted, var(--muted));
+  color: var(--share-muted);
   font-size: 14px;
-  line-height: 1.5;
-  text-align: center;
+  line-height: 1.6;
+}
+.social-launch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  gap: 10px;
+}
+.social-launch-actions .btn {
+  gap: 8px;
+  padding-inline: 16px;
+  white-space: normal;
+  min-height: 48px;
+  font-size: 15px;
+}
+#main .social-launch-actions .btn--outline {
+  background: var(--mode-panel, #fbf8ff);
+  border-color: var(--mode-edge, #9378b5);
+  color: var(--share-accent);
+}
+.social-facebook {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--share-accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.social-facebook:hover {
+  text-decoration: underline;
+}
+.share-option .social-facebook {
+  margin-inline-start: auto;
+}
+.social-launch .social-link-note {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .success-card .social-launch {
+    grid-template-columns: minmax(0, 1fr) 26%;
+    gap: 4px 6px;
+    padding: 16px 12px;
+  }
+  .social-launch::before {
+    grid-row: 1;
+    max-width: 56px;
+    justify-self: end;
+  }
+  .social-launch h2 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .social-launch p {
+    font-size: 13px;
+  }
+  .social-launch-actions {
+    grid-column: 1 / -1;
+    flex-direction: column;
+    width: 100%;
+    margin: 10px auto 0;
+    /* Leave the fixed support button a clear lane while scrolling. */
+    max-width: calc(100vw - 132px);
+  }
+  .share-option .social-facebook {
+    flex-basis: 100%;
+  }
+  .social-facebook {
+    font-size: 13px;
+  }
 }
 #modal-root .modal-backdrop .dialog:has(.social-panel) {
   width: min(100%, 842px);
-  padding: 28px;
+  padding: 20px 28px;
+  background: var(--share-paper);
+  color: var(--share-text);
 }
 .social-panel {
-  --social-line: var(--mode-line, #e7dfeb);
-  --social-muted: var(--mode-muted, #685e71);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 20px 30px;
+  gap: 12px 30px;
 }
 .social-panel [hidden] {
   display: none;
@@ -28,18 +198,17 @@
 .social-panel h2 {
   grid-column: 1 / -1;
   margin: 0 30px 0 0;
-  font: 600 26px/1.2 Lora, serif;
 }
 .social-stage {
   position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
-  height: clamp(360px, 56dvh, 472px);
+  height: clamp(196px, 100dvh - 126px, 512px);
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   align-self: center;
   padding: 16px;
-  background: color-mix(in srgb, #a48db8 14%, transparent);
+  background: var(--share-field);
   border-radius: 20px;
 }
 .social-stage :is(canvas, video) {
@@ -65,6 +234,11 @@
 .social-stage[aria-busy="true"] canvas {
   opacity: .78;
 }
+/* Keep the QR code at the bottom of the poster clear when an export fails. */
+.social-stage canvas:not([hidden]) ~ .social-status {
+  top: 12px;
+  bottom: auto;
+}
 #modal-root .modal-backdrop .dialog:has(.social-panel--stale) {
   width: min(100%, 440px);
 }
@@ -85,13 +259,15 @@
   font-size: 15px;
 }
 .social-custom {
-  border-block: 1px solid var(--social-line);
+  border-block: 1px solid var(--share-line);
 }
 .social-custom summary {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 15px 2px;
+  padding: 9px 2px;
+  font-size: 14px;
+  min-height: 44px;
   font-weight: 600;
   list-style: none;
   cursor: pointer;
@@ -105,12 +281,6 @@
 .social-custom[open] summary .icon:last-child {
   transform: rotate(180deg);
 }
-.social-custom[open] {
-  padding-bottom: 10px;
-}
-.social-tools .social-custom fieldset {
-  margin-bottom: 8px;
-}
 .social-tools {
   align-self: center;
   min-width: 0;
@@ -118,12 +288,12 @@
 }
 .social-tools fieldset {
   min-width: 0;
-  margin: 0 0 17px;
+  margin: 0 0 8px;
   padding: 0;
   border: none;
 }
 .social-tools legend {
-  padding: 0 0 8px;
+  padding: 0 0 5px;
   font-size: 14px;
   font-weight: 700;
 }
@@ -140,7 +310,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 8px 2px;
-  border: 1px solid var(--social-line);
+  border: 1px solid var(--share-edge);
   border-radius: 12px;
   background: transparent;
   color: inherit;
@@ -148,18 +318,14 @@
   font-weight: 600;
   cursor: pointer;
 }
-.social-tools .social-format button {
-  flex-direction: column;
-  min-height: 72px;
-}
 .social-tools fieldset button:hover {
-  border-color: #ae96d5;
+  border-color: var(--share-accent);
 }
 .social-tools fieldset button[aria-pressed="true"] {
-  background: #f2ecff;
-  border-color: #7751c5;
-  color: #502498;
-  box-shadow: inset 0 0 0 .5px #7751c5;
+  background: var(--share-soft);
+  border-color: var(--share-accent);
+  color: var(--share-accent);
+  box-shadow: inset 0 0 0 .5px var(--share-accent);
 }
 .social-theme button::before {
   content: "";
@@ -179,16 +345,27 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  gap: 8px 10px;
-}
-/* Keep room for both rows when video adds motion and audio controls. */
-.social-tools:has(.social-format:not([hidden])) .social-checks {
-  min-height: 76px;
+  gap: 2px 10px;
 }
 .social-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  align-content: center;
+  min-height: 48px;
+  margin-top: 10px;
+  gap: 8px;
+}
+.social-recording {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.social-recording progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 8px;
+  accent-color: var(--share-accent);
 }
 .social-checks label {
   display: flex;
@@ -200,26 +377,33 @@
 .social-checks input {
   width: 17px;
   height: 17px;
-  accent-color: var(--color-primary);
+  accent-color: var(--share-accent);
 }
 .social-tools p {
-  margin: 10px 0;
+  margin: 6px 0;
   font-size: 12px;
   line-height: 1.55;
-  color: var(--social-muted);
-}
-.social-actions {
-  min-height: 48px;
-  margin-top: 16px;
-  gap: 8px;
+  color: var(--share-muted);
 }
 .social-actions .btn {
   flex: auto;
   gap: 6px;
   padding: 9px 12px;
-  font-size: 13px;
+  font-size: 14px;
+  white-space: normal;
 }
-.social-tools .social-help:empty {
+.social-tools .social-help {
+  font-size: 14px;
+  margin: 6px 0 0;
+  line-height: 1.55;
+}
+.social-panel:not(.social-panel--recipient, .social-panel--stale) .social-help {
+  min-height: 3.1em;
+}
+.social-panel:is(.social-panel--recipient, .social-panel--stale) .social-help:empty {
+  display: none;
+}
+.social-panel .social-actions:has(.social-recording:not([hidden])) + .social-help:empty {
   display: none;
 }
 .story-destinations {
@@ -234,7 +418,7 @@
   cursor: pointer;
   font-weight: 600;
 }
-.story-destinations :is(a, button) {
+.story-destinations :is(a, button):not([hidden]) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -261,6 +445,25 @@
   font-size: 11px;
   font-weight: 500;
 }
+@media (min-width: 761px) {
+  /* Anchor the pickers while video-only controls and progress appear below. */
+  .social-tools:has(.social-custom[open]:not([hidden])) {
+    align-self: start;
+  }
+}
+@media (min-width: 761px) and (max-height: 639px) {
+  .social-stage {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .social-actions {
+    position: sticky;
+    bottom: -20px;
+    padding-block: 8px;
+    background: var(--share-paper);
+  }
+}
 @media (max-width: 760px) {
   #modal-root .modal-backdrop:has(.social-panel) {
     padding: 6px;
@@ -275,21 +478,18 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  .social-panel h2 {
-    font-size: 22px;
-  }
   .social-stage {
     height: clamp(180px, 35dvh, 310px);
     padding: 8px;
+  }
+  .social-panel:not(.social-panel--recipient):has(.social-custom:not([open], [hidden])) .social-stage {
+    height: clamp(180px, 100dvh - 310px, 420px);
   }
   .social-panel:has(.social-custom[open]:not([hidden])) .social-stage {
     height: clamp(148px, 100dvh - 598px, 310px);
   }
   .social-panel--story .social-stage {
     height: clamp(160px, 100dvh - 476px, 310px);
-  }
-  .social-custom[open] {
-    padding-bottom: 0;
   }
   .social-custom summary {
     padding-block: 11px;
@@ -305,17 +505,12 @@
     flex-shrink: 0;
     margin: 0;
   }
-  .social-tools fieldset {
-    margin-bottom: 8px;
-  }
-  .social-tools legend {
-    padding-bottom: 5px;
-  }
   .social-tools fieldset button {
     flex-wrap: wrap;
-    font-size: 11px;
+    font-size: 12px;
   }
   .social-tools .social-format button {
+    flex-direction: column;
     min-height: 64px;
   }
   .social-actions {
@@ -324,19 +519,81 @@
     bottom: -18px;
     margin: 0 0 -8px;
     padding: 10px 0 max(10px, env(safe-area-inset-bottom));
-    background: var(--mode-panel, #fff);
+    background: var(--share-paper);
   }
   .social-tools p {
     margin: 6px 0;
     line-height: 1.4;
   }
   .social-actions .btn {
-    font-size: 12px;
+    font-size: 13px;
     padding: 8px;
-    white-space: normal;
+  }
+  .social-tools .social-help {
+    margin-top: 8px;
+    font-size: 13px;
   }
   .social-layout button {
     flex-direction: column;
     gap: 2px;
+  }
+}
+/* Nút người nhận chia sẻ thiệp lên story: nổi giữa cạnh dưới, đè lên phông nền của thiệp. */
+.recipient-share {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 20;
+  transform: translateX(-50%);
+  animation: recipient-share-in .4s ease-out both;
+}
+.recipient-share--flow {
+  position: static;
+  display: flex;
+  justify-content: center;
+  padding-block: 16px max(24px, env(safe-area-inset-bottom));
+  transform: none;
+  animation: none;
+}
+.recipient-share[hidden] {
+  display: none;
+}
+.recipient-share__button {
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mode-panel, #fff) 92%, transparent);
+  box-shadow: 0 6px 20px rgba(64, 37, 87, .18);
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+.recipient-share:not(.recipient-share--flow) {
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .recipient-share:not(.recipient-share--flow) {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    transform: none;
+    animation: none;
+  }
+}
+.social-story-hint {
+  font-size: 13px;
+  color: var(--muted, #6b6177);
+}
+@keyframes recipient-share-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recipient-share {
+    animation: none;
   }
 }

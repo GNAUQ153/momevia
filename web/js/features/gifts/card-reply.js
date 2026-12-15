@@ -1,15 +1,63 @@
 import { message, setText, t } from '../../core/i18n.js';
-import { createButton, createTextControl } from '../../ui/controls.js';
+import { createButton, createNode, createTextControl } from '../../ui/controls.js';
 import { createReplyAuthorStore, replyScope } from './reply-author-store.js';
 import { decorateReplyCard, replyCopy, showReplySent } from './reply-card.js';
 import { validRecipientName } from '../../shared/recipient-naming.js';
 
 const audiences = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudienceRecipient', sender: 'gift.reply.senderAudienceRecipient' };
 
-export function mountCardReply(host, { gift, send, closed, signal, preview = false, config }) {
+// Chỉ được gắn khi người xem có quyền đọc. Endpoint người nhận tự lọc theo mã mở thiệp.
+export function mountReaderReplies(host, { load, closed, signal }) {
+  const pageSize = 10;
+  const list = createNode('div', { class: 'recipient-replies__items' });
+  const status = createNode('p', { role: 'status' });
+  const refresh = createButton({}, message('gift.reply.ownRefresh'));
+  const more = createButton({ hidden: true }, message('gift.reply.more'));
+  const title = createNode('h2', {}, message('gift.reply.readerTitle'));
+  host.append(createNode('section', { class: 'recipient-replies' },
+    createNode('div', { class: 'recipient-replies__header' }, title, refresh), status, list, more));
+  let replies = [];
+  let generation = 0;
+  function appendPage() {
+    const offset = list.childElementCount;
+    for (const reply of replies.slice(offset, offset + pageSize)) {
+      const date = message('common.values.date', { date: { format: 'date', value: reply.createdAt } });
+      list.append(createNode('article', {}, createNode('strong', {}, reply.name),
+        createNode('time', { datetime: reply.createdAt }, date), createNode('p', {}, reply.message)));
+    }
+    more.hidden = list.childElementCount >= replies.length;
+  }
+  async function reload() {
+    const request = ++generation;
+    refresh.disabled = true;
+    more.hidden = true;
+    list.replaceChildren();
+    setText(status, message('gift.legacy.loadingReplies'));
+    try {
+      const result = await load();
+      if (signal.aborted || request !== generation) return;
+      replies = result.replies.slice().reverse();
+      setText(status, replies.length ? '' : message('gift.inbox.empty'));
+      appendPage();
+    } catch (error) {
+      if (signal.aborted || request !== generation) return;
+      closed(error);
+      setText(status, message('gift.reply.loadFailed'));
+    } finally {
+      if (request === generation) refresh.disabled = false;
+    }
+  }
+  more.addEventListener('click', appendPage, { signal });
+  refresh.addEventListener('click', reload, { signal });
+  void reload();
+  return reload;
+}
+
+export function mountCardReply(host, { gift, send, onSent, closed, signal, preview = false, config }) {
   const document = host.ownerDocument;
   const form = document.createElement('form');
   form.className = 'rsvp-panel';
+
   const heading = document.createElement('h2');
   setText(heading, replyCopy(config, 'title', message('gift.reply.title')));
   function field(key, option, tag, max) {
@@ -28,13 +76,23 @@ export function mountCardReply(host, { gift, send, closed, signal, preview = fal
   const body = field('gift.reply.body', 'note', 'textarea', 1000);
   body.control.required = true;
   const hint = document.createElement('p');
-  const audience = audiences[gift.replyPermissions?.replyAudience];
-  const intro = config?.intro?.trim() || (!preview && audience ? message(audience) : '');
+  const receiptOnly = gift.receiptId && !nameRequired && gift.replyPermissions?.canRead;
+  const audience = receiptOnly ? 'gift.reply.receiptAudience' : audiences[gift.replyPermissions?.replyAudience];
+  const intro = config?.intro?.trim();
   if (intro) setText(hint, intro);
+  const privacy = !preview && audience ? createNode('p', {}, message(audience)) : null;
   const sendButton = createButton({ ownerDocument: document, type: 'submit', class: 'btn reply-card__submit' }, replyCopy(config, 'send', message('gift.reply.send')));
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
-  form.append(heading, ...(intro ? [hint] : []), name.label, body.label, sendButton, status);
+  form.addEventListener('invalid', event => {
+    if (!event.target.validity.valueMissing) return;
+    event.preventDefault();
+    if (name.control.validity.valueMissing && event.target !== name.control) return;
+    status.classList.remove('reply-card__sent');
+    setText(status, message(event.target === name.control ? 'gift.reply.enterName' : 'gift.reply.enter'));
+    event.target.focus();
+  }, { capture: true, signal });
+  form.append(heading, ...(intro ? [hint] : []), ...(privacy ? [privacy] : []), name.label, body.label, sendButton, status);
   decorateReplyCard(form, config);
   host.append(form);
   const store = preview ? null : createReplyAuthorStore(replyScope(gift.id, nameRequired ? undefined : gift.receiptId));
@@ -49,7 +107,7 @@ export function mountCardReply(host, { gift, send, closed, signal, preview = fal
       name.control.focus();
       return;
     }
-    if (!payload.message) { status.textContent = t('gift.reply.enter'); return; }
+    if (!payload.message) { setText(status, message('gift.reply.enter')); body.control.focus(); return; }
     if (preview) {
       body.control.value = '';
       showReplySent(status);
@@ -70,6 +128,7 @@ export function mountCardReply(host, { gift, send, closed, signal, preview = fal
       attempted = null;
       body.control.value = '';
       showReplySent(status);
+      onSent?.();
     } catch (error) {
       if (signal.aborted) return;
       closed(error);

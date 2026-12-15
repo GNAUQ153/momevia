@@ -4,6 +4,13 @@ import sharp from 'sharp';
 import { decodePhoto } from '../../src/modules/gifts/photo.mjs';
 
 const dataUrl = (bytes, format='jpeg') => `data:image/${format};base64,${bytes.toString('base64')}`;
+test('Ảnh hỏng dưới 16 byte là lỗi đọc ảnh, không phải lỗi vượt dung lượng', async () => {
+  await assert.rejects(() => decodePhoto(dataUrl(Buffer.from('invalid png'), 'png')),
+    { status: 400, messageKey: 'editor.upload.unreadable', message: /Không đọc được ảnh/ });
+  await assert.rejects(() => decodePhoto(dataUrl(Buffer.alloc(2 * 1024 * 1024 + 1), 'png')),
+    { status: 413, message: /2 MB/ });
+});
+
 test('Ảnh được encode lại và bỏ EXIF, kể cả GPS', async () => {
   const input = await sharp({create:{width:2,height:3,channels:3,background:'red'}})
     .jpeg().withExif({ IFD0:{Artist:'Private Author'}, IFD3:{GPSLatitudeRef:'N',GPSLatitude:'10/1 0/1 0/1'} }).toBuffer();

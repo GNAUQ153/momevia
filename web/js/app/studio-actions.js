@@ -151,6 +151,7 @@ export function createStudioActions({
         if (element.isConnected) setDisposeModal(openSocialShare({
           openModal, modal, api, trigger: element, slug: element.dataset.id, id: giftId(element),
           url: element.dataset.value, limited: element.hasAttribute('data-protected'), story: action === 'story-share',
+          initialFormat: element.dataset.shareFormat,
         }));
       } finally { element.disabled = false; }
     }],

@@ -1,4 +1,5 @@
 import { REPLY_APPEARANCE, REPLY_COPY } from '../../../shared/card-studio/reply-card.js';
+import { setCardEventField } from '../../../shared/card-studio/detail-pages.js';
 import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
 import { googleMapsEmbedUrl } from '../../../shared/card-studio/map.js';
 import { currentLocale, t } from '../../../core/i18n.js';
@@ -375,7 +376,7 @@ function bindingInput(key, api, multiline = key === 'message') {
   if (eventField) return textInput({ label: t('cardStudio.event.' + eventField),
     type: eventField === 'mapQuery' ? 'text' : eventField, max: 300,
     read: design => design.event?.[eventField] || (eventField === 'mapQuery' ? design.event?.place : '') || '',
-    write: value => api.update(design => { (design.event ??= {})[eventField] = value; }, t('cardStudio.history.event'), { merge: 'event.' + eventField }) });
+    write: value => api.update(design => setCardEventField(design, eventField, value, t), t('cardStudio.history.event'), { merge: 'event.' + eventField }) });
   const control = textInput({ label: t(key === 'recipientName' ? 'delivery.displayName' : `cardStudio.binding.${key}`),
     multiline, max: key === 'message' ? 1000 : 60,
     read: () => api.document().bindings[key].value,
@@ -495,12 +496,15 @@ function cardPanel(api, set) {
   // Thiệp chúc là một tấm thiệp duy nhất; thiệp mời đặt thông tin quan trọng nhất ở đây, phần còn lại ở Nội dung chi tiết.
   // Thiệp chúc cũ đã có nhiều trang vẫn quản lý được các trang đó.
   const legacyPages = !invitation && cardPages(api.document().cardStudio).length > 1;
+  const details = folded('cardStudio.sendNotice.details',
+    ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
+    ...(api.publishedEdit ? [] : recipientModes(api, set)));
+  const design = api.document().cardStudio;
+  details.open = !design.templateId && !design.card.elements.length && !layersFold.open;
   return [
+    details,
     insert,
     legacyPages ? pageTools(api, set) : null,
-    folded('cardStudio.sendNotice.details',
-      ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
-      ...(api.publishedEdit ? [] : recipientModes(api, set))),
     layersFold,
   ];
 }
@@ -1021,6 +1025,7 @@ function musicPanel(api, set) {
       const pending = api.musicPending();
       upload.disabled = pending;
       listen.hidden = remove.hidden = !music;
+      status.classList.toggle('visually-hidden', !pending && Boolean(music?.trackId));
       status.textContent = pending ? t('cardStudio.music.pending')
         : music?.trackId ? t('cardStudio.music.current', { name: tracks.find(([id]) => id === music.trackId)?.[1] ?? t(soundtrackById(music.trackId).titleKey) })
           : music ? t('cardStudio.music.currentUpload', { name: music.title || t('cardStudio.music.untitled') })
@@ -1608,9 +1613,9 @@ function effectsPanel(api, set) {
   const help = html('div', 'cs-effect-help', html('span', '', t('cardStudio.effects.inkHint')), addText);
   const riseHint = html('div', 'cs-effect-help', t('cardStudio.effects.riseHint'));
   const selectOpening = write('openEffect', 'kind');
-  const background = markPlanChoices(choices({ label: t('cardStudio.effects.background'), multiple: true, columns: 2,
+  const background = choices({ label: t('cardStudio.effects.background'), multiple: true, columns: 2,
     options: options(AMBIENT_EFFECTS, true), read: design => cardBackgroundEffect(design).kinds,
-    write: write('backgroundEffect', 'kinds') }), api, 'effect');
+    write: write('backgroundEffect', 'kinds') });
   background.node.classList.add('cs-ambient-options');
   const count = html('span', 'cs-ambient-options__count');
   const clear = createButton({ class: 'cs-ambient-options__clear' }, t('cardStudio.effects.clear'));
@@ -1679,7 +1684,7 @@ function markPlanChoices(control, api, kind) {
     if (!api.planLocked(kind, choice.dataset.value)) continue;
     choice.classList.add('is-plan-locked');
     choice.append(planBadge());
-    // Chỉ báo khi vừa chọn (không báo khi bỏ chọn một hiệu ứng nền).
+    // Chỉ báo khi vừa chọn.
     choice.addEventListener('click', () => setTimeout(() => {
       if (choice.getAttribute('aria-checked') === 'true')
         api.planNudge?.(kind, choice.dataset.value, choice.querySelector('.cs-choice__label')?.textContent ?? '');
@@ -1741,9 +1746,10 @@ function recipientModes(api, set) {
     const plan = api.cardPlan();
     const names = current === 'list' ? api.document().personalization.names ?? [] : [];
     tools.hidden = current !== 'list';
+    hint.hidden = current === 'manual';
     hint.textContent = current === 'list' ? t('cardStudio.recipients.listCount', { count: names.length })
-      : current === 'self' ? t(plan ? 'cardStudio.recipients.selfFree' : 'cardStudio.recipients.selfHint', { count: plan?.settings.freeSelfRecipients ?? 0 })
-        : t('cardStudio.recipients.manualHint');
+      : current === 'self' ? t('cardStudio.recipients.selfPreview') : '';
+    if (current === 'self' && plan) hint.textContent += ' ' + t('cardStudio.recipients.selfFree', { count: plan.settings.freeSelfRecipients });
     if (current === 'list' && plan) hint.textContent += ' ' + t('cardStudio.recipients.listPlan', {
       count: plan.settings.baseRecipients, price: { format: 'currency', value: plan.settings.basePriceVnd } });
     preview.replaceChildren(...names.slice(0, 8).map(item => html('li', '', item.name)));
@@ -1755,8 +1761,10 @@ function recipientModes(api, set) {
 // Phản hồi theo loại thiệp: thiệp chúc nhận tên và lời nhắn; thiệp mời thêm xác nhận tham dự (RSVP).
 function replyPanel(api, set) {
   const invitation = api.design().mode === 'invitation';
-  const enabled = design => invitation ? cardRsvpEnabled(design) : Boolean(design.event?.reply);
-  const reply = section(null, set.add(toggle({
+  const enabled = design => api.publishedReply ?? (invitation ? cardRsvpEnabled(design) : Boolean(design.event?.reply));
+  const reply = section(null, api.publishedReply != null
+    ? html('p', 'cs-panel__note', t(api.publishedReply ? 'editor.access.replyOn' : 'editor.access.replyOff'))
+    : set.add(toggle({
     label: t('cardStudio.replyCard.enable'),
     read: enabled,
     write: value => api.update(design => {

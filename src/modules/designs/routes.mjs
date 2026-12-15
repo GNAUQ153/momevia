@@ -119,7 +119,7 @@ export function registerPublicationRoutes(router, { service, resolveUser, config
     const user = await resolveUser(req, config.jwtSecret);
     requireWriteCapacity(writeLimit, user.sub, res);
     const input = await parseJson(req, 1024 * 1024);
-    const result = await service.publish(user, input);
+    const result = await service.publish(user, input, { locale: requestLocale(req) });
     service.analytics?.published(input.designId, result.gift);
     sendJson(res, result.replayed ? 200 : 201, { ...result, gift: { ...giftSummary(result.gift), ...giftOwnerLinks(config.baseUrl, result.gift) } });
   });

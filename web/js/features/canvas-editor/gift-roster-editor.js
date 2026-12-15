@@ -1,4 +1,5 @@
 import { message, setText, t } from '../../core/i18n.js';
+import { createRosterPreview } from './roster-preview.js';
 import { rosterIssues } from '../../shared/gift-delivery.js';
 import { RECIPIENT_LIMIT } from '../../shared/recipient-naming.js';
 import { readRecipientFile, recipientFileAccept } from '../gifts/recipient-import.js';
@@ -11,7 +12,7 @@ const columns = [
   ['password', 'delivery.privatePassword', 128],
 ];
 
-export function createGiftRosterEditor(draft, signal) {
+export function createGiftRosterEditor(draft, signal, designDocument, assetUrl, anonymous) {
   const list = node('div', { class: 'gift-roster__rows' });
   const heading = node('div', { class: 'gift-roster__head', 'aria-hidden': 'true' },
     ...columns.map(([key, label]) => node('span', {}, message(label), key === 'name' ? requiredMark() : null)));
@@ -26,10 +27,13 @@ export function createGiftRosterEditor(draft, signal) {
     node('p', { id: 'gift-roster-file-help', class: 'gift-roster__help' }, message('delivery.fileHelp')),
     fileStatus, node('div', { class: 'gift-roster__grid' }, heading, list), status);
   const rows = draft.rows;
+  const preview = createRosterPreview(designDocument, assetUrl, rows, signal, anonymous);
+  root.append(node('p', { class: 'gift-roster__help' }, message('delivery.saveReminder')));
+  if (preview) root.append(preview.root);
   const rendered = [];
   let reading = false;
 
-  function validate({ showEmpty = false } = {}) {
+  function validate({ showEmpty = false, layoutChanged = true } = {}) {
     const issues = rosterIssues(rows);
     for (const [index, view] of rendered.entries()) {
       const row = rows[index];
@@ -49,6 +53,7 @@ export function createGiftRosterEditor(draft, signal) {
     const ambiguous = issues.filter(issue => issue === 'delivery.ambiguousName').length;
     setText(status, ambiguous ? message('delivery.nameConflictCount', { count: ambiguous + duplicates })
       : duplicates ? message('delivery.duplicateCount', { count: duplicates }) : '');
+    if (!showEmpty && layoutChanged) preview?.update();
     add.disabled = rows.length >= RECIPIENT_LIMIT;
     return issues.findIndex(Boolean);
   }
@@ -62,8 +67,8 @@ export function createGiftRosterEditor(draft, signal) {
         value: row[key], maxlength: max, autocomplete: key === 'password' ? 'new-password' : 'off',
         'aria-required': key === 'name' ? 'true' : null,
         'aria-describedby': feedback.id });
-      input.addEventListener('input', () => { row[key] = input.value; validate(); }, { signal });
-      input.addEventListener('blur', () => { view.touched = true; validate(); }, { signal });
+      input.addEventListener('input', () => { row[key] = input.value; validate({ layoutChanged: key !== 'password' }); }, { signal });
+      input.addEventListener('blur', () => { view.touched = true; validate({ layoutChanged: false }); }, { signal });
       inputs[key] = input;
       const control = field(message(label), input);
       if (key === 'name') control.firstElementChild.append(requiredMark());
@@ -117,7 +122,7 @@ export function createGiftRosterEditor(draft, signal) {
   }, { signal });
   validate();
 
-  return { root, read() {
+  return { root, preview, read() {
     if (reading) return null;
     if (!rows.length) {
       setText(status, message('delivery.empty'));

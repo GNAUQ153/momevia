@@ -66,6 +66,15 @@ export class MySqlDesignsRepository {
     });
     return { items: items.map(row => trash ? { ...draftRow(row), archivedAt: iso(row.archived_at) } : draftRow(row)), pagination };
   }
+  // Bản thiết kế chỉ có dòng design_versions khi xuất bản, nên không có dòng nào nghĩa là chưa gửi lần nào.
+  async unpublished(ownerId, ids) {
+    const [rows] = await this.client.execute(
+      `SELECT d.id,d.title FROM designs d WHERE d.owner_id=? AND d.archived_at IS NULL AND d.id IN (${ids.map(() => '?').join(',')})
+        AND NOT EXISTS (SELECT 1 FROM design_versions v WHERE v.design_id=d.id)`,
+      [ownerId, ...ids],
+    );
+    return rows.map(row => ({ id: row.id, title: row.title }));
+  }
   async get(ownerId, id) {
     const [rows] = await this.client.execute(
       "SELECT * FROM designs WHERE id=? AND owner_id=? AND archived_at IS NULL LIMIT 1",

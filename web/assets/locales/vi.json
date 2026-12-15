@@ -4055,9 +4055,6 @@
   "editor.library.item.signature-last-chapter": "The Last Chapter – Máy ảnh",
   "editor.library.item.signature-graduation-mixtape": "Graduation Mixtape – Polaroid",
   "editor.library.item.signature-graduation-countdown": "Graduation Countdown – Lịch",
-  "floatingCta.label": "Bắt đầu thiết kế",
-  "floatingCta.create": "Tạo thiệp ngay",
-  "floatingCta.explore": "Khám phá mẫu ngay",
   "catalog.cardType.label": "Loại thiệp",
   "catalog.cardType.all": "Tất cả loại thiệp",
   "catalog.cardType.invitation": "Thiệp mời",
@@ -7991,8 +7988,6 @@
     "other": "Bạn có thể dùng {count} mẫu thiệp mời cùng dịp để tạo thiệp chúc."
   },
   "studio.space.nav.title": "Mục của bạn",
-  "floatingCta.createHint": "Gửi bằng một đường link",
-  "floatingCta.exploreHint": "Phong thư đẹp theo dịp",
   "shell.nav.exploreMenu.all": "Tất cả",
   "shell.nav.exploreMenu.allHint": "Mọi bộ phong thư",
   "shell.nav.exploreMenu.greeting": "Thiệp chúc",

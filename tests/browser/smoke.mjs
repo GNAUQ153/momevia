@@ -105,8 +105,4 @@ async function assertBackgroundInert(page, expected) {
   for (const selector of ['#main', '#site-header', '#site-footer', '.site-tools']) {
     assert.equal(await page.locator(selector).evaluate(node => node.inert), expected, selector);
   }
-  const floatingCta = page.locator('[data-floating-cta]');
-  if (await floatingCta.count()) {
-    assert.equal(await floatingCta.evaluate(node => node.inert), expected, '[data-floating-cta]');
-  }
 }

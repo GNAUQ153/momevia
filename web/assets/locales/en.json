@@ -4066,9 +4066,6 @@
   "editor.library.item.signature-last-chapter": "The Last Chapter – Camera",
   "editor.library.item.signature-graduation-mixtape": "Graduation Mixtape – Polaroid",
   "editor.library.item.signature-graduation-countdown": "Graduation Countdown – Calendar",
-  "floatingCta.label": "Start designing",
-  "floatingCta.create": "Create a card",
-  "floatingCta.explore": "Explore designs",
   "catalog.cardType.label": "Card type",
   "catalog.cardType.all": "All card types",
   "catalog.cardType.invitation": "Invitation",
@@ -8010,8 +8007,6 @@
     "other": "You can use these {count} invitation designs to create a greeting card for the same occasion."
   },
   "studio.space.nav.title": "Your space",
-  "floatingCta.createHint": "Send it as one link",
-  "floatingCta.exploreHint": "Envelopes for any occasion",
   "shell.nav.exploreMenu.all": "All designs",
   "shell.nav.exploreMenu.allHint": "Every envelope set",
   "shell.nav.exploreMenu.greeting": "Greeting cards",

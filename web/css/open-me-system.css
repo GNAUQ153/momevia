@@ -60,8 +60,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
   background: var(--app-accent-soft);
 }
 
-.btn--dark,
-.floating-cta__create {
+.btn--dark {
   background: var(--purple);
   color: var(--white);
 }
@@ -83,8 +82,7 @@ body:not(.is-auth-entry) .auth-panel .auth-submit,
 
 .btn--outline,
 .btn--light,
-.is-home .btn.mkt-secondary,
-.floating-cta__explore {
+.is-home .btn.mkt-secondary {
   background: var(--paper);
   border-color: var(--app-control-border);
   color: var(--purple);

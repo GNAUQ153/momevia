@@ -94,19 +94,16 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- **Hộp thư thiệp ẩn danh**: mỗi người tạo một hộp thư có link riêng (trang `/to/…`); bạn bè đã đăng nhập gửi thiệp mở bằng link thường vào, có thể giấu tên. Chủ hộp thư xem thiệp trong Studio, đánh dấu đã đọc, ẩn thiệp, chặn người gửi hoặc tạm đóng hộp thư. Cần migration `043_card_inboxes` (đã chạy trên production 15/12).
-- **Hộp thoại mua Gói thiệp** nhắc các thiệp khác đã trả gói nhưng chưa gửi lần nào (tối đa 3 thiệp, kèm số người nhận còn lại và link mở trong thẻ mới), vì gói tính theo từng thiệp. Đầu hộp thoại dùng logo Momevia thay cho icon vương miện.
-- **Bảng Vẽ trong Studio** chia ba nhóm có tiêu đề (Dụng cụ, Màu nét vẽ, Độ dày và độ đậm), thêm ô nét mẫu xem trước theo dụng cụ, màu, độ dày, độ đậm và nút **Đặt lại độ dày và độ đậm**. Trên máy tính, độ dày và độ đậm mở sẵn. Nhãn "Thiệp chính" ở thanh biểu tượng nằm một dòng.
-- **Người nhận chia sẻ thiệp lên story** Facebook, Instagram, Zalo. Trang "Món quà đã sẵn sàng" và hộp chia sẻ dùng màu sáng/tối giống các trang khác.
+- Chưa có mục `Unreleased` trong `CHANGELOG.md`.
 
 **Các commit gần nhất trên `main`:**
 
+- `a9b6305` - Implement feature X to enhance user experience and optimize performance (2026-12-15)
 - `fde6ece` - docs(changelog): ghi bù thay đổi 08–15/12 và bắt PR sửa code phải ghi CHANGELOG (2026-12-15)
 - `e110b47` - docs(changelog): update changelog with December 2026 changes and improvements (2026-12-15)
 - `097b418` - chore: gỡ chỉ số mẫu Creator khỏi công cụ đo beta và sửa ghi chú cũ (2026-12-15)
 - `d5c40de` - Merge pull request #95 from GNAUQ153/feat/studio-drawing-and-gift-ux (2026-12-15)
 - `e4c2817` - feat(card-studio): nâng cấp bảng Vẽ và giữ nhãn thanh biểu tượng một dòng (2026-12-15)
-- `e800581` - chore(reference): xoá 2 bản HTML tham khảo không còn dùng, giữ V28 (2026-12-15)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

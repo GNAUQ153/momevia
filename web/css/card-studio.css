@@ -648,6 +648,13 @@
   cursor: crosshair;
 }
 
+.cs-ink-cursor {
+  fill: rgb(255 255 255 / 48%);
+  stroke: #583c82;
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+
 .cs-gradient-controls {
   display: grid;
   gap: 12px;
@@ -4728,6 +4735,17 @@ body.is-designing:has(.cs-workspace) {
   gap: 4px;
 }
 
+.cs-envelope-angle {
+  display: contents;
+}
+
+.cs-tool__mobile-label,
+.cs-panel__mobile-title,
+.cs-rail-page,
+.cs-studio[data-view="envelope"]:not(:has(.cs-env:is(.is-opening, .is-open, .is-folding))) .cs-tool--close {
+  display: none;
+}
+
 .cs-tool {
   display: inline-flex;
   align-items: center;
@@ -5995,6 +6013,12 @@ body.is-designing:has(.cs-workspace) {
   grid-area: count;
 }
 
+.design-filter__adapt {
+  grid-column: 1 / -1;
+  font-size: .75rem;
+  font-weight: 500;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .design-filter:hover {
     border-color: var(--app-accent);
@@ -6343,7 +6367,7 @@ body.is-designing:has(.cs-workspace) {
   }
 
   @supports (appearance: base-select) {
-    .cs-panel__body:has(.cs-section--sticker-picker) .cs-subnav__select {
+    .cs-subnav__select {
       display: flex;
     }
   }
@@ -6611,6 +6635,82 @@ body.is-designing:has(.cs-workspace) {
   --cs-panel-width: 284px;
 }
 
+.cs-ink-info,
+.cs-ink-panel__options[hidden],
+.cs-ink-eraser[hidden] {
+  display: none;
+}
+
+.cs-editor[data-ink-active] {
+  touch-action: none;
+}
+
+.cs-studio[data-tab="draw"] .cs-canvas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.cs-studio[data-tab="draw"] .cs-canvas__tools {
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+.cs-studio[data-tab="draw"] .cs-canvas__view {
+  grid-area: 2 / 1 / 3 / -1;
+  margin-bottom: 0;
+}
+
+.cs-studio[data-tab="draw"] .cs-zoom {
+  position: relative;
+  grid-area: 3 / 2;
+  inset: auto;
+  align-self: center;
+  margin: 3px 8px 3px 0;
+  box-shadow: none;
+  padding-block: 0;
+}
+
+.cs-studio[data-tab="draw"] .cs-ink-info {
+  grid-area: 3 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px 0 14px;
+  color: var(--cs-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.cs-ink-clear {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  background: transparent;
+  border: none;
+  color: var(--cs-ink);
+  font: inherit;
+  font-weight: 600;
+}
+
+.cs-ink-clear:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.cs-ink-eraser {
+  display: grid;
+  gap: 6px;
+}
+
+.cs-ink-eraser .cs-choice {
+  font-weight: 600;
+}
+
 .cs-studio[data-tab="draw"] .cs-panel__head {
   padding: 4px 12px;
 }
@@ -6721,6 +6821,7 @@ body.is-designing:has(.cs-workspace) {
 
 @media (max-width: 860px) {
   .cs-studio[data-tab="draw"] .cs-stage-tabs,
+  .cs-studio[data-tab="draw"] .cs-panel__head::before,
   .cs-studio[data-tab="draw"] .cs-canvas__tools:has(.cs-page-strip[hidden]):not(:has(.cs-tool--close:not([hidden]))) {
     display: none;
   }
@@ -6973,6 +7074,18 @@ body.is-designing:has(.cs-workspace) {
 }
 
 @media (max-width: 560px) and (max-height: 650px) {
+  .cs-studio[data-tab="card"] .cs-canvas__tools:has(.cs-page-strip[hidden]) {
+    padding-block: 0;
+  }
+
+  .cs-studio[data-tab="card"] .cs-panel__head {
+    padding-block: 0;
+  }
+
+  .cs-studio[data-tab="card"] .cs-canvas__view {
+    margin-block: 2px;
+  }
+
   .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-section--sticker-picker) {
     grid-template-rows: 40dvh auto;
   }
@@ -7190,35 +7303,324 @@ body.is-designing:has(.cs-workspace) {
   width: 100%;
 }
 
-/* Màn nhỏ: các mục thanh bên nằm một hàng, lướt ngang khi không đủ chỗ (không hiện thanh cuộn). */
+/* Mỗi lần cuộn dừng ở ranh giới một công cụ. Chừa riêng cột chuyển nhóm. */
 @media (max-width: 860px) {
+  .cs-studio__tools {
+    container: studio-tools / inline-size;
+  }
+
   .cs-rail {
+    --slots: 3;
     display: grid;
+    grid-column: 1;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(64px, max-content);
-    gap: 6px;
-    padding-inline: 4px;
+    grid-auto-columns: calc(100% / var(--slots));
+    margin-inline-end: 44px;
+    gap: 0;
+    padding-inline: 0;
     overflow-x: auto;
+    scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
 
-  .cs-rail::-webkit-scrollbar {
-    display: none;
+  .cs-rail-page {
+    grid-area: 2 / 1;
+    align-self: stretch;
+    justify-self: end;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    border: 0;
+    border-inline-start: 1px solid var(--cs-line);
+    border-block-start: 1px solid var(--cs-line);
+    background: var(--mode-panel, #faf7fc);
+    color: var(--mode-text, #5631a4);
+  }
+
+  .cs-rail-page[data-end] svg {
+    transform: rotate(180deg);
   }
 
   .cs-rail__item {
+    min-width: 0;
+    scroll-snap-align: start;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    padding: 2px 8px;
+    padding: 2px 0;
     text-align: center;
   }
 
   /* Nhãn một dòng để thanh dưới luôn thấp, chừa chỗ cho bảng chỉnh sửa. */
   .cs-rail__item .cs-rail__label {
     white-space: nowrap;
-    font-size: .75rem;
+    font-size: .6875rem;
     line-height: 1.1;
+  }
+
+  @container studio-tools (min-width: 312px) {
+    .cs-rail {
+      --slots: 4;
+    }
+  }
+
+  @container studio-tools (min-width: 384px) {
+    .cs-rail {
+      --slots: 5;
+    }
+  }
+
+  @container studio-tools (min-width: 490px) {
+    .cs-rail {
+      --slots: 6;
+    }
+
+    .cs-rail__item .cs-rail__label {
+      font-size: .75rem;
+    }
+  }
+
+  @container studio-tools (min-width: 670px) {
+    .cs-rail {
+      --slots: 9;
+      margin-inline-end: 0;
+    }
+
+    .cs-rail-page {
+      display: none;
+    }
+  }
+}
+
+/* Studio dọc: tên và trạng thái dùng trọn dòng trên, các lệnh nằm cùng dòng dưới. */
+@media (max-width: 860px) and (min-height: 501px) {
+  .cs-studio .cs-topbar:not(:has(.cs-set-fields)) {
+    grid-template-columns: auto auto minmax(0, 1fr) 44px;
+    grid-template-areas: "start start start theme" "logo history actions actions";
+    padding: 2px 8px;
+    gap: 1px 5px;
+  }
+
+  .cs-topbar:not(:has(.cs-set-fields)) .cs-topbar__brand {
+    display: contents;
+  }
+
+  .cs-topbar:not(:has(.cs-set-fields)) .cs-topbar__actions {
+    container: studio-actions / inline-size;
+  }
+
+  .cs-topbar__brand .brand {
+    grid-area: logo;
+    justify-content: center;
+  }
+
+  .cs-topbar__brand .color-mode-toggle {
+    grid-area: theme;
+  }
+
+  .cs-topbar__history {
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .cs-topbar__actions {
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .cs-topbar__history .cs-top-button {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .cs-topbar__history .cs-top-button:disabled {
+    opacity: .6;
+    cursor: default;
+  }
+
+  .cs-topbar__doc .editor-title {
+    min-height: 28px;
+    padding-block: 2px;
+    padding-inline-end: 24px;
+    background-position: right 4px center;
+  }
+
+  .cs-topbar__doc .editor-title:focus {
+    font-size: 16px;
+    text-overflow: clip;
+  }
+
+  .cs-topbar__doc .editor-save-status {
+    font-size: 11px;
+  }
+
+  .cs-panel__head {
+    position: relative;
+    cursor: ns-resize;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    padding: 3px 10px 1px 16px;
+  }
+
+  .cs-panel__head::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 5px;
+    left: calc(50% - 19px);
+    width: 38px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--cs-line-strong);
+    pointer-events: none;
+  }
+
+  .cs-panel__title {
+    font: 650 15px/1.3 "Be Vietnam Pro", system-ui, sans-serif;
+  }
+
+  .cs-panel__title:has(.cs-panel__mobile-title) .cs-panel__name {
+    display: none;
+  }
+
+  .cs-panel__mobile-title {
+    display: inline;
+  }
+
+  .cs-studio[data-panel-tall]:not([data-panel-collapsed]) .cs-studio__tools {
+    grid-template-rows: min(53dvh, max(180px, 100dvh - 360px), 520px) auto;
+  }
+
+  /* Dành một dòng cho thao tác xoay và thu phóng, ngoài vùng kéo phong thư. */
+  .cs-studio[data-view="envelope"] .cs-canvas__view {
+    margin-bottom: 52px;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas__tools .cs-stage-tabs {
+    flex: 1;
+    width: auto;
+    max-width: none;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas__actions {
+    gap: 0;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas__actions .cs-tool span {
+    display: inline;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas__actions :is(.is-primary, .cs-tool--close) {
+    width: 106px;
+  }
+
+  .cs-studio[data-view="envelope"]:has(.cs-env:is(.is-opening, .is-open, .is-folding)) .cs-envelope-tools > .is-primary {
+    display: none;
+  }
+
+  .cs-envelope-angle {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    gap: 4px;
+    inset-block-end: 4px;
+    inset-inline-start: 8px;
+  }
+
+  .cs-studio .cs-canvas__tools .cs-envelope-angle .cs-tool {
+    padding-inline: 8px;
+    font-size: 12px;
+    gap: 4px;
+    border-color: transparent;
+  }
+
+  .cs-studio[data-view="envelope"]:not([data-tab="draw"]) .cs-canvas > .cs-zoom {
+    flex-direction: row;
+    inset-block-end: 3px;
+    inset-inline-end: 8px;
+    padding: 0;
+    gap: 0;
+    box-shadow: none;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas > .cs-zoom .cs-zoom__menu {
+    inset-block-end: calc(100% + 4px);
+  }
+
+  .cs-studio[data-view="envelope"] .cs-zoom__step,
+  .cs-studio[data-view="envelope"] .cs-zoom__value {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  /* Thư đóng nằm giữa. Khi mở vẫn tính đủ chỗ cho nắp và vật phẩm nhô ra. */
+  .cs-canvas__envelope .cs-experience:not([data-cover]):has(> .cs-experience__hint:not([hidden])):not(:has(.cs-env-stage[data-envelope-pose])) {
+    --scene-top: var(--scene-bottom);
+    --env-width: min(calc(540px * var(--cs-zoom, 1)), 86cqw, 106cqh);
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-canvas {
+    container: studio-canvas / size;
+  }
+
+  @container studio-canvas (height < 260px) {
+    .cs-studio[data-view="envelope"] .cs-canvas__tools {
+      padding-block: 0;
+    }
+
+    .cs-studio[data-view="envelope"] .cs-stage-tabs {
+      padding-block: 0;
+      border-block: 0;
+    }
+
+    .cs-studio[data-view="envelope"] .cs-canvas__view {
+      margin-block: 0 50px;
+    }
+
+    .cs-studio[data-view="envelope"] .cs-zoom__step {
+      display: grid;
+    }
+  }
+}
+
+@container studio-actions (min-width: 232px) {
+  .cs-topbar__actions:not(:has([data-editor-action="save-draft"])) [data-editor-action="preview"].is-preview {
+    width: auto;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .cs-topbar__actions:not(:has([data-editor-action="save-draft"])) [data-editor-action="preview"].is-preview span {
+    display: inline;
+  }
+}
+
+@container studio-actions (min-width: 282px) {
+  .cs-topbar__actions [data-editor-action="preview"].is-preview {
+    width: auto;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .cs-topbar__actions [data-editor-action="preview"].is-preview span {
+    display: inline;
+  }
+}
+
+@media (max-width: 380px) and (min-height: 501px) {
+  .cs-topbar__doc .editor-title {
+    font-size: 12.5px;
+  }
+
+  .cs-topbar .cs-top-button.is-primary {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+
+  .cs-studio .cs-canvas__tools .cs-envelope-angle .cs-tool {
+    padding-inline: 3px;
   }
 }
 

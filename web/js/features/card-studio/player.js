@@ -1,4 +1,4 @@
-import { t } from '../../core/i18n.js';
+import { message, setText, t } from '../../core/i18n.js';
 import { displayRecipient } from '../../shared/recipient-naming.js';
 import { stickerById, studioStickerReference, visibleDetailBlocks } from '../../shared/card-studio/index.js';
 import { detailCustomPages, detailsMode, renderDetails } from './render/details.js';
@@ -75,10 +75,10 @@ function floatingAction(label, className) {
  * Trình phát Card Studio cho Xem trước và trang người nhận; cùng giao diện với mountPlayer của Canvas.
  * Thiệp mời: chạm vào thiệp chính là thấy nội dung thiệp, lướt xuống đọc tiếp nội dung chi tiết (lịch trình, lịch, địa điểm…)
  * và hai nút xác nhận tham dự. `details` mang biểu mẫu RSVP và lời hồi đáp gắn vào vùng đó.
- * Thiệp chúc: không có vùng cuộn; `reply` mở biểu mẫu hồi âm trong hộp thoại từ nút trên phong thư.
+ * Thiệp chúc có thể có biểu mẫu và danh sách hồi đáp riêng bên dưới thiệp chính.
  * @returns {{ reset: () => void, goToScene: () => void, updatePreviewCopy: (document: object) => void, sceneId: string, dispose: () => void }}
  */
-export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', onRsvp, details, reply }) {
+export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', onRsvp, details, reply, replyList }) {
   root.classList.add('cs-player');
   root.dataset.mode = mode;
   const design = document.cardStudio;
@@ -91,9 +91,12 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
 
   // Dựng một lần rồi giữ lại: biểu mẫu RSVP và nhạc giữ nguyên trạng thái mỗi lần mở lại thiệp.
   function detailsElement() {
-    if (!hasDetails && !reply) return null;
-    detailsView ??= renderDetails(document, { assetUrl, mountRsvp: details?.mountRsvp, mountReply: details?.mountReply,
-      text: element => cardText(document, element), responsePage: true, mountResponse: reply });
+    if (!hasDetails && !reply && !replyList) return null;
+    if (!detailsView) {
+      detailsView = renderDetails(document, { assetUrl, mountRsvp: details?.mountRsvp, mountReply: details?.mountReply,
+        text: element => cardText(document, element), responsePage: true, mountResponse: reply });
+      replyList?.(detailsView.element);
+    }
     return detailsView.element;
   }
   const experience = new CardExperience(root, {
@@ -114,6 +117,13 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
   });
   cue?.addEventListener('click', () => experience.openDetails(cue));
   if (cue) experience.element.append(cue);
+  if (mode === 'public' && !invitation && design.items.card.enabled) {
+    const read = floatingAction('', 'cs-player__read');
+    setText(read, message('cardStudio.player.readHint'));
+    read.addEventListener('click', () => experience.openItem('card', read));
+    read.hidden = false;
+    experience.element.append(read);
+  }
   experience.render(document);
   let current = document;
   return {

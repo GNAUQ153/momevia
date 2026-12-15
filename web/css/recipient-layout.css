@@ -137,6 +137,77 @@ body.is-playing-gift .recipient-section--card > .recipient-shell {
   border-radius: 0;
 }
 
+/* Chừa chỗ cho nút story cả khi cuộn và khi bàn phím đưa tiêu điểm vào biểu mẫu. */
+.recipient-shell:has(> .recipient-share:not(.recipient-share--flow, [hidden])) {
+  --recipient-share-space: calc(56px + max(16px, env(safe-area-inset-bottom)));
+}
+html[data-color-mode="dark"] .recipient-section--card .recipient-share__button {
+  color: var(--mode-text);
+  border-color: var(--mode-edge);
+  background: var(--mode-panel);
+}
+.recipient-player-host .cs-viewer:has(> .cs-viewer__stage.is-scroll) {
+  padding-bottom: max(clamp(16px, 4cqi, 40px), var(--recipient-share-space, 0px));
+}
+.recipient-player-host .cs-experience:has(> .cs-player__read) {
+  --scene-reserve: 0px;
+}
+.recipient-player-host .cs-experience:has(> .cs-player__read):has(.cs-env__items.is-settled) {
+  --scene-reserve: calc(56px + var(--recipient-share-space, 0px));
+}
+.recipient-player-host .cs-experience > .cs-player__read {
+  bottom: calc(8px + var(--recipient-share-space, 0px));
+}
+.recipient-player-host .cs-experience:not(:has(.cs-env__items.is-settled)) > .cs-player__read,
+.recipient-player-host .cs-viewer:not([hidden]) ~ .cs-player__read {
+  display: none;
+}
+
+.recipient-replies {
+  padding: 20px 16px;
+  background: var(--mode-panel, #fff);
+  color: var(--mode-text, #281e33);
+  overflow-wrap: anywhere;
+  border-top: 1px dashed currentColor;
+  text-align: start;
+}
+.recipient-replies__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recipient-replies h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.recipient-replies button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-size: .875rem;
+}
+.recipient-replies :is([role="status"]:empty, [hidden]) {
+  display: none;
+}
+.recipient-replies article {
+  margin-block: 12px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.recipient-replies time {
+  margin-inline-start: 8px;
+  font-size: .8rem;
+}
+.recipient-replies p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+
 /* Short public invitations keep their artwork and open event details in a separate step. */
 .recipient-event-actions:not([hidden]), .recipient-event-navigation {
   display: flex;

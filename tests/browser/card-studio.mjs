@@ -12,6 +12,8 @@ import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
 import { checkRecipientSwitch } from './recipient-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
+import { checkMobileTools } from './studio-mobile-tools.mjs';
+import { checkInkDrawing } from './card-ink.mjs';
 import { checkGuestCard } from './guest-card.mjs';
 import { checkPlanAppearance } from './card-plan-appearance.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
@@ -236,6 +238,35 @@ async function openFold(scope, name) {
   if (!await fold.evaluate(node => node.open)) await fold.locator(':scope > summary').click();
 }
 
+// Cùng bản nháp đã chọn tự điền: đường dẫn mới vẫn hỏi tên khi không có quyền hồi đáp.
+async function checkSelfEntry(context, recipient, designUrl) {
+  const sender = await context.newPage();
+  try {
+    await sender.goto(designUrl);
+    await sender.locator('.cs-rail__item[data-tab="card"]').click();
+    const panel = sender.locator('.cs-panel');
+    await openFold(panel, 'Thông tin gửi thiệp');
+    assert(await panel.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).isChecked());
+    await sender.locator('.cs-studio [data-editor-action="publish"]').click();
+    await confirmGiftAccess(sender, { send: 'disabled' });
+    await sender.waitForURL(/\/success\//);
+    await recipient.goto(await sender.locator('#share-link').inputValue());
+    const gate = recipient.locator('[data-recipient-gate]');
+    await gate.getByLabel('Tên bạn muốn ghi trên thiệp').fill('Quỳnh Anh');
+    await gate.getByRole('button', { name: 'Mở thiệp', exact: true }).click();
+    const player = recipient.locator('.cs-player');
+    await player.locator('.cs-env__seal').click();
+    await clickExposed(player.locator('.cs-env__items.is-risen [data-item="card"]'), recipient);
+    const viewer = player.locator('.cs-viewer:not([hidden])');
+    await viewer.getByText('Quỳnh Anh', { exact: true }).waitFor();
+    assert.equal(await viewer.locator('[data-response-page]').count(), 0);
+    await sender.reload();
+    await sender.locator('.recipient-result strong').filter({ hasText: /^Quỳnh Anh$/ }).waitFor();
+  } finally {
+    await sender.close();
+  }
+}
+
 export async function runCardStudioBrowser(base, { email = 'env-qa@example.test', password = 'EnvFixturePass123' } = {}) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   const shot = async (page, name) => {
@@ -243,6 +274,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
   };
   try {
     await checkEnvelopePaper(browser, base);
+    await checkInkDrawing(browser, base);
     const guestContext = await browser.newContext({ viewport: { width: 1400, height: 900 }, reducedMotion: 'reduce' });
     try { await checkGuestCard(await guestContext.newPage(), base); } finally { await guestContext.close(); }
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1413,6 +1445,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (width === 390) await shot(page, 'studio-enclosed-sticker-mobile.png');
       await tab('envelope').click();
       await tab('envelope').locator('.cs-rail__label').waitFor();
+      const envelopePicker = panel.getByRole('combobox', { name: 'Phong thư', exact: true });
+      assert(await envelopePicker.evaluate(control => {
+        const style = globalThis.getComputedStyle(control);
+        return control.getBoundingClientRect().height >= 44 && (style.appearance !== 'base-select'
+          || (style.display === 'flex' && style.alignItems === 'center' && style.flexDirection === 'row'));
+      }), 'Tên mục và mũi tên chọn phong thư cùng hàng ở ' + width + 'px');
       const mobilePanelBox = await panel.boundingBox();
       const mobileRailBox = await rail.boundingBox();
       assert(mobileRailBox.height <= 64, 'Mobile tools fit on one row');
@@ -1428,6 +1466,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       const stage = studio.locator('.cs-canvas__view');
       const initial = await stage.boundingBox();
       assert(initial && initial.height > 120);
+      await checkMobileTools(studio);
       assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width);
       for (const name of ['preview', 'publish']) {
         const box = await action(name).boundingBox();
@@ -1856,6 +1895,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await widePlayer.locator('.cs-viewer').waitFor({ state: 'hidden' });
     await checkRecipientSwitch(wide, link, firstToken, 'Lan Anh');
     await wideContext.close();
+    await checkSelfEntry(context, recipient, base + '/design/' + designId);
     await checkGiftPasswordBrowser(browser, page, recipient, base + '/design/' + designId);
     assert.deepEqual(recipientErrors, []);
     assert.deepEqual(errors, []);

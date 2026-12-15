@@ -104,6 +104,7 @@ function filterOption(type, name, value, label, count) {
     <input type="${type}" name="${name}" value="${e(value)}" />
     <span class="design-filter__label">${label}</span>
     <span class="design-filter__count" aria-hidden="true">${count}</span>
+    ${isType ? `<small class="design-filter__adapt" hidden>${text('designSets.filters.adaptable')}</small>` : ''}
     ${isType ? icon(value === 'invitation' ? 'calendar' : 'heart', 18) : ''}
   </label>`;
 }
@@ -229,8 +230,10 @@ export function mountDesignSetFilters(root, signal) {
     const adapt = cardType && matchingThemes.length > 0 && canAdapt(cardType);
     const matching = !cardType || adapt ? matchingThemes : matchingThemes.filter(card => card.dataset.mode === cardType);
     for (const radio of radios) {
-      const total = canAdapt(radio.value) ? matchingThemes.length : matchingThemes.filter(card => card.dataset.mode === radio.value).length;
+      const adapted = canAdapt(radio.value);
+      const total = adapted ? matchingThemes.length : matchingThemes.filter(card => card.dataset.mode === radio.value).length;
       radio.parentElement.querySelector('.design-filter__count').textContent = total;
+      radio.parentElement.querySelector('.design-filter__adapt').hidden = !adapted || !total;
     }
     const shown = matching.length;
     page = Math.min(page, Math.max(1, Math.ceil(shown / EXPLORE_PAGE_SIZE)));

@@ -145,6 +145,9 @@ test('Desktop and mobile occasion links open the right sets and keep the chosen 
   }
   for (const key of Object.keys(expected)) assert(seen.has(key), key);
   open('/explore?style=birthday&cardType=invitation');
+  const adapted = mode => root.querySelector('input[value="' + mode + '"]').parentElement.querySelector('.design-filter__adapt');
+  assert.equal(adapted('invitation').hidden, false);
+  assert.equal(adapted('greeting').hidden, true);
   root.querySelector('input[value="y2k"]').click();
   assert.equal(links()[0].get('type'), 'invitation');
   root.querySelector('input[value="greeting"]').click();

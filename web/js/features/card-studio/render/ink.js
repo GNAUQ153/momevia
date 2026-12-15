@@ -15,6 +15,10 @@ export function inkPath(stroke) {
 }
 
 export function traceInk(path, points) {
+  path.setAttribute('d', inkData(points));
+}
+
+export function inkData(points) {
   const [x, y] = points;
   let shape = `M${x} ${y}`;
   for (let i = 2; i < points.length - 2; i += 2) {
@@ -22,5 +26,5 @@ export function traceInk(path, points) {
   }
   // A short segment also renders a dot when the pointer doesn't move.
   const end = points.length > 2 ? points.slice(-2) : [x + .01, y];
-  path.setAttribute('d', shape + `L${end[0]} ${end[1]}`);
+  return shape + `L${end[0]} ${end[1]}`;
 }

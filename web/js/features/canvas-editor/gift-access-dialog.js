@@ -6,6 +6,15 @@ import { setText, t } from "../../core/i18n.js";
 import { field, node, requiredMark, select, trapDialog } from "./dom.js";
 import { createGiftRosterEditor } from './gift-roster-editor.js';
 
+// Giữ các dòng đang soạn khi quay lại hộp thoại, trừ khi đã đổi cách ghi tên hoặc nhập danh sách khác trong Studio.
+export function deliveryDraftFor(personalization, previous) {
+  const source = JSON.stringify(personalization ?? null);
+  if (previous?.source === source) return previous;
+  const names = personalization?.mode === 'list' ? personalization.names ?? [] : [];
+  return { source, mode: names.length ? 'roster' : 'single',
+    rows: names.map(({ name }) => ({ name, displayName: '', password: '' })) };
+}
+
 export function replyChoices(design) {
   if (design?.items?.card?.enabled === false) return { send: 'disabled', reason: 'editor.access.noCard' };
   if (design?.mode === 'invitation') {
@@ -39,6 +48,8 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   const read = readField.querySelector("select");
   const replyNote = node('p', { class: 'gift-access-note', role: 'status' });
   const rosterNote = node('p', { class: 'gift-access-note' }, message('editor.access.sharedLink'));
+  const selfNote = node('p', { class: 'gift-access-note' }, message('editor.access.selfName'));
+  const reviewNote = node('p', { class: 'gift-access-note' }, message('editor.access.reviewNames'));
   const roster = createGiftRosterEditor(deliveryDraft, lifetime.signal);
   const modes = ['single', 'roster'].map(mode => {
     const radio = node('input', { type: 'radio', name: 'delivery-mode', value: mode });
@@ -75,6 +86,8 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       node('div', {}, ...modes)),
     roster.root,
     rosterNote,
+    selfNote,
+    reviewNote,
     node("div", { class: "gift-access-permissions" }, sendField, readField),
     replyNote,
     node("div", { class: "gift-access-password" },
@@ -119,6 +132,9 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   }, form);
   const modeField = form.querySelector('.gift-delivery-mode');
   const passwordBlock = form.querySelector('.gift-access-password');
+  const selfEntry = () => !deliver.checked && deliveryDraft.mode === 'single' && designDocument?.personalization?.mode === 'self';
+  const linkOption = read.querySelector('option[value="link"]');
+  let receiptScoped = false;
   const updateDelivery = () => {
     // Hộp thư mở thiệp bằng link thường: không chọn danh sách người nhận hay mật khẩu.
     const toInbox = deliver.checked;
@@ -132,6 +148,13 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     modeField.hidden = passwordBlock.hidden = toInbox;
     roster.root.hidden = deliveryDraft.mode !== 'roster';
     rosterNote.hidden = roster.root.hidden;
+    selfNote.hidden = !selfEntry();
+    const scoped = !selfNote.hidden || !roster.root.hidden;
+    reviewNote.hidden = !scoped;
+    // Khi chuyển sang liên kết chung, không tự mở rộng quyền đọc của từng khách.
+    if (receiptScoped && !scoped && read.value === 'link') read.value = '';
+    receiptScoped = scoped;
+    setText(linkOption, message(scoped ? 'editor.access.sameRecipient' : 'editor.access.anyReader'));
     dialog.classList.toggle('gift-access-dialog--roster', !roster.root.hidden);
     setText(protectionLabel, message(roster.root.hidden ? 'gift.password.optional' : 'delivery.commonPassword'));
   };
@@ -164,7 +187,9 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       const access = { open: "link", send: send.value, read: read.disabled ? "sender" : read.value };
       const rows = deliveryDraft.mode === 'roster' ? roster.read() : null;
       if (deliveryDraft.mode === 'roster' && !rows) return;
-      result = { access, delivery: { mode: deliveryDraft.mode, ...(rows ? { rows } : {}) },
+      // Không truyền delivery để máy chủ dùng chế độ self của bản nháp. Single luôn ép tên thủ công.
+      const delivery = { mode: deliveryDraft.mode, ...(rows ? { rows } : {}) };
+      result = { access, ...(selfEntry() ? {} : { delivery }),
         ...(protect.checked ? { password: password.value } : {}), anonymous: anonymous.checked, inbox: deliver.checked };
       password.value = '';
       close();

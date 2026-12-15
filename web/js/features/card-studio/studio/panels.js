@@ -496,10 +496,13 @@ function cardPanel(api, set) {
   // Thiệp chúc là một tấm thiệp duy nhất; thiệp mời đặt thông tin quan trọng nhất ở đây, phần còn lại ở Nội dung chi tiết.
   // Thiệp chúc cũ đã có nhiều trang vẫn quản lý được các trang đó.
   const legacyPages = !invitation && cardPages(api.document().cardStudio).length > 1;
+  const details = folded('cardStudio.sendNotice.details',
+    ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
+    ...(api.publishedEdit ? [] : recipientModes(api, set)));
+  const design = api.document().cardStudio;
+  details.open = !design.templateId && !design.card.elements.length && !layersFold.open;
   return [
-    folded('cardStudio.sendNotice.details',
-      ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
-      ...(api.publishedEdit ? [] : recipientModes(api, set))),
+    details,
     insert,
     legacyPages ? pageTools(api, set) : null,
     layersFold,
@@ -1743,9 +1746,10 @@ function recipientModes(api, set) {
     const plan = api.cardPlan();
     const names = current === 'list' ? api.document().personalization.names ?? [] : [];
     tools.hidden = current !== 'list';
-    hint.hidden = current === 'manual' || (current === 'self' && !plan);
+    hint.hidden = current === 'manual';
     hint.textContent = current === 'list' ? t('cardStudio.recipients.listCount', { count: names.length })
-      : current === 'self' && plan ? t('cardStudio.recipients.selfFree', { count: plan.settings.freeSelfRecipients }) : '';
+      : current === 'self' ? t('cardStudio.recipients.selfPreview') : '';
+    if (current === 'self' && plan) hint.textContent += ' ' + t('cardStudio.recipients.selfFree', { count: plan.settings.freeSelfRecipients });
     if (current === 'list' && plan) hint.textContent += ' ' + t('cardStudio.recipients.listPlan', {
       count: plan.settings.baseRecipients, price: { format: 'currency', value: plan.settings.basePriceVnd } });
     preview.replaceChildren(...names.slice(0, 8).map(item => html('li', '', item.name)));

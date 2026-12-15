@@ -7,6 +7,17 @@ import { icon } from './icons.js';
 const tools = [...Object.keys(INK_TOOLS), 'eraser'];
 const colors = ['#292037', '#5941a0', '#ca425d', '#225ba0', '#247358', '#f9ce54', '#ffffff'];
 
+export function inkSettings() {
+  return { tool: 'pen', color: colors[0], ...INK_TOOLS.pen, pens: {}, eraseMode: 'part', eraseSize: 24 };
+}
+
+export function selectInkTool(settings, tool) {
+  if (settings.tool === tool) return;
+  if (settings.tool !== 'eraser') settings.pens[settings.tool] = { width: settings.width, opacity: settings.opacity };
+  settings.tool = tool;
+  if (tool !== 'eraser') Object.assign(settings, settings.pens[tool] ?? INK_TOOLS[tool]);
+}
+
 function slider(label, field, settings, min, max, unit) {
   const input = html('input');
   input.type = 'range';
@@ -47,14 +58,20 @@ export function inkPanel(settings) {
   const details = html('details', 'cs-settings-fold cs-ink-settings',
     summary, sliders);
   options.append(set.add(palette), details);
-  const eraseHint = html('p', 'cs-panel__note', t('cardStudio.ink.eraseHint'));
+  const mode = choices({
+    label: t('cardStudio.ink.tool.eraser'), columns: 2,
+    options: [['part', t('cardStudio.ink.erasePart')], ['stroke', t('cardStudio.ink.eraseStroke')]],
+    read: () => settings.eraseMode, write(value) { settings.eraseMode = value; set.update(); },
+  });
+  mode.node.firstElementChild.classList.add('visually-hidden');
+  const eraser = html('div', 'cs-ink-eraser', set.add(mode),
+    set.add(slider(t('cardStudio.ink.eraseSize'), 'eraseSize', settings, 6, 80, ' px')));
   const toolPicker = choices({ label: t('cardStudio.ink.tool'), columns: tools.length,
     options: tools.map(tool => [tool, t(`cardStudio.ink.tool.${tool}`), icon(tool === 'pen' ? 'draw' : tool, 19)]),
     read: () => settings.tool,
     write(tool) {
       if (settings.tool === tool) return;
-      settings.tool = tool;
-      Object.assign(settings, INK_TOOLS[tool]);
+      selectInkTool(settings, tool);
       set.update();
     },
   });
@@ -62,9 +79,9 @@ export function inkPanel(settings) {
   set.add({ node: toolPicker.node, update() {
     toolPicker.update();
     options.hidden = settings.tool === 'eraser';
-    eraseHint.hidden = !options.hidden;
+    eraser.hidden = !options.hidden;
   } });
-  const panel = section(null, toolPicker.node, options, eraseHint);
+  const panel = section(null, toolPicker.node, options, eraser);
   panel.classList.add('cs-ink-panel');
   return { set, nodes: [panel] };
 }

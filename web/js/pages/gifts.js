@@ -62,6 +62,7 @@ export function createGiftViews({
     const primaryInvited = gift.access?.open === "invite" || (Boolean(gift.deliveryMode) && Boolean(gift.inviteUrl));
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const sharedLink = !gift.inviteUrl;
+    const namedRecipients = gift.recipientMode === 'self' || gift.deliveryMode === 'roster';
     const { story, facebook } = socialActions(gift);
     const shareLink = (url, invited, primary) => {
       const title = sharedLink ? "gift.share.sharedLink" : invited ? "gift.share.invite" : "gift.share.public";
@@ -69,7 +70,8 @@ export function createGiftViews({
       const share = typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ url }));
       const linkLabel = primary ? "gift.share.link" : title;
       const rights = giftLinkDescriptionKeys(gift.access, invited, gift.passwordProtected, gift)
-        .filter(key => key !== 'gift.share.rights.open' && !(passwordNote && key === 'gift.password.openWithPassword'));
+        .filter(key => key !== 'gift.share.rights.open' && !(passwordNote && key === 'gift.password.openWithPassword'))
+        .map(key => namedRecipients && key === 'gift.share.rights.read' ? 'editor.access.sameRecipient' : key);
       return `<section class="share-option"><h2>${text(title)}</h2><p>${rights.map(key => text(key)).join(' ')}</p>
         <div class="share-link" data-copy-container>
           ${inputMarkup({ id: primary ? 'share-link' : null, 'data-copy-value': true, readonly: true, value: url, 'aria-label': message(linkLabel) })}
@@ -82,6 +84,7 @@ export function createGiftViews({
     };
     return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon("check", 35)}</span>
       <h1>${text("gift.share.ready")}</h1>
+      ${gift.recipientMode === 'self' ? `<p>${text('editor.access.selfName')}</p>` : ''}
       ${passwordNote}
       ${sharedLink ? '' : `<div class="sender-share-guide" role="group" ${attr('aria-label', 'gift.share.guide.label')}>
         <ol>
@@ -98,7 +101,7 @@ export function createGiftViews({
       ${story}
       ${primaryInvited && gift.deliveryMode ? facebook : ''}
       <div class="success-buttons">${ownerGiftActions(gift)}</div>
-      ${gift.deliveryMode === 'roster' || (gift.deliveryMode === 'single' && gift.hasAttendance) ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
+      ${namedRecipients || (gift.deliveryMode === 'single' && gift.hasAttendance) ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
     </div></div></section>`;
   }
 

@@ -42,9 +42,17 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
+  border: 1px solid var(--plan-line);
   border-radius: 14px;
-  background: linear-gradient(140deg, var(--plan-accent), var(--plan-pink));
-  color: #ffffff;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgb(107 61 138 / 0.12);
+}
+
+/* Logo Momevia thay cho icon vương miện: chữ "m" hồng nằm trên ô trắng. */
+.card-plan-dialog__mark img {
+  display: block;
+  width: 2.25rem;
+  height: auto;
 }
 
 .card-plan-dialog__usage {

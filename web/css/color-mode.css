@@ -473,6 +473,11 @@ html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step
   background: var(--mode-active);
 }
 
+html[data-color-mode="dark"] .card-plan-dialog__mark {
+  background: var(--mode-raised);
+  box-shadow: none;
+}
+
 html[data-color-mode="dark"] .card-plan-dialog__error {
   color: var(--mode-pink);
 }

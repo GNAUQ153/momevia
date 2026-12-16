@@ -1043,7 +1043,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     }, await nameBox.elementHandle());
     assert.equal(await recipientField.inputValue(), longName, 'Thu chữ trong khung, không cắt tên đã nhập');
     await recipientField.fill('Minh Anh');
-    assert.equal(await saveStatus.getAttribute('data-tone'), 'pending');
+    // Autosave can already be writing when Playwright returns from fill().
+    assert.match(await saveStatus.getAttribute('data-tone'), /^(pending|saving|saved)$/);
     assert.equal((await cardArea.boundingBox()).y, canvasTop);
     await recipientField.press('Home');
     await recipientField.press('Delete');
@@ -1640,8 +1641,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const wav = Buffer.from(encodeWav(Float32Array.from({ length: 88200 }, (_, i) => .12 * Math.sin(i * .063))));
     await panel.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: wav });
     await panel.getByText('Đã kèm âm thanh của bạn.').waitFor();
-    await panel.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill('Bài của tụi mình');
-    for (let attempt = 0; attempt < 40 && (await read()).document.cardStudio.items.record?.title !== 'Bài của tụi mình'; attempt++) await page.waitForTimeout(250);
+    const recordTitle = 'Bài của tụi mình';
+    const recordSaved = page.waitForResponse(response => response.url().endsWith(`/designs/designs/${designId}/save`) &&
+      response.request().postDataJSON().document.cardStudio.items.record?.title === recordTitle);
+    await panel.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill(recordTitle);
+    const recordAck = await recordSaved;
+    assert.equal(recordAck.status(), 200, await recordAck.text());
+    await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    assert.equal((await read()).document.cardStudio.items.record.title, recordTitle);
     await seedItems({ sticker: { kind: 'sticker', stickerId: 'cake' }, decor: { kind: 'decor', stickers: [{ id: 'decorpine1', stickerId: 'pine', effect: 'shake' }] } });
     await openPanel('items', 'stickers');
     await panel.getByRole('button', { name: 'Tất cả', exact: true }).click();
@@ -1662,7 +1669,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const attachments = (await read()).document;
     assert.equal(attachments.cardStudio.items.sticker.stickerId, 'pine');
     assert.deepEqual(attachments.cardStudio.items.decor.stickers.map(entry => [entry.stickerId, entry.effect]), [['pine', 'glow']]);
-    assert.equal(attachments.cardStudio.items.record.title, 'Bài của tụi mình');
+    assert.equal(attachments.cardStudio.items.record.title, recordTitle);
     assert(attachments.assets.some(asset => asset.kind === 'audio' && asset.assetId === attachments.cardStudio.items.record.assetId));
     assert(attachments.assets.some(asset => asset.kind === 'image' && asset.assetId === attachments.cardStudio.items.photo.assetId));
     const phone = await browser.newContext({ storageState: await context.storageState(), hasTouch: true, viewport: { width: 390, height: 844 } });

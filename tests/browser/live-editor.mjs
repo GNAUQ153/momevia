@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
+import { encodeWav } from '../../web/js/shared/canvas/audio-pcm.js';
 
 export async function checkLiveEditor(base, account) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
@@ -111,5 +112,19 @@ export async function checkLiveEditor(base, account) {
     assert.equal((await read()).title, 'Bản B');
     assert.deepEqual(errors, []);
     console.log('PASS Overlapping edits wait for an explicit choice and propagate it');
+
+    await a.locator('.cs-rail__item[data-tab="items"]').click();
+    await a.locator('[data-sub-tab="sound"]').click();
+    const audio = Buffer.from(encodeWav(new Float32Array(88200)));
+    await a.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: audio });
+    await a.getByText('Đã kèm âm thanh của bạn.', { exact: true }).waitFor();
+    const audioTitle = a.locator('.cs-panel').getByRole('textbox', { name: 'Tiêu đề', exact: true });
+    const audioTitleSave = a.waitForResponse(response => response.url() === path + '/save' &&
+      response.request().postDataJSON().document.cardStudio.items.record?.title === 'Bài của tụi mình');
+    await audioTitle.fill('Bài của tụi mình');
+    const audioAck = await audioTitleSave;
+    assert.equal(audioAck.status(), 200, await audioAck.text());
+    assert.equal((await read()).document.cardStudio.items.record.title, 'Bài của tụi mình');
+    console.log('PASS Audio attachment title saves while live editing is enabled');
   } finally { await browser.close(); }
 }

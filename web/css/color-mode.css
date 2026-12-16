@@ -537,6 +537,44 @@ html[data-color-mode="dark"] .cs-zoom :is(.cs-zoom__step, .cs-zoom__value, .cs-z
   border-color: var(--mode-line);
 }
 
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-tt__group, .cs-tt__stepper, .cs-tt__color, .cs-tt__tray, .cs-font-select__pop) {
+  background: var(--mode-raised);
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-tt__value {
+  background: var(--mode-page);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-tt__button, .cs-tt__value, .cs-font-select__trigger):focus-visible {
+  outline: 2px solid var(--mode-link);
+  outline-offset: 1px;
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-tt__symbol, .cs-font-select__trigger > svg, .cs-font-option__check) {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-tt__button:disabled {
+  color: var(--mode-muted);
+  opacity: .7;
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-tt__button:hover:not(:disabled), .cs-font-option.is-active) {
+  background: var(--mode-active);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-tt__button[aria-pressed="true"], .cs-tt__color[aria-expanded="true"], .cs-font-option[aria-selected="true"]) {
+  background: var(--mode-active);
+  color: var(--mode-text);
+  box-shadow: inset 0 0 0 1px var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-tt__color-bar {
+  box-shadow: 0 0 0 1px var(--mode-muted);
+}
+
 html[data-color-mode="dark"] .cs-studio__tools .cs-effects .cs-choice[role][aria-checked="true"],
 html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-rail__summary, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], .is-active),
 html[data-color-mode="dark"] .cs-canvas__tools :is(.cs-stage-tab[aria-current="page"], .cs-stage-tab:hover, .cs-tool.is-primary, .cs-tool:hover),

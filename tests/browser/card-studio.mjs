@@ -521,6 +521,18 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-editor .cs-card[data-detail-theme="iris"]').waitFor();
         await editor.locator('.cs-canvas__view > .cs-editor .cs-utility--map').waitFor();
         assert.ok(await editor.locator('.cs-editor .cs-el').count() > 3);
+        // Chữ trên trang chi tiết dùng cùng thanh định dạng với thiệp chính.
+        await editor.locator('.cs-editor .cs-el--text').filter({ hasText: /^Nơi tổ chức$/ }).click();
+        const formatting = details.locator('[data-text-toolbar]');
+        await formatting.locator('.cs-tt__color').click();
+        for (const colorScheme of ['dark', 'light']) {
+          await page.emulateMedia({ colorScheme });
+          await page.locator(`html[data-color-mode="${colorScheme}"]`).waitFor();
+          await formatting.evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true })
+            .filter(animation => animation.transitionProperty).map(animation => animation.finished)));
+          await assertTextContrast(formatting.locator('.cs-tt__value, .cs-tt__button:enabled, .cs-tt__symbol, .cs-tt__tray .cs-field__label'));
+        }
+        await details.locator('.cs-panel__back').click();
         // Trang trắng: không có phần tử; thêm lịch cả tháng ngay trên canvas.
         await editor.locator('.cs-page-chip--add').click();
         await templates.locator('[data-template="blank"]').click();

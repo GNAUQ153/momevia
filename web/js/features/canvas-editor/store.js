@@ -47,6 +47,23 @@ export function createEditorStore(design, { historyLimit = 60 } = {}) {
       return replace(next, label, options);
     },
     replace,
+    integrate(next, rebase) {
+      // History is local. Move each safe undo/redo step onto the new document.
+      // Stop at the first step that would undo another device's work.
+      for (const stack of [undo, redo]) {
+        for (let i = stack.length - 1; i >= 0; i--) {
+          const item = rebase(stack[i]);
+          if (!item) {
+            stack.splice(0, i + 1);
+            break;
+          }
+          stack[i] = item;
+        }
+      }
+      value = structuredClone(next);
+      mergeKey = null;
+      emit('remote');
+    },
     endMerge() {
       mergeKey = null;
     },

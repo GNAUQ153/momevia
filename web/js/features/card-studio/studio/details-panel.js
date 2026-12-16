@@ -5,7 +5,7 @@ import { CARD_LIMITS, CARD_RECORD_TRACKS, DETAIL_BLOCKS, DETAIL_FIELDS, DETAIL_L
 import { customPageTitle, detailCustomPages, detailsMode } from '../render/details.js';
 import { html } from '../render/paint.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
-import { ControlSet, button, choices, field, section, selectField, swatches, textInput } from './controls.js';
+import { ControlSet, button, canRefresh, choices, field, section, selectField, swatches, textInput } from './controls.js';
 import { icon } from './icons.js';
 
 // Bảng "Chi tiết" của thiệp mời: thông tin sự kiện điền một lần ở đầu, rồi nội dung bên dưới thiệp chính theo cách
@@ -248,10 +248,10 @@ function scheduleEditor(api, set, block) {
   set.add({ node: list, update(design) {
     const current = design.details?.blocks.find(item => item.id === block.id)?.entries ?? [];
     if (signature === current.length) {
-      // Giữ con trỏ khi đang gõ; chỉ đồng bộ ô không được focus.
+      // Chỉ thay ô đang gõ khi đã gộp thay đổi từ thiết bị khác.
       list.querySelectorAll('input').forEach(input => {
         const value = current[Number(input.dataset.index)]?.[input.dataset.key] ?? '';
-        if (document.activeElement !== input && input.value !== value) input.value = value;
+        if (canRefresh(input) && input.value !== value) input.value = value;
       });
       return;
     }

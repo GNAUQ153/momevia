@@ -18,7 +18,7 @@ import { effectThumbnail } from '../render/ambience.js';
 import { FLAPS } from '../render/envelope.js';
 import { html, svg } from '../render/paint.js';
 import { renderSticker } from '../render/sticker.js';
-import { ControlSet, button, choiceMenu, choices, dropdown, field, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
+import { ControlSet, button, canRefresh, choiceMenu, choices, dropdown, field, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
 import { selectControl, setSelectOptions } from '../../../ui/select.js';
 import { createButton, createTextControl } from '../../../ui/controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
@@ -269,7 +269,7 @@ function loopControl(api, model, target) {
     const loops = find(design)?.props.loopCount;
     select.value = typeof loops === 'number' ? 'count' : loops ?? 'default';
     countLabel.hidden = select.value !== 'count';
-    if (document.activeElement !== count) count.value = String(typeof loops === 'number' ? loops : defaults);
+    if (canRefresh(count)) count.value = String(typeof loops === 'number' ? loops : defaults);
   } };
 }
 
@@ -727,7 +727,7 @@ export function elementPanel(model, api) {
     return set.add({ node: field(label, input), update(design) {
       const element = at(design);
       input.disabled = !element || Boolean(element.locked);
-      if (element && document.activeElement !== input) input.value = String(element[key]);
+      if (element && canRefresh(input)) input.value = String(element[key]);
     } });
   });
   nodes.push(folded('cardStudio.element.arrange',

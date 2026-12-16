@@ -279,6 +279,10 @@ async function startFixture() {
   console.log('PASS  Login/logout through loopback aliases and configured tunnel; foreign origins rejected');
   await runAuthBoundary(base, request, sessionCookie(seededLogin));
   console.log('PASS  Auth boundary: blocked writes do not change session, private responses are no-store');
+  if (process.argv.includes('--live-editor') || process.argv.includes('--browser')) {
+    const { checkLiveEditor } = await import('../browser/live-editor.mjs');
+    await checkLiveEditor(base, loginBody);
+  }
   if (process.argv.includes('--browser')) {
     const { runCardInboxBrowser } = await import('../browser/card-inbox.mjs');
     const inboxSender = await request(base, '/api/auth/register', { method: 'POST', localAddress: '127.0.0.1', body: {
@@ -671,7 +675,7 @@ async function runMonolith({ base, env, backend }) {
 try {
   const topology = await startFixture();
   if (legacy) await runLegacy(topology);
-  else await runMonolith(topology);
+  else if (!process.argv.includes('--live-editor')) await runMonolith(topology);
 } catch (error) {
   console.error(logs);
   throw error;

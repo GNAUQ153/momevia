@@ -148,7 +148,7 @@ export class DesignsService {
       if(ref.kind!==(a.mediaKind||'image'))throw canvasError(422,'ASSET_KIND','Kiểu tài sản không khớp nội dung.');
     }
   }
-  async save(user, id, input) {
+  async save(user, id, input, onCommit) {
     this.requireEdit(); uuid(id, 'designId'); fields(input, ['expectedRevision', 'mutationId', 'title', 'document']); revision(input.expectedRevision); uuid(input.mutationId);
     if (input.expectedRevision === 0xFFFFFFFF) throw canvasError(409, 'REVISION_LIMIT', 'Revision đã tới giới hạn kỹ thuật. Tạo bản sao để tiếp tục.');
     const document = validateDocument(input.document, { mode: 'draft' }); const name = title(input.title);
@@ -177,7 +177,10 @@ export class DesignsService {
           .then(() => this.studioCatalog.requireSelectableResources(previous, document.cardStudio, connection));
       }
     });
-    if (!result.replayed) this.analytics?.record('draft_saved', id, sourceCard(design));
+    if (!result.replayed) {
+      onCommit?.(design, { title: name, document }, result);
+      this.analytics?.record('draft_saved', id, sourceCard(design));
+    }
     return result;
   }
   async duplicate(user, id, input) {

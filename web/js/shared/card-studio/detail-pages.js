@@ -1,4 +1,5 @@
 import { CARD_LIMITS, CARD_SIZE, elementId } from './model.js';
+import { mainCardStyle } from './detail-style.js';
 
 /**
  * Trang mẫu khổ A4 cho phần Chi tiết của thiệp mời. Mỗi trang là một tấm thiệp cùng hệ toạ độ với thiệp chính
@@ -46,9 +47,11 @@ export function setCardEventField(design, key, value, copy) {
   }
 }
 
-export function editDetailElement(item, mutate) {
-  const { text, dateTime, binding, link, pin } = item.props;
+export function editDetailElement(item, mutate, key) {
+  const { text, dateTime, binding, link, pin, font, color, stroke } = item.props;
   mutate(item);
+  if (key === 'font' || font !== item.props.font) delete item.followFont;
+  if (key === 'color' || key === 'stroke' || color !== item.props.color || stroke !== item.props.stroke) delete item.followColor;
   if (!item.followEvent) return;
   const next = item.props;
   const changed = item.type === 'text' ? text !== next.text || binding !== next.binding
@@ -65,20 +68,20 @@ export function editDetailElement(item, mutate) {
 export function detailPageElements(templateId, { design, copy, newId = () => elementId() }) {
   if (!DETAIL_PAGE_TEMPLATES.includes(templateId)) throw new RangeError(`Không có trang mẫu ${templateId}.`);
   if (templateId === 'blank') return [];
-  const ink = design.card.borderColor;
-  const accent = design.seal.color;
+  const style = mainCardStyle(design.card);
+  const accent = style.accent.color;
   const event = design.event ?? {};
   const say = key => copy(`cardStudio.pageTemplate.${templateId}.${key}`);
-  const text = (value, { y, height, size = 24, font = 'serif', color = ink, x = 70, width = CARD_SIZE.width - 140, lineHeight = 1.45, ...rest }) => ({
-    id: newId(), type: 'text', x, y, width, height, rotation: 0,
-    props: { text: clip(value), font, size, color, align: 'center', lineHeight, ...rest } });
+  const text = (value, { y, height, size = 24, role = 'body', x = 70, width = CARD_SIZE.width - 140, lineHeight = 1.45, ...rest }) => ({
+    id: newId(), type: 'text', x, y, width, height, rotation: 0, followFont: role, followColor: role,
+    props: { text: clip(value), ...style[role], size, align: 'center', lineHeight, ...rest } });
   const utility = (kind, { y, width, height, ...props }) => ({
     id: newId(), type: 'utility', x: Math.round((CARD_SIZE.width - width) / 2), y, width, height, rotation: 0, props: { kind, ...props } });
   // Đầu trang chung: dòng nhỏ, tiêu đề lớn và đường kẻ trang trí.
   const header = [
-    text(say('kicker'), { y: 64, height: 34, size: 16, font: 'sans', color: accent, uppercase: true, letterSpacing: 3 }),
-    text(say('title'), { y: 100, height: 76, size: 46, font: 'display', lineHeight: 1.15 }),
-    { id: newId(), type: 'shape', x: 220, y: 184, width: 160, height: 16, rotation: 0, props: { shape: 'divider', stroke: accent, strokeWidth: 2 } },
+    text(say('kicker'), { role: 'accent', x: 140, width: 320, y: 55, height: 34, size: 18, weight: 700, uppercase: true, letterSpacing: 3 }),
+    text(say('title'), { role: 'title', x: 90, width: 420, y: 93, height: 84, size: 52, weight: 600, lineHeight: 1.15 }),
+    { id: newId(), type: 'shape', x: 220, y: 184, width: 160, height: 16, rotation: 0, followColor: 'accent', props: { shape: 'divider', stroke: accent, strokeWidth: 2 } },
   ];
   const when = eventTime(event);
   const place = event.place?.trim() ?? '';
@@ -86,29 +89,29 @@ export function detailPageElements(templateId, { design, copy, newId = () => ele
     invitation: () => [
       text(event.notes?.trim() || say('text'), { y: 224, height: 200, size: 24, lineHeight: 1.55 }),
       linked(utility('dateTime', { y: 446, width: 400, height: 220, dateTime: when })),
-      linked(text(place || say('place'), { y: 690, height: 90, size: 22, font: 'italic' })),
+      linked(text(place || say('place'), { y: 690, height: 90, size: 22, italic: true })),
     ],
     schedule: () => [
       utility('schedule', { y: 230, width: 460, height: 400, text: clip(event.schedule?.trim() || say('text'), CARD_LIMITS.eventLong) }),
-      text(event.dressCode?.trim() ? `${say('dress')}: ${event.dressCode.trim()}` : say('note'), { y: 660, height: 110, size: 20, font: 'italic' }),
+      text(event.dressCode?.trim() ? `${say('dress')}: ${event.dressCode.trim()}` : say('note'), { y: 660, height: 110, size: 20, italic: true }),
     ],
     location: () => [
       linked(text(place || say('place'), { y: 220, height: 80, size: 24 })),
       linked(utility('map', { y: 316, width: 420, height: 420, display: 'embed', text: eventMap(event) })),
-      text(say('note'), { y: 752, height: 50, size: 18, font: 'italic' }),
+      text(say('note'), { y: 739, height: 46, size: 18, italic: true }),
     ],
     date: () => [
-      linked(utility('calendar', { y: 224, width: 440, height: 340, dateTime: when })),
-      linked(utility('countdown', { y: 590, width: 460, height: 210, dateTime: when, text: clip(say('countdown'), CARD_LIMITS.eventLong) })),
+      linked(utility('calendar', { y: 224, width: 460, height: 340, dateTime: when })),
+      linked(utility('countdown', { y: 590, width: 460, height: 178, dateTime: when, text: clip(say('countdown'), CARD_LIMITS.eventLong) })),
     ],
     album: () => [
-      text(say('text'), { y: 220, height: 70, size: 22, font: 'italic' }),
+      text(say('text'), { y: 220, height: 70, size: 22, italic: true }),
       utility('album', { y: 310, width: 460, height: 460, photoAssetIds: [] }),
     ],
     rsvp: () => [
       text(say('text'), { y: 232, height: 170, size: 24, lineHeight: 1.55 }),
       utility('rsvp', { y: 430, width: 440, height: 190, text: clip(say('button'), CARD_LIMITS.eventLong) }),
-      text(say('note'), { y: 660, height: 110, size: 20, font: 'italic' }),
+      text(say('note'), { y: 660, height: 110, size: 20, italic: true }),
     ],
   };
   return [...header, ...pages[templateId]()];

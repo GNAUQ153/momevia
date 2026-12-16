@@ -32,10 +32,14 @@ export function cardResourceUses(design) {
   const add = (type, token, key) => {
     if (token) refs.push({ type, token, key, id: managedResourceKey(type, token) });
   };
+  const addFonts = (props, id) => {
+    add('font', props?.font, 'font:' + id);
+    for (const [part, token] of Object.entries(props?.partFonts ?? {})) add('font', token, 'part:' + id + ':' + part);
+  };
   const card = (page, id) => {
     add('pattern', page.pattern, 'pattern:' + id);
     for (const item of page.elements) {
-      if (item.type === 'text') add('font', item.props.font, 'font:' + item.id);
+      if (['text', 'utility', 'randomGift'].includes(item.type)) addFonts(item.props, item.id);
       if (item.type === 'image') add('frame', item.props.frame, 'frame:' + item.id);
     }
   };
@@ -46,6 +50,8 @@ export function cardResourceUses(design) {
   for (const kind of design.openEffect.kinds ?? cardOpeningEffects(design)) add('effect', kind, 'opening:' + kind);
   for (const kind of cardBackgroundEffect(design).kinds) add('effect', kind, 'ambient:' + kind);
   add('frame', design.items.photo?.frame, 'photoFrame');
+  add('font', design.items.countdown?.font, 'countdownFont');
+  addFonts(design.replyCard, 'replyCard');
   add('music', design.items.record?.trackId, 'record');
   add('music', design.music?.trackId, 'backgroundMusic');
   card(design.card, 'main');

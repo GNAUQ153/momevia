@@ -5,6 +5,8 @@ import { googleMapsEmbedUrl } from './map.js';
 // Module dùng chung client/server: không chạm DOM, mọi giá trị đều được kiểm tra chặt trước khi lưu hoặc xuất bản.
 
 import { letteringFonts, quickFontPresets } from './fonts.js';
+import { countdownTarget } from './countdown.js';
+import { detailLayers, detailPalettes, fontParts, mainCardStyle } from './detail-style.js';
 import { occasionPhotoIds } from './occasion-photos.js';
 import { keepsakeBlocks } from './keepsake-blocks.js';
 import { stickerById } from './stickers.js';
@@ -48,7 +50,7 @@ export const ENVELOPE_SIZE = Object.freeze({ width: 600, height: 400 });
 // Offsets from each enclosure's own anchor, in percent of the insert layer.
 export const ITEM_OFFSET_LIMIT = Object.freeze({ x: 100, y: 200 });
 export const STICKER_ITEM_LIMITS = Object.freeze({ minSize: 50, maxSize: 150, note: 400 });
-const ITEM_ANGLES = Object.freeze({ card: -2, record: -8, photo: 6, video: 2, sticker: -7, gift: 6 });
+const ITEM_ANGLES = Object.freeze({ card: -2, record: -8, photo: 6, video: 2, sticker: -7, gift: 6, countdown: -5 });
 
 export function itemRotation(items, kind) {
   return items[kind]?.rotation ?? (kind === 'card' && Object.keys(items).length > 1 ? 6 : ITEM_ANGLES[kind]);
@@ -79,7 +81,7 @@ export const CARD_CHOICES = Object.freeze({
   binding: ['none', 'recipientName', 'senderName', 'message', 'eventDate', 'eventMonth', 'eventDay', 'eventTime', 'eventAddress'],
   frame: ['rect', 'arch', 'circle', 'polaroid', 'stamp'],
   shape: ['line', 'rect', 'ellipse', 'divider'],
-  item: ['card', 'record', 'photo', 'video', 'sticker', 'gift', 'decor'],
+  item: ['card', 'record', 'photo', 'video', 'sticker', 'gift', 'countdown', 'decor'],
   utility: ['calendar', 'dateTime', 'save-date', 'map', 'countdown', 'schedule', 'album', 'rsvp', ...Object.keys(keepsakeBlocks)],
   // Bản đồ: khung Google Maps nhúng hình vuông hoặc nút mở liên kết Google Maps.
   utilityStyle: ['paper', 'editorial', 'ribbon', 'minimal'],
@@ -113,7 +115,7 @@ const OBJECT_KEYS = Object.freeze({
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent', 'gradient'],
   card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'skinOpacity', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient'],
-  page: ['id', 'title', 'card', 'patternOverride', 'borderOverride'],
+  page: ['id', 'title', 'card', 'patternOverride', 'borderOverride', 'detailTheme'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   photoItem: ['kind', 'assetId', 'photoAssetIds', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
@@ -121,10 +123,11 @@ const OBJECT_KEYS = Object.freeze({
   stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'flipX', 'tint', 'size', 'note', 'x', 'y', 'rotation', 'layer'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'mode', 'prizes', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
+  countdownItem: ['kind', 'dateTime', 'offset', 'font', 'color', 'paper', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   decor: ['id', 'stickerId', 'assetId', 'effect', 'tint', 'x', 'y', 'layer'],
-  utility: ['kind', 'style', 'font', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections'],
+  utility: ['kind', 'style', 'font', 'partFonts', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections', 'correctAnswer', 'correctText', 'retryText'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
-  element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'props'],
+  element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'followFont', 'followColor', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
   sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
@@ -221,6 +224,13 @@ function object(value, path, keys, required = keys) {
   for (const key of Object.keys(value)) if (!keys.includes(key)) fail(`${path}.${key}`, 'trường không được hỗ trợ.');
   for (const key of required) if (!Object.hasOwn(value, key)) fail(`${path}.${key}`, 'thiếu trường bắt buộc.');
 }
+function validateFonts(props, path, kind) {
+  optional(props, 'font', value => choice(value, path + '.font', CARD_CHOICES.font));
+  optional(props, 'partFonts', fonts => {
+    object(fonts, path + '.partFonts', fontParts(kind), []);
+    for (const [key, token] of Object.entries(fonts)) choice(token, path + '.partFonts.' + key, CARD_CHOICES.font);
+  });
+}
 function choice(value, path, choices) {
   if (!choices.includes(value)) fail(path, `phải là một trong ${choices.join(', ')}.`);
 }
@@ -289,6 +299,10 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
   optional(element, 'locked', value => boolean(value, `${path}.locked`));
   // Nhóm: các phần tử cùng mã nhóm được chọn và di chuyển cùng nhau trong Studio.
   optional(element, 'group', value => identifier(value, `${path}.group`));
+  for (const key of ['followFont', 'followColor']) optional(element, key, role => {
+    const allowed = element.type === 'text' ? ['title', 'body', 'accent'] : element.type === 'shape' && key === 'followColor' ? ['accent'] : [];
+    choice(role, path + '.' + key, allowed);
+  });
   const props = element.props;
   optional(element, 'followEvent', value => {
     boolean(value, path + '.followEvent');
@@ -351,16 +365,20 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
       for (const id of ids) if (!assetIds.has(id)) fail(field, 'ảnh chưa được khai báo trong assets.');
     });
   } else if (element.type === 'randomGift') {
-    object(props, at, ['mode', 'prizes']);
+    object(props, at, ['mode', 'prizes', 'font', 'partFonts'], ['mode', 'prizes']);
+    validateFonts(props, at, 'randomGift');
     randomGift(props, at, assetIds);
   } else if (element.type === 'utility') {
     object(props, at, OBJECT_KEYS.utility, ['kind']);
     choice(props.kind, at + '.kind', CARD_CHOICES.utility);
     optional(props, 'style', value => choice(value, at + '.style', CARD_CHOICES.utilityStyle));
-    for (const key of ['font', 'color']) {
-      if (Object.hasOwn(props, key) && props.kind !== 'calendar') fail(at + '.' + key, 'chỉ dùng cho lịch.');
+    for (const key of ['correctAnswer', 'correctText', 'retryText']) {
+      if (Object.hasOwn(props, key) && props.kind !== 'four-choice-quiz') fail(at + '.' + key, 'chỉ dùng cho câu hỏi trắc nghiệm.');
     }
-    optional(props, 'font', value => choice(value, at + '.font', CARD_CHOICES.font));
+    optional(props, 'correctAnswer', value => choice(value, at + '.correctAnswer', ['0', '1', '2', '3']));
+    for (const key of ['correctText', 'retryText']) optional(props, key, value => text(value, at + '.' + key, CARD_LIMITS.eventText));
+    if (Object.hasOwn(props, 'color') && !['calendar', 'countdown'].includes(props.kind)) fail(at + '.color', 'chỉ dùng cho lịch hoặc đếm ngược.');
+    validateFonts(props, at, props.kind);
     optional(props, 'color', value => color(value, at + '.color'));
     optional(props, 'endTime', value => {
       if (props.kind !== 'save-date' || typeof value !== 'string' || (value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)))
@@ -631,6 +649,10 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       if (pageIds.has(page.id)) fail(at + '.id', 'Trùng mã trang.');
       pageIds.add(page.id);
       text(page.title, at + '.title', 80);
+      optional(page, 'detailTheme', theme => {
+        if (page.id === 'main' || value.mode !== 'invitation') fail(at + '.detailTheme', 'chỉ dùng cho trang chi tiết thiệp mời.');
+        choice(theme, at + '.detailTheme', ['main', ...Object.keys(detailPalettes)]);
+      });
       optional(page, 'borderOverride', border => {
         if (page.id === 'main') fail(at + '.borderOverride', 'Use the main card border.');
         choice(border, at + '.borderOverride', CARD_CHOICES.cardBorder);
@@ -685,6 +707,12 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       optional(item, 'empty', value => boolean(value, itemPath + '.empty'));
       if (item.empty ? Object.hasOwn(item, 'assetId') : !videoIds.has(item.assetId)) fail(itemPath + '.assetId', 'Video chưa được khai báo.');
       optional(item, 'posterId', id => { if (!assetIds.has(id)) fail(itemPath + '.posterId', 'Ảnh bìa chưa được khai báo.'); });
+    } else if (key === 'countdown') {
+      if (!Number.isFinite(countdownTarget(item))) fail(itemPath + '.dateTime', 'Ngày giờ hoặc múi giờ không hợp lệ.');
+      optional(item, 'font', value => choice(value, itemPath + '.font', CARD_CHOICES.font));
+      for (const field of ['color', 'paper']) optional(item, field, value => color(value, itemPath + '.' + field));
+      optional(item, 'title', value => text(value, itemPath + '.title', 100));
+      optional(item, 'message', value => text(value, itemPath + '.message', 400));
     } else if (key === 'gift') {
       for (const field of ['color', 'ribbon']) optional(item, field, value => color(value, `${itemPath}.${field}`));
       optional(item, 'title', value => text(value, itemPath + '.title', 100));
@@ -733,11 +761,11 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   if (value.replyCard !== undefined) {
     const reply = value.replyCard;
     const at = path + '.replyCard';
-    object(reply, at, [...REPLY_COPY, 'enabled', 'font', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)], []);
+    object(reply, at, [...REPLY_COPY, 'enabled', 'font', 'partFonts', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)], []);
     optional(reply, 'enabled', value => boolean(value, at + '.enabled'));
     for (const key of REPLY_COPY) optional(reply, key, value => text(value, at + '.' + key, key === 'intro' ? 300 : 80));
     for (const key of ['paper', 'ink', 'accent']) optional(reply, key, value => color(value, at + '.' + key));
-    optional(reply, 'font', value => choice(value, at + '.font', CARD_CHOICES.font));
+    validateFonts(reply, at, 'reply');
     for (const [key, values] of Object.entries(REPLY_APPEARANCE)) optional(reply, key, value => choice(value, at + '.' + key, values));
   }
   return value;
@@ -758,6 +786,17 @@ export function pageViewCard(design, id) {
   const page = cardPages(design).find(entry => entry.id === id);
   const view = { ...design.card, pattern: page?.patternOverride ?? design.card.pattern,
     border: page?.borderOverride ?? design.card.border, elements: card.elements };
+  if (page?.detailTheme) {
+    view.detailTheme = page.detailTheme;
+    const style = mainCardStyle(design.card);
+    if (page.detailTheme === 'main') view.mainStyle = style;
+    view.elements = detailLayers(card.elements, style, page.detailTheme);
+  }
+  if (page?.detailTheme && page.detailTheme !== 'main') {
+    const tone = detailPalettes[page.detailTheme];
+    Object.assign(view, { paper: tone.paper, gradient: null, material: 'cotton', texture: 'none',
+      pattern: page.patternOverride ?? 'none', patternColor: tone.soft, border: page.borderOverride ?? 'none', borderColor: tone.accent });
+  }
   if (card.ink) view.ink = card.ink;
   else delete view.ink;
   return view;
@@ -770,8 +809,8 @@ export function pageViewCard(design, id) {
  */
 // Lớp mặc định của từng loại vật phẩm (khớp z-index trong CSS cũ): thiệp dưới cùng, hình trang trí trên cùng.
 const ITEM_LAYER_MAX = 32;
-const DEFAULT_ITEM_LAYER = Object.freeze({ card: 1, sticker: 2, record: 3, photo: 4, video: 5, gift: 4, decor: 6 });
-const ITEM_LAYER_KINDS = ['card', 'sticker', 'record', 'photo', 'video', 'gift'];
+const DEFAULT_ITEM_LAYER = Object.freeze({ card: 1, sticker: 2, record: 3, photo: 4, video: 5, gift: 4, countdown: 5, decor: 6 });
+const ITEM_LAYER_KINDS = ['card', 'sticker', 'record', 'photo', 'video', 'gift', 'countdown'];
 
 /**
  * Các vật phẩm đang có trong phong thư, xếp từ lớp dưới cùng lên trên cùng.

@@ -1,3 +1,7 @@
+## Unreleased - Chi tiết thiệp mời và bộ đếm ngược (2026-12-16)
+
+- Thiệp mời lưu được bảng màu trang chi tiết, kiểu chữ từng phần và liên kết với phong cách thiệp chính. Bộ đếm ngược lưu thời điểm kèm múi giờ.
+
 ## Unreleased - Gỡ khung thanh toán luôn bằng 0 ở trang hành trình (2026-12-16)
 
 - Trang quản trị **Lượt truy cập và hành trình thiệp** bỏ khung "Đơn thanh toán đã xác minh" (Giao dịch thật / thử nghiệm). Khung này đếm sự kiện của luồng mua mẫu cũ đã gỡ ngày 12/12 nên luôn hiện 0; số đơn Gói thiệp đã thanh toán xem ở trang Đơn Gói thiệp.

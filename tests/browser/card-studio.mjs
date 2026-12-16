@@ -776,7 +776,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Vật phẩm: thứ tự lớp nằm ngay trong Đang kèm, Sticker kèm theo đứng cuối danh sách mục; Trang trí chỉ còn ở thiệp cũ.
     await openPanel('items');
     assert.deepEqual(await studio.locator('.cs-subnav__button').evaluateAll(nodes => nodes.map(node => node.dataset.subTab)),
-      ['items', 'card-item', 'sound', 'photos', 'video', 'gift', 'countdown', 'stickers']);
+      ['items', 'card-item', 'loose-paper', 'sound', 'photos', 'video', 'gift', 'countdown', 'stickers']);
     assert.equal(await subTab('decor').count(), 0);
     await openPanel('items', 'countdown');
     const timerToggle = panel.locator('.cs-toggle');

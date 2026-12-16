@@ -1801,8 +1801,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       return Math.abs(buttonBox.width - thumbnailBox.width) < 1 && Math.abs(buttonBox.height - thumbnailBox.height) < 1;
     });
     assert(boxesMatch);
-    await clickExposed(cardButton, page);
+    await preview.locator('.cs-env__items.is-settled').waitFor();
+    await cardButton.press('Enter');
     const cover = preview.locator('.cs-viewer:not([hidden])');
+    await cover.waitFor();
     await cover.getByText('Minh Anh', { exact: true }).waitFor();
     assert.equal(await cover.getByRole('button', { name: 'Đọc lời chúc' }).count(), 0);
     await cover.locator('[data-motion="pinwheel"]').waitFor();

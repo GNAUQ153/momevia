@@ -385,20 +385,22 @@ function eventSection(api, set) {
   const label = t('cardStudio.history.event');
   const write = key => value => api.update(design => setCardEventField(design, key, value, t), label, { merge: `event.${key}` });
   const input = (key, options = {}) => set.add(textInput({ label: t(`cardStudio.event.${key}`), read: design => design.event?.[key] ?? '', write: write(key), ...options }));
-  const event = api.design().event ?? {};
+  const pages = detailsMode(api.design()) === 'pages';
   // Khung gập lại vẫn cho thấy đã điền gì: tên · ngày giờ · địa điểm.
   const meta = html('small', 'cs-event-section__meta');
   const fold = html('details', 'cs-settings-fold cs-event-section',
-    html('summary', '', html('span', 'cs-step', '1'), html('span', 'cs-event-section__head', html('strong', '', t('cardStudio.event.heading')), meta)),
+    html('summary', '', pages ? icon('event', 22) : html('span', 'cs-step', '1'), html('span', 'cs-event-section__head', html('strong', '', t('cardStudio.event.heading')), meta)),
     html('p', 'cs-panel__note', t('cardStudio.event.lead')),
-    input('title', { max: 300 }), input('date', { type: 'date' }), input('time', { type: 'time' }), input('place', { max: 300 }),
+    input('title', { max: 300 }),
+    html('div', 'cs-event-section__when', input('date', { type: 'date' }), input('time', { type: 'time' })),
+    input('place', { max: 300 }),
     input('mapQuery', { max: 300, placeholder: t('cardStudio.event.mapHint') }));
   set.add({ node: meta, update(design) {
     meta.textContent = eventLine(design.event) || t('cardStudio.event.summaryEmpty');
     fold.classList.toggle('is-filled', Boolean(design.event?.date && design.event?.place?.trim()));
   } });
-  // Chưa có ngày hoặc địa điểm: mở sẵn để người gửi điền trước.
-  fold.open = !event.date || !event.place?.trim();
+  const event = api.design().event;
+  fold.open = !pages && (!event?.date || !event?.place?.trim());
   return fold;
 }
 
@@ -409,31 +411,28 @@ function legacyNotice(api) {
     html('p', 'cs-panel__note', t('cardStudio.details.mode.kept')));
 }
 
-// Hình thu nhỏ của trang mẫu: tờ A4 với vài vạch gợi bố cục (chữ, lịch, bản đồ…).
-function templateArt(id) {
-  const lines = { blank: [], invitation: ['title', 'text', 'text', 'box'], schedule: ['title', 'list', 'list', 'list'], location: ['title', 'text', 'square'],
-    date: ['title', 'grid', 'box'], album: ['title', 'photos'], rsvp: ['title', 'text', 'button'] }[id];
-  const art = html('span', 'cs-page-template__art', ...lines.map(kind => html('span', 'cs-page-template__mark is-' + kind)));
-  art.setAttribute('aria-hidden', 'true');
-  return art;
-}
+const pageIcons = { blank: 'plus', invitation: 'envelope', schedule: 'details', location: 'map',
+  date: 'countdown', album: 'photos', rsvp: 'reply', randomGift: 'gift' };
 
 // Bộ chọn trang A4: trang trắng hoặc trang mẫu của hệ thống, điền sẵn từ thông tin sự kiện.
 function pageTemplates(api, set) {
-  const choices = DETAIL_PAGE_TEMPLATES.map(id => {
-    const node = html('button', 'cs-page-template', templateArt(id), html('span', 'cs-page-template__name', t(`cardStudio.pageTemplate.${id}.name`)));
+  const choices = [...DETAIL_PAGE_TEMPLATES, 'randomGift'].map(id => {
+    const key = { date: 'cardStudio.page.calendarClock', location: 'cardStudio.page.locationMap', randomGift: 'cardStudio.element.randomGift' }[id];
+    const node = html('button', 'cs-page-template', icon(pageIcons[id], 20), html('span', 'cs-page-template__name', t(key ?? `cardStudio.pageTemplate.${id}.name`)));
     node.type = 'button';
     node.dataset.template = id;
     node.addEventListener('click', () => api.addDetailPage(id));
     return node;
   });
   const grid = html('div', 'cs-page-templates', ...choices);
+  const hint = html('p', 'cs-panel__note');
   grid.dataset.pageTemplates = '';
   set.add({ node: grid, update(design) {
     const full = cardPages(design).length >= CARD_LIMITS.pages;
+    hint.textContent = full ? t('cardStudio.page.limit', { count: CARD_LIMITS.pages }) : t('cardStudio.page.belowMain');
     for (const choice of choices) choice.disabled = full;
   } });
-  return section(t('cardStudio.page.templatesTitle'), grid);
+  return section(t('cardStudio.page.templatesTitle'), hint, grid);
 }
 
 // Trang A4 theo thứ tự khách lướt xem; nhấn tên trang để mở soạn như một tấm thiệp.
@@ -472,8 +471,8 @@ export function detailsPanel(api, set) {
   const mode = detailsMode(design) ?? 'sections';
   const event = section(null, eventSection(api, set));
   if (mode === 'pages') {
-    return [event, section(t('cardStudio.details.mode.pages.title'), pageList(api, set)),
-      pageTemplates(api, set),
+    return [event, pageTemplates(api, set),
+      section(t('cardStudio.details.mode.pages.title'), pageList(api, set)),
       section(null, signatureInput(api, set))];
   }
   const [list, add] = blockList(api, set);

@@ -551,6 +551,62 @@ html[data-color-mode="dark"] .cs-studio__tools .cs-button.is-primary {
   color: white;
 }
 
+html[data-color-mode="dark"] .cs-studio__tools .cs-page-jump .cs-button:not(.is-primary) {
+  background-color: transparent;
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-detail-palette .cs-choice-menu__list .cs-choice[aria-checked="true"]::after {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-field :is(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+  color-scheme: dark;
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-field, .cs-prize-add, .cs-prize-entry) :is(input, textarea)::placeholder {
+  color: var(--mode-muted);
+  opacity: 1;
+}
+
+/* Bảng Chi tiết của thiệp mời, giữ nguyên màu giấy trong hình thu nhỏ và trên thiệp. */
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-event-section, .cs-detail-row) {
+  background: var(--mode-page);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-page-template,
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-prize-add, .cs-prize-entry, .cs-prize-chance) input,
+html[data-color-mode="dark"] .cs-studio .cs-page-chip:not([aria-current="page"]) {
+  background: var(--mode-raised);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-page-template:is(:hover:not(:disabled), :focus-visible),
+html[data-color-mode="dark"] .cs-studio .cs-page-chip:not([aria-current="page"], :disabled):is(:hover, :focus-visible, .cs-page-chip--add) {
+  background: var(--mode-active);
+  border-color: var(--mode-link);
+  outline-color: var(--mode-link);
+}
+html[data-color-mode="dark"] .cs-studio .cs-page-chip:disabled:not([aria-current="page"]) {
+  background: var(--mode-panel);
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-detail-row__name {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-event-section__meta, .cs-detail-row__summary) {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-detail-row__index, .cs-detail-override > summary) {
+  color: var(--mode-link);
+}
+
 html[data-color-mode="dark"] .cs-studio__tools :is(.cs-ink-slider__value, .cs-ambient-options__clear) {
   color: var(--mode-link);
 }

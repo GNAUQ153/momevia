@@ -2,8 +2,14 @@ import { svg } from '../render/paint.js';
 
 // Icon nét mảnh 24 × 24 cho 12 nhóm công cụ của Studio (đồng bộ độ dày nét, bo góc tròn).
 const PATHS = Object.freeze({
+  countdown: 'M10 2h4M12 2v3M18 7l2-2M20 13a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 9v4l3 2',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2',
+  stamp: 'M4 17h16v4H4ZM6 17v-3c0-2 4-1 4-4L9 6a3 3 0 0 1 6 0l-1 4c0 3 4 2 4 4v3',
+  diploma: 'M2 9l10-5 10 5-10 5ZM6 11v5q6 5 12 0v-5M22 9v8',
+  ticket: 'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v2m0 4v2m0 4v2',
+  book: 'M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   templates: 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z',
-  details: 'M6 3h12v18H6ZM9 7h6M9 11h6M9 15h4',
+  details: 'M7 3h13v17H7ZM4 6v16h13M10 7h7M10 11h7M10 15h4',
   chevrons: 'M6 7l5 5-5 5M13 7l5 5-5 5',
   'chevron-down': 'M6 9l6 6 6-6',
   sliders: 'M4 7h5m4 0h7M4 17h10m4 0h2M9 4v6m9 4v6',

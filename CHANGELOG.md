@@ -2,6 +2,7 @@
 
 - Thiệp mời lưu được bảng màu trang chi tiết, kiểu chữ từng phần và liên kết với phong cách thiệp chính. Bộ đếm ngược lưu thời điểm kèm múi giờ.
 - Người nhận xem được bộ đếm ngược trong phong thư, lịch, lịch trình và album theo màu giấy đã chọn. Trắc nghiệm hiển thị phản hồi theo đáp án.
+- Trong Card Studio, người gửi có thể chỉnh từng phần của trang chi tiết, đổi phông chữ, thêm vật phẩm đếm ngược và xem trước thay đổi.
 
 ## Unreleased - Gỡ khung thanh toán luôn bằng 0 ở trang hành trình (2026-12-16)
 

@@ -17,6 +17,32 @@ import { checkInkDrawing } from './card-ink.mjs';
 import { checkGuestCard } from './guest-card.mjs';
 import { checkPlanAppearance } from './card-plan-appearance.mjs';
 import { selectHeaderLocale } from './site-locale.mjs';
+import { assertTextContrast } from './text-contrast.mjs';
+
+async function checkViewerBackground(preview) {
+  const page = preview.page();
+  const viewer = preview.locator('.cs-viewer:not([hidden])');
+  const ticket = viewer.locator('.cs-timer');
+  await ticket.click();
+  assert(await ticket.isVisible(), 'Nhấn vào bộ đếm vẫn xem được vật phẩm');
+  const stage = await viewer.locator('.cs-viewer__stage').boundingBox();
+  const x = stage.x + 20, y = stage.y + stage.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 60, { steps: 4 });
+  await page.mouse.up();
+  assert(await ticket.isVisible(), 'Kéo trên nền không đóng vật phẩm');
+  await page.mouse.click(x, y);
+  await viewer.waitFor({ state: 'hidden' });
+  const timer = preview.locator('.cs-env__items.is-risen [data-item="countdown"]');
+  assert(await timer.isVisible(), 'Trở về phong thư đang mở');
+  assert(await timer.evaluate(node => node === node.ownerDocument.activeElement));
+  await clickExposed(timer, page);
+  await ticket.click();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden' });
+  assert(await timer.isVisible(), 'Esc chỉ đóng vật phẩm, vẫn giữ cửa sổ xem trước');
+}
 
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
 async function exposedPoint(item) {
@@ -421,6 +447,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       await waitForTemplate(null, mode);
       const items = page.locator('.cs-studio .cs-rail__item[data-tab="items"]');
       assert.equal(await items.count(), mode === 'greeting' ? 1 : 0, `Vật phẩm trong Studio: ${mode}`);
+      if (mode === 'greeting') {
+        await items.click();
+        const attached = page.locator('.cs-subnav__button[data-sub-tab="items"]');
+        assert(await attached.evaluate(node => node.offsetWidth === node.parentElement.clientWidth), 'Đang kèm chiếm trọn hàng đầu');
+        await page.locator('.cs-studio .cs-env__items.is-risen').waitFor();
+        await page.locator('.cs-rail__item[data-tab="envelope"]').click();
+      } else {
+        assert.equal(await page.locator('.cs-rail__item').nth(2).getAttribute('data-tab'), 'details');
+      }
       const unsealed = page.locator('.cs-studio .cs-env__open-surface');
       await unsealed.press('Enter');
       await page.locator('.cs-studio .cs-env__items.is-risen').waitFor();
@@ -459,12 +494,31 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const details = editor.locator('.cs-panel');
         const templates = details.locator('[data-page-templates]');
         await templates.waitFor();
+        await details.locator('.cs-event-section > summary').click();
+        for (const colorScheme of ['dark', 'light']) {
+          await page.emulateMedia({ colorScheme });
+          await page.locator(`html[data-color-mode="${colorScheme}"]`).waitFor();
+          await details.evaluate(panel => Promise.allSettled(panel.getAnimations({ subtree: true })
+            .filter(animation => animation.transitionProperty).map(animation => animation.finished)));
+          await assertTextContrast(details.locator('.cs-event-section :is(summary, .cs-panel__note, label, input), .cs-page-template__name'));
+          if (colorScheme === 'dark') {
+            const pickers = details.locator('.cs-event-section :is(input[type="date"], input[type="time"])');
+            assert.deepEqual(await pickers.evaluateAll(nodes => nodes.map(node => globalThis.getComputedStyle(node).colorScheme)), ['dark', 'dark']);
+          }
+        }
         assert.deepEqual(await templates.locator('[data-template]').evaluateAll(nodes => nodes.map(node => node.dataset.template)),
-          ['blank', 'invitation', 'schedule', 'location', 'date', 'album', 'rsvp']);
+          ['blank', 'invitation', 'schedule', 'location', 'date', 'album', 'rsvp', 'randomGift']);
         assert.equal(await details.getByRole('button', { name: 'Chuyển sang dùng các phần có sẵn', exact: true }).count(), 0);
         // Trang mẫu Địa điểm: dựng sẵn tiêu đề, địa chỉ và bản đồ; mở soạn ngay như một tấm thiệp.
         await templates.locator('[data-template="location"]').click();
         await editor.locator('.cs-page-chip.is-custom[aria-current="page"]').getByText('Địa điểm', { exact: true }).waitFor();
+        await editor.locator('.cs-editor .cs-card[data-detail-theme="main"]').waitFor();
+        assert.equal(await editor.locator('.cs-editor .cs-detail-paper').count(), 0);
+        const palette = details.locator('.cs-detail-palette');
+        await palette.locator('.cs-choice-menu__trigger').click();
+        await palette.locator('[data-value="iris"]').click();
+        assert.equal(await palette.locator('.cs-choice-menu__current').innerText(), 'Diên vĩ');
+        await editor.locator('.cs-editor .cs-card[data-detail-theme="iris"]').waitFor();
         await editor.locator('.cs-canvas__view > .cs-editor .cs-utility--map').waitFor();
         assert.ok(await editor.locator('.cs-editor .cs-el').count() > 3);
         // Trang trắng: không có phần tử; thêm lịch cả tháng ngay trên canvas.
@@ -474,13 +528,19 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await editor.locator('.cs-canvas__view > .cs-editor').waitFor();
         assert.equal(await editor.locator('.cs-editor .cs-el').count(), 0);
         const keepsakes = details.locator('details[data-panel-fold="cardStudio.utility.keepsakes"]');
+        assert.equal(await details.locator('.cs-section .cs-page-tools [data-add-utility]').count(), 8);
+        assert.equal(await keepsakes.locator('[data-add-utility]').count(), 8);
         assert.equal(await keepsakes.evaluate(node => node.parentElement.closest('.cs-section') === null), true);
         await keepsakes.locator('summary').click();
         await keepsakes.getByRole('button').first().waitFor();
         await keepsakes.locator('summary').click();
         await editor.locator('.cs-panel').getByRole('button', { name: 'Lịch', exact: true }).click();
         await editor.locator('.cs-panel').getByLabel('Ngày', { exact: true }).fill('2027-12-24');
+        await details.locator('.cs-part-fonts select').selectOption('days');
+        await details.locator('.cs-font-select__trigger').click();
+        await details.locator('.cs-font-option[data-value="display"]').click();
         await editor.locator('.cs-editor .cs-utility__calendar .is-event-day').getByText('24', { exact: true }).waitFor();
+        assert.match(await editor.locator('.cs-editor .cs-utility__calendar .is-event-day').evaluate(el => el.style.fontFamily), /Fraunces/);
         await editor.locator('.cs-panel .cs-panel__back').click();
         await editor.locator('.cs-page-chip--add').click();
         await templates.locator('[data-template="rsvp"]').click();
@@ -488,7 +548,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const rsvpUtility = rsvpPage.locator('.cs-utility--rsvp');
         await rsvpUtility.click();
         const rsvpLabel = 'Bạn sẽ đến chứ?';
-        const rsvpInput = details.getByLabel('Chữ', { exact: true });
+        const rsvpInput = details.getByLabel('Chữ trên nút', { exact: true });
         await rsvpInput.fill(rsvpLabel);
         await rsvpUtility.getByText(rsvpLabel, { exact: true }).waitFor();
         await rsvpPage.locator('.cs-el--text').getByText('Xác nhận tham dự', { exact: true }).waitFor();
@@ -515,11 +575,13 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         // Phản hồi không lặp lại công tắc và ngày giờ RSVP: phần Xác nhận tham dự đang hiện là đã bật, chỉ thiếu ngày giờ.
         await editor.locator('.cs-rail__item[data-tab="details"]').click();
         const eventFold = settings.locator('.cs-event-section');
+        await eventFold.locator('summary').click();
         await eventFold.getByLabel('Ngày', { exact: true }).fill(new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10));
         await eventFold.getByLabel('Giờ', { exact: true }).fill('18:30');
         assert.equal(await eventFold.locator('.cs-event-section__meta').isVisible(), false, 'Không lặp lại thông tin khi đang nhập');
         await eventFold.locator('summary').click();
         await eventFold.locator('.cs-event-section__meta').getByText('18:30', { exact: false }).waitFor();
+        await assertTextContrast(eventFold.locator('.cs-event-section__meta'));
         await editor.locator('[data-editor-action="preview"]').click();
         const preview = page.locator('.cs-preview');
         // Mở phong thư: thiệp chính tự bật ra và phóng to, các trang A4 nối liền bên dưới (lướt được, không có thanh cuộn).
@@ -528,7 +590,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         const opened = preview.locator('.cs-viewer:not([hidden])');
         await opened.locator('.cs-viewer__card').waitFor();
         await opened.locator('.cs-viewer__stage > .cs-details--pages .cs-detail-page').nth(1).waitFor({ state: 'attached' });
-        await opened.locator('.cs-detail-page .cs-utility--rsvp').getByRole('button', { name: rsvpLabel, exact: true }).waitFor();
+        const rsvpAction = opened.locator('.cs-detail-page .cs-utility--rsvp').getByRole('button', { name: rsvpLabel, exact: true });
+        await rsvpAction.waitFor();
         await preview.locator('.cs-viewer:not([hidden]):not(.is-revealing)').waitFor();
         const viewerBox = await opened.locator('.cs-viewer__stage').evaluate(node => ({ bar: node.offsetWidth - node.clientWidth,
           scrollable: node.scrollHeight > node.clientHeight,
@@ -540,6 +603,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
           `trang A4 và tờ xác nhận rộng bằng thiệp chính: ${JSON.stringify(viewerBox)}`);
         // Chọn một trong ba trạng thái, sau đó gửi thiệp hồi âm.
         const rsvp = opened.locator('[data-response-page] .rsvp-panel');
+        await rsvpAction.click();
+        assert(await rsvp.evaluate(node => node.contains(node.ownerDocument.activeElement)));
         assert.equal(await preview.locator('.cs-player__reply').count(), 0);
         await rsvp.waitFor();
         assert.ok(Math.abs((await rsvp.boundingBox()).width - viewerBox.card) <= 2);
@@ -697,8 +762,31 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     // Vật phẩm: thứ tự lớp nằm ngay trong Đang kèm, Sticker kèm theo đứng cuối danh sách mục; Trang trí chỉ còn ở thiệp cũ.
     await openPanel('items');
     assert.deepEqual(await studio.locator('.cs-subnav__button').evaluateAll(nodes => nodes.map(node => node.dataset.subTab)),
-      ['items', 'card-item', 'sound', 'photos', 'video', 'gift', 'stickers']);
+      ['items', 'card-item', 'sound', 'photos', 'video', 'gift', 'countdown', 'stickers']);
     assert.equal(await subTab('decor').count(), 0);
+    await openPanel('items', 'countdown');
+    const timerToggle = panel.locator('.cs-toggle');
+    await timerToggle.click();
+    const timerItem = studio.locator('.cs-env__items.is-risen [data-item="countdown"]');
+    await timerItem.waitFor();
+    const timerTarget = panel.getByLabel('Ngày giờ đích', { exact: true });
+    await timerTarget.fill('2099-01-01T00:00');
+    await panel.getByLabel('Múi giờ cố định', { exact: true }).selectOption('+05:30');
+    await panel.locator('.cs-font-select__trigger').click();
+    await panel.locator('.cs-font-option[data-value="display"]').click();
+    assert.equal(await timerItem.locator('[data-countdown-at]').getAttribute('datetime'), '2098-12-31T18:30:00.000Z');
+    assert.match(await timerItem.locator('.cs-timer').evaluate(node => node.style.fontFamily), /Fraunces/);
+    await action('preview').click();
+    const timerPreview = page.locator('dialog.cs-preview');
+    await timerPreview.locator('.cs-env').click();
+    await clickExposed(timerPreview.locator('.cs-env__items.is-settled [data-item="countdown"]'), page);
+    await checkViewerBackground(timerPreview);
+    await timerPreview.locator('[data-editor-action="preview-close"]').click();
+    await panel.getByLabel('Lời nhắn khi hết giờ', { exact: true }).fill('Đến giờ mở quà!');
+    await timerTarget.fill('2020-01-01T00:00');
+    await timerItem.getByText('Đến giờ mở quà!', { exact: true }).waitFor();
+    await timerToggle.click();
+    await timerItem.waitFor({ state: 'detached' });
     await openPanel('items', 'stickers');
     await panel.locator('[data-sticker-category="vintage"]').click();
     await studio.locator('.cs-env__items.is-risen').waitFor();

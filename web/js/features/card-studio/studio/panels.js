@@ -1,11 +1,15 @@
 import { REPLY_APPEARANCE, REPLY_COPY } from '../../../shared/card-studio/reply-card.js';
 import { setCardEventField } from '../../../shared/card-studio/detail-pages.js';
+import { COUNTDOWN_OFFSETS, countdownTarget, createCountdown } from '../../../shared/card-studio/countdown.js';
 import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
 import { googleMapsEmbedUrl } from '../../../shared/card-studio/map.js';
+import { isMapsLink } from '../../../shared/card-studio/model.js';
+import { utilityDateTime } from '../render/utilities.js';
 import { currentLocale, t } from '../../../core/i18n.js';
 import { readRecipientFile } from '../../gifts/recipient-plan-import.js';
 import { letteringFonts, quickFontPresets } from '../../../shared/card-studio/fonts.js';
 import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
+import { detailPalettes, fontParts } from '../../../shared/card-studio/detail-style.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_LIMITS, CARD_MUSIC_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_RECORD_TRACKS, CARD_SIZE, CARD_TEMPLATES, ENVELOPE_SIZE, STICKERS, STICKER_THEMES, cardTemplate,
   elementId, envelopeLayers, itemRotation, pageViewCard, setEnvelopeLayers, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
@@ -436,6 +440,9 @@ function cardItemPanel(api, set) {
     set.add(toggle({ label: t('cardStudio.card.enabled'), read: design => design.items.card.enabled,
       write: enabled => api.patchItem('card', { enabled }) })),
     set.add({ node: pages.node, update(design) {
+      // Thiệp mời luôn mở thiệp chính. Các trang A4 được xếp bên dưới trong Chi tiết.
+      pages.node.hidden = design.mode === 'invitation';
+      if (pages.node.hidden) return;
       const choices = cardPages(design).map(({ id, title }, index) => [id, title || t('cardStudio.tf.pageNumber', { number: index + 1 })]);
       const next = JSON.stringify(choices);
       if (next !== signature) {
@@ -629,14 +636,18 @@ export function elementPanel(model, api) {
     nodes.push(utilityEditor(api, set, model, read, prop));
   } else if (model.type === 'utility') {
     const kind = model.props.kind;
-    const date = ['calendar', 'dateTime', 'countdown'].includes(kind);
-    nodes.push(section(t('cardStudio.tf.utility.' + kind),
-      set.add(textInput({ label: t(kind === 'map' ? 'cardStudio.event.place' : 'cardStudio.text.content'), max: 1000,
-        multiline: kind === 'schedule' || Object.hasOwn(keepsakeBlocks, kind), read: design => read(design, 'text') ?? keepsakeBlocks[kind]?.copy.join('\n') ?? '', write: prop('text') })),
-      date ? set.add(textInput({ label: t('cardStudio.tf.utility.dateTime'), type: 'datetime-local',
-        read: design => read(design, 'dateTime') ?? '', write: prop('dateTime') })) : null,
-      ['album', 'film-album'].includes(kind) ? set.add(printPhotoControl(api, model, 'card')) : null,
-      kind === 'rsvp' ? button(t('cardStudio.tf.configureRsvp'), () => api.showTab('reply')) : null));
+    if (['album', 'film-album'].includes(kind)) nodes.push(set.add(printPhotoControl(api, model, 'card')));
+    if (Object.hasOwn(keepsakeBlocks, kind)) {
+      nodes.push(keepsakeEditor(api, set, model, read));
+    } else {
+      const schedule = kind === 'schedule';
+      const label = { schedule: 'scheduleRows', album: 'albumCaption', rsvp: 'buttonText' }[kind];
+      nodes.push(section(kind === 'album' ? null : t('cardStudio.tf.utility.' + kind),
+        set.add(textInput({ label: t('cardStudio.utility.' + label), max: CARD_LIMITS.eventLong, multiline: schedule,
+          placeholder: schedule ? t('cardStudio.pageTemplate.schedule.text') : kind === 'rsvp' ? t('cardStudio.pageTemplate.rsvp.button') : '',
+          read: design => read(design, 'text') ?? '', write: prop('text') })),
+        kind === 'rsvp' ? button(t('cardStudio.tf.configureRsvp'), () => api.showTab('reply'), { icon: icon('reply', 16) }) : null));
+    }
   } else {
     nodes.push(section(t('cardStudio.shape.title'),
       set.add(choices({ label: t('cardStudio.shape.kind'), options: option('shapeKind', CARD_CHOICES.shape), read: design => read(design, 'shape'), write: prop('shape', false) })),
@@ -645,6 +656,12 @@ export function elementPanel(model, api) {
       set.add(slider({ label: t('cardStudio.shape.width'), min: 0, max: 20, step: .5, read: design => read(design, 'strokeWidth') ?? 2, write: prop('strokeWidth') }))));
   }
   const at = design => design.card.elements.find(item => item.id === model.id);
+  if (model.type === 'utility' || model.type === 'randomGift') {
+    const kind = model.type === 'randomGift' ? model.type : model.props.kind;
+    const fonts = partFontPanel(api, set, kind, design => at(design)?.props,
+      mutate => api.updateElement(model.id, item => mutate(item.props), 'font', false));
+    nodes.splice(Object.hasOwn(keepsakeBlocks, kind) || model.type === 'randomGift' ? 0 : 1, 0, fonts);
+  }
   if (model.type === 'utility' && model.props.kind !== 'calendar') {
     nodes.push(folded('cardStudio.utility.style', set.add(choices({
       label: t('cardStudio.utility.style'),
@@ -733,16 +750,51 @@ export function selectionPanel(models, api) {
 
 let fontPickerSequence = 0;
 
+function partFontPanel(api, set, kind, settings, update) {
+  const parts = fontParts(kind);
+  const labels = Object.hasOwn(keepsakeBlocks, kind) ? t('cardStudio.keepsake.fields.' + kind).split('\n') : null;
+  let target = 'all';
+  const change = value => update(props => {
+    if (target === 'all') {
+      if (value) props.font = value;
+      else delete props.font;
+    } else if (value) {
+      props.partFonts = { ...props.partFonts, [target]: value };
+    } else if (props.partFonts) {
+      delete props.partFonts[target];
+      if (!Object.keys(props.partFonts).length) delete props.partFonts;
+    }
+  });
+  const chosen = props => target === 'all' ? props?.font : props?.partFonts?.[target];
+  const picker = fontControl(api, design => chosen(settings(design)) ?? settings(design)?.font ?? '', change);
+  const reset = button(t('cardStudio.fontPart.reset'), () => change(null), { icon: icon('undo', 16) });
+  const refresh = design => {
+    picker.update(design);
+    reset.hidden = !chosen(settings(design));
+  };
+  const selector = parts.length ? selectField({ label: t('cardStudio.fontPart.target'),
+    options: [['all', t('cardStudio.fontPart.all')], ...parts.map((key, index) => [key, labels?.[index] ?? t('cardStudio.fontPart.' + key)])],
+    onChange: value => { target = value; refresh(api.design()); } }).node : null;
+  return set.add({ node: html('div', 'cs-part-fonts', selector, picker.node, reset), update: refresh });
+}
+
 // Font của đoạn chữ: nút thả xuống hiện tên font bằng chính font đó. Danh sách mở ngay bên dưới (không che bảng),
 // có ô tìm tên (không phân biệt dấu, hoa thường), tên mỗi dòng viết bằng chính font đó và dấu ✓ ở font đang dùng.
 // Bàn phím: ↑/↓ chọn dòng, Enter áp dụng, Esc đóng và trả focus về nút.
 function fontPicker(api, model, read) {
+  return fontControl(api, design => read(design, 'font'), value => api.updateElement(model.id, item => {
+    if (item.type === 'text' && item.props.font === 'italic') item.props.italic = true;
+    item.props.font = value;
+  }, 'font', false));
+}
+
+function fontControl(api, readFont, writeFont) {
   const names = new Map(letteringFonts.map(([value, name]) => [value, quickFontPresets.includes(value) ? name : t('cardStudio.option.font.' + value)]));
   // Font bị quản trị viên tắt không hiện (font đang dùng trên thiệp vẫn giữ nguyên).
   const options = api.resourceOptions('font', letteringFonts.map(([value]) => [value, names.get(value)]));
   // Kiểu chữ cũ "Serif" và "Nghiêng" là Fraunces (nghiêng giữ bằng định dạng In nghiêng).
   const current = design => {
-    const font = read(design, 'font');
+    const font = readFont(design);
     return font === 'italic' || font === 'serif' ? 'display' : font;
   };
   const base = `cs-font-${++fontPickerSequence}`;
@@ -839,10 +891,7 @@ function fontPicker(api, model, read) {
     if (focus) trigger.focus();
   }
   const choose = value => {
-    if (value !== current(api.design())) api.updateElement(model.id, item => {
-      if (item.type === 'text' && item.props.font === 'italic') item.props.italic = true;
-      item.props.font = value;
-    }, 'font', false);
+    if (value !== current(api.design())) writeFont(value);
     close();
   };
 
@@ -886,55 +935,113 @@ function fontPicker(api, model, read) {
       for (const item of items) item.setAttribute('aria-selected', String(item.dataset.value === value));
       if (value === shownFont) return;
       shownFont = value;
-      name.textContent = names.get(value) ?? value;
+      name.textContent = value ? names.get(value) ?? value : t('cardStudio.fontPart.default');
       name.classList.remove('is-ready');
-      name.dataset.font = value;
-      if (CARD_FONTS[value]) showFontSample(name);
+      if (CARD_FONTS[value]) {
+        name.dataset.font = value;
+        showFontSample(name);
+      } else {
+        delete name.dataset.font;
+        name.style.removeProperty('font-family');
+      }
     },
   };
 }
 
-// Lịch, Ngày giờ, Đếm ngược, Bản đồ: khung cố định, người gửi chỉ sửa nội dung bên trong.
+// Mỗi dòng kỷ vật tương ứng đúng một vị trí trong mẫu đã lưu.
+function keepsakeEditor(api, set, model, read) {
+  const kind = model.props.kind;
+  const labels = t('cardStudio.keepsake.fields.' + kind).split('\n');
+  const defaults = keepsakeBlocks[kind].copy;
+  const values = design => read(design, 'text')?.split('\n') ?? [...defaults];
+  const fields = labels.map((label, index) => {
+    const control = textInput({ label, read: design => values(design)[index] ?? defaults[index],
+      write: value => api.updateElement(model.id, item => {
+        const lines = item.props.text?.split('\n') ?? [...defaults];
+        while (lines.length <= index) lines.push(defaults[lines.length]);
+        lines[index] = value;
+        item.props.text = lines.join('\n');
+      }, 'line-' + index) });
+    return set.add({ node: control.node, update(design) {
+      const lines = values(design);
+      while (lines.length <= index) lines.push(defaults[lines.length]);
+      lines[index] = '';
+      control.input.maxLength = Math.max(0, CARD_LIMITS.eventLong - lines.join('\n').length);
+      control.update(design);
+    } });
+  });
+  if (kind === 'four-choice-quiz') {
+    fields.push(set.add(dropdown({ label: t('cardStudio.quiz.correct'), options: ['A', 'B', 'C', 'D'].map((letter, i) => [String(i), letter]),
+      read: design => read(design, 'correctAnswer') ?? '3',
+      write: value => api.updateElement(model.id, item => { item.props.correctAnswer = value; }, 'correctAnswer', false) })));
+    for (const key of ['correctText', 'retryText']) fields.push(set.add(textInput({
+      label: t('cardStudio.quiz.' + key), max: CARD_LIMITS.eventText,
+      placeholder: t(key === 'correctText' ? 'cardStudio.quiz.all' : 'cardStudio.quiz.other'),
+      read: design => read(design, key) ?? '',
+      write: value => api.updateElement(model.id, item => { item.props[key] = value; }, key),
+    })));
+  }
+  return section(t('cardStudio.tf.utility.' + kind), ...fields);
+}
+
 function utilityEditor(api, set, model, read, prop) {
   const kind = model.props.kind;
   const controls = [];
-  if (kind === 'calendar') {
-    const calendarFont = (design, key) => read(design, key) ?? 'sans';
-    controls.push(set.add(fontPicker(api, model, calendarFont)),
-      set.add(swatches({ label: t('cardStudio.text.color'), colors: palette(model.props.color), custom: t('cardStudio.color.custom'),
-        read: design => read(design, 'color') ?? '#3d2945', write: prop('color') })));
-    controls.push(html('p', 'cs-panel__note', t('cardStudio.utility.calendarHint')),
-      set.add(textInput({ label: t('cardStudio.utility.day'), type: 'date', read: design => (read(design, 'dateTime') ?? '').slice(0, 10),
-        write: value => prop('dateTime', false)(value ? value + 'T' + ((read(api.design(), 'dateTime') ?? '').slice(11) || '00:00') : '') })),
-      set.add(textInput({ label: t('cardStudio.utility.note'), max: 300, read: design => read(design, 'text') ?? '', write: prop('text') })));
-  } else if (kind === 'save-date') {
-    controls.push(set.add(textInput({ label: t('cardStudio.utility.endTime'), type: 'time',
-      read: design => read(design, 'endTime') ?? '', write: prop('endTime') })));
-  } else if (kind === 'dateTime' || kind === 'countdown') {
-    controls.push(html('p', 'cs-panel__note', t(`cardStudio.utility.${kind}Hint`)),
-      set.add(textInput({ label: t('cardStudio.utility.when'), type: 'datetime-local', read: design => read(design, 'dateTime') ?? '', write: prop('dateTime') })),
-      set.add(textInput({ label: t(kind === 'countdown' ? 'cardStudio.utility.countdownLabel' : 'cardStudio.utility.note'), max: 300,
-        read: design => read(design, 'text') ?? '', write: prop('text') })));
-  } else {
-    const hint = html('p', 'cs-field__hint is-error', t('cardStudio.utility.embedInvalid'));
+  const field = options => controls.push(set.add(textInput(options)));
+  const time = design => utilityDateTime(read(design, 'dateTime'), design.event);
+  const map = kind === 'map';
+  if (map) {
+    field({ label: t('cardStudio.utility.address'), max: CARD_LIMITS.eventText,
+      read: design => read(design, 'text') || design.event?.mapQuery || design.event?.place || '',
+      write: value => api.updateElement(model.id, item => {
+        item.props.text = value;
+        delete item.props.pin;
+      }, 'address') });
+    controls.push(set.add(dropdown({ label: t('cardStudio.utility.mapDisplay'),
+      options: CARD_CHOICES.mapDisplay.map(value => [value, t('cardStudio.utility.display.' + value)]),
+      read: design => read(design, 'display') ?? 'button', write: prop('display', false) })));
+    const hint = html('p', 'cs-field__hint is-error', t('cardStudio.utility.linkInvalid'));
     hint.hidden = true;
-    const link = textInput({
-      label: t('cardStudio.utility.embedLink'),
-      max: 4096,
-      placeholder: 'https://www.google.com/maps/embed?pb=…',
-      read: design => read(design, 'link') ?? '',
-      write: value => {
+    const link = textInput({ label: t('cardStudio.utility.link'), max: 4096, placeholder: 'https://www.google.com/maps/…',
+      read: design => read(design, 'link') ?? '', write: value => {
         const entered = value.trim();
         const embed = googleMapsEmbedUrl(entered);
-        hint.hidden = !entered || Boolean(embed && embed.length <= 4096);
+        hint.hidden = !entered || (embed ? embed.length <= 4096 : entered.length <= CARD_LIMITS.link && isMapsLink(entered));
         if (!hint.hidden) return;
         api.updateElement(model.id, item => {
-          item.props.link = embed ?? '';
-          item.props.display = 'embed';
+          item.props.link = embed || entered;
+          if (entered) item.props.display = embed ? 'embed' : 'button';
         }, 'map-link');
-      },
-    });
-    controls.push(html('p', 'cs-panel__note', t('cardStudio.utility.mapLinkHelp')), set.add(link), hint);
+      } });
+    link.input.addEventListener('blur', () => { hint.hidden = true; link.update(api.design()); });
+    controls.push(set.add(link), hint, html('p', 'cs-panel__note', t('cardStudio.utility.mapLinkHelp')));
+  } else {
+    if (kind === 'calendar') {
+      field({ label: t('cardStudio.utility.day'), type: 'date', read: design => time(design).slice(0, 10),
+        write: value => prop('dateTime', false)(value ? value + 'T' + (time(api.design()).slice(11) || '00:00') : '') });
+    } else {
+      field({ label: t(kind === 'countdown' ? 'cardStudio.timer.target' : 'cardStudio.utility.when'), type: 'datetime-local',
+        read: time, write: prop('dateTime') });
+    }
+    if (kind === 'save-date') field({ label: t('cardStudio.utility.endTime'), type: 'time',
+      read: design => read(design, 'endTime') ?? '', write: prop('endTime') });
+    const label = { countdown: 'countdownLabel', 'save-date': 'buttonText' }[kind] ?? 'note';
+    field({ label: t('cardStudio.utility.' + label), max: 300, read: design => read(design, 'text') ?? '', write: prop('text') });
+    controls.push(html('p', 'cs-panel__note', t('cardStudio.utility.' + (kind === 'save-date' ? 'saveHint' : kind + 'Hint'))));
+  }
+  if (api.design().mode === 'invitation') {
+    const reset = button(t(map ? 'cardStudio.utility.usePlace' : 'cardStudio.utility.useTime'), () => {
+      api.updateElement(model.id, item => {
+        for (const key of map ? ['text', 'pin', 'link'] : ['dateTime']) delete item.props[key];
+      }, 'event-default', false);
+    }, { icon: icon('undo', 16) });
+    controls.push(set.add({ node: reset, update(design) {
+      reset.hidden = map ? !(design.event?.place || design.event?.mapQuery) : !design.event?.date;
+    } }));
+  }
+  if (kind === 'calendar' || kind === 'countdown') {
+    controls.push(set.add(swatches({ label: t('cardStudio.text.color'), colors: palette(model.props.color), custom: t('cardStudio.color.custom'),
+        read: design => read(design, 'color') ?? '#3d2945', write: prop('color') })));
   }
   return section(t('cardStudio.tf.utility.' + kind), ...controls);
 }
@@ -1411,13 +1518,13 @@ function videoPanel(api, set) {
 }
 
 // Thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
-const ORDER_ICONS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift' };
+const ORDER_ICONS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' };
 
 function itemOrderName({ kind, item }) {
   if (kind === 'decor') return t('cardStudio.sticker.' + item.stickerId);
   // Thẻ nội dung mang đúng tên ô chọn mục phía trên để người gửi nhận ra ngay.
   return t({ card: 'cardStudio.tf.section.card-item', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
-    video: 'cardStudio.tab.video', sticker: 'cardStudio.packet.sticker', gift: 'cardStudio.packet.gift' }[kind]);
+    video: 'cardStudio.tab.video', sticker: 'cardStudio.packet.sticker', gift: 'cardStudio.packet.gift', countdown: 'cardStudio.tf.section.countdown' }[kind]);
 }
 
 // Kéo-thả trong danh sách: dòng đang kéo đi theo con trỏ, các dòng khác trượt nhường chỗ; thả ra mới lưu.
@@ -1646,6 +1753,44 @@ function effectsPanel(api, set) {
       intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity)))];
 }
 
+function countdownPanel(api, set) {
+  const timer = design => design.items.countdown;
+  const setting = control => itemSetting(set, 'countdown', control);
+  const write = key => value => api.patchItem('countdown', { [key]: value }, { merge: 'countdown.' + key });
+  const when = textInput({ label: t('cardStudio.timer.target'), type: 'datetime-local', read: design => timer(design)?.dateTime,
+    write: dateTime => {
+      const valid = Number.isFinite(countdownTarget({ ...timer(api.design()), dateTime }));
+      invalid.hidden = valid;
+      when.input.setAttribute('aria-invalid', String(!valid));
+      if (valid) write('dateTime')(dateTime);
+    } });
+  const invalid = html('span', 'cs-field__hint is-error', t('cardStudio.timer.invalid'));
+  invalid.hidden = true;
+  invalid.setAttribute('role', 'alert');
+  when.node.append(invalid);
+  when.input.required = true;
+  when.input.addEventListener('blur', () => {
+    when.update(api.design());
+    invalid.hidden = true;
+    when.input.removeAttribute('aria-invalid');
+  });
+  const colors = (key, label, fallback) => setting(swatches({ label, colors: palette(fallback), custom: t('cardStudio.color.custom'),
+    read: design => timer(design)?.[key] ?? fallback, write: write(key) }));
+  return [section(t('cardStudio.tf.section.countdown'),
+    set.add(toggle({ label: t('cardStudio.timer.enable'), read: timer,
+      write: enabled => api.setItem('countdown', enabled ? createCountdown() : null) })),
+    setting(when),
+    setting(dropdown({ label: t('cardStudio.timer.offset'), options: COUNTDOWN_OFFSETS.map(value => [value, 'UTC' + value]),
+      read: design => timer(design)?.offset ?? '+07:00', write: write('offset') })),
+    setting(textInput({ label: t('cardStudio.timer.title'), max: 100, placeholder: t('cardStudio.timer.defaultTitle'),
+      read: design => timer(design)?.title, write: write('title') })),
+    setting(textInput({ label: t('cardStudio.timer.message'), max: 400, multiline: true, placeholder: t('cardStudio.timer.arrived'),
+      read: design => timer(design)?.message, write: write('message') })),
+    setting(fontControl(api, design => timer(design)?.font ?? 'sans', font => api.patchItem('countdown', { font }))),
+    colors('color', t('cardStudio.text.color'), '#582137'),
+    colors('paper', t('cardStudio.timer.paper'), '#fff3e3'))];
+}
+
 // Hộp quà: người nhận chạm để mở nắp, bên trong là Random Gift (cùng cách soạn với Random Gift trên thiệp)
 // để quay nhận một món quà bất ngờ; lời nhắn hiện sau khi trúng quà.
 function giftPanel(api, set) {
@@ -1783,9 +1928,8 @@ function replyPanel(api, set) {
     read: design => design.replyCard?.[key] ?? '', write: changeReply(key),
   }))));
   const appearance = folded('cardStudio.replyCard.appearance',
-    set.add(dropdown({ label: t('cardStudio.text.font'),
-      options: [['', t('cardStudio.replyCard.inherit')], ...api.resourceOptions('font', letteringFonts.map(([id, label]) => [id, label]))],
-      read: design => design.replyCard?.font ?? '', write: changeReply('font') })),
+    partFontPanel(api, set, 'reply', design => design.replyCard,
+      mutate => api.update(design => mutate(design.replyCard ??= {}), t('cardStudio.history.event'))),
     ...['paper', 'ink', 'accent'].map(key => set.add(swatches({
       label: t('cardStudio.replyCard.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
       read: design => design.replyCard?.[key], write: changeReply(key),
@@ -1800,7 +1944,7 @@ function replyPanel(api, set) {
     }))),
     button(t('cardStudio.replyCard.inherit'), () => api.update(design => {
       if (!design.replyCard) return;
-      for (const key of ['font', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)]) delete design.replyCard[key];
+      for (const key of ['font', 'partFonts', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)]) delete design.replyCard[key];
     }, t('cardStudio.history.event'))));
   const note = html('p', 'cs-panel__note', t('cardStudio.replyCard.dateRequired'));
   const customization = html('div', '', copy, appearance);
@@ -1846,11 +1990,59 @@ function customPagePanel(api, set) {
   const down = iconButton('down', t('cardStudio.tf.later'), () => api.moveDetailPage(id, 1));
   const duplicate = iconButton('copy', t('cardStudio.tf.duplicate'), () => api.duplicateDetailPage(id));
   const remove = iconButton('trash', t('cardStudio.page.remove'), () => api.removeDetailPage(id));
-  const back = button(t('cardStudio.page.back'), () => api.showTab('card'), { icon: icon('back', 16) });
-  const utilities = ['calendar', 'dateTime', 'save-date', 'countdown', 'map'];
-  const utilityButtons = (kinds, symbol) => html('div', 'cs-insert-tools', ...kinds.map(kind =>
-    button(t('cardStudio.tf.utility.' + kind), add(kind), { icon: icon(kind === 'map' ? 'map' : symbol, 16) })));
-  const settings = folded('cardStudio.content.pageSettings', set.add(title),
+  const back = html('div', 'cs-button-row cs-page-jump',
+    button(t('cardStudio.page.all'), () => api.showDetailPages(), { icon: icon('back', 16) }),
+    button(t('cardStudio.page.main'), () => api.showTab('card'), { icon: icon('card', 16) }));
+  const theme = choiceMenu({ label: t('cardStudio.page.palette'),
+    options: [['main', t('cardStudio.page.original'), icon('card', 18)], ...Object.entries(detailPalettes).map(([key, tone]) => {
+      const sample = html('span', 'cs-detail-sample');
+      sample.style.background = `linear-gradient(120deg, ${tone.petal} 38%, ${tone.gold} 38% 62%, ${tone.leaf} 62%)`;
+      return [key, t('cardStudio.page.palette.' + key), sample];
+    })],
+    read: design => cardPages(design).find(page => page.id === id)?.detailTheme ?? 'main',
+    write: value => api.update(design => {
+      const page = cardPages(design).find(entry => entry.id === id);
+      page.detailTheme = value;
+      if (value === 'main') {
+        delete page.patternOverride;
+        delete page.borderOverride;
+      }
+    }, t('cardStudio.history.card')),
+  });
+  theme.node.classList.add('cs-detail-palette');
+  const utilities = ['calendar', 'countdown', 'dateTime', 'save-date', 'map', 'schedule', 'album', 'rsvp'];
+  const symbols = { calendar: 'event', countdown: 'countdown', dateTime: 'clock', map: 'map', schedule: 'details',
+    album: 'photos', rsvp: 'reply', 'save-date': 'save', randomGift: 'gift', 'grade-stamp': 'stamp',
+    'ribbon-diploma': 'diploma', 'four-choice-quiz': 'question', 'peel-letter': 'envelope',
+    'tear-ticket': 'ticket', 'university-diary': 'book', 'film-album': 'camera' };
+  const utilityButtons = kinds => html('div', 'cs-page-tools', ...kinds.map(kind => {
+    const label = kind === 'randomGift' ? t('cardStudio.element.randomGift') : t('cardStudio.tf.utility.' + kind);
+    const node = button(label, add(kind), { icon: icon(symbols[kind], 18) });
+    node.dataset.addUtility = kind;
+    return node;
+  }));
+  function pageFold(symbol, key, ...children) {
+    const fold = folded(key, ...children);
+    const summary = fold.querySelector('summary');
+    summary.prepend(icon(symbol, 18));
+    if (key === 'cardStudio.card.layers') {
+      const count = html('span', 'cs-page-layer-count');
+      summary.append(set.add({ node: count, update(design) {
+        count.textContent = String(design.card.elements.length);
+      } }));
+    }
+    // Chỉ cuộn khi người dùng mở mục, giữ vị trí cũ khi trở về từ bảng thuộc tính.
+    summary.addEventListener('click', () => requestAnimationFrame(() => {
+      const body = fold.closest('.cs-panel__body');
+      if (!fold.open || !body?.isConnected) return;
+      const bounds = body.getBoundingClientRect();
+      const box = fold.getBoundingClientRect();
+      const scroll = Math.min(box.top - bounds.top, box.bottom - bounds.bottom);
+      if (scroll > 0) body.scrollTop += scroll;
+    }));
+    return fold;
+  }
+  const settings = pageFold('sliders', 'cardStudio.content.pageSettings', set.add(title),
     set.add({ node: html('div', 'cs-button-row', up, down, duplicate, remove), update(design) {
       const pages = custom(design);
       const index = pages.findIndex(page => page.id === id);
@@ -1885,21 +2077,23 @@ function customPagePanel(api, set) {
   );
   return [
     back,
+    set.add(theme),
     section(t('cardStudio.page.content'),
       html('div', 'cs-insert-tools',
         ...imageUploadControls(api, 'cardStudio.photo.upload', assetId => api.addElement('image', assetId)),
         button(t('cardStudio.content.heading'), add('heading'), { icon: icon('heading', 16) }),
         button(t('cardStudio.card.addText'), add('text'), { icon: icon('content', 16) }))),
-    section(t('cardStudio.page.elements'), utilityButtons(utilities, 'event')),
-    folded('cardStudio.utility.keepsakes', utilityButtons(Object.keys(keepsakeBlocks), 'gift')),
-    folded('cardStudio.page.stickers', ...stickerLibrary(api, set, 'card')),
+    section(t('cardStudio.page.elements'), utilityButtons(utilities)),
+    pageFold('gift', 'cardStudio.utility.keepsakes', utilityButtons(['randomGift', ...Object.keys(keepsakeBlocks)])),
+    pageFold('stickers', 'cardStudio.page.stickers', ...stickerLibrary(api, set, 'card')),
     settings,
-    folded('cardStudio.card.layers', layerList(api, set)),
+    pageFold('items', 'cardStudio.card.layers', layerList(api, set)),
   ];
 }
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
+  countdown: countdownPanel,
   'card-paper': cardPaperPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),
@@ -1929,11 +2123,17 @@ export function newElement(kind, design) {
   if (kind === 'randomGift') return { id, type: kind, x: 120, y: 225, width: 360, height: 390, rotation: 0,
     props: { mode: 'wheel', prizes: [] } };
   if (CARD_CHOICES.utility.includes(kind)) {
-    if (Object.hasOwn(keepsakeBlocks, kind)) return { id, type: 'utility', x: 22, y: 80, width: 556, height: 360, rotation: 0, props: { kind } };
+    if (Object.hasOwn(keepsakeBlocks, kind)) {
+      const height = { 'grade-stamp': 490, 'four-choice-quiz': 490, 'tear-ticket': 680, 'university-diary': 590, 'film-album': 540 }[kind] ?? 360;
+      return { id, type: 'utility', x: 22, y: 80, width: 556, height, rotation: 0,
+        props: { kind, text: t('cardStudio.keepsake.sample.' + kind),
+          ...(kind === 'four-choice-quiz' ? { correctText: t('cardStudio.quiz.right'), retryText: t('cardStudio.quiz.retry') } : {}) } };
+    }
     // Khung cố định theo loại: lịch đủ chỗ cho cả tháng, bản đồ nhúng là hình vuông.
-    const [width, height] = { calendar: [440, 340], map: [400, 400], countdown: [460, 210], dateTime: [400, 220] }[kind] ?? [440, 190];
+    const [width, height] = { calendar: [440, 340], map: [400, 400], countdown: [460, 210], dateTime: [400, 220],
+      schedule: [460, 320], album: [460, 360] }[kind] ?? [440, 190];
     return { id, type: 'utility', x: Math.round((CARD_SIZE.width - width) / 2), y: 325, width, height, rotation: 0,
-      props: kind === 'map' ? { kind, display: 'embed' } : { kind } };
+      props: kind === 'map' ? { kind, display: 'embed' } : kind === 'schedule' ? { kind, text: design.event?.schedule || t('cardStudio.pageTemplate.schedule.text') } : { kind } };
   }
   if (kind === 'text' || kind === 'heading') return { id, type: 'text', x: 100, y: 380, width: 400, height: 80, rotation: 0,
     props: { text: t('cardStudio.text.sample'), font: kind === 'heading' ? 'display' : 'serif', size: kind === 'heading' ? 48 : 32, color: ink, align: 'center', lineHeight: 1.25 } };

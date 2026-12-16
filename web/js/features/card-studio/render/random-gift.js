@@ -77,9 +77,15 @@ function wheel(prizes, assetUrl) {
     angle = (360 - angles.get(winner.id)) % 360;
     const end = angle + (angle <= previous ? 1080 : 720);
     const rotate = value => 'rotate(' + value + 'deg)';
+    const timing = { duration: 1500, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
+    // Giữ tên và ảnh quà thẳng khi vòng quay dừng ở bất kỳ góc nào.
+    const upright = value => 'translate(-50%, -50%) ' + rotate(-value);
+    for (const face of disk.children) {
+      face.style.transform = upright(angle);
+      if (motion) face.animate([{ transform: upright(previous) }, { transform: upright(end) }], timing);
+    }
     disk.style.transform = rotate(angle);
-    if (motion) await disk.animate([{ transform: rotate(previous) }, { transform: rotate(end) }],
-      { duration: 1500, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }).finished;
+    if (motion) await disk.animate([{ transform: rotate(previous) }, { transform: rotate(end) }], timing).finished;
   } };
 }
 

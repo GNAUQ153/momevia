@@ -1,5 +1,29 @@
 import { html, mix } from './paint.js';
 import { renderSticker } from './sticker.js';
+import { t } from '../../../core/i18n.js';
+import { countdownTarget } from '../../../shared/card-studio/countdown.js';
+import { CARD_FONTS } from './card.js';
+import { countdownFrame } from './utilities.js';
+
+export function countdownTicket(timer, compact = false) {
+  const date = new Date(countdownTarget(timer));
+  const [title, clock] = countdownFrame(date, timer.title?.trim() || t('cardStudio.timer.defaultTitle'));
+  if (!timer.title?.trim()) title.className = 'cs-timer__default';
+  const message = html('span', 'cs-timer__message', timer.message?.trim() || t('cardStudio.timer.arrived'));
+  if (!compact) message.setAttribute('role', 'status');
+  const ticket = html(compact ? 'span' : 'div', 'cs-timer ' + (compact ? 'cs-timer--mini' : 'cs-viewer__sheet'), title, clock, message);
+  const font = CARD_FONTS[timer.font] ?? CARD_FONTS.sans;
+  Object.assign(ticket.style, { fontFamily: font.family, fontStyle: font.style, color: timer.color ?? '#582137',
+    backgroundColor: timer.paper ?? '#fff3e3' });
+  if (!compact) {
+    const local = new Date(timer.dateTime + 'Z').toLocaleString(document.documentElement.lang || 'vi',
+      { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+    const target = html('time', 'cs-timer__target', local + ' · UTC' + timer.offset);
+    target.dateTime = date.toISOString();
+    ticket.append(target);
+  }
+  return ticket;
+}
 
 export function memoryPhoto(photo, assetUrl, label) {
   const image = html('img');
@@ -37,7 +61,7 @@ export function giftBox(gift) {
 }
 
 export function envelopeInserts(design, assetUrl, itemButton) {
-  const { decor, gift, photo, record, sticker, video } = design.items;
+  const { countdown, decor, gift, photo, record, sticker, video } = design.items;
   const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
   const stickerButton = sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker, assetUrl)));
   if (stickerButton) {
@@ -54,6 +78,7 @@ export function envelopeInserts(design, assetUrl, itemButton) {
     photo && itemButton('photo', 'cs-insert--photo', memoryPhoto(photo, assetUrl, '')),
     video && itemButton('video', 'cs-insert--video', html('span', 'cs-insert__window', cover, html('span', 'cs-insert__play', '\u25b6'))),
     gift && itemButton('gift', 'cs-insert--gift', giftBox(gift)),
+    countdown && itemButton('countdown', 'cs-insert--countdown', countdownTicket(countdown, true)),
     ...(decor?.stickers ?? []).map(entry => itemButton('decor:' + entry.id, 'cs-insert--decor',
       html('span', 'cs-insert__art', enclosureSticker(entry, assetUrl)), entry)),
   ].filter(Boolean);

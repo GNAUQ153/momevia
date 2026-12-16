@@ -1,9 +1,11 @@
 import { letteringFonts } from '../../../shared/card-studio/fonts.js';
+import { detailPalettes } from '../../../shared/card-studio/detail-style.js';
+import { detailPaper } from './detail-paper.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
 import { containUtility } from '../../../shared/card-studio/utility-layout.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
-import { html, luminance, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
+import { html, mix, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
@@ -19,6 +21,33 @@ export const CARD_FONTS = Object.freeze({
   serif: families.display,
   italic: { ...families.display, style: 'italic' },
 });
+
+const partSelectors = {
+  calendar: { month: '.cs-utility__month-name', weekdays: '.cs-utility__weekday', days: '.cs-utility__calendar > :not(.cs-utility__weekday)', note: '.cs-utility__text' },
+  countdown: { title: 'strong', numbers: '.cs-utility__count', units: '.cs-utility__cell small' },
+  dateTime: { weekday: '.cs-utility__weekday-name', time: '.cs-utility__clock', date: 'time', note: '.cs-utility__text' },
+  schedule: { time: 'li strong', activity: 'li span' },
+  album: { title: 'strong', note: '.cs-utility__text' },
+  map: { address: '.cs-utility__address, .cs-utility__text', button: '.cs-utility__action' },
+  randomGift: { title: '.cs-prize-heading', prizes: '.cs-prize-stage, .cs-prize-result', button: '.cs-prize-spin' },
+};
+
+function widgetFonts(root, props, kind) {
+  const put = (node, value) => {
+    const font = CARD_FONTS[value];
+    if (font) Object.assign(node.style, { fontFamily: font.family, fontStyle: font.style });
+  };
+  if (props.font || kind === 'calendar') put(root, props.font ?? 'sans');
+  if (root.shadowRoot) {
+    if (props.font) for (const node of root.shadowRoot.querySelectorAll('input, button, [role="status"]')) put(node, props.font);
+    for (const node of root.shadowRoot.querySelectorAll('[data-copy]')) put(node, props.partFonts?.['line' + node.dataset.copy] ?? props.font);
+  }
+  for (const [part, selector] of Object.entries(partSelectors[kind] ?? {})) {
+    const value = props.partFonts?.[part] ?? props.font;
+    if (value) for (const node of root.querySelectorAll(selector)) put(node, value);
+  }
+  return root;
+}
 
 // Measure in the unscaled card, so bound text wraps identically in the editor,
 // the envelope thumbnail and the opened card. Keep the authored size intact.
@@ -64,14 +93,38 @@ function watchText(box) {
   textObserver.observe(box);
 }
 
+// Keep the sender's ink when readable. Adjust only its lightness on a conflicting surface.
+function brightness(color) {
+  return [1, 3, 5].reduce((sum, index, i) => {
+    const v = parseInt(color.slice(index, index + 2), 16) / 255;
+    return sum + [.2126, .7152, .0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  }, .05);
+}
+
+export function readableInk(ink, paper) {
+  const bg = brightness(paper);
+  const target = bg > Math.sqrt(.05 * 1.05) ? '#000000' : '#ffffff';
+  const ratio = light => Math.max(light, bg) / Math.min(light, bg);
+  if (ratio(brightness(ink)) >= 4.5) return ink;
+  for (let step = 1; step < 20; step++) {
+    const color = mix(ink, target, step / 20);
+    if (ratio(brightness(color)) >= 7) return color;
+  }
+  return target;
+}
+
 export function applyCardResponseTheme(node, card, config, signal) {
   const text = card.elements.filter(element => element.type === 'text' && !element.hidden);
   const heading = text.reduce((largest, element) => !largest || element.props.size > largest.props.size ? element : largest, null)?.props;
   const body = text.find(element => element.props.binding === 'message')?.props ??
     text.find(element => element.props !== heading && !CARD_FONTS[element.props.font]?.family.endsWith('cursive'))?.props;
   const bodyInk = body?.color ?? heading?.color;
-  const accent = config?.accent ?? heading?.color ?? card.borderColor;
-  const headingFont = CARD_FONTS[config?.font ?? heading?.font] ?? CARD_FONTS.display;
+  const base = config?.paper ?? card.paper;
+  const accent = readableInk(config?.accent ?? heading?.color ?? card.borderColor, base);
+  const ink = readableInk(config?.ink ?? bodyInk ?? accent, base);
+  const input = mix(base, brightness(base) < .23 ? '#000000' : '#ffffff', .34);
+  const parts = config?.partFonts ?? {};
+  const headingFont = CARD_FONTS[parts.title ?? config?.font ?? heading?.font] ?? CARD_FONTS.display;
   const bodyFont = CARD_FONTS[config?.font ?? body?.font] ?? CARD_FONTS.sans;
   const surface = {
     ...card,
@@ -82,16 +135,23 @@ export function applyCardResponseTheme(node, card, config, signal) {
     pattern: config?.pattern === 'lined' ? 'ruled-paper' : config?.pattern ?? card.pattern,
   };
   node.classList.add('cs-response-theme');
+  node.toggleAttribute('data-response-shade', Boolean(surface.gradient || surface.pattern !== 'none' || surface.material === 'pearl'));
   for (const [name, value] of Object.entries({
     paper: config?.paper ?? card.paper,
     accent,
-    ink: config?.ink ?? bodyInk ?? accent,
-    'button-ink': luminance(accent) > .57 ? '#18121a' : '#ffffff',
+    ink,
+    'input-paper': input,
+    'input-ink': readableInk(ink, input),
+    'button-ink': readableInk(base, accent),
     'heading-font': headingFont.family,
-    'heading-style': heading?.italic && !config?.font ? 'italic' : headingFont.style,
+    'heading-style': heading?.italic && !config?.font && !parts.title ? 'italic' : headingFont.style,
     'body-font': bodyFont.family,
+    'label-font': (CARD_FONTS[parts.labels] ?? bodyFont).family,
+    'input-font': (CARD_FONTS[parts.inputs] ?? bodyFont).family,
+    'choice-font': (CARD_FONTS[parts.choices] ?? bodyFont).family,
+    'button-font': (CARD_FONTS[parts.button] ?? bodyFont).family,
     'rule-color': surface.borderColor,
-    'control-ink': luminance(surface.paper) > .52 ? '#392c35' : '#fff7ee',
+    'control-ink': readableInk(brightness(base) < .23 ? '#fff7ee' : '#392c35', base),
     'frame-inset': (Object.hasOwn(PRINTED_BORDERS, surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
   })) node.style.setProperty('--cs-response-' + name, value);
   const accentSticker = card.elements.find(element => element.type === 'sticker' && !element.hidden &&
@@ -183,6 +243,7 @@ function paper(card, height = CARD_SIZE.height) {
   if (card.border === 'fine') root.append(line({ x: 22, y: 22, width: 556, height: height - 44, rx: 2, 'stroke-width': 1.4 }));
   if (card.border === 'double') root.append(line({ x: 18, y: 18, width: 564, height: height - 36, 'stroke-width': 2.6 }), line({ x: 27, y: 27, width: 546, height: height - 54, 'stroke-width': 1 }));
   if (card.border === 'scallop') root.append(svg('path', { d: scallop(size, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-width': 2 }));
+  if (detailPalettes[card.detailTheme]) detailPaper(root, defs, detailPalettes[card.detailTheme]);
   return root;
 }
 
@@ -198,6 +259,17 @@ function shapeArt({ shape, fill = '#000000', stroke = '#000000', strokeWidth = 2
   return root;
 }
 
+function detailColors(card) {
+  if (!card.mainStyle) return detailPalettes[card.detailTheme];
+  const { title, body, accent } = card.mainStyle;
+  const paper = card.paper;
+  const edge = mix(accent.color, '#ffffff', .55);
+  return {
+    paper, edge, ink: readableInk(body.color, '#fffefa'), accent: readableInk(title.color, '#ffffff'),
+    leaf: readableInk(accent.color, '#ffffff'), soft: mix(accent.color, '#ffffff', .85),
+  };
+}
+
 /**
  * Thiệp chính: giấy (SVG) + các element độc lập (chữ, ảnh, sticker, hình) theo toạ độ logic 600 × 840.
  * Dùng chung cho Studio (editable), Xem trước và trang người nhận.
@@ -205,6 +277,8 @@ function shapeArt({ shape, fill = '#000000', stroke = '#000000', strokeWidth = 2
 export class CardView {
   #options;
   #event;
+  #tone;
+  #mainStyle;
   element;
 
   /**
@@ -224,6 +298,17 @@ export class CardView {
   render(design) {
     this.#event = design.event;
     const card = design.card;
+    this.#tone = detailColors(card);
+    this.#mainStyle = card.mainStyle;
+    if (this.element.dataset.detailTheme !== card.detailTheme) {
+      for (const key of Object.keys(detailPalettes.bloom)) this.element.style.removeProperty('--page-' + key);
+    }
+    if (this.#tone) {
+      this.element.dataset.detailTheme = card.detailTheme;
+      for (const [key, color] of Object.entries(this.#tone)) this.element.style.setProperty('--page-' + key, color);
+    } else {
+      delete this.element.dataset.detailTheme;
+    }
     const layer = html('div', 'cs-card__elements');
     if (card.border === 'deckle') {
       layer.style.setProperty('--cs-sticker-clip', 'path("' + deckle(CARD_SIZE) + '")');
@@ -273,6 +358,7 @@ export class CardView {
     const props = model.props;
     if (model.type === 'text') {
       const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
+      const tone = this.#tone;
       const value = this.#options.text(model);
       const node = html('div', 'cs-el__text', value || this.#options.placeholder?.(model) || '');
       const emphasis = props.emphasis;
@@ -284,13 +370,14 @@ export class CardView {
       if (!value) node.classList.add('is-placeholder');
       Object.assign(node.style, {
         fontFamily: font.family, fontStyle: props.italic || font.style === 'italic' ? 'italic' : 'normal',
-        fontSize: `${props.size}px`, fontWeight: String(props.weight ?? 400), color: props.color, textAlign: props.align,
+        fontSize: `${props.size}px`, fontWeight: String(props.weight ?? 400),
+        color: tone ? readableInk(props.color, tone.paper) : props.color, textAlign: props.align,
         letterSpacing: `${props.letterSpacing ?? 0}px`, lineHeight: String(props.lineHeight ?? 1.25),
         textTransform: props.uppercase ? 'uppercase' : 'none',
         textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
       if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
-      else if (value && ['recipientName', 'senderName', 'message'].includes(props.binding)) {
+      else if (value && (this.element.dataset.detailTheme || ['recipientName', 'senderName', 'message'].includes(props.binding))) {
         if (props.binding === 'message') node.classList.add('cs-el__message');
         watchText(node);
       }
@@ -298,7 +385,10 @@ export class CardView {
     }
     if (model.type === 'image') return this.#photo(model);
     // Người nhận trúng quà trên thiệp: pháo giấy bung trong khung Random Gift.
-    if (model.type === 'randomGift') return renderRandomGift(props, { ...this.#options, celebrate: Boolean(this.#options.interactive) });
+    if (model.type === 'randomGift') {
+      const gift = renderRandomGift(props, { ...this.#options, celebrate: Boolean(this.#options.interactive) });
+      return widgetFonts(gift, this.#widgetStyle(props), 'randomGift');
+    }
     if (model.type === 'sticker') {
       const art = renderSticker(props.sticker, { ...props, videoControls: !this.#options.editing && !this.#options.thumbnail,
         framePlaceholder: this.#photoPlaceholder() }, this.#options.assetUrl);
@@ -306,14 +396,19 @@ export class CardView {
       return art;
     }
     if (model.type === 'utility') {
-      const utility = renderUtility(props, { ...this.#options, event: this.#event });
-      if (props.kind === 'calendar') {
-        const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
-        Object.assign(utility.style, { fontFamily: font.family, fontStyle: font.style, color: props.color ?? '' });
-      }
-      return utility;
+      const utility = renderUtility(props, { ...this.#options, event: this.#event, detailTheme: this.element.dataset.detailTheme });
+      if (this.#tone && props.style === 'minimal') utility.style.color = readableInk(props.color ?? this.#tone.ink, this.#tone.paper);
+      else if (props.color) utility.style.color = this.#tone ? readableInk(props.color, '#fffefa') : props.color;
+      if (this.#tone && props.color) utility.style.setProperty('--page-ink', readableInk(props.color, this.#tone.soft));
+      return widgetFonts(utility, this.#widgetStyle(props), props.kind);
     }
     return shapeArt(props, model.width, model.height);
+  }
+
+  #widgetStyle(props) {
+    if (!this.#mainStyle || props.font) return props;
+    const { title, body } = this.#mainStyle;
+    return { ...props, font: body.font, partFonts: { title: title.font, month: title.font, ...props.partFonts } };
   }
 
   #photoPlaceholder() {

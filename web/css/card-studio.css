@@ -868,6 +868,10 @@
   font: 600 8cqmin/1.15 Georgia, serif;
 }
 
+.cs-prize-stage[style] .cs-prize-track .cs-prize-face {
+  font-family: inherit;
+}
+
 .cs-prize-track img {
   width: auto;
   max-width: 80%;
@@ -1110,6 +1114,11 @@ button.cs-prize-spin {
 
 .cs-el__text.is-placeholder {
   opacity: .42;
+}
+
+/* fitText measures several font sizes synchronously, including with reduced motion. */
+.cs-el__text > span {
+  transition-property: none;
 }
 
 .cs-el__message[data-fitted] {
@@ -6342,6 +6351,7 @@ body.is-designing:has(.cs-workspace) {
   cursor: pointer;
 }
 
+.cs-subnav__button[data-sub-tab="items"],
 .cs-subnav__button:first-child:nth-last-child(even) {
   grid-column: 1 / -1;
 }
@@ -7544,7 +7554,7 @@ body.is-designing:has(.cs-workspace) {
 
   @container studio-tools (min-width: 670px) {
     .cs-rail {
-      --slots: 9;
+      --slots: var(--rail-count);
       margin-inline-end: 0;
     }
 
@@ -7552,6 +7562,7 @@ body.is-designing:has(.cs-workspace) {
       display: none;
     }
   }
+
 }
 
 /* Studio dọc: tên và trạng thái dùng trọn dòng trên, các lệnh nằm cùng dòng dưới. */

@@ -26,6 +26,7 @@ export const playerLabels = () => ({
   photo: t('cardStudio.packet.photo'),
   sticker: t('cardStudio.packet.sticker'),
   gift: t('cardStudio.packet.gift'),
+  countdown: t('cardStudio.tf.section.countdown'),
   giftTitle: t('cardStudio.gift.defaultTitle'),
   video: t('cardStudio.tab.video'),
   previousPage: t('cardStudio.tf.previousPage'),

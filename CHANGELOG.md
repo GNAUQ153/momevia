@@ -1,6 +1,7 @@
 ## Unreleased - Chi tiết thiệp mời và bộ đếm ngược (2026-12-16)
 
 - Thiệp mời lưu được bảng màu trang chi tiết, kiểu chữ từng phần và liên kết với phong cách thiệp chính. Bộ đếm ngược lưu thời điểm kèm múi giờ.
+- Người nhận xem được bộ đếm ngược trong phong thư, lịch, lịch trình và album theo màu giấy đã chọn. Trắc nghiệm hiển thị phản hồi theo đáp án.
 
 ## Unreleased - Gỡ khung thanh toán luôn bằng 0 ở trang hành trình (2026-12-16)
 

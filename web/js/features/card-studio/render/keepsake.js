@@ -54,11 +54,12 @@ function pull(button, activate) {
 
 function mountTicket(root, event) {
   const ticket = root.querySelector('#ticket');
-  const name = root.querySelector('#guestName');
+  const name = root.querySelector('#guestName [data-copy]');
   const guest = root.querySelector('#guest');
+  guest.placeholder = t('cardStudio.keepsake.guest');
   const defaultName = name.textContent;
   const eventAt = event?.date && event?.time ? event.date + 'T' + event.time + ':00+07:00' : undefined;
-  const [when, where] = ticket.querySelectorAll('p');
+  const [when, where] = ticket.querySelectorAll('p [data-copy]');
   if (eventAt) {
     const end = when.textContent.match(/\s[–-]\s\d\d?:\d\d$/u)?.[0] || '';
     when.textContent = event.date.split('-').reverse().join('.') + ' • ' + event.time + end;
@@ -84,6 +85,7 @@ function mountTicket(root, event) {
 function mountAlbum(root, props, assetUrl, editing) {
   const album = root.querySelector('#album');
   const camera = root.querySelector('#albumBtn');
+  camera.querySelector('img').alt = t('cardStudio.keepsake.openAlbum');
   const intro = root.querySelector('[data-copy="1"]').parentElement;
   const hasPhotos = Boolean(props.photoAssetIds?.length);
   camera.hidden = !hasPhotos;
@@ -98,7 +100,7 @@ function mountAlbum(root, props, assetUrl, editing) {
     camera.setAttribute('aria-expanded', String(!album.hidden));
   };
   if (!hasPhotos) {
-    intro.textContent = t(editing ? 'cardStudio.album.addPhotos' : 'gift.interactions.albumEmptyRecipient');
+    intro.querySelector('[data-copy]').textContent = t(editing ? 'cardStudio.album.addPhotos' : 'gift.interactions.albumEmptyRecipient');
     // The cap toss is still available even if the sender hasn't attached photos.
     album.after(root.querySelector('#celebrate').parentElement);
   }
@@ -160,7 +162,9 @@ export function renderKeepsake(props, { interactive, editing, assetUrl, event })
     case 'four-choice-quiz':
       for (const answer of root.querySelectorAll('[data-q]')) answer.onclick = () => {
         for (const other of root.querySelectorAll('[data-q]')) other.setAttribute('aria-pressed', String(other === answer));
-        get('result').textContent = t(answer.dataset.q === '3' ? 'cardStudio.quiz.all' : 'cardStudio.quiz.other');
+        const correct = answer.dataset.q === (props.correctAnswer ?? '3');
+        get('result').textContent = correct ? props.correctText?.trim() || t('cardStudio.quiz.all')
+          : props.retryText?.trim() || t('cardStudio.quiz.other');
       };
       break;
     case 'peel-letter':

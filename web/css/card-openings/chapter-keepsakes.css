@@ -5,7 +5,8 @@
   margin: 0;
   background: #cbdde5;
   color: #242424;
-  font-family: Georgia,serif;
+  font: 18px/1.45 "Be Vietnam Pro", sans-serif;
+  overflow-wrap: anywhere;
 }
 button,a {
   touch-action: manipulation;
@@ -25,7 +26,7 @@ section {
   text-align: center;
 }
 h1,h2,.hand {
-  font-family: 'Comic Sans MS','Bradley Hand',cursive;
+  font-family: "Fraunces", Georgia, serif;
   font-weight: 700;
   color: #b91f32;
   line-height: 1.08;
@@ -86,14 +87,17 @@ small,.eyebrow {
   background: #d2dce0;
 }
 section {
-  padding: 65px 28px;
+  padding: 24px;
+  min-height: 100%;
+  align-content: center;
 }
 h2 {
-  font-size: clamp(30px,8vw,43px);
+  font-size: 34px;
+  margin: 10px 0 18px;
 }
 .report {
   background: #fff9e9;
-  padding: 22px 15px;
+  padding: 10px 18px;
   box-shadow: 3px 6px 0 #0001;
   transform: rotate(-2deg);
   text-align: left;
@@ -103,7 +107,7 @@ h2 {
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid #aaa;
-  padding: 14px 0;
+  padding: 8px 0;
 }
 .grade {
   color: #b91f32;
@@ -131,15 +135,41 @@ h2 {
   display: block;
   width: 100%;
   text-align: left;
-  background: transparent;
+  background: #fffaf1;
   border: 2px solid transparent;
-  padding: 13px;
+  margin: 7px 0;
+  border-radius: 10px;
+  padding: 10px 16px;
   font-size: 19px;
 }
 .quiz button[aria-pressed=true],.rsvp button[aria-pressed=true] {
   border: 2px solid #b91f32;
-  border-radius: 48%;
-  transform: rotate(-2deg);
+  color: #8c2636;
+  background: #ffeff1;
+}
+.quiz p {
+  margin: 10px 0;
+  line-height: 1.4;
+}
+#result {
+  min-height: 1.4em;
+  font-size: 21px;
+}
+#guest {
+  display: block;
+  width: min(100%, 340px);
+  min-height: 48px;
+  margin: 6px auto;
+  border: 1px solid #92565e;
+  border-radius: 10px;
+  background: #fffaf1;
+  color: #332831;
+  text-align: center;
+  font: inherit;
+}
+.ticket p {
+  margin: 5px 0;
+  line-height: 1.35;
 }
 .note {
   background: #fff9e9;
@@ -183,12 +213,7 @@ h2 {
   border-radius: 12px;
   padding: 16px;
   box-shadow: inset 0 0 12px #bba78b;
-  max-height: 110px;
-  overflow: hidden;
-  transition: max-height .6s;
-}
-.diploma.unrolled {
-  max-height: none;
+  overflow-wrap: anywhere;
 }
 .diploma.unrolled .hint {
   display: none;
@@ -226,9 +251,8 @@ button:disabled {
   opacity: .5;
 }
 .action {
-  font-size: 15px;
+  font-size: 18px;
 }
 :host { display:block; width:100%; height:100%; overflow:auto; }
-section { padding:24px; text-align:center; }
 [hidden],.hidden {display:none!important}
 @media (prefers-reduced-motion:reduce) { *, *::after { transition:none!important; animation:none!important; } }

@@ -8,11 +8,11 @@ import { coverCopy } from './details.js';
 import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
-import { enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
+import { countdownTicket, enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
 import { confettiBurst, renderRandomGift } from './random-gift.js';
 import { applyBackground, html, svg } from './paint.js';
 import { EnvelopeSounds } from './sfx.js';
-import { updateCardCountdowns } from './utilities.js';
+import { watchCountdowns } from './utilities.js';
 import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './paper-openings.js';
 import { playPaperSurprise } from './paper-surprises.js';
 import { playGiltPetalBurst } from './gilt-petal-burst.js';
@@ -50,6 +50,28 @@ export function surprisePlan(design) {
 
 // Phần trang kế tiếp ló lên dưới thiệp chính trong khung cuộn (px).
 const VIEWER_PEEK = 56;
+
+// Chỉ nền trống mới đưa người xem về phong thư. Không đóng khi kéo, cuộn
+// hoặc khi bắt đầu bấm trên nội dung rồi thả ở bên ngoài.
+function bindViewerBackground(viewer, close, signal) {
+  const onBackground = node => node === viewer || node.matches('.cs-viewer__stage, .cs-viewer__content, .cs-viewer__art, .cs-viewer__album');
+  const moved = (point, event) => Math.hypot(event.clientX - point.x, event.clientY - point.y) > 8;
+  let start = null;
+  viewer.addEventListener('pointerdown', event => {
+    start = event.isPrimary && event.button === 0 && onBackground(event.target)
+      ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+  }, { signal });
+  viewer.addEventListener('pointermove', event => {
+    if (start && start.id === event.pointerId && moved(start, event)) start = null;
+  }, { signal });
+  viewer.addEventListener('pointercancel', () => { start = null; }, { signal });
+  viewer.addEventListener('click', event => {
+    const tap = start;
+    start = null;
+    if (tap && !event.defaultPrevented && onBackground(event.target) && !moved(tap, event)) close();
+  }, { signal });
+}
+
 // Biểu tượng của mâm đĩa than: phát, tạm dừng, phát lại từ đầu.
 const PLAY_ICON = 'M8 5.6v12.8a1 1 0 0 0 1.5.86l10.3-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z';
 const PAUSE_ICON = 'M7 5h3.2v14H7zM13.8 5H17v14h-3.2z';
@@ -135,6 +157,7 @@ export class CardExperience {
   #viewerKind = null;
   #pageId = null;
   #clock = null;
+  #insertClock = null;
   #scene;
   #back;
   #stopAudio;
@@ -201,7 +224,10 @@ export class CardExperience {
     this.#back.setAttribute('aria-label', options.labels.back);
     this.#back.title = options.labels.back;
     this.#back.addEventListener('click', () => this.closeItem(), { signal });
+    bindViewerBackground(this.#viewer, () => this.closeItem(), signal);
     this.#viewerCard = html('div', 'cs-viewer__stage');
+    // Bấm vào nội dung không tương tác vẫn giữ phím Esc trong khung xem vật phẩm.
+    this.#viewerCard.tabIndex = -1;
     if (options.modalViewer) {
       this.#viewer.append(this.#back, this.#viewerCard);
       this.#viewer.addEventListener('cancel', event => {
@@ -221,7 +247,7 @@ export class CardExperience {
       const controls = [...this.#viewer.querySelectorAll('button, input, select, textarea, summary, a[href], video[controls]')]
         .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && !control.closest('[inert]') && control.getClientRects().length);
       const next = controls[event.shiftKey ? controls.length - 1 : 0];
-      if (globalThis.document.activeElement !== controls[event.shiftKey ? 0 : controls.length - 1]) return;
+      if (event.target !== this.#viewerCard && globalThis.document.activeElement !== controls[event.shiftKey ? 0 : controls.length - 1]) return;
       event.preventDefault();
       next?.focus();
     }, { signal });
@@ -351,6 +377,8 @@ export class CardExperience {
     for (const node of this.#inserts) node.style.zIndex = String(layers.get(node.dataset.item) ?? 1);
     this.#envelope.items.replaceChildren(...this.#inserts);
     this.#envelope.items.classList.toggle('is-risen', revealed);
+    clearInterval(this.#insertClock);
+    if (revealed) this.#insertClock = watchCountdowns(this.#envelope.items);
     requestAnimationFrame(() => {
       this.#scaleCard();
       this.#fitItems();
@@ -649,6 +677,8 @@ export class CardExperience {
       this.#ambienceActive = !quiet;
       if (this.#ambienceActive) this.#renderAmbience();
       this.#envelope.items.classList.add('is-risen');
+      clearInterval(this.#insertClock);
+      this.#insertClock = watchCountdowns(this.#envelope.items);
       this.#fitItems();
       for (const node of this.#inserts) node.tabIndex = 0;
       if (!calm) {
@@ -817,6 +847,7 @@ export class CardExperience {
 
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
   reset({ restoreFocus = true, animateSeal = false } = {}) {
+    clearInterval(this.#insertClock);
     this.#effectPlayback?.abort();
     this.#flowerPlayback?.abort();
     this.#flowerPlayback = null;
@@ -911,6 +942,13 @@ export class CardExperience {
       return null;
     }
     if (kind === 'record') return this.#showRecord();
+    if (kind === 'countdown') {
+      const ticket = countdownTicket(this.#design.items.countdown);
+      this.#viewerCard.replaceChildren(ticket);
+      clearInterval(this.#clock);
+      this.#clock = watchCountdowns(ticket);
+      return null;
+    }
     if (kind === 'gift' && gift.prizes?.length) {
       this.#showGiftDraw(gift);
       return null;
@@ -1189,8 +1227,7 @@ export class CardExperience {
     this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, event), details].filter(Boolean));
     this.#viewerCard.scrollTop = scroll;
     clearInterval(this.#clock);
-    this.#clock = holder.querySelector('[data-countdown-at]')
-      ? setInterval(() => updateCardCountdowns(holder), 1000) : null;
+    this.#clock = watchCountdowns(holder);
     this.#fitViewer();
   }
 

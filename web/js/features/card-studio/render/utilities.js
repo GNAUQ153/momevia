@@ -9,8 +9,13 @@ const timeZone = 'Asia/Ho_Chi_Minh';
 const locale = () => globalThis.document.documentElement.lang || 'vi';
 
 export function updateCardCountdowns(root, now = Date.now()) {
+  let running = false;
   for (const node of root.querySelectorAll('[data-countdown-at]')) {
     const seconds = Math.max(0, Math.ceil((Number(node.dataset.countdownAt) - now) / 1000));
+    if (seconds > 0) running = true;
+    if (node.parentElement.classList.contains('cs-timer')) {
+      node.parentElement.classList.toggle('is-finished', seconds === 0);
+    }
     const days = Math.floor(seconds / 86400);
     // Khung đếm ngược cố định: bốn ô ngày/giờ/phút/giây.
     const units = node.querySelectorAll('[data-unit]');
@@ -19,6 +24,7 @@ export function updateCardCountdowns(root, now = Date.now()) {
       for (const unit of units) {
         const value = String(values[unit.dataset.unit]).padStart(2, '0');
         if (unit.textContent !== value) unit.textContent = value;
+        if (unit.dataset.unit === 'days') unit.style.setProperty('--day-digits', Math.max(2, value.length));
       }
       continue;
     }
@@ -27,10 +33,19 @@ export function updateCardCountdowns(root, now = Date.now()) {
     const value = days ? t('cardStudio.tf.daysClock', { days, clock }) : clock;
     if (node.textContent !== value) node.textContent = value;
   }
+  return running;
+}
+
+export function watchCountdowns(root) {
+  if (!updateCardCountdowns(root)) return null;
+  const interval = setInterval(() => {
+    if (!updateCardCountdowns(root)) clearInterval(interval);
+  }, 1000);
+  return interval;
 }
 
 function mapUtility(root, props, interactive) {
-  const directEmbed = googleMapsEmbedUrl(props.link);
+  const directEmbed = props.display !== 'button' && googleMapsEmbedUrl(props.link);
   // Giữ cách hiển thị bản đồ đã lưu từ trước khi có ô dán link nhúng.
   const destination = props.pin ? props.pin.lat + ',' + props.pin.lng : props.text || props.venue;
   const legacyEmbed = props.display === 'embed' && destination
@@ -58,35 +73,48 @@ function mapUtility(root, props, interactive) {
     return;
   }
   const href = props.link || (destination && 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destination));
-  if (href && interactive) {
-    const action = html('a', 'cs-utility__action', t('cardStudio.utility.openMaps'));
-    action.href = href;
-    action.target = '_blank';
-    action.rel = 'noopener noreferrer';
+  if (href) {
+    root.classList.add('cs-utility--map-button');
+    if (destination) root.append(html('span', 'cs-utility__text', destination));
+    const action = html(interactive ? 'a' : 'span', 'cs-utility__action', t('cardStudio.utility.openMaps'));
+    if (interactive) {
+      action.href = href;
+      action.target = '_blank';
+      action.rel = 'noopener noreferrer';
+    }
     root.append(action);
-  } else root.append(html('span', '', destination || t('cardStudio.utility.mapEmpty')));
+  } else root.append(html('span', '', t(interactive ? 'cardStudio.utility.noAddress' : 'cardStudio.utility.mapEmpty')));
 }
 
-function countdownFrame(date, label) {
-  const clock = html('time', 'cs-utility__countdown');
-  clock.dataset.countdownAt = String(date.getTime());
-  clock.dateTime = date.toISOString();
+export function countdownFrame(date, label) {
+  const clock = html(date ? 'time' : 'span', 'cs-utility__countdown');
+  if (date) {
+    clock.dataset.countdownAt = String(date.getTime());
+    clock.dateTime = date.toISOString();
+  }
   for (const unit of ['days', 'hours', 'minutes', 'seconds']) {
-    const value = html('span', 'cs-utility__count');
+    const value = html('span', 'cs-utility__count', date ? '' : '– –');
     value.dataset.unit = unit;
     clock.append(html('span', 'cs-utility__cell', value, html('small', '', t('cardStudio.utility.unit.' + unit))));
   }
   return [html('strong', '', label), clock];
 }
 
-function monthCalendar(dateTime) {
+function monthCalendar(dateTime, editing) {
+  const formatDay = new Intl.DateTimeFormat(locale(), { weekday: 'narrow', timeZone: 'UTC' });
+  const weekdays = Array.from({ length: 7 }, (_, index) => html('span', 'cs-utility__weekday', formatDay.format(Date.UTC(2024, 0, index + 1))));
+  if (!dateTime) {
+    const dots = Array.from({ length: 35 }, (_, i) => html('span', 'cs-calendar-mark', i === 17 ? '♥' : '•'));
+    const grid = html('div', 'cs-utility__calendar is-undated', ...weekdays, ...dots);
+    grid.setAttribute('aria-hidden', 'true');
+    return html('div', 'cs-utility__month', html('strong', 'cs-utility__month-name',
+      t(editing ? 'cardStudio.page.chooseDate' : 'cardStudio.utility.pending')), grid);
+  }
   const [year, month, day] = dateTime.slice(0, 10).split('-').map(Number);
   const monthStart = new Date(0);
   monthStart.setUTCFullYear(year, month - 1, 1);
   const monthEnd = new Date(monthStart);
   monthEnd.setUTCMonth(month, 0);
-  const formatDay = new Intl.DateTimeFormat(locale(), { weekday: 'narrow', timeZone: 'UTC' });
-  const weekdays = Array.from({ length: 7 }, (_, index) => html('span', 'cs-utility__weekday', formatDay.format(Date.UTC(2024, 0, index + 1))));
   const start = (monthStart.getUTCDay() + 6) % 7;
   const cells = Array.from({ length: start + monthEnd.getUTCDate() }, (_, i) => {
     const value = i - start + 1;
@@ -95,23 +123,41 @@ function monthCalendar(dateTime) {
     return cell;
   });
   const heading = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(monthStart);
-  return html('div', 'cs-utility__month', html('strong', 'cs-utility__month-name', heading),
+  return html('div', 'cs-utility__month', html('strong', 'cs-utility__month-name', heading.charAt(0).toLocaleUpperCase(locale()) + heading.slice(1)),
     html('div', 'cs-utility__calendar', ...weekdays, ...cells));
 }
 
-export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, event }) {
+export function utilityDateTime(value, event) {
+  return value || (event?.date && event.time ? event.date + 'T' + event.time : '');
+}
+
+function scheduleRows(text) {
+  const rows = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const list = html('ol', 'cs-utility__schedule');
+  for (const row of rows) {
+    const match = row.match(/^(\d{1,2}:\d{2})\s*(?:[·–—-]\s*)?(.+)$/u);
+    list.append(html('li', '', match ? html('strong', '', match[1]) : null, match ? ' ' : null, html('span', '', match?.[2] ?? row)));
+  }
+  return list;
+}
+
+export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, event, detailTheme }) {
   if (Object.hasOwn(keepsakeBlocks, props.kind)) {
     const keepsake = renderKeepsake(props, { assetUrl, interactive, editing, event });
     keepsake.dataset.utilityStyle = props.style ?? 'paper';
     return keepsake;
   }
   const { kind, text } = props;
-  const dateTime = props.dateTime || (event?.date && event.time ? event.date + 'T' + event.time : '');
+  const dateTime = utilityDateTime(props.dateTime, event);
   const title = t('cardStudio.tf.utility.' + kind);
   const root = html('div', 'cs-utility cs-utility--' + kind);
   if (kind !== 'calendar') root.dataset.utilityStyle = props.style ?? 'paper';
-  const label = kind === 'rsvp' ? text || title : title;
+  const label = kind === 'rsvp' ? text || t('cardStudio.pageTemplate.rsvp.button') : title;
   const date = dateTime ? new Date(dateTime + '+07:00') : null;
+  if (!date && (kind === 'dateTime' || kind === 'save-date' || (!detailTheme && ['calendar', 'countdown'].includes(kind)))) {
+    root.append(html('strong', '', title), html('span', 'cs-utility__text', t(editing ? 'cardStudio.utility.noDate' : 'cardStudio.utility.pending')));
+    return root;
+  }
   if (kind === 'save-date') {
     const action = html(interactive && date ? 'a' : 'span', 'cs-utility__action', text || title);
     if (interactive && date) {
@@ -132,13 +178,13 @@ export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, e
     mapUtility(root, { ...props, text: props.text?.trim() || event?.mapQuery || event?.place }, interactive);
     return root;
   }
-  if (kind === 'countdown' && date) {
+  if (kind === 'countdown') {
     root.append(...countdownFrame(date, text?.trim() || title));
     updateCardCountdowns(root);
     return root;
   }
-  if (kind === 'calendar' && date) {
-    root.append(monthCalendar(dateTime));
+  if (kind === 'calendar') {
+    root.append(monthCalendar(dateTime, editing));
     if (text) root.append(html('span', 'cs-utility__text', text));
     return root;
   }
@@ -150,13 +196,23 @@ export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, e
     if (text) root.append(html('span', 'cs-utility__text', text));
     return root;
   }
-  if (kind === 'rsvp' && interactive) {
-    const action = html('button', 'cs-utility__action', label);
-    action.type = 'button';
-    action.disabled = !onRsvp;
-    action.addEventListener('click', () => onRsvp?.());
+  if (kind === 'rsvp') {
+    const action = html(interactive ? 'button' : 'span', 'cs-utility__action', label);
+    if (interactive) {
+      action.type = 'button';
+      action.disabled = !onRsvp;
+      action.addEventListener('click', () => onRsvp?.());
+    }
     root.append(action);
-  } else root.append(html('strong', '', label));
+    return root;
+  }
+  if (kind === 'schedule' && text?.trim()) {
+    root.append(scheduleRows(text));
+    return root;
+  }
+  root.append(html('strong', '', label));
+  if (kind === 'album' && !props.photoAssetIds?.length)
+    root.append(html('span', 'cs-utility__text', t(editing ? 'cardStudio.utility.noPhotos' : 'gift.interactions.albumEmptyRecipient')));
   if (kind === 'album' && props.photoAssetIds?.length) {
     root.append(html('div', 'cs-utility__album', ...props.photoAssetIds.map(id => {
       const image = html('img');

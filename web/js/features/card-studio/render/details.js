@@ -342,8 +342,8 @@ export const customPageId = id => 'page:' + id;
 export const customPageTitle = (page, index) => page.title?.trim() || t('cardStudio.details.page.untitled', { number: index + 1 });
 
 // Trang A4 tự tạo: thiệp cùng hệ toạ độ 600 × 840 với thiệp chính, co theo bề rộng khung.
-function customPage(design, page, { assetUrl, text, observers }) {
-  const view = new CardView({ assetUrl, text, interactive: true });
+function customPage(design, page, { assetUrl, text, observers, placeholders, onRsvp }) {
+  const view = new CardView({ assetUrl, text, interactive: !placeholders, editing: placeholders, onRsvp });
   const card = view.render({ ...design, card: pageViewCard(design, page.id) });
   const frame = html('div', 'cs-detail-page__frame', card);
   const fit = width => { if (width) frame.style.setProperty('--card-scale', String(width / CARD_SIZE.width)); };
@@ -367,8 +367,13 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   const lifetime = new AbortController();
   const urls = [];
   const observers = [];
-  const custom = detailCustomPages(design).map(entry => customPage(design, entry, { assetUrl, text, observers }));
   const element = html('section', 'cs-details');
+  const onRsvp = mountResponse || mountRsvp ? () => {
+    const form = element.querySelector('[data-rsvp-host]');
+    form?.scrollIntoView({ block: 'start' });
+    form?.querySelector('input:not([type="hidden"]), button:not(:disabled)')?.focus({ preventScroll: true });
+  } : undefined;
+  const custom = detailCustomPages(design).map(entry => customPage(design, entry, { assetUrl, text, observers, placeholders, onRsvp }));
   element.setAttribute('aria-label', t('cardStudio.details.label'));
   element.style.setProperty('--details-bg', design.background.color);
   element.style.setProperty('--details-soft', design.background.accent);

@@ -641,12 +641,20 @@
 }
 
 :is(.cs-editor__surround, .cs-viewer__card, .cs-item__card, .cs-detail-page__frame, .cs-turn-out, .cs-turn-under):has(> .cs-card[data-shaped]),
+.cs-editor__surround:has(> .cs-card[data-torn]),
+.cs-viewer__card:has(> .cs-card[data-torn]),
+.cs-item__card:has(> .cs-card[data-torn]),
+.cs-detail-page__frame:has(> .cs-card[data-torn]),
+.cs-turn-out:has(> .cs-card[data-torn]),
+.cs-turn-under:has(> .cs-card[data-torn]),
 .cs-viewer__stage.is-scroll .cs-viewer__card:has(> .cs-card[data-shaped]),
+.cs-viewer__stage.is-scroll .cs-viewer__card:has(> .cs-card[data-torn]),
+.cs-env__items.is-risen .cs-item:hover .cs-item__card:has(> .cs-card[data-torn]),
 .cs-env__items.is-risen .cs-item:hover .cs-item__card:has(> .cs-card[data-shaped]) {
   box-shadow: none;
 }
 
-.cs-card[data-shaped] > .cs-card__paper {
+.cs-card:is([data-shaped], [data-torn]) > .cs-card__paper {
   filter: drop-shadow(0 8px 10px rgb(60 36 44 / 18%));
 }
 

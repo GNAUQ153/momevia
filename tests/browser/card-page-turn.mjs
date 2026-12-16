@@ -58,10 +58,37 @@ export async function checkPageTurn(browser, base) {
     await viewer.waitFor({ state: 'hidden' });
     assert.equal(await insert.evaluate(node => node.ownerDocument.activeElement === node), true);
     await checkStudioZoom(page);
+    await checkTornPaper(page);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
   }
+}
+
+async function checkTornPaper(page) {
+  const result = await page.evaluate(async () => {
+    const { createCardDesign, PAPER_SHAPES } = await import('/js/shared/card-studio/index.js');
+    const { createDocument, publicDocument } = await import('/js/shared/canvas/index.js');
+    const { CardView } = await import('/js/features/card-studio/render/card.js');
+    const draft = createDocument({ presetId: 'envelope-basic' });
+    draft.cardStudio = createCardDesign({ mode: 'invitation', templateId: 'editorial-noir' });
+    draft.cardStudio.card.border = 'deckle';
+    draft.cardStudio.card.borderColor = '#123456';
+    return PAPER_SHAPES.map(paperShape => {
+      draft.cardStudio.card.paperShape = paperShape;
+      const published = publicDocument(JSON.parse(JSON.stringify(draft)));
+      const view = new CardView({ text: () => '', assetUrl: () => '' });
+      view.render(published.cardStudio);
+      const root = view.element.querySelector('.cs-card__paper');
+      const edge = root.querySelector('path[stroke="#123456"]');
+      return { paperShape, saved: published.cardStudio.card.border, edge: Boolean(edge),
+        irregular: paperShape === 'rectangle' ? (edge?.getAttribute('d').length > 3000)
+          : Boolean(root.querySelector('filter feDisplacementMap')),
+        shaped: view.element.hasAttribute('data-torn') };
+    });
+  });
+  assert.equal(result.length, 7);
+  assert.ok(result.every(row => row.saved === 'deckle' && row.edge && row.irregular && row.shaped), JSON.stringify(result));
 }
 
 async function checkStudioZoom(page) {

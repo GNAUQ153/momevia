@@ -1,3 +1,9 @@
+## Unreleased - Thông tin liên hệ và thiết lập email hỗ trợ (2026-12-16)
+
+- Người gửi có thể để lại số điện thoại và kiểm tra lại cùng địa chỉ email trước khi tạo đơn. Admin có thể bấm gọi hoặc mở ứng dụng email trong chi tiết yêu cầu.
+- Tạm tắt thư xác nhận tự động cho đơn mới. Tại **Quản trị → Hỗ trợ → Thiết lập email hỗ trợ**, Admin có thể bật lại khi đã cấu hình dịch vụ gửi thư. Không gửi bù thư cho các đơn trước đó. OTP tra cứu và email tài khoản giữ nguyên.
+- Cập nhật MySQL đến `048_support_phone_settings` trước khi phát hành giao diện. Xem [hướng dẫn vận hành](docs/SUPPORT_INBOX.md).
+
 ## Unreleased - Chi tiết thiệp mời và bộ đếm ngược (2026-12-16)
 
 - Trong chế độ tối, thanh định dạng chữ hiển thị rõ hơn các nút, ô nhập, lựa chọn màu và phông chữ.

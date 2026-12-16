@@ -45,6 +45,53 @@ try {
     return page;
   };
   const admin = await makePage('admin');
+  const guest = await makePage(null);
+  await guest.goto(url + '/support');
+  const settingsUrl = url + '/api/support/admin/mail-settings';
+  assert.equal((await guest.request.get(settingsUrl)).status(), 401);
+  await guest.locator('.support-inbox [data-action="support"]').click();
+  const guestForm = guest.locator('#support-form');
+  await guestForm.locator('[name=name]').fill('Hà My');
+  await guestForm.locator('[name=email]').fill('hamy@example.test');
+  await guestForm.locator('[name=phone]').fill('123');
+  await guestForm.locator('textarea').fill('Mình cần hỗ trợ cập nhật thông tin trên thiệp.');
+  await guestForm.locator('[type=submit]').click();
+  await guestForm.locator('[role=alert]').waitFor();
+  await guestForm.locator('[name=phone]').fill('0901 234 567');
+  assert.equal(await guestForm.locator('[role=alert]').isVisible(), false);
+  if (process.env.SUPPORT_CONFIRM_SHOTS) {
+    await guest.setViewportSize({ width: 1024, height: 1250 });
+    await guest.locator('.dialog').evaluate(dialog => { dialog.scrollTop = 0; });
+    await guest.locator('.dialog').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'lien-he.png') });
+    await guest.setViewportSize({ width: 375, height: 812 });
+  }
+  await guestForm.locator('[type=submit]').click();
+  assert.equal(await guest.locator('.support-confirm__phone').innerText(), '0901234567');
+  await guest.locator('.support-confirm__warning').waitFor();
+  await guest.locator('[data-support-edit]').click();
+  assert.equal(await guestForm.locator('[name=phone]').inputValue(), '0901 234 567');
+  await guestForm.locator('[type=submit]').click();
+  await guest.locator('[data-support-accept]').click();
+  const manualCode = await guest.locator('.support-success__code strong').innerText();
+  assert.equal(mail.length, 0);
+  await guest.context().close();
+  await admin.goto(url + '/admin/support?q=' + manualCode);
+  const panel = admin.locator('.support-settings');
+  await panel.locator(':scope > summary').click();
+  const toggle = panel.locator('[name=receipts]');
+  assert.equal(await toggle.isChecked(), false);
+  if (process.env.SUPPORT_CONFIRM_SHOTS) await panel.screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'thiet-lap.png') });
+  await admin.locator('[data-work-open]').click();
+  assert.equal(await admin.locator('[data-work-detail] a[href^="tel:"]').getAttribute('href'), 'tel:0901234567');
+  if (process.env.SUPPORT_CONFIRM_SHOTS) await admin.locator('[data-work-detail]').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'chi-tiet.png') });
+  await toggle.check();
+  await panel.locator('[type=submit]').click();
+  await panel.locator('[data-settings-notice]').getByText('Đã lưu thiết lập email.').waitFor();
+  await admin.reload();
+  await panel.locator(':scope > summary').click();
+  assert.equal(await toggle.isChecked(), true);
+  assert.equal(mail.length, 0, 'Enabling receipts does not backfill old tickets');
+  console.log('PASS manual intake, optional phone, contact link and admin activation');
   for (const role of ['sender', null]) {
     const page = await makePage(role);
     await page.goto(url + '/support');
@@ -53,6 +100,7 @@ try {
     const email = (role || 'guest') + '@example.test';
     const contactEmail = page.locator('#support-form [name="email"]');
     if (role) {
+      assert.equal((await page.request.post(settingsUrl, { data: { automaticReceipts: false, revision: 1 } })).status(), 403);
       assert.equal(await contactEmail.inputValue(), email);
       assert.equal(await contactEmail.isEditable(), false);
     } else await contactEmail.fill(email);
@@ -104,6 +152,7 @@ try {
     await admin.locator('[value="claim"]').click();
     const form = admin.locator('form.support-response');
     await form.locator('textarea').fill('Testing <b>reply</b>');
+    if (role) assert.equal(await form.locator('select').inputValue(), 'web');
     if (role) await form.locator('select').selectOption('full');
     await form.locator('button').click();
     await admin.locator('.support-turn--staff').waitFor();
@@ -173,6 +222,13 @@ try {
   assert.equal(mail.at(-1).to, 'hamy@example.test');
   if (process.env.SUPPORT_CONFIRM_SHOTS) await alternate.locator('.dialog').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'da-gui.png') });
   conversations.sendMail = null;
+  await admin.goto(url + '/admin/support');
+  await panel.locator(':scope > summary').click();
+  await toggle.uncheck();
+  await panel.locator('[type=submit]').click();
+  await panel.locator('[data-settings-notice]').getByText('Đã lưu thiết lập email.').waitFor();
+  assert.equal(await toggle.isDisabled(), true);
+  if (process.env.SUPPORT_CONFIRM_SHOTS) await panel.screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'setup.png') });
   await alternate.keyboard.press('Escape');
   await alternate.locator('.support-inbox [data-action="support"]').click();
   await contact.locator('[name="email"]').fill('hamy@example.test');

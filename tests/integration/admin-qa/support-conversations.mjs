@@ -133,7 +133,7 @@ async function exercise(repository, adminAudit) {
     threads.sendMail = null;
     const image = await sharp({ create: { width: 40, height: 20, channels: 3, background: 'purple' } })
       .withMetadata().png().toBuffer();
-    const contact = { name: 'Guest', email: 'guest@example.test', topic: canonicalText('support.topic.gifts'),
+    const contact = { name: 'Guest', email: 'guest@example.test', phone: '0901 234 567', topic: canonicalText('support.topic.gifts'),
       message: 'Need help with this card', giftPath: 'https://support.example.test/g/abc123?invite=secret#private',
       photoDataUrl: 'data:image/png;base64,' + image.toString('base64') };
     const countBefore = mail.length;
@@ -141,6 +141,8 @@ async function exercise(repository, adminAudit) {
     assert.equal(mail.length, countBefore);
     const row = await repository.guestTicket(receipt.code);
     const viewed = (await service.workItem(admin, row.id)).ticket;
+    assert.equal(viewed.phone, '0901234567');
+    assert.ok(!JSON.stringify(await service.requests(admin)).includes('0901234567'));
     assert.equal(viewed.giftPath, '/g/abc123');
     assert.equal(viewed.email, contact.email);
     assert.ok(!JSON.stringify(viewed).includes('invite='));
@@ -158,26 +160,45 @@ async function exercise(repository, adminAudit) {
     const orderId = (await threads.inbox(user, 1)).items.find(item => item.code === order.code).id;
     assert.equal((await service.workItem(admin, orderId)).ticket.email, account.email);
     assert.equal((await threads.detail(orderId, user)).orderCode, '12345678901');
+    assert.ok(!JSON.stringify(await threads.detail(orderId, user)).includes('0901234567'));
+    assert.ok(!JSON.stringify(await service.workItems(admin, new URL('https://example.test/?q=' + order.code))).includes('0901234567'));
     assert.ok((await threads.detail(orderId, user)).photoDataUrl.startsWith('data:image/png;base64,'));
     const web = await threads.reply(id, { ...payload, mode: 'web', expectedRevision: 6 }, { admin });
     assert.equal(web.delivery, 'web');
     await assert.rejects(threads.challenge(guest, 'ip'), { status: 503 });
     await assert.rejects(threads.reply(guest.id, { ...payload, mode: 'web', expectedRevision: 4 }, { admin }), { status: 422 });
+    await assert.rejects(service.mailSettings(user), { status: 403 });
+    await assert.rejects(service.mailSettings(user, { revision: 0, automaticReceipts: true }), { status: 403 });
+    const settings = await service.mailSettings(admin);
+    assert.equal(settings.automaticReceipts, false);
+    await assert.rejects(service.mailSettings(admin, { revision: settings.revision, automaticReceipts: true }), { status: 422 });
     threads.sendMail = async item => mail.push(item);
+    const paused = await service.create({ ...contact, confirmedEmail: contact.email }, null, 'ip');
+    assert.equal(paused.receipt, 'off');
+    assert.equal(mail.length, countBefore);
+    const enabled = await service.mailSettings(admin, { revision: settings.revision, automaticReceipts: true });
+    await assert.rejects(service.mailSettings(admin, { revision: settings.revision, automaticReceipts: false }), { status: 409 });
+    assert.equal((await service.contactOptions()).automaticReceipts, true);
+    assert.equal(mail.length, countBefore);
     account.emailVerifiedAt = null;
     const alternate = { ...contact, accountId: user.sub, photoDataUrl: null, giftPath: '' };
     await assert.rejects(service.create(alternate, user, 'ip'), { status: 409 });
     const confirmed = await service.create({ ...alternate, confirmedEmail: contact.email }, user, 'ip');
     assert.equal(confirmed.receipt, 'accepted');
+    assert.ok(!JSON.stringify(mail.at(-1)).includes('0901234567'));
+    await service.mailSettings(admin, { revision: enabled.revision, automaticReceipts: false });
+    assert.equal((await service.contactOptions()).automaticReceipts, false);
     const confirmedId = (await threads.inbox(user, 1)).items.find(item => item.code === confirmed.code).id;
     const detail = (await service.workItem(admin, confirmedId)).ticket;
     assert.equal(detail.mailMode, 'notice');
     assert.equal(detail.email, contact.email);
+    assert.equal(detail.phone, '0901234567');
     await service.transitionWorkItem(admin, confirmedId, { action: 'claim', expectedRevision: 0 });
     await assert.rejects(threads.reply(confirmedId, { ...payload, expectedRevision: 1 }, { admin }), { status: 422 });
     await threads.reply(confirmedId, { ...payload, mode: 'notice', expectedRevision: 1 }, { admin });
     assert.equal(mail.at(-1).to, contact.email);
     assert.ok(!mail.at(-1).text.includes(payload.body));
+    assert.ok(!JSON.stringify(await repository.auditEvents()).includes('0901234567'));
     console.log('PASS', repository.constructor.name, 'legacy ownership, private notes, concurrent reply, email modes, OTP, follow-up and timeout');
   } finally { threads.close(); }
 }

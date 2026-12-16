@@ -2,17 +2,46 @@ import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { sanitizeText } from '../../shared/security.mjs';
 import { contextView, supportContext } from './context.mjs';
+import { contactPhone } from '../../../web/js/shared/support-context.js';
 import { privacyTopics, withdrawalTopic, withdrawalHistoryLimit } from '../../../web/js/shared/privacy-requests.js';
 import { checkedWorkflow, legacyWorkInput, requireWorkAccess, workCategory, workDetail, workQuery, workSummary, workUpdate } from './workflow.mjs';
 
 export class SupportService {
-  constructor({ repository, attempts, resolveReport, adminAudit, listAssignees, validateAssignee, conversations, getAccount, baseUrl }) {
+  constructor({ repository, attempts, resolveReport, adminAudit, listAssignees, validateAssignee, conversations, getAccount, baseUrl, mailProvider }) {
+    this.mailProvider = mailProvider;
     this.getAccount = getAccount;
     this.baseUrl = baseUrl;
     this.conversations = conversations;
     this.repo = repository;
     Object.assign(this, { attempts, resolveReport, adminAudit, listAssignees, validateAssignee });
   }
+
+  async contactOptions() {
+    const emailEnabled = Boolean(this.conversations?.sendMail);
+    // Public intake must still work when settings cannot be loaded. Never opt in by default.
+    let automaticReceipts = false;
+    if (emailEnabled) {
+      try { automaticReceipts = (await this.repo.receiptSettings?.())?.automaticReceipts === true; }
+      catch { console.warn('Support receipts paused: settings unavailable.'); }
+    }
+    return { emailEnabled, automaticReceipts };
+  }
+
+  async mailSettings(actor, change) {
+    requireWorkAccess(actor, 'support');
+    const emailEnabled = Boolean(this.conversations?.sendMail);
+    let settings;
+    if (change !== undefined) {
+      const { automaticReceipts, revision } = change;
+      if (typeof automaticReceipts !== 'boolean' || !Number.isSafeInteger(revision) || revision < 0)
+        throw localizedError(400, 'errors.validation');
+      if (automaticReceipts && !emailEnabled) throw localizedError(422, 'errors.support.setupRequired');
+      settings = await this.repo.saveReceiptSettings(automaticReceipts, revision, actor.sub);
+    } else settings = await this.repo.receiptSettings();
+    return { emailEnabled, provider: this.mailProvider || 'none', available: Boolean(settings),
+      automaticReceipts: settings?.automaticReceipts === true, revision: settings?.revision ?? 0 };
+  }
+
   async requests(user) {
     if (user.role !== 'admin') throw localizedError(403, 'errors.support.viewDenied');
     return (await this.repo.all()).map(ticket => {
@@ -55,8 +84,9 @@ export class SupportService {
     if (!ticket) throw localizedError(404, 'errors.support.notFound');
     requireWorkAccess(actor, workCategory(ticket));
     const history = await this.repo.workHistory(id, ticket.workflowRevision || 0);
-    const context = ticket.context || await this.repo.context?.(id);
-    return { ticket: { ...workDetail(ticket, history), ...contextView(context), ...await this.conversations?.adminDetail(ticket) } };
+    const context = ticket.context || await this.repo.context?.(id, { includePhone: true });
+    return { ticket: { ...workDetail(ticket, history), ...contextView(context),
+      ...(context?.phone && { phone: context.phone }), ...await this.conversations?.adminDetail(ticket) } };
   }
 
   async assignees(actor) {
@@ -106,6 +136,8 @@ export class SupportService {
     if (privacyTopics.includes(topic) && (data.reportKind || data.reportId)) throw localizedError(400, 'errors.validation');
     const message = sanitizeText(data.message, 2000);
     if (message.length < 15) throw localizedError(400, 'errors.support.shortMessage');
+    const phone = contactPhone(data.phone);
+    if (phone === null) throw localizedError(400, 'errors.support.phone');
     const ticket = {
       id: randomUUID(),
       code: `HT-${new Date().getFullYear()}-${randomUUID().slice(0,8).toUpperCase()}`,
@@ -126,10 +158,11 @@ export class SupportService {
       ticket.reportTarget = await this.resolveReport(data.reportKind, data.reportId, data.invite);
     }
     const context = await supportContext(data, ticket, this.baseUrl);
-    if (context) ticket.context = context;
+    if (context || phone) ticket.context = { ...context, ...(phone && { phone }) };
     await this.repo.insert(ticket);
-    if (confirmed && data.allowWithoutMail === true)
-      return { code: ticket.code, status: ticket.status, receipt: 'off' };
+    // A client must never be able to enable mail. Settings failures leave the saved ticket in manual mode.
+    if ((confirmed && data.allowWithoutMail === true) || !(await this.contactOptions()).automaticReceipts)
+      return { code: ticket.code, status: ticket.status, ...(confirmed && { receipt: 'off' }) };
     // Keep the original response for older clients. The confirmation dialog also shows delivery status.
     const contact = account ?? (user?.verifiedContact ? { email: user.verifiedContact } : null);
     const delivery = this.conversations?.sendReceipt(ticket, locale, contact).catch(() => {

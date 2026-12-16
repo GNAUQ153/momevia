@@ -18,6 +18,29 @@ const isNotPrivacy = `BINARY topic NOT IN (${privacyPlaceholders})`;
 export class MySqlSupportRepository {
   constructor(client = new MySqlClient()) { this.client = client; }
 
+  async settingsAvailable() {
+    if (!this.hasSettings) {
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['048_support_phone_settings']);
+      this.hasSettings = rows.length > 0;
+    }
+    return this.hasSettings;
+  }
+
+  async receiptSettings() {
+    if (!await this.settingsAvailable()) return null;
+    const [[row]] = await this.client.execute('SELECT automatic_receipts, revision FROM support_mail_settings WHERE id=1');
+    return row ? { automaticReceipts: Number(row.automatic_receipts) === 1, revision: Number(row.revision) } : null;
+  }
+
+  async saveReceiptSettings(automaticReceipts, expectedRevision, actorId) {
+    if (!await this.settingsAvailable()) throw localizedError(503, 'errors.support.settingsMigration');
+    const [result] = await this.client.execute(`UPDATE support_mail_settings SET automatic_receipts=?,
+      revision=revision+1, updated_by=?, updated_at=UTC_TIMESTAMP(3) WHERE id=1 AND revision=?`,
+    [automaticReceipts, actorId, expectedRevision]);
+    if (result.affectedRows !== 1) throw localizedError(409, 'errors.support.settingsStale');
+    return { automaticReceipts, revision: expectedRevision + 1 };
+  }
+
   async confirmationAvailable() {
     if (!this.hasConfirmation) {
       const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['047_support_contact_confirmation']);
@@ -34,10 +57,11 @@ export class MySqlSupportRepository {
     return this.hasContext;
   }
 
-  async context(id) {
+  async context(id, { includePhone = false } = {}) {
     if (!await this.contextAvailable()) return null;
+    const phone = includePhone && await this.settingsAvailable() ? ', phone' : '';
     const [[row]] = await this.client.execute(`SELECT order_code AS orderCode, gift_path AS giftPath,
-      photo_type AS photoType, photo FROM support_context WHERE ticket_id=?`, [id]);
+      photo_type AS photoType, photo${phone} FROM support_context WHERE ticket_id=?`, [id]);
     return row;
   }
 
@@ -219,11 +243,14 @@ export class MySqlSupportRepository {
     if (!ticket.context) await insertRequest(this.client);
     else {
       if (!await this.contextAvailable()) throw localizedError(503, 'errors.unavailable');
-      const { orderCode, giftPath, photoType, photo } = ticket.context;
+      const { orderCode, giftPath, photoType, photo, phone } = ticket.context;
+      if (phone && !await this.settingsAvailable()) throw localizedError(503, 'errors.support.settingsMigration');
       await this.client.withTransaction(async tx => {
         await insertRequest(tx);
-        await tx.execute('INSERT INTO support_context (ticket_id,order_code,gift_path,photo_type,photo) VALUES (?,?,?,?,?)',
-          [ticket.id, orderCode || null, giftPath || null, photoType || null, photo ? Buffer.from(photo, 'base64') : null]);
+        await tx.execute(`INSERT INTO support_context (ticket_id,order_code,gift_path,photo_type,photo${phone ? ',phone' : ''})
+          VALUES (?,?,?,?,?${phone ? ',?' : ''})`,
+        [ticket.id, orderCode || null, giftPath || null, photoType || null, photo ? Buffer.from(photo, 'base64') : null,
+          ...(phone ? [phone] : [])]);
       });
     }
     return ticket;

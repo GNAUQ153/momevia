@@ -7,7 +7,7 @@ import { contextField, publicGiftPath, supportPhotoLimit } from '../../shared/su
 const formats = ['image/png', 'image/jpeg', 'image/webp'];
 
 // Retain the original DOM so that editing the address also preserves the selected file.
-export function confirmContact(form, email, account, emailEnabled) {
+export function confirmContact(form, email, account, { emailEnabled, automaticReceipts }, phone) {
   const original = form.closest('.support-modal');
   const dialog = original.closest('.dialog');
   const heading = dialog.getAttribute('aria-labelledby');
@@ -15,15 +15,16 @@ export function confirmContact(form, email, account, emailEnabled) {
   const different = account && email !== account.email?.trim().toLowerCase();
   panel.className = 'support-modal support-confirm';
   panel.innerHTML = `<span class="support-confirm__icon">${icon('mail', 26)}</span>
-    <h2 id="support-confirm-title" tabindex="-1">${text('support.confirm.title')}</h2>
+    <h2 id="support-confirm-title" tabindex="-1">${text(phone ? 'support.confirm.contact' : 'support.confirm.title')}</h2>
     <strong class="support-confirm__address" dir="ltr">${escapeHtml(email)}</strong>
-    <p>${text(different ? 'support.confirm.alternate' : account ? 'support.confirm.account' : 'support.confirm.guest')}</p>
-    ${emailEnabled ? '' : `<p class="support-confirm__warning">${text('support.confirm.off')}</p>`}
+    ${phone ? `<strong class="support-confirm__phone" dir="ltr">${escapeHtml(phone)}</strong>` : ''}
+    ${account || emailEnabled ? `<p>${text(different ? 'support.confirm.alternate' : account ? 'support.confirm.account' : 'support.confirm.guest')}</p>` : ''}
+    ${automaticReceipts ? '' : `<p class="support-confirm__warning">${text(emailEnabled || account ? 'support.confirm.manual' : 'support.confirm.off')}</p>`}
     <div class="support-confirm__actions">
       ${buttonMarkup({ class: 'btn btn--dark', 'data-support-accept': true },
-        text(emailEnabled ? 'support.confirm.send' : 'support.confirm.saveOnly'))}
+        text(automaticReceipts ? 'support.confirm.send' : 'support.confirm.saveOnly'))}
       ${buttonMarkup({ class: 'btn btn--outline', 'data-support-edit': true },
-        text(form.elements.email.readOnly ? 'support.confirm.back' : 'support.confirm.edit'))}
+        text(phone ? 'support.confirm.editContact' : form.elements.email.readOnly ? 'support.confirm.back' : 'support.confirm.edit'))}
     </div>`;
   original.hidden = true;
   dialog.append(panel);
@@ -35,7 +36,10 @@ export function confirmContact(form, email, account, emailEnabled) {
       dialog.setAttribute('aria-labelledby', heading);
       panel.remove();
       original.hidden = false;
-      if (!accepted) form.elements.email.focus();
+      if (!accepted) {
+        const target = form.elements.email.readOnly && form.elements.phone ? form.elements.phone : form.elements.email;
+        target.focus();
+      }
       resolve(accepted);
     };
     panel.querySelector('[data-support-edit]').onclick = () => finish(false);

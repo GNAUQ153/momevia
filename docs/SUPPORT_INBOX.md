@@ -1,5 +1,15 @@
 # Vận hành hộp thư hỗ trợ
 
+## Chế độ thủ công và số điện thoại
+
+Mặc định, hệ thống không tự gửi thư khi tạo đơn, kể cả khi đã cấu hình Gmail hoặc Resend. Cài đặt này độc lập với thư do Admin chủ động gửi, OTP tra cứu của khách, xác minh tài khoản và đặt lại mật khẩu. Khi trả lời cho tài khoản đã đăng nhập, lựa chọn mặc định là chỉ gửi vào hộp thư trên web.
+
+Người gửi có thể để trống số điện thoại. Nếu nhập, dùng 8–15 chữ số, có thể bắt đầu bằng dấu +. Hệ thống giữ số 0 đầu và bỏ ký tự phân cách khi lưu. Trong **Quản trị → Hỗ trợ → Xem yêu cầu**, nhấn số điện thoại để gọi hoặc nhấn email để mở ứng dụng thư. Số điện thoại không được đưa vào danh sách, nhật ký thao tác, thư tự động hoặc dùng làm mã tra cứu.
+
+1. Trên MySQL, sao lưu rồi chạy `npm run db:migrate` đến `048_support_phone_settings` trước khi đưa giao diện mới lên. Các đơn cũ không cần bổ sung số điện thoại. JSON lưu thiết lập trong tệp riêng cạnh dữ liệu hỗ trợ.
+2. Mở **Quản trị → Hỗ trợ → Thiết lập email hỗ trợ**. Xem kênh gửi và hướng dẫn trong **Cách thiết lập kênh gửi**. Khóa và mật khẩu chỉ cấu hình trên máy chủ. Trạng thái đã cấu hình chưa đảm bảo nhà cung cấp sẽ nhận thư.
+3. Khi sẵn sàng, đánh dấu **Tự động gửi email xác nhận khi có đơn mới**, chọn **Lưu thiết lập**. Kiểm tra bằng đơn mới với hộp thư bạn quản lý. Bỏ chọn và lưu để tắt. Không có tác vụ gửi bù cho đơn cũ.
+
 ## Dữ liệu cũ
 
 Khách có thể tạo đơn ngay cả khi chưa bật gửi thư, không có bước OTP khi gửi. OTP chỉ áp dụng cho việc tra cứu đơn khách. Email đã xác minh của tài khoản được tự điền và khóa. Khách cần lưu mã yêu cầu và dùng đúng địa chỉ email có thể truy cập.
@@ -51,7 +61,7 @@ SUPPORT_MAIL_FROM=support@momevia.io.vn
 
 ## Quyền và giới hạn
 
-- Khi đã bật email, sau khi lưu đơn mới, máy chủ gửi một thư xác nhận bằng ngôn ngữ của biểu mẫu. Thư gồm mã đơn, thời gian theo giờ Việt Nam, trạng thái ban đầu và đường dẫn `/support`. Không gửi tên, chủ đề, nội dung, đường dẫn thiệp, mã thanh toán hay ảnh. Không gửi bù cho đơn cũ.
+- Khi Admin đã bật thư xác nhận tự động và có kênh gửi, sau khi lưu đơn mới, máy chủ gửi một thư xác nhận bằng ngôn ngữ của biểu mẫu. Thư gồm mã đơn, thời gian theo giờ Việt Nam, trạng thái ban đầu và đường dẫn `/support`. Không gửi tên, chủ đề, nội dung, đường dẫn thiệp, mã thanh toán hay ảnh. Không gửi bù cho đơn cũ.
 - Khách cần kiểm tra kỹ email trước khi gửi. Người có quyền truy cập hộp thư nhận được mã đơn và có thể yêu cầu OTP để đọc đơn. Với đơn tài khoản, người nhận phải đăng nhập đúng tài khoản tạo đơn để đọc nội dung.
 - Hạn mức thư xác nhận là 3 thư mỗi địa chỉ trong 15 phút trên mỗi tiến trình, tách biệt hạn mức OTP. Đạt giới hạn thư, kênh thư tắt hoặc lỗi gửi không làm mất đơn. Biểu mẫu mới hiển thị trạng thái tiếp nhận của dịch vụ thư. Nếu dịch vụ thư không xác nhận, kiểm tra cảnh báo `Support receipt delivery unconfirmed.` và nhật ký dịch vụ thư.
 - Trong trang quản trị, mở đơn và nhận xử lý. Chỉ người đang phụ trách mới gửi được. Lưu ghi chú hoặc đóng đơn không gửi thư. Sau khi người dùng nhắn tiếp, danh sách Admin hiển thị dấu hiệu khi tải lại.

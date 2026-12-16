@@ -16,8 +16,11 @@ export function createApp(config = environment(), {
   const attempts = new RateLimiter({ limit: 5, windowMs: 600_000 });
   const globalAttempts = new RateLimiter({ limit: 60, windowMs: 60_000, maxKeys: 1 });
   const conversations = new Conversations({ repository: repo, adminAudit, getAccount, sendMail: sendSupportMail, baseUrl: config.baseUrl });
+  const mailProvider = config.supportMailUrl === 'https://api.resend.com/emails' ? 'resend'
+    : config.supportMailUrl || config.supportMailToken ? 'relay'
+    : config.gmailUser || config.gmailAppPassword ? 'gmail' : sendSupportMail ? 'relay' : 'none';
   const service = new SupportService({ repository: repo, attempts, resolveReport, adminAudit, listAssignees,
-    validateAssignee, conversations, getAccount, baseUrl: config.baseUrl });
+    validateAssignee, conversations, getAccount, baseUrl: config.baseUrl, mailProvider });
   const moderation = createModerationService({ supportRepository: repo, adminAudit, lookupModerationGift,
     mysqlClient, mode: process.env.GIFTS_STORAGE || 'json' });
   const router = new Router();

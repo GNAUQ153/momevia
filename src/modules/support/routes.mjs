@@ -7,7 +7,15 @@ export function registerRoutes(router, { config, globalAttempts, service, modera
   router.on('GET', '/health', ({res}) => sendJson(res, 200, { name: 'support', ok: true }));
   const threads = service.conversations;
   router.on('GET', '/contact-options', async ({ res }) => {
-    sendJson(res, 200, { emailEnabled: Boolean(threads?.sendMail) });
+    sendJson(res, 200, await service.contactOptions());
+  });
+  router.on('GET', '/admin/mail-settings', async ({ req, res }) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await service.mailSettings(user));
+  });
+  router.on('POST', '/admin/mail-settings', async ({ req, res }) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await service.mailSettings(user, await parseJson(req, 1024)));
   });
   router.on('GET', '/inbox', async ({ req, res, url }) => {
     const user = await resolveUser(req, config.jwtSecret);

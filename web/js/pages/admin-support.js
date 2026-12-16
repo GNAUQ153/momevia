@@ -4,6 +4,8 @@ import { escapeHtml as e } from '../core/api.js';
 import { text } from '../core/i18n.js';
 import { storedTopicText } from '../features/support/topics.js';
 import { contextMarkup, threadMarkup } from '../features/support/thread.js';
+import { mountMailSettings } from '../features/support/mail-settings.js';
+import { contactPhone } from '../shared/support-context.js';
 
 const titles = {
   support: 'admin.workflow.support',
@@ -83,13 +85,13 @@ function reasonSelect() {
 function responseForm(ticket) {
   if (!ticket.messages) return '';
   const { mailMode, userId } = ticket;
-  if (mailMode === 'off' && !userId) return `<p role="alert">${text('errors.support.noMail')}</p>`;
+  if (mailMode === 'off' && !userId) return `<p>${text('support.manualContact')}</p>`;
   return `<form class="support-form support-response" data-work-action>
     ${fieldMarkup(text('support.publicReply'), textareaMarkup({ name: 'body', required: true, rows: 4, maxlength: 2000 }))}
     ${fieldMarkup(text('support.channel'), selectMarkup({ name: 'mode', required: true }, `
+      ${userId ? `<option value="web">${text('support.onlyWeb')}</option>` : ''}
       ${mailMode !== 'off' ? `<option value="notice">${text('support.notify')}</option>` : ''}
-      ${mailMode === 'full' ? `<option value="full">${text('support.include')}</option>` : ''}
-      ${userId ? `<option value="web">${text('support.onlyWeb')}</option>` : ''}`))}
+      ${mailMode === 'full' ? `<option value="full">${text('support.include')}</option>` : ''}`))}
     <small>${mailMode === 'off' ? text('support.mailOff') : text('support.recipient', { email: ticket.email })}</small>
     ${buttonMarkup({ type: 'submit', class: 'btn btn--dark', name: 'action', value: 'reply' }, text('support.reply'))}
   </form>`;
@@ -144,6 +146,7 @@ function moderationPanel(moderation, name) {
 
 function ticketDetail(ticket, user, { users, failed }, moderation) {
   const name = id => assigneeName(users, id);
+  const phone = contactPhone(ticket.phone);
   const accountLink = ticket.userId ? `<a href="/admin/accounts?id=${encodeURIComponent(ticket.userId)}" data-link>${e(ticket.userId)}</a>`
     : text('admin.workflow.guest');
   return `<article class="support-admin__item admin-detail-panel">
@@ -152,7 +155,11 @@ function ticketDetail(ticket, user, { users, failed }, moderation) {
         <small>${e(ticket.code)}</small></div>
       ${button('common.actions.close', 'data-work-close')}
     </header>
-    <p>${e(ticket.name)} · ${e(ticket.email)}</p>
+    <p>${e(ticket.name)}</p>
+    <div class="support-contact-links">
+      <a href="mailto:${encodeURIComponent(ticket.email)}">${e(ticket.email)}</a>
+      ${phone ? `<a href="tel:${e(phone)}">${text('support.call', { phone })}</a>` : ''}
+    </div>
     <dl class="admin-record-fields">
       ${field('admin.orders.account', accountLink)}
       ${field('admin.workflow.createdAt', date(ticket.createdAt))}
@@ -185,6 +192,7 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
   const requested = new URLSearchParams(globalThis.location?.search);
   host.innerHTML = `<section class="support-admin admin-module-ui">
     <h1 class="admin-title">${text(titles[category])}</h1>
+    ${category === 'support' ? '<div data-support-settings></div>' : ''}
     <form data-work-filter>
       <div class="admin-filter-bar">
       ${fieldMarkup(text('admin.workflow.search'), inputMarkup({ name: 'q', type: 'search', maxlength: 100 }))}
@@ -353,5 +361,7 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
       if (event.submitter?.value) void transition(event.target, event.submitter.value);
     }
   }, { signal });
-  return { ready: refresh(), dispose() { lifetime.abort(); } };
+  const settings = host.querySelector('[data-support-settings]');
+  return { ready: Promise.all([refresh(), settings && mountMailSettings(settings, api, signal)]),
+    dispose() { lifetime.abort(); } };
 }

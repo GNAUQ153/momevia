@@ -4,6 +4,22 @@ import { localizedError } from '../../shared/http.mjs';
 import { workCategory } from './workflow.mjs';
 
 export class JsonSupportRepository extends JsonRepository {
+  settingsStore() {
+    this.settings ??= new JsonRepository(this.filepath + '.settings.json', { automaticReceipts: false, revision: 0 });
+    return this.settings;
+  }
+
+  async receiptSettings() { return this.settingsStore().read(); }
+
+  async saveReceiptSettings(automaticReceipts, expectedRevision, actorId) {
+    const store = this.settingsStore();
+    const current = store.read();
+    if (current.revision !== expectedRevision) throw localizedError(409, 'errors.support.settingsStale');
+    const next = { automaticReceipts, revision: expectedRevision + 1, updatedBy: actorId, updatedAt: new Date().toISOString() };
+    store.write(next);
+    return next;
+  }
+
   async inbox(userId, page) {
     const rows = this.all().filter(row => row.userId === userId)
       .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt) || b.id.localeCompare(a.id));

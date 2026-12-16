@@ -5,6 +5,7 @@ import { SupportService } from '../../src/modules/support/support.service.mjs';
 import { Conversations } from '../../src/modules/support/conversations.mjs';
 import { privacySupportTopic } from '../../web/js/shared/privacy-requests.js';
 import { supportMailer } from '../../src/shared/mail-relay.mjs';
+import { contactPhone } from '../../web/js/shared/support-context.js';
 
 const input = { name: 'Untrusted name', email: 'Guest@example.test', topic: privacySupportTopic,
   message: 'Private request details', to: 'other@example.test' };
@@ -14,6 +15,7 @@ function fixture(t, options = {}) {
   const rows = [], mail = [];
   let now = Date.now();
   const repository = {
+    async receiptSettings() { return { automaticReceipts: true }; },
     async insert(row) { rows.push(row); },
     async guestTicket(code) { return rows.find(item => item.code === code); },
   };
@@ -26,6 +28,35 @@ function fixture(t, options = {}) {
   const service = new SupportService({ repository, conversations, attempts: { consume: () => true }, getAccount: options.getAccount });
   return { service, conversations, mail, rows, repository, advance: ms => { now += ms; } };
 }
+
+test('Optional phone numbers preserve leading zeros and +, and reject malformed or oversized values', async t => {
+  assert.equal(contactPhone(' 0901 234 567 '), '0901234567');
+  assert.equal(contactPhone('+84 (901) 234-567'), '+84901234567');
+  assert.equal(contactPhone(), '');
+  const { service, rows, mail } = fixture(t);
+  for (const phone of ['123', '12+345678', '0901abc2345', '0901234567\n', '1'.repeat(16), 901234567, ['0901234567']])
+    await assert.rejects(service.create({ ...input, phone }, null, 'ip'), { status: 400, messageKey: 'errors.support.phone' });
+  assert.equal(rows.length, 0);
+  assert.equal(mail.length, 0);
+});
+
+test('Receipts fail closed without settings even if a client tries to opt in, guest OTP remains on demand', async t => {
+  const { repository, service, conversations, rows, mail } = fixture(t);
+  delete repository.receiptSettings;
+  const data = { ...input, phone: '0901 234 567', confirmedEmail: input.email, automaticReceipts: true };
+  const ticket = await service.create(data, null, 'ip');
+  assert.equal(ticket.receipt, 'off');
+  assert.equal(rows[0].context.phone, '0901234567');
+  assert.equal(mail.length, 0);
+  repository.receiptSettings = async () => { throw new Error('unavailable'); };
+  await service.create(input, null, 'ip');
+  await flush();
+  assert.equal(rows.length, 2);
+  assert.equal(mail.length, 0);
+  await conversations.challenge({ email: input.email, code: ticket.code }, 'guest', 'vi');
+  assert.equal(mail.length, 1);
+  assert.doesNotMatch(mail[0].text, /0901234567/);
+});
 
 test('Guest receipt contains only a public tracking link and server-generated details', async t => {
   const { service, mail, rows } = fixture(t);

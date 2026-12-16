@@ -25,6 +25,7 @@ import { icon } from "../ui/icons.js";
 import { legalPages, legalPage, paymentAvailability } from "../pages/policies.js";
 import { supportTopics, topicForRequest, topicKey } from "../features/support/topics.js";
 import { confirmContact, contactData, contactFields, mountContact, receiptMarkup } from '../features/support/contact.js';
+import { contactPhone } from '../shared/support-context.js';
 import { withdrawalTopic } from "../shared/privacy-requests.js";
 import { state } from "../core/state.js";
 import { createToast } from "../ui/feedback.js";
@@ -919,6 +920,8 @@ function openSupport(report, { withdrawal = false, topic } = {}) {
       ${fieldMarkup(text('support.email'), inputMarkup({ type: 'email', name: 'email', required: true, maxlength: 254,
         value: displayEmail, readonly: locked, placeholder: message('support.emailExample') }))}
       ${locked ? `<small>${text('support.lockedEmail')}</small>` : !state.user ? `<small>${text('support.guestEmailHint')}</small>` : ''}
+      ${withdrawal ? '' : fieldMarkup(text('support.phone'), inputMarkup({ type: 'tel', name: 'phone', autocomplete: 'tel',
+        inputmode: 'tel', maxlength: 32, placeholder: message('support.phoneExample') }))}
       ${withdrawal ? `<input type="hidden" name="topic" value="${withdrawalTopic}"/>` : report ? '<input type="hidden" name="topic" value="report"/>' : `<label class="field"><span>${text('support.topic.label')}</span>${selectMarkup({ name: 'topic', required: true }, `
         ${supportTopics.map(id => `<option value="${id}"${id === topic ? ' selected' : ''}>${text(topicKey(id))}</option>`).join('')}
       `)}</label>`}
@@ -1129,14 +1132,24 @@ document.addEventListener("submit", async (event) => {
     } else if (form.id === "support-form") {
       const submittingUser = state.user;
       const email = data.email.trim().toLowerCase();
-      const { emailEnabled } = await api.get('/support/contact-options', { cache: 'no-store' });
+      const phone = contactPhone(data.phone);
+      if (phone === null) {
+        form.elements.phone.focus();
+        form.elements.phone.setAttribute('aria-invalid', 'true');
+        form.elements.phone.addEventListener('input', () => {
+          form.elements.phone.removeAttribute('aria-invalid');
+          inlineError.hidden = true;
+        }, { once: true });
+        throw new Error(t('errors.support.phone'));
+      }
+      const options = await api.get('/support/contact-options', { cache: 'no-store' });
       if (!form.isConnected || state.user !== submittingUser) return;
-      if (!await confirmContact(form, email, submittingUser, emailEnabled)) return;
+      if (!await confirmContact(form, email, submittingUser, options, phone)) return;
       if (!form.isConnected || state.user !== submittingUser) return;
       const payload = await contactData(form, data);
       if (!form.isConnected || state.user !== submittingUser) return;
       const result = await api.post("/support/requests", { ...payload, accountId: form.dataset.accountId || null,
-        topic: topicForRequest(data.topic), confirmedEmail: email, allowWithoutMail: !emailEnabled });
+        topic: topicForRequest(data.topic), confirmedEmail: email, allowWithoutMail: !options.automaticReceipts });
       if (!form.isConnected || state.user !== submittingUser) return;
       if (data.topic === withdrawalTopic) {
         void routeController?.refreshPrivacyRequests?.();
@@ -1148,7 +1161,7 @@ document.addEventListener("submit", async (event) => {
         <div class="support-success__code"><strong>${e(result.ticket.code)}</strong>
           <button type="button" data-action="copy-link" data-value="${e(result.ticket.code)}" ${attr('aria-label', 'support.success.copyCode')}>${icon("copy", 18)} ${text('gift.share.copy')}</button></div>
         ${receiptMarkup(result.ticket.receipt, email)}
-        <p class="support-note">${text('support.success.note')}</p>
+        <p class="support-note">${text(!options.emailEnabled && !submittingUser ? 'support.success.manual' : 'support.success.note')}</p>
         <button type="button" class="support-link" data-action="support-inbox">${text('support.inbox')}</button>
       </div>`);
     }

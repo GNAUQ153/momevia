@@ -911,7 +911,7 @@ function openSupport(report, { withdrawal = false, topic } = {}) {
   const locked = Boolean(displayEmail && state.user?.emailVerified);
   openModal(`<div class="support-modal">
     <span class="eyebrow">${text('support.eyebrow')}</span>
-    <h2>${text(report ? (report.kind === 'gift' ? 'gift.player.report' : 'catalog.detail.report') : withdrawal ? 'privacyCenter.withdrawalTopic' : 'support.title')}</h2>
+    <h2>${text(report ? 'gift.player.report' : withdrawal ? 'privacyCenter.withdrawalTopic' : 'support.title')}</h2>
     <p>${text(withdrawal ? 'privacyCenter.withdrawalNotice' : 'support.intro')}</p>
     ${!report && !withdrawal ? `<button type="button" class="support-link" data-action="support-inbox">${text('support.inbox')}</button>` : ''}
     <form id="support-form" class="support-form">

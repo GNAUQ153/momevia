@@ -1366,3 +1366,12 @@ html[data-color-mode="dark"] .privacy-password-form [data-password-error] {
   border-color: var(--mode-error, #a02542);
   outline-color: var(--auth-focus);
 }
+
+/* Chuyển từ template-library.css (đã gỡ): giữ sau quy tắc .auth-panel để độ rộng khung khôi phục không đổi. */
+.recovery-panel {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+.recovery-panel form[hidden] {
+  display: none;
+}

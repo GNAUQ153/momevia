@@ -1,19 +1,17 @@
-import { checkedSettings, createRecipients, receiptFor, confirmRecipient, namingError } from './recipients.mjs';
+import { receiptFor, confirmRecipient, namingError } from './recipients.mjs';
 import { RECIPIENT_LIMIT, recipientText, recipientCsv, validRecipientName } from '../../../web/js/shared/recipient-naming.js';
 import { rosterCandidate, matchesDisplayName } from './delivery.mjs';
 import { giftOwnerLinks } from './links.mjs';
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { randomId, sanitizeText, sanitizeOptionalText } from '../../shared/security.mjs';
-import { decodePhoto } from './photo.mjs';
+import { sanitizeText, sanitizeOptionalText } from '../../shared/security.mjs';
 import { publicGiftView, giftSummary } from '../designs/design-views.mjs';
-import { hash } from '../designs/document-hash.mjs';
-import { createGiftAccess, giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
+import { giftStatus, requireActiveGift, requireGiftPermission } from './access.mjs';
 import { issueGiftGrant, matchesGiftPassword, requireGiftGrant } from './password.mjs';
 import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
 import { applyContentEdit, contentEditUsage, contentRevision, setContentEditLimit, startContentEdit, supportsContentEdit } from './published-edits.mjs';
-import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyId, replyProof, replyRecipient, replyView, scopedReplyId } from './replies.mjs';
+import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyProof, replyRecipient, replyView, scopedReplyId } from './replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './rsvp.mjs';
 import { isRsvpStatus } from '../../../web/js/shared/rsvp.js';
 import { setGiftArchive } from './lifecycle.mjs';
@@ -31,8 +29,8 @@ function usedTemplate(gift) {
 }
 
 export class GiftService {
-  constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, catalog, canvas, editSettings }) {
-    Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, catalog, canvas, editSettings });
+  constructor({ giftsRepo, repliesRepo, media, config, repliesLimit, canvas, editSettings }) {
+    Object.assign(this, { giftsRepo, repliesRepo, media, config, repliesLimit, canvas, editSettings });
     this.readerValidators = new ReaderValidators();
   }
   async validateSlug(slug, { includeInboxCounts = true, withReaderRevision = false } = {}) {
@@ -397,66 +395,6 @@ export class GiftService {
     }
     if (changed) this.repliesRepo.write(rows);
     return unread;
-  }
-  async create(user, input) {
-    const settings = checkedSettings(input.personalization);
-    if (settings && settings.mode !== 'manual' && !input.idempotencyKey) throw namingError('recipient.error.intent');
-    const creationId = input.idempotencyKey ? replyId(user.sub, input.idempotencyKey) : null;
-    const creationHash = creationId ? hash({ ...input, personalization: settings }) : null;
-    const previousCreation = async () => {
-      const gift = creationId && (this.giftsRepo.get ? await this.giftsRepo.get(creationId) : this.giftsRepo.all().find(g => g.id === creationId));
-      if (!gift) return null;
-      if (gift.userId !== user.sub || gift.creationHash !== creationHash) throw namingError('recipient.error.retry', 409);
-      return gift;
-    };
-    const previous = await previousCreation();
-    if (previous) return previous;
-    const templateId = sanitizeText(input.templateId, 100);
-    const template = await this.catalog.getTemplate(templateId);
-    if (template.versionId) throw localizedError(409, 'errors.gift.versionRequired');
-    // Mua mẫu đã gỡ: không còn cách nhận quyền dùng mẫu trả phí.
-    if (template.price > 0) throw localizedError(402, 'errors.gift.licenseRequired');
-    const recipients = createRecipients(settings, user.sub);
-    const recipientName = settings && settings.mode !== 'manual' ? '' : sanitizeText(input.recipientName, 60);
-    const senderName = sanitizeText(input.senderName, 60);
-    const message = sanitizeText(input.message, 1000);
-    const access = createGiftAccess(input.access);
-    const photo = await decodePhoto(input.photoDataUrl);
-    const slug = randomId(24);
-    const imageFile = photo ? this.media.store(photo) : null;
-    const gift = {
-      id: creationId || randomUUID(), slug, userId: user.sub, ...(creationHash ? { creationHash } : {}),
-      templateId, templateTitle: template.title, theme: template.theme,
-      recipientName, senderName, message, imageFile, replyCount: 0, ...recipients,
-      createdAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400_000).toISOString(), ...access,
-    };
-    try {
-      // JSON insertion is synchronous after this recheck; MySQL's primary key
-      // resolves concurrent creates. The same full payload commits the roster.
-      const replay = await previousCreation();
-      if (replay) { if (imageFile) this.media.remove?.(imageFile); return replay; }
-      if (creationId && !this.giftsRepo.client) {
-        const existing = this.giftsRepo.all().find(g => g.id === creationId);
-        if (existing) {
-          if (existing.creationHash !== creationHash) throw namingError('recipient.error.retry', 409);
-          if (imageFile) this.media.remove?.(imageFile);
-          return existing;
-        }
-      }
-      return await this.giftsRepo.insert(gift);
-    }
-    catch (error) {
-      if (creationId) {
-        // An interrupted DB ACK may already have committed the photo reference.
-        const replay = await previousCreation();
-        if (replay) { if (imageFile && imageFile !== replay.imageFile) this.media.remove?.(imageFile); return replay; }
-      }
-      if (imageFile) {
-        try { this.media.remove?.(imageFile); } catch { /* Preserve the original database error. */ }
-      }
-      throw error;
-    }
   }
   async unlock(slug, invite, token, password) {
     const gift = await this.validatePublicSlug(slug, invite);

@@ -49,7 +49,7 @@ test('Không dựng số liệu hay đánh giá giả và không dùng emoji tro
 test('CSS marketing chia file và hỗ trợ responsive, keyboard, giảm chuyển động', () => {
   assert.match(page, /\/css\/marketing\.css/);
   assert.match(page, /\/css\/marketing-mobile\.css/);
-  assert(page.indexOf('marketing.css') > page.indexOf('ui-polish.css'));
+  assert(page.indexOf('marketing.css') > page.indexOf('studio-space.css'));
   assert(page.indexOf('marketing-mobile.css') > page.indexOf('marketing.css'));
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion: reduce/);

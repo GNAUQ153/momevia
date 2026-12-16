@@ -14,10 +14,7 @@ Card Studio là trình thiết kế duy nhất của Momevia: thiệp tương t�
 - **Trình Canvas nhiều cảnh và Envelope Studio cũ.** Mở bản nháp cũ chỉ hiện thông báo kèm nút "Tạo thiết kế mới".
 - **Danh sách bản nháp.** Chỉ còn bản nháp Card Studio; JSON lọc theo `document.cardStudio`, MySQL lọc bằng `JSON_CONTAINS_PATH`.
 - **Trình phát cũ.** Thiệp tạo bằng mẫu hoặc Canvas cũ (link `/g/...`) báo "không còn khả dụng".
-- **Dọn dữ liệu.** `node scripts/maintenance/purge-legacy-drafts.mjs` chạy thử và báo số lượng; thêm `--confirm` để thực hiện trong một transaction.
-  - Bản nháp cũ chưa từng xuất bản hay thanh toán: xoá hẳn.
-  - Bản nháp đã xuất bản hoặc có ngữ cảnh thanh toán: chỉ lưu trữ (`archived_at`), để giữ quà đã gửi và chứng từ thanh toán.
-  - Tệp ảnh trong thư mục media không bị xoá.
+- **Dọn dữ liệu.** Bản nháp cũ đã được dọn trên production (12/2026); script dọn một lần đã gỡ khỏi repo, xem lịch sử git nếu cần.
 
 ### Đã xoá khỏi mã nguồn frontend
 
@@ -55,11 +52,11 @@ Các test đơn vị và trình duyệt chỉ phục vụ những phần này c�
 - các công cụ import JSON→MySQL và rollout thư viện;
 - các gói npm `konva` và `three`.
 
-`createDocument` chỉ còn dựng bố cục trống hoặc phong thư. Loại thiệp (thiệp chúc/thiệp mời) lấy từ `cardStudio.mode`. Luồng cũ còn tra mẫu (mua mẫu, quyền mẫu, tặng lại quà cũ) nhận 410.
+`createDocument` chỉ còn dựng bố cục trống hoặc phong thư. Loại thiệp (thiệp chúc/thiệp mời) lấy từ `cardStudio.mode`. Tạo bản nháp từ mẫu (`source.kind = 'template'`) nhận 410.
 
 **Quà cũ:**
 - Không gian của tôi chỉ liệt kê thiệp Card Studio.
-- `scripts/maintenance/purge-legacy-gifts.mjs` xoá quà cũ ở mọi trạng thái (đang hoạt động, đã thu hồi, hết hạn), kèm hồi đáp, tham chiếu ảnh và yêu cầu xuất bản. Mặc định chạy thử; `--confirm` mới thực hiện, trong một transaction. Quà đã tiêu lượt xuất bản trả phí được giữ làm chứng từ, nhưng bị ẩn.
+- Quà cũ đã được dọn trên production (12/2026); script dọn một lần đã gỡ khỏi repo, xem lịch sử git nếu cần.
 
 **Giữ lại:**
 - tra cứu, đối soát, hoàn tiền, webhook và lịch sử đơn cũ;

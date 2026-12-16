@@ -40,7 +40,7 @@ function fixture(t, mode, audience = 'sender') {
   const service = new GiftService({ giftsRepo, repliesRepo, config, repliesLimit: allow, canvas: { repository, profile: { mode: 'json' }, flags: { read: true } } });
   service.analytics = analytics;
   const router = new Router();
-  registerRoutes(router, { service, config, globalReplies: allow, creationLimit: allow, resolveUser: req => req.headers.cookie === 'owner' ? owner : other });
+  registerRoutes(router, { service, config, globalReplies: allow, resolveUser: req => req.headers.cookie === 'owner' ? owner : other });
   async function call(url, body, cookie) {
     const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
     Object.assign(req, { method: body ? 'POST' : 'GET', url, socket: { remoteAddress: '127.0.0.1' }, headers: {

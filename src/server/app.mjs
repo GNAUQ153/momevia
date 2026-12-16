@@ -21,7 +21,6 @@ import { createApp as giftsApp } from '../modules/gifts/app.mjs';
 import { createApp as supportApp } from '../modules/support/app.mjs';
 import { createApp as designsApp } from '../modules/designs/app.mjs';
 import { registerPublicationRoutes, streamAsset } from '../modules/designs/routes.mjs';
-import { retiredCatalog } from '../shared/retired-catalog.mjs';
 import { canvasError } from '../modules/designs/errors.mjs';
 import { requireGiftPermission } from '../modules/gifts/access.mjs';
 import { readGiftGrant, requireGiftGrant } from '../modules/gifts/password.mjs';
@@ -95,8 +94,6 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   const gifts = modules.gifts = await giftsApp(config, {
     resolveUser, mysqlClient,
     canvas: designs,
-    // Kho mẫu, Creator và mua mẫu đã gỡ: luồng cũ còn tra mẫu nhận lỗi 410.
-    catalog: retiredCatalog,
   });
   const findActiveAdmin = (id, connection) => {
     if (process.env.IDENTITY_STORAGE !== 'mysql') return isActiveAdmin(identity.service.users.get(id));
@@ -108,7 +105,6 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   modules.support = supportApp(config, { resolveUser, mysqlClient, adminAudit, listAssignees, validateAssignee: findActiveAdmin,
     sendSupportMail, getAccount: id => identity.service.users.get(id),
     lookupModerationGift: id => gifts.service.moderationTarget(id), async resolveReport(kind, id, invite) {
-    if (kind === 'template') return retiredCatalog.getTemplate(id);
     const gift = await gifts.service.validateSlug(id);
     requireGiftPermission(gift, invite);
     return gift.id;

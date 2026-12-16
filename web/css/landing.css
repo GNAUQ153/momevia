@@ -348,18 +348,19 @@
   width: 29%;
 }
 
-.landing-hero .cs-env__flap-in:has(.cs-env__close-flap:not([hidden])) > svg > :not(defs) {
+.landing-hero .cs-env:has(> .cs-env__close-flap:not([hidden])) .cs-env__flap-in > svg > .cs-env__close-edge {
   pointer-events: visiblePainted;
   cursor: pointer;
 }
 
 :is(.landing-hero, .landing-season) .cs-env__close-flap:not([hidden]) {
   position: absolute;
-  inset: 39% auto auto 50%;
+  inset: -39% auto auto 50%;
   width: 60px;
   height: 44px;
   padding: 0;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, -100%, 6px);
+  backface-visibility: hidden;
   border: 0;
   background: transparent;
   pointer-events: auto;
@@ -1494,9 +1495,9 @@
 }
 
 .landing-season__art .cs-env__close-flap:not([hidden]) {
-  inset: 9% auto auto 79%;
+  inset: -9% auto auto 21%;
   width: 44px;
-  transform: translate(-50%, -50%);
+  transform: translate3d(-50%, -50%, 6px);
 }
 
 .landing-season__actions .landing-text-link {

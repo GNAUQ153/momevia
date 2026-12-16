@@ -394,11 +394,12 @@ export class EnvelopeView {
     this.#sealHolder = html('button', 'cs-env__seal');
     this.#sealHolder.type = 'button';
     if (options.label) this.#sealHolder.setAttribute('aria-label', options.label);
-    if (options.onClose) {
+    if (options.closeLabel && options.onClose) {
       this.#closeFlap = html('button', 'cs-env__close-flap');
       this.#closeFlap.type = 'button';
       this.#closeFlap.hidden = true;
       this.#closeFlap.setAttribute('aria-label', options.closeLabel);
+      this.#closeFlap.addEventListener('click', options.onClose, { signal: options.signal });
     }
     this.element.append(this.body);
     if (!options.staticOpen) this.#bind();
@@ -459,7 +460,6 @@ export class EnvelopeView {
     this.#flap = flap.node;
     if (this.#closeFlap) {
       const lining = this.#flap.querySelector('.cs-env__flap-in');
-      lining.append(this.#closeFlap);
       lining.addEventListener('click', () => {
         if (!this.#closeFlap.hidden) this.#options.onClose();
       }, { signal: this.#options.signal });
@@ -475,7 +475,8 @@ export class EnvelopeView {
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
     this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocket, stickers, this.#flap,
-      this.#sealHolder, ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
+      this.#sealHolder, ...(this.#closeFlap ? [this.#closeFlap] : []),
+      ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();

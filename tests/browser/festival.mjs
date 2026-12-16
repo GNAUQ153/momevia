@@ -194,8 +194,7 @@ async function verifySeasonEnvelope(season) {
     assert.equal(await item.evaluate(node => node === node.ownerDocument.activeElement), true);
   }
   const flap = envelope.locator('.cs-env__close-flap');
-  // Trên cảnh 3D, tâm nút có thể nằm dưới thiệp vừa trở lại phong thư.
-  await flap.press('Enter');
+  await flap.click();
   await flap.waitFor({ state: 'hidden' });
   await experience.locator('.cs-env:not(.is-open)').waitFor();
 }

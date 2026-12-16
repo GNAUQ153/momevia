@@ -1,3 +1,10 @@
+## Unreleased - Gỡ khoá ngôn ngữ không còn dùng, đợt 3 (2026-12-17)
+
+- Gỡ 4.317 khoá ngôn ngữ không còn được gọi ở cả `vi.json` và `en.json` (còn 4.858 khoá, hai file vẫn cùng thứ tự). Nhóm lớn nhất là chữ của kho mẫu cũ (`templates.*`, `stories.*`, `signature.templates.*`), trình sửa Canvas/Fabric cũ (`editor.*`, `adminLibrary.*`), quà tương tác cũ (`gift.interactions`, `gift.builder`, `gift.legacy`, `drive`, `moments`), bảng giá, hoàn tiền và đơn mẫu cũ, cùng khối hành trình trang chủ.
+- Phần từ điển tiếng Việt đóng gói trong JS giảm từ khoảng 763 KB xuống 419 KB (khi nén gzip: từ khoảng 155 KB xuống 91 KB), nên trang tải nhẹ hơn. File tiếng Anh tải riêng cũng nhỏ đi gần một nửa.
+- Khoá được giữ nếu mã còn gọi nguyên văn, qua tiền tố ghép động (như `` `cardStudio.template.${id}.name` ``) hoặc qua tiền tố đứng riêng. Dữ liệu đã lưu không chứa tên khoá; nếu thiếu bản dịch tiếng Anh, giao diện tự dùng bản tiếng Việt.
+- Không có migration, không đổi dữ liệu. Máy chủ cũng đọc file ngôn ngữ nên triển khai Railway trước, rồi Hostinger.
+
 ## Unreleased - Gỡ CSS và module không còn chạy, đợt 2a (2026-12-17)
 
 - Gỡ 32 file CSS không còn selector nào khớp với giao diện (khoảng 185 KB). Gồm CSS của các kiểu quà cũ (vườn trà, thiệp pop-up, giấy xúc giác, phong bì giấy thật, hộp quà khối, đồ vật thủ công/tự nhiên/chiều sâu, thiệp 3D, video tại chỗ), trình sửa Canvas cũ (Fabric, thanh công cụ, khôi phục bản nháp, khám phá, cắt ảnh, âm thanh, nhạc theo dịp) và trang chủ cũ (hành trình, hành trình người gửi, bản mobile cũ). Bundle CSS nhỏ đi tương ứng.

@@ -113,7 +113,7 @@ test("Không thêm khóa dịch khác nhau giữa VI và EN, không hardcode b�
   const vi = JSON.parse(source("web/assets/locales/vi.json"));
   const en = JSON.parse(source("web/assets/locales/en.json"));
   assert.deepEqual(Object.keys(vi), Object.keys(en));
-  for (const name of ["auth.login.title", "auth.register.title", "auth.register.switch", "auth.login.switch", "auth.login.lead", "auth.register.lead"]) {
+  for (const name of ["auth.login.title", "auth.register.title", "auth.register.switch", "auth.login.lead", "auth.register.lead"]) {
     assert.ok(vi[name] && en[name]);
     assert.notEqual(vi[name], en[name]);
   }

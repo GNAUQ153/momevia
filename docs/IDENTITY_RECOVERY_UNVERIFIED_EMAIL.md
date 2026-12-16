@@ -10,7 +10,7 @@ Bản cập nhật dựa trên `Momevia_Main_Phase2B_Latest.zip`; giữ kiến t
 - `/api/auth/recover/confirm`: kiểm tra mã đúng mục đích, còn hạn, chưa dùng, thuộc tài khoản, sau đó băm mật khẩu mới bằng `scrypt`; tăng `credentialVersion`, xóa mã reset và đặt `emailVerifiedAt` nếu trước đó chưa xác minh. Việc nhập mã email hợp lệ được xem là chứng minh quyền sở hữu chính địa chỉ đó.
 - Hạn mã 15 phút; giới hạn gửi lại 60 giây; khi nhập sai 5 lần thì vô hiệu hóa mã. Đăng nhập OAuth không được chuyển thành đăng nhập mật khẩu bằng cơ chế này.
 - Các session cũ không còn hợp lệ do `credentialVersion` tăng. Thiệp và bản nháp vẫn nằm trong tài khoản cũ.
-- **Điều kiện vận hành:** cấu hình `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` cho HTTPS mail relay. Không có relay thì reset trả lỗi `503`, không có email nào được gửi. Kiểm tra delivery thực tế trước production.
+- Cấu hình [Gmail SMTP](SUPPORT_INBOX.md#gmail-smtp) hoặc đặt `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` cho HTTPS mail relay. Nếu cả hai đều tắt, đặt lại mật khẩu trả lỗi `503`. Kiểm tra thư đến trước khi triển khai production.
 
 ## Kiểm thử trước khi commit/push
 

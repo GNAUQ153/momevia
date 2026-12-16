@@ -1,6 +1,9 @@
+import { gmailTransport } from './gmail-smtp.mjs';
+
 // Preserve the existing relay contract. Resend additionally needs a domain-verified sender.
 export function supportMailer(config) {
   const { supportMailUrl, supportMailToken, supportMailFrom } = config;
+  if (!supportMailUrl && !supportMailToken) return gmailTransport(config)?.send ?? null;
   const relay = mailRelay(supportMailUrl, supportMailToken, 'SUPPORT_MAIL_URL');
   if (!relay) return null;
   const url = new URL(supportMailUrl);

@@ -3,3 +3,6 @@
 web/assets/music/**/*.mp3
 # Tệp HTML tham khảo thiết kế, không dùng khi chạy.
 reference/
+# Biến môi trường riêng chỉ cấu hình trên máy chủ.
+.env
+.env.*

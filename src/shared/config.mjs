@@ -24,6 +24,7 @@ export function environment() {
   loadEnvironment();
   validateSecrets(process.env);
   const demoEnabled = process.env.DEMO_AUTH_ENABLED === 'true' && process.env.NODE_ENV !== 'production';
+  const sandboxMail = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
   return {
     baseUrl: process.env.PUBLIC_BASE_URL || 'http://localhost:4100',
     httpsCertFile: process.env.HTTPS_CERT_FILE || '',
@@ -39,10 +40,13 @@ export function environment() {
     googleId: process.env.GOOGLE_CLIENT_ID || '',
     googleSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     googleCallback: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:4100/api/auth/google/callback',
+    gmailUser: sandboxMail ? '' : process.env.GMAIL_SMTP_USER || '',
+    gmailAppPassword: sandboxMail ? '' : process.env.GMAIL_APP_PASSWORD || '',
     recoveryMailUrl: process.env.RECOVERY_MAIL_URL || '',
     recoveryMailToken: process.env.RECOVERY_MAIL_TOKEN || '',
     supportMailUrl: process.env.SUPPORT_MAIL_URL || '',
     supportMailToken: process.env.SUPPORT_MAIL_TOKEN || '',
+    supportMailFrom: process.env.SUPPORT_MAIL_FROM || '',
     requireEmailVerification: process.env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true',
     passwordBreachLookup: process.env.PASSWORD_BREACH_LOOKUP !== 'false' && process.env.NODE_ENV !== 'test',
     zaloId: process.env.ZALO_APP_ID || '',

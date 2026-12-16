@@ -1,4 +1,5 @@
 import { parseAllowedOrigins } from './request-origin.mjs';
+import { gmailCredentials } from './gmail-smtp.mjs';
 
 // Không gọi provider, không đọc hoặc trả giá trị secret trong báo cáo.
 export function authProductionIssues(env, { requireProviders = false } = {}) {
@@ -23,7 +24,11 @@ export function authProductionIssues(env, { requireProviders = false } = {}) {
     if (!origin || env[callback] !== `${origin}/api/auth/${provider}/callback`)
       issues.push(`${callback} phải khớp public origin và đường dẫn callback của MOMEVIA.`);
   }
-  if (requireProviders || env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true' || configured('RECOVERY_MAIL_URL') || configured('RECOVERY_MAIL_TOKEN')) {
+  const gmail = gmailCredentials({ gmailUser: env.GMAIL_SMTP_USER, gmailAppPassword: env.GMAIL_APP_PASSWORD });
+  if (!gmail && (configured('GMAIL_SMTP_USER') || configured('GMAIL_APP_PASSWORD')))
+    issues.push('GMAIL_SMTP_USER cần địa chỉ gửi và GMAIL_APP_PASSWORD cần mật khẩu ứng dụng 16 ký tự.');
+  if ((!gmail && (requireProviders || env.AUTH_REQUIRE_EMAIL_VERIFICATION === 'true')) ||
+      configured('RECOVERY_MAIL_URL') || configured('RECOVERY_MAIL_TOKEN')) {
     if (!clean('RECOVERY_MAIL_TOKEN')) issues.push('RECOVERY_MAIL_TOKEN phải được cấu hình, không có khoảng trắng.');
     try {
       const value = env.RECOVERY_MAIL_URL;

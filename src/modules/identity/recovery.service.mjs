@@ -3,6 +3,7 @@ import { localizedError } from '../../shared/http.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { accountLocked } from './account-policy.mjs';
 import { mailRelay } from '../../shared/mail-relay.mjs';
+import { gmailTransport } from '../../shared/gmail-smtp.mjs';
 
 const codeInvalid = () => localizedError(422, 'errors.invalidRecoveryCode');
 export const recoveryTtlMs = 15 * 60_000;
@@ -23,6 +24,7 @@ function challengePatch(user, purpose, challenge) {
 }
 
 export function recoveryMailer(config) {
+  if (!config.recoveryMailUrl && !config.recoveryMailToken) return gmailTransport(config)?.send ?? null;
   return mailRelay(config.recoveryMailUrl, config.recoveryMailToken, 'RECOVERY_MAIL_URL');
 }
 

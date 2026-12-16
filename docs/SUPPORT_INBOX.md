@@ -16,6 +16,17 @@ Migration `045_support_messages` chỉ thêm bảng hội thoại và đánh d�
 
 Đồng ý dùng địa chỉ khác chỉ áp dụng cho đơn đó. Thao tác này không xác minh quyền sở hữu email, không đổi email tài khoản, không cho phép đọc đơn bằng email khác và không cấp quyền nhận toàn bộ nội dung thư. Migration `047_support_contact_confirmation` lưu cờ này vào MySQL, mặc định tắt với đơn cũ. Trước khi chạy migration, đơn mới có thể nhận thư xác nhận nhưng lựa chọn địa chỉ khác chưa được lưu cho các phản hồi tiếp theo.
 
+## Gmail SMTP
+
+Gmail có thể gửi thư xác nhận đơn, thông báo phản hồi, OTP khách, xác minh tài khoản và đặt lại mật khẩu. Không cần cấu hình đăng nhập Google, Resend hay máy chủ relay riêng để dùng Gmail. Chính sách bắt buộc xác minh khi đăng ký vẫn do `AUTH_REQUIRE_EMAIL_VERIFICATION` quyết định.
+
+1. Dùng một tài khoản Gmail dành riêng cho Momevia. Bật [Xác minh 2 bước](https://myaccount.google.com/signinoptions/two-step-verification), sau đó tạo [Mật khẩu ứng dụng](https://myaccount.google.com/apppasswords) tên Momevia. Nếu không thấy tùy chọn, kiểm tra [điều kiện của Google](https://support.google.com/accounts/answer/185833?hl=vi).
+2. Tại thư mục dự án, chạy `npm run mail:setup` trong terminal riêng. Nhập địa chỉ gửi và mật khẩu ứng dụng 16 ký tự. Mật khẩu được ẩn khi nhập. Lệnh xác thực với Google trước khi lưu hai biến `GMAIL_SMTP_USER` và `GMAIL_APP_PASSWORD` vào `.env`. Không nhập mật khẩu đăng nhập Google. Không gửi khóa qua chat, không đưa vào dòng lệnh hoặc Git. Tệp `.env` chứa bí mật dạng văn bản, chỉ cấp quyền đọc cho người vận hành.
+3. Khởi động lại backend và chạy `npm run mail:check` để kiểm tra kết nối, TLS và đăng nhập. Lệnh không gửi thư. Kiểm tra `/api/support/contact-options` có `emailEnabled: true` và `/api/auth/providers` có `recoveryEmail: true`. Hai cờ cho biết ứng dụng đã chọn được kênh gửi. Để kiểm tra thư đến, tạo một yêu cầu bằng địa chỉ thử nghiệm bạn quản lý.
+4. Momevia dùng [smtp.gmail.com cổng 465 qua TLS](https://developers.google.com/workspace/gmail/imap/imap-smtp). Trên máy chủ, đặt hai biến Gmail trong phần quản lý bí mật. [Railway giới hạn SMTP cho gói Pro trở lên](https://docs.railway.com/networking/outbound-networking). Nếu môi trường chặn SMTP, dùng dịch vụ HTTPS tương ứng từng kênh.
+
+Mỗi kênh ưu tiên dịch vụ riêng khi có URL hoặc token. Để dùng Gmail cho cả hai, để trống `SUPPORT_MAIL_URL`, `SUPPORT_MAIL_TOKEN`, `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN`. Ứng dụng không tự chuyển sang Gmail khi relay gặp lỗi để tránh gửi trùng. Khi đổi mật khẩu Google hoặc thu hồi mật khẩu ứng dụng, tạo lại mật khẩu ứng dụng và chạy lại lệnh thiết lập.
+
 ## Kết nối trực tiếp Resend
 
 1. Thêm tên miền do bạn quản lý vào [Domains](https://resend.com/domains), thiết lập DNS theo hướng dẫn và đợi [Resend xác minh tên miền](https://resend.com/docs/dashboard/domains/introduction).
@@ -50,6 +61,7 @@ SUPPORT_MAIL_FROM=support@momevia.io.vn
 
 ## Kiểm thử tách biệt
 
+- `node --test tests/unit/auth-gmail-smtp.test.mjs` kiểm tra chọn kênh, bảo vệ thông tin đăng nhập và cập nhật cấu hình. `node tests/integration/gmail-smtp.mjs` dùng chứng chỉ tạm và máy chủ SMTP thử nghiệm trên loopback. Không kết nối tài khoản Google thật.
 - `node --test tests/unit/support-receipt.test.mjs` kiểm tra địa chỉ nhận, nội dung VI/EN, giới hạn gửi, lỗi lưu và lỗi dịch vụ thư.
 - `node tests/integration/admin-qa/support-conversations.mjs` dùng dữ liệu JSON tạm và dịch vụ thư giả lập. Thêm `--mysql` chỉ cho database QA riêng đã chạy migration, theo điều kiện bảo vệ trong file test.
 - `node tests/browser/support-conversations.mjs` chạy Chromium với hai ngữ cảnh khách và tài khoản, cùng một Admin. Không gửi thư thật.

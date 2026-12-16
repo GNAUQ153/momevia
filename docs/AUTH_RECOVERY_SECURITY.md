@@ -24,7 +24,7 @@ Kiểm tra cả ba thao tác chọn mật khẩu mới gồm đăng ký email c�
 
 ## Bật tính năng và xử lý sự cố
 
-1. Triển khai bản hỗ trợ đọc tài khoản chờ và xác nhận OTP với cờ đang tắt. Cấu hình `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` tại backend. Relay nhận HTTPS POST với `to`, `subject`, `text` và Bearer token. Phản hồi 2xx thể hiện relay nhận yêu cầu gửi.
+1. Triển khai bản hỗ trợ đọc tài khoản chờ và xác nhận OTP với cờ đang tắt. Cấu hình [Gmail SMTP](SUPPORT_INBOX.md#gmail-smtp) hoặc `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` tại backend. Relay nhận HTTPS POST với `to`, `subject`, `text` và Bearer token. Phản hồi 2xx thể hiện relay nhận yêu cầu gửi.
 2. Trên staging, gửi thử thư xác minh và thư đặt lại tới hộp thư được phép, lấy mã từ thư đến và hoàn tất cả hai hành trình. Kiểm tra trạng thái khách trước khi xác minh, cookie phiên qua HTTPS và khả năng dùng lại tài khoản cũ. Cấu hình email độc lập với Google và Zalo.
 3. Sau khi xác nhận thư tới hộp thư staging, bật `AUTH_REQUIRE_EMAIL_VERIFICATION=true` trên môi trường được duyệt. Khi gián đoạn, tắt cờ để dừng đưa tài khoản mới vào diện chờ. Tài khoản đã mang cờ tiếp tục xác minh hoặc đặt lại mật khẩu. Khi quay lui, dùng bản vẫn đọc hiểu cờ và hai challenge.
 4. Theo dõi `Momevia auth email totals`. Mỗi tiến trình báo tổng số lỗi gửi, email được xác minh và tra cứu HIBP suy giảm theo giờ hoặc lúc đóng ứng dụng. Giữ địa chỉ email, OTP, mật khẩu, hash và tiền tố tra cứu ngoài log relay, proxy và APM.

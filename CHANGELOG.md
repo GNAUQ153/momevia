@@ -6,6 +6,7 @@
 
 ## Unreleased - Hộp thư hỗ trợ và phản hồi qua email (2026-12-16)
 
+- Hỗ trợ Gmail SMTP cho thư tiếp nhận, phản hồi, OTP khách, xác minh tài khoản và đặt lại mật khẩu. Dùng `npm run mail:setup` để cấu hình trên máy và `npm run mail:check` để kiểm tra đăng nhập mà không gửi thư. Kênh nào đã có dịch vụ HTTPS riêng vẫn ưu tiên dịch vụ đó.
 - Biểu mẫu hỏi lại địa chỉ trước khi tạo đơn. Chọn sửa sẽ giữ nội dung và ảnh. Khi chưa bật gửi thư, người gửi có thể chủ động lưu đơn không gửi email. Với địa chỉ khác tài khoản, chỉ gửi thư xác nhận và thông báo chung sau khi người dùng đồng ý. Migration `047_support_contact_confirmation` lưu lựa chọn này. Hỗ trợ kết nối trực tiếp Resend.
 - Khi lưu thành công đơn mới, Momevia gửi email xác nhận gồm mã đơn, giờ tiếp nhận tại Việt Nam, trạng thái và đường dẫn theo dõi. Khách vẫn tạo đơn không cần OTP. Nếu dịch vụ thư gặp lỗi, đơn đã lưu vẫn có hiệu lực.
 - Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.

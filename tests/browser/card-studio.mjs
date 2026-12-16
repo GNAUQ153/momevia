@@ -1637,7 +1637,10 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await musicPreview.getByRole('button', { name: 'Tạm dừng' }).waitFor();
     assert.match(await musicPreview.locator('audio').getAttribute('src'), /music-wintery\.mp3/);
     await musicPreview.locator('.cs-viewer__back').click();
+    // Khi còn hiệu ứng thu vật phẩm, khung xem vẫn bắt Escape.
+    await musicPreview.locator('.cs-viewer').waitFor({ state: 'hidden' });
     await page.keyboard.press('Escape');
+    await musicPreview.waitFor({ state: 'detached' });
     const wav = Buffer.from(encodeWav(Float32Array.from({ length: 88200 }, (_, i) => .12 * Math.sin(i * .063))));
     await panel.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: wav });
     await panel.getByText('Đã kèm âm thanh của bạn.').waitFor();
@@ -1811,7 +1814,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await cover.getByText('18:30 Đón khách').waitFor();
     assert.equal(await cover.locator('.cs-page-nav').count(), 0);
     await preview.locator('.cs-viewer__back').click();
+    await cover.waitFor({ state: 'hidden' });
     await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'detached' });
 
     // Gửi bản thiệp (loại thiệp do bộ thiết kế quyết định), người nhận mở đủ vật phẩm bằng link + QR.
     await openPanel('card');

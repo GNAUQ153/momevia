@@ -4,7 +4,6 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-import { mountJourney } from './journey.js';
 import { createLatestFrameScheduler } from './latest-frame.js';
 import { marketingConnection, marketingShouldShowStatic } from './motion-preferences.js';
 
@@ -34,7 +33,6 @@ export function mountMarketingMotion(root, { signal } = {}) {
   const revealItems = [...root.querySelectorAll('[data-mkt-reveal]')];
   const ownerDocument = stage?.ownerDocument || window.document;
   const lifetime = new AbortController();
-  const disposeJourney = mountJourney(root, { signal: lifetime.signal });
   let observer = null;
   let disposed = false;
 
@@ -139,7 +137,6 @@ export function mountMarketingMotion(root, { signal } = {}) {
     if (disposed) return;
     disposed = true;
     lifetime.abort();
-    disposeJourney();
     observer?.disconnect();
     observer = null;
     resetTilt();

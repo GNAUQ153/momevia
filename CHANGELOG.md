@@ -1,3 +1,10 @@
+## Unreleased - Gỡ CSS và module không còn chạy, đợt 2a (2026-12-17)
+
+- Gỡ 32 file CSS không còn selector nào khớp với giao diện (khoảng 185 KB). Gồm CSS của các kiểu quà cũ (vườn trà, thiệp pop-up, giấy xúc giác, phong bì giấy thật, hộp quà khối, đồ vật thủ công/tự nhiên/chiều sâu, thiệp 3D, video tại chỗ), trình sửa Canvas cũ (Fabric, thanh công cụ, khôi phục bản nháp, khám phá, cắt ảnh, âm thanh, nhạc theo dịp) và trang chủ cũ (hành trình, hành trình người gửi, bản mobile cũ). Bundle CSS nhỏ đi tương ứng.
+- Gỡ module hành trình trang chủ (`journey.js`). Module này vẫn được nạp nhưng không chạy vì khối hành trình đã bỏ khỏi trang chủ. Gỡ view quản trị cũ (`pages/admin.js`, `ui/role-workspace.js`) cùng hành động nhận/xử lý yêu cầu hỗ trợ chỉ view đó dùng. Trang Hỗ trợ trong khu quản trị dùng luồng riêng, không đổi.
+- Gỡ bốn file chuyển tiếp `web/js/api.js`, `icons.js`, `legal.js`, `qr.js`. Không module nào còn import các file này.
+- Khoá ngôn ngữ của các phần đã gỡ còn giữ, sẽ dọn ở đợt sau. Không có migration, không đổi dữ liệu. Triển khai Hostinger là đủ; file cũ còn trong `public_html` không ảnh hưởng vì trang không còn tải.
+
 ## Unreleased - Ảnh chia sẻ, hình giấy và đồng bộ thiệp (2026-12-16)
 
 - Ảnh đại diện khi chia sẻ liên kết thiệp dùng thiết kế phong thư đã gửi, gồm màu nền và các chi tiết trang trí được hỗ trợ.

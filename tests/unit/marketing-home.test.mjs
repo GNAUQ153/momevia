@@ -23,7 +23,6 @@ function render(templates = [sample]) {
 }
 
 const css = readFileSync(new URL('../../web/css/marketing.css', import.meta.url), 'utf8');
-const mobileCss = readFileSync(new URL('../../web/css/marketing-mobile.css', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
 
 test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML native', () => {
@@ -48,15 +47,12 @@ test('Không dựng số liệu hay đánh giá giả và không dùng emoji tro
 
 test('CSS marketing chia file và hỗ trợ responsive, keyboard, giảm chuyển động', () => {
   assert.match(page, /\/css\/marketing\.css/);
-  assert.match(page, /\/css\/marketing-mobile\.css/);
   assert(page.indexOf('marketing.css') > page.indexOf('studio-space.css'));
-  assert(page.indexOf('marketing-mobile.css') > page.indexOf('marketing.css'));
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(mobileCss, /max-width: 520px/);
   assert.match(css, /Lucide \(ISC\)/);
   // Các thuộc tính CSS mới đặt riêng từng dòng; không nén nhiều khai báo trong một dòng.
-  for (const [filename, source] of [['marketing.css', css], ['marketing-mobile.css', mobileCss]]) {
+  for (const [filename, source] of [['marketing.css', css]]) {
     const bad = source.split('\n').filter(line => (line.match(/;\s*\S+\s*:/g) || []).length > 0);
     assert.deepEqual(bad, [], `${filename} chứa nhiều khai báo CSS trên một dòng`);
   }

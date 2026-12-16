@@ -1,4 +1,4 @@
-import { message, t } from '../core/i18n.js';
+import { message } from '../core/i18n.js';
 import { clearAuthReturn } from '../core/auth-return.js';
 import { toggleColorMode } from '../core/color-mode.js';
 import { icon } from '../ui/icons.js';
@@ -7,7 +7,6 @@ import { icon } from '../ui/icons.js';
 export function createShellActions({
   api,
   toast,
-  render,
   navigate,
   openSupport,
   closeModal,
@@ -23,14 +22,6 @@ export function createShellActions({
     [['toggle-color-mode'], toggleColorMode],
     [["report-content"], async (action, element) => {
       return openSupport({ kind: element.dataset.kind, id: element.dataset.id });
-    }],
-    [["claim-report", "resolve-report"], async (action, element) => {
-      const claim = action === "claim-report";
-      const resolution = claim ? null : window.prompt(t("admin.support.prompt"));
-      if (!claim && !resolution?.trim()) return;
-      await api.post(`/support/admin/requests/${encodeURIComponent(element.dataset.id)}/resolve`, { action: claim ? "claim" : "resolve", resolution });
-      await render();
-      return;
     }],
     [["login"], async (action, element) => {
       return navigate("/login");

@@ -63,7 +63,7 @@ export function checkLocales() {
   const shell = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
   for (const [, key] of shell.matchAll(/\bdata-i18n(?:-[a-z-]+)?="([^"]+)"/g)) verify(key, 'web/index.html');
   const localizedViews = [
-    'pages/admin.js', 'pages/auth.js', 'pages/design-sets.js',
+    'pages/auth.js', 'pages/design-sets.js',
     'pages/home.js', 'pages/policies.js', 'pages/system.js', 'ui/layout.js',
   ];
   const brands = new Set(['momevia', 'Momevia', 'MoMo', 'payOS / VietQR']);

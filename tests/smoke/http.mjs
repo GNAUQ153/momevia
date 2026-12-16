@@ -43,7 +43,7 @@ async function auth(base) {
 async function ui(base) {
   const routes = [
     '/login', '/register', '/explore', '/policies/general', '/policies/payment', '/policies/privacy', '/policies/content',
-    '/js/legal.js', '/js/pages/design-sets.js', '/css/auth-pages.css', '/css/card-studio.css', '/css/pagination.css', '/css/legal.css',
+    '/js/pages/policies.js', '/js/pages/design-sets.js', '/css/auth-pages.css', '/css/card-studio.css', '/css/pagination.css', '/css/legal.css',
   ];
   for (const route of routes) {
     const response = await fetch(base + route);

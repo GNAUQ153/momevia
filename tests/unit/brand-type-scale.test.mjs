@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read = name => fs.readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
 const css = name => read(`web/css/${name}.css`);
 const tokens = css('tokens');
-const styles = ['marketing', 'marketing-mobile', 'marketing-immersive', 'open-me-website'];
+const styles = ['marketing', 'marketing-immersive', 'open-me-website'];
 const token = name => tokens.match(new RegExp(`^\\s*--type-${name}: ([^;]+);`, 'm'))?.[1];
 
 // Đánh giá công thức clamp tại các viewport, không thay thế computed style của trình duyệt.
@@ -60,7 +60,8 @@ test('Mọi khai báo cỡ chữ Hero tại các breakpoint dùng chung token', 
       assert.match(block, /font-size: var\(--type-display\);/);
     }
   }
-  assert(rules >= 8);
+  // marketing-mobile.css (2 quy tắc Hero) đã gỡ ở đợt dọn CSS 2a.
+  assert(rules >= 7);
   assert.match(css('open-me-website'), /\.is-home \.open-me-hero h1 \{[^}]*overflow-wrap: anywhere;[^}]*line-height: var\(--type-line-display\)/);
 });
 
@@ -72,7 +73,7 @@ test('Marketing dùng cùng thang chữ; không đổi token Canvas', () => {
 
 test('CSS mới được tải theo cùng thứ tự và không có thang chữ riêng theo locale', () => {
   const html = read('web/index.html');
-  for (const name of ['tokens', ...styles, 'marketing-journey', 'brand-system']) {
+  for (const name of ['tokens', ...styles, 'brand-system']) {
     assert.match(html, new RegExp(`/css/${name}\\.css\\?v=\\d{8}(?:-[a-z0-9-]+)?"`), name);
     assert.doesNotMatch(css(name), /(?:\[lang[^\]]*\]|:lang\([^)]*\))[^{}]*\{[^}]*var\(--type-/);
   }

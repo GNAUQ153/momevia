@@ -995,7 +995,6 @@ const handleAction = createActionDispatcher(
   createShellActions({
     api,
     toast,
-    render,
     navigate,
     openSupport,
     closeModal,

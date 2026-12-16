@@ -63,21 +63,18 @@ test('Không đổi màu hành động cũ hoặc màu nền ứng dụng', () =
 test('Marketing dùng cùng token ở cả stylesheet thường và immersive', () => {
   const marketing = read('web/css/marketing.css');
   const immersive = read('web/css/marketing-immersive.css');
-  const journey = read('web/css/marketing-journey.css');
   assert.match(marketing, /--mkt-ink: var\(--color-ink\)/);
   assert.match(marketing, /background: var\(--color-gradient-action\)/);
   for (const css of [marketing, immersive]) assert.match(css, /background: var\(--color-gradient-hero\)/);
-  assert.match(journey, /background: var\(--color-gradient-journey\)/);
-  assert.match(journey, /\[aria-pressed="true"\][\s\S]*?background: var\(--color-lavender\)/);
-  for (const css of [marketing, immersive, journey]) {
+  for (const css of [marketing, immersive]) {
     assert.doesNotMatch(css, /:lang\(|\[lang[=|]/);
   }
 });
 
 test('Cache bust cho toàn bộ stylesheet đổi màu', () => {
   const html = read('web/index.html');
-  for (const name of ['tokens', 'marketing', 'marketing-immersive', 'marketing-journey', 'open-me-website', 'open-me-system']) {
-    assert(html.includes(`/css/${name}.css?v=${name === "marketing-journey" ? "20261129-journey-demo" : name === "marketing" ? "20261129-letter-demo" : name === "marketing-immersive" ? "20261129-letter-demo" : name === "open-me-website" ? "20261130-catalog-hero-three" : name === "open-me-system" ? "20261129-filter-sidebar" : "20261127-type-scale"}`), name);
+  for (const name of ['tokens', 'marketing', 'marketing-immersive', 'open-me-website', 'open-me-system']) {
+    assert(html.includes(`/css/${name}.css?v=${name === "marketing" ? "20261129-letter-demo" : name === "marketing-immersive" ? "20261129-letter-demo" : name === "open-me-website" ? "20261130-catalog-hero-three" : name === "open-me-system" ? "20261129-filter-sidebar" : "20261127-type-scale"}`), name);
   }
 });
 

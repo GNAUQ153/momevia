@@ -54,17 +54,16 @@ test('Hero, carousel và hộp thoại dùng token tại lớp cascade cuối', 
 test('Độ bo ảnh khớp card, bóng đổ hover dùng cùng token', () => {
   assert.equal(values.get('--layout-radius-card-inner'), 'calc(var(--layout-radius-card) - 1px)');
   assert.equal(px('--layout-radius-card'), 20);
-  for (const file of ['marketing', 'marketing-mobile', 'featured-carousel']) {
+  for (const file of ['marketing', 'featured-carousel']) {
     assert.match(css(file), /border-radius: var\(--layout-radius-card-inner\)/);
   }
   assert.match(css('marketing-immersive'), /border-radius: var\(--layout-radius-card\);\s*box-shadow: var\(--layout-shadow-card\)/);
   assert.match(css('brand-system'), /\.is-home \.mkt-gift-grid \.template-card--home:hover \{[^}]*box-shadow: var\(--layout-shadow-card-hover\)/);
-  assert.match(css('marketing-journey'), /border-radius: var\(--layout-radius-showcase\);[^}]*box-shadow: var\(--layout-shadow-stage\)/);
 });
 
 test('CSS thay đổi được cache bust, không thêm phân nhánh layout VI/EN', () => {
   const html = read('web/index.html');
-  for (const name of ['tokens', 'base', 'responsive', 'marketing', 'marketing-mobile', 'featured-carousel', 'marketing-immersive', 'marketing-journey', 'open-me-website', 'brand-system']) {
+  for (const name of ['tokens', 'base', 'responsive', 'marketing', 'featured-carousel', 'marketing-immersive', 'open-me-website', 'brand-system']) {
     assert.match(html, new RegExp(`/css/${name}\\.css\\?v=\\d{8}(?:-[a-z0-9-]+)?"`), name);
     // Không cấm selector locale cũ ngoài phạm vi; token layout mới không phụ thuộc ngôn ngữ.
     assert.doesNotMatch(css(name), /(?:\[lang[^\]]*\]|:lang\([^)]*\))[^{}]*\{[^}]*--(?:layout|space)-/);

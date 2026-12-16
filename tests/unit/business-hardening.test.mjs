@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MySqlSupportRepository } from '../../src/modules/support/mysql.repository.mjs';
 import { SupportService } from '../../src/modules/support/support.service.mjs';
-import { createAdminViews } from '../../web/js/pages/admin.js';
 
 function supportFixture() {
   const rows = [
@@ -45,12 +44,4 @@ test('Support MySQL update uses optimistic status/assignee check for all tickets
   assert.match(queries[0][0], /status=\? AND assigned_to <=> \?/);
   assert.doesNotMatch(queries[0][0], /report_kind IS NOT NULL/);
   assert.deepEqual(queries[0][1], ['in_progress', 'admin', null, 'normal', 'new', null]);
-});
-
-test('Admin UI includes claim and resolve actions for non-report support tickets', () => {
-  const html = createAdminViews().adminPage([{ id: 'normal', topic: 'Tài khoản', status: 'new',
-    code: 'HT-001', name: 'An', email: 'an@example.com', message: 'Không đăng nhập được',
-    createdAt: '2026-11-18T10:00:00.000Z' }], { id: 'admin', name: 'Admin' });
-  assert.match(html, /data-action="claim-report" data-id="normal"/);
-  assert.match(html, /Trạng thái: Mới/);
 });

@@ -66,7 +66,6 @@ test('Thiết kế mobile tăng độ đọc của nút, trạng thái và dành
   const styles = name => readFileSync(new URL(`../../web/css/${name}`, import.meta.url), 'utf8');
   assert.match(styles('admin-library.css'), /\.library-admin__badge\s*\{[^}]*font-size: 0\.8125rem;/);
   assert.match(styles('admin-library.css'), /\.library-admin__save-bar\s*\{\s*bottom: 5px;\s*padding-bottom: max\(8px, env\(safe-area-inset-bottom\)\);/);
-  assert.match(styles('editor-recovery-center.css'), /\.recovery-center__button\s*\{\s*min-height: 44px;/);
   assert.match(styles('editor-conflict-review.css'), /\.conflict-review__row-status\s*\{[^}]*font-size: 0\.875rem;/);
 });
 

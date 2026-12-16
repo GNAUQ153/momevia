@@ -16,7 +16,6 @@ const subjects = {
   draft_saved: 'draft', draft_completed: 'draft', gift_published: 'gift',
   interactive_open: 'gift', reply_sent: 'gift', rsvp_sent: 'gift',
   link_copied: 'gift', share_opened: 'gift', share_completed: 'gift', image_downloaded: 'gift',
-  paid_sandbox: 'order', paid_production: 'order',
 };
 const perSession = new Set(['sale_seen', 'sale_clicked', 'sale_quote', 'interactive_open', 'reply_sent', 'rsvp_sent']);
 const sessionEventKeys = new Set([...perSession, 'trial_edited', 'edit_started']);

@@ -78,7 +78,6 @@ export function journeyReport(records, window) {
         const touched = unique(of(type));
         return [type, ratio(sizeWhere(giftKeys, id => touched.has(id)), gifts.size)];
       })),
-      verifiedSettlements: { sandbox: unique(of('paid_sandbox')).size, production: unique(of('paid_production')).size },
     };
   }
   return { ...window, overall: aggregate(), byCardType: Object.fromEntries(cardTypes.map(type => [type, aggregate(type)])) };

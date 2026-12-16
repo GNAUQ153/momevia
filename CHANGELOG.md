@@ -1,3 +1,9 @@
+## Unreleased - Gỡ khung thanh toán luôn bằng 0 ở trang hành trình (2026-12-16)
+
+- Trang quản trị **Lượt truy cập và hành trình thiệp** bỏ khung "Đơn thanh toán đã xác minh" (Giao dịch thật / thử nghiệm). Khung này đếm sự kiện của luồng mua mẫu cũ đã gỡ ngày 12/12 nên luôn hiện 0; số đơn Gói thiệp đã thanh toán xem ở trang Đơn Gói thiệp.
+- Máy chủ thống kê không còn nhận loại sự kiện `paid_sandbox`/`paid_production` và báo cáo bỏ trường `verifiedSettlements`. Không cần migration; dòng sự kiện cũ (nếu có) giữ nguyên trong database.
+- Triển khai: deploy Railway rồi đưa giao diện lên Hostinger.
+
 ## Unreleased - Hộp thư hỗ trợ và phản hồi qua email (2026-12-16)
 
 - Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.

@@ -270,7 +270,9 @@ test('Admin report renders configured, stopped, empty, and filtered UTC periods'
   assert.match(html,/Chưa có mẫu số/);
   assert.match(html,/Đã dừng thu/);
   assert.match(html,/giờ Việt Nam/);
-  assert.match(html,/Giao dịch thử nghiệm/);
+  // Khung đơn thanh toán của chợ mẫu cũ đã gỡ: báo cáo không còn số liệu thanh toán.
+  assert.doesNotMatch(html,/Đơn thanh toán đã xác minh|Giao dịch thử nghiệm/);
+  assert.equal('verifiedSettlements' in report.overall,false);
   await assert.rejects(analytics.report(null,null,'31'),RangeError);
   await assert.rejects(analytics.report(at(-5000),null,'1'),RangeError);
 });

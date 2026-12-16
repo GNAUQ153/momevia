@@ -86,9 +86,6 @@ export function journeySummary(report, kind = 'all') {
     </div></section>
     <section class="finance-panel admin-data-panel"><h2>${text('journey.recipientStages')}</h2><div class="admin-metric-grid">
       ${recipientStages.map(key => metric(text('journey.'+key),rate(data[key]))).join('')}
-    </div></section><section class="finance-panel admin-data-panel"><h2>${text('journey.payments')}</h2><div class="admin-metric-grid">
-      ${metric(text('finance.group.live'),count.format(data.verifiedSettlements.production))}
-      ${metric(text('finance.group.sandbox'),count.format(data.verifiedSettlements.sandbox))}
     </div></section>`;
 }
 

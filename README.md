@@ -94,18 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang quản trị **Lượt truy cập và hành trình thiệp** bỏ khung "Đơn thanh toán đã xác minh" (Giao dịch thật / thử nghiệm). Khung này đếm sự kiện của luồng mua mẫu cũ đã gỡ ngày 12/12 nên luôn hiện 0; số đơn Gói thiệp đã thanh toán xem ở trang Đơn Gói thiệp.
-- Máy chủ thống kê không còn nhận loại sự kiện `paid_sandbox`/`paid_production` và báo cáo bỏ trường `verifiedSettlements`. Không cần migration; dòng sự kiện cũ (nếu có) giữ nguyên trong database.
-- Triển khai: deploy Railway rồi đưa giao diện lên Hostinger.
+- Trong chế độ tối, thanh định dạng chữ hiển thị rõ hơn các nút, ô nhập, lựa chọn màu và phông chữ.
+- Thiệp mời lưu được bảng màu trang chi tiết, kiểu chữ từng phần và liên kết với phong cách thiệp chính. Bộ đếm ngược lưu thời điểm kèm múi giờ.
+- Người nhận xem được bộ đếm ngược trong phong thư, lịch, lịch trình và album theo màu giấy đã chọn. Trắc nghiệm hiển thị phản hồi theo đáp án.
+- Trong Card Studio, người gửi có thể chỉnh từng phần của trang chi tiết, đổi phông chữ, thêm vật phẩm đếm ngược và xem trước thay đổi.
 
 **Các commit gần nhất trên `main`:**
 
-- `ba27bed` - chore(admin): gỡ khung Đơn thanh toán đã xác minh luôn bằng 0 ở trang hành trình (2026-12-16)
-- `69c069f` - feat(support): add email replies and a secure support inbox (2026-12-16)
-- `6b9eefa` - Merge pull request #98 from GNAUQ153/feat/momevia-flash-sale-wip-20261215 (2026-12-16)
-- `c9acc7d` - fix(gifts): ảnh chia sẻ thiệp không còn lệch và thiếu ảnh trên Safari iPhone (2026-12-15)
-- `02e2f67` - feat(card-plan): link thanh toán hết hạn sau 5 phút, máy chủ tự đóng đơn chưa thanh toán (2026-12-15)
-- `a9b6305` - Implement feature X to enhance user experience and optimize performance (2026-12-15)
+- `63678d6` - fix(studio): improve dark mode contrast in the text toolbar (2026-12-16)
+- `4df1a1f` - feat(studio): edit invitation details, typography and countdowns with live previews (2026-12-16)
+- `ad50fd5` - feat(player): render countdowns, detail paper and interactive invitation blocks (2026-12-16)
+- `350bb49` - feat(cards): validate countdown inserts, detail themes and per-part fonts (2026-12-16)
+- `b657363` - feat(mail): add Gmail SMTP setup for support and account emails (2026-12-16)
+- `bcc262a` - feat(support): confirm contact addresses and report email receipt delivery (2026-12-16)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

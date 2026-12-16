@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { accountLocked } from './account-policy.mjs';
+import { mailRelay } from '../../shared/mail-relay.mjs';
 
 const codeInvalid = () => localizedError(422, 'errors.invalidRecoveryCode');
 export const recoveryTtlMs = 15 * 60_000;
@@ -22,18 +23,7 @@ function challengePatch(user, purpose, challenge) {
 }
 
 export function recoveryMailer(config) {
-  if (!config.recoveryMailUrl || !config.recoveryMailToken) return null;
-  const url = new URL(config.recoveryMailUrl);
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash)
-    throw new Error('RECOVERY_MAIL_URL needs an HTTPS mail relay endpoint.');
-  return async message => {
-    const response = await fetch(url, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${config.recoveryMailToken}` },
-      body: JSON.stringify(message),
-    });
-    if (!response.ok) throw new Error('Recovery mail relay unavailable.');
-  };
+  return mailRelay(config.recoveryMailUrl, config.recoveryMailToken, 'RECOVERY_MAIL_URL');
 }
 
 export class RecoveryService {

@@ -3,6 +3,7 @@ import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/co
 import { escapeHtml as e } from '../core/api.js';
 import { text } from '../core/i18n.js';
 import { storedTopicText } from '../features/support/topics.js';
+import { contextMarkup, threadMarkup } from '../features/support/thread.js';
 
 const titles = {
   support: 'admin.workflow.support',
@@ -28,6 +29,7 @@ const eventLabels = {
   claimed: 'admin.workflow.event.claimed',
   assigned: 'admin.workflow.event.assigned',
   result_recorded: 'admin.workflow.event.result_recorded',
+  replied: 'admin.workflow.event.replied',
   resolved: 'admin.workflow.event.resolved',
   reopened: 'admin.workflow.event.reopened',
   moderation_blocked: 'admin.workflow.moderation.blockedEvent',
@@ -54,7 +56,8 @@ function listView(items, pagination, users) {
   if (!items.length) return `<p role="status">${text('admin.support.empty')}</p>`;
   return `<div class="support-admin__list admin-record-list">${items.map(ticket => `<article class="support-admin__item admin-record admin-record--support">
     <div class="admin-record__primary"><strong>${storedTopicText(ticket.topic) ?? e(ticket.topic)}</strong>
-      <small>${e(ticket.code)} · ${e(ticket.name)}</small></div>
+      <small>${e(ticket.code)} · ${e(ticket.name)}</small>
+      ${ticket.lastAuthor === 'customer' && ticket.status !== 'resolved' ? `<strong>${text('support.waiting')}</strong>` : ''}</div>
     <span class="admin-status" data-status="${e(ticket.status)}">${state(ticket.status)}</span>
     <div class="admin-record__primary">
       <time datetime="${e(ticket.updatedAt)}">${date(ticket.updatedAt)}</time>
@@ -77,6 +80,21 @@ function reasonSelect() {
   `)}</label>`;
 }
 
+function responseForm(ticket) {
+  if (!ticket.messages) return '';
+  const { mailMode, userId } = ticket;
+  if (mailMode === 'off' && !userId) return `<p role="alert">${text('errors.support.noMail')}</p>`;
+  return `<form class="support-form support-response" data-work-action>
+    ${fieldMarkup(text('support.publicReply'), textareaMarkup({ name: 'body', required: true, rows: 4, maxlength: 2000 }))}
+    ${fieldMarkup(text('support.channel'), selectMarkup({ name: 'mode', required: true }, `
+      ${mailMode !== 'off' ? `<option value="notice">${text('support.notify')}</option>` : ''}
+      ${mailMode === 'full' ? `<option value="full">${text('support.include')}</option>` : ''}
+      ${userId ? `<option value="web">${text('support.onlyWeb')}</option>` : ''}`))}
+    <small>${mailMode === 'off' ? text('support.mailOff') : text('support.recipient', { email: ticket.email })}</small>
+    ${buttonMarkup({ type: 'submit', class: 'btn btn--dark', name: 'action', value: 'reply' }, text('support.reply'))}
+  </form>`;
+}
+
 function ticketActions(ticket, user, users) {
   if (ticket.status === 'resolved') return `<form data-work-action class="admin-filter-bar">${reasonSelect()}${actionButton('admin.workflow.reopen', 'reopen')}</form>`;
   const otherAssignees = users.filter(item => item.id !== ticket.assignedTo);
@@ -87,7 +105,7 @@ function ticketActions(ticket, user, users) {
   const claim = ticket.status === 'new'
     ? `<form data-work-action>${actionButton('admin.support.claim', 'claim')}</form>` : '';
   const owned = ticket.status === 'in_progress' && (user.id || user.sub) === ticket.assignedTo;
-  const process = owned ? `<form data-work-action>
+  const process = owned ? `${responseForm(ticket)}<form data-work-action>
     ${fieldMarkup(text('admin.workflow.result'), textareaMarkup({ name: 'resolution', rows: 3, maxlength: 500, required: true }, ticket.resolution))}
     <div class="admin-module__toolbar">${actionButton('admin.workflow.record', 'record')}${actionButton('admin.support.resolve', 'resolve')}</div></form>` : '';
   return claim + process + assign;
@@ -144,7 +162,9 @@ function ticketDetail(ticket, user, { users, failed }, moderation) {
     </dl>
     <p>${e(ticket.message)}</p><p>${text('admin.support.state', { status: statuses[ticket.status]
       ? { format: 'message', key: statuses[ticket.status] } : ticket.status })}</p>
-    ${ticket.resolution ? `<p>${text('admin.support.resolution', { resolution: ticket.resolution })}</p>` : ''}
+    ${contextMarkup(ticket)}
+    ${threadMarkup(ticket.messages || [], true)}
+    ${ticket.resolution ? `<p>${text('support.internal', { resolution: ticket.resolution })}</p>` : ''}
     ${ticket.reportKind ? `<p>${text(ticket.reportKind === 'gift' ? 'admin.support.report.gift' : 'admin.support.report.template',
       { target: ticket.reportTarget })}</p>` : ''}
     ${ticketActions(ticket, user, users)}
@@ -274,11 +294,12 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
     busy = true;
     notice.replaceChildren();
     try {
-      const endpoint = ticketPath(id) + (moderating ? '/moderation' : '/transition');
+      const endpoint = ticketPath(id) + (moderating ? '/moderation' : action === 'reply' ? '/reply' : '/transition');
       const result = await api.post(endpoint, { ...fields, action, expectedRevision: revision }, { signal });
       if (!active()) return;
       const state = result.moderation?.status;
-      const outcome = state === 'blocked' ? 'admin.workflow.moderation.blockedEvent'
+      const outcome = result.delivery ? 'support.delivery.' + result.delivery
+        : state === 'blocked' ? 'admin.workflow.moderation.blockedEvent'
         : state === 'active' ? 'admin.workflow.moderation.restoredEvent' : 'admin.workflow.saved';
       notice.innerHTML = `<p role="status">${text(outcome)}</p>`;
       if (selected?.id === id) await open(id);

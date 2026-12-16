@@ -4,6 +4,34 @@ import { localizedError } from '../../shared/http.mjs';
 import { workCategory } from './workflow.mjs';
 
 export class JsonSupportRepository extends JsonRepository {
+  async inbox(userId, page) {
+    const rows = this.all().filter(row => row.userId === userId)
+      .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt) || b.id.localeCompare(a.id));
+    return rows.slice((page - 1) * 10, page * 10 + 1);
+  }
+
+  async guestTicket(code) {
+    return this.all().find(row => !row.userId && row.code === code);
+  }
+
+  async messages(id, revision) {
+    return (this.get(id)?.messages || []).filter(item => item.revision <= revision);
+  }
+
+  async appendMessage(id, build) {
+    return this.mutate(id, ticket => {
+      const { patch, message, historyEvent } = build(ticket);
+      return { ...patch, messages: [...(ticket.messages || []), message],
+        ...(historyEvent && { workHistory: [...(ticket.workHistory || []), historyEvent] }) };
+    });
+  }
+
+  async setDelivery(id, messageId, delivery) {
+    return this.mutate(id, ticket => ({
+      messages: ticket.messages.map(item => item.id === messageId ? { ...item, delivery } : item),
+    }));
+  }
+
   overview() {
     const rows = this.all();
     const queues = { support: 0, privacy: 0, reports: 0 };
@@ -23,7 +51,8 @@ export class JsonSupportRepository extends JsonRepository {
       const created = Date.parse(ticket.createdAt);
       return Number.isFinite(created) && (fromTime === null || created >= fromTime) && (toTime === null || created <= toTime);
     });
-    visible.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+    visible.sort((a, b) => (b.messages?.at(-1)?.createdAt || b.createdAt)
+      .localeCompare(a.messages?.at(-1)?.createdAt || a.createdAt) || b.id.localeCompare(a.id));
     return pageStudioItems(visible, query, work => [work.code, work.name, work.email, work.topic].join(' '));
   }
 

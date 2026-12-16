@@ -1,17 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { sanitizeText } from '../../shared/security.mjs';
+import { contextView, supportContext } from './context.mjs';
 import { privacyTopics, withdrawalTopic, withdrawalHistoryLimit } from '../../../web/js/shared/privacy-requests.js';
 import { checkedWorkflow, legacyWorkInput, requireWorkAccess, workCategory, workDetail, workQuery, workSummary, workUpdate } from './workflow.mjs';
 
 export class SupportService {
-  constructor({ repository, attempts, resolveReport, adminAudit, listAssignees, validateAssignee }) {
+  constructor({ repository, attempts, resolveReport, adminAudit, listAssignees, validateAssignee, conversations, getAccount, baseUrl }) {
+    this.getAccount = getAccount;
+    this.baseUrl = baseUrl;
+    this.conversations = conversations;
     this.repo = repository;
     Object.assign(this, { attempts, resolveReport, adminAudit, listAssignees, validateAssignee });
   }
   async requests(user) {
     if (user.role !== 'admin') throw localizedError(403, 'errors.support.viewDenied');
-    return (await this.repo.all()).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+    return (await this.repo.all()).map(ticket => {
+      const row = { ...ticket };
+      delete row.context;
+      delete row.messages;
+      return row;
+    }).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async privacyRequests(user) {
@@ -46,7 +55,8 @@ export class SupportService {
     if (!ticket) throw localizedError(404, 'errors.support.notFound');
     requireWorkAccess(actor, workCategory(ticket));
     const history = await this.repo.workHistory(id, ticket.workflowRevision || 0);
-    return { ticket: workDetail(ticket, history) };
+    const context = ticket.context || await this.repo.context?.(id);
+    return { ticket: { ...workDetail(ticket, history), ...contextView(context), ...await this.conversations?.adminDetail(ticket) } };
   }
 
   async assignees(actor) {
@@ -77,7 +87,11 @@ export class SupportService {
 
   async create(data, user, ip) {
     const name = sanitizeText(data.name, 60);
-    const email = sanitizeText(data.email, 254).toLowerCase();
+    if (Object.hasOwn(data, 'accountId') && data.accountId !== (user?.sub || null))
+      throw localizedError(409, 'errors.support.accountChanged');
+    const account = user?.sub ? await this.getAccount?.(user.sub) : null;
+    const verified = account?.emailVerifiedAt ? account.email : user?.verifiedContact;
+    const email = sanitizeText(verified || data.email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw localizedError(400, 'errors.auth.invalidEmail');
     const topic = sanitizeText(data.topic, 80);
     if (topic === withdrawalTopic && (typeof user?.sub !== 'string' || !user.sub)) throw localizedError(401, 'errors.unauthorized');
@@ -102,6 +116,8 @@ export class SupportService {
       ticket.reportKind = data.reportKind;
       ticket.reportTarget = await this.resolveReport(data.reportKind, data.reportId, data.invite);
     }
+    const context = await supportContext(data, ticket, this.baseUrl);
+    if (context) ticket.context = context;
     await this.repo.insert(ticket);
     return { code: ticket.code, status: ticket.status };
   }

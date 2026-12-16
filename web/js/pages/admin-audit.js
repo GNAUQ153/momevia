@@ -34,7 +34,7 @@ const actionLabels = {
   'gift.moderation_blocked': 'admin.workflow.moderation.blockedEvent',
   'gift.moderation_restored': 'admin.workflow.moderation.restoredEvent',
   ...Object.fromEntries(['support', 'privacy'].flatMap(category =>
-    ['claimed', 'assigned', 'result_recorded', 'resolved', 'reopened'].map(action =>
+    ['claimed', 'assigned', 'result_recorded', 'resolved', 'reopened', 'replied'].map(action =>
       [category + '.' + action, 'admin.workflow.event.' + action]))),
 };
 const targetLabels = {

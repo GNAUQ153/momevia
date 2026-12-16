@@ -38,7 +38,7 @@ export function sessionToken(req) {
   return bearer || cookie;
 }
 
-export async function currentUser(req, secret, required = true) {
+export async function currentUser(req, secret, required = true, { supportContact = false } = {}) {
   const token = sessionToken(req);
   let user = verifySession(token, secret);
   if (user) {
@@ -46,7 +46,7 @@ export async function currentUser(req, secret, required = true) {
     // Không cache: đăng xuất phải có hiệu lực ngay ở mọi service.
     try {
       const result = await internalFetch('http://127.0.0.1:4101/internal/session', config.internalKey, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, supportContact }),
       });
       user = result.user;
     } catch {

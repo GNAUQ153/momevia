@@ -70,7 +70,7 @@ export async function createHttpApp(config = environment(), options = {}) {
   }
 }
 
-async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, recoveryNow, fetchPasswordRange, staticOptions }, mysqlClient, modules, close, monitor, latestPerformance) {
+async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, sendSupportMail, recoveryNow, fetchPasswordRange, staticOptions }, mysqlClient, modules, close, monitor, latestPerformance) {
   const tlsOptions = loadTlsOptions(config);
   const auditMysql = ['IDENTITY_STORAGE', 'SUPPORT_STORAGE', 'DESIGNS_STORAGE', 'GIFTS_STORAGE']
     .some(key => process.env[key] === 'mysql');
@@ -106,6 +106,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   };
   const listAssignees = async () => (await identity.service.users.all()).filter(isActiveAdmin).map(({ id, name }) => ({ id, name }));
   modules.support = supportApp(config, { resolveUser, mysqlClient, adminAudit, listAssignees, validateAssignee: findActiveAdmin,
+    sendSupportMail, getAccount: id => identity.service.users.get(id),
     lookupModerationGift: id => gifts.service.moderationTarget(id), async resolveReport(kind, id, invite) {
     if (kind === 'template') return retiredCatalog.getTemplate(id);
     const gift = await gifts.service.validateSlug(id);

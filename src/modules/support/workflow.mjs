@@ -52,6 +52,7 @@ export function workQuery(url, actorId) {
 export function workSummary(ticket) {
   const { id, code, topic, name, status, createdAt, reportKind } = ticket;
   return { id, code, topic, name, status, createdAt, reportKind: reportKind || null,
+    lastAuthor: ticket.lastAuthor || ticket.messages?.at(-1)?.author || null,
     assignedTo: ticket.assignedTo || null, revision: ticket.workflowRevision || 0,
     updatedAt: ticket.updatedAt || createdAt };
 }
@@ -112,7 +113,7 @@ export function workUpdate(actor, ticket, input) {
   const patch = {
     assignedTo: action === 'assign' ? assigneeId : actor.sub,
     status: action === 'resolve' ? 'resolved' : 'in_progress',
-    resolution: action === 'assign' ? ticket.resolution || null : resolution,
+    resolution: ['record', 'resolve'].includes(action) ? resolution : ticket.resolution || null,
     workflowRevision: currentRevision + 1,
   };
   const event = {

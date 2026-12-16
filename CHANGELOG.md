@@ -1,3 +1,10 @@
+## Unreleased - Hộp thư hỗ trợ và phản hồi qua email (2026-12-16)
+
+- Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.
+- Tại `/admin/support`, người nhận xử lý có thể trả lời riêng với ghi chú nội bộ. Email mặc định chỉ thông báo. Nội dung chỉ gửi khi Admin chọn rõ và email đơn hỗ trợ thông thường khớp với địa chỉ tài khoản đã xác minh.
+- Khách gửi yêu cầu ngay, chỉ xác minh khi tra cứu lại. Biểu mẫu tự điền email đã xác minh và cho phép đính kèm ảnh, bổ sung mã đơn hàng hoặc đường dẫn thiệp tùy chủ đề.
+- Chạy migration `045_support_messages` và `046_support_context`, cấu hình kênh gửi thư và cập nhật backend, giao diện theo [hướng dẫn vận hành](docs/SUPPORT_INBOX.md). Không tự gửi email cho đơn cũ.
+
 ## Unreleased - Sửa ảnh chia sẻ thiệp lệch trên iPhone (2026-12-15)
 
 - **Ảnh/video chia sẻ thiệp trên iPhone (Safari)** không còn bị phong thư nhỏ một nửa và lệch sang trái: các lớp phong thư và thiệp được phóng to bằng CSS bên trong ảnh SVG, thay vì `viewBox` mà Safari bỏ qua.

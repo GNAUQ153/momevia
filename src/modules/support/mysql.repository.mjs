@@ -18,6 +18,71 @@ const isNotPrivacy = `BINARY topic NOT IN (${privacyPlaceholders})`;
 export class MySqlSupportRepository {
   constructor(client = new MySqlClient()) { this.client = client; }
 
+  async contextAvailable() {
+    if (!this.hasContext) {
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['046_support_context']);
+      this.hasContext = rows.length > 0;
+    }
+    return this.hasContext;
+  }
+
+  async context(id) {
+    if (!await this.contextAvailable()) return null;
+    const [[row]] = await this.client.execute(`SELECT order_code AS orderCode, gift_path AS giftPath,
+      photo_type AS photoType, photo FROM support_context WHERE ticket_id=?`, [id]);
+    return row;
+  }
+
+  async messagesAvailable() {
+    if (!this.hasMessages) {
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['045_support_messages']);
+      this.hasMessages = rows.length > 0;
+    }
+    return this.hasMessages;
+  }
+
+  async inbox(userId, page) {
+    const [rows] = await this.client.execute(`SELECT ${workColumns} FROM support_requests
+      WHERE user_id=? OR (user_id IS NULL AND legacy_user_id=?)
+      ORDER BY COALESCE(workflow_updated_at,created_at) DESC, id DESC LIMIT 11 OFFSET ?`, [userId, userId, (page - 1) * 10]);
+    return rows.map(asWorkItem);
+  }
+
+  async guestTicket(code) {
+    const [[row]] = await this.client.execute(`SELECT id, email, code, topic FROM support_requests
+      WHERE user_id IS NULL AND legacy_user_id IS NULL AND code=?`, [code]);
+    return row;
+  }
+
+  async messages(id, revision) {
+    const [rows] = await this.client.execute(`SELECT id, revision, author, body, created_at AS createdAt, delivery
+      FROM support_messages WHERE ticket_id=? AND revision<=? ORDER BY revision`, [id, revision]);
+    return rows.map(row => ({ ...row, createdAt: mysqlTimestampToIso(row.createdAt) }));
+  }
+
+  async appendMessage(id, build, record) {
+    return this.client.withTransaction(async tx => {
+      const [[row]] = await tx.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=? FOR UPDATE`, [id]);
+      if (!row) return null;
+      const { patch, message, historyEvent, event } = build(asWorkItem(row));
+      const at = mysqlDate(patch.updatedAt);
+      await tx.execute('UPDATE support_requests SET workflow_version=?, workflow_updated_at=? WHERE id=?',
+        [patch.workflowRevision, at, id]);
+      await tx.execute('INSERT INTO support_messages (id,ticket_id,revision,author,body,created_at,delivery) VALUES (?,?,?,?,?,?,?)',
+        [message.id, id, message.revision, message.author, message.body, at, message.delivery]);
+      if (historyEvent) {
+        await tx.execute('INSERT INTO support_workflow_events (id,ticket_id,workflow_version,created_at,event) VALUES (?,?,?,?,?)',
+          [historyEvent.id, id, patch.workflowRevision, at, JSON.stringify(historyEvent)]);
+        if (record) await record(event, tx);
+      }
+      return message;
+    });
+  }
+
+  async setDelivery(id, messageId, delivery) {
+    await this.client.execute('UPDATE support_messages SET delivery=? WHERE ticket_id=? AND id=?', [delivery, id, messageId]);
+  }
+
   async overview() {
     const [[row]] = await this.client.execute(`SELECT COUNT(*) AS total,
       COUNT(CASE WHEN status='new' AND ${isPrivacy} THEN 1 END) AS privacy,
@@ -73,11 +138,13 @@ export class MySqlSupportRepository {
       values.push(mysqlDate(to));
     }
     const search = studioSearchSql(query.terms, "CONCAT_WS(' ', code, name, email, topic)");
+    const withMessages = await this.messagesAvailable();
+    const latest = 'FROM support_messages m WHERE m.ticket_id=support_requests.id ORDER BY m.revision DESC LIMIT 1';
     const result = await sqlStudioPage(this.client, {
-      page: query.page, select: workColumns,
+      page: query.page, select: withMessages ? workColumns + `, (SELECT m.author ${latest}) AS lastAuthor` : workColumns,
       scope: 'FROM support_requests WHERE ' + conditions.join(' AND ') + search.clause,
       values: [...values, ...search.values],
-      order: 'created_at DESC, id DESC',
+      order: withMessages ? `COALESCE((SELECT m.created_at ${latest}), created_at) DESC, id DESC` : 'created_at DESC, id DESC',
     });
     return { items: result.items.map(asWorkItem), pagination: result.pagination };
   }
@@ -132,13 +199,23 @@ export class MySqlSupportRepository {
     const values = identityMysql ? '?, ?, ?, NULL, ?, ?, ?, ?, ?, ?' : '?, ?, NULL, ?, ?, ?, ?, ?, ?, ?';
     const reportColumns = ticket.reportKind ? ', report_kind, report_target' : '';
     const reportParameters = ticket.reportKind ? ', ?, ?' : '';
-    await this.client.execute(`
+    const insertRequest = client => client.execute(`
       INSERT INTO support_requests
         (id, code, user_id, legacy_user_id, name, email, topic, message, status, created_at${reportColumns})
       VALUES (${values}${reportParameters})
     `, [ticket.id, ticket.code, ticket.userId, ticket.name,
       ticket.email, ticket.topic, ticket.message, ticket.status, utcDate,
       ...(ticket.reportKind ? [ticket.reportKind, ticket.reportTarget] : [])]);
+    if (!ticket.context) await insertRequest(this.client);
+    else {
+      if (!await this.contextAvailable()) throw localizedError(503, 'errors.unavailable');
+      const { orderCode, giftPath, photoType, photo } = ticket.context;
+      await this.client.withTransaction(async tx => {
+        await insertRequest(tx);
+        await tx.execute('INSERT INTO support_context (ticket_id,order_code,gift_path,photo_type,photo) VALUES (?,?,?,?,?)',
+          [ticket.id, orderCode || null, giftPath || null, photoType || null, photo ? Buffer.from(photo, 'base64') : null]);
+      });
+    }
     return ticket;
   }
 

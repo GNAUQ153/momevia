@@ -38,6 +38,10 @@ export function createShellActions({
     [["register"], async (action, element) => {
       return navigate("/register");
     }],
+    [['support-inbox'], () => {
+      closeModal();
+      return navigate('/support');
+    }],
     [["support"], async (action, element) => {
       return openSupport(undefined, { withdrawal: element.dataset.privacyWithdrawal === "true", topic: element.dataset.supportTopic });
     }],

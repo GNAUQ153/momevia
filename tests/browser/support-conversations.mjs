@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+import { createHttpApp } from '../../src/server/app.mjs';
+
+const directory = await mkdtemp(path.join(tmpdir(), 'momevia-support-browser-'));
+Object.assign(process.env, {
+  NODE_ENV: 'test', IDENTITY_STORAGE: 'json', GIFTS_STORAGE: 'json', SUPPORT_STORAGE: 'json', DESIGNS_STORAGE: 'json',
+  MOMEVIA_DATA_DIR: directory, PAYMENT_PROVIDER: 'manual', TEST_ACCOUNT_ENABLED: 'false',
+});
+const mail = [];
+const config = { baseUrl: 'http://127.0.0.1', internalKey: randomUUID(), jwtSecret: randomUUID() };
+const app = await createHttpApp(config, {
+  sendSupportMail: async message => mail.push(message), staticOptions: { preferSourceClient: true },
+});
+const errors = [];
+let browser;
+try {
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  const url = config.baseUrl = 'http://127.0.0.1:' + app.server.address().port;
+  app.modules.support.service.conversations.link = url + '/support';
+  browser = await chromium.launch();
+  const makePage = async role => {
+    const context = await browser.newContext({ viewport: role === 'admin' ? { width: 1280, height: 950 } : { width: 375, height: 812 } });
+    if (role) {
+      const user = { id: randomUUID(), name: 'QA ' + role, email: role + '@example.test', role,
+        provider: 'email', emailVerifiedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
+      const identity = app.modules.identity;
+      await identity.service.users.insert(user);
+      await context.addCookies([{ url, name: 'session', value: await identity.sessions.create(user) }]);
+    }
+    const page = await context.newPage();
+    page.setDefaultTimeout(6500);
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      if (response.status() >= 400 && response.url().includes('/api/support')) errors.push(response.status() + ' ' + response.url());
+    });
+    return page;
+  };
+  const admin = await makePage('admin');
+  for (const role of ['sender', null]) {
+    const page = await makePage(role);
+    await page.goto(url + '/support');
+    await page.locator('.support-inbox [data-action="support"]').click();
+    await page.locator('#support-form [name="name"]').fill('QA Customer');
+    const email = (role || 'guest') + '@example.test';
+    const contactEmail = page.locator('#support-form [name="email"]');
+    if (role) {
+      assert.equal(await contactEmail.inputValue(), email);
+      assert.equal(await contactEmail.isEditable(), false);
+    } else await contactEmail.fill(email);
+    const topic = page.locator('#support-form [name="topic"]');
+    assert.equal(await page.locator('#support-form [name="orderCode"]').count(), 0);
+    await topic.selectOption('payment');
+    await page.locator('#support-form [name="orderCode"]').fill('12345678901');
+    if (!role) {
+      await topic.selectOption('gifts');
+      assert.equal(await page.locator('#support-form [name="orderCode"]').count(), 0);
+      await page.locator('#support-form [name="giftPath"]').fill(url + '/g/sampleCard42?invite=omitted#private');
+    }
+    const image = { name: 'sample.png', mimeType: 'image/png', buffer: await sharp({
+      create: { width: 32, height: 16, channels: 3, background: 'purple' },
+    }).png().toBuffer() };
+    const attachment = page.locator('[data-support-photo]');
+    await attachment.setInputFiles(image);
+    await page.locator('[data-support-preview] img').waitFor();
+    await page.locator('[data-support-remove]').click();
+    assert.equal(await attachment.inputValue(), '');
+    await attachment.setInputFiles(image);
+    assert.ok(await page.locator('#support-form').evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    const before = mail.length;
+    await page.locator('#support-form [name="message"]').fill('Please help me with my card');
+    await page.locator('#support-form [type="submit"]').click();
+    const code = await page.locator('.support-success__code strong').innerText();
+    assert.equal(mail.length, before, 'Creating a request must not send an OTP');
+    await page.locator('.support-success [data-action="support-inbox"]').click();
+    await admin.goto(url + '/admin/support?q=' + code);
+    await admin.locator('[data-work-open]').click();
+    await admin.getByText(role ? '12345678901' : '/g/sampleCard42', { exact: false }).first().waitFor();
+    await admin.locator('.support-evidence summary').click();
+    await admin.locator('.support-evidence img').evaluate(image => image.decode());
+    assert.ok(!(await admin.locator('[data-work-detail]').innerText()).includes('omitted'));
+    await admin.locator('[value="claim"]').click();
+    const form = admin.locator('form.support-response');
+    await form.locator('textarea').fill('Testing <b>reply</b>');
+    if (role) await form.locator('select').selectOption('full');
+    await form.locator('button').click();
+    await admin.locator('.support-turn--staff').waitFor();
+    assert.equal(mail.at(-1).to, email);
+    assert.equal(mail.at(-1).text.includes('Testing'), Boolean(role));
+    await page.goto(url + '/support');
+    if (role) {
+      await page.locator('[data-ticket]').click();
+    } else {
+      const lookup = page.locator('[data-inbox-form="lookup"]');
+      await lookup.locator('[name="code"]').fill(code);
+      await lookup.locator('[name="email"]').fill(email);
+      await lookup.locator('button').click();
+      const verify = page.locator('[data-inbox-form="verify"]');
+      await verify.waitFor();
+      await verify.locator('input').fill(mail.at(-1).text.match(/[0-9]{8}/)[0]);
+      await verify.locator('button').click();
+    }
+    assert.equal(await page.locator('.support-turn--staff p').innerText(), 'Testing <b>reply</b>');
+    await page.locator('.support-evidence summary').click();
+    await page.locator('.support-evidence img').evaluate(image => image.decode());
+    assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth));
+    assert.equal(await page.locator('.floating-tool--support').isVisible(), false);
+    const reply = page.locator('[data-inbox-form="reply"]');
+    await reply.locator('textarea').fill('Thanks for helping!');
+    await reply.locator('button').click();
+    await page.getByText('Thanks for helping!').waitFor();
+    if (process.env.SUPPORT_QA_SCREENSHOT) await page.screenshot({ path: process.env.SUPPORT_QA_SCREENSHOT, fullPage: true });
+    await admin.reload();
+    await admin.locator('[data-work-open]').click();
+    await admin.getByText('Thanks for helping!').waitFor();
+    await admin.locator('[name="resolution"]').fill('Private staff note');
+    await admin.locator('[value="resolve"]').click();
+    await admin.locator('[value="reopen"]').waitFor();
+    await page.context().close();
+    console.log('PASS chromium 375px', role || 'guest', 'and desktop admin, send, mail, read, follow-up, close');
+  }
+  assert.deepEqual(errors, []);
+} catch (error) {
+  console.error(errors);
+  for (const context of browser?.contexts() || []) for (const page of context.pages())
+    console.error(page.url(), (await page.locator('body').innerText()).slice(0, 1050));
+  throw error;
+} finally {
+  await browser?.close();
+  app.server.close();
+  await app.close();
+  await rm(directory, { recursive: true, force: true });
+}

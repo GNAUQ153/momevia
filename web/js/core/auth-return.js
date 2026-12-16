@@ -9,7 +9,7 @@ export function authDestination(path) {
   if (/^\/to\/[a-z0-9]{8,16}$/.test(path)) return path;
   if (url.pathname === '/account-sessions' || /^\/studio\/card-plan\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(url.pathname))
     return url.search || url.hash ? null : path;
-  const allowed = /^(?:\/|\/(?:explore|studio|privacy-center)|\/(?:design|success)\/[a-z0-9_-]{1,128})$/i;
+  const allowed = /^(?:\/|\/(?:explore|studio|privacy-center|support)|\/(?:design|success)\/[a-z0-9_-]{1,128})$/i;
   if (!allowed.test(url.pathname)) return null;
 
   // Giữ loại thiệp trống hoặc bộ người dùng chọn khi quay lại sau đăng nhập.

@@ -228,7 +228,12 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   router.on('POST', '/internal/session', async ({req,res}) => {
     requireInternal(req, config.internalKey);
     const body = await parseJson(req, 8192);
-    sendJson(res, 200, { user: await sessions.find(body.token) });
+    const user = await sessions.find(body.token);
+    if (user && body.supportContact === true) {
+      const account = await service.users.get(user.sub);
+      if (account?.emailVerifiedAt) return sendJson(res, 200, { user: { ...user, verifiedContact: account.email } });
+    }
+    sendJson(res, 200, { user });
   });
 
   // GET chỉ bắt đầu đăng nhập; đăng ký OAuth phải qua POST có consent hợp lệ.

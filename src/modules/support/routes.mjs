@@ -1,13 +1,38 @@
 import { parseJson, sendJson, localizedError } from '../../shared/http.mjs';
 import { currentUser } from '../../shared/security.mjs';
 import { clientIp } from '../../shared/proxy.mjs';
+import { requestLocale } from '../../shared/locale.mjs';
 
 export function registerRoutes(router, { config, globalAttempts, service, moderation, resolveUser = currentUser }) {
   router.on('GET', '/health', ({res}) => sendJson(res, 200, { name: 'support', ok: true }));
+  const threads = service.conversations;
+  router.on('GET', '/inbox', async ({ req, res, url }) => {
+    const user = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await threads.inbox(user, Number(url.searchParams.get('page') || 1)));
+  });
+  router.on('POST', '/guest/challenge', async ({ req, res }) => {
+    sendJson(res, 200, await threads.challenge(await parseJson(req, 2048), clientIp(req), requestLocale(req)));
+  });
+  router.on('POST', '/guest/verify', async ({ req, res }) => {
+    sendJson(res, 200, threads.verify(await parseJson(req, 2048), clientIp(req)));
+  });
+  router.on('POST', '/inbox/:id/read', async ({ req, res, params }) => {
+    const user = await resolveUser(req, config.jwtSecret, false);
+    const { token } = await parseJson(req, 2048);
+    sendJson(res, 200, { ticket: await threads.detail(params.id, user, token) });
+  });
+  router.on('POST', '/inbox/:id/reply', async ({ req, res, params }) => {
+    const user = await resolveUser(req, config.jwtSecret, false);
+    sendJson(res, 201, await threads.reply(params.id, await parseJson(req, 16384), { user }));
+  });
+  router.on('POST', '/admin/work-items/:id/reply', async ({ req, res, params }) => {
+    const admin = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 201, await threads.reply(params.id, await parseJson(req, 16384), { admin, locale: requestLocale(req) }));
+  });
   router.on('POST', '/requests', async ({req, res}) => {
     if (!globalAttempts.consume('all')) throw localizedError(429, 'errors.support.busy');
-    const user = await resolveUser(req, config.jwtSecret, false);
-    const data = await parseJson(req, 8192);
+    const user = await resolveUser(req, config.jwtSecret, false, { supportContact: true });
+    const data = await parseJson(req, 2_820_000); // 2 MiB photo in base64 plus the form.
     const result = await service.create(data, user, clientIp(req));
     sendJson(res, 201, { ticket: result });
   });

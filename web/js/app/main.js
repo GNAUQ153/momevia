@@ -24,6 +24,7 @@ import { canTransitionPage, createPageTransition, sameDocument } from '../core/p
 import { icon } from "../ui/icons.js";
 import { legalPages, legalPage, paymentAvailability } from "../pages/policies.js";
 import { supportTopics, topicForRequest, topicKey } from "../features/support/topics.js";
+import { contactData, contactFields, mountContact } from '../features/support/contact.js';
 import { withdrawalTopic } from "../shared/privacy-requests.js";
 import { state } from "../core/state.js";
 import { createToast } from "../ui/feedback.js";
@@ -192,7 +193,7 @@ function updatePageMetadata() {
     explore: "catalog",
     login: "login", register: "register",
     studio: "studio", to: "inbox", "privacy-center": "privacyCenter", about: "about", create: "design", design: "design", g: "gift",
-    "account-sessions": "accountSessions",
+    "account-sessions": "accountSessions", support: "support",
     success: "success", recover: "recover", "verify-email": "verify",
     admin: "admin",
   };
@@ -714,6 +715,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         await routeController.ready;
         if (generation !== renderGeneration) return;
       }
+    } else if (route === 'support' && !id) {
+      const { mountSupportInbox } = await import('../pages/support-inbox.js');
+      if (generation !== renderGeneration) return;
+      showPage('<section class="container support-inbox" data-support-inbox></section>');
+      routeController = mountSupportInbox(main.querySelector('[data-support-inbox]'), {
+        api, user: state.user, login: () => requireLogin('/support'),
+      });
+      await routeController.ready;
     } else if (route === 'privacy-center' && !id) {
       if (!requireLogin('/privacy-center')) return;
       const user = state.user;
@@ -898,24 +907,32 @@ function openSupport(report, { withdrawal = false, topic } = {}) {
   if (withdrawal && !requireLogin("/privacy-center")) return;
   const displayName = state.user?.name || "";
   const displayEmail = state.user?.email || "";
+  const locked = Boolean(displayEmail && state.user?.emailVerified);
   openModal(`<div class="support-modal">
     <span class="eyebrow">${text('support.eyebrow')}</span>
     <h2>${text(report ? (report.kind === 'gift' ? 'gift.player.report' : 'catalog.detail.report') : withdrawal ? 'privacyCenter.withdrawalTopic' : 'support.title')}</h2>
     <p>${text(withdrawal ? 'privacyCenter.withdrawalNotice' : 'support.intro')}</p>
+    ${!report && !withdrawal ? `<button type="button" class="support-link" data-action="support-inbox">${text('support.inbox')}</button>` : ''}
     <form id="support-form" class="support-form">
       ${report ? `<input type="hidden" name="reportKind" value="${e(report.kind)}"/><input type="hidden" name="reportId" value="${e(report.id)}"/><input type="hidden" name="invite" value="${e(report.kind === "gift" ? new URLSearchParams(location.search).get("invite") || "" : "")}"/>` : ''}
       ${fieldMarkup(text('support.name'), inputMarkup({ name: 'name', required: true, maxlength: 60, value: displayName, placeholder: message('gift.reply.name') }))}
       ${fieldMarkup(text('support.email'), inputMarkup({ type: 'email', name: 'email', required: true, maxlength: 254,
-        value: displayEmail, placeholder: message('support.emailExample') }))}
+        value: displayEmail, readonly: locked, placeholder: message('support.emailExample') }))}
+      ${locked ? `<small>${text('support.lockedEmail')}</small>` : ''}
       ${withdrawal ? `<input type="hidden" name="topic" value="${withdrawalTopic}"/>` : report ? '<input type="hidden" name="topic" value="report"/>' : `<label class="field"><span>${text('support.topic.label')}</span>${selectMarkup({ name: 'topic', required: true }, `
         ${supportTopics.map(id => `<option value="${id}"${id === topic ? ' selected' : ''}>${text(topicKey(id))}</option>`).join('')}
       `)}</label>`}
       ${fieldMarkup(text('support.body'), textareaMarkup({ name: 'message', required: true, minlength: 15, maxlength: 2000, rows: 4,
         placeholder: message(withdrawal ? 'privacyCenter.withdrawalHint' : 'support.bodyHint') }))}
+      ${withdrawal ? '' : contactFields()}
+      <p role="alert" class="auth-inline-error" hidden></p>
       ${buttonMarkup({ type: 'submit', class: 'btn btn--dark btn--wide' }, `${text('support.send')} ${icon("send", 17)}`)}
     </form>
     <p class="support-note">${text('support.privacy')}</p>
   </div>`);
+  const form = modal.querySelector('#support-form');
+  form.dataset.accountId = state.user?.id || state.user?.sub || '';
+  if (!withdrawal) disposeModal = mountContact(form);
 }
 function setAccountMenu(open, restoreFocus = false) {
   const menu = document.getElementById("account-menu");
@@ -1107,9 +1124,12 @@ document.addEventListener("submit", async (event) => {
       navigate("/admin");
     } else if (form.id === "support-form") {
       const submittingUser = state.user;
-      const result = await api.post("/support/requests", { ...data, topic: topicForRequest(data.topic) });
+      const payload = await contactData(form, data);
+      if (!form.isConnected || state.user !== submittingUser) return;
+      const result = await api.post("/support/requests", { ...payload, accountId: form.dataset.accountId || null,
+        topic: topicForRequest(data.topic) });
+      if (!form.isConnected || state.user !== submittingUser) return;
       if (data.topic === withdrawalTopic) {
-        if (state.user !== submittingUser || !form.isConnected) return;
         void routeController?.refreshPrivacyRequests?.();
       }
       openModal(`<div class="support-modal support-success">
@@ -1119,6 +1139,7 @@ document.addEventListener("submit", async (event) => {
         <div class="support-success__code"><strong>${e(result.ticket.code)}</strong>
           <button type="button" data-action="copy-link" data-value="${e(result.ticket.code)}" ${attr('aria-label', 'support.success.copyCode')}>${icon("copy", 18)} ${text('gift.share.copy')}</button></div>
         <p class="support-note">${text('support.success.note')}</p>
+        <button type="button" class="support-link" data-action="support-inbox">${text('support.inbox')}</button>
       </div>`);
     }
   } catch (error) {

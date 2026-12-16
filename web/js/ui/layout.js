@@ -222,6 +222,7 @@ export function createLayout({ state, header, footer }) {
         <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text(state.user.role === "admin" ? "common.roles.admin" : "common.roles.sender")}</span></div>
         <a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>
         <a href="/account-sessions" data-link>${icon("shield", 16)} ${text("shell.pages.accountSessions")}</a>
+        <a href="/support" data-link>${icon("message-circle", 16)} ${text("support.inbox")}</a>
         <a href="/privacy-center" data-link>${icon("shield", 16)} ${text("privacyCenter.title")}</a>
         <button type="button" data-action="logout">${icon("log-out", 16)} ${text("shell.nav.signOut")}</button>
       </div>`
@@ -232,7 +233,7 @@ export function createLayout({ state, header, footer }) {
         ${signedIn
           ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>`
           : ''}
-        ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
+        ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a><a href="/support" data-link>${text("support.inbox")}</a>` : ""}
         ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a>` : ''}
       </nav>
     `;

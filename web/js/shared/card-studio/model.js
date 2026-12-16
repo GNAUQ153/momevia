@@ -50,7 +50,11 @@ export const ENVELOPE_SIZE = Object.freeze({ width: 600, height: 400 });
 // Offsets from each enclosure's own anchor, in percent of the insert layer.
 export const ITEM_OFFSET_LIMIT = Object.freeze({ x: 100, y: 200 });
 export const STICKER_ITEM_LIMITS = Object.freeze({ minSize: 50, maxSize: 150, note: 400 });
-const ITEM_ANGLES = Object.freeze({ card: -2, record: -8, photo: 6, video: 2, sticker: -7, gift: 6, countdown: -5 });
+export const PAPER_ITEM_ID = '@paper';
+export const PAPER_SHAPES = ['rectangle', 'heart', 'square', 'triangle', 'circle', 'oval', 'star'];
+export const PAPER_SIZE = Object.freeze({ min: 70, max: 120 });
+export const PAGE_TRANSITIONS = ['none', 'stack', 'slide', 'vertical', 'flip', 'rotate', 'fade', 'zoom', 'curtain', 'cube'];
+const ITEM_ANGLES = Object.freeze({ card: -2, paper: -9, record: -8, photo: 6, video: 2, sticker: -7, gift: 6, countdown: -5 });
 
 export function itemRotation(items, kind) {
   return items[kind]?.rotation ?? (kind === 'card' && Object.keys(items).length > 1 ? 6 : ITEM_ANGLES[kind]);
@@ -81,7 +85,7 @@ export const CARD_CHOICES = Object.freeze({
   binding: ['none', 'recipientName', 'senderName', 'message', 'eventDate', 'eventMonth', 'eventDay', 'eventTime', 'eventAddress'],
   frame: ['rect', 'arch', 'circle', 'polaroid', 'stamp'],
   shape: ['line', 'rect', 'ellipse', 'divider'],
-  item: ['card', 'record', 'photo', 'video', 'sticker', 'gift', 'countdown', 'decor'],
+  item: ['card', 'record', 'photo', 'video', 'sticker', 'gift', 'countdown', 'paper', 'decor'],
   utility: ['calendar', 'dateTime', 'save-date', 'map', 'countdown', 'schedule', 'album', 'rsvp', ...Object.keys(keepsakeBlocks)],
   // Bản đồ: khung Google Maps nhúng hình vuông hoặc nút mở liên kết Google Maps.
   utilityStyle: ['paper', 'editorial', 'ribbon', 'minimal'],
@@ -114,9 +118,10 @@ const OBJECT_KEYS = Object.freeze({
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent', 'gradient'],
-  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'skinOpacity', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient'],
-  page: ['id', 'title', 'card', 'patternOverride', 'borderOverride', 'detailTheme'],
-  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'x', 'y', 'rotation', 'layer'],
+  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'skinOpacity', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient', 'paperShape', 'paperSize'],
+  page: ['id', 'title', 'card', 'patternOverride', 'borderOverride', 'detailTheme', 'transition'],
+  paperItem: ['kind', 'card', 'x', 'y', 'rotation', 'layer'],
+  cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'pageMode', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   photoItem: ['kind', 'assetId', 'photoAssetIds', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
   videoItem: ['kind', 'assetId', 'empty', 'posterId', 'x', 'y', 'rotation', 'layer'],
@@ -541,7 +546,9 @@ function validateGradient(paper, path) {
 }
 
 function validatePageCard(card, path, context, ids) {
-  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'skinOpacity', 'ink', 'gradient'].includes(key)));
+  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'skinOpacity', 'ink', 'gradient', 'paperShape', 'paperSize'].includes(key)));
+  optional(card, 'paperShape', shape => choice(shape, path + '.paperShape', PAPER_SHAPES));
+  optional(card, 'paperSize', size => number(size, path + '.paperSize', PAPER_SIZE.min, PAPER_SIZE.max));
   validateGradient(card, path);
   color(card.paper, `${path}.paper`);
   choice(card.material, `${path}.material`, CARD_CHOICES.material);
@@ -649,6 +656,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       if (pageIds.has(page.id)) fail(at + '.id', 'Trùng mã trang.');
       pageIds.add(page.id);
       text(page.title, at + '.title', 80);
+      optional(page, 'transition', effect => choice(effect, at + '.transition', PAGE_TRANSITIONS));
       optional(page, 'detailTheme', theme => {
         if (page.id === 'main' || value.mode !== 'invitation') fail(at + '.detailTheme', 'chỉ dùng cho trang chi tiết thiệp mời.');
         choice(theme, at + '.detailTheme', ['main', ...Object.keys(detailPalettes)]);
@@ -677,10 +685,13 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(item, axis, offset => number(offset, itemPath + '.' + axis, -limit, limit));
     optional(item, 'layer', layer => itemLayer(layer, itemPath + '.layer'));
     if (key === 'card') {
+      optional(item, 'pageMode', mode => choice(mode, itemPath + '.pageMode', ['scroll', 'paged']));
       optional(item, 'pageId', id => { if (!pageIds.has(id)) fail(itemPath + '.pageId', 'Trang không tồn tại.'); });
       boolean(item.enabled, `${itemPath}.enabled`);
       optional(item, 'title', value => text(value, `${itemPath}.title`, 100));
       optional(item, 'intro', value => text(value, `${itemPath}.intro`, 400));
+    } else if (key === 'paper') {
+      validatePageCard(item.card, itemPath + '.card', context, elementIds);
     } else if (key === 'record') {
       optional(item, 'color', value => color(value, itemPath + '.color'));
       optional(item, 'title', value => text(value, itemPath + '.title', 100));
@@ -776,16 +787,18 @@ export function cardPages(design) {
 }
 
 export function pageCard(design, id) {
+  if (id === PAPER_ITEM_ID && design.items.paper) return design.items.paper.card;
   return cardPages(design).find(page => page.id === id)?.card ?? design.card;
 }
 
 // Các trang thiệp mời dùng chung giấy với thiệp chính và giữ nội dung riêng.
 export function pageViewCard(design, id) {
   const card = pageCard(design, id);
-  if (design.mode !== 'invitation' || card === design.card) return card;
+  if (id === PAPER_ITEM_ID || design.mode !== 'invitation' || card === design.card) return card;
   const page = cardPages(design).find(entry => entry.id === id);
   const view = { ...design.card, pattern: page?.patternOverride ?? design.card.pattern,
     border: page?.borderOverride ?? design.card.border, elements: card.elements };
+  for (const key of ['paperShape', 'paperSize']) if (card[key] != null) view[key] = card[key];
   if (page?.detailTheme) {
     view.detailTheme = page.detailTheme;
     const style = mainCardStyle(design.card);
@@ -809,8 +822,8 @@ export function pageViewCard(design, id) {
  */
 // Lớp mặc định của từng loại vật phẩm (khớp z-index trong CSS cũ): thiệp dưới cùng, hình trang trí trên cùng.
 const ITEM_LAYER_MAX = 32;
-const DEFAULT_ITEM_LAYER = Object.freeze({ card: 1, sticker: 2, record: 3, photo: 4, video: 5, gift: 4, countdown: 5, decor: 6 });
-const ITEM_LAYER_KINDS = ['card', 'sticker', 'record', 'photo', 'video', 'gift', 'countdown'];
+const DEFAULT_ITEM_LAYER = Object.freeze({ card: 1, paper: 2, sticker: 2, record: 3, photo: 4, video: 5, gift: 4, countdown: 5, decor: 6 });
+const ITEM_LAYER_KINDS = ['card', 'paper', 'sticker', 'record', 'photo', 'video', 'gift', 'countdown'];
 
 /**
  * Các vật phẩm đang có trong phong thư, xếp từ lớp dưới cùng lên trên cùng.
@@ -853,7 +866,7 @@ export function cardRsvpSchedule(design) {
 
 export function cardStudioAssetIds(design) {
   if (!design) return [];
-  const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...design.envelope.stickers];
+  const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...(design.items.paper?.card.elements ?? []), ...design.envelope.stickers];
   const media = elements.flatMap(({ props }) => [props.assetId, props.videoAssetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
   const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId, ...(item.photoAssetIds ?? []), ...(item.prizes ?? []).map(prize => prize.assetId)]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);

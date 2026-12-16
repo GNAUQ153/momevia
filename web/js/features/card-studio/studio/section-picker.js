@@ -3,9 +3,9 @@ import { selectControl } from '../../../ui/select.js';
 import { icon } from './icons.js';
 
 const sectionIcons = { card: 'content', 'card-item': 'card', 'card-paper': 'card', 'card-stickers': 'card', 'envelope-stickers': 'envelope',
-  cover: 'envelope', music: 'music' };
+  cover: 'envelope', music: 'music', 'loose-paper': 'card' };
 
-export const itemSections = Object.freeze({ card: 'card-item', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' });
+export const itemSections = Object.freeze({ card: 'card-item', paper: 'loose-paper', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' });
 
 export function sectionPicker({ label, options, current, onSelect }) {
   const group = html('div', 'cs-subnav');

@@ -31,6 +31,7 @@ export function cardStickerUses(design) {
   });
   elements(design.envelope.stickers, 'envelope');
   elements(design.card.elements, 'card');
+  if (design.items.paper) elements(design.items.paper.card.elements, 'card');
   for (const page of design.pages ?? []) {
     if (page.card) elements(page.card.elements, 'card');
   }

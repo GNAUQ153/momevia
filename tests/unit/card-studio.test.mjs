@@ -675,6 +675,37 @@ test('Server tạo bản nháp Card Studio, lưu thay đổi, không cho đổi 
 });
 
 
+test('Loose paper keeps independent media, shape and page transitions through publication', () => {
+  const design = createCardDesign({ mode: 'greeting', copy });
+  const assetId = randomUUID();
+  const image = { id: 'loosePhoto', type: 'image', x: 50, y: 90, width: 320, height: 400, rotation: 10,
+    props: { assetId, frame: 'rect' } };
+  design.items.paper = { kind: 'paper', card: { ...design.card, paperShape: 'heart', paperSize: 70, elements: [image] } };
+  design.pages = [{ id: 'main', title: '', transition: 'stack' },
+    { id: 'second', title: 'Two', transition: 'cube', card: { ...design.card, paperShape: 'triangle', paperSize: 120, elements: [] } }];
+  const doc = documentWith(design);
+  doc.assets = [{ assetId, kind: 'image' }];
+  validateDocument(doc);
+  const sent = publicDocument(JSON.parse(JSON.stringify(doc)));
+  assert.deepEqual(sent.cardStudio.items.paper, design.items.paper);
+  assert.deepEqual(sent.cardStudio.pages, design.pages);
+  assert.ok(assetIds(sent).includes(assetId));
+  assert.ok(envelopeLayers(sent.cardStudio).some(entry => entry.kind === 'paper'));
+  assert.ok(!cleanGiftLayout(sent).cardStudio.items.paper);
+  for (const mutate of [
+    d => { d.items.paper.card.paperSize = 69; },
+    d => { d.pages[1].card.paperSize = 121; },
+    d => { d.card.paperShape = 'unknown'; },
+    d => { d.pages[1].transition = 'unknown'; },
+    d => { d.items.card.pageMode = 'unknown'; },
+    d => { d.items.paper.card.elements[0].props.assetId = randomUUID(); },
+  ]) {
+    const bad = structuredClone(doc);
+    mutate(bad.cardStudio);
+    assert.throws(() => validateDocument(bad));
+  }
+});
+
 test('Additional pages and enclosures validate and retain all referenced media in the published snapshot', () => {
   const design = createCardDesign({ mode: 'invitation', copy });
   const photo = randomUUID(), poster = randomUUID(), video = randomUUID();

@@ -26,6 +26,7 @@ import { elementPrizes, giftBoxPrizes, GIFT_BOX_MODE, randomGiftPanel } from './
 import { canRecordVideo, captureMedia } from './camera.js';
 import { icon } from './icons.js';
 import { textToolbar } from './text-toolbar.js';
+import { PAPER_ITEM_ID, PAPER_SHAPES, PAPER_SIZE, PAGE_TRANSITIONS } from '../../../shared/card-studio/model.js';
 import { itemSections } from './section-picker.js';
 
 const PALETTE = Object.freeze(['#fbf5ea', '#efe2cc', '#f6e3d6', '#f4d6d0', '#e9b0bc', '#c8243f', '#9e1b32', '#f6d56b', '#c9a45c',
@@ -397,6 +398,43 @@ function folded(labelKey, ...children) {
   return node;
 }
 
+function paperControls(api, set) {
+  return [
+    set.add(dropdown({ label: t('cardStudio.paper.shape'),
+      options: PAPER_SHAPES.map(id => [id, t('cardStudio.paper.shape.' + id)]),
+      read: design => design.card.paperShape ?? 'rectangle', write: value => api.updatePaper('paperShape', value) })),
+    set.add(slider({ label: t('cardStudio.paper.size'), ...PAPER_SIZE,
+      read: design => design.card.paperSize ?? 100, format: value => value + '%',
+      write: value => api.updatePaper('paperSize', value) })),
+  ];
+}
+
+function transitionTools(api, set) {
+  const current = design => cardPages(design).find(page => page.id === api.pageId())?.transition ?? 'none';
+  const picker = dropdown({ label: t('cardStudio.turn.enter'),
+    options: PAGE_TRANSITIONS.map(id => [id, t('cardStudio.turn.' + id)]),
+    read: current, write: value => api.update(design => {
+      design.pages ??= cardPages(design);
+      design.pages.find(page => page.id === api.pageId()).transition = value;
+    }, t('cardStudio.turn.title')) });
+  const all = button(t('cardStudio.turn.all'), () => api.update(design => {
+    const value = current(design);
+    for (const page of cardPages(design)) page.transition = value;
+  }, t('cardStudio.turn.all')));
+  const mode = api.design().mode === 'invitation' ? set.add(dropdown({
+    label: t('cardStudio.turn.mode'),
+    options: [['scroll', t('cardStudio.turn.scroll')], ['paged', t('cardStudio.turn.paged')]],
+    read: design => design.items.card.pageMode ?? 'scroll',
+    write: pageMode => api.patchItem('card', { pageMode }),
+  })) : null;
+  const fold = folded('cardStudio.turn.title', ...[mode, set.add(picker), all].filter(Boolean));
+  fold.dataset.pageTransition = '';
+  return set.add({ node: fold, update(design) {
+    fold.hidden = cardPages(design).length < 2;
+    picker.node.hidden = all.hidden = Boolean(mode && design.items.card.pageMode !== 'paged');
+  } });
+}
+
 function pageTools(api, set) {
   const list = selectField({ label: t('cardStudio.tf.pages'), onChange: api.selectPage });
   const title = textInput({ label: t('cardStudio.tf.pageTitle'), max: 80,
@@ -414,7 +452,8 @@ function pageTools(api, set) {
   const addBlank = button(t('cardStudio.tf.addBlank'), () => api.addPage('blank'));
   let signature;
   return set.add({ node: section(null, list.node, title.node, html('div', 'cs-button-row', up, down, duplicate, remove),
-    folded('cardStudio.tf.addPage', template.node, html('div', 'cs-button-row', addTemplate, addBlank))), update(design) {
+    folded('cardStudio.tf.addPage', template.node, html('div', 'cs-button-row', addTemplate, addBlank)),
+    transitionTools(api, set)), update(design) {
     const pages = cardPages(design);
     const value = JSON.stringify(pages.map(({ id, title }) => [id, title]));
     if (value !== signature) {
@@ -500,18 +539,18 @@ function cardPanel(api, set) {
     html('div', 'cs-insert-media', ...imageUploadControls(api, 'cardStudio.photo.upload', assetId => api.addElement('image', assetId)),
       addUtility.node));
   insert.open = !layersFold.open;
-  // Thiệp chúc là một tấm thiệp duy nhất; thiệp mời đặt thông tin quan trọng nhất ở đây, phần còn lại ở Nội dung chi tiết.
-  // Thiệp chúc cũ đã có nhiều trang vẫn quản lý được các trang đó.
-  const legacyPages = !invitation && cardPages(api.document().cardStudio).length > 1;
+  // Giấy rời có nội dung độc lập, không thuộc dải trang.
+  const loose = api.pageId() === PAPER_ITEM_ID;
+  const showPages = !invitation && !loose;
   const details = folded('cardStudio.sendNotice.details',
     ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
     ...(api.publishedEdit ? [] : recipientModes(api, set)));
   const design = api.document().cardStudio;
   details.open = !design.templateId && !design.card.elements.length && !layersFold.open;
   return [
-    details,
+    loose ? button(t('cardStudio.paper.back'), () => api.showTab('loose-paper')) : details,
     insert,
-    legacyPages ? pageTools(api, set) : null,
+    showPages ? pageTools(api, set) : invitation ? transitionTools(api, set) : null,
     layersFold,
   ];
 }
@@ -539,6 +578,7 @@ function cardPaperPanel(api, set) {
   return [
     section(null,
       html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
+      ...paperControls(api, set),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(gradientControls(design => design.card.gradient, write('gradient'))),
       ...paperMenus(set, design => design.card, write),
@@ -1518,12 +1558,12 @@ function videoPanel(api, set) {
 }
 
 // Thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
-const ORDER_ICONS = { card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' };
+const ORDER_ICONS = { paper: 'card', card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' };
 
 function itemOrderName({ kind, item }) {
   if (kind === 'decor') return t('cardStudio.sticker.' + item.stickerId);
   // Thẻ nội dung mang đúng tên ô chọn mục phía trên để người gửi nhận ra ngay.
-  return t({ card: 'cardStudio.tf.section.card-item', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
+  return t({ paper: 'cardStudio.tf.section.loose-paper', card: 'cardStudio.tf.section.card-item', record: 'cardStudio.packet.record', photo: 'cardStudio.itemOrder.photo',
     video: 'cardStudio.tab.video', sticker: 'cardStudio.packet.sticker', gift: 'cardStudio.packet.gift', countdown: 'cardStudio.tf.section.countdown' }[kind]);
 }
 
@@ -1751,6 +1791,21 @@ function effectsPanel(api, set) {
     section(null,
       set.add(background),
       intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity)))];
+}
+
+function loosePaperPanel(api, set) {
+  const edit = button(t('cardStudio.paper.edit'), () => api.selectPage(PAPER_ITEM_ID), { icon: icon('content', 18) });
+  const add = button(t('cardStudio.paper.add'), () => {
+    const style = structuredClone(api.document().cardStudio.card);
+    delete style.ink;
+    api.setItem('paper', { kind: 'paper', card: { ...style, elements: [] } });
+    if (api.document().cardStudio.items.paper) api.selectPage(PAPER_ITEM_ID);
+  }, { icon: icon('plus', 18) });
+  const remove = button(t('cardStudio.paper.remove'), () => api.setItem('paper', null), { icon: icon('trash', 18) });
+  return [set.add({ node: section(t('cardStudio.tf.section.loose-paper'), add, edit, remove), update(design) {
+    add.hidden = Boolean(design.items.paper);
+    edit.hidden = remove.hidden = !design.items.paper;
+  } })];
 }
 
 function countdownPanel(api, set) {
@@ -2042,7 +2097,7 @@ function customPagePanel(api, set) {
     }));
     return fold;
   }
-  const settings = pageFold('sliders', 'cardStudio.content.pageSettings', set.add(title),
+  const settings = pageFold('sliders', 'cardStudio.content.pageSettings', set.add(title), ...paperControls(api, set),
     set.add({ node: html('div', 'cs-button-row', up, down, duplicate, remove), update(design) {
       const pages = custom(design);
       const index = pages.findIndex(page => page.id === id);
@@ -2077,6 +2132,7 @@ function customPagePanel(api, set) {
   );
   return [
     back,
+    transitionTools(api, set),
     set.add(theme),
     section(t('cardStudio.page.content'),
       html('div', 'cs-insert-tools',
@@ -2093,7 +2149,7 @@ function customPagePanel(api, set) {
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
-  countdown: countdownPanel,
+  countdown: countdownPanel, 'loose-paper': loosePaperPanel,
   'card-paper': cardPaperPanel,
   'card-stickers': (api, set) => stickerLibrary(api, set, 'card'),
   'envelope-stickers': (api, set) => stickerLibrary(api, set, 'envelope'),

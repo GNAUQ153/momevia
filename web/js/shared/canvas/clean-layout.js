@@ -17,6 +17,7 @@ export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   document.assets = [];
   const card = document.cardStudio;
   if (card) {
+    delete card.items.paper;
     const reusable = element => element.props.sticker !== UPLOADED_STICKER;
     for (const page of [card.card, ...(card.pages ?? []).map(page => page.card).filter(Boolean)])
       page.elements = page.elements.filter(reusable);

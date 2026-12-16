@@ -1,4 +1,5 @@
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
+import { paperGeometry } from '../render/paper-shape.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
 import { html } from '../render/paint.js';
@@ -218,14 +219,17 @@ export class CardEditor {
     if (!box.width || !box.height) return;
     const padding = Math.min(48, box.width * .06);
     const across = (box.width - padding * 2) / CARD_SIZE.width;
-    const down = (box.height - padding * 2) / CARD_SIZE.height;
-    const base = Math.max(.1, Math.min(across, down));
+    const paper = paperGeometry(this.#design?.card ?? {});
+    const down = (box.height - padding * 2) / paper.height;
+    const base = Math.max(.1, Math.min(Math.min(across, down) * paper.size,
+      (box.width - 12) / CARD_SIZE.width, (box.height - 12) / paper.height));
     this.#base = base;
     this.#fill = Math.max(1, Math.max(across, down) / base);
     this.#scale = base * this.#zoom;
     this.#outline.style.setProperty('--cs-selection-stroke', (1 / this.#scale) + 'px');
     const width = CARD_SIZE.width * this.#scale;
-    const height = CARD_SIZE.height * this.#scale;
+    const height = paper.height * this.#scale;
+    this.#view.element.style.top = (paper.height - CARD_SIZE.height) / 2 * this.#scale + 'px';
     this.#view.element.style.transform = `scale(${this.#scale})`;
     this.#surround.style.width = `${width}px`;
     this.#surround.style.height = `${height}px`;
@@ -379,8 +383,8 @@ export class CardEditor {
 
   // Toạ độ trên thiệp (600 × 840) của một điểm trên màn hình.
   #cardPoint(event) {
-    const box = this.#view.element.getBoundingClientRect();
-    return { x: (event.clientX - box.left) / this.#scale, y: (event.clientY - box.top) / this.#scale };
+    const box = this.#view.element.querySelector('.cs-card__elements').getBoundingClientRect();
+    return { x: (event.clientX - box.left) * CARD_SIZE.width / box.width, y: (event.clientY - box.top) * CARD_SIZE.height / box.height };
   }
 
   // Kéo khung trên nền thiệp (chuột) để chọn mọi phần tử chạm khung; giữ Shift để thêm vào vùng chọn sẵn có.

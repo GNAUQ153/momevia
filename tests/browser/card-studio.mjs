@@ -12,6 +12,7 @@ import { confirmGiftAccess } from './gift-access.mjs';
 import { checkGiftPasswordBrowser } from './gift-password.mjs';
 import { checkRecipientSwitch } from './recipient-switch.mjs';
 import { checkEnvelopePaper } from './envelope-paper.mjs';
+import { checkPageTurn } from './card-page-turn.mjs';
 import { checkMobileTools } from './studio-mobile-tools.mjs';
 import { checkInkDrawing } from './card-ink.mjs';
 import { checkGuestCard } from './guest-card.mjs';
@@ -300,6 +301,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
   };
   try {
     await checkEnvelopePaper(browser, base);
+    await checkPageTurn(browser, base);
     await checkInkDrawing(browser, base);
     const guestContext = await browser.newContext({ viewport: { width: 1400, height: 900 }, reducedMotion: 'reduce' });
     try { await checkGuestCard(await guestContext.newPage(), base); } finally { await guestContext.close(); }
@@ -1765,8 +1767,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await shot(page, 'studio-open-envelope.png');
 
     await openPanel('card');
-    // Thiệp chúc là một tấm thiệp duy nhất: không có công cụ thêm trang.
-    assert.equal(await panel.getByText('Thêm trang', { exact: true }).count(), 0);
+    await panel.getByText('Thêm trang', { exact: true }).waitFor();
     await openFold(panel, 'Thêm vào thiệp');
     await panel.getByRole('combobox', { name: 'Thêm tiện ích' }).selectOption('schedule');
     await panel.getByRole('textbox').fill('18:30 Đón khách');

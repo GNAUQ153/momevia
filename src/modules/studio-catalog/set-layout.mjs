@@ -33,11 +33,13 @@ export function setLayoutFromDraft(source, selectableStickers) {
     openEffect: { ...draft.openEffect }, background: { ...draft.background },
     ...(draft.backgroundEffect && { backgroundEffect: structuredClone(draft.backgroundEffect) }),
     card: card(draft.card),
-    items: { card: { kind: 'card', enabled: true } },
+    items: { card: { kind: 'card', enabled: true, ...(draft.items.card.pageMode && { pageMode: draft.items.card.pageMode }) } },
     event: {},
   };
-  if (draft.pages) layout.pages = cardPages(draft).map(page => page.id === 'main'
-    ? { id: 'main', title: '' } : { id: id(), title: '', card: card(page.card) });
+  if (draft.pages) layout.pages = cardPages(draft).map(page => ({
+    ...(page.id === 'main' ? { id: 'main', title: '' } : { id: id(), title: '', card: card(page.card) }),
+    ...(page.transition && { transition: page.transition }),
+  }));
   if (draft.mode === 'invitation') layout.details = createDetails(id, draft.details?.blocks.map(block => block.type));
   return validateCardStudio(layout);
 }

@@ -11,6 +11,7 @@ import { framePlaceholder, renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
 import { inkLayer, inkPath } from './ink.js';
 import { curvedText } from './curved-text.js';
+import { fitPaperContent, paperGeometry } from './paper-shape.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -216,7 +217,8 @@ function paper(card, height = CARD_SIZE.height) {
   const size = { width, height };
   const root = svg('svg', { class: 'cs-card__paper', viewBox: ['0', '0', width, height].join(' '), 'aria-hidden': 'true' });
   const defs = svg('defs');
-  const outer = svg('rect', { width, height, rx: 6 });
+  const path = paperGeometry(card).path;
+  const outer = path ? svg('path', { d: path }) : svg('rect', { width, height, rx: 6 });
   let shape = outer;
   root.append(defs);
   if (Object.hasOwn(PRINTED_BORDERS, card.border)) {
@@ -231,12 +233,22 @@ function paper(card, height = CARD_SIZE.height) {
     const backing = outer.cloneNode();
     backing.setAttribute('fill', christmas ? '#ddd2b3' : card.paper);
     root.append(backing, cloth, textureOverlay(defs, 'linen', outer), textureOverlay(defs, 'grain', outer));
-    shape = svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
+    shape = path ? svg('path', { d: path, transform: `translate(300 420) scale(${1 - inset / 300}) translate(-300 -420)` })
+      : svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
   }
-  if (card.border === 'deckle') shape = svg('path', { d: deckle(size) });
+  if (!path && card.border === 'deckle') shape = svg('path', { d: deckle(size) });
   root.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34,
     patternOpacity: Object.hasOwn(ANIMAL_SKINS, card.pattern) ? (card.skinOpacity ?? DEFAULT_SKIN_OPACITY) / 100 : 1 }));
+  if (path) {
+    if (card.border !== 'none' && !Object.hasOwn(PRINTED_BORDERS, card.border)) {
+      for (const scale of card.border === 'double' ? [.94, .91] : [.94]) {
+        root.append(svg('path', { d: path, fill: 'none', stroke: card.borderColor, 'stroke-width': 2,
+          transform: `translate(300 420) scale(${scale}) translate(-300 -420)` }));
+      }
+    }
+    return root;
+  }
   const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
   if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: height - 44, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
     svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-width': .85 })));
@@ -298,6 +310,7 @@ export class CardView {
   render(design) {
     this.#event = design.event;
     const card = design.card;
+    fitPaperContent(this.element, card);
     this.#tone = detailColors(card);
     this.#mainStyle = card.mainStyle;
     if (this.element.dataset.detailTheme !== card.detailTheme) {

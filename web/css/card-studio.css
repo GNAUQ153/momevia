@@ -387,6 +387,12 @@
   aspect-ratio: 600 / 840;
 }
 
+.cs-insert--paper {
+  --item-rise: 71%;
+  --item-left: 26%;
+  z-index: 2;
+}
+
 /* Có vật phẩm: thiệp vẫn ở giữa phong thư (không dạt sang phải tràn khỏi mép), chỉ nhô cao hơn một chút
    để phần trên không bị đĩa than, ảnh che. */
 .cs-env__items.has-inserts .cs-insert--card {
@@ -421,6 +427,8 @@
 }
 
 .cs-item__card > .cs-card {
+  position: absolute;
+  left: 0;
   transform: scale(var(--card-scale, .3));
   transform-origin: 0 0;
 }
@@ -625,6 +633,21 @@
 .cs-card__elements {
   position: absolute;
   inset: 0;
+}
+
+.cs-card[data-shaped] > :is(.cs-card__elements, .cs-card__ink, .cs-card__ink-input) {
+  transform-origin: center;
+  transform: var(--paper-content);
+}
+
+:is(.cs-editor__surround, .cs-viewer__card, .cs-item__card, .cs-detail-page__frame, .cs-turn-out, .cs-turn-under):has(> .cs-card[data-shaped]),
+.cs-viewer__stage.is-scroll .cs-viewer__card:has(> .cs-card[data-shaped]),
+.cs-env__items.is-risen .cs-item:hover .cs-item__card:has(> .cs-card[data-shaped]) {
+  box-shadow: none;
+}
+
+.cs-card[data-shaped] > .cs-card__paper {
+  filter: drop-shadow(0 8px 10px rgb(60 36 44 / 18%));
 }
 
 .cs-card__ink,
@@ -2682,8 +2705,14 @@ button.cs-prize-spin {
   content: "";
 }
 
-.cs-viewer:not([hidden]) ~ .cs-ambient {
-  mask-image: radial-gradient(ellipse at 50% 49%, transparent 12%, rgb(0 0 0 / 27%) 42%, black 82%);
+.cs-viewer:not([hidden]) ~ .cs-ambient,
+.cs-viewer > .cs-ambient {
+  mask-composite: intersect;
+  mask-image: radial-gradient(ellipse at center, rgb(0 0 0 / 34%) 12%, rgb(0 0 0 / 54%) 45%, black 82%);
+}
+
+.cs-viewer[data-closing] {
+  pointer-events: none;
 }
 
 .cs-ambient__particle {
@@ -2900,6 +2929,7 @@ button.cs-prize-spin {
   inset: 0;
   z-index: 20;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   padding: clamp(16px, 4cqi, 40px);
 }
@@ -2918,6 +2948,8 @@ button.cs-prize-spin {
 .cs-viewer__stage {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   place-items: center;
   min-height: 0;
 }
@@ -2933,6 +2965,8 @@ button.cs-prize-spin {
 
 .cs-viewer__art {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   flex: 1;
   place-items: center;
   min-height: 0;
@@ -3054,15 +3088,38 @@ button.cs-prize-spin {
   height: auto;
 }
 
-.cs-viewer__card {
+.cs-swipe-pages {
   position: relative;
+  touch-action: pan-y pinch-zoom;
+  isolation: isolate;
+}
+
+.cs-viewer__card,
+.cs-turn-under,
+.cs-turn-out {
+  position: relative;
+  transition-property: none;
   width: calc(600px * var(--card-scale, .5));
   height: calc(840px * var(--card-scale, .5));
   box-shadow: 0 30px 60px rgb(70 36 48 / 22%);
 }
 
-.cs-viewer__card > .cs-card {
+.cs-turn-under,
+.cs-turn-out {
   position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cs-turn-under {
+  z-index: -1;
+}
+
+.cs-viewer__card > .cs-card,
+.cs-turn-under > .cs-card,
+.cs-turn-out > .cs-card {
+  position: absolute;
+  transition-property: none;
   left: 0;
   top: 0;
   transform: scale(var(--card-scale, .5));
@@ -4838,8 +4895,13 @@ body.is-designing:has(.cs-workspace) {
   user-select: none;
 }
 
-/* Studio: khung xem vật phẩm trong suốt, dùng chung phông nền của khung thiết kế; ẩn cảnh phong thư phía sau. */
-.cs-canvas__envelope .cs-experience:has(> .cs-viewer:not([hidden])) > :is(.cs-experience__scene, .cs-cover, .cs-cover__open) {
+/* Fade the entire envelope as one layer. The risen inserts have explicit
+   visibility and would otherwise remain visible through the enlarged card. */
+.cs-experience__scene[inert] {
+  opacity: 0;
+}
+
+.cs-canvas__envelope .cs-experience:has(> .cs-viewer:not([hidden])) > :is(.cs-cover, .cs-cover__open) {
   visibility: hidden;
 }
 

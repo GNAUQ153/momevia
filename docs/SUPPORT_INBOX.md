@@ -10,6 +10,26 @@ Migration `045_support_messages` chỉ thêm bảng hội thoại và đánh d�
 
 Đơn tài khoản truy cập theo ID người dùng, kể cả ID lưu trong `legacy_user_id`. Không gộp đơn theo email. Đơn khách yêu cầu mã đơn đã lưu và đúng email liên hệ, sau đó xác minh bằng mã 8 chữ số. Nếu mất mã hoặc không còn truy cập email, người gửi cần liên hệ lại. Không cung cấp nội dung đơn cũ chỉ dựa trên tên hoặc địa chỉ email.
 
+## Xác nhận địa chỉ liên hệ
+
+Ứng dụng hiển thị email trước khi tạo đơn. Chọn sửa hoặc nhấn Esc sẽ quay lại biểu mẫu, giữ nguyên nội dung và ảnh. Nếu chưa bật gửi thư, người dùng phải chọn lưu đơn không gửi email mới tiếp tục được trên giao diện. Nếu dịch vụ thư gặp lỗi sau khi đơn đã lưu, giao diện vẫn hiển thị mã và báo tình trạng gửi thư. Không tạo lại đơn để thử gửi thư.
+
+Đồng ý dùng địa chỉ khác chỉ áp dụng cho đơn đó. Thao tác này không xác minh quyền sở hữu email, không đổi email tài khoản, không cho phép đọc đơn bằng email khác và không cấp quyền nhận toàn bộ nội dung thư. Migration `047_support_contact_confirmation` lưu cờ này vào MySQL, mặc định tắt với đơn cũ. Trước khi chạy migration, đơn mới có thể nhận thư xác nhận nhưng lựa chọn địa chỉ khác chưa được lưu cho các phản hồi tiếp theo.
+
+## Kết nối trực tiếp Resend
+
+1. Thêm tên miền do bạn quản lý vào [Domains](https://resend.com/domains), thiết lập DNS theo hướng dẫn và đợi [Resend xác minh tên miền](https://resend.com/docs/dashboard/domains/introduction).
+2. Tạo khóa riêng ở [API Keys](https://resend.com/api-keys). Chọn [quyền gửi thư](https://resend.com/docs/api-reference/api-keys/create-api-key) và giới hạn theo tên miền gửi. Lưu khóa trong biến môi trường backend, không gửi qua chat.
+3. Dùng [địa chỉ API gửi thư](https://resend.com/docs/api-reference/emails/send-email) như ví dụ sau. Thay khóa và địa chỉ gửi bằng giá trị thực. Địa chỉ gửi ở đây là ví dụ, cần thuộc tên miền đã xác minh.
+
+```dotenv
+SUPPORT_MAIL_URL=https://api.resend.com/emails
+SUPPORT_MAIL_TOKEN=<khóa API Resend>
+SUPPORT_MAIL_FROM=support@momevia.io.vn
+```
+
+4. Khởi động lại backend. Kiểm tra `GET /api/support/contact-options` trả `emailEnabled: true`. Đây chỉ là kiểm tra cấu hình. Kiểm tra riêng hộp thư nhận và trạng thái trên Resend để xác định thư đến nơi. Nếu dùng dịch vụ trung gian riêng, giữ hợp đồng hai biến ở phần dưới. Biến `SUPPORT_MAIL_FROM` chỉ dùng cho kết nối trực tiếp Resend.
+
 ## Triển khai
 
 1. Sao lưu như quy trình triển khai hiện tại. Chạy `npm run db:migrate` bằng tài khoản migration trên đúng môi trường MySQL. Hộp thư cần migration 045. Migration `046_support_context` thêm bảng riêng cho ảnh và thông tin bổ sung. Trước 046, đơn cũ và tạo đơn không đính kèm vẫn hoạt động, yêu cầu có thông tin bổ sung sẽ báo lỗi để tránh mất dữ liệu. JSON không cần chuyển dữ liệu.
@@ -20,12 +40,16 @@ Migration `045_support_messages` chỉ thêm bảng hội thoại và đánh d�
 
 ## Quyền và giới hạn
 
+- Khi đã bật email, sau khi lưu đơn mới, máy chủ gửi một thư xác nhận bằng ngôn ngữ của biểu mẫu. Thư gồm mã đơn, thời gian theo giờ Việt Nam, trạng thái ban đầu và đường dẫn `/support`. Không gửi tên, chủ đề, nội dung, đường dẫn thiệp, mã thanh toán hay ảnh. Không gửi bù cho đơn cũ.
+- Khách cần kiểm tra kỹ email trước khi gửi. Người có quyền truy cập hộp thư nhận được mã đơn và có thể yêu cầu OTP để đọc đơn. Với đơn tài khoản, người nhận phải đăng nhập đúng tài khoản tạo đơn để đọc nội dung.
+- Hạn mức thư xác nhận là 3 thư mỗi địa chỉ trong 15 phút trên mỗi tiến trình, tách biệt hạn mức OTP. Đạt giới hạn thư, kênh thư tắt hoặc lỗi gửi không làm mất đơn. Biểu mẫu mới hiển thị trạng thái tiếp nhận của dịch vụ thư. Nếu dịch vụ thư không xác nhận, kiểm tra cảnh báo `Support receipt delivery unconfirmed.` và nhật ký dịch vụ thư.
 - Trong trang quản trị, mở đơn và nhận xử lý. Chỉ người đang phụ trách mới gửi được. Lưu ghi chú hoặc đóng đơn không gửi thư. Sau khi người dùng nhắn tiếp, danh sách Admin hiển thị dấu hiệu khi tải lại.
-- Thông báo mặc định không chứa mã đơn, nội dung, ghi chú hay thông tin tài khoản. Nếu email đơn tài khoản khác địa chỉ hiện tại, chỉ cho trả lời trên web. Gửi kèm nội dung chỉ áp dụng cho đơn hỗ trợ thông thường có địa chỉ khớp và đã xác minh. Với đơn riêng tư hoặc báo cáo, chỉ gửi thông báo. Không gửi mật khẩu, mã xác minh hay dữ liệu nhạy cảm trong câu trả lời.
+- Email thông báo khi Admin trả lời mặc định không chứa mã đơn, nội dung, ghi chú hay thông tin tài khoản. Nếu email đơn khác email tài khoản, chỉ cho gửi thông báo chung khi có cờ đồng ý. Gửi kèm nội dung chỉ áp dụng cho đơn hỗ trợ thông thường có địa chỉ khớp và đã xác minh. Với đơn riêng tư hoặc báo cáo, chỉ gửi thông báo. Không gửi mật khẩu, mã xác minh hay dữ liệu nhạy cảm trong câu trả lời.
 - Mã khách có hạn 10 phút, tối đa 5 lần nhập, chỉ dùng một lần. Sau xác minh, phiên đọc và trả lời chỉ có hiệu lực trên một đơn trong 15 phút. Phiên khách không được lưu vào trình duyệt lâu dài. Mã và phiên khách nằm trong bộ nhớ backend, mất hiệu lực khi khởi động lại. Dùng một tiến trình hoặc định tuyến cùng phiên tới cùng tiến trình. Trước khi mở rộng nhiều bản sao nên chuyển mã, phiên và giới hạn tần suất sang kho dùng chung.
 - Giới hạn mỗi tiến trình áp dụng cho yêu cầu mã theo IP, địa chỉ và tổng số yêu cầu. Không hiển thị kết quả khớp mã đơn và email trước khi xác minh. Tham khảo [OWASP về mã dùng một lần](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) và [kiểm tra quyền theo yêu cầu](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 
 ## Kiểm thử tách biệt
 
+- `node --test tests/unit/support-receipt.test.mjs` kiểm tra địa chỉ nhận, nội dung VI/EN, giới hạn gửi, lỗi lưu và lỗi dịch vụ thư.
 - `node tests/integration/admin-qa/support-conversations.mjs` dùng dữ liệu JSON tạm và dịch vụ thư giả lập. Thêm `--mysql` chỉ cho database QA riêng đã chạy migration, theo điều kiện bảo vệ trong file test.
 - `node tests/browser/support-conversations.mjs` chạy Chromium với hai ngữ cảnh khách và tài khoản, cùng một Admin. Không gửi thư thật.

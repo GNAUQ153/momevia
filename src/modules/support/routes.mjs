@@ -6,6 +6,9 @@ import { requestLocale } from '../../shared/locale.mjs';
 export function registerRoutes(router, { config, globalAttempts, service, moderation, resolveUser = currentUser }) {
   router.on('GET', '/health', ({res}) => sendJson(res, 200, { name: 'support', ok: true }));
   const threads = service.conversations;
+  router.on('GET', '/contact-options', async ({ res }) => {
+    sendJson(res, 200, { emailEnabled: Boolean(threads?.sendMail) });
+  });
   router.on('GET', '/inbox', async ({ req, res, url }) => {
     const user = await resolveUser(req, config.jwtSecret);
     sendJson(res, 200, await threads.inbox(user, Number(url.searchParams.get('page') || 1)));
@@ -33,7 +36,7 @@ export function registerRoutes(router, { config, globalAttempts, service, modera
     if (!globalAttempts.consume('all')) throw localizedError(429, 'errors.support.busy');
     const user = await resolveUser(req, config.jwtSecret, false, { supportContact: true });
     const data = await parseJson(req, 2_820_000); // 2 MiB photo in base64 plus the form.
-    const result = await service.create(data, user, clientIp(req));
+    const result = await service.create(data, user, clientIp(req), requestLocale(req));
     sendJson(res, 201, { ticket: result });
   });
   router.on('GET', '/privacy-requests', async ({ req, res }) => {

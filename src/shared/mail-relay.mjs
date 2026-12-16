@@ -1,3 +1,16 @@
+// Preserve the existing relay contract. Resend additionally needs a domain-verified sender.
+export function supportMailer(config) {
+  const { supportMailUrl, supportMailToken, supportMailFrom } = config;
+  const relay = mailRelay(supportMailUrl, supportMailToken, 'SUPPORT_MAIL_URL');
+  if (!relay) return null;
+  const url = new URL(supportMailUrl);
+  if (url.hostname !== 'api.resend.com') return relay;
+  const from = supportMailFrom?.trim();
+  if (url.href !== 'https://api.resend.com/emails' || !from ||
+      !/^[a-z0-9_+.-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(from)) return null;
+  return ({ to, subject, text }) => relay({ from: `Momevia <${from}>`, to: [to], subject, text });
+}
+
 export function mailRelay(endpoint, token, setting) {
   if (!endpoint || !token) return null;
   const url = new URL(endpoint);

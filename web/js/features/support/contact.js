@@ -1,8 +1,53 @@
 import { attr, t, text } from '../../core/i18n.js';
+import { escapeHtml } from '../../core/api.js';
+import { icon } from '../../ui/icons.js';
 import { buttonMarkup, fieldMarkup, inputMarkup } from '../../ui/controls.js';
 import { contextField, publicGiftPath, supportPhotoLimit } from '../../shared/support-context.js';
 
 const formats = ['image/png', 'image/jpeg', 'image/webp'];
+
+// Retain the original DOM so that editing the address also preserves the selected file.
+export function confirmContact(form, email, account, emailEnabled) {
+  const original = form.closest('.support-modal');
+  const dialog = original.closest('.dialog');
+  const heading = dialog.getAttribute('aria-labelledby');
+  const panel = document.createElement('div');
+  const different = account && email !== account.email?.trim().toLowerCase();
+  panel.className = 'support-modal support-confirm';
+  panel.innerHTML = `<span class="support-confirm__icon">${icon('mail', 26)}</span>
+    <h2 id="support-confirm-title" tabindex="-1">${text('support.confirm.title')}</h2>
+    <strong class="support-confirm__address" dir="ltr">${escapeHtml(email)}</strong>
+    <p>${text(different ? 'support.confirm.alternate' : account ? 'support.confirm.account' : 'support.confirm.guest')}</p>
+    ${emailEnabled ? '' : `<p class="support-confirm__warning">${text('support.confirm.off')}</p>`}
+    <div class="support-confirm__actions">
+      ${buttonMarkup({ class: 'btn btn--dark', 'data-support-accept': true },
+        text(emailEnabled ? 'support.confirm.send' : 'support.confirm.saveOnly'))}
+      ${buttonMarkup({ class: 'btn btn--outline', 'data-support-edit': true },
+        text(form.elements.email.readOnly ? 'support.confirm.back' : 'support.confirm.edit'))}
+    </div>`;
+  original.hidden = true;
+  dialog.append(panel);
+  dialog.setAttribute('aria-labelledby', 'support-confirm-title');
+  dialog.scrollTop = 0;
+  panel.querySelector('h2').focus();
+  return new Promise(resolve => {
+    const finish = accepted => {
+      dialog.setAttribute('aria-labelledby', heading);
+      panel.remove();
+      original.hidden = false;
+      if (!accepted) form.elements.email.focus();
+      resolve(accepted);
+    };
+    panel.querySelector('[data-support-edit]').onclick = () => finish(false);
+    panel.querySelector('[data-support-accept]').onclick = () => finish(true);
+  });
+}
+
+export function receiptMarkup(status, email) {
+  const key = { accepted: 'support.receipt.accepted', limited: 'support.receipt.limited',
+    off: 'support.receipt.off', unknown: 'support.receipt.unknown' }[status];
+  return `<p class="support-receipt" role="status">${text(key || 'support.receipt.unknown', { email })}</p>`;
+}
 
 export function contactFields() {
   return `<div data-support-reference hidden></div>

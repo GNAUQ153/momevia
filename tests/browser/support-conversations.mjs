@@ -26,17 +26,18 @@ try {
   const url = config.baseUrl = 'http://127.0.0.1:' + app.server.address().port;
   app.modules.support.service.conversations.link = url + '/support';
   browser = await chromium.launch();
-  const makePage = async role => {
+  const makePage = async (role, verified = true) => {
     const context = await browser.newContext({ viewport: role === 'admin' ? { width: 1280, height: 950 } : { width: 375, height: 812 } });
     if (role) {
-      const user = { id: randomUUID(), name: 'QA ' + role, email: role + '@example.test', role,
-        provider: 'email', emailVerifiedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
+      const user = { id: randomUUID(), name: 'QA ' + role, email: (verified ? role : 'unverified') + '@example.test', role,
+        provider: 'email', emailVerifiedAt: verified ? new Date().toISOString() : null, createdAt: new Date().toISOString() };
       const identity = app.modules.identity;
       await identity.service.users.insert(user);
       await context.addCookies([{ url, name: 'session', value: await identity.sessions.create(user) }]);
     }
     const page = await context.newPage();
     page.setDefaultTimeout(6500);
+    page.setDefaultNavigationTimeout(30000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       if (response.status() >= 400 && response.url().includes('/api/support')) errors.push(response.status() + ' ' + response.url());
@@ -77,8 +78,22 @@ try {
     const before = mail.length;
     await page.locator('#support-form [name="message"]').fill('Please help me with my card');
     await page.locator('#support-form [type="submit"]').click();
+    await page.locator('[data-support-edit]').click();
+    assert.equal(mail.length, before);
+    assert.equal(await page.locator('#support-form [name="message"]').inputValue(), 'Please help me with my card');
+    assert.ok((await attachment.inputValue()).endsWith('sample.png'));
+    await page.locator('#support-form [type="submit"]').click();
+    await page.locator('[data-support-accept]').click();
     const code = await page.locator('.support-success__code strong').innerText();
-    assert.equal(mail.length, before, 'Creating a request must not send an OTP');
+    assert.ok((await page.locator('.support-receipt').innerText()).includes(email));
+    assert.equal(mail.length, before + 1, 'Creation sends only the receipt, without an OTP');
+    const receipt = mail.at(-1);
+    assert.equal(receipt.to, email);
+    assert.equal(receipt.subject, 'Momevia đã tiếp nhận yêu cầu hỗ trợ của bạn');
+    assert.ok(receipt.text.includes(code));
+    assert.ok(receipt.text.includes(url + '/support'));
+    assert.ok(receipt.text.includes(role ? 'đăng nhập bằng tài khoản' : 'tra cứu đơn gửi khi chưa đăng nhập'));
+    assert.doesNotMatch(receipt.text, /QA Customer|Please help me|data:image|12345678901|sampleCard42|omitted/);
     await page.locator('.support-success [data-action="support-inbox"]').click();
     await admin.goto(url + '/admin/support?q=' + code);
     await admin.locator('[data-work-open]').click();
@@ -92,6 +107,7 @@ try {
     if (role) await form.locator('select').selectOption('full');
     await form.locator('button').click();
     await admin.locator('.support-turn--staff').waitFor();
+    assert.equal(mail.length, before + 2);
     assert.equal(mail.at(-1).to, email);
     assert.equal(mail.at(-1).text.includes('Testing'), Boolean(role));
     await page.goto(url + '/support');
@@ -104,6 +120,8 @@ try {
       await lookup.locator('button').click();
       const verify = page.locator('[data-inbox-form="verify"]');
       await verify.waitFor();
+      assert.equal(mail.length, before + 3);
+      assert.equal(mail.at(-1).subject, 'Mã xác minh hộp thư hỗ trợ Momevia');
       await verify.locator('input').fill(mail.at(-1).text.match(/[0-9]{8}/)[0]);
       await verify.locator('button').click();
     }
@@ -126,6 +144,48 @@ try {
     await page.context().close();
     console.log('PASS chromium 375px', role || 'guest', 'and desktop admin, send, mail, read, follow-up, close');
   }
+  const alternate = await makePage('sender', false);
+  const conversations = app.modules.support.service.conversations;
+  const initialMail = mail.length;
+  const count = () => conversations.repo.all().length;
+  const initialTickets = count();
+  await alternate.goto(url + '/support');
+  await alternate.locator('[data-action="toggle-color-mode"]:visible').first().click();
+  await alternate.locator('.support-inbox [data-action="support"]').click();
+  const contact = alternate.locator('#support-form');
+  await contact.locator('[name="email"]').fill('wrong@example.test');
+  await contact.locator('textarea').fill('Mình muốn hỏi cách cập nhật thiệp đã gửi.');
+  await contact.locator('[type="submit"]').click();
+  await alternate.locator('.support-confirm').waitFor();
+  await alternate.keyboard.press('Escape');
+  await contact.waitFor();
+  assert.equal(count(), initialTickets);
+  assert.equal(mail.length, initialMail);
+  await contact.locator('[name="email"]').fill('hamy@example.test');
+  await contact.locator('[type="submit"]').click();
+  assert.equal(await alternate.locator('.support-confirm__address').innerText(), 'hamy@example.test');
+  assert.equal(count(), initialTickets);
+  if (process.env.SUPPORT_CONFIRM_SHOTS) await alternate.locator('.dialog').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'xac-nhan.png') });
+  await alternate.locator('[data-support-accept]').click();
+  await alternate.locator('.support-success').waitFor();
+  assert.equal(count(), initialTickets + 1);
+  assert.equal(mail.length, initialMail + 1);
+  assert.equal(mail.at(-1).to, 'hamy@example.test');
+  if (process.env.SUPPORT_CONFIRM_SHOTS) await alternate.locator('.dialog').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'da-gui.png') });
+  conversations.sendMail = null;
+  await alternate.keyboard.press('Escape');
+  await alternate.locator('.support-inbox [data-action="support"]').click();
+  await contact.locator('[name="email"]').fill('hamy@example.test');
+  await contact.locator('textarea').fill('Mình muốn hỏi cách cập nhật thiệp đã gửi.');
+  await contact.locator('[type="submit"]').click();
+  await alternate.locator('.support-confirm__warning').waitFor();
+  if (process.env.SUPPORT_CONFIRM_SHOTS) await alternate.locator('.dialog').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'chua-bat-email.png') });
+  assert.equal(count(), initialTickets + 1);
+  await alternate.locator('[data-support-accept]').click();
+  assert.match(await alternate.locator('.support-receipt').innerText(), /không gửi email/);
+  assert.equal(count(), initialTickets + 2);
+  assert.equal(mail.length, initialMail + 1);
+  console.log('PASS dark mobile alternate email, cancel, edit, explicit confirmation, receipt and mail-disabled warning');
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(errors);

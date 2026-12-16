@@ -33,6 +33,7 @@ export class Conversations {
     this.access = new Map();
     this.ip = new RateLimiter({ limit: 10, windowMs: 10 * minute, now });
     this.mailbox = new RateLimiter({ limit: 3, windowMs: 15 * minute, now });
+    this.receipts = new RateLimiter({ limit: 3, windowMs: 15 * minute, now });
     this.global = new RateLimiter({ limit: 60, windowMs: minute, maxKeys: 1, now });
     this.posts = new RateLimiter({ limit: 20, windowMs: 10 * minute, now });
     this.cleanup = setInterval(() => {
@@ -44,7 +45,7 @@ export class Conversations {
   close() {
     clearInterval(this.cleanup);
     this.access.clear();
-    for (const limiter of [this.ip, this.mailbox, this.global, this.posts]) limiter.close();
+    for (const limiter of [this.ip, this.mailbox, this.receipts, this.global, this.posts]) limiter.close();
   }
 
   async available() {
@@ -117,12 +118,29 @@ export class Conversations {
       messages: messages.map(({ author, body, createdAt }) => ({ author, body, createdAt })) };
   }
 
-  async mailMode(ticket) {
+  async mailMode(ticket, account) {
     if (!this.sendMail || !safeAddress(ticket.email)) return 'off';
     if (!ticket.userId) return ticket.topic === withdrawalTopic ? 'off' : 'notice';
-    const account = await this.getAccount?.(ticket.userId);
-    if (!account || account.accountLockedAt || account.email?.trim().toLowerCase() !== ticket.email.toLowerCase()) return 'off';
+    account ??= await this.getAccount?.(ticket.userId);
+    if (!account || account.accountLockedAt) return 'off';
+    if (account.email?.trim().toLowerCase() !== ticket.email.toLowerCase())
+      return ticket.contactConfirmed ? 'notice' : 'off';
     return account.emailVerifiedAt && workCategory(ticket) === 'support' ? 'full' : 'notice';
+  }
+
+  async sendReceipt(ticket, locale, account) {
+    if (await this.mailMode(ticket, account) === 'off') return 'off';
+    if (!this.receipts.consume(ticket.email)) return 'limited';
+    const received = { format: 'date', value: ticket.createdAt,
+      options: { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' } };
+    // Guest submissions can contain arbitrary text. Only include server-generated values.
+    const text = serverText(locale, 'mail.support.receipt', {
+      code: ticket.code, received, link: this.link,
+      instructions: serverText(locale, ticket.userId ? 'mail.support.accountLookup' : 'mail.support.guestLookup'),
+    });
+    const delivery = await this.deliver({ to: ticket.email, subject: serverText(locale, 'mail.support.receiptSubject'), text });
+    if (delivery !== 'accepted') console.warn('Support receipt delivery unconfirmed.');
+    return delivery;
   }
 
   async adminDetail(ticket) {

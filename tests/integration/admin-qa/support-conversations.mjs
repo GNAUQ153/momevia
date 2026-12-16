@@ -154,7 +154,7 @@ async function exercise(repository, adminAudit) {
     await assert.rejects(service.create({ ...contact, orderCode: '1234' }, null, 'ip'), { status: 400 });
     await assert.rejects(service.create({ ...contact, accountId: user.sub }, null, 'ip'), { status: 409 });
     const order = await service.create({ ...contact, giftPath: '', topic: canonicalText('support.topic.payment'),
-      orderCode: '12345678901', accountId: user.sub }, user, 'ip');
+      orderCode: '12345678901', accountId: user.sub, confirmedEmail: account.email, allowWithoutMail: true }, user, 'ip');
     const orderId = (await threads.inbox(user, 1)).items.find(item => item.code === order.code).id;
     assert.equal((await service.workItem(admin, orderId)).ticket.email, account.email);
     assert.equal((await threads.detail(orderId, user)).orderCode, '12345678901');
@@ -163,6 +163,21 @@ async function exercise(repository, adminAudit) {
     assert.equal(web.delivery, 'web');
     await assert.rejects(threads.challenge(guest, 'ip'), { status: 503 });
     await assert.rejects(threads.reply(guest.id, { ...payload, mode: 'web', expectedRevision: 4 }, { admin }), { status: 422 });
+    threads.sendMail = async item => mail.push(item);
+    account.emailVerifiedAt = null;
+    const alternate = { ...contact, accountId: user.sub, photoDataUrl: null, giftPath: '' };
+    await assert.rejects(service.create(alternate, user, 'ip'), { status: 409 });
+    const confirmed = await service.create({ ...alternate, confirmedEmail: contact.email }, user, 'ip');
+    assert.equal(confirmed.receipt, 'accepted');
+    const confirmedId = (await threads.inbox(user, 1)).items.find(item => item.code === confirmed.code).id;
+    const detail = (await service.workItem(admin, confirmedId)).ticket;
+    assert.equal(detail.mailMode, 'notice');
+    assert.equal(detail.email, contact.email);
+    await service.transitionWorkItem(admin, confirmedId, { action: 'claim', expectedRevision: 0 });
+    await assert.rejects(threads.reply(confirmedId, { ...payload, expectedRevision: 1 }, { admin }), { status: 422 });
+    await threads.reply(confirmedId, { ...payload, mode: 'notice', expectedRevision: 1 }, { admin });
+    assert.equal(mail.at(-1).to, contact.email);
+    assert.ok(!mail.at(-1).text.includes(payload.body));
     console.log('PASS', repository.constructor.name, 'legacy ownership, private notes, concurrent reply, email modes, OTP, follow-up and timeout');
   } finally { threads.close(); }
 }

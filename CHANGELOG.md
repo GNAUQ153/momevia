@@ -6,6 +6,8 @@
 
 ## Unreleased - Hộp thư hỗ trợ và phản hồi qua email (2026-12-16)
 
+- Biểu mẫu hỏi lại địa chỉ trước khi tạo đơn. Chọn sửa sẽ giữ nội dung và ảnh. Khi chưa bật gửi thư, người gửi có thể chủ động lưu đơn không gửi email. Với địa chỉ khác tài khoản, chỉ gửi thư xác nhận và thông báo chung sau khi người dùng đồng ý. Migration `047_support_contact_confirmation` lưu lựa chọn này. Hỗ trợ kết nối trực tiếp Resend.
+- Khi lưu thành công đơn mới, Momevia gửi email xác nhận gồm mã đơn, giờ tiếp nhận tại Việt Nam, trạng thái và đường dẫn theo dõi. Khách vẫn tạo đơn không cần OTP. Nếu dịch vụ thư gặp lỗi, đơn đã lưu vẫn có hiệu lực.
 - Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.
 - Tại `/admin/support`, người nhận xử lý có thể trả lời riêng với ghi chú nội bộ. Email mặc định chỉ thông báo. Nội dung chỉ gửi khi Admin chọn rõ và email đơn hỗ trợ thông thường khớp với địa chỉ tài khoản đã xác minh.
 - Khách gửi yêu cầu ngay, chỉ xác minh khi tra cứu lại. Biểu mẫu tự điền email đã xác minh và cho phép đính kèm ảnh, bổ sung mã đơn hàng hoặc đường dẫn thiệp tùy chủ đề.

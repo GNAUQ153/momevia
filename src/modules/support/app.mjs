@@ -6,11 +6,11 @@ import { SupportService } from './support.service.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { createModerationService } from './moderation.mjs';
 import { Conversations } from './conversations.mjs';
-import { mailRelay } from '../../shared/mail-relay.mjs';
+import { supportMailer } from '../../shared/mail-relay.mjs';
 
 export function createApp(config = environment(), {
   resolveUser, resolveReport, mysqlClient, adminAudit, listAssignees, validateAssignee, lookupModerationGift,
-  getAccount, sendSupportMail = mailRelay(config.supportMailUrl, config.supportMailToken, 'SUPPORT_MAIL_URL'),
+  getAccount, sendSupportMail = supportMailer(config),
 } = {}) {
   const { requests: repo } = createRepositories(mysqlClient);
   const attempts = new RateLimiter({ limit: 5, windowMs: 600_000 });

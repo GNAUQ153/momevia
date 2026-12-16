@@ -85,14 +85,22 @@ export class SupportService {
 
   async auditEvents() { return this.repo.auditEvents?.() ?? []; }
 
-  async create(data, user, ip) {
+  async create(data, user, ip, locale = 'vi') {
     const name = sanitizeText(data.name, 60);
     if (Object.hasOwn(data, 'accountId') && data.accountId !== (user?.sub || null))
       throw localizedError(409, 'errors.support.accountChanged');
-    const account = user?.sub ? await this.getAccount?.(user.sub) : null;
+    const account = user?.sub ? await this.getAccount?.(user.sub) ??
+      (Object.hasOwn(user, 'contactEmail') ? { email: user.contactEmail } : null) : null;
     const verified = account?.emailVerifiedAt ? account.email : user?.verifiedContact;
     const email = sanitizeText(verified || data.email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw localizedError(400, 'errors.auth.invalidEmail');
+    const alternate = Boolean(user?.sub && !verified && account &&
+      account.email?.trim().toLowerCase() !== email);
+    const confirmed = typeof data.confirmedEmail === 'string' && data.confirmedEmail.trim().toLowerCase() === email;
+    if ((alternate || Object.hasOwn(data, 'accountId') || Object.hasOwn(data, 'confirmedEmail')) && !confirmed)
+      throw localizedError(409, 'errors.support.confirmEmail');
+    if (confirmed && !this.conversations?.sendMail && data.allowWithoutMail !== true)
+      throw localizedError(409, 'errors.support.mailChanged');
     const topic = sanitizeText(data.topic, 80);
     if (topic === withdrawalTopic && (typeof user?.sub !== 'string' || !user.sub)) throw localizedError(401, 'errors.unauthorized');
     if (privacyTopics.includes(topic) && (data.reportKind || data.reportId)) throw localizedError(400, 'errors.validation');
@@ -102,6 +110,7 @@ export class SupportService {
       id: randomUUID(),
       code: `HT-${new Date().getFullYear()}-${randomUUID().slice(0,8).toUpperCase()}`,
       userId: user?.sub || null,
+      ...(alternate && confirmed && { contactConfirmed: true }),
       name,
       email,
       topic,
@@ -119,7 +128,15 @@ export class SupportService {
     const context = await supportContext(data, ticket, this.baseUrl);
     if (context) ticket.context = context;
     await this.repo.insert(ticket);
-    return { code: ticket.code, status: ticket.status };
+    if (confirmed && data.allowWithoutMail === true)
+      return { code: ticket.code, status: ticket.status, receipt: 'off' };
+    // Keep the original response for older clients. The confirmation dialog also shows delivery status.
+    const contact = account ?? (user?.verifiedContact ? { email: user.verifiedContact } : null);
+    const delivery = this.conversations?.sendReceipt(ticket, locale, contact).catch(() => {
+      console.warn('Support receipt unavailable.');
+      return 'unknown';
+    });
+    return { code: ticket.code, status: ticket.status, ...(confirmed && { receipt: await delivery || 'off' }) };
   }
   async updateRequest(user, id, data) {
     if (user.role !== 'admin') throw localizedError(403, 'errors.support.handleDenied');

@@ -18,6 +18,14 @@ const isNotPrivacy = `BINARY topic NOT IN (${privacyPlaceholders})`;
 export class MySqlSupportRepository {
   constructor(client = new MySqlClient()) { this.client = client; }
 
+  async confirmationAvailable() {
+    if (!this.hasConfirmation) {
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['047_support_contact_confirmation']);
+      this.hasConfirmation = rows.length > 0;
+    }
+    return this.hasConfirmation;
+  }
+
   async contextAvailable() {
     if (!this.hasContext) {
       const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['046_support_context']);
@@ -150,7 +158,8 @@ export class MySqlSupportRepository {
   }
 
   async workItem(id) {
-    const [[row]] = await this.client.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=?`, [id]);
+    const confirmation = await this.confirmationAvailable() ? ', contact_confirmed AS contactConfirmed' : '';
+    const [[row]] = await this.client.execute(`SELECT ${detailColumns}${confirmation} FROM support_requests WHERE id=?`, [id]);
     return row ? asWorkItem(row) : null;
   }
 
@@ -199,10 +208,11 @@ export class MySqlSupportRepository {
     const values = identityMysql ? '?, ?, ?, NULL, ?, ?, ?, ?, ?, ?' : '?, ?, NULL, ?, ?, ?, ?, ?, ?, ?';
     const reportColumns = ticket.reportKind ? ', report_kind, report_target' : '';
     const reportParameters = ticket.reportKind ? ', ?, ?' : '';
+    const saveConfirmation = ticket.contactConfirmed && await this.confirmationAvailable();
     const insertRequest = client => client.execute(`
       INSERT INTO support_requests
-        (id, code, user_id, legacy_user_id, name, email, topic, message, status, created_at${reportColumns})
-      VALUES (${values}${reportParameters})
+        (id, code, user_id, legacy_user_id, name, email, topic, message, status, created_at${reportColumns}${saveConfirmation ? ', contact_confirmed' : ''})
+      VALUES (${values}${reportParameters}${saveConfirmation ? ', TRUE' : ''})
     `, [ticket.id, ticket.code, ticket.userId, ticket.name,
       ticket.email, ticket.topic, ticket.message, ticket.status, utcDate,
       ...(ticket.reportKind ? [ticket.reportKind, ticket.reportTarget] : [])]);

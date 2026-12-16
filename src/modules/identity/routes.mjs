@@ -231,7 +231,8 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     const user = await sessions.find(body.token);
     if (user && body.supportContact === true) {
       const account = await service.users.get(user.sub);
-      if (account?.emailVerifiedAt) return sendJson(res, 200, { user: { ...user, verifiedContact: account.email } });
+      return sendJson(res, 200, { user: { ...user, contactEmail: account?.email ?? null,
+        ...(account?.emailVerifiedAt && { verifiedContact: account.email }) } });
     }
     sendJson(res, 200, { user });
   });

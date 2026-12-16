@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ 32 file CSS không còn selector nào khớp với giao diện (khoảng 185 KB). Gồm CSS của các kiểu quà cũ (vườn trà, thiệp pop-up, giấy xúc giác, phong bì giấy thật, hộp quà khối, đồ vật thủ công/tự nhiên/chiều sâu, thiệp 3D, video tại chỗ), trình sửa Canvas cũ (Fabric, thanh công cụ, khôi phục bản nháp, khám phá, cắt ảnh, âm thanh, nhạc theo dịp) và trang chủ cũ (hành trình, hành trình người gửi, bản mobile cũ). Bundle CSS nhỏ đi tương ứng.
-- Gỡ module hành trình trang chủ (`journey.js`). Module này vẫn được nạp nhưng không chạy vì khối hành trình đã bỏ khỏi trang chủ. Gỡ view quản trị cũ (`pages/admin.js`, `ui/role-workspace.js`) cùng hành động nhận/xử lý yêu cầu hỗ trợ chỉ view đó dùng. Trang Hỗ trợ trong khu quản trị dùng luồng riêng, không đổi.
-- Gỡ bốn file chuyển tiếp `web/js/api.js`, `icons.js`, `legal.js`, `qr.js`. Không module nào còn import các file này.
-- Khoá ngôn ngữ của các phần đã gỡ còn giữ, sẽ dọn ở đợt sau. Không có migration, không đổi dữ liệu. Triển khai Hostinger là đủ; file cũ còn trong `public_html` không ảnh hưởng vì trang không còn tải.
+- Gỡ 4.317 khoá ngôn ngữ không còn được gọi ở cả `vi.json` và `en.json` (còn 4.858 khoá, hai file vẫn cùng thứ tự). Nhóm lớn nhất là chữ của kho mẫu cũ (`templates.*`, `stories.*`, `signature.templates.*`), trình sửa Canvas/Fabric cũ (`editor.*`, `adminLibrary.*`), quà tương tác cũ (`gift.interactions`, `gift.builder`, `gift.legacy`, `drive`, `moments`), bảng giá, hoàn tiền và đơn mẫu cũ, cùng khối hành trình trang chủ.
+- Phần từ điển tiếng Việt đóng gói trong JS giảm từ khoảng 763 KB xuống 419 KB (khi nén gzip: từ khoảng 155 KB xuống 91 KB), nên trang tải nhẹ hơn. File tiếng Anh tải riêng cũng nhỏ đi gần một nửa.
+- Khoá được giữ nếu mã còn gọi nguyên văn, qua tiền tố ghép động (như `` `cardStudio.template.${id}.name` ``) hoặc qua tiền tố đứng riêng. Dữ liệu đã lưu không chứa tên khoá; nếu thiếu bản dịch tiếng Anh, giao diện tự dùng bản tiếng Việt.
+- Không có migration, không đổi dữ liệu. Máy chủ cũng đọc file ngôn ngữ nên triển khai Railway trước, rồi Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `260ca6e` - chore: gỡ khoá ngôn ngữ không còn dùng (2026-12-17)
 - `0b38b40` - chore: gỡ CSS và module không còn chạy (2026-12-17)
 - `cc889ae` - Merge pull request #99 from GNAUQ153:fix/share-preview-studio (2026-12-16)
 - `f3cb54b` - chore: gỡ code kho mẫu cũ không còn chạy (2026-12-16)
 - `16228a5` - Merge origin/main into main and retain support and Creator cleanup release notes (2026-12-16)
 - `aaf2990` - feat(support): add optional phone contact and admin-controlled email receipts (2026-12-16)
-- `63678d6` - fix(studio): improve dark mode contrast in the text toolbar (2026-12-16)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

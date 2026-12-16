@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Máy chủ bỏ hàm tạo quà từ mẫu cũ trong dịch vụ quà (không còn route nào gọi, nếu gọi cũng luôn trả 410) cùng bộ giới hạn tốc độ và lớp "kho mẫu đã ngừng" đi kèm. Báo cáo nội dung chỉ còn nhận loại `gift`; giao diện từ lâu chỉ gửi báo cáo thiệp. Yêu cầu hỗ trợ cũ đã lưu không đổi.
-- Gỡ CSS của kho mẫu, trang chi tiết mẫu, bảng giá, trang kết quả thanh toán mẫu, kệ mẫu theo mùa và hiệu ứng dựng trang chủ cũ (9 file). Bundle production không còn dùng các class này. Ba quy tắc còn dùng (khung khôi phục mật khẩu, khối chia sẻ, bộ lọc hộp thư) được chuyển sang `auth-pages.css` và `gift.css`, giữ nguyên thứ tự ưu tiên.
-- Gỡ module trang chủ không còn được nạp (`home-construction`, `letter-demo`, `template-price`), fixture mẫu cũ, hai kịch bản kiểm thử tạo thiết kế từ mẫu và ba script dọn dữ liệu một lần đã chạy xong trên production (tháng 12/2026).
-- Không cần migration, không đổi dữ liệu. Triển khai: deploy Railway, sau đó Hostinger.
+- Ảnh đại diện khi chia sẻ liên kết thiệp dùng thiết kế phong thư đã gửi, gồm màu nền và các chi tiết trang trí được hỗ trợ.
+- Trong Card Studio, người gửi có thể chọn hình dáng, kích thước và mép giấy xé, đặt hiệu ứng chuyển trang và thêm tờ giấy rời vào phong thư.
+- Khi cùng một tài khoản mở bản nháp trên hai thiết bị, thay đổi đã lưu tự cập nhật ở cả hai. Hệ thống tự gộp các phần sửa độc lập và hỏi người gửi chọn nội dung nếu hai thiết bị sửa trùng một phần.
+- Triển khai máy chủ và giao diện cùng phiên bản. Không cần migration.
 
 **Các commit gần nhất trên `main`:**
 
+- `cc889ae` - Merge pull request #99 from GNAUQ153:fix/share-preview-studio (2026-12-16)
 - `f3cb54b` - chore: gỡ code kho mẫu cũ không còn chạy (2026-12-16)
 - `16228a5` - Merge origin/main into main and retain support and Creator cleanup release notes (2026-12-16)
 - `aaf2990` - feat(support): add optional phone contact and admin-controlled email receipts (2026-12-16)
 - `63678d6` - fix(studio): improve dark mode contrast in the text toolbar (2026-12-16)
 - `4df1a1f` - feat(studio): edit invitation details, typography and countdowns with live previews (2026-12-16)
-- `ad50fd5` - feat(player): render countdowns, detail paper and interactive invitation blocks (2026-12-16)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

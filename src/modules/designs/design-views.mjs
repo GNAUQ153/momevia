@@ -22,7 +22,7 @@ export function repairDraftTitle(title) {
 
 export function designView(d) {
   const document = copy(d.document);
-  return { id: d.id, title: repairDraftTitle(d.title), source: copy(d.source), policy: copy(d.policy), purpose: d.provenance?.purpose, revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
+  return { id: d.id, title: repairDraftTitle(d.title), source: copy(d.source), policy: copy(d.policy), revision: d.revision, schemaVersion: document.schemaVersion, document, documentHash: d.documentHash,
     ...(d.provenance?.startingLocale ? { startingLocale: d.provenance.startingLocale } : {}),
     ...(d.provenance?.selectedCardTemplate ? { selectedCardTemplate: d.provenance.selectedCardTemplate } : {}),
     ...(d.provenance?.publishedEdit ? { publishedEdit: { slug: d.provenance.publishedEdit.slug } } : {}),

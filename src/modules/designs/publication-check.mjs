@@ -15,7 +15,7 @@ const preflightCopy = (path, code, messageKey, messageParams) => ({
 // Callback đọc dữ liệu có thể đến từ transaction xuất bản, không tự mở repository mới.
 // Kho mẫu, Creator và quyền mẫu trả phí đã gỡ: mọi bản nháp Card Studio đều được phép gửi khi đủ nội dung.
 export async function checkPublication(design, { getAsset, assetExists, config, delivery, existingPublication, anonymous = false }) {
-  if (design.source?.kind === 'template' || design.provenance?.purpose === 'creator')
+  if (design.source?.kind === 'template')
     throw canvasError(410, 'LEGACY_DRAFT_RETIRED', 'Bản nháp từ kho mẫu cũ không còn gửi được. Hãy tạo thiết kế mới bằng Card Studio.');
   const blockers = []; const authorization = { status: 'allowed', reasonCodes: [] };
   const { document } = designView(design);

@@ -42,7 +42,7 @@ export async function localVideoBody(req){
 export class LocalVideoAssetsService{
  constructor(designs){this.designs=designs;}
  async upload(user,designId,mutationId,input){
-  requireLocalVideo();const d=this.designs;d.requireEdit();uuid(mutationId);const design=await d.get(user,designId);if(design.provenance?.purpose==='creator')throw canvasError(403,'VIDEO_SENDER_ONLY','Video local chỉ dùng cho thiệp cá nhân.');
+  requireLocalVideo();const d=this.designs;d.requireEdit();uuid(mutationId);await d.get(user,designId);
   const video=validateLocalWebm(input),hex=createHash('sha256').update(`${user.sub}:${designId}:video:${mutationId}`).digest('hex').slice(0,32).split('');hex[12]='5';hex[16]='8';const h=hex.join(''),id=`${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
   const contentHash='sha256:'+createHash('sha256').update(video.bytes).digest('hex'),existing=await d.repository.getAsset(user.sub,id);
   if(existing){if(existing.contentHash!==contentHash)throw canvasError(409,'ASSET_MUTATION_CONFLICT','Mã tải video đã dùng cho tệp khác.');if(d.assetExists(existing))return this.view(existing);}

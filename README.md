@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.
-- Tại `/admin/support`, người nhận xử lý có thể trả lời riêng với ghi chú nội bộ. Email mặc định chỉ thông báo. Nội dung chỉ gửi khi Admin chọn rõ và email đơn hỗ trợ thông thường khớp với địa chỉ tài khoản đã xác minh.
-- Khách gửi yêu cầu ngay, chỉ xác minh khi tra cứu lại. Biểu mẫu tự điền email đã xác minh và cho phép đính kèm ảnh, bổ sung mã đơn hàng hoặc đường dẫn thiệp tùy chủ đề.
-- Chạy migration `045_support_messages` và `046_support_context`, cấu hình kênh gửi thư và cập nhật backend, giao diện theo [hướng dẫn vận hành](docs/SUPPORT_INBOX.md). Không tự gửi email cho đơn cũ.
+- Trang quản trị **Lượt truy cập và hành trình thiệp** bỏ khung "Đơn thanh toán đã xác minh" (Giao dịch thật / thử nghiệm). Khung này đếm sự kiện của luồng mua mẫu cũ đã gỡ ngày 12/12 nên luôn hiện 0; số đơn Gói thiệp đã thanh toán xem ở trang Đơn Gói thiệp.
+- Máy chủ thống kê không còn nhận loại sự kiện `paid_sandbox`/`paid_production` và báo cáo bỏ trường `verifiedSettlements`. Không cần migration; dòng sự kiện cũ (nếu có) giữ nguyên trong database.
+- Triển khai: deploy Railway rồi đưa giao diện lên Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `ba27bed` - chore(admin): gỡ khung Đơn thanh toán đã xác minh luôn bằng 0 ở trang hành trình (2026-12-16)
 - `69c069f` - feat(support): add email replies and a secure support inbox (2026-12-16)
 - `6b9eefa` - Merge pull request #98 from GNAUQ153/feat/momevia-flash-sale-wip-20261215 (2026-12-16)
 - `c9acc7d` - fix(gifts): ảnh chia sẻ thiệp không còn lệch và thiếu ảnh trên Safari iPhone (2026-12-15)
 - `02e2f67` - feat(card-plan): link thanh toán hết hạn sau 5 phút, máy chủ tự đóng đơn chưa thanh toán (2026-12-15)
 - `a9b6305` - Implement feature X to enhance user experience and optimize performance (2026-12-15)
-- `fde6ece` - docs(changelog): ghi bù thay đổi 08–15/12 và bắt PR sửa code phải ghi CHANGELOG (2026-12-15)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

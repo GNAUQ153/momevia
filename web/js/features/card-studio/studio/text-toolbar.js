@@ -1,7 +1,7 @@
 import { t } from '../../../core/i18n.js';
 import { selectControl } from '../../../ui/select.js';
 import { html } from '../render/paint.js';
-import { swatches } from './controls.js';
+import { canRefresh, swatches } from './controls.js';
 import { icon } from './icons.js';
 
 // Thanh định dạng chữ gọn kiểu trình thiết kế: cỡ chữ, độ đậm, màu, B/I/U/S/Aa, căn lề, giãn chữ và giãn dòng.
@@ -125,7 +125,7 @@ function stepper({ className, label, symbol, limits, step, digits, read, write, 
       current = read(design);
       minus.disabled = current <= limits[0];
       plus.disabled = current >= limits[1];
-      if (globalThis.document.activeElement !== input) show(current);
+      if (canRefresh(input)) show(current);
     },
   };
 }

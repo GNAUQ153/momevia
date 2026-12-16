@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 
 let sequence = 0;
 const nextId = () => `cs-control-${++sequence}`;
+export const canRefresh = input => document.activeElement !== input || input.hasAttribute('data-live-refresh');
 
 export function field(label, control, hint) {
   const node = html('div', 'cs-field');
@@ -83,7 +84,7 @@ export function swatches({ label, colors, read, write, custom, limit = 9 }) {
       }
       rainbow.classList.toggle('is-active', !matched);
       rainbow.style.setProperty('--swatch', value || '#ffffff');
-      if (document.activeElement !== input && value) input.value = value;
+      if (canRefresh(input) && value) input.value = value;
     },
   };
 }
@@ -265,7 +266,7 @@ export function slider({ label, min, max, step = 1, read, write, format = value 
     node: field(label, node),
     update(design) {
       const value = read(design);
-      if (document.activeElement !== input) input.value = String(value);
+      if (canRefresh(input)) input.value = String(value);
       output.textContent = format(value);
     },
   };
@@ -282,7 +283,7 @@ export function textInput({ label, read, write, max, multiline = false, placehol
     input,
     update(design) {
       const value = read(design) ?? '';
-      if (document.activeElement !== input && input.value !== value) input.value = value;
+      if (canRefresh(input) && input.value !== value) input.value = value;
     },
   };
 }

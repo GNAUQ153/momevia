@@ -9,6 +9,7 @@ import { giftOwnerLinks } from '../gifts/links.mjs';
 import { requestLocale } from '../../shared/locale.mjs';
 import { AudioAssetsService, audioBody, sfxCatalog, librarySound } from './audio.service.mjs';
 import { MusicAssetsService, musicBody } from './music.service.mjs';
+import { registerLiveChanges } from './live-changes.mjs';
 
 export function streamAsset(res, file) {
   return streamPrivateAsset(res, file);
@@ -32,6 +33,7 @@ function checkDraftOwner(input, actor) {
 export function registerDesignRoutes(router, { service, assets, resolveUser, config, writeLimit, activity = null }) {
   const audio=new AudioAssetsService(service),video=new LocalVideoAssetsService(service),music=new MusicAssetsService(service);
   const user = req => resolveUser(req, config.jwtSecret);
+  const announce = registerLiveChanges(router, service, user);
   const writeUser = async (req, res) => {
     const actor = await user(req);
     requireWriteCapacity(writeLimit, actor.sub, res);
@@ -86,7 +88,7 @@ export function registerDesignRoutes(router, { service, assets, resolveUser, con
     const actor = await writeUser(req, res);
     const input = await parseJson(req, 600000);
     checkDraftOwner(input, actor);
-    const result = await service.save(actor, params.id, input);
+    const result = await service.save(actor, params.id, input, announce);
     working(actor);
     sendJson(res, 200, result);
   });

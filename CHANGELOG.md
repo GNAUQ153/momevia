@@ -1,3 +1,10 @@
+## Unreleased - Ảnh chia sẻ, hình giấy và đồng bộ thiệp (2026-12-16)
+
+- Ảnh đại diện khi chia sẻ liên kết thiệp dùng thiết kế phong thư đã gửi, gồm màu nền và các chi tiết trang trí được hỗ trợ.
+- Trong Card Studio, người gửi có thể chọn hình dáng, kích thước và mép giấy xé, đặt hiệu ứng chuyển trang và thêm tờ giấy rời vào phong thư.
+- Khi cùng một tài khoản mở bản nháp trên hai thiết bị, thay đổi đã lưu tự cập nhật ở cả hai. Hệ thống tự gộp các phần sửa độc lập và hỏi người gửi chọn nội dung nếu hai thiết bị sửa trùng một phần.
+- Triển khai máy chủ và giao diện cùng phiên bản. Không cần migration.
+
 ## Unreleased - Gỡ code kho mẫu cũ không còn chạy, đợt 1 (2026-12-16)
 
 - Máy chủ bỏ hàm tạo quà từ mẫu cũ trong dịch vụ quà (không còn route nào gọi, nếu gọi cũng luôn trả 410) cùng bộ giới hạn tốc độ và lớp "kho mẫu đã ngừng" đi kèm. Báo cáo nội dung chỉ còn nhận loại `gift`; giao diện từ lâu chỉ gửi báo cáo thiệp. Yêu cầu hỗ trợ cũ đã lưu không đổi.

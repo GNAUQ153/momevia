@@ -136,7 +136,8 @@ export function registerRoutes(router, { config, globalReplies, unlockLimit, ser
     sendJson(res, 200, { gift: await readerView(req, params.slug, url) });
   });
   async function sharePreview({ req, res, params }) {
-    return sendGiftSharePreview(req, res, await service.sharePreview(params.slug));
+    const gift = await service.sharePreview(params.slug);
+    return sendGiftSharePreview(req, res, gift, ref => service.previewSticker(gift, ref));
   }
   router.on('GET', '/gifts/:slug/share-preview.jpg', sharePreview);
   router.on('HEAD', '/gifts/:slug/share-preview.jpg', sharePreview);

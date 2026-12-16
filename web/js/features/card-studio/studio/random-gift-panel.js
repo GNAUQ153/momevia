@@ -4,7 +4,7 @@ import { CARD_LIMITS, elementId } from '../../../shared/card-studio/model.js';
 import { addPrize, GIFT_MODES, prizeGroups, removePrize, setPrizeWeight } from '../../../shared/card-studio/random-gift.js';
 import { icon } from './icons.js';
 import { html } from '../render/paint.js';
-import { button, choices, section } from './controls.js';
+import { button, canRefresh, choices, section } from './controls.js';
 
 const label = (key, params) => t('cardStudio.randomGift.' + key, params);
 
@@ -120,7 +120,7 @@ export function randomGiftPanel(target, api, set) {
     list.append(entry);
     odds.append(chance);
     return { entry, chance, update(prize, index, count) {
-      if (document.activeElement !== name) name.value = prize.name;
+      if (canRefresh(name) && name.value !== prize.name) name.value = prize.name;
       name.setAttribute('aria-label', label('number', { number: index + 1 }));
       quantity.querySelector('span').textContent = '×' + prize.entries.length;
       quantity.title = label('another', { name: prize.name });
@@ -130,7 +130,7 @@ export function randomGiftPanel(target, api, set) {
       upload.title = t(prize.assetId ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload') + ' · ' + prize.name;
       upload.setAttribute('aria-label', upload.title);
       title.textContent = prize.name;
-      if (document.activeElement !== weight) weight.value = String(prize.weight / 100);
+      if (canRefresh(weight)) weight.value = String(prize.weight / 100);
       weight.disabled = count === 1;
       clear.hidden = image.hidden = thumb.hidden = !prize.assetId;
       for (const node of [image, thumb]) {

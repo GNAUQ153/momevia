@@ -56,6 +56,7 @@ export function cardResourceUses(design) {
   add('music', design.music?.trackId, 'backgroundMusic');
   card(design.card, 'main');
   for (const page of design.pages ?? []) if (page.card) card(pageViewCard(design, page.id), page.id);
+  if (design.items.paper) card(design.items.paper.card, 'paper');
   for (const block of design.details?.blocks ?? []) if (!block.assetId) add('music', block.trackId, 'music:' + block.id);
   return refs;
 }

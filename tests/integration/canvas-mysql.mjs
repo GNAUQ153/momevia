@@ -126,6 +126,8 @@ try {
     winningSave=results[0].status==='fulfilled'?input:input2;
     const ack=await repo2.save(owner,design.id,winningSave);
     assert.equal(ack.replayed,true); assert.equal(ack.savedRevision,2);
+    assert.equal(await repo.currentRevision(owner, design.id), 2);
+    await assert.rejects(repo2.currentRevision(other, design.id), { status: 404 });
     await assert.rejects(repo.save(owner,design.id,{...winningSave,requestHash:'bad'}),{status:409});
     design=await repo.get(owner,design.id);
   });

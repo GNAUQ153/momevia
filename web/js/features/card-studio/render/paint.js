@@ -9,8 +9,22 @@ let sequence = 0;
 
 export const uid = prefix => `cs-${prefix}-${++sequence}`;
 
+// The same SVG drawing functions also run without a browser for public JPEGs.
+// Keep the tree as data until the server has resolved its local image references.
+class SvgElement {
+  constructor(tag, attrs = {}) {
+    this.tag = tag;
+    this.attrs = { ...attrs };
+    this.children = [];
+  }
+  setAttribute(key, value) { this.attrs[key] = String(value); }
+  removeAttribute(key) { delete this.attrs[key]; }
+  append(...children) { this.children.push(...children); }
+  cloneNode() { return new SvgElement(this.tag, this.attrs); }
+}
+
 export function svg(tag, attrs = {}, ...children) {
-  const item = document.createElementNS(SVG_NS, tag);
+  const item = typeof document === 'undefined' ? new SvgElement(tag) : document.createElementNS(SVG_NS, tag);
   for (const [key, value] of Object.entries(attrs)) if (value != null) item.setAttribute(key, String(value));
   for (const child of children) if (child) item.append(child);
   return item;
@@ -247,7 +261,7 @@ export function cssGradient(color, { end, angle }) {
   return 'linear-gradient(' + angle + 'deg, ' + color + ', ' + end + ')';
 }
 
-function svgGradient(defs, color, { end, angle }, { x = 0, y = 0, width, height }) {
+export function svgGradient(defs, color, { end, angle }, { x = 0, y = 0, width, height }) {
   const radians = angle * Math.PI / 180;
   const dx = Math.sin(radians);
   const dy = -Math.cos(radians);

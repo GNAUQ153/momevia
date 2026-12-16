@@ -1,6 +1,7 @@
 import { isRecoveryEnvelope } from "./recovery-guards.js";
 import { browserStorage, createRecoveryBackup } from './recovery-storage.js';
 import { createTabRevisionSync } from "./tab-sync.js";
+import { applyChanges, mergeDraft } from './live-merge.js';
 import { t } from "../../core/i18n.js";
 
 const networkRetryDelays = [5000, 15000, 30000];
@@ -16,6 +17,7 @@ export function createSaveSession({
   recoveryStorage = globalThis.window ? browserStorage('sessionStorage') : storage,
   backup = createRecoveryBackup(userId, design.id),
   onStatus = () => {},
+  live = null,
   debounceMs = 900,
   makeId = () => globalThis.crypto.randomUUID(),
   makeTabId = () => globalThis.crypto.randomUUID(),
@@ -33,6 +35,7 @@ export function createSaveSession({
   let recoveryPersisted = false, lastSavedAt = null;
   let recoveryVersion = 0, recoveryUnavailable = false;
   let networkRetries = 0;
+  let integrating = false, overlap = null, firstChange = 0, lastWrite = 0;
   // sessionStorage được cô lập theo tab; tránh tab B xóa nháp chưa lưu của tab A.
   const key = `momevia:canvas:recovery:v2:${userId}:${design.id}`;
   const legacyKey = `momevia:canvas:recovery:v1:${userId}:${design.id}`;
@@ -50,6 +53,8 @@ export function createSaveSession({
     createId: makeTabId,
     onRevision(nextRevision) {
       if (disposed || nextRevision <= revision) return;
+      // Live editors receive authenticated operations, including other tabs.
+      if (live) return;
       latestOtherRevision = Math.max(latestOtherRevision, nextRevision);
       // Không tạo recovery giả cho tab đang sạch.
       if (dirty() || pending || flight) recovery();
@@ -62,6 +67,7 @@ export function createSaveSession({
     const item = {
       designId: design.id, ownerId: userId, revision, schemaVersion: 1,
       value: store.get(), pending, savedAt: Date.now(),
+      ...(live ? { base: JSON.parse(saved) } : {}),
     };
     recoveryPersisted = false;
     try {
@@ -100,11 +106,66 @@ export function createSaveSession({
       error,
       recoveryPersisted,
       recoveryUnavailable,
+      overlap: Boolean(overlap),
       lastSavedAt,
     });
   }
   function dirty() {
     return JSON.stringify(store.get()) !== saved;
+  }
+  function valid(value) {
+    if (!value || typeof value.title !== 'string' || !value.title.trim() || value.title.length > 120) return false;
+    try { live.validate(value.document); return true; } catch { return false; }
+  }
+  function integrate(remote, preference) {
+    if (disposed || remote.id !== design.id || !Number.isSafeInteger(remote.revision) || remote.revision <= revision) return false;
+    const base = JSON.parse(saved);
+    const next = { title: remote.title, document: remote.document };
+    const local = store.get();
+    const merged = mergeDraft(base, local, next, preference);
+    const validMerge = valid(merged.value);
+    if (!validMerge || (merged.conflicts.length && !preference)) {
+      clearTimeout(timer);
+      overlap = merged.conflicts.length && !preference ? remote : null;
+      recovery();
+      setStatus('conflict');
+      return false;
+    }
+    overlap = null;
+    revision = remote.revision;
+    documentHash = remote.documentHash;
+    saved = JSON.stringify(next);
+    integrating = true;
+    try {
+      store.integrate(merged.value, previous => {
+        const item = mergeDraft(base, previous, next);
+        return !item.conflicts.length && valid(item.value) ? item.value : null;
+      });
+    } finally { integrating = false; }
+    if (dirty()) {
+      recovery();
+      setStatus('dirty');
+      if (!flight) schedule();
+    } else {
+      clearTabRecovery();
+      setStatus('clean');
+    }
+    return true;
+  }
+  async function receive(update) {
+    if (flight) await flight;
+    const blocked = () => disposed || pending || flight || !['clean', 'dirty'].includes(status) || live.busy?.();
+    if (blocked() || update.revision <= revision) return;
+    if (update.previous === revision && update.baseHash === documentHash && update.revision === revision + 1 &&
+        Array.isArray(update.operations)) {
+      const value = applyChanges(JSON.parse(saved), update.operations);
+      if (valid(value)) {
+        integrate({ ...value, id: design.id, revision: update.revision, documentHash: update.documentHash });
+        return;
+      }
+    }
+    const remote = await live.load();
+    if (!blocked()) integrate(remote);
   }
   function schedule() {
     clearTimeout(timer);
@@ -115,10 +176,26 @@ export function createSaveSession({
       setStatus("offline");
       return;
     }
-    if (!disposed && !["conflict", "session-expired"].includes(status))
-      timer = setTimeout(() => save().catch(() => {}), debounceMs);
+    let delay = debounceMs;
+    if (live) {
+      // Bound latency even during continuous typing. Share the account's
+      // write budget between devices and leave capacity for uploads.
+      const now = Date.now();
+      firstChange ||= now;
+      delay = Math.max(0, lastWrite + 750 - now, Math.min(150, firstChange + 400 - now));
+    }
+    function flush() {
+      if (disposed) return;
+      if (live?.composing?.()) {
+        timer = setTimeout(flush, 150);
+        return;
+      }
+      save({ auto: true }).catch(() => {});
+    }
+    timer = setTimeout(flush, delay);
   }
   const unsubscribe = store.subscribe(() => {
+    if (integrating) return;
     if (!pending && !flight && !dirty()) {
       clearTimeout(timer);
       clearTabRecovery();
@@ -135,7 +212,7 @@ export function createSaveSession({
       setStatus(flight ? "saving" : dirty() ? "dirty" : "clean");
     schedule();
   });
-  async function write(force) {
+  async function write(force, auto) {
     if (disposed) throw new Error("Editor đã đóng.");
     if (status === 'session-expired') {
       const { user } = await request('/auth/me');
@@ -145,6 +222,7 @@ export function createSaveSession({
     // Tab khác có thể vừa lưu trong lúc kiểm tra lại tài khoản.
     if (status === "conflict")
       throw new Error(t(`editor.status.${status}`));
+    let rebases = 0;
     while (pending || dirty() || force) {
       force = false;
       if (!pending)
@@ -159,6 +237,8 @@ export function createSaveSession({
       });
       recovery();
       setStatus("saving");
+      firstChange = 0;
+      lastWrite = Date.now();
       try {
         const ack = await request(
           savePath,
@@ -175,7 +255,7 @@ export function createSaveSession({
           );
         }
         // ACK cũ không được xóa một xung đột vừa đến từ tab khác.
-        if (latestOtherRevision > ack.savedRevision) throw otherTabConflict();
+        if (!live && latestOtherRevision > ack.savedRevision) throw otherTabConflict();
         revision = ack.savedRevision;
         documentHash = ack.documentHash;
         lastSavedAt = Date.now();
@@ -183,7 +263,14 @@ export function createSaveSession({
         pending = null;
         networkRetries = 0;
         tabSync.announce(revision);
-        if (dirty()) recovery();
+        if (dirty()) {
+          recovery();
+          if (live && auto) {
+            setStatus('dirty');
+            schedule();
+            return { revision, documentHash };
+          }
+        }
         else {
           clearTabRecovery();
           try {
@@ -196,8 +283,21 @@ export function createSaveSession({
       } catch (error) {
         if (disposed) throw error;
         clearTimeout(timer);
+        if (live && error.code === 'REVISION_CONFLICT' && rebases++ < 3) {
+          try {
+            const remote = await live.load();
+            if (disposed) return;
+            // Only a definitive CAS rejection permits retiring the old mutation.
+            if (remote.id === design.id && remote.revision > revision) {
+              pending = null;
+              if (integrate(remote)) continue;
+            }
+          } catch (refreshError) {
+            error = refreshError;
+          }
+        }
         recovery();
-        if (latestOtherRevision > revision) {
+        if (!live && latestOtherRevision > revision) {
           const conflict = otherTabConflict();
           setStatus('conflict', conflict);
           throw conflict;
@@ -224,10 +324,10 @@ export function createSaveSession({
     setStatus("clean");
     return { revision, documentHash };
   }
-  function save({ force = false } = {}) {
+  function save({ force = false, auto = false } = {}) {
     clearTimeout(timer);
-    if (flight) return flight;
-    flight = write(force).finally(() => {
+    if (flight) return live && !auto ? flight.then(result => dirty() ? save({ force }) : result) : flight;
+    flight = write(force, auto).finally(() => {
       flight = null;
     });
     return flight;
@@ -246,6 +346,11 @@ export function createSaveSession({
   }
   return {
     save,
+    receive,
+    async resolveOverlap(preference) {
+      if (!overlap || !['local', 'remote'].includes(preference)) return;
+      if (integrate(overlap, preference)) return save();
+    },
     acceptMetadataRevision(previous, next) {
       if (disposed) return;
       if (revision !== previous || next !== previous + 1 || latestOtherRevision > next || dirty() || pending || flight) {
@@ -284,6 +389,19 @@ export function createSaveSession({
     restore(item) {
       if (!isRecoveryEnvelope(item, { userId, designId: design.id }))
         throw new Error("Dữ liệu phục hồi không hợp lệ hoặc không thuộc tài khoản này.");
+      if (live && item.revision < revision && valid(item.base)) {
+        const current = { ...JSON.parse(saved), id: design.id, revision, documentHash };
+        saved = JSON.stringify(item.base);
+        revision = item.revision;
+        documentHash = null;
+        integrating = true;
+        try { store.replace(item.value, '', { record: false }); } finally { integrating = false; }
+        if (!item.pending) {
+          integrate(current);
+          return;
+        }
+        // Replay an uncertain write first, even across multiple later revisions.
+      }
       if (
         item.revision !== revision &&
         !(item.pending && item.pending.expectedRevision + 1 === revision)
@@ -298,7 +416,7 @@ export function createSaveSession({
       pending = item.pending ? structuredClone(item.pending) : null;
       networkRetries = 0;
       recovery();
-      if (latestOtherRevision > revision) {
+      if (!live && latestOtherRevision > revision) {
         setStatus('conflict', otherTabConflict());
         return;
       }

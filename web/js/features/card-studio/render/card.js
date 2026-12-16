@@ -5,12 +5,13 @@ import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js
 import { containUtility } from '../../../shared/card-studio/utility-layout.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
-import { html, mix, paperLayers, patternPaint, svg, textureOverlay } from './paint.js';
+import { html, mix, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
 import { renderUtility } from './utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
 import { renderRandomGift } from './random-gift.js';
 import { inkLayer, inkPath } from './ink.js';
 import { curvedText } from './curved-text.js';
+import { fitPaperContent, paperGeometry } from './paper-shape.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -192,10 +193,14 @@ export function applyCardResponseTheme(node, card, config, signal) {
 function deckle({ width, height }) {
   const jag = (index, amplitude) => Math.sin(index * 12.9898) * 43758.5453 % 1 * amplitude;
   const points = [];
-  for (let x = 0; x <= width; x += 12) points.push([x, Math.abs(jag(x, 3))]);
-  for (let y = 0; y <= height; y += 12) points.push([width - Math.abs(jag(y + 7, 3)), y]);
-  for (let x = width; x >= 0; x -= 12) points.push([x, height - Math.abs(jag(x + 3, 3))]);
-  for (let y = height; y >= 0; y -= 12) points.push([Math.abs(jag(y + 11, 3)), y]);
+  points.push([5, 5]);
+  for (let x = 8; x < width - 8; x += 8) points.push([x, 2 + Math.abs(jag(x, 9))]);
+  points.push([width - 5, 5]);
+  for (let y = 8; y < height - 8; y += 8) points.push([width - 2 - Math.abs(jag(y + 7, 9)), y]);
+  points.push([width - 5, height - 5]);
+  for (let x = width - 8; x > 8; x -= 8) points.push([x, height - 2 - Math.abs(jag(x + 3, 9))]);
+  points.push([5, height - 5]);
+  for (let y = height - 8; y > 8; y -= 8) points.push([2 + Math.abs(jag(y + 11, 9)), y]);
   return `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
 }
 function scallop({ width, height }, inset, radius) {
@@ -216,9 +221,19 @@ function paper(card, height = CARD_SIZE.height) {
   const size = { width, height };
   const root = svg('svg', { class: 'cs-card__paper', viewBox: ['0', '0', width, height].join(' '), 'aria-hidden': 'true' });
   const defs = svg('defs');
-  const outer = svg('rect', { width, height, rx: 6 });
+  const path = paperGeometry(card).path;
+  const torn = card.border === 'deckle';
+  const outer = path ? svg('path', { d: path }) : svg('rect', { width, height, rx: 6 });
   let shape = outer;
   root.append(defs);
+  const surface = torn ? svg('g') : root;
+  if (torn && path) {
+    const id = uid('deckle');
+    defs.append(svg('filter', { id, x: '-4%', y: '-4%', width: '108%', height: '108%' },
+      svg('feTurbulence', { type: 'fractalNoise', baseFrequency: '.045', numOctaves: 2, seed: 7, result: 'fibers' }),
+      svg('feDisplacementMap', { in: 'SourceGraphic', in2: 'fibers', scale: 18, xChannelSelector: 'R', yChannelSelector: 'G' })));
+    surface.setAttribute('filter', `url(#${id})`);
+  }
   if (Object.hasOwn(PRINTED_BORDERS, card.border)) {
     // Lớp giấy bo tròn phủ lên vải, chừa viền đều theo chiều rộng thiệp.
     const inset = width * (card.borderThickness ?? 4) / 100;
@@ -231,12 +246,31 @@ function paper(card, height = CARD_SIZE.height) {
     const backing = outer.cloneNode();
     backing.setAttribute('fill', christmas ? '#ddd2b3' : card.paper);
     root.append(backing, cloth, textureOverlay(defs, 'linen', outer), textureOverlay(defs, 'grain', outer));
-    shape = svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
+    shape = path ? svg('path', { d: path, transform: `translate(300 420) scale(${1 - inset / 300}) translate(-300 -420)` })
+      : svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
   }
-  if (card.border === 'deckle') shape = svg('path', { d: deckle(size) });
-  root.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
+  if (!path && card.border === 'deckle') shape = svg('path', { d: deckle(size) });
+  surface.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34,
     patternOpacity: Object.hasOwn(ANIMAL_SKINS, card.pattern) ? (card.skinOpacity ?? DEFAULT_SKIN_OPACITY) / 100 : 1 }));
+  if (torn) {
+    const edge = shape.cloneNode();
+    edge.setAttribute('fill', 'none');
+    edge.setAttribute('stroke', card.borderColor);
+    edge.setAttribute('stroke-opacity', '.35');
+    edge.setAttribute('stroke-width', '1.5');
+    surface.append(edge);
+    root.append(surface);
+  }
+  if (path) {
+    if (!torn && card.border !== 'none' && !Object.hasOwn(PRINTED_BORDERS, card.border)) {
+      for (const scale of card.border === 'double' ? [.94, .91] : [.94]) {
+        root.append(svg('path', { d: path, fill: 'none', stroke: card.borderColor, 'stroke-width': 2,
+          transform: `translate(300 420) scale(${scale}) translate(-300 -420)` }));
+      }
+    }
+    return root;
+  }
   const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
   if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: height - 44, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
     svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-width': .85 })));
@@ -298,6 +332,8 @@ export class CardView {
   render(design) {
     this.#event = design.event;
     const card = design.card;
+    this.element.toggleAttribute('data-torn', card.border === 'deckle');
+    fitPaperContent(this.element, card);
     this.#tone = detailColors(card);
     this.#mainStyle = card.mainStyle;
     if (this.element.dataset.detailTheme !== card.detailTheme) {
@@ -310,7 +346,7 @@ export class CardView {
       delete this.element.dataset.detailTheme;
     }
     const layer = html('div', 'cs-card__elements');
-    if (card.border === 'deckle') {
+    if (card.border === 'deckle' && !paperGeometry(card).path) {
       layer.style.setProperty('--cs-sticker-clip', 'path("' + deckle(CARD_SIZE) + '")');
     }
     for (const [index, model] of card.elements.entries()) {

@@ -23,7 +23,7 @@ import { EnvelopeStickerEditor } from './envelope-stickers.js';
 import { ZOOM_MAX, ZOOM_MIN, ZoomControl, nextZoomPreset } from './zoom-control.js';
 import { bindPanelDrag, railPager } from './mobile-tools.js';
 import { icon } from './icons.js';
-import { remapCardMedia } from '../../../shared/card-studio/model.js';
+import { PAPER_ITEM_ID, remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './section-picker.js';
 import { GIFT_BOX_MODE, GIFT_BOX_PRIZES } from './random-gift-panel.js';
@@ -103,6 +103,7 @@ export class CardStudio {
   #stageButtons = [];
   #pageStrip = null;
   #pageAdd = null;
+  #pageTurn;
   #pageShape = '';
   #detailsPage = 'hub';
   #envelopeTools;
@@ -259,7 +260,8 @@ export class CardStudio {
         mutate(design, next.document);
         page.elements = page.elements.map(containUtility);
       }, label, options));
-    const find = (design, id) => cardPages(design).flatMap(page => pageCard(design, page.id).elements).find(item => item.id === id);
+    const find = (design, id) => cardPages(design).flatMap(page => pageCard(design, page.id).elements).find(item => item.id === id)
+      ?? design.items.paper?.card.elements.find(item => item.id === id);
     // Nơi chứa danh sách quà: phần tử Random Gift trên thiệp, hoặc Hộp quà trong phong thư.
     const prizeHost = (design, id) => (id === GIFT_BOX_PRIZES ? design.items.gift ?? null : find(design, id)?.props ?? null);
     const pageUpdate = (mutate, options) => update((design, document) => {
@@ -313,6 +315,12 @@ export class CardStudio {
     }
     const writeItem = (key, item, mediaKind) => update((design, document) => {
       const old = design.items[key];
+      if (key === 'paper' && !item) {
+        const before = assetIds(document);
+        delete design.items.paper;
+        releaseUnusedAssets(document, before);
+        return;
+      }
       const previous = [old?.assetId, old?.posterId, ...(old?.photoAssetIds ?? [])].filter(Boolean);
       if (item) {
         const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate, tint, size, note } = old ?? {};
@@ -810,7 +818,7 @@ export class CardStudio {
           const index = design.pages.findIndex(page => page.id === id);
           const copy = structuredClone(pageCard(design, id));
           for (const element of copy.elements) element.id = elementId();
-          design.pages.splice(index + 1, 0, { id: copyId, title: design.pages[index].title, card: copy });
+          design.pages.splice(index + 1, 0, { ...design.pages[index], id: copyId, card: copy });
         });
         if (cardPages(studio.#document().cardStudio).some(page => page.id === copyId)) studio.#selectPage(copyId);
       },
@@ -1455,6 +1463,7 @@ export class CardStudio {
       this.#experience.reset({ restoreFocus: !leavingEffects, animateSeal: tab === 'envelope' });
       this.#experience.envelope.rotateTo(0, 0);
     } else this.#experience.closeItem();
+    if (this.#pageId === PAPER_ITEM_ID && !CARD_TABS.has(tab)) this.#pageId = 'main';
     this.#tab = tab;
     this.#syncPage();
     if (keepPanel) this.#syncRail();
@@ -1619,6 +1628,7 @@ export class CardStudio {
   #goToStage(stage, { fromEnvelope = false } = {}) {
     this.#select(null);
     this.#cardOpenedFromEnvelope = fromEnvelope;
+    if (this.#pageId === PAPER_ITEM_ID) this.#pageId = 'main';
     // Bấm Thiệp chính khi đang soạn trang tự tạo: quay về thiệp chính.
     this.#detailsPage = 'hub';
     this.#showTab(stage, { keepPanel: true });
@@ -1663,9 +1673,10 @@ export class CardStudio {
           this.#showTab(drawing ? 'draw' : 'details', { keepPanel: true });
         }, { signal: this.#signal });
         return button;
-      }), this.#pageAdd);
+      }), this.#pageAdd, this.#pageTurn);
     }
     this.#pageAdd.disabled = cardPages(design).length >= CARD_LIMITS.pages;
+    this.#pageTurn.hidden = pages.length < 2;
     const current = this.#customPage() ? this.#detailsPage : 'main';
     for (const chip of this.#pageStrip.querySelectorAll('[data-page]')) {
       if (chip.dataset.page === current) chip.setAttribute('aria-current', 'page');
@@ -2006,6 +2017,17 @@ export class CardStudio {
         picker?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
       });
     }, { signal: this.#signal });
+    this.#pageTurn = html('button', 'cs-page-chip', icon('sliders', 15), caption('span', '', message('cardStudio.turn.title')));
+    this.#pageTurn.type = 'button';
+    this.#pageTurn.addEventListener('click', () => {
+      this.#select(null);
+      this.#showTab(this.#customPage() ? 'details' : 'card');
+      const fold = this.#panelBody.querySelector('[data-page-transition]');
+      if (!fold) return;
+      fold.open = true;
+      fold.querySelector('select')?.focus({ preventScroll: true });
+      fold.scrollIntoView({ block: 'nearest' });
+    }, { signal: this.#signal });
     this.#pageStrip = html('div', 'cs-page-strip');
     this.#pageStrip.setAttribute('role', 'group');
     setAttr(this.#pageStrip, 'aria-label', message('cardStudio.page.strip'));
@@ -2087,7 +2109,8 @@ export class CardStudio {
       this.#panelTitle.replaceChildren(back, html('span', 'cs-panel__name', built.title));
       this.#panel = built;
     } else {
-      this.#panelTitle.replaceChildren(html('span', 'cs-panel__name', t(`cardStudio.tf.group.${groupOf(this.#tab)}`)));
+      const panelName = this.#pageId === PAPER_ITEM_ID ? 'cardStudio.tf.section.loose-paper' : `cardStudio.tf.group.${groupOf(this.#tab)}`;
+      this.#panelTitle.replaceChildren(html('span', 'cs-panel__name', t(panelName)));
       if (groupOf(this.#tab) === 'envelope') {
         this.#panelTitle.append(caption('span', 'cs-panel__mobile-title', message('cardStudio.panel.envelope')));
       }
@@ -2177,7 +2200,8 @@ export class CardStudio {
     const document = this.#document();
     const design = document.cardStudio;
     this.element.dataset.mode = design.mode;
-    if (!cardPages(design).some(page => page.id === this.#pageId)) this.#pageId = cardPages(design)[0].id;
+    if (!(this.#pageId === PAPER_ITEM_ID && design.items.paper) && !cardPages(design).some(page => page.id === this.#pageId))
+      this.#pageId = cardPages(design)[0].id;
     // Hoàn tác làm mất trang tự tạo đang mở (hoặc làm nó xuất hiện lại): dựng lại khung theo trang hiện có.
     const before = this.element.dataset.view;
     this.#syncPage();

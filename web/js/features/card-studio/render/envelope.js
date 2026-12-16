@@ -172,9 +172,8 @@ function insidePaper(defs, { envelope, liner }, { body, flap }) {
   ];
 }
 
-function pocketFace(design, closeOnEdge) {
+export function pocketSvg(envelope, closeOnEdge = false) {
   const { root, defs } = canvas();
-  const envelope = design.envelope;
   const { color } = envelope;
   const light = lighten(color, .26);
   const dark = darken(color, .31);
@@ -200,7 +199,7 @@ function pocketFace(design, closeOnEdge) {
       'clip-path': contactClip(defs, ENVELOPE_POCKET_PATHS),
     }));
   }
-  return face('cs-env__pocket', root);
+  return root;
 }
 
 function stickerLayer(models, assetUrl) {
@@ -217,10 +216,9 @@ function stickerLayer(models, assetUrl) {
   return layer;
 }
 
-function flapFaces(design, stickers, assetUrl) {
-  const flap = FLAPS[design.envelope.shape] ?? FLAPS.classic;
+export function flapSvg(envelope) {
+  const flap = FLAPS[envelope.shape] ?? FLAPS.classic;
   const outer = canvas();
-  const envelope = design.envelope;
   const { color } = envelope;
   const shadow = darken(color, .75);
   const light = lighten(color, .25);
@@ -232,6 +230,12 @@ function flapFaces(design, stickers, assetUrl) {
       svg('path', { d: flap.d, fill: shadow, opacity: .32, filter: blur(outer.defs, 3.8), transform: 'translate(0 5)' })),
     ...surface(outer.defs, svg('path', { d: flap.d }), envelope, edgeShade));
 
+  return outer.root;
+}
+
+function flapFaces(design, stickers, assetUrl) {
+  const flap = FLAPS[design.envelope.shape] ?? FLAPS.classic;
+  const outer = flapSvg(design.envelope);
   const inner = canvas();
   inner.root.append(
     // The home demo uses the flap outline as its click target after the paper settles.
@@ -239,7 +243,7 @@ function flapFaces(design, stickers, assetUrl) {
     svg('g', { transform: `translate(${W} 0) scale(-1 -1)` },
       ...insidePaper(inner.defs, design, { flap: true })));
   const node = html('div', 'cs-env__flap');
-  node.append(face('cs-env__flap-out', outer.root, stickerLayer(stickers, assetUrl)), face('cs-env__flap-in', inner.root));
+  node.append(face('cs-env__flap-out', outer, stickerLayer(stickers, assetUrl)), face('cs-env__flap-in', inner.root));
   return { node, seal: flap.seal };
 }
 
@@ -250,7 +254,7 @@ export const SEAL_MARKS = Object.freeze({
   bow: 'M50 50C40 38 28 40 30 48C32 56 42 54 50 50ZM50 50C60 38 72 40 70 48C68 56 58 54 50 50ZM46 50L40 66M54 50L60 66',
 });
 
-const MOMEVIA_MARK = '/assets/momevia-mark.webp';
+export const MOMEVIA_MARK = '/assets/momevia-mark.webp';
 
 function waxSeal(color) {
   const mark = html('span', 'cs-seal__wax');
@@ -390,11 +394,12 @@ export class EnvelopeView {
     this.#sealHolder = html('button', 'cs-env__seal');
     this.#sealHolder.type = 'button';
     if (options.label) this.#sealHolder.setAttribute('aria-label', options.label);
-    if (options.onClose) {
+    if (options.closeLabel && options.onClose) {
       this.#closeFlap = html('button', 'cs-env__close-flap');
       this.#closeFlap.type = 'button';
       this.#closeFlap.hidden = true;
       this.#closeFlap.setAttribute('aria-label', options.closeLabel);
+      this.#closeFlap.addEventListener('click', options.onClose, { signal: options.signal });
     }
     this.element.append(this.body);
     if (!options.staticOpen) this.#bind();
@@ -455,7 +460,6 @@ export class EnvelopeView {
     this.#flap = flap.node;
     if (this.#closeFlap) {
       const lining = this.#flap.querySelector('.cs-env__flap-in');
-      lining.append(this.#closeFlap);
       lining.addEventListener('click', () => {
         if (!this.#closeFlap.hidden) this.#options.onClose();
       }, { signal: this.#options.signal });
@@ -467,11 +471,12 @@ export class EnvelopeView {
     this.#sealHolder.dataset.kind = design.seal.kind;
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
-    const pocket = pocketFace(design, this.#options.closeOnEdge);
+    const pocket = face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge));
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
     this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocket, stickers, this.#flap,
-      this.#sealHolder, ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
+      this.#sealHolder, ...(this.#closeFlap ? [this.#closeFlap] : []),
+      ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();

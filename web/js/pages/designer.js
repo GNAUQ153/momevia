@@ -6,6 +6,7 @@ import { validateDocument } from "../shared/canvas/index.js";
 import { CARD_MUSIC_LIMITS, createDetails } from "../shared/card-studio/model.js";
 import { createEditorStore } from "../features/canvas-editor/store.js";
 import { createSaveSession } from "../features/canvas-editor/session.js";
+import { watchDraft } from '../features/canvas-editor/live-watch.js';
 import { renderCanvasConflictReview } from "../features/canvas-editor/conflict-review.js";
 import { describeSaveFeedback } from "../features/canvas-editor/save-feedback.js";
 import { hasPendingEditorWork } from "../features/canvas-editor/editor-guards.js";
@@ -56,6 +57,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   let planStatus = null;
   let studio = null, sendNotice = null, studioLifetime = null, assetPending = false, publishing = false, creating = false, closePreview = null;
   let leaveWait = null;
+  let composing = false;
+  main.addEventListener('compositionstart', () => { composing = true; }, { signal });
+  main.addEventListener('compositionend', () => { composing = false; }, { signal });
+  const liveBusy = () => composing || assetPending || publishing || Boolean(main.querySelector(':active'));
 
   main.classList.add("editor-main");
   main.replaceChildren(node("section", { class: "editor-loading", role: "status" }, message("editor.loading")));
@@ -134,8 +139,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     actions.querySelector('[data-login-again]').hidden = info.status !== "session-expired";
     actions.querySelector('[data-editor-action="retry-save"]').hidden = info.status === "conflict";
     actions.querySelector('[data-editor-action="server-view"]').hidden = info.status !== "conflict";
-    actions.querySelector('[data-editor-action="server-reload"]').hidden = info.status !== "conflict";
-    if (info.error) {
+    actions.querySelector('[data-editor-action="server-reload"]').hidden = info.status !== "conflict" || info.overlap;
+    for (const control of actions.querySelectorAll('[data-live-choice]')) control.hidden = !info.overlap;
+    if (info.error && !info.overlap) {
       photoError = null;
       const banner = main.querySelector(".editor-error");
       banner.hidden = false;
@@ -163,21 +169,29 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       node("a", { class: "btn btn--dark", href: "/design/new", "data-link": "" }, message("cardStudio.retired.action"))));
   }
 
-  function render() {
+  function render(change) {
     if (!studio || disposed) return;
     if (catalogPath && studio.element.dataset.mode && studio.element.dataset.mode !== store.get().document.cardStudio.mode) {
       shell();
       renderSaveFeedback(describeSaveFeedback(session, message));
       return;
     }
-    studio.render();
+    const active = globalThis.document.activeElement;
+    const remote = change?.kind === 'remote';
+    if (remote && closePreview) {
+      closePreview();
+      toast(message('editor.live.previewChanged'));
+    }
+    const refresh = remote && active && main.contains(active);
+    if (refresh) active.dataset.liveRefresh = '';
+    try { studio.render(); } finally { if (refresh) delete active.dataset.liveRefresh; }
     if (!catalogPath) sendNotice.sync(store.get().document);
     for (const [name, enabled] of [["undo", store.canUndo], ["redo", store.canRedo]]) {
       const control = main.querySelector(`[data-editor-action="${name}"]`);
       if (control) control.disabled = !enabled;
     }
     const title = main.querySelector(".editor-title");
-    if (title && title !== globalThis.document.activeElement) title.value = store.get().title;
+    if (title && (title !== active || (remote && title.value.trim() !== store.get().title))) title.value = store.get().title;
     const mode = main.querySelector('[data-set-mode]');
     if (mode) mode.value = store.get().document.cardStudio.mode;
   }
@@ -203,6 +217,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
           message('editor.interface.loginAgain')),
         button(message("editor.interface.retrySave"), "retry-save"),
         button(message("editor.interface.viewServer"), "server-view"),
+        node('span', { 'data-live-choice': '', hidden: true, role: 'alert' }, message('editor.live.overlap')),
+        button(message('editor.live.mine'), 'keep-local', { 'data-live-choice': '', hidden: true }),
+        button(message('editor.live.theirs'), 'keep-remote', { 'data-live-choice': '', hidden: true }),
         button(message("editor.interface.useServer"), "server-reload")),
     ];
     if (design.publishedEdit) {
@@ -285,7 +302,11 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       return;
     }
     store = createEditorStore(design);
-    session = createSaveSession({ design, store, request, savePath: designPath() + '/save', userId: ownerId, onStatus: saveStatus });
+    const live = !catalogPath && ownerId ? {
+      load: async () => (await loadDesign()).design, validate: validateDocument, busy: liveBusy,
+      composing: () => composing,
+    } : null;
+    session = createSaveSession({ design, store, request, savePath: designPath() + '/save', userId: ownerId, onStatus: saveStatus, live });
     const current = session;
     const recovery = await current.loadRecovery();
     if (disposed || current !== session) return;
@@ -304,6 +325,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       } else session.clearRecovery();
     } else if (recovery) session.clearRecovery();
     if (!session.dirty) renderSaveFeedback(describeSaveFeedback(session, message));
+    if (live) watchDraft({ session, request, path: designPath(), busy: liveBusy,
+      signal: AbortSignal.any([signal, studioLifetime.signal]) });
   }
 
   // Tên mặc định của bản nháp mới: tên bộ thiết kế và giờ tạo, để các bản nháp không trùng tên nhau.
@@ -500,7 +523,9 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       const review = catalogPath ? [] : invitationReviewFields(store.get().document);
       if (review.length && (!await reviewInvitation(review) || disposed)) return;
       if (design.publishedEdit && (!confirmCard(store.get().document) || !globalThis.confirm(t('gift.contentEdit.confirm', editCount())))) return;
+      const reviewed = store.sequence;
       const saved = await flushSave();
+      if (reviewed !== store.sequence) throw new Error(t('editor.preflight.changed'));
       if (design.publishedEdit) {
         if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
         markStatus('editor.status.publishing', 'saving');
@@ -661,6 +686,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     if (name === "retry-save" || name === "save-draft") return flushSave();
     if (name === "preview") return openPreview();
     if (name === "publish") return publish();
+    if (name === 'keep-local' || name === 'keep-remote')
+      return session.resolveOverlap(name === 'keep-local' ? 'local' : 'remote');
     if (name === "server-view") {
       const current = (await loadDesign()).design;
       const dialog = renderCanvasConflictReview({ local: store.get(), remote: current, localRevision: session.revision });

@@ -97,6 +97,16 @@ async function createCardGift(base, cookie, { access = { open: 'link', send: 'li
     assetId = uploaded.data.asset.id;
     design.document.assets.push({ assetId, kind: 'image' });
     design.document.cardStudio.card.elements.find(element => element.type === 'image').props.assetId = assetId;
+    design.document.cardStudio.envelope.stickers.push({
+      id: 'qa-front', type: 'sticker', x: 160, y: 260, width: 80, height: 80, rotation: 0,
+      props: { sticker: 'uploaded-image', assetId },
+    });
+    const studio = design.document.cardStudio;
+    const loosePhoto = structuredClone(studio.card.elements.find(element => element.type === 'image'));
+    loosePhoto.id = 'loose-photo';
+    studio.items.paper = { kind: 'paper', card: { ...studio.card, paperShape: 'heart', paperSize: 70, elements: [loosePhoto] } };
+    studio.pages = [{ id: 'main', title: '', transition: 'fade' },
+      { id: 'second', title: 'Next', transition: 'stack', card: { ...studio.card, paperShape: 'square', paperSize: 120, elements: [] } }];
   }
   for (const [key, value] of Object.entries({ recipientName: 'Mai', senderName: 'An', message: 'Quà kiểm thử cô lập', ...copy }))
     design.document.bindings[key].value = value;
@@ -107,6 +117,10 @@ async function createCardGift(base, cookie, { access = { open: 'link', send: 'li
   });
   assert.equal(saved.status, 200);
   const current = (await request(base, `/api/designs/designs/${design.id}`, { cookie })).data.design;
+  if (photo) {
+    assert.deepEqual(current.document.cardStudio.items.paper, design.document.cardStudio.items.paper);
+    assert.deepEqual(current.document.cardStudio.pages, design.document.cardStudio.pages);
+  }
   const preflight = await request(base, `/api/designs/designs/${design.id}/preflight`, { method: 'POST', cookie, body: { expectedRevision: current.revision } });
   assert.equal(preflight.data.canPublish, true);
   const published = await request(base, '/api/gifts/gifts/from-design', {
@@ -265,6 +279,10 @@ async function startFixture() {
   console.log('PASS  Login/logout through loopback aliases and configured tunnel; foreign origins rejected');
   await runAuthBoundary(base, request, sessionCookie(seededLogin));
   console.log('PASS  Auth boundary: blocked writes do not change session, private responses are no-store');
+  if (process.argv.includes('--live-editor') || process.argv.includes('--browser')) {
+    const { checkLiveEditor } = await import('../browser/live-editor.mjs');
+    await checkLiveEditor(base, loginBody);
+  }
   if (process.argv.includes('--browser')) {
     const { runCardInboxBrowser } = await import('../browser/card-inbox.mjs');
     const inboxSender = await request(base, '/api/auth/register', { method: 'POST', localAddress: '127.0.0.1', body: {
@@ -350,6 +368,11 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   const photo = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'red' } }).png().toBuffer();
   const { gift: created, assetId } = await createCardGift(base, cookie, { photo });
   const slug = created.slug;
+  const shared = (await request(base, `/api/gifts/gifts/${slug}`)).data.gift.documentSnapshot.cardStudio;
+  assert.equal(shared.items.paper.card.paperShape, 'heart');
+  assert.equal(shared.items.paper.card.elements[0].props.assetId, assetId);
+  assert.equal(shared.pages[1].transition, 'stack');
+  assert.equal(shared.pages[1].card.paperSize, 120);
   const mine = await request(base, '/api/gifts/gifts/mine', { cookie });
   assert(mine.data.gifts.some(item => item.slug === slug));
   const loaded = await request(base, `/api/gifts/gifts/${slug}/assets/${assetId}`);
@@ -371,6 +394,8 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   assert.equal(preview.headers['content-type'], 'image/jpeg');
   const { width, height, format } = await sharp(preview.bytes).metadata();
   assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: 'jpeg' });
+  const [r, g, b] = await sharp(preview.bytes).extract({ left: 522, top: 393, width: 1, height: 1 }).raw().toBuffer();
+  assert.ok(r > 220 && g < 40 && b < 40, 'uploaded red sticker on the published envelope');
   const previewHead = await request(base, previewRoute, { ...crawler, method: 'HEAD' });
   assert.equal(previewHead.status, 200);
   assert.equal(previewHead.headers['content-type'], 'image/jpeg');
@@ -650,7 +675,7 @@ async function runMonolith({ base, env, backend }) {
 try {
   const topology = await startFixture();
   if (legacy) await runLegacy(topology);
-  else await runMonolith(topology);
+  else if (!process.argv.includes('--live-editor')) await runMonolith(topology);
 } catch (error) {
   console.error(logs);
   throw error;

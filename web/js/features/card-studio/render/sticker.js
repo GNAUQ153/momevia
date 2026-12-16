@@ -47,9 +47,7 @@ function tintSticker(root, artwork, tint) {
   });
   const filter = svg('filter', { id, 'color-interpolation-filters': 'sRGB' },
     svg('feColorMatrix', { type: 'saturate', values: 0 }), svg('feComponentTransfer', {}, ...channels));
-  const defs = root.querySelector(':scope > defs') ?? svg('defs', {});
-  defs.append(filter);
-  if (!defs.parentNode) root.prepend(defs);
+  root.append(svg('defs', {}, filter));
   artwork.setAttribute('filter', 'url(#' + id + ')');
 }
 
@@ -72,7 +70,7 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
     const photo = photoWindow && photoAssetIds?.[0] && assetUrl?.(photoAssetIds[0]);
     const video = photoWindow && videoAssetId && assetUrl?.(videoAssetId);
     // Studio nhận ảnh thả vào khung có ô ảnh; ô trống hiện cảnh minh họa để người dùng biết chỗ đặt ảnh.
-    if (photoWindow) art.dataset.photoFrame = '';
+    if (photoWindow) art.setAttribute('data-photo-frame', '');
     if (photoWindow && !photo && !video && emptyFrame) {
       const clip = uid('frame-opening');
       const { gradient, scene } = framePlaceholder(photoWindow, clip);
@@ -113,8 +111,9 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
     root.style.setProperty('--cs-loops', String(loops));
   }
   const shadow = uid('sticker-shadow');
-  root.append(svg('defs', {}, svg('filter', { id: shadow, x: '-20%', y: '-20%', width: '140%', height: '140%' },
-    svg('feDropShadow', { dx: 0, dy: 1.6, stdDeviation: 1.4, 'flood-color': '#3a2030', 'flood-opacity': .22 }))));
+  const defs = svg('defs', {}, svg('filter', { id: shadow, x: '-20%', y: '-20%', width: '140%', height: '140%' },
+    svg('feDropShadow', { dx: 0, dy: 1.6, stdDeviation: 1.4, 'flood-color': '#3a2030', 'flood-opacity': .22 })));
+  root.append(defs);
   const cut = svg('g', { filter: `url(#${shadow})`, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
   const art = svg('g', { 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
   let movingCut, movingArt, joint;
@@ -128,7 +127,7 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
         movingArt = svg('g', attrs);
         if (joint === 'sheet') {
           const slotClip = uid('print-slot');
-          root.querySelector('defs').append(svg('clipPath', { id: slotClip }, svg('rect', { x: 12, y: 55, width: 78, height: 40 })));
+          defs.append(svg('clipPath', { id: slotClip }, svg('rect', { x: 12, y: 55, width: 78, height: 40 })));
           cut.append(svg('g', { 'clip-path': `url(#${slotClip})` }, movingCut));
           art.append(svg('g', { 'clip-path': `url(#${slotClip})` }, movingArt));
         } else {
@@ -145,10 +144,12 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
       'stroke-dasharray': part.dash, pathLength: part.pathLength, class: joint === 'lower-sand' ? 'cs-sand-bed' : null }));
     if (part.printWindow) {
       const frames = printFrames(photoAssetIds, assetUrl);
-      root.dataset.printCount = String(frames.length);
-      root.style.setProperty('--cs-print-count', String(frames.length));
-      root.style.setProperty('--cs-print-passes', loops === 'infinite' ? 'infinite' : String(loops * frames.length));
-      movingArt.append(...frames);
+      if (root.style) {
+        root.dataset.printCount = String(frames.length);
+        root.style.setProperty('--cs-print-count', String(frames.length));
+        root.style.setProperty('--cs-print-passes', loops === 'infinite' ? 'infinite' : String(loops * frames.length));
+        movingArt.append(...frames);
+      } else movingArt.append(frames[0]);
     }
   }
   if (sticker.motion === 'turn') root.append(svg('g', { class: 'cs-sticker__moving', 'data-part': 'glass-case' }, cut, art));

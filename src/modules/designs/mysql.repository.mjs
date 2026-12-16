@@ -75,6 +75,14 @@ export class MySqlDesignsRepository {
     );
     return rows.map(row => ({ id: row.id, title: row.title }));
   }
+  async currentRevision(ownerId, id) {
+    const [[row]] = await this.client.execute(
+      'SELECT revision FROM designs WHERE id=? AND owner_id=? AND archived_at IS NULL',
+      [id, ownerId],
+    );
+    if (!row) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
+    return Number(row.revision);
+  }
   async get(ownerId, id) {
     const [rows] = await this.client.execute(
       "SELECT * FROM designs WHERE id=? AND owner_id=? AND archived_at IS NULL LIMIT 1",

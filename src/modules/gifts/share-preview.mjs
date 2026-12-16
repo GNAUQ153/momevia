@@ -1,123 +1,132 @@
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { escapeHtml } from '../../../web/js/shared/locale.js';
-import { ENVELOPE_POCKET_PATHS, FLAPS, SEAL_MARKS } from '../../../web/js/features/card-studio/render/envelope.js';
-import { createPatternPaint, darken, lighten } from '../../../web/js/features/card-studio/render/paint.js';
+import { ENVELOPE_SIZE, STICKER_IDS, stickerById, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
+import { FLAPS, MOMEVIA_MARK, flapSvg, onFlap, pocketSvg, renderSeal } from '../../../web/js/features/card-studio/render/envelope.js';
+import { SVG_NS, svg } from '../../../web/js/features/card-studio/render/paint.js';
+import { renderSticker } from '../../../web/js/features/card-studio/render/sticker.js';
 import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/paper-prints.js';
+import { shareBackground } from './share-background.mjs';
 
+const bounds = { width: 1200, height: 630 };
 const defaultPalette = { paper: '#e7a6bc', background: '#f9e8ef', seal: '#b54d76' };
 const legacyPalettes = {
   sunshine: ['#efbc79', '#fff1d6'], amber: ['#e4ae67', '#fff1d6'], coral: ['#e3998f', '#fce9e4'],
   sage: ['#a4b99b', '#edf2e7'], mint: ['#9fcbb7', '#e8f6ef'],
   navy: ['#627093', '#e7eaf4'], sky: ['#91b6d7', '#eaf5ff'],
 };
-const builtInArt = new Map([
+const builtInArt = new Set([
+  ...STICKER_IDS.map(id => stickerById(id)?.src).filter(Boolean),
   ...Object.keys(ANIMAL_SKINS).map(skinAsset),
-  '/assets/momevia-mark.webp', '/assets/card-studio/seals/rose-relief.webp',
+  MOMEVIA_MARK, '/assets/card-studio/seals/rose-relief.webp',
   '/assets/card-studio/patterns/leopard.webp', '/assets/card-studio/patterns/leopard-bold.webp',
   '/assets/card-studio/patterns/leopard-wine.webp', '/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg',
-].map(url => [url, new URL(`../../../web${url}`, import.meta.url)]));
-const embeddedArt = new Map();
+]);
 
-function imageDataUrl(path) {
-  if (!embeddedArt.has(path)) {
-    const png = sharp(fileURLToPath(builtInArt.get(path)))
-      .resize(384, 384, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
-      .then(bytes => `data:image/png;base64,${bytes.toString('base64')}`)
-      .catch(() => { embeddedArt.delete(path); return ''; });
-    embeddedArt.set(path, png);
-  }
-  return embeddedArt.get(path);
-}
-
-function svg(tag, attrs, ...children) {
-  const properties = Object.entries(attrs).filter(([, value]) => value != null)
-    .map(([key, value]) => ` ${key}="${escapeHtml(value)}"`).join('');
-  return `<${tag}${properties}>${children.join('')}</${tag}>`;
-}
-
-const color = (value, fallback) => typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value) ? value : fallback;
-
-function sealSvg(seal, y, tone) {
-  if (seal?.kind === 'none') return '';
-  if (seal?.kind === 'wax') return `<image x="262" y="${y - 38}" width="76" height="76" href="/assets/momevia-mark.webp"/>`;
-  if (seal?.kind === 'rose-relief') return `<image x="265" y="${y - 43}" width="70" height="86" href="/assets/card-studio/seals/rose-relief.webp"/>`;
-  if (seal?.kind === 'ribbon') return `<g transform="translate(237 ${y - 45}) scale(.9)">
-    <path d="M70 50C52 26 22 26 24 44C26 60 52 58 70 50ZM70 50C88 26 118 26 116 44C114 60 88 58 70 50Z
-      M66 54L54 90L62 85L67 94L72 56ZM74 54L86 90L78 85L73 94L68 56Z"
-      fill="${tone}" stroke="${darken(tone, .25)}" stroke-width="2"/>
-    <rect x="62" y="42" width="16" height="16" rx="4" fill="${darken(tone, .08)}"/>
-  </g>`;
-  const mark = Object.hasOwn(SEAL_MARKS, seal?.mark) ? seal.mark : 'heart';
-  const ink = darken(tone, .35);
-  return `<g transform="translate(265 ${y - 35}) scale(.7)">
-    <circle cx="50" cy="52" r="46" fill="${ink}" opacity=".24"/>
-    <circle cx="50" cy="50" r="44" fill="${lighten(tone, .25)}"/>
-    <circle cx="50" cy="50" r="38" fill="${tone}"/>
-    <circle cx="50" cy="50" r="30" fill="none" stroke="${ink}" stroke-width="2"/>
-    <path d="${SEAL_MARKS[mark]}" fill="${mark === 'bow' ? 'none' : ink}" stroke="${ink}" stroke-width="2"/>
-  </g>`;
-}
-
-function envelopeSvg(gift) {
+function closedDesign(gift) {
   const design = gift?.documentSnapshot?.cardStudio;
-  const envelope = design?.envelope;
-  const olderEnvelope = gift?.documentSnapshot?.envelopeStudio;
-  const legacy = Object.hasOwn(legacyPalettes, gift?.theme) ? legacyPalettes[gift.theme] : [];
-  const paper = color(envelope?.color ?? olderEnvelope?.customEnv, legacy[0] ?? defaultPalette.paper);
-  const background = color(design?.background?.color, legacy[1] ?? defaultPalette.background);
-  const seal = color(design?.seal?.color, defaultPalette.seal);
-  const flap = Object.hasOwn(FLAPS, envelope?.shape) ? FLAPS[envelope.shape] : FLAPS.classic;
-  const rules = [];
-  const defs = { append: entry => rules.push(entry) };
-  let id = 0;
-  const paint = createPatternPaint(svg, prefix => `${prefix}-${++id}`);
-  const paperPattern = paint(defs, envelope?.pattern, color(envelope?.patternColor, '#ffffff'), { size: 32, bounds: { width: 600, height: 400 } });
-  const backgroundPattern = paint(defs, design?.background?.kind, color(design?.background?.accent, '#ffffff'), { size: 56, bounds: { width: 1200, height: 630 } });
-  const pattern = (fill, attrs) => fill ? svg(attrs.d ? 'path' : 'rect', { ...attrs, fill }) : '';
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-    <defs>
-      ${rules.join('')}
-      <radialGradient id="room"><stop stop-color="${lighten(background, .32)}"/><stop offset="1" stop-color="${background}"/></radialGradient>
-      <linearGradient id="paper" x2=".83" y2="1">
-        <stop stop-color="${lighten(paper, .24)}"/><stop offset=".57" stop-color="${paper}"/><stop offset="1" stop-color="${darken(paper, .12)}"/>
-      </linearGradient>
-      <linearGradient id="flap" x2=".3" y2="1">
-        <stop stop-color="${lighten(paper, .28)}"/><stop offset="1" stop-color="${lighten(paper, .12)}"/>
-      </linearGradient>
-      <filter id="shadow" x="-25%" y="-30%" width="150%" height="165%">
-        <feGaussianBlur stdDeviation="16"/>
-      </filter>
-    </defs>
-    <rect width="1200" height="630" fill="url(#room)"/>
-    ${pattern(backgroundPattern, { width: 1200, height: 630, opacity: .7 })}
-    <g transform="translate(270 95) scale(1.1)">
-      <rect x="5" y="18" width="590" height="390" rx="18" fill="${darken(paper, .67)}" opacity=".27" filter="url(#shadow)"/>
-      <rect width="600" height="400" rx="8" fill="url(#paper)"/>
-      ${pattern(paperPattern, { width: 600, height: 400, rx: 8 })}
-      ${ENVELOPE_POCKET_PATHS.map(d => `<path d="${d}" fill="none" stroke="${darken(paper, .30)}" stroke-opacity=".36"/>`).join('')}
-      <path d="${flap.d}" fill="${darken(paper, .40)}" opacity=".20" transform="translate(0 4)"/>
-      <path d="${flap.d}" fill="url(#flap)" stroke="${darken(paper, .23)}" stroke-width="1.5" stroke-opacity=".5"/>
-      ${pattern(paperPattern, { d: flap.d, opacity: .76 })}
-      ${sealSvg(design?.seal, 400 * flap.seal, seal)}
-    </g>
-  </svg>`;
+  if (design) return design;
+  const [paper, background] = Object.hasOwn(legacyPalettes, gift?.theme) ? legacyPalettes[gift.theme] : [];
+  const custom = gift?.documentSnapshot?.envelopeStudio?.customEnv;
+  return {
+    envelope: { shape: 'classic', color: /^#[a-f\d]{6}$/i.test(custom) ? custom : paper ?? defaultPalette.paper,
+      texture: 'none', stickers: [] },
+    background: { kind: 'solid', color: background ?? defaultPalette.background },
+    seal: { kind: 'sticker', color: defaultPalette.seal, mark: 'heart' },
+  };
 }
 
-async function jpeg(gift) {
-  let art = envelopeSvg(gift);
-  const paths = [...builtInArt.keys()].filter(path => art.includes(`href="${path}"`));
-  const images = await Promise.all(paths.map(imageDataUrl));
-  for (const [index, path] of paths.entries()) art = art.replaceAll(`href="${path}"`, `href="${images[index]}"`);
-  return sharp(Buffer.from(art)).jpeg({ quality: 87 }).toBuffer();
+function place(node, x, y, width, height) {
+  for (const [key, value] of Object.entries({ x, y, width, height })) node.setAttribute(key, value);
+  return node;
 }
 
-export async function sendGiftSharePreview(req, res, gift) {
+function stickerSvg({ x, y, width, height, rotation, props }, media) {
+  const { sticker, flipX, color, accent, tint, assetId, photoAssetIds } = props;
+  const ref = studioStickerReference(sticker);
+  if (ref) media.set(stickerById(sticker).src, ref);
+  // Only the visible envelope can register media. Never traverse the enclosed card or video.
+  const art = renderSticker(sticker, { color, accent, tint, assetId, photoAssetIds, animate: false }, id => {
+    const key = 'asset:' + id;
+    media.set(key, { assetId: id });
+    return key;
+  });
+  if (!art) return null;
+  art.setAttribute('overflow', 'visible');
+  const transform = `translate(${x + width / 2} ${y + height / 2}) rotate(${rotation || 0}) scale(${flipX ? -1 : 1} 1)`;
+  return svg('g', { transform }, place(art, -width / 2, -height / 2, width, height));
+}
+
+function sealSvg(seal, y) {
+  if (seal.kind === 'none') return null;
+  const [width, height] = { wax: [109.5, 109.5], ribbon: [180, 180 / 1.4], 'rose-relief': [78, 78 * 296 / 237] }[seal.kind] ?? [102, 102];
+  const mark = seal.kind === 'wax' ? svg('image', { href: MOMEVIA_MARK }) : renderSeal(seal);
+  return place(mark, (ENVELOPE_SIZE.width - width) / 2, y - height / 2, width, height);
+}
+
+function envelopeSvg({ envelope, background, seal }, media) {
+  const defs = svg('defs', {}, svg('radialGradient', { id: 'shadow' },
+    svg('stop', { 'stop-color': '#211618', 'stop-opacity': .41 }),
+    svg('stop', { offset: .6, 'stop-color': '#2a1e1f', 'stop-opacity': .16 }),
+    svg('stop', { offset: 1, 'stop-color': '#2a1e1f', 'stop-opacity': 0 })));
+  const { width, height } = ENVELOPE_SIZE;
+  const pocket = [], flap = [];
+  for (const model of envelope.stickers) {
+    if (model.hidden) continue;
+    const art = stickerSvg(model, media);
+    if (art) (onFlap(envelope.shape, model) ? flap : pocket).push(art);
+  }
+  // Same centered, closed layout as the player. No address, insert, hint or controls.
+  const scale = Math.min(540, bounds.width * .86, bounds.height / 1.35) / width;
+  const transform = `translate(${bounds.width / 2} ${bounds.height / 2}) scale(${scale}) translate(${-width / 2} ${-height / 2})`;
+  const front = svg('g', { transform },
+    svg('ellipse', { cx: width / 2, cy: height, rx: width * .52, ry: width * .08, fill: 'url(#shadow)' }),
+    svg('rect', { width, height, rx: 8, fill: envelope.color }),
+    place(pocketSvg(envelope), 0, 0, width, height), ...pocket,
+    place(flapSvg(envelope), 0, 0, width, height), ...flap,
+    sealSvg(seal, height * FLAPS[envelope.shape].seal));
+  return svg('svg', { xmlns: SVG_NS, ...bounds }, defs, ...shareBackground(defs, background, bounds), front);
+}
+
+async function inlineImage(path, media, loadSticker) {
+  try {
+    const input = builtInArt.has(path) ? fileURLToPath(new URL('../../../web' + path, import.meta.url))
+      : media.has(path) ? await loadSticker?.(media.get(path)) : null;
+    if (!input) return '';
+    const png = await sharp(input).resize(512, 512, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+    return 'data:image/png;base64,' + png.toString('base64');
+  } catch {
+    // A retired or unavailable sticker must not prevent the rest of the preview.
+    return '';
+  }
+}
+
+function serialize(node, images) {
+  if (typeof node === 'string') return escapeHtml(node);
+  const { tag, attrs, children } = node;
+  if (tag === 'image' && !images.get(attrs.href)) return '';
+  const properties = Object.entries(attrs).map(([key, value]) =>
+    ` ${key}="${key === 'href' ? images.get(value) : escapeHtml(value)}"`).join('');
+  return `<${tag}${properties}>${children.map(child => serialize(child, images)).join('')}</${tag}>`;
+}
+
+async function jpeg(gift, loadSticker) {
+  const media = new Map(), images = new Map();
+  const root = envelopeSvg(closedDesign(gift), media);
+  function visit(node) {
+    if (node.tag === 'image') images.set(node.attrs.href, null);
+    node.children?.forEach(visit);
+  }
+  visit(root);
+  await Promise.all([...images.keys()].map(async path => images.set(path, await inlineImage(path, media, loadSticker))));
+  return sharp(Buffer.from(serialize(root, images))).jpeg({ quality: 90 }).toBuffer();
+}
+
+export async function sendGiftSharePreview(req, res, gift, loadSticker) {
   const headers = {
     'content-type': 'image/jpeg', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, noarchive',
   };
-  const image = req.method === 'HEAD' ? null : await jpeg(gift);
+  const image = req.method === 'HEAD' ? null : await jpeg(gift, loadSticker);
   if (image) headers['content-length'] = image.length;
   res.writeHead(200, headers);
   res.end(image);

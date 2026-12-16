@@ -271,12 +271,20 @@ export class GiftService {
   }
   async coverAsset(user, slug, id) {
     const gift = await this.activeCoverGift(user, slug);
+    return this.publishedImage(gift, id);
+  }
+  async publishedImage(gift, id) {
     if (!gift.documentSnapshot || !gift.assetIds?.includes(id)) throw localizedError(404, 'errors.notFound');
     const { profile, publication, repository, service } = this.canvas;
-    const asset = profile.mode === 'mysql' ? await publication.pinnedAsset(slug, id) : await repository.getAsset(gift.userId, id);
+    const asset = profile.mode === 'mysql' ? await publication.pinnedAsset(gift.slug, id) : await repository.getAsset(gift.userId, id);
     if (!asset || asset.status !== 'ready' || !['image/webp','image/png','image/jpeg'].includes(asset.mime) || !service.assetExists(asset))
       throw localizedError(404, 'errors.notFound');
     return { filePath: service.assetPath(asset), contentType: asset.mime };
+  }
+  async previewSticker(gift, { assetId, id, revision }) {
+    if (!gift || !this.openToLink(gift)) return null;
+    if (assetId) return (await this.publishedImage(gift, assetId)).filePath;
+    return this.canvas.service.studioCatalog.publicStickerMedia(id, revision);
   }
   async revoke(user, slug) {
     const gift = await this.ownGift(user, slug);

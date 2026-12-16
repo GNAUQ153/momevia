@@ -11,7 +11,7 @@ import { verifiedClockIds } from './published-event-clocks.mjs';
 const empty = () => ({ formatVersion: 1, designs: {}, creates: {}, mutations: {}, assets: {}, contexts: {}, publications: {}, versions: {}, replies: {} });
 const clone = value => structuredClone(value);
 const processQueues = new Map();
-const senderCard = draft => draft?.document?.cardStudio && draft.provenance?.purpose !== 'creator';
+const senderCard = draft => Boolean(draft?.document?.cardStudio);
 
 function trashedDraft(state, ownerId, id) {
   const draft = state.designs[id];

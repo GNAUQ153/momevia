@@ -10,7 +10,7 @@ export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping
 export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./mysql-transaction.mjs";
 
 // Chỉ bản nháp Card Studio: trình Canvas và Envelope Studio cũ đã ngừng (xem scripts/maintenance/purge-legacy-drafts.mjs).
-const senderCard = "NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator') AND JSON_CONTAINS_PATH(document,'one','$.cardStudio')";
+const senderCard = "JSON_CONTAINS_PATH(document,'one','$.cardStudio')";
 const senderDrafts = `FROM designs WHERE owner_id=? AND archived_at IS NULL AND ${senderCard}`;
 const trashedDrafts = `FROM designs WHERE owner_id=? AND archived_at IS NOT NULL AND ${senderCard}`;
 const draftColumns = 'id,title,source_kind,revision,created_at,updated_at';

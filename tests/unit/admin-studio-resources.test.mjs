@@ -59,7 +59,6 @@ test('Admin resources report bounded current drafts, pinned snapshots and matchi
     document: index === 0 ? sampleDocument : { cardStudio: { background: { kind: 'paper' } } },
   }]));
   drafts.archived = { id: 'archived', archivedAt: date, updatedAt: date, document: sampleDocument };
-  drafts.creator = { id: 'creator', provenance: { purpose: 'creator' }, updatedAt: date, document: sampleDocument };
   const { call, catalog } = await setup(t, { profile: { mode: 'json' }, repository: { read: () => ({
     designs: drafts,
     versions: { version: { document: sampleDocument } },

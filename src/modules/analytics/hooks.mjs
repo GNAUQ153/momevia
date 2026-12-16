@@ -5,7 +5,6 @@ export const sessionFrom = req => req.headers['sec-fetch-site'] === 'same-origin
   ? req.headers['x-momevia-journey-session'] : undefined;
 export function recordDraft(service, req, result, input) {
   const design = result.design;
-  if (design?.purpose === 'creator') return;
   const sourceTrial = input?.trialId ?? input?.mutationId;
   const cardStudio = input?.editor === 'card';
   const trial = (input?.trialBindings || cardStudio) && randomId(sourceTrial) && req.headers['x-momevia-journey-trial'] === sourceTrial

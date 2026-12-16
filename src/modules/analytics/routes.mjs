@@ -79,7 +79,7 @@ export function registerJourneyRoutes({ analytics, designs, gifts, resolveUser }
       const actor = await resolveUser(req);
       if (body.type === 'edit_started') {
         const design = await designs.service.get(actor, body.id);
-        if (design.provenance?.purpose !== 'creator') return done(res, analytics.record(body.type, design.id, sourceCard(design), { session }));
+        return done(res, analytics.record(body.type, design.id, sourceCard(design), { session }));
       } else {
         const gift = await gifts.service.giftsRepo.get(body.id);
         if (!gift || gift.userId !== actor.sub) throw localizedError(404, 'errors.gift.notFound');

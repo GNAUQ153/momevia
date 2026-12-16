@@ -49,7 +49,7 @@ async function jsonCounts(repository, applies) {
     return { status: 'size_limited', drafts: null, publications: null };
   const state = repository.read();
   const drafts = Object.values(state.designs)
-    .filter(draft => !draft.archivedAt && draft.document?.cardStudio && draft.provenance?.purpose !== 'creator')
+    .filter(draft => !draft.archivedAt && draft.document?.cardStudio)
     .sort((a, b) => byDate(a, b, 'updatedAt')).slice(0, usageLimit + 1);
   const publications = Object.values(state.publications).map(entry => entry.result?.gift)
     .filter(gift => state.versions?.[gift?.designVersionId]?.document?.cardStudio)
@@ -63,7 +63,6 @@ async function mysqlCounts(mysqlClient, paths, tokens) {
   const fields = 'JSON_EXTRACT(sample.document,' + args + ')';
   const matches = tokens.map(() => 'JSON_CONTAINS(' + fields + ',JSON_QUOTE(?))').join(' OR ');
   const draftSample = `SELECT document,updated_at AS sort_at,id FROM designs WHERE archived_at IS NULL
-    AND NOT (JSON_UNQUOTE(JSON_EXTRACT(provenance,'$.purpose')) <=> 'creator')
     AND JSON_CONTAINS_PATH(document,'one','$.cardStudio') ORDER BY updated_at DESC,id LIMIT ?`;
   const publishedSample = `SELECT v.document,g.created_at AS sort_at,g.id FROM gifts g JOIN design_versions v ON g.design_version_id=v.id
     WHERE JSON_CONTAINS_PATH(v.document,'one','$.cardStudio') ORDER BY g.created_at DESC,g.id LIMIT ?`;

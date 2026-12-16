@@ -1,3 +1,9 @@
+## Unreleased - Gỡ bộ lọc bản nháp Creator cũ (2026-12-16)
+
+- Máy chủ bỏ các chỗ lọc bản nháp "mẫu Creator" (`provenance.purpose = 'creator'`) ở danh sách và thùng rác bản nháp, kiểm tra trước khi gửi, tải video, thống kê tài nguyên Studio và thống kê hành trình. Production đã kiểm tra không còn bản nháp nào loại này (0 dòng), API cũng không tạo được từ khi gỡ Creator.
+- Chế độ xem bản nháp bỏ trường `purpose`. Giữ nguyên phần tương thích: link `/creator` chuyển về Khám phá, API báo 410 khi client cũ gửi `purpose`, nhật ký quản trị vẫn đọc role `creator` cũ.
+- Không cần migration. Triển khai: deploy Railway.
+
 ## Unreleased - Chi tiết thiệp mời và bộ đếm ngược (2026-12-16)
 
 - Trong chế độ tối, thanh định dạng chữ hiển thị rõ hơn các nút, ô nhập, lựa chọn màu và phông chữ.

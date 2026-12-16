@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trong chế độ tối, thanh định dạng chữ hiển thị rõ hơn các nút, ô nhập, lựa chọn màu và phông chữ.
-- Thiệp mời lưu được bảng màu trang chi tiết, kiểu chữ từng phần và liên kết với phong cách thiệp chính. Bộ đếm ngược lưu thời điểm kèm múi giờ.
-- Người nhận xem được bộ đếm ngược trong phong thư, lịch, lịch trình và album theo màu giấy đã chọn. Trắc nghiệm hiển thị phản hồi theo đáp án.
-- Trong Card Studio, người gửi có thể chỉnh từng phần của trang chi tiết, đổi phông chữ, thêm vật phẩm đếm ngược và xem trước thay đổi.
+- Máy chủ bỏ các chỗ lọc bản nháp "mẫu Creator" (`provenance.purpose = 'creator'`) ở danh sách và thùng rác bản nháp, kiểm tra trước khi gửi, tải video, thống kê tài nguyên Studio và thống kê hành trình. Production đã kiểm tra không còn bản nháp nào loại này (0 dòng), API cũng không tạo được từ khi gỡ Creator.
+- Chế độ xem bản nháp bỏ trường `purpose`. Giữ nguyên phần tương thích: link `/creator` chuyển về Khám phá, API báo 410 khi client cũ gửi `purpose`, nhật ký quản trị vẫn đọc role `creator` cũ.
+- Không cần migration. Triển khai: deploy Railway.
 
 **Các commit gần nhất trên `main`:**
 
+- `1b0d6c8` - chore(designs): gỡ bộ lọc bản nháp Creator cũ (2026-12-16)
 - `63678d6` - fix(studio): improve dark mode contrast in the text toolbar (2026-12-16)
 - `4df1a1f` - feat(studio): edit invitation details, typography and countdowns with live previews (2026-12-16)
 - `ad50fd5` - feat(player): render countdowns, detail paper and interactive invitation blocks (2026-12-16)
 - `350bb49` - feat(cards): validate countdown inserts, detail themes and per-part fonts (2026-12-16)
 - `b657363` - feat(mail): add Gmail SMTP setup for support and account emails (2026-12-16)
-- `bcc262a` - feat(support): confirm contact addresses and report email receipt delivery (2026-12-16)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

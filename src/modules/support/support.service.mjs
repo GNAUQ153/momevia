@@ -152,7 +152,7 @@ export class SupportService {
     };
     if (!this.attempts.consume(ip)) throw localizedError(429, 'errors.support.rateLimit');
     if (data.reportKind || data.reportId) {
-      if (!this.resolveReport || !['gift', 'template'].includes(data.reportKind) || typeof data.reportId !== 'string')
+      if (!this.resolveReport || data.reportKind !== 'gift' || typeof data.reportId !== 'string')
         throw localizedError(400, 'errors.support.report');
       ticket.reportKind = data.reportKind;
       ticket.reportTarget = await this.resolveReport(data.reportKind, data.reportId, data.invite);

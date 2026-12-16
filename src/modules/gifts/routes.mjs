@@ -9,7 +9,7 @@ import { recipientWorkbook } from './recipient-workbook.mjs';
 import { sendGiftSharePreview } from './share-preview.mjs';
 import { recordDraft, recordGiftResponse } from '../analytics/hooks.mjs';
 
-export function registerRoutes(router, { config, creationLimit, globalReplies, unlockLimit, service, resolveUser = currentUser }) {
+export function registerRoutes(router, { config, globalReplies, unlockLimit, service, resolveUser = currentUser }) {
   const withShareUrl = gift => ({ ...gift, url: giftShareUrl(config.baseUrl, gift.slug) });
   const readerView = async (req, slug, url) => withShareUrl(await service.publicGift(
     slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req)));

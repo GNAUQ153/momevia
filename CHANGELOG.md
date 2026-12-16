@@ -1,3 +1,10 @@
+## Unreleased - Gỡ code kho mẫu cũ không còn chạy, đợt 1 (2026-12-16)
+
+- Máy chủ bỏ hàm tạo quà từ mẫu cũ trong dịch vụ quà (không còn route nào gọi, nếu gọi cũng luôn trả 410) cùng bộ giới hạn tốc độ và lớp "kho mẫu đã ngừng" đi kèm. Báo cáo nội dung chỉ còn nhận loại `gift`; giao diện từ lâu chỉ gửi báo cáo thiệp. Yêu cầu hỗ trợ cũ đã lưu không đổi.
+- Gỡ CSS của kho mẫu, trang chi tiết mẫu, bảng giá, trang kết quả thanh toán mẫu, kệ mẫu theo mùa và hiệu ứng dựng trang chủ cũ (9 file). Bundle production không còn dùng các class này. Ba quy tắc còn dùng (khung khôi phục mật khẩu, khối chia sẻ, bộ lọc hộp thư) được chuyển sang `auth-pages.css` và `gift.css`, giữ nguyên thứ tự ưu tiên.
+- Gỡ module trang chủ không còn được nạp (`home-construction`, `letter-demo`, `template-price`), fixture mẫu cũ, hai kịch bản kiểm thử tạo thiết kế từ mẫu và ba script dọn dữ liệu một lần đã chạy xong trên production (tháng 12/2026).
+- Không cần migration, không đổi dữ liệu. Triển khai: deploy Railway, sau đó Hostinger.
+
 ## Unreleased - Thông tin liên hệ và thiết lập email hỗ trợ (2026-12-16)
 
 - Người gửi có thể để lại số điện thoại và kiểm tra lại cùng địa chỉ email trước khi tạo đơn. Admin có thể bấm gọi hoặc mở ứng dụng email trong chi tiết yêu cầu.

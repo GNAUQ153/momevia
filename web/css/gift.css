@@ -272,6 +272,17 @@
   box-shadow: var(--shadow-soft);
   text-align: center;
 }
+/* Chuyển từ template-library.css (đã gỡ). */
+.share-option {
+  text-align: left;
+  margin-block: 1.5rem;
+}
+.inbox-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+}
 .success-card:has(.share-option) {
   max-width: 760px;
 }

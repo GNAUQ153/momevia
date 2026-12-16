@@ -90,14 +90,9 @@ test("Typography 16px và vùng thao tác >=44px, cân đối tại desktop và 
   assert.doesNotMatch(css, /auth-page--register \.auth-form\s*\{[^}]*repeat\(2/);
 });
 
-test("Không còn CSS auth ghi đè trong ui-polish; CSS được kiểm tra chống khai báo dồn", () => {
+test("CSS auth được kiểm tra chống khai báo dồn", () => {
   const auth = source("web/css/auth-pages.css");
-  const polish = source("web/css/ui-polish.css");
-  assert.doesNotMatch(polish, /\.auth-page|\.auth-showcase|\.auth-panel/);
-  for (const [path, value] of [["auth-pages.css", auth], ["ui-polish.css", polish]]) {
-    const result = auditCssStyle(value, path);
-    assert.deepEqual(result.errors, [], path);
-  }
+  assert.deepEqual(auditCssStyle(auth, "auth-pages.css").errors, []);
   assert.doesNotMatch(auth, /\.auth-switch a\s*,\s*\.is-auth \.site-tools\s*\{\s*display:\s*none;/);
 });
 

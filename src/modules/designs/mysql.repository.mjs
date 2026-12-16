@@ -9,7 +9,7 @@ import * as assetsModule from "./mysql-assets.mjs";
 export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping.mjs";
 export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./mysql-transaction.mjs";
 
-// Chỉ bản nháp Card Studio: trình Canvas và Envelope Studio cũ đã ngừng (xem scripts/maintenance/purge-legacy-drafts.mjs).
+// Chỉ bản nháp Card Studio: trình Canvas và Envelope Studio cũ đã ngừng, bản nháp cũ đã dọn trên production.
 const senderCard = "JSON_CONTAINS_PATH(document,'one','$.cardStudio')";
 const senderDrafts = `FROM designs WHERE owner_id=? AND archived_at IS NULL AND ${senderCard}`;
 const trashedDrafts = `FROM designs WHERE owner_id=? AND archived_at IS NOT NULL AND ${senderCard}`;

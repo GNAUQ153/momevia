@@ -15,7 +15,6 @@ test('CSS header được nạp cuối; menu đầy đủ từ 1000px, nút menu
   assert(brand > 0 && compact > brand);
   assert.match(css, /min-width: 901px\) and \(max-width: 999px/);
   assert.doesNotMatch(css, /max-width: 1150px/);
-  assert.doesNotMatch(source('web/css/ui-polish.css'), /min-width: 901px\) and \(max-width: 1020px/);
   assert.match(css, /\.site-header \.nav-links,/);
   assert.match(css, /\.site-header \.nav-toggle/);
   assert.match(css, /display: inline-flex !important;/);

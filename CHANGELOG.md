@@ -1,3 +1,9 @@
+## Unreleased - Hộp thoại mua gói gọn hơn, dải sale nổi bật (2026-12-18)
+
+- Hộp thoại Gói thiệp mở ra thì focus vào tiêu đề. Trước đây Chrome focus vùng cuộn nội dung và vẽ viền tím quanh cả khung (hoặc focus nút "+"), nhìn như có thêm một lớp khung lồng bên trong.
+- Bớt khung lồng nhau trong hộp thoại: "Thiệp của bạn đang dùng" thành một dòng nhãn kèm thẻ nhỏ; lời nhắc "Bạn đã có Gói thiệp ở thiệp khác" chỉ còn vạch màu bên trái; dải sale trong hộp thoại bỏ viền (cả chế độ tối).
+- Thiết kế lại dải sale ở trang chủ, Khám phá, Studio và bản xem trước Admin: nền mận đậm với vệt sáng lướt qua (tắt khi người dùng chọn giảm chuyển động); bên trái là tem vàng "Giảm 53%"; ở giữa là tên đợt sale, câu giá "Gói thiệp chỉ 9.000 ₫" kèm giá gốc gạch và lợi ích của gói; bên phải là đồng hồ đếm ngược theo giây (ngày · giờ · phút · giây, theo giờ máy chủ, ẩn ô ngày khi còn dưới 1 ngày) và nút. Bỏ icon hộp quà, ngôi sao và đồng hồ; trình đọc màn hình đọc câu "Còn …" thay cho từng giây. Khung hẹp xếp thành hai hàng, vừa màn hình 320px. Mọi chữ đạt độ tương phản tối thiểu 4.5:1; chế độ tối dùng cùng bảng màu. Thêm khoá ngôn ngữ `home.sale.headline`, `home.sale.pitch`, `home.sale.off`, `home.sale.endsIn`, `home.sale.unit.*` (VI và EN).
+
 ## Unreleased - Sửa nút Thanh toán bị khoá khi quay lại từ payOS, link thanh toán 10 phút (2026-12-17)
 
 - Sửa lỗi người mua bấm Quay lại từ trang payOS thì nút "Thanh toán" trong hộp thoại Gói thiệp bị khoá, bấm không có phản hồi. Trình duyệt (nhất là Safari trên điện thoại) khôi phục nguyên trang cũ từ bộ nhớ đệm, giữ cả trạng thái đang gửi đơn. Nay trang được khôi phục thì hộp thoại cũ đóng và mở lại hộp thoại mới với cùng số người nhận, giá mới và mã thao tác mới. Máy chủ trả lại link payOS của đơn còn hạn, hoặc đóng đơn quá hạn rồi tạo đơn mới. Tối 17/12 có người mua phải thử 3 lần trong gần một giờ mới thanh toán được.

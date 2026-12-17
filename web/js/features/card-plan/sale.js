@@ -37,7 +37,7 @@ export function offerBadge(offer) {
   return t(offer.addon ? 'cardPlan.sale.extraBadge' : 'cardPlan.sale.badge', { percent: offer.percent });
 }
 
-export function saleClock(target, sale, serverNow) {
+function saleClock(target, sale, serverNow) {
   countdown(target, sale, now => t('cardPlan.sale.endsIn', { time: saleTimeLeft(sale.endsAt, now) }), serverNow);
 }
 

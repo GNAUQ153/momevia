@@ -4381,6 +4381,17 @@
     "other": "Add {count} recipients"
   },
   "home.sale.save": "Save {amount}",
+  "home.sale.headline": "Card plan only",
+  "home.sale.pitch": {
+    "one": "Every sticker, effect and song for {count} recipient",
+    "other": "Every sticker, effect and song for {count} recipients"
+  },
+  "home.sale.off": "Off",
+  "home.sale.endsIn": "Ends in",
+  "home.sale.unit.days": "days",
+  "home.sale.unit.hours": "hrs",
+  "home.sale.unit.minutes": "min",
+  "home.sale.unit.seconds": "sec",
   "home.sale.details": "Plan benefits",
   "home.sale.benefits": {
     "one": "Each plan covers one card for {count} recipient, including stickers, effects, music and list import. Add extra recipients when sending.",

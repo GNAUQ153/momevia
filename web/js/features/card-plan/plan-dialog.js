@@ -150,7 +150,11 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   render();
 
   const dialog = node('dialog', { class: 'editor-preview-dialog gift-access-dialog card-plan-dialog', 'aria-labelledby': 'card-plan-title' }, form);
-  form.querySelector('h2').id = 'card-plan-title';
+  const heading = form.querySelector('h2');
+  heading.id = 'card-plan-title';
+  // Mở hộp thoại thì focus vào tiêu đề. Không có dòng này, Chrome focus vùng cuộn nội dung (vẽ viền quanh cả khung) hoặc nút "+".
+  heading.tabIndex = -1;
+  heading.autofocus = true;
   return new Promise(resolve => {
     let result = null;
     let closed = false;

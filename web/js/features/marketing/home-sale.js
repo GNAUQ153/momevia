@@ -1,9 +1,50 @@
 import { t, onLocaleChange } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { saleOffer } from '../../shared/card-plan.js';
-import { offerBadge, salePrice, saleClock } from '../card-plan/sale.js';
+import { offerBadge, salePrice, saleTimeLeft } from '../card-plan/sale.js';
 import { watchPlan } from '../card-plan/sale-watch.js';
 import { trackSale } from '../analytics/journey.js';
+
+// Đồng hồ đếm ngược từng giây theo giờ máy chủ (ngày · giờ · phút · giây). Trình đọc màn hình đọc câu tóm tắt,
+// cập nhật theo phút, không đọc từng giây.
+function saleTimer(sale, serverNow, part) {
+  const end = Date.parse(sale.endsAt);
+  const offset = (Date.parse(serverNow) || Date.now()) - Date.now();
+  const timer = part('timer');
+  const digits = part('digits');
+  digits.setAttribute('aria-hidden', 'true');
+  const spoken = part('spoken');
+  spoken.classList.add('visually-hidden');
+  const units = [t('home.sale.unit.days'), t('home.sale.unit.hours'), t('home.sale.unit.minutes'), t('home.sale.unit.seconds')]
+    .map(label => {
+      const cell = part('unit');
+      const value = part('value');
+      cell.append(value, part('unit-label', label));
+      digits.append(cell);
+      return { cell, value };
+    });
+  timer.append(digits, spoken);
+  const tick = () => {
+    const now = Date.now() + offset;
+    const left = end - now;
+    if (!(left > 0)) {
+      timer.closest('.landing-sale__time')?.setAttribute('hidden', '');
+      return;
+    }
+    const seconds = Math.floor(left / 1000);
+    const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+    units.forEach(({ value }, index) => {
+      const text = String(values[index]).padStart(2, '0');
+      if (value.textContent !== text) value.textContent = text;
+    });
+    units[0].cell.hidden = values[0] === 0;
+    const summary = t('cardPlan.sale.endsIn', { time: saleTimeLeft(sale.endsAt, now) });
+    if (spoken.textContent !== summary) spoken.textContent = summary;
+    setTimeout(() => { if (timer.isConnected) tick(); }, left % 1000 || 1000);
+  };
+  tick();
+  return timer;
+}
 
 export function saleBanner(sale, settings, placement, serverNow) {
   const offer = saleOffer(sale);
@@ -24,32 +65,28 @@ export function saleBanner(sale, settings, placement, serverNow) {
     link.href = '/explore';
     link.dataset.link = '';
   }
-  const saving = part('saving', t('home.sale.save', { amount: { format: 'currency', value: offer.list - offer.price } }));
-  const time = part('time');
+  // Tem giảm giá: chữ "Giảm" nhỏ và % lớn; đợt sale không có % thì ghi số tiền tiết kiệm.
+  const badge = part('badge');
+  if (offer.percent) badge.append(part('off', t('home.sale.off')), part('percent', `${offer.percent}%`));
+  else badge.textContent = offerBadge(offer);
+  // Tên đợt sale, câu giá chính và lợi ích của gói.
+  const headline = part('headline');
+  headline.append(part('label', offer.addon ? t('home.sale.extra', { count: settings.addonRecipients }) : t('home.sale.headline')),
+    salePrice(offer.price, offer.list));
+  const copy = part('copy');
+  copy.append(part('name', sale.name), headline);
+  if (!offer.addon) copy.append(part('lead', t('home.sale.pitch', { count: settings.baseRecipients })));
+  const controls = part('controls');
   if (!preview) {
-    const remaining = part('remaining');
-    saleClock(remaining, sale, serverNow);
-    time.insertAdjacentHTML('afterbegin', icon('clock', 15));
-    time.append(remaining);
+    const time = part('time');
+    time.append(part('time-label', t('home.sale.endsIn')), saleTimer(sale, serverNow, part));
+    controls.append(time);
   }
   const action = part('action');
   action.append(part('action-label', t(explore ? 'home.sale.details' : 'home.sale.action')));
-  action.insertAdjacentHTML('beforeend', icon(explore ? 'chevron-down' : 'arrow-up-right', 16));
-  const seal = part('seal');
-  seal.setAttribute('aria-hidden', 'true');
-  seal.insertAdjacentHTML('beforeend', icon('gift', 24) + icon('sparkles', 14, 'landing-sale__spark'));
-  const title = part('title');
-  title.append(seal, part('name', sale.name));
-  const identity = part('identity');
-  identity.append(title, part('badge', offerBadge(offer)));
-  const pricing = part('pricing');
-  if (offer.addon) pricing.append(part('lead', t('home.sale.extra', { count: settings.addonRecipients })));
-  pricing.append(salePrice(offer.price, offer.list));
-  if (offer.percent) pricing.append(saving);
-  const controls = part('controls');
-  if (!preview) controls.append(time);
+  action.insertAdjacentHTML('beforeend', icon(explore ? 'chevron-down' : 'arrow', 16));
   controls.append(action);
-  link.append(identity, pricing, controls);
+  link.append(badge, copy, controls);
   return link;
 }
 

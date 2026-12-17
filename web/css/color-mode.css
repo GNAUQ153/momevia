@@ -414,15 +414,14 @@ html[data-color-mode="dark"] .plan-sale-ribbon__time {
   color: var(--mode-pink);
 }
 
+/* Trong hộp thoại mua gói, dải sale không viền (giống chế độ sáng). */
+html[data-color-mode="dark"] .card-plan-dialog .plan-sale-ribbon {
+  border-color: transparent;
+}
+
 html[data-color-mode="dark"] .landing-sale {
-  --sale-paper: #342235;
-  --sale-ink: #fff2f5;
-  --sale-muted: #e8cad9;
-  --sale-accent: #a82c54;
-  --sale-rule: #9f5475;
-  --sale-action: #ffcee6;
-  --sale-action-hover: #ffe3f1;
-  --sale-action-text: #47203e;
+  border-color: #a12b55;
+  box-shadow: 0 16px 34px -18px rgb(0 0 0 / 0.8);
 }
 
 html[data-color-mode="dark"] .landing-sale-benefits {

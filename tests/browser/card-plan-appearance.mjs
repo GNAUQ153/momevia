@@ -12,7 +12,7 @@ async function mockPromotion(page) {
   });
 }
 
-const saleText = ':is(.landing-sale__name, .landing-sale__lead, .plan-sale-price__now, .plan-sale-price__was, .landing-sale__saving, .landing-sale__time, .landing-sale__badge, .landing-sale__action)';
+const saleText = ':is(.landing-sale__name, .landing-sale__lead, .plan-sale-price__now, .plan-sale-price__was, .landing-sale__label, .landing-sale__time-label, .landing-sale__value, .landing-sale__unit-label, .landing-sale__off, .landing-sale__percent, .landing-sale__action)';
 
 async function checkSaleAppearance(page, base) {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -46,7 +46,8 @@ async function checkSaleAppearance(page, base) {
   await benefits.waitFor({ state: 'hidden' });
   assert.equal(await offer.getAttribute('aria-expanded'), 'false');
   await assertTextContrast(offer.locator(saleText));
-  assert.equal(await offer.locator('.landing-sale__spark').evaluate(el => globalThis.getComputedStyle(el).animationName), 'none');
+  // Giảm chuyển động: vệt sáng lướt qua dải sale không chạy.
+  assert.equal(await offer.evaluate(el => globalThis.getComputedStyle(el, '::before').animationName), 'none');
 
   if (process.env.SALE_SCREENSHOTS) {
     await offer.blur();

@@ -4365,6 +4365,16 @@
     "other": "Thêm {count} người"
   },
   "home.sale.save": "Tiết kiệm {amount}",
+  "home.sale.headline": "Gói thiệp chỉ",
+  "home.sale.pitch": {
+    "other": "Mở mọi sticker, hiệu ứng, nhạc nền cho {count} người nhận"
+  },
+  "home.sale.off": "Giảm",
+  "home.sale.endsIn": "Kết thúc sau",
+  "home.sale.unit.days": "ngày",
+  "home.sale.unit.hours": "giờ",
+  "home.sale.unit.minutes": "phút",
+  "home.sale.unit.seconds": "giây",
   "home.sale.details": "Quyền lợi gói",
   "home.sale.benefits": {
     "other": "Mỗi gói áp dụng cho một thiệp, gồm {count} người nhận, sticker, hiệu ứng, nhạc nền và nhập danh sách. Bạn có thể mua thêm lượt khi gửi."

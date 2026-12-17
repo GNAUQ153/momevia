@@ -84,6 +84,9 @@ export function analyze(files) {
       if (!specifier.startsWith('.')) continue;
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(file.file), specifier));
       const edge = `${file.file} -> ${target}`;
+      // Backend và mã dùng chung không phụ thuộc vào giao diện.
+      if ((file.file.startsWith('src/') || file.file.startsWith('web/js/shared/')) &&
+          target.startsWith('web/js/') && !target.startsWith('web/js/shared/')) boundaries.add(edge);
       if (file.file.startsWith('web/js/') && target.startsWith('src/')) boundaries.add(edge);
       if (/^src\/(shared|infrastructure)\//.test(file.file) && target.startsWith('src/modules/')) boundaries.add(edge);
       if (!graph.has(target)) { unresolved.add(edge); continue; }

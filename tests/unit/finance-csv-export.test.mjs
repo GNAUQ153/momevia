@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardPlanOrdersCsv, csvCell } from '../../web/js/features/finance/export-csv.js';
+import { cardPlanOrdersCsv, csvCell } from '../../src/modules/card-plans/export-csv.mjs';
 
 test('CSV quote mọi ô và vô hiệu hóa công thức Excel ở trường không tin cậy', () => {
   for (const payload of [

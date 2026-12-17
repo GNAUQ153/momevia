@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ 4.317 khoá ngôn ngữ không còn được gọi ở cả `vi.json` và `en.json` (còn 4.858 khoá, hai file vẫn cùng thứ tự). Nhóm lớn nhất là chữ của kho mẫu cũ (`templates.*`, `stories.*`, `signature.templates.*`), trình sửa Canvas/Fabric cũ (`editor.*`, `adminLibrary.*`), quà tương tác cũ (`gift.interactions`, `gift.builder`, `gift.legacy`, `drive`, `moments`), bảng giá, hoàn tiền và đơn mẫu cũ, cùng khối hành trình trang chủ.
-- Phần từ điển tiếng Việt đóng gói trong JS giảm từ khoảng 763 KB xuống 419 KB (khi nén gzip: từ khoảng 155 KB xuống 91 KB), nên trang tải nhẹ hơn. File tiếng Anh tải riêng cũng nhỏ đi gần một nửa.
-- Khoá được giữ nếu mã còn gọi nguyên văn, qua tiền tố ghép động (như `` `cardStudio.template.${id}.name` ``) hoặc qua tiền tố đứng riêng. Dữ liệu đã lưu không chứa tên khoá; nếu thiếu bản dịch tiếng Anh, giao diện tự dùng bản tiếng Việt.
-- Không có migration, không đổi dữ liệu. Máy chủ cũng đọc file ngôn ngữ nên triển khai Railway trước, rồi Hostinger.
+- Trong trang Hỗ trợ của khu quản trị, admin đang xử lý một đơn có thể chọn ngày giờ gửi (giờ Việt Nam) và bấm **Hẹn gửi**. Có thể hẹn từ 1 phút tới 30 ngày sau. Mỗi đơn có tối đa một phản hồi đang chờ gửi.
+- Trước giờ gửi, khách không thấy phản hồi trên web và chưa nhận email. Người hẹn có thể sửa nội dung, đổi giờ hoặc đổi cách gửi. Admin có quyền với đơn đều huỷ được. Đầu trang có danh sách các phản hồi đang hẹn và các phản hồi không gửi được.
+- Máy chủ kiểm tra mỗi 30 giây và đăng các phản hồi đã tới giờ. Tin nhắn và trạng thái "đã gửi" được ghi trong cùng một giao dịch, nên mỗi phản hồi chỉ đăng một lần, kể cả khi máy chủ khởi động lại. Email gửi sau khi lưu, cùng quy tắc kênh gửi với trả lời ngay.
+- Phản hồi không được gửi nếu tới giờ mà đơn đã đóng hoặc đã giao cho người khác, kênh email không còn dùng được, hoặc tài khoản admin hẹn gửi không còn hoạt động. Khi đó phản hồi hiện "Không gửi được" kèm lý do. Hẹn, sửa và huỷ được ghi vào Nhật ký quản trị. Lượt gửi được ghi vào lịch sử đơn với lý do "Đã hẹn".
 
 **Các commit gần nhất trên `main`:**
 
+- `b80d494` - test(support): bỏ kiểm tra LF của migration 049 trong unit test (2026-12-17)
+- `e0ecc96` - feat(support): hẹn giờ gửi phản hồi hỗ trợ (2026-12-17)
 - `260ca6e` - chore: gỡ khoá ngôn ngữ không còn dùng (2026-12-17)
 - `0b38b40` - chore: gỡ CSS và module không còn chạy (2026-12-17)
 - `cc889ae` - Merge pull request #99 from GNAUQ153:fix/share-preview-studio (2026-12-16)
 - `f3cb54b` - chore: gỡ code kho mẫu cũ không còn chạy (2026-12-16)
-- `16228a5` - Merge origin/main into main and retain support and Creator cleanup release notes (2026-12-16)
-- `aaf2990` - feat(support): add optional phone contact and admin-controlled email receipts (2026-12-16)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

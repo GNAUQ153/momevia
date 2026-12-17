@@ -94,18 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Sửa lỗi người mua bấm Quay lại từ trang payOS thì nút "Thanh toán" trong hộp thoại Gói thiệp bị khoá, bấm không có phản hồi. Trình duyệt (nhất là Safari trên điện thoại) khôi phục nguyên trang cũ từ bộ nhớ đệm, giữ cả trạng thái đang gửi đơn. Nay trang được khôi phục thì hộp thoại cũ đóng và mở lại hộp thoại mới với cùng số người nhận, giá mới và mã thao tác mới. Máy chủ trả lại link payOS của đơn còn hạn, hoặc đóng đơn quá hạn rồi tạo đơn mới. Tối 17/12 có người mua phải thử 3 lần trong gần một giờ mới thanh toán được.
-- Link thanh toán payOS của mỗi đơn Gói thiệp có hiệu lực **10 phút** thay vì 5 phút, để người mua kịp mở ứng dụng ngân hàng và xác thực. Hộp thoại, trang chờ thanh toán và lượt dọn đơn quá hạn của máy chủ dùng chung hằng số `CARD_PLAN_PAYMENT_MINUTES`.
-- Thêm unit test hộp thoại cho tình huống quay lại từ payOS. Deploy Railway trước (máy chủ dùng thời hạn mới khi tạo link và dọn đơn), rồi tới Hostinger.
+- Hộp thoại Gói thiệp mở ra thì focus vào tiêu đề. Trước đây Chrome focus vùng cuộn nội dung và vẽ viền tím quanh cả khung (hoặc focus nút "+"), nhìn như có thêm một lớp khung lồng bên trong.
+- Bớt khung lồng nhau trong hộp thoại: "Thiệp của bạn đang dùng" thành một dòng nhãn kèm thẻ nhỏ; lời nhắc "Bạn đã có Gói thiệp ở thiệp khác" chỉ còn vạch màu bên trái; dải sale trong hộp thoại bỏ viền (cả chế độ tối).
+- Thiết kế lại dải sale ở trang chủ, Khám phá, Studio và bản xem trước Admin: nền mận đậm với vệt sáng lướt qua (tắt khi người dùng chọn giảm chuyển động); bên trái là tem vàng "Giảm 53%"; ở giữa là tên đợt sale, câu giá "Gói thiệp chỉ 9.000 ₫" kèm giá gốc gạch và lợi ích của gói; bên phải là đồng hồ đếm ngược theo giây (ngày · giờ · phút · giây, theo giờ máy chủ, ẩn ô ngày khi còn dưới 1 ngày) và nút. Bỏ icon hộp quà, ngôi sao và đồng hồ; trình đọc màn hình đọc câu "Còn …" thay cho từng giây. Khung hẹp xếp thành hai hàng, vừa màn hình 320px. Mọi chữ đạt độ tương phản tối thiểu 4.5:1; chế độ tối dùng cùng bảng màu. Thêm khoá ngôn ngữ `home.sale.headline`, `home.sale.pitch`, `home.sale.off`, `home.sale.endsIn`, `home.sale.unit.*` (VI và EN).
 
 **Các commit gần nhất trên `main`:**
 
+- `1eea87e` - feat(card-plan): thiết kế lại dải sale có đồng hồ đếm ngược, hộp thoại mua gói gọn hơn (2026-12-18)
 - `51fd6eb` - fix(card-plan): mở lại hộp thoại khi quay lại từ payOS, link thanh toán 10 phút (2026-12-18)
 - `5dba1de` - Merge pull request #100 from GNAUQ153:wip/operational-improvements-20261217 (2026-12-17)
 - `468de4b` - feat(security): CSP chỉ báo cáo và HSTS cho trang Hostinger (2026-12-17)
 - `9f4605f` - chore: gỡ ảnh Envelope Studio cũ không còn dùng (2026-12-17)
 - `6f950c1` - chore: gỡ CSS và khoá ngôn ngữ còn sót của kho mẫu cũ (2026-12-17)
-- `1c5f6bb` - feat(support): ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

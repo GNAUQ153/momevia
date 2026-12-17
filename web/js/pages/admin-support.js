@@ -32,6 +32,9 @@ const eventLabels = {
   assigned: 'admin.workflow.event.assigned',
   result_recorded: 'admin.workflow.event.result_recorded',
   replied: 'admin.workflow.event.replied',
+  reply_scheduled: 'admin.workflow.event.reply_scheduled',
+  reply_rescheduled: 'admin.workflow.event.reply_rescheduled',
+  reply_unscheduled: 'admin.workflow.event.reply_unscheduled',
   resolved: 'admin.workflow.event.resolved',
   reopened: 'admin.workflow.event.reopened',
   moderation_blocked: 'admin.workflow.moderation.blockedEvent',
@@ -45,6 +48,22 @@ const giftStatuses = {
 const date = value => value ? text('common.values.date', { date: {
   format: 'date', value, options: { dateStyle: 'short', timeStyle: 'short' },
 } }) : '';
+const modeLabels = { web: 'support.onlyWeb', notice: 'support.notify', full: 'support.include' };
+const failureLabels = {
+  ticket_changed: 'support.schedule.failure.ticket_changed',
+  no_mail: 'support.schedule.failure.no_mail',
+  admin_inactive: 'support.schedule.failure.admin_inactive',
+  invalid: 'support.schedule.failure.invalid',
+};
+// Giờ hẹn luôn hiểu theo giờ Việt Nam (UTC+7, không đổi giờ mùa hè), bất kể múi giờ máy của admin.
+const vietnamOffset = 7 * 60 * 60_000;
+const vietnamInput = value => new Date(Date.parse(value) + vietnamOffset).toISOString().slice(0, 16);
+const vietnamInstant = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value || '')
+  ? new Date(Date.parse(value + ':00Z') - vietnamOffset).toISOString() : null;
+const vietnamTime = value => ({ format: 'date', value, options: { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' } });
+const vietnamDate = value => text('common.values.date', { date: vietnamTime(value) });
+const sendAtField = value => fieldMarkup(text('support.schedule.time'), inputMarkup({ name: 'sendAt', type: 'datetime-local',
+  step: 60, min: vietnamInput(new Date().toISOString()), value }));
 const state = value => statuses[value] ? text(statuses[value]) : e(value);
 const reasonOptions = Object.entries(reasons).map(([value, key]) => ({ value, key }));
 const ticketPath = id => '/support/admin/work-items/' + encodeURIComponent(id);
@@ -82,19 +101,70 @@ function reasonSelect() {
   `)}</label>`;
 }
 
+function modeSelect({ mailMode, userId }, selected) {
+  const option = value => `<option value="${value}"${value === selected ? ' selected' : ''}>${text(modeLabels[value])}</option>`;
+  return fieldMarkup(text('support.channel'), selectMarkup({ name: 'mode', required: true }, `
+      ${userId ? option('web') : ''}
+      ${mailMode !== 'off' ? option('notice') : ''}
+      ${mailMode === 'full' ? option('full') : ''}`));
+}
+
 function responseForm(ticket) {
   if (!ticket.messages) return '';
   const { mailMode, userId } = ticket;
   if (mailMode === 'off' && !userId) return `<p>${text('support.manualContact')}</p>`;
+  // scheduled là null khi cơ sở dữ liệu chưa có migration 049: ẩn phần hẹn giờ.
+  const scheduling = Array.isArray(ticket.scheduled);
+  const waiting = scheduling && ticket.scheduled.some(item => item.state === 'scheduled');
   return `<form class="support-form support-response" data-work-action>
     ${fieldMarkup(text('support.publicReply'), textareaMarkup({ name: 'body', required: true, rows: 4, maxlength: 2000 }))}
-    ${fieldMarkup(text('support.channel'), selectMarkup({ name: 'mode', required: true }, `
-      ${userId ? `<option value="web">${text('support.onlyWeb')}</option>` : ''}
-      ${mailMode !== 'off' ? `<option value="notice">${text('support.notify')}</option>` : ''}
-      ${mailMode === 'full' ? `<option value="full">${text('support.include')}</option>` : ''}`))}
+    ${modeSelect(ticket)}
     <small>${mailMode === 'off' ? text('support.mailOff') : text('support.recipient', { email: ticket.email })}</small>
-    ${buttonMarkup({ type: 'submit', class: 'btn btn--dark', name: 'action', value: 'reply' }, text('support.reply'))}
+    ${scheduling && !waiting ? `${sendAtField()}<small>${text('support.schedule.hint')}</small>` : ''}
+    <div class="admin-module__toolbar">
+      ${buttonMarkup({ type: 'submit', class: 'btn btn--dark', name: 'action', value: 'reply' }, text('support.reply'))}
+      ${scheduling && !waiting ? actionButton('support.schedule.submit', 'schedule') : ''}
+    </div>
+    ${waiting ? `<small>${text('errors.support.scheduleExists')}</small>` : ''}
   </form>`;
+}
+
+// Phản hồi đã hẹn hoặc gửi lỗi của đơn. Khách không thấy các phản hồi này cho tới giờ gửi.
+function scheduledPanel(ticket, user, name) {
+  const items = ticket.scheduled || [];
+  if (!items.length) return '';
+  const me = user.id || user.sub;
+  const owned = ticket.status === 'in_progress' && me === ticket.assignedTo;
+  const form = (item, content) => `<form data-work-action data-schedule-id="${e(item.id)}" data-schedule-revision="${e(item.revision)}">${content}</form>`;
+  return `<section class="support-scheduled"><h3>${text('support.schedule.title')}</h3>${items.map(item => {
+    const failed = item.state === 'failed';
+    const editable = !failed && owned && item.adminId === me;
+    return `<div class="support-turn support-turn--scheduled" data-schedule-state="${e(item.state)}">
+      <strong>${failed ? text('support.schedule.failed', { reason: { format: 'message', key: failureLabels[item.failure] || failureLabels.invalid } })
+        : text('support.schedule.at', { time: vietnamTime(item.sendAt) })}</strong>
+      <small>${text(modeLabels[item.mode])} · ${text('support.schedule.by', { name: name(item.adminId) })}</small>
+      <p>${e(item.body)}</p>
+      ${editable ? `<details><summary>${text('support.schedule.edit')}</summary>${form(item, `
+        ${fieldMarkup(text('support.publicReply'), textareaMarkup({ name: 'body', required: true, rows: 4, maxlength: 2000 }, item.body))}
+        ${modeSelect(ticket, item.mode)}
+        ${sendAtField(vietnamInput(item.sendAt))}
+        <div class="admin-module__toolbar">${actionButton('support.schedule.save', 'reschedule')}</div>`)}</details>` : ''}
+      ${form(item, actionButton(failed ? 'support.schedule.dismiss' : 'support.schedule.cancel', 'unschedule'))}
+    </div>`;
+  }).join('')}</section>`;
+}
+
+function scheduledQueue(items) {
+  if (!items.length) return '';
+  return `<section class="support-scheduled admin-detail-panel"><h2>${text('support.schedule.title')}</h2>
+    <div class="admin-record-list">${items.map(item => `<article class="admin-record admin-record--support">
+      <div class="admin-record__primary"><strong>${storedTopicText(item.topic) ?? e(item.topic)}</strong><small>${e(item.code)}</small></div>
+      <span class="admin-status" data-status="${item.state === 'failed' ? 'blocked' : 'pending'}">${text(item.state === 'failed'
+        ? 'support.schedule.stateFailed' : 'support.schedule.stateScheduled')}</span>
+      <div class="admin-record__primary"><time datetime="${e(item.sendAt)}">${vietnamDate(item.sendAt)}</time></div>
+      ${button('admin.workflow.open', `data-work-open="${e(item.ticketId)}"`)}
+    </article>`).join('')}</div>
+  </section>`;
 }
 
 function ticketActions(ticket, user, users) {
@@ -171,6 +241,7 @@ function ticketDetail(ticket, user, { users, failed }, moderation) {
       ? { format: 'message', key: statuses[ticket.status] } : ticket.status })}</p>
     ${contextMarkup(ticket)}
     ${threadMarkup(ticket.messages || [], true)}
+    ${scheduledPanel(ticket, user, name)}
     ${ticket.resolution ? `<p>${text('support.internal', { resolution: ticket.resolution })}</p>` : ''}
     ${ticket.reportKind ? `<p>${text(ticket.reportKind === 'gift' ? 'admin.support.report.gift' : 'admin.support.report.template',
       { target: ticket.reportTarget })}</p>` : ''}
@@ -216,6 +287,7 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
       </details>
     </form>
     <div data-work-notice aria-live="polite"></div>
+    <div data-work-scheduled></div>
     <div data-work-detail></div>
     <div data-work-list></div>
   </section>`;
@@ -223,6 +295,7 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
   const list = host.querySelector('[data-work-list]');
   const detail = host.querySelector('[data-work-detail]');
   const notice = host.querySelector('[data-work-notice]');
+  const queue = host.querySelector('[data-work-scheduled]');
   for (const fieldName of ['q', 'status', 'assignment', 'from', 'to']) {
     const field = filter.elements[fieldName];
     field.value = requested.get(fieldName) ?? '';
@@ -241,7 +314,18 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
     return text(error.status === 400 ? 'errors.validation' : 'admin.support.unavailable');
   }
 
+  // Danh sách phản hồi hẹn giờ là phần phụ: lỗi tải không chặn danh sách đơn.
+  async function refreshScheduled() {
+    try {
+      const { items } = await api.get(`/support/admin/scheduled-replies?category=${encodeURIComponent(category)}`, { signal });
+      if (active()) queue.innerHTML = scheduledQueue(items || []);
+    } catch {
+      if (active()) queue.replaceChildren();
+    }
+  }
+
   async function refresh() {
+    void refreshScheduled();
     const request = ++listRequest;
     list.setAttribute('aria-busy', 'true');
     list.innerHTML = `<p role="status">${text('system.loading')}</p>`;
@@ -297,16 +381,30 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
     const { id } = selected;
     const revision = moderating ? selectedModeration.revision : selected.revision;
     const fields = Object.fromEntries(new FormData(form));
+    const scheduleId = form.dataset.scheduleId;
+    if (action === 'schedule' || action === 'reschedule') {
+      fields.sendAt = vietnamInstant(fields.sendAt);
+      if (!fields.sendAt) {
+        notice.innerHTML = `<p role="alert">${text('support.schedule.needTime')}</p>`;
+        form.elements.sendAt?.focus();
+        return;
+      }
+    }
     const buttons = detail.querySelectorAll('button');
     buttons.forEach(item => { item.disabled = true; });
     busy = true;
     notice.replaceChildren();
     try {
-      const endpoint = ticketPath(id) + (moderating ? '/moderation' : action === 'reply' ? '/reply' : '/transition');
-      const result = await api.post(endpoint, { ...fields, action, expectedRevision: revision }, { signal });
+      const endpoint = ticketPath(id) + (moderating ? '/moderation' : action === 'reply' ? '/reply'
+        : action === 'schedule' ? '/scheduled-replies'
+        : scheduleId ? '/scheduled-replies/' + encodeURIComponent(scheduleId) : '/transition');
+      const payload = scheduleId ? { ...fields, action, revision: Number(form.dataset.scheduleRevision) }
+        : { ...fields, action, expectedRevision: revision };
+      const result = await api.post(endpoint, payload, { signal });
       if (!active()) return;
       const state = result.moderation?.status;
-      const outcome = result.delivery ? 'support.delivery.' + result.delivery
+      const outcome = result.scheduled ? (result.scheduled.state === 'cancelled' ? 'support.schedule.cancelled' : 'support.schedule.saved')
+        : result.delivery ? 'support.delivery.' + result.delivery
         : state === 'blocked' ? 'admin.workflow.moderation.blockedEvent'
         : state === 'active' ? 'admin.workflow.moderation.restoredEvent' : 'admin.workflow.saved';
       notice.innerHTML = `<p role="status">${text(outcome)}</p>`;

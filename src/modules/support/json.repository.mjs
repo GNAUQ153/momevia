@@ -42,6 +42,70 @@ export class JsonSupportRepository extends JsonRepository {
     });
   }
 
+  // Phản hồi hẹn giờ nằm ở tệp riêng để không lẫn vào dữ liệu đơn trả cho khách.
+  scheduleStore() {
+    this.schedules ??= new JsonRepository(this.filepath + '.scheduled.json', []);
+    return this.schedules;
+  }
+
+  async scheduleAvailable() { return true; }
+
+  async scheduledReplies(id) {
+    return this.scheduleStore().all().filter(item => item.ticketId === id && ['scheduled', 'failed'].includes(item.state))
+      .sort((a, b) => a.sendAt.localeCompare(b.sendAt) || a.id.localeCompare(b.id));
+  }
+
+  async scheduledQueue() {
+    const rows = this.scheduleStore().all().filter(item => ['scheduled', 'failed'].includes(item.state))
+      .sort((a, b) => a.sendAt.localeCompare(b.sendAt) || a.id.localeCompare(b.id)).slice(0, 200);
+    return rows.map(({ body, ...item }) => {
+      const ticket = this.get(item.ticketId);
+      return { ...item, code: ticket?.code, topic: ticket?.topic, reportKind: ticket?.reportKind || null };
+    });
+  }
+
+  async changeSchedule(id, scheduleId, build) {
+    const ticket = this.get(id);
+    if (!ticket) return null;
+    const store = this.scheduleStore();
+    const rows = store.all();
+    const current = rows.find(item => item.ticketId === id && (scheduleId ? item.id === scheduleId : item.state === 'scheduled'));
+    const { schedule, created } = build(ticket, current);
+    if (schedule.state === 'scheduled' && rows.some(item => item.ticketId === id && item.state === 'scheduled' && item.id !== schedule.id))
+      throw localizedError(409, 'errors.support.scheduleExists');
+    store.write(created ? [...rows, schedule] : rows.map(item => item.id === schedule.id ? schedule : item));
+    return schedule;
+  }
+
+  async dueSchedules(at, limit) {
+    return this.scheduleStore().all().filter(item => item.state === 'scheduled' && item.sendAt <= at)
+      .sort((a, b) => a.sendAt.localeCompare(b.sendAt)).slice(0, limit).map(item => item.id);
+  }
+
+  async publishSchedule(scheduleId, build) {
+    const store = this.scheduleStore();
+    const current = store.get(scheduleId);
+    const ticket = current && this.get(current.ticketId);
+    // JSON không có khoá dòng: chặn hai lượt đăng cùng lúc trong một tiến trình.
+    this.publishing ??= new Set();
+    if (!ticket || current.state !== 'scheduled' || this.publishing.has(scheduleId)) return null;
+    this.publishing.add(scheduleId);
+    try {
+      const turn = await build(ticket, current);
+      if (!turn) return null;
+      await this.appendMessage(current.ticketId, () => turn);
+      store.write(store.all().map(item => item.id === scheduleId
+        ? { ...item, state: 'sent', messageId: turn.message.id, revision: item.revision + 1, updatedAt: turn.patch.updatedAt } : item));
+      return { message: turn.message, schedule: current };
+    } finally { this.publishing.delete(scheduleId); }
+  }
+
+  async failSchedule(scheduleId, failure, at) {
+    const store = this.scheduleStore();
+    store.write(store.all().map(item => item.id === scheduleId && item.state === 'scheduled'
+      ? { ...item, state: 'failed', failure, revision: item.revision + 1, updatedAt: at } : item));
+  }
+
   async setDelivery(id, messageId, delivery) {
     return this.mutate(id, ticket => ({
       messages: ticket.messages.map(item => item.id === messageId ? { ...item, delivery } : item),

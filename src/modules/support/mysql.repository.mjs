@@ -15,6 +15,27 @@ const privacyPlaceholders = privacyTopics.map(() => '?').join(', ');
 const isPrivacy = `BINARY topic IN (${privacyPlaceholders})`;
 const isNotPrivacy = `BINARY topic NOT IN (${privacyPlaceholders})`;
 
+const scheduleColumns = `id, ticket_id AS ticketId, admin_id AS adminId, body, mode, locale, send_at AS sendAt,
+  state, revision, failure, message_id AS messageId, created_at AS createdAt, updated_at AS updatedAt`;
+const asSchedule = row => row && ({ ...row, revision: Number(row.revision), sendAt: mysqlTimestampToIso(row.sendAt),
+  createdAt: mysqlTimestampToIso(row.createdAt), updatedAt: mysqlTimestampToIso(row.updatedAt) });
+const scheduleExists = () => localizedError(409, 'errors.support.scheduleExists');
+
+// Ghi một lượt trả lời trong transaction đang khoá đơn: dùng chung cho trả lời ngay và phản hồi hẹn giờ.
+async function insertTurn(tx, id, { patch, message, historyEvent, event }, record) {
+  const at = mysqlDate(patch.updatedAt);
+  await tx.execute('UPDATE support_requests SET workflow_version=?, workflow_updated_at=? WHERE id=?',
+    [patch.workflowRevision, at, id]);
+  await tx.execute('INSERT INTO support_messages (id,ticket_id,revision,author,body,created_at,delivery) VALUES (?,?,?,?,?,?,?)',
+    [message.id, id, message.revision, message.author, message.body, at, message.delivery]);
+  if (historyEvent) {
+    await tx.execute('INSERT INTO support_workflow_events (id,ticket_id,workflow_version,created_at,event) VALUES (?,?,?,?,?)',
+      [historyEvent.id, id, patch.workflowRevision, at, JSON.stringify(historyEvent)]);
+    if (record) await record(event, tx);
+  }
+  return message;
+}
+
 export class MySqlSupportRepository {
   constructor(client = new MySqlClient()) { this.client = client; }
 
@@ -96,19 +117,91 @@ export class MySqlSupportRepository {
     return this.client.withTransaction(async tx => {
       const [[row]] = await tx.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=? FOR UPDATE`, [id]);
       if (!row) return null;
-      const { patch, message, historyEvent, event } = build(asWorkItem(row));
-      const at = mysqlDate(patch.updatedAt);
-      await tx.execute('UPDATE support_requests SET workflow_version=?, workflow_updated_at=? WHERE id=?',
-        [patch.workflowRevision, at, id]);
-      await tx.execute('INSERT INTO support_messages (id,ticket_id,revision,author,body,created_at,delivery) VALUES (?,?,?,?,?,?,?)',
-        [message.id, id, message.revision, message.author, message.body, at, message.delivery]);
-      if (historyEvent) {
-        await tx.execute('INSERT INTO support_workflow_events (id,ticket_id,workflow_version,created_at,event) VALUES (?,?,?,?,?)',
-          [historyEvent.id, id, patch.workflowRevision, at, JSON.stringify(historyEvent)]);
-        if (record) await record(event, tx);
-      }
-      return message;
+      return insertTurn(tx, id, build(asWorkItem(row)), record);
     });
+  }
+
+  async scheduleAvailable() {
+    if (!this.hasSchedule) {
+      const [rows] = await this.client.execute('SELECT version FROM schema_migrations WHERE version=?', ['049_support_scheduled_replies']);
+      this.hasSchedule = rows.length > 0;
+    }
+    return this.hasSchedule;
+  }
+
+  // Phản hồi đang chờ gửi hoặc gửi lỗi của một đơn; bản đã gửi nằm trong support_messages.
+  async scheduledReplies(id) {
+    const [rows] = await this.client.execute(`SELECT ${scheduleColumns} FROM support_scheduled_replies
+      WHERE ticket_id=? AND state IN ('scheduled','failed') ORDER BY send_at, id`, [id]);
+    return rows.map(asSchedule);
+  }
+
+  async scheduledQueue() {
+    const [rows] = await this.client.execute(`SELECT s.id, s.ticket_id AS ticketId, s.admin_id AS adminId, s.mode,
+      s.send_at AS sendAt, s.state, s.failure, s.revision, s.created_at AS createdAt, s.updated_at AS updatedAt,
+      r.code, r.topic, r.report_kind AS reportKind
+      FROM support_scheduled_replies s JOIN support_requests r ON r.id=s.ticket_id
+      WHERE s.state IN ('scheduled','failed') ORDER BY s.send_at, s.id LIMIT 200`);
+    return rows.map(asSchedule);
+  }
+
+  // build(ticket, schedule) trả về { schedule, created, event }; schedule là bản ghi đầy đủ sau khi đổi.
+  async changeSchedule(id, scheduleId, build, record) {
+    try {
+      return await this.client.withTransaction(async tx => {
+        const [[row]] = await tx.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=? FOR UPDATE`, [id]);
+        if (!row) return null;
+        const [[current]] = await tx.execute(scheduleId
+          ? `SELECT ${scheduleColumns} FROM support_scheduled_replies WHERE id=? AND ticket_id=? FOR UPDATE`
+          : `SELECT ${scheduleColumns} FROM support_scheduled_replies WHERE ticket_id=? AND state='scheduled' FOR UPDATE`,
+        scheduleId ? [scheduleId, id] : [id]);
+        const { schedule, created, event } = build(asWorkItem(row), asSchedule(current));
+        if (created) {
+          await tx.execute(`INSERT INTO support_scheduled_replies
+            (id,ticket_id,admin_id,body,mode,locale,send_at,state,revision,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+          [schedule.id, id, schedule.adminId, schedule.body, schedule.mode, schedule.locale, mysqlDate(schedule.sendAt),
+            schedule.state, schedule.revision, mysqlDate(schedule.createdAt), mysqlDate(schedule.updatedAt)]);
+        } else {
+          await tx.execute(`UPDATE support_scheduled_replies SET body=?, mode=?, locale=?, send_at=?, state=?,
+            revision=?, updated_at=? WHERE id=?`, [schedule.body, schedule.mode, schedule.locale, mysqlDate(schedule.sendAt),
+            schedule.state, schedule.revision, mysqlDate(schedule.updatedAt), schedule.id]);
+        }
+        if (record && event) await record(event, tx);
+        return schedule;
+      });
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') throw scheduleExists();
+      throw error;
+    }
+  }
+
+  async dueSchedules(at, limit) {
+    const [rows] = await this.client.execute(`SELECT id FROM support_scheduled_replies
+      WHERE state='scheduled' AND send_at<=? ORDER BY send_at, id LIMIT ${Math.max(1, Math.min(100, Number(limit) || 1))}`,
+    [mysqlDate(at)]);
+    return rows.map(row => row.id);
+  }
+
+  // Đăng phản hồi đến giờ: tin nhắn và trạng thái 'sent' cùng một transaction nên mỗi phản hồi chỉ đăng một lần.
+  async publishSchedule(scheduleId, build, record) {
+    const [[pointer]] = await this.client.execute('SELECT ticket_id AS ticketId FROM support_scheduled_replies WHERE id=?', [scheduleId]);
+    if (!pointer) return null;
+    return this.client.withTransaction(async tx => {
+      const [[row]] = await tx.execute(`SELECT ${detailColumns} FROM support_requests WHERE id=? FOR UPDATE`, [pointer.ticketId]);
+      const [[current]] = await tx.execute(`SELECT ${scheduleColumns} FROM support_scheduled_replies WHERE id=? FOR UPDATE`, [scheduleId]);
+      if (!row || current?.state !== 'scheduled') return null;
+      const turn = await build(asWorkItem(row), asSchedule(current), tx);
+      if (!turn) return null;
+      const message = await insertTurn(tx, pointer.ticketId, turn, record);
+      await tx.execute(`UPDATE support_scheduled_replies SET state='sent', message_id=?, revision=revision+1, updated_at=?
+        WHERE id=?`, [message.id, mysqlDate(turn.patch.updatedAt), scheduleId]);
+      return { message, schedule: asSchedule(current) };
+    });
+  }
+
+  async failSchedule(scheduleId, failure, at) {
+    await this.client.execute(`UPDATE support_scheduled_replies SET state='failed', failure=?, revision=revision+1, updated_at=?
+      WHERE id=? AND state='scheduled'`, [failure, mysqlDate(at), scheduleId]);
   }
 
   async setDelivery(id, messageId, delivery) {

@@ -408,6 +408,26 @@ body:has(.support-inbox) .floating-tool--support {
 .support-turn strong {
   margin-inline-end: 12px;
 }
+/* Phản hồi hẹn giờ: viền nét đứt để phân biệt với tin đã gửi. */
+.support-turn--scheduled {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--purple);
+}
+.support-turn--scheduled[data-schedule-state="failed"] {
+  border-inline-start-color: var(--color-error);
+}
+.support-scheduled .admin-record .admin-status {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.support-turn--scheduled details {
+  margin-block: 8px;
+}
+.support-turn--scheduled form {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 8px;
+}
 .support-inbox [role="alert"] {
   margin-top: 16px;
 }

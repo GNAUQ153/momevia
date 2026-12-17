@@ -13,6 +13,7 @@ import { MySqlSupportRepository } from '../../../src/modules/support/mysql.repos
 import { SupportService } from '../../../src/modules/support/support.service.mjs';
 import { privacySupportTopic } from '../../../web/js/shared/privacy-requests.js';
 import { mailRelay } from '../../../src/shared/mail-relay.mjs';
+import { exerciseScheduledReplies } from './support-scheduled.mjs';
 
 async function verifyRelay() {
   assert.equal(mailRelay('', '', 'SUPPORT_MAIL_URL'), null);
@@ -206,6 +207,7 @@ async function exercise(repository, adminAudit) {
 const directory = await mkdtemp(path.join(tmpdir(), 'momevia-support-conversations-'));
 try {
   await exercise(new JsonSupportRepository(path.join(directory, 'requests.json')));
+  await exerciseScheduledReplies(new JsonSupportRepository(path.join(directory, 'scheduled.json')));
 } finally { await rm(directory, { recursive: true, force: true }); }
 
 if (process.argv.includes('--mysql')) {
@@ -216,5 +218,6 @@ if (process.argv.includes('--mysql')) {
   const client = new MySqlClient();
   try {
     await exercise(new MySqlSupportRepository(client), createAdminAudit({ mode: 'mysql', mysqlClient: client }));
+    await exerciseScheduledReplies(new MySqlSupportRepository(client), createAdminAudit({ mode: 'mysql', mysqlClient: client }));
   } finally { await client.close(); }
 }

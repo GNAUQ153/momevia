@@ -40,6 +40,19 @@ export function registerRoutes(router, { config, globalAttempts, service, modera
     const admin = await resolveUser(req, config.jwtSecret);
     sendJson(res, 201, await threads.reply(params.id, await parseJson(req, 16384), { admin, locale: requestLocale(req) }));
   });
+  router.on('GET', '/admin/scheduled-replies', async ({ req, res, url }) => {
+    const admin = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await threads.scheduledQueue(admin, url.searchParams.get('category') || 'support'));
+  });
+  router.on('POST', '/admin/work-items/:id/scheduled-replies', async ({ req, res, params }) => {
+    const admin = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 201, await threads.schedule(params.id, await parseJson(req, 16384), { admin, locale: requestLocale(req) }));
+  });
+  router.on('POST', '/admin/work-items/:id/scheduled-replies/:scheduleId', async ({ req, res, params }) => {
+    const admin = await resolveUser(req, config.jwtSecret);
+    sendJson(res, 200, await threads.changeScheduled(params.id, params.scheduleId, await parseJson(req, 16384),
+      { admin, locale: requestLocale(req) }));
+  });
   router.on('POST', '/requests', async ({req, res}) => {
     if (!globalAttempts.consume('all')) throw localizedError(429, 'errors.support.busy');
     const user = await resolveUser(req, config.jwtSecret, false, { supportContact: true });

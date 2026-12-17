@@ -41,6 +41,7 @@ const roots = [
   '.env.example',
   '.gitignore',
   'eslint.config.mjs',
+  'jsconfig.json',
   // Cấu hình build Railway (gói font cho ảnh bìa vẽ ở server).
   'railpack.json'
 ];

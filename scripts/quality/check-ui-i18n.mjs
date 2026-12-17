@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const auditedFile = 'web/js/pages/designer.js';
 // Designer giờ là Card Studio: kiểm tra trình sửa, bảng điều khiển và bộ render dùng chung.
-const designerModules = ['studio/studio.js', 'studio/panels.js', 'studio/card-editor.js', 'studio/controls.js', 'preview-dialog.js', 'player.js', 'render/experience.js']
+const designerModules = ['studio/studio.js', 'studio/panels.js', 'studio/panel-controls.js', 'studio/element-panel.js',
+  'studio/page-panel.js', 'studio/font-panel.js', 'studio/media-panel.js', 'studio/sticker-panel.js',
+  'studio/enclosure-panel.js', 'studio/media-actions.js', 'render/experience-motion.js', 'studio/card-editor.js', 'studio/controls.js', 'preview-dialog.js', 'player.js', 'render/experience.js']
   .map(file => `web/js/features/card-studio/${file}`);
 const appShellFolder = 'web/js/app';
 // Tên bộ lọc danh mục được lưu trong catalog metadata, không phải nhãn UI.

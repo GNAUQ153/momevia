@@ -1,0 +1,487 @@
+import { currentLocale, t } from '../../../core/i18n.js';
+import { CARD_LIMITS, CARD_CHOICES, STICKERS, STICKER_THEMES, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../shared/card-studio/index.js';
+import { html } from '../render/paint.js';
+import { renderSticker } from '../render/sticker.js';
+import { button, canRefresh, section, selectField, slider, swatches, textInput, toggle } from './controls.js';
+import { selectControl } from '../../../ui/select.js';
+import { createButton, createTextControl } from '../../../ui/controls.js';
+import { icon } from './icons.js';
+import { iconButton, palette, folded, imageUploadControls, searchable, planBadge, planNote, itemSetting } from './panel-controls.js';
+
+// Danh sách sticker đã dán (phong thư hoặc thiệp): ẩn/hiện, xoá.
+function printPhotoControl(api, model, target) {
+  const input = html('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.multiple = true;
+  input.hidden = true;
+  input.dataset.printUpload = target;
+  const pick = button(t('cardStudio.print.choose'), () => input.click(), { icon: icon('photos', 16) });
+  input.addEventListener('change', async () => {
+    const files = Array.from(input.files);
+    input.value = '';
+    pick.disabled = true;
+    try { await api.uploadPrints(target, model.id, files); }
+    finally { pick.disabled = false; }
+  });
+  const list = html('ol', 'cs-print-photos');
+  let current;
+  return { node: section(t(['album', 'film-album'].includes(model.props.kind) ? 'cardStudio.tf.utility.album' : 'cardStudio.print.title'), pick, input, list), update(design) {
+    const elements = target === 'card' ? design.card.elements : design.envelope.stickers;
+    const ids = elements.find(item => item.id === model.id)?.props.photoAssetIds ?? [];
+    if (current === ids.join(',')) return;
+    current = ids.join(',');
+    list.replaceChildren(...ids.map((id, index) => {
+      const photo = html('img');
+      photo.src = api.assetUrl(id);
+      photo.alt = '';
+      const label = t('cardStudio.print.number', { number: index + 1 });
+      const earlier = iconButton('up', t('cardStudio.print.earlier', { number: index + 1 }), () => api.editPrint(target, model.id, id, true));
+      earlier.disabled = index === 0;
+      return html('li', 'cs-layer', photo, html('span', 'cs-layer__name', label), earlier,
+        iconButton('trash', t('cardStudio.print.remove', { number: index + 1 }), () => api.editPrint(target, model.id, id, false)));
+    }));
+  } };
+}
+
+function framePhotoControl(api, model, target) {
+  const input = html('input');
+  input.type = 'file';
+  input.accept = 'image/png,image/jpeg,image/webp';
+  input.hidden = true;
+  input.dataset.frameUpload = target;
+  const pick = button(t('cardStudio.photo.upload'), () => input.click(), { icon: icon('photos', 16) });
+  const video = html('input');
+  video.type = 'file';
+  video.accept = 'video/webm,.webm';
+  video.hidden = true;
+  video.dataset.frameVideoUpload = target;
+  const pickVideo = button(t('cardStudio.frame.uploadVideo'), () => video.click(), { icon: icon('upload', 16) });
+  let currentMedia;
+  const clear = button(t('cardStudio.frame.transparent'), () => api.editPrint(target, model.id, currentMedia, false));
+  for (const field of [input, video]) field.addEventListener('change', () => {
+    const [file] = field.files;
+    field.value = '';
+    if (file) void api.uploadPrints(target, model.id, [file]);
+  });
+  // Thiệp chính nhận ảnh thả thẳng vào khung, nhấp đúp và Backspace; phong thư chỉ dùng các nút bên dưới.
+  const hint = target === 'card' ? html('p', 'cs-field__hint', t('cardStudio.frame.hint')) : null;
+  return { node: section(t('cardStudio.frame.title'), hint, clear,
+    pick, input, ...(api.canUploadVideo ? [pickVideo, video] : [])), update(design) {
+    const items = target === 'card' ? design.card.elements : design.envelope.stickers;
+    const props = items.find(item => item.id === model.id)?.props;
+    currentMedia = props?.videoAssetId ?? props?.photoAssetIds?.[0];
+    clear.setAttribute('aria-pressed', String(!currentMedia));
+    pick.querySelector('span').textContent = t(props?.photoAssetIds?.[0] ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload');
+    pickVideo.querySelector('span').textContent = t(props?.videoAssetId ? 'cardStudio.frame.replaceVideo' : 'cardStudio.frame.uploadVideo');
+  } };
+}
+
+function loopControl(api, model, target) {
+  const defaults = stickerById(model.props.sticker).defaultLoops;
+  const label = t('cardStudio.loop.title');
+  const { select, node: loopField } = selectField({ label, options: [['default', t('cardStudio.loop.default', { count: defaults })],
+    ['count', t('cardStudio.loop.custom')], ['infinite', t('cardStudio.loop.infinite')]] });
+  const count = createTextControl({ type: 'number' });
+  count.min = count.step = '1';
+  count.required = true;
+  const countLabel = html('label', 'cs-field', html('span', 'cs-field__label', t('cardStudio.loop.count')), count);
+  const node = html('div', 'cs-loop-settings', loopField, countLabel);
+  if (model.props.sticker === 'instant-print') node.append(html('span', 'cs-field__hint', t('cardStudio.loop.album')));
+  const find = design => (target === 'card' ? design.card.elements : design.envelope.stickers).find(el => el.id === model.id);
+  function write(value) {
+    api.update(design => {
+      const props = find(design)?.props;
+      if (!props) return;
+      if (value === 'default') delete props.loopCount;
+      else props.loopCount = value;
+    }, label);
+  }
+  select.addEventListener('change', () => {
+    write(select.value === 'count' ? defaults : select.value);
+    if (select.value === 'count') { count.focus(); count.select(); }
+  });
+  count.addEventListener('change', () => {
+    if (Number.isSafeInteger(count.valueAsNumber) && count.valueAsNumber >= 1) write(count.valueAsNumber);
+    else {
+      count.reportValidity();
+      count.value = String(find(api.design()).props.loopCount);
+    }
+  });
+  count.addEventListener('keydown', event => { if (event.key === 'Enter') count.blur(); });
+  return { node, update(design) {
+    const loops = find(design)?.props.loopCount;
+    select.value = typeof loops === 'number' ? 'count' : loops ?? 'default';
+    countLabel.hidden = select.value !== 'count';
+    if (canRefresh(count)) count.value = String(typeof loops === 'number' ? loops : defaults);
+  } };
+}
+
+function stickerTintControl(read, write) {
+  const color = swatches({ label: t('cardStudio.sticker.tint'), colors: palette(),
+    custom: t('cardStudio.color.custom'), read, write });
+  const reset = button(t('cardStudio.sticker.tintReset'), () => write(null));
+  return {
+    node: html('div', 'cs-sticker-tint', color.node, reset),
+    update(design) {
+      color.update(design);
+      reset.disabled = !read(design);
+    },
+  };
+}
+
+function stickerList(api, set, target) {
+  const list = html('ul', 'cs-layer-list');
+  let rowKey;
+  let loopControls = [];
+  set.add({ node: list, update(design) {
+    const items = target === 'envelope' ? design.envelope.stickers : [];
+    const nextKey = JSON.stringify(items.map(item => [item.id, item.hidden, item.props.sticker, item.props.animate, item.props.flipX, item.props.photoAssetIds, item.props.videoAssetId]));
+    if (rowKey === nextKey) {
+      for (const control of loopControls) control.update(design);
+      return;
+    }
+    rowKey = nextKey;
+    loopControls = [];
+    list.replaceChildren(...items.map(model => {
+      const row = html('li', 'cs-layer');
+      row.append(html('span', 'cs-layer__name', stickerName(api, model.props.sticker)),
+        iconButton(model.hidden ? 'eye' : 'eye', t(model.hidden ? 'cardStudio.layer.show' : 'cardStudio.layer.hide'), () =>
+          api.update(next => { const item = next.envelope.stickers.find(entry => entry.id === model.id); item.hidden = !item.hidden; }, t('cardStudio.history.sticker'))),
+        iconButton('trash', t('cardStudio.layer.delete'), () => api.removeEnvelopeSticker(model.id)));
+      row.classList.toggle('is-hidden', Boolean(model.hidden));
+      const sticker = stickerById(model.props.sticker);
+      if (target === 'envelope') {
+        const flip = createButton({ class: 'cs-icon-button', title: t('cardStudio.sticker.flipX'),
+          'aria-label': t('cardStudio.sticker.flipX'), 'aria-pressed': String(Boolean(model.props.flipX)) }, '\u2194');
+        flip.addEventListener('click', () => api.update(next => {
+          const item = next.envelope.stickers.find(entry => entry.id === model.id);
+          if (item) item.props.flipX = !item.props.flipX;
+        }, t('cardStudio.history.sticker')));
+        row.insertBefore(flip, row.children[1]);
+      }
+      const settings = [];
+      const tint = stickerTintControl(design => design.envelope.stickers.find(item => item.id === model.id)?.props.tint,
+        value => api.update(design => {
+          const item = design.envelope.stickers.find(entry => entry.id === model.id);
+          if (item) item.props.tint = value;
+        }, t('cardStudio.history.sticker'), { merge: model.id + '.tint' }));
+      tint.update(design);
+      loopControls.push(tint);
+      settings.push(folded('cardStudio.sticker.tint', tint.node));
+      if (sticker?.themes.includes('geometry')) {
+        const colors = ['color', 'accent'].map(key => swatches({
+          label: t('cardStudio.sticker.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
+          read: design => design.envelope.stickers.find(item => item.id === model.id)?.props[key] ?? sticker[key],
+          write: value => api.update(design => {
+            const item = design.envelope.stickers.find(entry => entry.id === model.id);
+            if (item) item.props[key] = value;
+          }, t('cardStudio.history.sticker'), { merge: model.id + '.' + key }),
+        }));
+        for (const control of colors) control.update(design);
+        loopControls.push(...colors);
+        settings.push(folded('cardStudio.sticker.color', ...colors.map(control => control.node)));
+      }
+      if (sticker?.photoWindow) {
+        const frame = framePhotoControl(api, model, target);
+        frame.update(design);
+        settings.push(frame.node);
+      }
+      if (sticker?.motion) {
+        const motion = iconButton('play', t('cardStudio.sticker.animate'), () =>
+          api.update(next => {
+            const item = next.envelope.stickers.find(entry => entry.id === model.id);
+            item.props.animate = item.props.animate === false;
+          }, t('cardStudio.history.sticker')));
+        motion.setAttribute('aria-pressed', String(model.props.animate !== false));
+        row.insertBefore(motion, row.children[1]);
+        const control = loopControl(api, model, target);
+        loopControls.push(control);
+        control.update(design);
+        settings.push(control.node);
+        if (model.props.sticker === 'instant-print') {
+          const photos = printPhotoControl(api, model, target);
+          photos.update(design);
+          settings.push(photos.node);
+        }
+      }
+      const wrapper = html('li', 'cs-sticker-layer', html('div', row.className, ...row.children), ...settings);
+      wrapper.classList.toggle('cs-camera-layer', model.props.sticker === 'instant-print');
+      return wrapper;
+    }));
+    if (!items.length) list.append(html('li', 'cs-layer cs-layer--empty', t('cardStudio.envelope.noStickers')));
+  } });
+  return list;
+}
+
+// Trang trí: hình dán/họa tiết trong phong thư khi mở; chạm vào thì rung nhẹ hoặc phát sáng.
+function decorPanel(api, set) {
+  const list = html('ul', 'cs-layer-list');
+  let signature;
+  let tintControls = [];
+  set.add({ node: list, update(design) {
+    const entries = design.items.decor?.stickers ?? [];
+    const next = JSON.stringify(entries.map(entry => [entry.id, entry.stickerId, entry.effect]));
+    if (next === signature) {
+      for (const control of tintControls) control.update(design);
+      return;
+    }
+    tintControls = [];
+    signature = next;
+    list.replaceChildren(...entries.map(entry => {
+      const name = stickerName(api, entry.stickerId);
+      const effect = selectControl({ label: t('cardStudio.decor.effectFor', { name }), value: entry.effect,
+        options: CARD_CHOICES.decorEffect.map(value => [value, t('cardStudio.decor.effect.' + value)]),
+        onChange: effect => api.patchDecor(entry.id, { effect }) });
+      const find = design => design.items.decor?.stickers.find(item => item.id === entry.id);
+      const tint = stickerTintControl(design => find(design)?.tint,
+        value => api.patchDecor(entry.id, { tint: value }, { merge: entry.id + '.tint' }));
+      const art = html('span', 'cs-decor-row__art');
+      let previousTint;
+      const control = { update(design) {
+        const item = find(design);
+        tint.update(design);
+        if (art.hasChildNodes() && previousTint === item.tint) return;
+        previousTint = item.tint;
+        art.replaceChildren(...[renderSticker(item.stickerId, item, api.assetUrl)].filter(Boolean));
+      } };
+      control.update(design);
+      tintControls.push(control);
+      return html('li', 'cs-sticker-layer',
+        html('div', 'cs-layer cs-decor-row', art, html('span', 'cs-layer__name', name), effect,
+          iconButton('trash', t('cardStudio.decor.remove', { name }), () => api.removeDecor(entry.id))),
+        folded('cardStudio.sticker.tint', tint.node));
+    }));
+    if (!entries.length) list.append(html('li', 'cs-layer cs-layer--empty', t('cardStudio.decor.empty')));
+  } });
+  return [section(null, html('p', 'cs-panel__lead', t('cardStudio.decor.lead', { count: CARD_LIMITS.decor })), list),
+    ...stickerLibrary(api, set, 'decor', (id, assetId) => api.addDecor(id, assetId))];
+}
+
+export function stickerName(api, id) {
+  const stableId = studioStickerReference(id)?.id ?? stickerById(id)?.id ?? id;
+  const entry = api.catalogStickers?.find(item => item.id === stableId);
+  if (entry) return entry.name[currentLocale()];
+  return studioStickerReference(id) ? stableId.replaceAll('-', ' ') : t('cardStudio.sticker.' + stableId);
+}
+
+const recentStickerKey = 'momevia:card-studio:recent-stickers';
+const recentStickerLimit = 24;
+const recentStickerPreviewCount = 5;
+const stickerCategoryCovers = Object.freeze({
+  geometry: 'geometry-rounded-square',
+  'media-frames': 'camera-blue-portrait',
+  vintage: 'heart-stamp',
+  meetup: 'coffee',
+  christmas: 'pine',
+  birthday: 'cake',
+  graduation: 'grad-cap',
+  y2k: 'disco',
+  'cutout-flowers': 'cutout-sheet-77-daisy-kraft-bouquet',
+  'cutout-party': 'cutout-54-pink-balloon-bunch',
+  'cutout-romance': 'cutout-40-pink-metallic-heart',
+  'cutout-summer': 'cutout-sheet-75-golden-sun-face',
+  kawaii: 'sushi-bento-cat',
+  pixel: 'pixel-burger',
+  doodle: 'ink-cat-face',
+  clay: 'clay-cupcake-keyring',
+});
+
+function recentStickerIds(state) {
+  if (state.recentStickerIds) return state.recentStickerIds;
+  try {
+    const stored = JSON.parse(globalThis.localStorage.getItem(recentStickerKey) ?? '[]');
+    if (Array.isArray(stored)) return [...new Set(stored.filter(id => typeof id === 'string'))].slice(0, recentStickerLimit);
+  } catch { /* Dùng bộ nhớ Studio khi trình duyệt chặn lưu. */ }
+  return [];
+}
+
+function stickerPicker(api, target, onPick, selected) {
+  const actions = html('div', 'cs-sticker-picker__actions', ...imageUploadControls(api, 'cardStudio.stickerUpload.card',
+    assetId => onPick(UPLOADED_STICKER, assetId), api.canUploadDesignMedia || target === 'insert' || target === 'decor', { iconOnly: true }),
+    api.openStickerLibraryUpload ? iconButton('plus', t('cardStudio.stickerUpload.library'), api.openStickerLibraryUpload) : null);
+  const available = api.catalogStickers
+    ? api.catalogStickers.filter(item => item.placements.includes(target)).map(item => ({
+      id: item.id, ref: item.definition.ref ?? item.id, name: item.name[currentLocale()],
+      themes: item.topics, motion: item.definition.animated,
+    }))
+    : STICKERS.filter(item => !item.placements || item.placements.includes(target))
+      .map(item => ({ ...item, ref: item.id, name: t('cardStudio.sticker.' + item.id) }));
+  const topicNames = api.catalogTopics ? new Map(api.catalogTopics.map(item => [item.id, item.name[currentLocale()]])) : null;
+  const themes = (api.catalogStickers ? [...new Set(available.flatMap(item => item.themes))] : STICKER_THEMES)
+    .filter(theme => !topicNames || topicNames.has(theme));
+  const order = ['geometry', 'media-frames', 'animated'].filter(theme => theme === 'animated' || themes.includes(theme));
+  const topics = new Map([...new Set([...order, ...themes])].map(theme =>
+    [theme, available.filter(item => theme === 'animated' ? item.motion : item.themes.includes(theme))])
+    .filter(([, stickers]) => stickers.length));
+  const filters = ['browse', 'all', ...topics.keys()];
+  const themeName = theme => theme === 'browse' ? t('cardStudio.sticker.categories')
+    : topicNames?.get(theme) ?? t(`cardStudio.theme.${theme}`);
+  const byId = new Map(available.map(item => [item.id, item]));
+  const recentStickers = () => recentStickerIds(api.state).map(id => byId.get(id)).filter(Boolean);
+  let theme = filters.includes(api.state.stickerTheme) || api.state.stickerTheme === 'recent' ? api.state.stickerTheme : 'browse';
+  let lastTopic = theme;
+  const grid = html('div', 'cs-sticker-grid');
+  const categories = html('div', 'cs-sticker-categories');
+  const recentGrid = html('div', 'cs-sticker-recent__grid');
+  const search = createTextControl({ type: 'search', class: 'cs-input cs-sticker-search__input' });
+  search.placeholder = t('cardStudio.sticker.search');
+  search.setAttribute('aria-label', t('cardStudio.sticker.search'));
+  search.value = api.state.stickerQuery ?? '';
+  search.addEventListener('input', () => {
+    api.state.stickerQuery = search.value;
+    renderGrid();
+  });
+  const themeChoice = selectControl({ label: t('cardStudio.sticker.theme'),
+    options: filters.map(value => [value, themeName(value)]),
+    value: theme,
+    onChange: setTheme });
+  const back = iconButton('back', t('cardStudio.sticker.backToCategories'), () => {
+    search.value = api.state.stickerQuery = '';
+    setTheme('browse');
+    const previous = [...categories.children].find(node => node.dataset.stickerCategory === lastTopic);
+    const shelfLink = lastTopic === 'all' ? allTopics : lastTopic === 'recent' && !allRecent.hidden ? allRecent : null;
+    (previous ?? shelfLink ?? search).focus();
+  });
+  const heading = key => html('h3', 'cs-sticker-shelf__title', t(key));
+  const recentTitle = heading('cardStudio.sticker.recent');
+  const toolbar = html('div', 'cs-sticker-results', back, themeChoice, recentTitle);
+  const openView = view => {
+    setTheme(view);
+    back.focus();
+  };
+  const allTopics = button(t('cardStudio.theme.all'), () => openView('all'), { className: 'cs-sticker-shelf__link' });
+  const allRecent = button(t('cardStudio.sticker.recentAll'), () => openView('recent'), { className: 'cs-sticker-shelf__link' });
+  const recent = html('div', 'cs-sticker-shelf',
+    html('div', 'cs-sticker-shelf__header', heading('cardStudio.sticker.recent'), allRecent), recentGrid);
+  const browse = html('div', 'cs-sticker-shelf',
+    html('div', 'cs-sticker-shelf__header', heading('cardStudio.sticker.categories'), allTopics), categories);
+  const empty = html('p', 'cs-panel__note cs-sticker-empty', t('cardStudio.sticker.noResult'));
+  function setTheme(view) {
+    if (view !== 'browse') lastTopic = view;
+    theme = api.state.stickerTheme = view;
+    themeChoice.value = view;
+    renderGrid();
+  }
+  function pick({ id, ref, name }) {
+    const before = api.document();
+    onPick(ref);
+    if (before !== api.document() || selected?.() === ref) {
+      const next = [id, ...recentStickerIds(api.state).filter(item => item !== id)].slice(0, recentStickerLimit);
+      api.state.recentStickerIds = next;
+      try { globalThis.localStorage.setItem(recentStickerKey, JSON.stringify(next)); }
+      catch { /* Studio vẫn giữ danh sách trong phiên này. */ }
+      if (!browse.hidden) renderRecent();
+    }
+    api.planNudge?.('sticker', id, name);
+  }
+  function renderRecent() {
+    const stickers = recentStickers();
+    const active = recentGrid.contains(document.activeElement) ? document.activeElement.dataset.recentSticker : null;
+    recent.hidden = stickers.length === 0;
+    allRecent.hidden = stickers.length <= recentStickerPreviewCount;
+    recentGrid.replaceChildren(...stickers.slice(0, recentStickerPreviewCount).map(item => {
+      const tile = createButton({ class: 'cs-sticker-recent__item', title: item.name, 'aria-label': item.name,
+        'data-recent-sticker': item.id, 'data-sticker-ref': item.ref }, renderSticker(item.ref, { animate: false }));
+      if (selected) tile.setAttribute('aria-pressed', String(selected() === item.ref));
+      tile.addEventListener('click', () => pick(item));
+      if (active === item.id) queueMicrotask(() => { if (tile.isConnected) tile.focus({ preventScroll: true }); });
+      return tile;
+    }));
+  }
+  function renderGrid() {
+    const query = searchable(search.value.trim());
+    const browsing = theme === 'browse' && !query;
+    toolbar.hidden = theme === 'browse';
+    themeChoice.hidden = theme === 'recent';
+    recentTitle.hidden = theme !== 'recent';
+    browse.hidden = !browsing || !available.length;
+    recent.hidden = true;
+    grid.hidden = browsing && available.length > 0;
+    if (browsing && available.length) {
+      renderRecent();
+      if (!categories.childElementCount) categories.append(...[...topics].map(([id, items]) => {
+        const cover = items.find(item => item.id === stickerCategoryCovers[id]) ?? items[0];
+        const preview = html('span', 'cs-sticker-category__preview',
+          renderSticker(cover.ref, { animate: false, framePlaceholder: id === 'media-frames' }));
+        const tile = createButton({ class: 'cs-sticker-category', 'data-sticker-category': id },
+          preview, html('span', 'cs-sticker-category__name', themeName(id)));
+        tile.addEventListener('click', () => openView(id));
+        return tile;
+      }));
+      grid.replaceChildren();
+      empty.hidden = true;
+      return;
+    }
+    const stickers = (theme === 'recent' ? recentStickers() : topics.get(theme) ?? available)
+      .filter(item => !query || searchable(item.name).includes(query) || item.id.includes(query));
+    empty.hidden = stickers.length > 0;
+    const selectedId = selected?.();
+    grid.replaceChildren(...stickers.map(sticker => {
+      const { ref, id, name } = sticker;
+      const node = html('button', 'cs-sticker-tile', renderSticker(ref), html('span', 'cs-sticker-tile__name', name));
+      node.type = 'button';
+      node.dataset.sticker = id;
+      node.dataset.stickerRef = ref;
+      if (selected) node.setAttribute('aria-pressed', String(selectedId === ref));
+      node.title = name;
+      if (api.planLocked('sticker', id)) {
+        node.classList.add('is-plan-locked');
+        node.append(planBadge());
+      }
+      node.addEventListener('click', () => pick(sticker));
+      return node;
+    }));
+  }
+  renderGrid();
+  const node = section(null, html('div', 'cs-sticker-picker__toolbar',
+    html('div', 'cs-sticker-search', icon('search', 17), search), actions.childElementCount ? actions : null),
+    api.cardPlan()?.settings.lockedStickers.length ? planNote(api, 'cardStudio.plan.stickersNote') : null,
+    toolbar, recent, browse, grid, empty);
+  node.classList.add('cs-section--sticker-picker');
+  return { node, update() {
+    if (!selected) return;
+    const id = selected();
+    for (const list of [grid, recentGrid]) {
+      list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+      if (id) list.querySelector(`[data-sticker-ref="${CSS.escape(id)}"]`)?.setAttribute('aria-pressed', 'true');
+    }
+  } };
+}
+
+function stickerLibrary(api, set, target, onPick = (id, assetId) => api.addSticker(id, target, assetId)) {
+  return [stickerPicker(api, target, onPick).node,
+    target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
+}
+
+function stickersPanel(api, set) {
+  const stickerIdOf = design => stickerById(design.items.sticker?.stickerId)?.id ?? null;
+  const current = html('div', 'cs-enclosed-sticker');
+  const remove = iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem('sticker', null));
+  let previous;
+  return [section(t('cardStudio.packet.sticker'),
+    set.add({ node: current, update(design) {
+      const id = stickerIdOf(design);
+      const key = JSON.stringify([id, design.items.sticker?.assetId, design.items.sticker?.tint]);
+      if (key === previous) return;
+      previous = key;
+      current.replaceChildren(...(id ? [renderSticker(id, design.items.sticker, api.assetUrl), html('span', '', stickerName(api, id)), remove].filter(Boolean)
+        : [html('span', '', t('cardStudio.packet.noSticker'))]));
+    } }),
+    itemSetting(set, 'sticker', stickerTintControl(design => design.items.sticker?.tint,
+      value => api.patchItem('sticker', { tint: value }, { merge: 'sticker.tint' }))),
+    itemSetting(set, 'sticker', slider({ label: t('cardStudio.packet.stickerSize'),
+      min: STICKER_ITEM_LIMITS.minSize, max: STICKER_ITEM_LIMITS.maxSize,
+      read: design => design.items.sticker?.size ?? 100, format: size => size + '%',
+      write: size => api.patchItem('sticker', { size }, { merge: 'sticker.size' }) })),
+    itemSetting(set, 'sticker', textInput({ label: t('cardStudio.packet.stickerNote'),
+      max: STICKER_ITEM_LIMITS.note, multiline: true, read: design => design.items.sticker?.note ?? '',
+      write: note => api.patchItem('sticker', { note }, { merge: 'sticker.note' }) })),
+    itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
+      write: animate => api.patchItem('sticker', { animate }) })),
+    itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.flipX'),
+      read: design => design.items.sticker?.flipX ?? false, write: flipX => api.patchItem('sticker', { flipX }) }))),
+    set.add(stickerPicker(api, 'insert', (stickerId, assetId) => api.setItem('sticker', { kind: 'sticker', stickerId, ...(assetId ? { assetId } : {}) }), () => stickerIdOf(api.design())))];
+}
+
+export { decorPanel, stickerLibrary, stickersPanel, stickerTintControl, loopControl, printPhotoControl, framePhotoControl };

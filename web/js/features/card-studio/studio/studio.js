@@ -1,3 +1,4 @@
+import { createMediaActions } from './media-actions.js';
 import { freePhotoSlot } from '../render/card-layout.js';
 import { mountRsvp } from '../../gifts/rsvp.js';
 import { editDetailElement } from '../../../shared/card-studio/detail-pages.js';
@@ -6,7 +7,7 @@ import { mountCardReply } from '../../gifts/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardOpeningEffects, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard, stickerById } from '../../../shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardOpeningEffects, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
@@ -17,7 +18,6 @@ import { INK_LIMITS } from '../../../shared/card-studio/ink.js';
 import { inkPanel, inkSettings } from './ink-panel.js';
 import { elementBounds, unionBounds } from './selection-geometry.js';
 import { containUtility, placeNewUtility } from '../../../shared/card-studio/utility-layout.js';
-import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
 import { buildPanel, elementPanel, newElement, newSticker, selectionPanel, stickerName } from './panels.js';
 import { EnvelopeStickerEditor } from './envelope-stickers.js';
 import { ZOOM_MAX, ZOOM_MIN, ZoomControl, nextZoomPreset } from './zoom-control.js';
@@ -26,7 +26,7 @@ import { icon } from './icons.js';
 import { PAPER_ITEM_ID, remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './section-picker.js';
-import { GIFT_BOX_MODE, GIFT_BOX_PRIZES } from './random-gift-panel.js';
+import { GIFT_BOX_PRIZES } from './random-gift-panel.js';
 import { textShortcut } from './text-toolbar.js';
 import { saleRibbon } from '../../card-plan/sale.js';
 
@@ -298,11 +298,6 @@ export class CardStudio {
     // Phần tử đang chọn (không khoá) trên trang đang mở, theo mã.
     const movable = (design, ids) => studio.#page(design).elements.filter(item => ids.includes(item.id) && !item.locked);
     const pendingItems = new Map();
-    const photoCollection = (design, target, id) => {
-      const item = target === 'card' ? find(design, id) : design.envelope.stickers.find(candidate => candidate.id === id);
-      if (!item) return null;
-      return ['album', 'film-album'].includes(item.props.kind) || item.props.sticker === 'instant-print' || stickerById(item.props.sticker)?.photoWindow ? item : null;
-    };
     function declareImages(document, ids) {
       for (const assetId of ids) {
         if (!document.assets.some(asset => asset.assetId === assetId)) document.assets.push({ kind: 'image', assetId });
@@ -313,31 +308,6 @@ export class CardStudio {
       const used = new Set(assetIds(document));
       document.assets = document.assets.filter(asset => !previous.includes(asset.assetId) || used.has(asset.assetId));
     }
-    const writeItem = (key, item, mediaKind) => update((design, document) => {
-      const old = design.items[key];
-      if (key === 'paper' && !item) {
-        const before = assetIds(document);
-        delete design.items.paper;
-        releaseUnusedAssets(document, before);
-        return;
-      }
-      const previous = [old?.assetId, old?.posterId, ...(old?.photoAssetIds ?? [])].filter(Boolean);
-      if (item) {
-        const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate, tint, size, note } = old ?? {};
-        const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate, tint, size, note } }[key];
-        const settings = Object.fromEntries(Object.entries({ x, y, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
-        design.items[key] = { ...settings, ...item };
-      } else if (key === 'card') design.items.card.enabled = false;
-      else delete design.items[key];
-      if (mediaKind) {
-        if (mediaKind !== 'image' && document.schemaVersion < 3)
-          document.schemaVersion = document.registryVersion = 3;
-        for (const id of item.photoAssetIds ?? [item.assetId]) {
-          if (!document.assets.some(asset => asset.assetId === id)) document.assets.push({ assetId: id, kind: mediaKind });
-        }
-      }
-      releaseUnusedAssets(document, previous);
-    }, t('cardStudio.packet.history'));
     const state = { stickerTheme: 'browse', detailBlock: null };
     const detailLabel = t('cardStudio.details.history');
     const findBlock = (design, id) => design.details?.blocks.find(block => block.id === id);
@@ -498,230 +468,12 @@ export class CardStudio {
         }, detailLabel);
         if (state.detailBlock === id) state.detailBlock = null;
       },
-      async uploadDetailMedia(id, files) {
-        const block = findBlock(studio.#document().cardStudio, id);
-        if (!block || !files.length) return;
-        const kind = { video: 'video', music: 'audio' }[block.type] ?? 'image';
-        const upload = { video: studio.#host.uploadVideo, audio: studio.#host.uploadAudio, image: studio.#host.upload }[kind];
-        if (!upload) return studio.#host.onError(new Error(t('cardStudio.tf.videoUnavailable')));
-        const key = 'detail:' + id;
-        if (pendingItems.has(key)) return;
-        const token = Symbol();
-        pendingItems.set(key, token);
-        try {
-          const room = block.type === 'photos' ? DETAIL_LIMITS.photos - block.assetIds.length : 1;
-          if (room < 1) throw new Error(t('cardStudio.details.photoLimit', { count: DETAIL_LIMITS.photos }));
-          const ids = [];
-          for (const file of [...files].slice(0, room)) ids.push(await upload(file));
-          if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-          update((design, document) => {
-            const target = findBlock(design, id);
-            if (!target) return;
-            if (target.type === 'photos') {
-              target.assetIds = [...target.assetIds, ...ids].slice(0, DETAIL_LIMITS.photos);
-              declareImages(document, ids);
-              return;
-            }
-            const previous = target.assetId;
-            target.assetId = ids[0];
-            if (kind === 'image') declareImages(document, [ids[0]]);
-            else declareMedia(document, ids[0], kind);
-            if (previous) releaseUnusedAssets(document, [previous]);
-          }, detailLabel);
-        } catch (error) {
-          if (!studio.#signal.aborted) studio.#host.onError(error);
-        } finally {
-          if (pendingItems.get(key) === token) pendingItems.delete(key);
-        }
-      },
-      removeDetailMedia(id, assetId) {
-        update((design, document) => {
-          const block = findBlock(design, id);
-          if (!block) return;
-          if (block.type === 'photos') block.assetIds = block.assetIds.filter(item => item !== assetId);
-          else if (block.assetId === assetId) block.assetId = null;
-          releaseUnusedAssets(document, [assetId]);
-        }, detailLabel);
-      },
-      async addGiftPrize(id, name, file) {
-        try {
-          const assetId = file ? await studio.#host.upload(file, { prizePhoto: true }) : null;
-          if (studio.#signal.aborted) return false;
-          const newId = elementId();
-          update((design, document) => {
-            const host = prizeHost(design, id);
-            if (!host) return;
-            // Hộp quà cũ chưa có danh sách quà: thêm kiểu quay mặc định cùng lúc.
-            host.mode ??= GIFT_BOX_MODE;
-            host.prizes ??= [];
-            if (assetId) declareImages(document, [assetId]);
-            addPrize(host.prizes, newId, name, assetId);
-          }, t('cardStudio.history.element'));
-          return Boolean(prizeHost(studio.#document().cardStudio, id)?.prizes?.some(entry => entry.id === newId));
-        } catch (error) {
-          if (!studio.#signal.aborted) studio.#host.onError(error);
-          return false;
-        }
-      },
-      async setPrizePhoto(id, prizeId, file) {
-        const key = 'prize:' + id + ':' + prizeId;
-        const token = Symbol();
-        pendingItems.set(key, token);
-        try {
-          const assetId = file ? await studio.#host.upload(file, { prizePhoto: true }) : null;
-          if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-          update((design, document) => {
-            const prize = prizeGroups(prizeHost(design, id)?.prizes ?? []).find(item => item.id === prizeId);
-            if (!prize) return;
-            const previous = prize.assetId;
-            if (assetId) declareImages(document, [assetId]);
-            for (const entry of prize.entries) {
-              if (assetId) entry.assetId = assetId;
-              else delete entry.assetId;
-            }
-            if (previous) releaseUnusedAssets(document, [previous]);
-          }, t('cardStudio.history.photo'));
-        } catch (error) {
-          if (!studio.#signal.aborted && pendingItems.get(key) === token) studio.#host.onError(error);
-        } finally {
-          if (pendingItems.get(key) === token) pendingItems.delete(key);
-        }
-      },
-      // Sửa Random Gift trong Hộp quà (kiểu quay, danh sách quà); hộp cũ chưa có danh sách thì tạo rỗng trước.
-      editGift(mutate) {
-        update(design => {
-          const gift = design.items.gift;
-          if (!gift) return;
-          gift.mode ??= GIFT_BOX_MODE;
-          gift.prizes ??= [];
-          mutate(gift);
-        }, t('cardStudio.packet.history'));
-      },
-      clearGiftPhoto() {
-        update((design, document) => {
-          const gift = design.items.gift;
-          if (!gift?.assetId) return;
-          const previous = gift.assetId;
-          delete gift.assetId;
-          releaseUnusedAssets(document, [previous]);
-        }, t('cardStudio.packet.history'));
-      },
-      setItem(key, item) {
-        if (key === 'record' && item) void studio.#planNudge('music');
-        pendingItems.delete(key);
-        if (key === 'video' && !item) pendingItems.delete('poster');
-        writeItem(key, item, key === 'sticker' && item?.assetId ? 'image' : undefined);
-      },
-      patchItem(key, fields, options) {
-        update(design => { if (design.items[key]) Object.assign(design.items[key], fields); }, t('cardStudio.packet.history'), options);
-      },
-      rotateItem(kind, rotation) {
-        const position = studio.#experience.positionAtAngle(kind, rotation);
-        this.patchItem(kind, { ...position, rotation }, { merge: 'item.rotation.' + kind });
-      },
-      async attachPoster(file) {
-        const token = Symbol();
-        pendingItems.set('poster', token);
-        try {
-          const assetId = await studio.#host.upload(file);
-          if (studio.#signal.aborted || pendingItems.get('poster') !== token) return;
-          update((design, document) => {
-            const video = design.items.video;
-            if (!video) return;
-            const previous = video.posterId;
-            video.posterId = assetId;
-            declareImages(document, [assetId]);
-            if (previous) releaseUnusedAssets(document, [previous]);
-          }, t('cardStudio.packet.history'));
-        } catch (error) {
-          if (!studio.#signal.aborted) studio.#host.onError(error);
-        } finally {
-          if (pendingItems.get('poster') === token) pendingItems.delete('poster');
-        }
-      },
-      async attachItem(key, file, { fullTrack = false } = {}) {
-        if (key === 'record') void studio.#planNudge('music');
-        const files = Array.isArray(file) ? file : [file];
-        if (files.length > (key === 'photo' ? CARD_LIMITS.printPhotos : 1)) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
-        if (!files.length) return;
-        if (pendingItems.has(key)) return;
-        const token = Symbol();
-        const kind = { record: fullTrack ? 'music' : 'audio', video: 'video', photo: 'image' }[key];
-        const upload = { audio: studio.#host.uploadAudio, music: studio.#host.uploadMusic, video: studio.#host.uploadVideo, image: studio.#host.upload }[kind];
-        pendingItems.set(key, token);
-        try {
-          const ids = [];
-          for (const input of files) {
-            if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-            ids.push(await upload(input));
-          }
-          if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-          writeItem(key, { kind: key, assetId: ids[0], ...(fullTrack ? { fullTrack: true } : {}), ...(ids.length > 1 ? { photoAssetIds: ids } : {}) }, kind);
-        } catch (error) {
-          studio.#host.onError(error);
-        } finally {
-          if (pendingItems.get(key) === token) pendingItems.delete(key);
-        }
-      },
-      assetUrl: this.#host.assetUrl,
-      canUploadVideo: Boolean(this.#host.uploadVideo),
-      async uploadPrints(target, id, files) {
-        if (!files.length) return;
-        const sticker = photoCollection(studio.#document().cardStudio, target, id);
-        if (!sticker) return;
-        const frame = Boolean(stickerById(sticker.props.sticker)?.photoWindow);
-        const video = files[0].type.startsWith('video/') || /\.webm$/i.test(files[0].name);
-        if ((frame && files.length !== 1) || (video && (!frame || !studio.#host.uploadVideo))) return;
-        const upload = video ? studio.#host.uploadVideo : studio.#host.upload;
-        if (files.length > CARD_LIMITS.printPhotos) return studio.#host.onError(new Error(t('cardStudio.print.limit')));
-        const key = `prints:${target}:${id}`;
-        const token = Symbol();
-        pendingItems.set(key, token);
-        try {
-          const ids = [];
-          for (const file of files) {
-            if (studio.#signal.aborted || pendingItems.get(key) !== token) return;
-            ids.push(await upload(file));
-          }
-          if (studio.#signal.aborted || pendingItems.get(key) !== token || !photoCollection(studio.#document().cardStudio, target, id)) return;
-          update((design, document) => {
-            const camera = photoCollection(design, target, id);
-            const previous = [...(camera.props.photoAssetIds ?? []), camera.props.videoAssetId].filter(Boolean);
-            if (video) {
-              delete camera.props.photoAssetIds;
-              camera.props.videoAssetId = ids[0];
-              if (document.schemaVersion < 3) document.schemaVersion = document.registryVersion = 3;
-              if (!document.assets.some(asset => asset.assetId === ids[0]))
-                document.assets.push({ assetId: ids[0], kind: 'video' });
-            } else {
-              delete camera.props.videoAssetId;
-              camera.props.photoAssetIds = [...new Set(ids)];
-              declareImages(document, camera.props.photoAssetIds);
-            }
-            releaseUnusedAssets(document, previous);
-          }, t('cardStudio.history.photo'));
-        } catch (error) {
-          if (!studio.#signal.aborted && pendingItems.get(key) === token) studio.#host.onError(error);
-        } finally {
-          if (pendingItems.get(key) === token) pendingItems.delete(key);
-        }
-      },
-      editPrint(target, id, assetId, earlier) {
-        pendingItems.delete(`prints:${target}:${id}`);
-        update((design, document) => {
-          const camera = photoCollection(design, target, id);
-          if (!earlier && assetId && camera?.props.videoAssetId === assetId) {
-            delete camera.props.videoAssetId;
-            releaseUnusedAssets(document, [assetId]);
-            return;
-          }
-          const ids = camera?.props.photoAssetIds ?? [];
-          const index = ids.indexOf(assetId);
-          if (index < 0) return;
-          if (!earlier) releaseUnusedAssets(document, ids.splice(index, 1));
-          else if (index > 0) [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
-        }, t('cardStudio.history.photo'));
-      },
+      ...createMediaActions({
+        mediaHost: studio.#host, signal: studio.#signal, currentDesign: () => studio.#document().cardStudio,
+        planNudge: kind => studio.#planNudge(kind),
+        positionAtAngle: (kind, rotation) => studio.#experience.positionAtAngle(kind, rotation),
+        find, update, pendingItems, findBlock, declareImages, declareMedia, releaseUnusedAssets, detailLabel, prizeHost,
+      }),
       design: () => studio.#pageDesign(studio.#document().cardStudio),
       catalogSets: studio.#host.catalogSets,
       get catalogStickers() { return studio.#host.catalogStickers; },

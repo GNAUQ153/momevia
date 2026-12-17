@@ -40,7 +40,7 @@ export function registerSessionInventoryRoute(router, sessions) {
 
 export function registerSessionRevocationRoute(router, sessions, authLimits) {
   router.on('POST', '/sessions/revoke', async ({ req, res }) => {
-    authLimits.consume('session', req, res);
+    await authLimits.consume('session', req, res);
     const body = await parseJson(req, 1024);
     if (body.confirm !== true || !validSessionRef(body.ref)) throw localizedError(400, 'errors.validation');
     const result = await sessions.revokeOne(sessionToken(req), body.ref);

@@ -59,7 +59,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   router.on('POST', '/consent/confirm', async ({ req, res }) => {
     const user = await service.findCurrent(req);
     if (!user) throw localizedError(401, 'errors.unauthorized');
-    authLimits.consume('register', req, res);
+    await authLimits.consume('register', req, res);
     const body = await parseJson(req, 4096);
     sendJson(res, 200, await confirmPolicy(service.users, user.id, body));
   });
@@ -71,7 +71,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   registerSessionInventoryRoute(router, sessions);
   router.on('POST', '/sessions/renew', async ({ req, res }) => {
-    authLimits.consume('renew', req, res);
+    await authLimits.consume('renew', req, res);
     const body = await parseJson(req, 512);
     if (typeof body?.expectedUserId !== 'string') throw localizedError(400, 'errors.validation');
     const token = parseCookies(req.headers.cookie || '').session;
@@ -86,7 +86,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   registerSessionRevocationRoute(router, sessions, authLimits);
   // Đăng ký/đăng nhập bằng email. Mật khẩu được băm với scrypt + salt riêng.
   router.on('POST', '/register', async ({req, res}) => {
-    authLimits.consume('register', req, res);
+    await authLimits.consume('register', req, res);
     const body = await parseJson(req, 16_384);
     if (body.confirmPassword !== body.password) throw localizedError(400, 'auth.password.mismatch');
     const requireEmailVerification = config.requireEmailVerification === true;
@@ -102,7 +102,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   router.on('POST', '/login', async ({req, res}) => {
     const body = await parseJson(req, 16_384);
-    authLimits.consume('login', req, res, body.email);
+    await authLimits.consume('login', req, res, body.email);
     const user = await credentials.login(body);
     if (needsEmailVerification(user)) return sendPending(res, user);
     await service.issueSession(res, user);
@@ -110,7 +110,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   router.on('POST', '/password/change', async ({ req, res }) => {
     const token = sessionToken(req);
-    authLimits.consume('password', req, res);
+    await authLimits.consume('password', req, res);
     const session = await sessions.find(token);
     if (!session) throw localizedError(401, 'errors.unauthorized');
     const body = await parseJson(req, 4096);
@@ -127,14 +127,14 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   router.on('POST', '/verify-email/pending/request', async ({ req, res }) => {
     const { context } = await parseJson(req, 4096);
     const user = await requirePending(req, context);
-    authLimits.consume('recovery', req, res, user.email);
+    await authLimits.consume('recovery', req, res, user.email);
     const challenge = await recovery.start(user, 'verify', requestLocale(req), { waitForRelay: true });
     sendJson(res, 202, verificationResult(user, context, challenge));
   });
   router.on('POST', '/verify-email/pending/confirm', async ({ req, res }) => {
     const { context, code } = await parseJson(req, 4096);
     const user = await requirePending(req, context);
-    authLimits.consume('recovery', req, res, user.email);
+    await authLimits.consume('recovery', req, res, user.email);
     const updated = await recovery.finish(user, 'verify', code);
     await service.issueSession(res, updated);
     sendJson(res, 200, { user: publicUser(updated) });
@@ -144,14 +144,14 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     if (user?.provider !== 'email') throw localizedError(403, 'errors.auth.verifySignIn');
     const body = req.headers['content-type'] ? await parseJson(req, 4096) : {};
     if (body.account !== undefined && body.account !== user.id) throw localizedError(403, 'errors.auth.verificationExpired');
-    authLimits.consume('recovery', req, res, user.email);
+    await authLimits.consume('recovery', req, res, user.email);
     const challenge = await recovery.start(user, 'verify', requestLocale(req), { waitForRelay: true });
     sendJson(res, 202, { ok: true, ...challenge });
   });
   router.on('POST', '/verify-email/confirm', async ({ req, res }) => {
     const user = await service.findCurrent(req);
     if (user?.provider !== 'email') throw localizedError(403, 'errors.auth.verifySignIn');
-    authLimits.consume('recovery', req, res, user.email);
+    await authLimits.consume('recovery', req, res, user.email);
     const { code, account } = await parseJson(req, 4096);
     if (account !== undefined && account !== user.id) throw localizedError(403, 'errors.auth.verificationExpired');
     const updated = await recovery.finish(user, 'verify', code);
@@ -159,14 +159,14 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   router.on('POST', '/recover/request', async ({ req, res }) => {
     const { email } = await parseJson(req, 4096);
-    authLimits.consume('recovery', req, res, email);
+    await authLimits.consume('recovery', req, res, email);
     recovery.requireMail();
     await recovery.start(await recovery.byEmail(email), 'reset', requestLocale(req));
     sendJson(res, 202, { ok: true });
   });
   router.on('POST', '/recover/confirm', async ({ req, res }) => {
     const { email, code, password, confirmPassword } = await parseJson(req, 4096);
-    authLimits.consume('recovery', req, res, email);
+    await authLimits.consume('recovery', req, res, email);
     if (password !== confirmPassword) throw localizedError(400, 'auth.password.mismatch');
     const user = await recovery.finish(await recovery.byEmail(email), 'reset', code, password);
     await service.issueSession(res, user);
@@ -175,7 +175,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
 
   router.on('POST', '/demo', async ({req, res}) => {
     if (!config.demoEnabled) throw localizedError(403, 'errors.auth.demoDisabled');
-    authLimits.consume('demo', req, res);
+    await authLimits.consume('demo', req, res);
     const body = await parseJson(req, 16_384);
     const name = sanitizeText(body.name, 50);
     const providerId = sanitizeText(body.deviceId || randomId(12), 128);
@@ -185,7 +185,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   router.on('POST', '/demo-admin', async ({req, res}) => {
     if (!config.demoEnabled || !config.adminCode) throw localizedError(403, 'errors.auth.demoAdminDenied');
-    authLimits.consume('admin', req, res);
+    await authLimits.consume('admin', req, res);
     const body = await parseJson(req, 4096);
     if (body.code !== config.adminCode) throw localizedError(403, 'errors.auth.adminCode');
     const admin = await service.demoAdmin();
@@ -213,7 +213,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   });
   registerAdminAccountRoutes(router, { roles, sessions });
   router.on('POST', '/sessions/revoke-others', async ({ req, res }) => {
-    authLimits.consume('session', req, res);
+    await authLimits.consume('session', req, res);
     const body = await parseJson(req, 1024);
     if (body.confirm !== true) throw localizedError(400, 'errors.validation');
     if (!(await sessions.revokeOthers(sessionToken(req)))) throw localizedError(401, 'errors.unauthorized');
@@ -256,14 +256,14 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
   }
   for (const provider of ['google', 'zalo']) {
     router.on('POST', `/${provider}/start`, async ({ req, res }) => {
-      authLimits.consume('register', req, res);
+      await authLimits.consume('register', req, res);
       const body = await parseJson(req, 4096);
       const consent = { ...registrationEvidence(body.consent, requestLocale(req)), source: `${provider}-registration` };
       sendJson(res, 200, { url: beginOAuth(provider, res, { consent }) });
     });
-    router.on('GET', `/${provider}`, ({ req, res, url }) => {
+    router.on('GET', `/${provider}`, async ({ req, res, url }) => {
       const recovery = provider === 'google' && url.searchParams.get('recover') === '1';
-      authLimits.consume(recovery ? 'recovery' : 'login', req, res);
+      await authLimits.consume(recovery ? 'recovery' : 'login', req, res);
       res.writeHead(302, { location: beginOAuth(provider, res, { recovery }), 'cache-control': 'no-store' });
       res.end();
     });
@@ -274,7 +274,7 @@ export function registerRoutes(router, { config, credentials, sessions, authLimi
     sendJson(res, 200, { pending: pending && { provider: pending.provider, name: pending.name, email: pending.email, avatar: pending.avatar } });
   });
   router.on('POST', '/oauth/complete', async ({ req, res }) => {
-    authLimits.consume('register', req, res);
+    await authLimits.consume('register', req, res);
     const body = await parseJson(req, 4096);
     const pending = readPendingOAuth(config.jwtSecret, req);
     if (!pending) throw localizedError(403, 'errors.auth.oauthPendingExpired');

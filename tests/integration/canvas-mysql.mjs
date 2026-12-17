@@ -1,9 +1,11 @@
+import { attemptLogin, checkLoginQuota } from './auth-quota-contract.mjs';
 // Explicit destructive fixture: requires an EMPTY, isolated QA schema and
 // never takes connection details from .env/MYSQL_* or alters the app's data.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { createAuthLimits } from '../../src/modules/identity/auth-limits.mjs';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { MySqlDesignsRepository } from '../../src/modules/designs/mysql.repository.mjs';
 import { MySqlPublicationUnitOfWork } from '../../src/modules/designs/mysql-publication.mjs';
@@ -288,6 +290,23 @@ try {
     await sessions.revokeOthers(fresh);
     assert.equal(await sessions.find(legacyToken), null);
     assert.ok(await sessions.find(fresh));
+  });
+  await check('Auth quotas survive a restart and serialize concurrent requests across two pools', async () => {
+    const secret = randomBytes(32).toString('hex');
+    const create = client => createAuthLimits(client, secret, { AUTH_RATE_LIMIT_STORE: 'mysql' });
+    const a = await create(db), b = await create(db2);
+    try {
+      await checkLoginQuota(a, b);
+      const restarted = await create(db2);
+      try { assert.equal(await attemptLogin(restarted, 'user@example.test'), false); }
+      finally { restarted.close(); }
+      const [rows] = await db.execute('SELECT bucket, attempts FROM auth_rate_limits');
+      assert.equal(rows.length, 3);
+      assert.doesNotMatch(JSON.stringify(rows), /example|192\.0\.2/);
+      await db.execute("UPDATE auth_rate_limits SET expires_ms=0, attempts=JSON_ARRAY() WHERE bucket <> 'global'");
+      await a.store.prune();
+      assert.equal(await attemptLogin(a, 'user@example.test'), true);
+    } finally { a.close(); b.close(); }
   });
   await check('Session renewal across two connections preserves the idle device and respects revocation', async () => {
     const secret = uuid();

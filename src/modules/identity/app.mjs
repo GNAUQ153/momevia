@@ -6,7 +6,7 @@ import { IdentityService } from './identity.service.mjs';
 import { CredentialsService } from './credentials.service.mjs';
 import { SessionStore } from './sessions.service.mjs';
 import { RoleService } from './roles.service.mjs';
-import { AuthLimits } from './auth-limits.mjs';
+import { createAuthLimits } from './auth-limits.mjs';
 import { provisionTestAccount } from './test-account.service.mjs';
 import { MySqlSessionStore, MySqlRoleService } from './mysql.repositories.mjs';
 import { JsonLoginLog, MySqlLoginLog } from './login-log.mjs';
@@ -29,7 +29,7 @@ export async function createApp(config = environment(), {
   const roles = mode === 'mysql' ? new MySqlRoleService(repo, {
     audit: adminAudit?.storage().mode === 'mysql' ? adminAudit : createAdminAudit({ mode, mysqlClient: client }),
   }) : new RoleService(repo);
-  const authLimits = new AuthLimits();
+  const authLimits = await createAuthLimits(client, config.internalKey);
   const service = new IdentityService({ users: repo, sessions, config, logins });
   const recovery = new RecoveryService({ users: repo, credentials, secret: config.internalKey, sendMail: sendRecoveryMail, now: recoveryNow, metrics });
   const router = new Router();

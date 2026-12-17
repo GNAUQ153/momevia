@@ -28,11 +28,15 @@ export function productionIssues(env = process.env) {
     issues.push('MOMEVIA_DATA_DIR phải trỏ tới thư mục tuyệt đối trên ổ lưu trữ bền vững.');
   if (env.PAYMENT_ENABLED === 'true' && (env.PAYMENT_ENV !== 'production' || env.PAYMENT_LIVE_ENABLED !== 'true'))
     issues.push('Thanh toán đang bật nhưng chưa cấu hình chế độ production/live.');
+  if (env.AUTH_RATE_LIMIT_STORE && !['mysql', 'memory'].includes(env.AUTH_RATE_LIMIT_STORE))
+    issues.push('AUTH_RATE_LIMIT_STORE phải là memory hoặc mysql.');
   return [...issues, ...authProductionIssues(env).filter(issue => !issue.startsWith('PUBLIC_BASE_URL') || !issues.some(existing => existing.startsWith('PUBLIC_BASE_URL')))];
 }
 
 export function checkProductionStartup(env = process.env, warn = console.warn) {
   if (env.NODE_ENV !== 'production' && env.PRODUCTION_STRICT !== 'true') return;
+  if (env.AUTH_RATE_LIMIT_STORE !== 'mysql')
+    warn('Hạn mức xác thực đang tách theo tiến trình. Trước khi chạy nhiều replica, áp dụng migration 050 và bật AUTH_RATE_LIMIT_STORE=mysql.');
   const issues = productionIssues(env);
   if (!issues.length) return;
   const message = `Kiểm tra production:\n- ${issues.join('\n- ')}`;

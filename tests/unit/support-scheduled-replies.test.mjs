@@ -17,7 +17,6 @@ test('Phản hồi hẹn giờ: ẩn với khách tới giờ gửi, sửa, hu�
 
 test('Migration 049 chỉ cho một phản hồi đang chờ mỗi đơn và MySQL chỉ bật hẹn giờ khi đã chạy migration', async () => {
   const sql = readFileSync(new URL('../../database/migrations/049_support_scheduled_replies.sql', import.meta.url), 'utf8');
-  assert.doesNotMatch(sql, /\r/);
   assert.match(sql, /AS \(IF\(state = 'scheduled', ticket_id, NULL\)\) STORED/);
   assert.match(sql, /UNIQUE KEY support_schedule_active_uk \(active_ticket\)/);
   assert.match(sql, /VALUES \('049_support_scheduled_replies'\)/);

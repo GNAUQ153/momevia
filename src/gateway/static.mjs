@@ -5,6 +5,7 @@ import path from 'node:path';
 import { projectRoot } from '../shared/paths.mjs';
 import { referenceStickerAssetAliases } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { escapeHtml } from '../../web/js/shared/locale.js';
+import { CONTENT_SECURITY_POLICY } from '../shared/csp.mjs';
 
 const webRoot = path.join(projectRoot, 'web');
 const mime = {
@@ -66,7 +67,7 @@ export function staticFile(req, res, url, { cacheControl, preferSourceClient = f
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'x-frame-options': 'DENY',
-    'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://www.gstatic.com https://upload.wikimedia.org; connect-src 'self'; media-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+    'content-security-policy': CONTENT_SECURITY_POLICY,
   };
   // Không lập chỉ mục đường dẫn thiệp hoặc trang xác nhận chia sẻ.
   if (/^\/(?:g|success)(?:\/|$)/.test(pathname)) {

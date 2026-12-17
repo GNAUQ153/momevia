@@ -11,6 +11,7 @@ import { registerDesignRoutes } from './routes.mjs';
 import { MusicLibraryService } from './music-library.service.mjs';
 import { JsonStudioActivity, MySqlStudioActivity } from './studio-activity.mjs';
 import { JsonRepository } from '../../shared/storage.mjs';
+import { registerCspReportRoute } from './csp-report.mjs';
 
 export function canvasProfile(env = process.env) {
   const mode = env.DESIGNS_STORAGE || 'json';
@@ -36,9 +37,12 @@ export async function createApp(config, dependencies) {
   cleanup.unref();
   void prune();
   registerDesignRoutes(router, { service, assets, config, resolveUser: dependencies.resolveUser, writeLimit, activity });
+  // Báo cáo vi phạm CSP từ trình duyệt: /api/designs/csp-report.
+  const cspReports = registerCspReportRoute(router);
   return { router, service, assets, repository, publication, profile, flags, writeLimit, activity, close: async () => {
     clearInterval(cleanup);
     writeLimit.close();
+    cspReports.close();
     if (!mysqlClient) await client?.close();
   } };
 }

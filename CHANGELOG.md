@@ -1,3 +1,11 @@
+## Unreleased - CSP và HSTS cho trang Hostinger (2026-12-17)
+
+- Hostinger gửi thêm header `Strict-Transport-Security: max-age=31536000`. Trình duyệt sẽ luôn mở momevia.io.vn bằng HTTPS trong 1 năm, chưa áp dụng cho tên miền con.
+- Hostinger gửi `Content-Security-Policy-Report-Only` với cùng chính sách như máy chủ Node. Chính sách chỉ cho chạy script, style và font từ chính trang; không cho inline script, `eval` hay plugin; ảnh và video chỉ từ chính trang, `data:` và `blob:`; iframe chỉ Google Maps; trang không được nhúng vào trang khác. Ở chế độ này trình duyệt chưa chặn gì, chỉ báo cáo vi phạm.
+- Thêm `POST /api/designs/csp-report` nhận báo cáo vi phạm và ghi một dòng log `csp-violation` trên Railway. Mã thiệp, id và chuỗi truy vấn được che; không lưu database. Giới hạn 20 báo cáo mỗi phút mỗi IP và 300 mỗi phút toàn máy chủ.
+- Chính sách nằm ở một chỗ duy nhất là `src/shared/csp.mjs`. Máy chủ Node dùng trực tiếp; test bắt `.htaccess` phải khớp từng ký tự. Bỏ các nguồn ngoài không còn dùng (Google Fonts, gstatic, Wikimedia) và thêm `blob:` cho ảnh xem trước từ camera.
+- Deploy Railway trước để có API nhận báo cáo, rồi tới Hostinger. Sau vài ngày không có vi phạm thì đổi sang `Content-Security-Policy` để chặn thật.
+
 ## Unreleased - Gỡ ảnh Envelope Studio cũ, đợt 4 (2026-12-17)
 
 - Gỡ 65 file trong `web/assets/envelope-studio/original-seven` (khoảng 5 MB, gồm `manifest.json`) của Envelope Studio cũ đã gỡ. Code không còn nhắc tới các file này. Đã kiểm tra chỉ đọc trên production: không có thiệp đã gửi (`gifts`), bản nháp (`designs`, `design_versions`) hay mẫu Card Studio (`studio_catalog_items`, `studio_catalog_versions`) nào trỏ tới.

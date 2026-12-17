@@ -45,6 +45,10 @@ RewriteRule ^ index.html [L]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "no-referrer"
   Header always set X-Frame-Options "DENY"
+  # HSTS: buộc HTTPS 1 năm cho momevia.io.vn (chưa includeSubDomains/preload). Giống src/shared/csp.mjs.
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # CSP đang ở chế độ chỉ báo cáo; vi phạm gửi về /api/designs/csp-report. Giống src/shared/csp.mjs.
+  Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src https://www.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/designs/csp-report"
   <FilesMatch "\.(html)$">
     Header always set Cache-Control "no-store"
   </FilesMatch>

@@ -19,8 +19,10 @@ test('Ba font đúng tên và đồng nhất trên giao diện VI/EN', () => {
   const fonts=file('web/css/app-fonts.css');
   assert.match(fonts,/font-family: 'Inter'/);assert.match(fonts,/font-family: 'Plus Jakarta Sans'/);
   assert.match(fonts,/font-weight: 400 800/);assert.match(fonts,/font-display: swap/);
-  assert.match(staticServer, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
-  assert.match(staticServer, /font-src 'self' https:\/\/fonts\.gstatic\.com/);
+  // Font tự host: CSP chỉ cho font và style từ chính trang, không gọi Google Fonts.
+  assert.match(staticServer, /'content-security-policy': CONTENT_SECURITY_POLICY,/);
+  assert.match(file('src/shared/csp.mjs'), /"style-src 'self'",\s*"font-src 'self' data:"/);
+  assert.doesNotMatch(fonts, /fonts\.(googleapis|gstatic)\.com/);
 });
 
 test('Font dùng ở trang chủ lẫn các vai trò khác và không phụ thuộc tải JS', () => {

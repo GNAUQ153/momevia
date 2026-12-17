@@ -1,3 +1,9 @@
+## Unreleased - Gỡ phần còn sót của kho mẫu cũ, đợt 2b (2026-12-17)
+
+- Gỡ khoảng 760 dòng CSS của kho mẫu, bảng giá và nút Yêu thích cũ trong 17 file CSS đang dùng (`template-card`, `template-grid`, `mkt-gift-grid`, `catalog-grid`, `pricing-page`, `pricing-card`, `favorite-button`, `filter-tab`, `search-field`, `template-preview-dialog`…). Không còn phần tử nào mang các class này nên giao diện không đổi. Với selector `:is()` có cả class cũ lẫn class đang dùng, chỉ bỏ phần class cũ. Hai test giao diện từng khoá cứng CSS thẻ mẫu trang chủ nay kiểm tra token trên các phần đang dùng.
+- Gỡ 8 khoá ngôn ngữ của tính năng Yêu thích mẫu đã gỡ ở cả `vi.json` và `en.json` (còn 4.878 khoá, hai file vẫn cùng thứ tự).
+- Bỏ rule `.htaccess` cho iframe Envelope Studio cũ (`/assets/envelope-studio/index.html` không còn tồn tại). Mọi trang vẫn trả `X-Frame-Options: DENY` như trước.
+
 ## Unreleased - Ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
 
 - Admin xử lý yêu cầu hỗ trợ ở trang **Quản trị > Hỗ trợ**, nên menu tài khoản và menu di động của Admin không còn mục **Hộp thư hỗ trợ** của khách.

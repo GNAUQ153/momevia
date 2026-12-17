@@ -54,11 +54,11 @@ test('Hero, carousel và hộp thoại dùng token tại lớp cascade cuối', 
 test('Độ bo ảnh khớp card, bóng đổ hover dùng cùng token', () => {
   assert.equal(values.get('--layout-radius-card-inner'), 'calc(var(--layout-radius-card) - 1px)');
   assert.equal(px('--layout-radius-card'), 20);
-  for (const file of ['marketing', 'featured-carousel']) {
+  // Thẻ mẫu cũ trên trang chủ đã gỡ; ảnh trong card Studio và trình sửa vẫn dùng token bo góc/bóng đổ.
+  for (const file of ['layout', 'studio-space', 'editor']) {
     assert.match(css(file), /border-radius: var\(--layout-radius-card-inner\)/);
   }
-  assert.match(css('marketing-immersive'), /border-radius: var\(--layout-radius-card\);\s*box-shadow: var\(--layout-shadow-card\)/);
-  assert.match(css('brand-system'), /\.is-home \.mkt-gift-grid \.template-card--home:hover \{[^}]*box-shadow: var\(--layout-shadow-card-hover\)/);
+  assert.match(css('editor'), /box-shadow: var\(--layout-shadow-card-hover\)/);
 });
 
 test('CSS thay đổi được cache bust, không thêm phân nhánh layout VI/EN', () => {

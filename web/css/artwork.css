@@ -152,13 +152,6 @@
   font-weight: 750;
   letter-spacing: 0.14em;
 }
-@container (max-width: 230px) {
-  .template-card__visual .artwork__eyebrow {
-    align-self: stretch;
-    padding-inline-end: 42px;
-    text-wrap: balance;
-  }
-}
 .artwork__symbol {
   margin-bottom: 0;
   color: var(--art-accent);

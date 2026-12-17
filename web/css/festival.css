@@ -309,10 +309,10 @@ html[data-festival-still="true"] .festival-lights::after {
   font-weight: 700;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  html[data-festival="christmas"][data-festival-still="false"] :is(.mkt-primary, .template-card__visual, .festival-tree):is(:hover, :focus-visible) {
+  html[data-festival="christmas"][data-festival-still="false"] :is(.mkt-primary, .festival-tree):is(:hover, :focus-visible) {
     filter: drop-shadow(0 0 8px #d4af3777);
   }
-  html[data-festival="christmas"][data-festival-still="false"] :is(.mkt-primary, .template-card__visual):is(:hover, :focus-visible)::after {
+  html[data-festival="christmas"][data-festival-still="false"] .mkt-primary:is(:hover, :focus-visible)::after {
     position: absolute;
     inset: 5px 10px auto auto;
     z-index: 2;

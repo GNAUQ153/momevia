@@ -259,50 +259,15 @@
   }
 }
 
-.catalog-section.catalog-compact,
-.pricing-page {
-  background: var(--open-me-paper, var(--cream));
-}
-
-.catalog-intro {
-  margin: 0 0 14px;
-  color: var(--muted);
-  font-size: var(--type-body);
-  line-height: var(--type-line-body);
-}
-
-.template-preview-toolbar > button,
-.template-preview-toolbar > a {
-  min-height: 44px;
-}
-
-.pricing-page .pricing-card {
-  border-color: var(--line);
-  border-radius: 16px;
-  box-shadow: none;
-}
-
-.pricing-page .pricing-card--featured {
-  border: 2px solid var(--purple);
-  background: #fff;
-}
-
-.pricing-page .pricing-card--featured .btn--dark {
-  background: var(--purple);
-  color: #fff;
-}
-
 @media (max-width: 1023px) {
   .is-home .open-me-hero .mkt-hero__layout {
     gap: var(--layout-hero-gap-compact);
   }
 
-
   .is-home .open-me-hero h1 {
     font-size: var(--type-display);
   }
 }
-
 
 @media (max-width: 767px) {
   .is-home .open-me-hero {
@@ -323,9 +288,6 @@
   .is-home .open-me-hero .hero__lead {
     margin-block: 16px 20px;
   }
-
-
-
 
 }
 

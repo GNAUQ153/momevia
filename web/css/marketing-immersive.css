@@ -285,19 +285,6 @@
   color: var(--mkt-ink);
 }
 
-.is-home .mkt-gift-grid .template-card--home {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--layout-radius-card);
-  box-shadow: var(--layout-shadow-card);
-  transition: transform 240ms ease, box-shadow 240ms ease;
-}
-
-.is-home .mkt-gift-grid .template-card--home:hover {
-  transform: translateY(-5px);
-  box-shadow: var(--layout-shadow-card-hover);
-}
-
 /* Nội dung luôn đọc được; chỉ chạy hiệu ứng trên chi tiết đã vào viewport.
    Không dịch chuyển section, carousel, nút hoặc vùng tương tác. */
 @media (prefers-reduced-motion: no-preference) {
@@ -451,8 +438,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .is-home .mkt-stage,
-  .is-home .mkt-stage .mkt-hero__cover,
-  .is-home .mkt-gift-grid .template-card--home {
+  .is-home .mkt-stage .mkt-hero__cover {
     opacity: 1;
     animation: none;
     transform: none;
@@ -543,10 +529,6 @@
 .is-home .mkt-stage .mkt-hero__cover:focus-visible {
   outline: 3px solid var(--purple);
   outline-offset: 6px;
-}
-
-.is-home .mkt-gift-grid .template-card--home:focus-within {
-  box-shadow: 0 0 0 3px rgba(94, 53, 184, 0.22), 0 20px 38px rgba(62, 37, 65, 0.15);
 }
 
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {

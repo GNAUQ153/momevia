@@ -108,7 +108,7 @@ async function checkAdminViews(browser, ticketCode) {
   // Admin xử lý hỗ trợ trong Quản trị: menu không có Hộp thư hỗ trợ, link /support chuyển sang /admin/support.
   assert.equal(await page.locator('#account-menu a[href="/support"]').count(), 0);
   await page.keyboard.press('Escape');
-  await page.evaluate(() => { history.pushState(null, '', '/support'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.evaluate(() => { globalThis.history.pushState(null, '', '/support'); globalThis.dispatchEvent(new globalThis.PopStateEvent('popstate')); });
   await page.waitForURL('**/admin/support');
   assert.equal(await page.locator('[data-support-inbox]').count(), 0);
   await page.locator('.site-header .nav-admin[href="/admin"]').click();

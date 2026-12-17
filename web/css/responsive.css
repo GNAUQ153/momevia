@@ -54,18 +54,8 @@
   .section {
     padding-block: 75px;
   }
-  .template-grid {
-    gap: 17px;
-  }
   .artwork__content strong {
     font-size: 24px;
-  }
-  .template-card__title {
-    font-size: 22px;
-  }
-  .template-card__view {
-    opacity: 1;
-    transform: none;
   }
   .step-card {
     padding: 23px;
@@ -132,10 +122,6 @@
     flex-direction: column;
     gap: 13px;
   }
-  .template-grid {
-    grid-template-columns: repeat(2, minmax(0,1fr));
-    gap: 27px 13px;
-  }
   .artwork__content strong {
     font-size: clamp(18px, 5vw, 28px);
   }
@@ -144,36 +130,6 @@
   }
   .artwork__eyebrow {
     font-size: 7px;
-  }
-  .template-card__visual {
-    border-radius: 13px;
-    aspect-ratio: .9;
-  }
-  .template-card__view {
-    right: 7px;
-    bottom: 7px;
-    padding: 7px;
-    font-size: 9px;
-  }
-  .template-card__info {
-    padding-top: 12px;
-  }
-  .template-card__title {
-    font-size: 19px;
-  }
-  .template-card__caption {
-    font-size: 8px;
-  }
-  .template-card__info p,
-  .template-card__bottom span {
-    font-size: 10px;
-  }
-  .template-card__bottom {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .template-card__bottom strong {
-    font-size: 12px;
   }
   .steps-grid {
     grid-template-columns: 1fr;
@@ -215,13 +171,6 @@
   }
   .page-banner p {
     font-size: 13px;
-  }
-  .catalog-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .search-field {
-    width: 100%;
   }
   .filter-bar {
     flex-wrap: nowrap;
@@ -368,9 +317,6 @@
 @media (max-width: 370px) {
   :root {
     --layout-gutter: var(--layout-gutter-small);
-  }
-  .template-grid {
-    gap: 19px 10px;
   }
   .recipient-card {
     padding: 26px 12px;

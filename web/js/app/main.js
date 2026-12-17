@@ -1,8 +1,9 @@
+import { createAdminSections } from './admin-sections.js';
+import { mountReaderRoute } from './reader-route.js';
 import { selectMarkup } from '../ui/select.js';
 import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../ui/controls.js';
 import { createActionDispatcher } from './action-dispatcher.js';
-import { trackSiteVisit, trackVisit, trackRecipientOpen } from '../features/analytics/journey.js';
-import { readRecipientSession, requestReader } from '../features/gifts/reader-request.js';
+import { trackSiteVisit, trackVisit } from '../features/analytics/journey.js';
 import { mountAuthEntry, setAuthPending } from '../features/auth/entry.js';
 import { mountAuthShowcase } from '../features/auth/showcase.js';
 import { authErrorField, clearAuthFieldError, showAuthFieldError } from '../features/auth/field-error.js';
@@ -98,80 +99,7 @@ function loadGiftViews() {
     ({ successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
   }).catch(error => { giftViewsLoad = null; throw error; });
 }
-const adminWorkItems = category => async (host, options) => {
-  const { mountAdminSupport } = await import('../pages/admin-support.js');
-  if (!options.isCurrent()) return;
-  if (category === 'support') host.id = 'admin-support';
-  return mountAdminSupport(host, { ...options, category });
-};
-const adminSections = [
-  { href: '/admin/support', labelKey: 'admin.workspace.support', iconName: 'message-circle', mount: adminWorkItems('support') },
-  { href: '/admin/privacy', labelKey: 'admin.workflow.privacy', iconName: 'lock', mount: adminWorkItems('privacy') },
-  { href: '/admin/reports', labelKey: 'admin.workflow.reports', iconName: 'flag', mount: adminWorkItems('reports') },
-  {
-    href: '/admin/accounts', labelKey: 'admin.accounts.title', iconName: 'user', mount: async (host, { api, user, isCurrent }) => {
-      const { adminAccountsPage, mountAdminAccounts } = await import('../pages/admin-accounts.js');
-      if (!isCurrent()) return;
-      host.innerHTML = adminAccountsPage();
-      return mountAdminAccounts(host.querySelector('[data-admin-accounts]'), {
-        api, isCurrent, userId: user.id, async onIdentityChanged() {
-          const { user: latest } = await api.get('/auth/me');
-          if (!isCurrent()) return;
-          setUser(latest);
-          await render();
-        },
-      });
-    }
-  },
-  {
-    href: '/admin/studio-catalog', labelKey: 'admin.studioCatalog.title', iconName: 'layers', mount: async (host, options) => {
-      const { mountAdminStudioCatalog } = await import('../pages/admin-studio-catalog.js');
-      return mountAdminStudioCatalog(host, options);
-    }
-  },
-  {
-    href: '/admin/studio-resources', labelKey: 'admin.studioResources.title', iconName: 'image', mount: async (host, options) => {
-      const { mountAdminStudioResources } = await import('../pages/admin-studio-resources.js');
-      return mountAdminStudioResources(host, options);
-    }
-  },
-  {
-    href: '/admin/featured', labelKey: 'admin.featured.title', iconName: 'star', mount: async (host, options) => {
-      const { mountAdminFeatured } = await import('../pages/admin-featured.js');
-      return mountAdminFeatured(host, options);
-    }
-  },
-  {
-    href: '/admin/card-plan', labelKey: 'admin.cardPlan.title', iconName: 'crown', mount: async (host, options) => {
-      const { mountAdminCardPlan } = await import('../pages/admin-card-plan.js');
-      return mountAdminCardPlan(host, options);
-    }
-  },
-  {
-    href: '/admin/plan-orders', labelKey: 'admin.planOrders.title', iconName: 'receipt', mount: async (host, options) => {
-      const { mountAdminPlanOrders } = await import('../pages/admin-plan-orders.js');
-      return mountAdminPlanOrders(host, options);
-    }
-  },
-  {
-    href: '/admin/gifts', labelKey: 'admin.gifts.title', iconName: 'send', mount: async (host, options) => {
-      const { mountAdminGifts } = await import('../pages/admin-gifts.js');
-      return mountAdminGifts(host, options);
-    }
-  },
-  {
-    href: '/admin/operations', labelKey: 'admin.operations.title', iconName: 'activity', mount: async (host, options) => {
-      const { mountAdminOperations } = await import('../pages/admin-operations.js');
-      return mountAdminOperations(host, options);
-    }
-  },
-  {
-    href: '/admin/audit', labelKey: 'admin.audit.title', iconName: 'shield', mount: async (host, options) => {
-      const { mountAdminAudit } = await import('../pages/admin-audit.js');
-      return mountAdminAudit(host, options);
-    }
-  },
-];
+const adminSections = createAdminSections({ setUser, render });
 let adminWorkspace, mountAdminChrome, roleViewsLoad;
 function loadRoleViews() {
   return roleViewsLoad ??= import('../pages/admin-workspace.js').then(workspace => {
@@ -400,7 +328,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     else if (route === "explore") {
       // Khám phá chỉ còn các bộ thiết kế của Card Studio; kho mẫu Canvas đã gỡ.
       // Gắn routeController sau showPage: commitPage huỷ controller cũ, nếu gắn trước thì bản xem trước bị huỷ ngay.
-      showPage('<div class="landing-sale-host sale-inset" data-home-sale hidden></div><div data-explore-root>' + explorePage() + '</div>');
+      showPage('<div data-explore-root>' + explorePage() + '</div>');
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       const explore = main.querySelector('[data-explore-root]');
@@ -462,183 +390,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       await routeController.ready;
       if (generation !== renderGeneration) return;
     } else if (route === "g" && id) {
-      const lifetime = new AbortController();
-      const giftEndpoint = `/gifts/gifts/${encodeURIComponent(id)}`;
-      const search = new URLSearchParams(location.search);
-      const invite = search.get("invite");
-      let query = invite ? `?invite=${encodeURIComponent(invite)}` : "";
-      const shareQuery = query;
-      routeController = { dispose: () => lifetime.abort() };
-      const closed = error => {
-        if (lifetime.signal.aborted || generation !== renderGeneration) return;
-        if (error.status === 410) showClosedGift(error);
-        else if (error.code === 'GIFT_PASSWORD_REQUIRED') void render();
-      };
-      const hasInitialReceipt = search.has('r');
-      const initialReceipt = search.get('r');
-      const receiptQuery = token => {
-        const params = new URLSearchParams(query);
-        params.set('r', token);
-        return '?' + params;
-      };
-      let receipt = hasInitialReceipt ? initialReceipt : readRecipientSession(id).token;
-      let retryWithoutSavedReceipt = !hasInitialReceipt && Boolean(receipt);
-      if (hasInitialReceipt || receipt) query = receiptQuery(receipt);
-      const loadGift = async () => {
-        try {
-          const result = await requestReader(api, giftEndpoint, query, lifetime.signal);
-          retryWithoutSavedReceipt = false;
-          return result;
-        }
-        catch (error) {
-          if (!retryWithoutSavedReceipt || error.messageKey !== 'recipient.error.receipt') throw error;
-          // Discard a stale implicit receipt for this request. Explicit recipient links stay authoritative.
-          receipt = '';
-          retryWithoutSavedReceipt = false;
-          query = shareQuery;
-          return requestReader(api, giftEndpoint, query, lifetime.signal);
-        }
-      };
-      let { gift } = await loadGift().catch(async error => {
-        if (error.code !== 'GIFT_PASSWORD_REQUIRED') throw error;
-        const { openGiftPasswordGate } = await import('../features/gifts/password-gate.js');
-        return openGiftPasswordGate(main, {
-          signal: lifetime.signal,
-          unlock: async password => {
-            await api.post(`${giftEndpoint}/unlock${query}`, { password }, { signal: lifetime.signal });
-            return loadGift();
-          },
-        });
+      const mounted = await mountReaderRoute({
+        id, main, modal, isCurrent: () => generation === renderGeneration,
+        showClosedGift, render, openModal, navigate,
+        setController: controller => { routeController = controller; },
+        setModalDisposer: dispose => { disposeModal = dispose; },
       });
-      let gateTools;
-      if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster' || gift.deliveryMode === 'single') {
-        gateTools = await import('../features/gifts/recipient-gate.js');
-        if (gift.nameRequired) {
-          const roster = gift.deliveryMode === 'roster' ? gift : null;
-          receipt = await gateTools.openRecipientGate(main, { slug: id,
-            endpoint: `${giftEndpoint}${roster ? '/roster/open' : '/recipient'}${shareQuery}`, api, signal: lifetime.signal, roster });
-          query = receiptQuery(receipt);
-          ({ gift } = await loadGift());
-        }
-      }
-      if (generation !== renderGeneration) return;
-      let checking = false;
-      const recheck = async () => {
-        if (checking || document.visibilityState !== "visible" || lifetime.signal.aborted) return;
-        checking = true;
-        try {
-          const status = await api.get(`${giftEndpoint}/status${query}`, { signal: lifetime.signal });
-          if (!lifetime.signal.aborted && generation === renderGeneration && (status.eventVersion || 0) !== (gift.eventVersion || 0)) await render();
-        } catch (error) { closed(error); }
-        finally { checking = false; }
-      };
-      const trackOpen = event => {
-        if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-        if (event.target.closest?.('.recipient-player-host, #recipient-card, [data-rsvp-host], [data-card-reply], .cs-reply-dialog')) trackRecipientOpen(event, giftEndpoint, query);
-      };
-      main.addEventListener('click', trackOpen, { signal: lifetime.signal, capture: true });
-      main.addEventListener('keydown', trackOpen, { signal: lifetime.signal, capture: true });
-      document.addEventListener("visibilitychange", recheck, { signal: lifetime.signal });
-      const poll = setInterval(recheck, 15000);
-      lifetime.signal.addEventListener("abort", () => clearInterval(poll), { once: true });
-      if (generation !== renderGeneration || lifetime.signal.aborted) return;
-      const { mountCardPlayer, mountRetiredPlayer } = await import('../features/card-studio/player.js');
-      if (generation !== renderGeneration || lifetime.signal.aborted) return;
-      document.body.classList.add("is-playing-gift");
-      const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
-      const card = Boolean(gift.documentSnapshot?.cardStudio);
-      const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
-      // Gửi qua hộp thoại quyền truy cập: lựa chọn lúc xuất bản quyết định có hiện biểu mẫu.
-      // Thiệp cũ không dùng hộp thoại này giữ thiết lập trong bản thiết kế.
-      const replyEnabled = card && !invitation &&
-        (gift.deliveryMode || gift.recipientMode === 'self' || gift.documentSnapshot.cardStudio.event?.reply);
-      const canSend = replyEnabled && gift.replyPermissions?.canSend;
-      const canRead = replyEnabled && gift.replyPermissions?.canRead;
-      // Thiệp Card Studio: lớp riêng để phông nền của thiệp phủ kín trang (CSS trong recipient-layout.css).
-      main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
-      const host = document.getElementById("canvas-public-player");
-      const [rsvpModule, replyModule] = await Promise.all([
-        invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
-        canSend || canRead ? import('../features/gifts/card-reply.js') : null,
-      ]);
-      if (generation !== renderGeneration || lifetime.signal.aborted) return;
-      const single = gift.deliveryMode === 'single';
-      let responseToken = single ? new URLSearchParams(query).get('r') : null;
-      const mountRsvpHere = rsvpModule ? container => {
-        rsvpModule.mountRsvp(container, gift.rsvp, {
-          config: gift.documentSnapshot.cardStudio.replyCard,
-          recipientName: single ? gift.rsvpName : gift.recipientName, collectName: single,
-          eventAt: gift.rsvpEventAt ?? gift.invitation?.eventAt,
-          submit: async (status, note, name) => {
-            const payload = { status, ...(note ? { note } : {}) };
-            if (single) {
-              responseToken ||= gateTools.recipientSession(id) || gateTools.newRecipientToken();
-              gateTools.rememberRecipientToken(id, responseToken);
-              Object.assign(payload, { token: responseToken, name });
-            }
-            const { rsvp } = await api.post(`${giftEndpoint}/rsvp${query}`, payload, { signal: lifetime.signal });
-            if (single) query = receiptQuery(responseToken);
-            return rsvp;
-          },
-          signal: lifetime.signal, onClosed: closed,
-        });
-        return true;
-      } : undefined;
-      // Giữ nguyên phạm vi link mời và mã từng người nhận khi đọc cũng như khi gửi.
-      const replyEndpoint = giftEndpoint + '/replies' + (single ? shareQuery : query);
-      let reloadReplies;
-      const mountReplyHere = canSend ? container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
-        send: payload => api.post(replyEndpoint, payload, { signal: lifetime.signal }),
-        onSent: () => reloadReplies?.(),
-      }) : undefined;
-      const mountReplyList = canRead ? container => {
-        reloadReplies = replyModule.mountReaderReplies(container, { signal: lifetime.signal, closed,
-          load: () => api.get(replyEndpoint, { signal: lifetime.signal, cache: 'no-store' }),
-        });
-      } : undefined;
-      // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
-      const player = card
-        ? mountCardPlayer(host, {
-          document: gift.documentSnapshot, mode: "public",
-          reply: invitation ? mountRsvpHere : mountReplyHere,
-          replyList: mountReplyList,
-          assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
-        })
-        : mountRetiredPlayer(host);
-      routeController = { dispose: () => { lifetime.abort(); player.dispose(); } };
-      // Người nhận chia sẻ thiệp lên story: chỉ với thiệp mở bằng link thường (server xác nhận qua cờ shareable).
-      if (card && gift.shareable && gift.url) {
-        const bar = document.createElement('div');
-        // Thiệp mời cuộn để đọc chi tiết và RSVP: đặt nút ở cuối trang thay vì nổi đè lên nút RSVP.
-        bar.className = 'recipient-share' + (invitation ? ' recipient-share--flow' : '');
-        // Chỉ hiện sau lần chạm đầu vào thiệp, để lời nhắc mở phong thư vẫn là điểm chú ý đầu tiên.
-        bar.hidden = true;
-        const reveal = () => { bar.hidden = false; };
-        host.addEventListener('click', reveal, { once: true, signal: lifetime.signal });
-        host.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) reveal(); }, { signal: lifetime.signal });
-        bar.innerHTML = `<button type="button" class="btn btn--outline recipient-share__button">${icon('send', 18)}<span>${text('social.recipientLaunch')}</span></button>`;
-        host.after(bar);
-        const button = bar.querySelector('button');
-        button.addEventListener('click', async () => {
-          if (button.disabled) return;
-          button.disabled = true;
-          try {
-            const { openSocialShare } = await import('../features/gifts/social-share.js');
-            if (!button.isConnected || lifetime.signal.aborted) return;
-            const dispose = openSocialShare({ openModal, modal, api, slug: id, id: gift.id, url: gift.url,
-              recipient: { document: gift.documentSnapshot, statusQuery: query } });
-            disposeModal = dispose;
-          } finally { button.disabled = false; }
-        }, { signal: lifetime.signal });
-      }
-      if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster') {
-        gateTools.addChangeRecipient(main, id, () => {
-          if (!hasInitialReceipt) return void render();
-          const url = new URL(location.href);
-          url.searchParams.delete('r');
-          navigate(url, { replace: true });
-        }, { roster: gift.deliveryMode === 'roster' });
-      }
+      if (!mounted) return;
     } else if (route === "success" && id) {
       if (!requireLogin(location.pathname)) return;
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);

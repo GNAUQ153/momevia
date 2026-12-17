@@ -1,3 +1,10 @@
+## Unreleased - Giao diện ưu đãi và giám sát vận hành (2026-12-17)
+
+- Cập nhật giao diện ưu đãi trên trang chủ và cách hiển thị bộ thiết kế trong trang Khám phá.
+- Bổ sung cảnh báo khi lỗi HTTP 5xx hoặc lỗi MySQL vượt ngưỡng. Có thể cấu hình gửi thông báo tổng hợp qua webhook HTTPS.
+- Backend có thể dùng chung hạn mức xác thực qua MySQL giữa các bản chạy. Sau khi triển khai migration `050_auth_rate_limits`, bật `AUTH_RATE_LIMIT_STORE=mysql` trên các bản chạy cần chia sẻ hạn mức.
+- Tách các bảng công cụ Card Studio, luồng xem thiệp và mã dựng dùng chung. Thêm kiểm tra kiểu và định dạng cho các tệp đã chọn.
+
 ## Unreleased - CSP và HSTS cho trang Hostinger (2026-12-17)
 
 - Hostinger gửi thêm header `Strict-Transport-Security: max-age=31536000`. Trình duyệt sẽ luôn mở momevia.io.vn bằng HTTPS trong 1 năm, chưa áp dụng cho tên miền con.

@@ -1,26 +1,82 @@
 import assert from 'node:assert/strict';
 import { assertTextContrast } from './text-contrast.mjs';
 
+async function mockPromotion(page) {
+  const now = Date.now();
+  const sale = { id: 'christmas-qa', name: 'Sale Giáng Sinh', percent: 53, basePriceVnd: 9000, listBasePriceVnd: 19000,
+    endsAt: new Date(now + 7 * 86400000).toISOString() };
+  await page.route('**/api/designs/card-plan/config', async route => {
+    const config = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...config, active: true, purchasePaused: false, sale, serverNow: new Date().toISOString(),
+      settings: { ...config.settings, basePriceVnd: sale.basePriceVnd, lockedEffects: ['petals', 'fireflies'] } } });
+  });
+}
+
+const saleText = ':is(.landing-sale__name, .landing-sale__lead, .plan-sale-price__now, .plan-sale-price__was, .landing-sale__saving, .landing-sale__time, .landing-sale__badge, .landing-sale__action)';
+
+async function checkSaleAppearance(page, base) {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 880, height: 800 });
+  await page.goto(base);
+  const sale = page.locator('.landing-sale');
+  await sale.waitFor();
+  await page.locator('html[data-color-mode="dark"]').waitFor();
+  await assertTextContrast(sale.locator(saleText));
+  assert.equal(await sale.getAttribute('href'), '/explore');
+
+  const featured = Promise.withResolvers();
+  await page.route('**/api/designs/studio-featured?location=explore', async route => {
+    await featured.promise;
+    await route.continue();
+  }, { times: 1 });
+  const offer = page.locator('.design-sets-page .landing-sale');
+  const benefits = page.locator('#sale-benefits');
+  try {
+    await page.goto(base + '/explore');
+    await offer.press('Enter');
+    await benefits.waitFor();
+    assert.equal(await offer.getAttribute('aria-expanded'), 'true');
+  } finally {
+    featured.resolve();
+  }
+  // Wait for the catalogue replacement. The promotion should keep its disclosure open.
+  await page.locator('[data-set-preview]:enabled').first().waitFor();
+  assert(await benefits.isVisible());
+  await offer.press('Space');
+  await benefits.waitFor({ state: 'hidden' });
+  assert.equal(await offer.getAttribute('aria-expanded'), 'false');
+  await assertTextContrast(offer.locator(saleText));
+  assert.equal(await offer.locator('.landing-sale__spark').evaluate(el => globalThis.getComputedStyle(el).animationName), 'none');
+
+  if (process.env.SALE_SCREENSHOTS) {
+    await offer.blur();
+    await page.setViewportSize({ width: 390, height: 840 });
+    await page.screenshot({ path: process.env.SALE_SCREENSHOTS + '/sale-explore-dark-mobile.png' });
+  }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.locator('html[data-color-mode="light"]').waitFor();
+  for (const width of [2500, 1024, 561, 390, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    assert(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Promotion fits at ${width}px`);
+    if (process.env.SALE_SCREENSHOTS && [2500, 390].includes(width)) {
+      await page.screenshot({ path: `${process.env.SALE_SCREENSHOTS}/sale-explore-light-${width}.png` });
+    }
+  }
+  await assertTextContrast(offer.locator(saleText));
+  await offer.locator('.landing-sale__action').click();
+  await benefits.waitFor();
+  assert.equal(await offer.getAttribute('aria-expanded'), 'true');
+  await offer.locator('.landing-sale__action').click();
+  await benefits.waitFor({ state: 'hidden' });
+}
+
 // Only this tab sees a promotion. Leave the server's prices and plan settings alone.
 export async function checkPlanAppearance(context, base, draftUrl) {
   const page = await context.newPage();
   try {
+    await mockPromotion(page);
+    await checkSaleAppearance(page, base);
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-    await page.route('**/api/designs/card-plan/config', async route => {
-      const config = await (await route.fetch()).json();
-      const sale = { name: 'Sale Giáng Sinh', percent: 53, basePriceVnd: 9000, listBasePriceVnd: 19000,
-        endsAt: new Date(Date.now() + 10 * 86400000).toISOString() };
-      await route.fulfill({ json: { ...config, active: true, purchasePaused: false, sale,
-        settings: { ...config.settings, basePriceVnd: sale.basePriceVnd, lockedEffects: ['petals', 'fireflies'] } } });
-    });
-    await page.setViewportSize({ width: 880, height: 800 });
-    await page.goto(base);
-    await page.locator('.landing-sale').waitFor();
-    await page.locator('html[data-color-mode="dark"]').waitFor();
-    await assertTextContrast(page.locator('.landing-sale :is(.landing-sale__name, .landing-sale__lead, .plan-sale-price__now, .plan-sale-price__was, .landing-sale__time, .landing-sale__action)'));
-    await page.setViewportSize({ width: 320, height: 740 });
-    assert(await page.locator('.landing-sale').evaluate(el => el.scrollWidth <= el.clientWidth));
-
     await page.setViewportSize({ width: 1024, height: 850 });
     await page.goto(draftUrl);
     await page.locator('[data-editor-action="publish"]').click();

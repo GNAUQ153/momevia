@@ -59,121 +59,450 @@
   text-transform: uppercase;
 }
 
-/* Dải đợt sale đầu trang chủ: badge % giảm, tên đợt, giá sale kèm giá gốc gạch, thời gian còn lại. */
+/* Cùng một vé ưu đãi cho trang chủ, Khám phá, Studio và bản xem trước của Admin. */
+.landing-sale-host,
+[data-sale-banner] {
+  --sale-ticket-width: min(65%, 600px);
+  container: sale-ticket / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+
 .landing-sale-host[hidden] {
   display: none;
 }
 
 .landing-sale {
-  display: inline-flex;
+  --sale-paper: #fff4f4;
+  --sale-ink: #382039;
+  --sale-muted: #68455d;
+  --sale-accent: #a5294e;
+  --sale-rule: #d6a7bc;
+  --sale-action: #55244e;
+  --sale-action-hover: #6d2e61;
+  --sale-action-text: #fffaf2;
+  --plan-muted: var(--sale-muted);
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 6px 10px;
-  max-width: 100%;
-  padding: 10px 15px;
-  border: 1px solid color-mix(in srgb, var(--plan-sale, #c2334f) 30%, white);
-  border-radius: 999px;
-  background: var(--plan-sale-soft, #fff0f3);
-  color: var(--landing-ink, var(--plan-ink));
-  font-size: .94rem;
-  line-height: 1.35;
+  justify-content: space-between;
+  gap: 6px clamp(8px, 1.25cqi, 18px);
+  width: var(--sale-ticket-width);
+  margin-inline: auto;
+  padding: 7px clamp(9px, 1.4cqi, 16px);
+  border: 1px solid var(--sale-rule);
+  border-radius: 14px;
+  background-color: var(--sale-paper);
+  background-image: radial-gradient(ellipse at 2% 5%, #c832591c 0%, transparent 56%);
+  box-shadow: 0 12px 30px -22px #65234480;
+  color: var(--sale-ink);
+  font: inherit;
+  font-size: .8rem;
+  line-height: 1.2;
+  text-align: start;
   text-decoration: none;
-  box-shadow: 0 6px 18px rgb(194 51 79 / 12%);
-  transition: box-shadow 160ms var(--ease), translate 160ms var(--ease);
 }
 
 .sale-inset {
-  padding: 16px 16px 0;
-  text-align: center;
+  padding: 10px var(--layout-gutter);
 }
 
-.sale-inset .landing-sale {
+.design-sets-page:has(.landing-sale-host--explore:not([hidden])) {
+  padding-block-start: clamp(10px, 1.6vw, 20px);
+}
+
+.landing-hero__intro > .landing-sale-host,
+.landing-sale-host--explore {
+  --sale-ticket-width: 100%;
+}
+
+.landing-sale-host--explore:not([hidden]) {
+  margin-block-end: clamp(14px, 2vw, 22px);
+}
+
+:is(button, a).landing-sale {
   cursor: pointer;
 }
 
 .landing-sale-benefits {
-  max-width: 680px;
-  margin: 12px auto 0;
+  width: var(--sale-ticket-width);
+  margin: 6px auto 0;
+  padding: 12px 16px;
+  border-inline-start: 2px solid var(--plan-sale);
+  border-radius: 0 12px 12px 0;
+  background: var(--plan-sale-soft);
   font-size: .94rem;
   line-height: 1.5;
 }
 
-.landing-sale__saving {
-  font-size: .85rem;
-  font-weight: 600;
-}
-
-.landing-sale:hover {
-  box-shadow: 0 8px 22px rgb(194 51 79 / 20%);
-  translate: 0 -1px;
-}
-
 .landing-sale:focus-visible {
-  outline: 2px solid var(--landing-action);
+  outline: 2px solid var(--sale-accent);
   outline-offset: 3px;
 }
 
+.landing-sale__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px clamp(6px, 1cqi, 11px);
+  min-width: 0;
+}
+
+.landing-sale__seal {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 33px;
+  aspect-ratio: 1;
+  border: 1px solid #b64c65;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 20%, #bc3c5d, #811f43 76%);
+  box-shadow: 0 3px 8px #78214842, 0 0 0 2px #ffdfe4 inset;
+  color: #ffedcc;
+}
+
+.landing-sale__seal > .icon:first-child {
+  width: 18px;
+  height: 18px;
+}
+
+.landing-sale__spark {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  width: 12px;
+  height: 12px;
+  padding: 1px;
+  border-radius: 50%;
+  background: #ffe1aa;
+  color: #633343;
+  animation: sale-seal-spark 700ms 120ms both;
+}
+
+@keyframes sale-seal-spark {
+  from {
+    opacity: 0;
+    transform: scale(.5) rotate(-24deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+.landing-sale__title,
+.landing-sale__pricing,
+.landing-sale__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px clamp(6px, 1cqi, 12px);
+  min-width: 0;
+}
+
+.landing-sale__title {
+  flex-wrap: nowrap;
+}
+
 .landing-sale__badge {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--plan-sale, #c2334f);
-  color: #fff;
-  font-size: .8rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--sale-accent);
+  color: #ffffff;
+  font-size: .7rem;
   font-weight: 750;
-  white-space: nowrap;
 }
 
 .landing-sale__name {
-  min-width: 0;
+  color: var(--sale-ink);
+  font-family: var(--font-display);
+  font-size: clamp(.94rem, 1.55cqi, 1.16rem);
+  font-weight: 730;
+  line-height: 1.13;
   overflow-wrap: anywhere;
-  font-weight: 700;
+}
+
+.landing-sale__pricing {
+  padding-inline-start: clamp(8px, 1.35cqi, 16px);
+  border-inline-start: 1px dashed var(--sale-rule);
 }
 
 .landing-sale__lead {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 4px;
+  color: var(--sale-muted);
+  font-size: .73rem;
+  font-weight: 650;
+}
+
+.landing-sale .plan-sale-price {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0 6px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-sale .plan-sale-price__now {
+  color: var(--sale-ink);
+  font-size: clamp(1rem, 1.65cqi, 1.23rem);
+  letter-spacing: -.025em;
+}
+
+.landing-sale__saving {
+  color: var(--sale-muted);
+  font-size: .72rem;
+  font-weight: 600;
+}
+
+.landing-sale__controls {
+  justify-content: end;
 }
 
 .landing-sale__time {
-  color: var(--plan-sale, #c2334f);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sale-muted);
+  font-size: .73rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
+
+.landing-sale__time:has(.landing-sale__remaining[hidden]) {
+  display: none;
 }
 
 .landing-sale__action {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  background: #67265a;
-  color: #fff;
+  justify-content: center;
+  gap: 4px;
+  min-height: 29px;
+  padding: 4px 9px;
+  background-color: var(--sale-action);
+  color: var(--sale-action-text);
   border-radius: 999px;
-  padding: 8px 12px;
-  font-weight: 700;
-  white-space: nowrap;
+  font-weight: 720;
+  text-align: center;
 }
 
-@media (max-width: 760px) {
+.landing-sale__action .icon,
+.landing-sale__time .icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.landing-sale[aria-expanded="true"] .landing-sale__action .icon {
+  rotate: 180deg;
+}
+
+:is(button, a).landing-sale:focus-visible .landing-sale__action {
+  background-color: var(--sale-action-hover);
+}
+
+@media (hover: hover) {
+  :is(button, a).landing-sale:hover .landing-sale__action {
+    background-color: var(--sale-action-hover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   .landing-sale__action {
-    padding: 5px 9px;
-    font-size: .85rem;
+    transition: background-color 180ms ease;
+  }
+
+  .landing-sale__action .icon {
+    transition: rotate 180ms ease, translate 180ms ease;
+  }
+
+  a.landing-sale:is(:hover, :focus-visible) .landing-sale__action .icon {
+    translate: 2px -2px;
+  }
+}
+
+@container sale-ticket (width > 620px) {
+  :is(.landing-hero__intro > .landing-sale-host, .landing-sale-host--explore)
+    :is(.landing-sale__identity, .landing-sale__pricing, .landing-sale__controls) {
+    display: contents;
+  }
+}
+
+@container sale-ticket (max-width: 620px) {
+  .landing-sale,
+  .landing-sale-benefits {
+    width: min(100%, 460px);
   }
 
   .landing-sale {
-    gap: 6px 8px;
-    font-size: .88rem;
-    border-radius: 18px;
-    padding-block: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 3px 8px;
+    padding: 6px 9px;
+    border-radius: 12px;
+  }
+
+  .landing-sale__identity {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 3px 6px;
+    padding-block-end: 4px;
+    border-block-end: 1px dashed var(--sale-rule);
+  }
+
+  .landing-sale__seal {
+    width: 24px;
+  }
+
+  .landing-sale__seal > .icon:first-child {
+    width: 14px;
+    height: 14px;
+  }
+
+  .landing-sale__title {
+    gap: 3px 6px;
+  }
+
+  .landing-sale__pricing,
+  .landing-sale__controls {
+    display: grid;
+    gap: 2px;
+  }
+
+  .landing-sale__pricing {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .landing-sale__controls {
+    justify-items: end;
+    text-align: end;
+  }
+
+  .landing-sale__action {
+    min-height: 27px;
+    font-size: .77rem;
+  }
+}
+
+@container sale-ticket (440px < width <= 620px) {
+  .landing-sale:has(.landing-sale__time):not(:has(.landing-sale__lead)) {
+    grid-template-columns: minmax(0, 1fr) fit-content(52%);
+  }
+
+  /* Share the two offer rows so price aligns with time, and saving with the CTA. */
+  .landing-sale:has(.landing-sale__time):not(:has(.landing-sale__lead))
+    :is(.landing-sale__pricing, .landing-sale__controls) {
+    grid-row: 2 / span 2;
+    grid-template-rows: subgrid;
+    align-items: center;
+    row-gap: normal;
+  }
+}
+
+@container sale-ticket (max-width: 255px) {
+  .landing-sale__pricing,
+  .landing-sale__controls {
+    grid-column: 1 / -1;
+  }
+
+  .landing-sale__controls {
+    justify-items: start;
+  }
+}
+
+@container sale-ticket (max-width: 440px) {
+  .landing-sale--public {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 7px;
+  }
+
+  .landing-sale--public .landing-sale__identity {
+    grid-column: 1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-content: stretch;
+    gap: 1px 6px;
+    padding: 0;
+    border: 0;
+  }
+
+  .landing-sale--public .landing-sale__title {
+    display: contents;
+  }
+
+  .landing-sale--public .landing-sale__seal {
+    grid-row: span 2;
+  }
+
+  .landing-sale--public :is(.landing-sale__name, .landing-sale__badge) {
+    grid-column: 2;
+  }
+
+  .landing-sale--public .landing-sale__name {
+    font-size: .87rem;
+  }
+
+  .landing-sale--public .landing-sale__badge {
+    justify-self: start;
+    padding-block: 0;
+    font-size: .68rem;
+  }
+
+  .landing-sale--public :is(.landing-sale__pricing, .landing-sale__controls) {
+    grid-row: 1;
+    grid-template-rows: auto;
+    justify-items: end;
+  }
+
+  .landing-sale--public .landing-sale__pricing {
+    grid-column: 2;
+  }
+
+  .landing-sale--public .landing-sale__controls {
+    grid-column: 3;
+  }
+
+  .landing-sale--public :is(.plan-sale-price__was, .landing-sale__saving, .landing-sale__time) {
+    display: none;
+  }
+
+  .landing-sale--public .plan-sale-price__now {
+    white-space: nowrap;
+  }
+
+  .landing-sale--public .landing-sale__action {
+    position: relative;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0;
+  }
+
+  .landing-sale--public .landing-sale__action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-hero:has(.landing-sale-host:not([hidden])) {
+    padding-block-start: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-sale {
-    transition: none;
+  .landing-sale__spark {
+    animation: none;
   }
 }
 

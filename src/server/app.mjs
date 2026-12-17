@@ -1,3 +1,4 @@
+import { createOperationsAlerts } from '../shared/operations-alerts.mjs';
 import { JourneyRepository } from '../modules/analytics/repository.mjs';
 import { JourneyService } from '../modules/analytics/service.mjs';
 import { registerJourneyRoutes } from '../modules/analytics/routes.mjs';
@@ -43,10 +44,13 @@ const prefixes = [
 
 export async function createHttpApp(config = environment(), options = {}) {
   // Composition Root sở hữu một client lazy cho toàn bộ module trong tiến trình.
+  const sandbox = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+  const notify = createOperationsAlerts(sandbox ? { ...process.env, MOMEVIA_ALERT_WEBHOOK: '' } : process.env);
   let lastPerformance;
   const monitor = createPerformanceMonitor({ intervalMs: performanceInterval(), emit(sample) {
     lastPerformance = { observedAt: new Date().toISOString(), sample };
     console.log(JSON.stringify(sample));
+    void notify(sample);
   } });
   const mysqlClient = (options.createMysqlClient ?? (() => new MySqlClient({ monitor })))();
   const modules = {};

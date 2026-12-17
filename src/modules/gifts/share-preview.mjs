@@ -2,9 +2,9 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { escapeHtml } from '../../../web/js/shared/locale.js';
 import { ENVELOPE_SIZE, STICKER_IDS, stickerById, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
-import { FLAPS, MOMEVIA_MARK, flapSvg, onFlap, pocketSvg, renderSeal } from '../../../web/js/features/card-studio/render/envelope.js';
-import { SVG_NS, svg } from '../../../web/js/features/card-studio/render/paint.js';
-import { renderSticker } from '../../../web/js/features/card-studio/render/sticker.js';
+import { FLAPS, MOMEVIA_MARK, flapSvg, onFlap, pocketSvg, renderSeal } from '../../../web/js/shared/card-studio/render/envelope-art.js';
+import { SVG_NS, svg } from '../../../web/js/shared/card-studio/render/paint.js';
+import { renderSticker } from '../../../web/js/shared/card-studio/render/sticker.js';
 import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/paper-prints.js';
 import { shareBackground } from './share-background.mjs';
 

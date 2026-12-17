@@ -12,7 +12,7 @@ import { paymentReference } from '../payments/settlement-evidence.mjs';
 import { PAYOS_WEBHOOK_PATH } from '../payments/payos-webhook.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { RECIPIENT_LIMIT } from '../../../web/js/shared/recipient-naming.js';
-import { cardPlanOrdersCsv } from '../../../web/js/features/finance/export-csv.js';
+import { cardPlanOrdersCsv } from './export-csv.mjs';
 import { saleStats, saleStatus } from './sale-stats.mjs';
 import {
   CARD_PLAN_DEFAULTS, CARD_PLAN_LIMITS, CARD_PLAN_PAYMENT_MINUTES, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, cardPlanView,

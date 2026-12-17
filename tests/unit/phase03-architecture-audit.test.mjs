@@ -64,3 +64,15 @@ test('Quét source dự án và bảo đảm báo cáo có dữ liệu hai tần
   assert(report.staticEdges > 0);
   assert(!report.largestFiles.some(file => file.file.startsWith('web/js/vendor/')));
 });
+
+test('Backend và shared chỉ dùng hợp đồng chung, kể cả import động và re-export', () => {
+  const result = analyze([
+    row('src/app.mjs', "import '../web/js/shared/art.js'; import('../web/js/features/page.js');"),
+    row('web/js/shared/art.js', "export * from '../features/page.js';"),
+    row('web/js/features/page.js', 'export const draw = 1;'),
+  ]);
+  assert.deepEqual(result.boundaries, [
+    'src/app.mjs -> web/js/features/page.js',
+    'web/js/shared/art.js -> web/js/features/page.js',
+  ]);
+});

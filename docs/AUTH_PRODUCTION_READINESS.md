@@ -17,7 +17,16 @@ Với kiến trúc Hostinger `/api` relay sang Railway, dùng `PUBLIC_BASE_URL=h
 
 Backend mới cần schema 020 trước khi khởi động. Không đổi storage flag, volume hoặc secret để vượt kiểm tra. Sau CI và nghiệm thu staging, triển khai Railway rồi cập nhật gói Hostinger chứa `deploy/hostinger/api-relay.php` đã sửa. Kiểm tra bản relay thực tế chuyển tiếp `Origin`, `Sec-Fetch-Site`, Cookie, các Set-Cookie riêng và không follow OAuth redirect. Không tự tin vào X-Forwarded-For từ trình duyệt. Cả hai phía cần được cập nhật và kiểm tra; PHP lint không chứng minh relay production chạy đúng.
 
-Chỉ bật `PRODUCTION_STRICT=true` sau khi preflight, DB/volume và provider đã xác minh. Nếu lỗi, rollback code/config đã biết tốt, giữ dữ liệu và migration additive; không downgrade DB hoặc xóa volume. Rate limiter hiện vẫn trong tiến trình; Hostinger relay có thể gom IP người dùng thành một IP egress. Theo dõi lỗi 429, không nâng giới hạn hoặc tin header IP mù quáng. Chính sách consent vẫn là draft; cần duyệt nội dung và quy trình xử lý thu hồi trước phát hành chính thức.
+Chỉ bật `PRODUCTION_STRICT=true` sau khi preflight, DB/volume và provider đã xác minh. Nếu lỗi, rollback code/config đã biết tốt, giữ dữ liệu và migration additive; không downgrade DB hoặc xóa volume. Hạn mức mặc định nằm trong từng tiến trình. Hostinger relay có thể gom IP người dùng thành một IP egress. Theo dõi lỗi 429, không nâng giới hạn hoặc tin header IP mù quáng. Chính sách consent vẫn là draft; cần duyệt nội dung và quy trình xử lý thu hồi trước phát hành chính thức.
+
+### Dùng chung hạn mức xác thực
+
+1. Thử migration `050_auth_rate_limits` trên MySQL 8.4 ở staging. Kiểm tra bảng `auth_rate_limits` có hàng `global`. Chạy lại lệnh migration phải giữ nguyên dữ liệu.
+2. Đặt `IDENTITY_STORAGE=mysql` và `AUTH_RATE_LIMIT_STORE=mysql` trên tất cả replica trước khi tăng số bản chạy. Các bản cần chung DB và `INTERNAL_SERVICE_KEY`. Quá trình chuyển từ bộ nhớ không mang theo bộ đếm cũ. Không trộn hai chế độ.
+3. Chạy `npm run test:canvas:mysql` với schema QA rỗng riêng. Hai pool cùng gửi 22 lượt cho một email và IP. Chỉ 10 lượt được đi tiếp. Các lượt còn lại phải trả 429 và `Retry-After`. Tạo lại bộ giới hạn vẫn phải chặn. Kiểm tra thời gian chờ pool và độ trễ đăng nhập vì các lượt cùng khóa hàng `global`.
+4. Khi thiếu bảng hoặc hàng khóa, chế độ MySQL từ chối khởi động. Lỗi DB khi đang chạy không chuyển tự động về bộ nhớ. Nếu cần quay lại `AUTH_RATE_LIMIT_STORE=memory`, thu về một tiến trình trước và lưu ý hạn mức trong bộ nhớ bắt đầu lại.
+
+Bảng dùng khóa HMAC cho IP và email, lưu mốc thời gian của các lượt đã tiêu thụ. Mỗi phút dọn tối đa 1.000 khóa hết hạn mỗi tiến trình. Thay đổi chỉ áp dụng cho Identity. Hạn mức gửi hỗ trợ, mở thiệp và ghi thiết kế vẫn tính riêng trên mỗi tiến trình.
 
 ## 4. Phạm vi bằng chứng
 

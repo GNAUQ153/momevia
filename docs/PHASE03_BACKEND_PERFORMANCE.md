@@ -2,16 +2,21 @@
 
 ## Bật/tắt
 
-Mặc định không bật giám sát, không tạo timer hay log định kỳ. Để đo tại local/QA,
-đặt `MOMEVIA_PERF_INTERVAL_MS=60000` trong môi trường của Backend rồi khởi động
-lại. Trên Railway, chỉ đặt biến này ở service Node.js khi cần đo. Giá trị `0`
-(tắt) hoặc số nguyên từ 30000 đến 3600000 ms; giá trị không hợp lệ sẽ từ chối
-startup. Khi kết thúc đo, bỏ biến hoặc đặt lại `0` và redeploy. Không cần migration.
+Khi không đặt `MOMEVIA_PERF_INTERVAL_MS`, backend production lấy mẫu mỗi 60 giây. Local và QA mặc định tắt.
+Có thể chọn chu kỳ từ 30.000 đến 3.600.000 ms. Nếu đặt `0` và để trống webhook, backend tắt bộ đo.
+Khi có webhook và chu kỳ bằng 0 hoặc chưa đặt, backend dùng 60 giây. Khởi động lại sau khi thay đổi.
 
-Tìm log JSON có `event: "momevia.performance"`. Một dòng mỗi cửa sổ, không tạo
-endpoint công khai, không xuất file, không gọi dịch vụ giám sát bên ngoài. Timer
-không giữ tiến trình sống và được dừng tại Composition Root khi app đóng. Báo
-cáo bắt đầu sau startup; không flush cửa sổ chưa hoàn tất khi shutdown.
+Mỗi tiến trình ghi một bản tổng hợp `momevia.performance` khi kết thúc cửa sổ.
+Admin xem mẫu gần nhất tại **Sức khỏe vận hành** (`/admin/operations`).
+Khi đóng ứng dụng, bộ đo dừng và bỏ mẫu còn dang dở.
+
+## Cảnh báo lỗi
+
+- `MOMEVIA_ALERT_THRESHOLD=3` phát cảnh báo khi có từ 3 lỗi HTTP 5xx hoặc từ 3 lỗi thao tác MySQL trong một cửa sổ. Hai bộ đếm xét độc lập. MySQL tính cả giao dịch bị hủy do quy tắc nghiệp vụ.
+- `MOMEVIA_ALERT_COOLDOWN_MS=300000` giới hạn cảnh báo lặp trên mỗi tiến trình trong 5 phút. Cả hai giá trị phải là số nguyên dương.
+- Mặc định cảnh báo ghi vào log. Đặt `MOMEVIA_ALERT_WEBHOOK` trong kho bí mật của dịch vụ nếu muốn gửi POST JSON tới bộ nhận HTTPS. URL không chứa userinfo hoặc fragment. Backend từ chối chuyển hướng, giới hạn thời gian gửi 5 giây và chỉ thử lại nếu cửa sổ sau vẫn vượt ngưỡng. Môi trường test không gửi webhook thật.
+- Ví dụ nội dung gửi đi là `{"event":"momevia.alert","windowMs":60000,"http5xx":3,"mysqlErrors":0}`. Không gửi URL yêu cầu, thông tin tài khoản, truy vấn hoặc stack trace.
+- Kiểm tra ở staging bằng bộ nhận thử nghiệm. Xác nhận log và thông báo khớp số đếm. Xóa webhook và khởi động lại để ngừng gửi. Cần giám sát từ bên ngoài để phát hiện tiến trình đã dừng.
 
 ## Đọc số liệu
 

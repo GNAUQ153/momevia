@@ -7,7 +7,8 @@ const round = value => Math.round(value * 100) / 100;
 
 export function performanceInterval(env = process.env) {
   const value = env.MOMEVIA_PERF_INTERVAL_MS;
-  if (value == null || value === '' || value === '0') return 0;
+  if (!value && env.NODE_ENV === 'production') return 60_000;
+  if (!value || value === '0') return env.MOMEVIA_ALERT_WEBHOOK?.trim() ? 60_000 : 0;
   const ms = Number(value);
   if (!Number.isSafeInteger(ms) || ms < 30000 || ms > 3600000)
     throw new Error('MOMEVIA_PERF_INTERVAL_MS phải bằng 0 hoặc từ 30000 đến 3600000.');

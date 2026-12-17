@@ -105,7 +105,12 @@ async function checkAdminViews(browser, ticketCode) {
   const account = page.locator('[aria-controls=account-menu]');
   await account.press('Enter');
   assert.equal(await page.locator('#account-menu a[href="/admin"]').count(), 0);
+  // Admin xử lý hỗ trợ trong Quản trị: menu không có Hộp thư hỗ trợ, link /support chuyển sang /admin/support.
+  assert.equal(await page.locator('#account-menu a[href="/support"]').count(), 0);
   await page.keyboard.press('Escape');
+  await page.evaluate(() => { history.pushState(null, '', '/support'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.waitForURL('**/admin/support');
+  assert.equal(await page.locator('[data-support-inbox]').count(), 0);
   await page.locator('.site-header .nav-admin[href="/admin"]').click();
   let nav = await assertNavigation(page, '/admin', 'vi');
   await page.getByRole('heading', { level: 1, name: 'Tổng quan quản trị' }).waitFor();
@@ -127,6 +132,7 @@ async function checkAdminViews(browser, ticketCode) {
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileMenu = page.locator('[aria-controls=mobile-nav]');
   await mobileMenu.press('Enter');
+  assert.equal(await page.locator('#mobile-nav a[href="/support"]').count(), 0);
   await page.locator('#mobile-nav').getByRole('link').and(page.locator('a[href="/admin"]')).click();
   nav = await assertNavigation(page, '/admin', 'vi');
   await nav.getByRole('link').and(nav.locator('a[href="/admin/support"]')).press('Enter');

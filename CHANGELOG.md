@@ -1,3 +1,8 @@
+## Unreleased - Ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
+
+- Admin xử lý yêu cầu hỗ trợ ở trang **Quản trị > Hỗ trợ**, nên menu tài khoản và menu di động của Admin không còn mục **Hộp thư hỗ trợ** của khách.
+- Admin mở trực tiếp `/support` (ví dụ từ link trong email) sẽ được chuyển sang `/admin/support`. Khách chưa đăng nhập và người dùng thường vẫn dùng trang `/support` như cũ.
+
 ## Unreleased - Hẹn giờ gửi phản hồi hỗ trợ (2026-12-17)
 
 - Trong trang Hỗ trợ của khu quản trị, admin đang xử lý một đơn có thể chọn ngày giờ gửi (giờ Việt Nam) và bấm **Hẹn gửi**. Có thể hẹn từ 1 phút tới 30 ngày sau. Mỗi đơn có tối đa một phản hồi đang chờ gửi.

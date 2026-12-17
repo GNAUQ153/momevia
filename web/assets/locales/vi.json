@@ -4369,9 +4369,6 @@
   "home.faq.reply.question": "Tôi có thể nhận phản hồi từ người nhận không?",
   "home.faq.reply.answer": "Nếu bật phản hồi, người nhận có thể gửi lời nhắn. Với thiệp có phần xác nhận tham dự, khách có thể trả lời ngay trên thiệp.",
   "home.landing.tagline": "GỬI THIỆP, GỬI YÊU THƯƠNG",
-  "home.sale.base": {
-    "other": "Gói {count} người"
-  },
   "home.sale.extra": {
     "other": "Thêm {count} người"
   },

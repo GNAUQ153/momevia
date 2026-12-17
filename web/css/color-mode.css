@@ -403,20 +403,32 @@ html[data-color-mode="dark"] .support-modal .field > span {
 }
 
 /* Dải giảm giá dùng cùng bảng màu trên trang chủ và trong Gói thiệp. */
-html[data-color-mode="dark"] :is(.landing-sale, .plan-sale-ribbon) {
+html[data-color-mode="dark"] .plan-sale-ribbon {
   --plan-muted: var(--mode-muted);
   background: #43243b;
   border-color: #9f5475;
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] :is(.landing-sale__time, .plan-sale-ribbon__time) {
+html[data-color-mode="dark"] .plan-sale-ribbon__time {
   color: var(--mode-pink);
 }
 
-html[data-color-mode="dark"] .landing-sale__action {
-  background: #ffcee6;
-  color: #47203e;
+html[data-color-mode="dark"] .landing-sale {
+  --sale-paper: #342235;
+  --sale-ink: #fff2f5;
+  --sale-muted: #e8cad9;
+  --sale-accent: #a82c54;
+  --sale-rule: #9f5475;
+  --sale-action: #ffcee6;
+  --sale-action-hover: #ffe3f1;
+  --sale-action-text: #47203e;
+}
+
+html[data-color-mode="dark"] .landing-sale-benefits {
+  border-color: #9f5475;
+  background-color: #342235;
+  color: var(--mode-text);
 }
 
 html[data-color-mode="dark"] .landing-sale:focus-visible {

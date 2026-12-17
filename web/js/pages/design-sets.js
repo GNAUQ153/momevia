@@ -150,9 +150,15 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
 }
 
 export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) {
-  const discoverable = templates.map(withCalendarOccasion);
   return `<section class="design-sets-page"><div class="container wrap">
-    <header class="design-sets-page__header">
+    <div class="landing-sale-host landing-sale-host--explore" data-home-sale hidden></div>
+    <div data-explore-content>${exploreContent(templates, topics, featuredGroups)}</div>
+  </div></section>`;
+}
+
+function exploreContent(templates, topics, featuredGroups) {
+  const discoverable = templates.map(withCalendarOccasion);
+  return `<header class="design-sets-page__header">
       <p class="design-sets-page__kicker">${text('designSets.kicker')}</p>
       <h1>${text('designSets.title')}</h1>
       <p class="design-sets-page__lead">${text('designSets.lead')}</p>
@@ -171,8 +177,7 @@ export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) 
         ${designSetsGrid(discoverable, 'design-sets', topics, featuredGroups, { useCover: false, showPreview: true })}
         <nav class="pagination design-pagination" data-design-pagination ${attr('aria-label', 'designSets.pagination.label')} hidden></nav>
       </div>
-    </div>
-  </div></section>`;
+    </div>`;
 }
 
 /**
@@ -449,7 +454,8 @@ export async function mountDesignSets(root, signal, {
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
-  const isExplore = !featuredOnly && Boolean(root.querySelector('[data-design-filters]'));
+  const exploreContentHost = !featuredOnly && root.querySelector('[data-explore-content]');
+  const isExplore = Boolean(exploreContentHost);
   const [catalog, topicCatalog, { renderExploreSetPreview, renderSetPreview, setPreviewSample }, previewDialog] = await Promise.all([
     loadSets(active).catch(() => null),
     loadTopics(active).catch(() => null),
@@ -480,7 +486,7 @@ export async function mountDesignSets(root, signal, {
       </section>`;
       mountDesignCarousel(root, lifetime);
     } else if (isExplore) {
-      root.innerHTML = explorePage(selected, topics, featuredGroups);
+      exploreContentHost.innerHTML = exploreContent(selected, topics, featuredGroups);
       mountDesignSetFilters(root, lifetime);
       if (showDrafts) {
         const layout = root.querySelector('.design-sets-layout');

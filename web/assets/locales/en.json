@@ -4384,10 +4384,6 @@
   "home.faq.reply.question": "Can I receive replies?",
   "home.faq.reply.answer": "If replies are enabled, recipients can send a message. For invitations that support RSVPs, guests can confirm their attendance.",
   "home.landing.tagline": "SEND A CARD, SEND SOME LOVE",
-  "home.sale.base": {
-    "one": "Plan for {count} recipient",
-    "other": "Plan for {count} recipients"
-  },
   "home.sale.extra": {
     "one": "Add {count} recipient",
     "other": "Add {count} recipients"

@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trong trang Hỗ trợ của khu quản trị, admin đang xử lý một đơn có thể chọn ngày giờ gửi (giờ Việt Nam) và bấm **Hẹn gửi**. Có thể hẹn từ 1 phút tới 30 ngày sau. Mỗi đơn có tối đa một phản hồi đang chờ gửi.
-- Trước giờ gửi, khách không thấy phản hồi trên web và chưa nhận email. Người hẹn có thể sửa nội dung, đổi giờ hoặc đổi cách gửi. Admin có quyền với đơn đều huỷ được. Đầu trang có danh sách các phản hồi đang hẹn và các phản hồi không gửi được.
-- Máy chủ kiểm tra mỗi 30 giây và đăng các phản hồi đã tới giờ. Tin nhắn và trạng thái "đã gửi" được ghi trong cùng một giao dịch, nên mỗi phản hồi chỉ đăng một lần, kể cả khi máy chủ khởi động lại. Email gửi sau khi lưu, cùng quy tắc kênh gửi với trả lời ngay.
-- Phản hồi không được gửi nếu tới giờ mà đơn đã đóng hoặc đã giao cho người khác, kênh email không còn dùng được, hoặc tài khoản admin hẹn gửi không còn hoạt động. Khi đó phản hồi hiện "Không gửi được" kèm lý do. Hẹn, sửa và huỷ được ghi vào Nhật ký quản trị. Lượt gửi được ghi vào lịch sử đơn với lý do "Đã hẹn".
+- Gỡ khoảng 760 dòng CSS của kho mẫu, bảng giá và nút Yêu thích cũ trong 17 file CSS đang dùng (`template-card`, `template-grid`, `mkt-gift-grid`, `catalog-grid`, `pricing-page`, `pricing-card`, `favorite-button`, `filter-tab`, `search-field`, `template-preview-dialog`…). Không còn phần tử nào mang các class này nên giao diện không đổi. Với selector `:is()` có cả class cũ lẫn class đang dùng, chỉ bỏ phần class cũ. Hai test giao diện từng khoá cứng CSS thẻ mẫu trang chủ nay kiểm tra token trên các phần đang dùng.
+- Gỡ 8 khoá ngôn ngữ của tính năng Yêu thích mẫu đã gỡ ở cả `vi.json` và `en.json` (còn 4.878 khoá, hai file vẫn cùng thứ tự).
+- Bỏ rule `.htaccess` cho iframe Envelope Studio cũ (`/assets/envelope-studio/index.html` không còn tồn tại). Mọi trang vẫn trả `X-Frame-Options: DENY` như trước.
 
 **Các commit gần nhất trên `main`:**
 
+- `6f950c1` - chore: gỡ CSS và khoá ngôn ngữ còn sót của kho mẫu cũ (2026-12-17)
+- `1c5f6bb` - feat(support): ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
 - `b80d494` - test(support): bỏ kiểm tra LF của migration 049 trong unit test (2026-12-17)
 - `e0ecc96` - feat(support): hẹn giờ gửi phản hồi hỗ trợ (2026-12-17)
 - `260ca6e` - chore: gỡ khoá ngôn ngữ không còn dùng (2026-12-17)
 - `0b38b40` - chore: gỡ CSS và module không còn chạy (2026-12-17)
-- `cc889ae` - Merge pull request #99 from GNAUQ153:fix/share-preview-studio (2026-12-16)
-- `f3cb54b` - chore: gỡ code kho mẫu cũ không còn chạy (2026-12-16)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

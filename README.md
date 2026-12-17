@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Cập nhật giao diện ưu đãi trên trang chủ và cách hiển thị bộ thiết kế trong trang Khám phá.
-- Bổ sung cảnh báo khi lỗi HTTP 5xx hoặc lỗi MySQL vượt ngưỡng. Có thể cấu hình gửi thông báo tổng hợp qua webhook HTTPS.
-- Backend có thể dùng chung hạn mức xác thực qua MySQL giữa các bản chạy. Sau khi triển khai migration `050_auth_rate_limits`, bật `AUTH_RATE_LIMIT_STORE=mysql` trên các bản chạy cần chia sẻ hạn mức.
-- Tách các bảng công cụ Card Studio, luồng xem thiệp và mã dựng dùng chung. Thêm kiểm tra kiểu và định dạng cho các tệp đã chọn.
+- Sửa lỗi người mua bấm Quay lại từ trang payOS thì nút "Thanh toán" trong hộp thoại Gói thiệp bị khoá, bấm không có phản hồi. Trình duyệt (nhất là Safari trên điện thoại) khôi phục nguyên trang cũ từ bộ nhớ đệm, giữ cả trạng thái đang gửi đơn. Nay trang được khôi phục thì hộp thoại cũ đóng và mở lại hộp thoại mới với cùng số người nhận, giá mới và mã thao tác mới. Máy chủ trả lại link payOS của đơn còn hạn, hoặc đóng đơn quá hạn rồi tạo đơn mới. Tối 17/12 có người mua phải thử 3 lần trong gần một giờ mới thanh toán được.
+- Link thanh toán payOS của mỗi đơn Gói thiệp có hiệu lực **10 phút** thay vì 5 phút, để người mua kịp mở ứng dụng ngân hàng và xác thực. Hộp thoại, trang chờ thanh toán và lượt dọn đơn quá hạn của máy chủ dùng chung hằng số `CARD_PLAN_PAYMENT_MINUTES`.
+- Thêm unit test hộp thoại cho tình huống quay lại từ payOS. Deploy Railway trước (máy chủ dùng thời hạn mới khi tạo link và dọn đơn), rồi tới Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `51fd6eb` - fix(card-plan): mở lại hộp thoại khi quay lại từ payOS, link thanh toán 10 phút (2026-12-18)
 - `5dba1de` - Merge pull request #100 from GNAUQ153:wip/operational-improvements-20261217 (2026-12-17)
 - `468de4b` - feat(security): CSP chỉ báo cáo và HSTS cho trang Hostinger (2026-12-17)
 - `9f4605f` - chore: gỡ ảnh Envelope Studio cũ không còn dùng (2026-12-17)
 - `6f950c1` - chore: gỡ CSS và khoá ngôn ngữ còn sót của kho mẫu cũ (2026-12-17)
 - `1c5f6bb` - feat(support): ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
-- `b80d494` - test(support): bỏ kiểm tra LF của migration 049 trong unit test (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

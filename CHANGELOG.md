@@ -1,3 +1,27 @@
+## Unreleased - CSP và HSTS cho trang Hostinger (2026-12-17)
+
+- Hostinger gửi thêm header `Strict-Transport-Security: max-age=31536000`. Trình duyệt sẽ luôn mở momevia.io.vn bằng HTTPS trong 1 năm, chưa áp dụng cho tên miền con.
+- Hostinger gửi `Content-Security-Policy-Report-Only` với cùng chính sách như máy chủ Node. Chính sách chỉ cho chạy script, style và font từ chính trang; không cho inline script, `eval` hay plugin; ảnh và video chỉ từ chính trang, `data:` và `blob:`; iframe chỉ Google Maps; trang không được nhúng vào trang khác. Ở chế độ này trình duyệt chưa chặn gì, chỉ báo cáo vi phạm.
+- Thêm `POST /api/designs/csp-report` nhận báo cáo vi phạm và ghi một dòng log `csp-violation` trên Railway. Mã thiệp, id và chuỗi truy vấn được che; không lưu database. Giới hạn 20 báo cáo mỗi phút mỗi IP và 300 mỗi phút toàn máy chủ.
+- Chính sách nằm ở một chỗ duy nhất là `src/shared/csp.mjs`. Máy chủ Node dùng trực tiếp; test bắt `.htaccess` phải khớp từng ký tự. Bỏ các nguồn ngoài không còn dùng (Google Fonts, gstatic, Wikimedia) và thêm `blob:` cho ảnh xem trước từ camera.
+- Deploy Railway trước để có API nhận báo cáo, rồi tới Hostinger. Sau vài ngày không có vi phạm thì đổi sang `Content-Security-Policy` để chặn thật.
+
+## Unreleased - Gỡ ảnh Envelope Studio cũ, đợt 4 (2026-12-17)
+
+- Gỡ 65 file trong `web/assets/envelope-studio/original-seven` (khoảng 5 MB, gồm `manifest.json`) của Envelope Studio cũ đã gỡ. Code không còn nhắc tới các file này. Đã kiểm tra chỉ đọc trên production: không có thiệp đã gửi (`gifts`), bản nháp (`designs`, `design_versions`) hay mẫu Card Studio (`studio_catalog_items`, `studio_catalog_versions`) nào trỏ tới.
+- Giữ 10 file Card Studio, ảnh mẫu và ảnh xem trước chia sẻ còn dùng, trong đó có 4 sticker tiệc sinh nhật mà mẫu Card Studio trên production đang dùng.
+
+## Unreleased - Gỡ phần còn sót của kho mẫu cũ, đợt 2b (2026-12-17)
+
+- Gỡ khoảng 760 dòng CSS của kho mẫu, bảng giá và nút Yêu thích cũ trong 17 file CSS đang dùng (`template-card`, `template-grid`, `mkt-gift-grid`, `catalog-grid`, `pricing-page`, `pricing-card`, `favorite-button`, `filter-tab`, `search-field`, `template-preview-dialog`…). Không còn phần tử nào mang các class này nên giao diện không đổi. Với selector `:is()` có cả class cũ lẫn class đang dùng, chỉ bỏ phần class cũ. Hai test giao diện từng khoá cứng CSS thẻ mẫu trang chủ nay kiểm tra token trên các phần đang dùng.
+- Gỡ 8 khoá ngôn ngữ của tính năng Yêu thích mẫu đã gỡ ở cả `vi.json` và `en.json` (còn 4.878 khoá, hai file vẫn cùng thứ tự).
+- Bỏ rule `.htaccess` cho iframe Envelope Studio cũ (`/assets/envelope-studio/index.html` không còn tồn tại). Mọi trang vẫn trả `X-Frame-Options: DENY` như trước.
+
+## Unreleased - Ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
+
+- Admin xử lý yêu cầu hỗ trợ ở trang **Quản trị > Hỗ trợ**, nên menu tài khoản và menu di động của Admin không còn mục **Hộp thư hỗ trợ** của khách.
+- Admin mở trực tiếp `/support` (ví dụ từ link trong email) sẽ được chuyển sang `/admin/support`. Khách chưa đăng nhập và người dùng thường vẫn dùng trang `/support` như cũ.
+
 ## Unreleased - Hẹn giờ gửi phản hồi hỗ trợ (2026-12-17)
 
 - Trong trang Hỗ trợ của khu quản trị, admin đang xử lý một đơn có thể chọn ngày giờ gửi (giờ Việt Nam) và bấm **Hẹn gửi**. Có thể hẹn từ 1 phút tới 30 ngày sau. Mỗi đơn có tối đa một phản hồi đang chờ gửi.

@@ -1,11 +1,4 @@
 /* Phân trang dùng chung: 9 mẫu/trang, hỗ trợ bàn phím và màn hình nhỏ. */
-.catalog-range {
-  margin: 0 0 18px;
-  color: #70637f;
-  font-size: 12px;
-  font-weight: 600;
-  scroll-margin-top: 110px;
-}
 
 .pagination {
   display: flex;

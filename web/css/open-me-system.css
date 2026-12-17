@@ -21,8 +21,6 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 .page-banner,
 .about-hero,
 .legal-hero,
-.pricing-page,
-.catalog-section.catalog-compact,
 .studio-space__hero,
 .role-workspace__header {
   background: var(--cream);
@@ -36,8 +34,6 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 }
 
 .section--white,
-.template-card,
-.pricing-card,
 .about-value,
 .account-menu,
 .studio-space__section,
@@ -121,10 +117,6 @@ body:not(.is-auth-entry) .auth-panel .auth-social:hover:not(:disabled) {
   color: var(--purple-deep);
 }
 
-.catalog-style-select select,
-.search-input,
-.search-field,
-.search-field input,
 .studio-space__search input,
 body:not(.is-auth-entry) .auth-panel .auth-input input,
 body:not(.is-auth-entry) .auth-panel .auth-social {
@@ -134,8 +126,7 @@ body:not(.is-auth-entry) .auth-panel .auth-social {
 }
 
 .eyebrow,
-.eyebrow--outlined,
-.catalog-reset {
+.eyebrow--outlined {
   color: var(--purple);
 }
 
@@ -144,15 +135,12 @@ body:not(.is-auth-entry) .auth-panel .auth-social {
   background: var(--app-accent-soft);
 }
 
-body:not(.is-auth-entry) .auth-panel .auth-input input:focus-visible,
-.search-field:focus-within,
-.catalog-style-select select:focus-visible {
+body:not(.is-auth-entry) .auth-panel .auth-input input:focus-visible {
   border-color: var(--purple);
   outline: 2px solid var(--purple);
   outline-offset: 2px;
 }
 
-.filter-tab.is-active,
 .studio-space__filter.is-active,
 .studio-space__filter[aria-pressed="true"] {
   background: var(--purple);
@@ -160,11 +148,9 @@ body:not(.is-auth-entry) .auth-panel .auth-input input:focus-visible,
   color: var(--white);
 }
 
-.template-card__view,
 .about-value__icon,
 .about-value:nth-child(2) .about-value__icon,
-.about-value:nth-child(3) .about-value__icon,
-.favorite-button.is-saved {
+.about-value:nth-child(3) .about-value__icon {
   background: var(--app-accent-soft);
   color: var(--purple);
 }
@@ -255,28 +241,8 @@ body.is-designing {
   background: var(--app-workspace);
 }
 
-.template-card__type {
-  display: inline-block;
-  margin-bottom: 8px;
-  color: var(--purple-deep);
-  font-size: var(--ui-text-caption);
-  font-weight: 700;
-}
-
-.template-card__visual:focus-visible,
-.template-card__title:focus-visible {
-  outline: 3px solid var(--ui-focus-ring);
-  outline-offset: 3px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .template-card:hover {
-    transform: translateY(-2px);
-  }
-}
-
 /* Điều khiển marketing và danh mục; không áp vào Auth hoặc Canvas. */
-:is(.catalog-compact, .pricing-page) .btn {
+.catalog-compact .btn {
   min-height: var(--control-height);
   padding-inline: var(--control-padding-x);
   gap: var(--control-gap);
@@ -287,110 +253,22 @@ body.is-designing {
   text-align: center;
 }
 
-:is(.catalog-compact, .pricing-page) .btn--outline {
+.catalog-compact .btn--outline {
   border-color: var(--color-control-border);
   color: var(--color-primary);
 }
 
-:is(.catalog-compact, .pricing-page) .btn--outline:hover:not(:disabled) {
+.catalog-compact .btn--outline:hover:not(:disabled) {
   background: var(--color-lavender);
   color: var(--color-primary-hover);
 }
 
-.catalog-compact .search-field {
-  min-height: var(--control-height);
-  min-width: 0;
-  padding-inline: var(--space-3) var(--space-1);
-  gap: var(--control-gap);
-  border-color: var(--color-control-border);
-  border-radius: var(--layout-radius-control);
-  background: var(--color-white);
-  color: var(--color-muted);
-}
-
-.catalog-compact .search-field__label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--control-gap);
-  min-width: 0;
-}
-
-.catalog-compact .search-field input {
-  flex: 1;
-  min-width: 0;
-  min-height: calc(var(--control-height) - 2px);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
-  font-size: var(--control-font-size);
-  outline: none;
-}
-
-.catalog-compact .search-field input::placeholder {
-  color: var(--color-muted);
-  opacity: 1;
-}
-
-/* Nút xóa riêng dùng chung cho VI/EN, tránh trùng nút mặc định của WebKit. */
-.catalog-compact .search-field input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.catalog-compact .search-field__clear {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--ui-control-min-height);
-  height: var(--ui-control-min-height);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-primary);
-}
-
-.catalog-compact .search-field__clear:hover:not(:disabled) {
-  background: var(--color-lavender);
-  color: var(--color-primary-hover);
-}
-
-.catalog-compact .search-field__clear:disabled {
-  color: var(--color-muted);
-  opacity: 0.5;
-}
-
-.catalog-compact .catalog-style-select select {
-  min-height: var(--control-height);
-  border-color: var(--color-control-border);
-  border-radius: var(--layout-radius-control);
-  background-color: var(--color-white);
-  color: var(--color-ink);
-  font-size: var(--control-font-size);
-  line-height: 1.5;
-}
-
-.catalog-compact .catalog-reset {
-  min-height: var(--ui-control-min-height);
-  padding-inline: var(--space-3);
-  border-radius: var(--layout-radius-control);
-  font-size: var(--ui-text-small);
-}
-
-.catalog-compact .catalog-free-filter input {
-  accent-color: var(--color-primary);
-}
-
-.catalog-compact .search-field:focus-within,
-.catalog-compact :is(.catalog-style-select select, .catalog-free-filter input, .catalog-filter-group summary, .catalog-filters__toggle, .catalog-reset, .search-field__clear):focus-visible,
-:is(.catalog-compact, .pricing-page, .is-home .mkt-actions) .btn:focus-visible {
+:is(.catalog-compact, .is-home .mkt-actions) .btn:focus-visible {
   outline: var(--control-focus-width) solid var(--color-focus);
   outline-offset: var(--control-focus-offset);
 }
 
-:is(.catalog-compact, .pricing-page) button.btn:disabled {
+.catalog-compact button.btn:disabled {
   opacity: 0.58;
   box-shadow: none;
   transform: none;
@@ -398,66 +276,10 @@ body.is-designing {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.catalog-compact, .pricing-page, .is-home .mkt-actions) .btn,
-  .catalog-compact .search-field__clear {
+  :is(.catalog-compact, .is-home .mkt-actions) .btn {
     transition: none;
     transform: none;
   }
-}
-
-/* Thẻ mẫu và trạng thái giá: chỉ trang danh mục, giữ artwork và dữ liệu giá. */
-.catalog-compact .template-card__type {
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--layout-radius-control);
-  background: var(--color-lavender);
-  color: var(--color-primary-hover);
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-}
-
-.catalog-compact .template-card__title {
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}
-
-.catalog-compact .template-card__title:hover {
-  color: var(--color-primary);
-}
-
-.catalog-compact .template-card__caption {
-  flex-wrap: wrap;
-  color: var(--color-muted);
-  font-size: var(--ui-text-caption);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.catalog-compact .template-card__bottom {
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  border-color: var(--color-border);
-}
-
-.catalog-compact .template-card__bottom span {
-  min-width: 0;
-  color: var(--color-muted);
-  overflow-wrap: anywhere;
-}
-
-.catalog-compact .template-card__price {
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--layout-radius-control);
-  background: var(--color-lavender);
-  color: var(--color-primary-hover);
-  overflow-wrap: anywhere;
-}
-
-.catalog-compact .template-card__price--free {
-  background: var(--color-success-soft);
-  color: var(--color-success);
 }
 
 .catalog-compact .empty-state {

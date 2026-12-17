@@ -80,60 +80,6 @@
 .footer-contact:hover {
   color: var(--purple);
 }
-/* Yêu thích nằm độc lập với đường dẫn xem mẫu, tránh lồng nút trong thẻ a. */
-.favorite-button {
-  position: absolute;
-  z-index: 3;
-  top: 14px;
-  right: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 43px;
-  height: 43px;
-  padding: 0;
-  border: 1px solid rgba(102, 70, 153, 0.10);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.96);
-  color: #564369;
-  box-shadow: 0 9px 22px rgba(35, 20, 73, 0.14);
-  cursor: pointer;
-  transition: background 0.2s ease, transform 0.2s ease, color 0.2s ease;
-}
-.favorite-button:hover {
-  transform: translateY(-2px) scale(1.05);
-  color: #dc375e;
-}
-.favorite-button.is-saved {
-  background: #ffedf1;
-  color: #e63d65;
-  border-color: #ffbecd;
-}
-.favorite-button.is-saved svg {
-  fill: currentColor;
-}
-.favorite-button:focus-visible {
-  outline: 3px solid #6f39ed;
-  outline-offset: 3px;
-}
-.favorite-button:disabled {
-  cursor: wait;
-  opacity: 0.55;
-}
-.detail-favorite-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 11px 0 18px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.favorite-button--inline {
-  position: static;
-  width: 44px;
-  height: 44px;
-  box-shadow: 0 4px 12px rgba(35, 20, 73, 0.10);
-}
 .dashboard-heading__actions {
   display: flex;
   align-items: center;
@@ -479,8 +425,7 @@ body:has(.support-inbox) .floating-tool--support {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .floating-tool,
-  .favorite-button {
+  .floating-tool {
     transition: none;
   }
 }

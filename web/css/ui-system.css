@@ -4,9 +4,7 @@
     flex-basis: max-content;
   }
 }
-body :is(.btn, .auth-submit, .auth-social, .editor-primary, .editor-secondary,
-  .studio-space__filters button, .studio-space__jump a, .catalog-reset,
-  .role-workspace button, .library-admin__header button, .legal-sidebar a) {
+body :is(.btn, .auth-submit, .auth-social, .editor-primary, .editor-secondary, .studio-space__filters button, .studio-space__jump a, .role-workspace button, .library-admin__header button, .legal-sidebar a) {
   min-height: var(--control-height);
   max-width: 100%;
   border-radius: var(--layout-radius-control);
@@ -17,14 +15,13 @@ body :is(.btn, .auth-submit, .auth-social, .editor-primary, .editor-secondary,
   overflow-wrap: anywhere;
   text-align: center;
 }
-.catalog-compact .search-field__clear,
 body .pagination button {
   min-width: var(--ui-control-min-height);
   min-height: var(--ui-control-min-height);
   border-radius: var(--layout-radius-control);
   font-size: var(--ui-control-type);
 }
-body :is(.catalog-compact, .pricing-page, .studio-space, .role-workspace, .detail-section, .library-admin) .btn,
+body :is(.catalog-compact, .studio-space, .role-workspace, .detail-section, .library-admin) .btn,
 body.is-home .btn,
 body .studio-space__hero-actions .btn,
 body .site-header .btn,
@@ -75,8 +72,7 @@ body .icon-button {
 .editor-workspace .editor-stage-tools :is(button, select) {
   height: var(--ui-control-min-height);
 }
-.studio-space .studio-space__search,
-.catalog-compact .search-field {
+.studio-space .studio-space__search {
   min-width: 0;
   border-radius: var(--layout-radius-control);
 }
@@ -86,11 +82,7 @@ body .icon-button {
 .studio-space .studio-space__search input {
   font-size: max(1rem, 16px);
 }
-body :is(.studio-space__section,
-  .role-workspace__header, .role-workspace__metric, .pricing-card,
-  .library-admin__browser, .library-admin__form, .library-admin__preview,
-  .recipient-viral, .auth-panel, .auth-showcase__story, .about-value,
-  .about-story__card, .step-card, .legal-sidebar, .legal-help, .account-menu) {
+body :is(.studio-space__section, .role-workspace__header, .role-workspace__metric, .library-admin__browser, .library-admin__form, .library-admin__preview, .recipient-viral, .auth-panel, .auth-showcase__story, .about-value, .about-story__card, .step-card, .legal-sidebar, .legal-help, .account-menu) {
   min-width: 0;
   border-radius: var(--layout-radius-card);
 }
@@ -98,34 +90,20 @@ body :is(.studio-space__section,
 .editor-main .editor-workspace .editor-topbar {
   border-radius: var(--layout-radius-card);
 }
-.editor-workspace .editor-block-grid [data-block],
-.catalog-grid .template-card,
-.template-grid .template-card {
+.editor-workspace .editor-block-grid [data-block] {
   min-width: 0;
   border-radius: var(--layout-radius-card);
 }
-.catalog-grid .template-card__visual,
-.template-grid .template-card__visual {
-  border-radius: var(--layout-radius-card-inner);
-}
-:is(.template-grid, .catalog-grid, .pricing-grid, .role-workspace__metrics, .editor-grid, .library-admin__grid,
-  .about-values, .about-story, .legal-layout, .footer-grid) {
+:is(.role-workspace__metrics, .editor-grid, .library-admin__grid, .about-values, .about-story, .legal-layout, .footer-grid) {
   gap: var(--ui-grid-gap);
 }
-:is(.template-grid, .catalog-grid, .pricing-grid,
-  .role-workspace__metrics, .library-admin__grid, .editor-grid) > * {
+:is(.role-workspace__metrics, .library-admin__grid, .editor-grid) > * {
   min-width: 0;
-}
-.catalog-compact .catalog-grid,
-.template-grid:not(.mkt-gift-grid),
-.pricing-page .pricing-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--ui-grid-gap);
 }
 .role-workspace__metrics {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 }
-:is(.studio-space, .role-workspace, .pricing-page) :is(.my-gift, .pricing-card) {
+:is(.studio-space, .role-workspace) .my-gift {
   padding: var(--ui-panel-padding);
   border-radius: var(--layout-radius-card);
 }
@@ -134,7 +112,7 @@ body :is(.studio-space__section,
   line-height: var(--type-line-body);
   overflow-wrap: anywhere;
 }
-:is(.studio-space, .role-workspace, .pricing-page) :is(h1, h2, h3) {
+:is(.studio-space, .role-workspace) :is(h1, h2, h3) {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -144,7 +122,6 @@ body :is(.studio-space__section,
   font-size: var(--type-h1);
   line-height: var(--type-line-heading);
 }
-.template-preview-dialog,
 .editor-preview-dialog,
 .fabric-dialog {
   max-width: calc(100vw - 24px);
@@ -152,11 +129,9 @@ body :is(.studio-space__section,
   border-radius: var(--layout-radius-card);
   scrollbar-width: thin;
 }
-.template-preview-player,
 .editor-preview-player {
   width: min(100%, var(--gift-content-limit, 560px), max(220px, calc((100svh - var(--gift-preview-chrome, 180px) - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
 }
-.template-preview-player .gift-runtime-status,
 .editor-preview-player .gift-runtime-status {
   position: absolute;
   width: 1px;
@@ -166,10 +141,10 @@ body :is(.studio-space__section,
   clip-path: inset(50%);
   white-space: nowrap;
 }
-:is(.template-preview-player, .editor-preview-player) .gift-runtime-mode-label {
+.editor-preview-player .gift-runtime-mode-label {
   margin-bottom: var(--space-1);
 }
-:is(.template-preview-player, .editor-preview-player) .gift-runtime-progress {
+.editor-preview-player .gift-runtime-progress {
   margin-top: var(--space-2);
 }
 .gift-runtime-navigation:has(.gift-runtime-scene-select) {
@@ -292,22 +267,7 @@ body .gift-sound-control {
   .editor-preview-dialog .editor-preview-heading {
     top: -12px;
   }
-  .catalog-compact .catalog-grid,
-  .template-grid:not(.mkt-gift-grid) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .template-preview-dialog .template-preview-toolbar .btn {
-    min-height: 44px;
-    padding-inline: 10px;
-    font-size: var(--ui-control-type);
-  }
   .editor-workspace .editor-topbar {
     gap: 8px;
-  }
-}
-@media (max-width: 360px) {
-  .catalog-compact .catalog-grid,
-  .template-grid:not(.mkt-gift-grid) {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

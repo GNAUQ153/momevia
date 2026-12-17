@@ -20,19 +20,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.builder-template-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 16px;
-  border: 1px solid #e8dee8;
-  border-radius: 50px;
-  background: #f9f4f8;
-  color: #77647e;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
 .builder-grid {
   display: grid;
   grid-template-columns: 1.12fr .88fr;

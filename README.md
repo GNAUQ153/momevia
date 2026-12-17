@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ 4.317 khoá ngôn ngữ không còn được gọi ở cả `vi.json` và `en.json` (còn 4.858 khoá, hai file vẫn cùng thứ tự). Nhóm lớn nhất là chữ của kho mẫu cũ (`templates.*`, `stories.*`, `signature.templates.*`), trình sửa Canvas/Fabric cũ (`editor.*`, `adminLibrary.*`), quà tương tác cũ (`gift.interactions`, `gift.builder`, `gift.legacy`, `drive`, `moments`), bảng giá, hoàn tiền và đơn mẫu cũ, cùng khối hành trình trang chủ.
-- Phần từ điển tiếng Việt đóng gói trong JS giảm từ khoảng 763 KB xuống 419 KB (khi nén gzip: từ khoảng 155 KB xuống 91 KB), nên trang tải nhẹ hơn. File tiếng Anh tải riêng cũng nhỏ đi gần một nửa.
-- Khoá được giữ nếu mã còn gọi nguyên văn, qua tiền tố ghép động (như `` `cardStudio.template.${id}.name` ``) hoặc qua tiền tố đứng riêng. Dữ liệu đã lưu không chứa tên khoá; nếu thiếu bản dịch tiếng Anh, giao diện tự dùng bản tiếng Việt.
-- Không có migration, không đổi dữ liệu. Máy chủ cũng đọc file ngôn ngữ nên triển khai Railway trước, rồi Hostinger.
+- Hostinger gửi thêm header `Strict-Transport-Security: max-age=31536000`. Trình duyệt sẽ luôn mở momevia.io.vn bằng HTTPS trong 1 năm, chưa áp dụng cho tên miền con.
+- Hostinger gửi `Content-Security-Policy-Report-Only` với cùng chính sách như máy chủ Node. Chính sách chỉ cho chạy script, style và font từ chính trang; không cho inline script, `eval` hay plugin; ảnh và video chỉ từ chính trang, `data:` và `blob:`; iframe chỉ Google Maps; trang không được nhúng vào trang khác. Ở chế độ này trình duyệt chưa chặn gì, chỉ báo cáo vi phạm.
+- Thêm `POST /api/designs/csp-report` nhận báo cáo vi phạm và ghi một dòng log `csp-violation` trên Railway. Mã thiệp, id và chuỗi truy vấn được che; không lưu database. Giới hạn 20 báo cáo mỗi phút mỗi IP và 300 mỗi phút toàn máy chủ.
+- Chính sách nằm ở một chỗ duy nhất là `src/shared/csp.mjs`. Máy chủ Node dùng trực tiếp; test bắt `.htaccess` phải khớp từng ký tự. Bỏ các nguồn ngoài không còn dùng (Google Fonts, gstatic, Wikimedia) và thêm `blob:` cho ảnh xem trước từ camera.
 
 **Các commit gần nhất trên `main`:**
 
-- `260ca6e` - chore: gỡ khoá ngôn ngữ không còn dùng (2026-12-17)
-- `0b38b40` - chore: gỡ CSS và module không còn chạy (2026-12-17)
-- `cc889ae` - Merge pull request #99 from GNAUQ153:fix/share-preview-studio (2026-12-16)
-- `f3cb54b` - chore: gỡ code kho mẫu cũ không còn chạy (2026-12-16)
-- `16228a5` - Merge origin/main into main and retain support and Creator cleanup release notes (2026-12-16)
-- `aaf2990` - feat(support): add optional phone contact and admin-controlled email receipts (2026-12-16)
+- `468de4b` - feat(security): CSP chỉ báo cáo và HSTS cho trang Hostinger (2026-12-17)
+- `9f4605f` - chore: gỡ ảnh Envelope Studio cũ không còn dùng (2026-12-17)
+- `6f950c1` - chore: gỡ CSS và khoá ngôn ngữ còn sót của kho mẫu cũ (2026-12-17)
+- `1c5f6bb` - feat(support): ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
+- `b80d494` - test(support): bỏ kiểm tra LF của migration 049 trong unit test (2026-12-17)
+- `e0ecc96` - feat(support): hẹn giờ gửi phản hồi hỗ trợ (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

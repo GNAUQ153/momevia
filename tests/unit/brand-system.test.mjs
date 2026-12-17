@@ -19,8 +19,10 @@ test('Ba font đúng tên và đồng nhất trên giao diện VI/EN', () => {
   const fonts=file('web/css/app-fonts.css');
   assert.match(fonts,/font-family: 'Inter'/);assert.match(fonts,/font-family: 'Plus Jakarta Sans'/);
   assert.match(fonts,/font-weight: 400 800/);assert.match(fonts,/font-display: swap/);
-  assert.match(staticServer, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
-  assert.match(staticServer, /font-src 'self' https:\/\/fonts\.gstatic\.com/);
+  // Font tự host: CSP chỉ cho font và style từ chính trang, không gọi Google Fonts.
+  assert.match(staticServer, /'content-security-policy': CONTENT_SECURITY_POLICY,/);
+  assert.match(file('src/shared/csp.mjs'), /"style-src 'self'",\s*"font-src 'self' data:"/);
+  assert.doesNotMatch(fonts, /fonts\.(googleapis|gstatic)\.com/);
 });
 
 test('Font dùng ở trang chủ lẫn các vai trò khác và không phụ thuộc tải JS', () => {
@@ -45,8 +47,7 @@ test('CSS hoàn thiện được tách thành từng thuộc tính rõ ràng', (
 });
 
 test('Chuyển động 3D theo progressive enhancement, có focus và reduced motion', () => {
-  assert.match(css, /perspective: 1200px/);
-  assert.match(css, /translate3d\(0, -5px, 10px\) rotateX\(1deg\)/);
+  assert.match(css, /\.role-workspace__link:hover \{[^}]*transform: translate3d\(0, -3px, 0\)/);
   assert.match(css, /@media \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /\.role-workspace__link:focus-visible/);

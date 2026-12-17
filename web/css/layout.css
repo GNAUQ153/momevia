@@ -471,11 +471,6 @@ html.is-page-pending::after {
 .section-heading--center h2 em {
   display: inline;
 }
-.template-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 25px;
-}
 .site-footer {
   --muted: #4d425e;
   padding-top: clamp(32px, 4vw, 56px);

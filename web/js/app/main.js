@@ -475,6 +475,11 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         if (generation !== renderGeneration) return;
       }
     } else if (route === 'support' && !id) {
+      // Admin xử lý yêu cầu ở trang Quản trị > Hỗ trợ, không dùng hộp thư của khách.
+      if (state.user?.role === 'admin') {
+        navigate('/admin/support', { replace: true });
+        return;
+      }
       const { mountSupportInbox } = await import('../pages/support-inbox.js');
       if (generation !== renderGeneration) return;
       showPage('<section class="container support-inbox" data-support-inbox></section>');

@@ -1,3 +1,8 @@
+## Unreleased - Gỡ ảnh Envelope Studio cũ, đợt 4 (2026-12-17)
+
+- Gỡ 65 file trong `web/assets/envelope-studio/original-seven` (khoảng 5 MB, gồm `manifest.json`) của Envelope Studio cũ đã gỡ. Code không còn nhắc tới các file này. Đã kiểm tra chỉ đọc trên production: không có thiệp đã gửi (`gifts`), bản nháp (`designs`, `design_versions`) hay mẫu Card Studio (`studio_catalog_items`, `studio_catalog_versions`) nào trỏ tới.
+- Giữ 10 file Card Studio, ảnh mẫu và ảnh xem trước chia sẻ còn dùng, trong đó có 4 sticker tiệc sinh nhật mà mẫu Card Studio trên production đang dùng.
+
 ## Unreleased - Gỡ phần còn sót của kho mẫu cũ, đợt 2b (2026-12-17)
 
 - Gỡ khoảng 760 dòng CSS của kho mẫu, bảng giá và nút Yêu thích cũ trong 17 file CSS đang dùng (`template-card`, `template-grid`, `mkt-gift-grid`, `catalog-grid`, `pricing-page`, `pricing-card`, `favorite-button`, `filter-tab`, `search-field`, `template-preview-dialog`…). Không còn phần tử nào mang các class này nên giao diện không đổi. Với selector `:is()` có cả class cũ lẫn class đang dùng, chỉ bỏ phần class cũ. Hai test giao diện từng khoá cứng CSS thẻ mẫu trang chủ nay kiểm tra token trên các phần đang dùng.

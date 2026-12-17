@@ -33,15 +33,17 @@ function lockedLines(usage) {
  * @returns {Promise<'paid' | 'redirect' | null>} 'paid' khi gói đã mở ngay (thanh toán mô phỏng), 'redirect' khi chuyển sang payOS.
  */
 export async function openCardPlanDialog(options) {
-  let previousBlocks;
+  let previousBlocks, notice;
   for (;;) {
-    const result = await showQuote(options, previousBlocks);
-    if (typeof result !== 'number') return result;
-    previousBlocks = result;
+    const result = await showQuote(options, previousBlocks, notice);
+    // Số: giá đổi khi hộp thoại đang mở, mở lại kèm thông báo. { reopen }: quay lại từ payOS, mở lại không thông báo.
+    if (typeof result === 'number') [previousBlocks, notice] = [result, true];
+    else if (typeof result?.reopen === 'number') [previousBlocks, notice] = [result.reopen, false];
+    else return result;
   }
 }
 
-async function showQuote({ request, designId, signal, dialogs = new Set(), mode = 'publish' }, previousBlocks) {
+async function showQuote({ request, designId, signal, dialogs = new Set(), mode = 'publish' }, previousBlocks, notice = true) {
   if (signal?.aborted) return null;
   const timedSignal = parent => AbortSignal.any([...(parent ? [parent] : []), AbortSignal.timeout(12000)]);
   const state = await request(`/designs/designs/${encodeURIComponent(designId)}/card-plan`, undefined, { signal: timedSignal(signal) });
@@ -81,7 +83,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   const lines = node('dl', { class: 'card-plan-dialog__lines' });
   const total = node('span', { class: 'card-plan-dialog__total-value' });
   const error = node('p', { class: 'card-plan-dialog__error', role: 'alert', hidden: true });
-  if (previousBlocks !== undefined) { error.hidden = false; error.textContent = t('cardPlan.error.quoteChanged'); }
+  if (previousBlocks !== undefined && notice) { error.hidden = false; error.textContent = t('cardPlan.error.quoteChanged'); }
   const pay = node('button', { type: 'submit', class: 'editor-primary card-plan-dialog__pay' });
   // Gói tính theo từng thiệp: nếu đã trả gói ở thiệp khác mà chưa gửi, nhắc mở thiệp đó (thẻ mới, giữ nguyên bản đang sửa).
   const spare = !paid && state.spare?.length ? node('section', { class: 'card-plan-dialog__spare', role: 'note' },
@@ -190,6 +192,14 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
         } else requote();
       },
     });
+    // Bấm Quay lại từ trang payOS: trình duyệt khôi phục nguyên trang từ bộ nhớ đệm (bfcache), hộp thoại còn mở
+    // với nút Thanh toán đang khoá. Mở lại hộp thoại mới với cùng số người nhận: giá mới, mã thao tác mới,
+    // máy chủ trả lại link payOS của đơn còn hạn hoặc đóng đơn quá hạn rồi tạo đơn mới.
+    globalThis.addEventListener('pageshow', event => {
+      if (!event.persisted || closed || result !== 'redirect') return;
+      result = { reopen: blocks };
+      closeDialog();
+    }, { signal: lifetime.signal });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (pay.disabled) return;

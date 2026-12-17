@@ -1,3 +1,9 @@
+## Unreleased - Sửa nút Thanh toán bị khoá khi quay lại từ payOS, link thanh toán 10 phút (2026-12-17)
+
+- Sửa lỗi người mua bấm Quay lại từ trang payOS thì nút "Thanh toán" trong hộp thoại Gói thiệp bị khoá, bấm không có phản hồi. Trình duyệt (nhất là Safari trên điện thoại) khôi phục nguyên trang cũ từ bộ nhớ đệm, giữ cả trạng thái đang gửi đơn. Nay trang được khôi phục thì hộp thoại cũ đóng và mở lại hộp thoại mới với cùng số người nhận, giá mới và mã thao tác mới. Máy chủ trả lại link payOS của đơn còn hạn, hoặc đóng đơn quá hạn rồi tạo đơn mới. Tối 17/12 có người mua phải thử 3 lần trong gần một giờ mới thanh toán được.
+- Link thanh toán payOS của mỗi đơn Gói thiệp có hiệu lực **10 phút** thay vì 5 phút, để người mua kịp mở ứng dụng ngân hàng và xác thực. Hộp thoại, trang chờ thanh toán và lượt dọn đơn quá hạn của máy chủ dùng chung hằng số `CARD_PLAN_PAYMENT_MINUTES`.
+- Thêm unit test hộp thoại cho tình huống quay lại từ payOS. Deploy Railway trước (máy chủ dùng thời hạn mới khi tạo link và dọn đơn), rồi tới Hostinger.
+
 ## Unreleased - Giao diện ưu đãi và giám sát vận hành (2026-12-17)
 
 - Cập nhật giao diện ưu đãi trên trang chủ và cách hiển thị bộ thiết kế trong trang Khám phá.

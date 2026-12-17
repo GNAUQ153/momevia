@@ -94,18 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ khoảng 760 dòng CSS của kho mẫu, bảng giá và nút Yêu thích cũ trong 17 file CSS đang dùng (`template-card`, `template-grid`, `mkt-gift-grid`, `catalog-grid`, `pricing-page`, `pricing-card`, `favorite-button`, `filter-tab`, `search-field`, `template-preview-dialog`…). Không còn phần tử nào mang các class này nên giao diện không đổi. Với selector `:is()` có cả class cũ lẫn class đang dùng, chỉ bỏ phần class cũ. Hai test giao diện từng khoá cứng CSS thẻ mẫu trang chủ nay kiểm tra token trên các phần đang dùng.
-- Gỡ 8 khoá ngôn ngữ của tính năng Yêu thích mẫu đã gỡ ở cả `vi.json` và `en.json` (còn 4.878 khoá, hai file vẫn cùng thứ tự).
-- Bỏ rule `.htaccess` cho iframe Envelope Studio cũ (`/assets/envelope-studio/index.html` không còn tồn tại). Mọi trang vẫn trả `X-Frame-Options: DENY` như trước.
+- Gỡ 65 file trong `web/assets/envelope-studio/original-seven` (khoảng 5 MB, gồm `manifest.json`) của Envelope Studio cũ đã gỡ. Code không còn nhắc tới các file này. Đã kiểm tra chỉ đọc trên production: không có thiệp đã gửi (`gifts`), bản nháp (`designs`, `design_versions`) hay mẫu Card Studio (`studio_catalog_items`, `studio_catalog_versions`) nào trỏ tới.
+- Giữ 10 file Card Studio, ảnh mẫu và ảnh xem trước chia sẻ còn dùng, trong đó có 4 sticker tiệc sinh nhật mà mẫu Card Studio trên production đang dùng.
 
 **Các commit gần nhất trên `main`:**
 
+- `9f4605f` - chore: gỡ ảnh Envelope Studio cũ không còn dùng (2026-12-17)
 - `6f950c1` - chore: gỡ CSS và khoá ngôn ngữ còn sót của kho mẫu cũ (2026-12-17)
 - `1c5f6bb` - feat(support): ẩn Hộp thư hỗ trợ với Admin (2026-12-17)
 - `b80d494` - test(support): bỏ kiểm tra LF của migration 049 trong unit test (2026-12-17)
 - `e0ecc96` - feat(support): hẹn giờ gửi phản hồi hỗ trợ (2026-12-17)
 - `260ca6e` - chore: gỡ khoá ngôn ngữ không còn dùng (2026-12-17)
-- `0b38b40` - chore: gỡ CSS và module không còn chạy (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

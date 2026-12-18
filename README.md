@@ -95,18 +95,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
 - Trang quản trị có mục **Mã giảm giá** (`/admin/vouchers`): tạo mã giảm theo phần trăm, số lượt dùng, thời gian áp dụng (không bắt buộc) và công tắc "Dùng được khi đang sale" (mặc định tắt). Mỗi mã hiện số lượt đã dùng, số đơn chưa thanh toán xong, tiền thu và tiền đã giảm; sửa, tắt, bật lại được. Mã đã có đơn chỉ tắt được, không xoá được. Mọi thay đổi ghi vào nhật ký quản trị.
-- Hộp thoại mua gói có ô "Mã giảm giá" khi đang có mã phát hành. Áp mã xong hiện dòng tiền giảm và tổng mới; lý do mã không dùng được hiện ngay dưới ô nhập. Gõ mã mà chưa bấm Áp dụng thì nút Thanh toán áp mã trước, chưa tạo đơn. Mã được giữ khi hộp thoại mở lại (giá vừa đổi hoặc quay lại từ payOS).
+- Cập nhật 19/12: ô "Mã giảm giá" luôn hiện trong hộp thoại mua gói, kể cả khi chưa có mã nào đang phát hành (trước đó ô tự ẩn). Nhập mã không có thì báo mã không đúng hoặc đã ngừng áp dụng. Chỉ cần deploy Railway.
+- Hộp thoại mua gói có ô "Mã giảm giá". Áp mã xong hiện dòng tiền giảm và tổng mới; lý do mã không dùng được hiện ngay dưới ô nhập. Gõ mã mà chưa bấm Áp dụng thì nút Thanh toán áp mã trước, chưa tạo đơn. Mã được giữ khi hộp thoại mở lại (giá vừa đổi hoặc quay lại từ payOS).
 - Mỗi tài khoản dùng một mã tối đa một lần. Lượt được giữ khi tạo đơn (khoá hàng mã trong giao dịch nên lượt cuối không bán hai lần) và tự trả lại khi đơn đóng vì chưa thanh toán. Mỗi tài khoản thử tối đa 20 lần trong 10 phút.
-- Đơn còn 0đ mở gói ngay, không qua payOS, vẫn trừ một lượt và có kênh riêng "Mã giảm giá (0₫)" trong Đơn gói thiệp. Đơn còn lại dưới 2.000đ cũng được miễn phí, để không tạo link payOS với khoản quá nhỏ.
 
 **Các commit gần nhất trên `main`:**
 
+- `4e843ee` - feat(card-plan): ô nhập mã giảm giá luôn hiện khi mua gói (2026-12-19)
 - `ffe8e2f` - feat(card-plan): mã giảm giá khi mua Gói thiệp, admin tạo mã và số lượt (2026-12-18)
 - `e81964b` - feat(admin): admin chỉ tạo và xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
 - `1eea87e` - feat(card-plan): thiết kế lại dải sale có đồng hồ đếm ngược, hộp thoại mua gói gọn hơn (2026-12-18)
 - `51fd6eb` - fix(card-plan): mở lại hộp thoại khi quay lại từ payOS, link thanh toán 10 phút (2026-12-18)
 - `5dba1de` - Merge pull request #100 from GNAUQ153:wip/operational-improvements-20261217 (2026-12-17)
-- `468de4b` - feat(security): CSP chỉ báo cáo và HSTS cho trang Hostinger (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

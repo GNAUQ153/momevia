@@ -1,4 +1,5 @@
 import { COUNTDOWN_OFFSETS, countdownTarget, createCountdown } from '../../../shared/card-studio/countdown.js';
+import { creatorEnclosures } from './surface-control.js';
 import { t } from '../../../core/i18n.js';
 import { envelopeLayers, setEnvelopeLayers } from '../../../shared/card-studio/index.js';
 import { html } from '../render/paint.js';
@@ -7,7 +8,7 @@ import { button, dropdown, section, swatches, textInput, toggle } from './contro
 import { createButton } from '../../../ui/controls.js';
 import { giftBoxPrizes, GIFT_BOX_MODE, randomGiftPanel } from './random-gift-panel.js';
 import { icon } from './icons.js';
-import { PAPER_ITEM_ID } from '../../../shared/card-studio/model.js';
+import { clearSurfaceImage, PAPER_ITEM_ID } from '../../../shared/card-studio/model.js';
 import { itemSections } from './section-picker.js';
 import { iconButton, itemSetting, palette } from './panel-controls.js';
 import { fontControl } from './font-panel.js';
@@ -161,7 +162,7 @@ function itemsPanel(api, set) {
   // Thả ra: lưu thứ tự mới; thả về chỗ cũ hoặc huỷ kéo thì dựng lại danh sách như trước.
   sortableRows(list, keys => (keys ? commit([...keys].reverse()) : render(api.design())));
   set.add({ node: list, update: render });
-  return [section(null, lead, list, empty)];
+  return [section(null, creatorEnclosures(api), lead, list, empty)];
 }
 
 function loosePaperPanel(api, set) {
@@ -169,6 +170,7 @@ function loosePaperPanel(api, set) {
   const add = button(t('cardStudio.paper.add'), () => {
     const style = structuredClone(api.document().cardStudio.card);
     delete style.ink;
+    clearSurfaceImage(style);
     api.setItem('paper', { kind: 'paper', card: { ...style, elements: [] } });
     if (api.document().cardStudio.items.paper) api.selectPage(PAPER_ITEM_ID);
   }, { icon: icon('plus', 18) });

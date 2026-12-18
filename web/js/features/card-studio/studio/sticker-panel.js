@@ -6,7 +6,9 @@ import { button, canRefresh, section, selectField, slider, swatches, textInput, 
 import { selectControl } from '../../../ui/select.js';
 import { createButton, createTextControl } from '../../../ui/controls.js';
 import { icon } from './icons.js';
-import { iconButton, palette, folded, imageUploadControls, searchable, planBadge, planNote, itemSetting } from './panel-controls.js';
+import { iconButton, palette, folded, searchable, planBadge, planNote, itemSetting } from './panel-controls.js';
+import { assetDownload, editUploadedSticker } from './surface-control.js';
+import { CREATOR_IMAGE_TYPES, editCreatorImage } from '../../creator/image-editor.js';
 
 // Danh sách sticker đã dán (phong thư hoặc thiệp): ẩn/hiện, xoá.
 function printPhotoControl(api, model, target) {
@@ -38,8 +40,12 @@ function printPhotoControl(api, model, target) {
       const label = t('cardStudio.print.number', { number: index + 1 });
       const earlier = iconButton('up', t('cardStudio.print.earlier', { number: index + 1 }), () => api.editPrint(target, model.id, id, true));
       earlier.disabled = index === 0;
+      const download = assetDownload(api, currentDesign => {
+        const items = target === 'card' ? currentDesign.card.elements : currentDesign.envelope.stickers;
+        return items.find(item => item.id === model.id)?.props.photoAssetIds?.includes(id) ? id : null;
+      });
       return html('li', 'cs-layer', photo, html('span', 'cs-layer__name', label), earlier,
-        iconButton('trash', t('cardStudio.print.remove', { number: index + 1 }), () => api.editPrint(target, model.id, id, false)));
+        iconButton('trash', t('cardStudio.print.remove', { number: index + 1 }), () => api.editPrint(target, model.id, id, false)), download.node);
     }));
   } };
 }
@@ -66,14 +72,19 @@ function framePhotoControl(api, model, target) {
   });
   // Thiệp chính nhận ảnh thả thẳng vào khung, nhấp đúp và Backspace; phong thư chỉ dùng các nút bên dưới.
   const hint = target === 'card' ? html('p', 'cs-field__hint', t('cardStudio.frame.hint')) : null;
-  return { node: section(t('cardStudio.frame.title'), hint, clear,
-    pick, input, ...(api.canUploadVideo ? [pickVideo, video] : [])), update(design) {
+  const read = design => {
     const items = target === 'card' ? design.card.elements : design.envelope.stickers;
-    const props = items.find(item => item.id === model.id)?.props;
+    return items.find(item => item.id === model.id)?.props;
+  };
+  const download = assetDownload(api, design => read(design)?.videoAssetId ?? read(design)?.photoAssetIds?.[0]);
+  return { node: section(t('cardStudio.frame.title'), hint, clear,
+    pick, input, ...(api.canUploadVideo ? [pickVideo, video] : []), download.node), update(design) {
+    const props = read(design);
     currentMedia = props?.videoAssetId ?? props?.photoAssetIds?.[0];
     clear.setAttribute('aria-pressed', String(!currentMedia));
     pick.querySelector('span').textContent = t(props?.photoAssetIds?.[0] ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload');
     pickVideo.querySelector('span').textContent = t(props?.videoAssetId ? 'cardStudio.frame.replaceVideo' : 'cardStudio.frame.uploadVideo');
+    download.update(design);
   } };
 }
 
@@ -169,7 +180,9 @@ function stickerList(api, set, target) {
       tint.update(design);
       loopControls.push(tint);
       settings.push(folded('cardStudio.sticker.tint', tint.node));
-      if (sticker?.themes.includes('geometry')) {
+      if (model.props.sticker === UPLOADED_STICKER && api.creatorLibrary)
+        settings.unshift(editUploadedSticker(api, model, 'envelope'));
+      if (sticker?.themes?.includes('geometry')) {
         const colors = ['color', 'accent'].map(key => swatches({
           label: t('cardStudio.sticker.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
           read: design => design.envelope.stickers.find(item => item.id === model.id)?.props[key] ?? sticker[key],
@@ -296,10 +309,107 @@ function recentStickerIds(state) {
   return [];
 }
 
+function pickerActions(api, target, onPick) {
+  const actions = html('div', 'cs-sticker-picker__actions cs-creator-sticker-actions');
+  actions.hidden = true;
+  const input = html('input');
+  input.type = 'file';
+  input.accept = CREATOR_IMAGE_TYPES;
+  input.hidden = true;
+  const makeButton = (name, label, symbol, handler) => {
+    const control = button(label, handler, { icon: icon(symbol, 16) });
+    control.dataset.stickerAction = name;
+    actions.hidden = false;
+    return control;
+  };
+  let client;
+  let upload;
+  let uploadPage;
+
+  const page = () => api.pageKey?.();
+  const active = key => actions.isConnected && !api.signal?.aborted && page() === key;
+  const assertActive = key => { if (!active(key)) throw new Error(t('creator.moved')); };
+  async function attach(file, key, signal) {
+    signal?.throwIfAborted();
+    assertActive(key);
+    const assetId = await api.uploadPhoto(file);
+    signal?.throwIfAborted();
+    assertActive(key);
+    onPick(UPLOADED_STICKER, assetId);
+  }
+
+  async function open(community, key = page(), file) {
+    const { openLibrary, openSharedStickers } = await import('../../creator/library.js');
+    if (!active(key)) return;
+    const launch = community ? openSharedStickers : openLibrary;
+    launch({ api: client, signal: api.signal, file, async onPick(asset, lifetime) {
+      const signal = AbortSignal.any([lifetime, api.signal]);
+      assertActive(key);
+      const base = community ? '/api/designs/community/stickers/' : '/api/designs/creator/assets/';
+      const response = await fetch(base + encodeURIComponent(asset.id), { signal });
+      if (!response.ok) throw new Error(t('errors.unavailable'));
+      const sticker = new File([await response.blob()], 'sticker.png', { type: 'image/png' });
+      await attach(sticker, key, signal);
+    } });
+  }
+
+  function addUpload() {
+    if (upload) return;
+    upload = makeButton('upload', t('creator.uploadSticker'), 'upload', () => {
+      uploadPage = page();
+      input.click();
+    });
+    upload.setAttribute('aria-label', t('cardStudio.stickerUpload.card'));
+    actions.prepend(input, upload);
+  }
+
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    input.value = '';
+    const key = uploadPage;
+    if (!file || !active(key)) return;
+    upload.disabled = true;
+    try {
+      if (!client?.personal) { await attach(file, key, api.signal); return; }
+      const image = await editCreatorImage({ file, signal: api.signal, trigger: upload, allowLibrary: true });
+      if (!image || !active(key)) return;
+      if (image.destination === 'library') {
+        upload.disabled = false;
+        upload.focus({ preventScroll: true });
+        await open(false, key, image.file);
+      }
+      else await attach(image.file, key, api.signal);
+    } catch (error) { if (!api.signal?.aborted) api.reportError(error); }
+    finally {
+      upload.disabled = false;
+      if (active(key) && document.activeElement === document.body) upload.focus({ preventScroll: true });
+    }
+  });
+
+  if (api.canUploadDesignMedia || target === 'insert' || target === 'decor') addUpload();
+  if (api.openStickerLibraryUpload) actions.append(makeButton('catalog', t('cardStudio.stickerUpload.library'), 'plus', api.openStickerLibraryUpload));
+  void api.creatorLibrary?.then(result => {
+    if (!result || api.signal?.aborted) return;
+    client = result;
+    if (client.personal) {
+      addUpload();
+      actions.append(makeButton('mine', t('creator.mine'), 'user', () => open(false)));
+    } else if (client.join) {
+      const link = html('a', 'cs-button', html('span', '', t('creator.surface.join')));
+      link.href = '/studio/creator';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.dataset.stickerAction = 'join';
+      actions.hidden = false;
+      actions.append(link);
+    }
+    if (client.community) actions.append(makeButton('community', t('creator.shared'), 'heart', () => open(true)));
+  }).catch(() => { /* The default sticker catalog remains available. */ });
+  return actions;
+}
+
 function stickerPicker(api, target, onPick, selected) {
-  const actions = html('div', 'cs-sticker-picker__actions', ...imageUploadControls(api, 'cardStudio.stickerUpload.card',
-    assetId => onPick(UPLOADED_STICKER, assetId), api.canUploadDesignMedia || target === 'insert' || target === 'decor', { iconOnly: true }),
-    api.openStickerLibraryUpload ? iconButton('plus', t('cardStudio.stickerUpload.library'), api.openStickerLibraryUpload) : null);
+  const actions = pickerActions(api, target, onPick);
   const available = api.catalogStickers
     ? api.catalogStickers.filter(item => item.placements.includes(target)).map(item => ({
       id: item.id, ref: item.definition.ref ?? item.id, name: item.name[currentLocale()],
@@ -434,8 +544,8 @@ function stickerPicker(api, target, onPick, selected) {
     }));
   }
   renderGrid();
-  const node = section(null, html('div', 'cs-sticker-picker__toolbar',
-    html('div', 'cs-sticker-search', icon('search', 17), search), actions.childElementCount ? actions : null),
+  const node = section(null, actions, html('div', 'cs-sticker-picker__toolbar',
+    html('div', 'cs-sticker-search', icon('search', 17), search)),
     api.cardPlan()?.settings.lockedStickers.length ? planNote(api, 'cardStudio.plan.stickersNote') : null,
     toolbar, recent, browse, grid, empty);
   node.classList.add('cs-section--sticker-picker');

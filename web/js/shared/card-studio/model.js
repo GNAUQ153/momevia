@@ -110,6 +110,17 @@ export function cardBackgroundEffect(design) {
   return { kinds: AMBIENT_EFFECTS.includes(ambient) ? [ambient] : [], intensity };
 }
 
+const surfaceImageKeys = ['assetId', 'imageOpacity', 'imageZoom', 'focusX', 'focusY'];
+const effectImageKeys = ['assetId', 'imageSize', 'motion', 'frameDelays', 'frameSpeed'];
+
+export function clearSurfaceImage(surface) {
+  for (const key of surfaceImageKeys) delete surface[key];
+}
+
+export function clearBackgroundImageEffect(effect) {
+  if (effect) for (const key of effectImageKeys) delete effect[key];
+}
+
 const OBJECT_KEYS = Object.freeze({
   design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'backgroundEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details', 'replyCard'],
   music: ['trackId', 'assetId', 'title', 'startMuted'],
@@ -545,8 +556,22 @@ function validateGradient(paper, path) {
   });
 }
 
+function validateImageReference(surface, path, keys, assetIds) {
+  if (!keys.some(key => Object.hasOwn(surface, key))) return;
+  identifier(surface.assetId, path + '.assetId');
+  if (!assetIds.has(surface.assetId)) fail(path + '.assetId', 'ảnh chưa được khai báo trong assets.');
+}
+
+function validateSurface(surface, path, keys, optionalKeys, assetIds) {
+  object(surface, path, [...keys, ...surfaceImageKeys], keys.filter(key => !optionalKeys.includes(key)));
+  validateImageReference(surface, path, surfaceImageKeys, assetIds);
+  optional(surface, 'imageOpacity', value => number(value, path + '.imageOpacity', 0, 100));
+  optional(surface, 'imageZoom', value => number(value, path + '.imageZoom', 1, 3));
+  for (const key of ['focusX', 'focusY']) optional(surface, key, value => number(value, path + '.' + key, 0, 1));
+}
+
 function validatePageCard(card, path, context, ids) {
-  object(card, path, OBJECT_KEYS.card, OBJECT_KEYS.card.filter(key => !['borderThickness', 'skinOpacity', 'ink', 'gradient', 'paperShape', 'paperSize'].includes(key)));
+  validateSurface(card, path, OBJECT_KEYS.card, ['borderThickness', 'skinOpacity', 'ink', 'gradient', 'paperShape', 'paperSize'], context.assetIds);
   optional(card, 'paperShape', shape => choice(shape, path + '.paperShape', PAPER_SHAPES));
   optional(card, 'paperSize', size => number(size, path + '.paperSize', PAPER_SIZE.min, PAPER_SIZE.max));
   validateGradient(card, path);
@@ -576,7 +601,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   const context = { stickerIds, assetIds, videoIds };
 
   const envelope = value.envelope;
-  object(envelope, `${path}.envelope`, OBJECT_KEYS.envelope, OBJECT_KEYS.envelope.filter(key => !['artwork', 'opening', 'letter', 'gradient'].includes(key)));
+  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['artwork', 'opening', 'letter', 'gradient'], assetIds);
   validateGradient(envelope, path + '.envelope');
   optional(envelope, 'letter', letter => {
     const keys = ['kicker', 'title', 'note'];
@@ -595,7 +620,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   for (const [index, sticker] of envelope.stickers.entries())
     if (sticker.type !== 'sticker') fail(`${path}.envelope.stickers.${index}.type`, 'phong thư chỉ nhận sticker.');
 
-  object(value.liner, `${path}.liner`, OBJECT_KEYS.liner, OBJECT_KEYS.liner.filter(key => key !== 'gradient'));
+  validateSurface(value.liner, path + '.liner', OBJECT_KEYS.liner, ['gradient'], assetIds);
   validateGradient(value.liner, path + '.liner');
   color(value.liner.color, `${path}.liner.color`);
   choice(value.liner.pattern, `${path}.liner.pattern`, CARD_CHOICES.pattern);
@@ -620,7 +645,19 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   });
   optional(value, 'backgroundEffect', effect => {
     const at = path + '.backgroundEffect';
-    object(effect, at, ['kinds', 'intensity']);
+    object(effect, at, ['kinds', 'intensity', ...effectImageKeys], ['kinds', 'intensity']);
+    validateImageReference(effect, at, effectImageKeys, assetIds);
+    optional(effect, 'frameDelays', delays => {
+      if (!Array.isArray(delays) || delays.length < 2 || delays.length > 80 ||
+          delays.some(ms => !Number.isInteger(ms) || ms < 30 || ms > 5000))
+        fail(at + '.frameDelays', 'cần 2 đến 80 khung hình có thời lượng hợp lệ.');
+    });
+    optional(effect, 'frameSpeed', speed => {
+      if (!effect.frameDelays) fail(at + '.frameSpeed', 'thiếu khung hình.');
+      number(speed, at + '.frameSpeed', .5, 2);
+    });
+    optional(effect, 'imageSize', value => number(value, at + '.imageSize', 12, 96));
+    optional(effect, 'motion', value => choice(value, at + '.motion', ['fall', 'float', 'spin']));
     if (!Array.isArray(effect.kinds) || effect.kinds.length > AMBIENT_EFFECTS.length || new Set(effect.kinds).size !== effect.kinds.length)
       fail(at + '.kinds', 'cần danh sách hiệu ứng nền không trùng nhau.');
     for (const kind of effect.kinds) choice(kind, at + '.kinds', AMBIENT_EFFECTS);
@@ -628,7 +665,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     choice(value.openEffect.kind, path + '.openEffect.kind', OPENING_EFFECTS);
   });
 
-  object(value.background, `${path}.background`, OBJECT_KEYS.background, OBJECT_KEYS.background.filter(key => key !== 'gradient'));
+  validateSurface(value.background, path + '.background', OBJECT_KEYS.background, ['gradient'], assetIds);
   validateGradient(value.background, path + '.background');
   choice(value.background.kind, `${path}.background.kind`, CARD_CHOICES.background);
   color(value.background.color, `${path}.background.color`);
@@ -798,6 +835,9 @@ export function pageViewCard(design, id) {
   const page = cardPages(design).find(entry => entry.id === id);
   const view = { ...design.card, pattern: page?.patternOverride ?? design.card.pattern,
     border: page?.borderOverride ?? design.card.border, elements: card.elements };
+  // Page colors can inherit from the invitation. A private photo belongs only to its selected page.
+  clearSurfaceImage(view);
+  for (const key of surfaceImageKeys) if (Object.hasOwn(card, key)) view[key] = card[key];
   for (const key of ['paperShape', 'paperSize']) if (card[key] != null) view[key] = card[key];
   if (page?.detailTheme) {
     view.detailTheme = page.detailTheme;
@@ -866,12 +906,15 @@ export function cardRsvpSchedule(design) {
 
 export function cardStudioAssetIds(design) {
   if (!design) return [];
-  const elements = [...cardPages(design).flatMap(page => pageCard(design, page.id).elements), ...(design.items.paper?.card.elements ?? []), ...design.envelope.stickers];
+  const cards = cardPages(design).map(page => pageCard(design, page.id));
+  if (design.items.paper) cards.push(design.items.paper.card);
+  const surfaces = [...cards, design.envelope, design.liner, design.background, design.backgroundEffect].map(item => item?.assetId);
+  const elements = [...cards.flatMap(card => card.elements), ...design.envelope.stickers];
   const media = elements.flatMap(({ props }) => [props.assetId, props.videoAssetId, ...(props.photoAssetIds ?? []), ...(props.prizes ?? []).map(prize => prize.assetId)]);
   const inserts = Object.values(design.items).flatMap(item => [item.assetId, item.posterId, ...(item.photoAssetIds ?? []), ...(item.prizes ?? []).map(prize => prize.assetId)]);
   const details = (design.details?.blocks ?? []).flatMap(block => [block.assetId, ...(block.assetIds ?? [])]);
   const decor = (design.items.decor?.stickers ?? []).map(item => item.assetId);
-  return [...new Set([...media, ...inserts, ...decor, ...details, design.music?.assetId].filter(Boolean))];
+  return [...new Set([...media, ...inserts, ...decor, ...details, design.music?.assetId, ...surfaces].filter(Boolean))];
 }
 
 // Card Studio uses the same media fields in card pages, inserts and detail blocks.

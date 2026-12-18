@@ -230,7 +230,7 @@ export class CardExperience {
     } else {
       this.#flowerTextures = null;
     }
-    if (this.#options.paintBackground !== false) applyBackground(this.element, this.#design.background);
+    if (this.#options.paintBackground !== false) applyBackground(this.element, this.#design.background, this.#options.assetUrl);
     this.element.dataset.mode = this.#design.mode;
     this.#music.render(this.#design, this.#options.assetUrl);
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
@@ -758,8 +758,8 @@ export class CardExperience {
     const inViewer = !this.#viewer.hidden && (this.#options.modalViewer || effect.kinds.includes('butterfly-glide'));
     const parent = inViewer ? this.#viewer : this.element;
     if (this.#ambience.element.parentNode !== parent) parent.append(this.#ambience.element);
-    if (!effect.kinds.length) this.#ambience.reset();
-    else this.#ambience.render(effect, this.#design.background);
+    if (!effect.kinds.length && !effect.assetId) this.#ambience.reset();
+    else this.#ambience.render(effect, this.#design.background, this.#options.assetUrl);
     this.#shadeText();
   }
 
@@ -833,7 +833,7 @@ export class CardExperience {
     const modal = this.#options.modalViewer;
     this.#viewer.setAttribute('aria-modal', String(Boolean(modal || focus)));
     if (modal) this.#viewer.showModal();
-    else if (this.#options.paintBackground !== false) applyBackground(this.#viewer, this.#design.background);
+    else if (this.#options.paintBackground !== false) applyBackground(this.#viewer, this.#design.background, this.#options.assetUrl);
     const controls = this.#showItem(kind);
     this.#renderAmbience();
     if (focus) (modal ? this.#back : controls ?? this.#back).focus({ preventScroll: true });

@@ -1,3 +1,4 @@
+import { playEffectFrames } from './effect-frames.js';
 import { html, luminance, svg } from './paint.js';
 import { spawnParticles, stepParticles } from '../../../engines/particles/particle-system.js';
 import { petalTextures } from './flower-bloom.js';
@@ -195,7 +196,14 @@ function fallingParticle(kind, profile, index) {
   const shift = sample([-profile.drift, profile.drift]);
   const node = html('span', 'cs-ambient__particle');
   node.dataset.effect = kind;
-  if (kind === 'petals') {
+  if (profile.src) {
+    const image = html('img');
+    image.alt = '';
+    image.decoding = 'async';
+    image.src = profile.src;
+    image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+    node.append(image);
+  } else if (kind === 'petals') {
     const petal = html('img');
     petal.src = petalTextures[index % petalTextures.length];
     petal.alt = '';
@@ -244,6 +252,16 @@ export class CardAmbience {
   #butterflies;
   #butterflyDensity;
   #particles = new Map();
+  #frames = [];
+  #reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+  #syncFrames() {
+    const paused = this.#reduce?.matches || this.element.classList.contains('is-paused');
+    for (const animation of this.#frames) {
+      if (paused) animation.pause();
+      else animation.play();
+    }
+  }
   #surface;
   element = html('div', 'cs-ambient');
   button;
@@ -258,16 +276,26 @@ export class CardAmbience {
     this.button.setAttribute('aria-label', label);
     this.button.title = label;
     this.button.setAttribute('aria-pressed', 'true');
+    this.#reduce?.addEventListener('change', () => this.#syncFrames(), { signal });
+    signal.addEventListener('abort', () => {
+      for (const animation of this.#frames) animation.cancel();
+      this.#frames = [];
+    }, { once: true });
     this.button.addEventListener('click', () => {
       const paused = this.element.classList.toggle('is-paused');
       this.button.setAttribute('aria-pressed', String(!paused));
       this.#butterflies?.sync();
+      this.#syncFrames();
     }, { signal });
   }
 
-  render({ kinds, intensity }, background) {
+  render({ kinds, intensity, assetId, imageSize = 36, motion = 'fall', frameDelays, frameSpeed }, background, assetUrl) {
+    const src = assetId && assetUrl?.(assetId);
+    const custom = src ? { src, amount: 12, size: [imageSize * .8, imageSize], time: [11, 19],
+      drift: 12, spin: motion === 'spin' ? 540 : 30, rising: motion === 'float' } : null;
+    if (custom) kinds = [...kinds, 'custom-image'];
     const perching = kinds.includes('butterfly-glide');
-    const selection = kinds.length ? [kinds.join(' '), intensity, background?.color, background?.gradient?.end].join(':') : '';
+    const selection = kinds.length ? [kinds.join(' '), intensity, background?.color, background?.gradient?.end, src, imageSize, motion, frameDelays, frameSpeed].join(':') : '';
     const surface = perching ? this.element.parentElement : null;
     if (this.#selection === selection && surface === this.#surface) return;
     const density = Math.round(intensity);
@@ -278,28 +306,34 @@ export class CardAmbience {
     }
     this.#surface = surface;
     this.#selection = selection;
+    for (const animation of this.#frames) animation.cancel();
+    this.#frames = [];
     this.element.dataset.effect = kinds.join(' ');
     this.element.style.setProperty('--ambient-light', kinds.map(kind => EFFECTS[kind]?.light).find(Boolean) ?? 'transparent');
     this.button.hidden = !selection;
     this.element.style.setProperty('--leaf-shadow-opacity', String(.10 + intensity * .06));
     this.element.style.setProperty('--ambient-strength', String(.86 + intensity * .07));
     for (const [kind, nodes] of this.#particles) {
-      if (kinds.includes(kind)) continue;
+      if (kind !== 'custom-image' && kinds.includes(kind)) continue;
       nodes.forEach(node => node.remove());
       this.#particles.delete(kind);
     }
     // Shadows and perching butterflies have their own renderers. Keep full density
     // for three particle types, then share a bounded budget across larger mixes.
-    const layers = kinds.filter(kind => EFFECTS[kind]).length;
+    const layers = kinds.filter(kind => EFFECTS[kind]).length + Number(Boolean(custom));
     const share = layers > 3 ? 3 / layers : 1;
     for (const kind of kinds) {
-      const profile = EFFECTS[kind];
+      const profile = kind === 'custom-image' ? custom : EFFECTS[kind];
       if (!profile && kind !== 'leaf-shadows') continue;
       const nodes = this.#particles.get(kind) ?? [];
       const count = profile ? Math.max(6, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) * share)) : 1;
       while (nodes.length > count) nodes.pop().remove();
       while (nodes.length < count) {
         const node = profile ? fallingParticle(kind, profile, nodes.length) : leafShadows();
+        if (kind === 'custom-image' && frameDelays) {
+          const animation = playEffectFrames(node.querySelector('img'), frameDelays, frameSpeed);
+          if (animation) this.#frames.push(animation);
+        }
         this.element.append(node);
         nodes.push(node);
       }
@@ -307,6 +341,7 @@ export class CardAmbience {
       if (palette) nodes.forEach((node, i) => { node.style.color = palette[i % palette.length]; });
       this.#particles.set(kind, nodes);
     }
+    this.#syncFrames();
   }
 
   reset() {

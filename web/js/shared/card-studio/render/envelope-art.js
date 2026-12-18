@@ -88,11 +88,11 @@ function paperGrain(defs, shape, texture) {
   return layer;
 }
 
-function surface(defs, shape, paper, shade, baseClass, bounds = ENVELOPE_SIZE) {
+function surface(defs, shape, paper, shade, baseClass, bounds = ENVELOPE_SIZE, assetUrl) {
   const { color, pattern, patternColor, material, texture } = paper;
   // Mực in lấy màu giấy bên dưới và chỉ nhận một phần ánh sáng của nếp gấp.
   const printed = isAnimalPrint(pattern);
-  const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor,
+  const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor, paper, assetUrl,
     gradient: paper.gradient, bounds, material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
   if (baseClass) base.setAttribute('class', baseClass);
   const light = shape.cloneNode();
@@ -109,7 +109,7 @@ function edgeLight(defs, d, color, { width, softness, opacity, offset }) {
 
 // Keep the pattern, grain and lighting in one coordinate system across the hinge,
 // including while the moving flap and the body are rendered on separate planes.
-function insidePaper(defs, { envelope, liner }, { body, flap }) {
+function insidePaper(defs, { envelope, liner }, { body, flap, assetUrl }) {
   const outline = (FLAPS[envelope.shape] ?? FLAPS.classic).d;
   function layer(paper, bodyPath, margin, flapScale, stops) {
     const width = W - 2 * margin;
@@ -124,7 +124,7 @@ function insidePaper(defs, { envelope, liner }, { body, flap }) {
     defs.append(clip);
     const sheet = svg('rect', { x: margin, y: -H, width, height: 2 * H });
     const shade = gradient(defs, [0, 0, 0, 1], stops);
-    return svg('g', { 'clip-path': `url(#${id})` }, ...surface(defs, sheet, paper, shade, null, { y: -H, width: W, height: 2 * H }));
+    return svg('g', { 'clip-path': `url(#${id})` }, ...surface(defs, sheet, paper, shade, null, { y: -H, width: W, height: 2 * H }, assetUrl));
   }
 
   return [
@@ -134,7 +134,7 @@ function insidePaper(defs, { envelope, liner }, { body, flap }) {
   ];
 }
 
-export function pocketSvg(envelope, closeOnEdge = false) {
+export function pocketSvg(envelope, closeOnEdge = false, assetUrl) {
   const { root, defs } = canvas();
   const { color } = envelope;
   const light = lighten(color, .26);
@@ -143,7 +143,7 @@ export function pocketSvg(envelope, closeOnEdge = false) {
   const inkShade = isAnimalPrint(envelope.pattern) ? .48 : 1;
   const bottomShadow = envelope.shape === 'square' || envelope.shape === 'wallet' ? 0 : .78;
   const paper = (d, axis, stops) =>
-    surface(defs, svg('path', { d }), envelope, gradient(defs, axis, stops), 'cs-env__pocket-paper');
+    surface(defs, svg('path', { d }), envelope, gradient(defs, axis, stops), 'cs-env__pocket-paper', ENVELOPE_SIZE, assetUrl);
   root.append(
     ...paper(POCKET.left, [0, 0, .85, .73], [[0, light, .28], [.28, color, 0], [1, dark, .42]]),
     ...paper(POCKET.right, [.1, 0, .9, 1], [[0, light, .13], [.50, color, 0], [1, dark, .48]]),
@@ -164,7 +164,7 @@ export function pocketSvg(envelope, closeOnEdge = false) {
   return root;
 }
 
-export function flapSvg(envelope) {
+export function flapSvg(envelope, assetUrl) {
   const flap = FLAPS[envelope.shape] ?? FLAPS.classic;
   const outer = canvas();
   const { color } = envelope;
@@ -176,7 +176,7 @@ export function flapSvg(envelope) {
     svg('g', { 'clip-path': contactClip(outer.defs, [BODY]) },
       svg('path', { d: flap.d, fill: shadow, opacity: .52, filter: blur(outer.defs, 9), transform: 'translate(0 9)' }),
       svg('path', { d: flap.d, fill: shadow, opacity: .32, filter: blur(outer.defs, 3.8), transform: 'translate(0 5)' })),
-    ...surface(outer.defs, svg('path', { d: flap.d }), envelope, edgeShade));
+    ...surface(outer.defs, svg('path', { d: flap.d }), envelope, edgeShade, null, ENVELOPE_SIZE, assetUrl));
 
   return outer.root;
 }

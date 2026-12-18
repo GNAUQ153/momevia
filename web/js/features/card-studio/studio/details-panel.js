@@ -7,6 +7,7 @@ import { html } from '../render/paint.js';
 import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
 import { ControlSet, button, canRefresh, choices, field, section, selectField, swatches, textInput } from './controls.js';
 import { icon } from './icons.js';
+import { assetDownload } from './surface-control.js';
 
 // Bảng "Chi tiết" của thiệp mời: thông tin sự kiện điền một lần ở đầu, rồi nội dung bên dưới thiệp chính theo cách
 // người gửi chọn từ đầu: các phần có sẵn (thêm, sắp xếp, ẩn, xoá) hoặc tự thiết kế từng trang trắng.
@@ -292,8 +293,10 @@ function photoList(api, set, block) {
       const image = html('img');
       image.src = api.assetUrl(id);
       image.alt = t('cardStudio.details.photoNumber', { number: index + 1 });
+      const download = assetDownload(api, currentDesign =>
+        currentDesign.details?.blocks.find(item => item.id === block.id)?.assetIds?.includes(id) ? id : null);
       return html('span', 'cs-detail-photos__item', image,
-        iconButton('trash', t('cardStudio.details.removePhoto', { number: index + 1 }), () => api.removeDetailMedia(block.id, id)));
+        iconButton('trash', t('cardStudio.details.removePhoto', { number: index + 1 }), () => api.removeDetailMedia(block.id, id)), download.node);
     }));
   } });
   return field(t('cardStudio.details.field.photos'), html('div', '', grid, add, input));
@@ -313,6 +316,7 @@ function singleMedia(api, set, block) {
     const current = api.detailBlocks().find(item => item.id === block.id)?.assetId;
     if (current) api.removeDetailMedia(block.id, current);
   }, { icon: icon('trash', 16) });
+  const download = set.add(assetDownload(api, design => design.details?.blocks.find(item => item.id === block.id)?.assetId));
   set.add({ node: status, update(design) {
     const current = design.details?.blocks.find(item => item.id === block.id)?.assetId;
     remove.hidden = !current;
@@ -320,7 +324,7 @@ function singleMedia(api, set, block) {
       : (video ? 'cardStudio.tf.videoEmpty' : audio ? 'cardStudio.details.music.libraryInUse' : 'cardStudio.packet.noPhoto'));
   } });
   return field(t(video ? 'cardStudio.details.field.video' : audio ? 'cardStudio.details.field.audio' : 'cardStudio.details.field.image'),
-    html('div', '', html('div', 'cs-button-row', canUpload ? pick : null, remove), canUpload ? input : null, status));
+    html('div', '', html('div', 'cs-button-row', canUpload ? pick : null, remove, download), canUpload ? input : null, status));
 }
 
 function blockRow(api, set, block, index, total) {

@@ -9,15 +9,16 @@ function face(className, ...children) {
   return node;
 }
 
-function backFace(design, recipient) {
+function backFace(design, recipient, assetUrl) {
   const { root, defs } = canvas();
   const envelope = design.envelope;
   const { color } = envelope;
   root.append(
     ...surface(defs, svg('path', { d: BODY }), envelope,
-      gradient(defs, [0, 0, .68, 1], [[0, lighten(color, .24), .28], [.53, color, 0], [1, darken(color, .30), .48]])));
+      gradient(defs, [0, 0, .68, 1], [[0, lighten(color, .24), .28], [.53, color, 0], [1, darken(color, .30), .48]]),
+      null, undefined, assetUrl));
   const ink = mix(envelope.color, '#1d1720', .78);
-  if (Object.hasOwn(ANIMAL_SKINS, envelope.pattern)) {
+  if (Object.hasOwn(ANIMAL_SKINS, envelope.pattern) || (envelope.assetId && envelope.imageOpacity !== 0 && recipient)) {
     // Keep the address legible over the darkest scales and spots.
     root.append(
       svg('rect', { x: 66, y: 110, width: 468, height: 180, rx: 8, fill: mix(color, '#fff9ed', .90) }),
@@ -29,13 +30,13 @@ function backFace(design, recipient) {
   return face('cs-env__back', root);
 }
 
-function insideFace(design) {
+function insideFace(design, assetUrl) {
   const { root, defs } = canvas();
   root.setAttribute('class', 'cs-env__inside-folded');
-  root.append(...insidePaper(defs, design, { body: true }));
+  root.append(...insidePaper(defs, design, { body: true, assetUrl }));
   const flat = canvas();
   flat.root.setAttribute('class', 'cs-env__inside-flat');
-  flat.root.append(...insidePaper(flat.defs, design, { body: true, flap: true }));
+  flat.root.append(...insidePaper(flat.defs, design, { body: true, flap: true, assetUrl }));
   return face('cs-env__inside', root, flat.root);
 }
 
@@ -55,13 +56,13 @@ function stickerLayer(models, assetUrl) {
 
 function flapFaces(design, stickers, assetUrl) {
   const flap = FLAPS[design.envelope.shape] ?? FLAPS.classic;
-  const outer = flapSvg(design.envelope);
+  const outer = flapSvg(design.envelope, assetUrl);
   const inner = canvas();
   inner.root.append(
     // The home demo uses the flap outline as its click target after the paper settles.
     svg('path', { d: flap.d, fill: 'transparent', class: 'cs-env__close-edge' }),
     svg('g', { transform: `translate(${W} 0) scale(-1 -1)` },
-      ...insidePaper(inner.defs, design, { flap: true })));
+      ...insidePaper(inner.defs, design, { flap: true, assetUrl })));
   const node = html('div', 'cs-env__flap');
   node.append(face('cs-env__flap-out', outer, stickerLayer(stickers, assetUrl)), face('cs-env__flap-in', inner.root));
   return { node, seal: flap.seal };
@@ -227,10 +228,10 @@ export class EnvelopeView {
     this.#sealHolder.dataset.kind = design.seal.kind;
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
-    const pocket = face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge));
+    const pocket = face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge, assetUrl));
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
-    this.body.replaceChildren(backFace(design, recipient), insideFace(design), this.items, pocket, stickers, this.#flap,
+    this.body.replaceChildren(backFace(design, recipient, assetUrl), insideFace(design, assetUrl), this.items, pocket, stickers, this.#flap,
       this.#sealHolder, ...(this.#closeFlap ? [this.#closeFlap] : []),
       ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
     this.body.dataset.shape = design.envelope.shape;

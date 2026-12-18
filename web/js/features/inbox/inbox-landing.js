@@ -28,7 +28,8 @@ export function mountInboxLanding(main, { api, code, user, requireLogin, navigat
     card.innerHTML = `<span class="inbox-landing__art" aria-hidden="true">${icon('mail', 34)}</span>
       <p class="inbox-landing__kicker">${text('inbox.landing.kicker')}</p>
       <h1>${text('inbox.landing.title', { name })}</h1>
-      ${inbox.open ? `<p class="inbox-landing__lead">${text('inbox.landing.lead', { name })}</p>
+      ${inbox.open && user()?.role === 'admin' ? `<p class="inbox-landing__lead">${text('errors.admin.sendCard')}</p>`
+    : inbox.open ? `<p class="inbox-landing__lead">${text('inbox.landing.lead', { name })}</p>
         <button type="button" class="btn btn--dark inbox-landing__write">${icon('pencil', 18)}
           <span>${text(user() ? 'inbox.landing.write' : 'inbox.landing.login')}</span></button>
         <p class="inbox-landing__privacy">${icon('shield', 16)}<span>${text('inbox.landing.privacy')}</span></p>`

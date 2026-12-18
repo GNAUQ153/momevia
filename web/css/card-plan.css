@@ -470,6 +470,13 @@
   line-height: 1.45;
 }
 
+.cs-plan-note a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .cs-plan-note .icon {
   flex: 0 0 auto;
   margin-block-start: 1px;

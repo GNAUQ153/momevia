@@ -2,6 +2,7 @@
 // Số tiền và sức chứa luôn tính lại ở máy chủ; trình duyệt chỉ gửi số khối mua thêm.
 import { randomInt, randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
+import { requireSender } from '../../shared/sender-only.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { canvasError } from '../designs/errors.mjs';
 import { createLocalPayOs } from './local-payos.mjs';
@@ -203,6 +204,7 @@ export class CardPlanService {
     return plan && { ...plan, paid: plan.capacity > 0 };
   }
   async createOrder(user, designId, input) {
+    requireSender(user, 'errors.admin.buyPlan');
     requireFields(input, ['idempotencyKey', 'blocks', 'expectedCapacity', 'quoteRevision', 'expectedAmountVnd']);
     if (input.expectedAmountVnd !== undefined && !Number.isSafeInteger(input.expectedAmountVnd)) throw invalid();
     if (typeof input.idempotencyKey !== 'string' || !uuidPattern.test(input.idempotencyKey)) throw invalid();

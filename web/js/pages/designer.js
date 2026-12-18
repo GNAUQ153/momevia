@@ -34,19 +34,26 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
   const isGuest = !ownerId && !id && !catalogSetId;
+  // Tài khoản quản trị chỉ soạn và xuất bản mẫu: dùng được mọi tính năng của Gói thiệp, không mua gói và không gửi thiệp.
+  const isAdmin = user?.role === 'admin';
   if (!ownerId || inboxIntent?.ownerId !== ownerId) inboxIntent = null;
   let guest = null;
   let draftInbox = id && !catalogSetId ? inboxTarget(ownerId, id) : null;
   const catalogPath = catalogSetId && '/designs/admin/studio-catalog/set/' + encodeURIComponent(catalogSetId);
   const designPath = () => catalogPath ? catalogPath + '/editor' : '/designs/designs/' + encodeURIComponent(design?.id ?? id);
   const newSetType = newCatalogSet && ['greeting', 'invitation'].includes(cardMode) ? cardMode : null;
-  const loadDesign = () => request(designPath() + (newCatalogSet ? '?new=1' + (newSetType ? '&type=' + newSetType : '') : ''));
-  // Quay lại danh mục giữ bộ lọc cũ, bỏ ?type= (chỉ dùng để dựng mẫu mới).
+  // Quay lại danh mục giữ bộ lọc cũ, bỏ ?type= và ?from= (chỉ dùng để dựng mẫu mới).
   const listQuery = new URLSearchParams(location.search);
-  listQuery.delete('type');
+  const newSetSource = newCatalogSet ? listQuery.get('from') : null;
+  for (const key of ['type', 'from']) listQuery.delete(key);
+  const newSetQuery = newCatalogSet ? '?' + new URLSearchParams({ new: '1', ...(newSetType && { type: newSetType }),
+    ...(newSetSource && { from: newSetSource }) }) : '';
+  const loadDesign = () => request(designPath() + newSetQuery);
   const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : isGuest ? '/explore' : '/studio';
   const publishLabel = () => message(catalogPath ? 'admin.studioCatalog.publishTemplate'
     : design?.publishedEdit ? 'gift.contentEdit.apply' : 'cardStudio.top.publish');
+  // Thiệp admin đã gửi trước đây vẫn sửa nội dung được; bản nháp cá nhân thì không gửi.
+  const canPublish = () => Boolean(catalogPath || design?.publishedEdit || !isAdmin);
   const editCount = () => ({ edited: design.contentEdit.edited, limit: design.contentEdit.available_edit });
   let hasDefinition = true;
   let publishedReply;
@@ -228,6 +235,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         message('gift.contentEdit.count', editCount()), ' · ', message(usage.edited >= usage.available_edit
           ? 'gift.contentEdit.limitReached' : 'gift.contentEdit.draftNotice')));
     }
+    if (!canPublish()) {
+      notices.push(node('p', { class: 'cs-plan-note' }, message('editor.admin.noSend'), ' ',
+        node('a', { href: '/admin/studio-catalog?kind=set', 'data-link': '' }, message('admin.studioCatalog.createDialog.manage'))));
+    }
     studio = new CardStudio({
       getDocument: () => store.get().document,
       catalogSets,
@@ -235,7 +246,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogTopics,
       catalogResources,
       get cardPlan() { return cardPlan; },
-      planStatus: !catalogPath && !isGuest
+      planStatus: !catalogPath && !isGuest && !isAdmin
         ? () => (planStatus ??= request(`/designs/designs/${encodeURIComponent(design.id)}/card-plan`).catch(() => { planStatus = null; return null; }))
         : null,
       publishedEdit: Boolean(design.publishedEdit),
@@ -243,8 +254,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogEditor: Boolean(catalogPath),
       commit,
       upload: uploadPhoto,
-      canUploadDesignMedia: user?.role === 'admin',
-      openStickerLibraryUpload: user?.role === 'admin' ? safe(openStickerLibraryUpload) : null,
+      canUploadDesignMedia: isAdmin,
+      openStickerLibraryUpload: isAdmin ? safe(openStickerLibraryUpload) : null,
       uploadAudio,
       uploadMusic,
       uploadVideo: design.localVideoAvailable
@@ -259,7 +270,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       mountEditorHeader,
       flushSave: safe(flushSave),
       backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : isGuest ? 'guestDraft.back' : 'editor.actions.studio'),
-      publishLabel: publishLabel(),
+      publishLabel: canPublish() ? publishLabel() : null,
       saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : isGuest ? message('guestDraft.save') : null,
     });
     main.replaceChildren(node("section", { class: "cs-workspace" }, studio.element));
@@ -476,7 +487,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     }
     closePreview = openCardPreview({
       document, assetUrl, signal, dialogs,
-      sendLabel: catalogPath || design.publishedEdit ? publishLabel() : undefined,
+      sendLabel: !canPublish() ? null : catalogPath || design.publishedEdit ? publishLabel() : undefined,
       onSend: () => void safe(publish)(),
       onClose: () => { closePreview = null; },
     });
@@ -511,6 +522,8 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
   const confirmCard = document => !emptyMainCard(document) || globalThis.confirm(t('editor.access.emptyCard'));
   async function publish() {
     if (publishing) return;
+    // Còn tới được đây từ bản nháp khách vừa đăng nhập để gửi, hoặc link quay lại sau khi mua gói.
+    if (!canPublish()) return toast(message('errors.admin.sendCard'));
     cancelLeaveWait();
     if (guest) {
       if (assetPending) throw new Error(t('editor.save.waitPhoto'));
@@ -840,10 +853,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     const library = (kind, key) => request('/designs/studio-catalog?kind=' + kind).then(result => result[key] ?? null, () => null);
     [catalogSets, catalogStickers, catalogTopics, catalogResources, cardPlan] = await Promise.all([
       library('set', 'sets'), library('sticker', 'stickers'), library('topic', 'topics'), library('resource', 'resources'),
-      catalogPath ? null : request('/designs/card-plan/config').catch(() => null),
+      catalogPath || isAdmin ? null : request('/designs/card-plan/config').catch(() => null),
     ]);
     if (disposed) return;
-    if (!catalogPath) {
+    if (!catalogPath && !isAdmin) {
       const updatePlan = next => {
         cardPlan = next;
         planStatus = null;

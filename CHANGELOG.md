@@ -1,3 +1,12 @@
+## Unreleased - Tài khoản quản trị chỉ xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
+
+- Máy chủ từ chối (403) khi tài khoản quản trị gửi thiệp, gửi thiệp vào hộp thư ẩn danh hoặc tạo đơn Gói thiệp. Tài khoản người gửi không đổi.
+- Admin dùng được mọi sticker, hiệu ứng và nhạc mà không thấy khoá, nhãn gói hay lời nhắc mua. Studio và danh sách thiệp của admin không còn dải sale và nút mua thêm lượt.
+- "Dùng bộ này" ở Khám phá, cùng các link tạo thiệp có sẵn loại ở trang chủ, mở Studio mẫu cho admin. Mẫu mới dựng sẵn từ bộ đã chọn, tên kèm "(bản sao)"; bộ gốc giữ nguyên và chưa có mẫu nào được tạo cho tới khi bấm lưu hoặc Xuất bản mẫu.
+- Bản nháp cá nhân cũ của admin vẫn mở và sửa được nhưng không có nút "Gửi thiệp" (cả trong Xem trước), thay bằng một dòng giải thích và link tới trang quản lý mẫu.
+- Thiệp admin đã gửi trước đây không bị ảnh hưởng: người nhận vẫn mở được, admin vẫn xem hồi đáp, sửa nội dung, gia hạn và thu hồi.
+- Thêm unit test và bài kiểm thử trình duyệt cho luồng admin; bài kiểm thử gửi thiệp chuyển sang tài khoản người gửi. Deploy Railway trước, rồi tới Hostinger.
+
 ## Unreleased - Hộp thoại mua gói gọn hơn, dải sale nổi bật (2026-12-18)
 
 - Hộp thoại Gói thiệp mở ra thì focus vào tiêu đề. Trước đây Chrome focus vùng cuộn nội dung và vẽ viền tím quanh cả khung (hoặc focus nút "+"), nhìn như có thêm một lớp khung lồng bên trong.

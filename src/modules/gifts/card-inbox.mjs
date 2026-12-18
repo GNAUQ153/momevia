@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { JsonRepository } from '../../shared/storage.mjs';
 import { dataPath } from '../../shared/paths.mjs';
 import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
+import { requireSender } from '../../shared/sender-only.mjs';
 import { sanitizeText } from '../../shared/security.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
@@ -184,6 +185,7 @@ export function createCardInbox({ gifts, config, mode, client, now = () => new D
       return { displayName: inbox.displayName, open: inbox.enabled };
     },
     async deliver(user, code, input) {
+      requireSender(user, 'errors.admin.sendCard');
       fields(input ?? {}, ['slug']);
       if (!codePattern.test(code || '') || typeof input.slug !== 'string') throw notFound();
       await requireReady();

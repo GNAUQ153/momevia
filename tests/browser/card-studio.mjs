@@ -438,14 +438,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
       await page.locator('.landing-actions [data-home-create]').click();
-      // Tài khoản QA là Admin: popup hỏi loại mẫu và dẫn vào Studio mẫu (Xuất bản mẫu), không tạo thiệp để gửi.
-      const templatePopup = page.locator('dialog.create-dialog.create-dialog--template[open]');
-      await templatePopup.waitFor();
-      const templateHref = await templatePopup.locator(`.create-choice--${mode}`).getAttribute('href');
-      assert(templateHref.startsWith('/admin/studio-catalog/set/') && templateHref.endsWith(`/new?kind=set&type=${mode}`), templateHref);
-      await templatePopup.locator('[data-create-dialog-close]').click();
-      // Studio của người gửi vẫn mở được bằng đường dẫn trực tiếp.
-      await page.goto(base + `/design/new?type=${mode}`);
+      // Người gửi vào thẳng Studio thiệp cá nhân; bản dành cho Admin kiểm ở admin-studio.mjs.
+      await chooseMode(mode);
       await waitForTemplate(null, mode);
       const items = page.locator('.cs-studio .cs-rail__item[data-tab="items"]');
       assert.equal(await items.count(), mode === 'greeting' ? 1 : 0, `Vật phẩm trong Studio: ${mode}`);
@@ -1529,8 +1523,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (await stickerBack.isVisible()) await stickerBack.click();
       assert((await picker.boundingBox()).height >= 44);
       assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-      const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
-      assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
+      // Nút tải sticker riêng chỉ dành cho Admin (kích thước chạm kiểm ở admin-studio.mjs).
+      assert.equal(await panel.getByRole('button', { name: /Tải sticker vào thiệp/ }).count(), 0);
       const stickerGeometry = await panel.locator('.cs-sticker-categories').evaluate(async grid => {
         await grid.ownerDocument.fonts.ready;
         const body = grid.closest('.cs-panel__body');

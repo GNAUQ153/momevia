@@ -159,7 +159,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
       ? `<span class="studio-row__plan is-paid">${icon('crown', 14)} ${text('studio.gifts.planUsage', { used: plan.used, capacity: plan.capacity })}</span>`
       : plan && gift.recipientMode === 'self'
         ? `<span class="studio-row__plan">${text('studio.gifts.planFree', { count: plan.confirmed ?? 0, limit: plan.freeLimit ?? 0 })}</span>` : '';
-    const planAction = active && plan?.active && ['self', 'list'].includes(gift.recipientMode)
+    const planAction = active && state.user?.role !== 'admin' && plan?.active && ['self', 'list'].includes(gift.recipientMode)
       ? `<button type="button" data-action="card-plan-addon" data-design-id="${e(plan.designId)}">${icon('crown', 17)} ${text(plan.paid ? 'studio.gifts.planMore' : 'studio.gifts.planBuy')}</button>` : '';
     const warning = expiring ? `<div class="studio-row__warning" role="status">
       ${icon('clock', 16)}<span>${text('studio.gifts.expiringSoon')}</span>${canRenew ? renewButton('studio-row__warning-action') : ''}

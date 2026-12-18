@@ -12,7 +12,7 @@ import { mountRegistration, validateRegistrationForm, setRegistrationPending } f
 import { mountOAuthPending } from '../features/auth/oauth-pending.js';
 import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
-import { mountCreateDialog } from '../ui/create-dialog.js';
+import { mountCreateDialog, templateRedirect } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
@@ -358,6 +358,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         navigate('/studio', { replace: true });
         return;
       }
+      // Admin không tạo thiệp để gửi: link tạo thiệp có sẵn loại mở Studio mẫu.
+      // Bản nháp khách vừa đăng nhập để giữ lại (history.state.guest) vẫn được lưu như thường.
+      const template = id === 'new' && state.user?.role === 'admin' && !history.state?.guest
+        ? templateRedirect(location.search) : null;
+      if (template) {
+        navigate(template, { replace: true });
+        return;
+      }
       const { mountDesigner } = await import("../pages/designer.js");
       if (generation !== renderGeneration) return;
       document.body.classList.add("is-designing");
@@ -455,11 +463,15 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
-        main.innerHTML = '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' + dashboard();
-        const saleLife = new AbortController();
-        chromeDisposers.push(() => saleLife.abort());
-        mountHomeSale(main, api, saleLife.signal, 'studio');
         const studioUser = state.user;
+        // Admin không mua gói nên Studio không hiện dải sale.
+        const buyer = studioUser.role !== 'admin';
+        main.innerHTML = (buyer ? '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' : '') + dashboard();
+        if (buyer) {
+          const saleLife = new AbortController();
+          chromeDisposers.push(() => saleLife.abort());
+          mountHomeSale(main, api, saleLife.signal, 'studio');
+        }
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,
           recoverDraft: ({ id, cardMode, cardSet }) => {

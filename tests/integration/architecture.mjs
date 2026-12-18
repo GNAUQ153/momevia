@@ -301,17 +301,16 @@ async function startFixture() {
     const { runParticlesBrowser } = await import('../browser/particles.mjs');
     await runParticlesBrowser(base);
     const { runCardStudioBrowser } = await import('../browser/card-studio.mjs');
-    // Generic media upload controls are Admin-only. Keep the normal Creator fixture unchanged.
+    // Admin chỉ soạn và xuất bản mẫu; luồng gửi thiệp bên dưới chạy bằng tài khoản người gửi riêng.
+    const { runAdminStudioBrowser } = await import('../browser/admin-studio.mjs');
     const mediaAdmin = await request(base, "/api/auth/demo-admin", { method: "POST", body: { code: env.DEMO_ADMIN_CODE } });
     assert.equal(mediaAdmin.status, 200);
+    await runAdminStudioBrowser(base, browserSession(sessionCookie(mediaAdmin)));
     const mediaAccount = { email: "studio-media-qa@example.test", password: "StudioFixturePass123" };
     const mediaRegistration = await request(base, "/api/auth/register", { method: "POST", localAddress: "127.0.0.1", body: {
       ...mediaAccount, name: "Studio Media QA", confirmPassword: mediaAccount.password, consent: registrationConsent(true, true),
     } });
     assert.equal(mediaRegistration.status, 201);
-    const mediaRolePath = `/api/auth/admin/users/${mediaRegistration.data.user.id}/role`;
-    const mediaRole = await request(base, mediaRolePath, { method: "POST", cookie: sessionCookie(mediaAdmin), body: { role: "admin" } });
-    assert.equal(mediaRole.status, 200);
     await runCardStudioBrowser(base, mediaAccount);
     const { runLocaleBrowser } = await import('../browser/locale.mjs');
     await runLocaleBrowser(base);

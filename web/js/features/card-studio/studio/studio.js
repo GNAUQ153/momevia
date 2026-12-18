@@ -130,7 +130,7 @@ export class CardStudio {
    *   upload: (file: File) => Promise<string>, uploadAudio: (file: File) => Promise<string>, assetUrl: (id: string) => string, onError: (error: Error) => void,
    *   signal: AbortSignal, title: HTMLElement, status: HTMLElement, notices: HTMLElement[],
    *   mountEditorHeader: (brand: HTMLElement, signal: AbortSignal) => void, flushSave: () => Promise<void>,
-   *   backLabel: object, publishLabel: object, catalogEditor?: boolean, publishedReply?: boolean }} host
+   *   backLabel: object, publishLabel: object | null, catalogEditor?: boolean, publishedReply?: boolean }} host
    */
   constructor(host) {
     this.#host = host;
@@ -900,7 +900,7 @@ export class CardStudio {
         html('div', 'cs-topbar__actions',
           this.#host.saveLabel ? action('save-draft', this.#host.saveLabel, { icon: 'save', compact: true, className: 'is-preview' }) : null,
           action('preview', message('cardStudio.top.preview'), { icon: 'eye', compact: true, className: 'is-preview' }),
-          action('publish', this.#host.publishLabel, { icon: 'send', className: 'is-primary editor-primary' }))));
+          this.#host.publishLabel ? action('publish', this.#host.publishLabel, { icon: 'send', className: 'is-primary editor-primary' }) : null)));
   }
 
   #rail;

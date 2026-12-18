@@ -9,6 +9,8 @@ import { replaceFileWithRetry } from '../../shared/atomic-file.mjs';
 import { pageInfo, pageStudioItems, sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
+import { JsonVoucherStore, MySqlVoucherStore, countVoucherUse, lockVoucherSql, voucherUseSql } from './voucher-store.mjs';
+import { requireActiveVoucher, requireVoucherUse } from './voucher-policy.mjs';
 
 export const CARD_PLAN_MIGRATION = '031_card_plans';
 
@@ -27,7 +29,9 @@ export function orderRow(row) {
     recipients: Number(row.recipients_added), amountVnd: Number(row.amount_vnd), provider: row.provider, isTest: Boolean(row.is_test),
     status: row.status, checkoutUrl: row.checkout_url ?? null, providerPaymentId: row.provider_payment_id ?? null,
     reference: row.provider_reference ?? null, grantedBy: row.granted_by ?? null, grantReason: row.grant_reason ?? null,
-    createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), paidAt: iso(row.paid_at) };
+    createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), paidAt: iso(row.paid_at),
+    // Cột có từ migration 051; đơn không dùng mã giữ null và 0.
+    voucherId: row.voucher_id ?? null, voucherCode: row.voucher_code ?? null, discountVnd: Number(row.discount_vnd ?? 0) };
 }
 
 const orderConflict = () => localizedError(409, 'cardPlan.error.orderState');
@@ -47,7 +51,8 @@ const openOrderSql = `status IN ('pending','review','cancelled') AND ${notFullyR
 const unresolved = order => ['pending', 'review', 'cancelled'].includes(order.status);
 function matchOpenOrder(open, order) {
   if (open.blocks !== order.blocks || open.base !== order.base || open.recipients !== order.recipients
-    || open.amountVnd !== order.amountVnd || open.provider !== order.provider || open.isTest !== order.isTest)
+    || open.amountVnd !== order.amountVnd || open.provider !== order.provider || open.isTest !== order.isTest
+    || (open.voucherId ?? null) !== (order.voucherId ?? null))
     throw localizedError(409, 'cardPlan.error.openOrder');
 }
 
@@ -74,6 +79,7 @@ export class JsonCardPlanStore {
   constructor(filepath) {
     this.filepath = path.resolve(filepath);
     this.queue = Promise.resolve();
+    this.vouchers = new JsonVoucherStore(this);
     fs.mkdirSync(path.dirname(this.filepath), { recursive: true });
     if (!fs.existsSync(this.filepath)) this.write({ settings: null, plans: {}, orders: {} });
   }
@@ -167,7 +173,14 @@ export class JsonCardPlanStore {
         return open;
       }
       if (Object.values(state.orders).some(item => item.code === order.code)) throw Object.assign(new Error('duplicate code'), { code: 'ER_DUP_ENTRY' });
+      if (order.voucherId) {
+        const voucher = requireActiveVoucher(state.vouchers?.[order.voucherId], order.createdAt);
+        requireVoucherUse(voucher, countVoucherUse(orders, voucher.id, order.ownerId));
+      }
       state.orders[order.id] = order;
+      // Đơn mã giảm hết tiền ghi thẳng là đã thanh toán: mở lượt ngay trong cùng lần ghi.
+      if (order.status === 'paid') Object.assign(state.plans[order.designId],
+        { capacity: state.plans[order.designId].capacity + order.recipients, updatedAt: order.createdAt });
       return order;
     });
   }
@@ -228,7 +241,7 @@ export class JsonCardPlanStore {
   async listOrders({ status, terms, page, pageSize, exportAll = false }) {
     let rows = Object.values(this.read().orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
     if (status) rows = rows.filter(row => row.status === status);
-    if (terms.length) rows = rows.filter(row => terms.every(term => [row.id, row.code, row.designId, row.ownerId].some(value => value.includes(term))));
+    if (terms.length) rows = rows.filter(row => terms.every(term => [row.id, row.code, row.designId, row.ownerId, row.voucherCode ?? ''].some(value => value.includes(term))));
     const pagination = pageInfo(rows.length, page, pageSize);
     const offset = (pagination.page - 1) * pageSize;
     return { pagination, items: exportAll ? rows : rows.slice(offset, offset + pageSize) };
@@ -248,7 +261,11 @@ export class JsonCardPlanStore {
 }
 
 export class MySqlCardPlanStore {
-  constructor(client) { this.client = client; this.ready = false; }
+  constructor(client) {
+    this.client = client;
+    this.ready = false;
+    this.vouchers = new MySqlVoucherStore(client);
+  }
   mode = 'mysql';
   onTransaction(tx) {
     const store = new MySqlCardPlanStore(tx);
@@ -387,6 +404,8 @@ export class MySqlCardPlanStore {
   }
   async insertOrder(order, expectedCapacity, revision, confirmSlot) {
     return this.client.withTransaction(async tx => {
+      // Khoá mã trước mọi lệnh đọc thường: ảnh chụp dữ liệu của giao dịch chụp sau khoá nên thấy đủ các đơn cùng mã đã ghi.
+      const voucher = order.voucherId ? await lockVoucherSql(tx, order.voucherId) : null;
       const [[plan]] = await tx.execute('SELECT * FROM card_plans WHERE id=? FOR UPDATE', [order.planId]);
       const [[prior]] = await tx.execute(`SELECT o.* FROM card_plan_requests r JOIN card_plan_orders o ON o.id=r.order_id
         WHERE r.owner_id=? AND r.request_key=?`, [order.ownerId, order.idempotencyKey]);
@@ -405,12 +424,22 @@ export class MySqlCardPlanStore {
         await remember(open.id);
         return open;
       }
+      if (order.voucherId) {
+        requireActiveVoucher(voucher, order.createdAt);
+        requireVoucherUse(voucher, await voucherUseSql(tx, voucher.id, order.ownerId));
+      }
       await confirmSlot?.(tx);
       await tx.execute(`INSERT INTO card_plan_orders(id,code,plan_id,design_id,owner_id,idempotency_key,base_included,addon_blocks,
         recipients_added,amount_vnd,provider,is_test,status,checkout_url,provider_payment_id,provider_reference,granted_by,created_at,updated_at,paid_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,?,?,NULL)`, [order.id, order.code, order.planId, order.designId, order.ownerId,
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,NULL,?,?,?)`, [order.id, order.code, order.planId, order.designId, order.ownerId,
         order.idempotencyKey, order.base, order.blocks, order.recipients, order.amountVnd, order.provider, order.isTest, order.status,
-        mysqlDate(order.createdAt), mysqlDate(order.updatedAt)]);
+        order.reference, mysqlDate(order.createdAt), mysqlDate(order.updatedAt), order.paidAt && mysqlDate(order.paidAt)]);
+      // Ghi riêng để đơn không dùng mã vẫn tạo được khi chưa chạy migration 051.
+      if (order.voucherId) await tx.execute('UPDATE card_plan_orders SET voucher_id=?,voucher_code=?,discount_vnd=? WHERE id=?',
+        [order.voucherId, order.voucherCode, order.discountVnd, order.id]);
+      // Đơn mã giảm hết tiền ghi thẳng là đã thanh toán: mở lượt ngay trong cùng giao dịch.
+      if (order.status === 'paid') await tx.execute('UPDATE card_plans SET recipient_capacity=recipient_capacity+?,updated_at=? WHERE id=?',
+        [order.recipients, mysqlDate(order.createdAt), order.planId]);
       await remember(order.id);
       return order;
     });
@@ -496,10 +525,11 @@ export class MySqlCardPlanStore {
   async listOrders({ status, terms, page, pageSize, exportAll = false }) {
     const where = ['1=1'];
     const values = [];
+    const voucherColumn = terms.length && await this.vouchers.ready() ? ',o.voucher_code' : '';
     if (status) { where.push('o.status=?'); values.push(status); }
     if (status === 'review') where.push(notFullyRefundedSql('o'));
     for (const term of terms) {
-      where.push(`CONCAT_WS(' ',o.id,o.code,o.design_id,o.owner_id,u.email,u.name) LIKE ? ESCAPE '!'`);
+      where.push(`CONCAT_WS(' ',o.id,o.code,o.design_id,o.owner_id,u.email,u.name${voucherColumn}) LIKE ? ESCAPE '!'`);
       values.push('%' + term.replace(/[!%_]/g, '!$&') + '%');
     }
     const scope = `FROM card_plan_orders o LEFT JOIN card_plan_refund_cases c ON c.order_id=o.id LEFT JOIN users u ON u.id=o.owner_id WHERE ${where.join(' AND ')}`;

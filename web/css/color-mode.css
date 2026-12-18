@@ -502,6 +502,30 @@ html[data-color-mode="dark"] .card-plan-dialog__mark {
   box-shadow: none;
 }
 
+html[data-color-mode="dark"] .card-plan-dialog :is(.card-plan-voucher__input, .card-plan-voucher__button) {
+  border-color: var(--mode-edge);
+  background: var(--mode-raised);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .card-plan-dialog .card-plan-voucher__input::placeholder {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .card-plan-voucher__applied {
+  border-color: var(--mode-success);
+  background: #17352a;
+  color: #bff0d9;
+}
+
+html[data-color-mode="dark"] .card-plan-dialog__discount {
+  color: var(--mode-success);
+}
+
+html[data-color-mode="dark"] .card-plan-voucher__message.is-error {
+  color: var(--mode-error);
+}
+
 html[data-color-mode="dark"] .card-plan-dialog__error {
   color: var(--mode-pink);
 }

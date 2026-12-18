@@ -39,7 +39,8 @@ function row(item) {
     <td>${owner(item)}</td>
     <td><a href="/admin/gifts?q=${encodeURIComponent(item.designId)}" data-link class="admin-plan-orders__design">${e(item.designId.slice(0, 8))}…</a></td>
     <td class="is-number">+${item.recipients}</td>
-    <td class="is-number">${moneyText(item.amountVnd)}</td>
+    <td class="is-number">${moneyText(item.amountVnd)}${item.voucherCode ? `<small>${text('admin.planOrders.voucher', {
+      code: item.voucherCode, amount: { format: 'currency', value: item.discountVnd } })}</small>` : ''}</td>
     <td>${text('admin.planOrders.provider.' + item.provider)}</td>
     <td><span class="admin-status admin-status--${e(item.status)}">${fullyRefunded && item.status === 'review'
       ? text('cardPlan.case.fullRefund', { amount: { format: 'currency', value: item.amountVnd } })

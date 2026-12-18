@@ -20,6 +20,10 @@ export function registerCardPlanRoutes(router, { service, admin, resolveUser }) 
   router.on('GET', '/card-plan/config', async ({ res }) => sendJson(res, 200, await service.publicConfig(), { 'cache-control': 'no-store' }));
   router.on('GET', '/designs/:id/card-plan', async ({ req, res, params }) =>
     sendJson(res, 200, await service.planState(await resolveUser(req), params.id)));
+  router.on('POST', '/designs/:id/card-plan/voucher', async ({ req, res, params }) => {
+    const user = await resolveUser(req);
+    sendJson(res, 200, await service.previewVoucher(user, params.id, await parseJson(req, 512)), { 'cache-control': 'private, no-store' });
+  });
   router.on('POST', '/designs/:id/card-plan/orders', async ({ req, res, params }) => {
     const user = await resolveUser(req);
     sendJson(res, 201, { order: await service.createOrder(user, params.id, await parseJson(req, 1024)) });
@@ -52,6 +56,12 @@ export function registerCardPlanRoutes(router, { service, admin, resolveUser }) 
   router.on('POST', '/admin/card-plan/sales', async ({ req, res }) => {
     const actor = await resolveUser(req);
     sendJson(res, 200, await service.changeSale(actor, await parseJson(req, 4096)));
+  });
+  router.on('GET', '/admin/card-plan/vouchers', async ({ req, res }) =>
+    sendJson(res, 200, await service.vouchers.adminList(await resolveUser(req)), { 'cache-control': 'private, no-store' }));
+  router.on('POST', '/admin/card-plan/vouchers', async ({ req, res }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, await service.vouchers.change(actor, await parseJson(req, 2048)));
   });
   router.on('GET', '/admin/card-plan/orders', async ({ req, res, url }) =>
     sendJson(res, 200, await service.adminOrders(await resolveUser(req), url.searchParams)));

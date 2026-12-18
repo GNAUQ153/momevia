@@ -101,11 +101,43 @@ export async function runAdminStudioBrowser(base, cookie) {
     const bought = await page.request.post(`${base}/api/designs/designs/${design.id}/card-plan/orders`, { data: { blocks: 0, idempotencyKey: randomUUID() } });
     assert.equal(bought.status(), 403);
 
+    // Mã giảm giá: tạo, báo lỗi mã trùng, tắt rồi xoá; trang vừa màn hình điện thoại.
+    await page.goto(base + '/admin/vouchers');
+    const form = page.locator('[data-voucher-form]');
+    await form.waitFor();
+    assert.equal(await page.locator('.admin-workspace__link[aria-current="page"]').getAttribute('href'), '/admin/vouchers');
+    const feedback = page.locator('[data-voucher-feedback]');
+    const submit = async () => {
+      await form.locator('[name=code]').fill('qa-2027');
+      await form.locator('[name=percent]').fill('50');
+      await form.locator('[type=submit]').click();
+      await page.locator('[data-confirm-ok]').click();
+    };
+    await submit();
+    await feedback.getByText('Đã tạo mã QA-2027.').waitFor();
+    const voucher = page.locator('[data-voucher]').filter({ hasText: 'QA-2027' });
+    assert.match(await voucher.innerText(), /Đang dùng được[\s\S]*Giảm 50%[\s\S]*Đã dùng 0\/100 lượt/);
+    await submit();
+    await feedback.getByText('Mã này đã tồn tại.', { exact: false }).waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await page.reload();
+    await voucher.locator('[data-voucher-toggle]').click();
+    await page.locator('[data-confirm-ok]').click();
+    await voucher.getByText('Đã tắt', { exact: true }).waitFor();
+    await page.setViewportSize({ width: 360, height: 740 });
+    assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth + 1));
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-vouchers-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await voucher.locator('[data-voucher-delete]').click();
+    await page.locator('[data-confirm-ok]').click();
+    await feedback.getByText('Đã xoá mã QA-2027.').waitFor();
+    assert.equal(await voucher.count(), 0);
+
     await page.goto(base + '/studio');
     await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
     assert.equal(await page.locator('[data-home-sale]').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for.');
+    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted.');
   } finally {
     await browser.close();
   }

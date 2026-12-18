@@ -1,4 +1,5 @@
 // Thống kê một đợt sale từ các đơn gói tạo trong khung giờ của đợt.
+// Phần mã giảm giá đã trừ thống kê ở trang Mã giảm giá, không gộp vào tiền giảm của đợt sale.
 // Chỉ tính đơn tiền thật (bỏ đơn thử và gói cấp thủ công); tiền đã giảm tính theo giá thường lúc tạo đợt.
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -19,7 +20,7 @@ function summarize(orders, listPrice) {
   const refundedVnd = paid.reduce((sum, order) => sum + (order.refundVnd ?? 0), 0);
   const grossVnd = paid.reduce((sum, order) => sum + order.amountVnd, 0);
   const discountVnd = listPrice ? paid.reduce((sum, order) => sum + Math.max(0,
-    (order.base ? listPrice.base : 0) + order.blocks * listPrice.addon - order.amountVnd), 0) : 0;
+    (order.base ? listPrice.base : 0) + order.blocks * listPrice.addon - order.amountVnd - (order.discountVnd ?? 0)), 0) : 0;
   return {
     orders: real.length,
     paid: paid.length,

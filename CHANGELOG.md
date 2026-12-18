@@ -1,3 +1,13 @@
+## Unreleased - Mã giảm giá khi mua Gói thiệp (2026-12-18)
+
+- Trang quản trị có mục **Mã giảm giá** (`/admin/vouchers`): tạo mã giảm theo phần trăm, số lượt dùng, thời gian áp dụng (không bắt buộc) và công tắc "Dùng được khi đang sale" (mặc định tắt). Mỗi mã hiện số lượt đã dùng, số đơn chưa thanh toán xong, tiền thu và tiền đã giảm; sửa, tắt, bật lại được. Mã đã có đơn chỉ tắt được, không xoá được. Mọi thay đổi ghi vào nhật ký quản trị.
+- Hộp thoại mua gói có ô "Mã giảm giá" khi đang có mã phát hành. Áp mã xong hiện dòng tiền giảm và tổng mới; lý do mã không dùng được hiện ngay dưới ô nhập. Gõ mã mà chưa bấm Áp dụng thì nút Thanh toán áp mã trước, chưa tạo đơn. Mã được giữ khi hộp thoại mở lại (giá vừa đổi hoặc quay lại từ payOS).
+- Mỗi tài khoản dùng một mã tối đa một lần. Lượt được giữ khi tạo đơn (khoá hàng mã trong giao dịch nên lượt cuối không bán hai lần) và tự trả lại khi đơn đóng vì chưa thanh toán. Mỗi tài khoản thử tối đa 20 lần trong 10 phút.
+- Đơn còn 0đ mở gói ngay, không qua payOS, vẫn trừ một lượt và có kênh riêng "Mã giảm giá (0₫)" trong Đơn gói thiệp. Đơn còn lại dưới 2.000đ cũng được miễn phí, để không tạo link payOS với khoản quá nhỏ.
+- Người mua thêm, đổi hoặc bỏ mã sau khi đã mở trang payOS: máy chủ hủy link cũ (payOS xác nhận chưa nhận tiền) rồi tạo đơn theo giá mới.
+- Đơn gói thiệp hiện mã và số tiền giảm, tìm được theo mã; CSV có thêm hai cột cuối `voucher_code`, `voucher_discount_vnd`. Thống kê đợt sale không gộp phần giảm của mã.
+- Cần migration `051_card_plan_vouchers` (bảng mã mới, ba cột mới trên `card_plan_orders`, không đổi dữ liệu cũ). Thứ tự: sao lưu, triển khai Railway, chạy migration, rồi Hostinger. Trước khi chạy migration, ô nhập mã tự ẩn và mua gói vẫn bình thường.
+
 ## Unreleased - Tài khoản quản trị chỉ xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
 
 - Máy chủ từ chối (403) khi tài khoản quản trị gửi thiệp, gửi thiệp vào hộp thư ẩn danh hoặc tạo đơn Gói thiệp. Tài khoản người gửi không đổi.

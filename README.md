@@ -94,18 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Hộp thoại Gói thiệp mở ra thì focus vào tiêu đề. Trước đây Chrome focus vùng cuộn nội dung và vẽ viền tím quanh cả khung (hoặc focus nút "+"), nhìn như có thêm một lớp khung lồng bên trong.
-- Bớt khung lồng nhau trong hộp thoại: "Thiệp của bạn đang dùng" thành một dòng nhãn kèm thẻ nhỏ; lời nhắc "Bạn đã có Gói thiệp ở thiệp khác" chỉ còn vạch màu bên trái; dải sale trong hộp thoại bỏ viền (cả chế độ tối).
-- Thiết kế lại dải sale ở trang chủ, Khám phá, Studio và bản xem trước Admin: nền mận đậm với vệt sáng lướt qua (tắt khi người dùng chọn giảm chuyển động); bên trái là tem vàng "Giảm 53%"; ở giữa là tên đợt sale, câu giá "Gói thiệp chỉ 9.000 ₫" kèm giá gốc gạch và lợi ích của gói; bên phải là đồng hồ đếm ngược theo giây (ngày · giờ · phút · giây, theo giờ máy chủ, ẩn ô ngày khi còn dưới 1 ngày) và nút. Bỏ icon hộp quà, ngôi sao và đồng hồ; trình đọc màn hình đọc câu "Còn …" thay cho từng giây. Khung hẹp xếp thành hai hàng, vừa màn hình 320px. Mọi chữ đạt độ tương phản tối thiểu 4.5:1; chế độ tối dùng cùng bảng màu. Thêm khoá ngôn ngữ `home.sale.headline`, `home.sale.pitch`, `home.sale.off`, `home.sale.endsIn`, `home.sale.unit.*` (VI và EN).
+- Máy chủ từ chối (403) khi tài khoản quản trị gửi thiệp, gửi thiệp vào hộp thư ẩn danh hoặc tạo đơn Gói thiệp. Tài khoản người gửi không đổi.
+- Admin dùng được mọi sticker, hiệu ứng và nhạc mà không thấy khoá, nhãn gói hay lời nhắc mua. Studio và danh sách thiệp của admin không còn dải sale và nút mua thêm lượt.
+- "Dùng bộ này" ở Khám phá, cùng các link tạo thiệp có sẵn loại ở trang chủ, mở Studio mẫu cho admin. Mẫu mới dựng sẵn từ bộ đã chọn, tên kèm "(bản sao)"; bộ gốc giữ nguyên và chưa có mẫu nào được tạo cho tới khi bấm lưu hoặc Xuất bản mẫu.
+- Bản nháp cá nhân cũ của admin vẫn mở và sửa được nhưng không có nút "Gửi thiệp" (cả trong Xem trước), thay bằng một dòng giải thích và link tới trang quản lý mẫu.
 
 **Các commit gần nhất trên `main`:**
 
+- `e81964b` - feat(admin): admin chỉ tạo và xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
 - `1eea87e` - feat(card-plan): thiết kế lại dải sale có đồng hồ đếm ngược, hộp thoại mua gói gọn hơn (2026-12-18)
 - `51fd6eb` - fix(card-plan): mở lại hộp thoại khi quay lại từ payOS, link thanh toán 10 phút (2026-12-18)
 - `5dba1de` - Merge pull request #100 from GNAUQ153:wip/operational-improvements-20261217 (2026-12-17)
 - `468de4b` - feat(security): CSP chỉ báo cáo và HSTS cho trang Hostinger (2026-12-17)
 - `9f4605f` - chore: gỡ ảnh Envelope Studio cũ không còn dùng (2026-12-17)
-- `6f950c1` - chore: gỡ CSS và khoá ngôn ngữ còn sót của kho mẫu cũ (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

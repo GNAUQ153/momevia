@@ -84,9 +84,10 @@ test('Áp mã: giảm đúng phần trăm cả gói và phần mua thêm, đơn 
   const { plans, voucher, buy } = await fixture(t);
   const [first, second, third] = [buyer(), buyer(), buyer()];
   const design = randomUUID();
-  assert.equal((await plans.planState(first, design)).vouchers, false);
-  await voucher({ quantity: 2 });
+  // Ô nhập luôn hiện khi đang bán gói, kể cả khi chưa có mã nào; gõ mã bất kỳ thì báo mã không đúng.
   assert.equal((await plans.planState(first, design)).vouchers, true);
+  await assert.rejects(plans.previewVoucher(first, design, { code: 'TET2027' }), { messageKey: 'cardPlan.voucher.error.unknown' });
+  await voucher({ quantity: 2 });
   assert.deepEqual(await plans.previewVoucher(first, design, { code: 'tet2027' }), { voucher: { code: 'TET2027', percent: 50 } });
   await assert.rejects(plans.previewVoucher({ ...admin }, design, { code: 'TET2027' }), { status: 403 });
   // Số tiền trình duyệt xem phải khớp số máy chủ tính sau khi giảm.
@@ -120,7 +121,6 @@ test('Mã theo thời gian, mã tắt và mã không dùng chung với sale', as
   const preview = code => plans.previewVoucher(user, randomUUID(), { code });
   await voucher({ startsAt: '2026-12-18T04:00:00Z', endsAt: '2026-12-18T05:00:00Z' });
   await assert.rejects(preview('TET2027'), { messageKey: 'cardPlan.voucher.error.notStarted' });
-  assert.equal((await plans.planState(user, randomUUID())).vouchers, false);
   clock.now += 3_600_000;
   assert.equal((await preview('TET2027')).voucher.percent, 50);
   clock.now += 3_600_000;

@@ -99,7 +99,7 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
     t('cardPlan.dialog.benefit.features'), t('cardPlan.dialog.benefit.list'),
     t('cardPlan.dialog.benefit.recipients', { count: settings.baseRecipients }),
   ];
-  // Có mã đang phát hành thì máy chủ báo `vouchers`; máy chủ bản cũ không báo nên ô nhập tự ẩn.
+  // Máy chủ nhận được mã thì báo `vouchers`; máy chủ bản cũ không báo nên ô nhập tự ẩn.
   const voucherField = state.vouchers ? createVoucherField({ signal: lifetime.signal, onChange: () => render(),
     check: async code => (await request(`/designs/designs/${encodeURIComponent(designId)}/card-plan/voucher`, { code },
       { signal: timedSignal(lifetime.signal) })).voucher }) : null;

@@ -146,7 +146,7 @@ test('Mã giảm hết tiền: nút đổi thành mở miễn phí và hộp tho
   assert.deepEqual([orders[0].expectedAmountVnd, assigned.length], [0, 0]);
 });
 
-test('Không có mã đang phát hành thì không hiện ô nhập mã', async t => {
+test('Máy chủ chưa nhận được mã giảm giá thì không hiện ô nhập mã', async t => {
   const { find } = fixture(t, { state: { ...base, vouchers: false } });
   await until(() => find('dialog'));
   assert.equal(find('.card-plan-voucher'), null);

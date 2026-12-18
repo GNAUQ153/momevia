@@ -191,8 +191,8 @@ export class CardPlanService {
     const view = cardPlanView(plan);
     // Gợi ý thôi: lỗi khi tìm gói ở thiệp khác không được chặn việc mua gói cho thiệp này.
     const spare = active && !view.paid ? await this.sparePlans(user, design.id).catch(() => []) : [];
-    // Ô nhập mã chỉ là tiện ích: lỗi khi tìm mã không được chặn việc mua gói.
-    const vouchers = active && !purchasePaused && await this.vouchers.offered().catch(() => false);
+    // Ô nhập mã chỉ là tiện ích: lỗi khi kiểm tra bảng mã không được chặn việc mua gói.
+    const vouchers = active && !purchasePaused && await this.vouchers.ready().catch(() => false);
     return { active, purchasePaused, vouchers, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, plan: view, usage,
       ...this.saleClock(stored, active, now), spare, settings: this.buyerSettings(settings), sale: active ? sale : null, revision,
       quote: active && !purchasePaused ? cardPlanQuote(settings, view, usage.mode === 'list' ? usage.listCount : 0) : null };

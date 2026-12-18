@@ -52,7 +52,6 @@ export class JsonVoucherStore {
   constructor(plans) { this.plans = plans; }
   async ready() { return true; }
   all() { return Object.values(this.plans.read().vouchers ?? {}); }
-  async anyOpen(now) { return this.all().some(item => item.enabled && (!item.startsAt || item.startsAt <= now) && (!item.endsAt || item.endsAt > now)); }
   async byCode(code) { return this.all().find(item => item.code === code) ?? null; }
   async use(voucherId, ownerId, designId) { return countVoucherUse(Object.values(this.plans.read().orders), voucherId, ownerId, designId); }
   async list() {
@@ -112,11 +111,6 @@ export class MySqlVoucherStore {
       this.migrated = rows.length > 0;
     }
     return this.migrated;
-  }
-  async anyOpen(now) {
-    const [rows] = await this.client.execute(`SELECT id FROM card_plan_vouchers WHERE enabled=1
-      AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?) LIMIT 1`, [mysqlDate(now), mysqlDate(now)]);
-    return rows.length > 0;
   }
   async byCode(code) {
     const [[row]] = await this.client.execute('SELECT * FROM card_plan_vouchers WHERE code=?', [code]);

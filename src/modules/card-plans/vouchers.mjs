@@ -47,8 +47,8 @@ export class CardPlanVouchers {
   close() { this.attempts.close(); }
   timestamp() { return new Date(this.now()).toISOString(); }
 
-  /** Có mã nào đang phát hành không: không có thì hộp thoại mua gói ẩn ô nhập mã. */
-  async offered() { return (await this.store.ready()) && this.store.anyOpen(this.timestamp()); }
+  /** Máy chủ nhận được mã (đã chạy migration 051): hộp thoại mua gói hiện ô nhập, kể cả khi chưa có mã nào. */
+  async ready() { return this.store.ready(); }
 
   /** Mã hợp lệ cho người mua này ở thiệp này; lỗi nêu rõ lý do để hiển thị cạnh ô nhập. */
   async resolve(user, designId, value, onSale) {

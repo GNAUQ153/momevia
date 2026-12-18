@@ -1,0 +1,226 @@
+.cs-sticker-picker__actions.cs-creator-sticker-actions {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(5rem, 100%), 1fr));
+  align-items: stretch;
+  gap: 4px;
+  padding: 2px 0;
+  background: #fffdfa;
+}
+
+.cs-creator-sticker-actions[hidden] {
+  display: none;
+}
+
+.cs-creator-sticker-actions .cs-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--ui-control-min-height);
+  height: auto;
+  gap: 5px;
+  padding: 4px 6px;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  font-size: var(--ui-text-small);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cs-creator-sticker-actions .cs-button > svg {
+  flex: none;
+}
+
+.cs-creator-sticker-actions [data-sticker-action='upload'] {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-soft);
+  color: var(--cs-accent);
+  font-weight: 700;
+}
+
+.cs-creator-sticker-actions .cs-button:hover {
+  border-color: var(--cs-accent);
+}
+
+.cs-creator-sticker-actions .cs-button:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 1px;
+}
+
+.creator-image-editor {
+  width: min(calc(100% - 1rem), 45rem);
+  max-height: min(92dvh, 45rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--layout-radius-stage);
+  background: var(--color-white);
+  box-shadow: var(--shadow-elevated);
+  overflow: auto;
+}
+
+.creator-image-editor::backdrop {
+  background: rgb(48 36 59 / 55%);
+}
+
+.creator-image-editor__body,
+.creator-image-editor__layout {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.creator-image-editor__body {
+  padding: var(--ui-panel-padding);
+}
+
+.creator-image-editor__layout {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: start;
+}
+
+.creator-image-editor__preview {
+  display: grid;
+  min-height: 10rem;
+  height: min(45dvh, 25rem);
+  place-items: center;
+  padding: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--layout-radius-control);
+  background: repeating-conic-gradient(#f1ecfa 0% 25%, #fff 0% 50%) 0 0 / 20px 20px;
+}
+
+.creator-image-editor__preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.creator-image-destination {
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 8px;
+}
+.creator-image-destination legend {
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.creator-image-destination label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--layout-radius-control);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.creator-image-destination label:has(:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-lavender);
+}
+.creator-image-editor__range {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.creator-image-editor__range input {
+  min-width: 0;
+  width: 100%;
+  height: var(--ui-control-min-height);
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .cs-section--sticker-picker:has(.cs-creator-sticker-actions:not([hidden])) {
+    padding-block: 2px;
+    gap: 4px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-shelf:has(.cs-sticker-recent__grid):not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(228px, 4fr);
+    align-items: center;
+    gap: 4px;
+  }
+
+  .cs-sticker-shelf:has(.cs-sticker-recent__grid) .cs-sticker-shelf__header {
+    justify-content: center;
+  }
+
+  .cs-sticker-shelf:has(.cs-sticker-recent__grid) .cs-sticker-shelf__title,
+  .cs-sticker-shelf:has(.cs-sticker-recent__grid) .cs-sticker-shelf__link {
+    font-size: 0.75rem;
+    padding: 0;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .cs-sticker-shelf:has(.cs-sticker-recent__grid) .cs-sticker-shelf__header:has(button:not([hidden])) h3 {
+    display: none;
+  }
+
+  .cs-sticker-shelf:has(.cs-sticker-recent__grid) .cs-sticker-shelf__link {
+    min-height: 44px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-recent__grid {
+    gap: 2px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-recent__item {
+    min-height: 44px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-recent__item .cs-sticker {
+    height: 34px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-category__preview {
+    height: 48px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-category__preview .cs-sticker {
+    height: 44px;
+  }
+
+  .cs-section--sticker-picker .cs-sticker-category {
+    gap: 3px;
+    padding-block: 0;
+  }
+
+  .cs-creator-sticker-actions .cs-button:not([data-sticker-action='upload']) > svg {
+    display: none;
+  }
+
+  .creator-image-editor__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .creator-image-editor__layout .creator-fields {
+    gap: var(--space-2);
+  }
+
+  .creator-image-editor__preview {
+    min-height: 9rem;
+    height: min(31dvh, 17rem);
+  }
+}
+
+@media (max-width: 860px) and (min-height: 680px) and (orientation: portrait) {
+  .cs-studio:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-creator-sticker-actions:not([hidden])) {
+    grid-template-rows: min(55dvh, 420px) auto;
+  }
+}

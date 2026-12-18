@@ -4,7 +4,7 @@ import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 import { occasions as calendar } from '../features/marketing/season-theme.js';
 
-// Trang Khám phá: chỉ còn các bộ thiết kế của Card Studio (Envelope Studio bản nâng cấp).
+// Card Studio sets and reviewed community versions share the Explore result grid.
 // Mỗi bộ được vẽ bằng đúng bộ render của Studio, bấm vào là mở Studio với bộ đó.
 
 export const designSetUrl = id => `/design/new?selectedSet=${encodeURIComponent(id)}`;
@@ -162,6 +162,7 @@ function exploreContent(templates, topics, featuredGroups) {
       <p class="design-sets-page__kicker">${text('designSets.kicker')}</p>
       <h1>${text('designSets.title')}</h1>
       <p class="design-sets-page__lead">${text('designSets.lead')}</p>
+      <a class="btn btn--outline" href="/studio/creator" data-explore-creator data-link hidden></a>
     </header>
     <div class="design-sets-layout">
       ${filtersMarkup(discoverable, topics)}
@@ -184,10 +185,11 @@ function exploreContent(templates, topics, featuredGroups) {
  * Lọc bộ thiết kế ngay trên trang (ẩn/hiện thẻ, không tải lại). Trạng thái lọc ghi vào URL
  * (?cardType=…, ?style=…) để chia sẻ hoặc quay lại đúng kết quả.
  */
-export function mountDesignSetFilters(root, signal) {
+export function mountDesignSetFilters(root, signal, discovery) {
   const form = root?.querySelector('[data-design-filters]');
   if (!form) return;
-  const cards = [...root.querySelectorAll('.design-sets-results .design-set')];
+  let cards = [...root.querySelectorAll('.design-sets-results .design-set')];
+  let source;
   const cardThemes = new Map(cards.map(card => [card, new Set(card.dataset.themes.split(' '))]));
   const count = root.querySelector('[data-design-sets-count]');
   const blank = root.querySelector('[data-design-blank]');
@@ -241,17 +243,20 @@ export function mountDesignSetFilters(root, signal) {
     const toggleLabel = toggle.querySelector('span');
     if (selected.length) setText(toggleLabel, selected.map(box => box.parentElement.querySelector('.design-filter__label').textContent.trim()).join(' · '));
     else setText(toggleLabel, message('designSets.filters.mobile'));
-    const matchingThemes = cards.filter(card => themes.every(theme => cardThemes.get(card).has(theme)));
+    const candidates = source ? cards.filter(source.matches) : cards;
+    const matchingThemes = candidates.filter(card => themes.every(theme => cardThemes.get(card).has(theme)));
     // Studio có thể dùng cùng một bố cục cho cả hai loại thiệp. Ưu tiên mẫu
     // đúng loại, chỉ gợi ý đổi loại khi lọc đúng một dịp và chưa có mẫu riêng.
     const occasions = themes.filter(theme => OCCASIONS.has(theme));
     const canAdapt = mode => occasions.length === 1 &&
-      !cards.some(card => card.dataset.mode === mode && cardThemes.get(card).has(occasions[0]));
+      !candidates.some(card => card.dataset.mode === mode && cardThemes.get(card).has(occasions[0])) &&
+      matchingThemes.some(card => !card.dataset.workId);
     const adapt = cardType && matchingThemes.length > 0 && canAdapt(cardType);
-    const matching = !cardType || adapt ? matchingThemes : matchingThemes.filter(card => card.dataset.mode === cardType);
+    const matchMode = (card, mode, adaptSet) => card.dataset.mode === mode || (adaptSet && !card.dataset.workId);
+    const matching = !cardType ? matchingThemes : matchingThemes.filter(card => matchMode(card, cardType, adapt));
     for (const radio of radios) {
       const adapted = canAdapt(radio.value);
-      const total = adapted ? matchingThemes.length : matchingThemes.filter(card => card.dataset.mode === radio.value).length;
+      const total = matchingThemes.filter(card => matchMode(card, radio.value, adapted)).length;
       radio.parentElement.querySelector('.design-filter__count').textContent = total;
       radio.parentElement.querySelector('.design-filter__adapt').hidden = !adapted || !total;
     }
@@ -260,6 +265,7 @@ export function mountDesignSetFilters(root, signal) {
     const start = (page - 1) * EXPLORE_PAGE_SIZE;
     const onPage = new Set(matching.slice(start, start + EXPLORE_PAGE_SIZE));
     for (const card of cards) card.hidden = !onPage.has(card);
+    if (source) for (const card of onPage) source.reveal(card);
     renderPagination(shown);
     setText(count, adapt
       ? message(cardType === 'invitation' ? 'designSets.adapt.invitation' : 'designSets.adapt.greeting', { count: shown })
@@ -267,7 +273,7 @@ export function mountDesignSetFilters(root, signal) {
     empty.hidden = shown > 0;
     blank.hidden = !adapt && shown > 0;
     blank.href = cardType ? '/design/new?type=' + cardType : '/design/new';
-    reset.hidden = !cardType && !themes.length;
+    reset.hidden = !cardType && !themes.length && !source?.filtered();
     const topicCounts = new Map();
     for (const card of matching) {
       for (const theme of cardThemes.get(card)) topicCounts.set(theme, (topicCounts.get(theme) ?? 0) + 1);
@@ -296,6 +302,7 @@ export function mountDesignSetFilters(root, signal) {
     else next.delete('cardType');
     if (themes.length) next.set('style', themes.join(','));
     else next.delete('style');
+    source?.write(next);
     if (page > 1) next.set('page', String(page));
     else next.delete('page');
     const query = next.toString();
@@ -315,6 +322,7 @@ export function mountDesignSetFilters(root, signal) {
   // (khi người dùng bấm nút), nên chờ hẳn một nhịp của event loop rồi mới áp dụng.
   form.addEventListener('reset', () => setTimeout(() => {
     if (signal?.aborted || !root.contains(form)) return;
+    source?.reset();
     page = 1;
     apply();
   }), { signal });
@@ -323,6 +331,32 @@ export function mountDesignSetFilters(root, signal) {
     form.querySelector('input[name="cardType"]')?.focus();
   }, { signal });
   apply({ writeUrl: false });
+  if (discovery) {
+    void discovery.ready.then(async flags => {
+      if (!flags.publish || signal.aborted) return;
+      const { mountDiscovery } = await import('../features/creator/discovery.js');
+      if (signal.aborted) return;
+      source = mountDiscovery(root, { ...discovery, signal, boxes, cards,
+        filter() { page = 1; apply(); },
+        insert(items, offset) {
+          const grid = root.querySelector('.design-sets-results .design-sets');
+          if (!offset) for (const card of cards) if (card.dataset.workId) {
+            cardThemes.delete(card);
+            card.remove();
+          }
+          const system = cards.filter(card => !card.dataset.workId);
+          items.forEach(({ card, themes }, i) => {
+            cardThemes.set(card, themes);
+            grid.insertBefore(card, system[(offset + i + 1) * 2] ?? null);
+          });
+          cards = [...grid.querySelectorAll('.design-set')];
+          page = Math.max(1, Number.parseInt(new URLSearchParams(location.search).get('page') ?? '1', 10) || 1);
+          apply({ writeUrl: false });
+        },
+      });
+      await source.load();
+    }).catch(() => { /* The system catalog remains usable without the community module. */ });
+  }
 }
 
 /** Băng chuyền trang chủ: một hàng tối đa CAROUSEL_LIMIT bộ, tự trượt phải → trái, có nút ‹ ›. */
@@ -450,7 +484,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
 export async function mountDesignSets(root, signal, {
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
   loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
-  featuredIds = [], featuredGroups, featuredOnly = false, showDrafts = false,
+  featuredIds = [], featuredGroups, featuredOnly = false, showDrafts = false, discovery = null, creatorEntry = null,
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
@@ -487,7 +521,13 @@ export async function mountDesignSets(root, signal, {
       mountDesignCarousel(root, lifetime);
     } else if (isExplore) {
       exploreContentHost.innerHTML = exploreContent(selected, topics, featuredGroups);
-      mountDesignSetFilters(root, lifetime);
+      mountDesignSetFilters(root, lifetime, discovery);
+      if (creatorEntry) void creatorEntry.then(record => {
+        if (lifetime.aborted || !record?.flags.profiles) return;
+        const entry = exploreContentHost.querySelector('[data-explore-creator]');
+        entry.textContent = t(record.profile ? 'creator.entry' : 'creator.join');
+        entry.hidden = false;
+      });
       if (showDrafts) {
         const layout = root.querySelector('.design-sets-layout');
         void import('../features/studio/explore-drafts.js')

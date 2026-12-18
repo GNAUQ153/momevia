@@ -1,29 +1,17 @@
 // Đợt sale trong trang Gói & tính năng khóa: Admin lên lịch giá sale, kết thúc sớm, xoá đợt chưa chạy và xem thống kê.
 // Máy chủ kiểm lại mọi giá trị, chặn hai đợt chồng giờ và ghi nhật ký quản trị; lý do gửi tự động, Admin chỉ cần xác nhận.
 import { escapeHtml as e } from '../core/api.js';
-import { currentLocale, moneyText, text, t } from '../core/i18n.js';
+import { moneyText, text, t } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { notifyPlanChange } from '../features/card-plan/sale-watch.js';
 import { saleBanner } from '../features/marketing/home-sale.js';
 import { discountPercent as percent } from '../shared/card-plan.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
+import { fromLocalInput, localInput, shortDateTime as when } from '../ui/datetime-input.js';
 
 const money = value => ({ format: 'currency', value });
 const plainMoney = value => t('common.price.value', { amount: money(value) });
 
-// datetime-local dùng giờ máy của Admin; máy chủ nhận ISO UTC.
-function localInput(iso) {
-  const date = new Date(iso);
-  const pad = value => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-function fromLocalInput(value) {
-  const time = Date.parse(value);
-  return Number.isFinite(time) ? new Date(time).toISOString() : '';
-}
-function when(iso) {
-  return new Intl.DateTimeFormat(currentLocale() === 'en' ? 'en-GB' : 'vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
-}
 function change(now, before) {
   // Trước sale chưa có số liệu thì không tính được phần trăm thay đổi.
   if (!before) return '—';

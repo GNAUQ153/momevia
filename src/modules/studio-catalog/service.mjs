@@ -59,6 +59,8 @@ function auditState(item) {
   return state;
 }
 
+const copyName = name => ({ vi: name.vi.slice(0, 146) + ' (bản sao)', en: name.en.slice(0, 148) + ' (copy)' });
+
 export function createStudioCatalog({
   mode = 'json', mysqlClient, adminAudit = createAdminAudit({ mode, mysqlClient }),
   filepath = dataPath('designs', 'studio-catalog.json'), mediaRoot = dataPath('designs', 'studio-catalog-media'), now = Date.now,
@@ -155,17 +157,25 @@ export function createStudioCatalog({
     ready,
     setAssets,
     // Mẫu mới mở theo loại admin chọn ở popup (như phía người dùng): Studio dựng sẵn thiệp chúc hoặc thiệp mời.
-    async openSetEditor(actor, id, locale, allowNew, mode = 'greeting') {
+    // sourceId: bộ admin chọn ở Khám phá ("Dùng bộ này"); mẫu mới dựng sẵn từ nội dung của bộ đó, bộ gốc giữ nguyên.
+    async openSetEditor(actor, id, locale, allowNew, mode = 'greeting', sourceId = null) {
       requireAdminPermission(actor, 'content');
       if (!(await ready()).available) throw missingMigration();
       let item = await get('set', id);
       if (!item) {
         if (!allowNew) throw notFound();
         uuid(id, 'setId');
-        const name = Object.fromEntries(['vi', 'en'].map(lang => [lang, serverText(lang, 'admin.studioCatalog.untitled')]));
-        item = { id, revision: 0, draft: { name, mode: mode === 'invitation' ? 'invitation' : 'greeting' } };
+        const draft = { mode: mode === 'invitation' ? 'invitation' : 'greeting' };
+        if (sourceId) {
+          const source = await get('set', sourceId);
+          const content = source?.published ?? source?.draft;
+          if (!content?.definition) throw notFound();
+          Object.assign(draft, { name: copyName(content.name), definition: content.definition });
+        } else draft.name = Object.fromEntries(['vi', 'en'].map(lang => [lang, serverText(lang, 'admin.studioCatalog.untitled')]));
+        item = { id, revision: 0, draft };
       }
-      return { design: setEditorView(item, locale), hasDefinition: Boolean(item.draft.definition) };
+      // Mẫu chưa lưu lần nào thì chưa có nội dung trên máy chủ: trình duyệt phải lưu trước khi xuất bản.
+      return { design: setEditorView(item, locale), hasDefinition: item.revision > 0 && Boolean(item.draft.definition) };
     },
     async saveSetDesign(actor, id, input, locale = 'vi') {
       requireAdminPermission(actor, 'content');
@@ -306,7 +316,7 @@ export function createStudioCatalog({
       const { definition, cover, rights, name, description, order, topics, mode, priceVnd = null } = source.draft;
       return this.save(actor, 'set', id, {
         expectedRevision: 0, rights, description, order, topics, mode, priceVnd,
-        name: { vi: (name.vi.slice(0, 146) + ' (bản sao)'), en: (name.en.slice(0, 148) + ' (copy)') },
+        name: copyName(name),
       }, { definition, cover });
     },
     async uploadSetCover(actor, id, input, kind = 'set') {

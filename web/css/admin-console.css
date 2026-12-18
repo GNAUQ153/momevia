@@ -2065,3 +2065,96 @@ body:has(.admin-card-plan__savebar) .site-tools {
 .admin-sale__head h3 {
   overflow-wrap: anywhere;
 }
+
+/* Mã giảm giá: dùng lại khung của đợt sale. */
+.admin-vouchers .admin-sale-form h2,
+.admin-voucher__title h2 {
+  margin: 0;
+  color: var(--admin-accent-deep);
+  font-size: 1.125rem;
+}
+
+.admin-vouchers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.admin-vouchers > .admin-card-plan__feedback:empty {
+  display: none;
+}
+
+.admin-voucher__code-field {
+  grid-column: 1 / -1;
+}
+
+.admin-voucher__code-field label span {
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+.admin-voucher__code-field > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-voucher__code-field input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 24rem;
+  text-transform: uppercase;
+}
+
+.admin-voucher__code-field input::placeholder {
+  text-transform: none;
+}
+
+.admin-voucher__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.admin-voucher__title code {
+  font-size: inherit;
+  letter-spacing: .04em;
+  overflow-wrap: anywhere;
+}
+
+.admin-voucher__title .btn,
+.admin-voucher .admin-sale__actions .btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: .9rem;
+}
+
+.admin-voucher--active .admin-sale__status {
+  background: #e5f4ec;
+  color: #0f5c42;
+}
+
+.admin-voucher:is(.admin-voucher--ended, .admin-voucher--usedUp, .admin-voucher--disabled) .admin-sale__status {
+  background: var(--mode-raised, #eeeaf2);
+  color: var(--admin-muted);
+}
+
+.admin-voucher__usage {
+  display: grid;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-voucher__usage progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--admin-accent);
+}
+
+.admin-voucher__usage small,
+.admin-voucher__money {
+  color: var(--admin-muted);
+  font-size: .875rem;
+}

@@ -95,6 +95,9 @@ jobs:
         env:
           CANVAS_QA_MYSQL_DATABASE: momevia_canvas_qa_adapters
           CANVAS_QA_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
+      - run: node tests/integration/card-plan-voucher-mysql.mjs
+        env:
+          CANVAS_QA_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
       - run: node tests/integration/auth-email-verification.mjs --mysql
 
   package:

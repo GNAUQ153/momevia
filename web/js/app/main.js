@@ -12,7 +12,7 @@ import { mountRegistration, validateRegistrationForm, setRegistrationPending } f
 import { mountOAuthPending } from '../features/auth/oauth-pending.js';
 import { createShellActions } from './shell-actions.js';
 import { createStudioActions } from './studio-actions.js';
-import { mountCreateDialog } from '../ui/create-dialog.js';
+import { mountCreateDialog, templateRedirect } from '../ui/create-dialog.js';
 import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
@@ -416,6 +416,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         navigate('/studio', { replace: true });
         return;
       }
+      // Admin không tạo thiệp để gửi: link tạo thiệp có sẵn loại mở Studio mẫu.
+      // Bản nháp khách vừa đăng nhập để giữ lại (history.state.guest) vẫn được lưu như thường.
+      const template = id === 'new' && state.user?.role === 'admin' && !history.state?.guest
+        ? templateRedirect(location.search) : null;
+      if (template) {
+        navigate(template, { replace: true });
+        return;
+      }
       const { mountDesigner } = await import("../pages/designer.js");
       if (generation !== renderGeneration) return;
       document.body.classList.add("is-designing");
@@ -544,17 +552,20 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         const record = studioUser.role === 'sender' ? await creatorAccess(studioUser).catch(() => null) : null;
         const flags = record?.flags ?? {};
         if (generation !== renderGeneration) return;
-        main.innerHTML = '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' + dashboard(flags.profiles, flags.simulation,
-          { join: record?.profile === null, library: record?.canUsePersonalAssets === true });
-        const saleLife = new AbortController();
-        chromeDisposers.push(() => saleLife.abort());
-        mountHomeSale(main, api, saleLife.signal, 'studio');
+        // Admin không mua gói nên Studio không hiện dải sale.
+        const buyer = studioUser.role !== 'admin';
+        main.innerHTML = (buyer ? '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' : '') +
+          dashboard(flags.profiles, flags.simulation,
+            { join: record?.profile === null, library: record?.canUsePersonalAssets === true });
+        const studioLife = new AbortController();
+        chromeDisposers.push(() => studioLife.abort());
+        if (buyer) mountHomeSale(main, api, studioLife.signal, 'studio');
         const client = creatorApi(studioUser);
         main.querySelector('[data-studio-library]')?.addEventListener('click', async () => {
           const { openLibrary } = await import('../features/creator/library.js');
-          if (state.user !== studioUser || saleLife.signal.aborted) return;
-          openLibrary({ api: { ...client, access: options => creatorAccess(studioUser, options) }, signal: saleLife.signal });
-        }, { signal: saleLife.signal });
+          if (state.user !== studioUser || studioLife.signal.aborted) return;
+          openLibrary({ api: { ...client, access: options => creatorAccess(studioUser, options) }, signal: studioLife.signal });
+        }, { signal: studioLife.signal });
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,
           recoverDraft: ({ id, cardMode, cardSet }) => {

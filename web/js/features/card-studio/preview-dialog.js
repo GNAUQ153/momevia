@@ -25,6 +25,7 @@ function deviceButton(device, symbol, pressed) {
 /**
  * Xem trước trong Studio: cùng trình phát với trang người nhận, trên bản sao dữ liệu (không sửa bản nháp).
  * Có hai khung hiển thị (máy tính, điện thoại) để người gửi thấy đúng cảm giác của người nhận.
+ * sendLabel = null: bản nháp không gửi được (tài khoản quản trị), không có nút Gửi.
  * @returns {() => void} đóng hộp thoại
  */
 export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose, sendLabel = message('editor.preview.send'), catalogPreview }) {
@@ -56,7 +57,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
       labelledButton(message('editor.preview.restart'), 'preview-reset', 'rotate-ccw', { class: 'cs-preview__restart' }),
       catalogPreview
         ? labelledButton(message('designSets.use'), 'preview-use', 'arrow', { class: 'cs-preview__send' })
-        : labelledButton(sendLabel, 'preview-send', 'send', { class: 'cs-preview__send' }),
+        : sendLabel ? labelledButton(sendLabel, 'preview-send', 'send', { class: 'cs-preview__send' }) : '',
       iconButton(message('editor.preview.close'), 'preview-close', 'close', { class: 'cs-preview__close' }))),
   node('div', { class: 'cs-preview__stage' },
     node('div', { class: 'cs-preview__frame' }, scroller)),

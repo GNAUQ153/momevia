@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const templateUrl = /\/admin\/studio-catalog\/set\/[0-9a-f-]{36}\/new\?/;
+
+/** Admin chỉ soạn và xuất bản mẫu: mọi lối tạo thiệp mở Studio mẫu, bản nháp cá nhân không có nút gửi. */
+export async function runAdminStudioBrowser(base, cookie) {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await context.addCookies([cookie]);
+    const page = await context.newPage();
+    const errors = [], planRequests = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => {
+      if (page.url().includes('/design/') && request.url().includes('/card-plan')) planRequests.push(request.url());
+    });
+    const action = name => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
+    const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
+
+    // Nút tạo thiệp ở trang chủ hỏi loại mẫu.
+    await page.goto(base);
+    for (const mode of ['invitation', 'greeting']) {
+      await page.locator('.landing-actions [data-home-create]').click();
+      const href = await popup.locator(`.create-choice--${mode}`).getAttribute('href');
+      assert(href.startsWith('/admin/studio-catalog/set/') && href.endsWith(`/new?kind=set&type=${mode}`), href);
+      await popup.locator('[data-create-dialog-close]').click();
+    }
+
+    // "Dùng bộ này" dựng mẫu mới từ bộ đã chọn, lưu rồi xuất bản.
+    await page.goto(base + '/explore');
+    const use = page.locator('.design-sets-results [data-design-set-name][href*="selectedSet=cherry-post"]');
+    await use.waitFor({ state: 'attached' });
+    for (let next = 2; !await use.isVisible(); next++) await page.locator(`.pagination__number[data-page="${next}"]`).click();
+    await use.click();
+    await popup.getByText('Cherry Post', { exact: false }).waitFor();
+    await popup.locator('.create-choice--greeting').click();
+    await page.waitForURL(templateUrl);
+    assert.equal(new URL(page.url()).searchParams.get('from'), 'cherry-post');
+    await page.locator('.cs-studio .cs-env').first().waitFor();
+    const setId = new URL(page.url()).pathname.split('/')[4];
+    assert.equal(await page.locator('.cs-topbar .editor-title').inputValue(), 'Cherry Post (bản sao)');
+    assert.equal((await action('publish').innerText()).trim(), 'Xuất bản mẫu');
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-template-from-set.png') });
+    await action('publish').click();
+    await page.waitForURL(url => url.pathname === '/admin/studio-catalog');
+    assert.equal(new URL(page.url()).searchParams.has('from'), false);
+    const itemUrl = `${base}/api/designs/admin/studio-catalog/set/${setId}`;
+    const { item } = await (await page.request.get(itemUrl)).json();
+    assert.equal(item.publishedRevision, item.revision);
+    // Mẫu vừa xuất bản lên trang Khám phá (nhóm Thiệp chúc), khách chưa đăng nhập cũng thấy.
+    const guestContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const guest = await guestContext.newPage();
+    await guest.goto(base + '/explore?cardType=greeting');
+    await guest.locator(`.design-sets-results [href*="selectedSet=${setId}"]`).waitFor({ state: 'attached' });
+    await guestContext.close();
+    // Trả danh mục về như cũ cho các bài kiểm thử sau.
+    const hidden = await page.request.post(itemUrl + '/hide', { data: { expectedRevision: item.revision, reason: 'operational_correction' } });
+    assert.equal(hidden.status(), 200, await hidden.text());
+
+    // Link tạo thiệp có sẵn loại cũng vào Studio mẫu.
+    await page.goto(base + '/design/new?selectedSet=y2k-starlight&type=greeting');
+    await page.waitForURL(templateUrl);
+    assert.equal(new URL(page.url()).searchParams.get('from'), 'y2k-starlight');
+    await page.locator('.cs-studio .cs-env').first().waitFor();
+
+    // Nút tải sticker riêng của Admin đủ lớn để chạm trên điện thoại.
+    const panel = page.locator('.cs-studio .cs-panel');
+    await page.locator('.cs-rail__item[data-tab="stickers"]').click();
+    for (const width of [390, 375, 320]) {
+      await page.setViewportSize({ width, height: 740 });
+      await panel.getByRole('combobox', { name: 'Sticker', exact: true }).selectOption('card-stickers');
+      const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
+      assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
+      assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Bản nháp cá nhân cũ: mở và sửa được, không gửi được, không tải thông tin gói.
+    const created = await page.request.post(base + '/api/designs/designs', { data: { source: { kind: 'blank' }, presetId: 'envelope-basic',
+      mutationId: randomUUID(), title: 'Nháp của Admin', editor: 'card', cardMode: 'greeting' } });
+    assert.equal(created.status(), 201, await created.text());
+    const { design } = await created.json();
+    await page.goto(base + '/design/' + design.id);
+    await page.locator('.cs-studio .cs-env').first().waitFor();
+    await page.getByText('Tài khoản quản trị không gửi thiệp.', { exact: false }).waitFor();
+    assert.equal(await action('publish').count(), 0);
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-personal-draft.png') });
+    await action('preview').click();
+    const preview = page.locator('dialog.cs-preview');
+    await preview.locator('.cs-env').first().waitFor();
+    assert.equal(await preview.locator('[data-editor-action="preview-send"]').count(), 0);
+    await preview.locator('[data-editor-action="preview-close"]').click();
+    assert.deepEqual(planRequests, []);
+
+    const sent = await page.request.post(base + '/api/gifts/gifts/from-design', { data: { designId: design.id,
+      expectedRevision: design.revision, expectedDocumentHash: design.documentHash, idempotencyKey: randomUUID() } });
+    assert.equal(sent.status(), 403);
+    const bought = await page.request.post(`${base}/api/designs/designs/${design.id}/card-plan/orders`, { data: { blocks: 0, idempotencyKey: randomUUID() } });
+    assert.equal(bought.status(), 403);
+
+    // Mã giảm giá: tạo, báo lỗi mã trùng, tắt rồi xoá; trang vừa màn hình điện thoại.
+    await page.goto(base + '/admin/vouchers');
+    const form = page.locator('[data-voucher-form]');
+    await form.waitFor();
+    assert.equal(await page.locator('.admin-workspace__link[aria-current="page"]').getAttribute('href'), '/admin/vouchers');
+    const feedback = page.locator('[data-voucher-feedback]');
+    const submit = async () => {
+      await form.locator('[name=code]').fill('qa-2027');
+      await form.locator('[name=percent]').fill('50');
+      await form.locator('[type=submit]').click();
+      await page.locator('[data-confirm-ok]').click();
+    };
+    await submit();
+    await feedback.getByText('Đã tạo mã QA-2027.').waitFor();
+    const voucher = page.locator('[data-voucher]').filter({ hasText: 'QA-2027' });
+    assert.match(await voucher.innerText(), /Đang dùng được[\s\S]*Giảm 50%[\s\S]*Đã dùng 0\/100 lượt/);
+    await submit();
+    await feedback.getByText('Mã này đã tồn tại.', { exact: false }).waitFor();
+    page.once('dialog', dialog => dialog.accept());
+    await page.reload();
+    await voucher.locator('[data-voucher-toggle]').click();
+    await page.locator('[data-confirm-ok]').click();
+    await voucher.getByText('Đã tắt', { exact: true }).waitFor();
+    await page.setViewportSize({ width: 360, height: 740 });
+    assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth + 1));
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-vouchers-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await voucher.locator('[data-voucher-delete]').click();
+    await page.locator('[data-confirm-ok]').click();
+    await feedback.getByText('Đã xoá mã QA-2027.').waitFor();
+    assert.equal(await voucher.count(), 0);
+
+    await page.goto(base + '/studio');
+    await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
+    assert.equal(await page.locator('[data-home-sale]').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted.');
+  } finally {
+    await browser.close();
+  }
+}

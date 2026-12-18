@@ -468,7 +468,7 @@ test('Admin lên lịch, kết thúc sale; đơn tính theo giá lúc tạo và 
     error => error.status === 403);
 });
 
-test('payOS: link hết hạn sau 5 phút, máy chủ hủy link còn mở và đóng đơn chưa thanh toán, đơn đã trả vẫn mở gói', async t => {
+test('payOS: link hết hạn sau 10 phút, máy chủ hủy link còn mở và đóng đơn chưa thanh toán, đơn đã trả vẫn mở gói', async t => {
   const env = { NODE_ENV: 'production', PAYMENT_ENABLED: 'true', IDENTITY_STORAGE: 'mysql', DESIGNS_STORAGE: 'mysql',
     PAYMENT_ENV: 'production', PAYMENT_LIVE_ENABLED: 'true', PAYOS_CLIENT_ID: 'client-id', PAYOS_API_KEY: 'api-key-1', PAYOS_CHECKSUM_KEY: 'checksum-1',
     PUBLIC_BASE_URL: 'https://momevia.example' };
@@ -488,14 +488,14 @@ test('payOS: link hết hạn sau 5 phút, máy chủ hủy link còn mở và �
   const saved = await draft(designs, doc => { doc.cardStudio.music = { trackId: 'music-happy' }; });
   const buy = () => plans.createOrder(owner, saved.id, { quoteRevision: 1, idempotencyKey: randomUUID(), blocks: 0 });
   const order = await buy();
-  // Link payOS hết hạn đúng 5 phút sau khi tạo đơn; trang đơn hiện giờ hết hạn.
-  assert.equal(created[0].expiredAt, Math.floor(clock / 1000) + 300);
-  assert.equal(order.expiresAt, '2026-12-15T08:05:00.000Z');
-  clock += 4 * 60_000;
+  // Link payOS hết hạn đúng 10 phút sau khi tạo đơn; trang đơn hiện giờ hết hạn.
+  assert.equal(created[0].expiredAt, Math.floor(clock / 1000) + 600);
+  assert.equal(order.expiresAt, '2026-12-15T08:10:00.000Z');
+  clock += 9 * 60_000;
   assert.deepEqual(await plans.sweepExpiredOrders(), { checked: 0, closed: 0 });
   assert.ok((await plans.orderStatus(owner, order.id)).order.checkoutUrl);
 
-  // Quá 5 phút: không đưa link cũ nữa, payOS vẫn để link mở thì máy chủ hủy link rồi đóng đơn.
+  // Quá 10 phút: không đưa link cũ nữa, payOS vẫn để link mở thì máy chủ hủy link rồi đóng đơn.
   clock += 61_000;
   assert.deepEqual(await plans.sweepExpiredOrders(), { checked: 1, closed: 1 });
   assert.deepEqual(cancelled, [order.code]);
@@ -510,7 +510,7 @@ test('payOS: link hết hạn sau 5 phút, máy chủ hủy link còn mở và �
   assert.equal(created.length, 2);
 
   // payOS chậm khi dọn đơn: không tạm dừng bán gói, đơn giữ nguyên để lượt sau hỏi lại.
-  clock += 6 * 60_000;
+  clock += 11 * 60_000;
   status = () => { throw Object.assign(new Error('payOS timeout'), { providerUnavailable: true }); };
   assert.deepEqual(await plans.sweepExpiredOrders(), { checked: 1, closed: 0 });
   assert.equal((await plans.state()).purchasePaused, false);

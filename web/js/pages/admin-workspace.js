@@ -11,7 +11,7 @@ const primaryRoutes = [
 
 // Nhóm theo việc Admin hay làm: kinh doanh, người dùng, nội dung, hệ thống.
 const groups = [
-  ['admin.workspace.business', ['card-plan', 'plan-orders']],
+  ['admin.workspace.business', ['card-plan', 'vouchers', 'plan-orders']],
   ['admin.workspace.people', ['accounts', 'support', 'privacy', 'reports']],
   ['admin.workspace.studio', ['gifts', 'studio-catalog', 'studio-resources', 'featured', 'community']],
   ['admin.workspace.activity', ['journey', 'operations', 'audit']],
@@ -138,7 +138,8 @@ function openAdminPalette(routes, navigate) {
   const render = () => {
     const query = fold(input.value.trim());
     matches = entries.filter(entry => !query || fold(entry.label).includes(query) || entry.href.includes(query) ||
-      (entry.href === '/admin/card-plan' && 'flash sale flashsale khuyen mai giam gia promotion discount'.includes(query)));
+      (entry.href === '/admin/card-plan' && 'flash sale flashsale khuyen mai giam gia promotion discount'.includes(query)) ||
+      (entry.href === '/admin/vouchers' && 'voucher coupon ma khuyen mai giam gia promotion discount code'.includes(query)));
     active = Math.min(active, Math.max(0, matches.length - 1));
     list.innerHTML = matches.length ? matches.map((entry, index) => `<li role="option" id="admin-palette-${index}" data-href="${e(entry.href)}"
       aria-selected="${index === active}">${icon(entry.iconName, 18)}<span>${e(entry.label)}</span><small>${e(entry.href)}</small></li>`).join('')

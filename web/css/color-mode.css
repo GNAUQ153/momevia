@@ -414,15 +414,14 @@ html[data-color-mode="dark"] .plan-sale-ribbon__time {
   color: var(--mode-pink);
 }
 
+/* Trong hộp thoại mua gói, dải sale không viền (giống chế độ sáng). */
+html[data-color-mode="dark"] .card-plan-dialog .plan-sale-ribbon {
+  border-color: transparent;
+}
+
 html[data-color-mode="dark"] .landing-sale {
-  --sale-paper: #342235;
-  --sale-ink: #fff2f5;
-  --sale-muted: #e8cad9;
-  --sale-accent: #a82c54;
-  --sale-rule: #9f5475;
-  --sale-action: #ffcee6;
-  --sale-action-hover: #ffe3f1;
-  --sale-action-text: #47203e;
+  border-color: #a12b55;
+  box-shadow: 0 16px 34px -18px rgb(0 0 0 / 0.8);
 }
 
 html[data-color-mode="dark"] .landing-sale-benefits {
@@ -501,6 +500,30 @@ html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step
 html[data-color-mode="dark"] .card-plan-dialog__mark {
   background: var(--mode-raised);
   box-shadow: none;
+}
+
+html[data-color-mode="dark"] .card-plan-dialog :is(.card-plan-voucher__input, .card-plan-voucher__button) {
+  border-color: var(--mode-edge);
+  background: var(--mode-raised);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .card-plan-dialog .card-plan-voucher__input::placeholder {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .card-plan-voucher__applied {
+  border-color: var(--mode-success);
+  background: #17352a;
+  color: #bff0d9;
+}
+
+html[data-color-mode="dark"] .card-plan-dialog__discount {
+  color: var(--mode-success);
+}
+
+html[data-color-mode="dark"] .card-plan-voucher__message.is-error {
+  color: var(--mode-error);
 }
 
 html[data-color-mode="dark"] .card-plan-dialog__error {

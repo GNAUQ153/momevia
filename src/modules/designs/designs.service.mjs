@@ -16,6 +16,7 @@ import { hashGiftPassword } from '../gifts/password.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
+import { requireSender } from '../../shared/sender-only.mjs';
 import { CARD_CHOICES, CARD_TEMPLATE_IDS, cardTemplate, catalogTemplateRef, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
 
 import { hash } from './document-hash.mjs';
@@ -242,6 +243,7 @@ export class DesignsService {
     if (!this.flags.publish) throw canvasError(503, 'CANVAS_PUBLISH_DISABLED', 'Xuất bản thiết kế đang tạm tắt.');
   }
   async publish(user, input, { locale } = {}) {
+    requireSender(user, 'errors.admin.sendCard');
     this.requireProfile(); fields(input, ['designId', 'expectedRevision', 'expectedDocumentHash', 'idempotencyKey', 'access', 'password', 'delivery', 'anonymous']); uuid(input.designId, 'designId'); uuid(input.idempotencyKey, 'idempotencyKey'); revision(input.expectedRevision); anonymousFlag(input.anonymous);
     if (!/^sha256:[a-f0-9]{64}$/.test(input.expectedDocumentHash || '')) throw canvasError(422, 'INVALID_HASH', 'Document hash không hợp lệ.');
     const { password, delivery: deliveryInput, ...request } = input;

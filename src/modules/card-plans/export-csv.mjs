@@ -20,7 +20,7 @@ export function csvCell(value) {
  * @typedef {{decision?:string, amountVnd?:number, seats?:number, reference?:string}} Refund
  * @typedef {{code:string, status:string, provider:string, base:boolean, blocks:number, recipients:number,
  *   amountVnd:number, isTest:boolean, designId:string, ownerId:string, createdAt:string, paidAt?:string|null,
- *   reference?:string|null, refundCase?:Refund|null}} CardPlanOrder
+ *   voucherCode?:string|null, discountVnd?:number, reference?:string|null, refundCase?:Refund|null}} CardPlanOrder
  * @param {ReadonlyArray<CardPlanOrder>} orders
  */
 export function cardPlanOrdersCsv(orders) {
@@ -42,6 +42,8 @@ export function cardPlanOrdersCsv(orders) {
     'refund_vnd',
     'revoked_seats',
     'refund_reference',
+    'voucher_code',
+    'voucher_discount_vnd',
   ];
   const lines = [header.map(csvCell).join(',')];
   for (const order of orders) {
@@ -64,6 +66,8 @@ export function cardPlanOrdersCsv(orders) {
       refund?.amountVnd ?? 0,
       refund?.seats ?? 0,
       refund?.reference ?? '',
+      order.voucherCode ?? '',
+      order.discountVnd ?? 0,
     ];
     lines.push(row.map(csvCell).join(','));
   }

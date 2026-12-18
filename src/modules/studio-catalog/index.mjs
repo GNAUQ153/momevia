@@ -45,7 +45,7 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
   const editor = prefix + '/set/:id/editor';
   router.on('GET', editor, async ({ req, res, params, url }) =>
     sendJson(res, 200, await catalog.openSetEditor(await resolveUser(req), params.id, requestLocale(req), url.searchParams.get('new') === '1',
-      url.searchParams.get('type'))));
+      url.searchParams.get('type') ?? undefined, url.searchParams.get('from'))));
   router.on('POST', editor + '/save', async ({ req, res, params }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'content');
     sendJson(res, 200, await catalog.saveSetDesign(actor, params.id, await parseJson(req, 600000), requestLocale(req)));
@@ -59,7 +59,8 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     });
   }
   router.on('GET', editor + '/assets/:assetId', async ({ req, res, params }) => {
-    await catalog.detail(await resolveUser(req), 'set', params.id);
+    // Mẫu mới dựng từ bộ có sẵn cần ảnh của bộ đó trước khi được lưu lần đầu.
+    requireAdminPermission(await resolveUser(req), 'content');
     streamPrivateAsset(res, { ...await catalog.setAssets.read(params.assetId), range: req.headers.range });
   });
   router.on('GET', '/studio-catalog/set-assets/:id/:revision/:assetId', async ({ req, res, params }) => {

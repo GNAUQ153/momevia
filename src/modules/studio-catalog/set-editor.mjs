@@ -26,6 +26,8 @@ export function setEditorView(item, locale) {
   }
   const messageKey = cardTemplate(definition?.templateId)?.messageKey;
   if (messageKey) document.bindings.message.value = copy(messageKey);
+  // Mẫu mới dựng từ bộ có sẵn: chưa có phiên bản nào nên không mang mã của bộ gốc.
+  if (item.revision === 0) document.cardStudio.templateId = null;
   document.personalization = { version: 1, mode: definition?.personalization ?? 'manual' };
   return { id: 'catalog-set:' + item.id, title: name[locale], revision: item.revision,
     document, documentHash: hash(document) };

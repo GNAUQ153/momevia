@@ -2,6 +2,7 @@
 // Số tiền và sức chứa luôn tính lại ở máy chủ; trình duyệt chỉ gửi số khối mua thêm.
 import { randomInt, randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
+import { requireSender } from '../../shared/sender-only.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { canvasError } from '../designs/errors.mjs';
 import { createLocalPayOs } from './local-payos.mjs';
@@ -14,6 +15,9 @@ import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission 
 import { RECIPIENT_LIMIT } from '../../../web/js/shared/recipient-naming.js';
 import { cardPlanOrdersCsv } from './export-csv.mjs';
 import { saleStats, saleStatus } from './sale-stats.mjs';
+import { CardPlanVouchers } from './vouchers.mjs';
+import { voucherError } from './voucher-policy.mjs';
+import { normalizeVoucherCode, voucherAmount } from '../../../web/js/shared/card-plan-voucher.js';
 import {
   CARD_PLAN_DEFAULTS, CARD_PLAN_LIMITS, CARD_PLAN_PAYMENT_MINUTES, cardPlanOrderAmount, cardPlanPricing, cardPlanQuote, cardPlanUsage, cardPlanView,
   cardPlanSaleName, validateCardPlanSettings,
@@ -55,6 +59,7 @@ export function cardPlanPaymentMethod(env = process.env) {
 export function ownerOrderView(order, allowCheckout = true) {
   return order && { id: order.id, code: order.code, designId: order.designId, status: order.status, amountVnd: order.amountVnd,
     recipients: order.recipients, base: order.base, blocks: order.blocks, provider: order.provider, testPayment: order.isTest || undefined,
+    ...(order.voucherCode && { voucherCode: order.voucherCode, discountVnd: order.discountVnd }),
     checkoutUrl: allowCheckout && order.status === 'pending' ? order.checkoutUrl : null, createdAt: order.createdAt, paidAt: order.paidAt,
     ...(order.provider === 'payos' && order.status === 'pending' && order.createdAt && { expiresAt: new Date(paymentDeadline(order)).toISOString() }) };
 }
@@ -65,11 +70,13 @@ export class CardPlanService {
     this.localPayOs = createLocalPayOs(env, now);
     this.payOsBudget = payOsBudget ?? new PayOsBudget(store.client, this.localPayOs ? { ...env, PAYOS_CLIENT_ID: 'local-card-plan-simulator' } : env);
     this.reconcileLimiter = new RateLimiter({ limit: 1, windowMs: 8_000, maxKeys: 5000 });
+    this.vouchers = new CardPlanVouchers({ store, adminAudit, now });
   }
   close() {
     clearInterval(this.sweepTimer);
     this.sweepTimer = null;
     this.reconcileLimiter.close();
+    this.vouchers.close();
   }
   paymentExpired(order) { return order.provider === 'payos' && this.now() >= paymentDeadline(order); }
   timestamp() { return new Date(this.now()).toISOString(); }
@@ -184,7 +191,9 @@ export class CardPlanService {
     const view = cardPlanView(plan);
     // Gợi ý thôi: lỗi khi tìm gói ở thiệp khác không được chặn việc mua gói cho thiệp này.
     const spare = active && !view.paid ? await this.sparePlans(user, design.id).catch(() => []) : [];
-    return { active, purchasePaused, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, plan: view, usage,
+    // Ô nhập mã chỉ là tiện ích: lỗi khi tìm mã không được chặn việc mua gói.
+    const vouchers = active && !purchasePaused && await this.vouchers.offered().catch(() => false);
+    return { active, purchasePaused, vouchers, ...(this.localPayOs && { simulated: true }), payment: active && !purchasePaused ? payment : null, plan: view, usage,
       ...this.saleClock(stored, active, now), spare, settings: this.buyerSettings(settings), sale: active ? sale : null, revision,
       quote: active && !purchasePaused ? cardPlanQuote(settings, view, usage.mode === 'list' ? usage.listCount : 0) : null };
   }
@@ -202,18 +211,31 @@ export class CardPlanService {
     const plan = await store.planForDesign(designId);
     return plan && { ...plan, paid: plan.capacity > 0 };
   }
+  /** Kiểm tra mã giảm giá trước khi thanh toán. Chưa giữ lượt: lượt chỉ giữ khi tạo đơn. */
+  async previewVoucher(user, designId, input) {
+    requireSender(user, 'errors.admin.buyPlan');
+    requireFields(input, ['code']);
+    const design = await this.ownedCardDesign(user, designId);
+    const { settings, active, purchasePaused } = await this.state();
+    if (!active || purchasePaused) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
+    const { code, percent } = await this.vouchers.resolve(user, design.id, input.code, Boolean(this.pricing(settings).sale));
+    return { voucher: { code, percent } };
+  }
   async createOrder(user, designId, input) {
-    requireFields(input, ['idempotencyKey', 'blocks', 'expectedCapacity', 'quoteRevision', 'expectedAmountVnd']);
+    requireSender(user, 'errors.admin.buyPlan');
+    requireFields(input, ['idempotencyKey', 'blocks', 'expectedCapacity', 'quoteRevision', 'expectedAmountVnd', 'voucherCode']);
     if (input.expectedAmountVnd !== undefined && !Number.isSafeInteger(input.expectedAmountVnd)) throw invalid();
     if (typeof input.idempotencyKey !== 'string' || !uuidPattern.test(input.idempotencyKey)) throw invalid();
     const design = await this.ownedCardDesign(user, designId);
     const { settings: stored, active, payment, revision, purchasePaused, storage } = await this.state();
     // Giá tính tại lúc tạo đơn: đợt sale bắt đầu hoặc kết thúc giữa chừng thì người mua phải xem lại giá mới.
-    const { settings } = this.pricing(stored);
+    const { settings, sale } = this.pricing(stored);
     if (!storage) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
     const previous = await this.store.findOrderRequest(user.sub, input.idempotencyKey);
     if (previous) {
-      if (previous.provider === 'grant' || previous.designId !== design.id || previous.blocks !== input.blocks) throw localizedError(409, 'cardPlan.error.orderState');
+      if (previous.provider === 'grant' || previous.designId !== design.id || previous.blocks !== input.blocks
+        || (previous.voucherCode ?? null) !== (input.voucherCode === undefined ? null : normalizeVoucherCode(input.voucherCode)))
+        throw localizedError(409, 'cardPlan.error.orderState');
       return this.ownerView(previous, active && !purchasePaused);
     }
     if (!active || purchasePaused) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
@@ -226,32 +248,42 @@ export class CardPlanService {
     try { amount = cardPlanOrderAmount(settings, { base: plan.capacity === 0, blocks: input.blocks }); }
     catch { throw localizedError(422, 'cardPlan.error.order'); }
     if (plan.capacity + amount.recipients > CARD_PLAN_LIMITS.maxRecipients) throw localizedError(422, 'cardPlan.error.capacity');
+    const voucher = input.voucherCode === undefined ? null : await this.vouchers.resolve(user, design.id, input.voucherCode, Boolean(sale));
+    if (voucher) Object.assign(amount, voucherAmount(amount.amountVnd, voucher.percent));
     if (input.expectedAmountVnd !== undefined && input.expectedAmountVnd !== amount.amountVnd) throw localizedError(409, 'cardPlan.error.quoteChanged');
     if (payment === 'payos') {
       const open = await this.store.openPayOsOrder(plan.id);
       if (open && !open.reference && (open.providerPaymentId || open.status !== 'pending')) {
-        const checked = await this.inquire(open, user, 'buyer');
+        // Người mua thêm, bỏ hoặc đổi mã sau khi đã mở trang payOS: hủy link cũ để tạo đơn với giá mới.
+        const replace = (open.voucherId ?? null) !== (voucher?.id ?? null);
+        const checked = await this.inquire(open, user, 'buyer', { replace });
         if (checked.unavailable) throw localizedError(503, 'cardPlan.error.paymentUnavailable');
         if (checked.order.status === 'paid') throw localizedError(409, 'cardPlan.error.stale');
         // Đơn cũ đã quá hạn nhưng lượt hỏi payOS vừa chạy cách đây vài giây: chờ đóng xong rồi mới tạo đơn mới.
         if (checked.order.status === 'pending' && this.paymentExpired(checked.order)) throw localizedError(409, 'cardPlan.error.previousClosing');
+        if (checked.order.status === 'pending' && replace) throw voucherError(409, 'switching');
       }
     }
-    const issue = confirmSlot => this.issueOrder({ design, user, input, plan, expectedCapacity, now, amount, payment }, confirmSlot);
-    if (payment !== 'payos') return issue();
+    const issue = confirmSlot => this.issueOrder({ design, user, input, plan, expectedCapacity, now, amount, payment, voucher }, confirmSlot);
+    if (payment !== 'payos' || !amount.amountVnd) return issue();
     try { return await this.payOsBudget.run(issue); }
     catch (error) {
       if (error.merchantBlocked) await this.store.pauseIfOpen();
       throw error;
     }
   }
-  async issueOrder({ design, user, input, plan, expectedCapacity, now, amount, payment }, confirmSlot) {
+  async issueOrder({ design, user, input, plan, expectedCapacity, now, amount, payment, voucher }, confirmSlot) {
+    // Mã giảm hết tiền: không qua payOS, đơn được ghi là đã thanh toán và mở lượt ngay.
+    const free = amount.amountVnd === 0;
     let order;
     for (let attempt = 0; !order; attempt++) {
-      const candidate = { id: randomUUID(), code: String(randomInt(10_000_000_000, 99_999_999_999)), planId: plan.id, designId: design.id,
+      const id = randomUUID();
+      const candidate = { id, code: String(randomInt(10_000_000_000, 99_999_999_999)), planId: plan.id, designId: design.id,
         ownerId: user.sub, idempotencyKey: input.idempotencyKey, base: plan.capacity === 0, blocks: input.blocks,
-        recipients: amount.recipients, amountVnd: amount.amountVnd, provider: payment, isTest: payment === 'demo' || Boolean(this.localPayOs), status: 'pending',
-        checkoutUrl: null, providerPaymentId: null, reference: null, grantedBy: null, createdAt: now, updatedAt: now, paidAt: null };
+        recipients: amount.recipients, amountVnd: amount.amountVnd, provider: free ? 'voucher' : payment, isTest: payment === 'demo' || Boolean(this.localPayOs),
+        status: free ? 'paid' : 'pending', checkoutUrl: null, providerPaymentId: null, reference: free ? 'voucher-' + id : null, grantedBy: null,
+        createdAt: now, updatedAt: now, paidAt: free ? now : null,
+        voucherId: voucher?.id ?? null, voucherCode: voucher?.code ?? null, discountVnd: amount.discountVnd ?? 0 };
       try {
         order = await this.store.insertOrder(candidate, expectedCapacity, input.quoteRevision, confirmSlot);
         if (order.designId !== design.id || order.blocks !== input.blocks) throw localizedError(409, 'cardPlan.error.orderState');
@@ -259,6 +291,7 @@ export class CardPlanService {
       }
       catch (error) { if (error.code !== 'ER_DUP_ENTRY' || attempt > 3) throw error; }
     }
+    if (free) return this.ownerView(order);
     if (payment === 'demo') {
       const settled = await this.store.settle(order.code, { provider: 'demo', amount: order.amountVnd, reference: 'demo-' + order.id }, this.timestamp());
       return this.ownerView(settled.order);
@@ -300,7 +333,7 @@ export class CardPlanService {
     return { order: await this.currentOrderView(order, !inquiryUnavailable), inquiryUnavailable, canRequestRefund, refundCase, plan: cardPlanView(await this.planFor(order.designId)) };
   }
   // Hỏi payOS trạng thái thật; chỉ khoản đã xác minh khớp mã đơn và số tiền mới mở gói.
-  async inquire(order, actor, source) {
+  async inquire(order, actor, source, { replace = false } = {}) {
     if (await this.store.missingPurchaseMigration?.()) {
       if (source === 'admin') throw localizedError(503, 'cardPlan.error.migration');
       return { order, unavailable: true };
@@ -312,7 +345,7 @@ export class CardPlanService {
       return { order, unavailable: attempt.unavailable };
     }
     let updated;
-    try { updated = await this.reconcile(order, { background: source === 'system' }); }
+    try { updated = await this.reconcile(order, { background: source === 'system', replace }); }
     catch (error) {
       let outcome = 'error';
       if (error.merchantDeferred) outcome = error.merchantBlocked ? 'backoff' : 'deferred';
@@ -324,7 +357,7 @@ export class CardPlanService {
     await this.store.endInquiry?.(attempt.id, updated.status);
     return { order: updated };
   }
-  async reconcile(order, { background = false } = {}) {
+  async reconcile(order, { background = false, replace = false } = {}) {
     if (order.provider !== 'payos' || !['pending', 'cancelled', 'review'].includes(order.status)) return order;
     const scope = this.localPayOs ? true : payOsPaymentScope(this.env);
     if (scope !== order.isTest) throw localizedError(503, 'errors.payment.reviewEnvironment');
@@ -344,8 +377,8 @@ export class CardPlanService {
       }
     };
     let result = await ask(() => provider.queryStatus(request));
-    // Quá hạn thanh toán mà payOS vẫn để link mở (đơn tạo trước khi có hạn link): hủy link rồi dùng trạng thái payOS trả về.
-    if (result.state === 'pending' && order.status === 'pending' && this.paymentExpired(order) && typeof provider.cancel === 'function')
+    // Quá hạn thanh toán mà payOS vẫn để link mở, hoặc người mua đổi mã giảm giá (`replace`): hủy link rồi dùng trạng thái payOS trả về.
+    if (result.state === 'pending' && order.status === 'pending' && (replace || this.paymentExpired(order)) && typeof provider.cancel === 'function')
       result = await ask(() => provider.cancel(request));
     if (result.state === 'paid') {
       if (result.provider !== 'payos' || result.currency !== 'VND' || !paymentReference(result.providerPaymentId) || result.amount !== order.amountVnd || result.code !== order.code || !paymentReference(result.reference)) throw localizedError(502, 'errors.payment.reviewMismatch');
@@ -506,7 +539,8 @@ export class CardPlanService {
     return { storage: true, pagination,
       items: items.map(item => ({ id: item.id, code: item.code, designId: item.designId, ownerId: item.ownerId, base: item.base, blocks: item.blocks,
         recipients: item.recipients, amountVnd: item.amountVnd, provider: item.provider, isTest: item.isTest, status: item.status,
-        createdAt: item.createdAt, paidAt: item.paidAt, reference: item.reference, refundCase: item.refundCase, ownerEmail: item.ownerEmail ?? named.get(item.ownerId)?.email ?? null,
+        createdAt: item.createdAt, paidAt: item.paidAt, reference: item.reference, voucherCode: item.voucherCode ?? null, discountVnd: item.discountVnd ?? 0,
+        refundCase: item.refundCase, ownerEmail: item.ownerEmail ?? named.get(item.ownerId)?.email ?? null,
         ownerName: item.ownerName ?? named.get(item.ownerId)?.name ?? null })) };
   }
   async refundCase(actor, orderId, input, decide = false) {

@@ -33,6 +33,38 @@
 - Thêm hồ sơ tác giả, thư viện sticker riêng, gửi duyệt và dùng mẫu cộng đồng sau cờ tính năng. Giữ quyền Sender, Admin và luồng Gói thiệp hiện tại.
 - Làm sạch thông tin riêng và giữ khung ảnh trống khi tặng lại thiệp. Bản đã gửi được giữ nguyên.
 - Bổ sung mô phỏng đăng ký năm, đơn mẫu, đối soát và sổ Creator trong môi trường thử nghiệm cô lập.
+- Cần migration `052_creator_community` (một bảng mới, không đổi dữ liệu cũ), chạy sau `051_card_plan_vouchers`.
+
+## Unreleased - Mã giảm giá khi mua Gói thiệp (2026-12-18)
+
+- Trang quản trị có mục **Mã giảm giá** (`/admin/vouchers`): tạo mã giảm theo phần trăm, số lượt dùng, thời gian áp dụng (không bắt buộc) và công tắc "Dùng được khi đang sale" (mặc định tắt). Mỗi mã hiện số lượt đã dùng, số đơn chưa thanh toán xong, tiền thu và tiền đã giảm; sửa, tắt, bật lại được. Mã đã có đơn chỉ tắt được, không xoá được. Mọi thay đổi ghi vào nhật ký quản trị.
+- Hộp thoại mua gói có ô "Mã giảm giá" khi đang có mã phát hành. Áp mã xong hiện dòng tiền giảm và tổng mới; lý do mã không dùng được hiện ngay dưới ô nhập. Gõ mã mà chưa bấm Áp dụng thì nút Thanh toán áp mã trước, chưa tạo đơn. Mã được giữ khi hộp thoại mở lại (giá vừa đổi hoặc quay lại từ payOS).
+- Mỗi tài khoản dùng một mã tối đa một lần. Lượt được giữ khi tạo đơn (khoá hàng mã trong giao dịch nên lượt cuối không bán hai lần) và tự trả lại khi đơn đóng vì chưa thanh toán. Mỗi tài khoản thử tối đa 20 lần trong 10 phút.
+- Đơn còn 0đ mở gói ngay, không qua payOS, vẫn trừ một lượt và có kênh riêng "Mã giảm giá (0₫)" trong Đơn gói thiệp. Đơn còn lại dưới 2.000đ cũng được miễn phí, để không tạo link payOS với khoản quá nhỏ.
+- Người mua thêm, đổi hoặc bỏ mã sau khi đã mở trang payOS: máy chủ hủy link cũ (payOS xác nhận chưa nhận tiền) rồi tạo đơn theo giá mới.
+- Đơn gói thiệp hiện mã và số tiền giảm, tìm được theo mã; CSV có thêm hai cột cuối `voucher_code`, `voucher_discount_vnd`. Thống kê đợt sale không gộp phần giảm của mã.
+- Cần migration `051_card_plan_vouchers` (bảng mã mới, ba cột mới trên `card_plan_orders`, không đổi dữ liệu cũ). Thứ tự: sao lưu, triển khai Railway, chạy migration, rồi Hostinger. Trước khi chạy migration, ô nhập mã tự ẩn và mua gói vẫn bình thường.
+
+## Unreleased - Tài khoản quản trị chỉ xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
+
+- Máy chủ từ chối (403) khi tài khoản quản trị gửi thiệp, gửi thiệp vào hộp thư ẩn danh hoặc tạo đơn Gói thiệp. Tài khoản người gửi không đổi.
+- Admin dùng được mọi sticker, hiệu ứng và nhạc mà không thấy khoá, nhãn gói hay lời nhắc mua. Studio và danh sách thiệp của admin không còn dải sale và nút mua thêm lượt.
+- "Dùng bộ này" ở Khám phá, cùng các link tạo thiệp có sẵn loại ở trang chủ, mở Studio mẫu cho admin. Mẫu mới dựng sẵn từ bộ đã chọn, tên kèm "(bản sao)"; bộ gốc giữ nguyên và chưa có mẫu nào được tạo cho tới khi bấm lưu hoặc Xuất bản mẫu.
+- Bản nháp cá nhân cũ của admin vẫn mở và sửa được nhưng không có nút "Gửi thiệp" (cả trong Xem trước), thay bằng một dòng giải thích và link tới trang quản lý mẫu.
+- Thiệp admin đã gửi trước đây không bị ảnh hưởng: người nhận vẫn mở được, admin vẫn xem hồi đáp, sửa nội dung, gia hạn và thu hồi.
+- Thêm unit test và bài kiểm thử trình duyệt cho luồng admin; bài kiểm thử gửi thiệp chuyển sang tài khoản người gửi. Deploy Railway trước, rồi tới Hostinger.
+
+## Unreleased - Hộp thoại mua gói gọn hơn, dải sale nổi bật (2026-12-18)
+
+- Hộp thoại Gói thiệp mở ra thì focus vào tiêu đề. Trước đây Chrome focus vùng cuộn nội dung và vẽ viền tím quanh cả khung (hoặc focus nút "+"), nhìn như có thêm một lớp khung lồng bên trong.
+- Bớt khung lồng nhau trong hộp thoại: "Thiệp của bạn đang dùng" thành một dòng nhãn kèm thẻ nhỏ; lời nhắc "Bạn đã có Gói thiệp ở thiệp khác" chỉ còn vạch màu bên trái; dải sale trong hộp thoại bỏ viền (cả chế độ tối).
+- Thiết kế lại dải sale ở trang chủ, Khám phá, Studio và bản xem trước Admin: nền mận đậm với vệt sáng lướt qua (tắt khi người dùng chọn giảm chuyển động); bên trái là tem vàng "Giảm 53%"; ở giữa là tên đợt sale, câu giá "Gói thiệp chỉ 9.000 ₫" kèm giá gốc gạch và lợi ích của gói; bên phải là đồng hồ đếm ngược theo giây (ngày · giờ · phút · giây, theo giờ máy chủ, ẩn ô ngày khi còn dưới 1 ngày) và nút. Bỏ icon hộp quà, ngôi sao và đồng hồ; trình đọc màn hình đọc câu "Còn …" thay cho từng giây. Khung hẹp xếp thành hai hàng, vừa màn hình 320px. Mọi chữ đạt độ tương phản tối thiểu 4.5:1; chế độ tối dùng cùng bảng màu. Thêm khoá ngôn ngữ `home.sale.headline`, `home.sale.pitch`, `home.sale.off`, `home.sale.endsIn`, `home.sale.unit.*` (VI và EN).
+
+## Unreleased - Sửa nút Thanh toán bị khoá khi quay lại từ payOS, link thanh toán 10 phút (2026-12-17)
+
+- Sửa lỗi người mua bấm Quay lại từ trang payOS thì nút "Thanh toán" trong hộp thoại Gói thiệp bị khoá, bấm không có phản hồi. Trình duyệt (nhất là Safari trên điện thoại) khôi phục nguyên trang cũ từ bộ nhớ đệm, giữ cả trạng thái đang gửi đơn. Nay trang được khôi phục thì hộp thoại cũ đóng và mở lại hộp thoại mới với cùng số người nhận, giá mới và mã thao tác mới. Máy chủ trả lại link payOS của đơn còn hạn, hoặc đóng đơn quá hạn rồi tạo đơn mới. Tối 17/12 có người mua phải thử 3 lần trong gần một giờ mới thanh toán được.
+- Link thanh toán payOS của mỗi đơn Gói thiệp có hiệu lực **10 phút** thay vì 5 phút, để người mua kịp mở ứng dụng ngân hàng và xác thực. Hộp thoại, trang chờ thanh toán và lượt dọn đơn quá hạn của máy chủ dùng chung hằng số `CARD_PLAN_PAYMENT_MINUTES`.
+- Thêm unit test hộp thoại cho tình huống quay lại từ payOS. Deploy Railway trước (máy chủ dùng thời hạn mới khi tạo link và dọn đơn), rồi tới Hostinger.
 
 ## Unreleased - Giao diện ưu đãi và giám sát vận hành (2026-12-17)
 

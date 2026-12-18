@@ -49,6 +49,12 @@ export function createAdminSections({ setUser, render }) {
       }
     },
     {
+      href: '/admin/vouchers', labelKey: 'admin.vouchers.title', iconName: 'ticket', mount: async (host, options) => {
+        const { mountAdminVouchers } = await import('../pages/admin-vouchers.js');
+        return mountAdminVouchers(host, options);
+      }
+    },
+    {
       href: '/admin/plan-orders', labelKey: 'admin.planOrders.title', iconName: 'receipt', mount: async (host, options) => {
         const { mountAdminPlanOrders } = await import('../pages/admin-plan-orders.js');
         return mountAdminPlanOrders(host, options);

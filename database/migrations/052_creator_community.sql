@@ -4,4 +4,4 @@ CREATE TABLE IF NOT EXISTS creator_community_state (
     payload JSON NOT NULL
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO creator_community_state (id, payload) VALUES (1, JSON_OBJECT());
-INSERT IGNORE INTO schema_migrations(version) VALUES ('051_creator_community');
+INSERT IGNORE INTO schema_migrations(version) VALUES ('052_creator_community');

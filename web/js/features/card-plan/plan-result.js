@@ -27,7 +27,9 @@ function view(order, plan, polls) {
     return `<div class="card-plan-result__card is-paid">
       <span class="card-plan-result__mark">${icon('check-circle', 30)}</span>
       <h1>${text('cardPlan.result.paidTitle')}</h1>
-      <p>${text('cardPlan.result.paidLead', { amount: { format: 'currency', value: order.amountVnd }, count: plan.capacity })}</p>
+      <p>${order.amountVnd ? text('cardPlan.result.paidLead', { amount: { format: 'currency', value: order.amountVnd }, count: plan.capacity })
+    : text('cardPlan.result.freeLead', { count: plan.capacity })}</p>
+      ${order.voucherCode ? `<p>${text('cardPlan.result.voucher', { code: order.voucherCode, amount: { format: 'currency', value: order.discountVnd } })}</p>` : ''}
       <dl class="card-plan-result__facts">
         <div><dt>${text('cardPlan.result.code')}</dt><dd>${e(order.code)}</dd></div>
         <div><dt>${text('cardPlan.result.capacity')}</dt><dd>${text('cardPlan.result.capacityValue', { used: plan.used, capacity: plan.capacity })}</dd></div>

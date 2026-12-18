@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Máy chủ từ chối (403) khi tài khoản quản trị gửi thiệp, gửi thiệp vào hộp thư ẩn danh hoặc tạo đơn Gói thiệp. Tài khoản người gửi không đổi.
-- Admin dùng được mọi sticker, hiệu ứng và nhạc mà không thấy khoá, nhãn gói hay lời nhắc mua. Studio và danh sách thiệp của admin không còn dải sale và nút mua thêm lượt.
-- "Dùng bộ này" ở Khám phá, cùng các link tạo thiệp có sẵn loại ở trang chủ, mở Studio mẫu cho admin. Mẫu mới dựng sẵn từ bộ đã chọn, tên kèm "(bản sao)"; bộ gốc giữ nguyên và chưa có mẫu nào được tạo cho tới khi bấm lưu hoặc Xuất bản mẫu.
-- Bản nháp cá nhân cũ của admin vẫn mở và sửa được nhưng không có nút "Gửi thiệp" (cả trong Xem trước), thay bằng một dòng giải thích và link tới trang quản lý mẫu.
+- Trang quản trị có mục **Mã giảm giá** (`/admin/vouchers`): tạo mã giảm theo phần trăm, số lượt dùng, thời gian áp dụng (không bắt buộc) và công tắc "Dùng được khi đang sale" (mặc định tắt). Mỗi mã hiện số lượt đã dùng, số đơn chưa thanh toán xong, tiền thu và tiền đã giảm; sửa, tắt, bật lại được. Mã đã có đơn chỉ tắt được, không xoá được. Mọi thay đổi ghi vào nhật ký quản trị.
+- Hộp thoại mua gói có ô "Mã giảm giá" khi đang có mã phát hành. Áp mã xong hiện dòng tiền giảm và tổng mới; lý do mã không dùng được hiện ngay dưới ô nhập. Gõ mã mà chưa bấm Áp dụng thì nút Thanh toán áp mã trước, chưa tạo đơn. Mã được giữ khi hộp thoại mở lại (giá vừa đổi hoặc quay lại từ payOS).
+- Mỗi tài khoản dùng một mã tối đa một lần. Lượt được giữ khi tạo đơn (khoá hàng mã trong giao dịch nên lượt cuối không bán hai lần) và tự trả lại khi đơn đóng vì chưa thanh toán. Mỗi tài khoản thử tối đa 20 lần trong 10 phút.
+- Đơn còn 0đ mở gói ngay, không qua payOS, vẫn trừ một lượt và có kênh riêng "Mã giảm giá (0₫)" trong Đơn gói thiệp. Đơn còn lại dưới 2.000đ cũng được miễn phí, để không tạo link payOS với khoản quá nhỏ.
 
 **Các commit gần nhất trên `main`:**
 
+- `ffe8e2f` - feat(card-plan): mã giảm giá khi mua Gói thiệp, admin tạo mã và số lượt (2026-12-18)
 - `e81964b` - feat(admin): admin chỉ tạo và xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
 - `1eea87e` - feat(card-plan): thiết kế lại dải sale có đồng hồ đếm ngược, hộp thoại mua gói gọn hơn (2026-12-18)
 - `51fd6eb` - fix(card-plan): mở lại hộp thoại khi quay lại từ payOS, link thanh toán 10 phút (2026-12-18)
 - `5dba1de` - Merge pull request #100 from GNAUQ153:wip/operational-improvements-20261217 (2026-12-17)
 - `468de4b` - feat(security): CSP chỉ báo cáo và HSTS cho trang Hostinger (2026-12-17)
-- `9f4605f` - chore: gỡ ảnh Envelope Studio cũ không còn dùng (2026-12-17)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -70,8 +70,11 @@ test('Áp mã giảm giá: hiện số tiền giảm, gửi đúng mã và số 
   await apply('tet-sai');
   await until(() => find('.card-plan-voucher__message.is-error'));
   assert.equal(digits('.plan-sale-price__now'), '19000');
+  // Chỉ có một dòng giá thì không lặp lại trên tổng tiền; có mã hoặc mua thêm mới hiện chi tiết.
+  assert.equal(find('.card-plan-dialog__lines').hidden, true);
   await apply('TET2027');
   await until(() => !find('.card-plan-voucher__applied').hidden);
+  assert.equal(find('.card-plan-dialog__lines').hidden, false);
   assert.equal(digits('.card-plan-dialog__discount'), '9500');
   assert.equal(digits('.card-plan-dialog__total .plan-sale-price__now'), '9500');
   find('.card-plan-dialog__step:last-child').click();

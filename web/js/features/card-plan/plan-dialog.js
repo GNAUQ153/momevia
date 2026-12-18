@@ -56,10 +56,10 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
     const title = t(state.purchasePaused ? 'cardPlan.dialog.paused' : 'cardPlan.dialog.quoteLimitTitle');
     const hint = state.purchasePaused ? t('cardPlan.dialog.pausedHint')
       : t('cardPlan.dialog.quoteLimitHint', { blocks: CARD_PLAN_LIMITS.maxBlocks, capacity: CARD_PLAN_LIMITS.maxRecipients });
-    const close = node('button', { type: 'button', class: 'btn btn--outline' }, t('cardPlan.dialog.later'));
-    const dialog = node('dialog', { class: 'editor-preview-dialog gift-access-dialog card-plan-dialog', 'aria-label': title },
+    const close = node('button', { type: 'button', class: 'card-plan-dialog__later' }, t('cardPlan.dialog.later'));
+    const dialog = node('dialog', { class: 'editor-preview-dialog card-plan-dialog card-plan-dialog--notice', 'aria-label': title },
       node('h2', {}, title), node('p', {}, hint),
-      node('a', { href: '/studio' }, t('studio.plans.title')), close);
+      node('div', { class: 'card-plan-dialog__choices' }, node('a', { href: '/studio' }, t('studio.plans.title')), close));
     document.body.append(dialog);
     dialogs.add(dialog);
     return new Promise(resolve => {
@@ -106,33 +106,34 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   const secure = node('p', { class: 'card-plan-dialog__secure' }, html(`<span>${icon('shield', 14)}</span>`),
     (state.simulated || state.payment === 'demo') ? t('cardPlan.dialog.demo')
       : `${t('cardPlan.dialog.payos')} ${t('cardPlan.dialog.window', { minutes: CARD_PLAN_PAYMENT_MINUTES })}`);
-  const content = node('div', { class: 'card-plan-dialog__content' },
+  // Trái (trên điện thoại là phía trên): được gì. Phải: chọn số người, nhập mã. Tổng tiền và nút thanh toán luôn hiện ở đáy.
+  const intro = node('div', { class: 'card-plan-dialog__intro' },
     node('header', { class: 'card-plan-dialog__head' },
-      html('<span class="card-plan-dialog__mark"><img src="/assets/momevia-mark.webp" alt="" width="36" height="17" decoding="async" /></span>'),
-      node('div', {},
-        node('h2', {}, t(paid ? 'cardPlan.dialog.addonTitle' : 'cardPlan.dialog.title')),
-        node('p', {}, paid
-          ? t('cardPlan.dialog.addonLead', { used: state.plan.used, capacity: state.plan.capacity })
-          : t('cardPlan.dialog.lead', { price: money(settings.basePriceVnd), count: settings.baseRecipients })))),
+      html('<img class="card-plan-dialog__mark" src="/assets/momevia-mark.webp" alt="" width="36" height="17" decoding="async" />'),
+      node('h2', {}, t(paid ? 'cardPlan.dialog.addonTitle' : 'cardPlan.dialog.title')),
+      node('p', {}, paid ? t('cardPlan.dialog.addonLead', { used: state.plan.used, capacity: state.plan.capacity }) : t('cardPlan.dialog.lead'))),
     ribbon,
-    spare,
+    benefits.length ? node('ul', { class: 'card-plan-dialog__benefits' },
+      ...benefits.map(line => node('li', {}, html(`<span>${icon('check', 18)}</span>`), line))) : null,
     usage.length ? node('section', { class: 'card-plan-dialog__usage' },
       node('h3', {}, t('cardPlan.dialog.usageTitle')),
-      node('ul', {}, ...usage.map(line => node('li', {}, html(`<span>${icon('lock', 14)}</span>`), line)))) : null,
-    benefits.length ? node('ul', { class: 'card-plan-dialog__benefits' },
-      ...benefits.map(line => node('li', {}, html(`<span>${icon('check', 14)}</span>`), line))) : null,
+      node('ul', {}, ...usage.map(line => node('li', {}, html(`<span>${icon('lock', 16)}</span>`), line)))) : null,
+    spare);
+  const order = node('div', { class: 'card-plan-dialog__order' },
     node('div', { class: 'card-plan-dialog__stepper' },
-      node('span', { class: 'card-plan-dialog__stepper-label' }, t('cardPlan.dialog.recipients')),
+      node('div', {},
+        node('span', { class: 'card-plan-dialog__stepper-label' }, t('cardPlan.dialog.recipients')),
+        node('p', { class: 'card-plan-dialog__hint' }, t('cardPlan.dialog.addonHint', {
+          price: money(settings.addonPriceVnd), count: settings.addonRecipients }))),
       node('div', { class: 'card-plan-dialog__stepper-control' }, less, count, more)),
-    node('p', { class: 'card-plan-dialog__hint' }, t('cardPlan.dialog.addonHint', {
-      price: money(settings.addonPriceVnd), count: settings.addonRecipients })),
     voucherField?.element,
-    lines,
-    node('div', { class: 'card-plan-dialog__total' }, node('span', {}, t('cardPlan.dialog.total')), total),
-    secure);
+    lines);
+  const content = node('div', { class: 'card-plan-dialog__content' }, intro, order);
   const form = node('form', {}, content, error,
-    node('div', { class: 'gift-access-actions card-plan-dialog__actions' },
-      node('button', { type: 'button', 'data-plan-close': '' }, t('cardPlan.dialog.later')), pay));
+    node('div', { class: 'card-plan-dialog__foot' },
+      node('div', { class: 'card-plan-dialog__total' }, node('span', {}, t('cardPlan.dialog.total')), total),
+      node('button', { type: 'button', class: 'card-plan-dialog__later', 'data-plan-close': '' }, t('cardPlan.dialog.later')),
+      pay, secure));
 
   // Số tiền phải trả sau mã giảm giá; `discountVnd` bằng 0 khi không dùng mã.
   function due() {
@@ -156,6 +157,8 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
     if (amount.discountVnd) rows.push([t('cardPlan.voucher.line', voucherField.voucher),
       node('strong', { class: 'card-plan-dialog__discount' }, `−${formatCurrency(amount.discountVnd)}`)]);
     lines.replaceChildren(...rows.flatMap(([label, value]) => [node('dt', {}, label), node('dd', {}, value)]));
+    // Một dòng thì trùng với tổng tiền ngay bên dưới.
+    lines.hidden = rows.length < 2;
     const listTotal = sale ? (paid ? 0 : sale.listBasePriceVnd) + blocks * sale.listAddonPriceVnd : undefined;
     total.replaceChildren(salePrice(amount.amountVnd, listTotal ?? amount.amountVnd + amount.discountVnd));
     secure.hidden = amount.amountVnd === 0;
@@ -167,7 +170,8 @@ async function showQuote({ request, designId, signal, dialogs = new Set(), mode 
   const reopen = notice => ({ reopen: { blocks, notice, voucherCode: voucherField?.voucher?.code } });
   render();
 
-  const dialog = node('dialog', { class: 'editor-preview-dialog gift-access-dialog card-plan-dialog', 'aria-labelledby': 'card-plan-title' }, form);
+  const dialog = node('dialog', { class: `editor-preview-dialog card-plan-dialog card-plan-dialog--quote${paid ? '' : ' card-plan-dialog--wide'}`,
+    'aria-labelledby': 'card-plan-title' }, form);
   const heading = form.querySelector('h2');
   heading.id = 'card-plan-title';
   // Mở hộp thoại thì focus vào tiêu đề. Không có dòng này, Chrome focus vùng cuộn nội dung (vẽ viền quanh cả khung) hoặc nút "+".

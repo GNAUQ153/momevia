@@ -4570,9 +4570,7 @@
   },
   "cardPlan.unlocked": "Đã mở khóa Gói thiệp. Đang gửi thiệp…",
   "cardPlan.dialog.title": "Mở khóa Gói thiệp",
-  "cardPlan.dialog.lead": {
-    "other": "{price} cho {count} người nhận: mở mọi sticker, hiệu ứng, nhạc nền và nhập danh sách."
-  },
+  "cardPlan.dialog.lead": "Thanh toán một lần, dùng riêng cho thiệp này.",
   "cardPlan.dialog.addonTitle": "Thêm người nhận",
   "cardPlan.dialog.addonLead": "Thiệp đã dùng {used}/{capacity} chỗ. Mua thêm để gửi cho nhiều người hơn.",
   "cardPlan.dialog.usageTitle": "Thiệp của bạn đang dùng",
@@ -4587,7 +4585,7 @@
   "cardPlan.dialog.benefit.features": "Mở toàn bộ sticker, hiệu ứng và nhạc nền",
   "cardPlan.dialog.benefit.list": "Nhập danh sách người nhận từ Excel hoặc CSV",
   "cardPlan.dialog.benefit.recipients": {
-    "other": "Gửi cho {count} người, áp dụng cho thiệp này"
+    "other": "Gửi thiệp cho {count} người"
   },
   "cardPlan.dialog.recipients": "Số người nhận",
   "cardPlan.dialog.less": "Bớt người nhận",
@@ -4596,7 +4594,7 @@
     "other": "{count} người"
   },
   "cardPlan.dialog.addonHint": {
-    "other": "Mỗi lần thêm {count} người: {price}."
+    "other": "Thêm {count} người: {price}"
   },
   "cardPlan.dialog.base": {
     "other": "Gói thiệp · {count} người"
@@ -4612,7 +4610,7 @@
   "cardPlan.dialog.payDemo": "Mở khóa thử ({amount})",
   "cardPlan.dialog.later": "Để sau",
   "cardPlan.dialog.spareTitle": "Bạn đã có Gói thiệp ở thiệp khác",
-  "cardPlan.dialog.spareLead": "Mỗi gói chỉ dùng cho đúng thiệp đã mua. Mở thiệp dưới đây để gửi mà không phải trả thêm, hoặc mua gói mới cho thiệp này.",
+  "cardPlan.dialog.spareLead": "Gói chỉ dùng cho đúng thiệp đã mua. Mở thiệp đó để gửi mà không phải trả thêm.",
   "cardPlan.dialog.spareRemaining": {
     "other": "Còn {count} người nhận"
   },

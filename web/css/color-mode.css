@@ -414,9 +414,9 @@ html[data-color-mode="dark"] .plan-sale-ribbon__time {
   color: var(--mode-pink);
 }
 
-/* Trong hộp thoại mua gói, dải sale không viền (giống chế độ sáng). */
+/* Trong hộp thoại mua gói, dải sale là một dòng chữ, không nền (giống chế độ sáng). */
 html[data-color-mode="dark"] .card-plan-dialog .plan-sale-ribbon {
-  border-color: transparent;
+  background: none;
 }
 
 html[data-color-mode="dark"] .landing-sale {
@@ -472,7 +472,7 @@ html[data-color-mode="dark"] :is(.cs-plan-note, .cs-plan-nudge, .card-plan-dialo
   --plan-line: var(--mode-line);
 }
 
-html[data-color-mode="dark"] :is(.cs-plan-nudge, .card-plan-dialog) {
+html[data-color-mode="dark"] :is(.cs-plan-nudge, .editor-preview-dialog.card-plan-dialog) {
   background: var(--mode-panel);
   border-color: var(--mode-edge);
   color: var(--mode-text);
@@ -486,25 +486,18 @@ html[data-color-mode="dark"] .cs-plan-nudge__ok:hover {
   background: var(--mode-action);
 }
 
-html[data-color-mode="dark"] .card-plan-dialog__stepper-control,
-html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step, [data-plan-close]) {
+html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step, .card-plan-voucher__button) {
   background: var(--mode-raised);
-  border-color: var(--mode-edge);
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step, [data-plan-close]):hover:not(:disabled) {
+html[data-color-mode="dark"] .card-plan-dialog button:is(.card-plan-dialog__step, .card-plan-voucher__button, .card-plan-dialog__later):hover:not(:disabled) {
   background: var(--mode-active);
+  color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] .card-plan-dialog__mark {
-  background: var(--mode-raised);
-  box-shadow: none;
-}
-
-html[data-color-mode="dark"] .card-plan-dialog :is(.card-plan-voucher__input, .card-plan-voucher__button) {
+html[data-color-mode="dark"] .card-plan-dialog .card-plan-voucher__input {
   border-color: var(--mode-edge);
-  background: var(--mode-raised);
   color: var(--mode-text);
 }
 
@@ -513,7 +506,6 @@ html[data-color-mode="dark"] .card-plan-dialog .card-plan-voucher__input::placeh
 }
 
 html[data-color-mode="dark"] .card-plan-voucher__applied {
-  border-color: var(--mode-success);
   background: #17352a;
   color: #bff0d9;
 }

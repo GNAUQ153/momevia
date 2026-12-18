@@ -4590,10 +4590,7 @@
   },
   "cardPlan.unlocked": "Card plan unlocked. Sending your card…",
   "cardPlan.dialog.title": "Unlock the card plan",
-  "cardPlan.dialog.lead": {
-    "one": "{price} for {count} recipient: every sticker, effect, background music and list import.",
-    "other": "{price} for {count} recipients: every sticker, effect, background music and list import."
-  },
+  "cardPlan.dialog.lead": "Pay once, for this card only.",
   "cardPlan.dialog.addonTitle": "Add recipients",
   "cardPlan.dialog.addonLead": "This card has used {used}/{capacity} seats. Buy more to reach more people.",
   "cardPlan.dialog.usageTitle": "Your card uses",
@@ -4610,8 +4607,8 @@
   "cardPlan.dialog.benefit.features": "Every sticker, effect and background music",
   "cardPlan.dialog.benefit.list": "Import recipients from Excel or CSV",
   "cardPlan.dialog.benefit.recipients": {
-    "one": "Send to {count} person with this card",
-    "other": "Send to {count} people with this card"
+    "one": "Send the card to {count} person",
+    "other": "Send the card to {count} people"
   },
   "cardPlan.dialog.recipients": "Recipients",
   "cardPlan.dialog.less": "Fewer recipients",
@@ -4621,8 +4618,8 @@
     "other": "{count} people"
   },
   "cardPlan.dialog.addonHint": {
-    "one": "Each extra {count} person: {price}.",
-    "other": "Each extra {count} people: {price}."
+    "one": "{count} more person: {price}",
+    "other": "{count} more people: {price}"
   },
   "cardPlan.dialog.base": {
     "one": "Card plan · {count} person",
@@ -4640,7 +4637,7 @@
   "cardPlan.dialog.payDemo": "Unlock in test mode ({amount})",
   "cardPlan.dialog.later": "Later",
   "cardPlan.dialog.spareTitle": "You already have a Card Plan on another card",
-  "cardPlan.dialog.spareLead": "Each plan only applies to the card it was bought for. Open the card below to send it at no extra cost, or buy a new plan for this card.",
+  "cardPlan.dialog.spareLead": "A plan only works on the card it was bought for. Open that card to send it at no extra cost.",
   "cardPlan.dialog.spareRemaining": {
     "one": "{count} recipient left",
     "other": "{count} recipients left"

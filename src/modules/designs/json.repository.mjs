@@ -70,7 +70,10 @@ export class JsonDesignRepository {
       .filter(d => d?.ownerId === ownerId && !d.archivedAt && !published.has(d.id))
       .map(d => ({ id: d.id, title: d.title }));
   }
-  async get(ownerId, id) { const d = this.read().designs[id]; return d?.ownerId === ownerId && !d.archivedAt ? clone(d) : null; }
+  async get(ownerId, id, { includeArchived = false } = {}) {
+    const d = this.read().designs[id];
+    return d?.ownerId === ownerId && !d.purged && (includeArchived || !d.archivedAt) ? clone(d) : null;
+  }
   async findCreate(ownerId, mutationId, requestHash) {
     const state = this.read();
     const record = state.creates[`${ownerId}:${mutationId}`];
@@ -80,10 +83,14 @@ export class JsonDesignRepository {
     this.owner(state, ownerId, record.result?.design?.id);
     return this.replay(record, requestHash);
   }
-  async create(ownerId, mutationId, requestHash, record, assets = []) {
-    return this.change(state => {
+  async create(ownerId, mutationId, requestHash, record, assets = [], prepareCopies) {
+    return this.change(async state => {
       const key = `${ownerId}:${mutationId}`;
       if (state.creates[key]) return this.replayCreate(state, ownerId, state.creates[key], requestHash);
+      if (prepareCopies) {
+        const used = Object.values(state.assets).filter(a => a.ownerId === ownerId && a.status !== 'removed').reduce((n, a) => n + a.bytes, 0);
+        assets = await prepareCopies(AUDIO_LIMITS.ownerBytes - used);
+      }
       const result = { design: record, replayed: false };
       for (const asset of assets) state.assets[asset.id] = clone(asset);
       state.designs[record.id] = clone(record); state.creates[key] = { requestHash, result: clone(result) };

@@ -1,3 +1,4 @@
+import { artworkStorageKey } from './assets.service.mjs';
 import { sourceCard } from '../analytics/service.mjs';
 import { createRecipients } from '../gifts/recipients.mjs';
 import { giftDelivery, prepareDelivery } from '../gifts/delivery.mjs';
@@ -74,7 +75,7 @@ export class DesignsService {
     if (input.kind !== 'blank') throw canvasError(422, 'INVALID_SOURCE', 'Nguồn thiết kế không hợp lệ.');
     return { source: { kind: 'blank' }, provenance: { adapter: 'blank' } };
   }
-  async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale } = {}) {
+  async create(user, input, { sourceFor = () => this.source(input.source), requestHash = hash(input), locale, copyAssets } = {}) {
     this.requireEdit(); fields(input, ['source', 'presetId', 'mutationId', 'title', 'editor', 'cardTemplate', 'fromDesignSet', 'cardMode']); uuid(input.mutationId);
     // Card Studio là trình thiết kế duy nhất cho bản nháp mới; bộ thiết kế phải có trong thư viện của Studio.
     if (input.editor !== undefined && (input.editor !== 'card' || input.source?.kind !== 'blank' || input.presetId !== 'envelope-basic'))
@@ -118,16 +119,24 @@ export class DesignsService {
       record.documentHash = hash(document);
     }
     validateDocument(document);
-    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, assets);
+    const prepareCopies = copyAssets && (async remaining => {
+      const copies = await copyAssets(document, record, this.mediaRoot, input.mutationId, remaining);
+      record.provenance.artworkIds = copies.map(asset => asset.id);
+      record.documentHash = hash(document);
+      validateDocument(document);
+      return copies;
+    });
+    const result = await this.repository.create(user.sub, input.mutationId, requestHash, record, assets, prepareCopies);
     return { ...result, design: designView(result.design) };
   }
   async regift(user, gift, input) {
     fields(input, ['mutationId']);
+    if (gift.paidCommunity) throw canvasError(403, 'COMMUNITY_LICENSE', 'Quyền sử dụng chỉ dành cho một thiết kế.');
     if (!gift.documentSnapshot?.cardStudio) throw canvasError(410, 'LEGACY_GIFT_RETIRED', 'Thiệp cũ không còn tặng lại được. Hãy tạo thiết kế mới bằng Card Studio.');
     const source = { kind: 'blank' };
     return this.create(user, { source, mutationId: input.mutationId }, {
       requestHash: hash({ regift: gift.id, ...input }),
-      sourceFor: async () => ({ source, provenance: { adapter: 'blank' }, document: cleanGiftLayout(gift.documentSnapshot) }),
+      sourceFor: async () => ({ source, provenance: { adapter: 'blank', regift: true }, document: cleanGiftLayout(gift.documentSnapshot) }),
     });
   }
   enforcePolicy(current, document) {
@@ -139,11 +148,16 @@ export class DesignsService {
       throw canvasError(422, 'INVALID_CARD_TEMPLATE', 'Không thể đổi phiên bản của bộ thiết kế trên bản nháp.');
     return enforceEditPolicy(current, document);
   }
-  async assetsFor(ownerId, document) {
+  async assetsFor(ownerId, document, design) {
     if(document.assets.some(a=>a.kind==='video'))requireLocalVideo();
     for (const id of document.assets.map(a => a.assetId)) {
       const a = await this.repository.getAsset(ownerId, id);
       if (!a || a.status !== 'ready') throw canvasError(422, 'ASSET_NOT_READY', 'Ảnh không thuộc tài khoản hoặc chưa sẵn sàng.', [{ path: `assets.${id}`, code: 'ASSET_NOT_READY' }]);
+      if (a.designId !== design?.id && a.storageKey === artworkStorageKey(ownerId, id) && !design?.provenance?.artworkIds?.includes(id))
+        throw canvasError(403, 'COMMUNITY_LICENSE', 'Ảnh đi kèm chỉ dùng trong thiết kế được cấp.');
+      const effect = document.cardStudio?.backgroundEffect;
+      if (effect?.assetId === id && effect.frameDelays && (a.width !== 96 || a.height !== 96 * effect.frameDelays.length))
+        throw canvasError(422, 'INVALID_EFFECT_FRAMES', 'Số khung hình không khớp tệp hiệu ứng.');
       const ref=document.assets.find(ref=>ref.assetId===id);
       if(ref.kind!==(a.mediaKind||'image'))throw canvasError(422,'ASSET_KIND','Kiểu tài sản không khớp nội dung.');
     }
@@ -168,7 +182,7 @@ export class DesignsService {
     if (nextAudio && nextAudio !== design.document.cardStudio?.items.record?.assetId) this.requireSoundCreate();
     const nextMusic = document.cardStudio?.music?.assetId;
     if (nextMusic && nextMusic !== design.document.cardStudio?.music?.assetId) this.requireSoundCreate();
-    await this.assetsFor(user.sub, document);
+    await this.assetsFor(user.sub, document, design);
     const result = await this.repository.save(user.sub, id, { ...input, title: name, document, documentHash: hash(document), requestHash: hash(input), assetIds: assetIds(document) }, (current, connection) => {
       this.enforcePolicy(current, document);
       if (this.studioCatalog) {
@@ -187,17 +201,20 @@ export class DesignsService {
     this.requireEdit(); fields(input, ['mutationId']); uuid(input.mutationId);
     const previous = await this.repository.findCreate(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }));
     if (previous) return { ...previous, design: designView(previous.design) };
-    const current = await this.get(user, id); const document = duplicateDocument(designView(current).document, { idFactory: () => randomUUID() });
+    const current = await this.get(user, id);
+    if (current.provenance?.paidCommunity) throw canvasError(403, 'COMMUNITY_LICENSE', 'Quyền sử dụng chỉ dành cho một thiết kế.');
+    const document = duplicateDocument(designView(current).document, { idFactory: () => randomUUID() });
     const mapping = new Map(current.document.elements.map((e, i) => [e.id, document.elements[i].id]));
     const policy = copy(current.policy); policy.lockedElements = Object.fromEntries(Object.entries(policy.lockedElements || {}).map(([key, value]) => [mapping.get(key) || key, value]));
     if (policy.photoId) policy.photoId = mapping.get(policy.photoId);
     const now = new Date().toISOString();
     const provenance=copy(current.provenance);
+    if (provenance.publishedEdit || provenance.selectedCardTemplate) provenance.derived = true;
     delete provenance.slotMap;
     delete provenance.selectedCardTemplate;
     delete provenance.publishedEdit;
     const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${repairDraftTitle(current.title).slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
-    await this.assetsFor(user.sub, document);
+    await this.assetsFor(user.sub, document, current);
     const result = await this.repository.create(user.sub, input.mutationId, hash({ duplicateOf: id, ...input }), record);
     return { ...result, design: designView(result.design) };
   }
@@ -267,6 +284,7 @@ export class DesignsService {
       theme: 'violet', recipientName: document.bindings.recipientName.value, senderName: d.document.bindings.senderName.value, message: d.document.bindings.message.value,
       ...(delivery ? giftDelivery(delivery, now) : createRecipients(d.document.personalization, user.sub)), ...planTerms?.giftFields, imageFile: null, replyCount: 0, createdAt: now, expiresAt: new Date(Date.now() + this.config.giftTtlDays * 86400000).toISOString(),
       ...(document.invitation ? { eventClockIds: eventClockIds(d) } : {}),
+      ...(d.provenance?.paidCommunity && { paidCommunity: true }),
       documentSnapshot: document, runtimeVersion: runtimeVersionFor(document), assetIds: assetIds(document), ...createGiftAccess(request.access), ...protection };
     if (anonymous) {
       // Gửi ẩn danh: thiệp đã gửi chỉ mang bí danh thay cho tên người gửi. Bản lưu phiên bản thiết kế giữ nguyên bản nháp.

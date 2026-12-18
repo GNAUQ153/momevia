@@ -108,6 +108,17 @@ export class MySqlSessionStore {
     return sessionMatchesUser(user, claims)
       ? { ...claims, role: user.role, name: user.name } : null;
   }
+  // Recheck the same principal inside the caller's transaction without borrowing another connection.
+  async accountInTransaction(token, tx) {
+    const claims = verifySession(token, this.secret);
+    if (!claims) return null;
+    const [[row]] = await tx.execute('SELECT * FROM users WHERE id=? FOR SHARE', [claims.sub]);
+    const user = userFromRow(row);
+    if (!sessionMatchesUser(user, claims)) return null;
+    const [sessions] = await tx.execute(`SELECT id FROM sessions WHERE id=? AND user_id=?
+      AND expires_at > UTC_TIMESTAMP(3) FOR SHARE`, [claims.jti, claims.sub]);
+    return sessions.length ? user : null;
+  }
   async renew(token, expectedUserId) {
     const claims = verifySession(token, this.secret);
     if (!claims || claims.sub !== expectedUserId) return null;

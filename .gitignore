@@ -19,6 +19,7 @@ web/js/vendor/*
 /local/
 /graphify-out
 .agents/
+AGENTS.md
 
 # Báo cáo công cụ và cache phát sinh.
 /playwright-report/

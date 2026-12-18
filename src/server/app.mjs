@@ -1,3 +1,4 @@
+import { registerCreatorRoutes } from '../modules/creator/routes.mjs';
 import { createOperationsAlerts } from '../shared/operations-alerts.mjs';
 import { JourneyRepository } from '../modules/analytics/repository.mjs';
 import { JourneyService } from '../modules/analytics/service.mjs';
@@ -88,6 +89,21 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   };
   registerAdminAuditRoutes(identity.router, { audit: adminAudit, resolveUser });
   const designs = modules.designs = await designsApp(config, { resolveUser, mysqlClient });
+  modules.creator = registerCreatorRoutes(designs.router, {
+    resolveUser, designs: designs.service, mode: designs.profile.mode, supported: designs.profile.supported, mysqlClient,
+    async activeSender(id, tx) {
+      if (tx) {
+        const [rows] = await tx.execute("SELECT id FROM users WHERE id=? AND role='sender' AND admin_account_status='active' FOR SHARE", [id]);
+        return rows.length === 1;
+      }
+      const user = identity.service.users.get(id);
+      return user?.role === 'sender' && !user.accountLockedAt;
+    },
+    async currentAccount(req, tx) {
+      if (tx) return identity.sessions.accountInTransaction(sessionToken(req), tx);
+      return identity.service.users.get((await resolveUser(req)).sub);
+    },
+  }) ?? {};
   const studioCatalog = createStudioCatalog({ mode: designs.profile.mode, mysqlClient, adminAudit });
   if ((await studioCatalog.ready()).available) await studioCatalog.seed();
   designs.service.studioCatalog = studioCatalog;

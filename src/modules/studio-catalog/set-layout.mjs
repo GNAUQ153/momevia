@@ -1,4 +1,4 @@
-import { cardPages, createDetails, stickerById, validateCardStudio } from '../../../web/js/shared/card-studio/index.js';
+import { cardPages, clearBackgroundImageEffect, clearSurfaceImage, createDetails, stickerById, validateCardStudio } from '../../../web/js/shared/card-studio/index.js';
 import { catalogError } from './validation.mjs';
 
 // Start from known visual fields. IDs, copy, event values and media in a personal draft never carry over.
@@ -41,5 +41,8 @@ export function setLayoutFromDraft(source, selectableStickers) {
     ...(page.transition && { transition: page.transition }),
   }));
   if (draft.mode === 'invitation') layout.details = createDetails(id, draft.details?.blocks.map(block => block.type));
+  for (const surface of [layout.envelope, layout.liner, layout.background, layout.card]) clearSurfaceImage(surface);
+  for (const page of layout.pages ?? []) if (page.card) clearSurfaceImage(page.card);
+  clearBackgroundImageEffect(layout.backgroundEffect);
   return validateCardStudio(layout);
 }

@@ -216,7 +216,7 @@ function scallop({ width, height }, inset, radius) {
   return d + 'Z';
 }
 
-function paper(card, height = CARD_SIZE.height) {
+function paper(card, height = CARD_SIZE.height, assetUrl) {
   const { width } = CARD_SIZE;
   const size = { width, height };
   const root = svg('svg', { class: 'cs-card__paper', viewBox: ['0', '0', width, height].join(' '), 'aria-hidden': 'true' });
@@ -251,7 +251,7 @@ function paper(card, height = CARD_SIZE.height) {
   }
   if (!path && card.border === 'deckle') shape = svg('path', { d: deckle(size) });
   surface.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
-    material: card.material, texture: card.texture, patternSize: 34,
+    material: card.material, texture: card.texture, patternSize: 34, paper: card, assetUrl,
     patternOpacity: Object.hasOwn(ANIMAL_SKINS, card.pattern) ? (card.skinOpacity ?? DEFAULT_SKIN_OPACITY) / 100 : 1 }));
   if (torn) {
     const edge = shape.cloneNode();
@@ -360,7 +360,7 @@ export class CardView {
       clip.style.zIndex = element.style.zIndex;
       layer.append(clip);
     }
-    this.element.replaceChildren(paper(card), layer);
+    this.element.replaceChildren(paper(card, CARD_SIZE.height, this.#options.assetUrl), layer);
     if (card.ink?.length) {
       const ink = inkLayer('cs-card__ink');
       ink.append(...card.ink.map(inkPath));

@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+export async function checkCommerce({ a, b, admin, user, call, work, start, client, guest, baseURL }) {
+  const c = await client();
+  await call(c, '/auth/demo', { name: 'Sen QA', deviceId: randomUUID() });
+  const path = '/designs/creator/works/' + work.id;
+  const ops = '/designs/admin/community/';
+  const market = '/designs/community/';
+  const read = () => call(a, '/designs/creator/statement');
+  const submitted = await call(a, path + '/submit', { expectedRevision: work.revision, confirmed: true });
+  const versionId = submitted.versionId;
+  const reason = 'Simulation';
+  await call(admin, ops + 'reviews/' + versionId + '/decision', { decision: 'approve', reason, expectedRevision: 1 });
+  const publish = { expectedRevision: work.revision + 2, versionId };
+  await call(a, path + '/publish', publish, 403);
+  const cost = { workId: work.id, costVnd: 8000, sourceId: randomUUID(), expectedRevision: 0, reason };
+  await call(a, ops + 'costs', cost, 403);
+  await call(admin, ops + 'costs', cost);
+  await call(a, path + '/publish', publish);
+  const product = { workId: work.id, versionId };
+  assert.equal((await call(guest, market + 'works?price=paid')).works[0].priceVnd, 20000);
+  await call(b, market + 'works/' + work.id + '/use', { versionId, mutationId: randomUUID() }, 403);
+  await call(a, market + 'quotes', product, 403);
+  const offer = async buyer => (await call(buyer, market + 'quotes', product)).quote;
+  const stale = await offer(b);
+  await call(admin, ops + 'costs', { ...cost, expectedRevision: 1 });
+  await call(b, market + 'orders', { quoteId: stale.id, mutationId: randomUUID() }, 409);
+  const buy = async buyer => {
+    const quote = await offer(buyer);
+    assert.equal(quote.amountVnd, 20000);
+    return (await call(buyer, market + 'orders', { quoteId: quote.id, mutationId: randomUUID() })).order;
+  };
+  const reviewOrder = await buy(c);
+  const ref = (await call(admin, ops + 'finance')).orders.find(row => row.id === reviewOrder.id).reference;
+  await call(admin, ops + 'costs', { ...cost, expectedRevision: 2 });
+  const disputed = await call(admin, ops + 'sale-event', { orderId: reviewOrder.id, amountVnd: 20000,
+    eventId: randomUUID(), currency: 'VND', status: 'paid', environment: 'simulation', reference: ref });
+  assert.equal(disputed.order.status, 'review');
+  const resolve = { id: reviewOrder.id, reason, decision: 'refund_uncredited', eventId: randomUUID() };
+  await call(c, ops + 'reconcile', resolve, 403);
+  await call(admin, ops + 'reconcile', resolve);
+  await call(admin, ops + 'reconcile', resolve);
+  assert.equal((await read()).creditedVnd, 0);
+  const [first, twin, second] = await Promise.all([buy(b), buy(b), buy(c)]);
+  assert.equal(first.id, twin.id);
+  assert.notEqual(first.id, second.id);
+  const orderPath = market + 'orders/' + first.id;
+  await call(c, orderPath, undefined, 404);
+  await call(b, orderPath + '/use', {}, 403);
+  const adminData = await call(admin, ops + 'finance');
+  const event = order => ({ orderId: order.id, eventId: randomUUID(), amountVnd: order.amountVnd, status: 'paid',
+    reference: adminData.orders.find(row => row.id === order.id).reference, currency: 'VND', environment: 'simulation' });
+  const firstEvent = event(first), secondEvent = event(second);
+  const receive = ops + 'sale-event';
+  await call(b, receive, firstEvent, 403);
+  await call(admin, receive, { ...firstEvent, amountVnd: 1 }, 409);
+  await call(admin, receive, firstEvent);
+  const initial = await read();
+  assert.deepEqual([initial.revenueVnd, initial.feeVnd, initial.creditedVnd, initial.creditedVnd - 8000], [20000, 600, 19400, 11400]);
+  console.log('PASS G5 sale 20000, approved cost 8000, fee 600, credit 19400, profit 11400');
+  await Promise.all([call(admin, receive, firstEvent), call(admin, receive, firstEvent)]);
+  if (process.argv.includes('--browser')) {
+    const browser = await chromium.launch();
+    try {
+      const open = async (ctx, width) => {
+        const page = await browser.newPage({ baseURL, storageState: await ctx.storageState(), viewport: { width, height: 844 } });
+        page.setDefaultTimeout(18000);
+        return page;
+      };
+      const configPath = '/designs/admin/card-plan/settings';
+      const config = await call(admin, configPath);
+      await call(admin, configPath, { settings: { ...config.settings, enabled: true },
+        expectedRevision: config.revision, reason: 'operational_correction' });
+      const page = await open(c, 390);
+      await page.goto('/community/works/' + work.id);
+      await page.locator('[data-community=purchase]').click();
+      const checkout = page.locator('[data-market=checkout]');
+      await checkout.waitFor();
+      const estimate = page.locator('[data-plan-estimate]');
+      const total = page.locator('[data-estimated-total]');
+      assert.match(await total.innerText(), /20[., ]000/);
+      await estimate.check();
+      assert.match(await total.innerText(), /39[., ]000/);
+      await checkout.evaluate(el => Promise.all(el.closest('dialog').getAnimations().map(animation => animation.finished)));
+      if (process.env.QA_SHOTS) await page.screenshot({ path: join(process.env.QA_SHOTS, 'quote-mobile.png') });
+      await estimate.uncheck();
+      assert.match(await total.innerText(), /20[., ]000/);
+      await checkout.click();
+      await page.locator('[data-market=refresh]').waitFor();
+      assert.equal((await call(c, market + 'orders/' + second.id)).order.amountVnd, 20000);
+      await page.keyboard.press('Escape');
+      const buyer = await open(b, 390);
+      await buyer.goto('/community/works/' + work.id);
+      await buyer.locator('[data-community=purchase]').click();
+      await buyer.locator('[data-market=use]').waitFor();
+      assert.equal(await buyer.locator('[data-plan-estimate]').count(), 0);
+      console.log('PASS Q19 optional plan 20000 / 39000, order 20000 only, existing template opens without repurchase');
+      await buyer.keyboard.press('Escape');
+      await buyer.goto('/studio/creator/statement');
+      await buyer.locator('[data-market-order="' + first.id + '"]').waitFor();
+      const author = await open(a, 1024);
+      await author.goto('/studio/creator/statement');
+      await author.getByText(/19[., ]400/).first().waitFor();
+      if (process.env.QA_SHOTS) await author.screenshot({ path: join(process.env.QA_SHOTS, 'statement.png'), fullPage: true });
+      const opsPage = await open(admin, 1440);
+      await opsPage.goto('/admin/community');
+      await opsPage.locator('[data-admin-tab=finance]').click();
+      await opsPage.locator('[data-market-finance=sale-event]').first().waitFor();
+      await opsPage.locator('[data-market-finance=refunds]').first().waitFor();
+      console.log('PASS G5 browser quote, existing order, buyer access, Creator credit and Admin queue');
+    } finally { await browser.close(); }
+  }
+  process.env.COMMUNITY_SALES = 'false';
+  await start(true);
+  await call(b, market + 'quotes', product, 404);
+  await call(admin, receive, secondEvent);
+  const total = await read();
+  assert.deepEqual([total.creditedVnd,total.feeVnd,total.balanced], [38400,1600,true]);
+  const use = () => call(b, orderPath + '/use', {});
+  const [draft, replay] = await Promise.all([use(), use()]);
+  assert.equal(draft.designId, replay.designId);
+  const copyPath = '/designs/designs/' + draft.designId;
+  const paid = (await call(b, copyPath)).design.document;
+  const image = paid.cardStudio.background.assetId;
+  assert(image && !work.artworkIds.includes(image));
+  assert.deepEqual(paid.assets, [{ assetId: image, kind: 'image' }]);
+  assert.equal((await b.get('/api' + copyPath + '/assets/' + image)).status(), 200);
+  await call(b, '/designs/designs/' + draft.designId + '/duplicate', { mutationId: randomUUID() }, 403);
+  await call(admin, ops + 'release', { ownerId: user.id, reason, eventId: randomUUID() });
+  const payout = () => a.post('/api/designs/creator/payouts', { data: {
+    amountVnd: 38000, mutationId: randomUUID(), expectedOwnerId: user.id,
+  } });
+  const responses = await Promise.all([payout(), payout()]);
+  assert.deepEqual(responses.map(r => r.status()).sort(), [200,409]);
+  const { payout: held } = await responses.find(r => r.status() === 200).json();
+  const decide = decision => call(admin, ops + 'payouts', { id: held.id, eventId: randomUUID(), decision, reason });
+  await decide('unknown');
+  assert.equal((await read()).heldVnd, 38000);
+  await decide('paid');
+  const reversal = { orderId: first.id, amountVnd: 20000, eventId: randomUUID(), reason };
+  await call(admin, ops + 'refunds', reversal);
+  await call(admin, ops + 'refunds', reversal);
+  const final = await read();
+  assert.deepEqual([final.revenueVnd, final.creditedVnd, final.feeVnd, final.deficitVnd, final.balanced], [20000,19400,600,18600,true]);
+  assert.equal((await call(b, '/designs/designs/' + draft.designId)).design.id, draft.designId);
+  console.log('PASS G5 two tabs, duplicate event, stale quote, disabled sales, pending events, license retry, concurrent payout, unknown, refund after payout');
+}

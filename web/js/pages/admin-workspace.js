@@ -13,7 +13,7 @@ const primaryRoutes = [
 const groups = [
   ['admin.workspace.business', ['card-plan', 'vouchers', 'plan-orders']],
   ['admin.workspace.people', ['accounts', 'support', 'privacy', 'reports']],
-  ['admin.workspace.studio', ['gifts', 'studio-catalog', 'studio-resources', 'featured']],
+  ['admin.workspace.studio', ['gifts', 'studio-catalog', 'studio-resources', 'featured', 'community']],
   ['admin.workspace.activity', ['journey', 'operations', 'audit']],
 ];
 

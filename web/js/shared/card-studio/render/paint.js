@@ -134,8 +134,44 @@ function leopardInk(defs, kind, asset, color, size, svg, nextId) {
     width: size, height: size, filter: 'url(#' + id + ')' });
 }
 
-// Phông nền theo thành phần: dựng bằng CSS (không ảnh ngoài), cùng một hàm cho Studio, Xem trước và người nhận.
-export function applyBackground(node, { kind, color, accent, gradient }) {
+const backgroundPhotos = new WeakMap();
+
+function applyBackgroundPhoto(node, surface, assetUrl) {
+  const source = surface.assetId && assetUrl?.(surface.assetId);
+  let layer = backgroundPhotos.get(node);
+  if (!source) {
+    if (layer) {
+      layer.frame.remove();
+      node.style.isolation = layer.isolation;
+      backgroundPhotos.delete(node);
+    }
+    return;
+  }
+  if (!layer) {
+    const image = html('img', 'cs-background-photo');
+    image.alt = '';
+    image.draggable = false;
+    const frame = html('div', 'cs-background-photo-frame', image);
+    frame.setAttribute('aria-hidden', 'true');
+    Object.assign(frame.style, { position: 'absolute', inset: '0', overflow: 'hidden', zIndex: '-1', pointerEvents: 'none' });
+    layer = { frame, image, isolation: node.style.isolation };
+    backgroundPhotos.set(node, layer);
+    node.style.isolation = 'isolate';
+  }
+  const { frame, image } = layer;
+  // The Studio switches views with replaceChildren. Keep its first child and reattach behind the active view.
+  if (frame.parentNode !== node) node.append(frame);
+  if (image.getAttribute('src') !== source) image.src = source;
+  const { imageZoom = 1, imageOpacity = 100, focusX = .5, focusY = .5 } = surface;
+  Object.assign(image.style, { position: 'absolute', maxWidth: 'none', maxHeight: 'none', objectFit: 'cover',
+    width: imageZoom * 100 + '%', height: imageZoom * 100 + '%', opacity: String(imageOpacity / 100),
+    left: (1 - imageZoom) * focusX * 100 + '%', top: (1 - imageZoom) * focusY * 100 + '%',
+    objectPosition: focusX * 100 + '% ' + focusY * 100 + '%' });
+}
+
+// Preserve the CSS layers under the optional, design-owned image.
+export function applyBackground(node, surface, assetUrl) {
+  const { kind, color, accent, gradient } = surface;
   const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
   const layers = {
     solid: 'none',
@@ -162,6 +198,7 @@ export function applyBackground(node, { kind, color, accent, gradient }) {
   node.style.backgroundImage = base ? (pattern === 'none' ? base : pattern + ', ' + base) : pattern;
   node.style.backgroundSize = base && pattern !== 'none' ? size + ', auto' : size;
   node.style.backgroundPosition = tile?.position ?? '';
+  applyBackgroundPhoto(node, surface, assetUrl);
 }
 
 export function backgroundPattern(kind, color) {
@@ -282,14 +319,64 @@ function paint(shape, fill, opacity = 1) {
   return overlay;
 }
 
-/** Tô một hình: màu nền + hoa văn + chất liệu + texture, theo thứ tự từ dưới lên. */
+// SVG "slice" can align only at 0, 50 or 100%. Use intrinsic dimensions for a continuous focal point.
+export function fitSurfaceImage(image, { naturalWidth, naturalHeight }) {
+  if (!naturalWidth || !naturalHeight) return;
+  const crop = image.getAttribute('data-surface-crop');
+  if (!crop) return;
+  const [x, y, width, height, zoom, focusX, focusY] = crop.split(' ').map(Number);
+  const scale = zoom * Math.max(width / naturalWidth, height / naturalHeight);
+  const w = naturalWidth * scale, h = naturalHeight * scale;
+  for (const [key, value] of Object.entries({ width: w, height: h,
+    x: x + (width - w) * focusX, y: y + (height - h) * focusY })) image.setAttribute(key, value);
+}
+
+// A single envelope can display the same photo across several independently clipped folds.
+const measurements = new WeakMap();
+function measurePhoto(assetUrl, source) {
+  if (!measurements.has(assetUrl)) measurements.set(assetUrl, new Map());
+  const cache = measurements.get(assetUrl);
+  if (!cache.has(source)) {
+    if (cache.size >= 32) cache.delete(cache.keys().next().value);
+    cache.set(source, new Promise(resolve => {
+      const photo = new Image();
+      photo.onload = () => resolve({ naturalWidth: photo.naturalWidth, naturalHeight: photo.naturalHeight });
+      photo.onerror = () => { cache.delete(source); resolve({}); };
+      photo.src = source;
+    }));
+  }
+  return cache.get(source);
+}
+
+function surfacePhoto(defs, shape, { x = 0, y = 0, width, height }, paper, assetUrl) {
+  const { focusX = .5, focusY = .5, imageZoom = 1, imageOpacity = 100 } = paper;
+  const source = assetUrl(paper.assetId);
+  if (!source) return null;
+  const clip = uid('surface-image');
+  defs.append(svg('clipPath', { id: clip }, shape.cloneNode()));
+  const image = svg('image', { href: source, x: x + (1 - imageZoom) * width * focusX,
+    y: y + (1 - imageZoom) * height * focusY, width: width * imageZoom, height: height * imageZoom,
+    'clip-path': 'url(#' + clip + ')', opacity: imageOpacity / 100, 'pointer-events': 'none',
+    preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' });
+  if (focusX !== .5 || focusY !== .5) {
+    image.setAttribute('data-surface-crop', [x, y, width, height, imageZoom, focusX, focusY].join(' '));
+    if (typeof Image !== 'undefined') measurePhoto(assetUrl, source).then(size => fitSurfaceImage(image, size));
+  }
+  return image;
+}
+
+/** Tô một hình: màu nền, hoa văn, ảnh riêng, chất liệu và vân giấy. */
 export function paperLayers(defs, shape, { color, gradient, bounds, pattern = 'none', patternColor = '#ffffff',
-  material = 'cotton', texture = 'none', patternSize, patternOpacity = 1 }) {
+  material = 'cotton', texture = 'none', patternSize, patternOpacity = 1, paper, assetUrl }) {
   const base = shape.cloneNode();
   base.setAttribute('fill', gradient ? svgGradient(defs, color, gradient, bounds) : color);
   const layers = [base];
   const fill = patternPaint(defs, pattern, patternColor, { size: patternSize, bounds });
   if (fill) layers.push(paint(shape, fill, patternOpacity));
+  if (paper?.assetId && assetUrl) {
+    const image = surfacePhoto(defs, shape, bounds, paper, assetUrl);
+    if (image) layers.push(image);
+  }
   const sheen = materialOverlay(defs, material, shape);
   if (sheen) layers.push(sheen);
   const grain = textureOverlay(defs, texture, shape);

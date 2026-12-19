@@ -1,0 +1,221 @@
+import { artworkCover, attachToDesign, effectPreview } from './artwork.mjs';
+import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
+import { requireAdminPermission } from '../admin-audit/index.mjs';
+import { fields, uuid } from '../designs/errors.mjs';
+import { hash } from '../designs/document-hash.mjs';
+import { dataPath } from '../../shared/paths.mjs';
+import { decideSticker, hideSticker, isPublicSticker, publicStickers, publishSticker, stickerBytes, submitSticker } from './stickers.mjs';
+import { browse, decide, hide, interact, live, publish, resolveReport, submit } from './community.mjs';
+import { bundleItemPreview, bundleLibrary, bundleView, candidatePreview, checkBundleMedia, liveBundle, saveBundle } from './bundles.mjs';
+
+const missing = () => localizedError(404, 'errors.notFound');
+const forbidden = () => localizedError(403, 'errors.forbidden');
+
+function auditPreview(state, flags, entry) {
+  if (entry.type === 'report' || entry.type === 'version') {
+    const versionId = entry.type === 'report'
+      ? state.reports.find(row => row.id === entry.targetId)?.versionId : entry.targetId;
+    const version = state.versions.find(row => row.id === versionId) ?? state.bundleVersions?.find(row => row.id === versionId);
+    if (version) return { kind: 'cover', id: version.id, title: version.title };
+  }
+  if (entry.type === 'sticker' && flags.publish) {
+    const sticker = state.stickers.find(row => row.id === entry.targetId);
+    if (isPublicSticker(state, sticker))
+      return { kind: 'sticker', id: sticker.id, title: sticker.name };
+  }
+  if (entry.type === 'artwork' && flags.publish && flags.assets) {
+    const row = state.artworks.find(row => row.id === entry.targetId);
+    if (row) return { kind: 'artwork', id: entry.targetId, effect: row.effect };
+  }
+  return undefined;
+}
+
+export function reviewItems(state, flags) {
+  const versions = flags.publish ? state.versions.filter(v => v.status === 'pending').map(v => ({
+    id: v.id, title: v.title, priceVnd: v.priceVnd, mode: v.mode, topic: v.topic, style: v.style, collection: v.collection, revision: v.revision, fields: v.fields,
+    effect: effectPreview(v.document), artworkIds: (v.artwork ?? []).map(link => link.id), digest: v.digest, handle: state.profiles.find(p => p.userId === v.ownerId)?.handle,
+  })) : [];
+  const stickers = flags.publish ? state.stickers.filter(row => ['pending','approved'].includes(row.status)).map(row => ({
+    id: row.id, title: row.name, collection: row.collection, status: row.status, revision: row.revision,
+    handle: state.profiles.find(p => p.userId === row.ownerId)?.handle,
+  })) : [];
+  const artwork = flags.publish && flags.assets ? state.artworks.filter(row => row.status === 'pending').map(row => ({
+    id: row.id, status: row.status, revision: row.revision, effect: row.effect,
+    handle: state.profiles.find(p => p.userId === row.ownerId)?.handle,
+  })) : [];
+  const audit = state.audit.slice(-100).map(entry => ({ ...entry, preview: auditPreview(state, flags, entry) }));
+  const bundles = flags.simulation ? (state.bundleVersions ?? []).filter(row => ['pending', 'approved'].includes(row.status))
+    .map(row => ({ ...bundleView(row), handle: state.profiles.find(p => p.userId === row.ownerId)?.handle })) : [];
+  return { versions, stickers, artwork, bundles, reports: state.reports.filter(r => r.status === 'pending'), audit };
+}
+
+export async function checkResources(designs, document, tx) {
+  const catalog = designs.studioCatalog;
+  await catalog.requireSelectableStickers(null, document.cardStudio, tx);
+  await catalog.requireSelectableResources(null, document.cardStudio, tx);
+}
+
+async function cover(res, snapshot) {
+  if (!snapshot) throw missing();
+  sendImage(res, await artworkCover(snapshot));
+}
+
+function sendImage(res, bytes) {
+  res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+  res.end(bytes);
+}
+
+function registerBundles(router, { store, flags, post, designs, resolveUser, activeSender }) {
+  const check = (state, version, tx) => checkBundleMedia(state, version, document => checkResources(designs, document, tx));
+  router.on('GET', '/creator/bundles', async ({ req, res }) => {
+    const actor = await resolveUser(req);
+    sendJson(res, 200, { ...await store.read(state => bundleLibrary(state, actor)), viewerId: actor.sub });
+  });
+  router.on('GET', '/creator/bundle-items/:kind/:id', async ({ req, res, params }) => {
+    const actor = await resolveUser(req);
+    sendImage(res, await store.read(state => candidatePreview(state, actor, params)));
+  });
+  router.on('GET', '/admin/community/bundles/:id/items/:itemId', async ({ req, res, params }) => {
+    requireAdminPermission(await resolveUser(req), 'moderation');
+    sendImage(res, await store.read(state => {
+      const version = state.bundleVersions?.find(row => row.id === params.id);
+      return bundleItemPreview(state, version?.items.find(item => item.id === params.itemId));
+    }));
+  });
+  post('/creator/bundles/:id/hide', (state, actor, input, { params }) => hide(state, actor, params.id, input, true));
+  post('/admin/community/bundles/:id/decision', async (state, actor, input, { params, tx }) => {
+    const result = decide(state, actor, params.id, input, true);
+    if (result.status === 'approved') {
+      const version = state.bundleVersions.find(row => row.id === params.id);
+      if (!await activeSender(version.ownerId, tx)) throw forbidden();
+      await check(state, version, tx);
+    }
+    return result;
+  }, 'moderation', null, 262144);
+  if (!flags.sales || !flags.assets) return;
+  post('/creator/bundles', saveBundle, null, null, 262144);
+  post('/creator/bundles/:id/submit', async (state, actor, input, { params, tx }) => {
+    const result = submit(state, actor, params.id, input, true);
+    await check(state, state.bundleVersions.find(row => row.id === result.versionId), tx);
+    return result;
+  });
+  post('/creator/bundles/:id/publish', async (state, actor, input, { params, tx }) => {
+    const result = publish(state, actor, params.id, input, true);
+    await check(state, liveBundle(state, params.id), tx);
+    return result;
+  });
+}
+
+export function registerCommunity(router, { store, flags, post, designs, resolveUser, limit, activeSender, currentAccount }) {
+  if (flags.simulation) registerBundles(router, { store, flags, post, designs, resolveUser, activeSender });
+  post('/admin/community/reports/:id', (state, actor, input, { params }) =>
+    resolveReport(state, actor, params.id, input), 'moderation');
+  post('/creator/works/:id/hide', (state, actor, input, { params }) => hide(state, actor, params.id, input));
+  post('/creator/stickers/:id/hide', (state, actor, input, { params }) => hideSticker(state, actor, params.id, input));
+  router.on('GET', '/admin/community/reviews/:id/cover', async ({ req, res, params }) => {
+    requireAdminPermission(await resolveUser(req), 'moderation');
+    const snapshot = await store.read(state => state.versions.find(v => v.id === params.id));
+    if (snapshot) return cover(res, snapshot);
+    if (!flags.simulation) throw missing();
+    sendImage(res, await store.read(state => bundleItemPreview(state,
+      state.bundleVersions?.find(v => v.id === params.id)?.items[0], true)));
+  });
+  if (!flags.publish) return;
+  const dir = dataPath('designs', 'creator-assets');
+  if (flags.assets) post('/creator/assets/:id/submit', (state, actor, input, { params }) => submitSticker(state, actor, params.id, input));
+  if (flags.assets) post('/creator/stickers/:id/publish', async (state, actor, input, { params }) => {
+    const result = publishSticker(state, actor, params.id, input);
+    await stickerBytes(state, params.id, dir);
+    return result;
+  });
+  post('/admin/community/stickers/:id', async (state, actor, input, { params }) => {
+    if (input.decision === 'approve') await stickerBytes(state, params.id, dir, actor);
+    return decideSticker(state, actor, params.id, input);
+  }, 'moderation');
+  router.on('GET', '/community/stickers', async ({ res }) => sendJson(res, 200, await store.read(publicStickers)));
+  for (const admin of [true, false]) {
+    router.on('GET', (admin ? '/admin' : '') + '/community/stickers/:id', async ({ req, res, params }) => {
+      const actor = admin ? requireAdminPermission(await resolveUser(req), 'moderation') : null;
+      const bytes = await store.read(state => stickerBytes(state, params.id, dir, actor));
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, no-store' });
+      res.end(bytes);
+    });
+  }
+
+  post('/creator/works/:id/submit', async (state, actor, input, { params, tx }) => {
+    const result = submit(state, actor, params.id, input);
+    await checkResources(designs, state.versions.find(v => v.id === result.versionId).document, tx);
+    return result;
+  });
+  post('/creator/works/:id/publish', async (state, actor, input, { params, tx }) => {
+    const result = publish(state, actor, params.id, input);
+    await checkResources(designs, live(state, params.id).document, tx);
+    return result;
+  });
+  post('/admin/community/reviews/:id/decision', (state, actor, input, { params }) =>
+    decide(state, actor, params.id, input), 'moderation');
+
+  router.on('GET', '/community/works', async ({ req, res, url }) => {
+    const actor = await resolveUser(req, undefined, false);
+    const query = Object.fromEntries(url.searchParams);
+    sendJson(res, 200, await store.read(async (state, tx) => {
+      const inactive = new Set();
+      if (flags.sales && state.bundles?.length) {
+        const owners = new Set(state.bundles.filter(row => row.publishedVersionId).map(row => row.ownerId));
+        for (const id of owners) if (!await activeSender(id, tx)) inactive.add(id);
+      }
+      return { ...browse(state, actor, query, inactive), viewerId: actor?.sub ?? null };
+    }));
+  });
+  router.on('GET', '/community/works/:id/cover', async ({ res, url, params }) => {
+    const versionId = url.searchParams.get('versionId');
+    const result = await store.read(async (state, tx) => {
+      if (!state.bundles?.some(row => row.id === params.id)) return live(state, params.id);
+      const bundle = liveBundle(state, params.id);
+      if (bundle.id !== versionId || !await activeSender(bundle.ownerId, tx)) throw missing();
+      return bundleItemPreview(state, bundle.items[0], true);
+    });
+    if (Buffer.isBuffer(result)) return sendImage(res, result);
+    if (result.id !== versionId) throw missing();
+    return cover(res, result);
+  });
+  for (const kind of ['follows', 'saves', 'reports']) {
+    post('/community/' + kind, (state, actor, input) => interact(state, actor, kind, input));
+  }
+
+  router.on('POST', '/community/works/:id/use', async ({ req, res, params }) => {
+    const input = await parseJson(req, 4096);
+    fields(input, ['expectedOwnerId', 'versionId', 'mutationId']);
+    const actor = await resolveUser(req);
+    if (actor.role !== 'sender' || actor.sub !== input.expectedOwnerId) throw forbidden();
+    if (!limit.consume(actor.sub)) throw localizedError(429, 'errors.rateLimit');
+    const mutationId = uuid(input.mutationId);
+    const version = await store.read(async (state, tx) => {
+      const account = await currentAccount(req, tx);
+      if (account?.id !== actor.sub || account.role !== 'sender') throw forbidden();
+      const version = live(state, params.id);
+      if (!await activeSender(version.ownerId, tx)) throw missing();
+      return version;
+    });
+    if (version.id !== input.versionId) throw localizedError(409, 'errors.validation');
+    if (version.priceVnd !== 0) throw forbidden();
+    await checkResources(designs, version.document);
+    const account = await currentAccount(req);
+    if (account?.id !== actor.sub || account.role !== 'sender') throw forbidden();
+    // The catalog lock must be released before entering the Designs repository.
+    // Replaying the same mutation recovers a draft even if usage recording was interrupted.
+    const source = { kind: 'blank' };
+    const { design } = await designs.create(actor, { mutationId, source, title: version.title }, {
+      copyAssets: attachToDesign(version),
+      requestHash: hash({ mutationId, workId: params.id, versionId: version.id }),
+      sourceFor: () => ({ source, provenance: { adapter: 'blank', communityVersion: version.id },
+        document: structuredClone(version.document) }),
+    });
+    if (actor.sub !== version.ownerId) await store.update(state => {
+      if (!state.usage.some(row => row.designId === design.id)) {
+        state.usage.push({ designId: design.id, userId: actor.sub, workId: params.id, versionId: version.id });
+      }
+    });
+    sendJson(res, 200, { designId: design.id });
+  });
+}

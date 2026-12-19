@@ -13,6 +13,7 @@ import { PAPER_ITEM_ID, PAPER_SHAPES, PAPER_SIZE, PAGE_TRANSITIONS } from '../..
 import { folded, iconButton, imageUploadControls, bindingInput, palette, gradientControls, paperMenus, patternArt, option, planBadge } from './panel-controls.js';
 import { layerName } from './element-panel.js';
 import { partFontPanel } from './font-panel.js';
+import { surfaceControl } from './surface-control.js';
 import { stickerLibrary } from './sticker-panel.js';
 
 function paperControls(api, set) {
@@ -195,6 +196,7 @@ function cardPaperPanel(api, set) {
   return [
     section(null,
       html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
+      surfaceControl(api, set, 'card'),
       ...paperControls(api, set),
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(gradientControls(design => design.card.gradient, write('gradient'))),
@@ -423,6 +425,7 @@ function customPagePanel(api, set) {
     back,
     transitionTools(api, set),
     set.add(theme),
+    surfaceControl(api, set, 'card'),
     section(t('cardStudio.page.content'),
       html('div', 'cs-insert-tools',
         ...imageUploadControls(api, 'cardStudio.photo.upload', assetId => api.addElement('image', assetId)),

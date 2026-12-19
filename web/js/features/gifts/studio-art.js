@@ -1,9 +1,9 @@
 import { EnvelopeView } from '../card-studio/render/envelope.js';
-import { applyBackground } from '../card-studio/render/paint.js';
+import { applyBackground, fitSurfaceImage } from '../card-studio/render/paint.js';
 import { dataUrl, decoded, inlineFonts } from './cover-fonts.js';
 
 const properties = ('display position top left width height box-sizing overflow clip-path border border-radius ' +
-  'transform transform-origin opacity z-index filter object-fit object-position background-color background-image ' +
+  'transform transform-origin opacity z-index isolation filter object-fit object-position background-color background-image ' +
   'background-size background-position box-shadow padding margin flex-direction align-items justify-content gap ' +
   'mask-image mask-position mask-size mask-repeat ' +
   'font-family font-size font-style font-weight line-height color text-align white-space text-transform text-decoration ' +
@@ -34,7 +34,9 @@ export async function raster(layer, height, signal) {
       const attr = node.localName === 'img' ? 'src' : 'href';
       const path = node.getAttribute(attr);
       if (!path) return;
-      node.setAttribute(attr, await embed(path));
+      const embedded = await embed(path);
+      node.setAttribute(attr, embedded);
+      if (node.hasAttribute('data-surface-crop')) fitSurfaceImage(node, await decoded(embedded));
       if (attr !== 'src') return;
       // Safari vẽ <img decoding="async"> trong ảnh SVG sau khi ảnh SVG đã báo sẵn sàng, nên lần vẽ
       // lên canvas bị thiếu ảnh (ví dụ ảnh trong khung vòm của thiệp). Ép giải mã đồng bộ khi chụp.
@@ -109,7 +111,7 @@ export async function studioCover(doc, endpoint) {
   const controller = new AbortController();
   try {
     const background = document.createElement('div');
-    applyBackground(background, design.background);
+    applyBackground(background, design.background, assetUrl);
     const [surface, art] = await Promise.all([
       raster(background, Math.round(600 * height / width), controller.signal),
       envelopeArt(design, assetUrl, controller.signal),

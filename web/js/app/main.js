@@ -86,8 +86,14 @@ async function mountFeaturedDesignSets(host, location, signal) {
   if (!host) return;
   const { placements } = await api.get(`/designs/studio-featured?location=${location}`, { signal }).catch(() => ({ placements: [] }));
   if (signal.aborted || (location === 'home' && !placements.length)) return;
+  const viewer = state.user;
   return mountDesignSets(host, signal, {
+    discovery: location === 'explore' ? {
+      ready: creatorFlags(), api: creatorApi(state.user), user: state.user, navigate, requireLogin,
+    } : null,
     featuredOnly: location === 'home',
+    creatorEntry: location === 'explore' && viewer?.role === 'sender'
+      ? creatorAccess(viewer, { signal }).catch(() => null) : null,
     showDrafts: location === 'explore' && Boolean(state.user),
     featuredIds: placements.map(row => row.setId),
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
@@ -100,6 +106,36 @@ function loadGiftViews() {
   }).catch(error => { giftViewsLoad = null; throw error; });
 }
 const adminSections = createAdminSections({ setUser, render });
+function creatorApi(user) {
+  return {
+    async get(path, options) {
+      const data = await api.get(path, options);
+      if (data.viewerId !== (user?.id ?? null)) throw new Error(t('errors.forbidden'));
+      return data;
+    },
+    post: (path, body, options) => api.post(path, { ...body, expectedOwnerId: user.id }, options),
+  };
+}
+async function creatorAccess(user, { signal } = {}) {
+  const timeout = AbortSignal.timeout(4000);
+  const options = { signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
+  const flags = await api.get('/designs/creator/features', options);
+  if (user?.role !== 'sender' || (!flags.profiles && !flags.assets)) return { flags };
+  return creatorApi(user).get('/designs/creator/me', options);
+}
+async function creatorLibrary(user) {
+  const client = creatorApi(user);
+  try {
+    const { flags, canUsePersonalAssets } = await creatorAccess(user);
+    if (!flags.assets && !flags.publish) return null;
+    return { ...client, personal: canUsePersonalAssets === true, community: flags.publish,
+      access: options => creatorAccess(user, options) };
+  } catch { /* Library downtime must not prevent opening a personal draft. */ }
+  return null;
+}
+async function creatorFlags() {
+  return api.get('/designs/creator/features', { signal: AbortSignal.timeout(2500) }).catch(() => ({}));
+}
 let adminWorkspace, mountAdminChrome, roleViewsLoad;
 function loadRoleViews() {
   return roleViewsLoad ??= import('../pages/admin-workspace.js').then(workspace => {
@@ -305,6 +341,15 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       history.replaceState(history.state, '', `/admin/support${location.search}#admin-support`);
       activeUrl = location.pathname + location.search + location.hash;
     }
+    if (/^\/community\/?$/.test(location.pathname)) {
+      const query = new URLSearchParams(location.search);
+      query.set('source', 'community');
+      if (query.has('mode')) query.set('cardType', query.get('mode'));
+      if (query.has('offset')) query.set('page', String(1 + Math.floor(Number(query.get('offset')) / 9)));
+      for (const key of ['mode', 'offset', 'from']) query.delete(key);
+      history.replaceState(history.state, '', '/explore?' + query);
+      activeUrl = location.pathname + location.search;
+    }
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
     if (!isAuth && !(route === 'studio' && new URLSearchParams(location.search).get('login') === 'success')) cancelGuestReturn();
@@ -325,8 +370,21 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       commitPage();
       routeController = mountHome();
     }
+    else if ((route === 'community' && id === 'works' && segments.length === 3) ||
+        (route === 'authors' && segments.length === 2)) {
+      const { mountCommunity } = await import('../features/creator/community.js');
+      if (generation !== renderGeneration) return;
+      const life = new AbortController();
+      showPage('<div data-community></div>');
+      routeController = { dispose: () => life.abort() };
+      const user = state.user;
+      await mountCommunity(main.querySelector('[data-community]'), {
+        api: creatorApi(user), user, navigate, signal: life.signal, requireLogin,
+        handle: route === 'authors' ? id : null, id: segments[2] || null,
+      });
+    }
     else if (route === "explore") {
-      // Khám phá chỉ còn các bộ thiết kế của Card Studio; kho mẫu Canvas đã gỡ.
+      // Both sources share Explore. Creator cards keep their reviewed version and ownership checks.
       // Gắn routeController sau showPage: commitPage huỷ controller cũ, nếu gắn trước thì bản xem trước bị huỷ ngay.
       showPage('<div data-explore-root>' + explorePage() + '</div>');
       const lifetime = new AbortController();
@@ -370,9 +428,12 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (generation !== renderGeneration) return;
       document.body.classList.add("is-designing");
       const selectedSet = id === "new" ? search.get("selectedSet") : null;
+      const designUser = state.user;
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        creatorLibrary: designUser?.role === 'sender' ? creatorLibrary(designUser) : null,
+        creator: designUser?.role === 'sender' ? { api: creatorApi(designUser), access: options => creatorAccess(designUser, options) } : null,
         inboxIntent: id === 'new' && state.user ? inboxIntent : null,
         guestIntent: id === "new" ? history.state?.guest : null,
         authenticateGuest: (path, intent, entry) => {
@@ -381,7 +442,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         },
         // Loại thiệp chỉ lấy từ ?type=; thiếu thì Studio hỏi người dùng trước khi tạo.
         cardMode: search.get("type"),
-        user: state.user,
+        user: designUser,
         api,
         navigate,
         toast,
@@ -440,6 +501,30 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (generation !== renderGeneration) return;
       routeController = mountInboxLanding(main, { api, code: id, user: () => state.user, requireLogin, navigate });
       await routeController.ready;
+    } else if (route === 'studio' && id === 'creator' && segments[2] === 'statement' && segments.length === 3) {
+      if (!requireLogin(location.pathname)) return;
+      const flags = await creatorFlags();
+      if (generation !== renderGeneration) return;
+      if (!flags.simulation || state.user.role !== 'sender') return navigate('/studio', { replace: true });
+      const { mountStatement } = await import('../features/creator/market.js');
+      if (generation !== renderGeneration) return;
+      showPage('<div data-statement></div>');
+      const life = new AbortController();
+      routeController = { dispose: () => life.abort() };
+      await mountStatement(main.querySelector('[data-statement]'), { api: creatorApi(state.user), signal: life.signal, navigate });
+    } else if (route === 'studio' && id === 'creator' && (segments.length === 2 || (segments.length === 3 && segments[2] === 'works'))) {
+      if (!requireLogin(location.pathname)) return;
+      const flags = await creatorFlags();
+      if (generation !== renderGeneration) return;
+      if (!flags.profiles || state.user.role !== 'sender') return navigate('/studio', { replace: true });
+      const mountCreator = segments[2] === 'works' && flags.assets
+        ? (await import('../features/creator/works.js')).mountWorks
+        : (await import('../features/creator/profile.js')).mountCreator;
+      if (generation !== renderGeneration) return;
+      const life = new AbortController();
+      chromeDisposers.push(() => life.abort());
+      showPage('<div data-creator-root></div>');
+      await mountCreator(main.querySelector('[data-creator-root]'), { api: creatorApi(state.user), user: state.user, navigate, signal: life.signal });
     } else if (route === "studio" && id === "inbox" && segments.length === 2) {
       if (!requireLogin(location.pathname)) return;
       const { mountInboxStudio } = await import('../features/inbox/inbox-studio.js');
@@ -464,14 +549,23 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
         const studioUser = state.user;
+        const record = studioUser.role === 'sender' ? await creatorAccess(studioUser).catch(() => null) : null;
+        const flags = record?.flags ?? {};
+        if (generation !== renderGeneration) return;
         // Admin không mua gói nên Studio không hiện dải sale.
         const buyer = studioUser.role !== 'admin';
-        main.innerHTML = (buyer ? '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' : '') + dashboard();
-        if (buyer) {
-          const saleLife = new AbortController();
-          chromeDisposers.push(() => saleLife.abort());
-          mountHomeSale(main, api, saleLife.signal, 'studio');
-        }
+        main.innerHTML = (buyer ? '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' : '') +
+          dashboard(flags.profiles, flags.simulation,
+            { join: record?.profile === null, library: record?.canUsePersonalAssets === true });
+        const studioLife = new AbortController();
+        chromeDisposers.push(() => studioLife.abort());
+        if (buyer) mountHomeSale(main, api, studioLife.signal, 'studio');
+        const client = creatorApi(studioUser);
+        main.querySelector('[data-studio-library]')?.addEventListener('click', async () => {
+          const { openLibrary } = await import('../features/creator/library.js');
+          if (state.user !== studioUser || studioLife.signal.aborted) return;
+          openLibrary({ api: { ...client, access: options => creatorAccess(studioUser, options) }, signal: studioLife.signal });
+        }, { signal: studioLife.signal });
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,
           recoverDraft: ({ id, cardMode, cardSet }) => {
@@ -511,18 +605,30 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       await routeController.ready;
     } else if (route === "admin") {
       const path = `/${segments.join('/')}`;
-      const enabled = adminSections.find(section => section.href === path);
+      const flags = state.user?.role === 'admin' ? await creatorFlags() : {};
+      if (generation !== renderGeneration) return;
+      const sections = flags.profiles || flags.simulation ? [...adminSections, {
+        href: '/admin/community', labelKey: 'creator.review', iconName: 'user',
+        async mount(host, options) {
+          const { mountCommunityAdmin } = await import('../features/creator/admin.js');
+          if (!options.isCurrent()) return;
+          const life = new AbortController();
+          chromeDisposers.push(() => life.abort());
+          await mountCommunityAdmin(host, { api: creatorApi(options.user), user: options.user, flags, signal: life.signal });
+        },
+      }] : adminSections;
+      const enabled = sections.find(section => section.href === path);
       let adminContent;
       const renderAdmin = content => {
         if (generation !== renderGeneration) return;
         if (adminContent) adminContent.innerHTML = content;
         else {
-          showPage(adminWorkspace(path, content, { enabled: adminSections }));
+          showPage(adminWorkspace(path, content, { enabled: sections }));
           adminContent = main.querySelector('.admin-workspace__content');
           // Khung quản trị sống cùng lượt hiển thị này: đổi trang thì gỡ phím tắt và yêu cầu đang chờ.
           const chrome = new AbortController();
           chromeDisposers.push(() => chrome.abort());
-          mountAdminChrome(main.querySelector('.admin-workspace'), { api, navigate, enabled: adminSections, signal: chrome.signal });
+          mountAdminChrome(main.querySelector('.admin-workspace'), { api, navigate, enabled: sections, signal: chrome.signal });
         }
       };
       if (state.user?.role !== "admin") {

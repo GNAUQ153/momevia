@@ -1,3 +1,4 @@
+import { surfaceControl } from './surface-control.js';
 import { t } from '../../../core/i18n.js';
 import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
 import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, cardPages, CARD_CHOICES, CARD_SIZE, ENVELOPE_SIZE, cardTemplate, elementId, itemRotation, pageViewCard, stickerById } from '../../../shared/card-studio/index.js';
@@ -21,6 +22,7 @@ function envelopePanel(api, set) {
     read: design => design.envelope.patternColor, write: write('patternColor') });
   return [
     section(null,
+      surfaceControl(api, set, 'envelope'),
       set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value)]),
         read: design => design.envelope.shape, write: write('shape') })),
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
@@ -35,6 +37,7 @@ function envelopePanel(api, set) {
       } })),
     section(null,
       ...paperMenus(set, design => design.envelope, write),
+      surfaceControl(api, set, 'liner'),
       folded('cardStudio.tf.section.liner', ...linerPanel(api, set))),
   ];
 }
@@ -78,6 +81,7 @@ function backgroundPanel(api, set) {
   const write = key => value => api.update(design => { design.background[key] = value; }, label, { merge: `background.${key}` });
   const template = cardTemplate(api.design().templateId);
   return [section(null,
+    surfaceControl(api, set, 'background'),
     html('p', 'cs-panel__lead', t('cardStudio.background.lead')),
     set.add(choices({ label: t('cardStudio.background.kind'), columns: 3, options: api.resourceOptions('background', CARD_CHOICES.background.map(value => [value, t(`cardStudio.option.background.${value}`), patternArt(value)])),
       read: design => design.background.kind, write: write('kind') })),
@@ -136,7 +140,11 @@ function effectsPanel(api, set) {
   const heading = background.node.querySelector('.cs-field__label');
   heading.append(count);
   heading.after(set.add({ node: clear, update(design) {
-    const total = cardBackgroundEffect(design).kinds.length;
+    const effect = cardBackgroundEffect(design);
+    const total = effect.kinds.length;
+    const name = t(effect.assetId ? 'creator.surface.builtIn' : 'cardStudio.effects.background');
+    heading.firstChild.textContent = name;
+    background.node.querySelector('.cs-choices').setAttribute('aria-label', name);
     count.textContent = String(total);
     clear.disabled = !total;
   } }));
@@ -153,6 +161,7 @@ function effectsPanel(api, set) {
       intensity('openEffect', design => design.openEffect.intensity),
       set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
     section(null,
+      surfaceControl(api, set, 'backgroundEffect'),
       set.add(background),
       intensity('backgroundEffect', design => cardBackgroundEffect(design).intensity)))];
 }

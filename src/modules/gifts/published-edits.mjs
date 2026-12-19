@@ -53,7 +53,7 @@ export async function startContentEdit(service, actor, gift, body, systemLimit) 
   const now = new Date().toISOString();
   const design = {
     id: randomUUID(), ownerId: actor.sub, title: repairDraftTitle(gift.title || gift.templateTitle), source: { kind: 'blank' },
-    provenance: { adapter: 'blank', publishedEdit: { giftId: gift.id, slug: gift.slug,
+    provenance: { adapter: 'blank', artworkIds: document.assets.map(ref => ref.assetId), ...(gift.paidCommunity && { paidCommunity: true }), publishedEdit: { giftId: gift.id, slug: gift.slug,
       contentRevision: contentRevision(gift), eventVersion: eventVersion(gift) } },
     policy: { kind: 'sender-basic', lockedElements: {} }, revision: 1, document, documentHash: hash(document),
     createdAt: now, updatedAt: now, archivedAt: null,

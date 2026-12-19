@@ -29,7 +29,7 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, inboxIntent, authenticateGuest } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary = null, creator = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, inboxIntent, authenticateGuest } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
@@ -254,6 +254,10 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       catalogEditor: Boolean(catalogPath),
       commit,
       upload: uploadPhoto,
+      creatorLibrary: !catalogPath && !isGuest && !design.publishedEdit ? creatorLibrary : null,
+      exportAsset: !catalogPath && !design.publishedEdit && creator ? exportAsset : null,
+      resourceIntent: !catalogPath && !design.publishedEdit && creator
+        ? (trigger, options) => openTemplatePublication(trigger, options).catch(warn) : null,
       canUploadDesignMedia: isAdmin,
       openStickerLibraryUpload: isAdmin ? safe(openStickerLibraryUpload) : null,
       uploadAudio,
@@ -271,6 +275,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
       flushSave: safe(flushSave),
       backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : isGuest ? 'guestDraft.back' : 'editor.actions.studio'),
       publishLabel: canPublish() ? publishLabel() : null,
+      publishTemplate: !catalogPath && !design.publishedEdit && (isGuest || Boolean(creator)),
       saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : isGuest ? message('guestDraft.save') : null,
     });
     main.replaceChildren(node("section", { class: "cs-workspace" }, studio.element));
@@ -385,6 +390,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
         if (disposed) return;
         toast(message('guestDraft.done'));
         if (guestIntent.action === 'publish') await safe(publish)();
+        if (guestIntent.action === 'community') main.querySelector('[data-editor-action="publish-template"]')?.click();
         return;
       }
       const kind = `${cardSet ?? "blank"}:${cardMode}` + (inboxIntent ? `:inbox:${inboxIntent.code}` : '');
@@ -473,6 +479,22 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     if (guest) return guest.prompt('save');
     if (!session) throw new Error(t("editor.save.notReady"));
     return session.save(options ?? { force: !hasDefinition && session.revision === design.revision });
+  }
+
+  async function exportAsset(id, current) {
+    const saved = await flushSave();
+    if (disposed || !current()) return null;
+    if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
+    const url = '/api/designs/creator/designs/' + encodeURIComponent(design.id) + '/assets/' + encodeURIComponent(id) +
+      '/download?revision=' + saved.revision;
+    const response = await fetch(url, { signal, cache: 'no-store' });
+    if (!response.ok) throw new Error(t(response.status === 403 ? 'creator.downloadRestricted' : 'errors.unavailable'));
+    const body = await response.blob();
+    if (disposed || !current()) return null;
+    const filename = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get('content-disposition') || '')?.[1];
+    const timing = response.headers.get('x-momevia-effect-timing');
+    return { file: new File([body], filename ? decodeURIComponent(filename) : id, { type: body.type }),
+      playback: timing ? JSON.parse(timing) : undefined };
   }
 
   function openPreview() {
@@ -662,6 +684,36 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     return true;
   }
 
+  let openingPublication = false;
+  async function openTemplatePublication(target, { preview, sale = false } = {}) {
+    if (guest) return guest.prompt('community');
+    if (!creator || catalogPath || design.publishedEdit || openingPublication) return;
+    openingPublication = true;
+    try {
+      const { openCreatorIntent } = await import('../features/creator/publication.js');
+      if (disposed) return;
+      const prepare = async () => {
+        const studioDocument = store.get().document;
+        if (design.source?.kind !== 'blank' || studioDocument.cardStudio.templateId ||
+          ['selectedCardTemplate', 'communityVersion', 'regift', 'derived', 'publishedEdit'].some(key => design.provenance?.[key])) {
+          throw new Error(t('creator.originalOnly'));
+        }
+        const saved = await flushSave();
+        if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
+        const { openDraftPublication } = await import('../features/creator/works.js');
+        if (!disposed) openDraftPublication(target, { api: creator.api, signal,
+          draft: { id: design.id, revision: saved.revision, title: store.get().title } });
+      };
+      await openCreatorIntent({
+        trigger: target, signal, access: creator.access, preview,
+        ...(sale ? { sale: { api: creator.api }, onFree: prepare, async proceed() {
+          const { openBundles } = await import('../features/creator/bundles.js');
+          if (!disposed) openBundles(target, { api: creator.api, signal });
+        } } : { proceed: prepare }),
+      });
+    } finally { openingPublication = false; }
+  }
+
   async function action(name, target) {
     if (name === "studio") return navigate(backPath);
     if (name === "load-retry") {
@@ -698,6 +750,7 @@ export function mountDesigner(main, { id = null, cardSet = null, cardMode = null
     if (name === "redo") return store.redo();
     if (name === "retry-save" || name === "save-draft") return flushSave();
     if (name === "preview") return openPreview();
+    if (name === 'publish-template') return openTemplatePublication(target);
     if (name === "publish") return publish();
     if (name === 'keep-local' || name === 'keep-remote')
       return session.resolveOverlap(name === 'keep-local' ? 'local' : 'remote');

@@ -179,8 +179,10 @@ export async function guestSession({ draft, store, signal, markStatus, authentic
       const options = [['login', exit ? 'guestDraft.loginSave' : 'shell.pages.login'],
         ['register', 'auth.register.switch'], ['stay', 'guestDraft.continue']];
       if (exit) options.push(['delete', 'guestDraft.discard']);
-      const result = await choose(signal, exit ? 'guestDraft.leave' : action === 'publish' ? 'guestDraft.publish' : 'guestDraft.login',
-        failure || (exit ? 'guestDraft.leaveHint' : 'guestDraft.hint'), options, 'stay');
+      const community = action === 'community';
+      const result = await choose(signal, exit ? 'guestDraft.leave' : action === 'publish' ? 'guestDraft.publish'
+        : community ? 'creator.publishTemplate' : 'guestDraft.login',
+        failure || (exit ? 'guestDraft.leaveHint' : community ? 'creator.publishAfterSignIn' : 'guestDraft.hint'), options, 'stay');
       if (signal.aborted || result === 'stay') return;
       if (result === 'delete') {
         const confirmed = await choose(signal, 'guestDraft.confirmDelete', 'guestDraft.deleteHint',

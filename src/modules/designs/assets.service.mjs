@@ -19,6 +19,8 @@ export function stableAssetId(ownerId, designId, mutationId) {
   hex[12] = '5'; hex[16] = '8'; const h = hex.join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+// A separate UUID namespace identifies template-bound files without changing backup key formats.
+export const artworkStorageKey = (ownerId, id) => stableAssetId(ownerId, id, 'community-artwork') + '.png';
 export class AssetsService {
   constructor(designs) { this.designs = designs; }
   view(asset) { return { id: asset.id, assetId: asset.id, status: asset.status, mime: asset.mime, bytes: asset.bytes, width: asset.width, height: asset.height }; }

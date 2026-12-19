@@ -26,7 +26,7 @@ function emptyState(symbol, title, hint, action = '') {
 }
 
 export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
-  function dashboard() {
+  function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false } = {}) {
     return `<section class="studio-space__hero"><div class="container studio-space__hero-inner">
       <div class="studio-space__intro">
         <p class="studio-space__greeting">${text('studio.space.welcome', { name: state.user.name })}</p>
@@ -34,6 +34,9 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         <div class="studio-space__hero-actions">
           <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
           <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text('studio.space.hero.explore')}</a>
+          ${simulation ? `<a class="btn btn--outline" href="/studio/creator/statement" data-link>${icon('receipt', 18)} ${text('creator.statement')}</a>` : ''}
+          ${library ? `<button type="button" class="btn btn--outline" data-studio-library>${icon('image', 18)} ${text('creator.library')}</button>` : ''}
+          ${creatorEnabled ? `<a class="btn btn--outline" href="/studio/creator" data-link>${icon('user', 18)} ${text(join ? 'creator.join' : 'creator.entry')}</a>` : ''}
           <a class="btn btn--outline" href="/studio/inbox" data-link>${icon('inbox', 18)} ${text('inbox.studio.title')}</a>
         </div>
       </div>

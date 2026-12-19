@@ -7,7 +7,7 @@ import { mountCardReply } from '../../gifts/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/recipient-naming.js';
-import { CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardOpeningEffects, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
+import { clearSurfaceImage, CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardOpeningEffects, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
@@ -371,6 +371,7 @@ export class CardStudio {
           const gift = templateId === 'randomGift';
           const card = { ...design.card, elements: gift ? [newElement('randomGift', design)] : detailPageElements(templateId, { design, copy: t }) };
           delete card.ink;
+          clearSurfaceImage(card);
           for (const item of card.elements) {
             if (item.type === 'text') item.props.font = preferredResource('font', CARD_CHOICES.font, item.props.font);
           }
@@ -480,6 +481,30 @@ export class CardStudio {
       uploadPhoto: file => studio.#host.upload(file),
       canUploadDesignMedia: Boolean(studio.#host.canUploadDesignMedia),
       openStickerLibraryUpload: studio.#host.openStickerLibraryUpload,
+      creatorLibrary: studio.#host.creatorLibrary,
+      exportAsset: studio.#host.exportAsset,
+      resourceIntent: studio.#host.resourceIntent,
+      replaceSticker(id, previous, assetId) {
+        update((design, document) => {
+          const item = find(design, id);
+          if (!item || item.type !== 'sticker' || item.props.assetId !== previous) return;
+          declareImages(document, [assetId]);
+          item.props.assetId = assetId;
+          releaseUnusedAssets(document, [previous]);
+        }, t('cardStudio.history.sticker'));
+      },
+      editSurface(target, edit, options) {
+        update((design, document) => {
+          if (target === 'backgroundEffect') design.backgroundEffect ??= cardBackgroundEffect(design);
+          const surface = target === 'card' ? studio.#page(design) : design[target];
+          const previous = surface.assetId;
+          edit(surface);
+          if (surface.assetId) declareImages(document, [surface.assetId]);
+          if (previous && surface.assetId !== previous) releaseUnusedAssets(document, [previous]);
+        }, t('creator.surface.' + target), options);
+      },
+      pageKey: () => [studio.#pageId, studio.#detailsPage, studio.#tab].join(':'),
+      signal: studio.#signal,
       catalogTopics: studio.#host.catalogTopics,
       publishedEdit: studio.#host.publishedEdit,
       publishedReply: studio.#host.publishedReply,
@@ -548,6 +573,7 @@ export class CardStudio {
           if (kind === 'blank') {
             card.elements = [];
             delete card.ink;
+            clearSurfaceImage(card);
           }
           else for (const { props } of card.elements) {
             if (props.binding !== 'message') continue;
@@ -652,6 +678,7 @@ export class CardStudio {
             design.pages ??= cardPages(design);
             const card = { ...design.card, elements: [model] };
             delete card.ink;
+            clearSurfaceImage(card);
             design.pages.push({ id: extraPage, title: t('cardStudio.tf.utility.' + kind), card, detailTheme: 'main' });
             return;
           }
@@ -900,6 +927,7 @@ export class CardStudio {
         html('div', 'cs-topbar__actions',
           this.#host.saveLabel ? action('save-draft', this.#host.saveLabel, { icon: 'save', compact: true, className: 'is-preview' }) : null,
           action('preview', message('cardStudio.top.preview'), { icon: 'eye', compact: true, className: 'is-preview' }),
+          this.#host.publishTemplate ? action('publish-template', message('creator.publishTemplate'), { icon: 'upload', compact: true, className: 'is-preview' }) : null,
           this.#host.publishLabel ? action('publish', this.#host.publishLabel, { icon: 'send', className: 'is-primary editor-primary' }) : null)));
   }
 
@@ -1332,7 +1360,7 @@ export class CardStudio {
     // Nhạc nền phát thử khi Mở thử phong thư; sang thiệp chính hay chi tiết thì dừng để soạn trong yên tĩnh.
     if (name !== 'envelope') this.#experience.stopMusic();
     // Thiệp chính và nội dung chi tiết đặt trên cùng phông nền với phong thư, như người nhận thấy.
-    applyBackground(this.#canvasView, this.#document().cardStudio.background);
+    applyBackground(this.#canvasView, this.#document().cardStudio.background, this.#host.assetUrl);
     this.#syncStages();
     this.#envelopeTools.hidden = name !== 'envelope';
     if (name === 'envelope') this.#cardOpenedFromEnvelope = false;
@@ -1713,7 +1741,7 @@ export class CardStudio {
       this.#experience.reset({ restoreFocus: false });
     }
     this.#experience.render(document);
-    if (changed && (opening.length || background.kinds.length)) {
+    if (changed && (opening.length || background.kinds.length || background.assetId)) {
       this.#effectPreviewFrame = requestAnimationFrame(() => {
         this.#effectPreviewFrame = null;
         if (this.#tab === 'effects' && !this.#signal.aborted) {
@@ -1867,6 +1895,37 @@ export class CardStudio {
         this.#panelTitle.append(caption('span', 'cs-panel__mobile-title', message('cardStudio.panel.envelope')));
       }
       this.#panel = this.#tab === 'draw' ? inkPanel(this.#inkSettings) : buildPanel(this.#tab, this.#api);
+      if (this.#tab === 'draw' && this.#host.creatorLibrary) {
+        const save = html('button', 'btn btn--outline', t('creator.saveInk'));
+        const download = html('button', 'btn btn--outline', t('creator.download'));
+        save.type = download.type = 'button';
+        const share = html('button', 'btn btn--outline', t('creator.shareFreeAsset'));
+        const sell = html('button', 'btn btn--outline', t('creator.sellInBundle'));
+        share.type = sell.type = 'button';
+        const actions = html('div', 'cs-creator-row', save, download, share, sell);
+        actions.hidden = true;
+        this.#panel.nodes[0].append(actions);
+        void this.#host.creatorLibrary.then(client => { if (client?.personal) actions.hidden = false; });
+        const selectInk = async useLibrary => {
+          try {
+            const strokes = structuredClone(this.#page(this.#document().cardStudio).ink ?? []);
+            if (!strokes.length) throw new Error(t('creator.noInk'));
+            const { inkFile } = await import('../../creator/ink.js');
+            if (this.#signal.aborted || !actions.isConnected) return;
+            if (useLibrary) {
+              const { openLibrary } = await import('../../creator/library.js');
+              if (actions.isConnected) openLibrary({ api: await this.#host.creatorLibrary, signal: this.#signal, ink: () => inkFile(strokes) });
+            } else {
+              const [{ downloadFile }, file] = await Promise.all([import('./surface-control.js'), inkFile(strokes)]);
+              if (actions.isConnected) downloadFile(file);
+            }
+          } catch (error) { this.#host.onError(error); }
+        };
+        save.addEventListener('click', () => void selectInk(true));
+        download.addEventListener('click', () => void selectInk(false));
+        share.addEventListener('click', () => void this.#host.resourceIntent?.(share));
+        sell.addEventListener('click', () => void this.#host.resourceIntent?.(sell, { sale: true }));
+      }
       if (pageTools) {
         const name = html('span', 'cs-panel__page-name');
         this.#panelTitle.append(this.#panel.set.add({ node: name, update: () => {
@@ -1994,6 +2053,6 @@ export class CardStudio {
       this.#envStickers?.sync();
     }
     // Đổi phông nền: khung thiết kế đổi ngay, không giữ màu cũ đến lần đổi tab sau.
-    applyBackground(this.#canvasView, design.background);
+    applyBackground(this.#canvasView, design.background, this.#host.assetUrl);
   }
 }

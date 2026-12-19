@@ -103,7 +103,7 @@ export function renderExploreSetPreview(host, template, signal) {
   const face = html('div', 'design-set-preview__face', card);
   const scene = html('div', 'design-set-preview__scene', envelope.element, face);
   const preview = html('div', 'design-set-preview', scene);
-  applyBackground(preview, design.background);
+  applyBackground(preview, design.background, assetUrl);
   host.inert = true;
   host.replaceChildren(preview);
 

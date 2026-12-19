@@ -6,6 +6,7 @@ import { button, choiceMenu, choices, section, textInput, toggle } from './contr
 import { canRecordVideo, captureMedia } from './camera.js';
 import { icon } from './icons.js';
 import { planNote, itemSetting } from './panel-controls.js';
+import { assetDownload } from './surface-control.js';
 
 function attachControl(api, set, key, accept, label, current, extra = []) {
   const file = html('input');
@@ -22,12 +23,14 @@ function attachControl(api, set, key, accept, label, current, extra = []) {
   const status = html('p', 'cs-panel__note');
   status.setAttribute('role', 'status');
   const remove = button(t('cardStudio.packet.remove'), () => api.setItem(key, null), { icon: icon('trash', 16) });
+  const download = assetDownload(api, design => design.items[key]?.assetId);
   const node = html('div', 'cs-section',
-    html('div', 'cs-button-row', button(t(label), () => file.click(), { icon: icon('upload', 16) }), ...extra.filter(Boolean), remove),
+    html('div', 'cs-button-row', button(t(label), () => file.click(), { icon: icon('upload', 16) }), ...extra.filter(Boolean), remove, download.node),
     file, status);
   return set.add({ node, update(design) {
     remove.hidden = !design.items[key];
     status.textContent = current(design.items[key]);
+    download.update(design);
   } });
 }
 
@@ -76,6 +79,7 @@ function musicPanel(api, set) {
   const upload = button(t('cardStudio.music.upload'), () => file.click(), { icon: icon('upload', 16) });
   const listen = button(t('cardStudio.music.listen'), () => api.playOpen(), { icon: icon('play', 16) });
   const remove = button(t('cardStudio.music.remove'), () => api.removeMusic(), { icon: icon('trash', 16) });
+  const download = assetDownload(api, design => design.music?.assetId);
   const status = html('p', 'cs-panel__note');
   status.setAttribute('role', 'status');
   const name = textInput({ label: t('cardStudio.music.title'), max: CARD_MUSIC_LIMITS.title,
@@ -88,11 +92,12 @@ function musicPanel(api, set) {
     api.planLocked('music') ? planNote(api, 'cardStudio.plan.musicNote') : null,
     set.add(choiceMenu({ label: t('cardStudio.music.library'), options: tracks, placeholder: t('cardStudio.music.pick'),
       read: design => design.music?.trackId, write: trackId => api.setMusicTrack(trackId) })),
-    set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove), file, status), update(design) {
+    set.add({ node: html('div', 'cs-section', html('div', 'cs-button-row', upload, listen, remove, download.node), file, status), update(design) {
       const music = design.music;
       const pending = api.musicPending();
       upload.disabled = pending;
       listen.hidden = remove.hidden = !music;
+      download.update(design);
       status.classList.toggle('visually-hidden', !pending && Boolean(music?.trackId));
       status.textContent = pending ? t('cardStudio.music.pending')
         : music?.trackId ? t('cardStudio.music.current', { name: tracks.find(([id]) => id === music.trackId)?.[1] ?? t(soundtrackById(music.trackId).titleKey) })
@@ -162,14 +167,16 @@ function videoPanel(api, set) {
   const poster = html('img', 'cs-poster-thumb');
   poster.alt = '';
   const cover = button(t('cardStudio.tf.poster'), () => input.click(), { icon: icon('upload', 16) });
+  const download = assetDownload(api, design => design.items.video?.posterId);
   return [section(null, lead, blank,
     attachControl(api, set, 'video', 'video/webm,.webm', 'cardStudio.videoItem.upload',
       item => t(item?.empty ? 'cardStudio.videoItem.noClip' : item ? 'cardStudio.tf.videoReady' : 'cardStudio.tf.videoEmpty'),
       [canRecordVideo() ? cameraButton(api, 'video', 'video', 'cardStudio.camera.recordVideo', 'video') : null]),
-    set.add({ node: html('div', 'cs-section', cover, input, poster), update(design) {
+    set.add({ node: html('div', 'cs-section', cover, input, poster, download.node), update(design) {
       cover.hidden = !design.items.video;
       const id = design.items.video?.posterId;
       poster.hidden = !id;
+      download.update(design);
       if (id) poster.src = api.assetUrl(id);
       else poster.removeAttribute('src');
     } }))];

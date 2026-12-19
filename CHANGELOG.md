@@ -1,3 +1,40 @@
+## Unreleased - Tài nguyên cá nhân và gói Creator (2026-12-18)
+
+- Mở thư viện riêng cho Sender, thêm tải tệp đủ quyền trong Card Studio và giữ quy trình gửi thiệp cá nhân.
+- Thêm Công khai mẫu vào Card Studio, dùng bản nháp đã lưu và quy trình Creator hiện có.
+- Thêm gói nhiều mẫu và tài nguyên có một giá, kiểm duyệt theo phiên bản và mua mô phỏng trong môi trường kiểm thử.
+
+## Unreleased - Thanh lọc Khám phá (2026-12-18)
+
+- Gộp danh sách mẫu, đưa tìm kiếm và các bộ lọc vào bảng Lọc mẫu thiệp, điều chỉnh kích thước và độ tương phản.
+
+## Unreleased - Cập nhật hồ sơ và hiệu ứng Creator (2026-12-18)
+
+- Cập nhật quyết định duyệt trên trang hồ sơ Creator đang mở và giữ các trường đang sửa.
+- Cho phép Creator thêm hiệu ứng nền từ WebP động hoặc GIF, chỉnh tốc độ và xem chuyển động trên thiệp.
+
+## Unreleased - Nhật ký Cộng đồng Creator (2026-12-18)
+
+- Thêm bộ lọc trực tiếp theo nhóm hoạt động, ảnh thu nhỏ và liên kết xem ảnh trong nhật ký quản trị Cộng đồng Creator.
+
+## Unreleased - Công cụ ảnh Creator và Khám phá chung (2026-12-18)
+
+- Hiển thị mẫu Momevia và mẫu Creator trong một lưới Khám phá với tìm kiếm, lọc nguồn, giá và phân trang chung.
+- Thêm tải ảnh, cắt và xoay sticker trong Card Studio. Creator có thể dùng ảnh cho giấy thiệp, phong thư, lớp lót, phông nền, vật phẩm và hiệu ứng chuyển động.
+- Giữ riêng ảnh mặc định. Creator gửi duyệt từng ảnh và chọn ảnh đã duyệt để đi kèm mẫu. Sender nhận bản sao gắn với thiết kế khi dùng mẫu.
+
+## Unreleased - Ảnh đại diện và quản trị cộng đồng (2026-12-18)
+
+- Cho phép Creator tải ảnh đại diện hoặc chọn hình có sẵn. Ảnh công khai sau khi hồ sơ được duyệt.
+- Chia trang Cộng đồng Creator của Admin thành các mục, ưu tiên hồ sơ chờ duyệt và dùng một nút làm mới cho mục đang xem.
+
+## Unreleased - Không gian Creator (2026-12-17)
+
+- Thêm hồ sơ tác giả, thư viện sticker riêng, gửi duyệt và dùng mẫu cộng đồng sau cờ tính năng. Giữ quyền Sender, Admin và luồng Gói thiệp hiện tại.
+- Làm sạch thông tin riêng và giữ khung ảnh trống khi tặng lại thiệp. Bản đã gửi được giữ nguyên.
+- Bổ sung mô phỏng đăng ký năm, đơn mẫu, đối soát và sổ Creator trong môi trường thử nghiệm cô lập.
+- Cần migration `052_creator_community` (một bảng mới, không đổi dữ liệu cũ), chạy sau `051_card_plan_vouchers`.
+
 ## Unreleased - Mã giảm giá khi mua Gói thiệp (2026-12-18)
 
 - Cập nhật 19/12: thiết kế lại hộp thoại mua Gói thiệp cho thoáng. Trên máy tính chia hai cột phẳng: trái là quyền lợi, phải là số người nhận, mã giảm giá và thanh toán; xem hết trong một màn hình, không phải cuộn. Trên điện thoại, tổng tiền và nút Thanh toán luôn nằm ở đáy. Bỏ các khung lồng nhau, khoảng cách theo thang 8/16/24/32px, câu chữ ngắn hơn, chi tiết giá chỉ hiện khi mua thêm người hoặc dùng mã. Hộp thoại "Tạm dừng mua" dùng cùng kiểu. Deploy Railway trước, rồi tới Hostinger.

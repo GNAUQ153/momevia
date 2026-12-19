@@ -1,3 +1,4 @@
+import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
 import { MySqlClient } from "../../infrastructure/mysql/client.mjs";
 import { mysqlDate } from "../../infrastructure/mysql/datetime.mjs";
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
@@ -83,14 +84,14 @@ export class MySqlDesignsRepository {
     if (!row) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
     return Number(row.revision);
   }
-  async get(ownerId, id) {
+  async get(ownerId, id, { includeArchived = false } = {}) {
     const [rows] = await this.client.execute(
-      "SELECT * FROM designs WHERE id=? AND owner_id=? AND archived_at IS NULL LIMIT 1",
+      'SELECT * FROM designs WHERE id=? AND owner_id=?' + (includeArchived ? '' : ' AND archived_at IS NULL') + ' LIMIT 1',
       [id, ownerId],
     );
     return designFromRow(rows[0]);
   }
-  async create(ownerId, mutationId, requestHash, design, assets = []) {
+  async create(ownerId, mutationId, requestHash, design, assets = [], prepareCopies) {
     return canvasTransaction(this.client, async (tx) => {
       await lockOwner(tx, ownerId);
       const [requests] = await tx.execute(
@@ -105,6 +106,10 @@ export class MySqlDesignsRepository {
         );
         if (!rows[0] || rows[0].archived_at) throw canvasError(404, 'DESIGN_NOT_FOUND', 'Không tìm thấy thiết kế.');
         return { design: designFromRow(rows[0]), replayed: true };
+      }
+      if (prepareCopies) {
+        const [[usage]] = await tx.execute("SELECT COALESCE(SUM(bytes),0) bytes FROM design_assets WHERE owner_id=? AND status<>'removed'", [ownerId]);
+        assets = await prepareCopies(AUDIO_LIMITS.ownerBytes - Number(usage.bytes));
       }
       await tx.execute(
         `INSERT INTO designs

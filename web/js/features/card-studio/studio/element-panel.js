@@ -1,3 +1,4 @@
+import { assetDownload, editUploadedSticker } from './surface-control.js';
 import { googleMapsEmbedUrl } from '../../../shared/card-studio/map.js';
 import { isMapsLink } from '../../../shared/card-studio/model.js';
 import { utilityDateTime } from '../render/utilities.js';
@@ -58,6 +59,7 @@ export function elementPanel(model, api) {
     file.hidden = true;
     file.dataset.photoUpload = '';
     file.addEventListener('change', () => { const [chosen] = file.files; file.value = ''; if (chosen) void api.replacePhoto(model.id, chosen); });
+    const download = set.add(assetDownload(api, design => read(design, 'assetId'), { saveImage: true }));
     nodes.push(section(t('cardStudio.photo.title'),
       html('p', 'cs-panel__note', t('cardStudio.photo.hint')),
       // Khung ảnh trên thiệp nhận ảnh kéo thả, nhấp đúp và Backspace giống khung ảnh sticker.
@@ -66,7 +68,7 @@ export function elementPanel(model, api) {
         hasPhoto ? button(t('cardStudio.photo.remove'), () => api.updateElement(model.id, item => {
           item.props.assetId = null;
           delete item.props.occasionPhoto;
-        }, 'photo', false)) : null), file,
+        }, 'photo', false)) : null, download), file,
       set.add(choiceMenu({ label: t('cardStudio.photo.frame'), read: design => read(design, 'frame'), write: prop('frame', false),
         options: api.resourceOptions('frame', CARD_CHOICES.frame.map(value => [value, t(`cardStudio.option.frame.${value}`), frameArt(value)])) })),
       set.add(textInput({ label: t('cardStudio.photo.caption'), max: 240, read: design => read(design, 'caption') ?? '', write: prop('caption') }))));
@@ -87,7 +89,8 @@ export function elementPanel(model, api) {
     if (stickerById(model.props.sticker)?.motion) nodes.push(set.add(loopControl(api, model, 'card')));
     if (model.props.sticker === 'instant-print') nodes.push(set.add(printPhotoControl(api, model, 'card')));
     if (sticker?.photoWindow) nodes.push(set.add(framePhotoControl(api, model, 'card')));
-    if (sticker?.src) nodes.push(set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) })));
+    if (model.props.sticker === UPLOADED_STICKER && api.creatorLibrary) nodes.push(editUploadedSticker(api, model, 'card'));
+    if (sticker?.src || model.props.sticker === UPLOADED_STICKER) nodes.push(set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) })));
   } else if (model.type === 'utility' && ['calendar', 'dateTime', 'save-date', 'countdown', 'map'].includes(model.props.kind)) {
     nodes.push(utilityEditor(api, set, model, read, prop));
   } else if (model.type === 'utility') {

@@ -4,6 +4,8 @@ import { repairElementGroups } from './element-groups.js';
 import { EVENT_ARTWORK_LABEL } from './event-media.js';
 import { emptyPrediction, PREDICTION_KIND } from './prediction.js';
 import { canonicalText } from '../locale.js';
+import { clearBackgroundImageEffect, clearSurfaceImage, createDetailBlock } from '../card-studio/model.js';
+import { REPLY_COPY } from '../card-studio/reply-card.js';
 import { UPLOADED_STICKER } from '../card-studio/managed-stickers.js';
 
 export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
@@ -18,9 +20,45 @@ export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   const card = document.cardStudio;
   if (card) {
     delete card.items.paper;
-    const reusable = element => element.props.sticker !== UPLOADED_STICKER;
-    for (const page of [card.card, ...(card.pages ?? []).map(page => page.card).filter(Boolean)])
+    delete card.envelope.letter;
+    for (const surface of [card.envelope, card.liner, card.background]) clearSurfaceImage(surface);
+    clearBackgroundImageEffect(card.backgroundEffect);
+    card.seal.text = '';
+    if (card.event) for (const key of Object.keys(card.event)) {
+      if (!['reply', 'rsvp'].includes(key)) delete card.event[key];
+    }
+    if (card.replyCard) for (const key of REPLY_COPY) delete card.replyCard[key];
+    if (card.details) {
+      const { layout, blocks } = card.details;
+      card.details = { ...(layout && { layout }), blocks: blocks.map(block => createDetailBlock(block.type, () => block.id)) };
+    }
+    if (card.music?.assetId) delete card.music;
+    else if (card.music) delete card.music.title;
+    for (const key of ['photo', 'video', 'countdown']) delete card.items[key];
+    if (card.items.record?.assetId) delete card.items.record;
+    for (const key of ['card', 'record', 'gift', 'sticker']) {
+      const item = card.items[key];
+      if (item) for (const field of ['title', 'intro', 'note', 'message']) delete item[field];
+    }
+    if (card.items.gift) for (const field of ['assetId', 'mode', 'prizes']) delete card.items.gift[field];
+    // Retain frame geometry, never reattach the previous sender's media.
+    const reusable = ({ type, props }) => {
+      if (props.sticker === UPLOADED_STICKER || type === 'randomGift') return false;
+      if (type === 'image') props.assetId = null;
+      if (type === 'text') props.text = '';
+      for (const key of ['caption', 'suffix', 'emphasis', 'photoAssetIds', 'videoAssetId']) delete props[key];
+      if (type === 'utility') {
+        for (const key of ['text', 'dateTime', 'endTime', 'link', 'venue', 'pin', 'center', 'correctAnswer', 'correctText', 'retryText'])
+          delete props[key];
+      }
+      return true;
+    };
+    for (const page of card.pages ?? []) page.title = '';
+    for (const page of [card.card, ...(card.pages ?? []).map(page => page.card).filter(Boolean)]) {
+      clearSurfaceImage(page);
+      delete page.ink;
       page.elements = page.elements.filter(reusable);
+    }
     card.envelope.stickers = card.envelope.stickers.filter(reusable);
     if (card.items.sticker?.stickerId === UPLOADED_STICKER) delete card.items.sticker;
     if (card.items.decor) card.items.decor.stickers = card.items.decor.stickers.filter(item => item.stickerId !== UPLOADED_STICKER);

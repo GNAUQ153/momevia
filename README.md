@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Cập nhật 19/12: thiết kế lại hộp thoại mua Gói thiệp cho thoáng. Trên máy tính chia hai cột phẳng: trái là quyền lợi, phải là số người nhận, mã giảm giá và thanh toán; xem hết trong một màn hình, không phải cuộn. Trên điện thoại, tổng tiền và nút Thanh toán luôn nằm ở đáy. Bỏ các khung lồng nhau, khoảng cách theo thang 8/16/24/32px, câu chữ ngắn hơn, chi tiết giá chỉ hiện khi mua thêm người hoặc dùng mã. Hộp thoại "Tạm dừng mua" dùng cùng kiểu. Deploy Railway trước, rồi tới Hostinger.
-- Trang quản trị có mục **Mã giảm giá** (`/admin/vouchers`): tạo mã giảm theo phần trăm, số lượt dùng, thời gian áp dụng (không bắt buộc) và công tắc "Dùng được khi đang sale" (mặc định tắt). Mỗi mã hiện số lượt đã dùng, số đơn chưa thanh toán xong, tiền thu và tiền đã giảm; sửa, tắt, bật lại được. Mã đã có đơn chỉ tắt được, không xoá được. Mọi thay đổi ghi vào nhật ký quản trị.
-- Cập nhật 19/12: ô "Mã giảm giá" luôn hiện trong hộp thoại mua gói, kể cả khi chưa có mã nào đang phát hành (trước đó ô tự ẩn). Nhập mã không có thì báo mã không đúng hoặc đã ngừng áp dụng. Chỉ cần deploy Railway.
-- Hộp thoại mua gói có ô "Mã giảm giá". Áp mã xong hiện dòng tiền giảm và tổng mới; lý do mã không dùng được hiện ngay dưới ô nhập. Gõ mã mà chưa bấm Áp dụng thì nút Thanh toán áp mã trước, chưa tạo đơn. Mã được giữ khi hộp thoại mở lại (giá vừa đổi hoặc quay lại từ payOS).
+- Mở thư viện riêng cho Sender, thêm tải tệp đủ quyền trong Card Studio và giữ quy trình gửi thiệp cá nhân.
+- Thêm Công khai mẫu vào Card Studio, dùng bản nháp đã lưu và quy trình Creator hiện có.
+- Thêm gói nhiều mẫu và tài nguyên có một giá, kiểm duyệt theo phiên bản và mua mô phỏng trong môi trường kiểm thử.
 
 **Các commit gần nhất trên `main`:**
 
+- `8b6a05e` - Merge pull request #101 from GNAUQ153/feat/creator-community (2026-12-19)
 - `e5c6765` - feat(card-plan): thiết kế lại hộp thoại mua gói thoáng hơn, hai cột phẳng (2026-12-19)
 - `4e843ee` - feat(card-plan): ô nhập mã giảm giá luôn hiện khi mua gói (2026-12-19)
 - `ffe8e2f` - feat(card-plan): mã giảm giá khi mua Gói thiệp, admin tạo mã và số lượt (2026-12-18)
 - `e81964b` - feat(admin): admin chỉ tạo và xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
 - `1eea87e` - feat(card-plan): thiết kế lại dải sale có đồng hồ đếm ngược, hộp thoại mua gói gọn hơn (2026-12-18)
-- `51fd6eb` - fix(card-plan): mở lại hộp thoại khi quay lại từ payOS, link thanh toán 10 phút (2026-12-18)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

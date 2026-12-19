@@ -554,9 +554,8 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         if (generation !== renderGeneration) return;
         // Admin không mua gói nên Studio không hiện dải sale.
         const buyer = studioUser.role !== 'admin';
-        main.innerHTML = (buyer ? '<div class="landing-sale-host sale-inset" data-home-sale hidden></div>' : '') +
-          dashboard(flags.profiles, flags.simulation,
-            { join: record?.profile === null, library: record?.canUsePersonalAssets === true });
+        main.innerHTML = dashboard(flags.profiles, flags.simulation,
+          { join: record?.profile === null, library: record?.canUsePersonalAssets === true, sale: buyer });
         const studioLife = new AbortController();
         chromeDisposers.push(() => studioLife.abort());
         if (buyer) mountHomeSale(main, api, studioLife.signal, 'studio');

@@ -26,8 +26,10 @@ function emptyState(symbol, title, hint, action = '') {
 }
 
 export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
-  function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false } = {}) {
-    return `<section class="studio-space__hero"><div class="container studio-space__hero-inner">
+  function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false, sale = false } = {}) {
+    // Dải sale nằm trong khung nội dung, cùng bề rộng và khoảng cách với Trang chủ và Khám phá.
+    const saleHost = sale ? '<div class="container"><div class="landing-sale-host landing-sale-host--page" data-home-sale hidden></div></div>' : '';
+    return `<section class="studio-space__hero">${saleHost}<div class="container studio-space__hero-inner">
       <div class="studio-space__intro">
         <p class="studio-space__greeting">${text('studio.space.welcome', { name: state.user.name })}</p>
         <h1>${text('shell.pages.studio')}</h1>

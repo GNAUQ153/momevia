@@ -37,6 +37,7 @@
 
 ## Unreleased - Mã giảm giá khi mua Gói thiệp (2026-12-18)
 
+- Cập nhật 19/12: dải sale ở Không gian của tôi nằm trong khung nội dung, cùng bề rộng và khoảng cách với Trang chủ và Khám phá. Trước đó dải sale tràn gần hết bề ngang và lộ một mảng nền riêng bên dưới.
 - Cập nhật 19/12: thiết kế lại hộp thoại mua Gói thiệp cho thoáng. Trên máy tính chia hai cột phẳng: trái là quyền lợi, phải là số người nhận, mã giảm giá và thanh toán; xem hết trong một màn hình, không phải cuộn. Trên điện thoại, tổng tiền và nút Thanh toán luôn nằm ở đáy. Bỏ các khung lồng nhau, khoảng cách theo thang 8/16/24/32px, câu chữ ngắn hơn, chi tiết giá chỉ hiện khi mua thêm người hoặc dùng mã. Hộp thoại "Tạm dừng mua" dùng cùng kiểu. Deploy Railway trước, rồi tới Hostinger.
 - Trang quản trị có mục **Mã giảm giá** (`/admin/vouchers`): tạo mã giảm theo phần trăm, số lượt dùng, thời gian áp dụng (không bắt buộc) và công tắc "Dùng được khi đang sale" (mặc định tắt). Mỗi mã hiện số lượt đã dùng, số đơn chưa thanh toán xong, tiền thu và tiền đã giảm; sửa, tắt, bật lại được. Mã đã có đơn chỉ tắt được, không xoá được. Mọi thay đổi ghi vào nhật ký quản trị.
 - Cập nhật 19/12: ô "Mã giảm giá" luôn hiện trong hộp thoại mua gói, kể cả khi chưa có mã nào đang phát hành (trước đó ô tự ẩn). Nhập mã không có thì báo mã không đúng hoặc đã ngừng áp dụng. Chỉ cần deploy Railway.

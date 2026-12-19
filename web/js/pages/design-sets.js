@@ -151,7 +151,7 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
 
 export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) {
   return `<section class="design-sets-page"><div class="container wrap">
-    <div class="landing-sale-host landing-sale-host--explore" data-home-sale hidden></div>
+    <div class="landing-sale-host landing-sale-host--page" data-home-sale hidden></div>
     <div data-explore-content>${exploreContent(templates, topics, featuredGroups)}</div>
   </div></section>`;
 }

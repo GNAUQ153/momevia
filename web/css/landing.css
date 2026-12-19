@@ -112,15 +112,12 @@
   text-decoration: none;
 }
 
-.sale-inset {
-  padding: 10px var(--layout-gutter);
-}
-
-.design-sets-page:has(.landing-sale-host--explore:not([hidden])) {
+/* Khám phá và Không gian của tôi: dải sale đứng đầu trang, trong khung nội dung. */
+:is(.design-sets-page, .studio-space__hero):has(.landing-sale-host--page:not([hidden])) {
   padding-block-start: clamp(10px, 1.6vw, 20px);
 }
 
-.landing-sale-host--explore:not([hidden]) {
+.landing-sale-host--page:not([hidden]) {
   margin-block-end: clamp(14px, 2vw, 22px);
 }
 

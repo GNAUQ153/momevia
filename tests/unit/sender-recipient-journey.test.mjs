@@ -30,10 +30,11 @@ test('All recipient and share guide messages have equivalent Vietnamese/English 
 
 
 test('Sender Studio has accessible content sections and a dedicated recent-draft action', () => {
-  const studio = createGiftViews({
+  const views = createGiftViews({
     state: { user: { name: 'Tester' }, favorites: new Set() },
     buttonLink: (url, label) => `<a href="${url}">${label}</a>`,
-  }).dashboard();
+  });
+  const studio = views.dashboard();
   for (const section of ['sender-drafts', 'sender-gifts', 'sender-plans']) {
     assert.match(studio, new RegExp(`id="${section}" aria-labelledby="${section}-heading"`));
   }
@@ -41,6 +42,10 @@ test('Sender Studio has accessible content sections and a dedicated recent-draft
   assert.match(studio, /data-studio-resume data-link hidden/);
   assert.match(studio, /href="\/design\/new" data-link/);
   assert.doesNotMatch(studio, /<script>/);
+  // Dải sale nằm trong khung nội dung của phần đầu trang; admin không có dải sale.
+  assert.doesNotMatch(studio, /data-home-sale/);
+  assert.match(views.dashboard(false, false, { sale: true }),
+    /<section class="studio-space__hero"><div class="container"><div class="landing-sale-host landing-sale-host--page" data-home-sale hidden>/);
 });
 
 test('Sender share screen renders a three-step guide and preserves invitation-first URL', () => {

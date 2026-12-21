@@ -443,7 +443,7 @@ body:has(.support-inbox) .floating-tool--support {
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: white;
+  background: var(--admin-surface, #fff);
 }
 .support-admin__item span,
 .support-admin__item small {
@@ -470,29 +470,16 @@ body:has(.support-inbox) .floating-tool--support {
   cursor: pointer;
   font-weight: 600;
 }
-.support-settings > summary {
+.support-settings__header,
+.support-settings__header h2 {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  list-style: none;
 }
-.support-settings > summary::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  margin-inline: auto 6px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-.support-settings[open] > summary::after {
-  transform: rotate(225deg);
-}
-.support-settings summary svg,
-.support-settings summary .admin-status {
-  vertical-align: middle;
-  margin-inline: 4px;
+.support-settings__header h2 {
+  margin: 0;
+  font-size: 1rem;
 }
 .support-settings p {
   margin-block: 12px;

@@ -529,6 +529,59 @@
   font-size: clamp(1.55rem, 4.2cqi, 2.25rem);
   letter-spacing: -0.035em;
 }
+.creator-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  align-items: start;
+  margin-block: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--layout-radius-control);
+  background: var(--app-surface, var(--color-white));
+}
+.creator-settings h2 {
+  font-size: var(--type-h3);
+  margin: 0 0 var(--space-1);
+}
+.creator-settings p {
+  margin: 0;
+}
+.creator-settings [role='status'] {
+  font-weight: 600;
+  grid-column: 1 / -1;
+}
+.creator-feature-flags {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.creator-feature-flags legend {
+  padding: 0;
+  font-weight: 600;
+}
+.creator-feature-flag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+.creator-feature-flag code {
+  display: block;
+  color: var(--color-muted);
+}
+.creator-admin-heading--refresh {
+  justify-content: flex-end;
+}
+@media (max-width: 600px) {
+  .creator-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .creator-settings .creator-actions {
+    justify-self: start;
+  }
+}
 .creator-admin-tabs {
   display: flex;
   align-items: stretch;

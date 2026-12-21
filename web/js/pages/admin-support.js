@@ -261,30 +261,25 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
   const active = () => !signal.aborted && isCurrent();
   let page = 1, listRequest = 0, detailRequest = 0, selected = null, selectedModeration = null, busy = false;
   const requested = new URLSearchParams(globalThis.location?.search);
+  const selectedFilterValue = '<button type="button"><selectedcontent></selectedcontent></button>';
   host.innerHTML = `<section class="support-admin admin-module-ui">
     <h1 class="admin-title">${text(titles[category])}</h1>
     ${category === 'support' ? '<div data-support-settings></div>' : ''}
-    <form data-work-filter>
-      <div class="admin-filter-bar">
+    <form class="admin-filter-bar support-admin__filters" data-work-filter>
       ${fieldMarkup(text('admin.workflow.search'), inputMarkup({ name: 'q', type: 'search', maxlength: 100 }))}
-      <label class="field"><span>${text('admin.workflow.status')}</span>${selectMarkup({ name: 'status' }, `
+      <label class="field"><span>${text('admin.workflow.status')}</span>${selectMarkup({ name: 'status' }, `${selectedFilterValue}
         <option value="">${text('admin.workflow.all')}</option>
         ${Object.entries(statuses).map(([value, key]) => `<option value="${value}">${text(key)}</option>`).join('')}
-      `)}</label>${button('admin.workflow.filter', '', 'submit')}
-      </div>
-      <details data-work-filter-extra>
-        <summary>${text('admin.workflow.additionalFilters')}</summary>
-        <div class="admin-filter-bar">
-          <label class="field"><span>${text('admin.workflow.assignee')}</span>${selectMarkup({ name: 'assignment' }, `
-            <option value="">${text('admin.accounts.all')}</option>
-            <option value="unassigned">${text('admin.workflow.unassigned')}</option>
-            <option value="me">${text('admin.workflow.assignedToMe')}</option>
-          `)}</label>
-          ${[['from', 'admin.orders.from'], ['to', 'admin.orders.to']].map(([name, key]) => fieldMarkup(text(key), inputMarkup({
-            name, type: 'date', min: '1000-01-01', max: '9999-12-31'
-          }))).join('')}
-        </div>
-      </details>
+      `)}</label>
+      <label class="field"><span>${text('admin.workflow.assignee')}</span>${selectMarkup({ name: 'assignment' }, `${selectedFilterValue}
+        <option value="">${text('admin.accounts.all')}</option>
+        <option value="unassigned">${text('admin.workflow.unassigned')}</option>
+        <option value="me">${text('admin.workflow.assignedToMe')}</option>
+      `)}</label>
+      ${[['from', 'admin.orders.from'], ['to', 'admin.orders.to']].map(([name, key]) => fieldMarkup(text(key), inputMarkup({
+        name, type: 'date', min: '1000-01-01', max: '9999-12-31'
+      }))).join('')}
+      ${button('admin.workflow.filter', '', 'submit')}
     </form>
     <div data-work-notice aria-live="polite"></div>
     <div data-work-scheduled></div>
@@ -301,8 +296,6 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
     field.value = requested.get(fieldName) ?? '';
     if (field.selectedIndex === -1) field.value = '';
   }
-  filter.querySelector('[data-work-filter-extra]').open =
-    ['assignment', 'from', 'to'].some(fieldName => Boolean(filter.elements[fieldName].value));
   let applied = new URLSearchParams(new FormData(filter));
   let assigneeRequest;
   function loadAssignees() {

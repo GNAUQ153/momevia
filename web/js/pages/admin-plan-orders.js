@@ -45,8 +45,8 @@ function row(item) {
     <td><span class="admin-status admin-status--${e(item.status)}">${fullyRefunded && item.status === 'review'
       ? text('cardPlan.case.fullRefund', { amount: { format: 'currency', value: item.amountVnd } })
       : text('admin.planOrders.status.' + item.status)}</span></td>
-    <td><time datetime="${e(item.createdAt)}">${date(item.createdAt)}</time>${item.paidAt ? `<small>${text('admin.planOrders.paidAt', { date: dateParam(item.paidAt) })}</small>` : ''}</td>
-    <td>${reconcilable ? `<button type="button" class="btn btn--outline admin-plan-orders__action" data-reconcile="${e(item.id)}">
+    <td class="admin-plan-orders__date"><time datetime="${e(item.createdAt)}">${date(item.createdAt)}</time>${item.paidAt ? `<small>${text('admin.planOrders.paidAt', { date: dateParam(item.paidAt) })}</small>` : ''}</td>
+    <td class="admin-plan-orders__actions">${reconcilable ? `<button type="button" class="btn btn--outline admin-plan-orders__action" data-reconcile="${e(item.id)}">
       ${icon('refresh', 15)} ${text('admin.planOrders.reconcile')}</button>` : ''}${item.provider === 'payos' ? `<details data-inquiry-history="${e(item.id)}">
       <summary>${text('admin.planOrders.inquiries')}</summary><div role="status"></div></details>` : ''}${refundControls(item)}</td>
   </tr>`;
@@ -122,7 +122,7 @@ export function mountAdminPlanOrders(host, { api }) {
             <th scope="col">${text('admin.planOrders.design')}</th><th scope="col" class="is-number">${text('admin.planOrders.recipients')}</th>
             <th scope="col" class="is-number">${text('admin.planOrders.amount')}</th><th scope="col">${text('admin.planOrders.providerLabel')}</th>
             <th scope="col">${text('admin.planOrders.statusLabel')}</th><th scope="col">${text('admin.planOrders.created')}</th>
-            <th scope="col"><span class="visually-hidden">${text('admin.planOrders.actions')}</span></th></tr></thead>
+            <th scope="col">${text('admin.planOrders.actions')}</th></tr></thead>
           <tbody>${data.items.map(row).join('')}</tbody></table></div>
         <nav class="admin-pager" aria-label="${e(t('admin.planOrders.pages'))}">
           <button type="button" class="btn btn--outline" data-page="${page - 1}"${page <= 1 ? ' disabled' : ''}>${text('admin.featured.previous')}</button>

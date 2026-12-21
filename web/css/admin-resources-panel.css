@@ -7,7 +7,10 @@
 .admin-studio-resources,
 .catalog-upload-dialog {
   --resource-paper: var(--color-page, #faf7fc);
-  --resource-line: var(--ui-panel-border, #dfd3ee);
+  --resource-line: var(--admin-line, var(--ui-panel-border, #dfd3ee));
+  --resource-surface: var(--admin-surface, #fff);
+  --resource-active: var(--admin-soft, var(--resource-paper));
+  --resource-accent: var(--admin-accent, var(--color-primary, #5939d0));
 }
 
 .admin-resource-toolbar,
@@ -196,7 +199,7 @@
     gap: 0.2rem 0.55rem;
     padding: 0.55rem;
     margin-block: 0.5rem 0;
-    background: white;
+    background: var(--resource-surface);
     border: 1px solid var(--resource-line);
     border-radius: var(--radius-sm);
   }
@@ -265,7 +268,7 @@
 .admin-resource-compare__row :is(td, th) {
   padding: 0.18rem 0.5rem;
   border-block: 1px solid var(--resource-line);
-  background: #fff;
+  background: var(--resource-surface);
   overflow-wrap: anywhere;
 }
 
@@ -280,8 +283,8 @@
 }
 
 .admin-resource-compare__row:has([aria-current='true']) :is(td, th) {
-  border-color: var(--color-primary, #5939d0);
-  background: var(--color-page, #faf7fc);
+  border-color: var(--resource-accent);
+  background: var(--resource-active);
 }
 
 .admin-resource-compare__select {
@@ -367,7 +370,7 @@
 }
 
 .admin-resource-compare__command[aria-expanded='true'] {
-  border-color: var(--color-primary, #5939d0);
+  border-color: var(--resource-accent);
 }
 
 .admin-resource-compare__status [data-status='published'] {
@@ -446,18 +449,18 @@
   place-items: center;
   border: 1px solid var(--resource-line);
   border-radius: 50%;
-  background: #fff;
-  color: var(--color-primary, #5939d0);
+  background: var(--resource-surface);
+  color: var(--resource-accent);
 }
 
 .admin-resource-compare__audio[aria-pressed='true'] {
-  background: var(--color-lavender, #ede5ff);
+  background: var(--resource-active);
 }
 
 .admin-resource-compare__select:focus-visible,
 .admin-resource-compare__audio:focus-visible,
 .admin-resource-compare__command:focus-visible {
-  outline: 2px solid var(--color-focus, #5939d0);
+  outline: 2px solid var(--ui-focus-ring, #5939d0);
   outline-offset: 3px;
 }
 
@@ -467,7 +470,7 @@
   padding: clamp(0.75rem, 2vw, 1.15rem);
   border: 1px solid var(--resource-line);
   border-radius: 0.85rem;
-  background: #fff;
+  background: var(--resource-surface);
   overflow-wrap: anywhere;
 }
 

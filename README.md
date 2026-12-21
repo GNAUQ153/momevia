@@ -94,18 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Mở thư viện riêng cho Sender, thêm tải tệp đủ quyền trong Card Studio và giữ quy trình gửi thiệp cá nhân.
-- Thêm Công khai mẫu vào Card Studio, dùng bản nháp đã lưu và quy trình Creator hiện có.
-- Thêm gói nhiều mẫu và tài nguyên có một giá, kiểm duyệt theo phiên bản và mua mô phỏng trong môi trường kiểm thử.
+- Thêm điều khiển tiếp nhận hoạt động Creator trong Quản trị, giữ mẫu đã công khai, kho riêng, quyền đã mua và đối soát khi tạm dừng.
+- Thêm công tắc riêng cho hồ sơ Creator, kho tài nguyên Sender và tiếp nhận công bố mẫu ngay trên trang quản trị.
+- Giữ khung điều hướng Admin khi đổi mục, cải thiện độ tương phản chế độ tối và hiển thị trực tiếp các bộ lọc hỗ trợ.
+- Thu gọn hướng dẫn kênh gửi mặc định và căn trên các bộ lọc yêu cầu khi giá trị dài.
 
 **Các commit gần nhất trên `main`:**
 
+- `49d2d77` - Merge pull request #102 from GNAUQ153:feat/creator-admin-flags-and-ui-20261221 (2026-12-21)
 - `7db1a4e` - fix(studio): dải sale ở Không gian của tôi nằm trong khung nội dung như các trang khác (2026-12-19)
 - `8b6a05e` - Merge pull request #101 from GNAUQ153/feat/creator-community (2026-12-19)
 - `e5c6765` - feat(card-plan): thiết kế lại hộp thoại mua gói thoáng hơn, hai cột phẳng (2026-12-19)
 - `4e843ee` - feat(card-plan): ô nhập mã giảm giá luôn hiện khi mua gói (2026-12-19)
 - `ffe8e2f` - feat(card-plan): mã giảm giá khi mua Gói thiệp, admin tạo mã và số lượt (2026-12-18)
-- `e81964b` - feat(admin): admin chỉ tạo và xuất bản mẫu, không gửi thiệp và không mua gói (2026-12-18)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

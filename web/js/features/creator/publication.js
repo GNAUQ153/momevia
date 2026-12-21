@@ -66,7 +66,9 @@ export async function openCreatorIntent({ trigger, signal, access, proceed, prev
       actions.replaceChildren(...persistent);
       more.textContent = '';
       const profile = record.profile;
-      if (!record.flags.profiles) lead.textContent = c('shareIntentUnavailable');
+      if (record.flags.accepting === false || (profile ? record.flags.publicationIntake === false : record.flags.profileIntake === false))
+        lead.textContent = c('intakePaused');
+      else if (!record.flags.profiles) lead.textContent = c('shareIntentUnavailable');
       else if (!profile) {
         lead.textContent = c('shareIntentJoin');
         link('shareIntentRegister', '/studio/creator');
@@ -129,7 +131,7 @@ function pinnedArtwork(ids, effect, showEmpty = false) {
   </section>`;
 }
 
-export function publicationPanel(work) {
+export function publicationPanel(work, { accepting = true } = {}) {
   if (!work) return '';
   return `<section class="creator-panel" data-publish-panel>
     <h2>${e(work.title)} · ${label(...(statuses[work.status] || statuses.draft))}</h2>
@@ -140,8 +142,8 @@ export function publicationPanel(work) {
     <p>${c('artworkPreviewHelp')}</p>
     ${pinnedArtwork(work.artworkIds, work.effect, true)}
     <div class="creator-actions">
-      ${work.status === 'draft' ? button('submit') : ''}
-      ${['approved','hidden'].includes(work.status) ? (work.priceVnd
+      ${accepting && work.status === 'draft' ? button('submit') : ''}
+      ${accepting && ['approved','hidden'].includes(work.status) ? (work.priceVnd
         ? `<button type="button" class="btn btn--outline" data-work="publication" data-publish="publish">${label('Công bố giá mô phỏng','Publish simulated price')}</button>`
         : button('publish')) : ''}
       ${work.publishedVersionId ? button('hide') : ''}
@@ -226,11 +228,13 @@ function historyEntry(entry, profiles) {
     report: label('Báo cáo','Report'), subscription: label('Đăng ký năm','Annual plan'),
     price: label('Giá bán','Sale price'), cost: label('Chi phí','Cost'), license: label('Quyền dùng mẫu','License'),
     ledger: c('adminFinance'), purchase: label('Đơn mẫu','Order'), reconciliation: label('Tra soát','Review'),
+    settings: label('Tiếp nhận Creator', 'Creator intake'),
   }[entry.type] || entry.type;
   const key = entry.decision || entry.action;
   const decisions = {
     ...actions, submit: ['Gửi duyệt', 'Submit for review'], quota_denied: ['Hết dung lượng', 'Storage quota exceeded'],
     suspend: ['Tạm ngưng', 'Suspend'], restore: ['Chờ duyệt lại', 'Review again'],
+    enable: ['Mở tiếp nhận', 'Open intake'], pause: ['Tạm dừng tiếp nhận', 'Pause intake'],
     paid: ['Đã thanh toán', 'Paid'], created: ['Đã tạo', 'Created'], failed: ['Thất bại', 'Failed'],
     seller_suspended: ['Tạm ngưng bán', 'Selling suspended'], review: ['Cần tra soát', 'Needs review'],
     reserved: ['Giữ chỗ', 'Reserved'], issued: ['Đã cấp', 'Granted'], correct: ['Điều chỉnh', 'Adjusted'],

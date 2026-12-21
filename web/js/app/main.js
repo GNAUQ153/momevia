@@ -136,10 +136,10 @@ async function creatorLibrary(user) {
 async function creatorFlags() {
   return api.get('/designs/creator/features', { signal: AbortSignal.timeout(2500) }).catch(() => ({}));
 }
-let adminWorkspace, mountAdminChrome, roleViewsLoad;
+let adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges, roleViewsLoad, adminChrome;
 function loadRoleViews() {
   return roleViewsLoad ??= import('../pages/admin-workspace.js').then(workspace => {
-    ({ adminWorkspace, mountAdminChrome } = workspace);
+    ({ adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges } = workspace);
   }).catch(error => { roleViewsLoad = null; throw error; });
 }
 let authPage, recoveryPage, mountRecovery, authViewsLoad;
@@ -164,7 +164,7 @@ function updatePageMetadata() {
   };
   const key = Object.hasOwn(routes, route) ? routes[route] : null;
   const adminTitle = route === 'admin' && (adminSections.find(section => section.href === `/admin/${id}`)?.labelKey
-    || { support: 'admin.workspace.support', journey: 'journey.title' }[id]);
+    || { support: 'admin.workspace.support', journey: 'journey.title', community: 'creator.review' }[id]);
   const page = adminTitle ? t(adminTitle) : key ? t(`shell.pages.${key}`) : route === "policies" ? legalPages[id]?.title : null;
   document.title = page ? t("shell.meta.routeTitle", { page }) : t("shell.meta.homeTitle");
   setAttr(document.querySelector('meta[name="description"]'), 'content',
@@ -287,6 +287,8 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
   const generation = ++renderGeneration;
+  const keepAdmin = state.user?.role === 'admin' && adminChrome?.userId === state.user.id &&
+    adminChrome.root.isConnected && /^\/admin(?:\/[a-z0-9-]+)?\/?$/.test(location.pathname) ? adminChrome : null;
   const deferred = transition && main.hasChildNodes() && canTransitionPage(location.pathname);
   const finishTransition = pageTransition.begin(deferred);
   let committed = false;
@@ -298,7 +300,12 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     routeController?.dispose?.({ leaveConfirmed });
     routeController = null;
     for (const dispose of chromeDisposers.splice(0)) dispose();
+    if (!keepAdmin) {
+      adminChrome?.life.abort();
+      adminChrome = null;
+    }
     updatePageMetadata();
+    if (keepAdmin) return;
     updatePageType(isHome);
     document.body.classList.remove('is-designing', 'is-playing-gift');
     document.body.classList.toggle('is-home', isHome);
@@ -314,6 +321,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     commitPage();
     main.innerHTML = html;
   }
+  function replaceAdminPanel(content) {
+    const panel = document.createElement('div');
+    panel.className = 'admin-workspace__content';
+    panel.innerHTML = content;
+    keepAdmin.root.querySelector('.admin-workspace__content').replaceWith(panel);
+    return panel;
+  }
   function showClosedGift(error) {
     routeController?.dispose();
     routeController = null;
@@ -327,7 +341,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
   if (!deferred) {
     commitPage();
     if (resetScroll) window.scrollTo({ top: 0, behavior: 'instant' });
-    if (!isHome) main.innerHTML = loadingPage();
+    if (keepAdmin) {
+      selectAdminDestination(keepAdmin.root, location.pathname.replace(/\/+$/, ''));
+      replaceAdminPanel(loadingPage());
+      keepAdmin.badges?.abort();
+      keepAdmin.badges = new AbortController();
+      void refreshAdminBadges(keepAdmin.root, api, AbortSignal.any([keepAdmin.life.signal, keepAdmin.badges.signal]));
+    } else if (!isHome) main.innerHTML = loadingPage();
   }
   try {
     // Link mẫu/tạo từ mẫu Canvas cũ (đã gỡ): đổi URL ngay trong lần render này, không lồng thêm lần render khác.
@@ -340,6 +360,8 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (/^\/admin\/?$/.test(location.pathname) && location.hash === '#admin-support') {
       history.replaceState(history.state, '', `/admin/support${location.search}#admin-support`);
       activeUrl = location.pathname + location.search + location.hash;
+      if (keepAdmin) selectAdminDestination(keepAdmin.root, '/admin/support');
+      updatePageMetadata();
     }
     if (/^\/community\/?$/.test(location.pathname)) {
       const query = new URLSearchParams(location.search);
@@ -362,7 +384,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (route && route !== "g") {
       const results = await loadPageData(route);
       if (generation !== renderGeneration) return;
-      if (!deferred) refreshNav();
+      if (!deferred && !keepAdmin) refreshNav();
       const failure = results.find(result => result.status === "rejected");
       if (failure) toast(failure.reason.message, "error");
     }
@@ -555,7 +577,8 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         // Admin không mua gói nên Studio không hiện dải sale.
         const buyer = studioUser.role !== 'admin';
         main.innerHTML = dashboard(flags.profiles, flags.simulation,
-          { join: record?.profile === null, library: record?.canUsePersonalAssets === true, sale: buyer });
+          { join: record?.profile === null && flags.accepting !== false && flags.profileIntake !== false,
+            library: record?.canUsePersonalAssets === true, sale: buyer });
         const studioLife = new AbortController();
         chromeDisposers.push(() => studioLife.abort());
         if (buyer) mountHomeSale(main, api, studioLife.signal, 'studio');
@@ -604,30 +627,28 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       await routeController.ready;
     } else if (route === "admin") {
       const path = `/${segments.join('/')}`;
-      const flags = state.user?.role === 'admin' ? await creatorFlags() : {};
-      if (generation !== renderGeneration) return;
-      const sections = flags.profiles || flags.simulation ? [...adminSections, {
+      const sections = [...adminSections, {
         href: '/admin/community', labelKey: 'creator.review', iconName: 'user',
         async mount(host, options) {
           const { mountCommunityAdmin } = await import('../features/creator/admin.js');
           if (!options.isCurrent()) return;
           const life = new AbortController();
           chromeDisposers.push(() => life.abort());
-          await mountCommunityAdmin(host, { api: creatorApi(options.user), user: options.user, flags, signal: life.signal });
+          await mountCommunityAdmin(host, { api: creatorApi(options.user), user: options.user, signal: life.signal });
         },
-      }] : adminSections;
+      }];
       const enabled = sections.find(section => section.href === path);
       let adminContent;
       const renderAdmin = content => {
         if (generation !== renderGeneration) return;
-        if (adminContent) adminContent.innerHTML = content;
+        if (keepAdmin && state.user?.id === keepAdmin.userId && state.user.role === 'admin') adminContent = replaceAdminPanel(content);
         else {
           showPage(adminWorkspace(path, content, { enabled: sections }));
           adminContent = main.querySelector('.admin-workspace__content');
-          // Khung quản trị sống cùng lượt hiển thị này: đổi trang thì gỡ phím tắt và yêu cầu đang chờ.
-          const chrome = new AbortController();
-          chromeDisposers.push(() => chrome.abort());
-          mountAdminChrome(main.querySelector('.admin-workspace'), { api, navigate, enabled: sections, signal: chrome.signal });
+          const life = new AbortController();
+          const root = main.querySelector('.admin-workspace');
+          adminChrome = { life, root, userId: state.user.id };
+          mountAdminChrome(root, { api, navigate, enabled: sections, signal: life.signal });
         }
       };
       if (state.user?.role !== "admin") {
@@ -738,6 +759,8 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       showPage(errorPage(message("system.error.moduleLoad"),
         `<a class="btn btn--dark" href="${e(location.pathname + location.search)}">${icon("rotate-ccw", 17)} ${text("system.error.reload")}</a>`));
     }
+    else if (keepAdmin?.root.isConnected && state.user?.role === 'admin' && state.user.id === keepAdmin.userId)
+      replaceAdminPanel(errorPage(errorCopy(error, message("system.error.unknown"))));
     else showPage(errorPage(errorCopy(error, message("system.error.unknown"))));
   } finally {
     if (generation === renderGeneration && committed) {

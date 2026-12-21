@@ -54,6 +54,8 @@ export function quote(state, actor, input) {
   if (!version.priceVnd || version.ownerId === actor.sub || !seller(state, version.ownerId).canSell) denied();
   const existing = state.orders.find(item => item.buyerId === actor.sub && item.versionId === version.id && item.status === 'paid');
   if (existing && version.id === input.versionId) return { existing: orderView(existing) };
+  if (state.flags.accepting === false || state.flags.publicationIntake === false) throw localizedError(403, 'creator.settings.pausedError');
+  if (bundle && !state.flags.assets) denied();
   const cost = costFor(state, version.workId);
   if (version.id !== input.versionId || !cost) conflict();
   const row = { id: randomUUID(), buyerId: actor.sub, ownerId: version.ownerId, versionId: version.id,
@@ -88,6 +90,7 @@ export function placeOrder(state, actor, input) {
     if (!previous.requests.some(request => request.mutationId === mutationId && request.quoteId === input.quoteId)) conflict();
     return { order: orderView(previous) };
   }
+  if (state.flags.accepting === false || state.flags.publicationIntake === false) throw localizedError(403, 'creator.settings.pausedError');
   const offer = state.quotes.find(row => row.buyerId === actor.sub && row.id === input.quoteId);
   if (offer?.kind === 'bundle' && (!state.flags.assets || !state.flags.publish)) denied();
   if (!offer || expired(offer) || offer.feeBps !== state.flags.feeBps || !matches(state, offer)) conflict();

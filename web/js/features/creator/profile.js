@@ -53,7 +53,7 @@ function artwork() {
 }
 
 function profileHero(record) {
-  const launch = record?.canCreate
+  const launch = record?.flags?.accepting === false || record?.flags?.profileIntake === false ? '' : record?.canCreate
     ? `<a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${c('create')} ${icon('arrow-up-right', 16)}</a>`
     : record?.flags?.profiles && !record.profile
       ? `<button class="btn btn--dark" type="button" data-creator="start">${icon('pencil', 18)} ${c('start')} ${icon('arrow', 16)}</button>` : '';
@@ -192,7 +192,12 @@ export async function mountCreator(host, { api, signal }) {
       const timeout = AbortSignal.timeout(8000);
       const data = await api.get('/designs/creator/me', { signal: signal ? AbortSignal.any([signal, timeout]) : timeout, cache: 'no-store' });
       const next = data.profile;
-      if (!canCheck() || record !== previous || !next || next.revision <= before.revision) return;
+      if (!canCheck() || record !== previous) return;
+      if (previous.flags?.accepting !== data.flags?.accepting || previous.flags?.profileIntake !== data.flags?.profileIntake) {
+        record = { ...previous, flags: data.flags };
+        render();
+      }
+      if (!next || next.revision <= before.revision) return;
       // Only absorb moderation changes. Another device's edits still need the existing revision comparison.
       if (['userId', 'name', 'handle', 'bio', 'avatar', 'acceptedAt'].some(key => before[key] !== next[key])) return;
       record = data;
@@ -217,7 +222,8 @@ export async function mountCreator(host, { api, signal }) {
     const focused = root.contains(document.activeElement) ? document.activeElement : null;
     const selector = focused?.id ? `#${focused.id}` : focused?.name === 'avatar' ? '[name="avatar"]' : focused?.dataset.creator ? `[data-creator="${focused.dataset.creator}"]` : null;
     const profile = record?.profile;
-    const body = record?.flags?.profiles === false ? `<p class="creator-panel" role="status">${c('unavailable')}</p>`
+    const body = record?.flags?.accepting === false || record?.flags?.profileIntake === false ? `<p class="creator-panel" role="status">${c('intakePaused')}</p>`
+      : record?.flags?.profiles === false ? `<p class="creator-panel" role="status">${c('unavailable')}</p>`
       : !record ? `<div class="creator-panel"><p role="status">${c(loadFailed ? feedback : 'loading')}</p>${loadFailed ? button('retry', 'load') : ''}</div>`
       : `<div class="creator-grid">
           ${profileForm(profile, draft, { locked: profile?.status === 'suspended', saving, conflict, custom, reading, photoError })}

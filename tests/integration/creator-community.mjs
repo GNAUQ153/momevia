@@ -30,10 +30,10 @@ async function stop() {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   await app?.close();
 }
-async function start(enabled) {
+async function start(enabled, { assets = enabled } = {}) {
   await stop();
   process.env.CREATOR_PROFILES = String(enabled);
-  process.env.CREATOR_ASSETS = String(enabled);
+  process.env.CREATOR_ASSETS = String(assets);
   process.env.COMMUNITY_PUBLISH = String(enabled);
   app = await createHttpApp();
   server = app.listen(port, '127.0.0.1');
@@ -48,7 +48,7 @@ async function call(ctx, path, data, status = 200) {
   if (data && (path.startsWith('/designs/community/') || path.startsWith('/designs/creator/') || path.startsWith('/designs/admin/community/'))) {
     data = { expectedOwnerId: (await call(ctx, '/auth/me')).user?.id, ...data };
   }
-  const response = data === undefined ? await ctx.get('/api' + path) : await ctx.post('/api' + path, { data });
+  const response = data === undefined ? await ctx.get('/api' + path, { maxRetries: 1 }) : await ctx.post('/api' + path, { data });
   assert.equal(response.status(), status, path + ' ' + (await response.json()).code);
   return response.json();
 }
@@ -204,7 +204,8 @@ try {
     for (const [width, height] of [[1440,900],[1024,768],[768,1024],[390,844],[360,800],[320,680],[844,390]]) {
       await page.setViewportSize({ width, height });
       await page.evaluate(() => globalThis.document.fonts.ready);
-      assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), 'overflow ' + width);
+      await page.waitForFunction(expectedWidth => globalThis.innerWidth === expectedWidth &&
+        globalThis.document.documentElement.scrollWidth <= expectedWidth, width);
       if (process.env.QA_SHOTS) await page.screenshot({ path: join(process.env.QA_SHOTS, 'profile-' + width + '.png'), fullPage: true });
     }
     await page.locator('#creator-name').fill('An QA');
@@ -240,7 +241,9 @@ try {
     const mod = await browser.newPage({ baseURL, storageState: await admin.storageState() });
     mod.setDefaultTimeout(30000);
     const reads = [];
-    mod.on('request', req => { if (req.method() === 'GET' && req.url().includes('/admin/community/')) reads.push(req.url()); });
+    mod.on('request', req => {
+      if (req.method() === 'GET' && new URL(req.url()).pathname === '/api/designs/admin/community/reviews') reads.push(req.url());
+    });
     await mod.goto('/admin/community');
     const item = mod.locator('.creator-review-card').filter({ hasText: '@an-qa' });
     await item.locator('button[value=approve]').waitFor();
@@ -658,6 +661,88 @@ try {
   await start(true);
   assert.equal((await call(a, mine)).profile.revision, 2);
   console.log('PASS account lock, flags off and restore from same fixture');
+
+  const settingsPath = adminPath + '/settings';
+  await start(false, { assets: true });
+  await call(guest, settingsPath, undefined, 401);
+  await call(a, settingsPath, undefined, 403);
+  await call(a, settingsPath, { enabled: true, expectedRevision: 0 }, 403);
+  assert.equal((await call(admin, settingsPath)).settings.enabled, false);
+  if (process.argv.includes('--browser')) {
+    browser = await chromium.launch();
+    const page = await browser.newPage({ baseURL, storageState: await admin.storageState(), viewport: { width: 1440, height: 900 } });
+    await page.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+    await page.goto('/admin');
+    await page.locator('.admin-workspace__nav').waitFor();
+    await page.evaluate(() => {
+      globalThis.adminChromeQa = [...globalThis.document.querySelectorAll('#site-header, header[role=banner], .admin-workspace__nav, footer')];
+    });
+    await page.locator('.admin-workspace__nav [href="/admin/plan-orders"]').click();
+    await page.locator('[data-orders-search]').waitFor();
+    await page.locator('.admin-workspace__nav [href="/admin/community"]').click();
+    const toggle = page.locator('[data-creator-settings]');
+    await toggle.filter({ hasText: 'Mở tiếp nhận' }).waitFor();
+    await toggle.click();
+    await toggle.filter({ hasText: 'Tạm dừng tiếp nhận' }).waitFor();
+    assert.equal(await page.locator('.admin-workspace__nav [aria-current=page]').getAttribute('href'), '/admin/community');
+    await page.goBack();
+    await page.locator('[data-orders-search]').waitFor();
+    await page.goForward();
+    await toggle.filter({ hasText: 'Tạm dừng tiếp nhận' }).waitFor();
+    assert(await page.evaluate(() => globalThis.adminChromeQa?.length >= 2 && globalThis.adminChromeQa.every(node => node.isConnected)));
+    if (process.env.QA_SHOTS) await page.screenshot({ path: join(process.env.QA_SHOTS, 'admin-creator-intake.png') });
+    await browser.close();
+    browser = null;
+  } else await call(admin, settingsPath, { enabled: true, expectedRevision: 0 });
+  assert.equal((await call(a, mine)).flags.publish, true);
+  await call(admin, settingsPath, { enabled: false, expectedRevision: 0 }, 409);
+  const pause = { enabled: false, expectedRevision: 1, expectedOwnerId };
+  const pauses = await Promise.all([1, 2].map(() => admin.post('/api' + settingsPath, { data: pause })));
+  assert.deepEqual(pauses.map(response => response.status()).sort(), [200, 409]);
+  await start(false, { assets: true });
+  assert.equal((await call(admin, settingsPath)).settings.enabled, false);
+  assert.equal((await call(a, mine)).canPublish, false);
+  assert.equal((await a.get(media)).status(), 200);
+  await call(guest, '/gifts/gifts/' + sent.slug);
+  await call(guest, '/designs/community/works');
+  await call(a, profile, form, 403);
+  await call(a, publishPath + '/submit', {}, 403);
+  process.env.COMMUNITY_SALES = 'true';
+  await start(true);
+  const freshBuyer = await client();
+  await call(freshBuyer, '/auth/demo', { name: 'Creator intake QA', deviceId: randomUUID() });
+  const paidVersion = (await call(guest, '/designs/community/works?price=paid')).works[0];
+  assert.equal(paidVersion.priceVnd, 20000);
+  await call(freshBuyer, '/designs/community/quotes', { workId: paidVersion.id, versionId: paidVersion.versionId }, 403);
+  await call(freshBuyer, '/designs/community/orders', { quoteId: randomUUID(), mutationId: randomUUID() }, 403);
+  await call(admin, settingsPath, { enabled: true, expectedRevision: 2 });
+  assert.equal((await call(a, mine)).flags.accepting, true);
+  console.log('PASS Creator intake Admin API, stale revisions, persistence, private assets and issued gifts after pause');
+
+  if (process.env.DESIGNS_STORAGE === 'mysql') {
+    const secondBuyer = await client();
+    await call(secondBuyer, '/auth/demo', { name: 'Creator concurrent QA', deviceId: randomUUID() });
+    const buyers = [freshBuyer, secondBuyer];
+    const product = { workId: paidVersion.id, versionId: paidVersion.versionId };
+    const orders = await Promise.all(buyers.map(async buyer => {
+      const { quote } = await call(buyer, '/designs/community/quotes', product);
+      return (await call(buyer, '/designs/community/orders', { quoteId: quote.id, mutationId: randomUUID() })).order;
+    }));
+    assert.notEqual(orders[0].id, orders[1].id);
+    const finance = await call(admin, adminPath + '/finance');
+    const events = orders.map(order => ({ orderId: order.id, reference: finance.orders.find(row => row.id === order.id).reference,
+      amountVnd: order.amountVnd, eventId: randomUUID(), status: 'paid', currency: 'VND', environment: 'simulation' }));
+    const settle = () => Promise.all(events.map(event => call(admin, adminPath + '/sale-event', event)));
+    assert((await settle()).every(result => result.order.status === 'paid'));
+    const statementPath = '/designs/creator/statement';
+    const settled = await call(a, statementPath);
+    assert.deepEqual([settled.revenueVnd, settled.feeVnd, settled.creditedVnd, settled.balanced], [60000, 2600, 57400, true]);
+    await settle();
+    assert.deepEqual(await call(a, statementPath), settled);
+    const licenses = await Promise.all(buyers.map((buyer, index) => call(buyer, '/designs/community/orders/' + orders[index].id + '/use', {})));
+    assert.notEqual(licenses[0].designId, licenses[1].designId);
+    console.log('PASS Q22 MySQL two simultaneous new settlements, two replays, separate grants and exact ledger totals');
+  }
 } finally {
   await browser?.close();
   await Promise.all(clients.map(ctx => ctx.dispose()));

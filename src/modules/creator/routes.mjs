@@ -14,6 +14,7 @@ import { seller } from './subscription.mjs';
 import { registerCommunity, reviewItems } from './public-routes.mjs';
 import { creatorStore } from './store.mjs';
 import { me, requirePersonalAssets, reviewProfile } from './profiles.mjs';
+import { creatorFeatures, creatorSettings, updateCreatorSettings } from './settings.mjs';
 
 function sendDownload(res, { bytes, name, mime, playback }) {
   const ext = mediaExtensions[mime];
@@ -26,23 +27,46 @@ function sendDownload(res, { bytes, name, mime, playback }) {
 }
 
 export function registerCreatorRoutes(router, { resolveUser, currentAccount, activeSender, designs, supported, mode, mysqlClient, env = process.env }) {
-  const flags = { profiles: supported && env.CREATOR_PROFILES === 'true', assets: supported && env.CREATOR_ASSETS === 'true', publish: false };
-  flags.publish = flags.profiles && env.COMMUNITY_PUBLISH === 'true';
+  const flags = { profiles: supported && env.CREATOR_PROFILES === 'true', assets: supported && env.CREATOR_ASSETS === 'true',
+    publish: supported && env.COMMUNITY_PUBLISH === 'true' };
   Object.assign(flags, supported ? simulationFlags(env) : { simulation: false, subscription: false });
   const feeBps = Number(env.CREATOR_QA_FEE_BPS);
-  flags.sales = flags.simulation && flags.publish && env.COMMUNITY_SALES === 'true' && !!env.CREATOR_QA_FEE_BPS &&
+  flags.sales = flags.simulation && flags.profiles && flags.publish && env.COMMUNITY_SALES === 'true' && !!env.CREATOR_QA_FEE_BPS &&
     Number.isInteger(feeBps) && feeBps >= 0 && feeBps <= 500;
   flags.payouts = flags.simulation && env.CREATOR_PAYOUTS === 'true';
   if (flags.sales) flags.feeBps = feeBps;
-  router.on('GET', '/creator/features', ({ res }) => sendJson(res, 200, flags));
-  if (!flags.profiles && !flags.assets && !flags.simulation) return;
-  const store = creatorStore({ mode, mysqlClient, flags });
+  if (!supported) {
+    router.on('GET', '/creator/features', ({ res }) => sendJson(res, 200, flags));
+    return;
+  }
+  const store = creatorStore({ mode, mysqlClient, flags: state => creatorFeatures(state, flags) });
+  const featureFlags = async () => creatorFeatures({ creatorSettings: await store.readSettings() }, flags);
+  router.on('GET', '/creator/features', async ({ res }) => {
+    res.setHeader('cache-control', 'no-store');
+    sendJson(res, 200, await featureFlags());
+  });
   const limit = new RateLimiter({ limit: 60, windowMs: 60_000 });
   const principal = req => resolveUser(req);
-  const post = (path, handler, permission, prepare, maxBytes = 16384) => router.on('POST', path, async context => {
+  const requireFeature = (current, feature, intake) => {
+    const names = [feature].flat().filter(Boolean);
+    if (names.some(name => !current[name])) throw localizedError(404, 'errors.notFound');
+    if (intake && (!current.accepting || (names.includes('profiles') && !current.profileIntake) ||
+        (names.includes('publish') && !current.publicationIntake)))
+      throw localizedError(403, 'creator.settings.pausedError');
+  };
+  const scopedRouter = feature => ({ on(method, path, handler) {
+    router.on(method, path, async context => {
+      requireFeature(await featureFlags(), feature);
+      return handler(context);
+    });
+  } });
+  const registerPost = (feature, intake) => (path, handler, permission, prepare, maxBytes = 16384) => router.on('POST', path, async context => {
     const { req, res } = context;
+    const currentFlags = feature || intake ? await featureFlags() : null;
+    if (feature) requireFeature(currentFlags, feature);
     const actor = await principal(req);
     if (permission) requireAdminPermission(actor, permission);
+    if (intake) requireFeature(currentFlags, feature, true);
     if (!limit.consume(actor.sub)) throw localizedError(429, 'errors.rateLimit');
     const { expectedOwnerId, ...input } = await parseJson(req, maxBytes);
     if (expectedOwnerId !== actor.sub) throw localizedError(403, 'errors.forbidden');
@@ -53,33 +77,62 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       if (!user || user.id !== actor.sub) throw localizedError(401, 'errors.unauthorized');
       const current = { sub: user.id, role: user.role };
       if (permission) requireAdminPermission(current, permission);
+      requireFeature(state.flags, feature, intake);
       return handler(state, current, input, { ...context, user, prepared, tx });
     });
     sendJson(res, 200, result);
   });
+  const post = registerPost(null, false);
+  const workIntake = registerPost(['profiles', 'assets'], true);
+  router.on('GET', '/admin/community/settings', async ({ req, res }) => {
+    const actor = requireAdminPermission(await principal(req), 'operations');
+    const state = { creatorSettings: await store.readSettings() };
+    res.setHeader('cache-control', 'private, no-store');
+    sendJson(res, 200, { viewerId: actor.sub, settings: creatorSettings(state, flags), flags: creatorFeatures(state, flags) });
+  });
+  post('/admin/community/settings', (state, actor, input) => ({
+    viewerId: actor.sub, ...updateCreatorSettings(state, actor, input, flags),
+  }), 'operations');
   if (flags.simulation) {
-    registerMembership(router, { post, store, flags, activeSender, principal, env });
+    registerMembership(router, { post, workIntake, store, flags, activeSender, principal, env });
     registerCommerce(router, { post, store, flags, activeSender, principal, designs, limit, currentAccount });
   }
-  if (!flags.profiles && !flags.assets) return { close: () => limit.close() };
-  const get = (path, handler) => router.on('GET', path, async context => {
+  const profileRouter = scopedRouter('profiles');
+  const publicationRouter = scopedRouter('publish');
+  const assetRouter = scopedRouter('assets');
+  const workRouter = scopedRouter(['profiles', 'assets']);
+  const assetPublicationRouter = scopedRouter(['publish', 'assets']);
+  const assetPost = registerPost('assets', false);
+  const profilePost = registerPost('profiles', false);
+  const profileIntake = registerPost('profiles', true);
+  const publicationPost = registerPost('publish', false);
+  const publicationIntake = registerPost('publish', true);
+  const assetPublicationIntake = registerPost(['publish', 'assets'], true);
+  const registerGet = target => (path, handler) => target.on('GET', path, async context => {
     const actor = await principal(context.req);
     const result = await handler(actor, context);
     sendJson(context.res, 200, { ...result, viewerId: actor.sub });
   });
-  get('/creator/me', actor => store.read(state => ({
-    ...me(state, actor), ...(flags.profiles && flags.simulation ? seller(state, actor.sub) : {}), flags,
+  const identityRouter = { on(method, path, handler) {
+    router.on(method, path, async context => {
+      const current = await featureFlags();
+      if (!current.assets && !current.profiles) throw localizedError(404, 'errors.notFound');
+      return handler(context);
+    });
+  } };
+  registerGet(identityRouter)('/creator/me', actor => store.read(state => ({
+    ...me(state, actor), ...(state.flags.profiles && flags.simulation ? seller(state, actor.sub) : {}), flags: state.flags,
   })));
-  if (flags.assets) {
+  {
     const dir = dataPath('designs', 'creator-assets');
     const recheckOwner = async (req, actor) => {
       const current = await principal(req);
-      requirePersonalAssets(current, flags);
+      requirePersonalAssets(current, await featureFlags());
       if (current.sub !== actor.sub) throw localizedError(403, 'errors.forbidden');
     };
-    router.on('POST', '/creator/effects/prepare', async ({ req, res }) => {
+    assetRouter.on('POST', '/creator/effects/prepare', async ({ req, res }) => {
       const actor = await principal(req);
-      requirePersonalAssets(actor, flags);
+      requirePersonalAssets(actor);
       if (!limit.consume(actor.sub)) throw localizedError(429, 'errors.rateLimit');
       const { expectedOwnerId, animation } = await parseJson(req, 2_800_000);
       if (expectedOwnerId !== actor.sub) throw localizedError(403, 'errors.forbidden');
@@ -88,41 +141,41 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       res.setHeader('cache-control', 'private, no-store');
       sendJson(res, 200, result);
     });
-    get('/creator/assets', actor => store.read(state => {
+    registerGet(assetRouter)('/creator/assets', actor => store.read(state => {
       const { assets } = listAssets(state, actor);
       const { canPublish } = me(state, actor);
       return { assets: assets.map(asset => {
-        const entry = flags.profiles ? state.stickers.find(row => row.assetId === asset.id && row.ownerId === actor.sub) : null;
+        const entry = state.flags.profiles ? state.stickers.find(row => row.assetId === asset.id && row.ownerId === actor.sub) : null;
         return { ...asset, share: canPublish, submission: entry && { id: entry.id, status: entry.status, revision: entry.revision,
           name: entry.name, collection: entry.collection, reason: entry.reason,
           published: entry.status === 'approved' && entry.distributedAt !== null } };
       }) };
     }));
-    router.on('GET', '/creator/assets/:id', async ({ req, res, params }) => {
+    assetRouter.on('GET', '/creator/assets/:id', async ({ req, res, params }) => {
       const actor = await principal(req);
       const bytes = await store.read(state => readAsset(state, actor, params.id, dir));
       await recheckOwner(req, actor);
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, no-store' });
       res.end(bytes);
     });
-    router.on('GET', '/creator/assets/:id/download', async ({ req, res, params }) => {
+    assetRouter.on('GET', '/creator/assets/:id/download', async ({ req, res, params }) => {
       const actor = await principal(req);
       const file = await store.read(state => downloadAsset(state, actor, params.id, dir));
       await recheckOwner(req, actor);
       sendDownload(res, file);
     });
-    router.on('GET', '/creator/designs/:designId/assets/:id/download', async ({ req, res, params, url }) => {
+    assetRouter.on('GET', '/creator/designs/:designId/assets/:id/download', async ({ req, res, params, url }) => {
       const actor = await principal(req);
       if (!limit.consume(actor.sub)) throw localizedError(429, 'errors.rateLimit');
       const expectedRevision = Number(url.searchParams.get('revision'));
-      const file = await downloadDesignAsset({ designs, store, flags, actor, req, designId: params.designId, id: params.id, expectedRevision });
+      const file = await downloadDesignAsset({ designs, store, flags: await featureFlags(), actor, req, designId: params.designId, id: params.id, expectedRevision });
       await recheckOwner(req, actor);
       sendDownload(res, file);
     });
-    post('/creator/assets', (state, actor, input, { prepared }) => saveAsset(state, actor, prepared, dir),
-      null, (actor, input) => { requirePersonalAssets(actor, flags); return prepareAsset(input); }, 2800000);
-    post('/creator/assets/:id/metadata', (state, actor, input, { params }) => updateAssetMetadata(state, actor, params.id, input));
-    post('/creator/assets/:id/archive', (state, actor, input, { params }) => {
+    assetPost('/creator/assets', (state, actor, input, { prepared }) => saveAsset(state, actor, prepared, dir),
+      null, (actor, input) => { requirePersonalAssets(actor); return prepareAsset(input); }, 2800000);
+    assetPost('/creator/assets/:id/metadata', (state, actor, input, { params }) => updateAssetMetadata(state, actor, params.id, input));
+    assetPost('/creator/assets/:id/archive', (state, actor, input, { params }) => {
       if (Object.keys(input).some(key => key !== 'expectedRevision') ||
           (input.expectedRevision !== undefined && !Number.isSafeInteger(input.expectedRevision)))
         throw localizedError(422, 'errors.validation');
@@ -136,41 +189,40 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       return archiveAsset(state, actor, params.id, input.expectedRevision);
     });
   }
-  if (!flags.profiles) return { close: () => limit.close() };
-  post('/creator/profile', (state, actor, input, context) =>
-    ({ ...saveCreatorProfile(state, actor, input, context), flags }), null, prepareAvatar, 2_800_000);
-  router.on('GET', '/creator/avatars/:id', async ({ req, res, params }) => {
+  profileIntake('/creator/profile', (state, actor, input, context) =>
+    ({ ...saveCreatorProfile(state, actor, input, context), flags: state.flags }), null, prepareAvatar, 2_800_000);
+  profileRouter.on('GET', '/creator/avatars/:id', async ({ req, res, params }) => {
     const actor = await resolveUser(req, undefined, false);
     const bytes = await store.read((state, tx) => readAvatar(state, actor, params.id, id => activeSender(id, tx)));
     res.writeHead(200, { 'content-type': 'image/webp', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
     res.end(bytes);
   });
-  if (flags.assets) {
+  {
     const creator = actor => store.read(state => requireCreator(state, actor));
-    if (flags.publish) {
+    {
       const draft = async (actor, id) => {
         await creator(actor);
         const design = await designs.get(actor, id);
         if (!originalDraft(design)) throw localizedError(403, 'errors.forbidden');
         return design;
       };
-      get('/creator/drafts/:designId/artwork', async (actor, { params }) => {
+      registerGet(assetPublicationRouter)('/creator/drafts/:designId/artwork', async (actor, { params }) => {
         const design = await draft(actor, params.designId);
         return store.read(state => artworkView(state, actor, design));
       });
-      post('/creator/drafts/:designId/artwork', (state, actor, input, { prepared }) => submitArtwork(state, actor, prepared),
+      assetPublicationIntake('/creator/drafts/:designId/artwork', (state, actor, input, { prepared }) => submitArtwork(state, actor, prepared),
         null, async (actor, input, { params }) => prepareArtwork(designs, actor, await draft(actor, params.designId), input));
-      router.on('GET', '/creator/artwork/:id', async ({ req, res, params }) => {
+      publicationRouter.on('GET', '/creator/artwork/:id', async ({ req, res, params }) => {
         const actor = await principal(req);
         if (actor.role === 'admin') requireAdminPermission(actor, 'moderation');
         const bytes = await store.read(state => artworkBytes(state, actor, params.id));
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
         res.end(bytes);
       });
-      post('/admin/community/artwork/:id', (state, actor, input, { params }) =>
+      publicationPost('/admin/community/artwork/:id', (state, actor, input, { params }) =>
         reviewArtwork(state, actor, params.id, input), 'moderation');
     }
-    get('/creator/drafts', async (actor, { url }) => {
+    registerGet(workRouter)('/creator/drafts', async (actor, { url }) => {
       await creator(actor);
       const offset = Number(url.searchParams.get('offset') || 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw localizedError(422, 'errors.validation');
@@ -183,7 +235,7 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       const eligible = mode === 'mysql' ? row => !row.derived && (!row.template || row.template === 'null') : originalDraft;
       return { designs: rows.filter(eligible).map(({ id, title, revision }) => ({ id, title, revision })), nextOffset: rows.length === 100 ? offset + 100 : null };
     });
-    router.on('GET', '/creator/works/:id/cover', async ({ req, res, params }) => {
+    workRouter.on('GET', '/creator/works/:id/cover', async ({ req, res, params }) => {
       const actor = await principal(req);
       const snapshot = await store.read(state => {
         requireCreator(state, actor);
@@ -194,21 +246,22 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, no-store' });
       res.end(bytes);
     });
-    get('/creator/works', actor => store.read(state => {
+    registerGet(workRouter)('/creator/works', actor => store.read(state => {
       requireCreator(state, actor);
       return { works: state.works.filter(w => w.ownerId === actor.sub).map(w => ({
         ...workSummary(w), uses: state.usage.filter(row => row.workId === w.id).length,
         saves: state.saves.filter(row => row.workId === w.id).length,
-      })), flags };
+      })), flags: state.flags };
     }));
-    post('/creator/works', (state, actor, input, { prepared }) => saveWork(state, actor, input, prepared),
+    workIntake('/creator/works', (state, actor, input, { prepared }) => saveWork(state, actor, input, prepared),
       null, async (actor, input) => { await creator(actor); return designs.get(actor, input.designId); });
   }
-  registerCommunity(router, { store, flags, post, designs, resolveUser, limit, activeSender, currentAccount });
-  router.on('GET', '/admin/community/reviews', async ({ req, res }) => {
+  registerCommunity(profileRouter, { publicationRouter, store, flags, post: profilePost, publicationPost,
+    publicationIntake, assetPublicationIntake, designs, resolveUser, limit, activeSender, currentAccount });
+  profileRouter.on('GET', '/admin/community/reviews', async ({ req, res }) => {
     const actor = requireAdminPermission(await principal(req), 'moderation');
-    sendJson(res, 200, await store.read(state => ({ viewerId: actor.sub, profiles: state.profiles, ...reviewItems(state, flags) })));
+    sendJson(res, 200, await store.read(state => ({ viewerId: actor.sub, profiles: state.profiles, ...reviewItems(state, state.flags) })));
   });
-  post('/admin/community/profile', reviewProfile, 'moderation');
+  profilePost('/admin/community/profile', reviewProfile, 'moderation');
   return { close: () => limit.close() };
 }

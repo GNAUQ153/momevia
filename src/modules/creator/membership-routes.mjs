@@ -18,7 +18,7 @@ export function simulationFlags(env) {
     Number.isSafeInteger(fee) && fee > 0 && fee <= 999999999 };
 }
 
-export function registerMembership(router, { post, store, flags, activeSender, principal, env }) {
+export function registerMembership(router, { post, workIntake, store, flags, activeSender, principal, env }) {
   const fee = flags.subscription ? Number(env.CREATOR_QA_ANNUAL_VND) : null;
   router.on('GET', '/creator/membership', async ({ req, res }) => {
     const actor = await principal(req);
@@ -52,7 +52,7 @@ export function registerMembership(router, { post, store, flags, activeSender, p
     return approveSeller(state, actor, input);
   }, 'finance');
   if (flags.subscription) post('/creator/subscribe', (state, actor, input) => subscribe(state, actor, input, fee));
-  if (flags.assets) post('/creator/works/:id/price', (state, actor, input, { params }) => {
+  workIntake('/creator/works/:id/price', (state, actor, input, { params }) => {
     fields(input, ['expectedRevision', 'priceVnd']);
     const work = ownedWork(state, actor, params.id, input.expectedRevision);
     const { priceVnd } = input;

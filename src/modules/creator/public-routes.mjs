@@ -23,7 +23,7 @@ function auditPreview(state, flags, entry) {
     if (isPublicSticker(state, sticker))
       return { kind: 'sticker', id: sticker.id, title: sticker.name };
   }
-  if (entry.type === 'artwork' && flags.publish && flags.assets) {
+  if (entry.type === 'artwork' && flags.publish) {
     const row = state.artworks.find(row => row.id === entry.targetId);
     if (row) return { kind: 'artwork', id: entry.targetId, effect: row.effect };
   }
@@ -39,7 +39,7 @@ export function reviewItems(state, flags) {
     id: row.id, title: row.name, collection: row.collection, status: row.status, revision: row.revision,
     handle: state.profiles.find(p => p.userId === row.ownerId)?.handle,
   })) : [];
-  const artwork = flags.publish && flags.assets ? state.artworks.filter(row => row.status === 'pending').map(row => ({
+  const artwork = flags.publish ? state.artworks.filter(row => row.status === 'pending').map(row => ({
     id: row.id, status: row.status, revision: row.revision, effect: row.effect,
     handle: state.profiles.find(p => p.userId === row.ownerId)?.handle,
   })) : [];
@@ -65,7 +65,7 @@ function sendImage(res, bytes) {
   res.end(bytes);
 }
 
-function registerBundles(router, { store, flags, post, designs, resolveUser, activeSender }) {
+function registerBundles(router, { store, flags, post, intakePost, designs, resolveUser, activeSender }) {
   const check = (state, version, tx) => checkBundleMedia(state, version, document => checkResources(designs, document, tx));
   router.on('GET', '/creator/bundles', async ({ req, res }) => {
     const actor = await resolveUser(req);
@@ -92,22 +92,23 @@ function registerBundles(router, { store, flags, post, designs, resolveUser, act
     }
     return result;
   }, 'moderation', null, 262144);
-  if (!flags.sales || !flags.assets) return;
-  post('/creator/bundles', saveBundle, null, null, 262144);
-  post('/creator/bundles/:id/submit', async (state, actor, input, { params, tx }) => {
+  if (!flags.sales) return;
+  intakePost('/creator/bundles', saveBundle, null, null, 262144);
+  intakePost('/creator/bundles/:id/submit', async (state, actor, input, { params, tx }) => {
     const result = submit(state, actor, params.id, input, true);
     await check(state, state.bundleVersions.find(row => row.id === result.versionId), tx);
     return result;
   });
-  post('/creator/bundles/:id/publish', async (state, actor, input, { params, tx }) => {
+  intakePost('/creator/bundles/:id/publish', async (state, actor, input, { params, tx }) => {
     const result = publish(state, actor, params.id, input, true);
     await check(state, liveBundle(state, params.id), tx);
     return result;
   });
 }
 
-export function registerCommunity(router, { store, flags, post, designs, resolveUser, limit, activeSender, currentAccount }) {
-  if (flags.simulation) registerBundles(router, { store, flags, post, designs, resolveUser, activeSender });
+export function registerCommunity(router, { publicationRouter, store, flags, post, publicationPost,
+  publicationIntake, assetPublicationIntake, designs, resolveUser, limit, activeSender, currentAccount }) {
+  if (flags.simulation) registerBundles(router, { store, flags, post, intakePost: assetPublicationIntake, designs, resolveUser, activeSender });
   post('/admin/community/reports/:id', (state, actor, input, { params }) =>
     resolveReport(state, actor, params.id, input), 'moderation');
   post('/creator/works/:id/hide', (state, actor, input, { params }) => hide(state, actor, params.id, input));
@@ -120,21 +121,20 @@ export function registerCommunity(router, { store, flags, post, designs, resolve
     sendImage(res, await store.read(state => bundleItemPreview(state,
       state.bundleVersions?.find(v => v.id === params.id)?.items[0], true)));
   });
-  if (!flags.publish) return;
   const dir = dataPath('designs', 'creator-assets');
-  if (flags.assets) post('/creator/assets/:id/submit', (state, actor, input, { params }) => submitSticker(state, actor, params.id, input));
-  if (flags.assets) post('/creator/stickers/:id/publish', async (state, actor, input, { params }) => {
+  assetPublicationIntake('/creator/assets/:id/submit', (state, actor, input, { params }) => submitSticker(state, actor, params.id, input));
+  assetPublicationIntake('/creator/stickers/:id/publish', async (state, actor, input, { params }) => {
     const result = publishSticker(state, actor, params.id, input);
     await stickerBytes(state, params.id, dir);
     return result;
   });
-  post('/admin/community/stickers/:id', async (state, actor, input, { params }) => {
+  publicationPost('/admin/community/stickers/:id', async (state, actor, input, { params }) => {
     if (input.decision === 'approve') await stickerBytes(state, params.id, dir, actor);
     return decideSticker(state, actor, params.id, input);
   }, 'moderation');
-  router.on('GET', '/community/stickers', async ({ res }) => sendJson(res, 200, await store.read(publicStickers)));
+  publicationRouter.on('GET', '/community/stickers', async ({ res }) => sendJson(res, 200, await store.read(publicStickers)));
   for (const admin of [true, false]) {
-    router.on('GET', (admin ? '/admin' : '') + '/community/stickers/:id', async ({ req, res, params }) => {
+    publicationRouter.on('GET', (admin ? '/admin' : '') + '/community/stickers/:id', async ({ req, res, params }) => {
       const actor = admin ? requireAdminPermission(await resolveUser(req), 'moderation') : null;
       const bytes = await store.read(state => stickerBytes(state, params.id, dir, actor));
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, no-store' });
@@ -142,20 +142,20 @@ export function registerCommunity(router, { store, flags, post, designs, resolve
     });
   }
 
-  post('/creator/works/:id/submit', async (state, actor, input, { params, tx }) => {
+  publicationIntake('/creator/works/:id/submit', async (state, actor, input, { params, tx }) => {
     const result = submit(state, actor, params.id, input);
     await checkResources(designs, state.versions.find(v => v.id === result.versionId).document, tx);
     return result;
   });
-  post('/creator/works/:id/publish', async (state, actor, input, { params, tx }) => {
+  publicationIntake('/creator/works/:id/publish', async (state, actor, input, { params, tx }) => {
     const result = publish(state, actor, params.id, input);
     await checkResources(designs, live(state, params.id).document, tx);
     return result;
   });
-  post('/admin/community/reviews/:id/decision', (state, actor, input, { params }) =>
+  publicationPost('/admin/community/reviews/:id/decision', (state, actor, input, { params }) =>
     decide(state, actor, params.id, input), 'moderation');
 
-  router.on('GET', '/community/works', async ({ req, res, url }) => {
+  publicationRouter.on('GET', '/community/works', async ({ req, res, url }) => {
     const actor = await resolveUser(req, undefined, false);
     const query = Object.fromEntries(url.searchParams);
     sendJson(res, 200, await store.read(async (state, tx) => {
@@ -167,7 +167,7 @@ export function registerCommunity(router, { store, flags, post, designs, resolve
       return { ...browse(state, actor, query, inactive), viewerId: actor?.sub ?? null };
     }));
   });
-  router.on('GET', '/community/works/:id/cover', async ({ res, url, params }) => {
+  publicationRouter.on('GET', '/community/works/:id/cover', async ({ res, url, params }) => {
     const versionId = url.searchParams.get('versionId');
     const result = await store.read(async (state, tx) => {
       if (!state.bundles?.some(row => row.id === params.id)) return live(state, params.id);
@@ -180,10 +180,10 @@ export function registerCommunity(router, { store, flags, post, designs, resolve
     return cover(res, result);
   });
   for (const kind of ['follows', 'saves', 'reports']) {
-    post('/community/' + kind, (state, actor, input) => interact(state, actor, kind, input));
+    publicationPost('/community/' + kind, (state, actor, input) => interact(state, actor, kind, input));
   }
 
-  router.on('POST', '/community/works/:id/use', async ({ req, res, params }) => {
+  publicationRouter.on('POST', '/community/works/:id/use', async ({ req, res, params }) => {
     const input = await parseJson(req, 4096);
     fields(input, ['expectedOwnerId', 'versionId', 'mutationId']);
     const actor = await resolveUser(req);

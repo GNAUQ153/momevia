@@ -55,7 +55,8 @@ export function me(state, actor) {
   const identity = { profile: row ? { ...row } : null, canCreate: editable.includes(row?.status), canSell: false, expiresAt: null };
   if (state.flags) {
     identity.canUsePersonalAssets = state.flags.assets === true;
-    identity.canPublish = state.flags.publish === true && row?.status === 'active';
+    identity.canPublish = state.flags.publish === true && state.flags.accepting !== false &&
+      state.flags.publicationIntake !== false && row?.status === 'active';
   }
   return identity;
 }

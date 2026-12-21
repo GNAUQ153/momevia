@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 import { CardPlanService, MySqlCardPlanStore, createCardPlanAdmin } from '../../src/modules/card-plans/index.mjs';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { createCardDesign } from '../../web/js/shared/card-studio/index.js';
-import { CARD_PLAN_DEFAULTS } from '../../web/js/shared/card-plan.js';
+import { CARD_PLAN_DEFAULTS, CARD_PLAN_PAYMENT_MINUTES } from '../../web/js/shared/card-plan.js';
 import { parsePayOsInquiry } from '../../src/modules/payments/providers.mjs';
 
 const database = process.env.CARD_PLAN_QA_DATABASE, port = Number(process.env.CARD_PLAN_QA_PORT);
@@ -286,7 +286,7 @@ try {
   await recovery.clock.install();
   await retry.click();
   await recovery.locator('[aria-busy=true]').waitFor();
-  await recovery.clock.setSystemTime(Date.now() + 190000);
+  await recovery.clock.setSystemTime(Date.now() + (CARD_PLAN_PAYMENT_MINUTES * 60 + 30) * 1000 + 1000);
   await recovery.clock.runFor(3100);
   await recovery.locator('[aria-busy=false]').waitFor({ timeout: 15000 });
   const before = reads;

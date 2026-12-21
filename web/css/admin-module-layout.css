@@ -53,6 +53,48 @@
   flex: 2 1 15rem;
 }
 
+.admin-module-ui .support-admin__filters {
+  align-items: start;
+}
+
+.support-admin__filters > label > span {
+  line-height: 18px;
+}
+
+.support-admin__filters > button[type='submit'] {
+  margin-block-start: 26px;
+}
+
+.support-admin__filters .app-select {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@supports (appearance: base-select) {
+  .support-admin__filters .app-select > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+
+  .support-admin__filters selectedcontent {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.admin-module-ui .support-admin__filters > label:has(input[type='date']) {
+  flex: 1 1 9.25rem;
+}
+
 .admin-module-ui :is(.admin-filter-bar, .admin-filter-grid) > label > :is(input, select, textarea) {
   min-width: 0;
   width: 100%;
@@ -128,6 +170,7 @@
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--admin-layout-line);
   border-radius: var(--radius-sm);
+  background: var(--surface, #fff);
   box-shadow: none;
 }
 
@@ -394,6 +437,10 @@
 
   .admin-module-ui .admin-filter-bar > label:has(input[type='search']) {
     flex-basis: 100%;
+  }
+
+  .support-admin__filters > button[type='submit'] {
+    margin-block-start: 0;
   }
 
   .admin-module-ui .admin-record-fields,

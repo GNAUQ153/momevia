@@ -49,10 +49,10 @@ function routes(t, dir, env, designs) {
   });
   const module = registerCreatorRoutes(router, {
     env, designs, supported: true, mode: 'json',
-    resolveUser(req) {
+    resolveUser(req, _secret, required = true) {
       const user = req.actor;
       req.actor = req.current;
-      if (!user) throw localizedError(401, 'errors.unauthorized');
+      if (!user && required) throw localizedError(401, 'errors.unauthorized');
       return user;
     },
     currentAccount: req => ({ id: req.current.sub, role: req.current.role }),
@@ -72,9 +72,45 @@ function routes(t, dir, env, designs) {
   };
 }
 
+test('Admin feature switches persist independently and reopen the same private library', async t => {
+  const { dir, prepared } = await fixture(t);
+  const admin = { sub: 'qa-admin', role: 'admin' };
+  const request = routes(t, dir, {});
+  const endpoint = '/admin/community/settings';
+  const set = (feature, enabled, expectedRevision, actor = admin, current = actor) =>
+    request(actor, endpoint, { feature, enabled, expectedRevision }, current);
+  assert.equal((await request(owner, '/creator/assets')).status, 404);
+  assert.equal((await set('assets', true, 0, owner)).status, 403);
+  assert.equal((await set('assets', true, 0, admin, owner)).status, 401);
+  assert.equal((await set('simulation', true, 0)).status, 422);
+  assert.equal((await set('assets', true, 0)).status, 200);
+  const { body: { asset } } = await request(owner, '/creator/assets', input(prepared.bytes));
+  assert.equal((await set('profiles', true, 0)).status, 409);
+  assert.equal((await set('profiles', true, 1)).status, 200);
+  assert.equal((await request(owner, '/creator/profile', { handle: 'my-studio', name: 'My Studio', bio: '',
+    avatar: 'cat', accepted: true, expectedRevision: 0 })).status, 200);
+  assert.equal((await request(null, '/community/works')).status, 404);
+  assert.equal((await set('publish', true, 2)).status, 200);
+  assert.equal((await request(null, '/community/works')).status, 200);
+  assert.equal((await set('publish', false, 3)).status, 200);
+  assert.equal((await request(null, '/community/works')).status, 200);
+  assert.equal((await request(owner, '/creator/works/test/submit', {})).status, 403);
+  assert.equal((await set('assets', false, 4)).status, 200);
+  assert.equal((await request(owner, '/creator/assets', input(prepared.bytes))).status, 404);
+  const restarted = routes(t, dir, {});
+  assert.deepEqual((await restarted(admin, endpoint)).body.settings.features, { profiles: true, assets: false, publish: false });
+  assert.equal((await restarted(owner, '/creator/assets')).status, 404);
+  assert.equal((await restarted(admin, endpoint, { feature: 'assets', enabled: true, expectedRevision: 5 })).status, 200);
+  const { body: { assets } } = await restarted(owner, '/creator/assets');
+  assert.equal(assets[0].id, asset.id);
+});
+
 test('Assets can be enabled alone without exposing profiles, review, distribution or commercial actions', async t => {
   const { dir, prepared } = await fixture(t);
   const request = routes(t, dir, { CREATOR_ASSETS: 'true', COMMUNITY_PUBLISH: 'true' });
+  const { body: { settings, flags } } = await request({ sub: 'qa-admin', role: 'admin' }, '/admin/community/settings');
+  assert.deepEqual(settings.features, { profiles: false, assets: true, publish: true });
+  assert.equal(flags.publish, false);
   const base = '/creator/assets';
   const { body: identity } = await request(owner, '/creator/me');
   assert.equal(identity.viewerId, owner.sub);

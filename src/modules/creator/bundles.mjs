@@ -162,7 +162,9 @@ export function checkBundlePublication(state, bundle, version) {
 }
 
 export function publishedBundle(state, bundle, version) {
-  return enabled(state) && bundle?.kind === 'bundle' && version?.status === 'approved' &&
+  const flags = state.flags;
+  return flags?.simulation && flags.publish && flags.sales && (flags.assets || flags.assetDistribution) &&
+    bundle?.kind === 'bundle' && version?.status === 'approved' &&
     bundle.publishedVersionId === version.id && version.ownerId === bundle.ownerId && version.workId === bundle.id &&
     seller(state, bundle.ownerId).canSell && costFor(state, bundle.id)?.ownerId === bundle.ownerId && validBundle(state, version);
 }

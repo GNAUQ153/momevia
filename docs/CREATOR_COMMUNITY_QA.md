@@ -77,6 +77,10 @@ Các điểm chung khác gồm `web/index.html`, `web/css/creator.css`, `web/js/
 
 ## Cấu hình và phục hồi
 
+Trong mục **Cờ tính năng**, Admin có thể đặt riêng `CREATOR_PROFILES`, `CREATOR_ASSETS` và `COMMUNITY_PUBLISH`. Hệ thống dùng giá trị môi trường cho từng cờ đến khi có thiết lập từ Admin. Tắt nhận hồ sơ hoặc công bố giữ hàng duyệt và mẫu đã công khai. Tắt kho riêng dừng truy cập qua thư viện, các nháp và thiệp đã ghim tệp vẫn dùng bản đã lưu. Công tắc tiếp nhận chung áp dụng song song với từng cờ. Các cờ thương mại mô phỏng tiếp tục đọc từ môi trường QA.
+
+Admin có quyền vận hành mở **Cộng đồng Creator** trong thanh quản trị để đổi trạng thái tiếp nhận. Thiết lập và lịch sử thay đổi được lưu cùng aggregate Creator, có revision để phát hiện hai quản trị viên sửa đồng thời. Khi chưa thiết lập, hồ sơ và công bố dùng cờ môi trường. Mở tiếp nhận từ Admin bật hồ sơ và công bố miễn phí trên storage được hỗ trợ. Kho riêng và thương mại mô phỏng vẫn theo cờ riêng. Tạm dừng chặn hồ sơ, tác phẩm, công bố và đơn Creator mới, đồng thời giữ duyệt đang chờ, mẫu đã công khai, kho riêng, quyền đã mua và đối soát.
+
 | Cấu hình | Ý nghĩa |
 |---|---|
 | CREATOR_PROFILES | Bật hồ sơ và điểm vào. |

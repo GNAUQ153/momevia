@@ -61,7 +61,7 @@ export function adminWorkspace(path, content, { enabled = [] } = {}) {
   </div>`;
 }
 
-// Vị trí cuộn của thanh điều hướng giữa các trang quản trị (khung được dựng lại mỗi lần đổi trang).
+// Vị trí cuộn của thanh điều hướng khi trở về từ bên ngoài quản trị.
 let navScroll = 0;
 
 // Giữ vị trí cuộn cũ; nếu mục đang chọn bị khuất thì cuộn để nó nằm giữa thanh điều hướng.
@@ -74,6 +74,19 @@ function restoreNavScroll(nav) {
   if (item.top < box.top + 8 || item.bottom > box.bottom - 8)
     nav.scrollTop += item.top - box.top - (box.height - item.height) / 2;
   navScroll = nav.scrollTop;
+}
+
+export function selectAdminDestination(root, path) {
+  const nav = root.querySelector('.admin-workspace__nav');
+  for (const link of nav.querySelectorAll('.admin-workspace__link')) {
+    if (link.getAttribute('href') === path) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  const toggle = nav.querySelector('.admin-nav-toggle');
+  if (toggle.getAttribute('aria-expanded') === 'true' && toggle.getClientRects().length && nav.contains(document.activeElement))
+    toggle.focus({ preventScroll: true });
+  toggle.setAttribute('aria-expanded', 'false');
+  restoreNavScroll(nav);
 }
 
 /** Gắn hành vi cho khung quản trị: thu gọn trên điện thoại, huy hiệu việc chờ và bảng lệnh Ctrl+K. */

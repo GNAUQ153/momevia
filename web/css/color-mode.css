@@ -745,7 +745,41 @@ html[data-color-mode="dark"] .admin-workspace {
   --admin-line: var(--mode-line);
   --admin-muted: var(--mode-muted);
   --admin-surface: var(--mode-panel);
+  --ui-panel-border: var(--mode-line);
   background: var(--mode-page);
+}
+
+html[data-color-mode="dark"] .admin-workspace input[type="date"] {
+  color-scheme: dark;
+}
+
+html[data-color-mode="dark"] .creator-admin {
+  --color-white: var(--mode-panel);
+  --color-page: var(--mode-raised);
+  --color-lavender: var(--mode-active);
+  --color-primary: var(--mode-edge);
+  --color-primary-hover: var(--mode-link);
+  --color-error: var(--mode-error);
+}
+
+html[data-color-mode="dark"] .admin-palette {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .admin-palette :is(.admin-palette__field, .admin-palette__hint, .admin-palette__empty, small, kbd) {
+  border-color: var(--mode-line);
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .admin-palette__field input {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .admin-palette :is([role="option"]:hover, [aria-selected="true"], kbd) {
+  background: var(--mode-raised);
+  color: var(--mode-link);
 }
 
 html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__nav, .admin-card-plan__panel, .admin-overview__metric, .admin-kpi, .admin-panel, .finance-panel, .admin-filter-bar, .admin-table, .admin-card, .admin-dashboard__panel, .admin-detail-panel, .admin-module, .admin-workspace__content, .admin-segmented) {
@@ -758,9 +792,38 @@ html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link, .admin
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link:hover, .admin-workspace__link[aria-current="page"], .admin-segmented button, th, kbd) {
+html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link:hover, .admin-workspace__link[aria-current="page"], .admin-segmented button, thead th, kbd) {
   background: var(--mode-raised);
   color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .admin-workspace .admin-status {
+  background: var(--mode-raised);
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .admin-workspace :is(.admin-status--paid, .admin-status--active, .admin-status[data-status="active"], .admin-status[data-status="published"]) {
+  background: #19362f;
+  color: var(--mode-success);
+}
+
+html[data-color-mode="dark"] .admin-workspace :is(.admin-status--pending, .admin-status[data-status="new"], .admin-status[data-status="in_progress"]) {
+  background: #2d3350;
+  color: #cdd8ff;
+}
+
+html[data-color-mode="dark"] .admin-workspace .admin-status--review {
+  background: #412d22;
+  color: var(--mode-warning);
+}
+
+html[data-color-mode="dark"] .admin-workspace :is(.admin-status--blocked, .admin-status[data-status="locked"]) {
+  background: #452636;
+  color: var(--mode-error);
+}
+
+html[data-color-mode="dark"] .admin-studio-resources {
+  --resource-paper: var(--mode-raised);
 }
 
 html[data-color-mode="dark"] .admin-workspace .admin-segmented button[aria-pressed="true"] {

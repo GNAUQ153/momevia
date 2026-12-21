@@ -1,3 +1,10 @@
+## Unreleased - Điều khiển Creator và giao diện quản trị (2026-12-21)
+
+- Thêm điều khiển tiếp nhận hoạt động Creator trong Quản trị, giữ mẫu đã công khai, kho riêng, quyền đã mua và đối soát khi tạm dừng.
+- Thêm công tắc riêng cho hồ sơ Creator, kho tài nguyên Sender và tiếp nhận công bố mẫu ngay trên trang quản trị.
+- Giữ khung điều hướng Admin khi đổi mục, cải thiện độ tương phản chế độ tối và hiển thị trực tiếp các bộ lọc hỗ trợ.
+- Thu gọn hướng dẫn kênh gửi mặc định và căn trên các bộ lọc yêu cầu khi giá trị dài.
+
 ## Unreleased - Tài nguyên cá nhân và gói Creator (2026-12-18)
 
 - Mở thư viện riêng cho Sender, thêm tải tệp đủ quyền trong Card Studio và giữ quy trình gửi thiệp cá nhân.

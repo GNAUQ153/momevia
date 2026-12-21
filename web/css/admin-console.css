@@ -735,7 +735,7 @@
 
 .admin-table :is(th, td) {
   padding: 0.625rem 0.75rem;
-  border-block-end: 1px solid #f0eaf5;
+  border-block-end: 1px solid var(--admin-line);
   text-align: start;
   vertical-align: top;
 }
@@ -749,13 +749,13 @@
 }
 
 .admin-table tbody tr:hover {
-  background: #fcfaff;
+  background: var(--admin-soft);
 }
 
 .admin-table :is(th, td) small {
   display: block;
   margin-block-start: 0.125rem;
-  color: #8a7d9c;
+  color: var(--admin-muted);
   font-size: 0.75rem;
   font-weight: 400;
 }
@@ -1192,8 +1192,40 @@ body:has(.admin-card-plan__savebar) .site-tools {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-.admin-plan-orders__action {
+.admin-plan-orders__date {
+  min-width: 8.75rem;
+}
+
+.admin-plan-orders__actions {
+  min-width: 9rem;
+}
+
+.admin-plan-orders__actions details {
+  margin-block: 0.25rem;
+}
+
+.admin-plan-orders__actions summary {
+  padding-block: 0.2rem;
+  color: var(--admin-accent-deep);
+  cursor: pointer;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-plan-orders__actions summary:hover {
+  text-decoration: underline;
+}
+
+.admin-plan-orders__actions ul {
+  margin-block: 0.4rem 0.15rem;
+  padding-inline-start: 1.1rem;
+}
+
+.admin-plan-orders__actions .admin-plan-orders__action {
+  --button-gap: 0.35rem;
   min-height: 36px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 

@@ -6,7 +6,10 @@ import { localizedError } from '../../shared/http.mjs';
 const empty = () => ({ quotes: [], orders: [], costs: [], ledger: [], payouts: [], memberships: [], subscriptions: [], approvals: [], profiles: [], audit: [], assets: [], artworks: [], stickers: [], works: [], versions: [], reports: [], follows: [], saves: [], usage: [] });
 
 export function creatorStore({ mode, mysqlClient, flags = {} }) {
-  const runtime = state => Object.defineProperty(state, 'flags', { value: flags, enumerable: false });
+  const runtime = state => Object.defineProperty(state, 'flags', {
+    value: typeof flags === 'function' ? flags(state) : flags,
+    enumerable: false,
+  });
   let json, tail = Promise.resolve();
   async function run(write, task) {
     if (mode === 'mysql') {
@@ -32,7 +35,13 @@ export function creatorStore({ mode, mysqlClient, flags = {} }) {
     tail = next.then(() => {}, () => {});
     return next;
   }
-  return { read: task => transact(false, task), update: task => transact(true, task) };
+  async function readSettings() {
+    if (mode !== 'mysql') return transact(false, state => state.creatorSettings);
+    const [[row]] = await mysqlClient.execute("SELECT JSON_EXTRACT(payload, '$.creatorSettings') AS settings FROM creator_community_state WHERE id=1");
+    if (!row) throw localizedError(503, 'errors.unavailable');
+    return parsePayload(row.settings);
+  }
+  return { read: task => transact(false, task), update: task => transact(true, task), readSettings };
 }
 
 function parsePayload(payload) {

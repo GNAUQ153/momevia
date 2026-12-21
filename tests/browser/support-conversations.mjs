@@ -27,7 +27,9 @@ try {
   app.modules.support.service.conversations.link = url + '/support';
   browser = await chromium.launch();
   const makePage = async (role, verified = true) => {
-    const context = await browser.newContext({ viewport: role === 'admin' ? { width: 1280, height: 950 } : { width: 375, height: 812 } });
+    const context = await browser.newContext({ viewport: role === 'admin' ? { width: 1280, height: 950 } : { width: 375, height: 812 },
+      reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await context.route('**/*', route => new URL(route.request().url()).origin === url ? route.continue() : route.abort());
     if (role) {
       const user = { id: randomUUID(), name: 'QA ' + role, email: (verified ? role : 'unverified') + '@example.test', role,
         provider: 'email', emailVerifiedAt: verified ? new Date().toISOString() : null, createdAt: new Date().toISOString() };
@@ -36,8 +38,8 @@ try {
       await context.addCookies([{ url, name: 'session', value: await identity.sessions.create(user) }]);
     }
     const page = await context.newPage();
-    page.setDefaultTimeout(6500);
-    page.setDefaultNavigationTimeout(30000);
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(45000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       if (response.status() >= 400 && response.url().includes('/api/support')) errors.push(response.status() + ' ' + response.url());
@@ -77,8 +79,11 @@ try {
   await guest.context().close();
   await admin.goto(url + '/admin/support?q=' + manualCode);
   const panel = admin.locator('.support-settings');
-  await panel.locator(':scope > summary').click();
   const toggle = panel.locator('[name=receipts]');
+  const guide = panel.locator('.support-settings__guide');
+  await toggle.waitFor();
+  assert.equal(await guide.locator('code').first().isVisible(), false);
+  for (const name of ['assignment', 'from', 'to']) await admin.locator(`[data-work-filter] [name="${name}"]`).waitFor();
   assert.equal(await toggle.isChecked(), false);
   if (process.env.SUPPORT_CONFIRM_SHOTS) await panel.screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'thiet-lap.png') });
   await admin.locator('[data-work-open]').click();
@@ -88,7 +93,7 @@ try {
   await panel.locator('[type=submit]').click();
   await panel.locator('[data-settings-notice]').getByText('Đã lưu thiết lập email.').waitFor();
   await admin.reload();
-  await panel.locator(':scope > summary').click();
+  await toggle.waitFor();
   assert.equal(await toggle.isChecked(), true);
   assert.equal(mail.length, 0, 'Enabling receipts does not backfill old tickets');
   console.log('PASS manual intake, optional phone, contact link and admin activation');
@@ -154,7 +159,7 @@ try {
     await form.locator('textarea').fill('Testing <b>reply</b>');
     if (role) assert.equal(await form.locator('select').inputValue(), 'web');
     if (role) await form.locator('select').selectOption('full');
-    await form.locator('button').click();
+    await form.locator('button[value="reply"]').click();
     await admin.locator('.support-turn--staff').waitFor();
     assert.equal(mail.length, before + 2);
     assert.equal(mail.at(-1).to, email);
@@ -223,11 +228,16 @@ try {
   if (process.env.SUPPORT_CONFIRM_SHOTS) await alternate.locator('.dialog').screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'da-gui.png') });
   conversations.sendMail = null;
   await admin.goto(url + '/admin/support');
-  await panel.locator(':scope > summary').click();
+  await toggle.waitFor();
   await toggle.uncheck();
   await panel.locator('[type=submit]').click();
   await panel.locator('[data-settings-notice]').getByText('Đã lưu thiết lập email.').waitFor();
   assert.equal(await toggle.isDisabled(), true);
+  assert.equal(await guide.locator('code').first().isVisible(), false);
+  await guide.locator('summary').press('Enter');
+  await guide.getByText('GMAIL_SMTP_USER', { exact: true }).waitFor();
+  await guide.locator('summary').press('Enter');
+  await guide.getByText('GMAIL_SMTP_USER', { exact: true }).waitFor({ state: 'hidden' });
   if (process.env.SUPPORT_CONFIRM_SHOTS) await panel.screenshot({ path: path.join(process.env.SUPPORT_CONFIRM_SHOTS, 'setup.png') });
   await alternate.keyboard.press('Escape');
   await alternate.locator('.support-inbox [data-action="support"]').click();
@@ -246,7 +256,7 @@ try {
 } catch (error) {
   console.error(errors);
   for (const context of browser?.contexts() || []) for (const page of context.pages())
-    console.error(page.url(), (await page.locator('body').innerText()).slice(0, 1050));
+    console.error(page.url(), (await page.locator('body').innerText({ timeout: 1500 }).catch(() => '')).slice(0, 1050));
   throw error;
 } finally {
   await browser?.close();

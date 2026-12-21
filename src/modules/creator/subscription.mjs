@@ -121,6 +121,7 @@ export function subscribe(state, actor, input, annualFeeVnd, now = Date.now()) {
     if (previous.amountVnd !== amountVnd) conflict();
     return { order: orderView(previous, now) };
   }
+  if (state.flags?.accepting === false || state.flags?.profileIntake === false) throw localizedError(403, 'creator.settings.pausedError');
   if (own.some(row => row.status === 'review')) conflict();
   if (!amount(annualFeeVnd)) fail(503, 'SUBSCRIPTION_UNAVAILABLE');
   if (amountVnd !== annualFeeVnd) conflict();

@@ -212,8 +212,16 @@ test('S10 one simulated order, six grants, one 600 VND fee and idempotent partia
   assert.equal(offer.items.length, 6);
   assert(offer.items.every(item => !item.owned));
   assert.equal(create().id, state.orders[0].id);
+  const savedRequest = state.orders[0].requests[0];
+  state.flags.accepting = false;
+  assert.throws(() => quote(state, reader, request), { status: 403 });
+  assert.throws(() => placeOrder(state, reader, { ...savedRequest, mutationId: randomUUID() }), { status: 403 });
+  assert.equal(placeOrder(state, reader, savedRequest).order.id, state.orders[0].id);
   const paid = settle();
   assert.deepEqual(settle(), paid);
+  assert.deepEqual(quote(state, reader, request), { existing: paid });
+  Object.assign(state.flags, { assets: false, assetDistribution: true });
+  assert.equal(liveBundle(state, row.id).id, row.versionId);
   assert.deepEqual(quote(state, reader, request), { existing: paid });
   assert.equal(state.orders.length, 1);
   assert.equal(state.ledger.length, 1);

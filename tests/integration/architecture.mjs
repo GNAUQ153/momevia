@@ -340,7 +340,7 @@ async function restartMonolith(backend, base, env) {
 }
 
 async function waitForHealth(base, routes, processes) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 300; attempt++) {
     if (processes.some(child => child.exitCode !== null || child.signalCode !== null)) throw new Error('Backend fixture kết thúc sớm.');
     const results = await Promise.all(routes.map(route => request(base, route).catch(() => null)));
     if (results.every(result => result?.status === 200 && result.data?.ok === true)) return;

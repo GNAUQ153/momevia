@@ -125,11 +125,11 @@ function artworkPanel(edit, view, changed) {
   </section>`;
 }
 
-function workForm(edit, { options, loading, failed, nextOffset, conflict, saving, artwork, showArtwork, changed, lockedDraft }) {
+function workForm(edit, { options, loading, failed, nextOffset, conflict, saving, artwork, showArtwork, changed, lockedDraft, accepting }) {
   return `<section class="creator-panel creator-work-form" aria-labelledby="creator-work-form-title">
     <h2 id="creator-work-form-title">${c(edit.id ? 'worksEdit' : 'worksNew')}</h2>
     <form data-work-form>
-      <fieldset class="creator-fields"${saving ? ' disabled' : ''}>
+      <fieldset class="creator-fields"${saving || !accepting ? ' disabled' : ''}>
         <div class="creator-field">
           <label for="creator-work-design">${c('workDraft')}</label>
           <select id="creator-work-design" name="designId" required aria-describedby="creator-work-draft-help"${edit.id || lockedDraft ? ' disabled' : ''}>${draftOptions(options, edit)}</select>
@@ -224,7 +224,8 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
   const draftsByWork = new Map();
   const artworkByDesign = new Map();
   let works;
-  let available = true, community = false, simulation = false;
+  let available = true, accepting = true, community = false, simulation = false;
+  let acceptingPublication = true;
   let drafts = lockedDraft ? [lockedDraft] : [];
   let nextOffset = null;
   let failed = false;
@@ -269,6 +270,7 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
         </div>
         <img src="/assets/stationery-kit/stickers/bouquet.webp" alt="" aria-hidden="true">
       </header>`}
+      ${!accepting ? `<p class="creator-panel" role="status">${c('intakePaused')}</p>` : ''}
       ${feedback ? `<div class="creator-feedback" data-tone="${success ? 'success' : 'error'}" role="${success ? 'status' : 'alert'}" tabindex="-1">
         <p>${c(feedback)}</p>
         ${feedback === 'worksError' ? action('retry', 'retry', 'refresh', 'outline', loadingWorks) : ''}
@@ -284,11 +286,11 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
       <div class="${lockedDraft ? 'creator-publication__form' : 'creator-work-grid'}">
         ${lockedDraft ? '' : `<section class="creator-panel creator-work-list" aria-labelledby="creator-work-list-title">
           <h2 id="creator-work-list-title">${c('worksList')}</h2>
-          ${action('worksNew', 'new', 'pencil', 'outline', saving)}
+          ${action('worksNew', 'new', 'pencil', 'outline', saving || !accepting)}
           ${works.length ? `<div class="creator-work-list__items">${works.map(work => workCard(work, work.id === selected)).join('')}</div>` : `<p>${c('worksEmpty')}</p>`}
         </section>`}
-        <div>${workForm(edit, { options, loading: loadingDrafts, failed, nextOffset, conflict, saving, artwork, showArtwork: community, changed, lockedDraft })}
-        ${community && edit.id ? publicationPanel(works.find(w => w.id === edit.id)) : ''}</div>
+        <div>${workForm(edit, { options, loading: loadingDrafts, failed, nextOffset, conflict, saving, artwork, showArtwork: community, changed, lockedDraft, accepting })}
+        ${community && edit.id ? publicationPanel(works.find(w => w.id === edit.id), { accepting: acceptingPublication }) : ''}</div>
       </div>` : ''}
     </div>`;
     if (focusFeedback) root.querySelector('.creator-feedback, #creator-work-latest')?.focus();
@@ -364,6 +366,8 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
       community = result.flags?.publish;
       simulation = result.flags?.simulation;
       available = result.flags?.assets !== false;
+      accepting = result.flags?.accepting !== false && result.flags?.profileIntake !== false;
+      acceptingPublication = accepting && result.flags?.publicationIntake !== false;
       return true;
     } catch (error) {
       if (current()) {
@@ -459,7 +463,7 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
     event.preventDefault();
     const active = activeEdit();
     const artwork = artworkByDesign.get(active.designId);
-    if (saving || conflicts.has(selected) || !active.rights || latestDesignRevision(active, drafts, artwork) !== active.designRevision ||
+    if (!accepting || saving || conflicts.has(selected) || !active.rights || latestDesignRevision(active, drafts, artwork) !== active.designRevision ||
       community && artworkBlocked(active, artwork)) return;
     const body = { ...active, title: active.title.trim(), topic: active.topic.trim(), style: active.style.trim(), collection: active.collection.trim() };
     if (body.title.length < 2) {

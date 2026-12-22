@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import vi from '../../../web/assets/locales/vi.json' with { type: 'json' };
+import en from '../../../web/assets/locales/en.json' with { type: 'json' };
 
 export async function runFestivalBrowser(base) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
@@ -22,11 +24,10 @@ export async function runFestivalBrowser(base) {
     const rows = wall.locator('.hz-row');
     assert.equal(await browse.getAttribute('href'), '/explore');
     assert.equal(await browse.innerText(), 'Mở kho thiệp');
-    assert.equal(await wall.getByRole('heading', { level: 2 }).innerText(), 'Kho thiệp');
+    assert.equal(await wall.getByRole('heading', { level: 2 }).innerText(), vi['home.horizon.wall.title']);
     assert.equal(await wall.locator('select, details, [data-wall-pause], [data-occasion]').count(), 0);
     await page.mouse.move(0, 0);
-    await wall.scrollIntoViewIfNeeded();
-    await rows.nth(1).waitFor();
+    await showCardWall(wall, rows);
     const positions = () => rows.evaluateAll(tracks => tracks.map(track => track.children[3].getBoundingClientRect().x));
     const start = await positions();
     await page.waitForFunction(([first, second]) => {
@@ -68,11 +69,10 @@ export async function runFestivalBrowser(base) {
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
     assert.equal(await page.locator('.festival-particles').count(), 0);
-    await wall.scrollIntoViewIfNeeded();
-    await rows.nth(1).waitFor();
+    await showCardWall(wall, rows);
     assert.equal(await wall.locator('[data-loop]').count(), 0);
     assert.equal(await browse.innerText(), 'Browse cards');
-    assert.equal(await wall.getByRole('heading', { level: 2 }).innerText(), 'Card collection');
+    assert.equal(await wall.getByRole('heading', { level: 2 }).innerText(), en['home.horizon.wall.title']);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'false');
 
@@ -88,8 +88,7 @@ export async function runFestivalBrowser(base) {
     assert.equal(await season.locator('.festival-particles i').count(), 12);
     await verifySeasonEnvelope(season);
     assert.equal(await page.locator('.festival-sleigh').count(), 0);
-    await wall.scrollIntoViewIfNeeded();
-    await rows.nth(1).waitFor();
+    await showCardWall(wall, rows);
     await rows.first().locator('button').first().focus();
     await page.keyboard.press('ArrowRight');
     assert.equal(await rows.first().locator('button').nth(1).evaluate(node => node === globalThis.document.activeElement), true);
@@ -108,6 +107,16 @@ export async function runFestivalBrowser(base) {
     await browser.close();
   }
   console.log('PASS festival browser: Interactive December envelope, card wall, reduced motion and design sets.');
+}
+
+async function showCardWall(wall, rows) {
+  // The rows are created only after the wall intersects the viewport.
+  const heading = wall.getByRole('heading', { level: 2 });
+  await heading.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const content = wall.locator('[data-wall]');
+  await wall.locator('[data-wall][aria-busy="false"]').waitFor({ state: 'attached' });
+  assert.equal(await rows.count(), 2, `Expected two card rows. Wall content: ${(await content.innerText()).trim()}`);
+  await rows.nth(1).waitFor();
 }
 
 async function verifySeasonEnvelope(season) {

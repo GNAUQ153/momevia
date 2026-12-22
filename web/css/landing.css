@@ -808,42 +808,6 @@
   place-items: center;
 }
 
-.landing-occasions__item--birthday {
-  --occasion-card-paper: #fff3f6;
-  --occasion-card-ink: #853b60;
-  --occasion-card-accent: #ed9db9;
-}
-
-.landing-occasions__item--graduation {
-  --occasion-card-paper: #f5f3ff;
-  --occasion-card-ink: #38346f;
-  --occasion-card-accent: #c8b96d;
-}
-
-.landing-occasions__item--christmas {
-  --occasion-card-paper: #f5f8ee;
-  --occasion-card-ink: #395c48;
-  --occasion-card-accent: #c26c68;
-}
-
-.landing-occasions__item--meetup {
-  --occasion-card-paper: #fff4ed;
-  --occasion-card-ink: #874b4b;
-  --occasion-card-accent: #e7a28b;
-}
-
-.landing-occasions__item--anniversary {
-  --occasion-card-paper: #fff5f1;
-  --occasion-card-ink: #71444f;
-  --occasion-card-accent: #d7a29d;
-}
-
-.landing-occasions__item--other {
-  --occasion-card-paper: #f5f2ff;
-  --occasion-card-ink: #55417a;
-  --occasion-card-accent: #aaa1db;
-}
-
 .landing-occasion {
   position: relative;
   z-index: 1;
@@ -901,103 +865,6 @@
   grid-auto-flow: column;
   grid-auto-columns: var(--occasion-card-width);
   gap: var(--occasion-card-gap);
-}
-
-.landing-occasion-card {
-  position: relative;
-  display: grid;
-  aspect-ratio: 5 / 7;
-  padding: 6px;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--occasion-card-ink) 24%, white);
-  border-radius: 7px;
-  background: linear-gradient(145deg, #fff 0%, var(--occasion-card-paper) 72%);
-  box-shadow: 0 5px 13px rgb(52 37 52 / 13%);
-  color: var(--occasion-card-ink);
-}
-
-.landing-occasion-card__frame {
-  position: relative;
-  display: grid;
-  width: 100%;
-  height: 100%;
-  grid-template-rows: 1fr auto;
-  justify-items: center;
-  gap: 5px;
-  padding: 9px 5px 12px;
-  border: 1px solid color-mix(in srgb, var(--occasion-card-ink) 20%, white);
-}
-
-.landing-occasion-card__motif {
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  color: var(--occasion-card-ink);
-}
-
-.landing-occasion-card__rules {
-  z-index: 1;
-  display: grid;
-  width: 68%;
-  gap: 3px;
-}
-
-.landing-occasion-card__rules i {
-  height: 1px;
-  background: color-mix(in srgb, var(--occasion-card-ink) 52%, white);
-}
-
-.landing-occasion-card__rules i:last-child {
-  width: 64%;
-  justify-self: center;
-}
-
-.landing-occasion-card__seal {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  display: grid;
-  place-items: center;
-  color: var(--occasion-card-accent);
-}
-
-.landing-occasion-card--1::before,
-.landing-occasion-card--2::before,
-.landing-occasion-card--3::before,
-.landing-occasion-card--4::before {
-  position: absolute;
-  content: "";
-}
-
-.landing-occasion-card--1::before {
-  inset: 5px;
-  border: 1px solid color-mix(in srgb, var(--occasion-card-accent) 48%, white);
-  border-radius: 4px;
-}
-
-.landing-occasion-card--2::before {
-  inset: 0 0 auto;
-  height: 24%;
-  background: color-mix(in srgb, var(--occasion-card-accent) 45%, white);
-}
-
-.landing-occasion-card--2 .landing-occasion-card__frame {
-  border: 0;
-  padding-top: 15px;
-}
-
-.landing-occasion-card--3::before {
-  top: 14%;
-  left: 21%;
-  width: 58%;
-  aspect-ratio: 1;
-  border: 1px solid color-mix(in srgb, var(--occasion-card-accent) 58%, white);
-  border-radius: 50%;
-}
-
-.landing-occasion-card--4 {
-  background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--occasion-card-accent) 12%, white) 8px 9px);
 }
 
 @media (min-width: 721px) and (hover: hover) and (pointer: fine) {
@@ -1157,6 +1024,7 @@
     align-items: center;
     gap: var(--occasion-compact-label-gap);
     translate: 0 -50%;
+    visibility: hidden;
   }
 
   .landing-occasion__side {
@@ -1209,6 +1077,14 @@
   .landing-occasions__list li:has(.landing-occasion__preview[aria-pressed="true"]) {
     --art-opacity: 1;
     --occasion-fade: 240ms;
+  }
+
+  .landing-occasion__preview[aria-pressed="true"] + .landing-occasion__art {
+    visibility: visible;
+  }
+
+  .landing-occasion__preview[aria-pressed="true"] + .landing-occasion__art .occasion-card {
+    pointer-events: auto;
   }
 }
 

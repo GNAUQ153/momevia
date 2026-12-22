@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { CAROUSEL_LIMIT, EXPLORE_PAGE_SIZE, cardTypeOptions, designSetsCarousel, designSetsGrid, explorePage, mountDesignSetFilters } from '../../../../web/js/pages/design-sets.js';
 import { CARD_TEMPLATES } from '../../../../web/js/shared/card-studio/index.js';
-import { renderYearFrames } from '../../../../web/js/features/marketing/horizon.js';
+import { renderHorizonYear } from '../../../../web/js/features/marketing/horizon.js';
 import { occasions, seasonCatalogUrl } from '../../../../web/js/features/marketing/season-theme.js';
 import { createLayout } from '../../../../web/js/ui/layout.js';
 import { createGuestDesign } from '../../../../web/js/features/card-studio/guest-design.js';
@@ -82,11 +82,13 @@ test('Khám phá lọc theo tất cả lựa chọn và chỉ hiện chủ đề
   assert.equal(new URL(location.href).searchParams.get('style'), 'meetup,y2k');
 });
 
-test('Each calendar link opens its own editable design with the intended mode', () => {
-  const html = renderYearFrames(new Date('2026-12-05T12:00:00Z'));
-  for (const occasion of occasions) {
-    assert.ok(html.includes(`href="/design/new?selectedSet=${occasion.template}&amp;type=${occasion.type ?? 'greeting'}"`));
-  }
+test('The card wall has one catalog action and keeps occasions outside the banner', () => {
+  const { window } = new JSDOM(renderHorizonYear());
+  const wall = window.document.querySelector('[data-hz-year]');
+  assert.equal(wall.querySelectorAll('a, button, select, details').length, 1);
+  assert.equal(wall.querySelector('a').getAttribute('href'), '/explore');
+  assert.equal(wall.querySelector('[data-occasion]'), null);
+  window.close();
 });
 
 function discovery(t, sets = CARD_TEMPLATES, topics) {

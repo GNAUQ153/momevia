@@ -1,11 +1,11 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { HttpError, localizedError } from '../../shared/http.mjs';
-import { registrationEvidence } from './consent.mjs';
-import { normalizeEmail, validatePassword } from '../../shared/credential-policy.mjs';
+import { registrationEvidence } from './accounts/consent.mjs';
+import { normalizeEmail, validatePassword } from '../../shared/access/credential-policy.mjs';
 import { clearRecoveryChallenges } from './recovery.service.mjs';
 import { PasswordScreening } from './password-screening.mjs';
-import { accountLocked } from './account-policy.mjs';
+import { accountLocked } from './sessions/account-policy.mjs';
 
 const scrypt = promisify(scryptCallback);
 

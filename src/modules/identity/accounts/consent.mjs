@@ -1,6 +1,6 @@
-import { policyDigest } from './policy-archive.mjs';
-import { localizedError } from '../../shared/http.mjs';
-import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
+import { policyDigest } from '../policy-archive.mjs';
+import { localizedError } from '../../../shared/http.mjs';
+import { registrationPolicyVersion } from '../../../../web/js/shared/registration-consent.js';
 
 // Chỉ nhận hai boolean thật; thời điểm và phạm vi xác nhận do máy chủ quyết định.
 export function registrationEvidence(consent, locale) {

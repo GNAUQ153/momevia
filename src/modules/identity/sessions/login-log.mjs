@@ -1,7 +1,7 @@
 // Lượt đăng nhập cho trang Tổng quan của Admin: mỗi lần cấp phiên đăng nhập (mật khẩu, Google, đăng ký, khôi phục)
 // ghi tài khoản và thời điểm. Chỉ giữ 90 ngày, đúng khoảng dài nhất trang Tổng quan xem được.
 // Ghi lỗi (vd. chưa chạy migration) không được chặn đăng nhập: báo một lần rồi bỏ qua.
-import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
+import { mysqlDate, mysqlTimestampToIso } from '../../../infrastructure/mysql/datetime.mjs';
 
 export const LOGIN_RETENTION_DAYS = 90;
 const cutoff = now => new Date(now() - LOGIN_RETENTION_DAYS * 86400_000).toISOString();

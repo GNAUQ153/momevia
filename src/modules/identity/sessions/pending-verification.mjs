@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { cookie, parseCookies, randomId } from '../../shared/security.mjs';
+import { cookie, parseCookies, randomId } from '../../../shared/security.mjs';
 
 const name = 'email_verification';
 const lifetime = 15 * 60;

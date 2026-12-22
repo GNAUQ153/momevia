@@ -1,5 +1,5 @@
-import { signSession, signSessionUntil, sessionTtlSeconds, verifySession } from '../../shared/security.mjs';
-import { localizedError } from '../../shared/http.mjs';
+import { signSession, signSessionUntil, sessionTtlSeconds, verifySession } from '../../../shared/security.mjs';
+import { localizedError } from '../../../shared/http.mjs';
 import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
 import { assertSessionCandidate, sessionMatchesUser } from './account-policy.mjs';
 

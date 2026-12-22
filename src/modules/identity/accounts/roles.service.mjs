@@ -1,5 +1,5 @@
-import { localizedError } from '../../shared/http.mjs';
-import { accountRoles, accountView, isActiveAdmin } from './account-policy.mjs';
+import { localizedError } from '../../../shared/http.mjs';
+import { accountRoles, accountView, isActiveAdmin } from '../sessions/account-policy.mjs';
 import { accountAuditPatch, accountMutation, queryJsonAccounts, requireAccount, requireIdentityAdmin } from './admin-accounts.mjs';
 
 const retentionMs = 90 * 24 * 60 * 60 * 1000;

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
-import { sessionToken } from '../../shared/security.mjs';
+import { localizedError, parseJson, sendJson } from '../../../shared/http.mjs';
+import { sessionToken } from '../../../shared/security.mjs';
 
 export const sessionInventoryLimit = 50;
 

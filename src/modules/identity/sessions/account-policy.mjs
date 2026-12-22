@@ -1,4 +1,4 @@
-import { localizedError } from '../../shared/http.mjs';
+import { localizedError } from '../../../shared/http.mjs';
 import { needsEmailVerification } from './pending-verification.mjs';
 
 // Role Creator đã gỡ (migration 032 chuyển tài khoản creator về sender).

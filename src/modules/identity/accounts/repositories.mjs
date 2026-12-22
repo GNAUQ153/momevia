@@ -1,6 +1,6 @@
-import { JsonRepository } from '../../shared/storage.mjs';
-import { dataPath } from '../../shared/paths.mjs';
-import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
+import { JsonRepository } from '../../../shared/storage.mjs';
+import { dataPath } from '../../../shared/paths.mjs';
+import { MySqlClient } from '../../../infrastructure/mysql/client.mjs';
 import { MySqlUsersRepository } from './mysql.repositories.mjs';
 
 export function createRepositories(mysqlClient) {

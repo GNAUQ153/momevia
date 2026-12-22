@@ -1,8 +1,8 @@
-import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
-import { sessionToken } from '../../shared/security.mjs';
-import { ADMIN_AUDIT_REASONS, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
-import { accountLocked, accountRoles, accountStates, accountStatus, accountView, credentialVersion, isActiveAdmin } from './account-policy.mjs';
-import { clearRecoveryChallenges } from './recovery.service.mjs';
+import { localizedError, parseJson, sendJson } from '../../../shared/http.mjs';
+import { sessionToken } from '../../../shared/security.mjs';
+import { ADMIN_AUDIT_REASONS, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../../admin-audit/index.mjs';
+import { accountLocked, accountRoles, accountStates, accountStatus, accountView, credentialVersion, isActiveAdmin } from '../sessions/account-policy.mjs';
+import { clearRecoveryChallenges } from '../recovery.service.mjs';
 
 const invalid = () => localizedError(400, 'errors.validation');
 const missing = () => localizedError(404, 'errors.auth.noAccount');

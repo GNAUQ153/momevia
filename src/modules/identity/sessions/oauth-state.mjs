@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { localizedError } from '../../shared/http.mjs';
-import { cookie, parseCookies } from '../../shared/security.mjs';
+import { localizedError } from '../../../shared/http.mjs';
+import { cookie, parseCookies } from '../../../shared/security.mjs';
 
 const lifetime = 600;
 const signature = (secret, provider, payload) => createHmac('sha256', secret)

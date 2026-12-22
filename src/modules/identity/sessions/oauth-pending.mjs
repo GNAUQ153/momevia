@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { cookie, parseCookies } from '../../shared/security.mjs';
+import { cookie, parseCookies } from '../../../shared/security.mjs';
 
 // Hồ sơ Google/Zalo của người dùng mới, giữ tạm trong khi họ xác nhận chính sách đăng ký.
 // Cookie HttpOnly có chữ ký và hạn dùng phía máy chủ; không chứa access token.

@@ -1,12 +1,12 @@
-import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
-import { localizedError } from '../../shared/http.mjs';
+import { MySqlClient } from '../../../infrastructure/mysql/client.mjs';
+import { localizedError } from '../../../shared/http.mjs';
 import { validateRoleChange, requireRemainingAdmin } from './roles.service.mjs';
-import { signSession, verifySession } from '../../shared/security.mjs';
-import { sessionRenewal } from './sessions.service.mjs';
-import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from './session-inventory.mjs';
-import { accountView, assertSessionCandidate, isActiveAdmin, sessionMatchesUser } from './account-policy.mjs';
+import { signSession, verifySession } from '../../../shared/security.mjs';
+import { sessionRenewal } from '../sessions/sessions.service.mjs';
+import { findRevocationTarget, inventoryResult, sessionInventoryLimit } from '../sessions/session-inventory.mjs';
+import { accountView, assertSessionCandidate, isActiveAdmin, sessionMatchesUser } from '../sessions/account-policy.mjs';
 import { accountAuditInput, accountMutation, requireAccount, requireIdentityAdmin } from './admin-accounts.mjs';
-import { mysqlDate, mysqlTimestampToIso as fromMysqlDate } from '../../infrastructure/mysql/datetime.mjs';
+import { mysqlDate, mysqlTimestampToIso as fromMysqlDate } from '../../../infrastructure/mysql/datetime.mjs';
 
 // Giữ đường dẫn import cũ cho các công cụ migration và consumer hiện có.
 export { mysqlDate };

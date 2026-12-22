@@ -1,6 +1,6 @@
-import { localizedError } from '../../shared/http.mjs';
-import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
-import { consentReceipt, policyDigest, policySnapshot } from './policy-archive.mjs';
+import { localizedError } from '../../../shared/http.mjs';
+import { registrationPolicyVersion } from '../../../../web/js/shared/registration-consent.js';
+import { consentReceipt, policyDigest, policySnapshot } from '../policy-archive.mjs';
 
 function confirmationReceipt(evidence) {
   if (evidence?.source !== 'policy-confirmation' || evidence.purpose !== 'policy-confirmation') return null;

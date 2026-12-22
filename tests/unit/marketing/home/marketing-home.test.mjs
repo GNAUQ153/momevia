@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHomeViews } from '../../../../web/js/pages/home.js';
+import { mountHomeChoices } from '../../../../web/js/features/marketing/home-choices.js';
+
+function render() {
+  return createHomeViews({
+    state: { templates: [] },
+    buttonLink: (url, label) => '<a href="' + url + '" data-link>' + label + '</a>',
+  }).home();
+}
+
+const css = readFileSync(new URL('../../../../web/css/marketing.css', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../../../web/index.html', import.meta.url), 'utf8');
+
+test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML native', () => {
+  const html = render();
+  assert.match(html, /href="\/explore"/);
+  // Bảng giá đã gỡ: trang chủ không còn dẫn tới /pricing.
+  assert.doesNotMatch(html, /href="\/pricing"/);
+  assert.doesNotMatch(html, /data-mkt-journey|data-mkt-step=|data-mkt-panel=|data-mkt-gift-toggle|data-home-create-after-demo/);
+  assert.match(html, /id="how-it-works"/);
+  assert.match(html, /aria-labelledby="home-guide"/);
+  assert.doesNotMatch(html, /landing-guide__note/);
+  assert.match(html, /<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">/);
+  assert.match(html, /<details class="mkt-faq__item">/);
+  assert.match(html, /Dịp quen thuộc/);
+  assert.match(html, /href="\/explore" data-link data-home-explore/);
+});
+
+test('Không dựng số liệu hay đánh giá giả và không dùng emoji trong content', () => {
+  const html = render();
+  assert.doesNotMatch(html, /\b\d+(?:[.,]\d+)?\+?\s*(?:khách hàng|người dùng|lượt dùng|đánh giá)\b/i);
+  assert.doesNotMatch(html, /[\p{Extended_Pictographic}]/u);
+});
+
+test('CSS marketing chia file và hỗ trợ responsive, keyboard, giảm chuyển động', () => {
+  assert.match(page, /\/css\/marketing\.css/);
+  assert(page.indexOf('marketing.css') > page.indexOf('studio-space.css'));
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /Lucide \(ISC\)/);
+  // Các thuộc tính CSS mới đặt riêng từng dòng; không nén nhiều khai báo trong một dòng.
+  for (const [filename, source] of [['marketing.css', css]]) {
+    const bad = source.split('\n').filter(line => (line.match(/;\s*\S+\s*:/g) || []).length > 0);
+    assert.deepEqual(bad, [], `${filename} chứa nhiều khai báo CSS trên một dòng`);
+  }
+});
+
+function fixture() {
+  const triggers = [new EventTarget(), new EventTarget()];
+  const opened = [];
+  const state = { closed: 0 };
+  const dispose = mountHomeChoices({ querySelectorAll: () => triggers }, {
+    open: source => opened.push(source),
+    close: () => { state.closed++; },
+  });
+  return { triggers, opened, state, dispose };
+}
+
+test('Hai CTA mở popup chọn loại dùng chung, ghi nhận đúng nút mở để trả focus', () => {
+  const { triggers, opened, dispose } = fixture();
+  triggers[0].dispatchEvent(new Event('click'));
+  triggers[1].dispatchEvent(new Event('click'));
+  assert.deepEqual(opened, triggers);
+  dispose();
+});
+
+test('Dispose đóng popup và tháo listener của cả hai CTA', () => {
+  const { triggers, opened, state, dispose } = fixture();
+  triggers[1].dispatchEvent(new Event('click'));
+  dispose();
+  assert.equal(state.closed, 1);
+  triggers.forEach(trigger => trigger.dispatchEvent(new Event('click')));
+  assert.equal(opened.length, 1);
+});
+
+test('Homepage retains the hero and closing create actions', () => {
+  const html = render();
+  assert.equal((html.match(/data-home-create aria-haspopup="dialog"/g) || []).length, 2);
+  for (const lang of ['vi', 'en']) {
+    const locale = JSON.parse(readFileSync(new URL(`../../../../web/assets/locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert(locale['home.landing.create'].trim());
+    assert(locale['home.landing.closingAction'].trim());
+  }
+});

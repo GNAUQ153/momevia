@@ -1,9 +1,9 @@
 import { message } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
-import { button, iconButton, node, trapDialog } from '../canvas-editor/dom.js';
+import { button, iconButton, node, trapDialog } from '../../ui/editor-dom.js';
 import { cardRsvpSchedule } from '../../shared/card-studio/index.js';
-import { mountCardReply } from '../gifts/card-reply.js';
-import { mountRsvp } from '../gifts/rsvp.js';
+import { mountCardReply } from '../replies/card-reply.js';
+import { mountRsvp } from '../replies/rsvp.js';
 import { mountCardPlayer } from './player.js';
 
 // Nút có icon đứng trước nhãn; nhãn vẫn là chữ thật để trình đọc màn hình và bản dịch dùng được.

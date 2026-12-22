@@ -2,7 +2,7 @@ import { t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { CARD_LIMITS, DETAIL_LIMITS, elementId, stickerById } from '../../../shared/card-studio/index.js';
 import { addPrize, prizeGroups } from '../../../shared/card-studio/random-gift.js';
-import { GIFT_BOX_MODE } from './random-gift-panel.js';
+import { GIFT_BOX_MODE } from './panels/random-gift-panel.js';
 
 export function createMediaActions({
   mediaHost, signal, currentDesign, planNudge, positionAtAngle,

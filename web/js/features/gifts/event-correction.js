@@ -3,7 +3,7 @@ import { buttonMarkup, fieldMarkup, inputMarkup } from '../../ui/controls.js';
 import { text, t } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../core/api.js';
 import { eventTimeFromLocal, localEventTime } from '../../shared/canvas/interactions.js';
-import { INVITATION_VENUE_LIMIT } from '../../shared/canvas/invitation.js';
+import { INVITATION_VENUE_LIMIT } from '../../shared/canvas/scene/invitation.js';
 
 export function openEventCorrection({ gift, api, openModal, modal, render }) {
   const { invitation, eventVersion } = gift;

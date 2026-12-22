@@ -86,18 +86,10 @@ export async function raster(layer, height, signal) {
 export async function envelopeArt(design, assetUrl, signal) {
   const view = new EnvelopeView({ signal });
   view.render(design, { assetUrl });
-  const part = (...classes) => {
-    const layer = document.createElement('div');
-    layer.className = 'cs-env';
-    for (const name of classes) {
-      const source = view.body.querySelector(name);
-      if (source) layer.append(source.cloneNode(true));
-    }
-    return raster(layer, 400, signal);
-  };
+  const layers = view.clonePrintLayers();
   const [inside, pocket, flap, seal] = await Promise.all([
-    part('.cs-env__inside'), part('.cs-env__pocket', ':scope > .cs-env__stickers'),
-    part('.cs-env__flap-out'), part('.cs-env__seal'),
+    raster(layers.inside, 400, signal), raster(layers.pocket, 400, signal),
+    raster(layers.flap, 400, signal), raster(layers.seal, 400, signal),
   ]);
   return { inside, pocket, flap, seal };
 }

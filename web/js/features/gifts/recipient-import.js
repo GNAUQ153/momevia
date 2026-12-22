@@ -1,5 +1,5 @@
-import { RECIPIENT_LIMIT } from '../../shared/recipient-naming.js';
-import { openingNameKey } from '../../shared/gift-delivery.js';
+import { RECIPIENT_LIMIT } from '../../shared/delivery/recipient-naming.js';
+import { openingNameKey } from '../../shared/delivery/gift-delivery.js';
 
 const supportedExtensions = ['.xlsx', '.xls', '.xlsm', '.csv'];
 export const recipientFileAccept = supportedExtensions.join(',');

@@ -3,8 +3,8 @@ import { api, escapeHtml as e } from '../../core/api.js';
 import { attr, text, message, setText } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { buttonMarkup, inputMarkup } from '../../ui/controls.js';
-import { rsvpCounts, isRsvpStatus, RSVP_STATUSES } from '../../shared/rsvp.js';
-import { recipientWorkbookBytes } from '../../shared/recipient-workbook.js';
+import { rsvpCounts, isRsvpStatus, RSVP_STATUSES } from '../../shared/delivery/rsvp.js';
+import { recipientWorkbookBytes } from '../../shared/delivery/recipient-workbook.js';
 import { loadRecipientXlsx } from './recipient-import.js';
 
 // These names come only from the just-submitted form. Match by source row, not display order.

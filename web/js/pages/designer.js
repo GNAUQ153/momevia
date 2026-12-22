@@ -13,7 +13,7 @@ import { hasPendingEditorWork } from "../features/canvas-editor/editor-guards.js
 import { studioGuide, withNetworkRetry } from '../features/canvas-editor/studio-dialogs.js';
 import { clearInboxTarget, currentInboxTarget, inboxTarget, rememberInboxTarget } from '../features/inbox/inbox-target.js';
 import { deliveryDraftFor, openGiftAccessDialog } from "../features/canvas-editor/gift-access-dialog.js";
-import { button, node, trapDialog } from "../features/canvas-editor/dom.js";
+import { button, node, trapDialog } from "../ui/editor-dom.js";
 import { trackDraftEdit } from "../features/analytics/journey.js";
 import { watchPlan } from '../features/card-plan/sale-watch.js';
 import { CardStudio } from "../features/card-studio/studio/studio.js";
@@ -284,7 +284,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
 
   async function openStickerLibraryUpload() {
     const [{ openCatalogUpload }, { auditReasonCodes }] = await Promise.all([
-      import('./admin-resource-upload.js'), request('/auth/admin/capabilities'),
+      import('./admin/admin-resource-upload.js'), request('/auth/admin/capabilities'),
     ]);
     if (disposed) return;
     openCatalogUpload({ api, signal, destinations: ['sticker-new'], getReasons: () => auditReasonCodes,
@@ -431,7 +431,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
 
   function uploadAudio(file) {
     return uploadAsset("audio", "audio/wav", async () => {
-      const { recordWav } = await import("../features/card-studio/studio/audio.js");
+      const { recordWav } = await import("../features/card-studio/studio/media/audio.js");
       return recordWav(file);
     }, "cardStudio.packet.audioPending");
   }
@@ -731,7 +731,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
       target.disabled = true;
       try {
         const { revision } = await flushSave();
-        const [{ openCatalogUpload }, { item }] = await Promise.all([import('./admin-resource-upload.js'), request(catalogPath)]);
+        const [{ openCatalogUpload }, { item }] = await Promise.all([import('./admin/admin-resource-upload.js'), request(catalogPath)]);
         if (item.revision !== revision || session.dirty) throw new Error(t('adminLibrary.conflict'));
         openCatalogUpload({ api, signal, destinations: ['set-existing'], item, getReasons: () => [],
           onCommitted: (previous, next) => session.acceptMetadataRevision(previous, next) });

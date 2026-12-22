@@ -5,7 +5,7 @@ import { icon } from '../../ui/icons.js';
 import { creatorCopy as c } from './copy.js';
 import { openCreatorIntent, publicationPanel, publishAction } from './publication.js';
 import { openLibrary } from './library.js';
-import { node, trapDialog } from '../canvas-editor/dom.js';
+import { node, trapDialog } from '../../ui/editor-dom.js';
 
 const worksPath = '/designs/creator/works';
 const draftPath = '/designs/creator/drafts?limit=100';

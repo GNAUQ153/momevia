@@ -1,12 +1,12 @@
 import { createMediaActions } from './media-actions.js';
-import { freePhotoSlot } from '../render/card-layout.js';
-import { mountRsvp } from '../../gifts/rsvp.js';
-import { editDetailElement } from '../../../shared/card-studio/detail-pages.js';
+import { freePhotoSlot } from '../render/paper/card-layout.js';
+import { mountRsvp } from '../../replies/rsvp.js';
+import { editDetailElement } from '../../../shared/card-studio/layout/detail-pages.js';
 import { addBlankCardText } from './sending.js';
-import { mountCardReply } from '../../gifts/card-reply.js';
+import { mountCardReply } from '../../replies/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
-import { displayRecipient } from '../../../shared/recipient-naming.js';
+import { displayRecipient } from '../../../shared/delivery/recipient-naming.js';
 import { clearSurfaceImage, CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardOpeningEffects, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
@@ -15,19 +15,19 @@ import { html } from '../render/paint.js';
 import { resourceChoices } from '../../../shared/card-studio/managed-resources.js';
 import { CardEditor } from './card-editor.js';
 import { INK_LIMITS } from '../../../shared/card-studio/ink.js';
-import { inkPanel, inkSettings } from './ink-panel.js';
-import { elementBounds, unionBounds } from './selection-geometry.js';
-import { containUtility, placeNewUtility } from '../../../shared/card-studio/utility-layout.js';
-import { buildPanel, elementPanel, newElement, newSticker, selectionPanel, stickerName } from './panels.js';
-import { EnvelopeStickerEditor } from './envelope-stickers.js';
-import { ZOOM_MAX, ZOOM_MIN, ZoomControl, nextZoomPreset } from './zoom-control.js';
+import { inkPanel, inkSettings } from './panels/ink-panel.js';
+import { createLayerActions } from './layer-actions.js';
+import { containUtility, placeNewUtility } from '../../../shared/card-studio/layout/utility-layout.js';
+import { buildPanel, elementPanel, newElement, newSticker, selectionPanel, stickerName } from './panels/panels.js';
+import { EnvelopeStickerEditor } from './editing/envelope-stickers.js';
+import { ZOOM_MAX, ZOOM_MIN, ZoomControl, nextZoomPreset } from './editing/zoom-control.js';
 import { bindPanelDrag, railPager } from './mobile-tools.js';
 import { icon } from './icons.js';
 import { PAPER_ITEM_ID, remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
-import { itemSections, sectionPicker } from './section-picker.js';
-import { GIFT_BOX_PRIZES } from './random-gift-panel.js';
-import { textShortcut } from './text-toolbar.js';
+import { itemSections, sectionPicker } from './panels/section-picker.js';
+import { GIFT_BOX_PRIZES } from './panels/random-gift-panel.js';
+import { textShortcut } from './editing/text-toolbar.js';
 import { saleRibbon } from '../../card-plan/sale.js';
 
 // Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
@@ -295,8 +295,6 @@ export class CardStudio {
       const added = copies.map(copy => copy.id).filter(id => find(design, id));
       if (added.length) studio.#selectMany(added);
     };
-    // Phần tử đang chọn (không khoá) trên trang đang mở, theo mã.
-    const movable = (design, ids) => studio.#page(design).elements.filter(item => ids.includes(item.id) && !item.locked);
     const pendingItems = new Map();
     function declareImages(document, ids) {
       for (const assetId of ids) {
@@ -750,85 +748,9 @@ export class CardStudio {
         if (sources.length) insertCopy(sources, t('cardStudio.history.duplicate'));
       },
       paste: sources => insertCopy(sources, t('cardStudio.history.paste')),
-      // Kéo hoặc nhích nhiều phần tử: một bước hoàn tác cho cả vùng chọn.
-      moveElements(changes, mode) {
-        update(design => {
-          for (const { id, x, y } of changes) {
-            const item = find(design, id);
-            if (item && !item.locked) Object.assign(item, { x, y });
-          }
-        }, t('cardStudio.history.element'), mode === 'nudge' ? { merge: `elements.${changes.map(change => change.id).join(',')}.nudge` } : undefined);
-      },
-      groupElements(ids) {
-        if (ids.length < 2) return;
-        const group = elementId();
-        update(design => {
-          for (const item of studio.#page(design).elements) if (ids.includes(item.id)) item.group = group;
-        }, t('cardStudio.history.group'));
-        studio.#selectMany(ids);
-      },
-      ungroupElements(ids) {
-        update(design => {
-          for (const item of studio.#page(design).elements) if (ids.includes(item.id)) delete item.group;
-        }, t('cardStudio.history.ungroup'));
-        studio.#selectMany(ids);
-      },
-      // Căn theo mép/tâm của cả vùng chọn (hộp bao đã tính góc xoay).
-      alignElements(ids, edge) {
-        update(design => {
-          const items = movable(design, ids);
-          if (items.length < 2) return;
-          const area = unionBounds(items);
-          for (const item of items) {
-            const box = elementBounds(item);
-            if (edge === 'left') item.x += area.x - box.x;
-            else if (edge === 'center') item.x += area.x + area.width / 2 - (box.x + box.width / 2);
-            else if (edge === 'right') item.x += area.x + area.width - (box.x + box.width);
-            else if (edge === 'top') item.y += area.y - box.y;
-            else if (edge === 'middle') item.y += area.y + area.height / 2 - (box.y + box.height / 2);
-            else if (edge === 'bottom') item.y += area.y + area.height - (box.y + box.height);
-            item.x = Math.round(item.x * 10) / 10;
-            item.y = Math.round(item.y * 10) / 10;
-          }
-        }, t('cardStudio.history.align'));
-      },
-      // Dàn đều khoảng cách giữa các phần tử theo chiều ngang hoặc dọc (từ 3 phần tử).
-      distributeElements(ids, axis) {
-        update(design => {
-          const items = movable(design, ids);
-          if (items.length < 3) return;
-          const [start, size] = axis === 'x' ? ['x', 'width'] : ['y', 'height'];
-          const boxes = items.map(item => ({ item, box: elementBounds(item) })).sort((a, b) => a.box[start] - b.box[start]);
-          const area = unionBounds(items);
-          const gap = (area[size] - boxes.reduce((sum, entry) => sum + entry.box[size], 0)) / (boxes.length - 1);
-          let cursor = area[start];
-          for (const { item, box } of boxes) {
-            item[start] = Math.round((item[start] + cursor - box[start]) * 10) / 10;
-            cursor += box[size] + gap;
-          }
-        }, t('cardStudio.history.align'));
-      },
-      reorder(id, direction) {
-        this.reorderLayers([id], direction);
-      },
-      reorderLayers(ids, direction) {
-        update(design => {
-          const list = studio.#page(design).elements;
-          const selected = new Set(ids);
-          const start = direction > 0 ? list.length - 2 : 1;
-          for (let i = start; i >= 0 && i < list.length; i -= direction) {
-            const next = i + direction;
-            if (selected.has(list[i].id) && !selected.has(list[next].id)) {
-              [list[i], list[next]] = [list[next], list[i]];
-            }
-          }
-        }, t('cardStudio.history.order'));
-      },
-      setLayerFlag(ids, key, value) {
-        update(design => {
-          for (const item of studio.#page(design).elements) if (ids.includes(item.id)) item[key] = value;
-        }, t('cardStudio.history.element'));
-      },
+      ...createLayerActions({
+        update, find, page: design => studio.#page(design), selectMany: ids => studio.#selectMany(ids),
+      }),
       async replacePhoto(id, file) {
         try {
           const assetId = await studio.#host.upload(file);
@@ -1916,7 +1838,7 @@ export class CardStudio {
               const { openLibrary } = await import('../../creator/library.js');
               if (actions.isConnected) openLibrary({ api: await this.#host.creatorLibrary, signal: this.#signal, ink: () => inkFile(strokes) });
             } else {
-              const [{ downloadFile }, file] = await Promise.all([import('./surface-control.js'), inkFile(strokes)]);
+              const [{ downloadFile }, file] = await Promise.all([import('./panels/surface-control.js'), inkFile(strokes)]);
               if (actions.isConnected) downloadFile(file);
             }
           } catch (error) { this.#host.onError(error); }

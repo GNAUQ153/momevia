@@ -1,5 +1,4 @@
-import { INK_LIMITS } from '../../shared/card-studio/ink.js';
-import { inkData } from '../card-studio/render/ink.js';
+import { INK_LIMITS, inkData } from '../../shared/card-studio/ink.js';
 import { CARD_SIZE } from '../../shared/card-studio/model.js';
 
 // Draw only the selected page's strokes; never rasterize the page, images or text.

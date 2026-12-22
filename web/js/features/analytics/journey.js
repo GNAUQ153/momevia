@@ -1,34 +1,15 @@
+import { isJourneyId as uuid, journeySessionHeaders } from '../../core/journey-session.js';
 import { isBotAgent, trafficDevice, trafficLanding, trafficSource } from '../../shared/site-traffic.js';
 
-const storageKey = 'momevia:journey:session-v1';
+export { journeySessionHeaders };
+
 const visitorKey = 'momevia:journey:visitor-v1';
-const uuid = id => typeof id === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[48][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(id);
 const observed = new Set();
-let memorySession;
+let observedSession;
 let disabled = false;
-function currentSession() {
-  try {
-    const now = Date.now();
-    let session = memorySession;
-    if (!session) {
-      try { session = JSON.parse(sessionStorage.getItem(storageKey)); } catch { /* Storage may be unavailable. */ }
-    }
-    if (!uuid(session?.id) || !(session.last > now - 1800000 && session.last <= now)) {
-      session = { id: crypto.randomUUID(), last: now };
-      observed.clear();
-    }
-    session.last = now;
-    memorySession = session;
-    try { sessionStorage.setItem(storageKey, JSON.stringify(session)); } catch { /* Use this page lifetime. */ }
-    return session.id;
-  } catch { return null; }
-}
+
 export function trialHeaders(trialId) {
   return uuid(trialId) ? { 'x-momevia-journey-trial': trialId } : {};
-}
-export function journeySessionHeaders() {
-  const session = currentSession();
-  return session ? { 'x-momevia-journey-session': session } : {};
 }
 function retryDelay(response, attempt) {
   const value = response?.headers?.get('retry-after');
@@ -53,7 +34,14 @@ function postOnce(path, body, key) {
   try {
     if (disabled || globalThis.navigator?.webdriver === true) return;
     const headers = journeySessionHeaders();
-    if (!headers['x-momevia-journey-session'] || observed.has(key)) return;
+    const session = headers['x-momevia-journey-session'];
+    if (!session) return;
+    // An API request may have started a new session before this event.
+    if (session !== observedSession) {
+      observed.clear();
+      observedSession = session;
+    }
+    if (observed.has(key)) return;
     // Keep retries in memory only. The session and event key must survive every attempt unchanged.
     observed.add(key);
     void deliver(path, { method: 'POST', credentials: 'same-origin', keepalive: true,

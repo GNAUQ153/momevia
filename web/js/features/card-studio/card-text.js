@@ -1,4 +1,4 @@
-import { displayRecipient } from '../../shared/recipient-naming.js';
+import { displayRecipient } from '../../shared/delivery/recipient-naming.js';
 
 // Nội dung chữ của element: chữ gắn binding lấy từ document.bindings (cá nhân hoá), còn lại lấy chữ của element.
 export function cardText(document, element) {

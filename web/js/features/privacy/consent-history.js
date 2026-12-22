@@ -1,6 +1,6 @@
 import { text } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../core/api.js';
-import { archiveView, privacyFailure } from '../../pages/privacy.js';
+import { archiveView, privacyFailure } from './receipt-views.js';
 
 const versionPattern = /^\d{4}-\d{2}-\d{2}\.\d{1,8}$/;
 const statuses = new Set(['digest-matched', 'version-only', 'archive-unavailable', 'digest-mismatch']);

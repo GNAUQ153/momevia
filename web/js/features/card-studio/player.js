@@ -1,5 +1,5 @@
 import { message, setText, t } from '../../core/i18n.js';
-import { displayRecipient } from '../../shared/recipient-naming.js';
+import { displayRecipient } from '../../shared/delivery/recipient-naming.js';
 import { stickerById, studioStickerReference, visibleDetailBlocks } from '../../shared/card-studio/index.js';
 import { detailCustomPages, detailsMode, renderDetails } from './render/details.js';
 import { CardExperience } from './render/experience.js';

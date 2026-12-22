@@ -3,8 +3,8 @@ import { buttonMarkup, inputMarkup } from "../ui/controls.js";
 import { escapeHtml as e } from "../core/api.js";
 import { icon } from "../ui/icons.js";
 import { createStudioViews } from "../features/studio/studio-views.js";
-import { giftLinkDescriptionKeys } from "../shared/gift-permissions.js";
-import { videoFormats } from "../features/gifts/video-formats.js";
+import { giftLinkDescriptionKeys } from "../shared/delivery/gift-permissions.js";
+import { videoFormats } from "../features/gifts/social/video-formats.js";
 
 export function createGiftViews({
   state,

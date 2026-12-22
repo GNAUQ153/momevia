@@ -103,8 +103,8 @@ export async function mountReaderRoute({
   main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
   const host = document.getElementById("canvas-public-player");
   const [rsvpModule, replyModule] = await Promise.all([
-    invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/gifts/rsvp.js') : null,
-    canSend || canRead ? import('../features/gifts/card-reply.js') : null,
+    invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/replies/rsvp.js') : null,
+    canSend || canRead ? import('../features/replies/card-reply.js') : null,
   ]);
   if (!isCurrent() || lifetime.signal.aborted) return;
   const single = gift.deliveryMode === 'single';

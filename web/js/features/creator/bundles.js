@@ -1,6 +1,6 @@
 import { currentLocale, formatCurrency } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../shared/locale.js';
-import { node, trapDialog } from '../canvas-editor/dom.js';
+import { node, trapDialog } from '../../ui/editor-dom.js';
 import { creatorCopy as c } from './copy.js';
 import { bindEffectPreview, effectThumb } from './effect-preview.js';
 

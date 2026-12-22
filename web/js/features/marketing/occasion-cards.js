@@ -1,6 +1,6 @@
 import { message, setAttr, t } from '../../core/i18n.js';
-import { designSetUrl } from '../../pages/design-sets.js';
-import { occasionPhotoUrl } from '../../shared/card-studio/occasion-photos.js';
+import { designSetUrl } from '../../core/design-set-url.js';
+import { occasionPhotoUrl } from '../../shared/card-studio/media/occasion-photos.js';
 import { mountOccasionMotion } from './occasion-motion.js';
 
 const showcasePhoto = name => '/assets/occasion-showcase/' + name + '.webp';

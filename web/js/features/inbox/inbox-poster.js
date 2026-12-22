@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons.js';
 import { createCardDesign } from '../../shared/card-studio/index.js';
 import { decoded } from '../gifts/cover-fonts.js';
 import { giftQrDataUrl } from '../gifts/qr.js';
-import { renderPoster } from '../gifts/social-poster.js';
+import { renderPoster } from '../gifts/social/social-poster.js';
 import { envelopeArt } from '../gifts/studio-art.js';
 
 const themes = ['rose', 'sage', 'night'];

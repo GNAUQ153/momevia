@@ -1,12 +1,12 @@
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
-import { paperGeometry } from '../render/paper-shape.js';
+import { paperGeometry } from '../render/paper/paper-shape.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
 import { html } from '../render/paint.js';
-import { elementBounds, overlaps, unionBounds } from './selection-geometry.js';
-import { containUtility } from '../../../shared/card-studio/utility-layout.js';
-import { selectionActions } from './selection-actions.js';
-import { InkEditor } from './ink-editor.js';
+import { elementBounds, overlaps, unionBounds } from './editing/selection-geometry.js';
+import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
+import { selectionActions } from './editing/selection-actions.js';
+import { InkEditor } from './editing/ink-editor.js';
 
 const round = value => Math.round(value * 10) / 10;
 const DRAG_SLOP = 4;

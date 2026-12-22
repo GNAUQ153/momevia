@@ -1,6 +1,6 @@
-import { loadEnvironment } from '../../src/shared/config.mjs';
-import { productionIssues } from '../../src/shared/production.mjs';
-import { authProductionIssues } from '../../src/shared/auth-production.mjs';
+import { loadEnvironment } from '../../../src/shared/runtime/config.mjs';
+import { productionIssues } from '../../../src/shared/runtime/production.mjs';
+import { authProductionIssues } from '../../../src/shared/runtime/auth-production.mjs';
 
 const args = process.argv.slice(2);
 if (args.length > 1 || (args.length && args[0] !== '--auth-ready')) throw new Error('Usage: npm run check:production [-- --auth-ready]');

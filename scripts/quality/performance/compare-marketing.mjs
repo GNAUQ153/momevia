@@ -5,7 +5,7 @@ import { compareMarketingSummaries } from './marketing-metrics.mjs';
 
 const paths = process.argv.slice(2);
 if (paths.length !== 2) {
-  console.error('Cách dùng: node scripts/quality/compare-marketing.mjs <before.json> <after.json>');
+  console.error('Cách dùng: node scripts/quality/performance/compare-marketing.mjs <before.json> <after.json>');
   process.exit(2);
 }
 function readReport(filename) {

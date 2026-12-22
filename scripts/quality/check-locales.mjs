@@ -6,7 +6,7 @@ import en from '../../web/assets/locales/en.json' with { type: 'json' };
 import { translate, vi } from '../../web/js/shared/locale.js';
 import { legalPages } from '../../web/js/pages/policies.js';
 import { CARD_TYPES } from '../../web/js/shared/card-type.js';
-import { RSVP_STATUSES } from '../../web/js/shared/rsvp.js';
+import { RSVP_STATUSES } from '../../web/js/shared/delivery/rsvp.js';
 import { supportTopics } from '../../web/js/features/support/topics.js';
 import { studioSpaceFilters } from '../../web/js/features/studio/studio-space.js';
 

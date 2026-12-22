@@ -1,3 +1,9 @@
+## Unreleased - Tổ chức lại cấu trúc Momevia (2026-12-21)
+
+- Tách phụ thuộc vòng giữa các module backend, tầng web và Card Studio.
+- Nhóm mã nguồn và bộ kiểm thử theo nghiệp vụ, giữ hợp đồng API, dữ liệu và giao diện.
+- Kiểm tra vòng phụ thuộc bằng AST và phát hiện test trong các thư mục con.
+
 ## Unreleased - Điều khiển Creator và giao diện quản trị (2026-12-21)
 
 - Thêm điều khiển tiếp nhận hoạt động Creator trong Quản trị, giữ mẫu đã công khai, kho riêng, quyền đã mua và đối soát khi tạm dừng.

@@ -45,7 +45,9 @@ Không có bằng chứng từ audit tĩnh rằng các điểm trên đang gây 
 
 ## Quality gate
 
-`npm run check` gọi `npm run check:architecture`. `docs/architecture-baseline.json` lưu đúng cạnh vi phạm hiện hữu. Gate thất bại nếu thêm cạnh trong nhóm vòng tĩnh hoặc thêm phụ thuộc shared/infrastructure -> modules hoặc browser -> src. Gate không áp trần số dòng hay số class. Khi xóa được cạnh cũ, giảm allowlist tương ứng trong cùng commit để tránh tái đưa nợ cũ vào. Không tăng allowlist chỉ để CI xanh. Thêm test khi mở rộng quy tắc. Không đổi CI workflow, runtime, MySQL, API hay GUI.
+`npm run check` gọi `npm run check:architecture`. Gate phân tích AST để tìm vòng cấp tệp và vòng giữa các nhóm thư mục tại `src/modules`, `web/js`, `web/js/features` và các thư mục nguồn có thêm nhóm con. Phép quét xét import tĩnh, re-export và import động xác định được. Báo cáo tách đồ thị tĩnh và đồ thị có import động. Cạnh giữa các tệp cùng nhóm vẫn được kiểm tra ở cấp tệp. Thông báo lỗi ghi cặp thư mục, tên tệp và dòng import.
+
+`docs/architecture-baseline.json` giữ hai danh sách rỗng cho kiểm tra cạnh tĩnh và ranh giới hiện có. Gate yêu cầu không có vòng ở các đồ thị thư mục hoặc đồ thị tệp có import động. Các module shared/infrastructure tiếp tục độc lập với module nghiệp vụ, và mã trình duyệt độc lập với `src`.
 
 ## Điều kiện release chưa hoàn tất
 

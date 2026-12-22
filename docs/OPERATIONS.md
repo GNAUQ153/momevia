@@ -76,7 +76,9 @@ Lệnh `npm run build` dựng các bìa đóng gói từ seed. Khi cần phát h
 - Push tag `vMAJOR.MINOR.PATCH` chạy CD. Pipeline kiểm tag khớp `package.json` và commit thuộc lịch sử `main`. Job phát hành tải artifact đã qua gate, kiểm lại checksum rồi đăng gói và checksum lên GitHub Release. Quyền ghi chỉ dùng ở job phát hành.
 - Gói cài đặt được bàn giao qua GitHub Release. Hosting và migration của môi trường đích có quy trình riêng.
 
-Ở máy phát triển, có thể dùng Edge đã cài bằng `$env:BROWSER_CHANNEL='msedge'` hoặc cài Chromium bằng `npx playwright install chromium`. Chạy `npm run test:browser` và `npm run test:canvas:browser` để kiểm UI. Hai gate `test:canvas:mysql` và `test:canvas:mysql:api` yêu cầu `CANVAS_QA_MYSQL_ISOLATED=true`, cổng loopback, thông tin xác thực QA và schema bắt đầu bằng `momevia_canvas_qa_`. Gate adapter cần schema rỗng có sẵn. Gate HTTP tự tạo schema mới.
+Ở máy phát triển, có thể dùng Edge đã cài bằng `$env:BROWSER_CHANNEL='msedge'` hoặc cài Chromium bằng `npx playwright install chromium`. Chạy `npm run test:browser` để kiểm UI và HTTP trên fixture loopback riêng. Bỏ biến `MOMEVIA_DATA_DIR` kế thừa khi chạy gate topology hoặc browser để harness giữ dữ liệu trong fixture của nó. `npm run test:canvas:mysql` yêu cầu `CANVAS_QA_MYSQL_ISOLATED=true`, cổng loopback, thông tin xác thực QA và schema rỗng có sẵn bắt đầu bằng `momevia_canvas_qa_`.
+
+`npm test` tìm đệ quy các tệp `*.test.mjs` trong `tests/unit`. `npm run test:database` chọn các tệp có tiền tố `mysql-`. `npm run test:auth -- --check` xác nhận đủ các suite Auth bắt buộc, còn `npm run test:auth` chạy các suite đã chọn. Các lệnh dùng chế độ cách ly theo tệp của Node.
 
 Dùng `npm run package` và `npm run verify:package` để kiểm bản dựng tại `dist/release`. Manifest ghi phiên bản, commit, trạng thái working tree và SHA-256. Package bỏ dữ liệu runtime, `.env` thật, mật khẩu demo, log và toàn bộ `local/`. Khi nhận release, kiểm checksum archive, giải nén vào thư mục mới và chạy `npm ci` tại đích.
 

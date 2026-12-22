@@ -16,4 +16,4 @@ Profile mới sử dụng JSON riêng, không dùng tài khoản và bản nháp
 
 Catalog demo đánh dấu sáu mẫu là QA trong subtitle VI/EN; giá 0 chỉ để thử nghiệm. Cover lấy qua route hiện có, kiểm tra quyền đọc Catalog trước khi render. Không thêm ảnh nhúng cá nhân, tài nguyên ngoài, font hoặc dependency. Không kích hoạt palette filter cho Signature nếu chưa có metadata bảng màu chuẩn. Chưa dựng đủ animation gốc (S5B+), chưa nghiệm thu giao diện browser/thiết bị thực hoặc nghiệp vụ RSVP tích hợp. Không dùng demo cho dữ liệu cá nhân thật.
 
-Kiểm thử module: `node --test tests/unit/signature*.test.mjs tests/unit/phase02-card-type.test.mjs tests/unit/web-demo-config.test.mjs tests/unit/template-order.test.mjs`.
+Kiểm thử module: `node --test tests/unit/signature*.test.mjs tests/unit/phase02-card-type.test.mjs tests/unit/platform/release/web-demo-config.test.mjs tests/unit/template-order.test.mjs`.

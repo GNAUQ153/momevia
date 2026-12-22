@@ -22,7 +22,7 @@ Momevia chia công nghệ theo chức năng. Mỗi chức năng là một **engi
 ## Nguyên tắc
 
 1. **Canvas document là nguồn dữ liệu duy nhất.** Engine chỉ đọc và ghi qua document (schema v2). Không lưu JSON riêng của Fabric, Konva hay Three.js lên máy chủ. Vì vậy đổi engine không ảnh hưởng bản nháp, thiệp đã gửi hay trang người nhận.
-2. **Chỉ engine được chạm vào thư viện của nó.** Phần còn lại gọi qua `web/js/engines/index.js`. `tests/unit/engines.test.mjs` chặn việc import trực tiếp `vendor/konva.mjs`, `konva-studio.js`, `vendor/moveable.mjs`, `moveable-controls.js`, `vendor/pixi.mjs`, `pixi-field.js`, `gift-runtime/effects.js`, `celebrations.js`, `heavy-particles.js`, `three-card.js`, `desk-scene.js` từ nơi khác.
+2. **Chỉ engine được chạm vào thư viện của nó.** Phần còn lại gọi qua `web/js/engines/index.js`. `tests/unit/runtime/engines.test.mjs` chặn việc import trực tiếp `vendor/konva.mjs`, `konva-studio.js`, `vendor/moveable.mjs`, `moveable-controls.js`, `vendor/pixi.mjs`, `pixi-field.js`, `gift-runtime/effects.js`, `celebrations.js`, `heavy-particles.js`, `three-card.js`, `desk-scene.js` từ nơi khác.
 3. **Tải lười.** Engine nặng (Konva, Moveable, PixiJS, Three.js) chỉ tải khi người dùng mở tính năng đó. Motion cần gọi đồng bộ nên được khởi tạo sẵn.
 4. **Không dùng thư viện có điều khoản rủi ro.** Không dùng GSAP: giấy phép "No Charge" của Webflow hạn chế dùng trong công cụ tạo hoạt ảnh không cần code, đúng loại sản phẩm của Momevia. Chỉ dùng thư viện MIT/Apache/OFL hoặc API có sẵn của trình duyệt.
 
@@ -70,7 +70,7 @@ Momevia chia công nghệ theo chức năng. Mỗi chức năng là một **engi
 
 ### Điểm gọi
 
-Không còn file nào gọi thẳng thư viện hay runtime của engine: danh sách `pending` trong `tests/unit/engines.test.mjs` đã rỗng từ giai đoạn 5. Điểm gọi mới phải đi qua `web/js/engines/index.js`.
+Không còn file nào gọi thẳng thư viện hay runtime của engine: danh sách `pending` trong `tests/unit/runtime/engines.test.mjs` đã rỗng từ giai đoạn 5. Điểm gọi mới phải đi qua `web/js/engines/index.js`.
 
 ## Giai đoạn 2: Design Studio bằng Konva
 
@@ -137,7 +137,7 @@ Vùng thiết kế chính (DOM, `features/canvas-editor/stage.js`) dùng Moveabl
 Pháo hoa (B07), pháo giấy (B01), cánh hoa (B02), sao trôi (B03) và đom đóm (B04) được vẽ bằng PixiJS 8 (MIT) trên WebGL: nhiều hạt hơn, có trọng lực, lực cản, lắc và nhấp nháy, mà không tạo hàng trăm thẻ DOM. Bong bóng, bướm và hoa (B05, B06, B08) dùng hình SVG nên vẫn chạy bằng DOM.
 
 **Cách làm.**
-- Hiệu ứng mô tả bằng *plan* dữ liệu (`features/gift-runtime/particle-plans.js`).
+- Hiệu ứng mô tả bằng *plan* dữ liệu (`engines/motion/runtime/particle-plans.js`).
 - `particle-system.js` là phần vật lý thuần, có unit test; PixiJS chỉ vẽ trạng thái đó.
 - Engine hạt được composition root truyền vào `WebAnimationsMotionEngine`, nên mã hiệu ứng không import PixiJS.
 - Mỗi cảnh dùng một canvas, tức một WebGL context, cho mọi lượt phát, kể cả pháo hoa lặp lại. Canvas được giải phóng sau 8 giây nghỉ, khi cảnh bị gỡ hoặc khi mất WebGL context.
@@ -155,8 +155,8 @@ Giảm chuyển động, tạm dừng và chuyển tab dừng hoặc giữ hạt
 | `web/js/engines/particles/pixi-particle-engine.js` | Engine: kiểm tra GPU trước rồi mới tải `web/js/vendor/pixi.mjs` (build từ `scripts/build/pixi-vendor.mjs`) |
 | `web/js/engines/particles/pixi-field.js` | `PixiParticleField`: một canvas cho mỗi cảnh, texture theo hình hạt, vòng lặp khung hình |
 | `web/js/engines/particles/particle-system.js` | Sinh và mô phỏng hạt theo plan (hạt giống cố định khi test) |
-| `web/js/features/gift-runtime/particle-plans.js` | Plan của B01–B04, B07 |
-| `web/js/features/gift-runtime/heavy-particles.js` | Cầu nối hiệu ứng ↔ engine hạt, quay về DOM khi cần |
+| `web/js/engines/motion/runtime/particle-plans.js` | Plan của B01–B04, B07 |
+| `web/js/engines/motion/runtime/heavy-particles.js` | Cầu nối hiệu ứng ↔ engine hạt, quay về DOM khi cần |
 
 **Gói và CSP.**
 - `pixi-vendor.mjs` chỉ gói WebGL renderer, Graphics và ParticleContainer: khoảng 400 KB, chỉ tải ở lần phát hạt đầu tiên.

@@ -1,4 +1,4 @@
-import { journeySessionHeaders } from '../features/analytics/journey.js';
+import { journeySessionHeaders } from './journey-session.js';
 import { currentLocale, formatCurrency, message, t } from './i18n.js';
 import { vi } from '../shared/locale.js';
 

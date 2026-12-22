@@ -3,16 +3,16 @@
 // Viền giấy trắng kiểu sticker bế (die-cut) và nét mực được renderer thêm, nên mọi sticker đồng bộ một phong cách.
 // Chỉ là dữ liệu: server dùng danh sách mã để kiểm tra, client dùng để vẽ.
 
-import { managedSticker, UPLOADED_STICKER } from './managed-stickers.js';
-import { animatedStickers, stationeryStickers } from './stationery-stickers.js';
-import { vintageIllustrations } from './vintage-illustrations.js';
-import { stationeryMotifs } from './stationery-motifs.js';
-import { christmasIllustrations } from './christmas-illustrations.js';
+import { managedSticker, UPLOADED_STICKER } from './stickers/managed-stickers.js';
+import { animatedStickers, stationeryStickers } from './stickers/stationery-stickers.js';
+import { vintageIllustrations } from './stickers/vintage-illustrations.js';
+import { stationeryMotifs } from './stickers/stationery-motifs.js';
+import { christmasIllustrations } from './stickers/christmas-illustrations.js';
 import { referenceStickerAliases, referenceStickers, referenceStickerThemes, retiredReferenceStickers } from './reference-stickers.js';
-import { styleIllustrations } from './style-illustrations.js';
-import { keepsakeStickers } from './keepsake-stickers.js';
-import { fieldNotesStickers } from './field-notes-stickers.js';
-import { mediaFrames } from './media-frames.js';
+import { styleIllustrations } from './stickers/style-illustrations.js';
+import { keepsakeStickers } from './stickers/keepsake-stickers.js';
+import { fieldNotesStickers } from './stickers/field-notes-stickers.js';
+import { mediaFrames } from './media/media-frames.js';
 
 const petals = (count, d, fill) => Array.from({ length: count }, (_, index) => ({ d, fill, transform: `rotate(${index * 360 / count} 50 50)` }));
 const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;

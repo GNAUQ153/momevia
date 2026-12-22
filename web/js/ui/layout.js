@@ -68,8 +68,9 @@ function exploreMenu(id, { chevron = true } = {}) {
   </div>`;
 }
 
-async function mountExploreArt(fallback, signal) {
-  const { loadAuthoredSet, renderSetPreview } = await import('../features/card-studio/preview.js');
+async function mountExploreArt(fallback, signal, loadExplorePreview) {
+  const { loadAuthoredSet, renderSetPreview } = await loadExplorePreview();
+  if (signal.aborted) return;
   const set = await loadAuthoredSet(fallback.dataset.navTemplate, signal);
   if (!set || signal.aborted) return;
 
@@ -82,7 +83,7 @@ async function mountExploreArt(fallback, signal) {
   experience.element.style.background = 'none';
 }
 
-function bindExploreMenus(root) {
+function bindExploreMenus(root, loadExplorePreview) {
   const menus = root.querySelectorAll?.('[data-nav-explore]');
   if (!menus?.length) return;
   const controller = new AbortController();
@@ -103,9 +104,9 @@ function bindExploreMenus(root) {
       for (const panel of menu.querySelectorAll('[data-nav-panel]')) panel.hidden = panel.dataset.navPanel !== mode;
       for (const art of menu.querySelectorAll('[data-nav-art]')) art.hidden = art.dataset.navArt !== mode;
       const fallback = menu.querySelector(`[data-nav-art="${mode}"][data-nav-template]`);
-      if (fallback && !fallback.hasAttribute('data-nav-loading')) {
+      if (loadExplorePreview && fallback && !fallback.hasAttribute('data-nav-loading')) {
         fallback.setAttribute('data-nav-loading', '');
-        void mountExploreArt(fallback, signal).catch(() => {}).finally(() => fallback.removeAttribute('data-nav-loading'));
+        void mountExploreArt(fallback, signal, loadExplorePreview).catch(() => {}).finally(() => fallback.removeAttribute('data-nav-loading'));
       }
     };
     // Thanh ngang trên máy có chuột: rê vào là mở, rời khỏi một chút mới đóng (để kịp di chuột xuống menu).
@@ -158,7 +159,7 @@ function bindExploreMenus(root) {
   return () => controller.abort();
 }
 
-export function createLayout({ state, header, footer }) {
+export function createLayout({ state, header, footer, loadExplorePreview }) {
   let headerKey;
   let disconnectExploreMenus;
   // Footer vẽ lại khi vai trò đổi: Admin là người xử lý hỗ trợ nên không thấy nút Liên hệ hỗ trợ.
@@ -239,7 +240,7 @@ export function createLayout({ state, header, footer }) {
       </nav>
     `;
       headerKey = nextHeaderKey;
-      disconnectExploreMenus = bindExploreMenus(header);
+      disconnectExploreMenus = bindExploreMenus(header, loadExplorePreview);
     }
     const isAdmin = state.user?.role === 'admin';
     // Nút tai nghe nổi ở góc màn hình cũng mở Liên hệ hỗ trợ: ẩn với Admin.

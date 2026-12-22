@@ -2,8 +2,8 @@ import { attr, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
 import { icon } from './icons.js';
 import { vi } from '../shared/locale.js';
-import { adminStarterTemplates } from '../shared/card-studio/admin-starters.js';
-import { occasionPhotoUrl } from '../shared/card-studio/occasion-photos.js';
+import { adminStarterTemplates } from '../shared/card-studio/templates/admin-starters.js';
+import { occasionPhotoUrl } from '../shared/card-studio/media/occasion-photos.js';
 
 // Popup "Bạn muốn trao gửi điều gì?": mở khi bấm Tạo thiệp ngay, Tạo thiết kế mới hoặc Dùng bộ này,
 // thay vì chuyển sang trang chọn loại thiệp. Chọn xong đi thẳng vào Studio với đúng loại (và bộ thiết kế).

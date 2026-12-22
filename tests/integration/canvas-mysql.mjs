@@ -1,4 +1,4 @@
-import { attemptLogin, checkLoginQuota } from './auth-quota-contract.mjs';
+import { attemptLogin, checkLoginQuota } from './auth/auth-quota-contract.mjs';
 // Explicit destructive fixture: requires an EMPTY, isolated QA schema and
 // never takes connection details from .env/MYSQL_* or alters the app's data.
 import assert from 'node:assert/strict';
@@ -8,15 +8,15 @@ import { createRequire } from 'node:module';
 import { createAuthLimits } from '../../src/modules/identity/auth-limits.mjs';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 import { MySqlDesignsRepository } from '../../src/modules/designs/mysql.repository.mjs';
-import { MySqlPublicationUnitOfWork } from '../../src/modules/designs/mysql-publication.mjs';
-import { MySqlGiftsRepository, MySqlRepliesRepository } from '../../src/modules/gifts/mysql.repositories.mjs';
+import { MySqlPublicationUnitOfWork } from '../../src/modules/designs/persistence/mysql-publication.mjs';
+import { MySqlGiftsRepository, MySqlRepliesRepository } from '../../src/modules/gifts/storage/mysql.repositories.mjs';
 import { GiftService } from '../../src/modules/gifts/gifts.service.mjs';
 import { DesignsService } from '../../src/modules/designs/designs.service.mjs';
 import { auditRepository, assessSchema, readSchemaMetadata } from '../../database/scripts/migration-audit.mjs';
 import { auditAuthSchema } from '../../database/scripts/auth-schema-audit.mjs';
-import { MySqlUsersRepository, MySqlSessionStore } from '../../src/modules/identity/mysql.repositories.mjs';
+import { MySqlUsersRepository, MySqlSessionStore } from '../../src/modules/identity/accounts/mysql.repositories.mjs';
 import { CredentialsService } from '../../src/modules/identity/credentials.service.mjs';
-import { sessionActionRef } from '../../src/modules/identity/session-inventory.mjs';
+import { sessionActionRef } from '../../src/modules/identity/sessions/session-inventory.mjs';
 import { signSession, verifySession } from '../../src/shared/security.mjs';
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
 

@@ -7,20 +7,20 @@ const minute = 60_000;
 
 // Phản hồi hẹn giờ: khách không thấy trước giờ gửi, đăng đúng một lần, sửa/huỷ/gửi lỗi đều có dấu vết.
 export async function exerciseScheduledReplies(repository, adminAudit) {
-  let now = Date.now();
+  let now = Date.UTC(2026, 0, 1);
   const admin = { role: 'admin', sub: randomUUID() };
   const other = { role: 'admin', sub: randomUUID() };
   const user = { role: 'sender', sub: randomUUID() };
   const mail = [];
   const inactive = new Set();
-  const account = { email: 'scheduled@example.test', emailVerifiedAt: new Date().toISOString() };
+  const account = { email: 'scheduled@example.test', emailVerifiedAt: new Date(now).toISOString() };
   const threads = new Conversations({ repository, adminAudit, baseUrl: 'https://support.example.test',
     getAccount: () => account, sendMail: async item => mail.push(item), now: () => now,
     validateAdmin: id => !inactive.has(id) });
   const service = new SupportService({ repository, adminAudit, conversations: threads, attempts: { consume: () => true },
     getAccount: () => account, baseUrl: 'https://support.example.test' });
   const ticket = { id: randomUUID(), code: 'HT-' + randomUUID().toUpperCase(), name: 'Scheduled', topic: 'Help',
-    userId: user.sub, email: account.email, message: 'Need help later', status: 'new', createdAt: new Date().toISOString() };
+    userId: user.sub, email: account.email, message: 'Need help later', status: 'new', createdAt: new Date(now).toISOString() };
   const guest = { ...ticket, id: randomUUID(), userId: null, code: 'HT-' + randomUUID().toUpperCase() };
   const id = ticket.id;
   const at = offset => new Date(now + offset).toISOString();
@@ -71,9 +71,12 @@ export async function exerciseScheduledReplies(repository, adminAudit) {
     // Chưa tới giờ thì không đăng; tới giờ đăng đúng một lần kể cả khi tác vụ chạy lại.
     now += 89 * minute;
     assert.equal(await threads.publishDue(), 0);
-    now += 2 * minute;
+    now += minute - 1;
+    assert.equal(await threads.publishDue(), 0);
+    now++;
     const results = await Promise.all([threads.publishDue(), threads.publishDue()]);
     assert.equal(results[0] + results[1], 1);
+    now += minute;
     assert.equal(await threads.publishDue(), 0);
     assert.equal(mail.length, 1);
     assert.equal(mail[0].to, account.email);

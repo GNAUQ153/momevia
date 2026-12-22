@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import { request as httpsRequest } from 'node:https';
 import { rootCertificates } from 'node:tls';
-import { loadTlsOptions } from '../../src/shared/tls.mjs';
+import { loadTlsOptions } from '../../src/shared/runtime/tls.mjs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';

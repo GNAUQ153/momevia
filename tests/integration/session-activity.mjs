@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import { createHttpApp } from '../../src/server/app.mjs';
 import { sessionTtlSeconds } from '../../src/shared/security.mjs';
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
-import { verifyEditorRecovery } from '../browser/editor-recovery.mjs';
+import { verifyEditorRecovery } from '../browser/card-studio/editor-recovery.mjs';
 
 const root = await mkdtemp(join(tmpdir(), 'momevia-activity-'));
 Object.assign(process.env, {

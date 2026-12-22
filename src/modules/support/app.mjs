@@ -1,4 +1,4 @@
-import { environment } from '../../shared/config.mjs';
+import { environment } from '../../shared/runtime/config.mjs';
 import { Router } from '../../shared/http.mjs';
 import { createRepositories } from './repositories.mjs';
 import { registerRoutes } from './routes.mjs';
@@ -6,7 +6,7 @@ import { SupportService } from './support.service.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { createModerationService } from './moderation.mjs';
 import { Conversations } from './conversations.mjs';
-import { supportMailer } from '../../shared/mail-relay.mjs';
+import { supportMailer } from '../../shared/mail/mail-relay.mjs';
 
 export function createApp(config = environment(), {
   resolveUser, resolveReport, mysqlClient, adminAudit, listAssignees, validateAssignee, lookupModerationGift,

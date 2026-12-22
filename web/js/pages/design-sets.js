@@ -1,4 +1,5 @@
 import { api, escapeHtml as e } from '../core/api.js';
+import { designSetUrl } from '../core/design-set-url.js';
 import { attr, currentLocale, message, onLocaleChange, setAttr, setText, t, text } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
@@ -7,7 +8,7 @@ import { occasions as calendar } from '../features/marketing/season-theme.js';
 // Card Studio sets and reviewed community versions share the Explore result grid.
 // Mỗi bộ được vẽ bằng đúng bộ render của Studio, bấm vào là mở Studio với bộ đó.
 
-export const designSetUrl = id => `/design/new?selectedSet=${encodeURIComponent(id)}`;
+export { designSetUrl };
 
 const localized = value => e(value?.[currentLocale()] ?? '');
 const setName = template => template.name ? localized(template.name) : text(`cardStudio.template.${template.id}.name`);

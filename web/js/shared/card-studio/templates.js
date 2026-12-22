@@ -1,8 +1,8 @@
 import { CARD_STUDIO_VERSION, createDetails, elementId } from './model.js';
-import { yearTemplates } from './year-templates.js';
-import { graduationTemplates } from './graduation-templates.js';
-import { weddingTemplates } from './wedding-templates.js';
-import { text, image, shape, sticker } from './template-elements.js';
+import { yearTemplates } from './templates/year-templates.js';
+import { graduationTemplates } from './templates/graduation-templates.js';
+import { weddingTemplates } from './templates/wedding-templates.js';
+import { text, image, shape, sticker } from './templates/template-elements.js';
 
 // Bộ template hoàn chỉnh: mỗi mẫu là một hệ thống thiết kế đồng bộ (phong thư, lót, dấu niêm, thiệp chính,
 // phông nền, sticker, hiệu ứng) với bảng màu, typography và chuyển động riêng.

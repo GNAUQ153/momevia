@@ -1,5 +1,5 @@
 import { RateLimiter } from '../../shared/rate-limit.mjs';
-import { clientIp } from '../../shared/proxy.mjs';
+import { clientIp } from '../../shared/access/proxy.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { MySqlAuthLimits } from './mysql-auth-limits.mjs';
 

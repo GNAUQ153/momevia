@@ -3,7 +3,7 @@ import { cardStudioAssetIds, cardTemplate, createCardDesign, createCatalogCard }
 import { serverText } from '../../shared/locale.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { catalogError } from './validation.mjs';
-import { adminStarterTemplates } from '../../../web/js/shared/card-studio/admin-starters.js';
+import { adminStarterTemplates } from '../../../web/js/shared/card-studio/templates/admin-starters.js';
 
 export function setEditorView(item, locale) {
   const { definition, mode, name } = item.draft;

@@ -1,7 +1,7 @@
 import { t } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
-import { playEffectFrames } from '../card-studio/render/effect-frames.js';
+import { playEffectFrames } from '../../ui/effect-frames.js';
 
 const copy = key => t('creator.surface.' + key);
 

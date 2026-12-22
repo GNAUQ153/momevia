@@ -81,7 +81,10 @@ history.replaceState(
 
 const viewContext = { state, buttonLink, requireLogin };
 const { home, aboutPage } = createHomeViews(viewContext);
-const { refreshNav, mountEditorHeader } = createLayout({ state, header, footer });
+const { refreshNav, mountEditorHeader } = createLayout({
+  state, header, footer,
+  loadExplorePreview: () => import('../features/card-studio/preview.js'),
+});
 async function mountFeaturedDesignSets(host, location, signal) {
   if (!host) return;
   const { placements } = await api.get(`/designs/studio-featured?location=${location}`, { signal }).catch(() => ({ placements: [] }));
@@ -138,7 +141,7 @@ async function creatorFlags() {
 }
 let adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges, roleViewsLoad, adminChrome;
 function loadRoleViews() {
-  return roleViewsLoad ??= import('../pages/admin-workspace.js').then(workspace => {
+  return roleViewsLoad ??= import('../pages/admin/admin-workspace.js').then(workspace => {
     ({ adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges } = workspace);
   }).catch(error => { roleViewsLoad = null; throw error; });
 }
@@ -668,7 +671,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       } else if (segments.length > 2 || (id && !enabled && !['support', 'payments', 'journey'].includes(id))) {
         renderAdmin(errorPage(message('system.error.notFound')));
       } else if (id === 'journey') {
-        const { mountAdminJourney } = await import('../pages/admin-journey.js');
+        const { mountAdminJourney } = await import('../pages/admin/admin-journey.js');
         if (generation !== renderGeneration) return;
         renderAdmin('');
         routeController = mountAdminJourney(main.querySelector('.admin-workspace__content'), { api });
@@ -683,7 +686,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         }
       } else {
         renderAdmin('');
-        const { mountAdminDashboard } = await import('../pages/admin-dashboard.js');
+        const { mountAdminDashboard } = await import('../pages/admin/admin-dashboard.js');
         if (generation !== renderGeneration) return;
         routeController = mountAdminDashboard(adminContent, { api });
         await routeController.ready;

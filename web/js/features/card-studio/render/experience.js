@@ -1,27 +1,27 @@
-import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
+import { soundtrackById } from '../../../shared/canvas/resources/soundtracks.js';
 import { t } from '../../../core/i18n.js';
 import { CARD_PAPER_POPUP, CARD_RECORD_SECONDS, CARD_RISE_SPIN, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardOpeningEffects, cardPages, envelopeLayers, itemRotation, pageViewCard } from '../../../shared/card-studio/index.js';
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience, playParticleFallback } from './ambience.js';
 import { CardView } from './card.js';
-import { paperGeometry } from './paper-shape.js';
-import { bindPageSwipe, turnPage } from './page-turn.js';
+import { paperGeometry } from './paper/paper-shape.js';
+import { bindPageSwipe, turnPage } from './paper/page-turn.js';
 import { PAPER_ITEM_ID } from '../../../shared/card-studio/model.js';
 import { coverCopy } from './details.js';
 import { EnvelopeView } from './envelope.js';
-import { CardMusic } from './music.js';
-import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './flower-bloom.js';
+import { CardMusic } from './media/music.js';
+import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './effects/flower-bloom.js';
 import { countdownTicket, enclosureSticker, envelopeInserts, giftBox, memoryPhoto, vinylLabel, vinylLabelColor } from './inserts.js';
-import { confettiBurst, renderRandomGift } from './random-gift.js';
+import { confettiBurst, renderRandomGift } from './paper/random-gift.js';
 import { applyBackground, html, svg } from './paint.js';
-import { EnvelopeSounds } from './sfx.js';
-import { watchCountdowns } from './utilities.js';
-import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './paper-openings.js';
-import { playPaperSurprise } from './paper-surprises.js';
-import { playGiltPetalBurst } from './gilt-petal-burst.js';
-import { playButterflies } from './butterfly-flight.js';
-import { boxingGloveImage, playBoxingGlove } from './boxing-glove.js';
-import { JACK_IN_THE_BOX, JACK_SECONDS, playJackInTheBox } from './jack-in-the-box.js';
+import { EnvelopeSounds } from './media/sfx.js';
+import { watchCountdowns } from './paper/utilities.js';
+import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './effects/paper-openings.js';
+import { playPaperSurprise } from './effects/paper-surprises.js';
+import { playGiltPetalBurst } from './effects/gilt-petal-burst.js';
+import { playButterflies } from './effects/butterfly-flight.js';
+import { boxingGloveImage, playBoxingGlove } from './effects/boxing-glove.js';
+import { JACK_IN_THE_BOX, JACK_SECONDS, playJackInTheBox } from './effects/jack-in-the-box.js';
 import { insertEdges, riseFromPocket, surprisePlan, springMotion } from './experience-motion.js';
 
 export { applyBackground } from './paint.js';
@@ -96,6 +96,7 @@ export class CardExperience {
   #flowerTextures = null;
   // Thiệp mời: phong thư ngả ra sau (3D) trong lúc mở, huỷ khi thiệp đã phóng to.
   #lean = null;
+  // Gốc công khai cho nút nổi của trình đọc và lớp nền của bản xem trước.
   element;
 
   /**
@@ -470,12 +471,9 @@ export class CardExperience {
       if (!event.isPrimary || event.button !== 0) return;
       const bounds = this.#moveBounds(node);
       if (!bounds) return;
-      const svg = this.#envelope.body.querySelector('.cs-env__inside > svg');
-      const projection = svg.getScreenCTM();
-      if (!projection || Math.abs(projection.a * projection.d - projection.b * projection.c) < 1e-6) return;
-      const inverse = projection.inverse();
-      drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, bounds, inverse,
-        sx: this.#envelope.body.clientWidth / svg.viewBox.baseVal.width, sy: this.#envelope.body.clientHeight / svg.viewBox.baseVal.height,
+      const projection = this.#envelope.itemDragProjection();
+      if (!projection) return;
+      drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, bounds, ...projection,
         origin: this.#currentPosition(node) };
       moved = false;
       node.focus({ preventScroll: true });

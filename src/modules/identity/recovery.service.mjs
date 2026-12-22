@@ -1,9 +1,9 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { serverText } from '../../shared/locale.mjs';
-import { accountLocked } from './account-policy.mjs';
-import { mailRelay } from '../../shared/mail-relay.mjs';
-import { gmailTransport } from '../../shared/gmail-smtp.mjs';
+import { accountLocked } from './sessions/account-policy.mjs';
+import { mailRelay } from '../../shared/mail/mail-relay.mjs';
+import { gmailTransport } from '../../shared/mail/gmail-smtp.mjs';
 
 const codeInvalid = () => localizedError(422, 'errors.invalidRecoveryCode');
 export const recoveryTtlMs = 15 * 60_000;

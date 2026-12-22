@@ -1,7 +1,7 @@
 import http from 'node:http';
-import { isInternalRoute } from '../shared/proxy.mjs';
+import { isInternalRoute } from '../shared/access/proxy.mjs';
 import { serverTimeouts, sendError } from '../shared/http.mjs';
-import { requireRequestOrigin } from '../shared/request-origin.mjs';
+import { requireRequestOrigin } from '../shared/access/request-origin.mjs';
 import { proxy } from './proxy.mjs';
 import { staticFile } from './static.mjs';
 

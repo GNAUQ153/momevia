@@ -1,14 +1,14 @@
-import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
+import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/resources/audio-pcm.js';
 import { MySqlClient } from "../../infrastructure/mysql/client.mjs";
 import { mysqlDate } from "../../infrastructure/mysql/datetime.mjs";
 import { sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
-import { jsonValue, iso, designFromRow } from "./mysql-row-mapping.mjs";
-import { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets, insertDesignAssetRefs } from "./mysql-transaction.mjs";
-import * as assetsModule from "./mysql-assets.mjs";
+import { jsonValue, iso, designFromRow } from "./persistence/mysql-row-mapping.mjs";
+import { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets, insertDesignAssetRefs } from "./persistence/mysql-transaction.mjs";
+import * as assetsModule from "./persistence/mysql-assets.mjs";
 
 // Giữ export cũ cho script import database, test và consumer hiện hữu.
-export { jsonValue, iso, designFromRow, assetFromRow } from "./mysql-row-mapping.mjs";
-export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./mysql-transaction.mjs";
+export { jsonValue, iso, designFromRow, assetFromRow } from "./persistence/mysql-row-mapping.mjs";
+export { canvasError, canvasTransaction, lockOwner, lockedDesign, sameRequest, sameRevision, ensureAssets } from "./persistence/mysql-transaction.mjs";
 
 // Chỉ bản nháp Card Studio: trình Canvas và Envelope Studio cũ đã ngừng, bản nháp cũ đã dọn trên production.
 const senderCard = "JSON_CONTAINS_PATH(document,'one','$.cardStudio')";

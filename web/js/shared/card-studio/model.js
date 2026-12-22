@@ -1,19 +1,19 @@
-import { REPLY_APPEARANCE, REPLY_COPY } from './reply-card.js';
-import { googleMapsEmbedUrl } from './map.js';
+import { REPLY_APPEARANCE, REPLY_COPY } from './details/reply-card.js';
+import { googleMapsEmbedUrl } from './details/map.js';
 // Mô hình dữ liệu của Card Studio (Envelope Studio bản nâng cấp), lưu trong Canvas document tại `cardStudio`.
 // Studio, Xem trước và trang người nhận đọc cùng dữ liệu này qua cùng bộ render (features/card-studio/render).
 // Module dùng chung client/server: không chạm DOM, mọi giá trị đều được kiểm tra chặt trước khi lưu hoặc xuất bản.
 
-import { letteringFonts, quickFontPresets } from './fonts.js';
+import { letteringFonts, quickFontPresets } from './media/fonts.js';
 import { countdownTarget } from './countdown.js';
-import { detailLayers, detailPalettes, fontParts, mainCardStyle } from './detail-style.js';
-import { occasionPhotoIds } from './occasion-photos.js';
-import { keepsakeBlocks } from './keepsake-blocks.js';
+import { detailLayers, detailPalettes, fontParts, mainCardStyle } from './details/detail-style.js';
+import { occasionPhotoIds } from './media/occasion-photos.js';
+import { keepsakeBlocks } from './details/keepsake-blocks.js';
 import { stickerById } from './stickers.js';
-import { UPLOADED_STICKER } from './managed-stickers.js';
+import { UPLOADED_STICKER } from './stickers/managed-stickers.js';
 import { INK_LIMITS, INK_TOOLS } from './ink.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
-import { ANIMAL_SKINS, PRINTED_BORDERS } from './paper-prints.js';
+import { ANIMAL_SKINS, PRINTED_BORDERS } from './media/paper-prints.js';
 
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;

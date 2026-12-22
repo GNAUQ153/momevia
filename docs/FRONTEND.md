@@ -7,7 +7,7 @@
 | Điều hướng, phiên và vòng đời trang | `web/js/app/`, `web/js/pages/` |
 | Đăng nhập, đăng ký và khôi phục | `web/js/pages/auth.js`, `web/css/auth-pages.css` |
 | Studio, bảng lớp, cảnh và thuộc tính | `web/js/features/canvas-editor/` |
-| Xem trước và phát quà | `web/js/features/gift-runtime/` |
+| Xem trước, phát quà và hiệu ứng | `web/js/features/card-studio/`, `web/js/engines/motion/runtime/` |
 | Schema, thư viện, tài nguyên và chuyển động | `web/js/shared/canvas/` |
 | Thành phần, biểu tượng và bản dịch | `web/js/ui/`, `web/assets/locales/` |
 
@@ -84,4 +84,4 @@ Các phương án trong PDF chưa thuộc phạm vi được chọn vẫn cần 
 
 Theo yêu cầu khôi phục ngày 26/11/2026, `auth-pages.css` dùng lại nguyên nội dung tại commit `d36c664`. `open-me-system.css` loại Login/Register khỏi lớp màu sáng và giữ màu của recovery cùng các trang còn lại. Khi sửa theme chung, kiểm tra màu hiển thị cuối cùng sau cascade, không chỉ kiểm tra tên test hay sự tồn tại của gradient trong CSS nguồn.
 
-Chạy `node tests/integration/auth-dark-style.mjs` để kiểm 24 màn Login/Register VI/EN ở 320/390/768/1024/1440/1920 px, màu nền/header/input/nút sau cascade, vùng giới thiệu responsive, logo Zalo, trạng thái provider chưa cấu hình, toggle mật khẩu, đổi ngôn ngữ và đăng ký/đăng nhập email qua fixture JSON riêng. Bài kiểm tra cũng xác nhận Catalog, recover và verify-email vẫn dùng hệ màu sáng.
+Chạy `node tests/integration/auth/auth-dark-style.mjs` để kiểm 24 màn Login/Register VI/EN ở 320/390/768/1024/1440/1920 px, màu nền/header/input/nút sau cascade, vùng giới thiệu responsive, logo Zalo, trạng thái provider chưa cấu hình, toggle mật khẩu, đổi ngôn ngữ và đăng ký/đăng nhập email qua fixture JSON riêng. Bài kiểm tra cũng xác nhận Catalog, recover và verify-email vẫn dùng hệ màu sáng.

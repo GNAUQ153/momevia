@@ -46,7 +46,7 @@ Ngày 06/12/2026, Edge mở hai tab chung phiên của người gửi `card-plan
 | Hai tab tra đơn | Mỗi tab đọc API 8 lần, tính cả lần tải lại. Hai tab đều hiển thị chờ rồi đã trả cho cùng mã. MySQL ghi 3 lần hỏi bộ mô phỏng, theo thứ tự `pending`, `pending`, `paid`. | Đơn có một tham chiếu `local-test-64606330375`. Sổ gói ghi 19.000đ, 20 lượt được cấp, 0 lượt đã dùng. |
 | Tải lại và đối chiếu phía Admin | Tải lại cả hai tab giữ nguyên mã, tham chiếu, thời điểm thanh toán, số tiền, số lượt và lịch sử tra cứu. API Admin tìm theo mã trả đúng một đơn đã trả, 19.000đ, 20 lượt, có cờ thử. | Đạt tiêu chí cấp đúng một lần trên ứng dụng local. |
 
-Có thể chạy lại bằng `node tests/integration/card-plan-local-tabs.mjs` khi ứng dụng đang chạy với cấu hình trên. Mỗi lần chạy tạo thiệp riêng. Hai lần chạy hoàn chỉnh cho cùng kết quả trên các đơn `98889491783` và `64606330375`. Lần đầu công cụ kiểm thử mất quyền đọc nội dung phản hồi sau chuyển trang. Đơn thử riêng `47835063282` của lần đó đã được tra lại theo mã cũ và ghi nhận 20 lượt. Cả ba đơn thử được giữ để Admin đối chiếu. Bộ unit Gói thiệp đạt 11/11 và `db:verify` xác nhận migration 037.
+Có thể chạy lại bằng `node tests/integration/card-plans/card-plan-local-tabs.mjs` khi ứng dụng đang chạy với cấu hình trên. Mỗi lần chạy tạo thiệp riêng. Hai lần chạy hoàn chỉnh cho cùng kết quả trên các đơn `98889491783` và `64606330375`. Lần đầu công cụ kiểm thử mất quyền đọc nội dung phản hồi sau chuyển trang. Đơn thử riêng `47835063282` của lần đó đã được tra lại theo mã cũ và ghi nhận 20 lượt. Cả ba đơn thử được giữ để Admin đối chiếu. Bộ unit Gói thiệp đạt 11/11 và `db:verify` xác nhận migration 037.
 
 Cấu hình local dùng MySQL cho Identity, Catalog, Checkout, Gifts, Designs và Support. `CARD_PLAN_LOCAL_PAYOS=true`, `PAYMENT_ENV=sandbox` và `PAYMENT_LIVE_ENABLED=false`. Tài khoản thử gốc có vai trò Admin trong MySQL. Tài khoản người gửi riêng dùng các biến `CARD_PLAN_QA_SENDER_EMAIL` và `CARD_PLAN_QA_SENDER_PASSWORD` trong `.env` local. Dữ liệu JSON cũ vẫn ở kho JSON. Hạn mức merchant thật và staging vẫn là hai mục mở ở bảng bên dưới.
 
@@ -86,7 +86,7 @@ Trong cả hai ca, ứng dụng chặn mua mới với HTTP 503 và trả HTTP 4
 
 Admin đã mở lại mua sau từng ca. Sau khi tắt chế độ tiêm lỗi, một giao dịch đối chứng trên bộ mô phỏng mặc định, mã `68431496039`, đã đi từ chờ tới đã trả trên hai tab Edge và cấp 20 lượt cho 19.000đ. Giao dịch này được tính riêng với 96 đơn ở bảng. Một lần khởi chạy ca thứ hai gặp `ECONNREFUSED` trước khi đăng nhập. Đã chạy lại sau khi cổng 4100 lắng nghe.
 
-Bộ thử nằm tại `tests/integration/card-plan-local-429.mjs`. Để lặp lại trên local, bật `CARD_PLAN_LOCAL_PAYOS_HTTP_FIXTURE=true` cùng cấu hình payOS mô phỏng, cho app nạp lại cấu hình, rồi chạy script bằng Node lần lượt với tham số trống và `--in-flight`. Bộ thử tự mở máy chủ mô phỏng ở `127.0.0.1:44191`. Sau đợt thử, bỏ biến này và cho app nạp lại cấu hình để dùng tiếp bộ mô phỏng mặc định.
+Bộ thử nằm tại `tests/integration/card-plans/card-plan-local-429.mjs`. Để lặp lại trên local, bật `CARD_PLAN_LOCAL_PAYOS_HTTP_FIXTURE=true` cùng cấu hình payOS mô phỏng, cho app nạp lại cấu hình, rồi chạy script bằng Node lần lượt với tham số trống và `--in-flight`. Bộ thử tự mở máy chủ mô phỏng ở `127.0.0.1:44191`. Sau đợt thử, bỏ biến này và cho app nạp lại cấu hình để dùng tiếp bộ mô phỏng mặc định.
 
 ## Nhiều người gửi cùng tra trạng thái đơn
 
@@ -118,7 +118,7 @@ Bài thử chạy hai dịch vụ trên cùng MySQL. Một tiến trình Node kh
 
 Trước khi sửa, cùng một đợt 128 người gửi có thể phát sinh 128 cuộc gọi trong một giây. Với cổng giả lập chỉ cho phép 40 lần/giây, 88 lần bị từ chối ở mỗi đợt. Cấu hình mới mặc định 32 lần/giây cho các dịch vụ của ứng dụng dùng cùng mã merchant và cùng MySQL. Khi phát hành, đối chiếu giá trị này với hạn mức merchant thực tế và lưu lượng của các hệ thống khác dùng cùng tài khoản. [Giới hạn truy cập của payOS](https://payos.vn/docs/#rate-limits)
 
-Chạy lại từ thư mục dự án bằng `.\tests\integration\card-plan-commit-recovery.ps1 -StatusLoad` cho bài 10 phút và `.\tests\integration\card-plan-commit-recovery.ps1 -StatusQuotaProbe` cho bài giới hạn tần suất. Mỗi lần chạy tạo một MySQL tạm riêng.
+Chạy lại từ thư mục dự án bằng `.\tests\integration\card-plans\card-plan-commit-recovery.ps1 -StatusLoad` cho bài 10 phút và `.\tests\integration\card-plans\card-plan-commit-recovery.ps1 -StatusQuotaProbe` cho bài giới hạn tần suất. Mỗi lần chạy tạo một MySQL tạm riêng.
 
 ## Mất kết nối, khởi động lại và đối soát
 
@@ -132,7 +132,7 @@ Bài thử dùng MySQL 8.0.44 thật trên loopback, InnoDB với `innodb_flush_
 
 Các lần kiểm thử phục hồi đều dùng một máy chủ MySQL tạm và ba đơn mới. Lần kiểm tra sau migration 037 đạt cả ba ca ngắt kết nối. Lần chạy cùng đợt kiểm thử tải cũng khôi phục đúng ba mã, tổng tiền, số lượt và không tạo thêm link. Ở lần thứ hai, MySQL đổi PID từ 25280 sang 26436 và giữ nguyên UUID máy chủ. Bài thử so sánh từng UUID, mã đơn, giá đơn, mã giao dịch, số tiền ghi nhận và sức chứa với dữ liệu mong đợi lưu ngoài MySQL. Tổng mỗi lần chạy là **3 đơn, 84.000đ, 90 lượt**. Các ca này kiểm chứng sổ nội bộ. Việc xác nhận tiền đã về tài khoản merchant cần sao kê thật.
 
-Có thể chạy lại từ thư mục gốc của dự án trên Windows bằng `.\tests\integration\card-plan-commit-recovery.ps1`. Bộ thử tạo máy chủ MySQL tạm riêng và dọn dữ liệu khi kết thúc. Tham số `-MySqlBin` nhận đường dẫn thư mục `bin` nếu MySQL 8 được cài ở vị trí khác.
+Có thể chạy lại từ thư mục gốc của dự án trên Windows bằng `.\tests\integration\card-plans\card-plan-commit-recovery.ps1`. Bộ thử tạo máy chủ MySQL tạm riêng và dọn dữ liệu khi kết thúc. Tham số `-MySqlBin` nhận đường dẫn thư mục `bin` nếu MySQL 8 được cài ở vị trí khác.
 
 ## Khi payOS gián đoạn
 
@@ -154,10 +154,10 @@ Kiểm tra mã nguồn, bản dịch và thứ tự migration đều đạt. Đ�
 ## Bằng chứng có thể chạy lại
 
 - [Giới hạn payOS cho các dịch vụ chung merchant](../src/modules/payments/payos-budget.mjs) và [migration 037](../database/migrations/037_payos_merchant_budget.sql)
-- [Bộ thử tải trạng thái đơn, webhook trùng và giới hạn tần suất payOS](../tests/integration/card-plan-status-load.mjs)
-- [Bộ thử ngắt kết nối và khởi động lại MySQL](../tests/integration/card-plan-commit-recovery.ps1) và [các điều kiện kiểm tra giao dịch](../tests/integration/card-plan-commit-recovery.mjs)
-- [Kiểm thử tính giá, phiên bản báo giá và quyền mua](../tests/unit/card-plan.test.mjs)
-- [Kiểm thử MySQL và trình duyệt cho thanh toán Gói thiệp](../tests/integration/card-plan-checkout.mjs)
+- [Bộ thử tải trạng thái đơn, webhook trùng và giới hạn tần suất payOS](../tests/integration/card-plans/card-plan-status-load.mjs)
+- [Bộ thử ngắt kết nối và khởi động lại MySQL](../tests/integration/card-plans/card-plan-commit-recovery.ps1) và [các điều kiện kiểm tra giao dịch](../tests/integration/card-plans/card-plan-commit-recovery.mjs)
+- [Kiểm thử tính giá, phiên bản báo giá và quyền mua](../tests/unit/commerce/card-plan.test.mjs)
+- [Kiểm thử MySQL và trình duyệt cho thanh toán Gói thiệp](../tests/integration/card-plans/card-plan-checkout.mjs)
 - [Migration lưu trạng thái tạm dừng mua mới](../database/migrations/036_card_plan_purchase_pause.sql)
 - [Migration lưu lịch sử đối soát và lý do cấp thủ công](../database/migrations/034_card_plan_operations.sql)
 - [Hướng dẫn vận hành Gói thiệp](CARD_PLAN.md)

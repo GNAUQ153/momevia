@@ -1,4 +1,4 @@
-import { validArtwork, attachToDesign } from './artwork.mjs';
+import { validArtwork, attachToDesign } from './media/artwork.mjs';
 import { randomUUID } from 'node:crypto';
 import { createDocument } from '../../../web/js/shared/canvas/index.js';
 import { createCardDesign, UPLOADED_STICKER } from '../../../web/js/shared/card-studio/index.js';
@@ -9,7 +9,7 @@ import { live } from './community.mjs';
 import { costFor, recordSale } from './ledger.mjs';
 import { seller } from './subscription.mjs';
 import { bundleMediaDir, intactBundle, liveBundle, publicBundle, validBundle } from './bundles.mjs';
-import { copyArtwork } from './attachments.mjs';
+import { copyArtwork } from './media/attachments.mjs';
 
 const invalid = () => { throw localizedError(422, 'errors.validation'); };
 const conflict = () => { throw localizedError(409, 'errors.validation'); };

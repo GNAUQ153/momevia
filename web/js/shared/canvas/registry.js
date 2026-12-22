@@ -1,8 +1,8 @@
 // This module is shared verbatim by Node and the browser. No environment or I/O.
-import {MOTION_LIMITS} from './motion-stack.js';
-import { stickerArt } from './artwork.js';
+import {MOTION_LIMITS} from './resources/motion-stack.js';
+import { stickerArt } from './resources/artwork.js';
 import { canonicalText } from '../locale.js';
-import { libraryEntry } from './library-state.js';
+import { libraryEntry } from './resources/library-state.js';
 const descriptors = {
   'sound-button': { label: canonicalText('editor.element.sound-button'), renderer: 'sound-button', defaults: {label: canonicalText('sfx.listen'),color:'#6136DF'}, inspector:['label','color','optional'], accessibility:{},actions:[],capability:'basic' },
   text: { label: canonicalText('editor.element.text'), renderer: 'text', defaults: { text: canonicalText('editor.element.defaultGreeting'), fontToken: 'body', fontSize: 24, align: 'left', color: '#32243B' }, inspector: ['text', 'textBinding', 'fontToken', 'fontSize', 'align', 'color', 'fontStyle'], accessibility: { role: 'paragraph' }, actions: [], capability: 'basic' },

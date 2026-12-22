@@ -1,10 +1,10 @@
 import { currentLocale, t } from '../../core/i18n.js';
-import { displayLayerText } from '../../shared/recipient-naming.js';
+import { displayLayerText } from '../../shared/delivery/recipient-naming.js';
 import { escapeHtml as escape } from '../../shared/locale.js';
-import { previewSvg } from '../../shared/canvas/cover-svg.js';
+import { previewSvg } from '../../shared/canvas/documents/cover-svg.js';
 import { eventMediaUrl } from '../../shared/canvas/event-media.js';
 import { photoSlots } from '../../shared/canvas/interactions.js';
-import { scenePresentation } from '../../shared/canvas/scene-presentation.js';
+import { scenePresentation } from '../../shared/canvas/scene/scene-presentation.js';
 import { dataUrl, decoded, embedCoverFonts } from './cover-fonts.js';
 
 const multiple = mode => mode === 'self' || mode === 'list';

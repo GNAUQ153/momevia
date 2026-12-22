@@ -4,8 +4,8 @@ import { localizedError } from '../../shared/http.mjs';
 import { dataPath } from '../../shared/paths.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { fields } from '../designs/errors.mjs';
-import { artworkCover, validArtwork } from './artwork.mjs';
-import { assetRestriction, claimedByAnother, verifiedBytes } from './assets.mjs';
+import { artworkCover, validArtwork } from './media/artwork.mjs';
+import { assetRestriction, claimedByAnother, verifiedBytes } from './media/assets.mjs';
 import { costFor } from './ledger.mjs';
 import { seller } from './subscription.mjs';
 

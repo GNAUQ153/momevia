@@ -12,7 +12,7 @@ import { JsonSupportRepository } from '../../../src/modules/support/json.reposit
 import { MySqlSupportRepository } from '../../../src/modules/support/mysql.repository.mjs';
 import { SupportService } from '../../../src/modules/support/support.service.mjs';
 import { privacySupportTopic } from '../../../web/js/shared/privacy-requests.js';
-import { mailRelay } from '../../../src/shared/mail-relay.mjs';
+import { mailRelay } from '../../../src/shared/mail/mail-relay.mjs';
 import { exerciseScheduledReplies } from './support-scheduled.mjs';
 
 async function verifyRelay() {
@@ -40,18 +40,18 @@ async function verifyRelay() {
 await verifyRelay();
 
 async function exercise(repository, adminAudit) {
-  let now = Date.now();
+  let now = Date.UTC(2026, 0, 1);
   const admin = { role: 'admin', sub: randomUUID() };
   const user = { role: 'sender', sub: randomUUID() };
   const mail = [];
-  const account = { email: 'customer@example.test', emailVerifiedAt: new Date().toISOString() };
+  const account = { email: 'customer@example.test', emailVerifiedAt: new Date(now).toISOString() };
   const threads = new Conversations({ repository, adminAudit, baseUrl: 'https://support.example.test',
     getAccount: () => account, sendMail: async item => mail.push(item), now: () => now });
   const service = new SupportService({ repository, adminAudit, conversations: threads, attempts: { consume: () => true },
     getAccount: () => account, baseUrl: 'https://support.example.test' });
   const ticket = { id: randomUUID(), code: 'HT-' + randomUUID().toUpperCase(), name: 'Test',
     topic: 'Help', userId: user.sub, email: account.email, message: 'Original private question',
-    status: 'new', createdAt: new Date().toISOString() };
+    status: 'new', createdAt: new Date(now).toISOString() };
   const id = ticket.id;
   const guest = { ...ticket, id: randomUUID(), userId: null, code: 'HT-' + randomUUID().toUpperCase() };
   const internal = 'Internal only';

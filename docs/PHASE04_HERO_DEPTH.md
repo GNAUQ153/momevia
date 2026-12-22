@@ -8,7 +8,7 @@
 - Giữ animation đổi mẫu và tilt có sẵn; tắt transform tương tác và transition của ảnh khi bật reduced motion. Hình phong bì vẫn có phối cảnh tĩnh.
 
 ## Nghiệm thu
-- Chạy `node --test tests/unit/brand-hero-depth.test.mjs` và các test marketing/brand.
+- Chạy `node --test tests/unit/marketing/home/marketing-hero-art.test.mjs` và các test marketing/brand.
 - Chạy `npm run build && npm run check && npm test` và `npm run test:browser` trên môi trường fixture độc lập.
 - Kiểm tra VI/EN, các viewport 320–1614px, chế độ reduced motion, tab tới nút xem trước, chọn mẫu và CTA tạo thiệp.
 - Không kết luận WCAG toàn website hoặc cải thiện conversion/performance khi chưa đo production.

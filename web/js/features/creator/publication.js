@@ -3,7 +3,7 @@ import { creatorCopy as c } from './copy.js';
 import { currentLocale, formatCurrency, onLocaleChange } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../shared/locale.js';
 import { avatarImages } from './avatar.js';
-import { node, trapDialog } from '../canvas-editor/dom.js';
+import { node, trapDialog } from '../../ui/editor-dom.js';
 
 const label = (vi, en) => currentLocale() === 'en' ? en : vi;
 const statuses = {

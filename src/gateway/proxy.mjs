@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { upstreamHeaders } from '../shared/proxy.mjs';
+import { upstreamHeaders } from '../shared/access/proxy.mjs';
 
 export function proxy(req, res, target, route) {
   const options = {

@@ -2,7 +2,7 @@
 // Số tiền hiển thị chỉ để xem trước; máy chủ tính lại khi tạo đơn.
 import { formatCurrency, t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
-import { node, trapDialog } from '../canvas-editor/dom.js';
+import { node, trapDialog } from '../../ui/editor-dom.js';
 import { CARD_PLAN_LIMITS, CARD_PLAN_PAYMENT_MINUTES, cardPlanOrderAmount, cardPlanQuote } from '../../shared/card-plan.js';
 import { saleRibbon, salePrice } from './sale.js';
 import { watchPlan } from './sale-watch.js';

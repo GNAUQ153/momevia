@@ -13,8 +13,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { builtClientMatchesSource } from '../../src/gateway/client-source.mjs';
 import { runHttpSmoke } from '../smoke/http.mjs';
-import { runAuthBoundary } from './auth-boundary.mjs';
-import { checkGiftPasswords } from './gift-password.mjs';
+import { runAuthBoundary } from './auth/auth-boundary.mjs';
+import { checkGiftPasswords } from './runtime/gift-password.mjs';
 
 // Cả hai topology chạy từ bản sao nguồn với dữ liệu và cổng loopback riêng.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -280,11 +280,11 @@ async function startFixture() {
   await runAuthBoundary(base, request, sessionCookie(seededLogin));
   console.log('PASS  Auth boundary: blocked writes do not change session, private responses are no-store');
   if (process.argv.includes('--live-editor') || process.argv.includes('--browser')) {
-    const { checkLiveEditor } = await import('../browser/live-editor.mjs');
+    const { checkLiveEditor } = await import('../browser/card-studio/live-editor.mjs');
     await checkLiveEditor(base, loginBody);
   }
   if (process.argv.includes('--browser')) {
-    const { runCardInboxBrowser } = await import('../browser/card-inbox.mjs');
+    const { runCardInboxBrowser } = await import('../browser/gifts/card-inbox.mjs');
     const inboxSender = await request(base, '/api/auth/register', { method: 'POST', localAddress: '127.0.0.1', body: {
       email: 'inbox-sender-qa@example.test', password: 'InboxSenderPass123', confirmPassword: 'InboxSenderPass123',
       name: 'Tên Thật Người Gửi', consent: registrationConsent(true, true),
@@ -296,13 +296,13 @@ async function startFixture() {
     };
     await runCardInboxBrowser(base, browserSession(sessionCookie(seededLogin)),
       browserSession(inboxSender.headers['set-cookie'][0].split(';')[0]), { screenshots: process.env.INBOX_SCREENSHOTS });
-    const { runAuthEntryBrowser } = await import('../browser/auth-entry.mjs');
+    const { runAuthEntryBrowser } = await import('../browser/auth/auth-entry.mjs');
     await runAuthEntryBrowser(base);
-    const { runParticlesBrowser } = await import('../browser/particles.mjs');
+    const { runParticlesBrowser } = await import('../browser/marketing/particles.mjs');
     await runParticlesBrowser(base);
     const { runCardStudioBrowser } = await import('../browser/card-studio.mjs');
     // Admin chỉ soạn và xuất bản mẫu; luồng gửi thiệp bên dưới chạy bằng tài khoản người gửi riêng.
-    const { runAdminStudioBrowser } = await import('../browser/admin-studio.mjs');
+    const { runAdminStudioBrowser } = await import('../browser/workspace/admin-studio.mjs');
     const mediaAdmin = await request(base, "/api/auth/demo-admin", { method: "POST", body: { code: env.DEMO_ADMIN_CODE } });
     assert.equal(mediaAdmin.status, 200);
     await runAdminStudioBrowser(base, browserSession(sessionCookie(mediaAdmin)));
@@ -312,17 +312,17 @@ async function startFixture() {
     } });
     assert.equal(mediaRegistration.status, 201);
     await runCardStudioBrowser(base, mediaAccount);
-    const { runLocaleBrowser } = await import('../browser/locale.mjs');
+    const { runLocaleBrowser } = await import('../browser/marketing/locale.mjs');
     await runLocaleBrowser(base);
-    const { runFestivalBrowser } = await import('../browser/festival.mjs');
+    const { runFestivalBrowser } = await import('../browser/marketing/festival.mjs');
     await runFestivalBrowser(base);
     const { runHomeBrowser } = await import('../browser/home.mjs');
     const [sessionName, ...sessionValue] = sessionCookie(seededLogin).split('=');
     const browserCookie = { name: sessionName, value: sessionValue.join('='), url: base };
     await runHomeBrowser(base);
-    const { runWorkspaceBrowser } = await import('../browser/workspace.mjs');
+    const { runWorkspaceBrowser } = await import('../browser/workspace/workspace.mjs');
     await runWorkspaceBrowser(base, browserCookie);
-    const { runBrowserSmoke } = await import('../browser/smoke.mjs');
+    const { runBrowserSmoke } = await import('../browser/shared/smoke.mjs');
     await runBrowserSmoke(base);
     // Browser và HTTP cùng đăng ký trên loopback. Giữ dữ liệu fixture nhưng tách hạn mức theo tiến trình.
     if (!legacy) backend = await restartMonolith(backend, base, env);

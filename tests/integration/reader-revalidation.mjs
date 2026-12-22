@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createDocument } from '../../web/js/shared/canvas/index.js';
 import { createCardDesign } from '../../web/js/shared/card-studio/index.js';
-import { checkRecipientSwitch } from '../browser/recipient-switch.mjs';
+import { checkRecipientSwitch } from '../browser/gifts/recipient-switch.mjs';
 
 // Isolate all data, secrets and DB bindings from the checkout. No request interception:
 // Playwright routing would disable the actual browser HTTP cache we need to verify.
@@ -22,7 +22,7 @@ try {
   Object.assign(process.env, { NODE_ENV:'test', MOMEVIA_DATA_DIR:directory, JWT_SECRET:randomUUID(), INTERNAL_SERVICE_KEY:randomUUID(),
     PUBLIC_BASE_URL:'http://127.0.0.1', PAYMENT_ENABLED:'false', PAYMENT_LIVE_ENABLED:'false' });
   const { createHttpApp } = await import('../../src/server/app.mjs');
-  const { environment } = await import('../../src/shared/config.mjs');
+  const { environment } = await import('../../src/shared/runtime/config.mjs');
   const config = environment();
   app = await createHttpApp(config,{ staticOptions:{preferSourceClient:!process.argv.includes('--built')} });
   const repo = app.modules.gifts.service.giftsRepo;

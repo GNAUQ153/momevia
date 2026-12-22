@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { replaceFileWithRetry } from './atomic-file.mjs';
+import { replaceFileWithRetry } from './runtime/atomic-file.mjs';
 
 // Mỗi microservice sở hữu tệp lưu trữ riêng; chỉ phục vụ phát triển và demo MVP.
 // Khi triển khai thực tế cần thay bằng database riêng có giao dịch ACID.

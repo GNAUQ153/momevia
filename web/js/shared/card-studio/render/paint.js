@@ -2,7 +2,7 @@
 // Mọi texture được tạo bằng bộ lọc SVG (feTurbulence) ngay trong trang: không phụ thuộc ảnh ngoài,
 // nên Studio, Xem trước và bản gửi người nhận không bao giờ mất texture.
 
-import { ANIMAL_SKINS, skinAsset } from '../paper-prints.js';
+import { ANIMAL_SKINS, skinAsset } from '../media/paper-prints.js';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 let sequence = 0;

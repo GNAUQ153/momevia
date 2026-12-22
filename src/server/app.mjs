@@ -2,19 +2,20 @@ import { registerCreatorRoutes } from '../modules/creator/routes.mjs';
 import { createOperationsAlerts } from '../shared/operations-alerts.mjs';
 import { JourneyRepository } from '../modules/analytics/repository.mjs';
 import { JourneyService } from '../modules/analytics/service.mjs';
+import { recordDraft, recordGiftResponse } from '../modules/analytics/hooks.mjs';
 import { registerJourneyRoutes } from '../modules/analytics/routes.mjs';
 import {requireLocalVideo} from '../modules/designs/local-video.service.mjs';
-import { createPerformanceMonitor, performanceInterval } from '../shared/performance-monitor.mjs';
+import { createPerformanceMonitor, performanceInterval } from '../shared/runtime/performance-monitor.mjs';
 import { MySqlClient } from '../infrastructure/mysql/client.mjs';
 import { receiptFor } from '../modules/gifts/recipients.mjs';
 import http from 'node:http';
 import https from 'node:https';
-import { loadTlsOptions } from '../shared/tls.mjs';
-import { environment } from '../shared/config.mjs';
+import { loadTlsOptions } from '../shared/runtime/tls.mjs';
+import { environment } from '../shared/runtime/config.mjs';
 import { HttpError, sendError, sendJson, serverTimeouts, localizedError } from '../shared/http.mjs';
 import { attestStagingDatabase } from './staging-check.mjs';
-import { acceptRelayIp, isInternalRoute } from '../shared/proxy.mjs';
-import { requireRequestOrigin } from '../shared/request-origin.mjs';
+import { acceptRelayIp, isInternalRoute } from '../shared/access/proxy.mjs';
+import { requireRequestOrigin } from '../shared/access/request-origin.mjs';
 import { sessionToken } from '../shared/security.mjs';
 import { staticFile } from '../gateway/static.mjs';
 import { createApp as identityApp } from '../modules/identity/app.mjs';
@@ -31,7 +32,7 @@ import { createAdminAudit, registerAdminAuditRoutes, requireAdminPermission } fr
 import { createStudioCatalog, registerStudioCatalogRoutes } from '../modules/studio-catalog/index.mjs';
 import { createStudioFeatured, registerStudioFeaturedRoutes } from '../modules/studio-featured/index.mjs';
 import { registerStudioResourceRoutes } from '../modules/studio-resources/index.mjs';
-import { isActiveAdmin } from '../modules/identity/account-policy.mjs';
+import { isActiveAdmin } from '../modules/identity/sessions/account-policy.mjs';
 import { createCardPlanModule, registerCardPlanRoutes } from '../modules/card-plans/index.mjs';
 
 const prefixes = [
@@ -114,6 +115,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   const gifts = modules.gifts = await giftsApp(config, {
     resolveUser, mysqlClient,
     canvas: designs,
+    recordDraft, recordGiftResponse,
   });
   const findActiveAdmin = (id, connection) => {
     if (process.env.IDENTITY_STORAGE !== 'mysql') return isActiveAdmin(identity.service.users.get(id));

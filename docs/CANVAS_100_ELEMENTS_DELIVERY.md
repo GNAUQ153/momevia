@@ -63,7 +63,7 @@ Kiểm touch trên Edge với viewport và sự kiện chạm giả lập. Kiể
 ## Mã nguồn chính
 
 - [Danh mục và tìm kiếm](../web/js/features/canvas-editor/library.js) · [Factory bổ sung](../web/js/features/canvas-editor/library-presets.js) · [Designer](../web/js/pages/designer.js)
-- [Registry](../web/js/shared/canvas/registry.js) · [Validator và snapshot](../web/js/shared/canvas/schema.js) · [Cover SVG](../web/js/shared/canvas/cover-svg.js)
-- [Player dùng chung](../web/js/features/gift-runtime/index.js) · [Tương tác](../web/js/features/gift-runtime/interactions.js) · [Hiệu ứng](../web/js/features/gift-runtime/effects.js)
+- [Registry](../web/js/shared/canvas/registry.js) · [Validator và snapshot](../web/js/shared/canvas/schema.js) · [Cover SVG](../web/js/shared/canvas/documents/cover-svg.js)
+- [Player dùng chung](../web/js/features/gift-runtime/index.js) · [Tương tác](../web/js/features/gift-runtime/interactions.js) · [Hiệu ứng](../web/js/engines/motion/runtime/effects.js)
 - [Lưu và publish](../src/modules/designs/designs.service.mjs) · [Bìa Creator](../src/modules/catalog/creator-routes.mjs) · [Sao lưu JSON](../scripts/dev/canvas-backup.mjs)
-- [Kiểm danh mục](../tests/unit/canvas-elements.test.mjs) · [Kiểm trình duyệt](../tests/browser/canvas-expanded.mjs) · [Tạo thiệp QA](../tests/integration/canvas-expanded.mjs)
+- [Kiểm danh mục](../tests/unit/canvas/storage/canvas-elements.test.mjs) · [Kiểm trình duyệt](../tests/browser/canvas-expanded.mjs) · [Tạo thiệp QA](../tests/integration/canvas-expanded.mjs)

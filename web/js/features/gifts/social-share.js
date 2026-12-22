@@ -1,12 +1,12 @@
 import { attr, message, setText, text, t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { trackGiftAction } from '../analytics/journey.js';
-import { createSocialArt } from './social-art.js';
-import { renderPoster } from './social-poster.js';
-import { loadPoster, posterFile, shareSource, storyDefaults, takeStory } from './story-image.js';
-import { recordOpening, validStoryDuration, videoFormat } from './social-video.js';
+import { createSocialArt } from './social/social-art.js';
+import { renderPoster } from './social/social-poster.js';
+import { loadPoster, posterFile, shareSource, storyDefaults, takeStory } from './social/story-image.js';
+import { recordOpening, validStoryDuration, videoFormat } from './social/social-video.js';
 
-export { prepareStory } from './story-image.js';
+export { prepareStory } from './social/story-image.js';
 
 const choices = {
   format: { envelope: 'mail', card: 'image', video: 'play' },

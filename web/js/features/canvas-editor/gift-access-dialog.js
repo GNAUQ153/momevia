@@ -4,7 +4,7 @@ import { validGiftPassword } from "../../shared/gift-password.js";
 import { cardRsvpEnabled, cardRsvpSchedule } from '../../shared/card-studio/model.js';
 import { setText, t } from "../../core/i18n.js";
 import { field, node, requiredMark, select, trapDialog } from "./dom.js";
-import { createGiftRosterEditor } from './gift-roster-editor.js';
+import { createGiftRosterEditor } from './roster/gift-roster-editor.js';
 
 // Giữ các dòng đang soạn khi quay lại hộp thoại, trừ khi đã đổi cách ghi tên hoặc nhập danh sách khác trong Studio.
 export function deliveryDraftFor(personalization, previous) {

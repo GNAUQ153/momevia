@@ -3,14 +3,14 @@ import { sessionToken, parseCookies, cookie, randomId, sanitizeText } from '../.
 import { createHash } from 'node:crypto';
 import { publicUser } from './credentials.service.mjs';
 import { requestLocale } from '../../shared/locale.mjs';
-import { registerSessionInventoryRoute, registerSessionRevocationRoute } from './session-inventory.mjs';
-import { registrationEvidence } from './consent.mjs';
+import { registerSessionInventoryRoute, registerSessionRevocationRoute } from './sessions/session-inventory.mjs';
+import { registrationEvidence } from './accounts/consent.mjs';
 import { consentReceipt, policySnapshot } from './policy-archive.mjs';
-import { consentHistory, confirmPolicy } from './consent-history.mjs';
-import { clearPendingVerification, maskedEmail, needsEmailVerification, pendingVerification, readPendingVerification } from './pending-verification.mjs';
-import { accountLocked } from './account-policy.mjs';
-import { clearPendingOAuth, readPendingOAuth } from './oauth-pending.mjs';
-import { registerAdminAccountRoutes } from './admin-accounts.mjs';
+import { consentHistory, confirmPolicy } from './accounts/consent-history.mjs';
+import { clearPendingVerification, maskedEmail, needsEmailVerification, pendingVerification, readPendingVerification } from './sessions/pending-verification.mjs';
+import { accountLocked } from './sessions/account-policy.mjs';
+import { clearPendingOAuth, readPendingOAuth } from './sessions/oauth-pending.mjs';
+import { registerAdminAccountRoutes } from './accounts/admin-accounts.mjs';
 
 export function registerRoutes(router, { config, credentials, sessions, authLimits, roles, service, recovery }) {
   function verificationResult(user, context, challenge = recovery.state(user, 'verify')) {

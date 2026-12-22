@@ -2,7 +2,7 @@ import { MotionEngine } from '../engine-contracts.js';
 import {
   applySurface, createMotion, finishTypewriter, playAmbience, playCelebrations, playElement, playReaction, sceneTransition,
   useParticleEngine,
-} from '../../features/gift-runtime/effects.js';
+} from './runtime/effects.js';
 
 // Animation Engine hiện tại: Web Animations API của trình duyệt (không thư viện ngoài, không vướng giấy phép).
 // Đồng bộ và nhẹ nên được cung cấp sẵn. Hạt nặng (pháo hoa, pháo giấy, cánh hoa, sao, đom đóm) giao cho

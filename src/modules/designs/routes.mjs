@@ -9,7 +9,7 @@ import { giftOwnerLinks } from '../gifts/links.mjs';
 import { requestLocale } from '../../shared/locale.mjs';
 import { AudioAssetsService, audioBody, sfxCatalog, librarySound } from './audio.service.mjs';
 import { MusicAssetsService, musicBody } from './music.service.mjs';
-import { registerLiveChanges } from './live-changes.mjs';
+import { registerLiveChanges } from './editor/live-changes.mjs';
 
 export function streamAsset(res, file) {
   return streamPrivateAsset(res, file);

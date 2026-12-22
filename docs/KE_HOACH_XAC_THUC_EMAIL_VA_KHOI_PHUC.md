@@ -21,10 +21,10 @@ Ngày khảo sát 02/12/2026. Nhánh `feat/auth-email-verification-recovery-a11y
 |---|---|
 | [Route Identity](../src/modules/identity/routes.mjs) và [dịch vụ mật khẩu](../src/modules/identity/credentials.service.mjs) | Đăng ký và đăng nhập email đều cấp phiên ngay. Route xác minh hiện dùng phiên để tìm tài khoản. Cần bổ sung ngữ cảnh trước đăng nhập và giữ đường xác minh trong Studio cho tài khoản cũ. |
 | [RecoveryService](../src/modules/identity/recovery.service.mjs) | Có hai mục đích verify/reset, hiện dùng chung một ô challenge. Mã 8 số, 15 phút, gửi lại sau 60 giây, tối đa 5 lần sai. Reset thành công ghi dấu xác minh và tăng phiên bản thông tin đăng nhập. Thư gửi bất đồng bộ nên phản hồi nhận yêu cầu chưa chứng minh đã giao thư. |
-| [Cấu hình gửi thư](../src/shared/auth-production.mjs) | Có adapter HTTPS dùng `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN`. API công khai trên local cổng 4100 báo `recoveryEmail=false` khi khảo sát. Chưa xác minh thư thật trên production. |
-| [Quy tắc mật khẩu](../src/shared/credential-policy.mjs) | Hiện kiểm tra độ dài và thành phần, chưa có danh sách chặn. Hàm đồng bộ còn được dùng ngoài biểu mẫu công khai. Xác định caller trước khi thêm kiểm tra bất đồng bộ. |
+| [Cấu hình gửi thư](../src/shared/runtime/auth-production.mjs) | Có adapter HTTPS dùng `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN`. API công khai trên local cổng 4100 báo `recoveryEmail=false` khi khảo sát. Chưa xác minh thư thật trên production. |
+| [Quy tắc mật khẩu](../src/shared/access/credential-policy.mjs) | Hiện kiểm tra độ dài và thành phần, chưa có danh sách chặn. Hàm đồng bộ còn được dùng ngoài biểu mẫu công khai. Xác định caller trước khi thêm kiểm tra bất đồng bộ. |
 | [Biểu mẫu](../web/js/pages/auth.js), [điều phối submit](../web/js/app/main.js), [đổi mật khẩu](../web/js/features/privacy/password-change.js) | Đã có autocomplete, một ô OTP và một số xử lý focus. Route xác minh hiện yêu cầu user. Trình xử lý register/login luôn gọi hoàn tất đăng nhập. Form đổi mật khẩu gom một số lỗi 400 thành lỗi chung. |
-| [JSON và MySQL](../src/modules/identity/mysql.repositories.mjs) | MySQL có trường mở rộng trong `legacy_payload` và mutate trong transaction khóa bản ghi. Ưu tiên dùng khả năng đã có cho cờ đối tượng và challenge. Kiểm tra đọc lại qua cả hai adapter sau khi lưu. |
+| [JSON và MySQL](../src/modules/identity/accounts/mysql.repositories.mjs) | MySQL có trường mở rộng trong `legacy_payload` và mutate trong transaction khóa bản ghi. Ưu tiên dùng khả năng đã có cho cờ đối tượng và challenge. Kiểm tra đọc lại qua cả hai adapter sau khi lưu. |
 
 ## 3. Các giai đoạn thực hiện
 

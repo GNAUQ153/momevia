@@ -1,6 +1,6 @@
 import { message, setText } from '../../../core/i18n.js';
 import { icon } from './icons.js';
-import { node } from '../../canvas-editor/dom.js';
+import { node } from '../../../ui/editor-dom.js';
 
 function bindingFor(blocker) {
   return blocker.code === 'BINDING_REQUIRED'

@@ -1,7 +1,3 @@
-import { publicDocument } from '../../../web/js/shared/canvas/index.js';
-import { publicInvitation } from '../../../web/js/shared/canvas/invitation.js';
-import { giftStatus } from '../gifts/access.mjs';
-import { effectiveSnapshot, eventVersion } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 
 const copy = value => structuredClone(value);
@@ -29,24 +25,5 @@ export function designView(d) {
     createdAt: d.createdAt, updatedAt: d.updatedAt };
 }
 export const designSummary = d => ({ id: d.id, title: repairDraftTitle(d.title), revision: d.revision, sourceKind: d.source.kind, updatedAt: d.updatedAt, createdAt: d.createdAt });
-export function giftSummary(gift) {
-  return { id: gift.id, slug: gift.slug, title: gift.title || gift.templateTitle, templateId: gift.templateId, templateTitle: gift.title || gift.templateTitle,
-    theme: gift.theme, recipientMode: gift.recipientMode || 'manual', recipientCount: gift.recipients?.length || 0, recipientName: gift.recipientName, senderName: gift.senderName, replyCount: gift.replyCount,
-    ...(gift.deliveryMode ? { deliveryMode: gift.deliveryMode } : {}),
-    createdAt: gift.createdAt, expiresAt: gift.expiresAt, status: giftStatus(gift) };
-}
-export function publicGiftView(gift) {
-  const base = { ...giftSummary(gift), message: gift.message, photoUrl: gift.imageFile ? `/api/gifts/gifts/${gift.slug}/photo` : null };
-  if (gift.documentSnapshot) {
-    base.runtimeVersion = gift.runtimeVersion; base.schemaVersion = gift.documentSnapshot.schemaVersion;
-    base.documentSnapshot = publicDocument(effectiveSnapshot(gift));
-    // Reader cũ vẫn đọc được Canvas: dữ liệu sự kiện có contract riêng ở API.
-    const invitation = publicInvitation(base.documentSnapshot);
-    if (invitation) {
-      base.invitation = invitation;
-      base.eventVersion = eventVersion(gift);
-    }
-    delete base.documentSnapshot.invitation;
-  }
-  return base;
-}
+
+export { giftSummary, publicGiftView } from '../gifts/publication/gift-views.mjs';

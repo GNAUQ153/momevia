@@ -33,13 +33,13 @@ tests/fixtures/relay-http.sh text eol=lf
 
 # Giữ LF cho các tệp được npm run format:check kiểm tra trên Windows và Linux.
 src/modules/card-plans/export-csv.mjs text eol=lf
-src/modules/designs/mysql-assets.mjs text eol=lf
+src/modules/designs/persistence/mysql-assets.mjs text eol=lf
 src/modules/identity/auth-limits.mjs text eol=lf
 src/modules/identity/mysql-auth-limits.mjs text eol=lf
 src/shared/operations-alerts.mjs text eol=lf
 src/shared/rate-limit.mjs text eol=lf
-tests/unit/auth-quota.test.mjs text eol=lf
-tests/unit/operations-alerts.test.mjs text eol=lf
+tests/unit/identity/credentials/auth-quota.test.mjs text eol=lf
+tests/unit/operations/operations-alerts.test.mjs text eol=lf
 web/js/shared/card-studio/countdown.js text eol=lf
 web/js/shared/card-studio/random-gift.js text eol=lf
 web/js/shared/gift-password.js text eol=lf

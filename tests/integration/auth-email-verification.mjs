@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { setTimeout as delay } from 'node:timers/promises';
+import { EventEmitter, once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { registrationConsent } from '../../web/js/shared/registration-consent.js';
-import { startSfxFixture } from './sfx-fixture.mjs';
+import { startSfxFixture } from './runtime/sfx-fixture.mjs';
 
 const browserMode = process.argv.includes('--browser');
 const sql = process.argv.includes('--mysql');
@@ -13,12 +13,14 @@ const emailOf = alias => `${alias}@example.test`;
 const account = alias => ({ name: 'Auth Email QA', email: emailOf(alias), password: oldPassword,
   confirmPassword: oldPassword, consent: registrationConsent(true, true), emailVerificationRequired: false, role: 'admin' });
 const inbox = [];
-let now = Date.now();
+const inboxEvents = new EventEmitter();
+let now = Date.UTC(2026, 0, 1);
 let acceptMail;
 const delivery = async mail => {
   assert.match(mail.to, /@example\.test$/);
   if (acceptMail) await acceptMail();
   inbox.push({ ...mail, code: /\b\d{8}\b/.exec(mail.text)[0] });
+  inboxEvents.emit(mail.to);
 };
 const identityOptions = { recoveryNow: () => now, sendRecoveryMail: delivery, fetchPasswordRange: async () => {
   const padded = createHash('sha1').update(oldPassword).digest('hex').slice(5).toUpperCase();
@@ -36,7 +38,14 @@ const contextCookie = result => cookie(result, 'email_verification');
 const accountMessages = alias => inbox.filter(mail => mail.to === emailOf(alias));
 
 async function mailCode(alias, count = 1) {
-  for (let attempt = 0; attempt < 100 && accountMessages(alias).length < count; attempt++) await delay(25);
+  if (accountMessages(alias).length < count) {
+    const signal = AbortSignal.timeout(2500);
+    try {
+      while (accountMessages(alias).length < count) await once(inboxEvents, emailOf(alias), { signal });
+    } catch (error) {
+      if (!signal.aborted || error.name !== 'AbortError') throw error;
+    }
+  }
   assert.equal(accountMessages(alias).length, count, 'Fixture inbox must contain the expected deliveries.');
   return accountMessages(alias).at(-1).code;
 }
@@ -165,7 +174,7 @@ try {
   if (browserMode) {
     // The HTTP contract cases share one loopback IP; give the browser fixture fresh rate buckets.
     await fixture.restart();
-    const { runAuthEmailBrowser } = await import('../browser/auth-email-verification.mjs');
+    const { runAuthEmailBrowser } = await import('../browser/auth/auth-email-verification.mjs');
     await runAuthEmailBrowser({ base: fixture.base, mailCode, emailOf, oldPassword, changedPassword, resetPassword });
   }
 } finally {

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createAdminAudit } from '../../../src/modules/admin-audit/index.mjs';
 import { JsonDesignRepository } from '../../../src/modules/designs/json.repository.mjs';
 import { GiftService } from '../../../src/modules/gifts/gifts.service.mjs';
-import { MySqlGiftsRepository } from '../../../src/modules/gifts/mysql.repositories.mjs';
+import { MySqlGiftsRepository } from '../../../src/modules/gifts/storage/mysql.repositories.mjs';
 import { hashGiftPassword } from '../../../src/modules/gifts/password.mjs';
 import { MySqlClient } from '../../../src/infrastructure/mysql/client.mjs';
 import { createModerationService } from '../../../src/modules/support/moderation.mjs';

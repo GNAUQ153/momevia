@@ -1,12 +1,12 @@
-import { prepareEffect } from './effects.mjs';
-import { artworkCover, artworkView, artworkBytes, prepareArtwork, submitArtwork, reviewArtwork } from './artwork.mjs';
+import { prepareEffect } from './media/effects.mjs';
+import { artworkCover, artworkView, artworkBytes, prepareArtwork, submitArtwork, reviewArtwork } from './media/artwork.mjs';
 import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { requireAdminPermission } from '../admin-audit/index.mjs';
 import { dataPath } from '../../shared/paths.mjs';
 import { prepareAsset, saveAsset, listAssets, readAsset, archiveAsset, downloadAsset, updateAssetMetadata,
-  downloadDesignAsset, mediaExtensions } from './assets.mjs';
-import { prepareAvatar, readAvatar, saveCreatorProfile } from './avatars.mjs';
+  downloadDesignAsset, mediaExtensions } from './media/assets.mjs';
+import { prepareAvatar, readAvatar, saveCreatorProfile } from './media/avatars.mjs';
 import { originalDraft, requireCreator, saveWork, workSummary } from './works.mjs';
 import { registerCommerce } from './commerce-routes.mjs';
 import { registerMembership, simulationFlags } from './membership-routes.mjs';

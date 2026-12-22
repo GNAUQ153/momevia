@@ -1,7 +1,7 @@
 import { message, t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { validateDocument } from '../../shared/canvas/index.js';
-import { node, trapDialog } from '../canvas-editor/dom.js';
+import { node, trapDialog } from '../../ui/editor-dom.js';
 import { trackCardStart, trackTrialEdit } from '../analytics/journey.js';
 import { createGuestDesign, guestCatalogAssetUrl, claimGuestDesign } from './guest-design.js';
 import { readGuestDraft, removeGuestDraft, writeGuestDraft } from './guest-storage.js';

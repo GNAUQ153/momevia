@@ -3,7 +3,7 @@ import { renderSticker } from './sticker.js';
 import { t } from '../../../core/i18n.js';
 import { countdownTarget } from '../../../shared/card-studio/countdown.js';
 import { CARD_FONTS } from './card.js';
-import { countdownFrame } from './utilities.js';
+import { countdownFrame } from './paper/utilities.js';
 
 export function countdownTicket(timer, compact = false) {
   const date = new Date(countdownTarget(timer));

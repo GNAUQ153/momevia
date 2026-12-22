@@ -1,4 +1,4 @@
-import { loadEnvironment } from '../../src/shared/config.mjs';
+import { loadEnvironment } from '../../src/shared/runtime/config.mjs';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 
 loadEnvironment();

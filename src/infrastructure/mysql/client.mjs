@@ -1,4 +1,4 @@
-import { loadEnvironment } from '../../shared/config.mjs';
+import { loadEnvironment } from '../../shared/runtime/config.mjs';
 
 export function resolveMysqlConfig(env = process.env) {
   loadEnvironment();

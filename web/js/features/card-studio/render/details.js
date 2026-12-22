@@ -1,11 +1,11 @@
 import { t } from '../../../core/i18n.js';
-import { soundtrackById } from '../../../shared/canvas/soundtracks.js';
+import { soundtrackById } from '../../../shared/canvas/resources/soundtracks.js';
 import { CARD_SIZE, cardPages, cardRsvpEnabled, pageViewCard, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
 import { applyCardResponseTheme, CardView } from './card.js';
-import { paperGeometry } from './paper-shape.js';
-import { mountRsvp as mountRsvpSample } from '../../gifts/rsvp.js';
+import { paperGeometry } from './paper/paper-shape.js';
+import { mountRsvp as mountRsvpSample } from '../../replies/rsvp.js';
 import { cssGradient, html } from './paint.js';
-import { updateCardCountdowns } from './utilities.js';
+import { updateCardCountdowns } from './paper/utilities.js';
 import { calendarFile } from './calendar-file.js';
 
 // Vùng nội dung chi tiết của thiệp mời: các khối xếp dọc ngay bên dưới thiệp chính, người nhận lướt xuống để đọc.

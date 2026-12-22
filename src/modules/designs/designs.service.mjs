@@ -1,14 +1,14 @@
 import { artworkStorageKey } from './assets.service.mjs';
 import { sourceCard } from '../analytics/service.mjs';
 import { createRecipients } from '../gifts/recipients.mjs';
-import { giftDelivery, prepareDelivery } from '../gifts/delivery.mjs';
+import { giftDelivery, prepareDelivery } from '../gifts/responses/delivery.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { requireLocalVideo } from './local-video.service.mjs';
 import { validateDocument, canonicalStringify, createDocument, duplicateDocument, assetIds, publicDocument, PRESETS } from '../../../web/js/shared/canvas/index.js';
 import { runtimeVersionFor } from '../../../web/js/shared/canvas/schema.js';
-import { cleanGiftLayout } from '../../../web/js/shared/canvas/clean-layout.js';
+import { cleanGiftLayout } from '../../../web/js/shared/canvas/documents/clean-layout.js';
 import { randomId } from '../../shared/security.mjs';
 import { canvasError, fields, owned, revision, uuid } from './errors.mjs';
 import { createGiftAccess } from '../gifts/access.mjs';
@@ -16,13 +16,14 @@ import { hashGiftPassword } from '../gifts/password.mjs';
 import { eventClockIds } from '../gifts/event-corrections.mjs';
 import { serverText } from '../../shared/locale.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
-import { requireSender } from '../../shared/sender-only.mjs';
+import { requireSender } from '../../shared/access/sender-only.mjs';
 import { CARD_CHOICES, CARD_TEMPLATE_IDS, cardTemplate, catalogTemplateRef, createCardDesign, createCatalogCard } from '../../../web/js/shared/card-studio/index.js';
 
 import { hash } from './document-hash.mjs';
 import { designView, designSummary, repairDraftTitle } from './design-views.mjs';
-import { enforceEditPolicy } from './edit-policy.mjs';
-import { checkPublication } from './publication-check.mjs';
+import { enforceEditPolicy } from './editor/edit-policy.mjs';
+import { checkPublication } from './editor/publication-check.mjs';
+import { publishedEditDocument } from './editor/published-edit-document.mjs';
 
 function anonymousFlag(value) {
   if (value !== undefined && typeof value !== 'boolean') throw canvasError(422, 'INVALID_ANONYMOUS', 'Tuỳ chọn ẩn danh không hợp lệ.');
@@ -42,6 +43,7 @@ export class DesignsService {
   constructor({ repository, publication, config, flags, mediaRoot, profile }) {
     Object.assign(this, { repository, publication, config, flags, mediaRoot, profile });
   }
+  get publishedEditDocument() { return publishedEditDocument; }
   requireEdit() { if (!this.flags.edit) throw canvasError(503, 'CANVAS_EDIT_DISABLED', 'Tạo và chỉnh thiết kế đang tạm tắt. Quà đã gửi vẫn đọc được.'); }
   requireSoundCreate() { if(this.flags.sfxCreate===false)throw canvasError(503,'SFX_CREATE_DISABLED','Tạo âm thanh mới đang tạm tắt. Âm trong quà đã gửi vẫn dùng được.'); }
   async get(user, id) {

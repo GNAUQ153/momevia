@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { JsonRepository } from '../../src/shared/storage.mjs';
 import { CredentialsService } from '../../src/modules/identity/credentials.service.mjs';
-import { environment } from '../../src/shared/config.mjs';
+import { environment } from '../../src/shared/runtime/config.mjs';
 
 // Chỉ tạo tài khoản kiểm thử theo yêu cầu, không có mật khẩu cố định trong source.
 const hostname = new URL(environment().baseUrl).hostname;

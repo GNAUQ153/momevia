@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { sessionToken, sessionTtlSeconds, cookie } from '../../shared/security.mjs';
-import { oauthStateCookie, readOAuthState } from './oauth-state.mjs';
-import { clearPendingVerification } from './pending-verification.mjs';
-import { clearPendingOAuth, pendingOAuthCookie } from './oauth-pending.mjs';
+import { oauthStateCookie, readOAuthState } from './sessions/oauth-state.mjs';
+import { clearPendingVerification } from './sessions/pending-verification.mjs';
+import { clearPendingOAuth, pendingOAuthCookie } from './sessions/oauth-pending.mjs';
 import { registrationPolicyVersion } from '../../../web/js/shared/registration-consent.js';
-import { accountLocked } from './account-policy.mjs';
+import { accountLocked } from './sessions/account-policy.mjs';
 
 export class IdentityService {
   constructor({ users, sessions, config, logins = null }) { Object.assign(this, { users, sessions, config, logins }); }

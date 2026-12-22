@@ -1,5 +1,5 @@
 import { darken, html, lighten, mix, svg } from './paint.js';
-import { ANIMAL_SKINS } from '../../../shared/card-studio/paper-prints.js';
+import { ANIMAL_SKINS } from '../../../shared/card-studio/media/paper-prints.js';
 import { renderSticker } from './sticker.js';
 import { canvas, surface, BODY, gradient, insidePaper, W, H, FLAPS, flapSvg, POCKET_MOUTH, onFlap, renderSeal, pocketSvg } from '../../../shared/card-studio/render/envelope-art.js';
 
@@ -121,6 +121,7 @@ export class EnvelopeView {
   #drag = null;
   #options;
   element;
+  // Mặt phẳng xoay mà Studio đo khi thu phóng, đặt nhãn dán và kéo vật phẩm.
   body;
   items;
   #shadow;
@@ -164,6 +165,36 @@ export class EnvelopeView {
 
   get opened() {
     return this.#opened;
+  }
+
+  // Xuất từng lớp độc lập để việc nhúng ảnh và kiểu chữ không làm thay đổi phong thư.
+  clonePrintLayers() {
+    const layer = (...selectors) => {
+      const copy = html('div', 'cs-env');
+      for (const selector of selectors) {
+        const source = this.body.querySelector(selector);
+        if (source) copy.append(source.cloneNode(true));
+      }
+      return copy;
+    };
+    return {
+      inside: layer('.cs-env__inside'),
+      pocket: layer('.cs-env__pocket', ':scope > .cs-env__stickers'),
+      flap: layer('.cs-env__flap-out'),
+      seal: layer('.cs-env__seal'),
+    };
+  }
+
+  // Cố định phép chiếu khi bắt đầu kéo để cử động con trỏ khớp với góc xoay phong thư.
+  itemDragProjection() {
+    const svg = this.body.querySelector('.cs-env__inside > svg');
+    const projection = svg.getScreenCTM();
+    if (!projection || Math.abs(projection.a * projection.d - projection.b * projection.c) < 1e-6) return null;
+    return {
+      inverse: projection.inverse(),
+      sx: this.body.clientWidth / svg.viewBox.baseVal.width,
+      sy: this.body.clientHeight / svg.viewBox.baseVal.height,
+    };
   }
 
   // Convert the SVG mouth to the inserts' coordinate system before CSS perspective is applied.

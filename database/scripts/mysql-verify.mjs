@@ -1,4 +1,4 @@
-import { loadEnvironment } from '../../src/shared/config.mjs';
+import { loadEnvironment } from '../../src/shared/runtime/config.mjs';
 import { MySqlClient } from '../../src/infrastructure/mysql/client.mjs';
 
 // Bảng ứng dụng đang dùng. Bảng của chợ mẫu/thanh toán mẫu cũ đã xoá ở migration 042.

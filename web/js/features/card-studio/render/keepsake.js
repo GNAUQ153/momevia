@@ -1,5 +1,5 @@
-import { keepsakeBlocks } from '../../../shared/card-studio/keepsake-blocks.js';
-import { graduationPassSvg } from '../../../shared/canvas/drive-data.js';
+import { keepsakeBlocks } from '../../../shared/card-studio/details/keepsake-blocks.js';
+import { graduationPassSvg } from '../../../shared/canvas/objects/drive-data.js';
 import { html } from './paint.js';
 import { t } from '../../../core/i18n.js';
 

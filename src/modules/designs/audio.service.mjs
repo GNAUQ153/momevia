@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
-import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
+import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/resources/audio-pcm.js';
 import { canvasError, uuid } from './errors.mjs';
 import { SFX_CURRENT_VERSION } from '../../../web/js/shared/canvas/sfx-index.js';
 

@@ -1,5 +1,5 @@
 import { text } from '../../core/i18n.js';
-import { archiveView, privacyFailure, receiptModel, receiptView } from '../../pages/privacy.js';
+import { archiveView, privacyFailure, receiptModel, receiptView } from './receipt-views.js';
 import { mountPrivacyRequests } from './privacy-requests.js';
 import { mountConsentHistory } from './consent-history.js';
 import { mountSessionSecurity } from './session-security.js';

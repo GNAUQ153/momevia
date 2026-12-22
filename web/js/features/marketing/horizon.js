@@ -1,7 +1,7 @@
 import { attr, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { seasonDateEvent, upcomingOccasions } from './season-theme.js';
-import { occasionPhotoUrl } from '../../shared/card-studio/occasion-photos.js';
+import { occasionPhotoUrl } from '../../shared/card-studio/media/occasion-photos.js';
 
 // Giao diện "Horizon" của trang chủ: bầu trời theo mùa, dải chữ chạy và lịch dịp.
 // Chỉ dùng HTML/CSS và CSSOM; không tải thư viện chuyển động bên ngoài.

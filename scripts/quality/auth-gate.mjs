@@ -1,7 +1,7 @@
-import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { discoverUnitTests, selectAuthTests } from './test-files.mjs';
 
 const args = process.argv.slice(2);
 if (args.length > 1 || (args.length && args[0] !== '--check')) throw new Error('Usage: npm run test:auth [-- --check]');
@@ -17,15 +17,12 @@ const required = [
   'session-revocation', 'request-origin', 'proxy', 'test-account', 'legal', 'auth-production', 'phase01-security',
   'auth-schema-audit', 'mysql-identity-catalog', 'mysql-identity-catalog-services', 'mysql-migration-audit', 'mysql-support',
 ].map(name => `${name}.test.mjs`);
-const files = readdirSync(dir);
-const missing = required.filter(name => !files.includes(name));
-if (missing.length) throw new Error(`Missing required Auth test suites: ${missing.join(', ')}`);
-const selected = [...new Set([...required, ...files.filter(name => /^auth-.*\.test\.mjs$/.test(name))])].sort();
+const selected = selectAuthTests(discoverUnitTests(dir), required);
 console.log(`Auth Quality Gate: ${selected.length} test files (local fixtures, no production credentials)`);
 if (args.includes('--check')) {
   console.log('PASS required Auth suites present; npm test must still execute them.');
 } else {
-  const result = spawnSync(process.execPath, ['--test', ...selected.map(name => path.join(dir, name))], { cwd: root, stdio: 'inherit' });
+  const result = spawnSync(process.execPath, ['--test', ...selected.map(name => `tests/unit/${name}`)], { cwd: root, stdio: 'inherit' });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
 }

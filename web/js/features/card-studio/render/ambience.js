@@ -1,12 +1,12 @@
 import { playEffectFrames } from './effect-frames.js';
 import { html, luminance, svg } from './paint.js';
 import { spawnParticles, stepParticles } from '../../../engines/particles/particle-system.js';
-import { petalTextures } from './flower-bloom.js';
-import { paperSurpriseArt } from './paper-surprises.js';
-import { butterflyIcon, isButterflyFlight } from './butterfly-flight.js';
-import { JACK_IN_THE_BOX, jackClownImage } from './jack-in-the-box.js';
-import { boxingGloveImage } from './boxing-glove.js';
-import { startPerchingButterflies } from './perching-butterflies.js';
+import { petalTextures } from './effects/flower-bloom.js';
+import { paperSurpriseArt } from './effects/paper-surprises.js';
+import { butterflyIcon, isButterflyFlight } from './effects/butterfly-flight.js';
+import { JACK_IN_THE_BOX, jackClownImage } from './effects/jack-in-the-box.js';
+import { boxingGloveImage } from './effects/boxing-glove.js';
+import { startPerchingButterflies } from './effects/perching-butterflies.js';
 
 const EFFECTS = {
   snow: { palette: ['#f5fbff', '#d3e7ff', '#ffffff', '#becce8'], amount: 30, size: [4, 16], time: [12, 23], drift: 11, spin: 85, light: '#e8f5ff' },

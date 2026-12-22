@@ -3,7 +3,7 @@ import { requireActiveGift } from './access.mjs';
 import { interactionKinds } from '../../../web/js/shared/canvas/interactions.js';
 import {
   invitationDateText, invitationSlots, invitationVenue, publicInvitation, INVITATION_VENUE_LIMIT,
-} from '../../../web/js/shared/canvas/invitation.js';
+} from '../../../web/js/shared/canvas/scene/invitation.js';
 
 export const eventVersion = gift => gift.eventCorrections?.at(-1)?.version || 0;
 

@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { loadEnvironment, validateSecrets } from '../shared/config.mjs';
-import { checkProductionStartup } from '../shared/production.mjs';
+import { loadEnvironment, validateSecrets } from '../shared/runtime/config.mjs';
+import { checkProductionStartup } from '../shared/runtime/production.mjs';
 import { createClientSourcePreference } from '../gateway/client-source.mjs';
 
 // Một tiến trình Node.js cho API và các module nghiệp vụ.

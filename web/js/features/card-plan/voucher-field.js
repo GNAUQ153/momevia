@@ -1,6 +1,6 @@
 // Ô nhập mã giảm giá trong hộp thoại mua gói. Máy chủ kiểm tra mã; ô này chỉ giữ mã đã áp và báo lỗi cạnh ô nhập.
 import { t } from '../../core/i18n.js';
-import { node } from '../canvas-editor/dom.js';
+import { node } from '../../ui/editor-dom.js';
 
 /**
  * @param {{check: (code: string) => Promise<{code: string, percent: number}>, onChange: () => void, signal: AbortSignal}} options

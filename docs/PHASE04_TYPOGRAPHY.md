@@ -16,7 +16,7 @@ npm run audit:assets
 Cần mạng đến fonts.googleapis.com, fonts.gstatic.com và raw.githubusercontent.com. Không tải mạng trong CI/build/runtime. Nếu lỗi tải, dừng; không bỏ qua gate. Kiểm tra `git status`; commit CSS sinh ra, manifest, WOFF2 và OFL cùng patch. Không sửa tên file thủ công. Nếu lỗi ghi đĩa giữa chừng, khôi phục riêng các file font/CSS/manifest phát sinh theo diff rồi chạy lại. Lần cài đầu chọn phiên bản hiện tại từ nguồn chính thức; các lần build dùng snapshot đã commit, không tự cập nhật phiên bản.
 
 ```bash
-node --test tests/unit/app-typography.test.mjs tests/unit/brand-system.test.mjs tests/unit/auth-layout-v7.test.mjs tests/unit/client-loading.test.mjs
+node --test tests/unit/design-system/brand/app-typography.test.mjs tests/unit/design-system/brand/brand-layout.test.mjs tests/unit/identity/auth-ui/auth-layout.test.mjs tests/unit/runtime/client-loading.test.mjs
 npm run build && npm run check && npm test
 npm run package && npm run verify:package
 ```

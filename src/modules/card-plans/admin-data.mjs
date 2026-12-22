@@ -6,10 +6,10 @@ import { requireAdminPermission } from '../admin-audit/index.mjs';
 import { giftStatus } from '../gifts/access.mjs';
 import { cardPlanView } from '../../../web/js/shared/card-plan.js';
 import { notFullyRefundedSql } from './store.mjs';
-import { contentEditUsage, supportsContentEdit } from '../gifts/published-edits.mjs';
+import { contentEditUsage, supportsContentEdit } from '../gifts/publication/published-edits.mjs';
 import { uuid } from '../designs/errors.mjs';
 import { studioSearchSql } from '../../shared/studio-page.mjs';
-import { defaultGiftEditSettings } from '../gifts/edit-settings.mjs';
+import { defaultGiftEditSettings } from '../gifts/publication/edit-settings.mjs';
 import { giftRecipientFilters, giftEditFilters, giftSearchText } from '../../../web/js/shared/admin-gift-search.js';
 
 const VN_OFFSET_MS = 7 * 3600_000;

@@ -1,6 +1,6 @@
 export function createAdminSections({ setUser, render }) {
   const adminWorkItems = category => async (host, options) => {
-    const { mountAdminSupport } = await import('../pages/admin-support.js');
+    const { mountAdminSupport } = await import('../pages/admin/admin-support.js');
     if (!options.isCurrent()) return;
     if (category === 'support') host.id = 'admin-support';
     return mountAdminSupport(host, { ...options, category });
@@ -11,7 +11,7 @@ export function createAdminSections({ setUser, render }) {
     { href: '/admin/reports', labelKey: 'admin.workflow.reports', iconName: 'flag', mount: adminWorkItems('reports') },
     {
       href: '/admin/accounts', labelKey: 'admin.accounts.title', iconName: 'user', mount: async (host, { api, user, isCurrent }) => {
-        const { adminAccountsPage, mountAdminAccounts } = await import('../pages/admin-accounts.js');
+        const { adminAccountsPage, mountAdminAccounts } = await import('../pages/admin/admin-accounts.js');
         if (!isCurrent()) return;
         host.innerHTML = adminAccountsPage();
         return mountAdminAccounts(host.querySelector('[data-admin-accounts]'), {
@@ -26,19 +26,19 @@ export function createAdminSections({ setUser, render }) {
     },
     {
       href: '/admin/studio-catalog', labelKey: 'admin.studioCatalog.title', iconName: 'layers', mount: async (host, options) => {
-        const { mountAdminStudioCatalog } = await import('../pages/admin-studio-catalog.js');
+        const { mountAdminStudioCatalog } = await import('../pages/admin/admin-studio-catalog.js');
         return mountAdminStudioCatalog(host, options);
       }
     },
     {
       href: '/admin/studio-resources', labelKey: 'admin.studioResources.title', iconName: 'image', mount: async (host, options) => {
-        const { mountAdminStudioResources } = await import('../pages/admin-studio-resources.js');
+        const { mountAdminStudioResources } = await import('../pages/admin/admin-studio-resources.js');
         return mountAdminStudioResources(host, options);
       }
     },
     {
       href: '/admin/featured', labelKey: 'admin.featured.title', iconName: 'star', mount: async (host, options) => {
-        const { mountAdminFeatured } = await import('../pages/admin-featured.js');
+        const { mountAdminFeatured } = await import('../pages/admin/admin-featured.js');
         return mountAdminFeatured(host, options);
       }
     },
@@ -62,19 +62,19 @@ export function createAdminSections({ setUser, render }) {
     },
     {
       href: '/admin/gifts', labelKey: 'admin.gifts.title', iconName: 'send', mount: async (host, options) => {
-        const { mountAdminGifts } = await import('../pages/admin-gifts.js');
+        const { mountAdminGifts } = await import('../pages/admin/admin-gifts.js');
         return mountAdminGifts(host, options);
       }
     },
     {
       href: '/admin/operations', labelKey: 'admin.operations.title', iconName: 'activity', mount: async (host, options) => {
-        const { mountAdminOperations } = await import('../pages/admin-operations.js');
+        const { mountAdminOperations } = await import('../pages/admin/admin-operations.js');
         return mountAdminOperations(host, options);
       }
     },
     {
       href: '/admin/audit', labelKey: 'admin.audit.title', iconName: 'shield', mount: async (host, options) => {
-        const { mountAdminAudit } = await import('../pages/admin-audit.js');
+        const { mountAdminAudit } = await import('../pages/admin/admin-audit.js');
         return mountAdminAudit(host, options);
       }
     },

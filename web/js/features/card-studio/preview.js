@@ -1,7 +1,7 @@
 import { api } from '../../core/api.js';
 import { t } from '../../core/i18n.js';
 import { cardTemplate, createCardDesign, createCatalogCard } from '../../shared/card-studio/index.js';
-import { occasionPhotoUrl } from '../../shared/card-studio/occasion-photos.js';
+import { occasionPhotoUrl } from '../../shared/card-studio/media/occasion-photos.js';
 import { cardInitials, cardText, playerLabels } from './player.js';
 import { CardView, fitCard } from './render/card.js';
 import { EnvelopeView } from './render/envelope.js';

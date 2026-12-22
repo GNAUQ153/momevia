@@ -1,17 +1,17 @@
-import { letteringFonts } from '../../../shared/card-studio/fonts.js';
-import { detailPalettes } from '../../../shared/card-studio/detail-style.js';
-import { detailPaper } from './detail-paper.js';
-import { occasionPhotoUrl } from '../../../shared/card-studio/occasion-photos.js';
-import { containUtility } from '../../../shared/card-studio/utility-layout.js';
+import { letteringFonts } from '../../../shared/card-studio/media/fonts.js';
+import { detailPalettes } from '../../../shared/card-studio/details/detail-style.js';
+import { detailPaper } from './paper/detail-paper.js';
+import { occasionPhotoUrl } from '../../../shared/card-studio/media/occasion-photos.js';
+import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
-import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/paper-prints.js';
+import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/media/paper-prints.js';
 import { html, mix, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
-import { renderUtility } from './utilities.js';
+import { renderUtility } from './paper/utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
-import { renderRandomGift } from './random-gift.js';
-import { inkLayer, inkPath } from './ink.js';
-import { curvedText } from './curved-text.js';
-import { fitPaperContent, paperGeometry } from './paper-shape.js';
+import { renderRandomGift } from './paper/random-gift.js';
+import { inkLayer, inkPath } from './paper/ink.js';
+import { curvedText } from './paper/curved-text.js';
+import { fitPaperContent, paperGeometry } from './paper/paper-shape.js';
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -313,6 +313,7 @@ export class CardView {
   #event;
   #tone;
   #mainStyle;
+  // Gốc cố định để Studio gắn thiệp, thu phóng và theo dõi thao tác trên giấy.
   element;
 
   /**
@@ -327,6 +328,24 @@ export class CardView {
     this.element = html('div', 'cs-card');
     this.element.style.width = `${CARD_SIZE.width}px`;
     this.element.style.height = `${CARD_SIZE.height}px`;
+  }
+
+  // Chỉ dựng chữ và hộp ảnh để đo bố cục, không tải tài nguyên, bản đồ hay hiệu ứng.
+  static layoutProbe(card, text) {
+    const view = new CardView({ text });
+    const layer = html('div', 'cs-card__elements');
+    for (const [index, model] of card.elements.entries()) {
+      if (model.hidden) continue;
+      if (model.type === 'image') {
+        const box = html('div', 'cs-el cs-el--image');
+        view.place(box, model);
+        layer.append(box);
+      } else if (model.type === 'text') {
+        layer.append(view.renderElement(model, index));
+      }
+    }
+    view.element.append(layer);
+    return view.element;
   }
 
   render(design) {

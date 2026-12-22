@@ -1,5 +1,5 @@
-import { effectPreview, selectedArtwork } from './artwork.mjs';
-import { attachArtwork } from './attachments.mjs';
+import { effectPreview, selectedArtwork } from './media/artwork.mjs';
+import { attachArtwork } from './media/attachments.mjs';
 import { randomUUID } from 'node:crypto';
 import { createDocument, validateDocument } from '../../../web/js/shared/canvas/index.js';
 import { STICKER_IDS } from '../../../web/js/shared/card-studio/index.js';

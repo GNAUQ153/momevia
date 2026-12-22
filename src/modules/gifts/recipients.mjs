@@ -1,7 +1,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { randomId } from '../../shared/security.mjs';
 import { localizedError } from '../../shared/http.mjs';
-import { validateRecipientSettings, validRecipientName } from '../../../web/js/shared/recipient-naming.js';
+import { validateRecipientSettings, validRecipientName } from '../../../web/js/shared/delivery/recipient-naming.js';
 
 export function namingError(key, status = 422) { return localizedError(status, key); }
 export function checkedSettings(settings) {

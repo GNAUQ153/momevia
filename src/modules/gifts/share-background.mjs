@@ -1,5 +1,5 @@
 import { patternPaint, svg, svgGradient, uid } from '../../../web/js/shared/card-studio/render/paint.js';
-import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/paper-prints.js';
+import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 
 // SVG equivalents of the CSS gradients in applyBackground. Use Studio's pattern
 // tiles for every design that already uses SVG on the recipient page.

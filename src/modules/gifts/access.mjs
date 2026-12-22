@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { randomId } from '../../shared/security.mjs';
-import { giftLinkPermissions } from '../../../web/js/shared/gift-permissions.js';
+import { giftLinkPermissions } from '../../../web/js/shared/delivery/gift-permissions.js';
 
 export function giftStatus(gift, now = Date.now()) {
   if (gift.revokedAt) return 'revoked';

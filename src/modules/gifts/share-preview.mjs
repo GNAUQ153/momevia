@@ -5,7 +5,7 @@ import { ENVELOPE_SIZE, STICKER_IDS, stickerById, studioStickerReference } from 
 import { FLAPS, MOMEVIA_MARK, flapSvg, onFlap, pocketSvg, renderSeal } from '../../../web/js/shared/card-studio/render/envelope-art.js';
 import { SVG_NS, svg } from '../../../web/js/shared/card-studio/render/paint.js';
 import { renderSticker } from '../../../web/js/shared/card-studio/render/sticker.js';
-import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/paper-prints.js';
+import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { shareBackground } from './share-background.mjs';
 
 const bounds = { width: 1200, height: 630 };

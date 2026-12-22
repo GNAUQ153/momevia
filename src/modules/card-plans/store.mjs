@@ -5,7 +5,7 @@ import { refundCase } from './refund-case.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { replaceFileWithRetry } from '../../shared/atomic-file.mjs';
+import { replaceFileWithRetry } from '../../shared/runtime/atomic-file.mjs';
 import { pageInfo, pageStudioItems, sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';

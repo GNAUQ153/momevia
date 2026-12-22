@@ -1,6 +1,6 @@
 import { parseJson, sendJson, localizedError } from '../../shared/http.mjs';
 import { currentUser } from '../../shared/security.mjs';
-import { clientIp } from '../../shared/proxy.mjs';
+import { clientIp } from '../../shared/access/proxy.mjs';
 import { requestLocale } from '../../shared/locale.mjs';
 
 export function registerRoutes(router, { config, globalAttempts, service, moderation, resolveUser = currentUser }) {

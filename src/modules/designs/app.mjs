@@ -4,14 +4,14 @@ import { MySqlClient } from '../../infrastructure/mysql/client.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { JsonDesignRepository } from './json.repository.mjs';
 import { MySqlDesignsRepository } from './mysql.repository.mjs';
-import { MySqlPublicationUnitOfWork } from './mysql-publication.mjs';
+import { MySqlPublicationUnitOfWork } from './persistence/mysql-publication.mjs';
 import { DesignsService } from './designs.service.mjs';
 import { AssetsService } from './assets.service.mjs';
 import { registerDesignRoutes } from './routes.mjs';
 import { MusicLibraryService } from './music-library.service.mjs';
-import { JsonStudioActivity, MySqlStudioActivity } from './studio-activity.mjs';
+import { JsonStudioActivity, MySqlStudioActivity } from './persistence/studio-activity.mjs';
 import { JsonRepository } from '../../shared/storage.mjs';
-import { registerCspReportRoute } from './csp-report.mjs';
+import { registerCspReportRoute } from './editor/csp-report.mjs';
 
 export function canvasProfile(env = process.env) {
   const mode = env.DESIGNS_STORAGE || 'json';

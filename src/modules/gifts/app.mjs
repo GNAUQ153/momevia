@@ -1,14 +1,14 @@
-import { environment } from '../../shared/config.mjs';
+import { environment } from '../../shared/runtime/config.mjs';
 import { Router } from '../../shared/http.mjs';
-import { createRepositories } from './repositories.mjs';
+import { createRepositories } from './storage/repositories.mjs';
 import { registerRoutes } from './routes.mjs';
 import { GiftService } from './gifts.service.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
-import { createGiftEditSettings } from './edit-settings.mjs';
-import { createCardInbox, registerInboxRoutes } from './card-inbox.mjs';
+import { createGiftEditSettings } from './publication/edit-settings.mjs';
+import { createCardInbox, registerInboxRoutes } from './responses/card-inbox.mjs';
 import { currentUser } from '../../shared/security.mjs';
 
-export async function createApp(config = environment(), { resolveUser, canvas, mysqlClient } = {}) {
+export async function createApp(config = environment(), { resolveUser, canvas, mysqlClient, recordDraft, recordGiftResponse } = {}) {
   const { gifts: giftsRepo, replies: repliesRepo, media, client, mode } = createRepositories(mysqlClient);
   if (mode === 'mysql') await giftsRepo.allForUser('00000000-0000-0000-0000-000000000000');
   const repliesLimit = new RateLimiter({ limit: 3, windowMs: 60_000 });
@@ -17,7 +17,7 @@ export async function createApp(config = environment(), { resolveUser, canvas, m
   const service = new GiftService({ giftsRepo, repliesRepo, media, config, repliesLimit,
     canvas, editSettings: canvas ? createGiftEditSettings(client) : null });
   const router = new Router();
-  registerRoutes(router, { config, globalReplies, unlockLimit, service, resolveUser });
+  registerRoutes(router, { config, globalReplies, unlockLimit, service, resolveUser, recordDraft, recordGiftResponse });
   const inbox = createCardInbox({ gifts: service, config, mode, client });
   registerInboxRoutes(router, { inbox, resolveUser: resolveUser ?? currentUser, config });
   return { router, service, inbox, close: async () => {

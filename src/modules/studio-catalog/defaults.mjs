@@ -1,6 +1,6 @@
 import { serverText } from '../../shared/locale.mjs';
 import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES } from '../../../web/js/shared/card-studio/index.js';
-import { letteringFonts } from '../../../web/js/shared/card-studio/fonts.js';
+import { letteringFonts } from '../../../web/js/shared/card-studio/media/fonts.js';
 import { audioLibraryDefaults } from '../designs/music-library.service.mjs';
 import { CATALOG_PLACEMENTS } from './validation.mjs';
 

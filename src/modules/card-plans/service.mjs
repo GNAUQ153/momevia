@@ -2,7 +2,7 @@
 // Số tiền và sức chứa luôn tính lại ở máy chủ; trình duyệt chỉ gửi số khối mua thêm.
 import { randomInt, randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
-import { requireSender } from '../../shared/sender-only.mjs';
+import { requireSender } from '../../shared/access/sender-only.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { canvasError } from '../designs/errors.mjs';
 import { createLocalPayOs } from './local-payos.mjs';
@@ -12,7 +12,7 @@ import { hasPayOsCredentials, payOsCheckoutEnabled, payOsPaymentScope } from '..
 import { paymentReference } from '../payments/settlement-evidence.mjs';
 import { PAYOS_WEBHOOK_PATH } from '../payments/payos-webhook.mjs';
 import { createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
-import { RECIPIENT_LIMIT } from '../../../web/js/shared/recipient-naming.js';
+import { RECIPIENT_LIMIT } from '../../../web/js/shared/delivery/recipient-naming.js';
 import { cardPlanOrdersCsv } from './export-csv.mjs';
 import { saleStats, saleStatus } from './sale-stats.mjs';
 import { CardPlanVouchers } from './vouchers.mjs';

@@ -1,10 +1,10 @@
-import { artworkCover, attachToDesign, effectPreview } from './artwork.mjs';
+import { artworkCover, attachToDesign, effectPreview } from './media/artwork.mjs';
 import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
 import { requireAdminPermission } from '../admin-audit/index.mjs';
 import { fields, uuid } from '../designs/errors.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { dataPath } from '../../shared/paths.mjs';
-import { decideSticker, hideSticker, isPublicSticker, publicStickers, publishSticker, stickerBytes, submitSticker } from './stickers.mjs';
+import { decideSticker, hideSticker, isPublicSticker, publicStickers, publishSticker, stickerBytes, submitSticker } from './media/stickers.mjs';
 import { browse, decide, hide, interact, live, publish, resolveReport, submit } from './community.mjs';
 import { bundleItemPreview, bundleLibrary, bundleView, candidatePreview, checkBundleMedia, liveBundle, saveBundle } from './bundles.mjs';
 

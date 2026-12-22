@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { JsonRepository } from '../../shared/storage.mjs';
 import { dataPath } from '../../shared/paths.mjs';
 import { canvasError } from './errors.mjs';
-import { SOUNDTRACKS } from '../../../web/js/shared/canvas/soundtracks.js';
+import { SOUNDTRACKS } from '../../../web/js/shared/canvas/resources/soundtracks.js';
 import { sfxCatalog } from './audio.service.mjs';
 
 const queues = new Map();

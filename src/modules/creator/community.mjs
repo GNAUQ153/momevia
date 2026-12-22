@@ -1,4 +1,4 @@
-import { validArtwork } from './artwork.mjs';
+import { validArtwork } from './media/artwork.mjs';
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { hash } from '../designs/document-hash.mjs';

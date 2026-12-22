@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { replaceFileWithRetry } from '../../shared/atomic-file.mjs';
+import { replaceFileWithRetry } from '../../shared/runtime/atomic-file.mjs';
 import { canvasError, owned } from './errors.mjs';
 import { localizedError } from '../../shared/http.mjs';
-import { checkReplyReplay, checkReplySubmissionScope } from '../gifts/replies.mjs';
-import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/audio-pcm.js';
-import { verifiedClockIds } from './published-event-clocks.mjs';
+import { checkReplyReplay, checkReplySubmissionScope } from '../gifts/responses/replies.mjs';
+import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/resources/audio-pcm.js';
+import { verifiedClockIds } from './editor/published-event-clocks.mjs';
 
 const empty = () => ({ formatVersion: 1, designs: {}, creates: {}, mutations: {}, assets: {}, contexts: {}, publications: {}, versions: {}, replies: {} });
 const clone = value => structuredClone(value);

@@ -1123,7 +1123,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     const chooseOpening = async kind => {
       await openMenu('Hiệu ứng mở thiệp');
       await openingPicker.locator(`[role="radio"][data-value="${kind}"]`).check();
-      assert(await openingList.isHidden());
+      assert(await openingList.isVisible());
     };
     const previewEffect = panel.getByRole('button', { name: 'Xem thử' });
     assert(await openingList.isHidden());
@@ -1144,6 +1144,9 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       assert.equal(await thumbnail(openingList.locator(selector)), await thumbnail(backgroundPicker.locator(selector)));
     }
     await petals.press('Enter');
+    assert(await openingList.isVisible());
+    assert.equal(await petals.evaluate(node => node === node.ownerDocument.activeElement), true);
+    await petals.press('Escape');
     assert(await openingList.isHidden());
     assert.equal(await openingTrigger.evaluate(node => node === node.ownerDocument.activeElement), true);
     assert.equal(await shownOpening.textContent(), 'Hoa bung thẳng');
@@ -1204,14 +1207,25 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await studio.locator('.cs-env.is-open').waitFor();
     assert.equal(await bloom.count(), 0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const flap = await studio.locator('.cs-env__flap').elementHandle();
+    const printedCard = await studio.locator('.cs-insert--card .cs-card').elementHandle();
     await chooseOpening('rise-spin');
     await checkEnvelopeRiseSpin(studio);
+    assert(await flap.evaluate(node => node.isConnected), 'Choosing an opening keeps the existing envelope');
+    assert(await printedCard.evaluate(node => node.isConnected), 'Choosing an opening keeps the printed card');
     await studio.locator('.cs-ambient__particle[data-effect="petals"]').first().waitFor();
-    assert.equal(await openingTrigger.evaluate(node => node === node.ownerDocument.activeElement), true);
-    await openMenu('Hiệu ứng mở thiệp');
+    assert(await openingList.isVisible());
+    const scrollBeforeReplay = await openingList.evaluate(list => list.scrollTop);
     await openingPicker.locator('[role="radio"][data-value="rise-spin"]').click();
+    await checkEnvelopeRiseSpin(studio);
+    assert(await openingList.isVisible());
+    assert.equal(await openingList.evaluate(list => list.scrollTop), scrollBeforeReplay);
+    await openingTrigger.click();
     assert(await openingList.isHidden());
-    assert.equal(await studio.locator('.cs-env-stage[data-envelope-pose="resting"]').count(), 1);
+    assert(await flap.evaluate(node => node.isConnected), 'Replaying an opening keeps the existing envelope');
+    assert(await printedCard.evaluate(node => node.isConnected), 'Replaying keeps the printed card');
+    await flap.dispose();
+    await printedCard.dispose();
     await studio.locator('.cs-env__seal').click();
     await studio.locator('.cs-env.is-open .cs-env__items.is-settled').waitFor();
     const envelopeCard = studio.locator('.cs-env__items [data-item="card"]');
@@ -1245,17 +1259,25 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await studio.locator('.cs-env.is-open').count(), 0);
     await openPanel('effects');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal(await openingPicker.locator('[data-value="gatefold"], [data-value="tear-strip"]').count(), 0);
     await chooseOpening('paper-popup');
     await checkPocketPopup(studio);
     for (const kind of ['silk-ribbons', 'soap-bubbles', 'fireflies', 'music-notes', 'cap-toss', 'wedding-rings', 'star-fountains']) {
       await chooseOpening(kind);
+      if (kind === 'wedding-rings') {
+        const pair = studio.locator('.cs-env .cs-ring-pair');
+        await pair.waitFor();
+        const photo = pair.locator('img');
+        const thumbnail = openingTrigger.locator('img');
+        assert.equal(await photo.getAttribute('src'), await thumbnail.getAttribute('src'));
+        assert(await photo.evaluate(async image => { await image.decode(); return image.naturalWidth >= 400; }));
+        assert.equal(await pair.locator('.cs-ring-sweep').evaluate(node => node.getAnimations().length), 1);
+        await pair.waitFor({ state: 'detached' });
+        continue;
+      }
       const particle = studio.locator(`.cs-paper-surprise[data-effect="${kind}"] svg`).first();
       await particle.waitFor();
       assert(await particle.evaluate(node => node.getAnimations()[0].effect.getKeyframes().length >= 3), kind);
-      if (kind === 'wedding-rings') {
-        assert.equal(await studio.locator('.cs-paper-surprise[data-effect="wedding-rings"] > svg').count(), 1);
-        assert.equal(await particle.locator('circle').count(), 2);
-      }
       if (kind === 'star-fountains') {
         const jets = await particle.evaluate(node => [...node.parentElement.children].slice(0, 2).map(star => {
           const effect = star.getAnimations()[0].effect;

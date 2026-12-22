@@ -124,7 +124,7 @@ export function choices({ label, options, read, write, columns, multiple = false
 }
 
 // Danh sách nổi ngoài vùng cuộn của bảng để giữ nguyên vị trí các hàng, kể cả trên điện thoại.
-export function choiceMenu({ label, options, read, write, multiple = false, placeholder = '', hint }) {
+export function choiceMenu({ label, options, read, write, multiple = false, closeOnSelect = !multiple, placeholder = '', hint }) {
   const list = html('div', 'cs-choices cs-choice-menu__list');
   list.id = nextId();
   list.popover = 'auto';
@@ -206,7 +206,7 @@ export function choiceMenu({ label, options, read, write, multiple = false, plac
   });
   const buttons = choiceButtons(options, multiple, value => {
     write(value);
-    if (!multiple) closeAndFocus();
+    if (closeOnSelect) closeAndFocus();
   });
   list.append(...buttons);
   // cs-field--menu: nhãn đứng yên cạnh nút khi danh sách xổ ra (xem mục Hiệu ứng).

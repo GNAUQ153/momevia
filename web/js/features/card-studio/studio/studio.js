@@ -1650,27 +1650,32 @@ export class CardStudio {
     const opening = cardOpeningEffects(design);
     const background = cardBackgroundEffect(design);
     const previous = this.#effectPreviewSelection;
-    const selection = { kind: opening[0], settings: JSON.stringify([background, design.openEffect.intensity, design.openEffect.sound]) };
-    this.#effectPreviewSelection = selection;
-    const changed = !previous || previous.kind !== selection.kind;
-    if (!changed && previous.settings !== selection.settings) {
-      this.#experience.updateEffects(document);
+    // Undo and remote edits may change the artwork and the opening in the same update.
+    const { openEffect, backgroundEffect, ...artwork } = design;
+    const content = JSON.stringify([artwork, document.bindings, document.personalization, document.assets]);
+    const settings = JSON.stringify([openEffect, backgroundEffect]);
+    this.#effectPreviewSelection = { kind: opening[0], content, settings };
+    const changed = !previous || previous.kind !== opening[0];
+    const reuse = previous?.content === content;
+    if (reuse) {
+      if (previous.settings === settings) return;
+      this.#experience.updateEffects(document, { openingChanged: changed });
+    } else {
+      if (changed) this.#experience.reset({ restoreFocus: false });
+      this.#experience.render(document);
+    }
+    if (!changed) return;
+    this.#cancelEffectPreview();
+    if (!opening.length && !background.kinds.length && !background.assetId) {
+      if (reuse) this.#experience.reset({ restoreFocus: false });
       return;
     }
-    if (changed) {
-      this.#cancelEffectPreview();
-      // Close the previous run before render replaces its flap and card elements.
-      this.#experience.reset({ restoreFocus: false });
-    }
-    this.#experience.render(document);
-    if (changed && (opening.length || background.kinds.length || background.assetId)) {
-      this.#effectPreviewFrame = requestAnimationFrame(() => {
-        this.#effectPreviewFrame = null;
-        if (this.#tab === 'effects' && !this.#signal.aborted) {
-          this.#playOpen({ previewEffect: true, silent: true, focus: false });
-        }
-      });
-    }
+    if (reuse) return this.#api.previewOpening();
+    // Newly mounted inserts need their first layout before the preview starts.
+    this.#effectPreviewFrame = requestAnimationFrame(() => {
+      this.#effectPreviewFrame = null;
+      if (this.#tab === 'effects' && !this.#signal.aborted) this.#api.previewOpening();
+    });
   }
 
   #cancelEffectPreview() {
@@ -1682,7 +1687,7 @@ export class CardStudio {
   #playOpen(options) {
     if (this.#viewName() !== 'envelope') this.#showTab('effects');
     this.#cancelEffectPreview();
-    this.#experience.reset({ restoreFocus: false });
+    this.#experience.reset({ restoreFocus: false, keepAmbience: options?.previewEffect });
     this.#experience.envelope.rotateTo(0, 0);
     void this.#experience.open(options);
   }

@@ -3,6 +3,7 @@
 - Tách phụ thuộc vòng giữa các module backend, tầng web và Card Studio.
 - Nhóm mã nguồn và bộ kiểm thử theo nghiệp vụ, giữ hợp đồng API, dữ liệu và giao diện.
 - Kiểm tra vòng phụ thuộc bằng AST và phát hiện test trong các thư mục con.
+- Cập nhật trình điều khiển MySQL lên bản vá bảo mật 3.25.0.
 
 ## Unreleased - Điều khiển Creator và giao diện quản trị (2026-12-21)
 

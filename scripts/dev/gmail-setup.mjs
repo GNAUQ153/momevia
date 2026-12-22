@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { replaceFileWithRetry } from '../../src/shared/atomic-file.mjs';
-import { loadEnvironment } from '../../src/shared/config.mjs';
-import { gmailCredentials, gmailTransport } from '../../src/shared/gmail-smtp.mjs';
+import { replaceFileWithRetry } from '../../src/shared/runtime/atomic-file.mjs';
+import { loadEnvironment } from '../../src/shared/runtime/config.mjs';
+import { gmailCredentials, gmailTransport } from '../../src/shared/mail/gmail-smtp.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dotenv = path.join(root, '.env');

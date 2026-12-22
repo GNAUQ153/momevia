@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseAllowedOrigins } from '../../src/shared/request-origin.mjs';
+import { parseAllowedOrigins } from '../../src/shared/access/request-origin.mjs';
 
 // An explicit per-profile cutover survives launcher restarts and code mirrors.
 // Unmigrated/new demo profiles continue to use their isolated JSON store.

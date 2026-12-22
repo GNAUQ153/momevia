@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createElement } from '../../web/js/shared/canvas/index.js';
-import { encodeWav,trimPcm } from '../../web/js/shared/canvas/audio-pcm.js';
+import { encodeWav,trimPcm } from '../../web/js/shared/canvas/resources/audio-pcm.js';
 import { sfxCatalog } from '../../src/modules/designs/audio.service.mjs';
-import { SOUNDTRACKS } from '../../web/js/shared/canvas/soundtracks.js';
+import { SOUNDTRACKS } from '../../web/js/shared/canvas/resources/soundtracks.js';
 export async function seedSfxDemoCard(fixture,owner,{withSound=true}={}){
  const post=async(route,body)=>{const result=await fixture.request(route,{cookie:owner.cookie,body});if(result.status>=300)throw new Error(JSON.stringify(result.data));return result.data;};
  const {design}=await post('/designs/designs',{source:{kind:'blank'},presetId:'envelope-basic',title:withSound?'Momevia - thử âm thanh':'Momevia - thiệp im lặng',mutationId:randomUUID()});

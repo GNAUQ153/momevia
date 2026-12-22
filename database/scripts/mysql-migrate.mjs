@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createConnection } from 'mysql2/promise';
 import { resolveMysqlConfig } from '../../src/infrastructure/mysql/client.mjs';
-import { loadEnvironment } from '../../src/shared/config.mjs';
+import { loadEnvironment } from '../../src/shared/runtime/config.mjs';
 
 const directory = new URL('../migrations/', import.meta.url);
 

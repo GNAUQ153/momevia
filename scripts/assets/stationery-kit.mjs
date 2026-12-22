@@ -94,13 +94,19 @@ export class RasterSticker extends KitAsset {
   }
 }
 
+const UNSAFE_SVG_PATTERNS = Object.freeze([
+  /<script/i, /<foreignObject/i, /<!ENTITY/i, /<iframe/i, /<embed/i, /<object/i, /@import/i,
+  /\son[a-z]+\s*=/i, /javascript:/i, /(?:xlink:)?href\s*=\s*["']\s*(?!#)/i, /url\(\s*["']?\s*(?!#)/i, /<image/i,
+]);
+
+function unsafeSvgPattern(bytes) {
+  const text = bytes.toString('utf8');
+  return UNSAFE_SVG_PATTERNS.find(pattern => pattern.test(text));
+}
+
 // SVG từ Openclipart: từ chối nội dung có thể chạy mã, bỏ metadata của trình vẽ cho gọn.
 export class VectorArt extends KitAsset {
   static MAX_SVG_BYTES = 300 * 1024;
-  static UNSAFE = Object.freeze([
-    /<script/i, /<foreignObject/i, /<!ENTITY/i, /<iframe/i, /<embed/i, /<object/i, /@import/i,
-    /\son[a-z]+\s*=/i, /javascript:/i, /(?:xlink:)?href\s*=\s*["']\s*(?!#)/i, /url\(\s*["']?\s*(?!#)/i, /<image/i,
-  ]);
 
   static sanitize(text) {
     return text
@@ -130,8 +136,7 @@ export class VectorArt extends KitAsset {
   }
 
   async transform(bytes) {
-    const text = bytes.toString('utf8');
-    const unsafe = VectorArt.UNSAFE.find(pattern => pattern.test(text));
+    const unsafe = unsafeSvgPattern(bytes);
     if (unsafe) throw new Error(`SVG chứa nội dung không an toàn (${unsafe}): ${this.id}`);
     if (bytes.length > VectorArt.MAX_SVG_BYTES) throw new Error(`SVG quá lớn sau khi làm sạch: ${this.id}`);
     return bytes;
@@ -267,7 +272,7 @@ export class StationeryKit {
         const bytes = fs.readFileSync(path.join(this.directory, file.file));
         if (bytes.length !== file.bytes || sha256(bytes) !== file.sha256) throw new Error(`File bị thay đổi: ${file.file}`);
         if (file.file.endsWith('.svg')) {
-          const unsafe = VectorArt.UNSAFE.find(pattern => pattern.test(bytes.toString('utf8')));
+          const unsafe = unsafeSvgPattern(bytes);
           if (unsafe) throw new Error(`SVG không an toàn: ${file.file}`);
         }
       }

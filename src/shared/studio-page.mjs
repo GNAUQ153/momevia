@@ -1,6 +1,6 @@
 import { localizedError } from './http.mjs';
 
-export const STUDIO_PAGE_SIZE = 10;
+const STUDIO_PAGE_SIZE = 10;
 
 function folded(value) {
   return String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '')

@@ -1,5 +1,5 @@
-import { parseAllowedOrigins } from './request-origin.mjs';
-import { gmailCredentials } from './gmail-smtp.mjs';
+import { parseAllowedOrigins } from '../access/request-origin.mjs';
+import { gmailCredentials } from '../mail/gmail-smtp.mjs';
 
 // Không gọi provider, không đọc hoặc trả giá trị secret trong báo cáo.
 export function authProductionIssues(env, { requireProviders = false } = {}) {

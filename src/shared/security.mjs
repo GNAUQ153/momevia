@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { internalFetch, localizedError } from './http.mjs';
-import { environment } from './config.mjs';
+import { environment } from './runtime/config.mjs';
 
 export const sessionTtlSeconds = 7 * 86400;
 

@@ -1,4 +1,4 @@
-import { localizedError } from './http.mjs';
+import { localizedError } from '../http.mjs';
 
 // Kiểm tra thông tin đăng nhập dùng chung, không khởi tạo repository hoặc scrypt.
 export function normalizeEmail(value) {

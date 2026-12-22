@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { validateSecrets } from './config.mjs';
-import { parseAllowedOrigins } from './request-origin.mjs';
+import { parseAllowedOrigins } from '../access/request-origin.mjs';
 import { authProductionIssues } from './auth-production.mjs';
 
 const storageKeys = ['IDENTITY_STORAGE', 'GIFTS_STORAGE', 'DESIGNS_STORAGE', 'SUPPORT_STORAGE'];

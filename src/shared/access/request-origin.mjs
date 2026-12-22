@@ -1,4 +1,4 @@
-import { HttpError } from './http.mjs';
+import { HttpError } from '../http.mjs';
 
 function originUrl(value) {
   // Validate the raw shape before URL normalization can collapse /a/.. or

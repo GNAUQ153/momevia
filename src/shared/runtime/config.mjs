@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizeEmail, validatePassword } from './credential-policy.mjs';
-import { parseAllowedOrigins } from './request-origin.mjs';
+import { normalizeEmail, validatePassword } from '../access/credential-policy.mjs';
+import { parseAllowedOrigins } from '../access/request-origin.mjs';
 import { giftRenewalDays } from './feature-config.mjs';
 
 // Tải biến môi trường từ tệp .env ở thư mục gốc mà không cần thư viện ngoài.

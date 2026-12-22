@@ -6,6 +6,7 @@ import { paperSurpriseArt } from './effects/paper-surprises.js';
 import { butterflyIcon, isButterflyFlight } from './effects/butterfly-flight.js';
 import { JACK_IN_THE_BOX, jackClownImage } from './effects/jack-in-the-box.js';
 import { boxingGloveImage } from './effects/boxing-glove.js';
+import { weddingRingsImage } from './effects/wedding-rings.js';
 import { startPerchingButterflies } from './effects/perching-butterflies.js';
 
 const EFFECTS = {
@@ -44,9 +45,7 @@ function particleArt(kind, index = 0) {
   const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
   const glint = 'M12 1Q13 10 23 12Q13 13 12 23Q11 14 1 12Q11 11 12 1Z';
   const art = {
-    gatefold: () => [path('M3 5l5 2v12l-5 2zm18 0-5 2v12l5 2zM8 7h8m-8 12h8', stroke)],
     'rise-spin': () => [path('M7 9h12v10H7zm0 0 6 5 6-5M4 16V5m-3 3 3-3 3 3m10-5c4 1 5 3 4 5m-2-1 2 1 2-2', stroke)],
-    'tear-strip': () => [path('M6 4h12v5l2 2-2 2v7H6v-7l-2-2 2-2Z', stroke), path('M7 11h10', { ...stroke, 'stroke-dasharray': '1 2' })],
     'ink-reveal': () => [path('m6 15 8-9 4 4-8 9-5 1zm7-8 4 4M4 22h15', stroke)],
     'paper-popup': () => [path('M3 12v9h18v-9l-3-2m-12 0-3 2 9 6 9-6M6 14V3h12v11M9 7h6m-6 3h6', stroke)],
     'gilt-petal-burst': () => [
@@ -80,6 +79,7 @@ function particleArt(kind, index = 0) {
 }
 
 function effectArt(kind) {
+  if (kind === 'wedding-rings') return weddingRingsImage();
   if (kind === JACK_IN_THE_BOX || kind === 'boxing-glove') {
     const image = kind === JACK_IN_THE_BOX ? jackClownImage() : boxingGloveImage();
     image.width = 23;
@@ -110,7 +110,7 @@ const effectSamples = {
   'butterfly-glide': ['#ffefd3', '#e8c8e5'],
   'butterfly-flock': ['#dff4ff', '#cdc7f5'],
   'petals-spiral': ['#ffeae8', '#efc0d3'],
-  'wedding-rings': ['#fff1d2', '#fad8cb'],
+  'wedding-rings': ['#674354', '#291c2b'],
   'soap-bubbles': ['#dcf4ff', '#c2c9f1'],
   'leaf-shadows': ['#f1f0db', '#becfba', [[20, 16, 31], [33, 7, 13, 12]]],
 };

@@ -7,6 +7,7 @@ import test from 'node:test';
 import { Router } from '../../../../src/shared/http.mjs';
 import { createAdminAudit } from '../../../../src/modules/admin-audit/index.mjs';
 import { createStudioCatalog, registerStudioCatalogRoutes } from '../../../../src/modules/studio-catalog/index.mjs';
+import { studioOccasionSets } from '../../../../src/modules/studio-catalog/occasion-sets.mjs';
 import { resourceChoices } from '../../../../web/js/shared/card-studio/managed-resources.js';
 import { CARD_TEMPLATE_IDS, STICKERS, STICKER_THEMES, stickerById } from '../../../../web/js/shared/card-studio/index.js';
 
@@ -15,6 +16,7 @@ const anotherAdmin = { sub: 'qa-second-admin', role: 'admin' };
 const sender = { sub: 'qa-sender', role: 'sender' };
 const creator = { sub: 'qa-creator', role: 'sender' };
 const requested = 'operational_correction';
+const defaultSetIds = [...CARD_TEMPLATE_IDS, ...studioOccasionSets().map(set => set.id)];
 
 async function fixture(t) {
   const dir = await mkdtemp(path.join(tmpdir(), 'momevia-studio-catalog-'));
@@ -33,7 +35,7 @@ const change = expectedRevision => ({ expectedRevision, reason: requested });
 test('Built-in catalog preserves stable IDs and order, including retired aliases as read-only compatibility', async t => {
   const { catalog } = await fixture(t);
   const before = await catalog.publicList();
-  assert.deepEqual(before.sets.map(set => set.id), CARD_TEMPLATE_IDS);
+  assert.deepEqual(before.sets.map(set => set.id), defaultSetIds);
   assert.deepEqual(before.stickers.map(item => item.id), STICKERS.map(item => item.id));
   assert.equal(before.stickers.filter(item => item.definition.animated).length, 60);
   assert(STICKER_THEMES.every(id => before.topics.some(item => item.id === id)));
@@ -162,7 +164,7 @@ test('Public catalog works without a session and Admin routes guard before input
   const base = 'http://127.0.0.1:' + server.address().port;
   const publicCatalog = await fetch(base + '/studio-catalog?kind=set');
   assert.equal(publicCatalog.status, 200);
-  assert.deepEqual((await publicCatalog.json()).sets.map(set => set.id), CARD_TEMPLATE_IDS);
+  assert.deepEqual((await publicCatalog.json()).sets.map(set => set.id), defaultSetIds);
   const privateCatalog = base + '/admin/studio-catalog';
   assert.equal((await fetch(privateCatalog)).status, 401);
   for (const role of [sender, creator]) {

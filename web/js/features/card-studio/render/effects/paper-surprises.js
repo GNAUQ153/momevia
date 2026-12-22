@@ -7,22 +7,6 @@ const path = (d, fill, stroke = 'none', width = 1.5) => svg('path', {
 });
 
 const surprises = {
-  'wedding-rings': {
-    count: 1, duration: 2700, stagger: 0, size: 84,
-    art: () => [
-      svg('g', {}, svg('circle', { cx: 8, cy: 13, r: 6, fill: 'none', stroke: '#b77c32', 'stroke-width': 2.5 }),
-        path('M3 11Q5 7 9 7', 'none', '#fff5cc', .8)),
-      svg('g', {}, svg('circle', { cx: 16, cy: 11, r: 6, fill: 'none', stroke: '#dc9a30', 'stroke-width': 2.5 }),
-        path('M11 8Q13 4 18 5.5', 'none', '#fff5cc', .8)),
-      path('M10 7.34A6 6 0 0 1 13.8 11.5', 'none', '#b77c32', 2.5),
-      path('M18 1L19 4L22 5L19 6L18 9L17 6L14 5L17 4Z', '#fffbe1', '#c78b24', .3),
-    ],
-    flight: () => Array.from({ length: 33 }, (_, i) => {
-      const t = i / 32;
-      return frame(.5, .58 - .39 * t * (2 - t), -10 * (1 - t), .55 + .6 * Math.sin(t * Math.PI * .65),
-        Math.min(1, t * 5, (1 - t) * 6));
-    }),
-  },
   'cap-toss': {
     count: 5, duration: 1750, stagger: 87, size: 43,
     art: () => [svg('image', { width: 24, height: 24, href: '/assets/envelope-studio/original-seven/graduation-cap/cap-hat-sticker.svg' })],
@@ -130,26 +114,12 @@ export function playPaperSurprise(host, design, signal) {
     layer.remove();
   }
   const paired = kind === 'star-fountains';
-  const rings = kind === 'wedding-rings';
-  const count = rings ? 1 : Math.round(effect.count * (.6 + intensity * .4) / (paired ? 2 : 1)) * (paired ? 2 : 1);
+  const count = Math.round(effect.count * (.6 + intensity * .4) / (paired ? 2 : 1)) * (paired ? 2 : 1);
   host.append(layer);
   for (let index = 0; index < count; index++) {
     const foil = svg('svg', { viewBox: '0 0 24 24', width: effect.size, height: effect.size, 'aria-hidden': 'true' },
       ...effect.art(colors[index % colors.length], index));
     layer.append(foil);
-    if (rings) {
-      foil.style.overflow = 'visible';
-      const [left, right, bridge, glint] = foil.children;
-      for (const [ring, side] of [[left, -1], [right, 1]]) {
-        animations.push(ring.animate([
-          { transform: `translateX(${side * 48}%)` }, { transform: 'translateX(0)' },
-        ], { duration: 1250, fill: 'both', easing: 'ease-in-out' }));
-      }
-      animations.push(bridge.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 1130, duration: 120, fill: 'both' }));
-      glint.style.transformOrigin = '75% 21%';
-      animations.push(glint.animate([{ transform: 'scale(0)' }, { transform: `scale(${.9 + intensity * .35})` },
-        { transform: 'scale(.65)' }], { delay: 1200, duration: 680, easing: 'ease-in-out', fill: 'both' }));
-    }
     if (kind === 'silk-ribbons') {
       for (const strip of foil.children) {
         strip.style.transformOrigin = '50% 0';
@@ -166,10 +136,10 @@ export function playPaperSurprise(host, design, signal) {
     const wave = paired ? Math.floor(index / 2) : index;
     const lane = .09 + ((wave * .61803398875 + .27) % 1) * .82;
     const poses = smoothFlight(effect.flight(lane, index % 2 ? 1 : -1, index));
-    const size = rings ? Math.min(1.4, width / 260, height / 230) * (.76 + intensity * .12) : .82 + (index % 4) * .12;
+    const size = .82 + (index % 4) * .12;
     animations.push(foil.animate(poses.map(({ x, y, turn, scale, opacity }) => ({
       transform: `translate(${x * width}px, ${y * height}px) translate(-50%, -50%) rotate(${turn}deg) scale(${scale * size})`, opacity,
-    })), { duration: effect.duration, delay: wave * effect.stagger, easing: paired || rings ? 'linear' : 'ease-in-out', fill: 'both' }));
+    })), { duration: effect.duration, delay: wave * effect.stagger, easing: paired ? 'linear' : 'ease-in-out', fill: 'both' }));
   }
   signal.addEventListener('abort', finish, { once: true });
   motion.addEventListener('change', finish, { once: true });

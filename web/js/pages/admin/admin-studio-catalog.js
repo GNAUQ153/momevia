@@ -1,6 +1,7 @@
 import { selectMarkup } from '../../ui/select.js';
 import { buttonMarkup, fieldMarkup as field, inputMarkup, textareaMarkup } from '../../ui/controls.js';
 import { errorCopy, escapeHtml as e } from '../../core/api.js';
+import { editDesignSetUrl } from '../../core/design-set-url.js';
 import { attr, currentLocale, message, priceText, t, text } from '../../core/i18n.js';
 import { renderSetPreview } from '../../features/card-studio/preview.js';
 import { EnvelopeView } from '../../features/card-studio/render/envelope.js';
@@ -19,8 +20,7 @@ const resources = ['background', 'pattern', 'frame', 'font', 'music', 'sfx', 'ef
 const uploadDestinations = { sticker: ['sticker-new', 'sticker-existing'], resource: ['resource-new', 'resource-existing', 'resource-audio'] };
 const link = key => 'admin.studioCatalog.' + key;
 const label = (key, params) => text(link(key), params);
-const editorUrl = (id, action = 'edit') => '/admin/studio-catalog/set/' + encodeURIComponent(id) + '/' + action + (globalThis.location?.search ?? '');
-const editDesign = item => `<a class="btn btn--outline" href="${editorUrl(item.id)}" data-link>${label('editDesign')}</a>`;
+const editDesign = item => `<a class="btn btn--outline" href="${editDesignSetUrl(item.id)}${globalThis.location?.search ?? ''}" data-link>${label('editDesign')}</a>`;
 const localized = names => names?.[currentLocale()] ?? '';
 const option = (value, name, selected) => `<option value="${e(value)}"${value === selected ? ' selected' : ''}>${name}</option>`;
 const choiceOptions = (keys, group, selected) => keys.map(key => option(key, label(group + '.' + key), selected)).join('');

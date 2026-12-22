@@ -96,7 +96,9 @@ export const CARD_CHOICES = Object.freeze({
 
 // These effects stay in the background. Older cards may also store them in openEffect.
 const ambientOnly = ['stars', 'gold-dust', 'bubbles', 'leaves', 'butterfly-glide', 'leaf-shadows'];
-export const OPENING_EFFECTS = CARD_CHOICES.openEffect.filter(kind => !ambientOnly.includes(kind));
+// Retired openings still occur in saved drafts and published snapshots.
+const storedOpenings = CARD_CHOICES.openEffect.filter(kind => !ambientOnly.includes(kind));
+export const OPENING_EFFECTS = storedOpenings.filter(kind => kind !== 'gatefold' && kind !== 'tear-strip');
 export const AMBIENT_EFFECTS = ['confetti', 'petals', 'sparkles', 'snow', 'hearts', 'fireflies', ...ambientOnly];
 export const cardOpeningEffects = design => {
   const kind = design.openEffect.kinds?.[0] ?? design.openEffect.kind;
@@ -639,8 +641,8 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   boolean(value.openEffect.sound, `${path}.openEffect.sound`);
   optional(value.openEffect, 'kinds', kinds => {
     const at = path + '.openEffect.kinds';
-    if (!Array.isArray(kinds) || kinds.length > OPENING_EFFECTS.length - 1 || new Set(kinds).size !== kinds.length) fail(at, 'cần danh sách hiệu ứng không trùng nhau.');
-    for (const kind of kinds) choice(kind, at, OPENING_EFFECTS.filter(item => item !== 'none'));
+    if (!Array.isArray(kinds) || kinds.length > storedOpenings.length - 1 || new Set(kinds).size !== kinds.length) fail(at, 'cần danh sách hiệu ứng không trùng nhau.');
+    for (const kind of kinds) choice(kind, at, storedOpenings.filter(item => item !== 'none'));
     if (value.openEffect.kind !== (kinds[0] ?? 'none')) fail(path + '.openEffect.kind', 'phải khớp với hiệu ứng đầu tiên.');
   });
   optional(value, 'backgroundEffect', effect => {
@@ -662,7 +664,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
       fail(at + '.kinds', 'cần danh sách hiệu ứng nền không trùng nhau.');
     for (const kind of effect.kinds) choice(kind, at + '.kinds', AMBIENT_EFFECTS);
     number(effect.intensity, at + '.intensity', 1, 3);
-    choice(value.openEffect.kind, path + '.openEffect.kind', OPENING_EFFECTS);
+    choice(value.openEffect.kind, path + '.openEffect.kind', storedOpenings);
   });
 
   validateSurface(value.background, path + '.background', OBJECT_KEYS.background, ['gradient'], assetIds);

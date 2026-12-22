@@ -143,41 +143,31 @@ async function checkPocketPopup(player) {
     const insert = node.parentElement;
     const [rise] = insert.getAnimations();
     const [unfold] = node.getAnimations();
-    const foot = node.querySelector('.cs-popup-foot');
-    const [hinge] = foot.getAnimations();
-    const { delay, duration } = unfold.effect.getTiming();
+    const { duration } = unfold.effect.getTiming();
     const bounds = node.closest('.cs-experience').getBoundingClientRect();
-    const pocket = [...node.closest('.cs-env').querySelectorAll('.cs-env__pocket-paper')];
+    const pocket = node.closest('.cs-env').getBoundingClientRect();
     rise.pause();
     unfold.pause();
-    hinge.pause();
-    const frames = [0, delay, delay + duration * .62, delay + duration].map(time => {
-      rise.currentTime = time;
-      unfold.currentTime = hinge.currentTime = time;
+    const frames = [0, .25, .5, .75, 1].map(progress => {
+      rise.currentTime = unfold.currentTime = duration * progress;
       const card = node.getBoundingClientRect();
       const style = globalThis.getComputedStyle(node);
-      const covered = [card.left + 4, card.right - 4].some(x => pocket.some(path => {
-        const inverse = new globalThis.DOMMatrix().multiply(path.getScreenCTM()).inverse();
-        return path.isPointInFill(inverse.transformPoint(new globalThis.DOMPoint(x, card.bottom - 3)));
-      }));
       return {
-        y: new globalThis.DOMMatrix(globalThis.getComputedStyle(insert).transform).m42,
+        top: card.top, bottom: card.bottom, height: card.height,
         face: new globalThis.DOMMatrix(style.transform).m22,
-        foot: new globalThis.DOMMatrix(globalThis.getComputedStyle(foot).transform).m22,
-        clip: globalThis.getComputedStyle(insert).clipPath,
-        visible: !covered && card.top >= bounds.top - 2 && card.bottom <= bounds.bottom + 2,
+        inPocket: card.bottom > pocket.top && card.top >= bounds.top - 2,
       };
     });
-    hinge.finish();
     unfold.finish();
     rise.finish();
     return frames;
   });
-  const [start, lifted, standing, front] = frames;
-  assert.match(start.clip, /100%/);
-  assert(lifted.y < start.y && lifted.visible && lifted.face > 0 && lifted.face < .65);
-  assert(standing.y === lifted.y && standing.visible && standing.face > .99 && standing.foot < 0);
-  assert(front.y === lifted.y && front.visible && front.face > .99);
+  const [start, rising, middle, peak, rest] = frames;
+  assert(start.top > rising.top && rising.top > middle.top && middle.top > peak.top);
+  assert(start.face > 0 && start.face < .65 && middle.face > start.face && rest.face > .99);
+  assert(frames.every(frame => frame.inPocket), 'Card stays seated in the pocket while unfolding');
+  assert(Math.abs(peak.top - rest.top) < rest.height * .05, 'Card settles without dropping back into the envelope');
+  assert.equal(await art.locator('.cs-popup-foot').count(), 0);
   await art.waitFor({ state: 'detached' });
   await player.locator('.cs-env__items.is-settled').waitFor();
 }

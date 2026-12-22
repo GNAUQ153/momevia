@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import vi from '../../../web/assets/locales/vi.json' with { type: 'json' };
+import en from '../../../web/assets/locales/en.json' with { type: 'json' };
 
 export async function runFestivalBrowser(base) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
@@ -17,97 +19,41 @@ export async function runFestivalBrowser(base) {
     assert.equal(await season.locator('.landing-kicker').innerText(), 'BỘ SƯU TẬP THÁNG 12');
     assert.equal(await season.locator('#home-season').innerText(), 'Giáng sinh này, gửi một lời chúc riêng');
     assert.equal(await page.locator('.festival-lights').isVisible(), false);
-    // Lịch bắt đầu từ Giáng sinh và tự chuyển ngang.
-    const originals = page.locator('.hz-frame:not([aria-hidden])');
-    assert.equal(await originals.count(), 8);
-    assert.equal(await page.locator('.hz-year__progress').count(), 0);
-    assert.equal(await originals.first().getAttribute('data-occasion'), 'christmas');
-    assert.match(await originals.first().innerText(), /Còn 20 ngày/);
-    const carousel = page.locator('[data-hz-viewport]');
-    const calendar = page.locator('[data-hz-year]');
-    assert.equal(await calendar.getByRole('button').count(), 0);
-    const photos = await originals.locator('.hz-frame__art img').evaluateAll(images => images.map(img => img.getAttribute('src')));
-    assert.equal(new Set(photos).size, 8);
-    assert.ok(photos.every(src => /^\/assets\/occasion-photos\/[a-z-]+\.webp$/.test(src)));
-    await carousel.focus();
+    const wall = page.locator('[data-hz-year]');
+    const browse = wall.locator('.hz-browse');
+    const rows = wall.locator('.hz-row');
+    assert.equal(await browse.getAttribute('href'), '/explore');
+    assert.equal(await browse.innerText(), 'Mở kho thiệp');
+    assert.equal(await wall.getByRole('heading', { level: 2 }).innerText(), vi['home.horizon.wall.title']);
+    assert.equal(await wall.locator('select, details, [data-wall-pause], [data-occasion]').count(), 0);
     await page.mouse.move(0, 0);
-    assert.equal(await carousel.getAttribute('data-free-scroll'), null, 'đo bố cục khi đã lấy nét vùng cuộn');
-    const geometry = await carousel.evaluate(async viewport => {
-      const track = viewport.querySelector('[data-hz-track]');
-      const [first, second, , fourth] = track.querySelectorAll('.hz-frame:not([aria-hidden])');
-      const nextFrame = () => new Promise(resolve => {
-        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
-      });
-      const [firstFace, secondFace] = [first.firstElementChild, second.firstElementChild];
-      const before = secondFace.getBoundingClientRect();
-      const beforeTop = before.top - track.getBoundingClientRect().top;
-      const left = firstFace.getBoundingClientRect();
-      const right = fourth.firstElementChild.getBoundingClientRect();
-      const heading = viewport.parentElement.querySelector('.hz-year__heading');
-      const headingGap = left.top - heading.getBoundingClientRect().bottom;
-      const matrix = new globalThis.DOMMatrixReadOnly(globalThis.getComputedStyle(secondFace).transform);
-      viewport.style.scrollSnapType = 'none';
-      const initial = viewport.scrollLeft;
-      const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
-      const resting = secondFace.style.transform;
-      viewport.scrollLeft = initial + stride / 2;
-      // Sự kiện cuộn có thể tới trễ một khung hình: chờ tới khi thẻ được vẽ lại theo vị trí mới.
-      for (let frame = 0; frame < 30 && secondFace.style.transform === resting; frame++) await nextFrame();
-      const moving = secondFace.getBoundingClientRect();
-      const movingTop = moving.top - track.getBoundingClientRect().top;
-      viewport.scrollLeft = initial;
-      viewport.style.scrollSnapType = '';
-      await nextFrame();
-      return {
-        rise: left.top - right.top,
-        headingGap,
-        cardWidth: firstFace.offsetWidth,
-        cardHeight: firstFace.offsetHeight,
-        smallerOnRight: right.width <= left.width * .9 && before.width > right.width,
-        tilt: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
-        layered: left.right > before.left,
-        growsToLeft: moving.left < before.left && moving.width > before.width && movingTop > beforeTop,
-      };
-    });
-    assert.ok(geometry.rise >= 15, JSON.stringify(geometry));
-    assert.ok(geometry.headingGap >= 0 && geometry.headingGap <= 76, JSON.stringify(geometry));
-    assert.ok(geometry.cardWidth >= 315 && geometry.cardWidth <= 325, JSON.stringify(geometry));
-    assert.ok(Math.abs(geometry.cardHeight - geometry.cardWidth * 4 / 3) <= 2, JSON.stringify(geometry));
-    assert.ok(Math.abs(geometry.tilt - 4) <= .05, JSON.stringify(geometry));
-    assert.ok(geometry.smallerOnRight && geometry.layered && geometry.growsToLeft, JSON.stringify(geometry));
-    const waitForIndex = index => page.waitForFunction(index => {
-      const viewport = globalThis.document.querySelector('[data-hz-viewport]');
-      const [first, second] = viewport.querySelector('[data-hz-track]').children;
-      const stride = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
-      return Math.abs(viewport.scrollLeft / stride - index) < .02;
-    }, index);
-    await carousel.evaluate(viewport => viewport.blur());
-    await originals.first().locator('img').evaluate(img => img.decode());
-    const initial = await carousel.evaluate(viewport => viewport.scrollLeft);
-    await page.waitForFunction(left => globalThis.document.querySelector('[data-hz-viewport]').scrollLeft > left + 70, initial);
-    const sampleTravel = () => carousel.evaluate(async viewport => {
-      const start = viewport.scrollLeft;
-      await new Promise(resolve => globalThis.setTimeout(resolve, 400));
-      return viewport.scrollLeft - start;
-    });
-    const normalTravel = await sampleTravel();
-    assert.ok(normalTravel > 20);
-    const active = originals.nth(2);
-    const face = await active.locator('.hz-frame__surface').boundingBox();
-    await page.mouse.move(face.x + face.width / 2, face.y + face.height / 2);
+    await showCardWall(wall, rows);
+    const positions = () => rows.evaluateAll(tracks => tracks.map(track => track.children[3].getBoundingClientRect().x));
+    const start = await positions();
+    await page.waitForFunction(([first, second]) => {
+      const x = [...globalThis.document.querySelectorAll('.hz-row')].map(row => row.children[3].getBoundingClientRect().x);
+      return x[0] < first - 4 && x[1] > second + 4;
+    }, start);
+    const sample = rows.first().locator('.hz-sample').nth(3);
+    const box = await sample.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForFunction(() => {
-      const card = globalThis.document.querySelector('.hz-frame[data-year-preview]');
-      if (!card?.previousElementSibling || !card.nextElementSibling) return false;
-      const bounds = frame => frame.querySelector('.hz-frame__surface').getBoundingClientRect();
-      const selected = bounds(card);
-      return globalThis.getComputedStyle(card.querySelector('.hz-frame__surface')).translate === '0px -8px' &&
-        bounds(card.previousElementSibling).right < selected.left &&
-        selected.right < bounds(card.nextElementSibling).left;
+      const paper = globalThis.document.querySelector('.hz-sample:hover .hz-paper');
+      return paper && paper.getBoundingClientRect().width > paper.offsetWidth * 1.03;
     });
-    assert.equal(await active.getAttribute('data-year-preview'), '');
-    assert.ok(Math.abs(await sampleTravel()) < 1);
-    await page.mouse.move(0, 0);
-    assert.equal(await carousel.locator('[data-year-preview]').count(), 0);
+    const still = await positions();
+    await page.waitForTimeout(240);
+    assert.equal((await positions())[0], still[0]);
+    await sample.click();
+    const preview = page.locator('dialog.cs-preview[open]');
+    assert.equal(await preview.locator('h2').innerText(), await sample.getAttribute('aria-label'));
+    await preview.locator('.cs-env__seal').press('Enter');
+    await preview.locator('.cs-env__items.is-settled').waitFor();
+    await preview.locator('[data-editor-action="preview-use"]').click();
+    const create = page.locator('dialog.create-dialog[open]');
+    const use = new URL(await create.locator('.create-choice').first().getAttribute('href'), base);
+    assert.equal(use.searchParams.get('selectedSet'), await sample.getAttribute('data-wall-set'));
+    await page.keyboard.press('Escape');
     await season.scrollIntoViewIfNeeded();
     await season.locator('.festival-particles i').first().waitFor({ state: 'attached' });
     assert.equal(await season.locator('.festival-particles i').count(), 30);
@@ -123,9 +69,10 @@ export async function runFestivalBrowser(base) {
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
     assert.equal(await page.locator('.festival-particles').count(), 0);
-    assert.equal(await calendar.getByRole('button').count(), 0);
-    await carousel.scrollIntoViewIfNeeded();
-    assert.equal(await carousel.getAttribute('data-free-scroll'), null);
+    await showCardWall(wall, rows);
+    assert.equal(await wall.locator('[data-loop]').count(), 0);
+    assert.equal(await browse.innerText(), 'Browse cards');
+    assert.equal(await wall.getByRole('heading', { level: 2 }).innerText(), en['home.horizon.wall.title']);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'false');
 
@@ -141,16 +88,17 @@ export async function runFestivalBrowser(base) {
     assert.equal(await season.locator('.festival-particles i').count(), 12);
     await verifySeasonEnvelope(season);
     assert.equal(await page.locator('.festival-sleigh').count(), 0);
-    await carousel.focus();
-    await carousel.press('ArrowLeft');
-    await waitForIndex(15);
-    await carousel.press('ArrowRight');
-    await waitForIndex(8);
+    await showCardWall(wall, rows);
+    await rows.first().locator('button').first().focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await rows.first().locator('button').nth(1).evaluate(node => node === globalThis.document.activeElement), true);
     assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), 390);
     if (process.env.BROWSER_ARTIFACT_DIR) {
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'festival-home-390.png'), fullPage: true });
     }
 
+    await browse.click();
+    await page.waitForURL(new URL('/explore', base).href);
     await page.clock.setFixedTime(new Date('2027-01-05T02:00:00Z'));
     await page.goto(base);
     assert.equal(await season.count(), 0);
@@ -158,7 +106,17 @@ export async function runFestivalBrowser(base) {
   } finally {
     await browser.close();
   }
-  console.log('PASS festival browser: Interactive December envelope, carousel, reduced motion and design sets.');
+  console.log('PASS festival browser: Interactive December envelope, card wall, reduced motion and design sets.');
+}
+
+async function showCardWall(wall, rows) {
+  // The rows are created only after the wall intersects the viewport.
+  const heading = wall.getByRole('heading', { level: 2 });
+  await heading.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const content = wall.locator('[data-wall]');
+  await wall.locator('[data-wall][aria-busy="false"]').waitFor({ state: 'attached' });
+  assert.equal(await rows.count(), 2, `Expected two card rows. Wall content: ${(await content.innerText()).trim()}`);
+  await rows.nth(1).waitFor();
 }
 
 async function verifySeasonEnvelope(season) {

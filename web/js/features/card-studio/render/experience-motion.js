@@ -65,7 +65,7 @@ function insertEdges(node, style, angle) {
     gripX: center.x, gripY: center.y - Math.min(rx, ry) * .35 };
 }
 
-function riseFromPocket(node, index, mouth, compact = false, pop = false) {
+function riseFromPocket(node, index, mouth, compact = false, pop = false, startDelay = 0) {
   // Layout offsets share the pocket's local coordinates, including when the envelope is rotated.
   const dx = mouth.x - node.offsetLeft;
   const dy = mouth.y - node.offsetTop;
@@ -78,7 +78,7 @@ function riseFromPocket(node, index, mouth, compact = false, pop = false) {
     { transform: `translate(calc(-50% + ${dx}px), ${dy}px) rotate(0deg)`, clipPath: 'inset(0 0 100% 0)' },
     { transform: 'translate(-50%, calc(var(--item-rise) * -1.04)) rotate(var(--item-angle))', clipPath: 'inset(0)', offset: .82 },
     { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))', clipPath: 'inset(-10%)' },
-  ], { duration: compact ? 570 : 730, delay: index * (compact ? 65 : 90), easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' });
+  ], { duration: compact ? 570 : 730, delay: startDelay + index * (compact ? 65 : 90), easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'backwards' });
 }
 
 export { insertEdges, riseFromPocket };

@@ -2,17 +2,16 @@ import assert from 'node:assert/strict';
 import { clickExposed } from './card-studio.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { CARD_TEMPLATE_IDS } from '../../web/js/shared/card-studio/index.js';
 import vi from '../../web/assets/locales/vi.json' with { type: 'json' };
 import en from '../../web/assets/locales/en.json' with { type: 'json' };
 
 // Trang chủ sau khi gỡ kho mẫu: Hero là phong thư Card Studio, mục nổi bật là các bộ thiết kế.
 const screens = [[1614, 1040], [1440, 900], [1024, 768], [820, 1180], [768, 1024], [390, 844], [320, 740]];
-const SET_COUNT = CARD_TEMPLATE_IDS.length;
 
 export async function runHomeBrowser(base) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   try {
+    const { sets } = await fetch(new URL('/api/designs/studio-catalog?kind=set', base)).then(response => response.json());
     for (const language of ['vi', 'en']) {
       const context = await browser.newContext({ reducedMotion: 'reduce', hasTouch: true });
       try {
@@ -168,7 +167,7 @@ export async function runHomeBrowser(base) {
             await page.locator('.design-sets-filters [type="reset"]').click();
             await page.waitForURL(new URL('/explore', base).href);
             assert.equal(await page.locator('[name="cardType"]:checked').count(), 0);
-            assert.equal(await page.locator('.design-sets-results .design-set').count(), SET_COUNT);
+            await verifyPublishedCatalogSize(page, sets.length);
             await page.goBack();
             await hero.waitFor();
           }
@@ -278,8 +277,7 @@ export async function runHomeBrowser(base) {
         // Khám phá mở trang bộ thiết kế; quay lại giữ trang chủ.
         await page.locator('.landing-guide__footer a[href="/explore"]').click();
         await page.waitForURL(new URL('/explore', base).href);
-        await page.locator('.design-sets-page .design-set').first().waitFor();
-        assert.equal(await page.locator('.design-sets-page .design-set').count(), SET_COUNT);
+        await verifyPublishedCatalogSize(page, sets.length);
         await page.locator('.design-sets-page .cs-env.is-open').first().waitFor({ state: 'attached' });
         assert.equal(await page.locator('#template-search, .catalog-grid, [data-action="toggle-favorite"]').count(), 0);
         await page.goBack();
@@ -312,6 +310,12 @@ async function verifyCardTypeFilter(page, base, type) {
   const results = page.locator('.design-sets-results .design-set:visible');
   await results.first().waitFor();
   assert.deepEqual(await results.evaluateAll(cards => [...new Set(cards.map(card => card.dataset.mode))]), [type]);
+}
+
+async function verifyPublishedCatalogSize(page, expected) {
+  const cards = page.locator('.design-sets-results .design-set');
+  await cards.nth(expected - 1).waitFor({ state: 'attached' });
+  assert.equal(await cards.count(), expected);
 }
 
 async function verifyOccasionPointer(browser, base) {
@@ -355,7 +359,7 @@ async function verifyOccasionPointer(browser, base) {
     await page.mouse.down();
     await page.mouse.up();
     const choice = page.locator('dialog.create-dialog[open] .create-choice--greeting');
-    const templatePath = '/design/new?selectedSet=grad-yearbook&type=greeting';
+    const templatePath = '/design/new?selectedSet=meetup-garden-keepsake&type=greeting';
     assert.equal(await choice.getAttribute('href'), templatePath);
     await choice.click();
     await page.waitForURL(new URL(templatePath, base).href);
@@ -363,7 +367,7 @@ async function verifyOccasionPointer(browser, base) {
     await page.locator('[data-guest-choice="login"]').click();
     await page.waitForURL(new URL('/login', base).href);
     const destination = await page.evaluate(() => JSON.parse(sessionStorage.getItem('momevia:auth-return')).path);
-    assert.equal(new URL(destination, base).searchParams.get('selectedSet'), 'grad-yearbook');
+    assert.equal(new URL(destination, base).searchParams.get('selectedSet'), 'meetup-garden-keepsake');
     assert.equal(new URL(destination, base).searchParams.get('type'), 'greeting');
   } finally {
     await page.close();

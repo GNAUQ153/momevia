@@ -96,6 +96,7 @@ function effectsPanel(api, set) {
     design.backgroundEffect ??= cardBackgroundEffect(design);
     const opening = cardOpeningEffects(design);
     design.openEffect.kind = opening[0] ?? 'none';
+    if (!opening.length) delete design.openEffect.kinds;
     if (field === 'openEffect' && key === 'kind') {
       design.openEffect.kind = value;
       delete design.openEffect.kinds;
@@ -118,7 +119,7 @@ function effectsPanel(api, set) {
     if (isOpening) input.addEventListener('change', api.previewOpening);
     return set.add({ node: control.node, update(design) {
       control.update(design);
-      control.node.hidden = isOpening && ['none', 'tear-strip'].includes(opening(design));
+      control.node.hidden = isOpening && opening(design) === 'none';
       input.setAttribute('aria-valuetext', format(toPercent(read(design))));
     } });
   };
@@ -152,7 +153,10 @@ function effectsPanel(api, set) {
     api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
     section(null,
       set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
-        read: opening, write: value => { if (opening(api.design()) !== value) selectOpening(value); } }), api, 'effect')),
+        read: opening, closeOnSelect: false, write: value => {
+          if (opening(api.design()) === value) api.previewOpening();
+          else selectOpening(value);
+        } }), api, 'effect')),
       set.add({ node: help, update(design) {
         help.hidden = opening(design) !== 'ink-reveal' || pageViewCard(design, entryPage(design)).elements
           .some(item => item.type === 'text' && !item.hidden && api.text(item)?.trim());

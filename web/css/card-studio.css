@@ -453,78 +453,10 @@
   box-shadow: 0 7px 18px rgb(60 36 44 / 38%);
 }
 
-.cs-opening-paper {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  pointer-events: none;
-}
-
-.cs-opening-fold {
-  position: absolute;
-  inset-block: 0;
-  box-sizing: border-box;
-  width: 50%;
-  border: 1px solid color-mix(in srgb, var(--opening-accent) 36%, var(--opening-paper));
-  box-shadow: 0 0 9px rgb(49 32 39 / 28%);
-  backface-visibility: hidden;
-}
-
 .cs-el__text[data-paper-opening="ink-reveal"] {
-  mask-image: radial-gradient(ellipse, black 42%, transparent 70%),
-    radial-gradient(ellipse, black 35%, transparent 68%), radial-gradient(ellipse, black 44%, transparent 70%);
-  mask-position: 12% 45%, 51% 64%, 86% 42%;
+  mask-image: linear-gradient(100deg, black 44%, rgb(0 0 0 / 86%) 48%, transparent 55%);
+  mask-size: 240% 100%;
   mask-repeat: no-repeat;
-}
-
-.cs-opening-fold::before {
-  position: absolute;
-  inset: 5% 9%;
-  border-block: 1px solid color-mix(in srgb, var(--opening-accent) 55%, var(--opening-paper));
-  content: '';
-}
-
-.cs-opening-fold--left {
-  inset-inline-start: 0;
-  transform-origin: left center;
-  background: linear-gradient(90deg, var(--opening-paper) 75%, color-mix(in srgb, var(--opening-paper) 82%, #30212a));
-}
-
-.cs-opening-fold--right {
-  inset-inline-end: 0;
-  transform-origin: right center;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--opening-paper) 94%, #30212a), var(--opening-paper) 33%);
-}
-
-.cs-env[data-tear-strip]:not(.is-opening, .is-open, [data-tearing])::after,
-.cs-opening-paper[data-paper-opening="tear-strip"] {
-  position: absolute;
-  inset: 32% 7% auto;
-  height: 11%;
-  content: '';
-  pointer-events: none;
-}
-
-.cs-env[data-tear-strip]::after,
-.cs-env > .cs-opening-paper[data-paper-opening="tear-strip"] {
-  transform: translateZ(7px);
-  backface-visibility: hidden;
-}
-
-.cs-env[data-tear-strip]::after,
-.cs-opening-tear__edge,
-.cs-opening-tear__tail {
-  border-block: 1px dashed color-mix(in srgb, var(--opening-accent) 65%, #28212a);
-  border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--opening-paper) 80%, var(--opening-accent)) 92%,
-    color-mix(in srgb, var(--opening-accent) 45%, var(--opening-paper)) 92%);
-  box-shadow: 0 1px 3px rgb(44 27 30 / 27%);
-}
-
-.cs-opening-tear__edge,
-.cs-opening-tear__tail {
-  position: absolute;
-  inset: 0;
 }
 
 .cs-insert--sticker {
@@ -2693,6 +2625,39 @@ button.cs-prize-spin {
   container-type: size;
 }
 
+.cs-paper-surprise[data-effect="wedding-rings"] {
+  transform: translateZ(8px);
+  backface-visibility: hidden;
+}
+
+.cs-ring-pair {
+  position: absolute;
+  top: 68%;
+  left: 50%;
+  filter: drop-shadow(0 2px 1px rgb(57 27 10 / 27%)) drop-shadow(0 5px 6px rgb(45 19 9 / 20%));
+}
+
+.cs-ring-pair > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cs-ring-reflection,
+.cs-ring-sweep {
+  position: absolute;
+  inset: 0;
+}
+
+.cs-ring-reflection {
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+.cs-ring-sweep {
+  background: linear-gradient(115deg, transparent 31%, rgb(255 252 226 / 12%) 43%, rgb(255 255 255 / 58%) 49%, transparent 60%);
+}
+
 .cs-ambient {
   position: absolute;
   inset: 0;
@@ -3134,20 +3099,7 @@ button.cs-prize-spin {
 }
 
 .cs-item__card[data-paper-opening="paper-popup"] {
-  overflow: visible;
-  transform-style: preserve-3d;
-  transform-origin: center bottom;
-}
-
-.cs-popup-foot {
-  position: absolute;
-  inset: 66% 0 0;
-  transform-origin: center bottom;
-  background-image: linear-gradient(to top, rgb(54 28 40 / 24%), transparent 40%, rgb(255 255 255 / 25%));
-  border: 1px solid rgb(54 28 40 / 14%);
-  box-shadow: 0 4px 12px rgb(54 28 40 / 25%);
-  border-radius: inherit;
-  pointer-events: none;
+  transform-origin: 50% 80%;
 }
 
 /* Nút quay lại phong thư: nút tròn ở góc trên bên trái, cùng kiểu với nút nhạc ở góc phải. */
@@ -4033,6 +3985,16 @@ body.is-designing:has(.cs-workspace) {
   width: 24px;
   height: 24px;
   object-fit: contain;
+}
+
+.cs-choice__effect > .cs-wedding-rings {
+  width: 30px;
+}
+
+.cs-effect-thumbnail > .cs-wedding-rings {
+  width: 36px;
+  height: auto;
+  filter: drop-shadow(0 1px 1px rgb(29 14 6 / 45%));
 }
 
 .cs-effects .cs-choices .cs-choice[role][aria-checked="true"] {

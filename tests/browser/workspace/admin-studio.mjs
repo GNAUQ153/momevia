@@ -29,6 +29,15 @@ export async function runAdminStudioBrowser(base, cookie) {
       await popup.locator('[data-create-dialog-close]').click();
     }
 
+    const birthday = page.locator('[data-occasions] [data-occasion="birthday"]');
+    await birthday.locator('.landing-occasion').hover();
+    await birthday.getByRole('link', { name: 'Kỷ niệm sinh nhật', exact: true }).click();
+    await page.waitForURL(base + '/admin/studio-catalog/set/birthday-photo-keepsake/edit');
+    await page.locator('.cs-studio .cs-env').first().waitFor();
+    assert.equal(await page.locator('.cs-topbar .editor-title').inputValue(), 'Kỷ niệm sinh nhật');
+    assert.equal((await action('publish').innerText()).trim(), 'Xuất bản mẫu');
+    assert.equal(await popup.count(), 0);
+
     // "Dùng bộ này" dựng mẫu mới từ bộ đã chọn, lưu rồi xuất bản.
     await page.goto(base + '/explore');
     const use = page.locator('.design-sets-results [data-design-set-name][href*="selectedSet=cherry-post"]');

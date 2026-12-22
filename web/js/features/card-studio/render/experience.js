@@ -16,8 +16,9 @@ import { confettiBurst, renderRandomGift } from './paper/random-gift.js';
 import { applyBackground, html, svg } from './paint.js';
 import { EnvelopeSounds } from './media/sfx.js';
 import { watchCountdowns } from './paper/utilities.js';
-import { isPaperOpening, playCardOpening, playPocketPopup, playTearStrip } from './effects/paper-openings.js';
+import { playInkReveal, playPocketPopup } from './effects/paper-openings.js';
 import { playPaperSurprise } from './effects/paper-surprises.js';
+import { playWeddingRings, weddingRingsImage } from './effects/wedding-rings.js';
 import { playGiltPetalBurst } from './effects/gilt-petal-burst.js';
 import { playButterflies } from './effects/butterfly-flight.js';
 import { boxingGloveImage, playBoxingGlove } from './effects/boxing-glove.js';
@@ -214,31 +215,33 @@ export class CardExperience {
     return this.#envelope;
   }
 
+  #setDocument(document) {
+    const [opening] = cardOpeningEffects(document.cardStudio);
+    if (!this.#design || cardOpeningEffects(this.#design)[0] !== opening) {
+      this.#flowerPlayback?.abort();
+      this.#effectPlayback?.abort();
+      if (opening === 'boxing-glove' && !reducedMotion()) boxingGloveImage();
+      if (opening === 'wedding-rings' && !reducedMotion()) weddingRingsImage();
+    }
+    this.#document = document;
+    this.#design = document.cardStudio;
+    if (opening && isFlowerBloom(opening)) {
+      if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
+    } else {
+      this.#flowerTextures = null;
+    }
+  }
+
   // Dựng lại từ dữ liệu (Studio gọi mỗi khi thiết kế đổi): giữ trạng thái mở/xoay hiện tại.
   render(document) {
     const focus = this.element.ownerDocument.activeElement;
     const focusedItem = this.#inserts.find(node => node.contains(focus))?.dataset.item;
     const focusedSeal = this.#envelope.body.contains(focus) && focus.matches('.cs-env__seal, .cs-env__open-surface');
-    if (JSON.stringify(this.#design && cardOpeningEffects(this.#design)) !== JSON.stringify(cardOpeningEffects(document.cardStudio))) {
-      this.#flowerPlayback?.abort();
-      this.#effectPlayback?.abort();
-      if (cardOpeningEffects(document.cardStudio).includes('boxing-glove') && !reducedMotion()) boxingGloveImage();
-    }
-    this.#document = document;
-    this.#design = document.cardStudio;
-    if (cardOpeningEffects(this.#design).some(isFlowerBloom)) {
-      if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
-    } else {
-      this.#flowerTextures = null;
-    }
+    this.#setDocument(document);
     if (this.#options.paintBackground !== false) applyBackground(this.element, this.#design.background, this.#options.assetUrl);
     this.element.dataset.mode = this.#design.mode;
     this.#music.render(this.#design, this.#options.assetUrl);
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
-    const tearStrip = cardOpeningEffects(this.#design).includes('tear-strip');
-    this.#envelope.body.toggleAttribute('data-tear-strip', tearStrip);
-    this.#envelope.body.style.setProperty('--opening-paper', tearStrip ? this.#design.envelope.color : '');
-    this.#envelope.body.style.setProperty('--opening-accent', tearStrip ? this.#design.seal.color : '');
     this.#renderItems();
     this.#renderCover();
     if (focusedItem && this.#viewer.hidden && this.opened) {
@@ -346,21 +349,9 @@ export class CardExperience {
       const tilt = Math.abs(Math.sin(angle)) * node.offsetWidth / 2;
       top = Math.min(top, items.offsetTop + node.offsetTop - rise * node.offsetHeight - tilt);
     }
-    if (this.#cardItem && cardOpeningEffects(this.#design).includes(CARD_PAPER_POPUP) && !reducedMotion()) {
-      top = Math.min(top, items.offsetTop + this.#popupCardTop(this.#cardItem, this.#envelope.insertOrigin));
-    }
     // 0.41: chỗ cho nắp mở và thiệp ở vị trí mặc định; thêm 6% cho bóng đổ.
     const lift = Math.min(1.1, Math.max(.41, -top / width + .06));
     this.element.style.setProperty('--scene-lift', lift.toFixed(3));
-  }
-
-  #popupCardTop(card, mouth) {
-    const { items, body } = this.#envelope;
-    const center = items.offsetLeft + mouth.x;
-    const half = card.offsetWidth / 2;
-    const edge = Math.min(this.#envelope.pocketLipAt(center - half), this.#envelope.pocketLipAt(center + half));
-    // Leave room for the foot to unfold above the pocket.
-    return edge - items.offsetTop - card.offsetHeight - body.clientWidth * .045;
   }
 
   #renderCover() {
@@ -556,6 +547,7 @@ export class CardExperience {
     const [openingKind] = kinds;
     const riseSpin = openingKind === CARD_RISE_SPIN;
     const paperPopup = openingKind === CARD_PAPER_POPUP;
+    const paperOpening = paperPopup || openingKind === 'ink-reveal';
     const { intensity } = this.#design.openEffect;
     const openingEffects = [];
     // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
@@ -584,10 +576,6 @@ export class CardExperience {
         calm ||= reducedMotion();
       }
       const sound = !jackSelected && this.#design.openEffect.sound && !calm && !silent;
-      if (!calm && openingKind === 'tear-strip') {
-        await playTearStrip(this.#envelope.body, this.#design.envelope.color, this.#design.seal.color, signal);
-        if (this.#opening !== opening) return;
-      }
       if (reveal && !riseSpin && !paperPopup && !calm) this.#leanBack();
       if (sound) {
         this.#sounds.seal();
@@ -603,6 +591,8 @@ export class CardExperience {
             if (kind === 'butterfly-flock' || kind === 'boxing-glove') {
               const play = kind === 'boxing-glove' ? playBoxingGlove : playButterflies;
               openingEffects.push(play(this.element, this.#envelope, { kind, intensity }, signal));
+            } else if (kind === 'wedding-rings') {
+              openingEffects.push(playWeddingRings(this.#envelope.body, intensity, signal));
             } else if (kind === 'gilt-petal-burst') {
               openingEffects.push(playGiltPetalBurst(this.element, this.#envelope.body, intensity, signal));
             } else if (isFlowerBloom(kind)) {
@@ -622,7 +612,9 @@ export class CardExperience {
         if (this.#opening !== opening || signal.aborted) return;
         if (jackAudio) this.#music.release(jackAudio);
       }
-      this.#ambienceActive = !quiet;
+      if (paperOpening) calm ||= reducedMotion();
+      const deferAmbience = paperOpening && !calm;
+      this.#ambienceActive = !quiet && !deferAmbience;
       if (this.#ambienceActive) this.#renderAmbience();
       this.#envelope.items.classList.add('is-risen');
       clearInterval(this.#insertClock);
@@ -634,23 +626,29 @@ export class CardExperience {
         if (openingKind) void this.#surprise(openingKind);
         // Start just behind the V of the front pocket and fan out to the saved layout.
         const mouth = this.#envelope.insertOrigin;
+        const insertDelay = paperPopup && this.#cardItem ? (compact ? 150 : 200) : 0;
         const animations = this.#inserts.map((node, index) => {
           if (paperPopup && node === this.#cardItem) {
-            return playPocketPopup(node, pageViewCard(this.#design, this.#entryPage()), {
-              mouth, top: this.#popupCardTop(node, mouth), intensity, compact, signal,
-            });
+            return playPocketPopup(node, { mouth, intensity, compact, signal });
           }
-          return riseFromPocket(node, index, mouth, compact, reveal && !riseSpin && node === this.#cardItem).finished;
+          const spring = reveal && !riseSpin && !paperOpening && node === this.#cardItem;
+          return riseFromPocket(node, index, mouth, compact, spring, insertDelay).finished;
         });
-        if (isPaperOpening(openingKind) && openingKind !== 'tear-strip') {
-          const effect = playCardOpening(this.#cardItem?.querySelector('.cs-item__card'), pageViewCard(this.#design, this.#entryPage()),
-            { kind: openingKind, intensity, delay: compact ? 360 : 450, signal });
-          if (effect) openingEffects.push(effect);
+        if (openingKind === 'ink-reveal' && this.#cardItem) {
+          const effect = playInkReveal(this.#cardItem, pageViewCard(this.#design, this.#entryPage()),
+            { intensity, delay: compact ? 360 : 450, signal });
+          if (effect) animations.push(effect);
         }
         if (sound && this.#cardItem) this.#sounds.pop();
         await Promise.all(animations);
       }
       if (this.#opening !== opening) return;
+      // Let the paper settle before the background starts moving over the printed face.
+      if (deferAmbience) {
+        this.#ambienceActive = true;
+        if (this.#viewer.hidden) this.#renderAmbience();
+        calm ||= reducedMotion();
+      }
       this.#envelope.items.classList.add('is-settled');
       this.#envelope.enableClose();
       if (quiet) return;
@@ -658,7 +656,7 @@ export class CardExperience {
       if (reveal && this.#viewer.hidden) {
         // Để người nhận kịp thấy thiệp nằm trên phong thư (và hiệu ứng bất ngờ) rồi mới phóng to.
         if (openingEffects.length) await Promise.all(openingEffects);
-        else if (!calm && !riseSpin && !paperPopup && !isPaperOpening(openingKind)) await new Promise(resolve => globalThis.setTimeout(resolve, kinds.length ? 700 : 260));
+        else if (!calm && !riseSpin && !paperOpening) await new Promise(resolve => globalThis.setTimeout(resolve, kinds.length ? 700 : 260));
         if (this.#opening !== opening || !this.#viewer.hidden) return;
         await this.#revealCard(calm, focus);
         return;
@@ -726,9 +724,9 @@ export class CardExperience {
 
   // Studio can change the ambient layers while the flap and inserts are moving.
   // Keep their animated nodes attached instead of rebuilding the envelope.
-  updateEffects(document) {
-    this.#document = document;
-    this.#design = document.cardStudio;
+  updateEffects(document, { openingChanged = false } = {}) {
+    this.#setDocument(document);
+    if (openingChanged && !this.#ambienceActive) return;
     this.#ambienceActive = true;
     this.#renderAmbience();
   }
@@ -788,7 +786,7 @@ export class CardExperience {
   }
 
   // Đóng phong thư về trạng thái ban đầu (Studio/Xem trước).
-  reset({ restoreFocus = true, animateSeal = false } = {}) {
+  reset({ restoreFocus = true, animateSeal = false, keepAmbience = false } = {}) {
     clearInterval(this.#insertClock);
     this.#effectPlayback?.abort();
     this.#flowerPlayback?.abort();
@@ -797,8 +795,10 @@ export class CardExperience {
     this.#opening = null;
     this.#closing = null;
     this.#envelopePresented = false;
-    this.#ambienceActive = false;
-    this.#ambience.reset();
+    if (!keepAmbience) {
+      this.#ambienceActive = false;
+      this.#ambience.reset();
+    }
     this.#music.stop();
     this.#lean?.cancel();
     this.#lean = null;

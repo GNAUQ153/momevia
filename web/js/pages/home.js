@@ -131,12 +131,12 @@ export function createHomeViews({ buttonLink }) {
 
   function home() {
     return `${hero()}
-      ${renderOccasions()}
       ${renderHorizonYear()}
-      ${renderPurposeShowcase()}
-      <div data-home-featured></div>
       ${steps()}
+      ${renderPurposeShowcase()}
+      ${renderOccasions()}
       ${seasonCollection()}
+      <div data-home-featured></div>
       ${faq()}
       ${closing()}`;
   }

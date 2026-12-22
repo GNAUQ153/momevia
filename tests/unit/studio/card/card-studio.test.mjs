@@ -11,7 +11,7 @@ import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTempla
 import { retiredReferenceStickers } from '../../../../web/js/shared/card-studio/reference-stickers.js';
 import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/occasion-photos.js';
 import { letteringFonts } from '../../../../web/js/shared/card-studio/media/fonts.js';
-import { pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
+import { OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
 import { CARD_FONTS } from '../../../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../../../web/js/shared/card-studio/random-gift.js';
@@ -131,10 +131,28 @@ test('Multiple opening effects are preserved in published cards and validated', 
   assert.throws(() => validateDocument(doc), /openEffect.kinds/);
 });
 
+test('Retired paper openings remain readable but play the standard opening', () => {
+  for (const kind of ['gatefold', 'tear-strip']) {
+    assert(!OPENING_EFFECTS.includes(kind));
+    const design = createCardDesign();
+    design.openEffect = { kind, intensity: 2, sound: false };
+    for (const legacyList of [false, true]) {
+      if (legacyList) {
+        design.openEffect.kinds = [kind];
+        design.backgroundEffect = { kinds: ['petals'], intensity: 1 };
+      }
+      const published = publicDocument(validateDocument(documentWith(design))).cardStudio;
+      assert.equal(published.openEffect.kind, kind);
+      assert.deepEqual(cardOpeningEffects(published), []);
+      assert.deepEqual(cardBackgroundEffect(published).kinds, legacyList ? ['petals'] : []);
+    }
+  }
+});
+
 test('Paper and card entrance effects keep their selection through publication and stay out of background effects', () => {
   const design = createCardDesign();
   const doc = documentWith(design);
-  for (const kind of ['gatefold', 'tear-strip', 'ink-reveal', 'paper-popup', 'rise-spin']) {
+  for (const kind of ['ink-reveal', 'paper-popup', 'rise-spin']) {
     design.openEffect = { kind, intensity: 2, sound: false };
     validateDocument(doc);
     const published = publicDocument(doc).cardStudio;

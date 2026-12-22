@@ -3,6 +3,7 @@ import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES } from '../../..
 import { letteringFonts } from '../../../web/js/shared/card-studio/media/fonts.js';
 import { audioLibraryDefaults } from '../designs/music-library.service.mjs';
 import { CATALOG_PLACEMENTS } from './validation.mjs';
+import { studioOccasionSets } from './occasion-sets.mjs';
 
 const locales = ['vi', 'en'];
 const copy = key => Object.fromEntries(locales.map(locale => [locale, serverText(locale, key)]));
@@ -33,6 +34,7 @@ export function studioCatalogDefaults() {
       name: copy('cardStudio.template.' + set.id + '.name'), description: copy('cardStudio.template.' + set.id + '.note'),
       mode: set.mode, topics: set.themes, definition: { type: 'builtin', templateId: set.id },
     })),
+    ...studioOccasionSets().map(({ id, ...set }, order) => seed('set', id, CARD_TEMPLATES.length + order, set)),
     ...STICKERS.map((sticker, order) => seed('sticker', sticker.id, order, {
       name: copy('cardStudio.sticker.' + sticker.id), topics: sticker.themes, placements: sticker.placements ?? CATALOG_PLACEMENTS,
       definition: { type: 'builtin', stickerId: sticker.id, animated: Boolean(sticker.motion), thumbnail: sticker.src ?? null },

@@ -262,21 +262,22 @@ function mountHome() {
   mountHomeGuide(main, signal);
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
-  mountOccasionCards(main, signal);
-  mountHorizon(main, { signal });
+  const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  const identity = loadIdentity().catch(() => {});
+  mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
+  mountHorizon(main, { signal, catalog });
   mountPurposeShowcase(main, signal);
   const heroEnvelope = main.querySelector('[data-hero-card]');
-  void api.get('/designs/studio-catalog?kind=set', { signal })
-    .catch(() => null)
+  void catalog
     .then(catalog => mountHeroCard(heroEnvelope, signal, catalog?.sets?.find(set => set.id === 'cherry-post') ?? 'cherry-post'))
     .catch(() => { });
   mountSeasonSnow(main.querySelector('.landing-season'), signal);
   const seasonEnvelope = main.querySelector('[data-season-envelope]');
   void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => { });
   void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
-  loadIdentity().then(() => {
+  void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
-  }, () => { });
+  });
   return {
     dispose() {
       lifetime.abort();

@@ -1,3 +1,26 @@
+## Unreleased - Khám phá thiệp trên trang chủ
+
+- Thêm tiêu đề Kho thiệp phía trên hai hàng mẫu. Hiển thị hai hàng thiệp trên nền dịu theo chế độ sáng hoặc tối với một nút Mở kho thiệp. Người xem có thể vuốt và mở thử từng mẫu. Đặt kho thiệp ngay sau phần mở đầu, tiếp đến là hướng dẫn, thiệp theo mục đích, thiệp theo dịp và bộ sưu tập.
+
+## Unreleased - Đôi nhẫn giao duyên
+
+- Dùng cùng hình đôi nhẫn vàng đan nhau trong danh sách hiệu ứng và trên phong bì. Ánh sáng lướt qua hai nhẫn khi mở thiệp.
+
+## Unreleased - Xem thử hiệu ứng trong Studio
+
+- Giữ nguyên phong bì và nội dung thiệp khi đổi hiệu ứng mở. Bấm lại hiệu ứng đang chọn để phát lại ngay trên thiệp.
+- Giữ danh sách hiệu ứng mở thiệp và vị trí cuộn khi chọn hoặc phát lại để có thể thử liên tiếp nhiều hiệu ứng.
+
+## Unreleased - Hiệu ứng mở thiệp giấy
+
+- Gỡ hai lựa chọn Mở nếp gấp và Xé theo đường răng cưa trong Studio. Thiệp cũ dùng hai hiệu ứng này sẽ mở theo cách thông thường.
+- Thiệp pop-up dựng lên từ trong túi phong bì và dừng ở vị trí đã sắp. Chữ hiện bằng mực lần lượt từ trái sang phải.
+
+## Unreleased - Mẫu thiệp theo dịp trên trang chủ
+
+- Hiển thị mẫu đã xuất bản từ kho Studio trong mục chọn dịp, mở đúng mẫu khi chọn và bổ sung các biến thể còn thiếu.
+- Mở thẳng mẫu đã chọn trên trang chủ trong Studio mẫu khi quản trị viên bấm ảnh.
+
 ## Unreleased - Tổ chức lại cấu trúc Momevia (2026-12-21)
 
 - Tách phụ thuộc vòng giữa các module backend, tầng web và Card Studio.

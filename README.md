@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Danh sách Danh mục Card Studio của Admin chuyển từ các thẻ rời sang một bảng dữ liệu phẳng: một khung viền, hàng ngăn bằng đường mảnh, tô nhẹ khi rê chuột. Đầu bảng chữ in hoa trên nền tím nhạt. Cột thao tác thẳng hàng ở mọi dòng, nút không còn xuống hàng.
-- Thêm số mục theo bộ lọc (kèm trang hiện tại) phía trên bảng, và cột Cập nhật (ngày sửa gần nhất; mục mặc định chưa từng sửa hiện "–").
-- Thẻ Bộ thiết kế/Sticker/Chủ đề/Tài nguyên đổi sang kiểu gạch chân màu tím của admin, thay cho nền xanh lá lệch tông; trên điện thoại vuốt ngang được.
-- Nút "Mở" đổi thành "Chi tiết". Ẩn và Khôi phục là nút chữ nhẹ, Xuất bản mang màu nhấn. Dòng "Có chỉnh sửa chưa công bố" tô màu nổi để dễ thấy.
+- Trang /admin có header riêng, tách khỏi header khách: logo, nhãn "Quản trị", nút "Xem trang khách", chế độ sáng/tối, ngôn ngữ và tài khoản. Bỏ menu khách, dải thông báo, footer và đèn lễ hội trong khu quản trị. Trên điện thoại header chỉ còn biểu tượng, vừa cả màn hình 320px. Trang khách và trình thiết kế mẫu không đổi.
+- Khu quản trị dùng hết chiều rộng màn hình, thanh bên bám cạnh trái thay vì để khoảng trống. Thanh bên thu gọn được về dạng chỉ còn biểu tượng (rê chuột hiện tên trang), trình duyệt nhớ lựa chọn cho lần sau. Trên điện thoại vẫn là menu "Điều hướng quản trị" như cũ.
+- Danh mục Card Studio: ô Lọc trạng thái hẹp lại, ô tìm kiếm có gợi ý "Nhập tên hoặc mã, ví dụ cherry-post". Hàng đang rê chuột có vạch tím bên trái. Nút Ẩn chuyển vào menu ba chấm của từng hàng (Esc hoặc bấm ra ngoài để đóng). Bấm tiêu đề cột Cập nhật để xếp mới nhất, cũ nhất hoặc về thứ tự mặc định; lựa chọn giữ trên đường dẫn. Mục chưa từng sửa luôn nằm cuối.
+- Gộp các quy tắc CSS bị đè giữa admin-workspace.css và admin-console.css (thanh bên cũ màu xanh bị ghi đè hoàn toàn) và gộp các selector lặp trong bảng danh mục. Không đổi giao diện các trang admin khác.
 
 **Các commit gần nhất trên `main`:**
 
+- `1261455` - test(admin): wait for the collapsed sidebar layout before measuring (2026-12-23)
+- `457441f` - feat(admin): dedicated admin layout with collapsible sidebar and catalog row menu (2026-12-23)
 - `bda8a50` - chore(admin): remove the unused template JSON package import and export (2026-12-23)
 - `476260f` - feat(admin): flat data table layout for the Card Studio catalog (2026-12-23)
 - `1ea229d` - feat(studio): resize large photos, paste images, photo transparency and liner images (2026-12-23)
 - `b3ca2ae` - fix(security): accept CSP violation reports sent with Origin null (2026-12-23)
-- `1dcee4f` - feat(studio): remove the unused crocodile print entirely (2026-12-23)
-- `e66d7c7` - chore(db): delete retired leather pattern and background rows from studio catalog (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

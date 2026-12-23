@@ -15,7 +15,8 @@ export async function runAdminStudioBrowser(base, cookie) {
     const errors = [], planRequests = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
-      if (page.url().includes('/design/') && request.url().includes('/card-plan')) planRequests.push(request.url());
+      // Chỉ đếm lời gọi API gói thiệp; tệp mã tĩnh card-plan.js/css tải từ bộ nhớ đệm hay không tùy lượt chạy.
+      if (page.url().includes('/design/') && request.url().includes('/api/designs/card-plan')) planRequests.push(request.url());
     });
     const action = name => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');

@@ -1,3 +1,11 @@
+## Unreleased - Bảng dữ liệu phẳng cho Danh mục Card Studio (2026-12-23)
+
+- Danh sách Danh mục Card Studio của Admin chuyển từ các thẻ rời sang một bảng dữ liệu phẳng: một khung viền, hàng ngăn bằng đường mảnh, tô nhẹ khi rê chuột. Đầu bảng chữ in hoa trên nền tím nhạt. Cột thao tác thẳng hàng ở mọi dòng, nút không còn xuống hàng.
+- Thêm số mục theo bộ lọc (kèm trang hiện tại) phía trên bảng, và cột Cập nhật (ngày sửa gần nhất; mục mặc định chưa từng sửa hiện "–").
+- Thẻ Bộ thiết kế/Sticker/Chủ đề/Tài nguyên đổi sang kiểu gạch chân màu tím của admin, thay cho nền xanh lá lệch tông; trên điện thoại vuốt ngang được.
+- Nút "Mở" đổi thành "Chi tiết". Ẩn và Khôi phục là nút chữ nhẹ, Xuất bản mang màu nhấn. Dòng "Có chỉnh sửa chưa công bố" tô màu nổi để dễ thấy.
+- Dải Nhập gói mẫu (.json) thu gọn thành một hàng viền nét đứt. Dùng được ở chế độ sáng, tối và trên điện thoại.
+
 ## Unreleased - Ảnh trong Studio và trang thiệp tiếp theo (2026-12-23)
 
 - Ảnh lớn hơn 2 MB (thường là ảnh chụp điện thoại) không còn bị từ chối: Studio tự thu nhỏ trên máy (cạnh dài tối đa 2560px, WebP) rồi mới tải lên, kể cả ở khung chỉnh ảnh. Ảnh GIF/AVIF/BMP mà trình duyệt đọc được cũng được chuyển sang WebP. Máy chủ vẫn giữ giới hạn 2 MB như cũ.

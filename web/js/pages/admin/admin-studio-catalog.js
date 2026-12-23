@@ -36,6 +36,9 @@ const imageField = () => field(label('file'), '<input type="file" name="file" ac
 const input = (name, value = '', properties) => inputMarkup({ name, value, ...properties });
 const textarea = (name, value) => textareaMarkup({ name, rows: 2, maxlength: 1000 }, value);
 const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
+// Cột Cập nhật: chỉ ngày, giờ đầy đủ khi rê chuột. Mục mặc định chưa từng sửa mang mốc 1970 nên hiện "–".
+const updated = value => Date.parse(value) > 0
+  ? `<time datetime="${e(value)}" title="${e(date(value))}">${text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium' } } })}</time>` : '–';
 // Ẩn mọi chỗ nhập/hiện giá khi chưa bán lẻ; không gửi trường giá nên giá đã lưu được giữ nguyên.
 const canPrice = kind => catalogPricingVisible && kinds.includes(kind);
 const catalogPrice = value => value == null ? label('priceUnset') : priceText(value);
@@ -78,9 +81,13 @@ function catalogPrices(item, editable = false) {
 
 function listMarkup(items, pagination, canWrite, canPublish) {
   const priced = items.length && canPrice(items[0].kind);
-  return `${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
+  // Đầu bảng: tổng số mục theo bộ lọc, kèm trang hiện tại khi có nhiều trang.
+  const count = items.length ? `<p class="catalog-entry-count">${label('resultCount', { count: pagination.total ?? items.length })}${
+    pagination.totalPages > 1 ? ' · ' + label('resultPage', { page: pagination.page, total: pagination.totalPages }) : ''}</p>` : '';
+  return `${count}${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
     <div role="row" class="catalog-entry-head"><span role="columnheader">${label('nameColumn')}</span>
       <span role="columnheader">${text('admin.accounts.status')}</span>
+      <span role="columnheader">${label('updatedColumn')}</span>
       ${priced ? `<span role="columnheader">${label('price')}</span>` : ''}<span role="columnheader">${text('admin.accounts.action')}</span></div>${items.map(item =>
     `<div role="row" class="catalog-entry-row" data-catalog-row="${e(item.id)}">
       <div role="rowheader" class="admin-catalog-entry">
@@ -89,7 +96,8 @@ function listMarkup(items, pagination, canWrite, canPublish) {
       </div>
       <div role="cell" class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
         <small>${label('revision')} ${item.revision}</small>
-        ${hasNewDraft(item) ? `<small>${label('unpublishedEdits')}</small>` : ''}</div>
+        ${hasNewDraft(item) ? `<small class="catalog-entry-pending">${label('unpublishedEdits')}</small>` : ''}</div>
+      <div role="cell" class="catalog-entry-updated">${updated(item.updatedAt)}</div>
       ${priced ? `<div role="cell" class="catalog-row-price">${catalogPrices(item, canWrite)}</div>` : ''}
       <div role="cell" class="catalog-entry-actions">
         ${canWrite && item.kind === 'set' ? editDesign(item) : ''}

@@ -1,3 +1,8 @@
+## Unreleased - Nhận báo cáo CSP có Origin null (2026-12-23)
+
+- Sửa lỗi báo cáo vi phạm CSP bị từ chối (403): trình duyệt gửi báo cáo kèm "Origin: null" vì trang dùng Referrer-Policy no-referrer, nên log Railway không có dòng csp-violation nào dù có vi phạm.
+- Chỉ riêng /api/designs/csp-report nhận Origin null; nguồn lạ và mọi POST khác có Origin null vẫn bị chặn. Sau khi deploy Railway, đếm lại vài ngày log csp-violation rồi mới chuyển CSP sang chặn thật.
+
 ## Unreleased - Nút chuyển trang và chia sẻ cho người nhận (2026-12-23)
 
 - Sửa lỗi ở thiệp nhiều trang: nút "Chia sẻ lên story" đè lên nút chuyển trang trong khung đọc của người nhận.

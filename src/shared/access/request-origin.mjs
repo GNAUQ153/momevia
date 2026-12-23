@@ -1,4 +1,5 @@
 import { HttpError } from '../http.mjs';
+import { CSP_REPORT_PATH } from '../csp.mjs';
 
 function originUrl(value) {
   // Validate the raw shape before URL normalization can collapse /a/.. or
@@ -17,8 +18,17 @@ export function parseAllowedOrigins(value = '') {
   }))];
 }
 
+// Báo cáo vi phạm CSP: trình duyệt gửi "Origin: null" vì trang dùng Referrer-Policy no-referrer.
+// Route này chỉ ghi một dòng log đã lược bớt, có giới hạn tốc độ, không dùng cookie hay ghi dữ liệu,
+// nên riêng nó nhận Origin null. Mọi POST khác vẫn từ chối Origin null.
+function isCspReport(req) {
+  const path = String(req.url || '').split('?', 1)[0];
+  return path === CSP_REPORT_PATH;
+}
+
 export function requireRequestOrigin(req, config) {
   const origin = req.headers.origin;
+  if (origin === 'null' && isCspReport(req)) return;
   // CLI và các callback server-to-server không gửi Origin.
   if (origin === undefined) {
     // Trình duyệt báo cross-site nhưng không có Origin: từ chối POST không rõ nguồn.

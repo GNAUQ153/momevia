@@ -101,12 +101,12 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các commit gần nhất trên `main`:**
 
+- `bda8a50` - chore(admin): remove the unused template JSON package import and export (2026-12-23)
 - `476260f` - feat(admin): flat data table layout for the Card Studio catalog (2026-12-23)
 - `1ea229d` - feat(studio): resize large photos, paste images, photo transparency and liner images (2026-12-23)
 - `b3ca2ae` - fix(security): accept CSP violation reports sent with Origin null (2026-12-23)
 - `1dcee4f` - feat(studio): remove the unused crocodile print entirely (2026-12-23)
 - `e66d7c7` - chore(db): delete retired leather pattern and background rows from studio catalog (2026-12-23)
-- `fee779f` - fix(recipient): put share button on the page navigation row so it no longer overlaps (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

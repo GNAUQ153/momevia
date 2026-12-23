@@ -78,6 +78,8 @@ export class CardExperience {
   #corner;
   #ambienceActive = false;
   #viewerCard;
+  // Trang đã tải trước (ảnh, phông chữ) cho thiệp đang mở, để chuyển trang không phải chờ tải.
+  #warmed = new WeakMap();
   #viewerKind = null;
   #pageId = null;
   #clock = null;
@@ -1298,6 +1300,38 @@ export class CardExperience {
     clearInterval(this.#clock);
     this.#clock = watchCountdowns(holder);
     this.#fitViewer();
+    if (navigation) this.#warmPages([pages[index + 1], pages[index - 1]]);
+  }
+
+  // Dựng sẵn trang kề bên ngoài màn hình (ẩn, không nhận thao tác) để trình duyệt tải trước ảnh và phông chữ;
+  // khi chuyển trang, bản dựng thật lấy lại từ bộ nhớ đệm nên hiện ngay. Chờ một nhịp để trang đang xem tải trước.
+  #warmPages(targets) {
+    const design = this.#design;
+    let warmed = this.#warmed.get(design);
+    if (!warmed) this.#warmed.set(design, warmed = new Set());
+    const ids = targets.map(page => page?.id).filter(id => id && id !== PAPER_ITEM_ID && !warmed.has(id));
+    if (!ids.length) return;
+    for (const id of ids) warmed.add(id);
+    setTimeout(() => {
+      if (this.#design !== design || !this.#viewer.isConnected) return;
+      for (const id of ids) {
+        const view = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
+          text: element => this.#options.text(this.#document, element) });
+        const page = view.render({ ...design, card: pageViewCard(design, id) });
+        // Bản đồ nhúng, video và âm thanh không cần tải trước.
+        for (const media of page.querySelectorAll('iframe, video, audio')) media.remove();
+        const shelf = html('div', 'cs-page-warm', page);
+        shelf.setAttribute('aria-hidden', 'true');
+        shelf.inert = true;
+        this.#viewer.append(shelf);
+        const images = [...shelf.querySelectorAll('img')];
+        const loaded = images.map(image => image.complete ? null
+          : new Promise(resolve => { image.addEventListener('load', resolve, { once: true }); image.addEventListener('error', resolve, { once: true }); }));
+        const fonts = globalThis.document?.fonts?.ready ?? Promise.resolve();
+        Promise.race([Promise.all([...loaded, fonts]), new Promise(resolve => setTimeout(resolve, 20000))])
+          .then(() => setTimeout(() => shelf.remove(), 1000));
+      }
+    }, 700);
   }
 
   #eventDetails() {

@@ -1,3 +1,13 @@
+## Unreleased - Ảnh trong Studio và trang thiệp tiếp theo (2026-12-23)
+
+- Ảnh lớn hơn 2 MB (thường là ảnh chụp điện thoại) không còn bị từ chối: Studio tự thu nhỏ trên máy (cạnh dài tối đa 2560px, WebP) rồi mới tải lên, kể cả ở khung chỉnh ảnh. Ảnh GIF/AVIF/BMP mà trình duyệt đọc được cũng được chuyển sang WebP. Máy chủ vẫn giữ giới hạn 2 MB như cũ.
+- Dán ảnh bằng Ctrl+V (⌘V) trong Studio: đang chọn một khung ảnh thì thay ảnh của khung, không thì thêm khung ảnh mới. Dán trong ô nhập vẫn là dán chữ, chép/dán phần tử trên thiệp vẫn như trước.
+- Thêm thanh Độ trong suốt (0–90%) cho khung ảnh trên thiệp; thiệp đã gửi hiển thị đúng độ trong suốt.
+- Lớp lót phong thư cho mọi người gửi (kể cả khách) tải ảnh riêng làm họa tiết, chỉnh được độ đậm, thu phóng và vị trí. Trước đây nút này chỉ hiện với tài khoản creator.
+- Khung đọc thiệp nhiều trang tải trước ảnh và phông chữ của trang kề bên, nên chuyển sang trang 2 hiện nội dung ngay thay vì chờ tải.
+- Bảng Nội dung và thiết kế ở trang Tổng quan admin dễ đọc hơn ở chế độ tối: số liệu, tiêu đề cột và liên kết dùng màu sáng.
+- Thêm trường opacity cho khung ảnh trong dữ liệu thiệp, nên deploy Railway trước, rồi tới Hostinger.
+
 ## Unreleased - Nhận báo cáo CSP có Origin null (2026-12-23)
 
 - Sửa lỗi báo cáo vi phạm CSP bị từ chối (403): trình duyệt gửi báo cáo kèm "Origin: null" vì trang dùng Referrer-Policy no-referrer, nên log Railway không có dòng csp-violation nào dù có vi phạm.

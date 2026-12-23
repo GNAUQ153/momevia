@@ -37,7 +37,7 @@ function envelopePanel(api, set) {
       } })),
     section(null,
       ...paperMenus(set, design => design.envelope, write),
-      surfaceControl(api, set, 'liner'),
+      surfaceControl(api, set, 'liner', { open: true }),
       folded('cardStudio.tf.section.liner', ...linerPanel(api, set))),
   ];
 }

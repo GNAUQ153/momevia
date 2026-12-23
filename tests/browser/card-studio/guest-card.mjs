@@ -14,6 +14,9 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
   const heading = 'Bản tạm · QA';
   await page.goto(base + '/design/new?selectedSet=cherry-post&type=greeting');
   await title.fill(heading);
+  // Lớp lót phong thư: mọi người gửi (kể cả khách) đều có nút tải ảnh riêng; ảnh mặt phong thư vẫn chỉ dành cho creator.
+  await page.locator('[data-creator-surface="liner"]').getByRole('button', { name: 'Tải ảnh lên', exact: true }).waitFor();
+  assert.equal(await page.locator('[data-creator-surface="envelope"]').count(), 0);
   const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } }).png().toBuffer();
   await page.locator('.cs-stage-tab[data-stage="card"]').click();
   await page.locator('.cs-editor .cs-el--image').first().click();

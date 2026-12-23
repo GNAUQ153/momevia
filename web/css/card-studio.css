@@ -7370,6 +7370,19 @@ body.is-designing:has(.cs-workspace) {
   border: 3px dotted #ae91a9;
 }
 
+/* Trang kề đang được tải trước: nằm ngoài màn hình, không ai nhìn thấy hay chạm vào. */
+.cs-page-warm {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
 .cs-page-nav {
   display: flex;
   align-items: center;

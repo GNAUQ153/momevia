@@ -132,8 +132,10 @@ export function creatorEnclosures(api) {
   return creatorOnly(api, row);
 }
 
-export function surfaceControl(api, set, target) {
-  if (!api.creatorLibrary && !api.design?.()?.[target]?.assetId) return null;
+// open: mọi người gửi đều tải được ảnh riêng lên bề mặt này (lót phong thư); không thì chỉ creator.
+// Nút "Thư viện của tôi" và tải ảnh về vẫn chỉ dành cho creator.
+export function surfaceControl(api, set, target, { open = false } = {}) {
+  if (!api.creatorLibrary && !open && !api.design?.()?.[target]?.assetId) return null;
   const isEffect = target === 'backgroundEffect';
   const title = copy(target);
   const control = html('div', 'cs-creator-surface');
@@ -201,13 +203,14 @@ export function surfaceControl(api, set, target) {
   const options = html('div', 'cs-creator-settings', html('div', 'cs-creator-row', preview, remove, download.node), ...fields.map(field => field.node));
   if (speed) options.append(speed.node);
   const buttons = html('div', 'cs-creator-row', picker, mine);
-  buttons.hidden = true;
-  let enabled = false;
-  control.hidden = true;
+  buttons.hidden = !open;
+  mine.hidden = open;
+  let enabled = open;
+  control.hidden = !open;
   void api.creatorLibrary?.then(client => {
     if (!client?.personal || api.signal.aborted) return;
     enabled = true;
-    buttons.hidden = control.hidden = false;
+    buttons.hidden = control.hidden = mine.hidden = false;
     if (animated) animated.node.hidden = false;
   });
   control.append(html('strong', 'cs-field__label', title));

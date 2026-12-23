@@ -771,12 +771,17 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+c');
     await page.keyboard.press('Escape');
     assert.equal(await selectedElement.count(), 0);
+    // Ctrl+V dán bản sao phần tử sau một nhịp (chờ xem bộ nhớ tạm có ảnh không), nên chờ số phần tử đổi.
+    const pastedCount = async expected => {
+      for (let tries = 0; tries < 50 && await cardElements.count() !== expected; tries++) await page.waitForTimeout(20);
+      assert.equal(await cardElements.count(), expected);
+    };
     await page.keyboard.press('Control+v');
-    assert.equal(await cardElements.count(), elementCount + 1);
+    await pastedCount(elementCount + 1);
     await page.keyboard.press('Control+x');
     assert.equal(await cardElements.count(), elementCount);
     await page.keyboard.press('Control+v');
-    assert.equal(await cardElements.count(), elementCount + 1);
+    await pastedCount(elementCount + 1);
     await page.keyboard.press('Delete');
 
     // Chọn nhiều: Ctrl+A chọn mọi phần tử, Ctrl+G gom nhóm (một bước hoàn tác), nhấn vào phần tử trong nhóm là chọn cả nhóm.
@@ -877,6 +882,38 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await uploadedImage.waitFor({ state: 'detached' });
     await page.keyboard.press('Control+v');
     assert.equal(await uploadedImage.getAttribute('src'), imageSource);
+
+    // Ảnh chụp quá 2 MB được thu nhỏ trên máy thành WebP rồi mới tải lên, thay vì báo lỗi.
+    const large = await sharp({ create: { width: 1200, height: 900, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 50 } } })
+      .png({ compressionLevel: 0 }).toBuffer();
+    assert(large.length > 2 * 1024 * 1024);
+    await studio.locator(`.cs-editor .cs-el--image:has(img[src="${imageSource}"])`).first().click();
+    const sent = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/assets'));
+    await panel.locator('input[type="file"][data-photo-upload]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: large });
+    const resized = await sent;
+    assert.equal(resized.headers()['content-type'], 'image/webp');
+    // Máy chủ trả 413 cho ảnh quá 2 MB: nhận thành công nghĩa là ảnh đã được thu nhỏ đủ.
+    assert((await resized.response()).ok());
+    await page.waitForFunction(source => [...globalThis.document.querySelectorAll('.cs-editor .cs-el--image.is-selected img')]
+      .some(image => image.getAttribute('src')?.startsWith('/api/') && image.getAttribute('src') !== source), imageSource);
+
+    // Độ trong suốt của khung ảnh: thanh 40% lưu thành độ đậm 60%.
+    await panel.getByRole('slider', { name: 'Độ trong suốt', exact: true }).fill('40');
+    await page.waitForFunction(() => globalThis.document.querySelector('.cs-editor .cs-el--image.is-selected .cs-photo')?.style.opacity === '0.6');
+
+    // Dán ảnh từ bộ nhớ tạm khi không chọn gì: thêm một khung ảnh mới mang ảnh vừa dán.
+    const framesBefore = await studio.locator('.cs-editor .cs-el--image').count();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.evaluate(bytes => {
+      const data = new globalThis.DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], 'clipboard.png', { type: 'image/png' }));
+      globalThis.document.activeElement?.blur();
+      globalThis.document.body.dispatchEvent(new globalThis.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, [...photo]);
+    await page.waitForFunction(count => globalThis.document.querySelectorAll('.cs-editor .cs-el--image').length === count + 1
+      && [...globalThis.document.querySelectorAll('.cs-editor .cs-el--image img')].filter(image => image.getAttribute('src')?.startsWith('/api/')).length >= 2,
+    framesBefore);
 
     // Sticker vẽ tay dán lên thiệp rồi kéo bằng chuột.
     await openPanel('stickers', 'card-stickers');

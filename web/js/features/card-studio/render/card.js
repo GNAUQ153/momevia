@@ -477,6 +477,7 @@ export class CardView {
     frame.style.setProperty('--frame-color', props.frameColor ?? '#ffffff');
     if (props.frame === 'arch') frame.style.setProperty('--arch', `${model.width / 2}px`);
     if (props.frame === 'rect' && props.radius) frame.style.setProperty('--radius', `${props.radius}px`);
+    if (props.opacity != null && props.opacity < 100) frame.style.opacity = String(props.opacity / 100);
     const window = html('div', 'cs-photo__window');
     if (props.assetId || props.occasionPhoto) {
       const image = document.createElement('img');

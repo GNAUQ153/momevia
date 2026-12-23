@@ -797,6 +797,20 @@ html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__link:hover, 
   color: var(--mode-link);
 }
 
+/* Bảng số liệu nội dung ở Tổng quan: chữ và liên kết sáng để không chìm vào nền tối. */
+html[data-color-mode="dark"] .admin-workspace .admin-overview-catalog :is(th, td) {
+  color: var(--mode-text);
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] .admin-workspace .admin-overview-catalog a {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .admin-workspace .admin-overview-catalog a:hover {
+  color: var(--mode-text);
+}
+
 html[data-color-mode="dark"] .admin-workspace .admin-status {
   background: var(--mode-raised);
   color: var(--mode-muted);

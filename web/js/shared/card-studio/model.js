@@ -155,7 +155,7 @@ const OBJECT_KEYS = Object.freeze({
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'followFont', 'followColor', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
-  image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
+  image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption', 'opacity'],
   sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
@@ -367,6 +367,8 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     optional(props, 'radius', value => number(value, `${at}.radius`, 0, 300));
     optional(props, 'frameColor', value => color(value, `${at}.frameColor`));
     optional(props, 'caption', value => text(value, `${at}.caption`, 240));
+    // Độ đậm của cả khung ảnh (%): tối thiểu 10 để khung không biến mất hẳn trên thiệp.
+    optional(props, 'opacity', value => number(value, `${at}.opacity`, 10, 100));
   } else if (element.type === 'sticker') {
     object(props, at, OBJECT_KEYS.sticker, ['sticker']);
     validateStickerSource(props, 'sticker', at, stickerIds, assetIds);

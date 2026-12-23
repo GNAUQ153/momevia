@@ -81,6 +81,20 @@ test('Animal prints survive publication on paper, liners, frames and backgrounds
   assert.throws(() => validateDocument(documentWith(design)), /skinOpacity/);
 });
 
+test('Photo frames keep an opacity between 10% and 100% through publishing', () => {
+  const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
+  const frame = design.card.elements.find(item => item.type === 'image');
+  assert(frame, 'mẫu có khung ảnh');
+  frame.props.opacity = 35;
+  const doc = documentWith(design);
+  validateDocument(doc);
+  assert.equal(publicDocument(doc).cardStudio.card.elements.find(item => item.id === frame.id).props.opacity, 35);
+  for (const value of [9, 101, '50']) {
+    frame.props.opacity = value;
+    assert.throws(() => validateDocument(documentWith(design)), /opacity/, String(value));
+  }
+});
+
 test('Removed crocodile print is rejected, and old guest drafts fall back to defaults', () => {
   const design = createCardDesign({ mode: 'invitation', templateId: 'cherry-post' });
   design.card.pattern = 'crocodile';

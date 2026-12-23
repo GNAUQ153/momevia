@@ -416,15 +416,30 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
   }
 
   // Ảnh: cùng endpoint, giới hạn và kiểm tra như trước; server kiểm quyền sở hữu khi lưu.
+  // Ảnh quá 2 MB hoặc khác PNG/JPEG/WebP được thu nhỏ trên máy trước (ảnh chụp điện thoại thường 3–10 MB).
   async function uploadPhoto(file, { prizePhoto = false } = {}) {
     if (photoError) clearError();
+    let resizing = false;
     try {
-      if (!["image/png", "image/jpeg", "image/webp"].includes(file?.type) || file.size > 2 * 1024 * 1024)
-        throw new Error(t("editor.upload.invalid"));
+      if (!file) throw new Error(t("editor.upload.invalid"));
+      if (assetPending) throw new Error(t("cardStudio.packet.uploadPending"));
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+        resizing = true;
+        markStatus("editor.status.photoResize", "pending");
+        const { fitImageForUpload } = await import("../ui/fit-image.js");
+        file = await fitImageForUpload(file);
+        if (!file) throw new Error(t("editor.upload.resizeFailed"));
+        resizing = false;
+      }
       if (file.size < 16) throw new Error(t("editor.upload.unreadable"));
       return await uploadAsset("assets", file.type, () => file, "editor.status.photo", prizePhoto ? { "x-prize-photo": "1" } : {});
     } catch (error) {
       photoError = error;
+      // Thu nhỏ thất bại: trả dòng trạng thái lưu về như cũ thay vì kẹt ở "Đang thu nhỏ ảnh…".
+      if (resizing && !disposed) {
+        if (guest) guest.feedback();
+        else if (session) renderSaveFeedback(describeSaveFeedback(session, message));
+      }
       throw error;
     }
   }

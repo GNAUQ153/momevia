@@ -191,6 +191,33 @@ export class CardStudio {
       event.preventDefault();
       control.click();
     }, { signal: this.#signal });
+    // Dán ảnh từ bộ nhớ tạm (ảnh chụp màn hình, ảnh chép từ trang web hay thư viện ảnh): đang chọn một
+    // khung ảnh thì thay ảnh của khung, không thì thêm khung ảnh mới. Dán trong ô nhập vẫn là dán chữ.
+    globalThis.addEventListener('paste', event => {
+      if (event.defaultPrevented) return;
+      const target = event.target;
+      const document = this.element.ownerDocument;
+      if (!(target instanceof Element) || (!this.element.contains(target) && target !== document.body)) return;
+      if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (this.#viewName() === 'envelope' || this.#tab === 'draw') return;
+      if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
+      const file = [...(event.clipboardData?.files ?? [])].find(item => item.type.startsWith('image/'));
+      if (!file) return;
+      event.preventDefault();
+      this.#editor.cancelPaste();
+      void this.#pasteImage(file);
+    }, { signal: this.#signal });
+  }
+
+  async #pasteImage(file) {
+    const model = this.#selection && this.#pageDesign(this.#document().cardStudio).card.elements.find(item => item.id === this.#selection);
+    if (model?.type === 'image' && !model.locked && this.#selectedIds.length <= 1) return this.#api.replacePhoto(model.id, file);
+    try {
+      const assetId = await this.#host.upload(file);
+      if (!this.#signal.aborted) this.#api.addElement('image', assetId);
+    } catch (error) {
+      this.#host.onError(error);
+    }
   }
 
   // Phím tắt định dạng chữ (xem text-toolbar.js). Trả về true nếu đã xử lý.

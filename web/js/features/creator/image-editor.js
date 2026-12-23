@@ -111,8 +111,14 @@ async function encode(image, options, maxBytes) {
 export async function editCreatorImage({ file, signal, title, allowLibrary = false, maxBytes = CREATOR_IMAGE_BYTES,
   trigger = document.activeElement, aspect = 'original' } = {}) {
   if (signal?.aborted) return null;
-  const selected = file ?? await pickFile(signal);
+  let selected = file ?? await pickFile(signal);
   if (!selected || signal?.aborted) return null;
+  // Ảnh chụp điện thoại thường quá 2 MB: thu nhỏ trên máy trước khi mở khung chỉnh.
+  if (selected.size > CREATOR_IMAGE_BYTES || !CREATOR_IMAGE_TYPES.split(',').includes(selected.type)) {
+    const { fitImageForUpload } = await import('../../ui/fit-image.js');
+    selected = await fitImageForUpload(selected) ?? selected;
+    if (signal?.aborted) return null;
+  }
   const image = await decode(selected, Math.min(maxBytes, CREATOR_IMAGE_BYTES));
   if (signal?.aborted) { image.close(); return null; }
 

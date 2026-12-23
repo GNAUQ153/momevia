@@ -44,6 +44,7 @@ export class CardEditor {
   #ids = [];
   #multiMode = false;
   #clipboard = null;
+  #pasteTimer = 0;
   #gesture = null;
   #scale = 1;
   #zoom = 1;
@@ -180,8 +181,14 @@ export class CardEditor {
       return;
     }
     if (key === 'v' && this.#clipboard) {
-      event.preventDefault();
-      this.#options.onPaste(structuredClone(this.#clipboard));
+      // Không chặn mặc định để trình duyệt vẫn phát sự kiện paste: bộ nhớ tạm có ảnh thì Studio dán ảnh
+      // và gọi cancelPaste(); không có ảnh thì dán bản sao phần tử ngay sau đó.
+      const sources = structuredClone(this.#clipboard);
+      clearTimeout(this.#pasteTimer);
+      this.#pasteTimer = setTimeout(() => {
+        this.#pasteTimer = 0;
+        this.#options.onPaste(sources);
+      });
     } else if (key === 'a' && this.#design) {
       event.preventDefault();
       this.#choose(this.#design.card.elements.filter(model => !model.locked && !model.hidden).map(model => model.id));
@@ -194,8 +201,17 @@ export class CardEditor {
     } else if (models.length && (key === 'c' || (key === 'x' && !locked))) {
       event.preventDefault();
       this.#clipboard = structuredClone(models);
+      // Ghi đè bộ nhớ tạm của máy bằng chữ của phần tử vừa chép, để ảnh chép từ trước không bị dán thay.
+      const words = models.map(model => model.props?.text).filter(text => typeof text === 'string' && text).join('\n');
+      globalThis.navigator?.clipboard?.writeText?.(words)?.catch(() => {});
       if (key === 'x') this.#options.onDelete(ids, 'cut');
     }
+  }
+
+  /** Bỏ lượt dán bản sao phần tử đang chờ (bộ nhớ tạm có ảnh nên Studio dán ảnh thay vào). */
+  cancelPaste() {
+    clearTimeout(this.#pasteTimer);
+    this.#pasteTimer = 0;
   }
 
   /** Tỉ lệ thiệp khi vừa khung so với cỡ thật (0 khi chưa đo được). */

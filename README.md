@@ -94,18 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ Da rắn, Da trăn ánh ngọc, Da cá sấu cognac và Da cá sấu khỏi Họa tiết (thiệp, phong bì, lót phong bì, từng trang), Nền và Viền trong Studio.
-- Bỏ các mục Hoa văn và Nền tương ứng khỏi Danh mục Card Studio của Admin, kể cả bản ghi đã lưu trong kho dữ liệu; Admin không xem hay ẩn/khôi phục được nữa.
-- Thiệp đã gửi, bản nháp và mẫu cũ dùng bốn loại da này vẫn hợp lệ và hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
+- Sửa lỗi ở thiệp nhiều trang: nút "Chia sẻ lên story" đè lên nút chuyển trang trong khung đọc của người nhận.
+- Gộp hai nút vào một hàng dưới thiệp, rộng đúng bằng thiệp: nút "Chia sẻ" bên trái, cụm chuyển trang bên phải gồm mũi tên tròn ‹ ›, nhãn "Trang 1/2" (hoặc tên trang) và mũi tên sau, gần ngón cái và cùng hướng vuốt. Trang đầu/cuối làm mờ mũi tên thay vì ẩn để cụm nút không xê dịch. Tên trang dài được cắt bằng dấu "…".
+- Thiệp một trang, thiệp mời và trang có phần lời đáp giữ nguyên vị trí nút chia sẻ. Studio giữ nguyên nút Trang trước/Trang sau. Có thêm chữ trong vi/en nên deploy Railway trước, rồi tới Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `fee779f` - fix(recipient): put share button on the page navigation row so it no longer overlaps (2026-12-23)
 - `b9d9397` - feat(studio): go bon loai da khoi Hoa tiet, Nen, Vien va danh muc Admin (2026-12-23)
 - `950e18e` - Merge pull request #104 from GNAUQ153/feat/home-card-wall-occasion-studio-wip-20261222 (2026-12-23)
 - `6452e8d` - Merge pull request #103 from GNAUQ153:feat/structural-refactor-test-pruning-20261222 (2026-12-22)
 - `49d2d77` - Merge pull request #102 from GNAUQ153:feat/creator-admin-flags-and-ui-20261221 (2026-12-21)
 - `7db1a4e` - fix(studio): dải sale ở Không gian của tôi nằm trong khung nội dung như các trang khác (2026-12-19)
-- `8b6a05e` - Merge pull request #101 from GNAUQ153/feat/creator-community (2026-12-19)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -3504,7 +3504,8 @@ body.is-designing:has(.cs-workspace) {
 .cs-studio__tools {
   --cs-rail-width: 144px;
   --cs-rail-compact-width: 64px;
-  --cs-panel-width: clamp(320px, 28vw, 416px);
+  /* Bảng hẹp lại (nhờ chia nhóm) để nhường chỗ cho canvas. */
+  --cs-panel-width: clamp(312px, 25vw, 372px);
   display: grid;
   grid-template-columns: var(--cs-rail-width) var(--cs-panel-width);
   min-width: 0;
@@ -3632,6 +3633,7 @@ body.is-designing:has(.cs-workspace) {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  container: cs-panel / inline-size;
   border-inline-start: 1px solid var(--cs-line);
   background: #fffdfa;
 }
@@ -3714,6 +3716,59 @@ body.is-designing:has(.cs-workspace) {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
+}
+
+/* Nhóm nhỏ trong một bảng (Giấy, Chất liệu, Họa tiết, Viền): thanh gạt chia đều, bám đầu bảng khi cuộn. */
+.cs-panel-groups__tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+  margin-block: 4px 12px;
+  padding: 3px;
+  border: 1px solid #eae2f2;
+  border-radius: 12px;
+  background: #f6f1fb;
+}
+
+.cs-panel-groups__tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 5px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #5e5367;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cs-panel-groups__tab:hover {
+  background: #ffffff;
+}
+
+.cs-panel-groups__tab[aria-selected="true"] {
+  border-color: #e5dcf0;
+  background: #ffffff;
+  color: #5631a4;
+  box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
+}
+
+.cs-panel-groups__tab:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .cs-panel-groups__tab {
+    min-height: 44px;
+  }
 }
 
 .cs-panel__body {
@@ -4817,12 +4872,18 @@ body.is-designing:has(.cs-workspace) {
 }
 
 
+/* Gợi ý nằm cùng hàng với tab Phong thư/Thiệp chính khi đủ chỗ (tối đa 2 dòng), để canvas cao hơn. */
 .cs-canvas__hint {
-  flex: 1 1 100%;
+  display: -webkit-box;
+  flex: 1 1 240px;
+  min-width: 0;
   margin: 0 3px;
+  overflow: hidden;
   color: var(--cs-muted);
   font-size: 12px;
   line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .cs-canvas__view {
@@ -8142,7 +8203,8 @@ body.is-designing:has(.cs-workspace) {
   border-radius: 50%;
 }
 
-@media (max-width: 365px) {
+/* Bảng hẹp (desktop hoặc điện thoại nhỏ): nút Hướng dẫn chỉ còn biểu tượng để tiêu đề không bị cắt. */
+@container cs-panel (max-width: 380px) {
   .cs-guide-button span {
     display: none;
   }

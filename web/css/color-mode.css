@@ -544,13 +544,13 @@ html[data-color-mode="dark"] :is(.cs-topbar, .cs-studio__tools, .cs-canvas__tool
   border-color: var(--mode-line);
 }
 
-html[data-color-mode="dark"] .cs-studio :is(.cs-canvas, .cs-panel, .cs-rail, .cs-stage-tabs, .cs-zoom__menu) {
+html[data-color-mode="dark"] .cs-studio :is(.cs-canvas, .cs-panel, .cs-rail, .cs-stage-tabs, .cs-panel-groups__tabs, .cs-zoom__menu) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
 }
 
 html[data-color-mode="dark"] .cs-topbar :is(.brand-name, .editor-title, .editor-save-status),
-html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__lead, .cs-rail__heading, .cs-panel__title, .cs-section h3),
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__lead, .cs-rail__heading, .cs-panel__title, .cs-section h3, .cs-panel-groups__tab),
 html[data-color-mode="dark"] .cs-canvas__tools .cs-stage-tab {
   color: var(--mode-muted);
 }
@@ -603,7 +603,7 @@ html[data-color-mode="dark"] .cs-studio__tools .cs-tt__color-bar {
 }
 
 html[data-color-mode="dark"] .cs-studio__tools .cs-effects .cs-choice[role][aria-checked="true"],
-html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-rail__summary, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], .is-active),
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-rail__summary, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button, .cs-panel-groups__tab):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [aria-expanded="true"], .is-active),
 html[data-color-mode="dark"] .cs-canvas__tools :is(.cs-stage-tab[aria-current="page"], .cs-stage-tab:hover, .cs-tool.is-primary, .cs-tool:hover),
 html[data-color-mode="dark"] .cs-topbar .cs-top-button:not(.is-primary):hover {
   background: var(--mode-active);

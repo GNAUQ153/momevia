@@ -10,7 +10,7 @@ import { button, choiceMenu, choices, dropdown, section, selectField, slider, sw
 import { setSelectOptions } from '../../../../ui/select.js';
 import { icon } from '../icons.js';
 import { PAPER_ITEM_ID, PAPER_SHAPES, PAPER_SIZE, PAGE_TRANSITIONS } from '../../../../shared/card-studio/model.js';
-import { folded, iconButton, imageUploadControls, bindingInput, palette, gradientControls, paperMenus, patternArt, option, planBadge } from './panel-controls.js';
+import { folded, iconButton, imageUploadControls, bindingInput, palette, gradientControls, paperMenus, panelGroups, patternArt, option, planBadge } from './panel-controls.js';
 import { layerName } from './element-panel.js';
 import { partFontPanel } from './font-panel.js';
 import { surfaceControl } from './surface-control.js';
@@ -216,14 +216,17 @@ function cardPaperPanel(api, set) {
     thickness.update(design);
   } });
   const template = cardTemplate(api.design().templateId);
+  // Bốn nhóm nhỏ thay cho một cột dài: Giấy, Chất liệu, Họa tiết, Viền.
   return [
-    section(null,
-      html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
-      surfaceControl(api, set, 'card'),
-      ...paperControls(api, set),
-      set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
-      set.add(gradientControls(design => design.card.gradient, write('gradient'))),
-      ...paperMenus(set, design => design.card, write),
+    html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
+    panelGroups('card-paper', [
+      { id: 'paper', label: 'cardStudio.groups.paper', children: [section(null,
+        surfaceControl(api, set, 'card'),
+        ...paperControls(api, set),
+        set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
+        set.add(gradientControls(design => design.card.gradient, write('gradient'))))] },
+      { id: 'material', label: 'cardStudio.groups.material', children: [section(null, ...paperMenus(set, design => design.card, write))] },
+      { id: 'pattern', label: 'cardStudio.groups.pattern', children: [section(null,
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
       set.add({ node: opacity.node, update(design) {
@@ -231,11 +234,13 @@ function cardPaperPanel(api, set) {
         opacity.update(design);
       } }),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
-        read: design => design.card.patternColor, write: write('patternColor') })),
-      set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
-      borderThickness,
-      set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
-        read: design => design.card.borderColor, write: write('borderColor') }))),
+        read: design => design.card.patternColor, write: write('patternColor') })))] },
+      { id: 'border', label: 'cardStudio.groups.border', children: [section(null,
+        set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
+        borderThickness,
+        set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
+          read: design => design.card.borderColor, write: write('borderColor') })))] },
+    ]),
   ];
 }
 

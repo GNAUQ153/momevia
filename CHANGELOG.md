@@ -1,3 +1,11 @@
+## Unreleased - Bảng Thiết kế chia nhóm và canvas rộng hơn (2026-12-24)
+
+- Bảng Thiết kế của Thiệp chính chia thành bốn tab nhỏ: Giấy (dáng, cỡ, màu, màu chuyển sắc), Chất liệu (chất liệu, texture), Họa tiết và Viền. Bảng Phong thư cũng có bốn tab: Giấy, Chất liệu, Họa tiết và Lớp lót (lớp lót không còn nằm trong mục gập). Mỗi lúc chỉ hiện một nhóm nên không phải cuộn dài để tìm lựa chọn.
+- Thanh tab bám đầu bảng khi cuộn, dùng được bằng bàn phím (mũi tên trái/phải, Home, End) và có nhãn cho trình đọc màn hình. Studio nhớ tab đang mở khi đổi Phong thư/Thiệp chính hoặc khi bảng vẽ lại.
+- Canvas rộng hơn: cột bảng hẹp lại (khoảng 360px ở màn 1440, 320px ở màn 1280 thay vì 403/358px), dòng gợi ý nằm cùng hàng với tab Phong thư/Thiệp chính thay vì chiếm một hàng riêng. Ở màn 1280×720 thiệp hiện lớn hơn khoảng 5%.
+- Khi bảng hẹp, nút Hướng dẫn chỉ còn biểu tượng để tiêu đề "Thiết kế" không bị cắt. Câu dẫn của bảng Thiết kế ghi đúng chỗ soạn chữ (Nội dung) và ảnh, sticker (Thành phần).
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Thanh công cụ Studio xếp lại theo 7 nhóm (2026-12-23)
 
 - Thanh bên Studio xếp lại thành 7 nhóm theo việc người dùng cần làm: Nội dung, Thiết kế, Thành phần, Hiệu ứng, Âm nhạc, Tiện ích, Các lớp. Mỗi lúc chỉ một nhóm được tô sáng; mục Chi tiết không còn luôn sáng như trước.

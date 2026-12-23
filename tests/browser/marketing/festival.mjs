@@ -15,8 +15,14 @@ export async function runFestivalBrowser(base) {
     const trace = [];
     page.on('console', entry => { if (entry.type() === 'error') trace.push('console: ' + entry.text()); });
     page.on('requestfailed', request => trace.push('failed: ' + request.url() + ' ' + request.failure()?.errorText));
-    page.on('response', response => { if (response.url().includes('studio-catalog')) trace.push(response.status() + ' ' + response.url()); });
-    const diagnose = () => ({ errors, trace });
+    // Lời gọi danh mục và các module bức tường tải động: có mặt nghĩa là việc tải đã bắt đầu.
+    const watched = /studio-catalog|card-studio\/(?:preview|preview-dialog|card-text|render\/card)\.js/u;
+    page.on('response', response => { if (watched.test(response.url())) trace.push(response.status() + ' ' + response.url()); });
+    // Request đã gửi mà chưa nhận xong (kể cả đã có header) cho biết việc tải đang treo ở đâu.
+    const pending = new Map();
+    page.on('request', request => pending.set(request, request.url()));
+    for (const done of ['requestfinished', 'requestfailed']) page.on(done, request => pending.delete(request));
+    const diagnose = () => ({ errors, trace, pending: [...pending.values()] });
     await page.clock.setFixedTime(new Date('2026-12-05T02:00:00Z'));
     await page.goto(base);
     const season = page.locator('[data-season-campaign]');

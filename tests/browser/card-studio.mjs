@@ -749,6 +749,19 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Swatch tròn đổi màu phong thư; hoàn tác/làm lại.
     await openPanel('envelope');
+    // Bảng Phong thư chia bốn nhóm, mỗi lúc một nhóm; phím mũi tên/Home/End chuyển nhóm, Studio nhớ nhóm đang mở.
+    const groupTabs = panel.getByRole('tablist', { name: 'Nhóm tùy chọn', exact: true }).getByRole('tab');
+    assert.deepEqual(await groupTabs.allInnerTexts(), ['Giấy', 'Chất liệu', 'Họa tiết', 'Lớp lót']);
+    await groupTabs.first().focus();
+    await page.keyboard.press('End');
+    assert.equal(await groupTabs.last().getAttribute('aria-selected'), 'true');
+    assert.equal(await panel.locator('[data-panel-group-panel="paper"]').isHidden(), true);
+    await view('card').click();
+    assert.deepEqual(await groupTabs.allInnerTexts(), ['Giấy', 'Chất liệu', 'Họa tiết', 'Viền']);
+    await view('envelope').click();
+    assert.equal(await groupTabs.last().getAttribute('aria-selected'), 'true');
+    await groupTabs.first().click();
+    assert.equal(await panel.locator('[data-panel-group-panel="liner"]').isHidden(), true);
     // Bảng màu dài chỉ hiện vài màu đầu; nút "+" mở các màu còn lại.
     assert.equal(await page.locator('.cs-swatch[data-value="#1f2a44"]').first().isHidden(), true);
     await page.locator('.cs-panel .cs-swatch--more').first().click();

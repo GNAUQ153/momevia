@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thanh bên Studio xếp lại thành 7 nhóm theo việc người dùng cần làm: Nội dung, Thiết kế, Thành phần, Hiệu ứng, Âm nhạc, Tiện ích, Các lớp. Mỗi lúc chỉ một nhóm được tô sáng; mục Chi tiết không còn luôn sáng như trước.
-- Phong thư và Thiệp chính chỉ còn chọn ở thanh phía trên canvas, không lặp lại trong thanh bên. Ở các nhóm Thiết kế, Thành phần và Các lớp, đổi Phong thư/Thiệp chính vẫn giữ nhóm đang mở và chuyển sang mục tương ứng (ví dụ Sticker phong thư sang Sticker trên thiệp). Tiêu đề bảng có nhãn nhỏ "Phong thư" hoặc "Thiệp chính" cho biết đang sửa phần nào.
-- Nội dung gồm "Lời và chữ" (thông tin gửi thiệp, nút thêm Tiêu đề/Chữ, trang và hiệu ứng chuyển trang) và "Chi tiết sự kiện" cho thiệp mời. Thành phần gom khung ảnh, đường kẻ, sticker, vẽ tay và các vật phẩm kèm phong thư, tách theo loại. Tiện ích gom các khối trên thiệp (hộp quà ngẫu nhiên, lịch, RSVP…, khối kỷ niệm để trong mục gập), lời đáp, quà, đếm ngược, lời nhắn thoại và video. Các lớp có danh sách lớp trên thiệp và vật phẩm trong phong thư.
-- Bấm vào phần tử trên thiệp khi đang ở Thành phần, Tiện ích hay Các lớp thì vẫn ở nhóm đó và mở bảng thuộc tính, không bị đẩy về Nội dung. Bấm sang nhóm khác trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm đó (riêng Nội dung vẫn giữ phần tử đang sửa). Nút quay lại trong bảng thuộc tính đổi thành "Quay lại".
+- Bảng Thiết kế của Thiệp chính chia thành bốn tab nhỏ: Giấy (dáng, cỡ, màu, màu chuyển sắc), Chất liệu (chất liệu, texture), Họa tiết và Viền. Bảng Phong thư cũng có bốn tab: Giấy, Chất liệu, Họa tiết và Lớp lót (lớp lót không còn nằm trong mục gập). Mỗi lúc chỉ hiện một nhóm nên không phải cuộn dài để tìm lựa chọn.
+- Thanh tab bám đầu bảng khi cuộn, dùng được bằng bàn phím (mũi tên trái/phải, Home, End) và có nhãn cho trình đọc màn hình. Studio nhớ tab đang mở khi đổi Phong thư/Thiệp chính hoặc khi bảng vẽ lại.
+- Canvas rộng hơn: cột bảng hẹp lại (khoảng 360px ở màn 1440, 320px ở màn 1280 thay vì 403/358px), dòng gợi ý nằm cùng hàng với tab Phong thư/Thiệp chính thay vì chiếm một hàng riêng. Ở màn 1280×720 thiệp hiện lớn hơn khoảng 5%.
+- Khi bảng hẹp, nút Hướng dẫn chỉ còn biểu tượng để tiêu đề "Thiết kế" không bị cắt. Câu dẫn của bảng Thiết kế ghi đúng chỗ soạn chữ (Nội dung) và ảnh, sticker (Thành phần).
 
 **Các commit gần nhất trên `main`:**
 
+- `f07e2a7` - feat(studio): split design panels into tabbed groups and widen the canvas (2026-12-24)
 - `15a8053` - test(browser): report card wall load state and count only plan API calls (2026-12-23)
 - `8c8dfba` - feat(studio): regroup the tool rail into seven task groups (2026-12-23)
 - `1261455` - test(admin): wait for the collapsed sidebar layout before measuring (2026-12-23)
 - `457441f` - feat(admin): dedicated admin layout with collapsible sidebar and catalog row menu (2026-12-23)
 - `bda8a50` - chore(admin): remove the unused template JSON package import and export (2026-12-23)
-- `476260f` - feat(admin): flat data table layout for the Card Studio catalog (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -1,3 +1,9 @@
+## Unreleased - Nút chuyển trang và chia sẻ cho người nhận (2026-12-23)
+
+- Sửa lỗi ở thiệp nhiều trang: nút "Chia sẻ lên story" đè lên nút chuyển trang trong khung đọc của người nhận.
+- Gộp hai nút vào một hàng dưới thiệp, rộng đúng bằng thiệp: nút "Chia sẻ" bên trái, cụm chuyển trang bên phải gồm mũi tên tròn ‹ ›, nhãn "Trang 1/2" (hoặc tên trang) và mũi tên sau, gần ngón cái và cùng hướng vuốt. Trang đầu/cuối làm mờ mũi tên thay vì ẩn để cụm nút không xê dịch. Tên trang dài được cắt bằng dấu "…".
+- Thiệp một trang, thiệp mời và trang có phần lời đáp giữ nguyên vị trí nút chia sẻ. Studio giữ nguyên nút Trang trước/Trang sau. Có thêm chữ trong vi/en nên deploy Railway trước, rồi tới Hostinger.
+
 ## Unreleased - Gỡ bốn loại da khỏi Studio (2026-12-23)
 
 - Gỡ Da rắn, Da trăn ánh ngọc, Da cá sấu cognac và Da cá sấu khỏi Họa tiết (thiệp, phong bì, lót phong bì, từng trang), Nền và Viền trong Studio.

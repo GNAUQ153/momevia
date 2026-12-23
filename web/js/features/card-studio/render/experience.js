@@ -1263,17 +1263,32 @@ export class CardExperience {
         this.#fitPage(under, model, art.getBoundingClientRect());
         return under;
       });
+      // Trang người nhận (khung đọc không cuộn): nút chia sẻ nằm cùng hàng, nút chuyển trang thu gọn thành mũi tên tròn.
+      const action = details ? null : this.#options.pageAction?.() ?? null;
       const go = (offset, label) => {
         const target = pages[index + offset];
-        const button = html('button', 'cs-tool', label);
+        const button = action ? html('button', 'cs-page-nav__step', svg('svg', {
+          viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2,
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+        }, svg('path', { d: offset < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7' }))) : html('button', 'cs-tool', label);
+        if (action) {
+          button.setAttribute('aria-label', label);
+          button.title = label;
+        }
         button.type = 'button';
         button.disabled = !target;
         button.addEventListener('click', () => change(offset));
         return button;
       };
-      const label = html('span', 'cs-page-nav__label', pages[index].title || labels.pageNumber(index + 1));
+      const title = pages[index].title || (action ? labels.pageOf(index + 1, pages.length) : labels.pageNumber(index + 1));
+      const label = html('span', 'cs-page-nav__label', title);
       label.tabIndex = -1;
-      navigation.append(go(-1, labels.previousPage), label, go(1, labels.nextPage));
+      if (action) {
+        label.title = title;
+        navigation.classList.add('cs-page-nav--with-action');
+        // Cụm chuyển trang bên phải: gần ngón cái và cùng hướng vuốt sang trang sau.
+        navigation.append(action, html('div', 'cs-page-nav__pager', go(-1, labels.previousPage), label, go(1, labels.nextPage)));
+      } else navigation.append(go(-1, labels.previousPage), label, go(1, labels.nextPage));
     }
     // Các trang thông tin nối liền ngay dưới thiệp chính (ngăn cách bằng đường gạch nhẹ), không cần nút "Lướt xuống".
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));

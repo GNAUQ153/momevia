@@ -141,29 +141,15 @@ export async function mountReaderRoute({
       load: () => api.get(replyEndpoint, { signal: lifetime.signal, cache: 'no-store' }),
     });
   } : undefined;
-  // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
-  const player = card
-    ? mountCardPlayer(host, {
-      document: gift.documentSnapshot, mode: "public",
-      reply: invitation ? mountRsvpHere : mountReplyHere,
-      replyList: mountReplyList,
-      assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
-    })
-    : mountRetiredPlayer(host);
-  setController({ dispose: () => { lifetime.abort(); player.dispose(); } });
   // Người nhận chia sẻ thiệp lên story: chỉ với thiệp mở bằng link thường (server xác nhận qua cờ shareable).
-  if (card && gift.shareable && gift.url) {
-    const bar = document.createElement('div');
-    // Thiệp mời cuộn để đọc chi tiết và RSVP: đặt nút ở cuối trang thay vì nổi đè lên nút RSVP.
-    bar.className = 'recipient-share' + (invitation ? ' recipient-share--flow' : '');
-    // Chỉ hiện sau lần chạm đầu vào thiệp, để lời nhắc mở phong thư vẫn là điểm chú ý đầu tiên.
-    bar.hidden = true;
-    const reveal = () => { bar.hidden = false; };
-    host.addEventListener('click', reveal, { once: true, signal: lifetime.signal });
-    host.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) reveal(); }, { signal: lifetime.signal });
-    bar.innerHTML = `<button type="button" class="btn btn--outline recipient-share__button">${icon('send', 18)}<span>${text('social.recipientLaunch')}</span></button>`;
-    host.after(bar);
-    const button = bar.querySelector('button');
+  const shareable = card && gift.shareable && gift.url;
+  // compact: bản gọn nằm cùng hàng nút chuyển trang trong khung đọc thiệp nhiều trang.
+  const shareButton = compact => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn--outline recipient-share__button' + (compact ? ' recipient-share__button--compact' : '');
+    button.innerHTML = `${icon('send', 18)}<span>${text(compact ? 'social.recipientShort' : 'social.recipientLaunch')}</span>`;
+    if (compact) button.setAttribute('aria-label', text('social.recipientLaunch'));
     button.addEventListener('click', async () => {
       if (button.disabled) return;
       button.disabled = true;
@@ -175,6 +161,31 @@ export async function mountReaderRoute({
         setModalDisposer(dispose);
       } finally { button.disabled = false; }
     }, { signal: lifetime.signal });
+    return button;
+  };
+  // Thiệp phong thư (Card Studio): cùng bộ render với Studio. Thiệp từ mẫu/Canvas cũ: trình phát cũ đã gỡ.
+  const player = card
+    ? mountCardPlayer(host, {
+      document: gift.documentSnapshot, mode: "public",
+      reply: invitation ? mountRsvpHere : mountReplyHere,
+      replyList: mountReplyList,
+      // Thiệp mời đặt nút chia sẻ ở cuối trang nên không cần gộp vào hàng chuyển trang.
+      pageAction: shareable && !invitation ? () => shareButton(true) : undefined,
+      assetUrl: assetId => `/api/gifts/gifts/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}${query}`,
+    })
+    : mountRetiredPlayer(host);
+  setController({ dispose: () => { lifetime.abort(); player.dispose(); } });
+  if (shareable) {
+    const bar = document.createElement('div');
+    // Thiệp mời cuộn để đọc chi tiết và RSVP: đặt nút ở cuối trang thay vì nổi đè lên nút RSVP.
+    bar.className = 'recipient-share' + (invitation ? ' recipient-share--flow' : '');
+    // Chỉ hiện sau lần chạm đầu vào thiệp, để lời nhắc mở phong thư vẫn là điểm chú ý đầu tiên.
+    bar.hidden = true;
+    const reveal = () => { bar.hidden = false; };
+    host.addEventListener('click', reveal, { once: true, signal: lifetime.signal });
+    host.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) reveal(); }, { signal: lifetime.signal });
+    bar.append(shareButton(false));
+    host.after(bar);
   }
   if (gift.recipientMode === 'self' || gift.deliveryMode === 'roster') {
     gateTools.addChangeRecipient(main, id, () => {

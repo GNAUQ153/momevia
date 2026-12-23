@@ -63,6 +63,56 @@ export async function checkPageTurn(browser, base) {
   } finally {
     await page.close();
   }
+  await checkPageAction(browser, base);
+}
+
+// Trang người nhận: nút chia sẻ nằm cùng hàng mũi tên chuyển trang, không đè lên nhau ở mọi bề ngang.
+async function checkPageAction(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/qa-card-action', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/card-studio.css"><style>*{box-sizing:border-box}body{margin:0}</style><main></main>',
+    }));
+    await page.goto(base + '/qa-card-action');
+    await page.evaluate(async () => {
+      const { createCardDesign } = await import('/js/shared/card-studio/index.js');
+      const { createDocument, publicDocument } = await import('/js/shared/canvas/index.js');
+      const { mountCardPlayer } = await import('/js/features/card-studio/player.js');
+      const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
+      design.pages = [{ id: 'main', title: '' }, { id: 'second', title: '', card: { ...design.card, elements: [] } }];
+      const draft = createDocument({ presetId: 'envelope-basic' });
+      draft.cardStudio = design;
+      mountCardPlayer(globalThis.document.querySelector('main'), {
+        mode: 'public', document: publicDocument(draft), assetUrl: () => '',
+        pageAction: () => Object.assign(globalThis.document.createElement('button'), { type: 'button', className: 'qa-share', textContent: 'Chia sẻ' }),
+      });
+    });
+    await page.locator('.cs-player__read').click();
+    const nav = page.locator('.cs-viewer .cs-page-nav--with-action');
+    await nav.waitFor();
+    const steps = nav.locator('.cs-page-nav__step');
+    assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
+    assert.deepEqual(await steps.evaluateAll(nodes => nodes.map(node => [Boolean(node.getAttribute('aria-label')), node.disabled])), [[true, true], [true, false]]);
+    for (const width of [390, 320, 1280]) {
+      await page.setViewportSize({ width, height: width > 400 ? 800 : 640 });
+      const row = await nav.evaluate(node => {
+        const share = node.querySelector('.qa-share').getBoundingClientRect();
+        const pager = node.querySelector('.cs-page-nav__pager').getBoundingClientRect();
+        return { apart: share.right <= pager.left, level: Math.abs((share.top + share.bottom) / 2 - (pager.top + pager.bottom) / 2) <= 4,
+          inside: share.left >= 0 && pager.right <= globalThis.innerWidth };
+      });
+      assert.deepEqual(row, { apart: true, level: true, inside: true }, 'width ' + width);
+    }
+    await steps.last().click();
+    await page.waitForFunction(() => globalThis.document.querySelector('.cs-page-nav__step:last-child')?.disabled);
+    assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkTornPaper(page) {

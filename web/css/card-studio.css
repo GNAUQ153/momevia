@@ -7388,6 +7388,73 @@ body.is-designing:has(.cs-workspace) {
   visibility: hidden;
 }
 
+/* Trang người nhận: nút chia sẻ bên trái, cụm chuyển trang bên phải, cùng một hàng dưới thiệp. */
+.cs-page-nav--with-action {
+  align-self: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(100%, max(var(--detail-column, 100%), 300px));
+}
+
+.cs-page-nav__pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Tiêu đề trang dài: cắt bằng dấu "…" trong viên thuốc, không đẩy lệch hàng nút. */
+.cs-page-nav--with-action .cs-page-nav__label {
+  display: block;
+  min-width: 0;
+  max-width: 9.5rem;
+  height: 32px;
+  padding-inline: 12px;
+  line-height: 32px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 252 250 / 90%);
+  color: #493b4c;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 12px rgb(31 20 32 / 11%);
+}
+
+/* Mũi tên tròn cùng kiểu nút quay lại ở góc trên. */
+.cs-page-nav__step {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 50%;
+  background: rgb(255 252 250 / 90%);
+  color: #493b4c;
+  box-shadow: 0 3px 12px rgb(31 20 32 / 11%);
+  cursor: pointer;
+}
+
+.cs-page-nav__step:not(:disabled):hover {
+  background: #ffffff;
+  color: var(--cs-ink);
+}
+
+.cs-page-nav__step:focus-visible {
+  outline: 2px solid #5939d0;
+  outline-offset: 2px;
+}
+
+/* Trang đầu/cuối: mờ đi thay vì biến mất để cụm nút không xê dịch. */
+.cs-page-nav__step:disabled {
+  opacity: .4;
+  box-shadow: none;
+  cursor: default;
+}
+
 .cs-utility {
   box-sizing: border-box;
   display: grid;

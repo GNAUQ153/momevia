@@ -569,6 +569,16 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   white-space: nowrap;
 }
 
+/* Bản gọn cùng hàng mũi tên chuyển trang: cao bằng mũi tên 44px. */
+.recipient-share__button--compact {
+  --control-height: 44px;
+  flex: none;
+  height: 44px;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 16px;
+}
+
 .recipient-share:not(.recipient-share--flow) {
   width: max-content;
   max-width: calc(100% - 24px);

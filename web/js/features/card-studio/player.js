@@ -33,6 +33,7 @@ export const playerLabels = () => ({
   previousPage: t('cardStudio.tf.previousPage'),
   nextPage: t('cardStudio.tf.nextPage'),
   pageNumber: number => t('cardStudio.tf.pageNumber', { number }),
+  pageOf: (number, total) => t('cardStudio.tf.pageOf', { number, total }),
   message: t('cardStudio.binding.message'),
   intro: t('cardStudio.packet.defaultIntro'),
   title: mode => t(`cardStudio.packet.${mode}`),
@@ -80,7 +81,7 @@ function floatingAction(label, className) {
  * Thiệp chúc có thể có biểu mẫu và danh sách hồi đáp riêng bên dưới thiệp chính.
  * @returns {{ reset: () => void, goToScene: () => void, updatePreviewCopy: (document: object) => void, sceneId: string, dispose: () => void }}
  */
-export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', onRsvp, details, reply, replyList }) {
+export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', onRsvp, details, reply, replyList, pageAction }) {
   root.classList.add('cs-player');
   root.dataset.mode = mode;
   const design = document.cardStudio;
@@ -113,6 +114,8 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     initials: cardInitials,
     recipient: current => (current.bindings?.recipientName ? displayRecipient(current) : ''),
     details: detailsElement,
+    // Nút đặt cùng hàng chuyển trang (trang người nhận: Chia sẻ lên story).
+    pageAction,
     onOpen: () => {
       if (cue) cue.hidden = false;
     },

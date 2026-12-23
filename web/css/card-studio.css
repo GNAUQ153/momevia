@@ -4154,24 +4154,8 @@ body.is-designing:has(.cs-workspace) {
   background: #f7d69c url('/assets/card-studio/patterns/leopard-gold.webp') center / 74px repeat;
 }
 
-.cs-pattern--crocodile {
-  background: #a05e41 url('/assets/card-studio/patterns/crocodile.webp') center / 90px repeat;
-}
-
-.cs-pattern--snakeskin {
-  background: #f5dcb7 url('/assets/card-studio/patterns/snakeskin.webp') center / 78px repeat;
-}
-
 .cs-pattern--leopard-fur {
   background: #eadbc9 url('/assets/card-studio/patterns/leopard-fur.webp') center / cover;
-}
-
-.cs-pattern--crocodile-cognac {
-  background: #eadbc9 url('/assets/card-studio/patterns/crocodile-cognac.webp') center / cover;
-}
-
-.cs-pattern--python-pearl {
-  background: #eadbc9 url('/assets/card-studio/patterns/python-pearl.webp') center / cover;
 }
 
 .cs-pattern--leather-grain {

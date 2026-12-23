@@ -1,3 +1,9 @@
+## Unreleased - Gỡ bốn loại da khỏi Studio (2026-12-23)
+
+- Gỡ Da rắn, Da trăn ánh ngọc, Da cá sấu cognac và Da cá sấu khỏi Họa tiết (thiệp, phong bì, lót phong bì, từng trang), Nền và Viền trong Studio.
+- Bỏ các mục Hoa văn và Nền tương ứng khỏi Danh mục Card Studio của Admin, kể cả bản ghi đã lưu trong kho dữ liệu; Admin không xem hay ẩn/khôi phục được nữa.
+- Thiệp đã gửi, bản nháp và mẫu cũ dùng bốn loại da này vẫn hợp lệ và hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
+
 ## Unreleased - Khám phá thiệp trên trang chủ
 
 - Thêm tiêu đề Kho thiệp phía trên hai hàng mẫu. Hiển thị hai hàng thiệp trên nền dịu theo chế độ sáng hoặc tối với một nút Mở kho thiệp. Người xem có thể vuốt và mở thử từng mẫu. Đặt kho thiệp ngay sau phần mở đầu, tiếp đến là hướng dẫn, thiệp theo mục đích, thiệp theo dịp và bộ sưu tập.

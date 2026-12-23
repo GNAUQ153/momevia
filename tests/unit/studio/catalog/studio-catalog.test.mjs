@@ -200,3 +200,27 @@ test('Resource curation removes new choices while preserving the saved use of a 
   await assert.rejects(catalog.requireSelectableResources(previous, editor), { status: 422, code: 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE' });
   assert((await catalog.getPublishedVersion('resource', updated.id, 3)).name.en === 'QA gingham');
 });
+
+test('Retired leather prints vanish from the catalog even when an older seed stored them', async t => {
+  const { catalog, config } = await fixture(t);
+  await catalog.seed();
+  const state = JSON.parse(await readFile(config.filepath, 'utf8'));
+  const source = state.items.find(row => row.kind === 'resource' && row.id === 'pattern-leopard');
+  // Bản ghi cũ trong kho dữ liệu (production đã seed trước khi gỡ).
+  for (const [type, token] of [['pattern', 'crocodile'], ['background', 'python-pearl']]) {
+    const definition = { type: 'builtin', token };
+    state.items.push({ ...source, id: type + '-' + token,
+      draft: { ...source.draft, resourceType: type, definition }, published: { ...source.published, resourceType: type, definition } });
+  }
+  await writeFile(config.filepath, JSON.stringify(state));
+  const ids = list => list.map(row => row.id);
+  const resources = (await catalog.publicList({ kind: 'resource' })).resources;
+  assert(ids(resources).includes('pattern-leopard'));
+  assert(!ids(resources).some(id => /crocodile|snakeskin|python-pearl/.test(id)));
+  assert(!ids((await catalog.adminList(admin, { kind: 'resource' })).items).includes('pattern-crocodile'));
+  assert.equal(await catalog.getPublished('resource', 'pattern-crocodile'), null);
+  await assert.rejects(catalog.command(admin, 'resource', 'background-python-pearl', 'hide', change(1)), { status: 404 });
+  // Bộ chọn bỏ qua mục đã gỡ dù danh mục đã chỉnh sửa.
+  const options = [['none', 'Không'], ['leopard', 'Da beo'], ['crocodile', 'Da cá sấu']];
+  assert.deepEqual(resourceChoices([...resources, { ...resources[0], revision: 2 }], 'pattern', options, 'vi').map(([token]) => token).includes('crocodile'), false);
+});

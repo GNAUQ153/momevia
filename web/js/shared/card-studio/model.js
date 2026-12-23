@@ -13,7 +13,7 @@ import { stickerById } from './stickers.js';
 import { UPLOADED_STICKER } from './stickers/managed-stickers.js';
 import { INK_LIMITS, INK_TOOLS } from './ink.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
-import { ANIMAL_SKINS, PRINTED_BORDERS } from './media/paper-prints.js';
+import { ANIMAL_SKINS, PRINTED_BORDERS, isRetiredPrint } from './media/paper-prints.js';
 
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;
@@ -92,6 +92,14 @@ export const CARD_CHOICES = Object.freeze({
   mapDisplay: ['embed', 'button'],
   // Trang trí trong phong thư: chạm vào thì rung nhẹ hoặc phát sáng.
   decorEffect: ['shake', 'glow'],
+});
+// Lựa chọn còn mở trong Studio và danh mục Admin. CARD_CHOICES vẫn giữ các loại da đã gỡ
+// để kiểm tra hợp lệ thiệp cũ; giao diện chọn chỉ dùng danh sách này.
+const selectable = values => Object.freeze(values.filter(value => !isRetiredPrint(value)));
+export const CARD_PICKS = Object.freeze({
+  pattern: selectable(CARD_CHOICES.pattern),
+  background: selectable(CARD_CHOICES.background),
+  cardBorder: selectable(CARD_CHOICES.cardBorder),
 });
 
 // These effects stay in the background. Older cards may also store them in openEffect.

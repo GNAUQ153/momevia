@@ -1,5 +1,6 @@
 import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
 import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
+import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
@@ -30,6 +31,9 @@ function pricingStatus(item) {
 }
 
 const legacyStickerIds = new Set(STICKER_IDS);
+// Nền/hoa văn da đã gỡ: Admin không còn thấy hay quản lý, kể cả khi kho dữ liệu còn bản ghi cũ.
+const retiredResource = item => item?.kind === 'resource' && ['pattern', 'background'].includes(item.draft?.resourceType) &&
+  isRetiredPrint(item.draft?.definition?.token);
 const compare = (a, b) => a.order - b.order || a.id.localeCompare(b.id);
 const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
 const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
@@ -110,7 +114,8 @@ export function createStudioCatalog({
   async function get(kind, id, connection) {
     const seed = baseline.get(catalogKey(kind, id));
     await ready(connection);
-    return repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
+    const item = repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
+    return retiredResource(item) ? null : item;
   }
 
   async function all(kind) {
@@ -118,7 +123,7 @@ export function createStudioCatalog({
     const items = new Map((kind ? defaults.filter(item => item.kind === kind) : defaults)
       .map(item => [catalogKey(item.kind, item.id), item]));
     if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), repairSeedItem(item));
-    return [...items.values()];
+    return [...items.values()].filter(item => !retiredResource(item));
   }
 
   async function mutate(actor, kind, id, expectedRevision, change) {
@@ -128,6 +133,7 @@ export function createStudioCatalog({
       const saved = await tx.item(kind, id);
       const seed = baseline.get(key);
       const current = repairSeedItem(saved ?? seed);
+      if (retiredResource(current)) throw notFound();
       if ((current?.revision ?? 0) !== expectedRevision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
       const { patch, action, reason } = await change(current, tx);
       const updatedAt = new Date(now()).toISOString();

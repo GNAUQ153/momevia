@@ -4,7 +4,7 @@ import { currentLocale, t } from '../../../../core/i18n.js';
 import { readRecipientFile } from '../recipient-plan-import.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
 import { detailPalettes } from '../../../../shared/card-studio/details/detail-style.js';
-import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_TEMPLATES, cardTemplate } from '../../../../shared/card-studio/index.js';
+import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_PICKS, CARD_TEMPLATES, cardTemplate } from '../../../../shared/card-studio/index.js';
 import { html } from '../../render/paint.js';
 import { button, choiceMenu, choices, dropdown, section, selectField, slider, swatches, textInput, toggle } from '../controls.js';
 import { setSelectOptions } from '../../../../ui/select.js';
@@ -201,7 +201,7 @@ function cardPaperPanel(api, set) {
       set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
       set.add(gradientControls(design => design.card.gradient, write('gradient'))),
       ...paperMenus(set, design => design.card, write),
-      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
       set.add({ node: opacity.node, update(design) {
         opacity.node.hidden = !Object.hasOwn(ANIMAL_SKINS, design.card.pattern);
@@ -209,7 +209,7 @@ function cardPaperPanel(api, set) {
       } }),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })),
-      set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_CHOICES.cardBorder), read: design => design.card.border, write: write('border') })),
+      set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
       borderThickness,
       set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.borderColor, write: write('borderColor') }))),
@@ -400,7 +400,7 @@ function customPagePanel(api, set) {
     set.add(dropdown({
       label: t('cardStudio.envelope.pattern'),
       options: [['', t('cardStudio.replyCard.inherit')], ...api.resourceOptions('pattern',
-        CARD_CHOICES.pattern.map(value => [value, t('cardStudio.option.pattern.' + value)]))],
+        CARD_PICKS.pattern.map(value => [value, t('cardStudio.option.pattern.' + value)]))],
       read: design => cardPages(design).find(page => page.id === id)?.patternOverride ?? '',
       write: value => api.update(design => {
         const page = cardPages(design).find(entry => entry.id === id);
@@ -411,7 +411,7 @@ function customPagePanel(api, set) {
     })),
     set.add(dropdown({
       label: t('cardStudio.card.border'),
-      options: [['', t('cardStudio.replyCard.inherit')], ...option('border', CARD_CHOICES.cardBorder)],
+      options: [['', t('cardStudio.replyCard.inherit')], ...option('border', CARD_PICKS.cardBorder)],
       read: design => cardPages(design).find(page => page.id === id)?.borderOverride ?? '',
       write: value => api.update(design => {
         const page = cardPages(design).find(entry => entry.id === id);

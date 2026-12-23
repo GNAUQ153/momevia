@@ -1,5 +1,5 @@
 import { serverText } from '../../shared/locale.mjs';
-import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES } from '../../../web/js/shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_PICKS, CARD_TEMPLATES, STICKERS, STICKER_THEMES } from '../../../web/js/shared/card-studio/index.js';
 import { letteringFonts } from '../../../web/js/shared/card-studio/media/fonts.js';
 import { audioLibraryDefaults } from '../designs/music-library.service.mjs';
 import { CATALOG_PLACEMENTS } from './validation.mjs';
@@ -21,7 +21,8 @@ function visualResources() {
     ['background', 'background', 'background'], ['pattern', 'pattern', 'pattern'],
     ['frame', 'frame', 'frame'], ['effect', 'openEffect', 'effect'],
   ];
-  return enums.flatMap(([resourceType, key, label]) => CARD_CHOICES[key].map((token, order) =>
+  // Nền và hoa văn lấy từ CARD_PICKS: các loại da đã gỡ không còn trong danh mục.
+  return enums.flatMap(([resourceType, key, label]) => (CARD_PICKS[key] ?? CARD_CHOICES[key]).map((token, order) =>
     seed('resource', resourceType + '-' + token, order, {
       name: copy('cardStudio.option.' + label + '.' + token), resourceType,
       definition: { type: 'builtin', token },

@@ -11,7 +11,8 @@ import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTempla
 import { retiredReferenceStickers } from '../../../../web/js/shared/card-studio/reference-stickers.js';
 import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/occasion-photos.js';
 import { letteringFonts } from '../../../../web/js/shared/card-studio/media/fonts.js';
-import { OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
+import { CARD_PICKS, OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
+import { RETIRED_SKINS } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
 import { CARD_FONTS } from '../../../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../../../web/js/shared/card-studio/random-gift.js';
@@ -49,10 +50,16 @@ test('Animal prints survive publication on paper, liners, frames and backgrounds
   }
   const plain = await shareImage(documentWith(design));
   for (const token of ['leopard-gold', 'crocodile', 'snakeskin', 'leopard-fur', 'crocodile-cognac', 'python-pearl', 'leather-grain']) {
+    // Loại da đã gỡ không còn trong danh mục và bộ chọn, nhưng thiệp cũ vẫn hợp lệ và hiển thị.
+    const retired = RETIRED_SKINS.includes(token);
     for (const type of ['pattern', 'background']) {
       const entry = catalog.find(item => item.kind === 'resource' && item.id === type + '-' + token);
-      assert.equal(entry.published.definition.token, token);
+      if (retired) assert.equal(entry, undefined, token);
+      else assert.equal(entry.published.definition.token, token);
+      assert.equal(CARD_PICKS[type].includes(token), !retired, token);
+      assert(CARD_CHOICES[type].includes(token), token);
     }
+    assert.equal(CARD_PICKS.cardBorder.includes(token + '-print'), !retired, token);
     design.envelope.pattern = design.card.pattern = design.liner.pattern = token;
     design.background.kind = token;
     design.card.border = token + '-print';

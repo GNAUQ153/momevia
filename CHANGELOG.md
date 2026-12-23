@@ -10,6 +10,7 @@
 - Bỏ các mục Hoa văn và Nền tương ứng khỏi Danh mục Card Studio của Admin, kể cả bản ghi đã lưu trong kho dữ liệu; Admin không xem hay ẩn/khôi phục được nữa.
 - Thiệp đã gửi, bản nháp và mẫu cũ dùng bốn loại da này vẫn hợp lệ và hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
 - Migration 053_retire_leather_resources xoá 8 dòng Hoa văn/Nền của bốn loại da và lịch sử của chúng trong danh mục Card Studio. Thiệp không trỏ vào các dòng này nên không bị ảnh hưởng. Sao lưu database trước khi chạy.
+- Gỡ hẳn Da cá sấu khỏi code: phần vẽ, ảnh crocodile.webp, chữ vi/en và script tạo ảnh. Production không có thiệp, bản nháp hay mẫu nào dùng nó. Bản nháp khách còn lưu trong trình duyệt mà dùng Da cá sấu sẽ tự đổi về Trơn khi mở lại. Ba loại da còn lại vẫn giữ để thiệp cũ hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
 
 ## Unreleased - Khám phá thiệp trên trang chủ
 

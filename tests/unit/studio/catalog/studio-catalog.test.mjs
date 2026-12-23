@@ -207,7 +207,7 @@ test('Retired leather prints vanish from the catalog even when an older seed sto
   const state = JSON.parse(await readFile(config.filepath, 'utf8'));
   const source = state.items.find(row => row.kind === 'resource' && row.id === 'pattern-leopard');
   // Bản ghi cũ trong kho dữ liệu (production đã seed trước khi gỡ).
-  for (const [type, token] of [['pattern', 'crocodile'], ['background', 'python-pearl']]) {
+  for (const [type, token] of [['pattern', 'snakeskin'], ['background', 'python-pearl']]) {
     const definition = { type: 'builtin', token };
     state.items.push({ ...source, id: type + '-' + token,
       draft: { ...source.draft, resourceType: type, definition }, published: { ...source.published, resourceType: type, definition } });
@@ -217,10 +217,10 @@ test('Retired leather prints vanish from the catalog even when an older seed sto
   const resources = (await catalog.publicList({ kind: 'resource' })).resources;
   assert(ids(resources).includes('pattern-leopard'));
   assert(!ids(resources).some(id => /crocodile|snakeskin|python-pearl/.test(id)));
-  assert(!ids((await catalog.adminList(admin, { kind: 'resource' })).items).includes('pattern-crocodile'));
-  assert.equal(await catalog.getPublished('resource', 'pattern-crocodile'), null);
+  assert(!ids((await catalog.adminList(admin, { kind: 'resource' })).items).includes('pattern-snakeskin'));
+  assert.equal(await catalog.getPublished('resource', 'pattern-snakeskin'), null);
   await assert.rejects(catalog.command(admin, 'resource', 'background-python-pearl', 'hide', change(1)), { status: 404 });
   // Bộ chọn bỏ qua mục đã gỡ dù danh mục đã chỉnh sửa.
-  const options = [['none', 'Không'], ['leopard', 'Da beo'], ['crocodile', 'Da cá sấu']];
-  assert.deepEqual(resourceChoices([...resources, { ...resources[0], revision: 2 }], 'pattern', options, 'vi').map(([token]) => token).includes('crocodile'), false);
+  const options = [['none', 'Không'], ['leopard', 'Da beo'], ['snakeskin', 'Da rắn']];
+  assert.deepEqual(resourceChoices([...resources, { ...resources[0], revision: 2 }], 'pattern', options, 'vi').map(([token]) => token).includes('snakeskin'), false);
 });

@@ -12,7 +12,7 @@ import { retiredReferenceStickers } from '../../../../web/js/shared/card-studio/
 import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/occasion-photos.js';
 import { letteringFonts } from '../../../../web/js/shared/card-studio/media/fonts.js';
 import { CARD_PICKS, OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
-import { RETIRED_SKINS } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
+import { RETIRED_SKINS, forgetRemovedPrints } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
 import { CARD_FONTS } from '../../../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../../../web/js/shared/card-studio/random-gift.js';
@@ -49,7 +49,7 @@ test('Animal prints survive publication on paper, liners, frames and backgrounds
     return bytes;
   }
   const plain = await shareImage(documentWith(design));
-  for (const token of ['leopard-gold', 'crocodile', 'snakeskin', 'leopard-fur', 'crocodile-cognac', 'python-pearl', 'leather-grain']) {
+  for (const token of ['leopard-gold', 'snakeskin', 'leopard-fur', 'crocodile-cognac', 'python-pearl', 'leather-grain']) {
     // Loại da đã gỡ không còn trong danh mục và bộ chọn, nhưng thiệp cũ vẫn hợp lệ và hiển thị.
     const retired = RETIRED_SKINS.includes(token);
     for (const type of ['pattern', 'background']) {
@@ -79,6 +79,23 @@ test('Animal prints survive publication on paper, liners, frames and backgrounds
   }
   design.card.skinOpacity = 101;
   assert.throws(() => validateDocument(documentWith(design)), /skinOpacity/);
+});
+
+test('Removed crocodile print is rejected, and old guest drafts fall back to defaults', () => {
+  const design = createCardDesign({ mode: 'invitation', templateId: 'cherry-post' });
+  design.card.pattern = 'crocodile';
+  assert.throws(() => validateDocument(documentWith(design)), /pattern/);
+  design.envelope.pattern = design.liner.pattern = 'crocodile';
+  design.background.kind = 'crocodile';
+  design.card.border = 'crocodile-print';
+  design.pages = [{ id: 'main', title: '' }, { id: 'second', title: '', patternOverride: 'crocodile', borderOverride: 'crocodile-print',
+    card: { ...design.card, pattern: 'dots', elements: [] } }];
+  forgetRemovedPrints(design);
+  validateDocument(documentWith(design));
+  assert.deepEqual([design.card.pattern, design.envelope.pattern, design.liner.pattern, design.background.kind, design.card.border],
+    ['none', 'none', 'none', 'solid', 'none']);
+  assert.equal(Object.hasOwn(design.pages[1], 'patternOverride') || Object.hasOwn(design.pages[1], 'borderOverride'), false);
+  assert.equal(design.pages[1].card.pattern, 'dots');
 });
 
 test('Handwritten ink is validated, published and kept on its own invitation page', () => {

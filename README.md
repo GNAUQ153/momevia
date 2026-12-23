@@ -101,12 +101,12 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các commit gần nhất trên `main`:**
 
+- `15a8053` - test(browser): report card wall load state and count only plan API calls (2026-12-23)
 - `8c8dfba` - feat(studio): regroup the tool rail into seven task groups (2026-12-23)
 - `1261455` - test(admin): wait for the collapsed sidebar layout before measuring (2026-12-23)
 - `457441f` - feat(admin): dedicated admin layout with collapsible sidebar and catalog row menu (2026-12-23)
 - `bda8a50` - chore(admin): remove the unused template JSON package import and export (2026-12-23)
 - `476260f` - feat(admin): flat data table layout for the Card Studio catalog (2026-12-23)
-- `1ea229d` - feat(studio): resize large photos, paste images, photo transparency and liner images (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -9,6 +9,7 @@
 - Gỡ Da rắn, Da trăn ánh ngọc, Da cá sấu cognac và Da cá sấu khỏi Họa tiết (thiệp, phong bì, lót phong bì, từng trang), Nền và Viền trong Studio.
 - Bỏ các mục Hoa văn và Nền tương ứng khỏi Danh mục Card Studio của Admin, kể cả bản ghi đã lưu trong kho dữ liệu; Admin không xem hay ẩn/khôi phục được nữa.
 - Thiệp đã gửi, bản nháp và mẫu cũ dùng bốn loại da này vẫn hợp lệ và hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
+- Migration 053_retire_leather_resources xoá 8 dòng Hoa văn/Nền của bốn loại da và lịch sử của chúng trong danh mục Card Studio. Thiệp không trỏ vào các dòng này nên không bị ảnh hưởng. Sao lưu database trước khi chạy.
 
 ## Unreleased - Khám phá thiệp trên trang chủ
 

@@ -94,16 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thêm tiêu đề Kho thiệp phía trên hai hàng mẫu. Hiển thị hai hàng thiệp trên nền dịu theo chế độ sáng hoặc tối với một nút Mở kho thiệp. Người xem có thể vuốt và mở thử từng mẫu. Đặt kho thiệp ngay sau phần mở đầu, tiếp đến là hướng dẫn, thiệp theo mục đích, thiệp theo dịp và bộ sưu tập.
+- Gỡ Da rắn, Da trăn ánh ngọc, Da cá sấu cognac và Da cá sấu khỏi Họa tiết (thiệp, phong bì, lót phong bì, từng trang), Nền và Viền trong Studio.
+- Bỏ các mục Hoa văn và Nền tương ứng khỏi Danh mục Card Studio của Admin, kể cả bản ghi đã lưu trong kho dữ liệu; Admin không xem hay ẩn/khôi phục được nữa.
+- Thiệp đã gửi, bản nháp và mẫu cũ dùng bốn loại da này vẫn hợp lệ và hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `b9d9397` - feat(studio): go bon loai da khoi Hoa tiet, Nen, Vien va danh muc Admin (2026-12-23)
 - `950e18e` - Merge pull request #104 from GNAUQ153/feat/home-card-wall-occasion-studio-wip-20261222 (2026-12-23)
 - `6452e8d` - Merge pull request #103 from GNAUQ153:feat/structural-refactor-test-pruning-20261222 (2026-12-22)
 - `49d2d77` - Merge pull request #102 from GNAUQ153:feat/creator-admin-flags-and-ui-20261221 (2026-12-21)
 - `7db1a4e` - fix(studio): dải sale ở Không gian của tôi nằm trong khung nội dung như các trang khác (2026-12-19)
 - `8b6a05e` - Merge pull request #101 from GNAUQ153/feat/creator-community (2026-12-19)
-- `e5c6765` - feat(card-plan): thiết kế lại hộp thoại mua gói thoáng hơn, hai cột phẳng (2026-12-19)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang /admin có header riêng, tách khỏi header khách: logo, nhãn "Quản trị", nút "Xem trang khách", chế độ sáng/tối, ngôn ngữ và tài khoản. Bỏ menu khách, dải thông báo, footer và đèn lễ hội trong khu quản trị. Trên điện thoại header chỉ còn biểu tượng, vừa cả màn hình 320px. Trang khách và trình thiết kế mẫu không đổi.
-- Khu quản trị dùng hết chiều rộng màn hình, thanh bên bám cạnh trái thay vì để khoảng trống. Thanh bên thu gọn được về dạng chỉ còn biểu tượng (rê chuột hiện tên trang), trình duyệt nhớ lựa chọn cho lần sau. Trên điện thoại vẫn là menu "Điều hướng quản trị" như cũ.
-- Danh mục Card Studio: ô Lọc trạng thái hẹp lại, ô tìm kiếm có gợi ý "Nhập tên hoặc mã, ví dụ cherry-post". Hàng đang rê chuột có vạch tím bên trái. Nút Ẩn chuyển vào menu ba chấm của từng hàng (Esc hoặc bấm ra ngoài để đóng). Bấm tiêu đề cột Cập nhật để xếp mới nhất, cũ nhất hoặc về thứ tự mặc định; lựa chọn giữ trên đường dẫn. Mục chưa từng sửa luôn nằm cuối.
-- Gộp các quy tắc CSS bị đè giữa admin-workspace.css và admin-console.css (thanh bên cũ màu xanh bị ghi đè hoàn toàn) và gộp các selector lặp trong bảng danh mục. Không đổi giao diện các trang admin khác.
+- Thanh bên Studio xếp lại thành 7 nhóm theo việc người dùng cần làm: Nội dung, Thiết kế, Thành phần, Hiệu ứng, Âm nhạc, Tiện ích, Các lớp. Mỗi lúc chỉ một nhóm được tô sáng; mục Chi tiết không còn luôn sáng như trước.
+- Phong thư và Thiệp chính chỉ còn chọn ở thanh phía trên canvas, không lặp lại trong thanh bên. Ở các nhóm Thiết kế, Thành phần và Các lớp, đổi Phong thư/Thiệp chính vẫn giữ nhóm đang mở và chuyển sang mục tương ứng (ví dụ Sticker phong thư sang Sticker trên thiệp). Tiêu đề bảng có nhãn nhỏ "Phong thư" hoặc "Thiệp chính" cho biết đang sửa phần nào.
+- Nội dung gồm "Lời và chữ" (thông tin gửi thiệp, nút thêm Tiêu đề/Chữ, trang và hiệu ứng chuyển trang) và "Chi tiết sự kiện" cho thiệp mời. Thành phần gom khung ảnh, đường kẻ, sticker, vẽ tay và các vật phẩm kèm phong thư, tách theo loại. Tiện ích gom các khối trên thiệp (hộp quà ngẫu nhiên, lịch, RSVP…, khối kỷ niệm để trong mục gập), lời đáp, quà, đếm ngược, lời nhắn thoại và video. Các lớp có danh sách lớp trên thiệp và vật phẩm trong phong thư.
+- Bấm vào phần tử trên thiệp khi đang ở Thành phần, Tiện ích hay Các lớp thì vẫn ở nhóm đó và mở bảng thuộc tính, không bị đẩy về Nội dung. Bấm sang nhóm khác trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm đó (riêng Nội dung vẫn giữ phần tử đang sửa). Nút quay lại trong bảng thuộc tính đổi thành "Quay lại".
 
 **Các commit gần nhất trên `main`:**
 
+- `8c8dfba` - feat(studio): regroup the tool rail into seven task groups (2026-12-23)
 - `1261455` - test(admin): wait for the collapsed sidebar layout before measuring (2026-12-23)
 - `457441f` - feat(admin): dedicated admin layout with collapsible sidebar and catalog row menu (2026-12-23)
 - `bda8a50` - chore(admin): remove the unused template JSON package import and export (2026-12-23)
 - `476260f` - feat(admin): flat data table layout for the Card Studio catalog (2026-12-23)
 - `1ea229d` - feat(studio): resize large photos, paste images, photo transparency and liner images (2026-12-23)
-- `b3ca2ae` - fix(security): accept CSP violation reports sent with Origin null (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

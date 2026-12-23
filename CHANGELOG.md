@@ -4,7 +4,8 @@
 - Thêm số mục theo bộ lọc (kèm trang hiện tại) phía trên bảng, và cột Cập nhật (ngày sửa gần nhất; mục mặc định chưa từng sửa hiện "–").
 - Thẻ Bộ thiết kế/Sticker/Chủ đề/Tài nguyên đổi sang kiểu gạch chân màu tím của admin, thay cho nền xanh lá lệch tông; trên điện thoại vuốt ngang được.
 - Nút "Mở" đổi thành "Chi tiết". Ẩn và Khôi phục là nút chữ nhẹ, Xuất bản mang màu nhấn. Dòng "Có chỉnh sửa chưa công bố" tô màu nổi để dễ thấy.
-- Dải Nhập gói mẫu (.json) thu gọn thành một hàng viền nét đứt. Dùng được ở chế độ sáng, tối và trên điện thoại.
+- Gỡ hẳn tính năng gói mẫu JSON vì không còn dùng: dải "Tệp gói mẫu (.json)" và nút "Nhập gói thành bản nháp" trên Danh mục, nút "Xuất gói mẫu" trong chi tiết mẫu thiệp, hai đường API tải/nhập gói ở máy chủ và chữ vi/en đi kèm. Mẫu thiệp, bản nháp và cách tạo mẫu khác không bị ảnh hưởng.
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có đổi chữ vi/en và máy chủ, nên deploy Railway trước, rồi tới Hostinger.
 
 ## Unreleased - Ảnh trong Studio và trang thiệp tiếp theo (2026-12-23)
 

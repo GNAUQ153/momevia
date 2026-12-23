@@ -100,12 +100,12 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các commit gần nhất trên `main`:**
 
+- `e66d7c7` - chore(db): delete retired leather pattern and background rows from studio catalog (2026-12-23)
 - `fee779f` - fix(recipient): put share button on the page navigation row so it no longer overlaps (2026-12-23)
 - `b9d9397` - feat(studio): go bon loai da khoi Hoa tiet, Nen, Vien va danh muc Admin (2026-12-23)
 - `950e18e` - Merge pull request #104 from GNAUQ153/feat/home-card-wall-occasion-studio-wip-20261222 (2026-12-23)
 - `6452e8d` - Merge pull request #103 from GNAUQ153:feat/structural-refactor-test-pruning-20261222 (2026-12-22)
 - `49d2d77` - Merge pull request #102 from GNAUQ153:feat/creator-admin-flags-and-ui-20261221 (2026-12-21)
-- `7db1a4e` - fix(studio): dải sale ở Không gian của tôi nằm trong khung nội dung như các trang khác (2026-12-19)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

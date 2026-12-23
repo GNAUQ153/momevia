@@ -80,7 +80,11 @@ export async function runAdminStudioBrowser(base, cookie) {
     const wide = await navWidth();
     await collapse.click();
     assert.equal(await collapse.getAttribute('aria-expanded'), 'false');
-    assert(await navWidth() < wide / 2, 'Collapsed admin sidebar keeps only the icon column');
+    // Chờ bố cục cập nhật (CI Linux có thể chậm một khung hình) rồi mới so độ rộng.
+    await page.waitForFunction(limit => globalThis.document.querySelector('.admin-workspace__nav').getBoundingClientRect().width < limit,
+      wide / 2, { timeout: 5000 }).catch(() => {});
+    const narrow = await navWidth();
+    assert(narrow < wide / 2, `Collapsed admin sidebar keeps only the icon column (${wide}px -> ${narrow}px)`);
     await page.reload();
     await rows.first().waitFor();
     assert.equal(await page.locator('.admin-workspace[data-nav-collapsed]').count(), 1);

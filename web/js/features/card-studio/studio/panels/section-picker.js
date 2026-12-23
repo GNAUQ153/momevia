@@ -2,8 +2,8 @@ import { html } from '../../render/paint.js';
 import { selectControl } from '../../../../ui/select.js';
 import { icon } from '../icons.js';
 
-const sectionIcons = { card: 'content', 'card-item': 'card', 'card-paper': 'card', 'card-stickers': 'card', 'envelope-stickers': 'envelope',
-  cover: 'envelope', music: 'music', 'loose-paper': 'card' };
+const sectionIcons = { card: 'content', 'card-item': 'card', 'card-paper': 'card', 'card-stickers': 'stickers', 'envelope-stickers': 'stickers',
+  cover: 'envelope', music: 'music', 'loose-paper': 'card', 'card-utilities': 'utilities', seal: 'stamp' };
 
 export const itemSections = Object.freeze({ card: 'card-item', paper: 'loose-paper', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' });
 

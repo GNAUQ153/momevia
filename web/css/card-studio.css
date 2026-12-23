@@ -3703,6 +3703,19 @@ body.is-designing:has(.cs-workspace) {
   white-space: nowrap;
 }
 
+/* Thiết kế, Thành phần, Các lớp: nhãn phần đang soạn (Phong thư hoặc Thiệp chính) cạnh tên nhóm. */
+.cs-panel__stage {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--mode-raised, #f1ebff);
+  color: var(--mode-link, #5939d0);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
 .cs-panel__body {
   flex: 1;
   min-height: 0;
@@ -4767,7 +4780,6 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-tool__mobile-label,
-.cs-panel__mobile-title,
 .cs-rail-page,
 .cs-studio[data-view="envelope"]:not(:has(.cs-env:is(.is-opening, .is-open, .is-folding))) .cs-tool--close {
   display: none;
@@ -6505,6 +6517,11 @@ body.is-designing:has(.cs-workspace) {
   background: var(--cs-line);
 }
 
+/* Hai cột đều nhau cho nhóm ít nút (Thêm chữ, Ảnh và đường kẻ, Tiện ích trên thiệp). */
+.cs-insert-tools--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .cs-insert-tools .cs-button {
   justify-content: flex-start;
   min-width: 0;
@@ -7746,14 +7763,6 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-panel__title {
     font: 650 15px/1.3 "Be Vietnam Pro", system-ui, sans-serif;
-  }
-
-  .cs-panel__title:has(.cs-panel__mobile-title) .cs-panel__name {
-    display: none;
-  }
-
-  .cs-panel__mobile-title {
-    display: inline;
   }
 
   .cs-studio[data-panel-tall]:not([data-panel-collapsed]) .cs-studio__tools {

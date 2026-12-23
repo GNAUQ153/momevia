@@ -30,38 +30,45 @@ import { GIFT_BOX_PRIZES } from './panels/random-gift-panel.js';
 import { textShortcut } from './editing/text-toolbar.js';
 import { saleRibbon } from '../../card-plan/sale.js';
 
-// Nhóm công cụ của thanh bên trái, mỗi việc một mục: kiểu phong thư, giấy thiệp, nội dung, sticker, hiệu ứng mở, nhạc nền.
-// Nhóm 'card' là Nội dung (soạn chữ và phần tử trên thiệp); 'paper' là Thiệp chính (giấy, hoa văn, viền).
-// Vật phẩm hiện trong phong thư đang mở.
+// Bảy nhóm của thanh bên theo việc người gửi cần làm, không theo bộ phận của thiệp:
+// Nội dung (lời gửi, chữ, chi tiết sự kiện), Thiết kế (giấy, màu, họa tiết, viền), Thành phần (ảnh, đường kẻ, sticker, vẽ,
+// đồ kèm trong phong thư), Hiệu ứng, Âm nhạc, Tiện ích (tiện ích trên thiệp, phản hồi, hộp quà, đếm giờ…) và Các lớp.
+// Phong thư / Thiệp chính chỉ chọn ở thanh phía trên canvas; Thiết kế, Thành phần và Các lớp đổi theo phần đang chọn.
+// Nhóm 'card' là Nội dung (giữ mã cũ để đường dẫn và bài kiểm thử không đổi).
 const GROUPS = {
-  envelope: ['envelope', 'seal', 'background', 'cover'],
-  paper: ['card-paper'],
-  details: ['details'],
-  card: ['card'],
-  draw: ['draw'],
-  stickers: ['card-stickers', 'envelope-stickers'],
+  card: ['card', 'details'],
+  design: ['envelope', 'seal', 'background', 'cover', 'card-paper'],
+  components: ['shapes', 'card-stickers', 'draw', 'envelope-stickers', 'card-item', 'loose-paper', 'photos', 'stickers'],
   effects: ['effects'],
   music: ['music'],
-  // Đang kèm vừa liệt kê vừa sắp thứ tự lớp; Sticker kèm theo đứng cuối danh sách mục.
-  items: ['items', ...Object.values(itemSections).filter(tab => tab !== 'stickers'), 'stickers', 'decor'],
-  reply: ['reply'],
+  utilities: ['card-utilities', 'reply', 'gift', 'countdown', 'sound', 'video'],
+  // Đang kèm vừa liệt kê vừa sắp thứ tự đồ kèm trong phong thư.
+  layers: ['layers', 'items', 'decor'],
 };
-const LEGACY = { envelope: ['liner'] };
-const INVITATION_TABS = new Set(['cover']);
-// Trang trí đã gộp vào mục Sticker của thanh bên: chỉ còn hiện trong Vật phẩm khi thiệp cũ đang dùng,
-// để người gửi vẫn sửa hoặc gỡ được.
+const LEGACY = { design: ['liner'] };
+const INVITATION_TABS = new Set(['cover', 'details']);
+// Đồ kèm trong phong thư (chỉ thiệp chúc): mở phong thư khi soạn.
+const ENCLOSURE_TABS = new Set([...Object.values(itemSections), 'items', 'decor']);
+// Trang trí đã gộp vào mục Sticker: chỉ còn hiện trong Các lớp khi thiệp cũ đang dùng, để người gửi vẫn sửa hoặc gỡ được.
 const RETIRED_TABS = {
   decor: design => Boolean(design.items.decor?.stickers?.length),
 };
 // Biểu tượng riêng cho mục thanh bên khi khác tên nhóm.
-const RAIL_ICONS = { card: 'content', paper: 'card' };
-const groupsFor = mode => Object.keys(GROUPS).filter(group => group !== (mode === 'invitation' ? 'items' : 'details'));
-const OPEN_TABS = new Set([...GROUPS.items, 'liner']);
+const RAIL_ICONS = { card: 'content', design: 'palette', components: 'shapes', utilities: 'utilities' };
+const OPEN_TABS = new Set([...ENCLOSURE_TABS, 'liner']);
 const groupOf = tab => Object.keys(GROUPS).find(group => GROUPS[group].includes(tab) || LEGACY[group]?.includes(tab));
 // Thiệp mời và thiệp chúc đều có hai phần: Phong thư và Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
 // Mỗi mục soạn trên phần nào thì canvas hiện phần đó: sticker trên thiệp ở thiệp, sticker phong thư ở phong thư.
-const CARD_TABS = new Set([...GROUPS.paper, ...GROUPS.card, ...GROUPS.draw, ...GROUPS.details, 'card-stickers']);
-const stageOf = tab => (CARD_TABS.has(tab) || groupOf(tab) === 'items' ? 'card' : groupOf(tab) === 'reply' ? null : 'envelope');
+const CARD_TABS = new Set(['card-paper', 'card', 'draw', 'details', 'card-stickers', 'shapes', 'card-utilities', 'layers']);
+const stageOf = tab => (CARD_TABS.has(tab) ? 'card' : tab === 'reply' ? null : 'envelope');
+// Nhóm có mục riêng cho từng phần: chỉ hiện mục của phần đang chọn ở thanh phía trên canvas.
+const STAGED_GROUPS = new Set(['design', 'components', 'layers']);
+// Đổi Phong thư/Thiệp chính khi đang ở một mục: sang mục tương ứng của phần kia.
+const STAGE_TWINS = { 'card-stickers': 'envelope-stickers', 'envelope-stickers': 'card-stickers', layers: 'items', items: 'layers' };
+// Mục soạn phần tử trên thiệp: chọn phần tử thì bảng hiện thuộc tính ngay tại mục đó.
+const EDIT_TABS = new Set(['card', 'shapes', 'card-utilities', 'layers']);
+const tabAllowed = (tab, design) => (design.mode === 'invitation' ? !ENCLOSURE_TABS.has(tab) : !INVITATION_TABS.has(tab))
+  && (!RETIRED_TABS[tab] || RETIRED_TABS[tab](design));
 const horizontalRail = '(max-width: 860px)';
 // Các mức thu phóng của khung thiết kế, tính theo cỡ vừa khung (1).
 // Phong thư rộng 540px khi ở cỡ thật (mức 100%).
@@ -724,7 +731,7 @@ export class CardStudio {
           studio.#openDetailPage(extraPage);
         }
         studio.#select(model.id);
-        studio.#showTab(studio.#customPage() ? 'details' : 'card');
+        studio.#showTab(studio.#editTab());
       },
       addSticker(id, target, assetId) {
         const model = newSticker(id, target);
@@ -886,6 +893,17 @@ export class CardStudio {
   #panelBody;
   #canvasView;
 
+  // Các mục của một nhóm theo loại thiệp; nhóm đổi theo phần (Thiết kế, Thành phần, Các lớp) chỉ giữ mục của phần
+  // đang chọn ở thanh phía trên canvas, trừ khi phần đó không có mục nào (ví dụ Các lớp của phong thư thiệp mời).
+  #groupTabs(group) {
+    const design = this.#document().cardStudio;
+    const tabs = GROUPS[group].filter(tab => tabAllowed(tab, design));
+    if (!STAGED_GROUPS.has(group)) return tabs;
+    const stage = stageOf(this.#tab) ?? 'card';
+    const staged = tabs.filter(tab => stageOf(tab) === stage);
+    return staged.length ? staged : tabs;
+  }
+
   #railItem(tab) {
     const label = message(`cardStudio.tf.group.${tab}`);
     const button = html('button', 'cs-rail__item', icon(RAIL_ICONS[tab] ?? tab, 18), caption('span', 'cs-rail__label', label));
@@ -895,16 +913,15 @@ export class CardStudio {
     setAttr(button, 'aria-label', label);
     setAttr(button, 'title', label);
     button.addEventListener('click', () => {
-      if (tab === 'details' && this.#customPage()) return this.focusEventDetails();
       if (groupOf(this.#tab) === tab) {
         this.#setPanelCollapsed(!this.element.hasAttribute('data-panel-collapsed'));
         return;
       }
-      if (tab !== 'card') this.#select(null);
-      if (tab === 'draw' && !this.#customPage()) this.#detailsPage = 'hub';
-      // Mở nhóm Chi tiết từ thanh bên: về danh sách khối, không mở lại trang tự tạo đang dở.
-      if (tab === 'details') this.#detailsPage = 'hub';
-      this.#showTab(GROUPS[tab][0]);
+      const next = this.#groupTabs(tab)[0];
+      // Đổi nhóm trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm; riêng Nội dung giữ phần tử đang sửa.
+      if (next !== 'card') this.#select(null);
+      if (next === 'draw' && !this.#customPage()) this.#detailsPage = 'hub';
+      this.#showTab(next);
     }, { signal: this.#signal });
     this.#railButtons.push(button);
     return button;
@@ -938,7 +955,7 @@ export class CardStudio {
   #body() {
     this.#rail = html('nav', 'cs-rail');
     setAttr(this.#rail, 'aria-label', message('cardStudio.rail.label'));
-    this.#rail.append(...groupsFor(this.#document().cardStudio.mode).map(tab => this.#railItem(tab)), this.#railExpander());
+    this.#rail.append(...Object.keys(GROUPS).map(group => this.#railItem(group)), this.#railExpander());
     this.#rail.style.setProperty('--rail-count', this.#railButtons.length);
     this.#panelTitle = html('h2', 'cs-panel__title');
     this.#panelBody = html('div', 'cs-panel__body');
@@ -1026,12 +1043,12 @@ export class CardStudio {
         if (kind === 'card' && this.#tab === 'effects') return false;
         // Chạm vào thiệp chính trên phong thư: sang phần Thiệp chính để soạn, tab phía trên đổi theo.
         // Thiệp tự phóng to khi Mở thử (reveal) thì vẫn xem như người nhận.
-        if (kind === 'card' && !reveal && groupOf(this.#tab) !== 'items') {
+        if (kind === 'card' && !reveal && !ENCLOSURE_TABS.has(this.#tab)) {
           this.#goToStage('card', { fromEnvelope: true });
           return true;
         }
         if (reveal || this.#document().cardStudio.mode === 'invitation') return false;
-        if (kind !== 'decor' && groupOf(this.#tab) !== 'items') return false;
+        if (kind !== 'decor' && !ENCLOSURE_TABS.has(this.#tab)) return false;
         this.#showTab(kind === 'decor' ? kind : itemSections[kind]);
         return true;
       },
@@ -1132,7 +1149,7 @@ export class CardStudio {
     this.#selectedIds = id ? [id] : [];
     this.#editor.select(id);
     if (fromCanvas && id) {
-      if (!this.#customPage()) this.#tab = 'card';
+      if (!this.#customPage() && !EDIT_TABS.has(this.#tab)) this.#tab = 'card';
       this.#setPanelCollapsed(false);
     }
     this.#renderPanel(true);
@@ -1146,7 +1163,7 @@ export class CardStudio {
     this.#selectedIds = [...ids];
     this.#editor.select(ids);
     if (fromCanvas) {
-      if (!this.#customPage()) this.#tab = 'card';
+      if (!this.#customPage() && !EDIT_TABS.has(this.#tab)) this.#tab = 'card';
       this.#setPanelCollapsed(false);
     }
     this.#renderPanel(true);
@@ -1160,8 +1177,10 @@ export class CardStudio {
     return detailCustomPages(this.#document().cardStudio).some(page => page.id === id) ? id : null;
   }
 
+  // Mục hiện thuộc tính khi chọn phần tử: giữ mục soạn đang mở (Ảnh và đường kẻ, Tiện ích, Các lớp), mặc định Nội dung.
   #editTab() {
-    return this.#customPage() ? 'details' : 'card';
+    if (this.#customPage()) return 'details';
+    return EDIT_TABS.has(this.#tab) ? this.#tab : 'card';
   }
 
   #openDetailPage(id) {
@@ -1317,7 +1336,7 @@ export class CardStudio {
     this.#multiButton.hidden = name === 'envelope' || drawing;
     if (this.#multiButton.hidden) this.#setMultiMode(false);
     const hint = drawing ? 'cardStudio.ink.hint'
-      : groupOf(this.#tab) === 'items' ? 'cardStudio.tf.itemsHint'
+      : ENCLOSURE_TABS.has(this.#tab) ? 'cardStudio.tf.itemsHint'
       : this.#tab === 'envelope-stickers' ? 'cardStudio.canvas.envelopeStickerHint'
       : this.#customPage() ? 'cardStudio.canvas.pageHint'
       : { card: 'cardStudio.canvas.cardHint', flow: 'cardStudio.canvas.flowHint' }[name] ?? 'cardStudio.canvas.envelopeHint';
@@ -1331,7 +1350,7 @@ export class CardStudio {
       this.#renderDetailsView(document);
       // Nhóm Chi tiết: cuộn tới khối đang soạn, hoặc tới đầu vùng chi tiết ngay dưới thiệp chính.
       if (this.#tab === 'reply') this.#revealResponse();
-      if (groupOf(this.#tab) === 'details') requestAnimationFrame(() => {
+      if (this.#tab === 'details') requestAnimationFrame(() => {
         const active = this.#api.state.detailBlock;
         const target = active ? this.#views.details.querySelector(`[data-block-id="${active}"]`) : null;
         if (target) target.scrollIntoView({ block: 'nearest' });
@@ -1360,7 +1379,15 @@ export class CardStudio {
     if (this.#pageId === PAPER_ITEM_ID) this.#pageId = 'main';
     // Bấm Thiệp chính khi đang soạn trang tự tạo: quay về thiệp chính.
     this.#detailsPage = 'hub';
-    this.#showTab(stage, { keepPanel: true });
+    // Đang ở Thiết kế, Thành phần hay Các lớp: giữ nhóm, sang mục tương ứng của phần kia.
+    // Nhóm khác (hoặc nhóm không có mục cho phần đó): Phong thư mở Thiết kế phong thư, Thiệp chính mở Nội dung.
+    const group = groupOf(this.#tab);
+    const design = this.#document().cardStudio;
+    const twin = STAGE_TWINS[this.#tab];
+    const target = !STAGED_GROUPS.has(group) ? null
+      : twin && stageOf(twin) === stage && tabAllowed(twin, design) ? twin
+        : GROUPS[group].find(tab => stageOf(tab) === stage && tabAllowed(tab, design));
+    this.#showTab(target ?? stage, { keepPanel: true });
     if (this.#viewName() === 'flow') this.#views.flow.scrollTo({ top: 0 });
   }
 
@@ -1417,7 +1444,7 @@ export class CardStudio {
     if (this.#signal.aborted) return;
     this.#nudgeRegion?.replaceChildren();
     this.#nudgeShown.clear();
-    if (this.#tab === 'card') this.#renderPanel();
+    if (EDIT_TABS.has(this.#tab)) this.#renderPanel();
     if (this.#panelBody && ['effects', 'stickers', 'envelope-stickers', 'card-stickers', 'music'].includes(this.#tab)) {
       const top = this.#panelBody.scrollTop;
       this.#renderPanel(true);
@@ -1807,7 +1834,7 @@ export class CardStudio {
         points: strokes.reduce((n, stroke) => n + stroke.points.length / 2, 0), maxPoints: INK_LIMITS.points,
       }));
     }
-    const editing = this.#tab === 'card' || (this.#tab === 'details' && Boolean(this.#customPage()));
+    const editing = EDIT_TABS.has(this.#tab) || (this.#tab === 'details' && Boolean(this.#customPage()));
     this.#panelBody.classList.toggle('cs-content-panel', editing);
     const model = editing && this.#selection ? design.card.elements.find(item => item.id === this.#selection) : null;
     const many = editing && this.#selectedIds.length > 1
@@ -1845,8 +1872,13 @@ export class CardStudio {
     } else {
       const panelName = this.#pageId === PAPER_ITEM_ID ? 'cardStudio.tf.section.loose-paper' : `cardStudio.tf.group.${groupOf(this.#tab)}`;
       this.#panelTitle.replaceChildren(html('span', 'cs-panel__name', t(panelName)));
-      if (groupOf(this.#tab) === 'envelope') {
-        this.#panelTitle.append(caption('span', 'cs-panel__mobile-title', message('cardStudio.panel.envelope')));
+      // Thiết kế, Thành phần và Các lớp đổi theo phần đang chọn: ghi rõ đang soạn Phong thư hay Thiệp chính.
+      const stage = STAGED_GROUPS.has(groupOf(this.#tab)) ? stageOf(this.#tab) : null;
+      if (stage) {
+        const chip = caption('span', 'cs-panel__stage', message(stage === 'envelope' ? 'cardStudio.stage.envelope' : 'cardStudio.stage.card'));
+        chip.dataset.stage = stage;
+        // Khoảng trắng để tên đọc được là "Thiết kế Phong thư" (không hiện trong khung flex).
+        this.#panelTitle.append(' ', chip);
       }
       this.#panel = this.#tab === 'draw' ? inkPanel(this.#inkSettings) : buildPanel(this.#tab, this.#api);
       if (this.#tab === 'draw' && this.#host.creatorLibrary) {
@@ -1888,9 +1920,7 @@ export class CardStudio {
         } }));
       }
     }
-    const mode = this.#document().cardStudio.mode;
-    const tabs = GROUPS[groupOf(this.#tab)].filter(tab => (mode === 'invitation' || !INVITATION_TABS.has(tab))
-      && (!RETIRED_TABS[tab] || RETIRED_TABS[tab](this.#document().cardStudio)));
+    const tabs = this.#groupTabs(groupOf(this.#tab));
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
     const controls = !showingProperties && tabs.length > 1 ? sectionPicker({
       label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
@@ -1898,6 +1928,8 @@ export class CardStudio {
       current: this.#tab,
       onSelect: tab => {
         this.#select(null);
+        // Mở Chi tiết: về danh sách khối, không mở lại trang tự tạo đang dở.
+        if (tab === 'details' || tab === 'draw') this.#detailsPage = 'hub';
         this.#showTab(tab);
         this.#focusSection();
       },

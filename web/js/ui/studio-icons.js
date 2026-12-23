@@ -34,6 +34,11 @@ const PATHS = Object.freeze({
   stickers: 'M12 3a9 9 0 1 0 9 9h-6a3 3 0 0 1-3-3ZM12 3l9 9M9 10h.01M8.5 15c1.5 1.5 4 1.5 5.5 0',
   background: 'M3 3h18v18H3ZM3 9h18M3 15h18M9 3v18M15 3v18',
   effects: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z',
+  // Nhóm thanh bên Studio: Thiết kế (bảng màu), Thành phần (hình tròn, vuông, tam giác), Tiện ích (ô có dấu cộng), Các lớp.
+  palette: 'M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.5-.2-.9-.5-1.2a1.6 1.6 0 0 1 1.2-2.7H16a5 5 0 0 0 5-5C21 6.3 17 3 12 3ZM7.5 12.5h.01M9 8h.01M14.5 7.5h.01M17.5 11h.01',
+  shapes: 'M8.5 7a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0ZM3.5 14h6.5v6.5H3.5ZM17.25 13.5 21 20.5h-7.5Z',
+  utilities: 'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM17 14v6M14 17h6',
+  layers: 'M12 3 3 7.5l9 4.5 9-4.5ZM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5',
   event: 'M4 6h16v14H4ZM4 10h16M8 3v5M16 3v5M8 14h3v3H8Z',
   reply: 'M4 5h16v11H9l-5 4ZM8 9h8M8 12h5',
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2',

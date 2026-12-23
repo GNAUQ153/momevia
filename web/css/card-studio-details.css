@@ -2677,13 +2677,6 @@
 }
 
 /* 23. Trang chi tiết của thiệp mời. */
-.cs-studio .cs-rail__item[data-tab="details"]:not([aria-current="true"]):not(:hover) {
-  color: var(--mode-link, #5939d0);
-  background: var(--mode-raised, #f1ebff);
-}
-.cs-rail__item[data-tab="details"] .cs-rail__label {
-  font-weight: 750;
-}
 .cs-studio[data-tab="details"]:not([data-custom-page]) .cs-section {
   gap: 9px;
   padding-block: 12px;

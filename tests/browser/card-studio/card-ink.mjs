@@ -44,7 +44,12 @@ export async function checkInkDrawing(browser, base) {
   }
   try {
     await page.goto(base + '/design/new?type=greeting');
-    await studio.locator('.cs-rail [data-tab="draw"]').click();
+    // Vẽ tay nằm trong nhóm Thành phần, ở giai đoạn Thiệp chính
+    const cardStage = studio.locator('.cs-stage-tab[data-stage="card"]');
+    if (await cardStage.getAttribute('aria-current') !== 'page') await cardStage.click();
+    await studio.locator('.cs-rail [data-tab="components"]').click();
+    // Màn hẹp hiện bộ chọn mục dạng danh sách thay cho các nút
+    await studio.locator('.cs-panel').getByRole('combobox', { name: 'Thành phần', exact: true }).selectOption('draw');
     await surface.waitFor();
     await tool('brush');
     await drag([[.1, .35], [.9, .35]]);

@@ -112,10 +112,12 @@ export async function runAdminStudioBrowser(base, cookie) {
 
     // Nút tải sticker riêng của Admin đủ lớn để chạm trên điện thoại.
     const panel = page.locator('.cs-studio .cs-panel');
-    await page.locator('.cs-rail__item[data-tab="stickers"]').click();
+    // Sticker trên thiệp: chọn Thiệp chính ở thanh trên canvas rồi mở Thành phần.
+    await page.locator('.cs-studio .cs-stage-tab[data-stage="card"]').click();
+    await page.locator('.cs-rail__item[data-tab="components"]').click();
     for (const width of [390, 375, 320]) {
       await page.setViewportSize({ width, height: 740 });
-      await panel.getByRole('combobox', { name: 'Sticker', exact: true }).selectOption('card-stickers');
+      await panel.getByRole('combobox', { name: 'Thành phần', exact: true }).selectOption('card-stickers');
       const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
       assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
       assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));

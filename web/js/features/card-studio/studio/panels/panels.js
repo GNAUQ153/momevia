@@ -9,7 +9,7 @@ import { createButton } from '../../../../ui/controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
 import { itemSections } from './section-picker.js';
 import { palette, shapeArt, gradientControls, patternArt, paperMenus, folded, option, planNote, markPlanChoices } from './panel-controls.js';
-import { cardPanel, customPagePanel, cardPaperPanel, cardItemPanel, replyPanel } from './page-panel.js';
+import { cardPanel, shapesPanel, cardUtilitiesPanel, layersPanel, customPagePanel, cardPaperPanel, cardItemPanel, replyPanel } from './page-panel.js';
 import { itemsPanel, giftPanel, countdownPanel, loosePaperPanel } from './enclosure-panel.js';
 import { decorPanel, stickerLibrary, stickersPanel } from './sticker-panel.js';
 import { videoPanel, musicPanel, soundPanel, photoPanel } from './media-panel.js';
@@ -171,6 +171,7 @@ function effectsPanel(api, set) {
 }
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
+  shapes: shapesPanel, 'card-utilities': cardUtilitiesPanel, layers: layersPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
   countdown: countdownPanel, 'loose-paper': loosePaperPanel,
   'card-paper': cardPaperPanel,

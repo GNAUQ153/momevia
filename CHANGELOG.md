@@ -1,3 +1,12 @@
+## Unreleased - Thanh công cụ Studio xếp lại theo 7 nhóm (2026-12-23)
+
+- Thanh bên Studio xếp lại thành 7 nhóm theo việc người dùng cần làm: Nội dung, Thiết kế, Thành phần, Hiệu ứng, Âm nhạc, Tiện ích, Các lớp. Mỗi lúc chỉ một nhóm được tô sáng; mục Chi tiết không còn luôn sáng như trước.
+- Phong thư và Thiệp chính chỉ còn chọn ở thanh phía trên canvas, không lặp lại trong thanh bên. Ở các nhóm Thiết kế, Thành phần và Các lớp, đổi Phong thư/Thiệp chính vẫn giữ nhóm đang mở và chuyển sang mục tương ứng (ví dụ Sticker phong thư sang Sticker trên thiệp). Tiêu đề bảng có nhãn nhỏ "Phong thư" hoặc "Thiệp chính" cho biết đang sửa phần nào.
+- Nội dung gồm "Lời và chữ" (thông tin gửi thiệp, nút thêm Tiêu đề/Chữ, trang và hiệu ứng chuyển trang) và "Chi tiết sự kiện" cho thiệp mời. Thành phần gom khung ảnh, đường kẻ, sticker, vẽ tay và các vật phẩm kèm phong thư, tách theo loại. Tiện ích gom các khối trên thiệp (hộp quà ngẫu nhiên, lịch, RSVP…, khối kỷ niệm để trong mục gập), lời đáp, quà, đếm ngược, lời nhắn thoại và video. Các lớp có danh sách lớp trên thiệp và vật phẩm trong phong thư.
+- Bấm vào phần tử trên thiệp khi đang ở Thành phần, Tiện ích hay Các lớp thì vẫn ở nhóm đó và mở bảng thuộc tính, không bị đẩy về Nội dung. Bấm sang nhóm khác trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm đó (riêng Nội dung vẫn giữ phần tử đang sửa). Nút quay lại trong bảng thuộc tính đổi thành "Quay lại".
+- Thêm biểu tượng cho các nhóm mới. Dùng được ở chế độ sáng, tối và trên điện thoại (thanh nhóm cuộn ngang, mục con chọn bằng ô thả xuống). Gỡ CSS và chữ vi/en của các nhóm cũ không còn dùng. Dữ liệu thiệp không đổi.
+- Có đổi chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Khung quản trị riêng cho Admin (2026-12-23)
 
 - Trang /admin có header riêng, tách khỏi header khách: logo, nhãn "Quản trị", nút "Xem trang khách", chế độ sáng/tối, ngôn ngữ và tài khoản. Bỏ menu khách, dải thông báo, footer và đèn lễ hội trong khu quản trị. Trên điện thoại header chỉ còn biểu tượng, vừa cả màn hình 320px. Trang khách và trình thiết kế mẫu không đổi.

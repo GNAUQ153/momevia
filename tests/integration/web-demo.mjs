@@ -101,7 +101,8 @@ try {
   await page.locator('.cs-rail__item[data-tab="card"]').click();
   const messageLayer = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Edited draft must survive' });
   const settings = page.locator('.cs-panel__body');
-  const folds = ['Thông tin gửi thiệp', 'Thêm vào thiệp', 'Các lớp'].map(label =>
+  // Nội dung chỉ còn lời gửi và chữ; Thêm ảnh/tiện ích và Các lớp đã thành nhóm riêng.
+  const folds = ['Thông tin gửi thiệp'].map(label =>
     settings.locator('summary').filter({ hasText: label }));
   for (const fold of folds) await fold.click();
   const scrollBefore = await settings.evaluate(node => {

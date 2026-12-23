@@ -113,7 +113,8 @@ export async function checkLiveEditor(base, account) {
     assert.deepEqual(errors, []);
     console.log('PASS Overlapping edits wait for an explicit choice and propagate it');
 
-    await a.locator('.cs-rail__item[data-tab="items"]').click();
+    // Đĩa than (đồ kèm trong phong thư) nằm ở nhóm Tiện ích.
+    await a.locator('.cs-rail__item[data-tab="utilities"]').click();
     await a.locator('[data-sub-tab="sound"]').click();
     const audio = Buffer.from(encodeWav(new Float32Array(88200)));
     await a.locator('[data-packet-upload="record"]').setInputFiles({ name: 'recording.wav', mimeType: 'audio/wav', buffer: audio });

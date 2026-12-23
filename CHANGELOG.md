@@ -1,3 +1,11 @@
+## Unreleased - Khung quản trị riêng cho Admin (2026-12-23)
+
+- Trang /admin có header riêng, tách khỏi header khách: logo, nhãn "Quản trị", nút "Xem trang khách", chế độ sáng/tối, ngôn ngữ và tài khoản. Bỏ menu khách, dải thông báo, footer và đèn lễ hội trong khu quản trị. Trên điện thoại header chỉ còn biểu tượng, vừa cả màn hình 320px. Trang khách và trình thiết kế mẫu không đổi.
+- Khu quản trị dùng hết chiều rộng màn hình, thanh bên bám cạnh trái thay vì để khoảng trống. Thanh bên thu gọn được về dạng chỉ còn biểu tượng (rê chuột hiện tên trang), trình duyệt nhớ lựa chọn cho lần sau. Trên điện thoại vẫn là menu "Điều hướng quản trị" như cũ.
+- Danh mục Card Studio: ô Lọc trạng thái hẹp lại, ô tìm kiếm có gợi ý "Nhập tên hoặc mã, ví dụ cherry-post". Hàng đang rê chuột có vạch tím bên trái. Nút Ẩn chuyển vào menu ba chấm của từng hàng (Esc hoặc bấm ra ngoài để đóng). Bấm tiêu đề cột Cập nhật để xếp mới nhất, cũ nhất hoặc về thứ tự mặc định; lựa chọn giữ trên đường dẫn. Mục chưa từng sửa luôn nằm cuối.
+- Gộp các quy tắc CSS bị đè giữa admin-workspace.css và admin-console.css (thanh bên cũ màu xanh bị ghi đè hoàn toàn) và gộp các selector lặp trong bảng danh mục. Không đổi giao diện các trang admin khác.
+- Máy chủ nhận thêm tham số sort cho danh sách danh mục (giá trị lạ trả lỗi 400) và có thêm chữ vi/en, nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Bảng dữ liệu phẳng cho Danh mục Card Studio (2026-12-23)
 
 - Danh sách Danh mục Card Studio của Admin chuyển từ các thẻ rời sang một bảng dữ liệu phẳng: một khung viền, hàng ngăn bằng đường mảnh, tô nhẹ khi rê chuột. Đầu bảng chữ in hoa trên nền tím nhạt. Cột thao tác thẳng hàng ở mọi dòng, nút không còn xuống hàng.

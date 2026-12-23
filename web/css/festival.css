@@ -6,7 +6,7 @@ html[data-festival] {
   --festival-snow: #fff8ed;
   --festival-night: #101d2d;
 }
-html[data-festival="christmas"] body:not(.is-designing, .is-home, .is-about) {
+html[data-festival="christmas"] body:not(.is-designing, .is-home, .is-about, .is-admin) {
   --color-primary: var(--festival-evergreen);
   --color-primary-hover: #0a3028;
   --color-focus: var(--festival-red);

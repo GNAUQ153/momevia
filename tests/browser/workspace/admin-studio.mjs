@@ -69,6 +69,37 @@ export async function runAdminStudioBrowser(base, cookie) {
     const hidden = await page.request.post(itemUrl + '/hide', { data: { expectedRevision: item.revision, reason: 'operational_correction' } });
     assert.equal(hidden.status(), 200, await hidden.text());
 
+    // Khung quản trị riêng: header admin, không footer khách; thanh bên thu gọn được và nhớ lựa chọn.
+    await page.goto(base + '/admin/studio-catalog');
+    const rows = page.locator('.catalog-entry-row');
+    await rows.first().waitFor();
+    assert.equal(await page.locator('#site-header.site-header--admin .admin-header__site[href="/"]').count(), 1);
+    assert.equal(await page.locator('#site-footer').isVisible(), false);
+    const collapse = page.locator('[data-admin-collapse]');
+    const navWidth = () => page.locator('.admin-workspace__nav').evaluate(node => node.getBoundingClientRect().width);
+    const wide = await navWidth();
+    await collapse.click();
+    assert.equal(await collapse.getAttribute('aria-expanded'), 'false');
+    assert(await navWidth() < wide / 2, 'Collapsed admin sidebar keeps only the icon column');
+    await page.reload();
+    await rows.first().waitFor();
+    assert.equal(await page.locator('.admin-workspace[data-nav-collapsed]').count(), 1);
+    await page.locator('[data-admin-collapse]').click();
+    assert.equal(await page.locator('[data-admin-collapse]').getAttribute('aria-expanded'), 'true');
+    // Ẩn nằm trong menu ba chấm; Esc đóng menu và trả focus về nút mở.
+    const menu = rows.locator('.catalog-row-menu').first();
+    await menu.locator('summary').click();
+    await menu.locator('[data-catalog-row-action="hide"]').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.getAttribute('open'), null);
+    assert.equal(await menu.locator('summary').evaluate(node => node === node.ownerDocument.activeElement), true);
+    // Cột Cập nhật sắp xếp được: mẫu vừa ẩn là mẫu sửa gần nhất nên lên đầu.
+    await page.locator('[data-catalog-sort]').click();
+    await page.waitForURL(url => url.searchParams.get('sort') === 'updated-desc');
+    await rows.first().filter({ hasText: setId }).waitFor();
+    assert.equal(await page.locator('.catalog-entry-head [aria-sort]').getAttribute('aria-sort'), 'descending');
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
+
     // Link tạo thiệp có sẵn loại cũng vào Studio mẫu.
     await page.goto(base + '/design/new?selectedSet=y2k-starlight&type=greeting');
     await page.waitForURL(templateUrl);
@@ -134,7 +165,13 @@ export async function runAdminStudioBrowser(base, cookie) {
     await page.locator('[data-confirm-ok]').click();
     await voucher.getByText('Đã tắt', { exact: true }).waitFor();
     await page.setViewportSize({ width: 360, height: 740 });
-    assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth + 1));
+    // Chrome áp media query của cỡ mới ở khung hình kế tiếp: chờ hai khung rồi mới đo.
+    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
+    // Báo tên phần tử tràn ngang (nếu có) để dễ tìm nguyên nhân.
+    const overflow = await page.evaluate(() => [...globalThis.document.querySelectorAll('body *')]
+      .filter(node => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
+      .slice(0, 6).map(node => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)));
+    assert.deepEqual(overflow, [], 'Voucher admin page fits a 360px screen');
     if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-vouchers-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await voucher.locator('[data-voucher-delete]').click();

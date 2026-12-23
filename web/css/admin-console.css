@@ -1,7 +1,7 @@
 /* Khung quản trị mới: thanh điều hướng nhóm theo việc, bảng lệnh Ctrl+K, huy hiệu việc chờ,
    bảng điều khiển (KPI, biểu đồ cột) và các trang Gói thiệp, Đơn gói, Thiệp đã gửi. Tông tím hồng của thương hiệu. */
 
-.admin-workspace {
+:is(.admin-workspace, .site-header--admin) {
   --admin-accent: #6b3d8a;
   --admin-accent-deep: #4e2a67;
   --admin-pink: #c0508f;
@@ -9,24 +9,215 @@
   --admin-line: #e6dcef;
   --admin-muted: #66597a;
   --admin-surface: #ffffff;
+  --admin-page: #fbf9fd;
+}
+
+/* 0. Khung quản trị riêng: header gọn của admin, không dải thông báo, footer hay nền lễ hội của trang khách.
+   Trang thiết kế mẫu (is-designing) giữ khung soạn thảo như cũ. */
+body.is-admin:not(.is-designing) {
+  --header-row: 60px;
+  background: var(--admin-page, #fbf9fd);
+}
+
+body.is-admin:not(.is-designing) :is(#announcement, #site-footer) {
+  display: none;
+}
+
+html body.is-admin:not(.is-designing) #site-header.site-header--admin {
+  border-bottom: 1px solid var(--admin-line);
+  background: var(--admin-surface);
+  box-shadow: none;
+}
+
+/* Gắn #site-header: các quy tắc header khách theo cỡ màn hình (.site-header .nav-actions…) có thể nạp sau khi chuyển trang, không được thắng header admin. */
+#site-header .admin-header {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-height: var(--header-row);
+  padding-inline: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+#site-header .admin-header .brand-mark {
+  width: 40px;
+  height: 40px;
+}
+
+#site-header .admin-header__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--admin-soft);
+  color: var(--admin-accent-deep);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#site-header .admin-header .nav-actions {
+  margin-inline-start: auto;
+}
+
+#site-header .admin-header__site {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 999px;
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#site-header .admin-header__site:hover {
+  border-color: var(--admin-accent);
+  color: var(--admin-accent-deep);
+}
+
+@media (max-width: 640px) {
+  #site-header .admin-header {
+    gap: 0.5rem;
+  }
+
+  #site-header .admin-header .brand-name,
+  #site-header .admin-header__site > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #site-header .admin-header__site {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* Màn hình rất hẹp (360px trở xuống): khít các nút để header không tràn ngang. */
+@media (max-width: 400px) {
+  #site-header .admin-header {
+    gap: 0.35rem;
+    padding-inline: 0.5rem;
+  }
+
+  #site-header .admin-header .nav-actions {
+    gap: 0.25rem;
+  }
+
+  #site-header .admin-header__badge {
+    padding-inline: 0.45rem;
+  }
+}
+
+/* 340px trở xuống: nhãn Quản trị chỉ còn biểu tượng khiên, tên vẫn đọc được bằng trình đọc màn hình. */
+@media (max-width: 340px) {
+  #site-header .admin-header__badge {
+    padding: 0.35rem;
+  }
+
+  #site-header .admin-header__badge > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Bố cục toàn chiều rộng: thanh bên sát mép trái, nội dung lấp phần còn lại. */
+.admin-workspace {
+  --admin-nav-width: 16.5rem;
+  display: grid;
+  grid-template-columns: var(--admin-nav-width) minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
+  min-height: calc(100dvh - var(--header-row, 72px));
+  margin: 0;
+  padding: 0;
+}
+
+.admin-workspace[data-nav-collapsed] {
+  --admin-nav-width: 4.5rem;
+}
+
+.admin-workspace__content {
+  min-width: 0;
+  max-width: 100rem;
+  padding: clamp(1rem, 2.5vw, 2rem) clamp(1rem, 3vw, 2.5rem) 3rem;
+  container-type: inline-size;
 }
 
 /* 1. Thanh điều hướng */
 .admin-workspace__nav {
   position: sticky;
-  inset-block-start: calc(var(--header-row, 72px) + 1rem);
-  max-height: calc(100dvh - var(--header-row, 72px) - 2rem);
+  inset-block-start: var(--header-row, 72px);
+  height: calc(100dvh - var(--header-row, 72px));
+  padding: 1rem 0.625rem 1.5rem;
+  border-inline-end: 1px solid var(--admin-line);
+  background: var(--admin-surface);
   overflow: auto;
   scrollbar-width: thin;
   /* Chừa sẵn chỗ thanh cuộn để bề ngang các mục không đổi khi danh sách dài ra. */
   scrollbar-gutter: stable;
 }
 
+.admin-nav-toggle {
+  display: none;
+}
+
 .admin-nav-head {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.25rem 0.75rem 0.875rem;
+  padding: 0.25rem 0.25rem 0.875rem 0.5rem;
+}
+
+.admin-nav-collapse {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--admin-muted);
+  cursor: pointer;
+}
+
+.admin-nav-collapse:hover {
+  background: var(--admin-soft);
+  color: var(--admin-accent-deep);
+}
+
+.admin-nav-group {
+  margin-top: 1rem;
+}
+
+.admin-workspace__links {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-workspace__link svg {
+  flex: 0 0 auto;
+}
+
+.admin-workspace__link:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
 }
 
 .admin-nav-head__mark {
@@ -84,18 +275,27 @@
 }
 
 .admin-nav-group > p {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  margin: 0 0 0.25rem;
+  padding-inline: 0.75rem;
+  color: var(--admin-muted);
   font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .admin-workspace__link {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
   min-height: 40px;
   padding: 0.45rem 0.625rem 0.45rem 0.75rem;
+  border-radius: var(--radius-sm);
   color: #3b3048;
   font-size: 0.9375rem;
   font-weight: 550;
+  line-height: 1.35;
   overflow-wrap: normal;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -165,6 +365,60 @@
 
 .admin-nav-badge[hidden] {
   display: none;
+}
+
+/* Thanh bên thu gọn (màn hình rộng): chỉ còn biểu tượng, tên mục hiện khi rê chuột (title), huy hiệu thành chấm. */
+@media (min-width: 761px) {
+  .admin-workspace[data-nav-collapsed] .admin-workspace__nav {
+    padding-inline: 0.5rem;
+    scrollbar-width: none;
+  }
+
+  .admin-workspace[data-nav-collapsed] :is(.admin-nav-head__mark, .admin-nav-head__title, .admin-nav-search > span, .admin-nav-search > kbd) {
+    display: none;
+  }
+
+  .admin-workspace[data-nav-collapsed] .admin-nav-head {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .admin-workspace[data-nav-collapsed] .admin-nav-collapse {
+    margin-inline: 0;
+  }
+
+  .admin-workspace[data-nav-collapsed] :is(.admin-nav-search, .admin-workspace__link) {
+    justify-content: center;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .admin-workspace[data-nav-collapsed] .admin-nav-group {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--admin-line);
+  }
+
+  .admin-workspace[data-nav-collapsed] :is(.admin-nav-group > p, .admin-workspace__label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-workspace[data-nav-collapsed] .admin-nav-badge {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 6px;
+    min-width: 0.6rem;
+    height: 0.6rem;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+    line-height: 0.6rem;
+  }
 }
 
 .admin-workspace :is(a, button, summary, input, select, textarea):focus-visible {
@@ -1719,10 +1973,61 @@ body:has(.admin-card-plan__savebar) .site-tools {
 }
 
 @media (max-width: 760px) {
+  .admin-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .admin-workspace__nav {
     position: static;
+    height: auto;
     max-height: none;
+    padding: 0.75rem clamp(0.75rem, 3vw, 1rem) 0;
+    border-inline-end: 0;
+    background: transparent;
     overflow: visible;
+  }
+
+  .admin-workspace__content {
+    padding-inline: clamp(0.75rem, 3vw, 1rem);
+  }
+
+  .admin-nav-collapse {
+    display: none;
+  }
+
+  .admin-nav-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.6rem 0.875rem;
+    border: 1px solid var(--admin-line);
+    border-radius: var(--radius-sm);
+    background: var(--admin-surface);
+    color: inherit;
+    text-align: start;
+    font: inherit;
+  }
+
+  .admin-nav-toggle svg:last-child {
+    margin-inline-start: auto;
+  }
+
+  .admin-nav-toggle[aria-expanded='false'] + #admin-destinations {
+    display: none;
+  }
+
+  #admin-destinations {
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--admin-line);
+    border-radius: var(--radius-sm);
+    background: var(--admin-surface);
+  }
+
+  .admin-workspace__links {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   }
 
   .admin-nav-search kbd {

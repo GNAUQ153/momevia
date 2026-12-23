@@ -153,6 +153,21 @@ test('Only renderer-backed drafts can be published, references require selectabl
   assert.equal(await catalog.getPublishedVersion('sticker', 'new-draft', 1), null);
 });
 
+test('Admin catalog list sorts by update time with undated seeds last and rejects unknown sorts', async t => {
+  const { catalog } = await fixture(t);
+  await catalog.save(admin, 'set', 'cherry-post', draft(1));
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await catalog.save(admin, 'set', 'y2k-starlight', draft(1));
+  const order = async sort => (await catalog.adminList(admin, { kind: 'set', sort })).items.map(item => item.id);
+  const newest = await order('updated-desc');
+  assert.deepEqual(newest.slice(0, 2), ['y2k-starlight', 'cherry-post']);
+  assert.deepEqual((await order('updated-asc')).slice(0, 2), ['cherry-post', 'y2k-starlight']);
+  // Mẫu gốc chưa từng sửa (không có thời điểm cập nhật) luôn nằm cuối, ở cả hai chiều.
+  assert.equal((await order('updated-asc')).at(-1), newest.at(-1));
+  assert.notEqual((await order('')).slice(0, 2).join(), 'y2k-starlight,cherry-post');
+  await assert.rejects(catalog.adminList(admin, { kind: 'set', sort: 'name' }), error => error.status === 400);
+});
+
 test('Public catalog works without a session and Admin routes guard before input processing', async t => {
   const { catalog } = await fixture(t);
   const router = new Router();

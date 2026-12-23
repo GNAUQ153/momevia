@@ -104,6 +104,28 @@ test('reduced motion and browsers without animation still complete navigation', 
   } finally { noAnimation.restore(); }
 });
 
+test('Admin pages get their own header without the customer menu, and leave it on customer pages', () => {
+  const previous = globalThis.location;
+  try {
+    const classes = new Set();
+    const classList = { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) };
+    const header = { innerHTML: '', classList }, footer = { innerHTML: '' };
+    const layout = createLayout({ state: { user: { name: 'QA', role: 'admin' } }, header, footer });
+    globalThis.location = { pathname: '/admin/studio-catalog', hash: '' };
+    layout.refreshNav();
+    assert(classes.has('site-header--admin'));
+    assert.match(header.innerHTML, /class="nav-inner admin-header"/);
+    assert.match(header.innerHTML, /class="admin-header__site" href="\/"/);
+    assert.doesNotMatch(header.innerHTML, /mobile-nav|nav-toggle|nav-explore-menu|festival-lights/);
+    globalThis.location = { pathname: '/', hash: '' };
+    layout.refreshNav();
+    assert(!classes.has('site-header--admin'));
+    assert.match(header.innerHTML, /nav-explore-menu/);
+  } finally {
+    globalThis.location = previous;
+  }
+});
+
 test('desktop and compact menu omit How it works, including on the home anchor', () => {
   const previous = globalThis.location;
   try {

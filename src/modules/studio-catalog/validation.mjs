@@ -113,12 +113,16 @@ export function requireCatalogCommand(input) {
   return requireCatalogRevision(input.expectedRevision);
 }
 
-export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '' } = {}) {
+// sort: '' giữ thứ tự danh mục; updated-desc/updated-asc xếp theo lần cập nhật gần nhất.
+const listSorts = new Set(['', 'updated-desc', 'updated-asc']);
+
+export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '', sort = '' } = {}) {
   if ((kind && !CATALOG_KINDS.includes(kind)) || (status && !CATALOG_STATUSES.includes(status)) ||
       (resourceType && !CATALOG_RESOURCE_TYPES.includes(resourceType)) || (pricing !== '' && !pricingStates.has(pricing)) ||
+      !listSorts.has(sort) ||
       !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)) || !text(q, 120))
     throw catalogError(400, 'STUDIO_CATALOG_INVALID_FILTER');
-  return { kind, status, resourceType, pricing, page: Number(page), terms: folded(q).split(/\s+/).filter(Boolean) };
+  return { kind, status, resourceType, pricing, sort, page: Number(page), terms: folded(q).split(/\s+/).filter(Boolean) };
 }
 
 export function folded(value) {

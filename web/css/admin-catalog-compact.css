@@ -2,7 +2,7 @@
 .admin-catalog-compact {
   --catalog-line: var(--admin-line, var(--admin-layout-line));
   --catalog-head: var(--admin-soft, #f6effb);
-  --catalog-hover: color-mix(in srgb, var(--admin-soft, #f6effb) 55%, transparent);
+  --catalog-hover: color-mix(in srgb, var(--admin-soft, #f6effb) 80%, transparent);
   --catalog-accent: var(--admin-accent, #6b3d8a);
   --catalog-muted: var(--admin-muted, var(--admin-layout-muted));
   --catalog-surface: var(--admin-surface, var(--surface, #fff));
@@ -87,6 +87,12 @@
   margin-inline-start: auto;
 }
 
+/* Ô trạng thái chỉ cần đủ cho chữ dài nhất; phần còn lại nhường ô tìm kiếm. */
+.admin-module-ui .admin-catalog-compact [data-catalog-filter] > label:has(select[name='status']),
+.admin-module-ui.admin-catalog-compact [data-catalog-filter] > label:has(select[name='status']) {
+  flex: 0 1 12rem;
+}
+
 .catalog-entry-count {
   margin: 0 0 0.5rem;
   color: var(--catalog-muted);
@@ -103,7 +109,6 @@
   border: 1px solid var(--catalog-line);
   border-radius: var(--radius-md);
   background: var(--catalog-surface);
-  overflow: clip;
 }
 
 .catalog-entry-list[data-priced='false'] {
@@ -120,6 +125,7 @@
   min-width: 0;
   padding: 0.55rem 1rem;
   border-bottom: 1px solid var(--catalog-line);
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .catalog-entry-updated {
@@ -128,16 +134,113 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Khung không cắt nội dung (overflow) để menu ba chấm của hàng cuối không bị che: bo góc riêng ở hàng cuối. */
 .catalog-entry-row:last-child {
   border-bottom: 0;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
 }
 
-.catalog-entry-row:hover {
+.catalog-entry-row:is(:hover, :focus-within) {
   background: var(--catalog-hover);
+  box-shadow: inset 3px 0 0 var(--catalog-accent);
+}
+
+/* Đầu cột Cập nhật là nút sắp xếp; mũi tên cho biết chiều đang xếp. */
+/* Nằm trong hàng tiêu đề để thắng quy tắc cỡ chữ nút chung (body :is(.role-workspace button…)). */
+.catalog-entry-head .catalog-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.75rem;
+  margin: -0.25rem -0.4rem;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.catalog-sort:hover {
+  background: color-mix(in srgb, var(--catalog-accent) 12%, transparent);
+  color: var(--catalog-accent);
+}
+
+[aria-sort='ascending'] > .catalog-sort,
+[aria-sort='descending'] > .catalog-sort {
+  color: var(--catalog-accent);
+}
+
+.catalog-sort__arrow {
+  font-size: 0.85rem;
+  letter-spacing: 0;
+}
+
+/* Menu ba chấm cho lệnh ít dùng (Ẩn). */
+.catalog-row-menu {
+  position: relative;
+}
+
+.catalog-row-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: var(--radius-sm);
+  color: var(--catalog-muted);
+  list-style: none;
+  cursor: pointer;
+}
+
+.catalog-row-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.catalog-row-menu > summary:hover,
+.catalog-row-menu[open] > summary {
+  background: var(--catalog-head);
+  color: var(--ink);
+}
+
+.catalog-row-menu__list {
+  position: absolute;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-end: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 9rem;
+  padding: 0.25rem;
+  border: 1px solid var(--catalog-line);
+  border-radius: var(--radius-sm);
+  background: var(--catalog-surface);
+  box-shadow: 0 10px 24px -12px rgb(34 20 48 / 35%);
+}
+
+.catalog-row-menu__list > button {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.65rem;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.catalog-row-menu__list > button:hover {
+  background: var(--catalog-head);
 }
 
 .catalog-entry-head {
   padding-block: 0.6rem;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
   background: var(--catalog-head);
   color: var(--catalog-muted);
   font-size: 0.75rem;
@@ -348,21 +451,18 @@
     padding: 0.75rem;
   }
 
-  .catalog-entry-row .catalog-entry-actions {
-    flex-wrap: wrap;
+  .catalog-row-price {
+    grid-column: 1 / -1;
   }
 
-  .catalog-row-price,
   .catalog-entry-row .catalog-entry-actions {
     grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: start;
   }
 
   .catalog-entry-updated {
     display: none;
-  }
-
-  .catalog-entry-row .catalog-entry-actions {
-    justify-content: start;
   }
 
   .admin-workspace .catalog-entry-row .catalog-entry-actions .btn {

@@ -64,6 +64,15 @@ function auditState(item) {
 
 const copyName = name => ({ vi: name.vi.slice(0, 146) + ' (bản sao)', en: name.en.slice(0, 148) + ' (copy)' });
 
+// Xếp theo lần cập nhật: mục mặc định chưa từng sửa (không có ngày) luôn nằm cuối.
+function updatedOrder(sort, a, b) {
+  if (!sort) return 0;
+  const time = item => Date.parse(item.updatedAt) || 0;
+  const [left, right] = [time(a), time(b)];
+  if (!left || !right) return Number(!left) - Number(!right);
+  return sort === 'updated-asc' ? left - right : right - left;
+}
+
 export function createStudioCatalog({
   mode = 'json', mysqlClient, adminAudit = createAdminAudit({ mode, mysqlClient }),
   filepath = dataPath('designs', 'studio-catalog.json'), mediaRoot = dataPath('designs', 'studio-catalog-media'), now = Date.now,
@@ -250,7 +259,7 @@ export function createStudioCatalog({
       const items = (await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
         (!query.resourceType || item.kind === 'resource' && item.draft.resourceType === query.resourceType) &&
         (!query.pricing || query.pricing === pricingStatus(item)))
-        .sort((a, b) => compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
+        .sort((a, b) => updatedOrder(query.sort, a, b) || compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
       return { ...pageStudioItems(items, query, item => [item.id, item.draft.name.vi, item.draft.name.en].join(' ')), storage: storage() };
     },
     async detail(actor, kind, id) {

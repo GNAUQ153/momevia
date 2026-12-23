@@ -736,7 +736,7 @@ html[data-color-mode="dark"] :is(.cs-preview__device[aria-pressed="true"], .cs-p
 }
 
 /* Không gian quản trị. */
-html[data-color-mode="dark"] .admin-workspace {
+html[data-color-mode="dark"] :is(.admin-workspace, .site-header--admin) {
   --surface: var(--mode-panel);
   --admin-ink: var(--mode-text);
   --admin-accent: var(--mode-link);
@@ -745,6 +745,7 @@ html[data-color-mode="dark"] .admin-workspace {
   --admin-line: var(--mode-line);
   --admin-muted: var(--mode-muted);
   --admin-surface: var(--mode-panel);
+  --admin-page: var(--mode-page);
   --ui-panel-border: var(--mode-line);
   background: var(--mode-page);
 }

@@ -1,3 +1,10 @@
+## Unreleased - Studio: thu phóng chỉ đổi cỡ phong thư, hiệu ứng nền và nút Nhạc/Hiệu ứng giữ nguyên (2026-12-24)
+
+- Ở trang Phong thư của Studio, kéo thu phóng giờ chỉ làm phong thư to/nhỏ. Hiệu ứng nền (tim, cánh hoa, đom đóm...) luôn phủ kín đúng khung đang thấy, không co lại thành một ô nhỏ khi thu nhỏ hay tràn ra ngoài khi phóng to.
+- Nút Nhạc và Hiệu ứng luôn nằm ở góc trên bên phải khung, giữ nguyên cỡ ở mọi mức thu phóng và không trôi đi khi cuộn phong thư đang phóng to.
+- Khi thu nhỏ dưới mức vừa khung, phong thư thu nhỏ ở giữa khung thay vì cả khung phong thư (kèm nền và nút) co lại.
+- Test trình duyệt của Studio kiểm tra thêm: ở mức phóng to nhất và khi cuộn tới cuối, hiệu ứng nền vẫn phủ đúng khung và nút Nhạc/Hiệu ứng vẫn ở đúng góc.
+
 ## Unreleased - Sửa test kéo tem lúc qua lúc hỏng; test gõ chữ trên thiệp ghi lại trạng thái khi hỏng (2026-12-24)
 
 - Tìm ra nguyên nhân còn lại của test kéo tem lên khỏi túi lúc qua lúc hỏng ("dịch 0.2%"): sau khi kéo tem xuống đáy, cảnh phong thư đổi đệm trên với chuyển động 520ms nên cả phong thư trượt xuống. Test tính điểm bấm khi phong thư còn đang trượt, đến lúc nhấn chuột thì điểm đó đã nằm trên phong thư, cú kéo xoay phong thư thay vì kéo tem. Test giờ chờ mọi chuyển động của vật phẩm và khung chứa nó dừng hẳn rồi mới chọn điểm bấm. Chạy lặp riêng: trước khi sửa hỏng 3/8 lượt.

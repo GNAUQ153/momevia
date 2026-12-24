@@ -1666,16 +1666,20 @@ export class CardStudio {
     return width ? Math.max(1, this.#canvasView.clientWidth * .86 / width) : 1;
   }
 
-  // Phong thư phóng theo cỡ khung nhân mức thu phóng. Đặt bằng px: Chrome không dựng lại khung chứa container query
-  // khi chỉ đổi phần trăm qua biến CSS.
+  // Chỉ phong thư thu phóng; hiệu ứng nền và nút Nhạc/Hiệu ứng luôn phủ đúng khung đang thấy.
+  // Thu nhỏ: khung phong thư giữ cỡ khung thiết kế, phong thư nhỏ lại theo --cs-shrink.
+  // Phóng to: khung lớn theo mức phóng để cuộn được (đặt bằng px: Chrome không dựng lại khung chứa container query
+  // khi chỉ đổi phần trăm qua biến CSS); --cs-grow cho lớp nền và nút góc biết cỡ khung đang thấy.
   #sizeEnvelope() {
     const holder = this.#views?.envelope;
     if (!holder) return;
-    const zoomed = this.#zoom !== 1;
-    holder.style.width = zoomed ? `${this.#canvasView.clientWidth * this.#zoom}px` : '';
-    holder.style.height = zoomed ? `${this.#canvasView.clientHeight * this.#zoom}px` : '';
+    const grow = Math.max(1, this.#zoom);
+    holder.style.width = grow > 1 ? `${this.#canvasView.clientWidth * grow}px` : '';
+    holder.style.height = grow > 1 ? `${this.#canvasView.clientHeight * grow}px` : '';
     // Phong thư có bề rộng tối đa; nhân theo mức thu phóng để phóng to được cả trên màn hình lớn.
     holder.style.setProperty('--cs-zoom', String(this.#zoom));
+    holder.style.setProperty('--cs-shrink', String(Math.min(1, this.#zoom)));
+    holder.style.setProperty('--cs-grow', String(grow));
   }
 
   // Khung đang cuộn khi phóng to: thiệp chính (và trang tự tạo) cuộn trong trình chỉnh thiệp, phong thư cuộn cả khung.

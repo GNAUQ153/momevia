@@ -1,3 +1,8 @@
+## Unreleased - Sửa test thanh nổi khi gõ chữ và chuyển động sticker phía người nhận lúc qua lúc hỏng (2026-12-25)
+
+- Test trình duyệt của Studio có lúc báo thanh nổi chưa ẩn khi bắt đầu gõ chữ trên thiệp. Thanh nổi được ẩn ở khung hình kế tiếp, còn test kiểm tra ngay lập tức nên trên máy CI chậm có lúc kiểm tra trước khi thanh kịp ẩn. Test giờ chờ thanh ẩn (tối đa 2 giây). Không đổi hành vi của Studio.
+- Test thiệp phía người nhận có lúc hỏng khi đọc chuyển động của sticker chong chóng ngay sau khi bật lại chuyển động: animation chỉ được tạo ở lần tính lại style kế tiếp. Test giờ chờ animation xuất hiện rồi mới đọc số vòng quay.
+
 ## Unreleased - Sửa test thu phóng phong thư bị quá thời gian trên CI (2026-12-25)
 
 - Test trình duyệt của Studio có lúc chờ quá 30 giây ở bước kiểm tra thu phóng phong thư: test chờ mọi chuyển động trong khung phong thư dừng hẳn, nhưng hạt hiệu ứng nền được tạo mới liên tục nên gần như không lúc nào dừng. Test giờ chỉ chờ chuyển động của chính phong thư và các khung bọc nó.

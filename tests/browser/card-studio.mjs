@@ -926,7 +926,8 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       });
       throw new Error('Ô gõ chữ trên thiệp không có focus: ' + JSON.stringify(state, null, 2));
     }
-    assert.equal(await bar.isHidden(), true);
+    // Thanh nổi ẩn ở khung hình kế tiếp sau khi vào chế độ gõ chữ, nên chờ thay vì kiểm tra ngay.
+    await bar.waitFor({ state: 'hidden', timeout: 2000 });
     await page.keyboard.type('Chào QA');
     await page.keyboard.press('Escape');
     await inline.waitFor({ state: 'detached' });
@@ -2010,7 +2011,12 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await publicRotor.waitFor({ state: 'attached' });
     assert.equal(await publicRotor.evaluate(node => node.getAnimations().length), 0);
     await recipient.emulateMedia({ reducedMotion: 'no-preference' });
-    assert.equal(await publicRotor.evaluate(node => node.getAnimations()[0].effect.getTiming().iterations), 5);
+    // Animation CSS chỉ được tạo ở lần tính lại style sau khi đổi chế độ giảm chuyển động: chờ có rồi mới đọc.
+    assert.equal(await publicRotor.evaluate(node => new Promise(resolve => {
+      const check = () => node.getAnimations().length ? resolve(node.getAnimations()[0].effect.getTiming().iterations)
+        : node.ownerDocument.defaultView.requestAnimationFrame(check);
+      check();
+    })), 5);
     const publicWings = player.locator('.cs-env__stickers [data-motion="wings"] .cs-sticker__moving').last();
     assert.equal(await publicWings.evaluate(node => node.ownerSVGElement.style.getPropertyValue('--cs-loops')), 'infinite');
     const publicPrints = viewer.locator('.cs-print-frame image');

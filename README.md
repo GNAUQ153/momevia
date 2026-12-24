@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thông tin gửi thiệp (tên người nhận, tên người gửi, lời nhắn và cách gửi) luôn mở sẵn ở đầu bảng Nội dung, không còn là mục gập phải bấm mới thấy.
-- Thiết kế chỉ còn một hàng nút: các nhóm của Phong thư (Giấy, Chất liệu, Họa tiết, Lớp lót) đứng cùng hàng với Niêm phong và Phông nền; ở Thiệp chính là Giấy, Chất liệu, Họa tiết, Viền. Bỏ hàng tab thứ hai bên trong bảng nên chỉ bấm một lần là tới đúng lựa chọn. Studio vẫn nhớ nhóm đang mở khi đổi Phong thư/Thiệp chính. Trên điện thoại các nhóm này nằm trong ô chọn mục như trước.
-- Tiện ích chia hai tiêu đề "Trên thiệp" (Khối tương tác, Thiệp phản hồi) và "Kèm trong phong thư" (Hộp quà, Bộ đếm giờ, Đĩa than, Video); trên điện thoại ô chọn cũng chia theo hai nhóm này. Mục "Trên thiệp" đổi tên thành "Khối tương tác", "Phản hồi" thành "Thiệp phản hồi".
-- Mỗi khối tương tác có một dòng mô tả ngắn (ví dụ Đếm ngược "nằm ngay trên thiệp", khác Bộ đếm giờ kèm phong thư). Ba khối Lịch, Ngày giờ, Lưu lịch gộp vào một mục "Ngày giờ", bấm mở ra mới chọn kiểu. Thiệp đã có các khối này không đổi gì.
+- Thiệp chúc nhiều trang có dải ảnh thu nhỏ từng trang ngay dưới canvas: bấm ảnh để chuyển trang (vẫn ở nhóm đang soạn, ví dụ Thiết kế hay Thành phần), nút Thêm trang và Tùy chọn trang (đổi tên, đổi thứ tự, nhân bản, xoá, thêm trang theo mẫu, hiệu ứng chuyển trang). Bảng Nội dung không còn phần quản lý trang. Thiệp mời giữ dải trang chi tiết như cũ.
+- Khi chọn một phần tử trên thiệp, thanh công cụ nổi hiện ngay dưới phần tử với thao tác hay dùng của đúng loại đó: chữ có Sửa chữ, Đậm, Nghiêng, chữ nhỏ hơn/lớn hơn; khung ảnh có Đổi ảnh; mọi phần tử có Nhân bản, Xoá và nút ⋮ cho các thao tác còn lại (lên trên, xuống dưới, ẩn, khoá, nhóm) như trước.
+- Nhấp đúp vào chữ (hoặc nhấn Enter khi đang chọn đoạn chữ) để gõ thẳng trên thiệp. Esc, Ctrl+Enter, Enter ở tên một dòng hoặc nhấp ra ngoài là xong. Kéo thả phần tử giữ nguyên như cũ. Tên người nhận, tên người gửi và lời nhắn gõ trên thiệp ghi vào thông tin gửi thiệp; chữ uốn cong và ngày giờ sự kiện vẫn sửa ở bảng bên.
+- Hoàn tác hoạt động với mọi thay đổi trên. Dùng được ở chế độ sáng, tối và trên điện thoại (nút Chọn nhiều và thu phóng nhích lên trên dải trang). Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
 
 **Các commit gần nhất trên `main`:**
 
+- `462765f` - feat(studio): add a page strip under the canvas, a selection toolbar and inline text editing (2026-12-24)
 - `3dfe3b9` - feat(studio): flatten design tabs, keep sending details open and clarify utilities (2026-12-24)
 - `0c69214` - fix(home): read the latest intersection entry so the card wall always loads (2026-12-24)
 - `f07e2a7` - feat(studio): split design panels into tabbed groups and widen the canvas (2026-12-24)
 - `15a8053` - test(browser): report card wall load state and count only plan API calls (2026-12-23)
 - `8c8dfba` - feat(studio): regroup the tool rail into seven task groups (2026-12-23)
-- `1261455` - test(admin): wait for the collapsed sidebar layout before measuring (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -11,7 +11,9 @@ const paragraphs = [
   'Nếu một hôm nào đó đọc lại bức thư này, mình mong hai đứa vẫn nhớ cách đã kiên nhẫn lắng nghe nhau, kể cả vào những ngày chẳng có gì dễ dàng.',
 ];
 const closing = 'Hẹn nhau thêm nhiều mùa nữa nhé.';
-const letter = (paragraphs.join('\n\n') + '\n\n').repeat(10).slice(0, 5000 - closing.length - 2) + '\n\n' + closing;
+const pastedUrl = 'https://example.test/buoi-gap';
+const ending = `\n\n(${pastedUrl}).\n\n${closing}`;
+const letter = (paragraphs.join('\n\n') + '\n\n').repeat(10).slice(0, 5000 - ending.length) + ending;
 
 async function swipeUp(context, page, locator) {
   const bounds = await locator.boundingBox();
@@ -124,6 +126,7 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
         const bigger = zoom.getByRole('button', { name: 'Phóng to', exact: true });
         const smaller = zoom.getByRole('button', { name: 'Thu nhỏ', exact: true });
         await card.waitFor();
+        assert.equal(await card.locator('.cs-el__message').evaluate(node => globalThis.getComputedStyle(node).userSelect), 'text');
         const read = viewer.getByRole('button', { name: 'Đọc lời nhắn', exact: true });
         await read.waitFor();
         await reader.evaluate(() => new Promise(resolve => {
@@ -154,6 +157,7 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
         const sheet = body.locator('.cs-message-reader__sheet');
         const fullMessage = sheet.locator('.cs-message-reader__text');
         assert.equal(await fullMessage.textContent(), letter);
+        assert.equal(await fullMessage.getByRole('link', { name: pastedUrl, exact: true }).getAttribute('href'), pastedUrl);
         await sheet.getByText('Gửi người thương', { exact: true }).waitFor();
         assert.equal(await sheet.locator('.cs-card__paper [stroke="#9f5567"]').count(), 1);
         assert.equal(await sheet.locator('.cs-el--sticker').count(), await card.locator('.cs-el--sticker').count());

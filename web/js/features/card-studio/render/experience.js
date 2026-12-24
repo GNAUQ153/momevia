@@ -27,6 +27,8 @@ import { playButterflies } from './effects/butterfly-flight.js';
 import { boxingGloveImage, playBoxingGlove } from './effects/boxing-glove.js';
 import { JACK_IN_THE_BOX, JACK_SECONDS, playJackInTheBox } from './effects/jack-in-the-box.js';
 import { insertEdges, riseFromPocket, surprisePlan, springMotion } from './experience-motion.js';
+import { RecipientQuality, recipientRenderCost, waitForOpeningMotion } from './recipient-quality.js';
+import { recipientRecovery } from './recipient-recovery.js';
 
 export { applyBackground } from './paint.js';
 
@@ -52,6 +54,8 @@ const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-mo
  */
 export class CardExperience {
   #options;
+  #quality;
+  #recovery;
   #design = null;
   #document = null;
   #envelope;
@@ -69,6 +73,13 @@ export class CardExperience {
   #readMessage;
   #pageId = null;
   #preparedPage = null;
+  #photoTimer = null;
+  #insertViews = [];
+  #pendingInserts = [];
+  #viewerView;
+  #peekView;
+  #disposeMessage;
+  #itemWork;
   #clock = null;
   #insertClock = null;
   #scene;
@@ -80,11 +91,17 @@ export class CardExperience {
   #inserts = [];
   #lifecycle = new AbortController();
   #opening = null;
+  #openingTap = false;
+  #openingWork;
   #envelopePresented = false;
   #closing = null;
+  #closingWork;
   #effectPlayback = null;
   #flowerPlayback = null;
   #flowerTextures = null;
+  #releaseOpeningBudget = null;
+  #measureFrame = 0;
+  #insertFrame = 0;
   // Thiệp mời: phong thư ngả ra sau (3D) trong lúc mở, huỷ khi thiệp đã phóng to.
   #lean = null;
   // Gốc công khai cho nút nổi của trình đọc và lớp nền của bản xem trước.
@@ -98,7 +115,8 @@ export class CardExperience {
    *   recipient: (document: object) => string, onOpen?: () => void, onItem?: (kind: string) => void,
    *   editItem?: (kind: string, options: { reveal: boolean, origin?: HTMLElement }) => boolean, paintBackground?: boolean,
    *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void,
-   *   details?: () => HTMLElement | null, photoPlaceholder?: boolean, preparePagePhotos?: boolean, viewerZoom?: boolean }} options
+   *   details?: () => HTMLElement | null, photoPlaceholder?: boolean, preparePagePhotos?: boolean, viewerZoom?: boolean,
+   *   recipientRendering?: { safe: boolean }, onDetailsVisibility?: (visible: boolean) => void }} options
    * `details` (thiệp mời): vùng nội dung chi tiết đặt ngay dưới thiệp chính khi chạm vào thiệp, người nhận lướt xuống để đọc.
    * `paintBackground: false` (Studio): không tự vẽ phông nền; khung chứa vẽ một lớp phủ kín, không co theo mức thu phóng.
    * `photoPlaceholder` (Studio): thiệp chính trong phong thư hiện ô ảnh trống bằng cảnh trời mây như khung thiết kế.
@@ -108,11 +126,19 @@ export class CardExperience {
     const signal = AbortSignal.any([this.#lifecycle.signal, ...(options.signal ? [options.signal] : [])]);
     this.signal = signal;
     this.element = html('section', 'cs-experience');
-    this.#ambience = new CardAmbience(options.labels.ambience, signal);
+    if (options.recipientRendering) {
+      this.#recovery = recipientRecovery(host.ownerDocument.defaultView, signal);
+      this.#quality = new RecipientQuality(host.ownerDocument, {
+        safe: options.recipientRendering.safe || this.#recovery.safe, signal,
+        onChange: budget => this.#qualityChanged(budget),
+      });
+      this.element.dataset.quality = this.#quality.budget.name;
+    }
+    this.#ambience = new CardAmbience(options.labels.ambience, signal, this.#quality ? () => this.#syncStickerMotion() : undefined);
     this.#music = new CardMusic(options.labels.music, signal);
     this.#corner = html('div', 'cs-experience__corner', this.#music.button, this.#ambience.button);
     this.#envelope = new EnvelopeView({
-      signal, label: options.labels.open, onActivate: () => void this.open(),
+      signal, label: options.labels.open, onActivate: event => void this.open({ activation: event }),
       closeLabel: options.closeLabel,
       closeOnEdge: options.closeOnEdge,
       onClose: () => void this.#closeEnvelope(),
@@ -196,6 +222,17 @@ export class CardExperience {
     this.#scene = html('div', 'cs-experience__scene', this.#envelope.element);
     this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#corner, this.#packageClose);
     host.append(this.element);
+    if (this.#quality) {
+      // A fresh pointer sequence can use the newly visible controls even when it follows immediately.
+      this.element.addEventListener('pointerdown', () => { this.#openingTap = false; }, { capture: true, signal });
+      this.element.addEventListener('click', event => {
+        const openingTap = this.#openingTap;
+        this.#openingTap = false;
+        if (!openingTap || event.detail === 0 || !event.target.closest?.('.cs-insert, .cs-player__read')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, { capture: true, signal });
+    }
     // Đĩa than, video, khối Nhạc phát thì nhạc nền nhường; sự kiện phát không nổi bọt nên nghe ở pha capture.
     const media = event => event.target instanceof HTMLMediaElement ? event.target : null;
     this.element.addEventListener('play', event => { if (media(event)) this.#music.hold(event.target); }, { capture: true, signal });
@@ -215,11 +252,17 @@ export class CardExperience {
     signal.addEventListener('abort', () => {
       observer.disconnect();
       this.#cardObserver.disconnect();
+      cancelAnimationFrame(this.#insertFrame);
+      cancelAnimationFrame(this.#measureFrame);
       this.reset();
+      if (this.#quality) this.#music.dispose();
       this.#flowerTextures = null;
       this.#sounds.dispose();
       this.element.remove();
     }, { once: true });
+    if (this.#quality) this.element.addEventListener('load', event => {
+      if (event.target instanceof HTMLImageElement) this.#measureArtwork();
+    }, { capture: true, signal });
   }
 
   get opened() {
@@ -231,7 +274,7 @@ export class CardExperience {
   }
 
   returnCardFrom(source) {
-    if (!source || !this.opened || reducedMotion() || this.#envelope.element.dataset.side === 'back') return;
+    if (!source || !this.opened || this.#still() || this.#envelope.element.dataset.side === 'back') return;
     const target = this.#cardItem?.querySelector('.cs-item__card');
     if (!target) return;
     const from = cardTransitionOrigin(source, target.getBoundingClientRect());
@@ -253,22 +296,27 @@ export class CardExperience {
   }
 
   #setDocument(document) {
-    if (document !== this.#document) this.#preparedPage = null;
+    if (document !== this.#document) this.#clearPreparedPage();
     const opening = effectiveOpeningEffect(document.cardStudio, element => this.#options.text(document, element));
     const previous = this.#design && effectiveOpeningEffect(this.#design, element => this.#options.text(this.#document, element));
     if (previous !== opening) {
       this.#flowerPlayback?.abort();
       this.#effectPlayback?.abort();
-      if (opening === 'boxing-glove' && !reducedMotion()) boxingGloveImage();
-      if (opening === 'wedding-rings' && !reducedMotion()) weddingRingsImage();
+      if (!this.#quality && opening === 'boxing-glove' && !reducedMotion()) boxingGloveImage();
+      if (!this.#quality && opening === 'wedding-rings' && !reducedMotion()) weddingRingsImage();
     }
     this.#document = document;
     this.#design = document.cardStudio;
-    if (opening && isFlowerBloom(opening)) {
+    this.#quality?.setCost(recipientRenderCost(this.#design, element => this.#options.text(document, element)));
+    if (!this.#quality && opening && isFlowerBloom(opening)) {
       if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
     } else {
       this.#flowerTextures = null;
     }
+  }
+
+  #still() {
+    return reducedMotion() || this.#quality?.budget.opening === 'instant';
   }
 
   // Dựng lại từ dữ liệu (Studio gọi mỗi khi thiết kế đổi): giữ trạng thái mở/xoay hiện tại.
@@ -306,9 +354,14 @@ export class CardExperience {
       this.#cancelZoom();
       this.#showCard();
     }
+    this.#recovery?.mark('interactive');
+    this.#observeQuality();
   }
 
   #renderItems() {
+    for (const view of this.#insertViews) view.dispose();
+    this.#insertViews = [];
+    this.#pendingInserts = [];
     const revealed = this.opened && this.#envelope.body.classList.contains('is-open');
     const itemButton = (kind, style, art, place = this.#design.items[kind]) => {
       const labels = this.#options.labels;
@@ -373,8 +426,13 @@ export class CardExperience {
     const inserts = envelopeInserts(this.#design, this.#options.assetUrl, itemButton);
     const paperInsert = (kind, model, width, edge) => {
       const card = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
+        publicView: Boolean(this.#quality), lazyPhotos: Boolean(this.#quality),
         photoPlaceholder: Boolean(this.#options.photoPlaceholder), text: element => this.#options.text(this.#document, element) });
-      const content = card.render({ ...this.#design, card: model });
+      const render = () => card.render({ ...this.#design, card: model });
+      if (this.#quality) this.#insertViews.push(card);
+      if (this.#quality && !revealed) this.#pendingInserts.push(render);
+      else render();
+      const content = card.element;
       const node = itemButton(kind, 'cs-insert--' + kind, html('span', 'cs-item__card', content, edge));
       const geometry = paperGeometry(model);
       node.style.width = width * geometry.size + '%';
@@ -409,8 +467,11 @@ export class CardExperience {
     if (this.#envelope.packageOpening) this.#fitItems();
     this.#envelope.items.classList.toggle('is-risen', revealed);
     clearInterval(this.#insertClock);
-    if (revealed) this.#insertClock = watchCountdowns(this.#envelope.items);
-    requestAnimationFrame(() => {
+    if (this.#quality) this.#refreshClocks();
+    else if (revealed) this.#insertClock = watchCountdowns(this.#envelope.items);
+    if (this.#insertFrame) cancelAnimationFrame(this.#insertFrame);
+    this.#insertFrame = requestAnimationFrame(() => {
+      this.#insertFrame = 0;
       this.#scaleCard();
       this.#fitItems();
       this.#fitScene();
@@ -473,9 +534,22 @@ export class CardExperience {
 
   #preparePagePhotos(id) {
     if (!this.#options.preparePagePhotos || !id || this.#preparedPage?.id === id) return;
+    const budget = this.#quality?.budget;
+    if (budget) {
+      this.#clearPreparedPage();
+      if (!budget.photos || !this.#quality.visible) return;
+      this.#photoTimer = globalThis.setTimeout(() => {
+        this.#photoTimer = null;
+        if (!this.signal.aborted && this.#quality.visible) this.#loadPagePhotos(id, this.#quality.budget.photos);
+      }, 450);
+    } else this.#loadPagePhotos(id, Infinity);
+  }
+
+  #loadPagePhotos(id, limit) {
     const photos = new Map();
     const card = pageViewCard(this.#design, id);
     for (const element of card.elements) {
+      if (photos.size >= limit) break;
       if (element.hidden || element.type !== 'image') continue;
       const src = cardPhotoUrl(element.props, this.#options.assetUrl);
       if (!src) continue;
@@ -489,13 +563,23 @@ export class CardExperience {
     this.#preparedPage = { id, photos };
   }
 
+  #clearPreparedPage() {
+    globalThis.clearTimeout(this.#photoTimer);
+    this.#photoTimer = null;
+    if (this.#quality) for (const image of this.#preparedPage?.photos.values() ?? []) image.removeAttribute('src');
+    this.#preparedPage = null;
+  }
+
   #pagePhoto(id, consume = false) {
     const prepared = this.#preparedPage;
     if (!prepared || prepared.id !== id) return undefined;
     if (consume) this.#preparedPage = null;
     return (elementId, src) => {
       const image = prepared.photos.get(elementId);
-      if (image && image.getAttribute('src') === src && (!image.complete || image.naturalWidth)) return image;
+      if (image && image.getAttribute('src') === src && (!image.complete || image.naturalWidth)) {
+        if (consume) prepared.photos.delete(elementId);
+        return image;
+      }
       return null;
     };
   }
@@ -667,33 +751,46 @@ export class CardExperience {
   }
 
   // Mở phong thư: âm thanh → niêm bung → nắp mở → vật phẩm lần lượt nhô lên và nảy nhẹ → hiệu ứng bất ngờ.
-  async open({ quiet = false, previewEffect = false, silent = false, focus = true } = {}) {
+  async open({ quiet = false, previewEffect = false, silent = false, focus = true, activation } = {}) {
     if (this.opened || this.#opening || this.#closing || !this.#design) return;
-    if (this.#options.preparePagePhotos && this.#design.items.card.enabled) {
+    this.#quality?.boundary();
+    const budget = this.#quality?.budget;
+    if (!this.#quality && this.#options.preparePagePhotos && this.#design.items.card.enabled) {
       const entry = this.#entryPage();
       const pages = this.#cardPages(entry);
       this.#preparePagePhotos(pages[pages.findIndex(page => page.id === entry) + 1]?.id);
     }
     // Nhạc nền bắt đầu ngay trong lần chạm mở thư (Safari chỉ cho phát âm thanh trong thao tác của người dùng).
     const wrapped = Boolean(this.#envelope.packageOpening);
-    const selected = effectiveOpeningEffect(this.#design, element => this.#options.text(this.#document, element));
+    const selected = budget?.opening === 'instant' ? 'none'
+      : effectiveOpeningEffect(this.#design, element => this.#options.text(this.#document, element));
     const kinds = !wrapped && selected !== 'none' ? [selected] : [];
     const packageEffect = wrapped && selected !== 'none' ? selected : null;
     const jackSelected = kinds.includes(JACK_IN_THE_BOX);
-    const jack = jackSelected && !quiet && !reducedMotion();
-    const jackAudio = jack && this.#design.openEffect.sound && !silent ? Symbol() : null;
+    const jack = jackSelected && budget?.opening !== 'short' && !quiet && !reducedMotion();
+    let jackAudio = jack && this.#design.openEffect.sound && !silent ? Symbol() : null;
     if (jackAudio) {
-      this.#sounds.prepareJack();
-      this.#music.hold(jackAudio);
+      try {
+        this.#sounds.prepareJack();
+        this.#music.hold(jackAudio);
+      } catch (error) {
+        if (!this.#quality) throw error;
+        jackAudio = null;
+      }
     }
     if (!quiet && !silent) this.#music.start();
     const opening = Symbol();
     const document = this.element.ownerDocument;
     const initialFocus = document.activeElement;
     this.#opening = opening;
-    let calm = quiet || reducedMotion();
-    const compact = Boolean(this.#options.closeLabel);
-    if (compact) this.element.setAttribute('data-stage-expanded', '');
+    if (this.#quality) {
+      this.#openingWork = new AbortController();
+      this.#openingTap = activation?.type === 'pointerup';
+      this.#recovery.begin();
+    }
+    let calm = quiet || this.#still();
+    const compact = Boolean(this.#options.closeLabel) || budget?.opening === 'short';
+    if (this.#options.closeLabel) this.element.setAttribute('data-stage-expanded', '');
     const [openingKind] = kinds;
     const riseSpin = openingKind === CARD_RISE_SPIN;
     const paperPopup = openingKind === CARD_PAPER_POPUP;
@@ -710,10 +807,24 @@ export class CardExperience {
     this.#effectPlayback?.abort();
     this.#effectPlayback = calm || (wrapped && !packageEffect) ? null : new AbortController();
     const signal = this.#effectPlayback?.signal;
+    const openingLimit = budget ? Math.max(1, Math.floor(budget.particles / 2)) : undefined;
+    if (budget && signal && selected !== 'none') this.#holdOpeningBudget(signal);
+    let flowerArtwork;
+    if (budget && signal && budget.photos && isFlowerBloom(openingKind)) {
+      this.#flowerPlayback = this.#effectPlayback;
+      flowerArtwork = preloadFlowerTextures(budget, signal);
+    }
+    const openingSignal = this.#openingWork?.signal;
+    const wait = (motion, timeout) => openingSignal ? waitForOpeningMotion(motion, timeout, openingSignal) : motion;
+    const decorate = motion => {
+      if (budget) void motion.catch(() => this.#quality.fail());
+      else openingEffects.push(motion);
+    };
+    this.#observeQuality();
     try {
       if (riseSpin && !quiet) {
         if (!this.#envelopePresented) {
-          await this.#envelope.present({ travel: this.element.clientHeight, intensity, reducedMotion: calm });
+          await wait(this.#envelope.present({ travel: this.element.clientHeight, intensity, reducedMotion: calm || budget?.opening === 'short' }), 4300);
           if (this.#opening !== opening) return;
           this.#envelopePresented = true;
         }
@@ -726,54 +837,59 @@ export class CardExperience {
         calm ||= reducedMotion();
       }
       const sound = !jackSelected && this.#design.openEffect.sound && !calm && !silent;
-      if (reveal && !this.#envelope.packageOpening && !riseSpin && !paperPopup && !calm) this.#leanBack();
+      if (reveal && !this.#envelope.packageOpening && !riseSpin && !paperPopup && !calm && budget?.opening !== 'short') this.#leanBack();
       if (sound) {
         this.#sounds.seal();
-        globalThis.setTimeout(() => { if (this.#opening === opening) this.#sounds.paper(); }, 380);
+        this.#after(380, () => { if (this.#opening === opening) this.#sounds.paper(); }, openingSignal);
       }
-      await this.#envelope.open({
+      if (budget?.opening === 'instant') this.#envelope.finishOpening();
+      else await wait(this.#envelope.open({
         reducedMotion: calm, compact,
         onFlapOpening: () => {
           if (!signal || signal.aborted) return;
-          this.#flowerPlayback?.abort();
-          this.#flowerPlayback = new AbortController();
+          if (!budget) {
+            this.#flowerPlayback?.abort();
+            this.#flowerPlayback = new AbortController();
+          }
           for (const kind of kinds) {
             if (kind === 'butterfly-flock' || kind === 'boxing-glove') {
               const play = kind === 'boxing-glove' ? playBoxingGlove : playButterflies;
-              openingEffects.push(play(this.element, this.#envelope, { kind, intensity }, signal));
+              decorate(play(this.element, this.#envelope, { kind, intensity, limit: openingLimit }, signal));
             } else if (kind === 'wedding-rings') {
-              openingEffects.push(playWeddingRings(this.#envelope.body, intensity, signal));
+              decorate(playWeddingRings(this.#envelope.body, intensity, signal));
             } else if (kind === 'gilt-petal-burst') {
-              openingEffects.push(playGiltPetalBurst(this.element, this.#envelope.body, intensity, signal));
+              decorate(playGiltPetalBurst(this.element, this.#envelope.body, intensity, signal, openingLimit));
             } else if (isFlowerBloom(kind)) {
-              this.#flowerTextures ??= preloadFlowerTextures();
-              void playFlowerBloom(this.element, this.#envelope.body, this.#flowerTextures, {
-                kind, intensity, signal: this.#flowerPlayback.signal,
-              }).catch(() => { /* Artwork failure leaves the envelope and card usable. */ });
+              if (budget && !flowerArtwork) {
+                decorate(playGiltPetalBurst(this.element, this.#envelope.body, intensity, signal, openingLimit));
+              } else {
+                const textures = budget ? flowerArtwork : (this.#flowerTextures ??= preloadFlowerTextures());
+                void playFlowerBloom(this.element, this.#envelope.body, textures, {
+                  kind, intensity, signal: this.#flowerPlayback.signal, budget, limit: openingLimit,
+                  onFailure: budget ? () => this.#quality.fail() : undefined,
+                }).catch(() => { if (budget) this.#quality.fail(); });
+              }
             }
           }
         },
-      });
+      }), 2800);
       if (this.#opening !== opening) return;
-      if (!calm && signal && jack) {
-        await playJackInTheBox(this.element, this.#envelope, {
+      calm ||= this.#still();
+      if (!calm && signal && !signal.aborted && jack) {
+        await wait(playJackInTheBox(this.element, this.#envelope, {
           intensity, signal, onPop: jackAudio ? () => this.#sounds.jack(JACK_SECONDS) : undefined,
-        });
-        if (this.#opening !== opening || signal.aborted) return;
+        }), 3800);
+        if (this.#opening !== opening || (!this.#quality && signal.aborted)) return;
         if (jackAudio) this.#music.release(jackAudio);
       }
       if (paperOpening) calm ||= reducedMotion();
       const deferAmbience = paperOpening && !calm;
       this.#ambienceActive = !quiet && !deferAmbience;
       if (this.#ambienceActive) this.#renderAmbience();
-      this.#envelope.items.classList.add('is-risen');
-      clearInterval(this.#insertClock);
-      this.#insertClock = watchCountdowns(this.#envelope.items);
-      this.#fitItems();
-      for (const node of this.#inserts) node.tabIndex = 0;
+      this.#raiseInserts();
       if (!calm && !wrapped) {
         // Start the burst as the card emerges, before the invitation zooms in.
-        if (openingKind) void this.#surprise(openingKind);
+        if (openingKind) this.#startSurprise(openingKind);
         // Start just behind the V of the front pocket and fan out to the saved layout.
         const mouth = this.#envelope.insertOrigin;
         const insertDelay = paperPopup && this.#cardItem ? (compact ? 150 : 200) : 0;
@@ -790,7 +906,7 @@ export class CardExperience {
           if (effect) animations.push(effect);
         }
         if (sound && this.#cardItem) this.#sounds.pop();
-        await Promise.all(animations);
+        await wait(Promise.all(animations), 2300);
       }
       if (this.#opening !== opening) return;
       // Let the paper settle before the background starts moving over the printed face.
@@ -799,16 +915,14 @@ export class CardExperience {
         if (this.#viewer.hidden) this.#renderAmbience();
         calm ||= reducedMotion();
       }
-      this.#envelope.items.classList.add('is-settled');
-      this.#envelope.enableClose();
-      this.#syncPackageClose();
-      if (packageEffect) void this.#surprise(packageEffect, this.#envelope.items);
+      this.#settleInserts();
+      if (packageEffect) this.#startSurprise(packageEffect, this.#envelope.items);
       if (quiet) return;
       this.#options.onOpen?.();
       if (reveal && this.#viewer.hidden) {
         // Để người nhận kịp thấy thiệp nằm trên phong thư (và hiệu ứng bất ngờ) rồi mới phóng to.
-        if (openingEffects.length) await Promise.all(openingEffects);
-        else if (!calm && !riseSpin && !paperOpening) await new Promise(resolve => globalThis.setTimeout(resolve, kinds.length ? 700 : 260));
+        if (openingEffects.length) await wait(Promise.all(openingEffects), 2100);
+        else if (!budget && !calm && !riseSpin && !paperOpening) await new Promise(resolve => globalThis.setTimeout(resolve, kinds.length ? 700 : 260));
         if (this.#opening !== opening || !this.#viewer.hidden) return;
         await this.#revealCard(calm, focus);
         return;
@@ -817,11 +931,127 @@ export class CardExperience {
         this.#inserts[0]?.focus({ preventScroll: true });
       }
     } catch (error) {
-      if (error.name !== 'AbortError') throw error;
+      if (!this.#quality) {
+        if (error.name !== 'AbortError') throw error;
+      } else if (this.#opening === opening && !this.signal.aborted) {
+        this.#effectPlayback?.abort();
+        this.#flowerPlayback?.abort();
+        this.#lean?.cancel();
+        this.#lean = null;
+        this.#envelope.finishOpening();
+        for (const node of this.#inserts) for (const animation of node.getAnimations()) animation.cancel();
+        this.#quality.fail();
+        this.#raiseInserts();
+        const first = this.#settleInserts();
+        if (!quiet && first) this.#options.onOpen?.();
+        if (!quiet && reveal && this.#viewer.hidden) await this.#revealCard(true, focus);
+        else if (focus && this.#viewer.hidden && (document.activeElement === initialFocus || document.activeElement === document.body)) {
+          this.#inserts[0]?.focus({ preventScroll: true });
+        }
+      }
     } finally {
       if (jackAudio) this.#music.release(jackAudio);
-      if (this.#opening === opening) this.#opening = null;
+      if (this.#opening === opening) {
+        this.#opening = null;
+        this.#openingWork?.abort();
+        this.#openingWork = null;
+      }
     }
+  }
+
+  #raiseInserts() {
+    for (const render of this.#pendingInserts) render();
+    this.#pendingInserts = [];
+    this.#envelope.items.classList.add('is-risen');
+    if (this.#quality) this.#refreshClocks();
+    else {
+      clearInterval(this.#insertClock);
+      this.#insertClock = watchCountdowns(this.#envelope.items);
+    }
+    this.#fitItems();
+    for (const node of this.#inserts) node.tabIndex = 0;
+    this.#syncStickerMotion();
+  }
+
+  #settleInserts() {
+    const fresh = !this.#envelope.items.classList.contains('is-settled');
+    this.#envelope.items.classList.add('is-settled');
+    this.#envelope.enableClose();
+    this.#syncPackageClose();
+    if (this.#viewer.hidden) this.#recovery?.settled('opened');
+    return fresh;
+  }
+
+  #observeQuality() {
+    this.#quality?.observe(22_000, () => !this.#opening && !this.#closing && !this.#zoom,
+      () => !this.#ambience.paused && (this.#ambience.active || this.element.querySelector('[data-recipient-motion]')));
+  }
+
+  #qualityChanged(budget) {
+    const previous = this.element.dataset.quality;
+    this.element.dataset.quality = budget.name;
+    if (!budget.photos || !this.#quality.visible) this.#clearPreparedPage();
+    if (!this.#quality.visible || (previous !== budget.name && this.#releaseOpeningBudget)) {
+      this.#effectPlayback?.abort();
+      this.#flowerPlayback?.abort();
+    }
+    this.#syncStickerMotion();
+    this.#music.setSuspended(!this.#quality.visible);
+    if (this.#viewerCard.querySelector('.cs-details')) this.#options.onDetailsVisibility?.(this.#quality.visible);
+    this.#refreshClocks();
+    if (this.#design && (this.#ambienceActive || !this.#viewer.hidden)) this.#renderAmbience();
+  }
+
+  #after(delay, action, signal) {
+    if (signal?.aborted) return;
+    const clear = () => globalThis.clearTimeout(timer);
+    const timer = globalThis.setTimeout(() => {
+      signal?.removeEventListener('abort', clear);
+      action();
+    }, delay);
+    signal?.addEventListener('abort', clear, { once: true });
+  }
+
+  #measureArtwork() {
+    if (this.#measureFrame || this.signal.aborted) return;
+    this.#measureFrame = requestAnimationFrame(() => {
+      this.#measureFrame = 0;
+      const visible = this.#viewer.hidden ? this.element : this.#viewer;
+      const images = new Map();
+      for (const image of visible.querySelectorAll('img')) {
+        if (image.naturalWidth && !image.closest('[hidden], [inert]')) {
+          images.set(image.currentSrc || image.src, image.naturalWidth * image.naturalHeight);
+        }
+      }
+      const pixels = [...images.values()].reduce((total, size) => total + size, 0);
+      const elements = visible.querySelectorAll('.cs-el, .cs-insert, .cs-ambient__particle').length;
+      const animations = (visible.getAnimations?.({ subtree: true }) ?? []).filter(item => item.playState === 'running').length;
+      this.#quality.setSceneLoad(pixels, elements, animations);
+    });
+  }
+
+  #holdOpeningBudget(signal) {
+    const playback = this.#effectPlayback;
+    const timer = globalThis.setTimeout(() => playback.abort(), 6600);
+    const release = () => {
+      globalThis.clearTimeout(timer);
+      this.#releaseOpeningBudget = null;
+      if (!this.signal.aborted && (this.#ambienceActive || !this.#viewer.hidden)) this.#renderAmbience();
+    };
+    this.#releaseOpeningBudget = release;
+    signal.addEventListener('abort', release, { once: true });
+  }
+
+  #syncStickerMotion() {
+    if (!this.#quality) return;
+    const shown = this.#viewer.hidden ? this.#scene : this.#viewer;
+    const limit = this.#quality.visible && !this.#ambience.paused ? this.#quality.budget.stickers : 0;
+    const stickers = [...this.element.querySelectorAll('.cs-sticker:is(.is-animated, [data-motion])')];
+    const visible = limit ? stickers.filter(node => shown.contains(node) && !node.closest('[hidden], [inert], .cs-turn-out')
+      && (this.opened || !this.#envelope.items.contains(node))) : [];
+    const finite = visible.filter(node => node.hasAttribute('data-finite-motion'));
+    const active = new Set([...finite, ...visible.filter(node => !node.hasAttribute('data-finite-motion'))].slice(0, limit));
+    for (const node of stickers) node.toggleAttribute('data-recipient-motion', active.has(node));
   }
 
   // Phong thư ngả ra sau theo chiều sâu trong lúc nắp mở: người nhận như đang cầm thư nhìn vào trong.
@@ -838,7 +1068,7 @@ export class CardExperience {
     const source = this.#cardItem;
     this.openItem('card', source, { reveal: true, focus });
     try {
-      if (!calm && !this.#viewer.hidden) await this.#zoomItem();
+      if (!calm && !this.#viewer.hidden) await this.#playZoom();
     } finally {
       this.#lean?.cancel();
       this.#lean = null;
@@ -849,29 +1079,43 @@ export class CardExperience {
     if (this.#opening || this.#closing || !this.opened || !this.#viewer.hidden) return;
     const closing = Symbol();
     this.#closing = closing;
+    if (this.#quality) this.#closingWork = new AbortController();
     if (this.#envelope.packageOpening) this.#effectPlayback?.abort();
     this.#syncPackageClose();
     this.#envelope.disableClose();
     this.#envelope.items.inert = true;
-    const still = reducedMotion();
+    const still = this.#still();
+    const signal = this.#closingWork?.signal;
+    const wait = motion => signal ? waitForOpeningMotion(motion, 2000, signal) : motion;
     try {
+      if (still && this.#quality) {
+        this.reset();
+        return;
+      }
       if (!still && !this.#envelope.packageOpening) {
         const animations = this.#inserts.map((node, index) => node.animate([
           { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))' },
           { transform: 'translate(-50%, 24%) rotate(0deg)' },
         ], { duration: 380, delay: index * 30, easing: 'cubic-bezier(.45,.05,.6,1)', fill: 'forwards' }));
-        await Promise.all(animations.map(animation => animation.finished));
+        await wait(Promise.all(animations.map(animation => animation.finished)));
       }
       if (this.#closing !== closing) return;
       this.#envelope.items.classList.remove('is-risen');
-      await this.#envelope.foldClosed(still, velocity);
+      await wait(this.#envelope.foldClosed(still, velocity));
       if (this.#closing === closing) this.reset();
     } catch (error) {
-      if (error.name !== 'AbortError') throw error;
+      if (!this.#quality) {
+        if (error.name !== 'AbortError') throw error;
+      } else if (!this.signal.aborted && this.#closing === closing) {
+        this.#quality.fail();
+        this.reset();
+      }
     } finally {
       if (this.#closing === closing) {
         this.#envelope.items.inert = false;
         this.#closing = null;
+        this.#closingWork?.abort();
+        this.#closingWork = null;
         this.#syncPackageClose();
       }
     }
@@ -886,11 +1130,20 @@ export class CardExperience {
     this.#renderAmbience();
   }
 
+  #startSurprise(kind, compartment) {
+    const play = this.#surprise(kind, compartment);
+    if (this.#quality) void play.catch(() => this.#quality.fail());
+    else void play;
+  }
+
   async #surprise(kind, compartment) {
     const playback = this.#effectPlayback;
     const signal = playback?.signal;
-    if (!signal || signal.aborted || reducedMotion()) return;
+    const budget = this.#quality?.budget;
+    const limit = budget ? Math.floor(budget.particles / 2) : undefined;
+    if (!signal || signal.aborted || this.#still() || limit === 0) return;
     const design = { ...this.#design, openEffect: { ...this.#design.openEffect, kind } };
+    const interval = budget?.opening === 'short' ? 110 : undefined;
     if (compartment) {
       const stage = this.element.getBoundingClientRect();
       const well = compartment.getBoundingClientRect();
@@ -899,30 +1152,45 @@ export class CardExperience {
         x: (well.left + well.width / 2 - stage.left) / stage.width,
         y: (well.top + well.height * .025 - stage.top) / stage.height,
         width: well.width / stage.width, height: well.height / stage.height,
-      });
-      if (plan) playParticleFallback(this.element, kind, plan, signal);
+      }, limit);
+      if (plan) playParticleFallback(this.element, kind, plan, signal, interval);
       return;
     }
-    if (playPaperSurprise(this.element, design, signal)) return;
-    const plan = surprisePlan(design);
+    if (playPaperSurprise(this.element, design, signal, limit)) return;
+    const plan = surprisePlan(design, undefined, limit);
     if (!plan) return;
     const motion = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
     const stop = () => playback.abort();
     motion.addEventListener('change', stop, { signal });
-    try {
-      const field = await (await particleEngine())?.mount(this.element);
-      if (field && !field.disposed && !signal.aborted) return await field.play(plan, { signal });
-    } catch { /* Use the same particle motion without WebGL. */ }
-    if (!signal.aborted && !motion.matches) playParticleFallback(this.element, kind, plan, signal);
+    if (!budget || budget.name === 'full') {
+      try {
+        const engine = await particleEngine();
+        if (signal.aborted) return;
+        const field = await engine?.mount(this.element, budget ? { signal, budget, onFailure: () => this.#quality.fail() } : undefined);
+        if (field && !field.disposed && !signal.aborted) {
+          try { return await field.play(plan, { signal }); }
+          finally { if (budget) field.dispose(); }
+        }
+      } catch { /* Use the same particle motion without WebGL. */ }
+    }
+    if (!signal.aborted && !motion.matches) playParticleFallback(this.element, kind, plan, signal, interval);
   }
 
   #renderAmbience() {
+    const budget = this.#quality?.budget;
+    this.#syncStickerMotion();
+    if (budget && (!budget.particles || !this.#quality.visible)) {
+      this.#ambience.reset({ keepPreference: true });
+      this.#shadeText();
+      return;
+    }
     const effect = cardBackgroundEffect(this.#design);
     const inViewer = !this.#viewer.hidden && (this.#options.modalViewer || effect.kinds.includes('butterfly-glide'));
     const parent = inViewer ? this.#viewer : this.element;
     if (this.#ambience.element.parentNode !== parent) parent.append(this.#ambience.element);
-    if (!effect.kinds.length && !effect.assetId) this.#ambience.reset();
-    else this.#ambience.render(effect, this.#design.background, this.#options.assetUrl);
+    if (!effect.kinds.length && !effect.assetId) this.#ambience.reset({ keepPreference: Boolean(budget) });
+    else this.#ambience.render(effect, this.#design.background, this.#options.assetUrl,
+      budget ? budget.particles - (this.#releaseOpeningBudget ? Math.floor(budget.particles / 2) : 0) : undefined);
     this.#shadeText();
   }
 
@@ -930,14 +1198,17 @@ export class CardExperience {
 
   #shadeText() {
     const layer = this.#ambience.element;
-    if (this.#viewer.hidden || this.signal.aborted || !layer.childElementCount) {
+    const mask = () => !this.#quality || (this.#quality.visible && this.#quality.budget.name === 'full');
+    if (this.#viewer.hidden || this.signal.aborted || !layer.childElementCount || !mask()) {
+      if (this.#shadeFrame !== null) cancelAnimationFrame(this.#shadeFrame);
+      this.#shadeFrame = null;
       layer.style.removeProperty('mask-image');
       return;
     }
     if (this.#shadeFrame !== null) return;
     this.#shadeFrame = requestAnimationFrame(() => {
       this.#shadeFrame = null;
-      if (this.signal.aborted || this.#viewer.hidden) return;
+      if (this.signal.aborted || this.#viewer.hidden || !mask()) return;
       const box = layer.getBoundingClientRect();
       const masks = ['radial-gradient(ellipse at center, #0009, #000 85%)'];
       for (const text of this.#viewerCard.querySelectorAll('.cs-viewer__card .cs-el__text, .cs-viewer__sheet h2, .cs-viewer__intro, .cs-detail__title, .cs-page-nav')) {
@@ -959,12 +1230,19 @@ export class CardExperience {
     this.#flowerPlayback?.abort();
     this.#flowerPlayback = null;
     this.closeItem({ restoreFocus });
+    if (this.#quality) this.#clearPreparedPage();
     this.#opening = null;
+    this.#openingTap = false;
+    this.#openingWork?.abort();
+    this.#openingWork = null;
+    this.#recovery?.clear();
     this.#closing = null;
+    this.#closingWork?.abort();
+    this.#closingWork = null;
     this.#envelopePresented = false;
     if (!keepAmbience) {
       this.#ambienceActive = false;
-      this.#ambience.reset();
+      this.#ambience.reset({ keepPreference: Boolean(this.#quality) });
     }
     this.#music.stop();
     this.#lean?.cancel();
@@ -978,15 +1256,21 @@ export class CardExperience {
     this.hint.hidden = this.#options.showHint === false;
     if (this.#design) this.#renderCover();
     this.#syncPackageClose();
+    this.#syncStickerMotion();
+    this.#refreshClocks();
   }
 
   openItem(kind, origin, { reveal = false, focus = true } = {}) {
+    if (this.#quality && !this.#viewer.hidden && (this.#viewerKind === kind ||
+      (this.#viewerKind === 'content' && kind === 'card' && this.#pageId !== PAPER_ITEM_ID))) return;
     // Automatic zoom shares the opening timeline. Manual navigation still cancels it.
     if (!reveal) {
       this.#effectPlayback?.abort();
       this.#flowerPlayback?.abort();
     }
     if (this.#options.editItem?.(kind, { reveal, origin })) return;
+    this.#recovery?.begin();
+    if (this.#quality && kind !== 'card' && kind !== 'paper') this.#releaseViewerContent();
     this.#cancelZoom();
     this.#viewer.removeAttribute('data-closing');
     this.#source = origin?.closest('.cs-insert') ?? (kind === 'card' && this.opened ? this.#cardItem : null);
@@ -1001,11 +1285,30 @@ export class CardExperience {
     const modal = this.#options.modalViewer;
     this.#viewer.setAttribute('aria-modal', String(Boolean(modal || focus)));
     if (modal) this.#viewer.showModal();
-    else if (this.#options.paintBackground !== false) applyBackground(this.#viewer, this.#design.background, this.#options.assetUrl);
+    else if (this.#options.paintBackground !== false) {
+      applyBackground(this.#viewer, this.#design.background, this.#options.assetUrl, this.#quality ? this.element : undefined);
+    }
     const controls = this.#showItem(kind);
+    this.#refreshClocks();
+    this.#recovery?.settled('read');
     this.#renderAmbience();
+    if (this.#quality) this.#measureArtwork();
+    this.#observeQuality();
     if (focus) (modal ? this.#back : controls ?? this.#back).focus({ preventScroll: true });
-    if (!reveal && !reducedMotion()) void this.#zoomItem();
+    if (!reveal && !this.#still()) void this.#playZoom();
+  }
+
+  async #playZoom(close) {
+    if (!this.#quality) return this.#zoomItem(close);
+    try {
+      await waitForOpeningMotion(this.#zoomItem(close), 900, this.signal);
+    } catch {
+      const finishClosing = this.#zoom?.close ?? close;
+      this.#cancelZoom();
+      if (this.signal.aborted) return;
+      this.#quality.fail();
+      if (finishClosing && !this.#viewer.hidden) finishClosing();
+    }
   }
 
   #returnFocus = null;
@@ -1016,9 +1319,8 @@ export class CardExperience {
   #cancelZoom() {
     const zoom = this.#zoom;
     this.#zoom = null;
-    if (!zoom) return;
-    for (const animation of zoom.animations) animation.cancel();
     this.#viewer.classList.remove('is-revealing');
+    for (const animation of zoom?.animations ?? []) animation.cancel();
   }
 
   async #zoomItem(close) {
@@ -1047,6 +1349,7 @@ export class CardExperience {
       && cardTransitionOrigin(close ? cardPose(source) : this.#sourcePose, to);
     const duration = close ? 310 : 360;
     const animations = [];
+    const zoom = this.#zoom = { target, animations, close };
     const play = (node, frames) => {
       const animation = node.animate(frames, { duration, fill: 'both', direction: close ? 'reverse' : 'normal' });
       animations.push(animation);
@@ -1061,7 +1364,6 @@ export class CardExperience {
     if (origin && source) play(source, [{ opacity: 1 }, { opacity: 0, offset: .06 }, { opacity: 0 }]);
     const controls = [this.#back, ...this.#viewer.querySelectorAll('.cs-page-nav, .cs-viewer__read, .cs-viewer__zoom, .cs-viewer__stage > .cs-details')];
     for (const node of controls) play(node, [{ opacity: 0 }, { opacity: 0, offset: .48 }, { opacity: 1 }]);
-    const zoom = this.#zoom = { target, animations, close };
     try {
       await move.finished;
     } catch (error) {
@@ -1085,17 +1387,17 @@ export class CardExperience {
     }
     const details = this.#viewerCard.querySelector('.cs-details');
     if (!details) return;
-    details.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    details.scrollIntoView({ block: 'start', behavior: this.#still() ? 'auto' : 'smooth' });
     details.querySelector('h2')?.setAttribute('tabindex', '-1');
     details.querySelector('h2')?.focus({ preventScroll: true });
   }
 
   closeItem({ restoreFocus = true, animate = false } = {}) {
     if (this.#viewer.hidden) return;
-    if (animate && !this.#viewerZoomIndex && !reducedMotion()) {
+    if (animate && !this.#viewerZoomIndex && !this.#still()) {
       if (this.#viewer.hasAttribute('data-closing')) return;
       this.#viewer.setAttribute('data-closing', '');
-      void this.#zoomItem(() => this.closeItem({ restoreFocus }));
+      void this.#playZoom(() => this.closeItem({ restoreFocus }));
       return;
     }
     this.#cancelZoom();
@@ -1104,7 +1406,10 @@ export class CardExperience {
     this.#sourcePose = null;
     this.#effectPlayback?.abort();
     // Nội dung chi tiết được giữ lại cho lần mở sau: dừng nhạc của khối Nhạc khi rời thiệp.
-    for (const audio of this.#viewerCard.querySelectorAll('audio')) audio.pause();
+    if (this.#quality) {
+      this.#releaseViewerContent();
+      this.#clearPreparedPage();
+    } else for (const audio of this.#viewerCard.querySelectorAll('audio')) audio.pause();
     this.#stopAudio?.();
     this.#stopAudio = null;
     this.#viewerKind = null;
@@ -1112,12 +1417,15 @@ export class CardExperience {
     this.#clock = null;
     if (this.#options.modalViewer) this.#viewer.close();
     this.#viewer.hidden = true;
+    if (this.#quality && this.#options.paintBackground !== false && this.#design?.background.assetId) {
+      applyBackground(this.element, this.#design.background, this.#options.assetUrl, this.#viewer);
+    }
     this.#syncPackageClose();
     this.#shadeText();
     if (this.#ambienceActive) this.#renderAmbience();
     else {
       if (this.#ambience.element.parentNode !== this.element) this.element.append(this.#ambience.element);
-      this.#ambience.reset();
+      this.#ambience.reset({ keepPreference: Boolean(this.#quality) });
     }
     this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();
@@ -1127,12 +1435,89 @@ export class CardExperience {
     this.#viewerZoomIndex = 0;
     if (this.#viewerZoom) this.#viewerZoom.group.hidden = true;
     this.#scene.inert = false;
+    this.#syncStickerMotion();
+    this.#refreshClocks();
     if (restoreFocus && !this.signal.aborted) {
       const origin = this.#returnFocus;
       const trigger = origin?.isConnected ? origin : this.#inserts.find(item => item.dataset.item === origin?.dataset.item);
       trigger?.focus({ preventScroll: true });
     }
     this.#returnFocus = null;
+  }
+
+  #releaseViewerContent() {
+    this.#itemWork?.abort();
+    this.#itemWork = null;
+    this.#stopAudio?.();
+    this.#stopAudio = null;
+    this.#disposeMessage?.();
+    this.#viewerView?.dispose();
+    this.#viewerView = null;
+    this.#disposePeek();
+    this.#options.onDetailsVisibility?.(false);
+    for (const media of this.#viewerCard.querySelectorAll('audio, video')) {
+      media.pause();
+      this.#music.release(media);
+      if (!media.closest('.cs-details')) {
+        media.removeAttribute('src');
+        media.load();
+      }
+    }
+  }
+
+  #refreshClocks() {
+    if (!this.#quality) return;
+    clearInterval(this.#insertClock);
+    clearInterval(this.#clock);
+    this.#insertClock = this.#clock = null;
+    if (!this.#quality.visible || this.signal.aborted) return;
+    if (this.#viewer.hidden) {
+      if (this.opened) this.#insertClock = watchCountdowns(this.#envelope.items);
+    } else {
+      const card = this.#viewerCard.querySelector('.cs-viewer__card');
+      if (card || this.#viewerKind === 'countdown') this.#clock = watchCountdowns(card ?? this.#viewerCard);
+    }
+  }
+
+  #giftOptions() {
+    if (!this.#quality) return undefined;
+    return {
+      motion: () => !this.#still() && this.#quality.visible && !this.signal.aborted,
+      wait: motion => waitForOpeningMotion(motion, 1900, (this.#itemWork ??= new AbortController()).signal),
+      celebrate: (host, options) => this.#celebrate(host, options),
+      reserve: () => this.signal.aborted ? null : this.#reserveCelebration(),
+    };
+  }
+
+  giftRendering() { return this.#giftOptions(); }
+
+  #disposePeek() {
+    this.#peekView?.dispose();
+    this.#peekView = null;
+  }
+
+  #reserveCelebration() {
+    const count = Math.floor(this.#quality.budget.particles / 2);
+    if (!count || !this.#quality.visible) return null;
+    this.#effectPlayback?.abort();
+    const playback = this.#effectPlayback = new AbortController();
+    this.#holdOpeningBudget(playback.signal);
+    this.#renderAmbience();
+    return { count, signal: playback.signal, stop: () => playback.abort() };
+  }
+
+  #celebrate(host, options) {
+    if (!host.isConnected) return;
+    const budget = this.#reserveCelebration();
+    if (!budget) return;
+    try {
+      const burst = confettiBurst(host, { ...options, count: budget.count, signal: budget.signal });
+      if (burst) void burst.finally(budget.stop);
+      else budget.stop();
+    } catch {
+      budget.stop();
+      host.querySelector('.cs-confetti')?.remove();
+    }
   }
 
   #showItem(kind) {
@@ -1149,8 +1534,10 @@ export class CardExperience {
     if (kind === 'countdown') {
       const ticket = countdownTicket(this.#design.items.countdown);
       this.#viewerCard.replaceChildren(ticket);
-      clearInterval(this.#clock);
-      this.#clock = watchCountdowns(ticket);
+      if (!this.#quality) {
+        clearInterval(this.#clock);
+        this.#clock = watchCountdowns(ticket);
+      }
       return null;
     }
     if (kind === 'gift' && gift.prizes?.length) {
@@ -1169,7 +1556,8 @@ export class CardExperience {
         html('h2', '', gift.title?.trim() || labels.giftTitle),
         image, gift.message?.trim() ? html('p', 'cs-viewer__intro', gift.message.trim()) : null);
       this.#viewerCard.replaceChildren(sheet);
-      requestAnimationFrame(() => box.classList.add('is-open'));
+      if (this.#quality) box.classList.add('is-open');
+      else requestAnimationFrame(() => box.classList.add('is-open'));
       return null;
     }
     if (kind === 'video') {
@@ -1233,27 +1621,36 @@ export class CardExperience {
     const sheet = html('div', 'cs-viewer__sheet cs-viewer__gift cs-viewer__gift--draw');
     const draw = html('div', 'cs-viewer__gift-draw', renderRandomGift(gift, {
       interactive: true, assetUrl: this.#options.assetUrl, celebrate: true, mystery: true,
+      recipientGift: this.#giftOptions(),
       onWin: () => {
         if (!message?.hidden) return;
         message.hidden = false;
-        if (!reducedMotion()) message.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+        if (!this.#still()) message.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
           { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
       },
     }));
     sheet.append(box, html('h2', '', gift.title?.trim() || labels.giftTitle), draw, ...[message].filter(Boolean));
     this.#viewerCard.replaceChildren(sheet);
-    requestAnimationFrame(() => box.classList.add('is-open'));
-    if (reducedMotion()) return;
-    draw.animate([{ opacity: 0, transform: 'translateY(-46px) scale(.55)' }, { opacity: 1, transform: 'none' }],
-      { ...springMotion({ stiffness: 210, damping: 16 }), delay: 420, fill: 'backwards' });
+    if (this.#quality) box.classList.add('is-open');
+    else requestAnimationFrame(() => box.classList.add('is-open'));
+    if (this.#still()) return;
+    try {
+      draw.animate([{ opacity: 0, transform: 'translateY(-46px) scale(.55)' }, { opacity: 1, transform: 'none' }],
+        { ...springMotion({ stiffness: 210, damping: 16 }), delay: 420, fill: 'backwards' });
+    } catch (error) {
+      if (!this.#quality) throw error;
+      return;
+    }
     const viewer = this.#viewer;
-    globalThis.setTimeout(() => {
+    this.#after(360, () => {
       if (viewer.hidden || !box.isConnected) return;
       const sheetBox = sheet.getBoundingClientRect();
       const lid = box.getBoundingClientRect();
-      confettiBurst(sheet, { x: (lid.left + lid.width / 2 - sheetBox.left) / sheetBox.width,
-        y: (lid.top + lid.height * .3 - sheetBox.top) / Math.max(1, sheetBox.height), colors, spread: 1.4 });
-    }, 360);
+      const options = { x: (lid.left + lid.width / 2 - sheetBox.left) / sheetBox.width,
+        y: (lid.top + lid.height * .3 - sheetBox.top) / Math.max(1, sheetBox.height), colors, spread: 1.4 };
+      if (this.#quality) this.#celebrate(sheet, options);
+      else void confettiBurst(sheet, options);
+    }, this.#quality ? (this.#itemWork ??= new AbortController()).signal : undefined);
   }
 
   // Mâm đĩa than: đĩa quay và cần đọc hạ xuống khi phát; tên bài, lời nhắn, thanh tiến trình kéo được và nút phát tròn.
@@ -1365,12 +1762,14 @@ export class CardExperience {
   }
 
   #showCard() {
+    if (this.#quality) this.#releaseViewerContent();
     const labels = this.#options.labels;
     const pages = this.#cardPages();
     let index = pages.findIndex(page => page.id === this.#pageId);
     if (index < 0) index = 0;
     this.#pageId = pages[index].id;
     const takePhoto = this.#pagePhoto(this.#pageId, true);
+    if (this.#quality) this.#clearPreparedPage();
     // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính trong cùng khung cuộn.
     const details = this.#pageId !== PAPER_ITEM_ID && index === pages.length - 1
       ? this.#options.details?.() ?? null : null;
@@ -1386,7 +1785,9 @@ export class CardExperience {
       } : null;
     const model = pageViewCard(this.#design, this.#pageId);
     const text = element => this.#options.text(this.#document, element);
-    const card = new CardView({ assetUrl: this.#options.assetUrl, text, interactive: true, onRsvp, takePhoto });
+    const card = new CardView({ assetUrl: this.#options.assetUrl, text, interactive: true, onRsvp, takePhoto,
+      publicView: Boolean(this.#quality), recipientGift: this.#giftOptions() });
+    if (this.#quality) this.#viewerView = card;
     const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: model }));
     const art = html('div', 'cs-viewer__art', holder);
     this.#readMessage?.remove();
@@ -1408,11 +1809,18 @@ export class CardExperience {
         close.onclick = () => dialog.close();
         art.append(dialog);
         dialog.showModal();
-        const dispose = mountReadingCard(body, { ...this.#design, card: model }, { assetUrl: this.#options.assetUrl, text, messages });
-        dialog.addEventListener('close', () => {
+        const dispose = mountReadingCard(body, { ...this.#design, card: model }, {
+          assetUrl: this.#options.assetUrl, text, messages, publicView: Boolean(this.#quality),
+        });
+        const cleanup = () => {
           dispose();
           dialog.remove();
-          read.focus({ preventScroll: true });
+          if (this.#disposeMessage === cleanup) this.#disposeMessage = null;
+        };
+        if (this.#quality) this.#disposeMessage = cleanup;
+        dialog.addEventListener('close', () => {
+          cleanup();
+          if (read.isConnected) read.focus({ preventScroll: true });
         }, { once: true });
       });
       if (this.#viewerZoom) {
@@ -1433,18 +1841,21 @@ export class CardExperience {
         this.#showCard();
         this.#viewerCard.scrollTop = 0;
         const current = this.#viewerCard.querySelector('.cs-viewer__card');
-        if (!this.#viewerZoomIndex) turnPage(holder, current, target.transition ?? 'none', offset, peek)
+        if (!this.#viewerZoomIndex) turnPage(holder, current, this.#pageTransition(target), offset, peek)
           ?.addEventListener('finish', () => this.#shadeText(), { once: true });
         this.#viewerCard.querySelector('.cs-page-nav__label')?.focus({ preventScroll: true });
       };
       bindPageSwipe(art, holder, pages, index, change, id => {
-        const peek = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true, takePhoto: this.#pagePhoto(id),
+        const peek = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
+          takePhoto: this.#quality ? undefined : this.#pagePhoto(id), lazyPhotos: Boolean(this.#quality),
+          publicView: Boolean(this.#quality),
           text: element => this.#options.text(this.#document, element) });
+        if (this.#quality) this.#peekView = peek;
         const model = pageViewCard(this.#design, id);
         const under = html('div', '', peek.render({ ...this.#design, card: model }));
         this.#fitPage(under, model, art.getBoundingClientRect());
         return under;
-      });
+      }, page => this.#pageTransition(page), this.#quality ? () => this.#disposePeek() : undefined);
       const go = (offset, label) => {
         const target = pages[index + offset];
         const button = html('button', 'cs-tool', label);
@@ -1461,14 +1872,29 @@ export class CardExperience {
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
     // Thiệp chúc không có phần chi tiết: không truyền null vào replaceChildren (sẽ thành chữ "null").
     this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, event), details].filter(Boolean));
+    if (details) this.#options.onDetailsVisibility?.(true);
     this.#viewerCard.scrollTop = scroll;
-    clearInterval(this.#clock);
-    this.#clock = watchCountdowns(holder);
+    if (this.#quality) this.#refreshClocks();
+    else {
+      clearInterval(this.#clock);
+      this.#clock = watchCountdowns(holder);
+    }
     if (this.#viewerZoom) {
       this.#viewerZoom.group.hidden = false;
       this.#setViewerZoom(this.#viewerZoomIndex);
     } else this.#fitViewer();
+    this.#syncStickerMotion();
+    this.#observeQuality();
     this.#preparePagePhotos(pages[index + 1]?.id);
+  }
+
+  #pageTransition(page) {
+    const transition = page?.transition ?? 'none';
+    const quality = this.#quality?.budget.name;
+    if (quality === 'safe') return 'none';
+    if (quality === 'light' && transition !== 'none' && transition !== 'stack') return 'fade';
+    if (quality === 'balanced' && ['cube', 'rotate', 'curtain', 'flip'].includes(transition)) return 'fade';
+    return transition;
   }
 
   #eventDetails() {
@@ -1553,7 +1979,10 @@ export class CardExperience {
   }
 
   dispose() {
-    this.#preparedPage = null;
+    this.#clearPreparedPage();
+    for (const view of this.#insertViews) view.dispose();
+    this.#pendingInserts = [];
+    this.#insertViews = [];
     this.#lifecycle.abort();
   }
 }

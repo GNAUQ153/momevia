@@ -96,7 +96,8 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     if (!hasDetails && !reply && !replyList) return null;
     if (!detailsView) {
       detailsView = renderDetails(document, { assetUrl, mountRsvp: details?.mountRsvp, mountReply: details?.mountReply,
-        text: element => cardText(document, element), responsePage: true, mountResponse: reply });
+        text: element => cardText(document, element), responsePage: true, mountResponse: reply,
+        publicView: mode === 'public', recipientGift: experience.giftRendering() });
       replyList?.(detailsView.element);
     }
     return detailsView.element;
@@ -105,6 +106,9 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     assetUrl,
     preparePagePhotos: true,
     viewerZoom: true,
+    recipientRendering: mode === 'public' ? {
+      safe: new URLSearchParams(root.ownerDocument.defaultView.location.search).get('viewer') === 'safe',
+    } : undefined,
     onRsvp: reply && invitation ? () => {
       const form = detailsView?.element.querySelector('[data-response-page]');
       form?.scrollIntoView({ block: 'start' });
@@ -115,6 +119,7 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     initials: cardInitials,
     recipient: current => (current.bindings?.recipientName ? displayRecipient(current) : ''),
     details: detailsElement,
+    onDetailsVisibility: mode === 'public' ? visible => detailsView?.setVisible(visible) : undefined,
     onOpen: () => {
       if (cue) cue.hidden = false;
     },

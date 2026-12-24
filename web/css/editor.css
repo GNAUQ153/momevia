@@ -303,13 +303,11 @@ body.is-designing #main {
   box-sizing: border-box;
   max-width: 100%;
   min-width: 0;
-  width: 100%;
   font: 13px var(--font-body);
   line-height: 1.5;
   color: var(--ink);
   border: 1px solid #dbd2e8;
   border-radius: 8px;
-  padding: 8px;
   background: white;
 }
 .editor-field textarea {

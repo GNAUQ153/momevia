@@ -18,18 +18,14 @@
   }
 }
 .btn--dark {
-  background: var(--purple);
   color: white;
   box-shadow: 0 10px 23px rgba(97, 54, 223, 0.23);
 }
 .btn--dark:hover {
-  background: var(--purple-deep);
   box-shadow: 0 14px 30px rgba(97, 54, 223, 0.28);
 }
 .btn--outline {
-  border-color: var(--app-control-border);
   background: white;
-  color: var(--purple);
 }
 .btn--outline:hover {
   border-color: #b8a9c4;
@@ -87,7 +83,6 @@
   padding: 8px 12px;
   border: 1px solid #e7d6e5;
   border-radius: 50px;
-  background: rgba(255, 255, 255, 0.65);
   color: #5b2ebc;
   font-size: 10px;
   letter-spacing: 0.09em;

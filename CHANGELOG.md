@@ -1,3 +1,9 @@
+## Unreleased - Dọn khai báo CSS bị đè không còn tác dụng (2026-12-24)
+
+- Xoá 39 khai báo CSS luôn bị một rule cùng selector, cùng file, cùng điều kiện màn hình phía sau đè lên (ví dụ màu nền cũ của nút tím, khoảng cách cũ của thanh công cụ Studio trên điện thoại), cùng 5 rule chỉ còn rỗng sau khi xoá. Nằm ở artwork.css, card-studio.css, components.css, editor-workspace.css, editor.css và layout.css.
+- Không có khai báo nào dùng !important, nên giao diện giữ nguyên trên mọi trang. 46 selector khai báo hai lần trong cùng file vẫn để nguyên, vì gộp sẽ đổi thứ tự áp dụng CSS.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
 ## Unreleased - Admin Tính năng khóa: lọc sticker theo nhóm và trạng thái, chia trang, hiệu ứng ghi rõ khóa/mở (2026-12-24)
 
 - Sticker trong tab Tính năng khóa lọc được theo nhóm (Giáng sinh, Sinh nhật... kèm số sticker mỗi nhóm) và theo trạng thái Tất cả / Miễn phí / Đang khóa, cùng ô tìm kiếm như trước. Lưới chia trang 48 sticker, có dòng "Hiển thị 1–48 trong 713 sticker" và nút Trang trước/Trang sau; không còn khung cuộn riêng nằm trong trang.

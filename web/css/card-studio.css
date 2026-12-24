@@ -5616,12 +5616,9 @@ body.is-designing:has(.cs-workspace) {
   .cs-rail {
     grid-row: 2;
     flex-direction: row;
-    gap: 6px;
     padding: 5px 8px max(5px, env(safe-area-inset-bottom, 0px));
     border-block-start: 1px solid var(--cs-line);
-    overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: thin;
     scrollbar-color: #ded2e3 transparent;
   }
 
@@ -6191,11 +6188,6 @@ body.is-designing:has(.cs-workspace) {
 
   .design-sets-filters {
     position: static;
-  }
-
-  .design-sets-filters__panel {
-    gap: 12px;
-    padding: 14px;
   }
 }
 

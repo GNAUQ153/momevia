@@ -3,7 +3,7 @@ import { playEffectFrames } from '../../render/effect-frames.js';
 import { t } from '../../../../core/i18n.js';
 import { icon } from '../icons.js';
 import { clearBackgroundImageEffect, clearSurfaceImage } from '../../../../shared/card-studio/model.js';
-import { editCreatorImage } from '../../../creator/image-editor.js';
+import { editCreatorImage, STUDIO_IMAGE_INPUT_BYTES } from '../../../creator/image-editor.js';
 import { html } from '../../render/paint.js';
 import { button, choices, slider } from '../controls.js';
 
@@ -82,7 +82,7 @@ function uploadAction(api, host, title, apply) {
     const page = api.pageKey();
     const current = () => !signal.aborted && !api.signal.aborted && host.isConnected && api.pageKey() === page;
     try {
-      const result = await editCreatorImage({ file, title, signal });
+      const result = await editCreatorImage({ file, title, signal, maxInputBytes: STUDIO_IMAGE_INPUT_BYTES });
       if (result && current()) await apply(result.file, current);
     } catch (error) {
       if (current()) api.reportError(error);
@@ -133,7 +133,8 @@ export function creatorEnclosures(api) {
 }
 
 export function surfaceControl(api, set, target) {
-  if (!api.creatorLibrary && !api.design?.()?.[target]?.assetId) return null;
+  const directUpload = target === 'liner';
+  if (!directUpload && !api.creatorLibrary && !api.design?.()?.[target]?.assetId) return null;
   const isEffect = target === 'backgroundEffect';
   const title = copy(target);
   const control = html('div', 'cs-creator-surface');
@@ -201,13 +202,14 @@ export function surfaceControl(api, set, target) {
   const options = html('div', 'cs-creator-settings', html('div', 'cs-creator-row', preview, remove, download.node), ...fields.map(field => field.node));
   if (speed) options.append(speed.node);
   const buttons = html('div', 'cs-creator-row', picker, mine);
-  buttons.hidden = true;
+  buttons.hidden = !directUpload;
+  mine.hidden = true;
   let enabled = false;
-  control.hidden = true;
+  control.hidden = !directUpload;
   void api.creatorLibrary?.then(client => {
     if (!client?.personal || api.signal.aborted) return;
     enabled = true;
-    buttons.hidden = control.hidden = false;
+    buttons.hidden = control.hidden = mine.hidden = false;
     if (animated) animated.node.hidden = false;
   });
   control.append(html('strong', 'cs-field__label', title));
@@ -218,7 +220,7 @@ export function surfaceControl(api, set, target) {
   set.add({ node: control, update(design) {
     const id = read(design).assetId;
     download.update(design);
-    control.hidden = !id && !enabled;
+    control.hidden = !id && !enabled && !directUpload;
     options.hidden = !id;
     if (id !== previous) {
       picker.querySelector('span').textContent = copy(id ? 'replace' : 'add');

@@ -124,7 +124,7 @@ export function choices({ label, options, read, write, columns, multiple = false
 }
 
 // Danh sách nổi ngoài vùng cuộn của bảng để giữ nguyên vị trí các hàng, kể cả trên điện thoại.
-export function choiceMenu({ label, options, read, write, multiple = false, closeOnSelect = !multiple, placeholder = '', hint }) {
+export function choiceMenu({ label, options, read, write, available, multiple = false, closeOnSelect = !multiple, placeholder = '', hint }) {
   const list = html('div', 'cs-choices cs-choice-menu__list');
   list.id = nextId();
   list.popover = 'auto';
@@ -174,8 +174,8 @@ export function choiceMenu({ label, options, read, write, multiple = false, clos
     list.style.bottom = up ? (innerHeight - box.top + gap) + 'px' : 'auto';
     const room = up ? above : below;
     if (height > room) list.style.maxHeight = room + 'px';
-    const checked = list.querySelector('.cs-choice[aria-checked="true"]');
-    (checked ?? list.querySelector('.cs-choice'))?.focus({ preventScroll: true });
+    const checked = list.querySelector('.cs-choice:not([hidden])[aria-checked="true"]');
+    (checked ?? list.querySelector('.cs-choice:not([hidden])'))?.focus({ preventScroll: true });
     list.scrollTop = checked ? checked.offsetTop - (list.clientHeight - checked.offsetHeight) / 2 : 0;
   }
   trigger.addEventListener('click', event => {
@@ -197,7 +197,7 @@ export function choiceMenu({ label, options, read, write, multiple = false, clos
       return;
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const items = [...list.querySelectorAll('.cs-choice')];
+    const items = [...list.querySelectorAll('.cs-choice:not([hidden])')];
     const index = items.indexOf(event.target.closest('.cs-choice'));
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
       : Math.min(items.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)));
@@ -220,9 +220,19 @@ export function choiceMenu({ label, options, read, write, multiple = false, clos
   return {
     node,
     update(design) {
+      if (available) {
+        const values = new Set(available(design));
+        let changed = false;
+        for (const button of buttons) {
+          const hidden = !values.has(button.dataset.value);
+          changed ||= button.hidden !== hidden;
+          button.hidden = hidden;
+        }
+        if (changed && list.matches(':popover-open')) closeAndFocus();
+      }
       const value = read(design);
       const chosen = (multiple ? value : [value]).map(String);
-      for (const button of buttons) button.setAttribute('aria-checked', String(chosen.includes(button.dataset.value)));
+      for (const button of buttons) button.setAttribute('aria-checked', String(!button.hidden && chosen.includes(button.dataset.value)));
       const selected = buttons.filter(button => button.getAttribute('aria-checked') === 'true');
       const names = selected.map(button => button.querySelector('.cs-choice__label').textContent).join(', ');
       const badge = selected.find(button => button.classList.contains('is-plan-locked'))?.querySelector('.cs-plan-badge');

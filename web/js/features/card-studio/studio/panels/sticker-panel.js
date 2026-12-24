@@ -1,5 +1,6 @@
 import { currentLocale, t } from '../../../../core/i18n.js';
 import { CARD_LIMITS, CARD_CHOICES, STICKERS, STICKER_THEMES, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../../shared/card-studio/index.js';
+import { envelopeSurfaceStickers } from '../../../../shared/card-studio/templates.js';
 import { html } from '../../render/paint.js';
 import { renderSticker } from '../../render/sticker.js';
 import { button, canRefresh, section, selectField, slider, swatches, textInput, toggle } from '../controls.js';
@@ -8,7 +9,7 @@ import { createButton, createTextControl } from '../../../../ui/controls.js';
 import { icon } from '../icons.js';
 import { iconButton, palette, folded, searchable, planBadge, planNote, itemSetting } from './panel-controls.js';
 import { assetDownload, editUploadedSticker } from './surface-control.js';
-import { CREATOR_IMAGE_TYPES, editCreatorImage } from '../../../creator/image-editor.js';
+import { CREATOR_IMAGE_TYPES, editCreatorImage, STUDIO_IMAGE_INPUT_BYTES } from '../../../creator/image-editor.js';
 
 // Danh sách sticker đã dán (phong thư hoặc thiệp): ẩn/hiện, xoá.
 function printPhotoControl(api, model, target) {
@@ -146,7 +147,7 @@ function stickerList(api, set, target) {
   let rowKey;
   let loopControls = [];
   set.add({ node: list, update(design) {
-    const items = target === 'envelope' ? design.envelope.stickers : [];
+    const items = target === 'envelope' ? envelopeSurfaceStickers(design) : [];
     const nextKey = JSON.stringify(items.map(item => [item.id, item.hidden, item.props.sticker, item.props.animate, item.props.flipX, item.props.photoAssetIds, item.props.videoAssetId]));
     if (rowKey === nextKey) {
       for (const control of loopControls) control.update(design);
@@ -371,7 +372,7 @@ function pickerActions(api, target, onPick) {
     upload.disabled = true;
     try {
       if (!client?.personal) { await attach(file, key, api.signal); return; }
-      const image = await editCreatorImage({ file, signal: api.signal, trigger: upload, allowLibrary: true });
+      const image = await editCreatorImage({ file, signal: api.signal, trigger: upload, allowLibrary: true, maxInputBytes: STUDIO_IMAGE_INPUT_BYTES });
       if (!image || !active(key)) return;
       if (image.destination === 'library') {
         upload.disabled = false;

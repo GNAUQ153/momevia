@@ -311,6 +311,10 @@ async function startFixture() {
       ...mediaAccount, name: "Studio Media QA", confirmPassword: mediaAccount.password, consent: registrationConsent(true, true),
     } });
     assert.equal(mediaRegistration.status, 201);
+    const { runCardReadingBrowser } = await import('../browser/gifts/card-reading.mjs');
+    await runCardReadingBrowser(base, mediaAccount);
+    const { runPackagingBrowser } = await import('../browser/gifts/packaging.mjs');
+    await runPackagingBrowser(base, mediaAccount);
     await runCardStudioBrowser(base, mediaAccount);
     const { runLocaleBrowser } = await import('../browser/marketing/locale.mjs');
     await runLocaleBrowser(base);

@@ -718,15 +718,17 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Swatch tròn đổi màu phong thư; hoàn tác/làm lại.
     await openPanel('envelope');
+    const envelopeColours = panel.getByRole('radiogroup', { name: 'Màu giấy', exact: true });
+    const navyPaper = envelopeColours.locator('.cs-swatch[data-value="#1f2a44"]');
     // Bảng màu dài chỉ hiện vài màu đầu; nút "+" mở các màu còn lại.
-    assert.equal(await page.locator('.cs-swatch[data-value="#1f2a44"]').first().isHidden(), true);
-    await page.locator('.cs-panel .cs-swatch--more').first().click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"]').first().click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="true"]').first().waitFor();
+    assert.equal(await navyPaper.isHidden(), true);
+    await envelopeColours.locator('.cs-swatch--more').click();
+    await navyPaper.click();
+    await navyPaper.and(page.locator('[aria-checked="true"]')).waitFor();
     await action('undo').click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="false"]').first().waitFor();
+    await navyPaper.and(page.locator('[aria-checked="false"]')).waitFor();
     await action('redo').click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="true"]').first().waitFor();
+    await navyPaper.and(page.locator('[aria-checked="true"]')).waitFor();
 
     // Thiệp chính: chọn tên người nhận trên thiệp, nhập ở bảng trái, canvas cập nhật ngay.
     await tab('card').click();
@@ -778,6 +780,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+v');
     assert.equal(await cardElements.count(), elementCount + 1);
     await page.keyboard.press('Delete');
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    const clipboardText = 'Chữ từ bên ngoài\nDòng thứ hai';
+    await page.evaluate(value => navigator.clipboard.writeText(value), clipboardText);
+    await page.keyboard.press('Control+v');
+    assert.equal(await cardElements.count(), elementCount + 1);
+    assert.equal(await selectedElement.locator('.cs-el__text').textContent(), clipboardText);
+    await page.keyboard.press('Delete');
+    assert.equal(await cardElements.count(), elementCount);
 
     // Chọn nhiều: Ctrl+A chọn mọi phần tử, Ctrl+G gom nhóm (một bước hoàn tác), nhấn vào phần tử trong nhóm là chọn cả nhóm.
     await page.keyboard.press('Control+a');

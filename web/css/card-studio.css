@@ -54,7 +54,7 @@
   pointer-events: none;
 }
 
-.cs-env-stage:not(.is-dragging, [data-envelope-pose]) .cs-env {
+.cs-env-stage:not(.is-dragging, [data-envelope-pose], [data-reorienting]) .cs-env {
   transition: transform .5s cubic-bezier(.2, .8, .2, 1);
 }
 
@@ -157,6 +157,15 @@
 
 .cs-env-stage[data-close-on-edge] .cs-env__close-edge {
   cursor: pointer;
+  pointer-events: fill;
+}
+
+.cs-env-stage[data-swipe-flap] .cs-env__flap {
+  touch-action: none;
+}
+
+.cs-env-stage[data-swipe-flap] .cs-env__flap .cs-env__close-edge {
+  cursor: grab;
   pointer-events: fill;
 }
 
@@ -1105,11 +1114,12 @@ button.cs-prize-spin {
   cursor: pointer;
 }
 
-.cs-viewer__art:has(.cs-el__message[data-fitted]) > .cs-viewer__read {
+.cs-viewer__art:has(.cs-el__message:is([data-fitted], [data-excerpt])) > .cs-viewer__read,
+.cs-viewer:has(.cs-el__message:is([data-fitted], [data-excerpt])) > .cs-viewer__read {
   display: block;
 }
 
-.cs-viewer:has(> .cs-viewer__stage:not(.is-scroll) .cs-viewer__art .cs-el__message[data-fitted]) {
+.cs-viewer:not(:has(> .cs-viewer__zoom)):has(> .cs-viewer__stage:not(.is-scroll) .cs-viewer__art .cs-el__message:is([data-fitted], [data-excerpt])) {
   padding-block-start: 64px;
 }
 
@@ -1121,17 +1131,14 @@ button.cs-prize-spin {
 }
 
 .cs-message-reader {
-  width: min(480px, 94vw);
-  max-height: 85dvh;
-  padding: 0 22px 16px;
+  width: min(820px, calc(100vw - 8px));
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: 0;
   border: 0;
-  border-radius: 18px;
-  background: var(--cs-paper, #fffaf4);
+  overflow: hidden;
+  background: transparent;
   color: var(--cs-ink, #292132);
-  font: 17px/1.65 system-ui, sans-serif;
-  text-align: start;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   overscroll-behavior: contain;
 }
 
@@ -1140,15 +1147,65 @@ button.cs-prize-spin {
 }
 
 .cs-message-reader__body {
-  max-height: calc(85dvh - 80px);
+  max-height: calc(100dvh - 76px);
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+  padding: 4px 2px 16px;
 }
 
-.cs-message-reader .cs-tool {
+.cs-message-reader__header {
   display: flex;
-  margin: 8px 0 0 auto;
+  justify-content: flex-end;
+  padding: 4px 6px 8px;
+}
+
+.cs-message-reader__header .cs-tool {
+  min-height: 44px;
   padding-inline: 14px;
+  border-radius: 24px;
+  background: var(--cs-paper, #fffaf4);
+  color: var(--cs-ink, #292132);
+}
+
+.cs-message-reader__sheet {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 16px rgb(26 13 27 / 28%);
+}
+
+.cs-message-reader__cover {
+  aspect-ratio: 5 / 7;
+  margin-block-end: 12px;
+}
+
+.cs-message-reader__sheet > .cs-card {
+  transform: scale(var(--reading-scale, .5));
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.cs-message-reader__text {
+  display: block;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cs-message-reader[open] .cs-message-reader__sheet {
+    transform-origin: center top;
+    animation: cs-reader-open 240ms cubic-bezier(.2, .7, .25, 1) both;
+  }
+}
+
+@keyframes cs-reader-open {
+  from {
+    opacity: .55;
+    transform: scale(.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .cs-sticker {
@@ -2397,7 +2454,8 @@ button.cs-prize-spin {
   border-radius: var(--radius, 0);
 }
 
-.cs-photo--rect .cs-photo__window:not(.is-empty) {
+.cs-photo--rect .cs-photo__window:not(.is-empty),
+.cs-photo__window.is-translucent {
   background: transparent;
 }
 
@@ -2943,6 +3001,67 @@ button.cs-prize-spin {
   flex: 1;
   place-items: center;
   min-height: 0;
+}
+
+.cs-viewer__art[data-zoomed] {
+  display: block;
+  overflow: auto;
+  touch-action: auto;
+}
+
+.cs-viewer__art[data-zoomed] > .cs-viewer__card {
+  margin-inline: auto;
+}
+
+.cs-viewer:has(> .cs-viewer__zoom:not([hidden])) {
+  padding-block-start: 62px;
+}
+
+.cs-viewer:has(> .cs-viewer__read):has(.cs-el__message:is([data-fitted], [data-excerpt])) {
+  padding-block-start: 114px;
+}
+
+.cs-viewer > .cs-viewer__read {
+  inset-block-start: 62px;
+}
+
+.cs-viewer__zoom {
+  position: absolute;
+  z-index: 23;
+  inset-block-start: 12px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  border-radius: 24px;
+  background: var(--cs-paper, #fffaf4);
+  color: var(--cs-ink, #292132);
+  box-shadow: 0 3px 12px rgb(31 20 32 / 16%);
+}
+
+.cs-viewer__zoom[hidden] {
+  display: none;
+}
+
+.cs-viewer__zoom button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cs-viewer__zoom button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.cs-viewer__zoom button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 
 .cs-viewer__event {

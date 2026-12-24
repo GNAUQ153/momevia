@@ -8,7 +8,7 @@ import { studioOccasionSets } from './occasion-sets.mjs';
 const locales = ['vi', 'en'];
 const copy = key => Object.fromEntries(locales.map(locale => [locale, serverText(locale, key)]));
 const named = value => ({ vi: value, en: value });
-const occasionIds = new Set(['wedding', 'birthday', 'graduation', 'meetup', 'christmas']);
+const occasionIds = new Set(['wedding', 'birthday', 'graduation', 'meetup', 'christmas', 'gratitude']);
 const topics = [...new Set([...STICKER_THEMES, ...CARD_TEMPLATES.flatMap(template => template.themes)])];
 const born = '1970-01-01T00:00:00.000Z';
 const seed = (kind, id, order, data) => {

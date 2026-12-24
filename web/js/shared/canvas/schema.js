@@ -18,6 +18,7 @@ import { CardStudioError, cardStudioAssetIds, validateCardStudio } from '../card
 
 const CANVAS_VERSIONS = Object.freeze([1, 2, 3, 4]);
 export const runtimeVersionFor = document => document.schemaVersion;
+export const messageBindingLimit = document => document.cardStudio ? 5000 : 1000;
 export const requiresCanvasV2 = document => Boolean(document.soundtrack) || document.scenes.some(scene => scene.effects || scene.flow) || document.elements.some(e =>
   e.type === 'interaction' || e.effects || e.artwork || NATURAL_OPENINGS.includes(e.props.preset) ||
   ['dropCap', 'pattern', 'mask', 'optional', 'caption'].some(key => own(e.props, key)) ||
@@ -252,7 +253,7 @@ export function validateDocument(document, { mode = 'draft', requiredBindings = 
   object(document.bindings, 'bindings', BINDINGS, BINDINGS);
   for (const key of BINDINGS) {
     const p = `bindings.${key}`, b = document.bindings[key]; object(b, p, ['type', 'value'], ['type', 'value']); enumeration(b.type, `${p}.type`, ['text']);
-    string(b.value, `${p}.value`, key === 'message' ? 1000 : 60);
+    string(b.value, `${p}.value`, key === 'message' ? messageBindingLimit(document) : 60);
     if (mode === 'publish' && requiredBindings.includes(key) && !b.value.trim())
       fail(`${p}.value`, 'Nội dung bắt buộc chưa được nhập.', 'BINDING_REQUIRED');
   }

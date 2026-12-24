@@ -1,5 +1,6 @@
 import { REPLY_APPEARANCE, REPLY_COPY } from './details/reply-card.js';
 import { googleMapsEmbedUrl } from './details/map.js';
+import { PACKAGING_IDS } from './packaging.js';
 // Mô hình dữ liệu của Card Studio (Envelope Studio bản nâng cấp), lưu trong Canvas document tại `cardStudio`.
 // Studio, Xem trước và trang người nhận đọc cùng dữ liệu này qua cùng bộ render (features/card-studio/render).
 // Module dùng chung client/server: không chạm DOM, mọi giá trị đều được kiểm tra chặt trước khi lưu hoặc xuất bản.
@@ -126,7 +127,7 @@ export function clearBackgroundImageEffect(effect) {
 const OBJECT_KEYS = Object.freeze({
   design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'backgroundEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details', 'replyCard'],
   music: ['trackId', 'assetId', 'title', 'startMuted'],
-  envelope: ['shape', 'artwork', 'opening', 'letter', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers', 'gradient'],
+  envelope: ['shape', 'artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers', 'gradient'],
   liner: ['color', 'pattern', 'patternColor', 'gradient'],
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
@@ -147,7 +148,7 @@ const OBJECT_KEYS = Object.freeze({
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'followFont', 'followColor', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
-  image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption'],
+  image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption', 'opacity'],
   sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
@@ -359,6 +360,7 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     optional(props, 'radius', value => number(value, `${at}.radius`, 0, 300));
     optional(props, 'frameColor', value => color(value, `${at}.frameColor`));
     optional(props, 'caption', value => text(value, `${at}.caption`, 240));
+    optional(props, 'opacity', value => number(value, `${at}.opacity`, 0, 100));
   } else if (element.type === 'sticker') {
     object(props, at, OBJECT_KEYS.sticker, ['sticker']);
     validateStickerSource(props, 'sticker', at, stickerIds, assetIds);
@@ -603,8 +605,11 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   const context = { stickerIds, assetIds, videoIds };
 
   const envelope = value.envelope;
-  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['artwork', 'opening', 'letter', 'gradient'], assetIds);
+  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'gradient'], assetIds);
   validateGradient(envelope, path + '.envelope');
+  optional(envelope, 'packaging', value => choice(value, `${path}.envelope.packaging`, PACKAGING_IDS));
+  optional(envelope, 'packagingPalette', value => choice(value, `${path}.envelope.packagingPalette`, ['card']));
+  optional(envelope, 'packagingColor', value => color(value, `${path}.envelope.packagingColor`));
   optional(envelope, 'letter', letter => {
     const keys = ['kicker', 'title', 'note'];
     object(letter, path + '.envelope.letter', keys, []);

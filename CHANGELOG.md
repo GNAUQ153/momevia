@@ -1,3 +1,33 @@
+## Unreleased - Cách gói và mở thiệp
+
+- Tự lọc hiệu ứng mở theo cách gói và nội dung thiệp. Các kiểu gói hỗ trợ Confetti, Lấp lánh và Trái tim sau khi mở hết, còn phong bì lọc hiệu ứng mực và bật giấy theo thiệp chính. Lựa chọn đã lưu dùng lại được khi đổi về kiểu tương thích.
+- Xoay hộp ngăn kéo để kéo ngang sang phải, tăng chiều cao lòng khay và ưu tiên chỗ cho thiệp chính khi có nhiều vật phẩm. Pháo giấy, Lấp lánh và Trái tim phát từ lòng khay khi khay đã mở hết.
+- Giữ dải nơ liền khi tháo, che thiệp đến lúc nắp gói tem hé mở. Phối nền mờ, màu và ánh sáng dịu hơn cho ô chọn và mô hình gói, giảm độ bóng của dấu trang trí.
+- Tách chuyển động tháo nơ và xé tem khỏi bước mở nắp, giữ vết xé khi dừng giữa chừng. Thêm vân dệt, viền ép nhũ và quai vải có đường chỉ cho các mẫu hộp.
+- Gắn sticker tự thêm lên bề mặt gói, ẩn sticker phong bì mặc định khi đổi cách gói và tách hướng dẫn mở xuống dưới. Mở sổ lớn hơn, nối lại gáy và hỗ trợ kéo mép để gói lại các kiểu có thể đóng.
+- Phóng lớn hình xem trước của cả bảy kiểu gói và căn khung riêng cho cuộn thư, sổ kỷ niệm và hộp ngăn kéo để dễ nhìn khi chọn trên máy tính và điện thoại.
+- Thêm sáu kiểu gói với 12 mẫu phối, màu bề mặt có thể chỉnh trong Studio và thao tác mở tương ứng trên link người nhận.
+- Hỗ trợ kéo nơ, rút ngăn kéo, xé tem, trải cuộn thư, lật bìa sổ và mở thiệp hai cánh bằng chạm, kéo hoặc bàn phím.
+- Ô chọn kiểu gói dùng chung bộ dựng và bề mặt với khung xem. Có thể phối màu theo mẫu thiệp, cùng chuyển động liền mạch cho mép giấy, nắp, quai và ngăn kéo.
+- Giữ một cấu trúc và bề mặt xuyên suốt lúc đóng và mở. Thiệp nằm trong lòng hộp, trang sổ hoặc nếp gói trước khi người nhận chạm vào để đọc.
+- Đổi mẫu sẽ đưa cảnh về chính diện. Khi lật ra sau, nắp, cánh, ngăn kéo và cuộn giấy giữ nguyên trạng thái đang mở, còn mặt in được che. Có nút Gói lại và cảnh được căn cao hơn. Khi bấm vào thiệp, chuyển cảnh bắt đầu từ đúng vị trí tờ thiệp đang nằm.
+
+## Unreleased - Thiệp biết ơn, thư dài và thu phóng khi đọc
+
+- Thêm hai mẫu Cảm ơn vì có bạn và Thư dài gửi người thương vào Kho thiệp, kèm bộ lọc Biết ơn và Thư dài.
+- Tăng giới hạn lời nhắn Card Studio lên 5.000 ký tự và thêm bộ đếm. Khi đọc thư dài, tờ thư mở rộng cùng màu giấy, viền, hình trang trí và chữ ký của mẫu để người nhận cuộn đọc đủ nội dung.
+- Cho phép người nhận phóng to, thu nhỏ và đưa thiệp về vừa khung trên máy tính và điện thoại.
+
+## Unreleased - Vị trí kho thiệp trên trang chủ
+
+- Sắp xếp các phần trang chủ theo thứ tự dịp thiệp, cách bắt đầu, kho thiệp và hướng dẫn tạo thiệp. Làm nổi bật tiêu đề kho thiệp và dùng bảng màu hồng tím hài hòa cho các phần ở chế độ sáng, tối.
+
+## Unreleased - Xem trang thiệp và chỉnh ảnh trong Studio
+
+- Tải trước ảnh ở trang thiệp kế tiếp. Đặt nút Chia sẻ ở góc dưới bên phải, có khoảng trống riêng khi đang đọc thiệp nhiều trang.
+- Dán ảnh hoặc văn bản từ ứng dụng khác để tạo và chọn lớp tương ứng. Studio tự thu nhỏ ảnh vượt giới hạn gửi và hỗ trợ chỉnh độ đậm của ảnh đặt trên mặt thiệp.
+- Cho phép tải ảnh lớp lót phong thư trực tiếp trong bản thiết kế.
+
 ## Unreleased - Khám phá thiệp trên trang chủ
 
 - Thêm tiêu đề Kho thiệp phía trên hai hàng mẫu. Hiển thị hai hàng thiệp trên nền dịu theo chế độ sáng hoặc tối với một nút Mở kho thiệp. Người xem có thể vuốt và mở thử từng mẫu. Đặt kho thiệp ngay sau phần mở đầu, tiếp đến là hướng dẫn, thiệp theo mục đích, thiệp theo dịp và bộ sưu tập.

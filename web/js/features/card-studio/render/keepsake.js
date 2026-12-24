@@ -82,7 +82,7 @@ function mountTicket(root, event) {
   };
 }
 
-function mountAlbum(root, props, assetUrl, editing) {
+function mountAlbum(root, props, assetUrl, editing, recipientGift) {
   const album = root.querySelector('#album');
   const camera = root.querySelector('#albumBtn');
   camera.querySelector('img').alt = t('cardStudio.keepsake.openAlbum');
@@ -128,19 +128,26 @@ function mountAlbum(root, props, assetUrl, editing) {
   const celebrate = root.querySelector('#celebrate');
   celebrate.onclick = () => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { celebrate.textContent = '🎓 ✦'; return; }
-    for (let i = 0; i < 12; i++) {
+    const budget = recipientGift?.reserve();
+    if (recipientGift && !budget) { celebrate.textContent = '🎓 ✦'; return; }
+    for (let i = 0; i < Math.min(12, budget?.count ?? Infinity); i++) {
       const cap = html('span', '', '🎓');
       Object.assign(cap.style, { position: 'absolute', pointerEvents: 'none', left: (8 + Math.random() * 84) + '%', bottom: '8%' });
       root.querySelector('section').append(cap);
       const arc = cap.animate([{ transform: 'translateY(0) rotate(-12deg)', opacity: 0 },
         { transform: 'translateY(-180px) rotate(28deg)', opacity: 1, offset: .55 },
         { transform: 'translateY(-70px) rotate(60deg)', opacity: 0 }], { duration: 1000 + i * 45 });
-      void arc.finished.catch(() => {}).finally(() => cap.remove());
+      const stop = () => arc.cancel();
+      budget?.signal.addEventListener('abort', stop, { once: true });
+      void arc.finished.catch(() => {}).finally(() => {
+        budget?.signal.removeEventListener('abort', stop);
+        cap.remove();
+      });
     }
   };
 }
 
-export function renderKeepsake(props, { interactive, editing, assetUrl, event }) {
+export function renderKeepsake(props, { interactive, editing, assetUrl, event, recipientGift }) {
   const block = keepsakeBlocks[props.kind];
   const host = html('div', 'cs-keepsake');
   host.inert = !interactive;
@@ -177,7 +184,7 @@ export function renderKeepsake(props, { interactive, editing, assetUrl, event })
       get('diaryBtn').onclick = () => { get('diary').hidden = !get('diary').hidden; };
       break;
     case 'film-album':
-      mountAlbum(root, props, assetUrl, editing);
+      mountAlbum(root, props, assetUrl, editing, recipientGift);
       break;
   }
   return host;

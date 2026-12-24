@@ -130,7 +130,7 @@ function leopardInk(defs, kind, asset, color, size, svg, nextId) {
 
 const backgroundPhotos = new WeakMap();
 
-function applyBackgroundPhoto(node, surface, assetUrl) {
+function applyBackgroundPhoto(node, surface, assetUrl, photoFrom) {
   const source = surface.assetId && assetUrl?.(surface.assetId);
   let layer = backgroundPhotos.get(node);
   if (!source) {
@@ -140,6 +140,16 @@ function applyBackgroundPhoto(node, surface, assetUrl) {
       backgroundPhotos.delete(node);
     }
     return;
+  }
+  if (!layer && photoFrom) {
+    const previous = backgroundPhotos.get(photoFrom);
+    if (previous?.image.getAttribute('src') === source) {
+      photoFrom.style.isolation = previous.isolation;
+      backgroundPhotos.delete(photoFrom);
+      layer = { ...previous, isolation: node.style.isolation };
+      backgroundPhotos.set(node, layer);
+      node.style.isolation = 'isolate';
+    }
   }
   if (!layer) {
     const image = html('img', 'cs-background-photo');
@@ -164,7 +174,7 @@ function applyBackgroundPhoto(node, surface, assetUrl) {
 }
 
 // Preserve the CSS layers under the optional, design-owned image.
-export function applyBackground(node, surface, assetUrl) {
+export function applyBackground(node, surface, assetUrl, photoFrom) {
   const { kind, color, accent, gradient } = surface;
   const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
   const layers = {
@@ -192,7 +202,7 @@ export function applyBackground(node, surface, assetUrl) {
   node.style.backgroundImage = base ? (pattern === 'none' ? base : pattern + ', ' + base) : pattern;
   node.style.backgroundSize = base && pattern !== 'none' ? size + ', auto' : size;
   node.style.backgroundPosition = tile?.position ?? '';
-  applyBackgroundPhoto(node, surface, assetUrl);
+  applyBackgroundPhoto(node, surface, assetUrl, photoFrom);
 }
 
 export function backgroundPattern(kind, color) {

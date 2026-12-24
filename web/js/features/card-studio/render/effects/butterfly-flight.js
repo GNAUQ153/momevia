@@ -71,7 +71,7 @@ function flightFrames(x, y, bounds, exit, size) {
   return { frames, duration: (1900 + 1350 * distance / unit) * sample(.91, 1.12) };
 }
 
-export async function playButterflies(host, envelope, { kind, intensity }, signal) {
+export async function playButterflies(host, envelope, { kind, intensity, limit = Infinity }, signal) {
   const motion = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
   if (signal.aborted || motion.matches) return;
   const layer = html('div', 'cs-paper-surprise');
@@ -83,7 +83,7 @@ export async function playButterflies(host, envelope, { kind, intensity }, signa
   const point = envelope.mouthBounds;
   const originX = point.left - bounds.left, originY = point.top - bounds.top;
   const unit = Math.min(bounds.width, bounds.height);
-  const count = Math.round(70 + 65 * (intensity - 1));
+  const count = Math.min(limit, Math.round(70 + 65 * (intensity - 1)));
   const first = Math.floor(Math.random() * butterflyVarieties.length);
   const exits = exitPoints(count);
   const animations = [];

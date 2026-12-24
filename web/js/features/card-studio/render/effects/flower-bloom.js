@@ -58,8 +58,48 @@ async function loadSprites(urls) {
   return sprites.filter(Boolean);
 }
 
-export async function preloadFlowerTextures() {
+export async function preloadFlowerTextures(budget, signal) {
   const urls = flowerStickerIds.map(id => stickerById('cutout-' + id)?.src).filter(Boolean);
+  if (budget) {
+    const count = budget.name === 'full' ? 6 : 3;
+    const bitmaps = new Set();
+    const release = () => {
+      for (const sprite of bitmaps) sprite.width = sprite.height = 0;
+      bitmaps.clear();
+    };
+    signal.addEventListener('abort', release, { once: true });
+    const entries = [...urls.slice(0, count), ...openingPetalTextures.slice(0, 2)];
+    const loaded = [];
+    for (let i = 0; i < entries.length && !signal.aborted; i += budget.photos) {
+      const batch = await Promise.all(entries.slice(i, i + budget.photos).map(async url => {
+        const image = new Image();
+        const stop = () => image.removeAttribute('src');
+        signal.addEventListener('abort', stop, { once: true });
+        image.src = url;
+        try {
+          await image.decode();
+          if (signal.aborted || !image.naturalWidth) return null;
+          const sprite = document.createElement('canvas');
+          const scale = Math.min(1, 160 / Math.max(image.naturalWidth, image.naturalHeight));
+          sprite.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          sprite.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = sprite.getContext('2d');
+          if (!context) return null;
+          context.drawImage(image, 0, 0, sprite.width, sprite.height);
+          bitmaps.add(sprite);
+          return sprite;
+        } catch {
+          return null;
+        } finally {
+          signal.removeEventListener('abort', stop);
+          stop();
+        }
+      }));
+      loaded.push(...batch);
+    }
+    return { flowers: loaded.slice(0, count).filter(Boolean), petals: loaded.slice(count).filter(Boolean), release,
+      pixels: [...bitmaps].reduce((total, sprite) => total + sprite.width * sprite.height, 0) };
+  }
   const [flowers, petals] = await Promise.all([loadSprites(urls), loadSprites(openingPetalTextures)]);
   return { flowers, petals };
 }
@@ -178,15 +218,28 @@ function createPocketMask(document) {
 }
 
 // Perspective-project photographic billboards over the existing envelope scene.
-export async function playFlowerBloom(host, envelope, textures, { kind, intensity, signal }) {
+export async function playFlowerBloom(host, envelope, textures, { kind, intensity, signal, budget, limit = Infinity, onFailure }) {
   const loadingStarted = performance.now();
   const artwork = await textures;
   const motion = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
-  if (signal.aborted || motion.matches || !artwork?.flowers.length || performance.now() - loadingStarted > 1000) return;
+  if (signal.aborted || motion.matches || !artwork?.flowers.length || performance.now() - loadingStarted > 1000) {
+    artwork?.release?.();
+    return;
+  }
+  const spiral = kind === 'petals-spiral';
+  const reserved = (artwork.pixels ?? 0) + (spiral ? 0 : ENVELOPE_SIZE.width * ENVELOPE_SIZE.height);
+  const pixelBudget = budget ? budget.pixels - reserved : 2200000;
+  if (pixelBudget <= 0) {
+    artwork.release?.();
+    return;
+  }
   const canvas = host.ownerDocument.createElement('canvas');
   const context = canvas.getContext('2d');
-  if (!context) return;
-  const spiral = kind === 'petals-spiral';
+  if (!context) {
+    artwork.release?.();
+    onFailure?.();
+    return;
+  }
   // Track the actual opening under perspective. Once a flower clears the lip
   // it passes in front of the paper, including when it crosses a side edge.
   const mouth = spiral ? host.ownerDocument.createElement('span') : null;
@@ -201,13 +254,13 @@ export async function playFlowerBloom(host, envelope, textures, { kind, intensit
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
   const compact = host.clientWidth < 620 || globalThis.matchMedia('(pointer: coarse)').matches;
-  const count = compact ? 85 + intensity * 30 : 120 + intensity * 37;
+  const count = Math.min(compact ? 85 + intensity * 30 : 120 + intensity * 37, Math.floor(limit * .60));
   const projectFlower = spiral ? projectSpiral : project;
   // Stable depth ordering avoids flickering when overlapping flowers cross paths.
   const actors = Array.from({ length: count }, (_, index) =>
     createFlower(index, artwork.flowers[index % artwork.flowers.length], spiral));
   if (artwork.petals.length) {
-    const petalCount = Math.round(count * .15);
+    const petalCount = Math.min(limit - actors.length, Math.round(count * .15));
     for (let index = 0; index < petalCount; index++) {
       actors.push(createFlower(count + index, artwork.petals[index % artwork.petals.length], spiral, true));
     }
@@ -215,7 +268,7 @@ export async function playFlowerBloom(host, envelope, textures, { kind, intensit
   actors.sort((a, b) => a.depth - b.depth);
   if (spiral) {
     // Feed the visible stem from behind the first wave until the canopy covers it.
-    const trailCount = Math.ceil(count * .32);
+    const trailCount = Math.min(limit - actors.length, Math.ceil(count * .32));
     const trail = Array.from({ length: trailCount }, (_, index) => {
       const flower = createFlower(actors.length + index, artwork.flowers[index % artwork.flowers.length], true);
       flower.start = mix(firstWaveEnd, spiralFilledAt, (index + 1) / trailCount);
@@ -224,10 +277,11 @@ export async function playFlowerBloom(host, envelope, textures, { kind, intensit
     actors.unshift(...trail);
   }
   const playbackDuration = spiral ? spiralFilledAt + spiralSpillDelay + spiralSpillDuration : duration;
-  const maxPixelRatio = Math.min(globalThis.devicePixelRatio || 1, spiral ? 2 : compact ? 1.10 : 1.35);
-  const pixelBudget = 2200000;
+  const maxPixelRatio = Math.min(globalThis.devicePixelRatio || 1, budget?.dpr ?? Infinity, spiral ? 2 : compact ? 1.10 : 1.35);
   const started = performance.now();
   let frame;
+  let bounds, body;
+  let measured = -Infinity;
   const stop = () => {
     cancelAnimationFrame(frame);
     signal.removeEventListener('abort', stop);
@@ -236,18 +290,22 @@ export async function playFlowerBloom(host, envelope, textures, { kind, intensit
     canvas.width = canvas.height = 0;
     if (pocketMask) pocketMask.width = pocketMask.height = 0;
     canvas.remove();
+    artwork.release?.();
   };
   const draw = now => {
     const time = (now - started) / 1000;
     if (time >= playbackDuration || !host.isConnected) return stop();
-    const bounds = host.getBoundingClientRect();
-    if (mouth && mouth.parentNode !== envelope) envelope.append(mouth);
-    const body = (mouth ?? envelope).getBoundingClientRect();
+    if (!budget || now - measured > 95) {
+      measured = now;
+      bounds = host.getBoundingClientRect();
+      if (mouth && mouth.parentNode !== envelope) envelope.append(mouth);
+      body = (mouth ?? envelope).getBoundingClientRect();
+    }
     const width = bounds.width, height = bounds.height;
     if (!width || !height) return stop();
     const unit = Math.min(width, height);
     const pixelRatio = Math.min(maxPixelRatio, Math.sqrt(pixelBudget / (width * height)));
-    const bitmapWidth = Math.ceil(width * pixelRatio), bitmapHeight = Math.ceil(height * pixelRatio);
+    const bitmapWidth = Math.max(1, Math.floor(width * pixelRatio)), bitmapHeight = Math.max(1, Math.floor(height * pixelRatio));
     if (canvas.width !== bitmapWidth || canvas.height !== bitmapHeight) {
       canvas.width = bitmapWidth;
       canvas.height = bitmapHeight;
@@ -272,9 +330,17 @@ export async function playFlowerBloom(host, envelope, textures, { kind, intensit
       context.drawImage(pocketMask, body.left - bounds.left, body.top - bounds.top, body.width, body.height);
       context.restore();
     }
-    frame = requestAnimationFrame(draw);
+    frame = requestAnimationFrame(tick);
+  };
+  const tick = now => {
+    if (!budget) return draw(now);
+    try { draw(now); }
+    catch {
+      stop();
+      onFailure?.();
+    }
   };
   signal.addEventListener('abort', stop, { once: true });
   motion.addEventListener('change', stop, { once: true });
-  frame = requestAnimationFrame(draw);
+  frame = requestAnimationFrame(tick);
 }

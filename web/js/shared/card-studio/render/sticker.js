@@ -52,7 +52,7 @@ function tintSticker(root, artwork, tint) {
 }
 
 export function renderSticker(id, { color, accent, tint, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true,
-  framePlaceholder: emptyFrame = false } = {}, assetUrl) {
+  framePlaceholder: emptyFrame = false, deferMedia = false } = {}, assetUrl) {
   const stickerClass = flipX ? 'cs-sticker cs-sticker--flipped' : 'cs-sticker';
   if (id === UPLOADED_STICKER) {
     const href = assetId && assetUrl?.(assetId);
@@ -82,8 +82,8 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
       art.append(svg('defs', {}, svg('clipPath', { id: clip }, svg('path', { d: path }))));
       if (video) {
         const player = html('video', 'cs-sticker__video');
+        player.preload = deferMedia ? 'none' : 'metadata';
         player.src = video;
-        player.preload = 'metadata';
         player.playsInline = true;
         player.controls = videoControls;
         if (videoControls) art.removeAttribute('aria-hidden');
@@ -98,6 +98,7 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
     if (sticker.motion && animate !== false) {
       art.dataset.motion = sticker.motion;
       art.style.setProperty('--cs-loops', String(loopCount ?? sticker.defaultLoops));
+      if (Number.isInteger(loopCount)) art.setAttribute('data-finite-motion', '');
       art.append(svg('g', { class: 'cs-sticker__moving' }, image));
     } else art.append(image);
     return art;
@@ -109,6 +110,7 @@ export function renderSticker(id, { color, accent, tint, animate, assetId, photo
   if (sticker.motion && animate !== false) {
     root.dataset.motion = sticker.motion;
     root.style.setProperty('--cs-loops', String(loops));
+    if (Number.isInteger(loopCount)) root.setAttribute('data-finite-motion', '');
   }
   const shadow = uid('sticker-shadow');
   const defs = svg('defs', {}, svg('filter', { id: shadow, x: '-20%', y: '-20%', width: '140%', height: '140%' },

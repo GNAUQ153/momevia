@@ -5,6 +5,13 @@ import { createRandom, spawnParticles, stepParticles } from './particle-system.j
 const BASE = 32;
 const IDLE_MS = 8000;
 const SPRITE = { anchorX: .5, anchorY: .5, alpha: 0 };
+function pixelRatio(width, height, budget) {
+  const native = globalThis.devicePixelRatio || 1;
+  if (!budget) return Math.min(native, 2);
+  // Reserve color/depth buffers plus the small pooled particle textures.
+  const drawable = (budget.pixels - 32_768) / 4;
+  return Math.min(native, budget.dpr, Math.sqrt(drawable / ((width + 2) * (height + 2))));
+}
 
 // Hình hạt màu trắng cỡ BASE; màu thật tô bằng tint lúc vẽ.
 function drawShape(Pixi, shape) {
@@ -64,44 +71,49 @@ export class PixiParticleField {
   #last = 0;
   #idle = 0;
   #resize = null;
+  #options;
   #size = { width: 0, height: 0 };
   disposed = false;
 
   /** @returns {Promise<PixiParticleField|null>} null khi không khởi tạo được WebGL */
-  static async create(Pixi, host) {
+  static async create(Pixi, host, options) {
     const renderer = new Pixi.WebGLRenderer();
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
     try {
       await renderer.init({
-        width: Math.max(1, host.clientWidth),
-        height: Math.max(1, host.clientHeight),
+        width,
+        height,
         backgroundAlpha: 0,
-        antialias: true,
+        antialias: !options,
         autoDensity: true,
-        resolution: Math.min(globalThis.devicePixelRatio || 1, 2),
+        resolution: pixelRatio(width, height, options?.budget),
         powerPreference: 'low-power',
       });
     } catch {
       renderer.destroy?.();
       return null;
     }
-    if (!host.isConnected) {
+    if (!host.isConnected || options?.signal.aborted) {
       renderer.destroy();
       return null;
     }
-    return new PixiParticleField(Pixi, renderer, host);
+    return new PixiParticleField(Pixi, renderer, host, options);
   }
 
-  constructor(Pixi, renderer, host) {
+  constructor(Pixi, renderer, host, options) {
     this.#Pixi = Pixi;
     this.#renderer = renderer;
     this.#host = host;
+    this.#options = options;
     this.#scene = new Pixi.Container();
     const doc = host.ownerDocument;
     this.#layer = doc.createElement('span');
     this.#layer.className = 'gift-ambience gift-particle-field';
     this.#layer.setAttribute('aria-hidden', 'true');
     renderer.canvas.classList.add('gift-particle-canvas');
-    renderer.canvas.addEventListener('webglcontextlost', () => this.dispose(), { once: true });
+    renderer.canvas.addEventListener('webglcontextlost', () => this.#failed(), { once: true });
+    options?.signal.addEventListener('abort', this.#dispose, { once: true });
     this.#layer.append(renderer.canvas);
     host.append(this.#layer);
     this.#size = { width: renderer.width, height: renderer.height };
@@ -149,6 +161,7 @@ export class PixiParticleField {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.#options?.signal.removeEventListener('abort', this.#dispose);
     cancelAnimationFrame(this.#raf);
     clearTimeout(this.#idle);
     this.#resize?.disconnect();
@@ -158,6 +171,24 @@ export class PixiParticleField {
     this.#renderer.destroy({ removeView: true });
     for (const texture of this.#textures.values()) texture.destroy(true);
     this.#layer.remove();
+  }
+
+  #dispose = () => this.dispose();
+
+  #failed() {
+    try { this.dispose(); }
+    finally { this.#options?.onFailure(); }
+  }
+
+  #draw() {
+    try {
+      this.#renderer.render(this.#scene);
+      return true;
+    } catch (error) {
+      if (!this.#options) throw error;
+      this.#failed();
+      return false;
+    }
   }
 
   #texture(shape) {
@@ -188,7 +219,7 @@ export class PixiParticleField {
     const height = Math.max(1, this.#host.clientHeight);
     if (width === this.#size.width && height === this.#size.height) return;
     this.#size = { width, height };
-    this.#renderer.resize(width, height);
+    this.#renderer.resize(width, height, this.#options ? pixelRatio(width, height, this.#options.budget) : undefined);
   }
 
   #start() {
@@ -219,14 +250,14 @@ export class PixiParticleField {
       });
       if (!alive || play.elapsed >= play.duration) play.finish();
     }
-    if (moved) this.#renderer.render(this.#scene);
+    if (this.disposed || (moved && !this.#draw())) return;
     if (this.#plays.size) this.#raf = requestAnimationFrame(this.#frame);
   };
 
   // Hết lượt phát: xoá khung cuối, rồi giải phóng WebGL context nếu cảnh nghỉ đủ lâu.
   #settle() {
     if (this.disposed || this.#plays.size) return;
-    this.#renderer.render(this.#scene);
+    if (!this.#draw()) return;
     clearTimeout(this.#idle);
     this.#idle = setTimeout(() => this.dispose(), IDLE_MS);
   }

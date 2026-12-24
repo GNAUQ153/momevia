@@ -367,6 +367,23 @@ export class EnvelopeView {
     }
   }
 
+  finishOpening() {
+    if (this.element.dataset.side === 'back') this.#faceFront();
+    const opening = this.#openingMotion;
+    this.#openingMotion = null;
+    opening?.forEach(motion => motion.cancel());
+    this.#sealReturn?.cancel();
+    this.#sealReturn = null;
+    this.#clearPresentation();
+    this.#package?.reset(true);
+    this.#packageVelocity = 0;
+    this.#opened = true;
+    this.#topEdge?.remove();
+    this.#sealHolder.tabIndex = -1;
+    this.body.classList.remove('is-opening', 'is-folding');
+    this.body.classList.add('is-open');
+  }
+
   async present({ travel, intensity, reducedMotion }) {
     this.rotateTo(0, 0);
     if (reducedMotion) {

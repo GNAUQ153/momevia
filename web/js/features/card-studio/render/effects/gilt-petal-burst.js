@@ -1,6 +1,6 @@
 import { html } from '../paint.js';
 
-export async function playGiltPetalBurst(host, envelope, intensity, signal) {
+export async function playGiltPetalBurst(host, envelope, intensity, signal, limit = Infinity) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   if (signal.aborted || motion.matches) return;
   const layer = html('div', 'cs-paper-surprise cs-gilt-burst');
@@ -17,7 +17,7 @@ export async function playGiltPetalBurst(host, envelope, intensity, signal) {
   signal.addEventListener('abort', stop, { once: true });
   motion.addEventListener('change', stop);
   try {
-    for (let i = 0; i < 18 + 16 * intensity; i++) {
+    for (let i = 0; i < Math.min(18 + 16 * intensity, limit); i++) {
       const kind = i % 4 === 0 ? 'petal' : i % 3 === 0 ? 'dot' : 'star';
       const particle = html('i', kind);
       const size = (kind === 'petal' ? 22 : kind === 'dot' ? 5 : 15) * (.68 + Math.random() * .7);

@@ -83,6 +83,7 @@ function paperGrain(defs, shape, texture) {
     svg('feMerge', { result: 'grain' }, svg('feMergeNode', { in: 'shadows' }), svg('feMergeNode', { in: 'highlights' })),
     svg('feComposite', { in: 'grain', in2: 'SourceGraphic', operator: 'in' })));
   const layer = shape.cloneNode();
+  layer.setAttribute('data-recipient-grain', '');
   layer.setAttribute('fill', '#000000');
   layer.setAttribute('filter', `url(#${id})`);
   return layer;

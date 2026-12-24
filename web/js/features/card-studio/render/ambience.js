@@ -154,7 +154,7 @@ export function effectThumbnail(kind, ambient = false) {
 
 // WebGL can be unavailable on low-power devices. Sample the same simulation
 // into keyframes so the browser can interpolate the SVGs without a JS frame loop.
-export function playParticleFallback(host, kind, plan, signal) {
+export function playParticleFallback(host, kind, plan, signal, sampleInterval = 50) {
   const layer = html('div', 'cs-paper-surprise cs-particle-burst');
   layer.dataset.effect = kind;
   layer.setAttribute('aria-hidden', 'true');
@@ -167,7 +167,7 @@ export function playParticleFallback(host, kind, plan, signal) {
     layer.append(node);
     const delay = -particle.age;
     particle.age = 0;
-    const steps = Math.ceil(particle.life / 50);
+    const steps = Math.ceil(particle.life / sampleInterval);
     const single = [particle];
     const frames = [];
     for (let i = 0; i <= steps; i++) {
@@ -266,7 +266,10 @@ export class CardAmbience {
   element = html('div', 'cs-ambient');
   button;
 
-  constructor(label, signal) {
+  get paused() { return this.element.classList.contains('is-paused'); }
+  get active() { return this.element.childElementCount > 0; }
+
+  constructor(label, signal, onToggle) {
     this.element.setAttribute('aria-hidden', 'true');
     this.button = html('button', 'cs-ambient-toggle', svg('svg', {
       viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true',
@@ -286,22 +289,25 @@ export class CardAmbience {
       this.button.setAttribute('aria-pressed', String(!paused));
       this.#butterflies?.sync();
       this.#syncFrames();
+      onToggle?.();
     }, { signal });
   }
 
-  render({ kinds, intensity, assetId, imageSize = 36, motion = 'fall', frameDelays, frameSpeed }, background, assetUrl) {
+  render({ kinds, intensity, assetId, imageSize = 36, motion = 'fall', frameDelays, frameSpeed }, background, assetUrl, limit) {
     const src = assetId && assetUrl?.(assetId);
     const custom = src ? { src, amount: 12, size: [imageSize * .8, imageSize], time: [11, 19],
       drift: 12, spin: motion === 'spin' ? 540 : 30, rising: motion === 'float' } : null;
     if (custom) kinds = [...kinds, 'custom-image'];
     const perching = kinds.includes('butterfly-glide');
-    const selection = kinds.length ? [kinds.join(' '), intensity, background?.color, background?.gradient?.end, src, imageSize, motion, frameDelays, frameSpeed].join(':') : '';
+    const perKind = limit === undefined ? undefined : Math.max(1, Math.floor(limit / Math.max(1, kinds.length)));
+    const selection = kinds.length ? [kinds.join(' '), intensity, background?.color, background?.gradient?.end, src, imageSize, motion, frameDelays, frameSpeed, limit].join(':') : '';
     const surface = perching ? this.element.parentElement : null;
     if (this.#selection === selection && surface === this.#surface) return;
     const density = Math.round(intensity);
-    if (surface !== this.#surface || density !== this.#butterflyDensity) {
+    const butterflyCap = perching ? Math.min(limit ?? Infinity, perKind ?? Infinity) : 0;
+    if (surface !== this.#surface || density !== this.#butterflyDensity || this.#butterflies?.limit !== butterflyCap) {
       this.#butterflies?.stop();
-      this.#butterflies = perching ? startPerchingButterflies(this.element, density) : null;
+      this.#butterflies = butterflyCap ? startPerchingButterflies(this.element, density, butterflyCap) : null;
       this.#butterflyDensity = density;
     }
     this.#surface = surface;
@@ -322,11 +328,15 @@ export class CardAmbience {
     // for three particle types, then share a bounded budget across larger mixes.
     const layers = kinds.filter(kind => EFFECTS[kind]).length + Number(Boolean(custom));
     const share = layers > 3 ? 3 / layers : 1;
+    let remaining = (limit ?? Infinity) - (Number.isFinite(butterflyCap) ? butterflyCap : 0);
     for (const kind of kinds) {
       const profile = kind === 'custom-image' ? custom : EFFECTS[kind];
       if (!profile && kind !== 'leaf-shadows') continue;
       const nodes = this.#particles.get(kind) ?? [];
-      const count = profile ? Math.max(6, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) * share)) : 1;
+      const wanted = profile ? Math.max(6, Math.round(profile.amount * (.51 + intensity * .20) * (profile.layers ?? 1) * share)) : 1;
+      const cost = kind === 'leaf-shadows' ? 2 : 1;
+      const count = Math.max(0, Math.min(wanted, perKind ?? Infinity, Math.floor(remaining / cost)));
+      remaining -= count * cost;
       while (nodes.length > count) nodes.pop().remove();
       while (nodes.length < count) {
         const node = profile ? fallingParticle(kind, profile, nodes.length) : leafShadows();
@@ -344,8 +354,9 @@ export class CardAmbience {
     this.#syncFrames();
   }
 
-  reset() {
+  reset({ keepPreference = false } = {}) {
     this.render({ kinds: [], intensity: 1 });
+    if (keepPreference) return;
     this.element.classList.remove('is-paused');
     this.button.setAttribute('aria-pressed', 'true');
   }

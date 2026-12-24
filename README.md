@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang Gói thiệp & Flash Sale chia năm tab: Thu phí & thanh toán, Giá gói, Tính năng khóa, Flash Sale, Cấp gói thủ công. Mỗi lúc chỉ hiện một nhóm nên không phải cuộn cả trang dài. Địa chỉ trang nhớ tab đang mở (ví dụ /admin/card-plan?tab=sale), dùng được bằng bàn phím (mũi tên trái/phải, Home, End); trên điện thoại tab xếp thành lưới hai cột.
-- Thanh Lưu cài đặt chỉ hiện khi có thay đổi chưa lưu, ghi rõ thay đổi nằm ở tab nào (tab đó có chấm nhỏ), không còn che nội dung lúc chưa sửa gì. Lưu xong thanh báo "Đã lưu" vài giây rồi ẩn. Ô nhập sai nằm ở tab khác thì trang tự mở tab đó. Rời trang khi còn thay đổi chưa lưu thì được hỏi trước.
-- Tab Thu phí & thanh toán tách rõ hai việc: công tắc Thu phí Gói thiệp (bật/tắt giá và tính năng khóa, có hiệu lực sau khi Lưu) và Tạm dừng nhận thanh toán (chặn đơn mới ngay khi payOS gặp sự cố). Tạm dừng và mở lại giờ có hộp xác nhận. Địa chỉ webhook payOS chuyển sang mục Cấu hình thanh toán riêng.
-- Flash Sale: form tạo đợt chỉ mở khi bấm Tạo đợt sale (có nút Huỷ). Danh sách chia nhóm Đang chạy, Sắp diễn ra, Đã kết thúc; báo cáo mỗi đợt gập sau nút Xem báo cáo (đợt đang chạy mở sẵn), đợt đã kết thúc hiện 5 đợt gần nhất kèm nút Xem thêm. Tab Flash Sale có nhãn Đang chạy khi có đợt đang diễn ra.
+- Xoá 39 khai báo CSS luôn bị một rule cùng selector, cùng file, cùng điều kiện màn hình phía sau đè lên (ví dụ màu nền cũ của nút tím, khoảng cách cũ của thanh công cụ Studio trên điện thoại), cùng 5 rule chỉ còn rỗng sau khi xoá. Nằm ở artwork.css, card-studio.css, components.css, editor-workspace.css, editor.css và layout.css.
+- Không có khai báo nào dùng !important, nên giao diện giữ nguyên trên mọi trang. 46 selector khai báo hai lần trong cùng file vẫn để nguyên, vì gộp sẽ đổi thứ tự áp dụng CSS.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
 
 **Các commit gần nhất trên `main`:**
 
+- `74f56fe` - style(css): drop declarations always overridden by a later identical selector (2026-12-24)
+- `fca95ed` - feat(admin): filter locked stickers by topic and status with paging, label effect lock state and fit sticker art (2026-12-24)
 - `d3ef9fd` - feat(admin): split the card plan page into tabs, show the save bar only with changes and tidy flash sales (2026-12-24)
 - `be49793` - fix(studio): keep the dragged envelope item under the pointer when the frame resizes (2026-12-24)
 - `eb4eac4` - style(studio): enlarge touch swatches and buttons, keep sub-tab labels on one line and size page thumbnails from CSS (2026-12-24)
 - `462765f` - feat(studio): add a page strip under the canvas, a selection toolbar and inline text editing (2026-12-24)
-- `3dfe3b9` - feat(studio): flatten design tabs, keep sending details open and clarify utilities (2026-12-24)
-- `0c69214` - fix(home): read the latest intersection entry so the card wall always loads (2026-12-24)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -21,6 +21,7 @@ import { selectControl } from "../ui/select.js";
 import { openCardPreview } from "../features/card-studio/preview-dialog.js";
 import { createSendNotice } from "../features/card-studio/studio/send-notice.js";
 import { emptyMainCard, invitationReviewFields } from "../features/card-studio/studio/sending.js";
+import { CREATOR_IMAGE_TYPES, prepareStudioPhoto } from "../features/creator/image-editor.js";
 
 const newId = () => globalThis.crypto.randomUUID();
 
@@ -415,14 +416,14 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     }
   }
 
-  // Ảnh: cùng endpoint, giới hạn và kiểm tra như trước; server kiểm quyền sở hữu khi lưu.
+  // Thu nhỏ ảnh lớn trước khi gửi qua cùng endpoint và giới hạn xử lý của máy chủ.
   async function uploadPhoto(file, { prizePhoto = false } = {}) {
     if (photoError) clearError();
     try {
-      if (!["image/png", "image/jpeg", "image/webp"].includes(file?.type) || file.size > 2 * 1024 * 1024)
-        throw new Error(t("editor.upload.invalid"));
+      if (!CREATOR_IMAGE_TYPES.split(",").includes(file?.type))
+        throw new Error(t("cardStudio.photo.inputType"));
       if (file.size < 16) throw new Error(t("editor.upload.unreadable"));
-      return await uploadAsset("assets", file.type, () => file, "editor.status.photo", prizePhoto ? { "x-prize-photo": "1" } : {});
+      return await uploadAsset("assets", null, () => prepareStudioPhoto(file), "editor.status.photo", prizePhoto ? { "x-prize-photo": "1" } : {});
     } catch (error) {
       photoError = error;
       throw error;
@@ -456,10 +457,11 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     try {
       if (newCatalogSet && session.revision === 0) await session.save({ force: true });
       const body = await prepare();
-      if (guest) return await guest.addAsset(endpoint, type, body, headers);
+      const contentType = type ?? body.type;
+      if (guest) return await guest.addAsset(endpoint, contentType, body, headers);
       const mutationId = newId();
       const upload = () => request(designPath() + '/' + endpoint, undefined, {
-        method: "POST", headers: { "content-type": type, "x-mutation-id": mutationId, ...headers }, body,
+        method: "POST", headers: { "content-type": contentType, "x-mutation-id": mutationId, ...headers }, body,
       });
       const result = endpoint === 'assets' && !catalogPath
         ? await withNetworkRetry(upload, 'photo', { dialogs, signal }) : await upload();

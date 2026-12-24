@@ -4,7 +4,7 @@ import { dataUrl, decoded, inlineFonts } from './cover-fonts.js';
 
 const properties = ('display position top left width height box-sizing overflow clip-path border border-radius ' +
   'transform transform-origin opacity z-index isolation filter object-fit object-position background-color background-image ' +
-  'background-size background-position box-shadow padding margin flex-direction align-items justify-content gap ' +
+  'background-size background-position background-blend-mode box-shadow padding margin flex-direction align-items justify-content gap ' +
   'mask-image mask-position mask-size mask-repeat ' +
   'font-family font-size font-style font-weight line-height color text-align white-space text-transform text-decoration ' +
   'letter-spacing overflow-wrap word-break text-shadow').split(' ');

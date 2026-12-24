@@ -146,8 +146,14 @@ html[data-color-mode="dark"] .recipient-section--card .recipient-share__button {
   border-color: var(--mode-edge);
   background: var(--mode-panel);
 }
-.recipient-player-host .cs-viewer:has(> .cs-viewer__stage.is-scroll) {
+.recipient-player-host .cs-viewer:has(> .cs-viewer__stage.is-scroll, .cs-page-nav) {
   padding-bottom: max(clamp(16px, 4cqi, 40px), var(--recipient-share-space, 0px));
+}
+.recipient-shell:has(.cs-viewer:not([hidden]) .cs-page-nav) > .recipient-share:not(.recipient-share--flow) {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  transform: none;
+  animation: none;
 }
 .recipient-player-host .cs-experience:has(> .cs-player__read) {
   --scene-reserve: 0px;

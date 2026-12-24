@@ -107,6 +107,40 @@ try {
   await entries.first().waitFor();
   assert.equal(await form.count(), 0);
   assert.deepEqual(requests, ['GET']);
+  const paged = createCardDesign({ templateId: 'cherry-post' });
+  const photo = structuredClone(paged.card.elements.find(element => element.type === 'image'));
+  photo.props.assetId = 'page-2-photo';
+  paged.pages = [{ id: 'main', title: '' },
+    { id: 'second', title: 'Trang hai', card: { ...paged.card, elements: [photo] } }];
+  const greeting = gift.documentSnapshot.cardStudio;
+  gift.documentSnapshot.cardStudio = paged;
+  let imageRequests = 0;
+  await page.route('**/assets/page-2-photo', async route => {
+    imageRequests++;
+    const response = await page.request.get(base + '/assets/momevia-mark.webp');
+    await route.fulfill({ response, headers: { 'content-type': 'image/webp', 'cache-control': 'private, no-store' } });
+  });
+  const pagePhotoResponse = page.waitForResponse(response => response.url().endsWith('/page-2-photo') && response.ok());
+  await open();
+  await pagePhotoResponse;
+  assert.equal(imageRequests, 1, 'Trang kế tiếp yêu cầu ảnh trước khi người xem bấm');
+  const next = page.locator('.cs-page-nav button').last();
+  for (const [width, height] of [[320, 568], [390, 844], [430, 932], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => {
+      const button = globalThis.document.querySelector('.cs-page-nav button:last-child');
+      const nextBox = button.getBoundingClientRect();
+      const share = globalThis.document.querySelector('.recipient-share__button').getBoundingClientRect();
+      return nextBox.height > 0 && nextBox.bottom <= share.top && share.bottom <= globalThis.innerHeight
+        && button.contains(globalThis.document.elementFromPoint(nextBox.x + nextBox.width / 2, nextBox.y + nextBox.height / 2));
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await next.tap();
+  await page.locator('.cs-page-nav__label').filter({ hasText: /^Trang hai$/ }).waitFor();
+  await page.waitForFunction(() => globalThis.document.querySelector('.cs-viewer__card img[src$="/page-2-photo"]')?.naturalWidth > 0);
+  assert.equal(imageRequests, 1, 'Dùng lại đúng ảnh đã tải dù phản hồi private, no-store');
+  gift.documentSnapshot.cardStudio = greeting;
   for (const mode of ['self', 'roster']) {
     gift.shareable = false;
     gift.recipientMode = mode === 'self' ? 'self' : 'list';

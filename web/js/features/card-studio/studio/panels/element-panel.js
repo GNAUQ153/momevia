@@ -1,6 +1,6 @@
 import { assetDownload, editUploadedSticker } from './surface-control.js';
 import { googleMapsEmbedUrl } from '../../../../shared/card-studio/details/map.js';
-import { isMapsLink } from '../../../../shared/card-studio/model.js';
+import { cardTextLink, isMapsLink } from '../../../../shared/card-studio/model.js';
 import { utilityDateTime } from '../../render/paper/utilities.js';
 import { t } from '../../../../core/i18n.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
@@ -34,11 +34,28 @@ export function elementPanel(model, api) {
     const binding = model.props.binding && model.props.binding !== 'none' ? model.props.binding : null;
     const content = binding ? bindingInput(binding, api, true) : textInput({ label: t('cardStudio.text.content'), multiline: true,
       max: 600, read: design => read(design, 'text'), write: prop('text') });
+    const invalidLink = html('p', 'cs-field__hint is-error', t('cardStudio.text.linkInvalid'));
+    invalidLink.hidden = true;
+    invalidLink.setAttribute('role', 'status');
+    const link = textInput({ label: t('cardStudio.text.link'), type: 'url', max: CARD_LIMITS.link,
+      placeholder: 'https://example.com', commitOnChange: true, read: design => read(design, 'link'), write: value => {
+        const url = value.trim();
+        const invalid = Boolean(url && !cardTextLink(url));
+        invalidLink.hidden = !invalid;
+        link.input.setAttribute('aria-invalid', String(invalid));
+        if (invalid) return;
+        link.input.value = url;
+        api.updateElement(model.id, item => {
+          if (url) item.props.link = url;
+          else delete item.props.link;
+        }, 'link', false);
+      } });
     nodes.push(section(t('cardStudio.text.title'), set.add(content),
       binding ? set.add(textInput({ label: t('cardStudio.text.suffix'), max: 80,
         read: design => read(design, 'suffix') ?? '', write: prop('suffix') })) : null,
       set.add(dropdown({ label: t('cardStudio.text.binding'), options: option('binding', CARD_CHOICES.binding), read: design => read(design, 'binding') ?? 'none',
-        write: value => api.updateElement(model.id, item => { item.props.binding = value; }, 'binding', false) }))));
+        write: value => api.updateElement(model.id, item => { item.props.binding = value; }, 'binding', false) })),
+      set.add(link), invalidLink));
     // Định dạng (cỡ, độ đậm, màu, B/I/U/S/Aa, căn lề, giãn chữ/dòng) gom trong một thanh công cụ, không dùng thanh kéo.
     nodes.push(section(t('cardStudio.text.style'),
       set.add(textToolbar({ read, colors: palette(model.props.color),

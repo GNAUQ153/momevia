@@ -1088,6 +1088,23 @@ button.cs-prize-spin {
   opacity: .42;
 }
 
+.cs-viewer :is(.cs-viewer__card, .cs-detail-page__frame, .cs-message-reader__sheet) :is(.cs-el__text, .cs-el__link) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.cs-el__link,
+.cs-el__link:hover {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .12em;
+}
+
+.cs-el__link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 /* fitText measures several font sizes synchronously, including with reduced motion. */
 .cs-el__text > span {
   transition-property: none;

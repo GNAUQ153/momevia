@@ -568,12 +568,21 @@ html[data-color-mode="dark"] .cs-canvas__tools .cs-stage-tab {
 }
 
 html[data-color-mode="dark"] .cs-topbar :is(.cs-top-button:not(.is-primary), .editor-title:hover, .editor-title:focus),
+html[data-color-mode="dark"] .cs-topbar .cs-set-fields :is(.app-select, .cs-button),
 html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__back, .cs-panel__toggle, .cs-button:not(.is-primary), .cs-choice, .cs-layer, .cs-icon-button, .cs-sticker-category, .cs-field select, .cs-font-search, .cs-font-option, .cs-subnav__button, .cs-choice-menu__trigger, .cs-choice-menu__list, .cs-font-select__trigger, .cs-font-select__list),
 html[data-color-mode="dark"] .cs-canvas__tools .cs-tool,
 html[data-color-mode="dark"] .cs-zoom :is(.cs-zoom__step, .cs-zoom__value, .cs-zoom__option) {
   background-color: var(--mode-raised);
   color: var(--mode-text);
   border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] .cs-topbar .cs-set-fields .app-select {
+  color-scheme: dark;
+}
+
+html[data-color-mode="dark"] .cs-topbar .cs-set-fields :is(.app-select, .cs-button):hover:not(:disabled) {
+  background-color: var(--mode-active);
 }
 
 html[data-color-mode="dark"] .cs-studio__tools :is(.cs-tt__group, .cs-tt__stepper, .cs-tt__color, .cs-tt__tray, .cs-font-select__pop) {

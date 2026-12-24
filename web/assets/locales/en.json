@@ -2623,6 +2623,8 @@
   "cardStudio.element.lock": "Lock position",
   "cardStudio.text.title": "Content",
   "cardStudio.text.content": "Text",
+  "cardStudio.text.link": "Link for this text layer",
+  "cardStudio.text.linkInvalid": "Enter a valid address starting with https:// or http://.",
   "cardStudio.text.binding": "Take content from",
   "cardStudio.text.style": "Type style",
   "cardStudio.text.emphasis": "Phrase in italics",

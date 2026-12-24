@@ -282,10 +282,10 @@ export function slider({ label, min, max, step = 1, read, write, format = value 
   };
 }
 
-export function textInput({ label, read, write, max, multiline = false, placeholder = '', type = 'text' }) {
+export function textInput({ label, read, write, max, multiline = false, placeholder = '', type = 'text', commitOnChange = false }) {
   const input = createTextControl({ multiline, type: multiline ? null : type, id: nextId(), maxlength: max || null,
     rows: multiline ? 4 : null, placeholder });
-  input.addEventListener('input', () => write(input.value));
+  input.addEventListener(commitOnChange ? 'change' : 'input', () => write(input.value));
   const node = field(label, input);
   node.querySelector('.cs-field__label').replaceWith(Object.assign(html('label', 'cs-field__label', label), { htmlFor: input.id }));
   return {

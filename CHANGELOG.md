@@ -1,3 +1,9 @@
+## Unreleased - Liên kết trong thiệp và giao diện tối
+
+- Hỗ trợ chọn chữ để sao chép trong giao diện người nhận và mở các đường dẫn web dán trực tiếp vào lời nhắn.
+- Cho phép gắn liên kết HTTP hoặc HTTPS vào lớp chữ. Người nhận có thể mở liên kết từ thiệp hoặc khung đọc thư.
+- Tăng độ tương phản của nút chọn loại thiệp và nút Ảnh bìa trong Studio ở chế độ tối.
+
 ## Unreleased - Cách gói và mở thiệp
 
 - Tự lọc hiệu ứng mở theo cách gói và nội dung thiệp. Các kiểu gói hỗ trợ Confetti, Lấp lánh và Trái tim sau khi mở hết, còn phong bì lọc hiệu ứng mực và bật giấy theo thiệp chính. Lựa chọn đã lưu dùng lại được khi đổi về kiểu tương thích.

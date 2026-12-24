@@ -59,6 +59,20 @@ test('Packaging finishes and custom colour survive validation and public project
   assert.deepEqual(envelope, original);
 });
 
+test('Text links survive publication and reject unsafe destinations', () => {
+  const document = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));
+  const layer = document.cardStudio.card.elements.find(element => element.props.binding === 'message');
+  const id = layer.id;
+  layer.props.link = 'https://example.test/event?day=1#location';
+  assert.equal(publicDocument(document).cardStudio.card.elements.find(element => element.id === id).props.link, layer.props.link);
+  for (const link of ['javascript:alert(1)', 'data:text/html,hello', '//example.test', 'https://a.test@b.test', 'https://a.test/\npage']) {
+    layer.props.link = link;
+    assert.throws(() => validateDocument(document), /props\.link/);
+  }
+  delete layer.props.link;
+  assert.doesNotThrow(() => validateDocument(document));
+});
+
 test('Animal prints survive publication on paper, liners, frames and backgrounds and render in share images', async () => {
   const catalog = studioCatalogDefaults();
   const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });

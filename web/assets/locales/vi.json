@@ -2615,6 +2615,8 @@
   "cardStudio.element.lock": "Khoá vị trí",
   "cardStudio.text.title": "Nội dung",
   "cardStudio.text.content": "Chữ",
+  "cardStudio.text.link": "Liên kết cho lớp chữ",
+  "cardStudio.text.linkInvalid": "Nhập đường dẫn hợp lệ bắt đầu bằng https:// hoặc http://.",
   "cardStudio.text.binding": "Lấy nội dung từ",
   "cardStudio.text.style": "Kiểu chữ",
   "cardStudio.text.emphasis": "Cụm từ in nghiêng",

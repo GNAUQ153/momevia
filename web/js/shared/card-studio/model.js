@@ -147,7 +147,7 @@ const OBJECT_KEYS = Object.freeze({
   utility: ['kind', 'style', 'font', 'partFonts', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections', 'correctAnswer', 'correctText', 'retryText'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'followFont', 'followColor', 'props'],
-  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve'],
+  text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve', 'link'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption', 'opacity'],
   sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
@@ -298,6 +298,17 @@ function dateTimeStamp(value) {
   return Number.isFinite(at) && local.toISOString().slice(0, 16) === value ? at : NaN;
 }
 
+export function cardTextLink(value) {
+  if (typeof value !== 'string' || value.length > CARD_LIMITS.link || !/^https?:\/\/[^/\\\s]/i.test(value)
+      || /[\s\\\u0000-\u001f\u007f]/u.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.hostname && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function validateStickerSource(value, key, path, stickerIds, assetIds) {
   if (value[key] === UPLOADED_STICKER) {
     if (!assetIds.has(value.assetId)) fail(path + '.assetId', 'Ảnh sticker chưa được khai báo.');
@@ -347,6 +358,9 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     optional(props, 'lineHeight', value => number(value, `${at}.lineHeight`, .7, 3));
     optional(props, 'uppercase', value => boolean(value, `${at}.uppercase`));
     optional(props, 'binding', value => choice(value, `${at}.binding`, CARD_CHOICES.binding));
+    optional(props, 'link', value => {
+      if (!cardTextLink(value)) fail(`${at}.link`, 'Liên kết chữ phải là địa chỉ HTTP hoặc HTTPS hợp lệ.');
+    });
   } else if (element.type === 'image') {
     object(props, at, OBJECT_KEYS.image, ['assetId', 'frame']);
     if (props.assetId !== null) {

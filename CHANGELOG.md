@@ -1,3 +1,11 @@
+## Unreleased - Studio: Thiết kế một cấp, thông tin gửi thiệp mở sẵn, Tiện ích rõ hơn (2026-12-24)
+
+- Thông tin gửi thiệp (tên người nhận, tên người gửi, lời nhắn và cách gửi) luôn mở sẵn ở đầu bảng Nội dung, không còn là mục gập phải bấm mới thấy.
+- Thiết kế chỉ còn một hàng nút: các nhóm của Phong thư (Giấy, Chất liệu, Họa tiết, Lớp lót) đứng cùng hàng với Niêm phong và Phông nền; ở Thiệp chính là Giấy, Chất liệu, Họa tiết, Viền. Bỏ hàng tab thứ hai bên trong bảng nên chỉ bấm một lần là tới đúng lựa chọn. Studio vẫn nhớ nhóm đang mở khi đổi Phong thư/Thiệp chính. Trên điện thoại các nhóm này nằm trong ô chọn mục như trước.
+- Tiện ích chia hai tiêu đề "Trên thiệp" (Khối tương tác, Thiệp phản hồi) và "Kèm trong phong thư" (Hộp quà, Bộ đếm giờ, Đĩa than, Video); trên điện thoại ô chọn cũng chia theo hai nhóm này. Mục "Trên thiệp" đổi tên thành "Khối tương tác", "Phản hồi" thành "Thiệp phản hồi".
+- Mỗi khối tương tác có một dòng mô tả ngắn (ví dụ Đếm ngược "nằm ngay trên thiệp", khác Bộ đếm giờ kèm phong thư). Ba khối Lịch, Ngày giờ, Lưu lịch gộp vào một mục "Ngày giờ", bấm mở ra mới chọn kiểu. Thiệp đã có các khối này không đổi gì.
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có đổi chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Bức tường thiệp trang chủ không còn kẹt khi cuộn nhanh (2026-12-24)
 
 - Sửa lỗi bức tường thiệp ở trang chủ thỉnh thoảng đứng mãi ở trạng thái đang tải, không hiện mẫu nào: khi người dùng cuộn tới (hoặc nhảy thẳng tới mục) trước lúc trình duyệt kịp báo lần đầu, trình duyệt gom hai trạng thái "chưa thấy" và "đã thấy" vào một lần báo, còn trang chỉ đọc trạng thái đầu. Trang giờ đọc trạng thái mới nhất.

@@ -104,58 +104,23 @@ function bindingInput(key, api, multiline = key === 'message') {
   return control;
 }
 
-// Chia bảng dài thành vài nhóm nhỏ dạng tab, mỗi lúc chỉ hiện một nhóm.
+// Bảng Thiết kế dài chia thành vài nhóm nhỏ, mỗi lúc chỉ hiện một nhóm. Thanh chọn nhóm nằm chung với
+// các mục khác của Thiết kế (Niêm phong, Phông nền…) trong bộ chọn mục của Studio, nên chỉ còn một tầng chọn.
+const DESIGN_GROUPS = Object.freeze({
+  envelope: Object.freeze(['paper', 'material', 'pattern', 'liner']),
+  'card-paper': Object.freeze(['paper', 'material', 'pattern', 'border']),
+});
 // Nhớ nhóm đang mở theo từng bảng để vẽ lại bảng (đổi gói, hoàn tác) không nhảy về nhóm đầu.
 const openGroups = new Map();
-let groupSerial = 0;
-function panelGroups(key, groups) {
-  const shown = groups.filter(group => group.children.some(Boolean));
-  const remembered = openGroups.get(key);
-  let current = shown.some(group => group.id === remembered) ? remembered : shown[0]?.id;
-  const serial = ++groupSerial;
-  const list = html('div', 'cs-panel-groups__tabs');
-  list.setAttribute('role', 'tablist');
-  list.setAttribute('aria-label', t('cardStudio.groups.label'));
-  const tabs = [];
-  const panels = shown.map(group => {
-    const tab = html('button', 'cs-panel-groups__tab', t(group.label));
-    const panel = html('div', 'cs-panel-groups__panel', ...group.children.filter(Boolean));
-    tab.type = 'button';
-    tab.id = `cs-group-${serial}-${group.id}`;
-    tab.dataset.panelGroup = group.id;
-    tab.setAttribute('role', 'tab');
-    panel.id = `cs-group-${serial}-${group.id}-panel`;
-    panel.dataset.panelGroupPanel = group.id;
-    panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-labelledby', tab.id);
-    tab.setAttribute('aria-controls', panel.id);
-    tab.addEventListener('click', () => select(group.id));
-    tabs.push(tab);
-    list.append(tab);
-    return panel;
-  });
-  function select(id, focus = false) {
-    current = id;
-    openGroups.set(key, id);
-    tabs.forEach((tab, index) => {
-      const active = shown[index].id === id;
-      tab.setAttribute('aria-selected', String(active));
-      tab.tabIndex = active ? 0 : -1;
-      panels[index].hidden = !active;
-      if (active && focus) tab.focus();
-    });
-  }
-  // Mũi tên trái/phải, Home, End chuyển nhóm như một tablist chuẩn.
-  list.addEventListener('keydown', event => {
-    const index = shown.findIndex(group => group.id === current);
-    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: shown.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    select(shown[(next + shown.length) % shown.length].id, true);
-  });
-  if (current) select(current);
-  const node = html('div', 'cs-panel-groups', list, ...panels);
+const designGroups = key => DESIGN_GROUPS[key] ?? [];
+const currentGroup = key => (designGroups(key).includes(openGroups.get(key)) ? openGroups.get(key) : designGroups(key)[0]);
+const chooseGroup = (key, id) => { if (designGroups(key).includes(id)) openGroups.set(key, id); };
+function panelGroups(key, children) {
+  const id = currentGroup(key);
+  // Chỉ dựng nhóm đang hiện, nên các điều khiển của nhóm khác không đăng ký cập nhật thừa.
+  const node = html('div', 'cs-panel-groups', ...(children[id]?.() ?? []).filter(Boolean));
   node.dataset.panelGroups = key;
+  node.dataset.panelGroup = id;
   return node;
 }
 
@@ -230,4 +195,4 @@ function planNote(api, key) {
   })));
 }
 
-export { palette, shapeArt, gradientControls, patternArt, paperMenus, panelGroups, folded, option, planNote, markPlanChoices, iconButton, imageUploadControls, searchable, planBadge, itemSetting, bindingInput, frameArt };
+export { palette, shapeArt, gradientControls, patternArt, paperMenus, panelGroups, designGroups, currentGroup, chooseGroup, folded, option, planNote, markPlanChoices, iconButton, imageUploadControls, searchable, planBadge, itemSetting, bindingInput, frameArt };

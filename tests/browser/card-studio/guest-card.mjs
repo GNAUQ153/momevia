@@ -15,8 +15,8 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
   await page.goto(base + '/design/new?selectedSet=cherry-post&type=greeting');
   await title.fill(heading);
   // Lớp lót phong thư: mọi người gửi (kể cả khách) đều có nút tải ảnh riêng; ảnh mặt phong thư vẫn chỉ dành cho creator.
-  // Lớp lót là một nhóm riêng trong bảng Phong thư.
-  await page.locator('.cs-panel').getByRole('tab', { name: 'Lớp lót', exact: true }).click();
+  // Lớp lót là một nút riêng ở hàng mục con của Thiết kế.
+  await page.locator('[data-sub-tab="envelope:liner"]').click();
   await page.locator('[data-creator-surface="liner"]').getByRole('button', { name: 'Tải ảnh lên', exact: true }).waitFor();
   assert.equal(await page.locator('[data-creator-surface="envelope"]').count(), 0);
   const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } }).png().toBuffer();

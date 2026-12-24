@@ -26,6 +26,7 @@ import { icon } from './icons.js';
 import { PAPER_ITEM_ID, remapCardMedia } from '../../../shared/card-studio/model.js';
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './panels/section-picker.js';
+import { chooseGroup, currentGroup, designGroups } from './panels/panel-controls.js';
 import { GIFT_BOX_PRIZES } from './panels/random-gift-panel.js';
 import { textShortcut } from './editing/text-toolbar.js';
 import { saleRibbon } from '../../card-plan/sale.js';
@@ -1920,13 +1921,30 @@ export class CardStudio {
         } }));
       }
     }
-    const tabs = this.#groupTabs(groupOf(this.#tab));
+    const group = groupOf(this.#tab);
+    const tabs = this.#groupTabs(group);
     if (!tabs.includes(this.#tab)) tabs.push(this.#tab);
-    const controls = !showingProperties && tabs.length > 1 ? sectionPicker({
-      label: t('cardStudio.tf.group.' + groupOf(this.#tab)),
-      options: tabs.map(tab => [tab, t('cardStudio.tf.section.' + tab)]),
-      current: this.#tab,
-      onSelect: tab => {
+    // Tiện ích: tách "Trên thiệp" và "Kèm trong phong thư" khi có cả hai loại, để không nhầm các mục gần giống nhau.
+    const heading = tab => (ENCLOSURE_TABS.has(tab) ? 'cardStudio.utilities.inEnvelope' : 'cardStudio.utilities.onCard');
+    const headed = group === 'utilities' && new Set(tabs.map(heading)).size > 1;
+    // Thiết kế: các nhóm của Giấy thiệp/Phong thư nằm chung hàng với Niêm phong, Phông nền… nên chỉ còn một tầng chọn.
+    const entries = tabs.flatMap(tab => (designGroups(tab).length
+      ? designGroups(tab).map(part => [tab + ':' + part, t('cardStudio.groups.' + part)])
+      : [[tab, t('cardStudio.tf.section.' + tab), headed ? t(heading(tab)) : undefined]]));
+    const controls = !showingProperties && entries.length > 1 ? sectionPicker({
+      label: t('cardStudio.tf.group.' + group),
+      options: entries,
+      current: designGroups(this.#tab).length ? this.#tab + ':' + currentGroup(this.#tab) : this.#tab,
+      variant: group === 'design' ? 'tabs' : undefined,
+      onSelect: entry => {
+        const [tab, part] = entry.split(':');
+        if (part) chooseGroup(tab, part);
+        // Đổi nhóm trong cùng bảng: chỉ vẽ lại bảng, không đặt lại phong thư như khi đổi mục.
+        if (part && tab === this.#tab) {
+          this.#renderPanel(true);
+          this.#focusSection();
+          return;
+        }
         this.#select(null);
         // Mở Chi tiết: về danh sách khối, không mở lại trang tự tạo đang dở.
         if (tab === 'details' || tab === 'draw') this.#detailsPage = 'hub';

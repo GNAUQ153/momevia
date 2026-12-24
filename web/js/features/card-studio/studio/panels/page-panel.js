@@ -145,11 +145,11 @@ function cardPanel(api, set) {
   // Giấy rời có nội dung độc lập, không thuộc dải trang.
   const loose = api.pageId() === PAPER_ITEM_ID;
   const showPages = !invitation && !loose;
-  const details = folded('cardStudio.sendNotice.details',
+  // Người nhận, người gửi và lời nhắn là việc chính của người dùng phổ thông: luôn mở sẵn ở đầu bảng.
+  const details = section(t('cardStudio.sendNotice.details'),
     ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
     ...(api.publishedEdit ? [] : recipientModes(api, set)));
-  const design = api.document().cardStudio;
-  details.open = !design.templateId && !design.card.elements.length;
+  details.dataset.sendDetails = '';
   return [
     loose ? button(t('cardStudio.paper.back'), () => api.showTab('loose-paper')) : details,
     insert,
@@ -169,23 +169,43 @@ function shapesPanel(api) {
   ];
 }
 
-// Tiện ích › Trên thiệp: Random Gift và các khối tương tác (lịch, bản đồ, đếm ngược, xác nhận tham dự…) đặt lên thiệp.
+// Tiện ích › Khối tương tác: Random Gift và các khối (ngày giờ, bản đồ, đếm ngược, xác nhận tham dự…) đặt lên thiệp.
+// Mỗi khối có một dòng mô tả để phân biệt với đồ kèm trong phong thư (Hộp quà, Bộ đếm giờ).
+const DATE_KINDS = Object.freeze(['calendar', 'dateTime', 'save-date']);
 function cardUtilitiesPanel(api) {
+  const describe = (node, hint) => {
+    node.querySelector('span')?.append(html('small', 'cs-insert-tools__hint', hint));
+    return node;
+  };
   const tool = (kind, label, symbol) => {
     const node = button(label, () => api.addElement(kind), { icon: icon(symbol, 18) });
     node.dataset.utility = kind;
-    return node;
+    return describe(node, t('cardStudio.utilities.hint.' + kind));
   };
-  const symbols = { calendar: 'event', dateTime: 'event', 'save-date': 'event', map: 'map', countdown: 'countdown',
-    schedule: 'details', album: 'photos', rsvp: 'reply' };
+  const symbols = { map: 'map', countdown: 'countdown', schedule: 'details', album: 'photos', rsvp: 'reply' };
+  // Ba khối ngày gộp vào một mục "Ngày giờ"; mở ra mới chọn kiểu.
+  const dateList = html('div', 'cs-insert-dates', ...DATE_KINDS.map(kind => tool(kind, t('cardStudio.tf.utility.' + kind), 'event')));
+  dateList.id = 'cs-utility-dates';
+  dateList.hidden = true;
+  const dates = describe(button(t('cardStudio.utilities.dates'), () => {
+    dateList.hidden = !dateList.hidden;
+    dates.setAttribute('aria-expanded', String(!dateList.hidden));
+  }, { icon: icon('event', 18) }), t('cardStudio.utilities.datesHint'));
+  dates.setAttribute('aria-expanded', 'false');
+  dates.setAttribute('aria-controls', dateList.id);
   // Khối kỷ niệm (học bạ, bằng tốt nghiệp, trắc nghiệm…) gập riêng để danh sách chính ngắn gọn.
-  const common = CARD_CHOICES.utility.filter(kind => !(kind in keepsakeBlocks));
+  const common = CARD_CHOICES.utility.filter(kind => !(kind in keepsakeBlocks) && !DATE_KINDS.includes(kind));
   const keepsakes = folded('cardStudio.utilities.keepsakes', html('div', 'cs-insert-tools cs-insert-tools--pair',
-    ...CARD_CHOICES.utility.filter(kind => kind in keepsakeBlocks).map(kind => tool(kind, t('cardStudio.tf.utility.' + kind), 'items'))));
+    ...CARD_CHOICES.utility.filter(kind => kind in keepsakeBlocks).map(kind => {
+      const node = button(t('cardStudio.tf.utility.' + kind), () => api.addElement(kind), { icon: icon('items', 18) });
+      node.dataset.utility = kind;
+      return node;
+    })));
   return [
     section(null, html('p', 'cs-panel__lead', t('cardStudio.utilities.lead')),
-      html('div', 'cs-insert-tools cs-insert-tools--pair',
+      html('div', 'cs-insert-tools cs-insert-tools--list',
         tool('randomGift', t('cardStudio.element.randomGift'), 'gift'),
+        dates, dateList,
         ...common.map(kind => tool(kind, t('cardStudio.tf.utility.' + kind), symbols[kind] ?? 'items')))),
     keepsakes,
   ];
@@ -219,14 +239,14 @@ function cardPaperPanel(api, set) {
   // Bốn nhóm nhỏ thay cho một cột dài: Giấy, Chất liệu, Họa tiết, Viền.
   return [
     html('p', 'cs-panel__lead', t('cardStudio.card.paperLead')),
-    panelGroups('card-paper', [
-      { id: 'paper', label: 'cardStudio.groups.paper', children: [section(null,
+    panelGroups('card-paper', {
+      paper: () => [section(null,
         surfaceControl(api, set, 'card'),
         ...paperControls(api, set),
         set.add(swatches({ label: t('cardStudio.card.paperColor'), colors: palette(template?.card.paper), custom: t('cardStudio.color.custom'), read: design => design.card.paper, write: write('paper') })),
-        set.add(gradientControls(design => design.card.gradient, write('gradient'))))] },
-      { id: 'material', label: 'cardStudio.groups.material', children: [section(null, ...paperMenus(set, design => design.card, write))] },
-      { id: 'pattern', label: 'cardStudio.groups.pattern', children: [section(null,
+        set.add(gradientControls(design => design.card.gradient, write('gradient'))))],
+      material: () => [section(null, ...paperMenus(set, design => design.card, write))],
+      pattern: () => [section(null,
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
       set.add({ node: opacity.node, update(design) {
@@ -234,13 +254,13 @@ function cardPaperPanel(api, set) {
         opacity.update(design);
       } }),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
-        read: design => design.card.patternColor, write: write('patternColor') })))] },
-      { id: 'border', label: 'cardStudio.groups.border', children: [section(null,
+        read: design => design.card.patternColor, write: write('patternColor') })))],
+      border: () => [section(null,
         set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
         borderThickness,
         set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
-          read: design => design.card.borderColor, write: write('borderColor') })))] },
-    ]),
+          read: design => design.card.borderColor, write: write('borderColor') })))],
+    }),
   ];
 }
 

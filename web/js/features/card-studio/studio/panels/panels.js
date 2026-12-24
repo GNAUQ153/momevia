@@ -21,25 +21,25 @@ function envelopePanel(api, set) {
   const patternColor = swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.envelope.patternColor), custom: t('cardStudio.color.custom'),
     read: design => design.envelope.patternColor, write: write('patternColor') });
   // Bốn nhóm nhỏ thay cho một cột dài: Giấy, Chất liệu, Họa tiết, Lớp lót.
-  return [panelGroups('envelope', [
-    { id: 'paper', label: 'cardStudio.groups.paper', children: [section(null,
+  return [panelGroups('envelope', {
+    paper: () => [section(null,
       surfaceControl(api, set, 'envelope'),
       set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value)]),
         read: design => design.envelope.shape, write: write('shape') })),
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
-      set.add(gradientControls(design => design.envelope.gradient, write('gradient'))))] },
-    { id: 'material', label: 'cardStudio.groups.material', children: [section(null, ...paperMenus(set, design => design.envelope, write))] },
-    { id: 'pattern', label: 'cardStudio.groups.pattern', children: [section(null,
+      set.add(gradientControls(design => design.envelope.gradient, write('gradient'))))],
+    material: () => [section(null, ...paperMenus(set, design => design.envelope, write))],
+    pattern: () => [section(null,
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.envelope.pattern, write: write('pattern') })),
       // Màu họa tiết chỉ có nghĩa khi đã chọn họa tiết.
       set.add({ node: patternColor.node, update(design) {
         patternColor.node.hidden = design.envelope.pattern === 'none';
         patternColor.update(design);
-      } }))] },
-    { id: 'liner', label: 'cardStudio.groups.liner', children: [surfaceControl(api, set, 'liner', { open: true }), ...linerPanel(api, set)] },
-  ])];
+      } }))],
+    liner: () => [surfaceControl(api, set, 'liner', { open: true }), ...linerPanel(api, set)],
+  })];
 }
 
 // Niêm phong: kiểu niêm, màu; biểu tượng (và chữ viết tắt) chỉ có ở kiểu sticker tròn.

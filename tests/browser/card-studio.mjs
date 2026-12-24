@@ -51,10 +51,12 @@ async function localVideoFixture() {
 
 // Card Studio (Envelope Studio bản nâng cấp), đầu cuối: tạo → chỉnh phong thư/thiệp/sticker → hoàn tác → lưu →
 // xem trước bằng cùng bộ render → xuất bản lấy link + QR → người nhận mở phong thư và xem thiệp chính.
-// Bảng bên trái nhớ mục gập/mở khi bỏ chọn phần tử: chỉ bấm tiêu đề khi mục đang gập.
-async function openFold(scope, name) {
-  const fold = scope.locator('details').filter({ has: scope.page().locator(':scope > summary', { hasText: new RegExp(`^${name}$`) }) });
-  if (!await fold.evaluate(node => node.open)) await fold.locator(':scope > summary').click();
+// Thông tin gửi thiệp (người nhận, người gửi, lời nhắn) luôn mở sẵn ở đầu bảng Nội dung, không còn là mục gập.
+async function sendDetails(scope) {
+  const details = scope.locator('[data-send-details]');
+  await details.waitFor();
+  assert.equal(await details.locator('h3').first().textContent(), 'Thông tin gửi thiệp');
+  return details;
 }
 
 // Cùng bản nháp đã chọn tự điền: đường dẫn mới vẫn hỏi tên khi không có quyền hồi đáp.
@@ -64,7 +66,7 @@ async function checkSelfEntry(context, recipient, designUrl) {
     await sender.goto(designUrl);
     await sender.locator('.cs-rail__item[data-tab="card"]').click();
     const panel = sender.locator('.cs-panel');
-    await openFold(panel, 'Thông tin gửi thiệp');
+    await sendDetails(panel);
     assert(await panel.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).isChecked());
     await sender.locator('.cs-studio [data-editor-action="publish"]').click();
     await confirmGiftAccess(sender, { send: 'disabled' });
@@ -371,7 +373,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         await settings.getByText('Thêm thiệp phản hồi', { exact: true }).waitFor();
         // Người nhận tự điền tên khi mở thiệp (bộ chọn ba cách điền tên thay cho công tắc cũ).
         await editor.locator('.cs-rail__item[data-tab="card"]').click();
-        await openFold(settings, 'Thông tin gửi thiệp');
+        await sendDetails(settings);
         await settings.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
         // Phản hồi không lặp lại công tắc và ngày giờ RSVP: phần Xác nhận tham dự đang hiện là đã bật, chỉ thiếu ngày giờ.
         await editor.locator('[data-sub-tab="details"]').click();
@@ -463,10 +465,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       }
       if (await tab(group).getAttribute('aria-expanded') !== 'true') await tab(group).click();
       if (await studio.locator('.cs-panel__back').count()) await studio.locator('.cs-panel__back').click();
-      if (!await subTab(name).count() || await subTab(name).getAttribute('aria-pressed') === 'true') return;
+      // Mục có nhóm (Phong thư, Giấy thiệp) hiện thành nhiều nút "mục:nhóm"; mục đang mở ở nhóm nào cũng được.
+      const entries = studio.locator(`[data-sub-tab="${name}"], [data-sub-tab^="${name}:"]`);
+      if (!await entries.count()) return;
+      const pressed = await entries.evaluateAll(nodes => nodes.some(node => node.getAttribute('aria-pressed') === 'true'));
+      if (pressed) return;
+      const entry = entries.first();
       // Màn hẹp ẩn các nút mục con, chỉ còn ô chọn.
-      if (await subTab(name).isVisible()) await subTab(name).click();
-      else await studio.locator('.cs-subnav select').selectOption(name);
+      if (await entry.isVisible()) await entry.click();
+      else await studio.locator('.cs-subnav select').selectOption(await entry.getAttribute('data-sub-tab'));
     };
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
     // Lựa chọn dạng thả xuống: mở danh sách theo tên ô (nếu đang đóng).
@@ -749,19 +756,24 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
 
     // Swatch tròn đổi màu phong thư; hoàn tác/làm lại.
     await openPanel('envelope');
-    // Bảng Phong thư chia bốn nhóm, mỗi lúc một nhóm; phím mũi tên/Home/End chuyển nhóm, Studio nhớ nhóm đang mở.
-    const groupTabs = panel.getByRole('tablist', { name: 'Nhóm tùy chọn', exact: true }).getByRole('tab');
-    assert.deepEqual(await groupTabs.allInnerTexts(), ['Giấy', 'Chất liệu', 'Họa tiết', 'Lớp lót']);
-    await groupTabs.first().focus();
-    await page.keyboard.press('End');
-    assert.equal(await groupTabs.last().getAttribute('aria-selected'), 'true');
-    assert.equal(await panel.locator('[data-panel-group-panel="paper"]').isHidden(), true);
+    // Thiết kế chỉ còn một hàng nút: bốn nhóm Phong thư đứng cùng hàng Niêm phong, Phông nền (không còn hàng tab thứ hai trong bảng).
+    // Mỗi lúc chỉ dựng một nhóm; Studio nhớ nhóm đang mở khi đổi qua thiệp chính rồi quay lại.
+    const designTabs = studio.locator('.cs-subnav--tabs .cs-subnav__button');
+    const shownGroup = () => panel.locator('[data-panel-groups]').getAttribute('data-panel-group');
+    const envelopeTabs = await designTabs.allInnerTexts();
+    assert.deepEqual(envelopeTabs.slice(0, 4), ['Giấy', 'Chất liệu', 'Họa tiết', 'Lớp lót']);
+    assert.ok(envelopeTabs.includes('Niêm phong') && envelopeTabs.includes('Phông nền'), envelopeTabs.join(', '));
+    assert.equal(await panel.getByRole('tablist').count(), 0);
+    assert.equal(await shownGroup(), 'paper');
+    await subTab('envelope:liner').click();
+    assert.equal(await subTab('envelope:liner').getAttribute('aria-pressed'), 'true');
+    assert.equal(await shownGroup(), 'liner');
     await view('card').click();
-    assert.deepEqual(await groupTabs.allInnerTexts(), ['Giấy', 'Chất liệu', 'Họa tiết', 'Viền']);
+    assert.deepEqual((await designTabs.allInnerTexts()).slice(0, 4), ['Giấy', 'Chất liệu', 'Họa tiết', 'Viền']);
     await view('envelope').click();
-    assert.equal(await groupTabs.last().getAttribute('aria-selected'), 'true');
-    await groupTabs.first().click();
-    assert.equal(await panel.locator('[data-panel-group-panel="liner"]').isHidden(), true);
+    assert.equal(await shownGroup(), 'liner');
+    await subTab('envelope:paper').click();
+    assert.equal(await shownGroup(), 'paper');
     // Bảng màu dài chỉ hiện vài màu đầu; nút "+" mở các màu còn lại.
     assert.equal(await page.locator('.cs-swatch[data-value="#1f2a44"]').first().isHidden(), true);
     await page.locator('.cs-panel .cs-swatch--more').first().click();
@@ -1719,7 +1731,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await panel.getByRole('switch', { name: 'Thêm thiệp phản hồi' }).press('Space');
     assert.equal(await panel.getByLabel('Ngày', { exact: true }).count(), 0);
     await openPanel('card');
-    await openFold(panel, 'Thông tin gửi thiệp');
+    await sendDetails(panel);
     await panel.getByRole('radio', { name: 'Người nhận tự điền', exact: true }).click();
     await action('preview').click();
     const responsePreview = page.locator('.cs-preview');

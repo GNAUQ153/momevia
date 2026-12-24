@@ -3718,59 +3718,6 @@ body.is-designing:has(.cs-workspace) {
   letter-spacing: 0;
 }
 
-/* Nhóm nhỏ trong một bảng (Giấy, Chất liệu, Họa tiết, Viền): thanh gạt chia đều, bám đầu bảng khi cuộn. */
-.cs-panel-groups__tabs {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  gap: 3px;
-  margin-block: 4px 12px;
-  padding: 3px;
-  border: 1px solid #eae2f2;
-  border-radius: 12px;
-  background: #f6f1fb;
-}
-
-.cs-panel-groups__tab {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 40px;
-  padding: 0 5px;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
-  color: #5e5367;
-  font-size: 12.5px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.cs-panel-groups__tab:hover {
-  background: #ffffff;
-}
-
-.cs-panel-groups__tab[aria-selected="true"] {
-  border-color: #e5dcf0;
-  background: #ffffff;
-  color: #5631a4;
-  box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
-}
-
-.cs-panel-groups__tab:focus-visible {
-  outline: 3px solid var(--color-focus, #5939d0);
-  outline-offset: 1px;
-}
-
-@media (pointer: coarse) {
-  .cs-panel-groups__tab {
-    min-height: 44px;
-  }
-}
-
 .cs-panel__body {
   flex: 1;
   min-height: 0;
@@ -6453,13 +6400,67 @@ body.is-designing:has(.cs-workspace) {
   display: none;
 }
 
+/* Tiêu đề nhỏ chia nhóm mục con (Tiện ích: Trên thiệp, Kèm trong phong thư). */
+.cs-subnav__heading {
+  grid-column: 1 / -1;
+  margin: 4px 2px -2px;
+  color: var(--cs-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Thiết kế: một hàng gạt gọn (Giấy, Chất liệu, Họa tiết, Lớp lót, Niêm phong, Phông nền), bám đầu bảng khi cuộn. */
+@media (min-width: 861px) {
+  .cs-subnav--tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    /* Lưới bốn cột: bốn nhóm của Phong thư/Giấy thiệp chung một hàng; mục không chia nhóm (Niêm phong, Phông nền) rộng hai cột. */
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid #eae2f2;
+    border-radius: 12px;
+    background: #f6f1fb;
+  }
+
+  .cs-subnav--tabs .cs-subnav__button {
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 6px;
+    border-color: transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: #5e5367;
+    font-size: 12.5px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .cs-subnav--tabs .cs-subnav__button:not([data-sub-tab*=":"]) {
+    grid-column: span 2;
+  }
+
+  .cs-subnav--tabs .cs-subnav__button:hover {
+    background: #ffffff;
+  }
+
+  .cs-subnav--tabs .cs-subnav__button[aria-pressed="true"] {
+    border-color: #e5dcf0;
+    background: #ffffff;
+    box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
+  }
+}
+
 @media (max-width: 860px) {
   .cs-subnav {
     grid-template-columns: minmax(0, 1fr);
     margin-block: 8px;
   }
 
-  .cs-subnav__button {
+  .cs-subnav__button,
+  .cs-subnav__heading {
     display: none;
   }
 
@@ -6581,6 +6582,36 @@ body.is-designing:has(.cs-workspace) {
 /* Hai cột đều nhau cho nhóm ít nút (Thêm chữ, Ảnh và đường kẻ, Tiện ích trên thiệp). */
 .cs-insert-tools--pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Tiện ích: mỗi khối một hàng, tên kèm một dòng mô tả để phân biệt các mục gần giống nhau. */
+.cs-insert-tools--list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cs-insert-tools--list .cs-button > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cs-insert-tools__hint {
+  color: var(--cs-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* Ba kiểu của Ngày giờ: thụt vào dưới mục cha. */
+.cs-insert-dates {
+  display: grid;
+  gap: 1px;
+  padding-inline-start: 22px;
+  background: var(--cs-line);
+}
+
+.cs-insert-dates[hidden] {
+  display: none;
 }
 
 .cs-insert-tools .cs-button {

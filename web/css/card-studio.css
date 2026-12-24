@@ -5032,10 +5032,6 @@ body.is-designing:has(.cs-workspace) {
   scrollbar-color: #cdbfd8 transparent;
 }
 
-.cs-canvas__view[data-zoomed] > .cs-canvas__envelope {
-  margin: auto;
-}
-
 /* Cỡ khung đổi ngay khi thu phóng (kể cả khi giảm chuyển động) để giữ đúng điểm đang nhìn. */
 .cs-canvas__envelope,
 .cs-editor__surround {
@@ -5271,13 +5267,42 @@ body.is-designing:has(.cs-workspace) {
   }
 }
 
-/* Phong thư có bề rộng tối đa: nhân theo mức thu phóng để phóng to được cả trên màn hình lớn. */
+/* Phong thư có bề rộng tối đa: nhân theo mức thu phóng để phóng to được cả trên màn hình lớn.
+   Thu nhỏ thì khung giữ nguyên cỡ, các giới hạn theo khung nhân thêm --cs-shrink để phong thư nhỏ lại. */
 .cs-canvas__envelope .cs-experience {
-  --env-width: min(calc(540px * var(--cs-zoom, 1)), 86cqw, calc((100cqh - var(--scene-reserve)) / (var(--scene-lift) + .94)));
+  --env-width: min(calc(540px * var(--cs-zoom, 1)), calc(86cqw * var(--cs-shrink, 1)),
+    calc((100cqh - var(--scene-reserve)) / (var(--scene-lift) + .94) * var(--cs-shrink, 1)));
+  /* clip thay cho hidden: không tạo khung cuộn riêng nên lớp nền và nút góc bám theo khung thiết kế khi cuộn. */
+  overflow: clip;
 }
 
 .cs-canvas__envelope .cs-experience[data-cover]:has(.cs-cover:not([hidden])) {
-  --env-width: min(calc(500px * var(--cs-zoom, 1)), 82cqw, 56cqh);
+  --env-width: min(calc(500px * var(--cs-zoom, 1)), calc(82cqw * var(--cs-shrink, 1)), calc(56cqh * var(--cs-shrink, 1)));
+}
+
+/* Thu phóng chỉ đổi cỡ phong thư: hiệu ứng nền phủ đúng phần khung đang thấy, nút Nhạc/Hiệu ứng nằm ở góc khung
+   (dính theo khi cuộn lúc phóng to), không to nhỏ hay trôi theo phong thư. Cả ba cùng một ô lưới:
+   cảnh không có ô riêng thì bị xếp xuống hàng sau lớp nền. */
+.cs-canvas__envelope .cs-experience > .cs-experience__scene {
+  grid-area: 1 / 1;
+}
+
+.cs-canvas__envelope .cs-experience > .cs-ambient {
+  position: sticky;
+  inset: 0 auto auto 0;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
+  width: calc(100cqw / var(--cs-grow, 1));
+  height: calc(100cqh / var(--cs-grow, 1));
+}
+
+.cs-canvas__envelope .cs-experience > .cs-experience__corner {
+  position: sticky;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: end;
+  margin: 12px;
 }
 
 /* Sticker trên phong thư: kéo để đổi chỗ, tay nắm góc để đổi cỡ, tay nắm tròn phía trên để xoay. */
@@ -7713,7 +7738,7 @@ body.is-designing:has(.cs-workspace) {
 
     .cs-canvas__envelope .cs-experience[data-cover]:has(.cs-cover:not([hidden])) {
       --scene-top: var(--scene-bottom);
-      --env-width: min(calc(500px * var(--cs-zoom, 1)), 82cqw, 44cqh);
+      --env-width: min(calc(500px * var(--cs-zoom, 1)), calc(82cqw * var(--cs-shrink, 1)), calc(44cqh * var(--cs-shrink, 1)));
     }
   }
 
@@ -8332,7 +8357,7 @@ body.is-designing:has(.cs-workspace) {
   /* Thư đóng nằm giữa. Khi mở vẫn tính đủ chỗ cho nắp và vật phẩm nhô ra. */
   .cs-canvas__envelope .cs-experience:not([data-cover]):has(> .cs-experience__hint:not([hidden])):not(:has(.cs-env-stage[data-envelope-pose])) {
     --scene-top: var(--scene-bottom);
-    --env-width: min(calc(540px * var(--cs-zoom, 1)), 86cqw, 106cqh);
+    --env-width: min(calc(540px * var(--cs-zoom, 1)), calc(86cqw * var(--cs-shrink, 1)), calc(106cqh * var(--cs-shrink, 1)));
   }
 
   .cs-studio:not([data-tab="draw"]) .cs-canvas {

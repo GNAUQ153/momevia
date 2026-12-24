@@ -33,6 +33,18 @@
 - Tải trước ảnh ở trang thiệp kế tiếp. Đặt nút Chia sẻ ở góc dưới bên phải, có khoảng trống riêng khi đang đọc thiệp nhiều trang.
 - Dán ảnh hoặc văn bản từ ứng dụng khác để tạo và chọn lớp tương ứng. Studio tự thu nhỏ ảnh vượt giới hạn gửi và hỗ trợ chỉnh độ đậm của ảnh đặt trên mặt thiệp.
 - Cho phép tải ảnh lớp lót phong thư trực tiếp trong bản thiết kế.
+## Unreleased - Studio: thu phóng chỉ đổi cỡ phong thư, hiệu ứng nền và nút Nhạc/Hiệu ứng giữ nguyên (2026-12-24)
+
+- Ở trang Phong thư của Studio, kéo thu phóng giờ chỉ làm phong thư to/nhỏ. Hiệu ứng nền (tim, cánh hoa, đom đóm...) luôn phủ kín đúng khung đang thấy, không co lại thành một ô nhỏ khi thu nhỏ hay tràn ra ngoài khi phóng to.
+- Nút Nhạc và Hiệu ứng luôn nằm ở góc trên bên phải khung, giữ nguyên cỡ ở mọi mức thu phóng và không trôi đi khi cuộn phong thư đang phóng to.
+- Khi thu nhỏ dưới mức vừa khung, phong thư thu nhỏ ở giữa khung thay vì cả khung phong thư (kèm nền và nút) co lại.
+- Test trình duyệt của Studio kiểm tra thêm: ở mức phóng to nhất và khi cuộn tới cuối, hiệu ứng nền vẫn phủ đúng khung và nút Nhạc/Hiệu ứng vẫn ở đúng góc.
+
+## Unreleased - Sửa test kéo tem lúc qua lúc hỏng; test gõ chữ trên thiệp ghi lại trạng thái khi hỏng (2026-12-24)
+
+- Tìm ra nguyên nhân còn lại của test kéo tem lên khỏi túi lúc qua lúc hỏng ("dịch 0.2%"): sau khi kéo tem xuống đáy, cảnh phong thư đổi đệm trên với chuyển động 520ms nên cả phong thư trượt xuống. Test tính điểm bấm khi phong thư còn đang trượt, đến lúc nhấn chuột thì điểm đó đã nằm trên phong thư, cú kéo xoay phong thư thay vì kéo tem. Test giờ chờ mọi chuyển động của vật phẩm và khung chứa nó dừng hẳn rồi mới chọn điểm bấm. Chạy lặp riêng: trước khi sửa hỏng 3/8 lượt.
+- Test Studio thỉnh thoảng hỏng trên CI ở bước nhấn Enter để gõ chữ ngay trên thiệp: ô sửa chữ có mặt nhưng không có focus (1 lần trong 6 lượt CI kể từ khi có tính năng). Trên máy local chưa tái hiện được sau hơn 50 lượt, kể cả khi làm chậm CPU. Test giờ chờ tối đa 2 giây cho ô sửa chữ nhận focus; vẫn không có thì báo phần tử đang giữ focus, ô còn trên trang không, khung soạn đang ở trạng thái nào và 40 lần focus di chuyển gần nhất.
+- Chỉ đổi test, ứng dụng không đổi, không cần deploy. Không đổi database.
 
 ## Unreleased - Dọn khai báo CSS bị đè không còn tác dụng (2026-12-24)
 

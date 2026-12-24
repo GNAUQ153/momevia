@@ -106,6 +106,16 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.addInitScript(() => {
       globalThis.cardQaViolations = [];
       globalThis.document.addEventListener('securitypolicyviolation', event => globalThis.cardQaViolations.push(event.violatedDirective));
+      // Ghi 40 lần focus gần nhất để khi test gõ chữ trên thiệp hỏng (ô sửa chữ không có focus) biết focus đã đi đâu.
+      const trail = globalThis.cardQaFocus = [];
+      const label = node => !node?.tagName ? String(node) : node.tagName.toLowerCase()
+        + (typeof node.className === 'string' && node.className ? '.' + node.className.trim().split(/\s+/).slice(0, 3).join('.') : '');
+      for (const type of ['focusin', 'focusout']) {
+        globalThis.addEventListener(type, event => {
+          trail.push(`${Math.round(globalThis.performance.now())} ${type} ${label(event.target)} -> ${label(event.relatedTarget)}`);
+          if (trail.length > 40) trail.shift();
+        }, true);
+      }
     });
     // Khám phá chỉ còn bộ thiết kế của Card Studio; link mẫu/tạo từ mẫu cũ quay về Khám phá/Studio.
     await page.goto(base + '/template/polaroid');
@@ -888,7 +898,34 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Enter');
     const inline = studio.locator('.cs-el__edit');
     await inline.waitFor();
-    assert.equal(await inline.evaluate(node => node.ownerDocument.activeElement === node), true);
+    // Thỉnh thoảng trên CI ô sửa chữ có mặt nhưng không có focus. Chờ ngắn; vẫn không có thì ghi lại trạng thái để tìm nguyên nhân.
+    // Đọc thẳng trên trang (không qua locator) để ô đã đóng thì báo ngay, không đứng chờ.
+    const inlineFocused = () => page.evaluate(() => {
+      const field = globalThis.document.querySelector('.cs-el__edit');
+      return Boolean(field) && field.ownerDocument.activeElement === field;
+    });
+    for (let tries = 0; tries < 40 && !await inlineFocused(); tries++) await page.waitForTimeout(50);
+    if (!await inlineFocused()) {
+      const state = await page.evaluate(() => {
+        const doc = globalThis.document;
+        const field = doc.querySelector('.cs-el__edit');
+        const active = doc.activeElement;
+        const ancestors = [];
+        for (let node = field; node && node !== doc.body; node = node.parentElement) {
+          const style = globalThis.getComputedStyle(node);
+          if (node.inert || style.display === 'none' || style.visibility !== 'visible' || style.contentVisibility !== 'visible') {
+            ancestors.push({ node: node.className, inert: node.inert, display: style.display, visibility: style.visibility });
+          }
+        }
+        return {
+          active: active?.tagName + '.' + (typeof active?.className === 'string' ? active.className : ''),
+          fields: doc.querySelectorAll('.cs-el__edit').length, connected: field?.isConnected, rects: field?.getClientRects().length,
+          editable: field?.isContentEditable, editor: field?.closest('.cs-editor')?.className, hasFocus: doc.hasFocus(),
+          visibility: doc.visibilityState, hiddenOrInert: ancestors, focusTrail: globalThis.cardQaFocus,
+        };
+      });
+      throw new Error('Ô gõ chữ trên thiệp không có focus: ' + JSON.stringify(state, null, 2));
+    }
     assert.equal(await bar.isHidden(), true);
     await page.keyboard.type('Chào QA');
     await page.keyboard.press('Escape');
@@ -1408,6 +1445,35 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await studio.locator('.cs-env.is-open').count(), 0);
     await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
     assert.equal((await read()).document.cardStudio.openEffect.kind, 'rise-spin');
+    // Thu phóng phong thư: chỉ phong thư đổi cỡ; hiệu ứng nền phủ đúng khung đang thấy và nút Nhạc/Hiệu ứng neo góc trên phải, kể cả khi cuộn.
+    const envelopeFrame = () => page.evaluate(() => {
+      const doc = globalThis.document;
+      const view = doc.querySelector('.cs-canvas__view').getBoundingClientRect();
+      const ambient = doc.querySelector('.cs-canvas__envelope .cs-experience > .cs-ambient').getBoundingClientRect();
+      const corner = doc.querySelector('.cs-canvas__envelope .cs-experience > .cs-experience__corner').getBoundingClientRect();
+      const envelope = doc.querySelector('.cs-canvas__envelope .cs-env').getBoundingClientRect();
+      return {
+        ambient: [ambient.x - view.x, ambient.y - view.y, ambient.width - view.width, ambient.height - view.height].map(Math.round),
+        corner: [view.right - corner.right, corner.top - view.top].map(Math.round),
+        envelope: envelope.width,
+      };
+    });
+    const fitFrame = await envelopeFrame();
+    // Mức preset đầu tiên là mức phóng to nhất.
+    for (const kind of ['preset', 'fit']) {
+      await zoomValue.click();
+      await studio.locator(`.cs-zoom__option[data-kind="${kind}"]`).first().click();
+      if (kind === 'preset') {
+        await studio.locator('.cs-canvas__view').evaluate(view => view.scrollTo(view.scrollWidth, view.scrollHeight));
+      }
+      await page.waitForFunction(() => globalThis.document.getAnimations().every(animation => animation.playState !== 'running'
+        || !globalThis.document.querySelector('.cs-canvas__envelope')?.contains(animation.effect?.target)
+        || !Number.isFinite(animation.effect.getComputedTiming().endTime)));
+      const frame = await envelopeFrame();
+      assert(frame.ambient.every(gap => Math.abs(gap) <= 3), `Hiệu ứng nền phải phủ đúng khung phong thư (${kind}): ${frame.ambient}`);
+      assert.deepEqual(frame.corner, fitFrame.corner, `Nút Nhạc/Hiệu ứng phải giữ góc trên phải (${kind})`);
+      if (kind === 'preset') assert(frame.envelope > fitFrame.envelope * 1.5, 'Phong thư vẫn phóng to');
+    }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await previewEffect.click();
     await studio.locator('.cs-env-stage[data-envelope-pose="resting"]').waitFor();

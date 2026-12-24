@@ -28,7 +28,11 @@ async function checkViewerBackground(preview) {
 // Mỗi vật phẩm xếp lớp phải có vùng lộ ra đủ để nhấn thật.
 async function exposedPoint(item) {
   const point = await item.evaluate(async node => {
-    await Promise.all(node.getAnimations().map(animation => animation.finished));
+    // Chờ cả chuyển động của khung chứa: kéo vật phẩm làm cảnh phong thư đổi đệm trên (transition 520ms),
+    // đo giữa chừng thì điểm bấm đã trượt sang phong thư và cú kéo xoay phong thư thay vì kéo vật phẩm.
+    const settling = node.ownerDocument.getAnimations().filter(animation => animation.effect?.target?.contains?.(node)
+      && Number.isFinite(animation.effect.getComputedTiming().endTime));
+    await Promise.all(settling.map(animation => animation.finished.catch(() => {})));
     const box = node.getBoundingClientRect();
     for (const y of [0.4, 0.25, 0.15, 0.55, 0.65]) {
       for (const x of [0.5, 0.35, 0.65, 0.25, 0.75]) {

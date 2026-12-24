@@ -1,3 +1,10 @@
+## Unreleased - Vật phẩm trong phong thư không nhảy về chỗ cũ khi đang kéo (2026-12-24)
+
+- Sửa lỗi kéo tem, ảnh hay vật phẩm kèm trong phong thư mà khung Studio đổi cỡ đúng lúc đang kéo (thanh địa chỉ trên điện thoại co giãn, xoay máy, thu gọn bảng): vật phẩm bị kéo về chỗ đã lưu giữa chừng. Giờ vật phẩm đang kéo giữ nguyên theo tay, các vật phẩm khác vẫn căn lại theo khung mới.
+- Đây là nguyên nhân test trình duyệt kéo tem lúc qua lúc hỏng ("dịch 0%"). Test giờ cố ý đổi cỡ khung giữa lúc kéo để giữ lỗi này không quay lại.
+- Test Xem trước trang phản hồi (thỉnh thoảng không thấy ô tên) chưa tái hiện được: chạy riêng 27 lần đều qua, kể cả khi làm chậm CPU. Khi hỏng, test giờ ghi lại Xem trước đang hiện gì để lần sau tìm ra nguyên nhân.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
 ## Unreleased - Studio: nút, ô màu và khoảng cách gọn hơn (2026-12-24)
 
 - Trên màn hình cảm ứng, ô màu lớn hơn (36px thay vì 30px), nút "Tất cả" và "Bỏ chọn tất cả" cao 44px nên dễ bấm trúng hơn.

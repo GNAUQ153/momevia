@@ -90,6 +90,8 @@ export class CardExperience {
   #cardItem = null;
   #cardObserver = null;
   #inserts = [];
+  // Vật phẩm đang kéo: khung đổi cỡ giữa chừng không được kéo nó về chỗ đã lưu.
+  #draggedItem = null;
   #lifecycle = new AbortController();
   #opening = null;
   #envelopePresented = false;
@@ -410,6 +412,7 @@ export class CardExperience {
       const place = kind.startsWith('decor:')
         ? this.#design.items.decor?.stickers.find(entry => entry.id === kind.slice('decor:'.length))
         : this.#design.items[kind];
+      if (node === this.#draggedItem) continue;
       if (!place || (!place.x && !place.y && place.rotation === undefined && !(kind === 'sticker' && place.size > 100))) continue;
       const bounds = this.#moveBounds(node);
       if (bounds) this.#positionItem(node, this.#containItem(place.x ?? 0, place.y ?? 0, bounds));
@@ -469,6 +472,7 @@ export class CardExperience {
       drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, bounds, ...projection,
         origin: this.#currentPosition(node) };
       moved = false;
+      this.#draggedItem = node;
       node.focus({ preventScroll: true });
       node.setPointerCapture(event.pointerId);
     });
@@ -486,12 +490,14 @@ export class CardExperience {
       if (drag?.id !== event.pointerId) return;
       const position = drag.position;
       drag = null;
+      if (this.#draggedItem === node) this.#draggedItem = null;
       if (position) this.#options.onItemMove(node.dataset.item, position);
     });
     node.addEventListener('lostpointercapture', () => {
       if (!drag) return;
       this.#positionItem(node, drag.origin);
       drag = null;
+      if (this.#draggedItem === node) this.#draggedItem = null;
     });
     node.addEventListener('click', event => {
       if (moved && event.detail !== 0) {

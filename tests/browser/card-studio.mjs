@@ -679,9 +679,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.mouse.move(bottomGrip.x, bottomGrip.y);
     await page.mouse.down();
     await page.mouse.move(bottomGrip.x, bottomGrip.y - 42, { steps: 6 });
+    // Khung đổi cỡ giữa lúc kéo (thanh địa chỉ điện thoại co giãn, máy CI chậm) không kéo tem về chỗ cũ.
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: viewport.width, height: viewport.height - 1 });
+    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
     const liftPercent = restingY - (await stampPosition())[1];
     assert(liftPercent > 5, `Kéo phần tem lộ trên miệng túi để đưa tem lên lại (dịch ${liftPercent}%)`);
     await page.mouse.up();
+    await page.setViewportSize(viewport);
     // Sau khi thả, khung có thể tự co lại theo vật phẩm. Kiểm tra vị trí lưu theo tỉ lệ phong thư.
     assert((await stampPosition())[1] < restingY);
     await dragStampTo('bottom');
@@ -1815,6 +1820,23 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await responsePreview.locator('.cs-env__items.is-risen').waitFor();
     await clickExposed(responsePreview.locator('[data-item="card"]'), page);
     const response = responsePreview.locator('.cs-viewer [data-response-page]');
+    // Lỗi lúc có lúc không trên máy chậm: ghi lại Xem trước đang hiện gì để lần sau tìm ra nguyên nhân.
+    await response.locator('input[required]').waitFor({ timeout: 15_000 }).catch(async error => {
+      const state = await responsePreview.evaluate(dialog => {
+        const viewer = dialog.querySelector('.cs-viewer');
+        return {
+          viewer: viewer && { hidden: viewer.hidden, label: viewer.getAttribute('aria-label') },
+          envelope: dialog.querySelector('.cs-env')?.className,
+          items: dialog.querySelector('.cs-env__items')?.className,
+          responses: [...dialog.querySelectorAll('[data-response-page]')].map(page => ({
+            inViewer: Boolean(viewer?.contains(page)), inert: page.inert, size: [page.offsetWidth, page.offsetHeight],
+            inputs: [...page.querySelectorAll('input, textarea')].map(field => `${field.name || field.type}:${field.required}`),
+          })),
+          active: dialog.ownerDocument.activeElement?.className,
+        };
+      }).catch(reason => String(reason));
+      throw new Error(`Trang phản hồi trong Xem trước không có ô tên: ${JSON.stringify(state)}`, { cause: error });
+    });
     await response.locator('input[required]').fill('Minh Anh');
     await response.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Lời đáp xem trước');
     await response.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();

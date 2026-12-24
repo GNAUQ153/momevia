@@ -105,8 +105,10 @@ export function mountCardWall(section, signal, catalog) {
     ({ reduced, hidden } = state);
     sync();
   }, { signal });
-  const observer = new view.IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  // Một lần gọi có thể gom nhiều bản ghi (ví dụ cuộn tới trước khi trình duyệt kịp báo lần đầu).
+  // Bản ghi cuối là trạng thái mới nhất; đọc bản đầu thì bức tường kẹt ở "chưa thấy" và không bao giờ tải.
+  const observer = new view.IntersectionObserver(entries => {
+    visible = entries.at(-1).isIntersecting;
     if (visible && !started) void load();
     sync();
   });

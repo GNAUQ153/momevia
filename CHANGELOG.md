@@ -1,3 +1,9 @@
+## Unreleased - Bức tường thiệp trang chủ không còn kẹt khi cuộn nhanh (2026-12-24)
+
+- Sửa lỗi bức tường thiệp ở trang chủ thỉnh thoảng đứng mãi ở trạng thái đang tải, không hiện mẫu nào: khi người dùng cuộn tới (hoặc nhảy thẳng tới mục) trước lúc trình duyệt kịp báo lần đầu, trình duyệt gom hai trạng thái "chưa thấy" và "đã thấy" vào một lần báo, còn trang chỉ đọc trạng thái đầu. Trang giờ đọc trạng thái mới nhất.
+- Sửa cùng lỗi cho hiệu ứng lễ hội ở đầu trang chủ và lớp tuyết rơi của mục lễ hội (có thể không chạy hoặc không dừng đúng lúc).
+- Đây cũng là nguyên nhân test trình duyệt trang lễ hội lúc qua lúc hỏng trên CI. Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
 ## Unreleased - Bảng Thiết kế chia nhóm và canvas rộng hơn (2026-12-24)
 
 - Bảng Thiết kế của Thiệp chính chia thành bốn tab nhỏ: Giấy (dáng, cỡ, màu, màu chuyển sắc), Chất liệu (chất liệu, texture), Họa tiết và Viền. Bảng Phong thư cũng có bốn tab: Giấy, Chất liệu, Họa tiết và Lớp lót (lớp lót không còn nằm trong mục gập). Mỗi lúc chỉ hiện một nhóm nên không phải cuộn dài để tìm lựa chọn.

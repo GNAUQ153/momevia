@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bảng Thiết kế của Thiệp chính chia thành bốn tab nhỏ: Giấy (dáng, cỡ, màu, màu chuyển sắc), Chất liệu (chất liệu, texture), Họa tiết và Viền. Bảng Phong thư cũng có bốn tab: Giấy, Chất liệu, Họa tiết và Lớp lót (lớp lót không còn nằm trong mục gập). Mỗi lúc chỉ hiện một nhóm nên không phải cuộn dài để tìm lựa chọn.
-- Thanh tab bám đầu bảng khi cuộn, dùng được bằng bàn phím (mũi tên trái/phải, Home, End) và có nhãn cho trình đọc màn hình. Studio nhớ tab đang mở khi đổi Phong thư/Thiệp chính hoặc khi bảng vẽ lại.
-- Canvas rộng hơn: cột bảng hẹp lại (khoảng 360px ở màn 1440, 320px ở màn 1280 thay vì 403/358px), dòng gợi ý nằm cùng hàng với tab Phong thư/Thiệp chính thay vì chiếm một hàng riêng. Ở màn 1280×720 thiệp hiện lớn hơn khoảng 5%.
-- Khi bảng hẹp, nút Hướng dẫn chỉ còn biểu tượng để tiêu đề "Thiết kế" không bị cắt. Câu dẫn của bảng Thiết kế ghi đúng chỗ soạn chữ (Nội dung) và ảnh, sticker (Thành phần).
+- Thông tin gửi thiệp (tên người nhận, tên người gửi, lời nhắn và cách gửi) luôn mở sẵn ở đầu bảng Nội dung, không còn là mục gập phải bấm mới thấy.
+- Thiết kế chỉ còn một hàng nút: các nhóm của Phong thư (Giấy, Chất liệu, Họa tiết, Lớp lót) đứng cùng hàng với Niêm phong và Phông nền; ở Thiệp chính là Giấy, Chất liệu, Họa tiết, Viền. Bỏ hàng tab thứ hai bên trong bảng nên chỉ bấm một lần là tới đúng lựa chọn. Studio vẫn nhớ nhóm đang mở khi đổi Phong thư/Thiệp chính. Trên điện thoại các nhóm này nằm trong ô chọn mục như trước.
+- Tiện ích chia hai tiêu đề "Trên thiệp" (Khối tương tác, Thiệp phản hồi) và "Kèm trong phong thư" (Hộp quà, Bộ đếm giờ, Đĩa than, Video); trên điện thoại ô chọn cũng chia theo hai nhóm này. Mục "Trên thiệp" đổi tên thành "Khối tương tác", "Phản hồi" thành "Thiệp phản hồi".
+- Mỗi khối tương tác có một dòng mô tả ngắn (ví dụ Đếm ngược "nằm ngay trên thiệp", khác Bộ đếm giờ kèm phong thư). Ba khối Lịch, Ngày giờ, Lưu lịch gộp vào một mục "Ngày giờ", bấm mở ra mới chọn kiểu. Thiệp đã có các khối này không đổi gì.
 
 **Các commit gần nhất trên `main`:**
 
+- `3dfe3b9` - feat(studio): flatten design tabs, keep sending details open and clarify utilities (2026-12-24)
+- `0c69214` - fix(home): read the latest intersection entry so the card wall always loads (2026-12-24)
 - `f07e2a7` - feat(studio): split design panels into tabbed groups and widen the canvas (2026-12-24)
 - `15a8053` - test(browser): report card wall load state and count only plan API calls (2026-12-23)
 - `8c8dfba` - feat(studio): regroup the tool rail into seven task groups (2026-12-23)
 - `1261455` - test(admin): wait for the collapsed sidebar layout before measuring (2026-12-23)
-- `457441f` - feat(admin): dedicated admin layout with collapsible sidebar and catalog row menu (2026-12-23)
-- `bda8a50` - chore(admin): remove the unused template JSON package import and export (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

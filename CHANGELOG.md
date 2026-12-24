@@ -1,3 +1,7 @@
+## Unreleased - Sửa test thu phóng phong thư bị quá thời gian trên CI (2026-12-25)
+
+- Test trình duyệt của Studio có lúc chờ quá 30 giây ở bước kiểm tra thu phóng phong thư: test chờ mọi chuyển động trong khung phong thư dừng hẳn, nhưng hạt hiệu ứng nền được tạo mới liên tục nên gần như không lúc nào dừng. Test giờ chỉ chờ chuyển động của chính phong thư và các khung bọc nó.
+
 ## Unreleased - Liên kết trong thiệp và giao diện tối
 
 - Hỗ trợ chọn chữ để sao chép trong giao diện người nhận và mở các đường dẫn web dán trực tiếp vào lời nhắn.

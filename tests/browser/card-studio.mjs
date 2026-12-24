@@ -1466,9 +1466,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       if (kind === 'preset') {
         await studio.locator('.cs-canvas__view').evaluate(view => view.scrollTo(view.scrollWidth, view.scrollHeight));
       }
-      await page.waitForFunction(() => globalThis.document.getAnimations().every(animation => animation.playState !== 'running'
-        || !globalThis.document.querySelector('.cs-canvas__envelope')?.contains(animation.effect?.target)
-        || !Number.isFinite(animation.effect.getComputedTiming().endTime)));
+      // Chỉ chờ chuyển động của phong thư và các khung bọc nó (cảnh đổi đệm trên 520ms).
+      // Hạt hiệu ứng nền được tạo mới liên tục bằng animation có thời lượng hữu hạn nên không thể chờ chúng dừng.
+      await studio.locator('.cs-canvas__envelope .cs-env').evaluate(async node => {
+        const view = node.ownerDocument.defaultView;
+        await new Promise(resolve => view.requestAnimationFrame(() => view.requestAnimationFrame(resolve)));
+        const settling = node.ownerDocument.getAnimations().filter(animation => animation.effect?.target?.contains?.(node)
+          && Number.isFinite(animation.effect.getComputedTiming().endTime));
+        await Promise.all(settling.map(animation => animation.finished.catch(() => {})));
+      });
       const frame = await envelopeFrame();
       assert(frame.ambient.every(gap => Math.abs(gap) <= 3), `Hiệu ứng nền phải phủ đúng khung phong thư (${kind}): ${frame.ambient}`);
       assert.deepEqual(frame.corner, fitFrame.corner, `Nút Nhạc/Hiệu ứng phải giữ góc trên phải (${kind})`);

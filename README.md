@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thiệp chúc nhiều trang có dải ảnh thu nhỏ từng trang ngay dưới canvas: bấm ảnh để chuyển trang (vẫn ở nhóm đang soạn, ví dụ Thiết kế hay Thành phần), nút Thêm trang và Tùy chọn trang (đổi tên, đổi thứ tự, nhân bản, xoá, thêm trang theo mẫu, hiệu ứng chuyển trang). Bảng Nội dung không còn phần quản lý trang. Thiệp mời giữ dải trang chi tiết như cũ.
-- Khi chọn một phần tử trên thiệp, thanh công cụ nổi hiện ngay dưới phần tử với thao tác hay dùng của đúng loại đó: chữ có Sửa chữ, Đậm, Nghiêng, chữ nhỏ hơn/lớn hơn; khung ảnh có Đổi ảnh; mọi phần tử có Nhân bản, Xoá và nút ⋮ cho các thao tác còn lại (lên trên, xuống dưới, ẩn, khoá, nhóm) như trước.
-- Nhấp đúp vào chữ (hoặc nhấn Enter khi đang chọn đoạn chữ) để gõ thẳng trên thiệp. Esc, Ctrl+Enter, Enter ở tên một dòng hoặc nhấp ra ngoài là xong. Kéo thả phần tử giữ nguyên như cũ. Tên người nhận, tên người gửi và lời nhắn gõ trên thiệp ghi vào thông tin gửi thiệp; chữ uốn cong và ngày giờ sự kiện vẫn sửa ở bảng bên.
-- Hoàn tác hoạt động với mọi thay đổi trên. Dùng được ở chế độ sáng, tối và trên điện thoại (nút Chọn nhiều và thu phóng nhích lên trên dải trang). Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+- Trên màn hình cảm ứng, ô màu lớn hơn (36px thay vì 30px), nút "Tất cả" và "Bỏ chọn tất cả" cao 44px nên dễ bấm trúng hơn.
+- Bút vẽ trên điện thoại có ô màu 30px thay vì 24px; nhãn tên bút lớn hơn (12px) để dễ đọc.
+- Nút nhóm trong bảng (ví dụ "Khối tương tác", "Thiệp phản hồi") nằm gọn trên một dòng ở màn 1280; nút "Quay lại" ở bảng thuộc tính không còn xuống dòng.
+- Ảnh thu nhỏ của dải trang trên điện thoại nhỏ lại một chút để canvas rộng hơn; nút Chọn nhiều và thu phóng vẫn nằm trên dải trang.
 
 **Các commit gần nhất trên `main`:**
 
+- `eb4eac4` - style(studio): enlarge touch swatches and buttons, keep sub-tab labels on one line and size page thumbnails from CSS (2026-12-24)
 - `462765f` - feat(studio): add a page strip under the canvas, a selection toolbar and inline text editing (2026-12-24)
 - `3dfe3b9` - feat(studio): flatten design tabs, keep sending details open and clarify utilities (2026-12-24)
 - `0c69214` - fix(home): read the latest intersection entry so the card wall always loads (2026-12-24)
 - `f07e2a7` - feat(studio): split design panels into tabbed groups and widen the canvas (2026-12-24)
 - `15a8053` - test(browser): report card wall load state and count only plan API calls (2026-12-23)
-- `8c8dfba` - feat(studio): regroup the tool rail into seven task groups (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

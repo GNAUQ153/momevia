@@ -56,14 +56,14 @@ function flyAcross(actor, bounds, t) {
   actor.image.style.transform = `translate(${x}px, ${y}px) translate(-50%, -54%) rotate(${heading}deg)`;
 }
 
-export function startPerchingButterflies(layer, intensity) {
+export function startPerchingButterflies(layer, intensity, limit = Infinity) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const golden = '18-golden';
   const passing = butterflyVarieties.filter(variety => variety !== golden);
   const first = Math.floor(between(0, passing.length));
   const firstColour = Math.floor(between(0, wingColours.length));
   const perchCount = 1 + Math.round(intensity);
-  const count = intensity < 2 ? 4 : 5;
+  const count = Math.min(intensity < 2 ? 4 : 5, limit);
   const actors = Array.from({ length: count }, (_, index) => {
     const canPerch = index < perchCount;
     let variety = golden;
@@ -157,6 +157,7 @@ export function startPerchingButterflies(layer, intensity) {
   document.addEventListener('visibilitychange', sync);
   sync();
   return {
+    limit,
     sync,
     stop() {
       cancelAnimationFrame(request);

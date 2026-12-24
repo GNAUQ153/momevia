@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createDocument, createElement, validateDocument, canonicalStringify, duplicateDocument, publicDocument, assetIds, LIMITS } from '../../../../web/js/shared/canvas/index.js';
+import { createCardDesign } from '../../../../web/js/shared/card-studio/index.js';
 
 function complete(presetId = 'envelope-basic') {
   const d = createDocument({ presetId });
@@ -65,4 +66,16 @@ test('resource safety limits are technical budgets and do not impose a three-sce
   assert.equal(validateDocument(d).scenes.length, 8);
   d.elements[0].props.text = 'x'.repeat(LIMITS.text + 1); delete d.elements[0].props.textBinding; assert.throws(() => validateDocument(d));
   const budget = complete(); budget.bindings.message.value = 'x'.repeat(1001); assert.throws(() => validateDocument(budget));
+});
+
+test('Card Studio rounds trips a 5000-character letter and rejects oversize messages', () => {
+  const document = complete();
+  document.cardStudio = createCardDesign({ templateId: 'long-love-letter' });
+  const letter = 'Nhớ bạn.\n\n'.repeat(500);
+  assert.equal(letter.length, 5000);
+  document.bindings.message.value = letter;
+  assert.equal(validateDocument(document).bindings.message.value, letter);
+  assert.equal(publicDocument(document).bindings.message.value, letter);
+  document.bindings.message.value += '!';
+  assert.throws(() => validateDocument(document), error => error.details?.[0].path === 'bindings.message.value');
 });

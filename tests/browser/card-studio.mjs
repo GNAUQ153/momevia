@@ -797,15 +797,17 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert.equal(await shownGroup(), 'liner');
     await subTab('envelope:paper').click();
     assert.equal(await shownGroup(), 'paper');
+    const envelopeColours = panel.getByRole('radiogroup', { name: 'Màu giấy', exact: true });
+    const navyPaper = envelopeColours.locator('.cs-swatch[data-value="#1f2a44"]');
     // Bảng màu dài chỉ hiện vài màu đầu; nút "+" mở các màu còn lại.
-    assert.equal(await page.locator('.cs-swatch[data-value="#1f2a44"]').first().isHidden(), true);
-    await page.locator('.cs-panel .cs-swatch--more').first().click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"]').first().click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="true"]').first().waitFor();
+    assert.equal(await navyPaper.isHidden(), true);
+    await envelopeColours.locator('.cs-swatch--more').click();
+    await navyPaper.click();
+    await navyPaper.and(page.locator('[aria-checked="true"]')).waitFor();
     await action('undo').click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="false"]').first().waitFor();
+    await navyPaper.and(page.locator('[aria-checked="false"]')).waitFor();
     await action('redo').click();
-    await page.locator('.cs-swatch[data-value="#1f2a44"][aria-checked="true"]').first().waitFor();
+    await navyPaper.and(page.locator('[aria-checked="true"]')).waitFor();
 
     // Thiệp chính: chọn tên người nhận trên thiệp, nhập ở bảng trái, canvas cập nhật ngay.
     // Các lớp là nhóm riêng: chọn từ danh sách lớp rồi dùng phím ngay, kể cả khi bảng thuộc tính vừa thay nút đang có focus.
@@ -850,7 +852,6 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+c');
     await page.keyboard.press('Escape');
     assert.equal(await selectedElement.count(), 0);
-    // Ctrl+V dán bản sao phần tử sau một nhịp (chờ xem bộ nhớ tạm có ảnh không), nên chờ số phần tử đổi.
     const pastedCount = async expected => {
       for (let tries = 0; tries < 50 && await cardElements.count() !== expected; tries++) await page.waitForTimeout(20);
       assert.equal(await cardElements.count(), expected);
@@ -862,6 +863,15 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+v');
     await pastedCount(elementCount + 1);
     await page.keyboard.press('Delete');
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    const clipboardText = 'Chữ từ bên ngoài\nDòng thứ hai';
+    await page.evaluate(value => navigator.clipboard.writeText(value), clipboardText);
+    await page.keyboard.press('Control+v');
+    assert.equal(await cardElements.count(), elementCount + 1);
+    assert.equal(await selectedElement.locator('.cs-el__text').textContent(), clipboardText);
+    await page.keyboard.press('Delete');
+    assert.equal(await cardElements.count(), elementCount);
 
     // Thanh công cụ nổi theo phần đang chọn: chữ có Sửa chữ, Đậm, Nghiêng, cỡ chữ; Nhân bản và Xoá luôn có.
     await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();

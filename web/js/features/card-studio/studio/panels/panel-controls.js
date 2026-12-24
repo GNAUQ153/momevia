@@ -1,7 +1,8 @@
 import { setCardEventField } from '../../../../shared/card-studio/layout/detail-pages.js';
+import { messageBindingLimit } from '../../../../shared/canvas/schema.js';
 import { t } from '../../../../core/i18n.js';
 import { CARD_CHOICES } from '../../../../shared/card-studio/index.js';
-import { FLAPS } from '../../render/envelope.js';
+import { flapSvg, pocketSvg } from '../../../../shared/card-studio/render/envelope-art.js';
 import { html, svg } from '../../render/paint.js';
 import { button, choiceMenu, slider, swatches, textInput, toggle } from '../controls.js';
 import { createButton } from '../../../../ui/controls.js';
@@ -13,10 +14,10 @@ const option = (group, values) => values.map(value => [value, t(`cardStudio.opti
 const palette = (...extra) => [...extra.filter(Boolean), ...PALETTE];
 
 // Hình minh hoạ nhỏ cho lựa chọn kiểu phong thư (vẽ từ cùng dữ liệu nắp với renderer).
-function shapeArt(shape) {
+function shapeArt(shape, paper) {
+  const envelope = { shape, color: paper?.color ?? '#e8dabe', material: paper?.material ?? 'cotton', texture: paper?.texture ?? 'grain', pattern: 'none' };
   const root = svg('svg', { viewBox: '0 0 600 400', class: 'cs-choice__art', 'aria-hidden': 'true' });
-  root.append(svg('rect', { width: 600, height: 400, rx: 18, fill: '#efe2cc', stroke: '#2b2230', 'stroke-width': 10 }),
-    svg('path', { d: FLAPS[shape].d, fill: '#e4d2b4', stroke: '#2b2230', 'stroke-width': 10 }));
+  root.append(svg('rect', { width: 600, height: 400, rx: 12, fill: envelope.color }), pocketSvg(envelope), flapSvg(envelope));
   return root;
 }
 function patternArt(kind) {
@@ -94,14 +95,28 @@ function bindingInput(key, api, multiline = key === 'message') {
     type: eventField === 'mapQuery' ? 'text' : eventField, max: 300,
     read: design => design.event?.[eventField] || (eventField === 'mapQuery' ? design.event?.place : '') || '',
     write: value => api.update(design => setCardEventField(design, eventField, value, t), t('cardStudio.history.event'), { merge: 'event.' + eventField }) });
+  const max = key === 'message' ? messageBindingLimit(api.document()) : 60;
   const control = textInput({ label: t(key === 'recipientName' ? 'delivery.displayName' : `cardStudio.binding.${key}`),
-    multiline, max: key === 'message' ? 1000 : 60,
+    multiline, max,
     read: () => api.document().bindings[key].value,
     write: value => api.updateBinding(key, value) });
   control.input.dataset.cardBinding = key;
   if (api.publishedEdit && key === 'recipientName' && (api.document().personalization?.mode ?? 'manual') !== 'manual')
     control.input.readOnly = true;
-  return control;
+  if (!multiline || key !== 'message') return control;
+  control.input.rows = 7;
+  const count = html('span', 'cs-field__hint');
+  count.id = control.input.id + '-count';
+  control.input.setAttribute('aria-describedby', count.id);
+  control.node.append(count);
+  const refreshCount = () => {
+    count.textContent = t('cardStudio.binding.messageCount', { count: control.input.value.length, max });
+  };
+  control.input.addEventListener('input', refreshCount);
+  return { ...control, update(design) {
+    control.update(design);
+    refreshCount();
+  } };
 }
 
 // Bảng Thiết kế dài chia thành vài nhóm nhỏ, mỗi lúc chỉ hiện một nhóm. Thanh chọn nhóm nằm chung với

@@ -2,7 +2,7 @@ import { effectPalette } from './ambience.js';
 import { stickerFootprint } from './sticker.js';
 
 // Hiệu ứng bất ngờ theo chủ đề (plan cho engine hạt PixiJS); cường độ 1..3 nhân số hạt.
-export function surprisePlan(design) {
+export function surprisePlan(design, pocket, limit = Infinity) {
   const { kind, intensity } = design.openEffect;
   const palette = [design.seal.color, design.liner.patternColor, design.background.accent, '#f6d56b', design.liner.color];
   const many = count => Math.round(count * (.6 + intensity * .4));
@@ -21,6 +21,16 @@ export function surprisePlan(design) {
   if (!plan) return null;
   const emitter = plan.emitters[0];
   emitter.colors = effectPalette(kind, design.background, emitter.colors);
+  if (pocket) {
+    emitter.origin = { x: pocket.x, y: pocket.y };
+    emitter.spread = { x: pocket.width * .62, y: pocket.height * .08 };
+    emitter.count = Math.ceil(emitter.count * .5);
+    emitter.speed = emitter.speed.map(speed => speed * .56);
+    emitter.size = emitter.size.map(size => size * .72);
+    emitter.gravity *= .65;
+  }
+  emitter.count = Math.min(emitter.count, limit);
+  if (!emitter.count) return null;
   // Let the final staggered particle finish fading, even at maximum intensity.
   plan.duration = Math.max(...plan.emitters.map(e => (e.count - 1) * (e.stagger ?? 0) + e.life[1]));
   return plan;

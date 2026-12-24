@@ -150,8 +150,14 @@ html[data-color-mode="dark"] .recipient-section--card .recipient-share__button {
   border-color: var(--mode-edge);
   background: var(--mode-panel);
 }
-.recipient-player-host .cs-viewer:has(> .cs-viewer__stage.is-scroll) {
+.recipient-player-host .cs-viewer:has(> .cs-viewer__stage.is-scroll, .cs-page-nav) {
   padding-bottom: max(clamp(16px, 4cqi, 40px), var(--recipient-share-space, 0px));
+}
+.recipient-shell:has(.cs-viewer:not([hidden]) .cs-page-nav) > .recipient-share:not(.recipient-share--flow) {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  transform: none;
+  animation: none;
 }
 .recipient-player-host .cs-experience:has(> .cs-player__read) {
   --scene-reserve: 0px;
@@ -645,4 +651,73 @@ body.is-editing-reply > :is(#site-header, #main, #site-footer, #announcement, .s
   grid-area: privacy;
   align-self: center;
   text-align: start;
+}
+
+/* Only the public Card Studio player opts into adaptive decoration. */
+.cs-player[data-mode="public"] .cs-experience:is([data-quality="light"], [data-quality="safe"]) :is(.cs-texture, [data-recipient-grain]) {
+  display: none;
+}
+.cs-player[data-mode="public"] .cs-experience:is([data-quality="light"], [data-quality="safe"]) .cs-paper__deckle {
+  filter: none;
+}
+.cs-player[data-mode="public"] .cs-experience[data-quality] .cs-sticker.is-animated:not([data-recipient-motion]),
+.cs-player[data-mode="public"] .cs-experience[data-quality] .cs-sticker[data-motion]:not([data-recipient-motion]) :is(.cs-sticker__moving, .cs-print-frame, .cs-sand-bed) {
+  animation: none;
+}
+.cs-player[data-mode="public"] .cs-experience[data-quality="light"] .cs-sticker[data-recipient-motion]:not([data-finite-motion]),
+.cs-player[data-mode="public"] .cs-experience[data-quality="light"] .cs-sticker[data-recipient-motion]:not([data-finite-motion]) :is(.cs-sticker__moving, .cs-print-frame, .cs-sand-bed) {
+  animation-iteration-count: 1;
+}
+.cs-player[data-mode="public"] .cs-experience:not([data-quality="full"])[data-quality] .cs-ambient__particle {
+  animation-name: cs-ambient-drift;
+}
+.cs-player[data-mode="public"] .cs-experience:not([data-quality="full"])[data-quality] .cs-ambient__particle:is([data-effect="fireflies"], [data-effect="sparkles"]) {
+  animation-name: cs-ambient-hover;
+}
+.cs-player[data-mode="public"] .cs-experience:not([data-quality="full"])[data-quality] .cs-ambient__particle > svg {
+  animation: none;
+}
+.cs-player[data-mode="public"] .cs-experience[data-quality="light"] .cs-ambient__leaf-branch {
+  filter: none;
+}
+.cs-player[data-mode="public"] .cs-experience[data-quality] .cs-detail-page__frame {
+  content-visibility: auto;
+}
+.cs-player[data-mode="public"] .cs-experience[data-quality] .cs-page-nav {
+  position: relative;
+  z-index: 3;
+}
+.cs-player[data-mode="public"] .cs-photo__retry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff9;
+  color: #252126;
+}
+.cs-recipient-print {
+  width: 100%;
+  height: 100%;
+}
+.cs-recipient-print__next {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0 auto;
+  min-width: 68px;
+  min-height: 52px;
+  border: 1px solid #564351;
+  border-radius: 12px;
+  background: #fffefa;
+  color: #312531;
+  pointer-events: auto;
+}
+.cs-player[data-mode="public"] .cs-experience[data-quality] .cs-sticker[data-recipient-print] :is(.cs-print-frame, .cs-sticker__moving) {
+  animation: none;
+}
+.cs-player[data-mode="public"] .cs-sticker[data-recipient-print] .cs-print-frame:not([data-current-print]) {
+  opacity: 0;
+}
+.cs-player[data-mode="public"] .cs-sticker[data-recipient-print] .cs-print-frame[data-current-print] {
+  opacity: 1;
 }

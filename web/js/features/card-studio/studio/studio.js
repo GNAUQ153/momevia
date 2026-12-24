@@ -7,10 +7,12 @@ import { mountCardReply } from '../../replies/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
 import { displayRecipient } from '../../../shared/delivery/recipient-naming.js';
-import { clearSurfaceImage, CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardOpeningEffects, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
+import { clearSurfaceImage, CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
+import { effectiveOpeningEffect } from '../../../shared/card-studio/opening-effects.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
+import { bindCardBackgroundTap, cardPose } from '../render/card-transition.js';
 import { html } from '../render/paint.js';
 import { resourceChoices } from '../../../shared/card-studio/managed-resources.js';
 import { CardEditor } from './card-editor.js';
@@ -31,6 +33,9 @@ import { pageStrip } from './page-strip.js';
 import { GIFT_BOX_PRIZES } from './panels/random-gift-panel.js';
 import { textShortcut } from './editing/text-toolbar.js';
 import { saleRibbon } from '../../card-plan/sale.js';
+
+const EDITABLE_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+const OPEN_DIALOG = 'dialog[open], [aria-modal="true"]';
 
 // Bảy nhóm của thanh bên theo việc người gửi cần làm, không theo bộ phận của thiệp:
 // Nội dung (lời gửi, chữ, chi tiết sự kiện), Thiết kế (giấy, màu, họa tiết, viền), Thành phần (ảnh, đường kẻ, sticker, vẽ,
@@ -151,6 +156,7 @@ export class CardStudio {
     this.element.append(this.#topbar(), ...host.notices, this.#body());
     this.#showTab('envelope');
     this.#shortcuts();
+    this.#clipboardShortcuts();
     this.#watchLocale();
   }
 
@@ -161,14 +167,14 @@ export class CardStudio {
       const target = event.target;
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      const field = target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+      const field = target.closest?.(EDITABLE_FIELD);
       const document = this.element.ownerDocument;
       const elementField = field && this.#selection && this.#panelBody.contains(field);
       // Chọn lớp có thể thay bảng thuộc tính và làm focus rơi về body.
       if (!(target instanceof Element) || (!this.element.contains(target) && target !== document.body)) return;
       const editingCard = this.#viewName() !== 'envelope';
       if (!command && !editingCard) return;
-      if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
+      if ([...document.querySelectorAll(OPEN_DIALOG)].some(dialog => dialog.getClientRects().length)) return;
       if (this.#tab === 'draw' && !field && event.key === 'Escape') {
         event.preventDefault();
         this.#showTab(this.#editTab());
@@ -202,32 +208,54 @@ export class CardStudio {
       event.preventDefault();
       control.click();
     }, { signal: this.#signal });
-    // Dán ảnh từ bộ nhớ tạm (ảnh chụp màn hình, ảnh chép từ trang web hay thư viện ảnh): đang chọn một
-    // khung ảnh thì thay ảnh của khung, không thì thêm khung ảnh mới. Dán trong ô nhập vẫn là dán chữ.
-    globalThis.addEventListener('paste', event => {
-      if (event.defaultPrevented) return;
-      const target = event.target;
-      const document = this.element.ownerDocument;
-      if (!(target instanceof Element) || (!this.element.contains(target) && target !== document.body)) return;
-      if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
-      if (this.#viewName() === 'envelope' || this.#tab === 'draw') return;
-      if ([...document.querySelectorAll('dialog[open], [aria-modal="true"]')].some(dialog => dialog.getClientRects().length)) return;
-      const file = [...(event.clipboardData?.files ?? [])].find(item => item.type.startsWith('image/'));
-      if (!file) return;
-      event.preventDefault();
-      this.#editor.cancelPaste();
-      void this.#pasteImage(file);
-    }, { signal: this.#signal });
   }
 
-  async #pasteImage(file) {
+  #clipboardShortcuts() {
+    for (const type of ['copy', 'cut', 'paste']) {
+      globalThis.addEventListener(type, event => {
+        const { target, clipboardData } = event;
+        const { ownerDocument } = this.element;
+        if (event.defaultPrevented || !clipboardData || !(target instanceof Element)
+          || (!this.element.contains(target) && target !== ownerDocument.body)
+          || !this.#editor.element.isConnected || this.#viewName() === 'envelope' || this.#tab === 'draw'
+          || target.closest(EDITABLE_FIELD)
+          || [...ownerDocument.querySelectorAll(OPEN_DIALOG)].some(dialog => dialog.getClientRects().length)) return;
+        if (this.#editor.handleClipboard(event) || type !== 'paste') return;
+        const image = [...clipboardData.files].find(file => file.type.startsWith('image/'));
+        if (image) {
+          event.preventDefault();
+          void this.#pastePhoto(image);
+          return;
+        }
+        const text = clipboardData.getData('text/plain')
+          .replace(/\r\n?/g, '\n')
+          // eslint-disable-next-line no-control-regex -- keep only controls that the card text schema accepts
+          .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
+        if (!text.trim()) return;
+        event.preventDefault();
+        if (text.length > CARD_LIMITS.text) {
+          this.#host.onError(new Error(t('cardStudio.clipboard.textLimit', { count: CARD_LIMITS.text })));
+          return;
+        }
+        this.#api.addElement('text', null, text);
+        this.#setPanelCollapsed(false);
+        this.#editor.element.focus({ preventScroll: true });
+      }, { signal: this.#signal });
+    }
+  }
+
+  async #pastePhoto(file) {
     const model = this.#selection && this.#pageDesign(this.#document().cardStudio).card.elements.find(item => item.id === this.#selection);
     if (model?.type === 'image' && !model.locked && this.#selectedIds.length <= 1) return this.#api.replacePhoto(model.id, file);
+    const target = this.#api.pageKey();
     try {
       const assetId = await this.#host.upload(file);
-      if (!this.#signal.aborted) this.#api.addElement('image', assetId);
+      if (this.#signal.aborted || target !== this.#api.pageKey()) return;
+      this.#api.addElement('image', assetId);
+      this.#setPanelCollapsed(false);
+      this.#editor.element.focus({ preventScroll: true });
     } catch (error) {
-      this.#host.onError(error);
+      if (!this.#signal.aborted) this.#host.onError(error);
     }
   }
 
@@ -700,9 +728,15 @@ export class CardStudio {
         if (previous && previous !== item.props.assetId) releaseUnusedAssets(document, [previous]);
       },
         t('cardStudio.history.element'), merge ? { merge: `element.${id}.${key}` } : undefined),
-      addElement(kind, assetId) {
+      addElement(kind, assetId, pastedText) {
         const current = studio.#document().cardStudio;
         const model = newElement(kind, current);
+        if (pastedText !== undefined) {
+          model.props.text = pastedText;
+          const lines = pastedText.split('\n').reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 24)), 0);
+          model.height = Math.min(460, Math.max(model.height, lines * 40));
+          model.y = (CARD_SIZE.height - model.height) / 2;
+        }
         if (kind === 'image' && !studio.#customPage()) {
           Object.assign(model, freePhotoSlot(studio.#editor.element.querySelector('.cs-card')));
         }
@@ -743,7 +777,7 @@ export class CardStudio {
             model.y = Math.max(24, Math.min(bottom + 16, CARD_SIZE.height - 24 - model.height));
           }
           list.push(model);
-        }, t('cardStudio.history.add'));
+        }, t(pastedText === undefined ? 'cardStudio.history.add' : 'cardStudio.history.paste'));
         if (extraPage) {
           if (!cardPages(studio.#document().cardStudio).some(page => page.id === extraPage)) return;
           studio.#openDetailPage(extraPage);
@@ -1034,6 +1068,14 @@ export class CardStudio {
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
     canvas.addEventListener('keydown', event => this.#zoomShortcut(event), { signal: this.#signal });
     this.#createViews();
+    bindCardBackgroundTap(this.#canvasView, event => this.#cardOpenedFromEnvelope && this.#tab === 'card'
+      && !this.#editor.selected.length && !this.#editor.element.hasAttribute('data-multi-mode')
+      && !(event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+      && [this.#canvasView, this.#editor.element, this.#views.flow].includes(event.target), () => {
+      const source = this.#editor.visibleCardPose();
+      this.#goToStage('envelope', { keepEnvelopeOpen: true });
+      this.#experience.returnCardFrom(source);
+    }, this.#signal);
     const size = new ResizeObserver(() => this.#zoomControl.refresh());
     size.observe(this.#experience.envelope.body);
     this.#signal.addEventListener('abort', () => size.disconnect(), { once: true });
@@ -1060,12 +1102,14 @@ export class CardStudio {
       photoPlaceholder: true,
       text: cardText, initials: cardInitials,
       recipient: document => (document.bindings?.recipientName ? displayRecipient(document) : ''),
-      editItem: (kind, { reveal }) => {
+      editItem: (kind, { reveal, origin } = {}) => {
         if (kind === 'card' && this.#tab === 'effects') return false;
         // Chạm vào thiệp chính trên phong thư: sang phần Thiệp chính để soạn, tab phía trên đổi theo.
         // Thiệp tự phóng to khi Mở thử (reveal) thì vẫn xem như người nhận.
         if (kind === 'card' && !reveal && !ENCLOSURE_TABS.has(this.#tab)) {
+          const source = cardPose(origin);
           this.#goToStage('card', { fromEnvelope: true });
+          this.#editor.showFrom(source);
           return true;
         }
         if (reveal || this.#document().cardStudio.mode === 'invitation') return false;
@@ -1225,14 +1269,14 @@ export class CardStudio {
     this.#editor.select(null);
   }
 
-  #showTab(tab, { keepPanel = false } = {}) {
+  #showTab(tab, { keepPanel = false, keepEnvelopeOpen = false } = {}) {
     const leavingEffects = this.#tab === 'effects' && tab !== 'effects';
     if (leavingEffects) {
       this.#cancelEffectPreview();
       this.#effectPreviewSelection = null;
     }
     // Soạn sticker phong thư cũng cần phong thư đóng, quay mặt trước để kéo đúng chỗ.
-    if (leavingEffects || tab === 'envelope' || tab === 'cover' || tab === 'envelope-stickers') {
+    if (leavingEffects || (tab === 'envelope' && !keepEnvelopeOpen) || tab === 'cover' || tab === 'envelope-stickers') {
       this.#experience.reset({ restoreFocus: !leavingEffects, animateSeal: tab === 'envelope' });
       this.#experience.envelope.rotateTo(0, 0);
     } else this.#experience.closeItem();
@@ -1342,6 +1386,7 @@ export class CardStudio {
   }
 
   #syncView() {
+    this.#editor.cancelEntrance();
     const name = this.#viewName();
     const view = this.#views[name];
     if (name === 'flow' && this.#editor.element.parentElement !== view) view.replaceChildren(this.#editor.element, this.#views.details);
@@ -1398,7 +1443,7 @@ export class CardStudio {
     return ['envelope', 'card'];
   }
 
-  #goToStage(stage, { fromEnvelope = false } = {}) {
+  #goToStage(stage, { fromEnvelope = false, keepEnvelopeOpen = false } = {}) {
     this.#select(null);
     this.#cardOpenedFromEnvelope = fromEnvelope;
     if (this.#pageId === PAPER_ITEM_ID) this.#pageId = 'main';
@@ -1409,10 +1454,10 @@ export class CardStudio {
     const group = groupOf(this.#tab);
     const design = this.#document().cardStudio;
     const twin = STAGE_TWINS[this.#tab];
-    const target = !STAGED_GROUPS.has(group) ? null
+    const target = fromEnvelope || keepEnvelopeOpen || !STAGED_GROUPS.has(group) ? null
       : twin && stageOf(twin) === stage && tabAllowed(twin, design) ? twin
         : GROUPS[group].find(tab => stageOf(tab) === stage && tabAllowed(tab, design));
-    this.#showTab(target ?? stage, { keepPanel: true });
+    this.#showTab(target ?? stage, { keepPanel: true, keepEnvelopeOpen });
     if (this.#viewName() === 'flow') this.#views.flow.scrollTo({ top: 0 });
   }
 
@@ -1727,20 +1772,23 @@ export class CardStudio {
   }
 
   #renderEnvelope(document) {
+    const design = document.cardStudio;
+    if (this.#canvasHint && (this.#tab === 'envelope' || (this.#tab === 'effects' && design.envelope.packaging))) {
+      setText(this.#canvasHint, message(design.envelope.packaging ? 'cardStudio.packaging.studioHint' : 'cardStudio.canvas.envelopeHint'));
+    }
     if (this.#tab !== 'effects') {
       this.#experience.render(document);
       return;
     }
-    const design = document.cardStudio;
-    const opening = cardOpeningEffects(design);
+    const opening = effectiveOpeningEffect(design, element => cardText(document, element));
     const background = cardBackgroundEffect(design);
     const previous = this.#effectPreviewSelection;
     // Undo and remote edits may change the artwork and the opening in the same update.
     const { openEffect, backgroundEffect, ...artwork } = design;
     const content = JSON.stringify([artwork, document.bindings, document.personalization, document.assets]);
     const settings = JSON.stringify([openEffect, backgroundEffect]);
-    this.#effectPreviewSelection = { kind: opening[0], content, settings };
-    const changed = !previous || previous.kind !== opening[0];
+    this.#effectPreviewSelection = { kind: opening, content, settings };
+    const changed = !previous || previous.kind !== opening;
     const reuse = previous?.content === content;
     if (reuse) {
       if (previous.settings === settings) return;
@@ -1751,7 +1799,7 @@ export class CardStudio {
     }
     if (!changed) return;
     this.#cancelEffectPreview();
-    if (!opening.length && !background.kinds.length && !background.assetId) {
+    if (opening === 'none' && !background.kinds.length && !background.assetId) {
       if (reuse) this.#experience.reset({ restoreFocus: false });
       return;
     }
@@ -1839,7 +1887,9 @@ export class CardStudio {
     setAttr(this.#envelopeTools, 'aria-label', message('cardStudio.tab.envelope'));
     this.#closeTool = tool(message('cardStudio.canvas.close'), 'close', () => {
       this.#cancelEffectPreview();
-      if (this.#viewName() === 'envelope') this.#experience.reset({ restoreFocus: false, animateSeal: true });
+      if (this.#viewName() === 'envelope') {
+        if (!this.#experience.closePackage()) this.#experience.reset({ restoreFocus: false, animateSeal: true });
+      }
       else this.#goToStage('envelope');
     }, 'cs-tool--close');
     this.#canvasHint = html('p', 'cs-canvas__hint');

@@ -1,9 +1,10 @@
-import { currentLocale, onLocaleChange } from '../../core/i18n.js';
+import { currentLocale, onLocaleChange, t } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
 
 export const CREATOR_IMAGE_BYTES = 2 * 1024 * 1024;
 export const CREATOR_IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
+export const STUDIO_IMAGE_INPUT_BYTES = 25 * 1024 * 1024;
 
 const words = {
   title: ['Chỉnh ảnh trước khi thêm', 'Adjust image before adding'],
@@ -55,6 +56,7 @@ function pickFile(signal) {
 }
 
 async function decode(file, maxBytes) {
+  if (maxBytes > CREATOR_IMAGE_BYTES && file.size > maxBytes) throw new Error(t('cardStudio.photo.inputLimit'));
   if (!file.size || file.size > maxBytes || !CREATOR_IMAGE_TYPES.split(',').includes(file.type)) throw new Error(label('invalid'));
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const ascii = String.fromCharCode(...bytes);
@@ -62,6 +64,7 @@ async function decode(file, maxBytes) {
     : file.type === 'image/jpeg' ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
       : ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP';
   if (!isImage) throw new Error(label('invalid'));
+  if (file.size > CREATOR_IMAGE_BYTES && await animatedSource(file)) throw new Error(t('cardStudio.photo.stillOnly'));
   let image;
   try { image = await createImageBitmap(file); }
   catch { throw new Error(label('invalid')); }
@@ -70,6 +73,22 @@ async function decode(file, maxBytes) {
     throw new Error(label('dimensions'));
   }
   return image;
+}
+
+async function animatedSource(file) {
+  if (file.type === 'image/webp') {
+    const bytes = new Uint8Array(await file.slice(12, 21).arrayBuffer());
+    return String.fromCharCode(...bytes.slice(0, 4)) === 'VP8X' && Boolean(bytes[8] & 2);
+  }
+  if (file.type !== 'image/png') return false;
+  const bytes = new DataView(await file.arrayBuffer());
+  for (let offset = 8; offset + 12 <= bytes.byteLength;) {
+    const type = bytes.getUint32(offset + 4);
+    if (type === 0x6163544c) return true; // acTL
+    if (type === 0x49444154) return false; // IDAT: acTL must precede the first image data chunk.
+    offset += 12 + bytes.getUint32(offset);
+  }
+  return false;
 }
 
 function cropRect(image, { turn, ratio, zoom, horizontal, vertical }) {
@@ -94,12 +113,12 @@ function draw(canvas, image, options, maxEdge) {
   ctx.drawImage(image, -image.width / 2, -image.height / 2);
 }
 
-async function encode(image, options, maxBytes) {
+async function encode(image, options, maxBytes, type = 'image/png') {
   const canvas = document.createElement('canvas');
   let edge = 1024;
   for (let attempt = 0; attempt < 5; attempt++) {
     draw(canvas, image, options, edge);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, type, .88));
     if (!blob) break;
     if (blob.size <= maxBytes) return blob;
     edge = Math.max(1, Math.floor(Math.max(canvas.width, canvas.height) * Math.min(.9, Math.sqrt(maxBytes / blob.size) * .94)));
@@ -107,19 +126,32 @@ async function encode(image, options, maxBytes) {
   throw new Error(label('encode'));
 }
 
+export async function prepareStudioPhoto(file) {
+  if (file.size <= CREATOR_IMAGE_BYTES) return file;
+  const image = await decode(file, STUDIO_IMAGE_INPUT_BYTES);
+  try {
+    // WebP giữ kênh trong suốt. Trình duyệt không hỗ trợ mã hoá WebP sẽ trả PNG.
+    return await encode(image, { turn: 0, ratio: 'original', zoom: 1, horizontal: .5, vertical: .5 },
+      CREATOR_IMAGE_BYTES / 2, 'image/webp');
+  } finally {
+    image.close();
+  }
+}
+
 // Calling without a file must stay in the original click handler to retain native picker activation.
 export async function editCreatorImage({ file, signal, title, allowLibrary = false, maxBytes = CREATOR_IMAGE_BYTES,
-  trigger = document.activeElement, aspect = 'original' } = {}) {
+  maxInputBytes = maxBytes, trigger = document.activeElement, aspect = 'original' } = {}) {
   if (signal?.aborted) return null;
   let selected = file ?? await pickFile(signal);
   if (!selected || signal?.aborted) return null;
   // Ảnh chụp điện thoại thường quá 2 MB: thu nhỏ trên máy trước khi mở khung chỉnh.
-  if (selected.size > CREATOR_IMAGE_BYTES || !CREATOR_IMAGE_TYPES.split(',').includes(selected.type)) {
+  if (selected.size > STUDIO_IMAGE_INPUT_BYTES) throw new Error(t('cardStudio.photo.inputLimit'));
+  if (!CREATOR_IMAGE_TYPES.split(',').includes(selected.type) || (maxInputBytes <= CREATOR_IMAGE_BYTES && selected.size > CREATOR_IMAGE_BYTES)) {
     const { fitImageForUpload } = await import('../../ui/fit-image.js');
     selected = await fitImageForUpload(selected) ?? selected;
     if (signal?.aborted) return null;
   }
-  const image = await decode(selected, Math.min(maxBytes, CREATOR_IMAGE_BYTES));
+  const image = await decode(selected, Math.min(maxInputBytes, STUDIO_IMAGE_INPUT_BYTES));
   if (signal?.aborted) { image.close(); return null; }
 
   return new Promise(resolve => {
@@ -208,7 +240,8 @@ export async function editCreatorImage({ file, signal, title, allowLibrary = fal
       failure = '';
       render();
       try {
-        const blob = await encode(image, options, Math.min(maxBytes, CREATOR_IMAGE_BYTES));
+        const encodedLimit = selected.size > CREATOR_IMAGE_BYTES ? CREATOR_IMAGE_BYTES / 2 : CREATOR_IMAGE_BYTES;
+        const blob = await encode(image, options, Math.min(maxBytes, encodedLimit));
         if (!dialog.open || signal?.aborted) return;
         const name = (selected.name || 'image').replace(/\.[^.]*$/u, '') + '.png';
         result = { file: new File([blob], name, { type: 'image/png' }), destination };

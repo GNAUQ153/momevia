@@ -1,7 +1,8 @@
 import { surfaceControl } from './surface-control.js';
 import { t } from '../../../../core/i18n.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
-import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, cardPages, CARD_CHOICES, CARD_PICKS, CARD_SIZE, ENVELOPE_SIZE, cardTemplate, elementId, itemRotation, pageViewCard, stickerById } from '../../../../shared/card-studio/index.js';
+import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_CHOICES, CARD_PICKS, CARD_SIZE, ENVELOPE_SIZE, cardTemplate, elementId, itemRotation, stickerById } from '../../../../shared/card-studio/index.js';
+import { availableOpeningEffects, effectiveOpeningEffect, openingCardPage } from '../../../../shared/card-studio/opening-effects.js';
 import { effectThumbnail } from '../../render/ambience.js';
 import { html } from '../../render/paint.js';
 import { ControlSet, choiceMenu, choices, section, slider, swatches, textInput, toggle } from '../controls.js';
@@ -13,6 +14,81 @@ import { cardPanel, shapesPanel, cardUtilitiesPanel, layersPanel, customPagePane
 import { itemsPanel, giftPanel, countdownPanel, loosePaperPanel } from './enclosure-panel.js';
 import { decorPanel, stickerLibrary, stickersPanel } from './sticker-panel.js';
 import { videoPanel, musicPanel, soundPanel, photoPanel } from './media-panel.js';
+import { PACKAGING_KINDS, PACKAGING_PRESETS, packagingColors, packagingPreset } from '../../../../shared/card-studio/packaging.js';
+import { colourPackage, packageArtwork } from '../../render/packaging.js';
+
+function packagingControls(api, set) {
+  const kind = design => packagingPreset(design.envelope.packaging)?.kind ?? 'envelope';
+  const finishes = key => PACKAGING_PRESETS.filter(preset => preset.kind === key);
+  const thumbnails = PACKAGING_KINDS.map(key => {
+    const preset = finishes(key)[0];
+    const { art } = packageArtwork(preset);
+    const frame = html('span', 'cs-package__sample', art);
+    frame.setAttribute('aria-hidden', 'true');
+    return { key, preset, art, frame };
+  });
+  const envelopeFrame = html('span', 'cs-package__envelope-photo');
+  envelopeFrame.setAttribute('aria-hidden', 'true');
+  let envelopeSignature;
+  const swatchPreview = colors => html('span', 'cs-package__palette', ...[colors[0], colors[2], colors[3]].map(color => {
+    const sample = html('span');
+    sample.style.backgroundColor = color;
+    return sample;
+  }));
+  const choose = (id, followCard = false) => api.update(design => {
+    const mode = followCard ? 'card' : undefined;
+    if (design.envelope.packaging === id && design.envelope.packagingPalette === mode) return;
+    if (id) design.envelope.packaging = id;
+    else delete design.envelope.packaging;
+    if (mode) design.envelope.packagingPalette = mode;
+    else delete design.envelope.packagingPalette;
+    delete design.envelope.packagingColor;
+  }, t('cardStudio.packaging.label'), { merge: 'envelope.packaging' });
+  const type = choices({ label: t('cardStudio.packaging.label'), columns: 3,
+    options: [['envelope', t('cardStudio.packaging.kind.envelope'), envelopeFrame],
+      ...thumbnails.map(({ key, frame }) => [key, t(`cardStudio.packaging.kind.${key}`), frame])],
+    read: kind, write: key => { if (key !== kind(api.design())) choose(finishes(key)[0]?.id, key !== 'envelope'); } });
+  const picker = set.add({ node: type.node, update(design) {
+    type.update(design);
+    const { shape, color, material, texture } = design.envelope;
+    const signature = [shape, color, material, texture].join('|');
+    if (signature !== envelopeSignature) {
+      envelopeSignature = signature;
+      envelopeFrame.replaceChildren(shapeArt(shape, design.envelope));
+    }
+    for (const { key, preset, art } of thumbnails) {
+      const active = kind(design) === key;
+      const selection = active ? design : { ...design, envelope: { ...design.envelope, packagingPalette: 'card', packagingColor: undefined } };
+      colourPackage(art, packagingColors(active ? packagingPreset(design.envelope.packaging) : preset, selection));
+    }
+  } });
+  const variants = PACKAGING_KINDS.map(key => {
+    const presets = finishes(key);
+    const design = api.design();
+    const match = packagingColors(presets[0], { ...design, envelope: { ...design.envelope, packagingPalette: 'card', packagingColor: undefined } });
+    const palettePicker = choices({ label: t('cardStudio.packaging.finishLabel'), columns: 3,
+      options: [['card', t('cardStudio.packaging.matchCard'), swatchPreview(match)],
+        ...presets.map(preset => [preset.id, t(`cardStudio.packaging.finish.${preset.id}`), swatchPreview(preset.colors)])],
+      read: current => current.envelope.packagingPalette ?? current.envelope.packaging,
+      write: value => choose(value === 'card' ? api.design().envelope.packaging : value, value === 'card'),
+      hint: key === 'book' ? t('cardStudio.packaging.bookPages') : undefined });
+    return set.add({ node: palettePicker.node, update(design) {
+      palettePicker.node.hidden = kind(design) !== key;
+      palettePicker.update(design);
+    } });
+  });
+  const color = swatches({ label: t('cardStudio.packaging.color'), colors: palette(...PACKAGING_PRESETS.map(preset => preset.colors[0])),
+    custom: t('cardStudio.color.custom'), read: design => {
+      const preset = packagingPreset(design.envelope.packaging);
+      return preset ? packagingColors(preset, design)[0] : design.envelope.color;
+    },
+    write: value => api.update(design => { design.envelope.packagingColor = value; }, t('cardStudio.packaging.color'), { merge: 'envelope.packagingColor' }) });
+  const options = set.add({ node: color.node, update(design) {
+    color.node.hidden = kind(design) === 'envelope';
+    if (!color.node.hidden) color.update(design);
+  } });
+  return section(null, picker, ...variants, options);
+}
 
 function envelopePanel(api, set) {
   const label = t('cardStudio.history.envelope');
@@ -21,10 +97,10 @@ function envelopePanel(api, set) {
   const patternColor = swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.envelope.patternColor), custom: t('cardStudio.color.custom'),
     read: design => design.envelope.patternColor, write: write('patternColor') });
   // Bốn nhóm nhỏ thay cho một cột dài: Giấy, Chất liệu, Họa tiết, Lớp lót.
-  return [panelGroups('envelope', {
+  const envelopeOptions = panelGroups('envelope', {
     paper: () => [section(null,
       surfaceControl(api, set, 'envelope'),
-      set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value)]),
+      set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value, api.design().envelope)]),
         read: design => design.envelope.shape, write: write('shape') })),
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
@@ -39,7 +115,10 @@ function envelopePanel(api, set) {
         patternColor.update(design);
       } }))],
     liner: () => [surfaceControl(api, set, 'liner', { open: true }), ...linerPanel(api, set)],
-  })];
+  });
+  envelopeOptions.classList.add('cs-packaging-envelope-options');
+  set.add({ node: envelopeOptions, update(design) { envelopeOptions.hidden = Boolean(design.envelope.packaging); } });
+  return [packagingControls(api, set), envelopeOptions];
 }
 
 // Niêm phong: kiểu niêm, màu; biểu tượng (và chữ viết tắt) chỉ có ở kiểu sticker tròn.
@@ -109,7 +188,9 @@ function effectsPanel(api, set) {
     [kind, ambient && kind === 'petals' ? t('cardStudio.effects.fallingPetals') : name, effectThumbnail(kind, ambient)]));
   // Cường độ lưu trong khoảng [1, 3] (thiệp cũ: 1, 2, 3); thanh kéo hiện liên tục 0–100%.
   const toPercent = value => Math.round((value - 1) * 50);
-  const opening = design => cardOpeningEffects(design)[0] ?? 'none';
+  const savedOpening = design => cardOpeningEffects(design)[0] ?? 'none';
+  const opening = design => effectiveOpeningEffect(design, api.text);
+  const available = design => availableOpeningEffects(design, api.text);
   const intensity = (field, read) => {
     const format = percent => percent ? `${percent}%` : t('cardStudio.effects.lightest');
     const control = slider({ label: t('cardStudio.effects.intensity'), min: 0, max: 100,
@@ -123,11 +204,14 @@ function effectsPanel(api, set) {
       input.setAttribute('aria-valuetext', format(toPercent(read(design))));
     } });
   };
-  const entryPage = design => design.mode === 'invitation' ? 'main' : design.items.card.pageId ?? cardPages(design)[0].id;
   const addText = createButton({ class: 'cs-effect-help__action' }, t('cardStudio.effects.addText'));
-  addText.addEventListener('click', () => api.selectPage(entryPage(api.design())));
+  addText.addEventListener('click', () => api.selectPage(openingCardPage(api.design())));
   const help = html('div', 'cs-effect-help', html('span', '', t('cardStudio.effects.inkHint')), addText);
   const riseHint = html('div', 'cs-effect-help', t('cardStudio.effects.riseHint'));
+  const packageHint = html('div', 'cs-effect-help', t('cardStudio.effects.packageHint'));
+  const savedHint = html('div', 'cs-effect-help');
+  savedHint.setAttribute('role', 'status');
+  const openingOptions = options(OPENING_EFFECTS);
   const selectOpening = write('openEffect', 'kind');
   const background = choices({ label: t('cardStudio.effects.background'), multiple: true, columns: 2,
     options: options(AMBIENT_EFFECTS, true), read: design => cardBackgroundEffect(design).kinds,
@@ -152,16 +236,25 @@ function effectsPanel(api, set) {
   return [html('div', 'cs-effects',
     api.cardPlan()?.settings.lockedEffects.length ? planNote(api, 'cardStudio.plan.effectsNote') : null,
     section(null,
-      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: options(OPENING_EFFECTS),
-        read: opening, closeOnSelect: false, write: value => {
-          if (opening(api.design()) === value) api.previewOpening();
+      set.add(markPlanChoices(choiceMenu({ label: t('cardStudio.effects.opening'), options: openingOptions,
+        read: opening, available, closeOnSelect: false, write: value => {
+          const design = api.design();
+          if (!available(design).includes(value)) return;
+          if (savedOpening(design) === value) api.previewOpening();
           else selectOpening(value);
         } }), api, 'effect')),
       set.add({ node: help, update(design) {
-        help.hidden = opening(design) !== 'ink-reveal' || pageViewCard(design, entryPage(design)).elements
-          .some(item => item.type === 'text' && !item.hidden && api.text(item)?.trim());
+        help.hidden = Boolean(packagingPreset(design.envelope.packaging)) || !design.items.card.enabled || available(design).includes('ink-reveal');
       } }),
       set.add({ node: riseHint, update(design) { riseHint.hidden = opening(design) !== 'rise-spin'; } }),
+      set.add({ node: packageHint, update(design) { packageHint.hidden = !packagingPreset(design.envelope.packaging); } }),
+      set.add({ node: savedHint, update(design) {
+        const kind = savedOpening(design);
+        savedHint.hidden = kind === opening(design);
+        savedHint.textContent = savedHint.hidden ? '' : t('cardStudio.effects.savedOpening', {
+          effect: openingOptions.find(([value]) => value === kind)?.[1] ?? t(`cardStudio.option.effect.${kind}`),
+        });
+      } }),
       intensity('openEffect', design => design.openEffect.intensity),
       set.add(toggle({ label: t('cardStudio.effects.sound'), read: design => design.openEffect.sound, write: write('openEffect', 'sound') }))),
     section(null,

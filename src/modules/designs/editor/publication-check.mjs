@@ -1,5 +1,6 @@
 import { requireNamingEnabled } from '../../gifts/recipients.mjs';
 import { validateDocument, assetIds } from '../../../../web/js/shared/canvas/index.js';
+import { messageBindingLimit } from '../../../../web/js/shared/canvas/schema.js';
 import { PREDICTION_KIND } from '../../../../web/js/shared/canvas/scene/prediction.js';
 import { invitationTimingIssue } from '../../../../web/js/shared/canvas/scene/invitation.js';
 import { visibleBindingKeys } from '../../../../web/js/shared/canvas/scene/personalization.js';
@@ -62,7 +63,7 @@ export async function checkPublication(design, { getAsset, assetExists, config, 
   const values = design.document.bindings;
   const predictionStory = elements.some(e => e.type === 'interaction' && e.props.kind === PREDICTION_KIND && e.visible !== false && e.opacity !== 0);
   const visibleBindings = visibleBindingKeys(document);
-  for (const [key, max] of [['recipientName', 60], ['senderName', 60], ['message', 1000]]) {
+  for (const [key, max] of [['recipientName', 60], ['senderName', 60], ['message', messageBindingLimit(document)]]) {
     if (key === 'recipientName' && (delivery || (document.personalization && document.personalization.mode !== 'manual'))) continue;
     // Gửi ẩn danh: máy chủ thay tên người gửi bằng bí danh nên không bắt buộc nhập tên.
     if (key === 'senderName' && anonymous) continue;

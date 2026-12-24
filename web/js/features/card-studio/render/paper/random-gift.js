@@ -13,8 +13,8 @@ const CONFETTI = ['#f4cf78', '#e9a7a2', '#a9cbb1', '#bdb4dd', '#f3b996', '#fffff
  * Pháo giấy bung từ một điểm trong `host` (toạ độ tính theo host), tự gỡ khi rơi xong.
  * Không chạy khi người xem bật giảm chuyển động.
  */
-export function confettiBurst(host, { x = .5, y = .5, count = 44, colors = CONFETTI, spread = 1 } = {}) {
-  if (reduced() || !host.isConnected) return;
+export function confettiBurst(host, { x = .5, y = .5, count = 44, colors = CONFETTI, spread = 1, signal } = {}) {
+  if (!count || reduced() || signal?.aborted || !host.isConnected) return;
   const layer = html('span', 'cs-confetti');
   layer.setAttribute('aria-hidden', 'true');
   layer.style.setProperty('--burst-x', x * 100 + '%');
@@ -36,9 +36,15 @@ export function confettiBurst(host, { x = .5, y = .5, count = 44, colors = CONFE
       { transform: move(0, 0, 0, .3), opacity: 1 },
       { transform: move(dx, dy, spin * .6), opacity: 1, offset: .55 },
       { transform: move(dx * 1.1, dy + size * .32, spin), opacity: 0 },
-    ], { duration: 1150 + Math.random() * 650, easing: 'cubic-bezier(.16, .84, .3, 1)', fill: 'forwards' }).finished);
+    ], { duration: 1150 + Math.random() * 650, easing: 'cubic-bezier(.16, .84, .3, 1)', fill: 'forwards' }));
   }
-  void Promise.allSettled(falls).then(() => layer.remove());
+  const stop = () => {
+    signal?.removeEventListener('abort', stop);
+    for (const fall of falls) fall.cancel();
+    layer.remove();
+  };
+  signal?.addEventListener('abort', stop, { once: true });
+  return Promise.allSettled(falls.map(fall => fall.finished)).then(stop);
 }
 
 function prizeFace(prize, assetUrl, illustrated = false) {
@@ -136,7 +142,7 @@ function prizeSequence(prizes, assetUrl, mode, mystery) {
  * Random Gift. `celebrate`: người nhận trúng quà thì pháo giấy bung và món trúng bật lên (khung xem, Hộp quà).
  * `mystery`: thẻ quà úp cho tới lượt quay đầu. `onWin(prize)`: gọi sau khi lộ món trúng.
  */
-export function renderRandomGift(props, { interactive, editing, assetUrl, celebrate = false, mystery = false, onWin }) {
+export function renderRandomGift(props, { interactive, editing, assetUrl, celebrate = false, mystery = false, onWin, recipientGift }) {
   const { mode } = props;
   const prizes = prizeGroups(props.prizes);
   const visual = prizes.length ? (mode === 'wheel' ? wheel(prizes, assetUrl) : prizeSequence(prizes, assetUrl, mode, mystery)) : null;
@@ -157,17 +163,25 @@ export function renderRandomGift(props, { interactive, editing, assetUrl, celebr
       const winner = drawPrize(prizes);
       result.replaceChildren();
       try {
-        await visual.spin(winner, !globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        const move = visual.spin(winner, !reduced() && (recipientGift?.motion() ?? true));
+        if (recipientGift) {
+          try { await recipientGift.wait(move); }
+          catch {
+            for (const animation of visual.node.getAnimations({ subtree: true })) animation.cancel();
+            await visual.spin(winner, false);
+          }
+        } else await move;
       } finally {
         result.replaceChildren(html('span', 'cs-prize-result__label', label('winner')), prizeFace(winner, assetUrl));
         trigger.removeAttribute('aria-busy');
         trigger.textContent = spinLabel;
       }
-      if (celebrate && !editing) {
+      if (celebrate && !editing && (recipientGift?.motion() ?? true)) {
         root.classList.remove('is-won');
         void root.offsetWidth;
         root.classList.add('is-won');
-        confettiBurst(root, { y: .42 });
+        if (recipientGift) recipientGift.celebrate(root, { y: .42 });
+        else void confettiBurst(root, { y: .42 });
       }
       onWin?.(winner);
     });

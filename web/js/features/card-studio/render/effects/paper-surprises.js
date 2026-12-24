@@ -95,7 +95,7 @@ function smoothFlight(poses) {
   return [...frames, poses.at(-1)];
 }
 
-export function playPaperSurprise(host, design, signal) {
+export function playPaperSurprise(host, design, signal, limit = Infinity) {
   const { kind, intensity } = design.openEffect;
   const effect = surprises[kind];
   if (!effect) return false;
@@ -114,7 +114,8 @@ export function playPaperSurprise(host, design, signal) {
     layer.remove();
   }
   const paired = kind === 'star-fountains';
-  const count = Math.round(effect.count * (.6 + intensity * .4) / (paired ? 2 : 1)) * (paired ? 2 : 1);
+  const group = paired ? 2 : 1;
+  const count = group * Math.min(Math.floor(limit / group), Math.round(effect.count * (.6 + intensity * .4) / group));
   host.append(layer);
   for (let index = 0; index < count; index++) {
     const foil = svg('svg', { viewBox: '0 0 24 24', width: effect.size, height: effect.size, 'aria-hidden': 'true' },

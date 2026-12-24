@@ -36,7 +36,7 @@ export function turnPage(previous, current, kind, direction, peek) {
   return enter;
 }
 
-export function bindPageSwipe(art, holder, pages, index, go, preview) {
+export function bindPageSwipe(art, holder, pages, index, go, preview, transition = page => page?.transition, disposePreview) {
   let drag;
   const release = (event, cancel = false) => {
     if (!drag || event.pointerId !== drag.id) return;
@@ -49,13 +49,15 @@ export function bindPageSwipe(art, holder, pages, index, go, preview) {
       return;
     }
     under?.remove();
+    if (under) disposePreview?.();
     const start = holder.style.transform;
     holder.style.transform = '';
     if (start && !reduced()) holder.animate([{ transform: start }, { transform: 'none' }], { duration: 180, easing: curve });
   };
   art.classList.add('cs-swipe-pages');
   art.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || event.target.closest('input,button,a,video,audio,select,textarea,[contenteditable],.cs-el--utility,.cs-el--randomGift,.cs-message-reader')) return;
+    if (art.hasAttribute('data-zoomed') || !event.isPrimary || event.button !== 0
+      || event.target.closest('input,button,a,video,audio,select,textarea,[contenteditable],.cs-el__text,.cs-el--utility,.cs-el--randomGift,.cs-message-reader')) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, width: holder.offsetWidth };
   });
   art.addEventListener('pointermove', event => {
@@ -72,12 +74,14 @@ export function bindPageSwipe(art, holder, pages, index, go, preview) {
     const next = pages[index + direction];
     if (drag.direction !== direction) {
       drag.under?.remove();
+      if (drag.under) disposePreview?.();
       drag.under = null;
       holder.style.transform = '';
       drag.direction = direction;
     }
-    if (reduced() || !next?.transition || next.transition === 'none') return;
-    const stack = next.transition === 'stack';
+    const effect = transition(next);
+    if (reduced() || !effect || effect === 'none') return;
+    const stack = effect === 'stack';
     if (stack) {
       if (!drag.under) {
         drag.under = preview(next.id);

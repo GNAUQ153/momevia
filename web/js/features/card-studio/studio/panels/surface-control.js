@@ -3,7 +3,7 @@ import { playEffectFrames } from '../../render/effect-frames.js';
 import { t } from '../../../../core/i18n.js';
 import { icon } from '../icons.js';
 import { clearBackgroundImageEffect, clearSurfaceImage } from '../../../../shared/card-studio/model.js';
-import { editCreatorImage } from '../../../creator/image-editor.js';
+import { editCreatorImage, STUDIO_IMAGE_INPUT_BYTES } from '../../../creator/image-editor.js';
 import { html } from '../../render/paint.js';
 import { button, choices, slider } from '../controls.js';
 
@@ -82,7 +82,7 @@ function uploadAction(api, host, title, apply) {
     const page = api.pageKey();
     const current = () => !signal.aborted && !api.signal.aborted && host.isConnected && api.pageKey() === page;
     try {
-      const result = await editCreatorImage({ file, title, signal });
+      const result = await editCreatorImage({ file, title, signal, maxInputBytes: STUDIO_IMAGE_INPUT_BYTES });
       if (result && current()) await apply(result.file, current);
     } catch (error) {
       if (current()) api.reportError(error);

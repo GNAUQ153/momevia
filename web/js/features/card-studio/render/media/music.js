@@ -24,6 +24,7 @@ export class CardMusic {
   #active = false;
   #muted = false;
   #startMuted = false;
+  #suspended = false;
   #holders = new Set();
 
   constructor(labels, signal) {
@@ -86,6 +87,20 @@ export class CardMusic {
     this.#sync();
   }
 
+  setSuspended(suspended) {
+    this.#suspended = suspended;
+    if (suspended) this.#audio?.pause();
+    else this.#play();
+  }
+
+  dispose() {
+    this.stop();
+    if (!this.#audio) return;
+    this.#audio.removeAttribute('src');
+    this.#audio.load();
+    this.#audio = null;
+  }
+
   /** Âm thanh hoặc video khác trong thiệp bắt đầu phát: nhạc nền nhường. */
   hold(media) {
     if (media === this.#audio) return;
@@ -100,7 +115,7 @@ export class CardMusic {
 
   #play() {
     const audio = this.#audio;
-    if (!audio || !this.#active || this.#muted || this.#holders.size || !audio.paused) return;
+    if (!audio || !this.#active || this.#suspended || this.#muted || this.#holders.size || !audio.paused) return;
     // Trình duyệt chặn tự phát (chưa có lần chạm): hiện nút ở trạng thái tắt để người nhận bấm bật.
     void audio.play().catch(error => {
       if (error.name === 'AbortError' || audio !== this.#audio) return;

@@ -5,6 +5,9 @@ import { ENVELOPE_SIZE, STICKER_IDS, stickerById, studioStickerReference } from 
 import { FLAPS, MOMEVIA_MARK, flapSvg, onFlap, pocketSvg, renderSeal } from '../../../web/js/shared/card-studio/render/envelope-art.js';
 import { SVG_NS, svg } from '../../../web/js/shared/card-studio/render/paint.js';
 import { renderSticker } from '../../../web/js/shared/card-studio/render/sticker.js';
+import { packagingCover } from '../../../web/js/shared/card-studio/render/packaging-cover.js';
+import { PACKAGING_OPENINGS, SCROLL_ROLL_ART, packagingColors, packagingPreset } from '../../../web/js/shared/card-studio/packaging.js';
+import { envelopeSurfaceStickers } from '../../../web/js/shared/card-studio/templates.js';
 import { ANIMAL_SKINS, skinAsset } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { shareBackground } from './share-background.mjs';
 
@@ -18,7 +21,7 @@ const legacyPalettes = {
 const builtInArt = new Set([
   ...STICKER_IDS.map(id => stickerById(id)?.src).filter(Boolean),
   ...Object.keys(ANIMAL_SKINS).map(skinAsset),
-  MOMEVIA_MARK, '/assets/card-studio/seals/rose-relief.webp',
+  MOMEVIA_MARK, SCROLL_ROLL_ART, '/assets/card-studio/seals/rose-relief.webp',
   '/assets/card-studio/patterns/leopard.webp', '/assets/card-studio/patterns/leopard-bold.webp',
   '/assets/card-studio/patterns/leopard-wine.webp', '/assets/envelope-studio/original-seven/birthday-dinner/dinner-liner.svg',
 ]);
@@ -64,27 +67,34 @@ function sealSvg(seal, y) {
   return place(mark, (ENVELOPE_SIZE.width - width) / 2, y - height / 2, width, height);
 }
 
-function envelopeSvg({ envelope, background, seal }, media) {
+function envelopeSvg(design, media) {
+  const { envelope, background, seal } = design;
   const defs = svg('defs', {}, svg('radialGradient', { id: 'shadow' },
     svg('stop', { 'stop-color': '#211618', 'stop-opacity': .41 }),
     svg('stop', { offset: .6, 'stop-color': '#2a1e1f', 'stop-opacity': .16 }),
     svg('stop', { offset: 1, 'stop-color': '#2a1e1f', 'stop-opacity': 0 })));
   const { width, height } = ENVELOPE_SIZE;
+  const preset = packagingPreset(envelope.packaging);
   const pocket = [], flap = [];
-  for (const model of envelope.stickers) {
+  for (const model of envelopeSurfaceStickers(design, Boolean(preset))) {
     if (model.hidden) continue;
     const art = stickerSvg(model, media);
     if (art) (onFlap(envelope.shape, model) ? flap : pocket).push(art);
   }
   // Same centered, closed layout as the player. No address, insert, hint or controls.
   const scale = Math.min(540, bounds.width * .86, bounds.height / 1.35) / width;
-  const transform = `translate(${bounds.width / 2} ${bounds.height / 2}) scale(${scale}) translate(${-width / 2} ${-height / 2})`;
+  const rolled = preset?.kind === 'scroll';
+  const transform = `translate(${bounds.width / 2} ${bounds.height / 2}) scale(${scale}) translate(${-width / 2} ${rolled ? -100 : -height / 2})`;
+  const [x, y, w, h] = preset ? PACKAGING_OPENINGS[preset.kind].face : [];
+  const decorations = preset ? svg('g', { transform: `translate(${(x + w * .04) * width} ${(y + h * .04) * height}) scale(${w * .92} ${h * .92})` }, ...pocket, ...flap) : null;
   const front = svg('g', { transform },
-    svg('ellipse', { cx: width / 2, cy: height, rx: width * .52, ry: width * .08, fill: 'url(#shadow)' }),
-    svg('rect', { width, height, rx: 8, fill: envelope.color }),
-    place(pocketSvg(envelope), 0, 0, width, height), ...pocket,
-    place(flapSvg(envelope), 0, 0, width, height), ...flap,
-    sealSvg(seal, height * FLAPS[envelope.shape].seal));
+    svg('ellipse', { cx: width / 2, cy: rolled ? 123 : height, rx: width * (rolled ? .28 : .52), ry: width * (rolled ? .02 : .08), fill: 'url(#shadow)' }),
+    ...(preset ? [packagingCover(preset, packagingColors(preset, design)), decorations] : [
+      svg('rect', { width, height, rx: 8, fill: envelope.color }),
+      place(pocketSvg(envelope), 0, 0, width, height), ...pocket,
+      place(flapSvg(envelope), 0, 0, width, height), ...flap,
+      sealSvg(seal, height * FLAPS[envelope.shape].seal),
+    ]));
   return svg('svg', { xmlns: SVG_NS, ...bounds }, defs, ...shareBackground(defs, background, bounds), front);
 }
 

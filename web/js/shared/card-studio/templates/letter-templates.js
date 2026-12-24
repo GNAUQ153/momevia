@@ -1,0 +1,46 @@
+import { text, shape, sticker } from './template-elements.js';
+
+export const letterTemplates = [
+  {
+    id: 'gratitude-post', mode: 'greeting', themes: ['gratitude', 'cutout-flowers'],
+    messageKey: 'cardStudio.template.gratitude-post.message',
+    envelope: { shape: 'classic', color: '#98bebb', material: 'cotton', texture: 'grain', pattern: 'none', patternColor: '#23605b',
+      stickers: [sticker(410, 225, 148, 'cutout-13-butter-yellow-blossom', 12)] },
+    liner: { color: '#fff0c8', pattern: 'trellis', patternColor: '#a75739' },
+    seal: { kind: 'wax', color: '#a64034', mark: 'flower', text: '' },
+    openEffect: { kind: 'petals', intensity: 1, sound: true },
+    background: { kind: 'paper', color: '#f5e8c2', accent: '#86b9ae' },
+    card: { paper: '#fff7db', material: 'cotton', texture: 'fiber', pattern: 'none', patternColor: '#86b9ae', border: 'double', borderColor: '#25615c',
+      elements: copy => [
+        sticker(259, 56, 82, 'daisy', -10),
+        text(58, 155, 484, 100, { text: copy('headline'), font: 'display', size: 47, align: 'center', color: '#893b30', lineHeight: 1.05 }),
+        shape(226, 261, 148, 10, { shape: 'divider', stroke: '#25615c', strokeWidth: 2 }),
+        text(66, 294, 468, 60, { text: '', font: 'italic', size: 34, align: 'center', color: '#235952', binding: 'recipientName' }),
+        text(77, 372, 446, 224, { text: '', font: 'serif', size: 26, align: 'center', color: '#332d25', binding: 'message', lineHeight: 1.55 }),
+        text(185, 617, 230, 52, { text: '', font: 'italic', size: 30, align: 'center', color: '#893b30', binding: 'senderName' }),
+        sticker(86, 673, 114, 'cutout-13-butter-yellow-blossom', -18),
+        sticker(206, 680, 113, 'pressed-fern-bookmark', -16),
+        sticker(388, 693, 94, 'cutout-22-sage-butterfly', 16),
+      ] },
+  },
+  {
+    id: 'long-love-letter', mode: 'greeting', themes: ['long-letter', 'cutout-romance'],
+    messageKey: 'cardStudio.template.long-love-letter.message',
+    envelope: { shape: 'pointed', color: '#b66878', material: 'linen', texture: 'grain', pattern: 'none', patternColor: '#742340',
+      stickers: [sticker(428, 248, 142, 'bundled-letters', 9)] },
+    liner: { color: '#efccd8', pattern: 'stripe', patternColor: '#8a3b56' },
+    seal: { kind: 'wax', color: '#73213c', mark: 'heart', text: '' },
+    openEffect: { kind: 'hearts', intensity: 1, sound: true },
+    background: { kind: 'paper', color: '#ead9ec', accent: '#a56077' },
+    card: { paper: '#fff6ed', material: 'linen', texture: 'grain', pattern: 'none', patternColor: '#e4bccc', border: 'fine', borderColor: '#9f5567',
+      elements: copy => [
+        sticker(430, 63, 108, 'cutout-46-fingerprint-heart', 9),
+        text(60, 73, 360, 104, { text: copy('headline'), font: 'italic', size: 47, align: 'left', color: '#742340', lineHeight: 1.05 }),
+        shape(60, 190, 480, 6, { shape: 'line', stroke: '#97616e', strokeWidth: 2 }),
+        text(64, 212, 470, 60, { text: '', font: 'italic', size: 34, align: 'left', color: '#742340', binding: 'recipientName' }),
+        text(64, 295, 470, 385, { text: '', font: 'serif', size: 27, align: 'left', color: '#382631', binding: 'message', lineHeight: 1.55 }),
+        sticker(66, 699, 91, 'crimson-rose-seal', -12),
+        text(193, 709, 340, 62, { text: '', font: 'italic', size: 32, align: 'right', color: '#742340', binding: 'senderName' }),
+      ] },
+  },
+];

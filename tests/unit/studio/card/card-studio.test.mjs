@@ -13,6 +13,8 @@ import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/oc
 import { letteringFonts } from '../../../../web/js/shared/card-studio/media/fonts.js';
 import { CARD_PICKS, OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
 import { RETIRED_SKINS, forgetRemovedPrints } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
+import { availableOpeningEffects, effectiveOpeningEffect } from '../../../../web/js/shared/card-studio/opening-effects.js';
+import { PACKAGING_PRESETS } from '../../../../web/js/shared/card-studio/packaging.js';
 import { CARD_FONTS } from '../../../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../../../web/js/shared/card-studio/random-gift.js';
@@ -36,6 +38,41 @@ function documentWith(design) {
   document.cardStudio = design;
   return document;
 }
+
+test('Packaging finishes and custom colour survive validation and public projection', () => {
+  const document = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));
+  const envelope = document.cardStudio.envelope;
+  const original = structuredClone(envelope);
+  for (const preset of PACKAGING_PRESETS) {
+    envelope.packaging = preset.id;
+    envelope.packagingColor = '#803c60';
+    assert.equal(validateDocument(document).cardStudio.envelope.packaging, preset.id);
+    assert.equal(publicDocument(document).cardStudio.envelope.packagingColor, '#803c60');
+    for (const key of [`cardStudio.packaging.finish.${preset.id}`, `cardStudio.packaging.open.${preset.kind}`]) {
+      assert(vi[key] && en[key], key);
+    }
+  }
+  envelope.packaging = 'unknown-package';
+  assert.throws(() => validateDocument(document), /envelope\.packaging/);
+  delete envelope.packaging;
+  assert.doesNotThrow(() => validateDocument(document));
+  delete envelope.packagingColor;
+  assert.deepEqual(envelope, original);
+});
+
+test('Text links survive publication and reject unsafe destinations', () => {
+  const document = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));
+  const layer = document.cardStudio.card.elements.find(element => element.props.binding === 'message');
+  const id = layer.id;
+  layer.props.link = 'https://example.test/event?day=1#location';
+  assert.equal(publicDocument(document).cardStudio.card.elements.find(element => element.id === id).props.link, layer.props.link);
+  for (const link of ['javascript:alert(1)', 'data:text/html,hello', '//example.test', 'https://a.test@b.test', 'https://a.test/\npage']) {
+    layer.props.link = link;
+    assert.throws(() => validateDocument(document), /props\.link/);
+  }
+  delete layer.props.link;
+  assert.doesNotThrow(() => validateDocument(document));
+});
 
 test('Animal prints survive publication on paper, liners, frames and backgrounds and render in share images', async () => {
   const catalog = studioCatalogDefaults();
@@ -169,6 +206,36 @@ test('Multiple opening effects are preserved in published cards and validated', 
   assert.throws(() => validateDocument(doc), /openEffect.kinds/);
 });
 
+test('Opening compatibility uses package, front card and visible resolved text without changing the saved effect', () => {
+  for (const mode of ['greeting', 'invitation']) {
+    const design = createCardDesign({ mode });
+    design.openEffect.kind = 'petals-spiral';
+    for (const preset of PACKAGING_PRESETS) {
+      design.envelope.packaging = preset.id;
+      assert.deepEqual(availableOpeningEffects(design), ['none', 'confetti', 'sparkles', 'hearts']);
+      assert.equal(effectiveOpeningEffect(design), 'none');
+      assert.equal(design.openEffect.kind, 'petals-spiral');
+    }
+    delete design.envelope.packaging;
+    assert.equal(effectiveOpeningEffect(design), 'petals-spiral');
+    assert(!availableOpeningEffects(design).includes('ink-reveal'));
+    assert(availableOpeningEffects(design).includes('paper-popup'));
+    design.items.card.enabled = false;
+    assert(!availableOpeningEffects(design).includes('paper-popup'));
+    design.items.card.enabled = true;
+    design.openEffect.kind = 'ink-reveal';
+    const text = { type: 'text', props: { binding: 'message' } };
+    design.card.elements = [text];
+    assert.equal(effectiveOpeningEffect(design, () => 'Nội dung đã điền'), 'ink-reveal');
+    assert.equal(effectiveOpeningEffect(design, () => '  '), 'none');
+    text.hidden = true;
+    assert.equal(effectiveOpeningEffect(design, () => 'Nội dung đã điền'), 'none');
+    design.pages = [{ id: 'main' }, { id: 'later', card: { ...design.card, elements: [{ ...text, hidden: false }] } }];
+    design.items.card.pageId = 'later';
+    assert.equal(effectiveOpeningEffect(design, () => 'Nội dung đã điền'), mode === 'invitation' ? 'none' : 'ink-reveal');
+  }
+});
+
 test('Retired paper openings remain readable but play the standard opening', () => {
   for (const kind of ['gatefold', 'tear-strip']) {
     assert(!OPENING_EFFECTS.includes(kind));
@@ -204,21 +271,25 @@ test('Paper and card entrance effects keep their selection through publication a
 });
 
 test('Mỗi mẫu tạo thiết kế hợp lệ, tách thành element độc lập và có chữ VI/EN', () => {
+  const writingTemplates = new Set(['gratitude-post', 'long-love-letter']);
   for (const template of CARD_TEMPLATES) {
     const design = createCardDesign({ templateId: template.id, copy });
     validateDocument(documentWith(design));
     assert.equal(design.templateId, template.id);
     assert(design.card.elements.length >= 6, `${template.id}: thiệp chính phải gồm nhiều element`);
-    assert(new Set(design.card.elements.map(element => element.type)).size >= 3, `${template.id}: chữ, ảnh, sticker là element riêng`);
+    assert(new Set(design.card.elements.map(element => element.type)).size >= 3, `${template.id}: các loại element được chỉnh riêng`);
     assert(design.card.elements.some(element => element.props.binding === 'recipientName'));
     const frames = design.card.elements.filter(element => element.type === 'image');
-    assert(frames.length > 0, `${template.id}: có khung ảnh`);
+    if (writingTemplates.has(template.id)) {
+      assert.equal(frames.length, 0, `${template.id}: ưu tiên diện tích cho lời nhắn`);
+      assert(design.card.elements.some(element => element.props.binding === 'message' && element.height >= 200));
+    } else assert(frames.length > 0, `${template.id}: có khung ảnh`);
     for (const { props } of frames) {
       assert.equal(props.assetId, null, `${template.id}: ảnh mẫu không cần tài nguyên tải lên`);
       const url = occasionPhotoUrl(props.occasionPhoto);
       assert(url && fs.existsSync(new URL(`../../../../web${url}`, import.meta.url)), `${template.id}: ảnh mẫu có sẵn`);
     }
-    for (const key of ['name', 'note', 'kicker']) {
+    for (const key of ['name', 'note', writingTemplates.has(template.id) ? 'headline' : 'kicker']) {
       assert(vi[`cardStudio.template.${template.id}.${key}`], `vi ${template.id}.${key}`);
       assert(en[`cardStudio.template.${template.id}.${key}`], `en ${template.id}.${key}`);
     }

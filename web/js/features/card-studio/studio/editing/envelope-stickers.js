@@ -119,12 +119,13 @@ export class EnvelopeStickerEditor {
     const node = this.#node(id);
     const model = this.#model(id);
     if (!node || !model) return;
-    const body = this.#options.envelope().body.getBoundingClientRect();
+    const body = this.#options.envelope().body;
+    const bounds = (body.hasAttribute('data-packaging') ? node.parentElement : body).getBoundingClientRect();
     const box = node.getBoundingClientRect();
     const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     this.#drag = {
       id, node, pointer: event.pointerId, kind: event.target.closest('.cs-env-handle')?.dataset.handle ?? 'move',
-      unit: W / Math.max(1, body.width), start: { x: event.clientX, y: event.clientY }, model: { ...model }, center,
+      unitX: W / Math.max(1, bounds.width), unitY: H / Math.max(1, bounds.height), start: { x: event.clientX, y: event.clientY }, model: { ...model }, center,
       angle: Math.atan2(event.clientY - center.y, event.clientX - center.x), distance: Math.hypot(event.clientX - center.x, event.clientY - center.y),
       moved: false, patch: null,
     };
@@ -159,8 +160,8 @@ export class EnvelopeStickerEditor {
       patch = { rotation: Math.round(rotation) };
     } else {
       // Tâm sticker luôn nằm trên mặt phong thư.
-      const x = clamp(start.x + dx * drag.unit, -start.width / 2, W - start.width / 2);
-      const y = clamp(start.y + dy * drag.unit, -start.height / 2, H - start.height / 2);
+      const x = clamp(start.x + dx * drag.unitX, -start.width / 2, W - start.width / 2);
+      const y = clamp(start.y + dy * drag.unitY, -start.height / 2, H - start.height / 2);
       patch = { x: round(x), y: round(y) };
     }
     drag.patch = patch;

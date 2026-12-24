@@ -29,8 +29,9 @@ export class PixiParticleEngine extends ParticleEngine {
 
   #fields = new WeakMap();
 
-  async mount(host) {
-    if (!host?.isConnected || !particleGpuSupported(host.ownerDocument)) return null;
+  async mount(host, options) {
+    if (!host?.isConnected || options?.signal.aborted || !particleGpuSupported(host.ownerDocument)) return null;
+    if (options) return this.#create(host, options);
     const pending = this.#fields.get(host);
     if (pending) {
       const field = await pending;
@@ -42,10 +43,11 @@ export class PixiParticleEngine extends ParticleEngine {
     return created;
   }
 
-  async #create(host) {
+  async #create(host, options) {
     try {
       const [Pixi, { PixiParticleField }] = await Promise.all([import('../../vendor/pixi.mjs'), import('./pixi-field.js')]);
-      return await PixiParticleField.create(Pixi, host);
+      if (options?.signal.aborted) return null;
+      return await PixiParticleField.create(Pixi, host, options);
     } catch {
       // Không tải được gói (mạng, CSP) hoặc WebGL lỗi: nơi gọi dùng hiệu ứng DOM.
       return null;

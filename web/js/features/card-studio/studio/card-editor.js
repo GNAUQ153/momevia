@@ -2,6 +2,7 @@ import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { paperGeometry } from '../render/paper/paper-shape.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
+import { CARD_TRANSITION_EASING, cardPose, cardTransitionOrigin } from '../render/card-transition.js';
 import { html } from '../render/paint.js';
 import { elementBounds, overlaps, unionBounds } from './editing/selection-geometry.js';
 import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
@@ -11,6 +12,7 @@ import { InkEditor } from './editing/ink-editor.js';
 const round = value => Math.round(value * 10) / 10;
 const DRAG_SLOP = 4;
 const DOUBLE_TAP_MS = 450;
+const LAYER_CLIPBOARD_TYPE = 'application/x-momevia-layers';
 
 function movableUtilityBounds(models) {
   const utilities = models.filter(el => el.type === 'utility');
@@ -44,7 +46,6 @@ export class CardEditor {
   #ids = [];
   #multiMode = false;
   #clipboard = null;
-  #pasteTimer = 0;
   #gesture = null;
   // Đang gõ chữ ngay trên thiệp: { id, node, abort }.
   #editing = null;
@@ -52,6 +53,7 @@ export class CardEditor {
   #zoom = 1;
   #base = 0;
   #fill = 1;
+  #entrance = null;
   element;
 
   /**
@@ -86,7 +88,10 @@ export class CardEditor {
     this.#bind();
     const resize = new ResizeObserver(() => this.fit());
     resize.observe(this.element);
-    options.signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+    options.signal.addEventListener('abort', () => {
+      resize.disconnect();
+      this.cancelEntrance();
+    }, { once: true });
     void transformEngine().then(engine => engine.attach({
       container: this.#surround,
       signal: options.signal,
@@ -262,10 +267,30 @@ export class CardEditor {
     }
   }
 
+  handleClipboard(event) {
+    const clipboard = event.clipboardData;
+    if (!clipboard || this.#gesture) return false;
+    if (event.type === 'paste') {
+      if (!this.#clipboard || clipboard.getData(LAYER_CLIPBOARD_TYPE) !== this.#clipboard.token) return false;
+      event.preventDefault();
+      this.#options.onPaste(structuredClone(this.#clipboard.models));
+      return true;
+    }
+    const models = this.#models();
+    if (!models.length || (event.type === 'cut' && models.some(model => model.locked))) return false;
+    event.preventDefault();
+    const token = globalThis.crypto.randomUUID();
+    this.#clipboard = { token, models: structuredClone(models) };
+    clipboard.setData(LAYER_CLIPBOARD_TYPE, token);
+    const words = models.map(model => model.props?.text).filter(text => typeof text === 'string' && text).join('\n');
+    if (words) clipboard.setData('text/plain', words);
+    if (event.type === 'cut') this.#options.onDelete(models.map(model => model.id), 'cut');
+    return true;
+  }
+
   #handleCommand(event, models) {
     const key = event.key.toLowerCase();
     const ids = models.map(model => model.id);
-    const locked = models.some(model => model.locked);
     if (event.shiftKey) {
       if (key === 'g' && models.some(model => model.group)) {
         event.preventDefault();
@@ -273,16 +298,7 @@ export class CardEditor {
       }
       return;
     }
-    if (key === 'v' && this.#clipboard) {
-      // Không chặn mặc định để trình duyệt vẫn phát sự kiện paste: bộ nhớ tạm có ảnh thì Studio dán ảnh
-      // và gọi cancelPaste(); không có ảnh thì dán bản sao phần tử ngay sau đó.
-      const sources = structuredClone(this.#clipboard);
-      clearTimeout(this.#pasteTimer);
-      this.#pasteTimer = setTimeout(() => {
-        this.#pasteTimer = 0;
-        this.#options.onPaste(sources);
-      });
-    } else if (key === 'a' && this.#design) {
+    if (key === 'a' && this.#design) {
       event.preventDefault();
       this.#choose(this.#design.card.elements.filter(model => !model.locked && !model.hidden).map(model => model.id));
     } else if (key === 'g' && models.length > 1) {
@@ -291,20 +307,7 @@ export class CardEditor {
     } else if (key === 'd' && models.length) {
       event.preventDefault();
       this.#options.onDuplicate(ids);
-    } else if (models.length && (key === 'c' || (key === 'x' && !locked))) {
-      event.preventDefault();
-      this.#clipboard = structuredClone(models);
-      // Ghi đè bộ nhớ tạm của máy bằng chữ của phần tử vừa chép, để ảnh chép từ trước không bị dán thay.
-      const words = models.map(model => model.props?.text).filter(text => typeof text === 'string' && text).join('\n');
-      globalThis.navigator?.clipboard?.writeText?.(words)?.catch(() => {});
-      if (key === 'x') this.#options.onDelete(ids, 'cut');
     }
-  }
-
-  /** Bỏ lượt dán bản sao phần tử đang chờ (bộ nhớ tạm có ảnh nên Studio dán ảnh thay vào). */
-  cancelPaste() {
-    clearTimeout(this.#pasteTimer);
-    this.#pasteTimer = 0;
   }
 
   /** Tỉ lệ thiệp khi vừa khung so với cỡ thật (0 khi chưa đo được). */
@@ -319,8 +322,29 @@ export class CardEditor {
 
   /** Thu phóng so với cỡ vừa khung (1 = vừa khung). Thiệp lớn hơn khung thì khung cuộn được. */
   setZoom(zoom) {
+    this.cancelEntrance();
     this.#zoom = zoom;
     this.fit();
+  }
+
+  cancelEntrance() {
+    this.#entrance?.cancel();
+    this.#entrance = null;
+  }
+
+  visibleCardPose() { return cardPose(this.#surround); }
+
+  showFrom(source) {
+    this.cancelEntrance();
+    if (!source || globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = cardTransitionOrigin(source, this.#surround.getBoundingClientRect());
+    if (!from) return;
+    const animation = this.#surround.animate([{ transform: from }, { transform: 'none' }],
+      { duration: 340, easing: CARD_TRANSITION_EASING, fill: 'backwards' });
+    this.#entrance = animation;
+    animation.onfinish = animation.oncancel = () => {
+      if (this.#entrance === animation) this.#entrance = null;
+    };
   }
 
   fit() {

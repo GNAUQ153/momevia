@@ -184,7 +184,7 @@ function placeBody(block, event) {
  * Nội dung của từng khối. Trả null khi khối chưa có gì để hiện (trang người nhận bỏ qua khối đó;
  * Studio hiện gợi ý nhập liệu thay thế).
  */
-function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls, players, placeholders }) {
+function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls, players, placeholders, publicView }) {
   const event = design.event ?? {};
   const at = eventInstant(event);
   switch (block.type) {
@@ -229,10 +229,10 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       if (!block.assetIds?.length) return null;
       return html('div', 'cs-detail__gallery', ...block.assetIds.map((id, index) => {
         const image = html('img');
-        image.src = assetUrl(id);
         image.alt = t('cardStudio.details.photoNumber', { number: index + 1 });
         image.loading = 'lazy';
         image.decoding = 'async';
+        image.src = assetUrl(id);
         const open = html('a', 'cs-detail__photo', image);
         open.href = image.src;
         open.target = '_blank';
@@ -245,7 +245,7 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       const video = html('video', 'cs-detail__video');
       video.controls = true;
       video.playsInline = true;
-      video.preload = 'metadata';
+      video.preload = publicView ? 'none' : 'metadata';
       video.src = assetUrl(block.assetId);
       return video;
     }
@@ -290,9 +290,10 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       let image = null;
       if (block.assetId) {
         image = html('img', 'cs-detail__story-image');
-        image.src = assetUrl(block.assetId);
         image.alt = '';
         image.loading = 'lazy';
+        image.decoding = 'async';
+        image.src = assetUrl(block.assetId);
       }
       return html('div', 'cs-detail__story', image, paragraph(block.text));
     }
@@ -343,18 +344,27 @@ export const customPageId = id => 'page:' + id;
 export const customPageTitle = (page, index) => page.title?.trim() || t('cardStudio.details.page.untitled', { number: index + 1 });
 
 // Trang A4 tự tạo: thiệp cùng hệ toạ độ 600 × 840 với thiệp chính, co theo bề rộng khung.
-function customPage(design, page, { assetUrl, text, observers, placeholders, onRsvp }) {
-  const view = new CardView({ assetUrl, text, interactive: !placeholders, editing: placeholders, onRsvp });
+function customPage(design, page, { assetUrl, text, observers, cards, placeholders, onRsvp, publicView, defer, index, recipientGift }) {
+  const view = new CardView({ assetUrl, text, interactive: !placeholders, editing: placeholders, onRsvp, publicView, lazyPhotos: publicView, recipientGift });
+  if (publicView) cards.push(view);
   const model = pageViewCard(design, page.id);
-  const card = view.render({ ...design, card: model });
-  const frame = html('div', 'cs-detail-page__frame', card);
+  const frame = html('div', 'cs-detail-page__frame');
   const geometry = paperGeometry(model);
   frame.style.aspectRatio = '600 / ' + geometry.height;
   if (geometry.size !== 1) {
     frame.style.maxWidth = Math.round(520 * geometry.size) + 'px';
     frame.style.width = Math.min(100, geometry.size * 100) + '%';
   }
-  card.style.top = (geometry.height - CARD_SIZE.height) / 2 / geometry.height * 100 + '%';
+  const mount = () => {
+    const card = view.render({ ...design, card: model });
+    card.style.top = (geometry.height - CARD_SIZE.height) / 2 / geometry.height * 100 + '%';
+    frame.append(card);
+  };
+  if (defer) {
+    frame.tabIndex = 0;
+    frame.setAttribute('aria-label', customPageTitle(page, index));
+    defer(frame, mount);
+  } else mount();
   const fit = width => { if (width) frame.style.setProperty('--card-scale', String(width / CARD_SIZE.width)); };
   if (globalThis.ResizeObserver) {
     const observer = new ResizeObserver(([entry]) => fit(entry.contentRect.width));
@@ -369,13 +379,17 @@ function customPage(design, page, { assetUrl, text, observers, placeholders, onR
  * Dựng vùng nội dung chi tiết: các khối xếp dọc nối tiếp nhau, sau cùng là các trang người gửi tự tạo.
  * Người nhận thấy vùng này ngay dưới thiệp chính sau khi chạm vào thiệp; Studio hiện cùng thứ tự bên dưới thiệp đang soạn.
  * `placeholders` (Studio) hiện gợi ý cho khối chưa có dữ liệu.
- * @returns {{ element: HTMLElement, dispose: () => void, empty: boolean }}
+ * @returns {{ element: HTMLElement, dispose: () => void, setVisible: (visible: boolean) => void, empty: boolean }}
  */
-export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false, responsePage = false, mountResponse, text = element => element.props.text } = {}) {
+export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false, responsePage = false, mountResponse,
+  publicView = false, recipientGift, text = element => element.props.text } = {}) {
   const design = document.cardStudio;
   const lifetime = new AbortController();
   const urls = [];
   const observers = [];
+  const cards = [];
+  let timer = null;
+  let running = false;
   const element = html('section', 'cs-details');
   const onRsvp = mountResponse || mountRsvp ? () => {
     const form = element.querySelector('[data-rsvp-host]');
@@ -383,7 +397,34 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
     form?.querySelector('input:not([type="hidden"]), button:not(:disabled)')?.focus({ preventScroll: true });
   } : undefined;
   const separate = !placeholders && design.items?.card?.pageMode === 'paged';
-  const custom = separate ? [] : detailCustomPages(design).map(entry => customPage(design, entry, { assetUrl, text, observers, placeholders, onRsvp }));
+  let defer;
+  if (publicView && !separate && globalThis.IntersectionObserver) {
+    const mounts = new Map();
+    const complete = frame => {
+      const mount = mounts.get(frame);
+      if (!mount) return;
+      mounts.delete(frame);
+      viewport.unobserve(frame);
+      frame.removeEventListener('focus', enter);
+      frame.tabIndex = -1;
+      mount();
+      if (running && !timer) setVisible(true);
+    };
+    const enter = event => complete(event.currentTarget);
+    const viewport = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) complete(entry.target);
+    }, { rootMargin: '150px' });
+    observers.push(viewport);
+    lifetime.signal.addEventListener('abort', () => mounts.clear(), { once: true });
+    defer = (frame, mount) => {
+      mounts.set(frame, mount);
+      frame.addEventListener('focus', enter, { signal: lifetime.signal });
+      viewport.observe(frame);
+    };
+  }
+  const custom = separate ? [] : detailCustomPages(design).map((entry, index) => customPage(design, entry, {
+    assetUrl, text, observers, cards, placeholders, onRsvp, publicView, defer, index, recipientGift,
+  }));
   element.setAttribute('aria-label', t('cardStudio.details.label'));
   element.style.setProperty('--details-bg', design.background.color);
   element.style.setProperty('--details-soft', design.background.accent);
@@ -410,7 +451,7 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
     if (reply) replyMounted = true;
     if (first && mountRsvp) rsvpMounted = true;
     const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, signal: lifetime.signal,
-      urls, players, placeholders });
+      urls, players, placeholders, publicView });
     if (!body && !placeholders) continue;
     // Khối câu chuyện là các chương đánh số; chương nền đậm dùng màu con dấu.
     const label = block.type === 'story'
@@ -456,10 +497,19 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   for (const response of element.querySelectorAll('.cs-detail--rsvp, .cs-detail--reply')) {
     applyCardResponseTheme(response, design.card, design.replyCard, lifetime.signal);
   }
-  updateCardCountdowns(element);
-  const timer = element.querySelector('[data-countdown-at]') ? setInterval(() => updateCardCountdowns(element), 1000) : null;
+  const tick = () => updateCardCountdowns(element);
+  function setVisible(visible) {
+    running = visible;
+    clearInterval(timer);
+    timer = null;
+    if (!visible) return;
+    tick();
+    if (element.querySelector('[data-countdown-at]')) timer = setInterval(tick, 1000);
+  }
+  if (!publicView) setVisible(true);
   return {
     element,
+    setVisible,
     empty: !mountResponse && nodes.length === 0 && custom.length === 0,
     dispose() {
       for (const audio of players.audio) {
@@ -468,6 +518,7 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
         audio.load();
       }
       lifetime.abort();
+      for (const card of cards) card.dispose();
       for (const observer of observers) observer.disconnect();
       clearInterval(timer);
       for (const url of urls) URL.revokeObjectURL(url);

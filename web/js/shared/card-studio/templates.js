@@ -2,6 +2,7 @@ import { CARD_STUDIO_VERSION, createDetails, elementId } from './model.js';
 import { yearTemplates } from './templates/year-templates.js';
 import { graduationTemplates } from './templates/graduation-templates.js';
 import { weddingTemplates } from './templates/wedding-templates.js';
+import { letterTemplates } from './templates/letter-templates.js';
 import { text, image, shape, sticker } from './templates/template-elements.js';
 
 // Bộ template hoàn chỉnh: mỗi mẫu là một hệ thống thiết kế đồng bộ (phong thư, lót, dấu niêm, thiệp chính,
@@ -51,6 +52,7 @@ export const CARD_TEMPLATES = Object.freeze([
         text(70, 756, 460, 44, { text: '', font: 'grotesk', size: 26, color: '#7c6cf2', align: 'center', weight: 700, binding: 'senderName' }),
       ] },
   },
+  ...letterTemplates,
   {
     // Editorial tối giản cho thiệp mời: xanh mực, ngà, nhũ vàng; chữ lớn kiểu tạp chí.
     id: 'editorial-noir', mode: 'invitation', themes: ['graduation', 'meetup'],
@@ -122,6 +124,18 @@ export const CARD_TEMPLATES = Object.freeze([
 
 export const CARD_TEMPLATE_IDS = Object.freeze(CARD_TEMPLATES.map(template => template.id));
 export const cardTemplate = id => CARD_TEMPLATES.find(template => template.id === id) ?? null;
+
+export function envelopeSurfaceStickers(design, wrapped = Boolean(design.envelope.packaging)) {
+  const { stickers } = design.envelope;
+  if (!wrapped) return stickers;
+  const defaults = cardTemplate(design.templateId)?.envelope.stickers ?? [];
+  // Template copies receive fresh IDs. Match the original artwork and placement
+  // so edits and user-added stickers remain available on the new surface.
+  return stickers.filter(sticker => !defaults.some(original =>
+    ['x', 'y', 'width', 'height', 'rotation'].every(key => original[key] === sticker[key])
+    && Object.keys(original.props).length === Object.keys(sticker.props).length
+    && Object.keys(original.props).every(key => original.props[key] === sticker.props[key])));
+}
 export const templateCopyKey = (templateId, key) => `cardStudio.template.${templateId}.${key}`;
 
 const blankCard = {

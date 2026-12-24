@@ -3,6 +3,7 @@
 // nên Studio, Xem trước và bản gửi người nhận không bao giờ mất texture.
 
 import { ANIMAL_SKINS, skinAsset } from '../media/paper-prints.js';
+import { darken, lighten, mix } from '../colors.js';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 let sequence = 0;
@@ -37,14 +38,7 @@ export function html(tag, className, ...children) {
   return item;
 }
 
-// Pha màu theo tỉ lệ (0..1) về phía target; dùng cho nếp gấp sáng/tối của giấy.
-export function mix(hex, target, amount) {
-  const parse = value => [1, 3, 5].map(index => Number.parseInt(value.slice(index, index + 2), 16));
-  const [a, b] = [parse(hex), parse(target)];
-  return '#' + a.map((channel, index) => Math.round(channel + (b[index] - channel) * amount).toString(16).padStart(2, '0')).join('');
-}
-export const lighten = (hex, amount) => mix(hex, '#ffffff', amount);
-export const darken = (hex, amount) => mix(hex, '#000000', amount);
+export { darken, lighten, mix };
 
 // Độ sáng cảm nhận (0..1) để chọn màu chữ/nét tương phản trên nền.
 export function luminance(hex) {
@@ -136,7 +130,7 @@ function leopardInk(defs, kind, asset, color, size, svg, nextId) {
 
 const backgroundPhotos = new WeakMap();
 
-function applyBackgroundPhoto(node, surface, assetUrl) {
+function applyBackgroundPhoto(node, surface, assetUrl, photoFrom) {
   const source = surface.assetId && assetUrl?.(surface.assetId);
   let layer = backgroundPhotos.get(node);
   if (!source) {
@@ -146,6 +140,16 @@ function applyBackgroundPhoto(node, surface, assetUrl) {
       backgroundPhotos.delete(node);
     }
     return;
+  }
+  if (!layer && photoFrom) {
+    const previous = backgroundPhotos.get(photoFrom);
+    if (previous?.image.getAttribute('src') === source) {
+      photoFrom.style.isolation = previous.isolation;
+      backgroundPhotos.delete(photoFrom);
+      layer = { ...previous, isolation: node.style.isolation };
+      backgroundPhotos.set(node, layer);
+      node.style.isolation = 'isolate';
+    }
   }
   if (!layer) {
     const image = html('img', 'cs-background-photo');
@@ -170,7 +174,7 @@ function applyBackgroundPhoto(node, surface, assetUrl) {
 }
 
 // Preserve the CSS layers under the optional, design-owned image.
-export function applyBackground(node, surface, assetUrl) {
+export function applyBackground(node, surface, assetUrl, photoFrom) {
   const { kind, color, accent, gradient } = surface;
   const soft = `color-mix(in srgb, ${accent} 46%, transparent)`;
   const layers = {
@@ -198,7 +202,7 @@ export function applyBackground(node, surface, assetUrl) {
   node.style.backgroundImage = base ? (pattern === 'none' ? base : pattern + ', ' + base) : pattern;
   node.style.backgroundSize = base && pattern !== 'none' ? size + ', auto' : size;
   node.style.backgroundPosition = tile?.position ?? '';
-  applyBackgroundPhoto(node, surface, assetUrl);
+  applyBackgroundPhoto(node, surface, assetUrl, photoFrom);
 }
 
 export function backgroundPattern(kind, color) {

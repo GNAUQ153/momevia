@@ -141,9 +141,9 @@ function scheduleRows(text) {
   return list;
 }
 
-export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, event, detailTheme }) {
+export function renderUtility(props, { assetUrl, interactive, editing, onRsvp, event, detailTheme, recipientGift }) {
   if (Object.hasOwn(keepsakeBlocks, props.kind)) {
-    const keepsake = renderKeepsake(props, { assetUrl, interactive, editing, event });
+    const keepsake = renderKeepsake(props, { assetUrl, interactive, editing, event, recipientGift });
     keepsake.dataset.utilityStyle = props.style ?? 'paper';
     return keepsake;
   }

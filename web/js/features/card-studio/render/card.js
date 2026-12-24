@@ -3,7 +3,7 @@ import { detailPalettes } from '../../../shared/card-studio/details/detail-style
 import { detailPaper } from './paper/detail-paper.js';
 import { occasionPhotoUrl } from '../../../shared/card-studio/media/occasion-photos.js';
 import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
-import { CARD_SIZE } from '../../../shared/card-studio/index.js';
+import { CARD_SIZE, cardTextLink } from '../../../shared/card-studio/index.js';
 import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/media/paper-prints.js';
 import { html, mix, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
 import { renderUtility } from './paper/utilities.js';
@@ -12,6 +12,68 @@ import { renderRandomGift } from './paper/random-gift.js';
 import { inkLayer, inkPath } from './paper/ink.js';
 import { curvedText } from './paper/curved-text.js';
 import { fitPaperContent, paperGeometry } from './paper/paper-shape.js';
+import { t } from '../../../core/i18n.js';
+
+export function cardPhotoUrl(props, assetUrl) {
+  return props.assetId ? assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
+}
+
+function cardLink(href) {
+  const link = html('a', 'cs-el__link');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.draggable = false;
+  return link;
+}
+
+function visibleUrl(token) {
+  let url = token.replace(/[.,!?;:…]+$/u, '');
+  for (const [open, close] of [['(', ')'], ['[', ']'], ['{', '}']]) {
+    while (url.endsWith(close) && url.split(close).length > url.split(open).length) url = url.slice(0, -1);
+  }
+  return url;
+}
+
+function linkifyCardText(value, emphasis, original) {
+  const visibleLength = original === value ? value.length : value.length - 1;
+  const matches = Array.from(original.matchAll(/\bhttps?:\/\/[^\s<>"'“”‘’]+/giu), match => {
+    const label = visibleUrl(match[0]);
+    return { start: match.index, end: match.index + label.length, href: cardTextLink(label) };
+  }).filter(match => match.href && match.end <= visibleLength);
+  if (!matches.length) return null;
+
+  const line = html('span', '');
+  const marked = emphasis ? value.indexOf(emphasis) : -1;
+  const append = (host, start, end) => {
+    const from = Math.max(start, marked);
+    const to = Math.min(end, marked + (emphasis?.length ?? 0));
+    if (marked < 0 || to <= from) host.append(value.slice(start, end));
+    else host.append(value.slice(start, from), html('em', '', value.slice(from, to)), value.slice(to, end));
+  };
+  let offset = 0;
+  for (const { start, end, href } of matches) {
+    append(line, offset, start);
+    const link = cardLink(href);
+    append(link, start, end);
+    line.append(link);
+    offset = end;
+  }
+  append(line, offset, value.length);
+  return line;
+}
+
+export function readingMessages(card, text) {
+  const messages = new Map();
+  for (const element of card.elements) {
+    if (element.hidden || element.type !== 'text' || element.props.binding !== 'message') continue;
+    const value = text(element);
+    if (!value) continue;
+    const previous = messages.get(value);
+    if (!previous || element.width * element.height > previous.width * previous.height) messages.set(value, element);
+  }
+  return new Set([...messages.values()].map(element => element.id));
+}
 
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
@@ -79,11 +141,15 @@ export function fitText(box) {
 }
 
 let textObserver;
-function watchText(box) {
+function watchText(box, track) {
   if (!globalThis.ResizeObserver) return;
   const line = html('span', '', ...box.childNodes);
   line.style.flex = 'none';
   box.append(line);
+  if (track) {
+    track(box);
+    return;
+  }
   // Only observe the fixed box. A change to its child must not trigger a resize loop.
   textObserver ??= new ResizeObserver(entries => {
     for (const { target } of entries) {
@@ -233,6 +299,7 @@ function paper(card, height = CARD_SIZE.height, assetUrl) {
       svg('feTurbulence', { type: 'fractalNoise', baseFrequency: '.045', numOctaves: 2, seed: 7, result: 'fibers' }),
       svg('feDisplacementMap', { in: 'SourceGraphic', in2: 'fibers', scale: 18, xChannelSelector: 'R', yChannelSelector: 'G' })));
     surface.setAttribute('filter', `url(#${id})`);
+    surface.classList.add('cs-paper__deckle');
   }
   if (Object.hasOwn(PRINTED_BORDERS, card.border)) {
     // Lớp giấy bo tròn phủ lên vải, chừa viền đều theo chiều rộng thiệp.
@@ -304,11 +371,94 @@ function detailColors(card) {
   };
 }
 
+/** Reflow the sender's sheet in the reader. The stored card keeps its original geometry. */
+export function mountReadingCard(host, design, { assetUrl, text, messages, publicView }) {
+  const original = design.card;
+  const shaped = Boolean(paperGeometry(original).path);
+  let coverView;
+  if (shaped) {
+    coverView = new CardView({ assetUrl, text, thumbnail: true, textLinks: true, publicView, lazyPhotos: publicView });
+    const cover = coverView.render(design);
+    host.append(html('div', 'cs-message-reader__sheet cs-message-reader__cover', cover));
+  }
+  const elements = shaped ? original.elements.filter(element => messages.has(element.id)) : original.elements;
+  const card = shaped ? { ...original, paperShape: undefined, ink: [], elements } : original;
+  const view = new CardView({ assetUrl, text, thumbnail: true, textLinks: true, readingMessages: messages, publicView, lazyPhotos: publicView });
+  const sheet = html('div', 'cs-message-reader__sheet', view.render({ ...design, card }));
+  host.append(sheet);
+  view.element.querySelector('.cs-card__ink')?.style.setProperty('height', `${CARD_SIZE.height}px`);
+  const ordered = elements.filter(element => !element.hidden).slice().sort((a, b) => a.y - b.y);
+  const layers = ordered.map(element => ({ element, node: view.node(element.id) }));
+  let paperHeight = CARD_SIZE.height;
+  const layout = () => {
+    const scale = sheet.clientWidth / CARD_SIZE.width;
+    if (!scale) return;
+    host.style.setProperty('--reading-scale', String(scale));
+    let extension = 0;
+    let readingEnd = 0;
+    for (const { element, node } of layers) {
+      const y = element.y + extension;
+      if (!messages.has(element.id)) {
+        node.style.top = `${y}px`;
+        continue;
+      }
+      const content = node.firstElementChild;
+      const width = Math.min(520, Math.max(440, element.width));
+      const x = shaped || width !== element.width ? (CARD_SIZE.width - width) / 2 : Math.max(36, Math.min(element.x, 564 - width));
+      const top = Math.max(shaped ? 64 + extension : y, readingEnd, 36);
+      content.style.fontSize = `${Math.max(17 / scale, Math.min(element.props.size, 26 / scale))}px`;
+      content.style.lineHeight = String(Math.max(1.5, element.props.lineHeight ?? 1.5));
+      view.place(node, { x, y: top, width, height: element.height, rotation: 0 });
+      // Use the full natural text height; following artwork and the signature move with it.
+      const height = Math.max(element.height, content.offsetHeight);
+      node.style.height = `${height}px`;
+      readingEnd = top + height + 24;
+      extension += top - y + height - element.height;
+    }
+    const height = Math.max(CARD_SIZE.height + extension, readingEnd + 40);
+    if (height !== paperHeight) {
+      view.element.firstElementChild.replaceWith(paper(card, height, assetUrl));
+      view.element.style.height = `${height}px`;
+      paperHeight = height;
+    }
+    sheet.style.height = `${height * scale}px`;
+  };
+  layout();
+  const observer = new ResizeObserver(() => {
+    if (host.isConnected) layout();
+    else observer.disconnect();
+  });
+  observer.observe(host);
+  for (const { element, node } of layers) {
+    if (messages.has(element.id)) observer.observe(node.firstElementChild);
+  }
+  return () => {
+    observer.disconnect();
+    coverView?.dispose();
+    view.dispose();
+  };
+}
+
 /**
  * Thiệp chính: giấy (SVG) + các element độc lập (chữ, ảnh, sticker, hình) theo toạ độ logic 600 × 840.
  * Dùng chung cho Studio (editable), Xem trước và trang người nhận.
  */
 export class CardView {
+  #fitObserver;
+  #fitTargets = new Set();
+  #fonts;
+  #fitFonts = () => { for (const node of this.#fitTargets) fitText(node); };
+  #trackText = box => {
+    if (!this.#fitObserver) {
+      this.#fitObserver = new ResizeObserver(entries => {
+        for (const { target } of entries) fitText(target);
+      });
+      this.#fonts = box.ownerDocument.fonts;
+      this.#fonts?.addEventListener('loadingdone', this.#fitFonts);
+    }
+    this.#fitTargets.add(box);
+    this.#fitObserver.observe(box);
+  };
   #options;
   #event;
   #tone;
@@ -319,7 +469,9 @@ export class CardView {
   /**
    * @param {{ assetUrl: (id: string) => string, text: (element: object) => string,
    *   placeholder?: (element: object) => string, editing?: boolean, labels?: Record<string, string>,
-   *   photoPlaceholder?: boolean }} options
+   *   photoPlaceholder?: boolean, takePhoto?: (id: string, src: string) => HTMLImageElement | null,
+   *   readingMessages?: Set<string>, interactive?: boolean, textLinks?: boolean,
+   *   publicView?: boolean, lazyPhotos?: boolean, recipientGift?: object }} options
    * `photoPlaceholder`: ô ảnh/khung ảnh trống hiện cảnh trời mây. Mặc định chỉ khi đang chỉnh trong Studio;
    * bản thiệp thu nhỏ trong cảnh phong thư của Studio bật riêng để khớp với khung thiết kế.
    */
@@ -349,6 +501,7 @@ export class CardView {
   }
 
   render(design) {
+    this.dispose();
     this.#event = design.event;
     const card = design.card;
     this.element.toggleAttribute('data-torn', card.border === 'deckle');
@@ -388,6 +541,14 @@ export class CardView {
     return this.element;
   }
 
+  dispose() {
+    this.#fitObserver?.disconnect();
+    this.#fitObserver = undefined;
+    this.#fitTargets.clear();
+    this.#fonts?.removeEventListener('loadingdone', this.#fitFonts);
+    this.#fonts = undefined;
+  }
+
   node(id) {
     return this.element.querySelector(`[data-element-id="${CSS.escape(id)}"]`);
   }
@@ -414,7 +575,10 @@ export class CardView {
     if (model.type === 'text') {
       const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
       const tone = this.#tone;
-      const value = this.#options.text(model);
+      const original = this.#options.text(model);
+      const expanded = this.#options.readingMessages?.has(model.id);
+      const excerpt = !expanded && props.binding === 'message' && original?.length > 1000;
+      const value = excerpt ? Array.from(original).slice(0, 280).join('').trimEnd() + '…' : original;
       const node = html('div', 'cs-el__text', value || this.#options.placeholder?.(model) || '');
       const emphasis = props.emphasis;
       const index = value && emphasis ? value.indexOf(emphasis) : -1;
@@ -431,10 +595,25 @@ export class CardView {
         textTransform: props.uppercase ? 'uppercase' : 'none',
         textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
-      if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
-      else if (value && (this.element.dataset.detailTheme || ['recipientName', 'senderName', 'message'].includes(props.binding))) {
-        if (props.binding === 'message') node.classList.add('cs-el__message');
-        watchText(node);
+      if (value && props.binding === 'message') node.classList.add('cs-el__message');
+      if (excerpt) node.dataset.excerpt = '';
+      if (expanded) node.classList.add('cs-message-reader__text');
+      else if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
+
+      if (value?.trim() && (this.#options.interactive || this.#options.textLinks)) {
+        const href = cardTextLink(props.link) ?? (props.curve && !expanded ? cardTextLink(value.trim()) : null);
+        if (href) {
+          const link = cardLink(href);
+          link.append(...node.childNodes);
+          node.append(link);
+        } else if (expanded || !props.curve) {
+          // An excerpt can cut through a URL. Keep only complete links in the excerpt.
+          const linked = linkifyCardText(value, emphasis, excerpt ? original : value);
+          if (linked) node.replaceChildren(linked);
+        }
+      }
+      if (!expanded && !props.curve && value && (this.element.dataset.detailTheme || ['recipientName', 'senderName', 'message'].includes(props.binding))) {
+        watchText(node, this.#options.publicView ? this.#trackText : undefined);
       }
       return node;
     }
@@ -446,8 +625,27 @@ export class CardView {
     }
     if (model.type === 'sticker') {
       const art = renderSticker(props.sticker, { ...props, videoControls: !this.#options.editing && !this.#options.thumbnail,
+        deferMedia: this.#options.publicView && this.#options.thumbnail,
         framePlaceholder: this.#photoPlaceholder() }, this.#options.assetUrl);
       if (props.animate && !art?.dataset.motion) art?.classList.add('is-animated');
+      if (this.#options.publicView && this.#options.interactive && props.photoAssetIds?.length > 1) {
+        const frames = [...(art?.querySelectorAll('.cs-print-frame') ?? [])];
+        if (frames.length > 1) {
+          let index = 0;
+          const next = html('button', 'cs-recipient-print__next', '1 / ' + frames.length);
+          next.type = 'button';
+          next.setAttribute('aria-label', t('cardStudio.print.number', { number: 2 }));
+          next.title = t('cardStudio.tf.nextPage');
+          next.onclick = () => {
+            index = (index + 1) % frames.length;
+            art.setAttribute('data-recipient-print', '');
+            frames.forEach((frame, i) => frame.toggleAttribute('data-current-print', i === index));
+            next.textContent = `${index + 1} / ${frames.length}`;
+            next.setAttribute('aria-label', t('cardStudio.print.number', { number: (index + 1) % frames.length + 1 }));
+          };
+          return html('div', 'cs-recipient-print', art, next);
+        }
+      }
       return art;
     }
     if (model.type === 'utility') {
@@ -480,7 +678,11 @@ export class CardView {
     if (props.opacity != null && props.opacity < 100) frame.style.opacity = String(props.opacity / 100);
     const window = html('div', 'cs-photo__window');
     if (props.assetId || props.occasionPhoto) {
-      const image = document.createElement('img');
+      const src = cardPhotoUrl(props, this.#options.assetUrl);
+      const image = this.#options.takePhoto?.(model.id, src) ?? document.createElement('img');
+      if (props.opacity < 100) window.classList.add('is-translucent');
+      image.fetchPriority = 'auto';
+      if (this.#options.lazyPhotos) image.loading = 'lazy';
       image.alt = props.caption || '';
       image.decoding = 'async';
       image.draggable = false;
@@ -494,10 +696,26 @@ export class CardView {
       const setAspect = () => {
         if (image.naturalHeight) image.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
       };
-      image.addEventListener('load', setAspect, { once: true });
-      image.src = props.assetId ? this.#options.assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
       if (image.complete) setAspect();
+      if (!image.naturalWidth) image.onload = setAspect;
       window.append(image);
+      if (this.#options.publicView && this.#options.interactive) {
+        const retry = html('button', 'cs-photo__retry', t('common.actions.retry'));
+        retry.type = 'button';
+        retry.hidden = true;
+        retry.setAttribute('aria-label', t('cardStudio.packet.imageError'));
+        const failed = () => { retry.hidden = false; image.hidden = true; };
+        image.addEventListener('error', failed);
+        image.addEventListener('load', () => { retry.hidden = true; image.hidden = false; });
+        retry.addEventListener('click', () => {
+          image.hidden = false;
+          image.removeAttribute('src');
+          image.src = src;
+        });
+        if (image.complete && image.hasAttribute('src') && !image.naturalWidth) failed();
+        window.append(retry);
+      }
+      if (src && image.getAttribute('src') !== src) image.src = src;
     } else {
       // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt. Trong Studio hiện cảnh trời mây
       // giống ô chờ của khung ảnh sticker để người dùng biết chỗ đặt ảnh.

@@ -2,6 +2,7 @@ import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { paperGeometry } from '../render/paper/paper-shape.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
+import { CARD_TRANSITION_EASING, cardPose, cardTransitionOrigin } from '../render/card-transition.js';
 import { html } from '../render/paint.js';
 import { elementBounds, overlaps, unionBounds } from './editing/selection-geometry.js';
 import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
@@ -11,6 +12,7 @@ import { InkEditor } from './editing/ink-editor.js';
 const round = value => Math.round(value * 10) / 10;
 const DRAG_SLOP = 4;
 const DOUBLE_TAP_MS = 450;
+const LAYER_CLIPBOARD_TYPE = 'application/x-momevia-layers';
 
 function movableUtilityBounds(models) {
   const utilities = models.filter(el => el.type === 'utility');
@@ -49,6 +51,7 @@ export class CardEditor {
   #zoom = 1;
   #base = 0;
   #fill = 1;
+  #entrance = null;
   element;
 
   /**
@@ -80,7 +83,10 @@ export class CardEditor {
     this.#bind();
     const resize = new ResizeObserver(() => this.fit());
     resize.observe(this.element);
-    options.signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+    options.signal.addEventListener('abort', () => {
+      resize.disconnect();
+      this.cancelEntrance();
+    }, { once: true });
     void transformEngine().then(engine => engine.attach({
       container: this.#surround,
       signal: options.signal,
@@ -168,10 +174,28 @@ export class CardEditor {
     }
   }
 
+  handleClipboard(event) {
+    const clipboard = event.clipboardData;
+    if (!clipboard || this.#gesture) return false;
+    if (event.type === 'paste') {
+      if (!this.#clipboard || clipboard.getData(LAYER_CLIPBOARD_TYPE) !== this.#clipboard.token) return false;
+      event.preventDefault();
+      this.#options.onPaste(structuredClone(this.#clipboard.models));
+      return true;
+    }
+    const models = this.#models();
+    if (!models.length || (event.type === 'cut' && models.some(model => model.locked))) return false;
+    event.preventDefault();
+    const token = globalThis.crypto.randomUUID();
+    this.#clipboard = { token, models: structuredClone(models) };
+    clipboard.setData(LAYER_CLIPBOARD_TYPE, token);
+    if (event.type === 'cut') this.#options.onDelete(models.map(model => model.id), 'cut');
+    return true;
+  }
+
   #handleCommand(event, models) {
     const key = event.key.toLowerCase();
     const ids = models.map(model => model.id);
-    const locked = models.some(model => model.locked);
     if (event.shiftKey) {
       if (key === 'g' && models.some(model => model.group)) {
         event.preventDefault();
@@ -179,10 +203,7 @@ export class CardEditor {
       }
       return;
     }
-    if (key === 'v' && this.#clipboard) {
-      event.preventDefault();
-      this.#options.onPaste(structuredClone(this.#clipboard));
-    } else if (key === 'a' && this.#design) {
+    if (key === 'a' && this.#design) {
       event.preventDefault();
       this.#choose(this.#design.card.elements.filter(model => !model.locked && !model.hidden).map(model => model.id));
     } else if (key === 'g' && models.length > 1) {
@@ -191,10 +212,6 @@ export class CardEditor {
     } else if (key === 'd' && models.length) {
       event.preventDefault();
       this.#options.onDuplicate(ids);
-    } else if (models.length && (key === 'c' || (key === 'x' && !locked))) {
-      event.preventDefault();
-      this.#clipboard = structuredClone(models);
-      if (key === 'x') this.#options.onDelete(ids, 'cut');
     }
   }
 
@@ -210,8 +227,29 @@ export class CardEditor {
 
   /** Thu phóng so với cỡ vừa khung (1 = vừa khung). Thiệp lớn hơn khung thì khung cuộn được. */
   setZoom(zoom) {
+    this.cancelEntrance();
     this.#zoom = zoom;
     this.fit();
+  }
+
+  cancelEntrance() {
+    this.#entrance?.cancel();
+    this.#entrance = null;
+  }
+
+  visibleCardPose() { return cardPose(this.#surround); }
+
+  showFrom(source) {
+    this.cancelEntrance();
+    if (!source || globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = cardTransitionOrigin(source, this.#surround.getBoundingClientRect());
+    if (!from) return;
+    const animation = this.#surround.animate([{ transform: from }, { transform: 'none' }],
+      { duration: 340, easing: CARD_TRANSITION_EASING, fill: 'backwards' });
+    this.#entrance = animation;
+    animation.onfinish = animation.oncancel = () => {
+      if (this.#entrance === animation) this.#entrance = null;
+    };
   }
 
   fit() {

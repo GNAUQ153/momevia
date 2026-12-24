@@ -55,7 +55,8 @@ export function bindPageSwipe(art, holder, pages, index, go, preview) {
   };
   art.classList.add('cs-swipe-pages');
   art.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || event.target.closest('input,button,a,video,audio,select,textarea,[contenteditable],.cs-el--utility,.cs-el--randomGift,.cs-message-reader')) return;
+    if (art.hasAttribute('data-zoomed') || !event.isPrimary || event.button !== 0
+      || event.target.closest('input,button,a,video,audio,select,textarea,[contenteditable],.cs-el--utility,.cs-el--randomGift,.cs-message-reader')) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, width: holder.offsetWidth };
   });
   art.addEventListener('pointermove', event => {

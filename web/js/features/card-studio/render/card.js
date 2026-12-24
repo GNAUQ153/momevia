@@ -13,6 +13,22 @@ import { inkLayer, inkPath } from './paper/ink.js';
 import { curvedText } from './paper/curved-text.js';
 import { fitPaperContent, paperGeometry } from './paper/paper-shape.js';
 
+export function cardPhotoUrl(props, assetUrl) {
+  return props.assetId ? assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
+}
+
+export function readingMessages(card, text) {
+  const messages = new Map();
+  for (const element of card.elements) {
+    if (element.hidden || element.type !== 'text' || element.props.binding !== 'message') continue;
+    const value = text(element);
+    if (!value) continue;
+    const previous = messages.get(value);
+    if (!previous || element.width * element.height > previous.width * previous.height) messages.set(value, element);
+  }
+  return new Set([...messages.values()].map(element => element.id));
+}
+
 const families = Object.fromEntries(letteringFonts.map(([id, name, fallback]) => [
   id, { family: '"' + name + '", ' + fallback, style: 'normal' },
 ]));
@@ -304,6 +320,68 @@ function detailColors(card) {
   };
 }
 
+/** Reflow the sender's sheet in the reader. The stored card keeps its original geometry. */
+export function mountReadingCard(host, design, { assetUrl, text, messages }) {
+  const original = design.card;
+  const shaped = Boolean(paperGeometry(original).path);
+  if (shaped) {
+    const cover = new CardView({ assetUrl, text, thumbnail: true }).render(design);
+    host.append(html('div', 'cs-message-reader__sheet cs-message-reader__cover', cover));
+  }
+  const elements = shaped ? original.elements.filter(element => messages.has(element.id)) : original.elements;
+  const card = shaped ? { ...original, paperShape: undefined, ink: [], elements } : original;
+  const view = new CardView({ assetUrl, text, thumbnail: true, readingMessages: messages });
+  const sheet = html('div', 'cs-message-reader__sheet', view.render({ ...design, card }));
+  host.append(sheet);
+  view.element.querySelector('.cs-card__ink')?.style.setProperty('height', `${CARD_SIZE.height}px`);
+  const ordered = elements.filter(element => !element.hidden).slice().sort((a, b) => a.y - b.y);
+  const layers = ordered.map(element => ({ element, node: view.node(element.id) }));
+  let paperHeight = CARD_SIZE.height;
+  const layout = () => {
+    const scale = sheet.clientWidth / CARD_SIZE.width;
+    if (!scale) return;
+    host.style.setProperty('--reading-scale', String(scale));
+    let extension = 0;
+    let readingEnd = 0;
+    for (const { element, node } of layers) {
+      const y = element.y + extension;
+      if (!messages.has(element.id)) {
+        node.style.top = `${y}px`;
+        continue;
+      }
+      const content = node.firstElementChild;
+      const width = Math.min(520, Math.max(440, element.width));
+      const x = shaped || width !== element.width ? (CARD_SIZE.width - width) / 2 : Math.max(36, Math.min(element.x, 564 - width));
+      const top = Math.max(shaped ? 64 + extension : y, readingEnd, 36);
+      content.style.fontSize = `${Math.max(17 / scale, Math.min(element.props.size, 26 / scale))}px`;
+      content.style.lineHeight = String(Math.max(1.5, element.props.lineHeight ?? 1.5));
+      view.place(node, { x, y: top, width, height: element.height, rotation: 0 });
+      // Use the full natural text height; following artwork and the signature move with it.
+      const height = Math.max(element.height, content.offsetHeight);
+      node.style.height = `${height}px`;
+      readingEnd = top + height + 24;
+      extension += top - y + height - element.height;
+    }
+    const height = Math.max(CARD_SIZE.height + extension, readingEnd + 40);
+    if (height !== paperHeight) {
+      view.element.firstElementChild.replaceWith(paper(card, height, assetUrl));
+      view.element.style.height = `${height}px`;
+      paperHeight = height;
+    }
+    sheet.style.height = `${height * scale}px`;
+  };
+  layout();
+  const observer = new ResizeObserver(() => {
+    if (host.isConnected) layout();
+    else observer.disconnect();
+  });
+  observer.observe(host);
+  for (const { element, node } of layers) {
+    if (messages.has(element.id)) observer.observe(node.firstElementChild);
+  }
+  return () => observer.disconnect();
+}
+
 /**
  * Thiệp chính: giấy (SVG) + các element độc lập (chữ, ảnh, sticker, hình) theo toạ độ logic 600 × 840.
  * Dùng chung cho Studio (editable), Xem trước và trang người nhận.
@@ -319,7 +397,8 @@ export class CardView {
   /**
    * @param {{ assetUrl: (id: string) => string, text: (element: object) => string,
    *   placeholder?: (element: object) => string, editing?: boolean, labels?: Record<string, string>,
-   *   photoPlaceholder?: boolean }} options
+   *   photoPlaceholder?: boolean, takePhoto?: (id: string, src: string) => HTMLImageElement | null,
+   *   readingMessages?: Set<string> }} options
    * `photoPlaceholder`: ô ảnh/khung ảnh trống hiện cảnh trời mây. Mặc định chỉ khi đang chỉnh trong Studio;
    * bản thiệp thu nhỏ trong cảnh phong thư của Studio bật riêng để khớp với khung thiết kế.
    */
@@ -414,7 +493,10 @@ export class CardView {
     if (model.type === 'text') {
       const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
       const tone = this.#tone;
-      const value = this.#options.text(model);
+      const original = this.#options.text(model);
+      const expanded = this.#options.readingMessages?.has(model.id);
+      const excerpt = !expanded && props.binding === 'message' && original?.length > 1000;
+      const value = excerpt ? Array.from(original).slice(0, 280).join('').trimEnd() + '…' : original;
       const node = html('div', 'cs-el__text', value || this.#options.placeholder?.(model) || '');
       const emphasis = props.emphasis;
       const index = value && emphasis ? value.indexOf(emphasis) : -1;
@@ -431,9 +513,11 @@ export class CardView {
         textTransform: props.uppercase ? 'uppercase' : 'none',
         textDecorationLine: [props.underline && 'underline', props.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
       });
-      if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
+      if (value && props.binding === 'message') node.classList.add('cs-el__message');
+      if (excerpt) node.dataset.excerpt = '';
+      if (expanded) node.classList.add('cs-message-reader__text');
+      else if (props.curve) node.replaceChildren(curvedText(model, node.textContent));
       else if (value && (this.element.dataset.detailTheme || ['recipientName', 'senderName', 'message'].includes(props.binding))) {
-        if (props.binding === 'message') node.classList.add('cs-el__message');
         watchText(node);
       }
       return node;
@@ -479,7 +563,13 @@ export class CardView {
     if (props.frame === 'rect' && props.radius) frame.style.setProperty('--radius', `${props.radius}px`);
     const window = html('div', 'cs-photo__window');
     if (props.assetId || props.occasionPhoto) {
-      const image = document.createElement('img');
+      const src = cardPhotoUrl(props, this.#options.assetUrl);
+      const image = this.#options.takePhoto?.(model.id, src) ?? document.createElement('img');
+      if (props.opacity < 100) {
+        window.classList.add('is-translucent');
+        image.style.opacity = String(props.opacity / 100);
+      }
+      image.fetchPriority = 'auto';
       image.alt = props.caption || '';
       image.decoding = 'async';
       image.draggable = false;
@@ -493,9 +583,9 @@ export class CardView {
       const setAspect = () => {
         if (image.naturalHeight) image.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
       };
-      image.addEventListener('load', setAspect, { once: true });
-      image.src = props.assetId ? this.#options.assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
       if (image.complete) setAspect();
+      if (!image.naturalWidth) image.onload = setAspect;
+      if (image.getAttribute('src') !== src) image.src = src;
       window.append(image);
     } else {
       // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt. Trong Studio hiện cảnh trời mây

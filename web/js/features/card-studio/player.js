@@ -103,6 +103,8 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
   }
   const experience = new CardExperience(root, {
     assetUrl,
+    preparePagePhotos: true,
+    viewerZoom: true,
     onRsvp: reply && invitation ? () => {
       const form = detailsView?.element.querySelector('[data-response-page]');
       form?.scrollIntoView({ block: 'start' });

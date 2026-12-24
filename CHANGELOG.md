@@ -1,3 +1,11 @@
+## Unreleased - Admin Tính năng khóa: lọc sticker theo nhóm và trạng thái, chia trang, hiệu ứng ghi rõ khóa/mở (2026-12-24)
+
+- Sticker trong tab Tính năng khóa lọc được theo nhóm (Giáng sinh, Sinh nhật... kèm số sticker mỗi nhóm) và theo trạng thái Tất cả / Miễn phí / Đang khóa, cùng ô tìm kiếm như trước. Lưới chia trang 48 sticker, có dòng "Hiển thị 1–48 trong 713 sticker" và nút Trang trước/Trang sau; không còn khung cuộn riêng nằm trong trang.
+- Nút khóa/mở hàng loạt áp dụng cho mọi sticker đang lọc (mọi trang, không chỉ trang đang xem) và ghi rõ số lượng, ví dụ "Khóa 86 sticker đang lọc"; nút mờ đi khi không còn sticker nào để khóa hoặc mở.
+- Mỗi ô sticker có dòng trạng thái Miễn phí / Đang khóa. Sửa lỗi ảnh sticker dáng cao (như nến, hoa, mũ tiệc) tràn ra ngoài ô và đè lên tên: cả 713 sticker giờ nằm gọn trong khung ảnh.
+- Hiệu ứng mở thiệp phân biệt bằng ổ khóa đóng/mở và chữ Miễn phí / Đang khóa dưới tên, không chỉ bằng màu viền; tên dài không còn bị bóp thành nhiều dòng.
+- Chỉ đổi giao diện trang quản trị, cách lưu cài đặt giữ nguyên. Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Admin Gói thiệp & Flash Sale chia tab, thanh Lưu chỉ hiện khi có thay đổi (2026-12-24)
 
 - Trang Gói thiệp & Flash Sale chia năm tab: Thu phí & thanh toán, Giá gói, Tính năng khóa, Flash Sale, Cấp gói thủ công. Mỗi lúc chỉ hiện một nhóm nên không phải cuộn cả trang dài. Địa chỉ trang nhớ tab đang mở (ví dụ /admin/card-plan?tab=sale), dùng được bằng bàn phím (mũi tên trái/phải, Home, End); trên điện thoại tab xếp thành lưới hai cột.

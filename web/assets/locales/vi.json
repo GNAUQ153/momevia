@@ -4964,14 +4964,24 @@
   "admin.cardPlan.lockMusic": "Khóa nhạc nền",
   "admin.cardPlan.lockMusicHint": "Gồm nhạc nền, đĩa nhạc và khối nhạc trong trang chi tiết.",
   "admin.cardPlan.effects": "Hiệu ứng mở thiệp",
-  "admin.cardPlan.effectsHint": "Bấm để khóa hoặc mở từng hiệu ứng.",
+  "admin.cardPlan.effectsHint": "Bấm để khóa hoặc mở từng hiệu ứng. Hiệu ứng có ổ khóa và chữ \"Đang khóa\" chỉ dùng được khi người gửi mua gói.",
   "admin.cardPlan.stickers": "Sticker",
   "admin.cardPlan.stickersHint": "Sticker được khóa vẫn dùng được khi thiết kế; người gửi cần mở gói khi gửi thiệp.",
   "admin.cardPlan.searchStickers": "Tìm sticker",
-  "admin.cardPlan.onlyLocked": "Chỉ hiện sticker đang khóa",
-  "admin.cardPlan.lockVisible": "Khóa tất cả đang hiện",
-  "admin.cardPlan.unlockVisible": "Mở tất cả đang hiện",
+  "admin.cardPlan.stickerTopic": "Nhóm sticker",
+  "admin.cardPlan.stickerTopicAll": "Tất cả nhóm",
+  "admin.cardPlan.stickerStatus": "Lọc theo trạng thái",
+  "admin.cardPlan.lockState.all": "Tất cả",
+  "admin.cardPlan.lockState.free": "Miễn phí",
+  "admin.cardPlan.lockState.locked": "Đang khóa",
+  "admin.cardPlan.lockFiltered": {
+    "other": "Khóa {count} sticker đang lọc"
+  },
+  "admin.cardPlan.unlockFiltered": {
+    "other": "Mở {count} sticker đang lọc"
+  },
   "admin.cardPlan.noStickers": "Không có sticker phù hợp.",
+  "admin.cardPlan.stickerRange": "Hiển thị {from}–{to} trong {total} sticker",
   "admin.cardPlan.chooseReason": "Chọn lý do",
   "admin.cardPlan.unsaved": "Có thay đổi chưa lưu",
   "admin.cardPlan.saved": "Đã lưu · phiên bản {revision}",

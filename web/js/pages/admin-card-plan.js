@@ -5,7 +5,7 @@ import { escapeHtml as e } from '../core/api.js';
 import { moneyText, text, t, currentLocale } from '../core/i18n.js';
 import { icon } from '../ui/icons.js';
 import { CARD_PLAN_EFFECTS, cardPlanQuote } from '../shared/card-plan.js';
-import { STICKERS } from '../shared/card-studio/stickers.js';
+import { STICKERS, STICKER_THEMES } from '../shared/card-studio/stickers.js';
 import { notifyPlanChange } from '../features/card-plan/sale-watch.js';
 import { createSalePanel } from './admin-card-plan-sales.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
@@ -18,6 +18,9 @@ const priceFields = [
   ['freeSelfRecipients', 'admin.cardPlan.freeSelf', 0, 100, 1],
 ];
 const TABS = ['charge', 'pricing', 'locks', 'sale', 'grant'];
+// Sticker chia trang thay cho vùng cuộn lồng trong trang: mỗi trang 48 ô (bội của 2, 3, 4, 6, 8 cột).
+const STICKER_PAGE = 48;
+const STICKER_STATUSES = ['all', 'free', 'locked'];
 // Trường của form cài đặt theo từng tab: dùng để đánh dấu tab có thay đổi chưa lưu.
 const TAB_FIELDS = {
   charge: ['enabled'],
@@ -100,6 +103,16 @@ function examples(settings) {
     }).join('');
 }
 
+// Hiệu ứng khóa/mở phân biệt bằng biểu tượng và chữ, không chỉ bằng màu viền.
+function effectChip(kind, locked) {
+  return `<span class="admin-lock-chip__icon">${icon(locked ? 'lock' : 'unlock', 14)}</span>
+    <span class="admin-lock-chip__name">${text('cardStudio.option.effect.' + kind)}</span>
+    <span class="admin-lock-chip__state">${text('admin.cardPlan.lockState.' + (locked ? 'locked' : 'free'))}</span>`;
+}
+
+let stickerRenderer = null;
+const loadStickerRenderer = () => (stickerRenderer ??= import('../features/card-studio/render/sticker.js'));
+
 function initialTab() {
   const value = new URLSearchParams(globalThis.location?.search).get('tab');
   return TABS.includes(value) ? value : TABS[0];
@@ -111,7 +124,8 @@ export function mountAdminCardPlan(host, { api }) {
   let view = null;
   let draft = null;
   let stickers = [];
-  let filter = { query: '', locked: false };
+  let topics = [];
+  let filter = { query: '', topic: '', status: 'all', page: 1 };
   let salePanel = null;
   let tab = initialTab();
   let saleLive = false;
@@ -131,9 +145,10 @@ export function mountAdminCardPlan(host, { api }) {
 
   async function load() {
     host.innerHTML = `<section class="admin-module admin-card-plan"><h1>${text('admin.cardPlan.title')}</h1><p role="status">${text('system.loading')}</p></section>`;
-    const [settings, catalog] = await Promise.all([
+    const [settings, catalog, topicCatalog] = await Promise.all([
       api.get('/designs/admin/card-plan/settings', { signal }),
       api.get('/designs/studio-catalog?kind=sticker', { signal }).catch(() => ({ stickers: null })),
+      api.get('/designs/studio-catalog?kind=topic', { signal }).catch(() => ({ topics: null })),
     ]);
     if (signal.aborted) return;
     view = settings;
@@ -141,8 +156,16 @@ export function mountAdminCardPlan(host, { api }) {
     salePanel = createSalePanel({ api, signal, settings: settings.settings, onRevision, onLive });
     void salePanel.load();
     stickers = catalog.stickers
-      ? catalog.stickers.map(item => ({ id: item.id, ref: item.definition.ref ?? item.id, name: item.name[currentLocale()] ?? item.id }))
-      : STICKERS.map(item => ({ id: item.id, ref: item.id, name: t('cardStudio.sticker.' + item.id) }));
+      ? catalog.stickers.map(item => ({ id: item.id, ref: item.definition.ref ?? item.id, name: item.name[currentLocale()] ?? item.id, topics: item.topics ?? [] }))
+      : STICKERS.map(item => ({ id: item.id, ref: item.id, name: t('cardStudio.sticker.' + item.id), topics: item.themes ?? [] }));
+    // Nhóm sticker giống Studio: tên lấy từ danh mục chủ đề, chỉ giữ nhóm có sticker.
+    const used = new Set(stickers.flatMap(item => item.topics));
+    topics = (topicCatalog.topics
+      ? topicCatalog.topics.map(item => ({ id: item.id, name: item.name[currentLocale()] ?? item.id }))
+      : STICKER_THEMES.map(id => ({ id, name: t('cardStudio.theme.' + id) })))
+      .filter(item => used.has(item.id))
+      .map(item => ({ ...item, count: stickers.filter(sticker => sticker.topics.includes(item.id)).length }));
+    if (filter.topic && !topics.some(item => item.id === filter.topic)) filter.topic = '';
     render();
   }
 
@@ -210,7 +233,7 @@ export function mountAdminCardPlan(host, { api }) {
             <h2>${icon('sparkles', 18)} ${text('admin.cardPlan.effects')} <span class="admin-count" data-count="effects">${draft.lockedEffects.length}/${CARD_PLAN_EFFECTS.length}</span></h2>
             <p>${text('admin.cardPlan.effectsHint')}</p>
             <div class="admin-lock-grid admin-lock-grid--effects">${CARD_PLAN_EFFECTS.map(kind => `<button type="button" class="admin-lock-chip"
-              data-lock-effect="${kind}" aria-pressed="${draft.lockedEffects.includes(kind)}">${icon('lock', 14)}<span>${text('cardStudio.option.effect.' + kind)}</span></button>`).join('')}</div>
+              data-lock-effect="${kind}" aria-pressed="${draft.lockedEffects.includes(kind)}">${effectChip(kind, draft.lockedEffects.includes(kind))}</button>`).join('')}</div>
           </section>
           <section class="admin-card-plan__panel">
             <h2>${icon('star', 18)} ${text('admin.cardPlan.stickers')} <span class="admin-count" data-count="stickers">${locked.size}/${stickers.length}</span></h2>
@@ -218,11 +241,19 @@ export function mountAdminCardPlan(host, { api }) {
             <div class="admin-lock-tools">
               <label class="field admin-lock-search"><span class="visually-hidden">${text('admin.cardPlan.searchStickers')}</span>
                 <input type="search" data-sticker-search value="${e(filter.query)}" placeholder="${e(t('admin.cardPlan.searchStickers'))}"></label>
-              <label class="admin-lock-filter"><input type="checkbox" data-sticker-locked${filter.locked ? ' checked' : ''}> ${text('admin.cardPlan.onlyLocked')}</label>
-              <button type="button" class="btn btn--outline" data-sticker-bulk="lock">${text('admin.cardPlan.lockVisible')}</button>
-              <button type="button" class="btn btn--outline" data-sticker-bulk="unlock">${text('admin.cardPlan.unlockVisible')}</button>
+              <label class="field admin-lock-topic"><span class="visually-hidden">${text('admin.cardPlan.stickerTopic')}</span>
+                <select data-sticker-topic><option value="">${text('admin.cardPlan.stickerTopicAll')}</option>${topics.map(item =>
+                  `<option value="${e(item.id)}"${item.id === filter.topic ? ' selected' : ''}>${e(item.name)} (${item.count})</option>`).join('')}</select></label>
+              <div class="admin-segmented" role="group" aria-label="${e(t('admin.cardPlan.stickerStatus'))}">${STICKER_STATUSES.map(status =>
+                `<button type="button" data-sticker-status="${status}" aria-pressed="${filter.status === status}">${text('admin.cardPlan.lockState.' + status)}</button>`).join('')}</div>
+            </div>
+            <div class="admin-lock-bulk">
+              <p class="admin-card-plan__hint" data-sticker-range aria-live="polite"></p>
+              <button type="button" class="btn btn--outline" data-sticker-bulk="lock"></button>
+              <button type="button" class="btn btn--outline" data-sticker-bulk="unlock"></button>
             </div>
             <div class="admin-lock-grid admin-lock-grid--stickers" data-sticker-grid></div>
+            <nav class="admin-pager" data-sticker-pager aria-label="${e(t('admin.planOrders.pages'))}" hidden></nav>
           </section>
         </div>
       </form>
@@ -269,31 +300,71 @@ export function mountAdminCardPlan(host, { api }) {
     globalThis.history.replaceState(globalThis.history.state, '', url.pathname + url.search + url.hash);
   }
 
+  // Sticker khớp bộ lọc (tìm kiếm, nhóm, trạng thái), chưa chia trang.
+  function filteredStickers() {
+    const query = fold(filter.query.trim());
+    const locked = new Set(draft.lockedStickers);
+    return stickers.filter(item => (filter.status === 'all' || locked.has(item.id) === (filter.status === 'locked'))
+      && (!filter.topic || item.topics.includes(filter.topic))
+      && (!query || fold(item.name).includes(query) || item.id.includes(query)));
+  }
+
+  function stickerState(tile, locked) {
+    tile.setAttribute('aria-pressed', String(locked));
+    tile.querySelector('.admin-lock-sticker__state').textContent = t('admin.cardPlan.lockState.' + (locked ? 'locked' : 'free'));
+  }
+
+  // Nút khóa/mở hàng loạt ghi rõ số sticker đang lọc (mọi trang, không chỉ trang đang xem).
+  function syncStickerTools(filtered = filteredStickers()) {
+    const locked = new Set(draft.lockedStickers);
+    const lockedCount = filtered.filter(item => locked.has(item.id)).length;
+    const lock = host.querySelector('[data-sticker-bulk="lock"]');
+    const unlock = host.querySelector('[data-sticker-bulk="unlock"]');
+    if (!lock) return;
+    lock.textContent = t('admin.cardPlan.lockFiltered', { count: filtered.length - lockedCount });
+    unlock.textContent = t('admin.cardPlan.unlockFiltered', { count: lockedCount });
+    lock.disabled = lockedCount === filtered.length;
+    unlock.disabled = lockedCount === 0;
+  }
+
   function renderStickers() {
     const grid = host.querySelector('[data-sticker-grid]');
     if (!grid) return;
-    const query = fold(filter.query.trim());
     const locked = new Set(draft.lockedStickers);
-    const visible = stickers.filter(item => (!filter.locked || locked.has(item.id)) && (!query || fold(item.name).includes(query) || item.id.includes(query)));
+    const filtered = filteredStickers();
+    const pages = Math.max(1, Math.ceil(filtered.length / STICKER_PAGE));
+    filter.page = Math.min(Math.max(1, filter.page), pages);
+    const first = (filter.page - 1) * STICKER_PAGE;
+    const visible = filtered.slice(first, first + STICKER_PAGE);
+    host.querySelector('[data-sticker-range]').textContent = filtered.length
+      ? t('admin.cardPlan.stickerRange', { from: first + 1, to: first + visible.length, total: filtered.length }) : '';
+    const pager = host.querySelector('[data-sticker-pager]');
+    pager.hidden = pages <= 1;
+    pager.innerHTML = pages > 1 ? `<button type="button" class="btn btn--outline" data-sticker-page="${filter.page - 1}" data-sticker-dir="prev"${filter.page <= 1 ? ' disabled' : ''}>${text('admin.featured.previous')}</button>
+      <span>${text('admin.planOrders.page', { page: filter.page, total: pages })}</span>
+      <button type="button" class="btn btn--outline" data-sticker-page="${filter.page + 1}" data-sticker-dir="next"${filter.page >= pages ? ' disabled' : ''}>${text('admin.featured.next')}</button>` : '';
+    syncStickerTools(filtered);
     grid.replaceChildren(...visible.map(item => {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'admin-lock-sticker';
       tile.dataset.lockSticker = item.id;
-      tile.setAttribute('aria-pressed', String(locked.has(item.id)));
       const art = document.createElement('span');
       art.className = 'admin-lock-sticker__art';
       const name = document.createElement('span');
       name.className = 'admin-lock-sticker__name';
       name.textContent = item.name;
+      const state = document.createElement('span');
+      state.className = 'admin-lock-sticker__state';
       tile.title = item.name;
-      tile.append(art, name);
+      tile.append(art, name, state);
       tile.insertAdjacentHTML('beforeend', `<span class="admin-lock-sticker__badge">${icon('lock', 12)}</span>`);
+      stickerState(tile, locked.has(item.id));
       return tile;
     }));
     if (!visible.length) grid.innerHTML = `<p class="admin-lock-empty">${text('admin.cardPlan.noStickers')}</p>`;
-    // Ảnh sticker dựng bằng bộ render của Studio, tải sau để trang mở nhanh.
-    void import('../features/card-studio/render/sticker.js').then(({ renderSticker }) => {
+    // Ảnh sticker dựng bằng bộ render của Studio, tải sau để trang mở nhanh; chỉ vẽ trang đang xem.
+    void loadStickerRenderer().then(({ renderSticker }) => {
       for (const tile of grid.querySelectorAll('[data-lock-sticker]')) {
         const item = stickers.find(entry => entry.id === tile.dataset.lockSticker);
         const art = item && renderSticker(item.ref, {});
@@ -343,6 +414,7 @@ export function mountAdminCardPlan(host, { api }) {
     const target = event.target;
     if (target.matches('[data-sticker-search]')) {
       filter.query = target.value;
+      filter.page = 1;
       renderStickers();
       return;
     }
@@ -364,8 +436,9 @@ export function mountAdminCardPlan(host, { api }) {
   }, { signal });
 
   host.addEventListener('change', event => {
-    if (!event.target.matches('[data-sticker-locked]')) return;
-    filter.locked = event.target.checked;
+    if (!event.target.matches('[data-sticker-topic]')) return;
+    filter.topic = event.target.value;
+    filter.page = 1;
     renderStickers();
   }, { signal });
 
@@ -416,20 +489,43 @@ export function mountAdminCardPlan(host, { api }) {
       void changePurchases(purchaseButton);
       return;
     }
+    const status = event.target.closest('[data-sticker-status]');
+    if (status) {
+      filter.status = status.dataset.stickerStatus;
+      filter.page = 1;
+      for (const button of host.querySelectorAll('[data-sticker-status]')) button.setAttribute('aria-pressed', String(button === status));
+      renderStickers();
+      return;
+    }
+    const pageButton = event.target.closest('[data-sticker-page]');
+    if (pageButton) {
+      filter.page = Number(pageButton.dataset.stickerPage);
+      renderStickers();
+      // Sang trang: đưa đầu lưới sticker vào khung nhìn để không phải cuộn ngược lên.
+      host.querySelector('[data-sticker-range]')?.scrollIntoView({ block: 'nearest' });
+      // Nút vừa bấm được vẽ lại: giữ tiêu điểm ở nút cùng chiều, hết trang thì sang nút còn lại.
+      const dir = pageButton.dataset.stickerDir;
+      const next = host.querySelector(`[data-sticker-dir="${dir}"]:not(:disabled)`)
+        ?? host.querySelector(`[data-sticker-dir="${dir === 'next' ? 'prev' : 'next'}"]`);
+      next?.focus({ preventScroll: true });
+      return;
+    }
     const effect = event.target.closest('[data-lock-effect]');
     const sticker = event.target.closest('[data-lock-sticker]');
     const bulk = event.target.closest('[data-sticker-bulk]');
     const copy = event.target.closest('[data-copy]');
     if (effect) {
       toggleList('lockedEffects', effect.dataset.lockEffect);
-      effect.setAttribute('aria-pressed', String(draft.lockedEffects.includes(effect.dataset.lockEffect)));
+      const locked = draft.lockedEffects.includes(effect.dataset.lockEffect);
+      effect.setAttribute('aria-pressed', String(locked));
+      effect.innerHTML = effectChip(effect.dataset.lockEffect, locked);
     } else if (sticker) {
       toggleList('lockedStickers', sticker.dataset.lockSticker);
-      sticker.setAttribute('aria-pressed', String(draft.lockedStickers.includes(sticker.dataset.lockSticker)));
-      if (filter.locked) renderStickers();
+      stickerState(sticker, draft.lockedStickers.includes(sticker.dataset.lockSticker));
+      // Đang lọc theo trạng thái thì sticker vừa đổi rời khỏi danh sách; vẽ lại trang hiện tại.
+      if (filter.status !== 'all') renderStickers(); else syncStickerTools();
     } else if (bulk) {
-      const visible = [...host.querySelectorAll('[data-lock-sticker]')].map(tile => tile.dataset.lockSticker);
-      for (const id of visible) toggleList('lockedStickers', id, bulk.dataset.stickerBulk === 'lock');
+      for (const item of filteredStickers()) toggleList('lockedStickers', item.id, bulk.dataset.stickerBulk === 'lock');
       renderStickers();
     } else if (event.target.closest('[data-plan-reset]')) {
       draft = structuredClone(view.settings);

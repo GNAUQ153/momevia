@@ -1343,11 +1343,9 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
 }
 
+/* Lưới sticker không cuộn riêng: chia trang 48 ô nên trang chỉ có một thanh cuộn. */
 .admin-lock-grid--stickers {
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  max-height: 28rem;
-  padding: 0.125rem;
-  overflow: auto;
 }
 
 .admin-lock-chip,
@@ -1360,10 +1358,13 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   cursor: pointer;
 }
 
+/* Chip hiệu ứng: biểu tượng ổ khóa bên trái, tên và chữ trạng thái xếp hai dòng để tên không bị bóp. */
 .admin-lock-chip {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
+  row-gap: 0.125rem;
   min-height: 42px;
   padding: 0.5rem 0.75rem;
   border-radius: 10px;
@@ -1371,9 +1372,18 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   text-align: start;
 }
 
-.admin-lock-chip svg {
-  flex: 0 0 auto;
+.admin-lock-chip__icon {
+  display: inline-grid;
+  grid-row: span 2;
   color: var(--admin-muted);
+}
+
+.admin-lock-chip__state,
+.admin-lock-sticker__state {
+  color: var(--admin-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .admin-lock-sticker {
@@ -1385,16 +1395,20 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   font-size: 0.75rem;
 }
 
+/* Ảnh sticker luôn nằm gọn trong ô 3.5rem: svg/img có viewBox cao (như nến) không tràn đè lên tên.
+   Khung là khối có chiều cao cố định để height: 100% của ảnh có giá trị (trong hàng lưới auto thì bị bỏ qua). */
 .admin-lock-sticker__art {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 3.5rem;
   height: 3.5rem;
+  overflow: hidden;
 }
 
 .admin-lock-sticker__art > * {
-  max-width: 100%;
-  max-height: 100%;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .admin-lock-sticker__name {
@@ -1429,8 +1443,9 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   box-shadow: inset 0 0 0 1px var(--admin-accent);
 }
 
-.admin-lock-chip[aria-pressed='true'] svg {
-  color: var(--admin-accent);
+.admin-lock-chip[aria-pressed='true'] :is(.admin-lock-chip__icon, .admin-lock-chip__state),
+.admin-lock-sticker[aria-pressed='true'] .admin-lock-sticker__state {
+  color: var(--admin-accent-deep);
 }
 
 .admin-lock-sticker[aria-pressed='true'] .admin-lock-sticker__badge {
@@ -1449,11 +1464,33 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   margin: 0;
 }
 
-.admin-lock-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
+.admin-lock-topic {
+  flex: 0 1 14rem;
+  margin: 0;
+}
+
+.admin-lock-topic select {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 9px;
+  background: var(--admin-surface);
+  color: inherit;
+  font: inherit;
   font-size: 0.875rem;
+}
+
+/* Dòng số sticker đang hiển thị và hai nút khóa/mở theo bộ lọc. */
+.admin-lock-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.admin-lock-bulk .admin-card-plan__hint {
+  flex: 1 1 14rem;
 }
 
 .admin-lock-empty {
@@ -1500,11 +1537,6 @@ body:has(.admin-card-plan__savebar:not([hidden])) .site-tools {
 .admin-card-plan__savebar.is-dirty [data-dirty] {
   color: var(--admin-accent-deep);
   font-weight: 650;
-}
-
-.admin-card-plan__savebar .field {
-  flex: 0 1 14rem;
-  margin: 0;
 }
 
 .admin-card-plan__feedback {
@@ -2185,6 +2217,12 @@ body:has(.admin-card-plan__savebar:not([hidden])) .site-tools {
   .admin-plan-tabs [role='tab'][aria-selected='true'] {
     border-color: var(--admin-accent);
     background: var(--admin-soft);
+  }
+
+  /* Ô chọn nhóm sticker và hai nút khóa/mở theo bộ lọc chiếm trọn hàng trên điện thoại. */
+  .admin-lock-topic,
+  .admin-lock-bulk .btn {
+    flex: 1 1 100%;
   }
 }
 

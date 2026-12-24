@@ -204,6 +204,40 @@ export async function runAdminStudioBrowser(base, cookie) {
     await planTab('pricing').press('ArrowRight');
     assert.equal(await planTab('locks').getAttribute('aria-selected'), 'true');
     assert(await planTab('locks').evaluate(node => node === node.ownerDocument.activeElement));
+    // Tính năng khóa: hiệu ứng ghi rõ trạng thái; sticker lọc theo nhóm/trạng thái, chia trang 48 ô, khóa hàng loạt theo bộ lọc.
+    const effectChip = page.locator('[data-lock-effect]').first();
+    await effectChip.locator('.admin-lock-chip__state').getByText('Miễn phí', { exact: true }).waitFor();
+    await effectChip.click();
+    await effectChip.locator('.admin-lock-chip__state').getByText('Đang khóa', { exact: true }).waitFor();
+    assert.equal(await effectChip.getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-plan-reset]').click();
+    await saveBar.waitFor({ state: 'hidden' });
+    const stickerRange = page.locator('[data-sticker-range]');
+    await stickerRange.getByText(/^Hiển thị 1–\d+ trong \d+ sticker$/).waitFor();
+    assert((await page.locator('[data-lock-sticker]').count()) <= 48, 'Mỗi trang tối đa 48 sticker');
+    assert.equal(await page.evaluate(() => [...globalThis.document.querySelectorAll('[data-plan-panel="locks"] *')]
+      .filter(node => /auto|scroll/.test(globalThis.getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight + 1).length), 0, 'Không còn vùng cuộn lồng');
+    const nextStickers = page.locator('[data-sticker-dir="next"]:not(:disabled)');
+    if (await nextStickers.count()) {
+      await nextStickers.click();
+      await stickerRange.getByText(/^Hiển thị 49–/).waitFor();
+    }
+    const topic = page.locator('[data-sticker-topic]');
+    const topicOption = topic.locator('option').nth(1);
+    const topicCount = Number((await topicOption.textContent()).match(/\((\d+)\)$/)[1]);
+    await topic.selectOption({ index: 1 });
+    await stickerRange.getByText(new RegExp(`^Hiển thị 1–\\d+ trong ${topicCount} sticker$`)).waitFor();
+    await page.locator('[data-sticker-bulk="lock"]').click();
+    await page.locator('[data-sticker-bulk="unlock"]').getByText(`Mở ${topicCount} sticker đang lọc`, { exact: true }).waitFor();
+    assert(await page.locator('[data-sticker-bulk="lock"]').isDisabled());
+    await saveBar.getByText('Có thay đổi chưa lưu ở: Tính năng khóa', { exact: true }).waitFor();
+    await topic.selectOption('');
+    await page.locator('[data-sticker-status="locked"]').click();
+    assert.equal(await page.locator('[data-sticker-status="locked"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-lock-sticker][aria-pressed="false"]').count(), 0, 'Lọc Đang khóa chỉ còn sticker đã khóa');
+    await page.locator('[data-sticker-status="all"]').click();
+    await page.locator('[data-plan-reset]').click();
+    await saveBar.waitFor({ state: 'hidden' });
     await planTab('sale').click();
     await page.locator('[data-sale-create]').waitFor();
     assert.equal(await page.locator('[data-sale-form]').count(), 0, 'Form tạo sale không mở sẵn');
@@ -231,7 +265,7 @@ export async function runAdminStudioBrowser(base, cookie) {
     await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
     assert.equal(await page.locator('[data-home-sale]').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab.');
+    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab; locked stickers filter by topic and status across pages.');
   } finally {
     await browser.close();
   }

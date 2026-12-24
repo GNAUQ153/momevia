@@ -905,11 +905,11 @@ html[data-color-mode="dark"] :is(.admin-plan-banner--payment, .admin-plan-banner
   color: var(--mode-warning);
 }
 
-html[data-color-mode="dark"] .admin-plan-banner__webhook code {
+html[data-color-mode="dark"] .admin-plan-webhook code {
   background: var(--mode-panel);
 }
 
-html[data-color-mode="dark"] .admin-plan-banner__webhook .btn.is-done {
+html[data-color-mode="dark"] .admin-plan-webhook .btn.is-done {
   border-color: var(--mode-success);
   color: var(--mode-success);
 }

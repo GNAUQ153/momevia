@@ -1,3 +1,11 @@
+## Unreleased - Admin Gói thiệp & Flash Sale chia tab, thanh Lưu chỉ hiện khi có thay đổi (2026-12-24)
+
+- Trang Gói thiệp & Flash Sale chia năm tab: Thu phí & thanh toán, Giá gói, Tính năng khóa, Flash Sale, Cấp gói thủ công. Mỗi lúc chỉ hiện một nhóm nên không phải cuộn cả trang dài. Địa chỉ trang nhớ tab đang mở (ví dụ /admin/card-plan?tab=sale), dùng được bằng bàn phím (mũi tên trái/phải, Home, End); trên điện thoại tab xếp thành lưới hai cột.
+- Thanh Lưu cài đặt chỉ hiện khi có thay đổi chưa lưu, ghi rõ thay đổi nằm ở tab nào (tab đó có chấm nhỏ), không còn che nội dung lúc chưa sửa gì. Lưu xong thanh báo "Đã lưu" vài giây rồi ẩn. Ô nhập sai nằm ở tab khác thì trang tự mở tab đó. Rời trang khi còn thay đổi chưa lưu thì được hỏi trước.
+- Tab Thu phí & thanh toán tách rõ hai việc: công tắc Thu phí Gói thiệp (bật/tắt giá và tính năng khóa, có hiệu lực sau khi Lưu) và Tạm dừng nhận thanh toán (chặn đơn mới ngay khi payOS gặp sự cố). Tạm dừng và mở lại giờ có hộp xác nhận. Địa chỉ webhook payOS chuyển sang mục Cấu hình thanh toán riêng.
+- Flash Sale: form tạo đợt chỉ mở khi bấm Tạo đợt sale (có nút Huỷ). Danh sách chia nhóm Đang chạy, Sắp diễn ra, Đã kết thúc; báo cáo mỗi đợt gập sau nút Xem báo cáo (đợt đang chạy mở sẵn), đợt đã kết thúc hiện 5 đợt gần nhất kèm nút Xem thêm. Tab Flash Sale có nhãn Đang chạy khi có đợt đang diễn ra.
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Vật phẩm trong phong thư không nhảy về chỗ cũ khi đang kéo (2026-12-24)
 
 - Sửa lỗi kéo tem, ảnh hay vật phẩm kèm trong phong thư mà khung Studio đổi cỡ đúng lúc đang kéo (thanh địa chỉ trên điện thoại co giãn, xoay máy, thu gọn bảng): vật phẩm bị kéo về chỗ đã lưu giữa chừng. Giờ vật phẩm đang kéo giữ nguyên theo tay, các vật phẩm khác vẫn căn lại theo khung mới.

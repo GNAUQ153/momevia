@@ -186,11 +186,52 @@ export async function runAdminStudioBrowser(base, cookie) {
     await feedback.getByText('Đã xoá mã QA-2027.').waitFor();
     assert.equal(await voucher.count(), 0);
 
+    // Gói thiệp & Flash Sale: chia tab, thanh Lưu chỉ hiện khi có thay đổi, form tạo sale chỉ mở bằng nút.
+    await page.goto(base + '/admin/card-plan');
+    const planTab = name => page.locator(`[data-plan-tab="${name}"]`);
+    await planTab('charge').waitFor();
+    assert.equal(await planTab('charge').getAttribute('aria-selected'), 'true');
+    const saveBar = page.locator('[data-savebar]');
+    assert(await saveBar.isHidden(), 'Thanh Lưu ẩn khi chưa có thay đổi');
+    await planTab('pricing').click();
+    assert.equal(new URL(page.url()).searchParams.get('tab'), 'pricing');
+    assert(await page.locator('[data-plan-panel="charge"]').isHidden());
+    await page.locator('input[name="basePriceVnd"]').fill('21000');
+    await saveBar.getByText('Có thay đổi chưa lưu ở: Giá gói', { exact: true }).waitFor();
+    assert(await planTab('pricing').locator('[data-tab-dirty]').isVisible());
+    await page.locator('[data-plan-reset]').click();
+    await saveBar.waitFor({ state: 'hidden' });
+    await planTab('pricing').press('ArrowRight');
+    assert.equal(await planTab('locks').getAttribute('aria-selected'), 'true');
+    assert(await planTab('locks').evaluate(node => node === node.ownerDocument.activeElement));
+    await planTab('sale').click();
+    await page.locator('[data-sale-create]').waitFor();
+    assert.equal(await page.locator('[data-sale-form]').count(), 0, 'Form tạo sale không mở sẵn');
+    await page.locator('[data-sale-create]').click();
+    const saleName = page.locator('[data-sale-form] [name="name"]');
+    assert(await saleName.evaluate(node => node === node.ownerDocument.activeElement));
+    await page.locator('[data-sale-cancel]').click();
+    assert.equal(await page.locator('[data-sale-form]').count(), 0);
+    await page.reload();
+    await page.locator('[data-sale-create]').waitFor();
+    assert.equal(await planTab('sale').getAttribute('aria-selected'), 'true', 'Tải lại vẫn mở đúng tab');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
+    for (const name of ['charge', 'pricing', 'locks', 'sale', 'grant']) {
+      await planTab(name).click();
+      const wide = await page.evaluate(() => [...globalThis.document.querySelectorAll('.admin-card-plan *')]
+        .filter(node => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
+        .slice(0, 6).map(node => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)));
+      assert.deepEqual(wide, [], `Tab ${name} vừa màn hình 360px`);
+    }
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-card-plan-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     await page.goto(base + '/studio');
     await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
     assert.equal(await page.locator('[data-home-sale]').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted.');
+    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab.');
   } finally {
     await browser.close();
   }

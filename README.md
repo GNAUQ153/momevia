@@ -94,18 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Xoá 39 khai báo CSS luôn bị một rule cùng selector, cùng file, cùng điều kiện màn hình phía sau đè lên (ví dụ màu nền cũ của nút tím, khoảng cách cũ của thanh công cụ Studio trên điện thoại), cùng 5 rule chỉ còn rỗng sau khi xoá. Nằm ở artwork.css, card-studio.css, components.css, editor-workspace.css, editor.css và layout.css.
-- Không có khai báo nào dùng !important, nên giao diện giữ nguyên trên mọi trang. 46 selector khai báo hai lần trong cùng file vẫn để nguyên, vì gộp sẽ đổi thứ tự áp dụng CSS.
-- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+- Production đang tắt email tài khoản (trang Quên mật khẩu báo "Email khôi phục đang tạm tắt") vì Railway gói Hobby chặn SMTP nên backend không gửi thẳng tới Gmail được. Thêm `mail-relay.php` trên Hostinger: backend gửi thư qua HTTPS tới relay (dùng `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` sẵn có, không sửa backend), relay gửi tiếp qua Gmail SMTP cổng 465 có TLS.
+- Relay chỉ nhận POST có đúng token, kiểm tra địa chỉ người nhận, chặn xuống dòng trong tiêu đề để không chèn được header, giới hạn độ dài và giới hạn 8 thư mỗi giờ cho một người nhận, 400 thư mỗi ngày. Bộ đếm chỉ lưu mã băm của email; log không ghi người nhận.
+- Bí mật (token, tài khoản Gmail, mật khẩu ứng dụng) nằm trong tệp riêng `momevia-mail-private.php` ngoài `public_html`, tách khỏi cấu hình relay API nên cấu hình mail sai không ảnh hưởng tuyến `/api`. `.htaccess` chuyển header Authorization cho riêng `mail-relay.php`.
+- Hướng dẫn cài đặt ở docs/SUPPORT_INBOX.md; unit test chạy PHP thật với máy chủ SMTP giả.
 
 **Các commit gần nhất trên `main`:**
 
-- `74f56fe` - style(css): drop declarations always overridden by a later identical selector (2026-12-24)
-- `fca95ed` - feat(admin): filter locked stickers by topic and status with paging, label effect lock state and fit sticker art (2026-12-24)
-- `d3ef9fd` - feat(admin): split the card plan page into tabs, show the save bar only with changes and tidy flash sales (2026-12-24)
-- `be49793` - fix(studio): keep the dragged envelope item under the pointer when the frame resizes (2026-12-24)
-- `eb4eac4` - style(studio): enlarge touch swatches and buttons, keep sub-tab labels on one line and size page thumbnails from CSS (2026-12-24)
-- `462765f` - feat(studio): add a page strip under the canvas, a selection toolbar and inline text editing (2026-12-24)
+- `10ddede` - feat(mail): relay account email through Gmail SMTP from Hostinger because Railway Hobby blocks SMTP (2026-12-25)
+- `b859b9c` - test(studio): wait for the selection bar to hide and the sticker animation to start before asserting (2026-12-25)
+- `e8f6fe1` - test(studio): wait only for the envelope and its frames when checking envelope zoom (2026-12-25)
+- `6f7d72e` - Merge pull request #105 from GNAUQ153/feat/wip-all-packages-20261224 (2026-12-25)
+- `c1975ca` - feat(studio): zoom only the envelope and keep background effects and corner buttons pinned to the canvas (2026-12-25)
+- `1f26d23` - test(studio): wait for the envelope scene to settle before picking an item grip, report inline text focus state and check envelope zoom framing (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

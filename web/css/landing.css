@@ -766,7 +766,7 @@
   padding-block: clamp(34px, 4vw, 60px);
   --occasion-ink: color-mix(in srgb, var(--ink-deep) 84%, var(--coral));
   --occasion-accent: var(--landing-accent);
-  background: #fffdf9;
+  background: #fffaf9;
 }
 
 .landing-occasions__heading {
@@ -1127,7 +1127,7 @@
 }
 
 .landing-purpose-showcase {
-  background: linear-gradient(155deg, #fffaf7 18%, #f8edf7);
+  background: linear-gradient(155deg, #fbf1f7 18%, #f3e8f5);
   padding-block: clamp(34px, 4vw, 58px);
 }
 
@@ -1247,7 +1247,7 @@
 }
 
 .landing-guide {
-  background: var(--landing-mist);
+  background: #f2eaf8;
   scroll-margin-top: calc(var(--header-row) + 12px);
 }
 
@@ -1449,15 +1449,16 @@
 
 .landing-season {
   --landing-ink: #fffaf4;
-  --landing-muted: #dce8eb;
-  --landing-action: #ffe3a5;
+  --landing-muted: #eadde9;
+  --landing-action: #f3d8e9;
   position: relative;
   isolation: isolate;
   padding-block: clamp(66px, 6vw, 90px) clamp(38px, 4vw, 58px);
   background:
-    radial-gradient(ellipse at 77% 44%, #3b6370, transparent 53%),
-    radial-gradient(ellipse at 4% 0%, #254d49, transparent 56%),
-    linear-gradient(145deg, #112b2e, #193f44 58%, #112a35);
+    radial-gradient(ellipse at 77% 44%, #71425f, transparent 53%),
+    radial-gradient(ellipse at 4% 0%, #53304c, transparent 56%),
+    linear-gradient(145deg, #2f1d38, #4a2945 58%, #302038);
+  background-color: #38233d;
 }
 
 .landing-season__lights {
@@ -1554,10 +1555,10 @@
 }
 
 .landing-season__intro .landing-button {
-  border-color: #ecd393;
-  background: #ffe3a5;
-  color: #183c2d;
-  box-shadow: 0 4px 0 #102d20;
+  border-color: #e6bfd9;
+  background: #f3d8e9;
+  color: #432742;
+  box-shadow: 0 4px 0 #2d1a32;
 }
 
 .landing-season__preview {

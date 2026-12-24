@@ -546,7 +546,7 @@ html[data-festival-still="true"] .hz-ticker__track {
   overflow: clip;
   scroll-margin-top: 74px;
   padding-block: clamp(8px, 1.5vw, 24px) clamp(26px, 2.6vw, 42px);
-  background: #f4f1ee;
+  background: #fffbf8;
   color: #443d4a;
   text-align: center;
 }
@@ -556,15 +556,15 @@ html[data-color-mode="dark"] .hz-year {
   --wall-action: #d0bedb;
   --wall-hover: #e0d1e8;
   --wall-label: #32253c;
-  background: #393340;
+  background: #241b30;
   color: #e2dae7;
 }
 
 .hz-wall__heading {
-  margin: 12px var(--layout-gutter) 0;
+  margin: clamp(20px, 3vw, 40px) var(--layout-gutter) 0;
   color: inherit;
-  font: 600 clamp(1.625rem, 3vw, 2.5rem)/1.15 var(--font-serif);
-  letter-spacing: -.025em;
+  font: 700 clamp(2.75rem, 5.5vw, 5rem)/1.05 var(--font-serif);
+  letter-spacing: -.035em;
 }
 
 .hz-browse {

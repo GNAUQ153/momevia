@@ -243,6 +243,18 @@ html[data-color-mode="dark"] #main :is(.landing-occasions, .mkt-faq, .legal-body
   background: var(--mode-page);
 }
 
+html[data-color-mode="dark"] #main .landing-occasions {
+  background: #211828;
+}
+
+html[data-color-mode="dark"] body:not(.is-designing) .landing-purpose-showcase {
+  background: #302239;
+}
+
+html[data-color-mode="dark"] #main .landing-guide {
+  background: #302438;
+}
+
 html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-next, .studio-row, .studio-space__sidebar, .studio-space__search, .studio-row__options, .success-card) {
   background: var(--mode-panel);
   border-color: var(--mode-line);

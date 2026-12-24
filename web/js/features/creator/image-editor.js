@@ -113,12 +113,12 @@ function draw(canvas, image, options, maxEdge) {
   ctx.drawImage(image, -image.width / 2, -image.height / 2);
 }
 
-async function encode(image, options, maxBytes) {
+async function encode(image, options, maxBytes, type = 'image/png') {
   const canvas = document.createElement('canvas');
   let edge = 1024;
   for (let attempt = 0; attempt < 5; attempt++) {
     draw(canvas, image, options, edge);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, type, .88));
     if (!blob) break;
     if (blob.size <= maxBytes) return blob;
     edge = Math.max(1, Math.floor(Math.max(canvas.width, canvas.height) * Math.min(.9, Math.sqrt(maxBytes / blob.size) * .94)));
@@ -130,8 +130,9 @@ export async function prepareStudioPhoto(file) {
   if (file.size <= CREATOR_IMAGE_BYTES) return file;
   const image = await decode(file, STUDIO_IMAGE_INPUT_BYTES);
   try {
-    // Chừa dung lượng cho bước chuẩn hoá PNG ở máy chủ và giữ kênh trong suốt.
-    return await encode(image, { turn: 0, ratio: 'original', zoom: 1, horizontal: .5, vertical: .5 }, CREATOR_IMAGE_BYTES / 2);
+    // WebP giữ kênh trong suốt. Trình duyệt không hỗ trợ mã hoá WebP sẽ trả PNG.
+    return await encode(image, { turn: 0, ratio: 'original', zoom: 1, horizontal: .5, vertical: .5 },
+      CREATOR_IMAGE_BYTES / 2, 'image/webp');
   } finally {
     image.close();
   }

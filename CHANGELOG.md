@@ -1,3 +1,9 @@
+## Unreleased - Sửa test kéo tem lúc qua lúc hỏng; test gõ chữ trên thiệp ghi lại trạng thái khi hỏng (2026-12-24)
+
+- Tìm ra nguyên nhân còn lại của test kéo tem lên khỏi túi lúc qua lúc hỏng ("dịch 0.2%"): sau khi kéo tem xuống đáy, cảnh phong thư đổi đệm trên với chuyển động 520ms nên cả phong thư trượt xuống. Test tính điểm bấm khi phong thư còn đang trượt, đến lúc nhấn chuột thì điểm đó đã nằm trên phong thư, cú kéo xoay phong thư thay vì kéo tem. Test giờ chờ mọi chuyển động của vật phẩm và khung chứa nó dừng hẳn rồi mới chọn điểm bấm. Chạy lặp riêng: trước khi sửa hỏng 3/8 lượt.
+- Test Studio thỉnh thoảng hỏng trên CI ở bước nhấn Enter để gõ chữ ngay trên thiệp: ô sửa chữ có mặt nhưng không có focus (1 lần trong 6 lượt CI kể từ khi có tính năng). Trên máy local chưa tái hiện được sau hơn 50 lượt, kể cả khi làm chậm CPU. Test giờ chờ tối đa 2 giây cho ô sửa chữ nhận focus; vẫn không có thì báo phần tử đang giữ focus, ô còn trên trang không, khung soạn đang ở trạng thái nào và 40 lần focus di chuyển gần nhất.
+- Chỉ đổi test, ứng dụng không đổi, không cần deploy. Không đổi database.
+
 ## Unreleased - Dọn khai báo CSS bị đè không còn tác dụng (2026-12-24)
 
 - Xoá 39 khai báo CSS luôn bị một rule cùng selector, cùng file, cùng điều kiện màn hình phía sau đè lên (ví dụ màu nền cũ của nút tím, khoảng cách cũ của thanh công cụ Studio trên điện thoại), cùng 5 rule chỉ còn rỗng sau khi xoá. Nằm ở artwork.css, card-studio.css, components.css, editor-workspace.css, editor.css và layout.css.

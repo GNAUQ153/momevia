@@ -37,6 +37,28 @@ Gmail có thể gửi thư xác nhận đơn, thông báo phản hồi, OTP khá
 
 Mỗi kênh ưu tiên dịch vụ riêng khi có URL hoặc token. Để dùng Gmail cho cả hai, để trống `SUPPORT_MAIL_URL`, `SUPPORT_MAIL_TOKEN`, `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN`. Ứng dụng không tự chuyển sang Gmail khi relay gặp lỗi để tránh gửi trùng. Khi đổi mật khẩu Google hoặc thu hồi mật khẩu ứng dụng, tạo lại mật khẩu ứng dụng và chạy lại lệnh thiết lập.
 
+## Relay Gmail trên Hostinger cho email tài khoản
+
+Railway gói Hobby chặn SMTP nên backend không gửi thẳng tới Gmail được. Email tài khoản (mã xác minh, mã đặt lại mật khẩu) đi qua `mail-relay.php` trên Hostinger: backend POST JSON `to`, `subject`, `text` kèm Bearer token tới relay, relay gửi tiếp qua `smtp.gmail.com` cổng 465 (TLS). Không cần sửa backend, chỉ dùng hai biến `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` sẵn có.
+
+1. Tạo mật khẩu ứng dụng cho Gmail dành riêng cho Momevia như bước 1 ở mục Gmail SMTP.
+2. Tạo token ngẫu nhiên trên máy của bạn: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Token gồm 32–128 ký tự chữ, số, `-` hoặc `_`.
+3. Trong File Manager của Hostinger, tạo `momevia-mail-private.php` ở thư mục chứa `public_html` (cùng chỗ với `momevia-relay-private.php`, không đặt trong `public_html`). Đây là tệp riêng, không sửa tệp cấu hình relay API:
+
+```php
+<?php
+return [
+    'token' => '<token ở bước 2>',
+    'gmail_user' => '<địa chỉ Gmail gửi>',
+    'gmail_app_password' => '<mật khẩu ứng dụng 16 ký tự>',
+];
+```
+
+4. Upload gói Hostinger có `mail-relay.php` và `.htaccess` mới. Kiểm tra `GET https://momevia.io.vn/mail-relay.php`: trả 405 là relay đã đọc được cấu hình, 503 là tệp riêng chưa có hoặc sai định dạng.
+5. Trên Railway, đặt `RECOVERY_MAIL_URL=https://momevia.io.vn/mail-relay.php` và `RECOVERY_MAIL_TOKEN` bằng token ở bước 2, để trống `GMAIL_SMTP_USER` và `GMAIL_APP_PASSWORD`. Sau khi Railway khởi động lại, `/api/auth/providers` có `recoveryEmail: true`. Thử "Quên mật khẩu" bằng một hộp thư bạn quản lý để xác nhận thư đến.
+
+Relay trả 204 khi Gmail nhận thư, 401 khi sai token, 400 khi nội dung không hợp lệ, 429 khi vượt 8 thư mỗi giờ cho một người nhận hoặc 400 thư mỗi ngày, 502 khi Gmail từ chối hoặc không kết nối được. Bộ đếm nằm ở `momevia-mail-state.json` cạnh `public_html`, chỉ lưu mã băm của địa chỉ email. Log chỉ ghi Gmail không nhận thư, không ghi người nhận hay phản hồi của Gmail. Khi đổi token, đổi cả trong tệp riêng và trên Railway. Backend chờ relay tối đa 5 giây.
+
 ## Kết nối trực tiếp Resend
 
 1. Thêm tên miền do bạn quản lý vào [Domains](https://resend.com/domains), thiết lập DNS theo hướng dẫn và đợi [Resend xác minh tên miền](https://resend.com/docs/dashboard/domains/introduction).

@@ -1,3 +1,10 @@
+## Unreleased - Gửi lại được mã xác minh và mã đặt lại mật khẩu qua relay Gmail trên Hostinger (2026-12-25)
+
+- Production đang tắt email tài khoản (trang Quên mật khẩu báo "Email khôi phục đang tạm tắt") vì Railway gói Hobby chặn SMTP nên backend không gửi thẳng tới Gmail được. Thêm `mail-relay.php` trên Hostinger: backend gửi thư qua HTTPS tới relay (dùng `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` sẵn có, không sửa backend), relay gửi tiếp qua Gmail SMTP cổng 465 có TLS.
+- Relay chỉ nhận POST có đúng token, kiểm tra địa chỉ người nhận, chặn xuống dòng trong tiêu đề để không chèn được header, giới hạn độ dài và giới hạn 8 thư mỗi giờ cho một người nhận, 400 thư mỗi ngày. Bộ đếm chỉ lưu mã băm của email; log không ghi người nhận.
+- Bí mật (token, tài khoản Gmail, mật khẩu ứng dụng) nằm trong tệp riêng `momevia-mail-private.php` ngoài `public_html`, tách khỏi cấu hình relay API nên cấu hình mail sai không ảnh hưởng tuyến `/api`. `.htaccess` chuyển header Authorization cho riêng `mail-relay.php`.
+- Hướng dẫn cài đặt ở docs/SUPPORT_INBOX.md; unit test chạy PHP thật với máy chủ SMTP giả.
+
 ## Unreleased - Sửa test thanh nổi khi gõ chữ và chuyển động sticker phía người nhận lúc qua lúc hỏng (2026-12-25)
 
 - Test trình duyệt của Studio có lúc báo thanh nổi chưa ẩn khi bắt đầu gõ chữ trên thiệp. Thanh nổi được ẩn ở khung hình kế tiếp, còn test kiểm tra ngay lập tức nên trên máy CI chậm có lúc kiểm tra trước khi thanh kịp ẩn. Test giờ chờ thanh ẩn (tối đa 2 giây). Không đổi hành vi của Studio.

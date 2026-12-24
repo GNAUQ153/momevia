@@ -25,6 +25,9 @@ RewriteRule ^api(?:/|$) api-relay.php [QSA,L]
 # Share previews need Open Graph tags in the first HTML response.
 RewriteRule ^g/[A-Za-z0-9_-]{18,48}/?$ gift-share.php [L]
 
+# Relay email tài khoản: backend gửi Bearer token; LiteSpeed/Apache không tự chuyển header Authorization vào PHP.
+RewriteRule ^mail-relay\.php$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]
+
 # Serve real files (assets, JS, CSS, app bundles, fonts, music).
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^ - [L]

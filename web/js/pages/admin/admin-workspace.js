@@ -20,6 +20,22 @@ const groups = [
 // Huy hiệu số việc chờ: lấy từ hàng đợi hỗ trợ của Tổng quan và đơn gói cần xem.
 const badges = { support: 'support', privacy: 'privacy', reports: 'reports', 'plan-orders': 'planOrders' };
 
+// Thanh bên thu gọn (chỉ còn biểu tượng) trên màn hình rộng; nhớ lựa chọn trên máy này.
+const collapseKey = 'momevia-admin-nav-collapsed';
+function navCollapsed() {
+  try { return globalThis.localStorage?.getItem(collapseKey) === '1'; } catch { return false; }
+}
+function rememberCollapsed(collapsed) {
+  try { globalThis.localStorage?.setItem(collapseKey, collapsed ? '1' : '0'); } catch { /* Không lưu được thì chỉ áp dụng lần này. */ }
+}
+function setCollapsed(root, button, collapsed) {
+  root.toggleAttribute('data-nav-collapsed', collapsed);
+  button.setAttribute('aria-expanded', String(!collapsed));
+  const label = t(collapsed ? 'admin.workspace.expandNav' : 'admin.workspace.collapseNav');
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+
 function adminRoutes(enabled) {
   const routes = new Map(primaryRoutes.map(route => [route.href, route]));
   for (const route of enabled) {
@@ -37,7 +53,8 @@ export function adminWorkspace(path, content, { enabled = [] } = {}) {
     const id = href.split('/')[2];
     const badge = badges[id] ? `<span class="admin-nav-badge" data-admin-badge="${badges[id]}" hidden></span>` : '';
     // data-label: bản sao in đậm ẩn giữ sẵn bề rộng, để mục đang chọn (in đậm) không đẩy chữ xuống dòng.
-    return `<li><a class="admin-workspace__link" href="${href}" data-link${href === current ? ' aria-current="page"' : ''}>
+    // title: khi thanh bên thu gọn chỉ còn biểu tượng, rê chuột vẫn thấy tên mục.
+    return `<li><a class="admin-workspace__link" href="${href}" data-link ${attr('title', labelKey)}${href === current ? ' aria-current="page"' : ''}>
     ${icon(iconName, 18)} <span class="admin-workspace__label" ${attr('data-label', labelKey)}>${text(labelKey)}</span>${badge}</a></li>`;
   };
   const sections = groups.map(([label, ids]) => {
@@ -45,13 +62,17 @@ export function adminWorkspace(path, content, { enabled = [] } = {}) {
     return links.length ? `<div class="admin-nav-group"><p>${text(label)}</p>
       <ul class="admin-workspace__links">${links.map(link).join('')}</ul></div>` : '';
   });
-  return `<div class="admin-workspace">
+  const collapsed = navCollapsed();
+  return `<div class="admin-workspace"${collapsed ? ' data-nav-collapsed' : ''}>
     <nav class="admin-workspace__nav" ${attr('aria-label', 'admin.workspace.navigation')}>
       <div class="admin-nav-head">
         <span class="admin-nav-head__mark">${icon('crown', 18)}</span>
         <span class="admin-nav-head__title">${text('admin.workspace.brand')}</span>
+        <button class="admin-nav-collapse" type="button" data-admin-collapse aria-controls="admin-destinations"
+          aria-expanded="${!collapsed}" ${attr('aria-label', collapsed ? 'admin.workspace.expandNav' : 'admin.workspace.collapseNav')}
+          ${attr('title', collapsed ? 'admin.workspace.expandNav' : 'admin.workspace.collapseNav')}>${icon('sidebar', 18)}</button>
       </div>
-      <button class="admin-nav-search" type="button" data-admin-palette>
+      <button class="admin-nav-search" type="button" data-admin-palette ${attr('title', 'admin.palette.open')}>
         ${icon('search', 16)} <span>${text('admin.palette.open')}</span><kbd>Ctrl K</kbd></button>
       <button class="admin-nav-toggle" type="button" aria-expanded="false" aria-controls="admin-destinations">
         ${icon('layers', 18)} ${text('admin.workspace.navigation')} ${icon('chevron-down', 16)}</button>
@@ -96,6 +117,12 @@ export function mountAdminChrome(root, { api, navigate, enabled = [], signal }) 
   nav.addEventListener('scroll', () => { navScroll = nav.scrollTop; }, { passive: true, signal });
   const toggle = nav.querySelector('.admin-nav-toggle');
   toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')), { signal });
+  const collapse = nav.querySelector('[data-admin-collapse]');
+  collapse.addEventListener('click', () => {
+    const collapsed = !root.hasAttribute('data-nav-collapsed');
+    setCollapsed(root, collapse, collapsed);
+    rememberCollapsed(collapsed);
+  }, { signal });
   nav.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
     event.preventDefault();

@@ -153,6 +153,21 @@ test('Only renderer-backed drafts can be published, references require selectabl
   assert.equal(await catalog.getPublishedVersion('sticker', 'new-draft', 1), null);
 });
 
+test('Admin catalog list sorts by update time with undated seeds last and rejects unknown sorts', async t => {
+  const { catalog } = await fixture(t);
+  await catalog.save(admin, 'set', 'cherry-post', draft(1));
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await catalog.save(admin, 'set', 'y2k-starlight', draft(1));
+  const order = async sort => (await catalog.adminList(admin, { kind: 'set', sort })).items.map(item => item.id);
+  const newest = await order('updated-desc');
+  assert.deepEqual(newest.slice(0, 2), ['y2k-starlight', 'cherry-post']);
+  assert.deepEqual((await order('updated-asc')).slice(0, 2), ['cherry-post', 'y2k-starlight']);
+  // Mẫu gốc chưa từng sửa (không có thời điểm cập nhật) luôn nằm cuối, ở cả hai chiều.
+  assert.equal((await order('updated-asc')).at(-1), newest.at(-1));
+  assert.notEqual((await order('')).slice(0, 2).join(), 'y2k-starlight,cherry-post');
+  await assert.rejects(catalog.adminList(admin, { kind: 'set', sort: 'name' }), error => error.status === 400);
+});
+
 test('Public catalog works without a session and Admin routes guard before input processing', async t => {
   const { catalog } = await fixture(t);
   const router = new Router();
@@ -199,4 +214,28 @@ test('Resource curation removes new choices while preserving the saved use of a 
   previous.envelope.pattern = 'dots';
   await assert.rejects(catalog.requireSelectableResources(previous, editor), { status: 422, code: 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE' });
   assert((await catalog.getPublishedVersion('resource', updated.id, 3)).name.en === 'QA gingham');
+});
+
+test('Retired leather prints vanish from the catalog even when an older seed stored them', async t => {
+  const { catalog, config } = await fixture(t);
+  await catalog.seed();
+  const state = JSON.parse(await readFile(config.filepath, 'utf8'));
+  const source = state.items.find(row => row.kind === 'resource' && row.id === 'pattern-leopard');
+  // Bản ghi cũ trong kho dữ liệu (production đã seed trước khi gỡ).
+  for (const [type, token] of [['pattern', 'snakeskin'], ['background', 'python-pearl']]) {
+    const definition = { type: 'builtin', token };
+    state.items.push({ ...source, id: type + '-' + token,
+      draft: { ...source.draft, resourceType: type, definition }, published: { ...source.published, resourceType: type, definition } });
+  }
+  await writeFile(config.filepath, JSON.stringify(state));
+  const ids = list => list.map(row => row.id);
+  const resources = (await catalog.publicList({ kind: 'resource' })).resources;
+  assert(ids(resources).includes('pattern-leopard'));
+  assert(!ids(resources).some(id => /crocodile|snakeskin|python-pearl/.test(id)));
+  assert(!ids((await catalog.adminList(admin, { kind: 'resource' })).items).includes('pattern-snakeskin'));
+  assert.equal(await catalog.getPublished('resource', 'pattern-snakeskin'), null);
+  await assert.rejects(catalog.command(admin, 'resource', 'background-python-pearl', 'hide', change(1)), { status: 404 });
+  // Bộ chọn bỏ qua mục đã gỡ dù danh mục đã chỉnh sửa.
+  const options = [['none', 'Không'], ['leopard', 'Da beo'], ['snakeskin', 'Da rắn']];
+  assert.deepEqual(resourceChoices([...resources, { ...resources[0], revision: 2 }], 'pattern', options, 'vi').map(([token]) => token).includes('snakeskin'), false);
 });

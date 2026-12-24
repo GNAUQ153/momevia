@@ -34,6 +34,127 @@
 - Dán ảnh hoặc văn bản từ ứng dụng khác để tạo và chọn lớp tương ứng. Studio tự thu nhỏ ảnh vượt giới hạn gửi và hỗ trợ chỉnh độ đậm của ảnh đặt trên mặt thiệp.
 - Cho phép tải ảnh lớp lót phong thư trực tiếp trong bản thiết kế.
 
+## Unreleased - Dọn khai báo CSS bị đè không còn tác dụng (2026-12-24)
+
+- Xoá 39 khai báo CSS luôn bị một rule cùng selector, cùng file, cùng điều kiện màn hình phía sau đè lên (ví dụ màu nền cũ của nút tím, khoảng cách cũ của thanh công cụ Studio trên điện thoại), cùng 5 rule chỉ còn rỗng sau khi xoá. Nằm ở artwork.css, card-studio.css, components.css, editor-workspace.css, editor.css và layout.css.
+- Không có khai báo nào dùng !important, nên giao diện giữ nguyên trên mọi trang. 46 selector khai báo hai lần trong cùng file vẫn để nguyên, vì gộp sẽ đổi thứ tự áp dụng CSS.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
+## Unreleased - Admin Tính năng khóa: lọc sticker theo nhóm và trạng thái, chia trang, hiệu ứng ghi rõ khóa/mở (2026-12-24)
+
+- Sticker trong tab Tính năng khóa lọc được theo nhóm (Giáng sinh, Sinh nhật... kèm số sticker mỗi nhóm) và theo trạng thái Tất cả / Miễn phí / Đang khóa, cùng ô tìm kiếm như trước. Lưới chia trang 48 sticker, có dòng "Hiển thị 1–48 trong 713 sticker" và nút Trang trước/Trang sau; không còn khung cuộn riêng nằm trong trang.
+- Nút khóa/mở hàng loạt áp dụng cho mọi sticker đang lọc (mọi trang, không chỉ trang đang xem) và ghi rõ số lượng, ví dụ "Khóa 86 sticker đang lọc"; nút mờ đi khi không còn sticker nào để khóa hoặc mở.
+- Mỗi ô sticker có dòng trạng thái Miễn phí / Đang khóa. Sửa lỗi ảnh sticker dáng cao (như nến, hoa, mũ tiệc) tràn ra ngoài ô và đè lên tên: cả 713 sticker giờ nằm gọn trong khung ảnh.
+- Hiệu ứng mở thiệp phân biệt bằng ổ khóa đóng/mở và chữ Miễn phí / Đang khóa dưới tên, không chỉ bằng màu viền; tên dài không còn bị bóp thành nhiều dòng.
+- Chỉ đổi giao diện trang quản trị, cách lưu cài đặt giữ nguyên. Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Admin Gói thiệp & Flash Sale chia tab, thanh Lưu chỉ hiện khi có thay đổi (2026-12-24)
+
+- Trang Gói thiệp & Flash Sale chia năm tab: Thu phí & thanh toán, Giá gói, Tính năng khóa, Flash Sale, Cấp gói thủ công. Mỗi lúc chỉ hiện một nhóm nên không phải cuộn cả trang dài. Địa chỉ trang nhớ tab đang mở (ví dụ /admin/card-plan?tab=sale), dùng được bằng bàn phím (mũi tên trái/phải, Home, End); trên điện thoại tab xếp thành lưới hai cột.
+- Thanh Lưu cài đặt chỉ hiện khi có thay đổi chưa lưu, ghi rõ thay đổi nằm ở tab nào (tab đó có chấm nhỏ), không còn che nội dung lúc chưa sửa gì. Lưu xong thanh báo "Đã lưu" vài giây rồi ẩn. Ô nhập sai nằm ở tab khác thì trang tự mở tab đó. Rời trang khi còn thay đổi chưa lưu thì được hỏi trước.
+- Tab Thu phí & thanh toán tách rõ hai việc: công tắc Thu phí Gói thiệp (bật/tắt giá và tính năng khóa, có hiệu lực sau khi Lưu) và Tạm dừng nhận thanh toán (chặn đơn mới ngay khi payOS gặp sự cố). Tạm dừng và mở lại giờ có hộp xác nhận. Địa chỉ webhook payOS chuyển sang mục Cấu hình thanh toán riêng.
+- Flash Sale: form tạo đợt chỉ mở khi bấm Tạo đợt sale (có nút Huỷ). Danh sách chia nhóm Đang chạy, Sắp diễn ra, Đã kết thúc; báo cáo mỗi đợt gập sau nút Xem báo cáo (đợt đang chạy mở sẵn), đợt đã kết thúc hiện 5 đợt gần nhất kèm nút Xem thêm. Tab Flash Sale có nhãn Đang chạy khi có đợt đang diễn ra.
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Vật phẩm trong phong thư không nhảy về chỗ cũ khi đang kéo (2026-12-24)
+
+- Sửa lỗi kéo tem, ảnh hay vật phẩm kèm trong phong thư mà khung Studio đổi cỡ đúng lúc đang kéo (thanh địa chỉ trên điện thoại co giãn, xoay máy, thu gọn bảng): vật phẩm bị kéo về chỗ đã lưu giữa chừng. Giờ vật phẩm đang kéo giữ nguyên theo tay, các vật phẩm khác vẫn căn lại theo khung mới.
+- Đây là nguyên nhân test trình duyệt kéo tem lúc qua lúc hỏng ("dịch 0%"). Test giờ cố ý đổi cỡ khung giữa lúc kéo để giữ lỗi này không quay lại.
+- Test Xem trước trang phản hồi (thỉnh thoảng không thấy ô tên) chưa tái hiện được: chạy riêng 27 lần đều qua, kể cả khi làm chậm CPU. Khi hỏng, test giờ ghi lại Xem trước đang hiện gì để lần sau tìm ra nguyên nhân.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
+## Unreleased - Studio: nút, ô màu và khoảng cách gọn hơn (2026-12-24)
+
+- Trên màn hình cảm ứng, ô màu lớn hơn (36px thay vì 30px), nút "Tất cả" và "Bỏ chọn tất cả" cao 44px nên dễ bấm trúng hơn.
+- Bút vẽ trên điện thoại có ô màu 30px thay vì 24px; nhãn tên bút lớn hơn (12px) để dễ đọc.
+- Nút nhóm trong bảng (ví dụ "Khối tương tác", "Thiệp phản hồi") nằm gọn trên một dòng ở màn 1280; nút "Quay lại" ở bảng thuộc tính không còn xuống dòng.
+- Ảnh thu nhỏ của dải trang trên điện thoại nhỏ lại một chút để canvas rộng hơn; nút Chọn nhiều và thu phóng vẫn nằm trên dải trang.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
+## Unreleased - Studio: dải trang dưới canvas, thanh công cụ nổi, gõ chữ ngay trên thiệp (2026-12-24)
+
+- Thiệp chúc nhiều trang có dải ảnh thu nhỏ từng trang ngay dưới canvas: bấm ảnh để chuyển trang (vẫn ở nhóm đang soạn, ví dụ Thiết kế hay Thành phần), nút Thêm trang và Tùy chọn trang (đổi tên, đổi thứ tự, nhân bản, xoá, thêm trang theo mẫu, hiệu ứng chuyển trang). Bảng Nội dung không còn phần quản lý trang. Thiệp mời giữ dải trang chi tiết như cũ.
+- Khi chọn một phần tử trên thiệp, thanh công cụ nổi hiện ngay dưới phần tử với thao tác hay dùng của đúng loại đó: chữ có Sửa chữ, Đậm, Nghiêng, chữ nhỏ hơn/lớn hơn; khung ảnh có Đổi ảnh; mọi phần tử có Nhân bản, Xoá và nút ⋮ cho các thao tác còn lại (lên trên, xuống dưới, ẩn, khoá, nhóm) như trước.
+- Nhấp đúp vào chữ (hoặc nhấn Enter khi đang chọn đoạn chữ) để gõ thẳng trên thiệp. Esc, Ctrl+Enter, Enter ở tên một dòng hoặc nhấp ra ngoài là xong. Kéo thả phần tử giữ nguyên như cũ. Tên người nhận, tên người gửi và lời nhắn gõ trên thiệp ghi vào thông tin gửi thiệp; chữ uốn cong và ngày giờ sự kiện vẫn sửa ở bảng bên.
+- Hoàn tác hoạt động với mọi thay đổi trên. Dùng được ở chế độ sáng, tối và trên điện thoại (nút Chọn nhiều và thu phóng nhích lên trên dải trang). Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Studio: Thiết kế một cấp, thông tin gửi thiệp mở sẵn, Tiện ích rõ hơn (2026-12-24)
+
+- Thông tin gửi thiệp (tên người nhận, tên người gửi, lời nhắn và cách gửi) luôn mở sẵn ở đầu bảng Nội dung, không còn là mục gập phải bấm mới thấy.
+- Thiết kế chỉ còn một hàng nút: các nhóm của Phong thư (Giấy, Chất liệu, Họa tiết, Lớp lót) đứng cùng hàng với Niêm phong và Phông nền; ở Thiệp chính là Giấy, Chất liệu, Họa tiết, Viền. Bỏ hàng tab thứ hai bên trong bảng nên chỉ bấm một lần là tới đúng lựa chọn. Studio vẫn nhớ nhóm đang mở khi đổi Phong thư/Thiệp chính. Trên điện thoại các nhóm này nằm trong ô chọn mục như trước.
+- Tiện ích chia hai tiêu đề "Trên thiệp" (Khối tương tác, Thiệp phản hồi) và "Kèm trong phong thư" (Hộp quà, Bộ đếm giờ, Đĩa than, Video); trên điện thoại ô chọn cũng chia theo hai nhóm này. Mục "Trên thiệp" đổi tên thành "Khối tương tác", "Phản hồi" thành "Thiệp phản hồi".
+- Mỗi khối tương tác có một dòng mô tả ngắn (ví dụ Đếm ngược "nằm ngay trên thiệp", khác Bộ đếm giờ kèm phong thư). Ba khối Lịch, Ngày giờ, Lưu lịch gộp vào một mục "Ngày giờ", bấm mở ra mới chọn kiểu. Thiệp đã có các khối này không đổi gì.
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có đổi chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Bức tường thiệp trang chủ không còn kẹt khi cuộn nhanh (2026-12-24)
+
+- Sửa lỗi bức tường thiệp ở trang chủ thỉnh thoảng đứng mãi ở trạng thái đang tải, không hiện mẫu nào: khi người dùng cuộn tới (hoặc nhảy thẳng tới mục) trước lúc trình duyệt kịp báo lần đầu, trình duyệt gom hai trạng thái "chưa thấy" và "đã thấy" vào một lần báo, còn trang chỉ đọc trạng thái đầu. Trang giờ đọc trạng thái mới nhất.
+- Sửa cùng lỗi cho hiệu ứng lễ hội ở đầu trang chủ và lớp tuyết rơi của mục lễ hội (có thể không chạy hoặc không dừng đúng lúc).
+- Đây cũng là nguyên nhân test trình duyệt trang lễ hội lúc qua lúc hỏng trên CI. Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
+## Unreleased - Bảng Thiết kế chia nhóm và canvas rộng hơn (2026-12-24)
+
+- Bảng Thiết kế của Thiệp chính chia thành bốn tab nhỏ: Giấy (dáng, cỡ, màu, màu chuyển sắc), Chất liệu (chất liệu, texture), Họa tiết và Viền. Bảng Phong thư cũng có bốn tab: Giấy, Chất liệu, Họa tiết và Lớp lót (lớp lót không còn nằm trong mục gập). Mỗi lúc chỉ hiện một nhóm nên không phải cuộn dài để tìm lựa chọn.
+- Thanh tab bám đầu bảng khi cuộn, dùng được bằng bàn phím (mũi tên trái/phải, Home, End) và có nhãn cho trình đọc màn hình. Studio nhớ tab đang mở khi đổi Phong thư/Thiệp chính hoặc khi bảng vẽ lại.
+- Canvas rộng hơn: cột bảng hẹp lại (khoảng 360px ở màn 1440, 320px ở màn 1280 thay vì 403/358px), dòng gợi ý nằm cùng hàng với tab Phong thư/Thiệp chính thay vì chiếm một hàng riêng. Ở màn 1280×720 thiệp hiện lớn hơn khoảng 5%.
+- Khi bảng hẹp, nút Hướng dẫn chỉ còn biểu tượng để tiêu đề "Thiết kế" không bị cắt. Câu dẫn của bảng Thiết kế ghi đúng chỗ soạn chữ (Nội dung) và ảnh, sticker (Thành phần).
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Thanh công cụ Studio xếp lại theo 7 nhóm (2026-12-23)
+
+- Thanh bên Studio xếp lại thành 7 nhóm theo việc người dùng cần làm: Nội dung, Thiết kế, Thành phần, Hiệu ứng, Âm nhạc, Tiện ích, Các lớp. Mỗi lúc chỉ một nhóm được tô sáng; mục Chi tiết không còn luôn sáng như trước.
+- Phong thư và Thiệp chính chỉ còn chọn ở thanh phía trên canvas, không lặp lại trong thanh bên. Ở các nhóm Thiết kế, Thành phần và Các lớp, đổi Phong thư/Thiệp chính vẫn giữ nhóm đang mở và chuyển sang mục tương ứng (ví dụ Sticker phong thư sang Sticker trên thiệp). Tiêu đề bảng có nhãn nhỏ "Phong thư" hoặc "Thiệp chính" cho biết đang sửa phần nào.
+- Nội dung gồm "Lời và chữ" (thông tin gửi thiệp, nút thêm Tiêu đề/Chữ, trang và hiệu ứng chuyển trang) và "Chi tiết sự kiện" cho thiệp mời. Thành phần gom khung ảnh, đường kẻ, sticker, vẽ tay và các vật phẩm kèm phong thư, tách theo loại. Tiện ích gom các khối trên thiệp (hộp quà ngẫu nhiên, lịch, RSVP…, khối kỷ niệm để trong mục gập), lời đáp, quà, đếm ngược, lời nhắn thoại và video. Các lớp có danh sách lớp trên thiệp và vật phẩm trong phong thư.
+- Bấm vào phần tử trên thiệp khi đang ở Thành phần, Tiện ích hay Các lớp thì vẫn ở nhóm đó và mở bảng thuộc tính, không bị đẩy về Nội dung. Bấm sang nhóm khác trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm đó (riêng Nội dung vẫn giữ phần tử đang sửa). Nút quay lại trong bảng thuộc tính đổi thành "Quay lại".
+- Thêm biểu tượng cho các nhóm mới. Dùng được ở chế độ sáng, tối và trên điện thoại (thanh nhóm cuộn ngang, mục con chọn bằng ô thả xuống). Gỡ CSS và chữ vi/en của các nhóm cũ không còn dùng. Dữ liệu thiệp không đổi.
+- Có đổi chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Khung quản trị riêng cho Admin (2026-12-23)
+
+- Trang /admin có header riêng, tách khỏi header khách: logo, nhãn "Quản trị", nút "Xem trang khách", chế độ sáng/tối, ngôn ngữ và tài khoản. Bỏ menu khách, dải thông báo, footer và đèn lễ hội trong khu quản trị. Trên điện thoại header chỉ còn biểu tượng, vừa cả màn hình 320px. Trang khách và trình thiết kế mẫu không đổi.
+- Khu quản trị dùng hết chiều rộng màn hình, thanh bên bám cạnh trái thay vì để khoảng trống. Thanh bên thu gọn được về dạng chỉ còn biểu tượng (rê chuột hiện tên trang), trình duyệt nhớ lựa chọn cho lần sau. Trên điện thoại vẫn là menu "Điều hướng quản trị" như cũ.
+- Danh mục Card Studio: ô Lọc trạng thái hẹp lại, ô tìm kiếm có gợi ý "Nhập tên hoặc mã, ví dụ cherry-post". Hàng đang rê chuột có vạch tím bên trái. Nút Ẩn chuyển vào menu ba chấm của từng hàng (Esc hoặc bấm ra ngoài để đóng). Bấm tiêu đề cột Cập nhật để xếp mới nhất, cũ nhất hoặc về thứ tự mặc định; lựa chọn giữ trên đường dẫn. Mục chưa từng sửa luôn nằm cuối.
+- Gộp các quy tắc CSS bị đè giữa admin-workspace.css và admin-console.css (thanh bên cũ màu xanh bị ghi đè hoàn toàn) và gộp các selector lặp trong bảng danh mục. Không đổi giao diện các trang admin khác.
+- Máy chủ nhận thêm tham số sort cho danh sách danh mục (giá trị lạ trả lỗi 400) và có thêm chữ vi/en, nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
+## Unreleased - Bảng dữ liệu phẳng cho Danh mục Card Studio (2026-12-23)
+
+- Danh sách Danh mục Card Studio của Admin chuyển từ các thẻ rời sang một bảng dữ liệu phẳng: một khung viền, hàng ngăn bằng đường mảnh, tô nhẹ khi rê chuột. Đầu bảng chữ in hoa trên nền tím nhạt. Cột thao tác thẳng hàng ở mọi dòng, nút không còn xuống hàng.
+- Thêm số mục theo bộ lọc (kèm trang hiện tại) phía trên bảng, và cột Cập nhật (ngày sửa gần nhất; mục mặc định chưa từng sửa hiện "–").
+- Thẻ Bộ thiết kế/Sticker/Chủ đề/Tài nguyên đổi sang kiểu gạch chân màu tím của admin, thay cho nền xanh lá lệch tông; trên điện thoại vuốt ngang được.
+- Nút "Mở" đổi thành "Chi tiết". Ẩn và Khôi phục là nút chữ nhẹ, Xuất bản mang màu nhấn. Dòng "Có chỉnh sửa chưa công bố" tô màu nổi để dễ thấy.
+- Gỡ hẳn tính năng gói mẫu JSON vì không còn dùng: dải "Tệp gói mẫu (.json)" và nút "Nhập gói thành bản nháp" trên Danh mục, nút "Xuất gói mẫu" trong chi tiết mẫu thiệp, hai đường API tải/nhập gói ở máy chủ và chữ vi/en đi kèm. Mẫu thiệp, bản nháp và cách tạo mẫu khác không bị ảnh hưởng.
+- Dùng được ở chế độ sáng, tối và trên điện thoại. Có đổi chữ vi/en và máy chủ, nên deploy Railway trước, rồi tới Hostinger.
+
+## Unreleased - Ảnh trong Studio và trang thiệp tiếp theo (2026-12-23)
+
+- Ảnh lớn hơn 2 MB (thường là ảnh chụp điện thoại) không còn bị từ chối: Studio tự thu nhỏ trên máy (cạnh dài tối đa 2560px, WebP) rồi mới tải lên, kể cả ở khung chỉnh ảnh. Ảnh GIF/AVIF/BMP mà trình duyệt đọc được cũng được chuyển sang WebP. Máy chủ vẫn giữ giới hạn 2 MB như cũ.
+- Dán ảnh bằng Ctrl+V (⌘V) trong Studio: đang chọn một khung ảnh thì thay ảnh của khung, không thì thêm khung ảnh mới. Dán trong ô nhập vẫn là dán chữ, chép/dán phần tử trên thiệp vẫn như trước.
+- Thêm thanh Độ trong suốt (0–90%) cho khung ảnh trên thiệp; thiệp đã gửi hiển thị đúng độ trong suốt.
+- Lớp lót phong thư cho mọi người gửi (kể cả khách) tải ảnh riêng làm họa tiết, chỉnh được độ đậm, thu phóng và vị trí. Trước đây nút này chỉ hiện với tài khoản creator.
+- Khung đọc thiệp nhiều trang tải trước ảnh và phông chữ của trang kề bên, nên chuyển sang trang 2 hiện nội dung ngay thay vì chờ tải.
+- Bảng Nội dung và thiết kế ở trang Tổng quan admin dễ đọc hơn ở chế độ tối: số liệu, tiêu đề cột và liên kết dùng màu sáng.
+- Thêm trường opacity cho khung ảnh trong dữ liệu thiệp, nên deploy Railway trước, rồi tới Hostinger.
+
+## Unreleased - Nhận báo cáo CSP có Origin null (2026-12-23)
+
+- Sửa lỗi báo cáo vi phạm CSP bị từ chối (403): trình duyệt gửi báo cáo kèm "Origin: null" vì trang dùng Referrer-Policy no-referrer, nên log Railway không có dòng csp-violation nào dù có vi phạm.
+- Chỉ riêng /api/designs/csp-report nhận Origin null; nguồn lạ và mọi POST khác có Origin null vẫn bị chặn. Sau khi deploy Railway, đếm lại vài ngày log csp-violation rồi mới chuyển CSP sang chặn thật.
+
+## Unreleased - Nút chuyển trang và chia sẻ cho người nhận (2026-12-23)
+
+- Sửa lỗi ở thiệp nhiều trang: nút "Chia sẻ lên story" đè lên nút chuyển trang trong khung đọc của người nhận.
+- Gộp hai nút vào một hàng dưới thiệp, rộng đúng bằng thiệp: nút "Chia sẻ" bên trái, cụm chuyển trang bên phải gồm mũi tên tròn ‹ ›, nhãn "Trang 1/2" (hoặc tên trang) và mũi tên sau, gần ngón cái và cùng hướng vuốt. Trang đầu/cuối làm mờ mũi tên thay vì ẩn để cụm nút không xê dịch. Tên trang dài được cắt bằng dấu "…".
+- Thiệp một trang, thiệp mời và trang có phần lời đáp giữ nguyên vị trí nút chia sẻ. Studio giữ nguyên nút Trang trước/Trang sau. Có thêm chữ trong vi/en nên deploy Railway trước, rồi tới Hostinger.
+
+## Unreleased - Gỡ bốn loại da khỏi Studio (2026-12-23)
+
+- Gỡ Da rắn, Da trăn ánh ngọc, Da cá sấu cognac và Da cá sấu khỏi Họa tiết (thiệp, phong bì, lót phong bì, từng trang), Nền và Viền trong Studio.
+- Bỏ các mục Hoa văn và Nền tương ứng khỏi Danh mục Card Studio của Admin, kể cả bản ghi đã lưu trong kho dữ liệu; Admin không xem hay ẩn/khôi phục được nữa.
+- Thiệp đã gửi, bản nháp và mẫu cũ dùng bốn loại da này vẫn hợp lệ và hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
+- Migration 053_retire_leather_resources xoá 8 dòng Hoa văn/Nền của bốn loại da và lịch sử của chúng trong danh mục Card Studio. Thiệp không trỏ vào các dòng này nên không bị ảnh hưởng. Sao lưu database trước khi chạy.
+- Gỡ hẳn Da cá sấu khỏi code: phần vẽ, ảnh crocodile.webp, chữ vi/en và script tạo ảnh. Production không có thiệp, bản nháp hay mẫu nào dùng nó. Bản nháp khách còn lưu trong trình duyệt mà dùng Da cá sấu sẽ tự đổi về Trơn khi mở lại. Ba loại da còn lại vẫn giữ để thiệp cũ hiển thị đúng. Deploy Railway trước, rồi tới Hostinger.
+
 ## Unreleased - Khám phá thiệp trên trang chủ
 
 - Thêm tiêu đề Kho thiệp phía trên hai hàng mẫu. Hiển thị hai hàng thiệp trên nền dịu theo chế độ sáng hoặc tối với một nút Mở kho thiệp. Người xem có thể vuốt và mở thử từng mẫu. Đặt kho thiệp ngay sau phần mở đầu, tiếp đến là hướng dẫn, thiệp theo mục đích, thiệp theo dịp và bộ sưu tập.

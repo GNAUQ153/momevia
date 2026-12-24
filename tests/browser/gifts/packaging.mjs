@@ -128,8 +128,8 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
     const stage = studio.locator('.cs-canvas__envelope .cs-env-stage');
     const turn = studio.getByRole('button', { name: 'Lật phong thư', exact: true });
     const closeWrap = studio.getByRole('button', { name: 'Gói lại', exact: true });
-    await rail('envelope').waitFor();
-    if (await rail('envelope').getAttribute('aria-expanded') !== 'true') await rail('envelope').click();
+    await rail('design').waitFor();
+    if (await rail('design').getAttribute('aria-expanded') !== 'true') await rail('design').click();
     const picker = studio.getByRole('radiogroup', { name: 'Cách gói', exact: true });
     assert.equal(await picker.getByRole('radio').count(), 7);
     assert.equal(await picker.locator('.cs-package__sample .cs-package').count(), 6);
@@ -249,7 +249,7 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
     assert.equal(await openingOption('petals-spiral').getAttribute('aria-checked'), 'true');
     await effectButton.click();
     for (const kind of PACKAGING_KINDS) {
-      await rail('envelope').click();
+      await rail('design').click();
       await picker.locator(`[data-value="${kind}"]`).click();
       await rail('effects').click();
       await effectButton.click();
@@ -262,17 +262,17 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
       if (kind === 'drawer') await screenshot(sender, 'studio-drawer-opening-filter.png');
       await effectButton.click();
     }
-    await rail('envelope').click();
+    await rail('design').click();
     await picker.locator('[data-value="envelope"]').click();
     await rail('effects').click();
     await effectButton.click();
     assert.equal(await openingOption('petals-spiral').getAttribute('aria-checked'), 'true', 'Returning to the envelope restores the saved choice');
     await openingOption('none').click();
     await effectButton.click();
-    await rail('envelope').click();
+    await rail('design').click();
 
     await picker.locator('[data-value="book"]').click();
-    await rail('stickers').click();
+    await rail('components').click();
     await studio.locator('[data-sub-tab="envelope-stickers"]').click();
     await studio.locator('.cs-sticker-search__input').fill('heart-stamp');
     await studio.locator('.cs-sticker-tile[data-sticker="heart-stamp"]').click();
@@ -280,7 +280,7 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
     await decal.waitFor();
     assert.equal(await body.locator('.cs-env__sticker').count(), 1, 'User-added sticker is on the book cover');
     const decalId = await decal.getAttribute('data-element-id');
-    await rail('envelope').click();
+    await rail('design').click();
     await picker.locator('[data-value="envelope"]').click();
     assert.equal(await body.locator('.cs-env__sticker').count(), envelopeStickers + 1);
     assert.equal(await body.locator(`.cs-env__sticker[data-element-id="${decalId}"]`).count(), 1);
@@ -334,8 +334,7 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
     await effectButton.click();
 
     await rail('card').click();
-    const copy = studio.locator('details[data-panel-fold="cardStudio.sendNotice.details"]');
-    if (!await copy.evaluate(node => node.open)) await copy.locator(':scope > summary').click();
+    await studio.locator('[data-send-details]').waitFor();
     for (const [name, value] of Object.entries({ recipientName: 'Mai', senderName: 'An', message: 'Cảm ơn vì có bạn.' })) {
       await studio.locator(`[data-card-binding="${name}"]:visible`).fill(value);
     }

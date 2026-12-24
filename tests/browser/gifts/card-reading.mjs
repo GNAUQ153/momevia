@@ -86,8 +86,7 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
       const card = studio.locator('.cs-rail__item[data-tab="card"]');
       await card.waitFor();
       if (await card.getAttribute('aria-expanded') !== 'true') await card.tap();
-      const copy = studio.locator('details[data-panel-fold="cardStudio.sendNotice.details"]');
-      if (!await copy.evaluate(node => node.open)) await copy.locator(':scope > summary').tap();
+      await studio.locator('[data-send-details]').waitFor();
     };
     await contentPanel();
     await input('recipientName').fill('Mai');

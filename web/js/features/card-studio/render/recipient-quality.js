@@ -102,6 +102,12 @@ export class RecipientQuality {
   }
 
   get budget() { return levels[this.#level]; }
+  // A motion preference alone need not prevent preloading a single still photo.
+  get pagePhotos() {
+    if (this.#reduceMotion && !this.#forceSafe && !this.#failed && !this.#connection?.saveData
+      && this.#beforeReduce > 0 && this.#artwork <= 10_000_000) return 1;
+    return this.budget.photos;
+  }
   get visible() { return this.#document.visibilityState !== 'hidden'; }
 
   #ceiling() {

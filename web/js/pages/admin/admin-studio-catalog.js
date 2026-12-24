@@ -10,6 +10,7 @@ import { createCatalogCard } from '../../shared/card-studio/index.js';
 import { openCatalogUpload } from './admin-resource-upload.js';
 import { openCreateDialog } from '../../ui/create-dialog.js';
 import { catalogPricingVisible } from '../admin-pricing.js';
+import { icon } from '../../ui/icons.js';
 
 const route = '/designs/admin/studio-catalog';
 const kinds = ['set', 'sticker', 'topic', 'resource'];
@@ -36,10 +37,18 @@ const imageField = () => field(label('file'), '<input type="file" name="file" ac
 const input = (name, value = '', properties) => inputMarkup({ name, value, ...properties });
 const textarea = (name, value) => textareaMarkup({ name, rows: 2, maxlength: 1000 }, value);
 const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
+// Cột Cập nhật: chỉ ngày, giờ đầy đủ khi rê chuột. Mục mặc định chưa từng sửa mang mốc 1970 nên hiện "–".
+const updated = value => Date.parse(value) > 0
+  ? `<time datetime="${e(value)}" title="${e(date(value))}">${text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium' } } })}</time>` : '–';
 // Ẩn mọi chỗ nhập/hiện giá khi chưa bán lẻ; không gửi trường giá nên giá đã lưu được giữ nguyên.
 const canPrice = kind => catalogPricingVisible && kinds.includes(kind);
 const catalogPrice = value => value == null ? label('priceUnset') : priceText(value);
 const hasThumbnail = item => (item.kind === 'set' || item.kind === 'sticker') && (item.draft.definition || item.draft.cover);
+// Sắp xếp theo cột Cập nhật: bấm lần lượt mới nhất → cũ nhất → thứ tự danh mục.
+const sorts = ['', 'updated-desc', 'updated-asc'];
+const nextSort = sort => sorts[(sorts.indexOf(sort) + 1) % sorts.length];
+// Lệnh ít dùng (Ẩn) nằm trong menu ba chấm; Xuất bản và Khôi phục vẫn hiện thẳng trên hàng.
+const menuCommands = new Set(['hide']);
 
 function commandsFor(item) {
   if (!item) return [];
@@ -76,11 +85,35 @@ function catalogPrices(item, editable = false) {
   </dl>`;
 }
 
-function listMarkup(items, pagination, canWrite, canPublish) {
+function sortHeader(sort) {
+  const state = { 'updated-desc': 'descending', 'updated-asc': 'ascending' }[sort] ?? 'none';
+  const arrow = sort === 'updated-asc' ? '↑' : sort === 'updated-desc' ? '↓' : '↕';
+  return `<span role="columnheader" aria-sort="${state}"><button type="button" class="catalog-sort" data-catalog-sort="${e(nextSort(sort))}"
+    ${attr('title', link('sortHint.' + (nextSort(sort) || 'default')))}>${label('updatedColumn')}<span class="catalog-sort__arrow" aria-hidden="true">${arrow}</span></button></span>`;
+}
+
+function rowActions(item, canPublish) {
+  if (!canPublish) return '';
+  const commands = rowCommands(item);
+  const direct = commands.filter(action => !menuCommands.has(action)).map(action =>
+    `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('');
+  const more = commands.filter(action => menuCommands.has(action));
+  return direct + (more.length ? `<details class="catalog-row-menu">
+    <summary ${attr('aria-label', link('moreActions'))} ${attr('title', link('moreActions'))}>${icon('more', 18)}</summary>
+    <div class="catalog-row-menu__list">${more.map(action =>
+      `<button type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('')}</div>
+  </details>` : '');
+}
+
+function listMarkup(items, pagination, canWrite, canPublish, sort = '') {
   const priced = items.length && canPrice(items[0].kind);
-  return `${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
+  // Đầu bảng: tổng số mục theo bộ lọc, kèm trang hiện tại khi có nhiều trang.
+  const count = items.length ? `<p class="catalog-entry-count">${label('resultCount', { count: pagination.total ?? items.length })}${
+    pagination.totalPages > 1 ? ' · ' + label('resultPage', { page: pagination.page, total: pagination.totalPages }) : ''}</p>` : '';
+  return `${count}${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
     <div role="row" class="catalog-entry-head"><span role="columnheader">${label('nameColumn')}</span>
       <span role="columnheader">${text('admin.accounts.status')}</span>
+      ${sortHeader(sort)}
       ${priced ? `<span role="columnheader">${label('price')}</span>` : ''}<span role="columnheader">${text('admin.accounts.action')}</span></div>${items.map(item =>
     `<div role="row" class="catalog-entry-row" data-catalog-row="${e(item.id)}">
       <div role="rowheader" class="admin-catalog-entry">
@@ -89,13 +122,13 @@ function listMarkup(items, pagination, canWrite, canPublish) {
       </div>
       <div role="cell" class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
         <small>${label('revision')} ${item.revision}</small>
-        ${hasNewDraft(item) ? `<small>${label('unpublishedEdits')}</small>` : ''}</div>
+        ${hasNewDraft(item) ? `<small class="catalog-entry-pending">${label('unpublishedEdits')}</small>` : ''}</div>
+      <div role="cell" class="catalog-entry-updated">${updated(item.updatedAt)}</div>
       ${priced ? `<div role="cell" class="catalog-row-price">${catalogPrices(item, canWrite)}</div>` : ''}
       <div role="cell" class="catalog-entry-actions">
         ${canWrite && item.kind === 'set' ? editDesign(item) : ''}
         <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
-        ${canPublish ? rowCommands(item).map(action =>
-          `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('') : ''}
+        ${rowActions(item, canPublish)}
       </div></div>`).join('')}</div>`
     : `<p role="status">${text('adminLibrary.empty')}</p>`}
     ${pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
@@ -170,8 +203,7 @@ function metadataFields(kind, item, { inUploadForm = false } = {}) {
 }
 
 function setOperations(item) {
-  return `${editDesign(item)}${item.published?.definition?.authored
-    ? `<a class="btn btn--outline" href="/api/designs/admin/studio-catalog/set/${encodeURIComponent(item.id)}/package" download>${label('exportPackage')}</a>` : ''}<details><summary>${label('importSet')}</summary>
+  return `${editDesign(item)}<details><summary>${label('importSet')}</summary>
       <form data-catalog-import class="admin-filter-bar">
         ${field(label('sourceDraft'), input('draftId', '', { required: true, list: 'admin-catalog-drafts', maxlength: 36 }))}
         <datalist id="admin-catalog-drafts"></datalist>
@@ -297,7 +329,8 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       <label class="field catalog-kind-native"><span>${label('kind')}</span>
         ${selectMarkup({ name: 'kind' }, choiceOptions(kinds, 'kind', firstKind))}</label>
       ${field(text('adminLibrary.filterStatus'), selectMarkup({ name: 'status' }, `${option('', text('admin.accounts.all'), '')}${choiceOptions(statuses, 'status')}`))}
-      ${field(text('adminLibrary.search'), input('q', '', { type: 'search', maxlength: 120 }))}
+      ${field(text('adminLibrary.search'), input('q', '', { type: 'search', maxlength: 120, placeholder: message(link('searchPlaceholder')) }))}
+      <input type="hidden" name="sort" value="">
       <details class="catalog-pricing-filter">
         <summary>${label('pricingFilter')}</summary>
         ${field(label('price'), selectMarkup({ name: 'pricing' }, `
@@ -307,13 +340,6 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       </details>
       ${btn('submit', 'btn--outline', label('search'))}
       <button class="btn btn--dark" type="button" data-catalog-new hidden>${label('new')}</button>
-    </form>
-    <form data-catalog-package class="admin-filter-bar" hidden>
-      <label class="field"><span>${label('packageFile')}</span>
-        <input name="packageFile" type="file" accept=".json,application/json" required />
-      </label>
-      ${btn('submit', 'btn--outline', label('importPackage'))}
-      <p role="alert"></p>
     </form>
     <p role="status" data-catalog-storage></p>
     <div aria-live="polite" data-catalog-notice></div>
@@ -342,7 +368,6 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const storage = main.querySelector('[data-catalog-storage]');
   const browse = main.querySelector('[data-catalog-browse]');
   const detailScreen = main.querySelector('[data-catalog-detail-screen]');
-  const transfer = main.querySelector('[data-catalog-package]');
   const back = main.querySelector('[data-catalog-back]');
   const detail = main.querySelector('[data-catalog-detail]');
   const creation = main.querySelector('[data-catalog-new]');
@@ -364,6 +389,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   filters.elements.status.value = statuses.includes(initialStatus) ? initialStatus : '';
   filters.elements.pricing.value = canPrice(firstKind) && priceFilters.includes(initialPricing) ? initialPricing : '';
   filters.elements.q.value = (initial.get('q') || '').slice(0, 120);
+  filters.elements.sort.value = sorts.includes(initial.get('sort')) ? initial.get('sort') : '';
   pricingFilter.open = Boolean(filters.elements.pricing.value);
 
   async function load(page = 1, pending = new Map()) {
@@ -372,12 +398,12 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     list.setAttribute('aria-busy', 'true');
     const params = new URLSearchParams(new FormData(filters));
     if (!params.get('pricing')) params.delete('pricing');
+    if (!params.get('sort')) params.delete('sort');
     params.set('page', page);
     try {
       const result = await api.get(route + '?' + params, { signal: active.signal });
       if (active.signal.aborted) return;
       canWrite = result.storage.available;
-      transfer.hidden = !canWrite || kindValue() !== 'set';
       currentPage = result.pagination.page;
       if (globalThis.location?.pathname === '/admin/studio-catalog') {
         const url = new URL(location.href);
@@ -389,7 +415,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       creation.hidden = !canWrite;
       creation.innerHTML = label({ set: 'createTemplate', sticker: 'addSticker', resource: 'addResource', topic: 'addTopic' }[kindValue()]);
       storage.innerHTML = canWrite ? '' : label('unavailable');
-      list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0);
+      list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0, filters.elements.sort.value);
       for (const form of list.querySelectorAll('[data-catalog-price-form]')) {
         const edit = pending.get(form.dataset.catalogPriceForm);
         if (edit && rows.get(form.dataset.catalogPriceForm)?.revision === edit.revision) {
@@ -473,7 +499,10 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     const item = rows.get(button.closest('[data-catalog-row]')?.dataset.catalogRow);
     const action = button.dataset.catalogRowAction;
     if (!canWrite || !item || !rowCommands(item).includes(action)) return;
-    rowAction = { item, action, trigger: button };
+    // Lệnh trong menu ba chấm: đóng menu, trả focus về nút ba chấm khi hộp thoại đóng.
+    const menu = button.closest('.catalog-row-menu');
+    if (menu) menu.open = false;
+    rowAction = { item, action, trigger: menu?.querySelector('summary') ?? button };
     const title = label('action.' + action);
     dialog.querySelector('h2').innerHTML = title;
     dialog.querySelector('[data-catalog-command-item]').textContent = localized(item.draft.name) || item.id;
@@ -580,9 +609,31 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         `<button type="button" class="btn btn--outline" data-catalog-page="${currentPage}">${text('common.actions.retry')}</button>` : '');
     } finally { list.inert = false; }
   }, { signal: life.signal });
+  // Menu ba chấm: chỉ mở một menu, đóng khi bấm ra ngoài hoặc nhấn Esc.
+  const closeRowMenus = except => {
+    for (const menu of list.querySelectorAll('.catalog-row-menu[open]')) if (menu !== except) menu.open = false;
+  };
+  list.addEventListener('toggle', event => {
+    if (event.target.matches?.('.catalog-row-menu') && event.target.open) closeRowMenus(event.target);
+  }, { capture: true, signal: life.signal });
+  globalThis.document.addEventListener('click', event => {
+    if (!event.target.closest?.('.catalog-row-menu')) closeRowMenus();
+  }, { signal: life.signal });
+  list.addEventListener('keydown', event => {
+    const menu = event.target.closest?.('.catalog-row-menu[open]');
+    if (event.key !== 'Escape' || !menu) return;
+    event.preventDefault();
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }, { signal: life.signal });
   list.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (button?.dataset.catalogPage) return load(Number(button.dataset.catalogPage));
+    if (button?.hasAttribute('data-catalog-sort')) {
+      filters.elements.sort.value = button.dataset.catalogSort;
+      applyFilters();
+      return;
+    }
     if (button?.dataset.catalogRowAction) return openRowCommand(button);
     if (!button?.dataset.catalogItem) return;
     const id = button.dataset.catalogItem;
@@ -612,7 +663,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     if (globalThis.location?.pathname.replace(/\/+$/, '') === '/admin/studio-catalog') {
       const url = new URL(globalThis.location.href);
       url.searchParams.set('kind', activeKind);
-      for (const key of ['q', 'status', 'pricing']) {
+      for (const key of ['q', 'status', 'pricing', 'sort']) {
         const value = filters.elements[key].value;
         if (value) url.searchParams.set(key, value);
         else url.searchParams.delete(key);
@@ -627,7 +678,6 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       pricing: filters.elements.pricing.value, page: currentPage });
     const state = kindStates.get(kind);
     activeKind = kind;
-    transfer.hidden = !canWrite || kind !== 'set';
     creation.hidden = true;
     filters.elements.kind.value = kind;
     filters.elements.q.value = state?.q ?? '';
@@ -645,42 +695,6 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     list.innerHTML = `<p role="status">${text('system.loading')}</p>`;
     applyFilters(currentPage);
   }
-  transfer.addEventListener('submit', async event => {
-    event.preventDefault();
-    const file = transfer.elements.packageFile.files[0];
-    const submit = transfer.querySelector('button[type=submit]');
-    const output = transfer.querySelector('[role=alert]');
-    submit.disabled = true;
-    output.textContent = '';
-    try {
-      if (!file || file.size > 32 * 1024 * 1024) throw new Error(t(link('invalidPackage')));
-      let bundle;
-      try { bundle = JSON.parse(await file.text()); }
-      catch { throw new Error(t(link('invalidPackage'))); }
-      if (bundle?.format !== 'momevia-studio-set' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(bundle.id))
-        throw new Error(t(link('invalidPackage')));
-      const endpoint = itemPath('set', bundle.id);
-      const current = await api.get(endpoint, { signal: life.signal }).catch(error => {
-        if (error.status === 404) return null;
-        throw error;
-      });
-      if (current && !globalThis.confirm(t(link('confirmPackageUpdate')))) return;
-      const { item } = await api.post(endpoint + '/package', {
-        expectedRevision: current?.item.revision ?? 0, bundle,
-      }, { signal: life.signal });
-      transfer.reset();
-      output.textContent = t(link('packageImported'));
-      await load(1);
-      if (life.signal.aborted) return;
-      enterDetail(submit, item.id);
-      await show('set', item);
-      detail.querySelector('[data-catalog-detail-heading]')?.focus();
-    } catch (error) {
-      if (!life.signal.aborted) output.innerHTML = failure(error);
-    } finally {
-      submit.disabled = false;
-    }
-  }, { signal: life.signal });
   filters.addEventListener('submit', event => {
     event.preventDefault();
     applyFilters();

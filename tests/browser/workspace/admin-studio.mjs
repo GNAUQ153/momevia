@@ -15,7 +15,8 @@ export async function runAdminStudioBrowser(base, cookie) {
     const errors = [], planRequests = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
-      if (page.url().includes('/design/') && request.url().includes('/card-plan')) planRequests.push(request.url());
+      // Chỉ đếm lời gọi API gói thiệp; tệp mã tĩnh card-plan.js/css tải từ bộ nhớ đệm hay không tùy lượt chạy.
+      if (page.url().includes('/design/') && request.url().includes('/api/designs/card-plan')) planRequests.push(request.url());
     });
     const action = name => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
@@ -69,6 +70,41 @@ export async function runAdminStudioBrowser(base, cookie) {
     const hidden = await page.request.post(itemUrl + '/hide', { data: { expectedRevision: item.revision, reason: 'operational_correction' } });
     assert.equal(hidden.status(), 200, await hidden.text());
 
+    // Khung quản trị riêng: header admin, không footer khách; thanh bên thu gọn được và nhớ lựa chọn.
+    await page.goto(base + '/admin/studio-catalog');
+    const rows = page.locator('.catalog-entry-row');
+    await rows.first().waitFor();
+    assert.equal(await page.locator('#site-header.site-header--admin .admin-header__site[href="/"]').count(), 1);
+    assert.equal(await page.locator('#site-footer').isVisible(), false);
+    const collapse = page.locator('[data-admin-collapse]');
+    const navWidth = () => page.locator('.admin-workspace__nav').evaluate(node => node.getBoundingClientRect().width);
+    const wide = await navWidth();
+    await collapse.click();
+    assert.equal(await collapse.getAttribute('aria-expanded'), 'false');
+    // Chờ bố cục cập nhật (CI Linux có thể chậm một khung hình) rồi mới so độ rộng.
+    await page.waitForFunction(limit => globalThis.document.querySelector('.admin-workspace__nav').getBoundingClientRect().width < limit,
+      wide / 2, { timeout: 5000 }).catch(() => {});
+    const narrow = await navWidth();
+    assert(narrow < wide / 2, `Collapsed admin sidebar keeps only the icon column (${wide}px -> ${narrow}px)`);
+    await page.reload();
+    await rows.first().waitFor();
+    assert.equal(await page.locator('.admin-workspace[data-nav-collapsed]').count(), 1);
+    await page.locator('[data-admin-collapse]').click();
+    assert.equal(await page.locator('[data-admin-collapse]').getAttribute('aria-expanded'), 'true');
+    // Ẩn nằm trong menu ba chấm; Esc đóng menu và trả focus về nút mở.
+    const menu = rows.locator('.catalog-row-menu').first();
+    await menu.locator('summary').click();
+    await menu.locator('[data-catalog-row-action="hide"]').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.getAttribute('open'), null);
+    assert.equal(await menu.locator('summary').evaluate(node => node === node.ownerDocument.activeElement), true);
+    // Cột Cập nhật sắp xếp được: mẫu vừa ẩn là mẫu sửa gần nhất nên lên đầu.
+    await page.locator('[data-catalog-sort]').click();
+    await page.waitForURL(url => url.searchParams.get('sort') === 'updated-desc');
+    await rows.first().filter({ hasText: setId }).waitFor();
+    assert.equal(await page.locator('.catalog-entry-head [aria-sort]').getAttribute('aria-sort'), 'descending');
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
+
     // Link tạo thiệp có sẵn loại cũng vào Studio mẫu.
     await page.goto(base + '/design/new?selectedSet=y2k-starlight&type=greeting');
     await page.waitForURL(templateUrl);
@@ -77,10 +113,12 @@ export async function runAdminStudioBrowser(base, cookie) {
 
     // Nút tải sticker riêng của Admin đủ lớn để chạm trên điện thoại.
     const panel = page.locator('.cs-studio .cs-panel');
-    await page.locator('.cs-rail__item[data-tab="stickers"]').click();
+    // Sticker trên thiệp: chọn Thiệp chính ở thanh trên canvas rồi mở Thành phần.
+    await page.locator('.cs-studio .cs-stage-tab[data-stage="card"]').click();
+    await page.locator('.cs-rail__item[data-tab="components"]').click();
     for (const width of [390, 375, 320]) {
       await page.setViewportSize({ width, height: 740 });
-      await panel.getByRole('combobox', { name: 'Sticker', exact: true }).selectOption('card-stickers');
+      await panel.getByRole('combobox', { name: 'Thành phần', exact: true }).selectOption('card-stickers');
       const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
       assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
       assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
@@ -134,7 +172,13 @@ export async function runAdminStudioBrowser(base, cookie) {
     await page.locator('[data-confirm-ok]').click();
     await voucher.getByText('Đã tắt', { exact: true }).waitFor();
     await page.setViewportSize({ width: 360, height: 740 });
-    assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth + 1));
+    // Chrome áp media query của cỡ mới ở khung hình kế tiếp: chờ hai khung rồi mới đo.
+    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
+    // Báo tên phần tử tràn ngang (nếu có) để dễ tìm nguyên nhân.
+    const overflow = await page.evaluate(() => [...globalThis.document.querySelectorAll('body *')]
+      .filter(node => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
+      .slice(0, 6).map(node => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)));
+    assert.deepEqual(overflow, [], 'Voucher admin page fits a 360px screen');
     if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-vouchers-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await voucher.locator('[data-voucher-delete]').click();
@@ -142,11 +186,86 @@ export async function runAdminStudioBrowser(base, cookie) {
     await feedback.getByText('Đã xoá mã QA-2027.').waitFor();
     assert.equal(await voucher.count(), 0);
 
+    // Gói thiệp & Flash Sale: chia tab, thanh Lưu chỉ hiện khi có thay đổi, form tạo sale chỉ mở bằng nút.
+    await page.goto(base + '/admin/card-plan');
+    const planTab = name => page.locator(`[data-plan-tab="${name}"]`);
+    await planTab('charge').waitFor();
+    assert.equal(await planTab('charge').getAttribute('aria-selected'), 'true');
+    const saveBar = page.locator('[data-savebar]');
+    assert(await saveBar.isHidden(), 'Thanh Lưu ẩn khi chưa có thay đổi');
+    await planTab('pricing').click();
+    assert.equal(new URL(page.url()).searchParams.get('tab'), 'pricing');
+    assert(await page.locator('[data-plan-panel="charge"]').isHidden());
+    await page.locator('input[name="basePriceVnd"]').fill('21000');
+    await saveBar.getByText('Có thay đổi chưa lưu ở: Giá gói', { exact: true }).waitFor();
+    assert(await planTab('pricing').locator('[data-tab-dirty]').isVisible());
+    await page.locator('[data-plan-reset]').click();
+    await saveBar.waitFor({ state: 'hidden' });
+    await planTab('pricing').press('ArrowRight');
+    assert.equal(await planTab('locks').getAttribute('aria-selected'), 'true');
+    assert(await planTab('locks').evaluate(node => node === node.ownerDocument.activeElement));
+    // Tính năng khóa: hiệu ứng ghi rõ trạng thái; sticker lọc theo nhóm/trạng thái, chia trang 48 ô, khóa hàng loạt theo bộ lọc.
+    const effectChip = page.locator('[data-lock-effect]').first();
+    await effectChip.locator('.admin-lock-chip__state').getByText('Miễn phí', { exact: true }).waitFor();
+    await effectChip.click();
+    await effectChip.locator('.admin-lock-chip__state').getByText('Đang khóa', { exact: true }).waitFor();
+    assert.equal(await effectChip.getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-plan-reset]').click();
+    await saveBar.waitFor({ state: 'hidden' });
+    const stickerRange = page.locator('[data-sticker-range]');
+    await stickerRange.getByText(/^Hiển thị 1–\d+ trong \d+ sticker$/).waitFor();
+    assert((await page.locator('[data-lock-sticker]').count()) <= 48, 'Mỗi trang tối đa 48 sticker');
+    assert.equal(await page.evaluate(() => [...globalThis.document.querySelectorAll('[data-plan-panel="locks"] *')]
+      .filter(node => /auto|scroll/.test(globalThis.getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight + 1).length), 0, 'Không còn vùng cuộn lồng');
+    const nextStickers = page.locator('[data-sticker-dir="next"]:not(:disabled)');
+    if (await nextStickers.count()) {
+      await nextStickers.click();
+      await stickerRange.getByText(/^Hiển thị 49–/).waitFor();
+    }
+    const topic = page.locator('[data-sticker-topic]');
+    const topicOption = topic.locator('option').nth(1);
+    const topicCount = Number((await topicOption.textContent()).match(/\((\d+)\)$/)[1]);
+    await topic.selectOption({ index: 1 });
+    await stickerRange.getByText(new RegExp(`^Hiển thị 1–\\d+ trong ${topicCount} sticker$`)).waitFor();
+    await page.locator('[data-sticker-bulk="lock"]').click();
+    await page.locator('[data-sticker-bulk="unlock"]').getByText(`Mở ${topicCount} sticker đang lọc`, { exact: true }).waitFor();
+    assert(await page.locator('[data-sticker-bulk="lock"]').isDisabled());
+    await saveBar.getByText('Có thay đổi chưa lưu ở: Tính năng khóa', { exact: true }).waitFor();
+    await topic.selectOption('');
+    await page.locator('[data-sticker-status="locked"]').click();
+    assert.equal(await page.locator('[data-sticker-status="locked"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-lock-sticker][aria-pressed="false"]').count(), 0, 'Lọc Đang khóa chỉ còn sticker đã khóa');
+    await page.locator('[data-sticker-status="all"]').click();
+    await page.locator('[data-plan-reset]').click();
+    await saveBar.waitFor({ state: 'hidden' });
+    await planTab('sale').click();
+    await page.locator('[data-sale-create]').waitFor();
+    assert.equal(await page.locator('[data-sale-form]').count(), 0, 'Form tạo sale không mở sẵn');
+    await page.locator('[data-sale-create]').click();
+    const saleName = page.locator('[data-sale-form] [name="name"]');
+    assert(await saleName.evaluate(node => node === node.ownerDocument.activeElement));
+    await page.locator('[data-sale-cancel]').click();
+    assert.equal(await page.locator('[data-sale-form]').count(), 0);
+    await page.reload();
+    await page.locator('[data-sale-create]').waitFor();
+    assert.equal(await planTab('sale').getAttribute('aria-selected'), 'true', 'Tải lại vẫn mở đúng tab');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
+    for (const name of ['charge', 'pricing', 'locks', 'sale', 'grant']) {
+      await planTab(name).click();
+      const wide = await page.evaluate(() => [...globalThis.document.querySelectorAll('.admin-card-plan *')]
+        .filter(node => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
+        .slice(0, 6).map(node => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)));
+      assert.deepEqual(wide, [], `Tab ${name} vừa màn hình 360px`);
+    }
+    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-card-plan-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     await page.goto(base + '/studio');
     await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
     assert.equal(await page.locator('[data-home-sale]').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted.');
+    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab; locked stickers filter by topic and status across pages.');
   } finally {
     await browser.close();
   }

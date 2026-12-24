@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
 
 const size = 512;
-const { abs, cos, exp, floor, hypot, max, min, sin, PI } = Math;
+const { abs, cos, floor, hypot, max, min, sin, PI } = Math;
 const fract = x => x - floor(x);
 const clamp = x => max(0, min(1, x));
 const blend = (a, b, t) => a + (b - a) * t;
@@ -39,28 +39,6 @@ function leopard(u, v) {
   }
   const shade = .08 * noise(u, v, 15);
   return { pigment: blend(.81 - centre * .36 + shade, .02, ink), height: 0 };
-}
-
-// Broad belly scutes taper into much smaller side scales. Rounded shoulders catch the light.
-function crocodile(u, v) {
-  const y = v * 8, row = wrap(floor(y), 8);
-  const band = .36 + .03 * sin(row * 7);
-  const dx = u - .5 - .018 * sin(row * 4);
-  const edge = abs(dx) > band;
-  const x = edge ? (dx + (dx < 0 ? 1 : 0) - band) / (1 - 2 * band) * 4
-    : (dx + band) / (2 * band) * 4;
-  const sy = edge ? y * 2 : y;
-  const seed = hash(floor(x) + (edge ? 9 : 0), wrap(floor(sy), edge ? 16 : 8));
-  const a = fract(x) * 2 - 1, b = fract(sy) * 2 - 1;
-  const d = 1 - (a ** 6 + b ** 6) ** (1 / 6);
-  const ridge = smooth(d * 9);
-  const pore = exp(-((a - seed + .4) ** 2 + (b + .52) ** 2) * 230);
-  const grain = noise(u, v, 64) * .05 + noise(v, u, 130) * .035;
-  const gloss = exp(-((b + .72 + .12 * a) ** 2) * 53) * .17;
-  return {
-    pigment: .09 + ridge * (.40 + seed * .14 + grain + gloss) - pore * .2,
-    height: ridge * (.72 + .26 * d + grain - .15 * pore) * (edge ? .80 : 1.65)
-  };
 }
 
 // Staggered, overlapping scales with a lighter rim and a repeating diamond stripe.
@@ -107,5 +85,4 @@ async function build(name, sample, low, mid, high) {
 }
 
 await build('leopard-gold', leopard, [28, 15, 15], [177, 93, 34], [255, 211, 140]);
-await build('crocodile', crocodile, [27, 13, 14], [125, 64, 41], [255, 224, 162]);
 await build('snakeskin', snake, [25, 19, 22], [139, 110, 87], [255, 241, 208]);

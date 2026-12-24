@@ -9,13 +9,28 @@ export function selectMarkup({ class: className, ...attributes }, options = '') 
   return `<select ${controlAttributes({ class: classes, ...attributes })}>${options}</select>`;
 }
 
+// Phần tử thứ ba (nếu có) là tên nhóm: các lựa chọn liền nhau cùng tên nhóm gom vào một <optgroup>.
 export function setSelectOptions(select, options) {
-  select.replaceChildren(...options.map(([value, text]) => {
-    const option = select.ownerDocument.createElement('option');
+  const doc = select.ownerDocument;
+  const nodes = [];
+  let group = null;
+  for (const [value, text, groupLabel] of options) {
+    const option = doc.createElement('option');
     option.value = String(value);
     setText(option, text);
-    return option;
-  }));
+    if (!groupLabel) {
+      group = null;
+      nodes.push(option);
+      continue;
+    }
+    if (group?.label !== groupLabel) {
+      group = doc.createElement('optgroup');
+      group.label = groupLabel;
+      nodes.push(group);
+    }
+    group.append(option);
+  }
+  select.replaceChildren(...nodes);
 }
 
 export function selectControl({ label, options = [], value, onChange }) {

@@ -94,16 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thêm tiêu đề Kho thiệp phía trên hai hàng mẫu. Hiển thị hai hàng thiệp trên nền dịu theo chế độ sáng hoặc tối với một nút Mở kho thiệp. Người xem có thể vuốt và mở thử từng mẫu. Đặt kho thiệp ngay sau phần mở đầu, tiếp đến là hướng dẫn, thiệp theo mục đích, thiệp theo dịp và bộ sưu tập.
+- Xoá 39 khai báo CSS luôn bị một rule cùng selector, cùng file, cùng điều kiện màn hình phía sau đè lên (ví dụ màu nền cũ của nút tím, khoảng cách cũ của thanh công cụ Studio trên điện thoại), cùng 5 rule chỉ còn rỗng sau khi xoá. Nằm ở artwork.css, card-studio.css, components.css, editor-workspace.css, editor.css và layout.css.
+- Không có khai báo nào dùng !important, nên giao diện giữ nguyên trên mọi trang. 46 selector khai báo hai lần trong cùng file vẫn để nguyên, vì gộp sẽ đổi thứ tự áp dụng CSS.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
 
 **Các commit gần nhất trên `main`:**
 
-- `950e18e` - Merge pull request #104 from GNAUQ153/feat/home-card-wall-occasion-studio-wip-20261222 (2026-12-23)
-- `6452e8d` - Merge pull request #103 from GNAUQ153:feat/structural-refactor-test-pruning-20261222 (2026-12-22)
-- `49d2d77` - Merge pull request #102 from GNAUQ153:feat/creator-admin-flags-and-ui-20261221 (2026-12-21)
-- `7db1a4e` - fix(studio): dải sale ở Không gian của tôi nằm trong khung nội dung như các trang khác (2026-12-19)
-- `8b6a05e` - Merge pull request #101 from GNAUQ153/feat/creator-community (2026-12-19)
-- `e5c6765` - feat(card-plan): thiết kế lại hộp thoại mua gói thoáng hơn, hai cột phẳng (2026-12-19)
+- `74f56fe` - style(css): drop declarations always overridden by a later identical selector (2026-12-24)
+- `fca95ed` - feat(admin): filter locked stickers by topic and status with paging, label effect lock state and fit sticker art (2026-12-24)
+- `d3ef9fd` - feat(admin): split the card plan page into tabs, show the save bar only with changes and tidy flash sales (2026-12-24)
+- `be49793` - fix(studio): keep the dragged envelope item under the pointer when the frame resizes (2026-12-24)
+- `eb4eac4` - style(studio): enlarge touch swatches and buttons, keep sub-tab labels on one line and size page thumbnails from CSS (2026-12-24)
+- `462765f` - feat(studio): add a page strip under the canvas, a selection toolbar and inline text editing (2026-12-24)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

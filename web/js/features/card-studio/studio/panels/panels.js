@@ -1,7 +1,7 @@
 import { surfaceControl } from './surface-control.js';
 import { t } from '../../../../core/i18n.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
-import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_CHOICES, CARD_SIZE, ENVELOPE_SIZE, cardTemplate, elementId, itemRotation, stickerById } from '../../../../shared/card-studio/index.js';
+import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffects, CARD_CHOICES, CARD_PICKS, CARD_SIZE, ENVELOPE_SIZE, cardTemplate, elementId, itemRotation, stickerById } from '../../../../shared/card-studio/index.js';
 import { availableOpeningEffects, effectiveOpeningEffect, openingCardPage } from '../../../../shared/card-studio/opening-effects.js';
 import { effectThumbnail } from '../../render/ambience.js';
 import { html } from '../../render/paint.js';
@@ -9,8 +9,8 @@ import { ControlSet, choiceMenu, choices, section, slider, swatches, textInput, 
 import { createButton } from '../../../../ui/controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
 import { itemSections } from './section-picker.js';
-import { palette, shapeArt, gradientControls, patternArt, paperMenus, folded, option, planNote, markPlanChoices } from './panel-controls.js';
-import { cardPanel, customPagePanel, cardPaperPanel, cardItemPanel, replyPanel } from './page-panel.js';
+import { palette, shapeArt, gradientControls, patternArt, paperMenus, panelGroups, option, planNote, markPlanChoices } from './panel-controls.js';
+import { cardPanel, shapesPanel, cardUtilitiesPanel, layersPanel, customPagePanel, cardPaperPanel, cardItemPanel, replyPanel } from './page-panel.js';
 import { itemsPanel, giftPanel, countdownPanel, loosePaperPanel } from './enclosure-panel.js';
 import { decorPanel, stickerLibrary, stickersPanel } from './sticker-panel.js';
 import { videoPanel, musicPanel, soundPanel, photoPanel } from './media-panel.js';
@@ -96,25 +96,27 @@ function envelopePanel(api, set) {
   const template = cardTemplate(api.design().templateId);
   const patternColor = swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.envelope.patternColor), custom: t('cardStudio.color.custom'),
     read: design => design.envelope.patternColor, write: write('patternColor') });
-  const materialOptions = section(null,
+  // Bốn nhóm nhỏ thay cho một cột dài: Giấy, Chất liệu, Họa tiết, Lớp lót.
+  const envelopeOptions = panelGroups('envelope', {
+    paper: () => [section(null,
       surfaceControl(api, set, 'envelope'),
       set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value, api.design().envelope)]),
         read: design => design.envelope.shape, write: write('shape') })),
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
-      set.add(gradientControls(design => design.envelope.gradient, write('gradient'))),
-      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+      set.add(gradientControls(design => design.envelope.gradient, write('gradient'))))],
+    material: () => [section(null, ...paperMenus(set, design => design.envelope, write))],
+    pattern: () => [section(null,
+      set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.envelope.pattern, write: write('pattern') })),
       // Màu họa tiết chỉ có nghĩa khi đã chọn họa tiết.
       set.add({ node: patternColor.node, update(design) {
         patternColor.node.hidden = design.envelope.pattern === 'none';
         patternColor.update(design);
-      } }));
-  const linerOptions = section(null,
-      ...paperMenus(set, design => design.envelope, write),
-      surfaceControl(api, set, 'liner'),
-      folded('cardStudio.tf.section.liner', ...linerPanel(api, set)));
-  const envelopeOptions = html('div', 'cs-packaging-envelope-options', materialOptions, linerOptions);
+      } }))],
+    liner: () => [surfaceControl(api, set, 'liner', { open: true }), ...linerPanel(api, set)],
+  });
+  envelopeOptions.classList.add('cs-packaging-envelope-options');
   set.add({ node: envelopeOptions, update(design) { envelopeOptions.hidden = Boolean(design.envelope.packaging); } });
   return [packagingControls(api, set), envelopeOptions];
 }
@@ -147,7 +149,7 @@ function linerPanel(api, set) {
     html('p', 'cs-panel__note', t('cardStudio.liner.lead')),
     set.add(swatches({ label: t('cardStudio.liner.color'), colors: palette(template?.liner.color), custom: t('cardStudio.color.custom'), read: design => design.liner.color, write: write('color') })),
     set.add(gradientControls(design => design.liner.gradient, write('gradient'))),
-    set.add(choices({ label: t('cardStudio.liner.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_CHOICES.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
+    set.add(choices({ label: t('cardStudio.liner.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
       read: design => design.liner.pattern, write: write('pattern') })),
     set.add(swatches({ label: t('cardStudio.liner.patternColor'), colors: palette(template?.liner.patternColor), custom: t('cardStudio.color.custom'),
       read: design => design.liner.patternColor, write: write('patternColor') })))];
@@ -160,7 +162,7 @@ function backgroundPanel(api, set) {
   return [section(null,
     surfaceControl(api, set, 'background'),
     html('p', 'cs-panel__lead', t('cardStudio.background.lead')),
-    set.add(choices({ label: t('cardStudio.background.kind'), columns: 3, options: api.resourceOptions('background', CARD_CHOICES.background.map(value => [value, t(`cardStudio.option.background.${value}`), patternArt(value)])),
+    set.add(choices({ label: t('cardStudio.background.kind'), columns: 3, options: api.resourceOptions('background', CARD_PICKS.background.map(value => [value, t(`cardStudio.option.background.${value}`), patternArt(value)])),
       read: design => design.background.kind, write: write('kind') })),
     set.add(swatches({ label: t('cardStudio.background.color'), colors: palette(template?.background.color), custom: t('cardStudio.color.custom'), read: design => design.background.color, write: write('color') })),
     set.add(gradientControls(design => design.background.gradient, write('gradient'))),
@@ -262,6 +264,7 @@ function effectsPanel(api, set) {
 }
 
 const BUILDERS = Object.freeze({ envelope: envelopePanel, seal: sealPanel, liner: linerPanel, card: cardPanel,
+  shapes: shapesPanel, 'card-utilities': cardUtilitiesPanel, layers: layersPanel,
   items: itemsPanel, details: (api, set) => (api.customPage() ? customPagePanel(api, set) : detailsPanel(api, set)), cover: coverPanel, gift: giftPanel, decor: decorPanel,
   countdown: countdownPanel, 'loose-paper': loosePaperPanel,
   'card-paper': cardPaperPanel,

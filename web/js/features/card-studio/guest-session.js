@@ -1,6 +1,7 @@
 import { message, t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { validateDocument } from '../../shared/canvas/index.js';
+import { forgetRemovedPrints } from '../../shared/card-studio/media/paper-prints.js';
 import { node, trapDialog } from '../../ui/editor-dom.js';
 import { trackCardStart, trackTrialEdit } from '../analytics/journey.js';
 import { createGuestDesign, guestCatalogAssetUrl, claimGuestDesign } from './guest-design.js';
@@ -51,6 +52,8 @@ const unavailable = () => new Error(t('guestDraft.unavailable'));
 async function readMatching(id, cardMode, cardSet) {
   const draft = await readGuestDraft(id).catch(() => { throw storageError(); });
   if (!draft || draft.cardMode !== cardMode || draft.cardSet !== cardSet) throw unavailable();
+  // Bản nháp khách lưu trước khi gỡ Da cá sấu: đổi về mặc định để mở lại được.
+  forgetRemovedPrints(draft.document?.cardStudio);
   validateDocument(draft.document);
   return draft;
 }

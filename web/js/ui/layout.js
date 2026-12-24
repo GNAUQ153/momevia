@@ -186,7 +186,44 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
     const nextHeaderKey = JSON.stringify([
       location.pathname, state.user?.name, state.user?.role, signedIn,
     ]);
-    if (headerKey !== nextHeaderKey) {
+    // Khu quản trị có header riêng: không menu khách hàng, không đèn lễ hội, chỉ thương hiệu, nhãn Quản trị,
+    // lối về trang khách và các nút tài khoản. Trang thiết kế mẫu của admin vẫn dùng header này làm nguồn logo.
+    const adminView = adminActive && state.user?.role === "admin";
+    header.classList?.toggle("site-header--admin", adminView);
+    // Khung quản trị riêng: ẩn dải thông báo, footer và nền lễ hội của trang khách (xem admin-console.css).
+    // Đặt ở đây (không ở commitPage) vì lần tải đầu phiên đăng nhập về sau, header được vẽ lại khi đó.
+    globalThis.document?.body?.classList?.toggle("is-admin", adminView);
+    if (headerKey !== nextHeaderKey && adminView) {
+      disconnectExploreMenus?.();
+      disconnectExploreMenus = null;
+      header.innerHTML = `
+      <div class="nav-inner admin-header">
+        <a class="skip-link" href="#main">${text("shell.skip")}</a>
+        <a class="brand" href="/admin" data-link ${attr("aria-label", "admin.workspace.overview")}>
+          <img class="brand-mark" src="/assets/momevia-mark.webp" alt="" width="50" height="50" loading="lazy" />
+          <span class="brand-name">momevia<span class="brand-period">.</span></span>
+        </a>
+        <span class="admin-header__badge">${icon("shield", 15)} <span>${text("shell.nav.moderation")}</span></span>
+        <div class="nav-actions">
+          <a class="admin-header__site" href="/" data-link>${icon("external-link", 16)} <span>${text("admin.shell.viewSite")}</span></a>
+          <button type="button" class="color-mode-toggle" data-action="toggle-color-mode" aria-pressed="${isDarkMode()}"
+            ${attr('aria-label', 'shell.nav.darkMode')} ${attr('title', 'shell.nav.colorMode')}>
+            ${icon('moon', 19, 'mode-moon')}${icon('sun', 19, 'mode-sun')}
+          </button>
+          ${localeControl()}
+          <button type="button" class="avatar-button" data-action="account-menu" aria-controls="account-menu" aria-expanded="false" ${attr("aria-label", "shell.nav.namedAccount", { name: state.user.name })} ${attr("title", "shell.nav.account")}>${e(state.user.name.charAt(0).toUpperCase())}</button>
+        </div>
+      </div>
+      <div class="account-menu" id="account-menu" hidden>
+        <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text("common.roles.admin")}</span></div>
+        <a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>
+        <a href="/account-sessions" data-link>${icon("shield", 16)} ${text("shell.pages.accountSessions")}</a>
+        <a href="/privacy-center" data-link>${icon("shield", 16)} ${text("privacyCenter.title")}</a>
+        <button type="button" data-action="logout">${icon("log-out", 16)} ${text("shell.nav.signOut")}</button>
+      </div>
+    `;
+      headerKey = nextHeaderKey;
+    } else if (headerKey !== nextHeaderKey) {
       disconnectExploreMenus?.();
       header.innerHTML = `
       <div class="festival-lights" aria-hidden="true"></div>

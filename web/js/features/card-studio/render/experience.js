@@ -67,6 +67,8 @@ export class CardExperience {
   #corner;
   #ambienceActive = false;
   #viewerCard;
+  // Trang đã tải trước (ảnh, phông chữ) cho thiệp đang mở, để chuyển trang không phải chờ tải.
+  #warmed = new WeakMap();
   #viewerKind = null;
   #viewerZoom;
   #viewerZoomIndex = 0;
@@ -89,6 +91,8 @@ export class CardExperience {
   #cardItem = null;
   #cardObserver = null;
   #inserts = [];
+  // Vật phẩm đang kéo: khung đổi cỡ giữa chừng không được kéo nó về chỗ đã lưu.
+  #draggedItem = null;
   #lifecycle = new AbortController();
   #opening = null;
   #openingTap = false;
@@ -537,10 +541,10 @@ export class CardExperience {
     const budget = this.#quality?.budget;
     if (budget) {
       this.#clearPreparedPage();
-      if (!budget.photos || !this.#quality.visible) return;
+      if (!this.#quality.pagePhotos || !this.#quality.visible) return;
       this.#photoTimer = globalThis.setTimeout(() => {
         this.#photoTimer = null;
-        if (!this.signal.aborted && this.#quality.visible) this.#loadPagePhotos(id, this.#quality.budget.photos);
+        if (!this.signal.aborted && this.#quality.visible) this.#loadPagePhotos(id, this.#quality.pagePhotos);
       }, 450);
     } else this.#loadPagePhotos(id, Infinity);
   }
@@ -634,6 +638,7 @@ export class CardExperience {
       const place = kind.startsWith('decor:')
         ? this.#design.items.decor?.stickers.find(entry => entry.id === kind.slice('decor:'.length))
         : this.#design.items[kind];
+      if (node === this.#draggedItem) continue;
       if (!place || (!place.x && !place.y && place.rotation === undefined && !(kind === 'sticker' && place.size > 100))) continue;
       const bounds = this.#moveBounds(node);
       if (bounds) this.#positionItem(node, this.#containItem(place.x ?? 0, place.y ?? 0, bounds));
@@ -693,6 +698,7 @@ export class CardExperience {
       drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, bounds, ...projection,
         origin: this.#currentPosition(node) };
       moved = false;
+      this.#draggedItem = node;
       node.focus({ preventScroll: true });
       node.setPointerCapture(event.pointerId);
     });
@@ -710,12 +716,14 @@ export class CardExperience {
       if (drag?.id !== event.pointerId) return;
       const position = drag.position;
       drag = null;
+      if (this.#draggedItem === node) this.#draggedItem = null;
       if (position) this.#options.onItemMove(node.dataset.item, position);
     });
     node.addEventListener('lostpointercapture', () => {
       if (!drag) return;
       this.#positionItem(node, drag.origin);
       drag = null;
+      if (this.#draggedItem === node) this.#draggedItem = null;
     });
     node.addEventListener('click', event => {
       if (moved && event.detail !== 0) {
@@ -990,7 +998,7 @@ export class CardExperience {
   #qualityChanged(budget) {
     const previous = this.element.dataset.quality;
     this.element.dataset.quality = budget.name;
-    if (!budget.photos || !this.#quality.visible) this.#clearPreparedPage();
+    if (!this.#quality.pagePhotos || !this.#quality.visible) this.#clearPreparedPage();
     if (!this.#quality.visible || (previous !== budget.name && this.#releaseOpeningBudget)) {
       this.#effectPlayback?.abort();
       this.#flowerPlayback?.abort();
@@ -1856,17 +1864,32 @@ export class CardExperience {
         this.#fitPage(under, model, art.getBoundingClientRect());
         return under;
       }, page => this.#pageTransition(page), this.#quality ? () => this.#disposePeek() : undefined);
+      // Trang người nhận (khung đọc không cuộn): nút chia sẻ nằm cùng hàng, nút chuyển trang thu gọn thành mũi tên tròn.
+      const action = details ? null : this.#options.pageAction?.() ?? null;
       const go = (offset, label) => {
         const target = pages[index + offset];
-        const button = html('button', 'cs-tool', label);
+        const button = action ? html('button', 'cs-page-nav__step', svg('svg', {
+          viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2,
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+        }, svg('path', { d: offset < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7' }))) : html('button', 'cs-tool', label);
+        if (action) {
+          button.setAttribute('aria-label', label);
+          button.title = label;
+        }
         button.type = 'button';
         button.disabled = !target;
         button.addEventListener('click', () => change(offset));
         return button;
       };
-      const label = html('span', 'cs-page-nav__label', pages[index].title || labels.pageNumber(index + 1));
+      const title = pages[index].title || (action ? labels.pageOf(index + 1, pages.length) : labels.pageNumber(index + 1));
+      const label = html('span', 'cs-page-nav__label', title);
       label.tabIndex = -1;
-      navigation.append(go(-1, labels.previousPage), label, go(1, labels.nextPage));
+      if (action) {
+        label.title = title;
+        navigation.classList.add('cs-page-nav--with-action');
+        // Cụm chuyển trang bên phải: gần ngón cái và cùng hướng vuốt sang trang sau.
+        navigation.append(action, html('div', 'cs-page-nav__pager', go(-1, labels.previousPage), label, go(1, labels.nextPage)));
+      } else navigation.append(go(-1, labels.previousPage), label, go(1, labels.nextPage));
     }
     // Các trang thông tin nối liền ngay dưới thiệp chính (ngăn cách bằng đường gạch nhẹ), không cần nút "Lướt xuống".
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
@@ -1886,6 +1909,9 @@ export class CardExperience {
     this.#syncStickerMotion();
     this.#observeQuality();
     this.#preparePagePhotos(pages[index + 1]?.id);
+    if (navigation && !this.#quality) {
+      this.#warmPages([pages[index - 1], this.#options.preparePagePhotos ? null : pages[index + 1]]);
+    }
   }
 
   #pageTransition(page) {
@@ -1895,6 +1921,37 @@ export class CardExperience {
     if (quality === 'light' && transition !== 'none' && transition !== 'stack') return 'fade';
     if (quality === 'balanced' && ['cube', 'rotate', 'curtain', 'flip'].includes(transition)) return 'fade';
     return transition;
+  }
+
+  // Dựng sẵn trang kề bên ngoài màn hình (ẩn, không nhận thao tác) để trình duyệt tải trước ảnh và phông chữ;
+  // khi chuyển trang, bản dựng thật lấy lại từ bộ nhớ đệm nên hiện ngay. Chờ một nhịp để trang đang xem tải trước.
+  #warmPages(targets) {
+    const design = this.#design;
+    let warmed = this.#warmed.get(design);
+    if (!warmed) this.#warmed.set(design, warmed = new Set());
+    const ids = targets.map(page => page?.id).filter(id => id && id !== PAPER_ITEM_ID && !warmed.has(id));
+    if (!ids.length) return;
+    for (const id of ids) warmed.add(id);
+    setTimeout(() => {
+      if (this.#design !== design || !this.#viewer.isConnected) return;
+      for (const id of ids) {
+        const view = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
+          text: element => this.#options.text(this.#document, element) });
+        const page = view.render({ ...design, card: pageViewCard(design, id) });
+        // Bản đồ nhúng, video và âm thanh không cần tải trước.
+        for (const media of page.querySelectorAll('iframe, video, audio')) media.remove();
+        const shelf = html('div', 'cs-page-warm', page);
+        shelf.setAttribute('aria-hidden', 'true');
+        shelf.inert = true;
+        this.#viewer.append(shelf);
+        const images = [...shelf.querySelectorAll('img')];
+        const loaded = images.map(image => image.complete ? null
+          : new Promise(resolve => { image.addEventListener('load', resolve, { once: true }); image.addEventListener('error', resolve, { once: true }); }));
+        const fonts = globalThis.document?.fonts?.ready ?? Promise.resolve();
+        Promise.race([Promise.all([...loaded, fonts]), new Promise(resolve => setTimeout(resolve, 20000))])
+          .then(() => setTimeout(() => shelf.remove(), 1000));
+      }
+    }, 700);
   }
 
   #eventDetails() {

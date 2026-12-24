@@ -1,11 +1,11 @@
 import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
 import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
+import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
 import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
-import { exportSetPackage, inspectSetPackage, storeSetPackage } from './set-package.mjs';
 import { setLayoutFromDraft } from './set-layout.mjs';
 import { authoredSetDefinition, setEditorView } from './set-editor.mjs';
 import { serverText } from '../../shared/locale.mjs';
@@ -30,6 +30,9 @@ function pricingStatus(item) {
 }
 
 const legacyStickerIds = new Set(STICKER_IDS);
+// Nền/hoa văn da đã gỡ: Admin không còn thấy hay quản lý, kể cả khi kho dữ liệu còn bản ghi cũ.
+const retiredResource = item => item?.kind === 'resource' && ['pattern', 'background'].includes(item.draft?.resourceType) &&
+  isRetiredPrint(item.draft?.definition?.token);
 const compare = (a, b) => a.order - b.order || a.id.localeCompare(b.id);
 const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
 const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
@@ -60,6 +63,15 @@ function auditState(item) {
 }
 
 const copyName = name => ({ vi: name.vi.slice(0, 146) + ' (bản sao)', en: name.en.slice(0, 148) + ' (copy)' });
+
+// Xếp theo lần cập nhật: mục mặc định chưa từng sửa (không có ngày) luôn nằm cuối.
+function updatedOrder(sort, a, b) {
+  if (!sort) return 0;
+  const time = item => Date.parse(item.updatedAt) || 0;
+  const [left, right] = [time(a), time(b)];
+  if (!left || !right) return Number(!left) - Number(!right);
+  return sort === 'updated-asc' ? left - right : right - left;
+}
 
 export function createStudioCatalog({
   mode = 'json', mysqlClient, adminAudit = createAdminAudit({ mode, mysqlClient }),
@@ -110,7 +122,8 @@ export function createStudioCatalog({
   async function get(kind, id, connection) {
     const seed = baseline.get(catalogKey(kind, id));
     await ready(connection);
-    return repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
+    const item = repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
+    return retiredResource(item) ? null : item;
   }
 
   async function all(kind) {
@@ -118,7 +131,7 @@ export function createStudioCatalog({
     const items = new Map((kind ? defaults.filter(item => item.kind === kind) : defaults)
       .map(item => [catalogKey(item.kind, item.id), item]));
     if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), repairSeedItem(item));
-    return [...items.values()];
+    return [...items.values()].filter(item => !retiredResource(item));
   }
 
   async function mutate(actor, kind, id, expectedRevision, change) {
@@ -128,6 +141,7 @@ export function createStudioCatalog({
       const saved = await tx.item(kind, id);
       const seed = baseline.get(key);
       const current = repairSeedItem(saved ?? seed);
+      if (retiredResource(current)) throw notFound();
       if ((current?.revision ?? 0) !== expectedRevision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
       const { patch, action, reason } = await change(current, tx);
       const updatedAt = new Date(now()).toISOString();
@@ -245,7 +259,7 @@ export function createStudioCatalog({
       const items = (await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
         (!query.resourceType || item.kind === 'resource' && item.draft.resourceType === query.resourceType) &&
         (!query.pricing || query.pricing === pricingStatus(item)))
-        .sort((a, b) => compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
+        .sort((a, b) => updatedOrder(query.sort, a, b) || compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
       return { ...pageStudioItems(items, query, item => [item.id, item.draft.name.vi, item.draft.name.en].join(' ')), storage: storage() };
     },
     async detail(actor, kind, id) {
@@ -285,28 +299,6 @@ export function createStudioCatalog({
         if (!current) throw notFound();
         return { patch: { draft: { ...current.draft, definition: { type: 'layout', document } } },
           action: 'updated', reason: null };
-      });
-    },
-    async exportPackage(actor, id) {
-      requireAdminPermission(actor, 'content');
-      const item = await get('set', id);
-      if (!item) throw notFound();
-      return exportSetPackage(item, setAssets, media);
-    },
-    async importPackage(actor, id, input) {
-      requireAdminPermission(actor, 'content');
-      const revision = requireCatalogRevision(input.expectedRevision);
-      const prepared = inspectSetPackage(id, input.bundle);
-      return mutate(actor, 'set', id, revision, async (current, tx) => {
-        if (current && hash(current.draft) !== hash(current.published))
-          throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
-        await this.requireSelectableStickers(null, prepared.definition.document, tx.connection);
-        await this.requireSelectableResources(null, prepared.definition.document, tx.connection);
-        const content = await storeSetPackage(prepared, setAssets, media);
-        const draft = draftContent('set', prepared.metadata, current?.draft, content);
-        return { patch: { draft, visible: current?.visible ?? false,
-          publishedRevision: current?.publishedRevision ?? null, published: current?.published ?? null },
-          action: current ? 'updated' : 'created', reason: null };
       });
     },
     async duplicateSet(actor, id, input) {

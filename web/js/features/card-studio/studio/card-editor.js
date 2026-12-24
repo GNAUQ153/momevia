@@ -47,6 +47,8 @@ export class CardEditor {
   #multiMode = false;
   #clipboard = null;
   #gesture = null;
+  // Đang gõ chữ ngay trên thiệp: { id, node, abort }.
+  #editing = null;
   #scale = 1;
   #zoom = 1;
   #base = 0;
@@ -63,8 +65,10 @@ export class CardEditor {
    *   onEditText: (id: string) => void, onFit?: (scale: number) => void,
    *   onDropFiles?: (id: string, files: File[], type: string) => void,
    *   onClearFrame?: (id: string, assetId: string, type: string) => void,
-   *   onPickFrame?: (id: string) => void }} options
+   *   onPickFrame?: (id: string) => void, onFormat?: (id: string, patch: object, key: string) => void,
+   *   inlineText?: (model: object) => ({ value: string, max: number, multiline: boolean, write: (value: string) => void }) | null }} options
    * Khung nhận ảnh gồm phần tử Khung ảnh (type 'image') và sticker khung có ô ảnh (type 'sticker').
+   * inlineText cho biết đoạn chữ nào gõ thẳng trên thiệp được (null: chỉ sửa ở bảng, ví dụ chữ uốn cong, ngày giờ sự kiện).
    */
   constructor(options) {
     this.#options = options;
@@ -79,7 +83,8 @@ export class CardEditor {
     this.#ink.bindPan(this.element, options.signal);
     this.element.tabIndex = 0;
     this.element.setAttribute('aria-label', options.labels.canvas);
-    this.#actions = selectionActions(this.element, this.#outline, options, () => this.#models(), () => this.#design.card.elements);
+    this.#actions = selectionActions(this.element, this.#outline, options, () => this.#models(), () => this.#design.card.elements,
+      id => this.#isFrame(id));
     this.#bind();
     const resize = new ResizeObserver(() => this.fit());
     resize.observe(this.element);
@@ -113,7 +118,8 @@ export class CardEditor {
 
   render(design) {
     this.#design = design;
-    if (this.#gesture) return;
+    // Đang kéo hoặc đang gõ chữ trên thiệp: giữ nguyên khung đang thao tác, vẽ lại khi xong.
+    if (this.#gesture || this.#editing) return;
     this.#ink.cancel();
     this.#view.render(design);
     this.#ink.render(design.card.ink ?? []);
@@ -133,7 +139,90 @@ export class CardEditor {
   select(ids) {
     this.#actions.dismiss();
     this.#ids = Array.isArray(ids) ? [...new Set(ids)] : ids ? [ids] : [];
+    if (this.#editing && !this.#ids.includes(this.#editing.id)) this.#finishText(false);
     this.#syncOutline();
+  }
+
+  /** Đang gõ chữ ngay trên thiệp. */
+  get editingText() {
+    return Boolean(this.#editing);
+  }
+
+  /**
+   * Gõ chữ ngay trên thiệp (nhấp đúp hoặc Enter khi đang chọn đoạn chữ). Esc, Ctrl/⌘+Enter, Enter ở chữ một dòng
+   * hoặc nhấp ra ngoài là xong. Trả về false khi đoạn chữ chỉ sửa được ở bảng (Studio sẽ đưa con trỏ về ô nhập).
+   */
+  editText(id) {
+    if (this.#editing) return this.#editing.id === id;
+    const [model] = this.#models([id]);
+    const source = model?.type === 'text' && !model.locked && !model.hidden && !model.props.curve ? this.#options.inlineText?.(model) : null;
+    if (!source) return false;
+    this.#choose([id]);
+    const box = this.#view.node(id)?.querySelector('.cs-el__text');
+    if (!box) return false;
+    const field = html('div', 'cs-el__edit', source.value);
+    field.contentEditable = 'plaintext-only';
+    if (field.contentEditable !== 'plaintext-only') field.contentEditable = 'true';
+    field.spellcheck = false;
+    field.setAttribute('role', 'textbox');
+    field.setAttribute('aria-multiline', String(source.multiline));
+    field.setAttribute('aria-label', this.#options.labels.editText ?? '');
+    box.classList.remove('is-placeholder');
+    box.replaceChildren(field);
+    const abort = new AbortController();
+    const signal = AbortSignal.any([abort.signal, this.#options.signal]);
+    this.#editing = { id, node: box, abort };
+    this.element.classList.add('is-text-editing');
+    this.#syncControls();
+    this.#actions.refresh();
+    const read = () => {
+      let value = field.innerText.replace(/\r/g, '');
+      // Trình duyệt thêm một dòng trống ảo ở cuối khi vừa xuống dòng.
+      if (value.endsWith('\n') && !field.textContent.endsWith('\n')) value = value.slice(0, -1);
+      return source.multiline ? value : value.replace(/\n+/g, ' ');
+    };
+    let last = source.value;
+    field.addEventListener('input', () => {
+      let value = read();
+      if (value.length > source.max) {
+        value = value.slice(0, source.max);
+        field.textContent = value;
+        globalThis.getSelection()?.selectAllChildren(field);
+        globalThis.getSelection()?.collapseToEnd();
+      }
+      if (value === last) return;
+      last = value;
+      source.write(value);
+    }, { signal });
+    // Dán chỉ lấy chữ thuần, không mang định dạng từ trang khác vào.
+    field.addEventListener('paste', event => {
+      const text = event.clipboardData?.getData('text/plain');
+      if (text == null) return;
+      event.preventDefault();
+      document.execCommand('insertText', false, source.multiline ? text : text.replace(/\s*\n\s*/g, ' '));
+    }, { signal });
+    field.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      const done = event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey || !source.multiline));
+      if (!done) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.#finishText(true);
+    }, { signal });
+    field.addEventListener('blur', () => this.#finishText(false), { signal });
+    field.focus({ preventScroll: true });
+    globalThis.getSelection()?.selectAllChildren(field);
+    return true;
+  }
+
+  #finishText(keepFocus) {
+    const editing = this.#editing;
+    if (!editing) return;
+    this.#editing = null;
+    editing.abort.abort();
+    this.element.classList.remove('is-text-editing');
+    if (this.#design) this.render(this.#design);
+    if (keepFocus) this.element.focus({ preventScroll: true });
   }
 
   /** Màn cảm ứng không có phím Shift: bật để mỗi lần chạm thêm/bớt phần tử khỏi vùng chọn. */
@@ -168,6 +257,10 @@ export class CardEditor {
       const media = models.length === 1 && this.#frameMedia(models[0]);
       if (media && this.#options.onClearFrame) this.#options.onClearFrame(models[0].id, media, models[0].type);
       else this.#options.onDelete(models.map(model => model.id));
+    } else if (event.key === 'Enter' && event.target === this.element && models.length === 1 && models[0].type === 'text' && !locked) {
+      // Enter khi đang chọn một đoạn chữ (focus ở canvas, không phải một nút): gõ ngay trên thiệp như nhấp đúp.
+      event.preventDefault();
+      this.#options.onEditText(models[0].id);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       this.#choose([]);
@@ -189,6 +282,8 @@ export class CardEditor {
     const token = globalThis.crypto.randomUUID();
     this.#clipboard = { token, models: structuredClone(models) };
     clipboard.setData(LAYER_CLIPBOARD_TYPE, token);
+    const words = models.map(model => model.props?.text).filter(text => typeof text === 'string' && text).join('\n');
+    if (words) clipboard.setData('text/plain', words);
     if (event.type === 'cut') this.#options.onDelete(models.map(model => model.id), 'cut');
     return true;
   }
@@ -349,7 +444,8 @@ export class CardEditor {
     const controls = this.#controls;
     if (!controls || this.#gesture) return;
     const models = this.#models();
-    if (!models.length || models.some(model => model.locked || model.hidden)) {
+    // Đang gõ chữ: ẩn tay cầm để nhấp, kéo trong đoạn chữ chỉ đặt con trỏ và bôi đen chữ.
+    if (!models.length || this.#editing || models.some(model => model.locked || model.hidden)) {
       controls.setTarget(null);
       return;
     }
@@ -467,8 +563,8 @@ export class CardEditor {
       if (event.button !== 0) return;
       pending = false;
       press = null;
-      if (event.target.closest('.cs-card__ink-input')) return;
-      if (event.target.closest('button.cs-prize-spin, .cs-selection-more, .cs-selection-menu')) return;
+      if (event.target.closest('.cs-card__ink-input, .cs-el__edit')) return;
+      if (event.target.closest('button.cs-prize-spin, .cs-selection-bar, .cs-selection-menu')) return;
       if (event.target.closest('.moveable-control-box')) return;
       const id = event.target.closest('.cs-el')?.dataset.elementId ?? null;
       const additive = event.shiftKey || event.ctrlKey || event.metaKey || this.#multiMode;
@@ -500,8 +596,8 @@ export class CardEditor {
     this.element.addEventListener('mousedown', handOff, { signal });
     this.element.addEventListener('touchstart', handOff, { signal, passive: true });
     // Nhấn (không kéo) vào một phần tử trong vùng chọn nhiều: chỉ chọn riêng phần tử đó để chỉnh.
-    // Nhấn hai lần liền (không kéo) vào khung ảnh: mở hộp chọn ảnh. Moveable nuốt click/dblclick
-    // của phần tử đang chọn nên tự đếm nhịp nhấn ở pointerup (vẫn là thao tác người dùng để mở hộp chọn file).
+    // Nhấn hai lần liền (không kéo) vào khung ảnh: mở hộp chọn ảnh; vào đoạn chữ: gõ ngay trên thiệp. Moveable nuốt
+    // click/dblclick của phần tử đang chọn nên tự đếm nhịp nhấn ở pointerup (vẫn là thao tác người dùng để mở hộp chọn file).
     let lastTap = null;
     globalThis.addEventListener('pointerup', event => {
       const at = press;
@@ -512,10 +608,12 @@ export class CardEditor {
         this.#choose([at.id]);
         return;
       }
-      if (this.#frameAt(event)?.dataset.elementId !== at.id) return;
+      const text = this.#models([at.id])[0]?.type === 'text';
+      if (!text && this.#frameAt(event)?.dataset.elementId !== at.id) return;
       if (lastTap?.id === at.id && event.timeStamp - lastTap.time < DOUBLE_TAP_MS) {
         lastTap = null;
-        this.#options.onPickFrame?.(at.id);
+        if (text) this.#options.onEditText(at.id);
+        else this.#options.onPickFrame?.(at.id);
       } else lastTap = { id: at.id, time: event.timeStamp };
     }, { signal });
     this.element.addEventListener('dblclick', event => {

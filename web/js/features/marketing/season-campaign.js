@@ -120,8 +120,9 @@ export function mountSeasonCampaign(root, { signal } = {}) {
     syncMotion();
   }, options);
   view.addEventListener(seasonDateEvent, syncDate, options);
+  // Bản ghi cuối là trạng thái mới nhất khi trình duyệt gom nhiều bản ghi vào một lần gọi.
   const observer = view.IntersectionObserver ? new view.IntersectionObserver(entries => {
-    visible = entries[0]?.isIntersecting ?? true;
+    visible = entries.at(-1)?.isIntersecting ?? true;
     syncMotion();
   }) : null;
   observer?.observe(hero);
@@ -157,8 +158,8 @@ export function mountSeasonSnow(section, signal) {
       section.prepend(layer);
     }).catch(() => {}).finally(() => { loading = null; });
   }
-  const observer = view.IntersectionObserver ? new view.IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  const observer = view.IntersectionObserver ? new view.IntersectionObserver(entries => {
+    visible = entries.at(-1).isIntersecting;
     sync();
   }) : null;
   observer?.observe(section);

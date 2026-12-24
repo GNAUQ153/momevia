@@ -9,6 +9,7 @@ const paths = {
   "arrow-up-right": '<path d="M7 17 17 7M8 7h9v9"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
   "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   // KeyboardArrowLeft và KeyboardArrowRight trong Material UI, SVG gốc của Google (Apache 2.0).
   "material-chevron-left": '<path fill="currentColor" stroke="none" d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/>',
   "material-chevron-right": '<path fill="currentColor" stroke="none" d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>',

@@ -22,6 +22,15 @@ test('loopback aliases accept the same protocol/port and explicitly configured t
   }
 });
 
+test('only the CSP report route accepts Origin null, other routes still reject it', () => {
+  const post = (url, origin) => requireRequestOrigin({ url, headers: { origin } }, config);
+  assert.doesNotThrow(() => post('/api/designs/csp-report', 'null'));
+  assert.doesNotThrow(() => post('/api/designs/csp-report?x=1', 'null'));
+  for (const url of ['/api/designs/csp-report/', '/api/designs/designs', '/api/auth/login', '/api/designs/csp-report-x', undefined])
+    assert.throws(() => post(url, 'null'), { status: 403 }, String(url));
+  assert.throws(() => post('/api/designs/csp-report', 'https://evil.example'), { status: 403 });
+});
+
 test('public origins remain exact and ignore spoofed forwarding headers', () => {
   assert.doesNotThrow(() => check('http://localhost:4110'));
   assert.throws(() => check('https://evil.example', config, {

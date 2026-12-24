@@ -101,9 +101,9 @@ try {
   await page.locator('.cs-rail__item[data-tab="card"]').click();
   const messageLayer = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Edited draft must survive' });
   const settings = page.locator('.cs-panel__body');
-  const folds = ['Thông tin gửi thiệp', 'Thêm vào thiệp', 'Các lớp'].map(label =>
-    settings.locator('summary').filter({ hasText: label }));
-  for (const fold of folds) await fold.click();
+  // Nội dung mở sẵn Thông tin gửi thiệp (không còn mục gập); Thêm ảnh/tiện ích và Các lớp đã thành nhóm riêng.
+  const details = settings.locator('[data-send-details]');
+  await details.waitFor();
   const scrollBefore = await settings.evaluate(node => {
     node.scrollTop = 120;
     return node.scrollTop;
@@ -111,7 +111,7 @@ try {
   assert(scrollBefore > 0, 'Bảng công cụ cuộn được khi các mục được mở');
   await messageLayer.click();
   await page.locator('.cs-panel__back').click();
-  for (const fold of folds) assert.equal(await fold.evaluate(node => node.closest('details').open), true);
+  await details.waitFor();
   assert.equal(await settings.evaluate(node => node.scrollTop), scrollBefore, 'Quay lại khôi phục vị trí cuộn');
 
   await messageLayer.click();

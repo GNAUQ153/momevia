@@ -12,7 +12,7 @@ export async function checkMobileTools(studio) {
   const pager = studio.locator('.cs-rail-page');
   await pager.click();
   await page.waitForFunction(() => globalThis.document.querySelector('.cs-rail').scrollLeft > 0);
-  assert.equal(await studio.locator('.cs-rail__item[data-tab="envelope"]').getAttribute('aria-current'), 'true', 'Xem các công cụ khác không đổi tab');
+  assert.equal(await studio.locator('.cs-rail__item[data-tab="design"]').getAttribute('aria-current'), 'true', 'Xem các công cụ khác không đổi tab');
   const last = studio.locator('.cs-rail-page[data-end]');
   if (!await last.count()) await pager.click();
   await last.click();

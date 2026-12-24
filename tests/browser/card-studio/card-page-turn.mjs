@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 
 export async function checkPageTurn(browser, base) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -59,6 +60,67 @@ export async function checkPageTurn(browser, base) {
     assert.equal(await insert.evaluate(node => node.ownerDocument.activeElement === node), true);
     await checkStudioZoom(page);
     await checkTornPaper(page);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+  await checkPageAction(browser, base);
+}
+
+// Trang người nhận: nút chia sẻ nằm cùng hàng mũi tên chuyển trang, không đè lên nhau ở mọi bề ngang.
+async function checkPageAction(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/qa-card-action', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/card-studio.css"><style>*{box-sizing:border-box}body{margin:0}</style><main></main>',
+    }));
+    // Ảnh của trang 2 (độ đậm 60%) được tải trước khi người nhận còn ở trang 1.
+    const photo = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#88aacc' } }).png().toBuffer();
+    await page.route('**/qa-warm/**', route => route.fulfill({ contentType: 'image/png', body: photo }));
+    await page.goto(base + '/qa-card-action');
+    await page.evaluate(async () => {
+      const { createCardDesign } = await import('/js/shared/card-studio/index.js');
+      const { createDocument, publicDocument } = await import('/js/shared/canvas/index.js');
+      const { mountCardPlayer } = await import('/js/features/card-studio/player.js');
+      const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
+      const assetId = globalThis.crypto.randomUUID();
+      const picture = { id: globalThis.crypto.randomUUID(), type: 'image', x: 40, y: 40, width: 200, height: 200, rotation: 0,
+        props: { assetId, frame: 'rect', frameColor: '#ffffff', focusX: .5, focusY: .5, zoom: 1, opacity: 60 } };
+      design.pages = [{ id: 'main', title: '' }, { id: 'second', title: '', card: { ...design.card, elements: [picture] } }];
+      const draft = createDocument({ presetId: 'envelope-basic' });
+      draft.cardStudio = design;
+      draft.assets.push({ assetId, kind: 'image' });
+      mountCardPlayer(globalThis.document.querySelector('main'), {
+        mode: 'public', document: publicDocument(draft), assetUrl: id => '/qa-warm/' + id,
+        pageAction: () => Object.assign(globalThis.document.createElement('button'), { type: 'button', className: 'qa-share', textContent: 'Chia sẻ' }),
+      });
+    });
+    const warmed = page.waitForRequest('**/qa-warm/**');
+    await page.locator('.cs-player__read').click();
+    const nav = page.locator('.cs-viewer .cs-page-nav--with-action');
+    await nav.waitFor();
+    await warmed;
+    assert.equal(await page.locator('.cs-viewer .cs-viewer__card img[src^="/qa-warm/"]').count(), 0, 'ảnh trang 2 chưa hiện ở trang 1');
+    const steps = nav.locator('.cs-page-nav__step');
+    assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
+    assert.deepEqual(await steps.evaluateAll(nodes => nodes.map(node => [Boolean(node.getAttribute('aria-label')), node.disabled])), [[true, true], [true, false]]);
+    for (const width of [390, 320, 1280]) {
+      await page.setViewportSize({ width, height: width > 400 ? 800 : 640 });
+      const row = await nav.evaluate(node => {
+        const share = node.querySelector('.qa-share').getBoundingClientRect();
+        const pager = node.querySelector('.cs-page-nav__pager').getBoundingClientRect();
+        return { apart: share.right <= pager.left, level: Math.abs((share.top + share.bottom) / 2 - (pager.top + pager.bottom) / 2) <= 4,
+          inside: share.left >= 0 && pager.right <= globalThis.innerWidth };
+      });
+      assert.deepEqual(row, { apart: true, level: true, inside: true }, 'width ' + width);
+    }
+    await steps.last().click();
+    await page.waitForFunction(() => globalThis.document.querySelector('.cs-page-nav__step:last-child')?.disabled);
+    assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
+    assert.equal(await page.locator('.cs-viewer .cs-viewer__card img[src^="/qa-warm/"]').evaluate(node => node.closest('.cs-photo').style.opacity), '0.6');
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

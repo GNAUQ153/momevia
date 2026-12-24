@@ -88,8 +88,14 @@ export function elementPanel(model, api) {
         }, 'photo', false)) : null, download), file,
       set.add(choiceMenu({ label: t('cardStudio.photo.frame'), read: design => read(design, 'frame'), write: prop('frame', false),
         options: api.resourceOptions('frame', CARD_CHOICES.frame.map(value => [value, t(`cardStudio.option.frame.${value}`), frameArt(value)])) })),
-      set.add(slider({ label: t('cardStudio.photo.opacity'), min: 0, max: 100,
-        read: design => read(design, 'opacity') ?? 100, write: prop('opacity'), format: value => `${value}%` })),
+      // Thanh hiển thị độ trong suốt (0–90%), lưu thành độ đậm opacity (100–10%).
+      set.add(slider({ label: t('cardStudio.photo.transparency'), min: 0, max: 90, step: 5,
+        read: design => 100 - (read(design, 'opacity') ?? 100),
+        write: value => api.updateElement(model.id, item => {
+          if (value) item.props.opacity = 100 - value;
+          else delete item.props.opacity;
+        }, 'opacity', true),
+        format: value => `${value}%` })),
       set.add(textInput({ label: t('cardStudio.photo.caption'), max: 240, read: design => read(design, 'caption') ?? '', write: prop('caption') }))));
     nodes.push(folded('cardStudio.content.crop',
       set.add(slider({ label: t('cardStudio.photo.focusX'), min: 0, max: 1, step: .01, read: design => read(design, 'focusX') ?? .5, write: prop('focusX'), format: value => `${Math.round(value * 100)}%` })),

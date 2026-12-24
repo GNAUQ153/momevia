@@ -1,4 +1,5 @@
 // Đợt sale trong trang Gói & tính năng khóa: Admin lên lịch giá sale, kết thúc sớm, xoá đợt chưa chạy và xem thống kê.
+// Danh sách chia theo trạng thái (đang chạy, sắp diễn ra, đã kết thúc); báo cáo và form tạo đợt chỉ mở khi cần.
 // Máy chủ kiểm lại mọi giá trị, chặn hai đợt chồng giờ và ghi nhật ký quản trị; lý do gửi tự động, Admin chỉ cần xác nhận.
 import { escapeHtml as e } from '../core/api.js';
 import { moneyText, text, t } from '../core/i18n.js';
@@ -10,6 +11,8 @@ import { confirmDialog } from '../ui/confirm-dialog.js';
 import { fromLocalInput, localInput, shortDateTime as when } from '../ui/datetime-input.js';
 
 const money = value => ({ format: 'currency', value });
+// Đợt đã kết thúc hiện trước vài đợt gần nhất, bấm Xem thêm để mở hết.
+const ENDED_PREVIEW = 5;
 const plainMoney = value => t('common.price.value', { amount: money(value) });
 
 function change(now, before) {
@@ -52,7 +55,7 @@ function statsView(sale) {
   return `<div class="admin-sale__tiles">${tiles}</div>${capture}${compare}${table}<p class="admin-sale__note">${text('admin.cardPlan.stats.note')}</p>`;
 }
 
-function saleCard(sale, addonRecipients) {
+function saleCard(sale, addonRecipients, reportOpen) {
   const actions = sale.status === 'active'
     ? `<button type="button" class="btn btn--outline" data-sale-edit="${e(sale.id)}">${icon('pencil', 15)} ${text('admin.cardPlan.saleExtend')}</button>
        <button type="button" class="btn btn--outline admin-sale__danger" data-sale-end="${e(sale.id)}">${text('admin.cardPlan.saleEndNow')}</button>`
@@ -69,12 +72,20 @@ function saleCard(sale, addonRecipients) {
       count: addonRecipients, addon: money(sale.addonPriceVnd), addonList: money(sale.listAddonPriceVnd),
       percent: percent(sale.basePriceVnd, sale.listBasePriceVnd) })}</p>
     ${actions ? `<div class="admin-sale__actions">${actions}</div>` : ''}
-    ${statsView(sale)}
+    ${report(sale, reportOpen)}
   </article>`;
 }
 
+// Báo cáo từng đợt gập lại sau nút Xem báo cáo; đợt đang chạy mở sẵn.
+function report(sale, open) {
+  const stats = statsView(sale);
+  if (!stats || sale.status === 'scheduled') return stats;
+  return `<details class="admin-sale__report" data-sale-report="${e(sale.id)}"${open ? ' open' : ''}>
+    <summary>${icon('bar-chart', 16)} ${text('admin.cardPlan.saleReport')}</summary>${stats}</details>`;
+}
+
 /** Gắn khu đợt sale vào trang; `attach` gọi lại sau mỗi lần trang vẽ lại để giữ dữ liệu đã tải. */
-export function createSalePanel({ api, signal, settings, onRevision }) {
+export function createSalePanel({ api, signal, settings, onRevision, onLive }) {
   let { addonRecipients, baseRecipients } = settings;
   let draft = null;
   let boundary, loading = 0;
@@ -82,6 +93,11 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
   let host = null;
   let view = null;
   let editing = null;
+  // Form tạo đợt mới chỉ hiện sau khi bấm Tạo đợt sale.
+  let creating = false;
+  let showAllEnded = false;
+  // Báo cáo Admin đã mở hoặc gập: giữ nguyên khi danh sách vẽ lại (tải lại theo giờ, sau khi lưu).
+  const reports = new Map();
   let feedback = '';
   let error = null;
 
@@ -160,7 +176,7 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
       <p class="admin-sale-form__preview" data-sale-preview></p>
       <div data-sale-banner></div>
       <div class="admin-sale-form__actions">
-        ${sale ? `<button type="button" class="btn btn--outline" data-sale-cancel>${text('admin.cardPlan.saleCancel')}</button>` : ''}
+        <button type="button" class="btn btn--outline" data-sale-cancel>${text('admin.cardPlan.saleCancel')}</button>
         <button type="submit" class="btn btn--dark">${text('admin.cardPlan.saleSubmit')}</button>
       </div>
     </form>`;
@@ -186,6 +202,14 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
         percent: percent(base, view.regular.basePriceVnd), extra: percent(addon, view.regular.addonPriceVnd), count: addonRecipients, addon: money(addon), addonList: money(view.regular.addonPriceVnd) }) : '';
   }
 
+  function group(status, sales, more = '') {
+    const cards = sales.map(sale => saleCard(sale, addonRecipients, reports.get(sale.id) ?? sale.status === 'active')).join('');
+    return `<section class="admin-sales__group" aria-labelledby="admin-sales-${status}">
+      <h3 id="admin-sales-${status}">${text('admin.cardPlan.saleStatus.' + status)}${status === 'active' ? '' : ` <span class="admin-count">${sales.length}</span>`}</h3>
+      <div class="admin-sales__list">${cards || `<p class="admin-sale__empty">${text('admin.cardPlan.saleActiveNone')}</p>`}</div>${more}
+    </section>`;
+  }
+
   function render() {
     if (!host) return;
     if (!view) {
@@ -193,23 +217,38 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
         <p role="${error ? 'alert' : 'status'}">${error ? e(error) : text('system.loading')}</p></section>`;
       return;
     }
-    const active = view.sales.find(sale => sale.status === 'active');
-    const sales = view.sales.filter(sale => sale !== active).map(sale => saleCard(sale, addonRecipients)).join('');
+    const active = view.sales.filter(sale => sale.status === 'active');
+    const scheduled = view.sales.filter(sale => sale.status === 'scheduled');
+    const ended = view.sales.filter(sale => sale.status === 'ended');
+    const shownEnded = showAllEnded ? ended : ended.slice(0, ENDED_PREVIEW);
+    const more = ended.length > shownEnded.length ? `<button type="button" class="btn btn--outline admin-sales__more" data-sale-more>
+      ${text('admin.cardPlan.saleMore', { count: ended.length - shownEnded.length })}</button>` : '';
+    const formOpen = creating || Boolean(editing);
+    onLive?.(active.length > 0);
     host.innerHTML = `<section class="admin-card-plan__panel admin-sales" aria-labelledby="admin-sales-title">
-      <h2 id="admin-sales-title">${icon('sparkles', 18)} ${text('admin.cardPlan.sales')}</h2>
-      <p>${text('admin.cardPlan.salesLead')}</p>
+      <header class="admin-sales__head">
+        <div><h2 id="admin-sales-title">${icon('sparkles', 18)} ${text('admin.cardPlan.sales')}</h2>
+          <p>${text('admin.cardPlan.salesLead')}</p></div>
+        ${formOpen ? '' : `<button type="button" class="btn btn--dark" data-sale-create>${icon('sparkles', 16)} ${text('admin.cardPlan.saleNew')}</button>`}
+      </header>
       ${view.enabled ? '' : `<p class="admin-sale-form__hint">${text('admin.cardPlan.saleDisabled')}</p>`}
-      ${active ? saleCard(active, addonRecipients) : ''}
-      ${formView()}
+      ${formOpen ? formView() : ''}
       <p class="admin-card-plan__feedback" role="status" data-sale-feedback>${e(feedback)}</p>
-      <div class="admin-sales__list">${sales || (active ? '' : `<p class="admin-sale__empty">${text('admin.cardPlan.saleEmpty')}</p>`)}</div>
+      ${view.sales.length ? `${group('active', active)}${scheduled.length ? group('scheduled', scheduled) : ''}${ended.length ? group('ended', shownEnded, more) : ''}`
+        : `<p class="admin-sale__empty">${text('admin.cardPlan.saleEmpty')}</p>`}
     </section>`;
     const form = host.querySelector('[data-sale-form]');
-    if (draft) for (const [key, value] of Object.entries(draft)) {
+    if (form && draft) for (const [key, value] of Object.entries(draft)) {
       const input = form.elements.namedItem(key);
       if (input && !input.disabled) input.value = value;
     }
     preview();
+  }
+
+  function closeForm() {
+    editing = null;
+    creating = false;
+    draft = null;
   }
 
   async function send(body, button) {
@@ -221,10 +260,7 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
       if (signal.aborted) return;
       view = saved;
       loading++;
-      if (body.sale || editing === body.id) {
-        editing = null;
-        draft = null;
-      }
+      if (body.sale || editing === body.id) closeForm();
       schedule();
       notifyPlanChange();
       feedback = t('admin.cardPlan.saleSaved');
@@ -268,6 +304,11 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
       host = element;
       if (!host || host.hasAttribute('data-sale-bound')) return render();
       host.dataset.saleBound = '';
+      // Sự kiện toggle của details không nổi bọt nên nghe ở pha capture.
+      host.addEventListener('toggle', event => {
+        const id = event.target.dataset?.saleReport;
+        if (id) reports.set(id, event.target.open);
+      }, { capture: true, signal });
       host.addEventListener('input', event => {
         const form = event.target.closest('[data-sale-form]');
         if (!form) return;
@@ -293,18 +334,28 @@ export function createSalePanel({ api, signal, settings, onRevision }) {
         const edit = event.target.closest('[data-sale-edit]');
         const end = event.target.closest('[data-sale-end]');
         const remove = event.target.closest('[data-sale-delete]');
-        if (event.target.closest('[data-sale-cancel]')) {
-          editing = null;
-          draft = null;
+        if (event.target.closest('[data-sale-create]')) {
+          closeForm();
+          creating = true;
           feedback = '';
           render();
+          host.querySelector('[data-sale-form] [name="name"]')?.focus();
+        } else if (event.target.closest('[data-sale-more]')) {
+          showAllEnded = true;
+          render();
+        } else if (event.target.closest('[data-sale-cancel]')) {
+          closeForm();
+          feedback = '';
+          render();
+          host.querySelector('[data-sale-create]')?.focus();
         } else if (edit) {
           if (draft && !globalThis.confirm(t('admin.sale.discard'))) return;
-          draft = null;
+          closeForm();
           editing = edit.dataset.saleEdit;
           feedback = '';
           render();
           host.querySelector('[data-sale-form]')?.scrollIntoView({ block: 'nearest' });
+          host.querySelector('[data-sale-form] [name="name"]')?.focus({ preventScroll: true });
         } else if (end || remove) {
           const sale = view.sales.find(item => item.id === (end ?? remove).dataset[end ? 'saleEnd' : 'saleDelete']);
           if (!sale) return;

@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
 import { sendJson } from '../../shared/http.mjs';
 import { requireAdminPermission } from '../admin-audit/index.mjs';
-import { CARD_CHOICES, CARD_RECORD_TRACKS, CARD_TEMPLATE_IDS, createCardDesign } from '../../../web/js/shared/card-studio/index.js';
+import { CARD_CHOICES, CARD_PICKS, CARD_RECORD_TRACKS, CARD_TEMPLATE_IDS, createCardDesign } from '../../../web/js/shared/card-studio/index.js';
 
 const usageLimit = 500;
 const setPageLimit = 10;
@@ -15,7 +15,7 @@ const resourcePaths = Object.freeze({
   effect: ['openEffect.kind', 'openEffect.kinds.*', 'backgroundEffect.kinds.*'],
 });
 const visualTokens = {
-  background: CARD_CHOICES.background, pattern: CARD_CHOICES.pattern, font: CARD_CHOICES.font,
+  background: CARD_PICKS.background, pattern: CARD_PICKS.pattern, font: CARD_CHOICES.font,
   frame: CARD_CHOICES.frame, effect: CARD_CHOICES.openEffect,
 };
 

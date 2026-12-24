@@ -132,9 +132,10 @@ export function creatorEnclosures(api) {
   return creatorOnly(api, row);
 }
 
-export function surfaceControl(api, set, target) {
-  const directUpload = target === 'liner';
-  if (!directUpload && !api.creatorLibrary && !api.design?.()?.[target]?.assetId) return null;
+// open: mọi người gửi đều tải được ảnh riêng lên bề mặt này (lót phong thư); không thì chỉ creator.
+// Nút "Thư viện của tôi" và tải ảnh về vẫn chỉ dành cho creator.
+export function surfaceControl(api, set, target, { open = false } = {}) {
+  if (!api.creatorLibrary && !open && !api.design?.()?.[target]?.assetId) return null;
   const isEffect = target === 'backgroundEffect';
   const title = copy(target);
   const control = html('div', 'cs-creator-surface');
@@ -202,10 +203,10 @@ export function surfaceControl(api, set, target) {
   const options = html('div', 'cs-creator-settings', html('div', 'cs-creator-row', preview, remove, download.node), ...fields.map(field => field.node));
   if (speed) options.append(speed.node);
   const buttons = html('div', 'cs-creator-row', picker, mine);
-  buttons.hidden = !directUpload;
-  mine.hidden = true;
-  let enabled = false;
-  control.hidden = !directUpload;
+  buttons.hidden = !open;
+  mine.hidden = open;
+  let enabled = open;
+  control.hidden = !open;
   void api.creatorLibrary?.then(client => {
     if (!client?.personal || api.signal.aborted) return;
     enabled = true;
@@ -220,7 +221,7 @@ export function surfaceControl(api, set, target) {
   set.add({ node: control, update(design) {
     const id = read(design).assetId;
     download.update(design);
-    control.hidden = !id && !enabled && !directUpload;
+    control.hidden = !id && !enabled;
     options.hidden = !id;
     if (id !== previous) {
       picker.querySelector('span').textContent = copy(id ? 'replace' : 'add');

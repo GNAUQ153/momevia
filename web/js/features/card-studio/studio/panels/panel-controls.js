@@ -119,6 +119,26 @@ function bindingInput(key, api, multiline = key === 'message') {
   } };
 }
 
+// Bảng Thiết kế dài chia thành vài nhóm nhỏ, mỗi lúc chỉ hiện một nhóm. Thanh chọn nhóm nằm chung với
+// các mục khác của Thiết kế (Niêm phong, Phông nền…) trong bộ chọn mục của Studio, nên chỉ còn một tầng chọn.
+const DESIGN_GROUPS = Object.freeze({
+  envelope: Object.freeze(['paper', 'material', 'pattern', 'liner']),
+  'card-paper': Object.freeze(['paper', 'material', 'pattern', 'border']),
+});
+// Nhớ nhóm đang mở theo từng bảng để vẽ lại bảng (đổi gói, hoàn tác) không nhảy về nhóm đầu.
+const openGroups = new Map();
+const designGroups = key => DESIGN_GROUPS[key] ?? [];
+const currentGroup = key => (designGroups(key).includes(openGroups.get(key)) ? openGroups.get(key) : designGroups(key)[0]);
+const chooseGroup = (key, id) => { if (designGroups(key).includes(id)) openGroups.set(key, id); };
+function panelGroups(key, children) {
+  const id = currentGroup(key);
+  // Chỉ dựng nhóm đang hiện, nên các điều khiển của nhóm khác không đăng ký cập nhật thừa.
+  const node = html('div', 'cs-panel-groups', ...(children[id]?.() ?? []).filter(Boolean));
+  node.dataset.panelGroups = key;
+  node.dataset.panelGroup = id;
+  return node;
+}
+
 function folded(labelKey, ...children) {
   const node = html('details', 'cs-settings-fold', html('summary', '', t(labelKey)), ...children);
   node.dataset.panelFold = labelKey;
@@ -190,4 +210,4 @@ function planNote(api, key) {
   })));
 }
 
-export { palette, shapeArt, gradientControls, patternArt, paperMenus, folded, option, planNote, markPlanChoices, iconButton, imageUploadControls, searchable, planBadge, itemSetting, bindingInput, frameArt };
+export { palette, shapeArt, gradientControls, patternArt, paperMenus, panelGroups, designGroups, currentGroup, chooseGroup, folded, option, planNote, markPlanChoices, iconButton, imageUploadControls, searchable, planBadge, itemSetting, bindingInput, frameArt };

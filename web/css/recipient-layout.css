@@ -138,8 +138,12 @@ body.is-playing-gift .recipient-section--card > .recipient-shell {
 }
 
 /* Chừa chỗ cho nút story cả khi cuộn và khi bàn phím đưa tiêu điểm vào biểu mẫu. */
-.recipient-shell:has(> .recipient-share:not(.recipient-share--flow, [hidden])) {
+.recipient-shell:has(> .recipient-share:not(.recipient-share--flow, [hidden])):not(:has(.cs-viewer:not([hidden]) .cs-page-nav--with-action)) {
   --recipient-share-space: calc(56px + max(16px, env(safe-area-inset-bottom)));
+}
+/* Khung đọc thiệp nhiều trang đã có nút chia sẻ cùng hàng chuyển trang: ẩn nút nổi để không đè lên nhau. */
+.recipient-shell:has(.cs-viewer:not([hidden]) .cs-page-nav--with-action) > .recipient-share {
+  display: none;
 }
 html[data-color-mode="dark"] .recipient-section--card .recipient-share__button {
   color: var(--mode-text);

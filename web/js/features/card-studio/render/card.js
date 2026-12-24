@@ -675,14 +675,12 @@ export class CardView {
     frame.style.setProperty('--frame-color', props.frameColor ?? '#ffffff');
     if (props.frame === 'arch') frame.style.setProperty('--arch', `${model.width / 2}px`);
     if (props.frame === 'rect' && props.radius) frame.style.setProperty('--radius', `${props.radius}px`);
+    if (props.opacity != null && props.opacity < 100) frame.style.opacity = String(props.opacity / 100);
     const window = html('div', 'cs-photo__window');
     if (props.assetId || props.occasionPhoto) {
       const src = cardPhotoUrl(props, this.#options.assetUrl);
       const image = this.#options.takePhoto?.(model.id, src) ?? document.createElement('img');
-      if (props.opacity < 100) {
-        window.classList.add('is-translucent');
-        image.style.opacity = String(props.opacity / 100);
-      }
+      if (props.opacity < 100) window.classList.add('is-translucent');
       image.fetchPriority = 'auto';
       if (this.#options.lazyPhotos) image.loading = 'lazy';
       image.alt = props.caption || '';

@@ -222,8 +222,6 @@
   height: 59px;
   margin-bottom: 24px;
   border-radius: 16px;
-  background: #eee6ff;
-  color: #6337cc;
 }
 .step-card:nth-child(2) .step-icon {
   background: #f6e8df;
@@ -241,8 +239,6 @@
   max-width: 285px;
   margin-bottom: 0;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.9;
 }
 .story-grid {
   display: grid;

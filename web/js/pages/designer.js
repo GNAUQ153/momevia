@@ -21,7 +21,7 @@ import { selectControl } from "../ui/select.js";
 import { openCardPreview } from "../features/card-studio/preview-dialog.js";
 import { createSendNotice } from "../features/card-studio/studio/send-notice.js";
 import { emptyMainCard, invitationReviewFields } from "../features/card-studio/studio/sending.js";
-import { CREATOR_IMAGE_TYPES, prepareStudioPhoto } from "../features/creator/image-editor.js";
+import { CREATOR_IMAGE_BYTES, CREATOR_IMAGE_TYPES, STUDIO_IMAGE_INPUT_BYTES, prepareStudioPhoto } from "../features/creator/image-editor.js";
 
 const newId = () => globalThis.crypto.randomUUID();
 
@@ -419,13 +419,33 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
   // Thu nhỏ ảnh lớn trước khi gửi qua cùng endpoint và giới hạn xử lý của máy chủ.
   async function uploadPhoto(file, { prizePhoto = false } = {}) {
     if (photoError) clearError();
+    let resizing = false;
     try {
-      if (!CREATOR_IMAGE_TYPES.split(",").includes(file?.type))
-        throw new Error(t("cardStudio.photo.inputType"));
+      if (!file) throw new Error(t("editor.upload.invalid"));
+      if (assetPending) throw new Error(t("cardStudio.packet.uploadPending"));
+      if (file.size > STUDIO_IMAGE_INPUT_BYTES) throw new Error(t("cardStudio.photo.inputLimit"));
+      if (!CREATOR_IMAGE_TYPES.split(",").includes(file.type)) {
+        resizing = true;
+        markStatus("editor.status.photoResize", "pending");
+        const { fitImageForUpload } = await import("../ui/fit-image.js");
+        file = await fitImageForUpload(file);
+        if (!file) throw new Error(t("cardStudio.photo.inputType"));
+        resizing = false;
+      }
       if (file.size < 16) throw new Error(t("editor.upload.unreadable"));
-      return await uploadAsset("assets", null, () => prepareStudioPhoto(file), "editor.status.photo", prizePhoto ? { "x-prize-photo": "1" } : {});
+      return await uploadAsset("assets", null, async () => {
+        if (file.size > CREATOR_IMAGE_BYTES) markStatus("editor.status.photoResize", "pending");
+        const photo = await prepareStudioPhoto(file);
+        if (!disposed) markStatus("editor.status.photo", "pending");
+        return photo;
+      }, "editor.status.photo", prizePhoto ? { "x-prize-photo": "1" } : {});
     } catch (error) {
       photoError = error;
+      // Thu nhỏ thất bại: trả dòng trạng thái lưu về như cũ thay vì kẹt ở "Đang thu nhỏ ảnh…".
+      if (resizing && !disposed) {
+        if (guest) guest.feedback();
+        else if (session) renderSaveFeedback(describeSaveFeedback(session, message));
+      }
       throw error;
     }
   }

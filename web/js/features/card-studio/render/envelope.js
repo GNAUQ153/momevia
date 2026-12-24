@@ -1,7 +1,12 @@
 import { darken, html, lighten, mix, svg } from './paint.js';
 import { ANIMAL_SKINS } from '../../../shared/card-studio/media/paper-prints.js';
+import { packagingColors, packagingPreset } from '../../../shared/card-studio/packaging.js';
+import { envelopeSurfaceStickers } from '../../../shared/card-studio/templates.js';
+import { PackageView } from './packaging.js';
 import { renderSticker } from './sticker.js';
 import { canvas, surface, BODY, gradient, insidePaper, W, H, FLAPS, flapSvg, POCKET_MOUTH, onFlap, renderSeal, pocketSvg } from '../../../shared/card-studio/render/envelope-art.js';
+
+const flapPose = angle => `translateZ(${3.5 - angle / 180 * 7}px) rotateX(${angle}deg)`;
 
 function face(className, ...children) {
   const node = html('div', `cs-env__face ${className}`);
@@ -119,6 +124,7 @@ function landingImpact(width, intensity, timing) {
 export class EnvelopeView {
   #rotation = { x: 0, y: 0 };
   #drag = null;
+  #shellKey = null;
   #options;
   element;
   // Mặt phẳng xoay mà Studio đo khi thu phóng, đặt nhãn dán và kéo vật phẩm.
@@ -136,9 +142,11 @@ export class EnvelopeView {
   #foldMotion = null;
   #presentation = null;
   #lipHeights = new Map();
+  #package;
+  #packageVelocity = 0;
 
   /**
-   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
+   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, onPackageClose?: (velocity: number) => boolean, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
    */
   constructor(options = {}) {
     this.#options = options;
@@ -167,6 +175,8 @@ export class EnvelopeView {
     return this.#opened;
   }
 
+  get packageOpening() { return this.#package?.opening; }
+
   // Xuất từng lớp độc lập để việc nhúng ảnh và kiểu chữ không làm thay đổi phong thư.
   clonePrintLayers() {
     const layer = (...selectors) => {
@@ -177,6 +187,7 @@ export class EnvelopeView {
       }
       return copy;
     };
+    if (this.#package) return { inside: layer(), pocket: layer('.cs-package'), flap: layer(), seal: layer() };
     return {
       inside: layer('.cs-env__inside'),
       pocket: layer('.cs-env__pocket', ':scope > .cs-env__stickers'),
@@ -199,9 +210,10 @@ export class EnvelopeView {
 
   // Convert the SVG mouth to the inserts' coordinate system before CSS perspective is applied.
   get insertOrigin() {
+    const [x, y] = this.#package?.opening.mouth ?? [POCKET_MOUTH.x / W, POCKET_MOUTH.y / H];
     return {
-      x: this.body.clientWidth * POCKET_MOUTH.x / W - this.items.offsetLeft,
-      y: this.body.clientHeight * POCKET_MOUTH.y / H - this.items.offsetTop,
+      x: this.body.clientWidth * x - this.items.offsetLeft,
+      y: this.body.clientHeight * y - this.items.offsetTop,
     };
   }
 
@@ -211,9 +223,10 @@ export class EnvelopeView {
 
   get mouthBounds() {
     const anchor = html('span');
+    const [x, y] = this.#package?.opening.mouth ?? [POCKET_MOUTH.x / W, POCKET_MOUTH.y / H];
     anchor.style.position = 'absolute';
-    anchor.style.left = (100 * POCKET_MOUTH.x / W) + '%';
-    anchor.style.top = (100 * POCKET_MOUTH.y / H) + '%';
+    anchor.style.left = (100 * x) + '%';
+    anchor.style.top = (100 * y) + '%';
     this.body.append(anchor);
     const bounds = anchor.getBoundingClientRect();
     anchor.remove();
@@ -222,6 +235,7 @@ export class EnvelopeView {
 
   // Sample the same opaque pocket paths that cover and hit-test the inserts.
   pocketLipAt(localX) {
+    if (this.#package) return this.body.clientHeight * this.#package.opening.mouth[1];
     const x = Math.max(1, Math.min(W - 1, Math.round(localX * W / this.body.clientWidth)));
     if (!this.#lipHeights.has(x)) {
       const paper = this.body.querySelectorAll('.cs-env__pocket-paper');
@@ -238,12 +252,32 @@ export class EnvelopeView {
   }
 
   get openFlapHeight() {
+    if (this.#package) return 0;
     return FLAPS[this.body.dataset.shape].depth(W / 2) * this.body.clientHeight / H;
   }
 
   render(design, { recipient = '', initials = '', assetUrl } = {}) {
-    const visible = design.envelope.stickers.filter(model => !model.hidden);
-    const flapStickers = visible.filter(model => onFlap(design.envelope.shape, model));
+    const preset = packagingPreset(design.envelope.packaging);
+    const shellKey = JSON.stringify([design.templateId, design.envelope.shape, design.envelope.packaging]);
+    const newShell = this.#shellKey !== null && this.#shellKey !== shellKey;
+    this.#shellKey = shellKey;
+    if (newShell) this.#faceFront();
+    if (this.#package && !preset) {
+      this.items.inert = false;
+      this.items.removeAttribute('aria-hidden');
+    }
+    this.#package?.dispose();
+    this.#package = preset ? new PackageView(preset, packagingColors(preset, design), velocity => {
+      this.#packageVelocity = velocity;
+      this.#options.onActivate?.();
+    }, this.#options.onPackageClose) : null;
+    this.#package?.reset(this.#opened);
+    if (this.#package && this.#opened) this.body.classList.remove('is-opening');
+    if (preset) this.body.dataset.packaging = preset.kind;
+    else delete this.body.dataset.packaging;
+    this.#lipHeights.clear();
+    const visible = envelopeSurfaceStickers(design, Boolean(preset)).filter(model => !model.hidden);
+    const flapStickers = this.#package ? [] : visible.filter(model => onFlap(design.envelope.shape, model));
     const flap = flapFaces(design, flapStickers, assetUrl);
     this.#flap = flap.node;
     if (this.#closeFlap) {
@@ -255,16 +289,19 @@ export class EnvelopeView {
     this.#seal = renderSeal(design.seal, initials);
     this.#sealHolder.replaceChildren(...(this.#seal ? [this.#seal] : []));
     this.#sealHolder.className = this.#seal ? 'cs-env__seal' : 'cs-env__open-surface';
-    this.#sealHolder.tabIndex = this.#opened ? -1 : 0;
+    this.#sealHolder.tabIndex = this.#opened || this.#package ? -1 : 0;
     this.#sealHolder.dataset.kind = design.seal.kind;
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
+    if (this.#package) this.#package.mountStickers(stickers);
     const pocket = face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge, assetUrl));
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
-    this.body.replaceChildren(backFace(design, recipient, assetUrl), insideFace(design, assetUrl), this.items, pocket, stickers, this.#flap,
+    this.body.replaceChildren(backFace(design, recipient, assetUrl), insideFace(design, assetUrl), this.items, pocket,
+      ...(this.#package ? [] : [stickers]), this.#flap,
       this.#sealHolder, ...(this.#closeFlap ? [this.#closeFlap] : []),
-      ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody);
+      ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody, ...(this.#package ? [this.#package.art, this.#package.trigger] : []));
+    this.#package?.mountContents(this.items);
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();
@@ -274,6 +311,20 @@ export class EnvelopeView {
   // Mở: niêm bung, nắp lật lên (kéo theo lớp lót), rồi Experience đưa vật phẩm lên.
   async open({ reducedMotion = false, compact = false, onFlapOpening } = {}) {
     if (this.#opened) return;
+    if (this.element.dataset.side === 'back') this.#faceFront();
+    if (this.#package) {
+      const wrap = this.#package;
+      this.#opened = true;
+      this.body.classList.add('is-opening');
+      onFlapOpening?.();
+      const opened = await wrap.settle(1, this.#packageVelocity, reducedMotion);
+      this.#packageVelocity = 0;
+      if (!opened || wrap !== this.#package || !this.#opened) return;
+      wrap.trigger.hidden = true;
+      this.body.classList.remove('is-opening');
+      this.body.classList.add('is-open');
+      return;
+    }
     const seal = this.#sealHolder;
     const returning = this.#sealReturn?.playState === 'running' ? getComputedStyle(seal) : null;
     const closedTransform = 'translate(-50%, -50%) translateZ(6px) scale(1)';
@@ -383,23 +434,41 @@ export class EnvelopeView {
   }
 
   enableClose() {
-    if (this.#closeFlap) this.#closeFlap.hidden = false;
-    this.element.toggleAttribute('data-close-on-edge', Boolean(this.#options.closeOnEdge));
+    if (this.#closeFlap) this.#closeFlap.hidden = Boolean(this.#package);
+    this.element.toggleAttribute('data-close-on-edge', !this.#package && Boolean(this.#options.closeOnEdge));
+    // The landing demo closes with its button, leaving the flap out of the insert hit area.
+    this.element.toggleAttribute('data-swipe-flap', !this.#package && !this.#closeFlap && Boolean(this.#options.onClose));
   }
 
   disableClose() {
     if (this.#closeFlap) this.#closeFlap.hidden = true;
     this.element.removeAttribute('data-close-on-edge');
+    this.element.removeAttribute('data-swipe-flap');
   }
 
   // Nắp chỉ gập lại sau khi các vật phẩm đã thu vào trong.
-  async foldClosed(reducedMotion) {
+  setPackageCloseEdges(enabled) {
+    this.#package?.setCloseEdges(enabled);
+  }
+
+  async foldClosed(reducedMotion, velocity = 0) {
     this.disableClose();
+    if (this.#package) {
+      const wrap = this.#package;
+      if (!await wrap.settle(0, velocity, reducedMotion) || wrap !== this.#package) return;
+      this.close();
+      if (this.element.dataset.side === 'back') {
+        this.element.tabIndex = -1;
+        this.element.focus({ preventScroll: true });
+      } else wrap.trigger.focus({ preventScroll: true });
+      return;
+    }
     if (!reducedMotion) {
+      const from = this.#flap.style.transform || flapPose(180);
       this.body.classList.add('is-folding');
       const flap = this.#flap.animate([
-        { transform: 'translateZ(-3.5px) rotateX(180deg)' },
-        { transform: 'translateZ(3.5px) rotateX(0deg)' },
+        { transform: from },
+        { transform: flapPose(0) },
       ], { duration: 480, easing: 'cubic-bezier(.4,.15,.25,1)', fill: 'forwards' });
       this.#foldMotion = flap;
       try {
@@ -419,13 +488,15 @@ export class EnvelopeView {
 
   // Đóng lại ngay (Studio dùng để quay về trạng thái ban đầu).
   close({ animateSeal = false } = {}) {
-    const reseal = animateSeal && this.#seal && this.#opened && !globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reseal = !this.#package && animateSeal && this.#seal && this.#opened && !globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let startPose = { opacity: 0, transform: 'translate(-50%, -50%) translateZ(6px) scale(.97)' };
     if (reseal && this.#openingMotion && this.#sealHolder.isConnected) {
       const visible = getComputedStyle(this.#sealHolder);
       if (Number(visible.opacity) > 0) startPose = { opacity: visible.opacity, transform: visible.transform };
     }
     this.#opened = false;
+    this.#package?.reset(false);
+    this.#packageVelocity = 0;
     const opening = this.#openingMotion;
     this.#openingMotion = null;
     opening?.forEach(motion => motion.cancel());
@@ -435,7 +506,8 @@ export class EnvelopeView {
     this.#clearPresentation();
     if (this.#topEdge && !this.#topEdge.parentNode) this.body.append(this.#topEdge);
     this.disableClose();
-    this.#sealHolder.tabIndex = 0;
+    this.#sealHolder.tabIndex = this.#package ? -1 : 0;
+    this.#flap?.style.removeProperty('transform');
     this.body.classList.remove('is-open', 'is-opening', 'is-folding');
     if (reseal) {
       // Keep the mark centered on the seam as it settles. The closed CSS pose owns the final frame.
@@ -443,6 +515,18 @@ export class EnvelopeView {
         { opacity: 1, transform: 'translate(-50%, -50%) translateZ(6px)' }],
         { duration: 220, easing: 'ease-out' });
     }
+  }
+
+  #faceFront() {
+    const drag = this.#drag;
+    this.#drag = null;
+    if (drag && this.element.hasPointerCapture(drag.id)) this.element.releasePointerCapture(drag.id);
+    this.element.classList.remove('is-dragging');
+    this.element.setAttribute('data-reorienting', '');
+    this.rotateTo(0, 0);
+    // Commit the front pose before re-enabling animated rotation for the next gesture.
+    void this.body.offsetWidth;
+    this.element.removeAttribute('data-reorienting');
   }
 
   rotateTo(x, y) {
@@ -453,16 +537,33 @@ export class EnvelopeView {
 
   #apply() {
     this.body.style.transform = `rotateX(${this.#rotation.x}deg) rotateY(${this.#rotation.y}deg)`;
-    this.element.dataset.side = this.#rotation.y > 90 && this.#rotation.y < 270 ? 'back' : 'front';
+    const back = this.#rotation.y > 90 && this.#rotation.y < 270;
+    this.element.dataset.side = back ? 'back' : 'front';
+    if (this.#package) {
+      this.#package.trigger.tabIndex = back ? -1 : 0;
+      if (back) this.#package.trigger.setAttribute('aria-hidden', 'true');
+      else this.#package.trigger.removeAttribute('aria-hidden');
+      // The front face is hidden on the back, so keyboard rotation continues on the stage.
+      const focused = this.element.ownerDocument.activeElement;
+      if (back && (focused === this.#package.trigger || this.items.contains(focused))) {
+        this.element.tabIndex = -1;
+        this.element.focus({ preventScroll: true });
+      }
+      this.items.inert = back;
+      if (back) this.items.setAttribute('aria-hidden', 'true');
+      else this.items.removeAttribute('aria-hidden');
+    }
   }
 
   // Kéo ngang xoay quanh trục đứng (360°), kéo dọc nghiêng nhẹ; nhấn không kéo là "mở".
   #bind() {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap, video')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap, .cs-package__trigger, .cs-package__close-edge, video')) return;
       const close = this.element.hasAttribute('data-close-on-edge') && Boolean(event.target.closest?.('.cs-env__close-edge'));
-      this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false, close };
+      const flap = this.element.hasAttribute('data-swipe-flap') && Boolean(event.target.closest?.('.cs-env__flap .cs-env__close-edge'));
+      this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false, close,
+        flap: flap ? this.#flap : null, travel: flap ? Math.max(44, this.body.clientHeight * .34) : 0, fold: 0 };
       this.element.setPointerCapture(event.pointerId);
     }, { signal });
     this.element.addEventListener('pointermove', event => {
@@ -471,6 +572,12 @@ export class EnvelopeView {
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 6) return;
       drag.moved = true;
+      if (drag.flap) {
+        drag.fold = Math.max(0, Math.min(1, dy / drag.travel));
+        // Keep the flap above the inserts until they begin to tuck inside.
+        drag.flap.style.transform = flapPose(180 - 76 * drag.fold);
+        return;
+      }
       this.element.classList.add('is-dragging');
       this.rotateTo(drag.start.x - dy * .25, drag.start.y + dx * .5);
     }, { signal });
@@ -479,13 +586,24 @@ export class EnvelopeView {
       if (!drag || drag.id !== event.pointerId) return;
       this.#drag = null;
       this.element.classList.remove('is-dragging');
+      if (drag.flap && drag.moved) {
+        if (drag.flap === this.#flap && event.type === 'pointerup' && drag.fold >= .48) this.#options.onClose?.();
+        else {
+          const from = drag.flap.style.transform;
+          drag.flap.style.removeProperty('transform');
+          if (!globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            drag.flap.animate([{ transform: from }, { transform: flapPose(180) }], { duration: 180, easing: 'ease-out' });
+          }
+        }
+        return;
+      }
       if (drag.moved || event.type !== 'pointerup') return;
       if (drag.close) {
         const hit = this.element.ownerDocument.elementFromPoint(event.clientX, event.clientY);
         if (this.element.hasAttribute('data-close-on-edge') && this.element.contains(hit) && hit?.closest('.cs-env__close-edge')) {
           this.#options.onClose?.();
         }
-      } else this.#options.onActivate?.(event);
+      } else if (!this.#package) this.#options.onActivate?.(event);
     };
     this.element.addEventListener('pointerup', end, { signal });
     this.element.addEventListener('pointercancel', end, { signal });

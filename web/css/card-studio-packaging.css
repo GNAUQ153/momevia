@@ -1,0 +1,747 @@
+﻿/* The cover, seams and interior share an object coordinate system throughout opening. */
+.cs-package {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: inline-size;
+  perspective: 860px;
+  --pack-paper-grain: url('/assets/card-studio/packaging/paper-grain.webp') 0 0 / 158px 71px;
+  --pack-board-grain: url('/assets/card-studio/packaging/board-grain.webp') 0 0 / 175px 108px;
+  --pack-cloth-grain: url('/assets/card-studio/packaging/cloth-grain.webp') 0 0 / 160px 166px;
+  --pack-ribbon-grain: url('/assets/card-studio/packaging/satin-weave.webp') 0 0 / 92px 92px;
+  --pack-edge: color-mix(in srgb, var(--pack-paper), var(--pack-light) 23%);
+  --pack-foil: color-mix(in srgb, var(--pack-accent), #977852 38%);
+  --pack-matte: linear-gradient(145deg, var(--pack-edge), var(--pack-paper) 48%, color-mix(in srgb, var(--pack-paper), var(--pack-shade) 24%));
+  --pack-depth: 0 .13em .28em #32281e52, 0 .48em .94em #32281e32, inset 0 1px 1px #fff7e93d;
+  font-size: clamp(5px, 2.7cqi, 17px);
+}
+
+.cs-package__part {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  transition-property: none;
+}
+
+.cs-env-stage:has(.cs-env[data-packaging]) > .cs-env__shadow {
+  width: calc(var(--env-width, min(540px, 82vw)) * .80);
+}
+
+.cs-env-stage:has(.cs-env[data-packaging="scroll"]) > .cs-env__shadow {
+  opacity: 0;
+}
+
+.cs-env[data-packaging] > .cs-package {
+  transform: translateZ(3px);
+}
+
+.cs-env[data-packaging="book"] > .cs-package {
+  scale: var(--pack-book-scale, 1);
+}
+
+.cs-env[data-packaging] > .cs-package__trigger {
+  backface-visibility: hidden;
+}
+
+/* Turning the stage reveals the reverse of the same moving faces. The printed
+   contents and decorations attached only to the front are occluded. */
+.cs-env-stage[data-side="back"] :is(.cs-package__contents, .cs-package__contents .cs-insert,
+  .cs-package--box :is(.cs-package__bow, .cs-package__ribbon-loose), .cs-package--gatefold .cs-package__stamp,
+  .cs-package__decals, .cs-package__close-edge) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cs-env[data-packaging] > :is(.cs-env__face, .cs-env__edge, .cs-env__flap, .cs-env__seal, .cs-env__open-surface) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cs-package .cs-package__decals {
+  inset: 4%;
+  overflow: clip;
+  backface-visibility: hidden;
+  transform: translateZ(1px);
+}
+
+.cs-env[data-packaging] .cs-package__decals {
+  opacity: .92;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-package__decals {
+  overflow: visible;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-package__trigger {
+  pointer-events: none;
+}
+
+.cs-experience[data-packaging] > .cs-experience__hint {
+  display: none;
+}
+
+.cs-experience[data-packaging] {
+  --package-space: max(clamp(72px, 13cqh, 104px), calc(var(--recipient-share-space, 0px) + 46px));
+  --env-width: min(calc(540px * var(--cs-zoom, 1)), 86cqw, calc((100cqh - var(--package-space)) / .92));
+}
+
+.cs-experience[data-packaging] > .cs-experience__scene {
+  padding-block: clamp(18px, 4cqh, 32px) var(--package-space);
+  transition: none;
+}
+
+.cs-package-close {
+  position: absolute;
+  z-index: 16;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  min-height: 44px;
+  padding-inline: 15px;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 24px;
+  background: #fff9ef;
+  color: #3f2b45;
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: 0 3px 10px #2b19302b;
+  cursor: pointer;
+}
+
+.cs-package-close[hidden] {
+  display: none;
+}
+
+.cs-package .cs-package__contents {
+  z-index: 2;
+  clip-path: none;
+  visibility: visible;
+  transform: none;
+  pointer-events: none;
+}
+
+.cs-package .cs-package__contents .cs-insert {
+  bottom: auto;
+  transform: none;
+}
+
+.cs-package .cs-package__contents .cs-item__card {
+  box-shadow: 0 1px 2px #352a2840, 0 2px 6px #352a282b;
+}
+
+.cs-package .cs-package__contents.is-risen .cs-item:hover .cs-item__card {
+  box-shadow: 0 2px 4px #352a2848, 0 3px 9px #352a2839;
+}
+
+.cs-package__trigger {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transform: translateZ(12px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 44px;
+  touch-action: none;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #322438;
+  cursor: grab;
+}
+
+.cs-package__trigger:is([hidden], .is-opening *) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cs-package__trigger[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cs-package__trigger:active {
+  cursor: grabbing;
+}
+
+.cs-package__trigger:focus-visible {
+  outline: none;
+}
+
+.cs-package__trigger:focus-visible .cs-package__prompt {
+  outline: 3px solid var(--cs-focus, #6840cb);
+  outline-offset: 3px;
+}
+
+.cs-package__prompt {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: calc(var(--package-prompt-edge, 90%) + clamp(18px, 4cqi, 24px));
+  inline-size: max-content;
+  max-inline-size: calc(100% - 12px);
+  transform: translateX(-50%);
+  padding: 7px 13px;
+  border: 1px solid #49396337;
+  border-radius: 24px;
+  background: #fff9ef;
+  color: #3f2b45;
+  font-size: clamp(12px, 2.7cqi, 15px);
+  font-weight: 650;
+  text-align: center;
+  box-shadow: 0 3px 10px #2b19302b;
+}
+
+.cs-env[data-packaging="scroll"] {
+  --package-prompt-edge: 32%;
+}
+
+.cs-env[data-packaging="drawer"] {
+  --package-prompt-edge: 94%;
+}
+
+.cs-env[data-packaging="drawer"] .cs-package__prompt {
+  inset-inline-start: 40%;
+}
+
+.cs-env-stage:has(.cs-env[data-packaging="drawer"]) > .cs-env__shadow {
+  width: calc(var(--env-width, min(540px, 82vw)) * .65);
+}
+
+.cs-env[data-packaging="book"] {
+  --package-prompt-edge: 96%;
+}
+
+.cs-package__close-edge:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  min-width: 44px;
+  min-height: 44px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.cs-package__close-edge:active {
+  cursor: grabbing;
+}
+
+.cs-package__close-edge[data-edge="bottom"] {
+  inset-block-start: auto;
+  inset-block-end: -8px;
+  height: max(42%, 44px);
+}
+
+.cs-package__close-edge[data-edge="full"] {
+  inset-block: 50% auto;
+  inset-inline: 50% auto;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+.cs-package__close-edge:is([data-edge="inline-end"], [data-edge="inline-start"]) {
+  width: max(56%, 44px);
+}
+
+.cs-package__close-edge[data-edge="inline-end"] {
+  inset-inline-start: auto;
+}
+
+.cs-package__close-edge[data-edge="inline-start"] {
+  inset-inline-end: auto;
+}
+
+.cs-package__sample,
+.cs-package__envelope-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  overflow: hidden;
+  border: 1px solid #9d88822f;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #e4d7c230, #89765e13);
+}
+
+.cs-package__sample {
+  display: block;
+}
+
+.cs-package__sample > .cs-package {
+  inset: 50% auto auto 50%;
+  width: var(--package-sample-width, 108%);
+  aspect-ratio: 3 / 2;
+  transform: translate(var(--package-sample-x, -50%), var(--package-sample-y, -50%));
+}
+
+/* Frame the closed object within the larger coordinate space used to open it. */
+.cs-package__sample > .cs-package--drawer {
+  --package-sample-width: 123%;
+  --package-sample-x: -42%;
+}
+
+.cs-package__sample > .cs-package--book {
+  --package-sample-width: 120%;
+}
+
+.cs-package__sample > .cs-package--scroll {
+  --package-sample-width: 164%;
+  --package-sample-y: -25%;
+}
+
+.cs-package__envelope-photo {
+  display: grid;
+  place-items: center;
+}
+
+.cs-package__envelope-photo .cs-choice__art {
+  width: 86%;
+  max-width: none;
+  filter: drop-shadow(0 3px 4px #160e1b89);
+}
+
+.cs-package__palette {
+  display: inline-flex;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 10px;
+}
+
+.cs-package__palette > span {
+  width: 13px;
+  height: 13px;
+  border: 1px solid #ffffff55;
+  border-radius: 50%;
+}
+
+.cs-packaging-envelope-options:not([hidden]) {
+  display: contents;
+}
+
+.cs-package--box .cs-package__base {
+  inset: 17% 12% 10%;
+  border: .32em solid var(--pack-shade);
+  border-radius: 3% 3% 4% 4% / 5%;
+  background: var(--pack-board-grain), linear-gradient(180deg, var(--pack-shade), var(--pack-lining) 12% 83%, var(--pack-edge) 84%, var(--pack-paper) 87%, var(--pack-shade));
+  background-blend-mode: soft-light, normal;
+  box-shadow: var(--pack-depth);
+}
+
+.cs-package--box .cs-package__lid {
+  inset: 17% 12% 15%;
+  z-index: 3;
+  transform-origin: center top;
+  transform-style: preserve-3d;
+  border: 1px solid var(--pack-edge);
+  border-radius: 4% / 7%;
+  background: var(--pack-board-grain), var(--pack-matte);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 1px 2px #ffffff70, inset 0 -.29em .24em var(--pack-shade), 0 .2em .27em #27151d70;
+}
+
+.cs-package--box .cs-package__lid::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border: 1px solid var(--pack-edge);
+  border-radius: 4%;
+  background: var(--pack-paper-grain), var(--pack-lining);
+  background-blend-mode: soft-light;
+  backface-visibility: hidden;
+  transform: rotateX(180deg) translateZ(1px);
+}
+
+.cs-package--box .cs-package__ribbon-v {
+  inset: 17% 46% 10%;
+  z-index: 4;
+  transform-origin: 50% 0;
+  background: var(--pack-ribbon-grain), linear-gradient(90deg, var(--pack-foil), var(--pack-accent) 14%, var(--pack-light) 32%, var(--pack-accent) 73%, var(--pack-foil));
+  background-blend-mode: soft-light, normal;
+  box-shadow: .11em .13em .22em #412f234f, inset 1px 0 #fff9ed46, inset -1px 0 #5b382c43;
+}
+
+.cs-package--box .cs-package__ribbon-cast {
+  position: absolute;
+  inset: -38% 0 0;
+  z-index: 5;
+  filter: drop-shadow(.11em .20em .17em #49362b4d);
+}
+
+.cs-package--box .cs-package__ribbon-loose {
+  inset: 0;
+  background: var(--pack-ribbon-grain), linear-gradient(164deg,
+    var(--pack-foil), var(--pack-accent) 34%, var(--pack-light) 43%, var(--pack-accent) 52%, var(--pack-foil) 64%, var(--pack-accent) 82%);
+  background-blend-mode: soft-light, normal;
+}
+
+.cs-package--box .cs-package__bow {
+  inset: 27% 28% 37%;
+  z-index: 5;
+  filter: drop-shadow(0 .2em .24em #29192463);
+}
+
+.cs-package__bow :is(.cs-package__loop-left, .cs-package__loop-right) {
+  inset-block: 18% 42%;
+  width: 43%;
+  border: 1px solid var(--pack-accent);
+  background: var(--pack-ribbon-grain), linear-gradient(147deg, var(--pack-foil) 2%, var(--pack-light) 26%, var(--pack-accent) 48%, var(--pack-light) 67%, var(--pack-foil) 96%);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 .08em .12em #fff9e76b, inset 0 -.24em .32em #684b3d61;
+}
+
+.cs-package__bow .cs-package__loop-left {
+  inset-inline-start: 8%;
+  transform-origin: right 65%;
+  border-radius: 40% 85% 68% 34% / 48% 64% 37% 45%;
+}
+
+.cs-package__bow .cs-package__loop-right {
+  inset-inline-end: 9%;
+  transform-origin: left 65%;
+  border-radius: 85% 37% 38% 55% / 60% 47% 50% 37%;
+}
+
+.cs-package__bow :is(.cs-package__tail-left, .cs-package__tail-right) {
+  inset-block: 44% 26%;
+  width: 45%;
+  background: var(--pack-ribbon-grain), linear-gradient(180deg, var(--pack-foil), var(--pack-light) 27%, var(--pack-accent) 68%, var(--pack-foil));
+  background-blend-mode: soft-light, normal;
+}
+
+.cs-package__bow .cs-package__tail-left {
+  inset-inline-start: 6%;
+  transform-origin: right center;
+  clip-path: polygon(0 10%, 96% 0, 100% 80%, 0 100%, 11% 57%);
+}
+
+.cs-package__bow .cs-package__tail-right {
+  inset-inline-start: 48%;
+  transform-origin: left center;
+  clip-path: polygon(0 16%, 100% 0, 90% 40%, 100% 94%, 0 85%);
+}
+
+.cs-package__bow .cs-package__knot {
+  inset: 31% 43% 35%;
+  transform-origin: center;
+  border-radius: 44% 24% 26% 43%;
+  background: var(--pack-ribbon-grain), linear-gradient(87deg, var(--pack-foil), var(--pack-light) 38%, var(--pack-accent) 72%, var(--pack-foil));
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 -.15em .22em #47302c66;
+}
+
+.cs-package--drawer .cs-package__base {
+  inset: 7% 39.3% 7% 20%;
+  border: 1px solid var(--pack-edge);
+  border-radius: 6px;
+  background: var(--pack-board-grain), linear-gradient(90deg, var(--pack-paper) 8%, var(--pack-shade) 83% 95%, var(--pack-edge));
+  background-blend-mode: soft-light, normal;
+  box-shadow: var(--pack-depth);
+}
+
+.cs-package--drawer .cs-package__tray {
+  inset: 10% 40% 10% 20.5%;
+  border: .36em solid var(--pack-shade);
+  border-radius: 3%;
+  background: var(--pack-paper-grain), linear-gradient(90deg, var(--pack-edge), var(--pack-lining) 12% 94%, var(--pack-edge));
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset .26em 0 .62em #2b14263b, 0 .24em .54em #20151c42, 0 0 0 1px var(--pack-edge);
+}
+
+.cs-package--drawer .cs-package__sleeve {
+  inset: 6% 40% 6% 20%;
+  z-index: 3;
+  border: 1px solid var(--pack-edge);
+  border-radius: 6px 2px 2px 6px;
+  background: var(--pack-cloth-grain), var(--pack-matte);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 .13em .12em #fff9ef50, inset -.22em 0 .25em var(--pack-shade), .16em .22em .28em #34291e4d;
+}
+
+.cs-package--drawer .cs-package__trim {
+  inset: 12% 43.5% 12% 23.5%;
+  z-index: 4;
+  border: 1px solid color-mix(in srgb, var(--pack-foil), var(--pack-paper) 39%);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #25172119, 0 0 0 1px #20151d24;
+  background: radial-gradient(ellipse at 50% 55%, #fff4de18, transparent 68%);
+}
+
+.cs-package--drawer .cs-package__trim::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 22%;
+  height: 42%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, transparent, var(--pack-foil) 34%, transparent 45% 55%, var(--pack-foil) 66%, transparent) center / 100% 1px no-repeat;
+}
+
+.cs-package--drawer .cs-package__trim::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: .72em;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--pack-foil), var(--pack-light) 35%);
+  border-radius: 17%;
+  background: linear-gradient(135deg, var(--pack-accent), var(--pack-foil));
+  box-shadow: inset 0 1px 2px #3e302d51, 0 1px 1px #f8deb831;
+}
+
+.cs-package--drawer .cs-package__handle {
+  inset: 42% 36% 42% 59%;
+  z-index: 4;
+  border: 1px solid var(--pack-foil);
+  border-radius: 12% 63% 63% 12% / 13% 36% 36% 13%;
+  background: var(--pack-ribbon-grain), linear-gradient(90deg, var(--pack-shade), var(--pack-foil) 21%, var(--pack-light) 55%, var(--pack-accent) 78%, var(--pack-foil));
+  background-blend-mode: soft-light, normal;
+  box-shadow: 0 .22em .33em #301d2b7a, inset 0 -1px 1px #623f3354;
+}
+
+.cs-package--drawer .cs-package__handle::after {
+  content: '';
+  position: absolute;
+  inset: 15% 18% 15% 21%;
+  border: 1px dashed color-mix(in srgb, var(--pack-shade), var(--pack-accent) 55%);
+  border-radius: inherit;
+}
+
+.cs-package--parcel .cs-package__base {
+  inset: 13% 11% 12%;
+  border: 1px solid var(--pack-edge);
+  border-radius: 5% 3% 4% 5%;
+  background: var(--pack-paper-grain), linear-gradient(145deg, var(--pack-lining), var(--pack-paper) 90%);
+  background-blend-mode: soft-light, normal;
+  box-shadow: var(--pack-depth);
+}
+
+.cs-package--parcel :is(.cs-package__left, .cs-package__right) {
+  inset-block: 13% 12%;
+  width: 54%;
+  background: var(--pack-paper-grain), linear-gradient(151deg, var(--pack-edge), var(--pack-paper) 50%, color-mix(in srgb, var(--pack-paper), var(--pack-shade) 27%));
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 0 .5em #70483237;
+}
+
+.cs-package--parcel .cs-package__left {
+  inset-inline-start: 11%;
+  clip-path: polygon(0 28%, 77% 77%, 100% 100%, 0 100%);
+}
+
+.cs-package--parcel .cs-package__right {
+  inset-inline-end: 11%;
+  clip-path: polygon(100% 28%, 23% 77%, 0 100%, 100% 100%);
+}
+
+.cs-package--parcel .cs-package__flap {
+  inset: 13% 11% 44%;
+  z-index: 3;
+  transform-origin: center top;
+  clip-path: polygon(0 0, 100% 0, 99% 87%, 95% 100%, 5% 100%, 1% 87%);
+  background: var(--pack-paper-grain), linear-gradient(174deg, var(--pack-edge), var(--pack-paper) 65%, color-mix(in srgb, var(--pack-paper), var(--pack-shade) 20%));
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 -2px 2px #38252b53;
+}
+
+.cs-package--parcel .cs-package__seam {
+  inset: 51.5% 12% 45%;
+  z-index: 3;
+  border-block: 1px dashed #835e4970;
+  background: var(--pack-paper-grain), linear-gradient(var(--pack-shade), color-mix(in srgb, var(--pack-paper), var(--pack-shade) 52%) 48%, var(--pack-paper));
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 1px 1px #34191440;
+}
+
+.cs-package--parcel :is(.cs-package__strip, .cs-package__peel) {
+  z-index: 4;
+  border-block: 1px dashed color-mix(in srgb, var(--pack-accent), var(--pack-light) 43%);
+  background: var(--pack-paper-grain), linear-gradient(0deg, var(--pack-accent), color-mix(in srgb, var(--pack-accent), var(--pack-light) 31%));
+  background-blend-mode: soft-light, normal;
+  box-shadow: 0 .2em .35em #51283a48;
+}
+
+.cs-package--parcel .cs-package__strip {
+  inset: 48% 12% 43%;
+}
+
+.cs-package--parcel .cs-package__peel {
+  inset: 48% auto 43% 12%;
+  width: 17%;
+  transform-origin: 0 62%;
+  border-radius: 2% 19% 13% 3% / 6% 32% 34% 8%;
+  background: var(--pack-paper-grain), linear-gradient(153deg, var(--pack-accent) 12%, color-mix(in srgb, var(--pack-accent), var(--pack-paper) 43%) 50%, var(--pack-accent) 79%);
+  box-shadow: .09em .18em .21em #49362a52;
+}
+
+.cs-package--scroll .cs-package__base {
+  inset: 18% 27% 13.5%;
+  overflow: hidden;
+}
+
+.cs-package--scroll .cs-package__parchment {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 3px;
+  border: 1px solid #9a785f38;
+  background: var(--pack-paper-grain), linear-gradient(102deg,
+    color-mix(in srgb, var(--pack-paper) 32%, #e0c9a6),
+    color-mix(in srgb, var(--pack-paper) 32%, #faf0df) 12% 83%,
+    color-mix(in srgb, var(--pack-paper) 32%, #e1c9a8));
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 .14em .24em #8f695734;
+}
+
+.cs-package--scroll .cs-package__contents .cs-item__card,
+.cs-package--scroll .cs-package__contents.is-risen .cs-item:hover .cs-item__card {
+  box-shadow: none;
+}
+
+.cs-package--scroll .cs-package__roll {
+  inset: 19% 24% auto;
+  z-index: 3;
+  height: 12%;
+  transform-origin: top center;
+  background: url('/assets/card-studio/packaging/roll-parchment.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 .12em .18em #422c2066);
+}
+
+.cs-package--scroll .cs-package__roll::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pack-paper);
+  opacity: .18;
+  mix-blend-mode: multiply;
+  mask: url('/assets/card-studio/packaging/roll-parchment.webp') center / 100% 100% no-repeat;
+}
+
+.cs-package--scroll .cs-package__tie {
+  inset: 18% 48% 68%;
+  z-index: 4;
+  border: 1px solid color-mix(in srgb, var(--pack-accent), #59462f 52%);
+  border-radius: 40% / 11%;
+  background: var(--pack-cloth-grain), repeating-linear-gradient(12deg, color-mix(in srgb, var(--pack-accent), #786142 55%) 0 2px, color-mix(in srgb, var(--pack-accent), #c9b18d 54%) 3px 4px);
+  background-blend-mode: soft-light, normal;
+  box-shadow: 0 .1em .19em #38272e58;
+}
+
+.cs-package--book .cs-package__base {
+  inset: 5% 12% 8% 48%;
+  border: 1px solid var(--pack-edge);
+  border-radius: 2% 5% 5% 2%;
+  background: var(--pack-cloth-grain), var(--pack-shade);
+  background-blend-mode: soft-light, normal;
+  box-shadow: var(--pack-depth);
+}
+
+.cs-package--book .cs-package__pages {
+  inset: 9% 14% 9% 49%;
+  border-radius: 2% 4% 4% 2%;
+  background: repeating-linear-gradient(0deg, var(--pack-lining) 0 2px, var(--pack-edge) 3px 4px) center bottom / 100% 8% no-repeat,
+    var(--pack-paper-grain), linear-gradient(90deg, color-mix(in srgb, var(--pack-lining), var(--pack-shade) 30%), var(--pack-lining) 14% 92%, var(--pack-edge));
+  background-blend-mode: normal, soft-light, normal;
+}
+
+.cs-package--book .cs-package__cover {
+  inset: 5% 12% 8% 48%;
+  z-index: 3;
+  border: 1px solid var(--pack-edge);
+  border-radius: 2% 5% 5% 2%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  background: var(--pack-cloth-grain), var(--pack-matte);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 1px 2px #ffffff69, .27em .29em .43em #2c1f3261;
+}
+
+.cs-package--book .cs-package__cover::before {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  border: 1px solid color-mix(in srgb, var(--pack-paper), var(--pack-shade) 34%);
+  border-radius: 4%;
+  box-shadow: inset 0 1px 1px #30221f29;
+}
+
+.cs-package--book .cs-package__cover::after {
+  content: '';
+  position: absolute;
+  inset: 3.5% 4% 3.5% 2%;
+  border: 1px solid var(--pack-edge);
+  border-radius: 2% 5% 5% 2%;
+  background: var(--pack-paper-grain), linear-gradient(270deg, color-mix(in srgb, var(--pack-lining), var(--pack-shade) 24%), var(--pack-lining) 14%);
+  background-blend-mode: soft-light;
+  backface-visibility: hidden;
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+.cs-package--book .cs-package__close-edge {
+  transform: translateZ(-3px);
+}
+
+.cs-package--book .cs-package__spine {
+  inset: 5% 51.3% 8% 47.3%;
+  z-index: 4;
+  border-radius: 40% / 1%;
+  background: var(--pack-cloth-grain), linear-gradient(90deg, var(--pack-shade), var(--pack-paper) 42%, var(--pack-shade));
+  background-blend-mode: soft-light, normal;
+}
+
+.cs-package--book .cs-package__ribbon {
+  inset: 82% 19% 4% 78%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+  background: linear-gradient(90deg, var(--pack-shade), var(--pack-accent) 24% 72%, var(--pack-shade));
+}
+
+.cs-package--gatefold .cs-package__base {
+  inset: 9% 13% 11%;
+  border: 1px solid var(--pack-edge);
+  border-radius: 5px;
+  background: var(--pack-paper-grain), var(--pack-lining);
+  background-blend-mode: soft-light;
+  box-shadow: var(--pack-depth);
+}
+
+.cs-package--gatefold :is(.cs-package__left, .cs-package__right) {
+  inset-block: 8% 10%;
+  width: 38%;
+  z-index: 3;
+  transform-style: preserve-3d;
+  border: 1px solid var(--pack-edge);
+  background: var(--pack-paper-grain), var(--pack-matte);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 1px 1px #fff7e944, 0 .18em .35em #342b273a;
+}
+
+.cs-package--gatefold .cs-package__left {
+  inset-inline-start: 12%;
+  border-radius: 5px 2px 2px 5px;
+  transform-origin: left center;
+}
+
+.cs-package--gatefold .cs-package__right {
+  inset-inline-end: 12%;
+  border-radius: 2px 5px 5px 2px;
+  transform-origin: right center;
+}
+
+.cs-package--gatefold .cs-package__stamp {
+  inset: 37% 43% 41%;
+  z-index: 4;
+  border: 1px solid color-mix(in srgb, var(--pack-accent), var(--pack-shade) 27%);
+  border-radius: 46% 49% 43% 47% / 49% 43% 52% 44%;
+  background: var(--pack-paper-grain), linear-gradient(145deg, color-mix(in srgb, var(--pack-accent), var(--pack-paper) 35%), var(--pack-accent) 52%, var(--pack-shade));
+  background-blend-mode: soft-light, normal;
+  box-shadow: 0 .14em .24em #382c2546, inset 0 .08em .16em #f7dccc4a;
+}
+
+.cs-package--gatefold .cs-package__stamp::after {
+  content: '';
+  position: absolute;
+  inset: 19%;
+  border: 1px solid color-mix(in srgb, var(--pack-accent), var(--pack-shade) 46%);
+  border-radius: 50%;
+  box-shadow: inset 0 .08em .11em #331d2747, 0 1px 1px #f2ccb735;
+}
+

@@ -1,9 +1,12 @@
 import { soundtrackById } from '../../../shared/canvas/resources/soundtracks.js';
 import { t } from '../../../core/i18n.js';
-import { CARD_PAPER_POPUP, CARD_RECORD_SECONDS, CARD_RISE_SPIN, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardOpeningEffects, cardPages, envelopeLayers, itemRotation, pageViewCard } from '../../../shared/card-studio/index.js';
+import { CARD_PAPER_POPUP, CARD_RECORD_SECONDS, CARD_RISE_SPIN, CARD_SIZE, ITEM_OFFSET_LIMIT, cardBackgroundEffect, cardPages, envelopeLayers, itemRotation, pageViewCard } from '../../../shared/card-studio/index.js';
+import { effectiveOpeningEffect, openingCardPage } from '../../../shared/card-studio/opening-effects.js';
+import { packagingPreset } from '../../../shared/card-studio/packaging.js';
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience, playParticleFallback } from './ambience.js';
-import { CardView } from './card.js';
+import { CardView, cardPhotoUrl, mountReadingCard, readingMessages } from './card.js';
+import { bindCardBackgroundTap, CARD_TRANSITION_EASING, cardPose, cardTransitionOrigin } from './card-transition.js';
 import { paperGeometry } from './paper/paper-shape.js';
 import { bindPageSwipe, turnPage } from './paper/page-turn.js';
 import { PAPER_ITEM_ID } from '../../../shared/card-studio/model.js';
@@ -29,28 +32,10 @@ export { applyBackground } from './paint.js';
 
 // Phần trang kế tiếp ló lên dưới thiệp chính trong khung cuộn (px).
 const VIEWER_PEEK = 56;
+const VIEWER_ZOOM_LEVELS = [1, 1.25, 1.5, 2, 3];
 
 // Chỉ nền trống mới đưa người xem về phong thư. Không đóng khi kéo, cuộn
 // hoặc khi bắt đầu bấm trên nội dung rồi thả ở bên ngoài.
-function bindViewerBackground(viewer, close, signal) {
-  const onBackground = node => node === viewer || node.matches('.cs-viewer__stage, .cs-viewer__content, .cs-viewer__art, .cs-viewer__album');
-  const moved = (point, event) => Math.hypot(event.clientX - point.x, event.clientY - point.y) > 8;
-  let start = null;
-  viewer.addEventListener('pointerdown', event => {
-    start = event.isPrimary && event.button === 0 && onBackground(event.target)
-      ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
-  }, { signal });
-  viewer.addEventListener('pointermove', event => {
-    if (start && start.id === event.pointerId && moved(start, event)) start = null;
-  }, { signal });
-  viewer.addEventListener('pointercancel', () => { start = null; }, { signal });
-  viewer.addEventListener('click', event => {
-    const tap = start;
-    start = null;
-    if (tap && !event.defaultPrevented && onBackground(event.target) && !moved(tap, event)) close();
-  }, { signal });
-}
-
 // Biểu tượng của mâm đĩa than: phát, tạm dừng, phát lại từ đầu.
 const PLAY_ICON = 'M8 5.6v12.8a1 1 0 0 0 1.5.86l10.3-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z';
 const PAUSE_ICON = 'M7 5h3.2v14H7zM13.8 5H17v14h-3.2z';
@@ -79,11 +64,16 @@ export class CardExperience {
   #ambienceActive = false;
   #viewerCard;
   #viewerKind = null;
+  #viewerZoom;
+  #viewerZoomIndex = 0;
+  #readMessage;
   #pageId = null;
+  #preparedPage = null;
   #clock = null;
   #insertClock = null;
   #scene;
   #back;
+  #packageClose;
   #stopAudio;
   #cardItem = null;
   #cardObserver = null;
@@ -106,9 +96,9 @@ export class CardExperience {
    *   signal?: AbortSignal, modalViewer?: boolean, closeLabel?: string, closeOnEdge?: boolean, showHint?: boolean,
    *   text: (document: object, element: object) => string, initials: (document: object) => string,
    *   recipient: (document: object) => string, onOpen?: () => void, onItem?: (kind: string) => void,
-   *   editItem?: (kind: string, options: { reveal: boolean }) => boolean, paintBackground?: boolean,
+   *   editItem?: (kind: string, options: { reveal: boolean, origin?: HTMLElement }) => boolean, paintBackground?: boolean,
    *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void,
-   *   details?: () => HTMLElement | null, photoPlaceholder?: boolean }} options
+   *   details?: () => HTMLElement | null, photoPlaceholder?: boolean, preparePagePhotos?: boolean, viewerZoom?: boolean }} options
    * `details` (thiệp mời): vùng nội dung chi tiết đặt ngay dưới thiệp chính khi chạm vào thiệp, người nhận lướt xuống để đọc.
    * `paintBackground: false` (Studio): không tự vẽ phông nền; khung chứa vẽ một lớp phủ kín, không co theo mức thu phóng.
    * `photoPlaceholder` (Studio): thiệp chính trong phong thư hiện ô ảnh trống bằng cảnh trời mây như khung thiết kế.
@@ -125,7 +115,8 @@ export class CardExperience {
       signal, label: options.labels.open, onActivate: () => void this.open(),
       closeLabel: options.closeLabel,
       closeOnEdge: options.closeOnEdge,
-      onClose: options.closeLabel || options.closeOnEdge ? () => void this.#closeEnvelope() : undefined,
+      onClose: () => void this.#closeEnvelope(),
+      onPackageClose: velocity => this.closePackage(velocity),
     });
     this.hint = html('p', 'cs-experience__hint', options.labels.open);
     this.hint.hidden = options.showHint === false;
@@ -150,7 +141,12 @@ export class CardExperience {
     this.#back.title = options.labels.back;
     const dismiss = () => this.closeItem({ animate: true });
     this.#back.addEventListener('click', dismiss, { signal });
-    bindViewerBackground(this.#viewer, dismiss, signal);
+    this.#packageClose = html('button', 'cs-package-close', t('cardStudio.packaging.close'));
+    this.#packageClose.type = 'button';
+    this.#packageClose.hidden = true;
+    this.#packageClose.addEventListener('click', () => this.closePackage(), { signal });
+    bindCardBackgroundTap(this.#viewer, ({ target }) => target === this.#viewer
+      || target.matches('.cs-viewer__stage, .cs-viewer__content, .cs-viewer__art, .cs-viewer__album'), dismiss, signal);
     this.#viewerCard = html('div', 'cs-viewer__stage');
     this.#viewerCard.addEventListener('scroll', () => this.#shadeText(), { passive: true, signal });
     // Bấm vào nội dung không tương tác vẫn giữ phím Esc trong khung xem vật phẩm.
@@ -164,6 +160,25 @@ export class CardExperience {
     } else {
       this.#viewer.append(this.#viewerCard, this.#back);
     }
+    if (options.viewerZoom) {
+      const control = (label, symbol, action) => {
+        const button = html('button', '', symbol);
+        button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        button.addEventListener('click', action, { signal });
+        return button;
+      };
+      const less = control(t('cardStudio.zoom.out'), '−', () => this.#setViewerZoom(this.#viewerZoomIndex - 1));
+      const fit = control(t('cardStudio.zoom.fit'), '100%', () => this.#setViewerZoom(0));
+      const more = control(t('cardStudio.zoom.in'), '+', () => this.#setViewerZoom(this.#viewerZoomIndex + 1));
+      const group = html('div', 'cs-viewer__zoom', less, fit, more);
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', t('cardStudio.player.zoom'));
+      group.hidden = true;
+      this.#viewerZoom = { group, less, fit, more };
+      this.#viewer.append(group);
+    }
     this.#viewer.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -171,7 +186,7 @@ export class CardExperience {
         dismiss();
       }
       if (event.key !== 'Tab') return;
-      const controls = [...this.#viewer.querySelectorAll('button, input, select, textarea, summary, a[href], video[controls]')]
+      const controls = [...this.#viewer.querySelectorAll('button, input, select, textarea, summary, a[href], video[controls], [tabindex="0"]')]
         .filter(control => control.tabIndex >= 0 && !control.matches(':disabled') && !control.closest('[inert]') && control.getClientRects().length);
       const next = controls[event.shiftKey ? controls.length - 1 : 0];
       if (event.target !== this.#viewerCard && globalThis.document.activeElement !== controls[event.shiftKey ? 0 : controls.length - 1]) return;
@@ -179,7 +194,7 @@ export class CardExperience {
       next?.focus();
     }, { signal });
     this.#scene = html('div', 'cs-experience__scene', this.#envelope.element);
-    this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#corner);
+    this.element.append(this.cover, this.#scene, this.hint, this.coverOpen, this.#viewer, this.#ambience.element, this.#corner, this.#packageClose);
     host.append(this.element);
     // Đĩa than, video, khối Nhạc phát thì nhạc nền nhường; sự kiện phát không nổi bọt nên nghe ở pha capture.
     const media = event => event.target instanceof HTMLMediaElement ? event.target : null;
@@ -215,9 +230,33 @@ export class CardExperience {
     return this.#envelope;
   }
 
+  returnCardFrom(source) {
+    if (!source || !this.opened || reducedMotion() || this.#envelope.element.dataset.side === 'back') return;
+    const target = this.#cardItem?.querySelector('.cs-item__card');
+    if (!target) return;
+    const from = cardTransitionOrigin(source, target.getBoundingClientRect());
+    if (!from) return;
+    target.animate([{ transform: from }, { transform: 'none' }],
+      { duration: 320, easing: CARD_TRANSITION_EASING, fill: 'backwards' });
+  }
+
+  closePackage(velocity = 0) {
+    if (!this.#envelope.packageOpening || !this.opened || this.#opening || this.#closing || !this.#viewer.hidden) return false;
+    void this.#closeEnvelope(velocity);
+    return true;
+  }
+
+  #syncPackageClose() {
+    this.#packageClose.hidden = !this.#envelope.packageOpening || !this.opened || !this.#viewer.hidden || Boolean(this.#closing)
+      || !this.#envelope.items.classList.contains('is-settled');
+    this.#envelope.setPackageCloseEdges(!this.#packageClose.hidden);
+  }
+
   #setDocument(document) {
-    const [opening] = cardOpeningEffects(document.cardStudio);
-    if (!this.#design || cardOpeningEffects(this.#design)[0] !== opening) {
+    if (document !== this.#document) this.#preparedPage = null;
+    const opening = effectiveOpeningEffect(document.cardStudio, element => this.#options.text(document, element));
+    const previous = this.#design && effectiveOpeningEffect(this.#design, element => this.#options.text(this.#document, element));
+    if (previous !== opening) {
       this.#flowerPlayback?.abort();
       this.#effectPlayback?.abort();
       if (opening === 'boxing-glove' && !reducedMotion()) boxingGloveImage();
@@ -234,21 +273,33 @@ export class CardExperience {
 
   // Dựng lại từ dữ liệu (Studio gọi mỗi khi thiết kế đổi): giữ trạng thái mở/xoay hiện tại.
   render(document) {
+    if (this.#design && this.#design.envelope.packaging !== document.cardStudio.envelope.packaging) {
+      this.reset({ restoreFocus: false });
+    }
     const focus = this.element.ownerDocument.activeElement;
     const focusedItem = this.#inserts.find(node => node.contains(focus))?.dataset.item;
-    const focusedSeal = this.#envelope.body.contains(focus) && focus.matches('.cs-env__seal, .cs-env__open-surface');
+    const launchSelector = '.cs-package__trigger:not([hidden]), .cs-env__seal[tabindex="0"], .cs-env__open-surface[tabindex="0"]';
+    const focusedSeal = this.#envelope.body.contains(focus) && focus.matches(launchSelector);
     this.#setDocument(document);
     if (this.#options.paintBackground !== false) applyBackground(this.element, this.#design.background, this.#options.assetUrl);
     this.element.dataset.mode = this.#design.mode;
+    const wrap = packagingPreset(this.#design.envelope.packaging);
+    if (wrap) this.element.dataset.packaging = wrap.kind;
+    else delete this.element.dataset.packaging;
+    this.coverOpen.textContent = wrap ? t(`cardStudio.packaging.open.${wrap.kind}`) : (this.#options.labels.coverOpen ?? this.#options.labels.open);
+    const backLabel = wrap ? t('cardStudio.packaging.back') : this.#options.labels.back;
+    this.#back.setAttribute('aria-label', backLabel);
+    this.#back.title = backLabel;
     this.#music.render(this.#design, this.#options.assetUrl);
     this.#envelope.render(this.#design, { recipient: this.#options.recipient(document), initials: this.#options.initials(document), assetUrl: this.#options.assetUrl });
     this.#renderItems();
     this.#renderCover();
+    this.#syncPackageClose();
     if (focusedItem && this.#viewer.hidden && this.opened) {
       const item = this.#inserts.find(node => node.dataset.item === focusedItem) ?? this.#inserts[0];
       item?.focus({ preventScroll: true });
     } else if (focusedSeal && !this.opened) {
-      focus.focus({ preventScroll: true });
+      this.#envelope.body.querySelector(launchSelector)?.focus({ preventScroll: true });
     }
     if (this.#ambienceActive || !this.#viewer.hidden) this.#renderAmbience();
     if (this.#viewerKind === 'content' && !this.#zoom?.close) {
@@ -275,19 +326,48 @@ export class CardExperience {
       node.dataset.item = kind;
       if (!kind.startsWith('decor:')) node.style.setProperty('--item-angle', itemRotation(this.#design.items, kind) + 'deg');
       this.#positionItem(node, place);
-      if (this.#options.onItemMove) this.#bindItemMove(node);
+      if (this.#options.onItemMove && !this.#envelope.packageOpening) this.#bindItemMove(node);
       node.tabIndex = revealed ? 0 : -1;
       node.setAttribute('aria-label', labels.item(name));
-      node.addEventListener('click', event => {
+      const activate = event => {
         event.stopPropagation();
-        const closeAtEdge = edgePressed && event.detail > 0;
+        const closeAtEdge = edgePressed && (event.detail > 0 || event.pointerType === 'touch');
         edgePressed = false;
         if (this.#closing || !this.#envelope.items.classList.contains('is-risen')) return;
         if (closeAtEdge) return void this.#closeEnvelope();
         // Hình trang trí: chạm vào chỉ rung nhẹ hoặc phát sáng, không mở màn hình xem.
         if (kind.startsWith('decor:')) return this.#playDecor(node, kind);
         this.openItem(kind, node);
+      };
+      let touchOpened = false;
+      node.addEventListener('click', event => {
+        if (touchOpened && event.detail) {
+          event.stopPropagation();
+          return;
+        }
+        activate(event);
       });
+      if (kind === 'card' && this.#envelope.packageOpening) {
+        // A browser can suppress the synthetic click immediately after the wrap drag.
+        // A stationary touch ending on the printed card can open it on pointerup.
+        let tap = null;
+        node.addEventListener('pointerdown', event => {
+          touchOpened = false;
+          if (event.isPrimary && event.pointerType === 'touch') tap = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        });
+        node.addEventListener('pointermove', event => {
+          if (tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) tap = null;
+        });
+        node.addEventListener('pointercancel', () => { tap = null; });
+        node.addEventListener('pointerup', event => {
+          const start = tap;
+          tap = null;
+          if (start?.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8
+            || !node.contains(node.ownerDocument.elementFromPoint(event.clientX, event.clientY))) return;
+          touchOpened = true;
+          activate(event);
+        });
+      }
       return node;
     };
     const inserts = envelopeInserts(this.#design, this.#options.assetUrl, itemButton);
@@ -324,6 +404,9 @@ export class CardExperience {
     const layers = new Map(envelopeLayers(this.#design).map((entry, index) => [entry.key, index + 1]));
     for (const node of this.#inserts) node.style.zIndex = String(layers.get(node.dataset.item) ?? 1);
     this.#envelope.items.replaceChildren(...this.#inserts);
+    // An open package can be rendered again after autosave. Fit its replacement
+    // inserts before making them visible so they never paint outside the well.
+    if (this.#envelope.packageOpening) this.#fitItems();
     this.#envelope.items.classList.toggle('is-risen', revealed);
     clearInterval(this.#insertClock);
     if (revealed) this.#insertClock = watchCountdowns(this.#envelope.items);
@@ -340,6 +423,10 @@ export class CardExperience {
   #fitScene() {
     const width = this.#envelope.body.offsetWidth;
     if (!width || !this.#inserts.length) return;
+    if (this.#envelope.packageOpening) {
+      this.element.style.setProperty('--scene-lift', '.14');
+      return;
+    }
     const items = this.#envelope.items;
     let top = 0;
     for (const node of this.#inserts) {
@@ -373,16 +460,44 @@ export class CardExperience {
 
   // Thiệp mời: thiệp chính luôn là trang 'main'; các trang khác thuộc Nội dung chi tiết.
   #entryPage() {
-    if (this.#design.mode === 'invitation') return 'main';
-    return this.#design.items.card.pageId ?? cardPages(this.#design)[0].id;
+    return openingCardPage(this.#design);
   }
 
-  #cardPages() {
-    if (this.#pageId === PAPER_ITEM_ID) return [{ id: PAPER_ITEM_ID, title: '' }];
+  #cardPages(pageId = this.#pageId) {
+    if (pageId === PAPER_ITEM_ID) return [{ id: PAPER_ITEM_ID, title: '' }];
     if (this.#design.mode !== 'invitation') return cardPages(this.#design);
     const pages = cardPages(this.#design);
     const main = pages.find(page => page.id === 'main');
     return this.#design.items.card.pageMode === 'paged' ? [main, ...pages.filter(page => page !== main)] : [main];
+  }
+
+  #preparePagePhotos(id) {
+    if (!this.#options.preparePagePhotos || !id || this.#preparedPage?.id === id) return;
+    const photos = new Map();
+    const card = pageViewCard(this.#design, id);
+    for (const element of card.elements) {
+      if (element.hidden || element.type !== 'image') continue;
+      const src = cardPhotoUrl(element.props, this.#options.assetUrl);
+      if (!src) continue;
+      const image = this.element.ownerDocument.createElement('img');
+      image.decoding = 'async';
+      image.fetchPriority = 'low';
+      image.src = src;
+      photos.set(element.id, image);
+    }
+    // Giữ chính node đã tải, kể cả với URL ảnh riêng dùng Cache-Control: no-store.
+    this.#preparedPage = { id, photos };
+  }
+
+  #pagePhoto(id, consume = false) {
+    const prepared = this.#preparedPage;
+    if (!prepared || prepared.id !== id) return undefined;
+    if (consume) this.#preparedPage = null;
+    return (elementId, src) => {
+      const image = prepared.photos.get(elementId);
+      if (image && image.getAttribute('src') === src && (!image.complete || image.naturalWidth)) return image;
+      return null;
+    };
   }
 
   #playDecor(node, kind) {
@@ -403,6 +518,33 @@ export class CardExperience {
   }
 
   #fitItems() {
+    if (this.#envelope.packageOpening) {
+      const well = this.#envelope.items;
+      if (!this.#inserts.length || !well.clientWidth || !well.clientHeight) return;
+      const main = this.#envelope.body.dataset.packaging === 'drawer' && this.#inserts.length > 1 ? this.#cardItem : null;
+      const items = main ? this.#inserts.filter(node => node !== main) : this.#inserts;
+      const primaryHeight = main ? well.clientHeight * .68 : 0;
+      const columns = Math.min(3, items.length);
+      const rows = Math.ceil(items.length / columns);
+      const width = well.clientWidth / columns, height = (well.clientHeight - primaryHeight) / rows;
+      const fit = (node, left, top, width, height) => {
+        const [across, down] = getComputedStyle(node).aspectRatio.split('/').map(Number);
+        const ratio = across > 0 && down > 0 ? across / down : node.offsetWidth / Math.max(1, node.offsetHeight);
+        const itemHeight = Math.min(height * .92, width * .92 / Math.max(.25, ratio));
+        const itemWidth = itemHeight * ratio;
+        Object.assign(node.style, { left: `${left + (width - itemWidth) / 2}px`, top: `${top + (height - itemHeight) / 2}px`,
+          width: `${itemWidth}px`, height: `${itemHeight}px` });
+      };
+      if (main) fit(main, 0, 0, well.clientWidth, primaryHeight);
+      for (const [index, node] of items.entries()) {
+        const row = Math.floor(index / columns);
+        const count = Math.min(columns, items.length - row * columns);
+        const x = (well.clientWidth - count * width) / 2 + (index % columns) * width;
+        fit(node, x, primaryHeight + row * height, width, height);
+      }
+      this.#scaleCard();
+      return;
+    }
     for (const node of this.#inserts) {
       const kind = node.dataset.item;
       const place = kind.startsWith('decor:')
@@ -527,8 +669,16 @@ export class CardExperience {
   // Mở phong thư: âm thanh → niêm bung → nắp mở → vật phẩm lần lượt nhô lên và nảy nhẹ → hiệu ứng bất ngờ.
   async open({ quiet = false, previewEffect = false, silent = false, focus = true } = {}) {
     if (this.opened || this.#opening || this.#closing || !this.#design) return;
+    if (this.#options.preparePagePhotos && this.#design.items.card.enabled) {
+      const entry = this.#entryPage();
+      const pages = this.#cardPages(entry);
+      this.#preparePagePhotos(pages[pages.findIndex(page => page.id === entry) + 1]?.id);
+    }
     // Nhạc nền bắt đầu ngay trong lần chạm mở thư (Safari chỉ cho phát âm thanh trong thao tác của người dùng).
-    const kinds = cardOpeningEffects(this.#design);
+    const wrapped = Boolean(this.#envelope.packageOpening);
+    const selected = effectiveOpeningEffect(this.#design, element => this.#options.text(this.#document, element));
+    const kinds = !wrapped && selected !== 'none' ? [selected] : [];
+    const packageEffect = wrapped && selected !== 'none' ? selected : null;
     const jackSelected = kinds.includes(JACK_IN_THE_BOX);
     const jack = jackSelected && !quiet && !reducedMotion();
     const jackAudio = jack && this.#design.openEffect.sound && !silent ? Symbol() : null;
@@ -552,13 +702,13 @@ export class CardExperience {
     const openingEffects = [];
     // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
     // các trang A4 thông tin chi tiết nối liền bên dưới.
-    const revealCard = this.#design.mode === 'invitation';
+    const revealCard = !wrapped && this.#design.mode === 'invitation';
     const reveal = !quiet && revealCard && Boolean(this.#options.details) && Boolean(this.#cardItem);
     this.hint.hidden = true;
     this.cover.hidden = true;
     this.coverOpen.hidden = true;
     this.#effectPlayback?.abort();
-    this.#effectPlayback = calm ? null : new AbortController();
+    this.#effectPlayback = calm || (wrapped && !packageEffect) ? null : new AbortController();
     const signal = this.#effectPlayback?.signal;
     try {
       if (riseSpin && !quiet) {
@@ -576,7 +726,7 @@ export class CardExperience {
         calm ||= reducedMotion();
       }
       const sound = !jackSelected && this.#design.openEffect.sound && !calm && !silent;
-      if (reveal && !riseSpin && !paperPopup && !calm) this.#leanBack();
+      if (reveal && !this.#envelope.packageOpening && !riseSpin && !paperPopup && !calm) this.#leanBack();
       if (sound) {
         this.#sounds.seal();
         globalThis.setTimeout(() => { if (this.#opening === opening) this.#sounds.paper(); }, 380);
@@ -621,7 +771,7 @@ export class CardExperience {
       this.#insertClock = watchCountdowns(this.#envelope.items);
       this.#fitItems();
       for (const node of this.#inserts) node.tabIndex = 0;
-      if (!calm) {
+      if (!calm && !wrapped) {
         // Start the burst as the card emerges, before the invitation zooms in.
         if (openingKind) void this.#surprise(openingKind);
         // Start just behind the V of the front pocket and fan out to the saved layout.
@@ -651,6 +801,8 @@ export class CardExperience {
       }
       this.#envelope.items.classList.add('is-settled');
       this.#envelope.enableClose();
+      this.#syncPackageClose();
+      if (packageEffect) void this.#surprise(packageEffect, this.#envelope.items);
       if (quiet) return;
       this.#options.onOpen?.();
       if (reveal && this.#viewer.hidden) {
@@ -693,15 +845,17 @@ export class CardExperience {
     }
   }
 
-  async #closeEnvelope() {
+  async #closeEnvelope(velocity = 0) {
     if (this.#opening || this.#closing || !this.opened || !this.#viewer.hidden) return;
     const closing = Symbol();
     this.#closing = closing;
+    if (this.#envelope.packageOpening) this.#effectPlayback?.abort();
+    this.#syncPackageClose();
     this.#envelope.disableClose();
     this.#envelope.items.inert = true;
     const still = reducedMotion();
     try {
-      if (!still) {
+      if (!still && !this.#envelope.packageOpening) {
         const animations = this.#inserts.map((node, index) => node.animate([
           { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))' },
           { transform: 'translate(-50%, 24%) rotate(0deg)' },
@@ -710,7 +864,7 @@ export class CardExperience {
       }
       if (this.#closing !== closing) return;
       this.#envelope.items.classList.remove('is-risen');
-      await this.#envelope.foldClosed(still);
+      await this.#envelope.foldClosed(still, velocity);
       if (this.#closing === closing) this.reset();
     } catch (error) {
       if (error.name !== 'AbortError') throw error;
@@ -718,6 +872,7 @@ export class CardExperience {
       if (this.#closing === closing) {
         this.#envelope.items.inert = false;
         this.#closing = null;
+        this.#syncPackageClose();
       }
     }
   }
@@ -731,11 +886,23 @@ export class CardExperience {
     this.#renderAmbience();
   }
 
-  async #surprise(kind) {
+  async #surprise(kind, compartment) {
     const playback = this.#effectPlayback;
     const signal = playback?.signal;
     if (!signal || signal.aborted || reducedMotion()) return;
     const design = { ...this.#design, openEffect: { ...this.#design.openEffect, kind } };
+    if (compartment) {
+      const stage = this.element.getBoundingClientRect();
+      const well = compartment.getBoundingClientRect();
+      if (!stage.width || !stage.height || !well.width) return;
+      const plan = surprisePlan(design, {
+        x: (well.left + well.width / 2 - stage.left) / stage.width,
+        y: (well.top + well.height * .025 - stage.top) / stage.height,
+        width: well.width / stage.width, height: well.height / stage.height,
+      });
+      if (plan) playParticleFallback(this.element, kind, plan, signal);
+      return;
+    }
     if (playPaperSurprise(this.element, design, signal)) return;
     const plan = surprisePlan(design);
     if (!plan) return;
@@ -810,6 +977,7 @@ export class CardExperience {
     for (const node of this.#inserts) node.tabIndex = -1;
     this.hint.hidden = this.#options.showHint === false;
     if (this.#design) this.#renderCover();
+    this.#syncPackageClose();
   }
 
   openItem(kind, origin, { reveal = false, focus = true } = {}) {
@@ -818,13 +986,15 @@ export class CardExperience {
       this.#effectPlayback?.abort();
       this.#flowerPlayback?.abort();
     }
-    if (this.#options.editItem?.(kind, { reveal })) return;
+    if (this.#options.editItem?.(kind, { reveal, origin })) return;
     this.#cancelZoom();
     this.#viewer.removeAttribute('data-closing');
-    this.#source = origin?.closest('.cs-insert') ?? null;
+    this.#source = origin?.closest('.cs-insert') ?? (kind === 'card' && this.opened ? this.#cardItem : null);
+    this.#sourcePose = this.#envelope.element.dataset.side === 'back' ? null : cardPose(this.#source);
     this.#returnFocus = focus ? origin : null;
     this.#viewerKind = kind;
     this.#viewer.hidden = false;
+    this.#syncPackageClose();
     this.#viewer.append(this.#corner);
     this.#viewer.setAttribute('aria-label', origin?.getAttribute('aria-label') ?? this.#options.labels.card);
     this.#scene.inert = true;
@@ -840,6 +1010,7 @@ export class CardExperience {
 
   #returnFocus = null;
   #source = null;
+  #sourcePose = null;
   #zoom = null;
 
   #cancelZoom() {
@@ -864,38 +1035,31 @@ export class CardExperience {
     this.#cancelZoom();
     const source = this.#source?.isConnected ? this.#source
       : this.#inserts.find(node => node.dataset.item === this.#source?.dataset.item);
-    const from = source?.getBoundingClientRect();
+    const hasScroll = Boolean(this.#viewerCard.scrollTop);
+    // Commit the reveal layout before measuring, so unclipping the stage cannot shift the first frame.
+    if (!hasScroll && !this.#options.modalViewer) this.#viewer.classList.add('is-revealing');
     const to = target.getBoundingClientRect();
-    if (!to.width || !to.height) return close?.();
-    const inPocket = from?.width && from.height && !this.#viewerCard.scrollTop;
-    let origin = 'scale(.95)';
-    if (inPocket) {
-      const dx = from.left + from.width / 2 - to.left - to.width / 2;
-      const dy = from.top + from.height / 2 - to.top - to.height / 2;
-      const angle = parseFloat(getComputedStyle(source).getPropertyValue('--item-angle')) || 0;
-      // Bounding rectangles include the tilt. Use the unrotated insert for scale.
-      const scale = Math.min(source.offsetWidth / to.width, source.offsetHeight / to.height);
-      origin = `translate(${dx}px,${dy}px) rotate(${angle}deg) scale(${scale})`;
+    if (!to.width || !to.height) {
+      this.#viewer.classList.remove('is-revealing');
+      return close?.();
     }
-    const duration = close ? 310 : 460;
+    const origin = !hasScroll && this.#envelope.element.dataset.side !== 'back'
+      && cardTransitionOrigin(close ? cardPose(source) : this.#sourcePose, to);
+    const duration = close ? 310 : 360;
     const animations = [];
     const play = (node, frames) => {
       const animation = node.animate(frames, { duration, fill: 'both', direction: close ? 'reverse' : 'normal' });
       animations.push(animation);
       return animation;
     };
-    // The envelope and the viewer share their backdrop. Only cross-fade the
-    // original insert while the moving copy is still at its exact position.
-    if (!this.#viewerCard.scrollTop && !this.#options.modalViewer) this.#viewer.classList.add('is-revealing');
     const move = play(target, [
-      { transform: origin, opacity: 0 },
-      { transform: origin, opacity: 1, offset: .09, easing: close ? 'cubic-bezier(.55,0,.75,.98)' : 'cubic-bezier(.26,.05,.22,1)' },
-      ...(close ? [] : [{ transform: 'translate(0,0) rotate(0deg) scale(1.016)', opacity: 1, offset: .72, easing: 'ease-in-out' }]),
+      { transform: origin || 'scale(.97)', opacity: 0 },
+      { transform: origin || 'scale(.97)', opacity: 1, offset: .06, easing: close ? 'cubic-bezier(.55,0,.75,.98)' : CARD_TRANSITION_EASING },
       { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 },
     ]);
     play(this.#scene, [{ opacity: 1 }, { opacity: 1, offset: .09 }, { opacity: 0, offset: .74 }, { opacity: 0 }]);
-    if (inPocket) play(source, [{ opacity: 1 }, { opacity: 0, offset: .075 }, { opacity: 0 }]);
-    const controls = [this.#back, ...this.#viewerCard.querySelectorAll('.cs-page-nav, .cs-viewer__read, .cs-viewer__stage > .cs-details')];
+    if (origin && source) play(source, [{ opacity: 1 }, { opacity: 0, offset: .06 }, { opacity: 0 }]);
+    const controls = [this.#back, ...this.#viewer.querySelectorAll('.cs-page-nav, .cs-viewer__read, .cs-viewer__zoom, .cs-viewer__stage > .cs-details')];
     for (const node of controls) play(node, [{ opacity: 0 }, { opacity: 0, offset: .48 }, { opacity: 1 }]);
     const zoom = this.#zoom = { target, animations, close };
     try {
@@ -928,7 +1092,7 @@ export class CardExperience {
 
   closeItem({ restoreFocus = true, animate = false } = {}) {
     if (this.#viewer.hidden) return;
-    if (animate && !reducedMotion()) {
+    if (animate && !this.#viewerZoomIndex && !reducedMotion()) {
       if (this.#viewer.hasAttribute('data-closing')) return;
       this.#viewer.setAttribute('data-closing', '');
       void this.#zoomItem(() => this.closeItem({ restoreFocus }));
@@ -937,6 +1101,7 @@ export class CardExperience {
     this.#cancelZoom();
     this.#viewer.removeAttribute('data-closing');
     this.#source = null;
+    this.#sourcePose = null;
     this.#effectPlayback?.abort();
     // Nội dung chi tiết được giữ lại cho lần mở sau: dừng nhạc của khối Nhạc khi rời thiệp.
     for (const audio of this.#viewerCard.querySelectorAll('audio')) audio.pause();
@@ -947,6 +1112,7 @@ export class CardExperience {
     this.#clock = null;
     if (this.#options.modalViewer) this.#viewer.close();
     this.#viewer.hidden = true;
+    this.#syncPackageClose();
     this.#shadeText();
     if (this.#ambienceActive) this.#renderAmbience();
     else {
@@ -956,6 +1122,10 @@ export class CardExperience {
     this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();
     this.#viewerCard.classList.remove('is-scroll');
+    this.#readMessage?.remove();
+    this.#readMessage = null;
+    this.#viewerZoomIndex = 0;
+    if (this.#viewerZoom) this.#viewerZoom.group.hidden = true;
     this.#scene.inert = false;
     if (restoreFocus && !this.signal.aborted) {
       const origin = this.#returnFocus;
@@ -1200,6 +1370,7 @@ export class CardExperience {
     let index = pages.findIndex(page => page.id === this.#pageId);
     if (index < 0) index = 0;
     this.#pageId = pages[index].id;
+    const takePhoto = this.#pagePhoto(this.#pageId, true);
     // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính trong cùng khung cuộn.
     const details = this.#pageId !== PAPER_ITEM_ID && index === pages.length - 1
       ? this.#options.details?.() ?? null : null;
@@ -1213,31 +1384,41 @@ export class CardExperience {
         } else if (!details?.querySelector('[data-rsvp-host]')) this.closeItem();
         this.#options.onRsvp();
       } : null;
-    const card = new CardView({ assetUrl: this.#options.assetUrl, text: element => this.#options.text(this.#document, element),
-      interactive: true, onRsvp });
-    const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: pageViewCard(this.#design, this.#pageId) }));
+    const model = pageViewCard(this.#design, this.#pageId);
+    const text = element => this.#options.text(this.#document, element);
+    const card = new CardView({ assetUrl: this.#options.assetUrl, text, interactive: true, onRsvp, takePhoto });
+    const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: model }));
     const art = html('div', 'cs-viewer__art', holder);
-    // Preserve the original paragraphs at reading size even in a tiny template slot.
-    const messages = [...holder.querySelectorAll('.cs-el__message')];
-    if (messages.length) {
+    this.#readMessage?.remove();
+    this.#readMessage = null;
+    const messages = readingMessages(model, text);
+    if (messages.size) {
       const label = t('cardStudio.player.readMessage');
       const read = html('button', 'cs-viewer__read', label);
       read.type = 'button';
       read.addEventListener('click', () => {
         const close = html('button', 'cs-tool', t('cardStudio.reply.close'));
         close.type = 'button';
-        const values = new Set(messages.map(node => node.textContent));
-        const body = html('div', 'cs-message-reader__body', ...[...values].map(value => html('p', '', value)));
+        const body = html('div', 'cs-message-reader__body');
         body.tabIndex = 0;
-        const dialog = html('dialog', 'cs-message-reader', close, body);
+        const header = html('header', 'cs-message-reader__header', close);
+        const dialog = html('dialog', 'cs-message-reader', header, body);
         dialog.setAttribute('aria-label', label);
         dialog.addEventListener('keydown', event => event.stopPropagation());
-        dialog.addEventListener('close', () => dialog.remove(), { once: true });
         close.onclick = () => dialog.close();
         art.append(dialog);
         dialog.showModal();
+        const dispose = mountReadingCard(body, { ...this.#design, card: model }, { assetUrl: this.#options.assetUrl, text, messages });
+        dialog.addEventListener('close', () => {
+          dispose();
+          dialog.remove();
+          read.focus({ preventScroll: true });
+        }, { once: true });
       });
-      art.append(read);
+      if (this.#viewerZoom) {
+        this.#readMessage = read;
+        this.#viewer.append(read);
+      } else art.append(read);
     }
     const event = details || index < pages.length - 1 ? null : this.#eventDetails();
     const navigation = pages.length > 1 ? html('nav', 'cs-page-nav') : null;
@@ -1252,11 +1433,12 @@ export class CardExperience {
         this.#showCard();
         this.#viewerCard.scrollTop = 0;
         const current = this.#viewerCard.querySelector('.cs-viewer__card');
-        turnPage(holder, current, target.transition ?? 'none', offset, peek)?.addEventListener('finish', () => this.#shadeText(), { once: true });
+        if (!this.#viewerZoomIndex) turnPage(holder, current, target.transition ?? 'none', offset, peek)
+          ?.addEventListener('finish', () => this.#shadeText(), { once: true });
         this.#viewerCard.querySelector('.cs-page-nav__label')?.focus({ preventScroll: true });
       };
       bindPageSwipe(art, holder, pages, index, change, id => {
-        const peek = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
+        const peek = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true, takePhoto: this.#pagePhoto(id),
           text: element => this.#options.text(this.#document, element) });
         const model = pageViewCard(this.#design, id);
         const under = html('div', '', peek.render({ ...this.#design, card: model }));
@@ -1282,7 +1464,11 @@ export class CardExperience {
     this.#viewerCard.scrollTop = scroll;
     clearInterval(this.#clock);
     this.#clock = watchCountdowns(holder);
-    this.#fitViewer();
+    if (this.#viewerZoom) {
+      this.#viewerZoom.group.hidden = false;
+      this.#setViewerZoom(this.#viewerZoomIndex);
+    } else this.#fitViewer();
+    this.#preparePagePhotos(pages[index + 1]?.id);
   }
 
   #eventDetails() {
@@ -1305,24 +1491,60 @@ export class CardExperience {
     // báo cho người xem biết còn nội dung bên dưới.
     const scrolling = this.#viewerCard.classList.contains('is-scroll');
     const navHeight = this.#viewerCard.querySelector('.cs-page-nav')?.offsetHeight ?? 0;
+    const art = holder.parentElement;
     const box = scrolling ? { width: this.#viewerCard.clientWidth, height: this.#viewerCard.clientHeight - VIEWER_PEEK - navHeight }
-      : holder.parentElement.getBoundingClientRect();
-    const scale = this.#fitPage(holder, pageViewCard(this.#design, this.#pageId), box);
+      : art.getBoundingClientRect();
+    if (scrolling && this.#viewerZoomIndex) art.style.maxHeight = `${Math.max(0, box.height)}px`;
+    const scale = this.#fitPage(holder, pageViewCard(this.#design, this.#pageId), box, VIEWER_ZOOM_LEVELS[this.#viewerZoomIndex]);
     this.#shadeText();
     this.#viewerCard.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px');
   }
 
-  #fitPage(holder, model, box) {
+  #setViewerZoom(index) {
+    const art = this.#viewerCard.querySelector('.cs-viewer__art');
+    if (!art || index < 0 || index >= VIEWER_ZOOM_LEVELS.length) return;
+    if (index !== this.#viewerZoomIndex) this.#cancelZoom();
+    const anchorX = (art.scrollLeft + art.clientWidth / 2) / Math.max(art.scrollWidth, 1);
+    const anchorY = art.scrollTop / Math.max(art.scrollHeight - art.clientHeight, 1);
+    this.#viewerZoomIndex = index;
+    art.toggleAttribute('data-zoomed', index > 0);
+    if (index > 0) {
+      art.tabIndex = 0;
+      art.setAttribute('role', 'region');
+      art.setAttribute('aria-label', t('cardStudio.player.zoomedCard'));
+    } else {
+      art.removeAttribute('tabindex');
+      art.removeAttribute('role');
+      art.removeAttribute('aria-label');
+      art.style.maxHeight = '';
+    }
+    const { less, fit, more } = this.#viewerZoom;
+    const focused = art.ownerDocument.activeElement;
+    less.disabled = index === 0;
+    more.disabled = index === VIEWER_ZOOM_LEVELS.length - 1;
+    fit.textContent = `${VIEWER_ZOOM_LEVELS[index] * 100}%`;
+    fit.setAttribute('aria-label', t('cardStudio.player.zoomReset', { value: fit.textContent }));
+    if ((focused === less && less.disabled) || (focused === more && more.disabled)) fit.focus({ preventScroll: true });
+    this.#fitViewer();
+    if (index > 0) {
+      art.scrollLeft = anchorX * art.scrollWidth - art.clientWidth / 2;
+      art.scrollTop = anchorY * (art.scrollHeight - art.clientHeight);
+    }
+  }
+
+  #fitPage(holder, model, box, zoom = 1) {
     const geometry = paperGeometry(model);
     const base = Math.min(box.width / CARD_SIZE.width, box.height / geometry.height);
     const desired = base * geometry.size;
     const margin = this.#viewerCard.classList.contains('is-scroll') ? 0 : 16;
     const scale = Math.min(desired, (Math.min(box.width, this.#viewerCard.clientWidth) + margin) / CARD_SIZE.width,
       box.height / geometry.height);
-    holder.style.height = geometry.height * Math.max(.1, scale) + 'px';
-    holder.firstElementChild.style.top = (geometry.height - CARD_SIZE.height) / 2 * Math.max(.1, scale) + 'px';
-    holder.style.setProperty('--card-scale', String(Math.max(.1, scale)));
-    return Math.max(.1, scale);
+    const fitted = Math.max(.1, scale);
+    const displayed = fitted * zoom;
+    holder.style.height = geometry.height * displayed + 'px';
+    holder.firstElementChild.style.top = (geometry.height - CARD_SIZE.height) / 2 * displayed + 'px';
+    holder.style.setProperty('--card-scale', String(displayed));
+    return fitted;
   }
 
   /** Studio rời khung phong thư: dừng nhạc nền đang phát thử. */
@@ -1331,6 +1553,7 @@ export class CardExperience {
   }
 
   dispose() {
+    this.#preparedPage = null;
     this.#lifecycle.abort();
   }
 }

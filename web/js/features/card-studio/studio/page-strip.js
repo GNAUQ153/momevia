@@ -1,13 +1,11 @@
 import { message, setAttr, setText } from '../../../core/i18n.js';
-import { CARD_LIMITS, CARD_SIZE, cardPages, pageViewCard } from '../../../shared/card-studio/model.js';
+import { CARD_LIMITS, cardPages, pageViewCard } from '../../../shared/card-studio/model.js';
 import { CardView } from '../render/card.js';
 import { html } from '../render/paint.js';
 import { ControlSet } from './controls.js';
 import { icon } from './icons.js';
 import { pageSettings } from './panels/page-panel.js';
 
-// Ảnh thu nhỏ rộng 40px theo tỉ lệ thiệp 600 × 840 (khớp .cs-card-pages__page).
-const THUMB_SCALE = 40 / CARD_SIZE.width;
 // Vẽ lại ảnh thu nhỏ khi trang ngừng đổi một nhịp, để kéo, gõ chữ trên thiệp không bị chậm.
 const REPAINT_MS = 400;
 
@@ -100,9 +98,8 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
       if (drawn.get(id) === key) continue;
       drawn.set(id, key);
       const node = new CardView({ assetUrl, thumbnail: true, text }).render({ ...design, card });
+      // Cỡ thu nhỏ theo biến CSS --cs-thumb-scale (40px máy tính, 32px điện thoại).
       for (const media of node.querySelectorAll('iframe, video, audio')) media.remove();
-      node.style.transform = `scale(${THUMB_SCALE})`;
-      node.style.transformOrigin = '0 0';
       const thumb = button.querySelector('.cs-card-pages__thumb');
       thumb.inert = true;
       thumb.replaceChildren(node);

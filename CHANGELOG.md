@@ -1,3 +1,11 @@
+## Unreleased - Studio: nút, ô màu và khoảng cách gọn hơn (2026-12-24)
+
+- Trên màn hình cảm ứng, ô màu lớn hơn (36px thay vì 30px), nút "Tất cả" và "Bỏ chọn tất cả" cao 44px nên dễ bấm trúng hơn.
+- Bút vẽ trên điện thoại có ô màu 30px thay vì 24px; nhãn tên bút lớn hơn (12px) để dễ đọc.
+- Nút nhóm trong bảng (ví dụ "Khối tương tác", "Thiệp phản hồi") nằm gọn trên một dòng ở màn 1280; nút "Quay lại" ở bảng thuộc tính không còn xuống dòng.
+- Ảnh thu nhỏ của dải trang trên điện thoại nhỏ lại một chút để canvas rộng hơn; nút Chọn nhiều và thu phóng vẫn nằm trên dải trang.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
+
 ## Unreleased - Studio: dải trang dưới canvas, thanh công cụ nổi, gõ chữ ngay trên thiệp (2026-12-24)
 
 - Thiệp chúc nhiều trang có dải ảnh thu nhỏ từng trang ngay dưới canvas: bấm ảnh để chuyển trang (vẫn ở nhóm đang soạn, ví dụ Thiết kế hay Thành phần), nút Thêm trang và Tùy chọn trang (đổi tên, đổi thứ tự, nhân bản, xoá, thêm trang theo mẫu, hiệu ứng chuyển trang). Bảng Nội dung không còn phần quản lý trang. Thiệp mời giữ dải trang chi tiết như cũ.

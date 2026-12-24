@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trên màn hình cảm ứng, ô màu lớn hơn (36px thay vì 30px), nút "Tất cả" và "Bỏ chọn tất cả" cao 44px nên dễ bấm trúng hơn.
-- Bút vẽ trên điện thoại có ô màu 30px thay vì 24px; nhãn tên bút lớn hơn (12px) để dễ đọc.
-- Nút nhóm trong bảng (ví dụ "Khối tương tác", "Thiệp phản hồi") nằm gọn trên một dòng ở màn 1280; nút "Quay lại" ở bảng thuộc tính không còn xuống dòng.
-- Ảnh thu nhỏ của dải trang trên điện thoại nhỏ lại một chút để canvas rộng hơn; nút Chọn nhiều và thu phóng vẫn nằm trên dải trang.
+- Sửa lỗi kéo tem, ảnh hay vật phẩm kèm trong phong thư mà khung Studio đổi cỡ đúng lúc đang kéo (thanh địa chỉ trên điện thoại co giãn, xoay máy, thu gọn bảng): vật phẩm bị kéo về chỗ đã lưu giữa chừng. Giờ vật phẩm đang kéo giữ nguyên theo tay, các vật phẩm khác vẫn căn lại theo khung mới.
+- Đây là nguyên nhân test trình duyệt kéo tem lúc qua lúc hỏng ("dịch 0%"). Test giờ cố ý đổi cỡ khung giữa lúc kéo để giữ lỗi này không quay lại.
+- Test Xem trước trang phản hồi (thỉnh thoảng không thấy ô tên) chưa tái hiện được: chạy riêng 27 lần đều qua, kể cả khi làm chậm CPU. Khi hỏng, test giờ ghi lại Xem trước đang hiện gì để lần sau tìm ra nguyên nhân.
+- Chỉ đổi trang tĩnh, deploy Hostinger là đủ. Không đổi database.
 
 **Các commit gần nhất trên `main`:**
 
+- `be49793` - fix(studio): keep the dragged envelope item under the pointer when the frame resizes (2026-12-24)
 - `eb4eac4` - style(studio): enlarge touch swatches and buttons, keep sub-tab labels on one line and size page thumbnails from CSS (2026-12-24)
 - `462765f` - feat(studio): add a page strip under the canvas, a selection toolbar and inline text editing (2026-12-24)
 - `3dfe3b9` - feat(studio): flatten design tabs, keep sending details open and clarify utilities (2026-12-24)
 - `0c69214` - fix(home): read the latest intersection entry so the card wall always loads (2026-12-24)
 - `f07e2a7` - feat(studio): split design panels into tabbed groups and widen the canvas (2026-12-24)
-- `15a8053` - test(browser): report card wall load state and count only plan API calls (2026-12-23)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

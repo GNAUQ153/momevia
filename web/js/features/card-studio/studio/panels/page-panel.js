@@ -53,8 +53,9 @@ function transitionTools(api, set) {
   } });
 }
 
-function pageTools(api, set) {
-  const list = selectField({ label: t('cardStudio.tf.pages'), onChange: api.selectPage });
+// Tùy chọn trang (bảng nổi của dải trang dưới canvas): tên, thứ tự, nhân bản, xoá, thêm trang và hiệu ứng chuyển trang.
+// Chọn trang làm ngay trên dải ảnh thu nhỏ nên không còn ô chọn trang ở đây.
+function pageSettings(api, set) {
   const title = textInput({ label: t('cardStudio.tf.pageTitle'), max: 80,
     read: design => cardPages(design).find(page => page.id === api.pageId())?.title ?? '',
     write: value => api.renamePage(api.pageId(), value) });
@@ -68,18 +69,13 @@ function pageTools(api, set) {
   const remove = iconButton('trash', t('cardStudio.tf.delete'), () => api.removePage(api.pageId()));
   const addTemplate = button(t('cardStudio.tf.addTemplate'), () => api.addPage('template', template.select.value));
   const addBlank = button(t('cardStudio.tf.addBlank'), () => api.addPage('blank'));
-  let signature;
-  return set.add({ node: section(null, list.node, title.node, html('div', 'cs-button-row', up, down, duplicate, remove),
-    folded('cardStudio.tf.addPage', template.node, html('div', 'cs-button-row', addTemplate, addBlank)),
+  const order = html('div', 'cs-button-row', up, down, duplicate, remove);
+  order.setAttribute('role', 'group');
+  order.setAttribute('aria-label', t('cardStudio.pages.thisPage'));
+  return set.add({ node: html('div', 'cs-page-settings', title.node, order,
+    section(t('cardStudio.tf.addPage'), template.node, html('div', 'cs-button-row', addTemplate, addBlank)),
     transitionTools(api, set)), update(design) {
     const pages = cardPages(design);
-    const value = JSON.stringify(pages.map(({ id, title }) => [id, title]));
-    if (value !== signature) {
-      signature = value;
-      setSelectOptions(list.select, pages.map(({ id, title }, index) =>
-        [id, title || t('cardStudio.tf.pageNumber', { number: index + 1 })]));
-    }
-    list.select.value = api.pageId();
     title.update(design);
     const index = pages.findIndex(page => page.id === api.pageId());
     up.disabled = index <= 0;
@@ -142,9 +138,8 @@ function cardPanel(api, set) {
     html('div', 'cs-insert-tools cs-insert-tools--pair',
       button(t('cardStudio.content.heading'), add('heading'), { icon: icon('heading', 18) }),
       button(t('cardStudio.card.addText'), add('text'), { icon: icon('content', 18) })));
-  // Giấy rời có nội dung độc lập, không thuộc dải trang.
+  // Giấy rời có nội dung độc lập, không thuộc dải trang. Trang của thiệp chúc quản lý ở dải trang dưới canvas.
   const loose = api.pageId() === PAPER_ITEM_ID;
-  const showPages = !invitation && !loose;
   // Người nhận, người gửi và lời nhắn là việc chính của người dùng phổ thông: luôn mở sẵn ở đầu bảng.
   const details = section(t('cardStudio.sendNotice.details'),
     ...['recipientName', 'senderName', 'message'].map(key => set.add(bindingInput(key, api))),
@@ -153,7 +148,7 @@ function cardPanel(api, set) {
   return [
     loose ? button(t('cardStudio.paper.back'), () => api.showTab('loose-paper')) : details,
     insert,
-    showPages ? pageTools(api, set) : invitation ? transitionTools(api, set) : null,
+    invitation ? transitionTools(api, set) : null,
   ];
 }
 
@@ -487,4 +482,4 @@ function customPagePanel(api, set) {
   ];
 }
 
-export { cardPanel, shapesPanel, cardUtilitiesPanel, layersPanel, customPagePanel, cardPaperPanel, cardItemPanel, replyPanel };
+export { pageSettings, cardPanel, shapesPanel, cardUtilitiesPanel, layersPanel, customPagePanel, cardPaperPanel, cardItemPanel, replyPanel };

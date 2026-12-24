@@ -1,3 +1,10 @@
+## Unreleased - Studio: dải trang dưới canvas, thanh công cụ nổi, gõ chữ ngay trên thiệp (2026-12-24)
+
+- Thiệp chúc nhiều trang có dải ảnh thu nhỏ từng trang ngay dưới canvas: bấm ảnh để chuyển trang (vẫn ở nhóm đang soạn, ví dụ Thiết kế hay Thành phần), nút Thêm trang và Tùy chọn trang (đổi tên, đổi thứ tự, nhân bản, xoá, thêm trang theo mẫu, hiệu ứng chuyển trang). Bảng Nội dung không còn phần quản lý trang. Thiệp mời giữ dải trang chi tiết như cũ.
+- Khi chọn một phần tử trên thiệp, thanh công cụ nổi hiện ngay dưới phần tử với thao tác hay dùng của đúng loại đó: chữ có Sửa chữ, Đậm, Nghiêng, chữ nhỏ hơn/lớn hơn; khung ảnh có Đổi ảnh; mọi phần tử có Nhân bản, Xoá và nút ⋮ cho các thao tác còn lại (lên trên, xuống dưới, ẩn, khoá, nhóm) như trước.
+- Nhấp đúp vào chữ (hoặc nhấn Enter khi đang chọn đoạn chữ) để gõ thẳng trên thiệp. Esc, Ctrl+Enter, Enter ở tên một dòng hoặc nhấp ra ngoài là xong. Kéo thả phần tử giữ nguyên như cũ. Tên người nhận, tên người gửi và lời nhắn gõ trên thiệp ghi vào thông tin gửi thiệp; chữ uốn cong và ngày giờ sự kiện vẫn sửa ở bảng bên.
+- Hoàn tác hoạt động với mọi thay đổi trên. Dùng được ở chế độ sáng, tối và trên điện thoại (nút Chọn nhiều và thu phóng nhích lên trên dải trang). Có thêm chữ vi/en nên deploy Railway trước, rồi tới Hostinger. Không đổi database.
+
 ## Unreleased - Studio: Thiết kế một cấp, thông tin gửi thiệp mở sẵn, Tiện ích rõ hơn (2026-12-24)
 
 - Thông tin gửi thiệp (tên người nhận, tên người gửi, lời nhắn và cách gửi) luôn mở sẵn ở đầu bảng Nội dung, không còn là mục gập phải bấm mới thấy.

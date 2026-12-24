@@ -27,6 +27,7 @@ import { PAPER_ITEM_ID, remapCardMedia } from '../../../shared/card-studio/model
 import { catalogSetAssetUrl } from '../../../shared/card-studio/templates.js';
 import { itemSections, sectionPicker } from './panels/section-picker.js';
 import { chooseGroup, currentGroup, designGroups } from './panels/panel-controls.js';
+import { pageStrip } from './page-strip.js';
 import { GIFT_BOX_PRIZES } from './panels/random-gift-panel.js';
 import { textShortcut } from './editing/text-toolbar.js';
 import { saleRibbon } from '../../card-plan/sale.js';
@@ -110,6 +111,8 @@ export class CardStudio {
   // Ba tab của khung thiết kế và dải trang của Nội dung chi tiết (Mục lục, trang có sẵn của mẫu, trang tự tạo).
   #stageButtons = [];
   #pageStrip = null;
+  // Dải ảnh thu nhỏ các trang dưới canvas (thiệp chúc nhiều trang).
+  #cardPages = null;
   #pageAdd = null;
   #pageTurn;
   #pageShape = '';
@@ -229,6 +232,19 @@ export class CardStudio {
   }
 
   // Phím tắt định dạng chữ (xem text-toolbar.js). Trả về true nếu đã xử lý.
+  // Đoạn chữ gõ thẳng trên thiệp: chữ tự do, hoặc tên người nhận/người gửi, lời nhắn (ghi vào thông tin gửi thiệp).
+  #inlineText(model) {
+    const binding = model.props.binding && model.props.binding !== 'none' ? model.props.binding : null;
+    if (!binding) return { value: model.props.text ?? '', max: 600, multiline: true,
+      write: value => this.#api.updateElement(model.id, item => { item.props.text = value; }, 'text', true) };
+    const document = this.#document();
+    if (!['recipientName', 'senderName', 'message'].includes(binding) || !document.bindings?.[binding]) return null;
+    // Người nhận lấy từ danh sách hoặc tự điền: tên không sửa tay được.
+    if (binding === 'recipientName' && this.#host.publishedEdit && (document.personalization?.mode ?? 'manual') !== 'manual') return null;
+    return { value: document.bindings[binding].value ?? '', max: binding === 'message' ? 1000 : 60, multiline: binding === 'message',
+      write: value => this.#api.updateBinding(binding, value) };
+  }
+
   #formatText(event) {
     const model = this.#selection && this.#pageDesign(this.#document().cardStudio).card.elements.find(item => item.id === this.#selection);
     if (model?.type !== 'text') return false;
@@ -268,7 +284,8 @@ export class CardStudio {
   #selectPage(id) {
     this.#pageId = id;
     this.#select(null);
-    this.#showTab('card');
+    // Đổi trang từ dải trang: giữ mục đang soạn trên thiệp chính (Giấy thiệp, Thành phần…); còn lại về Nội dung.
+    this.#showTab(CARD_TABS.has(this.#tab) && this.#tab !== 'details' ? this.#tab : 'card');
   }
 
   #safe(action) {
@@ -1010,7 +1027,10 @@ export class CardStudio {
       if (globalThis.confirm(t('cardStudio.ink.confirmClear'))) this.#changeInk([], 'erase');
     }, { signal: this.#signal });
     const inkInfo = html('div', 'cs-ink-info', this.#inkCount, this.#clearInk);
-    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, inkInfo, this.#buildZoom(), this.#nudgeRegion);
+    this.#cardPages = pageStrip({ api: this.#api, signal: this.#signal, assetUrl: this.#host.assetUrl,
+      text: element => cardText(this.#document(), element), onSelect: id => this.#selectPage(id) });
+    const canvas = html('section', 'cs-canvas', this.#buildCanvasTools(), this.#canvasView, inkInfo, this.#cardPages.element,
+      this.#buildZoom(), this.#nudgeRegion);
     setAttr(canvas, 'aria-label', message('cardStudio.canvas.label'));
     canvas.addEventListener('keydown', event => this.#zoomShortcut(event), { signal: this.#signal });
     this.#createViews();
@@ -1077,7 +1097,9 @@ export class CardStudio {
       signal: this.#signal, assetUrl: this.#host.assetUrl,
       text: element => cardText(this.#document(), element),
       placeholder: element => this.#api.placeholder(element),
-      labels: { canvas: t('cardStudio.canvas.card') },
+      labels: { canvas: t('cardStudio.canvas.card'), editText: t('cardStudio.text.inlineLabel') },
+      inlineText: model => this.#inlineText(model),
+      onFormat: (id, patch, key) => this.#api.updateElement(id, item => Object.assign(item.props, patch), key, key === 'size'),
       onInkChange: (ink, action) => this.#changeInk(ink, action),
       onInkLimit: reason => this.#host.onError(new Error(t(reason === 'split' ? 'cardStudio.ink.splitLimit' : 'cardStudio.ink.limit'))),
       onSelect: (id, ids) => (ids.length > 1 ? this.#selectMany(ids, { fromCanvas: true }) : this.#select(id, { fromCanvas: true })),
@@ -1095,10 +1117,12 @@ export class CardStudio {
       onPaste: sources => this.#api.paste(sources),
       onGroup: ids => this.#api.groupElements(ids),
       onUngroup: ids => this.#api.ungroupElements(ids),
+      // Nhấp đúp/Enter: gõ ngay trên thiệp; chữ chỉ sửa được ở bảng (uốn cong, ngày giờ sự kiện) thì đưa con trỏ về ô nhập.
       onEditText: id => {
+        if (this.#editor.editText(id)) return;
         this.#select(id);
         this.#setPanelCollapsed(false);
-        this.#panelBody.querySelector('textarea')?.focus();
+        this.#panelBody.querySelector('textarea, .cs-field input[data-card-binding], .cs-field input')?.focus();
       },
       // Khung ảnh (phần tử Khung ảnh và sticker khung): thả file vào khung, nhấp đúp để chọn ảnh,
       // Backspace/Delete gỡ ảnh để khung trở về ô chờ. Chỉ sticker khung nhận thêm video WebM.
@@ -1403,6 +1427,8 @@ export class CardStudio {
   #syncStages() {
     if (!this.#pageStrip) return;
     const design = this.#document().cardStudio;
+    this.#cardPages?.sync({ design: this.#pageDesign(design), document: this.#document(), current: this.#pageId,
+      visible: design.mode !== 'invitation' && this.#viewName() === 'card' && this.#pageId !== PAPER_ITEM_ID && !this.#customPage() });
     const active = stageOf(this.#tab);
     for (const button of this.#stageButtons) {
       if (button.dataset.stage === active) button.setAttribute('aria-current', 'page');

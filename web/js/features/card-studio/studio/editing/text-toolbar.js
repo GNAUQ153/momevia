@@ -20,6 +20,9 @@ const MARKS = Object.freeze([
   { key: 'strike', glyph: 'S', keys: ['shift', 'X'], active: props => Boolean(props.strike), patch: on => ({ strike: on }) },
   { key: 'uppercase', glyph: 'aA', keys: ['shift', 'K'], active: props => Boolean(props.uppercase), patch: on => ({ uppercase: on }) },
 ]);
+// Thanh công cụ nổi trên canvas dùng chung mốc định dạng và giới hạn cỡ chữ với bảng thuộc tính.
+export const TEXT_MARKS = MARKS;
+export const TEXT_LIMITS = LIMITS;
 const ALIGNS = Object.freeze([['left', 'L', 'cardStudio.text.alignLeft'], ['center', 'E', 'cardStudio.text.alignCenter'],
   ['right', 'R', 'cardStudio.text.alignRight']]);
 

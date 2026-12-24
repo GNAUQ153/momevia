@@ -6538,7 +6538,7 @@ body.is-designing:has(.cs-workspace) {
   padding-block: 2px;
 }
 
-.cs-content-panel .cs-settings-fold > summary {
+:is(.cs-content-panel, .cs-page-settings) .cs-settings-fold > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6547,11 +6547,11 @@ body.is-designing:has(.cs-workspace) {
   list-style: none;
 }
 
-.cs-content-panel .cs-settings-fold > summary::-webkit-details-marker {
+:is(.cs-content-panel, .cs-page-settings) .cs-settings-fold > summary::-webkit-details-marker {
   display: none;
 }
 
-.cs-content-panel .cs-settings-fold > summary::after {
+:is(.cs-content-panel, .cs-page-settings) .cs-settings-fold > summary::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -6561,7 +6561,7 @@ body.is-designing:has(.cs-workspace) {
   transform: rotate(45deg);
 }
 
-.cs-content-panel .cs-settings-fold[open] > summary::after {
+:is(.cs-content-panel, .cs-page-settings) .cs-settings-fold[open] > summary::after {
   transform: rotate(225deg);
 }
 
@@ -6674,7 +6674,7 @@ body.is-designing:has(.cs-workspace) {
   font-weight: 500;
 }
 
-.cs-selection-more::before,
+.cs-selection-bar,
 .cs-selection-menu {
   box-sizing: border-box;
   border: 1px solid #d8cfe6;
@@ -6683,32 +6683,273 @@ body.is-designing:has(.cs-workspace) {
   box-shadow: 0 3px 12px rgb(43 29 58 / 16%);
 }
 
-.cs-selection-more {
+/* Thanh công cụ nổi theo vùng chọn: nằm dưới phần tử (tay xoay ở phía trên). */
+.cs-selection-bar {
   position: absolute;
   z-index: 1100;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #533763;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
   touch-action: manipulation;
+  white-space: nowrap;
 }
 
-.cs-selection-more::before {
-  content: "";
-  position: absolute;
-  width: 21px;
-  height: 34px;
+.cs-selection-bar[hidden] {
+  display: none;
+}
+
+.cs-selection-bar__quick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cs-selection-bar__tool,
+.cs-selection-more {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
   border-radius: 8px;
+  background: transparent;
+  color: #533763;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cs-selection-more {
+  margin-inline-start: 2px;
+  box-shadow: inset 1px 0 #eee8f1;
+  border-radius: 0 8px 8px 0;
 }
 
 .cs-selection-more svg {
-  position: relative;
   stroke-width: 3.2;
+}
+
+.cs-selection-bar__mark {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cs-selection-bar__mark--italic {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.cs-selection-bar__tool[aria-pressed="true"] {
+  background: #efe7f8;
+  color: #3f1f6b;
+}
+
+.cs-selection-bar__tool.is-danger {
+  color: #a2243b;
+}
+
+.cs-selection-bar__tool:disabled {
+  opacity: .42;
+  cursor: default;
+}
+
+.cs-selection-bar button:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: -1px;
+}
+
+/* Gõ chữ ngay trên thiệp: con trỏ chữ, bôi đen được, khung chọn liền nét. */
+.cs-el__edit {
+  width: 100%;
+  min-height: 1em;
+  outline: none;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  caret-color: currentColor;
+  white-space: pre-wrap;
+}
+
+.cs-editor.is-text-editing .cs-selection {
+  outline-style: solid;
+}
+
+/* Dải trang dưới canvas (thiệp chúc nhiều trang); chừa bên phải cho thanh thu phóng. */
+.cs-card-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 252px 8px 12px;
+  border-top: 1px solid #efe8f4;
+  background: #ffffff;
+}
+
+.cs-card-pages[hidden] {
+  display: none;
+}
+
+.cs-card-pages__list {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.cs-card-pages__page {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e2d9ec;
+  border-radius: 6px;
+  background: #faf7fc;
+  cursor: pointer;
+}
+
+.cs-card-pages__page[aria-current="page"] {
+  border-color: #5631a4;
+  box-shadow: 0 0 0 2px #5631a4;
+}
+
+.cs-card-pages__thumb {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cs-card-pages__thumb > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.cs-card-pages__number {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-start: 3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgb(36 27 51 / 78%);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.cs-card-pages__page[aria-current="page"] .cs-card-pages__number {
+  background: #5631a4;
+}
+
+.cs-card-pages__add,
+.cs-card-pages__more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px dashed #d9cbee;
+  border-radius: 10px;
+  background: #f7f2fd;
+  color: #542c9f;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cs-card-pages__more {
+  border-style: solid;
+  border-color: #e6deed;
+  background: #ffffff;
+  color: #382b45;
+}
+
+.cs-card-pages__more[aria-expanded="true"] {
+  border-color: #5631a4;
+  background: #f4effa;
+}
+
+.cs-card-pages__add:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.cs-card-pages button:focus-visible {
+  outline: 3px solid var(--color-focus, #5939d0);
+  outline-offset: 2px;
+}
+
+.cs-card-pages__menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  max-height: min(70dvh, 560px);
+  margin: 0;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid #d8cfe6;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #382b45;
+  box-shadow: 0 12px 32px -12px rgb(43 29 58 / 40%);
+}
+
+.cs-card-pages__heading {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cs-page-settings {
+  display: grid;
+  gap: 12px;
+}
+
+/* Màn cảm ứng: nút thanh nổi cỡ ngón tay. */
+@media (pointer: coarse) {
+  .cs-selection-bar__tool,
+  .cs-selection-more {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Màn hẹp: nút dải trang chỉ còn biểu tượng (tên ở aria-label). Nút Chọn nhiều và thu phóng nổi trên canvas
+   nên nhích lên trên dải trang (margin cộng thêm vào khoảng cách đáy đang có). */
+@media (max-width: 860px) {
+  .cs-card-pages {
+    padding: 6px 8px;
+  }
+
+  .cs-canvas:has(> .cs-card-pages:not([hidden])) :is(.cs-tool--multi, .cs-zoom) {
+    margin-block-end: 76px;
+  }
+
+  .cs-card-pages__label {
+    display: none;
+  }
+
+  .cs-card-pages__add,
+  .cs-card-pages__more {
+    padding: 0 10px;
+  }
 }
 
 .cs-selection-menu {
@@ -6749,8 +6990,18 @@ body.is-designing:has(.cs-workspace) {
 
 @media (hover: hover) {
   .cs-insert-tools .cs-button:hover,
-  .cs-selection-menu button:enabled:hover {
+  .cs-selection-menu button:enabled:hover,
+  .cs-selection-bar button:enabled:hover {
     background: #f4effa;
+  }
+
+  .cs-card-pages__page:hover {
+    border-color: #b9a3dc;
+  }
+
+  .cs-card-pages__add:enabled:hover,
+  .cs-card-pages__more:hover {
+    background: #f0e8fb;
   }
 }
 

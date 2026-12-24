@@ -476,6 +476,14 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
       else await studio.locator('.cs-subnav select').selectOption(await entry.getAttribute('data-sub-tab'));
     };
     const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
+    // Chờ một điều kiện trên trang (ví dụ chữ trên canvas đổi sau khi hoàn tác).
+    const until = async (check, label) => {
+      for (let tries = 0; tries < 100; tries++) {
+        if (await check()) return;
+        await page.waitForTimeout(30);
+      }
+      assert.fail(label);
+    };
     // Lựa chọn dạng thả xuống: mở danh sách theo tên ô (nếu đang đóng).
     const openMenu = async label => {
       const trigger = panel.locator('.cs-field').filter({ has: page.getByText(label, { exact: true }) }).locator('.cs-choice-menu__trigger');
@@ -839,6 +847,55 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+v');
     await pastedCount(elementCount + 1);
     await page.keyboard.press('Delete');
+
+    // Thanh công cụ nổi theo phần đang chọn: chữ có Sửa chữ, Đậm, Nghiêng, cỡ chữ; Nhân bản và Xoá luôn có.
+    await studio.locator('.editor-save-status[data-tone="saved"]').waitFor();
+    const plain = (await read()).document.cardStudio.card.elements.find(item => item.type === 'text' && !item.locked && !item.hidden
+      && (!item.props.binding || item.props.binding === 'none') && !item.props.curve && item.props.text.trim());
+    assert(plain, 'Thiệp mẫu có một đoạn chữ tự do');
+    const plainNode = studio.locator(`.cs-editor .cs-el[data-element-id="${plain.id}"]`);
+    const words = async () => (await plainNode.innerText()).replace(/\s+/g, ' ').trim().toLowerCase();
+    await layers.locator('.cs-layer__name').filter({ hasText: plain.props.text.trim().slice(0, 32) }).first().press('Enter');
+    assert.equal(await selectedElement.getAttribute('data-element-id'), plain.id);
+    const bar = studio.locator('.cs-selection-bar');
+    await bar.waitFor();
+    assert.deepEqual(await bar.locator('[data-selection-tool]').evaluateAll(nodes => nodes.map(node => node.dataset.selectionTool)),
+      ['editText', 'bold', 'italic', 'sizeDown', 'sizeUp', 'duplicate', 'delete']);
+    const fontSize = () => plainNode.locator('.cs-el__text').evaluate(node => node.style.fontSize);
+    const sizeBefore = await fontSize();
+    await bar.getByRole('button', { name: 'Chữ lớn hơn', exact: true }).click();
+    await until(async () => await fontSize() === Math.min(200, Math.round(plain.props.size) + 2) + 'px', 'Tăng cỡ chữ từ thanh nổi');
+    await action('undo').click();
+    await until(async () => await fontSize() === sizeBefore, 'Hoàn tác cỡ chữ');
+    // Enter khi đang chọn đoạn chữ: gõ ngay trên thiệp (thanh nổi ẩn đi); Esc là xong, Hoàn tác trả lại chữ cũ.
+    const original = await words();
+    await studio.locator('.cs-editor').focus();
+    await page.keyboard.press('Enter');
+    const inline = studio.locator('.cs-el__edit');
+    await inline.waitFor();
+    assert.equal(await inline.evaluate(node => node.ownerDocument.activeElement === node), true);
+    assert.equal(await bar.isHidden(), true);
+    await page.keyboard.type('Chào QA');
+    await page.keyboard.press('Escape');
+    await inline.waitFor({ state: 'detached' });
+    assert.equal(await words(), 'chào qa');
+    assert.equal(await page.evaluate(() => globalThis.document.activeElement?.classList.contains('cs-editor')), true);
+    await bar.waitFor();
+    await action('undo').click();
+    await until(async () => await words() === original, 'Hoàn tác chữ gõ trên thiệp');
+    // Nhấp đúp vào chữ cũng mở chế độ gõ; nhấp ra ngoài thiệp là xong.
+    const plainBox = await plainNode.boundingBox();
+    await plainNode.dblclick({ position: { x: plainBox.width * .3, y: plainBox.height * .5 }, force: true });
+    await inline.waitFor();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' 2');
+    await studio.locator('.cs-canvas__tools').click({ position: { x: 4, y: 4 } });
+    await inline.waitFor({ state: 'detached' });
+    assert.equal(await words(), original + ' 2');
+    await action('undo').click();
+    await until(async () => await words() === original, 'Hoàn tác chữ gõ sau khi nhấp đúp');
+    await studio.locator('.cs-editor').focus();
+    await page.keyboard.press('Escape');
 
     // Chọn nhiều: Ctrl+A chọn mọi phần tử, Ctrl+G gom nhóm (một bước hoàn tác), nhấn vào phần tử trong nhóm là chọn cả nhóm.
     await page.keyboard.press('Control+a');
@@ -1677,8 +1734,27 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     assert((await read()).document.cardStudio.items.photo.x > 0);
     await shot(page, 'studio-open-envelope.png');
 
+    // Trang của thiệp chúc quản lý ở dải ảnh thu nhỏ dưới canvas, không còn trong bảng Nội dung.
     await openPanel('card');
-    await panel.getByText('Thêm trang', { exact: true }).waitFor();
+    const pageStrip = studio.locator('.cs-card-pages');
+    await pageStrip.waitFor();
+    assert.equal(await panel.getByText('Thêm trang', { exact: true }).count(), 0);
+    const pageCount = await pageStrip.locator('[data-page]').count();
+    await pageStrip.locator('[data-page-add]').click();
+    const addedPage = pageStrip.locator('[data-page]').nth(pageCount);
+    await addedPage.locator('.cs-card').waitFor();
+    assert.equal(await addedPage.getAttribute('aria-current'), 'page');
+    assert.equal(await addedPage.getAttribute('aria-label'), 'Trang ' + (pageCount + 1));
+    assert.equal(await tab('card').getAttribute('aria-current'), 'true', 'Thêm trang vẫn ở nhóm đang mở');
+    await pageStrip.locator('[data-page-settings]').click();
+    const pageMenu = studio.locator('.cs-card-pages__menu');
+    await pageMenu.getByLabel('Tên trang', { exact: true }).fill('Trang QA');
+    await pageStrip.locator('[data-page][aria-label="Trang ' + (pageCount + 1) + ': Trang QA"]').waitFor();
+    await pageMenu.getByRole('button', { name: 'Xóa trang', exact: true }).click();
+    await until(async () => await pageStrip.locator('[data-page]').count() === pageCount, 'Xoá trang từ Tùy chọn trang');
+    await page.keyboard.press('Escape');
+    await pageStrip.locator('[data-page]').first().click();
+    assert.equal(await pageStrip.locator('[data-page]').first().getAttribute('aria-current'), 'page');
     // Tiện ích trên thiệp nằm ở nhóm Tiện ích; thêm xong bảng thuộc tính hiện ngay tại đó.
     await openPanel('card', 'card-utilities');
     await panel.locator('[data-utility="schedule"]').click();

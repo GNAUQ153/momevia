@@ -528,7 +528,7 @@ html[data-color-mode="dark"] .cs-studio__tools :is(.cs-plan-badge, .cs-ambient-o
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] :is(.cs-topbar, .cs-studio__tools, .cs-canvas__tools, .cs-zoom) {
+html[data-color-mode="dark"] :is(.cs-topbar, .cs-studio__tools, .cs-canvas__tools, .cs-zoom, .cs-card-pages) {
   --cs-ink: var(--mode-text);
   --cs-muted: var(--mode-muted);
   --cs-line: var(--mode-line);
@@ -609,6 +609,43 @@ html[data-color-mode="dark"] .cs-topbar .cs-top-button:not(.is-primary):hover {
   background: var(--mode-active);
   border-color: var(--mode-link);
   color: var(--mode-text);
+}
+
+/* Dải trang dưới canvas và bảng Tùy chọn trang (bảng nổi dùng chung ô nhập, nút của bảng bên). */
+html[data-color-mode="dark"] .cs-studio :is(.cs-card-pages, .cs-card-pages__menu) {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-card-pages :is(.cs-card-pages__more, .cs-button:not(.is-primary), .cs-icon-button, .cs-field select) {
+  background-color: var(--mode-raised);
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-card-pages .cs-card-pages__add {
+  background: var(--mode-active);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-card-pages :is(.cs-card-pages__more[aria-expanded="true"], .cs-card-pages__more:hover, .cs-card-pages__add:enabled:hover, .cs-button:not(.is-primary):hover, .cs-icon-button:hover) {
+  background: var(--mode-active);
+  border-color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-card-pages .cs-card-pages__page {
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] .cs-card-pages .cs-card-pages__page[aria-current="page"] {
+  border-color: var(--mode-link);
+  box-shadow: 0 0 0 2px var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-card-pages__menu .cs-section h3 {
+  color: var(--mode-muted);
 }
 
 /* Hàng nút Thiết kế là một khối phân đoạn: nút chưa chọn trong suốt như ở chế độ sáng. */

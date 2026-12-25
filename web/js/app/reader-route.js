@@ -2,6 +2,7 @@ import { trackRecipientOpen } from '../features/analytics/journey.js';
 import { readRecipientSession, requestReader } from '../features/gifts/reader-request.js';
 import { api } from '../core/api.js';
 import { text } from '../core/i18n.js';
+import { isModuleLoadError } from '../core/module-load.js';
 import { icon } from '../ui/icons.js';
 
 export async function mountReaderRoute({
@@ -87,10 +88,11 @@ export async function mountReaderRoute({
   const poll = setInterval(recheck, 15000);
   lifetime.signal.addEventListener("abort", () => clearInterval(poll), { once: true });
   if (!isCurrent() || lifetime.signal.aborted) return;
-  const { mountCardPlayer, mountRetiredPlayer } = await import('../features/card-studio/player.js');
-  if (!isCurrent() || lifetime.signal.aborted) return;
-  document.body.classList.add("is-playing-gift");
-  const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
+  const preloads = document.getElementById('reader-player-preloads');
+  if (preloads instanceof HTMLTemplateElement) {
+    document.head.append(preloads.content);
+    preloads.remove();
+  }
   const card = Boolean(gift.documentSnapshot?.cardStudio);
   const invitation = card && gift.documentSnapshot.cardStudio.mode === 'invitation';
   // Gửi qua hộp thoại quyền truy cập: lựa chọn lúc xuất bản quyết định có hiện biểu mẫu.
@@ -99,14 +101,34 @@ export async function mountReaderRoute({
     (gift.deliveryMode || gift.recipientMode === 'self' || gift.documentSnapshot.cardStudio.event?.reply);
   const canSend = replyEnabled && gift.replyPermissions?.canSend;
   const canRead = replyEnabled && gift.replyPermissions?.canRead;
+  const canRsvp = invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false;
+  const optionalModuleError = error => {
+    if (!isModuleLoadError(error)) throw error;
+    return null;
+  };
+  const [{ mountCardPlayer, mountRetiredPlayer }, rsvpModule, replyModule] = await Promise.all([
+    import('../features/card-studio/player.js'),
+    canRsvp ? import('../features/replies/rsvp.js').catch(optionalModuleError) : null,
+    canSend || canRead ? import('../features/replies/card-reply.js').catch(optionalModuleError) : null,
+  ]);
+  if (!isCurrent() || lifetime.signal.aborted) return;
+  document.body.classList.add("is-playing-gift");
+  const correction = gift.eventVersion > 0 ? `<p role="status">${text('gift.correction.notice')}</p>` : '';
   // Thiệp Card Studio: lớp riêng để phông nền của thiệp phủ kín trang (CSS trong recipient-layout.css).
   main.innerHTML = `<section class="section recipient-section${card ? ' recipient-section--card' : ''}"><div class="container recipient-shell">${correction}<div id="canvas-public-player" class="recipient-player-host"></div></div></section>`;
   const host = document.getElementById("canvas-public-player");
-  const [rsvpModule, replyModule] = await Promise.all([
-    invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false ? import('../features/replies/rsvp.js') : null,
-    canSend || canRead ? import('../features/replies/card-reply.js') : null,
-  ]);
-  if (!isCurrent() || lifetime.signal.aborted) return;
+  const mountUnavailableResponse = container => {
+    const notice = document.createElement('p');
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = text(invitation ? 'system.error.request' : 'gift.reply.loadFailed');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn--outline';
+    retry.innerHTML = text('system.error.reload');
+    retry.addEventListener('click', () => location.reload(), { signal: lifetime.signal });
+    container.append(notice, retry);
+    return true;
+  };
   const single = gift.deliveryMode === 'single';
   let responseToken = single ? new URLSearchParams(query).get('r') : null;
   const mountRsvpHere = rsvpModule ? container => {
@@ -128,19 +150,19 @@ export async function mountReaderRoute({
       signal: lifetime.signal, onClosed: closed,
     });
     return true;
-  } : undefined;
+  } : canRsvp ? mountUnavailableResponse : undefined;
   // Giữ nguyên phạm vi link mời và mã từng người nhận khi đọc cũng như khi gửi.
   const replyEndpoint = giftEndpoint + '/replies' + (single ? shareQuery : query);
   let reloadReplies;
-  const mountReplyHere = canSend ? container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
+  const mountReplyHere = !canSend ? undefined : !replyModule ? mountUnavailableResponse : container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
     send: payload => api.post(replyEndpoint, payload, { signal: lifetime.signal }),
     onSent: () => reloadReplies?.(),
-  }) : undefined;
-  const mountReplyList = canRead ? container => {
+  });
+  const mountReplyList = !canRead ? undefined : !replyModule ? (canSend ? undefined : mountUnavailableResponse) : container => {
     reloadReplies = replyModule.mountReaderReplies(container, { signal: lifetime.signal, closed,
       load: () => api.get(replyEndpoint, { signal: lifetime.signal, cache: 'no-store' }),
     });
-  } : undefined;
+  };
   // Người nhận chia sẻ thiệp lên story: chỉ với thiệp mở bằng link thường (server xác nhận qua cờ shareable).
   const shareable = card && gift.shareable && gift.url;
   // compact: bản gọn nằm cùng hàng nút chuyển trang trong khung đọc thiệp nhiều trang.

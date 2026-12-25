@@ -17,7 +17,7 @@ import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
-import { ensureFullStyles } from '../core/client-styles.js';
+import { ensureFullStyles, readerStylesActive } from '../core/client-styles.js';
 import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
 import { cancelGuestReturn, clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
@@ -351,7 +351,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       keepAdmin.badges?.abort();
       keepAdmin.badges = new AbortController();
       void refreshAdminBadges(keepAdmin.root, api, AbortSignal.any([keepAdmin.life.signal, keepAdmin.badges.signal]));
-    } else if (!isHome) main.innerHTML = loadingPage();
+    } else if (!isHome || readerStylesActive()) main.innerHTML = loadingPage();
   }
   try {
     // Link mẫu/tạo từ mẫu Canvas cũ (đã gỡ): đổi URL ngay trong lần render này, không lồng thêm lần render khác.
@@ -381,7 +381,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (!isAuth && !(route === 'studio' && new URLSearchParams(location.search).get('login') === 'success')) cancelGuestReturn();
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
-    await ensureFullStyles(); if (generation !== renderGeneration) return;
+    await ensureFullStyles({ reader: route === 'g' && Boolean(id) }); if (generation !== renderGeneration) return;
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
     if (['login', 'register', 'recover', 'verify-email'].includes(route)) { await loadAuthViews(); if (generation !== renderGeneration) return; }

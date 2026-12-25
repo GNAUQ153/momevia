@@ -1352,7 +1352,7 @@ export class CardStudio {
       if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config });
       else mountCardReply(host, { gift: { deliveryMode: 'single' }, preview: true, config, signal });
     } : undefined;
-    this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true,
+    this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true, mountRsvpSample: mountRsvp,
       responsePage: true, mountResponse, text: element => cardText(document, element) });
     // Bản đồ cùng địa chỉ: đưa khung cũ sang chỗ mới. moveBefore (Chrome 133+) giữ nguyên trang đã tải;
     // trình duyệt chưa hỗ trợ thì dùng khung mới (tải lại một lần).

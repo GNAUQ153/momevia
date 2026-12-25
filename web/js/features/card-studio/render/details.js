@@ -3,7 +3,6 @@ import { soundtrackById } from '../../../shared/canvas/resources/soundtracks.js'
 import { CARD_SIZE, cardPages, cardRsvpEnabled, pageViewCard, visibleDetailBlocks } from '../../../shared/card-studio/index.js';
 import { applyCardResponseTheme, CardView } from './card.js';
 import { paperGeometry } from './paper/paper-shape.js';
-import { mountRsvp as mountRsvpSample } from '../../replies/rsvp.js';
 import { cssGradient, html } from './paint.js';
 import { updateCardCountdowns } from './paper/utilities.js';
 import { calendarFile } from './calendar-file.js';
@@ -149,7 +148,7 @@ export function detailsMode(design) {
 }
 
 // Studio hiển thị cùng mẫu hồi âm ở chế độ chỉ xem.
-function rsvpSample(config, signal) {
+function rsvpSample(config, signal, mountRsvpSample) {
   const sample = html('div', 'cs-detail__rsvp');
   mountRsvpSample(sample, { canRespond: true }, { signal, collectName: true, config });
   sample.inert = true;
@@ -184,7 +183,7 @@ function placeBody(block, event) {
  * Nội dung của từng khối. Trả null khi khối chưa có gì để hiện (trang người nhận bỏ qua khối đó;
  * Studio hiện gợi ý nhập liệu thay thế).
  */
-function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, urls, players, placeholders, publicView }) {
+function blockBody(block, design, { assetUrl, mountRsvp, mountReply, mountRsvpSample, signal, urls, players, placeholders, publicView }) {
   const event = design.event ?? {};
   const at = eventInstant(event);
   switch (block.type) {
@@ -305,7 +304,7 @@ function blockBody(block, design, { assetUrl, mountRsvp, mountReply, signal, url
       if (reply) mountReply(reply);
       if (!mounted && !reply) {
         if (!placeholders) return paragraph(block.text) ?? null;
-        return html('div', '', paragraph(block.text), rsvpSample(design.replyCard, signal));
+        return html('div', '', paragraph(block.text), rsvpSample(design.replyCard, signal, mountRsvpSample));
       }
       return html('div', '', paragraph(block.text), mounted ? host : null, reply);
     }
@@ -381,7 +380,7 @@ function customPage(design, page, { assetUrl, text, observers, cards, placeholde
  * `placeholders` (Studio) hiện gợi ý cho khối chưa có dữ liệu.
  * @returns {{ element: HTMLElement, dispose: () => void, setVisible: (visible: boolean) => void, empty: boolean }}
  */
-export function renderDetails(document, { assetUrl, mountRsvp, mountReply, placeholders = false, responsePage = false, mountResponse,
+export function renderDetails(document, { assetUrl, mountRsvp, mountReply, mountRsvpSample, placeholders = false, responsePage = false, mountResponse,
   publicView = false, recipientGift, text = element => element.props.text } = {}) {
   const design = document.cardStudio;
   const lifetime = new AbortController();
@@ -450,7 +449,7 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
     const reply = first && !replyMounted ? mountReply : undefined;
     if (reply) replyMounted = true;
     if (first && mountRsvp) rsvpMounted = true;
-    const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, signal: lifetime.signal,
+    const body = blockBody(block, design, { assetUrl, mountRsvp: first ? mountRsvp : undefined, mountReply: reply, mountRsvpSample, signal: lifetime.signal,
       urls, players, placeholders, publicView });
     if (!body && !placeholders) continue;
     // Khối câu chuyện là các chương đánh số; chương nền đậm dùng màu con dấu.
@@ -467,7 +466,7 @@ export function renderDetails(document, { assetUrl, mountRsvp, mountReply, place
   // Studio, chế độ tự thiết kế: xác nhận tham dự luôn được thêm ở cuối thiệp nên hiện mẫu ở đó.
   if (!responsePage && placeholders && pagesMode && !mountRsvp && cardRsvpEnabled(design)) {
     nodes.push(html('section', 'cs-detail cs-detail--rsvp', html('h2', 'cs-detail__title', t('cardStudio.details.block.rsvp.title')),
-      html('p', 'cs-detail__placeholder', t('cardStudio.details.mode.rsvpAuto')), rsvpSample(design.replyCard, lifetime.signal)));
+      html('p', 'cs-detail__placeholder', t('cardStudio.details.mode.rsvpAuto')), rsvpSample(design.replyCard, lifetime.signal, mountRsvpSample)));
   }
   if (mountRsvp && !rsvpMounted) {
     const host = html('div', 'cs-detail__rsvp');

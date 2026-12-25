@@ -28,7 +28,8 @@ function giftShareHtml(html, url, baseUrl, slug) {
   const canonical = !url.searchParams.has('invite') && !url.searchParams.has('r');
   const page = escapeHtml(new URL(`/g/${slug}`, baseUrl).href);
   const image = escapeHtml(new URL(`/api/gifts/gifts/${slug}/share-preview.jpg`, baseUrl).href);
-  return html.replace(/<!-- gift-share-meta([\s\S]*?)gift-share-meta -->/, (_, meta) => meta
+  return html.replace(/(<link id="app-fonts" rel="stylesheet" href=")[^"]+("[^>]*\bdata-reader-css="(\/assets\/app\/reader-[A-Z0-9]+\.css)"[^>]*>)/, '$1$3$2')
+    .replace(/<!-- gift-share-meta([\s\S]*?)gift-share-meta -->/, (_, meta) => meta
     .replace('{{GIFT_URL_META}}', canonical ? `<meta property="og:url" content="${page}" />` : '')
     .replace('{{GIFT_IMAGE_URL}}', image));
 }

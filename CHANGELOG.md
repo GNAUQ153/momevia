@@ -1,3 +1,10 @@
+## Unreleased - Ảnh chụp điện thoại cỡ lớn tải lên được và giữ nét trong Card Studio (2026-12-25)
+
+- Ảnh trên 16 triệu điểm ảnh hoặc rộng hơn 8192 px (ảnh 48–108 MP của nhiều điện thoại, ảnh panorama) bị báo "Ảnh quá lớn để chỉnh" khi tải vào khung ảnh, nhãn dán hay nền. Ảnh luôn được thu nhỏ trên máy trước khi tải lên nên giờ chỉ chặn ảnh trên 120 triệu điểm ảnh để giải mã an toàn.
+- Ảnh chụp trên 2 MB trong khung ảnh được lưu với cạnh dài 2560 px như trước PR #105 thay vì 1024 px, nên không còn mờ khi người nhận phóng to. Trình duyệt chưa mã hoá được WebP (Safari) dùng JPEG cho ảnh không trong suốt thay vì thu nhỏ PNG xuống rất bé.
+- Giới hạn tệp 25 MB chỉ áp cho chỗ tải ảnh của Card Studio; khung chỉnh ảnh của Creator lại thu nhỏ ảnh lớn như trước thay vì báo lỗi bằng câu chữ của Card Studio.
+- Test trình duyệt của Studio tải ảnh JPEG 6000×3000 và kiểm tra máy chủ lưu ảnh 2560×1280; kiểm tra khung chỉnh ảnh Creator mở được với tệp 26 MB.
+
 ## Unreleased - Gõ trên thiệp không còn cắt lời nhắn dài xuống 1000 ký tự (2026-12-25)
 
 - Card Studio cho lời nhắn dài tới 5000 ký tự, nhưng khi nhấp đúp hoặc nhấn Enter để gõ thẳng lên lời nhắn trên thiệp, ô gõ vẫn dùng giới hạn cũ 1000 ký tự. Chỉ cần gõ thêm một ký tự, lời nhắn dài hơn 1000 ký tự bị cắt bớt và bản đã cắt được tự lưu. Ô gõ trên thiệp giờ dùng chung giới hạn với ô Lời nhắn trong bảng Nội dung.

@@ -1066,17 +1066,44 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await page.keyboard.press('Control+v');
     assert.equal(await uploadedImage.getAttribute('src'), imageSource);
 
-    // Ảnh chụp quá 2 MB được thu nhỏ trên máy thành WebP rồi mới tải lên, thay vì báo lỗi.
-    const large = await sharp({ create: { width: 1200, height: 900, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 50 } } })
-      .png({ compressionLevel: 0 }).toBuffer();
-    assert(large.length > 2 * 1024 * 1024);
+    // Ảnh chụp quá 2 MB và quá 16 triệu điểm ảnh (như ảnh 48 MP của điện thoại) được thu nhỏ trên máy
+    // thành WebP cạnh dài 2560 px rồi mới tải lên, thay vì báo lỗi hay thu nhỏ xuống 1024 px.
+    const large = await sharp({ create: { width: 6000, height: 3000, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 12 } } })
+      .jpeg({ quality: 85 }).toBuffer();
+    assert(large.length > 2 * 1024 * 1024 && large.length < 25 * 1024 * 1024);
     await studio.locator(`.cs-editor .cs-el--image:has(img[src="${imageSource}"])`).first().click();
     const sent = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/assets'));
-    await panel.locator('input[type="file"][data-photo-upload]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: large });
+    await panel.locator('input[type="file"][data-photo-upload]').setInputFiles({ name: 'large.jpg', mimeType: 'image/jpeg', buffer: large });
     const resized = await sent;
     assert.equal(resized.headers()['content-type'], 'image/webp');
     // Máy chủ trả 413 cho ảnh quá 2 MB: nhận thành công nghĩa là ảnh đã được thu nhỏ đủ.
-    assert((await resized.response()).ok());
+    const resizedResponse = await resized.response();
+    assert(resizedResponse.ok());
+    const { asset: resizedAsset } = await resizedResponse.json();
+    assert.deepEqual([resizedAsset.width, resizedAsset.height], [2560, 1280]);
+    // Giới hạn 25 MB chỉ áp cho chỗ tải ảnh của Card Studio: khung chỉnh ảnh của Creator vẫn thu nhỏ tệp lớn rồi mở ra.
+    const creatorEditor = await page.evaluate(async () => {
+      const doc = globalThis.document;
+      const { editCreatorImage } = await import('/js/features/creator/image-editor.js');
+      const canvas = doc.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 48;
+      canvas.getContext('2d').fillRect(0, 0, 64, 48);
+      const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      // Bộ giải mã bỏ qua dữ liệu sau khối IEND: tệp 26 MB nhưng vẫn là ảnh PNG hợp lệ.
+      const file = new File([png, new Uint8Array(26 * 1024 * 1024)], 'creator-large.png', { type: 'image/png' });
+      const controller = new AbortController();
+      const result = editCreatorImage({ file, signal: controller.signal }).then(() => 'closed', error => error.message);
+      const started = Date.now();
+      while (!doc.querySelector('dialog.creator-image-editor[open]') && Date.now() - started < 15000) {
+        const settled = await Promise.race([result, new Promise(resolve => globalThis.setTimeout(resolve, 100))]);
+        if (settled) return settled;
+      }
+      const opened = Boolean(doc.querySelector('dialog.creator-image-editor[open]'));
+      controller.abort();
+      return opened ? 'opened:' + await result : 'not opened';
+    });
+    assert.equal(creatorEditor, 'opened:closed');
     await page.waitForFunction(source => [...globalThis.document.querySelectorAll('.cs-editor .cs-el--image.is-selected img')]
       .some(image => image.getAttribute('src')?.startsWith('/api/') && image.getAttribute('src') !== source), imageSource);
 

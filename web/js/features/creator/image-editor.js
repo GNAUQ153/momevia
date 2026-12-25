@@ -5,12 +5,20 @@ import { icon } from '../../ui/icons.js';
 export const CREATOR_IMAGE_BYTES = 2 * 1024 * 1024;
 export const CREATOR_IMAGE_TYPES = 'image/png,image/jpeg,image/webp';
 export const STUDIO_IMAGE_INPUT_BYTES = 25 * 1024 * 1024;
+// Ảnh luôn được thu nhỏ trước khi tải lên nên chỉ chặn ảnh quá lớn để giải mã an toàn trên máy
+// (ảnh chụp điện thoại hiện nay thường 48–108 triệu điểm ảnh, ảnh panorama rộng hơn 8192 px).
+const MAX_DECODE_PIXELS = 120_000_000;
+const MAX_DECODE_EDGE = 32_767;
+// Ảnh chụp trong khung ảnh: cạnh dài 2560 px vẫn nét khi người nhận phóng to, giống fit-image.js.
+const STUDIO_PHOTO_EDGE = 2560;
+// Máy chủ nhận tối đa 2 MB và mã hoá lại; WebP/JPEG sau khi mã hoá lại không lớn hơn, PNG thì có thể.
+const STUDIO_PHOTO_BYTES = Math.floor(1.6 * 1024 * 1024);
 
 const words = {
   title: ['Chỉnh ảnh trước khi thêm', 'Adjust image before adding'],
   preview: ['Ảnh sau khi cắt', 'Cropped image preview'],
   invalid: ['Chọn ảnh PNG, JPEG hoặc WebP hợp lệ, tối đa 2 MiB.', 'Choose a valid PNG, JPEG, or WebP image up to 2 MiB.'],
-  dimensions: ['Ảnh quá lớn để chỉnh. Hãy chọn ảnh tối đa 16 triệu điểm ảnh.', 'This image is too large to edit. Choose one with up to 16 megapixels.'],
+  dimensions: ['Ảnh quá lớn để xử lý. Hãy chọn ảnh tối đa 120 triệu điểm ảnh.', 'This image is too large to process. Choose one with up to 120 megapixels.'],
   encode: ['Chưa tạo được ảnh sau khi chỉnh. Hãy thử lại.', 'The adjusted image could not be created. Try again.'],
   ratio: ['Tỷ lệ cắt', 'Crop ratio'],
   original: ['Tỷ lệ gốc', 'Original ratio'],
@@ -68,7 +76,8 @@ async function decode(file, maxBytes) {
   let image;
   try { image = await createImageBitmap(file); }
   catch { throw new Error(label('invalid')); }
-  if (!image.width || !image.height || image.width > 8192 || image.height > 8192 || image.width * image.height > 16_000_000) {
+  if (!image.width || !image.height || image.width > MAX_DECODE_EDGE || image.height > MAX_DECODE_EDGE
+    || image.width * image.height > MAX_DECODE_PIXELS) {
     image.close();
     throw new Error(label('dimensions'));
   }
@@ -113,15 +122,30 @@ function draw(canvas, image, options, maxEdge) {
   ctx.drawImage(image, -image.width / 2, -image.height / 2);
 }
 
-async function encode(image, options, maxBytes, type = 'image/png') {
+const toBlob = (canvas, type) => new Promise(resolve => canvas.toBlob(resolve, type, .88));
+
+function transparent(canvas) {
+  const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  for (let index = 3; index < pixels.length; index += 4) if (pixels[index] < 255) return true;
+  return false;
+}
+
+async function encode(image, options, maxBytes, { type = 'image/png', edge = 1024 } = {}) {
   const canvas = document.createElement('canvas');
-  let edge = 1024;
+  let alpha = null;
   for (let attempt = 0; attempt < 5; attempt++) {
     draw(canvas, image, options, edge);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, type, .88));
+    let blob = await toBlob(canvas, type);
+    // Safari chưa mã hoá được WebP nên trả PNG: ảnh không trong suốt dùng JPEG để giữ độ nét trong cùng dung lượng.
+    if (blob && type === 'image/webp' && blob.type !== 'image/webp') {
+      alpha ??= transparent(canvas);
+      if (!alpha) blob = await toBlob(canvas, 'image/jpeg');
+    }
     if (!blob) break;
-    if (blob.size <= maxBytes) return blob;
-    edge = Math.max(1, Math.floor(Math.max(canvas.width, canvas.height) * Math.min(.9, Math.sqrt(maxBytes / blob.size) * .94)));
+    // Ảnh thay WebP bằng PNG có thể lớn lên khi máy chủ mã hoá lại: chừa một nửa giới hạn như trước.
+    const limit = type === 'image/webp' && blob.type === 'image/png' ? Math.min(maxBytes, CREATOR_IMAGE_BYTES / 2) : maxBytes;
+    if (blob.size <= limit) return blob;
+    edge = Math.max(1, Math.floor(Math.max(canvas.width, canvas.height) * Math.min(.9, Math.sqrt(limit / blob.size) * .94)));
   }
   throw new Error(label('encode'));
 }
@@ -130,9 +154,9 @@ export async function prepareStudioPhoto(file) {
   if (file.size <= CREATOR_IMAGE_BYTES) return file;
   const image = await decode(file, STUDIO_IMAGE_INPUT_BYTES);
   try {
-    // WebP giữ kênh trong suốt. Trình duyệt không hỗ trợ mã hoá WebP sẽ trả PNG.
+    // WebP giữ kênh trong suốt; trình duyệt không mã hoá được WebP dùng JPEG (ảnh trong suốt thì PNG).
     return await encode(image, { turn: 0, ratio: 'original', zoom: 1, horizontal: .5, vertical: .5 },
-      CREATOR_IMAGE_BYTES / 2, 'image/webp');
+      STUDIO_PHOTO_BYTES, { type: 'image/webp', edge: STUDIO_PHOTO_EDGE });
   } finally {
     image.close();
   }
@@ -145,7 +169,8 @@ export async function editCreatorImage({ file, signal, title, allowLibrary = fal
   let selected = file ?? await pickFile(signal);
   if (!selected || signal?.aborted) return null;
   // Ảnh chụp điện thoại thường quá 2 MB: thu nhỏ trên máy trước khi mở khung chỉnh.
-  if (selected.size > STUDIO_IMAGE_INPUT_BYTES) throw new Error(t('cardStudio.photo.inputLimit'));
+  // Giới hạn 25 MB chỉ dành cho chỗ tải ảnh của Card Studio; các chỗ khác vẫn thu nhỏ ảnh lớn như trước.
+  if (maxInputBytes > CREATOR_IMAGE_BYTES && selected.size > STUDIO_IMAGE_INPUT_BYTES) throw new Error(t('cardStudio.photo.inputLimit'));
   if (!CREATOR_IMAGE_TYPES.split(',').includes(selected.type) || (maxInputBytes <= CREATOR_IMAGE_BYTES && selected.size > CREATOR_IMAGE_BYTES)) {
     const { fitImageForUpload } = await import('../../ui/fit-image.js');
     selected = await fitImageForUpload(selected) ?? selected;

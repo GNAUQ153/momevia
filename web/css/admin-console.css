@@ -15,7 +15,6 @@
 /* 0. Khung quản trị riêng: header gọn của admin, không dải thông báo, footer hay nền lễ hội của trang khách.
    Trang thiết kế mẫu (is-designing) giữ khung soạn thảo như cũ. */
 body.is-admin:not(.is-designing) {
-  --header-row: 60px;
   background: var(--admin-page, #fbf9fd);
 }
 
@@ -34,25 +33,6 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   justify-content: flex-start;
   gap: 0.75rem;
   min-height: var(--header-row);
-  padding-inline: clamp(0.75rem, 2vw, 1.5rem);
-}
-
-#site-header .admin-header .brand-mark {
-  width: 40px;
-  height: 40px;
-}
-
-#site-header .admin-header__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: var(--admin-soft);
-  color: var(--admin-accent-deep);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 #site-header .admin-header .nav-actions {
@@ -104,31 +84,10 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
 @media (max-width: 400px) {
   #site-header .admin-header {
     gap: 0.35rem;
-    padding-inline: 0.5rem;
   }
 
   #site-header .admin-header .nav-actions {
     gap: 0.25rem;
-  }
-
-  #site-header .admin-header__badge {
-    padding-inline: 0.45rem;
-  }
-}
-
-/* 340px trở xuống: nhãn Quản trị chỉ còn biểu tượng khiên, tên vẫn đọc được bằng trình đọc màn hình. */
-@media (max-width: 340px) {
-  #site-header .admin-header__badge {
-    padding: 0.35rem;
-  }
-
-  #site-header .admin-header__badge > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 

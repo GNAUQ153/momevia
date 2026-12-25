@@ -1,3 +1,8 @@
+## Unreleased - Logo trang Quản trị đúng vị trí như trang khách (2026-12-26)
+
+- Header trang Quản trị dùng cùng khung căn giữa và cỡ logo như header trang khách, nên logo, tên momevia và các nút bên phải nằm đúng chỗ như khi xem trang khách ở mọi cỡ màn hình. Header admin cao bằng header khách; thanh bên và trang con vẫn bám ngay dưới header.
+- Bỏ nhãn "Quản trị" cạnh logo trong header admin. Lối vào trang Quản trị từ trang khách vẫn giữ nguyên.
+
 ## Unreleased - Nhận xét AI ngắn trong báo cáo Telegram (2026-12-25)
 
 - Báo cáo ngày và tuần gửi vào nhóm Telegram có thêm 2–3 câu "Nhận xét (AI)" do Claude Haiku 5.5 viết từ bảng số đã tính sẵn: thay đổi đáng chú ý nhất và liên hệ giữa các chỉ số. Bật bằng `OPS_REPORT_AI_ENABLED=true` và `ANTHROPIC_API_KEY`; tắt mặc định.

@@ -186,8 +186,8 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
     const nextHeaderKey = JSON.stringify([
       location.pathname, state.user?.name, state.user?.role, signedIn,
     ]);
-    // Khu quản trị có header riêng: không menu khách hàng, không đèn lễ hội, chỉ thương hiệu, nhãn Quản trị,
-    // lối về trang khách và các nút tài khoản. Trang thiết kế mẫu của admin vẫn dùng header này làm nguồn logo.
+    // Khu quản trị có header riêng: không menu khách hàng, không đèn lễ hội, chỉ thương hiệu,
+    // lối về trang khách và các nút tài khoản. Logo cùng khung .container và cỡ như header khách. Trang thiết kế mẫu của admin vẫn dùng header này làm nguồn logo.
     const adminView = adminActive && state.user?.role === "admin";
     header.classList?.toggle("site-header--admin", adminView);
     // Khung quản trị riêng: ẩn dải thông báo, footer và nền lễ hội của trang khách (xem admin-console.css).
@@ -197,13 +197,12 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
       disconnectExploreMenus?.();
       disconnectExploreMenus = null;
       header.innerHTML = `
-      <div class="nav-inner admin-header">
+      <div class="container wrap nav-inner admin-header">
         <a class="skip-link" href="#main">${text("shell.skip")}</a>
         <a class="brand" href="/admin" data-link ${attr("aria-label", "admin.workspace.overview")}>
           <img class="brand-mark" src="/assets/momevia-mark.webp" alt="" width="50" height="50" loading="lazy" />
           <span class="brand-name">momevia<span class="brand-period">.</span></span>
         </a>
-        <span class="admin-header__badge">${icon("shield", 15)} <span>${text("shell.nav.moderation")}</span></span>
         <div class="nav-actions">
           <a class="admin-header__site" href="/" data-link>${icon("external-link", 16)} <span>${text("admin.shell.viewSite")}</span></a>
           <button type="button" class="color-mode-toggle" data-action="toggle-color-mode" aria-pressed="${isDarkMode()}"

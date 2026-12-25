@@ -114,7 +114,7 @@ test('Admin pages get their own header without the customer menu, and leave it o
     globalThis.location = { pathname: '/admin/studio-catalog', hash: '' };
     layout.refreshNav();
     assert(classes.has('site-header--admin'));
-    assert.match(header.innerHTML, /class="nav-inner admin-header"/);
+    assert.match(header.innerHTML, /class="container wrap nav-inner admin-header"/);
     assert.match(header.innerHTML, /class="admin-header__site" href="\/"/);
     assert.doesNotMatch(header.innerHTML, /mobile-nav|nav-toggle|nav-explore-menu|festival-lights/);
     globalThis.location = { pathname: '/', hash: '' };

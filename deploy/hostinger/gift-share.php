@@ -26,6 +26,8 @@ if ($html === false) {
     exit;
 }
 if ($method === 'HEAD') exit;
+$html = preg_replace('~(<link id="app-fonts" rel="stylesheet" href=")[^"]+("[^>]*\bdata-reader-css="(/assets/app/reader-[A-Z0-9]+\.css)"[^>]*>)~',
+    '$1$3$2', $html, 1);
 $publicOrigin = $config['public_origin'];
 $slug = $matches[1];
 $canonical = isset($_GET['invite']) || isset($_GET['r']) ? '' :

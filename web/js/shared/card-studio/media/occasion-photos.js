@@ -50,3 +50,11 @@ const urls = {
 };
 export const occasionPhotoIds = Object.freeze(Object.keys(urls));
 export const occasionPhotoUrl = id => Object.hasOwn(urls, id) ? urls[id] : '';
+
+// Public sources only. Keep the original aspect ratio for the crop calculations.
+const recipientVariants = {
+  birthdayAlbum: { src: '/assets/occasion-photos/recipient/birthdayAlbum-baa13e9d2e62.webp', width: 416, height: 512, ratio: 900 / 1107 },
+  weddingPortrait: { src: '/assets/occasion-photos/recipient/weddingPortrait-cf64e6e8bd45.webp', width: 341, height: 512, ratio: 900 / 1350 },
+  weddingLetter: { src: '/assets/occasion-photos/recipient/weddingLetter-46a265fd5c49.webp', width: 512, height: 302, ratio: 1024 / 603 },
+};
+export const occasionPhotoVariant = id => Object.hasOwn(recipientVariants, id) ? recipientVariants[id] : null;

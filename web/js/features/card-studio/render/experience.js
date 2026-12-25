@@ -5,7 +5,7 @@ import { effectiveOpeningEffect, openingCardPage } from '../../../shared/card-st
 import { packagingPreset } from '../../../shared/card-studio/packaging.js';
 import { particleEngine } from '../../../engines/index.js';
 import { CardAmbience, playParticleFallback } from './ambience.js';
-import { CardView, cardPhotoUrl, mountReadingCard, readingMessages } from './card.js';
+import { CardView, cardPhotoUrl, mountReadingCard, readingMessages, recipientCardPhoto } from './card.js';
 import { bindCardBackgroundTap, CARD_TRANSITION_EASING, cardPose, cardTransitionOrigin } from './card-transition.js';
 import { paperGeometry } from './paper/paper-shape.js';
 import { bindPageSwipe, turnPage } from './paper/page-turn.js';
@@ -430,7 +430,7 @@ export class CardExperience {
     const inserts = envelopeInserts(this.#design, this.#options.assetUrl, itemButton);
     const paperInsert = (kind, model, width, edge) => {
       const card = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
-        publicView: Boolean(this.#quality), lazyPhotos: Boolean(this.#quality),
+        publicView: Boolean(this.#quality), lazyPhotos: Boolean(this.#quality), responsivePhotos: Boolean(this.#quality),
         photoPlaceholder: Boolean(this.#options.photoPlaceholder), text: element => this.#options.text(this.#document, element) });
       const render = () => card.render({ ...this.#design, card: model });
       if (this.#quality) this.#insertViews.push(card);
@@ -555,7 +555,8 @@ export class CardExperience {
     for (const element of card.elements) {
       if (photos.size >= limit) break;
       if (element.hidden || element.type !== 'image') continue;
-      const src = cardPhotoUrl(element.props, this.#options.assetUrl);
+      const variant = this.#quality && !this.#viewerZoomIndex ? recipientCardPhoto(element, this.element.ownerDocument) : null;
+      const src = variant?.src ?? cardPhotoUrl(element.props, this.#options.assetUrl);
       if (!src) continue;
       const image = this.element.ownerDocument.createElement('img');
       image.decoding = 'async';
@@ -577,7 +578,7 @@ export class CardExperience {
   #pagePhoto(id, consume = false) {
     const prepared = this.#preparedPage;
     if (!prepared || prepared.id !== id) return undefined;
-    if (consume) this.#preparedPage = null;
+    if (consume && !this.#quality) this.#preparedPage = null;
     return (elementId, src) => {
       const image = prepared.photos.get(elementId);
       if (image && image.getAttribute('src') === src && (!image.complete || image.naturalWidth)) {
@@ -755,6 +756,11 @@ export class CardExperience {
   #scaleCard() {
     for (const node of this.#inserts) {
       if (['card', 'paper'].includes(node.dataset.item)) node.style.setProperty('--card-scale', String(node.offsetWidth / CARD_SIZE.width));
+    }
+    for (const view of this.#insertViews) {
+      const item = view.element.parentElement?.parentElement;
+      const scale = Number(item?.style.getPropertyValue('--card-scale'));
+      if (scale > 0) view.updatePhotoScale(scale, false);
     }
   }
 
@@ -1777,7 +1783,6 @@ export class CardExperience {
     if (index < 0) index = 0;
     this.#pageId = pages[index].id;
     const takePhoto = this.#pagePhoto(this.#pageId, true);
-    if (this.#quality) this.#clearPreparedPage();
     // Thiệp mời: nội dung chi tiết nằm ngay dưới thiệp chính trong cùng khung cuộn.
     const details = this.#pageId !== PAPER_ITEM_ID && index === pages.length - 1
       ? this.#options.details?.() ?? null : null;
@@ -1794,9 +1799,10 @@ export class CardExperience {
     const model = pageViewCard(this.#design, this.#pageId);
     const text = element => this.#options.text(this.#document, element);
     const card = new CardView({ assetUrl: this.#options.assetUrl, text, interactive: true, onRsvp, takePhoto,
-      publicView: Boolean(this.#quality), recipientGift: this.#giftOptions() });
+      publicView: Boolean(this.#quality), responsivePhotos: Boolean(this.#quality && !this.#viewerZoomIndex), recipientGift: this.#giftOptions() });
     if (this.#quality) this.#viewerView = card;
     const holder = html('div', 'cs-viewer__card', card.render({ ...this.#design, card: model }));
+    if (this.#quality) this.#clearPreparedPage();
     const art = html('div', 'cs-viewer__art', holder);
     this.#readMessage?.remove();
     this.#readMessage = null;
@@ -1856,12 +1862,13 @@ export class CardExperience {
       bindPageSwipe(art, holder, pages, index, change, id => {
         const peek = new CardView({ assetUrl: this.#options.assetUrl, thumbnail: true,
           takePhoto: this.#quality ? undefined : this.#pagePhoto(id), lazyPhotos: Boolean(this.#quality),
-          publicView: Boolean(this.#quality),
+          publicView: Boolean(this.#quality), responsivePhotos: Boolean(this.#quality),
           text: element => this.#options.text(this.#document, element) });
         if (this.#quality) this.#peekView = peek;
         const model = pageViewCard(this.#design, id);
         const under = html('div', '', peek.render({ ...this.#design, card: model }));
-        this.#fitPage(under, model, art.getBoundingClientRect());
+        const scale = this.#fitPage(under, model, art.getBoundingClientRect());
+        peek.updatePhotoScale(scale, false);
         return under;
       }, page => this.#pageTransition(page), this.#quality ? () => this.#disposePeek() : undefined);
       // Trang người nhận (khung đọc không cuộn): nút chia sẻ nằm cùng hàng, nút chuyển trang thu gọn thành mũi tên tròn.
@@ -1979,6 +1986,7 @@ export class CardExperience {
       : art.getBoundingClientRect();
     if (scrolling && this.#viewerZoomIndex) art.style.maxHeight = `${Math.max(0, box.height)}px`;
     const scale = this.#fitPage(holder, pageViewCard(this.#design, this.#pageId), box, VIEWER_ZOOM_LEVELS[this.#viewerZoomIndex]);
+    this.#viewerView?.updatePhotoScale(scale, this.#viewerZoomIndex > 0);
     this.#shadeText();
     this.#viewerCard.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px');
   }
@@ -1987,8 +1995,12 @@ export class CardExperience {
     const art = this.#viewerCard.querySelector('.cs-viewer__art');
     if (!art || index < 0 || index >= VIEWER_ZOOM_LEVELS.length) return;
     if (index !== this.#viewerZoomIndex) this.#cancelZoom();
-    const anchorX = (art.scrollLeft + art.clientWidth / 2) / Math.max(art.scrollWidth, 1);
-    const anchorY = art.scrollTop / Math.max(art.scrollHeight - art.clientHeight, 1);
+    // The fitted public page has no scroll anchor to restore. Its first layout
+    // can wait until the zoom controls and the new page are both in place.
+    const anchor = index > 0 || !this.#quality ? {
+      x: (art.scrollLeft + art.clientWidth / 2) / Math.max(art.scrollWidth, 1),
+      y: art.scrollTop / Math.max(art.scrollHeight - art.clientHeight, 1),
+    } : null;
     this.#viewerZoomIndex = index;
     art.toggleAttribute('data-zoomed', index > 0);
     if (index > 0) {
@@ -2010,8 +2022,8 @@ export class CardExperience {
     if ((focused === less && less.disabled) || (focused === more && more.disabled)) fit.focus({ preventScroll: true });
     this.#fitViewer();
     if (index > 0) {
-      art.scrollLeft = anchorX * art.scrollWidth - art.clientWidth / 2;
-      art.scrollTop = anchorY * (art.scrollHeight - art.clientHeight);
+      art.scrollLeft = anchor.x * art.scrollWidth - art.clientWidth / 2;
+      art.scrollTop = anchor.y * (art.scrollHeight - art.clientHeight);
     }
   }
 

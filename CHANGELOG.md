@@ -1,3 +1,9 @@
+## Unreleased - Tối ưu mở và đọc thiệp trên điện thoại (2026-12-25)
+
+- Trang nhận thiệp tải ít tài nguyên hơn, ưu tiên ảnh mẫu phù hợp màn hình và tải ảnh gốc khi phóng to để giữ độ nét.
+- Cải thiện độ mượt khi mở thiệp, giữ nút đọc dễ chạm khi mở lại. Nếu phần hồi đáp hoặc RSVP tải lỗi, người nhận vẫn đọc được thiệp và có thể thử tải lại.
+- Cần cập nhật ứng dụng và gói web Hostinger cùng phiên bản để dùng CSS và tài nguyên mới. Không cần migration cơ sở dữ liệu.
+
 ## Unreleased - Gửi lại được mã xác minh và mã đặt lại mật khẩu qua relay Gmail trên Hostinger (2026-12-25)
 
 - Production đang tắt email tài khoản (trang Quên mật khẩu báo "Email khôi phục đang tạm tắt") vì Railway gói Hobby chặn SMTP nên backend không gửi thẳng tới Gmail được. Thêm `mail-relay.php` trên Hostinger: backend gửi thư qua HTTPS tới relay (dùng `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN` sẵn có, không sửa backend), relay gửi tiếp qua Gmail SMTP cổng 465 có TLS.

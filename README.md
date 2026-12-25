@@ -94,19 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Báo cáo ngày và tuần gửi vào nhóm Telegram có thêm 2–3 câu "Nhận xét (AI)" do Claude Haiku 5.5 viết từ bảng số đã tính sẵn: thay đổi đáng chú ý nhất và liên hệ giữa các chỉ số. Bật bằng `OPS_REPORT_AI_ENABLED=true` và `ANTHROPIC_API_KEY`; tắt mặc định.
-- AI không tính số. Backend tính sẵn cả tỷ lệ người làm thiệp đã gửi thiệp, doanh thu trung bình mỗi đơn và tỷ lệ người truy cập tạo tài khoản; nhận xét có con số không nằm trong bảng, quá dài, có thẻ HTML, bị từ chối hoặc gọi lỗi thì bị bỏ, báo cáo vẫn gửi như cũ. Chỉ gửi số tổng cho AI, không có tên, email hay mã thiệp.
-- Trang Quản trị → Vận hành hiện trạng thái nhận xét AI và lý do lần bị bỏ gần nhất; gửi thử báo có kèm nhận xét hay không. Bản xem trước không gọi AI để không tốn lượt.
-- Thêm thư viện `@anthropic-ai/sdk` 1.25.0. Test đơn vị kiểm bảng số gửi cho AI, cách kiểm con số, yêu cầu gửi đi (model, effort thấp, định dạng JSON) và các trường hợp AI từ chối, lỗi mạng hay bịa số.
+- Header trang Quản trị dùng cùng khung căn giữa và cỡ logo như header trang khách, nên logo, tên momevia và các nút bên phải nằm đúng chỗ như khi xem trang khách ở mọi cỡ màn hình. Header admin cao bằng header khách; thanh bên và trang con vẫn bám ngay dưới header.
+- Bỏ nhãn "Quản trị" cạnh logo trong header admin. Lối vào trang Quản trị từ trang khách vẫn giữ nguyên.
 
 **Các commit gần nhất trên `main`:**
 
+- `6f5507e` - fix(admin): align the admin header logo with the guest header and remove the admin badge (2026-12-26)
 - `94a2e10` - feat(ops): add a short AI commentary to Telegram reports with number checks (2026-12-25)
 - `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
 - `e1f6f2f` - fix(studio): play the chosen opening effect for recipients at the light quality level and enable layer copy and cut in Safari (2026-12-25)
 - `0fc6bb3` - fix(studio): accept large phone photos, keep uploaded photos at 2560 px and scope the 25 MB limit to Card Studio (2026-12-25)
 - `05ba0f1` - fix(studio): keep the full message limit when typing a long message on the card (2026-12-25)
-- `3c62ffc` - Merge pull request #106 from GNAUQ153:perf/mobile-recipient-card-20261225 (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

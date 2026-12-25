@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Backend gửi báo cáo vào nhóm Telegram lúc 08:00 giờ Việt Nam cho ngày hôm qua, và sáng thứ Hai cho tuần trước. Báo cáo gồm doanh thu, hoàn tiền (khi có), gói bán được (gói mới và mua thêm người), người gửi thiệp và số thiệp, người làm thiệp, tài khoản mới, lượt và người truy cập, kèm so sánh với kỳ trước. Số liệu do code tính từ cùng nguồn với trang Tổng quan và Hành trình, bỏ đơn thử và gói Admin cấp; tin nhắn không có tên hay email khách.
-- Bật bằng biến `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`. Cấu hình thiếu hoặc sai không làm Backend dừng, token không xuất hiện trong log hay lỗi. Migration 054 thêm bảng `ops_report_deliveries` đánh dấu kỳ đã gửi, để Backend khởi động lại hay hai bản chạy song song lúc deploy không gửi trùng; chưa có bảng thì không tự gửi. Gửi lỗi thì thử lại sau 5 phút, tối đa 3 lần.
-- Trang Quản trị → Vận hành có khung Báo cáo Telegram: trạng thái bot và bảng, xem trước báo cáo ngày hoặc tuần, nút gửi thử vào nhóm (cách nhau 30 giây) và 10 lần gửi gần nhất.
-- Số liệu Tổng quan theo ngày có thêm số đơn thật đã thanh toán và số gói mới (không gồm đơn thử). Hướng dẫn cài bot trong docs/OPERATIONS.md.
+- Báo cáo ngày và tuần gửi vào nhóm Telegram có thêm 2–3 câu "Nhận xét (AI)" do Claude Haiku 5.5 viết từ bảng số đã tính sẵn: thay đổi đáng chú ý nhất và liên hệ giữa các chỉ số. Bật bằng `OPS_REPORT_AI_ENABLED=true` và `ANTHROPIC_API_KEY`; tắt mặc định.
+- AI không tính số. Backend tính sẵn cả tỷ lệ người làm thiệp đã gửi thiệp, doanh thu trung bình mỗi đơn và tỷ lệ người truy cập tạo tài khoản; nhận xét có con số không nằm trong bảng, quá dài, có thẻ HTML, bị từ chối hoặc gọi lỗi thì bị bỏ, báo cáo vẫn gửi như cũ. Chỉ gửi số tổng cho AI, không có tên, email hay mã thiệp.
+- Trang Quản trị → Vận hành hiện trạng thái nhận xét AI và lý do lần bị bỏ gần nhất; gửi thử báo có kèm nhận xét hay không. Bản xem trước không gọi AI để không tốn lượt.
+- Thêm thư viện `@anthropic-ai/sdk` 1.25.0. Test đơn vị kiểm bảng số gửi cho AI, cách kiểm con số, yêu cầu gửi đi (model, effort thấp, định dạng JSON) và các trường hợp AI từ chối, lỗi mạng hay bịa số.
 
 **Các commit gần nhất trên `main`:**
 
+- `94a2e10` - feat(ops): add a short AI commentary to Telegram reports with number checks (2026-12-25)
 - `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
 - `e1f6f2f` - fix(studio): play the chosen opening effect for recipients at the light quality level and enable layer copy and cut in Safari (2026-12-25)
 - `0fc6bb3` - fix(studio): accept large phone photos, keep uploaded photos at 2560 px and scope the 25 MB limit to Card Studio (2026-12-25)
 - `05ba0f1` - fix(studio): keep the full message limit when typing a long message on the card (2026-12-25)
 - `3c62ffc` - Merge pull request #106 from GNAUQ153:perf/mobile-recipient-card-20261225 (2026-12-25)
-- `10ddede` - feat(mail): relay account email through Gmail SMTP from Hostinger because Railway Hobby blocks SMTP (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

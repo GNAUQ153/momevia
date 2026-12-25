@@ -98,6 +98,8 @@ Backend gửi số liệu tổng vào một nhóm Telegram. Báo cáo ngày cho 
 4. Đặt biến Railway `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`. Backend khởi động lại sau khi đổi biến.
 5. Vào **Quản trị → Vận hành → Báo cáo Telegram**, xem trước nội dung rồi bấm **Gửi thử vào nhóm**.
 
+**Nhận xét AI (tùy chọn).** Đặt `OPS_REPORT_AI_ENABLED=true` và `ANTHROPIC_API_KEY` (khóa tạo trong Claude Console, nên dùng một workspace riêng có giới hạn chi tiêu). Khi gửi vào nhóm, Backend gửi bảng số đã tính sẵn (chỉ số tổng, không tên hay email) cho Claude Haiku 5.5 (`claude-haiku-5-5`) và thêm 2–3 câu "Nhận xét (AI)" vào cuối báo cáo. AI không tính số: mọi con số trong nhận xét phải trùng một giá trị trong bảng, kể cả các chỉ số suy ra được tính sẵn (tỷ lệ người làm thiệp đã gửi thiệp, doanh thu trung bình mỗi đơn, tỷ lệ người truy cập tạo tài khoản). Nhận xét có số lạ, quá dài, có thẻ HTML, bị từ chối hoặc gọi lỗi (hết 12 giây, thử lại 1 lần) thì bị bỏ, báo cáo vẫn gửi như cũ và trang Vận hành ghi lý do. Bản xem trước trong Admin không gọi AI. Mỗi báo cáo tốn dưới một phần nghìn đô la (khoảng 1.000 token vào và vài trăm token ra) (giá Haiku 5.5: 0,10/0,50 USD mỗi triệu token vào/ra).
+
 Backend tự gửi từ 08:00 đến trước 12:00. Nếu khởi động lại trong khung giờ đó, Backend gửi bù đúng một lần. Gửi lỗi thì thử lại sau 5 phút, tối đa 3 lần mỗi tiến trình. Lỗi gần nhất hiện trong trang Vận hành. Cấu hình sai hoặc thiếu bảng 054 không làm Backend dừng: báo cáo chỉ không tự gửi. Máy chạy JSON (local) không tự gửi, chỉ gửi thử được. Lượt truy cập chỉ có khi thống kê hành trình bật trên MySQL. Thiếu số liệu thì tin nhắn ghi "–".
 
 ## Khôi phục tài khoản

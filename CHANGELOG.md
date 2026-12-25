@@ -1,3 +1,10 @@
+## Unreleased - Nhận xét AI ngắn trong báo cáo Telegram (2026-12-25)
+
+- Báo cáo ngày và tuần gửi vào nhóm Telegram có thêm 2–3 câu "Nhận xét (AI)" do Claude Haiku 5.5 viết từ bảng số đã tính sẵn: thay đổi đáng chú ý nhất và liên hệ giữa các chỉ số. Bật bằng `OPS_REPORT_AI_ENABLED=true` và `ANTHROPIC_API_KEY`; tắt mặc định.
+- AI không tính số. Backend tính sẵn cả tỷ lệ người làm thiệp đã gửi thiệp, doanh thu trung bình mỗi đơn và tỷ lệ người truy cập tạo tài khoản; nhận xét có con số không nằm trong bảng, quá dài, có thẻ HTML, bị từ chối hoặc gọi lỗi thì bị bỏ, báo cáo vẫn gửi như cũ. Chỉ gửi số tổng cho AI, không có tên, email hay mã thiệp.
+- Trang Quản trị → Vận hành hiện trạng thái nhận xét AI và lý do lần bị bỏ gần nhất; gửi thử báo có kèm nhận xét hay không. Bản xem trước không gọi AI để không tốn lượt.
+- Thêm thư viện `@anthropic-ai/sdk` 1.25.0. Test đơn vị kiểm bảng số gửi cho AI, cách kiểm con số, yêu cầu gửi đi (model, effort thấp, định dạng JSON) và các trường hợp AI từ chối, lỗi mạng hay bịa số.
+
 ## Unreleased - Báo cáo số liệu hằng ngày và hằng tuần vào nhóm Telegram (2026-12-25)
 
 - Backend gửi báo cáo vào nhóm Telegram lúc 08:00 giờ Việt Nam cho ngày hôm qua, và sáng thứ Hai cho tuần trước. Báo cáo gồm doanh thu, hoàn tiền (khi có), gói bán được (gói mới và mua thêm người), người gửi thiệp và số thiệp, người làm thiệp, tài khoản mới, lượt và người truy cập, kèm so sánh với kỳ trước. Số liệu do code tính từ cùng nguồn với trang Tổng quan và Hành trình, bỏ đơn thử và gói Admin cấp; tin nhắn không có tên hay email khách.

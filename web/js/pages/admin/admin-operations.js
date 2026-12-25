@@ -85,6 +85,13 @@ const telegramStates = {
 const storeStates = { mysql: 'admin.opsReport.storeMysql', memory: 'admin.opsReport.storeMemory', missing: 'admin.opsReport.storeMissing' };
 const deliveryStates = { sent: 'admin.opsReport.sent', sending: 'admin.opsReport.sending' };
 const kinds = { daily: 'admin.opsReport.daily', weekly: 'admin.opsReport.weekly' };
+const aiStates = { ready: 'admin.opsReport.aiReady', disabled: 'admin.opsReport.aiDisabled', unconfigured: 'admin.opsReport.aiUnconfigured' };
+// Lý do bỏ nhận xét AI gần nhất; mã khác hiện nguyên văn.
+const aiIssues = {
+  'unknown-number': 'admin.opsReport.aiIssueNumber', 'too-long': 'admin.opsReport.aiIssueLong', markup: 'admin.opsReport.aiIssueLong',
+  empty: 'admin.opsReport.aiIssueEmpty', 'api-401': 'admin.opsReport.aiIssueKey', 'api-403': 'admin.opsReport.aiIssueKey',
+  'api-429': 'admin.opsReport.aiIssueQuota', 'api-connection': 'admin.opsReport.aiIssueNetwork',
+};
 const hour = value => String(value).padStart(2, '0') + ':00';
 
 function reportView(state, kind) {
@@ -98,7 +105,10 @@ function reportView(state, kind) {
     <div class="admin-metric-grid">
     ${stat('admin.opsReport.telegram', text(telegramStates[state.telegram] || 'common.values.noData'))}
     ${stat('admin.opsReport.store', text(storeStates[state.store] || 'common.values.noData'))}
-    ${stat('admin.opsReport.schedule', text('admin.opsReport.scheduleValue', { from: hour(state.schedule.fromHour), until: hour(state.schedule.untilHour) }))}</div>
+    ${stat('admin.opsReport.schedule', text('admin.opsReport.scheduleValue', { from: hour(state.schedule.fromHour), until: hour(state.schedule.untilHour) }))}
+    ${stat('admin.opsReport.ai', text(aiStates[state.ai?.status] || 'common.values.noData'))}</div>
+    ${state.ai?.lastIssue ? `<p class="admin-ops-report__note">${text('admin.opsReport.aiIssue')} ${time(state.ai.lastIssue.at)}:
+      ${aiIssues[state.ai.lastIssue.reason] ? text(aiIssues[state.ai.lastIssue.reason]) : escapeHtml(state.ai.lastIssue.reason)}</p>` : ''}
     ${state.lastError ? `<p class="admin-ops-report__error" role="alert">${text('admin.opsReport.lastError')}
       ${time(state.lastError.at)}: ${escapeHtml(state.lastError.message)}</p>` : ''}
     <div class="admin-ops-report__toolbar">
@@ -108,6 +118,7 @@ function reportView(state, kind) {
     </div>
     <p data-ops-status role="status"></p>
     <h3>${text('admin.opsReport.preview')}</h3>
+    ${state.ai?.status === 'ready' ? `<p class="admin-ops-report__note">${text('admin.opsReport.aiPreviewNote')}</p>` : ''}
     <pre class="admin-ops-report__preview">${state.preview ? escapeHtml(state.preview) : text('admin.opsReport.previewUnavailable')}</pre>
     ${deliveries.length ? breakdown('admin.opsReport.history', ['admin.opsReport.kind', 'admin.opsReport.period', 'admin.opsReport.status',
       'admin.opsReport.time'], deliveries, false) : ''}`;
@@ -138,8 +149,17 @@ function mountOpsReport(host, { api, signal }) {
     button.disabled = true;
     setText(status, message('admin.opsReport.sending'));
     try {
-      await api.post('/auth/admin/ops-report/test', { kind }, { signal });
-      if (!signal.aborted) setText(status, message('admin.opsReport.testSent'));
+      const result = await api.post('/auth/admin/ops-report/test', { kind }, { signal });
+      if (signal.aborted) return;
+      setText(status, message(latest?.ai?.status !== 'ready' ? 'admin.opsReport.testSent'
+        : result?.comment ? 'admin.opsReport.testSentComment' : 'admin.opsReport.testSentNoComment'));
+      // Tải lại để hiện lý do khi nhận xét AI bị bỏ; giữ dòng trạng thái gửi thử.
+      if (latest?.ai?.status === 'ready' && !result?.comment) {
+        const kept = status.textContent;
+        await load();
+        const next = host.querySelector('[data-ops-status]');
+        if (next) next.textContent = kept;
+      }
     } catch {
       if (!signal.aborted) setText(status, message('admin.opsReport.testFailed'));
     } finally {

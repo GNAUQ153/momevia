@@ -62,6 +62,7 @@
     "format:check": "prettier --check src/modules/identity/mysql-auth-limits.mjs src/shared/operations-alerts.mjs src/shared/rate-limit.mjs src/modules/card-plans/export-csv.mjs web/js/shared/gift-password.js web/js/shared/card-studio/countdown.js web/js/shared/card-studio/random-gift.js src/modules/designs/persistence/mysql-assets.mjs src/modules/identity/auth-limits.mjs tests/unit/identity/credentials/auth-quota.test.mjs tests/unit/operations/operations-alerts.test.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@payos/node": "2.0.6",
     "fflate": "0.8.3",
     "moveable": "0.53.0",

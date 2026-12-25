@@ -5,9 +5,11 @@ import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datet
 import { requireAdminPermission } from '../admin-audit/index.mjs';
 import { REPORT_KINDS, formatReport, reportPeriod, vnHour, vnWeekday } from './report.mjs';
 import { createTelegramSender } from './telegram.mjs';
+import { createCommentator } from './commentary.mjs';
 
 export { formatReport, reportPeriod } from './report.mjs';
 export { createTelegramSender } from './telegram.mjs';
+export { createCommentator } from './commentary.mjs';
 
 // Gửi từ 08:00 đến trước 12:00 giờ Việt Nam; Backend khởi động lại trong khung này vẫn gửi bù đúng một lần.
 const SEND_FROM_HOUR = 8;
@@ -54,7 +56,8 @@ export function createDeliveryStore(mode, mysqlClient) {
  * @param {{ periodSeries: (days:number, at:number) => Promise<any>, traffic?: ((from:string,to:string) => Promise<any>) | null,
  *   sender: any, deliveries: any, now?: () => number, warn?: (message:string) => void }} options
  */
-export function createOpsReports({ periodSeries, traffic = null, sender, deliveries, now = Date.now, warn = console.warn }) {
+export function createOpsReports({ periodSeries, traffic = null, sender, deliveries, commentator = { status: 'disabled' }, now = Date.now,
+  warn = console.warn }) {
   const failures = new Map();
   let timer = null;
   let running = null;
@@ -70,10 +73,13 @@ export function createOpsReports({ periodSeries, traffic = null, sender, deliver
     return { revenueVnd: sum('revenueVnd'), refundedVnd: sum('refundedVnd'), orders: sum('paidOrders'), newPlans: sum('newPlans'),
       gifts: sum('gifts'), senders, creators, accounts: sum('accounts'), visits: visits?.visits ?? null, visitors: visits?.visitors ?? null };
   }
-  async function compose(kind, at, options) {
+  // withComment: chỉ khi gửi vào nhóm (lịch hoặc gửi thử) mới gọi AI; xem trước trong Admin không tốn lượt gọi.
+  async function compose(kind, at, { test = false, withComment = false } = {}) {
     const period = reportPeriod(kind, at);
     const [current, previous] = await Promise.all([figures(period, period.days), figures(period.previous, period.days)]);
-    return { period, figures: current, ...formatReport(period, current, previous, options) };
+    const comment = withComment && commentator.status === 'ready'
+      ? await commentator.comment(period, current, previous, now()).catch(() => null) : null;
+    return { period, figures: current, comment, ...formatReport(period, current, previous, { test, comment }) };
   }
   async function deliver(kind, at) {
     const period = reportPeriod(kind, at);
@@ -89,7 +95,7 @@ export function createOpsReports({ periodSeries, traffic = null, sender, deliver
     storeMissing = false;
     if (!claimed) return;
     try {
-      const report = await compose(kind, at);
+      const report = await compose(kind, at, { withComment: true });
       await sender.send(report.html);
       await deliveries.sent(period.key, new Date(now()).toISOString());
       failures.delete(period.key);
@@ -136,7 +142,8 @@ export function createOpsReports({ periodSeries, traffic = null, sender, deliver
       const recent = await deliveries.recent().then(rows => ({ rows, ok: true }), () => ({ rows: [], ok: false }));
       const preview = await compose(kind, now()).then(report => report.text, () => null);
       return { telegram: sender.status, schedule: { fromHour: SEND_FROM_HOUR, untilHour: SEND_UNTIL_HOUR, weeklyOn: 'monday' },
-        store: recent.ok ? deliveries.mode : 'missing', deliveries: recent.rows, lastError, preview };
+        store: recent.ok ? deliveries.mode : 'missing', deliveries: recent.rows, lastError, preview,
+        ai: { status: commentator.status, lastIssue: commentator.lastIssue ?? null } };
     },
     async sendTest(actor, kind) {
       requireAdminPermission(actor, 'operations');
@@ -145,19 +152,20 @@ export function createOpsReports({ periodSeries, traffic = null, sender, deliver
       const at = now();
       if (at - lastTest < TEST_COOLDOWN_MS) throw localizedError(429, 'errors.rateLimit');
       lastTest = at;
-      const report = await compose(kind, at, { test: true });
+      const report = await compose(kind, at, { test: true, withComment: true });
       try { await sender.send(report.html); }
       catch (error) {
         lastError = { key: 'test:' + kind, at: new Date(now()).toISOString(), message: String(error?.message ?? 'error').slice(0, 200) };
         throw localizedError(502, 'errors.unavailable');
       }
-      return { sent: true };
+      return { sent: true, comment: Boolean(report.comment) };
     },
   };
 }
 
-export function createOpsReportModule({ env = process.env, mode, mysqlClient, periodSeries, traffic, send, now }) {
-  return createOpsReports({ periodSeries, traffic, sender: createTelegramSender(env, { send }), deliveries: createDeliveryStore(mode, mysqlClient), now });
+export function createOpsReportModule({ env = process.env, mode, mysqlClient, periodSeries, traffic, send, now, aiClient }) {
+  return createOpsReports({ periodSeries, traffic, sender: createTelegramSender(env, { send }), deliveries: createDeliveryStore(mode, mysqlClient),
+    commentator: createCommentator(env, { client: aiClient }), now });
 }
 
 export function registerOpsReportRoutes(router, { reports, resolveUser }) {

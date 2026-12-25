@@ -165,7 +165,7 @@ test('Admin: chỉ Admin vận hành xem trước và gửi thử; gửi thử c
   assert.equal(view.telegram, 'ready');
   assert.match(view.preview, /^Momevia · Báo cáo tuần/);
   await assert.rejects(reports.sendTest({ sub: 'u1', role: 'sender' }, 'daily'), error => error.status === 403);
-  assert.deepEqual(await reports.sendTest(admin, 'daily'), { sent: true });
+  assert.deepEqual(await reports.sendTest(admin, 'daily'), { sent: true, comment: false });
   assert.match(sent[0], /gửi thử từ Admin/);
   await assert.rejects(reports.sendTest(admin, 'daily'), error => error.status === 429);
   state.clock += 31_000;

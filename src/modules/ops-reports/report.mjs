@@ -46,9 +46,10 @@ export function change(current, previous) {
 /**
  * Soạn tin nhắn HTML cho Telegram (chỉ dùng thẻ b/i) và bản chữ thường để Admin xem trước.
  * figures/previous: { revenueVnd, refundedVnd, orders, newPlans, gifts, senders, creators, accounts, visits, visitors },
+ * comment: nhận xét ngắn đã kiểm (hoặc null),
  * giá trị null nghĩa là chưa có số liệu (bảng chưa có hoặc thống kê đang tắt).
  */
-export function formatReport(period, figures, previous, { test = false } = {}) {
+export function formatReport(period, figures, previous, { test = false, comment = null } = {}) {
   const days = period.days;
   const title = (days === 1 ? 'Báo cáo ngày ' : 'Báo cáo tuần ') + span(period, days);
   const versus = (days === 1 ? 'So với ngày ' : 'So với tuần ') + span(period.previous, days);
@@ -69,6 +70,8 @@ export function formatReport(period, figures, previous, { test = false } = {}) {
     line('Tài khoản mới', count(figures.accounts), 'accounts'),
     line('Lượt truy cập', count(figures.visits), 'visits'),
     line('Người truy cập', count(figures.visitors), 'visitors'),
+    // Nhận xét do AI viết (đã kiểm số khớp bảng); ghi rõ nguồn để người đọc phân biệt với số liệu.
+    ...(comment ? ['', `<b>Nhận xét (AI):</b> ${escapeHtml(comment)}`] : []),
     '',
     '<i>Giờ Việt Nam. Không gồm đơn thử và gói Admin cấp. "–" là chưa có số liệu.</i>',
   ];

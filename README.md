@@ -94,18 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang nhận thiệp tải ít tài nguyên hơn, ưu tiên ảnh mẫu phù hợp màn hình và tải ảnh gốc khi phóng to để giữ độ nét.
-- Cải thiện độ mượt khi mở thiệp, giữ nút đọc dễ chạm khi mở lại. Nếu phần hồi đáp hoặc RSVP tải lỗi, người nhận vẫn đọc được thiệp và có thể thử tải lại.
-- Cần cập nhật ứng dụng và gói web Hostinger cùng phiên bản để dùng CSS và tài nguyên mới. Không cần migration cơ sở dữ liệu.
+- Card Studio cho lời nhắn dài tới 5000 ký tự, nhưng khi nhấp đúp hoặc nhấn Enter để gõ thẳng lên lời nhắn trên thiệp, ô gõ vẫn dùng giới hạn cũ 1000 ký tự. Chỉ cần gõ thêm một ký tự, lời nhắn dài hơn 1000 ký tự bị cắt bớt và bản đã cắt được tự lưu. Ô gõ trên thiệp giờ dùng chung giới hạn với ô Lời nhắn trong bảng Nội dung.
+- Test trình duyệt của Studio thêm bước dán lời nhắn khoảng 1500 ký tự, gõ thêm trên thiệp và kiểm tra lời nhắn còn nguyên.
 
 **Các commit gần nhất trên `main`:**
 
+- `05ba0f1` - fix(studio): keep the full message limit when typing a long message on the card (2026-12-25)
 - `3c62ffc` - Merge pull request #106 from GNAUQ153:perf/mobile-recipient-card-20261225 (2026-12-25)
 - `10ddede` - feat(mail): relay account email through Gmail SMTP from Hostinger because Railway Hobby blocks SMTP (2026-12-25)
 - `b859b9c` - test(studio): wait for the selection bar to hide and the sticker animation to start before asserting (2026-12-25)
 - `e8f6fe1` - test(studio): wait only for the envelope and its frames when checking envelope zoom (2026-12-25)
 - `6f7d72e` - Merge pull request #105 from GNAUQ153/feat/wip-all-packages-20261224 (2026-12-25)
-- `c1975ca` - feat(studio): zoom only the envelope and keep background effects and corner buttons pinned to the canvas (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

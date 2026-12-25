@@ -94,18 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang người nhận bắt đầu ở mức hiển thị nhẹ và chỉ nâng mức sau 8–10 giây chạy mượt, nên người nhận mở thư ngay thường không thấy hộp bật (mức nhẹ bỏ hẳn) và hiệu ứng hạt chỉ còn 5 hạt. Hộp bật giờ chạy ở mọi mức trừ mức an toàn; hiệu ứng mở thư và bất ngờ trong thư có tối thiểu 12 hạt. Hoa bung ở mức nhẹ vẫn đổi sang mưa cánh hoa vàng vì không đủ ngân sách điểm ảnh, nay cũng có tối thiểu 12 hạt.
-- Safari chỉ bật lệnh Sao chép/Cắt/Dán khi có chữ được chọn, nên Cmd+C/Cmd+X trên lớp đang chọn (sticker, ảnh, chữ) có thể không làm gì. Studio giờ báo trước cho trình duyệt qua beforecopy/beforecut/beforepaste khi có lớp được chọn và không đang ở ô nhập chữ.
-- Test trình duyệt mới mở thiệp ở chế độ người nhận và kiểm tra hộp bật hiện ra ở mức nhẹ; test Studio kiểm tra các sự kiện before* được chặn mặc định khi chọn lớp và không bị chặn trong ô nhập.
+- Backend gửi báo cáo vào nhóm Telegram lúc 08:00 giờ Việt Nam cho ngày hôm qua, và sáng thứ Hai cho tuần trước. Báo cáo gồm doanh thu, hoàn tiền (khi có), gói bán được (gói mới và mua thêm người), người gửi thiệp và số thiệp, người làm thiệp, tài khoản mới, lượt và người truy cập, kèm so sánh với kỳ trước. Số liệu do code tính từ cùng nguồn với trang Tổng quan và Hành trình, bỏ đơn thử và gói Admin cấp; tin nhắn không có tên hay email khách.
+- Bật bằng biến `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`. Cấu hình thiếu hoặc sai không làm Backend dừng, token không xuất hiện trong log hay lỗi. Migration 054 thêm bảng `ops_report_deliveries` đánh dấu kỳ đã gửi, để Backend khởi động lại hay hai bản chạy song song lúc deploy không gửi trùng; chưa có bảng thì không tự gửi. Gửi lỗi thì thử lại sau 5 phút, tối đa 3 lần.
+- Trang Quản trị → Vận hành có khung Báo cáo Telegram: trạng thái bot và bảng, xem trước báo cáo ngày hoặc tuần, nút gửi thử vào nhóm (cách nhau 30 giây) và 10 lần gửi gần nhất.
+- Số liệu Tổng quan theo ngày có thêm số đơn thật đã thanh toán và số gói mới (không gồm đơn thử). Hướng dẫn cài bot trong docs/OPERATIONS.md.
 
 **Các commit gần nhất trên `main`:**
 
+- `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
 - `e1f6f2f` - fix(studio): play the chosen opening effect for recipients at the light quality level and enable layer copy and cut in Safari (2026-12-25)
 - `0fc6bb3` - fix(studio): accept large phone photos, keep uploaded photos at 2560 px and scope the 25 MB limit to Card Studio (2026-12-25)
 - `05ba0f1` - fix(studio): keep the full message limit when typing a long message on the card (2026-12-25)
 - `3c62ffc` - Merge pull request #106 from GNAUQ153:perf/mobile-recipient-card-20261225 (2026-12-25)
 - `10ddede` - feat(mail): relay account email through Gmail SMTP from Hostinger because Railway Hobby blocks SMTP (2026-12-25)
-- `b859b9c` - test(studio): wait for the selection bar to hide and the sticker animation to start before asserting (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

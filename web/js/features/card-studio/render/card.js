@@ -1,7 +1,7 @@
 import { letteringFonts } from '../../../shared/card-studio/media/fonts.js';
 import { detailPalettes } from '../../../shared/card-studio/details/detail-style.js';
 import { detailPaper } from './paper/detail-paper.js';
-import { occasionPhotoUrl } from '../../../shared/card-studio/media/occasion-photos.js';
+import { occasionPhotoUrl, occasionPhotoVariant } from '../../../shared/card-studio/media/occasion-photos.js';
 import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
 import { CARD_SIZE, cardTextLink } from '../../../shared/card-studio/index.js';
 import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/media/paper-prints.js';
@@ -16,6 +16,23 @@ import { t } from '../../../core/i18n.js';
 
 export function cardPhotoUrl(props, assetUrl) {
   return props.assetId ? assetUrl(props.assetId) : occasionPhotoUrl(props.occasionPhoto);
+}
+
+function coversPhoto(model, variant, scale, dpr) {
+  const pan = 1 + .16 * Math.abs((model.props.focusX ?? .5) - .5);
+  const cover = Math.max(model.width, model.height * variant.ratio) * (model.props.zoom ?? 1);
+  const pixels = Math.max(model.width * pan, cover) * scale * dpr;
+  return pixels <= variant.width && pixels / variant.ratio <= variant.height;
+}
+
+export function recipientCardPhoto(model, document) {
+  if (model.props.assetId) return null;
+  const variant = occasionPhotoVariant(model.props.occasionPhoto);
+  const viewport = document.defaultView;
+  if (!variant || !viewport) return null;
+  // Before layout, bound the scale by the viewport and the viewer's 16px bleed.
+  const scale = (viewport.innerWidth + 16) / CARD_SIZE.width;
+  return coversPhoto(model, variant, scale, viewport.devicePixelRatio) ? variant : null;
 }
 
 function cardLink(href) {
@@ -446,6 +463,7 @@ export function mountReadingCard(host, design, { assetUrl, text, messages, publi
 export class CardView {
   #fitObserver;
   #fitTargets = new Set();
+  #publicPhotos;
   #fonts;
   #fitFonts = () => { for (const node of this.#fitTargets) fitText(node); };
   #trackText = box => {
@@ -471,7 +489,7 @@ export class CardView {
    *   placeholder?: (element: object) => string, editing?: boolean, labels?: Record<string, string>,
    *   photoPlaceholder?: boolean, takePhoto?: (id: string, src: string) => HTMLImageElement | null,
    *   readingMessages?: Set<string>, interactive?: boolean, textLinks?: boolean,
-   *   publicView?: boolean, lazyPhotos?: boolean, recipientGift?: object }} options
+   *   publicView?: boolean, lazyPhotos?: boolean, responsivePhotos?: boolean, recipientGift?: object }} options
    * `photoPlaceholder`: ô ảnh/khung ảnh trống hiện cảnh trời mây. Mặc định chỉ khi đang chỉnh trong Studio;
    * bản thiệp thu nhỏ trong cảnh phong thư của Studio bật riêng để khớp với khung thiết kế.
    */
@@ -542,6 +560,7 @@ export class CardView {
   }
 
   dispose() {
+    this.#publicPhotos?.clear();
     this.#fitObserver?.disconnect();
     this.#fitObserver = undefined;
     this.#fitTargets.clear();
@@ -668,6 +687,16 @@ export class CardView {
     return Boolean(this.#options.photoPlaceholder ?? (this.#options.editing && !this.#options.thumbnail));
   }
 
+  updatePhotoScale(scale, zoomed) {
+    if (!this.#publicPhotos?.size) return;
+    const dpr = this.element.ownerDocument.defaultView.devicePixelRatio;
+    for (const [image, { model, variant, original }] of this.#publicPhotos) {
+      if (!zoomed && coversPhoto(model, variant, scale, dpr)) continue;
+      this.#publicPhotos.delete(image);
+      image.src = original;
+    }
+  }
+
   // Ảnh luôn nằm gọn trong khung của mẫu (cắt theo khung, không tràn lên hoạ tiết xung quanh).
   #photo(model) {
     const props = model.props;
@@ -679,7 +708,13 @@ export class CardView {
     const window = html('div', 'cs-photo__window');
     if (props.assetId || props.occasionPhoto) {
       const src = cardPhotoUrl(props, this.#options.assetUrl);
-      const image = this.#options.takePhoto?.(model.id, src) ?? document.createElement('img');
+      const variant = this.#options.responsivePhotos ? recipientCardPhoto(model, this.element.ownerDocument) : null;
+      const requested = variant?.src ?? src;
+      const image = this.#options.takePhoto?.(model.id, requested) ?? document.createElement('img');
+      if (variant) {
+        this.#publicPhotos ??= new Map();
+        this.#publicPhotos.set(image, { model, variant, original: src });
+      }
       if (props.opacity < 100) window.classList.add('is-translucent');
       image.fetchPriority = 'auto';
       if (this.#options.lazyPhotos) image.loading = 'lazy';
@@ -696,15 +731,30 @@ export class CardView {
       const setAspect = () => {
         if (image.naturalHeight) image.style.setProperty('--photo-ratio', String(image.naturalWidth / image.naturalHeight));
       };
-      if (image.complete) setAspect();
-      if (!image.naturalWidth) image.onload = setAspect;
+      if (variant) {
+        image.style.setProperty('--photo-ratio', String(variant.ratio));
+        image.style.aspectRatio = String(variant.ratio);
+      }
+      else {
+        if (image.complete) setAspect();
+        if (!image.naturalWidth) image.onload = setAspect;
+      }
+      const tryOriginal = () => {
+        if (!variant || image.getAttribute('src') === src || !this.#publicPhotos?.delete(image)) return false;
+        image.src = src;
+        return true;
+      };
       window.append(image);
       if (this.#options.publicView && this.#options.interactive) {
         const retry = html('button', 'cs-photo__retry', t('common.actions.retry'));
         retry.type = 'button';
         retry.hidden = true;
         retry.setAttribute('aria-label', t('cardStudio.packet.imageError'));
-        const failed = () => { retry.hidden = false; image.hidden = true; };
+        const failed = () => {
+          if (tryOriginal()) return;
+          retry.hidden = false;
+          image.hidden = true;
+        };
         image.addEventListener('error', failed);
         image.addEventListener('load', () => { retry.hidden = true; image.hidden = false; });
         retry.addEventListener('click', () => {
@@ -714,8 +764,8 @@ export class CardView {
         });
         if (image.complete && image.hasAttribute('src') && !image.naturalWidth) failed();
         window.append(retry);
-      }
-      if (src && image.getAttribute('src') !== src) image.src = src;
+      } else if (variant) image.addEventListener('error', tryOriginal);
+      if (requested && image.getAttribute('src') !== requested) image.src = requested;
     } else {
       // Chưa có ảnh: giữ nguyên khung (không bỏ vật phẩm), nền giấy nhạt. Trong Studio hiện cảnh trời mây
       // giống ô chờ của khung ảnh sticker để người dùng biết chỗ đặt ảnh.

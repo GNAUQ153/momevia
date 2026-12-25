@@ -211,16 +211,31 @@ export class CardStudio {
     }, { signal: this.#signal });
   }
 
+  // Studio nhận sao chép/cắt/dán khi focus nằm trong Studio (hoặc trang), không ở ô nhập và không có hộp thoại.
+  #ownsClipboard(event) {
+    const { target } = event;
+    const { ownerDocument } = this.element;
+    return !event.defaultPrevented && target instanceof Element
+      && (this.element.contains(target) || target === ownerDocument.body)
+      && this.#editor.element.isConnected && this.#viewName() !== 'envelope' && this.#tab !== 'draw'
+      && !target.closest(EDITABLE_FIELD)
+      && ![...ownerDocument.querySelectorAll(OPEN_DIALOG)].some(dialog => dialog.getClientRects().length);
+  }
+
   #clipboardShortcuts() {
+    // Safari chỉ bật lệnh Sao chép/Cắt/Dán (Cmd+C/X/V) khi có chữ được chọn, hoặc khi trang chặn mặc định
+    // ở beforecopy/beforecut/beforepaste. Chọn lớp trên thiệp không tạo vùng chọn chữ nên phải báo trước ở đây.
+    for (const type of ['beforecopy', 'beforecut', 'beforepaste']) {
+      globalThis.addEventListener(type, event => {
+        if (!this.#ownsClipboard(event)) return;
+        if (type !== 'beforepaste' && !this.#selectedIds.length) return;
+        event.preventDefault();
+      }, { signal: this.#signal });
+    }
     for (const type of ['copy', 'cut', 'paste']) {
       globalThis.addEventListener(type, event => {
-        const { target, clipboardData } = event;
-        const { ownerDocument } = this.element;
-        if (event.defaultPrevented || !clipboardData || !(target instanceof Element)
-          || (!this.element.contains(target) && target !== ownerDocument.body)
-          || !this.#editor.element.isConnected || this.#viewName() === 'envelope' || this.#tab === 'draw'
-          || target.closest(EDITABLE_FIELD)
-          || [...ownerDocument.querySelectorAll(OPEN_DIALOG)].some(dialog => dialog.getClientRects().length)) return;
+        const { clipboardData } = event;
+        if (!clipboardData || !this.#ownsClipboard(event)) return;
         if (this.#editor.handleClipboard(event) || type !== 'paste') return;
         const image = [...clipboardData.files].find(file => file.type.startsWith('image/'));
         if (image) {

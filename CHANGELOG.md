@@ -1,3 +1,9 @@
+## Unreleased - Người nhận thấy hiệu ứng mở thư người gửi đã chọn; Cmd+C/Cmd+X sao chép lớp trên Safari (2026-12-25)
+
+- Trang người nhận bắt đầu ở mức hiển thị nhẹ và chỉ nâng mức sau 8–10 giây chạy mượt, nên người nhận mở thư ngay thường không thấy hộp bật (mức nhẹ bỏ hẳn) và hiệu ứng hạt chỉ còn 5 hạt. Hộp bật giờ chạy ở mọi mức trừ mức an toàn; hiệu ứng mở thư và bất ngờ trong thư có tối thiểu 12 hạt. Hoa bung ở mức nhẹ vẫn đổi sang mưa cánh hoa vàng vì không đủ ngân sách điểm ảnh, nay cũng có tối thiểu 12 hạt.
+- Safari chỉ bật lệnh Sao chép/Cắt/Dán khi có chữ được chọn, nên Cmd+C/Cmd+X trên lớp đang chọn (sticker, ảnh, chữ) có thể không làm gì. Studio giờ báo trước cho trình duyệt qua beforecopy/beforecut/beforepaste khi có lớp được chọn và không đang ở ô nhập chữ.
+- Test trình duyệt mới mở thiệp ở chế độ người nhận và kiểm tra hộp bật hiện ra ở mức nhẹ; test Studio kiểm tra các sự kiện before* được chặn mặc định khi chọn lớp và không bị chặn trong ô nhập.
+
 ## Unreleased - Ảnh chụp điện thoại cỡ lớn tải lên được và giữ nét trong Card Studio (2026-12-25)
 
 - Ảnh trên 16 triệu điểm ảnh hoặc rộng hơn 8192 px (ảnh 48–108 MP của nhiều điện thoại, ảnh panorama) bị báo "Ảnh quá lớn để chỉnh" khi tải vào khung ảnh, nhãn dán hay nền. Ảnh luôn được thu nhỏ trên máy trước khi tải lên nên giờ chỉ chặn ảnh trên 120 triệu điểm ảnh để giải mã an toàn.

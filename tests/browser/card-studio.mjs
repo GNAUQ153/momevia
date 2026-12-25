@@ -13,6 +13,7 @@ import { checkGiftPasswordBrowser } from './gifts/gift-password.mjs';
 import { checkRecipientSwitch } from './gifts/recipient-switch.mjs';
 import { checkEnvelopePaper } from './card-studio/envelope-paper.mjs';
 import { checkPageTurn } from './card-studio/card-page-turn.mjs';
+import { checkRecipientOpening } from './card-studio/recipient-opening.mjs';
 import { checkMobileTools } from './card-studio/studio-mobile-tools.mjs';
 import { checkInkDrawing } from './card-studio/card-ink.mjs';
 import { checkGuestCard } from './card-studio/guest-card.mjs';
@@ -96,6 +97,7 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
   try {
     await checkEnvelopePaper(browser, base);
     await checkPageTurn(browser, base);
+    await checkRecipientOpening(browser, base);
     await checkInkDrawing(browser, base);
     const guestContext = await browser.newContext({ viewport: { width: 1400, height: 900 }, reducedMotion: 'reduce' });
     try { await checkGuestCard(await guestContext.newPage(), base); } finally { await guestContext.close(); }
@@ -1061,6 +1063,19 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
     await uploadedImage.waitFor();
     const imageSource = await uploadedImage.getAttribute('src');
     await studio.locator('.cs-editor .cs-el--image').filter({ has: page.locator('img') }).first().click();
+    // Safari chỉ phát copy/cut khi trang chặn mặc định beforecopy/beforecut (chọn lớp không tạo vùng chọn chữ);
+    // ô nhập chữ vẫn để trình duyệt tự xử lý.
+    const enablesClipboard = (type, selector) => page.evaluate(([type, selector]) => {
+      const doc = globalThis.document;
+      const target = selector ? doc.querySelector(selector) : doc.activeElement;
+      const event = new globalThis.Event(type, { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, [type, selector]);
+    assert.equal(await enablesClipboard('beforecopy'), true);
+    assert.equal(await enablesClipboard('beforecut'), true);
+    assert.equal(await enablesClipboard('beforepaste'), true);
+    assert.equal(await enablesClipboard('beforecopy', '.cs-panel input'), false);
     await page.keyboard.press('Control+x');
     await uploadedImage.waitFor({ state: 'detached' });
     await page.keyboard.press('Control+v');

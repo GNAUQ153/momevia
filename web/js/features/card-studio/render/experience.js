@@ -35,6 +35,10 @@ export { applyBackground } from './paint.js';
 // Phần trang kế tiếp ló lên dưới thiệp chính trong khung cuộn (px).
 const VIEWER_PEEK = 56;
 const VIEWER_ZOOM_LEVELS = [1, 1.25, 1.5, 2, 3];
+// Người nhận thường mở thư khi chất lượng còn ở mức nhẹ (chưa đủ 8–10 giây chạy mượt để nâng mức):
+// hiệu ứng mở thư người gửi đã chọn vẫn phải thấy rõ, nên có số hạt tối thiểu riêng.
+const OPENING_MIN_PARTICLES = 12;
+const openingParticles = budget => budget && (budget.particles ? Math.max(OPENING_MIN_PARTICLES, Math.floor(budget.particles / 2)) : 0);
 
 // Chỉ nền trống mới đưa người xem về phong thư. Không đóng khi kéo, cuộn
 // hoặc khi bắt đầu bấm trên nội dung rồi thả ở bên ngoài.
@@ -781,7 +785,8 @@ export class CardExperience {
     const kinds = !wrapped && selected !== 'none' ? [selected] : [];
     const packageEffect = wrapped && selected !== 'none' ? selected : null;
     const jackSelected = kinds.includes(JACK_IN_THE_BOX);
-    const jack = jackSelected && budget?.opening !== 'short' && !quiet && !reducedMotion();
+    // Hộp bật chỉ là một ảnh và vài chuyển động: chạy ở mọi mức trừ an toàn (mức này đã bỏ hiệu ứng mở thư).
+    const jack = jackSelected && !quiet && !reducedMotion();
     let jackAudio = jack && this.#design.openEffect.sound && !silent ? Symbol() : null;
     if (jackAudio) {
       try {
@@ -821,9 +826,10 @@ export class CardExperience {
     this.#effectPlayback?.abort();
     this.#effectPlayback = calm || (wrapped && !packageEffect) ? null : new AbortController();
     const signal = this.#effectPlayback?.signal;
-    const openingLimit = budget ? Math.max(1, Math.floor(budget.particles / 2)) : undefined;
+    const openingLimit = budget ? Math.max(1, openingParticles(budget)) : undefined;
     if (budget && signal && selected !== 'none') this.#holdOpeningBudget(signal);
     let flowerArtwork;
+    // Mức nhẹ không đủ ngân sách điểm ảnh cho hoa bung: thay bằng mưa cánh hoa vàng (luôn hiện được) với số hạt tối thiểu.
     if (budget && signal && budget.photos && isFlowerBloom(openingKind)) {
       this.#flowerPlayback = this.#effectPlayback;
       flowerArtwork = preloadFlowerTextures(budget, signal);
@@ -1154,7 +1160,7 @@ export class CardExperience {
     const playback = this.#effectPlayback;
     const signal = playback?.signal;
     const budget = this.#quality?.budget;
-    const limit = budget ? Math.floor(budget.particles / 2) : undefined;
+    const limit = budget ? openingParticles(budget) : undefined;
     if (!signal || signal.aborted || this.#still() || limit === 0) return;
     const design = { ...this.#design, openEffect: { ...this.#design.openEffect, kind } };
     const interval = budget?.opening === 'short' ? 110 : undefined;

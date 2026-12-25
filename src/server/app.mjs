@@ -34,6 +34,7 @@ import { createStudioFeatured, registerStudioFeaturedRoutes } from '../modules/s
 import { registerStudioResourceRoutes } from '../modules/studio-resources/index.mjs';
 import { isActiveAdmin } from '../modules/identity/sessions/account-policy.mjs';
 import { createCardPlanModule, registerCardPlanRoutes } from '../modules/card-plans/index.mjs';
+import { createOpsReportModule, registerOpsReportRoutes } from '../modules/ops-reports/index.mjs';
 
 const prefixes = [
   ['/api/auth', 'identity'],
@@ -187,6 +188,12 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   });
   modules.journey = { close: async () => { journeyRoutes.close(); await journey?.close(); } };
   journey?.start();
+  // Báo cáo định kỳ vào nhóm Telegram: dùng đúng số liệu của trang Tổng quan và thống kê truy cập.
+  const opsReports = createOpsReportModule({ mode: designs.profile.mode, mysqlClient, periodSeries: cardPlans.admin.periodSeries,
+    traffic: journey ? (from, to) => journey.traffic(from, to) : null });
+  modules.opsReports = { close: () => opsReports.close() };
+  registerOpsReportRoutes(identity.router, { reports: opsReports, resolveUser });
+  opsReports.start();
   modules.studio = { router: createStudioRouter({
     designs: designs.service, gifts: gifts.service, cardPlans: cardPlans.service, resolveUser, config,
   }) };

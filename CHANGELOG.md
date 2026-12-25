@@ -1,3 +1,11 @@
+## Unreleased - Báo cáo số liệu hằng ngày và hằng tuần vào nhóm Telegram (2026-12-25)
+
+- Backend gửi báo cáo vào nhóm Telegram lúc 08:00 giờ Việt Nam cho ngày hôm qua, và sáng thứ Hai cho tuần trước. Báo cáo gồm doanh thu, hoàn tiền (khi có), gói bán được (gói mới và mua thêm người), người gửi thiệp và số thiệp, người làm thiệp, tài khoản mới, lượt và người truy cập, kèm so sánh với kỳ trước. Số liệu do code tính từ cùng nguồn với trang Tổng quan và Hành trình, bỏ đơn thử và gói Admin cấp; tin nhắn không có tên hay email khách.
+- Bật bằng biến `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`. Cấu hình thiếu hoặc sai không làm Backend dừng, token không xuất hiện trong log hay lỗi. Migration 054 thêm bảng `ops_report_deliveries` đánh dấu kỳ đã gửi, để Backend khởi động lại hay hai bản chạy song song lúc deploy không gửi trùng; chưa có bảng thì không tự gửi. Gửi lỗi thì thử lại sau 5 phút, tối đa 3 lần.
+- Trang Quản trị → Vận hành có khung Báo cáo Telegram: trạng thái bot và bảng, xem trước báo cáo ngày hoặc tuần, nút gửi thử vào nhóm (cách nhau 30 giây) và 10 lần gửi gần nhất.
+- Số liệu Tổng quan theo ngày có thêm số đơn thật đã thanh toán và số gói mới (không gồm đơn thử). Hướng dẫn cài bot trong docs/OPERATIONS.md.
+- Test đơn vị kiểm tra kỳ báo cáo theo giờ Việt Nam, nội dung tin nhắn, cách gửi Telegram không lộ token, lịch gửi một lần mỗi kỳ, thử lại khi lỗi, thiếu bảng 054 và quyền Admin.
+
 ## Unreleased - Người nhận thấy hiệu ứng mở thư người gửi đã chọn; Cmd+C/Cmd+X sao chép lớp trên Safari (2026-12-25)
 
 - Trang người nhận bắt đầu ở mức hiển thị nhẹ và chỉ nâng mức sau 8–10 giây chạy mượt, nên người nhận mở thư ngay thường không thấy hộp bật (mức nhẹ bỏ hẳn) và hiệu ứng hạt chỉ còn 5 hạt. Hộp bật giờ chạy ở mọi mức trừ mức an toàn; hiệu ứng mở thư và bất ngờ trong thư có tối thiểu 12 hạt. Hoa bung ở mức nhẹ vẫn đổi sang mưa cánh hoa vàng vì không đủ ngân sách điểm ảnh, nay cũng có tối thiểu 12 hạt.

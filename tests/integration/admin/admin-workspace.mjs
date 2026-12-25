@@ -53,7 +53,8 @@ async function register(client, email, name) {
 async function assertBoundaries({ guest, sender, member, admin }) {
   for (const [actor, code] of [[guest, 401], [sender, 403], [member, 403], [admin, 200]]) {
     for (const url of [reviewPath, workflowPath, auditPath, '/api/designs/admin/journey', '/api/auth/admin/accounts',
-      '/api/designs/admin/studio-catalog?kind=set', '/api/auth/admin/operations', '/api/designs/admin/studio-featured']) {
+      '/api/designs/admin/studio-catalog?kind=set', '/api/auth/admin/operations', '/api/designs/admin/studio-featured',
+      '/api/auth/admin/ops-report?kind=daily']) {
       const response = await actor.get(url);
       assert.equal(response.status(), code, url);
       assert.match(response.headers()['cache-control'], /no-store/);
@@ -145,6 +146,16 @@ async function checkAdminViews(browser, ticketCode) {
     await page.locator(`nav.admin-workspace__nav a[href="${path}"]`).press('Enter');
     await assertNavigation(page, path, 'vi');
     await page.locator('.admin-workspace__content').getByText(visible, { exact: true }).first().waitFor();
+    // Báo cáo Telegram chưa cấu hình: hiện trạng thái, có bản xem trước và nút gửi thử bị khóa.
+    if (path === '/admin/operations') {
+      const report = page.locator('[data-ops-report]');
+      await report.getByText('Báo cáo Telegram', { exact: true }).waitFor();
+      await report.getByText('Chưa cấu hình', { exact: true }).waitFor();
+      await report.locator('.admin-ops-report__preview').getByText(/Momevia · Báo cáo ngày/).waitFor();
+      assert.equal(await report.getByRole('button', { name: 'Gửi thử vào nhóm' }).isDisabled(), true);
+      await report.locator('[data-ops-kind]').selectOption('weekly');
+      await report.locator('.admin-ops-report__preview').getByText(/Momevia · Báo cáo tuần/).waitFor();
+    }
   }
   await page.locator('nav.admin-workspace__nav a[href="/admin/accounts"]').press('Enter');
   await assertNavigation(page, '/admin/accounts', 'vi');
@@ -209,6 +220,7 @@ try {
     MVP_JOURNEY_STORAGE: '', MVP_JOURNEY_ENABLED: 'false',
     AUTH_REQUIRE_EMAIL_VERIFICATION: 'false', PASSWORD_BREACH_LOOKUP: 'false', DEMO_AUTH_ENABLED: 'false',
     RECOVERY_MAIL_URL: '', RECOVERY_MAIL_TOKEN: '', PAYMENT_ENABLED: 'false', PAYMENT_LIVE_ENABLED: 'false',
+    TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '',
     GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ZALO_APP_ID: '', ZALO_APP_SECRET: '',
     MYSQL_PASSWORD: '', JWT_SECRET: randomBytes(32).toString('hex'), INTERNAL_SERVICE_KEY: randomBytes(32).toString('hex'),
     TEST_ACCOUNT_ENABLED: 'true', TEST_ACCOUNT_NAME: 'Admin QA workspace', TEST_ACCOUNT_EMAIL: adminEmail,

@@ -44,3 +44,31 @@
     padding-inline: 0.18rem;
   }
 }
+
+/* Báo cáo Telegram trong trang Vận hành: thanh chọn loại báo cáo và khung xem trước. */
+.admin-ops-report__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+}
+
+.admin-ops-report__preview {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-panel-border);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.admin-ops-report__error {
+  margin-block-start: 0.75rem;
+  color: var(--error);
+}

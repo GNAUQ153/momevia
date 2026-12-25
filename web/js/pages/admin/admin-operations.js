@@ -1,4 +1,6 @@
-import { currentLocale, onLocaleChange, text } from '../../core/i18n.js';
+import { currentLocale, message, onLocaleChange, setText, text } from '../../core/i18n.js';
+import { escapeHtml } from '../../shared/locale.js';
+import { selectMarkup } from '../../ui/select.js';
 
 const components = {
   identity: 'admin.operations.identity', support: 'admin.operations.support', designs: 'admin.operations.designs',
@@ -76,6 +78,77 @@ function operationsView({ backend, mysql, storage, monitor, journey }) {
   </section>`;
 }
 
+// Báo cáo Telegram: trạng thái cấu hình, xem trước nội dung sẽ gửi và nút gửi thử vào nhóm.
+const telegramStates = {
+  ready: 'admin.opsReport.telegramReady', unconfigured: 'admin.opsReport.telegramUnconfigured', invalid: 'admin.opsReport.telegramInvalid',
+};
+const storeStates = { mysql: 'admin.opsReport.storeMysql', memory: 'admin.opsReport.storeMemory', missing: 'admin.opsReport.storeMissing' };
+const deliveryStates = { sent: 'admin.opsReport.sent', sending: 'admin.opsReport.sending' };
+const kinds = { daily: 'admin.opsReport.daily', weekly: 'admin.opsReport.weekly' };
+const hour = value => String(value).padStart(2, '0') + ':00';
+
+function reportView(state, kind) {
+  const deliveries = state.deliveries.map(row => {
+    const [type, date] = row.key.split(':');
+    return [kinds[type] || 'common.values.noData', escapeHtml(date ?? ''), text(deliveryStates[row.status] || 'common.values.noData'),
+      time(row.sentAt || row.claimedAt)];
+  });
+  return `<h2>${text('admin.opsReport.title')}</h2>
+    <p>${text('admin.opsReport.intro')}</p>
+    <div class="admin-metric-grid">
+    ${stat('admin.opsReport.telegram', text(telegramStates[state.telegram] || 'common.values.noData'))}
+    ${stat('admin.opsReport.store', text(storeStates[state.store] || 'common.values.noData'))}
+    ${stat('admin.opsReport.schedule', text('admin.opsReport.scheduleValue', { from: hour(state.schedule.fromHour), until: hour(state.schedule.untilHour) }))}</div>
+    ${state.lastError ? `<p class="admin-ops-report__error" role="alert">${text('admin.opsReport.lastError')}
+      ${time(state.lastError.at)}: ${escapeHtml(state.lastError.message)}</p>` : ''}
+    <div class="admin-ops-report__toolbar">
+      <label class="field"><span>${text('admin.opsReport.kind')}</span>${selectMarkup({ 'data-ops-kind': true }, Object.entries(kinds).map(([value, key]) =>
+          `<option value="${value}"${value === kind ? ' selected' : ''}>${text(key)}</option>`).join(''))}</label>
+      <button class="btn btn--outline" type="button" data-ops-test${state.telegram === 'ready' ? '' : ' disabled'}>${text('admin.opsReport.sendTest')}</button>
+    </div>
+    <p data-ops-status role="status"></p>
+    <h3>${text('admin.opsReport.preview')}</h3>
+    <pre class="admin-ops-report__preview">${state.preview ? escapeHtml(state.preview) : text('admin.opsReport.previewUnavailable')}</pre>
+    ${deliveries.length ? breakdown('admin.opsReport.history', ['admin.opsReport.kind', 'admin.opsReport.period', 'admin.opsReport.status',
+      'admin.opsReport.time'], deliveries, false) : ''}`;
+}
+
+function mountOpsReport(host, { api, signal }) {
+  let kind = 'daily';
+  let latest;
+  const render = () => { if (latest && !signal.aborted) host.innerHTML = reportView(latest, kind); };
+  async function load() {
+    host.innerHTML = `<h2>${text('admin.opsReport.title')}</h2><p role="status">${text('system.loading')}</p>`;
+    try {
+      latest = await api.get('/auth/admin/ops-report?kind=' + kind, { signal });
+      render();
+    } catch {
+      if (!signal.aborted) host.innerHTML = `<h2>${text('admin.opsReport.title')}</h2><p role="alert">${text('admin.opsReport.unavailable')}</p>`;
+    }
+  }
+  host.addEventListener('change', event => {
+    if (!event.target.matches('[data-ops-kind]')) return;
+    kind = event.target.value === 'weekly' ? 'weekly' : 'daily';
+    void load();
+  }, { signal });
+  host.addEventListener('click', async event => {
+    const button = event.target.closest('[data-ops-test]');
+    if (!button) return;
+    const status = host.querySelector('[data-ops-status]');
+    button.disabled = true;
+    setText(status, message('admin.opsReport.sending'));
+    try {
+      await api.post('/auth/admin/ops-report/test', { kind }, { signal });
+      if (!signal.aborted) setText(status, message('admin.opsReport.testSent'));
+    } catch {
+      if (!signal.aborted) setText(status, message('admin.opsReport.testFailed'));
+    } finally {
+      if (!signal.aborted) button.disabled = false;
+    }
+  }, { signal });
+  return { load, render };
+}
+
 export function mountAdminOperations(host, { api }) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
@@ -85,12 +158,14 @@ export function mountAdminOperations(host, { api }) {
       <a href="/admin/journey" data-link>${text('journey.title')}</a>
     </div></div>
     <div data-operations-results aria-live="polite"></div>
+    <section class="finance-panel admin-data-panel admin-ops-report" data-ops-report></section>
   </section>`;
   const refresh = host.querySelector('[data-operations-refresh]');
   const results = host.querySelector('[data-operations-results]');
   let latest;
+  const report = mountOpsReport(host.querySelector('[data-ops-report]'), { api, signal });
   const render = () => { if (latest && !signal.aborted) results.innerHTML = operationsView(latest); };
-  const removeLocaleListener = onLocaleChange(render);
+  const removeLocaleListener = onLocaleChange(() => { render(); report.render(); });
   async function load() {
     refresh.disabled = true;
     latest = null;
@@ -104,6 +179,6 @@ export function mountAdminOperations(host, { api }) {
       if (!signal.aborted) refresh.disabled = false;
     }
   }
-  refresh.addEventListener('click', load, { signal });
-  return { ready: load(), dispose() { lifetime.abort(); removeLocaleListener(); } };
+  refresh.addEventListener('click', () => { void load(); void report.load(); }, { signal });
+  return { ready: Promise.all([load(), report.load()]), dispose() { lifetime.abort(); removeLocaleListener(); } };
 }

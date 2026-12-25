@@ -59,10 +59,11 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
 
   // Số liệu theo ngày (giờ Việt Nam). Người gửi và người đăng nhập đếm mỗi tài khoản một lần mỗi ngày;
   // tổng của cả khoảng đếm lại không trùng (một người đăng nhập nhiều ngày vẫn là một người).
-  async function series(days) {
-    const { list, since } = dayRange(days, now());
-    const rows = new Map(list.map(date => [date, { date, revenueVnd: 0, testRevenueVnd: 0, refundedVnd: 0, orders: 0, gifts: 0, senders: 0,
-      accounts: 0, logins: 0, loginUsers: 0, creators: 0 }]));
+  // at: một thời điểm trong ngày cuối của khoảng (mặc định hôm nay); dữ liệu sau ngày cuối bị bỏ qua.
+  async function series(days, at = now()) {
+    const { list, since } = dayRange(days, at);
+    const rows = new Map(list.map(date => [date, { date, revenueVnd: 0, testRevenueVnd: 0, refundedVnd: 0, orders: 0, paidOrders: 0,
+      newPlans: 0, gifts: 0, senders: 0, accounts: 0, logins: 0, loginUsers: 0, creators: 0 }]));
     const add = (date, key, value) => { const row = rows.get(date); if (row) row[key] += value; };
     // Đếm người không trùng theo ngày và cả khoảng.
     const people = key => {
@@ -82,14 +83,20 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       };
     };
     const orders = await store.available() ? (store.mode === 'mysql'
-      ? (await mysqlClient.execute(`SELECT amount_vnd,is_test,provider,paid_at FROM card_plan_orders
+      ? (await mysqlClient.execute(`SELECT amount_vnd,is_test,provider,paid_at,base_included FROM card_plan_orders
           WHERE status='paid' AND provider<>'grant' AND paid_at>=?`, [mysqlDate(since)]))[0]
-        .map(row => ({ amountVnd: Number(row.amount_vnd), isTest: Boolean(row.is_test), paidAt: mysqlTimestampToIso(row.paid_at) }))
+        .map(row => ({ amountVnd: Number(row.amount_vnd), isTest: Boolean(row.is_test), paidAt: mysqlTimestampToIso(row.paid_at),
+          base: Boolean(row.base_included) }))
       : (await store.allOrders()).filter(order => order.status === 'paid' && order.provider !== 'grant' && order.paidAt >= since)) : [];
     for (const order of orders) {
       const day = vnDay(order.paidAt);
       add(day, order.isTest ? 'testRevenueVnd' : 'revenueVnd', order.amountVnd);
       add(day, 'orders', 1);
+      // Đơn thật (không phải đơn thử): gói mới là đơn có gói cơ bản, còn lại là mua thêm người.
+      if (!order.isTest) {
+        add(day, 'paidOrders', 1);
+        if (order.base) add(day, 'newPlans', 1);
+      }
     }
     if (store.mode === 'mysql' && await store.available()) {
       const [refunds] = await mysqlClient.execute(`SELECT refund_vnd,decided_at FROM card_plan_refund_cases
@@ -237,6 +244,8 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
   }
 
   return {
+    // Dùng nội bộ cho báo cáo định kỳ (không qua HTTP): kiểm quyền ở nơi gọi.
+    periodSeries: (days, at) => series(days, at),
     async dashboard(actor, query) {
       requireAdminPermission(actor, 'operations');
       const days = Number(query.get('days') || 30);

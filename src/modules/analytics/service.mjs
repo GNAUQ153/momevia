@@ -98,6 +98,13 @@ export class JourneyService {
     clearInterval(this.timer);
     await Promise.allSettled([...this.pending, this.sweeping]);
   }
+  // Chỉ số lượt và số người truy cập trong [from,to) cho báo cáo định kỳ; null khi chưa có bảng lượt truy cập.
+  async traffic(from, to) {
+    const window = reportWindow(from, to, this.now());
+    if (typeof this.repository.readVisits !== 'function') return null;
+    const report = trafficReport(await this.repository.readVisits(window.from, window.to), window);
+    return { visits: report.visits, visitors: report.visitors };
+  }
   /**
    * days: 1/7/30 ngày gần nhất (tính lùi từ lúc xem). day: trọn một ngày YYYY-MM-DD theo giờ Việt Nam (00:00–24:00);
    * hôm nay thì tính đến lúc xem, ngày cũ nhất thì bắt đầu từ mốc còn giữ dữ liệu (30 ngày).

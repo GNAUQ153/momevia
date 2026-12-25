@@ -86,6 +86,20 @@ Dùng `npm run package` và `npm run verify:package` để kiểm bản dựng t
 
 payOS chỉ còn dùng cho Gói thiệp. Merchant cần profile MySQL, xác thực webhook, HTTPS, thử sandbox và đối soát. `PAYMENT_ENABLED` và `PAYMENT_LIVE_ENABLED` mặc định tắt. Server xác nhận trạng thái trước khi mở khóa gói. [Gói thiệp](CARD_PLAN.md)
 
+## Báo cáo vào nhóm Telegram
+
+Backend gửi số liệu tổng vào một nhóm Telegram. Báo cáo ngày cho hôm qua được gửi lúc 08:00 (giờ Việt Nam). Sáng thứ Hai có thêm báo cáo tuần cho thứ Hai đến Chủ nhật tuần trước. Báo cáo gồm doanh thu, gói bán được (gói mới và mua thêm người), người gửi thiệp và số thiệp, người làm thiệp, tài khoản mới, lượt truy cập và người truy cập. Mỗi chỉ số kèm so sánh với kỳ trước. Số liệu lấy từ cùng nguồn với trang **Quản trị → Tổng quan** và **Hành trình** (bỏ đơn thử và gói Admin cấp). Tin nhắn không chứa tên, email hay mã thiệp.
+
+**Cài đặt**
+
+1. Trong Telegram, nhắn `/newbot` cho @BotFather, đặt tên bot và lưu token.
+2. Thêm bot vào nhóm nhận báo cáo. Để lấy mã nhóm, gửi một tin bất kỳ trong nhóm rồi mở `https://api.telegram.org/bot<token>/getUpdates` trên máy của mình. Mã nhóm là `chat.id`, thường bắt đầu bằng `-100`. Không dán token vào nhóm chat, ticket hay Git.
+3. Chạy migration `054_ops_report_deliveries` trên MySQL production (`npm run db:migrate`). Bảng này đánh dấu kỳ đã gửi để Backend khởi động lại hoặc hai bản chạy song song lúc deploy không gửi trùng.
+4. Đặt biến Railway `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`. Backend khởi động lại sau khi đổi biến.
+5. Vào **Quản trị → Vận hành → Báo cáo Telegram**, xem trước nội dung rồi bấm **Gửi thử vào nhóm**.
+
+Backend tự gửi từ 08:00 đến trước 12:00. Nếu khởi động lại trong khung giờ đó, Backend gửi bù đúng một lần. Gửi lỗi thì thử lại sau 5 phút, tối đa 3 lần mỗi tiến trình. Lỗi gần nhất hiện trong trang Vận hành. Cấu hình sai hoặc thiếu bảng 054 không làm Backend dừng: báo cáo chỉ không tự gửi. Máy chạy JSON (local) không tự gửi, chỉ gửi thử được. Lượt truy cập chỉ có khi thống kê hành trình bật trên MySQL. Thiếu số liệu thì tin nhắn ghi "–".
+
 ## Khôi phục tài khoản
 
 Email tài khoản dùng [Gmail SMTP](SUPPORT_INBOX.md#gmail-smtp) hoặc dịch vụ HTTPS riêng qua `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN`. Relay HTTPS nhận POST JSON gồm `to`, `subject` và `text`, dùng Bearer token và trả 2xx khi nhận gửi. Tài khoản email đang đăng nhập có thể xác minh địa chỉ trong Studio. Mã có hạn 15 phút và dùng một lần. Sau khi đặt mật khẩu mới, ứng dụng vô hiệu hóa các phiên trước của tài khoản đó.

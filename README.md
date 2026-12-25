@@ -94,17 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Header trang Quản trị dùng cùng khung căn giữa và cỡ logo như header trang khách, nên logo, tên momevia và các nút bên phải nằm đúng chỗ như khi xem trang khách ở mọi cỡ màn hình. Header admin cao bằng header khách; thanh bên và trang con vẫn bám ngay dưới header.
-- Bỏ nhãn "Quản trị" cạnh logo trong header admin. Lối vào trang Quản trị từ trang khách vẫn giữ nguyên.
+- Chính sách CSP thêm `'report-sample'` cho script và style. Từ khoá này không nới chính sách, chỉ để báo cáo vi phạm kèm 40 ký tự đầu của đoạn bị chặn. Backend ghi đoạn mẫu này vào log sau khi che URL và chuỗi giống mã, giúp tìm đúng phần tử đang tạo thuộc tính `style` bị chặn trên trang thiệp và Studio.
+- Dòng log `csp-violation` ghi thêm nhóm trình duyệt (`facebook`, `zalo`, `safari-ios`, `chrome`…), để tách nhiễu do trình duyệt trong app chèn vào khỏi lỗi thật. Không ghi nguyên User-Agent. Relay Hostinger chỉ chuyển User-Agent cho riêng `/api/designs/csp-report`, các API khác giữ nguyên.
+- Sửa lỗi log báo cáo CSP ghi nguyên mã trang xác nhận `/success/mã`: nay che thành `/success/:token`, cùng mọi đoạn đường dẫn giống mã.
+- Tài liệu vận hành thêm cách đọc báo cáo CSP trên Railway và điều kiện để chuyển sang chặn thật.
 
 **Các commit gần nhất trên `main`:**
 
+- `93ba3ba` - feat(security): include samples and browser groups in CSP reports and redact confirmation tokens (2026-12-26)
 - `6f5507e` - fix(admin): align the admin header logo with the guest header and remove the admin badge (2026-12-26)
 - `94a2e10` - feat(ops): add a short AI commentary to Telegram reports with number checks (2026-12-25)
 - `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
 - `e1f6f2f` - fix(studio): play the chosen opening effect for recipients at the light quality level and enable layer copy and cut in Safari (2026-12-25)
 - `0fc6bb3` - fix(studio): accept large phone photos, keep uploaded photos at 2560 px and scope the 25 MB limit to Card Studio (2026-12-25)
-- `05ba0f1` - fix(studio): keep the full message limit when typing a long message on the card (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

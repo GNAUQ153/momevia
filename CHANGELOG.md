@@ -1,3 +1,8 @@
+## Unreleased - Gõ trên thiệp không còn cắt lời nhắn dài xuống 1000 ký tự (2026-12-25)
+
+- Card Studio cho lời nhắn dài tới 5000 ký tự, nhưng khi nhấp đúp hoặc nhấn Enter để gõ thẳng lên lời nhắn trên thiệp, ô gõ vẫn dùng giới hạn cũ 1000 ký tự. Chỉ cần gõ thêm một ký tự, lời nhắn dài hơn 1000 ký tự bị cắt bớt và bản đã cắt được tự lưu. Ô gõ trên thiệp giờ dùng chung giới hạn với ô Lời nhắn trong bảng Nội dung.
+- Test trình duyệt của Studio thêm bước dán lời nhắn khoảng 1500 ký tự, gõ thêm trên thiệp và kiểm tra lời nhắn còn nguyên.
+
 ## Unreleased - Tối ưu mở và đọc thiệp trên điện thoại (2026-12-25)
 
 - Trang nhận thiệp tải ít tài nguyên hơn, ưu tiên ảnh mẫu phù hợp màn hình và tải ảnh gốc khi phóng to để giữ độ nét.

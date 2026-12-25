@@ -1031,6 +1031,23 @@ export async function runCardStudioBrowser(base, { email = 'env-qa@example.test'
         assert.equal(await box.textContent(), letter);
         assert(await box.evaluate(node => node.firstElementChild.offsetHeight <= node.clientHeight &&
           node.firstElementChild.scrollWidth <= node.clientWidth));
+        // Lời nhắn dài hơn 1000 ký tự (Card Studio cho tới 5000): gõ thêm trên thiệp không được cắt bớt lời nhắn.
+        const longLetter = (letter + '\n\n').repeat(2).slice(0, 1500).trim();
+        assert(longLetter.length > 1000);
+        const messageField = page.locator('.cs-panel textarea');
+        await messageField.fill(longLetter);
+        // Lời nhắn trên 1000 ký tự hiện thành trích đoạn trên thiệp; ô gõ trên thiệp vẫn chứa đủ cả lá thư.
+        await studio.locator('.cs-editor .cs-el__message[data-excerpt]').waitFor();
+        await studio.locator('.cs-editor').focus();
+        await page.keyboard.press('Enter');
+        const messageEdit = studio.locator('.cs-el__edit');
+        await messageEdit.waitFor();
+        assert.equal(await messageEdit.evaluate(node => node.innerText.replace(/\r/g, '').trimEnd()), longLetter);
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('!');
+        await page.keyboard.press('Escape');
+        await messageEdit.waitFor({ state: 'detached' });
+        await until(async () => await messageField.inputValue() === longLetter + '!', 'Gõ trên thiệp giữ nguyên lời nhắn dài');
       }
       await page.locator('.cs-panel textarea').fill(value);
     }

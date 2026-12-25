@@ -6,6 +6,7 @@ import { addBlankCardText } from './sending.js';
 import { mountCardReply } from '../../replies/card-reply.js';
 import { currentLocale, message, onLocaleChange, setAttr, setText, t } from '../../../core/i18n.js';
 import { assetIds } from '../../../shared/canvas/index.js';
+import { messageBindingLimit } from '../../../shared/canvas/schema.js';
 import { displayRecipient } from '../../../shared/delivery/recipient-naming.js';
 import { clearSurfaceImage, CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
 import { effectiveOpeningEffect } from '../../../shared/card-studio/opening-effects.js';
@@ -269,7 +270,9 @@ export class CardStudio {
     if (!['recipientName', 'senderName', 'message'].includes(binding) || !document.bindings?.[binding]) return null;
     // Người nhận lấy từ danh sách hoặc tự điền: tên không sửa tay được.
     if (binding === 'recipientName' && this.#host.publishedEdit && (document.personalization?.mode ?? 'manual') !== 'manual') return null;
-    return { value: document.bindings[binding].value ?? '', max: binding === 'message' ? 1000 : 60, multiline: binding === 'message',
+    // Cùng giới hạn với ô Lời nhắn trong bảng Nội dung (Card Studio cho tới 5000 ký tự).
+    return { value: document.bindings[binding].value ?? '', max: binding === 'message' ? messageBindingLimit(document) : 60,
+      multiline: binding === 'message',
       write: value => this.#api.updateBinding(binding, value) };
   }
 

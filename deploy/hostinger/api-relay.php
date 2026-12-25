@@ -33,6 +33,7 @@ if (!$config) { http_response_code(503); exit; }
 $upstream = $config['upstream'] . $uri;
 require_once __DIR__ . '/request-headers.php';
 $headers = momeviaRequestHeaders($_SERVER);
+array_push($headers, ...momeviaReportHeaders($_SERVER, $path));
 array_push($headers, ...momeviaRelayProof($_SERVER, $config, time()));
 $probe = $_SERVER['HTTP_X_MOMEVIA_STAGING_CHECK'] ?? '';
 if ($config['environment'] === 'staging' && $path === '/api/designs/health' &&

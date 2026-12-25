@@ -31,4 +31,20 @@ foreach ($cases as $index => [$input, $expected]) {
         throw new RuntimeException("Header contract failed at case " . ($index + 1));
     }
 }
-echo count($cases) . " header cases passed\n";
+// User-Agent chỉ đi kèm báo cáo CSP; chuỗi rỗng, quá dài hoặc có xuống dòng bị bỏ.
+$agent = 'Mozilla/5.0 (iPhone) FBAN/FBIOS';
+$reportCases = [
+    [['HTTP_USER_AGENT' => $agent], '/api/designs/csp-report', ['User-Agent: ' . $agent]],
+    [['HTTP_USER_AGENT' => $agent], '/api/auth/session', []],
+    [['HTTP_USER_AGENT' => $agent], '/api/designs/csp-report/x', []],
+    [[], '/api/designs/csp-report', []],
+    [['HTTP_USER_AGENT' => str_repeat('a', 513)], '/api/designs/csp-report', []],
+    [['HTTP_USER_AGENT' => "a\r\nX-Evil: 1"], '/api/designs/csp-report', []],
+    [['HTTP_USER_AGENT' => ['array']], '/api/designs/csp-report', []],
+];
+foreach ($reportCases as $index => [$input, $path, $expected]) {
+    if (momeviaRequestHeaders($input) !== [] || momeviaReportHeaders($input, $path) !== $expected) {
+        throw new RuntimeException("Report header contract failed at case " . ($index + 1));
+    }
+}
+echo (count($cases) + count($reportCases)) . " header cases passed\n";

@@ -92,7 +92,7 @@ test('Ba font đúng tên và đồng nhất trên giao diện VI/EN', () => {
   assert.match(fonts,/font-weight: 400 800/);assert.match(fonts,/font-display: swap/);
   // Font tự host: CSP chỉ cho font và style từ chính trang, không gọi Google Fonts.
   assert.match(staticServer, /'content-security-policy': CONTENT_SECURITY_POLICY,/);
-  assert.match(read('src/shared/csp.mjs'), /"style-src 'self'",\s*"font-src 'self' data:"/);
+  assert.match(read('src/shared/csp.mjs'), /"style-src 'self' 'report-sample'",\s*"font-src 'self' data:"/);
   assert.doesNotMatch(fonts, /fonts\.(googleapis|gstatic)\.com/);
 });
 

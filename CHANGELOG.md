@@ -1,3 +1,10 @@
+## Unreleased - Báo cáo CSP rõ hơn để chuẩn bị chặn thật (2026-12-26)
+
+- Chính sách CSP thêm `'report-sample'` cho script và style. Từ khoá này không nới chính sách, chỉ để báo cáo vi phạm kèm 40 ký tự đầu của đoạn bị chặn. Backend ghi đoạn mẫu này vào log sau khi che URL và chuỗi giống mã, giúp tìm đúng phần tử đang tạo thuộc tính `style` bị chặn trên trang thiệp và Studio.
+- Dòng log `csp-violation` ghi thêm nhóm trình duyệt (`facebook`, `zalo`, `safari-ios`, `chrome`…), để tách nhiễu do trình duyệt trong app chèn vào khỏi lỗi thật. Không ghi nguyên User-Agent. Relay Hostinger chỉ chuyển User-Agent cho riêng `/api/designs/csp-report`, các API khác giữ nguyên.
+- Sửa lỗi log báo cáo CSP ghi nguyên mã trang xác nhận `/success/<mã>`: nay che thành `/success/:token`, cùng mọi đoạn đường dẫn giống mã.
+- Tài liệu vận hành thêm cách đọc báo cáo CSP trên Railway và điều kiện để chuyển sang chặn thật.
+
 ## Unreleased - Logo trang Quản trị đúng vị trí như trang khách (2026-12-26)
 
 - Header trang Quản trị dùng cùng khung căn giữa và cỡ logo như header trang khách, nên logo, tên momevia và các nút bên phải nằm đúng chỗ như khi xem trang khách ở mọi cỡ màn hình. Header admin cao bằng header khách; thanh bên và trang con vẫn bám ngay dưới header.

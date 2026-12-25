@@ -102,6 +102,12 @@ Backend gửi số liệu tổng vào một nhóm Telegram. Báo cáo ngày cho 
 
 Backend tự gửi từ 08:00 đến trước 12:00. Nếu khởi động lại trong khung giờ đó, Backend gửi bù đúng một lần. Gửi lỗi thì thử lại sau 5 phút, tối đa 3 lần mỗi tiến trình. Lỗi gần nhất hiện trong trang Vận hành. Cấu hình sai hoặc thiếu bảng 054 không làm Backend dừng: báo cáo chỉ không tự gửi. Máy chạy JSON (local) không tự gửi, chỉ gửi thử được. Lượt truy cập chỉ có khi thống kê hành trình bật trên MySQL. Thiếu số liệu thì tin nhắn ghi "–".
 
+## Báo cáo vi phạm CSP
+
+Hostinger gửi Content Security Policy ở chế độ chỉ báo cáo (`Content-Security-Policy-Report-Only` trong `deploy/hostinger/.htaccess`). Trình duyệt gửi vi phạm về `POST /api/designs/csp-report`, và Backend ghi mỗi vi phạm thành một dòng log `csp-violation` trên Railway. Dòng log gồm directive, nguồn bị chặn, trang và tệp gây ra (đã che mã thiệp, mã trang xác nhận và id), `sample` (40 ký tự đầu của style hoặc script bị chặn, đã che URL và mã) và `browser`: nhóm trình duyệt như `facebook`, `zalo`, `safari-ios` hay `chrome`. User-Agent đầy đủ không được ghi; relay chỉ chuyển User-Agent cho riêng đường dẫn này.
+
+Bộ lọc `--filter` của Railway không bắt được các dòng này. Hãy tải log của từng bản deploy (`railway deployment list --service momevia`, rồi `railway logs --service momevia <deploymentId> --lines 5000`; tối đa 5000 dòng mỗi lần) và lọc `csp-violation` ở máy. Báo cáo từ trình duyệt trong app thường là nhiễu, chặn cũng không sao: Facebook chèn `connect.facebook.net/.../pcm.js`, ngoài ra còn `wasm-eval`, `frame-src invalid` và font Google. Chỉ đổi sang `Content-Security-Policy` (chặn thật) khi không còn vi phạm nào từ tệp `/assets/app/...` của Momevia.
+
 ## Khôi phục tài khoản
 
 Email tài khoản dùng [Gmail SMTP](SUPPORT_INBOX.md#gmail-smtp) hoặc dịch vụ HTTPS riêng qua `RECOVERY_MAIL_URL` và `RECOVERY_MAIL_TOKEN`. Relay HTTPS nhận POST JSON gồm `to`, `subject` và `text`, dùng Bearer token và trả 2xx khi nhận gửi. Tài khoản email đang đăng nhập có thể xác minh địa chỉ trong Studio. Mã có hạn 15 phút và dùng một lần. Sau khi đặt mật khẩu mới, ứng dụng vô hiệu hóa các phiên trước của tài khoản đó.

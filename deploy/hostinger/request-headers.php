@@ -27,3 +27,12 @@ function momeviaRequestHeaders(array $server): array {
     }
     return $headers;
 }
+
+// Riêng báo cáo CSP: chuyển User-Agent để Backend ghi nhóm trình duyệt (Facebook, Zalo, Safari iOS...).
+// Các API khác vẫn không nhận User-Agent; Backend không ghi nguyên chuỗi này vào log.
+function momeviaReportHeaders(array $server, string $path): array {
+    if ($path !== '/api/designs/csp-report') return [];
+    $value = $server['HTTP_USER_AGENT'] ?? '';
+    if (!is_string($value) || $value === '' || strlen($value) > 512 || preg_match('/[\r\n]/', $value)) return [];
+    return ['User-Agent: ' . $value];
+}

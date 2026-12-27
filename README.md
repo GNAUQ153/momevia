@@ -94,19 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang "Món quà đã sẵn sàng" xếp thao tác theo mức quan trọng. Sao chép link là nút chính duy nhất. Hàng dưới link gồm Xem món quà, Chia sẻ và Tạo mã QR. Tạo video và Tạo ảnh story đổi sang nút viền mỏng. Chỉnh sửa thiệp và Tải ảnh bìa vẫn là nút chữ nhỏ ở cuối.
-- Nút "Chia sẻ" mở một menu nhỏ gồm "Ứng dụng khác trên máy" (bảng chia sẻ của điện thoại) và Facebook. Link Facebook không còn nằm riêng cuối hàng. Máy không có bảng chia sẻ thì hiện thẳng nút "Chia sẻ link thiệp lên Facebook". Menu đóng khi chọn mục, bấm ra ngoài hoặc nhấn Esc. Trên điện thoại, menu tự canh theo mép phải để không tràn màn hình.
-- Nút "Đăng Story" chỉ hiện khi ảnh story đã tạo xong trên máy có bảng chia sẻ. Nếu tạo trước bị lỗi hoặc quá 8 giây, nút vẫn hiện, và ảnh sẽ được vẽ khi bấm. Máy không có bảng chia sẻ thì nút hiện ngay như trước.
-- Phần "Tạo story từ thiệp" bỏ khung nền tím. Phần này chỉ còn một đường kẻ mảnh ngăn với phần link, và hình minh họa nhỏ hơn. Thẻ chia sẻ bỏ đường viền trong ở giao diện mùa lễ hội, chỉ còn một viền ngoài.
+- Trang "Món quà đã sẵn sàng" không còn nút "Tải ảnh bìa PNG", vì nút Tạo ảnh đã xuất ảnh story có bìa. Code chỉ nút này dùng cũng được gỡ: thao tác `download-cover`, hàm `downloadPublishedCover` và 2 chuỗi chữ VI/EN. API `/cover` vẫn giữ để vẽ ảnh và video story.
+- "Chỉnh sửa thiệp (x/y)", và "Sửa thông tin sự kiện" với thiệp mời, chuyển lên cuối hàng Xem món quà · Chia sẻ · Tạo mã QR, dạng nút chữ nhỏ. Trên điện thoại, nút nằm giữa ở dòng riêng ngay dưới hàng nút. Trang thiệp gửi theo danh sách vẫn giữ nút ở chỗ cũ.
+- Test trình duyệt kiểm không còn nút tải ảnh bìa và Chỉnh sửa thiệp nằm trong hàng thao tác. Phần so ảnh bìa của hai mẫu nay vẽ bằng hàm ảnh story dùng.
 
 **Các commit gần nhất trên `main`:**
 
+- `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
 - `853eda9` - feat(share): line up the story footer with the QR and streamline the share page actions (2026-12-27)
 - `8d4945f` - fix(share): lower the story QR card and shrink the QR on every layout (2026-12-27)
 - `56a8bfb` - feat(share): move the story QR to a smaller corner card with a call to visit Momevia (2026-12-27)
 - `12f0f35` - feat(footer): add a contact column with Facebook, Instagram, Threads and email (2026-12-27)
 - `9bd1453` - feat(home): remove the December collection section from the home page (2026-12-27)
-- `93ba3ba` - feat(security): include samples and browser groups in CSP reports and redact confirmation tokens (2026-12-26)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

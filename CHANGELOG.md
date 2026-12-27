@@ -1,3 +1,8 @@
+## Unreleased - Sửa bộ lọc Đang mở và Hết hạn ở trang Thiệp đã gửi trên MySQL (2026-12-27)
+
+- Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.
+- Bước CI mới chạy test tích hợp Thiệp đã gửi trên MySQL đã bắt được lỗi này; chế độ JSON không bị.
+
 ## Unreleased - Trang Thiệp đã gửi trong quản trị dạng bảng (2026-12-27)
 
 - Trang `/admin/gifts` đổi từ danh sách thẻ sang bảng, mỗi thiệp một hàng: thiệp (tiêu đề, mã), người gửi, trạng thái, gói, lượt sửa, ngày gửi, hết hạn, hồi âm và nút mở thiệp. Một màn hình thấy được khoảng 10 thiệp thay vì 4–5. Ngày trong bảng dùng dạng số ngắn (27/12/2026).

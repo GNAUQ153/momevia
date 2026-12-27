@@ -179,7 +179,9 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
         values.push(systemLimit);
       }
       const nowSql = mysqlDate(new Date(at).toISOString());
-      const revoked = "JSON_TYPE(JSON_EXTRACT(g.payload,'$.revokedAt')) = 'STRING'";
+      // Thiệp không có khóa revokedAt cho JSON_TYPE ra NULL: phải quy về '' để NOT revoked vẫn là TRUE,
+      // nếu không các thiệp đó rơi khỏi cả bộ lọc Đang mở lẫn Hết hạn.
+      const revoked = "COALESCE(JSON_TYPE(JSON_EXTRACT(g.payload,'$.revokedAt')),'') = 'STRING'";
       const conditions = {
         blocked: "m.status='blocked'",
         revoked: `${revoked}`,

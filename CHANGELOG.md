@@ -1,3 +1,14 @@
+## Unreleased - Trang Thiệp đã gửi trong quản trị dạng bảng (2026-12-27)
+
+- Trang `/admin/gifts` đổi từ danh sách thẻ sang bảng, mỗi thiệp một hàng: thiệp (tiêu đề, mã), người gửi, trạng thái, gói, lượt sửa, ngày gửi, hết hạn, hồi âm và nút mở thiệp. Một màn hình thấy được khoảng 10 thiệp thay vì 4–5. Ngày trong bảng dùng dạng số ngắn (27/12/2026).
+- Bấm vào hàng (hoặc mũi tên đầu hàng) mở phần chi tiết ngay bên dưới: người nhận, mã thiệp, sửa giới hạn chỉnh sửa, chặn hoặc mở lại link kèm lý do. Hàng đang mở vẫn mở sau khi danh sách tải lại.
+- Trạng thái chuyển thành các thẻ Tất cả, Đang mở, Hết hạn, Đã thu hồi, Đã chặn, kèm số thiệp của từng trạng thái theo các bộ lọc đang dùng. Nhãn "Người gửi đã thu hồi" rút gọn thành "Đã thu hồi".
+- Ô tìm kiếm tự áp dụng khi ngừng gõ (0,35 giây), bộ lọc người nhận và lượt sửa áp dụng ngay khi chọn; bỏ nút Áp dụng. Bấm tiêu đề cột Gửi lúc, Hết hạn hoặc Hồi âm để sắp xếp, bấm lần nữa để đổi chiều.
+- Chọn 20, 50 hoặc 100 dòng mỗi trang; thanh phân trang có số trang (trang đầu, cuối và hai bên trang hiện tại), dòng "81–100 trên 356 thiệp". Bộ lọc, sắp xếp, cỡ trang và số trang đều ghi vào địa chỉ trang.
+- Màn hình hẹp ẩn bớt cột và đưa thông tin đó vào phần chi tiết: dưới 60rem tên người gửi hiện dưới tiêu đề thiệp; trên điện thoại nút trang trước/sau chỉ còn mũi tên.
+- API `GET /designs/admin/gifts` nhận thêm `size` (20/50/100), `sort` (`created`, `expires`, `replies`) và `dir` (`desc`, `asc`), giá trị khác trả lỗi 400; trả thêm `counts` theo từng trạng thái. Trên MySQL, tổng và số theo trạng thái lấy trong cùng một truy vấn thay cho truy vấn đếm cũ, không thêm truy vấn mới. Chưa đổi cơ sở dữ liệu; chỉ mục cho tìm kiếm và sắp xếp để dành cho đợt 2.
+- Test: unit test cho phân trang, sắp xếp, thẻ trạng thái, cỡ trang, tìm kiếm tự áp dụng và mở chi tiết; test tích hợp kiểm cỡ trang, sắp xếp hai chiều, số đếm và lỗi 400. CI chạy thêm test tích hợp này trên MySQL.
+
 ## Unreleased - Phần Tạo story ở trang chia sẻ gọn hơn (2026-12-27)
 
 - Phần "Tạo story từ thiệp" bỏ hình minh họa phong bì bên phải, chỉ còn tiêu đề, một câu mô tả và các nút, để nút Sao chép link vẫn là điểm nhấn của trang. Ba nút Tạo video, Tạo ảnh và Đăng Story nay đủ chỗ nằm trên một hàng ở máy tính.

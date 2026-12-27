@@ -10,10 +10,9 @@ import { contentEditUsage, supportsContentEdit } from '../gifts/publication/publ
 import { uuid } from '../designs/errors.mjs';
 import { studioSearchSql } from '../../shared/studio-page.mjs';
 import { defaultGiftEditSettings } from '../gifts/publication/edit-settings.mjs';
-import { giftRecipientFilters, giftEditFilters, giftSearchText } from '../../../web/js/shared/admin-gift-search.js';
+import { giftRecipientFilters, giftEditFilters, giftPageSizes, giftSearchText, giftSortDirections, giftSorts } from '../../../web/js/shared/admin-gift-search.js';
 
 const VN_OFFSET_MS = 7 * 3600_000;
-const PAGE_SIZE = 20;
 const giftStatuses = ['active', 'expired', 'revoked', 'blocked'];
 const vnDay = value => new Date(Date.parse(value) + VN_OFFSET_MS).toISOString().slice(0, 10);
 const folded = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -32,10 +31,14 @@ function pageQuery(query) {
   const status = query.get('status') || '';
   const mode = query.get('mode') || '';
   const edits = query.get('edits') || '';
+  const size = Number(query.get('size') || giftPageSizes[0]);
+  const sort = query.get('sort') || giftSorts[0];
+  const dir = query.get('dir') || giftSortDirections[0];
   if (!Number.isSafeInteger(page) || page < 1 || text.length > 160 || (status && !giftStatuses.includes(status)) ||
-      !giftRecipientFilters.includes(mode) || !giftEditFilters.includes(edits))
+      !giftRecipientFilters.includes(mode) || !giftEditFilters.includes(edits) || !giftPageSizes.includes(size) ||
+      !giftSorts.includes(sort) || !giftSortDirections.includes(dir))
     throw localizedError(400, 'errors.validation');
-  return { page, terms: folded(text).split(/\s+/).filter(Boolean), status, mode, edits };
+  return { page, size, sort, dir, terms: folded(text).split(/\s+/).filter(Boolean), status, mode, edits };
 }
 
 export function createCardPlanAdmin({ service, store, mysqlClient, env = process.env, designsRepository, users, logins, studioDays, moderation, giftService, now = Date.now }) {
@@ -154,7 +157,9 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       recipientsCapacity: plans.reduce((sum, plan) => sum + plan.capacity, 0) };
   }
 
-  async function giftRows({ page, terms, status, mode, edits }, systemLimit) {
+  // Danh sách thiệp cho bảng quản trị. counts đếm từng trạng thái theo các bộ lọc còn lại (từ khóa, người nhận,
+  // lượt sửa) để thẻ trạng thái hiện số thiệp sẽ thấy khi bấm vào. Thứ tự luôn có g.id cuối để trang ổn định.
+  async function giftRows({ page, size, sort, dir, terms, status, mode, edits }, systemLimit) {
     const at = now();
     if (mysql('GIFTS_STORAGE')) {
       const where = ['1=1'];
@@ -181,17 +186,24 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
         expired: `NOT ${revoked} AND g.expires_at<=?`,
         active: `NOT ${revoked} AND g.expires_at>? AND COALESCE(m.status,'active')<>'blocked'`,
       };
-      if (status) {
-        where.push(conditions[status]);
-        if (['expired', 'active'].includes(status)) values.push(nowSql);
-      }
+      const timed = key => ['expired', 'active'].includes(key) ? [nowSql] : [];
       const hasModeration = await moderationTable();
-      const scope = `FROM gifts g LEFT JOIN users u ON u.id=g.user_id LEFT JOIN design_versions v ON v.id=g.design_version_id
+      const filtered = `FROM gifts g LEFT JOIN users u ON u.id=g.user_id LEFT JOIN design_versions v ON v.id=g.design_version_id
         ${hasModeration ? 'LEFT JOIN gift_moderation m ON m.gift_id=g.id' : 'LEFT JOIN (SELECT NULL AS gift_id, NULL AS status, 0 AS revision) m ON FALSE'}
         WHERE ${where.join(' AND ')}${search.clause}`;
       values.push(...search.values);
-      const [[count]] = await mysqlClient.execute(`SELECT COUNT(*) AS total ${scope}`, values);
-      const resolvedPage = Math.min(page, Math.max(1, Math.ceil(Number(count.total) / PAGE_SIZE)));
+      // Tổng và số theo từng trạng thái trong cùng một lần quét.
+      const tally = giftStatuses.map(key => `SUM(CASE WHEN ${conditions[key]} THEN 1 ELSE 0 END) AS n_${key}`).join(',');
+      const [[count]] = await mysqlClient.execute(`SELECT COUNT(*) AS total,${tally} ${filtered}`,
+        [...giftStatuses.flatMap(timed), ...values]);
+      const counts = { all: Number(count.total), ...Object.fromEntries(giftStatuses.map(key => [key, Number(count['n_' + key] ?? 0)])) };
+      const total = status ? counts[status] : counts.all;
+      const scope = status ? `${filtered} AND (${conditions[status]})` : filtered;
+      values.push(...(status ? timed(status) : []));
+      const resolvedPage = Math.min(page, Math.max(1, Math.ceil(total / size)));
+      const column = { created: 'g.created_at', expires: 'g.expires_at', replies: 'g.reply_count' }[sort];
+      const direction = dir === 'asc' ? 'ASC' : 'DESC';
+      const order = sort === 'created' ? `g.created_at ${direction},g.id ${direction}` : `${column} ${direction},g.created_at DESC,g.id DESC`;
       const [rows] = await mysqlClient.execute(`SELECT g.id,g.slug,g.user_id,g.created_at,g.expires_at,g.reply_count,
         ${title} AS title, ${recipientMode} AS mode,
         COALESCE(JSON_LENGTH(g.payload,'$.recipients'),0) AS recipients, JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.revokedAt')) AS revoked_at,
@@ -200,8 +212,8 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
         ${editable} AS editable,
         JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.available_edit')) AS available_edit,
         JSON_LENGTH(g.payload,'$.contentEdits') AS edited
-        ${scope} ORDER BY g.created_at DESC,g.id DESC LIMIT ? OFFSET ?`, [...values, PAGE_SIZE, (resolvedPage - 1) * PAGE_SIZE]);
-      return { total: Number(count.total), page: resolvedPage, items: rows.map(row => ({
+        ${scope} ORDER BY ${order} LIMIT ? OFFSET ?`, [...values, size, (resolvedPage - 1) * size]);
+      return { total, counts, page: resolvedPage, items: rows.map(row => ({
         id: row.id, slug: row.slug, title: row.title, ownerId: row.user_id, ownerEmail: row.email, ownerName: row.name,
         createdAt: mysqlTimestampToIso(row.created_at), expiresAt: mysqlTimestampToIso(row.expires_at), replies: Number(row.reply_count),
         mode: row.mode && row.mode !== 'null' ? row.mode : 'manual', recipients: Number(row.recipients),
@@ -229,10 +241,19 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
     });
     if (mode) rows = rows.filter(row => row.mode === mode);
     if (edits) rows = rows.filter(({ contentEdit }) => contentEdit && (contentEdit.edited < contentEdit.available_edit) === (edits === 'remaining'));
-    if (status) rows = rows.filter(row => status === 'blocked' ? row.moderation.status === 'blocked'
-      : row.status === status && (status !== 'active' || row.moderation.status !== 'blocked'));
-    const resolvedPage = Math.min(page, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
-    return { total: rows.length, page: resolvedPage, items: rows.slice((resolvedPage - 1) * PAGE_SIZE, resolvedPage * PAGE_SIZE) };
+    const inStatus = (row, key) => key === 'blocked' ? row.moderation.status === 'blocked'
+      : row.status === key && (key !== 'active' || row.moderation.status !== 'blocked');
+    const counts = { all: rows.length, ...Object.fromEntries(giftStatuses.map(key => [key, rows.filter(row => inStatus(row, key)).length])) };
+    if (status) rows = rows.filter(row => inStatus(row, status));
+    const field = { created: 'createdAt', expires: 'expiresAt', replies: 'replies' }[sort];
+    const sign = dir === 'asc' ? 1 : -1;
+    const newest = (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+    if (sort !== 'created' || dir !== 'desc') rows.sort((a, b) => {
+      const order = field === 'replies' ? a.replies - b.replies : String(a[field] ?? '').localeCompare(String(b[field] ?? ''));
+      return sign * order || (sort === 'created' ? sign * -newest(a, b) : newest(a, b));
+    });
+    const resolvedPage = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
+    return { total: rows.length, counts, page: resolvedPage, items: rows.slice((resolvedPage - 1) * size, resolvedPage * size) };
   }
   let moderationReady = null;
   async function moderationTable() {
@@ -261,10 +282,10 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       requireAdminPermission(actor, 'moderation');
       const filters = pageQuery(query);
       const editSettings = await giftService?.contentEditSettings() ?? defaultGiftEditSettings();
-      const { total, items, page } = await giftRows(filters, editSettings.available_edit);
+      const { total, counts, items, page } = await giftRows(filters, editSettings.available_edit);
       const plans = new Map((await store.available() ? await store.plansForDesigns([...new Set(items.map(item => item.designId).filter(Boolean))]) : [])
         .map(plan => [plan.designId, plan]));
-      return { editSettings, pagination: { page, pageSize: PAGE_SIZE, total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)) },
+      return { editSettings, counts, pagination: { page, pageSize: filters.size, total, totalPages: Math.max(1, Math.ceil(total / filters.size)) },
         items: items.map(item => ({ ...item, plan: plans.has(item.designId) ? cardPlanView({ ...plans.get(item.designId), paid: plans.get(item.designId).capacity > 0 }) : null })) };
     },
     async moderateGift(actor, giftId, input) {

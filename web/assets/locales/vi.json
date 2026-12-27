@@ -5295,7 +5295,7 @@
   "admin.gifts.all": "Tất cả",
   "admin.gifts.status.active": "Đang mở",
   "admin.gifts.status.expired": "Hết hạn",
-  "admin.gifts.status.revoked": "Người gửi đã thu hồi",
+  "admin.gifts.status.revoked": "Đã thu hồi",
   "admin.gifts.status.blocked": "Đã chặn",
   "admin.gifts.search": "Tìm thiệp",
   "admin.gifts.searchHint": "Tên thiệp, người gửi, email hoặc link thiệp",
@@ -5310,9 +5310,6 @@
   "admin.gifts.systemEditSaved": "Đã lưu giới hạn chỉnh sửa toàn hệ thống.",
   "admin.gifts.systemEditConflict": "Mức chung vừa thay đổi. Hãy xem giá trị mới trước khi lưu lại.",
   "admin.gifts.systemEditUnavailable": "Chưa thể lưu mức chung. Hãy cập nhật cơ sở dữ liệu để bật cài đặt này.",
-  "admin.gifts.total": {
-    "other": "{count} thiệp"
-  },
   "admin.gifts.empty": "Không có thiệp nào khớp bộ lọc.",
   "admin.gifts.untitled": "Thiệp chưa đặt tên",
   "admin.gifts.sent": "Gửi lúc",
@@ -5338,5 +5335,16 @@
   "admin.gifts.saveEditLimit": "Lưu giới hạn",
   "admin.gifts.editLimitSaved": "Đã lưu giới hạn cập nhật thiệp.",
   "admin.gifts.editLimitConflict": "Giới hạn hiện tại đã cao hơn. Hãy tải lại và nhập số lượt mới.",
-  "admin.gifts.stale": "Thiệp vừa được người khác xử lý. Danh sách đã tải lại."
+  "admin.gifts.stale": "Thiệp vừa được người khác xử lý. Danh sách đã tải lại.",
+  "admin.gifts.range": "{from}–{to} trên {total} thiệp",
+  "admin.gifts.pageSize": "Số dòng mỗi trang",
+  "admin.gifts.pageNumber": "Trang {page}",
+  "admin.gifts.column.gift": "Thiệp",
+  "admin.gifts.column.owner": "Người gửi",
+  "admin.gifts.column.plan": "Gói",
+  "admin.gifts.column.edits": "Lượt sửa",
+  "admin.gifts.detailsColumn": "Chi tiết",
+  "admin.gifts.details": "Xem chi tiết thiệp {title}",
+  "admin.gifts.openTitle": "Mở thiệp {title}",
+  "admin.gifts.slug": "Mã thiệp"
 }

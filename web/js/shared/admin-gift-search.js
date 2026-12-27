@@ -1,5 +1,9 @@
 export const giftRecipientFilters = ['', 'manual', 'self', 'list'];
 export const giftEditFilters = ['', 'remaining', 'exhausted'];
+// Bảng thiệp ở trang quản trị: số dòng mỗi trang và các cột được sắp xếp (server kiểm cùng danh sách này).
+export const giftPageSizes = [20, 50, 100];
+export const giftSorts = ['created', 'expires', 'replies'];
+export const giftSortDirections = ['desc', 'asc'];
 
 // A copied recipient link may include private invitation or recipient tokens.
 export function giftSearchText(value) {

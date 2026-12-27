@@ -99,6 +99,8 @@ jobs:
         env:
           CANVAS_QA_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
       - run: node tests/integration/auth-email-verification.mjs --mysql
+      # Bảng Thiệp đã gửi ở trang quản trị: lọc, sắp xếp, cỡ trang và số đếm theo trạng thái chạy trên MySQL thật.
+      - run: node tests/integration/published-card-edits.mjs --mysql
 
   package:
     name: Verified release package

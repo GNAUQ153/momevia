@@ -94,18 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Phần "Tạo story từ thiệp" bỏ hình minh họa phong bì bên phải, chỉ còn tiêu đề, một câu mô tả và các nút, để nút Sao chép link vẫn là điểm nhấn của trang. Ba nút Tạo video, Tạo ảnh và Đăng Story nay đủ chỗ nằm trên một hàng ở máy tính.
-- Thêm một câu mô tả dưới tiêu đề, dùng chung cho ảnh và video: đăng lên Facebook, Instagram hay Zalo, bạn bè quét mã QR là mở được thiệp.
-- Gỡ file `web/assets/brand/story-envelope.svg`, vì không còn chỗ nào dùng.
+- Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.
+- Bước CI mới chạy test tích hợp Thiệp đã gửi trên MySQL đã bắt được lỗi này; chế độ JSON không bị.
 
 **Các commit gần nhất trên `main`:**
 
+- `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
+- `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
 - `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
 - `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
 - `853eda9` - feat(share): line up the story footer with the QR and streamline the share page actions (2026-12-27)
 - `8d4945f` - fix(share): lower the story QR card and shrink the QR on every layout (2026-12-27)
-- `56a8bfb` - feat(share): move the story QR to a smaller corner card with a call to visit Momevia (2026-12-27)
-- `12f0f35` - feat(footer): add a contact column with Facebook, Instagram, Threads and email (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

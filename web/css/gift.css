@@ -405,6 +405,11 @@
   .share-option .success-buttons .btn {
     flex: 1 1 auto;
   }
+  /* Menu Chia sẻ giãn cùng hàng nút như các nút khác. */
+  .share-option .success-buttons .share-menu {
+    display: flex;
+    flex: 1 1 auto;
+  }
   .success-buttons .btn {
     padding-inline: 8px;
     font-size: 13px;

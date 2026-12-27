@@ -71,16 +71,15 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   font-family: var(--font-body);
   letter-spacing: normal;
 }
+/* Tạo story là phần tùy chọn: không đóng khung riêng, chỉ ngăn với phần link bằng một đường kẻ mảnh. */
 .success-card .social-launch {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(30%, 156px);
+  grid-template-columns: minmax(0, 1fr) min(22%, 120px);
   align-items: center;
   column-gap: 12px;
-  margin-top: 20px;
-  padding: 20px 22px;
-  border: 1px solid var(--mode-line, #c8b3e5);
-  border-radius: 18px;
-  background: var(--mode-raised, var(--app-accent-soft));
+  margin-top: 24px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--share-line);
   text-align: start;
 }
 .social-launch::before {
@@ -126,6 +125,94 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   border-color: var(--mode-edge, #9378b5);
   color: var(--share-accent);
 }
+/* Nút Đăng Story hiện ra khi ảnh story đã tạo xong (story-image.js). */
+@media (prefers-reduced-motion: no-preference) {
+  .social-launch-actions [data-action="story-share"] {
+    animation: share-reveal .24s ease-out;
+  }
+}
+@keyframes share-reveal {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+/* Menu "Chia sẻ": bảng nổi dưới nút, cùng kiểu menu "Thao tác khác" của Studio. */
+.share-menu {
+  position: relative;
+}
+.share-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.share-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.share-menu > summary > .icon:last-child {
+  transition: rotate .15s ease;
+}
+.share-menu[open] > summary > .icon:last-child {
+  rotate: 180deg;
+}
+.share-menu__list {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 30;
+  display: grid;
+  width: max-content;
+  min-width: 15rem;
+  max-width: min(20rem, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--share-line);
+  border-radius: 14px;
+  background: var(--share-paper);
+  box-shadow: 0 20px 44px -14px rgb(42 31 74 / 30%), 0 2px 6px rgb(42 31 74 / 8%);
+}
+.share-menu.is-end .share-menu__list {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .share-menu[open] .share-menu__list {
+    animation: share-reveal .14s ease-out;
+  }
+}
+.share-menu__list :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--share-text);
+  font: 600 14px/1.4 var(--font-body);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.share-menu__list :is(a, button):hover {
+  background: var(--share-soft);
+}
+.share-menu__list .social-facebook:hover {
+  text-decoration: none;
+}
+.share-menu__list .icon {
+  flex: none;
+  color: var(--share-accent);
+}
+.share-menu__list .social-facebook > .icon:first-child,
+.share-option .btn.social-facebook > .icon:first-child {
+  color: #0866ff;
+}
+.share-menu__list .social-facebook > .icon:last-child {
+  margin-inline-start: auto;
+  color: var(--share-muted);
+}
 .social-facebook {
   display: inline-flex;
   align-items: center;
@@ -140,8 +227,8 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
 .social-facebook:hover {
   text-decoration: underline;
 }
-.share-option .social-facebook {
-  margin-inline-start: auto;
+.btn.social-facebook:hover {
+  text-decoration: none;
 }
 .social-launch .social-link-note {
   grid-column: 1 / -1;
@@ -152,7 +239,7 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   .success-card .social-launch {
     grid-template-columns: minmax(0, 1fr) 26%;
     gap: 4px 6px;
-    padding: 16px 12px;
+    padding: 18px 0 0;
   }
   .social-launch::before {
     grid-row: 1;
@@ -173,9 +260,6 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
     margin: 10px auto 0;
     /* Leave the fixed support button a clear lane while scrolling. */
     max-width: calc(100vw - 132px);
-  }
-  .share-option .social-facebook {
-    flex-basis: 100%;
   }
   .social-facebook {
     font-size: 13px;

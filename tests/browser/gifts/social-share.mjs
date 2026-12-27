@@ -135,6 +135,13 @@ try {
     await assertTextContrast(primary, { checkFill: true });
     await assertTextContrast(group.locator('.btn--outline:visible, .btn--text:visible, .social-facebook:visible'));
   }
+  // Trang chia sẻ: Sao chép link là nút chính duy nhất; các nút tạo story là thao tác tùy chọn nên đều viền mỏng.
+  async function checkCardPrimary(group) {
+    assert.equal(await group.locator('.btn--dark:visible').count(), 0);
+    assert.equal(await launch.locator('.btn--outline').count(), await launch.locator('.btn').count());
+    await assertTextContrast(group.locator('.share-copy-primary'), { checkFill: true });
+    await assertTextContrast(group.locator('.btn--outline:visible, .btn--text:visible, .social-facebook:visible'));
+  }
   const card = page.locator('.success-card');
   await page.evaluate(() => globalThis.renderGift({ deliveryMode: 'single', access: { open: 'link', send: 'invite' } }));
   assert.equal(await card.locator('.share-option .social-facebook').count(), 0, 'Do not offer Facebook on an invitation URL');
@@ -154,7 +161,7 @@ try {
   });
   assert.equal(await launch.locator(launchVideo).count(), 0);
   assert.equal(await launch.locator(launchImage).count(), 1);
-  await checkPrimary(card, launchImage);
+  await checkCardPrimary(card);
   await click(launchImage);
   await ready();
   assert.equal(await panel.locator('[data-format="video"]').count(), 0);
@@ -174,12 +181,21 @@ try {
     assert.equal(font[1], 'normal');
   }
   await checkHeading(launch.locator('h2'));
-  await checkPrimary(card, launchVideo);
+  await checkCardPrimary(card);
   assert.equal(await launch.locator('.social-facebook').count(), 0);
+  // Facebook nằm trong menu Chia sẻ, cùng bảng chia sẻ của máy.
+  const shareMenu = card.locator('.share-option .share-menu');
+  assert.equal(await shareMenu.locator('.share-menu__list [data-action="share-gift"]').count(), 1);
+  assert.equal(await shareMenu.locator('.share-menu__list .social-facebook').count(), 1);
   assert.equal(await card.locator('.share-option .social-facebook').count(), 1);
-  await assertTextContrast(card.locator('.share-copy-primary'), { checkFill: true });
-  assert.notEqual(await launch.evaluate(el => globalThis.getComputedStyle(el).backgroundColor),
-    await card.locator('.share-link').evaluate(el => globalThis.getComputedStyle(el).backgroundColor));
+  await shareMenu.locator('summary').click();
+  await assertTextContrast(shareMenu.locator('.share-menu__list :is(a, button)'));
+  await shareMenu.locator('summary').click();
+  // Tạo story không đóng khung riêng: không nền, chỉ một đường kẻ mảnh phía trên.
+  assert.deepEqual(await launch.evaluate(el => {
+    const style = globalThis.getComputedStyle(el);
+    return [style.backgroundColor, style.borderTopStyle, style.borderBottomStyle];
+  }), ['rgba(0, 0, 0, 0)', 'solid', 'none']);
   for (const width of [1250, 320, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await launch.scrollIntoViewIfNeeded();
@@ -192,6 +208,7 @@ try {
     return [style.backgroundImage, style.backgroundSize, style.backgroundPosition, style.maskImage];
   });
   await page.evaluate(() => { globalThis.document.documentElement.dataset.festival = 'christmas'; });
+  assert.equal(await card.evaluate(el => globalThis.getComputedStyle(el).outlineStyle), 'none', 'Only one border on the share card');
   const lightPattern = await wallPattern();
   assert.notEqual(lightPattern[0], 'none');
   await page.evaluate(() => {
@@ -200,8 +217,7 @@ try {
   });
   assert.deepEqual(await wallPattern(), lightPattern, 'Both themes must use the same seasonal wall pattern');
   assert.doesNotMatch(await launch.innerHTML(), /secret/);
-  await checkPrimary(card, launchVideo);
-  await assertTextContrast(card.locator('.share-copy-primary'), { checkFill: true });
+  await checkCardPrimary(card);
   await assertTextContrast(launch.locator('h2, p'));
   await assertTextContrast(card.locator('.sender-share-guide strong, .share-link button, .share-option p'));
   await launch.scrollIntoViewIfNeeded();
@@ -434,6 +450,10 @@ try {
     }, writeText: async value => { globalThis.copiedText = value; } } });
     globalThis.renderGift({ passwordProtected: true });
   });
+  // Không có bảng chia sẻ: ảnh story vẽ khi bấm nên nút Đăng Story hiện ngay, Facebook thành nút riêng.
+  assert.equal(await page.locator('[data-action="story-share"]').isVisible(), true);
+  assert.equal(await card.locator('.share-menu').count(), 0);
+  assert.equal(await card.locator('.share-option .btn.social-facebook').count(), 1);
   const priorReads = await page.evaluate(() => globalThis.coverReads);
   await click(launchImage);
   await ready();
@@ -457,7 +477,6 @@ try {
   await page.evaluate(() => globalThis.dispose());
   const story = '[data-action="story-share"]';
   await page.evaluate(() => {
-    globalThis.renderGift();
     globalThis.version = 1;
     globalThis.storyFiles = [];
     navigator.share = async payload => {
@@ -465,10 +484,14 @@ try {
       globalThis.storyFiles.push(...payload.files);
       throw new DOMException('Cancelled', 'AbortError');
     };
+    globalThis.renderGift();
   });
   const downloads = [];
   page.on('download', download => downloads.push(download.suggestedFilename()));
+  // Máy có bảng chia sẻ: nút Đăng Story chỉ hiện khi ảnh story đã tạo xong.
+  assert.equal(await page.locator(story).isVisible(), false);
   assert.equal(await page.evaluate(() => globalThis.warmStory()), true);
+  assert.equal(await page.locator(story).isVisible(), true);
   assert.equal(await page.evaluate(() => globalThis.storyFiles.length), 0);
   await click(story);
   await ready();

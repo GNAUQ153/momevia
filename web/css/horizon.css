@@ -763,7 +763,8 @@ html[data-festival] body:not(.is-designing) :is(.success-card, .recipient-name-c
   background-color: #fffdf8;
   box-shadow: 0 1px 0 #ffffff inset, 0 24px 50px -34px color-mix(in srgb, var(--hz-ink) 55%, transparent);
 }
-html[data-festival] body:not(.is-designing) :is(.success-card, .recipient-name-card) {
+/* Trang chia sẻ chỉ giữ một viền ngoài cho gọn; khung viền trong chỉ còn ở thẻ tên người nhận. */
+html[data-festival] body:not(.is-designing) .recipient-name-card {
   outline: 1px solid color-mix(in srgb, var(--hz-accent-2) 28%, transparent);
   outline-offset: -10px;
 }

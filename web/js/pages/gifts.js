@@ -38,22 +38,41 @@ export function createGiftViews({
     const limited = gift.passwordProtected || gift.deliveryMode === 'roster' || gift.recipientMode === 'self';
     const video = !limited && gift.hasCardStudio && videoFormats().length > 0;
     const note = gift.access?.send === 'invite' ? 'social.inviteReplies' : 'social.regularLink';
-    const launch = (format, style, symbol, label, action = 'social-share') =>
-      `<button type="button" class="btn btn--${style}" data-action="${action}" data-id="${e(gift.slug)}"
-        data-value="${e(gift.url)}" data-share-format="${format}" aria-haspopup="dialog"${limited ? ' data-protected' : ''}>
+    // Máy có bảng chia sẻ thì trang tạo sẵn ảnh story (main.js gọi prepareStory): nút Đăng Story
+    // ẩn tới khi ảnh xong. Máy không có bảng chia sẻ vẽ ảnh khi bấm nên nút hiện ngay.
+    const quickStory = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
+    const launch = (format, symbol, label, action = 'social-share') =>
+      `<button type="button" class="btn btn--outline" data-action="${action}" data-id="${e(gift.slug)}"
+        data-value="${e(gift.url)}" data-share-format="${format}" aria-haspopup="dialog"${limited ? ' data-protected' : ''}${action === 'story-share' && quickStory ? ' hidden' : ''}>
         ${icon(symbol, 19)} ${text(label)}</button>`;
     const facebook = `<a class="social-facebook" target="_blank" rel="noopener noreferrer"
       href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(gift.url)}">${text('social.facebook')}${icon('external-link', 16)}</a>`;
+    // Tạo story là thao tác tùy chọn: mọi nút đều viền mỏng để nút Sao chép link vẫn là nút chính.
     const story = `<section class="social-launch" aria-labelledby="social-launch-title">
       <h2 id="social-launch-title">${text('social.launch')}</h2>
       <div class="social-launch-actions">
-        ${video ? launch('video', 'dark', 'play', 'social.launchVideo') : ''}
-        ${launch('envelope', video ? 'outline' : 'dark', 'image', 'social.launchImage')}
-        ${launch('story', 'outline', 'send', 'social.postStory', 'story-share')}
+        ${video ? launch('video', 'play', 'social.launchVideo') : ''}
+        ${launch('envelope', 'image', 'social.launchImage')}
+        ${launch('story', 'send', 'social.postStory', 'story-share')}
       </div>
       ${gift.inviteUrl ? `<p class="social-link-note">${text(note)}</p>` : ''}
     </section>`;
-    return { story, facebook };
+    return { story, facebook, facebookUrl: gift.url };
+  }
+  // Nút "Chia sẻ": gom bảng chia sẻ của máy và Facebook vào một menu nổi. Chỉ còn một cách chia sẻ thì
+  // hiện thẳng nút đó. Đóng menu khi chọn mục, bấm ra ngoài hoặc nhấn Esc do mountShareMenus lo.
+  function shareControl(url, label, share, facebookUrl) {
+    const system = share ? `<button type="button" class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(label)}</button>` : '';
+    if (!facebookUrl) return system;
+    const href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(facebookUrl)}`;
+    if (!share) return `<a class="btn btn--outline social-facebook" target="_blank" rel="noopener noreferrer" href="${e(href)}">${icon('brand-facebook', 18)} ${text('social.facebook')}${icon('external-link', 15)}</a>`;
+    return `<details class="share-menu">
+      <summary class="btn btn--outline">${icon('send', 18)} ${text('gift.share.menu')}${icon('chevron-down', 16)}</summary>
+      <div class="share-menu__list">
+        <button type="button" data-action="share-gift" data-value="${e(url)}">${icon('smartphone', 18)} ${text('gift.share.menuApps')}</button>
+        <a class="social-facebook" target="_blank" rel="noopener noreferrer" href="${e(href)}">${icon('brand-facebook', 18)} ${text('gift.share.menuFacebook')}${icon('external-link', 15)}</a>
+      </div>
+    </details>`;
   }
   function successPage(gift, inboxDelivery) {
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
@@ -68,7 +87,7 @@ export function createGiftViews({
     const primaryUrl = primaryInvited ? gift.inviteUrl : gift.url;
     const sharedLink = !gift.inviteUrl;
     const namedRecipients = gift.recipientMode === 'self' || gift.deliveryMode === 'roster';
-    const { story, facebook } = socialActions(gift);
+    const { story, facebook, facebookUrl } = socialActions(gift);
     const shareLink = (url, invited, primary) => {
       const title = sharedLink ? "gift.share.sharedLink" : invited ? "gift.share.invite" : "gift.share.public";
       const copyLabel = sharedLink ? "gift.share.copyShared" : invited ? "gift.share.copyInvite" : "gift.share.copyPublic";
@@ -83,9 +102,9 @@ export function createGiftViews({
           ${buttonMarkup({ class: primary ? 'share-copy-primary' : '', 'data-action': 'copy-link', 'data-value': url }, icon("copy", 18) + ' ' + text(copyLabel))}
         </div>
         <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--outline") : ''}
-        ${share ? `<button class="btn btn--outline" data-action="share-gift" data-value="${e(url)}">${text(primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic")}</button>` : ''}
+        ${shareControl(url, primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic", share, invited || !facebook ? '' : facebookUrl)}
         <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button>
-        ${invited ? '' : facebook}</div></section>`;
+        </div></section>`;
     };
     return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon(warning ? "mail" : "check", 35)}</span>
       <h1>${text(deliveryTitle)}</h1>

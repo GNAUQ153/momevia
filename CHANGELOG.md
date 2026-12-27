@@ -1,6 +1,14 @@
+## Unreleased - Trang chia sẻ thiệp gọn hơn, nút chính rõ hơn (2026-12-27)
+
+- Trang "Món quà đã sẵn sàng" xếp thao tác theo mức quan trọng. Sao chép link là nút chính duy nhất. Hàng dưới link gồm Xem món quà, Chia sẻ và Tạo mã QR. Tạo video và Tạo ảnh story đổi sang nút viền mỏng. Chỉnh sửa thiệp và Tải ảnh bìa vẫn là nút chữ nhỏ ở cuối.
+- Nút "Chia sẻ" mở một menu nhỏ gồm "Ứng dụng khác trên máy" (bảng chia sẻ của điện thoại) và Facebook. Link Facebook không còn nằm riêng cuối hàng. Máy không có bảng chia sẻ thì hiện thẳng nút "Chia sẻ link thiệp lên Facebook". Menu đóng khi chọn mục, bấm ra ngoài hoặc nhấn Esc. Trên điện thoại, menu tự canh theo mép phải để không tràn màn hình.
+- Nút "Đăng Story" chỉ hiện khi ảnh story đã tạo xong trên máy có bảng chia sẻ. Nếu tạo trước bị lỗi hoặc quá 8 giây, nút vẫn hiện, và ảnh sẽ được vẽ khi bấm. Máy không có bảng chia sẻ thì nút hiện ngay như trước.
+- Phần "Tạo story từ thiệp" bỏ khung nền tím. Phần này chỉ còn một đường kẻ mảnh ngăn với phần link, và hình minh họa nhỏ hơn. Thẻ chia sẻ bỏ đường viền trong ở giao diện mùa lễ hội, chỉ còn một viền ngoài.
+- Test trình duyệt chia sẻ kiểm thêm: không còn nút đặc nào ngoài Sao chép link, menu Chia sẻ có đủ hai mục, nút Đăng Story ẩn rồi hiện đúng lúc, phần tạo story không có nền và thẻ chỉ có một viền.
+
 ## Unreleased - Ảnh và video story: QR ở góc dưới bên phải kèm lời mời đến Momevia (2026-12-27)
 
-- Ảnh và video chia sẻ lên story (của người gửi, người nhận và hộp thư ẩn danh) đổi bố cục phần dưới. Mã QR thu nhỏ vào một thẻ trắng bo góc ở góc dưới bên phải, có sao nhỏ ở góc thẻ; ở story 9:16, thẻ nằm sát mép dưới hơn khối chữ. Bên trái là lời mời quét mã, có mũi tên cong chỉ sang QR, kèm dòng "Tự tay làm tấm thiệp của riêng bạn tại" và tên miền momevia.io.vn, để người xem story biết tìm tới trang.
+- Ảnh và video chia sẻ lên story (của người gửi, người nhận và hộp thư ẩn danh) đổi bố cục phần dưới. Mã QR thu nhỏ vào một thẻ trắng bo góc ở góc dưới bên phải, có sao nhỏ ở góc thẻ; ở story 9:16, thẻ nằm sát mép dưới ảnh. Bên trái, cùng hàng với thẻ QR (canh giữa theo chiều cao thẻ), là lời mời quét mã, có mũi tên cong chỉ sang QR, kèm dòng "Tự tay làm tấm thiệp của riêng bạn tại" và tên miền momevia.io.vn, để người xem story biết tìm tới trang.
 - QR nhỏ hơn bản cũ: thẻ 208 px ở story, 196 px ở bài viết, 176 px ở ảnh vuông, thay cho mã 248 px. Ảnh story bỏ viền trắng sẵn có của ảnh QR, vì thẻ trắng đã làm vùng yên tĩnh, nên mỗi ô của mã gần bằng bản cũ (khoảng 5,3 px so với 6 px). Kiểm tra bằng trình đọc QR: mã vẫn đọc được khi thu ảnh còn khoảng 60%.
 - Phong thư và thiệp ở giữa ảnh có thêm chỗ, vì phần dưới gọn hơn. Sao trang trí không rắc lên vùng chữ và QR. Trước khi vẽ, ảnh nạp đủ phần font tiếng Việt cho tiêu đề và chữ thương hiệu.
 

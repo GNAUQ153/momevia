@@ -56,13 +56,25 @@ async function prepare(source, api, signal) {
   return { cover, file, canvas };
 }
 
+// Nút Đăng Story ẩn tới khi ảnh tạo xong. Tạo trước lỗi hoặc quá 8 giây thì vẫn hiện nút,
+// khi bấm hộp thoại sẽ tự vẽ lại ảnh.
+const REVEAL_AFTER = 8000;
 export function prepareStory(button, api, signal) {
-  if (signal.aborted || !button.isConnected || button.disabled || pending.has(button)) return;
+  if (signal.aborted || !button.isConnected) return;
+  if (button.disabled || pending.has(button)) {
+    button.hidden = false;
+    return;
+  }
   const source = shareSource(button.dataset.id, button.dataset.value, button.hasAttribute('data-protected'));
   // A failed preload should fall back to the regular on-demand renderer.
   const result = prepare(source, api, signal).catch(() => null);
   pending.set(button, { source, result });
   signal.addEventListener('abort', () => pending.delete(button), { once: true });
+  const timer = setTimeout(() => { button.hidden = false; }, REVEAL_AFTER);
+  void result.then(() => {
+    clearTimeout(timer);
+    if (!signal.aborted) button.hidden = false;
+  });
   return result;
 }
 

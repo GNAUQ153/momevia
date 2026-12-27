@@ -107,15 +107,16 @@ function arrow(ctx, fromX, fromY, toX, toY, color) {
   ctx.restore();
 }
 
-// Góc dưới: bên trái lời mời quét mã và tên miền Momevia, bên phải thẻ QR.
-// qrBottom: đáy thẻ QR; story đặt thẻ thấp hơn khối chữ, các kích thước khác canh đáy thẻ với đáy chữ.
-function drawFooter(ctx, art, height, inset, side, qrBottom, [, , ink, gold]) {
+// Góc dưới: bên trái lời mời quét mã và tên miền Momevia, bên phải thẻ QR, hai khối cùng một hàng.
+// qrBottom: đáy thẻ QR. Khối chữ (từ đỉnh dòng "Quét mã" tới chân tên miền, khoảng 168 px)
+// canh giữa theo chiều cao thẻ: tâm khối chữ nằm cao hơn đường chân tên miền 72 px.
+function drawFooter(ctx, art, side, qrBottom, [, , ink, gold]) {
   const margin = 64;
   const card = side + 32;
   const cardX = 1080 - margin - card;
   const cardY = qrBottom - card;
   const textWidth = cardX - margin - 56;
-  const bottom = height - inset;
+  const bottom = cardY + card / 2 + 72;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -204,11 +205,11 @@ export function renderPoster(canvas, art, options, time = 0) {
   // QR nhỏ hơn bản cũ (248) nhưng vẫn trên 3 cm khi xem story trên điện thoại.
   // Thẻ QR: story 208 px, bài viết 196 px, vuông 176 px; bỏ viền ảnh QR nên ô mã gần bằng bản 248 px cũ.
   const qrSide = { story: 176, post: 164, square: 144 }[layout];
-  // Story: thẻ QR nằm sát mép dưới hơn khối chữ (cách đáy ảnh 82 px).
+  // Story: thẻ QR và khối chữ nằm sát mép dưới (đáy thẻ cách đáy ảnh 82 px).
   const qrBottom = story ? height - 82 : height - inset;
   const titleBottom = inset + 90;
-  // Đỉnh vùng chữ và QR: khối chữ cao 170 px, hoặc thẻ QR nếu thẻ cao hơn.
-  const footerTop = Math.min(height - inset - 170, qrBottom - qrSide - 32);
+  // Đỉnh vùng chữ và QR: đỉnh thẻ QR, vì thẻ cao hơn khối chữ canh giữa bên cạnh.
+  const footerTop = qrBottom - qrSide - 32;
   const center = (titleBottom + footerTop) / 2;
   const available = footerTop - titleBottom - (story ? 110 : 60);
   background(ctx, height, palette);
@@ -233,5 +234,5 @@ export function renderPoster(canvas, art, options, time = 0) {
     photo(ctx, art.picture, 540 - w / 2, center - h / 2, w, h);
   } else opening(ctx, art, center, available, format === 'card' ? 6 : time);
   // Draw last, outside the animated layers, so the code stays still and unobscured.
-  drawFooter(ctx, art, height, inset, qrSide, qrBottom, palette);
+  drawFooter(ctx, art, qrSide, qrBottom, palette);
 }

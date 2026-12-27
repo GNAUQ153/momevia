@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons.js';
 import { createCardDesign } from '../../shared/card-studio/index.js';
 import { decoded } from '../gifts/cover-fonts.js';
 import { giftQrDataUrl } from '../gifts/qr.js';
-import { renderPoster } from '../gifts/social/social-poster.js';
+import { loadPosterFonts, renderPoster } from '../gifts/social/social-poster.js';
 import { envelopeArt } from '../gifts/studio-art.js';
 
 const themes = ['rose', 'sage', 'night'];
@@ -53,7 +53,7 @@ export function openInboxPoster({ openModal, modal, url, displayName }) {
     stage.setAttribute('aria-busy', 'true');
     try {
       art ??= await load();
-      await Promise.all([document.fonts.load('italic 52px Lora'), document.fonts.load('600 36px "Be Vietnam Pro"')]);
+      await loadPosterFonts();
       if (signal.aborted || token !== generation) return;
       renderPoster(canvas, art, { layout: 'story', theme, format: 'envelope', motion: false }, 0);
       canvas.hidden = false;

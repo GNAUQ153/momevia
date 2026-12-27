@@ -1,5 +1,5 @@
 import { createSocialArt } from './social-art.js';
-import { renderPoster } from './social-poster.js';
+import { loadPosterFonts, renderPoster } from './social-poster.js';
 
 export const storyDefaults = Object.freeze({
   format: 'envelope', layout: 'story', theme: 'rose', name: false, message: false, motion: true, music: false,
@@ -30,9 +30,7 @@ export function shareSource(slug, url, limited, recipient) {
 }
 
 export async function loadPoster(load, options) {
-  const [art] = await Promise.all([
-    load(options), document.fonts.load('italic 52px Lora'), document.fonts.load('600 36px "Be Vietnam Pro"'),
-  ]);
+  const [art] = await Promise.all([load(options), loadPosterFonts()]);
   return art;
 }
 

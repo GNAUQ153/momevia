@@ -25,11 +25,10 @@ export async function runFestivalBrowser(base) {
     const diagnose = () => ({ errors, trace, pending: [...pending.values()] });
     await page.clock.setFixedTime(new Date('2026-12-05T02:00:00Z'));
     await page.goto(base);
-    const season = page.locator('[data-season-campaign]');
-    await season.waitFor({ state: 'visible' });
+    await page.locator('#home-guide').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#home-guide').innerText(), 'Tạo thiệp mang dấu ấn của bạn');
-    assert.equal(await season.locator('.landing-kicker').innerText(), 'BỘ SƯU TẬP THÁNG 12');
-    assert.equal(await season.locator('#home-season').innerText(), 'Giáng sinh này, gửi một lời chúc riêng');
+    // Trang chủ không còn section Bộ sưu tập tháng 12, kể cả trong tháng 12.
+    assert.equal(await page.locator('.landing-season, [data-season-campaign], [data-season-envelope]').count(), 0);
     assert.equal(await page.locator('.festival-lights').isVisible(), false);
     const wall = page.locator('[data-hz-year]');
     const browse = wall.locator('.hz-browse');
@@ -66,17 +65,9 @@ export async function runFestivalBrowser(base) {
     const use = new URL(await create.locator('.create-choice').first().getAttribute('href'), base);
     assert.equal(use.searchParams.get('selectedSet'), await sample.getAttribute('data-wall-set'));
     await page.keyboard.press('Escape');
-    await season.scrollIntoViewIfNeeded();
-    await season.locator('.festival-particles i').first().waitFor({ state: 'attached' });
-    assert.equal(await season.locator('.festival-particles i').count(), 30);
-    const snowHeight = await season.locator('.festival-particles').evaluate(layer => layer.offsetHeight === layer.parentElement.offsetHeight);
-    assert.equal(snowHeight, true);
-    await verifySeasonEnvelope(season);
     await page.locator('.nav-actions [data-locale-select]').selectOption('en');
     await page.waitForFunction(() => globalThis.document.documentElement.lang === 'en');
     assert.equal(await page.locator('#home-guide').innerText(), 'Create a card in three steps');
-    assert.equal(await season.locator('.landing-kicker').innerText(), 'DECEMBER COLLECTION');
-    assert.equal(await season.locator('#home-season').innerText(), 'Christmas cards');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'true');
@@ -88,17 +79,8 @@ export async function runFestivalBrowser(base) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => globalThis.document.documentElement.dataset.festivalStill === 'false');
 
-    await page.locator('[data-season-link]').click();
-    await page.locator('.design-sets-page .design-set[data-themes~="christmas"]:not([hidden])').first().waitFor();
-    assert.equal(new URL(page.url()).pathname, '/explore');
-    assert.equal(new URL(page.url()).searchParams.get('style'), 'christmas');
-
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
-    await season.scrollIntoViewIfNeeded();
-    await season.locator('.festival-particles i').first().waitFor({ state: 'attached' });
-    assert.equal(await season.locator('.festival-particles i').count(), 12);
-    await verifySeasonEnvelope(season);
     assert.equal(await page.locator('.festival-sleigh').count(), 0);
     await showCardWall(wall, rows, diagnose);
     await rows.first().locator('button').first().focus();
@@ -111,14 +93,11 @@ export async function runFestivalBrowser(base) {
 
     await browse.click();
     await page.waitForURL(new URL('/explore', base).href);
-    await page.clock.setFixedTime(new Date('2027-01-05T02:00:00Z'));
-    await page.goto(base);
-    assert.equal(await season.count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }
-  console.log('PASS festival browser: Interactive December envelope, card wall, reduced motion and design sets.');
+  console.log('PASS festival browser: Card wall, reduced motion and design sets; no December section on home.');
 }
 
 async function showCardWall(wall, rows, diagnose) {
@@ -134,42 +113,4 @@ async function showCardWall(wall, rows, diagnose) {
   });
   assert.equal(await rows.count(), 2, `Expected two card rows. Wall content: ${(await content.innerText()).trim()}`);
   await rows.nth(1).waitFor();
-}
-
-async function verifySeasonEnvelope(season) {
-  assert.equal(await season.locator('[data-festival-tree], [data-festival-advent], [data-season-countdown]').count(), 0);
-  const experience = season.locator('.landing-season__art .cs-experience');
-  const envelope = experience.locator('.cs-env');
-  await envelope.waitFor();
-  assert.equal(await experience.evaluate(node => globalThis.getComputedStyle(node).backgroundImage), 'none');
-  assert.equal(await envelope.evaluate(node => node.classList.contains('is-open')), false);
-  await envelope.locator('.cs-env__seal').press('Enter');
-  await envelope.locator('.cs-env__items.is-settled').waitFor();
-  const card = envelope.locator('[data-item="card"]');
-  const language = await season.page().locator('html').getAttribute('lang');
-  assert.equal(await card.getByText(language === 'vi' ? 'Giáng sinh' : 'Christmas', { exact: true }).count(), 1);
-  const photo = card.locator('.cs-photo__window img');
-  assert.equal(await photo.getAttribute('src'), '/assets/occasion-photos/christmas.webp');
-  await photo.evaluate(image => image.decode());
-  assert.equal(await envelope.locator('[data-item="photo"] img').getAttribute('src'), '/assets/occasion-photos/christmas.webp');
-  assert.equal(await envelope.locator('[data-item="sticker"] svg image').getAttribute('href'),
-    '/assets/card-studio/christmas-stickers/christmas-ribbon-tree.png');
-  const viewer = experience.locator('dialog.cs-viewer[open]');
-  for (const [kind, content] of [
-    ['card', '.cs-viewer__card'],
-    ['sticker', '.cs-viewer__sticker'],
-    ['record', '.cs-viewer__record-player'],
-    ['photo', '.cs-viewer__photo--plain img'],
-  ]) {
-    const item = envelope.locator(`[data-item="${kind}"]`);
-    await item.click();
-    await viewer.locator(content).waitFor();
-    await viewer.locator('.cs-viewer__back').click();
-    await viewer.waitFor({ state: 'hidden' });
-    assert.equal(await item.evaluate(node => node === node.ownerDocument.activeElement), true);
-  }
-  const flap = envelope.locator('.cs-env__close-flap');
-  await flap.click();
-  await flap.waitFor({ state: 'hidden' });
-  await experience.locator('.cs-env:not(.is-open)').waitFor();
 }

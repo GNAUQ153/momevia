@@ -362,10 +362,6 @@ html[data-color-mode="dark"] #main .studio-row.is-selected {
   border-color: var(--mode-link);
 }
 
-html[data-color-mode="dark"] #main .landing-season :is(.landing-kicker, .landing-text-link) {
-  color: #ffe3a5;
-}
-
 html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn--outline, .pagination button:not([aria-current="page"])) {
   background: var(--mode-raised);
   color: var(--mode-link);

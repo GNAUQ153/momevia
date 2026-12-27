@@ -57,13 +57,6 @@ export async function runHomeBrowser(base) {
             return [style.backgroundImage, style.backgroundColor];
           });
           assert.deepEqual(background, ['none', 'rgba(0, 0, 0, 0)']);
-          const season = page.locator('.landing-season');
-          if (await season.count()) {
-            await season.locator('.landing-season__art .cs-env:not(.is-open)').waitFor({ state: 'attached' });
-            assert.equal(await season.locator('[data-festival-tree], [data-festival-advent], [data-season-countdown]').count(), 0);
-            assert.equal(await season.locator('[data-season-use]').getAttribute('href'), '/design/new?selectedSet=christmas-classic');
-            assert.equal(await season.locator('[data-season-link]').getAttribute('href'), '/explore?style=christmas');
-          }
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), width, `${width}: no horizontal overflow`);
           assert.equal(await headerAuth.locator('a[href="/register"]').count(), 0, `${language}, ${width}px: header has no register button`);
           for (const [name, href] of headerLinks) {

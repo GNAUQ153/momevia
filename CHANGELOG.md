@@ -1,3 +1,8 @@
+## Unreleased - Gỡ section Bộ sưu tập tháng 12 khỏi trang chủ (2026-12-27)
+
+- Trang chủ không còn section "Bộ sưu tập tháng 12 – Giáng sinh này, gửi một lời chúc riêng" (phong thư Giáng sinh mở thử, đèn và tuyết rơi). Mục Hướng dẫn nay nối thẳng vào Câu hỏi thường gặp. Bộ thiệp Giáng sinh vẫn có trong Khám phá.
+- Gỡ luôn phần code chỉ section này dùng: hiệu ứng tuyết riêng, CSS, 4 chuỗi chữ VI/EN và các kiểm thử trình duyệt của section.
+
 ## Unreleased - Báo cáo CSP rõ hơn để chuẩn bị chặn thật (2026-12-26)
 
 - Chính sách CSP thêm `'report-sample'` cho script và style. Từ khoá này không nới chính sách, chỉ để báo cáo vi phạm kèm 40 ký tự đầu của đoạn bị chặn. Backend ghi đoạn mẫu này vào log sau khi che URL và chuỗi giống mã, giúp tìm đúng phần tử đang tạo thuộc tính `style` bị chặn trên trang thiệp và Studio.

@@ -39,7 +39,6 @@ import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountColorMode } from '../core/color-mode.js';
 import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
-import { mountSeasonSnow } from '../features/marketing/season-campaign.js';
 import { mountHomeGuide } from '../features/marketing/guide.js';
 import { mountOccasionCards } from '../features/marketing/occasion-cards.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
@@ -271,9 +270,6 @@ function mountHome() {
   void catalog
     .then(catalog => mountHeroCard(heroEnvelope, signal, catalog?.sets?.find(set => set.id === 'cherry-post') ?? 'cherry-post'))
     .catch(() => { });
-  mountSeasonSnow(main.querySelector('.landing-season'), signal);
-  const seasonEnvelope = main.querySelector('[data-season-envelope]');
-  void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => { });
   void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
   void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();

@@ -130,6 +130,11 @@ html[data-color-mode="dark"] body .site-header#site-header {
   border-color: var(--mode-line);
 }
 
+/* Logo Threads màu đen: đổi sang trắng trên footer tối. */
+html[data-color-mode="dark"] #site-footer .footer-social--threads .icon {
+  color: #ffffff;
+}
+
 html[data-color-mode="dark"] body .site-header#site-header .brand-period,
 html[data-color-mode="dark"] #site-footer .footer-logo span,
 html[data-color-mode="dark"] .cs-topbar .brand-period {

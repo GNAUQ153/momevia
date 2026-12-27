@@ -159,6 +159,22 @@ function bindExploreMenus(root, loadExplorePreview) {
   return () => controller.abort();
 }
 
+// Kênh liên hệ chính thức của Momevia trong footer; link mạng xã hội mở tab mới.
+const CONTACT_LINKS = [
+  { key: 'facebook', label: 'Facebook', href: 'https://www.facebook.com/profile.php?id=61595379474771' },
+  { key: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/momevia.official' },
+  { key: 'threads', label: 'Threads', href: 'https://www.threads.com/@momevia.official' },
+  { key: 'gmail', label: 'momevia.official@gmail.com', href: 'mailto:momevia.official@gmail.com' },
+];
+
+function contactColumn() {
+  const links = CONTACT_LINKS.map(({ key, label, href }) => key === 'gmail'
+    // Email chỉ xuống dòng ở trước dấu @, không ngắt giữa chữ.
+    ? `<a class="footer-social footer-social--${key}" href="${href}" ${attr('aria-label', 'shell.footer.email', { email: label })}>${icon(`brand-${key}`, 18)}<span class="footer-social__email">${label.replace('@', '<wbr>@')}</span></a>`
+    : `<a class="footer-social footer-social--${key}" href="${href}" target="_blank" rel="noopener noreferrer" ${attr('aria-label', 'shell.footer.newTab', { name: label })}>${icon(`brand-${key}`, 18)}<span>${label}</span></a>`).join('');
+  return `<div class="footer-column footer-column--contact"><h3>${text('shell.footer.contact')}</h3>${links}</div>`;
+}
+
 export function createLayout({ state, header, footer, loadExplorePreview }) {
   let headerKey;
   let disconnectExploreMenus;
@@ -291,6 +307,7 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
         <div class="footer-column"><h3>${text("shell.footer.discover")}</h3><a href="/explore" data-link>${text("shell.footer.library")}</a><a href="/design/new" data-link>${text("studio.space.hero.create")}</a></div>
         <div class="footer-column"><h3>${text("shell.footer.information")}</h3><a href="/about" data-link>${text("shell.nav.about")}</a>${isAdmin ? "" : `<button class="footer-contact" data-action="support">${text("common.actions.support")}</button>`}</div>
         <div class="footer-column"><h3>${text("shell.footer.policies")}</h3><a href="/policies/general" data-link>${text("shell.footer.general")}</a><a href="/policies/payment" data-link>${text("shell.footer.payments")}</a><a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a><a href="/policies/content" data-link>${text("shell.footer.content")}</a></div>
+        ${contactColumn()}
       </div>
       <div class="footer-bottom"><span>${text("shell.footer.copyright")}</span></div>
       </div>

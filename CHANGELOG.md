@@ -1,3 +1,9 @@
+## Unreleased - Liên hệ với chúng tôi trong footer (2026-12-27)
+
+- Footer có thêm cột "Liên hệ với chúng tôi" ("Contact us" ở bản tiếng Anh), gồm Facebook, Instagram, Threads và email momevia.official@gmail.com. Mỗi mục có logo thương hiệu đúng màu; ở chế độ tối, logo Threads chuyển sang trắng. Link mạng xã hội mở trong tab mới; bấm email sẽ mở ứng dụng thư.
+- Logo Facebook, Instagram, Threads lấy từ Simple Icons 16.41.0 (giấy phép CC0); logo Gmail dùng bản M bốn màu chính thức. Link Instagram đã bỏ tham số theo dõi. Trên điện thoại, email chỉ xuống dòng ở trước dấu @.
+- Test đơn vị kiểm cột Liên hệ: đủ 4 link, mở tab mới an toàn và đúng địa chỉ email.
+
 ## Unreleased - Gỡ section Bộ sưu tập tháng 12 khỏi trang chủ (2026-12-27)
 
 - Trang chủ không còn section "Bộ sưu tập tháng 12 – Giáng sinh này, gửi một lời chúc riêng" (phong thư Giáng sinh mở thử, đèn và tuyết rơi). Mục Hướng dẫn nay nối thẳng vào Câu hỏi thường gặp. Bộ thiệp Giáng sinh vẫn có trong Khám phá.

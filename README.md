@@ -94,18 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Footer có thêm cột "Liên hệ với chúng tôi" ("Contact us" ở bản tiếng Anh), gồm Facebook, Instagram, Threads và email momevia.official@gmail.com. Mỗi mục có logo thương hiệu đúng màu; ở chế độ tối, logo Threads chuyển sang trắng. Link mạng xã hội mở trong tab mới; bấm email sẽ mở ứng dụng thư.
-- Logo Facebook, Instagram, Threads lấy từ Simple Icons 16.41.0 (giấy phép CC0); logo Gmail dùng bản M bốn màu chính thức. Link Instagram đã bỏ tham số theo dõi. Trên điện thoại, email chỉ xuống dòng ở trước dấu @.
-- Test đơn vị kiểm cột Liên hệ: đủ 4 link, mở tab mới an toàn và đúng địa chỉ email.
+- Ảnh và video chia sẻ lên story (của người gửi, người nhận và hộp thư ẩn danh) đổi bố cục phần dưới. Mã QR thu nhỏ vào một thẻ trắng bo góc ở góc dưới bên phải, có sao nhỏ ở góc thẻ. Bên trái là lời mời quét mã, có mũi tên cong chỉ sang QR, kèm dòng "Tự tay làm tấm thiệp của riêng bạn tại" và tên miền momevia.io.vn, để người xem story biết tìm tới trang.
+- QR nhỏ hơn bản cũ (thẻ 232 px thay cho mã 248 px) nhưng vẫn dễ quét như cũ. Ảnh story bỏ viền trắng sẵn có của ảnh QR, vì thẻ trắng đã làm vùng yên tĩnh, nên mỗi ô của mã to hơn trước. Kiểm tra bằng trình đọc QR: mã vẫn đọc được khi thu ảnh còn khoảng một nửa, giống bản cũ.
+- Phong thư và thiệp ở giữa ảnh có thêm chỗ, vì phần dưới gọn hơn. Sao trang trí không rắc lên vùng chữ và QR. Trước khi vẽ, ảnh nạp đủ phần font tiếng Việt cho tiêu đề và chữ thương hiệu.
 
 **Các commit gần nhất trên `main`:**
 
+- `56a8bfb` - feat(share): move the story QR to a smaller corner card with a call to visit Momevia (2026-12-27)
 - `12f0f35` - feat(footer): add a contact column with Facebook, Instagram, Threads and email (2026-12-27)
 - `9bd1453` - feat(home): remove the December collection section from the home page (2026-12-27)
 - `93ba3ba` - feat(security): include samples and browser groups in CSP reports and redact confirmation tokens (2026-12-26)
 - `6f5507e` - fix(admin): align the admin header logo with the guest header and remove the admin badge (2026-12-26)
 - `94a2e10` - feat(ops): add a short AI commentary to Telegram reports with number checks (2026-12-25)
-- `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

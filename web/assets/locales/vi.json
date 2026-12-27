@@ -1935,8 +1935,6 @@
   "gift.correction.confirmClocks": "Dùng liên kết đồng hồ đã xác minh cho lịch hiện tại của thiệp",
   "gift.correction.clockRequired": "Cần xác nhận các đồng hồ dùng lịch sự kiện. Mở lại biểu mẫu để chọn.",
   "gift.correction.clockInvalid": "Lựa chọn đồng hồ không hợp lệ. Mở lại biểu mẫu để xem các lớp của thiệp.",
-  "gift.cover.download": "Tải ảnh bìa PNG",
-  "gift.cover.failed": "Chưa tải được đầy đủ ảnh hoặc phông chữ của bìa. Vui lòng thử lại.",
   "gift.cover.recipient": "Bạn",
   "editor.element.sound-button": "Nút âm thanh",
   "sfx.listen": "Nghe",

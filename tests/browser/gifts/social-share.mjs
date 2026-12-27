@@ -34,18 +34,23 @@ try {
     const { createActionDispatcher } = await import('/js/app/action-dispatcher.js');
     const { createGiftViews } = await import('/js/pages/gifts.js');
     const { createCardDesign } = await import('/js/shared/card-studio/index.js');
-    const { downloadPublishedCover } = await import('/js/features/gifts/published-cover.js');
+    const { publishedPicture } = await import('/js/features/gifts/published-cover.js');
     const { t } = await import('/js/core/i18n.js');
     const design = createCardDesign({ templateId: 'cherry-post', copy: t });
     const cover = { id: 'demo', eventVersion: 1, document: { cardStudio: design, bindings: {
       recipientName: { value: 'Ngọc Ánh' }, senderName: { value: 'Minh' }, message: { value: 'Hẹn bạn chiều Chủ nhật nhé!' },
     } } };
     globalThis.version = 1;
-    globalThis.downloadCover = templateId => {
+    // Ảnh bìa dùng cho ảnh story: vẽ gấp đôi artboard rồi trả về PNG dạng data URL.
+    globalThis.renderCover = async templateId => {
       const document = { ...cover.document, artboard: { baseSize: { width: 375, height: 812 } },
         cardStudio: createCardDesign({ templateId, copy: t }) };
-      return downloadPublishedCover({ get: async path => path.endsWith('/status')
-        ? { eventVersion: 1 } : { cover: { ...cover, document } } }, 'demo');
+      const picture = await publishedPicture({ ...cover, document }, '/api/gifts/gifts/mine/demo/cover');
+      const canvas = globalThis.document.createElement('canvas');
+      canvas.width = picture.width * 2;
+      canvas.height = picture.height * 2;
+      canvas.getContext('2d').drawImage(picture.image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/png');
     };
     navigator.canShare = () => true;
     navigator.share = async payload => { globalThis.sent = payload.url || payload.files[0].type; };
@@ -94,9 +99,8 @@ try {
   const panel = page.locator('.social-panel');
   const regular = 'https://example.test/g/demo';
   async function coverPixels(template) {
-    const pending = page.waitForEvent('download');
-    await page.evaluate(id => globalThis.downloadCover(id), template);
-    const image = sharp(await (await pending).path());
+    const data = await page.evaluate(id => globalThis.renderCover(id), template);
+    const image = sharp(Buffer.from(data.split(',')[1], 'base64'));
     const { width, height } = await image.metadata();
     assert.deepEqual([width, height], [750, 1624]);
     return image.resize(120).raw().toBuffer();
@@ -183,6 +187,9 @@ try {
   await checkHeading(launch.locator('h2'));
   await checkCardPrimary(card);
   assert.equal(await launch.locator('.social-facebook').count(), 0);
+  // Không còn nút tải ảnh bìa; Chỉnh sửa thiệp nằm cuối hàng thao tác của link chính.
+  assert.equal(await card.locator('[data-action="download-cover"]').count(), 0);
+  assert.equal(await card.locator('.share-option .share-owner-actions [data-action="edit-published-gift"]').count(), 1);
   // Facebook nằm trong menu Chia sẻ, cùng bảng chia sẻ của máy.
   const shareMenu = card.locator('.share-option .share-menu');
   assert.equal(await shareMenu.locator('.share-menu__list [data-action="share-gift"]').count(), 1);

@@ -1942,8 +1942,6 @@
   "gift.correction.confirmClocks": "Apply the verified clock links to the card’s current schedule",
   "gift.correction.clockRequired": "Confirm which clocks follow the event schedule. Reopen the form to choose.",
   "gift.correction.clockInvalid": "The clock selection is invalid. Reopen the form to see the card’s layers.",
-  "gift.cover.download": "Download PNG cover",
-  "gift.cover.failed": "The cover images or fonts could not be loaded. Please try again.",
   "gift.cover.recipient": "You",
   "editor.element.sound-button": "Sound button",
   "sfx.listen": "Listen",

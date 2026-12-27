@@ -392,6 +392,19 @@
   color: var(--share-muted);
   font-size: 13px;
 }
+/* Chỉnh sửa thiệp, sửa thông tin sự kiện: nút chữ dồn về cuối hàng Xem món quà · Chia sẻ · Tạo mã QR. */
+.share-owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.share-owner-actions p {
+  margin: 0;
+  color: var(--share-muted);
+  font-size: 13px;
+}
 .success-buttons .btn--text:hover {
   color: var(--share-text);
   text-decoration: underline;
@@ -404,6 +417,10 @@
   }
   .share-option .success-buttons .btn {
     flex: 1 1 auto;
+  }
+  .share-owner-actions {
+    flex-basis: 100%;
+    justify-content: center;
   }
   /* Menu Chia sẻ giãn cùng hàng nút như các nút khác. */
   .share-option .success-buttons .share-menu {

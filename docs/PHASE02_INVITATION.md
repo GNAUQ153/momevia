@@ -42,11 +42,11 @@ Các đính chính đã lưu tiếp tục giữ ngày, múi giờ, địa điể
 
 Đặt `GIFT_EVENT_CORRECTIONS_WRITE_ENABLED=false` cho tiến trình Gifts và khởi động lại để dừng ghi đính chính. Giữ phiên bản đọc hỗ trợ `eventCorrections` để các lịch đã cập nhật tiếp tục hiển thị. Email thông báo nằm ngoài luồng đính chính này.
 
-## Tải ảnh bìa của quà
+## Ảnh bìa của quà
 
-Người gửi tải `momevia-cover.png` từ Studio hoặc trang chia sẻ sau khi phát hành. Với Canvas, hình lấy cảnh mở đầu của snapshot với chiều rộng và chiều cao gấp đôi artboard. Với thiệp cũ dạng HTML co giãn, dùng kích thước thẻ desktop 700 × 590 trước khi nhân đôi và ảnh đã đính kèm làm phần thư trong phong bì. Các thiệp dùng danh sách khách hoặc liên kết tự nhập tên hiển thị cách xưng hô chung.
+Ảnh bìa là hình dùng cho ảnh và video story. Từ 27/12/2026 trang chia sẻ không còn nút tải `momevia-cover.png`, vì nút Tạo ảnh đã xuất ảnh story có bìa. Với Canvas, hình lấy cảnh mở đầu của snapshot với chiều rộng và chiều cao gấp đôi artboard. Với thiệp cũ dạng HTML co giãn, dùng kích thước thẻ desktop 700 × 590 trước khi nhân đôi và ảnh đã đính kèm làm phần thư trong phong bì. Các thiệp dùng danh sách khách hoặc liên kết tự nhập tên hiển thị cách xưng hô chung.
 
-`GET /api/gifts/gifts/mine/:slug/cover` cung cấp dữ liệu thành phẩm sau kiểm tra quyền. Ảnh riêng dùng các đường dẫn `/cover/photo` và `/cover/assets/:assetId` trên cùng quà. Trình duyệt chờ ảnh và phông chữ của bìa, xuất PNG trong bộ nhớ và kiểm tra lại quyền cùng phiên bản qua `/cover/status` trước khi tải.
+`GET /api/gifts/gifts/mine/:slug/cover` cung cấp dữ liệu thành phẩm sau kiểm tra quyền. Ảnh riêng dùng các đường dẫn `/cover/photo` và `/cover/assets/:assetId` trên cùng quà. Trình duyệt chờ ảnh và phông chữ của bìa rồi vẽ hình trong bộ nhớ. `/cover/status` cho biết phiên bản hiện tại của quà.
 
 ## Phần tiếp theo
 

@@ -13,7 +13,7 @@ export function createGiftViews({
   location = globalThis.location,
 }) {
   // menu: các thao tác chỉnh thiệp trong menu "Thao tác khác" của Studio.
-  // Ảnh bìa PNG chỉ tải ở trang chia sẻ sau khi gửi thiệp.
+  // Ngoài menu: nút chữ ở cuối hàng Xem món quà · Chia sẻ · Tạo mã QR của trang chia sẻ.
   function ownerGiftActions(gift, { menu = false } = {}) {
     if (gift.status !== 'active') return '';
     const canEdit = gift.invitation && gift.canCorrectEvent !== false && Date.parse(gift.invitation.eventAt) > Date.now();
@@ -25,7 +25,7 @@ export function createGiftViews({
     if (menu) return content + (canEdit ? `<button type="button" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '');
     const edit = canEdit
       ? `<button type="button" class="btn btn--text" data-action="correct-event" data-id="${e(gift.slug)}">${icon('calendar', 17)} ${text('gift.correction.edit')}</button>` : '';
-    return content + edit + `<button type="button" class="btn btn--text" data-action="download-cover" data-id="${e(gift.slug)}">${icon('download', 17)} ${text('gift.cover.download')}</button>`;
+    return content + edit;
   }
   function ownerEventDetails(gift) {
     if (!gift.invitation) return '';
@@ -78,7 +78,7 @@ export function createGiftViews({
     if (gift.status && gift.status !== "active") return `<section class="success-section"><div class="container"><div class="success-card"><h1>${gift.status === "revoked" ? text("gift.share.revoked") : text("gift.share.expired")}</h1>${buttonLink("/studio", text("auth.recovery.studio"))}</div></div></section>`;
     const passwordNote = gift.deliveryMode === 'roster' ? `<p>${text(gift.passwordProtected ? 'delivery.shareRosterProtected' : 'delivery.shareRoster')}</p>`
       : gift.passwordProtected ? `<p>${text('gift.password.share')}</p>` : '';
-    if (gift.recipientMode === 'list' && gift.deliveryMode !== 'roster') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}<div class="success-buttons">${ownerGiftActions(gift)}</div><div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
+    if (gift.recipientMode === 'list' && gift.deliveryMode !== 'roster') return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><h1>${text('gift.share.ready')}</h1>${passwordNote}${ownerEventDetails(gift)}${ownerGiftActions(gift) ? `<div class="success-buttons">${ownerGiftActions(gift)}</div>` : ''}<div data-recipient-results-host data-slug="${e(gift.slug)}"></div></div></div></section>`;
     const deliveryTitle = inboxDelivery === 'sent' ? 'inbox.delivery.sent'
       : inboxDelivery === 'rejected' ? 'inbox.delivery.rejected'
         : inboxDelivery === 'unknown' ? 'inbox.delivery.unknown' : 'gift.share.ready';
@@ -88,6 +88,8 @@ export function createGiftViews({
     const sharedLink = !gift.inviteUrl;
     const namedRecipients = gift.recipientMode === 'self' || gift.deliveryMode === 'roster';
     const { story, facebook, facebookUrl } = socialActions(gift);
+    // Chỉnh sửa thiệp và sửa thông tin sự kiện: nút chữ ở cuối hàng thao tác của link chính.
+    const owner = ownerGiftActions(gift);
     const shareLink = (url, invited, primary) => {
       const title = sharedLink ? "gift.share.sharedLink" : invited ? "gift.share.invite" : "gift.share.public";
       const copyLabel = sharedLink ? "gift.share.copyShared" : invited ? "gift.share.copyInvite" : "gift.share.copyPublic";
@@ -104,7 +106,7 @@ export function createGiftViews({
         <div class="success-buttons">${primary ? buttonLink(new URL(url).pathname + new URL(url).search, text("gift.share.view"), "btn--outline") : ''}
         ${shareControl(url, primary ? "gift.share.share" : invited ? "gift.share.shareInvite" : "gift.share.sharePublic", share, invited || !facebook ? '' : facebookUrl)}
         <button class="btn btn--outline" data-action="qr" data-value="${e(url)}">${icon("qr-code", 18)} ${text(primary ? "gift.share.generateQr" : invited ? "gift.share.inviteQr" : "gift.share.publicQr")}</button>
-        </div></section>`;
+        ${primary && owner ? `<span class="share-owner-actions">${owner}</span>` : ''}</div></section>`;
     };
     return `<section class="success-section" data-gift-id="${e(gift.id)}"><div class="container"><div class="success-card"><span class="success-emblem">${icon(warning ? "mail" : "check", 35)}</span>
       <h1>${text(deliveryTitle)}</h1>
@@ -126,7 +128,6 @@ export function createGiftViews({
       ${gift.inviteUrl ? `<div class="success-foot">${icon("lock", 15)} ${text("gift.share.inviteNotice")}</div>` : ''}
       ${story}
       ${primaryInvited && gift.deliveryMode ? facebook : ''}
-      <div class="success-buttons">${ownerGiftActions(gift)}</div>
       ${namedRecipients || (gift.deliveryMode === 'single' && gift.hasAttendance) ? `<div data-recipient-results-host data-slug="${e(gift.slug)}"></div>` : ''}
     </div></div></section>`;
   }

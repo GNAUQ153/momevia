@@ -50,6 +50,7 @@ export function createGiftViews({
     // Tạo story là thao tác tùy chọn: mọi nút đều viền mỏng để nút Sao chép link vẫn là nút chính.
     const story = `<section class="social-launch" aria-labelledby="social-launch-title">
       <h2 id="social-launch-title">${text('social.launch')}</h2>
+      <p class="social-launch__lead">${text('social.launchLead')}</p>
       <div class="social-launch-actions">
         ${video ? launch('video', 'play', 'social.launchVideo') : ''}
         ${launch('envelope', 'image', 'social.launchImage')}

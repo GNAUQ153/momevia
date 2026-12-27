@@ -1213,6 +1213,7 @@
   "inbox.poster.hint": "On your phone, tap Share now, pick Instagram, Facebook or Zalo and choose Story. Your inbox link is copied so you can paste it into a Link sticker.",
   "inbox.poster.linkCopied": "Inbox link copied. On Instagram, add a Link sticker and paste it so friends can send you a card.",
   "social.launch": "Make a story from your card",
+  "social.launchLead": "Post it to Facebook, Instagram or Zalo, and friends scan the QR code to open the card.",
   "social.launchVideo": "Create 6-second video",
   "social.launchImage": "Create image",
   "social.postStory": "Post a story",

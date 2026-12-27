@@ -71,26 +71,13 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   font-family: var(--font-body);
   letter-spacing: normal;
 }
-/* Tạo story là phần tùy chọn: không đóng khung riêng, chỉ ngăn với phần link bằng một đường kẻ mảnh. */
+/* Tạo story là phần tùy chọn: không đóng khung riêng, không hình minh họa, chỉ ngăn với phần link
+   bằng một đường kẻ mảnh để nút Sao chép link vẫn là điểm nhấn của trang. */
 .success-card .social-launch {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) min(22%, 120px);
-  align-items: center;
-  column-gap: 12px;
   margin-top: 24px;
   padding: 24px 0 0;
   border-top: 1px solid var(--share-line);
   text-align: start;
-}
-.social-launch::before {
-  content: "";
-  grid-column: 2;
-  grid-row: 1 / 3;
-  width: 100%;
-  aspect-ratio: 7 / 6;
-  background: url("/assets/brand/story-envelope.svg") center / contain no-repeat;
-  filter: drop-shadow(0 5px 6px rgb(67 32 103 / 14%));
-  pointer-events: none;
 }
 .social-launch h2,
 .social-panel h2 {
@@ -231,30 +218,21 @@ html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel)
   text-decoration: none;
 }
 .social-launch .social-link-note {
-  grid-column: 1 / -1;
   margin-top: 12px;
   font-size: 13px;
 }
 @media (max-width: 600px) {
   .success-card .social-launch {
-    grid-template-columns: minmax(0, 1fr) 26%;
-    gap: 4px 6px;
     padding: 18px 0 0;
-  }
-  .social-launch::before {
-    grid-row: 1;
-    max-width: 56px;
-    justify-self: end;
   }
   .social-launch h2 {
     font-size: 18px;
-    margin: 0;
+    margin: 0 0 4px;
   }
   .social-launch p {
     font-size: 13px;
   }
   .social-launch-actions {
-    grid-column: 1 / -1;
     flex-direction: column;
     width: 100%;
     margin: 10px auto 0;

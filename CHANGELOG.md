@@ -1,3 +1,9 @@
+## Unreleased - Phần Tạo story ở trang chia sẻ gọn hơn (2026-12-27)
+
+- Phần "Tạo story từ thiệp" bỏ hình minh họa phong bì bên phải, chỉ còn tiêu đề, một câu mô tả và các nút, để nút Sao chép link vẫn là điểm nhấn của trang. Ba nút Tạo video, Tạo ảnh và Đăng Story nay đủ chỗ nằm trên một hàng ở máy tính.
+- Thêm một câu mô tả dưới tiêu đề, dùng chung cho ảnh và video: đăng lên Facebook, Instagram hay Zalo, bạn bè quét mã QR là mở được thiệp.
+- Gỡ file `web/assets/brand/story-envelope.svg`, vì không còn chỗ nào dùng.
+
 ## Unreleased - Gỡ nút Tải ảnh bìa PNG, đưa Chỉnh sửa thiệp lên hàng thao tác (2026-12-27)
 
 - Trang "Món quà đã sẵn sàng" không còn nút "Tải ảnh bìa PNG", vì nút Tạo ảnh đã xuất ảnh story có bìa. Code chỉ nút này dùng cũng được gỡ: thao tác `download-cover`, hàm `downloadPublishedCover` và 2 chuỗi chữ VI/EN. API `/cover` vẫn giữ để vẽ ảnh và video story.

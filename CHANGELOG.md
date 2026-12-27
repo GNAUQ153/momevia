@@ -1,7 +1,7 @@
 ## Unreleased - Ảnh và video story: QR ở góc dưới bên phải kèm lời mời đến Momevia (2026-12-27)
 
-- Ảnh và video chia sẻ lên story (của người gửi, người nhận và hộp thư ẩn danh) đổi bố cục phần dưới. Mã QR thu nhỏ vào một thẻ trắng bo góc ở góc dưới bên phải, có sao nhỏ ở góc thẻ. Bên trái là lời mời quét mã, có mũi tên cong chỉ sang QR, kèm dòng "Tự tay làm tấm thiệp của riêng bạn tại" và tên miền momevia.io.vn, để người xem story biết tìm tới trang.
-- QR nhỏ hơn bản cũ (thẻ 232 px thay cho mã 248 px) nhưng vẫn dễ quét như cũ. Ảnh story bỏ viền trắng sẵn có của ảnh QR, vì thẻ trắng đã làm vùng yên tĩnh, nên mỗi ô của mã to hơn trước. Kiểm tra bằng trình đọc QR: mã vẫn đọc được khi thu ảnh còn khoảng một nửa, giống bản cũ.
+- Ảnh và video chia sẻ lên story (của người gửi, người nhận và hộp thư ẩn danh) đổi bố cục phần dưới. Mã QR thu nhỏ vào một thẻ trắng bo góc ở góc dưới bên phải, có sao nhỏ ở góc thẻ; ở story 9:16, thẻ nằm sát mép dưới hơn khối chữ. Bên trái là lời mời quét mã, có mũi tên cong chỉ sang QR, kèm dòng "Tự tay làm tấm thiệp của riêng bạn tại" và tên miền momevia.io.vn, để người xem story biết tìm tới trang.
+- QR nhỏ hơn bản cũ: thẻ 208 px ở story, 196 px ở bài viết, 176 px ở ảnh vuông, thay cho mã 248 px. Ảnh story bỏ viền trắng sẵn có của ảnh QR, vì thẻ trắng đã làm vùng yên tĩnh, nên mỗi ô của mã gần bằng bản cũ (khoảng 5,3 px so với 6 px). Kiểm tra bằng trình đọc QR: mã vẫn đọc được khi thu ảnh còn khoảng 60%.
 - Phong thư và thiệp ở giữa ảnh có thêm chỗ, vì phần dưới gọn hơn. Sao trang trí không rắc lên vùng chữ và QR. Trước khi vẽ, ảnh nạp đủ phần font tiếng Việt cho tiêu đề và chữ thương hiệu.
 
 ## Unreleased - Liên hệ với chúng tôi trong footer (2026-12-27)

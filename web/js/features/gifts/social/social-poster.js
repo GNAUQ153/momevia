@@ -64,7 +64,7 @@ function roundedRect(ctx, x, y, width, height, radius) {
 }
 
 // QR trong thẻ trắng bo góc ở góc dưới bên phải: nền trắng giữ vùng yên tĩnh để máy quét đọc được trên mọi phông nền.
-// Bỏ viền trắng sẵn có của ảnh QR để ô mã to hơn: thẻ 232 px cho ô mã to hơn bản QR 248 px cũ.
+// Bỏ viền trắng sẵn có của ảnh QR để ô mã to hơn trong cùng khung thẻ.
 function drawQrCard(ctx, qr, x, y, side, gold) {
   const pad = 16;
   ctx.save();
@@ -108,13 +108,14 @@ function arrow(ctx, fromX, fromY, toX, toY, color) {
 }
 
 // Góc dưới: bên trái lời mời quét mã và tên miền Momevia, bên phải thẻ QR.
-function drawFooter(ctx, art, height, inset, side, [, , ink, gold]) {
+// qrBottom: đáy thẻ QR; story đặt thẻ thấp hơn khối chữ, các kích thước khác canh đáy thẻ với đáy chữ.
+function drawFooter(ctx, art, height, inset, side, qrBottom, [, , ink, gold]) {
   const margin = 64;
   const card = side + 32;
   const cardX = 1080 - margin - card;
-  const cardY = height - inset - card;
+  const cardY = qrBottom - card;
   const textWidth = cardX - margin - 56;
-  const bottom = cardY + card;
+  const bottom = height - inset;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -124,7 +125,7 @@ function drawFooter(ctx, art, height, inset, side, [, , ink, gold]) {
   const scanY = bottom - 128;
   ctx.fillText(scan, margin, scanY, textWidth);
   const scanEnd = margin + Math.min(textWidth, ctx.measureText(scan).width);
-  arrow(ctx, Math.min(scanEnd + 18, cardX - 70), scanY - 14, cardX - 18, cardY + card * .36, gold);
+  arrow(ctx, Math.min(scanEnd + 18, cardX - 70), scanY - 14, cardX - 18, cardY + card * .4, gold);
   ctx.globalAlpha = .78;
   ctx.font = '400 28px "Be Vietnam Pro", sans-serif';
   ctx.fillText(t('social.cta'), margin, bottom - 72, textWidth);
@@ -201,9 +202,13 @@ export function renderPoster(canvas, art, options, time = 0) {
   const story = layout === 'story';
   const inset = story ? 260 : 60;
   // QR nhỏ hơn bản cũ (248) nhưng vẫn trên 3 cm khi xem story trên điện thoại.
-  const qrSide = { story: 200, post: 184, square: 160 }[layout];
+  // Thẻ QR: story 208 px, bài viết 196 px, vuông 176 px; bỏ viền ảnh QR nên ô mã gần bằng bản 248 px cũ.
+  const qrSide = { story: 176, post: 164, square: 144 }[layout];
+  // Story: thẻ QR nằm sát mép dưới hơn khối chữ (cách đáy ảnh 82 px).
+  const qrBottom = story ? height - 82 : height - inset;
   const titleBottom = inset + 90;
-  const footerTop = height - inset - qrSide - 32;
+  // Đỉnh vùng chữ và QR: khối chữ cao 170 px, hoặc thẻ QR nếu thẻ cao hơn.
+  const footerTop = Math.min(height - inset - 170, qrBottom - qrSide - 32);
   const center = (titleBottom + footerTop) / 2;
   const available = footerTop - titleBottom - (story ? 110 : 60);
   background(ctx, height, palette);
@@ -228,5 +233,5 @@ export function renderPoster(canvas, art, options, time = 0) {
     photo(ctx, art.picture, 540 - w / 2, center - h / 2, w, h);
   } else opening(ctx, art, center, available, format === 'card' ? 6 : time);
   // Draw last, outside the animated layers, so the code stays still and unobscured.
-  drawFooter(ctx, art, height, inset, qrSide, palette);
+  drawFooter(ctx, art, height, inset, qrSide, qrBottom, palette);
 }

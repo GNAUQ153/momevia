@@ -94,17 +94,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang chủ không còn section "Bộ sưu tập tháng 12 – Giáng sinh này, gửi một lời chúc riêng" (phong thư Giáng sinh mở thử, đèn và tuyết rơi). Mục Hướng dẫn nay nối thẳng vào Câu hỏi thường gặp. Bộ thiệp Giáng sinh vẫn có trong Khám phá.
-- Gỡ luôn phần code chỉ section này dùng: hiệu ứng tuyết riêng, CSS, 4 chuỗi chữ VI/EN và các kiểm thử trình duyệt của section.
+- Footer có thêm cột "Liên hệ với chúng tôi" ("Contact us" ở bản tiếng Anh), gồm Facebook, Instagram, Threads và email momevia.official@gmail.com. Mỗi mục có logo thương hiệu đúng màu; ở chế độ tối, logo Threads chuyển sang trắng. Link mạng xã hội mở trong tab mới; bấm email sẽ mở ứng dụng thư.
+- Logo Facebook, Instagram, Threads lấy từ Simple Icons 16.41.0 (giấy phép CC0); logo Gmail dùng bản M bốn màu chính thức. Link Instagram đã bỏ tham số theo dõi. Trên điện thoại, email chỉ xuống dòng ở trước dấu @.
+- Test đơn vị kiểm cột Liên hệ: đủ 4 link, mở tab mới an toàn và đúng địa chỉ email.
 
 **Các commit gần nhất trên `main`:**
 
+- `12f0f35` - feat(footer): add a contact column with Facebook, Instagram, Threads and email (2026-12-27)
 - `9bd1453` - feat(home): remove the December collection section from the home page (2026-12-27)
 - `93ba3ba` - feat(security): include samples and browser groups in CSP reports and redact confirmation tokens (2026-12-26)
 - `6f5507e` - fix(admin): align the admin header logo with the guest header and remove the admin badge (2026-12-26)
 - `94a2e10` - feat(ops): add a short AI commentary to Telegram reports with number checks (2026-12-25)
 - `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
-- `e1f6f2f` - fix(studio): play the chosen opening effect for recipients at the light quality level and enable layer copy and cut in Safari (2026-12-25)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

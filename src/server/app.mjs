@@ -16,7 +16,8 @@ import { HttpError, sendError, sendJson, serverTimeouts, localizedError } from '
 import { attestStagingDatabase } from './staging-check.mjs';
 import { acceptRelayIp, isInternalRoute } from '../shared/access/proxy.mjs';
 import { requireRequestOrigin } from '../shared/access/request-origin.mjs';
-import { sessionToken } from '../shared/security.mjs';
+import { sessionToken, parseCookies } from '../shared/security.mjs';
+import { privatePath, privateDocument } from '../shared/access/private-document.mjs';
 import { staticFile } from '../gateway/static.mjs';
 import { createApp as identityApp } from '../modules/identity/app.mjs';
 import { PAYOS_WEBHOOK_PREFIX, createPayOsWebhookApp } from '../modules/payments/payos-webhook.mjs';
@@ -76,7 +77,7 @@ export async function createHttpApp(config = environment(), options = {}) {
   }
 }
 
-async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, sendSupportMail, recoveryNow, fetchPasswordRange, staticOptions }, mysqlClient, modules, close, monitor, latestPerformance) {
+async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecoveryMail, sendSupportMail, recoveryNow, fetchPasswordRange, staticOptions, privateGate }, mysqlClient, modules, close, monitor, latestPerformance) {
   const tlsOptions = loadTlsOptions(config);
   const auditMysql = ['IDENTITY_STORAGE', 'SUPPORT_STORAGE', 'DESIGNS_STORAGE', 'GIFTS_STORAGE']
     .some(key => process.env[key] === 'mysql');
@@ -219,6 +220,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
       const url = new URL(req.url, config.baseUrl);
       try { decodeURIComponent(url.pathname); }
       catch { throw new HttpError(400, 'Đường dẫn không hợp lệ.'); }
+      if (privatePath(url)) return privateDocument(req, res, config, privateGate, identity, isActiveAdmin, parseCookies);
       const matching = prefixes.find(([prefix]) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`));
       if (matching) {
         const [prefix, name] = matching;

@@ -1,3 +1,8 @@
+## Unreleased - Thêm nền tảng quản trị Marketing Bot (2026-12-28)
+
+- Bổ sung Marketing Bot, hướng dẫn chạy thử cục bộ và giao diện quản trị riêng theo quyền.
+- Website giữ cổng Marketing đóng cho đến khi có bộ xác thực riêng. Marketing Bot dùng lược đồ D1 riêng khi được cấu hình để vận hành.
+
 ## Unreleased - Sửa bộ lọc Đang mở và Hết hạn ở trang Thiệp đã gửi trên MySQL (2026-12-27)
 
 - Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.

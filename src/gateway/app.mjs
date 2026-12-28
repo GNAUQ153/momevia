@@ -2,6 +2,7 @@ import http from 'node:http';
 import { isInternalRoute } from '../shared/access/proxy.mjs';
 import { serverTimeouts, sendError } from '../shared/http.mjs';
 import { requireRequestOrigin } from '../shared/access/request-origin.mjs';
+import { privatePath, denyDocument } from '../shared/access/private-document.mjs';
 import { proxy } from './proxy.mjs';
 import { staticFile } from './static.mjs';
 
@@ -14,6 +15,7 @@ export function createGatewayServer(config, routes = defaultRoutes) {
   return http.createServer(serverTimeouts, (req, res) => {
     try {
       const url = new URL(req.url, config.baseUrl);
+      if (privatePath(url)) return denyDocument(res);
       const service = routes.find(([prefix]) => url.pathname === prefix || url.pathname.startsWith(prefix + '/'));
       if (service) {
         const route = url.pathname.slice(service[0].length) || '/';

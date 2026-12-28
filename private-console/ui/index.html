@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="parent-origin" content="__PARENT__">
+  <title>Quản trị Marketing</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><span class="eyebrow" id="environment"></span><h1>Marketing Bot</h1></div>
+      <div class="row">
+        <button id="lang" type="button"></button>
+        <button id="theme" type="button"></button>
+        <button id="close" type="button"></button>
+      </div>
+    </header>
+    <section id="scope">
+      <h2 id="scope-title"></h2>
+      <p id="instructions"></p>
+      <button type="button" class="primary" id="groups-load"></button>
+      <div id="selectors" hidden>
+        <div class="row">
+          <label><span id="group-label"></span><select id="groups" autocomplete="off"></select></label>
+          <label><span id="section-label"></span><select id="sections" autocomplete="off"></select></label>
+          <button type="button" class="primary" id="read"></button>
+        </div>
+        <p id="permissions"></p>
+      </div>
+    </section>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div id="view"></div>
+  </main>
+</body>
+</html>

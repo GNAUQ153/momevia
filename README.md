@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Popup "Quyền truy cập" đổi tên thành **Xuất bản thiệp** và chia ba nhóm theo thứ tự cần quyết định: Người nhận (Tạo 1 thiệp / Tạo nhiều thiệp), Hồi đáp, Bảo mật và riêng tư. Đầu và chân popup đứng yên, chỉ phần giữa cuộn, nên nút Xuất bản luôn thấy được.
-- Ô **Mật khẩu mở thiệp** có nút hình mắt để hiện hoặc ẩn mật khẩu, giống trang đăng nhập. Dưới ô có gợi ý độ dài 4–64 ký tự (với nhiều thiệp: mật khẩu chung dùng cho khách chưa có mật khẩu riêng). Tắt mật khẩu hoặc xuất bản xong thì xoá chữ đã gõ và che lại.
-- **Gửi ẩn danh** chuyển xuống nhóm Bảo mật, dạng công tắc như Đặt mật khẩu. Lời dặn chỉ hiện khi bật (hoặc khi thiệp chưa có tên người gửi nên buộc ẩn danh). Đọc hồi đáp vẫn chỉ hiện khi cho phép gửi hồi đáp.
-- Đổi qua lại giữa 1 thiệp và nhiều thiệp không còn làm popup đổi chiều rộng (cố định 600px). Hai lời dặn của chế độ nhiều thiệp gộp vào một khung; link Tải mẫu Excel nằm chung dòng gợi ý định dạng file thay vì kẹp giữa hai nút.
+- Gỡ khối chiến dịch theo mùa (`season-campaign.js`, `season-particles.js`): từ khi bỏ mục Tháng 12 khỏi trang chủ (27/12), không còn trang nào gọi tới. Gỡ cùng các hàm chỉ khối này dùng trong `season-theme.js` (`christmasCountdown`, `adventDay`, `upcomingOccasions`) và 21 chuỗi `festival.*`, `moments.season.*`. Lịch mùa và chế độ xem trước mùa vẫn chạy như cũ; test của chúng chuyển sang `season-theme.test.mjs`.
+- Xóa `mysql-schema.test.mjs`: chỉ đọc lại nội dung migration 001/004 của chợ mẫu đã gỡ, trong khi checksum migration đã được `mysql-migration-audit.test.mjs` khóa.
+- Xóa `local-video-off.mjs` (gọi `/designs/library` đã không còn, không bộ chạy nào gọi tới); `local-video.test.mjs` đã kiểm video mặc định tắt. Cập nhật `docs/LOCAL_VIDEO_QA.md`.
+- Sửa `recipient-replies.mjs` theo bố cục từ 23/12: nút Chia sẻ nằm cùng hàng chuyển trang thay vì nằm dưới. Test này chưa nằm trong bộ chạy tự động.
 
 **Các commit gần nhất trên `main`:**
 
+- `3cc832a` - chore: remove the unused season campaign module and stale tests (2026-12-28)
 - `d371983` - feat(studio): regroup the publish dialog and let senders reveal the card password (2026-12-28)
 - `edc576c` - fix(admin): add example placeholders to admin search fields and per-queue empty messages (2026-12-28)
 - `61fcadb` - feat(admin): rank the most used sets, stickers, resources and topics on the overview (2026-12-28)
 - `d058dbf` - feat(admin): index sent gifts for status counts, recipient filters and sorting (2026-12-28)
 - `0482688` - Merge pull request #107 from GNAUQ153:feat/marketing-bot-admin (2026-12-28)
-- `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

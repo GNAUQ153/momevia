@@ -195,22 +195,13 @@
   border-radius: var(--radius-md);
   color: var(--app-text-muted);
 }
-.gift-access-inbox,
-.gift-access-anonymous {
+/* Gửi vào hộp thư là lựa chọn chính khi đến từ /to/:code nên nằm riêng trên cùng. */
+.gift-access-inbox {
   display: grid;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
   background: var(--app-accent-soft);
-}
-.gift-access-inbox .gift-access-note,
-.gift-access-anonymous .gift-access-note {
-  margin: 0;
-  font-size: 13px;
-}
-.gift-access-dialog .gift-delivery-mode[hidden],
-.gift-access-dialog .gift-access-password[hidden] {
-  display: none;
 }
 @media (min-width: 720px) {
   .inbox-item {

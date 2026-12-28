@@ -1,3 +1,11 @@
+## Unreleased - Popup xuất bản thiệp gọn hơn, xem được mật khẩu khi gõ (2026-12-28)
+
+- Popup "Quyền truy cập" đổi tên thành **Xuất bản thiệp** và chia ba nhóm theo thứ tự cần quyết định: Người nhận (Tạo 1 thiệp / Tạo nhiều thiệp), Hồi đáp, Bảo mật và riêng tư. Đầu và chân popup đứng yên, chỉ phần giữa cuộn, nên nút Xuất bản luôn thấy được.
+- Ô **Mật khẩu mở thiệp** có nút hình mắt để hiện hoặc ẩn mật khẩu, giống trang đăng nhập. Dưới ô có gợi ý độ dài 4–64 ký tự (với nhiều thiệp: mật khẩu chung dùng cho khách chưa có mật khẩu riêng). Tắt mật khẩu hoặc xuất bản xong thì xoá chữ đã gõ và che lại.
+- **Gửi ẩn danh** chuyển xuống nhóm Bảo mật, dạng công tắc như Đặt mật khẩu. Lời dặn chỉ hiện khi bật (hoặc khi thiệp chưa có tên người gửi nên buộc ẩn danh). Đọc hồi đáp vẫn chỉ hiện khi cho phép gửi hồi đáp.
+- Đổi qua lại giữa 1 thiệp và nhiều thiệp không còn làm popup đổi chiều rộng (cố định 600px). Hai lời dặn của chế độ nhiều thiệp gộp vào một khung; link Tải mẫu Excel nằm chung dòng gợi ý định dạng file thay vì kẹp giữa hai nút.
+- Test: thêm kiểm tra nút hiện mật khẩu, gợi ý mật khẩu chung và lời dặn ẩn danh trong `card-recipient-publish.test.mjs`; test trình duyệt tìm popup theo tên mới.
+
 ## Unreleased - Gợi ý trong ô tìm kiếm ở các trang quản trị (2026-12-28)
 
 - Thêm placeholder dạng ví dụ cho ô tìm kiếm ở Tài khoản và vai trò (`minh@gmail.com`), Hỗ trợ, Yêu cầu quyền riêng tư, Báo cáo thiệp (`HT-2026-3B049725`), Tài nguyên Card Studio, ô tìm nơi tải tệp tài nguyên (`background-solid`) và Nội dung nổi bật (`cherry-post`). Trước đây các ô này để trống; nhãn phía trên vẫn giữ nguyên. Gợi ý viết ngắn để không bị cắt khi ô hẹp, và tự đổi theo ngôn ngữ.

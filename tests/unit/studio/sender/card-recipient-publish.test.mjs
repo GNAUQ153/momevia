@@ -72,6 +72,34 @@ test('Manual, legacy, roster and inbox paths retain explicit delivery and do not
   assert.deepEqual(roster.delivery, { mode: 'roster', rows: [{ name: 'Hương', displayName: '', password: '' }] });
 });
 
+test('Password can be shown while typing and the anonymous warning only appears when it applies', context => {
+  const { form } = fixture(context)(manual);
+  const protect = form.querySelector('.gift-access-password [type=checkbox]');
+  const password = form.querySelector('#gift-access-password');
+  const reveal = form.querySelector('.gift-access-reveal');
+  assert.equal(form.querySelector('#gift-password-field').hidden, true);
+  protect.click();
+  assert.equal(form.querySelector('#gift-password-field').hidden, false);
+  assert.equal(form.querySelector('#gift-password-hint').textContent, t('gift.password.hint'));
+  password.value = 'Mai2026';
+  reveal.click();
+  assert.equal(password.type, 'text');
+  assert.equal(reveal.getAttribute('aria-pressed'), 'true');
+  assert.equal(reveal.getAttribute('aria-label'), t('gift.password.hide'));
+  // Tắt mật khẩu thì xoá chữ đã gõ và che lại, lần bật sau không lộ mật khẩu cũ.
+  protect.click();
+  assert.equal(password.value, '');
+  assert.equal(password.type, 'password');
+  assert.equal(reveal.getAttribute('aria-label'), t('gift.password.show'));
+  form.querySelector('[value=roster]').click();
+  assert.equal(form.querySelector('#gift-password-hint').textContent, t('delivery.commonPasswordHint'));
+  const anonymous = form.querySelector('.gift-access-anonymous [type=checkbox]');
+  const warning = form.querySelector('.gift-access-anonymous .gift-access-hint');
+  assert.equal(warning.hidden, true);
+  anonymous.click();
+  assert.equal(warning.hidden, false);
+});
+
 test('Returning from the dialog preserves edits until the sender changes recipient settings in Studio', () => {
   const draft = deliveryDraftFor(list);
   draft.rows[0].displayName = 'Bạn Hương';

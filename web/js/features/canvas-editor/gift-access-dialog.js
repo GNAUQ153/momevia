@@ -2,8 +2,9 @@
 // Dữ liệu chọn chỉ là đầu vào của API; máy chủ vẫn phải kiểm tra quyền.
 import { validGiftPassword } from "../../shared/gift-password.js";
 import { cardRsvpEnabled, cardRsvpSchedule } from '../../shared/card-studio/model.js';
-import { setText, t } from "../../core/i18n.js";
-import { field, node, requiredMark, select, trapDialog } from "./dom.js";
+import { setAttr, setText, t } from "../../core/i18n.js";
+import { icon } from "../../ui/icons.js";
+import { node, requiredMark, select, trapDialog } from "./dom.js";
 import { createGiftRosterEditor } from './roster/gift-roster-editor.js';
 
 // Giữ các dòng đang soạn khi quay lại hộp thoại, trừ khi đã đổi cách ghi tên hoặc nhập danh sách khác trong Studio.
@@ -28,6 +29,16 @@ export function replyChoices(design) {
   return { send: enabled == null ? '' : enabled ? 'link' : 'disabled' };
 }
 
+// Nhóm trong popup theo thứ tự người gửi cần quyết định: Người nhận → Hồi đáp → Bảo mật.
+const section = (name, title, ...children) => node('section', { class: `gift-access-section gift-access-section--${name}`,
+  'aria-labelledby': `gift-access-${name}` }, node('h3', { id: `gift-access-${name}` }, title), ...children);
+
+// Công tắc bật/tắt vẫn là checkbox gốc cho trình đọc màn hình; CSS chỉ đổi hình dạng.
+function toggle(input, label) {
+  input.classList.add('gift-access-switch');
+  return node('label', { class: 'gift-access-toggle' }, node('span', {}, label), input);
+}
+
 // inbox: hộp thư ẩn danh đích ({ displayName }) khi người gửi đi từ /to/:code; null khi gửi thiệp thường.
 export function openGiftAccessDialog({ message, signal, dialogs, document: designDocument, assetUrl, deliveryDraft, inbox = null }) {
   // Khi route đã đóng, không mở modal hoặc giữ Promise chưa giải quyết.
@@ -47,7 +58,8 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   const send = sendField.querySelector("select");
   const read = readField.querySelector("select");
   const replyNote = node('p', { class: 'gift-access-note', role: 'status' });
-  const rosterNote = node('p', { class: 'gift-access-note' }, message('editor.access.sharedLink'));
+  const rosterNote = node('div', { class: 'gift-access-callout' },
+    node('p', {}, message('editor.access.sharedLink')), node('p', {}, message('delivery.saveReminder')));
   const selfNote = node('p', { class: 'gift-access-note' }, message('editor.access.selfName'));
   const reviewNote = node('p', { class: 'gift-access-note' }, message('editor.access.reviewNames'));
   const modes = ['single', 'roster'].map(mode => {
@@ -58,40 +70,53 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   const protect = node('input', { type: 'checkbox', 'aria-controls': 'gift-password-field' });
   const protectionLabel = node('span');
   const password = node('input', {
-    type: 'password', autocomplete: 'new-password', required: '', spellcheck: 'false',
-    placeholder: message('gift.password.placeholder'), disabled: true,
+    id: 'gift-access-password', type: 'password', autocomplete: 'new-password', required: '', spellcheck: 'false',
+    placeholder: message('gift.password.placeholder'), disabled: true, 'aria-describedby': 'gift-password-hint',
   });
-  const passwordField = field(message('gift.password.label'), password);
+  // Nút mắt giống ô mật khẩu ở trang đăng nhập: người gửi xem lại được mật khẩu vừa gõ trước khi chia sẻ.
+  const reveal = node('button', { type: 'button', class: 'gift-access-reveal', 'aria-controls': 'gift-access-password' });
+  const showPassword = visible => {
+    password.type = visible ? 'text' : 'password';
+    reveal.setAttribute('aria-pressed', String(visible));
+    setAttr(reveal, 'aria-label', message(visible ? 'gift.password.hide' : 'gift.password.show'));
+    reveal.innerHTML = icon(visible ? 'eye-off' : 'eye', 20);
+  };
+  showPassword(false);
+  const passwordHint = node('p', { id: 'gift-password-hint', class: 'gift-access-hint' });
+  const passwordField = node('div', { id: 'gift-password-field', class: 'gift-access-secret-field', hidden: true },
+    node('label', { for: 'gift-access-password' }, message('gift.password.label'), requiredMark()),
+    node('div', { class: 'gift-access-secret' }, password, reveal), passwordHint);
   // Gửi ẩn danh: máy chủ thay tên người gửi trên thiệp bằng bí danh. Thiệp chưa có tên thì luôn ẩn danh.
   const signer = designDocument?.bindings?.senderName?.value?.trim();
   const anonymous = node('input', { type: 'checkbox', checked: Boolean(inbox) || !signer, disabled: !signer });
   const roster = createGiftRosterEditor(deliveryDraft, lifetime.signal, designDocument, assetUrl, anonymous);
   const deliver = node('input', { type: 'checkbox', checked: Boolean(inbox) });
   const inboxBlock = inbox ? node('div', { class: 'gift-access-inbox' },
-    node('label', { class: 'gift-access-toggle' }, deliver, node('span', {}, message('inbox.dialog.deliver', { name: inbox.displayName }))),
-    node('p', { class: 'gift-access-note' }, message('inbox.dialog.note'))) : null;
-  const anonymousBlock = node('div', { class: 'gift-access-anonymous' },
-    node('label', { class: 'gift-access-toggle' }, anonymous, node('span', {}, message('inbox.dialog.anonymous'))),
-    node('p', { class: 'gift-access-note' }, signer
-      ? message('inbox.dialog.anonymousHint', { signer: { format: 'message', key: 'inbox.anonymousSigner' } })
-      : message('inbox.dialog.needName')));
-  passwordField.id = 'gift-password-field';
-  passwordField.hidden = true;
-  passwordField.firstElementChild.append(requiredMark());
-  const form = node("form", {},
-    node("h2", {}, message("editor.access.title")),
-    inboxBlock,
-    anonymousBlock,
-    node('fieldset', { class: 'gift-delivery-mode' }, node('legend', { class: 'visually-hidden' }, message('delivery.title')),
-      node('div', {}, ...modes)),
-    roster.root,
-    rosterNote,
-    selfNote,
-    reviewNote,
-    node("div", { class: "gift-access-permissions" }, sendField, readField),
-    replyNote,
-    node("div", { class: "gift-access-password" },
-      node("label", { class: "gift-access-toggle" }, protect, protectionLabel), passwordField),
+    toggle(deliver, message('inbox.dialog.deliver', { name: inbox.displayName })),
+    node('p', { class: 'gift-access-hint' }, message('inbox.dialog.note'))) : null;
+  // Lời dặn ẩn danh chỉ hiện khi bật, hoặc khi thiệp chưa có tên nên buộc phải ẩn danh.
+  const anonymousHint = node('p', { class: 'gift-access-hint' }, signer
+    ? message('inbox.dialog.anonymousHint', { signer: { format: 'message', key: 'inbox.anonymousSigner' } })
+    : message('inbox.dialog.needName'));
+  const anonymousBlock = node('div', { class: 'gift-access-option gift-access-anonymous' },
+    toggle(anonymous, message('inbox.dialog.anonymous')), anonymousHint);
+  const updateAnonymous = () => { anonymousHint.hidden = Boolean(signer) && !anonymous.checked; };
+  anonymous.addEventListener('change', updateAnonymous, { signal: lifetime.signal });
+  updateAnonymous();
+  const modeField = node('fieldset', { class: 'gift-delivery-mode' },
+    node('legend', { class: 'visually-hidden' }, message('delivery.title')), node('div', {}, ...modes));
+  const recipients = section('recipients', message('editor.access.recipients'),
+    modeField, selfNote, rosterNote, roster.root, reviewNote);
+  const passwordBlock = node('div', { class: 'gift-access-option gift-access-password' },
+    toggle(protect, protectionLabel), passwordField);
+  const form = node("form", { class: 'gift-access-form' },
+    node('header', { class: 'gift-access-head' }, node("h2", {}, message("editor.access.title"))),
+    node('div', { class: 'gift-access-body' },
+      inboxBlock,
+      recipients,
+      section('replies', message('editor.access.replies'),
+        node("div", { class: "gift-access-permissions" }, sendField, readField), replyNote),
+      section('privacy', message('editor.access.privacy'), passwordBlock, anonymousBlock)),
     node("div", { class: "gift-access-actions" },
       node("button", { type: "button", 'data-access-back': '' }, message("editor.actions.back")),
       node("button", { type: "submit", class: "editor-primary" }, message("editor.access.publish"))),
@@ -126,16 +151,21 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
   );
   protect.addEventListener('change', () => {
     passwordField.hidden = password.disabled = !protect.checked;
-    if (!protect.checked) password.value = '';
+    if (!protect.checked) {
+      password.value = '';
+      showPassword(false);
+    } else password.focus();
     validatePassword();
+  }, { signal: lifetime.signal });
+  reveal.addEventListener('click', () => {
+    showPassword(password.type === 'password');
+    password.focus();
   }, { signal: lifetime.signal });
   password.addEventListener('input', validatePassword, { signal: lifetime.signal });
   const dialog = node("dialog", {
     class: "editor-preview-dialog gift-access-dialog",
     "aria-label": message("editor.access.title"),
   }, form);
-  const modeField = form.querySelector('.gift-delivery-mode');
-  const passwordBlock = form.querySelector('.gift-access-password');
   const selfEntry = () => !deliver.checked && deliveryDraft.mode === 'single' && designDocument?.personalization?.mode === 'self';
   const linkOption = read.querySelector('option[value="link"]');
   let receiptScoped = false;
@@ -148,8 +178,9 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       protect.checked = false;
       passwordField.hidden = password.disabled = true;
       password.value = '';
+      showPassword(false);
     }
-    modeField.hidden = passwordBlock.hidden = toInbox;
+    recipients.hidden = passwordBlock.hidden = toInbox;
     roster.root.hidden = deliveryDraft.mode !== 'roster';
     roster.preview?.update();
     rosterNote.hidden = roster.root.hidden;
@@ -162,6 +193,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
     setText(linkOption, message(scoped ? 'editor.access.sameRecipient' : 'editor.access.anyReader'));
     dialog.classList.toggle('gift-access-dialog--roster', !roster.root.hidden);
     setText(protectionLabel, message(roster.root.hidden ? 'gift.password.optional' : 'delivery.commonPassword'));
+    setText(passwordHint, message(roster.root.hidden ? 'gift.password.hint' : 'delivery.commonPasswordHint'));
   };
   for (const label of modes) {
     const radio = label.querySelector('input');
@@ -212,6 +244,7 @@ export function openGiftAccessDialog({ message, signal, dialogs, document: desig
       result = { access, ...(selfEntry() ? {} : { delivery }),
         ...(protect.checked ? { password: password.value } : {}), anonymous: anonymous.checked, inbox: deliver.checked };
       password.value = '';
+      showPassword(false);
       close();
     }, { signal: lifetime.signal });
   });

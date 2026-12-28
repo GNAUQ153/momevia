@@ -27,7 +27,7 @@ Xóa/gỡ/thay trong editor không xóa tệp đã được quà cũ tham chiế
 
 ## Kiểm tra
 
-`tests/unit/local-video.test.mjs` kiểm profile, dữ liệu và tham chiếu. `tests/integration/local-video-off.mjs` kiểm HTTP mặc định tắt. Các runner/evidence tại `local/video-polish-20261128` kiểm video thật, owner/invite/revoke/Range, thao tác Canvas, reaction edit/off và hành trình sáu mẫu ở VI/EN/320/390/1440.
+`tests/unit/media/local-video.test.mjs` kiểm profile, dữ liệu, tham chiếu và việc video mặc định tắt (chỉ bật khi `LOCAL_VIDEO_QA_ENABLED=true`, ngoài production và với lưu trữ JSON). Các runner/evidence tại `local/video-polish-20261128` kiểm video thật, owner/invite/revoke/Range, thao tác Canvas, reaction edit/off và hành trình sáu mẫu ở VI/EN/320/390/1440.
 
 Kiểm video thật có thể chạy lại bằng `npm run test:video:local -- --runtime=<runtime-local.json> --clip=<tệp-đầu.webm> --replacement=<tệp-thay.webm> --artifacts=<thư-mục-kết-quả>`. Runtime phải ghi rõ `localVideo: true` và host loopback; bài thử không tự cho phép destination khác hoặc bật quyền trên môi trường đang phục vụ. Không commit runtime có cookie hoặc tệp video.
 

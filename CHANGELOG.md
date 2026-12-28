@@ -1,3 +1,10 @@
+## Unreleased - Dọn test và code chỉ còn test giữ lại (2026-12-28)
+
+- Gỡ khối chiến dịch theo mùa (`season-campaign.js`, `season-particles.js`): từ khi bỏ mục Tháng 12 khỏi trang chủ (27/12), không còn trang nào gọi tới. Gỡ cùng các hàm chỉ khối này dùng trong `season-theme.js` (`christmasCountdown`, `adventDay`, `upcomingOccasions`) và 21 chuỗi `festival.*`, `moments.season.*`. Lịch mùa và chế độ xem trước mùa vẫn chạy như cũ; test của chúng chuyển sang `season-theme.test.mjs`.
+- Xóa `mysql-schema.test.mjs`: chỉ đọc lại nội dung migration 001/004 của chợ mẫu đã gỡ, trong khi checksum migration đã được `mysql-migration-audit.test.mjs` khóa.
+- Xóa `local-video-off.mjs` (gọi `/designs/library` đã không còn, không bộ chạy nào gọi tới); `local-video.test.mjs` đã kiểm video mặc định tắt. Cập nhật `docs/LOCAL_VIDEO_QA.md`.
+- Sửa `recipient-replies.mjs` theo bố cục từ 23/12: nút Chia sẻ nằm cùng hàng chuyển trang thay vì nằm dưới. Test này chưa nằm trong bộ chạy tự động.
+
 ## Unreleased - Popup xuất bản thiệp gọn hơn, xem được mật khẩu khi gõ (2026-12-28)
 
 - Popup "Quyền truy cập" đổi tên thành **Xuất bản thiệp** và chia ba nhóm theo thứ tự cần quyết định: Người nhận (Tạo 1 thiệp / Tạo nhiều thiệp), Hồi đáp, Bảo mật và riêng tư. Đầu và chân popup đứng yên, chỉ phần giữa cuộn, nên nút Xuất bản luôn thấy được.

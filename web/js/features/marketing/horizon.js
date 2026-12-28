@@ -13,7 +13,7 @@ export function renderHorizonSky() {
   </div>`;
 }
 
-/** Nội dung có thể đổi theo mùa mà không dựng lại trang (xem season-campaign.js). */
+/** Nội dung theo mùa, đọc chuỗi home.horizon.<mùa>.<trường>. */
 export function seasonCopy(season, field, tag = 'span', className = '') {
   const classes = className ? ` class="${className}"` : '';
   return `<${tag}${classes} data-season-copy="${field}">${text(`home.horizon.${season}.${field}`)}</${tag}>`;

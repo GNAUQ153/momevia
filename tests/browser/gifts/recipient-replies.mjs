@@ -127,11 +127,16 @@ try {
   const next = page.locator('.cs-page-nav button').last();
   for (const [width, height] of [[320, 568], [390, 844], [430, 932], [844, 390]]) {
     await page.setViewportSize({ width, height });
+    // Thiệp nhiều trang: nút Chia sẻ bản gọn nằm bên trái cùng hàng chuyển trang, không đè nút Trang sau.
     await page.waitForFunction(() => {
-      const button = globalThis.document.querySelector('.cs-page-nav button:last-child');
+      const nav = globalThis.document.querySelector('.cs-viewer .cs-page-nav--with-action');
+      const button = nav?.querySelector('.cs-page-nav__pager button:last-child');
+      const share = nav?.querySelector(':scope > .recipient-share__button');
+      if (!button || !share) return false;
       const nextBox = button.getBoundingClientRect();
-      const share = globalThis.document.querySelector('.recipient-share__button').getBoundingClientRect();
-      return nextBox.height > 0 && nextBox.bottom <= share.top && share.bottom <= globalThis.innerHeight
+      const shareBox = share.getBoundingClientRect();
+      return nextBox.height > 0 && shareBox.left >= 0 && shareBox.right <= nextBox.left
+        && nextBox.right <= globalThis.innerWidth && nextBox.bottom <= globalThis.innerHeight
         && button.contains(globalThis.document.elementFromPoint(nextBox.x + nextBox.width / 2, nextBox.y + nextBox.height / 2));
     });
   }

@@ -94,17 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thêm placeholder dạng ví dụ cho ô tìm kiếm ở Tài khoản và vai trò (`minh@gmail.com`), Hỗ trợ, Yêu cầu quyền riêng tư, Báo cáo thiệp (`HT-2026-3B049725`), Tài nguyên Card Studio, ô tìm nơi tải tệp tài nguyên (`background-solid`) và Nội dung nổi bật (`cherry-post`). Trước đây các ô này để trống; nhãn phía trên vẫn giữ nguyên. Gợi ý viết ngắn để không bị cắt khi ô hẹp, và tự đổi theo ngôn ngữ.
-- Trang Yêu cầu quyền riêng tư và Báo cáo thiệp khi không có kết quả từng ghi nhầm "Chưa có yêu cầu hỗ trợ mới.". Nay mỗi trang có câu riêng, và cả ba trang bỏ chữ "mới" vì danh sách có thể đang lọc theo mọi trạng thái.
+- Popup "Quyền truy cập" đổi tên thành **Xuất bản thiệp** và chia ba nhóm theo thứ tự cần quyết định: Người nhận (Tạo 1 thiệp / Tạo nhiều thiệp), Hồi đáp, Bảo mật và riêng tư. Đầu và chân popup đứng yên, chỉ phần giữa cuộn, nên nút Xuất bản luôn thấy được.
+- Ô **Mật khẩu mở thiệp** có nút hình mắt để hiện hoặc ẩn mật khẩu, giống trang đăng nhập. Dưới ô có gợi ý độ dài 4–64 ký tự (với nhiều thiệp: mật khẩu chung dùng cho khách chưa có mật khẩu riêng). Tắt mật khẩu hoặc xuất bản xong thì xoá chữ đã gõ và che lại.
+- **Gửi ẩn danh** chuyển xuống nhóm Bảo mật, dạng công tắc như Đặt mật khẩu. Lời dặn chỉ hiện khi bật (hoặc khi thiệp chưa có tên người gửi nên buộc ẩn danh). Đọc hồi đáp vẫn chỉ hiện khi cho phép gửi hồi đáp.
+- Đổi qua lại giữa 1 thiệp và nhiều thiệp không còn làm popup đổi chiều rộng (cố định 600px). Hai lời dặn của chế độ nhiều thiệp gộp vào một khung; link Tải mẫu Excel nằm chung dòng gợi ý định dạng file thay vì kẹp giữa hai nút.
 
 **Các commit gần nhất trên `main`:**
 
+- `d371983` - feat(studio): regroup the publish dialog and let senders reveal the card password (2026-12-28)
 - `edc576c` - fix(admin): add example placeholders to admin search fields and per-queue empty messages (2026-12-28)
 - `61fcadb` - feat(admin): rank the most used sets, stickers, resources and topics on the overview (2026-12-28)
 - `d058dbf` - feat(admin): index sent gifts for status counts, recipient filters and sorting (2026-12-28)
 - `0482688` - Merge pull request #107 from GNAUQ153:feat/marketing-bot-admin (2026-12-28)
 - `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
-- `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

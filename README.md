@@ -94,19 +94,16 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Lệnh mới `npm run test:standalone` chạy lần lượt 11 file test tự dựng fixture riêng mà trước đây không nằm trong `npm test` hay bộ browser: chia sẻ mạng xã hội, phiên làm việc và khôi phục bản nháp, bản tạm của khách, sticker lưu niệm (kích thước và cử chỉ), hộp thư hỗ trợ (giao diện và kho JSON), quy trình hỗ trợ, kiểm duyệt thiệp, chế độ tối của đăng nhập/đăng ký, trình đọc thiệp. Mỗi file chạy trong tiến trình riêng, tối đa 10 phút; một file lỗi không dừng các file sau.
-- CI có job mới **Standalone browser and store checks** chạy song song với các job cũ (khoảng 4–5 phút). Job đóng gói release chờ cả job này.
-- Job MySQL chạy thêm 2 unit test trước đây luôn bị bỏ qua: tài khoản admin qua HTTP trên MySQL thật, và đếm tham chiếu tài nguyên Card Studio ngay trong MySQL. Mỗi test dùng một schema mới đã chạy migration.
-- `auth-dark-style.mjs`: mở sticker qua nhóm Thành phần (thanh bên đã gộp từ 24/12), chờ màu "điều kiện mật khẩu đã đạt" đổi xong rồi mới so, chạy bằng Chromium của Playwright thay vì Chrome cài sẵn.
+- `session-activity.mjs`: ở bước đóng tab có phần chưa lưu khi đang mất mạng, test từng bật mạng ngay sau khi tab báo đã đóng. Trên máy CI, tab đóng dở vẫn kịp nhận sự kiện có mạng và tự lưu phần đã bỏ, làm job test độc lập hỏng hai lần liền. Nay test đọc server lúc còn ngoại tuyến, chờ tab huỷ hẳn rồi mới bật mạng và đọc lại.
 
 **Các commit gần nhất trên `main`:**
 
+- `d6e69b2` - test(session): read the server while offline before reconnecting after a confirmed tab close (2026-12-29)
+- `3683b4d` - chore(css): remove styles for the pre-Card Studio editor, legacy runtime and builder (2026-12-29)
 - `4420caf` - ci: run standalone browser and store tests and the MySQL-only unit tests (2026-12-28)
 - `5532623` - chore(css): remove selectors for the retired marketing hero and season effects (2026-12-28)
 - `3cc832a` - chore: remove the unused season campaign module and stale tests (2026-12-28)
 - `d371983` - feat(studio): regroup the publish dialog and let senders reveal the card password (2026-12-28)
-- `edc576c` - fix(admin): add example placeholders to admin search fields and per-queue empty messages (2026-12-28)
-- `61fcadb` - feat(admin): rank the most used sets, stickers, resources and topics on the overview (2026-12-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

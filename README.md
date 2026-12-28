@@ -94,19 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Migration `055_gift_admin_indexes` thêm hai cột sinh VIRTUAL vào bảng `gifts`: `admin_revoked` (payload có `revokedAt` dạng chuỗi) và `admin_recipient_mode` (`recipientMode`, mặc định `manual`). Thêm bốn chỉ mục: ngày gửi, hồi âm + ngày gửi, thu hồi + hết hạn, người nhận + ngày gửi. Cột VIRTUAL không làm bảng lớn hơn; biểu thức không lỗi với payload hợp lệ nên không ảnh hưởng việc gửi, sửa hay thu hồi thiệp.
-- Đếm theo trạng thái và lọc người nhận đọc chỉ mục thay vì phân tích payload JSON (chứa cả tài liệu thiệp) của từng thiệp. Khi không tìm theo từ khóa, truy vấn đếm bỏ hai bảng người gửi và phiên bản thiết kế.
-- Sắp xếp theo Hết hạn và Hồi âm nay dùng cùng một chiều cho mọi cột phụ (trước đây cột phụ luôn là mới nhất trước), để MySQL đọc thẳng theo chỉ mục thay vì sắp lại cả bảng.
-- Chưa chạy migration thì trang vẫn chạy bằng biểu thức JSON như trước. Backend kiểm lại mỗi phút, nên chạy migration xong không cần khởi động lại.
+- Khung **Dùng nhiều nhất** thay cho bảng đếm số mục trong kho ở trang `/admin`. Có 4 tab: bộ thiết kế, sticker, tài nguyên và chủ đề. Mỗi tab xếp hạng 1–10, kèm số thiệp, tỉ lệ trên tổng thiệp đã gửi và một thanh ngang so với mục đứng đầu. Bấm tên mục để mở danh mục đã lọc theo mục đó.
+- Cách đếm: tính trên toàn bộ thiệp đã gửi (gồm thiệp hết hạn, thu hồi, bị chặn), không theo bộ chọn 7/30/90 ngày. Mỗi thiệp tính một lần cho mỗi mục. Chủ đề không lưu trong thiệp nên lấy theo chủ đề gắn với bộ thiết kế mà thiệp dùng. Lựa chọn mặc định không phải mục kho (không hoa văn, phông thường) không được tính. Mục đã gỡ khỏi kho vẫn hiện, ghi rõ "Đã gỡ khỏi kho".
+- API mới `GET /api/designs/admin/dashboard/catalog-usage` (quyền operations). Server đọc phần Card Studio của thiệp theo lô 200, giữ kết quả 10 phút, và nhiều admin mở cùng lúc chỉ đọc một lần.
+- Gỡ hàm `catalogSummary`, CSS `.admin-overview-catalog` và khóa `admin.workspace.totalItems`. Số mục nháp, đã xuất bản, đã ẩn vẫn xem ở trang Danh mục Card Studio.
 
 **Các commit gần nhất trên `main`:**
 
+- `61fcadb` - feat(admin): rank the most used sets, stickers, resources and topics on the overview (2026-12-28)
 - `d058dbf` - feat(admin): index sent gifts for status counts, recipient filters and sorting (2026-12-28)
 - `0482688` - Merge pull request #107 from GNAUQ153:feat/marketing-bot-admin (2026-12-28)
 - `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
 - `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
 - `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
-- `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

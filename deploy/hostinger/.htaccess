@@ -10,6 +10,9 @@ DirectoryIndex index.html
 </IfModule>
 RewriteEngine On
 
+# Reserved document. This static host has no independent authority.
+RewriteRule ^admin/+mar[k]eting(?:[/.;]|$) - [R=404,L,NC]
+
 # One canonical origin is important for session cookies and shared links.
 RewriteCond %{HTTP_HOST} ^www\.momevia\.io\.vn(:443)?$ [NC]
 RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
@@ -39,6 +42,7 @@ RewriteRule ^(?:assets|css|js)(?:/|$) - [R=404,L,NC]
 RewriteRule ^ index.html [L]
 
 <IfModule mod_setenvif.c>
+  SetEnvIfNoCase Request_URI "^/+admin/+mar[k]eting([/.;]|$)" MOMEVIA_PRIVATE=1
   SetEnvIf Request_URI "^/(g|success)(/|$)" MOMEVIA_PRIVATE=1
 </IfModule>
 

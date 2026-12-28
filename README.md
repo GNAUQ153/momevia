@@ -94,19 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Khung **Dùng nhiều nhất** thay cho bảng đếm số mục trong kho ở trang `/admin`. Có 4 tab: bộ thiết kế, sticker, tài nguyên và chủ đề. Mỗi tab xếp hạng 1–10, kèm số thiệp, tỉ lệ trên tổng thiệp đã gửi và một thanh ngang so với mục đứng đầu. Bấm tên mục để mở danh mục đã lọc theo mục đó.
-- Cách đếm: tính trên toàn bộ thiệp đã gửi (gồm thiệp hết hạn, thu hồi, bị chặn), không theo bộ chọn 7/30/90 ngày. Mỗi thiệp tính một lần cho mỗi mục. Chủ đề không lưu trong thiệp nên lấy theo chủ đề gắn với bộ thiết kế mà thiệp dùng. Lựa chọn mặc định không phải mục kho (không hoa văn, phông thường) không được tính. Mục đã gỡ khỏi kho vẫn hiện, ghi rõ "Đã gỡ khỏi kho".
-- API mới `GET /api/designs/admin/dashboard/catalog-usage` (quyền operations). Server đọc phần Card Studio của thiệp theo lô 200, giữ kết quả 10 phút, và nhiều admin mở cùng lúc chỉ đọc một lần.
-- Gỡ hàm `catalogSummary`, CSS `.admin-overview-catalog` và khóa `admin.workspace.totalItems`. Số mục nháp, đã xuất bản, đã ẩn vẫn xem ở trang Danh mục Card Studio.
+- Thêm placeholder dạng ví dụ cho ô tìm kiếm ở Tài khoản và vai trò (`minh@gmail.com`), Hỗ trợ, Yêu cầu quyền riêng tư, Báo cáo thiệp (`HT-2026-3B049725`), Tài nguyên Card Studio, ô tìm nơi tải tệp tài nguyên (`background-solid`) và Nội dung nổi bật (`cherry-post`). Trước đây các ô này để trống; nhãn phía trên vẫn giữ nguyên. Gợi ý viết ngắn để không bị cắt khi ô hẹp, và tự đổi theo ngôn ngữ.
+- Trang Yêu cầu quyền riêng tư và Báo cáo thiệp khi không có kết quả từng ghi nhầm "Chưa có yêu cầu hỗ trợ mới.". Nay mỗi trang có câu riêng, và cả ba trang bỏ chữ "mới" vì danh sách có thể đang lọc theo mọi trạng thái.
 
 **Các commit gần nhất trên `main`:**
 
+- `edc576c` - fix(admin): add example placeholders to admin search fields and per-queue empty messages (2026-12-28)
 - `61fcadb` - feat(admin): rank the most used sets, stickers, resources and topics on the overview (2026-12-28)
 - `d058dbf` - feat(admin): index sent gifts for status counts, recipient filters and sorting (2026-12-28)
 - `0482688` - Merge pull request #107 from GNAUQ153:feat/marketing-bot-admin (2026-12-28)
 - `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
 - `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
-- `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

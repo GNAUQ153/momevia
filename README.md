@@ -94,17 +94,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bổ sung Marketing Bot, hướng dẫn chạy thử cục bộ và giao diện quản trị riêng theo quyền.
-- Website giữ cổng Marketing đóng cho đến khi có bộ xác thực riêng. Marketing Bot dùng lược đồ D1 riêng khi được cấu hình để vận hành.
+- Migration `055_gift_admin_indexes` thêm hai cột sinh VIRTUAL vào bảng `gifts`: `admin_revoked` (payload có `revokedAt` dạng chuỗi) và `admin_recipient_mode` (`recipientMode`, mặc định `manual`). Thêm bốn chỉ mục: ngày gửi, hồi âm + ngày gửi, thu hồi + hết hạn, người nhận + ngày gửi. Cột VIRTUAL không làm bảng lớn hơn; biểu thức không lỗi với payload hợp lệ nên không ảnh hưởng việc gửi, sửa hay thu hồi thiệp.
+- Đếm theo trạng thái và lọc người nhận đọc chỉ mục thay vì phân tích payload JSON (chứa cả tài liệu thiệp) của từng thiệp. Khi không tìm theo từ khóa, truy vấn đếm bỏ hai bảng người gửi và phiên bản thiết kế.
+- Sắp xếp theo Hết hạn và Hồi âm nay dùng cùng một chiều cho mọi cột phụ (trước đây cột phụ luôn là mới nhất trước), để MySQL đọc thẳng theo chỉ mục thay vì sắp lại cả bảng.
+- Chưa chạy migration thì trang vẫn chạy bằng biểu thức JSON như trước. Backend kiểm lại mỗi phút, nên chạy migration xong không cần khởi động lại.
 
 **Các commit gần nhất trên `main`:**
 
+- `d058dbf` - feat(admin): index sent gifts for status counts, recipient filters and sorting (2026-12-28)
 - `0482688` - Merge pull request #107 from GNAUQ153:feat/marketing-bot-admin (2026-12-28)
 - `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
 - `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
 - `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
 - `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
-- `853eda9` - feat(share): line up the story footer with the QR and streamline the share page actions (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

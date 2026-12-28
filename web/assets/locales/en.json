@@ -92,7 +92,6 @@
   "admin.audit.type.account": "Account",
   "admin.audit.type.gift": "Card",
   "admin.audit.sameTarget": "Filter by this target",
-  "admin.workspace.totalItems": "Total",
   "admin.studioResources.mediaFiles": "Files and preview",
   "admin.studioResources.settingsFor": "Settings for {name}",
   "admin.studioResources.nameColumn": "Resource name",
@@ -5062,6 +5061,21 @@
   "admin.dashboard.plan.on": "Card plan is live",
   "admin.dashboard.plan.blocked": "Plan enabled · New purchases paused",
   "admin.dashboard.plan.off": "Card plan is off",
+  "admin.dashboard.usage.title": "Most used",
+  "admin.dashboard.usage.kinds": "Content group",
+  "admin.dashboard.usage.count": {
+    "one": "{count} card",
+    "other": "{count} cards"
+  },
+  "admin.dashboard.usage.share": "{percent}% of sent cards",
+  "admin.dashboard.usage.shareUnder": "Under 1% of sent cards",
+  "admin.dashboard.usage.removed": "Removed from the library",
+  "admin.dashboard.usage.empty": "No sent card uses this group yet.",
+  "admin.dashboard.usage.basis": {
+    "one": "Based on {count} sent card, updated at {time}.",
+    "other": "Based on {count} sent cards, updated at {time}."
+  },
+  "admin.dashboard.usage.topicNote": "Topics come from each card's design set.",
   "admin.cardPlan.title": "Card plan & Flash Sale",
   "admin.cardPlan.lead": "Set card plan prices and choose which stickers, effects and music need the plan.",
   "admin.cardPlan.tabs": "Card plan settings sections",

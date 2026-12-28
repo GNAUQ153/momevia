@@ -144,7 +144,7 @@ async function assembleHttpApp(config, { paymentProviders, paymentEnv, sendRecov
   };
   const cardPlans = modules.cardPlans = createCardPlanModule({ mode: designs.profile.mode, mysqlClient, env: paymentEnv ?? process.env,
     providers: paymentProviders, adminAudit, designs: designs.service, findDesign, users: identity.service.users, logins: identity.logins, studioDays: designs.activity, giftService: gifts.service,
-    designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation });
+    designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository, moderation: modules.support.moderation, catalog: studioCatalog });
   modules.cardPlans.close = () => cardPlans.service.close();
   // Đơn payOS quá hạn thanh toán (10 phút) được đối soát và đóng tự động mỗi phút.
   if (cardPlans.service.paymentMethod() === 'payos') cardPlans.service.startExpirySweep();

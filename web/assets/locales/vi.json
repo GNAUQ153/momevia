@@ -92,7 +92,6 @@
   "admin.audit.type.account": "Tài khoản",
   "admin.audit.type.gift": "Thiệp",
   "admin.audit.sameTarget": "Lọc theo đối tượng này",
-  "admin.workspace.totalItems": "Tổng số",
   "admin.studioResources.mediaFiles": "Tệp và xem thử",
   "admin.studioResources.settingsFor": "Cài đặt tài nguyên {name}",
   "admin.studioResources.nameColumn": "Tên tài nguyên",
@@ -5020,6 +5019,19 @@
   "admin.dashboard.plan.on": "Gói thiệp đang thu phí",
   "admin.dashboard.plan.blocked": "Gói đang bật · Tạm dừng mua mới",
   "admin.dashboard.plan.off": "Gói thiệp đang tắt",
+  "admin.dashboard.usage.title": "Dùng nhiều nhất",
+  "admin.dashboard.usage.kinds": "Nhóm nội dung",
+  "admin.dashboard.usage.count": {
+    "other": "{count} thiệp"
+  },
+  "admin.dashboard.usage.share": "{percent}% thiệp đã gửi",
+  "admin.dashboard.usage.shareUnder": "Dưới 1% thiệp đã gửi",
+  "admin.dashboard.usage.removed": "Đã gỡ khỏi kho",
+  "admin.dashboard.usage.empty": "Chưa có thiệp đã gửi nào dùng nhóm này.",
+  "admin.dashboard.usage.basis": {
+    "other": "Tính trên {count} thiệp đã gửi, cập nhật lúc {time}."
+  },
+  "admin.dashboard.usage.topicNote": "Chủ đề lấy theo bộ thiết kế của thiệp.",
   "admin.cardPlan.title": "Gói thiệp & Flash Sale",
   "admin.cardPlan.lead": "Đặt giá Gói thiệp và chọn sticker, hiệu ứng, nhạc nền chỉ mở khi người gửi mua gói.",
   "admin.cardPlan.tabs": "Các phần cài đặt Gói thiệp",

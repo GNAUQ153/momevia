@@ -240,6 +240,10 @@ export function createStudioCatalog({
       const content = await publishedVersion(kind, id, revision);
       return content ? publicView({ kind, id }, revision, content) : null;
     },
+    // Dùng nội bộ cho thống kê mục được dùng nhiều nhất (không qua HTTP): nơi gọi tự kiểm quyền.
+    async usageItems() {
+      return all();
+    },
     async overview(actor) {
       requireAdminPermission(actor, 'content');
       if (!(await ready()).available) return null;

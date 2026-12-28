@@ -1,3 +1,11 @@
+## Unreleased - Top 10 mục kho được dùng nhiều nhất ở Tổng quan quản trị (2026-12-28)
+
+- Khung **Dùng nhiều nhất** thay cho bảng đếm số mục trong kho ở trang `/admin`. Có 4 tab: bộ thiết kế, sticker, tài nguyên và chủ đề. Mỗi tab xếp hạng 1–10, kèm số thiệp, tỉ lệ trên tổng thiệp đã gửi và một thanh ngang so với mục đứng đầu. Bấm tên mục để mở danh mục đã lọc theo mục đó.
+- Cách đếm: tính trên toàn bộ thiệp đã gửi (gồm thiệp hết hạn, thu hồi, bị chặn), không theo bộ chọn 7/30/90 ngày. Mỗi thiệp tính một lần cho mỗi mục. Chủ đề không lưu trong thiệp nên lấy theo chủ đề gắn với bộ thiết kế mà thiệp dùng. Lựa chọn mặc định không phải mục kho (không hoa văn, phông thường) không được tính. Mục đã gỡ khỏi kho vẫn hiện, ghi rõ "Đã gỡ khỏi kho".
+- API mới `GET /api/designs/admin/dashboard/catalog-usage` (quyền operations). Server đọc phần Card Studio của thiệp theo lô 200, giữ kết quả 10 phút, và nhiều admin mở cùng lúc chỉ đọc một lần.
+- Gỡ hàm `catalogSummary`, CSS `.admin-overview-catalog` và khóa `admin.workspace.totalItems`. Số mục nháp, đã xuất bản, đã ẩn vẫn xem ở trang Danh mục Card Studio.
+- Test: `tests/unit/operations/admin-catalog-usage.test.mjs` (đọc mục kho từ thiết kế, xếp hạng, bộ nhớ đệm, quyền, giao diện 4 tab).
+
 ## Unreleased - Chỉ mục cho trang Thiệp đã gửi trong quản trị (2026-12-28)
 
 - Migration `055_gift_admin_indexes` thêm hai cột sinh VIRTUAL vào bảng `gifts`: `admin_revoked` (payload có `revokedAt` dạng chuỗi) và `admin_recipient_mode` (`recipientMode`, mặc định `manual`). Thêm bốn chỉ mục: ngày gửi, hồi âm + ngày gửi, thu hồi + hết hạn, người nhận + ngày gửi. Cột VIRTUAL không làm bảng lớn hơn; biểu thức không lỗi với payload hợp lệ nên không ảnh hưởng việc gửi, sửa hay thu hồi thiệp.

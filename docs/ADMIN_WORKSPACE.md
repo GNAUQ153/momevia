@@ -4,7 +4,7 @@
 
 | Màn | Đường dẫn | Thao tác |
 | --- | --- | --- |
-| Tổng quan | `/admin` | Bảng điều khiển theo giờ Việt Nam: số tài khoản, doanh thu Gói thiệp, đơn đã thanh toán, thiệp gửi, tài khoản mới và chỗ người nhận đã dùng/đã bán trong 7, 30 hoặc 90 ngày. Hai biểu đồ cột theo ngày (rê chuột, chạm hoặc dùng phím mũi tên để xem số) kèm bảng số liệu. Danh sách **Việc cần xử lý** mở thẳng hàng đợi đã lọc. |
+| Tổng quan | `/admin` | Bảng điều khiển theo giờ Việt Nam: số tài khoản, doanh thu Gói thiệp, đơn đã thanh toán, thiệp gửi, tài khoản mới và chỗ người nhận đã dùng/đã bán trong 7, 30 hoặc 90 ngày. Hai biểu đồ cột theo ngày (rê chuột, chạm hoặc dùng phím mũi tên để xem số) kèm bảng số liệu. Danh sách **Việc cần xử lý** mở thẳng hàng đợi đã lọc. Khung **Dùng nhiều nhất** có 4 tab (bộ thiết kế, sticker, tài nguyên, chủ đề), mỗi tab là top 10 mục kho theo số thiệp đã gửi có dùng mục đó, tính trên toàn bộ thiệp đã gửi (không theo bộ chọn ngày). Mỗi thiệp tính một lần cho mỗi mục; chủ đề lấy theo bộ thiết kế của thiệp. Số liệu do server tính (`GET /api/designs/admin/dashboard/catalog-usage`) và giữ 10 phút. |
 | Gói thiệp & Flash Sale | `/admin/card-plan` | Bật/tắt thu phí, đặt giá gói và giá thêm người, số người tự điền miễn phí, khóa nhạc nền, chọn hiệu ứng và sticker thuộc gói, cấp gói thủ công. Xem [CARD_PLAN.md](CARD_PLAN.md). |
 | Đơn gói thiệp | `/admin/plan-orders` | Lọc theo trạng thái, tìm theo mã đơn/email/mã thiết kế, đối soát đơn payOS chưa thanh toán và xuất CSV. |
 | Thiệp đã gửi | `/admin/gifts` | Bảng mỗi thiệp một hàng. Thẻ trạng thái (tất cả, đang mở, hết hạn, đã thu hồi, đã chặn) kèm số thiệp; tìm theo tiêu đề, email, mã thiệp hoặc mã thiết kế, tự áp dụng khi ngừng gõ; lọc người nhận và lượt sửa; sắp xếp theo ngày gửi, hết hạn hoặc hồi âm; chọn 20/50/100 dòng mỗi trang, phân trang có số trang. Bấm vào hàng mở chi tiết ngay bên dưới: người nhận, mã thiệp, giới hạn chỉnh sửa, chặn hoặc mở lại link kèm lý do. Lọc, sắp xếp và chia trang làm ở server (`size`, `sort`, `dir`; số đếm trả về trong `counts`). Migration `055_gift_admin_indexes` thêm cột sinh `admin_revoked`, `admin_recipient_mode` và bốn chỉ mục cho bảng này; chưa chạy migration thì trang vẫn chạy bằng biểu thức JSON, chỉ chậm hơn khi có nhiều thiệp. Tìm theo từ khóa vẫn quét từng thiệp (LIKE có `%` ở đầu không dùng được chỉ mục). |
@@ -28,7 +28,7 @@
 
 ## Tra cứu và xử lý
 
-- Từ Tổng quan, chọn số lượng trong bảng danh mục để mở danh sách đúng loại, trạng thái hoặc giá chưa đặt. Tổng số hồ sơ bao gồm hỗ trợ, quyền riêng tư và báo cáo.
+- Từ Tổng quan, chọn tên một mục trong khung Dùng nhiều nhất để mở danh mục đúng loại, đã lọc theo mã mục. Mục đã gỡ khỏi kho chỉ hiện mã. Tổng số hồ sơ bao gồm hỗ trợ, quyền riêng tư và báo cáo.
 - Trong các hàng đợi, dùng bộ lọc bổ sung để xem hồ sơ chưa phân công, hồ sơ giao cho mình và khoảng ngày tiếp nhận UTC. Mở hồ sơ để xem người xử lý, lần cập nhật và người nhận bàn giao. Báo cáo thiệp hiển thị riêng vòng đời chia sẻ của người gửi và quyết định kiểm duyệt.
 - Từ chi tiết tài khoản, mở đơn hoặc nhật ký đã lọc theo tài khoản đó. Nhật ký hiển thị các trường trước/sau thay đổi, gồm giá nháp và giá công bố. Trong lịch sử danh mục có thể đối chiếu số tiền theo phiên bản.
 - Trong Giám sát thanh toán, mở đối soát từ mã đơn đầy đủ. Journey hiển thị cả số lượng quan sát và tỷ lệ. Sức khỏe vận hành có thể mở chi tiết HTTP theo dịch vụ và MySQL theo loại thao tác khi có mẫu đo.

@@ -11,12 +11,17 @@ import { uuid } from '../designs/errors.mjs';
 import { studioSearchSql } from '../../shared/studio-page.mjs';
 import { defaultGiftEditSettings } from '../gifts/publication/edit-settings.mjs';
 import { giftRecipientFilters, giftEditFilters, giftPageSizes, giftSearchText, giftSortDirections, giftSorts } from '../../../web/js/shared/admin-gift-search.js';
+import { rankCatalogUsage } from './catalog-usage.mjs';
 
 const VN_OFFSET_MS = 7 * 3600_000;
+// Top mục kho dùng nhiều nhất phải đọc nội dung mọi thiệp đã gửi: giữ kết quả 10 phút, đọc theo lô 200 thiệp.
+const USAGE_TTL_MS = 10 * 60_000;
+const USAGE_BATCH = 200;
 const giftStatuses = ['active', 'expired', 'revoked', 'blocked'];
 // Thứ tự sắp xếp của bảng Thiệp đã gửi; khớp các chỉ mục ở migration 055 (khóa chính id luôn ở cuối chỉ mục).
 const sortKeys = { created: ['created_at', 'id'], expires: ['expires_at', 'id'], replies: ['reply_count', 'created_at', 'id'] };
 const vnDay = value => new Date(Date.parse(value) + VN_OFFSET_MS).toISOString().slice(0, 10);
+const safeJson = value => { try { return JSON.parse(value); } catch { return null; } };
 const folded = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
 function dayRange(days, now) {
@@ -43,8 +48,10 @@ function pageQuery(query) {
   return { page, size, sort, dir, terms: folded(text).split(/\s+/).filter(Boolean), status, mode, edits };
 }
 
-export function createCardPlanAdmin({ service, store, mysqlClient, env = process.env, designsRepository, users, logins, studioDays, moderation, giftService, now = Date.now }) {
+export function createCardPlanAdmin({ service, store, mysqlClient, env = process.env, designsRepository, users, logins, studioDays, moderation, giftService, catalog, now = Date.now }) {
   const mysql = key => env[key] === 'mysql';
+  let usageCache = null;
+  let usagePending = null;
 
   async function jsonGifts() {
     if (!designsRepository?.read) return [];
@@ -271,6 +278,29 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
   // Migration nào đã chạy. Đã có thì nhớ luôn; chưa có thì hỏi lại sau một phút, để chạy migration trên
   // production xong không cần khởi động lại Backend.
   let schemaState = { moderation: false, adminIndexes: false, checkedAt: -Infinity };
+  // Thiết kế Card Studio của từng thiệp đã gửi (gồm cả thiệp hết hạn, thu hồi, bị chặn).
+  async function* sentDesigns() {
+    if (!mysql('GIFTS_STORAGE')) {
+      for (const gift of await jsonGifts()) yield gift?.documentSnapshot?.cardStudio;
+      return;
+    }
+    let after = '';
+    for (;;) {
+      const [rows] = await mysqlClient.execute(`SELECT id,JSON_EXTRACT(payload,'$.documentSnapshot.cardStudio') AS design
+        FROM gifts WHERE id>? ORDER BY id LIMIT ${USAGE_BATCH}`, [after]);
+      for (const row of rows) yield typeof row.design === 'string' ? safeJson(row.design) : row.design;
+      if (rows.length < USAGE_BATCH) return;
+      after = rows.at(-1).id;
+    }
+  }
+
+  async function computeUsage() {
+    const designs = [];
+    for await (const design of sentDesigns()) designs.push(design);
+    const items = catalog ? await catalog.usageItems() : [];
+    return { ...rankCatalogUsage(designs, items), computedAt: new Date(now()).toISOString() };
+  }
+
   async function giftSchema() {
     if ((schemaState.moderation && schemaState.adminIndexes) || now() - schemaState.checkedAt < 60_000) return schemaState;
     const [rows] = await mysqlClient.execute(
@@ -293,6 +323,16 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
         totals: { ...counts, revenueVnd: sum('revenueVnd'), testRevenueVnd: sum('testRevenueVnd'), refundedVnd: sum('refundedVnd'), paidOrders: sum('orders'),
           gifts: sum('gifts'), senders, accounts: sum('accounts'), logins: loginUsers === null ? null : sum('logins'), loginUsers,
           creators } };
+    },
+    async catalogUsage(actor) {
+      requireAdminPermission(actor, 'operations');
+      if (usageCache && now() - usageCache.at < USAGE_TTL_MS) return usageCache.value;
+      // Nhiều admin mở cùng lúc chỉ đọc một lần.
+      usagePending ??= computeUsage().then(value => {
+        usageCache = { at: now(), value };
+        return value;
+      }).finally(() => { usagePending = null; });
+      return usagePending;
     },
     async gifts(actor, query) {
       requireAdminPermission(actor, 'moderation');

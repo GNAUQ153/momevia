@@ -20,6 +20,7 @@
     "test:auth": "node scripts/quality/auth-gate.mjs",
     "test:architecture": "node tests/integration/architecture.mjs",
     "test:browser": "node tests/integration/architecture.mjs --browser",
+    "test:standalone": "node scripts/quality/run-standalone-tests.mjs",
     "test:demo:browser": "node tests/integration/web-demo.mjs",
     "test:canvas:mysql": "node tests/integration/canvas-mysql.mjs",
     "smoke": "node tests/smoke/http.mjs upgrade",

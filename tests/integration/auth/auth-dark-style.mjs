@@ -9,7 +9,7 @@ const outputRoot = path.join(process.cwd(), 'local/auth-qa');
 fs.mkdirSync(outputRoot, { recursive: true });
 const output = fs.mkdtempSync(path.join(outputRoot, 'dark-'));
 const fixture = await startSfxFixture({ label: 'auth-dark' });
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined, headless: true });
 const results = [];
 try {
   for (const locale of ['vi', 'en']) {
@@ -74,7 +74,11 @@ try {
       if (route === 'register') {
         const met = page.locator('.auth-password-rules [data-met="true"]');
         assert.equal(await met.count(), 3);
-        assert.equal(await met.first().evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(137, 231, 187)');
+        // Màu đổi kèm transition (rất ngắn khi giảm chuyển động): chờ màu đổi xong rồi mới so.
+        const metColor = 'rgb(137, 231, 187)';
+        await page.waitForFunction(color => globalThis.getComputedStyle(
+          globalThis.document.querySelector('.auth-password-rules [data-met="true"]')).color === color, metColor, { timeout: 2000 }).catch(() => {});
+        assert.equal(await met.first().evaluate(n => globalThis.getComputedStyle(n).color), metColor);
       }
       const toggle = page.locator('[data-action="toggle-password"]').first();
       await toggle.focus(); await page.keyboard.press('Enter');
@@ -135,11 +139,18 @@ try {
     await page.locator('.cs-topbar .color-mode-toggle').click();
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
     assert((await snapshot()).equals(darkCard), 'Switching the interface palette must preserve the rendered card');
-    await page.locator('.cs-rail__item[data-tab="stickers"]').click();
-    await page.locator('[data-sticker-category="animated"]').click();
-    for (const tab of ['card-stickers', 'envelope-stickers']) {
+    // Sticker nằm trong nhóm Thành phần; thiệp chính và phong thư mỗi phần có mục sticker riêng.
+    for (const [stage, tab] of [['card', 'card-stickers'], ['envelope', 'envelope-stickers']]) {
+      await page.locator(`.cs-stage-tab[data-stage="${stage}"]`).click();
+      const rail = page.locator('.cs-rail__item[data-tab="components"]');
+      if (await rail.getAttribute('aria-expanded') !== 'true') await rail.click();
+      if (await page.locator('.cs-panel__back').count()) await page.locator('.cs-panel__back').click();
       const target = page.locator(`[data-sub-tab="${tab}"]`);
       if (await target.getAttribute('aria-pressed') !== 'true') await target.click();
+      // Panel nhớ chủ đề đang xem khi đổi giữa thiệp chính và phong thư: chỉ bấm khi đang ở lưới danh mục.
+      const category = page.locator('[data-sticker-category="animated"]');
+      if (await category.isVisible()) await category.click();
+      assert.equal(await page.locator('.cs-sticker-results select').inputValue(), 'animated');
       const name = page.locator('.cs-sticker-tile__name').first();
       await name.waitFor();
       const colors = () => name.evaluate(node => [

@@ -560,7 +560,8 @@ async function runAdverse(contextOptions, browser, info, fixtures) {
       for (let step = 0; step < 3; step++) await act(navigation.getByRole('button').last(), mobile);
       assert.equal(await navigation.locator('.cs-page-nav__label').textContent(), 'Trang 4');
       await page.setViewportSize({ width: 390, height: 664 });
-      await navigation.getByRole('button').first().evaluate(node => {
+      // Trang người nhận đặt nút Chia sẻ đầu hàng điều hướng; nút trang trước là nút đầu của cụm chuyển trang.
+      await navigation.locator('.cs-page-nav__pager button').first().evaluate(node => {
         node.click();
         node.click();
         node.click();
@@ -602,7 +603,8 @@ async function runAdverse(contextOptions, browser, info, fixtures) {
         pageDocument.dispatchEvent(new globalThis.Event('visibilitychange'));
       });
       await page.locator(readerSelector).waitFor();
-      assert.equal(await page.locator('.cs-page-nav__label').textContent(), 'Trang 1');
+      // Trang chưa đặt tên trên trang người nhận ghi kèm tổng số trang.
+      assert.equal(await page.locator('.cs-page-nav__label').textContent(), 'Trang 1/4');
       return { injectedVisibilitySignal: true };
     },
     async 'tab hidden and restored'(context, page) {

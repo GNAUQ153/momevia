@@ -96,4 +96,5 @@ SUPPORT_MAIL_FROM=support@momevia.io.vn
 - `node --test tests/unit/auth-gmail-smtp.test.mjs` kiểm tra chọn kênh, bảo vệ thông tin đăng nhập và cập nhật cấu hình. `node tests/integration/gmail-smtp.mjs` dùng chứng chỉ tạm và máy chủ SMTP thử nghiệm trên loopback. Không kết nối tài khoản Google thật.
 - `node --test tests/unit/support-receipt.test.mjs` kiểm tra địa chỉ nhận, nội dung VI/EN, giới hạn gửi, lỗi lưu và lỗi dịch vụ thư.
 - `node tests/integration/admin-qa/support-conversations.mjs` dùng dữ liệu JSON tạm và dịch vụ thư giả lập. Thêm `--mysql` chỉ cho database QA riêng đã chạy migration, theo điều kiện bảo vệ trong file test.
-- `node tests/browser/support-conversations.mjs` chạy Chromium với hai ngữ cảnh khách và tài khoản, cùng một Admin. Không gửi thư thật.
+- `node tests/browser/workspace/support-conversations.mjs` chạy Chromium với hai ngữ cảnh khách và tài khoản, cùng một Admin. Không gửi thư thật.
+- CI chạy cả hai file trên (bản JSON) qua `npm run test:standalone`.

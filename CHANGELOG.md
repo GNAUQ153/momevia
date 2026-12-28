@@ -1,3 +1,12 @@
+## Unreleased - CI chạy các test độc lập trước đây không ai gọi tới (2026-12-28)
+
+- Lệnh mới `npm run test:standalone` chạy lần lượt 11 file test tự dựng fixture riêng mà trước đây không nằm trong `npm test` hay bộ browser: chia sẻ mạng xã hội, phiên làm việc và khôi phục bản nháp, bản tạm của khách, sticker lưu niệm (kích thước và cử chỉ), hộp thư hỗ trợ (giao diện và kho JSON), quy trình hỗ trợ, kiểm duyệt thiệp, chế độ tối của đăng nhập/đăng ký, trình đọc thiệp. Mỗi file chạy trong tiến trình riêng, tối đa 10 phút; một file lỗi không dừng các file sau.
+- CI có job mới **Standalone browser and store checks** chạy song song với các job cũ (khoảng 4–5 phút). Job đóng gói release chờ cả job này.
+- Job MySQL chạy thêm 2 unit test trước đây luôn bị bỏ qua: tài khoản admin qua HTTP trên MySQL thật, và đếm tham chiếu tài nguyên Card Studio ngay trong MySQL. Mỗi test dùng một schema mới đã chạy migration.
+- `auth-dark-style.mjs`: mở sticker qua nhóm Thành phần (thanh bên đã gộp từ 24/12), chờ màu "điều kiện mật khẩu đã đạt" đổi xong rồi mới so, chạy bằng Chromium của Playwright thay vì Chrome cài sẵn.
+- `adaptive-viewer.mjs`: theo bố cục trang người nhận từ 23/12 (nút Chia sẻ đứng đầu hàng chuyển trang, trang chưa đặt tên ghi "Trang 1/4"). CI chạy bản đo ngắn và các tình huống xấu trên Chromium; bản đo đầy đủ vẫn chạy tay.
+- Sửa đường dẫn test trong `docs/SUPPORT_INBOX.md`. Unit test `standalone-tests.test.mjs` giữ danh sách test độc lập khớp file đang có và khớp CI.
+
 ## Unreleased - Gỡ CSS mồ côi của hero trang chủ cũ và hiệu ứng mùa (2026-12-28)
 
 - Gỡ khoảng 2.700 dòng CSS chỉ còn áp cho markup đã gỡ: hero phong thư cũ (`mkt-hero`, `mkt-stage`, `open-me-hero`, `open-me-stack`), hành trình và Hỏi đáp kiểu cũ của trang chủ (`mkt-journey`, `hz-hero`), khu Moments cũ và hiệu ứng lễ hội (cây thông, pháo hoa, xe tuần lộc, mở hộp quà). Ảnh hưởng 8 file: `festival.css`, `horizon.css`, `marketing.css`, `marketing-immersive.css`, `moments.css`, `open-me-system.css`, `open-me-website.css`, `brand-system.css`. Gỡ kèm 13 `@keyframes` không còn ai dùng.

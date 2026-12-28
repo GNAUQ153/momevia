@@ -21,8 +21,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 .page-banner,
 .about-hero,
 .legal-hero,
-.studio-space__hero,
-.role-workspace__header {
+.studio-space__hero {
   background: var(--cream);
   color: var(--ink);
 }
@@ -36,8 +35,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 .section--white,
 .about-value,
 .account-menu,
-.studio-space__section,
-.role-workspace__metric {
+.studio-space__section {
   background-color: var(--paper);
   border-color: var(--line);
 }
@@ -126,13 +124,11 @@ body:not(.is-auth-entry) .auth-panel .auth-input input:focus-visible {
   color: var(--purple);
 }
 
-.role-workspace__header h1,
 .studio-space__hero h1,
 .about-hero h1 {
   color: var(--ink);
 }
 
-.role-workspace__header p,
 .studio-space__hero p,
 .about-hero p {
   color: var(--muted);
@@ -187,67 +183,8 @@ body.is-designing {
   background: var(--app-workspace);
 }
 
-.editor-main:not(.editor-inline-active) .editor-workspace,
-.editor-main .editor-artboard-wrap {
+.editor-main:not(.editor-inline-active) .editor-workspace {
   background: var(--app-workspace);
-}
-
-/* Điều khiển marketing và danh mục; không áp vào Auth hoặc Canvas. */
-.catalog-compact .btn {
-  min-height: var(--control-height);
-  padding-inline: var(--control-padding-x);
-  gap: var(--control-gap);
-  border-radius: var(--layout-radius-control);
-  font-size: var(--ui-text-small);
-  line-height: 1.5;
-  white-space: normal;
-  text-align: center;
-}
-
-.catalog-compact .btn--outline {
-  border-color: var(--color-control-border);
-  color: var(--color-primary);
-}
-
-.catalog-compact .btn--outline:hover:not(:disabled) {
-  background: var(--color-lavender);
-  color: var(--color-primary-hover);
-}
-
-:is(.catalog-compact, .is-home .mkt-actions) .btn:focus-visible {
-  outline: var(--control-focus-width) solid var(--color-focus);
-  outline-offset: var(--control-focus-offset);
-}
-
-.catalog-compact button.btn:disabled {
-  opacity: 0.58;
-  box-shadow: none;
-  transform: none;
-  cursor: not-allowed;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :is(.catalog-compact, .is-home .mkt-actions) .btn {
-    transition: none;
-    transform: none;
-  }
-}
-
-.catalog-compact .empty-state {
-  padding: var(--layout-section-space) var(--space-4);
-  border-radius: var(--layout-radius-card);
-  background: var(--color-page);
-  color: var(--color-ink);
-}
-
-.catalog-compact .empty-state > svg {
-  color: var(--color-primary);
-}
-
-.catalog-compact .empty-state p {
-  color: var(--color-muted);
-  font-size: var(--ui-text-base);
-  line-height: 1.6;
 }
 
 /* Hộp thoại app shell; Auth và các dialog native giữ CSS riêng. */

@@ -33,35 +33,7 @@ body.is-auth-entry .auth-panel :is(.auth-submit, .auth-social) {
 body .studio-space__section .my-gift-actions .btn {
   min-height: var(--control-height);
 }
-.editor-workspace :is(.editor-top-actions, .editor-library-tabs, .editor-stage-tools,
-  .editor-discovery-modes, .editor-discovery-types, .editor-inspector, .editor-mobile-dock) :is(button, select),
-.editor-preview-heading :is(button, select),
-.fabric-dialog :is(button, select),
-.library-admin :is(button, select) {
-  min-height: var(--ui-control-min-height);
-  border-radius: var(--layout-radius-control);
-  font-size: var(--ui-text-small);
-  line-height: 1.4;
-  white-space: normal;
-}
-.editor-workspace .editor-heading > button,
-.editor-workspace .editor-more-tools > summary {
-  min-height: var(--ui-control-min-height);
-  border-radius: var(--layout-radius-control);
-  font-size: var(--ui-text-small);
-}
-.editor-main .editor-workspace .editor-top-actions {
-  align-items: stretch;
-}
-.editor-main .editor-workspace .editor-top-actions > button {
-  align-self: stretch;
-  height: auto;
-}
-.editor-main .editor-workspace .editor-more-tools > summary {
-  height: 100%;
-}
-.editor-workspace .editor-stage-tools .editor-icon-button,
-.editor-preview-heading .editor-icon-button,
+
 body .icon-button {
   width: var(--ui-control-min-height);
   height: var(--ui-control-min-height);
@@ -69,9 +41,7 @@ body .icon-button {
   min-height: var(--ui-control-min-height);
   border-radius: var(--layout-radius-control);
 }
-.editor-workspace .editor-stage-tools :is(button, select) {
-  height: var(--ui-control-min-height);
-}
+
 .studio-space .studio-space__search {
   min-width: 0;
   border-radius: var(--layout-radius-control);
@@ -86,23 +56,11 @@ body :is(.studio-space__section, .role-workspace__header, .role-workspace__metri
   min-width: 0;
   border-radius: var(--layout-radius-card);
 }
-.editor-main .editor-workspace :is(.editor-library, .editor-inspector, .editor-stage-column),
-.editor-main .editor-workspace .editor-topbar {
-  border-radius: var(--layout-radius-card);
-}
-.editor-workspace .editor-block-grid [data-block] {
-  min-width: 0;
-  border-radius: var(--layout-radius-card);
-}
+
 :is(.role-workspace__metrics, .editor-grid, .library-admin__grid, .about-values, .about-story, .legal-layout, .footer-grid) {
   gap: var(--ui-grid-gap);
 }
-:is(.role-workspace__metrics, .library-admin__grid, .editor-grid) > * {
-  min-width: 0;
-}
-.role-workspace__metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-}
+
 :is(.studio-space, .role-workspace) .my-gift {
   padding: var(--ui-panel-padding);
   border-radius: var(--layout-radius-card);
@@ -117,157 +75,32 @@ body :is(.studio-space__section, .role-workspace__header, .role-workspace__metri
   text-wrap: balance;
 }
 .studio-space .studio-space__hero h1,
-.studio-space__hero-inner > h1,
-.role-workspace .role-workspace__lead h1 {
+.studio-space__hero-inner > h1 {
   font-size: var(--type-h1);
   line-height: var(--type-line-heading);
 }
-.editor-preview-dialog,
-.fabric-dialog {
+.editor-preview-dialog {
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
   border-radius: var(--layout-radius-card);
   scrollbar-width: thin;
 }
-.editor-preview-player {
-  width: min(100%, var(--gift-content-limit, 560px), max(220px, calc((100svh - var(--gift-preview-chrome, 180px) - var(--gift-player-chrome, 0px)) * var(--gift-artboard-ratio, .462))));
-}
-.editor-preview-player .gift-runtime-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.editor-preview-player .gift-runtime-mode-label {
-  margin-bottom: var(--space-1);
-}
-.editor-preview-player .gift-runtime-progress {
-  margin-top: var(--space-2);
-}
-.gift-runtime-navigation:has(.gift-runtime-scene-select) {
-  display: block;
-  overflow: visible;
-  padding: 0;
-  margin-block: 8px;
-}
-.gift-runtime-scene-select {
-  width: 100%;
-  min-width: 0;
-  min-height: var(--ui-control-min-height);
-  border: 1px solid var(--app-control-border);
-  border-radius: var(--layout-radius-control);
-  padding: 8px 12px;
-  font-size: max(1rem, 16px);
-  background: var(--paper);
-  color: var(--ink);
-}
-.editor-preview-dialog .editor-preview-heading {
-  gap: 8px;
-}
-.editor-preview-heading > .locale-control {
-  flex: 0 0 auto;
-  margin: 0;
-}
-.editor-workspace :is(.editor-library, .editor-inspector, .editor-stage-scroll),
-.library-admin :is(.library-admin__list, .library-admin__form-body),
+
 .dialog {
   scrollbar-width: thin;
   scrollbar-color: var(--app-control-border) transparent;
 }
-.gift-runtime-button,
-.gift-runtime-sound-button,
-.gift-interaction-button,
-.gift-sound-control,
-.gift-typewriter-skip,
-.gift-motion-control,
-.gift-runtime-submit,
-.gift-runtime-navigation button,
-.gift-runtime-reply :is(input, textarea) {
-  border-radius: var(--layout-radius-control);
-}
-.gift-runtime-button {
-  font-weight: 600;
-  font-size: 16px;
-}
-.gift-runtime .gift-runtime-button {
-  font-size: clamp(.875rem, 4cqw, 1.125rem);
-  line-height: 1.35;
-  padding: clamp(4px, 1.5cqw, 12px) clamp(8px, 3cqw, 18px);
-}
-body .gift-runtime .gift-interaction-button {
-  border-radius: var(--layout-radius-control);
-  font-size: clamp(.875rem, 4cqw, 1rem);
-}
-body .gift-motion-toolbar button,
-body .gift-sound-control {
-  min-height: var(--ui-control-min-height);
-  font-size: var(--ui-control-type);
-  border-radius: var(--layout-radius-control);
-}
-.gift-motion-toolbar {
-  min-height: var(--control-height);
-}
-.gift-runtime-interaction,
-.gift-runtime-reply {
+
+.gift-runtime-interaction {
   border-radius: var(--layout-radius-card);
 }
-.gift-runtime .gift-runtime-stage {
-  container-type: inline-size;
-}
+
 .gift-runtime .gift-runtime-interaction h3 {
   font-size: clamp(1rem, 5.4cqw, 1.375rem);
 }
-.gift-runtime .gift-countdown-time {
-  font-size: clamp(1.25rem, 7cqw, 1.75rem);
-}
+
 .gift-runtime .gift-interaction-copy {
   font-size: clamp(.875rem, 4cqw, 1rem);
   line-height: 1.5;
 }
-.gift-runtime .gift-runtime-reply:not(.gift-garden-rsvp) h2 {
-  font-size: clamp(1.25rem, 5.5cqw, 1.75rem);
-}
-.gift-runtime .gift-runtime-reply:not(.gift-garden-rsvp) {
-  padding: clamp(12px, 3cqw, 16px);
-}
-.gift-runtime .gift-runtime-reply:not(.gift-garden-rsvp) label {
-  margin-block: clamp(4px, 1cqw, 8px);
-  font-size: clamp(.8125rem, 3.8cqw, .875rem);
-}
-.gift-runtime .gift-runtime-submit {
-  font-size: clamp(.875rem, 4cqw, 1rem);
-}
-@media (max-width: 760px) {
-  .library-admin .library-admin__grid {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
-  .library-admin :is(.library-admin__browser, .library-admin__form, .library-admin__preview) {
-    grid-column: 1;
-    grid-row: auto;
-    position: static;
-    height: auto;
-  }
-  .library-admin .library-admin__form-body {
-    overflow: visible;
-    flex: auto;
-  }
-  .library-admin .library-admin__preview-stage {
-    width: min(100%, 390px);
-    margin-inline: auto;
-  }
-}
-@media (max-width: 600px) {
-  .editor-preview-dialog:has(.editor-preview-player) {
-    padding: 12px;
-  }
-  .editor-preview-dialog .editor-preview-heading {
-    top: -12px;
-  }
-  .editor-workspace .editor-topbar {
-    gap: 8px;
-  }
-}
+

@@ -46,10 +46,6 @@
   font-size: var(--type-h2);
 }
 
-.mkt-featured {
-  background: var(--mkt-paper);
-}
-
 #home-featured-gifts {
   min-height: 308px;
 }
@@ -105,9 +101,3 @@
   }
 }
 
-/* Khoảng cách đầu mục Mẫu thiệp thống nhất trên màn hình từ tablet rộng. */
-@media (min-width: 681px) {
-  .is-home .mkt-featured {
-    padding-top: var(--space-6);
-  }
-}

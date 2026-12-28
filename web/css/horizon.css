@@ -804,9 +804,3 @@ html[data-festival] body.is-home {
   --mkt-surface: var(--hz-paper);
 }
 
-html[data-festival] body.is-home :is(.mkt-journey__eyebrow, .mkt-featured .eyebrow) {
-  color: var(--hz-accent);
-  font-family: var(--font-display);
-  letter-spacing: .14em;
-}
-

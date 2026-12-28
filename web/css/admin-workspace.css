@@ -25,7 +25,6 @@
   margin-block-start: 1.5rem;
 }
 
-
 .admin-queue-summary ul {
   list-style: none;
   margin: 0;
@@ -57,10 +56,6 @@
 .admin-workspace__content > .section > .container {
   width: 100%;
   max-width: none;
-}
-
-.admin-workspace__content .role-workspace__header {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
 
 .admin-overview h1,
@@ -148,20 +143,17 @@
   display: none;
 }
 
-.admin-accounts__grid,
-.admin-studio-resources__grid {
+.admin-accounts__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
 }
 
-.admin-accounts__grid:not(:has([data-account-detail] > *)),
-.admin-studio-resources__grid:not(:has([data-resource-detail] > *)) {
+.admin-accounts__grid:not(:has([data-account-detail] > *)) {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.admin-accounts__list,
-.admin-studio-resources__list {
+.admin-accounts__list {
   display: grid;
   gap: 0.5rem;
   margin: 0;
@@ -169,8 +161,7 @@
   list-style: none;
 }
 
-.admin-accounts__account,
-.admin-studio-resources__item {
+.admin-accounts__account {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
@@ -289,8 +280,7 @@
 }
 
 @media (max-width: 760px) {
-  .admin-accounts__grid,
-  .admin-studio-resources__grid {
+  .admin-accounts__grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

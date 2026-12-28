@@ -101,13 +101,7 @@
   color: #777078;
   opacity: 0.8;
 }
-.provider-logo {
-  display: block;
-  width: 23px;
-  height: 23px;
-  flex: none;
-  object-fit: contain;
-}
+
 .auth-divider {
   margin: 18px 0;
 }

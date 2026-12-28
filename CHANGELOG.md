@@ -1,3 +1,11 @@
+## Unreleased - Gỡ CSS của trình sửa, runtime và trang tạo thiệp đời trước (2026-12-29)
+
+- Gỡ khoảng 7.800 dòng CSS (1.353 rule, 15 `@keyframes`) trên 32 file. Đây là CSS cho markup không còn được tạo ở đâu: trình sửa thiệp trước Card Studio (`editor-*`), runtime thiệp cũ (album, bánh kem, nến, lật thư, hộp quà `gift-drive-*`), trang tạo thiệp và bảng điều khiển cũ (`builder-*`, `dashboard-*`, `live-preview`), quản trị chợ mẫu đã gỡ (`library-admin__*`) và một số thẻ marketing cũ. Code tạo các phần này đã gỡ từ 01/12; dữ liệu thiệp cũ đã xóa 08/12.
+- Xóa `drive-soft.css` và `moments.css` vì không còn rule nào, cùng link trong `index.html` và tên trong danh sách gói CSS. Những file chỉ còn vài dòng vẫn giữ nguyên chỗ để không đổi thứ tự cascade.
+- Cách chọn: class không xuất hiện trong JS, HTML, server, locale, migration hay thư viện vendor do build sinh ra. Class có thể được ghép động (tiền tố `'abc-' + x` hoặc hậu tố `` `${x}__label` ``) được giữ lại.
+- Kiểm tra: chạy app thật (kho JSON) với tài khoản người gửi, admin và một thiệp đã xuất bản. So style tính toán của mọi phần tử trên 45 trang và trạng thái: trang công khai, Studio từng nhóm thanh bên ở thiệp chính và phong thư, Studio của tôi, trang người nhận trước và sau khi mở, trang gửi thành công, 15 trang quản trị. Mỗi trang chụp ở sáng/tối và 390/1440px. Không có khác biệt sau khi trừ nhiễu (cổng server, mã thiệp ngẫu nhiên).
+- Test: bỏ các khẳng định chỉ kiểm tra CSS vừa gỡ trong `brand-layout`, `brand-tokens`, `css-style-quality`.
+
 ## Unreleased - CI chạy các test độc lập trước đây không ai gọi tới (2026-12-28)
 
 - Lệnh mới `npm run test:standalone` chạy lần lượt 11 file test tự dựng fixture riêng mà trước đây không nằm trong `npm test` hay bộ browser: chia sẻ mạng xã hội, phiên làm việc và khôi phục bản nháp, bản tạm của khách, sticker lưu niệm (kích thước và cử chỉ), hộp thư hỗ trợ (giao diện và kho JSON), quy trình hỗ trợ, kiểm duyệt thiệp, chế độ tối của đăng nhập/đăng ký, trình đọc thiệp. Mỗi file chạy trong tiến trình riêng, tối đa 10 phút; một file lỗi không dừng các file sau.

@@ -116,12 +116,6 @@ test('Cỡ chữ tương đối tăng khi người dùng đổi font mặc đị
   assert.equal(token('line-body'), '1.65');
 });
 
-// Hero cũ (mkt-hero, open-me-hero, mkt-journey) đã gỡ cùng CSS; thang chữ trang chủ mới nằm ở landing.css.
-test('Thang chữ chung không đổi token Canvas', () => {
-  assert.match(tokens, /\.editor-artboard,\s*\.gift-runtime-stage \{\s*--font-display: var\(--canvas-font-display\)/);
-  assert.doesNotMatch(tokens.split('.editor-artboard,')[1], /--type-/);
-});
-
 test('CSS mới được tải theo cùng thứ tự và không có thang chữ riêng theo locale', () => {
   const html = read('web/index.html');
   for (const name of ['tokens', ...styles, 'brand-system']) {

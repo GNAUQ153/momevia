@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:ht="https://trends.google.com/trending/rss" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Google Trends VN · dữ liệu mô phỏng</title>
+    <item>
+      <title><![CDATA[Thiệp mời tất niên]]></title>
+      <ht:approx_traffic>200+</ht:approx_traffic>
+      <pubDate>Sat, 26 Dec 2026 06:00:00 +0700</pubDate>
+      <ht:news_item><ht:news_item_url>https://news.example/a?utm_source=x</ht:news_item_url></ht:news_item>
+    </item>
+    <item><title>Thiệp mời tất niên</title><pubDate>Sat, 26 Dec 2026 06:00:00 +0700</pubDate></item>
+    <item><title>Quà &amp; lời chúc</title><dc:date>2026-12-25T21:00:00Z</dc:date></item>
+    <item><title>Hẹn nhóm bạn</title></item>
+    <item><pubDate>ngày không xác định</pubDate></item>
+  </channel>
+</rss>

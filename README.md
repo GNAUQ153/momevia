@@ -94,17 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.
-- Bước CI mới chạy test tích hợp Thiệp đã gửi trên MySQL đã bắt được lỗi này; chế độ JSON không bị.
+- Bổ sung Marketing Bot, hướng dẫn chạy thử cục bộ và giao diện quản trị riêng theo quyền.
+- Website giữ cổng Marketing đóng cho đến khi có bộ xác thực riêng. Marketing Bot dùng lược đồ D1 riêng khi được cấu hình để vận hành.
 
 **Các commit gần nhất trên `main`:**
 
+- `0482688` - Merge pull request #107 from GNAUQ153:feat/marketing-bot-admin (2026-12-28)
 - `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
 - `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
 - `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
 - `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
 - `853eda9` - feat(share): line up the story footer with the QR and streamline the share page actions (2026-12-27)
-- `8d4945f` - fix(share): lower the story QR card and shrink the QR on every layout (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

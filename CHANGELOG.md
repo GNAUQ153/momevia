@@ -1,3 +1,8 @@
+## Unreleased - Gợi ý trong ô tìm kiếm ở các trang quản trị (2026-12-28)
+
+- Thêm placeholder dạng ví dụ cho ô tìm kiếm ở Tài khoản và vai trò (`minh@gmail.com`), Hỗ trợ, Yêu cầu quyền riêng tư, Báo cáo thiệp (`HT-2026-3B049725`), Tài nguyên Card Studio, ô tìm nơi tải tệp tài nguyên (`background-solid`) và Nội dung nổi bật (`cherry-post`). Trước đây các ô này để trống; nhãn phía trên vẫn giữ nguyên. Gợi ý viết ngắn để không bị cắt khi ô hẹp, và tự đổi theo ngôn ngữ.
+- Trang Yêu cầu quyền riêng tư và Báo cáo thiệp khi không có kết quả từng ghi nhầm "Chưa có yêu cầu hỗ trợ mới.". Nay mỗi trang có câu riêng, và cả ba trang bỏ chữ "mới" vì danh sách có thể đang lọc theo mọi trạng thái.
+
 ## Unreleased - Top 10 mục kho được dùng nhiều nhất ở Tổng quan quản trị (2026-12-28)
 
 - Khung **Dùng nhiều nhất** thay cho bảng đếm số mục trong kho ở trang `/admin`. Có 4 tab: bộ thiết kế, sticker, tài nguyên và chủ đề. Mỗi tab xếp hạng 1–10, kèm số thiệp, tỉ lệ trên tổng thiệp đã gửi và một thanh ngang so với mục đứng đầu. Bấm tên mục để mở danh mục đã lọc theo mục đó.

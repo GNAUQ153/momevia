@@ -1,3 +1,7 @@
+## Unreleased - Test phiên làm việc không bật mạng lại khi tab còn đang đóng (2026-12-29)
+
+- `session-activity.mjs`: ở bước đóng tab có phần chưa lưu khi đang mất mạng, test từng bật mạng ngay sau khi tab báo đã đóng. Trên máy CI, tab đóng dở vẫn kịp nhận sự kiện có mạng và tự lưu phần đã bỏ, làm job test độc lập hỏng hai lần liền. Nay test đọc server lúc còn ngoại tuyến, chờ tab huỷ hẳn rồi mới bật mạng và đọc lại.
+
 ## Unreleased - Gỡ CSS của trình sửa, runtime và trang tạo thiệp đời trước (2026-12-29)
 
 - Gỡ khoảng 7.800 dòng CSS (1.353 rule, 15 `@keyframes`) trên 32 file. Đây là CSS cho markup không còn được tạo ở đâu: trình sửa thiệp trước Card Studio (`editor-*`), runtime thiệp cũ (album, bánh kem, nến, lật thư, hộp quà `gift-drive-*`), trang tạo thiệp và bảng điều khiển cũ (`builder-*`, `dashboard-*`, `live-preview`), quản trị chợ mẫu đã gỡ (`library-admin__*`) và một số thẻ marketing cũ. Code tạo các phần này đã gỡ từ 01/12; dữ liệu thiệp cũ đã xóa 08/12.

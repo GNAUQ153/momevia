@@ -1,10 +1,8 @@
 import { text } from "../core/i18n.js";
-import { designSetUrl } from './design-sets.js';
 import { renderPurposeShowcase } from '../features/marketing/purpose-showcase.js';
 import { renderOccasions } from '../features/marketing/occasions.js';
 import { renderHorizonYear } from '../features/marketing/horizon.js';
 import { icon } from "../ui/icons.js";
-import { cardTemplate } from '../shared/card-studio/index.js';
 
 const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
 
@@ -90,33 +88,6 @@ export function createHomeViews({ buttonLink }) {
   }
 
 
-  function seasonCollection() {
-    const template = cardTemplate('christmas-classic');
-    if (!template ||
-        Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format()) !== 12) return '';
-    return `<section class="landing-section landing-season" aria-labelledby="home-season" data-season-campaign data-mkt-reveal>
-      <div class="landing-season__lights" aria-hidden="true">${Array.from({ length: 9 }, () => '<i></i>').join('')}</div>
-      <div class="container wrap landing-season__layout">
-        <div class="landing-heading landing-season__intro">
-          <p class="landing-kicker">${text('home.landing.seasonTag')}</p>
-          <h2 id="home-season">${text('home.landing.season')}</h2>
-          <p>${text('home.landing.seasonLead')}</p>
-          <div class="landing-season__actions">
-            <a class="landing-button landing-button--secondary" href="/explore?style=christmas" data-link data-season-link>
-              ${text('home.landing.seasonAction')} ${icon('arrow-up-right', 17)}
-            </a>
-            <a href="${designSetUrl(template.id)}" data-link data-season-use class="landing-text-link">${text('designSets.use')} ${icon('arrow-up-right', 17)}</a>
-          </div>
-        </div>
-        <div class="landing-season__preview">
-          <div class="landing-season__stage">
-            <div class="landing-season__art" data-season-envelope="${template.id}"></div>
-          </div>
-        </div>
-      </div>
-    </section>`;
-  }
-
   function closing() {
     return `<section class="landing-section landing-closing" aria-labelledby="home-closing">
       <div class="container wrap landing-heading">
@@ -135,7 +106,6 @@ export function createHomeViews({ buttonLink }) {
       ${renderPurposeShowcase()}
       ${renderHorizonYear()}
       ${steps()}
-      ${seasonCollection()}
       <div data-home-featured></div>
       ${faq()}
       ${closing()}`;

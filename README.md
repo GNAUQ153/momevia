@@ -94,19 +94,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `database/`,
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Chính sách CSP thêm `'report-sample'` cho script và style. Từ khoá này không nới chính sách, chỉ để báo cáo vi phạm kèm 40 ký tự đầu của đoạn bị chặn. Backend ghi đoạn mẫu này vào log sau khi che URL và chuỗi giống mã, giúp tìm đúng phần tử đang tạo thuộc tính `style` bị chặn trên trang thiệp và Studio.
-- Dòng log `csp-violation` ghi thêm nhóm trình duyệt (`facebook`, `zalo`, `safari-ios`, `chrome`…), để tách nhiễu do trình duyệt trong app chèn vào khỏi lỗi thật. Không ghi nguyên User-Agent. Relay Hostinger chỉ chuyển User-Agent cho riêng `/api/designs/csp-report`, các API khác giữ nguyên.
-- Sửa lỗi log báo cáo CSP ghi nguyên mã trang xác nhận `/success/mã`: nay che thành `/success/:token`, cùng mọi đoạn đường dẫn giống mã.
-- Tài liệu vận hành thêm cách đọc báo cáo CSP trên Railway và điều kiện để chuyển sang chặn thật.
+- Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.
+- Bước CI mới chạy test tích hợp Thiệp đã gửi trên MySQL đã bắt được lỗi này; chế độ JSON không bị.
 
 **Các commit gần nhất trên `main`:**
 
-- `93ba3ba` - feat(security): include samples and browser groups in CSP reports and redact confirmation tokens (2026-12-26)
-- `6f5507e` - fix(admin): align the admin header logo with the guest header and remove the admin badge (2026-12-26)
-- `94a2e10` - feat(ops): add a short AI commentary to Telegram reports with number checks (2026-12-25)
-- `229c5b5` - feat(ops): send daily and weekly business reports to a Telegram group (2026-12-25)
-- `e1f6f2f` - fix(studio): play the chosen opening effect for recipients at the light quality level and enable layer copy and cut in Safari (2026-12-25)
-- `0fc6bb3` - fix(studio): accept large phone photos, keep uploaded photos at 2560 px and scope the 25 MB limit to Card Studio (2026-12-25)
+- `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
+- `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
+- `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
+- `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
+- `853eda9` - feat(share): line up the story footer with the QR and streamline the share page actions (2026-12-27)
+- `8d4945f` - fix(share): lower the story QR card and shrink the QR on every layout (2026-12-27)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

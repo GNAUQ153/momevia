@@ -1,3 +1,56 @@
+## Unreleased - Sửa bộ lọc Đang mở và Hết hạn ở trang Thiệp đã gửi trên MySQL (2026-12-27)
+
+- Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.
+- Bước CI mới chạy test tích hợp Thiệp đã gửi trên MySQL đã bắt được lỗi này; chế độ JSON không bị.
+
+## Unreleased - Trang Thiệp đã gửi trong quản trị dạng bảng (2026-12-27)
+
+- Trang `/admin/gifts` đổi từ danh sách thẻ sang bảng, mỗi thiệp một hàng: thiệp (tiêu đề, mã), người gửi, trạng thái, gói, lượt sửa, ngày gửi, hết hạn, hồi âm và nút mở thiệp. Một màn hình thấy được khoảng 10 thiệp thay vì 4–5. Ngày trong bảng dùng dạng số ngắn (27/12/2026).
+- Bấm vào hàng (hoặc mũi tên đầu hàng) mở phần chi tiết ngay bên dưới: người nhận, mã thiệp, sửa giới hạn chỉnh sửa, chặn hoặc mở lại link kèm lý do. Hàng đang mở vẫn mở sau khi danh sách tải lại.
+- Trạng thái chuyển thành các thẻ Tất cả, Đang mở, Hết hạn, Đã thu hồi, Đã chặn, kèm số thiệp của từng trạng thái theo các bộ lọc đang dùng. Nhãn "Người gửi đã thu hồi" rút gọn thành "Đã thu hồi".
+- Ô tìm kiếm tự áp dụng khi ngừng gõ (0,35 giây), bộ lọc người nhận và lượt sửa áp dụng ngay khi chọn; bỏ nút Áp dụng. Bấm tiêu đề cột Gửi lúc, Hết hạn hoặc Hồi âm để sắp xếp, bấm lần nữa để đổi chiều.
+- Chọn 20, 50 hoặc 100 dòng mỗi trang; thanh phân trang có số trang (trang đầu, cuối và hai bên trang hiện tại), dòng "81–100 trên 356 thiệp". Bộ lọc, sắp xếp, cỡ trang và số trang đều ghi vào địa chỉ trang.
+- Màn hình hẹp ẩn bớt cột và đưa thông tin đó vào phần chi tiết: dưới 60rem tên người gửi hiện dưới tiêu đề thiệp; trên điện thoại nút trang trước/sau chỉ còn mũi tên.
+- API `GET /designs/admin/gifts` nhận thêm `size` (20/50/100), `sort` (`created`, `expires`, `replies`) và `dir` (`desc`, `asc`), giá trị khác trả lỗi 400; trả thêm `counts` theo từng trạng thái. Trên MySQL, tổng và số theo trạng thái lấy trong cùng một truy vấn thay cho truy vấn đếm cũ, không thêm truy vấn mới. Chưa đổi cơ sở dữ liệu; chỉ mục cho tìm kiếm và sắp xếp để dành cho đợt 2.
+- Test: unit test cho phân trang, sắp xếp, thẻ trạng thái, cỡ trang, tìm kiếm tự áp dụng và mở chi tiết; test tích hợp kiểm cỡ trang, sắp xếp hai chiều, số đếm và lỗi 400. CI chạy thêm test tích hợp này trên MySQL.
+
+## Unreleased - Phần Tạo story ở trang chia sẻ gọn hơn (2026-12-27)
+
+- Phần "Tạo story từ thiệp" bỏ hình minh họa phong bì bên phải, chỉ còn tiêu đề, một câu mô tả và các nút, để nút Sao chép link vẫn là điểm nhấn của trang. Ba nút Tạo video, Tạo ảnh và Đăng Story nay đủ chỗ nằm trên một hàng ở máy tính.
+- Thêm một câu mô tả dưới tiêu đề, dùng chung cho ảnh và video: đăng lên Facebook, Instagram hay Zalo, bạn bè quét mã QR là mở được thiệp.
+- Gỡ file `web/assets/brand/story-envelope.svg`, vì không còn chỗ nào dùng.
+
+## Unreleased - Gỡ nút Tải ảnh bìa PNG, đưa Chỉnh sửa thiệp lên hàng thao tác (2026-12-27)
+
+- Trang "Món quà đã sẵn sàng" không còn nút "Tải ảnh bìa PNG", vì nút Tạo ảnh đã xuất ảnh story có bìa. Code chỉ nút này dùng cũng được gỡ: thao tác `download-cover`, hàm `downloadPublishedCover` và 2 chuỗi chữ VI/EN. API `/cover` vẫn giữ để vẽ ảnh và video story.
+- "Chỉnh sửa thiệp (x/y)", và "Sửa thông tin sự kiện" với thiệp mời, chuyển lên cuối hàng Xem món quà · Chia sẻ · Tạo mã QR, dạng nút chữ nhỏ. Trên điện thoại, nút nằm giữa ở dòng riêng ngay dưới hàng nút. Trang thiệp gửi theo danh sách vẫn giữ nút ở chỗ cũ.
+- Test trình duyệt kiểm không còn nút tải ảnh bìa và Chỉnh sửa thiệp nằm trong hàng thao tác. Phần so ảnh bìa của hai mẫu nay vẽ bằng hàm ảnh story dùng.
+
+## Unreleased - Trang chia sẻ thiệp gọn hơn, nút chính rõ hơn (2026-12-27)
+
+- Trang "Món quà đã sẵn sàng" xếp thao tác theo mức quan trọng. Sao chép link là nút chính duy nhất. Hàng dưới link gồm Xem món quà, Chia sẻ và Tạo mã QR. Tạo video và Tạo ảnh story đổi sang nút viền mỏng. Chỉnh sửa thiệp vẫn là nút chữ nhỏ.
+- Nút "Chia sẻ" mở một menu nhỏ gồm "Ứng dụng khác trên máy" (bảng chia sẻ của điện thoại) và Facebook. Link Facebook không còn nằm riêng cuối hàng. Máy không có bảng chia sẻ thì hiện thẳng nút "Chia sẻ link thiệp lên Facebook". Menu đóng khi chọn mục, bấm ra ngoài hoặc nhấn Esc. Trên điện thoại, menu tự canh theo mép phải để không tràn màn hình.
+- Nút "Đăng Story" chỉ hiện khi ảnh story đã tạo xong trên máy có bảng chia sẻ. Nếu tạo trước bị lỗi hoặc quá 8 giây, nút vẫn hiện, và ảnh sẽ được vẽ khi bấm. Máy không có bảng chia sẻ thì nút hiện ngay như trước.
+- Phần "Tạo story từ thiệp" bỏ khung nền tím. Phần này chỉ còn một đường kẻ mảnh ngăn với phần link, và hình minh họa nhỏ hơn. Thẻ chia sẻ bỏ đường viền trong ở giao diện mùa lễ hội, chỉ còn một viền ngoài.
+- Test trình duyệt chia sẻ kiểm thêm: không còn nút đặc nào ngoài Sao chép link, menu Chia sẻ có đủ hai mục, nút Đăng Story ẩn rồi hiện đúng lúc, phần tạo story không có nền và thẻ chỉ có một viền.
+
+## Unreleased - Ảnh và video story: QR ở góc dưới bên phải kèm lời mời đến Momevia (2026-12-27)
+
+- Ảnh và video chia sẻ lên story (của người gửi, người nhận và hộp thư ẩn danh) đổi bố cục phần dưới. Mã QR thu nhỏ vào một thẻ trắng bo góc ở góc dưới bên phải, có sao nhỏ ở góc thẻ; ở story 9:16, thẻ nằm sát mép dưới ảnh. Bên trái, cùng hàng với thẻ QR (canh giữa theo chiều cao thẻ), là lời mời quét mã, có mũi tên cong chỉ sang QR, kèm dòng "Tự tay làm tấm thiệp của riêng bạn tại" và tên miền momevia.io.vn, để người xem story biết tìm tới trang.
+- QR nhỏ hơn bản cũ: thẻ 208 px ở story, 196 px ở bài viết, 176 px ở ảnh vuông, thay cho mã 248 px. Ảnh story bỏ viền trắng sẵn có của ảnh QR, vì thẻ trắng đã làm vùng yên tĩnh, nên mỗi ô của mã gần bằng bản cũ (khoảng 5,3 px so với 6 px). Kiểm tra bằng trình đọc QR: mã vẫn đọc được khi thu ảnh còn khoảng 60%.
+- Phong thư và thiệp ở giữa ảnh có thêm chỗ, vì phần dưới gọn hơn. Sao trang trí không rắc lên vùng chữ và QR. Trước khi vẽ, ảnh nạp đủ phần font tiếng Việt cho tiêu đề và chữ thương hiệu.
+
+## Unreleased - Liên hệ với chúng tôi trong footer (2026-12-27)
+
+- Footer có thêm cột "Liên hệ với chúng tôi" ("Contact us" ở bản tiếng Anh), gồm Facebook, Instagram, Threads và email momevia.official@gmail.com. Mỗi mục có logo thương hiệu đúng màu; ở chế độ tối, logo Threads chuyển sang trắng. Link mạng xã hội mở trong tab mới; bấm email sẽ mở ứng dụng thư.
+- Logo Facebook, Instagram, Threads lấy từ Simple Icons 16.41.0 (giấy phép CC0); logo Gmail dùng bản M bốn màu chính thức. Link Instagram đã bỏ tham số theo dõi. Trên điện thoại, email chỉ xuống dòng ở trước dấu @.
+- Test đơn vị kiểm cột Liên hệ: đủ 4 link, mở tab mới an toàn và đúng địa chỉ email.
+
+## Unreleased - Gỡ section Bộ sưu tập tháng 12 khỏi trang chủ (2026-12-27)
+
+- Trang chủ không còn section "Bộ sưu tập tháng 12 – Giáng sinh này, gửi một lời chúc riêng" (phong thư Giáng sinh mở thử, đèn và tuyết rơi). Mục Hướng dẫn nay nối thẳng vào Câu hỏi thường gặp. Bộ thiệp Giáng sinh vẫn có trong Khám phá.
+- Gỡ luôn phần code chỉ section này dùng: hiệu ứng tuyết riêng, CSS, 4 chuỗi chữ VI/EN và các kiểm thử trình duyệt của section.
+
 ## Unreleased - Báo cáo CSP rõ hơn để chuẩn bị chặn thật (2026-12-26)
 
 - Chính sách CSP thêm `'report-sample'` cho script và style. Từ khoá này không nới chính sách, chỉ để báo cáo vi phạm kèm 40 ký tự đầu của đoạn bị chặn. Backend ghi đoạn mẫu này vào log sau khi che URL và chuỗi giống mã, giúp tìm đúng phần tử đang tạo thuộc tính `style` bị chặn trên trang thiệp và Studio.

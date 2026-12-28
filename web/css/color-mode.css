@@ -130,6 +130,11 @@ html[data-color-mode="dark"] body .site-header#site-header {
   border-color: var(--mode-line);
 }
 
+/* Logo Threads màu đen: đổi sang trắng trên footer tối. */
+html[data-color-mode="dark"] #site-footer .footer-social--threads .icon {
+  color: #ffffff;
+}
+
 html[data-color-mode="dark"] body .site-header#site-header .brand-period,
 html[data-color-mode="dark"] #site-footer .footer-logo span,
 html[data-color-mode="dark"] .cs-topbar .brand-period {
@@ -360,10 +365,6 @@ html[data-color-mode="dark"] #main .studio-row__divider {
 html[data-color-mode="dark"] #main .studio-row.is-selected {
   background: var(--mode-raised);
   border-color: var(--mode-link);
-}
-
-html[data-color-mode="dark"] #main .landing-season :is(.landing-kicker, .landing-text-link) {
-  color: #ffe3a5;
 }
 
 html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn--outline, .pagination button:not([aria-current="page"])) {

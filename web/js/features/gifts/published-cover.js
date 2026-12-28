@@ -95,37 +95,3 @@ export async function publishedPicture(cover, endpoint) {
   const image = await decoded('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
   return { ...picture, image };
 }
-
-export async function downloadPublishedCover(api, slug, isCurrent = () => true) {
-  const route = '/gifts/gifts/mine/' + encodeURIComponent(slug) + '/cover';
-  const { cover } = await api.get(route);
-  let png;
-  try {
-    const picture = await publishedPicture(cover, '/api' + route);
-    const { image } = picture;
-    const canvas = document.createElement('canvas');
-    canvas.width = picture.width * 2;
-    canvas.height = picture.height * 2;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = picture.background;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
-    const w = image.width * scale, h = image.height * scale;
-    ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-    png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (!png || png.type !== 'image/png') throw new Error('PNG_UNAVAILABLE');
-  } catch { throw new Error(t('gift.cover.failed')); }
-  if (!isCurrent()) return null;
-  const status = await api.get(route + '/status');
-  if (status.contentRevision !== cover.contentRevision) throw new Error(t('gift.contentEdit.conflict'));
-  if (status.eventVersion !== cover.eventVersion) throw new Error(t('gift.correction.conflict'));
-  if (!isCurrent()) return null;
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(png);
-  link.download = 'momevia-cover.png';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-  return cover.id;
-}

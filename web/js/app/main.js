@@ -39,7 +39,6 @@ import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme } from '../features/marketing/season-theme.js';
 import { mountColorMode } from '../core/color-mode.js';
 import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
-import { mountSeasonSnow } from '../features/marketing/season-campaign.js';
 import { mountHomeGuide } from '../features/marketing/guide.js';
 import { mountOccasionCards } from '../features/marketing/occasion-cards.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
@@ -271,9 +270,6 @@ function mountHome() {
   void catalog
     .then(catalog => mountHeroCard(heroEnvelope, signal, catalog?.sets?.find(set => set.id === 'cherry-post') ?? 'cherry-post'))
     .catch(() => { });
-  mountSeasonSnow(main.querySelector('.landing-season'), signal);
-  const seasonEnvelope = main.querySelector('[data-season-envelope]');
-  void mountHeroCard(seasonEnvelope, signal, seasonEnvelope?.dataset.seasonEnvelope).catch(() => { });
   void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
   void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
@@ -497,13 +493,18 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const result = await api.get(`/gifts/gifts/mine/${encodeURIComponent(id)}`);
       if (generation !== renderGeneration) return;
       main.innerHTML = successPage(result.gift, history.state?.inboxDelivery);
+      const lifetime = new AbortController();
+      routeController = { dispose: () => lifetime.abort() };
+      if (main.querySelector('.share-menu')) {
+        void import('../features/gifts/share-menu.js')
+          .then(({ mountShareMenus }) => { if (!lifetime.signal.aborted) mountShareMenus(main, lifetime.signal); })
+          .catch(() => {});
+      }
       const story = main.querySelector('[data-action="story-share"]');
       if (story && navigator.share && navigator.canShare) {
-        const lifetime = new AbortController();
-        routeController = { dispose: () => lifetime.abort() };
         void import('../features/gifts/social-share.js')
           .then(({ prepareStory }) => prepareStory(story, api, lifetime.signal))
-          .catch(() => {}); // The button can still render on demand.
+          .catch(() => { story.hidden = false; }); // The button can still render on demand.
       }
       const resultsHost = main.querySelector('[data-recipient-results-host]');
       if (resultsHost) {

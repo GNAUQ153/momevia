@@ -126,6 +126,25 @@ test('Admin pages get their own header without the customer menu, and leave it o
   }
 });
 
+test('Footer có cột Liên hệ với Facebook, Instagram, Threads mở tab mới và email Momevia', () => {
+  const previous = globalThis.location;
+  try {
+    globalThis.location = { pathname: '/', hash: '' };
+    const header = { innerHTML: '' }, footer = { innerHTML: '' };
+    createLayout({ state: { user: null }, header, footer }).refreshNav();
+    assert.match(footer.innerHTML, /footer-column--contact/);
+    for (const href of ['https://www.facebook.com/profile.php?id=61595379474771', 'https://www.instagram.com/momevia.official', 'https://www.threads.com/@momevia.official']) {
+      const link = footer.innerHTML.match(new RegExp(`<a [^>]*href="${href.replace(/[.?]/g, '\\$&')}"[^>]*>`))?.[0];
+      assert(link, href);
+      assert.match(link, /target="_blank" rel="noopener noreferrer"/);
+    }
+    assert.match(footer.innerHTML, /href="mailto:momevia\.official@gmail\.com"/);
+    assert.match(footer.innerHTML, /momevia\.official<wbr>@gmail\.com/);
+    // Link Instagram không mang tham số theo dõi.
+    assert.doesNotMatch(footer.innerHTML, /lqvp=/);
+  } finally { globalThis.location = previous; }
+});
+
 test('desktop and compact menu omit How it works, including on the home anchor', () => {
   const previous = globalThis.location;
   try {

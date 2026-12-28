@@ -476,7 +476,7 @@ html.is-page-pending::after {
 }
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.2fr .8fr .8fr 1.2fr;
+  grid-template-columns: 1.1fr .8fr .8fr 1fr 1.2fr;
   gap: clamp(20px, 3vw, 36px);
   padding-bottom: clamp(20px, 2.5vw, 32px);
 }
@@ -524,6 +524,25 @@ html.is-page-pending::after {
   color: var(--mode-link, var(--purple));
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+/* Cột Liên hệ: logo thương hiệu đúng màu (Gmail tự mang màu trong SVG), chữ vẫn theo màu footer. */
+.footer-column .footer-social {
+  gap: 8px;
+}
+.footer-social .icon {
+  flex: none;
+}
+.footer-social__email {
+  overflow-wrap: normal;
+}
+.footer-social--facebook .icon {
+  color: #0866ff;
+}
+.footer-social--instagram .icon {
+  color: #ff0069;
+}
+.footer-social--threads .icon {
+  color: #000000;
 }
 .footer-bottom {
   display: flex;

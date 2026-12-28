@@ -39,15 +39,6 @@ export function createStudioActions({
       const { openEventCorrection } = await import('../features/gifts/event-correction.js');
       if (element.isConnected) openEventCorrection({ gift, api, openModal, modal, render });
     }],
-    [["download-cover"], async (_action, element) => {
-      if (element.disabled) return;
-      element.disabled = true;
-      try {
-        const { downloadPublishedCover } = await import('../features/gifts/published-cover.js');
-        const id = await downloadPublishedCover(api, element.dataset.id, () => element.isConnected);
-        if (id) trackGiftAction('image_downloaded', id);
-      } finally { if (element.isConnected) element.disabled = false; }
-    }],
     [["revoke-gift"], async (_action, element) => {
       if (!window.confirm(t("studio.gifts.confirmRevoke"))) return;
       await api.post(`/gifts/gifts/mine/${encodeURIComponent(element.dataset.id)}/revoke`);

@@ -139,36 +139,3 @@ export function mountSeasonCampaign(root, { signal } = {}) {
   signal?.addEventListener('abort', dispose, { once: true });
   return dispose;
 }
-
-export function mountSeasonSnow(section, signal) {
-  if (!section || signal.aborted) return;
-  const doc = section.ownerDocument;
-  const view = doc.defaultView;
-  const compact = view.matchMedia('(max-width: 680px)');
-  let visible = !view.IntersectionObserver;
-  let canAnimate = false;
-  let layer;
-  let loading;
-  function sync() {
-    section.toggleAttribute('data-snow-playing', visible && canAnimate);
-    if (!visible || !canAnimate || layer || loading) return;
-    loading = import('./season-particles.js').then(({ createSeasonParticles }) => {
-      if (signal.aborted || !visible || !canAnimate) return;
-      layer = createSeasonParticles(doc, compact.matches, { snowOnly: true });
-      section.prepend(layer);
-    }).catch(() => {}).finally(() => { loading = null; });
-  }
-  const observer = view.IntersectionObserver ? new view.IntersectionObserver(entries => {
-    visible = entries.at(-1).isIntersecting;
-    sync();
-  }) : null;
-  observer?.observe(section);
-  watchSeasonMotion(view, ({ reduced, hidden }) => {
-    canAnimate = !reduced && !hidden;
-    sync();
-  }, { signal });
-  signal.addEventListener('abort', () => {
-    observer?.disconnect();
-    layer?.remove();
-  }, { once: true });
-}

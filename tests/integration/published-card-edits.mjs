@@ -186,12 +186,26 @@ try {
   await api(systemLimitPath, { available_edit: 4, expectedRevision: 1 }, admin);
   assert.deepEqual((await api(ownerPath)).gift.contentEdit, { edited: 3, available_edit: 5 });
   assert.deepEqual((await api(`/gifts/gifts/mine/${newGift.slug}`)).gift.contentEdit, { edited: 0, available_edit: 4 });
+  // Bảng quản trị: cỡ trang, sắp xếp hai chiều và số đếm theo trạng thái không phụ thuộc thẻ trạng thái đang chọn.
+  const newest = await search('size=50');
+  assert.equal(newest.pagination.pageSize, 50);
+  assert.equal(newest.counts.all, newest.pagination.total);
+  assert.deepEqual((await search('size=50&dir=asc')).items.map(item => item.id), newest.items.map(item => item.id).reverse());
+  assert.deepEqual((await search('q=card+sender&sort=replies&dir=desc&size=100')).items.map(item => item.id).sort(),
+    [gift.id, newGift.id].sort());
+  assert.equal((await search('q=card+sender&sort=expires&dir=asc')).items.length, 2);
+  const blockedOnly = await search('q=card+sender&status=blocked');
+  assert.equal(blockedOnly.pagination.total, 0);
+  assert.deepEqual(blockedOnly.counts, { all: 2, active: 2, expired: 0, revoked: 0, blocked: 0 });
+  assert.equal((await search('status=active')).pagination.total, newest.counts.active);
+  for (const query of ['size=30', 'sort=title', 'dir=up']) await api('/designs/admin/gifts?' + query, undefined, admin, 400);
   if (fixture.connection) {
     const { checks } = await readIntegrityCounts(fixture.connection);
     assert.equal(checks.find(item => item.id === 'publication_owner')?.violations, '0');
   }
   console.log('PASS published edits preserve the shared link, invite, roster, replies, RSVP, expiry and media; only admin increases available_edit');
   console.log('PASS admin search and filters, stale settings conflict, existing and future cards inherit the system limit; higher individual limits persist');
+  console.log('PASS admin gift table page sizes, two-way sorting and per-status counts');
 } finally {
   await fixture.close();
 }

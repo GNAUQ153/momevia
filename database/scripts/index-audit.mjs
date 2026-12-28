@@ -4,6 +4,11 @@ const targets = [
   ['identity-email', 'users', ['email_login']],
   ['session-expiry', 'sessions', ['expires_at']],
   ['gift-owner', 'gifts', ['user_id', 'created_at']],
+  // Bảng Thiệp đã gửi ở trang quản trị (migration 055).
+  ['gift-admin-recent', 'gifts', ['created_at']],
+  ['gift-admin-replies', 'gifts', ['reply_count', 'created_at']],
+  ['gift-admin-status', 'gifts', ['admin_revoked', 'expires_at']],
+  ['gift-admin-mode', 'gifts', ['admin_recipient_mode', 'created_at']],
   ['gift-unread', 'gift_replies', ['gift_id', 'read_status']],
   ['design-owner', 'designs', ['owner_id', 'updated_at', 'id']],
   ['asset-owner', 'design_assets', ['owner_id', 'id']],

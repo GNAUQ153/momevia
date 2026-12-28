@@ -1,3 +1,12 @@
+## Unreleased - Chỉ mục cho trang Thiệp đã gửi trong quản trị (2026-12-28)
+
+- Migration `055_gift_admin_indexes` thêm hai cột sinh VIRTUAL vào bảng `gifts`: `admin_revoked` (payload có `revokedAt` dạng chuỗi) và `admin_recipient_mode` (`recipientMode`, mặc định `manual`). Thêm bốn chỉ mục: ngày gửi, hồi âm + ngày gửi, thu hồi + hết hạn, người nhận + ngày gửi. Cột VIRTUAL không làm bảng lớn hơn; biểu thức không lỗi với payload hợp lệ nên không ảnh hưởng việc gửi, sửa hay thu hồi thiệp.
+- Đếm theo trạng thái và lọc người nhận đọc chỉ mục thay vì phân tích payload JSON (chứa cả tài liệu thiệp) của từng thiệp. Khi không tìm theo từ khóa, truy vấn đếm bỏ hai bảng người gửi và phiên bản thiết kế.
+- Sắp xếp theo Hết hạn và Hồi âm nay dùng cùng một chiều cho mọi cột phụ (trước đây cột phụ luôn là mới nhất trước), để MySQL đọc thẳng theo chỉ mục thay vì sắp lại cả bảng.
+- Chưa chạy migration thì trang vẫn chạy bằng biểu thức JSON như trước. Backend kiểm lại mỗi phút, nên chạy migration xong không cần khởi động lại.
+- Chưa làm: tìm theo từ khóa vẫn quét từng thiệp, vì `LIKE` có `%` ở đầu không dùng được chỉ mục. Khi số thiệp lên hàng trăm nghìn mới cần bảng tìm kiếm riêng.
+- Test: CI chạy migration 055 trên MySQL, kiểm giá trị cột sinh khớp payload và đủ bốn chỉ mục (`index-audit` có thêm bốn mục kiểm tra).
+
 ## Unreleased - Thêm nền tảng quản trị Marketing Bot (2026-12-28)
 
 - Bổ sung Marketing Bot, hướng dẫn chạy thử cục bộ và giao diện quản trị riêng theo quyền.

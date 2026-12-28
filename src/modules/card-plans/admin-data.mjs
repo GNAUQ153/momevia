@@ -14,6 +14,8 @@ import { giftRecipientFilters, giftEditFilters, giftPageSizes, giftSearchText, g
 
 const VN_OFFSET_MS = 7 * 3600_000;
 const giftStatuses = ['active', 'expired', 'revoked', 'blocked'];
+// Thứ tự sắp xếp của bảng Thiệp đã gửi; khớp các chỉ mục ở migration 055 (khóa chính id luôn ở cuối chỉ mục).
+const sortKeys = { created: ['created_at', 'id'], expires: ['expires_at', 'id'], replies: ['reply_count', 'created_at', 'id'] };
 const vnDay = value => new Date(Date.parse(value) + VN_OFFSET_MS).toISOString().slice(0, 10);
 const folded = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
@@ -164,8 +166,12 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
     if (mysql('GIFTS_STORAGE')) {
       const where = ['1=1'];
       const values = [];
+      // Migration 055 thêm cột sinh có chỉ mục cho trạng thái thu hồi và người nhận. Chưa chạy migration thì
+      // dùng biểu thức JSON tương đương, nên bản code này deploy được trước khi cập nhật cơ sở dữ liệu.
+      const { moderation: hasModeration, adminIndexes } = await giftSchema();
       const title = `COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.title')),''), JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.templateTitle')))`;
-      const recipientMode = `COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.recipientMode')),'null'),'manual')`;
+      const recipientMode = adminIndexes ? 'g.admin_recipient_mode'
+        : `COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.recipientMode')),'null'),'manual')`;
       const searchable = `CONCAT_WS(' ',g.slug,g.id,u.email,u.name,${title},v.design_id,
         JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.cardPlan.designId')),
         (SELECT r.design_id FROM gift_publication_requests r WHERE r.gift_id=g.id LIMIT 1))`;
@@ -180,8 +186,8 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       }
       const nowSql = mysqlDate(new Date(at).toISOString());
       // Thiệp không có khóa revokedAt cho JSON_TYPE ra NULL: phải quy về '' để NOT revoked vẫn là TRUE,
-      // nếu không các thiệp đó rơi khỏi cả bộ lọc Đang mở lẫn Hết hạn.
-      const revoked = "COALESCE(JSON_TYPE(JSON_EXTRACT(g.payload,'$.revokedAt')),'') = 'STRING'";
+      // nếu không các thiệp đó rơi khỏi cả bộ lọc Đang mở lẫn Hết hạn. Cột admin_revoked dùng đúng biểu thức này.
+      const revoked = adminIndexes ? '(g.admin_revoked=1)' : "(COALESCE(JSON_TYPE(JSON_EXTRACT(g.payload,'$.revokedAt')),'') = 'STRING')";
       const conditions = {
         blocked: "m.status='blocked'",
         revoked: `${revoked}`,
@@ -189,23 +195,26 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
         active: `NOT ${revoked} AND g.expires_at>? AND COALESCE(m.status,'active')<>'blocked'`,
       };
       const timed = key => ['expired', 'active'].includes(key) ? [nowSql] : [];
-      const hasModeration = await moderationTable();
-      const filtered = `FROM gifts g LEFT JOIN users u ON u.id=g.user_id LEFT JOIN design_versions v ON v.id=g.design_version_id
-        ${hasModeration ? 'LEFT JOIN gift_moderation m ON m.gift_id=g.id' : 'LEFT JOIN (SELECT NULL AS gift_id, NULL AS status, 0 AS revision) m ON FALSE'}
-        WHERE ${where.join(' AND ')}${search.clause}`;
+      const moderationJoin = hasModeration ? 'LEFT JOIN gift_moderation m ON m.gift_id=g.id'
+        : 'LEFT JOIN (SELECT NULL AS gift_id, NULL AS status, 0 AS revision) m ON FALSE';
+      const ownerJoins = 'LEFT JOIN users u ON u.id=g.user_id LEFT JOIN design_versions v ON v.id=g.design_version_id';
+      const condition = `WHERE ${where.join(' AND ')}${search.clause}`;
+      const filtered = `FROM gifts g ${ownerJoins} ${moderationJoin} ${condition}`;
       values.push(...search.values);
-      // Tổng và số theo từng trạng thái trong cùng một lần quét.
+      // Tổng và số theo từng trạng thái trong cùng một lần quét. Không tìm theo từ khóa thì bỏ hai bảng người
+      // gửi và phiên bản thiết kế (chỉ phần tìm kiếm cần), để MySQL đếm thẳng trên chỉ mục trạng thái.
       const tally = giftStatuses.map(key => `SUM(CASE WHEN ${conditions[key]} THEN 1 ELSE 0 END) AS n_${key}`).join(',');
-      const [[count]] = await mysqlClient.execute(`SELECT COUNT(*) AS total,${tally} ${filtered}`,
+      const counted = terms.length ? filtered : `FROM gifts g ${moderationJoin} ${condition}`;
+      const [[count]] = await mysqlClient.execute(`SELECT COUNT(*) AS total,${tally} ${counted}`,
         [...giftStatuses.flatMap(timed), ...values]);
       const counts = { all: Number(count.total), ...Object.fromEntries(giftStatuses.map(key => [key, Number(count['n_' + key] ?? 0)])) };
       const total = status ? counts[status] : counts.all;
       const scope = status ? `${filtered} AND (${conditions[status]})` : filtered;
       values.push(...(status ? timed(status) : []));
       const resolvedPage = Math.min(page, Math.max(1, Math.ceil(total / size)));
-      const column = { created: 'g.created_at', expires: 'g.expires_at', replies: 'g.reply_count' }[sort];
+      // Mọi cột của ORDER BY cùng một chiều và khớp thứ tự chỉ mục (migration 055), để MySQL đọc theo chỉ mục thay vì sắp lại.
       const direction = dir === 'asc' ? 'ASC' : 'DESC';
-      const order = sort === 'created' ? `g.created_at ${direction},g.id ${direction}` : `${column} ${direction},g.created_at DESC,g.id DESC`;
+      const order = sortKeys[sort].map(column => `g.${column} ${direction}`).join(',');
       const [rows] = await mysqlClient.execute(`SELECT g.id,g.slug,g.user_id,g.created_at,g.expires_at,g.reply_count,
         ${title} AS title, ${recipientMode} AS mode,
         COALESCE(JSON_LENGTH(g.payload,'$.recipients'),0) AS recipients, JSON_UNQUOTE(JSON_EXTRACT(g.payload,'$.revokedAt')) AS revoked_at,
@@ -247,23 +256,28 @@ export function createCardPlanAdmin({ service, store, mysqlClient, env = process
       : row.status === key && (key !== 'active' || row.moderation.status !== 'blocked');
     const counts = { all: rows.length, ...Object.fromEntries(giftStatuses.map(key => [key, rows.filter(row => inStatus(row, key)).length])) };
     if (status) rows = rows.filter(row => inStatus(row, status));
-    const field = { created: 'createdAt', expires: 'expiresAt', replies: 'replies' }[sort];
     const sign = dir === 'asc' ? 1 : -1;
-    const newest = (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
-    if (sort !== 'created' || dir !== 'desc') rows.sort((a, b) => {
-      const order = field === 'replies' ? a.replies - b.replies : String(a[field] ?? '').localeCompare(String(b[field] ?? ''));
-      return sign * order || (sort === 'created' ? sign * -newest(a, b) : newest(a, b));
+    const fields = { created_at: 'createdAt', expires_at: 'expiresAt', reply_count: 'replies', id: 'id' };
+    rows.sort((a, b) => {
+      for (const field of sortKeys[sort].map(column => fields[column])) {
+        const order = field === 'replies' ? a.replies - b.replies : String(a[field] ?? '').localeCompare(String(b[field] ?? ''));
+        if (order) return sign * order;
+      }
+      return 0;
     });
     const resolvedPage = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
     return { total: rows.length, counts, page: resolvedPage, items: rows.slice((resolvedPage - 1) * size, resolvedPage * size) };
   }
-  let moderationReady = null;
-  async function moderationTable() {
-    if (moderationReady === null) {
-      const [rows] = await mysqlClient.execute("SELECT version FROM schema_migrations WHERE version='029_gift_moderation'");
-      moderationReady = rows.length > 0;
-    }
-    return moderationReady;
+  // Migration nào đã chạy. Đã có thì nhớ luôn; chưa có thì hỏi lại sau một phút, để chạy migration trên
+  // production xong không cần khởi động lại Backend.
+  let schemaState = { moderation: false, adminIndexes: false, checkedAt: -Infinity };
+  async function giftSchema() {
+    if ((schemaState.moderation && schemaState.adminIndexes) || now() - schemaState.checkedAt < 60_000) return schemaState;
+    const [rows] = await mysqlClient.execute(
+      "SELECT version FROM schema_migrations WHERE version IN ('029_gift_moderation','055_gift_admin_indexes')");
+    const versions = new Set(rows.map(row => row.version));
+    schemaState = { moderation: versions.has('029_gift_moderation'), adminIndexes: versions.has('055_gift_admin_indexes'), checkedAt: now() };
+    return schemaState;
   }
 
   return {

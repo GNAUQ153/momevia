@@ -61,7 +61,6 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
   color: var(--white);
 }
 
-.is-home .btn.mkt-primary,
 body:not(.is-auth-entry) .auth-panel .auth-submit,
 .studio-space__hero-actions .btn--dark {
   background: var(--purple);
@@ -69,48 +68,20 @@ body:not(.is-auth-entry) .auth-panel .auth-submit,
   color: var(--white);
 }
 
-/* CTA chính dùng tím nhận diện; màu sáng chỉ làm điểm nhấn trang trí. */
-.is-home .open-me-hero .btn.mkt-primary {
-  background: var(--color-gradient-action);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
 .btn--outline,
-.btn--light,
-.is-home .btn.mkt-secondary {
+.btn--light {
   background: var(--paper);
   border-color: var(--app-control-border);
   color: var(--purple);
 }
 
-/* Quy tắc marketing riêng để không ảnh hưởng Auth hoặc Workspace. */
-.is-home .btn.mkt-primary {
-  background: var(--color-gradient-action);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.is-home .btn.mkt-secondary {
-  background: var(--color-white);
-  border-color: var(--color-control-border);
-  color: var(--color-primary);
-}
-
 .btn--dark:hover,
-.is-home .btn.mkt-primary:hover,
 body:not(.is-auth-entry) .auth-panel .auth-submit:hover:not(:disabled) {
   background: var(--purple-deep);
   color: var(--white);
 }
 
-.is-home .open-me-hero .btn.mkt-primary:hover {
-  background: var(--color-primary-hover);
-  color: var(--color-on-primary);
-}
-
 .btn--outline:hover,
-.is-home .btn.mkt-secondary:hover,
 body:not(.is-auth-entry) .auth-panel .auth-social:hover:not(:disabled) {
   background: var(--app-accent-soft);
   border-color: var(--purple);
@@ -165,26 +136,6 @@ body:not(.is-auth-entry) .auth-panel .auth-input input:focus-visible {
 .studio-space__hero p,
 .about-hero p {
   color: var(--muted);
-}
-
-.is-home .mkt-stage__note,
-.is-home .mkt-stage__reply {
-  background: var(--paper);
-  border-color: var(--line);
-}
-
-.is-home .mkt-stage__note strong,
-.is-home .mkt-stage__reply strong {
-  color: var(--ink);
-}
-
-.is-home .mkt-stage__note span,
-.is-home .mkt-stage__reply span {
-  color: var(--muted);
-}
-
-.is-home .mkt-stage__reply .icon {
-  color: var(--purple);
 }
 
 /* Login/Register keep the dark d36c664 theme in auth-pages.css. */

@@ -40,11 +40,7 @@ test('Container giữ max-width và gutter cũ tại mọi breakpoint', () => {
   }
 });
 
-test('Hero, carousel và hộp thoại dùng token tại lớp cascade cuối', () => {
-  const website = css('open-me-website');
-  assert.match(website, /\.is-home \.open-me-hero \{[^}]*padding-block: var\(--layout-hero-space\)/);
-  assert.match(website, /\.is-home \.open-me-hero \.mkt-hero__layout \{[^}]*gap: var\(--layout-hero-gap\)/);
-  assert.match(website, /\.is-home \.open-me-hero \.mkt-actions \.btn \{[^}]*min-height: 48px;[^}]*border-radius: var\(--layout-radius-control\)/);
+test('Carousel và hộp thoại dùng token tại lớp cascade cuối', () => {
   assert.match(css('create-dialog'), /\.create-dialog \{[^}]*border-radius: 28px/);
   assert.match(css('featured-carousel'), /--featured-gap: var\(--layout-card-gap\)/);
   assert.match(css('featured-carousel'), /--featured-gap: var\(--layout-card-gap-mobile\)/);

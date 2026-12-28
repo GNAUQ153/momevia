@@ -1,3 +1,10 @@
+## Unreleased - Gỡ CSS mồ côi của hero trang chủ cũ và hiệu ứng mùa (2026-12-28)
+
+- Gỡ khoảng 2.700 dòng CSS chỉ còn áp cho markup đã gỡ: hero phong thư cũ (`mkt-hero`, `mkt-stage`, `open-me-hero`, `open-me-stack`), hành trình và Hỏi đáp kiểu cũ của trang chủ (`mkt-journey`, `hz-hero`), khu Moments cũ và hiệu ứng lễ hội (cây thông, pháo hoa, xe tuần lộc, mở hộp quà). Ảnh hưởng 8 file: `festival.css`, `horizon.css`, `marketing.css`, `marketing-immersive.css`, `moments.css`, `open-me-system.css`, `open-me-website.css`, `brand-system.css`. Gỡ kèm 13 `@keyframes` không còn ai dùng.
+- Chỉ gỡ selector có class không còn xuất hiện ở JS, HTML, server hay locale (kể cả class trong `:is()`/`:has()` khi mọi đối số đều mồ côi). Selector có class đang dùng vẫn giữ nguyên, kể cả khi đứng chung `:is()` với class mồ côi, để không đổi độ ưu tiên CSS.
+- Kiểm tra: so computed style của mọi phần tử (cả `::before`/`::after`) trước và sau khi gỡ trên 13 trang (trang chủ và 4 chế độ xem trước mùa, Khám phá, đăng nhập, đăng ký, hỗ trợ, chính sách, trang thiệp, trang gửi thành công, trang mở thiệp), sáng/tối, 390px và 1440px: không có khác biệt.
+- Test: bỏ các khẳng định chỉ kiểm tra CSS của hero cũ trong `marketing-hero-art`, `brand-layout`, `brand-tokens`, `marketing-depth`, `marketing-motion`. Kiểm tra reveal và reduced motion chuyển sang `landing.css`, nơi đang chứa hiệu ứng reveal của trang chủ.
+
 ## Unreleased - Dọn test và code chỉ còn test giữ lại (2026-12-28)
 
 - Gỡ khối chiến dịch theo mùa (`season-campaign.js`, `season-particles.js`): từ khi bỏ mục Tháng 12 khỏi trang chủ (27/12), không còn trang nào gọi tới. Gỡ cùng các hàm chỉ khối này dùng trong `season-theme.js` (`christmasCountdown`, `adventDay`, `upcomingOccasions`) và 21 chuỗi `festival.*`, `moments.season.*`. Lịch mùa và chế độ xem trước mùa vẫn chạy như cũ; test của chúng chuyển sang `season-theme.test.mjs`.

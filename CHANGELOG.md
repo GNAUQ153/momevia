@@ -1,3 +1,8 @@
+## Unreleased - Test phiên làm việc cắt lần ghi thiết kế ngay tại máy chủ khi bỏ phần chưa lưu lúc ngoại tuyến (2026-12-29)
+
+- Bản sửa trước (rời sang `about:blank` thay vì gỡ tab) vẫn fail trên CI ở commit merge PR #110: máy chủ đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi trang rời đi. Khi chuyển trang, Playwright cũng gỡ giả lập ngoại tuyến lúc trang cũ còn đóng dở, nên trang nhận sự kiện `online` và lưu tiếp. Trình duyệt thật không làm vậy.
+- Ở bước này, máy chủ test cắt kết nối của mọi lần ghi thiết kế cho tới khi đọc xong, như lúc mất mạng thật, thay vì chỉ dựa vào giả lập ngoại tuyến của trình duyệt. Đã thử cố ý bật mạng lại giữa bước: lần lưu bị chặn và test vẫn đúng. Hành vi của app không đổi.
+
 ## Unreleased - Hero Tết Đinh Mùi 2027 ở trang chủ, sticker Tết 2027 và độ trong suốt trong Studio (2026-12-29)
 
 - Trang chủ: hero mới cho Tết Đinh Mùi 2027 với chú dê, cành mai, pháo hoa và cánh hoa rơi. Khi kho có bộ thiệp Tết mẫu, hero mở sẵn phong thư của bộ đó; nút "Chạm để mở thiệp" mở lại khi thiệp đã đóng. Nút "Tạo thiệp" ở hero mở popup chọn loại với bộ Tết `tet-homecoming` được chọn sẵn; nút cuối trang vẫn bắt đầu từ thiệp trắng.

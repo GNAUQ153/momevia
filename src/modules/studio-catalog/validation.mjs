@@ -20,6 +20,8 @@ const codeMessages = Object.freeze({
   STUDIO_CATALOG_RESOURCE_UNAVAILABLE: 'errors.catalog.resourceUnavailable',
   STUDIO_CATALOG_RENDERER_REQUIRED: 'errors.catalog.rendererRequired',
   STUDIO_CATALOG_RIGHTS_REQUIRED: 'errors.catalog.rightsRequired',
+  STUDIO_CATALOG_IMPORT_UNSUPPORTED: 'errors.catalog.importUnsupported',
+  STUDIO_CATALOG_IMPORT_MEDIA_MISSING: 'errors.catalog.importMediaMissing',
 });
 
 /** @param {Record<string, string>} [params] Tham số cho câu báo riêng, ví dụ { items: 'leopard, wild' }. */

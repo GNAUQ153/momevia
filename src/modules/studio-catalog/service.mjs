@@ -8,8 +8,9 @@ import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requi
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
 import { setLayoutFromDraft } from './set-layout.mjs';
-import { authoredSetDefinition, setEditorView } from './set-editor.mjs';
+import { authoredSetDefinition, importedSet, setEditorView } from './set-editor.mjs';
 import { serverText } from '../../shared/locale.mjs';
+import { randomUUID } from 'node:crypto';
 import { createSetAssets } from './set-assets.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { uuid } from '../designs/errors.mjs';
@@ -196,7 +197,8 @@ export function createStudioCatalog({
       // Mẫu chưa lưu lần nào thì chưa có nội dung trên máy chủ: trình duyệt phải lưu trước khi xuất bản.
       return { design: setEditorView(item, locale), hasDefinition: item.revision > 0 && Boolean(item.draft.definition) };
     },
-    async saveSetDesign(actor, id, input, locale = 'vi') {
+    // imported: tên, mô tả, chủ đề lấy từ file JSON khi Admin nhập mẫu (không nhận qua HTTP của Studio).
+    async saveSetDesign(actor, id, input, locale = 'vi', imported = null) {
       requireAdminPermission(actor, 'content');
       const revision = requireCatalogRevision(input.expectedRevision);
       const mutationId = uuid(input.mutationId);
@@ -216,13 +218,46 @@ export function createStudioCatalog({
         const previous = row?.draft.definition?.document;
         await this.requireSelectableStickers(previous, definition.document, tx.connection);
         await this.requireSelectableResources(previous, definition.document, tx.connection);
-        const name = row ? { ...row.draft.name, [locale]: input.title } : { vi: input.title, en: input.title };
-        const draft = draftContent('set', { name, mode: definition.document.mode }, row?.draft, { definition });
+        const name = row ? { ...row.draft.name, [locale]: input.title } : imported?.name ?? { vi: input.title, en: input.title };
+        const details = { name, mode: definition.document.mode };
+        if (!row && imported?.description) details.description = imported.description;
+        if (!row && imported?.topics) details.topics = imported.topics;
+        const draft = draftContent('set', details, row?.draft, { definition });
         return { patch: { draft: { ...draft, editorMutation: mutationId }, visible: row?.visible ?? false,
           published: row?.published ?? null, publishedRevision: row?.publishedRevision ?? null },
           action: row ? 'updated' : 'created', reason: null };
       });
       return { savedRevision: item.revision, mutationId, documentHash };
+    },
+    // Admin nhập mẫu từ file JSON. Giữ mã bộ gốc nếu máy chủ chưa có bộ đó (trang chủ có thể trỏ tới mã này), không thì
+    // tạo mã mới để không ghi đè mẫu đang có. Mẫu vào dạng bản nháp đang ẩn: Admin mở Studio kiểm tra rồi mới xuất bản.
+    async importSetFile(actor, input, locale = 'vi') {
+      requireAdminPermission(actor, 'content');
+      if (!(await ready()).available) throw missingMigration();
+      if (!input || Object.keys(input).some(key => key !== 'source')) throw catalogError(422, 'STUDIO_CATALOG_IMPORT_UNSUPPORTED');
+      const imported = importedSet(input.source, locale);
+      // Ảnh, nhạc tự tải lên chỉ có trong kho của máy chủ gốc; file JSON không mang theo tệp.
+      let missing = 0;
+      for (const ref of authoredSetDefinition(imported.document).assets) {
+        try {
+          await setAssets.read(ref.assetId);
+        } catch (error) {
+          if (error.status !== 404) throw error;
+          missing++;
+        }
+      }
+      if (missing) throw catalogError(422, 'STUDIO_CATALOG_IMPORT_MEDIA_MISSING', { items: String(missing) });
+      let keptId = false;
+      try {
+        keptId = !(await get('set', uuid(imported.id, 'setId')));
+      } catch (error) {
+        if (error.status !== 422 && error.status !== 404) throw error;
+      }
+      const id = keptId ? imported.id : randomUUID();
+      const title = imported.name?.[locale] ?? serverText(locale, 'admin.studioCatalog.untitled');
+      const saved = await this.saveSetDesign(actor, id, { expectedRevision: 0, mutationId: randomUUID(), title,
+        document: imported.document }, locale, { ...imported, name: imported.name ?? { vi: title, en: title } });
+      return { id, keptId, revision: saved.savedRevision };
     },
     async seed() {
       if (!(await ready()).available) throw missingMigration();

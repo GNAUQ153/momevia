@@ -33,6 +33,39 @@ export function setEditorView(item, locale) {
     document, documentHash: hash(document) };
 }
 
+const plainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const importedNames = value => typeof value === 'string' ? { vi: value, en: value }
+  : plainObject(value) && typeof value.vi === 'string' && typeof value.en === 'string' ? { vi: value.vi, en: value.en } : null;
+
+/**
+ * Nội dung một file JSON Admin nhập làm mẫu thiệp: một bộ trong danh mục mẫu (mục trong `sets`, hoặc bản có `draft`)
+ * (cả dạng `{ item }` của trang chi tiết mẫu Admin) hoặc tài liệu thiệp có phần `cardStudio`. Chỉ nhận mẫu tự soạn trong
+ * Studio: bộ dựng sẵn trong mã đã có ở mọi máy chủ, còn file chỉ có lời chúc và các cảnh thì thiếu thiết kế thiệp.
+ */
+export function importedSet(input, locale) {
+  const source = plainObject(input?.item) ? input.item : input;
+  if (!plainObject(source)) throw catalogError(422, 'STUDIO_CATALOG_IMPORT_UNSUPPORTED');
+  const entry = plainObject(source.draft) ? { ...source.draft, id: source.id } : source;
+  const id = typeof entry.id === 'string' ? entry.id : null;
+  const name = importedNames(entry.name ?? entry.title);
+  const description = importedNames(entry.description);
+  const topics = Array.isArray(entry.topics) ? entry.topics : null;
+  const { definition } = entry;
+  if (plainObject(definition)) {
+    if (definition.type !== 'layout' || definition.authored !== true || !plainObject(definition.document))
+      throw catalogError(422, 'STUDIO_CATALOG_IMPORT_UNSUPPORTED');
+    const mode = definition.document.mode === 'invitation' ? 'invitation' : 'greeting';
+    const { document } = setEditorView({ id: 'import', revision: 0, draft: { definition, mode, name: name ?? { vi: '', en: '' } } }, locale);
+    return { id, name, description, topics, document };
+  }
+  // Tài liệu thiệp: `title` chỉ là tên đi kèm, không thuộc tài liệu nên bỏ ra trước khi kiểm tra.
+  if (plainObject(source.cardStudio)) {
+    const { title: _title, ...document } = source;
+    return { id: null, name, description: null, topics: null, document };
+  }
+  throw catalogError(422, 'STUDIO_CATALOG_IMPORT_UNSUPPORTED');
+}
+
 export function authoredSetDefinition(input) {
   const document = validateDocument(input);
   if (!document.cardStudio) throw catalogError(422, 'STUDIO_CATALOG_CARD_STUDIO_REQUIRED');

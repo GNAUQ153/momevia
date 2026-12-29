@@ -1502,6 +1502,7 @@ export async function runCardStudioBrowser(
     assert.deepEqual(await tileIds(), ids(cardStickers));
     assert.equal(await themeMenu.inputValue(), 'all');
     assert.equal(await themeMenu.locator('option[value="cutout-lunar-new-year"]').count(), 0);
+    assert.equal(await themeMenu.locator('option[value="cutout-tet-2027"]').count(), 1);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
     const christmasArt = tiles.locator('image[href*="/christmas-stickers/"]');
     const sourcePaths = () =>

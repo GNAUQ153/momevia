@@ -45,7 +45,7 @@ import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountHomeSale } from '../features/marketing/home-sale.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets, mountHeroCard } from "../pages/design-sets.js";
+import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets } from "../pages/design-sets.js";
 import { createSystemViews } from "../pages/system.js";
 
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
@@ -262,14 +262,16 @@ function mountHome() {
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
   const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  const heroProduct = main.querySelector('[data-tet-hero-product]');
+  void catalog.then(async result => {
+    if (signal.aborted || !heroProduct) return;
+    const { mountTetHeroProduct } = await import('../features/marketing/tet-hero.js');
+    if (!signal.aborted) await mountTetHeroProduct(heroProduct, result?.sets, signal);
+  }).catch(() => {});
   const identity = loadIdentity().catch(() => {});
   mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
   mountHorizon(main, { signal, catalog });
   mountPurposeShowcase(main, signal);
-  const heroEnvelope = main.querySelector('[data-hero-card]');
-  void catalog
-    .then(catalog => mountHeroCard(heroEnvelope, signal, catalog?.sets?.find(set => set.id === 'cherry-post') ?? 'cherry-post'))
-    .catch(() => { });
   void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
   void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();

@@ -3,7 +3,7 @@ import { CARD_LIMITS, CARD_CHOICES, STICKERS, STICKER_THEMES, stickerById, STICK
 import { envelopeSurfaceStickers } from '../../../../shared/card-studio/templates.js';
 import { html } from '../../render/paint.js';
 import { renderSticker } from '../../render/sticker.js';
-import { button, canRefresh, section, selectField, slider, swatches, textInput, toggle } from '../controls.js';
+import { button, canRefresh, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { selectControl } from '../../../../ui/select.js';
 import { createButton, createTextControl } from '../../../../ui/controls.js';
 import { icon } from '../icons.js';
@@ -173,14 +173,17 @@ function stickerList(api, set, target) {
         row.insertBefore(flip, row.children[1]);
       }
       const settings = [];
-      const tint = stickerTintControl(design => design.envelope.stickers.find(item => item.id === model.id)?.props.tint,
-        value => api.update(design => {
-          const item = design.envelope.stickers.find(entry => entry.id === model.id);
-          if (item) item.props.tint = value;
-        }, t('cardStudio.history.sticker'), { merge: model.id + '.tint' }));
+      const read = (design, key) => design.envelope.stickers.find(item => item.id === model.id)?.props[key];
+      const write = key => value => api.update(design => {
+        const item = design.envelope.stickers.find(entry => entry.id === model.id);
+        if (item) item.props[key] = value;
+      }, t('cardStudio.history.sticker'), { merge: model.id + '.' + key });
+      const tint = stickerTintControl(design => read(design, 'tint'), write('tint'));
+      const opacity = transparencySlider(design => read(design, 'opacity'), write('opacity'));
       tint.update(design);
-      loopControls.push(tint);
-      settings.push(folded('cardStudio.sticker.tint', tint.node));
+      opacity.update(design);
+      loopControls.push(tint, opacity);
+      settings.push(opacity.node, folded('cardStudio.sticker.tint', tint.node));
       if (model.props.sticker === UPLOADED_STICKER && api.creatorLibrary)
         settings.unshift(editUploadedSticker(api, model, 'envelope'));
       if (sticker?.themes?.includes('geometry')) {
@@ -251,12 +254,16 @@ function decorPanel(api, set) {
       const tint = stickerTintControl(design => find(design)?.tint,
         value => api.patchDecor(entry.id, { tint: value }, { merge: entry.id + '.tint' }));
       const art = html('span', 'cs-decor-row__art');
-      let previousTint;
+      const opacity = transparencySlider(design => find(design)?.opacity,
+        value => api.patchDecor(entry.id, { opacity: value }, { merge: entry.id + '.opacity' }));
+      let previousArt;
       const control = { update(design) {
         const item = find(design);
         tint.update(design);
-        if (art.hasChildNodes() && previousTint === item.tint) return;
-        previousTint = item.tint;
+        opacity.update(design);
+        const artKey = JSON.stringify([item.tint, item.opacity]);
+        if (art.hasChildNodes() && previousArt === artKey) return;
+        previousArt = artKey;
         art.replaceChildren(...[renderSticker(item.stickerId, item, api.assetUrl)].filter(Boolean));
       } };
       control.update(design);
@@ -264,7 +271,7 @@ function decorPanel(api, set) {
       return html('li', 'cs-sticker-layer',
         html('div', 'cs-layer cs-decor-row', art, html('span', 'cs-layer__name', name), effect,
           iconButton('trash', t('cardStudio.decor.remove', { name }), () => api.removeDecor(entry.id))),
-        folded('cardStudio.sticker.tint', tint.node));
+        opacity.node, folded('cardStudio.sticker.tint', tint.node));
     }));
     if (!entries.length) list.append(html('li', 'cs-layer cs-layer--empty', t('cardStudio.decor.empty')));
   } });
@@ -287,6 +294,7 @@ const stickerCategoryCovers = Object.freeze({
   'media-frames': 'camera-blue-portrait',
   vintage: 'heart-stamp',
   meetup: 'coffee',
+  'cutout-tet-2027': 'cutout-tet-2027-mai-chau-dang-truc',
   christmas: 'pine',
   birthday: 'cake',
   graduation: 'grad-cap',
@@ -421,7 +429,7 @@ function stickerPicker(api, target, onPick, selected) {
   const topicNames = api.catalogTopics ? new Map(api.catalogTopics.map(item => [item.id, item.name[currentLocale()]])) : null;
   const themes = (api.catalogStickers ? [...new Set(available.flatMap(item => item.themes))] : STICKER_THEMES)
     .filter(theme => !topicNames || topicNames.has(theme));
-  const order = ['geometry', 'media-frames', 'animated'].filter(theme => theme === 'animated' || themes.includes(theme));
+  const order = ['cutout-tet-2027', 'geometry', 'media-frames', 'animated'].filter(theme => theme === 'animated' || themes.includes(theme));
   const topics = new Map([...new Set([...order, ...themes])].map(theme =>
     [theme, available.filter(item => theme === 'animated' ? item.motion : item.themes.includes(theme))])
     .filter(([, stickers]) => stickers.length));
@@ -525,7 +533,8 @@ function stickerPicker(api, target, onPick, selected) {
       return;
     }
     const stickers = (theme === 'recent' ? recentStickers() : topics.get(theme) ?? available)
-      .filter(item => !query || searchable(item.name).includes(query) || item.id.includes(query));
+      .filter(item => !query || searchable(item.name).includes(query) || item.id.includes(query) ||
+        item.themes.some(theme => searchable(themeName(theme)).includes(query)));
     empty.hidden = stickers.length > 0;
     const selectedId = selected?.();
     grid.replaceChildren(...stickers.map(sticker => {
@@ -573,12 +582,14 @@ function stickersPanel(api, set) {
   return [section(t('cardStudio.packet.sticker'),
     set.add({ node: current, update(design) {
       const id = stickerIdOf(design);
-      const key = JSON.stringify([id, design.items.sticker?.assetId, design.items.sticker?.tint]);
+      const key = JSON.stringify([id, design.items.sticker?.assetId, design.items.sticker?.tint, design.items.sticker?.opacity]);
       if (key === previous) return;
       previous = key;
       current.replaceChildren(...(id ? [renderSticker(id, design.items.sticker, api.assetUrl), html('span', '', stickerName(api, id)), remove].filter(Boolean)
         : [html('span', '', t('cardStudio.packet.noSticker'))]));
     } }),
+    itemSetting(set, 'sticker', transparencySlider(design => design.items.sticker?.opacity,
+      opacity => api.patchItem('sticker', { opacity }, { merge: 'sticker.opacity' }))),
     itemSetting(set, 'sticker', stickerTintControl(design => design.items.sticker?.tint,
       value => api.patchItem('sticker', { tint: value }, { merge: 'sticker.tint' }))),
     itemSetting(set, 'sticker', slider({ label: t('cardStudio.packet.stickerSize'),

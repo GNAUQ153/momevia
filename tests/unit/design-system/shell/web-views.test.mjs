@@ -17,7 +17,7 @@ function views(user = null) {
 
 test('Các trang tách module giữ nội dung, escape HTML và các form/action hiện hữu', () => {
   const v = views({ id: 'u', name: 'QA', role: 'sender' });
-  assert.match(v.home(), /data-hero-card/);
+  assert.match(v.home(), /class="tet-hero__goat"/);
   assert.match(v.aboutPage(), /Momevia/);
   assert.match(views().authPage('register'), /confirmPassword/);
   assert.match(views().authPage('login'), /email-login-form/);

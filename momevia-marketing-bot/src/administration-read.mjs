@@ -3,6 +3,8 @@ import { getSettings, validField } from './settings.mjs';
 import { effective } from './team.mjs';
 import { nextRuns } from './schedule.mjs';
 import { sources } from './administration-sources.mjs';
+import { config } from './config.mjs';
+import { aiCapability } from './ai.mjs';
 
 export const keys = {
   profile: ['industry', 'brand', 'audience', 'goal', 'tone', 'channels', 'language', 'resources',
@@ -43,11 +45,10 @@ export function impact(c, settings = c.s) {
   };
 }
 
-export async function sourceContext(c) {
+async function sourceContext(c) {
   // Chỉ đối chiếu phiên bản cài đặt. Không trả kết nối hoặc danh sách đã duyệt.
   const relevant = ['sources', 'region', 'campaign', 'keywords', 'hashtags', 'timezone', 'lookbackHours'];
-  return digest([c.context, relevant.map(k => c.versions[k] ?? 0), c.env.SOCIAL_FIXTURES?.[c.g],
-    c.env.SOCIAL_FIXTURES?.defaults, c.env.RSS_ENDPOINT, Boolean(c.env.SOURCE_FIXTURE), c.env.RSS_FIXTURE]);
+  return digest([c.context, relevant.map(k => c.versions[k] ?? 0), c.env.RSS_ENDPOINT, c.env.SOURCE_NETWORK]);
 }
 
 export async function snapshot(c, section) {
@@ -98,7 +99,7 @@ export async function read(c, section) {
   const { db, g, now: at } = c;
   if (section === 'overview') {
     const { periods, parts } = await first(db, progressQuery, g, c.target.topic);
-    return { at, linked: c.target.topic !== null, mode: c.env.DELIVERY, periods, parts };
+    return { at, linked: c.target.topic !== null, mode: config(c.env).mode, periods, parts };
   }
   if (section === 'delivery') {
     const deliveries = await all(db, `SELECT state,mode,count(*) parts,
@@ -111,14 +112,20 @@ export async function read(c, section) {
   if (section === 'schedule') result.impact = impact(c);
   if (section === 'ai') {
     const period = new Date(at).toISOString().slice(0, 7);
-    const mode = c.s.ai;
+    const mode = c.s.ai === 'workers' ? 'workers' : 'off';
     const usage = await first(db, `SELECT count(*) calls,coalesce(sum(amount),0) spentMicros
       FROM ai_usage WHERE g=? AND provider=? AND period=? AND state<>'cancelled'`, g, mode, period);
-    const allowed = mode === 'mock' && c.s.sources.includes('rss');
-    result.ai = {
-      mode, allowed, period, network: false, models: [], accountAllowed: false,
-      cacheOnly: allowed && usage.calls >= c.s.aiCalls, ...usage
-    };
+    const detail = mode === 'off' ? 'AI đang tắt cho nhóm.' : aiCapability(c.env, c.s, at);
+    const allowed = mode === 'workers' && detail.startsWith('Workers AI · ');
+    // Chỉ báo cấu hình và số liệu đã lưu. Màn hình quản trị không gọi nhà cung cấp.
+    const accountAllowed = allowed && Boolean(await first(db, `SELECT count(*) AS calls FROM ai_usage
+      WHERE provider='workers' AND period=? AND state<>'cancelled'
+      HAVING count(*) < ? AND coalesce(sum(amount),0) < ?
+        AND max(CASE WHEN state IN ('busy','quota') AND expires>? THEN 1 ELSE 0 END) IS NOT 1`,
+    period, Number(c.env.AI_ACCOUNT_CALLS), Number(c.env.AI_ACCOUNT_MICROS), at));
+    result.ai = { mode, allowed, period, network: allowed, models: allowed ? [c.s.aiModel] : [], accountAllowed,
+      cacheOnly: allowed && (!accountAllowed || usage.calls >= c.s.aiCalls || usage.spentMicros >= c.s.aiBudgetMicros),
+      detail, ...usage };
   }
   if (section === 'sources') {
     result.sources = await sources(c);

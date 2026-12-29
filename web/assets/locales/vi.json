@@ -509,6 +509,7 @@
   "errors.auth.accountLocked": "Tài khoản đang bị khóa.",
   "errors.auth.accountStorageUnavailable": "Dữ liệu tài khoản cần được nâng cấp trước khi quản trị.",
   "admin.workspace.navigation": "Điều hướng quản trị",
+  "admin.workspace.marketing": "Marketing Bot",
   "admin.workspace.overview": "Tổng quan quản trị",
   "admin.workspace.support": "Hỗ trợ",
   "admin.workspace.accountsTotal": "Tài khoản",

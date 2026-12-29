@@ -44,19 +44,21 @@ function adminRoutes(enabled) {
   return routes;
 }
 
+function destinationLink({ href, labelKey, iconName, document }, current) {
+  const id = href.split('/')[2];
+  const badge = badges[id] ? `<span class="admin-nav-badge" data-admin-badge="${badges[id]}" hidden></span>` : '';
+  // data-label: bản sao in đậm ẩn giữ sẵn bề rộng, để mục đang chọn (in đậm) không đẩy chữ xuống dòng.
+  // title: khi thanh bên thu gọn chỉ còn biểu tượng, rê chuột vẫn thấy tên mục.
+  return `<li><a class="admin-workspace__link" href="${href}"${document ? '' : ' data-link'} ${attr('title', labelKey)}${href === current ? ' aria-current="page"' : ''}>
+    ${icon(iconName, 18)} <span class="admin-workspace__label" ${attr('data-label', labelKey)}>${text(labelKey)}</span>${badge}</a></li>`;
+}
+
 export function adminWorkspace(path, content, { enabled = [] } = {}) {
   const routes = adminRoutes(enabled);
   const pathname = path.replace(/\/+$/, '');
   const current = [...routes.keys()].filter(href => href === pathname ||
     (href !== '/admin' && pathname.startsWith(`${href}/`))).sort((a, b) => b.length - a.length)[0];
-  const link = ({ href, labelKey, iconName }) => {
-    const id = href.split('/')[2];
-    const badge = badges[id] ? `<span class="admin-nav-badge" data-admin-badge="${badges[id]}" hidden></span>` : '';
-    // data-label: bản sao in đậm ẩn giữ sẵn bề rộng, để mục đang chọn (in đậm) không đẩy chữ xuống dòng.
-    // title: khi thanh bên thu gọn chỉ còn biểu tượng, rê chuột vẫn thấy tên mục.
-    return `<li><a class="admin-workspace__link" href="${href}" data-link ${attr('title', labelKey)}${href === current ? ' aria-current="page"' : ''}>
-    ${icon(iconName, 18)} <span class="admin-workspace__label" ${attr('data-label', labelKey)}>${text(labelKey)}</span>${badge}</a></li>`;
-  };
+  const link = route => destinationLink(route, current);
   const sections = groups.map(([label, ids]) => {
     const links = ids.map(id => routes.get('/admin/' + id)).filter(Boolean);
     return links.length ? `<div class="admin-nav-group"><p>${text(label)}</p>
@@ -130,7 +132,18 @@ export function mountAdminChrome(root, { api, navigate, enabled = [], signal }) 
     if (toggle.getClientRects().length) toggle.focus();
   }, { signal });
   const routes = [...adminRoutes(enabled).values()];
-  const openPalette = () => openAdminPalette(routes, navigate);
+  // A slow or unavailable bot must not delay the rest of the Admin workspace.
+  const studio = nav.querySelector('a[href="/admin/studio-catalog"]')?.closest('ul');
+  let marketingReady;
+  if (studio) {
+    marketingReady = api.get('/auth/admin/marketing/status', { signal }).then(result => {
+      if (signal?.aborted || !studio.isConnected || result.enabled !== true) return;
+      const route = { href: '/admin/marketing', labelKey: 'admin.workspace.marketing', iconName: 'message-circle', document: true };
+      studio.insertAdjacentHTML('beforeend', destinationLink(route));
+      routes.push(route);
+    }).catch(() => {});
+  }
+  const openPalette = () => openAdminPalette(routes, navigate, marketingReady);
   nav.querySelector('[data-admin-palette]').addEventListener('click', openPalette, { signal });
   globalThis.document.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || event.altKey) return;
@@ -159,7 +172,7 @@ export async function refreshAdminBadges(root, api, signal) {
 // Bảng lệnh: gõ để tìm trang quản trị, mũi tên chọn, Enter mở. Tìm không phân biệt dấu.
 const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
-function openAdminPalette(routes, navigate) {
+function openAdminPalette(routes, navigate, marketingReady) {
   if (globalThis.document.querySelector('.admin-palette')) return;
   const dialog = globalThis.document.createElement('dialog');
   dialog.className = 'admin-palette';
@@ -172,10 +185,10 @@ function openAdminPalette(routes, navigate) {
     <p class="admin-palette__hint">${text('admin.palette.hint')}</p>`;
   const input = dialog.querySelector('input');
   const list = dialog.querySelector('ul');
-  const entries = routes.map(route => ({ ...route, label: t(route.labelKey) }));
-  let matches = entries;
+  let matches = [];
   let active = 0;
   const render = () => {
+    const entries = routes.map(route => ({ ...route, label: t(route.labelKey) }));
     const query = fold(input.value.trim());
     matches = entries.filter(entry => !query || fold(entry.label).includes(query) || entry.href.includes(query) ||
       (entry.href === '/admin/card-plan' && 'flash sale flashsale khuyen mai giam gia promotion discount'.includes(query)) ||
@@ -188,7 +201,9 @@ function openAdminPalette(routes, navigate) {
   };
   const go = href => {
     dialog.close();
-    if (href) void navigate(href);
+    const route = routes.find(entry => entry.href === href);
+    if (route?.document) globalThis.location.assign(route.href);
+    else if (route) void navigate(route.href);
   };
   input.addEventListener('input', () => { active = 0; render(); });
   input.addEventListener('keydown', event => {
@@ -208,6 +223,7 @@ function openAdminPalette(routes, navigate) {
   globalThis.document.body.append(dialog);
   render();
   dialog.showModal();
+  void marketingReady?.then(() => { if (dialog.open) render(); });
   input.focus();
 }
 

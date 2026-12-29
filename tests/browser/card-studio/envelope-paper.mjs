@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 
 async function largestBrightnessJump(page, clip) {
-  const { data, info } = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(await page.screenshot({ clip }))
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const brightness = Array.from({ length: info.height }, (_, row) => {
     let sum = 0;
     for (let column = 0; column < info.width; column++) {
       const i = (row * info.width + column) * info.channels;
-      sum += .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
     }
     return sum / info.width;
   });
@@ -17,10 +20,12 @@ async function largestBrightnessJump(page, clip) {
 export async function checkEnvelopePaper(browser, base) {
   const page = await browser.newPage({ viewport: { width: 830, height: 960 } });
   try {
-    await page.route('**/qa-envelope-paper', route => route.fulfill({
-      contentType: 'text/html',
-      body: '<!doctype html><link rel="stylesheet" href="/css/card-studio.css"><style>body{margin:0}.cs-env-stage{height:100vh}</style>',
-    }));
+    await page.route('**/qa-envelope-paper', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><link rel="stylesheet" href="/css/card-studio.css"><style>body{margin:0}.cs-env-stage{height:100vh}</style>',
+      }),
+    );
     await page.goto(base + '/qa-envelope-paper');
     const clip = await page.evaluate(async () => {
       const { EnvelopeView } = await import('/js/features/card-studio/render/envelope.js');
@@ -36,13 +41,25 @@ export async function checkEnvelopePaper(browser, base) {
       await Promise.resolve();
       const [motion] = view.body.querySelector('.cs-env__flap').getAnimations();
       motion.pause();
-      motion.currentTime = motion.effect.getTiming().duration - .1;
+      motion.currentTime = motion.effect.getTiming().duration - 0.1;
       const box = view.body.querySelector('.cs-env__inside').getBoundingClientRect();
-      return { x: Math.round(box.x + box.width / 4), y: Math.round(box.y) - 5, width: Math.round(box.width / 2), height: 11 };
+      return {
+        x: Math.round(box.x + box.width / 4),
+        y: Math.round(box.y) - 5,
+        width: Math.round(box.width / 2),
+        height: 11,
+      };
     });
-    assert.equal(await page.locator('.cs-env__edge--top').count(), 0, 'The closed rim must leave the scene while the flap opens');
+    assert.equal(
+      await page.locator('.cs-env__edge--top').count(),
+      0,
+      'The closed rim must leave the scene while the flap opens',
+    );
     const openingJump = await largestBrightnessJump(page, clip);
-    assert(openingJump < 1.35, `Editorial Noir lining has a horizontal seam (brightness jump ${openingJump.toFixed(2)})`);
+    assert(
+      openingJump < 1.35,
+      `Editorial Noir lining has a horizontal seam (brightness jump ${openingJump.toFixed(2)})`,
+    );
 
     const angledClip = await page.evaluate(async () => {
       const { view, opening } = globalThis.paperFixture;
@@ -57,11 +74,19 @@ export async function checkEnvelopePaper(browser, base) {
       const seam = hinge.getBoundingClientRect();
       const box = inner.getBoundingClientRect();
       hinge.remove();
-      return { x: Math.round(seam.x - box.width / 4), y: Math.round(seam.y) - 7, width: Math.round(box.width / 2), height: 15 };
+      return {
+        x: Math.round(seam.x - box.width / 4),
+        y: Math.round(seam.y) - 7,
+        width: Math.round(box.width / 2),
+        height: 15,
+      };
     });
     assert.equal(await page.locator('.cs-env__edge--top').count(), 0);
     const angledJump = await largestBrightnessJump(page, angledClip);
-    assert(angledJump < 3.5, `Tilted Editorial Noir lining has a horizontal seam (brightness jump ${angledJump.toFixed(2)})`);
+    assert(
+      angledJump < 3.5,
+      `Tilted Editorial Noir lining has a horizontal seam (brightness jump ${angledJump.toFixed(2)})`,
+    );
     await page.evaluate(() => globalThis.paperFixture.view.close());
     assert.equal(await page.locator('.cs-env__edge--top').count(), 1, 'The rim returns after closing');
     const closed = await page.evaluate(async () => {
@@ -121,10 +146,15 @@ export async function checkEnvelopePaper(browser, base) {
       await view.foldClosed(false);
       const [settling] = seal.getAnimations();
       await settling.finished;
-      return { halfway, resumedAt, end: globalThis.getComputedStyle(seal).opacity, active: seal.getAnimations().length };
+      return {
+        halfway,
+        resumedAt,
+        end: globalThis.getComputedStyle(seal).opacity,
+        active: seal.getAnimations().length,
+      };
     });
     assert(fade.halfway > 0 && fade.halfway < 1);
-    assert(Math.abs(fade.halfway - fade.resumedAt) < .02, 'Reopening continues from the visible opacity');
+    assert(Math.abs(fade.halfway - fade.resumedAt) < 0.02, 'Reopening continues from the visible opacity');
     assert.equal(fade.end, '1');
     assert.equal(fade.active, 0);
     const interrupted = await page.evaluate(async () => {
@@ -133,7 +163,7 @@ export async function checkEnvelopePaper(browser, base) {
       const opening = view.open();
       const [departure] = seal.getAnimations();
       departure.pause();
-      departure.currentTime = departure.effect.getTiming().duration * .7;
+      departure.currentTime = departure.effect.getTiming().duration * 0.7;
       const before = Number(globalThis.getComputedStyle(seal).opacity);
       view.close({ animateSeal: true });
       const [arrival] = seal.getAnimations();
@@ -144,12 +174,15 @@ export async function checkEnvelopePaper(browser, base) {
     assert(interrupted.before > 0 && interrupted.before < 1);
     assert.equal(interrupted.before, interrupted.after);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    assert.equal(await page.evaluate(async () => {
-      const { view } = globalThis.paperFixture;
-      await view.open({ reducedMotion: true });
-      view.close({ animateSeal: true });
-      return view.body.querySelector('.cs-env__seal').getAnimations().length;
-    }), 0);
+    assert.equal(
+      await page.evaluate(async () => {
+        const { view } = globalThis.paperFixture;
+        await view.open({ reducedMotion: true });
+        view.close({ animateSeal: true });
+        return view.body.querySelector('.cs-env__seal').getAnimations().length;
+      }),
+      0,
+    );
   } finally {
     await page.close();
   }

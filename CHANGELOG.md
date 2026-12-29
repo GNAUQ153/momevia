@@ -1,3 +1,10 @@
+## Unreleased - Quản trị Marketing và kiểm tra trước khi phát hành (2026-12-29)
+
+- Admin có email đã xác minh và được cấp quyền nhóm có thể mở Marketing Bot từ Quản trị. Website dùng mã xác minh gửi qua email và kiểm tra lại quyền của nhóm khi thao tác.
+- Cấu hình kết nối một lần bằng `npm run setup -- --admin` trong thư mục bot. Khi phát hành cần cập nhật Worker, backend và phần chuyển tiếp trên Hostinger.
+- Người nhận có thể chạm để mở lại hộp quà sau khi kéo đóng trên màn hình cảm ứng.
+- Kiểm tra CHANGELOG trước commit dùng cùng quy tắc với PR. Bộ kiểm CSS bao gồm cả các kiểu mở thiệp trong thư mục con.
+
 ## Unreleased - Thêm nền tảng quản trị Marketing Bot (2026-12-28)
 
 - Bổ sung Marketing Bot, hướng dẫn chạy thử cục bộ và giao diện quản trị riêng theo quyền.
@@ -471,7 +478,7 @@
 
 - Người gửi có thể để lại số điện thoại và kiểm tra lại cùng địa chỉ email trước khi tạo đơn. Admin có thể bấm gọi hoặc mở ứng dụng email trong chi tiết yêu cầu.
 - Tạm tắt thư xác nhận tự động cho đơn mới. Tại **Quản trị → Hỗ trợ → Thiết lập email hỗ trợ**, Admin có thể bật lại khi đã cấu hình dịch vụ gửi thư. Không gửi bù thư cho các đơn trước đó. OTP tra cứu và email tài khoản giữ nguyên.
-- Cập nhật MySQL đến `048_support_phone_settings` trước khi phát hành giao diện. Xem [hướng dẫn vận hành](docs/SUPPORT_INBOX.md).
+- Cập nhật MySQL đến `048_support_phone_settings` trước khi phát hành giao diện. Xem [hướng dẫn vận hành](docs/ADMIN_WORKSPACE.md#hộp-thư-hỗ-trợ).
 
 ## Unreleased - Gỡ bộ lọc bản nháp Creator cũ (2026-12-16)
 
@@ -500,7 +507,7 @@
 - Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.
 - Tại `/admin/support`, người nhận xử lý có thể trả lời riêng với ghi chú nội bộ. Email mặc định chỉ thông báo. Nội dung chỉ gửi khi Admin chọn rõ và email đơn hỗ trợ thông thường khớp với địa chỉ tài khoản đã xác minh.
 - Khách gửi yêu cầu ngay, chỉ xác minh khi tra cứu lại. Biểu mẫu tự điền email đã xác minh và cho phép đính kèm ảnh, bổ sung mã đơn hàng hoặc đường dẫn thiệp tùy chủ đề.
-- Chạy migration `045_support_messages` và `046_support_context`, cấu hình kênh gửi thư và cập nhật backend, giao diện theo [hướng dẫn vận hành](docs/SUPPORT_INBOX.md). Không tự gửi email cho đơn cũ.
+- Chạy migration `045_support_messages` và `046_support_context`, cấu hình kênh gửi thư và cập nhật backend, giao diện theo [hướng dẫn vận hành](docs/ADMIN_WORKSPACE.md#hộp-thư-hỗ-trợ). Không tự gửi email cho đơn cũ.
 
 ## Unreleased - Sửa ảnh chia sẻ thiệp lệch trên iPhone (2026-12-15)
 
@@ -2851,7 +2858,7 @@
 - Cá nhân hóa nhanh, chia sẻ qua thiết bị, QR tải xuống, quyền link mời, hộp thư hồi đáp và thu hồi quà.
 - Creator Studio thiết kế canvas, submit/duyệt phiên bản cố định, cấp ảnh demo, giữ nguồn cho nháp Sender và snapshot cho quà.
 - Backup JSON và khôi phục MySQL/ảnh trong QA. Báo cáo Support theo đối tượng, người xử lý và kết quả. [Vận hành](docs/OPERATIONS.md)
-- Bộ khởi tạo demo nhiều vai trò, hướng dẫn pilot ghi tay và GitHub Release theo tag sau các gate kiểm thử. [Web demo](docs/DEMO_WEB.md)
+- Bộ khởi tạo demo nhiều vai trò, hướng dẫn pilot ghi tay và GitHub Release theo tag sau các gate kiểm thử. [Web demo](docs/OPERATIONS.md#chạy-ứng-dụng)
 
 # 1.1.0 - Payment Gateway & Receipt Foundation
 

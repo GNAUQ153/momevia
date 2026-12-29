@@ -1,6 +1,6 @@
 # Thành phần mã nguồn mở và tài nguyên bên ngoài
 
-1. **Lucide Icons** - bộ icon SVG mã nguồn mở, ISC License (một số hình kế thừa Feather theo MIT). Website: https://lucide.dev/ . License: https://lucide.dev/license . File sử dụng các SVG path: `web/js/icons.js`, có chú thích nguồn ngay đầu file. Dự án không phân phối font icon bên ngoài.
+1. **Lucide Icons** - bộ icon SVG mã nguồn mở, ISC License (một số hình kế thừa Feather theo MIT). Xem [nguồn](https://lucide.dev/), [giấy phép](https://lucide.dev/license) và [biểu tượng dùng trong giao diện](../../web/js/ui/icons.js).
 2. **Node.js** - runtime JavaScript (MIT và nhiều giấy phép thành phần), người dùng tự tải tại https://nodejs.org/ . Không đóng gói Node trong ZIP.
 3. **Google OAuth 2.0** - API đăng nhập bên ngoài, phụ thuộc điều khoản của Google; https://developers.google.com/identity/protocols/oauth2/web-server . Không phải thư viện mã nguồn mở đóng gói.
 4. **Zalo Social API v4** - API đăng nhập ngoài, phụ thuộc điều khoản của Zalo; https://docs.zaloplatforms.com/docs/Social/social-api/tham-khao/user-access-token-v4 . Không phải thư viện mã nguồn mở đóng gói.
@@ -8,17 +8,13 @@
 
 Hai biểu tượng `KeyboardArrowLeft` và `KeyboardArrowRight` trong [Material UI](https://mui.com/material-ui/material-icons/) dùng SVG gốc từ [Google Material Icons](https://github.com/google/material-design-icons), Apache 2.0. Hai path được nhúng trong `web/js/ui/icons.js` với màu theo nút, và giấy phép đi kèm ở `web/assets/material-icons-LICENSE.txt`.
 
-**Three.js** (MIT) dựng phong bì trên Hero từ hình khối và chất liệu giấy do Momevia thiết kế. Bộ dựng dùng chung với bản xem thử và Canvas. Bản build giữ giấy phép ở `web/assets/app/THREE_LICENSE.txt`.
+**Three.js** (MIT) được sử dụng trong các bản dựng phong bì 3D trước đây.
 
-UI, nền artwork, CSS animation và source code còn lại được tạo riêng cho MVP. Không sử dụng ảnh stock hoặc emoji trong giao diện.
-
-6. **Google Fonts** - Bricolage Grotesque, Be Vietnam Pro, Fraunces (UI); Plus Jakarta Sans, Inter, Lora (Canvas/fallback) và IBM Plex Sans (tài nguyên cũ). Font UI mới được tải từ Google Fonts và phân phối nội bộ dưới dạng WOFF2 theo SIL Open Font License 1.1. Nguồn, checksum và giấy phép của ba font mới nằm trong `web/assets/fonts/app/manifest.json` và các file `*-OFL.txt` tương ứng. Xem `docs/PHASE04_TYPOGRAPHY.md`. Giữ nguyên byte giấy phép tải về, không tự xóa khoảng trắng cuối dòng. Cần tiếp tục đối chiếu giấy phép các font cũ trước phát hành.
+6. **Google Fonts** - Bricolage Grotesque, Be Vietnam Pro, Fraunces (UI); Plus Jakarta Sans, Inter, Lora (Canvas/fallback) và IBM Plex Sans (tài nguyên cũ). Font UI mới được tải từ Google Fonts và phân phối nội bộ dưới dạng WOFF2 theo SIL Open Font License 1.1. Nguồn, checksum và giấy phép của ba font mới nằm trong `web/assets/fonts/app/manifest.json` và các file `*-OFL.txt` tương ứng. Giữ nguyên byte giấy phép tải về, không tự xóa khoảng trắng cuối dòng. Cần tiếp tục đối chiếu giấy phép các font cũ trước phát hành.
 7. **Logo đăng nhập Google** - SVG nhận diện chữ G nhiều màu do Google cung cấp, tham khảo https://developers.google.com/identity/branding-guidelines và tài nguyên dùng trong FirebaseUI tại https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg . Đây là nhãn hiệu, không phải icon MIT; dùng để thể hiện đúng nhà cung cấp đăng nhập.
 8. **Logo đăng nhập Zalo** - icon Zalo do VNG cung cấp, được Wikimedia Commons ghi nguồn từ https://zalo.me/ và hiển thị tại https://upload.wikimedia.org/wikipedia/commons/9/91/Icon_of_Zalo.svg . Xem mô tả và tình trạng nhãn hiệu: https://commons.wikimedia.org/wiki/File:Icon_of_Zalo.svg . Không ám chỉ Momevia liên kết thương mại với Zalo. Yêu cầu tuân thủ quy định nhãn hiệu khi triển khai.
 
 **Lưu ý tải tài nguyên:** Font UI được phục vụ nội bộ; chỉ bước cài font của developer cần truy cập nguồn tải. Việc OAuth vẫn cần kết nối nhà cung cấp. Kiểm tra riêng các tài nguyên bên ngoài và fallback trước khi nghiệm thu offline.
-
-**MUI và Font Awesome:** không được đưa vào bản MVP này. Thay vào đó sử dụng Lucide SVG cục bộ để nhẹ hơn và không phụ thuộc CDN. Nếu nhóm muốn chuyển sang MUI ở giai đoạn tiếp theo, cần thực hiện migration React và bổ sung license tương ứng.
 
 ## Momevia 3D Brand Asset
 
@@ -51,7 +47,7 @@ Các tệp giấy phép đi cùng ở web/assets/event-cards/natural-v4/licenses
 
 ### CSS 3D box face placement
 
-The face-placement technique used by the scoped Canvas gift volume references [KILLERTIAN/3D-Box-Animation](https://github.com/KILLERTIAN/3D-Box-Animation), MIT License, Copyright (c) 2022 Om Sharma. The full MIT notice is retained in `web/js/features/gift-runtime/gift-volume.js`. Global resets, body styling and continuous cube rotations from that example are not imported.
+The face-placement technique used by the scoped Canvas gift volume references [KILLERTIAN/3D-Box-Animation](https://github.com/KILLERTIAN/3D-Box-Animation), MIT License, Copyright (c) 2022 Om Sharma. Global resets, body styling and continuous cube rotations from that example are not imported.
 
 ### Reviewed gift-opening animation · 28/11/2026
 

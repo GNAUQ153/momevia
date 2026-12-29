@@ -10,18 +10,22 @@ export async function runFestivalBrowser(base) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', (error) => errors.push(error.message));
     // Ghi lại để báo rõ khi bức tường thiệp không tải xong (lỗi chỉ gặp trên CI).
     const trace = [];
-    page.on('console', entry => { if (entry.type() === 'error') trace.push('console: ' + entry.text()); });
-    page.on('requestfailed', request => trace.push('failed: ' + request.url() + ' ' + request.failure()?.errorText));
+    page.on('console', (entry) => {
+      if (entry.type() === 'error') trace.push('console: ' + entry.text());
+    });
+    page.on('requestfailed', (request) => trace.push('failed: ' + request.url() + ' ' + request.failure()?.errorText));
     // Lời gọi danh mục và các module bức tường tải động: có mặt nghĩa là việc tải đã bắt đầu.
     const watched = /studio-catalog|card-studio\/(?:preview|preview-dialog|card-text|render\/card)\.js/u;
-    page.on('response', response => { if (watched.test(response.url())) trace.push(response.status() + ' ' + response.url()); });
+    page.on('response', (response) => {
+      if (watched.test(response.url())) trace.push(response.status() + ' ' + response.url());
+    });
     // Request đã gửi mà chưa nhận xong (kể cả đã có header) cho biết việc tải đang treo ở đâu.
     const pending = new Map();
-    page.on('request', request => pending.set(request, request.url()));
-    for (const done of ['requestfinished', 'requestfailed']) page.on(done, request => pending.delete(request));
+    page.on('request', (request) => pending.set(request, request.url()));
+    for (const done of ['requestfinished', 'requestfailed']) page.on(done, (request) => pending.delete(request));
     const diagnose = () => ({ errors, trace, pending: [...pending.values()] });
     await page.clock.setFixedTime(new Date('2026-12-05T02:00:00Z'));
     await page.goto(base);
@@ -39,10 +43,13 @@ export async function runFestivalBrowser(base) {
     assert.equal(await wall.locator('select, details, [data-wall-pause], [data-occasion]').count(), 0);
     await page.mouse.move(0, 0);
     await showCardWall(wall, rows, diagnose);
-    const positions = () => rows.evaluateAll(tracks => tracks.map(track => track.children[3].getBoundingClientRect().x));
+    const positions = () =>
+      rows.evaluateAll((tracks) => tracks.map((track) => track.children[3].getBoundingClientRect().x));
     const start = await positions();
     await page.waitForFunction(([first, second]) => {
-      const x = [...globalThis.document.querySelectorAll('.hz-row')].map(row => row.children[3].getBoundingClientRect().x);
+      const x = [...globalThis.document.querySelectorAll('.hz-row')].map(
+        (row) => row.children[3].getBoundingClientRect().x,
+      );
       return x[0] < first - 4 && x[1] > second + 4;
     }, start);
     const sample = rows.first().locator('.hz-sample').nth(3);
@@ -85,10 +92,20 @@ export async function runFestivalBrowser(base) {
     await showCardWall(wall, rows, diagnose);
     await rows.first().locator('button').first().focus();
     await page.keyboard.press('ArrowRight');
-    assert.equal(await rows.first().locator('button').nth(1).evaluate(node => node === globalThis.document.activeElement), true);
+    assert.equal(
+      await rows
+        .first()
+        .locator('button')
+        .nth(1)
+        .evaluate((node) => node === globalThis.document.activeElement),
+      true,
+    );
     assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth), 390);
     if (process.env.BROWSER_ARTIFACT_DIR) {
-      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'festival-home-390.png'), fullPage: true });
+      await page.screenshot({
+        path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'festival-home-390.png'),
+        fullPage: true,
+      });
     }
 
     await browse.click();
@@ -103,14 +120,24 @@ export async function runFestivalBrowser(base) {
 async function showCardWall(wall, rows, diagnose) {
   // The rows are created only after the wall intersects the viewport.
   const heading = wall.getByRole('heading', { level: 2 });
-  await heading.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await heading.evaluate((node) => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const content = wall.locator('[data-wall]');
-  await wall.locator('[data-wall][aria-busy="false"]').waitFor({ state: 'attached' }).catch(async error => {
-    const state = await wall.evaluate(node => ({ html: node.querySelector('[data-wall]')?.outerHTML.slice(0, 600),
-      rect: JSON.stringify(node.getBoundingClientRect()), viewport: node.ownerDocument.defaultView.innerHeight,
-      ready: node.ownerDocument.readyState })).catch(reason => ({ html: 'evaluate failed: ' + reason.message }));
-    throw new Error(`Card wall did not finish loading: ${JSON.stringify({ ...state, ...diagnose() })}`, { cause: error });
-  });
+  await wall
+    .locator('[data-wall][aria-busy="false"]')
+    .waitFor({ state: 'attached' })
+    .catch(async (error) => {
+      const state = await wall
+        .evaluate((node) => ({
+          html: node.querySelector('[data-wall]')?.outerHTML.slice(0, 600),
+          rect: JSON.stringify(node.getBoundingClientRect()),
+          viewport: node.ownerDocument.defaultView.innerHeight,
+          ready: node.ownerDocument.readyState,
+        }))
+        .catch((reason) => ({ html: 'evaluate failed: ' + reason.message }));
+      throw new Error(`Card wall did not finish loading: ${JSON.stringify({ ...state, ...diagnose() })}`, {
+        cause: error,
+      });
+    });
   assert.equal(await rows.count(), 2, `Expected two card rows. Wall content: ${(await content.innerText()).trim()}`);
   await rows.nth(1).waitFor();
 }

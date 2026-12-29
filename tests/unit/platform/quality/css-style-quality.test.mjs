@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,13 +15,13 @@ const project = fileURLToPath(new URL('../../../../', import.meta.url));
 
 test('Toàn bộ stylesheet nguồn không còn khai báo dồn dòng hoặc duplicate property', () => {
   const results = auditMonitoredCss(project);
-  assert.equal(results.length, monitoredStylesheets.length);
-  assert.deepEqual(monitoredStylesheets, readdirSync(join(project, 'web/css')).filter(name => name.endsWith('.css')).sort());
+  assert.deepEqual(results.map(result => result.file), monitoredStylesheets);
   assert.ok(results.length > 0);
   assert.deepEqual(results.flatMap(result => result.errors), []);
   assert.ok(results.reduce((count, result) => count + result.declarationCount, 0) > 2200);
   assert.ok(monitoredStylesheets.includes('gift-runtime.css'));
   assert.ok(monitoredStylesheets.includes('auth-pages.css'));
+  assert.ok(monitoredStylesheets.includes('card-openings/chapter-keepsakes.css'));
 });
 
 test('Bộ kiểm tra phát hiện CSS viết dồn dòng và trùng thuộc tính cùng rule', () => {
@@ -69,20 +69,28 @@ test('Thiết kế mobile tăng độ đọc của nút, trạng thái và dành
   assert.match(styles('editor-conflict-review.css'), /\.conflict-review__row-status\s*\{[^}]*font-size: 0\.875rem;/);
 });
 
-test('Quality check chạy cùng npm run check để ngăn hồi quy CSS', () => {
+test('npm run check kiểm tra CSS qua audit kỹ thuật', () => {
   const pkg = JSON.parse(readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'));
-  assert.match(pkg.scripts.check, /check-css-style\.mjs/);
+  assert.match(pkg.scripts.check, /\bnpm run check:technical\b/);
+  assert.equal(pkg.scripts['check:technical'], 'node scripts/quality/audit-technical.mjs --built');
+  assert.doesNotMatch(pkg.scripts.check, /check-css-style\.mjs/);
 });
 
-
-test('Tự phát hiện stylesheet mới và báo lỗi khai báo dồn dòng', () => {
+test('Phát hiện stylesheet trong thư mục con và bỏ qua liên kết thư mục', () => {
   const root = mkdtempSync(join(tmpdir(), 'momevia-css-'));
   try {
-    mkdirSync(join(root, 'web/css'), { recursive: true });
-    writeFileSync(join(root, 'web/css/new.css'), '.new { color: red; }');
-    writeFileSync(join(root, 'web/css/README.txt'), 'ignored');
-    assert.deepEqual(listStylesheets(root), ['new.css']);
-    assert.ok(auditMonitoredCss(root)[0].errors.length);
+    const css = join(root, 'web', 'css');
+    const section = join(css, 'cards', 'openings');
+    mkdirSync(section, { recursive: true });
+    writeFileSync(join(css, 'base.css'), '.base {\n  color: blue;\n}\n');
+    writeFileSync(join(section, 'new.css'), '.new { color: red; }');
+    writeFileSync(join(section, 'README.txt'), 'ignored');
+    symlinkSync(section, join(css, 'linked'), 'junction');
+
+    assert.deepEqual(listStylesheets(root), ['base.css', 'cards/openings/new.css']);
+    const [base, nested] = auditMonitoredCss(root);
+    assert.deepEqual(base.errors, []);
+    assert.match(nested.errors[0], /^cards\/openings\/new\.css:1: /);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

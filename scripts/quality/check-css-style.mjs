@@ -1,15 +1,21 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 
 // Tự phát hiện stylesheet nguồn để file mới không lọt khỏi Quality Gate.
 export function listStylesheets(root) {
-  return readdirSync(join(root, 'web', 'css'), { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.css'))
-    .map(entry => entry.name)
-    .sort();
+  const files = [];
+  function visit(directory, relativeDirectory) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const relativePath = posix.join(relativeDirectory, entry.name);
+      if (entry.isDirectory()) visit(join(directory, entry.name), relativePath);
+      else if (entry.isFile() && entry.name.endsWith('.css')) files.push(relativePath);
+    }
+  }
+  visit(join(root, 'web', 'css'), '');
+  return files.sort();
 }
 
 // Giữ export cũ cho các công cụ đang sử dụng danh sách mặc định.

@@ -76,8 +76,14 @@ p {
     animation: film-appear 180ms ease-out;
   }
   @keyframes film-appear {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 .torn {
@@ -128,10 +134,22 @@ p {
   display: inline-block;
   animation: sway 3s ease-in-out infinite alternate;
 }
-:host { display:block; width:100%; height:100%; overflow:auto; }
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
 #album small {
   display: block;
   margin-top: 10px;
 }
-[hidden],.hidden {display:none!important}
-@media (prefers-reduced-motion:reduce) { *, *::after { transition:none!important; animation:none!important; } }
+[hidden], .hidden {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

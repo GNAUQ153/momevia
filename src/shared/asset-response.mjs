@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream,statSync } from 'node:fs';
+import { createReadStream, statSync } from 'node:fs';
 import { pipeline } from 'node:stream';
 
 // So sánh yếu cho If-None-Match của GET, không tách dấu phẩy bên trong entity-tag.
@@ -8,7 +8,8 @@ export function matchesEntityTag(header, etag) {
   const value = header.trim();
   if (value === '*') return true;
   const token = /(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"/y;
-  let offset = 0, matched = false;
+  let offset = 0,
+    matched = false;
   while (offset < value.length) {
     while (value[offset] === ' ' || value[offset] === '\t' || value[offset] === ',') offset++;
     if (offset === value.length) break;
@@ -29,7 +30,7 @@ export function sendBuiltinThumbnail(req, res, bytes) {
   const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`;
   const headers = {
     'cache-control': 'public, no-cache',
-    'etag': etag,
+    etag: etag,
     'x-content-type-options': 'nosniff',
   };
   if (matchesEntityTag(req.headers['if-none-match'], etag)) {
@@ -44,16 +45,42 @@ export function sendBuiltinThumbnail(req, res, bytes) {
 export function streamPrivateAsset(res, file) {
   if (res.destroyed || res.writableEnded) return;
   // Video và âm thanh hỗ trợ Range: trình duyệt (nhất là Safari) tua và phát dần thay vì tải hết tệp.
-  if(file.contentType==='video/webm'||file.contentType.startsWith('audio/')){
-    const size=statSync(file.filePath).size,headers={'content-type':file.contentType,'cache-control':'private, no-store','x-content-type-options':'nosniff','accept-ranges':'bytes'};
-    let start=0,end=size-1,status=200;
-    if(file.range){const m=/^bytes=(\d*)-(\d*)$/.exec(file.range);if(!m||(!m[1]&&!m[2])){res.writeHead(416,{...headers,'content-range':'bytes */'+size});return res.end();}
-      start=m[1]?Number(m[1]):Math.max(0,size-Number(m[2]));end=m[1]&&m[2]?Math.min(size-1,Number(m[2])):size-1;
-      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start){res.writeHead(416,{...headers,'content-range':'bytes */'+size});return res.end();}status=206;headers['content-range']='bytes '+start+'-'+end+'/'+size;
+  if (file.contentType === 'video/webm' || file.contentType.startsWith('audio/')) {
+    const size = statSync(file.filePath).size,
+      headers = {
+        'content-type': file.contentType,
+        'cache-control': 'private, no-store',
+        'x-content-type-options': 'nosniff',
+        'accept-ranges': 'bytes',
+      };
+    let start = 0,
+      end = size - 1,
+      status = 200;
+    if (file.range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(file.range);
+      if (!m || (!m[1] && !m[2])) {
+        res.writeHead(416, { ...headers, 'content-range': 'bytes */' + size });
+        return res.end();
+      }
+      start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+      end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= size || end < start) {
+        res.writeHead(416, { ...headers, 'content-range': 'bytes */' + size });
+        return res.end();
+      }
+      status = 206;
+      headers['content-range'] = 'bytes ' + start + '-' + end + '/' + size;
     }
-    res.writeHead(status,{...headers,'content-length':end-start+1});const source=createReadStream(file.filePath,{start,end});pipeline(source,res,()=>{});return source;
+    res.writeHead(status, { ...headers, 'content-length': end - start + 1 });
+    const source = createReadStream(file.filePath, { start, end });
+    pipeline(source, res, () => {});
+    return source;
   }
-  res.writeHead(200, { 'content-type': file.contentType, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+  res.writeHead(200, {
+    'content-type': file.contentType,
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+  });
   const source = createReadStream(file.filePath);
   // Pipeline đóng nguồn khi client ngắt và xử lý lỗi đọc tệp sau khi gửi header.
   pipeline(source, res, () => {});

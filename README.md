@@ -40,19 +40,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ khoảng 1.050 dòng CSS (171 rule) trên 27 file: trình sửa trước Card Studio (`editor-workspace`, `editor-sheet-open`, `is-quick`), runtime thiệp cũ (`gift-runtime`, `gift-detail-popup`, `envelope-scene`), hộp đăng nhập dạng modal (`auth-modal`, `auth-tabs`), Library Admin cũ, thanh bên Studio dạng nhóm gập (`cs-rail__group`, `cs-rail__more`), carousel mẫu nổi bật, cùng các biến thể không có code nào tạo ra (`cs-viewer__photo--circle`, `cs-insert__window--*`, `cs-font-sample--*`, `cs-rsvp-summary`).
-- Bỏ đối số chết khỏi danh sách `:is()`/`:where()` còn đối số đang dùng, chỉ khi độ ưu tiên của selector không đổi. Danh sách mà việc bỏ đối số làm giảm độ ưu tiên (ví dụ `:is(a, .explore-nav__toggle)`) giữ nguyên; `:not()` không đụng tới.
-- Xóa `drive-player.css`, `featured-carousel.css` và `editor-desk.css` vì không còn rule nào, cùng link trong `index.html` và tên trong danh sách gói CSS.
-- Cách chọn chặt hơn đợt trước: class ghép động chỉ được giữ khi phần còn lại của tên có trong code (ví dụ `cs-paper--${group}-${value}` vẫn giữ vì `material`/`texture` và các giá trị có trong `model.js`); tiền tố chỉ dùng để tạo id (`auth-${name}`, `` `cs-${prefix}-${n}` ``) không còn giữ class; tên file CSS trong danh sách build không còn bị tính là class đang dùng.
+- Chặn API thiết kế bằng route (mục ngay dưới) vẫn chưa đủ: CI lại fail ở cùng bước. Khi gỡ tab, Playwright bỏ cả giả lập ngoại tuyến lẫn chặn route trong lúc trang còn đóng dở, nên trang nhận sự kiện `online` và lần lưu vẫn tới server.
+- Bước "xác nhận bỏ phần chưa lưu" giờ cho tab rời sang `about:blank`: vẫn qua cùng hộp `beforeunload` của trình duyệt, nhưng tab còn sống và ngoại tuyến tới khi đọc xong server. Sau đó mới đóng tab trống và bật mạng lại. Hành vi của app không đổi.
 
 **Các commit gần nhất trên `main`:**
 
+- `494e42a` - test(session): leave the page instead of closing the tab when discarding offline edits (2026-12-29)
+- `063197f` - test(session): block the designs API at the network while a confirmed dirty tab closes (2026-12-29)
 - `5afa01f` - chore(css): remove styles for the old editor, login modal and variants no code creates (2026-12-29)
 - `0735e79` - Merge pull request #108 from GNAUQ153:feat/marketing-admin-cleanup-20261229 (2026-12-29)
 - `d6e69b2` - test(session): read the server while offline before reconnecting after a confirmed tab close (2026-12-29)
 - `3683b4d` - chore(css): remove styles for the pre-Card Studio editor, legacy runtime and builder (2026-12-29)
-- `4420caf` - ci: run standalone browser and store tests and the MySQL-only unit tests (2026-12-28)
-- `5532623` - chore(css): remove selectors for the retired marketing hero and season effects (2026-12-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

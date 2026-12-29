@@ -323,12 +323,14 @@ export class PackageView {
       this.#ignoreClick = false;
       const bounds = this.art.parentElement.getBoundingClientRect();
       this.#gesture = { node, id: event.pointerId, origin: point(event), start: this.#progress, last: point(event), time: event.timeStamp,
-        travel: Math.max(44, (axis === 'x' ? bounds.width : bounds.height) * travel), velocity: 0 };
+        travel: Math.max(44, (axis === 'x' ? bounds.width : bounds.height) * travel), velocity: 0,
+        tap: target && event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null };
       node.setPointerCapture(event.pointerId);
     }, { signal });
     node.addEventListener('pointermove', event => {
       const drag = this.#gesture;
       if (drag?.id !== event.pointerId) return;
+      if (drag.tap && Math.hypot(event.clientX - drag.tap.x, event.clientY - drag.tap.y) >= 7) drag.tap = null;
       const delta = point(event) - drag.origin;
       if (!this.#ignoreClick && Math.abs(delta) < 7) return;
       this.#ignoreClick = true;
@@ -352,6 +354,14 @@ export class PackageView {
       const distance = (this.#progress - rest) * sign;
       if (event.type === 'pointerup' && this.#ignoreClick && (distance >= .48 || (distance >= .18 && velocity > 1.8))) {
         if (activate(sign * velocity) !== false) return;
+      }
+      // Chromium can omit the click for a fresh touch after the user drags the package shut.
+      if (event.type === 'pointerup' && drag.tap && !this.#ignoreClick
+        && Math.hypot(event.clientX - drag.tap.x, event.clientY - drag.tap.y) < 7
+        && node.contains(node.ownerDocument.elementFromPoint(event.clientX, event.clientY))) {
+        this.#ignoreClick = true;
+        activate(0, event);
+        return;
       }
       if (this.#ignoreClick || event.type !== 'pointerup' || this.#progress !== rest) {
         // Once separated, the perforation stays torn until the package resets.

@@ -4,12 +4,14 @@ import sharp from 'sharp';
 export async function checkPageTurn(browser, base) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', (error) => errors.push(error.message));
   try {
-    await page.route('**/qa-card-pages', route => route.fulfill({
-      contentType: 'text/html',
-      body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/card-studio.css"><link rel="stylesheet" href="/css/card-studio-details.css"><style>*{box-sizing:border-box}body{margin:0}</style><main></main>',
-    }));
+    await page.route('**/qa-card-pages', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/card-studio.css"><link rel="stylesheet" href="/css/card-studio-details.css"><style>*{box-sizing:border-box}body{margin:0}</style><main></main>',
+      }),
+    );
     await page.goto(base + '/qa-card-pages');
     await page.evaluate(async () => {
       const { createCardDesign } = await import('/js/shared/card-studio/index.js');
@@ -18,13 +20,25 @@ export async function checkPageTurn(browser, base) {
       const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
       design.backgroundEffect = { kinds: ['snow'], intensity: 1 };
       design.openEffect = { kind: 'none', intensity: 1, sound: false };
-      design.pages = [{ id: 'main', title: 'First', transition: 'fade' },
-        { id: 'second', title: 'Second', transition: 'stack', card: { ...design.card, paperShape: 'heart', paperSize: 120, elements: [] } }];
-      design.items.paper = { kind: 'paper', card: { ...design.card, elements: [], paperShape: 'square', paperSize: 70 } };
+      design.pages = [
+        { id: 'main', title: 'First', transition: 'fade' },
+        {
+          id: 'second',
+          title: 'Second',
+          transition: 'stack',
+          card: { ...design.card, paperShape: 'heart', paperSize: 120, elements: [] },
+        },
+      ];
+      design.items.paper = {
+        kind: 'paper',
+        card: { ...design.card, elements: [], paperShape: 'square', paperSize: 70 },
+      };
       const draft = createDocument({ presetId: 'envelope-basic' });
       draft.cardStudio = design;
       mountCardPlayer(globalThis.document.querySelector('main'), {
-        mode: 'public', document: publicDocument(draft), assetUrl: () => '',
+        mode: 'public',
+        document: publicDocument(draft),
+        assetUrl: () => '',
       });
     });
     const viewer = page.locator('.cs-viewer');
@@ -32,7 +46,7 @@ export async function checkPageTurn(browser, base) {
     await page.locator('.cs-player__read').click();
     await sheet.waitFor();
     assert.ok(await page.locator('.cs-ambient__particle[data-effect="snow"]').count());
-    await sheet.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+    await sheet.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
     const client = await page.context().newCDPSession(page);
     const touch = (type, x) => client.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 380 }] : [] });
     await touch('touchStart', 300);
@@ -57,7 +71,7 @@ export async function checkPageTurn(browser, base) {
     assert.ok(await sheet.locator('.cs-card[data-shaped]').count());
     await viewer.locator('.cs-viewer__back').click();
     await viewer.waitFor({ state: 'hidden' });
-    assert.equal(await insert.evaluate(node => node.ownerDocument.activeElement === node), true);
+    assert.equal(await insert.evaluate((node) => node.ownerDocument.activeElement === node), true);
     await checkStudioZoom(page);
     await checkTornPaper(page);
     assert.deepEqual(errors, []);
@@ -69,17 +83,25 @@ export async function checkPageTurn(browser, base) {
 
 // Trang người nhận: nút chia sẻ nằm cùng hàng mũi tên chuyển trang, không đè lên nhau ở mọi bề ngang.
 async function checkPageAction(browser, base) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', (error) => errors.push(error.message));
   try {
-    await page.route('**/qa-card-action', route => route.fulfill({
-      contentType: 'text/html',
-      body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/card-studio.css"><style>*{box-sizing:border-box}body{margin:0}</style><main></main>',
-    }));
+    await page.route('**/qa-card-action', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/card-studio.css"><style>*{box-sizing:border-box}body{margin:0}</style><main></main>',
+      }),
+    );
     // Ảnh của trang 2 (độ đậm 60%) được tải trước khi người nhận còn ở trang 1.
-    const photo = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#88aacc' } }).png().toBuffer();
-    await page.route('**/qa-warm/**', route => route.fulfill({ contentType: 'image/png', body: photo }));
+    const photo = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#88aacc' } })
+      .png()
+      .toBuffer();
+    await page.route('**/qa-warm/**', (route) => route.fulfill({ contentType: 'image/png', body: photo }));
     await page.goto(base + '/qa-card-action');
     await page.evaluate(async () => {
       const { createCardDesign } = await import('/js/shared/card-studio/index.js');
@@ -87,15 +109,33 @@ async function checkPageAction(browser, base) {
       const { mountCardPlayer } = await import('/js/features/card-studio/player.js');
       const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
       const assetId = globalThis.crypto.randomUUID();
-      const picture = { id: globalThis.crypto.randomUUID(), type: 'image', x: 40, y: 40, width: 200, height: 200, rotation: 0,
-        props: { assetId, frame: 'rect', frameColor: '#ffffff', focusX: .5, focusY: .5, zoom: 1, opacity: 60 } };
-      design.pages = [{ id: 'main', title: '' }, { id: 'second', title: '', card: { ...design.card, elements: [picture] } }];
+      const picture = {
+        id: globalThis.crypto.randomUUID(),
+        type: 'image',
+        x: 40,
+        y: 40,
+        width: 200,
+        height: 200,
+        rotation: 0,
+        props: { assetId, frame: 'rect', frameColor: '#ffffff', focusX: 0.5, focusY: 0.5, zoom: 1, opacity: 60 },
+      };
+      design.pages = [
+        { id: 'main', title: '' },
+        { id: 'second', title: '', card: { ...design.card, elements: [picture] } },
+      ];
       const draft = createDocument({ presetId: 'envelope-basic' });
       draft.cardStudio = design;
       draft.assets.push({ assetId, kind: 'image' });
       mountCardPlayer(globalThis.document.querySelector('main'), {
-        mode: 'public', document: publicDocument(draft), assetUrl: id => '/qa-warm/' + id,
-        pageAction: () => Object.assign(globalThis.document.createElement('button'), { type: 'button', className: 'qa-share', textContent: 'Chia sẻ' }),
+        mode: 'public',
+        document: publicDocument(draft),
+        assetUrl: (id) => '/qa-warm/' + id,
+        pageAction: () =>
+          Object.assign(globalThis.document.createElement('button'), {
+            type: 'button',
+            className: 'qa-share',
+            textContent: 'Chia sẻ',
+          }),
       });
     });
     const warmed = page.waitForRequest('**/qa-warm/**');
@@ -103,24 +143,44 @@ async function checkPageAction(browser, base) {
     const nav = page.locator('.cs-viewer .cs-page-nav--with-action');
     await nav.waitFor();
     await warmed;
-    assert.equal(await page.locator('.cs-viewer .cs-viewer__card img[src^="/qa-warm/"]').count(), 0, 'ảnh trang 2 chưa hiện ở trang 1');
+    assert.equal(
+      await page.locator('.cs-viewer .cs-viewer__card img[src^="/qa-warm/"]').count(),
+      0,
+      'ảnh trang 2 chưa hiện ở trang 1',
+    );
     const steps = nav.locator('.cs-page-nav__step');
     assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
-    assert.deepEqual(await steps.evaluateAll(nodes => nodes.map(node => [Boolean(node.getAttribute('aria-label')), node.disabled])), [[true, true], [true, false]]);
+    assert.deepEqual(
+      await steps.evaluateAll((nodes) =>
+        nodes.map((node) => [Boolean(node.getAttribute('aria-label')), node.disabled]),
+      ),
+      [
+        [true, true],
+        [true, false],
+      ],
+    );
     for (const width of [390, 320, 1280]) {
       await page.setViewportSize({ width, height: width > 400 ? 800 : 640 });
-      const row = await nav.evaluate(node => {
+      const row = await nav.evaluate((node) => {
         const share = node.querySelector('.qa-share').getBoundingClientRect();
         const pager = node.querySelector('.cs-page-nav__pager').getBoundingClientRect();
-        return { apart: share.right <= pager.left, level: Math.abs((share.top + share.bottom) / 2 - (pager.top + pager.bottom) / 2) <= 4,
-          inside: share.left >= 0 && pager.right <= globalThis.innerWidth };
+        return {
+          apart: share.right <= pager.left,
+          level: Math.abs((share.top + share.bottom) / 2 - (pager.top + pager.bottom) / 2) <= 4,
+          inside: share.left >= 0 && pager.right <= globalThis.innerWidth,
+        };
       });
       assert.deepEqual(row, { apart: true, level: true, inside: true }, 'width ' + width);
     }
     await steps.last().click();
     await page.waitForFunction(() => globalThis.document.querySelector('.cs-page-nav__step:last-child')?.disabled);
     assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
-    assert.equal(await page.locator('.cs-viewer .cs-viewer__card img[src^="/qa-warm/"]').evaluate(node => node.closest('.cs-photo').style.opacity), '0.6');
+    assert.equal(
+      await page
+        .locator('.cs-viewer .cs-viewer__card img[src^="/qa-warm/"]')
+        .evaluate((node) => node.closest('.cs-photo').style.opacity),
+      '0.6',
+    );
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
@@ -136,21 +196,30 @@ async function checkTornPaper(page) {
     draft.cardStudio = createCardDesign({ mode: 'invitation', templateId: 'editorial-noir' });
     draft.cardStudio.card.border = 'deckle';
     draft.cardStudio.card.borderColor = '#123456';
-    return PAPER_SHAPES.map(paperShape => {
+    return PAPER_SHAPES.map((paperShape) => {
       draft.cardStudio.card.paperShape = paperShape;
       const published = publicDocument(JSON.parse(JSON.stringify(draft)));
       const view = new CardView({ text: () => '', assetUrl: () => '' });
       view.render(published.cardStudio);
       const root = view.element.querySelector('.cs-card__paper');
       const edge = root.querySelector('path[stroke="#123456"]');
-      return { paperShape, saved: published.cardStudio.card.border, edge: Boolean(edge),
-        irregular: paperShape === 'rectangle' ? (edge?.getAttribute('d').length > 3000)
-          : Boolean(root.querySelector('filter feDisplacementMap')),
-        shaped: view.element.hasAttribute('data-torn') };
+      return {
+        paperShape,
+        saved: published.cardStudio.card.border,
+        edge: Boolean(edge),
+        irregular:
+          paperShape === 'rectangle'
+            ? edge?.getAttribute('d').length > 3000
+            : Boolean(root.querySelector('filter feDisplacementMap')),
+        shaped: view.element.hasAttribute('data-torn'),
+      };
     });
   });
   assert.equal(result.length, 7);
-  assert.ok(result.every(row => row.saved === 'deckle' && row.edge && row.irregular && row.shaped), JSON.stringify(result));
+  assert.ok(
+    result.every((row) => row.saved === 'deckle' && row.edge && row.irregular && row.shaped),
+    JSON.stringify(result),
+  );
 }
 
 async function checkStudioZoom(page) {
@@ -164,35 +233,48 @@ async function checkStudioZoom(page) {
     host.className = 'cs-canvas__envelope';
     host.style.height = '100vh';
     globalThis.document.body.replaceChildren(host);
-    const view = new CardExperience(host, { assetUrl, labels: playerLabels(), text: cardText, initials: cardInitials,
-      recipient: () => '', paintBackground: false });
+    const view = new CardExperience(host, {
+      assetUrl,
+      labels: playerLabels(),
+      text: cardText,
+      initials: cardInitials,
+      recipient: () => '',
+      paintBackground: false,
+    });
     view.render(draft);
     await view.open({ quiet: true });
   });
   const item = page.locator('[data-item="card"]');
   const viewer = page.locator('.cs-viewer');
-  await item.evaluate(node => {
+  await item.evaluate((node) => {
     node.click();
     node.closest('.cs-experience').querySelector('.cs-viewer__back').click();
   });
   assert.ok(await viewer.isHidden(), 'Immediate dismissal must not jump to full size');
-  const sample = async closing => page.evaluate(closing => {
-    const root = globalThis.document.querySelector('.cs-experience');
-    const source = root.querySelector('[data-item="card"]');
-    const scene = root.querySelector('.cs-experience__scene');
-    if (closing) root.querySelector('.cs-viewer__back').click();
-    else source.click();
-    const target = root.querySelector('.cs-viewer__card');
-    const tracks = [target, source, scene].flatMap(node => node.getAnimations());
-    for (const track of tracks) {
-      track.pause();
-      track.currentTime = track.effect.getTiming().duration * (closing ? .76 : .24);
-    }
-    const opacity = node => Number(globalThis.getComputedStyle(node).opacity);
-    const state = [opacity(source), opacity(target), opacity(scene), target.getBoundingClientRect().width, source.getBoundingClientRect().width];
-    for (const track of tracks) track.play();
-    return state;
-  }, closing);
+  const sample = async (closing) =>
+    page.evaluate((closing) => {
+      const root = globalThis.document.querySelector('.cs-experience');
+      const source = root.querySelector('[data-item="card"]');
+      const scene = root.querySelector('.cs-experience__scene');
+      if (closing) root.querySelector('.cs-viewer__back').click();
+      else source.click();
+      const target = root.querySelector('.cs-viewer__card');
+      const tracks = [target, source, scene].flatMap((node) => node.getAnimations());
+      for (const track of tracks) {
+        track.pause();
+        track.currentTime = track.effect.getTiming().duration * (closing ? 0.76 : 0.24);
+      }
+      const opacity = (node) => Number(globalThis.getComputedStyle(node).opacity);
+      const state = [
+        opacity(source),
+        opacity(target),
+        opacity(scene),
+        target.getBoundingClientRect().width,
+        source.getBoundingClientRect().width,
+      ];
+      for (const track of tracks) track.play();
+      return state;
+    }, closing);
   for (const closing of [false, true]) {
     const [small, large, envelope, width, original] = await sample(closing);
     assert.equal(small, 0, 'No second copy of the insert behind the moving card');
@@ -202,5 +284,5 @@ async function checkStudioZoom(page) {
     await page.locator('.cs-viewer.is-revealing').waitFor({ state: 'detached' });
   }
   assert.ok(await viewer.isHidden());
-  assert.equal(await item.evaluate(node => globalThis.getComputedStyle(node).opacity), '1');
+  assert.equal(await item.evaluate((node) => globalThis.getComputedStyle(node).opacity), '1');
 }

@@ -513,6 +513,7 @@
   "errors.auth.accountLocked": "This account is locked.",
   "errors.auth.accountStorageUnavailable": "Upgrade the account database before using account administration.",
   "admin.workspace.navigation": "Admin navigation",
+  "admin.workspace.marketing": "Marketing Bot",
   "admin.workspace.overview": "Admin overview",
   "admin.workspace.support": "Support",
   "admin.workspace.accountsTotal": "Accounts",

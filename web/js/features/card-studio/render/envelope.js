@@ -267,9 +267,9 @@ export class EnvelopeView {
       this.items.removeAttribute('aria-hidden');
     }
     this.#package?.dispose();
-    this.#package = preset ? new PackageView(preset, packagingColors(preset, design), velocity => {
+    this.#package = preset ? new PackageView(preset, packagingColors(preset, design), (velocity, event) => {
       this.#packageVelocity = velocity;
-      this.#options.onActivate?.();
+      this.#options.onActivate?.(event);
     }, this.#options.onPackageClose) : null;
     this.#package?.reset(this.#opened);
     if (this.#package && this.#opened) this.body.classList.remove('is-opening');

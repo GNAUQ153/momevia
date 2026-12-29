@@ -1,4 +1,4 @@
-import { el, format, label, t, title, when } from './fields.js';
+import { el, format, label, t, title } from './fields.js';
 import { impact } from './status.js';
 
 const editableSections = new Set(['profile', 'sources', 'schedule', 'ai']);
@@ -16,7 +16,7 @@ const hint = {
   mergeWeekly: ['Kỳ một lần luôn riêng.', 'One-off deliveries stay separate.'],
   alertPercent: ['0 tắt cảnh báo, không đổi trần chi.', '0 disables alerts without changing the spending cap.'],
   alertsPerDay: ['Không đổi số lượt AI.', 'Does not change the AI call limit.'],
-  ai: ['Chỉ tắt hoặc mô phỏng trên máy.', 'Only off and local simulation are available.'],
+  ai: ['Có thể tắt AI tại đây. Chọn chế độ hoạt động theo cấu hình của nhóm.', 'You can turn AI off here. Available operating modes depend on the group configuration.'],
   aiBudgetMicros: ['1 USD bằng 1.000.000 micro USD. Cần duyệt riêng trước khi tăng.', '1 USD equals 1,000,000 micro USD. Increases need independent approval.'],
   aiCalls: ['0 chặn lượt mới. Tắt AI để dừng cả việc dùng lại.', '0 blocks new calls. Turn AI off to stop cache reuse as well.'],
   freeOnly: ['Bỏ giới hạn không cấp quyền chi.', 'Removing the limit does not grant spending permission.'],
@@ -211,8 +211,7 @@ function control(parent, key, value, change, data) {
     node = picker([...new Set([value, 'UTC', 'Asia/Ho_Chi_Minh', ...zones])].map(k => [k,k]), value, change);
   } else if (key === 'approval') node = picker(['review','auto'].map(k => [k,label(k)]), value, change);
   else if (key === 'ai') {
-    node = picker(['off','mock'].map(k => [k,label(k)]), value, change);
-    if (!['off','mock'].includes(value)) node.selectedIndex = -1;
+    node = picker([...new Set([value, 'off'].filter(Boolean))].map(k => [k,label(k)]), value, change);
   } else if (key === 'campaign') {
     const options = [['', t('Không dùng chiến dịch', 'No campaign')], ...(data.campaigns ?? []).map(c => [c.name, c.name + ' · ' + c.expires])];
     if (value && !options.some(([name]) => name === value)) options.unshift([value, t('Đã hết hạn hoặc chưa xác minh', 'Expired or unverified')]);
@@ -261,9 +260,7 @@ export function editor({ group, section, data, execute, message, render }) {
     count.textContent = t('Đã chọn ', 'Selected ') + n + ' / 12';
     const blocked = state !== 'edit' || n === 0 || n > 12;
     controls.draft.disabled = controls.preview.disabled = blocked;
-    controls.apply.disabled = blocked || sensitive();
-    controls.propose.hidden = !sensitive() || !group.permissions.includes('approve');
-    controls.propose.disabled = blocked || !preview;
+    controls.apply.disabled = blocked || sensitive() || !preview;
     controls.cancel.disabled = state !== 'edit' || !changed.size;
     if (n > 12) message(t('Chọn tối đa 12 mục liên quan mỗi lượt.', 'Choose up to 12 related changes at a time.'));
     for (const [key, parts] of cards) {
@@ -285,18 +282,9 @@ export function editor({ group, section, data, execute, message, render }) {
     if (result.impact) {
       report.append(el('h3', group.label + ' · ' + t('Kỳ và phần tin có thể bị ảnh hưởng', 'Potentially affected periods and messages')));
       impact(report, result.impact);
-      if (sensitive()) report.append(el('p', t('Đề nghị chỉ gửi các mục đã xem cho kênh duyệt mô phỏng, có hiệu lực 5 phút. Không thực thi trên web.',
-        'A request submits the previewed changes for simulated approval for five minutes. This page does not execute it.')));
     }
-    if (result.expires) {
-      const text = result.submitted === true
-        ? t('Đã chuyển duyệt mô phỏng.', 'Submitted for simulated approval.')
-        : result.submitted === false ? t('Đã ghi nhận, chưa chuyển duyệt.', 'Recorded, not submitted.')
-        : t('Chưa xác minh được việc chuyển duyệt.', 'Approval handoff not verified.');
-      report.append(el('p', text + ' · ' + t('Hết hạn ', 'Expires ') + when(result.expires)),
-        el('p', t('Chưa thực thi. Xác nhận chính thức ở Telegram hoặc công cụ vận hành.',
-          'Not executed. Use Telegram or the operator tools for official confirmation.')));
-    }
+    if (sensitive()) report.append(el('p', t('Những mục cần xác nhận riêng có thể lưu nháp trên trang này.',
+      'Changes that require separate approval can be saved here as drafts.')));
     for (const row of result.items ?? []) {
       const p = el('p', title(row.key) + ' · ' + outcome(row));
       if (Object.hasOwn(row,'current')) p.append(' · ' + t('Hiện tại ', 'Current ') + format(row.key, row.current));
@@ -320,7 +308,7 @@ export function editor({ group, section, data, execute, message, render }) {
     const box = el('fieldset');
     box.append(el('legend', title(key)));
     if (hint[key]) box.append(el('small', t(...hint[key])));
-    if (f.confirmation) box.append(el('small', t('Cần xác nhận riêng ngoài khung.', 'Requires separate approval outside this frame.'), 'warn'));
+    if (f.confirmation) box.append(el('small', t('Cần xác nhận riêng để áp dụng.', 'Requires separate approval before applying.'), 'warn'));
     const check = input('checkbox', '', () => {
       if (check.checked) excluded.delete(key); else excluded.add(key);
       invalidate();
@@ -355,10 +343,9 @@ export function editor({ group, section, data, execute, message, render }) {
     if (state === 'sending') return;
     const items = selected();
     if (action !== 'result' && (!items.length || items.length > 12 || state !== 'edit')) return;
-    if (action === 'apply' && sensitive()) return;
+    if (action === 'apply' && (sensitive() || !preview)) return;
     const lookup = action === 'result';
-    if (action === 'propose' && (!sensitive() || !preview || !group.permissions.includes('approve'))) return;
-    const operation = lookup ? receipt : action === 'propose' ? preview : crypto.randomUUID();
+    const operation = lookup ? receipt : crypto.randomUUID();
     const body = { action, group:group.id, section, operation };
     if (!lookup) Object.assign(body, {context:data.context, changes:items});
     state = 'sending';
@@ -366,8 +353,8 @@ export function editor({ group, section, data, execute, message, render }) {
     if (!lookup) invalidate();
     const success = await execute(body, reply => {
       result = reply;
-      if (action === 'preview' && reply.items?.some(i => i.status === 'review') &&
-        reply.items.every(i => ['preview','review','unchanged'].includes(i.status))) preview = operation;
+      if (action === 'preview') preview = reply.items?.length === items.length &&
+        reply.items.every(i => ['preview','unchanged'].includes(i.status));
       state = action === 'preview' ? 'edit' : 'done';
     });
     if (!footer.isConnected) return;
@@ -393,7 +380,6 @@ export function editor({ group, section, data, execute, message, render }) {
     controls = {
       draft: button(t('Lưu nháp', 'Save draft'), () => send('draft'), 'draft'),
       preview: button(t('Xem thay đổi', 'Preview changes'), () => send('preview'), 'preview'),
-      propose: button(t('Gửi đề nghị duyệt', 'Request approval'), () => send('propose'), 'propose'),
       apply: button(t('Áp dụng mục đã chọn', 'Apply selected'), () => send('apply'), 'apply'),
       cancel: button(t('Hủy thay đổi', 'Discard changes'), () => {
         changed.clear();
@@ -407,8 +393,8 @@ export function editor({ group, section, data, execute, message, render }) {
     report = el('div', undefined, 'stack');
     report.tabIndex = -1;
     report.setAttribute('aria-live', 'polite');
-    footer.append(count, el('p', t('Lưu nháp, xem thay đổi và áp dụng chỉ gửi các mục đã chọn cùng phiên bản. Hủy chỉ xóa phần sửa trên máy.',
-      'Save, preview and apply send selected changes and versions only. Discard clears local changes only.')), row, report);
+    footer.append(count, el('p', t('Chọn mục cần lưu nháp hoặc xem trước. Xem trước các mục đã chọn để áp dụng thay đổi.',
+      'Select changes to save a draft or preview them. Preview the selected changes before applying.')), row, report);
     view.append(footer);
     drawResult();
     update();

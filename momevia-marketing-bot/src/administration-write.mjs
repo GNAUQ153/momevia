@@ -18,7 +18,7 @@ function safe(value) {
 
 export function validateChange(input) {
   const { section, action, changes, context, operation } = input;
-  if (!Object.hasOwn(keys, section) || !['result', 'preview', 'draft', 'apply', 'propose'].includes(action)) fail(403);
+  if (!Object.hasOwn(keys, section) || !['result', 'preview', 'draft', 'apply'].includes(action)) fail(403);
   if (typeof operation !== 'string' || !uuid.test(operation)) fail();
   if (action === 'result') {
     if (!own(input, basic)) fail();
@@ -31,7 +31,7 @@ export function validateChange(input) {
     if (!own(item, ['key', 'value', 'base', 'draftRev']) || !keys[section].includes(item.key) ||
         seen.has(item.key) || !integer(item.base) || !integer(item.draftRev)) fail();
     const { key, value } = item;
-    if (key === 'aiModel' || key === 'ai' && !['off', 'mock'].includes(value)) fail();
+    if (key === 'aiModel' || key === 'ai' && value !== 'off') fail();
     if (value === undefined || json(value).length > 4096) fail();
     if (key === 'weights') {
       if (!own(value, Object.keys(defaults.weights)) || !Object.values(value).every(Number.isFinite)) fail();
@@ -73,7 +73,7 @@ async function receipt(c, input, fingerprint) {
   if (!row) fail(409);
   const event = JSON.parse(row.event);
   if (event.section !== section || fingerprint && event.fingerprint !== fingerprint) fail(409);
-  return { at: event.at, items: event.items, ...(event.expires ? { expires: event.expires, submitted: null } : {}) };
+  return { at: event.at, items: event.items };
 }
 
 function classify(c, action, change) {
@@ -123,7 +123,8 @@ function guard(c, input) {
   const { db, g, grant, target, pending, schedule } = c;
   const drafts = input.changes.map(({ key }) => [key, c.drafts[key]?.token ?? '']);
   return stmt(db, `INSERT INTO operations(g,key,at)
-    SELECT ?, CASE WHEN EXISTS(SELECT 1 FROM groups WHERE g=? AND bot=? AND topic IS ? AND target_version=?)
+    SELECT ?, CASE WHEN EXISTS(SELECT 1 FROM groups WHERE g=? AND bot=? AND topic IS ? AND target_version=?
+      AND g=bot||':'||chat)
       AND EXISTS(SELECT 1 FROM members WHERE g=? AND user=? AND role='admin')
       AND NOT EXISTS(SELECT 1 FROM settings_versions WHERE g=? GROUP BY field
         HAVING MAX(rev)<>coalesce(json_extract(?,'$.'||field),0))
@@ -145,7 +146,6 @@ async function commit(c, input, items, fingerprint) {
   const writes = mutations(c, input, items);
   const event = { at: c.now, channel: 'web', actor: c.actorRef, action, operation, section, fingerprint,
     items: items.map(({ key, rev, draftRev, status }, i) => ({ key, rev, draftRev, status, base: input.changes[i].base })) };
-  if (action === 'propose') event.expires = c.now + 300000;
   // Chỉ ghi sự kiện nếu tồn tại đúng phiên bản và nháp. Nếu thiếu dòng, NOT NULL hủy cả lô.
   const audit = stmt(c.db, `INSERT INTO audit SELECT ?,?,CASE WHEN NOT EXISTS (
     SELECT 1 FROM json_each(?) j WHERE
@@ -174,57 +174,17 @@ async function commit(c, input, items, fingerprint) {
   return { at: c.now, items: items.map((item, i) => ({ ...item, base: event.items[i].base })) };
 }
 
-async function previewOrPropose(c, input, items, fingerprint) {
-  const { operation, section, changes } = input;
+function preview(c, changes, items) {
   const planned = { ...c.s };
   for (const [i, item] of items.entries()) {
-    if (['preview', 'review', 'applied'].includes(item.status)) planned[item.key] = changes[i].value;
+    if (item.status === 'preview' || item.status === 'review') planned[item.key] = changes[i].value;
   }
-  const effect = impact(c, planned);
-  const expected = await digest([c.context, changes, c.versions, effect]);
-  for (const [id, row] of c.previews) if (row.expires <= c.now) c.previews.delete(id);
-  if (input.action === 'preview') {
-    if (c.previews.size >= 128) fail(429);
-    if (items.some(i => i.status === 'review') && !items.some(i => ['invalid', 'conflict'].includes(i.status)))
-      c.previews.set(operation, { expected, expires: c.now + 300000 });
-    return { at: c.now, items, context: c.context, impact: effect };
-  }
-  if (c.previews.get(operation)?.expected !== expected ||
-      items.some(i => ['invalid', 'conflict'].includes(i.status))) fail(409);
-  c.previews.delete(operation);
-  for (const item of items) if (item.status !== 'unchanged') item.status = 'proposed';
-  const receipt = await commit(c, input, items, fingerprint);
-  const expires = c.now + 300000;
-  const recheck = async () => {
-    const live = { ...c, now: c.env.CLOCK?.() ?? Date.now() };
-    await snapshot(live, section);
-    if (!live.editable || !live.grant.permissions.includes('approve') || live.context !== c.context ||
-        json(live.versions) !== json(c.versions) || json(live.drafts) !== json(c.drafts) ||
-        json(impact(live, planned)) !== json(effect)) fail(409);
-    await c.check();
-  };
-  const ticket = {
-    operation, section, actor: c.actorRef, g: c.g, topic: c.target.topic, mode: c.env.DELIVERY,
-    fields: items.filter(i => i.status === 'proposed').map(i => i.key).join(','),
-    periods: effect.periods, parts: effect.parts, timezone: effect.timezone, next: effect.next.join(' · '),
-    active: effect.active, scan: effect.scan, scanMinutes: effect.scanMinutes, scanChanged: effect.scanChanged,
-    fingerprint, created: c.now, expires, recheck
-  };
-  // Không suy ra đã chuyển kênh chỉ vì giao dịch ghi biên nhận thành công.
-  await recheck();
-  let submitted = false;
-  try {
-    submitted = (await c.submit?.(Object.freeze(ticket))) === true;
-  } catch {
-    submitted = null;
-  }
-  return { ...receipt, expires, submitted };
+  return { at: c.now, items, context: c.context, impact: impact(c, planned) };
 }
 
 export async function change(c, input) {
   const { action, section } = input;
   if (!c.grant.permissions.includes('content')) fail(403);
-  if (action === 'propose' && !c.grant.permissions.includes('approve')) fail(403);
   if (!c.grant.permissions.includes(section) || !await first(c.db,
     "SELECT 1 FROM members WHERE g=? AND user=? AND role='admin'", c.g, c.grant.member)) fail(403);
   if (action === 'result') return await receipt(c, input) ?? fail(409);
@@ -234,7 +194,7 @@ export async function change(c, input) {
   await snapshot(c, section);
   if (c.context !== input.context) fail(409);
   const items = input.changes.map(change => classify(c, action, change));
-  if (action === 'preview' || action === 'propose') return previewOrPropose(c, input, items, fingerprint);
+  if (action === 'preview') return preview(c, input.changes, items);
   if (action === 'apply' && (items.some(i => i.status === 'review') ||
       section !== 'profile' && items.some(i => i.status === 'invalid' || i.status === 'conflict'))) {
     for (const item of items) if (item.status === 'applied') item.status = 'draft';

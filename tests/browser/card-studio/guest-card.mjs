@@ -2,14 +2,19 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 
-export async function checkGuestCard(page, base, { email = 'env-qa@example.test', password = 'EnvFixturePass123' } = {}) {
+export async function checkGuestCard(
+  page,
+  base,
+  { email = 'env-qa@example.test', password = 'EnvFixturePass123' } = {},
+) {
   const writes = [];
-  const collect = request => {
-    if (request.method() === 'POST' && request.url().startsWith(base + '/api/designs/designs')) writes.push(request.url());
+  const collect = (request) => {
+    if (request.method() === 'POST' && request.url().startsWith(base + '/api/designs/designs'))
+      writes.push(request.url());
   };
   page.on('request', collect);
-  const action = name => page.locator('[data-editor-action="' + name + '"]');
-  const choose = name => page.locator('[data-guest-choice="' + name + '"]');
+  const action = (name) => page.locator('[data-editor-action="' + name + '"]');
+  const choose = (name) => page.locator('[data-guest-choice="' + name + '"]');
   const title = page.locator('.editor-title');
   const heading = 'Bản tạm · QA';
   await page.goto(base + '/design/new?selectedSet=cherry-post&type=greeting');
@@ -17,16 +22,24 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
   // Lớp lót phong thư: mọi người gửi (kể cả khách) đều có nút tải ảnh riêng; ảnh mặt phong thư vẫn chỉ dành cho creator.
   // Lớp lót là một nút riêng ở hàng mục con của Thiết kế.
   await page.locator('[data-sub-tab="envelope:liner"]').click();
-  await page.locator('[data-creator-surface="liner"]').getByRole('button', { name: 'Tải ảnh lên', exact: true }).waitFor();
+  await page
+    .locator('[data-creator-surface="liner"]')
+    .getByRole('button', { name: 'Tải ảnh lên', exact: true })
+    .waitFor();
   assert.equal(await page.locator('[data-creator-surface="envelope"]').count(), 0);
-  const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } }).png().toBuffer();
+  const photo = await sharp({ create: { width: 96, height: 96, channels: 3, background: '#779aa8' } })
+    .png()
+    .toBuffer();
   await page.locator('.cs-stage-tab[data-stage="card"]').click();
   await page.locator('.cs-editor .cs-el--image').first().click();
-  await page.locator('.cs-panel input[type="file"]').first().setInputFiles({ name: 'guest.png', mimeType: 'image/png', buffer: photo });
+  await page
+    .locator('.cs-panel input[type="file"]')
+    .first()
+    .setInputFiles({ name: 'guest.png', mimeType: 'image/png', buffer: photo });
   await page.locator('.cs-editor .cs-el--image img[src^="data:image/"]').first().waitFor();
   await page.locator('.editor-save-status[data-tone="guest"]').waitFor({ state: 'attached' });
   const id = await page.evaluate(() => globalThis.history.state.guest.id);
-  page.once('dialog', dialog => dialog.accept());
+  page.once('dialog', (dialog) => dialog.accept());
   await page.reload();
   await title.waitFor();
   assert.equal(await title.inputValue(), heading);
@@ -56,13 +69,17 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
   await page.locator('#email-login-form [name="email"]').fill(email);
   await page.locator('#email-login-form [name="password"]').fill(password);
   // The first attempt never reaches the server. On retry the save commits but its response is lost.
-  await page.route('**/api/designs/designs', route => route.abort(), { times: 1 });
-  await page.route('**/designs/designs/*/save', async route => {
-    assert.equal((await route.fetch()).status(), 200);
-    await route.abort();
-  }, { times: 1 });
+  await page.route('**/api/designs/designs', (route) => route.abort(), { times: 1 });
+  await page.route(
+    '**/designs/designs/*/save',
+    async (route) => {
+      assert.equal((await route.fetch()).status(), 200);
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await page.locator('#email-login-form [type="submit"]').click();
-  const lostSave = page.waitForEvent('requestfailed', request => request.url().endsWith('/save'));
+  const lostSave = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/save'));
   await action('load-retry').click();
   await lostSave;
   // Recovery must work without history.state or an auth-return pointer.
@@ -78,14 +95,16 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
     await studio.close();
   }
   await title.waitFor();
-  const response = await page.request.get(base + '/api/designs/designs/' + new URL(page.url()).pathname.split('/').at(-1));
+  const response = await page.request.get(
+    base + '/api/designs/designs/' + new URL(page.url()).pathname.split('/').at(-1),
+  );
   const { design } = await response.json();
   assert.equal(design.title, heading);
-  assert.equal(design.document.assets.filter(ref => ref.kind === 'image').length, 1);
+  assert.equal(design.document.assets.filter((ref) => ref.kind === 'image').length, 1);
   assert.equal(design.revision, 2);
-  assert.equal(writes.filter(url => url === base + '/api/designs/designs').length, 3);
+  assert.equal(writes.filter((url) => url === base + '/api/designs/designs').length, 3);
   const drafts = await (await page.request.get(base + '/api/designs/designs')).json();
-  assert.equal(drafts.designs.filter(row => row.title === heading).length, 1);
+  assert.equal(drafts.designs.filter((row) => row.title === heading).length, 1);
   const changedAccount = await page.request.post(base + '/api/designs/designs', {
     data: { editor: 'card', expectedOwnerId: randomUUID(), mutationId: id, source: { kind: 'blank' } },
   });
@@ -111,7 +130,8 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
   async function registerGuest() {
     await register.locator('[name="name"]').fill('QA Guest');
     await register.locator('[name="email"]').fill('guest-' + randomUUID() + '@example.test');
-    for (const key of ['password', 'confirmPassword']) await register.locator('[name="' + key + '"]').fill('GuestTestDraft123!');
+    for (const key of ['password', 'confirmPassword'])
+      await register.locator('[name="' + key + '"]').fill('GuestTestDraft123!');
     await register.locator('#auth-terms').check();
     await register.locator('#auth-privacy').check();
     await register.locator('[type="submit"]').click();
@@ -165,7 +185,7 @@ export async function checkGuestCard(page, base, { email = 'env-qa@example.test'
   assert.equal(await title.inputValue(), kept);
   await page.goto(base + '/explore');
   const archived = page.waitForResponse('**/designs/designs/*/archive');
-  page.once('dialog', dialog => dialog.accept());
+  page.once('dialog', (dialog) => dialog.accept());
   await saved.locator('[data-action="archive-design"]').click();
   assert((await archived).ok());
   await page.locator('.explore-draft').filter({ hasText: heading }).waitFor();

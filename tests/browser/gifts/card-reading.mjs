@@ -20,7 +20,7 @@ async function swipeUp(context, page, locator) {
   assert(bounds && bounds.height > 160);
   const input = await context.newCDPSession(page);
   const x = Math.round(bounds.x + bounds.width / 2);
-  const y = Math.round(bounds.y + bounds.height * .7);
+  const y = Math.round(bounds.y + bounds.height * 0.7);
   try {
     await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     for (const distance of [24, 48, 72, 96, 120]) {
@@ -30,19 +30,28 @@ async function swipeUp(context, page, locator) {
     // Let the finger rest before lifting so the next control tap does not stop an active fling.
     await delay(120);
     await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.waitForFunction(node => node.scrollTop > 0, await locator.elementHandle());
-  } finally { await input.detach(); }
+    await page.waitForFunction((node) => node.scrollTop > 0, await locator.elementHandle());
+  } finally {
+    await input.detach();
+  }
 }
 
-export async function runCardReadingBrowser(base, { email, password }, { browserType = chromium, device = 'Pixel 7' } = {}) {
+export async function runCardReadingBrowser(
+  base,
+  { email, password },
+  { browserType = chromium, device = 'Pixel 7' } = {},
+) {
   assert.equal(letter.length, 5000);
-  const browser = await browserType.launch({ channel: browserType === chromium ? process.env.BROWSER_CHANNEL || undefined : undefined });
+  const browser = await browserType.launch({
+    channel: browserType === chromium ? process.env.BROWSER_CHANNEL || undefined : undefined,
+  });
   const profile = devices[device];
   const mobile = await browser.newContext({ ...profile, reducedMotion: 'reduce' });
   const errors = [];
-  const watchErrors = page => page.on('pageerror', error => errors.push(error.message));
+  const watchErrors = (page) => page.on('pageerror', (error) => errors.push(error.message));
   const shot = async (page, name) => {
-    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `${device}-${name}.png`) });
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, `${device}-${name}.png`) });
   };
   try {
     const sender = await mobile.newPage();
@@ -60,7 +69,7 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
       await sender.locator('.design-set__use[data-design-set-name]:visible').first().waitFor();
       await sender.locator('.design-sets-filters__toggle[aria-expanded="false"]').tap();
       await sender.locator(`.design-filter:has(input[value="${id}"])`).tap();
-      await sender.waitForURL(url => url.searchParams.get('style') === id);
+      await sender.waitForURL((url) => url.searchParams.get('style') === id);
       return sender.locator('.design-sets-results .design-set:not([hidden])');
     }
     const gratitude = await filter('gratitude');
@@ -80,12 +89,12 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
     await sender.locator('dialog.create-dialog[open] .create-choice--greeting').tap();
     await sender.waitForURL(/\/design\/[\da-f-]{36}$/);
     const studio = sender.locator('.cs-studio');
-    const action = name => studio.locator(`[data-editor-action="${name}"]`);
-    const input = name => studio.locator(`[data-card-binding="${name}"]:visible`);
+    const action = (name) => studio.locator(`[data-editor-action="${name}"]`);
+    const input = (name) => studio.locator(`[data-card-binding="${name}"]:visible`);
     const contentPanel = async () => {
       const card = studio.locator('.cs-rail__item[data-tab="card"]');
       await card.waitFor();
-      if (await card.getAttribute('aria-expanded') !== 'true') await card.tap();
+      if ((await card.getAttribute('aria-expanded')) !== 'true') await card.tap();
       await studio.locator('[data-send-details]').waitFor();
     };
     await contentPanel();
@@ -107,7 +116,11 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
     const link = await sender.locator('#share-link').inputValue();
     assert.equal(new URL(link).origin, base);
 
-    const recipientDevices = [profile, { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true }, { viewport: { width: 1440, height: 900 } }];
+    const recipientDevices = [
+      profile,
+      { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true },
+      { viewport: { width: 1440, height: 900 } },
+    ];
     for (const settings of recipientDevices) {
       const context = await browser.newContext({ ...settings, reducedMotion: 'reduce' });
       try {
@@ -115,7 +128,7 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
         watchErrors(reader);
         await reader.goto(link);
         const player = reader.locator('.cs-player');
-        const interact = control => settings.hasTouch ? control.tap() : control.click();
+        const interact = (control) => (settings.hasTouch ? control.tap() : control.click());
         await interact(player.locator('.cs-env__seal'));
         await interact(player.locator('.cs-player__read'));
         const viewer = player.locator('.cs-viewer:visible');
@@ -125,20 +138,29 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
         const bigger = zoom.getByRole('button', { name: 'Phóng to', exact: true });
         const smaller = zoom.getByRole('button', { name: 'Thu nhỏ', exact: true });
         await card.waitFor();
-        assert.equal(await card.locator('.cs-el__message').evaluate(node => globalThis.getComputedStyle(node).userSelect), 'text');
+        assert.equal(
+          await card.locator('.cs-el__message').evaluate((node) => globalThis.getComputedStyle(node).userSelect),
+          'text',
+        );
         const read = viewer.getByRole('button', { name: 'Đọc lời nhắn', exact: true });
         await read.waitFor();
-        await reader.evaluate(() => new Promise(resolve => {
-          globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
-        }));
+        await reader.evaluate(
+          () =>
+            new Promise((resolve) => {
+              globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve));
+            }),
+        );
         const fittedWidth = (await card.boundingBox()).width;
         for (let step = 0; step < 4; step++) await interact(bigger);
         const zoomedWidth = (await card.boundingBox()).width;
         assert(await bigger.isDisabled());
-        assert(zoomedWidth > fittedWidth * 2.9, `${settings.viewport.width}px: 300% grew from ${fittedWidth}px to ${zoomedWidth}px`);
+        assert(
+          zoomedWidth > fittedWidth * 2.9,
+          `${settings.viewport.width}px: 300% grew from ${fittedWidth}px to ${zoomedWidth}px`,
+        );
         if (settings === profile && browserType === chromium) await swipeUp(context, reader, art);
         await shot(reader, `letter-zoom-${settings.viewport.width}`);
-        const panned = await art.evaluate(node => {
+        const panned = await art.evaluate((node) => {
           node.scrollTo(node.scrollWidth, node.scrollHeight);
           return [node.scrollLeft, node.scrollTop];
         });
@@ -148,7 +170,10 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
         await interact(fit);
         assert(Math.abs((await card.boundingBox()).width - fittedWidth) < 1);
         assert(await smaller.isDisabled());
-        assert.equal(await reader.evaluate(() => globalThis.document.documentElement.scrollWidth), settings.viewport.width);
+        assert.equal(
+          await reader.evaluate(() => globalThis.document.documentElement.scrollWidth),
+          settings.viewport.width,
+        );
 
         await interact(read);
         const dialog = reader.getByRole('dialog', { name: 'Đọc lời nhắn', exact: true });
@@ -156,41 +181,60 @@ export async function runCardReadingBrowser(base, { email, password }, { browser
         const sheet = body.locator('.cs-message-reader__sheet');
         const fullMessage = sheet.locator('.cs-message-reader__text');
         assert.equal(await fullMessage.textContent(), letter);
-        assert.equal(await fullMessage.getByRole('link', { name: pastedUrl, exact: true }).getAttribute('href'), pastedUrl);
+        assert.equal(
+          await fullMessage.getByRole('link', { name: pastedUrl, exact: true }).getAttribute('href'),
+          pastedUrl,
+        );
         await sheet.getByText('Gửi người thương', { exact: true }).waitFor();
         assert.equal(await sheet.locator('.cs-card__paper [stroke="#9f5567"]').count(), 1);
         assert.equal(await sheet.locator('.cs-el--sticker').count(), await card.locator('.cs-el--sticker').count());
         const sheetWidth = (await sheet.boundingBox()).width;
-        assert(sheetWidth >= fittedWidth - 1, `${settings.viewport.width}px: expanded paper width ${sheetWidth}px, fitted card ${fittedWidth}px`);
+        assert(
+          sheetWidth >= fittedWidth - 1,
+          `${settings.viewport.width}px: expanded paper width ${sheetWidth}px, fitted card ${fittedWidth}px`,
+        );
         const signature = sheet.getByText('An', { exact: true });
         await reader.evaluate(() => globalThis.document.fonts.ready);
         await reader.waitForFunction(() => {
           const paper = globalThis.document.querySelector('.cs-message-reader__sheet');
           const text = paper?.querySelector('.cs-message-reader__text');
-          const name = [...(paper?.querySelectorAll('.cs-el__text') ?? [])].find(node => node.textContent === 'An');
+          const name = [...(paper?.querySelectorAll('.cs-el__text') ?? [])].find((node) => node.textContent === 'An');
           return text && name && name.getBoundingClientRect().top >= text.getBoundingClientRect().bottom;
         });
-        const size = await body.evaluate(node => {
+        const size = await body.evaluate((node) => {
           const message = node.querySelector('.cs-message-reader__text');
           const font = Number.parseFloat(globalThis.getComputedStyle(message).fontSize);
-          return { width: node.clientWidth, scrollWidth: node.scrollWidth, height: node.clientHeight, scrollHeight: node.scrollHeight,
-            font: font * Number.parseFloat(node.style.getPropertyValue('--reading-scale')) };
+          return {
+            width: node.clientWidth,
+            scrollWidth: node.scrollWidth,
+            height: node.clientHeight,
+            scrollHeight: node.scrollHeight,
+            font: font * Number.parseFloat(node.style.getPropertyValue('--reading-scale')),
+          };
         });
         assert(size.scrollHeight > size.height && size.scrollWidth <= size.width && size.font >= 16);
         await shot(reader, `letter-reader-${settings.viewport.width}`);
         if (settings === profile && browserType === chromium) await swipeUp(context, reader, body);
-        await body.evaluate(node => { node.scrollTop = node.scrollHeight; });
-        assert(await body.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop < 2));
+        await body.evaluate((node) => {
+          node.scrollTop = node.scrollHeight;
+        });
+        assert(await body.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop < 2));
         assert((await signature.boundingBox()).y < settings.viewport.height);
         await shot(reader, `letter-signature-${settings.viewport.width}`);
         await interact(dialog.getByRole('button', { name: 'Đóng', exact: true }));
         await dialog.waitFor({ state: 'detached' });
-        assert(await read.evaluate(node => node === node.ownerDocument.activeElement));
+        assert(await read.evaluate((node) => node === node.ownerDocument.activeElement));
         await interact(viewer.getByRole('button', { name: 'Quay lại phong thư' }));
         await zoom.waitFor({ state: 'hidden' });
-      } finally { await context.close(); }
+      } finally {
+        await context.close();
+      }
     }
     assert.deepEqual(errors, []);
-    console.log(`PASS ${browserType.name()} ${device}: filter and preview gratitude, compose/save/reopen 5000 characters, publish to loopback, zoom and read on phone and desktop.`);
-  } finally { await browser.close(); }
+    console.log(
+      `PASS ${browserType.name()} ${device}: filter and preview gratitude, compose/save/reopen 5000 characters, publish to loopback, zoom and read on phone and desktop.`,
+    );
+  } finally {
+    await browser.close();
+  }
 }

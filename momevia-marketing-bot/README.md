@@ -8,6 +8,7 @@ Chọn đúng việc cần làm trước khi chạy lệnh.
 | Dùng bot trên Telegram | Nhóm đã kết nối → quản trị gửi `/start` → `/setup` | Xem hồ sơ, kênh, nguồn và lịch của nhóm. Không cần cài Node trên máy người dùng. |
 | Thử bot trên máy | Chạy các lệnh bên dưới | Tin nhắn và SQLite chỉ ở bộ nhớ. Không cần token, D1 thật, webhook hay AI. |
 | Chuẩn bị kết nối một nhóm | [Hướng dẫn vận hành](docs/VAN-HANH.md) | Tạo phiếu preview khi được yêu cầu. Không tự triển khai. |
+| Kết nối cổng Marketing trên website | `npm run setup -- --admin` trong thư mục bot | Chuẩn bị một khóa riêng và quyền của một Admin cho đúng Worker và nhóm. [Các bước cấu hình](docs/VAN-HANH.md#kết-nối-cổng-marketing-trên-website) |
 
 ## Thử bot trên máy
 

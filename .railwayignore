@@ -6,5 +6,4 @@ reference/
 # Biến môi trường riêng chỉ cấu hình trên máy chủ.
 .env
 .env.*
-private-console/
 momevia-marketing-bot/

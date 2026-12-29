@@ -10,7 +10,7 @@ import {isExcludedSourcePath} from '../../../../scripts/release/policy.mjs';
 
 test('release excludes generated QA artifacts while retaining product media and regression fixtures',()=>{
   for(const file of ['web/assets/template-natural-qa/index.html','web/assets/template-refresh-qa/result.json','docs/animated-elements-50/static/heart.png','docs/motion-56-20261125/review.html','docs/template-refresh-natural-20261123/gallery.png','docs/event-cards/index.html','docs/interactive-cards-20261122/result.json','docs/evidence/video.webm','scripts/qa/local-session.mjs'])assert(isExcludedSourcePath(file),file);
-  for(const file of ['web/assets/event-cards/natural-v4/heart.webp','tests/fixtures/interactive-cards-v2-before.json','tests/browser/card-studio.mjs','docs/MOTION_REPAIR_56.md'])assert.equal(isExcludedSourcePath(file),false,file);
+  for(const file of ['web/assets/event-cards/natural-v4/heart.webp','tests/fixtures/interactive-cards-v2-before.json','tests/browser/card-studio.mjs','docs/CARD_STUDIO.md'])assert.equal(isExcludedSourcePath(file),false,file);
 });
 
 test('Gói nguồn loại secret/data/dependency và phát hiện file bị sửa hoặc chèn thêm', () => {
@@ -26,6 +26,8 @@ test('Gói nguồn loại secret/data/dependency và phát hiện file bị sử
     for (const file of ['gateway.mjs', 'dev.mjs', 'start-local.bat', 'package-lock.json', 'README.md', 'CHANGELOG.md', '.env.example', '.gitignore', 'eslint.config.mjs', 'jsconfig.json', 'railpack.json']) write(file);
     write('package.json', JSON.stringify({ version: 'test' }));
     write('web/js/vendor/qrcode.js');
+    write('private-console/http.mjs', 'export const configured = true;');
+    write('private-console/ui/index.html', '<main>Marketing</main>');
     write('deploy/hostinger/.htaccess', 'RewriteEngine On\n');
     write('deploy/hostinger/api-relay.php', '<?php // public relay config');
     write('deploy/https/Caddyfile', '{$MOMEVIA_DOMAIN} { reverse_proxy 127.0.0.1:4100 }');
@@ -73,6 +75,8 @@ test('Gói nguồn loại secret/data/dependency và phát hiện file bị sử
     assert(fs.existsSync(path.join(release, 'docs/ARCHITECTURE.md')));
     assert(fs.existsSync(path.join(release, 'docs/licenses/example-MIT.txt')));
     assert(fs.existsSync(path.join(release, 'web/js/vendor/qrcode.js')));
+    assert(fs.existsSync(path.join(release, 'private-console/http.mjs')));
+    assert(fs.existsSync(path.join(release, 'private-console/ui/index.html')));
     assert(fs.existsSync(path.join(release, 'deploy/https/Caddyfile')));
     assert(fs.existsSync(path.join(release, 'deploy/hostinger/.htaccess')));
     assert(fs.existsSync(path.join(release, 'railpack.json')));

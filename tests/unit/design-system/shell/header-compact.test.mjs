@@ -43,7 +43,7 @@ test('Khi trở lại desktop (từ 1000px), menu được đóng và aria-expan
 });
 
 test('Browser regression vẫn chống tràn ngang và xác nhận menu hoạt động', () => {
-  assert.match(browserTest, /documentElement\.scrollWidth\), width/);
+  assert.match(browserTest, /documentElement\.scrollWidth\s*\),\s*width\b/);
   assert.match(browserTest, /width === 820/);
   assert.match(browserTest, /await toggle\.press\('Escape'\)/);
 });

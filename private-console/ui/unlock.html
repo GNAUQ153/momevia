@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xác minh quản trị Marketing · Momevia</title>
+  <link rel="stylesheet" href="/api/auth/admin/marketing/style.css">
+  <script type="module" src="/api/auth/admin/marketing/unlock.js"></script>
+</head>
+<body>
+  <main>
+    <header><h1>Marketing Bot</h1><a id="back" href="/admin">Về Quản trị</a></header>
+    <section id="scope">
+      <h2 id="title">Xác minh tài khoản quản trị</h2>
+      <p id="help">Nhận mã qua email của tài khoản đang đăng nhập. Mã có hiệu lực trong 2 phút.</p>
+      <div class="row">
+        <button type="button" id="request" class="primary">Gửi mã qua email</button>
+      </div>
+      <form id="confirm" hidden>
+        <div class="row">
+          <label><span id="label">Mã 8 chữ số</span>
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{8}" maxlength="8">
+          </label>
+          <button type="submit" id="open" class="primary">Mở Marketing Bot</button>
+        </div>
+      </form>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>

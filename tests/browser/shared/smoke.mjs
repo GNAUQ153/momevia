@@ -6,14 +6,22 @@ import { chromium } from 'playwright';
 
 // Chạy trong fixture của tests/integration/architecture.mjs, không dùng service/data local.
 export async function runBrowserSmoke(base) {
-  const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}) });
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {}),
+  });
   try {
     const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
     const errors = [];
     const failures = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('response', response => { if (response.url().startsWith(base) && response.status() >= 400) failures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
-    await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('response', (response) => {
+      if (response.url().startsWith(base) && response.status() >= 400)
+        failures.push(`${response.status()} ${new URL(response.url()).pathname}`);
+    });
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).origin === base ? route.continue() : route.abort(),
+    );
     await page.goto(base + '/');
     await page.locator('#main .landing-hero').waitFor();
     await page.goto(base + '/register');
@@ -36,8 +44,8 @@ export async function runBrowserSmoke(base) {
     await page.locator('.design-sets-page .design-set__use').first().click();
     // "Dùng bộ này" mở popup chọn loại thiệp trước khi vào Studio.
     await page.locator('dialog.create-dialog[open] .create-choice--greeting').click();
-    await page.waitForURL(url => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
-    const action = name => page.locator(`.cs-studio [data-editor-action="${name}"]`);
+    await page.waitForURL((url) => /^\/design\/[0-9a-f-]{36}$/.test(url.pathname));
+    const action = (name) => page.locator(`.cs-studio [data-editor-action="${name}"]`);
     await action('preview').waitFor();
     assert.equal(await action('save').count(), 0);
     // New delivery collects recipient details later; sender name and message block this draft.
@@ -45,14 +53,14 @@ export async function runBrowserSmoke(base) {
     const notice = page.getByRole('region', { name: 'Hoàn thiện thiệp trước khi gửi' });
     await notice.getByText('Còn 2 mục cần kiểm tra').waitFor();
     await page.locator('.editor-error').waitFor({ state: 'hidden' });
-    assert.equal(await notice.getByRole('heading').evaluate(node => node === node.ownerDocument.activeElement), true);
+    assert.equal(await notice.getByRole('heading').evaluate((node) => node === node.ownerDocument.activeElement), true);
     for (const [key, label, value, remaining] of [
       ['senderName', 'Tên người gửi', 'Browser QA', 1],
       ['message', 'Lời nhắn', 'Browser refactor regression', 0],
     ]) {
       await notice.getByRole('button', { name: label, exact: true }).click();
       const input = page.locator(`[data-card-binding="${key}"]`);
-      assert.equal(await input.evaluate(node => node === node.ownerDocument.activeElement), true);
+      assert.equal(await input.evaluate((node) => node === node.ownerDocument.activeElement), true);
       await input.fill(value);
       if (remaining) await notice.getByText(`Còn ${remaining} mục cần kiểm tra`).waitFor();
     }
@@ -70,9 +78,9 @@ export async function runBrowserSmoke(base) {
     await assertBackgroundInert(page, true);
     await close.focus();
     await page.keyboard.press('Shift+Tab');
-    assert.equal(await qrDialog.evaluate(node => node.contains(node.ownerDocument.activeElement)), true);
+    assert.equal(await qrDialog.evaluate((node) => node.contains(node.ownerDocument.activeElement)), true);
     await page.keyboard.press('Tab');
-    assert.equal(await close.evaluate(node => node === node.ownerDocument.activeElement), true);
+    assert.equal(await close.evaluate((node) => node === node.ownerDocument.activeElement), true);
     if (process.env.BROWSER_ARTIFACT_DIR) {
       const directory = path.resolve(process.env.BROWSER_ARTIFACT_DIR);
       fs.mkdirSync(directory, { recursive: true });
@@ -97,12 +105,14 @@ export async function runBrowserSmoke(base) {
     assert.deepEqual(errors, [], 'Browser JavaScript errors');
     assert.deepEqual(failures, [], 'Local HTTP resource/API failures');
     console.log('PASS Browser: register/login, legacy redirects, Card Studio publication and local QR (isolated data)');
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+  }
 }
 import { confirmGiftAccess } from '../gifts/gift-access.mjs';
 
 async function assertBackgroundInert(page, expected) {
   for (const selector of ['#main', '#site-header', '#site-footer', '.site-tools']) {
-    assert.equal(await page.locator(selector).evaluate(node => node.inert), expected, selector);
+    assert.equal(await page.locator(selector).evaluate((node) => node.inert), expected, selector);
   }
 }

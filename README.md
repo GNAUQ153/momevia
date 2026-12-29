@@ -40,17 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bản sửa trước (rời sang `about:blank` thay vì gỡ tab) vẫn fail trên CI ở commit merge PR #110: máy chủ đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi trang rời đi. Khi chuyển trang, Playwright cũng gỡ giả lập ngoại tuyến lúc trang cũ còn đóng dở, nên trang nhận sự kiện `online` và lưu tiếp. Trình duyệt thật không làm vậy.
-- Ở bước này, máy chủ test cắt kết nối của mọi lần ghi thiết kế cho tới khi đọc xong, như lúc mất mạng thật, thay vì chỉ dựa vào giả lập ngoại tuyến của trình duyệt. Đã thử cố ý bật mạng lại giữa bước: lần lưu bị chặn và test vẫn đúng. Hành vi của app không đổi.
+- Trang mẫu thiệp Admin (tab Mẫu thiệp) có nút "Thêm từ file JSON". Nhận file danh mục mẫu (kết quả `/api/designs/studio-catalog?kind=set`, nhiều mẫu thì hỏi chọn mẫu nào), một mẫu đơn lẻ (cả file lưu từ trang chi tiết mẫu Admin, dùng được cho mẫu chưa xuất bản), hoặc tài liệu thiệp có phần thiết kế `cardStudio`. File tối đa 600 KB.
+- Máy chủ kiểm tra file bằng đúng bước kiểm khi lưu mẫu trong Studio (sticker, tài nguyên, nội dung thiệp). File thiếu thiết kế thiệp, ví dụ chỉ có lời chúc và các cảnh, hoặc bộ dựng sẵn trong mã, bị từ chối với câu báo rõ ràng.
+- Mẫu giữ mã gốc trong file nếu máy chủ chưa có mã đó, nhờ vậy trang chủ đang trỏ tới mã của bộ thiệp Tết sẽ hiện thiệp ngay khi mẫu được xuất bản. Nếu máy chủ đã có mã đó thì mẫu mới được cấp mã khác, mẫu cũ giữ nguyên.
+- Mẫu nhập vào dạng bản nháp đang ẩn; Admin mở "Thiết kế thiệp" kiểm tra rồi mới xuất bản. Ảnh hoặc nhạc tự tải lên không đi kèm file JSON: mẫu dùng chúng bị từ chối, kèm số tệp còn thiếu.
 
 **Các commit gần nhất trên `main`:**
 
+- `105064e` - feat(admin): import card templates from a JSON file in the studio catalog (2026-12-30)
 - `f58737c` - test(session): drop design writes at the test server while discarding offline edits (2026-12-29)
 - `9f39006` - Merge pull request #110 from GNAUQ153/redesign-ui-tet-2027 (2026-12-29)
 - `c877807` - Revert "Update Tet 2027 hero section" (2026-12-29)
 - `924b344` - Update Tet 2027 hero section (2026-12-29)
 - `0520b39` - chore(css): remove unread custom properties, query-only classes and a flaky asset audit race (2026-12-29)
-- `494e42a` - test(session): leave the page instead of closing the tab when discarding offline edits (2026-12-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

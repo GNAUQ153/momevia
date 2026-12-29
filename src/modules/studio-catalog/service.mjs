@@ -1,5 +1,6 @@
 import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
 import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
+import { retiredReferenceStickers } from '../../../web/js/shared/card-studio/reference-stickers.js';
 import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
@@ -33,6 +34,10 @@ const legacyStickerIds = new Set(STICKER_IDS);
 // Nền/hoa văn da đã gỡ: Admin không còn thấy hay quản lý, kể cả khi kho dữ liệu còn bản ghi cũ.
 const retiredResource = item => item?.kind === 'resource' && ['pattern', 'background'].includes(item.draft?.resourceType) &&
   isRetiredPrint(item.draft?.definition?.token);
+const retiredStickerIds = new Set(retiredReferenceStickers.map(sticker => sticker.id));
+const retiredCatalogItem = item => retiredResource(item) ||
+  (item?.kind === 'sticker' && retiredStickerIds.has(item.id)) ||
+  (item?.kind === 'topic' && item.id === 'cutout-lunar-new-year');
 const compare = (a, b) => a.order - b.order || a.id.localeCompare(b.id);
 const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
 const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
@@ -123,7 +128,7 @@ export function createStudioCatalog({
     const seed = baseline.get(catalogKey(kind, id));
     await ready(connection);
     const item = repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
-    return retiredResource(item) ? null : item;
+    return retiredCatalogItem(item) ? null : item;
   }
 
   async function all(kind) {
@@ -131,7 +136,7 @@ export function createStudioCatalog({
     const items = new Map((kind ? defaults.filter(item => item.kind === kind) : defaults)
       .map(item => [catalogKey(item.kind, item.id), item]));
     if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), repairSeedItem(item));
-    return [...items.values()].filter(item => !retiredResource(item));
+    return [...items.values()].filter(item => !retiredCatalogItem(item));
   }
 
   async function mutate(actor, kind, id, expectedRevision, change) {
@@ -141,7 +146,7 @@ export function createStudioCatalog({
       const saved = await tx.item(kind, id);
       const seed = baseline.get(key);
       const current = repairSeedItem(saved ?? seed);
-      if (retiredResource(current)) throw notFound();
+      if (retiredCatalogItem(current)) throw notFound();
       if ((current?.revision ?? 0) !== expectedRevision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
       const { patch, action, reason } = await change(current, tx);
       const updatedAt = new Date(now()).toISOString();
@@ -170,7 +175,7 @@ export function createStudioCatalog({
   return {
     ready,
     setAssets,
-    // Mẫu mới mở theo loại admin chọn ở popup (như phía người dùng): Studio dựng sẵn thiệp chúc hoặc thiệp mời.
+    // Mẫu mới bắt đầu từ trang trắng theo loại thiệp đã chọn.
     // sourceId: bộ admin chọn ở Khám phá ("Dùng bộ này"); mẫu mới dựng sẵn từ nội dung của bộ đó, bộ gốc giữ nguyên.
     async openSetEditor(actor, id, locale, allowNew, mode = 'greeting', sourceId = null) {
       requireAdminPermission(actor, 'content');

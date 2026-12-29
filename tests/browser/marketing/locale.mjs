@@ -104,7 +104,7 @@ export async function runLocaleBrowser(base) {
     });
     assert.equal(
       (await homeHeading.innerText()).replace(/\s+/g, ' ').trim(),
-      `${en['home.landing.title']} ${en['home.landing.emphasis']}`,
+      en['home.tet.title'].replace(/\s+/g, ' '),
     );
     await capture(page, 'locale-home-en-desktop.png');
     // Khám phá giờ là trang bộ thiết kế của Card Studio, dịch theo ngôn ngữ đang chọn.

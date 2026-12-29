@@ -3,21 +3,21 @@ import { cardStudioAssetIds, cardTemplate, createCardDesign, createCatalogCard }
 import { serverText } from '../../shared/locale.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { catalogError } from './validation.mjs';
-import { adminStarterTemplates } from '../../../web/js/shared/card-studio/templates/admin-starters.js';
 
 export function setEditorView(item, locale) {
   const { definition, mode, name } = item.draft;
   const copy = key => serverText(locale, key);
-  const document = createDocument({ presetId: 'envelope-basic', localize: copy });
-  const starter = item.revision === 0 && !definition ? adminStarterTemplates[mode] : null;
+  const document = createDocument({ presetId: definition ? 'envelope-basic' : 'blank', localize: copy });
   document.cardStudio = definition
     ? createCatalogCard({ ...item.draft, id: item.id, revision: item.revision }, { copy })
-    : createCardDesign({ mode, templateId: starter, copy });
-  if (starter) {
-    document.cardStudio.templateId = null;
-    document.bindings.recipientName.value = copy('cardStudio.sample.recipient');
-    document.bindings.senderName.value = copy('cardStudio.sample.sender');
-    document.bindings.message.value = copy(mode === 'invitation' ? 'admin.studioCatalog.createDialog.invitationMessage' : 'cardStudio.sample.message');
+    : createCardDesign({ mode, copy });
+  if (!definition) {
+    const design = document.cardStudio;
+    design.background = { kind: 'solid', color: '#ffffff', accent: '#ffffff' };
+    if (mode === 'invitation') {
+      design.details.blocks = [];
+      design.event.rsvp = false;
+    }
   }
   if (definition?.authored) {
     document.bindings = structuredClone(definition.bindings);

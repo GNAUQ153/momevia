@@ -40,17 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Chặn API thiết kế bằng route (mục ngay dưới) vẫn chưa đủ: CI lại fail ở cùng bước. Khi gỡ tab, Playwright bỏ cả giả lập ngoại tuyến lẫn chặn route trong lúc trang còn đóng dở, nên trang nhận sự kiện `online` và lần lưu vẫn tới server.
-- Bước "xác nhận bỏ phần chưa lưu" giờ cho tab rời sang `about:blank`: vẫn qua cùng hộp `beforeunload` của trình duyệt, nhưng tab còn sống và ngoại tuyến tới khi đọc xong server. Sau đó mới đóng tab trống và bật mạng lại. Hành vi của app không đổi.
+- Gỡ khoảng 300 dòng CSS trên 19 file: 50 biến CSS khai báo mà không nơi nào đọc (nhóm `--hz-*` của hero cũ, alias cũ như `--yellow`, `--peach`, `--cream-deep`, `--layout-hero-*`, `--layout-card-gap*`, `--editor-ux-*`, `--resource-*`), `@keyframes gentle-float` và `gift-image-loading`.
+- Gỡ CSS cho class mà code chỉ tìm (`querySelector`, `closest`) chứ không bao giờ gán: runtime thiệp cũ (`gift-runtime-interaction`, `gift-runtime-photo-frame`, `gift-candle-flame`, `gift-control-illustration`, `gift-scene-body`) và hộp hồi âm cũ `cs-reply-dialog`. Gỡ rule `[data-event-equivalent]` vì không còn phần tử nào mang thuộc tính này.
+- Xóa `role-workspace.css` (chỉ còn khai báo hai biến không ai đọc), cùng link trong `index.html`, tên trong danh sách gói CSS và test chỉ đọc một đoạn đã không còn trong file đó. Class `.role-workspace` vẫn được các file khác dùng.
+- Giữ các token thuộc thang của hệ thiết kế dù chưa trang nào dùng (`--color-pink`, `--color-peach`, `--type-caption`, `--type-line-display`, `--radius-xl`, `--space-16`, `--space-18`) vì test hệ token khóa chúng.
 
 **Các commit gần nhất trên `main`:**
 
+- `0520b39` - chore(css): remove unread custom properties, query-only classes and a flaky asset audit race (2026-12-29)
 - `494e42a` - test(session): leave the page instead of closing the tab when discarding offline edits (2026-12-29)
 - `063197f` - test(session): block the designs API at the network while a confirmed dirty tab closes (2026-12-29)
 - `5afa01f` - chore(css): remove styles for the old editor, login modal and variants no code creates (2026-12-29)
 - `0735e79` - Merge pull request #108 from GNAUQ153:feat/marketing-admin-cleanup-20261229 (2026-12-29)
 - `d6e69b2` - test(session): read the server while offline before reconnecting after a confirmed tab close (2026-12-29)
-- `3683b4d` - chore(css): remove styles for the pre-Card Studio editor, legacy runtime and builder (2026-12-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

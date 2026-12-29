@@ -59,6 +59,25 @@ jobs:
           npm run test:architecture:legacy
           npm run demo:web -- --port 4111 --prepare
 
+  # Các test tự dựng fixture riêng (chia sẻ, phiên làm việc, hỗ trợ, kiểm duyệt, chế độ tối, trình đọc thiệp),
+  # tách job để không kéo dài job browser chính.
+  standalone:
+    name: Standalone browser and store checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:standalone
+
   canvas-mysql:
     name: Canvas / MySQL 8.4
     runs-on: ubuntu-latest
@@ -101,10 +120,22 @@ jobs:
       - run: node tests/integration/auth-email-verification.mjs --mysql
       # Bảng Thiệp đã gửi ở trang quản trị: lọc, sắp xếp, cỡ trang và số đếm theo trạng thái chạy trên MySQL thật.
       - run: node tests/integration/published-card-edits.mjs --mysql
+      # Hai unit test chỉ chạy trên MySQL thật; mỗi test một schema mới vì test tài khoản cần schema chưa có admin.
+      - name: MySQL-only unit regressions (admin accounts, resource references)
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
+          MYSQL_USER: root
+          MYSQL_PASSWORD: momevia-ci-fixture
+        run: |
+          MYSQL_DATABASE=momevia_accounts_qa_admin node database/scripts/mysql-migrate.mjs
+          MYSQL_DATABASE=momevia_accounts_qa_resources node database/scripts/mysql-migrate.mjs
+          MYSQL_DATABASE=momevia_accounts_qa_admin TEST_ADMIN_ACCOUNTS_MYSQL=1 node --test tests/unit/identity/accounts/admin-accounts.test.mjs
+          MYSQL_DATABASE=momevia_accounts_qa_resources TEST_ADMIN_RESOURCES_MYSQL=1 node --test tests/unit/studio/catalog/admin-studio-resources.test.mjs
 
   package:
     name: Verified release package
-    needs: [test, canvas-mysql]
+    needs: [test, canvas-mysql, standalone]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     runs-on: ubuntu-latest
     timeout-minutes: 10

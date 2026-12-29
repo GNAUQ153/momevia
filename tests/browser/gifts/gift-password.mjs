@@ -15,7 +15,7 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await manual.click();
   await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
   await page.locator('.cs-studio [data-editor-action="publish"]').click();
-  const passwordDialog = page.getByRole('dialog', { name: 'Quyền truy cập', exact: true });
+  const passwordDialog = page.getByRole('dialog', { name: 'Xuất bản thiệp', exact: true });
   await passwordDialog.locator('[name="delivery-mode"][value="single"]').check();
   const protection = passwordDialog.getByRole('checkbox', { name: 'Đặt mật khẩu' });
   assert.equal(await protection.isChecked(), false);

@@ -1,7 +1,7 @@
 import { selectMarkup } from '../../ui/select.js';
 import { fieldMarkup as field, inputMarkup } from '../../ui/controls.js';
 import { escapeHtml as e } from '../../core/api.js';
-import { attr, currentLocale, t, text } from '../../core/i18n.js';
+import { attr, currentLocale, message, t, text } from '../../core/i18n.js';
 import { trapDialog } from '../../ui/editor-dom.js';
 
 const path = '/designs/admin/studio-catalog';
@@ -21,7 +21,7 @@ const option = (value, label) => `<option value="${e(value)}">${label}</option>`
 function choiceField() {
   return `<fieldset data-upload-choose><legend>${copy('choose')}</legend>
     <div class="admin-resource-upload__lookup">
-      ${field(text('adminLibrary.search'), inputMarkup({ name: 'find', type: 'search', maxlength: 120 }))}
+      ${field(text('adminLibrary.search'), inputMarkup({ name: 'find', type: 'search', maxlength: 120, placeholder: message('adminLibrary.searchHint') }))}
       <button type="button" class="btn btn--outline" data-upload-find>${catalogCopy('search')}</button>
     </div>
     ${field(copy('destination'), selectMarkup({ name: 'itemId' }))}

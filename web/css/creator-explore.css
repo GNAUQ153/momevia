@@ -5,7 +5,6 @@
   min-width: 0;
   margin-block: 0 16px;
 }
-.creator-origins,
 .creator-discovery-social {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -44,11 +43,7 @@
   background: var(--color-lavender);
   border-color: var(--color-primary);
 }
-.creator-discovery .creator-origins button[aria-pressed="true"] {
-  background: var(--color-primary-hover);
-  border-color: transparent;
-  color: white;
-}
+
 .creator-discovery-search {
   justify-content: flex-start;
 }

@@ -1,7 +1,7 @@
 import { selectMarkup } from '../../ui/select.js';
 import { buttonMarkup, fieldMarkup, inputMarkup } from '../../ui/controls.js';
 import { escapeHtml } from '../../core/api.js';
-import { currentLocale, text } from '../../core/i18n.js';
+import { currentLocale, message, text } from '../../core/i18n.js';
 
 const endpoint = '/designs/admin/studio-featured';
 const locations = ['home', 'explore'];
@@ -37,7 +37,7 @@ export function mountAdminFeatured(host, { api }) {
       <button type="button" class="btn btn--outline" data-featured-refresh>${text('admin.payments.refresh')}</button>
       <button type="button" class="btn btn--dark" data-featured-new disabled>${copy('new')}</button></div></header>
     <form data-featured-filter class="admin-filter-bar">
-      ${fieldMarkup(copy('filter'), inputMarkup({ name: 'q', type: 'search', maxlength: 100 }))}
+      ${fieldMarkup(copy('filter'), inputMarkup({ name: 'q', type: 'search', maxlength: 100, placeholder: message('admin.featured.filterHint') }))}
       ${buttonMarkup({ class: 'btn btn--outline', type: 'submit' }, copy('apply'))}
     </form>
     <div data-featured-list aria-live="polite"></div>

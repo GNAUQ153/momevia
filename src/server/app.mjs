@@ -213,6 +213,7 @@ async function assembleHttpApp(
     giftService: gifts.service,
     designsRepository: designs.profile.mode === 'mysql' ? null : designs.repository,
     moderation: modules.support.moderation,
+    catalog: studioCatalog,
   }));
   modules.cardPlans.close = () => cardPlans.service.close();
   // Đơn payOS quá hạn thanh toán (10 phút) được đối soát và đóng tự động mỗi phút.

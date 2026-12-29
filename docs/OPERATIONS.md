@@ -151,6 +151,10 @@ Nếu muốn thêm nhận xét, cấu hình `OPS_REPORT_AI_ENABLED=true` và `AN
 
 ### Kiểm tra và đóng gói
 
+CI chạy `npm run test:standalone`, bao gồm `tests/integration/auth/auth-dark-style.mjs`, `tests/integration/admin-qa/support-conversations.mjs` với dữ liệu JSON và `tests/browser/workspace/support-conversations.mjs`. Kiểm thử hỗ trợ dùng dịch vụ thư giả lập, không gửi thư thật.
+
+`tests/unit/media/local-video.test.mjs` kiểm tra profile, dữ liệu, tham chiếu và trạng thái video mặc định tắt. Video chỉ bật khi `LOCAL_VIDEO_QA_ENABLED=true`, ngoài production và với lưu trữ JSON.
+
 [Workflow CI/CD](../.github/workflows/ci.yml) quy định các bước cho từng môi trường. Khi chạy kiểm tra kiến trúc hoặc trình duyệt trên máy, bỏ biến `MOMEVIA_DATA_DIR` kế thừa để bộ kiểm tra dùng kho tạm riêng.
 
 | Tình huống | Lệnh chạy theo thứ tự |

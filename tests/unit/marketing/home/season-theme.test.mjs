@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activeSeason, adventDay, christmasCountdown, upcomingOccasions } from '../../../../web/js/features/marketing/season-theme.js';
-import { seasonCampaign, mountSeasonCampaign } from '../../../../web/js/features/marketing/season-campaign.js';
+import { activeSeason, seasonCampaign } from '../../../../web/js/features/marketing/season-theme.js';
 
 test('chiến dịch chuyển mùa theo ngày Việt Nam và không thay đổi quyền của thiệp', () => {
   for (const [date, expected] of [
@@ -22,17 +21,6 @@ test('lịch Tết theo năm và Valentine có ưu tiên trong ngày giao mùa',
   assert.equal(seasonCampaign(new Date('2028-01-07T02:00:00Z')), 'newYear');
   assert.equal(seasonCampaign(new Date('2028-01-16T02:00:00Z')), 'tet');
   assert.equal(seasonCampaign(new Date('2028-02-11T02:00:00Z')), 'everyday');
-  assert.equal(adventDay(new Date('2026-11-30T16:59:59Z')), 0);
-  assert.equal(adventDay(new Date('2026-11-30T17:00:00Z')), 1);
-  assert.deepEqual(christmasCountdown(new Date('2026-12-24T16:58:01Z')), { days: 0, hours: 0, minutes: 2 });
-  assert.deepEqual(christmasCountdown(new Date('2026-12-24T17:00:00Z')), { days: 0, hours: 0, minutes: 0 });
-});
-
-test('rời route trước khi mount không tạo hiệu ứng hay trình nghe sự kiện', () => {
-  const controller = new AbortController();
-  controller.abort();
-  const root = { querySelector: () => ({}) };
-  assert.equal(typeof mountSeasonCampaign(root, { signal: controller.signal }), 'function');
 });
 
 test('ngày phụ nữ, Trung thu (âm lịch) và 20/11 có mùa riêng, ưu tiên hơn mùa Giáng sinh', () => {
@@ -49,19 +37,6 @@ test('ngày phụ nữ, Trung thu (âm lịch) và 20/11 có mùa riêng, ưu ti
     ['2026-11-20T16:59:59Z', 'teachersDay'],
     ['2026-11-20T17:00:00Z', 'christmas'],
   ]) assert.equal(seasonCampaign(new Date(date)), expected, date);
-});
-
-test('lịch dịp sắp tới đếm ngày theo giờ Việt Nam và sắp dịp gần nhất lên đầu', () => {
-  const list = upcomingOccasions(new Date('2026-12-02T02:00:00Z'));
-  assert.deepEqual(list.slice(0, 3).map(({ id, date, days }) => [id, date, days]), [
-    ['christmas', '2026-12-25', 23],
-    ['newYear', '2027-01-01', 30],
-    ['tet', '2027-02-06', 66],
-  ]);
-  assert.equal(list.length, 8);
-  assert.equal(new Set(list.map(item => item.id)).size, 8);
-  const today = upcomingOccasions(new Date('2027-02-13T17:30:00Z'))[0];
-  assert.deepEqual([today.id, today.days], ['valentine', 0]);
 });
 
 test('xem trước mùa chỉ có hiệu lực trên máy phát triển', () => {

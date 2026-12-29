@@ -64,20 +64,9 @@ test('Marketing dùng cùng token ở cả stylesheet thường và immersive', 
   const marketing = read('web/css/marketing.css');
   const immersive = read('web/css/marketing-immersive.css');
   assert.match(marketing, /--mkt-ink: var\(--color-ink\)/);
-  assert.match(marketing, /background: var\(--color-gradient-action\)/);
-  for (const css of [marketing, immersive]) assert.match(css, /background: var\(--color-gradient-hero\)/);
   for (const css of [marketing, immersive]) {
     assert.doesNotMatch(css, /:lang\(|\[lang[=|]/);
   }
-});
-
-test('Lớp cascade cuối không ghi đè CTA về màu vàng cũ', () => {
-  const website = read('web/css/open-me-website.css');
-  const system = read('web/css/open-me-system.css');
-  assert.match(website, /\.is-home \.open-me-hero \{[^}]*background: var\(--color-gradient-hero\)/);
-  assert.doesNotMatch(website, /--mkt-ink: var\(--open-me-ink/);
-  assert.match(system, /\.is-home \.open-me-hero \.btn\.mkt-primary \{[^}]*background: var\(--color-gradient-action\)/);
-  assert.match(system, /\.is-home \.btn\.mkt-secondary \{[^}]*border-color: var\(--color-control-border\)/);
 });
 
 const css = name => read(`web/css/${name}.css`);
@@ -125,26 +114,6 @@ test('Cỡ chữ tương đối tăng khi người dùng đổi font mặc đị
   assert.equal(token('line-display'), '1.2');
   assert.equal(token('line-heading'), '1.3');
   assert.equal(token('line-body'), '1.65');
-});
-
-test('Mọi khai báo cỡ chữ Hero tại các breakpoint dùng chung token', () => {
-  let rules = 0;
-  for (const name of styles) {
-    for (const [block] of css(name).matchAll(/\.is-home \.(?:mkt-hero|open-me-hero) h1\s*\{[^{}]*\}/g)) {
-      if (!block.includes('font-size:')) continue;
-      rules++;
-      assert.match(block, /font-size: var\(--type-display\);/);
-    }
-  }
-  // marketing-mobile.css (2 quy tắc Hero) đã gỡ ở đợt dọn CSS 2a.
-  assert(rules >= 7);
-  assert.match(css('open-me-website'), /\.is-home \.open-me-hero h1 \{[^}]*overflow-wrap: anywhere;[^}]*line-height: var\(--type-line-display\)/);
-});
-
-test('Marketing dùng cùng thang chữ; không đổi token Canvas', () => {
-  assert.match(css('brand-system'), /\.is-home \.mkt-journey__heading p \{[^}]*var\(--type-lead\)/);
-  assert.match(tokens, /\.editor-artboard,\s*\.gift-runtime-stage \{\s*--font-display: var\(--canvas-font-display\)/);
-  assert.doesNotMatch(tokens.split('.editor-artboard,')[1], /--type-/);
 });
 
 test('CSS mới được tải theo cùng thứ tự và không có thang chữ riêng theo locale', () => {

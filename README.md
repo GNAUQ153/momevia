@@ -40,17 +40,16 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trên MySQL, thiệp không có khóa `revokedAt` trong payload bị loại khỏi bộ lọc "Đang mở" và "Hết hạn" ở `/admin/gifts`: `JSON_TYPE` của khóa vắng mặt là NULL nên `NOT revoked` cũng thành NULL. Lỗi có từ trước; số đếm mới theo trạng thái làm lộ ra (Đang mở hiện 0). Điều kiện "đã thu hồi" nay quy NULL về chuỗi rỗng.
-- Bước CI mới chạy test tích hợp Thiệp đã gửi trên MySQL đã bắt được lỗi này; chế độ JSON không bị.
+- `session-activity.mjs`: ở bước đóng tab có phần chưa lưu khi đang mất mạng, test từng bật mạng ngay sau khi tab báo đã đóng. Trên máy CI, tab đóng dở vẫn kịp nhận sự kiện có mạng và tự lưu phần đã bỏ, làm job test độc lập hỏng hai lần liền. Nay test đọc server lúc còn ngoại tuyến, chờ tab huỷ hẳn rồi mới bật mạng và đọc lại.
 
 **Các commit gần nhất trên `main`:**
 
-- `25eb37a` - fix(admin): keep never-revoked gifts in the active and expired filters on MySQL (2026-12-27)
-- `2bd267d` - feat(admin): turn sent gifts into a sortable data table with status counts and page sizes (2026-12-27)
-- `c3e0434` - feat(share): drop the story illustration and add a one-line lead to the story section (2026-12-27)
-- `d59408b` - feat(share): drop the cover PNG download and move card editing into the share actions row (2026-12-27)
-- `853eda9` - feat(share): line up the story footer with the QR and streamline the share page actions (2026-12-27)
-- `8d4945f` - fix(share): lower the story QR card and shrink the QR on every layout (2026-12-27)
+- `d6e69b2` - test(session): read the server while offline before reconnecting after a confirmed tab close (2026-12-29)
+- `3683b4d` - chore(css): remove styles for the pre-Card Studio editor, legacy runtime and builder (2026-12-29)
+- `4420caf` - ci: run standalone browser and store tests and the MySQL-only unit tests (2026-12-28)
+- `5532623` - chore(css): remove selectors for the retired marketing hero and season effects (2026-12-28)
+- `3cc832a` - chore: remove the unused season campaign module and stale tests (2026-12-28)
+- `d371983` - feat(studio): regroup the publish dialog and let senders reveal the card password (2026-12-28)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

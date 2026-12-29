@@ -1,12 +1,14 @@
-// Bảng điều khiển quản trị: số liệu chính, doanh thu Gói thiệp và thiệp gửi theo ngày (giờ Việt Nam), việc cần xử lý.
+// Bảng điều khiển quản trị: số liệu chính, doanh thu Gói thiệp và thiệp gửi theo ngày (giờ Việt Nam), việc cần xử lý
+// và top mục kho (bộ thiết kế, sticker, tài nguyên, chủ đề) được dùng nhiều nhất trong thiệp đã gửi.
 // Mỗi biểu đồ một chuỗi, một trục; chạm/rê vào cột để xem số, bảng dữ liệu luôn có sẵn bên dưới.
 import { escapeHtml as e } from '../../core/api.js';
 import { currentLocale, formatCurrency, moneyText, text, t } from '../../core/i18n.js';
 import { localeTag } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
-import { catalogSummary, overviewMetric } from './admin-workspace.js';
+import { overviewMetric } from './admin-workspace.js';
 
 const PERIODS = [7, 30, 90];
+const USAGE_KINDS = ['set', 'sticker', 'resource', 'topic'];
 
 function number(value) {
   return new Intl.NumberFormat(localeTag(currentLocale())).format(value ?? 0);
@@ -84,7 +86,55 @@ function attention(overview, data) {
   </section>`;
 }
 
-function render(host, { overview, data, days, error }) {
+function usageName(entry) {
+  return entry.name?.[currentLocale()] || entry.name?.vi || entry.name?.en || entry.id;
+}
+
+function usageTime(iso) {
+  return new Intl.DateTimeFormat(localeTag(currentLocale()), { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso));
+}
+
+// Danh sách xếp hạng 1–10: thanh ngang so với mục đứng đầu, số thiệp và tỉ lệ trên tổng thiệp đã gửi ghi bằng chữ.
+function usageBody(usage, kind) {
+  if (usage === undefined) return `<p role="status">${text('admin.workspace.metricLoading')}</p>`;
+  if (!usage) return `<p role="status">${text('admin.workspace.metricUnavailable')}</p>`;
+  const rows = usage[kind] ?? [];
+  const max = Math.max(1, ...rows.map(row => row.count));
+  const list = rows.length ? `<ol class="admin-usage__list">${rows.map(row => {
+    const name = e(usageName(row));
+    const meta = row.removed ? text('admin.dashboard.usage.removed')
+      : kind === 'resource' && row.resourceType ? text('admin.studioCatalog.resource.' + row.resourceType) : '';
+    const share = usage.gifts ? Math.round(row.count / usage.gifts * 100) : 0;
+    // Mục có thiệp nhưng làm tròn ra 0% ghi "Dưới 1%" để không hiểu nhầm là chưa ai dùng.
+    const shareText = share === 0 && row.count > 0 ? text('admin.dashboard.usage.shareUnder') : text('admin.dashboard.usage.share', { percent: share });
+    return `<li class="admin-usage__row">
+      <span class="admin-usage__name">${row.removed ? `<span>${name}</span>`
+        : `<a href="/admin/studio-catalog?kind=${kind}&amp;q=${encodeURIComponent(row.id)}" data-link>${name}</a>`}${meta ? `<small>${meta}</small>` : ''}</span>
+      <span class="admin-usage__value"><strong>${text('admin.dashboard.usage.count', { count: { format: 'number', value: row.count } })}</strong>
+        <small>${shareText}</small></span>
+      <span class="admin-usage__bar" data-ratio="${(row.count / max).toFixed(4)}" aria-hidden="true"><span></span></span>
+    </li>`;
+  }).join('')}</ol>` : `<p class="admin-usage__empty">${text('admin.dashboard.usage.empty')}</p>`;
+  return `${list}<p class="admin-usage__note">${text('admin.dashboard.usage.basis', { count: { format: 'number', value: usage.gifts }, time: usageTime(usage.computedAt) })}
+    ${kind === 'topic' ? ' ' + text('admin.dashboard.usage.topicNote') : ''}</p>`;
+}
+
+function usagePanel(usage, kind) {
+  return `<section class="admin-dashboard__panel admin-usage" data-usage>
+    <div class="admin-usage__head"><h2>${text('admin.dashboard.usage.title')}</h2>
+      <div class="admin-segmented" role="group" aria-label="${e(t('admin.dashboard.usage.kinds'))}">
+        ${USAGE_KINDS.map(value => `<button type="button" data-usage-kind="${value}" aria-pressed="${value === kind}">${text('admin.studioCatalog.kind.' + value)}</button>`).join('')}
+      </div></div>
+    <div data-usage-body aria-live="polite">${usageBody(usage, kind)}</div>
+  </section>`;
+}
+
+// CSP không cho thuộc tính style trong HTML: độ dài thanh đặt qua CSSOM.
+function applyUsageBars(root) {
+  for (const bar of root.querySelectorAll('.admin-usage__bar[data-ratio]')) bar.style.setProperty('--value', bar.dataset.ratio);
+}
+
+function render(host, { overview, data, days, error, usage, usageKind }) {
   const totals = data?.totals;
   // Lượt đăng nhập chỉ có từ khi chạy migration 040; trước đó máy chủ trả null.
   const loginsReady = Number.isSafeInteger(totals?.loginUsers);
@@ -129,7 +179,7 @@ function render(host, { overview, data, days, error }) {
     </div>${seriesTable(rows, loginsReady, creatorsReady)}` : ''}
     <div class="admin-dashboard__grid">
       ${attention(overview, data)}
-      <section class="admin-dashboard__panel"><h2>${text('admin.workspace.studio')}</h2>${catalogSummary(overview ? overview.catalog : undefined)}</section>
+      ${usagePanel(usage, usageKind)}
     </div>
   </section>`;
   // CSP không cho thuộc tính style trong HTML: đặt biến CSS qua CSSOM.
@@ -138,6 +188,7 @@ function render(host, { overview, data, days, error }) {
     figure.style.setProperty('--bars', figure.dataset.bars);
   }
   for (const bar of host.querySelectorAll('.admin-chart__bar[data-ratio]')) bar.style.setProperty('--value', bar.dataset.ratio);
+  applyUsageBars(host);
 }
 
 // Chú thích nổi theo cột: rê chuột, chạm hoặc dùng phím mũi tên trong một biểu đồ.
@@ -192,8 +243,23 @@ export function mountAdminDashboard(host, { api }) {
   let days = 30;
   let overview;
   let pending;
-  render(host, { days });
+  // Top mục dùng nhiều nhất không phụ thuộc khoảng ngày: tải một lần, hiện khi có (lần đầu máy chủ phải đọc mọi thiệp).
+  let usage;
+  let usageKind = USAGE_KINDS[0];
+  const showUsage = () => {
+    const body = host.querySelector('[data-usage-body]');
+    if (!body) return;
+    body.innerHTML = usageBody(usage, usageKind);
+    applyUsageBars(body);
+    for (const button of host.querySelectorAll('[data-usage-kind]')) button.setAttribute('aria-pressed', String(button.dataset.usageKind === usageKind));
+  };
+  render(host, { days, usage, usageKind });
   bindCharts(host, life.signal);
+  void api.get('/designs/admin/dashboard/catalog-usage', { signal: life.signal }).catch(() => null).then(value => {
+    if (life.signal.aborted) return;
+    usage = value ?? null;
+    showUsage();
+  });
   async function load() {
     pending?.abort();
     pending = new AbortController();
@@ -204,9 +270,15 @@ export function mountAdminDashboard(host, { api }) {
     ]);
     if (signal.aborted) return;
     overview = summary.value ?? { accounts: null, support: null, queues: null, catalog: null };
-    render(host, { overview, data: dashboard.value ?? null, days, error: dashboard.status === 'rejected' });
+    render(host, { overview, data: dashboard.value ?? null, days, error: dashboard.status === 'rejected', usage, usageKind });
   }
   host.addEventListener('click', event => {
+    const kind = event.target.closest('[data-usage-kind]');
+    if (kind) {
+      usageKind = kind.dataset.usageKind;
+      showUsage();
+      return;
+    }
     const period = event.target.closest('[data-period]');
     if (!period || Number(period.dataset.period) === days) return;
     days = Number(period.dataset.period);

@@ -1,7 +1,6 @@
 import { attr, t, text } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../core/api.js';
 import { icon } from '../../ui/icons.js';
-import { catalogPricingVisible } from '../admin-pricing.js';
 
 const primaryRoutes = [
   { href: '/admin', labelKey: 'admin.workspace.overview', iconName: 'bar-chart' },
@@ -235,21 +234,6 @@ function overviewMetric(label, count) {
     <dt>${text(label)}</dt>
     <dd class="admin-overview__metric-value">${value}</dd>
   </div>`;
-}
-
-export function catalogSummary(catalog) {
-  if (!catalog) return `<p role="status">${text(catalog === null ? 'admin.workspace.metricUnavailable' : 'admin.workspace.metricLoading')}</p>`;
-  const columns = [
-    ['total', 'admin.workspace.totalItems', ''], ['draft', 'admin.studioCatalog.status.draft', '&amp;status=draft'],
-    ['published', 'admin.studioCatalog.status.published', '&amp;status=published'], ['hidden', 'admin.studioCatalog.status.hidden', '&amp;status=hidden'],
-    ...(catalogPricingVisible ? [['unset', 'admin.studioCatalog.priceUnset', '&amp;pricing=unset']] : []),
-  ];
-  return `<div class="admin-overview-catalog"><table><thead><tr><th scope="col">${text('admin.studioCatalog.kind')}</th>
-    ${columns.map(([, key]) => `<th scope="col">${text(key)}</th>`).join('')}</tr></thead>
-    <tbody>${['set','sticker','resource','topic'].map(kind => `<tr><th scope="row">${text('admin.studioCatalog.kind.' + kind)}</th>
-      ${columns.map(([key, title, query]) => `<td>${catalog[kind][key] == null ? '–' :
-        `<a href="/admin/studio-catalog?kind=${kind}${query}" data-link><span class="visually-hidden">${text('admin.studioCatalog.kind.' + kind)} · ${text(title)} </span>${catalog[kind][key]}</a>`}</td>`).join('')}
-    </tr>`).join('')}</tbody></table></div>`;
 }
 
 // Giữ cho mã cũ gọi trực tiếp: tổng quan tối giản khi bảng điều khiển chưa tải.

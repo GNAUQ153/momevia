@@ -80,12 +80,7 @@
 .footer-contact:hover {
   color: var(--purple);
 }
-.dashboard-heading__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
+
 /* Tính năng hỗ trợ và cuộn về đầu trang. */
 .site-tools {
   position: fixed;
@@ -419,9 +414,6 @@ body:has(.support-inbox) .floating-tool--support {
   }
   .dialog:has(.support-modal) {
     padding: 26px 20px;
-  }
-  .dashboard-heading__actions {
-    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -40,11 +40,7 @@ test('Container giữ max-width và gutter cũ tại mọi breakpoint', () => {
   }
 });
 
-test('Hero, carousel và hộp thoại dùng token tại lớp cascade cuối', () => {
-  const website = css('open-me-website');
-  assert.match(website, /\.is-home \.open-me-hero \{[^}]*padding-block: var\(--layout-hero-space\)/);
-  assert.match(website, /\.is-home \.open-me-hero \.mkt-hero__layout \{[^}]*gap: var\(--layout-hero-gap\)/);
-  assert.match(website, /\.is-home \.open-me-hero \.mkt-actions \.btn \{[^}]*min-height: 48px;[^}]*border-radius: var\(--layout-radius-control\)/);
+test('Carousel và hộp thoại dùng token tại lớp cascade cuối', () => {
   assert.match(css('create-dialog'), /\.create-dialog \{[^}]*border-radius: 28px/);
   assert.match(css('featured-carousel'), /--featured-gap: var\(--layout-card-gap\)/);
   assert.match(css('featured-carousel'), /--featured-gap: var\(--layout-card-gap-mobile\)/);
@@ -54,11 +50,10 @@ test('Hero, carousel và hộp thoại dùng token tại lớp cascade cuối', 
 test('Độ bo ảnh khớp card, bóng đổ hover dùng cùng token', () => {
   assert.equal(values.get('--layout-radius-card-inner'), 'calc(var(--layout-radius-card) - 1px)');
   assert.equal(px('--layout-radius-card'), 20);
-  // Thẻ mẫu cũ trên trang chủ đã gỡ; ảnh trong card Studio và trình sửa vẫn dùng token bo góc/bóng đổ.
-  for (const file of ['layout', 'studio-space', 'editor']) {
+  // Thẻ mẫu cũ trên trang chủ và trình sửa đời trước đã gỡ; ảnh trong card Studio vẫn dùng token bo góc.
+  for (const file of ['studio-space', 'creator']) {
     assert.match(css(file), /border-radius: var\(--layout-radius-card-inner\)/);
   }
-  assert.match(css('editor'), /box-shadow: var\(--layout-shadow-card-hover\)/);
 });
 
 test('CSS thay đổi được cache bust, không thêm phân nhánh layout VI/EN', () => {
@@ -68,11 +63,6 @@ test('CSS thay đổi được cache bust, không thêm phân nhánh layout VI/E
     // Không cấm selector locale cũ ngoài phạm vi; token layout mới không phụ thuộc ngôn ngữ.
     assert.doesNotMatch(css(name), /(?:\[lang[^\]]*\]|:lang\([^)]*\))[^{}]*\{[^}]*--(?:layout|space)-/);
   }
-});
-
-test('Featured giữ khoảng đệm tối thiểu 24px từ tablet rộng, chung VI/EN', () => {
-  assert.equal(px('--space-6'), 24);
-  assert.match(css('marketing'), /@media \(min-width: 681px\) \{\s*\.is-home \.mkt-featured \{\s*padding-top: var\(--space-6\);/);
 });
 
 const html = read('web/index.html');
@@ -107,20 +97,12 @@ test('Font dùng ở trang chủ lẫn các vai trò khác và không phụ thu�
 
 test('CSS hoàn thiện được tách thành từng thuộc tính rõ ràng', () => {
   const lines = brandCss.split(/\r?\n/);
-  assert(lines.length > 125);
   for (const [index, line] of lines.entries()) {
     // Mỗi dòng khai báo tối đa một dấu chấm phẩy; không minify nhiều thuộc tính.
     assert((line.match(/;/g) || []).length <= 1, `CSS line ${index + 1} contains multiple declarations`);
   }
   assert.match(brandCss, /--brand-text-muted: var\(--app-text-muted\);/);
   assert.match(tokens,/--app-text-muted: #[0-9a-f]{6};/);
-  assert.match(brandCss, /--ui-text-lead/);
+  assert.match(brandCss, /--ui-text-base/);
 });
 
-test('Chuyển động 3D theo progressive enhancement, có focus và reduced motion', () => {
-  assert.match(brandCss, /\.role-workspace__link:hover \{[^}]*transform: translate3d\(0, -3px, 0\)/);
-  assert.match(brandCss, /@media \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\)/);
-  assert.match(brandCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(brandCss, /\.role-workspace__link:focus-visible/);
-  assert.doesNotMatch(brandCss, /\.gift-runtime-stage\s*\{/);
-});

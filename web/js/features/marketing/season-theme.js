@@ -42,9 +42,6 @@ function shiftDay(day, offset) {
   return new Date(Date.parse(day + 'T00:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
 }
 
-function dayDistance(from, to) {
-  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
-}
 
 export function seasonCampaign(date = new Date()) {
   const day = vietnamDay(date);
@@ -68,16 +65,6 @@ export function activeSeason(date = new Date(), view = globalThis) {
   return seasonCampaign(date);
 }
 
-/** Các dịp sắp tới (kể cả hôm nay), sắp theo số ngày còn lại. */
-export function upcomingOccasions(date = new Date()) {
-  const today = vietnamDay(date);
-  const year = Number(today.slice(0, 4));
-  return occasions.map(occasion => {
-    const candidates = occasion.dates ?? [year, year + 1].map(value => `${value}-${occasion.day}`);
-    const next = candidates.find(day => day >= today);
-    return next ? { ...occasion, date: next, days: dayDistance(today, next) } : null;
-  }).filter(Boolean).sort((first, second) => first.days - second.days);
-}
 
 export function seasonCatalogUrl(season, date = new Date()) {
   // Hai đợt dùng chung giao diện mùa nhưng có bộ thiệp theo ngày riêng.
@@ -85,18 +72,7 @@ export function seasonCatalogUrl(season, date = new Date()) {
   return occasions.some(occasion => occasion.id === id) ? '/explore?style=' + id : '/explore';
 }
 
-export function christmasCountdown(date) {
-  const year = vietnamDay(date).slice(0, 4);
-  const minutes = Math.max(0, Math.ceil((Date.parse(year + '-12-25T00:00:00+07:00') - date.getTime()) / 60000));
-  return { days: Math.floor(minutes / 1440), hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 };
-}
 
-export function adventDay(date) {
-  const day = vietnamDay(date).slice(5);
-  if (day < '12-01') return 0;
-  if (day > '12-24') return 24;
-  return Number(day.slice(3));
-}
 
 export function watchSeasonMotion(view, callback, { signal } = {}) {
   const media = ['(prefers-reduced-motion: reduce)', '(prefers-reduced-data: reduce)'].map(query => view.matchMedia(query));

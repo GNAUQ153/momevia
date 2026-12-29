@@ -70,6 +70,7 @@ try {
       if (route === 'register') {
         const met = page.locator('.auth-password-rules [data-met="true"]');
         assert.equal(await met.count(), 3);
+        // Màu đổi kèm transition (rất ngắn khi giảm chuyển động): chờ màu đổi xong rồi mới so.
         await page.waitForFunction(() => {
           const rule = globalThis.document.querySelector('.auth-password-rules [data-met="true"]');
           return rule && globalThis.getComputedStyle(rule).color === 'rgb(137, 231, 187)';
@@ -138,6 +139,7 @@ try {
     await page.locator('.cs-topbar .color-mode-toggle').click();
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
     assert((await snapshot()).equals(darkCard), 'Switching the interface palette must preserve the rendered card');
+    // Sticker nằm trong nhóm Thành phần; thiệp chính và phong thư mỗi phần có mục sticker riêng.
     for (const stage of ['card', 'envelope']) {
       await page.locator(`.cs-stage-tab[data-stage="${stage}"]`).click();
       const components = page.locator('.cs-rail__item[data-tab="components"]');
@@ -146,6 +148,7 @@ try {
       if (await back.isVisible()) await back.click();
       const target = page.locator(`[data-sub-tab="${stage}-stickers"]`);
       if (await target.getAttribute('aria-pressed') !== 'true') await target.click();
+      // Panel nhớ chủ đề đang xem khi đổi giữa thiệp chính và phong thư: chỉ bấm khi đang ở lưới danh mục.
       const animated = page.locator('[data-sticker-category="animated"]');
       if (await animated.isVisible()) await animated.click();
       assert.equal(await page.locator('.cs-sticker-results select').inputValue(), 'animated');

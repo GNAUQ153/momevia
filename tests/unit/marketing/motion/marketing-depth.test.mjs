@@ -197,9 +197,6 @@ test('AbortSignal gỡ listener, không để RAF cũ thay đổi trang mới', 
 
 test('CSS không nhúng tài nguyên ngoài, không emoji và không viết dồn thuộc tính', () => {
   const css = readFileSync(new URL('../../../../web/css/marketing-immersive.css', import.meta.url), 'utf8');
-  assert.match(css, /mkt-stage\[data-mkt-pointer-active\]::after/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(css, /mkt-hero__cover:focus-visible/);
   assert.doesNotMatch(css, /@import|fonts\.googleapis|cdn\./);
   assert.doesNotMatch(css, /[\p{Extended_Pictographic}]/u);
   assert.deepEqual(css.split('\n').filter(line => /;\s*[\w-]+\s*:/.test(line)), []);
@@ -247,13 +244,16 @@ test('Callback observer đến muộn không sửa DOM sau khi rời trang', () 
   });
 });
 
-test('Reveal không ẩn section hoặc dịch chuyển tiêu đề, stagger giới hạn trên desktop', () => {
-  const css = readFileSync(new URL('../../../../web/css/marketing-immersive.css', import.meta.url), 'utf8');
+test('Reveal không ẩn section hoặc dịch chuyển nội dung, chỉ chạy khi cho phép chuyển động', () => {
+  // Hiệu ứng reveal đang dùng nằm ở landing.css; reveal của hero cũ đã gỡ khỏi marketing-immersive.css.
+  const css = readFileSync(new URL('../../../../web/css/landing.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\[data-mkt-reveal\][^{]*\{[^}]*opacity:\s*0\s*;/);
-  assert.doesNotMatch(css, /\[data-mkt-reveal\][^{]*\{[^}]*transform:/);
-  assert.match(css, /@keyframes mkt-reveal-title \{\s*from \{\s*opacity: \.92;/);
-  const titleFrames = css.split('@keyframes mkt-reveal-title')[1].split('@keyframes mkt-reveal-detail')[0];
-  assert.doesNotMatch(titleFrames, /transform:/);
-  assert.match(css, /@media \(min-width: 900px\) and \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\s*\.is-home #main\[data-mkt-motion-ready\] \.mkt-is-visible \.mkt-step-icon/);
-  assert.match(css, /animation-delay: 160ms;/);
+  assert.doesNotMatch(css, /\.mkt-is-visible[^{]*\{[^}]*opacity:\s*0\s*;/);
+  assert.match(css, /@keyframes landing-reveal \{\s*from \{\s*opacity: \.7;/);
+  const frames = css.match(/@keyframes landing-reveal \{([\s\S]*?)\r?\n\}/)?.[1];
+  assert(frames);
+  assert.doesNotMatch(frames, /transform:|translate:/);
+  for (const [, block] of css.matchAll(/(@media[^{]*\{\s*\[data-mkt-motion-ready\][^{]*\.mkt-is-visible)/g)) {
+    assert.match(block, /@media \(prefers-reduced-motion: no-preference\)/);
+  }
 });

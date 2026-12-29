@@ -245,18 +245,6 @@
   }
 }
 
-.admin-resource-compare__sample-column {
-  width: var(--resource-sample);
-}
-
-.admin-resource-compare__price-column {
-  width: var(--resource-price);
-}
-
-.admin-resource-compare__status-column {
-  width: var(--resource-status);
-}
-
 .admin-resource-compare thead th {
   padding: 0.35rem 0.55rem;
   color: var(--color-muted, #62566d);
@@ -287,77 +275,6 @@
   background: var(--resource-active);
 }
 
-.admin-resource-compare__select {
-  display: grid;
-  gap: 0.05rem;
-  min-width: 0;
-  min-height: 2.4rem;
-  max-width: 100%;
-  width: 100%;
-  padding: 0.12rem 0.22rem;
-  border: 0;
-  border-radius: 0.3rem;
-  background: transparent;
-  color: var(--color-ink, #30243b);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.admin-resource-compare__select:hover strong {
-  text-decoration: underline;
-}
-
-.admin-resource-compare__select strong {
-  overflow: hidden;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.admin-resource-compare__metadata {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.65rem;
-  line-height: 1.2;
-}
-
-.admin-resource-compare .admin-resource-compare__price-cell {
-  text-align: end;
-}
-
-.admin-resource-compare .admin-resource-compare__price {
-  color: var(--color-ink, #30243b);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.admin-resource-compare__price-mobile {
-  display: none;
-}
-
-.admin-resource-compare__price small {
-  color: var(--color-muted, #62566d);
-}
-
-.admin-resource-compare__select span,
-.admin-resource-compare__status small {
-  color: var(--color-muted, #62566d);
-  font-size: 0.8rem;
-}
-
-.admin-resource-compare__status small {
-  white-space: nowrap;
-}
-
-.admin-resource-compare__status {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.86rem;
-  line-height: 1.15;
-}
-
 .admin-resource-compare__command {
   min-height: 2rem;
   padding: 0.16rem 0.42rem;
@@ -371,14 +288,6 @@
 
 .admin-resource-compare__command[aria-expanded='true'] {
   border-color: var(--resource-accent);
-}
-
-.admin-resource-compare__status [data-status='published'] {
-  color: var(--color-success, #167957);
-}
-
-.admin-resource-compare__status [data-status='hidden'] {
-  color: var(--color-muted, #62566d);
 }
 
 .admin-resource-compare__sample {
@@ -457,7 +366,6 @@
   background: var(--resource-active);
 }
 
-.admin-resource-compare__select:focus-visible,
 .admin-resource-compare__audio:focus-visible,
 .admin-resource-compare__command:focus-visible {
   outline: 2px solid var(--ui-focus-ring, #5939d0);
@@ -651,16 +559,6 @@
   }
 }
 
-@container admin-content (max-width: 38rem) {
-  .admin-resource-compare :is(.admin-resource-compare__price-column, .admin-resource-compare__price-cell) {
-    display: none;
-  }
-
-  .admin-resource-compare .admin-resource-compare__price-mobile {
-    display: inline;
-  }
-}
-
 @media (max-width: 540px) {
   .admin-studio-resources {
     --resource-sample: 3.4rem;
@@ -670,11 +568,6 @@
   .admin-resource-compare thead th,
   .admin-resource-compare__row :is(td, th) {
     padding-inline: 0.34rem;
-  }
-
-  .admin-resource-compare__status {
-    grid-template-columns: minmax(0, 1fr);
-    font-size: 0.76rem;
   }
 
   .admin-resource-upload__columns,

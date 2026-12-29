@@ -1,6 +1,6 @@
 import { selectMarkup } from '../../ui/select.js';
 import { buttonMarkup, inputMarkup } from '../../ui/controls.js';
-import { attr, text } from '../../core/i18n.js';
+import { attr, message, text } from '../../core/i18n.js';
 import { escapeHtml } from '../../core/api.js';
 
 const copy = (key, params) => text('admin.accounts.' + key, params);
@@ -91,7 +91,7 @@ export function adminAccountsPage() {
   return `<section class="admin-accounts admin-module-ui" data-admin-accounts aria-labelledby="admin-accounts-title">
     <h1 id="admin-accounts-title">${copy('title')}</h1>
     <form class="admin-accounts__filters admin-filter-bar" data-account-filter>
-      <label><span>${copy('search')}</span>${inputMarkup({ type: 'search', name: 'q', maxlength: 120 })}</label>
+      <label><span>${copy('search')}</span>${inputMarkup({ type: 'search', name: 'q', maxlength: 120, placeholder: message('admin.accounts.searchHint') })}</label>
       <label><span>${copy('role')}</span>${selectMarkup({ name: 'role' }, `<option value="">${copy('all')}</option>${options(roles, roleText)}`)}</label>
       <label><span>${copy('status')}</span>${selectMarkup({ name: 'status' }, `<option value="">${copy('all')}</option>${options(statuses, copy)}`)}</label>
       ${buttonMarkup({ type: 'submit', class: 'btn btn--dark' }, copy('applyFilters'))}

@@ -9,15 +9,7 @@
     width: 20px;
     height: 20px;
   }
-  .story-grid {
-    gap: 52px;
-  }
-  .detail-grid {
-    gap: 40px;
-  }
-  .builder-grid {
-    gap: 30px;
-  }
+
   .footer-grid {
     gap: 25px;
   }
@@ -54,39 +46,10 @@
   .section {
     padding-block: 75px;
   }
-  .artwork__content strong {
-    font-size: 24px;
-  }
-  .step-card {
-    padding: 23px;
-  }
-  .story-grid {
-    gap: 35px;
-  }
-  .story-visual {
-    min-height: 350px;
-  }
-  .story-letter {
-    width: 75%;
-    min-height: 270px;
-  }
-  .story-letter p {
-    font-size: 21px;
-  }
+
   .footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
-  }
-  .detail-info {
-    padding-top: 0;
-  }
-  .builder-grid {
-    grid-template-columns: 1fr;
-  }
-  .preview-panel {
-    position: static;
-    max-width: 520px;
-    margin: auto;
   }
 }
 @media (max-width: 680px) {
@@ -107,52 +70,14 @@
   .nav-actions {
     gap: 8px;
   }
-  .nav-cta {
-    display: none;
-  }
+
   .section {
     padding-block: 59px;
   }
-  .section-heading h2,
-  .story-content h2 {
+  .section-heading h2 {
     font-size: 35px;
   }
-  .section-heading--split {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 13px;
-  }
-  .artwork__content strong {
-    font-size: clamp(18px, 5vw, 28px);
-  }
-  .artwork__content em {
-    font-size: 8px;
-  }
-  .artwork__eyebrow {
-    font-size: 7px;
-  }
-  .steps-grid {
-    grid-template-columns: 1fr;
-    gap: 13px;
-  }
-  .step-card {
-    min-height: 0;
-  }
-  .step-icon {
-    margin-bottom: 13px;
-  }
-  .step-card p {
-    max-width: 100%;
-  }
-  .story-grid {
-    grid-template-columns: 1fr;
-  }
-  .story-visual {
-    min-height: 350px;
-  }
-  .story-content {
-    padding-top: 12px;
-  }
+
   .footer-grid {
     gap: 18px 15px;
   }
@@ -172,53 +97,7 @@
   .page-banner p {
     font-size: 13px;
   }
-  .filter-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    scrollbar-width: none;
-  }
-  .filter-chip {
-    flex: none;
-  }
-  .detail-section {
-    padding: 25px 0 60px;
-  }
-  .detail-grid {
-    grid-template-columns: 1fr;
-    gap: 26px;
-  }
-  .detail-art > .artwork {
-    aspect-ratio: 1.05;
-  }
-  .detail-info h1 {
-    font-size: 44px;
-  }
-  .detail-price-row {
-    margin-top: 27px;
-  }
-  .builder-section {
-    padding-top: 27px;
-  }
-  .builder-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-    margin-bottom: 27px;
-  }
-  .builder-header h1 {
-    font-size: 36px;
-  }
-  .builder-form-wrap {
-    padding: 19px;
-  }
-  .form-row {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .live-preview {
-    min-height: 410px;
-  }
+
   .success-section {
     padding: 35px 0 80px;
   }
@@ -232,46 +111,18 @@
   .recipient-page {
     padding: 20px 14px 55px;
   }
-  .gift-topline {
-    margin-bottom: 20px;
-    font-size: 8px;
-  }
+
   .recipient-card {
     min-height: 490px;
     padding: 35px 20px;
     border-radius: 21px;
   }
-  .recipient-sealed {
-    min-height: 430px;
-  }
-  .recipient-sealed h1 {
-    font-size: 48px;
-  }
+
   .envelope-scene {
     transform: scale(.84);
     margin: 10px auto;
   }
-  .recipient-opened h1 {
-    font-size: 38px;
-  }
-  .reply-container,
-  .memory-container {
-    padding-inline: 0;
-  }
-  .dashboard-stats {
-    grid-template-columns: repeat(3,1fr);
-    gap: 7px;
-  }
-  .stat-card {
-    min-height: 140px;
-    padding: 13px 9px;
-  }
-  .stat-card strong {
-    font-size: 26px;
-  }
-  .stat-card span {
-    font-size: 10px;
-  }
+
   .dashboard-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -280,10 +131,7 @@
     align-items: flex-start;
     flex-wrap: wrap;
   }
-  .my-gift-art {
-    width: 70px;
-    height: 75px;
-  }
+
   .my-gift-actions {
     width: 100%;
     flex-wrap: wrap;
@@ -296,16 +144,7 @@
     overflow-wrap: anywhere;
     text-align: center;
   }
-  .admin-row {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .admin-actions {
-    width: 100%;
-  }
-  .admin-actions .btn {
-    flex: 1;
-  }
+
   .dialog {
     padding: 35px 23px;
   }

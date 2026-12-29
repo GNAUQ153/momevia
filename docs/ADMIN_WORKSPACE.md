@@ -8,7 +8,11 @@
 2. Chọn **Quản trị** trong menu tài khoản hoặc mở `/admin`.
 3. Chọn **Tìm trang…** hoặc nhấn `Ctrl+K` (`⌘K` trên Mac) để tìm màn hình theo tên.
 
-Để xem nhanh các hồ sơ đang chờ, vào **Tổng quan quản trị → Việc cần xử lý**. Chọn một mục để mở danh sách đã lọc.
+Để xem nhanh các hồ sơ đang chờ, vào **Tổng quan quản trị → Việc cần xử lý**. Tổng số bao gồm yêu cầu hỗ trợ, yêu cầu quyền riêng tư và báo cáo. Chọn một mục để mở danh sách đã lọc.
+
+Khung **Dùng nhiều nhất** xếp hạng bộ thiết kế, sticker, tài nguyên và chủ đề ở bốn tab riêng. Mỗi tab hiển thị tối đa 10 mục theo số thiệp đã gửi có sử dụng mục đó. Mỗi thiệp được tính một lần cho mỗi mục. Chủ đề lấy theo bộ thiết kế của thiệp. Chọn tên mục để mở danh mục đã lọc theo mã. Mục đã gỡ khỏi kho chỉ hiện mã.
+
+Máy chủ tính số liệu trên toàn bộ thiệp đã gửi và lưu kết quả trong 10 phút (`GET /api/designs/admin/dashboard/catalog-usage`). Đổi khoảng ngày trên trang Tổng quan không ảnh hưởng đến bảng xếp hạng.
 
 ## Marketing Bot
 
@@ -95,6 +99,8 @@ Mở **Đơn gói thiệp** (`/admin/plan-orders`). Lọc theo trạng thái ho�
 | Mở lại liên kết | Khôi phục liên kết trong **Thiệp đã gửi**. Quyền chia sẻ, hạn dùng và mật khẩu vẫn áp dụng. |
 | Tiếp nhận yêu cầu quyền riêng tư | Dùng **Yêu cầu quyền riêng tư** (`/admin/privacy`) để phân công và ghi kết quả. Thực hiện yêu cầu trên dữ liệu theo quy trình riêng. |
 
+Trong **Thiệp đã gửi**, máy chủ lọc, sắp xếp và phân trang theo các tham số `size`, `sort`, `dir`. Trường `counts` trả về số thiệp theo trạng thái. Migration `055_gift_admin_indexes` thêm hai cột sinh `admin_revoked`, `admin_recipient_mode` và bốn chỉ mục. Khi chưa chạy migration, trang vẫn dùng biểu thức JSON và có thể chậm hơn với nhiều thiệp. Tìm từ khóa bằng `LIKE` có ký tự `%` ở đầu vẫn quét từng thiệp.
+
 ## Danh mục và cộng đồng
 
 | Tình huống | Màn hình và thao tác |
@@ -118,6 +124,7 @@ Mở **Đơn gói thiệp** (`/admin/plan-orders`). Lọc theo trạng thái ho�
 | Email xác nhận yêu cầu mới | `048_support_phone_settings` |
 | Hẹn gửi phản hồi | `049_support_scheduled_replies` |
 | Mã giảm giá | `051_card_plan_vouchers` |
+| Tối ưu danh sách thiệp đã gửi | `055_gift_admin_indexes` |
 
 Xem [cách nâng schema MySQL](OPERATIONS.md#nâng-schema-mysql-từ-terminal).
 

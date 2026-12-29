@@ -94,7 +94,7 @@ function surface(defs, shape, paper, shade, baseClass, bounds = ENVELOPE_SIZE, a
   // Mực in lấy màu giấy bên dưới và chỉ nhận một phần ánh sáng của nếp gấp.
   const printed = isAnimalPrint(pattern);
   const [base, ...layers] = paperLayers(defs, shape, { color, pattern, patternColor, paper, assetUrl,
-    gradient: paper.gradient, bounds, patternOpacity: (paper.patternOpacity ?? 100) / 100, material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
+    gradient: paper.gradient, bounds, material: printed && material === 'pearl' ? 'cotton' : material, patternSize: 32 });
   if (baseClass) base.setAttribute('class', baseClass);
   const light = shape.cloneNode();
   light.setAttribute('fill', shade);

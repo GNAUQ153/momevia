@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { clickExposed } from './card-studio.mjs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import vi from '../../web/assets/locales/vi.json' with { type: 'json' };
 import en from '../../web/assets/locales/en.json' with { type: 'json' };
 
+// Trang chủ sau khi gỡ kho mẫu: Hero là phong thư Card Studio, mục nổi bật là các bộ thiết kế.
 const screens = [
   [1614, 1040],
   [1440, 900],
@@ -46,28 +48,37 @@ export async function runHomeBrowser(base) {
           assert.equal(await guide.getAttribute('data-guide-state'), 'choose');
           // Đầu trang chỉ có nút hỗ trợ; nút Lên đầu trang ẩn cho đến khi cuộn xuống.
           assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
-          const heading = hero.getByRole('heading', {
-            level: 1,
-            name: messages['home.tet.title'].replace(/\s+/g, ' '),
-          });
-          const goat = hero.locator('.tet-hero__goat');
-          await goat.waitFor();
-          await page.waitForFunction(() => document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
-          const [headingBox, primaryBox, exploreBox, artBox] = await Promise.all([
-            heading.boundingBox(),
+          // Hero dùng đúng bộ render phong thư của Studio.
+          await hero
+            .locator('[data-hero-card] .cs-env')
+            .waitFor({ state: 'attached' })
+            .catch((error) => {
+              throw new Error(`Missing hero renderer in ${language} at ${width}px. ${errors.join(' | ')}`, {
+                cause: error,
+              });
+            });
+          const [headingBox, primaryBox, demoBox] = await Promise.all([
+            hero.getByRole('heading', { level: 1 }).boundingBox(),
             primary.boundingBox(),
             explore.boundingBox(),
-            goat.boundingBox(),
           ]);
-          assert(headingBox.y + headingBox.height <= primaryBox.y, 'Headline precedes the actions');
+          assert(headingBox.y + headingBox.height <= primaryBox.y, `${width}: headline precedes actions`);
           assert(
-            primaryBox.height >= 44 && exploreBox.height >= 44 && exploreBox.y + exploreBox.height <= height,
-            'Both actions fit the first screen',
+            primaryBox.height >= 44 && demoBox.height >= 44 && demoBox.y + demoBox.height <= height,
+            `${width}: both actions fit the first screen`,
           );
-          assert(artBox.width > 100 && artBox.height > 100, 'The goat artwork is visible');
-          if (width > 760)
-            assert(headingBox.x + headingBox.width <= artBox.x, 'Desktop artwork sits beside the heading');
-          else assert(primaryBox.y + primaryBox.height <= artBox.y, 'Mobile artwork sits below the actions');
+          const card = await hero.locator('[data-hero-card]').boundingBox();
+          assert(card.width > 100 && card.height > 100, `${width}: hero envelope has room`);
+          assert(primaryBox.y + primaryBox.height <= card.y, `${width}: envelope sits below the actions`);
+          assert(
+            Math.abs(headingBox.x + headingBox.width / 2 - (card.x + card.width / 2)) <= 2,
+            `${width}: envelope and headline share a center line`,
+          );
+          const background = await hero.locator('.cs-experience').evaluate((node) => {
+            const style = globalThis.getComputedStyle(node);
+            return [style.backgroundImage, style.backgroundColor];
+          });
+          assert.deepEqual(background, ['none', 'rgba(0, 0, 0, 0)']);
           assert.equal(
             await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
             width,
@@ -236,9 +247,7 @@ export async function runHomeBrowser(base) {
           await choices.waitFor({ state: 'visible' });
           for (const mode of ['greeting', 'invitation']) {
             assert.equal(
-              await choices
-                .locator(`a.create-choice--${mode}[href="/design/new?selectedSet=tet-homecoming&type=${mode}"]`)
-                .count(),
+              await choices.locator(`a.create-choice--${mode}[href="/design/new?type=${mode}"]`).count(),
               1,
               mode,
             );
@@ -253,6 +262,85 @@ export async function runHomeBrowser(base) {
           await page.keyboard.press('Escape');
           await choices.waitFor({ state: 'hidden' });
           assert.equal(await primary.evaluate((node) => node === node.ownerDocument.activeElement), true);
+          assert.equal(await hero.locator('.cs-experience__hint').isVisible(), false);
+          const envelope = hero.locator('.cs-env');
+          const scene = hero.locator('[data-hero-card]');
+          const closedHeight = (await scene.boundingBox()).height;
+          const headlineRows = await hero
+            .locator('h1 > span')
+            .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().toJSON()));
+          assert(
+            headlineRows[1].top >= headlineRows[0].bottom + 4,
+            'Vietnamese accents have room between headline rows',
+          );
+          await envelope.locator('.cs-env__seal').click();
+          await hero.locator('.cs-env.is-open .cs-env__items.is-risen').waitFor();
+          assert(
+            (await scene.boundingBox()).height > closedHeight + 65,
+            'The stage expands only for the open envelope',
+          );
+          const flapPaper = await envelope.locator('.cs-env__flap-in > svg > path').first().boundingBox();
+          const intro = await hero.locator('.landing-hero__intro').boundingBox();
+          assert(flapPaper.y >= intro.y + intro.height, 'The flap clears the intro in the open state');
+          assert.equal(await hero.locator('.cs-flower-bloom, .cs-ambient__particle, .cs-experience canvas').count(), 0);
+          const cardItem = envelope.locator('[data-item="card"]');
+          const cardPhoto = cardItem.locator('.cs-photo__window img');
+          assert.equal(await cardPhoto.getAttribute('src'), await scene.getAttribute('data-card-photo'));
+          await cardPhoto.evaluate((image) => image.decode());
+          const previewWidth = width === 390 ? 320 : width;
+          if (previewWidth !== width) await page.setViewportSize({ width: previewWidth, height });
+          await cardItem.click();
+          const viewer = hero.locator('dialog.cs-viewer[open]');
+          const previewCard = viewer.locator('.cs-viewer__card');
+          await previewCard.waitFor();
+          const [viewerBox, previewBox] = await previewCard.evaluate(
+            (card) =>
+              new Promise((resolve) => {
+                // The viewer's ResizeObserver fits the card before the next frame.
+                globalThis.requestAnimationFrame(() =>
+                  globalThis.requestAnimationFrame(() => {
+                    resolve([card.closest('dialog'), card].map((node) => node.getBoundingClientRect().toJSON()));
+                  }),
+                );
+              }),
+          );
+          const topSpace = previewBox.y - viewerBox.y;
+          const bottomSpace = viewerBox.y + viewerBox.height - previewBox.y - previewBox.height;
+          assert(
+            previewBox.x >= viewerBox.x && previewBox.x + previewBox.width <= viewerBox.x + viewerBox.width,
+            `${language}, ${previewWidth}px: the preview card fits the dialog width`,
+          );
+          assert(
+            topSpace > 0 && bottomSpace > 0 && Math.abs(topSpace - bottomSpace) <= 2,
+            `${language}, ${previewWidth}px: the preview card fits and is vertically centered in the dialog`,
+          );
+          await viewer.locator('.cs-viewer__back').click();
+          await viewer.waitFor({ state: 'hidden' });
+          assert.equal(await cardItem.evaluate((node) => node === node.ownerDocument.activeElement), true);
+          if (previewWidth !== width) {
+            await page.setViewportSize({ width, height });
+            // Đợi ResizeObserver căn lại phong thư trước khi đo tọa độ ảnh trên màn hình.
+            await envelope.evaluate(
+              () =>
+                new Promise((resolve) => {
+                  globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => resolve()));
+                }),
+            );
+          }
+          await clickExposed(envelope.locator('[data-item="photo"]'), page);
+          await viewer.locator('img').evaluate((image) => image.decode());
+          await page.keyboard.press('Escape');
+          await viewer.waitFor({ state: 'hidden' });
+          await clickExposed(envelope.locator('[data-item="sticker"]'), page);
+          await viewer.locator('.cs-viewer__back').click();
+          await viewer.waitFor({ state: 'hidden' });
+          const flap = envelope.locator('.cs-env__close-flap');
+          await flap.click();
+          await flap.waitFor({ state: 'hidden' });
+          assert.equal(await envelope.locator('.cs-env__items.is-risen').count(), 0);
+          assert(Math.abs((await scene.boundingBox()).height - closedHeight) < 2, 'Closing restores the compact stage');
+          await envelope.locator('.cs-env__seal').click();
+          await flap.waitFor();
           const question = page.locator('#home-faq details summary').first();
           await question.press('Enter');
           assert.equal(await question.evaluate((node) => node.parentElement.open), true);
@@ -306,7 +394,7 @@ export async function runHomeBrowser(base) {
     }
     await verifyOccasionPointer(browser, base);
     console.log(
-      'PASS Browser home VI/EN: seven viewports, clickable occasion previews, Tet hero, December artwork, create choices, guide, legacy redirects.',
+      'PASS Browser home VI/EN: seven viewports, clickable occasion previews, Card Studio hero, December artwork, create choices, guide, legacy redirects.',
     );
   } finally {
     await browser.close();

@@ -51,15 +51,14 @@ function tintSticker(root, artwork, tint) {
   artwork.setAttribute('filter', 'url(#' + id + ')');
 }
 
-export function renderSticker(id, { color, accent, tint, opacity = 100, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true,
+export function renderSticker(id, { color, accent, tint, animate, assetId, photoAssetIds, videoAssetId, loopCount, flipX, previewDefinition, videoControls = true,
   framePlaceholder: emptyFrame = false, deferMedia = false } = {}, assetUrl) {
   const stickerClass = flipX ? 'cs-sticker cs-sticker--flipped' : 'cs-sticker';
-  const stickerOpacity = opacity < 100 ? opacity / 100 : null;
   if (id === UPLOADED_STICKER) {
     const href = assetId && assetUrl?.(assetId);
     if (!href) return null;
     const image = svg('image', { href, width: 100, height: 100 });
-    const root = svg('svg', { viewBox: '0 0 100 100', class: stickerClass, opacity: stickerOpacity, 'aria-hidden': 'true' }, image);
+    const root = svg('svg', { viewBox: '0 0 100 100', class: stickerClass, 'aria-hidden': 'true' }, image);
     tintSticker(root, image, tint);
     return root;
   }
@@ -67,7 +66,7 @@ export function renderSticker(id, { color, accent, tint, opacity = 100, animate,
   if (!sticker) return null;
   if (sticker.src) {
     const { width, height, photoWindow } = sticker;
-    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: stickerClass, opacity: stickerOpacity, 'aria-hidden': 'true', focusable: 'false' });
+    const art = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: stickerClass, 'aria-hidden': 'true', focusable: 'false' });
     const photo = photoWindow && photoAssetIds?.[0] && assetUrl?.(photoAssetIds[0]);
     const video = photoWindow && videoAssetId && assetUrl?.(videoAssetId);
     // Studio nhận ảnh thả vào khung có ô ảnh; ô trống hiện cảnh minh họa để người dùng biết chỗ đặt ảnh.
@@ -106,7 +105,7 @@ export function renderSticker(id, { color, accent, tint, opacity = 100, animate,
   }
   const tones = { color: color || sticker.color, accent: accent || sticker.accent, paper: PAPER, ink: INK };
   const tone = value => (value === 'none' ? 'none' : tones[value] ?? value);
-  const root = svg('svg', { viewBox: '-8 -8 116 116', class: stickerClass, opacity: stickerOpacity, 'data-die-cut': '', 'aria-hidden': 'true', focusable: 'false' });
+  const root = svg('svg', { viewBox: '-8 -8 116 116', class: stickerClass, 'data-die-cut': '', 'aria-hidden': 'true', focusable: 'false' });
   const loops = loopCount ?? sticker.defaultLoops;
   if (sticker.motion && animate !== false) {
     root.dataset.motion = sticker.motion;

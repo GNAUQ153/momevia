@@ -114,26 +114,17 @@ test('Cover needs rights and bytes, stays private until a published version and 
   assert.deepEqual(await catalog.publicSetCover('ivory-romance', 3), draftMedia);
 });
 
-test('New admin templates start blank and can be saved, reopened and published', async t => {
+test('Admin starters can be saved, reopened and published with the pictured photo and editable text', async t => {
   const { catalog } = await fixture(t);
-  for (const mode of ['greeting', 'invitation']) {
+  for (const [mode, photo] of [['greeting', 'meetupPicnic'], ['invitation', 'meetupDinner']]) {
     const id = randomUUID();
     const { design } = await catalog.openSetEditor(admin, id, 'vi', true, mode);
     const layout = design.document.cardStudio;
     assert.equal(layout.templateId, null);
     assert.equal(layout.mode, mode);
-    assert.deepEqual(layout.card.elements, []);
-    assert.deepEqual(layout.envelope.stickers, []);
-    assert.equal(layout.card.paper, '#ffffff');
-    assert.equal(layout.card.pattern, 'none');
-    assert.equal(layout.card.border, 'none');
-    assert.equal(layout.background.color, '#ffffff');
-    assert.equal(layout.openEffect.kind, 'none');
-    assert.equal(design.document.bindings.message.value, '');
-    if (mode === 'invitation') {
-      assert.deepEqual(layout.details.blocks, []);
-      assert.equal(layout.event.rsvp, false);
-    }
+    assert(layout.card.elements.some(el => el.props.occasionPhoto === photo));
+    assert(layout.card.elements.some(el => el.props.binding === 'message'));
+    assert.notEqual(layout.openEffect.kind, 'none');
     design.document.bindings.message.value = 'Hẹn gặp bạn!';
     await catalog.saveSetDesign(admin, id, { title: 'QA', document: design.document, mutationId: randomUUID(), expectedRevision: 0 });
     const reopened = await catalog.openSetEditor(admin, id, 'vi', false);

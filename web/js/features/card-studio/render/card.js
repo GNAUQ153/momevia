@@ -318,7 +318,6 @@ function paper(card, height = CARD_SIZE.height, assetUrl) {
     surface.setAttribute('filter', `url(#${id})`);
     surface.classList.add('cs-paper__deckle');
   }
-  const borderOpacity = (card.borderOpacity ?? 100) / 100;
   if (Object.hasOwn(PRINTED_BORDERS, card.border)) {
     // Lớp giấy bo tròn phủ lên vải, chừa viền đều theo chiều rộng thiệp.
     const inset = width * (card.borderThickness ?? 4) / 100;
@@ -330,22 +329,19 @@ function paper(card, height = CARD_SIZE.height, assetUrl) {
     cloth.setAttribute('fill', print);
     const backing = outer.cloneNode();
     backing.setAttribute('fill', christmas ? '#ddd2b3' : card.paper);
-    const paperBacking = outer.cloneNode();
-    paperBacking.setAttribute('fill', card.paper);
-    root.append(paperBacking, svg('g', { opacity: borderOpacity }, backing, cloth,
-      textureOverlay(defs, 'linen', outer), textureOverlay(defs, 'grain', outer)));
+    root.append(backing, cloth, textureOverlay(defs, 'linen', outer), textureOverlay(defs, 'grain', outer));
     shape = path ? svg('path', { d: path, transform: `translate(300 420) scale(${1 - inset / 300}) translate(-300 -420)` })
       : svg('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, rx: 20 });
   }
   if (!path && card.border === 'deckle') shape = svg('path', { d: deckle(size) });
   surface.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34, paper: card, assetUrl,
-    patternOpacity: (card.patternOpacity ?? (Object.hasOwn(ANIMAL_SKINS, card.pattern) ? card.skinOpacity ?? DEFAULT_SKIN_OPACITY : 100)) / 100 }));
+    patternOpacity: Object.hasOwn(ANIMAL_SKINS, card.pattern) ? (card.skinOpacity ?? DEFAULT_SKIN_OPACITY) / 100 : 1 }));
   if (torn) {
     const edge = shape.cloneNode();
     edge.setAttribute('fill', 'none');
     edge.setAttribute('stroke', card.borderColor);
-    edge.setAttribute('stroke-opacity', String(.35 * borderOpacity));
+    edge.setAttribute('stroke-opacity', '.35');
     edge.setAttribute('stroke-width', '1.5');
     surface.append(edge);
     root.append(surface);
@@ -353,18 +349,18 @@ function paper(card, height = CARD_SIZE.height, assetUrl) {
   if (path) {
     if (!torn && card.border !== 'none' && !Object.hasOwn(PRINTED_BORDERS, card.border)) {
       for (const scale of card.border === 'double' ? [.94, .91] : [.94]) {
-        root.append(svg('path', { d: path, fill: 'none', stroke: card.borderColor, 'stroke-opacity': borderOpacity, 'stroke-width': 2,
+        root.append(svg('path', { d: path, fill: 'none', stroke: card.borderColor, 'stroke-width': 2,
           transform: `translate(300 420) scale(${scale}) translate(-300 -420)` }));
       }
     }
     return root;
   }
-  const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, 'stroke-opacity': borderOpacity, ...attrs });
+  const line = attrs => svg('rect', { fill: 'none', stroke: card.borderColor, ...attrs });
   if (card.border === 'ticket-corners') root.append(svg('svg', { x: 20, y: 22, width: 560, height: height - 44, viewBox: '0 0 300 425', preserveAspectRatio: 'none' },
-    svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-opacity': borderOpacity, 'stroke-width': .85 })));
+    svg('path', { d: 'M17 2H283Q283 17 298 17V408Q283 408 283 423H17Q17 408 2 408V17Q17 17 17 2Z', fill: 'none', stroke: card.borderColor, 'stroke-width': .85 })));
   if (card.border === 'fine') root.append(line({ x: 22, y: 22, width: 556, height: height - 44, rx: 2, 'stroke-width': 1.4 }));
   if (card.border === 'double') root.append(line({ x: 18, y: 18, width: 564, height: height - 36, 'stroke-width': 2.6 }), line({ x: 27, y: 27, width: 546, height: height - 54, 'stroke-width': 1 }));
-  if (card.border === 'scallop') root.append(svg('path', { d: scallop(size, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-opacity': borderOpacity, 'stroke-width': 2 }));
+  if (card.border === 'scallop') root.append(svg('path', { d: scallop(size, 22, 11), fill: 'none', stroke: card.borderColor, 'stroke-width': 2 }));
   if (detailPalettes[card.detailTheme]) detailPaper(root, defs, detailPalettes[card.detailTheme]);
   return root;
 }

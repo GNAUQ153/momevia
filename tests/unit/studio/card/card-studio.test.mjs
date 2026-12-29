@@ -118,35 +118,6 @@ test('Animal prints survive publication on paper, liners, frames and backgrounds
   assert.throws(() => validateDocument(documentWith(design)), /skinOpacity/);
 });
 
-test('Paper and sticker transparency survive validation and publishing', () => {
-  const design = createCardDesign({ templateId: 'cherry-post', copy });
-  design.card.patternOpacity = 35;
-  design.card.borderOpacity = 0;
-  design.envelope.patternOpacity = 50;
-  design.liner.patternOpacity = 65;
-  const makeSticker = id => ({
-    id, type: 'sticker', x: 30, y: 30, width: 100, height: 100, rotation: 0,
-    props: { sticker: 'pine', opacity: 25 },
-  });
-  design.card.elements.push(makeSticker('opacity-card'));
-  design.envelope.stickers.push(makeSticker('opacity-envelope'));
-  design.items.sticker = { kind: 'sticker', stickerId: 'pine', opacity: 70 };
-  design.items.decor = { kind: 'decor', stickers: [{ id: 'opacity-decor', stickerId: 'pine', effect: 'glow', opacity: 0 }] };
-  const document = documentWith(design);
-  validateDocument(document);
-  const published = publicDocument(document).cardStudio;
-  assert.equal(published.card.patternOpacity, 35);
-  assert.equal(published.card.borderOpacity, 0);
-  assert.equal(published.envelope.patternOpacity, 50);
-  assert.equal(published.liner.patternOpacity, 65);
-  assert.equal(published.card.elements.at(-1).props.opacity, 25);
-  assert.equal(published.envelope.stickers.at(-1).props.opacity, 25);
-  assert.equal(published.items.sticker.opacity, 70);
-  assert.equal(published.items.decor.stickers[0].opacity, 0);
-  design.items.decor.stickers[0].opacity = 101;
-  assert.throws(() => validateDocument(document), /opacity/);
-});
-
 test('Photo frames keep an opacity between 10% and 100% through publishing', () => {
   const design = createCardDesign({ mode: 'greeting', templateId: 'cherry-post' });
   const frame = design.card.elements.find(item => item.type === 'image');
@@ -644,12 +615,11 @@ test('Đổi mẫu cập nhật cả hệ thống thiết kế, giữ ảnh, v�
 
 test('Cutout duplicates are hidden from the library and remain valid in saved cards', () => {
   const cutouts = STICKERS.filter(sticker => sticker.id.startsWith('cutout-'));
-  assert.equal(cutouts.length, 392);
+  assert.equal(cutouts.length, 303);
   const themes = STICKER_THEMES.filter(theme => cutouts.some(sticker => sticker.themes.includes(theme)));
   assert.deepEqual(Object.fromEntries(themes.map(theme => [
     theme, cutouts.filter(sticker => sticker.themes.includes(theme)).length,
   ])), {
-    'cutout-tet-2027': 89,
     christmas: 23,
     'cutout-wedding-frames': 3, 'cutout-mid-autumn': 8,
     'cutout-circus': 9, 'cutout-leopard': 9,

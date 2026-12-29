@@ -9,7 +9,7 @@ const number = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(
 const list = (items, max) => Array.isArray(items) ? items.slice(0, max).filter(item => item && !item.hidden) : [];
 
 // Only internal markup and local paint references. No external fonts, images, linked resources or draft strings.
-function surface(id, base, gradient, pattern, accent, width, height, opacity = 100) {
+function surface(id, base, gradient, pattern, accent, width, height) {
   const end = hex(gradient?.end, null);
   const angle = number(gradient?.angle, 0, 360, 90) - 90;
   const ink = hex(accent, darken(base, .18));
@@ -25,7 +25,7 @@ function surface(id, base, gradient, pattern, accent, width, height, opacity = 1
       <g fill="${ink}" fill-opacity=".32">${tile}</g>
     </pattern></defs>
     <rect width="${width}" height="${height}" fill="${end ? 'url(#' + id + ')' : base}"/>
-    ${tile ? `<rect width="${width}" height="${height}" fill="url(#${id}-tile)" opacity="${number(opacity, 0, 100, 100) / 100}"/>` : ''}`;
+    ${tile ? `<rect width="${width}" height="${height}" fill="url(#${id}-tile)"/>` : ''}`;
 }
 
 function sampleText(props, w, h, invitation, fallback) {
@@ -117,8 +117,7 @@ function element(item, index, invitation, fallback, image) {
     case 'sticker': content = image(props, w, h, true) || sticker(props, w, h); break;
     default: return '';
   }
-  const opacity = item.type === 'sticker' ? number(props.opacity, 0, 100, 100) / 100 : 1;
-  return `<g opacity="${opacity}" transform="translate(${x} ${y}) rotate(${number(item.rotation, -180, 180, 0)} ${w / 2} ${h / 2})">${content}</g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${number(item.rotation, -180, 180, 0)} ${w / 2} ${h / 2})">${content}</g>`;
 }
 
 function envelope(paper, seal, image) {
@@ -151,7 +150,6 @@ export async function renderCover(document, images = new Map()) {
   const paper = hex(card.paper, '#fffcf5');
   const ink = luminance(paper) > .5 ? '#462b38' : '#fffaf5';
   const border = hex(card.borderColor, ink);
-  const borderOpacity = number(card.borderOpacity, 0, 100, 100) / 100;
   const { width, height } = CARD_SIZE;
   if (!items.some(item => item.type === 'text')) {
     items.push({ type: 'text', x: 50, y: 352, width: 500, height: 136, props: { size: 66, italic: true } });
@@ -164,11 +162,11 @@ export async function renderCover(document, images = new Map()) {
       <rect x="-1" y="-1" width="602" height="842" fill="#3d2a38" opacity=".12"/>
       <clipPath id="sheet"><rect width="600" height="840" rx="4"/></clipPath>
       <g clip-path="url(#sheet)">
-        ${surface('page', paper, card.gradient, card.pattern, card.patternColor, width, height, card.patternOpacity)}
+        ${surface('page', paper, card.gradient, card.pattern, card.patternColor, width, height)}
         ${image(first ?? card, width, height)}
-        ${card.border && card.border !== 'none' ? `<rect x="18" y="18" width="564" height="804" fill="none" stroke="${border}" stroke-opacity="${borderOpacity}"
+        ${card.border && card.border !== 'none' ? `<rect x="18" y="18" width="564" height="804" fill="none" stroke="${border}"
           stroke-width="${number(card.borderThickness, 2, 8, 2)}"/>` : ''}
-        ${card.border === 'double' ? `<rect x="26" y="26" width="548" height="788" fill="none" stroke="${border}" stroke-opacity="${borderOpacity}"/>` : ''}
+        ${card.border === 'double' ? `<rect x="26" y="26" width="548" height="788" fill="none" stroke="${border}"/>` : ''}
         ${items.map((item, index) => element(item, index, invitation, ink, image)).join('')}
       </g>
     </g>

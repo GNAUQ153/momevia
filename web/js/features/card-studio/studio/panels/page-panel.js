@@ -6,7 +6,7 @@ import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-
 import { detailPalettes } from '../../../../shared/card-studio/details/detail-style.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_PICKS, CARD_TEMPLATES, cardTemplate } from '../../../../shared/card-studio/index.js';
 import { html } from '../../render/paint.js';
-import { button, choiceMenu, choices, dropdown, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
+import { button, choiceMenu, choices, dropdown, section, selectField, slider, swatches, textInput, toggle } from '../controls.js';
 import { setSelectOptions } from '../../../../ui/select.js';
 import { icon } from '../icons.js';
 import { PAPER_ITEM_ID, PAPER_SHAPES, PAPER_SIZE, PAGE_TRANSITIONS } from '../../../../shared/card-studio/model.js';
@@ -214,12 +214,11 @@ function layersPanel(api, set) {
 // Thiệp chính: giấy, chất liệu, họa tiết và viền của tấm thiệp (nội dung trên thiệp soạn ở mục Nội dung).
 function cardPaperPanel(api, set) {
   const write = key => value => api.updatePaper(key, value);
-  const patternOpacity = transparencySlider(
-    design => design.card.patternOpacity ?? (Object.hasOwn(ANIMAL_SKINS, design.card.pattern)
-      ? design.card.skinOpacity ?? DEFAULT_SKIN_OPACITY : 100),
-    write('patternOpacity'), design => design.card.pattern !== 'none');
-  const borderOpacity = transparencySlider(design => design.card.borderOpacity, write('borderOpacity'),
-    design => design.card.border !== 'none');
+  const opacity = slider({
+    label: t('cardStudio.card.skinOpacity'), min: 0, max: 100, step: 1,
+    read: design => design.card.skinOpacity ?? DEFAULT_SKIN_OPACITY,
+    write: write('skinOpacity'), format: value => value + '%',
+  });
   const thickness = slider({
     label: t('cardStudio.card.borderThickness'),
     min: 2, max: 8, step: .5,
@@ -245,12 +244,15 @@ function cardPaperPanel(api, set) {
       pattern: () => [section(null,
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.card.pattern, write: write('pattern') })),
-      set.add(patternOpacity),
+      set.add({ node: opacity.node, update(design) {
+        opacity.node.hidden = !Object.hasOwn(ANIMAL_SKINS, design.card.pattern);
+        opacity.update(design);
+      } }),
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })))],
       border: () => [section(null,
         set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
-        borderThickness, set.add(borderOpacity),
+        borderThickness,
         set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
           read: design => design.card.borderColor, write: write('borderColor') })))],
     }),

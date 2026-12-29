@@ -4,7 +4,7 @@ import { closeCreateDialog, openCreateDialog } from '../../ui/create-dialog.js';
 export function mountHomeChoices(host, { open = openCreateDialog, close = closeCreateDialog } = {}) {
   const lifetime = new AbortController();
   for (const trigger of host.querySelectorAll('[data-home-create], [data-home-create-after-demo]')) {
-    trigger.addEventListener('click', event => open(event.currentTarget, trigger.dataset.homeCreateSet ?? null), { signal: lifetime.signal });
+    trigger.addEventListener('click', event => open(event.currentTarget), { signal: lifetime.signal });
   }
   return () => {
     lifetime.abort();

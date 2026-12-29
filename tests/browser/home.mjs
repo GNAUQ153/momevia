@@ -52,7 +52,7 @@ export async function runHomeBrowser(base) {
           });
           const goat = hero.locator('.tet-hero__goat');
           await goat.waitFor();
-          await page.waitForFunction(() => document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
+          await page.waitForFunction(() => globalThis.document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
           const [headingBox, primaryBox, exploreBox, artBox] = await Promise.all([
             heading.boundingBox(),
             primary.boundingBox(),

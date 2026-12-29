@@ -1,4 +1,4 @@
-﻿import { t } from '../../core/i18n.js';
+import { t } from '../../core/i18n.js';
 import { setPreviewSample } from '../card-studio/preview.js';
 import { cardInitials, cardText, playerLabels } from '../card-studio/player.js';
 import { CardExperience } from '../card-studio/render/experience.js';

@@ -1,3 +1,12 @@
+## Unreleased - Hero Tết Đinh Mùi 2027 ở trang chủ, sticker Tết 2027 và độ trong suốt trong Studio (2026-12-29)
+
+- Trang chủ: hero mới cho Tết Đinh Mùi 2027 với chú dê, cành mai, pháo hoa và cánh hoa rơi. Khi kho có bộ thiệp Tết mẫu, hero mở sẵn phong thư của bộ đó; nút "Chạm để mở thiệp" mở lại khi thiệp đã đóng. Nút "Tạo thiệp" ở hero mở popup chọn loại với bộ Tết `tet-homecoming` được chọn sẵn; nút cuối trang vẫn bắt đầu từ thiệp trắng.
+- Studio: thêm chủ đề sticker "Tết 2027" (89 hình: mai, hoa Tết, dê, pháo hoa, bánh, lì xì…), đứng đầu danh sách chủ đề. Ô tìm sticker tìm được theo cả tên chủ đề. Chủ đề sticker Tết cũ và các sticker Tết đã ngừng không còn chọn mới được, cũng không hiện trong Admin; thiệp cũ đang dùng chúng vẫn giữ nguyên hình.
+- Studio: thanh "Độ trong suốt" cho sticker (trên thiệp, trên phong thư, trang trí và đồ kèm), họa tiết của thiệp, phong thư và lót phong thư, và viền thiệp. Ảnh bìa tác phẩm Creator do máy chủ dựng (tính năng đang tắt cờ) cũng thể hiện độ trong suốt của sticker, họa tiết và viền.
+- Admin: mẫu mới (không dựng từ bộ có sẵn) bắt đầu từ trang trắng nền trắng; thiệp mời mới không có sẵn khối thông tin và tắt RSVP.
+- Test: cập nhật test trang chủ, popup tạo thiệp và Studio theo hero mới; sửa lỗi lint `document` trong test trình duyệt trang chủ.
+- Triển khai: có sửa máy chủ (`src/`), cần deploy Railway trước Hostinger. Không có migration.
+
 ## Unreleased - Dọn nốt biến CSS, class chỉ được tìm mà không được gán và test audit chập chờn (2026-12-29)
 
 - Gỡ khoảng 300 dòng CSS trên 19 file: 50 biến CSS khai báo mà không nơi nào đọc (nhóm `--hz-*` của hero cũ, alias cũ như `--yellow`, `--peach`, `--cream-deep`, `--layout-hero-*`, `--layout-card-gap*`, `--editor-ux-*`, `--resource-*`), `@keyframes gentle-float` và `gift-image-loading`.

@@ -333,7 +333,8 @@ export async function runCardStudioBrowser(
     }
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
-      await page.locator('.landing-actions [data-home-create]').click();
+      // Nút cuối trang mở thiệp trắng; nút ở hero Tết gắn sẵn bộ Tết (kiểm ở admin-studio.mjs và test đơn vị trang chủ).
+      await page.locator('.landing-closing [data-home-create]').click();
       // Người gửi vào thẳng Studio thiệp cá nhân; bản dành cho Admin kiểm ở admin-studio.mjs.
       await chooseMode(mode);
       await waitForTemplate(null, mode);

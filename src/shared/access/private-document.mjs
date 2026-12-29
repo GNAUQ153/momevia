@@ -1,5 +1,12 @@
+import { sendJson } from '../http.mjs';
+import { requireRequestOrigin } from './request-origin.mjs';
+
+export const marketingApi = '/api/auth/admin/marketing';
+export const marketingPage = '/admin/marketing';
+
 export function privatePath(url) {
-  return /^\/+admin\/+marketing(?:[/.;]|$)/i.test(decodeURIComponent(url.pathname).replaceAll('\\', '/'));
+  const path = decodeURIComponent(url.pathname).replaceAll('\\', '/');
+  return /^\/+(?:api\/+auth\/+)?admin\/+marketing(?:[/.;]|$)/i.test(path);
 }
 
 export function denyDocument(res) {
@@ -11,27 +18,39 @@ export function denyDocument(res) {
   res.end();
 }
 
-// Only the web host can access Identity or the site cookie. No token leaves this closure.
+// The site owns the session. Only a server-derived account and an opaque reference reach the bot.
 export async function privateDocument(req, res, config, adapter, identity, isAdmin, parseCookies) {
   try {
-    if (!adapter?.enabled() || !req.socket.encrypted ||
-        req.socket.remoteAddress !== '127.0.0.1' || config.baseUrl !== 'https://' + req.headers.host ||
-        req.url !== '/admin/marketing' || req.headers.authorization) return denyDocument(res);
+    const page = req.url === marketingPage && req.method === 'GET';
+    const status = req.url === marketingApi + '/status' && req.method === 'GET';
+    const action = req.url === marketingApi + '/action' && req.method === 'POST';
+    const asset = req.method === 'GET' && req.url.startsWith(marketingApi + '/');
+    if (req.headers.authorization || !(page || action || asset)) return denyDocument(res);
+    if (!adapter) return status ? sendJson(res, 200, { enabled: false }) : denyDocument(res);
+    if (req.headers['sec-fetch-site'] === 'cross-site') return denyDocument(res);
+    if (action) {
+      if (!req.headers.origin || req.headers['content-encoding']) return denyDocument(res);
+      requireRequestOrigin(req, { baseUrl: config.baseUrl });
+    }
     const token = parseCookies(req.headers.cookie || '').session;
     const recheck = async () => {
       const claims = await identity.sessions.find(token);
       if (!claims) return null;
       const user = await identity.service.users.get(claims.sub);
-      if (!isAdmin(user) || claims.role !== 'admin' || !['email', 'google', 'zalo'].includes(user.provider)) return false;
-      return { actor: user.id, binding: claims.jti,
-        version: JSON.stringify([user.provider, user.credentialVersion, user.roleHistory?.length, user.roleHistory?.at(-1)?.at]) };
+      if (!isAdmin(user) || claims.role !== 'admin' || user.testAccount || !user.email || !user.emailVerifiedAt ||
+          !['email', 'google', 'zalo'].includes(user.provider)) return false;
+      return {
+        actor: user.id, binding: claims.jti, email: user.email,
+        version: JSON.stringify([user.provider, user.credentialVersion, user.roleHistory?.length, user.roleHistory?.at(-1)?.at]),
+      };
     };
     const current = await recheck();
-    if (current === null && req.method === 'GET' && req.headers['sec-fetch-dest'] === 'document') {
+    if (status) return sendJson(res, 200, { enabled: Boolean(current) && await adapter.availableFor(current) });
+    if (current === null && page) {
       res.writeHead(303, { location: '/login', 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' });
       return res.end();
     }
-    if (!current || !adapter.allowed(current.actor)) return denyDocument(res);
+    if (!current || (page && !await adapter.availableFor(current))) return denyDocument(res);
     return await adapter.handle(req, res, current, recheck);
   } catch {
     if (!res.headersSent) return denyDocument(res);

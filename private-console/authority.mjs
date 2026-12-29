@@ -1,152 +1,89 @@
-import { randomUUID, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
-export function runningChecks() {
-  return process.env.NODE_ENV !== 'production' && Boolean(process.env.NODE_TEST_CONTEXT);
-}
-
-const secret = () => randomBytes(32).toString('base64url');
 const minute = 60_000;
-const rights = ['open', 'status', 'content', 'profile', 'sources', 'schedule', 'ai', 'approve'];
+export const lifetime = 8 * 60 * minute;
+const idle = 15 * minute;
+const codeLifetime = 2 * minute;
+
 export function requireAccess(ok, status = 403) {
   if (!ok) throw Object.assign(new Error('Access unavailable'), { status });
 }
 
-// Local authority. The operator and IdP capabilities never go to either HTTP client.
-export function authority({ environment, bot, origin, verify, now = Date.now, audit }) {
-  requireAccess(environment === 'qa' && runningChecks() && typeof audit === 'function');
-  const grants = new Map(), pending = new Map(), sessions = new Map(), limits = new Map();
-  const features = new Set();
-  let revision = 0;
-  function record(event, actor, operator, version) {
-    audit({ at: now(), event, actor, operator, revision: version, environment });
-  }
-  function retire(actor) {
-    for (const map of [sessions, pending]) {
-      for (const [id, row] of map) if (!actor || row.actor === actor) map.delete(id);
-    }
-  }
-  function revoke(operator, actor) {
-    requireAccess(operator && actor && operator !== actor);
-    grants.delete(actor);
-    retire(actor);
-    record('revoke', actor, operator, ++revision);
-  }
-  function grant(operator, input) {
-    const { actor, device, scopes, expires } = structuredClone(input);
-    requireAccess(operator && actor && operator !== actor && device && Number.isSafeInteger(expires) && expires > now());
-    requireAccess(input.environment === environment && input.bot === bot && Array.isArray(scopes) && scopes.length);
-    const ids = new Set();
-    for (const scope of scopes) {
-      const { id, g, topic, member, permissions, label } = scope;
-      requireAccess(typeof id === 'string' && id && !ids.has(id) && typeof label === 'string' && label);
-      requireAccess(typeof g === 'string' && g.startsWith(bot + ':') && typeof member === 'string' && member);
-      requireAccess(topic === null || Number.isSafeInteger(topic) && topic >= 0);
-      requireAccess(Array.isArray(permissions) && permissions.includes('open') && permissions.every(p => rights.includes(p)));
-      ids.add(id);
-    }
-    retire(actor);
-    record('grant', actor, operator, ++revision);
-    grants.set(actor, { device, scopes, expires, revision });
-  }
-  function configure(list) {
-    requireAccess(list.every(key => ['route', 'read', 'profile', 'sources', 'schedule', 'ai', 'approve', 'external'].includes(key)));
-    retire();
-    features.clear();
-    for (const key of list) features.add(key);
-  }
-  const enabled = () => features.has('route') && features.has('read');
-  function allow(actor) {
-    const row = grants.get(actor);
-    return enabled() && row && row.expires > now() ? row : null;
-  }
-  function throttle(key, count) {
+// A marketing unlock is bound to one live website session and its current role.
+export function authority({ sendMail, now = Date.now }) {
+  const pending = new Map();
+  const sessions = new Map();
+  const quotas = new Map();
+  const secret = randomBytes(32);
+  const digest = (...parts) => createHmac('sha256', secret).update(JSON.stringify(parts)).digest();
+  const binding = user => digest('session', user.actor, user.binding, user.version, user.email).toString('hex');
+
+  function prune() {
     const time = now();
-    const entry = limits.get(key);
-    const next = entry?.until > time ? entry : { attempts: 0, until: time + minute };
-    limits.set(key, next);
-    requireAccess(++next.attempts <= count, 429);
-    if (limits.size > 256) for (const [k, v] of limits) if (v.until <= time) limits.delete(k);
+    for (const [id, row] of pending) if (row.until <= time) pending.delete(id);
+    for (const [id, row] of sessions) if (row.until <= time || row.last + idle <= time) sessions.delete(id);
+    for (const [id, row] of quotas) if (row.until <= time) quotas.delete(id);
   }
-  async function current(row) {
-    const identity = await row.recheck();
-    const grant = allow(row.actor);
-    requireAccess(grant && grant.revision === row.revision && identity?.actor === row.actor &&
-      identity.binding === row.binding && identity.version === row.version);
-    return grant;
-  }
-  async function begin(identity, recheck) {
-    const { actor, version, binding } = identity;
-    const grant = allow(actor);
-    requireAccess(grant && binding && version && typeof recheck === 'function');
-    throttle('open:' + actor, 5);
-    retire(actor);
-    const row = { actor, binding, version, revision: grant.revision, recheck, started: now() };
-    const id = secret();
-    pending.set(id, row);
-    const challenge = Object.freeze({ actor, binding, origin, environment, device: grant.device, attempt: randomUUID() });
-    try {
-      const proof = await verify(challenge);
-      await current(row);
-      requireAccess(pending.get(id) === row && now() < row.started + 2 * minute && proof?.verified === true &&
-        proof.method === 'mfa' && proof.issued >= row.started && proof.issued <= now() &&
-        Object.keys(challenge).every(k => challenge[k] === proof[k]));
-      row.verified = true;
-      record('verified', actor, undefined, row.revision);
-      return id;
-    } catch {
-      pending.delete(id);
-      record('denied', actor, undefined, row.revision);
-      requireAccess(false);
+
+  function allow(key, limit, windowMs) {
+    let row = quotas.get(key);
+    if (!row || row.until <= now()) {
+      requireAccess(quotas.size < 2048, 429);
+      row = { count: 0, until: now() + windowMs };
+      quotas.set(key, row);
     }
+    requireAccess(++row.count <= limit, 429);
   }
-  async function consume(id, identity, phase) {
-    const row = pending.get(id);
-    requireAccess(row && row.verified && row.actor === identity.actor && row.binding === identity.binding &&
-      row.version === identity.version && !row[phase] && (phase === 'shell' || phase === 'frame' && row.shell));
-    row[phase] = true;
-    await current(row);
-    requireAccess(pending.get(id) === row && now() < row.started + 2 * minute);
-    if (phase === 'shell') return;
-    pending.delete(id);
-    const ref = secret();
-    sessions.set(ref, { ...row, session: randomUUID(), created: now(), last: now() });
+
+  async function requestCode(user, checkGrant) {
+    prune();
+    requireAccess(typeof sendMail === 'function' && user.email, 503);
+    allow('send:' + user.actor, 1, minute);
+    allow('open:' + user.actor, 5, 15 * minute);
+    const session = binding(user);
+    await checkGrant(session);
+    requireAccess(pending.size < 256, 429);
+    const code = String(randomInt(100_000_000)).padStart(8, '0');
+    pending.set(user.actor, { session, proof: digest(session, code), until: now() + codeLifetime, attempts: 0 });
+    await sendMail({
+      to: user.email,
+      subject: 'Momevia · Mã truy cập quản trị Marketing',
+      text: 'Mã mở trang quản trị Marketing của bạn là ' + code + '. Mã dùng một lần trong 2 phút. Giữ mã này riêng tư.',
+    });
+  }
+
+  function verify(user, code) {
+    prune();
+    const row = pending.get(user.actor);
+    const session = binding(user);
+    requireAccess(row && row.session === session, 422);
+    row.attempts++;
+    if (row.attempts >= 5) pending.delete(user.actor);
+    requireAccess(typeof code === 'string' && /^\d{8}$/.test(code) &&
+      timingSafeEqual(row.proof, digest(session, code)), 422);
+    pending.delete(user.actor);
+    requireAccess(sessions.size < 512, 429);
+    const ref = randomBytes(32).toString('base64url');
+    sessions.set(session, { ref, last: now(), until: now() + lifetime });
     return ref;
   }
-  async function lookup(ref, interact = false) {
-    const row = sessions.get(ref);
-    requireAccess(row);
-    try {
-      const grant = await current(row);
-      requireAccess(sessions.get(ref) === row && now() < row.last + 15 * minute && now() < row.created + 480 * minute);
-      if (interact) {
-        throttle('action:' + row.actor, 90);
-        row.last = now();
-      }
-      return { row, grant };
-    } catch (error) {
-      sessions.delete(ref);
-      throw error;
+
+  function lookup(user, ref, interact = false) {
+    prune();
+    const session = binding(user);
+    const row = sessions.get(session);
+    if (!row || row.ref !== ref) return null;
+    if (interact) {
+      allow('action:' + user.actor, 90, minute);
+      row.last = now();
     }
+    return session;
   }
-  const permissions = scope => scope.permissions.filter(p => ['open', 'status', 'content'].includes(p) || features.has(p));
-  async function groups(ref) {
-    const { grant } = await lookup(ref);
-    return grant.scopes.filter(s => s.permissions.includes('status')).map(scope => ({
-      id: scope.id, label: scope.label, environment, permissions: permissions(scope),
-    }));
+
+  function lock(user, ref) {
+    const session = lookup(user, ref);
+    if (session) sessions.delete(session);
   }
-  async function authorize(ref, group) {
-    const { row, grant } = await lookup(ref);
-    const scope = grant.scopes.find(s => s.id === group && s.permissions.includes('status'));
-    requireAccess(scope);
-    const { actor, session, revision } = row;
-    const { g, topic, member } = scope;
-    return { actor, environment, bot, g, topic, member, permissions: permissions(scope), session, revision };
-  }
-  return {
-    operator: { grant, revoke, configure, retire },
-    gate: { enabled, allowed: actor => Boolean(allow(actor)), begin, consume, retire },
-    child: { lookup: async (ref, interact) => { await lookup(ref, interact); }, groups },
-    authorize,
-  };
+
+  return { requestCode, verify, lookup, lock, binding };
 }

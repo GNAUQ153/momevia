@@ -61,3 +61,89 @@ test('Admin cuối được bảo vệ trên cả hai role đích và lịch s�
   now += 86400000;
   assert.deepEqual(service.history('s'),[]);
 });
+
+test('Marketing requires a verified Admin, a live group grant and a separate, session-bound code', async () => {
+  const { createServer } = await import('node:http');
+  const { once } = await import('node:events');
+  const { randomBytes } = await import('node:crypto');
+  const { createMarketingGate } = await import('../../../../private-console/http.mjs');
+  const { privateDocument } = await import('../../../../src/shared/access/private-document.mjs');
+  const { isActiveAdmin } = await import('../../../../src/modules/identity/sessions/account-policy.mjs');
+  const { parseCookies } = await import('../../../../src/shared/security.mjs');
+
+  const user = { id: 'a', role: 'admin', provider: 'email', email: 'admin@example.test' };
+  const identity = {
+    sessions: { find: token => token && { sub: user.id, role: user.role, jti: token } },
+    service: { users: { get: () => user } },
+  };
+  let now = 1_000_000;
+  let granted = false;
+  const sent = [];
+  const config = { baseUrl: 'https://site.example.test' };
+  const key = randomBytes(32).toString('base64url');
+  const url = 'https://bot.example.test/internal/momevia-admin';
+  const calls = [];
+  const adapter = createMarketingGate({
+    url, key, config, now: () => now,
+    sendMail: async mail => sent.push(mail),
+    request: async (target, init) => {
+      calls.push({ target, ...init });
+      return Response.json({ groups: granted ? [{ id: 'group', label: 'Team', permissions: ['open', 'status'] }] : [] });
+    },
+  });
+  const server = createServer((req, res) => privateDocument(req, res, config, adapter, identity, isActiveAdmin, parseCookies));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/auth/admin/marketing/';
+  const cookie = 'session=first-session';
+  const status = async () => (await (await fetch(base + 'status', { headers: { cookie } })).json()).enabled;
+  const post = (input, credential = cookie, origin = config.baseUrl) => fetch(base + 'action', {
+    method: 'POST', headers: { cookie: credential, origin, 'content-type': 'application/json' }, body: JSON.stringify(input),
+  });
+  const requestCode = { action: 'request-code' };
+  const groups = { action: 'groups' };
+  try {
+    assert.equal(await status(), false);
+    assert.equal((await post(requestCode)).status, 404);
+    assert.equal(calls.length, 0);
+    user.emailVerifiedAt = new Date(now).toISOString();
+    assert.equal(await status(), false);
+    granted = true;
+    assert.equal(await status(), true);
+    assert.equal((await post(requestCode, cookie, 'https://other.example.test')).status, 404);
+    assert.equal(sent.length, 0);
+    assert.equal((await post(groups)).status, 403);
+    assert.equal((await post(requestCode)).status, 200);
+    assert.equal((await post(requestCode)).status, 429);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, user.email);
+    const code = sent[0].text.match(/\b\d{8}\b/)[0];
+    const verify = { action: 'verify-code', code };
+    assert.equal((await post(verify, 'session=second-session')).status, 422);
+    const response = await post(verify);
+    assert.equal(response.status, 200);
+    const header = response.headers.get('set-cookie');
+    assert.match(header, /^__Host-marketing=.*HttpOnly; SameSite=Strict;.*Secure/);
+    const ref = header.split(';')[0];
+    const unlocked = cookie + '; ' + ref;
+    assert.equal((await post(verify)).status, 422);
+    assert.equal((await post(groups, 'session=second-session; ' + ref)).status, 403);
+    assert.equal((await post(groups, unlocked)).status, 200);
+    for (const call of calls) {
+      assert.equal(call.target, url);
+      assert.equal(call.redirect, 'error');
+      assert.equal(call.headers.authorization, 'Bearer ' + key);
+      assert.equal(call.headers.cookie, undefined);
+      assert.equal(JSON.parse(call.body).actor, user.id);
+      assert.doesNotMatch(call.body, /first-session|second-session|admin@example/);
+    }
+    user.role = 'sender';
+    assert.equal((await post(groups, unlocked)).status, 404);
+    user.role = 'admin';
+    now += 15 * 60_000;
+    assert.equal((await post(groups, unlocked)).status, 403);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

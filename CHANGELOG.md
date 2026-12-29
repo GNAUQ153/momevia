@@ -1,3 +1,8 @@
+## Unreleased - Test phiên làm việc chặn mạng thật khi đóng tab có phần chưa lưu (2026-12-29)
+
+- `session-activity.mjs` vẫn fail lúc có lúc không trên CI (lần gần nhất ở commit merge PR #108): server đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi tab vừa đóng. Nguyên nhân: lúc gỡ tab, Playwright tắt giả lập ngoại tuyến khi tab còn đóng dở, nên tab nhận sự kiện `online` và tự lưu. Trình duyệt thật không phát `online` khi đóng tab, và khi mất mạng thật thì lần lưu cũng không đi được, nên người dùng không gặp.
+- Ở bước này, test chặn API thiết kế ở tầng mạng (như lúc mất mạng thật) cho tới khi tab đóng hẳn, rồi mới đọc server. Bỏ hai lần chờ cố định của bản sửa trước vì không còn cần.
+
 ## Unreleased - Gỡ CSS còn sót của trình sửa cũ, hộp đăng nhập cũ và các biến thể không còn được tạo (2026-12-29)
 
 - Gỡ khoảng 1.050 dòng CSS (171 rule) trên 27 file: trình sửa trước Card Studio (`editor-workspace`, `editor-sheet-open`, `is-quick`), runtime thiệp cũ (`gift-runtime`, `gift-detail-popup`, `envelope-scene`), hộp đăng nhập dạng modal (`auth-modal`, `auth-tabs`), Library Admin cũ, thanh bên Studio dạng nhóm gập (`cs-rail__group`, `cs-rail__more`), carousel mẫu nổi bật, cùng các biến thể không có code nào tạo ra (`cs-viewer__photo--circle`, `cs-insert__window--*`, `cs-font-sample--*`, `cs-rsvp-summary`).

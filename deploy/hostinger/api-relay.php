@@ -12,7 +12,12 @@ $uri = $_SERVER['REQUEST_URI'] ?? '';
 $path = parse_url($uri, PHP_URL_PATH);
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
-if (!is_string($path) || !preg_match('~^/api/(auth|catalog|checkout|gifts|support|designs|studio)(?:/|$)~D', $path)) {
+$marketingDocument = $method === 'GET' && $uri === '/admin/marketing';
+if ($path === '/api/auth/admin/marketing/action' && !empty($_SERVER['HTTP_CONTENT_ENCODING'])) {
+    http_response_code(415);
+    exit;
+}
+if (!$marketingDocument && (!is_string($path) || !preg_match('~^/api/(auth|catalog|checkout|gifts|support|designs|studio)(?:/|$)~D', $path))) {
     http_response_code(404);
     exit;
 }
@@ -72,7 +77,7 @@ curl_setopt_array($client, [
     CURLOPT_SSL_VERIFYHOST => 2,
     CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
     CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
-    CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use ($config, $path, $reader): int {
+    CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use ($config, $path, $reader, $marketingDocument): int {
         $size = strlen($line);
         if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $match)) {
             http_response_code((int) $match[1]);
@@ -86,6 +91,7 @@ curl_setopt_array($client, [
         $allowed = ['content-type','set-cookie','location','retry-after','x-robots-tag',
             'content-disposition','content-range','accept-ranges','etag','last-modified'];
         if ($reader) $allowed[] = 'vary';
+        if ($marketingDocument) $allowed[] = 'content-security-policy';
         if ($config['environment'] === 'staging' && $path === '/api/designs/health') {
             $allowed[] = 'x-momevia-staging-id';
             $allowed[] = 'x-momevia-staging-db';

@@ -22,7 +22,7 @@ fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 // Allowlist roots; never package local settings, generated business data or dependencies.
 const roots = [
-  'src', 'services', 'web', 'scripts', 'tests', 'docs',
+  'src', 'services', 'web', 'scripts', 'tests', 'docs', 'private-console',
   'deploy/https',
   'deploy/hostinger',
   '.github',

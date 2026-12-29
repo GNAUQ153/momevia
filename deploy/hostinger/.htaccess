@@ -10,9 +10,6 @@ DirectoryIndex index.html
 </IfModule>
 RewriteEngine On
 
-# Reserved document. This static host has no independent authority.
-RewriteRule ^admin/+mar[k]eting(?:[/.;]|$) - [R=404,L,NC]
-
 # One canonical origin is important for session cookies and shared links.
 RewriteCond %{HTTP_HOST} ^www\.momevia\.io\.vn(:443)?$ [NC]
 RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
@@ -21,6 +18,10 @@ RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
 RewriteCond %{HTTP_HOST} ^momevia\.io\.vn(:443)?$ [NC]
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
+
+# Only the authenticated backend can serve the Marketing document.
+RewriteRule ^admin/marketing$ api-relay.php [L]
+RewriteRule ^admin/+mar[k]eting(?:[/.;]|$) - [R=404,L,NC]
 
 # IMPORTANT: API paths must never fall back to index.html.
 RewriteRule ^api(?:/|$) api-relay.php [QSA,L]

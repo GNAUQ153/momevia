@@ -322,15 +322,14 @@ try {
   await page.bringToFront();
   await context.setOffline(true);
   await page.waitForFunction(() => !globalThis.navigator.onLine);
-  // Khi gỡ tab, Playwright tắt giả lập ngoại tuyến lúc tab còn đóng dở; tab nhận sự kiện online và tự lưu (trình duyệt
-  // thật không phát online khi đóng tab). Chặn API thiết kế ở tầng mạng như lúc mất mạng thật cho tới khi tab đóng hẳn.
-  const lostNetwork = route => route.abort('internetdisconnected');
-  await context.route('**/api/designs/**', lostNetwork);
   await title.fill('Bỏ phần chưa lưu');
-  await Promise.all([page.waitForEvent('close'), closeTab(true)]);
-  await context.unroute('**/api/designs/**', lostNetwork);
+  // Rời trang thay vì gỡ tab: cùng hộp beforeunload của trình duyệt, nhưng tab vẫn ngoại tuyến tới cuối. Khi gỡ tab,
+  // Playwright bỏ giả lập mạng và chặn route lúc trang còn đóng dở, trang nhận sự kiện online và tự lưu (trên CI).
+  // Trình duyệt thật không phát online khi đóng tab.
+  await answerDialog('beforeunload', true, () => page.goto('about:blank'));
   const designPath = base + '/api/designs/designs/' + url.split('/').pop();
   assert.equal((await (await context.request.get(designPath)).json()).design.title, 'Sửa tiếp sau khi hủy đóng tab');
+  await page.close();
   await context.setOffline(false);
   const server = await context.request.get(designPath);
   assert.equal((await server.json()).design.title, 'Sửa tiếp sau khi hủy đóng tab');

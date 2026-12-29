@@ -1,3 +1,8 @@
+## Unreleased - Test phiên làm việc rời trang thay vì gỡ tab khi xác nhận bỏ phần chưa lưu (2026-12-29)
+
+- Chặn API thiết kế bằng route (mục ngay dưới) vẫn chưa đủ: CI lại fail ở cùng bước. Khi gỡ tab, Playwright bỏ cả giả lập ngoại tuyến lẫn chặn route trong lúc trang còn đóng dở, nên trang nhận sự kiện `online` và lần lưu vẫn tới server.
+- Bước "xác nhận bỏ phần chưa lưu" giờ cho tab rời sang `about:blank`: vẫn qua cùng hộp `beforeunload` của trình duyệt, nhưng tab còn sống và ngoại tuyến tới khi đọc xong server. Sau đó mới đóng tab trống và bật mạng lại. Hành vi của app không đổi.
+
 ## Unreleased - Test phiên làm việc chặn mạng thật khi đóng tab có phần chưa lưu (2026-12-29)
 
 - `session-activity.mjs` vẫn fail lúc có lúc không trên CI (lần gần nhất ở commit merge PR #108): server đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi tab vừa đóng. Nguyên nhân: lúc gỡ tab, Playwright tắt giả lập ngoại tuyến khi tab còn đóng dở, nên tab nhận sự kiện `online` và tự lưu. Trình duyệt thật không phát `online` khi đóng tab, và khi mất mạng thật thì lần lưu cũng không đi được, nên người dùng không gặp.

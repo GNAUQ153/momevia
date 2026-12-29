@@ -23,12 +23,12 @@ export async function runAdminStudioBrowser(base, cookie) {
     const action = (name) => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
 
-    // Nút tạo thiệp ở trang chủ hỏi loại mẫu.
+    // Nút tạo thiệp ở hero Tết hỏi loại mẫu và dựng mẫu mới từ bộ Tết.
     await page.goto(base);
     for (const mode of ['invitation', 'greeting']) {
       await page.locator('.landing-actions [data-home-create]').click();
       const href = await popup.locator(`.create-choice--${mode}`).getAttribute('href');
-      assert(href.startsWith('/admin/studio-catalog/set/') && href.endsWith(`/new?kind=set&type=${mode}`), href);
+      assert(href.startsWith('/admin/studio-catalog/set/') && href.endsWith(`/new?kind=set&type=${mode}&from=tet-homecoming`), href);
       await popup.locator('[data-create-dialog-close]').click();
     }
 

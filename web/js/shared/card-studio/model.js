@@ -135,29 +135,29 @@ export function clearBackgroundImageEffect(effect) {
 const OBJECT_KEYS = Object.freeze({
   design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'backgroundEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details', 'replyCard'],
   music: ['trackId', 'assetId', 'title', 'startMuted'],
-  envelope: ['shape', 'artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'color', 'material', 'texture', 'pattern', 'patternColor', 'stickers', 'gradient'],
-  liner: ['color', 'pattern', 'patternColor', 'gradient'],
+  envelope: ['shape', 'artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'color', 'material', 'texture', 'pattern', 'patternColor', 'patternOpacity', 'stickers', 'gradient'],
+  liner: ['color', 'pattern', 'patternColor', 'patternOpacity', 'gradient'],
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
   background: ['kind', 'color', 'accent', 'gradient'],
-  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'skinOpacity', 'border', 'borderColor', 'borderThickness', 'elements', 'ink', 'gradient', 'paperShape', 'paperSize'],
+  card: ['paper', 'material', 'texture', 'pattern', 'patternColor', 'patternOpacity', 'skinOpacity', 'border', 'borderColor', 'borderOpacity', 'borderThickness', 'elements', 'ink', 'gradient', 'paperShape', 'paperSize'],
   page: ['id', 'title', 'card', 'patternOverride', 'borderOverride', 'detailTheme', 'transition'],
   paperItem: ['kind', 'card', 'x', 'y', 'rotation', 'layer'],
   cardItem: ['kind', 'enabled', 'title', 'intro', 'pageId', 'pageMode', 'x', 'y', 'rotation', 'layer'],
   recordItem: ['kind', 'trackId', 'assetId', 'fullTrack', 'empty', 'color', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
   photoItem: ['kind', 'assetId', 'photoAssetIds', 'caption', 'frame', 'x', 'y', 'rotation', 'layer'],
   videoItem: ['kind', 'assetId', 'empty', 'posterId', 'x', 'y', 'rotation', 'layer'],
-  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'flipX', 'tint', 'size', 'note', 'x', 'y', 'rotation', 'layer'],
+  stickerItem: ['kind', 'stickerId', 'assetId', 'animate', 'flipX', 'tint', 'opacity', 'size', 'note', 'x', 'y', 'rotation', 'layer'],
   giftItem: ['kind', 'color', 'ribbon', 'title', 'message', 'assetId', 'mode', 'prizes', 'x', 'y', 'rotation', 'layer'],
   decorItem: ['kind', 'stickers'],
   countdownItem: ['kind', 'dateTime', 'offset', 'font', 'color', 'paper', 'title', 'message', 'x', 'y', 'rotation', 'layer'],
-  decor: ['id', 'stickerId', 'assetId', 'effect', 'tint', 'x', 'y', 'layer'],
+  decor: ['id', 'stickerId', 'assetId', 'effect', 'tint', 'opacity', 'x', 'y', 'layer'],
   utility: ['kind', 'style', 'font', 'partFonts', 'color', 'text', 'dateTime', 'endTime', 'photoAssetIds', 'display', 'link', 'venue', 'pin', 'center', 'zoom', 'mapRadius', 'mapBorder', 'showVenue', 'showAddress', 'showDirections', 'correctAnswer', 'correctText', 'retryText'],
   event: ['reply', 'rsvp', 'title', 'date', 'time', 'place', 'mapQuery', 'dressCode', 'schedule', 'notes'],
   element: ['id', 'type', 'x', 'y', 'width', 'height', 'rotation', 'hidden', 'locked', 'group', 'followEvent', 'followFont', 'followColor', 'props'],
   text: ['text', 'font', 'size', 'color', 'align', 'weight', 'italic', 'emphasis', 'underline', 'strike', 'letterSpacing', 'lineHeight', 'uppercase', 'binding', 'suffix', 'curve', 'link'],
   image: ['assetId', 'occasionPhoto', 'frame', 'focusX', 'focusY', 'zoom', 'radius', 'frameColor', 'caption', 'opacity'],
-  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint'],
+  sticker: ['sticker', 'assetId', 'color', 'accent', 'animate', 'photoAssetIds', 'videoAssetId', 'loopCount', 'flipX', 'tint', 'opacity'],
   shape: ['shape', 'fill', 'stroke', 'strokeWidth'],
 });
 
@@ -389,6 +389,7 @@ function validateElement(element, path, { stickerIds, assetIds, videoIds }) {
     validateStickerSource(props, 'sticker', at, stickerIds, assetIds);
     optional(props, 'color', value => color(value, `${at}.color`));
     optional(props, 'accent', value => color(value, `${at}.accent`));
+    optional(props, 'opacity', value => number(value, at + '.opacity', 0, 100));
     optional(props, 'tint', value => { if (value !== null) color(value, at + '.tint'); });
     optional(props, 'flipX', value => boolean(value, at + '.flipX'));
     optional(props, 'animate', value => boolean(value, `${at}.animate`));
@@ -598,7 +599,7 @@ function validateSurface(surface, path, keys, optionalKeys, assetIds) {
 }
 
 function validatePageCard(card, path, context, ids) {
-  validateSurface(card, path, OBJECT_KEYS.card, ['borderThickness', 'skinOpacity', 'ink', 'gradient', 'paperShape', 'paperSize'], context.assetIds);
+  validateSurface(card, path, OBJECT_KEYS.card, ['borderThickness', 'borderOpacity', 'patternOpacity', 'skinOpacity', 'ink', 'gradient', 'paperShape', 'paperSize'], context.assetIds);
   optional(card, 'paperShape', shape => choice(shape, path + '.paperShape', PAPER_SHAPES));
   optional(card, 'paperSize', size => number(size, path + '.paperSize', PAPER_SIZE.min, PAPER_SIZE.max));
   validateGradient(card, path);
@@ -606,6 +607,8 @@ function validatePageCard(card, path, context, ids) {
   choice(card.material, `${path}.material`, CARD_CHOICES.material);
   choice(card.texture, `${path}.texture`, CARD_CHOICES.texture);
   choice(card.pattern, `${path}.pattern`, CARD_CHOICES.pattern);
+  optional(card, 'patternOpacity', value => number(value, path + '.patternOpacity', 0, 100));
+  optional(card, 'borderOpacity', value => number(value, path + '.borderOpacity', 0, 100));
   color(card.patternColor, `${path}.patternColor`);
   choice(card.border, `${path}.border`, CARD_CHOICES.cardBorder);
   color(card.borderColor, `${path}.borderColor`);
@@ -628,7 +631,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   const context = { stickerIds, assetIds, videoIds };
 
   const envelope = value.envelope;
-  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'gradient'], assetIds);
+  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'gradient', 'patternOpacity'], assetIds);
   validateGradient(envelope, path + '.envelope');
   optional(envelope, 'packaging', value => choice(value, `${path}.envelope.packaging`, PACKAGING_IDS));
   optional(envelope, 'packagingPalette', value => choice(value, `${path}.envelope.packagingPalette`, ['card']));
@@ -645,15 +648,17 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   choice(envelope.material, `${path}.envelope.material`, CARD_CHOICES.material);
   choice(envelope.texture, `${path}.envelope.texture`, CARD_CHOICES.texture);
   choice(envelope.pattern, `${path}.envelope.pattern`, CARD_CHOICES.pattern);
+  optional(envelope, 'patternOpacity', value => number(value, path + '.envelope.patternOpacity', 0, 100));
   color(envelope.patternColor, `${path}.envelope.patternColor`);
   validateElements(envelope.stickers, `${path}.envelope.stickers`, CARD_LIMITS.envelopeStickers, context);
   for (const [index, sticker] of envelope.stickers.entries())
     if (sticker.type !== 'sticker') fail(`${path}.envelope.stickers.${index}.type`, 'phong thư chỉ nhận sticker.');
 
-  validateSurface(value.liner, path + '.liner', OBJECT_KEYS.liner, ['gradient'], assetIds);
+  validateSurface(value.liner, path + '.liner', OBJECT_KEYS.liner, ['gradient', 'patternOpacity'], assetIds);
   validateGradient(value.liner, path + '.liner');
   color(value.liner.color, `${path}.liner.color`);
   choice(value.liner.pattern, `${path}.liner.pattern`, CARD_CHOICES.pattern);
+  optional(value.liner, 'patternOpacity', value => number(value, path + '.liner.patternOpacity', 0, 100));
   color(value.liner.patternColor, `${path}.liner.patternColor`);
 
   const seal = value.seal;
@@ -810,6 +815,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
         ids.add(entry.id);
         validateStickerSource(entry, 'stickerId', at, stickerIds, assetIds);
         choice(entry.effect, at + '.effect', CARD_CHOICES.decorEffect);
+        optional(entry, 'opacity', value => number(value, at + '.opacity', 0, 100));
         optional(entry, 'tint', value => { if (value !== null) color(value, at + '.tint'); });
         for (const [axis, limit] of Object.entries(ITEM_OFFSET_LIMIT)) optional(entry, axis, offset => number(offset, at + '.' + axis, -limit, limit));
         optional(entry, 'layer', layer => itemLayer(layer, at + '.layer'));
@@ -817,6 +823,7 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
     } else {
       validateStickerSource(item, 'stickerId', itemPath, stickerIds, assetIds);
       optional(item, 'flipX', value => boolean(value, itemPath + '.flipX'));
+      optional(item, 'opacity', value => number(value, itemPath + '.opacity', 0, 100));
       optional(item, 'tint', value => { if (value !== null) color(value, itemPath + '.tint'); });
       optional(item, 'animate', value => boolean(value, itemPath + '.animate'));
       optional(item, 'size', value => number(value, itemPath + '.size', STICKER_ITEM_LIMITS.minSize, STICKER_ITEM_LIMITS.maxSize));

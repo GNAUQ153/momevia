@@ -22,13 +22,13 @@ function renderHome() {
   }).home();
 }
 
-test('Trang chủ có phong thư Card Studio, CTA chọn loại và hành trình tương tác tùy chọn', () => {
+test('The home hero shows the Tet artwork, create actions and guide', () => {
   const html = renderHome();
-  assert.equal((html.match(/data-hero-card/g) || []).length, 1);
+  assert.equal((html.match(/class="tet-hero__goat"/g) || []).length, 1);
   assert.match(html, /data-home-create/);
   assert.match(html, /data-mkt-reveal/);
   assert.match(html, /href="\/explore"/);
-  assert.match(html, /href="#how-it-works"/);
+  assert.match(html, /id="how-it-works"/);
   assert.doesNotMatch(html, /[\p{Extended_Pictographic}]/u);
 });
 

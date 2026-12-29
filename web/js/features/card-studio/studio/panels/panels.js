@@ -5,7 +5,7 @@ import { AMBIENT_EFFECTS, OPENING_EFFECTS, cardBackgroundEffect, cardOpeningEffe
 import { availableOpeningEffects, effectiveOpeningEffect, openingCardPage } from '../../../../shared/card-studio/opening-effects.js';
 import { effectThumbnail } from '../../render/ambience.js';
 import { html } from '../../render/paint.js';
-import { ControlSet, choiceMenu, choices, section, slider, swatches, textInput, toggle } from '../controls.js';
+import { ControlSet, choiceMenu, choices, section, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { createButton } from '../../../../ui/controls.js';
 import { coverPanel, detailsPanel } from './details-panel.js';
 import { itemSections } from './section-picker.js';
@@ -110,6 +110,8 @@ function envelopePanel(api, set) {
       set.add(choiceMenu({ label: t('cardStudio.envelope.pattern'), options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
         read: design => design.envelope.pattern, write: write('pattern') })),
       // Màu họa tiết chỉ có nghĩa khi đã chọn họa tiết.
+      set.add(transparencySlider(design => design.envelope.patternOpacity, write('patternOpacity'),
+        design => design.envelope.pattern !== 'none')),
       set.add({ node: patternColor.node, update(design) {
         patternColor.node.hidden = design.envelope.pattern === 'none';
         patternColor.update(design);
@@ -151,6 +153,8 @@ function linerPanel(api, set) {
     set.add(gradientControls(design => design.liner.gradient, write('gradient'))),
     set.add(choices({ label: t('cardStudio.liner.pattern'), columns: 4, options: api.resourceOptions('pattern', CARD_PICKS.pattern.map(value => [value, t(`cardStudio.option.pattern.${value}`), patternArt(value)])),
       read: design => design.liner.pattern, write: write('pattern') })),
+    set.add(transparencySlider(design => design.liner.patternOpacity, write('patternOpacity'),
+      design => design.liner.pattern !== 'none')),
     set.add(swatches({ label: t('cardStudio.liner.patternColor'), colors: palette(template?.liner.patternColor), custom: t('cardStudio.color.custom'),
       read: design => design.liner.patternColor, write: write('patternColor') })))];
 }

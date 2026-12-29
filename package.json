@@ -9,7 +9,7 @@
   "scripts": {
     "build": "npm run fonts:check && node scripts/build/web.mjs",
     "check": "npm run fonts:check && npm run stationery:check && node scripts/quality/check-source.mjs && node scripts/quality/check-ui-i18n.mjs --check && node scripts/quality/check-css-style.mjs && npm run check:technical && npm run check:architecture && npm run check:types && npm run format:check",
-    "changelog:check": "node scripts/quality/check-changelog.mjs --staged",
+    "changelog:check": "node scripts/quality/changelog-check.mjs --staged",
     "package": "node scripts/release/package.mjs",
     "verify:package": "node scripts/release/verify.mjs dist/release",
     "dev": "node --watch dev.mjs",

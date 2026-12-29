@@ -23,12 +23,13 @@ export function createGiftRosterEditor(draft, signal, designDocument, assetUrl, 
   const add = createButton({ class: 'btn btn--outline', 'data-roster-add': '' }, message('delivery.add'));
   const template = node('a', { href: '/assets/recipient-template.xlsx', download: 'momevia-nguoi-nhan.xlsx' }, message('delivery.template'));
   const root = node('section', { class: 'gift-roster', hidden: true },
-    node('div', { class: 'gift-roster__tools' }, file, upload, template, add),
-    node('p', { id: 'gift-roster-file-help', class: 'gift-roster__help' }, message('delivery.fileHelp')),
+    // Hai nút cùng cấp đứng cạnh nhau; link tải mẫu nằm chung dòng gợi ý định dạng file.
+    node('div', { class: 'gift-roster__tools' }, file, add, upload),
+    node('p', { class: 'gift-roster__help' }, template, ' · ',
+      node('span', { id: 'gift-roster-file-help' }, message('delivery.fileHelp'))),
     fileStatus, node('div', { class: 'gift-roster__grid' }, heading, list), status);
   const rows = draft.rows;
   const preview = createRosterPreview(designDocument, assetUrl, rows, signal, anonymous);
-  root.append(node('p', { class: 'gift-roster__help' }, message('delivery.saveReminder')));
   if (preview) root.append(preview.root);
   const rendered = [];
   let reading = false;

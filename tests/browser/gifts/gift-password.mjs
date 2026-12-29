@@ -11,23 +11,23 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await page.locator('.cs-rail__item[data-tab="card"]').click();
   const panel = page.locator('.cs-panel');
   const manual = panel.getByRole('radio', { name: 'Một người', exact: true });
-  if (!await manual.isVisible()) await panel.getByText('Thông tin gửi thiệp', { exact: true }).click();
+  if (!(await manual.isVisible())) await panel.getByText('Thông tin gửi thiệp', { exact: true }).click();
   await manual.click();
   await page.locator('.editor-save-status[data-tone="saved"]').waitFor();
   await page.locator('.cs-studio [data-editor-action="publish"]').click();
-  const passwordDialog = page.getByRole('dialog', { name: 'Quyền truy cập', exact: true });
+  const passwordDialog = page.getByRole('dialog', { name: 'Xuất bản thiệp', exact: true });
   await passwordDialog.locator('[name="delivery-mode"][value="single"]').check();
   const protection = passwordDialog.getByRole('checkbox', { name: 'Đặt mật khẩu' });
   assert.equal(await protection.isChecked(), false);
   await protection.check();
   const passwordInput = passwordDialog.getByLabel('Mật khẩu mở thiệp', { exact: false });
   await passwordInput.fill('123');
-  assert.equal(await passwordInput.evaluate(input => input.checkValidity()), false);
+  assert.equal(await passwordInput.evaluate((input) => input.checkValidity()), false);
   await protection.uncheck();
   assert.equal(await passwordInput.isHidden(), true);
   await protection.check();
   assert.equal(await passwordInput.inputValue(), '');
-  assert.equal(await passwordInput.evaluate(input => input.checkValidity()), false);
+  assert.equal(await passwordInput.evaluate((input) => input.checkValidity()), false);
   const giftPassword = 'Mai🎁';
   await passwordInput.fill(giftPassword);
   const send = passwordDialog.getByRole('combobox', { name: /^Gửi hồi đáp/ });
@@ -49,14 +49,17 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   assert.equal(await page.locator('.share-option').count(), 1);
   assert.notEqual(protectedLink, originalLink);
   await page.locator('[data-action="qr"]').first().click();
-  const image = await sharp(await page.locator('.qr-image').first().screenshot()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const image = await sharp(await page.locator('.qr-image').first().screenshot())
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const qrLink = jsQR(new Uint8ClampedArray(image.data), image.info.width, image.info.height)?.data;
   assert.equal(qrLink, protectedLink);
   await recipient.goto(qrLink);
   const passwordForm = recipient.locator('[data-gift-password]');
   const gate = recipient.locator('[data-recipient-gate]');
   const player = recipient.locator('.cs-player');
-  const enterPassword = async value => {
+  const enterPassword = async (value) => {
     await passwordForm.getByLabel('Mật khẩu mở thiệp').fill(value);
     await passwordForm.getByRole('button').click();
   };
@@ -81,5 +84,7 @@ export async function checkGiftPasswordBrowser(browser, page, recipient, designU
   await guest.goto(protectedLink);
   await guest.locator('[data-gift-password]').waitFor();
   await fresh.close();
-  console.log('PASS Protected QR, wrong and correct password, direct opening, reload, second tab and fresh browser session.');
+  console.log(
+    'PASS Protected QR, wrong and correct password, direct opening, reload, second tab and fresh browser session.',
+  );
 }

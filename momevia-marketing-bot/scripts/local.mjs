@@ -486,14 +486,136 @@ async function prepareLocal(){
   }finally{rl.close()}
 }
 
+const adminEndpoint = '/internal/momevia-admin';
+const adminPermissions = ['open', 'status'];
+const optionalAdminPermissions = ['content', 'profile', 'sources', 'schedule', 'ai'];
+
+function adminOrigin(input) {
+  if (!/^https:\/\/[^/?#\\\s]+\/?$/i.test(input)) throw new Error('URL gốc HTTPS của Worker');
+  const url = new URL(input);
+  if (url.username || url.password || !url.hostname.includes('.') ||
+      /(?:^|\.)(?:localhost|local|internal)\.?$/i.test(url.hostname) ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) throw new Error('URL gốc HTTPS của Worker');
+  return url.origin;
+}
+
+function adminGrant({ actor, id, label, chat, member, topic, permissions }) {
+  if (typeof actor !== 'string' || !actor || actor.length > 128 || /[\s\p{Cc}]/u.test(actor)) throw new Error('ID tài khoản Momevia');
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error('bí danh cấp quyền');
+  if (typeof label !== 'string' || !label.trim() || label.length > 120 || /\p{Cc}/u.test(label)) throw new Error('tên nhóm hiển thị');
+  if (typeof chat !== 'string' || !/^-[1-9]\d{0,15}$/.test(chat)) throw new Error('ID nhóm Telegram');
+  if (typeof member !== 'string' || !/^[1-9]\d{0,15}$/.test(member)) throw new Error('ID quản trị Telegram');
+  if (topic !== null && (!Number.isSafeInteger(topic) || topic < 1)) throw new Error('ID chủ đề Telegram');
+  const allPermissions = [...adminPermissions, ...optionalAdminPermissions];
+  if (!Array.isArray(permissions) || !adminPermissions.every(value => permissions.includes(value)) ||
+      !permissions.every(value => allPermissions.includes(value)) || new Set(permissions).size !== permissions.length) throw new Error('quyền Marketing');
+  return { actor, id, label, chat, member, topic, permissions };
+}
+
+function adminSettings(origin, grant, key) {
+  return {
+    site: { MARKETING_ADMIN_URL: origin + adminEndpoint, MARKETING_ADMIN_KEY: key },
+    worker: { MARKETING_ADMIN_KEY: key, MARKETING_ADMIN_GRANTS: JSON.stringify([grant]) },
+  };
+}
+
+async function prepareAdmin() {
+  const { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { randomBytes } = await import('node:crypto');
+  const { isDeepStrictEqual } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const directory = join(realpathSync(fileURLToPath(new URL('../', import.meta.url))), '.local');
+  const filename = 'marketing-admin.json';
+  const path = join(directory, filename);
+  const displayPath = '.local/' + filename;
+  const checkDirectory = () => {
+    const entry = lstatSync(directory, { throwIfNoEntry: false });
+    if (entry && !entry.isDirectory()) throw new Error('thư mục .local');
+  };
+  const showTarget = (origin, { actor, id, label, chat, member, topic, permissions }) => {
+    console.log('Worker ' + origin + ' · nhóm ' + label + ' (' + chat + ') · chủ đề ' + (topic ?? 'chung'));
+    console.log('Tài khoản Momevia ' + actor + ' · bí danh ' + id + ' · quản trị Telegram ' + member);
+    console.log('Quyền ' + permissions.join(', '));
+  };
+  const instructions = () => console.log('Mở riêng ' + displayPath + '. Dùng mục site cho website và mục worker cho đúng Worker trong kho Secrets.');
+  let prompt;
+  try {
+    checkDirectory();
+    const previous = lstatSync(path, { throwIfNoEntry: false });
+    if (previous) {
+      try {
+        if (!previous.isFile() || previous.nlink !== 1 || previous.size > 16000 ||
+            (process.platform !== 'win32' && (previous.mode & 0o077))) throw new Error();
+        const saved = JSON.parse(readFileSync(path, 'utf8'));
+        const key = saved.site.MARKETING_ADMIN_KEY;
+        if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key) ||
+            Buffer.from(key, 'base64url').toString('base64url') !== key) throw new Error();
+        const origin = adminOrigin(new URL(saved.site.MARKETING_ADMIN_URL).origin);
+        const grants = JSON.parse(saved.worker.MARKETING_ADMIN_GRANTS);
+        if (!Array.isArray(grants) || grants.length !== 1) throw new Error();
+        const grant = adminGrant(grants[0]);
+        if (!isDeepStrictEqual(saved, adminSettings(origin, grant, key))) throw new Error();
+        console.log('Dùng lại cấu hình Marketing đã lưu. Khóa giữ nguyên.');
+        showTarget(origin, grant);
+        instructions();
+      } catch {
+        console.error('Cấu hình Marketing đã có nhưng không hợp lệ hoặc quyền đọc tệp chưa phù hợp. Giữ nguyên tệp để đối chiếu.');
+        process.exitCode = 1;
+      }
+      return;
+    }
+    if (!process.stdin.isTTY) {
+      console.error('Mở terminal tương tác để đối chiếu đích và xác nhận tạo cấu hình Marketing.');
+      process.exitCode = 1;
+      return;
+    }
+    const { createInterface } = await import('node:readline/promises');
+    prompt = createInterface({ input: process.stdin, output: process.stdout });
+    const ask = async text => (await prompt.question(text + ' ')).trim();
+    console.log('Chỉ nhập thông tin đích đã đối chiếu. Công cụ tự tạo khóa dành riêng cho cổng Marketing.');
+    const origin = adminOrigin(await ask('URL gốc HTTPS của Worker:'));
+    const actor = await ask('user.id của Admin Momevia đã có email:');
+    const id = await ask('Bí danh cấp quyền (chữ, số, gạch ngang hoặc gạch dưới):');
+    const label = await ask('Tên nhóm hiển thị trên website:');
+    const chat = await ask('ID nhóm Telegram, giữ dấu âm:');
+    const member = await ask('ID thành viên Telegram có vai trò admin trong bot ở nhóm đó:');
+    const inputTopic = await ask('ID chủ đề Telegram (số nguyên dương, bỏ trống nếu dùng kênh chung):');
+    if (inputTopic && !/^[1-9]\d*$/.test(inputTopic)) throw new Error('ID chủ đề Telegram');
+    const extra = await ask('Quyền bổ sung (content,profile,sources,schedule,ai; bỏ trống để chỉ mở và xem tổng quan):');
+    const permissions = [...adminPermissions, ...(extra ? extra.split(',').map(value => value.trim()) : [])];
+    const grant = adminGrant({ actor, id, label, chat, member, topic: inputTopic ? Number(inputTopic) : null, permissions });
+    showTarget(origin, grant);
+    if (await ask('Gõ DONG Y để lưu cấu hình cho đúng tài khoản, nhóm và Worker ở trên:') !== 'DONG Y') {
+      console.log('Đã dừng trước khi ghi tệp.');
+      return;
+    }
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    checkDirectory();
+    const settings = adminSettings(origin, grant, randomBytes(32).toString('base64url'));
+    writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    instructions();
+  } catch (error) {
+    const fields = ['URL gốc HTTPS của Worker', 'ID tài khoản Momevia', 'bí danh cấp quyền', 'tên nhóm hiển thị',
+      'ID nhóm Telegram', 'ID quản trị Telegram', 'ID chủ đề Telegram', 'quyền Marketing', 'thư mục .local'];
+    console.error(error.code === 'EEXIST' ? 'Tệp đã có. Giữ nguyên bản cũ và chạy lại để xem đích đã lưu.' :
+      fields.includes(error.message) ? 'Kiểm tra ' + error.message + '. Chưa tạo cấu hình mới.' :
+        'Không thể chuẩn bị cấu hình Marketing. Kiểm tra thư mục .local trước khi thử lại.');
+    process.exitCode = 1;
+  } finally {
+    prompt?.close();
+  }
+}
+
 const {pathToFileURL}=await import('node:url');
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [mode,...args]=process.argv.slice(2);
   if(mode==='demo')await demo(args);
   else if(mode==='diagnose')await diagnoseLocal();
+  else if(mode==='setup'&&args.length===1&&args[0]==='--admin')await prepareAdmin();
   else if(mode==='setup'&&args.length===1&&args[0]==='--prepare')await prepareLocal();
   else if(mode==='setup'&&args.length===1&&args[0]==='--social')console.log(JSON.stringify(socialTemplate(),null,2));
   else if(mode==='setup'&&args.length===1&&args[0]==='--force')await setup(true);
   else if(mode==='setup'&&!args.length)await setup();
-  else { console.error('Dùng npm run setup [-- --force | --prepare | --social], npm run local hoặc npm run diagnose.'); process.exitCode=1; }
+  else { console.error('Dùng npm run setup [-- --admin | --force | --prepare | --social], npm run local hoặc npm run diagnose.'); process.exitCode=1; }
 }

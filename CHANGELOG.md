@@ -1,3 +1,75 @@
+## Unreleased - Quản trị Marketing và kiểm tra trước khi phát hành (2026-12-29)
+
+- Admin có email đã xác minh và được cấp quyền nhóm có thể mở Marketing Bot từ Quản trị. Website dùng mã xác minh gửi qua email và kiểm tra lại quyền của nhóm khi thao tác.
+- Cấu hình kết nối một lần bằng `npm run setup -- --admin` trong thư mục bot. Khi phát hành cần cập nhật Worker, backend và phần chuyển tiếp trên Hostinger.
+- Người nhận có thể chạm để mở lại hộp quà sau khi kéo đóng trên màn hình cảm ứng.
+- Kiểm tra CHANGELOG trước commit dùng cùng quy tắc với PR. Bộ kiểm CSS bao gồm cả các kiểu mở thiệp trong thư mục con.
+
+## Unreleased - Test phiên làm việc không bật mạng lại khi tab còn đang đóng (2026-12-29)
+
+- `session-activity.mjs`: ở bước đóng tab có phần chưa lưu khi đang mất mạng, test từng bật mạng ngay sau khi tab báo đã đóng. Trên máy CI, tab đóng dở vẫn kịp nhận sự kiện có mạng và tự lưu phần đã bỏ, làm job test độc lập hỏng hai lần liền. Nay test đọc server lúc còn ngoại tuyến, chờ tab huỷ hẳn rồi mới bật mạng và đọc lại.
+
+## Unreleased - Gỡ CSS của trình sửa, runtime và trang tạo thiệp đời trước (2026-12-29)
+
+- Gỡ khoảng 7.800 dòng CSS (1.353 rule, 15 `@keyframes`) trên 32 file. Đây là CSS cho markup không còn được tạo ở đâu: trình sửa thiệp trước Card Studio (`editor-*`), runtime thiệp cũ (album, bánh kem, nến, lật thư, hộp quà `gift-drive-*`), trang tạo thiệp và bảng điều khiển cũ (`builder-*`, `dashboard-*`, `live-preview`), quản trị chợ mẫu đã gỡ (`library-admin__*`) và một số thẻ marketing cũ. Code tạo các phần này đã gỡ từ 01/12; dữ liệu thiệp cũ đã xóa 08/12.
+- Xóa `drive-soft.css` và `moments.css` vì không còn rule nào, cùng link trong `index.html` và tên trong danh sách gói CSS. Những file chỉ còn vài dòng vẫn giữ nguyên chỗ để không đổi thứ tự cascade.
+- Cách chọn: class không xuất hiện trong JS, HTML, server, locale, migration hay thư viện vendor do build sinh ra. Class có thể được ghép động (tiền tố `'abc-' + x` hoặc hậu tố `` `${x}__label` ``) được giữ lại.
+- Kiểm tra: chạy app thật (kho JSON) với tài khoản người gửi, admin và một thiệp đã xuất bản. So style tính toán của mọi phần tử trên 45 trang và trạng thái: trang công khai, Studio từng nhóm thanh bên ở thiệp chính và phong thư, Studio của tôi, trang người nhận trước và sau khi mở, trang gửi thành công, 15 trang quản trị. Mỗi trang chụp ở sáng/tối và 390/1440px. Không có khác biệt sau khi trừ nhiễu (cổng server, mã thiệp ngẫu nhiên).
+- Test: bỏ các khẳng định chỉ kiểm tra CSS vừa gỡ trong `brand-layout`, `brand-tokens`, `css-style-quality`.
+
+## Unreleased - CI chạy các test độc lập trước đây không ai gọi tới (2026-12-28)
+
+- Lệnh mới `npm run test:standalone` chạy lần lượt 11 file test tự dựng fixture riêng mà trước đây không nằm trong `npm test` hay bộ browser: chia sẻ mạng xã hội, phiên làm việc và khôi phục bản nháp, bản tạm của khách, sticker lưu niệm (kích thước và cử chỉ), hộp thư hỗ trợ (giao diện và kho JSON), quy trình hỗ trợ, kiểm duyệt thiệp, chế độ tối của đăng nhập/đăng ký, trình đọc thiệp. Mỗi file chạy trong tiến trình riêng, tối đa 10 phút; một file lỗi không dừng các file sau.
+- CI có job mới **Standalone browser and store checks** chạy song song với các job cũ (khoảng 4–5 phút). Job đóng gói release chờ cả job này.
+- Job MySQL chạy thêm 2 unit test trước đây luôn bị bỏ qua: tài khoản admin qua HTTP trên MySQL thật, và đếm tham chiếu tài nguyên Card Studio ngay trong MySQL. Mỗi test dùng một schema mới đã chạy migration.
+- `auth-dark-style.mjs`: mở sticker qua nhóm Thành phần (thanh bên đã gộp từ 24/12), chờ màu "điều kiện mật khẩu đã đạt" đổi xong rồi mới so, chạy bằng Chromium của Playwright thay vì Chrome cài sẵn.
+- `adaptive-viewer.mjs`: theo bố cục trang người nhận từ 23/12 (nút Chia sẻ đứng đầu hàng chuyển trang, trang chưa đặt tên ghi "Trang 1/4"). CI chạy bản đo ngắn và các tình huống xấu trên Chromium; bản đo đầy đủ vẫn chạy tay.
+- Sửa đường dẫn test trong `docs/SUPPORT_INBOX.md`. Unit test `standalone-tests.test.mjs` giữ danh sách test độc lập khớp file đang có và khớp CI.
+
+## Unreleased - Gỡ CSS mồ côi của hero trang chủ cũ và hiệu ứng mùa (2026-12-28)
+
+- Gỡ khoảng 2.700 dòng CSS chỉ còn áp cho markup đã gỡ: hero phong thư cũ (`mkt-hero`, `mkt-stage`, `open-me-hero`, `open-me-stack`), hành trình và Hỏi đáp kiểu cũ của trang chủ (`mkt-journey`, `hz-hero`), khu Moments cũ và hiệu ứng lễ hội (cây thông, pháo hoa, xe tuần lộc, mở hộp quà). Ảnh hưởng 8 file: `festival.css`, `horizon.css`, `marketing.css`, `marketing-immersive.css`, `moments.css`, `open-me-system.css`, `open-me-website.css`, `brand-system.css`. Gỡ kèm 13 `@keyframes` không còn ai dùng.
+- Chỉ gỡ selector có class không còn xuất hiện ở JS, HTML, server hay locale (kể cả class trong `:is()`/`:has()` khi mọi đối số đều mồ côi). Selector có class đang dùng vẫn giữ nguyên, kể cả khi đứng chung `:is()` với class mồ côi, để không đổi độ ưu tiên CSS.
+- Kiểm tra: so computed style của mọi phần tử (cả `::before`/`::after`) trước và sau khi gỡ trên 13 trang (trang chủ và 4 chế độ xem trước mùa, Khám phá, đăng nhập, đăng ký, hỗ trợ, chính sách, trang thiệp, trang gửi thành công, trang mở thiệp), sáng/tối, 390px và 1440px: không có khác biệt.
+- Test: bỏ các khẳng định chỉ kiểm tra CSS của hero cũ trong `marketing-hero-art`, `brand-layout`, `brand-tokens`, `marketing-depth`, `marketing-motion`. Kiểm tra reveal và reduced motion chuyển sang `landing.css`, nơi đang chứa hiệu ứng reveal của trang chủ.
+
+## Unreleased - Dọn test và code chỉ còn test giữ lại (2026-12-28)
+
+- Gỡ khối chiến dịch theo mùa (`season-campaign.js`, `season-particles.js`): từ khi bỏ mục Tháng 12 khỏi trang chủ (27/12), không còn trang nào gọi tới. Gỡ cùng các hàm chỉ khối này dùng trong `season-theme.js` (`christmasCountdown`, `adventDay`, `upcomingOccasions`) và 21 chuỗi `festival.*`, `moments.season.*`. Lịch mùa và chế độ xem trước mùa vẫn chạy như cũ; test của chúng chuyển sang `season-theme.test.mjs`.
+- Xóa `mysql-schema.test.mjs`: chỉ đọc lại nội dung migration 001/004 của chợ mẫu đã gỡ, trong khi checksum migration đã được `mysql-migration-audit.test.mjs` khóa.
+- Xóa `local-video-off.mjs` (gọi `/designs/library` đã không còn, không bộ chạy nào gọi tới); `local-video.test.mjs` đã kiểm video mặc định tắt. Cập nhật `docs/LOCAL_VIDEO_QA.md`.
+- Sửa `recipient-replies.mjs` theo bố cục từ 23/12: nút Chia sẻ nằm cùng hàng chuyển trang thay vì nằm dưới. Test này chưa nằm trong bộ chạy tự động.
+
+## Unreleased - Popup xuất bản thiệp gọn hơn, xem được mật khẩu khi gõ (2026-12-28)
+
+- Popup "Quyền truy cập" đổi tên thành **Xuất bản thiệp** và chia ba nhóm theo thứ tự cần quyết định: Người nhận (Tạo 1 thiệp / Tạo nhiều thiệp), Hồi đáp, Bảo mật và riêng tư. Đầu và chân popup đứng yên, chỉ phần giữa cuộn, nên nút Xuất bản luôn thấy được.
+- Ô **Mật khẩu mở thiệp** có nút hình mắt để hiện hoặc ẩn mật khẩu, giống trang đăng nhập. Dưới ô có gợi ý độ dài 4–64 ký tự (với nhiều thiệp: mật khẩu chung dùng cho khách chưa có mật khẩu riêng). Tắt mật khẩu hoặc xuất bản xong thì xoá chữ đã gõ và che lại.
+- **Gửi ẩn danh** chuyển xuống nhóm Bảo mật, dạng công tắc như Đặt mật khẩu. Lời dặn chỉ hiện khi bật (hoặc khi thiệp chưa có tên người gửi nên buộc ẩn danh). Đọc hồi đáp vẫn chỉ hiện khi cho phép gửi hồi đáp.
+- Đổi qua lại giữa 1 thiệp và nhiều thiệp không còn làm popup đổi chiều rộng (cố định 600px). Hai lời dặn của chế độ nhiều thiệp gộp vào một khung; link Tải mẫu Excel nằm chung dòng gợi ý định dạng file thay vì kẹp giữa hai nút.
+- Test: thêm kiểm tra nút hiện mật khẩu, gợi ý mật khẩu chung và lời dặn ẩn danh trong `card-recipient-publish.test.mjs`; test trình duyệt tìm popup theo tên mới.
+
+## Unreleased - Gợi ý trong ô tìm kiếm ở các trang quản trị (2026-12-28)
+
+- Thêm placeholder dạng ví dụ cho ô tìm kiếm ở Tài khoản và vai trò (`minh@gmail.com`), Hỗ trợ, Yêu cầu quyền riêng tư, Báo cáo thiệp (`HT-2026-3B049725`), Tài nguyên Card Studio, ô tìm nơi tải tệp tài nguyên (`background-solid`) và Nội dung nổi bật (`cherry-post`). Trước đây các ô này để trống; nhãn phía trên vẫn giữ nguyên. Gợi ý viết ngắn để không bị cắt khi ô hẹp, và tự đổi theo ngôn ngữ.
+- Trang Yêu cầu quyền riêng tư và Báo cáo thiệp khi không có kết quả từng ghi nhầm "Chưa có yêu cầu hỗ trợ mới.". Nay mỗi trang có câu riêng, và cả ba trang bỏ chữ "mới" vì danh sách có thể đang lọc theo mọi trạng thái.
+
+## Unreleased - Top 10 mục kho được dùng nhiều nhất ở Tổng quan quản trị (2026-12-28)
+
+- Khung **Dùng nhiều nhất** thay cho bảng đếm số mục trong kho ở trang `/admin`. Có 4 tab: bộ thiết kế, sticker, tài nguyên và chủ đề. Mỗi tab xếp hạng 1–10, kèm số thiệp, tỉ lệ trên tổng thiệp đã gửi và một thanh ngang so với mục đứng đầu. Bấm tên mục để mở danh mục đã lọc theo mục đó.
+- Cách đếm: tính trên toàn bộ thiệp đã gửi (gồm thiệp hết hạn, thu hồi, bị chặn), không theo bộ chọn 7/30/90 ngày. Mỗi thiệp tính một lần cho mỗi mục. Chủ đề không lưu trong thiệp nên lấy theo chủ đề gắn với bộ thiết kế mà thiệp dùng. Lựa chọn mặc định không phải mục kho (không hoa văn, phông thường) không được tính. Mục đã gỡ khỏi kho vẫn hiện, ghi rõ "Đã gỡ khỏi kho".
+- API mới `GET /api/designs/admin/dashboard/catalog-usage` (quyền operations). Server đọc phần Card Studio của thiệp theo lô 200, giữ kết quả 10 phút, và nhiều admin mở cùng lúc chỉ đọc một lần.
+- Gỡ hàm `catalogSummary`, CSS `.admin-overview-catalog` và khóa `admin.workspace.totalItems`. Số mục nháp, đã xuất bản, đã ẩn vẫn xem ở trang Danh mục Card Studio.
+- Test: `tests/unit/operations/admin-catalog-usage.test.mjs` (đọc mục kho từ thiết kế, xếp hạng, bộ nhớ đệm, quyền, giao diện 4 tab).
+
+## Unreleased - Chỉ mục cho trang Thiệp đã gửi trong quản trị (2026-12-28)
+
+- Migration `055_gift_admin_indexes` thêm hai cột sinh VIRTUAL vào bảng `gifts`: `admin_revoked` (payload có `revokedAt` dạng chuỗi) và `admin_recipient_mode` (`recipientMode`, mặc định `manual`). Thêm bốn chỉ mục: ngày gửi, hồi âm + ngày gửi, thu hồi + hết hạn, người nhận + ngày gửi. Cột VIRTUAL không làm bảng lớn hơn; biểu thức không lỗi với payload hợp lệ nên không ảnh hưởng việc gửi, sửa hay thu hồi thiệp.
+- Đếm theo trạng thái và lọc người nhận đọc chỉ mục thay vì phân tích payload JSON (chứa cả tài liệu thiệp) của từng thiệp. Khi không tìm theo từ khóa, truy vấn đếm bỏ hai bảng người gửi và phiên bản thiết kế.
+- Sắp xếp theo Hết hạn và Hồi âm nay dùng cùng một chiều cho mọi cột phụ (trước đây cột phụ luôn là mới nhất trước), để MySQL đọc thẳng theo chỉ mục thay vì sắp lại cả bảng.
+- Chưa chạy migration thì trang vẫn chạy bằng biểu thức JSON như trước. Backend kiểm lại mỗi phút, nên chạy migration xong không cần khởi động lại.
+- Chưa làm: tìm theo từ khóa vẫn quét từng thiệp, vì `LIKE` có `%` ở đầu không dùng được chỉ mục. Khi số thiệp lên hàng trăm nghìn mới cần bảng tìm kiếm riêng.
+- Test: CI chạy migration 055 trên MySQL, kiểm giá trị cột sinh khớp payload và đủ bốn chỉ mục (`index-audit` có thêm bốn mục kiểm tra).
+
 ## Unreleased - Thêm nền tảng quản trị Marketing Bot (2026-12-28)
 
 - Bổ sung Marketing Bot, hướng dẫn chạy thử cục bộ và giao diện quản trị riêng theo quyền.
@@ -471,7 +543,7 @@
 
 - Người gửi có thể để lại số điện thoại và kiểm tra lại cùng địa chỉ email trước khi tạo đơn. Admin có thể bấm gọi hoặc mở ứng dụng email trong chi tiết yêu cầu.
 - Tạm tắt thư xác nhận tự động cho đơn mới. Tại **Quản trị → Hỗ trợ → Thiết lập email hỗ trợ**, Admin có thể bật lại khi đã cấu hình dịch vụ gửi thư. Không gửi bù thư cho các đơn trước đó. OTP tra cứu và email tài khoản giữ nguyên.
-- Cập nhật MySQL đến `048_support_phone_settings` trước khi phát hành giao diện. Xem [hướng dẫn vận hành](docs/SUPPORT_INBOX.md).
+- Cập nhật MySQL đến `048_support_phone_settings` trước khi phát hành giao diện. Xem [hướng dẫn vận hành](docs/ADMIN_WORKSPACE.md#hộp-thư-hỗ-trợ).
 
 ## Unreleased - Gỡ bộ lọc bản nháp Creator cũ (2026-12-16)
 
@@ -500,7 +572,7 @@
 - Tại `/support`, chủ tài khoản xem và nhắn tiếp trên đơn đã tạo. Khách dùng mã yêu cầu, địa chỉ liên hệ và mã xác minh một lần. Đơn đã đóng chỉ cho phép đọc.
 - Tại `/admin/support`, người nhận xử lý có thể trả lời riêng với ghi chú nội bộ. Email mặc định chỉ thông báo. Nội dung chỉ gửi khi Admin chọn rõ và email đơn hỗ trợ thông thường khớp với địa chỉ tài khoản đã xác minh.
 - Khách gửi yêu cầu ngay, chỉ xác minh khi tra cứu lại. Biểu mẫu tự điền email đã xác minh và cho phép đính kèm ảnh, bổ sung mã đơn hàng hoặc đường dẫn thiệp tùy chủ đề.
-- Chạy migration `045_support_messages` và `046_support_context`, cấu hình kênh gửi thư và cập nhật backend, giao diện theo [hướng dẫn vận hành](docs/SUPPORT_INBOX.md). Không tự gửi email cho đơn cũ.
+- Chạy migration `045_support_messages` và `046_support_context`, cấu hình kênh gửi thư và cập nhật backend, giao diện theo [hướng dẫn vận hành](docs/ADMIN_WORKSPACE.md#hộp-thư-hỗ-trợ). Không tự gửi email cho đơn cũ.
 
 ## Unreleased - Sửa ảnh chia sẻ thiệp lệch trên iPhone (2026-12-15)
 
@@ -2851,7 +2923,7 @@
 - Cá nhân hóa nhanh, chia sẻ qua thiết bị, QR tải xuống, quyền link mời, hộp thư hồi đáp và thu hồi quà.
 - Creator Studio thiết kế canvas, submit/duyệt phiên bản cố định, cấp ảnh demo, giữ nguồn cho nháp Sender và snapshot cho quà.
 - Backup JSON và khôi phục MySQL/ảnh trong QA. Báo cáo Support theo đối tượng, người xử lý và kết quả. [Vận hành](docs/OPERATIONS.md)
-- Bộ khởi tạo demo nhiều vai trò, hướng dẫn pilot ghi tay và GitHub Release theo tag sau các gate kiểm thử. [Web demo](docs/DEMO_WEB.md)
+- Bộ khởi tạo demo nhiều vai trò, hướng dẫn pilot ghi tay và GitHub Release theo tag sau các gate kiểm thử. [Web demo](docs/OPERATIONS.md#chạy-ứng-dụng)
 
 # 1.1.0 - Payment Gateway & Receipt Foundation
 

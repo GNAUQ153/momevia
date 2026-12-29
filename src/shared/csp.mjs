@@ -14,7 +14,7 @@ export const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "connect-src 'self'",
-  "frame-src https://www.google.com",
+  'frame-src https://www.google.com',
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

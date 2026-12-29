@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { createHttpApp } from '../../src/server/app.mjs';
@@ -324,8 +325,14 @@ try {
   await page.waitForFunction(() => !globalThis.navigator.onLine);
   await title.fill('Bỏ phần chưa lưu');
   await Promise.all([page.waitForEvent('close'), closeTab(true)]);
+  // Đọc server khi còn ngoại tuyến (context.request không chịu giả lập mạng), rồi chờ tab huỷ hẳn mới bật mạng:
+  // bật ngay thì tab đang đóng dở trên máy CI chậm vẫn kịp nhận sự kiện online và tự lưu, người dùng thật không gặp.
+  const designPath = base + '/api/designs/designs/' + url.split('/').pop();
+  assert.equal((await (await context.request.get(designPath)).json()).design.title, 'Sửa tiếp sau khi hủy đóng tab');
+  await delay(1000);
   await context.setOffline(false);
-  const server = await context.request.get(base + '/api/designs/designs/' + url.split('/').pop());
+  await delay(500);
+  const server = await context.request.get(designPath);
   assert.equal((await server.json()).design.title, 'Sửa tiếp sau khi hủy đóng tab');
   console.log('PASS Clean tab closed without warning. Confirmed dirty tab close kept the last saved version.');
 

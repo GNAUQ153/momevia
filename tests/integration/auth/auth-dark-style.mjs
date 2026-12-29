@@ -1,17 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { chromium } from 'playwright';
 import { startSfxFixture } from '../runtime/sfx-fixture.mjs';
 
-const outputRoot = path.join(process.cwd(), 'local/auth-qa');
-fs.mkdirSync(outputRoot, { recursive: true });
-const output = fs.mkdtempSync(path.join(outputRoot, 'dark-'));
 const fixture = await startSfxFixture({ label: 'auth-dark' });
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome', headless: true });
-const results = [];
+let browser;
+let screens = 0;
 try {
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined, headless: true });
   for (const locale of ['vi', 'en']) {
     const context = await browser.newContext({ reducedMotion: 'reduce', colorScheme: 'dark' });
     await context.addInitScript(locale => localStorage.setItem('momevia-locale', locale), locale);
@@ -74,7 +70,11 @@ try {
       if (route === 'register') {
         const met = page.locator('.auth-password-rules [data-met="true"]');
         assert.equal(await met.count(), 3);
-        assert.equal(await met.first().evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(137, 231, 187)');
+        // Màu đổi kèm transition (rất ngắn khi giảm chuyển động): chờ màu đổi xong rồi mới so.
+        await page.waitForFunction(() => {
+          const rule = globalThis.document.querySelector('.auth-password-rules [data-met="true"]');
+          return rule && globalThis.getComputedStyle(rule).color === 'rgb(137, 231, 187)';
+        }, null, { timeout: 2000 });
       }
       const toggle = page.locator('[data-action="toggle-password"]').first();
       await toggle.focus(); await page.keyboard.press('Enter');
@@ -82,8 +82,7 @@ try {
       await page.keyboard.press('Enter');
       assert.equal(await password.getAttribute('type'), 'password');
       await password.fill(''); await password.blur();
-      if ([390, 1920].includes(width)) await page.screenshot({ path: path.join(output, `${route}-${locale}-${width}.png`), fullPage: true });
-      results.push({ route, locale, width, styles });
+      screens++;
     }
     // Locale switching keeps the same fields and restores their dark styling.
     await page.goto(fixture.base + '/login');
@@ -129,17 +128,30 @@ try {
     await page.locator('.cs-stage-tab[data-stage="card"]').click();
     const card = page.locator('.cs-editor .cs-card').first();
     await card.waitFor();
-    await page.evaluate(() => globalThis.document.fonts.ready);
-    const snapshot = () => card.screenshot({ animations: 'disabled' });
+    const snapshot = async () => {
+      await card.evaluate(async node => {
+        await Promise.all([...node.querySelectorAll('img')].map(img => img.decode()));
+        await globalThis.document.fonts.ready;
+      });
+      return card.screenshot({ animations: 'disabled' });
+    };
     const darkCard = await snapshot();
     await page.locator('.cs-topbar .color-mode-toggle').click();
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
     assert((await snapshot()).equals(darkCard), 'Switching the interface palette must preserve the rendered card');
-    await page.locator('.cs-rail__item[data-tab="stickers"]').click();
-    await page.locator('[data-sticker-category="animated"]').click();
-    for (const tab of ['card-stickers', 'envelope-stickers']) {
-      const target = page.locator(`[data-sub-tab="${tab}"]`);
+    // Sticker nằm trong nhóm Thành phần; thiệp chính và phong thư mỗi phần có mục sticker riêng.
+    for (const stage of ['card', 'envelope']) {
+      await page.locator(`.cs-stage-tab[data-stage="${stage}"]`).click();
+      const components = page.locator('.cs-rail__item[data-tab="components"]');
+      if (await components.getAttribute('aria-expanded') !== 'true') await components.click();
+      const back = page.locator('.cs-panel__back');
+      if (await back.isVisible()) await back.click();
+      const target = page.locator(`[data-sub-tab="${stage}-stickers"]`);
       if (await target.getAttribute('aria-pressed') !== 'true') await target.click();
+      // Panel nhớ chủ đề đang xem khi đổi giữa thiệp chính và phong thư: chỉ bấm khi đang ở lưới danh mục.
+      const animated = page.locator('[data-sticker-category="animated"]');
+      if (await animated.isVisible()) await animated.click();
+      assert.equal(await page.locator('.cs-sticker-results select').inputValue(), 'animated');
       const name = page.locator('.cs-sticker-tile__name').first();
       await name.waitFor();
       const colors = () => name.evaluate(node => [
@@ -179,9 +191,7 @@ try {
   assert.equal((await login).status(), 200);
   await page.waitForURL('**/studio');
   await context.close();
-  fs.writeFileSync(path.join(output, 'measurements.json'), JSON.stringify(results, null, 2));
-  console.log(`PASS Auth dark mode: ${results.length} VI/EN responsive screens, toggle/focus, locale, recovery panel and legacy registration/sign-in.`);
+  console.log(`PASS Auth dark mode: ${screens} VI/EN responsive screens, toggle/focus, locale, recovery panel and legacy registration/sign-in.`);
 } finally {
-  await browser.close();
-  await fixture.close();
+  try { await browser?.close(); } finally { await fixture.close(); }
 }

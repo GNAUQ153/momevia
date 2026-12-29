@@ -75,6 +75,8 @@ export function registerCardPlanRoutes(router, { service, admin, resolveUser }) 
   });
   router.on('GET', '/admin/dashboard', async ({ req, res, url }) =>
     sendJson(res, 200, await admin.dashboard(await resolveUser(req), url.searchParams)));
+  router.on('GET', '/admin/dashboard/catalog-usage', async ({ req, res }) =>
+    sendJson(res, 200, await admin.catalogUsage(await resolveUser(req)), { 'cache-control': 'private, no-store' }));
   router.on('GET', '/admin/gifts', async ({ req, res, url }) =>
     sendJson(res, 200, await admin.gifts(await resolveUser(req), url.searchParams)));
   router.on('POST', '/admin/gifts/content-edit-settings', async ({ req, res }) => {

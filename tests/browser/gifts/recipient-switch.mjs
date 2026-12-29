@@ -11,11 +11,11 @@ export async function checkRecipientSwitch(page, shareLink, firstToken, nextName
   await switchButton.waitFor();
   const historyLength = await page.evaluate(() => globalThis.history.length);
   if (confirmChange) {
-    page.once('dialog', dialog => dialog.dismiss());
+    page.once('dialog', (dialog) => dialog.dismiss());
     await switchButton.click();
     assert.equal(page.url(), personal.href);
     assert.equal(await switchButton.isVisible(), true);
-    page.once('dialog', dialog => dialog.accept());
+    page.once('dialog', (dialog) => dialog.accept());
   }
   await switchButton.click();
 
@@ -28,7 +28,7 @@ export async function checkRecipientSwitch(page, shareLink, firstToken, nextName
   assert.equal(await name.inputValue(), '');
 
   const detailPath = shared.pathname.replace('/g/', '/api/gifts/gifts/');
-  const nextView = page.waitForResponse(async response => {
+  const nextView = page.waitForResponse(async (response) => {
     const url = new URL(response.url());
     if (![detailPath, detailPath + '/status'].includes(url.pathname) || !url.searchParams.has('r')) return false;
     if (url.searchParams.get('r') === firstToken || response.status() !== 200) return false;

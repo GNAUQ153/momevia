@@ -861,6 +861,117 @@ html body.is-admin:not(.is-designing) #site-header.site-header--admin {
   }
 }
 
+/* Dùng nhiều nhất: danh sách xếp hạng, thanh ngang mảnh so với mục đứng đầu. */
+.admin-usage__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+}
+
+.admin-usage__head h2 {
+  margin: 0;
+}
+
+.admin-usage__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: usage;
+}
+
+.admin-usage__row {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    "rank name value"
+    ". bar bar";
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.3rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--admin-line);
+  counter-increment: usage;
+}
+
+.admin-usage__row::before {
+  grid-area: rank;
+  content: counter(usage);
+  color: var(--admin-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-usage__name {
+  display: flex;
+  flex-direction: column;
+  grid-area: name;
+  min-width: 0;
+}
+
+.admin-usage__name > :is(a, span) {
+  overflow: hidden;
+  color: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-usage__name > a:hover {
+  color: var(--admin-accent);
+  text-decoration: underline;
+}
+
+.admin-usage__name small,
+.admin-usage__value small,
+.admin-usage__note,
+.admin-usage__empty {
+  color: var(--admin-muted);
+  font-size: 0.8125rem;
+}
+
+.admin-usage__value {
+  grid-area: value;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-usage__value small {
+  display: block;
+}
+
+.admin-usage__bar {
+  display: block;
+  grid-area: bar;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--admin-soft);
+}
+
+.admin-usage__bar span {
+  display: block;
+  width: calc(var(--value, 0) * 100%);
+  min-width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--admin-accent);
+}
+
+.admin-usage__note {
+  margin: 0.75rem 0 0;
+}
+
+/* Màn hẹp: bốn nhóm thành lưới 2×2 thay vì xuống dòng lệch 3 + 1. */
+@media (max-width: 480px) {
+  .admin-usage .admin-segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
 /* 4. Thành phần dùng chung cho các trang mới */
 .admin-workspace .btn--danger {
   border-color: #ba3053;

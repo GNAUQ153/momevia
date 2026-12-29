@@ -84,16 +84,6 @@ export async function socialChoice(c,name,index){
   }catch{return null}
 }
 
-// Chỉ kiểm mẫu cục bộ. Không lưu bài, không gọi nhà cung cấp thật hoặc ghi hạn mức.
-export async function sampleSocial(c, name, index, check) {
-  if (c.env.DELIVERY !== 'mock' || typeof c.env.SOURCE_FIXTURE !== 'function') throw waiting('Thiếu mẫu.');
-  const sample = specification(c, name, index, false);
-  sample.start = c.now - c.s.lookbackHours * 3600000;
-  sample.reserve = check;
-  sample.check = check;
-  return (await page(sample)).rows.length;
-}
-
 export function inspectSocial(c,name){
   try {
     const connection=readConfig(c.env,c.g,name,c.env.DELIVERY==='mock');

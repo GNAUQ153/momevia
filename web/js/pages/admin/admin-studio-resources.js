@@ -337,7 +337,7 @@ export function mountAdminStudioResources(main, { api }) {
           ${selections(['published', 'draft', 'hidden'], value => catalogCopy('status.' + value))}`))}
         ${pricing ? field(copy('commerce.price'), selectMarkup({ name: 'pricing' }, `<option value="">${text('admin.accounts.all')}</option>
           ${selections(['unset', 'free', 'priced'], value => copy('commerce.pricing.' + value))}`)) : ''}
-        ${field(text('adminLibrary.search'), formInput('q', '', { type: 'search', maxlength: 120 }))}
+        ${field(text('adminLibrary.search'), formInput('q', '', { type: 'search', maxlength: 120, placeholder: message('adminLibrary.searchHint') }))}
         <div class="admin-resource-filters__actions">
           ${button(catalogCopy('search'), 'type="submit"', 'dark')}
           ${button(copy('commerce.reset'), 'type="reset"')}

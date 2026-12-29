@@ -9,6 +9,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const vi = JSON.parse(read('../../../../web/assets/locales/vi.json'));
 const en = JSON.parse(read('../../../../web/assets/locales/en.json'));
 const styles = read('../../../../web/css/marketing-immersive.css');
+const landing = read('../../../../web/css/landing.css');
 const index = read('../../../../web/index.html');
 const app = read('../../../../web/js/app/main.js');
 const home = read('../../../../web/js/pages/home.js');
@@ -42,9 +43,10 @@ test('Bản Anh và Việt dùng chính xác cùng các key trong trang chủ', 
 
 test('Hiệu ứng có bảo vệ reduced motion và tự hủy khi rời trang', () => {
   assert.equal(typeof mountMarketingMotion, 'function');
-  assert.match(styles, /prefers-reduced-motion: reduce/);
+  // Reveal của trang chủ nằm ở landing.css và chỉ chạy khi người dùng cho phép chuyển động.
+  assert.match(landing, /@media \(prefers-reduced-motion: no-preference\) \{\s*\[data-mkt-motion-ready\][^{]*\.mkt-is-visible/);
   assert.match(app, /disposeMarketingMotion\(\)/);
-  assert.match(index, /marketing-immersive\.css/);
+  assert.match(index, /landing\.css/);
   assert.equal(typeof mountMarketingMotion(null), 'function');
 });
 

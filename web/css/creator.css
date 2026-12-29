@@ -1266,10 +1266,6 @@
   }
 }
 
-.creator-community-hero {
-  background: var(--color-gradient-hero);
-}
-
 .creator-community-filters {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) repeat(2, minmax(0, 1fr)) auto;

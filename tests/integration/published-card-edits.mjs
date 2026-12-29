@@ -12,6 +12,7 @@ import { registrationConsent } from '../../web/js/shared/registration-consent.js
 import { createElement } from '../../web/js/shared/canvas/index.js';
 import { createGiftViews } from '../../web/js/pages/gifts.js';
 import { readIntegrityCounts } from '../../database/scripts/integrity-audit.mjs';
+import { readIndexMetadata } from '../../database/scripts/index-audit.mjs';
 
 const externalSql = process.argv.includes('--mysql-local');
 if (externalSql) loadEnvironment();
@@ -202,6 +203,19 @@ try {
   if (fixture.connection) {
     const { checks } = await readIntegrityCounts(fixture.connection);
     assert.equal(checks.find(item => item.id === 'publication_owner')?.violations, '0');
+    // Migration 055: cột sinh khớp payload và đủ bốn chỉ mục cho bảng quản trị.
+    const [generated] = await fixture.connection.query(
+      `SELECT id, admin_revoked, admin_recipient_mode, JSON_UNQUOTE(JSON_EXTRACT(payload, '$.recipientMode')) AS mode FROM gifts WHERE id IN (?, ?)`,
+      [gift.id, newGift.id]);
+    assert.equal(generated.length, 2);
+    for (const row of generated) {
+      assert.equal(Number(row.admin_revoked), 0);
+      assert.equal(row.admin_recipient_mode, row.mode && row.mode !== 'null' ? row.mode : 'manual');
+    }
+    const indexes = await readIndexMetadata(fixture.connection);
+    for (const query of ['gift-admin-recent', 'gift-admin-replies', 'gift-admin-status', 'gift-admin-mode']) {
+      assert.equal(indexes.checks.find(check => check.query === query)?.status, 'prefix_found', query);
+    }
   }
   console.log('PASS published edits preserve the shared link, invite, roster, replies, RSVP, expiry and media; only admin increases available_edit');
   console.log('PASS admin search and filters, stale settings conflict, existing and future cards inherit the system limit; higher individual limits persist');

@@ -12,37 +12,72 @@ const drafts = [
 ];
 const more = { id: 'draft-wedding', title: 'Lời mời đám cưới cuối năm', revision: 2, updatedAt: time };
 const planOrder = {
-  id: '581ed727-c000-4f0a-900d-773fe2db0c89', code: '123456', status: 'paid',
-  amountVnd: 49000, refundVnd: 0, createdAt: time,
+  id: '581ed727-c000-4f0a-900d-773fe2db0c89',
+  code: '123456',
+  status: 'paid',
+  amountVnd: 49000,
+  refundVnd: 0,
+  createdAt: time,
 };
 
 function gifts(base) {
   const active = {
-    slug: 'sent-card', templateId: 'birthday', templateTitle: 'Tiệc sinh nhật', recipientName: 'Minh Anh',
-    status: 'active', recipientMode: 'manual', expiresAt, url: base + '/g/sent-card',
-    inviteUrl: base + '/g/sent-card?invite=test', access: { open: 'invite' },
-    canRegift: true, replyCount: 2, unreadCount: 1, expiringSoon: true, renewalDays: 7,
+    slug: 'sent-card',
+    templateId: 'birthday',
+    templateTitle: 'Tiệc sinh nhật',
+    recipientName: 'Minh Anh',
+    status: 'active',
+    recipientMode: 'manual',
+    expiresAt,
+    url: base + '/g/sent-card',
+    inviteUrl: base + '/g/sent-card?invite=test',
+    access: { open: 'invite' },
+    canRegift: true,
+    replyCount: 2,
+    unreadCount: 1,
+    expiringSoon: true,
+    renewalDays: 7,
   };
   const archived = {
-    ...active, slug: 'archived-card', templateTitle: 'Lễ tốt nghiệp', recipientName: 'Bảo Trâm',
-    status: 'expired', senderArchivedAt: time, replyCount: 0, unreadCount: 0,
+    ...active,
+    slug: 'archived-card',
+    templateTitle: 'Lễ tốt nghiệp',
+    recipientName: 'Bảo Trâm',
+    status: 'expired',
+    senderArchivedAt: time,
+    replyCount: 0,
+    unreadCount: 0,
   };
   return [active, archived];
 }
 
 async function routeWorkspace(page, base, { failFirst, empty }) {
-  const allDrafts = [...drafts, ...Array.from({ length: 10 }, (_, index) => ({
-    ...drafts[0], id: 'draft-' + (index + 3), title: index === 9 ? more.title : 'Bản nháp ' + (index + 3),
-  }))];
+  const allDrafts = [
+    ...drafts,
+    ...Array.from({ length: 10 }, (_, index) => ({
+      ...drafts[0],
+      id: 'draft-' + (index + 3),
+      title: index === 9 ? more.title : 'Bản nháp ' + (index + 3),
+    })),
+  ];
   const [active, archived] = gifts(base);
-  const allGifts = [active, ...Array.from({ length: 10 }, (_, index) => ({
-    ...active, slug: 'sent-' + (index + 2), recipientName: 'Minh Anh',
-  })), archived];
+  const allGifts = [
+    active,
+    ...Array.from({ length: 10 }, (_, index) => ({
+      ...active,
+      slug: 'sent-' + (index + 2),
+      recipientName: 'Minh Anh',
+    })),
+    archived,
+  ];
   const datasets = {
-    drafts: allDrafts, gifts: allGifts, 'card-plan-orders': [planOrder], trash: [{ ...more, archivedAt: time }],
+    drafts: allDrafts,
+    gifts: allGifts,
+    'card-plan-orders': [planOrder],
+    trash: [{ ...more, archivedAt: time }],
   };
   let shouldFail = failFirst;
-  await page.route('**/api/studio/**', route => {
+  await page.route('**/api/studio/**', (route) => {
     const url = new URL(route.request().url());
     const type = url.pathname.split('/').at(-1);
     assert(Object.hasOwn(datasets, type), `Missing Workspace fixture for ${url.pathname}`);
@@ -55,20 +90,26 @@ async function routeWorkspace(page, base, { failFirst, empty }) {
     const totalPages = Math.max(1, Math.ceil(items.length / 10));
     const current = Math.min(totalPages, Number(url.searchParams.get('page')));
     const offset = (current - 1) * 10;
-    return route.fulfill({ json: {
-      items: items.slice(offset, offset + 10),
-      pagination: { page: current, pageSize: 10, total: items.length, totalPages },
-      ...(type === 'drafts' ? { latestDraft: empty ? null : drafts[0] } : {}),
-      ...(type === 'gifts' && !query ? { stats: { gifts: empty ? 0 : allGifts.length, replies: 2, templates: 1 } } : {}),
-    } });
+    return route.fulfill({
+      json: {
+        items: items.slice(offset, offset + 10),
+        pagination: { page: current, pageSize: 10, total: items.length, totalPages },
+        ...(type === 'drafts' ? { latestDraft: empty ? null : drafts[0] } : {}),
+        ...(type === 'gifts' && !query
+          ? { stats: { gifts: empty ? 0 : allGifts.length, replies: 2, templates: 1 } }
+          : {}),
+      },
+    });
   });
 }
 
 async function assertResponsive(page) {
-  assert(await page.evaluate(() => {
-    const { document } = globalThis;
-    return document.documentElement.scrollWidth <= document.documentElement.clientWidth;
-  }));
+  assert(
+    await page.evaluate(() => {
+      const { document } = globalThis;
+      return document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+    }),
+  );
 }
 
 async function assertWorkspaceLayout(page, desktop) {
@@ -99,7 +140,7 @@ async function assertStickyFilters(page) {
     const layout = globalThis.document.querySelector('.studio-space__content');
     globalThis.scrollTo({ top: layout.getBoundingClientRect().top + globalThis.scrollY + 280, behavior: 'instant' });
   });
-  const headerGap = await page.locator('.studio-space__sidebar').evaluate(sidebar => {
+  const headerGap = await page.locator('.studio-space__sidebar').evaluate((sidebar) => {
     const nav = globalThis.document.getElementById('site-header').getBoundingClientRect();
     const position = sidebar.getBoundingClientRect();
     return position.top - nav.bottom;
@@ -116,9 +157,15 @@ async function checkDraftTrash(browser, base, cookie) {
     const title = 'Trash QA ' + randomUUID();
     const ids = [];
     for (const suffix of ['A', 'B']) {
-      const response = await context.request.post(base + '/api/designs/designs', { data: {
-        source: { kind: 'blank' }, presetId: 'envelope-basic', editor: 'card', title: title + suffix, mutationId: randomUUID(),
-      } });
+      const response = await context.request.post(base + '/api/designs/designs', {
+        data: {
+          source: { kind: 'blank' },
+          presetId: 'envelope-basic',
+          editor: 'card',
+          title: title + suffix,
+          mutationId: randomUUID(),
+        },
+      });
       assert.equal(response.status(), 201);
       ids.push((await response.json()).design.id);
     }
@@ -132,7 +179,7 @@ async function checkDraftTrash(browser, base, cookie) {
     await page.getByRole('status').filter({ hasText: title }).waitFor();
     await drafts.getByRole('heading', { name: title + 'A' }).waitFor();
     await drafts.locator('[data-draft-select-all]').check();
-    page.once('dialog', dialog => dialog.accept());
+    page.once('dialog', (dialog) => dialog.accept());
     await drafts.locator('[data-action="delete-selected-drafts"]').click();
     await page.locator('[data-studio-empty]').waitFor();
     await openTrash();
@@ -141,7 +188,7 @@ async function checkDraftTrash(browser, base, cookie) {
     await trash.getByRole('heading', { name: title + 'A' }).waitFor({ state: 'detached' });
     await page.locator('[data-studio-filter="drafts"]').click();
     await action(drafts, 'archive-design', ids[0]).waitFor();
-    page.once('dialog', dialog => dialog.accept());
+    page.once('dialog', (dialog) => dialog.accept());
     await action(drafts, 'archive-design', ids[0]).click();
     await page.locator('[data-studio-empty]').waitFor();
     await page.reload();
@@ -149,31 +196,40 @@ async function checkDraftTrash(browser, base, cookie) {
     await search.fill(title);
     await trash.getByRole('heading', { name: title + 'A' }).waitFor();
     const purge = action(trash, 'purge-design', ids[0]);
-    page.once('dialog', dialog => dialog.dismiss());
+    page.once('dialog', (dialog) => dialog.dismiss());
     await purge.click();
     assert(await purge.isVisible());
     await assertResponsive(page);
     await trash.locator('[data-draft-select-all]').check();
-    page.once('dialog', dialog => dialog.accept());
+    page.once('dialog', (dialog) => dialog.accept());
     await trash.locator('[data-action="purge-selected-drafts"]').click();
     await page.locator('[data-studio-empty]').waitFor();
     for (const id of ids) {
       assert.equal((await context.request.get(base + '/api/designs/designs/' + id)).status(), 404);
       assert.equal((await context.request.post(base + '/api/designs/designs/' + id + '/restore')).status(), 404);
     }
-  } finally { await context.close(); }
+  } finally {
+    await context.close();
+  }
 }
 
 export async function runWorkspaceBrowser(base, cookie) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   try {
     await checkDraftTrash(browser, base, cookie);
-    for (const [language, width] of [['vi', 1440], ['en', 390], ['vi', 320]]) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce',
-        colorScheme: width === 390 ? 'light' : 'dark' });
+    for (const [language, width] of [
+      ['vi', 1440],
+      ['en', 390],
+      ['vi', 320],
+    ]) {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        reducedMotion: 'reduce',
+        colorScheme: width === 390 ? 'light' : 'dark',
+      });
       try {
         await context.addCookies([cookie]);
-        await context.addInitScript(locale => globalThis.localStorage.setItem('momevia-locale', locale), language);
+        await context.addInitScript((locale) => globalThis.localStorage.setItem('momevia-locale', locale), language);
         const page = await context.newPage();
         const empty = width === 320;
         await routeWorkspace(page, base, { failFirst: width === 390, empty });
@@ -191,8 +247,9 @@ export async function runWorkspaceBrowser(base, cookie) {
           await draftSection.getByRole('button').click();
         }
         if (empty) {
-          await Promise.all(['drafts', 'gifts', 'plans'].map(section =>
-            page.locator(`#sender-${section} .studio-empty`).waitFor()));
+          await Promise.all(
+            ['drafts', 'gifts', 'plans'].map((section) => page.locator(`#sender-${section} .studio-empty`).waitFor()),
+          );
           const hints = page.locator('.studio-empty p:visible');
           assert.equal(await hints.count(), 2);
           for (const colorScheme of ['dark', 'light']) {
@@ -210,7 +267,7 @@ export async function runWorkspaceBrowser(base, cookie) {
         assert.equal(await latest.getAttribute('href'), '/design/' + drafts[0].id);
         assert.equal((await hero.locator('[data-studio-next-title]').innerText()).trim(), drafts[0].title);
         const search = page.locator('[data-studio-search]');
-        const filter = type => page.locator('[data-studio-filter="' + type + '"]');
+        const filter = (type) => page.locator('[data-studio-filter="' + type + '"]');
         const giftSection = page.locator('#sender-gifts');
         const planSection = page.locator('#sender-plans');
         const planLink = planSection.locator(`a[href="/studio/card-plan/${planOrder.id}"]`);
@@ -237,7 +294,10 @@ export async function runWorkspaceBrowser(base, cookie) {
           await page.setViewportSize({ width, height: 900 });
         }
         if (process.env.BROWSER_ARTIFACT_DIR) {
-          await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'studio-' + language + '-' + width + '.png'), fullPage: true });
+          await page.screenshot({
+            path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'studio-' + language + '-' + width + '.png'),
+            fullPage: true,
+          });
         }
 
         await filter('drafts').click();
@@ -253,7 +313,14 @@ export async function runWorkspaceBrowser(base, cookie) {
         await options.locator('summary').press('Enter');
         assert.equal(await options.locator('[data-action="duplicate-design"]').isVisible(), true);
         // Nút Xóa nằm ngay trên hàng bản nháp; thanh chọn nhiều bật nút xóa khi có bản nháp được chọn.
-        assert.equal(await draftSection.locator('.studio-row--draft').first().locator('[data-action="archive-design"]').isVisible(), true);
+        assert.equal(
+          await draftSection
+            .locator('.studio-row--draft')
+            .first()
+            .locator('[data-action="archive-design"]')
+            .isVisible(),
+          true,
+        );
         const bulkDelete = draftSection.locator('[data-action="delete-selected-drafts"]');
         assert.equal(await bulkDelete.isDisabled(), true);
         await draftSection.locator('[data-draft-select-all]').check();
@@ -261,7 +328,10 @@ export async function runWorkspaceBrowser(base, cookie) {
         assert.equal(await bulkDelete.isDisabled(), false);
         assert.equal(await draftSection.locator('[data-draft-select]:checked').count(), 2);
         await draftSection.locator('[data-draft-select]').first().uncheck();
-        assert.equal(await draftSection.locator('[data-draft-select-all]').evaluate(node => node.indeterminate), true);
+        assert.equal(
+          await draftSection.locator('[data-draft-select-all]').evaluate((node) => node.indeterminate),
+          true,
+        );
         await assertResponsive(page);
 
         await filter('plans').click();
@@ -277,7 +347,9 @@ export async function runWorkspaceBrowser(base, cookie) {
         await assertTextContrast(archive.locator('summary').first());
         assert.equal(await giftSection.locator('.my-gift').count(), 2);
         await giftSection.locator('[data-studio-page="1"]').click();
-        const sent = giftSection.locator('.studio-row--gift').filter({ has: page.locator('[data-action=gift-inbox][data-id=sent-card]') });
+        const sent = giftSection
+          .locator('.studio-row--gift')
+          .filter({ has: page.locator('[data-action=gift-inbox][data-id=sent-card]') });
         await sent.waitFor();
         assert.equal(await sent.locator('[data-action="gift-inbox"]').isVisible(), true);
         assert.equal(await sent.locator('a[href="/success/sent-card"]').isVisible(), true);
@@ -287,14 +359,16 @@ export async function runWorkspaceBrowser(base, cookie) {
         assert.equal(await copyLink.isVisible(), true);
         await assertTextContrast(sent.locator('.studio-row__danger'));
         await copyLink.hover();
-        await copyLink.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+        await copyLink.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
         await assertTextContrast(copyLink);
         assert.equal(await copyLink.getAttribute('data-value'), base + '/g/sent-card?invite=test');
         await assertResponsive(page);
 
-        await page.route('**/api/gifts/gifts/mine/sent-card/replies', route => route.fulfill({
-          json: { replies: [{ id: 'sample', name: 'Mai', message: 'Chúc mừng!', createdAt: time }] },
-        }));
+        await page.route('**/api/gifts/gifts/mine/sent-card/replies', (route) =>
+          route.fulfill({
+            json: { replies: [{ id: 'sample', name: 'Mai', message: 'Chúc mừng!', createdAt: time }] },
+          }),
+        );
         await sent.locator('[data-action="gift-inbox"]').click();
         const reply = page.locator('.dialog .reply-item');
         await reply.waitFor();
@@ -304,7 +378,7 @@ export async function runWorkspaceBrowser(base, cookie) {
         await search.fill('bao tram');
         const found = giftSection.getByRole('heading', { name: 'Lễ tốt nghiệp' });
         await found.waitFor();
-        assert(await archive.evaluate(element => element.open));
+        assert(await archive.evaluate((element) => element.open));
         assert.equal(await sent.isVisible(), false);
         await search.fill('no-such-item');
         const emptyResults = page.locator('[data-studio-empty]');

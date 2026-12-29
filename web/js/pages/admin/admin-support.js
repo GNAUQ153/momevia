@@ -1,12 +1,18 @@
 import { selectMarkup } from '../../ui/select.js';
 import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../../ui/controls.js';
 import { escapeHtml as e } from '../../core/api.js';
-import { text } from '../../core/i18n.js';
+import { message, text } from '../../core/i18n.js';
 import { storedTopicText } from '../../features/support/topics.js';
 import { contextMarkup, threadMarkup } from '../../features/support/thread.js';
 import { mountMailSettings } from '../../features/support/mail-settings.js';
 import { contactPhone } from '../../shared/support-context.js';
 
+// Câu báo khi danh sách trống, theo từng hàng đợi (trước đây trang quyền riêng tư và báo cáo cũng ghi "hỗ trợ").
+const emptyLists = {
+  support: 'admin.support.empty',
+  privacy: 'admin.workflow.emptyPrivacy',
+  reports: 'admin.workflow.emptyReports',
+};
 const titles = {
   support: 'admin.workflow.support',
   privacy: 'admin.workflow.privacy',
@@ -73,8 +79,8 @@ const assigneeName = (users, id) => users.find(item => item.id === id)?.name || 
 const field = (key, value) => `<div><dt>${text(key)}</dt><dd>${value}</dd></div>`;
 const auditLink = (targetType, targetId) => `<a href="/admin/audit?targetType=${targetType}&amp;targetId=${encodeURIComponent(targetId)}" data-link>${text('admin.accounts.relatedAudit')}</a>`;
 
-function listView(items, pagination, users) {
-  if (!items.length) return `<p role="status">${text('admin.support.empty')}</p>`;
+function listView(items, pagination, users, category) {
+  if (!items.length) return `<p role="status">${text(emptyLists[category] ?? emptyLists.support)}</p>`;
   return `<div class="support-admin__list admin-record-list">${items.map(ticket => `<article class="support-admin__item admin-record admin-record--support">
     <div class="admin-record__primary"><strong>${storedTopicText(ticket.topic) ?? e(ticket.topic)}</strong>
       <small>${e(ticket.code)} · ${e(ticket.name)}</small>
@@ -266,7 +272,7 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
     <h1 class="admin-title">${text(titles[category])}</h1>
     ${category === 'support' ? '<div data-support-settings></div>' : ''}
     <form class="admin-filter-bar support-admin__filters" data-work-filter>
-      ${fieldMarkup(text('admin.workflow.search'), inputMarkup({ name: 'q', type: 'search', maxlength: 100 }))}
+      ${fieldMarkup(text('admin.workflow.search'), inputMarkup({ name: 'q', type: 'search', maxlength: 100, placeholder: message('admin.workflow.searchHint') }))}
       <label class="field"><span>${text('admin.workflow.status')}</span>${selectMarkup({ name: 'status' }, `${selectedFilterValue}
         <option value="">${text('admin.workflow.all')}</option>
         ${Object.entries(statuses).map(([value, key]) => `<option value="${value}">${text(key)}</option>`).join('')}
@@ -331,7 +337,7 @@ export function mountAdminSupport(host, { api, user, category = 'support', isCur
       ]);
       if (active() && request === listRequest) {
         page = pagination.page;
-        list.innerHTML = listView(items, pagination, users);
+        list.innerHTML = listView(items, pagination, users, category);
       }
     } catch (error) {
       if (active() && request === listRequest) list.innerHTML = `<p role="alert">${failure(error)}</p>

@@ -3,25 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="parent-origin" content="__PARENT__">
-  <title>Quản trị Marketing</title>
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
+  <title>Marketing Bot · Quản trị Momevia</title>
+  <link rel="stylesheet" href="/api/auth/admin/marketing/style.css">
+  <script type="module" src="/api/auth/admin/marketing/app.js"></script>
 </head>
 <body>
   <main>
     <header>
-      <div><span class="eyebrow" id="environment"></span><h1>Marketing Bot</h1></div>
+      <h1>Marketing Bot</h1>
       <div class="row">
         <button id="lang" type="button"></button>
         <button id="theme" type="button"></button>
-        <button id="close" type="button"></button>
+        <a id="close" href="/admin">Về Quản trị</a>
       </div>
     </header>
     <section id="scope">
-      <h2 id="scope-title"></h2>
-      <p id="instructions"></p>
-      <button type="button" class="primary" id="groups-load"></button>
+      <h2 id="scope-title">Nhóm Marketing</h2>
+      <button type="button" class="primary" id="groups-load" hidden></button>
       <div id="selectors" hidden>
         <div class="row">
           <label><span id="group-label"></span><select id="groups" autocomplete="off"></select></label>
@@ -30,8 +28,9 @@
         </div>
         <p id="permissions"></p>
       </div>
+      <p id="message" role="status" aria-live="polite">Đang tải nhóm…</p>
     </section>
-    <p id="message" role="status" aria-live="polite"></p>
+    <noscript>Hãy bật JavaScript để mở Marketing Bot.</noscript>
     <div id="view"></div>
   </main>
 </body>

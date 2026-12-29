@@ -16,6 +16,7 @@ import {failedUpdates,scheduleHint} from './recovery.mjs';
 import {aiStatus} from './ai.mjs';
 import {campaign,competitors,effective,tasks} from './team.mjs';
 import {maintenance,counters} from './maintenance.mjs';
+import {marketingAdminPath,receiveMarketingAdmin} from './administration-http.mjs';
 
 async function setup(c,arg){
   const admin=c.role==='admin';
@@ -175,6 +176,9 @@ export async function pump(env,scheduled=false){
   }while((updates||calendar||output)&&canStart());
 }
 export default {
-  fetch(request,env,ctx){return receive(request,env,ctx,pump)},
+  fetch(request,env,ctx){
+    if(new URL(request.url).pathname===marketingAdminPath)return receiveMarketingAdmin(request,env);
+    return receive(request,env,ctx,pump);
+  },
   scheduled(_event,env,ctx){ctx.waitUntil(pump(env,true))}
 };

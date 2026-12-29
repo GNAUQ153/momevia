@@ -1,6 +1,6 @@
 # Vận hành Marketing Bot
 
-**Chỉ chạy website** → dùng `npm run dev` tại gốc Momevia. Không có trình chạy web quản trị riêng. Khi chưa có dịch vụ xác thực Marketing, cổng trả 404. Quyền Admin website và quản trị Telegram không tự cấp quyền Marketing cho nhau.
+**Chỉ chạy website** → dùng `npm run dev` tại gốc Momevia. Khi chưa cấu hình cổng Marketing, trang này trả 404. Quyền Admin website và quyền quản trị nhóm Telegram phải được nối qua một cấu hình cấp quyền.
 
 **Chỉ thử bot** → xem [setup cục bộ](../README.md). Không cần thực hiện các bước kết nối thật.
 
@@ -20,6 +20,31 @@ Khi cần chuẩn bị phiếu, chạy `npm run setup -- --prepare` trong PowerS
 | Không có cửa sổ tương tác | Có thể dùng lại phiếu hợp lệ. Muốn tạo mới phải xác nhận trực tiếp. |
 
 Chỉ gõ `DONG Y` sau khi đối chiếu. Phiếu `.local/telegram.vars.json` đặt gửi ở `preview`, tắt mạng nguồn và AI. Mẫu `.local/social.template.json` dành cho đúng nhóm. Không đưa hai tệp này vào Git hoặc chia sẻ cho nhóm khác.
+
+## Kết nối cổng Marketing trên website
+
+1. Đối chiếu tên miền HTTPS đang phục vụ đúng Worker và nhóm Telegram đã kết nối với bot đó. Lấy ID nhóm có dấu âm và ID thành viên Telegram đang có vai trò `admin` trong bot ở nhóm đó. Chuẩn bị ID chủ đề nếu dùng chủ đề riêng.
+2. Đăng nhập website bằng tài khoản Admin đang hoạt động có email đã xác minh. Mở `/api/auth/me` trên cùng website và lấy `user.id` của chính tài khoản đó.
+3. Trong thư mục bot, kiểm tra quyền đọc của `.local` trước khi tạo khóa, nhất là trên máy Windows dùng chung. Chỉ người vận hành được đọc tệp này. Chạy `npm run setup -- --admin`. Nhập URL gốc của Worker, `user.id`, bí danh và tên hiển thị của nhóm, rồi nhập ID nhóm, quản trị viên và chủ đề. Để trống chủ đề nếu dùng kênh chung. Kiểm lại đích rồi gõ `DONG Y`.
+4. Mở riêng `.local/marketing-admin.json` trên máy của bạn. Chép từng giá trị vào kho Secrets tương ứng. Website và Worker được triển khai riêng. Dùng cùng giá trị `MARKETING_ADMIN_KEY` ở hai nơi.
+
+| Nơi đặt | Giá trị trong tệp |
+| --- | --- |
+| Website Momevia | Từ mục `site`, lấy `MARKETING_ADMIN_URL` và `MARKETING_ADMIN_KEY`. |
+| Worker của Marketing Bot | Từ mục `worker`, lấy `MARKETING_ADMIN_KEY` và `MARKETING_ADMIN_GRANTS`. |
+
+Trong PowerShell ở thư mục bot, có thể sao chép giá trị JSON của `MARKETING_ADMIN_GRANTS` vào clipboard mà không hiện trên terminal.
+
+```powershell
+$marketingAdmin = Get-Content -Raw -Encoding UTF8 .local/marketing-admin.json | ConvertFrom-Json
+Set-Clipboard -Value $marketingAdmin.worker.MARKETING_ADMIN_GRANTS
+```
+
+Sau khi áp dụng cấu hình, đăng nhập Admin và mở `/admin/marketing`. Yêu cầu mã xác minh và nhập mã gửi vào email của tài khoản đang đăng nhập.
+
+Quyền mặc định là `open,status` để mở cổng và xem tổng quan. Khi cần chỉnh sửa, nhập `content` cùng mục cần chỉnh trong số `profile,sources,schedule,ai`. Worker kiểm lại vai trò của quản trị viên Telegram trong nhóm ở mỗi thao tác.
+
+Lệnh chỉ chuẩn bị tệp tại máy. Người vận hành chép Secrets và áp dụng cấu hình trên từng dịch vụ. Chạy lại lệnh sẽ hiện đích đã lưu và dùng lại khóa. Nếu đích hoặc quyền cần thay đổi, đối chiếu cấu hình của cả hai dịch vụ trước khi thay bản lưu. Giữ tệp trong thư mục chỉ người vận hành có quyền đọc và tránh đưa nội dung tệp vào Git, log hoặc ảnh chụp.
 
 ## Trước khi mở thật
 

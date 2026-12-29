@@ -7,7 +7,7 @@ export async function verifyEditorRecovery(context, url, readDesign) {
   const backupReady = page.locator('.editor-save-status[data-tone=warning][title*="bản nháp tạm"]');
   const title = page.locator('.editor-title');
   const dialogs = [];
-  page.on('dialog', async dialog => {
+  page.on('dialog', async (dialog) => {
     dialogs.push(dialog.type());
     await dialog.accept();
   });
@@ -21,7 +21,7 @@ export async function verifyEditorRecovery(context, url, readDesign) {
   });
   await page.goto(url);
   await title.click();
-  await page.route(savePath, route => route.abort());
+  await page.route(savePath, (route) => route.abort());
   await title.fill('Nháp khi bộ nhớ đầy');
   await backupReady.waitFor({ timeout: 6000 });
   await title.fill('Nháp mới nhất khi đầy');
@@ -31,7 +31,10 @@ export async function verifyEditorRecovery(context, url, readDesign) {
   assert(!JSON.stringify(entry).includes('Nháp mới nhất'));
   const fresh = await context.newPage();
   let prompted = false;
-  fresh.on('dialog', async dialog => { prompted = true; await dialog.dismiss(); });
+  fresh.on('dialog', async (dialog) => {
+    prompted = true;
+    await dialog.dismiss();
+  });
   await fresh.goto(url);
   assert.equal(await fresh.locator('.editor-title').inputValue(), (await readDesign()).title);
   assert(!prompted);
@@ -45,19 +48,24 @@ export async function verifyEditorRecovery(context, url, readDesign) {
   console.log('PASS Quota fallback survived reload, stayed isolated from a new tab and synced the latest edit.');
 
   async function waitForCleanup() {
-    await page.waitForFunction(() => new Promise((resolve, reject) => {
-      const open = globalThis.indexedDB.open('momevia:editor-recovery');
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const count = db.transaction('drafts').objectStore('drafts').count();
-        count.onsuccess = () => resolve(count.result === 0);
-        db.close();
-      };
-    }), null, { timeout: 5000 });
+    await page.waitForFunction(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = globalThis.indexedDB.open('momevia:editor-recovery');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const count = db.transaction('drafts').objectStore('drafts').count();
+            count.onsuccess = () => resolve(count.result === 0);
+            db.close();
+          };
+        }),
+      null,
+      { timeout: 5000 },
+    );
   }
   await waitForCleanup();
-  await page.route(savePath, route => route.abort());
+  await page.route(savePath, (route) => route.abort());
   await title.fill('Bỏ thay đổi đang chờ');
   await backupReady.waitFor({ timeout: 6000 });
   await page.locator('[data-editor-action=studio]').click();
@@ -70,22 +78,25 @@ export async function verifyEditorRecovery(context, url, readDesign) {
   await title.click();
   await title.fill('Bản tạm hết hạn');
   await backupReady.waitFor({ timeout: 6000 });
-  await page.evaluate(() => new Promise((resolve, reject) => {
-    const open = globalThis.indexedDB.open('momevia:editor-recovery');
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      const tx = db.transaction('drafts', 'readwrite');
-      const cursor = tx.objectStore('drafts').openCursor();
-      cursor.onsuccess = () => {
-        if (!cursor.result) return tx.abort();
-        cursor.result.update({ ...cursor.result.value, savedAt: Date.now() - 86_400_001 });
-      };
-      tx.onabort = () => reject(tx.error);
-      tx.oncomplete = () => resolve();
-      db.close();
-    };
-  }));
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = globalThis.indexedDB.open('momevia:editor-recovery');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('drafts', 'readwrite');
+          const cursor = tx.objectStore('drafts').openCursor();
+          cursor.onsuccess = () => {
+            if (!cursor.result) return tx.abort();
+            cursor.result.update({ ...cursor.result.value, savedAt: Date.now() - 86_400_001 });
+          };
+          tx.onabort = () => reject(tx.error);
+          tx.oncomplete = () => resolve();
+          db.close();
+        };
+      }),
+  );
   dialogs.length = 0;
   await page.reload();
   assert.equal(await title.inputValue(), 'Nháp mới nhất khi đầy');
@@ -97,7 +108,11 @@ export async function verifyEditorRecovery(context, url, readDesign) {
   const blocked = await context.newPage();
   await blocked.addInitScript(() => {
     for (const key of ['localStorage', 'sessionStorage', 'indexedDB']) {
-      Object.defineProperty(globalThis, key, { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+      Object.defineProperty(globalThis, key, {
+        get() {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+      });
     }
   });
   await blocked.goto(url);

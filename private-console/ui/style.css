@@ -35,7 +35,6 @@ h1 { font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1.25; }
 h2 { font-size: 1.2rem; }
 h3 { font-size: 1rem; }
 p, small { color: var(--muted); font-size: .9rem; }
-.eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .04em; color: var(--accent); }
 section, article { border: 1px solid var(--line); background: var(--surface); border-radius: 1rem; padding: clamp(.9rem, 2vw, 1.35rem); }
 section, #view, #selectors, article { display: grid; gap: .75rem; align-content: start; }
 .grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
@@ -43,7 +42,7 @@ section, #view, #selectors, article { display: grid; gap: .75rem; align-content:
 #view:empty, #message:empty { margin-block: .5rem; }
 #scope { background: var(--soft); }
 label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
-select, textarea, button, input {
+select, textarea, button, input, main a {
   font: inherit;
   min-height: 44px;
   max-width: 100%;
@@ -56,8 +55,9 @@ select, textarea, button, input {
 select, input, textarea { width: 100%; font-size: 1rem; font-weight: 400; }
 textarea { min-height: 5.5rem; resize: vertical; }
 button { cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--accent); justify-self: start; }
+main a { display: inline-flex; align-items: center; color: var(--accent); font-size: .9rem; font-weight: 600; text-decoration: none; }
 button.primary { color: var(--surface); background: var(--accent); border-color: var(--accent); }
-button:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--accent); }
+button:hover:not(:disabled), main a:hover { box-shadow: 0 0 0 2px var(--accent); }
 button:disabled { cursor: not-allowed; opacity: .65; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .value { white-space: pre-line; color: var(--ink); }

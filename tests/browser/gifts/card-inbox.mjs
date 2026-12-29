@@ -11,11 +11,15 @@ export async function runCardInboxBrowser(base, ownerCookie, senderCookie, { scr
     await context.addInitScript(() => globalThis.localStorage.setItem('momevia-locale', 'vi'));
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', (error) => errors.push(error.message));
     return page;
   };
-  const noScroll = async page => assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
-    page.viewportSize().width, 'Không có thanh cuộn ngang');
+  const noScroll = async (page) =>
+    assert.equal(
+      await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
+      page.viewportSize().width,
+      'Không có thanh cuộn ngang',
+    );
   try {
     // Chủ hộp thư tạo hộp thư và mở ảnh story.
     const owner = await open(ownerCookie, 1280);
@@ -33,7 +37,7 @@ export async function runCardInboxBrowser(base, ownerCookie, senderCookie, { scr
     const poster = owner.locator('.inbox-poster');
     await poster.locator('canvas:not([hidden])').waitFor();
     await poster.locator('[data-save]:not([disabled])').waitFor();
-    const size = await poster.locator('canvas').evaluate(canvas => [canvas.width, canvas.height]);
+    const size = await poster.locator('canvas').evaluate((canvas) => [canvas.width, canvas.height]);
     assert.equal(size[1] / size[0], 16 / 9, 'Ảnh story tỉ lệ 9:16');
     if (screenshots) await owner.screenshot({ path: screenshots + '/inbox-poster.png' });
     await owner.keyboard.press('Escape');
@@ -99,9 +103,17 @@ export async function runCardInboxBrowser(base, ownerCookie, senderCookie, { scr
     await dialog.getByRole('button', { name: 'Xuất bản và lấy link' }).click();
     await sender.waitForURL(/\/success\//);
     await sender.getByText('Đã gửi thiệp vào hộp thư của Ánh QA.', { exact: true }).waitFor();
-    assert.equal(await sender.evaluate(id => Object.keys(globalThis.sessionStorage)
-      .some(key => key.startsWith('momevia:inbox-target:') && key.endsWith(':' + id)), firstDraft.split('/').at(-1)), false,
-      'Đã gửi xong thì quên hộp thư đích');
+    assert.equal(
+      await sender.evaluate(
+        (id) =>
+          Object.keys(globalThis.sessionStorage).some(
+            (key) => key.startsWith('momevia:inbox-target:') && key.endsWith(':' + id),
+          ),
+        firstDraft.split('/').at(-1),
+      ),
+      false,
+      'Đã gửi xong thì quên hộp thư đích',
+    );
 
     // Chủ hộp thư thấy thiệp mới, người gửi được giấu tên.
     await owner.reload();
@@ -112,17 +124,25 @@ export async function runCardInboxBrowser(base, ownerCookie, senderCookie, { scr
     assert.equal(await item.locator('.inbox-item__new').count(), 1);
     if (screenshots) await owner.screenshot({ path: screenshots + '/inbox-studio.png', fullPage: true });
     const cardUrl = await item.getByRole('link', { name: 'Mở thiệp' }).getAttribute('href');
-    const card = await (await owner.request.get(base + '/api/gifts/gifts/' + new URL(cardUrl, base).pathname.split('/').at(-1))).json();
+    const card = await (
+      await owner.request.get(base + '/api/gifts/gifts/' + new URL(cardUrl, base).pathname.split('/').at(-1))
+    ).json();
     assert.equal(card.gift.senderName, 'Một người giấu tên');
     await noScroll(owner);
     assert.deepEqual(errors, []);
   } catch (error) {
     // Lỗi: chụp mọi trang đang mở để xem trạng thái giao diện.
-    if (screenshots) for (const [index, page] of browser.contexts().flatMap(context => context.pages()).entries())
-      await page.screenshot({ path: `${screenshots}/failure-${index}.png` }).catch(() => {});
+    if (screenshots)
+      for (const [index, page] of browser
+        .contexts()
+        .flatMap((context) => context.pages())
+        .entries())
+        await page.screenshot({ path: `${screenshots}/failure-${index}.png` }).catch(() => {});
     throw error;
   } finally {
     await browser.close();
   }
-  console.log('PASS  Hộp thư ẩn danh trên trình duyệt: tạo link, ảnh story, viết thiệp từ /to/:code, gửi ẩn danh vào hộp thư');
+  console.log(
+    'PASS  Hộp thư ẩn danh trên trình duyệt: tạo link, ảnh story, viết thiệp từ /to/:code, gửi ẩn danh vào hộp thư',
+  );
 }

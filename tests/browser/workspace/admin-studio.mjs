@@ -12,13 +12,15 @@ export async function runAdminStudioBrowser(base, cookie) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     await context.addCookies([cookie]);
     const page = await context.newPage();
-    const errors = [], planRequests = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('request', request => {
+    const errors = [],
+      planRequests = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('request', (request) => {
       // Chỉ đếm lời gọi API gói thiệp; tệp mã tĩnh card-plan.js/css tải từ bộ nhớ đệm hay không tùy lượt chạy.
-      if (page.url().includes('/design/') && request.url().includes('/api/designs/card-plan')) planRequests.push(request.url());
+      if (page.url().includes('/design/') && request.url().includes('/api/designs/card-plan'))
+        planRequests.push(request.url());
     });
-    const action = name => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
+    const action = (name) => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
 
     // Nút tạo thiệp ở trang chủ hỏi loại mẫu.
@@ -43,7 +45,8 @@ export async function runAdminStudioBrowser(base, cookie) {
     await page.goto(base + '/explore');
     const use = page.locator('.design-sets-results [data-design-set-name][href*="selectedSet=cherry-post"]');
     await use.waitFor({ state: 'attached' });
-    for (let next = 2; !await use.isVisible(); next++) await page.locator(`.pagination__number[data-page="${next}"]`).click();
+    for (let next = 2; !(await use.isVisible()); next++)
+      await page.locator(`.pagination__number[data-page="${next}"]`).click();
     await use.click();
     await popup.getByText('Cherry Post', { exact: false }).waitFor();
     await popup.locator('.create-choice--greeting').click();
@@ -53,9 +56,10 @@ export async function runAdminStudioBrowser(base, cookie) {
     const setId = new URL(page.url()).pathname.split('/')[4];
     assert.equal(await page.locator('.cs-topbar .editor-title').inputValue(), 'Cherry Post (bản sao)');
     assert.equal((await action('publish').innerText()).trim(), 'Xuất bản mẫu');
-    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-template-from-set.png') });
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-template-from-set.png') });
     await action('publish').click();
-    await page.waitForURL(url => url.pathname === '/admin/studio-catalog');
+    await page.waitForURL((url) => url.pathname === '/admin/studio-catalog');
     assert.equal(new URL(page.url()).searchParams.has('from'), false);
     const itemUrl = `${base}/api/designs/admin/studio-catalog/set/${setId}`;
     const { item } = await (await page.request.get(itemUrl)).json();
@@ -67,7 +71,9 @@ export async function runAdminStudioBrowser(base, cookie) {
     await guest.locator(`.design-sets-results [href*="selectedSet=${setId}"]`).waitFor({ state: 'attached' });
     await guestContext.close();
     // Trả danh mục về như cũ cho các bài kiểm thử sau.
-    const hidden = await page.request.post(itemUrl + '/hide', { data: { expectedRevision: item.revision, reason: 'operational_correction' } });
+    const hidden = await page.request.post(itemUrl + '/hide', {
+      data: { expectedRevision: item.revision, reason: 'operational_correction' },
+    });
     assert.equal(hidden.status(), 200, await hidden.text());
 
     // Khung quản trị riêng: header admin, không footer khách; thanh bên thu gọn được và nhớ lựa chọn.
@@ -77,13 +83,18 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.equal(await page.locator('#site-header.site-header--admin .admin-header__site[href="/"]').count(), 1);
     assert.equal(await page.locator('#site-footer').isVisible(), false);
     const collapse = page.locator('[data-admin-collapse]');
-    const navWidth = () => page.locator('.admin-workspace__nav').evaluate(node => node.getBoundingClientRect().width);
+    const navWidth = () => page.locator('.admin-workspace__nav').evaluate((node) => node.getBoundingClientRect().width);
     const wide = await navWidth();
     await collapse.click();
     assert.equal(await collapse.getAttribute('aria-expanded'), 'false');
     // Chờ bố cục cập nhật (CI Linux có thể chậm một khung hình) rồi mới so độ rộng.
-    await page.waitForFunction(limit => globalThis.document.querySelector('.admin-workspace__nav').getBoundingClientRect().width < limit,
-      wide / 2, { timeout: 5000 }).catch(() => {});
+    await page
+      .waitForFunction(
+        (limit) => globalThis.document.querySelector('.admin-workspace__nav').getBoundingClientRect().width < limit,
+        wide / 2,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
     const narrow = await navWidth();
     assert(narrow < wide / 2, `Collapsed admin sidebar keeps only the icon column (${wide}px -> ${narrow}px)`);
     await page.reload();
@@ -97,13 +108,14 @@ export async function runAdminStudioBrowser(base, cookie) {
     await menu.locator('[data-catalog-row-action="hide"]').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await menu.getAttribute('open'), null);
-    assert.equal(await menu.locator('summary').evaluate(node => node === node.ownerDocument.activeElement), true);
+    assert.equal(await menu.locator('summary').evaluate((node) => node === node.ownerDocument.activeElement), true);
     // Cột Cập nhật sắp xếp được: mẫu vừa ẩn là mẫu sửa gần nhất nên lên đầu.
     await page.locator('[data-catalog-sort]').click();
-    await page.waitForURL(url => url.searchParams.get('sort') === 'updated-desc');
+    await page.waitForURL((url) => url.searchParams.get('sort') === 'updated-desc');
     await rows.first().filter({ hasText: setId }).waitFor();
     assert.equal(await page.locator('.catalog-entry-head [aria-sort]').getAttribute('aria-sort'), 'descending');
-    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
 
     // Link tạo thiệp có sẵn loại cũng vào Studio mẫu.
     await page.goto(base + '/design/new?selectedSet=y2k-starlight&type=greeting');
@@ -121,20 +133,29 @@ export async function runAdminStudioBrowser(base, cookie) {
       await panel.getByRole('combobox', { name: 'Thành phần', exact: true }).selectOption('card-stickers');
       const upload = panel.getByRole('button', { name: /Tải sticker vào thiệp/ });
       assert((await upload.boundingBox()).height >= 44, 'Mobile sticker upload retains a touch-sized button');
-      assert(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+      assert(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
     }
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // Bản nháp cá nhân cũ: mở và sửa được, không gửi được, không tải thông tin gói.
-    const created = await page.request.post(base + '/api/designs/designs', { data: { source: { kind: 'blank' }, presetId: 'envelope-basic',
-      mutationId: randomUUID(), title: 'Nháp của Admin', editor: 'card', cardMode: 'greeting' } });
+    const created = await page.request.post(base + '/api/designs/designs', {
+      data: {
+        source: { kind: 'blank' },
+        presetId: 'envelope-basic',
+        mutationId: randomUUID(),
+        title: 'Nháp của Admin',
+        editor: 'card',
+        cardMode: 'greeting',
+      },
+    });
     assert.equal(created.status(), 201, await created.text());
     const { design } = await created.json();
     await page.goto(base + '/design/' + design.id);
     await page.locator('.cs-studio .cs-env').first().waitFor();
     await page.getByText('Tài khoản quản trị không gửi thiệp.', { exact: false }).waitFor();
     assert.equal(await action('publish').count(), 0);
-    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-personal-draft.png') });
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-personal-draft.png') });
     await action('preview').click();
     const preview = page.locator('dialog.cs-preview');
     await preview.locator('.cs-env').first().waitFor();
@@ -142,17 +163,28 @@ export async function runAdminStudioBrowser(base, cookie) {
     await preview.locator('[data-editor-action="preview-close"]').click();
     assert.deepEqual(planRequests, []);
 
-    const sent = await page.request.post(base + '/api/gifts/gifts/from-design', { data: { designId: design.id,
-      expectedRevision: design.revision, expectedDocumentHash: design.documentHash, idempotencyKey: randomUUID() } });
+    const sent = await page.request.post(base + '/api/gifts/gifts/from-design', {
+      data: {
+        designId: design.id,
+        expectedRevision: design.revision,
+        expectedDocumentHash: design.documentHash,
+        idempotencyKey: randomUUID(),
+      },
+    });
     assert.equal(sent.status(), 403);
-    const bought = await page.request.post(`${base}/api/designs/designs/${design.id}/card-plan/orders`, { data: { blocks: 0, idempotencyKey: randomUUID() } });
+    const bought = await page.request.post(`${base}/api/designs/designs/${design.id}/card-plan/orders`, {
+      data: { blocks: 0, idempotencyKey: randomUUID() },
+    });
     assert.equal(bought.status(), 403);
 
     // Mã giảm giá: tạo, báo lỗi mã trùng, tắt rồi xoá; trang vừa màn hình điện thoại.
     await page.goto(base + '/admin/vouchers');
     const form = page.locator('[data-voucher-form]');
     await form.waitFor();
-    assert.equal(await page.locator('.admin-workspace__link[aria-current="page"]').getAttribute('href'), '/admin/vouchers');
+    assert.equal(
+      await page.locator('.admin-workspace__link[aria-current="page"]').getAttribute('href'),
+      '/admin/vouchers',
+    );
     const feedback = page.locator('[data-voucher-feedback]');
     const submit = async () => {
       await form.locator('[name=code]').fill('qa-2027');
@@ -166,20 +198,29 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.match(await voucher.innerText(), /Đang dùng được[\s\S]*Giảm 50%[\s\S]*Đã dùng 0\/100 lượt/);
     await submit();
     await feedback.getByText('Mã này đã tồn tại.', { exact: false }).waitFor();
-    page.once('dialog', dialog => dialog.accept());
+    page.once('dialog', (dialog) => dialog.accept());
     await page.reload();
     await voucher.locator('[data-voucher-toggle]').click();
     await page.locator('[data-confirm-ok]').click();
     await voucher.getByText('Đã tắt', { exact: true }).waitFor();
     await page.setViewportSize({ width: 360, height: 740 });
     // Chrome áp media query của cỡ mới ở khung hình kế tiếp: chờ hai khung rồi mới đo.
-    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
+    await page.evaluate(
+      () => new Promise((resolve) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))),
+    );
     // Báo tên phần tử tràn ngang (nếu có) để dễ tìm nguyên nhân.
-    const overflow = await page.evaluate(() => [...globalThis.document.querySelectorAll('body *')]
-      .filter(node => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
-      .slice(0, 6).map(node => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)));
+    const overflow = await page.evaluate(() =>
+      [...globalThis.document.querySelectorAll('body *')]
+        .filter((node) => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
+        .slice(0, 6)
+        .map((node) => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)),
+    );
     assert.deepEqual(overflow, [], 'Voucher admin page fits a 360px screen');
-    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-vouchers-mobile.png'), fullPage: true });
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({
+        path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-vouchers-mobile.png'),
+        fullPage: true,
+      });
     await page.setViewportSize({ width: 1440, height: 900 });
     await voucher.locator('[data-voucher-delete]').click();
     await page.locator('[data-confirm-ok]').click();
@@ -188,7 +229,7 @@ export async function runAdminStudioBrowser(base, cookie) {
 
     // Gói thiệp & Flash Sale: chia tab, thanh Lưu chỉ hiện khi có thay đổi, form tạo sale chỉ mở bằng nút.
     await page.goto(base + '/admin/card-plan');
-    const planTab = name => page.locator(`[data-plan-tab="${name}"]`);
+    const planTab = (name) => page.locator(`[data-plan-tab="${name}"]`);
     await planTab('charge').waitFor();
     assert.equal(await planTab('charge').getAttribute('aria-selected'), 'true');
     const saveBar = page.locator('[data-savebar]');
@@ -203,7 +244,7 @@ export async function runAdminStudioBrowser(base, cookie) {
     await saveBar.waitFor({ state: 'hidden' });
     await planTab('pricing').press('ArrowRight');
     assert.equal(await planTab('locks').getAttribute('aria-selected'), 'true');
-    assert(await planTab('locks').evaluate(node => node === node.ownerDocument.activeElement));
+    assert(await planTab('locks').evaluate((node) => node === node.ownerDocument.activeElement));
     // Tính năng khóa: hiệu ứng ghi rõ trạng thái; sticker lọc theo nhóm/trạng thái, chia trang 48 ô, khóa hàng loạt theo bộ lọc.
     const effectChip = page.locator('[data-lock-effect]').first();
     await effectChip.locator('.admin-lock-chip__state').getByText('Miễn phí', { exact: true }).waitFor();
@@ -215,8 +256,18 @@ export async function runAdminStudioBrowser(base, cookie) {
     const stickerRange = page.locator('[data-sticker-range]');
     await stickerRange.getByText(/^Hiển thị 1–\d+ trong \d+ sticker$/).waitFor();
     assert((await page.locator('[data-lock-sticker]').count()) <= 48, 'Mỗi trang tối đa 48 sticker');
-    assert.equal(await page.evaluate(() => [...globalThis.document.querySelectorAll('[data-plan-panel="locks"] *')]
-      .filter(node => /auto|scroll/.test(globalThis.getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight + 1).length), 0, 'Không còn vùng cuộn lồng');
+    assert.equal(
+      await page.evaluate(
+        () =>
+          [...globalThis.document.querySelectorAll('[data-plan-panel="locks"] *')].filter(
+            (node) =>
+              /auto|scroll/.test(globalThis.getComputedStyle(node).overflowY) &&
+              node.scrollHeight > node.clientHeight + 1,
+          ).length,
+      ),
+      0,
+      'Không còn vùng cuộn lồng',
+    );
     const nextStickers = page.locator('[data-sticker-dir="next"]:not(:disabled)');
     if (await nextStickers.count()) {
       await nextStickers.click();
@@ -228,13 +279,20 @@ export async function runAdminStudioBrowser(base, cookie) {
     await topic.selectOption({ index: 1 });
     await stickerRange.getByText(new RegExp(`^Hiển thị 1–\\d+ trong ${topicCount} sticker$`)).waitFor();
     await page.locator('[data-sticker-bulk="lock"]').click();
-    await page.locator('[data-sticker-bulk="unlock"]').getByText(`Mở ${topicCount} sticker đang lọc`, { exact: true }).waitFor();
+    await page
+      .locator('[data-sticker-bulk="unlock"]')
+      .getByText(`Mở ${topicCount} sticker đang lọc`, { exact: true })
+      .waitFor();
     assert(await page.locator('[data-sticker-bulk="lock"]').isDisabled());
     await saveBar.getByText('Có thay đổi chưa lưu ở: Tính năng khóa', { exact: true }).waitFor();
     await topic.selectOption('');
     await page.locator('[data-sticker-status="locked"]').click();
     assert.equal(await page.locator('[data-sticker-status="locked"]').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('[data-lock-sticker][aria-pressed="false"]').count(), 0, 'Lọc Đang khóa chỉ còn sticker đã khóa');
+    assert.equal(
+      await page.locator('[data-lock-sticker][aria-pressed="false"]').count(),
+      0,
+      'Lọc Đang khóa chỉ còn sticker đã khóa',
+    );
     await page.locator('[data-sticker-status="all"]').click();
     await page.locator('[data-plan-reset]').click();
     await saveBar.waitFor({ state: 'hidden' });
@@ -243,29 +301,40 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.equal(await page.locator('[data-sale-form]').count(), 0, 'Form tạo sale không mở sẵn');
     await page.locator('[data-sale-create]').click();
     const saleName = page.locator('[data-sale-form] [name="name"]');
-    assert(await saleName.evaluate(node => node === node.ownerDocument.activeElement));
+    assert(await saleName.evaluate((node) => node === node.ownerDocument.activeElement));
     await page.locator('[data-sale-cancel]').click();
     assert.equal(await page.locator('[data-sale-form]').count(), 0);
     await page.reload();
     await page.locator('[data-sale-create]').waitFor();
     assert.equal(await planTab('sale').getAttribute('aria-selected'), 'true', 'Tải lại vẫn mở đúng tab');
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))));
+    await page.evaluate(
+      () => new Promise((resolve) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))),
+    );
     for (const name of ['charge', 'pricing', 'locks', 'sale', 'grant']) {
       await planTab(name).click();
-      const wide = await page.evaluate(() => [...globalThis.document.querySelectorAll('.admin-card-plan *')]
-        .filter(node => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
-        .slice(0, 6).map(node => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)));
+      const wide = await page.evaluate(() =>
+        [...globalThis.document.querySelectorAll('.admin-card-plan *')]
+          .filter((node) => node.getBoundingClientRect().right > globalThis.innerWidth + 1)
+          .slice(0, 6)
+          .map((node) => node.tagName + '.' + node.className + ' ' + Math.round(node.getBoundingClientRect().right)),
+      );
       assert.deepEqual(wide, [], `Tab ${name} vừa màn hình 360px`);
     }
-    if (process.env.BROWSER_ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-card-plan-mobile.png'), fullPage: true });
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({
+        path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-card-plan-mobile.png'),
+        fullPage: true,
+      });
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto(base + '/studio');
     await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
     assert.equal(await page.locator('[data-home-sale]').count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab; locked stickers filter by topic and status across pages.');
+    console.log(
+      'PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab; locked stickers filter by topic and status across pages.',
+    );
   } finally {
     await browser.close();
   }

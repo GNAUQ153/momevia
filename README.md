@@ -47,12 +47,12 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các commit gần nhất trên `main`:**
 
+- `c877807` - Revert "Update Tet 2027 hero section" (2026-12-29)
+- `924b344` - Update Tet 2027 hero section (2026-12-29)
 - `0520b39` - chore(css): remove unread custom properties, query-only classes and a flaky asset audit race (2026-12-29)
 - `494e42a` - test(session): leave the page instead of closing the tab when discarding offline edits (2026-12-29)
 - `063197f` - test(session): block the designs API at the network while a confirmed dirty tab closes (2026-12-29)
 - `5afa01f` - chore(css): remove styles for the old editor, login modal and variants no code creates (2026-12-29)
-- `0735e79` - Merge pull request #108 from GNAUQ153:feat/marketing-admin-cleanup-20261229 (2026-12-29)
-- `d6e69b2` - test(session): read the server while offline before reconnecting after a confirmed tab close (2026-12-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

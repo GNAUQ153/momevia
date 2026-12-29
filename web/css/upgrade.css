@@ -18,7 +18,7 @@
 .nav-links {
   gap: 24px;
 }
-.nav-links :is(a, .explore-nav__toggle) {
+.nav-links a {
   padding: 13px 0;
 }
 .nav-links .is-active {
@@ -54,14 +54,14 @@
 .nav-studio.is-current {
   color: var(--purple);
 }
-.mobile-nav :is(a, .explore-nav__toggle).is-active {
+.mobile-nav a.is-active {
   color: var(--purple);
   font-weight: 800;
 }
 .mobile-nav a.is-active {
   background: var(--app-accent-soft);
 }
-.mobile-nav button:not(.explore-nav__toggle, .nav-explore__chevron) {
+.mobile-nav button:not(.nav-explore__chevron) {
   background: var(--purple);
   color: white;
   justify-content: center;

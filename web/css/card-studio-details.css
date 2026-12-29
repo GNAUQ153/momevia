@@ -427,14 +427,7 @@
   margin-inline-start: 8px;
   content: "\2193";
 }
-.cs-reply-dialog {
-  width: min(460px, calc(100% - 24px));
-  padding: 20px;
-  border: 0;
-  border-radius: 20px;
-  background: #fffdf9;
-  box-shadow: 0 30px 80px -30px rgb(20 14 36 / 70%);
-}
+
 /* Phản hồi dùng giấy, màu chữ và kiểu chữ của thiệp chính. */
 .cs-response-theme {
   --details-accent: var(--cs-response-accent);
@@ -462,13 +455,6 @@
   font-family: inherit;
 }
 
-.cs-reply-dialog.cs-response-theme .rsvp-panel:not(.reply-card) {
-  margin: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 .cs-response-theme :is(.rsvp-panel .btn--outline) {
   border-color: var(--cs-response-accent);
   background: transparent;
@@ -477,10 +463,6 @@
 
 .cs-response-theme .rsvp-panel__choices .btn:not(.btn--outline) {
   color: var(--cs-response-button-ink);
-}
-
-.cs-reply-dialog::backdrop {
-  background: rgb(20 14 36 / 50%);
 }
 
 @keyframes cs-action-in {
@@ -3224,7 +3206,7 @@
 }
 
 /* Thiệp hồi âm trên giấy, dùng màu chủ đề từ thiệp chính. */
-:where(.cs-response-theme, .cs-reply-dialog) .reply-card {
+:where(.cs-response-theme) .reply-card {
   --reply-rule: color-mix(in srgb, var(--cs-response-accent, currentColor) 27%, transparent);
   display: grid;
   gap: 12px;
@@ -3240,11 +3222,11 @@
   box-shadow: inset 0 0 30px rgb(58 33 15 / 5%);
 }
 
-:where(.cs-response-theme, .cs-reply-dialog) .reply-card[data-reply-border="single"] {
+:where(.cs-response-theme) .reply-card[data-reply-border="single"] {
   border: 1px solid var(--reply-rule);
 }
 
-:where(.cs-response-theme, .cs-reply-dialog) .reply-card[data-reply-border="none"] {
+:where(.cs-response-theme) .reply-card[data-reply-border="none"] {
   border-color: transparent;
 }
 
@@ -3398,11 +3380,6 @@
   display: none;
 }
 
-.cs-reply-dialog.cs-response-theme {
-  max-height: calc(100dvh - 24px);
-  overflow: auto;
-}
-
 .reply-card__sent {
   display: grid;
   justify-items: center;
@@ -3458,11 +3435,6 @@
   overscroll-behavior: auto;
   font-size: clamp(.75rem, 3.35cqi, 1rem);
   line-height: 1.35;
-}
-.cs-reply-dialog.cs-response-theme {
-  width: min(590px, calc(100% - 20px));
-  padding: 0;
-  border-radius: 6px;
 }
 
 .cs-detail--response .reply-card > form {

@@ -1,9 +1,6 @@
 /* Application chrome shares the paper palette; canvas colors stay in documents. */
 :root {
-  --brand-surface-soft: var(--app-accent-soft);
-  --brand-surface-warm: var(--app-page);
   --brand-text: var(--app-text);
-  --brand-text-muted: var(--app-text-muted);
   --brand-outline: var(--app-border);
   --brand-focus: var(--app-accent);
 }
@@ -170,9 +167,6 @@ body:not(.is-auth-entry) .auth-inline-error {
 }
 
 .editor-main {
-  --editor-ux-border: var(--line);
-  --editor-ux-ink: var(--ink);
-  --editor-ux-muted: var(--muted);
   background: var(--app-workspace);
 }
 

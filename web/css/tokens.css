@@ -50,7 +50,6 @@
   --color-info-soft: #e4efff;
   --color-gradient-action: linear-gradient(135deg, var(--color-primary-light), var(--color-primary-hover));
   --color-gradient-hero: radial-gradient(ellipse at 91% 11%, var(--color-lavender) 0%, transparent 48%), radial-gradient(ellipse at 0% 88%, var(--color-peach-soft) 0%, transparent 43%), var(--color-pink-soft);
-  --color-gradient-journey: linear-gradient(162deg, var(--color-lavender), var(--color-peach-soft) 55%, var(--color-page));
   --color-gradient-section: linear-gradient(165deg, var(--color-lavender), var(--color-peach-soft));
   /* Token ứng dụng cũ giữ giá trị để không đổi Auth và nội dung Canvas. */
   --app-page: #faf8f2;
@@ -65,24 +64,17 @@
   --app-accent: var(--color-primary);
   --app-accent-hover: var(--color-primary-hover);
   --app-accent-soft: #f0ebff;
-  --app-highlight: #ffdc54;
   /* Giấy, mực và màu hành động; màu thiệp thuộc tài liệu canvas. */
   --ink: var(--app-text);
   --ink-deep: var(--app-text);
   --muted: var(--app-text-muted);
-  --muted-light: var(--app-text-subtle);
   --paper: var(--app-surface);
   --cream: var(--app-page);
-  --cream-deep: var(--app-surface-muted);
   --purple: var(--app-accent);
   --purple-deep: var(--app-accent-hover);
-  --yellow: var(--app-highlight);
-  --lavender: #d9c8ff;
-  --peach: #ffcfb7;
   --coral: #f45278;
   --line: var(--app-border);
   --white: #ffffff;
-  --success: var(--color-success);
   --error: var(--color-error);
   /* Token điều khiển chung cho Canvas/Admin: một nguồn cấu hình. */
   --ui-control-min-height: 44px;
@@ -92,11 +84,9 @@
   --ui-control-type: clamp(.875rem, .84rem + .16vw, 1rem);
   --ui-grid-gap: clamp(12px, 1.5vw, 24px);
   --ui-panel-padding: clamp(16px, 2vw, 28px);
-  --ui-text-lead: clamp(1rem, 1.3vw, 1.125rem);
   --ui-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --ui-panel-border: var(--app-border);
   --ui-focus-ring: var(--app-accent);
-  --ui-control-ease: 160ms ease;
   --radius-sm: 10px;
   --radius-md: 18px;
   --radius-lg: 26px;
@@ -145,16 +135,9 @@
   --layout-gutter: var(--layout-gutter-wide);
   --container: var(--layout-max);
   --layout-section-space: clamp(var(--space-8), 4vw, var(--space-12));
-  --layout-hero-space: clamp(28px, 3.2vw, 46px);
-  --layout-hero-gap: clamp(28px, 5vw, var(--space-18));
-  --layout-hero-gap-compact: var(--space-6);
-  --layout-card-gap: var(--ui-grid-gap);
-  --layout-card-gap-mobile: var(--ui-grid-gap);
   /* Kích thước điều khiển cho giao diện marketing và danh mục. */
   --control-height: 48px;
-  --control-padding-x: var(--space-4);
   --control-gap: var(--space-2);
-  --control-font-size: max(16px, 1rem);
   --control-focus-width: 2px;
   --control-focus-offset: 2px;
   /* Thành phần phản hồi và hộp thoại dùng chung hệ layout. */
@@ -167,9 +150,7 @@
   --layout-radius-stage: 24px;
   --layout-radius-showcase: 28px;
   --layout-shadow-card: 0 8px 24px rgb(48 36 59 / 8%);
-  --layout-shadow-card-hover: 0 16px 40px rgb(48 36 59 / 15%);
   --layout-shadow-stage: 0 20px 56px rgb(48 36 59 / 13%);
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
 }
 

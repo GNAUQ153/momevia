@@ -159,10 +159,6 @@ html[data-color-mode="dark"] .recipient-section--card .recipient-share__button {
   white-space: pre-wrap;
 }
 
-.recipient-shell[data-mobile-invitation]:has(> [data-event-tools]:not([hidden])) [data-event-equivalent]:not(.recipient-step-surface) {
-  display: none;
-}
-
 .recipient-closed {
   display: grid;
   place-content: center;

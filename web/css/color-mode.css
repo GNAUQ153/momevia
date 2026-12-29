@@ -95,7 +95,6 @@ html[data-color-mode="dark"] :is(.site-header, .site-footer, .legal-body, .studi
   --ink: var(--mode-text);
   --ink-deep: var(--mode-text);
   --muted: var(--mode-muted);
-  --muted-light: var(--mode-muted);
   --line: var(--mode-line);
   --app-text: var(--mode-text);
   --app-text-muted: var(--mode-muted);
@@ -112,7 +111,6 @@ html[data-color-mode="dark"] :is(.site-header, .site-footer, .legal-body, .studi
   --input-ink: var(--mode-text);
   --input-background: var(--mode-raised);
   --brand-text: var(--mode-text);
-  --brand-text-muted: var(--mode-muted);
   --brand-outline: var(--mode-line);
   --brand-focus: var(--mode-link);
   --ui-focus-ring: var(--mode-link);
@@ -215,7 +213,6 @@ html[data-color-mode="dark"] body:is(.is-home, .is-about) {
   --landing-ink: var(--mode-text);
   --landing-muted: var(--mode-muted);
   --landing-cream: var(--mode-page);
-  --landing-mist: var(--mode-panel);
   --landing-rose: #44263f;
   --landing-lavender: #302044;
   --landing-line: var(--mode-line);

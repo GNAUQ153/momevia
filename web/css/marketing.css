@@ -1,11 +1,9 @@
 /* Trang chủ dùng bảng màu nhận diện chung. Icon sản phẩm: Lucide (ISC). */
 .is-home {
   --mkt-paper: var(--color-white);
-  --mkt-surface: var(--color-page);
   --mkt-ink: var(--color-ink);
   --mkt-muted: var(--color-muted);
   --mkt-action: var(--color-primary);
-  --mkt-action-hover: var(--color-primary-hover);
   --mkt-line: var(--color-border);
   --mkt-font: var(--font-shell);
   --mkt-section-space: var(--layout-section-space);

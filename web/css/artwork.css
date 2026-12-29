@@ -1,7 +1,6 @@
 /* Nền artwork do dự án tự tạo bằng CSS; không phụ thuộc ảnh ngoài. */
 .artwork {
   --art-bg: #d9ccdf;
-  --art-accent: #6c4f8f;
   --art-text: #493a5e;
   --art-haze: #e9b0ca;
   position: relative;
@@ -13,14 +12,3 @@
   background: linear-gradient(145deg, var(--art-bg), var(--art-haze));
   color: var(--art-text);
 }
-
-@keyframes gentle-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-

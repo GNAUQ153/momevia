@@ -1,3 +1,12 @@
+## Unreleased - Dọn nốt biến CSS, class chỉ được tìm mà không được gán và test audit chập chờn (2026-12-29)
+
+- Gỡ khoảng 300 dòng CSS trên 19 file: 50 biến CSS khai báo mà không nơi nào đọc (nhóm `--hz-*` của hero cũ, alias cũ như `--yellow`, `--peach`, `--cream-deep`, `--layout-hero-*`, `--layout-card-gap*`, `--editor-ux-*`, `--resource-*`), `@keyframes gentle-float` và `gift-image-loading`.
+- Gỡ CSS cho class mà code chỉ tìm (`querySelector`, `closest`) chứ không bao giờ gán: runtime thiệp cũ (`gift-runtime-interaction`, `gift-runtime-photo-frame`, `gift-candle-flame`, `gift-control-illustration`, `gift-scene-body`) và hộp hồi âm cũ `cs-reply-dialog`. Gỡ rule `[data-event-equivalent]` vì không còn phần tử nào mang thuộc tính này.
+- Xóa `role-workspace.css` (chỉ còn khai báo hai biến không ai đọc), cùng link trong `index.html`, tên trong danh sách gói CSS và test chỉ đọc một đoạn đã không còn trong file đó. Class `.role-workspace` vẫn được các file khác dùng.
+- Giữ các token thuộc thang của hệ thiết kế dù chưa trang nào dùng (`--color-pink`, `--color-peach`, `--type-caption`, `--type-line-display`, `--radius-xl`, `--space-16`, `--space-18`) vì test hệ token khóa chúng.
+- Header: bỏ class đã gỡ `explore-nav__toggle` khỏi selector link menu. Thay đổi nhìn thấy duy nhất: link loại thiệp trong menu Khám phá trên desktop chuyển màu nền mượt 170ms khi rê chuột như ở menu mobile (trước đây khai báo này bị rule chung của menu đè). Đã so style mọi link và nút trong header ở trạng thái thường, khi rê chuột, khi mở menu Khám phá và menu mobile.
+- Audit tài nguyên bỏ qua tệp bị xóa giữa lúc duyệt `web/assets`, tránh lỗi lúc có lúc không khi `static-compression.test.mjs` chạy song song ghi tệp tạm vào đó.
+
 ## Unreleased - Test phiên làm việc rời trang thay vì gỡ tab khi xác nhận bỏ phần chưa lưu (2026-12-29)
 
 - Chặn API thiết kế bằng route (mục ngay dưới) vẫn chưa đủ: CI lại fail ở cùng bước. Khi gỡ tab, Playwright bỏ cả giả lập ngoại tuyến lẫn chặn route trong lúc trang còn đóng dở, nên trang nhận sự kiện `online` và lần lưu vẫn tới server.

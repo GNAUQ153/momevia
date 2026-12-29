@@ -91,7 +91,3 @@ body :is(.studio-space__section, .auth-panel, .auth-showcase__story, .about-valu
   scrollbar-color: var(--app-control-border) transparent;
 }
 
-.gift-runtime-interaction {
-  border-radius: var(--layout-radius-card);
-}
-

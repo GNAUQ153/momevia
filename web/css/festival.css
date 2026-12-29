@@ -2,9 +2,7 @@
 html[data-festival] {
   --festival-evergreen: #103e35;
   --festival-red: #b91c2c;
-  --festival-gold: #d4af37;
   --festival-snow: #fff8ed;
-  --festival-night: #101d2d;
 }
 html[data-festival="christmas"] body:not(.is-designing, .is-home, .is-about, .is-admin) {
   --color-primary: var(--festival-evergreen);

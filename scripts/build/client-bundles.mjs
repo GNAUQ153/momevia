@@ -27,7 +27,7 @@ export async function buildClientBundles(){
    'admin-resources-panel', 'admin-review-content', 'admin-workspace', 'creator', 'creator-artwork',
    'creator-explore', 'editor-conflict-review', 'editor-experience', 'editor-workspace',
    'finance', 'landing', 'marketing', 'marketing-immersive',
-   'occasion-cards', 'open-me-website', 'role-workspace', 'studio-space',
+   'occasion-cards', 'open-me-website', 'studio-space',
  ]);
  const readerCss=await bundleStyles('reader',sheets.filter(file=>!outsideReader.has(path.basename(file,'.css'))));
  const url=file=>'/'+path.relative(path.join(root,'web'),path.resolve(root,file)).split(path.sep).join('/');

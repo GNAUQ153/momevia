@@ -12,9 +12,6 @@
 
 /* Studio Open Me: keep the app's save/scene controls around a neutral workspace. */
 .editor-main {
-  --editor-ux-border: #e2e3e9;
-  --editor-ux-ink: var(--ink);
-  --editor-ux-muted: #606071;
   background: var(--app-workspace);
 }
 

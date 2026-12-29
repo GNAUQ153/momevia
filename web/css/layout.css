@@ -96,7 +96,7 @@ html.is-page-pending::after {
   align-items: center;
   gap: 32px;
 }
-.nav-links :is(a, .explore-nav__toggle) {
+.nav-links a {
   position: relative;
   color: #504464;
   font-size: var(--header-link-type);
@@ -106,7 +106,7 @@ html.is-page-pending::after {
   white-space: nowrap;
   transition: color .2s ease;
 }
-.nav-links :is(a, .explore-nav__toggle):is(:hover, .is-active) {
+.nav-links a:is(:hover, .is-active) {
   color: var(--purple);
 }
 .nav-links .is-active::after {

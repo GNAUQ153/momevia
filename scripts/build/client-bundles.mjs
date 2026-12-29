@@ -25,8 +25,8 @@ export async function buildClientBundles(){
  const outsideReader = new Set([
    'about', 'admin-catalog-compact', 'admin-console', 'admin-library', 'admin-module-layout',
    'admin-resources-panel', 'admin-review-content', 'admin-workspace', 'creator', 'creator-artwork',
-   'creator-explore', 'editor-conflict-review', 'editor-desk', 'editor-experience', 'editor-workspace',
-   'featured-carousel', 'finance', 'landing', 'marketing', 'marketing-immersive',
+   'creator-explore', 'editor-conflict-review', 'editor-experience', 'editor-workspace',
+   'finance', 'landing', 'marketing', 'marketing-immersive',
    'occasion-cards', 'open-me-website', 'role-workspace', 'studio-space',
  ]);
  const readerCss=await bundleStyles('reader',sheets.filter(file=>!outsideReader.has(path.basename(file,'.css'))));

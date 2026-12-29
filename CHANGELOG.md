@@ -1,3 +1,12 @@
+## Unreleased - Gỡ CSS còn sót của trình sửa cũ, hộp đăng nhập cũ và các biến thể không còn được tạo (2026-12-29)
+
+- Gỡ khoảng 1.050 dòng CSS (171 rule) trên 27 file: trình sửa trước Card Studio (`editor-workspace`, `editor-sheet-open`, `is-quick`), runtime thiệp cũ (`gift-runtime`, `gift-detail-popup`, `envelope-scene`), hộp đăng nhập dạng modal (`auth-modal`, `auth-tabs`), Library Admin cũ, thanh bên Studio dạng nhóm gập (`cs-rail__group`, `cs-rail__more`), carousel mẫu nổi bật, cùng các biến thể không có code nào tạo ra (`cs-viewer__photo--circle`, `cs-insert__window--*`, `cs-font-sample--*`, `cs-rsvp-summary`).
+- Bỏ đối số chết khỏi danh sách `:is()`/`:where()` còn đối số đang dùng, chỉ khi độ ưu tiên của selector không đổi. Danh sách mà việc bỏ đối số làm giảm độ ưu tiên (ví dụ `:is(a, .explore-nav__toggle)`) giữ nguyên; `:not()` không đụng tới.
+- Xóa `drive-player.css`, `featured-carousel.css` và `editor-desk.css` vì không còn rule nào, cùng link trong `index.html` và tên trong danh sách gói CSS.
+- Cách chọn chặt hơn đợt trước: class ghép động chỉ được giữ khi phần còn lại của tên có trong code (ví dụ `cs-paper--${group}-${value}` vẫn giữ vì `material`/`texture` và các giá trị có trong `model.js`); tiền tố chỉ dùng để tạo id (`auth-${name}`, `` `cs-${prefix}-${n}` ``) không còn giữ class; tên file CSS trong danh sách build không còn bị tính là class đang dùng.
+- Kiểm tra: so style tính toán của mọi phần tử trên 45 trang và trạng thái của app thật (sáng/tối, 390px/1440px) trước và sau khi gỡ.
+- `perf:marketing` chờ tiêu đề trang chủ hiện tại (`#home-title`) thay cho hero cũ đã gỡ. Test `brand-layout` bỏ khẳng định về CSS carousel đã gỡ.
+
 ## Unreleased - Quản trị Marketing và kiểm tra trước khi phát hành (2026-12-29)
 
 - Admin có email đã xác minh và được cấp quyền nhóm có thể mở Marketing Bot từ Quản trị. Website dùng mã xác minh gửi qua email và kiểm tra lại quyền của nhóm khi thao tác.

@@ -4,7 +4,7 @@
     flex-basis: max-content;
   }
 }
-body :is(.btn, .auth-submit, .auth-social, .editor-primary, .editor-secondary, .studio-space__filters button, .studio-space__jump a, .role-workspace button, .library-admin__header button, .legal-sidebar a) {
+body :is(.btn, .auth-submit, .auth-social, .editor-primary, .studio-space__filters button, .role-workspace button, .legal-sidebar a) {
   min-height: var(--control-height);
   max-width: 100%;
   border-radius: var(--layout-radius-control);
@@ -21,7 +21,7 @@ body .pagination button {
   border-radius: var(--layout-radius-control);
   font-size: var(--ui-control-type);
 }
-body :is(.catalog-compact, .studio-space, .role-workspace, .detail-section, .library-admin) .btn,
+body :is(.studio-space, .role-workspace) .btn,
 body.is-home .btn,
 body .studio-space__hero-actions .btn,
 body .site-header .btn,
@@ -52,12 +52,12 @@ body .icon-button {
 .studio-space .studio-space__search input {
   font-size: max(1rem, 16px);
 }
-body :is(.studio-space__section, .role-workspace__header, .role-workspace__metric, .library-admin__browser, .library-admin__form, .library-admin__preview, .recipient-viral, .auth-panel, .auth-showcase__story, .about-value, .about-story__card, .step-card, .legal-sidebar, .legal-help, .account-menu) {
+body :is(.studio-space__section, .auth-panel, .auth-showcase__story, .about-value, .about-story__card, .legal-sidebar, .legal-help, .account-menu) {
   min-width: 0;
   border-radius: var(--layout-radius-card);
 }
 
-:is(.role-workspace__metrics, .editor-grid, .library-admin__grid, .about-values, .about-story, .legal-layout, .footer-grid) {
+:is(.about-values, .about-story, .legal-layout, .footer-grid) {
   gap: var(--ui-grid-gap);
 }
 
@@ -65,7 +65,7 @@ body :is(.studio-space__section, .role-workspace__header, .role-workspace__metri
   padding: var(--ui-panel-padding);
   border-radius: var(--layout-radius-card);
 }
-:is(.studio-space, .role-workspace) :is(.section-intro, .my-gift p) {
+:is(.studio-space, .role-workspace) :is(.my-gift p) {
   font-size: var(--ui-text-base);
   line-height: var(--type-line-body);
   overflow-wrap: anywhere;
@@ -93,14 +93,5 @@ body :is(.studio-space__section, .role-workspace__header, .role-workspace__metri
 
 .gift-runtime-interaction {
   border-radius: var(--layout-radius-card);
-}
-
-.gift-runtime .gift-runtime-interaction h3 {
-  font-size: clamp(1rem, 5.4cqw, 1.375rem);
-}
-
-.gift-runtime .gift-interaction-copy {
-  font-size: clamp(.875rem, 4cqw, 1rem);
-  line-height: 1.5;
 }
 

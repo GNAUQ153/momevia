@@ -158,10 +158,6 @@ body:is(.is-designing, .is-playing-gift) #site-header .brand-name {
   font-size: 21px;
 }
 
-body.is-designing:has(.editor-sheet-open) #site-header {
-  z-index: 30;
-}
-
 /* Mở rộng vùng chạm và hỗ trợ điều hướng bằng bàn phím. */
 .site-header .nav-toggle:focus-visible,
 .site-header :is(.mobile-nav, .account-menu) :is(a, button):focus-visible {

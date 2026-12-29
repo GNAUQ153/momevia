@@ -17,13 +17,6 @@ body.is-designing #main {
   min-width: 0;
   max-width: 100%;
 }
-.editor-workspace {
-  color: var(--ink);
-  font-family: var(--font-body);
-  max-width: 1800px;
-  margin: auto;
-  padding: 14px;
-}
 
 .editor-title {
   font: 700 16px var(--font-body);
@@ -87,8 +80,7 @@ body.is-designing #main {
   }
 }
 
-.editor-workspace button:not(:where([data-runtime-element], .gift-runtime-submit)),
-.editor-preview-dialog button:not(:where([data-runtime-element], .gift-runtime-submit)) {
+.editor-preview-dialog button:not(:where([data-runtime-element])) {
   border: 1px solid #ded5ed;
   border-radius: 9px;
   background: white;
@@ -99,76 +91,24 @@ body.is-designing #main {
   cursor: pointer;
   transition: background 0.12s;
 }
-.editor-workspace button:not(:where([data-runtime-element], .gift-runtime-submit)):hover,
-.editor-preview-dialog button:not(:where([data-runtime-element], .gift-runtime-submit)):hover {
+.editor-preview-dialog button:not(:where([data-runtime-element])):hover {
   background: #f1ebff;
   border-color: #a98ce7;
 }
-.editor-workspace button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-:is(.editor-workspace, .editor-preview-dialog) button.editor-primary {
+
+:is(.editor-preview-dialog) button.editor-primary {
   background: var(--purple);
   border-color: var(--purple);
   color: white;
 }
-:is(.editor-workspace, .editor-preview-dialog) button.editor-primary:hover {
+:is(.editor-preview-dialog) button.editor-primary:hover {
   background: var(--purple-deep);
 }
-.editor-workspace :focus-visible,
 .editor-preview-dialog :focus-visible {
   outline: 3px solid #8b6be8;
   outline-offset: 3px;
 }
 
-.editor-workspace h2 {
-  font-size: 15px;
-  line-height: 1.4;
-  margin: 0 0 12px;
-  letter-spacing: 0;
-}
-.editor-workspace h3 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.055em;
-  margin: 22px 0 12px;
-  color: var(--muted);
-}
-
-.editor-workspace button[data-block] {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 6px;
-  min-height: 88px;
-  padding: 6px 4px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.editor-workspace button[data-block]:not(:has(.editor-thumbnail)) {
-  padding-top: 60px;
-}
-.editor-interaction-photo {
-  min-inline-size: 0;
-  margin: 0 0 9px;
-  padding: 7px 9px;
-  border: 1px solid #cbbbd4;
-  border-radius: 10px;
-}
-.editor-interaction-photo legend {
-  font-weight: 650;
-}
-.editor-workspace button[data-block][hidden] {
-  display: none;
-}
-
-.editor-workspace button[aria-pressed="true"] {
-  border-color: var(--purple);
-  background: #f1ebff;
-}
-.editor-workspace button.editor-icon-button,
 .editor-preview-dialog button.editor-icon-button {
   display: inline-grid;
   place-items: center;
@@ -206,20 +146,6 @@ body.is-designing #main {
   padding: 7px;
   font-size: 11px;
   overflow: hidden;
-}
-
-.editor-workspace button.is-selected {
-  background: #eee6ff;
-  border-color: var(--purple);
-  color: var(--purple-deep);
-}
-
-.editor-workspace button[data-editor-action="action-target"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  overflow-wrap: anywhere;
 }
 
 .editor-error {
@@ -814,31 +740,7 @@ body.is-designing #main {
   }
 }
 
-.editor-workspace.is-quick {
-  max-width: 960px;
-}
-
-.is-quick .editor-field :is(input, textarea) {
-  min-height: 44px;
-  font-size: 16px;
-}
-
 @media (max-width: 800px) {
-  .editor-workspace {
-    padding: 8px 8px 80px;
-  }
-
-  .editor-workspace.is-quick {
-    padding-bottom: 16px;
-  }
-
-  .editor-sheet-open .editor-field input,
-  .editor-sheet-open .editor-field select,
-  .editor-sheet-open .editor-field textarea {
-    font-size: 16px;
-    min-height: 44px;
-  }
-
   .editor-preview-dialog {
     padding: 12px;
     width: 96vw;
@@ -847,31 +749,11 @@ body.is-designing #main {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .editor-workspace *,
   .editor-preview-dialog * {
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;
   }
-}
-
-.editor-event-photo {
-  border-top: 1px solid #E4D8CA;
-  padding-block: 8px;
-}
-.editor-event-photo summary {
-  min-height: 44px;
-  cursor: pointer;
-  display: list-item;
-  align-content: center;
-  font-weight: 600;
-}
-.editor-event-photo img {
-  display: block;
-  object-fit: cover;
-  border: 6px solid white;
-  box-shadow: 0 2px 7px #44263822;
-  margin-bottom: 12px;
 }
 
 .gift-roster-preview summary {

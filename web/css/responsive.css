@@ -88,15 +88,6 @@
     flex-direction: column;
     gap: 7px;
   }
-  .page-banner {
-    padding-block: 55px 50px;
-  }
-  .page-banner h1 {
-    font-size: 42px;
-  }
-  .page-banner p {
-    font-size: 13px;
-  }
 
   .success-section {
     padding: 35px 0 80px;
@@ -116,11 +107,6 @@
     min-height: 490px;
     padding: 35px 20px;
     border-radius: 21px;
-  }
-
-  .envelope-scene {
-    transform: scale(.84);
-    margin: 10px auto;
   }
 
   .dashboard-heading {

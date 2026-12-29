@@ -308,8 +308,6 @@
   font-variant-numeric: tabular-nums;
 }
 .cs-detail__place,
-.cs-detail__map-card,
-.cs-detail__map-embed,
 .cs-detail__dress,
 .cs-detail__story {
   display: grid;
@@ -334,10 +332,7 @@
   justify-items: center;
   text-align: center;
 }
-.cs-detail__map--preview {
-  position: relative;
-  overflow: hidden;
-}
+
 .cs-detail__button.is-primary {
   color: #ffffff;
   background: var(--details-accent);
@@ -474,7 +469,7 @@
   box-shadow: none;
 }
 
-.cs-response-theme :is(.rsvp-panel .btn--outline, .cs-reply-dialog__close) {
+.cs-response-theme :is(.rsvp-panel .btn--outline) {
   border-color: var(--cs-response-accent);
   background: transparent;
   color: var(--cs-response-accent);
@@ -487,17 +482,7 @@
 .cs-reply-dialog::backdrop {
   background: rgb(20 14 36 / 50%);
 }
-.cs-reply-dialog__close {
-  float: right;
-  min-height: 36px;
-  padding: 4px 12px;
-  border: 1px solid #e4dceb;
-  border-radius: 999px;
-  background: #ffffff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
+
 @keyframes cs-action-in {
   from {
     opacity: 0;
@@ -3103,51 +3088,11 @@
 .cs-canvas__details .cs-detail__map {
   pointer-events: none;
 }
-.cs-field-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
+
 .cs-detail-auto__note {
   color: #2d4a3b;
   font-size: .8rem;
   line-height: 1.5;
-}
-.cs-rsvp-summary {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid #e6dff0;
-  border-radius: 14px;
-  background: #ffffff;
-}
-.cs-rsvp-summary__state {
-  margin: 0;
-  padding-left: 18px;
-  position: relative;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-.cs-rsvp-summary__state::before {
-  content: "";
-  position: absolute;
-  top: .45em;
-  left: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #9a92a3;
-}
-.cs-rsvp-summary__state[data-state="on"]::before {
-  background: #2f7d57;
-}
-.cs-rsvp-summary__state[data-state="needDate"]::before {
-  background: #c98a12;
-}
-.cs-rsvp-summary .cs-panel__note {
-  margin: 0;
 }
 
 /* 26. Vật phẩm › Sắp xếp: thứ tự lớp khi mở phong thư, dòng đầu nằm trên cùng. */
@@ -3518,19 +3463,6 @@
   width: min(590px, calc(100% - 20px));
   padding: 0;
   border-radius: 6px;
-}
-
-.cs-reply-dialog.cs-response-theme .cs-reply-dialog__close {
-  position: absolute;
-  z-index: 2;
-  top: 16px;
-  right: 16px;
-  float: none;
-  width: 40px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--cs-response-paper);
-  font-size: 1.5rem;
 }
 
 .cs-detail--response .reply-card > form {

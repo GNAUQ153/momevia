@@ -3140,16 +3140,6 @@ button.cs-prize-spin {
   overflow-wrap: anywhere;
 }
 
-.cs-viewer__primary {
-  min-height: 44px;
-  padding: 5px 17px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--cs-ink);
-  color: #ffffff;
-  font-weight: 650;
-}
-
 .cs-viewer__audio-status {
   margin: 0;
   font-size: 13px;
@@ -3157,10 +3147,6 @@ button.cs-prize-spin {
 
 .cs-viewer__audio-status:empty {
   display: none;
-}
-
-.cs-viewer__record {
-  width: clamp(70px, 28cqh, 176px);
 }
 
 .cs-viewer__photo {
@@ -3665,31 +3651,7 @@ body.is-designing:has(.cs-workspace) {
   display: none;
 }
 
-.cs-rail__group {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-}
-
-.cs-rail__group + .cs-rail__group,
-.cs-rail__more {
-  padding-block-start: 8px;
-  border-block-start: 1px solid #e9e0ef;
-}
-
-.cs-rail__heading {
-  padding: 2px 8px 4px;
-  color: #746479;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-
-.cs-rail__item,
-.cs-rail__summary {
+.cs-rail__item {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -3708,8 +3670,7 @@ body.is-designing:has(.cs-workspace) {
   cursor: pointer;
 }
 
-.cs-rail__item > svg,
-.cs-rail__summary > svg {
+.cs-rail__item > svg {
   flex: none;
 }
 
@@ -3721,8 +3682,7 @@ body.is-designing:has(.cs-workspace) {
   white-space: nowrap;
 }
 
-.cs-rail__item:hover,
-.cs-rail__summary:hover {
+.cs-rail__item:hover {
   background: #f0e9f7;
   color: var(--cs-ink);
 }
@@ -3735,33 +3695,6 @@ body.is-designing:has(.cs-workspace) {
 .cs-rail__item[aria-expanded="true"] {
   border-color: #e3d5f4;
   background: #eee4fa;
-}
-
-.cs-rail__more {
-  flex: none;
-}
-
-.cs-rail__summary {
-  list-style: none;
-}
-
-.cs-rail__summary::-webkit-details-marker {
-  display: none;
-}
-
-.cs-rail__chevron {
-  display: grid;
-  margin-inline-start: auto;
-  place-items: center;
-}
-
-.cs-rail__more[open] .cs-rail__chevron {
-  transform: rotate(180deg);
-}
-
-.cs-rail__upcoming {
-  display: grid;
-  gap: 2px;
 }
 
 .cs-panel {
@@ -4529,25 +4462,6 @@ body.is-designing:has(.cs-workspace) {
   opacity: 1;
 }
 
-.cs-font-sample--display,
-.cs-font-sample--serif {
-  font-family: "Fraunces", Georgia, serif;
-}
-
-.cs-font-sample--italic {
-  font-family: "Fraunces", Georgia, serif;
-  font-style: italic;
-}
-
-.cs-font-sample--sans {
-  font-family: "Be Vietnam Pro", sans-serif;
-}
-
-.cs-font-sample--grotesk {
-  font-family: "Bricolage Grotesque", sans-serif;
-  font-weight: 700;
-}
-
 .cs-slider {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -4711,11 +4625,6 @@ body.is-designing:has(.cs-workspace) {
 .cs-icon-button[aria-pressed="true"] {
   background: var(--cs-accent-soft);
   color: var(--cs-accent);
-}
-
-.cs-sticker-filter {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
 }
 
 .cs-sticker-grid,
@@ -4961,7 +4870,6 @@ body.is-designing:has(.cs-workspace) {
   background: #f0e8fb;
   color: #542c9f;
 }
-
 
 /* Gợi ý nằm cùng hàng với tab Phong thư/Thiệp chính khi đủ chỗ (tối đa 2 dòng), để canvas cao hơn. */
 .cs-canvas__hint {
@@ -5599,7 +5507,6 @@ body.is-designing:has(.cs-workspace) {
   .cs-topbar__brand .brand-name {
     display: none;
   }
-
 }
 
 @media (width > 860px) {
@@ -5611,11 +5518,11 @@ body.is-designing:has(.cs-workspace) {
     padding: 8px 5px;
   }
 
-  .cs-studio[data-panel-collapsed] :is(.cs-rail__heading, .cs-rail__label, .cs-rail__chevron) {
+  .cs-studio[data-panel-collapsed] :is(.cs-rail__label) {
     display: none;
   }
 
-  .cs-studio[data-panel-collapsed] :is(.cs-rail__item, .cs-rail__summary) {
+  .cs-studio[data-panel-collapsed] :is(.cs-rail__item) {
     justify-content: center;
     padding-inline: 0;
   }
@@ -5783,29 +5690,7 @@ body.is-designing:has(.cs-workspace) {
     scrollbar-color: #ded2e3 transparent;
   }
 
-  .cs-rail__group,
-  .cs-rail__more[open],
-  .cs-rail__upcoming {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .cs-rail__group + .cs-rail__group,
-  .cs-rail__more {
-    padding-block-start: 0;
-    padding-inline-start: 6px;
-    border-block-start: 0;
-    border-inline-start: 1px solid #e9e0ef;
-  }
-
-  .cs-rail__heading {
-    display: none;
-  }
-
-  .cs-rail__item,
-  .cs-rail__summary {
+  .cs-rail__item {
     flex: none;
     padding: 6px 9px;
     white-space: nowrap;
@@ -6521,7 +6406,6 @@ body.is-designing:has(.cs-workspace) {
   color: #6f6470;
   line-height: 1.6;
 }
-
 
 /* Tab con dạng thanh phân đoạn, lưới cố định (--subnav-columns do Studio đặt): không xuống dòng khi đổi tab. */
 .cs-subnav {
@@ -7895,21 +7779,6 @@ body.is-designing:has(.cs-workspace) {
   background: #211b29;
 }
 
-.cs-insert__window--circle,
-.cs-viewer__photo--circle img {
-  border-radius: 50%;
-}
-
-.cs-insert__window--arch,
-.cs-viewer__photo--arch img {
-  border-radius: 50% 50% 5% 5% / 28% 28% 5% 5%;
-}
-
-.cs-insert__window--stamp,
-.cs-viewer__photo--stamp img {
-  border: 3px dotted #ae91a9;
-}
-
 /* Trang kề đang được tải trước: nằm ngoài màn hình, không ai nhìn thấy hay chạm vào. */
 .cs-page-warm {
   position: fixed;
@@ -8084,22 +7953,6 @@ body.is-designing:has(.cs-workspace) {
   cursor: default;
 }
 
-.cs-insert--print:has(.cs-insert__window--rect),
-.cs-viewer__photo--rect {
-  padding: 3px;
-  border-radius: 4px;
-}
-
-.cs-insert--print:has(.cs-insert__window--circle),
-.cs-viewer__photo--circle {
-  border-radius: 38%;
-}
-
-.cs-insert--print:has(.cs-insert__window--arch),
-.cs-viewer__photo--arch {
-  border-radius: 50% 50% 6% 6% / 28% 28% 6% 6%;
-}
-
 .cs-utility__album a {
   width: 31%;
   height: 100%;
@@ -8198,7 +8051,6 @@ body.is-designing:has(.cs-workspace) {
       display: none;
     }
   }
-
 }
 
 /* Studio dọc: tên và trạng thái dùng trọn dòng trên, các lệnh nằm cùng dòng dưới. */
@@ -8421,19 +8273,6 @@ body.is-designing:has(.cs-workspace) {
   .cs-studio .cs-canvas__tools .cs-envelope-angle .cs-tool {
     padding-inline: 3px;
   }
-}
-
-.cs-preview__responses {
-  max-width: 34rem;
-  margin: 12px auto 0;
-}
-
-.cs-preview__responses summary {
-  min-height: 44px;
-  padding: 10px;
-  color: var(--cs-ink);
-  font-weight: 650;
-  cursor: pointer;
 }
 
 .cs-sticker-search {

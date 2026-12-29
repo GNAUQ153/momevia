@@ -27,7 +27,7 @@
   color: inherit;
 }
 
-.is-home :is(.mkt-hero, .mkt-section) :is(a, button, summary):focus-visible {
+.is-home :is(.mkt-section) :is(a, button, summary):focus-visible {
   outline: 3px solid var(--mkt-action);
   outline-offset: 4px;
 }

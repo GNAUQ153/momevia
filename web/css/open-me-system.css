@@ -18,7 +18,6 @@
 
 /* Application surfaces share roles across routes, including lazy-loaded pages. */
 body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
-.page-banner,
 .about-hero,
 .legal-hero,
 .studio-space__hero {
@@ -27,8 +26,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 }
 
 .studio-space,
-.studio-space > .section,
-.studio-space .studio-space__toolbar {
+.studio-space > .section {
   background: var(--cream);
 }
 
@@ -142,7 +140,6 @@ body:not(.is-auth-entry) .auth-panel {
   color: var(--ink);
 }
 
-body:not(.is-auth-entry) .auth-panel .auth-panel__brand,
 body:not(.is-auth-entry) .auth-panel .auth-field__label {
   color: var(--ink);
 }
@@ -180,10 +177,6 @@ body:not(.is-auth-entry) .auth-inline-error {
 }
 
 body.is-designing {
-  background: var(--app-workspace);
-}
-
-.editor-main:not(.editor-inline-active) .editor-workspace {
   background: var(--app-workspace);
 }
 

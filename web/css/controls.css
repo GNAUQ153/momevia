@@ -2,7 +2,7 @@
 .app-button,
 .btn,
 .cs-button,
-:where(.editor-primary, .editor-secondary, .share-link button) {
+:where(.editor-primary, .share-link button) {
   min-height: var(--button-height, var(--ui-control-min-height));
   border-radius: var(--layout-radius-control);
   font-family: inherit;

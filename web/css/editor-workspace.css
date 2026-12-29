@@ -1,19 +1,3 @@
-/* Viewport workspace: tools scroll independently, the card remains in view. */
-body.is-designing:has(.editor-workspace):not(:has(.editor-inline-active)) {
-  overflow: hidden;
-}
-.editor-main:not(.editor-inline-active):has(.editor-workspace) {
-  height: var(--workspace-viewport, 100dvh);
-  overflow: hidden;
-}
-.editor-main:not(.editor-inline-active) .editor-workspace {
-  display: flex;
-  flex-direction: column;
-  height: var(--workspace-viewport, 100dvh);
-  max-width: none;
-  min-height: 0;
-}
-
 .editor-main .editor-title {
   font-size: 14px;
   padding: 3px 6px;
@@ -22,32 +6,6 @@ body.is-designing:has(.editor-workspace):not(:has(.editor-inline-active)) {
 
 @media (max-width: 1024px) {
   .editor-main .editor-title {
-    font-size: 16px;
-  }
-
-  .editor-main .editor-sheet-open .editor-field :is(input, select, textarea) {
-    min-height: 44px;
-    font-size: 16px;
-  }
-  .editor-main .editor-sheet-open :is(input, select, textarea) {
-    font-size: 16px;
-  }
-}
-
-@media (max-width: 680px) {
-  body.is-designing:has(.editor-workspace.is-quick) {
-    overflow: auto;
-  }
-  .editor-main:not(.editor-inline-active):has(.editor-workspace.is-quick) {
-    height: auto;
-    overflow: visible;
-  }
-  .editor-main:not(.editor-inline-active) .editor-workspace.is-quick {
-    height: auto;
-    min-height: var(--workspace-viewport, 100dvh);
-  }
-
-  .editor-main .editor-workspace.is-quick .editor-field :is(input, select, textarea) {
     font-size: 16px;
   }
 }
@@ -59,41 +17,8 @@ body.is-designing:has(.editor-workspace):not(:has(.editor-inline-active)) {
   --editor-ux-muted: #606071;
   background: var(--app-workspace);
 }
-.editor-main:not(.editor-inline-active) .editor-workspace {
-  gap: 0;
-  padding: 0;
-  background: var(--app-workspace);
-}
 
 .editor-main .editor-save-status {
   font-size: 12px;
 }
 
-.editor-main .editor-workspace .editor-primary {
-  color: #fff;
-  background: var(--purple);
-}
-.editor-main .editor-workspace :focus-visible {
-  outline-color: var(--purple);
-}
-
-@media (min-width: 1025px) {
-  .editor-main .editor-workspace:not(.is-quick) [data-library-panel]:not([hidden]) {
-    grid-column: 2;
-    grid-row: 2;
-    min-height: 0;
-    padding: 16px;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-}
-
-@media (max-width: 1024px) {
-  .editor-main:not(.editor-inline-active) .editor-workspace {
-    padding: 0 0 calc(68px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .editor-main .editor-workspace.is-quick {
-    padding-bottom: 0;
-  }
-}

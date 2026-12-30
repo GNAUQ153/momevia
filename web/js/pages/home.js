@@ -69,8 +69,9 @@ export function createHomeViews({ buttonLink }) {
         <div class="tet-hero__art" data-tet-hero-stage>
           <span class="tet-hero__glow" aria-hidden="true"></span>
           <span class="tet-hero__shadow" aria-hidden="true"></span>
-          <img class="tet-hero__branch" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" decoding="async" />
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
+          <img class="tet-hero__kumquat" src="/assets/tet-hero-kumquat.webp" width="480" height="480" alt="" decoding="async" />
+          <img class="tet-hero__ingots" src="/assets/tet-hero-ingots.webp" width="450" height="275" alt="" decoding="async" />
           <img class="tet-hero__goat" src="/assets/tet-hero-goat-800.webp"
             srcset="/assets/tet-hero-goat-520.webp 520w, /assets/tet-hero-goat-800.webp 800w, /assets/tet-hero-goat-1100.webp 1100w"
             sizes="(max-width: 760px) 60vw, 34vw" width="800" height="827" alt="" decoding="async" />

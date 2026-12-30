@@ -1666,7 +1666,7 @@
 .tet-hero__art {
   position: relative;
   isolation: isolate;
-  align-self: end;
+  align-self: center;
   aspect-ratio: 1.08;
   width: min(100%, 560px);
   justify-self: center;
@@ -1699,6 +1699,35 @@
   pointer-events: none;
 }
 
+/* Chậu quất đứng cùng mặt đất với linh vật ở góc trái phía trước: cân cụm hình như một cảnh bày Tết, không mọc ra sau phong thư.
+   bottom đã trừ phần trong suốt dưới đáy ảnh để đáy chậu ngang đúng chân linh vật. */
+.tet-hero__kumquat {
+  z-index: 3;
+  bottom: 6.8%;
+  left: -7%;
+  width: 31%;
+  height: auto;
+  filter: drop-shadow(2px 7px 6px var(--tet-home-shadow));
+  pointer-events: none;
+}
+
+/* Vài thỏi vàng xếp cạnh chân chậu quất, đáy ngang chân linh vật, lệch về phía phong thư để không che thân chậu. */
+.tet-hero__ingots {
+  z-index: 3;
+  bottom: 7.7%;
+  left: 11%;
+  width: 13%;
+  height: auto;
+  filter: drop-shadow(1px 4px 4px var(--tet-home-shadow));
+  pointer-events: none;
+}
+
+/* Chưa có thiệp mẫu (danh mục chưa xuất bản mẫu hero hoặc tải lỗi): linh vật đứng giữa cụm hình thay vì lệch phải. */
+.tet-hero__art:has(> .tet-hero__product[hidden]) .tet-hero__goat {
+  right: 17%;
+  width: 66%;
+}
+
 .tet-hero__open {
   z-index: 5;
   inset: auto auto 0 37%;
@@ -1717,21 +1746,6 @@
 .tet-hero__open:focus-visible {
   outline: 2px solid var(--tet-home-outline);
   outline-offset: 3px;
-}
-
-/* Cành mai gắn vào cụm hình: lật ngang để gốc cành giấu sau phong thư và đầu linh vật, hoa vươn lên khoảng trống
-   góc trên bên phải. Nằm sau phong thư nên không che thiệp; kích thước theo khung cụm hình ở mọi cỡ màn hình. */
-.tet-hero .tet-hero__branch {
-  z-index: 0;
-  top: 9%;
-  left: 57%;
-  width: 50%;
-  height: auto;
-  scale: -1 1;
-  rotate: -6deg;
-  transform-origin: 50% 77%;
-  pointer-events: none;
-  animation: tet-hero-branch-sway 7s ease-in-out infinite;
 }
 
 .tet-hero .tet-hero__product {
@@ -2025,15 +2039,6 @@
   }
 }
 
-@keyframes tet-hero-branch-sway {
-  0%, 100% {
-    transform: rotate(-1.5deg);
-  }
-  50% {
-    transform: rotate(1.5deg);
-  }
-}
-
 @keyframes tet-hero-petal-fall {
   0% {
     opacity: 0;
@@ -2054,7 +2059,6 @@
     display: none;
   }
 
-  .tet-hero__branch,
   .tet-hero__goat,
   .tet-hero__product .cs-env-stage,
   .tet-hero__product .cs-env__items.is-settled .cs-insert--card .cs-item__card {
@@ -2183,6 +2187,13 @@ html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-h
   outline-color: var(--tet-header-accent);
 }
 
+/* Tablet dọc 761–1023px: cột chữ rộng hơn để tiêu đề luôn nằm trên hai dòng, cụm hình gọn bên phải. */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .tet-hero .tet-hero__layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  }
+}
+
 @media (max-width: 760px) {
   .tet-hero .tet-hero__layout {
     width: min(calc(100% - 36px), 530px);
@@ -2241,13 +2252,6 @@ html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-h
   }
 
   .tet-hero__petal:nth-of-type(n+7) {
-    display: none;
-  }
-}
-
-/* Điện thoại: hero gọn, không có cành mai. */
-@media (max-width: 600px) {
-  .tet-hero .tet-hero__branch {
     display: none;
   }
 }

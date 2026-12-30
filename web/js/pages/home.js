@@ -33,15 +33,14 @@ function fireworkBloom(colors, index) {
 export function createHomeViews({ buttonLink }) {
   function hero() {
     const stickers = '/assets/card-studio/reference-stickers/tet-2027-';
-    const petals = [1, 4, 8, 3, 7, 2, 5, 9, 6, 2, 5, 8, 1, 6, 4];
+    // Mười cánh hoa trên desktop, sáu trên điện thoại: đủ không khí Tết mà không che chữ.
+    const petals = [1, 4, 8, 3, 7, 2, 5, 9, 6, 2];
     const fireworks = [
       ['#cc7826', '#b95b50', '#dcc266', '#cb687c', '#a77dac'],
       ['#b85b79', '#ac73b4', '#cc922d', '#6691b8', '#bc6e51'],
       ['#b48937', '#52968b', '#598baa', '#bb6481', '#d9ae55'],
     ];
     return `<section class="landing-hero tet-hero" aria-labelledby="home-title" data-enter>
-      <img class="tet-hero__branch" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" decoding="async" />
-      <img class="tet-hero__branch tet-hero__branch--upper" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" decoding="async" />
       <div class="tet-hero__weather" aria-hidden="true">
         <div class="tet-hero__fireworks">
           ${fireworks.map(fireworkBloom).join('')}
@@ -70,6 +69,7 @@ export function createHomeViews({ buttonLink }) {
         <div class="tet-hero__art" data-tet-hero-stage>
           <span class="tet-hero__glow" aria-hidden="true"></span>
           <span class="tet-hero__shadow" aria-hidden="true"></span>
+          <img class="tet-hero__branch" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" decoding="async" />
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
           <img class="tet-hero__goat" src="/assets/tet-hero-goat-800.webp"
             srcset="/assets/tet-hero-goat-520.webp 520w, /assets/tet-hero-goat-800.webp 800w, /assets/tet-hero-goat-1100.webp 1100w"

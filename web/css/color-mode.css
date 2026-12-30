@@ -28,13 +28,28 @@
   gap: 8px;
 }
 
+/* Laptop/tablet ngang 1000–1150px: siết khoảng cách để menu, nút Tạo mẫu và nút Đăng nhập vừa một hàng (VI/EN), giữ nguyên logo. */
 @media (min-width: 1000px) and (max-width: 1150px) {
   .site-header .nav-inner {
-    gap: 12px;
+    gap: 10px;
   }
 
   .site-header .nav-links {
-    gap: 14px;
+    --header-link-type: .875rem;
+    gap: 12px;
+  }
+
+  .site-header .nav-actions {
+    gap: 8px;
+  }
+
+  .site-header :is(.nav-links, .mobile-nav) .nav-create {
+    padding-inline: 11px;
+  }
+
+  .site-header .nav-auth .login-trigger {
+    padding-inline: 14px;
+    white-space: nowrap;
   }
 }
 

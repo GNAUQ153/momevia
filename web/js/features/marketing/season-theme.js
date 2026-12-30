@@ -1,3 +1,4 @@
+import { t } from '../../core/i18n.js';
 import { vietnamDay } from '../catalog/seasonal.js';
 
 export const seasonDateEvent = 'momevia-season-date';
@@ -105,6 +106,15 @@ export function watchSeasonMotion(view, callback, { signal } = {}) {
   sync();
 }
 
+// Thanh thông báo đổi sang lời chào mùa Tết; giữ data-i18n để đổi ngôn ngữ vẫn dịch đúng câu đang hiện.
+function syncAnnouncement(doc, tetHome) {
+  const bar = doc.getElementById('announcement');
+  const key = tetHome ? 'shell.announcementTet' : 'shell.announcement';
+  if (!bar || bar.dataset.i18n === key) return;
+  bar.dataset.i18n = key;
+  bar.textContent = t(key);
+}
+
 export function mountSeasonTheme(doc) {
   const view = doc.defaultView;
   const root = doc.documentElement;
@@ -115,7 +125,9 @@ export function mountSeasonTheme(doc) {
     if (day !== next) {
       day = next;
       root.dataset.festival = activeSeason(now, view);
-      root.toggleAttribute('data-tet-home', tetHomeActive(now, view));
+      const tetHome = tetHomeActive(now, view);
+      root.toggleAttribute('data-tet-home', tetHome);
+      syncAnnouncement(doc, tetHome);
       view.dispatchEvent(new view.Event(seasonDateEvent));
     }
   }

@@ -1,3 +1,17 @@
+## Unreleased - Tinh chỉnh hero Tết và header theo hướng lễ hội tối giản (2026-12-30)
+
+- Thiết kế lại cành mai ở hero: trước đây hai cành bám góc trang nên quá to trên desktop, bị cắt mép trên điện thoại và tách rời cụm hình ở tablet. Giờ chỉ còn một cành gắn vào cụm hình: gốc cành giấu sau phong thư và đầu linh vật, hoa vươn lên khoảng trống góc trên bên phải, nằm sau phong thư nên không che thiệp. Kích thước theo khung cụm hình nên cùng một bố cục ở desktop và tablet; điện thoại (đến 600px) không hiện cành mai để hero gọn.
+- Phong thư chứa thiệp mẫu (sản phẩm thật) to hơn; linh vật dê nhỏ lại, đứng sát cạnh phong thư làm điểm nhấn.
+- Nội dung chữ nói thẳng giá trị sản phẩm: tiêu đề "Gửi lời chúc Tết bằng một tấm thiệp online.", lời dẫn "Chọn mẫu có sẵn, thêm lời chúc, ảnh hoặc nhạc rồi gửi bằng một liên kết. Người nhận mở thiệp ngay trên điện thoại." (có bản tiếng Anh). Tiêu đề desktop nhỏ lại một chút để luôn nằm trên hai dòng.
+- Thứ bậc nút: "Tạo thiệp ngay" là nút chính duy nhất; "Khám phá mẫu" viền nhạt hơn. Trên điện thoại hai nút chia đều một hàng.
+- Điện thoại: hero gọn hơn (iPhone 16 từ khoảng 740px còn 600px), bỏ dòng cam kết và liên kết "Xem cách hoạt động" vì lời dẫn đã nói đủ, hình phong thư nhỏ lại, nhìn thấy phần đầu mục kế tiếp ngay màn hình đầu.
+- Cánh hoa rơi: 10 cánh trên desktop (trước 15), 6 cánh trên điện thoại, mờ hơn.
+- Thanh thông báo trong mùa Tết đổi lời: "Đón Tết Đinh Mùi 2027 cùng thiệp chúc Tết online" (EN: "Celebrate Tết 2027 with an online card"); hết khung Tết tự về câu cũ, đổi ngôn ngữ vẫn dịch đúng.
+- Nút "Quản trị" của admin trên header Tết dùng màu mận như nút Đăng nhập, không còn tím.
+- Header 1000–1150px (iPad Pro 13, laptop nhỏ): nút Đăng nhập không còn xuống hai dòng (bản EN ở 1000px trước cao 148px), logo không dính sát menu; khoảng cách menu siết lại, giữ nguyên logo.
+- Đã chụp thử desktop 1920/1440/1280, iPad Pro 13, iPad 820, iPad Mini, Galaxy Z Fold 6 (mở và gập), Pixel 10, iPhone 16, sáng/tối, VI/EN. Phong cách vẽ của linh vật, phong thư và thiệp mẫu vẫn khác nhau: cần vẽ lại ảnh, chưa xử lý được bằng code.
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
 ## Unreleased - Header và thanh thông báo mang màu Tết theo hero trang chủ (2026-12-30)
 
 - Trên trang chủ và các trang khách (Khám phá, Về chúng tôi, đăng nhập, tài khoản, Studio của tôi…), thanh thông báo chuyển sang nền đỏ Tết chữ vàng kem; header dùng nền giấy kem ấm nối liền với hero, chữ menu nâu đỏ, gạch chân mục đang mở đỏ chuyển vàng, nút "Tạo mẫu" màu đào, nút Đăng nhập màu mận như viền nút "Khám phá mẫu". Chế độ tối có bộ màu riêng theo nền rượu vang của hero.

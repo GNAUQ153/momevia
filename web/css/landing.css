@@ -1602,16 +1602,17 @@
   max-width: 100%;
   margin: 0;
   color: var(--tet-home-red);
-  font: 520 clamp(32px, 4.05vw, 61px) / 1.08 var(--font-serif);
+  font: 520 clamp(30px, 3.55vw, 50px) / 1.08 var(--font-serif);
   letter-spacing: -.046em;
   white-space: pre-line;
+  text-wrap: balance;
 }
 
 .tet-hero .tet-hero__lead {
   max-width: 100%;
   margin: 0;
   color: var(--tet-home-ink);
-  font-size: clamp(1rem, 1.36vw, 1.3rem);
+  font-size: clamp(1rem, 1.36vw, 1.2rem);
   line-height: 1.55;
 }
 
@@ -1653,6 +1654,15 @@
   color: var(--tet-home-outline);
 }
 
+/* Nút phụ viền nhạt hơn để nút Tạo thiệp ngay là hành động chính duy nhất. */
+.tet-hero .tet-hero__actions .tet-hero__secondary {
+  border-color: color-mix(in srgb, var(--tet-home-outline) 42%, transparent);
+}
+
+.tet-hero .tet-hero__actions .tet-hero__secondary:is(:hover, :focus-visible) {
+  border-color: var(--tet-home-outline);
+}
+
 .tet-hero__art {
   position: relative;
   isolation: isolate;
@@ -1681,9 +1691,9 @@
 
 .tet-hero__goat {
   z-index: 4;
-  bottom: 10%;
-  right: -12%;
-  width: 68%;
+  bottom: 7%;
+  right: -6%;
+  width: 50%;
   height: auto;
   filter: drop-shadow(2px 7px 6px var(--tet-home-shadow));
   pointer-events: none;
@@ -1709,9 +1719,24 @@
   outline-offset: 3px;
 }
 
+/* Cành mai gắn vào cụm hình: lật ngang để gốc cành giấu sau phong thư và đầu linh vật, hoa vươn lên khoảng trống
+   góc trên bên phải. Nằm sau phong thư nên không che thiệp; kích thước theo khung cụm hình ở mọi cỡ màn hình. */
+.tet-hero .tet-hero__branch {
+  z-index: 0;
+  top: 9%;
+  left: 57%;
+  width: 50%;
+  height: auto;
+  scale: -1 1;
+  rotate: -6deg;
+  transform-origin: 50% 77%;
+  pointer-events: none;
+  animation: tet-hero-branch-sway 7s ease-in-out infinite;
+}
+
 .tet-hero .tet-hero__product {
   z-index: 1;
-  inset: -4% 26% 4% 0;
+  inset: -6% 16% 2% 0;
   height: auto;
   min-height: 0;
 }
@@ -1745,26 +1770,6 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-.tet-hero__branch {
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  top: clamp(-21px, .3vw, 6px);
-  right: -9px;
-  width: clamp(160px, 24vw, 375px);
-  height: auto;
-  transform-origin: 100% 79%;
-  animation: tet-hero-branch-sway 6.4s ease-in-out infinite;
-}
-
-.tet-hero__branch--upper {
-  top: -10px;
-  right: -12px;
-  width: clamp(110px, 16vw, 280px);
-  rotate: 14deg;
-  animation-delay: -.8s;
 }
 
 .tet-hero__fireworks {
@@ -1926,51 +1931,6 @@
   --petal-turn: 250deg;
 }
 
-.tet-hero__petal:nth-of-type(11) {
-  --petal-right: 17%;
-  --petal-size: 10px;
-  --petal-time: 15s;
-  --petal-delay: -11s;
-  --petal-drift: 34px;
-  --petal-turn: -220deg;
-}
-
-.tet-hero__petal:nth-of-type(12) {
-  --petal-right: 21%;
-  --petal-size: 15px;
-  --petal-time: 19s;
-  --petal-delay: -7s;
-  --petal-drift: -28px;
-  --petal-turn: 140deg;
-}
-
-.tet-hero__petal:nth-of-type(13) {
-  --petal-right: 35%;
-  --petal-size: 11px;
-  --petal-time: 14s;
-  --petal-delay: -4s;
-  --petal-drift: 26px;
-  --petal-turn: -260deg;
-}
-
-.tet-hero__petal:nth-of-type(14) {
-  --petal-right: 40%;
-  --petal-size: 13px;
-  --petal-time: 16s;
-  --petal-delay: -14s;
-  --petal-drift: -32px;
-  --petal-turn: 240deg;
-}
-
-.tet-hero__petal:nth-of-type(15) {
-  --petal-right: 46%;
-  --petal-size: 10px;
-  --petal-time: 18s;
-  --petal-delay: -8s;
-  --petal-drift: 24px;
-  --petal-turn: 160deg;
-}
-
 .tet-hero__proof {
   justify-content: flex-start;
   color: var(--tet-home-ink);
@@ -2067,10 +2027,10 @@
 
 @keyframes tet-hero-branch-sway {
   0%, 100% {
-    transform: rotate(-2deg);
+    transform: rotate(-1.5deg);
   }
   50% {
-    transform: rotate(2deg);
+    transform: rotate(1.5deg);
   }
 }
 
@@ -2080,7 +2040,7 @@
     transform: translate3d(0, 0, 0) rotate(0);
   }
   12%, 70% {
-    opacity: .55;
+    opacity: .45;
   }
   100% {
     opacity: 0;
@@ -2209,6 +2169,19 @@ html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-h
 html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-auth .login-trigger:hover {
   background: var(--tet-header-action-hover);
 }
+/* Nút Quản trị của admin trên trang khách: cùng màu nút chính của header Tết. */
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-studio.nav-admin {
+  background: var(--tet-header-action);
+  box-shadow: var(--tet-header-action-shadow);
+  color: #ffffff;
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-studio.nav-admin:is(:hover, :focus-visible, .is-current) {
+  background: var(--tet-header-action-hover);
+  color: #ffffff;
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-studio.nav-admin:focus-visible {
+  outline-color: var(--tet-header-accent);
+}
 
 @media (max-width: 760px) {
   .tet-hero .tet-hero__layout {
@@ -2223,30 +2196,33 @@ html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-h
   }
 
   #main .tet-hero h1 {
-    font-size: clamp(25px, 7.7vw, 48px);
+    font-size: clamp(26px, 7.4vw, 40px);
+  }
+
+  /* Điện thoại: lời dẫn đã nói đủ giá trị, bỏ dòng cam kết và liên kết phụ để hero gọn, chỉ còn hai nút. */
+  .tet-hero .tet-hero__proof,
+  .tet-hero .tet-hero__how {
+    display: none;
+  }
+
+  .tet-hero .tet-hero__actions {
+    width: min(100%, 440px);
+    flex-wrap: nowrap;
+  }
+
+  .tet-hero .tet-hero__actions .landing-button {
+    flex: 1 1 0;
+    padding-inline: 12px;
   }
 
   .tet-hero__art {
-    width: min(100%, 380px);
+    width: min(100%, 330px);
+    margin-block-start: -6px;
   }
 
   .tet-hero__goat {
-    right: -9%;
-    width: 63%;
-  }
-
-  .tet-hero__branch {
-    top: auto;
-    bottom: clamp(194px, 63vw, 303px);
-    right: -8px;
-    width: clamp(125px, 36vw, 240px);
-  }
-
-  .tet-hero__branch--upper {
-    top: auto;
-    bottom: clamp(217px, 69vw, 332px);
-    right: -11px;
-    width: clamp(90px, 27vw, 170px);
+    right: -5%;
+    width: 50%;
   }
 
   .tet-hero__bloom:first-child {
@@ -2264,7 +2240,14 @@ html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-h
     right: 29%;
   }
 
-  .tet-hero__petal:nth-of-type(n+11) {
+  .tet-hero__petal:nth-of-type(n+7) {
+    display: none;
+  }
+}
+
+/* Điện thoại: hero gọn, không có cành mai. */
+@media (max-width: 600px) {
+  .tet-hero .tet-hero__branch {
     display: none;
   }
 }

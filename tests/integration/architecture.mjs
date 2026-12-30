@@ -391,7 +391,10 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   assert.match(sharePage.headers['x-robots-tag'], /noindex/);
   const previewUrl = sharePage.bytes.toString().match(/<meta property="og:image" content="([^"]+)"/)[1];
   assert.equal(previewUrl, new URL(previewRoute, base).href);
-  assert.doesNotMatch((await request(base, '/', crawler)).bytes.toString(), /<meta property="og:image" content="https?:/);
+  const publicHome = (await request(base, '/', crawler)).bytes.toString();
+  assert.match(publicHome, /<meta property="og:image" content="https:\/\/momevia\.io\.vn\/assets\/tet-hero-goat-800\.webp"/);
+  assert.doesNotMatch(publicHome, /\/api\/gifts\/gifts\//);
+  assert(!publicHome.includes(slug), 'Home metadata never contains the fixture gift');
   const preview = await request(base, previewRoute, crawler);
   assert.equal(preview.status, 200);
   assert.equal(preview.headers['content-type'], 'image/jpeg');

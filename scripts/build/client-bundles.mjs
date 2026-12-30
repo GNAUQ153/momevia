@@ -5,6 +5,7 @@ import {build} from 'esbuild';
 import {brotliCompressSync,constants} from 'node:zlib';
 import {clientOutputFiles,readClientOutputFiles,pruneClientOutput} from './client-output.mjs';
 import {clientSourceRevision} from '../../src/gateway/client-source.mjs';
+import {buildSeoDocuments} from './seo-documents.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 // Source HTML remains readable for development. The server selects this built
@@ -61,9 +62,12 @@ export async function buildClientBundles(){
  else fs.writeFileSync(path.join(outdir,'QRCODE_NOTICE.txt'),fs.readFileSync(path.join(root,'node_modules/qrcode-generator/dist/qrcode.mjs'),'utf8').split(/\r?\n/).slice(0,17).join('\n')+'\n');
  if(clientSourceRevision(webRoot)!==sourceRevision)throw new Error('Client source changed during the build. Run the build again.');
  html=html.replace('</head>',`<!-- momevia-client-source: ${sourceRevision} -->\n</head>`);
+ const seoDocuments=buildSeoDocuments(webRoot,html);
  fs.writeFileSync(path.join(outdir,'index.next.html'),html);
  fs.renameSync(path.join(outdir,'index.next.html'),path.join(outdir,'index.html'));
- const removed=pruneClientOutput(outdir,clientOutputFiles(metadata,html),previousOutputs);
+ const currentOutputs=clientOutputFiles(metadata,html);
+ for(const file of seoDocuments)currentOutputs.add(path.relative(outdir,file).split(path.sep).join('/'));
+ const removed=pruneClientOutput(outdir,currentOutputs,previousOutputs);
  if(removed)console.log(`Removed ${removed} obsolete client outputs; current and preceding build retained.`);
  console.log(`Built browser ESM chunks and ${sheets.length} stylesheets in one ordered CSS bundle.`);
 }

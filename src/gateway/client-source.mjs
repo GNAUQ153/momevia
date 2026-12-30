@@ -22,6 +22,10 @@ export function clientSourceRevision(webRoot) {
   return hash.digest('hex');
 }
 
+export function clientSourceMarker(html) {
+  return html.match(/<!-- momevia-client-source: ([a-f0-9]{64}) -->/)?.[1];
+}
+
 export function builtClientMatchesSource(webRoot) {
   let html;
   try {
@@ -30,7 +34,7 @@ export function builtClientMatchesSource(webRoot) {
     if (error.code === 'ENOENT') return false;
     throw error;
   }
-  const revision = html.match(/<!-- momevia-client-source: ([a-f0-9]{64}) -->/)?.[1];
+  const revision = clientSourceMarker(html);
   return Boolean(revision && revision === clientSourceRevision(webRoot));
 }
 

@@ -1,9 +1,3 @@
-.admin-studio-resources {
-  --resource-sample: 4.5rem;
-  --resource-price: 10rem;
-  --resource-status: 11rem;
-}
-
 .admin-studio-resources,
 .catalog-upload-dialog {
   --resource-paper: var(--color-page, #faf7fc);
@@ -560,11 +554,6 @@
 }
 
 @media (max-width: 540px) {
-  .admin-studio-resources {
-    --resource-sample: 3.4rem;
-    --resource-status: 6.2rem;
-  }
-
   .admin-resource-compare thead th,
   .admin-resource-compare__row :is(td, th) {
     padding-inline: 0.34rem;

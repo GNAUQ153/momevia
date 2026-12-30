@@ -25,7 +25,8 @@ test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML n
   assert.doesNotMatch(html, /landing-guide__note/);
   assert.match(html, /<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">/);
   assert.match(html, /<details class="mkt-faq__item">/);
-  assert.match(html, /Dịp quen thuộc/);
+  // Hero Tết 2027 thay tiêu đề cũ; tiêu đề xuống dòng giữa hai vế.
+  assert.match(html, /<h1 id="home-title">(?:<!--[^>]*-->)?Một lời chúc,\s+mở đầu một năm mới\./);
   assert.match(html, /href="\/explore" data-link data-home-explore/);
 });
 
@@ -49,21 +50,30 @@ test('CSS marketing chia file và hỗ trợ responsive, keyboard, giảm chuy�
 });
 
 function fixture() {
-  const triggers = [new EventTarget(), new EventTarget()];
+  // Nút ở hero mang sẵn bộ thiệp Tết; nút cuối trang để popup tự chọn.
+  const triggers = [
+    Object.assign(new EventTarget(), { dataset: { homeCreateSet: 'tet-homecoming' } }),
+    Object.assign(new EventTarget(), { dataset: {} }),
+  ];
   const opened = [];
+  const sets = [];
   const state = { closed: 0 };
   const dispose = mountHomeChoices({ querySelectorAll: () => triggers }, {
-    open: source => opened.push(source),
+    open: (source, set) => {
+      opened.push(source);
+      sets.push(set);
+    },
     close: () => { state.closed++; },
   });
-  return { triggers, opened, state, dispose };
+  return { triggers, opened, sets, state, dispose };
 }
 
 test('Hai CTA mở popup chọn loại dùng chung, ghi nhận đúng nút mở để trả focus', () => {
-  const { triggers, opened, dispose } = fixture();
+  const { triggers, opened, sets, dispose } = fixture();
   triggers[0].dispatchEvent(new Event('click'));
   triggers[1].dispatchEvent(new Event('click'));
   assert.deepEqual(opened, triggers);
+  assert.deepEqual(sets, ['tet-homecoming', null]);
   dispose();
 });
 
@@ -78,7 +88,7 @@ test('Dispose đóng popup và tháo listener của cả hai CTA', () => {
 
 test('Homepage retains the hero and closing create actions', () => {
   const html = render();
-  assert.equal((html.match(/data-home-create aria-haspopup="dialog"/g) || []).length, 2);
+  assert.equal((html.match(/<button[^>]*\sdata-home-create[\s>][^>]*aria-haspopup="dialog"/g) || []).length, 2);
   for (const lang of ['vi', 'en']) {
     const locale = JSON.parse(readFileSync(new URL(`../../../../web/assets/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert(locale['home.landing.create'].trim());

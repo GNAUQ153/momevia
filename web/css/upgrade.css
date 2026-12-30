@@ -18,7 +18,7 @@
 .nav-links {
   gap: 24px;
 }
-.nav-links :is(a, .explore-nav__toggle) {
+.nav-links a {
   padding: 13px 0;
 }
 .nav-links .is-active {
@@ -54,14 +54,14 @@
 .nav-studio.is-current {
   color: var(--purple);
 }
-.mobile-nav :is(a, .explore-nav__toggle).is-active {
+.mobile-nav a.is-active {
   color: var(--purple);
   font-weight: 800;
 }
 .mobile-nav a.is-active {
   background: var(--app-accent-soft);
 }
-.mobile-nav button:not(.explore-nav__toggle, .nav-explore__chevron) {
+.mobile-nav button:not(.nav-explore__chevron) {
   background: var(--purple);
   color: white;
   justify-content: center;
@@ -141,7 +141,6 @@
   outline-offset: 3px;
 }
 /* Ẩn thanh cuộn thị giác nhưng giữ thao tác cuộn bằng chuột và cảm ứng. */
-.dialog:has(.auth-modal),
 .dialog:has(.support-modal) {
   max-height: min(800px, calc(100dvh - 24px));
   overflow-y: auto;
@@ -149,22 +148,10 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-.dialog:has(.auth-modal)::-webkit-scrollbar,
 .dialog:has(.support-modal)::-webkit-scrollbar {
   display: none;
 }
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 19px;
-  letter-spacing: -0.045em;
-}
-.auth-brand img {
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
-}
+
 .auth-input {
   position: relative;
 }
@@ -181,9 +168,7 @@
   width: 100%;
   --input-padding: 8px 14px 8px 43px;
 }
-.auth-form .auth-password input {
-  padding-right: 50px;
-}
+
 .auth-toggle-password {
   display: inline-flex;
   align-items: center;

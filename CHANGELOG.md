@@ -1,3 +1,54 @@
+## Unreleased - Admin thêm mẫu thiệp từ file JSON (2026-12-30)
+
+- Trang mẫu thiệp Admin (tab Mẫu thiệp) có nút "Thêm từ file JSON". Nhận file danh mục mẫu (kết quả `/api/designs/studio-catalog?kind=set`, nhiều mẫu thì hỏi chọn mẫu nào), một mẫu đơn lẻ (cả file lưu từ trang chi tiết mẫu Admin, dùng được cho mẫu chưa xuất bản), hoặc tài liệu thiệp có phần thiết kế `cardStudio`. File tối đa 600 KB.
+- Máy chủ kiểm tra file bằng đúng bước kiểm khi lưu mẫu trong Studio (sticker, tài nguyên, nội dung thiệp). File thiếu thiết kế thiệp, ví dụ chỉ có lời chúc và các cảnh, hoặc bộ dựng sẵn trong mã, bị từ chối với câu báo rõ ràng.
+- Mẫu giữ mã gốc trong file nếu máy chủ chưa có mã đó, nhờ vậy trang chủ đang trỏ tới mã của bộ thiệp Tết sẽ hiện thiệp ngay khi mẫu được xuất bản. Nếu máy chủ đã có mã đó thì mẫu mới được cấp mã khác, mẫu cũ giữ nguyên.
+- Mẫu nhập vào dạng bản nháp đang ẩn; Admin mở "Thiết kế thiệp" kiểm tra rồi mới xuất bản. Ảnh hoặc nhạc tự tải lên không đi kèm file JSON: mẫu dùng chúng bị từ chối, kèm số tệp còn thiếu.
+- Sửa lỗi có từ trước: trang mẫu thiệp Admin hiện "[object Object]" thay cho câu báo lỗi từ máy chủ (ví dụ sticker đang ẩn khi xuất bản mẫu). Giờ hiện đúng câu báo theo ngôn ngữ đang chọn.
+- Triển khai: có sửa máy chủ (`src/`), cần deploy Railway trước Hostinger. Không có migration.
+
+## Unreleased - Test phiên làm việc cắt lần ghi thiết kế ngay tại máy chủ khi bỏ phần chưa lưu lúc ngoại tuyến (2026-12-29)
+
+- Bản sửa trước (rời sang `about:blank` thay vì gỡ tab) vẫn fail trên CI ở commit merge PR #110: máy chủ đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi trang rời đi. Khi chuyển trang, Playwright cũng gỡ giả lập ngoại tuyến lúc trang cũ còn đóng dở, nên trang nhận sự kiện `online` và lưu tiếp. Trình duyệt thật không làm vậy.
+- Ở bước này, máy chủ test cắt kết nối của mọi lần ghi thiết kế cho tới khi đọc xong, như lúc mất mạng thật, thay vì chỉ dựa vào giả lập ngoại tuyến của trình duyệt. Đã thử cố ý bật mạng lại giữa bước: lần lưu bị chặn và test vẫn đúng. Hành vi của app không đổi.
+
+## Unreleased - Hero Tết Đinh Mùi 2027 ở trang chủ, sticker Tết 2027 và độ trong suốt trong Studio (2026-12-29)
+
+- Trang chủ: hero mới cho Tết Đinh Mùi 2027 với chú dê, cành mai, pháo hoa và cánh hoa rơi. Khi kho có bộ thiệp Tết mẫu, hero mở sẵn phong thư của bộ đó; nút "Chạm để mở thiệp" mở lại khi thiệp đã đóng. Nút "Tạo thiệp" ở hero mở popup chọn loại với bộ Tết `tet-homecoming` được chọn sẵn; nút cuối trang vẫn bắt đầu từ thiệp trắng.
+- Studio: thêm chủ đề sticker "Tết 2027" (89 hình: mai, hoa Tết, dê, pháo hoa, bánh, lì xì…), đứng đầu danh sách chủ đề. Ô tìm sticker tìm được theo cả tên chủ đề. Chủ đề sticker Tết cũ và các sticker Tết đã ngừng không còn chọn mới được, cũng không hiện trong Admin; thiệp cũ đang dùng chúng vẫn giữ nguyên hình.
+- Studio: thanh "Độ trong suốt" cho sticker (trên thiệp, trên phong thư, trang trí và đồ kèm), họa tiết của thiệp, phong thư và lót phong thư, và viền thiệp. Ảnh bìa tác phẩm Creator do máy chủ dựng (tính năng đang tắt cờ) cũng thể hiện độ trong suốt của sticker, họa tiết và viền.
+- Admin: mẫu mới (không dựng từ bộ có sẵn) bắt đầu từ trang trắng nền trắng; thiệp mời mới không có sẵn khối thông tin và tắt RSVP.
+- Test: cập nhật test trang chủ, popup tạo thiệp và Studio theo hero mới; sửa lỗi lint `document` trong test trình duyệt trang chủ.
+- Triển khai: có sửa máy chủ (`src/`), cần deploy Railway trước Hostinger. Không có migration.
+
+## Unreleased - Dọn nốt biến CSS, class chỉ được tìm mà không được gán và test audit chập chờn (2026-12-29)
+
+- Gỡ khoảng 300 dòng CSS trên 19 file: 50 biến CSS khai báo mà không nơi nào đọc (nhóm `--hz-*` của hero cũ, alias cũ như `--yellow`, `--peach`, `--cream-deep`, `--layout-hero-*`, `--layout-card-gap*`, `--editor-ux-*`, `--resource-*`), `@keyframes gentle-float` và `gift-image-loading`.
+- Gỡ CSS cho class mà code chỉ tìm (`querySelector`, `closest`) chứ không bao giờ gán: runtime thiệp cũ (`gift-runtime-interaction`, `gift-runtime-photo-frame`, `gift-candle-flame`, `gift-control-illustration`, `gift-scene-body`) và hộp hồi âm cũ `cs-reply-dialog`. Gỡ rule `[data-event-equivalent]` vì không còn phần tử nào mang thuộc tính này.
+- Xóa `role-workspace.css` (chỉ còn khai báo hai biến không ai đọc), cùng link trong `index.html`, tên trong danh sách gói CSS và test chỉ đọc một đoạn đã không còn trong file đó. Class `.role-workspace` vẫn được các file khác dùng.
+- Giữ các token thuộc thang của hệ thiết kế dù chưa trang nào dùng (`--color-pink`, `--color-peach`, `--type-caption`, `--type-line-display`, `--radius-xl`, `--space-16`, `--space-18`) vì test hệ token khóa chúng.
+- Header: bỏ class đã gỡ `explore-nav__toggle` khỏi selector link menu. Thay đổi nhìn thấy duy nhất: link loại thiệp trong menu Khám phá trên desktop chuyển màu nền mượt 170ms khi rê chuột như ở menu mobile (trước đây khai báo này bị rule chung của menu đè). Đã so style mọi link và nút trong header ở trạng thái thường, khi rê chuột, khi mở menu Khám phá và menu mobile.
+- Audit tài nguyên bỏ qua tệp bị xóa giữa lúc duyệt `web/assets`, tránh lỗi lúc có lúc không khi `static-compression.test.mjs` chạy song song ghi tệp tạm vào đó.
+
+## Unreleased - Test phiên làm việc rời trang thay vì gỡ tab khi xác nhận bỏ phần chưa lưu (2026-12-29)
+
+- Chặn API thiết kế bằng route (mục ngay dưới) vẫn chưa đủ: CI lại fail ở cùng bước. Khi gỡ tab, Playwright bỏ cả giả lập ngoại tuyến lẫn chặn route trong lúc trang còn đóng dở, nên trang nhận sự kiện `online` và lần lưu vẫn tới server.
+- Bước "xác nhận bỏ phần chưa lưu" giờ cho tab rời sang `about:blank`: vẫn qua cùng hộp `beforeunload` của trình duyệt, nhưng tab còn sống và ngoại tuyến tới khi đọc xong server. Sau đó mới đóng tab trống và bật mạng lại. Hành vi của app không đổi.
+
+## Unreleased - Test phiên làm việc chặn mạng thật khi đóng tab có phần chưa lưu (2026-12-29)
+
+- `session-activity.mjs` vẫn fail lúc có lúc không trên CI (lần gần nhất ở commit merge PR #108): server đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi tab vừa đóng. Nguyên nhân: lúc gỡ tab, Playwright tắt giả lập ngoại tuyến khi tab còn đóng dở, nên tab nhận sự kiện `online` và tự lưu. Trình duyệt thật không phát `online` khi đóng tab, và khi mất mạng thật thì lần lưu cũng không đi được, nên người dùng không gặp.
+- Ở bước này, test chặn API thiết kế ở tầng mạng (như lúc mất mạng thật) cho tới khi tab đóng hẳn, rồi mới đọc server. Bỏ hai lần chờ cố định của bản sửa trước vì không còn cần.
+
+## Unreleased - Gỡ CSS còn sót của trình sửa cũ, hộp đăng nhập cũ và các biến thể không còn được tạo (2026-12-29)
+
+- Gỡ khoảng 1.050 dòng CSS (171 rule) trên 27 file: trình sửa trước Card Studio (`editor-workspace`, `editor-sheet-open`, `is-quick`), runtime thiệp cũ (`gift-runtime`, `gift-detail-popup`, `envelope-scene`), hộp đăng nhập dạng modal (`auth-modal`, `auth-tabs`), Library Admin cũ, thanh bên Studio dạng nhóm gập (`cs-rail__group`, `cs-rail__more`), carousel mẫu nổi bật, cùng các biến thể không có code nào tạo ra (`cs-viewer__photo--circle`, `cs-insert__window--*`, `cs-font-sample--*`, `cs-rsvp-summary`).
+- Bỏ đối số chết khỏi danh sách `:is()`/`:where()` còn đối số đang dùng, chỉ khi độ ưu tiên của selector không đổi. Danh sách mà việc bỏ đối số làm giảm độ ưu tiên (ví dụ `:is(a, .explore-nav__toggle)`) giữ nguyên; `:not()` không đụng tới.
+- Xóa `drive-player.css`, `featured-carousel.css` và `editor-desk.css` vì không còn rule nào, cùng link trong `index.html` và tên trong danh sách gói CSS.
+- Cách chọn chặt hơn đợt trước: class ghép động chỉ được giữ khi phần còn lại của tên có trong code (ví dụ `cs-paper--${group}-${value}` vẫn giữ vì `material`/`texture` và các giá trị có trong `model.js`); tiền tố chỉ dùng để tạo id (`auth-${name}`, `` `cs-${prefix}-${n}` ``) không còn giữ class; tên file CSS trong danh sách build không còn bị tính là class đang dùng.
+- Kiểm tra: so style tính toán của mọi phần tử trên 45 trang và trạng thái của app thật (sáng/tối, 390px/1440px) trước và sau khi gỡ.
+- `perf:marketing` chờ tiêu đề trang chủ hiện tại (`#home-title`) thay cho hero cũ đã gỡ. Test `brand-layout` bỏ khẳng định về CSS carousel đã gỡ.
+
 ## Unreleased - Quản trị Marketing và kiểm tra trước khi phát hành (2026-12-29)
 
 - Admin có email đã xác minh và được cấp quyền nhóm có thể mở Marketing Bot từ Quản trị. Website dùng mã xác minh gửi qua email và kiểm tra lại quyền của nhóm khi thao tác.

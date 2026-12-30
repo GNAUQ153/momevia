@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { createHttpApp } from '../../src/server/app.mjs';
@@ -21,6 +20,15 @@ const config = { baseUrl: 'http://127.0.0.1', jwtSecret: randomUUID(), internalK
 let app, browser;
 try {
   app = await createHttpApp(config);
+  // Khi bật cờ này, máy chủ cắt kết nối của mọi lần ghi thiết kế như lúc mất mạng thật. Giả lập ngoại tuyến của
+  // Playwright có thể bị gỡ khi trang đang rời đi, lúc đó trang nhận sự kiện online và lưu tiếp (trình duyệt thật không như vậy).
+  let dropDesignWrites = false;
+  const [handleRequest] = app.server.listeners('request');
+  app.server.removeAllListeners('request');
+  app.server.on('request', (req, res) => {
+    if (dropDesignWrites && req.method !== 'GET' && req.url.startsWith('/api/designs/')) return req.socket.destroy();
+    return handleRequest(req, res);
+  });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   const base = config.baseUrl + ':' + app.server.address().port;
@@ -323,17 +331,18 @@ try {
   await page.bringToFront();
   await context.setOffline(true);
   await page.waitForFunction(() => !globalThis.navigator.onLine);
+  // Giả lập ngoại tuyến của Playwright không giữ được tới lúc trang rời đi hẳn (cả khi gỡ tab lẫn khi chuyển trang):
+  // máy chủ test cắt mọi lần ghi cho tới khi đọc xong, như lúc mất mạng thật.
+  dropDesignWrites = true;
   await title.fill('Bỏ phần chưa lưu');
-  await Promise.all([page.waitForEvent('close'), closeTab(true)]);
-  // Đọc server khi còn ngoại tuyến (context.request không chịu giả lập mạng), rồi chờ tab huỷ hẳn mới bật mạng:
-  // bật ngay thì tab đang đóng dở trên máy CI chậm vẫn kịp nhận sự kiện online và tự lưu, người dùng thật không gặp.
+  await answerDialog('beforeunload', true, () => page.goto('about:blank'));
   const designPath = base + '/api/designs/designs/' + url.split('/').pop();
   assert.equal((await (await context.request.get(designPath)).json()).design.title, 'Sửa tiếp sau khi hủy đóng tab');
-  await delay(1000);
+  await page.close();
   await context.setOffline(false);
-  await delay(500);
   const server = await context.request.get(designPath);
   assert.equal((await server.json()).design.title, 'Sửa tiếp sau khi hủy đóng tab');
+  dropDesignWrites = false;
   console.log('PASS Clean tab closed without warning. Confirmed dirty tab close kept the last saved version.');
 
   // Mở lại cùng thiệp ở tab mới. Giữ phản hồi lưu để mô phỏng máy chủ đã ghi nhưng trình duyệt chưa biết.

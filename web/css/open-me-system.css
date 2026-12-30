@@ -1,9 +1,6 @@
 /* Application chrome shares the paper palette; canvas colors stay in documents. */
 :root {
-  --brand-surface-soft: var(--app-accent-soft);
-  --brand-surface-warm: var(--app-page);
   --brand-text: var(--app-text);
-  --brand-text-muted: var(--app-text-muted);
   --brand-outline: var(--app-border);
   --brand-focus: var(--app-accent);
 }
@@ -18,7 +15,6 @@
 
 /* Application surfaces share roles across routes, including lazy-loaded pages. */
 body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
-.page-banner,
 .about-hero,
 .legal-hero,
 .studio-space__hero {
@@ -27,8 +23,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 }
 
 .studio-space,
-.studio-space > .section,
-.studio-space .studio-space__toolbar {
+.studio-space > .section {
   background: var(--cream);
 }
 
@@ -142,7 +137,6 @@ body:not(.is-auth-entry) .auth-panel {
   color: var(--ink);
 }
 
-body:not(.is-auth-entry) .auth-panel .auth-panel__brand,
 body:not(.is-auth-entry) .auth-panel .auth-field__label {
   color: var(--ink);
 }
@@ -173,17 +167,10 @@ body:not(.is-auth-entry) .auth-inline-error {
 }
 
 .editor-main {
-  --editor-ux-border: var(--line);
-  --editor-ux-ink: var(--ink);
-  --editor-ux-muted: var(--muted);
   background: var(--app-workspace);
 }
 
 body.is-designing {
-  background: var(--app-workspace);
-}
-
-.editor-main:not(.editor-inline-active) .editor-workspace {
   background: var(--app-workspace);
 }
 

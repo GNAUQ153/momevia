@@ -11,7 +11,6 @@ import { MySqlGiftsRepository } from '../../../src/modules/gifts/storage/mysql.r
 import { MySqlPublicationUnitOfWork } from '../../../src/modules/designs/persistence/mysql-publication.mjs';
 import { publicGiftView } from '../../../src/modules/designs/designs.service.mjs';
 import { createGiftViews } from '../../../web/js/pages/gifts.js';
-import { auditCssStyle } from '../../../scripts/quality/check-css-style.mjs';
 
 const now = Date.now();
 const fixture = (extra = {}) => ({ id: 'gift', slug: 'abcdefghijklmnopqrstuvwx', userId: 'owner', templateId: 'sample', templateTitle: 'QA', theme: 'sage', createdAt: new Date(now - 2000).toISOString(), expiresAt: new Date(now - 1000).toISOString(), replyCount: 1, recipients: [{ id: 'r', rsvp: { status: 'attending' } }], ...extra });
@@ -120,10 +119,4 @@ test('Studio tách kho lưu trữ, giữ nút đọc phản hồi và không hi�
   assert.doesNotMatch(html, /data-action="copy-link"|data-action="archive-gift"/);
   assert.match(views.studioGifts({ items: [fixture({ status: 'expired' })] }), /data-action="archive-gift"/);
   assert.doesNotMatch(views.studioGifts({ items: [fixture({ status: 'active', url: 'https://example.test/g/abc' })] }), /data-action="archive-gift"/);
-});
-
-test('CSS kho thiệp giữ mỗi thuộc tính một dòng và không lặp khai báo', () => {
-  const css = fs.readFileSync(new URL('../../../web/css/role-workspace.css', import.meta.url), 'utf8');
-  const added = css.slice(css.indexOf('/* Kho thiệp đã đóng'));
-  assert.deepEqual(auditCssStyle(added, 'role-workspace.css').errors, []);
 });

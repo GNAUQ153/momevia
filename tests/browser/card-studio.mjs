@@ -333,7 +333,8 @@ export async function runCardStudioBrowser(
     }
     for (const mode of ['invitation', 'greeting']) {
       await page.goto(base);
-      await page.locator('.landing-actions [data-home-create]').click();
+      // Nút cuối trang mở thiệp trắng; nút ở hero Tết gắn sẵn bộ Tết (kiểm ở admin-studio.mjs và test đơn vị trang chủ).
+      await page.locator('.landing-closing [data-home-create]').click();
       // Người gửi vào thẳng Studio thiệp cá nhân; bản dành cho Admin kiểm ở admin-studio.mjs.
       await chooseMode(mode);
       await waitForTemplate(null, mode);
@@ -1502,6 +1503,7 @@ export async function runCardStudioBrowser(
     assert.deepEqual(await tileIds(), ids(cardStickers));
     assert.equal(await themeMenu.inputValue(), 'all');
     assert.equal(await themeMenu.locator('option[value="cutout-lunar-new-year"]').count(), 0);
+    assert.equal(await themeMenu.locator('option[value="cutout-tet-2027"]').count(), 1);
     assert.equal(await tiles.locator('image[href*="/vintage-stickers/"]').count(), 36);
     const christmasArt = tiles.locator('image[href*="/christmas-stickers/"]');
     const sourcePaths = () =>

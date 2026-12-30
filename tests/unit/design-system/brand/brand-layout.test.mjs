@@ -40,10 +40,9 @@ test('Container giữ max-width và gutter cũ tại mọi breakpoint', () => {
   }
 });
 
-test('Carousel và hộp thoại dùng token tại lớp cascade cuối', () => {
+// Carousel mẫu nổi bật đời trước đã gỡ cùng CSS; hộp thoại và trang chủ vẫn dùng token chung.
+test('Hộp thoại và trang chủ dùng token tại lớp cascade cuối', () => {
   assert.match(css('create-dialog'), /\.create-dialog \{[^}]*border-radius: 28px/);
-  assert.match(css('featured-carousel'), /--featured-gap: var\(--layout-card-gap\)/);
-  assert.match(css('featured-carousel'), /--featured-gap: var\(--layout-card-gap-mobile\)/);
   assert.match(css('marketing'), /--mkt-section-space: var\(--layout-section-space\)/);
 });
 
@@ -58,7 +57,7 @@ test('Độ bo ảnh khớp card, bóng đổ hover dùng cùng token', () => {
 
 test('CSS thay đổi được cache bust, không thêm phân nhánh layout VI/EN', () => {
   const html = read('web/index.html');
-  for (const name of ['tokens', 'base', 'responsive', 'marketing', 'featured-carousel', 'marketing-immersive', 'open-me-website', 'open-me-system', 'brand-system']) {
+  for (const name of ['tokens', 'base', 'responsive', 'marketing', 'marketing-immersive', 'open-me-website', 'open-me-system', 'brand-system']) {
     assert.match(html, new RegExp(`/css/${name}\\.css\\?v=\\d{8}(?:-[a-z0-9-]+)?"`), name);
     // Không cấm selector locale cũ ngoài phạm vi; token layout mới không phụ thuộc ngôn ngữ.
     assert.doesNotMatch(css(name), /(?:\[lang[^\]]*\]|:lang\([^)]*\))[^{}]*\{[^}]*--(?:layout|space)-/);
@@ -101,7 +100,7 @@ test('CSS hoàn thiện được tách thành từng thuộc tính rõ ràng', (
     // Mỗi dòng khai báo tối đa một dấu chấm phẩy; không minify nhiều thuộc tính.
     assert((line.match(/;/g) || []).length <= 1, `CSS line ${index + 1} contains multiple declarations`);
   }
-  assert.match(brandCss, /--brand-text-muted: var\(--app-text-muted\);/);
+  assert.match(brandCss, /--brand-text: var\(--app-text\);/);
   assert.match(tokens,/--app-text-muted: #[0-9a-f]{6};/);
   assert.match(brandCss, /--ui-text-base/);
 });

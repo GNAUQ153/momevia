@@ -13,13 +13,21 @@ const order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 function walk(root, relative) {
   if (relative === `${assetRoot}/app` || isExcludedSourcePath(relative)) return [];
   const full = path.join(root, relative);
-  const stat = fs.lstatSync(full);
+  // Tệp có thể bị xóa giữa lúc duyệt (test chạy song song ghi tệp tạm vào web/assets): tệp đã mất thì không còn gì để kiểm.
+  const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+  if (!stat) return [];
   if (stat.isSymbolicLink()) throw new Error(`Asset symlink: ${relative}`);
   if (stat.isDirectory()) {
     return fs.readdirSync(full).sort(order).flatMap(name => walk(root, `${relative}/${name}`));
   }
   if (!stat.isFile()) throw new Error(`Unsupported asset: ${relative}`);
-  return [{ file: relative, bytes: stat.size, sha256: createHash('sha256').update(fs.readFileSync(full)).digest('hex') }];
+  let bytes;
+  try { bytes = fs.readFileSync(full); }
+  catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  return [{ file: relative, bytes: stat.size, sha256: createHash('sha256').update(bytes).digest('hex') }];
 }
 
 export function summarizeAssets(files) {

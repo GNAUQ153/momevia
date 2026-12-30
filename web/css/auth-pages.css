@@ -121,23 +121,6 @@ body.is-auth-entry #site-footer {
   border-color: rgb(224 151 255 / 12%);
 }
 
-.auth-showcase__spark {
-  position: absolute;
-  z-index: 2;
-  display: inline-flex;
-  color: var(--auth-highlight);
-}
-
-.auth-showcase__spark--one {
-  top: 5%;
-  right: 10%;
-}
-
-.auth-showcase__spark--two {
-  bottom: 7%;
-  left: 13%;
-}
-
 .auth-showcase__story {
   position: relative;
   z-index: 1;
@@ -818,7 +801,6 @@ body.is-auth-entry #site-footer {
   text-underline-offset: 3px;
 }
 
-
 .auth-switch a:hover,
 .auth-recovery-link a:hover,
 .auth-policy-note a:hover {
@@ -1065,7 +1047,6 @@ body.is-auth-entry #site-footer {
     transform: rotate(360deg);
   }
 }
-
 
 /* Chỉ giữ quy tắc riêng cho nghiệp vụ đăng ký: mật khẩu và đồng ý chính sách. */
 .auth-page--register .auth-password-rules:not([data-active="true"]) {

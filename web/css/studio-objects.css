@@ -3,30 +3,3 @@
   transform-origin: 50% 32%;
 }
 
-.gift-studio-scroll-main {
-  clip-path: inset(0 0 72% 0);
-  transition: clip-path calc(var(--drive-duration) * .6) cubic-bezier(.22,.7,.25,1);
-}
-.gift-studio-scroll-foot {
-  clip-path: inset(74% 0 0 0);
-  transform-box: border-box;
-  transform: translateY(-68%);
-  transition: transform calc(var(--drive-duration) * .6) cubic-bezier(.22,.7,.25,1);
-}
-
-.gift-studio-ribbon {
-  position: absolute;
-  transition: transform calc(var(--drive-duration) * .3) ease, opacity calc(var(--drive-duration) * .25) ease;
-}
-.gift-studio-ribbon {
-  top: 58px;
-  left: calc(50% - 37px);
-  width: 74px;
-  height: 74px;
-  filter: drop-shadow(0 2px 2px #60213035);
-}
-.gift-studio-ribbon > svg {
-  width: 100%;
-  height: 100%;
-}
-

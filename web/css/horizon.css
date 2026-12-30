@@ -5,9 +5,6 @@
 
 /* 1. Bảng màu theo mùa. Mỗi dịp có bầu trời hero, bầu trời dịu cho trang phụ và bầu trời đêm. */
 html {
-  --hz-sky-top: #cdbfe9;
-  --hz-sky-mid: #f2c6cf;
-  --hz-sky-low: #fde2c3;
   --hz-orb: #ffc98a;
   --hz-orb-glow: #fff1d9;
   --hz-orb-y: 30%;
@@ -20,12 +17,6 @@ html {
   --hz-accent: #5a36c4;
   --hz-accent-hover: #43279a;
   --hz-accent-2: #b4513a;
-  --hz-hero-ink: #2a2233;
-  --hz-hero-soft: #4c4057;
-  --hz-hero-em: #5a36c4;
-  --hz-chip: #ffffffa8;
-  --hz-cta: var(--hz-accent);
-  --hz-cta-shadow: #2e1a72;
   --hz-soft-top: #efe8fb;
   --hz-soft-low: #fdf0e4;
   --hz-night-top: #2b2147;
@@ -33,9 +24,6 @@ html {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M32 22l2.5 7.5L42 32l-7.5 2.5L32 42l-2.5-7.5L22 32l7.5-2.5z' fill='%235a36c4'/%3E%3C/svg%3E");
 }
 html[data-festival="christmas"] {
-  --hz-sky-top: #0e1a2e;
-  --hz-sky-mid: #1b3546;
-  --hz-sky-low: #2c5150;
   --hz-orb: #f3ecd6;
   --hz-orb-glow: #fffaf0;
   --hz-orb-y: 18%;
@@ -48,12 +36,6 @@ html[data-festival="christmas"] {
   --hz-accent: #13503f;
   --hz-accent-hover: #0b382c;
   --hz-accent-2: #b3232f;
-  --hz-hero-ink: #fff8ec;
-  --hz-hero-soft: #dce8e2;
-  --hz-hero-em: #f2c66d;
-  --hz-chip: #ffffff1f;
-  --hz-cta: #b3232f;
-  --hz-cta-shadow: #6e1018;
   --hz-soft-top: #e6eff0;
   --hz-soft-low: #f8f1e6;
   --hz-night-top: #0e1a2e;
@@ -61,9 +43,6 @@ html[data-festival="christmas"] {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg stroke='%2313503f' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M32 21v22M22.5 26.5l19 11M22.5 37.5l19-11'/%3E%3C/g%3E%3C/svg%3E");
 }
 html[data-festival="newYear"] {
-  --hz-sky-top: #0f0f2a;
-  --hz-sky-mid: #2a1f55;
-  --hz-sky-low: #4f3163;
   --hz-orb: #f6c66b;
   --hz-orb-glow: #fff0c8;
   --hz-orb-y: 20%;
@@ -76,12 +55,6 @@ html[data-festival="newYear"] {
   --hz-accent: #3a2a86;
   --hz-accent-hover: #2a1e66;
   --hz-accent-2: #a9781e;
-  --hz-hero-ink: #fff9ee;
-  --hz-hero-soft: #e3dcf0;
-  --hz-hero-em: #f6c66b;
-  --hz-chip: #ffffff1f;
-  --hz-cta: #f6c66b;
-  --hz-cta-shadow: #a9781e;
   --hz-soft-top: #ebe8f7;
   --hz-soft-low: #fbf1de;
   --hz-night-top: #0f0f2a;
@@ -89,9 +62,6 @@ html[data-festival="newYear"] {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M32 21l3.2 6.6 7.3 1-5.3 5.1 1.3 7.3L32 37.6 25.5 41l1.3-7.3-5.3-5.1 7.3-1z' fill='%233a2a86'/%3E%3C/svg%3E");
 }
 html[data-festival="tet"] {
-  --hz-sky-top: #fde9c8;
-  --hz-sky-mid: #f8c491;
-  --hz-sky-low: #f4a77e;
   --hz-orb: #ffdc63;
   --hz-orb-glow: #fff6cf;
   --hz-orb-y: 34%;
@@ -104,12 +74,6 @@ html[data-festival="tet"] {
   --hz-accent: #b0161e;
   --hz-accent-hover: #8a0f16;
   --hz-accent-2: #a66b00;
-  --hz-hero-ink: #3a1712;
-  --hz-hero-soft: #5a2a20;
-  --hz-hero-em: #a3141c;
-  --hz-chip: #fff8ecb8;
-  --hz-cta: #b0161e;
-  --hz-cta-shadow: #6c0b10;
   --hz-soft-top: #fdebd2;
   --hz-soft-low: #fff6e8;
   --hz-night-top: #4a0d12;
@@ -117,9 +81,6 @@ html[data-festival="tet"] {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='%23b0161e'%3E%3Ccircle cx='32' cy='26.5' r='4'/%3E%3Ccircle cx='37.2' cy='30.3' r='4'/%3E%3Ccircle cx='35.2' cy='36.4' r='4'/%3E%3Ccircle cx='28.8' cy='36.4' r='4'/%3E%3Ccircle cx='26.8' cy='30.3' r='4'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='2' fill='%23f2c14e'/%3E%3C/svg%3E");
 }
 html[data-festival="valentine"] {
-  --hz-sky-top: #f9d3dc;
-  --hz-sky-mid: #f5b3c4;
-  --hz-sky-low: #f0a0b3;
   --hz-orb: #fff0e6;
   --hz-orb-glow: #ffffff;
   --hz-orb-y: 32%;
@@ -132,12 +93,6 @@ html[data-festival="valentine"] {
   --hz-accent: #b3264f;
   --hz-accent-hover: #8c1b3c;
   --hz-accent-2: #6b2a4a;
-  --hz-hero-ink: #3a1426;
-  --hz-hero-soft: #57203d;
-  --hz-hero-em: #8c1b3c;
-  --hz-chip: #fff7f6b8;
-  --hz-cta: #b3264f;
-  --hz-cta-shadow: #6e1530;
   --hz-soft-top: #fde7ec;
   --hz-soft-low: #fff3ef;
   --hz-night-top: #3a1426;
@@ -145,9 +100,6 @@ html[data-festival="valentine"] {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M32 42s-10-6.2-10-12.5A5.5 5.5 0 0 1 32 26a5.5 5.5 0 0 1 10 3.5C42 35.8 32 42 32 42z' fill='%23b3264f'/%3E%3C/svg%3E");
 }
 html[data-festival="womensDay"] {
-  --hz-sky-top: #e9dcf6;
-  --hz-sky-mid: #f6d1e0;
-  --hz-sky-low: #fbe3d6;
   --hz-orb: #ffd2b8;
   --hz-orb-glow: #fff4ea;
   --hz-orb-y: 30%;
@@ -160,12 +112,6 @@ html[data-festival="womensDay"] {
   --hz-accent: #8c2f78;
   --hz-accent-hover: #6e215d;
   --hz-accent-2: #c0584a;
-  --hz-hero-ink: #33202f;
-  --hz-hero-soft: #553c50;
-  --hz-hero-em: #8c2f78;
-  --hz-chip: #fffaf7b8;
-  --hz-cta: #8c2f78;
-  --hz-cta-shadow: #511648;
   --hz-soft-top: #f4ebfa;
   --hz-soft-low: #fff2ec;
   --hz-night-top: #3b1f3c;
@@ -173,9 +119,6 @@ html[data-festival="womensDay"] {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='%238c2f78'%3E%3Cellipse cx='32' cy='26' rx='3.2' ry='5.5'/%3E%3Cellipse cx='32' cy='38' rx='3.2' ry='5.5'/%3E%3Cellipse cx='26' cy='32' rx='5.5' ry='3.2'/%3E%3Cellipse cx='38' cy='32' rx='5.5' ry='3.2'/%3E%3C/g%3E%3C/svg%3E");
 }
 html[data-festival="midAutumn"] {
-  --hz-sky-top: #0d1433;
-  --hz-sky-mid: #1f2a5c;
-  --hz-sky-low: #3f3156;
   --hz-orb: #ffe6a1;
   --hz-orb-glow: #fff8de;
   --hz-orb-y: 14%;
@@ -188,12 +131,6 @@ html[data-festival="midAutumn"] {
   --hz-accent: #b33a0b;
   --hz-accent-hover: #8c2c06;
   --hz-accent-2: #d98a1f;
-  --hz-hero-ink: #fff7e4;
-  --hz-hero-soft: #e6dfcb;
-  --hz-hero-em: #ffd37a;
-  --hz-chip: #ffffff1f;
-  --hz-cta: #b33a0b;
-  --hz-cta-shadow: #5f1d03;
   --hz-soft-top: #e9e8f5;
   --hz-soft-low: #fdf1dc;
   --hz-night-top: #0d1433;
@@ -201,9 +138,6 @@ html[data-festival="midAutumn"] {
   --hz-motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='none' stroke='%23b33a0b' stroke-width='1.6'%3E%3Cpath d='M32 18v4'/%3E%3Crect x='25' y='22' width='14' height='18' rx='7'/%3E%3Cpath d='M32 22v18M28 44h8'/%3E%3C/g%3E%3C/svg%3E");
 }
 html[data-festival="teachersDay"] {
-  --hz-sky-top: #dfe9e1;
-  --hz-sky-mid: #eef0d8;
-  --hz-sky-low: #f9ecd0;
   --hz-orb: #ffe0a3;
   --hz-orb-glow: #fffbe9;
   --hz-orb-y: 32%;
@@ -216,12 +150,6 @@ html[data-festival="teachersDay"] {
   --hz-accent: #2e5d3a;
   --hz-accent-hover: #1f4228;
   --hz-accent-2: #9a5b1f;
-  --hz-hero-ink: #1f2b22;
-  --hz-hero-soft: #3e4a40;
-  --hz-hero-em: #2e5d3a;
-  --hz-chip: #fbf9f2b8;
-  --hz-cta: #2e5d3a;
-  --hz-cta-shadow: #15301c;
   --hz-soft-top: #ebf2ea;
   --hz-soft-low: #fbf3e2;
   --hz-night-top: #1d3324;
@@ -246,18 +174,14 @@ html[data-festival] body:not(.is-designing) {
   --purple: var(--hz-accent);
   --purple-deep: var(--hz-accent-hover);
   --cream: var(--hz-paper);
-  --cream-deep: var(--hz-paper-deep);
   --line: color-mix(in srgb, var(--hz-ink) 13%, var(--hz-paper));
   --brand-focus: var(--hz-accent);
   --brand-outline: color-mix(in srgb, var(--hz-ink) 13%, var(--hz-paper));
-  --brand-surface-soft: color-mix(in srgb, var(--hz-accent) 9%, #ffffff);
-  --brand-surface-warm: var(--hz-paper);
   --color-border: color-mix(in srgb, var(--hz-ink) 14%, var(--hz-paper));
   --color-lavender: color-mix(in srgb, var(--hz-accent) 11%, var(--hz-paper));
   --color-pink-soft: color-mix(in srgb, var(--hz-accent-2) 12%, var(--hz-paper));
   --color-peach-soft: color-mix(in srgb, var(--hz-orb) 30%, var(--hz-paper));
   --color-gradient-hero: linear-gradient(180deg, var(--hz-soft-top), var(--hz-soft-low));
-  --color-gradient-journey: linear-gradient(180deg, var(--hz-soft-top), var(--hz-soft-low) 62%, var(--hz-paper));
   --color-gradient-section: linear-gradient(180deg, var(--hz-soft-top), var(--hz-soft-low));
   background-color: var(--hz-paper);
   background-image: radial-gradient(color-mix(in srgb, var(--hz-ink) 7%, transparent) .6px, transparent .8px);
@@ -798,9 +722,7 @@ html[data-festival] body.is-home {
   --mkt-ink: var(--hz-ink);
   --mkt-muted: var(--hz-ink-soft);
   --mkt-action: var(--hz-accent);
-  --mkt-action-hover: var(--hz-accent-hover);
   --mkt-line: color-mix(in srgb, var(--hz-ink) 13%, var(--hz-paper));
   --mkt-paper: #fffdf8;
-  --mkt-surface: var(--hz-paper);
 }
 

@@ -81,29 +81,7 @@ html.is-page-pending::after {
   flex: none;
   min-height: 44px;
 }
-.brand-symbol {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  color: white;
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-style: italic;
-  line-height: 1;
-  padding-bottom: 8px;
-}
-.brand-dot {
-  position: absolute;
-  right: 7px;
-  top: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #eda19c;
-}
+
 .brand-name {
   font-family: inherit;
   font-size: 29px;
@@ -118,7 +96,7 @@ html.is-page-pending::after {
   align-items: center;
   gap: 32px;
 }
-.nav-links :is(a, .explore-nav__toggle) {
+.nav-links a {
   position: relative;
   color: #504464;
   font-size: var(--header-link-type);
@@ -128,7 +106,7 @@ html.is-page-pending::after {
   white-space: nowrap;
   transition: color .2s ease;
 }
-.nav-links :is(a, .explore-nav__toggle):is(:hover, .is-active) {
+.nav-links a:is(:hover, .is-active) {
   color: var(--purple);
 }
 .nav-links .is-active::after {
@@ -387,11 +365,6 @@ html.is-page-pending::after {
   font-size: 11px;
 }
 
-/* Độ tương phản và CTA trên header cho bảng màu mới. */
-.brand-symbol {
-  background: linear-gradient(145deg, #7044fa, #4e25c3);
-  box-shadow: 0 6px 16px rgba(96, 49, 225, 0.25);
-}
 .brand-name {
   color: var(--ink-deep);
   font-weight: 800;

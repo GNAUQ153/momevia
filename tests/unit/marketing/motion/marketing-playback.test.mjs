@@ -9,8 +9,8 @@ const vi = JSON.parse(read('../../../../web/assets/locales/vi.json'));
 const en = JSON.parse(read('../../../../web/assets/locales/en.json'));
 const html = createHomeViews({ state: {}, buttonLink: (url, label) => `<a href="${url}">${label}</a>` }).home();
 
-test('Hero là phong thư Card Studio, không còn xoay vòng mẫu từ kho mẫu cũ', () => {
-  assert.equal((html.match(/data-hero-card/g) || []).length, 1);
+test('The home hero shows the supplied Tet goat', () => {
+  assert.equal((html.match(/class="tet-hero__goat"/g) || []).length, 1);
   assert.doesNotMatch(html, /data-template-preview|data-hero-image=|data-hero-progress/);
 });
 

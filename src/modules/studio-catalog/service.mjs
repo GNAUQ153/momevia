@@ -1,5 +1,6 @@
 import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
 import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
+import { retiredReferenceStickers } from '../../../web/js/shared/card-studio/reference-stickers.js';
 import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
 import { pageStudioItems } from '../../shared/studio-page.mjs';
@@ -7,8 +8,9 @@ import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requi
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
 import { setLayoutFromDraft } from './set-layout.mjs';
-import { authoredSetDefinition, setEditorView } from './set-editor.mjs';
+import { authoredSetDefinition, importedSet, setEditorView } from './set-editor.mjs';
 import { serverText } from '../../shared/locale.mjs';
+import { randomUUID } from 'node:crypto';
 import { createSetAssets } from './set-assets.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { uuid } from '../designs/errors.mjs';
@@ -33,6 +35,10 @@ const legacyStickerIds = new Set(STICKER_IDS);
 // Nền/hoa văn da đã gỡ: Admin không còn thấy hay quản lý, kể cả khi kho dữ liệu còn bản ghi cũ.
 const retiredResource = item => item?.kind === 'resource' && ['pattern', 'background'].includes(item.draft?.resourceType) &&
   isRetiredPrint(item.draft?.definition?.token);
+const retiredStickerIds = new Set(retiredReferenceStickers.map(sticker => sticker.id));
+const retiredCatalogItem = item => retiredResource(item) ||
+  (item?.kind === 'sticker' && retiredStickerIds.has(item.id)) ||
+  (item?.kind === 'topic' && item.id === 'cutout-lunar-new-year');
 const compare = (a, b) => a.order - b.order || a.id.localeCompare(b.id);
 const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
 const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');
@@ -123,7 +129,7 @@ export function createStudioCatalog({
     const seed = baseline.get(catalogKey(kind, id));
     await ready(connection);
     const item = repairSeedItem((available ? await repository.item(kind, id, connection) : null) ?? seed ?? null);
-    return retiredResource(item) ? null : item;
+    return retiredCatalogItem(item) ? null : item;
   }
 
   async function all(kind) {
@@ -131,7 +137,7 @@ export function createStudioCatalog({
     const items = new Map((kind ? defaults.filter(item => item.kind === kind) : defaults)
       .map(item => [catalogKey(item.kind, item.id), item]));
     if (available) for (const item of await repository.items(kind)) items.set(catalogKey(item.kind, item.id), repairSeedItem(item));
-    return [...items.values()].filter(item => !retiredResource(item));
+    return [...items.values()].filter(item => !retiredCatalogItem(item));
   }
 
   async function mutate(actor, kind, id, expectedRevision, change) {
@@ -141,7 +147,7 @@ export function createStudioCatalog({
       const saved = await tx.item(kind, id);
       const seed = baseline.get(key);
       const current = repairSeedItem(saved ?? seed);
-      if (retiredResource(current)) throw notFound();
+      if (retiredCatalogItem(current)) throw notFound();
       if ((current?.revision ?? 0) !== expectedRevision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
       const { patch, action, reason } = await change(current, tx);
       const updatedAt = new Date(now()).toISOString();
@@ -170,7 +176,7 @@ export function createStudioCatalog({
   return {
     ready,
     setAssets,
-    // Mẫu mới mở theo loại admin chọn ở popup (như phía người dùng): Studio dựng sẵn thiệp chúc hoặc thiệp mời.
+    // Mẫu mới bắt đầu từ trang trắng theo loại thiệp đã chọn.
     // sourceId: bộ admin chọn ở Khám phá ("Dùng bộ này"); mẫu mới dựng sẵn từ nội dung của bộ đó, bộ gốc giữ nguyên.
     async openSetEditor(actor, id, locale, allowNew, mode = 'greeting', sourceId = null) {
       requireAdminPermission(actor, 'content');
@@ -191,7 +197,8 @@ export function createStudioCatalog({
       // Mẫu chưa lưu lần nào thì chưa có nội dung trên máy chủ: trình duyệt phải lưu trước khi xuất bản.
       return { design: setEditorView(item, locale), hasDefinition: item.revision > 0 && Boolean(item.draft.definition) };
     },
-    async saveSetDesign(actor, id, input, locale = 'vi') {
+    // imported: tên, mô tả, chủ đề lấy từ file JSON khi Admin nhập mẫu (không nhận qua HTTP của Studio).
+    async saveSetDesign(actor, id, input, locale = 'vi', imported = null) {
       requireAdminPermission(actor, 'content');
       const revision = requireCatalogRevision(input.expectedRevision);
       const mutationId = uuid(input.mutationId);
@@ -211,13 +218,46 @@ export function createStudioCatalog({
         const previous = row?.draft.definition?.document;
         await this.requireSelectableStickers(previous, definition.document, tx.connection);
         await this.requireSelectableResources(previous, definition.document, tx.connection);
-        const name = row ? { ...row.draft.name, [locale]: input.title } : { vi: input.title, en: input.title };
-        const draft = draftContent('set', { name, mode: definition.document.mode }, row?.draft, { definition });
+        const name = row ? { ...row.draft.name, [locale]: input.title } : imported?.name ?? { vi: input.title, en: input.title };
+        const details = { name, mode: definition.document.mode };
+        if (!row && imported?.description) details.description = imported.description;
+        if (!row && imported?.topics) details.topics = imported.topics;
+        const draft = draftContent('set', details, row?.draft, { definition });
         return { patch: { draft: { ...draft, editorMutation: mutationId }, visible: row?.visible ?? false,
           published: row?.published ?? null, publishedRevision: row?.publishedRevision ?? null },
           action: row ? 'updated' : 'created', reason: null };
       });
       return { savedRevision: item.revision, mutationId, documentHash };
+    },
+    // Admin nhập mẫu từ file JSON. Giữ mã bộ gốc nếu máy chủ chưa có bộ đó (trang chủ có thể trỏ tới mã này), không thì
+    // tạo mã mới để không ghi đè mẫu đang có. Mẫu vào dạng bản nháp đang ẩn: Admin mở Studio kiểm tra rồi mới xuất bản.
+    async importSetFile(actor, input, locale = 'vi') {
+      requireAdminPermission(actor, 'content');
+      if (!(await ready()).available) throw missingMigration();
+      if (!input || Object.keys(input).some(key => key !== 'source')) throw catalogError(422, 'STUDIO_CATALOG_IMPORT_UNSUPPORTED');
+      const imported = importedSet(input.source, locale);
+      // Ảnh, nhạc tự tải lên chỉ có trong kho của máy chủ gốc; file JSON không mang theo tệp.
+      let missing = 0;
+      for (const ref of authoredSetDefinition(imported.document).assets) {
+        try {
+          await setAssets.read(ref.assetId);
+        } catch (error) {
+          if (error.status !== 404) throw error;
+          missing++;
+        }
+      }
+      if (missing) throw catalogError(422, 'STUDIO_CATALOG_IMPORT_MEDIA_MISSING', { items: String(missing) });
+      let keptId = false;
+      try {
+        keptId = !(await get('set', uuid(imported.id, 'setId')));
+      } catch (error) {
+        if (error.status !== 422 && error.status !== 404) throw error;
+      }
+      const id = keptId ? imported.id : randomUUID();
+      const title = imported.name?.[locale] ?? serverText(locale, 'admin.studioCatalog.untitled');
+      const saved = await this.saveSetDesign(actor, id, { expectedRevision: 0, mutationId: randomUUID(), title,
+        document: imported.document }, locale, { ...imported, name: imported.name ?? { vi: title, en: title } });
+      return { id, keptId, revision: saved.savedRevision };
     },
     async seed() {
       if (!(await ready()).available) throw missingMigration();

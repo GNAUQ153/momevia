@@ -20,6 +20,11 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     sendJson(res, 200, await catalog.detail(await resolveUser(req), params.kind, params.id)));
   router.on('GET', prefix + '/:kind/:id/history', async ({ req, res, params, url }) =>
     sendJson(res, 200, await catalog.history(await resolveUser(req), params.kind, params.id, Object.fromEntries(url.searchParams))));
+  // Nhập mẫu thiệp từ file JSON (cùng giới hạn kích thước với lần lưu thiết kế trong Studio).
+  router.on('POST', prefix + '/import-set', async ({ req, res }) => {
+    const actor = requireAdminPermission(await resolveUser(req), 'content');
+    sendJson(res, 201, await catalog.importSetFile(actor, await parseJson(req, 600000), requestLocale(req)));
+  });
   router.on('POST', prefix + '/:kind/:id', async ({ req, res, params }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'content');
     const input = await parseJson(req, 32_000);

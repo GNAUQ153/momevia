@@ -95,7 +95,6 @@ html[data-color-mode="dark"] :is(.site-header, .site-footer, .legal-body, .studi
   --ink: var(--mode-text);
   --ink-deep: var(--mode-text);
   --muted: var(--mode-muted);
-  --muted-light: var(--mode-muted);
   --line: var(--mode-line);
   --app-text: var(--mode-text);
   --app-text-muted: var(--mode-muted);
@@ -112,7 +111,6 @@ html[data-color-mode="dark"] :is(.site-header, .site-footer, .legal-body, .studi
   --input-ink: var(--mode-text);
   --input-background: var(--mode-raised);
   --brand-text: var(--mode-text);
-  --brand-text-muted: var(--mode-muted);
   --brand-outline: var(--mode-line);
   --brand-focus: var(--mode-link);
   --ui-focus-ring: var(--mode-link);
@@ -153,7 +151,7 @@ html[data-color-mode="dark"] body:not(.is-designing) #site-header .nav-links .is
   background: var(--mode-pink);
 }
 
-html[data-color-mode="dark"] #site-header :is(.mobile-nav, .account-menu, .nav-explore__menu, .explore-nav__panel),
+html[data-color-mode="dark"] #site-header :is(.mobile-nav, .account-menu, .nav-explore__menu),
 html[data-color-mode="dark"] body .site-footer#site-footer {
   background: var(--mode-panel);
   border-color: var(--mode-line);
@@ -215,7 +213,6 @@ html[data-color-mode="dark"] body:is(.is-home, .is-about) {
   --landing-ink: var(--mode-text);
   --landing-muted: var(--mode-muted);
   --landing-cream: var(--mode-page);
-  --landing-mist: var(--mode-panel);
   --landing-rose: #44263f;
   --landing-lavender: #302044;
   --landing-line: var(--mode-line);
@@ -563,7 +560,7 @@ html[data-color-mode="dark"] .cs-studio :is(.cs-canvas, .cs-panel, .cs-rail, .cs
 }
 
 html[data-color-mode="dark"] .cs-topbar :is(.brand-name, .editor-title, .editor-save-status),
-html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__lead, .cs-rail__heading, .cs-panel__title, .cs-section h3, .cs-subnav__heading),
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-panel__lead, .cs-panel__title, .cs-section h3, .cs-subnav__heading),
 html[data-color-mode="dark"] .cs-canvas__tools .cs-stage-tab {
   color: var(--mode-muted);
 }
@@ -625,7 +622,7 @@ html[data-color-mode="dark"] .cs-studio__tools .cs-tt__color-bar {
 }
 
 html[data-color-mode="dark"] .cs-studio__tools .cs-effects .cs-choice[role][aria-checked="true"],
-html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-rail__summary, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], .is-active),
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-rail__item, .cs-choice, .cs-button, .cs-sticker-category, .cs-icon-button, .cs-subnav__button):is(:hover, [aria-current="true"], [aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], .is-active),
 html[data-color-mode="dark"] .cs-canvas__tools :is(.cs-stage-tab[aria-current="page"], .cs-stage-tab:hover, .cs-tool.is-primary, .cs-tool:hover),
 html[data-color-mode="dark"] .cs-topbar .cs-top-button:not(.is-primary):hover {
   background: var(--mode-active);
@@ -848,7 +845,7 @@ html[data-color-mode="dark"] .admin-palette :is([role="option"]:hover, [aria-sel
   color: var(--mode-link);
 }
 
-html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__nav, .admin-card-plan__panel, .admin-overview__metric, .admin-kpi, .admin-panel, .finance-panel, .admin-filter-bar, .admin-table, .admin-card, .admin-dashboard__panel, .admin-detail-panel, .admin-module, .admin-workspace__content, .admin-segmented) {
+html[data-color-mode="dark"] .admin-workspace :is(.admin-workspace__nav, .admin-card-plan__panel, .admin-overview__metric, .admin-kpi, .finance-panel, .admin-filter-bar, .admin-table, .admin-dashboard__panel, .admin-detail-panel, .admin-module, .admin-workspace__content, .admin-segmented) {
   background: var(--mode-panel);
   color: var(--mode-text);
   border-color: var(--mode-line);

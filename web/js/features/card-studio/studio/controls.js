@@ -282,6 +282,16 @@ export function slider({ label, min, max, step = 1, read, write, format = value 
   };
 }
 
+export function transparencySlider(read, write, visible = () => true) {
+  const control = slider({ label: t('cardStudio.photo.transparency'), min: 0, max: 100,
+    read: design => 100 - (read(design) ?? 100), write: value => write(100 - value),
+    format: value => value + '%' });
+  return { node: control.node, update(design) {
+    control.node.hidden = !visible(design);
+    control.update(design);
+  } };
+}
+
 export function textInput({ label, read, write, max, multiline = false, placeholder = '', type = 'text', commitOnChange = false }) {
   const input = createTextControl({ multiline, type: multiline ? null : type, id: nextId(), maxlength: max || null,
     rows: multiline ? 4 : null, placeholder });

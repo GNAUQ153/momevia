@@ -6,7 +6,7 @@ import { t } from '../../../../core/i18n.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
 import { CARD_LIMITS, CARD_CHOICES, STICKERS, stickerById, UPLOADED_STICKER } from '../../../../shared/card-studio/index.js';
 import { html } from '../../render/paint.js';
-import { ControlSet, button, canRefresh, choiceMenu, choices, dropdown, field, section, slider, swatches, textInput, toggle } from '../controls.js';
+import { ControlSet, button, canRefresh, choiceMenu, choices, dropdown, field, section, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { elementPrizes, randomGiftPanel } from './random-gift-panel.js';
 import { icon } from '../icons.js';
 import { textToolbar } from '../editing/text-toolbar.js';
@@ -110,6 +110,7 @@ export function elementPanel(model, api) {
       set.add(swatches({ label: t('cardStudio.sticker.color'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'color') ?? STICKERS.find(item => item.id === model.props.sticker)?.color, write: prop('color') })),
       set.add(swatches({ label: t('cardStudio.sticker.accent'), colors: palette(), custom: t('cardStudio.color.custom'), read: design => read(design, 'accent') ?? STICKERS.find(item => item.id === model.props.sticker)?.accent, write: prop('accent') })),
       set.add(toggle({ label: t('cardStudio.sticker.animate'), read: design => read(design, 'animate'), write: prop('animate', false) }))));
+    nodes.push(set.add(transparencySlider(design => read(design, 'opacity'), prop('opacity'))));
     nodes.push(set.add(stickerTintControl(design => read(design, 'tint'), prop('tint'))));
     if (stickerById(model.props.sticker)?.motion) nodes.push(set.add(loopControl(api, model, 'card')));
     if (model.props.sticker === 'instant-print') nodes.push(set.add(printPhotoControl(api, model, 'card')));

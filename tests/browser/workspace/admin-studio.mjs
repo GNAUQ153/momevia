@@ -23,12 +23,12 @@ export async function runAdminStudioBrowser(base, cookie) {
     const action = (name) => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
 
-    // Nút tạo thiệp ở trang chủ hỏi loại mẫu.
+    // Nút tạo thiệp ở hero Tết hỏi loại mẫu và dựng mẫu mới từ bộ Tết.
     await page.goto(base);
     for (const mode of ['invitation', 'greeting']) {
       await page.locator('.landing-actions [data-home-create]').click();
       const href = await popup.locator(`.create-choice--${mode}`).getAttribute('href');
-      assert(href.startsWith('/admin/studio-catalog/set/') && href.endsWith(`/new?kind=set&type=${mode}`), href);
+      assert(href.startsWith('/admin/studio-catalog/set/') && href.endsWith(`/new?kind=set&type=${mode}&from=tet-homecoming`), href);
       await popup.locator('[data-create-dialog-close]').click();
     }
 
@@ -116,6 +116,34 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.equal(await page.locator('.catalog-entry-head [aria-sort]').getAttribute('aria-sort'), 'descending');
     if (process.env.BROWSER_ARTIFACT_DIR)
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
+
+    // Thêm mẫu từ file JSON: file lỗi hoặc thiếu thiết kế thiệp báo rõ; file nhiều mẫu hỏi mẫu nào; mẫu vào dạng bản nháp.
+    const notice = page.locator('[data-catalog-notice]');
+    const importJson = (name, value) => page.locator('[data-catalog-import-file]').setInputFiles({
+      name, mimeType: 'application/json', buffer: Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)),
+    });
+    assert.equal(await page.locator('[data-catalog-import]').isVisible(), true);
+    await importJson('hong.json', '{');
+    await notice.getByRole('alert').filter({ hasText: 'Không đọc được file JSON' }).waitFor();
+    await importJson('chi-co-loi-chuc.json', { schemaVersion: 1, title: 'Chúc mừng năm mới', scenes: [], elements: [] });
+    await notice.getByRole('alert').filter({ hasText: 'không có thiết kế thiệp Studio' }).waitFor();
+    const importedId = randomUUID();
+    await importJson('danh-muc.json', { sets: [
+      { id: setId, name: item.draft.name, definition: item.draft.definition },
+      { id: importedId, name: { vi: 'Mẫu nhập QA', en: 'Imported QA' }, definition: item.draft.definition },
+    ] });
+    const chooser = page.locator('dialog[data-catalog-import-dialog][open]');
+    await chooser.getByText('File có 2 mẫu', { exact: false }).waitFor();
+    await chooser.getByRole('combobox').selectOption({ index: 1 });
+    await chooser.getByRole('button', { name: 'Thêm mẫu', exact: true }).click();
+    await notice.getByText('Mẫu giữ mã gốc ' + importedId, { exact: false }).waitFor();
+    assert.equal(await notice.getByRole('link', { name: 'Thiết kế thiệp' }).getAttribute('href'),
+      `/admin/studio-catalog/set/${importedId}/edit`);
+    const imported = (await (await page.request.get(`${base}/api/designs/admin/studio-catalog/set/${importedId}`)).json()).item;
+    assert.equal(imported.visible, false);
+    assert.equal(imported.draft.name.vi, 'Mẫu nhập QA');
+    await importJson('mau-da-co.json', { id: setId, draft: item.draft });
+    await notice.getByText('Máy chủ đã có mẫu mã ' + setId, { exact: false }).waitFor();
 
     // Link tạo thiệp có sẵn loại cũng vào Studio mẫu.
     await page.goto(base + '/design/new?selectedSet=y2k-starlight&type=greeting');

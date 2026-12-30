@@ -57,7 +57,7 @@ try {
           page.on('pageerror', error => errors.push(error.message));
           const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
           if (!response?.ok()) throw new Error(`Trang chủ trả HTTP ${response?.status() || 'unknown'}`);
-          await page.locator('.mkt-hero h1').waitFor({ state: 'visible', timeout: 10000 });
+          await page.locator('#home-title').waitFor({ state: 'visible', timeout: 10000 });
           await page.waitForTimeout(1600);
           const measured = await page.evaluate(() => {
             const navigation = globalThis.performance.getEntriesByType('navigation')[0];

@@ -1,15 +1,15 @@
-## Unreleased - Kết nối thu và chi cho Creator (2026-12-29)
-
-- Sáu chức năng Creator mặc định bật. Admin có thể đổi từng chức năng, phí đăng ký năm và tỷ lệ phụ phí trên lợi nhuận tại Cộng đồng Creator.
-- Thu phí bằng payOS dùng chung hoặc riêng. Máy chủ kiểm tra giao dịch trước khi cấp quyền. Admin duyệt từng lệnh chi qua tài khoản payOS Payouts riêng.
-- Tách số liệu thí điểm khỏi sổ tiền thật. Giữ dữ liệu cũ để đối chiếu, không dùng cho số dư có thể rút.
-
 ## Unreleased - Quản trị Marketing và kiểm tra trước khi phát hành (2026-12-29)
 
 - Admin có email đã xác minh và được cấp quyền nhóm có thể mở Marketing Bot từ Quản trị. Website dùng mã xác minh gửi qua email và kiểm tra lại quyền của nhóm khi thao tác.
 - Cấu hình kết nối một lần bằng `npm run setup -- --admin` trong thư mục bot. Khi phát hành cần cập nhật Worker, backend và phần chuyển tiếp trên Hostinger.
 - Người nhận có thể chạm để mở lại hộp quà sau khi kéo đóng trên màn hình cảm ứng.
 - Kiểm tra CHANGELOG trước commit dùng cùng quy tắc với PR. Bộ kiểm CSS bao gồm cả các kiểu mở thiệp trong thư mục con.
+
+## Unreleased - Kết nối thu và chi cho Creator (2026-12-29)
+
+- Sáu chức năng Creator mặc định bật. Admin có thể đổi từng chức năng, phí đăng ký năm và tỷ lệ phụ phí trên lợi nhuận tại Cộng đồng Creator.
+- Thu phí bằng payOS dùng chung hoặc riêng. Máy chủ kiểm tra giao dịch trước khi cấp quyền. Admin duyệt từng lệnh chi qua tài khoản payOS Payouts riêng.
+- Tách số liệu thí điểm khỏi sổ tiền thật. Giữ dữ liệu cũ để đối chiếu, không dùng cho số dư có thể rút.
 
 ## Unreleased - Test phiên làm việc không bật mạng lại khi tab còn đang đóng (2026-12-29)
 

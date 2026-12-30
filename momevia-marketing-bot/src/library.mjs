@@ -1,4 +1,5 @@
 import {all,button as b,denied,first,once,reply,stmt} from './store.mjs';
+import {validTrendGuard,evidenceGuard} from './trend-guard.mjs';
 
 const pageSize=12;
 const searchWindow=pageSize*12;
@@ -134,8 +135,10 @@ async function queryPage(c,filter,dir,edge,term,campaign,legacy,hasHeads=true){
   try{
     return await all(db,`SELECT r.id,r.rev,${recently?'h.opened':'r.rowid'} cursor,
       json_extract(r.body,'$.subject') subject,json_extract(r.body,'$.state') state,
-      json_extract(r.body,'$.channel') channel,${marks}${fields}
+      json_extract(r.body,'$.channel') channel,json_extract(r.body,'$.trendGuard') permission,
+      e.region,e.scope,e.published,e.collected,e.title,${marks}${fields}
     FROM ${source}
+    LEFT JOIN evidence e ON e.g=r.g AND e.id=json_extract(r.body,'$.source') AND e.source='rss'
     ${legacy?'':`${recently?'JOIN':'LEFT JOIN'} idea_reads h ON h.g=r.g AND h.user=? AND h.id=r.id AND h.rev=r.rev`}
     ${legacy||byMark?'':'LEFT JOIN idea_marks m ON m.g=r.g AND m.user=? AND m.id=r.id'}
     WHERE ${where.join(' AND ')}
@@ -173,8 +176,31 @@ async function browse(c,filter,input,page,legacy=false){
   const rows=await queryPage(c,filter,dir,edge,term,campaign,legacy);
   const window=term?searchWindow:pageSize;
   const scanned=rows.slice(0,window);
-  const found=term?scanned.filter(row=>[row.subject,row.hook,row.cta,row.main].some(v=>normalized(v).includes(term))):scanned;
+  // Không để tiêu đề trong nút, dấu cá nhân hoặc tìm kiếm vượt ra khỏi
+  // chủ đề/thời hạn của mẫu. Một trang RSS dùng hạn sớm nhất trong trang.
+  const allowed=[],checks=new Map();
+  for(const row of scanned){
+    if(!row.permission&&row.region){
+      const guard=await evidenceGuard(c,row);
+      if(!guard)continue;
+      row.permission=JSON.stringify(guard);
+    }
+    if(row.permission){
+      const guard=JSON.parse(row.permission);
+      const key=JSON.stringify({...guard,until:0});
+      if(guard.until<=clock(c))continue;
+      if(!checks.has(key))checks.set(key,await validTrendGuard(c,guard));
+      if(!checks.get(key))continue;
+    }
+    if(!term||[row.subject,row.hook,row.cta,row.main].some(v=>normalized(v).includes(term)))allowed.push(row);
+  }
+  const found=allowed;
   const visible=found.slice(0,pageSize);
+  for(const row of visible){
+    if(!row.permission)continue;
+    const guard=JSON.parse(row.permission);
+    if(!c.trendGuard||guard.until<c.trendGuard.until)c.trendGuard=guard;
+  }
   const more=found.length>pageSize||rows.length>window;
   const notes=['Kho nhóm · '+labels[filter]+(filter==='campaign'?' '+campaign:'')];
   if(term&&more&&!page){

@@ -8,7 +8,10 @@ const fields=['id','source','kind','scope','title','region','language','publishe
   'lastSeen','metric','unit','metricAt','firstMetric','firstUnit','eventDate','daysUntil',
   'stale','future','simulated','total','independentCount','countsComplete','linkCount','noteCount','providerCount'];
 export function capture(item){
-  if(!item||!Number.isSafeInteger(item.id)||!['rss','manual','calendar'].includes(item.source))return {};
+  // Mẫu RSS có thể chưa thuộc lô 20 mục của kho. Không cấp mã giả hay
+  // ghi evidence chỉ vì người dùng chọn soạn từ thống kê.
+  const standalone=item?.source==='rss'&&item.id===null;
+  if(!item||(!standalone&&!Number.isSafeInteger(item.id))||!['rss','manual','calendar'].includes(item.source))return {};
   const snapshot={};
   for(const name of fields){
     const value=item[name];
@@ -20,7 +23,7 @@ export function capture(item){
       item.url===rssItem(item.title,item.published,item.metric,item.region,item.simulated).url;
     snapshot.url=generated?item.url:reference(item.url);
   }
-  return {basis:crypto.randomUUID(),snapshot};
+  return standalone?{sample:snapshot}:{basis:crypto.randomUUID(),snapshot};
 }
 
 // Khóa lưu trữ không cấp quyền và không xuất hiện trong nút Telegram.
@@ -46,8 +49,8 @@ export const basisJoin=`LEFT JOIN idea_basis b ON b.g=r.g
 export function unpack(row){
   if(!row)return null;
   const d=JSON.parse(row.body);
-  return {...row,d,basis:row.snapshot?JSON.parse(row.snapshot):null};
+  return {...row,d,basis:row.snapshot?JSON.parse(row.snapshot):d.assessment?.sample??null};
 }
 export function captured(row){
-  return row.d.assessment?.snapshot??row.basis??null;
+  return row.d.assessment?.snapshot??row.d.assessment?.sample??row.basis??null;
 }

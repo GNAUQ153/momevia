@@ -1,6 +1,7 @@
 import { first, run } from './store.mjs';
 import { defaults } from './settings.mjs';
 import { applyChoices, script } from './content.mjs';
+import {connectionGuard} from './connection-guard.mjs';
 
 // Đơn vị micro USD cho 1 triệu token, làm tròn lên theo cả giá niêm yết
 // và Neurons. Khi chưa có usage, giữ mức dự trù theo toàn cửa sổ model.
@@ -120,17 +121,36 @@ function capability(c,now) {
   const model=s.aiModel, price=Object.hasOwn(prices,model)?prices[model]:null;
   if(!price || !/^\d{4}-\d\d-\d\d$/.test(env.AI_PRICES_UNTIL??'') ||
     !Number.isFinite(Date.parse(env.AI_PRICES_UNTIL)) || date(Date.parse(env.AI_PRICES_UNTIL))!==env.AI_PRICES_UNTIL ||
-    date(now)>env.AI_PRICES_UNTIL) return {issue:'Cần xác nhận lại giá và model Workers AI.'};
-  if(s.freeOnly!==false)return {issue:'Chỉ dùng miễn phí. Có thể chọn AI mô phỏng.'};
-  if(env.DELIVERY==='mock')return {issue:'Hộp thử chỉ dùng mẫu hoặc AI mô phỏng.'};
+    date(now)>env.AI_PRICES_UNTIL) return {code:price?'aiPrice':'aiModel',issue:'Cần xác nhận lại giá và model Workers AI.'};
+  if(s.freeOnly!==false)return {code:'aiFreeOnly',issue:'Chỉ dùng miễn phí. Có thể chọn AI mô phỏng.'};
+  if(env.DELIVERY==='mock')return {code:'aiLocked',issue:'Hộp thử chỉ dùng mẫu hoặc AI mô phỏng.'};
   if(env.AI_ACCESS!=='authorized'||env.AI_APPROVED_MODEL!==model||typeof env.AI?.run!=='function')
-    return {issue:'Workers AI chưa đủ quyền hoặc binding. Kiểm tra AI_ACCESS, AI_APPROVED_MODEL và AI.'};
+    return {code:env.AI_ACCESS!=='authorized'?'aiLocked':env.AI_APPROVED_MODEL!==model?'aiModel':'aiBinding',
+      issue:'Kiểm tra quyền AI trong Thiết lập kết nối, mô hình đã duyệt và binding AI.'};
   // Cho phép phê duyệt riêng việc dùng RSS đã lưu. Cấu hình cũ vẫn cần cả hai quyền.
   if((env.AI_RSS_ACCESS??env.SOURCE_NETWORK)!=='authorized')
-    return {issue:'Chưa cho phép dùng RSS đã lưu với AI. Kiểm tra AI_RSS_ACCESS.'};
+    return {code:'aiRSS',issue:'Chưa cho phép dùng RSS đã lưu với AI. Kiểm tra Thiết lập kết nối.'};
   const accountCalls=integer(env.AI_ACCOUNT_CALLS),accountMicros=integer(env.AI_ACCOUNT_MICROS);
-  if (!valid(accountCalls)||!valid(accountMicros)||!valid(s.aiBudgetMicros)) return {issue:'Chưa có hạn mức chi đã xác nhận. Xem /settings.'};
+  if (!valid(accountCalls)||!valid(accountMicros)||!valid(s.aiBudgetMicros))
+    return {code:!valid(s.aiBudgetMicros)?'aiBudget':'aiAccount',issue:'Chưa có hạn mức chi đã xác nhận. Xem /settings.'};
   return {label:'Workers AI',model,price,reserve:cost(price,price.context,maxTokens),accountCalls,accountMicros};
+}
+// Cùng bảng giá, trần dự trù và sổ sử dụng với reserve(). Đọc không đặt chỗ.
+export async function aiReadiness({db,g,env,s,now}) {
+  const cfg=capability({env,s},now);
+  if(cfg.issue)return {issue:cfg.code??'aiLocked'};
+  if(!s.sources.includes('rss'))return {issue:'aiRSS'};
+  if(!valid(s.aiCalls))return {issue:'aiCalls'};
+  const usage=await first(db,`SELECT count(*) calls,coalesce(sum(amount),0) amount,
+    count(*) FILTER (WHERE g=?) localCalls,coalesce(sum(amount) FILTER (WHERE g=?),0) localAmount,
+    EXISTS(SELECT 1 FROM ai_usage WHERE provider='workers' AND state IN ('busy','quota') AND expires>?) cooling,
+    (SELECT count(*) FROM ai_usage WHERE provider='workers' AND created>?) recent
+    FROM ai_usage WHERE provider='workers' AND period=? AND state<>'cancelled'`,g,g,now,now-60000,period(now));
+  const accountAllowed=usage.calls<cfg.accountCalls && usage.amount+cfg.reserve<=cfg.accountMicros &&
+    !usage.cooling && usage.recent<20;
+  const issue=!accountAllowed?'aiAccount':usage.localCalls>=s.aiCalls?'aiCalls':
+    usage.localAmount+cfg.reserve>s.aiBudgetMicros?'aiBudget':undefined;
+  return {issue,accountAllowed};
 }
 export function aiCapability(env={},s=defaults,now=Date.now()) {
   const cfg=capability({env,s},now);
@@ -189,7 +209,8 @@ function permission(c,item,now) {
     sql+=' AND (SELECT value FROM settings_versions WHERE g=? AND field=? ORDER BY rev DESC LIMIT 1)=?';
     args.push(g,field,JSON.stringify(s[field]));
   }
-  return {sql,args};
+  const version=connectionGuard(c);
+  return {sql:sql+' AND '+version.sql,args:[...args,...version.params]};
 }
 
 async function reserve(c,item,cfg,digest,now) {

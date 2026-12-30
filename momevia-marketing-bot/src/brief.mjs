@@ -4,7 +4,11 @@ import {validField} from './settings.mjs';
 const labels={seconds:'Thời lượng',people:'Số người',budgetVnd:'Ngân sách sản xuất',
   channels:'Kênh đầu ra',audience:'Đối tượng',tone:'Giọng văn'};
 const amounts=/(?<![\p{L}\p{N}_])(\d+(?:[.,]\d+)*(?:[ \u00a0]\d{3}(?!\d))*)\s*(giây|s|người|(?:triệu|nghìn|ngàn|k|tr)(?:\s*(?:đồng|vnd|đ|₫))?|đồng|đ|₫|vnd)(?![\p{L}\p{N}_])/giu;
-const channelPattern=new RegExp('(?<![\\p{L}\\p{N}_])('+channels.join('|')+')(?![\\p{L}\\p{N}_])','giu');
+const channelPattern=new RegExp('(?<![\\p{L}\\p{N}_])('+channels.join('|')+'|ig|fb)(?![\\p{L}\\p{N}_])','giu');
+export function outputName(value){
+  const name=String(value??'').toLowerCase();
+  return name==='ig'?'instagram':name==='fb'?'facebook':name;
+}
 
 // Tính số đồng bằng chữ số thập phân, không làm tròn phần lẻ.
 function money(raw,unit){
@@ -29,7 +33,11 @@ function outputs(text){
     if(/^\s*(?:(?:làm|là)\s+)?(?:nguồn|đầu vào)(?!\p{L})/iu.test(after))continue;
     if(/^\s*(?:(?:làm|là)\s+)?(?:đầu ra|kênh đăng)(?!\p{L})/iu.test(after))source=false;
     if(source||/(?:không|bỏ|trừ)\s*(?:dùng|chọn|đăng)?\s*$/iu.test(before))continue;
-    found.push(match[0].toLowerCase());
+    const name=outputName(match[0]);
+    // "IG Reels" và "Instagram carousel" là một định dạng, không phải hai bài.
+    if(!before.trim()&&['reels','carousel'].includes(name)&&found.at(-1)==='instagram')found.pop();
+    else if(!before.trim()&&name==='instagram'&&['reels','carousel'].includes(found.at(-1)))continue;
+    found.push(name);
   }
   return [...new Set(found)];
 }

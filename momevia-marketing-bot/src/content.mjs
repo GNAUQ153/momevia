@@ -1,7 +1,9 @@
-import {voice,opening,socialCopy} from './voice.mjs';
+import {voice,opening} from './voice.mjs';
+import {socialChannel,postBody,postText,production,labels} from './compose-copy.mjs';
 import {confidenceText,hasDescription,publishedAge,validStamp} from './confidence.mjs';
+import {clipText} from './text.mjs';
 export {confidence} from './confidence.mjs';
-export const channels=['tiktok','reels','threads','facebook','shorts','design','development'];
+export const channels=['tiktok','reels','threads','facebook','instagram','carousel','shorts','design','development'];
 const fold=t=>t.normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
 const words=t=>String(t??'').normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu)??[];
 // Tách theo từ. Nhận cả cách gõ thiếu dấu, nhưng hai chữ có dấu khác nghĩa
@@ -97,7 +99,7 @@ export function applyChoices(d,patch){
     const coherent=/lỡ hẹn/.test(patch.copy)?invitation:/lời chúc/.test(patch.copy)?
       /chúc|mừng/.test(d.cta):/quà|tặng/.test(d.cta);
     out.copy=!custom&&(!d.focus||coherent)?(d.focus?'Hãy hình dung '+d.focus+'. ':'')+
-      patch.copy+(d.channel==='facebook'?' Để đường dẫn thiệp ở dòng cuối.':''):script(d);
+      patch.copy:script(d);
   }
   return out;
 }
@@ -152,7 +154,7 @@ const invitedEvents=[
   [phrase('khánh thành'),'lễ khánh thành'],[phrase('thôi nôi'),'tiệc thôi nôi'],
   [phrase('đầy tháng'),'tiệc đầy tháng'],[phrase('tân gia'),'tiệc tân gia'],
   [phrase('hội nghị'),'hội nghị'],[phrase('hội thảo'),'hội thảo'],
-  [phrase('hội ngộ|họp lớp'),'buổi họp mặt'],[phrase('kỷ niệm'),'lễ kỷ niệm'],
+  [phrase('họp lớp'),'buổi họp lớp'],[phrase('hội ngộ'),'buổi họp mặt'],[phrase('kỷ niệm'),'lễ kỷ niệm'],
   [phrase('đám cưới|lễ cưới|tiệc cưới|thành hôn|vu quy|hôn lễ'),'lễ cưới']
 ];
 const condolence=phrase('chia buồn|phân ưu|tưởng niệm');
@@ -165,6 +167,9 @@ function purpose(value,title=titleWords(value)){
   const anniversary=wedding&&phrase('kỷ niệm|năm chung sống|năm ngày cưới')(title);
   const invitation=title.includes('mời')||phrase('mời dự|mời tham dự|mời đến|thư mời|lời mời|thiệp mời')(title);
   if(invitation){
+    if(phrase('họp lớp')(title))return ['Còn nhớ ai từng ngồi cùng bàn với mình không?',
+      'chiếc bàn học và ngày hẹn gặp lại','Tạo thiệp mời họp lớp trên Momevia và gửi cho người bạn cùng bàn nhé!',
+      {action:'invite',event:'buổi họp lớp'}];
     const event=anniversary?'lễ kỷ niệm ngày cưới':invitedEvents.find(([rule])=>rule(title))?.[1];
     if(event)return ['Bạn muốn ai có mặt trong '+event+'?','tên khách và ngày hẹn dự '+event,
       'Gửi lời mời dự '+event+' kèm giờ và địa điểm.',{action:'invite',event}];
@@ -213,21 +218,39 @@ export function template(s,item,variant=0){
   else if(phrase('bình luận|phản hồi|tương tác')(words(s.goal)))cta='Bạn sẽ viết gì trên thiệp? Chia sẻ một câu bên dưới.';
   else if(phrase('chia sẻ')(words(s.goal)))cta='Chia sẻ đường dẫn tới tấm thiệp với '+(recipient||'người bạn nghĩ đến')+'.';
   else if(phrase('thử nghiệm|dùng thử')(words(s.goal)))cta='Thử viết một câu trên thiệp trước khi gửi.';
+  else if(phrase('họp lớp')(title)&&!phrase('cảm ơn|tri ân')(title)){
+    if(phrase('thầy cô|giáo viên')(words(recipient))){
+      hook='Kính mời '+recipient+' về dự buổi họp lớp cùng chúng em.';
+      cta='Cùng gửi thiệp Momevia đến người đã dìu dắt lớp mình.';
+    }else if(formal)cta='Xin mời bạn gửi thiệp họp lớp Momevia đến những người bạn muốn gặp lại.';
+    else if(!style&&!recipient&&!variant){
+      if(channel==='threads'){
+        hook='Họp lớp mà nhắn “Trân trọng kính mời” cho đứa ngồi cạnh thì nghe lạ quá nhỉ?';
+        cta='Thử viết một câu thật giống hai đứa trên thiệp Momevia nhé.';
+      }else if(channel==='instagram'||channel==='carousel'){
+        hook='Lật lại một trang lưu bút, tự nhiên muốn gặp cả lớp.';
+        cta='Chọn một tấm ảnh cũ, viết lời mời trên Momevia rồi gửi vào nhóm lớp nhé!';
+      }else if(channel==='tiktok'||channel==='reels'){
+        hook='Nhớ bạn cùng bàn không?';
+        cta='Mở Momevia, viết thiệp họp lớp và rủ bạn ấy về cùng nhé!';
+      }
+    }
+  }
   return {channel,hook,cta,focus,specificPurpose:!!intent,discreet:quiet,language:s.language,industry:s.industry,
     audience:s.audience||recipient||'người nhận (đề xuất)',goal:s.goal||'gợi ý tạo thiệp',
     tone:s.tone||'gần gũi',seconds:s.seconds,people:s.people,face:s.face,budgetVnd:s.budgetVnd,
     deadline:s.deadline||item.eventDate,resources:s.resources,state:'xem trước',campaign:s.campaign,variant,
     suggested:suggest(item.title,s.templates),
-    source:item.id,subject:item.title.slice(0,180),ai:'Mẫu nội bộ'};
+    source:item.id,subject:clipText(item.title,180),ai:'Mẫu nội bộ',copyVersion:1};
 }
 export function script(d){
+  if(socialChannel(d.channel))return postBody(d);
   const theme='Góc khai thác “'+d.subject+'”. ';
   const focus=d.focus||'một chi tiết gắn với người nhận';
-  const formal=formalTone(words(d.tone));
   const discreet=d.discreet??(d.specificPurpose&&condolence(titleWords(d.subject)));
   const story=(d.variant%2?'Kể ngược từ lúc mở thiệp về ':'Bắt đầu với ')+focus+'. ';
   const industry=d.industry?' Chọn ví dụ gần với ngành '+d.industry+'.':'';
-  if(['tiktok','reels','shorts'].includes(d.channel)){
+  if(d.channel==='shorts'){
     const sec=d.seconds;
     const hidden=d.face===false?' Chỉ dùng hình minh họa và màn hình, không lộ mặt.':'';
     const cost=d.budgetVnd===0?' Dùng tư liệu sẵn có, không thuê ngoài.':'';
@@ -239,7 +262,7 @@ export function script(d){
     const cut=sec>=5?[Math.max(1,Math.floor(sec*.2)),Math.floor(sec*.7),sec]:null;
     const time=i=>cut?(i===0?0:cut[i-1])+'–'+cut[i]+'s ':'';
     if(discreet)return theme+time(0)+'Mở bằng một hình ảnh tĩnh. '+time(1)+'Hiện đôi lời thăm hỏi. '+time(2)+'Để gia đình xem riêng.'+note;
-    const intro={tiktok:'Cắt nhanh vào ',reels:'Mở bằng cận cảnh ',shorts:'Đặt câu hỏi về '}[d.channel];
+    const intro='Đặt câu hỏi về ';
     const edit=d.people===0||phrase('ảnh tĩnh|không quay')(words(d.resources))?
       'Đặt lời nhắn lên ảnh thiệp. ':'Quay màn hình khi viết lời nhắn. ';
     return theme+time(0)+(d.variant%2?'Hé lộ thiệp hoàn chỉnh về ':intro)+focus+'. '+
@@ -250,14 +273,8 @@ export function script(d){
     if(d.channel==='development')return theme+'Kiểm tra chế độ xem riêng và quyền người nhận. Không gợi ý đăng công khai.';
     return theme+'Gửi riêng một lời thăm hỏi chân thành. Chỉ nhắc kỷ niệm khi gia đình sẵn lòng lắng nghe.';
   }
-  if(d.channel==='facebook'||d.channel==='threads'){
-    const copy=socialCopy(d,focus,formal);
-    if(copy)return theme+copy+industry;
-  }
   if(d.channel==='design')return theme+story+'Phác hai bố cục, một bản dùng hình chính và một bản ưu tiên chữ. Kiểm độ đọc của tên và khoảng trống quanh QR trên điện thoại.'+industry;
   if(d.channel==='development')return theme+story+'Đề xuất chưa phát hành · thử gợi ý câu mở theo dịp trong bản mẫu. Kiểm tra khi bỏ qua gợi ý, lời viết tay vẫn còn.'+industry;
-  if(d.channel==='threads')return theme+story+(formal?'Điều gì khiến lời nhắn ấy đáng nhớ?':'Bạn sẽ để lại câu gì trong thiệp?')+industry;
-  if(d.channel==='facebook')return theme+story+'Kể một kỷ niệm ngắn rồi dành dòng cuối cho lời nhắn riêng. Đặt link thiệp ở đoạn kết.'+industry;
   return theme+story+'Nháp chung, có thể chọn kênh và sửa lời sau.'+industry;
 }
 export function evidenceText(item,now){
@@ -286,8 +303,10 @@ export function render(d,item,s,now,deep=false){
     'Chưa đủ căn cứ kết luận mức lan truyền hay tăng trưởng.';
   const resources=[d.seconds!=null?d.seconds+' giây':'',d.people!=null?d.people+' người':'',d.face===false?'không lộ mặt':'',
     d.budgetVnd!=null?Number(d.budgetVnd).toLocaleString('vi-VN')+' đồng':'',d.resources].filter(Boolean);
-  const heading=[d.state?.toUpperCase()||'BẢN CŨ',d.channel,d.ai].filter(Boolean).join(' · ');
+  const post=d.copyVersion===1&&socialChannel(d.channel);
+  const heading=[d.state?.toUpperCase()||'BẢN CŨ',post?labels[d.channel]:d.channel,d.ai].filter(Boolean).join(' · ');
   const copy=d.copy??d.generated??(d.channel&&d.subject?script(d):'');
+  const notes=post?production(d):'';
   return [heading,
     (snapshot?'Nguồn khi chấm · ':'Thông tin nguồn khi mở · ')+evidenceText(item,snapshot?fit.at:now),limit,
     confidenceText(fit.confidence,deep),
@@ -300,7 +319,8 @@ export function render(d,item,s,now,deep=false){
     d.subject&&!item?'Chủ đề đã lưu · '+d.subject:'',
     d.language&&!/^vi(?:-|$)/i.test(d.language)?'Ngôn ngữ đích '+d.language+'. Mẫu tiếng Việt, chưa dịch. Có thể sửa từng phần.':'',
     [d.goal?'Mục tiêu '+d.goal:'',d.tone?'Giọng '+d.tone:''].filter(Boolean).join(' · '),
-    d.hook?'Mở · '+d.hook:'',copy,d.cta?'CTA · '+d.cta:'',
+    ...(post?['Chủ đề “'+d.subject+'”','Nội dung đăng · '+(notes?'Caption':'bài viết'),postText(d),
+      notes?'Ghi chú sản xuất\n'+notes:'']: [d.hook?'Mở · '+d.hook:'',copy,d.cta?'CTA · '+d.cta:'']),
     'Nguồn lực · '+(resources.join(', ')||'chưa chốt')+' · Hạn '+(d.deadline||'chưa chốt'),
     d.suggested?'Mẫu trong danh mục nhóm · '+d.suggested:d.context?.values?.templates?.length?
       'Chưa tìm được mẫu phù hợp. Có thể tiếp tục không dùng mẫu.':'',

@@ -9,11 +9,16 @@ import {enhance} from './ai.mjs';
 import {teamAction} from './team.mjs';
 import {getSettings,validField} from './settings.mjs';
 import {libraryButtons,libraryCommand,noteOpened} from './library.mjs';
+import {clipText} from './text.mjs';
+import {validTrendGuard,expiredMessage,evidenceGuard} from './trend-guard.mjs';
+import {guard as sourceGuard} from './sources/social.mjs';
+import {postText,socialChannel} from './compose-copy.mjs';
+import {outputName} from './brief.mjs';
 
 // Danh sách đóng cho nội dung. Tuyệt đối không sao lại quyền, ngân sách AI hay binding.
 const inputs=['channels','campaign','language','industry','brand','templates','audience','goal','tone',
   'resources','seconds','people','face','budgetVnd','deadline','weights'];
-function context(c){
+export function context(c){
   const values={},origin={},versions={};
   for(const k of inputs){
     values[k]=c.s[k];
@@ -53,13 +58,30 @@ export async function current(c,id,rev=null){
     JOIN ideas i ON i.g=r.g AND i.id=r.id ${join}
     WHERE r.g=? AND r.id=? ${exact?'AND r.rev=?':''} ORDER BY r.rev DESC LIMIT 1`,
     c.g,id,...(exact?[rev]:[]));
+  let row;
   try{
-    return unpack(await load('b.snapshot',basisJoin));
+    row=unpack(await load('b.snapshot',basisJoin));
   }catch(error){
     if(!/no such table: (?:main\.)?idea_basis\b/i.test(error.message))throw error;
     // Bản sao trước 0021 vẫn xem được. Không gán dữ liệu hiện tại cho căn cứ đã mất.
-    return unpack(await load('NULL AS snapshot',''));
+    row=unpack(await load('NULL AS snapshot',''));
   }
+  if(row&&!row.d.trendGuard){
+    const origin=captured(row)??(row.d.source&&await first(c.db,
+      'SELECT source,region,scope,title,collected,published FROM evidence WHERE g=? AND id=?',c.g,row.d.source));
+    if(origin?.source==='rss'){
+      const guard=await evidenceGuard(c,origin);
+      if(!guard){c.expiredTrend=true;return null}
+      c.trendGuard=guard;
+    }
+  }else if(row?.d.trendGuard){
+    if(!await validTrendGuard(c,row.d.trendGuard)){
+      c.expiredTrend=true;
+      return null;
+    }
+    c.trendGuard=row.d.trendGuard;
+  }
+  return row;
 }
 export async function draft(c,item,variant=0,extra={},ranked){
   const d={...template(c.s,item,variant),...extra};
@@ -145,7 +167,13 @@ export async function create(c,item,variant=0,extra={}){
   const id=crypto.randomUUID().slice(0,8);
   const d=c.prepared??await draft(c,item,variant,extra);
   const body=storedBody(d);
-  const fresh=await once(c,[stmt(db,'INSERT INTO ideas VALUES(?,?,?,?,?)',g,id,user,key,now),
+  // Ràng buộc nguồn và phiếu đã chốt thuộc chính giao dịch ghi. Nếu quyền
+  // đổi, owner NULL buộc rollback cả dấu thao tác lẫn phiên bản và căn cứ.
+  const checks=[c.creationPermit,d.trendGuard&&sourceGuard(c,'rss')].filter(Boolean);
+  const insert=checks.length?stmt(db,`INSERT INTO ideas VALUES(?,?,
+    CASE WHEN ${checks.map(p=>'('+p.sql+')').join(' AND ')} THEN ? END,?,?)`,
+    g,id,...checks.flatMap(p=>p.params),user,key,now):stmt(db,'INSERT INTO ideas VALUES(?,?,?,?,?)',g,id,user,key,now);
+  const fresh=await once(c,[insert,
     stmt(db,'INSERT INTO revisions VALUES(?,?,1,?,?,?,?)',g,id,user,now,body,key),...storeBasis(c,[d])],'idea.create');
   if(fresh&&(!d.assessment?.basis||d.assessment.snapshot))return committed({g,id,owner:user,user,rev:1,action:key,at:now,body},d);
   return current(c,fresh?id:(await first(db,'SELECT id FROM ideas WHERE g=? AND action=?',g,key)).id);
@@ -154,12 +182,14 @@ export const writable=(c,row)=>c.user===row.owner||['admin','editor'].includes(c
 export async function revise(c,row,changes,more=[],replace=false,requireEditor=false){
   const {db,g,user,now,key}=c;
   const next=replace?changes:{...row.d,...changes};
+  const permission=next.trendGuard?sourceGuard(c,'rss'):null;
   // Một khóa duy nhất theo phiên bản chống sửa chồng. Quyền được đọc lại trong cùng giao dịch.
   try{
     await once(c,[stmt(db,`INSERT INTO revisions
       SELECT ?,?,?,?,?,?,? FROM members m JOIN ideas i ON i.g=m.g
-      WHERE m.g=? AND m.user=? AND i.id=? AND (m.role IN ('admin','editor') OR (?=0 AND i.owner=m.user))`,
-      g,row.id,row.rev+1,user,now,storedBody(next),key,g,user,row.id,Number(requireEditor)),...more,...storeBasis(c,[next])],'idea.revise');
+      WHERE m.g=? AND m.user=? AND i.id=? AND (m.role IN ('admin','editor') OR (?=0 AND i.owner=m.user))
+      ${permission?'AND '+permission.sql:''}`,
+      g,row.id,row.rev+1,user,now,storedBody(next),key,g,user,row.id,Number(requireEditor),...(permission?.params??[])),...more,...storeBasis(c,[next])],'idea.revise');
   }catch(e){
     const live=await current(c,row.id);
     if(!live||live.rev===row.rev)throw e;
@@ -191,8 +221,8 @@ export function summary(c,row,item,number){
   return 'Bản '+row.rev+'\n'+render(short,d.assessment?.basis?captured(row):item,c.s,c.now);
 }
 export async function view(c,row,deep=false,info='',loaded){
-  if(!row)return reply('Không tìm thấy trong nhóm. Mở lại /ideas.');
-  const pinned=row.d.assessment?.basis;
+  if(!row)return reply(c.expiredTrend?expiredMessage:'Không tìm thấy trong nhóm. Mở lại /ideas.');
+  const pinned=row.d.assessment?.basis||row.d.assessment?.sample;
   // Không lấy hồ sơ hiện tại để giải thích lại một lần chấm cũ.
   // Chỉ bản chưa có ảnh chụp cần hồ sơ để tính độ mới khi đang mở.
   let item=pinned?captured(row):loaded;
@@ -215,6 +245,8 @@ export async function view(c,row,deep=false,info='',loaded){
   if(item?.source==='rss')more.push(act('Mốc chỉ số','observations'));
   if(row.rev>1)more.push(b('So với bản trước','/ideas compare '+row.id+' '+(row.rev-1)+' '+row.rev));
   if(more.length)buttons.push(more);
+  buttons.push([b('Tạo thêm kênh','/compose from '+ref(row)),
+    ...(row.d.copyVersion===1&&socialChannel(row.d.channel)?[act('Lấy nội dung đăng','text')]:[])]);
   buttons.push(libraryButtons(row));
   const guidance=deep?'Điểm phù hợp đo mức khớp với yêu cầu. Muốn đối chiếu thông tin hiện tại, chọn Xem nguồn.':'';
   return reply([info,notice,'Bản '+row.rev,render(row.d,item,c.s,c.now,deep),guidance].filter(Boolean).join('\n'),buttons);
@@ -308,6 +340,7 @@ async function branch(c,row,item,op,selected,choice){
   if(op!=='copy'){
     const s=op==='fresh'?c.s:contentSettings(c,old);
     const next=await draft({...c,s,skipAI:true},source,(old.variant??0)+1);
+    if(old.trendGuard)next.trendGuard=old.trendGuard;
     next.manual=inheritedManual(manualFields(old));
     for(const k of ['hook','cta','copy'])if(next.manual[k])next[k]=old[k];
     if(op==='new'){
@@ -365,9 +398,12 @@ export async function ideas(c,arg){
     return view(c,row,false,'Đã dùng câu trả lời làm ghi chú mới.',item);
   }
   if(op==='split'&&id)return reply(await split(c,Number(id)));
-  const exact=['open','deep','feedback','vote','source','copy','compare','observations'].includes(op)&&base!=null;
+  const exact=['open','deep','feedback','vote','source','copy','compare','observations','text'].includes(op)&&base!=null;
   const row=await current(c,id??'',exact?(Number.isSafeInteger(+base)?+base:0):null);
   if(!row)return view(c,row);
+  if(op==='text')return row.d.copyVersion===1&&socialChannel(row.d.channel)?
+    reply(postText(row.d),[[b('Mở bản '+row.rev,'/ideas open '+ref(row))]]):
+    reply('Bản này chưa tách lời đăng khỏi ghi chú. Dùng Tạo thêm kênh để soạn bản riêng.');
   if(op==='open'||op==='deep'){
     if(c.confirmedAnswer)return view(c,row,false,'Đã lưu.');
     const result=await view(c,row,op==='deep');
@@ -383,6 +419,7 @@ export async function ideas(c,arg){
   }
   if(op==='observations')return observations(c,row,field);
   if(op==='source'){
+    if(row.d.assessment?.sample)return reply('Google Trends · mẫu đã chọn khi soạn\n'+evidenceText(captured(row),c.now));
     const data=await evidencePage(c,row.d.source,Number(field??1));
     if(!data)return reply('Không có trang nguồn này. Bản đã lưu vẫn mở được qua /ideas.');
     const {provenance,total,independentCount,page,pageSize,pages}=data;
@@ -401,7 +438,7 @@ export async function ideas(c,arg){
   }
   const refresh=['rescore','new','fresh'].includes(op)||
     op==='edit'&&['seconds','audience','goal'].includes(field);
-  const item=refresh?await findItem(c,row.d.source):captured(row);
+  const item=refresh&&!row.d.assessment?.sample?await findItem(c,row.d.source):captured(row);
   if(op==='rescore'){
     if(!writable(c,row))return denied();
     if(base!==String(row.rev))return view(c,row,false,'Nút cũ. Hãy kiểm tra bản mới nhất.');
@@ -430,10 +467,10 @@ export async function ideas(c,arg){
     if(!f&&op==='edit')return reply('Chọn phần cần sửa.',fields.map((k,i)=>
       [b(['Mở đầu','CTA','Đối tượng','Mục tiêu','Giọng','Kịch bản','Hạn','Số giây','Mã nguồn','Kết quả'][i],'/ideas edit '+ref(row)+' '+k)]));
     if(!f||(!fields.includes(f)&&f!=='channel'))return stale();
-    const value=op==='channel'?field:rest.join(' ');
+    const value=op==='channel'?outputName(field):rest.join(' ');
     const cmd='/ideas '+op+' '+ref(row)+(op==='edit'?' '+f:'');
     if(f==='channel'&&!channels.includes(value))return reply('Chọn kênh đầu ra cho bản này.',channels.map(ch=>[b(ch,cmd+' '+ch)]));
-    const target='Bản '+row.rev+(row.d.subject?' · '+row.d.subject.slice(0,80):'');
+    const target='Bản '+row.rev+(row.d.subject?' · '+clipText(row.d.subject,80):'');
     const retry=text=>c.promptCommand===cmd?ask(c,cmd,text+' '+target):reply(text);
     if(!value)return ask(c,cmd,'Nhập giá trị mới cho '+f+'. '+target);
     if(value.length>1200)return retry('Hãy rút gọn còn 1.200 ký tự. Bản cũ vẫn còn.');
@@ -454,7 +491,13 @@ export async function ideas(c,arg){
     if(f==='source'){
       const source=Number.isSafeInteger(+value)?await findItem(c,+value):null;
       if(!source)return retry('Không tìm thấy nguồn trong nhóm. Dùng /trends để xem lại.');
-      change={source:source.id,subject:source.title.slice(0,180),manual,seen:false};
+      change={source:source.id,subject:clipText(source.title,180),manual,seen:false};
+      if(source.source==='rss'){
+        const permit=await evidenceGuard(c,source);
+        if(!permit)return reply(expiredMessage);
+        c.trendGuard=permit;
+        change.trendGuard=permit;
+      }
       evidence=source;
     }
     if(f!=='note')change.state='nháp';
@@ -474,7 +517,7 @@ export async function ideas(c,arg){
     if(['channel','seconds','source','audience','goal','tone'].includes(f)){
       const source=evidence??{id:d.source,title:d.subject??'',kind:'hypothesis'};
       const candidate=template(params,source,d.variant);
-      if(['source','audience','goal','tone'].includes(f)){
+      if(['channel','source','audience','goal','tone'].includes(f)){
         if(!manual.hook)change.hook=candidate.hook;
         if(!manual.cta)change.cta=candidate.cta;
         if(f==='source'){
@@ -485,6 +528,7 @@ export async function ideas(c,arg){
         }
       }
       change.generated=script({...d,...change});
+      if(!manual.copy)change.copyVersion=1;
       if(f==='channel'){
         const previous=await previousCopy(c,row,value);
         const existing=manual.copy?d.copy:null;
